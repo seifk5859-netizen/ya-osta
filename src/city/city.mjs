@@ -613,6 +613,20 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         dir[1] ? w : d, h, dir[1] ? d : w));
       colors.push(color);
     };
+    // حالة إغلاق حتمية لكل محل (سماح): هاش موضع المبنى+النوع، بلا rnd
+    // حتى لا تتزحزح المدينة. صيدلية وكشك لا يقفلان أبدًا (خدمة ليلية)،
+    // وباقي الأنواع بنسب نهارية واقعية: 0 مفتوح، 1 شيش نصف نازل، 2 مقفول.
+    const CLOSED_P = { mechanic: .3, barber: .25, stationery: .25, clothes: .2,
+      laundry: .2, hardware: .2, mobile: .15, butcher: .15, food: .1,
+      greengrocer: .1, juice: .1, market: .05, bakery: .05, cafe: .05,
+      pharmacy: 0, kiosk: 0 };
+    const closedState = (b, kind) => {
+      let hh = Math.imul(Math.round(b.x * 100), 0x9E3779B1) ^
+        Math.imul(Math.round(b.z * 100), 0x85EBCA6B) ^ 0x27D4EB2F;
+      hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
+      const r = (hh >>> 0) / 4294967296, pc = CLOSED_P[kind] ?? .1;
+      return r < pc * .65 ? 2 : r < pc ? 1 : 0;
+    };
     for (const e of plan.entrances) {
       const b = plan.buildings[e.building], u = e.offset;
       const frameC = b.variant === SHOPS.length + 1 ? stoneC : C(0x8a6f52); // طوب: إطار حجر فاتح
@@ -652,7 +666,23 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
             w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice });
         for (const s of [-1, 1])
           put(b, u + s * .2 * W, 1.55, .075, .06, 2.6, .17, C(0x2c2620));
-        put(b, u, .18, .13, W, .36, .1, pilC); }
+        put(b, u, .18, .13, W, .36, .1, pilC);
+        // شيش صاج لمحل مقفول/نصف مقفول (سماح): شرائح أفقية حقيقية في
+        // نفس trim bucket المدمج أمام البايات (وجهها .20م، خلف الأعمدة
+        // .33م) بلا أطلس ولا draw calls. الشريحة 0.17م بخطوة 0.185م،
+        // ألوان مجلفنة/مدهونة متناوبة خفيفة، سكتا جانب وقضيب قاع وقفل.
+        const cs = closedState(b, shop.kind);
+        if (cs) {
+          const topY = 2.82, botY = cs === 2 ? .34 : 1.42;
+          const shutC = [C(0x8d99a3), C(0x7e8b94), C(0x6f7d84)];
+          let si = 0;
+          for (let y = topY; y > botY; y -= .185, si++)
+            put(b, u, y - .085, .17, W - .06, .17, .06, shutC[si % 3]);
+          put(b, u - W / 2 + .05, (topY + botY) / 2, .18, .1, topY - botY, .08, C(0x4a535a));
+          put(b, u + W / 2 - .05, (topY + botY) / 2, .18, .1, topY - botY, .08, C(0x4a535a));
+          put(b, u, botY + .05, .19, W - .02, .12, .09, C(0x3d454c));
+          if (cs === 2) put(b, u, .62, .24, .16, .22, .06, C(0x2b2f33)); // قفل
+        } }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
       const lum = c => .3 * c.r + .59 * c.g + .11 * c.b;
@@ -912,8 +942,10 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
       const hu = hh >>> 0, bright = .80 + (hu % 4) * .07; // .80..1.01
       const lean = ((hu >>> 5) % 3) - 1; // -1 بارد، 0 محايد، 1 دافئ
+      const csSign = closedState(plan.buildings[sg.building], sg.kind);
+      const dim = csSign === 2 ? .42 : csSign === 1 ? .7 : 1; // يافطة المقفول مطفأة ليلًا
       const tint = [bright * (1 + lean * .03), bright, bright * (1 - lean * .04)]
-        .map(c => Math.min(1, c));
+        .map(c => Math.min(1, c * dim));
       const shopIdx = SHOPS.findIndex(x => x.kind === sg.kind);
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[sg.face]);
       mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
