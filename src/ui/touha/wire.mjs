@@ -159,7 +159,7 @@ export function attachTouhaUi(opts = {}) {
   const api = {
     ok: true, phone, audio: snd, hud,
     // مزامنة رخيصة: المضيف ينادي كل فريم، والتنفيذ الفعلي ≤6 مرات/ثانية.
-    setPaused(v) { if (destroyed) return false; paused = !!v; lastSyncAt = null; acc = 0; hud?.setPaused?.(paused); if (paused) { try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} } return paused; }, // بانر/شريط مخفيان في البوز: لا قبول/إلغاء ورا القائمة // بوابة قائمة/إيقاف: زمن البوز لا يقتل عرضًا ولا موتور/كلاكس يزنّ ورا القائمة
+    setPaused(v) { if (destroyed) return false; if (!!v === paused) return paused; paused = !!v; lastSyncAt = null; acc = 0; hud?.setPaused?.(paused); if (paused) { try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} } return paused; }, // frame({paused}) كل فريم: إعادة التطبيق كانت تصفّر المتراكم فتتجمد العروض والبطارية للأبد؛ بانر/شريط مخفيان في البوز
     sync(dt) {
       if (destroyed || paused) return false;
       if (dt === undefined) { const now = (globalThis.performance?.now?.() ?? Date.now()) / 1000; dt = lastSyncAt === null ? 0 : Math.max(0, now - lastSyncAt); lastSyncAt = now; } // بلا وسيط: زمن حقيقي داخلي، فقصّ dt المضيف (.05) لا يطوّل مهلة العروض

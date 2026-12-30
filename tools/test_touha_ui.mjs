@@ -1953,3 +1953,22 @@ console.log(`touha ui tests round44: ${n}/${n} passed`);
   ae45.close(); globalThis.AudioContext = prevAC45;
 }
 console.log(`touha ui tests round45: ${n}/${n} passed`);
+{ // جولة 46: frame({paused:false}) كل فريم لا يجمّد العروض/البطارية + أجرة ضخمة + duplicate منتهي
+  const { mountTouhaSlice: m46 } = await import('../src/ui/touha/mount.mjs');
+  const ev46 = [];
+  const s46 = m46({ game: { money: 500, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: false, onOffer: e => ev46.push(e) });
+  ok(s46.ok === true, 'r46 mount ok');
+  s46.offer({ id: 'p46', fare: 50, expiresIn: 5 });
+  const bat46 = s46.touha.phone.battery;
+  for (let i = 0; i < 600; i++) s46.frame({ paused: false, dt: 1 / 60 });
+  ok(s46.touha.phone.offer === null && ev46.some(e => e.expired), 'r46 frame paused:false every frame still expires offer');
+  ok(s46.touha.phone.battery < bat46, 'r46 frame paused:false battery drains');
+  s46.destroy();
+  const { setOffer: so46, respondOffer: ro46 } = await import('../src/ui/touha/phone-state.mjs');
+  const p46 = createPhoneState({}); so46(p46, { id: 'big46', fare: 2e6, expiresIn: 30 });
+  ok(p46.offer.fare === 1e6 && ro46(p46, true).ok === true, 'r46 fare capped at setOffer, accept works');
+  const p46b = createPhoneState({}); so46(p46b, { id: 'x46', fare: 50, expiresIn: 5 }); p46b.offer.expiresIn = 0;
+  const re46 = so46(p46b, { id: 'x46', fare: 60, expiresIn: 30 });
+  ok(re46.ok === true && !re46.duplicate && p46b.offer.fare === 60 && re46.expired?.id === 'x46', 'r46 resend after expiry fresh not duplicate');
+}
+console.log(`touha ui tests round46: ${n}/${n} passed`);

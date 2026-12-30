@@ -722,3 +722,17 @@ console.log(`touha touch tests round44: ${n}/${n} passed`);
   globalThis.localStorage = prevStorage45;
 }
 console.log(`touha touch tests round45: ${n}/${n} passed`);
+{ // جولة 46: انزلاق للجري يبدّل latch + جسر CSS تمرير موبايل وحوار
+  const st46 = createTouchInput();
+  reduceTouchEvent(st46, { type: 'down', control: 'gas', pointerId: 1 });
+  reduceTouchEvent(st46, { type: 'slide', control: 'run', pointerId: 1 });
+  reduceTouchEvent(st46, { type: 'up', control: 'run', pointerId: 1 });
+  ok(deriveHeroInput(st46).run === true, 'r46 slide gas->run latch survives lift');
+  reduceTouchEvent(st46, { type: 'down', control: 'gas', pointerId: 2 });
+  reduceTouchEvent(st46, { type: 'slide', control: 'run', pointerId: 2 });
+  reduceTouchEvent(st46, { type: 'up', control: 'run', pointerId: 2 });
+  ok(deriveHeroInput(st46).run === false, 'r46 slide into run again toggles off');
+  ok(TOUCH_CONTROLS_CSS.includes('#phone{max-height:calc(100dvh') && TOUCH_CONTROLS_CSS.includes('overflow:auto'), 'r46 legacy phone panel scrolls');
+  ok(TOUCH_CONTROLS_CSS.includes('#dialogue{bottom:calc(238px'), 'r46 dialogue clear of touch clusters');
+}
+console.log(`touha touch tests round46: ${n}/${n} passed`);

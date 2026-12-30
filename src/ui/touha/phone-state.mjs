@@ -120,7 +120,7 @@ export function setOffer(state, offer = {}) {
     id: (typeof offer.id === 'string' && offer.id !== '') || (typeof offer.id === 'number' && Number.isFinite(offer.id)) ? String(offer.id) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة بلا قص: قص 64 ثم 256 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
     kind,
     text: clip(typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
-    fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
+    fare: Math.min(1e6, Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare))), // سقف عند الإرسال: أجرة >1e6 كانت تُقبل ثم تتبخر عند القبول بلا onOffer
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(offer.expiresIn)) ? num(offer.expiresIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
   };
   // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا
@@ -131,7 +131,7 @@ export function setOffer(state, offer = {}) {
   if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === state.activeJob.id && incoming.kind === state.activeJob.kind)
     return { ok: true, duplicate: true, active: true, offer: null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
-  if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
+  if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
   const staleFirst = takeStaleQueued(state); // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
   if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleFirst };
   if (state.offer && num(state.offer.expiresIn, 0) <= 0) { const expiredCur = state.offer; state.offer = null; // حالي منتهي بلا tick: ينتهي ويُبلَّغ فورًا لا يقف الجديد منتظرًا وراه

@@ -42,7 +42,9 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#000a;color:#fff;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
 #touha-steer-hint[hidden]{display:none}
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
-#phoneBtn,#phone{z-index:9} /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
+#phoneBtn,#phone{z-index:9}
+#phone{max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain} /* لوحة index بلا max-height/overflow وbody مقفول: محتوى الجيران/السكن مقصوص ≥91px في landscape وغير قابل للوصول */
+@media (max-width:640px){#dialogue{bottom:calc(238px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
 #touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
 @media (max-width:640px){#touha-look-hint{top:calc(216px + env(safe-area-inset-top,0px))}} /* تحت بانر عرض بورتريه لا محجوبًا به */
@@ -125,9 +127,10 @@ export function reduceTouchEvent(state, ev = {}) {
       return state;
     }
     const prevDrag = state.steerDrag[pointerId];
-    const wasHandbrake = state.held.handbrake.has(pointerId);
+    const wasHandbrake = state.held.handbrake.has(pointerId); const wasRun = state.held.run.has(pointerId);
     for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId);
-    if (control === 'handbrake' && !wasHandbrake && state.held.handbrake.size === 0) state.handbrakeLatch = !state.handbrakeLatch; // انزلاق داخلًا يبدّل مرة، والبقاء فوقه لا يكرر
+    if (control === 'handbrake' && !wasHandbrake && state.held.handbrake.size === 0) state.handbrakeLatch = !state.handbrakeLatch;
+    if (control === 'run' && !wasRun && state.held.run.size === 0) state.runLatch = !state.runLatch; // انزلاق للجري يبدّل زي فرامل اليد والدوسة المباشرة، لا يموت عند الرفع // انزلاق داخلًا يبدّل مرة، والبقاء فوقه لا يكرر
     state.held[control].add(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       if (prevDrag && prevDrag.base === base) { state.steerDrag[pointerId] = prevDrag; } // انزلاق لنفس الزرار لا يصفّر التناظري

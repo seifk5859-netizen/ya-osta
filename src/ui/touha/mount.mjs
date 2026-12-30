@@ -150,10 +150,11 @@ export function mountTouhaSlice(opts = {}) {
       }
       const wantMode = fr.mode ?? fr.hero?.mode; // hero.mode مقبول زي mode العلوي
       let modeResult = null;
+      const keepReject = r => { if (r && r.ok === false && !(modeResult && modeResult.ok === false)) modeResult = r; else if (!modeResult) modeResult = r ?? modeResult; }; // رفض carry لا يدفنه نجاح mode
       const applyCarry = () => { if (fr.carry !== undefined && fr.carry !== heroCtl.carry)
-        modeResult = safe(() => heroCtl.setCarry(fr.carry)) ?? modeResult; };
+        keepReject(safe(() => heroCtl.setCarry(fr.carry))); };
       const applyMode = () => { if (wantMode !== undefined && wantMode !== heroCtl.mode)
-        modeResult = safe(() => heroCtl.setMode(wantMode)) ?? modeResult; };
+        keepReject(safe(() => heroCtl.setMode(wantMode))); };
       if (wantMode === 'drive') { applyCarry(); applyMode(); } // فضّي الإيد قبل الركوب
       else { applyMode(); applyCarry(); } // انزل الأول ثم اشيل الشنطة، في نفس الفريم
       if ('interact' in fr) safe(() => touch?.setInteract?.(fr.interact));

@@ -45,7 +45,7 @@ export const TOUHA_HUD_CSS = `
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
-#touha-stamina{position:fixed;z-index:8;bottom:calc(248px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
+#touha-stamina{position:fixed;z-index:8;pointer-events:none;bottom:calc(248px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
 @media (max-height:420px){#touha-stamina{bottom:calc(122px + env(safe-area-inset-bottom,0px))}}
 @media (min-width:641px) and (min-height:421px){#touha-stamina{bottom:calc(158px + env(safe-area-inset-bottom,0px))}} /* شريط تعب فوق العنقودين فعلًا لا عائمًا في نص الشاشة */
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
@@ -165,7 +165,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (seenKey && nowKey !== seenKey) { lastOfferResolveAt = Date.now(); guardedOfferKey = nowKey; msg.textContent = 'العرض خلص خلاص ⏰'; try { onToast?.(msg.textContent); } catch {} try { if (nowKey) audio?.notify?.(); } catch {} render(true); return; } // tick قبل القبول رقّى عرضًا ما اتقراش: نفس الضغطة لا تحسمه
     if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🪫'; try { onToast?.(msg.textContent); } catch {} render(true); return; } // فشل مرئي ولو اللوحة مقفولة
     const r = respondOffer(phone, accept);
-    if (r.ok || r.expired) { lastOfferResolveAt = Date.now(); lastResolvedKey = seenKey; guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : (r.accepted ? null : '__new__'); } // بعد قبول لا حارس: قبول تالٍ مقصود؛ بعد رفض/انتهاء دوسة مزدوجة لا تقبل الجديد // دوسة تانية سريعة لا تحسم عرضًا ظهر بعد الحسم
+    if (r.ok || r.expired || r.promoted) { lastOfferResolveAt = Date.now(); lastResolvedKey = seenKey; guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : (r.accepted ? null : '__new__'); } // bad_offer يرقّي أيضًا: بلا حارس الدوسة التانية تقبل عرض ما اتقراش // بعد قبول لا حارس: قبول تالٍ مقصود؛ بعد رفض/انتهاء دوسة مزدوجة لا تقبل الجديد // دوسة تانية سريعة لا تحسم عرضًا ظهر بعد الحسم
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
     if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { onToast?.(msg.textContent); } catch {} try { if (r.promoted) audio?.notify?.(); } catch {} render(true); return; } // job_active/انتهاء لا يعدي صامت والبانر بره اللوحة
     msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌'; try { onToast?.(msg.textContent); } catch {} // تأكيد مرئي ولو اللوحة مقفولة والبانر اختفى
@@ -245,7 +245,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         let hornOk = false; try { audio?.unlock?.(); hornOk = !!audio?.setHorn?.(true); } catch {}
         if (!hornOk) { let tries = 0;
-          const retry = () => { if (!hornPointers.size || destroyed || ++tries > 20) return;
+          const retry = () => { if (!hornPointers.size || destroyed || hudPaused || ++tries > 20) return; // لا كلاكس يصحى ورا قائمة الإيقاف عند رجوع السياق
             let ok=false; try { ok = !!audio?.setHorn?.(true); } catch {} if (!ok) setTimeout(retry, 150); }; // رمي مرة لا يصمّت الكلاكس طول الضغط
           setTimeout(retry, 150); } // استئناف بطيء: محاولة دورية طول الضغط، أول ضغطة لا تضيع
         try { if (first) onAction?.(kind); } catch {} }); // أكشن مرة واحدة عند أول صباع
@@ -398,7 +398,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   return {
     ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} if(Math.round(n*100)===stam._pct && stam.hidden===(n>=0.999)) return true; stam._pct=Math.round(n*100); stam.hidden=n>=0.999; stam.setAttribute?.('aria-valuenow',String(Math.round(n*100))); stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; Object.assign(playerSettings, partial); return render(true); }, get settings(){ return { ...playerSettings }; },
-    setPaused(v){ if (destroyed) return false; hudPaused = !!v; return render(true); },
+    setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; return render(true); }, // بلا render قسري كل فريم من frame({paused})
     guardPromoted(key){ if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
     notifyChanged: () => render(true), resetConfirms(){ confirmSend = null; confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; return true; }, refreshHost(){ lastHostKey = null; return render(true); }, // مضيف غيّر محتواه (رد جار) يطلب تحديثًا صريحًا
     destroy() {
