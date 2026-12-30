@@ -23,11 +23,11 @@ check('الرسم: 49 عقدة و168 حافة موجهة', () => {
   for (const e of graph.edges) assert.equal(e.length, 60);
 });
 
-check('إزاحات الحارات بنفس اتفاق index (رأسي +3.4، أفقي -3.4 لاتجاه +1)', () => {
+check('إزاحات الحارات سير يمين زي مصر (رأسي -3.4، أفقي +3.4 لاتجاه +1)', () => {
   const v = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0);
   const h = graph.edges.find(e => !e.vertical && e.dir === 1 && e.lane === 0);
-  assert.equal(positionOnEdge(graph, v, 0).x, 3.4);
-  assert.equal(positionOnEdge(graph, h, 0).z, -3.4);
+  assert.equal(positionOnEdge(graph, v, 0).x, -3.4);
+  assert.equal(positionOnEdge(graph, h, 0).z, 3.4);
   assert.equal(positionOnEdge(graph, v, 60).z - positionOnEdge(graph, v, 0).z, 60);
 });
 
