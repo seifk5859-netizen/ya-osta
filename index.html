@@ -147,7 +147,7 @@ const GAS = city.GAS;
 const lampGlowMat = city.lampGlowMat;
 const sea = city.sea;
 const roadCenters = city.plan.roadCenters;
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
 /* خطوط طريق تمارا (8a465c1): منتصف + حواف InstancedMesh واحدة، بلا تقاطعات */
 {
@@ -186,11 +186,24 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
     dummy.updateMatrix(); stripeMats.push(dummy.matrix.clone());
   };
   // عبور مشاة على الجوانب الأربعة لكل تقاطع: 5 خطوط بيضاء بعرض الطريق
+  // استثناء الشمال: جانب cz=-180 الشمالي فوق بلاطة الكورنيش (z حتى -189.9) وعبور نحو البحر بلا رصيف مقابل، فلا زيبرا هناك.
+  const edge = Math.max(...roadCenters.map(Math.abs));
+  let stopLines = 0;
   for (const cx of roadCenters) for (const cz of roadCenters) {
     for (const side of [-1, 1]) {
       for (let i = -2; i <= 2; i++) {
-        pushFlat(cx + i * 2.6, cz + side * (ROAD / 2 + 1.6), 1.4, 2.6); // عبور الشارع الرأسي
+        if (!(cz === -edge && side === -1))
+          pushFlat(cx + i * 2.6, cz + side * (ROAD / 2 + 1.6), 1.4, 2.6); // عبور الشارع الرأسي
         pushFlat(cx + side * (ROAD / 2 + 1.6), cz + i * 2.6, 2.6, 1.4); // عبور الشارع الأفقي
+      }
+      // خط توقف قبل الزيبرا في حارة الاقتراب فقط (سير يمين زي مصر: الرأسي +z حارته الغربية x-3.4 والأفقي +x حارته الجنوبية z+3.4)،
+      // على بعد 10.6م من مركز التقاطع (الزيبرا 7.3..9.9) ويمتد نصف عرض الطريق من المنتصف لحافة الرصيف.
+      // لا خط لاقتراب من خارج المدينة عند الحواف (لا طريق هناك، وشمالًا الكورنيش).
+      if (cz + side * BLOCK / 2 >= -edge - 1 && cz + side * BLOCK / 2 <= edge + 1 && !(cz === -edge && side === -1) && !(cz === edge && side === 1)) {
+        pushFlat(cx + side * 3.1, cz + side * 10.6, 5.6, 0.45); stopLines++; // اقتراب رأسي
+      }
+      if (!(cx === -edge && side === -1) && !(cx === edge && side === 1)) {
+        pushFlat(cx + side * 10.6, cz - side * 3.1, 0.45, 5.6); stopLines++; // اقتراب أفقي
       }
     }
   }
@@ -219,12 +232,12 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
   const nodeId = (i, j) => i * roadCenters.length + j;
   for (let i = 0; i < roadCenters.length; i++)
     for (let j = 0; j < roadCenters.length - 1; j++) {
-      laneEdges.push({ from: nodeId(i, j), to: nodeId(i, j + 1), vertical: true, lane: roadCenters[i], dir: 1, offset: 3.4, length: BLOCK });
-      laneEdges.push({ from: nodeId(i, j + 1), to: nodeId(i, j), vertical: true, lane: roadCenters[i], dir: -1, offset: -3.4, length: BLOCK });
-      laneEdges.push({ from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: roadCenters[i], dir: 1, offset: -3.4, length: BLOCK });
-      laneEdges.push({ from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: roadCenters[i], dir: -1, offset: 3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(i, j), to: nodeId(i, j + 1), vertical: true, lane: roadCenters[i], dir: 1, offset: -3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(i, j + 1), to: nodeId(i, j), vertical: true, lane: roadCenters[i], dir: -1, offset: 3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: roadCenters[i], dir: 1, offset: 3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: roadCenters[i], dir: -1, offset: -3.4, length: BLOCK });
     }
-  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length, speedBumps: bumpMats.length, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines, stopLines, speedBumps: bumpMats.length, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
   window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
@@ -247,7 +260,7 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low') {
 
 const player = {
   mesh: makeCar(0xf9a825, true, 1, 'high'),
-  pos: new THREE.Vector3(3.5, 0, 26), heading: Math.PI, speed: 0, steer: 0,
+  pos: new THREE.Vector3(-3.5, 0, 26), heading: Math.PI, speed: 0, steer: 0, // بداية في حارة اليمين (جنوبًا: الجانب الغربي)
   fuel: 80, damage: 0,
 };
 scene.add(player.mesh);
@@ -827,14 +840,30 @@ function step(dt) {
     }
   }
 
-  /* المشاة */
+  /* المشاة: انتظار عند حافة الرصيف قبل دخول عبور فيه عربية قادمة (حزمة تمارا ب) */
+  let pedWaiting = 0;
   for (const w of walkers) {
-    w.s += w.dir * w.speed * dt; w.phase += dt * w.speed * 4.2;
+    const nextS = w.s + w.dir * w.speed * dt;
+    let hold = false;
+    for (const rc of roadCenters) {
+      if (Math.abs(w.s - rc) > 6.6 && Math.abs(nextS - rc) <= 6.6) {
+        // نقطة العبور: الماشي الرأسي يعبر الطريق الأفقي rc عند x=lane، والعكس
+        const px = w.vertical ? w.lane : rc, pz = w.vertical ? rc : w.lane;
+        const near = (vx, vz) => Math.abs((w.vertical ? vz : vx) - rc) < 7.5 && dist2(vx, vz, px, pz) < 225;
+        for (const t of traffic) if (t.vehicle.speed > 0.8 && near(t.mesh.position.x, t.mesh.position.z)) { hold = true; break; }
+        if (!hold && !foot && Math.abs(player.speed) > 0.8 && near(player.pos.x, player.pos.z)) hold = true;
+        break;
+      }
+    }
+    if (hold) { w.waitT = (w.waitT || 0) + dt; if (w.waitT > 5) hold = false; } else w.waitT = 0; // سقف انتظار ضد التجمد
+    if (hold) pedWaiting++;
+    else { w.s = nextS; w.phase += dt * w.speed * 4.2; }
     if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
     if (w.vertical) { w.mesh.position.set(w.lane, 0, w.s); w.mesh.rotation.y = w.dir > 0 ? 0 : Math.PI; }
     else { w.mesh.position.set(w.s, 0, w.lane); w.mesh.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
     if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) poseWalk(w.mesh, w.phase); // بعيد >90م: لا pose كل فريم
   }
+  window.__tamaraPedWaiting = pedWaiting;
 
   /* الراكب: بيشاور، يركب، يتكلم، يدفع */
   const P = game.passenger;
