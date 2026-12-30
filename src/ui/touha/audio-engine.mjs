@@ -73,7 +73,9 @@ export function createAudioEngine(opts = {}) {
 
   return {
     unlock: ensure,
-    setMuted(v) { muted = !!v; if (muted) stopEngine(); if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); },
+    // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
+    // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
+    setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); },
     setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); },
     get activeVoices() { return active; },
     get unlocked() { return unlocked; },
@@ -82,24 +84,35 @@ export function createAudioEngine(opts = {}) {
     setEngine(rpm01 = 0, load01 = 0) {
       if (muted || !unlocked || !ctx || ctx.state !== 'running') return false;
       const rpm = clamp01(rpm01), load = clamp01(load01), t = ctx.currentTime;
-      if (!engine) {
-        if (active >= maxVoices) return false;
-        const osc = ctx.createOscillator(), sub = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter(), g = ctx.createGain();
-        osc.type = 'sawtooth'; sub.type = 'square';
-        filter.type = 'lowpass'; filter.Q.value = 2;
-        g.gain.value = 0.0001;
-        osc.connect(filter); sub.connect(filter); filter.connect(g); g.connect(master);
-        osc.start(); sub.start();
-        engine = { osc, sub, filter, g, gen: generation };
-        active += 1;
+      // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
+      if (engine && Math.abs(rpm - engine.rpm) < 0.004 && Math.abs(load - engine.load) < 0.004) return true;
+      let made = null;
+      try {
+        if (!engine) {
+          if (active >= maxVoices) return false;
+          const osc = ctx.createOscillator(), sub = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter(), g = ctx.createGain();
+          osc.type = 'sawtooth'; sub.type = 'square';
+          filter.type = 'lowpass'; filter.Q.value = 2;
+          g.gain.value = 0.0001;
+          osc.connect(filter); sub.connect(filter); filter.connect(g); g.connect(master);
+          osc.start(); sub.start();
+          made = { osc, sub, filter, g, gen: generation, rpm: -1, load: -1 };
+          engine = made; active += 1;
+        }
+        const f = 48 + rpm * 172; // 48Hz سلانسيه لحد ~220Hz عند الخط الأحمر
+        engine.osc.frequency.setTargetAtTime(f, t, 0.05);
+        engine.sub.frequency.setTargetAtTime(f / 2, t, 0.05);
+        engine.filter.frequency.setTargetAtTime(320 + rpm * 1500 + load * 700, t, 0.08);
+        engine.g.gain.setTargetAtTime(0.035 + load * 0.05 + rpm * 0.02, t, 0.09);
+        engine.rpm = rpm; engine.load = load;
+        return true;
+      } catch { // فشل إنشاء/أتمتة لا يسمم المحرك ولا يسرّب عدّاد أصوات
+        if (made) { engine = null; active = Math.max(0, active - 1);
+          try { made.osc.stop(); made.sub.stop(); } catch {}
+          try { made.osc.disconnect(); made.sub.disconnect(); made.filter.disconnect(); made.g.disconnect(); } catch {} }
+        return false;
       }
-      const f = 48 + rpm * 172; // 48Hz سلانسيه لحد ~220Hz عند الخط الأحمر
-      engine.osc.frequency.setTargetAtTime(f, t, 0.05);
-      engine.sub.frequency.setTargetAtTime(f / 2, t, 0.05);
-      engine.filter.frequency.setTargetAtTime(320 + rpm * 1500 + load * 700, t, 0.08);
-      engine.g.gain.setTargetAtTime(0.035 + load * 0.05 + rpm * 0.02, t, 0.09);
-      return true;
     },
     stopEngine,
     get engineOn() { return !!engine; },

@@ -65,3 +65,19 @@ tc8.setEnabled(true); tc8.destroy(); inputs8.length = 0;
 gasBtn8.l.keydown({ key: 'Enter', repeat: false, preventDefault(){} });
 ok(inputs8.length === 0, 'keyboard cannot drive after destroy');
 console.log(`touha touch tests round8: ${n}/${n} passed`);
+
+// جولة 9: عرض 360 + بنزين كيبورد لا يعلق عند نقل التركيز
+ok(CSS7.includes('@media (max-width:400px)'), 'narrow screens shrink touch clusters to fit 360px');
+const doc9 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, _l: {}, addEventListener(k,f){this._l[k]=f;}, removeEventListener(){} };
+const tc9 = mountTouchControls({ doc: doc9, onInput: () => {} });
+const gasBtn9 = doc9.body.children[0].children[1].children[1].children[2];
+gasBtn9.l.keydown({ key: ' ', repeat: false, preventDefault(){} });
+ok(tc9.input().gas === true, 'keyboard space holds gas');
+gasBtn9.l.blur();
+ok(tc9.input().gas === false, 'focus transfer releases keyboard gas (no stuck pedal)');
+gasBtn9.l.keydown({ key: 'Enter', repeat: false, preventDefault(){} });
+doc9._l.keyup({ key: 'Enter' });
+ok(tc9.input().gas === false, 'document keyup safety net releases gas');
+tc9.destroy();
+console.log(`touha touch tests round9: ${n}/${n} passed`);

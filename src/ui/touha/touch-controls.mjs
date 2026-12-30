@@ -13,7 +13,10 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-small{width:56px;height:56px;font-size:20px}
 #touha-drive button.td-on{background:#ffb300;color:#1a1200}
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
-@media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}`;
+@media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}
+@media (max-width:400px){#touha-drive{padding-left:8px;padding-right:8px}
+ #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
+ #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:44px;height:44px}}`;
 
 const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];
@@ -118,13 +121,21 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
       e.preventDefault?.(); reduceTouchEvent(state, { type: 'down', pointerId: 'kbd', control: kind }); emit(); });
     b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return;
       reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); emit(); });
+    // نقل التركيز أثناء ضغط مسافة/Enter: keyup بيروح لعنصر تاني فالبنزين يعلق.
+    // فقدان تركيز الزر يحرر ضغطة الكيبورد بتاعته فورًا.
+    b.addEventListener('blur', () => { if (destroyed) return;
+      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); emit(); });
     btns[kind] = b;
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
   let destroyed = false;
   const onBlur = () => { reduceTouchEvent(state, { type: 'blur' }); emit(); };
   const onVis = () => { if (doc.hidden) { reduceTouchEvent(state, { type: 'hidden' }); emit(); } };
+  const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
+    for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind });
+    emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
   doc.addEventListener?.('visibilitychange', onVis);
+  doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
   doc.body.appendChild(root);
   const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس
@@ -140,6 +151,7 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     get mode() { return mode; },
     destroy() { if (destroyed) return; destroyed = true; reduceTouchEvent(state, { type: 'reset' }); try { onInput?.(deriveDriveInput(state)); } catch {}
       doc.removeEventListener?.('visibilitychange', onVis);
+      doc.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onBlur);
       root.remove?.(); } };
 }

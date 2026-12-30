@@ -30,6 +30,42 @@ function shortestAngle(a) {
 }
 const fin = (v, d = 0) => Number.isFinite(v) ? v : d;
 
+// فهرس مكاني شبكي لعوائق المدينة: تمرير آلاف الصناديق كل فريم كان O(n) كامل.
+// العقد: المضيف يمرر نفس المصفوفة ولا يعدّل عناصرها في مكانها؛ عند تغيير
+// العوائق يمرر مصفوفة جديدة أو يغيّر الطول فيُبنى الفهرس من جديد.
+// صندوق معكوس الحدود يُطبَّع بتبديل الطرفين بدل ابتلاعه صامتًا كأنه مش موجود.
+const CELL = 8, BIG = 32;
+const indexCache = new WeakMap();
+function buildIndex(colliders) {
+  const cells = new Map(), big = [];
+  for (const b of colliders) {
+    if (!b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite)) continue;
+    const box = { minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
+                  minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) };
+    if (box.maxX - box.minX > BIG || box.maxZ - box.minZ > BIG) { big.push(box); continue; }
+    const x0 = Math.floor((box.minX - HERO_RADIUS) / CELL), x1 = Math.floor((box.maxX + HERO_RADIUS) / CELL);
+    const z0 = Math.floor((box.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((box.maxZ + HERO_RADIUS) / CELL);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const k = cx + ',' + cz;
+      let arr = cells.get(k); if (!arr) cells.set(k, arr = []);
+      arr.push(box);
+    }
+  }
+  return { len: colliders.length, cells, big };
+}
+function nearbyBoxes(colliders, x, z) {
+  if (!Array.isArray(colliders) || colliders.length === 0) return [];
+  let idx = indexCache.get(colliders);
+  if (!idx || idx.len !== colliders.length) { idx = buildIndex(colliders); indexCache.set(colliders, idx); }
+  // 3×3 خلايا: مخرج الدفع قد يعبر حد خلية لصندوق تاني، فلازم يتشاف قبل اختياره
+  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), seen = new Set(), out = [...idx.big];
+  for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
+    const arr = idx.cells.get(i + ',' + j); if (!arr) continue;
+    for (const b of arr) if (!seen.has(b)) { seen.add(b); out.push(b); }
+  }
+  return out;
+}
+
 // input: {x,z} اتجاه مرغوب (يُطبَّع)، run: جري. dt بالثواني.
 export function stepHero(state, input, dt, colliders = []) {
   if (!state || typeof state !== 'object') return { speed: 0, moving: false, stamina: 0, hit: false };
@@ -64,19 +100,24 @@ export function stepHero(state, input, dt, colliders = []) {
   else if (dv > 0) { state.vx += dvx / dv * rate; state.vz += dvz / dv * rate; }
   // تكامل منفصل المحاور + اصطدام منزلق اختياري بنفس صيغة عوائق index.html {minX,maxX,minZ,maxZ}
   let hit = false;
-  const boxes = Array.isArray(colliders) ? colliders : [];
-  const valid = b => b && [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite) && b.minX <= b.maxX && b.minZ <= b.maxZ;
-  const inside = (b, x, z) => x > b.minX - HERO_RADIUS && x < b.maxX + HERO_RADIUS && z > b.minZ - HERO_RADIUS && z < b.maxZ + HERO_RADIUS;
-  // اختراق كلي: دخول من برّه ممنوع، ومن جوه أي حركة تقلل مجموع الاختراق مسموحة
-  // (صندوقان متداخلان كانا يحبسان البطل نهائيًا بقاعدة أقرب حافة لكل صندوق)
-  const depth = (b, x, z) => inside(b, x, z)
-    ? Math.min(x - (b.minX - HERO_RADIUS), (b.maxX + HERO_RADIUS) - x,
-               z - (b.minZ - HERO_RADIUS), (b.maxZ + HERO_RADIUS) - z) : 0;
-  const totalDepth = (x, z) => boxes.reduce((s, b) => s + (valid(b) ? depth(b, x, z) : 0), 0);
+  const boxes = nearbyBoxes(colliders, state.x, state.z);
+  // دائرة نصف قطرها HERO_RADIUS ضد صندوق: الركن دائري لا مربع موسّع،
+  // فلا حائط غير مرئي عند الأركان. العمق = مقدار الاختراق الحقيقي.
+  const depth = (b, x, z) => {
+    const cx = Math.min(b.maxX, Math.max(b.minX, x));
+    const cz = Math.min(b.maxZ, Math.max(b.minZ, z));
+    const d = Math.hypot(x - cx, z - cz);
+    if (d > 0) return Math.max(0, HERO_RADIUS - d);
+    return HERO_RADIUS + Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z); // المركز جوه
+  };
+  const totalDepth = (x, z) => boxes.reduce((s, b) => s + depth(b, x, z), 0);
   const curDepth = totalDepth(state.x, state.z);
-  if (curDepth > 0) { // جوه مبنى/صناديق متداخلة: دفع لأقرب مخرج خارج الكل، لا حبس ولا عبور
+  if (curDepth > 0 && !rule.canWalk) {
+    // قاعد دركسيون/فتيس جوه صندوق (العربية نفسها): لا دفع ولا انزلاق شبحي
+    state.vx = 0; state.vz = 0; hit = true;
+  } else if (curDepth > 0) { // جوه مبنى/صناديق متداخلة: دفع لأقرب مخرج خارج الكل، لا حبس ولا عبور
     let best = null;
-    for (const bx of boxes) { if (!valid(bx)) continue;
+    for (const bx of boxes) {
       for (const [ex, ez] of [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
                               [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]]) {
         if (totalDepth(ex, ez) > 0) continue;

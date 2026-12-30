@@ -392,3 +392,41 @@ const hStop8 = createHeroState(); hStop8.vz = 4.2;
 stepHero(hStop8, { x: 0, z: 0 }, 1 / 60);
 ok(hStop8.vz > 4.0 && hStop8.vz < 4.2, `stopping has inertia, no one-frame cliff (vz=${hStop8.vz.toFixed(3)})`);
 console.log(`touha ui tests round8 final: ${n}/${n} passed`);
+
+// --- جولة 9: قفل عيوب مراجعة المسار التاني ---
+const hSeat9 = createHeroState(); hSeat9.x = 5; hSeat9.z = 5; setGrip(hSeat9, 'steering');
+for (let i = 0; i < 120; i++) stepHero(hSeat9, { x: 1, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
+ok(hSeat9.x === 5 && hSeat9.z === 5, 'seated inside collider: no ghost slide/teleport');
+const hCorner9 = createHeroState(); hCorner9.x = -0.28; hCorner9.z = -0.28;
+stepHero(hCorner9, { x: 0, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
+ok(hCorner9.x === -0.28 && hCorner9.z === -0.28, 'corner is round: no invisible square wall');
+const hInv9 = createHeroState(); hInv9.x = -2; hInv9.z = 5;
+for (let i = 0; i < 240; i++) stepHero(hInv9, { x: 1, z: 0 }, 1 / 60, [{ minX: 2, maxX: 0, minZ: 10, maxZ: 0 }]);
+ok(hInv9.x <= -0.3, `inverted box normalized, still blocks (x=${hInv9.x.toFixed(2)})`);
+const city9 = [];
+for (let i = 0; i < 5000; i++) city9.push({ minX: 100 + i * 10, maxX: 105 + i * 10, minZ: 100, maxZ: 105 });
+city9.push({ minX: 0, maxX: 2, minZ: 0, maxZ: 10 });
+const hCity9 = createHeroState(); hCity9.x = -2; hCity9.z = 5;
+for (let i = 0; i < 240; i++) stepHero(hCity9, { x: 1, z: 0 }, 1 / 60, city9);
+ok(hCity9.x <= -0.3, 'spatial index: near wall blocks among 5000 far boxes');
+let osc9 = 0;
+globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
+  get currentTime(){return 50;}
+  createGain(){return new FakeNode();} createOscillator(){osc9++;return new FakeNode();}
+  createBiquadFilter(){return new FakeNode();} createDynamicsCompressor(){const c=new FakeNode();c.threshold=new FakeParam();c.ratio=new FakeParam();return c;}
+  resume(){return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} };
+const ae9 = createAudioEngine({ maxVoices: 12 });
+ae9.unlock(); ae9.setEngine(0.3, 0.4);
+const oscAfterStart9 = osc9;
+for (let i = 0; i < 5; i++) { ae9.setMuted(true); ae9.setMuted(false); ae9.setEngine(0.3, 0.4); }
+ok(ae9.engineOn && ae9.activeVoices === 1 && osc9 === oscAfterStart9, 'mute/unmute cycles never stack engines');
+ae9.close();
+globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
+  get currentTime(){return 50;}
+  createGain(){return new FakeNode();} createOscillator(){return new FakeNode();}
+  createBiquadFilter(){throw new Error('no filter');}
+  resume(){return Promise.resolve();} close(){return Promise.resolve();} };
+const ae9b = createAudioEngine({ maxVoices: 12 });
+ok(ae9b.unlock() && ae9b.setEngine(0.5, 0.5) === false && !ae9b.engineOn && ae9b.activeVoices === 0, 'setEngine failure: no throw, no leaked voice');
+delete globalThis.AudioContext;
+console.log(`touha ui tests round9: ${n}/${n} passed`);
