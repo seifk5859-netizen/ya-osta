@@ -698,11 +698,28 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);
-let touch = { gas: false, brake: false, left: false, right: false, handbrake: false };
-if (matchMedia('(pointer:coarse)').matches) // أزرار توحة على اللمس بس، مش على الديسكتوب
-  mountTouchControls({ onInput: i => { touch = i; },
-    onAction: a => { if (a === 'horn') horn(); else if (a === 'interact') interact();
-                     else if (a === 'camera') camMode = (camMode + 1) % 3; } });
+let touch = { gas: false, brake: false, left: false, right: false, handbrake: false, steer: 0 };
+/* توصيل مختار 22:15 لشريحة توحة الحيّة: توجيه تناظري (input.steer) + نظر بالسحب
+   (onLook) + زر تفاعل مفسّر (setInteract) — كانت في touch-controls.mjs بلا مضيف. */
+let lookYaw = 0, lookPitch = 0, lookReturning = false;
+const touchCtl = matchMedia('(pointer:coarse)').matches // أزرار توحة على اللمس بس، مش على الديسكتوب
+  ? mountTouchControls({ onInput: i => { touch = i; },
+      onLook: r => { lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
+                     lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.65);
+                     lookReturning = r.phase === 'end'; },
+      onAction: a => { if (a === 'horn') horn(); else if (a === 'interact') interact();
+                       else if (a === 'camera') camMode = (camMode + 1) % 3; } })
+  : null;
+function interactContext() { // سياق زر التفاعل: نفس مسافات interact() بالظبط
+  if (Math.abs(player.speed) > 1.2) return null;
+  const p = player.pos;
+  if (p.distanceTo(new THREE.Vector3(GAS.x + 16, 0, GAS.z + 16)) < 17)
+    return { label: 'فوّل', icon: '⛽' };
+  for (const sh of shopSpots)
+    if (p.distanceTo(new THREE.Vector3(sh.x, 0, sh.z)) < 15)
+      return sh.kind === 'mechanic' ? { label: 'صلّح', icon: '🔧' } : { label: 'اشتري', icon: '🛍️' };
+  return null;
+}
 $('phoneBtn').onclick = () => {
   const p = $('phone');
   p.style.display = p.style.display === 'block' ? 'none' : 'block';
@@ -797,7 +814,10 @@ function step(dt) {
   player.speed = clamp(player.speed, -9, maxSpeed);
   if (Math.abs(player.speed) < .04 && !gas && !brake) player.speed = 0;
 
-  const steerTarget = (left ? 1 : 0) - (right ? 1 : 0);
+  // كيبورد ثنائي، ولمس تناظري: steer توحة -1=يسار..1=يمين، وsteerTarget هنا عكسه
+  const steerTarget = (keys.ArrowLeft || keys.KeyA) ? 1
+    : (keys.ArrowRight || keys.KeyD) ? -1
+    : Number.isFinite(touch.steer) ? -clamp(touch.steer, -1, 1) : 0;
   player.steer += (steerTarget - player.steer) * Math.min(1, dt * 9);
   const turnRate = player.steer * clamp(Math.abs(player.speed) / 9, 0, 1) * (hand ? 1.7 : 1.05) * (0.7 + vehicleParams.grip * 0.4);
   player.heading += turnRate * dt * Math.sign(player.speed || 1);
@@ -921,13 +941,19 @@ function step(dt) {
 
   /* الكاميرا: مطاردة / فوق / قريبة */
   const back = [11.5, 26, 6.5][camMode], up = [4.6, 20, 2.4][camMode];
+  if (lookReturning) { // بعد رفع الصباع النظر يرجع لقدام تدريجيًا وانت سايق
+    const k = Math.min(1, dt * 2.2);
+    lookYaw -= lookYaw * k; lookPitch -= lookPitch * k;
+    if (Math.abs(lookYaw) < .002 && Math.abs(lookPitch) < .002) lookReturning = false;
+  }
+  const camAngle = player.heading - lookYaw; // سحب يمين = بص يمين
   const desired = new THREE.Vector3(
-    player.pos.x + Math.sin(player.heading) * back, up,
-    player.pos.z + Math.cos(player.heading) * back);
+    player.pos.x + Math.sin(camAngle) * back, up + lookPitch * 3,
+    player.pos.z + Math.cos(camAngle) * back);
   camPos.lerp(desired, Math.min(1, dt * (camMode === 2 ? 7 : 3.2)));
   camera.position.copy(camPos);
-  camera.lookAt(player.pos.x - Math.sin(player.heading) * 7, 1.3,
-    player.pos.z - Math.cos(player.heading) * 7);
+  camera.lookAt(player.pos.x - Math.sin(camAngle) * 7, 1.3 + lookPitch * 7,
+    player.pos.z - Math.cos(camAngle) * 7);
 
   /* صوت الموتور */
   if (audio && engineOsc) {
@@ -936,7 +962,7 @@ function step(dt) {
   }
   if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
   hudTimer -= dt;
-  if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18; }
+  if (hudTimer <= 0) { refreshHUD(); drawMinimap(); touchCtl?.setInteract(interactContext()); hudTimer = .18; }
 }
 
 function drawMinimap() {
