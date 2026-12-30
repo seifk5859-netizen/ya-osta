@@ -20,7 +20,8 @@ export function createPhoneState(opts = {}) {
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
     inbox: {}, // مهيأ من الأول: قراءة phone.inbox.messages قبل أول notify لا تقع
-    offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn}
+    offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn,pickupM?,tripM?,dest?,etaMin?}
+    activeJob: null, // طلب مقبول حي: {id,kind,text,fare,stage:'pickup'|'dropoff',since,pickupM?,tripM?,dest?} — القبول لا يموت بصمت
     nextOffer: null, // عرض تالٍ واحد يستنى حسم الحالي، وساعته تبدأ عند الترقية
   };
 }
@@ -118,6 +119,9 @@ export function setOffer(state, offer = {}) {
     fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(offer.expiresIn)) ? num(offer.expiresIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
   };
+  // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا
+  for (const k of ['pickupM','tripM','etaMin']) { const v = num(offer[k]); if (Number.isFinite(v) && v >= 0) incoming[k] = Math.min(1e6, v); }
+  if (typeof offer.dest === 'string' && offer.dest.trim()) incoming.dest = clip(offer.dest.trim(), 60);
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
   if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
@@ -195,6 +199,9 @@ export function respondOffer(state, accept) {
   if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
+  if (accept) state.activeJob = { id: offer.id, kind: offer.kind, text: offer.text, fare: offer.fare, stage: 'pickup', since: Date.now(),
+    ...(offer.pickupM !== undefined ? { pickupM: offer.pickupM } : {}), ...(offer.tripM !== undefined ? { tripM: offer.tripM } : {}),
+    ...(offer.dest ? { dest: offer.dest } : {}) }; // طلب حي يفضل باين في التطبيق لحد ما المضيف يقدّم مرحلته
   const p = promoteNextOffer(state); return { ok: true, accepted: !!accept, offer, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) };
 }
 
@@ -208,4 +215,14 @@ export function rolloverDay(state, need = 0) {
   if (state.inbox) delete state.inbox.family;
   if (state.unread) state.unread.family = 0;
   return { ok: true, familyNeed: state.familyNeed };
+}
+
+// المضيف يقدّم مرحلة الطلب النشط: pickup→dropoff→done/cancelled (الأخيرتان يمسحان البطاقة ويُبلَّغان)
+export function setJobStage(state, stage) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!state.activeJob || typeof state.activeJob !== 'object') { try { state.activeJob = null; } catch {} return { ok: false, reason: 'no_active_job' }; }
+  if (!['pickup','dropoff','done','cancelled'].includes(stage)) return { ok: false, reason: 'unknown_stage' };
+  const job = state.activeJob;
+  if (stage === 'done' || stage === 'cancelled') { state.activeJob = null; return { ok: true, job, stage }; }
+  job.stage = stage; return { ok: true, job, stage };
 }

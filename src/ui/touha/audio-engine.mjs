@@ -218,7 +218,7 @@ export function createAudioEngine(opts = {}) {
         lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
         expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
         lowBattery: [740, 554, 'square', 0.2, 0.07] };
-      const t = table[name]; if (!t || !cool('sfx', 0.12)) return false;
+      const t = Object.hasOwn(table, name) ? table[name] : null; if (!t || !cool('sfx', 0.12)) return false; // أسماء prototype لا تشغّل نغمة افتراضية
       const ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4] });
       if (ok) stamp('sfx'); return ok; },
     step(speed = 1.4) { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4; if (!cool('step', v > 2 ? 0.12 : 0.18)) return false; const ok = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.06 + v * 0.012 }); if (ok) stamp('step'); return ok; }, // خطوة جري أسرع وأعلى من خطوة مشي، لا نغمة واحدة

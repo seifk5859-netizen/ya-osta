@@ -113,7 +113,7 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
   const a = Number.isFinite(wheelAngle) ? Math.atan2(Math.sin(wheelAngle), Math.cos(wheelAngle)) : 0; // زاوية ضخمة فاسدة لا تكدس اليدين في نقطة
   const left = { x: cx + r * Math.cos(Math.PI + a), y: cy + r * Math.sin(Math.PI + a) };
   const right = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-  return { left, right, radius: r, needsRegrip: Math.abs(a) > Math.PI / 2 };
+  return { left, right, radius: r, needsRegrip: Number.isFinite(wheelAngle) && Math.abs(wheelAngle) > Math.PI / 2 }; // لفة كاملة تراكمية تُعلَّم: التطبيع كان يخفيها
 }
 
 // انحناء 0..1 لزوايا مفاصل حقيقية بالراديان بحدود تشريحية: MCP لحد 85°،

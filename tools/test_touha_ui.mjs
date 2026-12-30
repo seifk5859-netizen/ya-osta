@@ -953,7 +953,7 @@ ok(ui26.phone.inbox.family && ui26.phone.unread.family >= 1, 'r26 family inbox s
 ui26.rolloverDay(200);
 ok(!ui26.phone.inbox.family && ui26.phone.unread.family === 0, 'r26 rollover clears family inbox/badge');
 const hostBefore26 = host26; ui26.sync(0.2); ui26.sync(0.2);
-ok(host26 > hostBefore26, 'r26 hostSlot refreshes on sync while open');
+ok(host26 === hostBefore26, 'r27 hostSlot cached per app (was r26 refresh-every-sync)'); ui26.hud.refreshHost(); ok(host26 > hostBefore26, 'r27 refreshHost explicit');
 ui26.offer({ id: 'j26', text: 'مشوار', fare: 40, expiresIn: 30 });
 g26.battery = 0; g26.phoneDead = true; // موت من المضيف قبل sync
 const banner26 = doc26.body.children.find(e => e.id === 'touha-offer');
@@ -976,3 +976,45 @@ for (let i = 0; i < 180; i++) { const cz = -3 + 8 * (i / 60);
   stepHero(h26, { x: 0, z: 0 }, 1 / 60, [], [{ minX: -0.9, maxX: 0.9, minZ: cz - 2.2, maxZ: cz + 2.2, vx: 0, vz: 8 }]); }
 ok(Math.abs(h26.z) < 3 && Math.abs(h26.x) > 0.9, `r26 hero at car edge slides aside x=${h26.x.toFixed(2)} z=${h26.z.toFixed(2)}`);
 console.log(`touha ui tests round26: ${n}/${n} passed`);
+
+// جولة 27: مبلغ تأكيد بعد resync، readonly جزئي، جري هجين، sfx prototype، regrip لفة، بيانات عرض، طلب نشط، chargeTo/reset، hostSlot بمفتاح
+import { setJobStage as sjs27 } from '../src/ui/touha/phone-state.mjs';
+import { steeringHands as sh27 } from '../src/ui/touha/grips.mjs';
+const doc27 = fakeDoc(); const g27 = { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 };
+let host27 = 0;
+const ui27 = attachTouhaUi({ game: g27, doc: doc27, storage: false, hostSlot: () => host27++ });
+const btn27 = doc27.body.children.find(e => e.id === 'touha-phone-btn');
+const panel27 = doc27.body.children.find(e => e.id === 'touha-phone');
+btn27.click();
+panel27.children.find(e => e.className === 'tp-apps').children.find(b => b.dataset.app === 'family').click();
+const act27 = panel27.children.find(e => e.className === 'tp-action');
+act27.click(); // تأكيد 100
+g27.familyNeed = 400; // المضيف غيّر قبل المزامنة الجاية
+act27.click();
+ok(g27.money === 500 && g27.familyPaid === 0, 'r27 resync-changed amount not sent on old confirm');
+act27.click();
+ok(g27.money === 100 && g27.familyPaid === 400, 'r27 re-confirm sends new amount');
+const hostBefore27 = host27; ui27.sync(0.2); ui27.sync(0.2);
+ok(host27 === hostBefore27, 'r27 hostSlot not rebuilt every sync');
+ui27.hud.refreshHost();
+ok(host27 > hostBefore27, 'r27 refreshHost explicit');
+ui27.offer({ id: 'd27', kind: 'delivery', text: 'طلب كشري', fare: 60, expiresIn: 30, pickupM: 850, tripM: 2400, dest: 'الكورنيش', etaMin: 9 });
+ok(ui27.phone.offer.pickupM === 850 && ui27.phone.offer.tripM === 2400 && ui27.phone.offer.dest === 'الكورنيش', 'r27 offer decision fields preserved');
+const banner27 = doc27.body.children.find(e => e.id === 'touha-offer');
+ok(JSON.stringify(banner27).includes('850') || banner27.children?.[0]?.textContent?.includes('850'), 'r27 banner shows pickup distance');
+banner27.children[1].children.find(b => b.dataset?.offer === 'accept').click();
+ok(ui27.phone.activeJob?.stage === 'pickup' && ui27.phone.activeJob?.fare === 60, 'r27 accepted offer becomes activeJob');
+ok(ui27.setJobStage('dropoff').ok && ui27.phone.activeJob.stage === 'dropoff', 'r27 setJobStage dropoff');
+ok(ui27.setJobStage('done').ok && ui27.phone.activeJob === null, 'r27 setJobStage done clears');
+ok(!sjs27(ui27.phone, 'pickup').ok, 'r27 setJobStage without job safe');
+ui27.phone.battery = 0; ui27.phone.dead = true; g27.battery = 0; g27.phoneDead = true;
+ok(ui27.chargeTo(1) > 0.99 && !ui27.phone.dead, 'r27 chargeTo full revives');
+const rs27 = ui27.reset({ battery: 0.5 });
+ok(rs27.ok && Math.abs(ui27.phone.battery - 0.5) < 1e-9 && ui27.phone.activeJob === null, 'r27 reset new game');
+ui27.destroy();
+const g27ro = { money: 100, familyPaid: 0 }; Object.defineProperty(g27ro, 'familyNeed', { value: 180, writable: false });
+const ui27ro = attachTouhaUi({ game: g27ro, doc: fakeDoc(), storage: false });
+ok(ui27ro.ok === false && ui27ro.reason === 'game_readonly' && ui27ro.chargeTo() === 0 && !ui27ro.reset().ok, 'r27 partial readonly safe shape');
+ok(sh27({ x: 0, y: 0 }, Math.PI * 2).needsRegrip === true, 'r27 full-turn regrip flagged');
+ok(unreadTotal({ battery: 0, dead: true, unread: { messages: 2 }, offer: { id: 'x' } }) === 0, 'r27 dead phone no badge');
+console.log(`touha ui tests round27: ${n}/${n} passed`);

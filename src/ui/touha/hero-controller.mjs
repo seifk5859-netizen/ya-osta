@@ -109,7 +109,7 @@ export function createHeroController(opts = {}) {
       const yaw = Number.isFinite(f.cameraYaw) ? f.cameraYaw : heroYawFromHeading(f.gameHeading); const ti = touch?.heroInput ? safe(() => touch.heroInput(yaw)) : null; // gameHeading عربية يتحول، لا مشي للخلف
       const kb = f.keyboard;
       const input = ti && Math.hypot(ti.x ?? 0, ti.z ?? 0) > 0.12 ? { ...ti, run: !!(ti.run || kb?.run) }
-        : kb && Math.hypot(kb.x ?? 0, kb.z ?? 0) > 0.05 ? kb : (ti ?? kb); // لمس خامل لا يحجب كيبورد جهاز هجين
+        : kb && Math.hypot(kb.x ?? 0, kb.z ?? 0) > 0.05 ? { ...kb, run: !!(kb.run || ti?.run) } : (ti ?? kb); // جري اللمس لا يضيع مع اتجاه كيبورد (دمج متماثل) ولمس خامل لا يحجب كيبورد
       const r = stepHero(hero, input ?? { x: 0, z: 0 }, dt, f.colliders ?? [], f.dynamicColliders ?? []);
       for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)
         safe(() => audio?.step?.(r.speed)); // خطوات الفريم البطيء مسموعة بسقف 3: لا صمت ولا انفجار أصوات
