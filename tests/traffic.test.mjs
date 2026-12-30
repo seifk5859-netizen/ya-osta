@@ -144,4 +144,32 @@ check('معاملات IDM فاسدة ترجع تسارعًا منتهيًا لا
     assert.ok(Number.isFinite(idmAcceleration({ speed: 5, cruise: 10, gap: 8, leaderSpeed: 3, ...bad })));
 });
 
+check('عوائق المضيف: فرملة خلف تاكسي واقف وماشي، ولا فرملة لمعاكس/رصيف/ورا', () => {
+  const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0 && graph.nodes[e.from].z === -60);
+  const run = (obs, secs = 8, move = null) => {
+    const v = makeVehicle(edge, { s: 20, speed: 9, cruise: 9 });
+    for (let t = 0; t < secs; t += 1 / 30) { if (move) move(obs, 1 / 30); stepTraffic(graph, [v], 1 / 30, () => 0, [obs]); }
+    return v;
+  };
+  // تاكسي واقف في الحارة عند s=50: وقفة صدام-لصدام بلا اختراق
+  const taxi = run({ x: -3.4, z: -10, halfLength: 2.3, corridor: 2.15 });
+  assert.ok(taxi.speed < 0.5 && taxi.s > 40 && taxi.s < 44.5, `تاكسي: s=${taxi.s.toFixed(2)} v=${taxi.speed.toFixed(2)}`);
+  // ماشي داخل الطريق عند نفس النقطة: وقفة أقرب بجسمه الصغير
+  const ped = run({ x: -3.4, z: -10, halfLength: 0.35, corridor: 1.55 });
+  assert.ok(ped.speed < 0.5 && ped.s > 42 && ped.s < 46.5, `ماشي: s=${ped.s.toFixed(2)} v=${ped.speed.toFixed(2)}`);
+  // حارة معاكسة ورصيف وورا العربية: لا فرملة وهمية
+  for (const obs of [{ x: 3.4, z: -10, halfLength: 2.3, corridor: 2.15 },
+                     { x: -9.4, z: -10, halfLength: 0.35, corridor: 1.55 },
+                     { x: -3.4, z: -50, halfLength: 2.3, corridor: 2.15 }]) {
+    const v = run(obs, 2);
+    assert.ok(v.speed > 8.5, 'فرملة وهمية: ' + v.speed.toFixed(2));
+  }
+  // تاكسي متحرك بسرعة قريبة: متابعة لا وقفة حائط
+  const moving = { x: -3.4, z: -10, halfLength: 2.3, corridor: 2.15, vz: 8 };
+  const follow = run(moving, 4, (o, dt) => { o.z += 8 * dt; });
+  assert.ok(follow.speed > 6, 'متابعة تاكسي متحرك: ' + follow.speed.toFixed(2));
+  // سقف الفرملة
+  assert.ok(idmAcceleration({ speed: 13, cruise: 13, gap: 0.5, leaderSpeed: 0 }) >= -14);
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
