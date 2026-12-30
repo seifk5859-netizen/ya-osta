@@ -157,7 +157,8 @@ function takeStaleQueued(state){ if(state.nextOffer && (Number.isFinite(state.ne
 export function tickOffer(state, seconds) {
   let elapsed = secs(seconds);
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
-  try { if (state.offer && typeof state.offer !== 'object') state.offer = null; if (state.nextOffer && typeof state.nextOffer !== 'object') state.nextOffer = null; } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض فاسد/مجمّد لا يرمي
+  try { if (state.offer && typeof state.offer !== 'object') state.offer = null; if (state.nextOffer && typeof state.nextOffer !== 'object') state.nextOffer = null;
+    if (state.offer && !Object.isExtensible(state.offer)) state.offer = { ...state.offer }; if (state.nextOffer && !Object.isExtensible(state.nextOffer)) state.nextOffer = { ...state.nextOffer }; } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض مجمّد يُستنسخ قبل التعديل فلا يرمي
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
   // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة
   // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.

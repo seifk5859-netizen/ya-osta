@@ -1050,3 +1050,24 @@ doc28b.body.children.find(e => e.id === 'touha-offer').children[1].children[0].c
 ok(ui28b.phone.activeJob === null, 'r28 throttled sync: accept after real expiry rejected');
 ui28b.destroy();
 console.log(`touha ui tests round28: ${n}/${n} passed`);
+
+// جولة 29: reset يبلّغ، حفظ تبويبين، عرض مجمّد
+const doc29 = fakeDoc(); const toggles29 = [], offers29 = [];
+const ui29 = attachTouhaUi({ game: { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc29, storage: false,
+  onToggle: v => toggles29.push(v), onOffer: r => offers29.push(r) });
+doc29.body.children.find(e => e.id === 'touha-phone-btn').click();
+ui29.offer({ id: 'r29', fare: 40, expiresIn: 30 });
+ui29.reset({ battery: 0.9 });
+ok(toggles29.at(-1) === false && offers29.some(r => r.reason === 'reset' && r.offer.id === 'r29'), 'r29 reset notifies toggle+offer');
+ui29.destroy();
+const store29 = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; }, removeItem(k) { delete this.data[k]; } };
+const ui29a = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.82 }, doc: fakeDoc(), storage: store29 });
+const ui29b = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.82 }, doc: fakeDoc(), storage: store29 });
+ui29a.chargeTo(1);
+ui29b.sync(1); ui29b.sync(1);
+ok(JSON.parse(store29.data['touha-phone-v1']).battery > 0.99, 'r29 stale tab does not clobber newer save');
+ui29a.destroy(); ui29b.destroy();
+const p29 = createPhoneState(); const { setOffer: so29, tickOffer: to29 } = await import('../src/ui/touha/phone-state.mjs');
+so29(p29, { id: 'f29', fare: 10, expiresIn: 30 }); Object.freeze(p29.offer);
+ok(to29(p29, 1).remaining === 29, 'r29 frozen offer ticks without throwing');
+console.log(`touha ui tests round29: ${n}/${n} passed`);

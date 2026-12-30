@@ -254,3 +254,9 @@ ok(deriveDriveInput(s26).hornHeld === true, 'r26 horn held');
 reduceTouchEvent(s26, { type: 'slide', pointerId: 1, control: null });
 ok(deriveDriveInput(s26).hornHeld === false, 'r26 slide horn to gap releases it');
 console.log(`touha touch tests round26: ${n}/${n} passed`);
+const s29 = createTouchInput();
+for (let i = 0; i < 40; i++) { reduceTouchEvent(s29, { type: 'down', pointerId: i + 1, control: 'horn' }); reduceTouchEvent(s29, { type: 'up', pointerId: i + 1, control: 'horn' }); }
+ok(s29.firedDropped === 8, 'r29 firedDropped counts overflow');
+drainActions(s29);
+ok(s29.firedDropped === 0, 'r29 firedDropped resets per drain');
+console.log(`touha touch tests round29: ${n}/${n} passed`);

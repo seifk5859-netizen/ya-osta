@@ -84,7 +84,7 @@ export function deriveDriveInput(state) {
            left: steer < 0, right: steer > 0, steer,
            hornHeld: (state.edge?.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
-export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; return a; }
+export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; state.firedDropped = 0; return a; } // firedDropped لكل drain لا تراكمي: قراءته مرتين لا تعدّ نفس الضياع
 // اصطلاح الزاوية: cameraYaw صفر = قدام +Z (heading البطل atan2(vx,vz))، عكس قدام عربية
 // index.html ‏(-sin heading,-cos heading). تمرير heading العربية كما هو يمشي البطل للخلف:
 // استعمل heroYawFromHeading(heading) أو مرّر gameHeading في hero-controller.step.

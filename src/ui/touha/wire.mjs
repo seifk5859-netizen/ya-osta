@@ -51,7 +51,15 @@ export function attachTouhaUi(opts = {}) {
   if (Number.isFinite(savedVol)) { try { snd.setVolume?.(savedVol); } catch {} } // حجم نصي محفوظ يُقرأ لا يُستبدل
   if (game.muted === true || game.muted === 'true') { try { snd.setMuted?.(true); } catch {} } // 'false' نصية لا تكتم
   game.volume = snd.volume ?? game.volume;
-  const saveLocal = () => { try { store?.setItem?.('touha-phone-v1', JSON.stringify({ battery: phone.battery, phoneDead: !!phone.dead, volume: snd.volume, muted: !!snd.muted })); } catch {} };
+  let lastSavedJson = '', lastSavedAt = Number.isFinite(savedLocal?.at) ? savedLocal.at : 0;
+  const saveLocal = () => { try { const cur = JSON.parse(store?.getItem?.('touha-phone-v1') ?? 'null');
+      if (cur && Number.isFinite(cur.at) && cur.at > lastSavedAt) { lastSavedAt = cur.at; lastSavedJson = JSON.stringify(cur); // تبويب تاني أحدث: اعتمد حفظه ولا تطمسه بمزامنة قديمة
+        if (Number.isFinite(num(cur.battery, NaN))) { phone.battery = Math.min(1, Math.max(0, num(cur.battery))); phone.dead = !!cur.phoneDead && phone.battery <= 0.05; if (phone.dead) phone.open = false; game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery; }
+        if (Number.isFinite(num(cur.volume, NaN))) { try { snd.setVolume?.(num(cur.volume)); } catch {} game.volume = snd.volume; }
+        if (typeof cur.muted === 'boolean') { try { snd.setMuted?.(cur.muted); } catch {} game.muted = !!snd.muted; } return; }
+      const body = { battery: phone.battery, phoneDead: !!phone.dead, volume: snd.volume, muted: !!snd.muted };
+      const json = JSON.stringify(body); if (json === lastSavedJson) return; // كتابة عند التغيير بس لا 6/ثانية
+      lastSavedJson = json; lastSavedAt = Date.now(); store?.setItem?.('touha-phone-v1', JSON.stringify({ ...body, at: lastSavedAt })); } catch {} };
 
   const legacy = hideLegacy ? ['phoneBtn', 'phone'].map(id => doc?.getElementById?.(id)).filter(Boolean) : [];
   const legacyDisplay = legacy.map(el => el.style?.display ?? '');
@@ -167,7 +175,10 @@ export function attachTouhaUi(opts = {}) {
     reset(opts = {}) { // لعبة جديدة عند المضيف: لا بطارية ميتة/كتم موروث من جلسة سابقة على نفس المتصفح
       if (destroyed) return { ok: false, reason: 'destroyed' };
       const o = (opts && typeof opts === 'object') ? opts : {};
-      try { store?.removeItem?.('touha-phone-v1'); } catch {}
+      try { store?.removeItem?.('touha-phone-v1'); } catch {} lastSavedJson = ''; lastSavedAt = Date.now();
+      if (phone.open) safe(() => onToggle?.(false)); // reset لا يسيب المضيف فاكر الموبايل مفتوح وقيادته مقفولة
+      if (phone.offer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: phone.offer }));
+      if (phone.nextOffer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: phone.nextOffer })); // عرض معلّق لا يختفي بصمت
       phone.battery = clamp01(o.battery ?? 0.82); phone.dead = phone.battery <= 0; phone.open = false;
       phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.unread = { messages: 0, delivery: 0, family: 0 }; phone.inbox = {}; phone.history = { messages: [], delivery: [], family: [] }; phone.ledger = []; phone.nav = null; phone.job = { kind: 'taxi', text: 'راكب مستنيك', fare: 0 }; phone.familySentToday = 0; lastMoney = game.money;
       if (o.volume !== undefined) { try { snd.setVolume?.(o.volume); } catch {} game.volume = snd.volume; }
