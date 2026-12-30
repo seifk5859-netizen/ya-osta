@@ -8,3 +8,4 @@ export * from "./interactions.mjs";
 export * from "./family.mjs";
 export * from "./neighbors.mjs";
 export * from "./dialogue.mjs";
+export * from "./phone-host.mjs";
