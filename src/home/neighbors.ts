@@ -122,7 +122,8 @@ export interface Standing { [id: string]: number }
 export function applyFavor(standing: Standing, id: NeighborId, action: FavorAction): Standing {
   const next = { ...standing };
   const cur = Number.isFinite(next[id]) ? next[id] : 0;
-  next[id] = Math.max(-100, Math.min(100, cur + FAVOR_DELTAS[action]));
+  const delta = Number.isFinite(FAVOR_DELTAS[action]) ? FAVOR_DELTAS[action] : 0; // فعل غير معروف ما يسممش السمعة بـNaN
+  next[id] = Math.max(-100, Math.min(100, cur + delta));
   return next;
 }
 

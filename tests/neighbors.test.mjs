@@ -58,6 +58,10 @@ for (let d = 1; d <= 20000; d++) {
   else assert.equal(e.amount, 0);
 }
 const rate = fired / 20000;
+// Unknown action must not poison standing with NaN (wiring-verification fix).
+assert.deepEqual(applyFavor({ hagg_mahmoud: 10 }, "hagg_mahmoud", "bogus_action"), { hagg_mahmoud: 10 });
+assert.ok(Number.isFinite(applyFavor({}, "hagg_mahmoud", undefined).hagg_mahmoud));
+
 console.log("neighbor event rate", rate.toFixed(3), "borrows", borrows);
 assert.ok(Math.abs(rate - NEIGHBOR_EVENT_CHANCE) < 0.01);
 assert.ok(borrows > 0);
