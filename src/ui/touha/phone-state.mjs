@@ -42,6 +42,7 @@ export function notify(state, channel, text = null) {
   if (!state.inbox || typeof state.inbox !== 'object') state.inbox = {};
   if (!Object.hasOwn(state.unread, channel)) return { ok: false, reason: 'unknown_channel' };
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
+  if (!Number.isFinite(state.unread[channel]) || state.unread[channel] < 0) state.unread[channel] = 0; // حفظ فاسد NaN لا يجمّد الشارة
   if (typeof text === 'string' && text) state.inbox[channel] = text.slice(0, 140);
   if (!(state.open && state.app === channel)) state.unread[channel] += 1;
   return { ok: true, unread: state.unread[channel] };
@@ -117,19 +118,13 @@ export function setOffer(state, offer = {}) {
     state.nextOffer = incoming;
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   }
-  state.offer = incoming;
-  notify(state, kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
+  state.offer = incoming; // العرض لا يطمس inbox الرسائل/الدليفري: شارتها من offer.kind في HUD
   return { ok: true, offer: state.offer };
 }
-function clearOfferNotice(state, offer) { // حسم العرض ينضف badge ونصه، لا يفضل كأنه جديد
-  const ch = offer?.kind === 'delivery' ? 'delivery' : 'messages';
-  if (state.unread) state.unread[ch] = 0;
-  if (state.inbox && state.inbox[ch] === offer?.text) delete state.inbox[ch];
-}
+function clearOfferNotice() { /* العرض منفصل عن inbox: حسمه لا يمسح رسائل ما اتقرتش */ }
 function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني
   if (!state.nextOffer || batteryDead(state)) return null;
-  state.offer = state.nextOffer; state.nextOffer = null;
-  notify(state, state.offer.kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
+  state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
   return state.offer;
 }
 export function tickOffer(state, seconds) {

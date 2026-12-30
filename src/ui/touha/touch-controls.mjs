@@ -81,9 +81,12 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
   ['handbrake', '🅿️', 'فرامل يد', 1, 1, 0], ['horn', '📯', 'كلاكس', 1, 1, 0], ['interact', '✋', 'تفاعل', 1, 1, 0],
   ['brake', '▼', 'فرامل ورجوع', 0, 1, 1], ['run', '🏃', 'جري', 1, 1, 1], ['gas', '▲', 'بنزين', 0, 1, 1],
 ];
+const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
+  input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
+  setEnabled: () => false, setMode: () => 'drive', destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
 export function mountTouchControls({ doc = globalThis.document, onInput = null, onAction = null } = {}) {
-  if (!doc?.createElement || !doc.body) return { ok: false, reason: 'no_dom' };
-  if (doc.getElementById?.('touha-drive')) return { ok: false, reason: 'already_mounted' };
+  if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
+  if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
   if (!doc.getElementById?.('touha-drive-style')) {
     const style = doc.createElement('style');
     style.id = 'touha-drive-style'; style.textContent = TOUCH_CONTROLS_CSS;
@@ -131,7 +134,8 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     // نقل التركيز أثناء ضغط مسافة/Enter: keyup بيروح لعنصر تاني فالبنزين يعلق.
     // فقدان تركيز الزر يحرر ضغطة الكيبورد بتاعته فورًا.
     b.addEventListener('blur', () => { if (destroyed) return;
-      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); emit(); });
+      const had = (state.held[kind] ?? state.edge[kind])?.has('kbd');
+      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); if (had) emit(); }); // بلا تغيير = بلا emit
     btns[kind] = b;
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
@@ -139,18 +143,21 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
   const onBlur = () => { reduceTouchEvent(state, { type: 'blur' }); emit(); };
   const onVis = () => { if (doc.hidden) { reduceTouchEvent(state, { type: 'hidden' }); emit(); } };
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
+    const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has('kbd'));
     for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind });
-    emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
-  const onPointerEnd = e => { if (destroyed) return; // شبكة أمان لو فشل setPointerCapture
-    for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: e.pointerId ?? 0, control: kind });
-    emit(); };
+    if (had) emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
+  const onPointerEnd = e => { if (destroyed) return; // شبكة أمان لو فشل setPointerCapture، صامتة بلا تغيير
+    const pid = e.pointerId ?? 0;
+    const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has(pid));
+    for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: pid, control: kind });
+    if (had) emit(); };
   globalThis.addEventListener?.('pointerup', onPointerEnd);
   globalThis.addEventListener?.('pointercancel', onPointerEnd);
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
   doc.body.appendChild(root);
-  const legacyTouch = doc.getElementById?.('touha-touch'); if (legacyTouch) legacyTouch.hidden = true; // لا زرّي كلاكس مهما ترتيب التركيب
+  const legacyTouch = doc.getElementById?.('touha-touch'); const legacyHidden = legacyTouch?.hidden; if (legacyTouch) legacyTouch.hidden = true; // لا زرّي كلاكس مهما ترتيب التركيب
   const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس
     if (btns.run) btns.run.hidden = mode !== 'foot';
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';
@@ -172,5 +179,6 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
       doc.removeEventListener?.('visibilitychange', onVis);
       doc.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onBlur);
+      if (legacyTouch && legacyTouch.hidden) legacyTouch.hidden = !!legacyHidden; // رجّع ما أخفيناه
       root.remove?.(); } };
 }

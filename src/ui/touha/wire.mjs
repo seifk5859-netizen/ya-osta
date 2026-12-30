@@ -25,9 +25,12 @@ export function attachTouhaUi(opts = {}) {
   const phone = createPhoneState({ wallet: game.money, familyNeed: game.familyNeed - game.familyPaid,
     battery: Number.isFinite(game.battery) ? game.battery : 0.82 }); // بطارية محفوظة لا تُحيا بإعادة تحميل
   if (game.phoneDead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; }
+  game.battery = phone.battery; game.phoneDead = !!phone.dead; // كتابة راجعة فورًا زي الفلوس
   phone.familySentToday = game.familyPaid;
   const ownAudio = !audio;
-  const snd = audio ?? createAudioEngine({ maxVoices: 12 });
+  const snd = audio ?? createAudioEngine({ maxVoices: 12, volume: Number.isFinite(game.volume) ? game.volume : 0.8 });
+  if (Number.isFinite(game.volume)) { try { snd.setVolume?.(game.volume); } catch {} }
+  game.volume = snd.volume ?? game.volume;
 
   const legacy = hideLegacy ? ['phoneBtn', 'phone'].map(id => doc?.getElementById?.(id)).filter(Boolean) : [];
   const legacyDisplay = legacy.map(el => el.style?.display ?? '');
@@ -53,7 +56,8 @@ export function attachTouhaUi(opts = {}) {
   const hud = createTouhaHud({ // أزرار HUD اللمسية تُخفى تلقائيًا لو تحكم القيادة مركّب: لا ازدواج كلاكس
     doc, phone, audio: snd, onAction, onOffer, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: resync,
     onToggle(open) { wasOpen = open; safe(() => onToggle?.(open)); },
-    onMuted() { safe(persist); },
+    onMuted() { game.muted = !!snd.muted; safe(persist); },
+    onVolume(v) { game.volume = v; safe(persist); },
     onSendFamily(r) {
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);

@@ -67,7 +67,7 @@ function nearbyBoxes(colliders, x, z) {
 }
 
 // input: {x,z} اتجاه مرغوب (يُطبَّع)، run: جري. dt بالثواني.
-export function stepHero(state, input, dt, colliders = []) {
+export function stepHero(state, input, dt, colliders = [], dynamicColliders = []) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
   if (!state || typeof state !== 'object') return { speed: 0, moving: false, stamina: 0, hit: false };
   // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
   state.x = fin(state.x); state.z = fin(state.z);
@@ -101,6 +101,10 @@ export function stepHero(state, input, dt, colliders = []) {
   // تكامل منفصل المحاور + اصطدام منزلق اختياري بنفس صيغة عوائق index.html {minX,maxX,minZ,maxZ}
   let hit = false;
   const boxes = nearbyBoxes(colliders, state.x, state.z);
+  if (Array.isArray(dynamicColliders)) for (const b of dynamicColliders) // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
+    if (b && [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite))
+      boxes.push({ minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
+                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) });
   // دائرة نصف قطرها HERO_RADIUS ضد صندوق: الركن دائري لا مربع موسّع،
   // فلا حائط غير مرئي عند الأركان. العمق = مقدار الاختراق الحقيقي.
   const depth = (b, x, z) => {
@@ -124,10 +128,12 @@ export function stepHero(state, input, dt, colliders = []) {
         const d = Math.hypot(ex - state.x, ez - state.z);
         if (!best || d < best.d) best = { ex, ez, d };
       } }
-    if (best && best.d > 0) { const move = Math.min(best.d, SPEEDS.walk * step);
-      state.x += (best.ex - state.x) / best.d * move;
-      state.z += (best.ez - state.z) / best.d * move; }
-    state.vx = 0; state.vz = 0; hit = true;
+    if (best && best.d > 0) { const esc = (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul;
+      const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
+      state.x += ux * move; state.z += uz * move;
+      state.vx = ux * esc; state.vz = uz * esc; } // هروب مرئي: moving/خطوات/دوران، لا انزلاق شبحي
+    else { state.vx = 0; state.vz = 0; }
+    hit = true;
   } else {
     const blocked = (x, z) => totalDepth(x, z) > 0;
     const nx = state.x + state.vx * step;

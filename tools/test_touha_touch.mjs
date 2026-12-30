@@ -124,3 +124,18 @@ const diag10 = deriveHeroInput((() => { const st = createTouchInput();
 ok(Math.abs(Math.hypot(diag10.x, diag10.z) - 1) < 1e-9, 'diagonal hero input normalized');
 ok(TOUCH_CONTROLS_CSS.includes('width:44px;height:44px'), 'small buttons never below 44px');
 console.log(`touha touch tests round10b: ${n}/${n} passed`);
+
+// جولة 11: شكل فشل آمن + emit صامت بلا تغيير
+const dead11 = mountTouchControls({ doc: null });
+ok(dead11.ok === false && dead11.input().gas === false && dead11.heroInput(0).x === 0, 'no_dom returns safe full API');
+let emits11 = 0;
+const doc11 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc11 = mountTouchControls({ doc: doc11, onInput: () => emits11++ });
+const gas11 = doc11.body.children[0].children[1].children[1].children[2];
+gas11.l.pointerdown({ pointerId: 7, preventDefault(){} });
+const afterDown11 = emits11;
+gas11.l.pointerup({ pointerId: 7 });
+ok(emits11 === afterDown11 + 1, `release emits once, safety nets silent (emits=${emits11})`);
+tc11.destroy();
+console.log(`touha touch tests round11: ${n}/${n} passed`);

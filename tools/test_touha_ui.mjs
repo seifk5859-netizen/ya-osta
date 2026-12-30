@@ -268,10 +268,11 @@ ok(ui5.offer({ id: 'd9', kind: 'delivery', text: 'طلب فول للعتبة', f
 const panel5 = doc5.body.children.find(e => e.id === 'touha-phone');
 doc5.body.children.find(e => e.id === 'touha-phone-btn').click();
 const offerRow5 = panel5.children[5];
-ok(offerRow5 && offerRow5.hidden === false, 'offer accept/decline row visible');
-offerRow5.children[0].click();
+const banner5 = doc5.body.children.find(e => e.id === 'touha-offer');
+ok(offerRow5.hidden === true && banner5.hidden === false, 'delivery offer in job app: no blind accept, banner shows details');
+banner5.children[1].children[0].click();
 ok(offers.length === 1 && offers[0].accepted && offers[0].offer.id === 'd9', 'accept forwarded to host once');
-offerRow5.children[0].click();
+banner5.children[1].children[0].click();
 ok(offers.length === 1, 'second accept click does nothing');
 ui5.destroy();
 console.log(`touha ui tests round5: ${n}/${n} passed`);
@@ -367,7 +368,7 @@ ok(q8.queued && p8.offer.id === 'a' && p8.nextOffer.id === 'b', 'second offer qu
 ok(setOffer7(p8, { id: 'c', fare: 1 }).reason === 'offer_queue_full', 'queue capped at one');
 const resp8 = respondOffer7(p8, true);
 ok(resp8.accepted && resp8.promoted?.id === 'b' && p8.offer.expiresIn === 20, 'queued offer promoted, clock starts then');
-ok(p8.unread.messages === 0 && p8.unread.delivery === 1, 'resolved offer notice cleaned, promoted notified');
+ok(p8.unread.messages === 0 && p8.unread.delivery === 0 && !p8.inbox?.delivery, 'offer badge separate from inbox, promoted does not overwrite messages');
 const sent8 = sendFamilyNeeds(p8);
 ok(sent8.ok && sent8.sent === 181 && p8.wallet === 319 && Number.isInteger(p8.wallet), 'fractional need rounds to whole pounds');
 const pDead8 = createPhoneState({ battery: 0 }); pDead8.dead = true;
@@ -475,3 +476,34 @@ const hRun10 = createHeroState(); let runSteps10 = 0;
 for (let i = 0; i < 600; i++) if (stepHero(hRun10, { x: 0, z: 1, run: true }, 1 / 60).stepped) runSteps10++;
 ok(runSteps10 > 20, `run footsteps fire at 60fps (steps=${runSteps10})`);
 console.log(`touha ui tests round10b: ${n}/${n} passed`);
+
+// جولة 11: عيوب مراجعة مثبتة + مستوى صوت
+const ph11 = createPhoneState({ battery: 0.9 });
+notify(ph11, 'messages', 'رسالة مهمة من البيت');
+setOffer(ph11, { id: 'o11', kind: 'job', text: 'راكب للعتبة', fare: 60, expiresIn: 30 });
+ok(ph11.inbox.messages === 'رسالة مهمة من البيت' && ph11.unread.messages === 1, 'offer does not overwrite inbox');
+respondOffer(ph11, false);
+ok(ph11.unread.messages === 1 && ph11.inbox.messages === 'رسالة مهمة من البيت', 'resolving offer keeps unread message');
+ph11.unread.messages = NaN; notify(ph11, 'messages', 'تانية');
+ok(ph11.unread.messages === 1, 'corrupt NaN unread sanitized');
+const hEsc11 = createHeroState(); hEsc11.x = 5; hEsc11.z = 5; hEsc11.grip = 'tray';
+let escMoving = 0, escSteps = 0;
+for (let i = 0; i < 360; i++) { const r = stepHero(hEsc11, { x: 0, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
+  if (r.moving) escMoving++; if (r.stepped) escSteps++; }
+ok(escMoving > 0 && escSteps > 0 && (hEsc11.x < 0 || hEsc11.x > 10 || hEsc11.z < 0 || hEsc11.z > 10), `escape is visible motion (moving=${escMoving} steps=${escSteps})`);
+const hDyn11 = createHeroState(); hDyn11.x = -0.4; hDyn11.z = 5;
+for (let i = 0; i < 120; i++) stepHero(hDyn11, { x: 1, z: 0 }, 1 / 60, [], [{ minX: 0, maxX: 2, minZ: 4, maxZ: 6 }]);
+ok(hDyn11.x < 0, 'dynamic colliders block without static index rebuild');
+const doc11 = fakeDoc(); const g11 = { money: 100, familyNeed: 0, familyPaid: 0, volume: 0.35, battery: 2, phoneDead: true };
+const ui11 = attachTouhaUi({ game: g11, doc: doc11 });
+ok(g11.battery === 1 && g11.phoneDead === false, 'attach writes normalized battery back immediately');
+ok(ui11.audio.volume === 0.35 && g11.volume === 0.35, 'saved volume restored');
+const panel11 = doc11.body.children.find(e => e.id === 'touha-phone');
+doc11.body.children.find(e => e.id === 'touha-phone-btn').click();
+panel11.children[1].children[6].click(); // settings
+const volRow11 = panel11.children[6];
+ok(volRow11.hidden === false, 'volume row visible in settings');
+volRow11.children[2].click();
+ok(ui11.audio.volume === 1 && g11.volume === 1, 'volume button sets and persists to game');
+ui11.destroy();
+console.log(`touha ui tests round11: ${n}/${n} passed`);

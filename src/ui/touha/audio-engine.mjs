@@ -6,7 +6,7 @@ export function createAudioEngine(opts = {}) {
   const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : 12)));
   let ctx = null, master = null, active = 0, muted = false, unlocked = false, generation = 0, lastEngine = -1;
   let engine = null, engineWatch = null, lastEngineCall = 0;
-  let hornNode = null, hornWatch = null; // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
+  let hornNode = null, hornWatch = null, hornCapped = false; // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9 }; // خنق ضد التكديس والقص
   let level = clamp01(volume);
 
@@ -90,12 +90,14 @@ export function createAudioEngine(opts = {}) {
     // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
     setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); },
+    get volume() { return level; },
     setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); },
     get activeVoices() { return active; },
     get unlocked() { return unlocked; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
     // والتردد/الفلتر/الكسب بيتنعموا بـsetTargetAtTime فلا تقطيع ولا تكديس عقد.
     setEngine(rpm01 = 0, load01 = 0) {
+      if (engine) lastEngineCall = Date.now(); // كتم مع نداء مستمر: العقدة تفضل عايشة صامتة، لا قتل watchdog
       if (muted || !unlocked || !ctx || ctx.state !== 'running') return false;
       const rpm = clamp01(rpm01), load = clamp01(load01), t = ctx.currentTime;
       // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
@@ -152,7 +154,8 @@ export function createAudioEngine(opts = {}) {
     // كلاكس مستمر طول الضغط: المضيف ينادي setHorn(input.hornHeld) عند التغير أو كل فريم (idempotent).
     // سقف أمان 10 ثوانٍ: ضغطة عالقة (pointerup ضائع) لا تزنّ للأبد.
     setHorn(on) {
-      if (!on) return stopHorn();
+      if (!on) { hornCapped = false; return stopHorn(); } // التحرير الحقيقي بس يمسح لاتش السقف
+      if (hornCapped) return false;
       if (hornNode) return true;
       if (!ready() || active + Math.min(2, maxVoices) > maxVoices) return false;
       let made = null;
@@ -167,7 +170,7 @@ export function createAudioEngine(opts = {}) {
         a.start(); b?.start();
         made = { a, b, g, gen: generation, voices: b ? 2 : 1 };
         hornNode = made; active += made.voices;
-        if (typeof setTimeout === 'function') { hornWatch = setTimeout(stopHorn, 10000); hornWatch?.unref?.(); }
+        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { hornCapped = true; stopHorn(); }, 10000); hornWatch?.unref?.(); }
         return true;
       } catch {
         if (made) { hornNode = null; active = Math.max(0, active - made.voices);
