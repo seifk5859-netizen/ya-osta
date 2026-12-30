@@ -1404,7 +1404,9 @@ function step(dt) {
   scene.background = sky; scene.fog.color.copy(sky);
   lampGlowMat.emissiveIntensity = day < .28 ? 2.4 : 0;
   if (city.glassMat) city.glassMat.emissiveIntensity = .32 + clamp(.3 - day, 0, .3) / .3 * 1.1; // توهج محلات سماح يزيد ليلًا تدريجيًا (تامر)
+  if (city.signMat) city.signMat.emissiveIntensity = .18 + clamp(.3 - day, 0, .3) / .3 * .87; // يفط سماح تتوهج ليلًا بنفس التدرج (تامر، seq312)
   const night = day < .3;
+  for (const t of traffic) if (t.mesh.userData.headMat) t.mesh.userData.headMat.emissiveIntensity = night ? 1.9 : .25; // أنوار مرور أمامية ليلًا، خامة لكل عربية (تامر)
   player.mesh.userData.headMat.emissiveIntensity = night && !foot ? 2.2 : .25;
   if (player.mesh.userData.tailMat) player.mesh.userData.tailMat.emissiveIntensity = brake ? 2.4 : night && !foot ? .8 : .35; // نور فرامل تامر: يولع مع الدوسة
   headlight.intensity = night && !foot ? 160 : 0; // مركون: النور مطفي
