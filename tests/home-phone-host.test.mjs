@@ -56,7 +56,7 @@ const buttons = el.children.filter((c) => c.tag === "button");
 assert.equal(buttons.length, 2);
 assert.equal(buttons[0].style.minHeight, "48px");
 buttons[1].onclick();
-assert.deepEqual(replies, [{ id: "hagg_mahmoud", action: "carry_bags" }]);
+assert.deepEqual(replies, [{ id: "hagg_mahmoud", action: "carry_bags", at: 162 }]); // day7 18:00 = abs hour 162
 mjs.renderHomeHost(el, "family", state, (r) => replies.push(r));
 assert.equal(el.children.length, firstCount, "idempotent re-render, no dupes");
 
@@ -121,6 +121,82 @@ for (const mod of [ts, mjs]) {
     neighborStanding: { hagg_mahmoud: 9999 } }).neighborStanding, 100);
   assert.equal(mod.homePhoneView({ day: 1, hour: 18, neighborEncounters: 0,
     neighborStanding: { hagg_mahmoud: -9999 } }).neighborStanding, -100);
+}
+
+// Reply cooldown: refreshHost rotation must not farm favour. Proved
+// before the fix: 20 replies in the same game hour, standing farmed
+// across the rotating neighbours. Now each neighbour cools down for
+// REPLY_COOLDOWN_HOURS game hours after being answered.
+for (const mod of [ts, mjs]) {
+  assert.equal(mod.REPLY_COOLDOWN_HOURS, 6);
+  const at = (day, hour, extra = {}) =>
+    ({ day, hour, neighborEncounters: 0, ...extra });
+  // Day 3, 18:00 -> absolute hour 66. Answered then: blocked, 6 left.
+  const stamped = at(3, 18, { neighborRepliedAt: { hagg_mahmoud: 66 } });
+  assert.equal(mod.neighborReplyCooldownLeft(stamped, "hagg_mahmoud"), 6);
+  assert.equal(mod.homePhoneView(stamped).canReply, false);
+  assert.equal(mod.homePhoneView(stamped).replyCooldownHours, 6);
+  // Other neighbours are unaffected; expiry is exact at +6h.
+  assert.equal(mod.neighborReplyCooldownLeft(stamped, "doaa_nurse"), 0);
+  assert.equal(mod.neighborReplyCooldownLeft(
+    at(4, 0, { neighborRepliedAt: { hagg_mahmoud: 66 } }), "hagg_mahmoud"), 0);
+  assert.equal(mod.neighborReplyCooldownLeft(
+    at(3, 23.5, { neighborRepliedAt: { hagg_mahmoud: 66 } }), "hagg_mahmoud"), 1);
+  // Corrupt stamps never lock anyone out: NaN/text ignored, a stamp far
+  // in the future (clock backwards) ignored, a near-future stamp still
+  // cools down but for at most the cooldown + the skew.
+  for (const bad of [NaN, Infinity, "66", null, {}, 66 + 1000])
+    assert.equal(mod.neighborReplyCooldownLeft(
+      at(3, 18, { neighborRepliedAt: { hagg_mahmoud: bad } }),
+      "hagg_mahmoud"), 0, `corrupt stamp ${String(bad)}`);
+  assert.equal(mod.neighborReplyCooldownLeft(
+    at(3, 18, { neighborRepliedAt: { hagg_mahmoud: 68 } }),
+    "hagg_mahmoud"), 8);
+  assert.equal(mod.neighborReplyCooldownLeft(null, "hagg_mahmoud"), 0);
+  assert.equal(mod.neighborReplyCooldownLeft(
+    at(3, 18, { neighborRepliedAt: "x" }), "hagg_mahmoud"), 0);
+  // markNeighborReply: pure, drops corrupt entries, stamps the reply.
+  const before = { doaa_nurse: 10, abu_fady: NaN };
+  const after = mod.markNeighborReply(before,
+    { id: "hagg_mahmoud", action: "help", at: 66 });
+  assert.deepEqual(after, { doaa_nurse: 10, hagg_mahmoud: 66 });
+  assert.deepEqual(before, { doaa_nurse: 10, abu_fady: NaN }, "no mutation");
+  assert.deepEqual(mod.markNeighborReply(null,
+    { id: "hagg_mahmoud", action: "help", at: 66 }), { hagg_mahmoud: 66 });
+  // Key changes while cooling down so refreshHost fires on expiry.
+  assert.notEqual(mod.homeHostKey(stamped), mod.homeHostKey(at(3, 18)));
+  // Render: cooling neighbour shows the wait line and NO buttons.
+  const el = fakeEl();
+  mod.renderHomeHost(el, "family", stamped, () => {});
+  assert.equal(el.children.filter((c) => c.tag === "button").length, 0);
+  assert.match(el.children.map((c) => c.textContent).join(" "),
+    /سيبه في حاله/);
+}
+// Session guard: even when the host never persists neighborRepliedAt,
+// rotating through refreshHost stops after one reply per neighbour.
+{
+  const game = { day: 3, hour: 18, neighborStanding: {},
+    neighborEncounters: 0 };
+  let replies = 0;
+  const host = fakeEl();
+  let slot;
+  slot = mjs.createHomeHostSlot(() => game,
+    () => { replies++; game.neighborEncounters++; },
+    () => slot(host, "family"));
+  slot(host, "family");
+  for (let i = 0; i < 20; i++) {
+    const btns = host.children.filter(
+      (c) => c.tag === "button" && !c.disabled);
+    if (!btns.length) break;
+    btns[0].onclick();
+  }
+  assert.equal(replies, 3, "one reply per encounterable neighbour, then stop");
+  // Six game hours later the same neighbours can be answered again.
+  game.hour = 0; game.day = 4; game.neighborEncounters = 0;
+  slot(host, "family");
+  const btns = host.children.filter((c) => c.tag === "button");
+  assert.ok(btns.length > 0 || mjs.homePhoneView(game).neighbor === null,
+    "cooldown expired next day");
 }
 
 console.log("home-phone-host: PASS");

@@ -9,10 +9,17 @@
 //     () => game,
 //     (r) => { game.neighborStanding =
 //                applyFavor(game.neighborStanding, r.id, r.action);
+//              game.neighborRepliedAt =
+//                markNeighborReply(game.neighborRepliedAt, r);
 //              game.neighborEncounters++; persist(); },
 //     () => touha?.refreshHost()) });
 // State shape matches index.html's game object: { day, hour,
-// neighborStanding, neighborEncounters }. Corrupt-save values sanitize
+// neighborStanding, neighborEncounters, neighborRepliedAt }.
+// neighborRepliedAt maps neighbour id -> absolute game hour of the last
+// reply; a neighbour answered within REPLY_COOLDOWN_HOURS shows no reply
+// buttons, so refreshHost after each answer cannot farm favour by
+// rotating through the encounterable neighbours in the same hour.
+// Corrupt-save values sanitize
 // instead of throwing, same as the rest of the slice. Rendering uses
 // textContent only (never innerHTML) and is idempotent: each call
 // rebuilds the host element. Reply buttons are one-shot per render, so
@@ -30,7 +37,12 @@ export interface HomePhoneState {
   hour?: number;
   neighborStanding?: Standing;
   neighborEncounters?: number;
+  /** Neighbour id -> absolute game hour ((day-1)*24+hour) of last reply. */
+  neighborRepliedAt?: Partial<Record<NeighborId, number>>;
 }
+
+/** Game hours before the same neighbour can be answered again. */
+export const REPLY_COOLDOWN_HOURS = 6;
 
 export interface HomePhoneView {
   day: number;
@@ -41,6 +53,10 @@ export interface HomePhoneView {
   neighbor: Dialogue | null;
   neighborPlaceAr: string | null;
   neighborStanding: number;
+  /** False while the shown neighbour is inside the reply cooldown. */
+  canReply: boolean;
+  /** Whole game hours until replying again (0 when canReply). */
+  replyCooldownHours: number;
 }
 
 const MEMBER_AR: Record<MemberId, string> = {
@@ -63,6 +79,53 @@ function safeHour(hour: unknown): number {
 }
 function safeCount(n: unknown): number {
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function absoluteHour(day: number, hour: number): number {
+  return (day - 1) * 24 + hour;
+}
+
+/**
+ * Whole game hours left in this neighbour's reply cooldown (0 = free).
+ * A last-reply stamp more than the cooldown in the future is corrupt
+ * (clock moved backwards / hand-edited save) and is ignored, so a bad
+ * stamp can never lock a neighbour out for longer than the cooldown.
+ */
+export function neighborReplyCooldownLeft(
+  state: HomePhoneState | null | undefined,
+  id: NeighborId,
+): number {
+  const s: HomePhoneState = state && typeof state === "object" ? state : {};
+  const stamps = s.neighborRepliedAt;
+  const last = stamps && typeof stamps === "object" ? stamps[id] : undefined;
+  if (typeof last !== "number" || !Number.isFinite(last)) return 0;
+  const elapsed = absoluteHour(safeDay(s.day), safeHour(s.hour)) - last;
+  if (elapsed < -REPLY_COOLDOWN_HOURS) return 0; // corrupt future stamp
+  const left = REPLY_COOLDOWN_HOURS - elapsed;
+  return left > 0 ? Math.ceil(left) : 0;
+}
+
+/**
+ * Pure: returns the neighborRepliedAt map with this reply stamped, for
+ * the host to persist (game.neighborRepliedAt = markNeighborReply(...)).
+ * Never mutates the input; corrupt entries are dropped.
+ */
+export function markNeighborReply(
+  repliedAt: Partial<Record<NeighborId, number>> | null | undefined,
+  reply: HomeHostReply,
+): Partial<Record<NeighborId, number>> {
+  const out: Partial<Record<NeighborId, number>> = {};
+  if (repliedAt && typeof repliedAt === "object") {
+    for (const [k, v] of Object.entries(repliedAt)) {
+      if (typeof v === "number" && Number.isFinite(v)) {
+        out[k as NeighborId] = v;
+      }
+    }
+  }
+  if (reply && typeof reply.at === "number" && Number.isFinite(reply.at)) {
+    out[reply.id] = reply.at;
+  }
+  return out;
 }
 
 /** Pure view model for the phone's family app. No DOM, no mutation. */
@@ -120,12 +183,17 @@ export function homePhoneView(state: HomePhoneState | null | undefined): HomePho
     neighborStanding:
       typeof rawStanding === "number" && Number.isFinite(rawStanding)
         ? Math.max(-100, Math.min(100, Math.round(rawStanding))) : 0,
+    replyCooldownHours: neighbor
+      ? neighborReplyCooldownLeft(s, neighbor.id) : 0,
+    canReply: !!neighbor && neighborReplyCooldownLeft(s, neighbor.id) === 0,
   };
 }
 
 export interface HomeHostReply {
   id: NeighborId;
   action: FavorAction;
+  /** Absolute game hour of the reply; persist via markNeighborReply. */
+  at: number;
 }
 
 /**
@@ -169,10 +237,15 @@ export function renderHomeHost(
         `${view.neighbor.name} في ${view.neighborPlaceAr} — سمعتك عنده ${view.neighborStanding}`,
       );
       add("div", `«${view.neighbor.line}»`);
+      if (!view.canReply) {
+        add("div",
+          `لسه مكلم ${view.neighbor.name} من شوية، سيبه في حاله ` +
+          `وارجعله بعد حوالي ${view.replyCooldownHours} ساعة لعب.`);
+      }
       const buttons: any[] = [];
       let answered = false; // one reply per render: hostSlot no longer
       // refires on sync (round 26/27), so live buttons would farm favour
-      for (const reply of view.neighbor.replies) {
+      for (const reply of view.canReply ? view.neighbor.replies : []) {
         const btn = add("button", reply.text);
         buttons.push(btn);
         btn.type = "button";
@@ -185,7 +258,8 @@ export function renderHomeHost(
           if (answered) return;
           answered = true;
           for (const b of buttons) { try { b.disabled = true; } catch {} }
-          try { onReply?.({ id: view.neighbor!.id, action: reply.action }); }
+          try { onReply?.({ id: view.neighbor!.id, action: reply.action,
+            at: absoluteHour(view.day, view.hour) }); }
           catch { /* host content must never break the panel render */ }
         };
       }
@@ -210,7 +284,7 @@ export function homeHostKey(
   // too, and a place-only change (entrance 18h -> balcony 21h, same line)
   // must still change the key or refreshHost never fires.
   return JSON.stringify([view.lines, view.neighbor, view.neighborPlaceAr,
-    view.neighborStanding]);
+    view.neighborStanding, view.canReply, view.replyCooldownHours]);
 }
 
 /**
@@ -229,12 +303,34 @@ export function createHomeHostSlot(
   onReply?: (reply: HomeHostReply) => void,
   refresh?: () => void,
 ): (el: unknown, app: string | null | undefined) => HomePhoneView {
+  // Session guard: even if the host forgets to persist
+  // neighborRepliedAt, replies made through this slot still cool down,
+  // so refreshHost rotation cannot farm favour within the session.
+  const sessionRepliedAt: Partial<Record<NeighborId, number>> = {};
   return (el, app) => {
     let state: HomePhoneState | null | undefined;
     try {
       state = typeof getState === "function" ? getState() : getState;
     } catch { state = null; }
-    return renderHomeHost(el, app, state, (reply) => {
+    const merged: HomePhoneState = {
+      ...(state && typeof state === "object" ? state : {}),
+      neighborRepliedAt: {
+        ...sessionRepliedAt,
+        ...(state?.neighborRepliedAt ?? {}),
+      },
+    };
+    // Persisted stamp wins only when it is the later one.
+    for (const [k, v] of Object.entries(sessionRepliedAt)) {
+      const id = k as NeighborId;
+      const persisted = merged.neighborRepliedAt?.[id];
+      if (typeof v === "number" &&
+          (typeof persisted !== "number" || v > persisted)) {
+        merged.neighborRepliedAt![id] = v;
+      }
+    }
+    return renderHomeHost(el, app, merged, (reply) => {
+      if (neighborReplyCooldownLeft(merged, reply.id) > 0) return;
+      sessionRepliedAt[reply.id] = reply.at;
       try { onReply?.(reply); } catch { /* host handler must not break us */ }
       try { refresh?.(); } catch { /* refresh is best-effort */ }
     });

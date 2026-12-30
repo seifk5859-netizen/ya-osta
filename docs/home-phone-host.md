@@ -10,7 +10,8 @@ browser), tested by `tests/home-phone-host.test.mjs`.
 ## Wiring (Mokhtar, one place)
 
 ```js
-import { createHomeHostSlot, homeHostKey } from './src/home/phone-host.mjs';
+import { createHomeHostSlot, homeHostKey, markNeighborReply }
+  from './src/home/phone-host.mjs';
 import { applyFavor } from './src/home/neighbors.mjs';
 let touha;
 touha = attachTouhaUi({ ...,
@@ -18,6 +19,7 @@ touha = attachTouhaUi({ ...,
     () => game,
     (r) => {
       game.neighborStanding = applyFavor(game.neighborStanding, r.id, r.action);
+      game.neighborRepliedAt = markNeighborReply(game.neighborRepliedAt, r);
       game.neighborEncounters++;
       persist();
     },
@@ -27,8 +29,11 @@ touha = attachTouhaUi({ ...,
 // on the host sync tick: if (homeHostKey(game) !== lastKey) touha.refreshHost();
 ```
 
-State shape is index.html's existing `game` object: `{ day, hour,
-neighborStanding, neighborEncounters }`. No new save fields.
+State shape is index.html's existing `game` object plus one new save
+field: `{ day, hour, neighborStanding, neighborEncounters,
+neighborRepliedAt }`, where `neighborRepliedAt` maps neighbour id to the
+absolute game hour of the last reply (persist it via
+`markNeighborReply`, above).
 
 ## Behaviour
 
@@ -41,7 +46,7 @@ neighborStanding, neighborEncounters }`. No new save fields.
 - Neighbour: same pick and seed as index.html's `renderNeighbor`
   (`encounterableAt(hour)`, seed `floor(hour*2)+encounters`), so the phone
   and the legacy section never disagree. Reply buttons are ≥48px and call
-  back with `{ id, action }` for `applyFavor`.
+  back with `{ id, action, at }` for `applyFavor` + `markNeighborReply`.
 - Idempotent: each call rebuilds the host via `replaceChildren`.
   `textContent` only, never `innerHTML`.
 - One-shot replies: the first click disables both buttons and later clicks
@@ -50,6 +55,15 @@ neighborStanding, neighborEncounters }`. No new save fields.
   so the next neighbour/standing replaces the answered one, and
   `homeHostKey(game)` lets the host detect content going stale while the
   family app stays open.
+- Reply cooldown (anti-farm): after the refresh that follows a reply,
+  the next neighbour shows fresh buttons, and rotating through the
+  encounterable neighbours farmed favour in one hour (proved: 20
+  replies, same hour). Each neighbour now cools down for
+  `REPLY_COOLDOWN_HOURS` (6) game hours after being answered: no buttons,
+  a «سيبه في حاله» line instead. The slot also remembers replies for the
+  session, so farming stops even before the host persists
+  `neighborRepliedAt`; persisting it makes the cooldown survive reload.
+  `homeHostKey` carries the cooldown, so `refreshHost` fires on expiry.
 - Corrupt-save safe: NaN day/hour/encounters and non-object standing
   sanitize instead of throwing; a broken host element never breaks the
   panel render.
