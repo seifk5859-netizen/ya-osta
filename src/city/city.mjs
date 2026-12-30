@@ -765,9 +765,15 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           Math.imul(Math.round(pn.z * 100), 0x85EBCA6B);
         hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
         const hu = hh >>> 0, flip = hu % 2 === 0;
-        const warm = [[1, .95, .88], [.96, .96, .96], [.9, .94, 1], [1, .92, .84]][(hu >>> 3) % 4];
-        const bright = .9 + ((hu >>> 6) % 4) * .033; // .9..~1.0
-        const tint = warm.map(c => .82 + .18 * c * bright); // محصور .82..1.0
+        // حرارة اللون من كلفن نوع المحل نفسه (لا هاش أعمى: صيدلية 6000K
+        // لا تأخذ أدفأ لوحة وقهوة 2700K لا تأخذ أبردها)؛ الهاش للقلب
+        // والإضاءة فقط. الإضاءة أوسع من قبل (.78..99) لأن إزاحة .82
+        // القديمة ضغطت التباين الفعلي إلى .956..1.0 فلا يُرى ليلًا.
+        const kelvin = SHOPS[shopIdx].kelvin;
+        const warm = kelvin <= 3000 ? [1, .92, .84] : kelvin <= 4000 ? [1, .95, .88]
+          : kelvin <= 5000 ? [.96, .96, .96] : [.9, .94, 1];
+        const bright = .78 + ((hu >>> 6) % 4) * .07; // .78/.85/.92/.99
+        const tint = warm.map(c => .25 + .75 * c * bright); // فعلي ~.74..99
         for (let i = 0; i < bp.count; i++) {
           v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
           const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
@@ -790,6 +796,18 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       geo.setIndex(idx);
       const glassMat = std({ map: interiorAtlas, roughness: .35, metalness: .1, vertexColors: true,
         emissive: 0xffffff, emissiveMap: interiorAtlas, emissiveIntensity: .32 });
+      // توهج الليل لكل محل على حدة (سماح): لون اللوح نفسه — حرارة اللون
+      // والإضاءة من هاش الموضع — يضرب الـemissive، فمحل دافئ خافت ومحل
+      // أبيض ساطع بدل توهج موحد لكل المحلات. التربيع يوسّع الفرق
+      // (~.74^2*1.25=.69 .. ~.99^2*1.25=1.23)، وجوانب اللوح الغامقة
+      // (.45) تخفت أكثر ليلًا. نفس الـMesh والبرنامج: صفر draw calls.
+      glassMat.onBeforeCompile = sh => {
+        if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
+          console.warn('shop glass: emissivemap_fragment chunk missing, night tint skipped');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.25;');
+      };
+      glassMat.customProgramCacheKey = () => 'shop-glass-emissive-vcolor';
       const glassMesh = add(new THREE.Mesh(geo, glassMat), glassPanels.length * 12);
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
@@ -979,6 +997,6 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
   };
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
-    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, sea, signMat: group.userData.signMat,
+    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
     setQuality(q) { detail.visible = q !== 'low'; } };
 }
