@@ -231,5 +231,61 @@ stepVehicle(v, {}, 1 / 60);
 check("gas restore clamps to the gas top speed, no first-step drop",
   gasRestoredKmh <= 144.1 && Math.abs(v.speed * 3.6 - gasRestoredKmh) < 1);
 
+// Round 7: braking systems do not stack, engine braking, heavy-vehicle
+// grade launch, reverse power factors, both-pedals rpm/wear, Infinity clamp.
+const stopDist = (input) => {
+  const car = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+    { speed: 20, fuelLiters: 20 });
+  for (let t = 0; t < 10 && car.speed > 0; t += 1 / 60) stepVehicle(car, input, 1 / 60);
+  return car.odometerM;
+};
+check("brake systems do not stack past grip (reverse+brake, brake+handbrake)",
+  Math.abs(stopDist({ reverse: 1, brake: 1 }) - stopDist({ brake: 1 })) < 1 &&
+  Math.abs(stopDist({ brake: 1, handbrake: true }) - stopDist({ brake: 1 })) < 1 &&
+  stopDist({ brake: 1 }) > 20);
+
+const coastDist = (fuelLiters) => {
+  const car = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+    { speed: 27.8, fuelLiters });
+  let t = 0;
+  while (car.speed > 0 && t < 300) { stepVehicle(car, {}, 1 / 60); t += 1 / 60; }
+  return { t, dist: car.odometerM };
+};
+const liveCoast = coastDist(20), deadCoast = coastDist(0);
+check("lifting off engine-brakes; dead engine coasts longer",
+  liveCoast.t < 90 && liveCoast.dist < 1000 && deadCoast.dist > liveCoast.dist * 1.5);
+
+v = drive(createVehicle(data.classes.bus, data.fuel.petrol80,
+  { fuelLiters: 100, loadKg: 4000 }), { throttle: 1, grade: 0.1 }, 5);
+check("loaded bus climbs a 10% grade instead of sitting revving",
+  v.speed > 1.5 && v.z > 3);
+v = drive(createVehicle(data.classes.truck, data.fuel.petrol80,
+  { fuelLiters: 100, loadKg: 8000 }), { throttle: 1, grade: 0.1 }, 5);
+check("loaded truck climbs a 10% grade too", v.speed > 1.5 && v.z > 3);
+
+const hotReverse = drive(createVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { fuelLiters: 20, engineTempC: 125 }), { reverse: 1 }, 2);
+const coolReverse = drive(taxi(), { reverse: 1 }, 2);
+check("overheating cuts reverse power like forward power",
+  coolReverse.speed < -3.5 && hotReverse.speed > -2.5 && hotReverse.speed < 0);
+
+const bothPedalsCar = drive(taxi(), { throttle: 1, reverse: 1 }, 2);
+const throttleOnlyCar = drive(taxi(), { throttle: 1, brake: 1 }, 2);
+check("both pedals rev/wear as one engine, not 1.5",
+  bothPedalsCar.rpm <= 2300 &&
+  Math.abs(bothPedalsCar.wear - throttleOnlyCar.wear) < 1e-9);
+
+v = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { fuelLiters: 10 });
+const fillUp = refuel(v, Infinity, 10);
+setLoad(v, Infinity);
+check("Infinity clamps to the bound (refuel fills, setLoad maxes)",
+  v.fuelLiters === 45 && fillUp.addedLiters === 35 &&
+  v.loadKg === data.classes.taxi_sedan.physics.mass_kg);
+const infInput = drive(taxi(), { throttle: Infinity, steer: Infinity }, 3);
+const fullInput = drive(taxi(), { throttle: 1, steer: 1 }, 3);
+check("Infinity input equals full input, not zero input",
+  Math.abs(infInput.speed - fullInput.speed) < 1e-9 &&
+  Math.abs(infInput.x - fullInput.x) < 1e-9);
+
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
