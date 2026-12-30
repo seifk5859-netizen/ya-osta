@@ -163,6 +163,29 @@ b.floor = 2;
 runUntil(b, (x) => x.state === "doors_blocked");
 assert.notEqual(b.state, "doors_open", "opening aborts to blocked, never opens unaligned");
 
+// --- doors_blocked is not absorbing -----------------------------------------
+// Proved before the fix: blocked + requestFloor(3) + 180s of ticks stayed
+// doors_blocked with the call pending; only a same-floor press escaped.
+// Now tick() retries after a pause: close, then serve the pending call.
+b.requestFloor(3);
+runUntil(b, (x) => x.state === "doors_open" && x.floor === 3);
+assert.deepEqual(b.requestedFloors(), [], "blocked car recovered and served floor 3");
+// Obstruction while closing, aligned, no pending call: closes and idles.
+const ob = new Elevator();
+openDoors(ob);
+runUntil(ob, (x) => x.state === "doors_closing");
+assert.equal(ob.go("doors_blocked"), true);
+runUntil(ob, (x) => x.state === "idle_closed" && x.floor === 0);
+// Blocked while overloaded and aligned: reopens instead of closing.
+const bo = new Elevator();
+openDoors(bo);
+runUntil(bo, (x) => x.state === "doors_closing");
+bo.go("doors_blocked");
+bo.setLoad(ELEVATOR.capacityKg + 50);
+runUntil(bo, (x) => x.state === "overload" || x.state === "doors_open");
+bo.setLoad(80);
+runUntil(bo, (x) => x.state === "idle_closed");
+
 // --- holdDoors pauses dwell ----------------------------------------------------
 const h = new Elevator();
 openDoors(h);

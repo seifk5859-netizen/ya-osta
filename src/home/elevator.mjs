@@ -53,6 +53,7 @@ const MOTION_STATES                           = [
 
 const MAX_TICK_DT_S = 0.25; // huge/NaN frame times never teleport the car
 const PHYSICS_SUBSTEP_S = 0.005;
+const BLOCKED_RETRY_S = 2.0; // doors_blocked re-tries closing after this
 
 /** Full trip time ground<->top including both door cycles (seconds). */
 export function tripSeconds(fromFloor        , toFloor        )         {
@@ -356,8 +357,30 @@ export class Elevator {
           if (this.stepMotion(step, events)) remaining = 0; // arrived: rest
           break;
         }
+        case "doors_blocked": {
+          // Obstruction / unaligned abort must not strand the car: after a
+          // short retry pause, reopen if this floor is wanted and aligned,
+          // otherwise close and let idle_closed serve the pending call.
+          // Proved before the fix: requestFloor(3) + 180s of ticks left the
+          // car doors_blocked forever (only a same-floor press escaped).
+          const step = Math.min(remaining, this.timerS);
+          this.timerS -= step;
+          remaining -= step;
+          if (this.timerS <= 1e-12) {
+            if (this.isOverloaded() && !this.isAligned()) {
+              this.timerS = BLOCKED_RETRY_S; // never close on overload
+            } else if (this.isAligned() &&
+                (this.isOverloaded() || this.requests.has(this.floor))) {
+              this.setState("doors_opening", events);
+            } else {
+              this.pickTarget(this.floor);
+              this.setState("doors_closing", events);
+            }
+          }
+          break;
+        }
         default:
-          // overload, doors_blocked, out_of_service, unaligned arrived:
+          // overload, out_of_service, unaligned arrived:
           // time passes, nothing moves.
           remaining = 0;
           break;
@@ -501,8 +524,12 @@ export class Elevator {
     } else if (MOTION_STATES.includes(to)) {
       this.timerS = 0;
       this.doorsClosed = true;
+    } else if (to === "doors_blocked") {
+      this.timerS = BLOCKED_RETRY_S;
+      this.velocityMps = 0;
+      this.doorsClosed = false;
     } else {
-      // doors_blocked, overload, out_of_service
+      // overload, out_of_service
       this.timerS = 0;
       this.velocityMps = 0;
       if (to !== "out_of_service") this.doorsClosed = false;
