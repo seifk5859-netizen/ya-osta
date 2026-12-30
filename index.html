@@ -90,6 +90,7 @@ import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.m
 import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
+import { makePerson, poseWalk, poseWave } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
 const SEED = 20261230;
@@ -452,48 +453,31 @@ for (let i = 0; i < 16; i++) {
   traffic.push({ mesh, vehicle, heading: pos.headingY });
 }
 
-/* ============ الناس الإجرائية: جسم، راس، دراعات ورجلين بيتحركوا ============ */
-function makePerson(shirt, pants, skin = 0xc68863, hijab = null) {
-  const g = new THREE.Group();
-  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, .5, 4, 10), mat(shirt));
-  torso.position.y = 1.05; torso.castShadow = true; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 12), mat(skin));
-  head.position.y = 1.62; head.castShadow = true; g.add(head);
-  if (hijab) {
-    const scarf = new THREE.Mesh(new THREE.SphereGeometry(.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * .62), mat(hijab));
-    scarf.position.y = 1.66; g.add(scarf);
-  } else {
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * .45), mat(0x201612));
-    hair.position.y = 1.65; g.add(hair);
-  }
-  const limbs = {};
-  for (const [name, x, y, len, c] of [
-    ['armL', -.3, 1.32, .58, shirt], ['armR', .3, 1.32, .58, shirt],
-    ['legL', -.12, .72, .72, pants], ['legR', .12, .72, .72, pants]]) {
-    const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
-    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(.075, len - .15, 3, 8), mat(c));
-    limb.position.y = -len / 2; limb.castShadow = true;
-    pivot.add(limb); g.add(pivot); limbs[name] = pivot;
-  }
-  g.userData.limbs = limbs;
-  return g;
-}
+/* ============ الناس: جسم واحد واقعي (شريحة شهد seq249) ============
+   SkinnedMesh واحد لكل شخصية بمفاصل تشريحية قريبة من الجسم،
+   بدل كبسولات منفصلة بعيدة المفاصل. المشاة بتفاصيل منخفضة
+   (2834 مثلثًا) والراكب بتفاصيل كاملة (4736 مثلثًا). */
 const walkers = [];
 for (let i = 0; i < 26; i++) {
   const vertical = rnd() < .5;
   const lane = pick(roadCenters.slice(1, -1)) + (rnd() < .5 ? -1 : 1) * (ROAD / 2 + 2.4);
-  const p = makePerson(pick([0x1565c0, 0xc62828, 0x2e7d32, 0xf9a825, 0x6a1b9a, 0xeceff1, 0x00838f]),
-    pick([0x263238, 0x4e342e, 0x1a237e, 0x37474f]),
-    pick([0xc68863, 0xa9714b, 0xe0ac82, 0x8d5a3b]),
-    rnd() < .4 ? pick([0x880e4f, 0x1565c0, 0x4a148c, 0x004d40, 0xeceff1]) : null);
+  const hijabColor = rnd() < .4 ? pick([0x880e4f, 0x1565c0, 0x4a148c, 0x004d40, 0xeceff1]) : null;
+  const p = makePerson(THREE, {
+    shirt: pick([0x1565c0, 0xc62828, 0x2e7d32, 0xf9a825, 0x6a1b9a, 0xeceff1, 0x00838f]),
+    pants: pick([0x263238, 0x4e342e, 0x1a237e, 0x37474f]),
+    skin: pick([0xc68863, 0xa9714b, 0xe0ac82, 0x8d5a3b]),
+    hijab: hijabColor,
+    height: hijabColor ? 1.60 + rnd() * .12 : 1.66 + rnd() * .14,
+    build: .92 + rnd() * .18,
+    detail: 'low',
+  });
   scene.add(p);
   walkers.push({ mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
     speed: 1.1 + rnd() * .9, phase: rnd() * 9 });
 }
 
 /* الراكب وعلامة الهدف */
-const passengerMesh = makePerson(0xff7043, 0x263238, 0xc68863, null);
+const passengerMesh = makePerson(THREE, { shirt: 0xff7043, pants: 0x263238, skin: 0xc68863, height: 1.74 });
 scene.add(passengerMesh);
 const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 26, 20, 1, true),
   new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false }));
@@ -918,20 +902,17 @@ function step(dt) {
 
   /* المشاة */
   for (const w of walkers) {
-    w.s += w.dir * w.speed * dt; w.phase += dt * w.speed * 3.4;
+    w.s += w.dir * w.speed * dt; w.phase += dt * w.speed * 4.2;
     if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
     if (w.vertical) { w.mesh.position.set(w.lane, 0, w.s); w.mesh.rotation.y = w.dir > 0 ? 0 : Math.PI; }
     else { w.mesh.position.set(w.s, 0, w.lane); w.mesh.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-    const L = w.mesh.userData.limbs, sw = Math.sin(w.phase) * .55;
-    L.armL.rotation.x = sw; L.armR.rotation.x = -sw;
-    L.legL.rotation.x = -sw; L.legR.rotation.x = sw;
+    poseWalk(w.mesh, w.phase);
   }
 
   /* الراكب: بيشاور، يركب، يتكلم، يدفع */
   const P = game.passenger;
   if (P && game.phase === 'pickup') {
-    const L = passengerMesh.userData.limbs;
-    L.armR.rotation.z = -2.6 + Math.sin(performance.now() / 180) * .45;  // بيشاور
+    poseWave(passengerMesh, performance.now() / 1000);  // بيشاور
     passengerMesh.lookAt(player.pos.x, 0, player.pos.z);
     if (player.pos.distanceTo(P.at) < 6 && Math.abs(player.speed) < 1.2) {
       game.phase = 'dropoff';
