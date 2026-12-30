@@ -913,6 +913,11 @@ function step(dt) {
     t.mesh.rotation.y = t.heading;
     for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .33;
     for (const p of t.mesh.userData.frontPivots) p.rotation.y = clamp(dh * 2, -.45, .45); // عجل المرور الأمامي يلف مع اللفة
+    // نور فرامل المرور (تامر): خامة الذيل لكل عربية لوحدها من buildCar،
+    // فتولع عربية بعينها لما تهدي (accel من تمارا أو فرق السرعة)
+    const tAccel = t.vehicle.accel ?? (t.vehicle.speed - (t.prevSpeed ?? t.vehicle.speed)) / Math.max(dt, 1e-3);
+    t.prevSpeed = t.vehicle.speed;
+    if (t.mesh.userData.tailMat) t.mesh.userData.tailMat.emissiveIntensity = tAccel < -.6 ? 2.4 : .35;
     // خبطة مرور: تهدئة 0.8ث لكل عربية فلا ضرر كل إطار، وتشمل مرورًا صدم
     // تاكسي واقفًا أو بطلًا على رجليه، والضرر على قدر سرعة الاقتراب
     t.hitCd = Math.max(0, (t.hitCd || 0) - dt);
