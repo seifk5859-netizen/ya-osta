@@ -90,6 +90,7 @@ import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.m
 import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربيات تامر المفصّل (داخلية ودركسيون)
 import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
+import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
@@ -162,6 +163,8 @@ const sea = city.sea;
 const roadCenters = city.plan.roadCenters;
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحاتها، حتمية بلا rnd
+const medianLamps = planMedianLamps(medianPlan); // 12 عمودًا بذراعين على الجزيرة
+const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }); // بقعة نور أرضية، شدتها من عامل الغسق
 
 /* خطوط طريق تمارا (8a465c1): منتصف + حواف InstancedMesh واحدة، بلا تقاطعات */
 {
@@ -292,6 +295,42 @@ const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحا�
     if (medianMesh.instanceColor) medianMesh.instanceColor.needsUpdate = true;
     medianMesh.receiveShadow = true; scene.add(medianMesh);
   }
+  // أعمدة إنارة جزيرة x=0 (كانت بلا أي عمود؛ الأفقية أصلًا InstancedMesh
+  // في city.mjs): عمود+ذراعان+كرتان+بقعتا نور = 4 InstancedMesh ثابتة
+  // مهما زاد العدد، بلا PointLight لكل عمود. الكرة بنفس lampGlowMat
+  // فتتوهج مع باقي أعمدة المدينة بعامل غسق واحد.
+  {
+    const poleMats = [], armMats = [], globeMats = [], poolMats = [];
+    const flatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    for (const l of medianLamps) {
+      dummy.quaternion.identity(); dummy.scale.set(1, 1, 1);
+      dummy.position.set(l.x, MEDIAN.height + LAMPS.poleHeight / 2, l.z);
+      dummy.updateMatrix(); poleMats.push(dummy.matrix.clone());
+      for (const arm of l.arms) {
+        dummy.position.set(l.x + arm / 2, MEDIAN.height + LAMPS.poleHeight + .05, l.z);
+        dummy.scale.set(Math.abs(arm), .08, .08); dummy.updateMatrix(); armMats.push(dummy.matrix.clone());
+        dummy.scale.set(1, 1, 1);
+        dummy.position.set(l.x + arm, MEDIAN.height + LAMPS.poleHeight + .1, l.z);
+        dummy.updateMatrix(); globeMats.push(dummy.matrix.clone());
+        dummy.quaternion.copy(flatQ);
+        dummy.position.set(l.x + arm, .05, l.z);
+        dummy.updateMatrix(); poolMats.push(dummy.matrix.clone());
+        dummy.quaternion.identity();
+      }
+    }
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: .6, metalness: .5 });
+    const buckets = [
+      new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .11, LAMPS.poleHeight, 6), lampMat, poleMats.length),
+      new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lampMat, armMats.length),
+      new THREE.InstancedMesh(new THREE.SphereGeometry(LAMPS.globeRadius, 8, 6), lampGlowMat, globeMats.length),
+      new THREE.InstancedMesh(new THREE.CircleGeometry(LAMPS.poolRadius, 20), lampPoolMat, poolMats.length),
+    ];
+    [poleMats, armMats, globeMats, poolMats].forEach((mats, b) => {
+      mats.forEach((m, i) => buckets[b].setMatrixAt(i, m));
+      buckets[b].instanceMatrix.needsUpdate = true;
+      buckets[b].frustumCulled = false; scene.add(buckets[b]);
+    });
+  }
   // Lane graph صريح (خطوة تمارا الجاية المعلنة seq36): عقد تقاطعات + حواف موجهة لكل اتجاه سير،
   // إزاحة حارة 3.4م بنفس اتفاق المرور الحالي. بيانات نقية جاهزة للنقل لوحدة TypeScript/Web Worker
   // حسب ستاك seq41، وبلا استهلاك rnd فتوليد المدينة ثابت.
@@ -307,7 +346,7 @@ const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحا�
       laneEdges.push({ from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: roadCenters[i], dir: 1, offset: 3.4, length: BLOCK });
       laneEdges.push({ from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: roadCenters[i], dir: -1, offset: -3.4, length: BLOCK });
     }
-  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines - uTurnMarkings, stopLines, speedBumps: bumpMats.length, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines - uTurnMarkings, stopLines, speedBumps: bumpMats.length, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, medianLamps: medianLamps.length, lampDrawCalls: 4, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
   window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
@@ -1402,14 +1441,16 @@ function step(dt) {
   sun.color.setHSL(.1, .65, .62 + clamp(day, 0, 1) * .18);
   const sky = skyColor.setHSL(.56, .62, .16 + clamp(day, 0, 1) * .52);
   scene.background = sky; scene.fog.color.copy(sky);
-  lampGlowMat.emissiveIntensity = day < .28 ? 2.4 : 0;
+  const dusk = duskFactor(day); // غسق ناعم واحد بدل قفزتي .28/.30
+  window.__tamaraDusk = dusk;
+  lampGlowMat.emissiveIntensity = LAMPS.glowMax * dusk;
+  lampPoolMat.opacity = .30 * dusk;
   if (city.glassMat) city.glassMat.emissiveIntensity = .32 + clamp(.3 - day, 0, .3) / .3 * 1.1; // توهج محلات سماح يزيد ليلًا تدريجيًا (تامر)
   if (city.signMat) city.signMat.emissiveIntensity = .18 + clamp(.3 - day, 0, .3) / .3 * .87; // يفط سماح تتوهج ليلًا بنفس التدرج (تامر، seq312)
-  const night = day < .3;
-  for (const t of traffic) if (t.mesh.userData.headMat) t.mesh.userData.headMat.emissiveIntensity = night ? 1.9 : .25; // أنوار مرور أمامية ليلًا، خامة لكل عربية (تامر)
-  player.mesh.userData.headMat.emissiveIntensity = night && !foot ? 2.2 : .25;
-  if (player.mesh.userData.tailMat) player.mesh.userData.tailMat.emissiveIntensity = brake ? 2.4 : night && !foot ? .8 : .35; // نور فرامل تامر: يولع مع الدوسة
-  headlight.intensity = night && !foot ? 160 : 0; // مركون: النور مطفي
+  for (const t of traffic) if (t.mesh.userData.headMat) t.mesh.userData.headMat.emissiveIntensity = .25 + 1.65 * dusk; // أنوار مرور أمامية ليلًا، خامة لكل عربية (تامر)
+  player.mesh.userData.headMat.emissiveIntensity = foot ? .25 : .25 + 1.95 * dusk;
+  if (player.mesh.userData.tailMat) player.mesh.userData.tailMat.emissiveIntensity = brake ? 2.4 : foot ? .35 : .35 + .45 * dusk; // نور فرامل تامر: يولع مع الدوسة
+  headlight.intensity = foot ? 0 : 160 * dusk; // مركون: النور مطفي
   headlight.position.set(player.pos.x, 0.68, player.pos.z); // ارتفاع فانوس سيدان حقيقي
   headlight.target.position.set(
     player.pos.x - Math.sin(player.heading) * 34, 0,
