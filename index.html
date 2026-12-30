@@ -276,10 +276,20 @@ for (let i = 0; i < 16; i++) {
   const edge = pick(trafficGraph.edges);
   const mesh = makeCar(pick(TRAFFIC_COLORS), rnd() < .18, rnd() < .15 ? 1.22 : 1);
   scene.add(mesh);
-  const vehicle = makeVehicle(edge, { s: rnd() * edge.length, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 });
+  const vehicle = makeVehicle(edge, { s: 10 + rnd() * 40, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 });
+  // تباعد إنشاء حتمي بلا سحوبات rnd إضافية (تسلسل الركاب لا يتغير):
+  // إزاحة s بخطوات ثابتة حتى 12م من عربية على الحافة و15م من بدء اللاعب
+  for (let k = 0; k < 8; k++) {
+    const q = positionOnEdge(trafficGraph, edge, vehicle.s);
+    const clash = traffic.some(t => t.vehicle.edge.id === edge.id && Math.abs(t.vehicle.s - vehicle.s) < 12)
+      || Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 15;
+    if (!clash) break;
+    vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
+  }
   const pos = positionOnEdge(trafficGraph, edge, vehicle.s);
   mesh.position.set(pos.x, 0, pos.z);
-  traffic.push({ mesh, vehicle, heading: pos.headingY });
+  mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
+  traffic.push({ mesh, vehicle, heading: pos.headingY, hitCd: 0 });
 }
 
 /* ============ الناس: جسم واحد واقعي (شريحة شهد seq249) ============
@@ -310,7 +320,7 @@ for (let i = 0; i < 26; i++) {
    توحة (movement + hero-controller عبر slice.frame). شكله مميز عن المشاة:
    قميص أخضر مزرق وبنطلون غامق ولحية قصيرة وطاقية. */
 const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد بالظبط
-heroMesh.position.set(player.pos.x + 1.55, 0, player.pos.z - .2);
+heroMesh.position.set(player.pos.x - 1.55, 0, player.pos.z - .2); // جهة الرصيف لا جهة الحارة المعاكسة
 heroMesh.rotation.y = Math.PI / 2; // واقف جنب باب السواق وباصص للشارع
 scene.add(heroMesh);
 /* نفس البطل قاعدًا على كرسي السواق في عربية تامر (لا يختفي وهو
@@ -330,6 +340,8 @@ let heroCamYaw = Math.PI / 2, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
 
 const trafficVehicles = traffic.map(t => t.vehicle); // مرة واحدة: لا مصفوفة كل فريم
+const trafficObstacles = []; // عوائق IDM معاد استعمالها: تاكسي + بطل + مشاة داخل الطريق
+for (let i = 0; i < 28; i++) trafficObstacles.push({ x: 0, z: 0, halfLength: .35, corridor: 1.55, vx: 0, vz: 0 });
 
 /* الراكب وعلامة الهدف */
 const passengerMesh = makePerson(THREE, { shirt: 0xff7043, pants: 0x263238, skin: 0xc68863, height: 1.74 });
@@ -866,17 +878,31 @@ function step(dt) {
   if (player.mesh.userData.steeringWheel) player.mesh.userData.steeringWheel.rotation.z = -player.steer * 2.4;
 
   /* المرور: خطوة IDM واحدة للكل، وبعدها الموضع والاتجاه من الحافة الحالية */
-  for (const t of traffic) { // مرور لا يخترق تاكسي مركون ولا يزق بطل بلا فرملة
-    const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading); // فرملة لهدف أمامها في حارتها بس: تاكسي مركون جنبها لا يجمّدها وبطل رصيف لا يبطّئها
-    let dNear = 99;
-    for (const [tx, tz] of [[player.pos.x, player.pos.z], ...(foot ? [[actorX0, actorZ0]] : [])]) {
-      const dx = tx - t.mesh.position.x, dz = tz - t.mesh.position.z;
-      const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-      if (along > 0 && side < 1.8) dNear = Math.min(dNear, along);
-    }
+  // عوائق حقيقية لIDM: التاكسي دائمًا، البطل على رجليه فقط، والماشي داخل
+  // الطريق فقط (|s-rc|<=6.6؛ منتظر الرصيف بره) — فرملة بممر الحارة لا دائرة عمياء
+  let nObs = 0;
+  const putObs = (x, z, halfLength, corridor, vx, vz) => {
+    const o = trafficObstacles[nObs++]; o.x = x; o.z = z; o.halfLength = halfLength; o.corridor = corridor; o.vx = vx; o.vz = vz;
+  };
+  putObs(player.pos.x, player.pos.z, 2.3, 2.15,
+    -Math.sin(player.heading) * player.speed, -Math.cos(player.heading) * player.speed);
+  if (foot) putObs(actorX0, actorZ0, .35, 1.6, 0, 0);
+  for (const w of walkers) {
+    if (!roadCenters.some(rc => Math.abs(w.s - rc) <= 6.6)) continue;
+    if (w.vertical) putObs(w.lane, w.s, .35, 1.55, 0, w.dir * w.speed);
+    else putObs(w.s, w.lane, .35, 1.55, w.dir * w.speed, 0);
+  }
+  // سقف شعاعي ضيق باقي لحالتين بس: بطل يعبر أي مكان، وتاكسي في قلب تقاطع
+  // (نقطة عمياء لممرات الحارات) — داخل الحارة العائق أعلاه هو المسؤول
+  const taxiInJunction = roadCenters.some(rc => Math.abs(player.pos.x - rc) < 7)
+    && roadCenters.some(rc => Math.abs(player.pos.z - rc) < 7);
+  for (const t of traffic) {
+    const dHero = foot ? Math.hypot(t.mesh.position.x - actorX0, t.mesh.position.z - actorZ0) : 99;
+    const dTaxi = taxiInJunction ? t.mesh.position.distanceTo(player.pos) : 99;
+    const dNear = Math.min(dHero, dTaxi);
     if (dNear < 10) t.vehicle.speed = Math.min(t.vehicle.speed, Math.max(0, (dNear - 3.4) * 1.4));
   }
-  stepTraffic(trafficGraph, trafficVehicles, dt, rnd);
+  stepTraffic(trafficGraph, trafficVehicles, dt, rnd, trafficObstacles.slice(0, nObs));
   for (const t of traffic) {
     const pos = positionOnEdge(trafficGraph, t.vehicle.edge, t.vehicle.s);
     t.mesh.position.set(pos.x, 0, pos.z);
@@ -887,9 +913,14 @@ function step(dt) {
     t.mesh.rotation.y = t.heading;
     for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .33;
     for (const p of t.mesh.userData.frontPivots) p.rotation.y = clamp(dh * 2, -.45, .45); // عجل المرور الأمامي يلف مع اللفة
-    // خبطة مرور خفيفة
-    if (!foot && t.mesh.position.distanceTo(player.pos) < 3.1 && Math.abs(player.speed) > 3) {
-      vehicle.speed *= .4; player.speed = vehicle.speed; player.damage = clamp(player.damage + 5, 0, 100);
+    // خبطة مرور: تهدئة 0.8ث لكل عربية فلا ضرر كل إطار، وتشمل مرورًا صدم
+    // تاكسي واقفًا أو بطلًا على رجليه، والضرر على قدر سرعة الاقتراب
+    t.hitCd = Math.max(0, (t.hitCd || 0) - dt);
+    if (t.hitCd <= 0 && t.mesh.position.distanceTo(player.pos) < 3.1
+        && (Math.abs(player.speed) > 3 || t.vehicle.speed > 3)) {
+      t.hitCd = .8; t.vehicle.speed *= .4;
+      vehicle.speed *= .4; player.speed = vehicle.speed;
+      player.damage = clamp(player.damage + clamp(2 + Math.abs(player.speed) + t.vehicle.speed * .5, 3, 12), 0, 100);
       game.comfort = clamp(game.comfort - 10, 0, 100);
       slice?.sfx?.('crash'); toast('حاسب! خبطت عربية تانية 🚗💥');
     }
