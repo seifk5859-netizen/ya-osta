@@ -183,6 +183,10 @@ function substep(v, input, dt) {
     // Floor is first-gear torque, not power-to-weight: at 1.2 a loaded
     // bus/truck could not climb even a 10% grade (net accel ~0 after
     // slope + rolling resistance) and sat there revving forever.
+    // Documented limit (review seq219): a loaded heavy vehicle holds
+    // its place on a 20% grade at full throttle but does not climb it
+    // from a standstill — steep ramps need momentum. Raising the floor
+    // enough to climb 20% would make loaded buses launch like cars.
     const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
     accel += Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
       driveThrottle * launchCap, gripAccel * 0.75);
