@@ -430,3 +430,22 @@ const ae9b = createAudioEngine({ maxVoices: 12 });
 ok(ae9b.unlock() && ae9b.setEngine(0.5, 0.5) === false && !ae9b.engineOn && ae9b.activeVoices === 0, 'setEngine failure: no throw, no leaked voice');
 delete globalThis.AudioContext;
 console.log(`touha ui tests round9: ${n}/${n} passed`);
+
+// جولة 9ب: عيوب مراجعة فرعية إضافية
+const hFree9 = createHeroState(); hFree9.stamina = 0.5;
+for (let i = 0; i < 600; i++) stepHero(hFree9, { x: 0, z: 0.428, run: true }, 1 / 60);
+ok(hFree9.stamina < 0.5, `no free analog run (stamina=${hFree9.stamina.toFixed(2)})`);
+const hWall9 = createHeroState(); hWall9.x = -0.4; hWall9.z = 5;
+for (let i = 0; i < 600; i++) stepHero(hWall9, { x: 1, z: 0, run: true }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
+ok(hWall9.stamina > 0.9, `running into wall does not drain (stamina=${hWall9.stamina.toFixed(2)})`);
+const hStride9 = createHeroState(); hStride9.stride = 100; hStride9.vz = 1.4;
+let steps9 = 0; for (let i = 0; i < 60; i++) if (stepHero(hStride9, { x: 0, z: 1 }, 0).stepped) steps9++;
+ok(steps9 === 0, 'corrupt stride sanitized: no phantom footsteps');
+globalThis.AudioContext = class { constructor(){this.state='suspended';this.destination={};}
+  get currentTime(){return 0;}
+  createGain(){return new FakeNode();} createOscillator(){return new FakeNode();} createBiquadFilter(){return new FakeNode();}
+  resume(){return Promise.reject(new Error('no gesture'));} close(){return Promise.resolve();} };
+const ae9c = createAudioEngine();
+ok(ae9c.unlock() === false && ae9c.unlocked === false, 'unlock does not lie while suspended');
+delete globalThis.AudioContext;
+console.log(`touha ui tests round9b: ${n}/${n} passed`);

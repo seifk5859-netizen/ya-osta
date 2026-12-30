@@ -81,3 +81,25 @@ doc9._l.keyup({ key: 'Enter' });
 ok(tc9.input().gas === false, 'document keyup safety net releases gas');
 tc9.destroy();
 console.log(`touha touch tests round9: ${n}/${n} passed`);
+
+// جولة 9ب: إعادة دخول + أكشن لا يضيع + وضع مكرر لا يقطع
+const doc9b = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+let calls9b = 0; const actions9b = [];
+const tc9b = mountTouchControls({ doc: doc9b,
+  onInput: () => { calls9b++; tc9b.setEnabled(false); },
+  onAction: a => actions9b.push(a) });
+const hornBtn9b = doc9b.body.children[0].children[1].children[0].children[1];
+hornBtn9b.l.pointerdown({ pointerId: 1, preventDefault(){} });
+ok(calls9b <= 3 && actions9b.includes('horn'), `disable inside onInput: no reentrancy storm, horn delivered (calls=${calls9b})`);
+tc9b.destroy(); tc9b.setMode('foot');
+ok(tc9b.mode === 'drive', 'destroy is final: setMode after destroy ignored');
+const doc9c = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc9c = mountTouchControls({ doc: doc9c, onInput: () => {} });
+const gasBtn9c = doc9c.body.children[0].children[1].children[1].children[2];
+gasBtn9c.l.pointerdown({ pointerId: 2, preventDefault(){} });
+tc9c.setMode('drive');
+ok(tc9c.input().gas === true, 'redundant setMode does not cut driving');
+tc9c.destroy();
+console.log(`touha touch tests round9b: ${n}/${n} passed`);

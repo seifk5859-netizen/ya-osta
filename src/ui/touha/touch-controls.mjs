@@ -4,7 +4,8 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive{position:fixed;z-index:8;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));
  display:flex;justify-content:space-between;direction:ltr;pointer-events:none;
  padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(12px + env(safe-area-inset-right,0px))}
-#touha-drive .td-cluster{display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+#touha-drive .td-cluster{display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#touha-drive button{pointer-events:auto}
 #touha-drive .td-row{display:flex;gap:10px;flex-wrap:nowrap}
 #touha-drive .td-right{align-items:flex-end}
 #touha-drive button[hidden]{display:none}
@@ -14,6 +15,8 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-on{background:#ffb300;color:#1a1200}
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}
+@media (max-height:420px){#touha-drive .td-cluster{gap:6px}#touha-drive .td-row{gap:6px}
+ #touha-drive button{width:48px;height:48px}#touha-drive button.td-small{width:40px;height:40px}}
 @media (max-width:400px){#touha-drive{padding-left:8px;padding-right:8px}
  #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
  #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:44px;height:44px}}`;
@@ -34,7 +37,8 @@ export function reduceTouchEvent(state, ev = {}) {
     state.lastSteer = 0; state.fired = []; return state;
   }
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
-  const bucket = state.held[control] ?? state.edge[control];
+  const bucket = Object.hasOwn(state.held, control) ? state.held[control]
+    : Object.hasOwn(state.edge, control) ? state.edge[control] : null; // 'toString' لا يرمي
   if (!bucket) return state;
   if (type === 'down') {
     if (state.edge[control] && bucket.size === 0 && state.fired.length < 8) state.fired.push(control); // حافة: مرة واحدة
@@ -57,7 +61,7 @@ export function deriveDriveInput(state) {
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
            left: state.lastSteer < 0, right: state.lastSteer > 0, steer: state.lastSteer };
 }
-export function drainActions(state) { const a = state.fired; state.fired = []; return a; }
+export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; return a; }
 // نفس الأزرار تمشي البطل على رجليه: بنزين=قدام، فرامل=ورا، توجيه=جنب، وجري بزر 🏃
 export function deriveHeroInput(state, cameraYaw = 0) {
   if (!state?.held) return { x: 0, z: 0, run: false };
@@ -98,8 +102,9 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
       b.className = `${b.dataset.small ? 'td-small' : ''}${active ? ' td-on' : ''}`.trim();
       b.setAttribute?.('aria-pressed', String(active));
     }
+    const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
-    for (const a of drainActions(state)) { try { onAction?.(a); } catch {} }
+    for (const a of actions) { try { onAction?.(a); } catch {} }
   };
   BUTTONS.forEach(([kind, label, aria, small, cluster, row]) => {
     const b = doc.createElement('button');
@@ -134,6 +139,11 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind });
     emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
+  const onPointerEnd = e => { if (destroyed) return; // شبكة أمان لو فشل setPointerCapture
+    for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: e.pointerId ?? 0, control: kind });
+    emit(); };
+  globalThis.addEventListener?.('pointerup', onPointerEnd);
+  globalThis.addEventListener?.('pointercancel', onPointerEnd);
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
@@ -145,11 +155,17 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
   applyMode();
   return { ok: true, state, input: () => deriveDriveInput(state),
     heroInput: yaw => deriveHeroInput(state, yaw),
-    setEnabled(v) { enabled = !!v; if (!enabled) { reduceTouchEvent(state, { type: 'reset' }); emit(); } return enabled; },
+    // idempotent: تعطيل داخل onInput لا يعيد الدخول ولا يفيض الستاك
+    setEnabled(v) { if (destroyed || enabled === !!v) return enabled; enabled = !!v;
+      if (!enabled) { reduceTouchEvent(state, { type: 'reset' }); emit(); } return enabled; },
     get enabled() { return enabled; },
-    setMode(m) { mode = m === 'foot' ? 'foot' : 'drive'; reduceTouchEvent(state, { type: 'reset' }); applyMode(); emit(); return mode; },
+    setMode(m) { const next = m === 'foot' ? 'foot' : 'drive';
+      if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة
+      mode = next; reduceTouchEvent(state, { type: 'reset' }); applyMode(); emit(); return mode; },
     get mode() { return mode; },
     destroy() { if (destroyed) return; destroyed = true; reduceTouchEvent(state, { type: 'reset' }); try { onInput?.(deriveDriveInput(state)); } catch {}
+      globalThis.removeEventListener?.('pointerup', onPointerEnd);
+      globalThis.removeEventListener?.('pointercancel', onPointerEnd);
       doc.removeEventListener?.('visibilitychange', onVis);
       doc.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onBlur);

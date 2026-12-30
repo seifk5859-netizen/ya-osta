@@ -5,15 +5,16 @@ export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
   const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : 12)));
   let ctx = null, master = null, active = 0, muted = false, unlocked = false, generation = 0, lastEngine = -1;
-  let engine = null; // عقدة موتور مستمرة واحدة: مذبذب + فلتر + كسب، لا نبضات كل فريم
+  let engine = null, engineWatch = null, lastEngineCall = 0; // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9 }; // خنق ضد التكديس والقص
   let level = clamp01(volume);
 
   function ensure() { // يُستدعى من unlock فقط (إيماءة مستخدم): لا جدولة أصوات قديمة قبل الفتح
     try {
       if (ctx && ctx.state !== 'closed') {
-        if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume()?.catch?.(() => {});
-        unlocked = true; return true;
+        if (ctx.state === 'suspended' || ctx.state === 'interrupted')
+          ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; })?.catch?.(() => { unlocked = false; });
+        unlocked = ctx.state === 'running'; return unlocked; // لا كذب: معلّق يعني مش مفتوح
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
@@ -25,9 +26,10 @@ export function createAudioEngine(opts = {}) {
         comp.threshold.value = -14; comp.ratio.value = 8;
         master.connect(comp); comp.connect(ctx.destination);
       } else master.connect(ctx.destination);
-      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume()?.catch?.(() => {});
-      unlocked = true;
-      return true;
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted')
+        ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; })?.catch?.(() => { unlocked = false; });
+      unlocked = ctx.state === 'running';
+      return unlocked;
     } catch { try { ctx?.close?.()?.catch?.(() => {}); } catch {} ctx = null; master = null; engine = null; active = 0; return false; }
   }
 
@@ -56,11 +58,12 @@ export function createAudioEngine(opts = {}) {
     }
   }
 
-  const ready = () => !muted && unlocked && ctx && ctx.state === 'running';
+  const ready = () => !muted && level > 0 && unlocked && ctx && ctx.state === 'running'; // حجم صفر = صمت لا يختم خنق
   function cool(key, gap) { if (!ready()) return false; // الختم عند النجاح بس: كتم/تعليق لا يبلع الصوت الجاي
     return (ctx.currentTime - lastAt[key]) >= gap; }
   const stamp = key => { lastAt[key] = ctx?.currentTime ?? 0; };
   function stopEngine() {
+    if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
     if (!engine) return false;
     const e = engine; engine = null;
     try { e.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch {}
@@ -105,7 +108,12 @@ export function createAudioEngine(opts = {}) {
         engine.sub.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime(320 + rpm * 1500 + load * 700, t, 0.08);
         engine.g.gain.setTargetAtTime(0.035 + load * 0.05 + rpm * 0.02, t, 0.09);
-        engine.rpm = rpm; engine.load = load;
+        engine.rpm = rpm; engine.load = load; lastEngineCall = Date.now();
+        if (!engineWatch && typeof setInterval === 'function') {
+          // المضيف وقف النداء (بوز/تبويب مخفي/نزول من العربية): الموتور يسكت بدل الزنّ للأبد
+          engineWatch = setInterval(() => { if (engine && Date.now() - lastEngineCall > 400) stopEngine(); }, 250);
+          engineWatch?.unref?.();
+        }
         return true;
       } catch { // فشل إنشاء/أتمتة لا يسمم المحرك ولا يسرّب عدّاد أصوات
         if (made) { engine = null; active = Math.max(0, active - 1);
@@ -117,30 +125,31 @@ export function createAudioEngine(opts = {}) {
     stopEngine,
     get engineOn() { return !!engine; },
     close() { unlocked = false; active = 0; generation += 1; engine = null; lastEngine = -1;
+      if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       try { master?.disconnect?.(); } catch {}
       try { ctx?.close?.()?.catch?.(() => {}); } catch {}
       ctx = null; master = null; },
     get muted() { return muted; },
     horn() { // كلاكس مصري: نغمتان معًا أو لا شيء عند حافة السقف
-      if (active + 2 > maxVoices || !cool('horn', 0.28)) return false;
+      if (active + Math.min(2, maxVoices) > maxVoices || !cool('horn', 0.46)) return false; // خنق أطول من النغمة
       const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12 });
-      const b = tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12 });
+      const b = maxVoices >= 2 ? tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12 }) : a;
       if (a || b) stamp('horn');
       return a && b;
     },
     indicator() { if (!cool('indicator', 0.3)) return false; const ok = tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05 }); if (ok) stamp('indicator'); return ok; },
     door() { if (!cool('door', 0.25)) return false; const ok = tone({ freq: 140, freqEnd: 70, type: 'triangle', dur: 0.18, gain: 0.25 }); if (ok) stamp('door'); return ok; },
     cash() {
-      if (active + 2 > maxVoices || !cool('cash', 0.25)) return false; // نغمتان معًا أو لا شيء
+      if (active + Math.min(2, maxVoices) > maxVoices || !cool('cash', 0.25)) return false;
       const a = tone({ freq: 1320, dur: 0.09, gain: 0.12 });
-      const b = tone({ freq: 1760, dur: 0.14, gain: 0.12, delay: 0.08 });
+      const b = maxVoices >= 2 ? tone({ freq: 1760, dur: 0.14, gain: 0.12, delay: 0.08 }) : a;
       if (a || b) stamp('cash');
       return a && b;
     },
     notify() {
-      if (active + 2 > maxVoices || !cool('notify', 0.4)) return false;
+      if (active + Math.min(2, maxVoices) > maxVoices || !cool('notify', 0.4)) return false;
       const a = tone({ freq: 880, dur: 0.1, gain: 0.1 });
-      const b = tone({ freq: 1175, dur: 0.16, gain: 0.1, delay: 0.1 });
+      const b = maxVoices >= 2 ? tone({ freq: 1175, dur: 0.16, gain: 0.1, delay: 0.1 }) : a;
       if (a || b) stamp('notify');
       return a && b;
     },

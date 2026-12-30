@@ -137,7 +137,7 @@ export function stepHero(state, input, dt, colliders = []) {
   }
   const speed = Math.hypot(state.vx, state.vz);
   // خطوة كل مسافة حقيقية (مشي 0.72م، جري 1.05م) عشان الصوت/الأنيميشن يمشي مع الرجلين
-  state.stride = fin(state.stride);
+  state.stride = Math.min(0.71, Math.max(0, fin(state.stride))); // حفظ فاسد لا يولّد خطوات للأبد
   let stepped = false;
   if (speed > 0.05) {
     state.stride += speed * step;
@@ -150,7 +150,9 @@ export function stepHero(state, input, dt, colliders = []) {
     state.heading += shortestAngle(desired - state.heading) * Math.min(1, 10 * step);
   }
   // تعب: الجري يستهلك، والوقوف/المشي يرجّع ببطء
+  // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
+  const running = wantRun && speed > 0.05 && (analog > 0.35 || speed > SPEEDS.walk * rule.speedMul);
   state.stamina = Math.min(1, Math.max(0,
-    state.stamina + (wantRun && analog > 0.35 ? -0.08 * step * analog : 0.03 * step))); // تعب على قد الإدخال: تمشية تناظرية لا تنهك
+    state.stamina + (running ? -0.08 * step * analog : 0.03 * step)));
   return { speed, moving: state.moving, stamina: state.stamina, hit, stepped, grip: state.grip };
 }
