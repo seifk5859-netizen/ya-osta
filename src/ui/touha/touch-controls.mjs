@@ -53,10 +53,12 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-height:420px){#touha-drive{padding-right:calc(118px + env(safe-area-inset-right,0px))}} /* خريطة 96 تنتهي قبل 118: حافة العنقود لا تلامسها بفجوة صفر عند 640x360 */
 @media (min-width:641px){#touha-drive{padding-left:calc(126px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}
  #touha-steerbar{left:calc(126px + env(safe-area-inset-left,0px))}#touha-steer-hint{left:calc(126px + env(safe-area-inset-left,0px))}} /* فوق 640 العداد 104 والخريطة 132 كبار: حشو 110 كان يغطيهما في landscape والتابلت (844x390 بنزين فوق خريطة 36px) */
+@media (max-height:420px){#dialogue{bottom:calc(140px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}#touha-look-hint{top:calc(120px + env(safe-area-inset-top,0px))}} /* حوار landscape فوق العنقود لا فوق لوحة العدادات */
+@media (min-width:641px) and (max-width:859px){#objective{max-width:calc(100vw - 460px)}}
 @media (max-width:640px){#objective{top:calc(112px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));transform:none;max-width:min(168px,46vw);white-space:normal;text-align:center}}
 @media (max-width:400px) and (max-height:420px){#touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}#touha-drive button{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}#touha-steerbar{width:calc(96px*var(--td-scale,1) + 8px)}}
-@media (max-width:400px){#touha-drive button{width:min(calc(52px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/240));height:min(calc(52px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/240))}#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/240));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/240))}}
-@media (max-height:420px) and (min-width:401px) and (max-width:640px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 258px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/240));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 258px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/240))}} /* شاشة صغيرة landscape: دواسات لا فوق خريطة/عداد */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
+@media (max-width:400px){#touha-drive button{width:min(calc(52px*var(--td-scale,1)),calc((100vw - 56px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/4));height:min(calc(52px*var(--td-scale,1)),calc((100vw - 56px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/4))}#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 56px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/4));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 56px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/4))}} /* فجوة وسط دنيا لا على حساب حد لمس 48 */
+@media (max-height:420px) and (min-width:401px) and (max-width:640px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 272px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/4));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 272px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/4))}} /* شاشة صغيرة landscape: دواسات لا فوق خريطة/عداد */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
@@ -99,7 +101,7 @@ const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];
 export function createTouchInput() {
   return { active: new Set(), held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
-           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Set(), slideHeld: { handbrake: new Set(), run: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
+           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Map(), /* pid→زر البداية: رجوع الانزلاق لنفس الزر يعيد العضوية بلا إطلاق جديد */ slideHeld: { handbrake: new Set(), run: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
 }
 // مساعدات بلا تخصيص مصفوفات: reduce/derive على مسار pointermove والفريم.
 const samePid = (a, b) => a === b || (a != null && b != null && String(a) === String(b)); // steerPointer قد يرجع مفتاحًا نصيًا
@@ -120,7 +122,7 @@ export function reduceTouchEvent(state, ev = {}) {
   const { type, control } = ev; let pointerId = ev.pointerId ?? 0; if (typeof pointerId === 'string' && /^-?\d+$/.test(pointerId)) pointerId = Number(pointerId);
   for (const k of HOLD) if (!(state.held[k] instanceof Set)) state.held[k] = new Set(); // حالة JSON مسترجعة: Sets ميتة تُبنى
   for (const k of EDGE) if (!(state.edge[k] instanceof Set)) state.edge[k] = new Set();
-  if (!(state.edgeOrigin instanceof Set)) state.edgeOrigin = new Set();
+  if (!(state.edgeOrigin instanceof Map)) state.edgeOrigin = new Map();
   if (!state.slideHeld || typeof state.slideHeld !== 'object') state.slideHeld = {};
   for (const k of ['handbrake', 'run']) if (!(state.slideHeld[k] instanceof Set)) state.slideHeld[k] = new Set(); // عضوية انزلاق لحظية لا تحجب دوسة latch مباشرة
   if (!Array.isArray(state.fired)) state.fired = [];
@@ -151,6 +153,7 @@ export function reduceTouchEvent(state, ev = {}) {
     if (!state.active.has(pointerId)) return state;
     if (state.edgeOrigin.has(pointerId)) { // بدأ على زر edge: انزلاقه لدواسة لا يشغّلها بلا دوسة مباشرة
       for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId);
+      if (control === state.edgeOrigin.get(pointerId)) state.edge[control].add(pointerId); // رجع لنفس الكلاكس: يرن تاني بلا fired جديد
       delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state);
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; }
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
@@ -187,7 +190,7 @@ export function reduceTouchEvent(state, ev = {}) {
     if (control === 'handbrake' && latchFree) state.handbrakeLatch = !state.handbrakeLatch; // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId);
-    if (Object.hasOwn(state.edge, control)) state.edgeOrigin.add(pointerId); else state.edgeOrigin.delete(pointerId);
+    if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; state.steerPointer = pointerId; state.lastSteer = base; }
   } else if (['up', 'cancel', 'lostcapture'].includes(type)) {
@@ -421,10 +424,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.addEventListener('pointercancel', handler('cancel'));
     b.addEventListener('lostpointercapture', handler('lostcapture'));
     b.addEventListener('contextmenu', e => e.preventDefault?.());
-    b.addEventListener('keydown', e => { if (destroyed || !enabled || e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
+    b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault?.(); e.stopPropagation?.(); } if (destroyed || !enabled || e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return; // معطّل: مسافة لا تتسرب لفرامل يد المضيف
       e.preventDefault?.(); e.stopPropagation?.(); /* مسافة على زر مركّز لا تفعل فعلين: زر + فرامل يد مضيف */ if (kind === 'interact' && interactCtx === null) { buzz(15); flash(kind, 'td-reject'); return; } // بوابة التفاعل للكيبورد زي اللمس: Enter لا يتجاوز setInteract(null)
       reduceTouchEvent(state, { type: 'down', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
-    b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return; e.stopPropagation?.();
+    b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') e.stopPropagation?.(); if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return;
       reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
     // نقل التركيز أثناء ضغط مسافة/Enter: keyup بيروح لعنصر تاني فالبنزين يعلق.
     // فقدان تركيز الزر يحرر ضغطة الكيبورد بتاعته فورًا.
@@ -465,12 +468,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // z-index 7 تحت الأزرار (8) والموبايل (8) والبانر (11): السحب من فراغ الشاشة بس.
   // أي زر مضيف على الشاشة لازم z-index>=8 وإلا منطقة النظر تبلع دوسه.
   let lookSens = touchSettings.lookSensitivity; if (settings) applySettings(settings); else applySettings({});
-  const lookState = createLookState(); let lookEl = null, hintEl = null, hintTimer = null, hintShowTimer = null, hintDone = false;
+  const lookState = createLookState(); let lookEl = null, hintEl = null, hintTimer = null, hintShowTimer = null, hintDone = false, hintExpired = false;
   const hideHint = () => { if (hintEl) hintEl.hidden = true; if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
     if (hintShowTimer) { clearTimeout(hintShowTimer); hintShowTimer = null; } };
-  const scheduleHint = () => { if (!hintEl || hintDone || !enabled || hintShowTimer || (hintEl && !hintEl.hidden)) return;
+  const scheduleHint = () => { if (!hintEl || hintDone || hintExpired || !enabled || hintShowTimer || (hintEl && !hintEl.hidden)) return;
     hintShowTimer = setTimeout(() => { hintShowTimer = null; if (!enabled || hintDone || destroyed) return;
-      hintEl.hidden = false; hintTimer = setTimeout(() => { hideHint(); }, 6000); hintTimer?.unref?.(); }, 800); // تلميح نظر لا يظهر فوق قائمة معطّلة، ويتجدول عند التفعيل
+      hintEl.hidden = false; hintTimer = setTimeout(() => { hintExpired = true; hideHint(); }, 6000); /* انتهاء مرة واحدة للجلسة لا تنغيص كل دوسة */ hintTimer?.unref?.(); }, 800); // تلميح نظر لا يظهر فوق قائمة معطّلة، ويتجدول عند التفعيل
     hintShowTimer?.unref?.(); };
   const endLook = type => { const r = reduceLookEvent(lookState, { type }, lookSens); if (r) dispatchLook(r); };
   if (typeof onLook === 'function') {

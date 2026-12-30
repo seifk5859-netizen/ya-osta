@@ -9,33 +9,34 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#0b1622;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#fff}
   #game{position:fixed;inset:0}
   canvas{display:block}
-  .hud{position:fixed;z-index:5;text-shadow:0 1px 3px #0009}
-  #top{top:10px;right:10px;background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;}
+  .hud{position:fixed;z-index:5;text-shadow:0 1px 3px #0009;pointer-events:none} /* HUD معلومات لا يبلع لمس نظر/قيادة */
+  #phoneBtn,#phone{pointer-events:auto}
+  #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;}
   #top h1{font-size:19px;margin:0 0 4px}
   #top .row{display:flex;justify-content:space-between;gap:18px;font-size:14px;line-height:1.7}
   .bar{height:8px;background:#fff2;border-radius:99px;overflow:hidden;margin:3px 0 6px}
   .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .3s}
-  #objective{top:10px;left:50%;transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
-    border-radius:99px;padding:9px 20px;font-size:16px;font-weight:700;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
-  #dialogue{bottom:118px;left:50%;transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
-    font-size:17px;max-width:min(620px,92vw);text-align:center;display:none;border:1px solid #fff3}
+  #objective{top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
+    border-radius:99px;padding:9px 20px;font-size:16px;font-weight:700;white-space:nowrap;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);overflow:hidden;text-overflow:ellipsis}
+  #dialogue{bottom:calc(118px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
+    font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;display:none;border:1px solid #fff3}
   #dialogue b{color:#ffd54f}
-  #speed{bottom:14px;left:14px;background:#0008;border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
+  #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#0008;border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
     align-items:center;justify-content:center;border:2px solid #fff4}
   #speed b{font-size:34px;line-height:1}#speed span{font-size:12px;opacity:.85}
-  #minimap{bottom:14px;right:14px;width:132px;height:132px;border-radius:14px;border:2px solid #fff4;background:#10222e}
-  #phoneBtn{top:10px;left:10px;background:#1565c0;border:0;color:#fff;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
-  #phone{top:64px;left:10px;width:min(320px,92vw);background:#10151add;border:1px solid #fff3;border-radius:22px;padding:16px;display:none;backdrop-filter:blur(8px)}
+  #minimap{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:calc(14px + env(safe-area-inset-right,0px));width:132px;height:132px;border-radius:14px;border:2px solid #fff4;background:#10222e}
+  #phoneBtn{top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));background:#1565c0;border:0;color:#fff;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
+  #phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(320px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px));max-height:calc(100dvh - 74px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;background:#10151add;border:1px solid #fff3;border-radius:22px;padding:16px;display:none;backdrop-filter:blur(8px)}
   #phone h2{margin:0 0 8px;font-size:18px}
   #phone .app{background:#ffffff14;border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.8}
   #phone button{background:#ffb300;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit}
-  #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000b)}
-  #start .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:28px;max-width:min(560px,92vw);text-align:center}
+  #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000b);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+  #start .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:28px;max-width:min(560px,100%);max-height:100%;overflow:auto;text-align:center}
   #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
   #start p{line-height:1.9;font-size:16px}
   #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
-  #toast{top:64px;left:50%;transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9}
-  @media (pointer:coarse){#dialogue{bottom:210px}}
+  #toast{top:calc(64px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
+  @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-width:640px){#top{min-width:160px;padding:8px 10px}#top h1{font-size:16px}#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
 </style>
 <script type="importmap">
@@ -436,8 +437,26 @@ const castScene = mountCastScene(THREE, scene, city.plan,
    توحة (movement + hero-controller عبر slice.frame). شكله مميز عن المشاة:
    قميص أخضر مزرق وبنطلون غامق ولحية قصيرة وطاقية. */
 const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد بالظبط
-heroMesh.position.set(player.pos.x - 1.55, 0, player.pos.z - .2); // جهة الرصيف لا جهة الحارة المعاكسة
-heroMesh.rotation.y = Math.PI / 2; // واقف جنب باب السواق وباصص للشارع
+{ // موضع قبل البدء نسبي لاتجاه تاكسي مستعاد ومفحوص: لا داخل مبنى/حارة مرور
+  const fwdX = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
+  const leftX = -Math.cos(player.heading), leftZ = Math.sin(player.heading);
+  let best = null;
+  for (const side of [1, -1]) for (const d of [1.55, 2.1]) {
+    const x = player.pos.x + leftX * side * d + fwdX * .25;
+    const z = player.pos.z + leftZ * side * d + fwdZ * .25;
+    if (Math.abs(x) > CITY / 2 + 4 || z < -CITY / 2 - 8 || z > CITY / 2 + 4) continue;
+    if (colliders.some(c => x > c.minX - .42 && x < c.maxX + .42 && z > c.minZ - .42 && z < c.maxZ + .42)) continue;
+    if (traffic.some(t => { const dx = x - t.mesh.position.x, dz = z - t.mesh.position.z;
+      const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading), sc = t.scale || 1;
+      return Math.abs(dx * fx + dz * fz) < 2.35 * sc + .42 && Math.abs(dx * fz - dz * fx) < .95 * sc + .42; })) continue;
+    if (walkers.some(w => Math.hypot(x - w.mesh.position.x, z - w.mesh.position.z) < .8)) continue;
+    let roadDist = 99; for (const c of roadCenters) roadDist = Math.min(roadDist, Math.abs(x - c), Math.abs(z - c));
+    const score = Math.min(roadDist, 9) + (side > 0 ? .2 : 0) - d * .1;
+    if (!best || score > best.score) best = { x, z, heading: Math.atan2(leftX * side, leftZ * side), score };
+  }
+  if (best) { heroMesh.position.set(best.x, 0, best.z); heroMesh.rotation.y = best.heading; }
+  else heroMesh.visible = false; // لا بطل شبح داخل مبنى قبل البدء
+}
 scene.add(heroMesh);
 /* نفس البطل قاعدًا على كرسي السواق في عربية تامر (لا يختفي وهو
    سايق): جسم واحد إيديه على الطارة اللي بتلف وإيده الداخلية بتنزل
@@ -452,7 +471,7 @@ player.mesh.add(gearLever, seatedHero);
 poseHeroDrive(seatedHero, 0, 0);
 let seatedGearT = 0, seatedLastGear = 1, seatedGearTimer = 0;
 let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البدء، ويختفي داخل العربية عند بدء الوردية
-let heroCamYaw = Math.PI / 2, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0;
+let heroCamYaw = heroMesh.rotation.y, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0;
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
 
 const trafficVehicles = traffic.map(t => t.vehicle); // مرة واحدة: لا مصفوفة كل فريم
@@ -574,10 +593,12 @@ const game = {
   lastInstallmentDay: Math.floor(snum(save.lastInstallmentDay, 0, 0, 1e6)),
 };
 { const day0 = Math.floor(game.totalHours / 24) + 1;
-  if (!Object.hasOwn(save, 'lastRentDay')) game.lastRentDay = Math.floor((day0 - 1) / 7) * 7; // حفظ قديم بلا حقل: لا رجعي، وحاضر صفر = بداية عدّ وأول إيجار يوم 7
-  if (!Object.hasOwn(save, 'lastInstallmentDay'))
-    game.lastInstallmentDay = day0 >= DATA.installmentDay
-      ? DATA.installmentDay + Math.floor((day0 - DATA.installmentDay) / 7) * 7 : 0; }
+  const validDay = v => { const n = finiteNum(v); return Number.isFinite(n) && n >= 0 && n <= day0 ? Math.floor(n) : null; };
+  const rentDay = Object.hasOwn(save, 'lastRentDay') ? validDay(save.lastRentDay) : null;
+  game.lastRentDay = rentDay ?? Math.floor((day0 - 1) / 7) * 7; // غائب/فاسد/مستقبلي: لا رجعي ولا تجميد، وحاضر صفر صالح = بداية عدّ
+  const instDay = Object.hasOwn(save, 'lastInstallmentDay') ? validDay(save.lastInstallmentDay) : null;
+  game.lastInstallmentDay = instDay ?? (day0 >= DATA.installmentDay
+      ? DATA.installmentDay + Math.floor((day0 - DATA.installmentDay) / 7) * 7 : 0); }
 player.fuel = snum(save.fuel, 80, 0, 100); player.damage = snum(save.damage, 0, 0, 100);
 vehicle.fuelLiters = player.fuel / 100 * tankLiters(vehicle); // إعادة تحميل لا بنزين/تصليح/أكل ببلاش
 const PASSENGERS = [
@@ -607,7 +628,7 @@ function revealPassenger(passenger) { // القبول وحده يظهر الرا
   game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
   passengerMesh.visible = true; passengerMesh.position.copy(passenger.at);
   if (heroMode === 'foot') setBeacon(player.pos, 0x42a5f5); else setBeacon(passenger.at, 0xffd54f);
-  $('objective').textContent = `🚖 ${passenger.name} مستنيك — روح له واقف جنبه`;
+  $('objective').textContent = heroMode === 'foot' ? '🚖 ارجع اركب التاكسي الأول عشان تروح للراكب' : `🚖 ${passenger.name} مستنيك — روح له واقف جنبه`;
   $('jobText').textContent = `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(passenger.at.distanceTo(passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + passenger.at.distanceTo(passenger.to) * DATA.farePerMeter)}ج`;
 }
 const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'object' && !Array.isArray(save.trip) ? save.trip : null;
@@ -643,7 +664,11 @@ function applyRestoredTrip() {
   $('jobText').textContent = game.phase === 'dropoff'
     ? `في المشوار: ${passenger.name} ← ${passenger.dest}`
     : `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(passenger.at.distanceTo(passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + passenger.at.distanceTo(passenger.to) * DATA.farePerMeter)}ج`;
-  if (offersLive && game.phase === 'dropoff') slice.setJobStage('dropoff'); // موبايل محفوظ أصلًا dropoff: prevStage نفسه فلا صوت مكرر
+  if (offersLive) slice.restoreJob?.({ id: passenger.offerId, kind: 'job',
+    text: `${passenger.name} عايز يروح ${passenger.dest}`, stage: game.phase,
+    fare: Math.round(game.phase === 'dropoff' ? game.fare : DATA.fareBase + passenger.at.distanceTo(passenger.to) * DATA.farePerMeter),
+    pickupM: Math.round(player.pos.distanceTo(passenger.at)),
+    tripM: Math.round(passenger.at.distanceTo(passenger.to)), dest: passenger.dest }); // بطاقة/إلغاء/أصوات مراحل للمشوار المستعاد
   return true;
 }
 function clearPassenger() {
@@ -703,7 +728,8 @@ function toast(text) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3400); /* مؤقّت قديم لا يخفي توست أحدث */
 }
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-let saveRev = Math.floor(snum(save.rev, 0, 0, 1e9));
+const cleanRev = v => { const n = finiteNum(v); return Number.isFinite(n) && n >= 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n)) : 0; }; // لا قص 1e9 يكسر حماية التبويبات
+let saveRev = cleanRev(save.rev);
 let saveStale = false, saveDirty = false, staleToastShown = false, lastPayloadBody = null;
 function payloadBody() {
   const last = payloadBody.lastGood || {};
@@ -752,6 +778,12 @@ function payloadBody() {
   };
   return body;
 }
+function rememberPayload(body) {
+  payloadBody.lastGood = { ...body, tripAtX: body.trip?.at.x, tripAtZ: body.trip?.at.z,
+    tripToX: body.trip?.to.x, tripToZ: body.trip?.to.z, tripDist: body.trip?.tripDist,
+    comfort: body.trip?.comfort, lineIdx: body.trip?.lineIdx,
+    posX: body.pos.x, posZ: body.pos.z, heroX: body.hero.x, heroZ: body.hero.z };
+}
 function markSaveStale() {
   saveStale = true;
   if (!staleToastShown) { staleToastShown = true;
@@ -759,11 +791,13 @@ function markSaveStale() {
 }
 function persist() {
   if (saveStale) return false;
+  let other = null, otherOk = false;
   try {
-    const other = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
-    const otherRev = Math.floor(snum(other?.rev, 0, 0, 1e9));
-    if (other && typeof other === 'object' && other.tabId !== TAB_ID && otherRev > saveRev) {
-      markSaveStale(); return false; // أول كاتب يكسب: تبويب قديم لا يطمس اقتصاد/مشوار أحدث
+    other = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}'); otherOk = true;
+    const otherRev = cleanRev(other?.rev);
+    if (other && typeof other === 'object' && !Array.isArray(other) && other.tabId !== TAB_ID
+        && (otherRev > saveRev || (otherRev === saveRev && saveRev >= Number.MAX_SAFE_INTEGER))) {
+      markSaveStale(); return false; // أول كاتب يكسب، وتشبع rev لا يطمس تبويبًا أحدث
     }
     game.totalHours = Math.max(snum(game.totalHours, 8, 0, 1e9), snum(other?.totalHours, 0, 0, 1e9));
     for (const [id, t] of Object.entries(cleanNeighborMap(other?.neighborFavorStamps, 0, game.totalHours)))
@@ -773,14 +807,17 @@ function persist() {
   game.neighborFavorStamps = cleanNeighborMap(game.neighborFavorStamps, 0, snum(game.totalHours, 8, 0, 1e9));
   const body = payloadBody();
   const bodyText = JSON.stringify(body);
-  if (bodyText === lastPayloadBody) { saveDirty = false; return true; }
+  if (bodyText === lastPayloadBody) {
+    const { rev: _rev, tabId: _tabId, ...otherBody } = (other && typeof other === 'object' && !Array.isArray(other)) ? other : {};
+    if (otherOk && other?.tabId === TAB_ID && cleanRev(other?.rev) === saveRev && JSON.stringify(otherBody) === bodyText) {
+      rememberPayload(body); saveDirty = false; return true;
+    } // حذف/فساد خارجي: أعد الكتابة، dedupe لا يكذب نجاحًا
+  }
+  if (saveRev >= Number.MAX_SAFE_INTEGER) { markSaveStale(); return false; }
   try {
     localStorage.setItem('bahr-el-noor-save', JSON.stringify({ ...body, rev: saveRev + 1, tabId: TAB_ID }));
     saveRev += 1; lastPayloadBody = bodyText; saveDirty = false;
-    payloadBody.lastGood = { ...body, tripAtX: body.trip?.at.x, tripAtZ: body.trip?.at.z,
-      tripToX: body.trip?.to.x, tripToZ: body.trip?.to.z, tripDist: body.trip?.tripDist,
-      comfort: body.trip?.comfort, lineIdx: body.trip?.lineIdx,
-      posX: body.pos.x, posZ: body.pos.z, heroX: body.hero.x, heroZ: body.hero.z };
+    rememberPayload(body);
     return true;
   } catch { saveDirty = true; return false; } // كوتا ممتلئة: لا كذب نجاح ولا مضاعفة أجرة
 }
@@ -795,7 +832,8 @@ addEventListener('storage', e => {
     game.totalHours = Math.max(snum(game.totalHours, 8, 0, 1e9), snum(other.totalHours, 0, 0, 1e9));
     for (const [id, t] of Object.entries(cleanNeighborMap(other.neighborFavorStamps, 0, game.totalHours)))
       game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t);
-    if (other.tabId !== TAB_ID && Math.floor(snum(other.rev, 0, 0, 1e9)) > saveRev) markSaveStale();
+    const otherRev = cleanRev(other.rev);
+    if (other.tabId !== TAB_ID && (otherRev > saveRev || (otherRev === saveRev && saveRev >= Number.MAX_SAFE_INTEGER))) markSaveStale();
   } catch { /* تجاهل */ }
 });
 /* HUD كل 0.18ث: مراجع عناصر مخزنة مرة واحدة وكتابة DOM عند التغير فقط
@@ -809,6 +847,7 @@ function hudSet(id, prop, value) {
   const el = hudEls[id] ??= $(id);
   if (prop === 'text') el.textContent = value; else el.style.width = value;
 }
+let lastSpeedKmh = -1;
 function refreshHUD() {
   hudSet('money', 'text', `${Math.floor(game.money)} ج`);
   hudSet('rating', 'text', game.rating.toFixed(1));
@@ -818,7 +857,7 @@ function refreshHUD() {
   hudSet('familyBar', 'width', `${(game.familyNeed > 0 ? clamp(game.familyPaid / game.familyNeed * 100, 0, 100) : 100).toFixed(1)}%`);
   hudSet('familyNeed', 'text', `${Math.max(0, Math.round(game.familyNeed - game.familyPaid))} ج`); // الباقي لا الرقم الأصلي بعد الدفع/منتصف الليل
   hudSet('energyText', 'text', game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩');
-  hudSet('speedVal', 'text', String(Math.round(Math.abs(player.speed) * 3.6)));
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); }
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
@@ -885,7 +924,7 @@ function horn() {
 const keys = {};
 let slice = null; // فرامل اليد toggle بلاتش لمس واحد (سيف seq227): مسافة وزر اللمس نفس الحالة
 addEventListener('keydown', e => {
-  keys[e.code] = true;
+  if (!e.repeat) keys[e.code] = true; // repeat بعد نزول/ركوب لا يحيي مفتاحًا صُفّر في الانتقال
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
   if (slice?.phoneOpen) return; // الموبايل مفتوح: لا قيادة ولا أفعال ورا القائمة
   if (e.code === 'Space' && !e.repeat && game.started && heroMode === 'drive') {
@@ -904,7 +943,8 @@ let touch = { gas: false, brake: false, left: false, right: false, handbrake: fa
    (onLook) + زر تفاعل مفسّر (setInteract) — كانت في touch-controls.mjs بلا مضيف. */
 let lookYaw = 0, lookPitch = 0, lookReturning = false;
 function applyQuality(partial, all) { // جودة إعدادات توحة توصل للرندر فعليًا
-  const q = all?.quality ?? partial?.quality;
+  if (partial && typeof partial === 'object' && !('quality' in partial)) return; // تغيير اهتزاز/حجم لا يعيد pixelRatio/ظل/مدينة
+  const q = partial?.quality ?? all?.quality;
   if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; city.setQuality('low'); }
   else if (q === 'high') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); sun.castShadow = true; city.setQuality('high'); }
   else if (q === 'medium') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); sun.castShadow = true; city.setQuality('medium'); }
@@ -926,14 +966,14 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
                  lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
                  lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.65);
                  lookReturning = r.phase === 'end'; },
-  onAction: a => { if (a === 'horn') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); // صوت اللمس من hornHeld في الفريم: نبضة هنا كانت كلاكسًا مزدوجًا
+  onAction: a => { if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
                    else if (a === 'charge') { if (heroMode !== 'drive') toast('الشحن في العربية، ارجع اركب الأول 🔌'); else { slice?.charge?.(90); toast('الموبايل بيشحن في العربية 🔌'); } } // شحن عربية: +18% يرجّعه فوق حد الموت، لا موت للأبد
                    else if (a === 'camera') camMode = (camMode + 1) % 3; },
   onSettings: applyQuality,
   onToggle: open => { if (open) renderNeighbor(); } });
 offersLive = !!(slice.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function');
-lastPayloadBody = JSON.stringify(payloadBody()); // تركيب الشريحة وحده لا يدّعي ملكية الحفظ
+{ const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
 if (!slice.ok || slice.touchWarning || slice.legacyWarning)
   console.warn('[integration] slice warnings', slice.ok, slice.touchWarning, slice.legacyWarning);
 /* سياقات مجمدة ثابتة: تُمرر بالمرجع نفسه كل فريم فيتعرفها setInteract بالهوية
@@ -952,12 +992,12 @@ function fuelContext() {
     if (game.jerrycanLiters > 0.01 && needL > 0.01) return pricedCtx('fuel', '⛽', `صب الجركن ${Math.min(game.jerrycanLiters, needL).toFixed(1)}ل`);
     const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
     const buyL = Math.min(needL, (game.money + debtRoom) / DATA.fuelPrice92);
-    return pricedCtx('fuel', '⛽', buyL > 0 ? `فوّل ${buyL.toFixed(1)}ل بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج` : 'سدد دين البنزين الأول');
+    return pricedCtx('fuel', '⛽', buyL > 0.01 ? `فوّل ${buyL.toFixed(1)}ل بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج` : 'سدد دين البنزين الأول');
   }
   const room = Math.max(0, 5 - game.jerrycanLiters);
   const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
   const buyL = room > 0 ? Math.min(room, (game.money + debtRoom) / DATA.fuelPrice92) : 0;
-  return pricedCtx('fuel', '⛽', buyL > 0 ? `جركن ${buyL.toFixed(1)}ل بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج` : 'الجركن مليان');
+  return pricedCtx('fuel', '⛽', buyL > 0.01 ? `جركن ${buyL.toFixed(1)}ل بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج` : 'الجركن مليان');
 }
 const CTX_EXIT = Object.freeze({ label: 'انزل', icon: '🚶' });
 const CTX_ENTER = Object.freeze({ label: 'اركب', icon: '🚖' });
@@ -985,11 +1025,37 @@ function interactContext() { // سياق زر التفاعل كل فريم، ب�
   if (Math.abs(player.speed) > .35) return null; // نزول من عربية متحركة ممنوع
   return CTX_EXIT; // واقف: انزل الأول، والشراء/التفوّيل على رجليك بموضع البطل
 }
-function nearTaxiDoor(x, z) { // إسقاط محلي: جنب جسم العربية ضمن طولها، لا دائرة مركز
+function nearTaxiDoor(x, z) { // إسقاط محلي + قطعة للباب: لا ركوب من ورا ركن مبنى
   const dx = x - player.pos.x, dz = z - player.pos.z;
   const fwd = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
-  const along = dx * fwd + dz * fwdZ, side = Math.abs(dx * fwdZ - dz * fwd);
-  return side > 1.15 && side < 2.6 && Math.abs(along - 0.25) < 1.1; // لا ركوب من جوه الصاج ولا من الكبوت/الشنطة
+  const along = dx * fwd + dz * fwdZ, sideSigned = dx * fwdZ - dz * fwd, side = Math.abs(sideSigned);
+  if (!(side > 1.15 && side < 2.6 && Math.abs(along - 0.25) < 1.1)) return false;
+  const sign = sideSigned < 0 ? -1 : 1;
+  const doorX = player.pos.x + fwd * .25 + fwdZ * sign * 1.15;
+  const doorZ = player.pos.z + fwdZ * .25 - fwd * sign * 1.15;
+  for (const c of colliders) {
+    if (doorX > c.minX - .42 && doorX < c.maxX + .42 && doorZ > c.minZ - .42 && doorZ < c.maxZ + .42) return false;
+    let t0 = 0, t1 = 1, okSeg = true;
+    const segDx = doorX - x, segDz = doorZ - z;
+    if (Math.abs(segDx) < 1e-9) { if (x < c.minX - .25 || x > c.maxX + .25) okSeg = false; }
+    else { let ta = (c.minX - .25 - x) / segDx, tb = (c.maxX + .25 - x) / segDx;
+      if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) okSeg = false; }
+    if (okSeg) {
+      if (Math.abs(segDz) < 1e-9) { if (z < c.minZ - .25 || z > c.maxZ + .25) okSeg = false; }
+      else { let ta = (c.minZ - .25 - z) / segDz, tb = (c.maxZ + .25 - z) / segDz;
+        if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) okSeg = false; }
+    }
+    if (okSeg) return false;
+  }
+  return true;
+}
+function heroSpotBlocked(x, z) {
+  if (Math.abs(x) > CITY / 2 + 4 || z < -CITY / 2 - 8 || z > CITY / 2 + 4) return true;
+  if (colliders.some(c => x > c.minX - .42 && x < c.maxX + .42 && z > c.minZ - .42 && z < c.maxZ + .42)) return true;
+  if (traffic.some(t => { const dx = x - t.mesh.position.x, dz = z - t.mesh.position.z;
+    const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading), sc = t.scale || 1;
+    return Math.abs(dx * fx + dz * fz) < 2.35 * sc + .42 && Math.abs(dx * fz - dz * fx) < .95 * sc + .42; })) return true;
+  return walkers.some(w => dist2(x, z, w.mesh.position.x, w.mesh.position.z) < .64);
 }
 function exitSpot() { // كل المرشحين يُقيَّمون: باب السواق أولوية، والأبعد عن حارات المرور يكسب
   const fwdX = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
@@ -1047,13 +1113,13 @@ function toggleHeroMode() {
     if (game.jerrycanLiters > 0.01) { const tank = tankLiters(vehicle);
       poured = Math.min(game.jerrycanLiters, Math.max(0, tank - vehicle.fuelLiters));
       if (poured > 0.01) { vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
-        player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); persist(); refreshHUD(); } }
+        player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); persist(); refreshHUD(); } }
     if (game.passenger) { setBeacon(game.phase === 'pickup' ? game.passenger.at : game.passenger.to, game.phase === 'pickup' ? 0xffd54f : 0x69f0ae);
       $('objective').textContent = game.phase === 'pickup'
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
     else { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب على الموبايل…'; schedulePassengerOffer(Math.min(offerTimer, 1)); }
-    persist(); toast(poured > 0.01 ? `ركبت وصبّيت ${poured.toFixed(1)} لتر من الجركن ⛽` : touch.handbrake ? 'ركبت 🚖 فرامل اليد لسه شغالة، دوس مسافة لفصلها' : 'ركبت التاكسي 🚖 يلا بينا');
+    slice?.sfx?.('belt'); persist(); toast(poured > 0.01 ? `ركبت وصبّيت ${poured.toFixed(1)} لتر من الجركن ⛽` : touch.handbrake ? 'ركبت 🚖 فرامل اليد لسه شغالة، دوس مسافة لفصلها' : 'ركبت التاكسي 🚖 يلا بينا');
   }
 }
 $('phoneBtn').onclick = () => {
@@ -1065,7 +1131,7 @@ $('payFamily').onclick = () => {
   const due = game.familyNeed - game.familyPaid;
   if (due <= 0) return toast('طلبات البيت خلصانة النهاردة ✅');
   if (game.money < due) return toast(`محتاج ${due} ج لطلبات البيت، معاك ${Math.floor(game.money)} ج بس`);
-  game.money -= due; game.familyPaid = game.familyNeed; persist(); refreshHUD();
+  slice?.ledger?.('طلبات البيت', -due); game.money -= due; game.familyPaid = game.familyNeed; persist(); refreshHUD();
   toast('بعت طلبات البيت 🏠 ماما بتدعيلك');
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
@@ -1079,21 +1145,26 @@ $('startBtn').onclick = () => {
     const q = save.hero && typeof save.hero === 'object' ? save.hero : {};
     const hx = snum(q.x, player.pos.x - 1.55, -CITY / 2 - 4, CITY / 2 + 4);
     const hz = snum(q.z, player.pos.z - .2, -CITY / 2 - 8, CITY / 2 + 4);
-    const hh = Number.isFinite(finiteNum(q.heading)) ? Math.atan2(Math.sin(q.heading), Math.cos(q.heading)) : Math.PI / 2;
+    let hh = Number.isFinite(finiteNum(q.heading)) ? Math.atan2(Math.sin(q.heading), Math.cos(q.heading)) : heroMesh.rotation.y;
+    let heroX = hx, heroZ = hz;
+    if (heroSpotBlocked(heroX, heroZ)) { const spot = exitSpot();
+      if (spot) { heroX = spot.x; heroZ = spot.z; hh = spot.heading; } }
     const h = slice.heroCtl.hero;
-    if (h) { h.x = hx; h.z = hz; h.heading = hh; h.vx = 0; h.vz = 0; h.ax = 0; h.az = 0; }
+    if (h) { h.x = heroX; h.z = heroZ; h.heading = hh; h.vx = 0; h.vz = 0; h.ax = 0; h.az = 0; }
     heroMode = 'foot'; heroCamYaw = hh; heroMesh.visible = true;
-    heroMesh.position.set(hx, 0, hz); heroMesh.rotation.set(0, hh, 0);
+    heroMesh.position.set(heroX, 0, heroZ); heroMesh.rotation.set(0, hh, 0);
     setBeacon(player.pos, 0x42a5f5);
     $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار';
   }
+  if (heroMode === 'drive') slice?.sfx?.('belt');
   refreshHUD();
   toast(restored ? 'رجعنا للمشوار اللي كان شغال 🚖 كمّل من مكان ما وقفت'
     : offersLive ? 'الوردية بدأت! عرض أول راكب جاي على موبايلك 📱 ودوس F في أي وقفة عشان تنزل' : 'الوردية بدأت! أول راكب مستنيك 🚖 ودوس F في أي وقفة عشان تنزل');
 };
 
 function interact() {
-  if (!game.started || slice?.phoneOpen) return;
+  if (!game.started) return;
+  if (slice?.phoneOpen) return toast('اقفل الموبايل الأول عشان تتفاعل 📱');
   const ctx = interactContext();
   if (ctx === CTX_ENTER || ctx === CTX_EXIT) return toggleHeroMode();
   if (!['fuel', 'buy', 'fix'].includes(ctx?.kind)) return; // شراء/تصليح/تفويل بسرعة أو بلا سياق ممنوع
@@ -1108,24 +1179,28 @@ function interact() {
       const buyL = Math.min(room, (game.money + debtRoom) / DATA.fuelPrice92);
       if (buyL <= 0.01) return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
       const cost = Math.ceil(buyL * DATA.fuelPrice92), paid = Math.min(game.money, cost);
-      slice?.ledger?.('جركن بنزين', -cost); game.money -= paid; game.fuelDebt += cost - paid;
-      game.jerrycanLiters += buyL; persist(); refreshHUD(); slice?.event?.('fuelDone');
+      if (paid > 0) slice?.ledger?.('جركن بنزين', -paid);
+      if (cost > paid) slice?.ledger?.('دين جركن بنزين', -(cost - paid), { cash: false });
+      game.money -= paid; game.fuelDebt = Math.min(5 * DATA.fuelPrice92, game.fuelDebt + cost - paid);
+      game.jerrycanLiters += buyL; persist(); refreshHUD(); slice?.event?.('fuelStart');
       return toast(cost > paid ? `خدت جركن ${buyL.toFixed(1)} لتر بالدين ${cost} ج ⛽ هيتخصم من أول أجرة` : `مليت جركن ${buyL.toFixed(1)} لتر بـ ${cost} ج ⛽ ارجع للتاكسي`);
     }
     if (game.jerrycanLiters > 0.01 && needL > 0.01) {
       const poured = Math.min(game.jerrycanLiters, needL);
       vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
-      player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); persist(); refreshHUD();
+      player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); persist(); refreshHUD();
       return toast(`صبّيت ${poured.toFixed(1)} لتر من الجركن ⛽`);
     }
     if (needL <= tank * 0.02) return toast('التانك مليان ⛽');
     const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
     const buyL = Math.min(needL, (game.money + debtRoom) / DATA.fuelPrice92); // سعر اللتر + دين طوارئ مسقوف: صفر فلوس عند المحطة لا قفل نهائي
-    if (buyL <= 0) return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
+    if (buyL <= 0.01) return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
     const cost = Math.ceil(buyL * DATA.fuelPrice92), paid = Math.min(game.money, cost);
-    slice?.ledger?.('بنزين', -cost); game.money -= paid; game.fuelDebt += cost - paid; vehicle.fuelLiters += buyL;
+    if (paid > 0) slice?.ledger?.('بنزين', -paid);
+    if (cost > paid) slice?.ledger?.('دين بنزين', -(cost - paid), { cash: false });
+    game.money -= paid; game.fuelDebt = Math.min(5 * DATA.fuelPrice92, game.fuelDebt + cost - paid); vehicle.fuelLiters += buyL;
     player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); persist(); refreshHUD();
-    slice?.event?.('fuelDone');
+    slice?.event?.('fuelStart');
     return toast(cost > paid ? `فوّلت ${buyL.toFixed(1)} لتر بالدين ${cost} ج ⛽ هيتخصم من أول أجرة` : `فوّلت ${buyL.toFixed(1)} لتر بـ ${cost} ج ⛽ يلا بينا`);
   }
   const h = heroPos();
@@ -1162,7 +1237,7 @@ const camPos = new THREE.Vector3(0, 8, 44);
 const desiredCam = new THREE.Vector3(); // معاد استعماله: لا Vector3 كل فريم
 const skyColor = new THREE.Color(); const DAY_SKY = new THREE.Color(0x9fd4ee);
 const CAM_LOW_TOP = { corniche: 0.5, pump: 1.5, 'gas-kiosk': 2.6, fountain: 1.2, monument: 2.2, median: 0.18 };
-let lineTimer = 0, hudTimer = 0, saveTimer = 10, buildingHitCd = 0, pedHitCd = 0;
+let lineTimer = 0, hudTimer = 0, saveTimer = 10, buildingHitCd = 0, pedHitCd = 0, trafficHornTimer = 6, lowFuelWarned = false;
 
 function collideOBB(pos, heading, prevX, prevZ) {
   // SAT: تاكسي 4.70×1.90م ضد AABB مبنى، محاور عالم + محاور العربية.
@@ -1211,7 +1286,7 @@ function processFixedCosts() { // حساب أسابيع دفعة واحدة: tot
     const weeks = Math.floor((day - game.lastRentDay) / 7);
     game.lastRentDay += weeks * 7;
     const added = addDebt('rentDebt', weeks * DATA.rentWeekly); changed = true;
-    if (added > 0) { slice?.ledger?.('إيجار مستحق', -added);
+    if (added > 0) { slice?.ledger?.('إيجار مستحق', -added, { cash: false });
       slice?.notify?.('family', `الإيجار استحق ${Math.round(added)} ج 🏠 هيتخصم من الأجور`); }
   }
   let instWeeks = 0;
@@ -1224,7 +1299,7 @@ function processFixedCosts() { // حساب أسابيع دفعة واحدة: tot
   }
   if (instWeeks > 0) {
     const added = addDebt('installmentDebt', instWeeks * DATA.installmentWeekly); changed = true;
-    if (added > 0) { slice?.ledger?.('قسط مستحق', -added);
+    if (added > 0) { slice?.ledger?.('قسط مستحق', -added, { cash: false });
       slice?.notify?.('family', `القسط استحق ${Math.round(added)} ج 🚖 هيتخصم من الأجور`); }
   }
   if (changed) { persist(); refreshHomeText(); }
@@ -1302,15 +1377,30 @@ function step(dt) {
   // الطريق فقط (|s-rc|<=6.6؛ منتظر الرصيف بره) — فرملة بممر الحارة لا دائرة عمياء
   // سقف شعاعي ضيق باقي لحالتين بس: بطل يعبر أي مكان، وتاكسي في قلب تقاطع
   // (نقطة عمياء لممرات الحارات) — داخل الحارة العائق أعلاه هو المسؤول
-  const taxiInJunction = roadCenters.some(rc => Math.abs(player.pos.x - rc) < 7)
-    && roadCenters.some(rc => Math.abs(player.pos.z - rc) < 7);
-  for (const t of traffic) {
-    const dHero = foot ? Math.hypot(t.mesh.position.x - actorX0, t.mesh.position.z - actorZ0) : 99;
-    const dTaxi = taxiInJunction ? t.mesh.position.distanceTo(player.pos) : 99;
-    const dNear = Math.min(dHero, dTaxi);
-    if (dNear < 10) t.vehicle.speed = Math.min(t.vehicle.speed, Math.max(0, (dNear - 3.4) * 1.4));
+  { // فرملة ممر محلي: عائق قدام العربية وداخل حارتها بس، لا شعاع يوقفها لبطل وراها/جنبها/على رصيف
+    const pfx = -Math.sin(player.heading), pfz = -Math.cos(player.heading);
+    const brakeFor = (t, ox, oz, alongRadius, sideRadius) => {
+      const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading), sc = t.scale || 1;
+      const dx = ox - t.mesh.position.x, dz = oz - t.mesh.position.z;
+      const along = dx * fx + dz * fz, lateral = Math.abs(dx * fz - dz * fx);
+      if (lateral > .95 * sc + sideRadius + .25) return;
+      const gap = along - 2.35 * sc - alongRadius;
+      if (gap < -1 || gap > 30) return;
+      const desired = gap <= .8 ? 0 : Math.sqrt(12 * (gap - .8)); // مسافة فرملة ~6م/ث²
+      if (desired < t.vehicle.speed)
+        t.vehicle.speed = Math.max(desired, t.vehicle.speed - (gap < 1.2 ? 12 : 7) * dt); // تباطؤ واقعي لا قص فوري
+    };
+    for (const t of traffic) {
+      const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
+      const taxiAlongR = 2.35 * Math.abs(pfx * fx + pfz * fz) + .95 * Math.abs(pfz * fx - pfx * fz);
+      const taxiSideR = 2.35 * Math.abs(pfx * fz - pfz * fx) + .95 * Math.abs(pfz * fz + pfx * fx);
+      brakeFor(t, player.pos.x, player.pos.z, taxiAlongR, taxiSideR); // التاكسي المركون عائق دائمًا
+      if (foot) brakeFor(t, actorX0, actorZ0, .35, .35);
+      for (const w of walkers) brakeFor(t, w.mesh.position.x, w.mesh.position.z, .35, .35);
+      if (game.passenger && game.phase === 'pickup') brakeFor(t, game.passenger.at.x, game.passenger.at.z, .35, .35);
+    }
   }
-  stepTraffic(trafficGraph, trafficVehicles, dt, rnd); // stepTraffic لا يقرأ عوائق خارجية: ملؤها كان عملًا مهدورًا، والسقف الشعاعي تحت هو الحارس
+  stepTraffic(trafficGraph, trafficVehicles, dt, rnd); // IDM للمرور بينه وبين بعضه، وعوائق العالم بفرملة الممر فوق
   for (const t of traffic) {
     const pos = positionOnEdge(trafficGraph, t.vehicle.edge, t.vehicle.s);
     t.mesh.position.set(pos.x, 0, pos.z);
@@ -1344,7 +1434,11 @@ function step(dt) {
           if (overlap <= 0) { separated = true; break; }
           if (overlap < minOverlap) { minOverlap = overlap; const sign = dist < 0 ? -1 : 1; pushX = ax * sign; pushZ = az * sign; }
         }
-        if (!separated) {
+        if (!separated && foot) {
+          t.vehicle.speed = 0; t.vehicle.s = Math.max(0, t.vehicle.s - minOverlap - .05);
+          const back = positionOnEdge(trafficGraph, t.vehicle.edge, t.vehicle.s);
+          t.mesh.position.set(back.x, 0, back.z); // مرور يقف/يرجع، تاكسي مركون لا يتزحزح ولا ضرر/توست وانت بره
+        } else if (!separated) {
           const prePlayer = Math.abs(player.speed), preTraffic = t.vehicle.speed;
           player.pos.x += pushX * (minOverlap + .001); player.pos.z += pushZ * (minOverlap + .001);
           collideOBB(player.pos, player.heading, player.pos.x, player.pos.z);
@@ -1379,7 +1473,16 @@ function step(dt) {
         break;
       }
     }
-    if (hold) { w.waitT = (w.waitT || 0) + dt; if (w.waitT > 5) hold = false; } else w.waitT = 0; // سقف انتظار ضد التجمد
+    let physicalHold = false;
+    { const nx = w.vertical ? w.lane : nextS, nz = w.vertical ? nextS : w.lane;
+      if (foot && dist2(nx, nz, actorX0, actorZ0) < .64) physicalHold = true; // لا يعدي خلال البطل
+      const dx = nx - player.pos.x, dz = nz - player.pos.z;
+      const fx = -Math.sin(player.heading), fz = -Math.cos(player.heading);
+      if (Math.abs(dx * fx + dz * fz) < 2.8 && Math.abs(dx * fz - dz * fx) < 1.4) physicalHold = true; // ولا خلال التاكسي المركون
+    }
+    if (physicalHold) hold = true;
+    if (hold) { w.waitT = (w.waitT || 0) + dt; if (w.waitT > 5 && !physicalHold) hold = false; } else w.waitT = 0; // سقف انتظار مرور ضد التجمد، لا اختراق جسم
+    w.hold = hold;
     if (hold) pedWaiting++;
     else { w.s = nextS; w.phase += dt * w.speed * 4.2; }
     if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
@@ -1388,6 +1491,21 @@ function step(dt) {
     if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) poseWalk(w.mesh, w.phase); // بعيد >90م: لا pose كل فريم
   }
   window.__tamaraPedWaiting = pedWaiting;
+
+  trafficHornTimer -= dt;
+  if (trafficHornTimer <= 0) { trafficHornTimer = 9;
+    let nearest = null, nearestD2 = 80 * 80;
+    for (const t of traffic) { if (t.vehicle.speed < 2) continue;
+      const d2 = dist2(t.mesh.position.x, t.mesh.position.z, actorX0, actorZ0);
+      if (d2 > 18 * 18 && d2 < nearestD2) { nearestD2 = d2; nearest = t; } }
+    if (nearest) { const actorHeading = foot ? heroCamYaw + Math.PI : player.heading;
+      const dx = nearest.mesh.position.x - actorX0, dz = nearest.mesh.position.z - actorZ0;
+      const dist = Math.sqrt(nearestD2);
+      const pan = clamp((dx * Math.cos(actorHeading) - dz * Math.sin(actorHeading)) / dist, -1, 1);
+      slice?.trafficHorn?.({ dist, pan }); } // كلاكس مرور بعيد بمسافة واتجاه حقيقيين
+  }
+  if (!foot && player.fuel <= 15 && !lowFuelWarned) { lowFuelWarned = true; slice?.sfx?.('lowFuel'); toast('البنزين قرب يخلص ⛽ روح فوّل'); }
+  if (player.fuel > 20) lowFuelWarned = false;
 
   /* الراكب: بيشاور، يركب، يتكلم، يدفع */
   const P = game.passenger;
@@ -1417,7 +1535,7 @@ function step(dt) {
       const payout = fare + tip;
       let debtPaid = 0;
       for (const k of ['fuelDebt', 'rentDebt', 'installmentDebt']) { const pay = Math.min(game[k], payout - debtPaid); game[k] -= pay; debtPaid += pay; }
-      slice?.ledger?.('أجرة مشوار', payout); if (debtPaid > 0) slice?.ledger?.('سداد متأخرات', -debtPaid);
+      if (payout - debtPaid > 0) slice?.ledger?.('أجرة مشوار', payout - debtPaid); if (debtPaid > 0) slice?.ledger?.('سداد متأخرات من الأجرة', -debtPaid, { cash: false });
       if (offersLive) slice.setJobStage('done'); else slice?.event?.('fare'); // setJobStage يصوّت fare: لا ازدواج
       game.money += payout - debtPaid; game.trips++;
       game.rating = clamp((game.rating * 9 + stars) / 10, 1, 5);
@@ -1427,6 +1545,7 @@ function step(dt) {
       persist(); // بعد مسح المشوار: إعادة تحميل لا تبعث راكبًا دفع خلاص
     }
   }
+  if (foot) setBeacon(player.pos, 0x42a5f5); // شعاع التاكسي يتبعه لو اتحرك بأي سبب
   beaconRing.scale.setScalar(1 + Math.sin(performance.now() / 300) * .12);
 
   /* الشمس والليل والنهار */
@@ -1545,7 +1664,13 @@ function drawMinimap() {
 
 const sliceNavTarget = { label: '', x: 0, z: 0 };
 const heroKeyboard = { x: 0, z: 0, run: false };
-const heroFrame = { keyboard: heroKeyboard, colliders, dynamicColliders: [], cameraYaw: 0, surface: 'asphalt' };
+const heroColliders = colliders.concat([
+  { minX: -192, maxX: -CITY / 2 - 4, minZ: -CITY / 2 - 14, maxZ: CITY / 2 + 10 },
+  { minX: CITY / 2 + 4, maxX: 192, minZ: -CITY / 2 - 14, maxZ: CITY / 2 + 10 },
+  { minX: -192, maxX: 192, minZ: -CITY / 2 - 14, maxZ: -CITY / 2 - 8 },
+  { minX: -192, maxX: 192, minZ: CITY / 2 + 4, maxZ: CITY / 2 + 10 },
+]); // حوائط حدود للبطل بس: لا جري في المكان عند الحد، ولا حوائط في تصادم العربية/الكاميرا
+const heroFrame = { keyboard: heroKeyboard, colliders: heroColliders, dynamicColliders: [], cameraYaw: 0, surface: 'asphalt' };
 // صناديق ديناميكية معاد استعمالها: التاكسي المركون + عربيات المرور، فالبطل لا يمشي خلالها
 for (let i = 0; i < 44; i++) heroFrame.dynamicColliders.push({ obb: true, cx: 9999, cz: 9999, fx: 0, fz: -1, sx: 1, sz: 0, halfLen: 2.35, halfWidth: .95, vx: 0, vz: 0 }); // تاكسي + 16 مرور + 26 ماشي + راكب منتظر
 function fillCarBox(box, x, z, heading, speed, scale = 1) { // OBB حقيقي: لا حائط AABB غير مرئي قدام صدام مائل
@@ -1587,13 +1712,20 @@ function animate() {
     heroKeyboard.z = heroMode === 'foot' ? cy * lz + sy * lx : (fwdKey - backKey); // قيادة: كيبورد مسموع تزويد/فرملة لا أعمى
     heroKeyboard.run = !!(keys.ShiftLeft || keys.ShiftRight) && game.energy > 5; /* جوع صفر لا جري كامل */
     heroFrame.cameraYaw = heroCamYaw;
+    if (heroMode === 'foot') { const h0 = heroPos();
+      const onRoad = roadCenters.some(rc => Math.abs(h0.x - rc) <= ROAD / 2 || Math.abs(h0.z - rc) <= ROAD / 2);
+      heroFrame.surface = onRoad ? 'asphalt' : (h0.z < -CITY / 2 + 2 ? 'tile' : 'tile'); // رصيف/كورنيش بلاط، طريق أسفلت
+    }
     if (heroMode === 'foot') fillCarBox(heroFrame.dynamicColliders[0], player.pos.x, player.pos.z, player.heading, 0, 1);
     if (heroMode === 'foot') {
-      for (let i = 0; i < traffic.length; i++)
-        fillCarBox(heroFrame.dynamicColliders[i + 1], traffic[i].mesh.position.x,
-          traffic[i].mesh.position.z, traffic[i].heading, traffic[i].vehicle.speed, traffic[i].scale || 1);
+      for (let i = 0; i < traffic.length; i++) { const t = traffic[i];
+        const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
+        fillCarBox(heroFrame.dynamicColliders[i + 1], t.mesh.position.x - fx * t.vehicle.speed * dt,
+          t.mesh.position.z - fz * t.vehicle.speed * dt, t.heading, t.vehicle.speed, t.scale || 1); } // موضع بداية الفريم: movement يستقرئ مرة واحدة
       for (let i = 0; i < walkers.length; i++) { const w = walkers[i], box = heroFrame.dynamicColliders[17 + i];
-        fillCarBox(box, w.mesh.position.x, w.mesh.position.z, w.mesh.rotation.y + Math.PI, w.speed, 1);
+        const spd = w.hold ? 0 : w.speed;
+        fillCarBox(box, w.mesh.position.x - (w.vertical ? 0 : w.dir * spd * dt),
+          w.mesh.position.z - (w.vertical ? w.dir * spd * dt : 0), w.mesh.rotation.y + Math.PI, spd, 1);
         box.halfLen = .35; box.halfWidth = .35; }
       const pBox = heroFrame.dynamicColliders[43];
       if (game.passenger && game.phase === 'pickup') {
@@ -1631,14 +1763,16 @@ function animate() {
     heroMode = slice.heroCtl.mode; heroMesh.visible = game.started && heroMode === 'foot'; }
   if (game.started && heroMode === 'foot') { // مزامنة جسم البطل مع حركة توحة بعد خطوتها
     const h = heroPos(); heroPoseT += dt;
-    h.x = clamp(h.x, -CITY / 2 - 4, CITY / 2 + 4); // حدود المدينة: لا مشي في البحر/الفراغ
-    h.z = clamp(h.z, -CITY / 2 - 8, CITY / 2 + 4);
+    const clampedX = clamp(h.x, -CITY / 2 - 4, CITY / 2 + 4);
+    if (clampedX !== h.x) { h.x = clampedX; h.vx = 0; }
+    const clampedZ = clamp(h.z, -CITY / 2 - 8, CITY / 2 + 4);
+    if (clampedZ !== h.z) { h.z = clampedZ; h.vz = 0; } // حدود المدينة: لا مشي في البحر/الفراغ ولا سرعة شبح
     heroMesh.position.set(h.x, 0, h.z);
     heroMesh.rotation.order = 'YXZ'; heroMesh.rotation.set(h.lean ?? 0, h.heading, -(h.turnLean ?? 0)); /* ميل أمامي لا جانبي حسب الاتجاه */
     const spd = Math.hypot(h.vx ?? 0, h.vz ?? 0);
     if (spd > .12 || Math.abs(h.turnRate ?? 0) > 0.35) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI; poseWalk(heroMesh, heroPosePhase); } /* +نصف خطوة: صوت الخطوة على ضربة القدم لا قبلها؛ ولف في المكان مشية لا تمثال */
     else poseIdle(heroMesh, heroPoseT);
-    hudSet('speedVal', 'text', String(Math.round(spd * 3.6))); // عداد سرعة المشي لا العربية المركونة
+    const kmh = Math.round(spd * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); } // عداد سرعة المشي لا العربية المركونة
   }
   seatedHero.visible = game.started && heroMode === 'drive';
   if (seatedHero.visible) {

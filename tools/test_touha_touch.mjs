@@ -929,9 +929,29 @@ console.log(`touha touch tests round56: ${n}/${n} passed`);
   const fs57t = await import('node:fs');
   const src57 = fs57t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
   ok(src57.includes("e.pointerType !== 'touch' && e.buttons === 0"), 'r57 mouse look requires pressed button');
-  ok(src57.includes('(100vw - 40px') && src57.includes('(100vw - 258px'), 'r57 enlarged buttons capped on narrow screens');
+  ok(src57.includes('(100vw - 56px') && src57.includes('(100vw - 272px'), 'r58 enlarged buttons keep 48px floor on narrow screens');
   ok(src57.includes('createdStyle?.remove') && src57.includes("removeProperty?.('--td-scale')"),
     'r57 destroy removes own style and scale');
   ok(src57.includes('hideSteerHint(); // مؤقت لا يحترق'), 'r57 steer hint timer pauses while hidden');
 }
 console.log(`touha touch tests round57: ${n}/${n} passed`);
+
+// جولة 58: رجوع انزلاق كلاكس + مقاسات/حوار landscape
+{
+  const s58 = createTouchInput();
+  reduceTouchEvent(s58, { type: 'down', pointerId: 9, control: 'horn' });
+  ok(deriveDriveInput(s58).hornHeld === true, 'r58 horn press held');
+  reduceTouchEvent(s58, { type: 'slide', pointerId: 9, control: 'gas' });
+  ok(deriveDriveInput(s58).hornHeld === false && deriveDriveInput(s58).gas === false,
+    'r58 horn slide-off releases horn without engaging pedal');
+  reduceTouchEvent(s58, { type: 'slide', pointerId: 9, control: 'horn' });
+  ok(deriveDriveInput(s58).hornHeld === true && s58.fired.filter(x => x === 'horn').length === 1,
+    'r58 horn slide-back re-holds without a second fired event');
+  const fs58t = await import('node:fs');
+  const src58 = fs58t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src58.includes('#dialogue{bottom:calc(140px') && src58.includes('#touha-look-hint{top:calc(120px'),
+    'r58 landscape dialogue/look hint clear touch clusters');
+  ok(src58.includes('hintExpired') && src58.includes('edgeOrigin: new Map()'),
+    'r58 look hint expires once and edge origin remembers start button');
+}
+console.log(`touha touch tests round58: ${n}/${n} passed`);

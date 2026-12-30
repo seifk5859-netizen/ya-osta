@@ -20,7 +20,7 @@ export const JOINT_LIMITS = Object.freeze({
 // مستوى الأصابع نفسه وهو ما لا يفعله إبهام حقيقي في أي مسكة).
 export const GRIP_POSES = {
   none:     { thumb: 0.25, index: 0.30, middle: 0.35, ring: 0.40, pinky: 0.45, spread: 0.20, wrist: 0.00, opposition: 0.15 },
-  phone:    { thumb: 0.55, index: 0.85, middle: 0.90, ring: 0.95, pinky: 0.80, spread: 0.10, wrist: -0.35, opposition: 0.85 },
+  phone:    { thumb: 0.55, index: 0.50, middle: 0.55, ring: 0.58, pinky: 0.65, spread: 0.10, wrist: -0.35, opposition: 0.85 }, // أصابع خلف موبايل 8مم لا قبضة كاملة؛ خنصر تحت القاعدة أكثر
   steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.90, pinky: 0.90, spread: 0.05, wrist: 0.10, opposition: 0.55 },
   gear:     { thumb: 0.45, index: 0.75, middle: 0.80, ring: 0.85, pinky: 0.85, spread: 0.08, wrist: -0.15, opposition: 0.60 },
   bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05, opposition: 0.70 },
@@ -28,6 +28,17 @@ export const GRIP_POSES = {
 };
 
 for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
+// اصطلاح الرسغ: موجب = بسط (ظهر اليد للخلف/لأعلى كحمل صينية)، سالب = ثني (كموبايل). spread = مروحة كلية 0..1.
+// وضعية حسب حجم الشيء: طارة أسمك/أكبر قبضة أقل، مقبض فتيس أسمك قبضة أقل، موبايل أسمك انحناء أكثر.
+export function poseFor(name, object = {}) {
+  const base = { ...(Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none) };
+  const o = (object && typeof object === 'object') ? object : {};
+  const scaleFingers = f => { for (const k of ['index','middle','ring','pinky']) base[k] = Math.min(1, Math.max(0, base[k] * f)); };
+  if (name === 'steering' && Number.isFinite(o.radius)) scaleFingers(Math.min(1.15, Math.max(0.75, 0.19 / Math.min(0.30, Math.max(0.10, o.radius)))));
+  if (name === 'gear' && Number.isFinite(o.knobDiameter)) scaleFingers(Math.min(1.2, Math.max(0.7, 0.045 / Math.min(0.09, Math.max(0.02, o.knobDiameter)))));
+  if (name === 'phone' && Number.isFinite(o.thickness)) scaleFingers(Math.min(1.6, Math.max(0.8, Math.min(0.03, Math.max(0.004, o.thickness)) / 0.008 * 0.55 + 0.45)));
+  return base;
+}
 const clamp01 = (v) => v === Infinity ? 1 : v === -Infinity ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); // blendGrip(Infinity) نهاية لا بداية
 const smooth = (t) => t * t * (3 - 2 * t); // smoothstep: بداية ونهاية بلا سرعة مفاجئة
 const poseOf = (name) => Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none;
@@ -49,10 +60,11 @@ export function blendGrip(from, to, t) {
 
 // أطوال ذراع آمنة ومدى وصول تشريحي: ثني كوع بين 10° و145°، فلا هدف
 // قريب من الصدر يثني الساعد مستحيلًا ولا هدف بعيد يفرط امتداد الكوع.
-const armLens = (arm) => ({
-  L1: Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper)), // نسب واقعية: 2/0.01 كانت تطرد اليد مترين
-  L2: Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore)),
-});
+const armLens = (arm) => { // نسب تشريحية: عضد/ساعد 0.85-1.35 ومجموع 0.45-0.75م، لا ذراع 1.2م
+  let L1 = Math.min(0.42, Math.max(0.20, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper));
+  let L2 = Math.min(0.38, Math.max(0.18, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
+  const ratio = L1 / L2; if (ratio > 1.35) L1 = L2 * 1.35; else if (ratio < 0.85) L2 = L1 / 0.85;
+  return { L1, L2 }; };
 const reachFor = (L1, L2, flexion) => Math.sqrt(Math.max(0,
   L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(flexion))); // مسافة كتف→رسغ عند ثني معين
 const reachLimits = (L1, L2) => ({
@@ -333,11 +345,16 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
   const left = { x: cx + r * Math.cos(Math.PI + a), y: cy + r * Math.sin(Math.PI + a) };
   const right = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+  const frame = (pt, theta, sideSign) => ({ palm: pt, // نقطة تلامس الكف على الطارة
+    wrist: { x: pt.x, y: pt.y }, wristOffset: 0.08, // الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
+    thumbAngle: wrap(Math.PI / 2 + a), // إبهامان لأعلى معًا ويدوران مع الطارة، لا متعاكسان
+    palmAngle: wrap(theta + Math.PI), side: sideSign });
   return {
     left, right, radius: r, angle: a, onRim: true,
-    leftAngle: wrap(Math.PI + a), rightAngle: a, // زاوية نقطة المسك على الطارة
-    leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2), // اتجاه الرسغ مماسًا للطارة
-    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2, // لفة كاملة تراكمية تُعلَّم، وزاوية فاسدة لا تدّعي مسكة سليمة
+    leftAngle: wrap(Math.PI + a), rightAngle: a,
+    leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
+    leftFrame: frame(left, Math.PI + a, -1), rightFrame: frame(right, a, 1),
+    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2,
   };
 }
 
@@ -370,15 +387,20 @@ export function createSteeringGrip(opts = {}) {
   const rimPoint = (theta) => add3(center, add3(
     scale3({ x: 1, y: 0, z: 0 }, radius * Math.cos(theta)),
     scale3(up, radius * Math.sin(theta))));
+  const wheelNormal = { x: 0, y: -Math.sin(tilt), z: Math.cos(tilt) }; // نحو السائق
   const solveSide = (side, theta, dt) => {
     const rim = rimPoint(theta);
+    const wristTarget = add3(rim, scale3(wheelNormal, 0.08)); // رسغ خلف الطارة بطول كف، لا على خط منتصفها
     const base = shoulders[side];
-    const toRim = sub3(rim, base), d = len3(toRim);
+    const toRim = sub3(wristTarget, base), d = len3(toRim);
     const protraction = d > comfyReach ? Math.min(maxProtraction, d - comfyReach) : 0;
     const shoulder = protraction > 0 ? add3(base, scale3(toRim, protraction / d)) : base;
     const pole = side === 'left' ? { x: -0.55, y: -1, z: 0.35 } : { x: 0.55, y: -1, z: 0.35 };
-    const ik = solvers[side].update(shoulder, rim, dt, pole);
-    return { ...ik, rimPoint: rim, rimError: len3(sub3(ik.hand, rim)), shoulder, protraction };
+    const ik = solvers[side].update(shoulder, wristTarget, dt, pole);
+    const radial = norm3(sub3(rim, center), { x: 1, y: 0, z: 0 });
+    const thumbDir = norm3(sub3(up, scale3(radial, up.x*radial.x + up.y*radial.y + up.z*radial.z)), up); // إبهام لأعلى في 9 و3
+    return { ...ik, rimPoint: rim, wristTarget, rimError: len3(sub3(sub3(ik.hand, scale3(wheelNormal, 0.08)), rim)), shoulder, protraction,
+      handFrame: { wrist: ik.hand, palm: rim, palmNormal: scale3(wheelNormal, -1), thumbDir } }; // rimError عند تلامس الكف لا الرسغ
   };
   return {
     update(wheelAngle, dt) {
@@ -472,12 +494,12 @@ export function phoneThumb(t, opts = {}) {
   const ang = (p) => Math.atan2(p.y - cmc.y, p.x - cmc.x);
   const rad = (p) => Math.hypot(p.x - cmc.x, p.y - cmc.y);
   const k = smooth(clamp01(t));
-  const a = ang(start) + (ang(end) - ang(start)) * k;
+  let dAng = ang(end) - ang(start); dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng)); const a = ang(start) + dAng * k; // لا دوران 302° لموبايل قصير
   const r = Math.min(0.095, rad(start) + (rad(end) - rad(start)) * k); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
   const opposition = 0.55 + 0.35 * Math.sin(Math.PI * clamp01(t)); // ذروة معارضة منتصف المسحة
   const pose = { ...GRIP_POSES.phone, thumb: 0.40 + 0.25 * k, opposition };
-  return { tip, cmc, opposition, pose, angles: fingerAngles(pose) };
+  return { tip, cmc, opposition, pose, angles: fingerAngles(pose), reached: rad(end) <= 0.095 + 1e-9, needsRegrip: rad(end) > 0.095 }; // موبايل كبير: علم صريح لا توقف صامت
 }
 
 // انحناء 0..1 لزوايا مفاصل حقيقية بالراديان بحدود تشريحية: MCP لحد 85°،
@@ -492,7 +514,7 @@ export function fingerAngles(pose) {
   }
   const opposition = pose && Object.hasOwn(pose, 'opposition') ? clamp01(pose.opposition) : GRIP_POSES.none.opposition;
   out.thumb.opposition = opposition * JOINT_LIMITS.thumbOpposition;
-  out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; // انتشار بين الأصابع لحد ~20°
+  out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; out.spreadPerGap = out.spread / 4; // spread مروحة كلية، ولكل فجوة ربعها
   out.wrist = Number.isFinite(pose?.wrist) ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, pose.wrist)) : 0;
   return out;
 }

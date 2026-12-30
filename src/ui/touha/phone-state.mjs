@@ -104,7 +104,7 @@ export function chargeBattery(state, seconds) {
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state)) return clamp01(state.battery);
   state.battery = clamp01(clamp01(state.battery) + secs(seconds) * 0.002);
-  if (state.battery > 0.05) { state.dead = false; if (!state.offer) promoteNextOffer(state); } // شحن يرقّي منتظرًا عالقًا بلا بانر
+  if (state.battery > 0.05) { state.dead = false; if (state.offer && !(num(state.offer.expiresIn)>0)) state.offer=null; if (!state.offer) promoteNextOffer(state); } // شحن يصفّي حاليًا منتهيًا ويرقّي منتظرًا عالقًا بلا بانر
   return state.battery;
 }
 
@@ -143,13 +143,13 @@ export function setOffer(state, offer = {}) {
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد
-  if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === state.activeJob.id && incoming.kind === state.activeJob.kind)
+  if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === String(state.activeJob.id) && incoming.kind === state.activeJob.kind)
     return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
-  if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
+  if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === String(state.offer.id) && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
   const staleFirst = takeStaleQueued(state); // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
-  if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleFirst };
-  if (state.offer && num(state.offer.expiresIn, 0) <= 0) { const expiredCur = state.offer; state.offer = null; // حالي منتهي بلا tick: ينتهي ويُبلَّغ فورًا لا يقف الجديد منتظرًا وراه
+  if (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleFirst };
+  if (state.offer && !(num(state.offer.expiresIn) > 0)) { const expiredCur = state.offer; state.offer = null; // حالي منتهي بلا tick: ينتهي ويُبلَّغ فورًا لا يقف الجديد منتظرًا وراه
     const p = promoteNextOffer(state);
     if (p) { state.nextOffer = incoming; return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expired: expiredCur, promoted: p, expiredQueued: staleFirst }; }
     state.offer = incoming; return { ok: true, offer: state.offer, expired: expiredCur, expiredQueued: staleFirst }; }
@@ -290,6 +290,20 @@ export function setJobStage(state, stage) {
   if (stage === 'done' || stage === 'cancelled') { state.activeJob = null; return { ok: true, job, stage }; }
   try { job.stage = stage; } catch { state.activeJob = { ...job, stage }; return { ok: true, job: state.activeJob, stage }; } // طلب مجمّد يُستنسخ لا يرمي
   return { ok: true, job, stage };
+}
+
+// زرع طلب مستعاد من حفظ المضيف بلا onOffer: شريط الطلب والإلغاء وأصوات المراحل تعيش بعد reload
+export function restoreJob(state, job = {}) {
+  if (!isState(state) || !Object.isExtensible(state)) return { ok: false, reason: 'bad_state' };
+  if (!plain(job)) return { ok: false, reason: 'bad_job' };
+  const j = cleanSavedOffer(job); if (!j) return { ok: false, reason: 'bad_job' };
+  state.activeJob = { id: j.id, kind: j.kind, text: j.text, fare: Math.min(1e6, Math.max(0, Math.round(j.fare ?? 0))),
+    stage: job.stage === 'dropoff' ? 'dropoff' : 'pickup', since: Number.isFinite(num(job.since)) ? num(job.since) : Date.now(),
+    ...(j.pickupM !== undefined ? { pickupM: j.pickupM } : {}), ...(j.tripM !== undefined ? { tripM: j.tripM } : {}),
+    ...(j.dest ? { dest: j.dest } : {}), ...(j.etaMin !== undefined ? { etaMin: j.etaMin } : {}) };
+  if (state.offer && String(state.offer.id) === j.id && state.offer.kind === j.kind) state.offer = null;
+  if (state.nextOffer && String(state.nextOffer.id) === j.id && state.nextOffer.kind === j.kind) state.nextOffer = null;
+  return { ok: true, job: state.activeJob };
 }
 
 // استعادة حالة محفوظة (JSON بعد إعادة تحميل) بلا فقدان ولا قيم فاسدة: كل حقل يُتحقق منه،

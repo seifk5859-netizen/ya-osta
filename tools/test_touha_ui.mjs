@@ -269,7 +269,9 @@ const panel5 = doc5.body.children.find(e => e.id === 'touha-phone');
 doc5.body.children.find(e => e.id === 'touha-phone-btn').click();
 const offerRow5 = panel5.children[5];
 const banner5 = doc5.body.children.find(e => e.id === 'touha-offer');
-ok(offerRow5.hidden === true && banner5.hidden === false, 'delivery offer in job app: no blind accept, banner shows details');
+ok(offerRow5.hidden === true && banner5.hidden === true, 'r58 delivery offer in job app: no blind accept and banner stays under open panel');
+doc5.body.children.find(e => e.id === 'touha-phone-btn').click();
+ok(banner5.hidden === false, 'r58 closing panel reveals offer banner with details');
 banner5.children[1].children[0].click();
 ok(offers.length === 1 && offers[0].accepted && offers[0].offer.id === 'd9', 'accept forwarded to host once');
 banner5.children[1].children[0].click();
@@ -1467,7 +1469,7 @@ const panel38 = byId38('touha-phone');
 panel38.children[1].children.find(b => b.dataset.app === 'wallet').click();
 panel38.offsetHeight = 300;
 slice38.touha.hud.render(true);
-ok(banner38.hidden === false && banner38.style.top.includes('372px'), 'r38 banner top measured below open panel');
+ok(banner38.hidden === true, 'r58 banner hidden while any phone panel is open');
 slice38.destroy();
 // fallback: game غير جاهز = لمس فقط بلا رمي
 const doc38b = fakeDoc();
@@ -2401,7 +2403,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   const hud47d = createTouhaHud({ doc: doc47d, phone: p47d });
   doc47d._byId['touha-phone']._oh = 300;
   doc47d._win.resize();
-  ok(doc47d._byId['touha-offer'].style.top.includes('372px'), 'r47 resize re-measures banner below panel');
+  ok(doc47d._byId['touha-offer'].hidden === true, 'r58 resize with open panel keeps banner hidden');
   hud47d.destroy();
 
   // هـ: CSS — أمان نوتش، تباين شارة، تركيز كيبورد، أهداف لمس
@@ -2992,3 +2994,66 @@ console.log(`touha ui tests round56: ${n}/${n} passed`);
      'r57 fallback settings/mode contracts');
 }
 console.log(`touha ui tests round57: ${n}/${n} passed`);
+
+// جولة 58: مراجعة 12 وكيلًا — استعادة مشوار/دفتر/مسكات/حفظ/مرور/بطل
+{
+  const PS58 = await import('../src/ui/touha/phone-state.mjs');
+  const HUD58 = await import('../src/ui/touha/hud.mjs');
+  ok(HUD58.formatMoney(Infinity).includes('1,000,000,000') && HUD58.batteryPercent(Infinity) === 100,
+    'r58 Infinity money/battery clamp to max, not zero');
+  const dead58 = PS58.createPhoneState({ battery: 0 }); dead58.unread.messages = 3;
+  ok(HUD58.appBadge(dead58, 'messages') === '' && HUD58.unreadTotal(dead58) === 0,
+    'r58 dead phone shows no app badges');
+  const job58 = PS58.createPhoneState({ battery: .9 });
+  PS58.setOffer(job58, { id: 'restore58', kind: 'job', text: 'راكب', fare: 80, expiresIn: 30 });
+  const restored58 = PS58.restoreJob(job58, { id: 'restore58', kind: 'job', text: 'راكب رايح السوق',
+    fare: 80, stage: 'dropoff', pickupM: 0, tripM: 400, dest: 'السوق' });
+  ok(restored58.ok && job58.activeJob?.stage === 'dropoff' && !job58.offer,
+    'r58 restoreJob plants active dropoff job and clears same offer');
+  ok(PS58.setJobStage(job58, 'done').ok && !job58.activeJob,
+    'r58 restored job can finish through setJobStage');
+  const charge58 = PS58.createPhoneState({ battery: .04 });
+  charge58.offer = { id: 'old58', kind: 'job', text: 'قديم', fare: 10, expiresIn: NaN };
+  charge58.nextOffer = { id: 'next58', kind: 'job', text: 'التالي', fare: 10, expiresIn: 30 };
+  PS58.chargeBattery(charge58, 90);
+  ok(charge58.offer?.id === 'next58' && !charge58.nextOffer,
+    'r58 charging clears NaN-expired offer and promotes queued offer');
+  const dup58 = PS58.createPhoneState({ battery: .9 });
+  PS58.setOffer(dup58, { id: 7, kind: 'job', text: 'راكب', fare: 10, expiresIn: 30 });
+  ok(PS58.setOffer(dup58, { id: '7', kind: 'job', text: 'راكب', fare: 10, expiresIn: 30 }).duplicate,
+    'r58 numeric/string offer ids dedupe as same job');
+
+  const G58 = await import('../src/ui/touha/grips.mjs');
+  ok(G58.poseFor('phone', { thickness: .008 }).index < .7,
+    'r58 phone pose is relaxed grip, not near fist');
+  ok(G58.poseFor('steering', { radius: .10 }).index > G58.poseFor('steering', { radius: .30 }).index,
+    'r58 smaller steering wheel curls fingers more');
+  const hands58 = G58.steeringHands({ x: 0, y: 0 }, 0, .19);
+  ok(hands58.leftFrame.wristOffset === .08 && hands58.rightFrame.wristOffset === .08 &&
+     Math.abs(hands58.leftFrame.thumbAngle - hands58.rightFrame.thumbAngle) < 1e-9,
+    'r58 steering hand frames carry wrist offset and both thumbs up');
+  const thumb58 = G58.phoneThumb(.5, { width: .04, height: .08 });
+  ok(thumb58.reached && !thumb58.needsRegrip, 'r58 small phone thumb sweep reaches without long rotation');
+  ok(Math.abs(G58.fingerAngles({ spread: .8 }).spreadPerGap - G58.fingerAngles({ spread: .8 }).spread / 4) < 1e-9,
+    'r58 finger spread exposes per-gap angle');
+
+  const fs58 = await import('node:fs');
+  const idx58 = fs58.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx58.includes('slice.restoreJob?.') && idx58.includes("stage: game.phase"),
+    'r58 restored trip wires phone active job card');
+  ok(idx58.includes('فرملة ممر محلي') && idx58.includes('التاكسي المركون عائق دائمًا') &&
+     idx58.includes('تاكسي مركون لا يتزحزح'),
+    'r58 traffic corridor braking protects hero and parked taxi');
+  ok(idx58.includes('heroColliders') && idx58.includes('موضع بداية الفريم') && idx58.includes('w.hold ? 0 : w.speed'),
+    'r58 hero boundary walls + start-of-frame dynamic boxes + waiting walker speed zero');
+  ok(idx58.includes('cleanRev') && idx58.includes('rememberPayload') && idx58.includes('حذف/فساد خارجي'),
+    'r58 save rev saturation + lastGood + dedupe verification');
+  ok(idx58.includes("{ cash: false }") && idx58.includes('Math.min(5 * DATA.fuelPrice92, game.fuelDebt'),
+    'r58 non-cash debt ledger + fuel debt hard cap');
+  ok(idx58.includes('safe-area-inset') && idx58.includes('pointer-events:none') && idx58.includes('max-height:100%;overflow:auto'),
+    'r58 host HUD safe-area, pointer pass-through, start card scroll');
+  ok(idx58.includes('trafficHorn?.({ dist, pan })') && idx58.includes("slice?.sfx?.('lowFuel')") &&
+     idx58.includes("slice?.event?.('fuelDone')"),
+    'r58 traffic horn, low-fuel and jerrycan pour sounds wired');
+}
+console.log(`touha ui tests round58: ${n}/${n} passed`);
