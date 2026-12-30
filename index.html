@@ -1003,6 +1003,7 @@ function step(dt) {
   const sky = skyColor.setHSL(.56, .62, .16 + clamp(day, 0, 1) * .52);
   scene.background = sky; scene.fog.color.copy(sky);
   lampGlowMat.emissiveIntensity = day < .28 ? 2.4 : 0;
+  if (city.glassMat) city.glassMat.emissiveIntensity = .32 + clamp(.3 - day, 0, .3) / .3 * 1.1; // توهج محلات سماح يزيد ليلًا تدريجيًا (تامر)
   const night = day < .3;
   player.mesh.userData.headMat.emissiveIntensity = night && !foot ? 2.2 : .25;
   if (player.mesh.userData.tailMat) player.mesh.userData.tailMat.emissiveIntensity = brake ? 2.4 : night && !foot ? .8 : .35; // نور فرامل تامر: يولع مع الدوسة
