@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createTouchInput, reduceTouchEvent, deriveDriveInput, drainActions, TOUCH_CONTROLS_CSS } from '../src/ui/touha/touch-controls.mjs';
+import { createTouchInput, reduceTouchEvent, deriveDriveInput, heroYawFromHeading, drainActions, TOUCH_CONTROLS_CSS } from '../src/ui/touha/touch-controls.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n += 1; };
 const s = createTouchInput();
 reduceTouchEvent(s, { type: 'down', pointerId: 1, control: 'gas' });
@@ -229,3 +229,12 @@ ok(deriveDriveInput(s23).brake === true, 'r23 finger survives gap crossing');
 reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: 'interact' });
 ok(deriveDriveInput(s23).brake === true && !drainActions(s23).includes('interact'), 'r23 slide never fires edge buttons');
 console.log(`touha touch tests round23: ${n}/${n} passed`);
+
+// جولة 24: اصطلاح زاوية البطل عكس heading العربية
+const s24 = createTouchInput(); reduceTouchEvent(s24, { type: 'down', pointerId: 1, control: 'gas' });
+const fwd24 = deriveHeroInput(s24, heroYawFromHeading(0));
+ok(Math.abs(fwd24.z + 1) < 1e-9 && Math.abs(fwd24.x) < 1e-9, 'r24 gas + gameHeading 0 = car forward (0,-1), not backward');
+const fwd24b = deriveHeroInput(s24, heroYawFromHeading(Math.PI / 2));
+ok(Math.abs(fwd24b.x + 1) < 1e-9, 'r24 gas + gameHeading 90deg = (-1,0) like car forward');
+ok(heroYawFromHeading(NaN) === 0, 'r24 corrupt heading safe');
+console.log(`touha touch tests round24: ${n}/${n} passed`);

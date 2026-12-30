@@ -816,8 +816,8 @@ import { createHeroController as chc21 } from '../src/ui/touha/hero-controller.m
 const p21 = createPhoneState({ wallet: 500, familyNeed: 180 }); p21.unread = 'corrupt'; p21.inbox = 5;
 ok(sendFamilyNeeds(p21).ok && p21.wallet === 320, 'corrupt unread/inbox: send does not crash after deduction');
 const p21b = createPhoneState({}); setOffer(p21b, { id: 'A', expiresIn: 120 }); setOffer(p21b, { id: 'B', kind: 'delivery', expiresIn: 120 });
-tickOffer(p21b, 100); const r21 = respondOffer(p21b, true);
-ok(r21.promoted === null && r21.expiredQueued?.id === 'B', 'queued offer older than 90s never promotes');
+const t21b2 = tickOffer(p21b, 100); const r21 = respondOffer(p21b, true);
+ok(t21b2.expiredQueued?.id === 'B' && r21.promoted === null, 'queued offer older than 90s expires reported, never promotes');
 const p21c = createPhoneState({}); setOffer(p21c, { id: 'A', expiresIn: 120 }); setOffer(p21c, { id: 'B', kind: 'delivery', expiresIn: 120 });
 p21c.offer = null; const t21 = tickOffer(p21c, 100);
 ok(p21c.offer?.id === 'B' && Math.abs(p21c.offer.expiresIn - 20) < 0.01, 'big tick with queued-only equals split tick');
@@ -862,3 +862,32 @@ p23.battery = 0; p23.dead = true;
 const t23 = tickOffer(p23, 200);
 ok(p23.nextOffer === null && t23.expiredQueued?.id === 'B23', 'r23 dead-battery queued offer ages out in big tick');
 console.log(`touha ui tests round23: ${n}/${n} passed`);
+
+// جولة 24: عيوب مراجعتين (منطق + تجربة لاعب) اتقفلت
+import { createHeroController as chc24 } from '../src/ui/touha/hero-controller.mjs';
+import { createGripAnimator as cga24 } from '../src/ui/touha/grips.mjs';
+const p24 = createPhoneState({}); setOffer(p24, { id: 'A24', expiresIn: 120 }); setOffer(p24, { id: 'B24', kind: 'delivery', expiresIn: 60 });
+let expQ24 = null; for (let i = 0; i < 10; i++) { const t = tickOffer(p24, 10); if (t.expiredQueued) expQ24 = t.expiredQueued; }
+ok(expQ24?.id === 'B24' && p24.offer?.id === 'A24' && p24.nextOffer === null, 'r24 stale queued expires at 90s behind live offer, reported');
+ok(setOffer(p24, { id: 'C24', expiresIn: 30 }).queued === true, 'r24 queue free after stale expiry, new offer queues');
+const h24 = createHeroState(); stepHero(h24, { x: 0, z: 1 }, Infinity);
+ok(h24.z > 0, 'r24 dt Infinity moves at cap, no freeze');
+const g24 = cga24('none'); g24.setGrip('bag');
+ok(g24.update(Infinity).done === true, 'r24 grip dt Infinity completes transition');
+// عربية ديناميكية 8م/ث تزق البطل بسرعتها: اختراق أقل بكتير من 1.23م/39 فريم
+const h24b = createHeroState(); h24b.x = 0; h24b.z = 0; let maxDepth24 = 0, inside24 = 0;
+for (let i = 0; i < 120; i++) { const cx = -3 + 8 * (i / 60);
+  stepHero(h24b, { x: 0, z: 0 }, 1 / 60, [], [{ minX: cx - 0.9, maxX: cx + 0.9, minZ: -2.2, maxZ: 2.2, vx: 8, vz: 0 }]);
+  const d24 = Math.min(h24b.x - (cx - 0.9), (cx + 0.9) - h24b.x, h24b.z + 2.2, 2.2 - h24b.z);
+  if (d24 > 0) { inside24++; maxDepth24 = Math.max(maxDepth24, d24); } }
+ok(maxDepth24 < 0.45 && inside24 < 20, `r24 dynamic car pushes hero (depth ${maxDepth24.toFixed(2)}m, ${inside24} frames)`);
+// فكّ step من الكائن لا يوقع، وgameHeading يمشي قدام لا للخلف، وشنطة أثناء القيادة مرفوضة
+const t24 = { enabled: true, setEnabled(v) { this.enabled = v; }, setMode() {}, heroInput(yaw) { return { x: Math.sin(yaw), z: Math.cos(yaw), run: false }; } };
+const c24 = chc24({ touch: t24 }); c24.setMode('foot');
+const { step: step24 } = c24;
+for (let i = 0; i < 120; i++) step24(1 / 60, { gameHeading: 0, phone: { open: false, dead: false, battery: 0.5 } });
+ok(c24.hero.z < -1, 'r24 destructured step safe + gameHeading 0 walks car-forward (-z)');
+const c24b = chc24({}); ok(!c24b.setCarry('bag').ok && c24b.carry === 'none', 'r24 carry while driving rejected, no hands_full bypass');
+c24b.setMode('foot'); c24b.setCarry('tray'); c24b.destroy();
+ok(c24b.animator.pose().spread === 0.65, 'r24 destroy snaps grip pose, no frozen fingers');
+console.log(`touha ui tests round24: ${n}/${n} passed`);

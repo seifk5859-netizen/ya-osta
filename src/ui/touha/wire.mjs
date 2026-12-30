@@ -1,6 +1,8 @@
 // محول توصيل آمن لشريحة توحة — سطر واحد عند مختار في التكامل، بلا لمس منطق اللعبة:
 //   import { attachTouhaUi } from './src/ui/touha/wire.mjs';
-//   const touha = attachTouhaUi({ game, toast, persist, refreshHUD }); // hideLegacy=true افتراضيًا
+//   const touha = attachTouhaUi({ game, toast, persist, refreshHUD, onToggle, onAction, onOffer });
+  //   // onToggle(open): عطّل قيادة اللمس/الكيبورد والموبايل مفتوح؛ onOffer(r): نفّذ القبول/الانتهاء مرة واحدة بـr.offer.id
+  //   // hideLegacy=true افتراضيًا بيخفي موبايل index القديم (جيران/سكن/طاقة): انقل محتواه أو مرّر hideLegacy=false بقرار
 //   // في الحلقة كل فريم: touha.sync(dt) بـdt الإطار الحقيقي (التحديث الداخلي مخنوق ≤6/ثانية،
 //   //   لكن dt لازم يكون زمن الإطار كله وإلا العروض والبطارية تبطأ عشر مرات)
 // لا يستبدل HUD الحالي ولا يخصم فلوس بنفسه إلا عبر sendFamilyNeeds ثم يعكسها على game.
@@ -71,7 +73,7 @@ export function attachTouhaUi(opts = {}) {
     if (lostNext) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lostNext }));
     safe(persist); };
   let acc = 0, destroyed = false, wasOpen = false;
-  const gesture = () => { safe(() => snd.unlock?.()); doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); }; doc.addEventListener?.('pointerdown', gesture); doc.addEventListener?.('keydown', gesture); // أول إيماءة في أي حتة تفتح الصوت، لا زر الموبايل بس
+  const gesture = () => { safe(() => snd.unlock?.()); if (snd.unlocked) { doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); } }; // فتح فاشل/سياق مقطوع: المستمع يفضل للإيماءة الجاية، لا صوت ميت للأبد doc.addEventListener?.('pointerdown', gesture); doc.addEventListener?.('keydown', gesture); // أول إيماءة في أي حتة تفتح الصوت، لا زر الموبايل بس
   let hud; try { hud = createTouhaHud({ // أزرار HUD اللمسية تُخفى تلقائيًا لو تحكم القيادة مركّب: لا ازدواج كلاكس
     doc, phone, audio: snd, onAction, onOffer, onToast: toast, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: resync,
     onToggle(open) { wasOpen = open; safe(() => onToggle?.(open)); },

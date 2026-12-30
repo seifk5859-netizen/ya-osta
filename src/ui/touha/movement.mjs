@@ -81,7 +81,7 @@ function nearbyBoxes(colliders, x, z) {
 // بزمنها الحقيقي. دلوقتي dt يتقسم خطوات ≤1/30 لحد سقف كلي 0.5ث (قفزة تبويب
 // أطول من كده لا تنقله)، فخطوة كبيرة تساوي تقسيمها بلا اختراق حيطان.
 export function stepHero(state, input, dt, colliders = [], dynamicColliders = []) {
-  const total = Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
+  const total = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0; // Infinity سقف 0.5 لا تجميد
   if (total <= 1 / 30) { const r = stepHeroOnce(state, input, total, colliders, dynamicColliders); // أي dt أكبر من خطوة يتقسم: لا قفزة اصطدام عند حد 0.1
     return { ...r, steps: r.stepped ? 1 : 0 }; }
   let r = null, steps = 0, hit = false, left = total;
@@ -99,7 +99,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
   if (spd0 > SPEEDS.run) { state.vx *= SPEEDS.run / spd0; state.vz *= SPEEDS.run / spd0; } // سرعة فاسدة لا تخترق حيطان
   state.heading = shortestAngle(fin(state.heading));
   state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
-  const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
+  const step = dt === Infinity ? 0.1 : Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // Infinity كأي قفزة ضخمة: سقف لا تجميد
   if (step === 0) { state.moving = false; if (!GRIPS.includes(state.grip)) state.grip = 'none'; if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; } return { speed: 0, moving: false, stamina: state.stamina, hit: false, stepped: false, grip: state.grip }; } // dt=0: لا كتابة سرعة شبحية
   let ix = fin(input?.x), iz = fin(input?.z);
   const rawLen = Math.hypot(ix, iz);
@@ -129,7 +129,9 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
   if (Array.isArray(dynamicColliders)) for (const b of dynamicColliders) // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
     if (b && [b.minX, b.maxX, b.minZ, b.maxZ].every(v => Number.isFinite(v) && Math.abs(v) <= 1e6))
       boxes.push({ dynamic: true, minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
-                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) });
+                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ),
+                   vx: Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0, // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
+                   vz: Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0 });
   // دائرة نصف قطرها HERO_RADIUS ضد صندوق: الركن دائري لا مربع موسّع،
   // فلا حائط غير مرئي عند الأركان. العمق = مقدار الاختراق الحقيقي.
   const depth = (b, x, z) => { if (x < b.minX - HERO_RADIUS || x > b.maxX + HERO_RADIUS || z < b.minZ - HERO_RADIUS || z > b.maxZ + HERO_RADIUS) return 0;
@@ -173,7 +175,8 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
         const d = Math.hypot(ex - state.x, ez - state.z);
         if (!best || d < best.d) best = { ex, ez, d, score: d };
       } }
-    if (best && best.d > 0) { const esc = (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul;
+    if (best && best.d > 0) { const push = Math.max(0, ...overlap.filter(b => b.dynamic).map(b => Math.hypot(b.vx ?? 0, b.vz ?? 0)));
+      const esc = Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push); // عربية 8م/ث تزق البطل بسرعتها، لا هروب مشي 1.4 يخترقها 0.65ث
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;
       const ev = step > 0 ? move / step : 0; state.vx = ux * ev; state.vz = uz * ev; } // سرعة بقدر الخروج الفعلي: لمس حافة لا يولّد اندفاع مشي كامل بلا إدخال

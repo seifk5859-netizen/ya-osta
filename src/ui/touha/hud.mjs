@@ -44,7 +44,7 @@ const CSS = `
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
-#touha-stamina{position:fixed;z-index:8;bottom:calc(128px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
+#touha-stamina{position:fixed;z-index:8;bottom:calc(248px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
 #touha-phone .tp-offer{display:flex;gap:8px;margin-top:8px}
 #touha-phone .tp-offer[hidden]{display:none}
@@ -67,8 +67,8 @@ const CSS = `
 #touha-offer button{flex:1;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800}
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
-@media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
-@media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}#touha-phone .tp-apps button{min-height:40px}}
+@media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:max(190px,calc(100dvh - 322px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
+@media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}} /* أزرار التطبيقات ≥48px حتى في landscape القصير، واللوحة تمرر */
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
@@ -128,7 +128,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       msg.textContent = audio.muted ? 'الصوت اتكتم 🔇' : 'الصوت اشتغل 🔊';
       try { onMuted?.(audio.muted); } catch {}
     }
-    render();
+    render(true); // رسالة النجاح/الكتم لا تتمسح برندر الحالة اللي غيّرها الفعل نفسه
   });
 
   let lastOfferResolveAt = -1e9;
@@ -161,7 +161,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   }
   panel.append(head, apps, view, action, msg, offerRow, volRow);
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
-  const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true;
+  const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; banner.setAttribute?.('aria-live','polite'); // قارئ الشاشة يسمع العرض
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
   const bannerRow = doc.createElement('div'); bannerRow.className = 'to-row';
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
@@ -202,7 +202,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     });
     touch.appendChild(b);
   }
-  const stam = doc.createElement('div'); stam.id='touha-stamina'; stam.hidden=true; const stamBar=doc.createElement('i'); stam.appendChild(stamBar); stam.setAttribute?.('aria-label','التعب');
+  const stam = doc.createElement('div'); stam.id='touha-stamina'; stam.hidden=true; const stamBar=doc.createElement('i'); stam.appendChild(stamBar); stam.setAttribute?.('role','progressbar'); stam.setAttribute?.('aria-label','طاقة الجري'); stam.setAttribute?.('aria-valuemin','0'); stam.setAttribute?.('aria-valuemax','100');
   if (touchButtons) doc.body.append(btn, panel, touch, banner, stam); else doc.body.append(btn, panel, banner, stam);
 
   function viewText() {
@@ -277,7 +277,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   render(true);
   return {
-    ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} stam.hidden=n>=0.999; stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
+    ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} stam.hidden=n>=0.999; stam.setAttribute?.('aria-valuenow',String(Math.round(n*100))); stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
     notifyChanged: () => render(true),
     destroy() {
       if (destroyed) return; destroyed = true;

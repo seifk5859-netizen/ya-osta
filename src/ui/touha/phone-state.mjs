@@ -122,7 +122,9 @@ export function setOffer(state, offer = {}) {
   if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
   if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   if (state.offer) { // ضغط شغلانات متزامنة جزء من اللعب: واحد يستنى بدل ما يضيع بصمت
-    if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: state.offer, nextOffer: state.nextOffer };
+    const staleQ = takeStaleQueued(state); // منتظر ميت >90ث لا يحجز الطابور ولا يرفض الجديد
+    if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleQ };
+    if (staleQ) { state.nextOffer = incoming; return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleQ }; }
     state.nextOffer = incoming;
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   }
@@ -167,7 +169,8 @@ export function tickOffer(state, seconds) {
     }
     if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0;
     const wait = Math.min(elapsed, Math.max(0, state.offer.expiresIn));
-    if (state.nextOffer) state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + wait;
+    if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + wait;
+      if (state.nextOffer.queuedAge > 90 && state.offer.expiresIn - wait > 0) { expiredQueued = state.nextOffer; state.nextOffer = null; } } // منتظر يموت عند 90 حتى والحالي حي، ويُبلَّغ لا يحجز الطابور
     state.offer.expiresIn -= wait; elapsed -= wait;
     if (state.offer.expiresIn > 0) break;
     if (!expired) expired = state.offer; else expiredPromoted = state.offer; // الأول والمرقّى المنتهي بعده، المضيف يعرف الاتنين

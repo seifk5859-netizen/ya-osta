@@ -213,7 +213,7 @@ export function createAudioEngine(opts = {}) {
       if (a || b) stamp('notify');
       return a && b;
     },
-    step() { if (!cool('step', 0.18)) return false; const ok = tone({ freq: 90, freqEnd: 55, type: 'triangle', dur: 0.07, gain: 0.08 }); if (ok) stamp('step'); return ok; },
+    step(speed = 1.4) { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4; if (!cool('step', v > 2 ? 0.12 : 0.18)) return false; const ok = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.06 + v * 0.012 }); if (ok) stamp('step'); return ok; }, // خطوة جري أسرع وأعلى من خطوة مشي، لا نغمة واحدة
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.
     enginePulse(rpm01 = 0.2) {

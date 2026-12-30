@@ -84,6 +84,10 @@ export function deriveDriveInput(state) {
            hornHeld: (state.edge?.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
 export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; return a; }
+// اصطلاح الزاوية: cameraYaw صفر = قدام +Z (heading البطل atan2(vx,vz))، عكس قدام عربية
+// index.html ‏(-sin heading,-cos heading). تمرير heading العربية كما هو يمشي البطل للخلف:
+// استعمل heroYawFromHeading(heading) أو مرّر gameHeading في hero-controller.step.
+export function heroYawFromHeading(heading) { return Number.isFinite(heading) ? heading + Math.PI : 0; }
 // نفس الأزرار تمشي البطل على رجليه: بنزين=قدام، فرامل=ورا، توجيه=جنب، وجري بزر 🏃
 export function deriveHeroInput(state, cameraYaw = 0) {
   if (!state?.held) return { x: 0, z: 0, run: false };
