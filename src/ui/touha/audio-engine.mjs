@@ -112,7 +112,8 @@ export function createAudioEngine(opts = {}) {
         made = { a, b, g, gen: generation, voices: b ? 2 : 1 };
         a.start(); b?.start();
         hornNode = made; active += made.voices;
-        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; hornCapped = true; stopHornInner(); }, 10000); hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
+        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; if (ctx?.state !== 'running') { stopHornInner(); return; } hornCapped = true; stopHornInner(); }, 10000); // انقطاع مكالمة >10ث بلا صوت: لا لاتش يقتل كلاكس ممسوك بعد الرجوع، hornWant يعيده بسقف جديد
+          hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
         return true;
       } catch {
         if (made) { if (hornNode===made) active = Math.max(0, active - made.voices); hornNode = null;

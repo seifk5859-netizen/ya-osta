@@ -7,7 +7,16 @@
 // مكررة، hero-controller، تمييز مصدر onAction (action, 'touch'|'phone')، ومنع تكرار
 // نتائج onOffer لنفس الحدث. hideLegacy افتراضيًا false هنا: إخفاء موبايل index القديم
 // قرار صريح لمختار بعد نقل محتوى الجيران/السكن عبر hostSlot، لا افتراضي صامت.
-// لمس مركّب أصلًا عند المضيف: مرّر مقبضه opts.touch فيُتبنى (وضع/تعطيل/تفاعل يصلونه)
+// لمس مركّب أصلًا عند المضيف: مرّر مقبضه opts.touch فيُتبنى (وضع/تعطيل/تفاعل يصلونه)،
+// لكن لا تعيد تمرير onInput/onAction/onLook المسجلة أصلًا على ذلك اللمس: تتسلسل فوقها
+// فيزدوج الأكشن وتلف الكاميرا ضعفًا. الطريق الآمن: الشريحة تركّب اللمس بنفسها (شيل
+// سطر mountTouchControls القديم) والـcallbacks مرة واحدة هنا. بعد التركيب افحص
+// touchWarning/legacyWarning/reason صراحة: ok:true وحده ليس دليل توصيل كامل.
+// عقد game: money/familyNeed/familyPaid إلزامية (غيابها افتراضيات اقتصادية صامتة لا فشل)،
+// battery/volume/muted/phoneDead اختيارية. frame مصدر حقيقة واحد: paused/mode فيه يلغي
+// setPaused/setMode الخارجيين في الفريم التالي، وinteract لازم null صريح للإخلاء (undefined
+// يبقي الكابشن)، وnavTarget+player.heading هو heading عربية (-sin,-cos) لا yaw كاميرا،
+// والصوت يحتاج speedMs أو rpm صريحًا. بوّب كيبوردك على slice.phoneOpen فتعطيل اللمس وحده لا يوقف WASD.
 // ولا يُدمَّر مع الشريحة. إعدادات اللاعب من موبايل البطل تُطبق على اللمس وتُحفظ،
 // والجودة تصل onSettings عند التركيب وعند كل تغيير — تطبيقها على الرندر عند المضيف.
 // Fallback آمن: game غير جاهز = تحكم لمس فقط كما في النسخة الشغالة، بنفس شكل الواجهة.
@@ -123,7 +132,7 @@ export function mountTouhaSlice(opts = {}) {
   }
   safe(() => heroCtl.setAudio(touha.audio));
   safe(() => touch?.setSettings?.(touha.settings)); // إعدادات محفوظة تُطبق على اللمس عند التركيب
-  safe(() => onSettings?.({}, touha.settings)); // جودة محفوظة تصل المضيف عند التركيب، لا زر ميت
+  safe(() => onSettings?.({ ...touha.settings }, touha.settings)); // أول نداء partial=all: تطبيق partial.quality وحده لا يفوّت الجودة المحفوظة
 
   return {
     ok: true, touch: touchOk ? touch : null, touha, heroCtl, touchWarning, legacyWarning,
@@ -188,10 +197,10 @@ export function mountTouhaSlice(opts = {}) {
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
     sfx: name => touha.sfx(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: need => { seenOfferEvents.clear(); return touha.rolloverDay(need); }, // يوم جديد: id الأمس لا يحجب عرض النهارده
-    reset(o2) { seenOfferEvents.clear(); return touha.reset(o2); },
+    reset(o2) { seenOfferEvents.clear(); paused = false; safe(() => heroCtl.reset()); safe(() => touch?.setMode?.('drive')); return touha.reset(o2); }, // بطل/وضع/بوز اللعبة القديمة لا يورثوا
     setPaused(v) { if (destroyed) return false; paused = !!v;
       safe(() => touha.setPaused(paused)); safe(() => heroCtl.setHostEnabled(!paused)); return paused; },
     destroy() { if (destroyed) return; destroyed = true;
-      safe(() => unsubTouch?.()); safe(() => touha.destroy()); safe(() => heroCtl.destroy()); destroyTouch(); },
+      safe(() => unsubTouch?.()); safe(() => touha.destroy()); safe(() => heroCtl.destroy()); if (adoptedOrig) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); }, // لمس مضيف يرجع لأصله حتى لو التدمير أثناء بوز
   };
 }

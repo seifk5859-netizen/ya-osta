@@ -541,7 +541,7 @@ ok(TOUCH_CONTROLS_CSS.includes('#touha-look-hint{position:fixed;z-index:7;top:ca
   const root40 = doc40.body.children.find(e => e.id === 'touha-drive');
   const interact40 = root40.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'interact');
   const cap40 = interact40.children.find(c => c.style?.fontSize);
-  ok(!!cap40 && cap40.style.fontSize === '8px', 'r40 long interact caption shrinks instead of ellipsis');
+  ok(!!cap40 && cap40.style.fontSize === '7px', 'r40 long interact caption shrinks instead of ellipsis');
   tc40.destroy();
 }
 console.log(`touha touch tests round40: ${n}/${n} passed`);
@@ -626,3 +626,26 @@ console.log(`touha touch tests round42: ${n}/${n} passed`);
   tc42.destroy();
 }
 console.log(`touha touch tests round42 final: ${n}/${n} passed`);
+
+// جولة 43: صدق بصري + كابشن كامل aria + تدمير يصفّر المشتركين
+{
+  const doc43 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const zeros43 = [];
+  const tc43 = mountTouchControls({ doc: doc43, onInput: () => {} });
+  tc43.addCallbacks({ onInput: i => zeros43.push(i) });
+  const root43 = doc43.body.children.find(e => e.id === 'touha-drive');
+  const btn43 = a => root43.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === a);
+  const down43 = (a, pid, x = 0) => { btn43(a).l.pointerdown({ pointerId: pid, button: 0, clientX: x, preventDefault() {} }); };
+  down43('gas', 1); down43('brake', 2);
+  ok(tc43.input().gas === false && !btn43('gas').className.includes('td-on') && btn43('brake').className.includes('td-on'), 'r43 brake-overridden gas button not lit');
+  down43('left', 3, 100);
+  btn43('left').l.pointermove({ pointerId: 3, buttons: 1, clientX: 228, clientY: 0 });
+  ok(tc43.input().steer > 0 && btn43('right').className.includes('td-on') && !btn43('left').className.includes('td-on'), 'r43 steer light follows steer sign not start finger');
+  tc43.setInteract({ label: 'اشحن الموبايل' });
+  const cap43 = btn43('interact').children.find(c => c.style?.fontSize);
+  ok(cap43.textContent === 'اشحن الموبايل' && btn43('interact').attrs['aria-label'] === 'اشحن الموبايل', 'r43 interact caption and aria carry full label');
+  tc43.destroy();
+  ok(zeros43.length && zeros43.at(-1).gas === false && zeros43.at(-1).brake === false, 'r43 destroy zeroes addCallbacks subscribers');
+}
+console.log(`touha touch tests round43: ${n}/${n} passed`);

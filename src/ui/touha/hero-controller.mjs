@@ -24,7 +24,7 @@ export function createHeroController(opts = {}) {
   let mode = touch?.mode === 'foot' ? 'foot' : 'drive'; const origTouchMode = mode; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف، والتدمير يرجع له
   let carry = 'none';
   let phoneOpen = false;
-  let hostEnabled = touch && typeof touch.enabled === 'boolean' ? touch.enabled : true; // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
+  let hostEnabled = touch && typeof touch.enabled === 'boolean' ? touch.enabled : true; const origTouchEnabled = hostEnabled; // تدمير أثناء بوز يرجّع لمس المضيف لحالته الأصلية لا معطّلًا للأبد // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
   let gearLeft = 0;         // مسكة فتيس مؤقتة أثناء النقلة ثم دركسيون
   let destroyed = false;
 
@@ -89,6 +89,10 @@ export function createHeroController(opts = {}) {
       phoneOpen = !!open;
       return { ok: true, phoneOpen, grip: apply() };
     },
+    reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
+      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0;
+      hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.moving = false; hero.stamina = 1; hero.exhausted = false;
+      return { ok: true, mode, carry, grip: apply() }; }, // لعبة جديدة: لا وضع/حمل/تعب/موضع موروث يرفض الركوب hands_full
     syncPhone: syncPhoneInner,
     step(dt, frame = {}) {
       const f = (frame && typeof frame === 'object') ? frame : {};
@@ -124,7 +128,7 @@ export function createHeroController(opts = {}) {
       hero.vx = 0; hero.vz = 0; hero.moving = false; // لا سرعة شبحية في حالة البطل بعد التدمير
       setGrip(hero, mode === 'drive' ? 'steering' : carry);
       animator.setGrip(hero.grip, 0); // وضعية نهائية لا أصابع مجمدة في نص انتقال
-      if (touch) { safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
+      if (touch) { safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } // بوابة مضيف قائمة لا تُفتح بالتدمير؛ mount يرجّع لمسًا متبنّى لأصله بعده // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
     },
   };
 }

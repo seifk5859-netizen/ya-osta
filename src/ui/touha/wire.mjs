@@ -207,7 +207,7 @@ export function attachTouhaUi(opts = {}) {
       const t = target === Infinity ? 1 : clamp01(target); if (!(t > phone.battery)) return phone.battery; // chargeTo(Infinity) شحن كامل زي charge(Infinity)
       return api.charge((t - phone.battery) / 0.002); // مفكوك من الكائن لا يرمي
     },
-    setJobStage(stage) { if (destroyed) return { ok: false, reason: 'destroyed' }; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) phone.nav = null; if (r.ok) hud.notifyChanged(); return r; }, // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
+    setJobStage(stage) { if (destroyed) return { ok: false, reason: 'destroyed' }; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) { phone.nav = null; hud.resetConfirms?.(); } if (r.ok) hud.notifyChanged(); return r; }, // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
     reset(opts = {}) { // لعبة جديدة عند المضيف: لا بطارية ميتة/كتم موروث من جلسة سابقة على نفس المتصفح
       if (destroyed) return { ok: false, reason: 'destroyed' };
       const o = (opts && typeof opts === 'object') ? opts : {};
@@ -217,6 +217,7 @@ export function attachTouhaUi(opts = {}) {
       phone.dead = phone.battery <= 0.05; phone.open = false; // سطر لوحده: تعليق كان بيبلع القفل واللاتش
       phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.unread = { messages: 0, delivery: 0, family: 0 }; phone.inbox = {}; phone.history = { messages: [], delivery: [], family: [] }; phone.ledger = []; phone.nav = null; phone.job = { kind: 'taxi', text: 'مفيش شغلانة دلوقتي', fare: 0 }; phone.familySentToday = 0; lastMoney = game.money; pendingLedger = [];
       if (o.volume !== undefined) { try { snd.setVolume?.(o.volume); } catch {} game.volume = snd.volume; }
+      try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} // موتور/كلاكس اللعبة القديمة لا يرجعوا مع فك كتم الريسيت
       try { snd.setMuted?.(o.muted === true || o.muted === 'true'); } catch {} game.muted = !!snd.muted; // لعبة جديدة بلا كتم موروث إلا لو المضيف طلبه صراحة؛ reset('false') لا يكتم
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; lowWarned = false; deathPending = false;
       resetting = true;
@@ -268,7 +269,7 @@ export function attachTouhaUi(opts = {}) {
       if (!prev || prev.label !== next.label || Math.round(prev.distM ?? -1) !== Math.round(next.distM ?? -1) || Math.round(prev.bearingDeg ?? -999) !== Math.round(next.bearingDeg ?? -999)) hud.notifyChanged(); // نداء كل فريم لا يكسر ميزانية الرسم
       return true; }, // سطر عند المضيف: touha.setNav({label,distM,bearingDeg})
     ledger(label, delta) { if (destroyed) return false; const d = Math.round(num(delta, NaN)); if (!Number.isFinite(d) || !d) return false; const lab = typeof label === 'string' && label.trim() ? [...label.trim()].slice(0, 30).join('') : null; if (lab) pendingLedger = [...pendingLedger, { label: lab, delta: d, at: Date.now() }].slice(-8); return true; }, // طابور وسوم يعيش 10ث بس // تسمية حركات الفلوس الجاية (بنزين/أجرة)
-    cancelJob() { if (destroyed || !phone.activeJob) return { ok: false, reason: 'no_job' }; const job = phone.activeJob; phone.activeJob = null; phone.nav = null; safe(() => onOffer?.({ ok: true, cancelled: true, accepted: false, offer: job })); safe(() => toast?.('لغيت الطلب ❌')); hud.notifyChanged(); return { ok: true, cancelled: true, offer: job }; }, // غلطة قبول لا تفسد الوردية: إلغاء صريح يبلّغ المضيف
+    cancelJob() { if (destroyed || !phone.activeJob) return { ok: false, reason: 'no_job' }; const job = phone.activeJob; phone.activeJob = null; phone.nav = null; safe(() => onOffer?.({ ok: true, cancelled: true, accepted: false, offer: job })); safe(() => toast?.('لغيت الطلب ❌')); hud.resetConfirms?.(); hud.notifyChanged(); return { ok: true, cancelled: true, offer: job }; }, // غلطة قبول لا تفسد الوردية: إلغاء صريح يبلّغ المضيف
     setStamina(v){ return destroyed ? false : hud.setStamina?.(v); },
     get settings(){ return { ...playerSettings }; },
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false;

@@ -1807,3 +1807,84 @@ console.log(`touha ui tests round42 final: ${n}/${n} passed`);
   ui42d.destroy();
 }
 console.log(`touha ui tests round42 logic: ${n}/${n} passed`);
+
+// جولة 43: عيوب مراجعة عدائية + تجربة لاعب
+{
+  // كلاكس HUD: ضغط يبلّغ ويرن، رفع يسكّت (تعليق كان بيبلع كود hornPointers)
+  const doc43 = fakeDoc(), horn43 = [], act43 = [];
+  const audio43 = { muted: false, volume: 0.8, unlock() {}, setHorn(v) { horn43.push(v); return true; }, horn() {}, notify() {}, cash() {} };
+  const hud43 = createTouhaHud({ phone: createPhoneState({ wallet: 500, familyNeed: 100 }), doc: doc43, audio: audio43, onAction: a => act43.push(a) });
+  const touch43 = doc43.getElementById('touha-touch');
+  const hornBtn43 = touch43.children.find(b => b.dataset.action === 'horn');
+  for (const fn of hornBtn43.listeners.pointerdown ?? []) fn({ pointerId: 1, button: 0 });
+  ok(horn43.join() === 'true' && act43.join() === 'horn', 'r43 hud horn press rings and reports once');
+  for (const fn of hornBtn43.listeners.pointerup ?? []) fn({ pointerId: 1, button: 0 });
+  ok(horn43.join() === 'true,false', 'r43 hud horn release silences');
+  hud43.destroy();
+}
+{
+  // حارس دوسة مزدوجة: عرض جديد بنفس id بعد رفض لا يُرفض بالدوسة التانية
+  const doc43b = fakeDoc(), ev43b = [];
+  const ui43b = attachTouhaUi({ game: { money: 1000, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc43b, storage: false,
+    onOffer: r => { ev43b.push(r); if (r.offer?.id === 'X43' && !r.accepted && ev43b.length === 1) ui43b.offer({ id: 'X43', fare: 80, expiresIn: 30 }); } });
+  ui43b.offer({ id: 'X43', fare: 50, expiresIn: 30 });
+  const banner43b = doc43b.getElementById('touha-offer');
+  banner43b.children[1].children[1].click();
+  banner43b.children[1].children[1].click();
+  ok(ui43b.phone.offer?.id === 'X43' && ui43b.phone.offer.fare === 80, 'r43 double tap does not reject same-id unread offer');
+  ui43b.destroy();
+}
+{
+  // تأكيد إلغاء قديم لا يلغي طلبًا جديدًا بنفس id بدوسة واحدة + ledger فاسدة + بوز بوابة كاملة
+  const doc43c = fakeDoc();
+  const ui43c = attachTouhaUi({ game: { money: 1000, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc43c, storage: false });
+  ui43c.offer({ id: 'J43', fare: 60, expiresIn: 30 });
+  doc43c.getElementById('touha-offer').children[1].children[0].click();
+  const strip43 = doc43c.getElementById('touha-jobstrip');
+  strip43.children[1].click(); // تسليح تأكيد
+  ui43c.cancelJob();
+  ui43c.offer({ id: 'J43', fare: 70, expiresIn: 30 });
+  doc43c.getElementById('touha-offer').children[1].children[0].click();
+  strip43.children[1].click(); // دوسة واحدة: تسليح جديد لا إلغاء
+  ok(!!ui43c.phone.activeJob, 'r43 armed cancel confirm does not kill same-id new job in one tap');
+  ui43c.phone.ledger = [null, { label: 'أجرة', delta: 50 }, { delta: 9 }];
+  ui43c.phone.app = 'wallet'; ui43c.phone.open = true;
+  ok(ui43c.hud.render(true) === true, 'r43 corrupt ledger entries do not throw in wallet view');
+  ui43c.setPaused(true);
+  const unreadBefore = ui43c.phone.unread.messages = 3;
+  const apps43 = doc43c.body.children.flatMap(e => e.children ?? []).find(e => e.className === 'tp-apps');
+  apps43.children.find(b => b.dataset.app === 'messages').click();
+  ok(ui43c.phone.unread.messages === unreadBefore, 'r43 paused app switch does not clear unread');
+  ui43c.setPaused(false); ui43c.destroy();
+}
+{
+  // id طويل: عرضان يختلفان بعد 256 حرف لا يتصادمان
+  const doc43d = fakeDoc();
+  const ui43d = attachTouhaUi({ game: { money: 1000, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc43d, storage: false });
+  const long43 = 'x'.repeat(300);
+  ui43d.offer({ id: long43 + 'A', fare: 50, expiresIn: 30 });
+  const r43d = ui43d.offer({ id: long43 + 'B', fare: 60, expiresIn: 30 });
+  ok(r43d.ok && !r43d.duplicate, 'r43 long offer ids differing past 256 chars do not collide');
+  ui43d.destroy();
+}
+{
+  // reset الشريحة يصفّر البطل، وdestroy أثناء بوز يرجّع لمس المضيف، وأول onSettings partial=all
+  const doc43e = fakeDoc(); let firstPartial43 = null;
+  const slice43 = mountTouhaSlice({ doc: doc43e, storage: false, game: { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 },
+    onSettings: partial => { if (firstPartial43 === null) firstPartial43 = partial; } });
+  ok(firstPartial43 && firstPartial43.quality === slice43.settings.quality, 'r43 initial onSettings partial carries quality');
+  slice43.frame({ mode: 'foot', carry: 'bag' });
+  slice43.heroCtl.hero.stamina = 0.1;
+  slice43.reset();
+  ok(slice43.heroCtl.mode === 'drive' && slice43.heroCtl.carry === 'none' && slice43.heroCtl.hero.stamina === 1, 'r43 slice reset clears hero mode/carry/stamina');
+  slice43.destroy();
+  const doc43f = fakeDoc();
+  const { mountTouchControls: mtc43 } = await import('../src/ui/touha/touch-controls.mjs');
+  const hostTouch43 = mtc43({ doc: doc43f, onInput: () => {} });
+  const slice43f = mountTouhaSlice({ doc: doc43f, storage: false, touch: hostTouch43, game: { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 } });
+  slice43f.setPaused(true);
+  slice43f.destroy();
+  ok(hostTouch43.enabled === true, 'r43 destroy while paused restores adopted host touch enabled');
+  hostTouch43.destroy();
+}
+console.log(`touha ui tests round43: ${n}/${n} passed`);

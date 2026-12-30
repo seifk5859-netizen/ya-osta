@@ -268,7 +268,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       else if (!steering && !steerHintEl.hidden) steerHintEl.hidden = true;
     }
     for (const [kind, b] of Object.entries(btns)) {
-      const active = (HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0) || (kind === 'run' && state.runLatch);
+      let active = (HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0) || (kind === 'run' && state.runLatch);
+      if (kind === 'gas' && input.brake) active = false; // فرامل تغلب بنزين: لا زر منوّر وهو مغلوب
+      if (kind === 'left' || kind === 'right') active = (kind === 'left' ? input.steer < 0 : input.steer > 0); // التنوير يتبع إشارة steer لا صباع البداية، والحياد بلا تنوير
       const cls = `${b.dataset.small ? 'td-small' : ''}${active ? ' td-on' : ''}${kind === 'interact' && interactCtx === null ? ' td-idle' : ''}`.trim();
       const pressed = String(active); const view = btnView[kind];
       if (!view || view.cls !== cls) b.className = cls;
@@ -306,7 +308,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد
       if (state.steerDrag[pid] && startX.has(pid)) { const dx = (e.clientX ?? 0) - startX.get(pid);
         if (Math.abs(dx) > 24) completeSteerHint();
-        reduceTouchEvent(state, { type: 'steerDrag', pointerId: pid, dx, sens: touchSettings.steerSensitivity }); emit(); return; } // سحب توجيه لا يعدي على slide
+        const prevSteer = state.steerDrag[pid].value;
+        reduceTouchEvent(state, { type: 'steerDrag', pointerId: pid, dx, sens: touchSettings.steerSensitivity });
+        const nowSteer = state.steerDrag[pid]?.value ?? prevSteer;
+        if (prevSteer !== 0 && nowSteer === 0) buzz(6); // إحساس مركز: صفّرت العجل بلا ما تبص للشريط
+        else if (Math.abs(prevSteer) < 1 && Math.abs(nowSteer) >= 1) buzz(12); // لفة كاملة
+        emit(); return; } // سحب توجيه لا يعدي على slide
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
       const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
       const current = [...HOLD, ...EDGE].find(k => (state.held[k] ?? state.edge[k]).has(pid));
@@ -438,19 +445,19 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         if (btns.interact) { const cls = `${btns.interact.dataset.small ? 'td-small' : ''}${state.edge.interact.size ? ' td-on' : ''} td-idle`.trim();
           btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; } return true; }
       if (!ctx || typeof ctx !== 'object' || typeof ctx.label !== 'string' || !ctx.label.trim()) return false; // ctx فاسد لا يموّت الزر
-      const label = [...ctx.label.trim()].slice(0, 10).join(''); // قص بنقاط كود: إيموجي لا يتقطع، و10 تسع الزر الصغير
+      const fullLabel = ctx.label.trim(); const label = [...fullLabel].slice(0, 14).join(''); // قص عرض بنقاط كود، وaria بالاسم الكامل دايمًا
       const icon = typeof ctx.icon === 'string' && ctx.icon.trim() ? [...ctx.icon.trim()].slice(0, 2).join('') : '✋';
       if (interactCtx && interactCtx.label === label && interactCtx.icon === icon) return false;
       interactCtx = { label, icon };
       if (caps.interact) { caps.interact.textContent = label;
-        const n = [...label].length; caps.interact.style.fontSize = n <= 6 ? '10px' : n <= 9 ? '9px' : '8px'; } // «اشحن الموبايل» لا تتقص بنقط على زر 48px
+        const n = [...label].length; caps.interact.style.fontSize = n <= 6 ? '10px' : n <= 9 ? '9px' : n <= 12 ? '8px' : '7px'; } // «اشحن الموبايل» لا تتقص بنقط على زر 48px
       if (icons.interact) icons.interact.textContent = icon;
-      btns.interact?.setAttribute?.('aria-label', label); btns.interact?.setAttribute?.('aria-disabled', String(!enabled));
+      btns.interact?.setAttribute?.('aria-label', fullLabel); btns.interact?.setAttribute?.('aria-disabled', String(!enabled));
       if (btns.interact) { const cls = btns.interact.className.replace(/\btd-idle\b/g, '').trim();
         btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; }
       if (enabled) flash('interact', 'td-pulse'); // سياق جديد يلفت العين مرة واحدة: dedupe فوق يمنع نبض كل فريم
       return true; },
-    destroy() { if (destroyed) return; destroyed = true; for (const t of Object.values(flashTimers)) clearTimeout(t); for (const set of Object.values(extra)) set.clear(); endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); reduceTouchEvent(state, { type: 'reset' }); try { onInput?.(deriveDriveInput(state)); } catch {}
+    destroy() { if (destroyed) return; destroyed = true; for (const t of Object.values(flashTimers)) clearTimeout(t); endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); reduceTouchEvent(state, { type: 'reset' }); const zeroInput = deriveDriveInput(state); try { onInput?.(zeroInput); } catch {} for (const f of [...extra.onInput]) { try { f(zeroInput); } catch {} } for (const set of Object.values(extra)) set.clear(); // مشترك addCallbacks لا يفضل شايف بنزين ممسوك بعد التدمير
       globalThis.removeEventListener?.('pointerup', onPointerEnd);
       globalThis.removeEventListener?.('pointercancel', onPointerEnd);
       doc.removeEventListener?.('visibilitychange', onVis);
