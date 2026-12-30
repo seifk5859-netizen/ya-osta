@@ -5,12 +5,12 @@
 // كلاكسات مرور بعيدة، خطوات بسطح، باب بمزلاج، نقود معدنية، فرامل ومارش وفتيس.
 // كل عقدة إضافية كشف ميزة: متصفح/محاكاة بلا buffer/panner/shaper يرجع لمسار
 // المذبذب القديم بلا كسر عقد. يبدأ فقط بعد إيماءة. سقف أصوات موسيقية حسب الجودة (low:8/medium:12/high:20؛ LFO/ضجيج مساعد خارج العدّ).
-const clamp01 = v => { const n = Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0); return Math.min(1, Math.max(0, n)); }; // حجم محفوظ نصي لا يصمت
+const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== '' && +v === Infinity) ? 1 : v === -Infinity || (typeof v === 'string' && v.trim() !== '' && +v === -Infinity) ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0))); // r60: Infinity ممتلئ زي clamp01 الموبايل، لا حجم يصمت/أجواء تقف/كابينة تفتح
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
   let maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : (typeof opts?.maxVoices==='string' && opts.maxVoices.trim() !== '' && Number.isFinite(+opts.maxVoices) ? +opts.maxVoices : 12))));
   let ctx = null, master = null, outside = null, outsideGain = null, active = 0, muted = false, unlocked = false, generation = 0, lastEngine = -1;
-  let engine = null, engineWatch = null, lastEngineCall = 0;
+  let engine = null, engineWatch = null, lastEngineCall = 0, crankUntil = 0; // مارش شغال: نغمة الموتور تستنى اللقطة لا تزنّ فوق الكرنك
   let noiseBuf = null, ambience = null, ambienceLevel = 0, cabin = 0; // بفر مشترك + أجواء واحدة + حجب كابينة 0..1
   const transients = new Set(); // كل نغمة/دفقة قصيرة مسجلة: بوز/تدمير يوقفها لا ترن ورا القائمة
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
@@ -21,7 +21,7 @@ export function createAudioEngine(opts = {}) {
   function stopTransients() {
     let stopped = 0;
     for (const e of [...transients]) if (e.stop()) stopped += 1;
-    hornPulse = 0; hornPulseUntil = 0; lastAt.step = -9; if (stopped > 0) for (const k in lastAt) lastAt[k] = -9; // صوت اتقطع: ختم خنقه لا ياكل الضغطة الجاية // خطوة مجدولة اتلغت: ختمها المستقبلي لا يحبس خطوات بعد البوز // نبضة اتوقفت فعلًا: لا لاتش يمنع كلاكس ممسوك بعد فك البوز
+    hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; lastAt.step = -9; // مارش اتقطع ببوز/كتم/مكالمة: قفل الكرنك لا يؤخر موتور ما بعد الفك if (stopped > 0) for (const k in lastAt) lastAt[k] = -9; // صوت اتقطع: ختم خنقه لا ياكل الضغطة الجاية // خطوة مجدولة اتلغت: ختمها المستقبلي لا يحبس خطوات بعد البوز // نبضة اتوقفت فعلًا: لا لاتش يمنع كلاكس ممسوك بعد فك البوز
     if (hornWant && !hornNode && !hornCapped) setHorn(true); // سقف فضي بالإيقاف الصريح: كلاكس ممسوك/أجواء معلّقة يعيدان المحاولة لا صمت للأبد
     else if (ambienceLevel > 0.01 && !ambience && !hornNode) setAmbienceInner(ambienceLevel);
     return stopped;
@@ -47,7 +47,7 @@ export function createAudioEngine(opts = {}) {
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
+      ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
       { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (!unlocked) stopTransients(); else { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (pendingHorn) { const fresh = Date.now() - pendingHorn < 1500; pendingHorn = 0; if (fresh) api.horn(); } if (hornWant && !hornNode && !hornCapped) setHorn(true); } }); } catch {} } // مكالمة/انقطاع: unlocked يتبع السياق والكلاكس الممسوك يرجع
@@ -212,10 +212,14 @@ export function createAudioEngine(opts = {}) {
         src.start(); lfo.start(); ambience = made; active += 1; // لا زومبي: الحفظ بعد نجاح البدء بس
       }
       if (ambience.applied !== undefined && Math.abs(lv - ambience.applied) < 0.01) return true; // نداء كل فريم بنفس المستوى: لا 3 أحداث أتمتة/فريم
+      // متدرج: الكسب كل تطبيق، والفلتر/العمق فقط عند تغير محسوس منذ آخر
+      // تطبيق لهما (ثابت زمني 0.6ث يمتص الباقي) — منحدر مستوى كان 3 أحداث/فريم
+      const doF = ambience.appliedF === undefined || Math.abs(lv - ambience.appliedF) >= 0.05;
+      const doD = ambience.appliedD === undefined || Math.abs(lv - ambience.appliedD) >= 0.1;
       ambience.g.gain.setTargetAtTime(0.012 + lv * 0.045, ctx.currentTime, 0.6);
-      ambience.f.frequency.setTargetAtTime(280 + lv * 420, ctx.currentTime, 0.6);
-      ambience.depth.gain.setTargetAtTime(0.004 + lv * 0.01, ctx.currentTime, 0.6);
-      ambience.applied = lv; // ختم بعد نجاح الأتمتة: رمية لا تضيّع تغيير المستوى للأبد
+      if (doF) ambience.f.frequency.setTargetAtTime(280 + lv * 420, ctx.currentTime, 0.6);
+      if (doD) ambience.depth.gain.setTargetAtTime(0.004 + lv * 0.01, ctx.currentTime, 0.6);
+      ambience.applied = lv; if (doF) ambience.appliedF = lv; if (doD) ambience.appliedD = lv; // ختم بعد نجاح الأتمتة: رمية لا تضيّع تغيير المستوى للأبد
       return true;
     } catch {
       if (made && ambience === made) { ambience = null; active = Math.max(0, active - 1); }
@@ -265,26 +269,28 @@ export function createAudioEngine(opts = {}) {
   const api = {
     unlock: ensure,
     get maxVoices() { return maxVoices; },
-    setMaxVoices(v) { const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Math.floor(Number(v)) : NaN; if (!Number.isFinite(n)) return maxVoices; maxVoices = Math.min(32, Math.max(1, n)); if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); return maxVoices; }, // جودة تغيّر سقف الأصوات فعلًا
+    setMaxVoices(v) { const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Math.floor(Number(v)) : NaN; if (!Number.isFinite(n)) return maxVoices; maxVoices = Math.min(32, Math.max(1, n)); if (ambience && active + fading > maxVoices) stopAmbienceInner(true); /* r60: تصغير الجودة يطرد الأجواء فوق السقف الجديد، مستواها محفوظ وترجع عند فضاء */ if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); return maxVoices; }, // جودة تغيّر سقف الأصوات فعلًا
     // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
     setMuted(v) { muted = v === true || v === 'true'; try { if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); } catch {} if (muted) { pendingHorn = 0; stopHornInner(); stopTransients(); } else { if (ambienceLevel > 0.01 && level > 0) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // سقف 10ث لاتش: كتم وفك لا يهزموه والصوبع ما اترفعش، وكتم طويل لا يفعّل السقف فيقتل كلاكس ممسوك بعد فكه
     get volume() { return level; },
-    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); try { if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); } catch {} if (level<=0) { pendingHorn = 0; stopHornInner(); stopTransients(); stopEngine(); stopAmbienceInner(); } else { if (ambienceLevel > 0.01 && !muted) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // صفر يوقف القائم لا يحجز أصوات صامتة
+    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v)) && Math.abs(+v) !== Infinity) return level; level = clamp01(v); try { if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); } catch {} if (level<=0) { pendingHorn = 0; stopHornInner(); stopTransients(); stopEngine(); stopAmbienceInner(); } else { if (ambienceLevel > 0.01 && !muted) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // صفر يوقف القائم لا يحجز أصوات صامتة
     get activeVoices() { return ctx?.state === 'closed' ? 0 : active; }, // سياق مقفول من برّه: الحالة لا تكذب
     get unlocked() { return unlocked && ctx?.state === 'running'; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
     // والتردد/الفلتر/الكسب بيتنعموا بـsetTargetAtTime فلا تقطيع ولا تكديس عقد.
     setEngine(rpm01 = 0, load01 = 0, opts = {}) {
-      if (engine) lastEngineCall = Date.now(); // كتم مع نداء مستمر: العقدة تفضل عايشة صامتة، لا قتل watchdog
+      const nowMs = Date.now(); // ساعة حائط واحدة للنداء كله: كانت حتى 5 قراءات/فريم
+      if (engine) lastEngineCall = nowMs; // كتم مع نداء مستمر: العقدة تفضل عايشة صامتة، لا قتل watchdog
       if (muted || level <= 0 || !unlocked || !ctx || ctx.state !== 'running') return false; // حجم صفر لا يحجز صوتًا صامتًا يحجب الكلاكس
+      if (!engine && ctx.currentTime < crankUntil) { lastEngineCall = nowMs; return false; } // r60: كرنك المارش لسه شغال، الموتور يلقط بعده لا فوقه (المضيف ينادي كل فريم)
       const rpm = clamp01(rpm01), load = clamp01(load01), t = ctx.currentTime;
       const gearRaw = (opts && typeof opts === 'object' && (typeof opts.gear === 'number' || (typeof opts.gear === 'string' && opts.gear.trim() !== ''))) ? Number(opts.gear) : NaN; // null/''/true لا تصبح مور/غيار1
       const gear = Number.isFinite(gearRaw) ? Math.min(5, Math.max(-1, Math.trunc(gearRaw))) : null; // -1 ريفرس، 0 مور، 1..5
       // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
-      lastEngineCall = Date.now(); // النداء نفسه دليل حياة: ثبات rpm لا يقتل الموتور
+      lastEngineCall = nowMs; // النداء نفسه دليل حياة: ثبات rpm لا يقتل الموتور
       if (engine && Math.abs(rpm - engine.rpm) < 0.012 && Math.abs(load - engine.load) < 0.012 && gear === (engine.gear ?? null)) return true;
-      if (engine && gear === (engine.gear ?? null) && Date.now() - (engine.autoAt ?? 0) < 50) return true; // لا تخزين قيمة غير مطبقة: عتبة الثبات كانت تبتلع آخر دعسة مستقرة للأبد // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
+      if (engine && gear === (engine.gear ?? null) && nowMs - (engine.autoAt ?? 0) < 50) return true; // لا تخزين قيمة غير مطبقة: عتبة الثبات كانت تبتلع آخر دعسة مستقرة للأبد // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
       let made = null;
       try {
         if (!engine) {
@@ -329,7 +335,7 @@ export function createAudioEngine(opts = {}) {
           engine.depth?.gain.setTargetAtTime(0.008 + load * (gear === 0 ? 0.012 : 0.02) + (1 - rpm) * 0.008, t, 0.08); } catch {}
         try { engine.noiseFilter?.frequency.setTargetAtTime((300 + rpm * 900 + load * 500 + (gear === -1 ? 650 : 0)) * (1 - cabin * 0.4), t, 0.08); // ريفرس: صفارة تروس فوق العادم
           engine.noiseGain?.gain.setTargetAtTime((0.006 + load * (gear === 0 ? 0.01 : 0.02) + rpm * 0.012 + (gear === -1 ? 0.008 : 0)) * (1 - cabin * 0.55), t, 0.09); } catch {}
-        engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.autoAt = Date.now(); lastEngineCall = Date.now();
+        engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {
           // المضيف وقف النداء (بوز/تبويب مخفي/نزول من العربية): الموتور يسكت بدل الزنّ للأبد
           engineWatch = setInterval(() => { if (engine && Date.now() - lastEngineCall > 1500) stopEngine(); }, 250);
@@ -354,7 +360,7 @@ export function createAudioEngine(opts = {}) {
         outsideGain?.gain.setTargetAtTime(1 - cabin * 0.55, ctx.currentTime, 0.25); } catch {} }
       return cabin; }, // جوه العربية: الشارع مكتوم والموتور أعمق، بره يرجع مفتوح
     get engineOn() { return !!engine && ctx?.state !== 'closed'; },
-    close() { ambienceLevel = 0; outsideGain = null; unlocked = false; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; generation += 1; engine = null; hornNode = null; noiseBuf = null; ambience = null; cabin = 0; transients.clear(); transients.clear(); hornCapped = false; hornWant = false; pendingHorn = 0; if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } lastEngine = -1;
+    close() { ambienceLevel = 0; outsideGain = null; unlocked = false; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; generation += 1; engine = null; hornNode = null; noiseBuf = null; ambience = null; cabin = 0; transients.clear(); transients.clear(); hornCapped = false; hornWant = false; pendingHorn = 0; if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } lastEngine = -1;
       if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       try { outside?.disconnect?.(); outsideGain?.disconnect?.(); master?.disconnect?.(); } catch {}
       try { ctx?.close?.()?.catch?.(() => {}); } catch {}
@@ -429,6 +435,7 @@ export function createAudioEngine(opts = {}) {
           || tone({ freq: 3200, freqEnd: 2400, type: 'sine', dur: 0.4, gain: 0.04, priority: true });
       } else if (name === 'starter') { // مارش: نبضات كرنك ثم يلقط
         ok = tone({ freq: 95, freqEnd: 70, type: 'sawtooth', dur: 0.55, gain: 0.1, sustain: true, priority: true });
+        if (ok) crankUntil = (ctx?.currentTime ?? 0) + 0.55; // تسلسل: كرنك ثم لقطة ثم نغمة موتور
         burst({ dur: 0.55, gain: 0.05, type: 'bandpass', freq: 600, q: 1.2, sustain: true });
         tone({ freq: 140, freqEnd: 210, type: 'sawtooth', dur: 0.25, gain: 0.08, delay: 0.55 });
       } else if (name === 'gear') { // نقلة فتيس: خبطة ميكانيكية قصيرة

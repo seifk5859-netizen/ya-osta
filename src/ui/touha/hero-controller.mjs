@@ -14,50 +14,69 @@ import { batteryDead } from './phone-state.mjs';
 
 const CARRY = ['none', 'bag', 'tray']; // اللي يتشال على الرجلين؛ phone/steering/gear حالات لا حمل
 const safe = fn => { try { return fn?.(); } catch { return undefined; } };
+const numStr = v => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); // dataset نصي زي باقي العقود
+const hostBool = v => v === 'false' || v === '0' ? false : !!v; // 1/'true' فتح، 'false'/'0'/0 قفل — زي setPaused عند المضيف
 
 export function createHeroController(opts = {}) {
-  const { touch = null } = (opts && typeof opts === 'object') ? opts : {};
-  let audio = (opts && typeof opts === 'object') ? (opts.audio ?? null) : null;
-  let hero = (opts?.hero && typeof opts.hero === 'object') ? opts.hero : createHeroState();
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const get = k => { try { return o[k]; } catch { return undefined; } }; // getter رامٍ في opts لا يوقع المنشئ
+  const touch = get('touch') ?? null;
+  let audio = get('audio') ?? null;
+  const heroIn = get('hero');
+  let hero = (heroIn && typeof heroIn === 'object') ? heroIn : createHeroState();
   { const fields = [...Object.keys(createHeroState()), '_hitLatch'];
     const readonly = !Object.isExtensible(hero) || fields.some(k => { const d = Object.getOwnPropertyDescriptor(hero, k);
       return d && (('writable' in d && !d.writable) || ('set' in d && !d.set)); });
-    if (readonly) hero = { ...createHeroState(), ...hero }; } // sealed/readonly جزئيًا: نسخة قابلة للكتابة، لا كذب مسكة ولا رمي في أول خطوة
-  const animator = createGripAnimator('none');
-  let mode = touch?.mode === 'foot' ? 'foot' : 'drive'; const origTouchMode = mode; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف، والتدمير يرجع له
+    if (readonly) { const base = createHeroState(); hero = { ...base };
+      for (const k of Object.keys(heroIn)) { try { hero[k] = heroIn[k]; } catch {} } } } // sealed/getter رامٍ: نسخة قابلة للكتابة بقيم آمنة لكل حقل
+  const animator = createGripAnimator('none'); // اليمين (فتيس/موبايل/حمل/باب)؛ pose التوافقية هي وضعيتها
+  const animatorLeft = createGripAnimator('none'); // الشمال تبقى على الطارة أثناء الفتيس/الموبايل بدل ما تلبس وضعية اليمين
+  let mode = safe(() => touch?.mode) === 'foot' ? 'foot' : 'drive'; const origTouchMode = mode; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف، والتدمير يرجع له
   let carry = 'none';
   let phoneOpen = false;
-  let hostEnabled = touch && typeof touch.enabled === 'boolean' ? touch.enabled : true; const origTouchEnabled = hostEnabled; // تدمير أثناء بوز يرجّع لمس المضيف لحالته الأصلية لا معطّلًا للأبد // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
+  const touchEnabled0 = safe(() => touch?.enabled);
+  let hostEnabled = typeof touchEnabled0 === 'boolean' ? touchEnabled0 : true; const origTouchEnabled = hostEnabled; // تدمير أثناء بوز يرجّع لمس المضيف لحالته الأصلية لا معطّلًا للأبد // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
   let gearLeft = 0;         // مسكة فتيس مؤقتة أثناء النقلة ثم دركسيون
+  let doorLeft = 0;         // مسكة مقبض باب مؤقتة على الرجلين ثم ترجع اليد فاضية
   let destroyed = false;
   const inputScratch = { x: 0, z: 0, run: false }; // إدخال مُعاد استعماله: لا كائن جديد كل فريم
   const fin0 = v => Number.isFinite(v) ? v : 0;
-  const poseFields = () => ({ lean: fin0(hero.lean), turnLean: fin0(hero.turnLean), turnRate: fin0(hero.turnRate),
-    gaitPhase: fin0(hero.gaitPhase), cadence: fin0(hero.cadence), stepCount: fin0(hero.stepCount),
-    stepInterval: fin0(hero.cadence) > 0.2 ? 1 / hero.cadence : 0 }); // NaN لا يعدي في pose القيادة
+  const fillPose = r => { r.lean = fin0(hero.lean); r.turnLean = fin0(hero.turnLean); r.turnRate = fin0(hero.turnRate);
+    r.gaitPhase = fin0(hero.gaitPhase); r.cadence = fin0(hero.cadence); r.stepCount = fin0(hero.stepCount);
+    r.stepInterval = fin0(hero.cadence) > 0.2 ? 1 / hero.cadence : 0; return r; }; // NaN لا يعدي في pose القيادة؛ بلا كائن+spread كل فريم
+  const tiScratch = { x: 0, z: 0, run: false }; // إدخال لمس خدش إن قبله touch (المتبنّى قد يرجع كائنه)
 
   const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : gearLeft > 0 ? 'gear' : 'steering') // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
-    : (phoneOpen ? 'phone' : carry);
+    : (phoneOpen ? 'phone' : doorLeft > 0 ? 'door' : carry);
+  // زوج اليدين: الشمال على الطارة في الفتيس/موبايل القيادة، وفاضية في
+  // حمل/باب/موبايل المشي؛ وضعية واحدة للاثنين كانت تثني رسغ الشمال
+  // 14° عن الطارة أثناء كل نقلة وتقبضها قبضة موبايل وهي سايقة.
+  const gripPair = () => { const g = gripNow();
+    return { left: mode === 'drive' ? 'steering' : 'none', right: g }; };
+  const posePair = () => ({ left: animatorLeft.pose(), right: animator.pose() });
   const apply = () => { // نقطة واحدة للحقيقة: حركة وأصابع ولمس يتفقوا دايمًا
     const g = gripNow();
-    setGrip(hero, g);
+    setGrip(hero, g === 'door' ? carry : g); // حركة: باب مسكة يد لا قاعدة مشي (movement لا يعرفها)، الحمل يفضل none
     animator.setGrip(g);
-    if (touch) { safe(() => touch.setMode?.(mode)); safe(() => touch.setEnabled?.(hostEnabled && !destroyed && (mode === 'foot' || !phoneOpen))); }
+    animatorLeft.setGrip(mode === 'drive' ? 'steering' : 'none');
+    if (touch) { try { touch.setMode?.(mode); } catch {}
+      try { touch.setEnabled?.(hostEnabled && !destroyed && (mode === 'foot' || !phoneOpen)); } catch {} }
     return g;
   };
   apply();
   function syncPhoneInner(phone) { // كل فريم من touha.phone: موت بطارية/غلق خارجي يُلقط بلا انتظار callback
     if (destroyed || !phone || typeof phone !== 'object') return false;
-    const open = (phone.open === true || phone.open === 'true') && !batteryDead(phone); // open:'false' النصية كانت تفتح // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
+    const open = hostBool(safe(() => phone.open)) && !batteryDead(phone); // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
-    if (open) gearLeft = 0; // نقلة اتقطعت بالموبايل لا ترجع من الموت بعد قفله
+    if (open) { gearLeft = 0; doorLeft = 0; } // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله
     apply();
     return true;
   }
 
   return {
-    hero, animator,
+    hero, animator, animatorLeft, animatorRight: animator,
+    get poses() { return posePair(); },
     get mode() { return mode; },
     get carry() { return carry; },
     get phoneOpen() { return phoneOpen; },
@@ -69,12 +88,12 @@ export function createHeroController(opts = {}) {
       if (next === 'drive' && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
       mode = next; hero._hitLatch = false; // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
-      if (mode === 'foot') gearLeft = 0;
+      if (mode === 'foot') gearLeft = 0; else doorLeft = 0; // ركوب ينهي مسكة الباب، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },
     setHostEnabled(v) { // قائمة/إيقاف عند المضيف: قفل الموبايل لا يفتح لمسًا مقفولًا من المضيف
       if (destroyed) return { ok: false, reason: 'destroyed' };
-      hostEnabled = v === true || v === 'true';
+      hostEnabled = hostBool(v); // setHostEnabled(1) تفعيل لا تعطيل صامت
       apply();
       return { ok: true, hostEnabled };
     },
@@ -82,7 +101,15 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode !== 'drive') return { ok: false, reason: 'not_driving' };
       if (phoneOpen) return { ok: false, reason: 'phone_open' }; // إيد على الموبايل: لا نقلة تظهر متأخرة بعد قفله
-      gearLeft = Number.isFinite(seconds) ? Math.min(2, Math.max(0.1, seconds)) : 0.7;
+      const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7;
+      return { ok: true, grip: apply() };
+    },
+    doorPull(seconds = 0.8) { // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      if (mode !== 'foot') return { ok: false, reason: 'not_on_foot' };
+      if (phoneOpen) return { ok: false, reason: 'phone_open' };
+      if (carry !== 'none') return { ok: false, reason: 'hands_full' }; // شنطة/صينية في نفس اليد: لا باب فوقها
+      const sec = numStr(seconds); doorLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.2, sec)) : 0.8;
       return { ok: true, grip: apply() };
     },
     setAudio(next) { if (destroyed) return { ok: false, reason: 'destroyed' }; audio = next ?? null; return { ok: true }; }, // صوت wire بعد إنشائه، بلا مرجع قبل وجوده
@@ -90,32 +117,36 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (!CARRY.includes(next)) return { ok: false, reason: 'unknown_carry' };
       if (mode === 'drive' && next !== 'none') return { ok: false, reason: 'driving' }; // لا شنطة تظهر في الإيد بعد النزول متجاوزة hands_full
-      carry = next;
+      carry = next; if (next !== 'none') doorLeft = 0; // حمل جديد يلغي مسكة باب جارية في نفس اليد
       return { ok: true, carry, grip: apply() };
     },
     phoneToggled(open) { // من onToggle في wire: فتح يعطل اللمس ويبدل المسكة فورًا
       if (destroyed) return { ok: false, reason: 'destroyed' };
-      phoneOpen = open === true || open === 'true';
-      if (phoneOpen) gearLeft = 0;
+      phoneOpen = hostBool(open); // phoneToggled(1) فتح لا قفل يحرّر اللمس والموبايل مفتوح
+      if (phoneOpen) { gearLeft = 0; doorLeft = 0; }
       return { ok: true, phoneOpen, grip: apply() };
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
-      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; hostEnabled = true; // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
+      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; doorLeft = 0; hostEnabled = true; // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
       hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.heading = 0;
       hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false; // طور مشية اللعبة الجديدة على نفس القدم
       hero.moving = false; hero.stamina = 1; hero.exhausted = false;
       return { ok: true, mode, carry, grip: apply() }; }, // لعبة جديدة: لا وضع/حمل/تعب/موضع موروث يرفض الركوب hands_full
     syncPhone: syncPhoneInner,
-    step(dt, frame = {}) {
+    step(dtIn, frame = {}) {
+      const dt = dtIn === Infinity ? Infinity : numStr(dtIn); // dt نصي من dataset يمشّي البطل لا يجمّده
       const f = (frame && typeof frame === 'object') ? frame : {};
-      if (destroyed) return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
-        grip: gripNow(), mode, pose: animator.pose(), hands: null, ...poseFields() }; // تدمير نهائي: لا apply يعيد تعطيل اللمس
+      if (destroyed) return fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
+        grip: gripNow(), mode, pose: animator.pose(), poses: posePair(), hands: null }); // تدمير نهائي: لا apply يعيد تعطيل اللمس
       if (f.phone) syncPhoneInner(f.phone); // بلا this: فكّ step من الكائن لا يوقع اللعبة // مزامنة موبايل حتى أثناء إيقاف المضيف: قفله لا يسيب لمسًا معطّلًا بعد الرجوع
-      if (!hostEnabled) return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
-        grip: gripNow(), mode, pose: animator.pose(), hands: null, ...poseFields() }; // قائمة/إيقاف المضيف تجمّد الحركة والمسكة، لا اللمس بس
+      if (!hostEnabled) return fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
+        grip: gripNow(), mode, pose: animator.pose(), poses: posePair(), hands: null }); // قائمة/إيقاف المضيف تجمّد الحركة والمسكة، لا اللمس بس
       if (gearLeft > 0) { gearLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // Infinity سقف لا تجميد فتيس // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
         if (gearLeft <= 0) { gearLeft = 0; apply(); } } // رجوع اليد للدركسيون بعد النقلة
+      if (doorLeft > 0) { doorLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0));
+        if (doorLeft <= 0) { doorLeft = 0; apply(); } } // فك مقبض الباب بعد الفتح
       const pose = animator.update(dt);
+      const poseL = animatorLeft.update(dt);
       if (mode === 'drive') { const dStep = dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0));
         hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * dStep)); if (hero.stamina >= 0.25) hero.exhausted = false; // قاعد سايق: التعب يرجع، وInfinity بسقف 0.5ث زي باقي المسارات
         // قاعد: ميلان/إيقاع المشية ينحسران لصفر بدل تجميد آخر وضعية مشي
@@ -125,35 +156,47 @@ export function createHeroController(opts = {}) {
         hero.turnRate = 0; hero.ax = 0; hero.az = 0; hero.vx = 0; hero.vz = 0; hero.moving = false; // مسكة موبايل في العربية canWalk: سرعة جري قديمة كانت تنزلق بعد النزول 1.49م
         // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
         const g = gripNow(), wh = f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null;
-        return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
-                 grip: g, mode, pose: pose.pose, ...poseFields(),
-                 hands: !wh || g === 'phone' ? null : g === 'gear' ? { ...wh, right: null } : wh }; } // موبايل/فتيس: لا إيدين على الطارة معًا
+        const r = fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
+                 grip: g, mode, pose: pose.pose, poses: { left: poseL.pose, right: pose.pose } });
+        r.hands = !wh ? null : g === 'steering' ? wh : { ...wh, right: null }; return r; } // فتيس/موبايل: شمال على الطارة ويمين مشغولة، لا اختفاء اليدين
       // على الرجلين: اللمس يفضل مفعّلًا والموبايل مفتوح (يمشي بمسكة موبايل ×0.72، جولة 22)؛ التعطيل للقيادة بس
-      const yaw = Number.isFinite(f.cameraYaw) ? f.cameraYaw : heroYawFromHeading(f.gameHeading); const ti = touch?.heroInput ? safe(() => touch.heroInput(yaw)) : null; // gameHeading عربية يتحول، لا مشي للخلف
-      const kbRaw = f.keyboard;
-      const kb = kbRaw && Number.isFinite(kbRaw.x) && Number.isFinite(kbRaw.z) ? { x: kbRaw.x, z: kbRaw.z, run: kbRaw.run === true || kbRaw.run === 'true' } : null; // إدخال نصي لا يحجب اللمس
-      const tiMag = ti ? Math.hypot(ti.x ?? 0, ti.z ?? 0) : 0, kbMag = kb ? Math.hypot(kb.x, kb.z) : 0;
-      const src = tiMag > 0.12 && tiMag >= kbMag ? ti : kbMag > 0.05 ? kb : (tiMag > 0.12 ? ti : (ti ?? kb)); // لمس خفيف لا يحجب كيبورد أقوى
-      inputScratch.x = src?.x ?? 0; inputScratch.z = src?.z ?? 0;
-      inputScratch.run = src === ti ? (ti?.run === true || ti?.run === 'true') : !!kb?.run; // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
+      let camYawIn; try { camYawIn = f.cameraYaw; } catch {}
+      const camYaw = numStr(camYawIn);
+      let headingIn; if (!Number.isFinite(camYaw)) { try { headingIn = f.gameHeading; } catch {} }
+      const yaw = Number.isFinite(camYaw) ? camYaw : heroYawFromHeading(numStr(headingIn)); // gameHeading عربية يتحول، لا مشي للخلف
+      let ti = null; if (touch?.heroInput) { try { ti = touch.heroInput(yaw, tiScratch); } catch {} }
+      let kbRaw; try { kbRaw = f.keyboard; } catch {}
+      let kbXIn, kbZIn, kbRunIn;
+      if (kbRaw) { try { kbXIn = kbRaw.x; } catch {} try { kbZIn = kbRaw.z; } catch {} try { kbRunIn = kbRaw.run; } catch {} }
+      const kbX = kbRaw ? numStr(kbXIn) : NaN, kbZ = kbRaw ? numStr(kbZIn) : NaN;
+      const kbOk = !!(kbRaw && Number.isFinite(kbX) && Number.isFinite(kbZ)); // إدخال نصي رقمي يمشي، وفاسد لا يحجب اللمس
+      const kbRun = kbOk ? hostBool(kbRunIn) : false;
+      const tiMag = ti ? Math.min(1, Math.hypot(ti.x ?? 0, ti.z ?? 0)) : 0, kbMag = kbOk ? Math.min(1, Math.hypot(kbX, kbZ)) : 0; // قطري كيبورد 1.414 لا يغلب لمسًا كاملًا 1.0 بمجرد القطر
+      const useTi = tiMag > 0.12 && tiMag >= kbMag ? true : kbMag > 0.05 ? false : (tiMag > 0.12 ? true : ti != null); // لمس خفيف لا يحجب كيبورد أقوى
+      inputScratch.x = useTi ? (ti?.x ?? 0) : kbOk ? kbX : 0;
+      inputScratch.z = useTi ? (ti?.z ?? 0) : kbOk ? kbZ : 0;
+      inputScratch.run = useTi ? hostBool(ti?.run) : kbRun; // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
       const r = stepHero(hero, inputScratch, dt, f.colliders ?? [], f.dynamicColliders ?? []);
-      hero._hitLatch = !!r.hit; if (r.hit && !wasHit) { safe(() => audio?.sfx?.('click')); safe(() => touch?.buzz?.(18)); }
-      if (hero.exhausted) safe(() => touch?.clearRunLatch?.());
+      hero._hitLatch = !!r.hit;
+      if (r.hit && !wasHit) { try { audio?.sfx?.('click'); } catch {} try { touch?.buzz?.(18); } catch {} }
+      if (hero.exhausted) { try { touch?.clearRunLatch?.(); } catch {} }
       const interval = r.stepInterval > 0 ? r.stepInterval : (r.speed > 1.4 ? 0.3 : 0.51);
       for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)
-        safe(() => audio?.step?.(r.speed, i * interval, f.surface)); // فاصل إيقاع فعلي + سطح من المضيف
-      return { ...r, mode, pose: pose.pose, hands: null };
+        try { audio?.step?.(r.speed, i * interval, f.surface); } catch {} // فاصل إيقاع فعلي + سطح من المضيف
+      return { ...r, grip: gripNow(), mode, pose: pose.pose, poses: { left: poseL.pose, right: pose.pose }, hands: null }; // gripNow لا hero.grip: مسكة باب ظاهرة رغم إن حركة المشي على none
     },
     destroy() { // اللمس يرجع لمضيفه مفعّلًا: لا تحكم ميت بعد التدمير
       if (destroyed) return;
       destroyed = true;
       phoneOpen = false;
       gearLeft = 0;
+      doorLeft = 0;
       try { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.turnRate = 0; hero.cadence = 0;
       hero.lean = 0; hero.turnLean = 0; hero.moving = false; } catch {} // بطل مجمّد لا يمنع استرجاع اللمس // بطل مجمّد لا يمنع استرجاع اللمس
       setGrip(hero, mode === 'drive' ? 'steering' : carry);
       animator.setGrip(hero.grip, 0); // وضعية نهائية لا أصابع مجمدة في نص انتقال
+      animatorLeft.setGrip(mode === 'drive' ? 'steering' : 'none', 0);
       if (touch) { safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } // بوابة مضيف قائمة لا تُفتح بالتدمير؛ mount يرجّع لمسًا متبنّى لأصله بعده // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
     },
   };

@@ -929,7 +929,7 @@ console.log(`touha touch tests round56: ${n}/${n} passed`);
   const fs57t = await import('node:fs');
   const src57 = fs57t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
   ok(src57.includes("e.pointerType !== 'touch' && e.buttons === 0"), 'r57 mouse look requires pressed button');
-  ok(src57.includes('(100vw - 56px') && src57.includes('(100vw - 272px'), 'r58 enlarged buttons keep 48px floor on narrow screens');
+  ok(src57.includes('(100vw - 48px') && src57.includes('(100vw - 266px'), 'r60 enlarged buttons capped on true cluster width (r58 /4 formula overflowed)');
   ok(src57.includes('createdStyle?.remove') && src57.includes("removeProperty?.('--td-scale')"),
     'r57 destroy removes own style and scale');
   ok(src57.includes('hideSteerHint(); // مؤقت لا يحترق'), 'r57 steer hint timer pauses while hidden');
@@ -967,3 +967,57 @@ console.log(`touha touch tests round58: ${n}/${n} passed`);
     'r59 pressed pedal captions pass contrast');
 }
 console.log(`touha touch tests round59: ${n}/${n} passed`);
+
+// جولة 60: فيض عنقودي اللمس عند التكبير/المقاسات الضيقة — سقف على العرض الحقيقي
+{
+  const css60 = TOUCH_CONTROLS_CSS;
+  ok(css60.includes('#touha-drive button{flex:none;min-width:0}'), 'r60 buttons never flex-squash into ovals');
+  ok(css60.includes('*52/248') && css60.includes('*48/248') && css60.includes('*56/256') && css60.includes('*64/296'),
+    'r60 caps proportional to 2 large + 3 small buttons, not /4');
+  ok(css60.includes('(100vw - 318px') && css60.includes('(100vw - 62px'), 'r60 wide/portrait caps include padding+gaps+8px middle gap');
+  ok(!css60.includes('(100vw - 56px') && !css60.includes('(100vw - 272px'), 'r60 old /4 caps gone');
+  // حساب مرآة لمعادلات CSS: المجموع = 2L+3S+حشو+فجوات لا يتجاوز العرض أبدًا
+  const layout60 = (W, H, s, safe = 0) => {
+    let L, S, pad, gaps;
+    if (W <= 400 && H <= 420) { L = S = Math.min(48 * s, (W - 48 - safe) / 5); pad = 16 + safe; gaps = 24; }
+    else if (W <= 400) { L = Math.min(52 * s, (W - 48 - safe) * 52 / 248); S = Math.min(48 * s, (W - 48 - safe) * 48 / 248); pad = 16 + safe; gaps = 24; }
+    else if (W <= 640 && H <= 420) { L = S = Math.min(48 * s, (W - 266 - safe) / 5); pad = 228 + safe; gaps = 30; }
+    else if (W <= 640) { L = Math.min(56 * s, (W - 62 - safe) * 56 / 256); S = Math.min(48 * s, (W - 62 - safe) * 48 / 256); pad = 24 + safe; gaps = 30; }
+    else if (H <= 420) { L = S = Math.min(48 * s, (W - 318 - safe) / 5); pad = 280 + safe; gaps = 30; }
+    else { L = Math.min(64 * s, (W - 318 - safe) * 64 / 296); S = Math.min(56 * s, (W - 318 - safe) * 56 / 296); pad = 280 + safe; gaps = 30; }
+    return { L, S, total: 2 * L + 3 * S + pad + gaps };
+  };
+  let over60 = 0;
+  for (const W of [240, 280, 320, 360, 390, 400, 401, 480, 568, 640, 641, 700, 768, 844, 1024])
+    for (const H of [320, 390, 420, 421, 640, 900])
+      for (const s of [1, 1.15, 1.3])
+        for (const safe of [0, 40, 94])
+          if (layout60(W, H, s, safe).total > W - 8 + 1e-9) over60++;
+  ok(over60 === 0, 'r60 layout sweep 810 combos: clusters fit with >=8px middle gap');
+  const r360 = layout60(360, 640, 1.3);
+  ok(r360.total <= 352 && r360.L > 64 && r360.S > 60, `r60 360 enlarged fits with 8px gap, still enlarged (L=${r360.L.toFixed(1)} S=${r360.S.toFixed(1)})`);
+  const r641 = layout60(641, 900, 1.3);
+  ok(r641.total <= 633 && r641.L > 64, 'r60 641 portrait enlarged fits (was 694.8 overflow 53.8)');
+  const r480 = layout60(480, 320, 1);
+  ok(r480.total <= 472 && Math.abs(r480.L - 42.8) < 0.01, 'r60 480 landscape fits at declared 42.8px (was 498 overflow, clusters overlapped)');
+  const r844 = layout60(844, 390, 1.3, 94);
+  ok(Math.abs(r844.L - 62.4) < 1e-9 && Math.abs(r844.total - 716) < 1e-9, 'r60 844 landscape notch enlarged uncapped, unchanged');
+  const r360s1 = layout60(360, 640, 1);
+  ok(r360s1.L === 52 && r360s1.S === 48 && r360s1.total === 288, 'r60 360 default scale unchanged');
+}
+console.log(`touha touch tests round60: ${n}/${n} passed`);
+
+// جولة 60 (مراجعة لاعب): كابشن التفاعل لا يقص السعر كذبًا
+{
+  const { interactCaption } = await import('../src/ui/touha/touch-controls.mjs');
+  ok(interactCaption('فوّل 10.0ل بـ180ج').endsWith('بـ180ج'),
+    'r60p fuel caption keeps full price, not بـ1');
+  ok(interactCaption('كشري بالدقة بـ45ج').endsWith('بـ45ج'),
+    'r60p shop caption keeps price instead of deleting it');
+  ok([...interactCaption('طبق كشري كبير بـ60ج')].length <= 14,
+    'r60p caption still fits button budget');
+  ok(interactCaption('سدد دين البنزين الأول').endsWith('…'),
+    'r60p priceless truncation is announced');
+  ok(interactCaption('انزل') === 'انزل', 'r60p short caption untouched');
+}
+console.log(`touha touch tests round60-player: ${n}/${n} passed`);

@@ -603,7 +603,7 @@ console.log(`touha ui tests round14: ${n}/${n} passed`);
 
 // جولة 15: مسكات أصابع + IK ذراع
 const { GRIP_POSES, blendGrip, solveArmIK, ARM } = await import('../src/ui/touha/grips.mjs');
-ok(Object.keys(GRIP_POSES).length === 6 && GRIP_POSES.bag.middle === 1 && GRIP_POSES.tray.spread > GRIP_POSES.steering.spread, 'grip poses: bag fist, tray spread');
+ok(Object.keys(GRIP_POSES).length === 7 && GRIP_POSES.door.index > GRIP_POSES.phone.index && GRIP_POSES.bag.middle === 1 && GRIP_POSES.tray.spread > GRIP_POSES.steering.spread, 'grip poses: bag fist, tray spread');
 const bg15 = blendGrip('none', 'phone', 0.5);
 ok(bg15.index > GRIP_POSES.none.index && bg15.index < GRIP_POSES.phone.index, 'grip blend midpoint');
 ok(blendGrip('nope', 'also-nope', 99).index === GRIP_POSES.none.index, 'unknown grips fall back, t clamped');
@@ -663,7 +663,7 @@ const sh16b = steeringHands({ x: 0, y: 0 }, Math.PI);
 ok(sh16b.needsRegrip && sh16b.left.x > 0 && sh16b.right.x < 0, 'half-turn flags hand-over-hand regrip');
 ok(steeringHands(null, NaN, 99).radius === 0.30, 'steering radius clamped, corrupt input safe');
 const fa16 = fingerAngles(GRIP_POSES.bag);
-ok(fa16.middle.mcp === 1.48 && fa16.middle.pip === 1.75 && fa16.thumb.dip === 0, 'finger angles at anatomical limits for fist');
+ok(fa16.middle.mcp === 1.48 && fa16.middle.pip === 1.75 && fa16.thumb.dip > 0.7, 'r60 thumb IP joint flexes, not straight in every grip');
 ok(fingerAngles({ index: NaN, wrist: 99 }).index.mcp === 0 && fingerAngles({ wrist: 99 }).wrist === 0.8, 'finger angles sanitize corrupt pose');
 console.log(`touha ui tests round16: ${n}/${n} passed`);
 
@@ -747,7 +747,8 @@ ok(c19.phoneOpen === false && c19.grip === 'bag' && t19.enabled === true, 'batte
 ok(!c19.setMode('drive').ok && c19.mode === 'foot', 'hands full: cannot drive holding bag');
 c19.setCarry('none'); c19.setMode('drive'); c19.phoneToggled(true);
 ok(c19.grip === 'phone' && t19.enabled === false, 'phone in car: phone grip, touch disabled');
-ok(c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands === null, 'phone grip: no hands on wheel');
+{ const h19 = c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands;
+  ok(h19.left && h19.right === null, 'r60 phone grip: left hand stays on wheel, right on phone'); }
 c19.phoneToggled(false);
 const hands19 = c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands;
 ok(hands19 && hands19.left.x < 0 && hands19.right.x > 0, 'driving step returns 9-and-3 hands');
@@ -2977,7 +2978,7 @@ console.log(`touha ui tests round56: ${n}/${n} passed`);
   const fs57 = await import('node:fs');
   const idx57 = fs57.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx57.includes('saveRev') && idx57.includes('markSaveStale') && idx57.includes('restoredTrip') &&
-     idx57.includes('applyRestoredTrip()') && idx57.includes('heroMode: heroMode'),
+     idx57.includes('applyRestoredTrip()') && idx57.includes('heroMode: preStartFoot || heroMode'),
      'r57 rev-guarded save + trip/pos/hero restore');
   ok(idx57.includes('collideOBB(player.pos') && idx57.includes('OBB↔OBB SAT') &&
      idx57.includes('heroFrame.dynamicColliders[43]') && idx57.includes('camBack < back - .01'),
@@ -3028,15 +3029,16 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
   const G58 = await import('../src/ui/touha/grips.mjs');
   ok(G58.poseFor('phone', { thickness: .008 }).index < .7,
     'r58 phone pose is relaxed grip, not near fist');
-  ok(G58.poseFor('steering', { radius: .10 }).index > G58.poseFor('steering', { radius: .30 }).index,
-    'r58 smaller steering wheel curls fingers more');
+  ok(G58.poseFor('steering', { rimThickness: .02 }).index > G58.poseFor('steering', { rimThickness: .05 }).index
+    && G58.poseFor('steering', { radius: .10 }).index === G58.poseFor('steering', { radius: .30 }).index,
+    'r60 rim tube thickness curls fingers, wheel radius alone does not');
   const hands58 = G58.steeringHands({ x: 0, y: 0 }, 0, .19);
   ok(hands58.leftFrame.wristOffset === .08 && hands58.rightFrame.wristOffset === .08 &&
      Math.abs(hands58.leftFrame.thumbAngle - hands58.rightFrame.thumbAngle) < 1e-9,
     'r58 steering hand frames carry wrist offset and both thumbs up');
   const thumb58 = G58.phoneThumb(.5, { width: .04, height: .08 });
   ok(thumb58.reached && !thumb58.needsRegrip, 'r58 small phone thumb sweep reaches without long rotation');
-  ok(Math.abs(G58.fingerAngles({ spread: .8 }).spreadPerGap - G58.fingerAngles({ spread: .8 }).spread / 4) < 1e-9,
+  ok(Math.abs(G58.fingerAngles({ spread: .8 }).spreadPerGap * 3 - G58.fingerAngles({ spread: .8 }).spread) < 1e-9, // 3 فجوات بين 4 أصابع
     'r58 finger spread exposes per-gap angle');
 
   const fs58 = await import('node:fs');
@@ -3128,3 +3130,523 @@ console.log(`touha ui tests round58: ${n}/${n} passed`);
     'r59 offer countdown visible in other apps + cancel fingerprint');
 }
 console.log(`touha ui tests round59: ${n}/${n} passed`);
+
+// جولة 60: مراجعة اقتصاد عدائية — تفويل يبتلعه تعليق، سقف عداد مستقيم، سباق تبويبات، يوم fallback، DATA خام، إلغاء والراكب جوه
+{
+  const off60 = [], toasts60 = [];
+  const ui60 = attachTouhaUi({ game: { money: 500, familyNeed: 0, familyPaid: 0, battery: 0.9 },
+    doc: fakeDoc(), storage: false, onOffer: r => off60.push(r), toast: t => toasts60.push(t) });
+  ui60.offer({ id: 'j60', fare: 80, expiresIn: 30 });
+  ui60.phone.offer && ui60.hud; // عرض حي قبل القبول عبر واجهة الشريحة
+  const PS60 = await import('../src/ui/touha/phone-state.mjs');
+  PS60.respondOffer(ui60.phone, true, 'j60', 'job');
+  ok(ui60.phone.activeJob?.stage === 'pickup', 'r60 accepted job starts pickup');
+  ui60.setJobStage('dropoff');
+  const cancelRide60 = ui60.cancelJob();
+  ok(!cancelRide60.ok && cancelRide60.reason === 'passenger_in_car' && ui60.phone.activeJob?.id === 'j60'
+     && !off60.some(r => r.cancelled) && toasts60.some(t => t.includes('وصّله')),
+     'r60 cancel blocked while passenger in car (no comfort/rating escape)');
+  ui60.setJobStage('done');
+  ui60.offer({ id: 'j60b', fare: 60, expiresIn: 30 });
+  PS60.respondOffer(ui60.phone, true, 'j60b', 'job');
+  ok(ui60.cancelJob().ok && !ui60.phone.activeJob && off60.some(r => r.cancelled && r.offer.id === 'j60b'),
+     'r60 cancel before pickup still works and notifies host');
+  ui60.destroy();
+
+  // حساب سقف العداد: قطري dx=dz=200 عرض طريق 81 وسقف مستقيم 80.7 تحت العرض
+  const quote60 = 25 + 400 * .14, capEuclid60 = (25 + Math.hypot(200, 200) * .14) * 1.25;
+  ok(quote60 === 81 && capEuclid60 < quote60 && quote60 * 1.25 > quote60,
+     'r60 road-distance cap stays above quoted fare on diagonal trips');
+
+  const fs60 = await import('node:fs');
+  const idx60 = fs60.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const fuelLine60 = idx60.split('\n').find(l => l.includes('vehicle.fuelLiters += buyL; // r60'));
+  ok(!!fuelLine60 && !fuelLine60.trimStart().startsWith('//'),
+     'r60 direct fueling actually adds liters (was inside a comment: pay+debt, no fuel)');
+  ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.25') &&
+     !idx60.includes('P.at.distanceTo(P.to) * DATA.farePerMeter'),
+     'r60 pickup fare cap uses road distance like quote and restored trip');
+  ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('saveRev > saveBaseRev'),
+     'r60 same-rev tab race: first writer goes stale instead of clobbering');
+  ok(idx60.includes('if (!roll?.ok) { game.familyNeed = need; game.familyPaid = 0; }'),
+     'r60 fallback new day renews family need host-side, duplicate day does not');
+  ok(idx60.includes('const cleanData') && idx60.includes("cleanData(d.fuel?.['92']?.price_per_unit, DATA.fuelPrice92, .01") &&
+     idx60.includes('DATA.farePerMeter = cleanData'),
+     'r60 economy.json values validated (zero fuel price / NaN fare cannot enter)');
+  ok(idx60.includes("needL <= tank * 0.02 ? 'التانك مليان'") && idx60.includes("room <= 0.01 ? 'الجركن مليان'"),
+     'r60 fuel labels name the real blocker (full tank / full jerrycan / debt cap)');
+  const wire60 = fs60.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire60.includes("reason: 'passenger_in_car'"), 'r60 wire documents dropoff-cancel decision');
+}
+console.log(`touha ui tests round60: ${n}/${n} passed`);
+
+// جولة 60 (موبايل): خصائص مقفولة على حالة قابلة للتمديد، restore لا يغسل أجرة/مفتاح يوم، ترقية بعد restoreJob، إعدادات fallback
+{
+  const PS60 = await import('../src/ui/touha/phone-state.mjs');
+  const ro60 = (o, k, v) => Object.defineProperty(o, k, { value: v, writable: false });
+  const send60 = PS60.createPhoneState({ wallet: 500, familyNeed: 100, battery: .9 }); ro60(send60, 'wallet', 500);
+  ok(PS60.sendFamilyNeeds(send60).reason === 'bad_state' && send60.wallet === 500 && send60.familyNeed === 100,
+    'r60p read-only wallet: bad_state, no throw, no partial deduct');
+  const get60 = PS60.createPhoneState({ wallet: 500, familyNeed: 100, battery: .9 });
+  Object.defineProperty(get60, 'wallet', { get: () => 500 });
+  ok(PS60.sendFamilyNeeds(get60).reason === 'bad_state', 'r60p getter-only wallet: bad_state, no throw');
+  const tick60 = PS60.createPhoneState({ battery: .9 }); PS60.setOffer(tick60, { id: 'A60', fare: 50, expiresIn: 30 });
+  ro60(tick60.offer, 'expiresIn', 30);
+  ok(PS60.tickOffer(tick60, 1).remaining === 29, 'r60p read-only offer expiresIn cloned, ticks');
+  const resp60 = PS60.createPhoneState({ battery: .9 }); PS60.setOffer(resp60, { id: 'B60', fare: 50 });
+  ro60(resp60.offer, 'kind', 'job');
+  ok(PS60.respondOffer(resp60, true).ok && resp60.activeJob?.id === 'B60', 'r60p read-only offer kind cloned, accept works');
+  const not60 = PS60.createPhoneState({ battery: .9 }); ro60(not60.unread, 'messages', 0);
+  ok(PS60.notify(not60, 'messages', 'سلام').ok && not60.unread.messages === 1, 'r60p read-only unread channel cloned');
+  const batt60 = PS60.createPhoneState({ battery: .8 }); ro60(batt60, 'battery', .8);
+  ok(PS60.drainBattery(batt60, 10) === .8 && PS60.chargeBattery(batt60, 10) === .8, 'r60p read-only battery read-only return, no throw');
+  const open60 = PS60.createPhoneState({ battery: .9 }); ro60(open60, 'open', false);
+  ok(PS60.openApp(open60, 'job').reason === 'bad_state' && !open60.open, 'r60p read-only open: bad_state, no throw');
+  const roll60 = PS60.createPhoneState({ familyNeed: 0, battery: .9 }); roll60.familySentToday = 180; ro60(roll60, 'familySentToday', 180);
+  ok(PS60.rolloverDay(roll60, 100, 'd60').reason === 'bad_state' && roll60.familySentToday === 180,
+    'r60p read-only familySentToday: rollover refused before partial reset');
+  ok(!PS60.restorePhoneState({ activeJob: { id: 'a', fare: 0.4 } }).activeJob, 'r60p restored activeJob fare 0.4 not laundered to free job');
+  ok(!PS60.restorePhoneState({ activeJob: { id: 'a', fare: 5e6 } }).activeJob, 'r60p restored activeJob fare 5e6 not laundered to 1e6');
+  const huge60 = 'd'.repeat(100000);
+  const day60 = PS60.restorePhoneState({ lastRolloverDay: huge60, familyNeed: 0, familySentToday: 180 });
+  ok(day60.lastRolloverDay.length < 40 && JSON.stringify(day60).length < 2000 && PS60.rolloverDay(day60, 180, huge60).duplicate,
+    'r60p restored huge day key hashed, duplicate still detected, save not bloated');
+  const prom60 = PS60.createPhoneState({ battery: .9 });
+  PS60.setOffer(prom60, { id: 'A60', fare: 50 }); PS60.setOffer(prom60, { id: 'B60', fare: 60 });
+  const rj60 = PS60.restoreJob(prom60, { id: 'A60', fare: 50 });
+  ok(rj60.ok && rj60.promoted?.id === 'B60' && prom60.offer?.id === 'B60' && !prom60.nextOffer,
+    'r60p restoreJob clearing ghost offer promotes queued offer immediately');
+  const wire60 = await import('../src/ui/touha/wire.mjs');
+  const g60 = { money: 500, familyNeed: 100, familyPaid: 100 };
+  const a60 = wire60.attachTouhaUi({ game: g60, doc: fakeDoc(), storage: false, hideLegacy: false });
+  ok(a60.rolloverDay(180, huge60).ok && a60.phone.lastRolloverDay.length < 40 && a60.rolloverDay(180, huge60).duplicate,
+    'r60p wire rollover huge day key hashed + duplicate');
+  ok(a60.rolloverDay(180, Object.create(null)).reason === 'bad_day', 'r60p wire rollover null-proto dayKey bad_day, no throw');
+  a60.destroy();
+  const mount60 = await import('../src/ui/touha/mount.mjs');
+  let fbAll60 = null;
+  const fb60 = mount60.mountTouhaSlice({ game: null, doc: fakeDoc(),
+    storage: { getItem: () => JSON.stringify({ settings: { buttonScale: 99, vibration: 'x', lookSensitivity: '2', quality: 'ultra' } }) },
+    onSettings: (partial, all) => { fbAll60 = all; } });
+  ok(fbAll60.buttonScale === 1.3 && fbAll60.vibration === true && fbAll60.lookSensitivity === 2 && fbAll60.quality === 'medium',
+    'r60p fallback corrupt saved settings cleaned before onSettings');
+  ok(fb60.setSettings({ buttonScale: 99, quality: 'low' }).buttonScale === 1.3, 'r60p fallback setSettings clamps like wire');
+  fb60.destroy();
+}
+console.log(`touha ui tests round60-phone: ${n}/${n} passed`);
+
+// جولة 60 (مراجعة لاعب): ETA صادق وفراغات موبايل بلا وعد كاذب
+{
+  const fs60pl = await import('node:fs');
+  const hud60pl = fs60pl.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud60pl.includes("eta < 0.75 ? 'أقل من دقيقة'"),
+    'r60p sub-minute pickup ETA not rounded up to a minute');
+  ok(hud60pl.includes('مفيش طلبات دليفري دلوقتي') && !hud60pl.includes('أول ما تيجي'),
+    'r60p empty delivery app makes no promise host never keeps');
+  ok(hud60pl.includes('العرض الجاي هيظهر في بانر فوق الشاشة'),
+    'r60p empty job app tells new player where offers appear');
+}
+console.log(`touha ui tests round60-player: ${n}/${n} passed`);
+
+// جولة 60: مراجع بطل/مرور/تصادم عدائي — راكب رصيف، نزول آمن، كاميرا، قفزة لفة مرور
+{
+  const fs60 = await import('node:fs');
+  const idx60 = fs60.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx60.includes('lane + 7.8') && idx60.includes('Math.abs(s - rc) < 11'),
+    'r60 passenger waits on sidewalk, not in lane/intersection');
+  ok(idx60.includes('distanceTo(P.at) < 5.6') && idx60.includes('segClear(player.pos.x, player.pos.z, P.at.x, P.at.z)'),
+    'r60 pickup from curb, never through building corner');
+  ok(idx60.includes('segClear(player.pos.x, player.pos.z, P.to.x, P.to.z)'),
+    'r60 dropoff not through building');
+  ok(idx60.includes('ahead - 2.35 * sc < Math.max(8, t.vehicle.speed * 1.4)'),
+    'r60 exit spot blocked for approaching traffic corridor');
+  ok(idx60.includes('maxStep = (t.vehicle.speed * 1.7 + 3) * dt'),
+    'r60 traffic turn teleport smoothed to capped catch-up');
+  ok(idx60.includes('lerpBlocked') && idx60.includes('segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, camY)'),
+    'r60 camera lerp path cannot cross building');
+  ok(idx60.includes('collideOBB(player.pos, player.heading, prePushX, prePushZ)'),
+    'r60 taxi-traffic squeeze falls back to pre-push position');
+  ok(idx60.includes('شرطة اتجاه التاكسي'),
+    'r60 minimap taxi heading tick in drive mode');
+  // محاكاة رقمية لقفزة اللفة بعد التنعيم: خطوة إطار واحدة لا تتجاوز السقف
+  let mx60 = 3.4, mz60 = -0.1, maxSeen60 = 0;
+  for (let i = 0; i < 120; i++) {
+    const dx60 = 0.067 + 10 * i / 60 - mx60, dz60 = -3.4 - mz60;
+    const d60 = Math.hypot(dx60, dz60), ms60 = (10 * 1.7 + 3) / 60;
+    const step60 = Math.min(d60, ms60); maxSeen60 = Math.max(maxSeen60, step60);
+    if (d60 > 0) { mx60 += dx60 / d60 * step60; mz60 += dz60 / d60 * step60; }
+    if (Math.hypot(0.067 + 10 * i / 60 - mx60, -3.4 - mz60) < 0.05) break;
+  }
+  ok(maxSeen60 <= 0.334, `r60 traffic frame step capped (${maxSeen60.toFixed(3)}m, was 4.69m teleport)`);
+}
+console.log(`touha ui tests round60 hero/traffic: ${n}/${n} passed`);
+
+// جولة 60 مسكات/IK عدائية: رسغ طارة، انقلاب قطب، يدان، باب، إبهام/انتشار
+{
+  const G60 = await import('../src/ui/touha/grips.mjs');
+  const HC60 = await import('../src/ui/touha/hero-controller.mjs');
+  // رسغ الطارة: كان 63.8° عند ±90° فوق حد 46°، دلوقتي ≤ حد الرسغ وبلا انفصال
+  const sg60 = G60.createSteeringGrip(); let dev60 = 0, rim60 = 0, palmOrtho60 = 0;
+  for (let d = -90; d <= 90; d += 1) { const r = sg60.update(d * Math.PI / 180, 1 / 60);
+    for (const h of [r.left, r.right]) { dev60 = Math.max(dev60, h.handFrame.wristDeviation);
+      rim60 = Math.max(rim60, h.rimError);
+      palmOrtho60 = Math.max(palmOrtho60, Math.abs(h.handFrame.palmNormal.x * h.handFrame.handDir.x
+        + h.handFrame.palmNormal.y * h.handFrame.handDir.y + h.handFrame.palmNormal.z * h.handFrame.handDir.z)); } }
+  ok(dev60 <= G60.JOINT_LIMITS.wrist && rim60 < 0.002 && palmOrtho60 < 1e-9,
+    `r60 steering wrist deviation ${(dev60 * 180 / Math.PI).toFixed(1)}deg within limit, rim glued`);
+  // قطب منقلب: عديم الذاكرة مع سابق لا يقفز، وذو الذاكرة يدور حتى يصل
+  const sh60 = { x: 0, y: 1.42, z: 0 }, tg60 = { x: 0, y: 1.33, z: -0.4 };
+  const a60 = G60.solveArmIK3D(sh60, tg60, { x: 0, y: -1, z: 0 });
+  const b60 = G60.solveArmIK3D(sh60, tg60, { x: 0, y: 1, z: 0 }, G60.ARM, { prevElbowDir: a60.elbowDir });
+  ok(Math.hypot(a60.elbow.x - b60.elbow.x, a60.elbow.y - b60.elbow.y, a60.elbow.z - b60.elbow.z) < 1e-9,
+    'r60 pole flip with prev elbow does not jump 36.6cm');
+  const sol60 = G60.createArmSolver(); sol60.update(sh60, tg60, 1 / 60, { x: 0, y: -1, z: 0 });
+  let r60; for (let i = 0; i < 120; i++) r60 = sol60.update(sh60, tg60, 1 / 60, { x: 0, y: 1, z: 0 });
+  ok(r60.elbowDir.y > 0.9, 'r60 arm solver rotates elbow to flipped pole instead of freezing opposite');
+  ok(G60.solveArmIK3D(sh60, tg60, { x: 0, y: -1, z: 0 }, { upper: 0.42, fore: 0.18 }).armUsed.upper < 0.25,
+    'r60 IK reports arm lengths actually used after ratio clamp');
+  // أصابع: إبهام أخير يثني، انتشار 3 فجوات، موبايل ظهر مسطح، سمك أنبوب لا نصف قطر
+  ok(G60.fingerAngles(G60.GRIP_POSES.steering).thumb.dip > 0.8
+    && Math.abs(G60.fingerAngles({ spread: 1 }).spreadPerGap * 3 - 0.35) < 1e-9
+    && G60.GRIP_POSES.phone.index < 0.45 && G60.GRIP_POSES.phone.pinky > G60.GRIP_POSES.phone.index,
+    'r60 thumb IP flexes, spread over 3 gaps, phone fingers flat on back');
+  // باب: خطاف وسحب وذراع داخلي وإطار كف
+  const door60 = G60.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, pull: 1 });
+  const lever60 = G60.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever' });
+  ok(door60.wrist.x > 0.09 && door60.pose.index === G60.GRIP_POSES.door.index
+    && door60.handFrame.palmNormal.x === -1 && lever60.wrist.y > 1 && lever60.pose.wrist > 0,
+    'r60 door pull hook and interior lever frames differ anatomically');
+  ok(Math.abs(G60.gearPath('2', '3', 0.5).handFrame.palmNormal.y + 1) < 1e-9,
+    'r60 gear hand frame palm presses knob top');
+  // يدان غير متماثلتين: شمال طارة في الفتيس والموبايل، وباب مؤقت على الرجلين
+  const c60 = HC60.createHeroController({});
+  for (let i = 0; i < 30; i++) c60.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } });
+  c60.gearShift(1); let step60;
+  for (let i = 0; i < 30; i++) step60 = c60.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } });
+  ok(step60.poses.left.wrist === G60.GRIP_POSES.steering.wrist && step60.poses.right.wrist === G60.GRIP_POSES.gear.wrist
+    && step60.hands.left && step60.hands.right === null, 'r60 gear shift: left hand stays steering pose');
+  c60.phoneToggled(true);
+  for (let i = 0; i < 30; i++) step60 = c60.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } });
+  ok(step60.poses.left.index === G60.GRIP_POSES.steering.index && step60.poses.right.index === G60.GRIP_POSES.phone.index
+    && step60.hands.left && step60.hands.right === null, 'r60 phone while driving: left on wheel, right on phone');
+  c60.phoneToggled(false); c60.setMode('foot');
+  ok(c60.doorPull(0.5).grip === 'door', 'r60 doorPull starts door grip on foot');
+  for (let i = 0; i < 15; i++) step60 = c60.step(1 / 60, {});
+  ok(step60.grip === 'door' && step60.poses.right.index > 0.6 && step60.poses.left.index < 0.4,
+    'r60 door grip visible in step, left hand free');
+  for (let i = 0; i < 30; i++) step60 = c60.step(1 / 60, {});
+  ok(step60.grip === 'none', 'r60 door grip releases itself after pull');
+  c60.setCarry('bag');
+  ok(!c60.doorPull().ok && c60.doorPull().reason === 'hands_full', 'r60 door pull rejected with bag in same hand');
+  c60.destroy();
+}
+console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
+
+// جولة 60-hud: تخطيط عدائي — بانر+شريط فوق التوجيه، توست تحت الحبة، سقوف #top
+{
+  const fs60h = await import('node:fs');
+  const hud60h = fs60h.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const idx60h = fs60h.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(hud60h.includes('max-width:899px') && hud60h.includes('calc(100vw - 480px)'),
+    'r60hud tablet banner reserve 480 to 899 (860 no longer touches #top)');
+  ok(hud60h.includes('100dvh - 200px - (var(--td-scale,1) - 1)*96px'),
+    'r60hud landscape panel stops above steerbar');
+  ok(hud60h.includes('#touha-offer .to-text{font-size:15px') && hud60h.includes('#touha-jobstrip .tj-text{font-size:14px'),
+    'r60hud narrow column compact banner/strip text');
+  ok(idx60h.includes('min-width:210px;max-width:210px') && idx60h.includes('min-width:160px;max-width:160px'),
+    'r60hud #top width capped at reserve basis 210/160');
+  ok(idx60h.includes('#dialogue{bottom:calc(118px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left'),
+    'r60hud dialogue centering respects asymmetric safe-area');
+  ok(idx60h.includes('@media (max-height:420px){#minimap{width:96px'),
+    'r60hud short landscape minimap 96 below #top');
+  const doc60h = fakeDoc();
+  const toast60h = new El('div'); toast60h.id = 'toast'; doc60h.body.append(toast60h);
+  const ui60h = attachTouhaUi({ game: { money: 240, familyNeed: 0, familyPaid: 0, battery: .9 },
+    doc: doc60h, storage: false, hideLegacy: false });
+  ui60h.setNav({ label: 'محطة مصر الرئيسية الكبيرة', distM: 1200, bearingDeg: 0 });
+  const nav60h = doc60h.getElementById('touha-nav');
+  nav60h.offsetTop = 64; nav60h.offsetHeight = 117; ui60h.hud.render(true);
+  ok(!nav60h.hidden && toast60h.style.top === '189px',
+    'r60hud toast parked under nav pill, not over it');
+  ui60h.phone.activeJob = { kind: 'job', id: 'j60h', stage: 'dropoff', text: 'راكب', fare: 85, since: 1 };
+  ui60h.phone.offer = { kind: 'job', id: 'o60h', text: 'راكب تاني', fare: 90, expiresIn: 45,
+    pickupM: 450, tripM: 3200, dest: 'الكورنيش', etaMin: 12 };
+  const banner60h = doc60h.getElementById('touha-offer');
+  const strip60h = doc60h.getElementById('touha-jobstrip');
+  banner60h.offsetTop = 64; banner60h.offsetHeight = 200;
+  strip60h.offsetTop = 280; strip60h.offsetHeight = 131;
+  globalThis.innerWidth = 360; globalThis.innerHeight = 640;
+  ui60h.hud.render(true);
+  ok(banner60h.style.maxHeight.includes('100dvh - 431px'),
+    'r60hud banner cap reserves strip+touch cluster (64+131+8+228)');
+  ok(strip60h.style.maxHeight.includes('100dvh - 411px'),
+    'r60hud strip cap reserves banner floor+touch cluster');
+  delete globalThis.innerWidth; delete globalThis.innerHeight;
+  ui60h.destroy();
+}
+console.log(`touha ui tests round60-hud: ${n}/${n} passed`);
+
+// جولة 60-save: حفظ عدائي — مشوار قبل البدء، سقف أيام، ساعة/يوم، كوتا، fallback، Infinity
+{
+  const fs60s = await import('node:fs');
+  const idx60s = fs60s.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const payload60s = idx60s.split('function payloadBody()')[1]?.split('function rememberPayload')[0] ?? '';
+  ok(payload60s.includes('restoredTripPending') && payload60s.includes("save.heroMode === 'foot'"),
+    'r60save pre-start persist preserves pending trip + foot hero');
+  ok(!/lastRentDay[^\n]*0, 1e6/.test(idx60s) && !/lastInstallmentDay[^\n]*0, 1e6/.test(idx60s) &&
+     idx60s.includes("0, 5e7)"), 'r60save rent/installment day cap covers totalHours=1e9, no debt resurrection');
+  ok(/totalHours[^\n]*% 24/.test(idx60s.split('const game = {')[1]?.split('};')[0] ?? ''),
+    'r60save hour derived from totalHours, no double family rollover same day');
+  ok(idx60s.includes('count >= 64') && idx60s.includes("id === '__proto__'"),
+    'r60save neighbor map breaks at cap, huge corrupt map does not freeze save');
+  ok(idx60s.includes('saveWarned') && idx60s.includes('مساحة الحفظ مليانة'),
+    'r60save index quota failure toasts once instead of silent progress loss');
+  ok(payload60s.includes('familyPaid: Math.min('), 'r60save familyPaid never persisted above familyNeed');
+  const wire60s = fs60s.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire60s.includes('localWarned') && wire60s.includes('حفظ الموبايل ما تمش'),
+    'r60save phone quota failure toasts once instead of silent battery/settings loss');
+  const { mountTouhaSlice: m60s } = await import('../src/ui/touha/mount.mjs');
+  const mem60s = { 'touha-phone-v1': JSON.stringify({ battery: 0.5, phoneDead: false, volume: 0.8, muted: false,
+    settings: { buttonScale: 1.3, vibration: false, lookSensitivity: 2, steerSensitivity: 2, quality: 'high' }, at: Date.now() }) };
+  const store60s = { getItem: k => mem60s[k] ?? null, setItem: (k, v) => { mem60s[k] = v; }, removeItem: k => delete mem60s[k] };
+  const fb60s = m60s({ doc: fakeDoc(), storage: store60s }); // بلا game = fallback لمس فقط
+  ok(fb60s.settings.buttonScale === 1.3 && fb60s.settings.vibration === false && fb60s.settings.lookSensitivity === 2,
+    'r60save fallback saved settings applied to touch, not defaults');
+  fb60s.setSettings({ quality: 'low', buttonScale: 1.15 });
+  const saved60s = JSON.parse(mem60s['touha-phone-v1']);
+  ok(saved60s.settings.quality === 'low' && saved60s.settings.buttonScale === 1.15 && saved60s.battery === 0.5,
+    'r60save fallback setSettings persisted preserving battery');
+  fb60s.destroy();
+  const mem60i = { 'touha-phone-v1': JSON.stringify({ battery: 'Infinity', phoneDead: false, volume: 'Infinity', muted: false,
+    settings: { buttonScale: 'Infinity', lookSensitivity: 'Infinity', steerSensitivity: '-Infinity', vibration: true, quality: 'high' }, at: Date.now() }) };
+  const store60i = { getItem: k => mem60i[k] ?? null, setItem: (k, v) => { mem60i[k] = v; }, removeItem: k => delete mem60i[k] };
+  const ui60i = attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: store60i, hideLegacy: false });
+  ok(ui60i.phone.battery === 1 && ui60i.audio.volume === 1, 'r60save Infinity battery/volume clamp full, not defaults');
+  ok(ui60i.settings.buttonScale === 1.3 && ui60i.settings.lookSensitivity === 3 && ui60i.settings.steerSensitivity === 0.3,
+    'r60save Infinity settings clamp to range ends');
+  ui60i.destroy();
+  let toasts60q = 0;
+  const store60q = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => {} };
+  const ui60q = attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 },
+    doc: fakeDoc(), storage: store60q, hideLegacy: false, toast: () => toasts60q++ });
+  ui60q.setSettings({ vibration: false }); ui60q.setSettings({ vibration: true });
+  ok(toasts60q === 1, 'r60save wire quota toast once across repeated failed saves');
+  ui60q.destroy();
+}
+console.log(`touha ui tests round60-save: ${n}/${n} passed`);
+
+// جولة 60-عقود: مراجعة عدائية mount/wire/hero-controller — frame مجمد، اشتراك مكرر، حقول dataset، رمي تركيب
+{
+  const g60c = () => ({ money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 });
+  const s60c = mountTouhaSlice({ game: g60c(), doc: fakeDoc(), storage: false });
+  ok(s60c.frame(Object.freeze({ paused: true, dt: 0.016 })) !== undefined && s60c.paused === true,
+    'r60c frozen frame does not throw and pauses');
+  const fr60c = { paused: 'true', dt: 0.016 }; s60c.frame(fr60c);
+  ok(fr60c.paused === 'true', 'r60c frame object not mutated by slice');
+  s60c.frame({ paused: false, dt: 0.016 }); s60c.frame({ paused: 1, dt: 0.016 });
+  ok(s60c.paused === true, 'r60c frame paused:1 pauses like setPaused(1)');
+  s60c.frame({ paused: 0, dt: 0.016 });
+  ok(s60c.paused === false, 'r60c frame paused:0 unpauses');
+  ok(s60c.frame({ dt: 0.016, get speedMs() { throw new Error('x'); } }) !== undefined,
+    'r60c throwing frame getter does not kill frame');
+  s60c.frame({ dt: 0.016, navTarget: { label: 'هدف', x: '10', z: 0 }, player: { x: 0, z: 0, heading: '0' } });
+  ok(s60c.touha.phone.nav?.distM === 10, 'r60c string nav coords compute');
+  s60c.frame({ dt: 0.016, nav: undefined, navTarget: { label: 'هدف', x: 20, z: 0 }, player: { x: 0, z: 0, heading: 0 } });
+  ok(s60c.touha.phone.nav?.distM === 20, 'r60c nav:undefined does not cancel valid navTarget');
+  s60c.destroy();
+
+  // تدمير نسخة مكررة لا يسرق علامة اشتراك اللمس المتبنى من النسخة الحية
+  const subs60c = [];
+  const fakeTouch60c = { ok: true, mode: 'drive', enabled: true, lookEnabled: true,
+    settings: { buttonScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium' },
+    addCallbacks(cb) { subs60c.push(cb); return () => {}; },
+    setMode(m) { this.mode = m; return m; }, setEnabled(v) { this.enabled = v; },
+    setInteract() {}, setSettings() {}, clearLatches() {}, input: () => ({}), heroInput: () => ({ x: 0, z: 0 }) };
+  const doc60c = fakeDoc();
+  const s60a = mountTouhaSlice({ game: g60c(), doc: doc60c, storage: false, touch: fakeTouch60c, onAction: () => {} });
+  const s60b = mountTouhaSlice({ game: g60c(), doc: doc60c, storage: false, touch: fakeTouch60c, onAction: () => {} });
+  s60b.destroy();
+  const s60d = mountTouhaSlice({ game: g60c(), doc: fakeDoc(), storage: false, touch: fakeTouch60c, onAction: () => {} });
+  ok(subs60c.length === 1 && s60d.touchWarning === 'adopted_touch_already_subscribed',
+    'r60c duplicate destroy does not steal adopted-touch subscription');
+  s60d.destroy(); s60a.destroy();
+
+  // حقول dataset نصية/رقمية في wire syncAudio/sync/setCabin/setStamina
+  const calls60c = [];
+  const audio60c = { volume: 0.8, muted: false, unlocked: true, setVolume(v) { this.volume = v; }, setMuted(v) { this.muted = v; },
+    setEngine: () => { calls60c.push('engine'); return true; }, stopEngine: () => { calls60c.push('stop'); return true; },
+    setHorn: v => { calls60c.push('horn:' + v); return true; }, setAmbience: v => { calls60c.push('amb:' + v); return true; },
+    setCabin: v => { calls60c.push('cabin:' + v); return true; }, sfx: () => true, close() {} };
+  const ui60c = attachTouhaUi({ game: g60c(), doc: fakeDoc(), storage: false, audio: audio60c });
+  ui60c.syncAudio({ engineOn: 'false', rpm: '0.5', hornHeld: 'true', ambience: '0.5', cabin: 'true' });
+  ok(calls60c.includes('stop') && !calls60c.includes('engine') && calls60c.includes('horn:true')
+     && calls60c.includes('amb:0.5') && calls60c.includes('cabin:1'),
+    'r60c syncAudio string engineOn/hornHeld/ambience/cabin honored');
+  ui60c.offer({ id: 'a60c', kind: 'job', text: 'x', fare: 1, expiresIn: 30 });
+  ui60c.sync('10');
+  ok(ui60c.phone.offer?.expiresIn === 20, 'r60c sync string dt ticks offer');
+  ok(ui60c.setStamina('0.5') !== false, 'r60c setStamina string accepted');
+  ui60c.destroy();
+  ok(ui60c.cancelJob().reason === 'destroyed', 'r60c cancelJob after destroy says destroyed');
+
+  // رمي تركيب = deadApi/fallback لا استثناء للمضيف
+  const docBad60c = fakeDoc(); docBad60c.getElementById = () => { throw new Error('gid'); };
+  ok(attachTouhaUi({ game: g60c(), doc: docBad60c, storage: false }).ok === false,
+    'r60c wire throwing doc returns deadApi');
+  const sBad60c = mountTouhaSlice({ game: g60c(), doc: docBad60c, storage: false });
+  ok(sBad60c.ok === false || sBad60c.touha === null, 'r60c mount throwing doc falls back, no throw');
+  sBad60c.destroy();
+  ok(mountTouhaSlice({ get game() { throw new Error('g'); }, doc: fakeDoc(), storage: false }).ok !== undefined,
+    'r60c mount throwing opts getter does not throw');
+  const sSet60c = mountTouhaSlice({ game: g60c(), doc: fakeDoc(), storage: false,
+    settings: { get quality() { throw new Error('q'); } } });
+  ok(sSet60c.ok === true, 'r60c mount throwing settings getter still mounts');
+  sSet60c.destroy();
+
+  // setSettings بلا تغيير لا يبث onSettings (echo لا يدور) لكن الحفظ يتعاد
+  let emit60c = 0;
+  const uiEcho60c = attachTouhaUi({ game: g60c(), doc: fakeDoc(), storage: false,
+    onSettings: p => { emit60c += 1; if (emit60c < 20) uiEcho60c.setSettings(p); } });
+  uiEcho60c.setSettings({ quality: 'high' });
+  ok(emit60c === 1, 'r60c setSettings echo does not recurse');
+  uiEcho60c.destroy();
+
+  // hero-controller: قيم مضيف رقمية/نصية
+  const { createHeroController: chc60c } = await import('../src/ui/touha/hero-controller.mjs');
+  const ctl60c = chc60c({ get touch() { throw new Error('t'); } });
+  ok(ctl60c.phoneToggled(1).phoneOpen === true && ctl60c.grip === 'phone', 'r60c phoneToggled(1) opens');
+  ctl60c.phoneToggled('false'); ctl60c.setMode('foot');
+  ok(ctl60c.setHostEnabled(1).hostEnabled === true, 'r60c setHostEnabled(1) enables');
+  for (let i = 0; i < 60; i++) ctl60c.step('0.016', { keyboard: { x: '0', z: '1' } });
+  ok(ctl60c.hero.z > 0.5, 'r60c hero string dt/keyboard walks');
+  ctl60c.destroy();
+}
+console.log(`touha ui tests round60-contracts: ${n}/${n} passed`);
+
+// جولة 60 صوت/أجواء عدائية: Infinity، سقف منكمش، تسلسل مارش، كابينة بوز/بلور،
+// reset بلا مارش/بلب موروث، تمرير رامٍ، teleport صريح، مور متدحرج، rollback تركيب
+{
+  let t60au = 500, oscs60au = 0;
+  class P60au { constructor(){this.value=0;} setValueAtTime(v){this.value=v;}
+    setTargetAtTime(v){this.value=v;} exponentialRampToValueAtTime(v){this.value=v;} }
+  class N60au { constructor(){this.gain=new P60au();this.frequency=new P60au();this.Q=new P60au();
+      this.type='';this.buffer=null;this.loop=false;this.playbackRate=new P60au();
+      this.threshold=new P60au();this.ratio=new P60au();}
+    connect(){} disconnect(){} start(){} stop(){ if(!arguments.length) this.onended?.(); } }
+  const prevAC60au = globalThis.AudioContext;
+  globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};this.sampleRate=8000;}
+    get currentTime(){return t60au;} addEventListener(){}
+    createGain(){return new N60au();} createOscillator(){oscs60au++;return new N60au();}
+    createBiquadFilter(){return new N60au();} createBufferSource(){return new N60au();}
+    createStereoPanner(){const n=new N60au();n.pan=new P60au();return n;}
+    createDynamicsCompressor(){return new N60au();}
+    createBuffer(c,len){return{getChannelData:()=>new Float32Array(len)};}
+    resume(){this.state='running';return Promise.resolve();}
+    close(){this.state='closed';return Promise.resolve();} };
+
+  const ae60au = createAudioEngine({ volume: Infinity, maxVoices: 8 });
+  ok(ae60au.volume === 1, 'r60au ctor volume Infinity is full not silence');
+  ae60au.unlock(); ae60au.setAmbience(0.6); ae60au.setAmbience(Infinity);
+  ok(ae60au.ambienceOn, 'r60au setAmbience(Infinity) keeps ambience');
+  ae60au.setCabin(Infinity); ok(ae60au.cabin === 1, 'r60au setCabin(Infinity) inside car');
+  ae60au.setVolume(0.5); ae60au.setVolume(Infinity);
+  ok(ae60au.volume === 1, 'r60au setVolume(Infinity) full');
+  ae60au.setEngine(0.3, 0.5); ae60au.setHorn(true); ae60au.setMaxVoices(2);
+  ok(!ae60au.ambienceOn && ae60au.hornOn && ae60au.engineOn,
+     'r60au cap shrink evicts ambience, horn/engine priority persist');
+  ae60au.close();
+
+  const ae60au2 = createAudioEngine({ maxVoices: 12 }); ae60au2.unlock();
+  ok(ae60au2.sfx('starter') && ae60au2.setEngine(0.05, 0.2) === false && !ae60au2.engineOn,
+     'r60au engine tone waits for starter crank');
+  t60au += 0.6;
+  ok(ae60au2.setEngine(0.05, 0.2) && ae60au2.engineOn, 'r60au engine catches after crank');
+  ae60au2.close();
+
+  // reset: لا مارش موروث، ورفع الحجم لا يبعث كلاكس لعبة قديمة
+  const calls60au = [];
+  const stub60au = { muted:false, volume:0.8, unlock(){return true;},
+    setMuted(v){this.muted=!!v;}, setVolume(v){this.volume=v;}, setMaxVoices(){},
+    stopEngine(){calls60au.push('stopEngine');return true;}, setHorn(v){calls60au.push('horn:'+v);return true;},
+    setAmbience(v){calls60au.push('amb:'+v);return true;}, stopAmbience(){calls60au.push('stopAmb');},
+    stopTransients(){calls60au.push('stopTr');return 0;}, setCabin(v){calls60au.push('cabin:'+v);return v;},
+    setEngine(){calls60au.push('engine');return true;}, sfx(n2){calls60au.push('sfx:'+n2);return true;},
+    notify(){}, cash(){}, horn(){return true;}, step(){return true;}, trafficHorn(){return true;},
+    door(){return true;}, indicator(){return true;} };
+  const ui60au = attachTouhaUi({ game:{money:240,familyNeed:180,familyPaid:0},
+    doc:fakeDoc(), storage:false, audio:stub60au });
+  ui60au.syncAudio({ engineOn:false, rpm:0 }); calls60au.length = 0;
+  ui60au.reset({}); ui60au.syncAudio({ engineOn:true, rpm:0.1 });
+  ok(!calls60au.includes('sfx:starter') && calls60au.includes('engine'),
+     'r60au reset clears lastEngineOn, no inherited starter');
+  calls60au.length = 0;
+  ui60au.setPaused(true); ui60au.syncAudio({ cabin:1, ambience:0.5 }); ui60au.setPaused(false);
+  ok(calls60au.includes('cabin:1') && calls60au.includes('amb:0.5'),
+     'r60au cabin+ambience recorded in pause apply on unpause');
+  ui60au.destroy();
+
+  const doc60au = fakeDoc();
+  doc60au.defaultView = { listeners:{},
+    addEventListener(k,f){(this.listeners[k]??=[]).push(f);}, removeEventListener(){} };
+  const ui60au2 = attachTouhaUi({ game:{money:240,familyNeed:180,familyPaid:0},
+    doc:doc60au, storage:false, audio:stub60au });
+  for (const f of doc60au.defaultView.listeners.blur ?? []) f({});
+  ui60au2.syncAudio({ cabin:1, ambience:0.5 }); calls60au.length = 0;
+  for (const f of doc60au.defaultView.listeners.focus ?? []) f({});
+  ok(calls60au.includes('cabin:1') && calls60au.includes('amb:0.5'),
+     'r60au cabin+ambience recorded in blur apply on resume');
+  ui60au2.destroy();
+
+  const boom60au = () => { throw new Error('boom'); };
+  const ui60au3 = attachTouhaUi({ game:{money:240,familyNeed:180,familyPaid:0},
+    doc:fakeDoc(), storage:false,
+    audio:{ muted:false, volume:0.8, unlock(){}, setMuted(){}, setVolume(){}, setMaxVoices(){},
+      stopEngine(){}, setHorn(){}, setAmbience:boom60au, stopAmbience(){}, stopTransients:boom60au,
+      setCabin(){}, setEngine(){}, sfx:boom60au, notify(){}, cash(){}, step:boom60au,
+      trafficHorn:boom60au, door:boom60au, indicator(){return true;} } });
+  ok(ui60au3.sfx('crash') === false && ui60au3.step() === false &&
+     ui60au3.trafficHorn({}) === false && ui60au3.event('door') === false &&
+     ui60au3.setAmbience(0.5) === false && ui60au3.stopTransients() === false,
+     'r60au throwing audio passthroughs return false, host loop survives');
+  ui60au3.destroy();
+
+  t60au += 10;
+  const ae60au3 = createAudioEngine({ maxVoices: 12 });
+  ae60au3.unlock(); ae60au3.setHorn(true); ae60au3.setVolume(0);
+  const ui60au4 = attachTouhaUi({ game:{money:240,familyNeed:180,familyPaid:0,volume:0},
+    doc:fakeDoc(), storage:false, audio:ae60au3 });
+  const oscsBefore60au = oscs60au; ui60au4.reset({ volume:0.8 });
+  ok(oscs60au === oscsBefore60au && !ae60au3.hornOn,
+     'r60au reset({volume}) creates no horn blip from old game');
+  ui60au4.destroy(); ae60au3.close();
+
+  // فشل HUD: rollback game وصوت المضيف
+  const stub60au2 = { muted:false, volume:0.8, unlock(){},
+    setMuted(v){this.muted=v;}, setVolume(v){this.volume=v;}, setMaxVoices(){}, close(){} };
+  const doc60au2 = fakeDoc();
+  const game60au = { money:240.9, familyNeed:180, familyPaid:0, volume:0.35, muted:true };
+  doc60au2.body.append = () => { throw new Error('dom boom'); };
+  const ui60au5 = attachTouhaUi({ game:game60au, doc:doc60au2, storage:false, audio:stub60au2 });
+  ok(!ui60au5.ok && game60au.money === 240.9 && stub60au2.volume === 0.8 && stub60au2.muted === false,
+     'r60au hud-fail attach rolls back game and host audio');
+
+  const { mountTouhaSlice: m60au } = await import('../src/ui/touha/mount.mjs');
+  const s60au = m60au({ game:{money:240,familyNeed:180,familyPaid:0}, doc:fakeDoc(), storage:false });
+  let seen60au = null; const orig60au = s60au.touha.syncAudio;
+  s60au.touha.syncAudio = a => { seen60au = {...a}; return orig60au(a); };
+  s60au.frame({ speedMs:0, gear:1, throttle:0 });
+  s60au.frame({ speedMs:20, gear:3, throttle:0 });
+  ok(seen60au.gearSound === false, 'r60au explicit-gear teleport is silent');
+  s60au.frame({ speedMs:10, gear:0, throttle:1 });
+  ok(seen60au.rpm > 0.5, 'r60au neutral rolling throttle revs freely');
+  s60au.frame({ speedMs:0, gear:1, throttle:Infinity });
+  ok(seen60au.rpm > 0.5, 'r60au throttle Infinity is full throttle');
+  s60au.destroy();
+
+  const fs60au = await import('node:fs');
+  const idx60au = fs60au.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx60au.includes("heroMode !== 'drive' || slice?.paused"),
+     'r60au index horn pulse gated by slice pause');
+  if (prevAC60au) globalThis.AudioContext = prevAC60au; else delete globalThis.AudioContext;
+}
+console.log(`touha ui tests round60-audio: ${n}/${n} passed`);

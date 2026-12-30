@@ -70,7 +70,7 @@ export const TOUHA_HUD_CSS = `
 #touha-offer{position:fixed;z-index:11;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;
  max-height:calc(100dvh - 140px);overflow:auto;background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-offer[hidden]{display:none}
-#touha-jobstrip{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;background:#10151ad9;border:1px solid #4caf50;border-radius:14px;padding:8px 12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;gap:8px;align-items:center}
+#touha-jobstrip{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;overflow:auto;background:#10151ad9;border:1px solid #4caf50;border-radius:14px;padding:8px 12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;gap:8px;align-items:center}
 #touha-jobstrip[hidden]{display:none}
 #touha-jobstrip{flex-wrap:wrap}#touha-jobstrip .tj-text{flex:1 1 150px;font-size:15px;font-weight:700;line-height:1.5}
 #touha-jobstrip button{min-height:48px;border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:800;background:#c62828;color:#fff;padding:0 14px}
@@ -86,9 +86,9 @@ export const TOUHA_HUD_CSS = `
 #touha-offer.tp-urgent{border-color:#e53935;animation:touha-urgent 0.7s ease-in-out infinite alternate}
 @keyframes touha-urgent{from{box-shadow:0 12px 40px #000a}to{box-shadow:0 0 0 4px #e5393588,0 12px 40px #000a}}
 @media (prefers-reduced-motion:reduce){#touha-offer.tp-urgent{animation:none}}
-@media (max-width:640px){#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))} /* عمود أيسر زي الحبة: بانر/شريط لا يدفنا لوحة الفلوس والبنزين طول المشوار */#touha-nav{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;white-space:normal;border-radius:18px;text-align:center;line-height:1.35}#toast{top:calc(132px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center} /* عمود أيسر تحت زر الموبايل: لا قص مسافة ولا ركوب لوحة #top */#touha-jobstrip.td-below-offer{top:calc(222px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:min(max(190px,calc(100dvh - 322px - (var(--td-scale,1) - 1)*112px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))),calc(100dvh - 294px - (var(--td-scale,1) - 1)*104px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
-@media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}#touha-phone{max-height:calc(100dvh - 182px - (var(--td-scale,1) - 1)*96px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* لوحة landscape تقف فوق عنقود اللمس لا تغطي صف الكاميرا/الكلاكس */
-@media (min-width:641px) and (max-width:859px){#touha-offer,#touha-jobstrip{width:min(420px,calc(100vw - 460px))}#touha-nav{max-width:min(420px,calc(100vw - 460px))}#touha-jobstrip{flex-wrap:wrap}} /* بانر لا يحجب لوحة المضيف العلوية في landscape/تابلت */
+@media (max-width:640px){#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))} /* عمود أيسر زي الحبة: بانر/شريط لا يدفنا لوحة الفلوس والبنزين طول المشوار */#touha-nav{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;white-space:normal;border-radius:18px;text-align:center;line-height:1.35}#toast{top:calc(132px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center} /* عمود أيسر تحت زر الموبايل: لا قص مسافة ولا ركوب لوحة #top */#touha-jobstrip.td-below-offer{top:calc(222px + env(safe-area-inset-top,0px))}#touha-offer .to-text{font-size:15px;line-height:1.55}#touha-jobstrip{padding:6px 10px;max-height:max(120px,calc(100dvh - 300px - (var(--td-scale,1) - 1)*112px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));overflow:auto}#touha-jobstrip .tj-text{font-size:14px;line-height:1.4}#touha-offer{max-height:max(111px,calc(100dvh - 300px - (var(--td-scale,1) - 1)*112px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))} /* عمود ضيق: خط أصغر وسقف يقف فوق عنقود التوجيه (top64+سقف ≤ H-236) لا بانر يبتلع الشاشة لحد المينيماب */#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:min(max(190px,calc(100dvh - 322px - (var(--td-scale,1) - 1)*112px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))),calc(100dvh - 294px - (var(--td-scale,1) - 1)*104px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
+@media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}#touha-phone{max-height:calc(100dvh - 200px - (var(--td-scale,1) - 1)*96px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* لوحة landscape تقف فوق عنقود اللمس وشريط التوجيه فوقه بـ18px لا تغطيهما */
+@media (min-width:641px) and (max-width:899px){#touha-offer,#touha-jobstrip{width:min(420px,calc(100vw - 480px))}#touha-nav{max-width:min(420px,calc(100vw - 480px))}#touha-jobstrip{flex-wrap:wrap}} /* حجز480 لا460 ولحد899: عند860 البانر420 كان يلامس/يركب #top فعليًا */
 @media (max-width:400px){#touha-nav{white-space:normal;border-radius:18px;text-align:center}} /* حبة 320: المسافة والتحذير لا يُقصّان */
 `;
 
@@ -288,20 +288,24 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (Number.isFinite(tm) && tm >= 0) parts.push(`مشوار ${tm >= 999.5 ? (tm/1000).toFixed(1)+'كم' : Math.round(tm)+'م'}`);
     if (Number.isFinite(tm) && tm > 0 && fare > 0) parts.push(`${Math.round(fare/(tm/1000))}ج/كم`);
     if (o.dest) parts.push(`لـ${o.dest}`);
-    if (Number.isFinite(eta) && eta > 0) parts.push(`حوالي ${Math.max(1, Math.round(eta))} دقيقة`); // etaMin كان بيُخزَّن ولا يترسم
+    if (Number.isFinite(eta) && eta > 0) parts.push(eta < 0.75 ? 'أقل من دقيقة' : `حوالي ${Math.round(eta)} دقيقة`); // جولة 60: استلام 115م كان يتعرض «دقيقة» وهو ربعها
     return parts.length ? ' — ' + parts.join(' • ') : ''; }; // بيانات قرار قبل القبول وانت سايق
+  const NAV_ARROWS = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'];
+  let navLabelRaw = null, navLabelCapped = 'الهدف'; // قص التسمية بالحروف لا يتكرر لنفس النص كل رندر
   const navText = () => { const n = phone.nav; if (!n || typeof n !== 'object') return null;
     const bd = hnum(n.bearingDeg), dm = hnum(n.distM);
-    const arrow = Number.isFinite(bd) ? ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((bd % 360) + 360) % 360 / 45) % 8] : '📍';
+    const arrow = Number.isFinite(bd) ? NAV_ARROWS[Math.round(((bd % 360) + 360) % 360 / 45) % 8] : '📍';
     const dist = Number.isFinite(dm) && dm >= 0 ? (dm >= 999.5 ? (dm/1000).toFixed(1)+'كم' : Math.round(dm)+'م') : '';
-    const label = typeof n.label === 'string' && n.label.trim() ? [...n.label.trim()].slice(0, 40).join('') : 'الهدف';
+    if (n.label !== navLabelRaw) { navLabelRaw = n.label;
+      navLabelCapped = typeof n.label === 'string' && n.label.trim() ? [...n.label.trim()].slice(0, 40).join('') : 'الهدف'; }
+    const label = navLabelCapped;
     const near = Number.isFinite(dm) && dm >= 0 ? (dm <= 7 ? ' — اقف خالص جنبه 🛑' : dm <= 18 ? ' — هدّي… 🐢' : '') : ''; const fare = !phone.activeJob && phone.job?.fare > 0 ? ` — العداد ${formatMoney(phone.job.fare)}` : ''; return `${arrow} ${label}${dist ? ' — ' + dist : ''}${near}${fare}`; }; // الشريط يعرض العداد مع الطلب النشط بلا ازدواج؛ قرب وعداد في الحبة: لا فتح موبايل وانت سايق للخريطة والشريط والحبة: لا اختلاف مسافة/اتجاه بينهم
   const activeText = () => { const j = phone.activeJob; if (!j) return null;
     const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
     return `${j.kind === 'delivery' ? '🛵' : '🚖'} طلب شغال: ${j.text} — ${j.stage === 'dropoff' ? 'العداد ' : ''}${formatMoney(meter)} — ${j.stage === 'dropoff' ? 'في الطريق للتوصيل 📍' : 'روح استلم الأول 📍'}${offerDetails(j)}`; };
-  function viewText() {
+  function viewText(navT) {
     switch (phone.app) {
-      case 'job': return activeText() ?? `🚖 ${phone.job?.text ?? 'مفيش شغلانة دلوقتي'}${phone.job?.fare ? ` — الأجرة ${formatMoney(phone.job.fare)}` : ''}`;
+      case 'job': return activeText() ?? `🚖 ${phone.job?.text ?? 'مفيش شغلانة دلوقتي'}${phone.job?.fare ? ` — الأجرة ${formatMoney(phone.job.fare)}` : ' — العرض الجاي هيظهر في بانر فوق الشاشة، اقبله من هناك'}`; // جولة 60: فراغ بلا إرشاد كان حالة ميتة للاعب جديد
       case 'family': { const basket = (phone.familyNeed ?? 0) > 0
           ? `طلبات البيت: ${familyBasket(phone.familyNeed).map(x => `${x.name} ${formatMoney(x.amount)}`).join('، ')} — الإجمالي ${formatMoney(Math.max(1, Math.round(phone.familyNeed)))}`
           : 'طلبات البيت خلصانة النهاردة ✅'; // الرسالة لا تخفي السلة والإجمالي
@@ -310,9 +314,9 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
           : (phone.inbox?.family ? `💬 ${phone.inbox.family}` : '');
         return `🏠 ${said ? `${said} — ` : ''}${basket}`; }
       case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج`).join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
-      case 'map': { const t = navText(); return t ? `🗺️ ${t}` : '🗺️ مفيش هدف محدد دلوقتي'; } // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
+      case 'map': return navT ? `🗺️ ${navT}` : '🗺️ مفيش هدف محدد دلوقتي'; // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
       case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
-      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText() : null) ?? (h.length ? h.map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 طلبات الدليفري بتظهر هنا أول ما تيجي')); } // سجل مخزّن يُعرض لا يموت
+      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText() : null) ?? (h.length ? h.map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 مفيش طلبات دليفري دلوقتي')); } // سجل مخزّن يُعرض لا يموت
       case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'} — المستوى ${Math.round((audio.volume ?? 0.8) * 100)}%` : '⚙️ الإعدادات';
       default: return '';
     }
@@ -320,6 +324,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   let lastKey = '', lastHostKey = null, hostGen = 0, driveEl = null, coarseMql = null; try { coarseMql = globalThis.matchMedia?.('(pointer:coarse)') ?? null; } catch {} // كاش: لا MQL جديد كل رندر // hostSlot لا يُنادى 6/ثانية: إعادة بناء أزرار المضيف كل مزامنة تضيّع نقرات
   let lastBtnHtml = null, lastViewText = null, lastBannerText = null, lastStripText = null, lastNavText = null;
+  let lastBannerOfferKey = null, lastStripBuiltKey = null; // نص مخفي يُبنى عند وصول عرض/طلب جديد، وعدّاده لا يُعاد بناؤه كل ثانية وهو مخفي
   let lastMeasureKey = null, announcedOfferKey = null, announcedStripKey = null;
   // كتابات DOM محروسة: قيمة زي ما هي لا تُكتب تاني (كان ~48 كتابة/رندر حتى لو اتغير متر واحد)
   const setHidden = (el, v) => { v = !!v; if (el.hidden !== v) el.hidden = v; };
@@ -327,95 +332,145 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const setClass = (el, v) => { if (el.className !== v) el.className = v; };
   const setAttr = (el, k, v) => { const c = el._attrCache ?? (el._attrCache = {}); if (c[k] !== v) { c[k] = v; el.setAttribute?.(k, v); } };
   const setTop = (el, v) => { if (el.style.top !== v) el.style.top = v; };
+  const encV = v => v === null || v === undefined ? '\x1f' // ترميز مفتاح رندر بلا JSON: نوع+طول يمنعان التصادم
+    : typeof v === 'number' ? '#' + v + '\x1f'
+    : typeof v === 'boolean' ? (v ? 'T\x1f' : 'F\x1f')
+    : '$' + String(v).length + ':' + v + '\x1f';
+  const encHistV = h => { if (!Array.isArray(h)) return '~\x1f';
+    let c = 0; for (const x of h) if (typeof x === 'string') c++;
+    let out = c + '['; for (const x of h) if (typeof x === 'string') out += x.length + ':' + x + '\x1e';
+    return out + ']\x1f'; };
   const distKey = d => !Number.isFinite(d) ? -1 : d >= 999.5 ? (d / 1000).toFixed(1) : Math.round(d); // بدقة العرض حرفيًا: 1م تحت كم، 0.1كم فوقها (حدود toFixed لا تقريب حسابي)
   const etaKey = v => Number.isFinite(v) && v > 0 ? Math.round(v) : -1;
-  const lastAppHtml = {}; // كاش DOM: تحديث مسافة لا يعيد بناء زر الموبايل وأزرار التطبيقات كل رندر
+  const lastAppBadge = {}; // كاش DOM: تحديث مسافة لا يعيد بناء زر الموبايل وأزرار التطبيقات كل رندر
   let deadNotified=false; const reconcileDead = () => { if (batteryDead(phone) && phone.open) { closePhone(phone);
     if (!phone.open && !deadNotified) { deadNotified=true; try { onToggle?.(false); } catch {} } return true; } if (!batteryDead(phone)) deadNotified=false; return false; }; // مجمّدة مفتوحة وميتة: إبلاغ مرة لا 6/ث // موت أثناء الفتح: قفل وإبلاغ مرة واحدة، لا لوحة ترجع بعد الشحن لوحدها
   function render(force = false) {
     if (destroyed) return false;
     reconcileDead();
     // مفتاح بدقة النص المعروض فعلًا: مسافة 0.1م/اتجاه 1°/كسور فلوس كانت ترسم 6/ثانية بلا أي تغيير مرئي
-    const key = JSON.stringify([phone.open, phone.app, Math.floor(hnum(phone.wallet) || 0), phone.familyNeed,
-      Math.floor(hnum(phone.familySentToday) || 0), batteryPercent(phone.battery),
-      PHONE_APPS.map(a => Math.min(99, unreadNum(phone.unread?.[a]))), phone.job?.text, Math.floor(hnum(phone.job?.fare) || 0),
-      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x=>typeof x==='string') : '', Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x=>typeof x==='string') : '', Array.isArray(phone.history?.family) ? phone.history.family.filter(x=>typeof x==='string') : '', phone.nav?.label, phone.nav && distKey(hnum(phone.nav.distM)), phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2), confirmCancel && Date.now() - confirmCancel.at <= 4000 ? confirmCancel.key : null, confirmSend && Date.now() - confirmSend.at <= 4000 ? confirmSend.amount : null, phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1), Array.isArray(phone.ledger) ? phone.ledger.map(x => [x?.label ?? '', x?.delta ?? '']) : '', audio?.muted, audio && Math.round((audio.volume ?? 0.8) * 100), audio && [0.35, 0.8, 1].findIndex(v => Math.abs((audio.volume ?? -1) - v) < 0.01), // حالة فاسدة مسترجعة لا ترمي في مفتاح الرسم
-      phone.offer?.id, phone.offer?.text, Math.floor(hnum(phone.offer?.fare) || 0), phone.offer?.kind, distKey(hnum(phone.offer?.pickupM)), distKey(hnum(phone.offer?.tripM)), phone.offer?.dest, etaKey(hnum(phone.offer?.etaMin)), etaKey(hnum(phone.activeJob?.etaMin)), phone.activeJob?.kind, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, Math.floor(hnum(phone.activeJob?.fare) || 0), phone.activeJob?.dest, distKey(hnum(phone.activeJob?.tripM)), distKey(hnum(phone.activeJob?.pickupM)), hnum(phone.offer?.tripM) > 0 ? Math.round(hnum(phone.offer.fare)/(hnum(phone.offer.tripM)/1000)) : -1, hnum(phone.activeJob?.tripM) > 0 ? Math.round(hnum(phone.activeJob.fare)/(hnum(phone.activeJob.tripM)/1000)) : -1, phone.offer && Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0))), !!phone.nextOffer, batteryDead(phone), !!(driveEl ??= doc.getElementById?.('touha-drive'))]); // قيادة ركبت بعدنا تُخفي كلاكس HUD (مكاشة)
+    const nowMs = (confirmCancel || confirmSend) ? Date.now() : 0; // ساعة واحدة للرندر، وكسولة بلا تأكيد معلّق
+    const dead = batteryDead(phone), pct = batteryPercent(phone.battery);
+    // مفتاح سلسلة بترميز نوع/طول: JSON.stringify بمصفوفات وfilter/map كل رندر
+    // كان ~250 حرفًا مبنيًا ليُقارن ويُرمى؛ نفس حقول التغيير حرفيًا بلا صناديق.
+    let key = '';
+    key += encV(phone.open); key += encV(phone.app); key += encV(Math.floor(hnum(phone.wallet) || 0)); key += encV(phone.familyNeed);
+    key += encV(Math.floor(hnum(phone.familySentToday) || 0)); key += encV(pct);
+    for (const a of PHONE_APPS) key += encV(Math.min(99, unreadNum(phone.unread?.[a])));
+    key += encV(phone.job?.text); key += encV(Math.floor(hnum(phone.job?.fare) || 0));
+    key += encV(phone.inbox?.messages); key += encV(phone.inbox?.delivery); key += encV(phone.inbox?.family);
+    key += encHistV(phone.history?.messages); key += encHistV(phone.history?.delivery); key += encHistV(phone.history?.family);
+    key += encV(phone.nav?.label);
+    key += encV(phone.nav && distKey(hnum(phone.nav.distM)));
+    key += encV(phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2));
+    key += encV(confirmCancel && nowMs - confirmCancel.at <= 4000 ? confirmCancel.key : null);
+    key += encV(confirmSend && nowMs - confirmSend.at <= 4000 ? confirmSend.amount : null);
+    key += encV(phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1));
+    if (Array.isArray(phone.ledger)) { key += phone.ledger.length + '[';
+      for (const x of phone.ledger) { key += encV(x?.label ?? ''); key += encV(x?.delta ?? ''); } key += ']\x1f'; }
+    else key += '~\x1f';
+    key += encV(audio?.muted); key += encV(audio && Math.round((audio.volume ?? 0.8) * 100));
+    { let vi = -1; if (audio) { const av = audio.volume ?? -1;
+        if (Math.abs(av - 0.35) < 0.01) vi = 0; else if (Math.abs(av - 0.8) < 0.01) vi = 1;
+        else if (Math.abs(av - 1) < 0.01) vi = 2; } key += encV(audio && vi); } // حالة فاسدة مسترجعة لا ترمي في مفتاح الرسم
+    key += encV(phone.offer?.id); key += encV(phone.offer?.text); key += encV(Math.floor(hnum(phone.offer?.fare) || 0));
+    key += encV(phone.offer?.kind); key += encV(distKey(hnum(phone.offer?.pickupM))); key += encV(distKey(hnum(phone.offer?.tripM)));
+    key += encV(phone.offer?.dest); key += encV(etaKey(hnum(phone.offer?.etaMin))); key += encV(etaKey(hnum(phone.activeJob?.etaMin)));
+    key += encV(phone.activeJob?.kind); key += encV(phone.activeJob?.id); key += encV(phone.activeJob?.stage);
+    key += encV(phone.activeJob?.text); key += encV(Math.floor(hnum(phone.activeJob?.fare) || 0));
+    key += encV(phone.activeJob?.dest); key += encV(distKey(hnum(phone.activeJob?.tripM)));
+    key += encV(distKey(hnum(phone.activeJob?.pickupM)));
+    key += encV(hnum(phone.offer?.tripM) > 0 ? Math.round(hnum(phone.offer.fare)/(hnum(phone.offer.tripM)/1000)) : -1);
+    key += encV(hnum(phone.activeJob?.tripM) > 0 ? Math.round(hnum(phone.activeJob.fare)/(hnum(phone.activeJob.tripM)/1000)) : -1);
+    key += encV(phone.offer && Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0))));
+    key += encV(!!phone.nextOffer); key += encV(dead); key += encV(!!(driveEl ??= doc.getElementById?.('touha-drive'))); // قيادة ركبت بعدنا تُخفي كلاكس HUD (مكاشة)
     if (!force && key === lastKey) return false;
-    if (!force && lastKey && msg.textContent && !(confirmSend && Date.now() - confirmSend.at <= 4000)) { msg.textContent = ''; confirmSend = null; } // عدّاد عرض بيتغير كل ثانية لا يلغي تأكيد 4ث بعد ثانية؛ رسالة قديمة تانية تتمسح
+    if (!force && lastKey && msg.textContent && !(confirmSend && nowMs - confirmSend.at <= 4000)) { msg.textContent = ''; confirmSend = null; } // عدّاد عرض بيتغير كل ثانية لا يلغي تأكيد 4ث بعد ثانية؛ رسالة قديمة تانية تتمسح
     lastKey = key;
     const unread = unreadTotal(phone);
-    const btnHtml = `${batteryDead(phone) ? '🪫 اشحن الموبايل' : batteryPercent(phone.battery) <= 20 ? `🪫 موبايلي ${batteryPercent(phone.battery)}%` : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
+    const btnHtml = `${dead ? '🪫 اشحن الموبايل' : pct <= 20 ? `🪫 موبايلي ${pct}%` : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
     if (btnHtml !== lastBtnHtml) { lastBtnHtml = btnHtml; btn.innerHTML = btnHtml; }
     setAttr(btn, 'aria-expanded', String(!!phone.open));
     setAttr(btn, 'aria-label', phone.open ? 'اقفل موبايل الأسطى' : 'افتح موبايل الأسطى');
-    setHidden(panel, !phone.open || batteryDead(phone)); // لوحة على موبايل ميت لا تعرض محفظة
-    const pct = batteryPercent(phone.battery);
+    setHidden(panel, !phone.open || dead); // لوحة على موبايل ميت لا تعرض محفظة
     setText(batt, `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`);
     setClass(batt, `tp-batt${pct <= 20 ? ' low' : ''}`);
     setAttr(batt, 'aria-label', `بطارية الموبايل ${pct}%${pct <= 20 ? '، قربت تخلص' : ''}`);
     for (const app of PHONE_APPS) {
       const badge = appBadge(phone, app);
-      const html = `${APP_LABELS[app]}${badge ? `<span class="tp-badge">${badge}</span>` : ''}`;
-      if (html !== lastAppHtml[app]) { lastAppHtml[app] = html; appBtns[app].innerHTML = html; } // مسافة بتتحرك لا تعيد بناء 7 أزرار
+      if (badge !== lastAppBadge[app]) { lastAppBadge[app] = badge;
+        appBtns[app].innerHTML = `${APP_LABELS[app]}${badge ? `<span class="tp-badge">${badge}</span>` : ''}`; } // مسافة بتتحرك لا تعيد بناء 7 أزرار
       setAttr(appBtns[app], 'aria-pressed', String(phone.app === app));
     }
     const offerHere = phone.offer && ((phone.offer.kind === 'delivery' && phone.app === 'delivery') || (phone.offer.kind !== 'delivery' && phone.app === 'job'));
-    const nextView = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
-      ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
-      : (phone.offer && !batteryDead(phone) ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق الشغلانة\n` : '') + viewText(); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
-    if (phone.open && nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } // لوحة مخفية لا تُكتب كل ثانية
-    setHidden(chargeRow, batteryDead(phone) || !(pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !offerHere || batteryDead(phone)); // لا قبول أعمى ولا عرض على موبايل ميت
-    setHidden(jobRow, !(phone.activeJob && (phone.app === 'job' || phone.app === 'delivery')) || batteryDead(phone)); if (lastBusy !== !!phone.activeJob) { lastBusy = !!phone.activeJob; for (const b of acceptBtns) { b.disabled = lastBusy; b.textContent = lastBusy ? '⏳ عندك طلب شغال' : '✅ اقبل'; } }
-    setHidden(banner, hudPaused || !(phone.offer && !batteryDead(phone) && !phone.open)); // لوحة مفتوحة: العرض جوه/شارة، بانر تحتها كان يغطي أزرار المشي // بوز: بانر مخفي فلا قبول ورا القائمة // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
+    const navT = navText(); // مرة واحدة للرندر: خريطة/شريط/حبة بنفس النص
+    if (phone.open) { // لوحة مقفولة: نص العرض/التطبيق لا يُبنى أصلًا ليُرمى
+      const nextView = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
+        ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
+        : (phone.offer && !dead ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق الشغلانة\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
+      if (nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } } // لوحة مخفية لا تُكتب كل ثانية
+    setHidden(chargeRow, dead || !(pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !offerHere || dead); // لا قبول أعمى ولا عرض على موبايل ميت
+    setHidden(jobRow, !(phone.activeJob && (phone.app === 'job' || phone.app === 'delivery')) || dead); if (lastBusy !== !!phone.activeJob) { lastBusy = !!phone.activeJob; for (const b of acceptBtns) { b.disabled = lastBusy; b.textContent = lastBusy ? '⏳ عندك طلب شغال' : '✅ اقبل'; } }
+    setHidden(banner, hudPaused || !(phone.offer && !dead && !phone.open)); // لوحة مفتوحة: العرض جوه/شارة، بانر تحتها كان يغطي أزرار المشي // بوز: بانر مخفي فلا قبول ورا القائمة // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
     setHidden(volRow, !(phone.app === 'settings' && audio));
-    for (const row of setRows) { setHidden(row, phone.app !== 'settings');
-      for (const b of row.children ?? []) if (b.dataset?.setting) setAttr(b, 'aria-pressed', String(String(playerSettings[b.dataset.setting]) === b.dataset.value)); }
-    for (const b of volRow.children ?? []) setAttr(b, 'aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
+    for (const row of setRows) setHidden(row, phone.app !== 'settings');
+    if (phone.app === 'settings') { // aria الإعدادات لا يُفحص كل رندر بره تطبيقها؛ دخولها يغيّر مفتاح الرندر فيُحدَّث
+      for (const row of setRows) for (const b of row.children ?? [])
+        if (b.dataset?.setting) setAttr(b, 'aria-pressed', String(String(playerSettings[b.dataset.setting]) === b.dataset.value));
+      for (const b of volRow.children ?? []) setAttr(b, 'aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01)); }
     if (touchButtons) setHidden(touch, !!driveEl); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
     if (!phone.activeJob) confirmCancel = null; setText(jobCancel, confirmCancel ? 'متأكد؟ دوس تاني للإلغاء' : 'إلغاء الطلب الشغال'); /* زرا إلغاء متزامنان */
     setHidden(strip, hudPaused || !phone.activeJob || phone.open); // عرض معلّق لا يخفي إلغاء الطلب الشغال: الشريط ينزل تحت البانر ويبقى قابلًا للدوس
-    setClass(strip, phone.offer && !batteryDead(phone) && !phone.open ? 'td-below-offer' : '');
+    setClass(strip, phone.offer && !dead && !phone.open ? 'td-below-offer' : '');
     const stripKey = phone.activeJob ? phone.activeJob.kind + ':' + phone.activeJob.id + ':' + phone.activeJob.stage : null;
     if (!strip.hidden && stripKey && stripKey !== announcedStripKey) { setAttr(strip, 'aria-live', 'polite'); announcedStripKey = stripKey; }
     else setAttr(strip, 'aria-live', 'off'); // قبل تغيير النص: مسافة كل تحديث لا تُقرأ، المرحلة بس تُعلن مرة
     if (!stripKey) announcedStripKey = null;
-    if (phone.activeJob) { const j = phone.activeJob; const t = navText();
-      const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
-      const short = `${j.kind === 'delivery' ? '🛵' : '🚖'} ${j.stage === 'dropoff' ? 'في الطريق للتوصيل — العداد' : 'روح استلم'} ${formatMoney(meter)}${t ? ` — ${t}` : (j.dest ? ` — لـ${j.dest}` : '')}`; // عداد جارٍ ظاهر أثناء القيادة، لا أجرة عرض ثابتة
-      if (short !== lastStripText) { lastStripText = short; stripText.textContent = short; }
+    if (phone.activeJob) { const j = phone.activeJob;
+      if (!strip.hidden || stripKey !== lastStripBuiltKey) { lastStripBuiltKey = stripKey; const t = navT;
+        const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
+        const short = `${j.kind === 'delivery' ? '🛵' : '🚖'} ${j.stage === 'dropoff' ? 'في الطريق للتوصيل — العداد' : 'روح استلم'} ${formatMoney(meter)}${t ? ` — ${t}` : (j.dest ? ` — لـ${j.dest}` : '')}`; // عداد جارٍ ظاهر أثناء القيادة، لا أجرة عرض ثابتة
+        if (short !== lastStripText) { lastStripText = short; stripText.textContent = short; } } // شريط مخفي: نصه لا يُبنى، وعند ظهوره يُبنى ويُقارن
       const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? '');
-      if (!confirmCancel || confirmCancel.key !== jobKey || Date.now() - confirmCancel.at > 4000) { confirmCancel = null; setText(stripCancel, 'إلغاء الطلب'); setText(jobCancel, 'إلغاء الطلب الشغال'); } else setText(stripCancel, 'متأكد؟ دوس تاني'); } // تأكيد مسلّح لا يعيش لطلب جديد بنفس id بعد إلغاء خارجي // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
-    const navT = navText();
+      if (!confirmCancel || confirmCancel.key !== jobKey || nowMs - confirmCancel.at > 4000) { confirmCancel = null; setText(stripCancel, 'إلغاء الطلب'); setText(jobCancel, 'إلغاء الطلب الشغال'); } else setText(stripCancel, 'متأكد؟ دوس تاني'); } // تأكيد مسلّح لا يعيش لطلب جديد بنفس id بعد إلغاء خارجي // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
     setHidden(navPill, hudPaused || !navT || phone.open || !!phone.offer || !!phone.activeJob); // ملاحة مضيف لا تموت بموت بطارية الموبايل // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     if (navT && !navPill.hidden && navT !== lastNavText) { lastNavText = navT; navPill.textContent = navT; }
     const offerKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
     if (!banner.hidden && offerKey && offerKey !== announcedOfferKey) { setAttr(banner, 'aria-live', 'polite'); announcedOfferKey = offerKey; }
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
-    if (phone.offer) { const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'}`; // تعليمة كيبورد لا تظهر للاعب لمس
-      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; }
+    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'}`; // تعليمة كيبورد لا تظهر للاعب لمس
+      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } } // بانر مخفي: نصه لا يُبنى كل ثانية عدّاد
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
     setHidden(action, !((phone.app === 'family' && (phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio))); // لا زر ميت لحاجة كسرية
-    setHidden(hostEl, !hostSlot || !['job','family','settings'].includes(phone.app)); /* محتوى مضيف لا يظهر تحت كل تطبيق */ const hostKey = phone.open && !batteryDead(phone) && ['job','family','settings'].includes(phone.app) ? phone.app : null; // لا بناء محتوى مضيف لتطبيق مخفي
+    setHidden(hostEl, !hostSlot || !['job','family','settings'].includes(phone.app)); /* محتوى مضيف لا يظهر تحت كل تطبيق */ const hostKey = phone.open && !dead && ['job','family','settings'].includes(phone.app) ? phone.app : null; // لا بناء محتوى مضيف لتطبيق مخفي
     if (hostSlot && hostKey !== lastHostKey) { if (hostKey) { try { hostSlot(hostEl, phone.app); lastHostKey = hostKey; hostGen++; } catch { lastHostKey = null; } } else lastHostKey = hostKey; } // رمي مرة لا يموت المحتوى: المحاولة الجاية في رندر تالي
     setText(action, phone.app === 'settings'
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠');
     // مواضع مقاسة لا ثابتة، والقياس (offsetHeight = layout قسري) عند تغير ما يغيّر الارتفاع بس لا كل رندر؛ رندر قسري يعيد القياس دايمًا
     if (force) lastMeasureKey = null;
-    const measureKey = [banner.hidden, strip.hidden, phone.open, phone.app, chargeRow.hidden, jobRow.hidden, offerRow.hidden, action.hidden, !!msg.textContent, hostGen, bannerText.textContent.length>90, stripText.textContent.length>60].join('|'); // عدّاد ثانية لا يفرض layout؛ طول نص تقريبي بس
+    const measureKey = (banner.hidden?'1':'0') + (strip.hidden?'1':'0') + (navPill.hidden?'1':'0')
+      + (phone.open?'1':'0') + phone.app + (chargeRow.hidden?'1':'0') + (jobRow.hidden?'1':'0')
+      + (offerRow.hidden?'1':'0') + (action.hidden?'1':'0') + (msg.textContent?'1':'0') + hostGen
+      + '|' + Math.floor(bannerText.textContent.length / 16) + '|' + Math.floor(stripText.textContent.length / 16)
+      + '|' + Math.floor(navPill.textContent.length / 16); // دلاء16 حرفًا: التفاف سطر داخل دلو boolean قديم كان يسيب توست/شريط على موضع مقاس قديم
     if (measureKey !== lastMeasureKey) { lastMeasureKey = measureKey;
       if (!banner.hidden && phone.open) { const ph = panel.offsetHeight; // سقف فوق عنقودي المشي: بانر يركب أسفل لوحة قابلة للتمرير ولا يغطي أزرار المشي
         setTop(banner, ph ? `max(calc(72px + env(safe-area-inset-top,0px)),min(calc(${72 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 190px - (var(--td-scale,1) - 1)*112px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
       else if (!banner.hidden) setTop(banner, '');
       if (!strip.hidden && !banner.hidden) { const bt = banner.offsetTop || 64;
-        const sh = strip.offsetHeight || 64; const mh = `max(120px,calc(100dvh - ${bt}px - ${sh + 8}px - env(safe-area-inset-bottom,0px)))`; // حجز ارتفاع الشريط المقاس لا 98 ثابتة
-        if (banner.style.maxHeight !== mh) banner.style.maxHeight = mh; // بانر بسقفه لا يدفع إلغاء الشريط بره الشاشة
+        const sh = strip.offsetHeight || 64;
+        const vw = win.innerWidth, vh = win.innerHeight; // win معرّف تحت قبل أول render فعلي
+        const touchReserve = vw <= 640 ? (vh <= 420 ? 114 : 228) : 0; // عنقود توجيه بورتريه: bottom116+ارتفاع112؛ landscape: 12+106 — البانر+الشريط يقفان فوقه لا فوق أزرار التوجيه
+        const mh = `max(111px,calc(100dvh - ${bt + sh + 8 + touchReserve}px - (var(--td-scale,1) - 1)*${vh <= 420 ? 96 : 112}px - env(safe-area-inset-bottom,0px)))`;
+        if (banner.style.maxHeight !== mh) banner.style.maxHeight = mh; // بانر بسقفه لا يدفع إلغاء الشريط فوق العنقود/بره الشاشة
+        const smh = `max(120px,calc(100dvh - ${bt + 111 + 8 + touchReserve}px - (var(--td-scale,1) - 1)*${vh <= 420 ? 96 : 112}px - env(safe-area-inset-bottom,0px)))`;
+        if (strip.style.maxHeight !== smh) strip.style.maxHeight = smh; // شريط بنص متطرف لا يبتلع العنقود حتى لو البانر عند أرضيته111
         const bh = banner.offsetHeight;
         setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); }
-      else { if (banner.style.maxHeight) banner.style.maxHeight = ''; setTop(strip, ''); }
-      const toastEl = doc.getElementById?.('toast'); if (toastEl) { const under = !banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0; setTop(toastEl, under ? under+'px' : ''); } } // توست تحت البانر/الشريط لا فوق نص العرض
+      else { if (banner.style.maxHeight) banner.style.maxHeight = ''; if (strip.style.maxHeight) strip.style.maxHeight = ''; setTop(strip, ''); }
+      const toastEl = doc.getElementById?.('toast'); if (toastEl) { const under = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, !navPill.hidden ? (navPill.offsetTop||0)+(navPill.offsetHeight||0)+8 : 0); setTop(toastEl, under ? under+'px' : ''); } } // توست تحت البانر/الشريط/حبة الهدف لا فوق أي نص شغال
     return true;
   }
 
