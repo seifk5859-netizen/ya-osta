@@ -87,7 +87,7 @@
 import * as THREE from 'three';
 import { mountTouchControls } from './src/ui/touha/touch-controls.mjs'; // تحكم لمس الحاجة توحة
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
-import { encounterableAt, applyFavor } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
+import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
 const SEED = 20261230;
@@ -580,6 +580,7 @@ const game = {
   hour: 8, started: false, phase: 'pickup', // pickup | dropoff
   passenger: null, comfort: 100, fare: 0, tripDist: 0,
   neighborStanding: save.neighborStanding ?? {}, neighborEncounters: save.neighborEncounters ?? 0,
+  neighborFavorStamps: save.neighborFavorStamps ?? {}, totalHours: save.totalHours ?? 8, // عدّاد رتيب لكولداون شهد
 };
 const PASSENGERS = [
   { name: 'الحاج محمود', dest: 'الكورنيش', lines: ['على البحر يا أسطى، عايز أشم هوا', 'العداد ده بيجري ليه يا أسطى؟', 'على مهلك، أنا مش مستعجل'] },
@@ -623,7 +624,8 @@ function toast(text) {
 function persist() {
   localStorage.setItem('bahr-el-noor-save', JSON.stringify(
     { money: game.money, rating: game.rating, trips: game.trips, familyPaid: game.familyPaid,
-      neighborStanding: game.neighborStanding, neighborEncounters: game.neighborEncounters }));
+      neighborStanding: game.neighborStanding, neighborEncounters: game.neighborEncounters,
+      neighborFavorStamps: game.neighborFavorStamps, totalHours: game.totalHours }));
 }
 function refreshHUD() {
   $('money').textContent = `${Math.floor(game.money)} ج`;
@@ -650,14 +652,20 @@ function renderNeighbor() {
     Math.floor(game.hour * 2) + game.neighborEncounters);
   if (!d) { text.textContent = 'مفيش حد قابل للمقابلة دلوقتي.'; return; }
   const standing = Math.round(game.neighborStanding[d.id] ?? 0);
-  text.textContent = `${d.name} في ${PLACE_AR[d.place] || d.place} (${d.activity}) — سمعتك عنده ${standing}. «${d.line}»`;
+  const cdLeft = favorCooldownLeft(game.neighborFavorStamps, d.id, game.totalHours);
+  text.textContent = `${d.name} في ${PLACE_AR[d.place] || d.place} (${d.activity}) — سمعتك عنده ${standing}` +
+    (cdLeft > 0 ? ` (المعروف الجاي بعد ${Math.ceil(cdLeft)} ساعة لعب)` : '') + `. «${d.line}»`;
   for (const r of d.replies) {
     const b = document.createElement('button');
     b.textContent = r.text; b.style.margin = '6px 0 0 6px';
     b.onclick = () => {
-      game.neighborStanding = applyFavor(game.neighborStanding, d.id, r.action);
+      const res = applyFavorOnce(game.neighborStanding, game.neighborFavorStamps,
+        d.id, r.action, game.totalHours); // معروف إيجابي واحد لكل جار كل 24 ساعة لعب
+      game.neighborStanding = res.standing; game.neighborFavorStamps = res.stamps;
       game.neighborEncounters++; persist(); renderNeighbor();
-      toast(`سمعتك عند ${d.name} بقت ${Math.round(game.neighborStanding[d.id] ?? 0)} 🏢`);
+      toast(res.applied ? `سمعتك عند ${d.name} بقت ${Math.round(game.neighborStanding[d.id] ?? 0)} 🏢`
+        : res.reason === 'cooldown' ? `${d.name} لسه فاكر معروفك — استنى شوية قبل معروف تاني 🏢`
+        : `سمعتك عند ${d.name} وصلت آخرها 🏢`);
     };
     box.appendChild(b);
   }
@@ -838,6 +846,7 @@ function step(dt) {
   player.fuel = clamp(player.fuel - moved * .012 - (gas ? dt * .05 : 0), 0, 100);
   game.energy = clamp(game.energy - dt * .22, 0, 100);
   game.hour = (game.hour + dt / 150) % 24;            // اليوم الكامل ~ ساعة لعب
+  game.totalHours += dt / 150;                        // رتيب: ما بيلفش مع اليوم
 
   /* جسم العربية: ميلان مع اللف والفرامل، عجل بيلف ويلف مع الدركسيون */
   player.mesh.position.copy(player.pos);
