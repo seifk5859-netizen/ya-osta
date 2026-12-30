@@ -29,7 +29,9 @@ check("reverse capped near -15 km/h", v.speed < -1 && v.speed >= -4.2 && v.gear 
 
 const right = drive(taxi(), { throttle: 0.6, steer: 1 }, 4);
 const left = drive(taxi(), { throttle: 0.6, steer: -1 }, 4);
-check("steering turns both ways", right.heading > 0.1 && left.heading < -0.1);
+// Heading wraps to [-PI, PI], so assert on where the car actually went.
+check("steering turns both ways", right.x > 5 && left.x < -5 &&
+  Math.abs(right.heading) <= Math.PI && Math.abs(left.heading) <= Math.PI);
 
 const bus = drive(createVehicle(data.classes.bus, data.fuel.petrol80), { throttle: 1 }, 10);
 const cab = drive(taxi(), { throttle: 1 }, 10);
@@ -109,6 +111,44 @@ check("dashboard and engine audio contracts", dash.speedKmh === kmh(v) && dash.f
 const dead = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { fuelLiters: 0 });
 drive(dead, { throttle: 1 }, 1);
 check("empty tank means engine off in audio", engineAudio(dead).rpm === 0);
+
+// Round 3: opposing-pedal braking, idle burn, engine-off cooling,
+// restore/dashboard consistency, bounded heading.
+v = drive(taxi(), { throttle: 1 }, 5);
+const fwdSpeed = v.speed;
+drive(v, { reverse: 1 }, 2);
+const brakedSpeed = v.speed;
+drive(v, { reverse: 1 }, 2);
+check("reverse pedal brakes a moving car, then reverses",
+  fwdSpeed > 15 && brakedSpeed < fwdSpeed - 10 && v.speed < 0);
+v = drive(taxi(), { reverse: 1 }, 5);
+drive(v, { throttle: 1 }, 2);
+check("throttle stops a rollback and pulls away", v.speed > 0);
+
+v = taxi();
+const idleFuel0 = v.fuelLiters;
+drive(v, {}, 600);
+check("idling burns fuel (~0.6 L/h)", idleFuel0 - v.fuelLiters > 0.05 &&
+  idleFuel0 - v.fuelLiters < 0.2 && v.speed === 0);
+
+v = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { fuelLiters: 0, engineTempC: 40 });
+drive(v, {}, 60);
+check("empty tank never warms the engine", v.engineTempC <= 40.01 && v.rpm === 0);
+v = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { fuelLiters: 0, engineTempC: 120 });
+drive(v, {}, 60);
+check("engine off cools down from overheating", v.engineTempC < 115 && !v.overheated);
+
+const restoredHot = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { speed: -3, engineTempC: 125, fuelLiters: 10 });
+check("restored dashboard agrees before first step",
+  dashboard(restoredHot).gear === -1 && dashboard(restoredHot).overheated &&
+  engineAudio(restoredHot).rpm >= 900);
+
+v = drive(taxi(), { throttle: 0.5, steer: 1 }, 600);
+check("heading stays bounded while circling",
+  Math.abs(v.heading) <= Math.PI && Number.isFinite(v.x) && Number.isFinite(v.z));
 
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
