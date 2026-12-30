@@ -1,12 +1,14 @@
 // حالة موبايل البطل — منطق نقي قابل للاختبار، بلا DOM وبلا أصول خارجية.
 export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delivery', 'settings'];
 
+const money = v => Number.isFinite(v) ? Math.max(0, v) : 0;
+
 export function createPhoneState({ wallet = 240, familyNeed = 180, battery = 0.82 } = {}) {
   return {
     open: false,
     app: 'job',
-    wallet,
-    familyNeed,
+    wallet: money(wallet),
+    familyNeed: money(familyNeed),
     familySentToday: 0,
     battery: clamp01(battery),
     unread: { messages: 0, delivery: 0, family: 0 },
@@ -48,11 +50,11 @@ export function sendFamilyNeeds(state) {
 
 export function drainBattery(state, seconds, { screenOn = true } = {}) {
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
-  state.battery = clamp01(state.battery - Math.max(0, seconds) * rate);
+  state.battery = clamp01(state.battery - Math.max(0, Number.isFinite(seconds) ? seconds : 0) * rate);
   return state.battery;
 }
 
 export function chargeBattery(state, seconds) {
-  state.battery = clamp01(state.battery + Math.max(0, seconds) * 0.002);
+  state.battery = clamp01(state.battery + Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 0.002);
   return state.battery;
 }

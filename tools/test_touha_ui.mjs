@@ -44,3 +44,65 @@ a.setMuted(false);
 ok(a.horn() === false || a.activeVoices >= 0, 'no AudioContext: safe false, no crash');
 
 console.log(`touha ui tests: ${n}/${n} passed`);
+
+// --- واجهة فعلية + محول توصيل (DOM وهمي صغير) ---
+import { createTouhaHud, formatMoney, batteryPercent, unreadTotal } from '../src/ui/touha/hud.mjs';
+import { attachTouhaUi } from '../src/ui/touha/wire.mjs';
+
+ok(formatMoney(240.9) === '240 ج' && formatMoney(NaN) === '0 ج', 'money format guards NaN');
+ok(batteryPercent(0.82) === 82 && batteryPercent(2) === 100 && batteryPercent(NaN) === 0, 'battery percent clamps');
+const pn = createPhoneState({ wallet: NaN, familyNeed: -5 });
+ok(pn.wallet === 0 && pn.familyNeed === 0, 'phone state guards bad money');
+drainBattery(pn, NaN); ok(Number.isFinite(pn.battery), 'battery drain guards NaN dt');
+const hn = createHeroState(); stepHero(hn, { x: NaN, z: Infinity }, NaN);
+ok(Number.isFinite(hn.x) && Number.isFinite(hn.z), 'movement guards NaN input/dt');
+
+class El {
+  constructor(tag) { this.tagName = tag; this.children = []; this.dataset = {}; this.style = {};
+    this.className = ''; this.textContent = ''; this.innerHTML = ''; this.hidden = false; this.listeners = {}; }
+  append(...kids) { this.children.push(...kids); }
+  appendChild(k) { this.children.push(k); return k; }
+  setAttribute(k, v) { (this.attrs ??= {})[k] = v; }
+  addEventListener(k, fn) { (this.listeners[k] ??= []).push(fn); }
+  removeEventListener() {}
+  remove() { this.removed = true; }
+  click() { for (const fn of this.listeners.click ?? []) fn({}); }
+}
+function fakeDoc() {
+  const byId = {};
+  const doc = { head: new El('head'), body: new El('body'), listeners: {},
+    createElement: t => new El(t),
+    getElementById: id => byId[id] ?? null,
+    addEventListener(k, fn) { (this.listeners[k] ??= []).push(fn); },
+    removeEventListener() {} };
+  const origAppend = doc.body.append.bind(doc.body);
+  doc.body.append = (...kids) => { for (const k of kids) if (k.id) byId[k.id] = k; origAppend(...kids); };
+  return doc;
+}
+
+const doc = fakeDoc();
+const game = { money: 240, familyNeed: 180, familyPaid: 0, phase: 'pickup', fare: 0,
+               passenger: { name: 'الحاج محمود', dest: 'الكورنيش' } };
+let persisted = 0, toasted = '';
+const ui = attachTouhaUi({ game, doc, toast: t => toasted = t, persist: () => persisted++ });
+ok(ui.ok, 'wire attaches hud');
+ok(ui.sync(0.01) === false, 'sync throttled below 6/s');
+ui.sync(0.2);
+ok(ui.phone.job.text.includes('الحاج محمود'), 'job syncs from game');
+notify(ui.phone, 'messages');
+ok(unreadTotal(ui.phone) === 1, 'unread total');
+const phoneBtn = doc.body.children.find(e => e.id === 'touha-phone-btn');
+const panel = doc.body.children.find(e => e.id === 'touha-phone');
+ok(phoneBtn && panel && panel.hidden, 'panel starts hidden');
+phoneBtn.click();
+ok(ui.phone.open && !panel.hidden, 'phone button opens panel');
+const appsEl = panel.children[1];
+appsEl.children.find(b => b.dataset.app === 'family').click();
+ok(ui.phone.app === 'family', 'family app opens');
+panel.children[3].click(); // زر إرسال طلبات البيت
+ok(game.money === 60 && game.familyPaid === 180 && persisted === 1, 'family send reflects on game + persist');
+ok(toasted.includes('طلبات البيت'), 'toast on family send');
+ui.destroy();
+ok(panel.removed && phoneBtn.removed, 'destroy removes hud');
+ok(createTouhaHud({ doc: null, phone: ui.phone }).ok === false, 'hud without DOM fails safely');
+console.log(`touha ui tests total: ${n}/${n} passed`);

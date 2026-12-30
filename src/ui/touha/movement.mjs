@@ -20,14 +20,15 @@ function shortestAngle(a) {
 
 // input: {x,z} اتجاه مرغوب (يُطبَّع)، run: جري. dt بالثواني.
 export function stepHero(state, input, dt) {
-  const step = Math.min(Math.max(dt, 0), 0.1); // سقف ضد قفزات التبويب
-  const len = Math.hypot(input.x || 0, input.z || 0);
-  const wantRun = !!input.run && state.stamina > 0.05;
+  const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
+  const ix = Number.isFinite(input?.x) ? input.x : 0, iz = Number.isFinite(input?.z) ? input.z : 0;
+  const len = Math.hypot(ix, iz);
+  const wantRun = !!input?.run && state.stamina > 0.05;
   const target = len > 0.01
     ? (wantRun ? SPEEDS.run : (state.stamina <= 0.05 ? SPEEDS.tired : SPEEDS.walk))
     : 0;
-  const dx = len > 0.01 ? (input.x / len) * target : 0;
-  const dz = len > 0.01 ? (input.z / len) * target : 0;
+  const dx = len > 0.01 ? (ix / len) * target : 0;
+  const dz = len > 0.01 ? (iz / len) * target : 0;
   const accel = target > 0 ? 6 : 10; // م/ث²
   const blend = Math.min(1, accel * step / Math.max(target, 1));
   state.vx += (dx - state.vx) * blend;

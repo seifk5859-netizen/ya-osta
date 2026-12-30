@@ -1,0 +1,166 @@
+// واجهة موبايل البطل الفعلية — DOM/CSS فقط: صفر draw call وصفر مثلث.
+// المضيف (تكامل مختار) يستدعي update() بحد أقصى 6 مرات/ثانية؛ لا rAF خاص هنا.
+import { PHONE_APPS, openApp, closePhone, sendFamilyNeeds } from './phone-state.mjs';
+
+export const APP_LABELS = {
+  job: '🚖 الشغلانة', family: '👨‍👩‍👧 البيت', wallet: '💰 المحفظة',
+  map: '🗺️ الخريطة', messages: '💬 الرسائل', delivery: '🛵 دليفري', settings: '⚙️ إعدادات',
+};
+
+export function formatMoney(v) {
+  const n = Number.isFinite(v) ? Math.floor(v) : 0;
+  return `${n} ج`;
+}
+export function batteryPercent(b) {
+  return Math.round(Math.min(1, Math.max(0, Number.isFinite(b) ? b : 0)) * 100);
+}
+export function unreadTotal(phone) {
+  return Object.values(phone?.unread ?? {}).reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
+}
+export function appBadge(phone, app) {
+  const n = phone?.unread?.[app];
+  return Number.isFinite(n) && n > 0 ? String(Math.min(99, n)) : '';
+}
+
+const CSS = `
+#touha-phone{position:fixed;z-index:8;top:64px;left:10px;width:min(340px,94vw);direction:rtl;
+ background:#10151ae8;border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
+ font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
+#touha-phone[hidden]{display:none}
+#touha-phone .tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#touha-phone .tp-title{font-size:18px;font-weight:800}
+#touha-phone .tp-batt{font-size:13px;opacity:.9}
+#touha-phone .tp-batt.low{color:#ff8a80;font-weight:700}
+#touha-phone .tp-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+#touha-phone button{min-height:48px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;
+ background:#ffffff1a;color:#fff;font-size:14px;font-weight:700;padding:8px 6px;position:relative}
+#touha-phone button[aria-pressed="true"]{background:#ffb300;color:#1a1200}
+#touha-phone button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+#touha-phone .tp-badge{position:absolute;top:4px;inset-inline-end:6px;background:#e53935;color:#fff;
+ border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
+#touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
+#touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
+#touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
+#touha-phone-btn{position:fixed;z-index:8;top:10px;left:10px;min-height:48px;border:0;border-radius:14px;
+ background:#1565c0;color:#fff;padding:10px 16px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
+#touha-phone-btn .tp-badge{position:absolute;top:-6px;inset-inline-end:-6px;background:#e53935;color:#fff;
+ border-radius:99px;min-width:22px;height:22px;line-height:22px;font-size:12px;padding:0 5px}
+@media (max-width:640px){#touha-phone{top:64px;left:8px}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
+`;
+
+// phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
+export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
+                                 onSendFamily = null, onToggle = null } = {}) {
+  if (!doc?.createElement || !doc.body || !phone) return { ok: false, reason: 'no_dom_or_phone' };
+  if (doc.getElementById?.('touha-phone')) return { ok: false, reason: 'already_mounted' };
+
+  if (!doc.getElementById?.('touha-phone-style')) {
+    const style = doc.createElement('style');
+    style.id = 'touha-phone-style'; style.textContent = CSS;
+    (doc.head ?? doc.body).appendChild(style);
+  }
+
+  const btn = doc.createElement('button');
+  btn.id = 'touha-phone-btn'; btn.type = 'button';
+  btn.setAttribute?.('aria-label', 'افتح موبايل الأسطى');
+  const panel = doc.createElement('section');
+  panel.id = 'touha-phone'; panel.hidden = true;
+  panel.setAttribute?.('aria-label', 'موبايل الأسطى');
+
+  const head = doc.createElement('div'); head.className = 'tp-head';
+  const title = doc.createElement('div'); title.className = 'tp-title'; title.textContent = '📱 موبايل الأسطى';
+  const batt = doc.createElement('div'); batt.className = 'tp-batt';
+  head.append(title, batt);
+
+  const apps = doc.createElement('div'); apps.className = 'tp-apps';
+  const appBtns = {};
+  for (const app of PHONE_APPS) {
+    const b = doc.createElement('button');
+    b.type = 'button'; b.dataset.app = app;
+    b.addEventListener('click', () => { openApp(phone, app); render(); });
+    appBtns[app] = b; apps.appendChild(b);
+  }
+
+  const view = doc.createElement('div'); view.className = 'tp-view';
+  const msg = doc.createElement('div'); msg.className = 'tp-msg';
+  msg.setAttribute?.('role', 'status');
+  const action = doc.createElement('button');
+  action.type = 'button'; action.className = 'tp-action';
+  action.addEventListener('click', () => {
+    if (phone.app === 'family') {
+      const r = sendFamilyNeeds(phone);
+      msg.textContent = r.ok ? 'طلبات البيت اتبعتت 🏠 ماما بتدعيلك' : (r.message ?? 'مش مكفي دلوقتي');
+      if (r.ok) audio?.cash?.(); else audio?.notify?.();
+      onSendFamily?.(r);
+    } else if (phone.app === 'settings' && audio) {
+      audio.setMuted(!audio.muted);
+      msg.textContent = audio.muted ? 'الصوت اتكتم 🔇' : 'الصوت اشتغل 🔊';
+    }
+    render();
+  });
+
+  panel.append(head, apps, view, action, msg);
+  doc.body.append(btn, panel);
+
+  function viewText() {
+    switch (phone.app) {
+      case 'job': return `🚖 ${phone.job?.text ?? 'مفيش شغلانة دلوقتي'}${phone.job?.fare ? ` — الأجرة ${formatMoney(phone.job.fare)}` : ''}`;
+      case 'family': return phone.familyNeed > 0
+        ? `🏠 البيت محتاج طلبات بـ ${formatMoney(phone.familyNeed)}`
+        : '🏠 طلبات البيت خلصانة النهاردة ✅';
+      case 'wallet': return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}`;
+      case 'map': return '🗺️ الخريطة المصغرة تحت على الشاشة — الهدف بالأصفر';
+      case 'messages': return '💬 مفيش رسائل جديدة';
+      case 'delivery': return '🛵 طلبات الدليفري بتظهر هنا أول ما تيجي';
+      case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'}` : '⚙️ الإعدادات';
+      default: return '';
+    }
+  }
+
+  let lastKey = '';
+  function render(force = false) {
+    const key = [phone.open, phone.app, phone.wallet, phone.familyNeed,
+      batteryPercent(phone.battery), unreadTotal(phone), phone.job?.text, phone.job?.fare,
+      audio?.muted].join('|');
+    if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
+    lastKey = key;
+    const unread = unreadTotal(phone);
+    btn.innerHTML = `📱 موبايلي${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`;
+    btn.setAttribute?.('aria-expanded', String(!!phone.open));
+    panel.hidden = !phone.open;
+    const pct = batteryPercent(phone.battery);
+    batt.textContent = `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`;
+    batt.className = `tp-batt${pct <= 20 ? ' low' : ''}`;
+    for (const app of PHONE_APPS) {
+      const badge = appBadge(phone, app);
+      appBtns[app].innerHTML = `${APP_LABELS[app]}${badge ? `<span class="tp-badge">${badge}</span>` : ''}`;
+      appBtns[app].setAttribute?.('aria-pressed', String(phone.app === app));
+    }
+    view.textContent = viewText();
+    action.hidden = !(phone.app === 'family' && phone.familyNeed > 0) && phone.app !== 'settings';
+    action.textContent = phone.app === 'settings'
+      ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠';
+    return true;
+  }
+
+  btn.addEventListener('click', () => {
+    if (phone.open) closePhone(phone); else openApp(phone, phone.app);
+    audio?.unlock?.();
+    onToggle?.(phone.open);
+    render(true);
+  });
+  const onKey = e => {
+    if (e.key === 'Escape' && phone.open) { closePhone(phone); onToggle?.(false); render(true); }
+  };
+  doc.addEventListener?.('keydown', onKey);
+
+  render(true);
+  return {
+    ok: true, render, update: () => render(false),
+    notifyChanged: () => render(true),
+    destroy() {
+      doc.removeEventListener?.('keydown', onKey);
+      btn.remove?.(); panel.remove?.();
+    },
+  };
+}
