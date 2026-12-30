@@ -59,13 +59,26 @@ function jointWeight(y, yJoint, halfWidth, parent, child) {
   return [[parent, 1 - w], [child, w]];
 }
 
+const safeHex = (v, dflt) => (Number.isFinite(v) ? hex(v & 0xffffff) : hex(dflt));
+
 export function buildPersonGeometry(opts = {}) {
-  const shirt = hex(opts.shirt ?? 0x1565c0);
-  const pants = hex(opts.pants ?? 0x263238);
-  const skin = hex(opts.skin ?? 0xc68863);
-  const hijab = opts.hijab ? hex(opts.hijab) : null;
-  const hair = hex(opts.hair ?? 0x201612);
-  const shoe = hex(opts.shoe ?? 0x2b2118);
+  if (!opts || typeof opts !== 'object') opts = {};
+  const shirt = safeHex(opts.shirt, 0x1565c0);
+  const pants = safeHex(opts.pants, 0x263238);
+  const skin = safeHex(opts.skin, 0xc68863);
+  const hijab = Number.isFinite(opts.hijab) ? hex(opts.hijab & 0xffffff) : null;
+  const hair = safeHex(opts.hair, 0x201612);
+  const shoe = safeHex(opts.shoe, 0x2b2118);
+  /* إضافات الطاقم (cast.mjs): جلابية/عباية، لحية، شنب، طاقية،
+     نضارة، شنطة ظهر، مريلة، شورت كورة — كلها في نفس الشبكة الواحدة */
+  const robe = Number.isFinite(opts.robe) ? hex(opts.robe & 0xffffff) : null;
+  const beard = Number.isFinite(opts.beard) ? hex(opts.beard & 0xffffff) : null;
+  const moustache = Number.isFinite(opts.moustache) ? hex(opts.moustache & 0xffffff) : null;
+  const cap = Number.isFinite(opts.cap) ? hex(opts.cap & 0xffffff) : null;
+  const glasses = Number.isFinite(opts.glasses) ? hex(opts.glasses & 0xffffff) : null;
+  const backpack = Number.isFinite(opts.backpack) ? hex(opts.backpack & 0xffffff) : null;
+  const apron = Number.isFinite(opts.apron) ? hex(opts.apron & 0xffffff) : null;
+  const shorts = !!opts.shorts;
   const longSleeve = !!opts.longSleeve || !!hijab;
   const segScale = opts.detail === 'low' ? 0.55 : 1;
   const seg = n => Math.max(8, Math.round(n * segScale));
@@ -120,6 +133,20 @@ export function buildPersonGeometry(opts = {}) {
     if (capStart) cap(rings[0], true);
     if (capEnd) cap(rings[rings.length - 1], false);
     return base;
+  }
+
+  /* صندوق مدمج (نضارة/شنطة/مريلة) بنفس ألوان الرؤوس والأوزان */
+  function box(cx, cy, cz, hx, hy, hz, color, weight) {
+    const base = pos.length / 3;
+    for (const [dx, dy, dz] of [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]) {
+      pos.push(cx + dx * hx, cy + dy * hy, cz + dz * hz);
+      col.push(...color);
+      const [b0, w0] = weight[0], [b1, w1] = weight[1] || [b0, 0];
+      skinIdx.push(BONE_INDEX[b0], BONE_INDEX[b1], 0, 0);
+      skinW.push(w0, w1, 0, 0);
+    }
+    for (const [a, b, c, d] of [[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]])
+      idx.push(base + a, base + b, base + c, base + a, base + c, base + d);
   }
 
   const ring = (x, y, z, rx, rz, extra = {}) => ({ c: [x, y, z], rx, rz, ...extra });
@@ -192,8 +219,8 @@ export function buildPersonGeometry(opts = {}) {
 
   /* ثنية الحجاب على الكتفين والصدر */
   if (hijab) {
-    tube([ring(0, 1.565, -0.004, 0.086, 0.094), ring(0, 1.50, -0.003, 0.112, 0.108), ring(0, 1.44, -0.002, 0.140, 0.125),
-          ring(0, 1.37, 0.000, 0.185, 0.145), ring(0, 1.31, 0.002, 0.205, 0.155)],
+    tube([ring(0, 1.548, -0.014, 0.094, 0.094), ring(0, 1.492, -0.016, 0.114, 0.104), ring(0, 1.432, -0.014, 0.140, 0.118),
+          ring(0, 1.372, -0.010, 0.170, 0.132), ring(0, 1.318, -0.008, 0.188, 0.140)],
       seg(24), () => hijab,
       r => jointWeight(r.c[1], 1.44, 0.05, 'neck', 'chest'));
   }
@@ -247,7 +274,16 @@ export function buildPersonGeometry(opts = {}) {
       [0.085, 0.085, 0.034, 0.040],
     ];
     tube(legProfile.map(([y, lx, rx, rz]) => ring(sx * lx, y, 0.002, rx, rz)), seg(16),
-      r => (r.c[1] > 0.115 ? pants : shade(skin, 0.95)),
+      r => {
+        const y = r.c[1];
+        if (shorts) { // شورت كورة: بنطلون قصير، حافة بيضاء، رجل عارية، شراب أبيض
+          if (y > 0.63) return pants;
+          if (y > 0.55) return hex(0xf5f5f5);
+          if (y > 0.17) return skin;
+          return hex(0xf5f5f5);
+        }
+        return y > 0.115 ? pants : shade(skin, 0.95);
+      },
       r => {
         const y = r.c[1];
         if (y > 0.72) return jointWeight(y, 0.90, 0.06, 'hips', `thigh${side}`);
@@ -266,6 +302,62 @@ export function buildPersonGeometry(opts = {}) {
       ring(sx * 0.085, y, z, rx, ry, { u: [1, 0, 0], v: [0, 1, 0] })), seg(14),
       (r, a) => (Math.sin(a) < -0.55 ? shade(shoe, 0.55) : shoe), // نعل أغمق
       () => [[`foot${side}`, 1]], true, true, true);
+  }
+
+  /* ---- إضافات الطاقم: كلها مدمجة في نفس الشبكة والرسم الواحد ---- */
+  if (robe) { // جلابية/عباية: أنبوب واسع من الكتف للكاحل يغطي الجذع والرجلين
+    tube([ring(0, 1.455, -0.002, 0.165, 0.115), ring(0, 1.38, 0, 0.190, 0.135),
+          ring(0, 1.22, 0.002, 0.195, 0.140), ring(0, 1.02, 0, 0.205, 0.148),
+          ring(0, 0.82, 0, 0.225, 0.162), ring(0, 0.60, 0, 0.250, 0.180),
+          ring(0, 0.38, 0, 0.275, 0.200), ring(0, 0.20, 0, 0.295, 0.215),
+          ring(0, 0.115, 0, 0.305, 0.222), ring(0, 0.095, 0, 0.308, 0.225)],
+      seg(24), r => (r.c[1] < 0.105 ? shade(robe, 0.82) : robe),
+      r => {
+        const y = r.c[1];
+        // نفس مفاصل الجذع (1.44/1.16/1.00) حتى لا تنقصّ الجلابية عنه
+        if (y > 1.30) return jointWeight(y, 1.44, 0.05, 'neck', 'chest');
+        if (y > 1.02) return jointWeight(y, 1.16, 0.08, 'chest', 'spine');
+        if (y > 0.86) return jointWeight(y, 1.00, 0.07, 'spine', 'hips');
+        return [['hips', 1]];
+      }, true, false);
+  }
+  if (beard) { // لحية أمام الفك السفلي، تنزل مدببة تحت الذقن
+    tube([ring(0, 1.575, 0.062, 0.052, 0.030), ring(0, 1.540, 0.070, 0.058, 0.034),
+          ring(0, 1.505, 0.068, 0.052, 0.032), ring(0, 1.468, 0.058, 0.038, 0.026),
+          ring(0, 1.438, 0.046, 0.020, 0.018)],
+      seg(14), () => beard, faceWeight);
+  }
+  if (moustache) {
+    tube([ring(0, 1.568, 0.088, 0.030, 0.010), ring(0, 1.560, 0.094, 0.046, 0.012),
+          ring(0, 1.550, 0.090, 0.050, 0.010)],
+      seg(12), () => moustache, faceWeight);
+  }
+  if (cap) { // طاقية: قبة ملتصقة بالجمجمة وحافة سفلية أغمق
+    tube([ring(0, 1.652, -0.008, 0.082, 0.096), ring(0, 1.672, -0.008, 0.084, 0.098),
+          ring(0, 1.700, -0.007, 0.072, 0.086), ring(0, 1.722, -0.006, 0.050, 0.064),
+          ring(0, 1.736, -0.005, 0.022, 0.032)],
+      seg(20), r => (r.c[1] < 1.665 ? shade(cap, 0.85) : cap), faceWeight);
+  }
+  if (glasses) { // إطار مستطيل: قضبان علوية/سفلية/جانبية وجسر، بلا عدسات معتمة
+    for (const s of [-1, 1]) {
+      box(s * 0.032, 1.618, 0.093, 0.027, 0.0022, 0.0025, glasses, faceWeight());
+      box(s * 0.032, 1.592, 0.093, 0.027, 0.0022, 0.0025, glasses, faceWeight());
+      box(s * 0.058, 1.605, 0.093, 0.0035, 0.016, 0.003, glasses, faceWeight());
+      box(s * 0.006, 1.605, 0.093, 0.0035, 0.016, 0.003, glasses, faceWeight());
+      box(s * 0.068, 1.612, 0.040, 0.003, 0.003, 0.048, glasses, faceWeight()); // ذراع للأذن
+    }
+    box(0, 1.612, 0.095, 0.010, 0.003, 0.003, glasses, faceWeight());
+  }
+  if (backpack) { // شنطة ظهر خلف الجذع وجيب أمامي أغمق
+    const w = [['chest', 0.65], ['spine', 0.35]];
+    box(0, 1.16, -0.175, 0.165, 0.225, 0.075, backpack, w);
+    box(0, 1.04, -0.258, 0.115, 0.115, 0.018, shade(backpack, 0.72), w);
+    box(0, 1.385, -0.175, 0.150, 0.028, 0.070, shade(backpack, 0.85), w);
+  }
+  if (apron) { // مريلة ورشة: صدرية أمامية وحزام وسط وجيب
+    box(0, 1.05, 0.115, 0.128, 0.285, 0.014, apron, [['spine', 0.55], ['hips', 0.45]]);
+    box(0, 0.98, 0.135, 0.088, 0.070, 0.010, shade(apron, 0.78), [['hips', 1]]);
+    box(0, 1.315, 0.112, 0.115, 0.045, 0.014, shade(apron, 0.9), [['chest', 1]]);
   }
 
   /* أنصاف أقطار ناعمة: متوسط موزون بمساحة المثلثات */
@@ -368,8 +460,10 @@ export function poseWave(person, t = 0) {
 const materialCache = new WeakMap();
 
 export function makePerson(THREE, opts = {}) {
-  const height = opts.height ?? PERSON_HEIGHT;
-  const build = opts.build ?? 1;
+  const height = Number.isFinite(opts.height)
+    ? Math.max(1.2, Math.min(2.0, opts.height)) : PERSON_HEIGHT;
+  const build = Number.isFinite(opts.build)
+    ? Math.max(0.7, Math.min(1.35, opts.build)) : 1;
   const data = buildPersonGeometry(opts);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
@@ -382,7 +476,7 @@ export function makePerson(THREE, opts = {}) {
 
   let mat = materialCache.get(THREE);
   if (!mat) {
-    mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
     materialCache.set(THREE, mat);
   }
 
