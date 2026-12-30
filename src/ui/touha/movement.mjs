@@ -79,8 +79,10 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
   const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
   if (step === 0) { state.moving = false; if (!GRIPS.includes(state.grip)) state.grip = 'none'; if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; } return { speed: 0, moving: false, stamina: state.stamina, hit: false, stepped: false, grip: state.grip }; } // dt=0: لا كتابة سرعة شبحية
-  const ix = Math.min(1, Math.max(-1, fin(input?.x))), iz = Math.min(1, Math.max(-1, fin(input?.z)));
-  const len = Math.hypot(ix, iz);
+  let ix = fin(input?.x), iz = fin(input?.z);
+  const rawLen = Math.hypot(ix, iz);
+  if (rawLen > 1) { ix /= rawLen; iz /= rawLen; } // تطبيع يحفظ الزاوية: قص كل محور لوحده كان يدوّر الاتجاه لـ45°
+  const len = Math.min(1, rawLen);
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
   if (state.stamina <= 0.05) state.exhausted = true;
   else if (state.stamina >= 0.25) state.exhausted = false;
@@ -95,7 +97,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   else { const cap = SPEEDS.walk * rule.speedMul; const sp = Math.hypot(state.vx, state.vz);
     if (!rule.canRun && sp > cap && sp > 0) { state.vx *= cap / sp; state.vz *= cap / sp; }
-    const sp2 = Math.hypot(state.vx, state.vz); if (state.exhausted && sp2 > SPEEDS.tired && sp2 > 0) { const k = SPEEDS.tired / sp2; state.vx *= k; state.vz *= k; } } // sp بعد قص المسكة لا قبلها: قصان ما يضربوش في بعض، وإنهاك يقصص فورًا
+} // إنهاك: الهدف تعبان والقصور يبطّأ تدريجيًا، لا سقوط سرعة 4.2→0.9 في فريم
   // قصور حقيقي: السرعة تقترب من الهدف بتسارع/تباطؤ محدود (م/ث²)، لا قفزة فريم واحد
   const rate = (target > 0 ? 5.5 : 7) * step;
   const dvx = dx - state.vx, dvz = dz - state.vz, dv = Math.hypot(dvx, dvz);
@@ -173,6 +175,6 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
   const running = wantRun && speed > SPEEDS.walk * rule.speedMul + 0.05; // تعب على سرعة فوق المشي فعلًا: هروب/حائط لا يستنزف
   state.stamina = Math.min(1, Math.max(0,
-    state.stamina + (running ? -0.11 * step * (0.5 + 0.5 * Math.min(1, speed / SPEEDS.run)) : (wantRun ? 0 : 0.03 * step)))); // تسارع للجري لا يرجّع تعب
+    state.stamina + (running ? -0.11 * step * (0.5 + 0.5 * Math.min(1, speed / SPEEDS.run)) : 0.03 * step))); // تسارع للجري لا يرجّع تعب
   return { speed, moving: state.moving, stamina: state.stamina, hit, stepped, grip: state.grip };
 }

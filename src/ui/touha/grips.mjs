@@ -103,13 +103,13 @@ export function createGripAnimator(initial = 'none') {
 // نصف قطر طارة عربية حقيقي ~0.19م. اليد الشمال تفضل شمال طول ما اللفة
 // أقل من نص لفة؛ فوق كده المضيف يقرر يعيد مسك (hand-over-hand) فبنعلّم.
 export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
-  const cx = Number.isFinite(center?.x) ? center.x : 0;
-  const cy = Number.isFinite(center?.y) ? center.y : 0;
+  const cx = Number.isFinite(center?.x) ? Math.min(1e4, Math.max(-1e4, center.x)) : 0;
+  const cy = Number.isFinite(center?.y) ? Math.min(1e4, Math.max(-1e4, center.y)) : 0;
   const r = Number.isFinite(radius) ? Math.min(0.30, Math.max(0.10, radius)) : 0.19;
-  const a = Number.isFinite(wheelAngle) ? wheelAngle : 0;
+  const a = Number.isFinite(wheelAngle) ? Math.atan2(Math.sin(wheelAngle), Math.cos(wheelAngle)) : 0; // زاوية ضخمة فاسدة لا تكدس اليدين في نقطة
   const left = { x: cx + r * Math.cos(Math.PI + a), y: cy + r * Math.sin(Math.PI + a) };
   const right = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-  return { left, right, radius: r, needsRegrip: Math.abs(a) > Math.PI * 0.9 };
+  return { left, right, radius: r, needsRegrip: Math.abs(a) > Math.PI / 2 };
 }
 
 // انحناء 0..1 لزوايا مفاصل حقيقية بالراديان بحدود تشريحية: MCP لحد 85°،

@@ -76,14 +76,14 @@ export function drainBattery(state, seconds, opts = {}) {
   const { screenOn = true } = (opts && typeof opts === 'object') ? opts : {};
   if (!state || typeof state !== 'object') return 0;
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
-  state.battery = clamp01(clamp01(state.battery) - Math.max(0, Number.isFinite(seconds) ? seconds : 0) * rate);
+  state.battery = clamp01(clamp01(state.battery) - Math.max(0, seconds === Infinity ? 1e6 : Number.isFinite(seconds) ? seconds : 0) * rate);
   if (state.battery <= 0) { state.open = false; state.dead = true; } // نفاد حقيقي: الشاشة تقفل، والشحن فوق 5% يرجعها
   return state.battery;
 }
 
 export function chargeBattery(state, seconds) {
   if (!state || typeof state !== 'object') return 0;
-  state.battery = clamp01(clamp01(state.battery) + Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 0.002);
+  state.battery = clamp01(clamp01(state.battery) + Math.max(0, seconds === Infinity ? 1e6 : Number.isFinite(seconds) ? seconds : 0) * 0.002);
   if (state.battery > 0.05) state.dead = false; // إحياء فوق ٥٪ بس
   return state.battery;
 }
@@ -112,7 +112,7 @@ export function setOffer(state, offer = {}) {
     kind,
     text: (typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
     fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
-    expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)), queuedAge: 0,
+    expiresIn: Math.min(120, Math.max(5, Number.isFinite(+offer.expiresIn) && offer.expiresIn !== null && offer.expiresIn !== '' ? +offer.expiresIn : 30)), queuedAge: 0,
   };
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
@@ -137,7 +137,7 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   return state.offer;
 }
 export function tickOffer(state, seconds) {
-  let elapsed = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  let elapsed = Math.max(0, seconds === Infinity ? 1e6 : Number.isFinite(seconds) ? seconds : 0);
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
   // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة

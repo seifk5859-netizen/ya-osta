@@ -58,7 +58,7 @@ export function deriveDriveInput(state) {
   if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false };
   const on = k => (state.held[k]?.size ?? 0) > 0;
   const brake = on('brake');
-  const steer = Number.isFinite(state.lastSteer) ? Math.min(1, Math.max(-1, state.lastSteer)) : 0; // حالة مكشوفة للمضيف: NaN لا يعدي للفيزياء
+  const steer = (Number.isFinite(state.lastSteer) ? Math.min(1, Math.max(-1, state.lastSteer)) : 0) || ((on('right') ? 1 : 0) - (on('left') ? 1 : 0)); // lastSteer فاسد/مصفّر لا يلغي زر ممسوك
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
            left: steer < 0, right: steer > 0, steer,
            hornHeld: (state.edge.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة

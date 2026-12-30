@@ -192,9 +192,9 @@ ok(pb.battery > 0.05 && openApp(pb, 'family').ok, 'charging revives phone');
 const he = createHeroState(); he.stamina = 0.06;
 for (let i = 0; i < 30; i++) stepHero(he, { x: 0, z: 1, run: true }, 1 / 60);
 ok(he.exhausted === true, 'exhaustion latches at zero stamina');
-let maxTired = 0;
-for (let i = 0; i < 60; i++) { const r = stepHero(he, { x: 0, z: 1, run: true }, 1 / 60); maxTired = Math.max(maxTired, r.speed); }
-ok(maxTired <= SPEEDS.tired + 0.05, 'no run/tired jitter while exhausted');
+let lastTired = 0;
+for (let i = 0; i < 120; i++) { const r = stepHero(he, { x: 0, z: 1, run: true }, 1 / 60); lastTired = r.speed; }
+ok(lastTired <= SPEEDS.tired + 0.05, 'exhausted settles at tired speed, gradual decel no jitter');
 for (let i = 0; i < 900 && he.exhausted; i++) stepHero(he, { x: 0, z: 0 }, 1 / 60);
 ok(he.exhausted === false && he.stamina >= 0.25, 'exhaustion clears only at 25%');
 
@@ -716,3 +716,59 @@ ok('inbox' in createPhoneState({}), 'inbox initialized at creation');
 const au18 = createAudioEngine({ volume: '0.5' });
 ok(Math.abs(au18.volume - 0.5) < 1e-9, 'string volume parsed, not silence');
 console.log(`touha ui tests round18: ${n}/${n} passed`);
+
+// جولة 19: غراء البطل — موبايل/مسكة/لمس/حركة في عقد واحد
+const { createHeroController } = await import('../src/ui/touha/hero-controller.mjs');
+const fakeTouch19 = () => { const t = { enabled: null, mode: null, input: { x: 0, z: 1, run: false },
+  setEnabled(v) { t.enabled = v; return v; }, setMode(m) { t.mode = m; return m; },
+  heroInput() { return t.input; } }; return t; };
+const t19 = fakeTouch19(); let steps19 = 0;
+const c19 = createHeroController({ touch: t19, audio: { step() { steps19 += 1; } } });
+ok(c19.mode === 'drive' && c19.grip === 'steering' && t19.mode === 'drive' && t19.enabled === true, 'starts driving: steering grip, touch drive enabled');
+ok(c19.step(1 / 60, { keyboard: { x: 0, z: 1 } }).speed === 0 && c19.hero.z === 0, 'driving: no walking');
+c19.setMode('foot'); c19.setCarry('bag');
+ok(c19.grip === 'bag' && t19.mode === 'foot', 'foot + bag grip, touch foot mode');
+for (let i = 0; i < 180; i++) c19.step(1 / 60, {});
+ok(c19.hero.z > 2 && steps19 > 0, 'touch walks hero, footsteps sound');
+const zBefore19 = c19.hero.z;
+c19.phoneToggled(true);
+ok(c19.grip === 'phone' && t19.enabled === false, 'phone open: phone grip, touch disabled by itself');
+for (let i = 0; i < 180; i++) c19.step(1 / 60, {});
+ok(Math.abs(c19.hero.z - zBefore19) < 0.6, 'phone open: touch input no longer walks hero');
+for (let i = 0; i < 180; i++) c19.step(1 / 60, { keyboard: { x: 0, z: 1, run: true } });
+ok(Math.hypot(c19.hero.vx, c19.hero.vz) <= SPEEDS.walk * 0.72 + 0.02, 'phone grip: keyboard walks slow, no run');
+c19.syncPhone({ open: true, dead: true });
+ok(c19.phoneOpen === false && c19.grip === 'bag' && t19.enabled === true, 'battery death: grip back to bag, touch restored');
+ok(!c19.setMode('drive').ok && c19.mode === 'foot', 'hands full: cannot drive holding bag');
+c19.setCarry('none'); c19.setMode('drive'); c19.phoneToggled(true);
+ok(c19.grip === 'steering' && t19.enabled === false, 'phone in car: steering grip kept, touch disabled');
+const hands19 = c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands;
+ok(hands19 && hands19.left.x < 0 && hands19.right.x > 0, 'driving step returns 9-and-3 hands');
+c19.phoneToggled(false);
+ok(c19.gearShift(0.2).grip === 'gear', 'gear shift grip');
+for (let i = 0; i < 30; i++) c19.step(1 / 60, {});
+ok(c19.grip === 'steering', 'hand returns to wheel after shift');
+c19.setHostEnabled(false); c19.phoneToggled(true); c19.phoneToggled(false);
+ok(t19.enabled === false, 'host gate: closing phone does not re-enable touch');
+c19.setHostEnabled(true);
+ok(t19.enabled === true, 'host gate release restores touch');
+ok(!c19.setCarry('phone').ok && !c19.setMode('fly').ok, 'unknown carry/mode rejected');
+c19.destroy();
+ok(t19.enabled === true && !c19.setMode('foot').ok, 'destroy restores touch, rejects later changes');
+const c19b = createHeroController({ touch: { setEnabled() { throw new Error('x'); }, setMode() { throw new Error('x'); }, heroInput() { throw new Error('x'); } } });
+c19b.setMode('foot');
+ok(c19b.step(1 / 60, { keyboard: { x: 0, z: 1 } }).grip === 'none', 'throwing touch never breaks controller');
+console.log(`touha ui tests round19: ${n}/${n} passed`);
+
+// جولة 19ب: عيوب مراجعة مثبتة اتقفلت
+const h19 = createHeroState(); for (let i = 0; i < 120; i++) stepHero(h19, { x: 100, z: 1 }, 1 / 60);
+ok(h19.vx > 1.3 && Math.abs(h19.vz) < 0.05, 'input angle preserved, not clamped to 45deg');
+const h19b = createHeroState(); h19b.vx = 4.2; h19b.stamina = 0.049;
+ok(stepHero(h19b, { x: 1, z: 0, run: true }, 1 / 60).speed > 4, 'exhaustion slows gradually, no speed cliff');
+const p19 = createPhoneState({}); setOffer(p19, { id: 's19', expiresIn: '5' });
+ok(p19.offer.expiresIn === 5, 'string expiresIn parsed');
+ok(chargeBattery(createPhoneState({ battery: 0.5 }), Infinity) === 1, 'charge Infinity fills');
+const { steeringHands: sh19 } = await import('../src/ui/touha/grips.mjs');
+ok(sh19({ x: 0, y: 0 }, 100 * Math.PI / 180).needsRegrip === true, 'regrip flagged when hands cross');
+ok(Number.isFinite(sh19({ x: 1e308, y: 0 }, 1e308).left.x), 'steering hands finite on corrupt input');
+console.log(`touha ui tests round19b: ${n}/${n} passed`);

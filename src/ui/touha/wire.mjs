@@ -32,9 +32,10 @@ export function attachTouhaUi(opts = {}) {
   game.battery = phone.battery; game.phoneDead = !!phone.dead; // كتابة راجعة فورًا زي الفلوس
   phone.familySentToday = game.familyPaid;
   const ownAudio = !audio;
-  const snd = audio ?? createAudioEngine({ maxVoices: 12, volume: Number.isFinite(game.volume) ? game.volume : 0.8 });
-  if (Number.isFinite(game.volume)) { try { snd.setVolume?.(game.volume); } catch {} }
-  if (game.muted) { try { snd.setMuted?.(true); } catch {} } // الكتم المحفوظ يترجع زي الصوت
+  const savedVol = num(game.volume, NaN);
+  const snd = audio ?? createAudioEngine({ maxVoices: 12, volume: Number.isFinite(savedVol) ? savedVol : 0.8 });
+  if (Number.isFinite(savedVol)) { try { snd.setVolume?.(savedVol); } catch {} } // حجم نصي محفوظ يُقرأ لا يُستبدل
+  if (game.muted === true || game.muted === 'true') { try { snd.setMuted?.(true); } catch {} } // 'false' نصية لا تكتم
   game.volume = snd.volume ?? game.volume;
 
   const legacy = hideLegacy ? ['phoneBtn', 'phone'].map(id => doc?.getElementById?.(id)).filter(Boolean) : [];
@@ -97,11 +98,17 @@ export function attachTouhaUi(opts = {}) {
         phone.job.text = game.phase === 'dropoff' ? `معاك ${name} رايح ${dest}` : `راكب: ${name} رايح ${dest}`;
         phone.job.fare = Math.max(0, Math.round(num(game.fare, 0)));
       } else { phone.job.text = 'مفيش شغلانة دلوقتي'; phone.job.fare = 0; }
-      const tick = tickOffer(phone, elapsed);
-      if (tick.promoted) safe(() => snd.notify?.()); // عرض مترقّي يصوّت زي الجديد
+      // ترتيب زمني: العروض تعيش لحد لحظة موت البطارية بالضبط، فخطوة كبيرة
+      // تساوي تقسيمها — عرض ينتهي قبل الموت ينتهي طبيعي، والباقي يموت معاها.
+      const rate = phone.open ? 0.00035 : 0.00005;
+      const deathIn = !batteryDead(phone) && phone.battery > 0 ? phone.battery / rate : Infinity;
+      const first = Math.min(elapsed, deathIn);
+      const tick = tickOffer(phone, first);
+      if (tick.promoted && phone.offer) safe(() => snd.notify?.()); // عرض مترقّي حي يصوّت، والمنتهي في نفس الخطوة لا
       if (tick.expiredQueued) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, queued: true, offer: tick.expiredQueued })); // منتظر قديم لا يختفي بصمت
       if (tick.expired) { safe(() => toast?.('العرض راح عليك ⏰'));
         safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expired })); } // المضيف يعرف، لا انتظار للأبد
+      if (tick.expiredPromoted) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expiredPromoted })); // المرقّى المنتهي في نفس الخطوة لا يضيع بصمت
       const openBefore = openPre, deadBefore = deadPre; // تحول خارجي (بطارية صفر من المضيف) يُلقط كتحول
       drainBattery(phone, Math.min(elapsed, 300), { screenOn: phone.open }); // بطارية الخلفية لا تموت من غياب طويل واحد
       game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery;
