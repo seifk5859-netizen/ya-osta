@@ -673,15 +673,15 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         // ألوان مجلفنة/مدهونة متناوبة خفيفة، سكتا جانب وقضيب قاع وقفل.
         const cs = closedState(b, shop.kind);
         if (cs) {
-          const topY = 2.82, botY = cs === 2 ? .34 : 1.42;
+          const topY = 2.95, botY = cs === 2 ? .34 : 1.42;
           const shutC = [C(0x8d99a3), C(0x7e8b94), C(0x6f7d84)];
           let si = 0;
           for (let y = topY; y > botY; y -= .185, si++)
-            put(b, u, y - .085, .17, W - .06, .17, .06, shutC[si % 3]);
-          put(b, u - W / 2 + .05, (topY + botY) / 2, .18, .1, topY - botY, .08, C(0x4a535a));
-          put(b, u + W / 2 - .05, (topY + botY) / 2, .18, .1, topY - botY, .08, C(0x4a535a));
-          put(b, u, botY + .05, .19, W - .02, .12, .09, C(0x3d454c));
-          if (cs === 2) put(b, u, .62, .24, .16, .22, .06, C(0x2b2f33)); // قفل
+            put(b, u, y - .0925, .19, W - .06, .185, .05, shutC[si % 3]);
+          put(b, u - W / 2 + .05, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
+          put(b, u + W / 2 - .05, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
+          put(b, u, botY + .05, .21, W - .02, .12, .09, C(0x3d454c));
+          if (cs === 2) put(b, u, .62, .26, .16, .22, .06, C(0x2b2f33)); // قفل
         } }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
@@ -943,7 +943,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       const hu = hh >>> 0, bright = .80 + (hu % 4) * .07; // .80..1.01
       const lean = ((hu >>> 5) % 3) - 1; // -1 بارد، 0 محايد، 1 دافئ
       const csSign = closedState(plan.buildings[sg.building], sg.kind);
-      const dim = csSign === 2 ? .42 : csSign === 1 ? .7 : 1; // يافطة المقفول مطفأة ليلًا
+      const dim = csSign === 2 ? .32 : csSign === 1 ? .65 : 1; // يافطة المقفول مطفأة ليلًا
       const tint = [bright * (1 + lean * .03), bright, bright * (1 - lean * .04)]
         .map(c => Math.min(1, c * dim));
       const shopIdx = SHOPS.findIndex(x => x.kind === sg.kind);
