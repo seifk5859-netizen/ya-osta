@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>وردية بحر النور — لعبة حياة مصرية</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -29,17 +29,13 @@
   #phone h2{margin:0 0 8px;font-size:18px}
   #phone .app{background:#ffffff14;border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.8}
   #phone button{background:#ffb300;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit}
-  #touch{bottom:0;left:0;right:0;display:none;justify-content:space-between;padding:0 12px 128px;pointer-events:none}
-  #touch .cluster{display:flex;gap:10px;pointer-events:auto}
-  #touch button{width:64px;height:64px;border-radius:50%;border:2px solid #fff6;background:#0009;color:#fff;font-size:24px;touch-action:none}
-  #touch button:active{background:#ffb300;color:#000}
   #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000b)}
   #start .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:28px;max-width:min(560px,92vw);text-align:center}
   #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
   #start p{line-height:1.9;font-size:16px}
   #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
   #toast{top:64px;left:50%;transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9}
-  @media (pointer:coarse){#touch{display:flex}#dialogue{bottom:210px}}
+  @media (pointer:coarse){#dialogue{bottom:210px}}
   @media (max-width:640px){#top{min-width:160px;padding:8px 10px}#top h1{font-size:16px}#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
 </style>
 <script type="importmap">
@@ -67,6 +63,7 @@
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
   <div class="app">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
     <button id="payFamily">ابعت طلبات البيت</button></div>
+  <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
   <div class="app">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (قف عنده ودوس E)</div>
   <div class="app">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة • مسافة فرامل يد • H كلاكس • C كاميرا • E تفاعل عند المحلات</div>
 </div>
@@ -74,15 +71,6 @@
 <div class="hud" id="dialogue"></div>
 <div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة</span></div>
 <canvas class="hud" id="minimap" width="264" height="264"></canvas>
-
-<div class="hud" id="touch">
-  <div class="cluster">
-    <button data-k="left">◀</button><button data-k="right">▶</button>
-  </div>
-  <div class="cluster">
-    <button data-k="brake">🛑</button><button data-k="gas">⬆</button>
-  </div>
-</div>
 
 <div id="start"><div class="card">
   <h1>وردية بحر النور</h1>
@@ -95,6 +83,7 @@
 
 <script type="module">
 import * as THREE from 'three';
+import { mountTouchControls } from './src/ui/touha/touch-controls.mjs'; // تحكم لمس الحاجة توحة
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
 const SEED = 20261230;
@@ -508,6 +497,55 @@ fetch('data/vehicles.json').then(r => r.ok ? r.json() : null).then(d => {
   vehicleParams.powerHp = taxi.physics.power_hp;
 }).catch(() => { /* القيم الافتراضية شغالة لو الملف مش متاح */ });
 
+/* شرائح الفريق الموصلة فعليًا (دمج مختار 19:30): economy + shops + home.
+   القيم الافتراضية مرآة للملفات، والملف يكسب أول ما يوصل؛ اللعبة تشتغل لو فشل التحميل. */
+const DATA = {
+  fareBase: 25, farePerMeter: .14, tipMaxPct: 30, fuelPrice92: 18,
+  rentWeekly: 1200, installmentWeekly: 900, installmentDay: 11,
+  familyRange: [100, 400], shopTypes: {}, districtMul: 1, bawabMonthly: 150, rooms: 0,
+};
+const loadJson = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+loadJson('data/economy.json').then(d => {
+  if (!d) return;
+  DATA.fareBase = d.income?.taxi?.base ?? DATA.fareBase;
+  DATA.tipMaxPct = d.income?.taxi?.tip_pct?.[1] ?? DATA.tipMaxPct;
+  DATA.fuelPrice92 = d.fuel?.['92']?.price_per_unit ?? DATA.fuelPrice92;
+  DATA.rentWeekly = d.fixed_costs?.rent_weekly ?? DATA.rentWeekly;
+  DATA.installmentWeekly = d.fixed_costs?.installment_weekly ?? DATA.installmentWeekly;
+  DATA.installmentDay = d.fixed_costs?.installment_first_due_day ?? DATA.installmentDay;
+  DATA.familyRange = d.random_costs?.family_requests?.range ?? d.random_costs?.family_requests?.cost ?? DATA.familyRange;
+  game.familyNeed = Math.round((DATA.familyRange[0] + DATA.familyRange[1]) / 2);
+  document.getElementById('familyNeed').textContent = `${game.familyNeed} ج`;
+  refreshHomeText(); refreshHUD();
+});
+loadJson('data/shops.json').then(d => {
+  if (!d) return;
+  for (const t of d.types || []) DATA.shopTypes[t.id] = t;
+  DATA.districtMul = d.districts?.residential?.price_multiplier ?? 1;
+});
+loadJson('data/home.json').then(d => {
+  if (!d) return;
+  DATA.bawabMonthly = d.building?.bawab?.monthlyFeeEGP ?? DATA.bawabMonthly;
+  DATA.rooms = d.apartment?.rooms?.length ?? 0;
+  const eco = d.economyRelative; // كاش مشتق؛ economy.json هو المصدر عند التعارض
+  if (eco) { DATA.rentWeekly = eco.rentWeekly ?? DATA.rentWeekly;
+             DATA.installmentWeekly = eco.installmentWeekly ?? DATA.installmentWeekly; }
+  refreshHomeText();
+});
+function refreshHomeText() {
+  const el = document.getElementById('homeText'); if (!el) return;
+  el.textContent = `إيجار ${DATA.rentWeekly} ج/أسبوع • قسط ${DATA.installmentWeekly} ج من يوم ${DATA.installmentDay}` +
+    ` • بواب ${DATA.bawabMonthly} ج/شهر` + (DATA.rooms ? ` • الشقة ${DATA.rooms} أوض` : '');
+}
+const SHOP_KIND_TO_TYPE = { food: 'koshary', market: 'supermarket', pharmacy: 'pharmacy',
+  cafe: 'cafe', mechanic: 'mechanic', kiosk: 'kiosk', juice: 'juice', bakery: 'bakery' };
+function shopOffer(spot) { // أول سلعة في نوع المحل من shops.json، بسعر وسط النطاق × مضاعف الحي
+  const t = DATA.shopTypes[SHOP_KIND_TO_TYPE[spot.kind]];
+  const item = t?.inventory?.[0]; if (!item) return null;
+  const price = Math.max(1, Math.round((item.price_egp[0] + item.price_egp[1]) / 2 * DATA.districtMul));
+  return { typeName: t.name_ar, item: item.item_ar, price };
+}
+
 /* ============ حالة اللعبة وحوار الركاب ============ */
 const $ = id => document.getElementById(id);
 const save = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
@@ -606,16 +644,11 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);
-const touch = {};
-for (const btn of document.querySelectorAll('#touch button')) {
-  const k = btn.dataset.k;
-  const on = e => { e.preventDefault(); touch[k] = true; };
-  const off = e => { e.preventDefault(); touch[k] = false; };
-  btn.addEventListener('pointerdown', on);
-  btn.addEventListener('pointerup', off);
-  btn.addEventListener('pointerleave', off);
-  btn.addEventListener('pointercancel', off);
-}
+let touch = { gas: false, brake: false, left: false, right: false, handbrake: false };
+if (matchMedia('(pointer:coarse)').matches) // أزرار توحة على اللمس بس، مش على الديسكتوب
+  mountTouchControls({ onInput: i => { touch = i; },
+    onAction: a => { if (a === 'horn') horn(); else if (a === 'interact') interact();
+                     else if (a === 'camera') camMode = (camMode + 1) % 3; } });
 $('phoneBtn').onclick = () => {
   const p = $('phone');
   p.style.display = p.style.display === 'block' ? 'none' : 'block';
@@ -640,7 +673,7 @@ function interact() {
   const p = player.pos;
   if (p.distanceTo(new THREE.Vector3(GAS.x + 16, 0, GAS.z + 16)) < 17) {
     const need = Math.ceil(100 - player.fuel);
-    const cost = Math.ceil(need * .9);
+    const cost = Math.ceil(need * DATA.fuelPrice92 / 20); // سعر 92 من economy.json
     if (need <= 2) return toast('التانك مليان ⛽');
     if (game.money < cost) return toast(`البنزين بـ ${cost} ج، مش مكفي`);
     game.money -= cost; player.fuel = 100; persist(); refreshHUD();
@@ -648,11 +681,6 @@ function interact() {
   }
   for (const s of shopSpots) {
     if (p.distanceTo(new THREE.Vector3(s.x, 0, s.z)) < 15) {
-      if (s.kind === 'food' || s.kind === 'bakery' || s.kind === 'juice') {
-        if (game.money < 45) return toast('الأكلة بـ 45 ج، مش مكفي');
-        game.money -= 45; game.energy = 100; persist(); refreshHUD();
-        return toast(`كلت من ${s.name} 🍲 الطاقة رجعت`);
-      }
       if (s.kind === 'mechanic') {
         const cost = Math.ceil(player.damage * 2);
         if (cost <= 2) return toast('العربية سليمة 🔧');
@@ -660,7 +688,14 @@ function interact() {
         game.money -= cost; player.damage = 0; persist(); refreshHUD();
         return toast(`الميكانيكي صلّح العربية بـ ${cost} ج 🔧`);
       }
-      return toast(`ده ${s.name} — لسه بنجهز داخله من جوه 🚧`);
+      const offer = shopOffer(s); // سعر وسلعة من data/shops.json
+      if (!offer) return toast(`ده ${s.name} — لسه بنجهز داخله من جوه 🚧`);
+      if (game.money < offer.price)
+        return toast(`${offer.item} من ${s.name} بـ ${offer.price} ج، مش مكفي`);
+      game.money -= offer.price;
+      if (['food', 'bakery', 'juice', 'cafe', 'kiosk'].includes(s.kind)) game.energy = 100;
+      persist(); refreshHUD();
+      return toast(`اشتريت ${offer.item} من ${s.name} بـ ${offer.price} ج 🛍️`);
     }
   }
 }
@@ -696,7 +731,7 @@ function step(dt) {
   const brake = keys.ArrowDown || keys.KeyS || touch.brake;
   const left = keys.ArrowLeft || keys.KeyA || touch.left;
   const right = keys.ArrowRight || keys.KeyD || touch.right;
-  const hand = keys.Space;
+  const hand = keys.Space || touch.handbrake;
 
   const maxSpeed = player.fuel > 0 ? vehicleParams.topSpeedMs : 6;
   const accel = player.fuel > 0 ? 11 : 3;
@@ -724,7 +759,7 @@ function step(dt) {
     player.speed *= .25;
   }
   const moved = player.pos.distanceTo(prev);
-  if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = 15 + game.tripDist * .14; }
+  if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = DATA.fareBase + game.tripDist * DATA.farePerMeter; } // أساس الأجرة من economy.json
   player.fuel = clamp(player.fuel - moved * .012 - (gas ? dt * .05 : 0), 0, 100);
   game.energy = clamp(game.energy - dt * .22, 0, 100);
   game.hour = (game.hour + dt / 150) % 24;            // اليوم الكامل ~ ساعة لعب
@@ -797,7 +832,7 @@ function step(dt) {
     if (brake && player.speed > 12) game.comfort = clamp(game.comfort - dt * 9, 0, 100);
     if (player.pos.distanceTo(P.to) < 7 && Math.abs(player.speed) < 1.2) {
       const fare = Math.round(game.fare);
-      const tip = Math.round(fare * (game.comfort / 100) * .35);
+      const tip = Math.round(fare * (game.comfort / 100) * DATA.tipMaxPct / 100); // سقف البقشيش من economy.json
       const stars = game.comfort > 82 ? 5 : game.comfort > 60 ? 4 : game.comfort > 38 ? 3 : 2;
       game.money += fare + tip; game.trips++;
       game.rating = clamp((game.rating * 9 + stars) / 10, 1, 5);
