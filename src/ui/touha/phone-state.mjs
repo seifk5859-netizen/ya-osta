@@ -3,6 +3,7 @@ export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delive
 
 const money = v => Number.isFinite(v) ? Math.max(0, v) : 0;
 
+let offerSeq = 0;
 export function createPhoneState(opts = {}) {
   const { wallet = 240, familyNeed = 180, battery = 0.82 } = (opts && typeof opts === 'object') ? opts : {};
   return {
@@ -104,10 +105,10 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   const incoming = {
-    id: String(offer.id ?? `${kind}-${Date.now()}`).slice(0, 64),
+    id: String(offer.id ?? `${kind}-${Date.now()}-${++offerSeq}`).slice(0, 64),
     kind,
-    text: String(offer.text ?? (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
-    fare: Math.round(money(offer.fare)),
+    text: (typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
+    fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)),
   };
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)

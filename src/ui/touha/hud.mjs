@@ -113,7 +113,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (phone.app === 'family') {
       sending = true;
       try {
-        try { onBeforeSendFamily?.(); } catch {} // إعادة مزامنة من مصدر الحقيقة قبل الخصم: لا خصم مزدوج
+        try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🪫'; render(true); return; } // لا إرسال فلوس من موبايل ميت
         const r = sendFamilyNeeds(phone);
         msg.textContent = r.ok ? 'طلبات البيت اتبعتت 🏠 البيت بيدعيلك' : (r.message ?? 'مش مكفي دلوقتي');
         try { onSendFamily?.(r); } catch {} // اللعبة أولًا: صوت يرمي لا يمنع انعكاس الخصم
@@ -179,13 +179,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.setAttribute?.('aria-label', aria);
     let hornPointer = false, suppressClickUntil = 0;
     if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
-      b.addEventListener('pointerdown', e => { if (destroyed) return; hornPointer = true; suppressClickUntil = Date.now() + 700; // click المتصفح بعد pointerup لا يعيد الأكشن
+      b.addEventListener('pointerdown', e => { if (destroyed) return; hornPointer = true;
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         try { const was = audio?.unlock?.(); if (!audio?.setHorn?.(true) && !was)
           setTimeout(() => { if (hornPointer && !destroyed) try { audio?.setHorn?.(true); } catch {} }, 300); } catch {} // أول ضغطة لا تضيع مع سياق معلّق
         try { onAction?.(kind); } catch {} });
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        b.addEventListener(t, () => { hornPointer = false; try { audio?.setHorn?.(false); } catch {} });
+        b.addEventListener(t, () => { hornPointer = false; suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} }); // المنع من الرفع لا الضغط: ضغطة طويلة لا تضرب مرتين
     }
     b.addEventListener('click', () => {
       if (destroyed || hornPointer || Date.now() < suppressClickUntil) return; // نقر كيبورد بلا pointer يفضل شغال
@@ -219,7 +219,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted, audio?.volume,
-      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, batteryDead(phone)]);
+      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);

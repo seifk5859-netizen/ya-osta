@@ -139,3 +139,25 @@ gas11.l.pointerup({ pointerId: 7 });
 ok(emits11 === afterDown11 + 1, `release emits once, safety nets silent (emits=${emits11})`);
 tc11.destroy();
 console.log(`touha touch tests round11: ${n}/${n} passed`);
+
+// جولة 12: كليك يمين/كيبورد/emit مكرر/null
+ok(mountTouchControls(null).ok === false && reduceTouchEvent(createTouchInput(), null).held, 'null opts/event guarded');
+let emits12 = 0; const acts12 = [];
+const doc12 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc12 = mountTouchControls({ doc: doc12, onInput: () => emits12++, onAction: a => acts12.push(a) });
+const gas12 = doc12.body.children[0].children[1].children[1].children[2];
+gas12.l.pointerdown({ pointerId: 1, button: 2, preventDefault(){} });
+ok(tc12.input().gas === false, 'right click does not drive');
+gas12.l.keydown({ key: ' ', preventDefault(){} });
+gas12.l.keydown({ key: 'Enter', preventDefault(){} });
+gas12.l.keyup({ key: 'Enter' });
+ok(tc12.input().gas === true, 'Enter release does not kill held Space');
+gas12.l.keyup({ key: ' ' });
+const e12 = emits12;
+gas12.l.pointerdown({ pointerId: 9, button: 0, preventDefault(){} });
+gas12.l.pointerup({ pointerId: 9 });
+gas12.l.lostpointercapture({ pointerId: 9 });
+ok(emits12 === e12 + 2, `up+lostcapture emits once (emits=${emits12 - e12})`);
+tc12.destroy();
+console.log(`touha touch tests round12: ${n}/${n} passed`);

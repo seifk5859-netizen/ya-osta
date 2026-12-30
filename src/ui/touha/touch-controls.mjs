@@ -29,7 +29,7 @@ export function createTouchInput() {
 }
 // أحداث: down/up/cancel/lostcapture/leave على زر، أو blur/hidden/reset عامة.
 export function reduceTouchEvent(state, ev = {}) {
-  if (!state?.held || !state?.edge) return state;
+  if (!state?.held || !state?.edge || !ev || typeof ev !== 'object') return state;
   const { type, pointerId = 0, control } = ev;
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
@@ -84,7 +84,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
   setEnabled: () => false, setMode: () => 'drive', destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
-export function mountTouchControls({ doc = globalThis.document, onInput = null, onAction = null } = {}) {
+export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null } = (opts && typeof opts==='object') ? opts : {};
   if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
   if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
   if (!doc.getElementById?.('touha-drive-style')) {
@@ -100,8 +100,11 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     r.forEach(x => { x.className = 'td-row'; c.appendChild(x); }); root.appendChild(c); return r; });
   let enabled = true, mode = 'drive';
   const btns = {};
+  let lastEmit = '';
   const emit = () => {
     const input = deriveDriveInput(state);
+    const key = JSON.stringify(input) + '|' + state.fired.join(',');
+    if (key === lastEmit) return; lastEmit = key; // pointerup ثم lostcapture: إبلاغ واحد
     for (const [kind, b] of Object.entries(btns)) {
       const active = HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0;
       b.className = `${b.dataset.small ? 'td-small' : ''}${active ? ' td-on' : ''}`.trim();
@@ -109,7 +112,7 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     }
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
-    for (const a of actions) { try { onAction?.(a); } catch {} }
+    for (const a of actions) { if (destroyed) break; try { onAction?.(a); } catch {} }
   };
   BUTTONS.forEach(([kind, label, aria, small, cluster, row]) => {
     const b = doc.createElement('button');
@@ -117,7 +120,7 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     if (small) { b.dataset.small = '1'; b.className = 'td-small'; }
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
-      if (destroyed || !enabled) return; // موبايل مفتوح/بوز: لا قيادة خفية
+      if (destroyed || !enabled) return; if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); }
       reduceTouchEvent(state, { type, pointerId: e.pointerId ?? 0, control: kind });
       emit();
@@ -128,14 +131,14 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     b.addEventListener('lostpointercapture', handler('lostcapture'));
     b.addEventListener('contextmenu', e => e.preventDefault?.());
     b.addEventListener('keydown', e => { if (destroyed || !enabled || e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
-      e.preventDefault?.(); reduceTouchEvent(state, { type: 'down', pointerId: 'kbd', control: kind }); emit(); });
+      e.preventDefault?.(); reduceTouchEvent(state, { type: 'down', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
     b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return;
-      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); emit(); });
+      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
     // نقل التركيز أثناء ضغط مسافة/Enter: keyup بيروح لعنصر تاني فالبنزين يعلق.
     // فقدان تركيز الزر يحرر ضغطة الكيبورد بتاعته فورًا.
     b.addEventListener('blur', () => { if (destroyed) return;
-      const had = (state.held[kind] ?? state.edge[kind])?.has('kbd');
-      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); if (had) emit(); }); // بلا تغيير = بلا emit
+      const bk = state.held[kind] ?? state.edge[kind]; const had = bk?.has('kbd: ') || bk?.has('kbd:Enter');
+      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd: ', control: kind }); reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:Enter', control: kind }); if (had) emit(); }); // بلا تغيير = بلا emit
     btns[kind] = b;
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
@@ -143,8 +146,8 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
   const onBlur = () => { reduceTouchEvent(state, { type: 'blur' }); emit(); };
   const onVis = () => { if (doc.hidden) { reduceTouchEvent(state, { type: 'hidden' }); emit(); } };
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
-    const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has('kbd'));
-    for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind });
+    const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has('kbd:' + e.key));
+    for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind });
     if (had) emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
   const onPointerEnd = e => { if (destroyed) return; // شبكة أمان لو فشل setPointerCapture، صامتة بلا تغيير
     const pid = e.pointerId ?? 0;
