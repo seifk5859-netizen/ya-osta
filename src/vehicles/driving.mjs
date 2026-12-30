@@ -85,13 +85,16 @@ function substep(v, input, dt) {
   const dist = Math.abs(v.speed) * dt;
   v.odometerM += dist;
 
-  // Fuel: ~8 L/100km for the taxi at cruise, scaled by mass and throttle.
-  const litersPerMeter = (0.000035 + throttle * 0.00011) * (p.mass_kg / 1250);
-  v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist - throttle * 0.0004 * dt);
+  // Fuel: ~8 L/100km for the taxi at cruise, scaled by mass and load.
+  // Reverse burns fuel too (load counts at half throttle).
+  const load = Math.max(throttle, reverse * 0.5);
+  const litersPerMeter = (0.000035 + load * 0.00011) * (p.mass_kg / 1250);
+  v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist - load * 0.0004 * dt);
 
-  // Engine heat: traffic (slow + throttle) cooks it, airflow cools it.
-  const heatTarget = 88 + throttle * 22 - Math.min(speedAbs, 20) * 0.55;
-  v.engineTempC += clamp(heatTarget - v.engineTempC, -2.2 * dt, 1.4 * dt);
+  // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
+  // airflow cools it. Jam creeping must be able to overheat; cruise must not.
+  const heatTarget = 90 + load * 34 - Math.min(speedAbs, 25) * 1.1;
+  v.engineTempC += clamp(heatTarget - v.engineTempC, -1.2 * dt, 0.35 * dt);
   v.engineTempC = clamp(v.engineTempC, 40, 130);
 
   // Wear grows with throttle and the fuel's wear factor (80/gas wear faster).
