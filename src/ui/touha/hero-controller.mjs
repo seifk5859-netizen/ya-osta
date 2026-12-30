@@ -117,7 +117,7 @@ export function createHeroController(opts = {}) {
         : kb && Math.hypot(kb.x ?? 0, kb.z ?? 0) > 0.05 ? { ...kb, run: !!(kb.run || ti?.run) } : (ti ?? kb); // جري اللمس لا يضيع مع اتجاه كيبورد (دمج متماثل) ولمس خامل لا يحجب كيبورد
       const r = stepHero(hero, input ?? { x: 0, z: 0 }, dt, f.colliders ?? [], f.dynamicColliders ?? []);
       for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)
-        safe(() => audio?.step?.(r.speed, i * (r.speed > 1.4 ? 0.25 : 0.51))); // خطوات فريم بطيء مجدولة بفاصل خطوة: خنق الصوت لا يبتلع التانية
+        safe(() => audio?.step?.(r.speed, i * (r.speed > 1.4 ? 0.25 : 0.51), f.surface)); // سطح من المضيف: بلاط/تراب لا أسفلت دايمًا // خطوات فريم بطيء مجدولة بفاصل خطوة: خنق الصوت لا يبتلع التانية
       return { ...r, mode, pose: pose.pose, hands: null };
     },
     destroy() { // اللمس يرجع لمضيفه مفعّلًا: لا تحكم ميت بعد التدمير

@@ -117,7 +117,8 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   const fareRaw = typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare;
-  if (offer.fare !== undefined && !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' }; // أجرة '1e999'/true كانت تتحول صفرًا وتتقبل شغلانة مجانية
+  if (offer.fare !== undefined && !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
+  if (fareRaw > 0 && Math.round(fareRaw) === 0) return { ok: false, reason: 'bad_offer' }; // أجرة كسرية 0.4 لا تتحول شغلانة مجانية صامتًا // أجرة '1e999'/true كانت تتحول صفرًا وتتقبل شغلانة مجانية
   const incoming = {
     id: (typeof offer.id === 'string' && offer.id !== '') || (typeof offer.id === 'number' && Number.isFinite(offer.id)) ? String(offer.id) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة بلا قص: قص 64 ثم 256 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
     kind,

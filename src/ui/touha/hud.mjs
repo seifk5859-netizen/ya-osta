@@ -131,7 +131,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   msg.setAttribute?.('role', 'status');
   const action = doc.createElement('button');
   action.type = 'button'; action.className = 'tp-action';
-  let destroyed = false, sending = false, hudPaused = false, hornRelease = null, hornDocRelease = null, confirmSend = null; // {amount,at}: تأكيد مربوط بالمبلغ لا نافذة عمياء
+  let destroyed = false, sending = false, hudPaused = false, hornRelease = null, hornHeldCount = null, hornDocRelease = null, confirmSend = null; // {amount,at}: تأكيد مربوط بالمبلغ لا نافذة عمياء
   action.addEventListener('click', () => {
     if (destroyed || sending || hudPaused) return; // بوز: لا إرسال فلوس ورا القائمة
     if (phone.app === 'family') {
@@ -255,7 +255,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       // شبكة أمان: رفع الصباع بره الزر وفشل الالتقاط لا يعلّق الكلاكس لحد السقف
       const releaseAll = () => { if (hornPointers.size) { hornPointers.clear(); suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} } };
       const docRelease = e => { if (!hornPointers.delete(e?.pointerId ?? 0)) return; suppressClickUntil = Date.now() + 700; if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }; if (touchButtons) { doc.addEventListener?.('pointerup', docRelease); doc.addEventListener?.('pointercancel', docRelease); hornDocRelease = docRelease; } // بلا أزرار لمس: لا مستمعين على doc أصلًا
-      hornRelease = releaseAll;
+      hornRelease = releaseAll; hornHeldCount = () => hornPointers.size;
     }
     b.addEventListener('click', () => {
       if (destroyed || hudPaused || hornPointers.size || Date.now() < suppressClickUntil) return; // نقر كيبورد بلا pointer يفضل شغال
@@ -398,7 +398,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   return {
     ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} if(Math.round(n*100)===stam._pct && stam.hidden===(n>=0.999)) return true; stam._pct=Math.round(n*100); stam.hidden=n>=0.999; stam.setAttribute?.('aria-valuenow',String(Math.round(n*100))); stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; Object.assign(playerSettings, partial); return render(true); }, get settings(){ return { ...playerSettings }; },
-    setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; return render(true); }, // بلا render قسري كل فريم من frame({paused})
+    setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; if (!hudPaused && hornHeldCount?.() > 0) try { audio?.unlock?.(); audio?.setHorn?.(true); } catch {} return render(true); }, // كلاكس HUD ممسوك عبر البوز يرجع عند الفك والصوبع لسه ضاغط // بلا render قسري كل فريم من frame({paused})
     guardPromoted(key){ if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
     notifyChanged: () => render(true), resetConfirms(){ confirmSend = null; confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; return true; }, refreshHost(){ lastHostKey = null; return render(true); }, // مضيف غيّر محتواه (رد جار) يطلب تحديثًا صريحًا
     destroy() {

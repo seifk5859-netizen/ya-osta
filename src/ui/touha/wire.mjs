@@ -57,7 +57,7 @@ export function attachTouhaUi(opts = {}) {
   phone.familySentToday = game.familyPaid;
   const ownAudio = !audio;
   const savedVol = num(game.volume, NaN);
-  const snd = audio ?? createAudioEngine({ maxVoices: 12, volume: Number.isFinite(savedVol) ? savedVol : 0.8 });
+  const snd = audio ?? createAudioEngine({ maxVoices: { low: 8, medium: 12, high: 20 }[playerSettings?.quality] ?? 12, volume: Number.isFinite(savedVol) ? savedVol : 0.8 });
   if (Number.isFinite(savedVol)) { try { snd.setVolume?.(savedVol); } catch {} } // حجم نصي محفوظ يُقرأ لا يُستبدل
   if (game.muted === true || game.muted === 'true') { try { snd.setMuted?.(true); } catch {} } // 'false' نصية لا تكتم
   game.volume = snd.volume ?? game.volume; game.muted = !!snd.muted; // 'false' نصية لا تفضل truthy عند المضيف
@@ -142,7 +142,7 @@ export function attachTouhaUi(opts = {}) {
     onMuted() { game.muted = !!snd.muted; saveLocal(true, true, ['muted']); safe(persist); },
     onVolume(v) { game.volume = v; saveLocal(true, true, ['volume']); safe(persist); },
     settings: playerSettings,
-    onSettings(partial) { playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); saveLocal(true, true, [{ settings: Object.keys(partial ?? {}) }]); const cleanPartial = {}; for (const k of Object.keys(partial ?? {})) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => onSettings?.(cleanPartial, { ...playerSettings })); }, // partial معقّم زي all: المضيف لا يطبق قيمة مختلفة عن الشريحة
+    onSettings(partial) { playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); saveLocal(true, true, [{ settings: Object.keys(partial ?? {}) }]); const cleanPartial = {}; for (const k of Object.keys(partial ?? {})) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); safe(() => onSettings?.(cleanPartial, { ...playerSettings })); }, // جودة = سقف أصوات فعلي // partial معقّم زي all: المضيف لا يطبق قيمة مختلفة عن الشريحة
     onSendFamily(r) {
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
@@ -187,7 +187,7 @@ export function attachTouhaUi(opts = {}) {
       const first = Math.min(elapsed, deathIn);
       announceTick(tickOffer(phone, first));
       const openBefore = openPre, deadBefore = deadPre; // تحول خارجي (بطارية صفر من المضيف) يُلقط كتحول
-      { const cap = Math.min(elapsed, 300), pre = Math.min(cap, deathIn); drainBattery(phone, pre, { screenOn: phone.open }); if (cap > pre) drainBattery(phone, cap - pre, { screenOn: false }); } // بعد لحظة الموت الخصم بمعدل الشاشة المقفولة، لا المفتوحة طول الخطوة
+      { const pre = Math.min(elapsed, deathIn); drainBattery(phone, pre, { screenOn: phone.open }); if (elapsed > pre) drainBattery(phone, elapsed - pre, { screenOn: false }); } // جولة 50: خطوة كبيرة تساوي تقسيمها — لا سقف 300 يخلي بطارية ساعة خلفية حية والعروض ماتت بزمنها
       if (phone.battery <= 0.2 && phone.battery > 0.05 && !batteryDead(phone) && !lowWarned) { lowWarned = true; safe(() => snd.sfx?.('lowBattery')); safe(() => toast?.('بطارية الموبايل قربت تخلص 🪫 اشحنه في العربية أو البيت')); } // تحذير قبل الموت لا بعده
       if (phone.battery > 0.25) lowWarned = false; // بطارية الخلفية لا تموت من غياب طويل واحد
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
@@ -282,13 +282,13 @@ export function attachTouhaUi(opts = {}) {
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false;
       playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); hud.setSettings?.(playerSettings);
       saveLocal(true, true, [{ settings: Object.keys(partial) }]); announceDeath(); const cleanPartial = {}; // تبنّي حفظ قاتل يُعلن فورًا
-      for (const k of Object.keys(partial)) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => onSettings?.(cleanPartial, { ...playerSettings })); return { ...playerSettings }; },
+      for (const k of Object.keys(partial)) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); safe(() => onSettings?.(cleanPartial, { ...playerSettings })); return { ...playerSettings }; },
     sfx(name){ return destroyed || paused ? false : !!snd.sfx?.(name); }, // صوت ورا قائمة الإيقاف ضد تصميم البوز // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key
     setAmbience(level){ if (destroyed) return false; lastAmbience = clamp01(level); return paused ? true : !!snd.setAmbience?.(lastAmbience); }, // أجواء شارع 0..1: البوز يطفيها ويحفظ مستواها للرجوع
     trafficHorn(o){ return destroyed || paused ? false : !!snd.trafficHorn?.(o); }, // كلاكس مرور بعيد {dist,pan}
     setCabin(v){ if (destroyed) return false; lastCabin = v === true ? 1 : v === false ? 0 : clamp01(v); try { return snd.setCabin?.(lastCabin) ?? lastCabin; } catch { return false; } }, // 1 جوه العربية، 0 على الرجلين
     stopTransients(){ return destroyed ? false : (snd.stopTransients?.() ?? false); },
-    event(name){ return destroyed || paused || !['passengerIn','fare','fuelStart','fuelDone'].includes(name) ? false : !!snd.sfx?.(name); }, // أحداث بلا نداء قائم: تموين/قبض صريح عند المضيف
+    event(name){ return destroyed || paused || !['passengerIn','fare','fuelStart','fuelDone','door','indicator'].includes(name) ? false : name === 'door' ? !!snd.door?.() : name === 'indicator' ? !!snd.indicator?.() : !!snd.sfx?.(name); }, // باب/إشارة جاهزان ومختبَران: يوصلان للمضيف لا كود ميت // أحداث بلا نداء قائم: تموين/قبض صريح عند المضيف
     syncAudio(a = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
       if (destroyed || !a || typeof a !== 'object') return false;
       if (Number.isFinite(a.ambience)) lastAmbience = clamp01(a.ambience); // حتى في البوز: فكه يرجع آخر مستوى شارع

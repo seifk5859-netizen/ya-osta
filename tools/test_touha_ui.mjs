@@ -2113,3 +2113,37 @@ console.log(`touha ui tests round48: ${n}/${n} passed`);
   s49.destroy();
 }
 console.log(`touha ui tests round49: ${n}/${n} passed`);
+
+// --- جولة 50: بطارية خطوة كبيرة، أولوية crash، جودة=سقف، باب/إشارة ---
+{
+  const mk = () => attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.82 }, doc: fakeDoc(), storage: false });
+  const big = mk(); big.phone.open = true; big.sync(3600);
+  const split = mk(); split.phone.open = true; for (let i = 0; i < 12; i++) split.sync(300);
+  ok(big.phone.battery === split.phone.battery && !big.phone.open && !split.phone.open, 'r50 battery big step equals split, phone dies');
+  big.destroy(); split.destroy();
+  const frac = mk(); ok(frac.offer({ id: 'f1', fare: 0.4, expiresIn: 30 }).ok === false, 'r50 fractional fare not free job'); frac.destroy();
+  const q = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0 }, doc: fakeDoc(), storage: false, settings: { quality: 'low' } });
+  ok(q.settings.quality === 'low', 'r50 quality low kept'); q.setSettings({ quality: 'high' }); ok(q.settings.quality === 'high', 'r50 quality high set'); q.destroy();
+}
+{
+  let t50 = 100;
+  class P50 { constructor(){this.value=0;} setValueAtTime(v){this.value=v;} setTargetAtTime(v){this.value=v;} exponentialRampToValueAtTime(v){this.value=v;} }
+  class N50 { constructor(){this.gain=new P50();this.frequency=new P50();this.Q=new P50();this.type='';this.buffer=null;this.loop=false;this.playbackRate=new P50();}
+    connect(){} disconnect(){} start(){} stop(){ this.onended?.(); } }
+  globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};this.sampleRate=8000;}
+    get currentTime(){ return t50; }
+    createGain(){return new N50();} createOscillator(){return new N50();} createBiquadFilter(){return new N50();}
+    createBufferSource(){return new N50();} createStereoPanner(){return {pan:new P50(),connect(){},disconnect(){}};}
+    createBuffer(c,len){ return { getChannelData: () => new Float32Array(len) }; }
+    resume(){ this.state='running'; return Promise.resolve(); } close(){ this.state='closed'; return Promise.resolve(); } };
+  const ae = createAudioEngine({ maxVoices: 3 }); ae.unlock();
+  ae.setEngine(0.3, 0.5); ae.setAmbience(0.6);
+  ok(ae.activeVoices === 3 && ae.ambienceOn, 'r50 cap filled engine+ambience');
+  ok(ae.sfx('crash') === true, 'r50 crash priority evicts ambience, not silent');
+  t50 += 2; ok(ae.setMaxVoices(20) === 20 && ae.maxVoices === 20, 'r50 setMaxVoices quality cap');
+  ok(ae.door() === true && ae.indicator() === true, 'r50 door indicator sound');
+  ae.step(1.4, 1.0); ae.stopTransients(); t50 += 0.2;
+  ok(ae.step(1.4, 0) === true, 'r50 step stamp cleared on pause stop');
+  ae.close(); delete globalThis.AudioContext;
+}
+console.log(`touha ui tests round50: ${n}/${n} passed`);
