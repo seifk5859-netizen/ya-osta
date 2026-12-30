@@ -201,5 +201,35 @@ check("launch is torque-limited, not grip-limited (taxi/microbus 0-60)",
 v = drive(taxi(), { reverse: 1 }, 60);
 check("reversing wears the engine too", v.wear > 0);
 
+// Round 6: brake priority (no creep through a held brake), both-pedals
+// hold, infinite dt cap, top-speed rpm, fuel-scaled restore cap.
+v = drive(taxi(), { throttle: 1, brake: 1 }, 5);
+check("full brake holds against full throttle, engine still heats",
+  v.speed === 0 && v.z === 0 && v.engineTempC > 71);
+v = drive(taxi(), { reverse: 1, brake: 1 }, 5);
+check("full brake holds against reverse", v.speed === 0 && v.z === 0);
+v = drive(taxi(), { throttle: 0.5, brake: 0.5 }, 5);
+check("half brake holds half throttle exactly", v.speed === 0 && v.z === 0);
+v = drive(taxi(), { throttle: 1, handbrake: true }, 5);
+check("handbrake holds against throttle at a standstill", v.speed === 0 && v.z === 0);
+v = drive(taxi(), { throttle: 1, reverse: 1, grade: 0.2 }, 5);
+check("both pedals brake to a hold, even on a slope", v.speed === 0 && v.z === 0);
+
+const infA = taxi(), infB = taxi();
+stepVehicle(infA, { throttle: 1 }, Infinity);
+stepVehicle(infB, { throttle: 1 }, 0.25);
+check("infinite dt caps at the hitch limit, not zero",
+  infA.speed > 0 && Math.abs(infA.speed - infB.speed) < 1e-9);
+
+v = drive(taxi(), { throttle: 1 }, 120);
+check("rpm stays high at top speed, no band wrap to idle",
+  kmh(v) >= 159 && v.gear === 5 && v.rpm > 4000);
+
+v = restoreVehicle(data.classes.taxi_sedan, data.fuel.gas, { speed: 44.4, fuelLiters: 20 });
+const gasRestoredKmh = v.speed * 3.6;
+stepVehicle(v, {}, 1 / 60);
+check("gas restore clamps to the gas top speed, no first-step drop",
+  gasRestoredKmh <= 144.1 && Math.abs(v.speed * 3.6 - gasRestoredKmh) < 1);
+
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
