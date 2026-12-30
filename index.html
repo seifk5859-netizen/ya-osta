@@ -87,6 +87,7 @@
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
+import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 
@@ -437,16 +438,18 @@ scene.add(player.mesh);
 const headlight = new THREE.SpotLight(0xffe9b0, 0, 55, .5, .45);
 scene.add(headlight, headlight.target);
 
-/* مرور بسيط: عربيات ماشية في حاراتها حوالين البلوكات */
+/* مرور تمارا: عربيات على lane graph تلف في التقاطعات وتفرمل IDM خلف اللي قدامها */
+const trafficGraph = buildLaneGraph(roadCenters, BLOCK);
 const traffic = [];
 const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b9a, 0x2e7d32, 0xc62828];
 for (let i = 0; i < 16; i++) {
-  const vertical = rnd() < .5;
-  const lane = pick(roadCenters.slice(1, -1));
-  const dir = rnd() < .5 ? 1 : -1;
+  const edge = pick(trafficGraph.edges);
   const mesh = makeCar(pick(TRAFFIC_COLORS), rnd() < .18, rnd() < .15 ? 1.22 : 1);
   scene.add(mesh);
-  traffic.push({ mesh, vertical, lane, dir, s: (rnd() - .5) * CITY, speed: 7 + rnd() * 6 });
+  const vehicle = makeVehicle(edge, { s: rnd() * edge.length, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 });
+  const pos = positionOnEdge(trafficGraph, edge, vehicle.s);
+  mesh.position.set(pos.x, 0, pos.z);
+  traffic.push({ mesh, vehicle, heading: pos.headingY });
 }
 
 /* ============ الناس الإجرائية: جسم، راس، دراعات ورجلين بيتحركوا ============ */
@@ -894,25 +897,17 @@ function step(dt) {
   for (const w of player.mesh.userData.wheels) w.rotation.x -= player.speed * dt / .36;
   for (const p of player.mesh.userData.frontPivots) p.rotation.y = player.steer * .42;
 
-  /* المرور */
+  /* المرور: خطوة IDM واحدة للكل، وبعدها الموضع والاتجاه من الحافة الحالية */
+  stepTraffic(trafficGraph, traffic.map(t => t.vehicle), dt, rnd);
   for (const t of traffic) {
-    // متابعة بسيطة على نفس الحارة (بذرة IDM): فرملة سلسة خلف اللي قدامك بدل الاختراق
-    if (t.cruise === undefined) t.cruise = t.speed;
-    let gap = Infinity;
-    for (const o of traffic) {
-      if (o === t || o.vertical !== t.vertical || o.lane !== t.lane || o.dir !== t.dir) continue;
-      const g = (o.s - t.s) * t.dir;
-      if (g > 0 && g < gap) gap = g;
-    }
-    const target = gap < 7 ? 0 : t.cruise * clamp((gap - 7) / 11, .15, 1);
-    t.speed += clamp(target - t.speed, -10 * dt, 6 * dt);
-    t.s += t.dir * t.speed * dt;
-    if (t.s > CITY / 2 + 20) t.s = -CITY / 2 - 20;
-    if (t.s < -CITY / 2 - 20) t.s = CITY / 2 + 20;
-    const off = 3.4 * t.dir;
-    if (t.vertical) { t.mesh.position.set(t.lane + off, 0, t.s); t.mesh.rotation.y = t.dir > 0 ? Math.PI : 0; }
-    else { t.mesh.position.set(t.s, 0, t.lane - off); t.mesh.rotation.y = t.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
-    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.speed * dt / .36;
+    const pos = positionOnEdge(trafficGraph, t.vehicle.edge, t.vehicle.s);
+    t.mesh.position.set(pos.x, 0, pos.z);
+    // لفّة ناعمة عند التقاطع بدل قفزة اتجاه فورية
+    let dh = pos.headingY - t.heading;
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    t.heading += clamp(dh, -2.6 * dt, 2.6 * dt);
+    t.mesh.rotation.y = t.heading;
+    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .36;
     // خبطة مرور خفيفة
     if (t.mesh.position.distanceTo(player.pos) < 3.1 && Math.abs(player.speed) > 3) {
       vehicle.speed *= .4; player.speed = vehicle.speed; player.damage = clamp(player.damage + 5, 0, 100);
