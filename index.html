@@ -173,10 +173,18 @@ const SHOPS = [
   { name: 'كشك السعادة', color: '#6a1b9a', kind: 'kiosk' },
   { name: 'عصير قصب طازة', color: '#00838f', kind: 'juice' },
   { name: 'مخبز البلدي', color: '#ef6c00', kind: 'bakery' },
+  { name: 'جزارة الحاج علي', color: '#8e2424', kind: 'butcher' },
+  { name: 'ملابس النور', color: '#ad1457', kind: 'clothes' },
+  { name: 'موبايلات تك', color: '#283593', kind: 'mobile' },
+  { name: 'حلاق الأسطى', color: '#00695c', kind: 'barber' },
+  { name: 'خضري الحتة', color: '#558b2f', kind: 'greengrocer' },
+  { name: 'مغسلة الصفا', color: '#0277bd', kind: 'laundry' },
+  { name: 'سباكة وكهربا', color: '#6d4c41', kind: 'hardware' },
+  { name: 'مكتبة المعرفة', color: '#4527a0', kind: 'stationery' },
 ];
 const FACADE_COLORS = ['#d9c3a5', '#c8a87e', '#e6d7bd', '#b98d63', '#d7b48f', '#a9714b', '#e8e0d0', '#cbb59a'];
 const facadeMats = [];
-for (let i = 0; i < 10; i++) {
+for (let i = 0; i < SHOPS.length + 2; i++) { // 16 نوع محل + واجهتين سادة
   const shop = i < SHOPS.length ? SHOPS[i] : null;
   facadeMats.push(new THREE.MeshStandardMaterial({
     map: facadeTex(pick(FACADE_COLORS), 4 + Math.floor(rnd() * 5), 3 + Math.floor(rnd() * 3), shop),
@@ -502,7 +510,7 @@ fetch('data/vehicles.json').then(r => r.ok ? r.json() : null).then(d => {
 const DATA = {
   fareBase: 25, farePerMeter: .14, tipMaxPct: 30, fuelPrice92: 18,
   rentWeekly: 1200, installmentWeekly: 900, installmentDay: 11,
-  familyRange: [100, 400], shopTypes: {}, districtMul: 1, bawabMonthly: 150, rooms: 0,
+  familyRange: [100, 400], shopTypes: {}, districts: {}, bawabMonthly: 150, rooms: 0,
 };
 const loadJson = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 loadJson('data/economy.json').then(d => {
@@ -521,15 +529,13 @@ loadJson('data/economy.json').then(d => {
 loadJson('data/shops.json').then(d => {
   if (!d) return;
   for (const t of d.types || []) DATA.shopTypes[t.id] = t;
-  DATA.districtMul = d.districts?.residential?.price_multiplier ?? 1;
+  DATA.districts = d.districts || {};
 });
 loadJson('data/home.json').then(d => {
   if (!d) return;
   DATA.bawabMonthly = d.building?.bawab?.monthlyFeeEGP ?? DATA.bawabMonthly;
   DATA.rooms = d.apartment?.rooms?.length ?? 0;
-  const eco = d.economyRelative; // كاش مشتق؛ economy.json هو المصدر عند التعارض
-  if (eco) { DATA.rentWeekly = eco.rentWeekly ?? DATA.rentWeekly;
-             DATA.installmentWeekly = eco.installmentWeekly ?? DATA.installmentWeekly; }
+  // economyRelative كاش مشتق للعرض فقط: لا يكتب فوق economy.json (المصدر الواحد)
   refreshHomeText();
 });
 function refreshHomeText() {
@@ -538,12 +544,27 @@ function refreshHomeText() {
     ` • بواب ${DATA.bawabMonthly} ج/شهر` + (DATA.rooms ? ` • الشقة ${DATA.rooms} أوض` : '');
 }
 const SHOP_KIND_TO_TYPE = { food: 'koshary', market: 'supermarket', pharmacy: 'pharmacy',
-  cafe: 'cafe', mechanic: 'mechanic', kiosk: 'kiosk', juice: 'juice', bakery: 'bakery' };
-function shopOffer(spot) { // أول سلعة في نوع المحل من shops.json، بسعر وسط النطاق × مضاعف الحي
+  cafe: 'cafe', mechanic: 'mechanic', kiosk: 'kiosk', juice: 'juice', bakery: 'bakery',
+  butcher: 'butcher', clothes: 'clothes', mobile: 'mobile', barber: 'barber',
+  greengrocer: 'greengrocer', laundry: 'laundry', hardware: 'hardware', stationery: 'stationery' };
+function districtOf(spot) { // حي المحل من مكانه: كورنيش شمال، سوق في القلب، شعبي غرب، راقي شرق
+  if (spot.z < -90) return 'coastal';
+  if (Math.hypot(spot.x, spot.z) < 75) return 'market_station';
+  if (spot.x < -75) return 'shaabi_old';
+  if (spot.x > 75) return 'upscale';
+  return 'residential';
+}
+function shopOffer(spot) { // سلعة من shops.json تدور بالساعة، وسعر داخل النطاق × مضاعف حي المحل
   const t = DATA.shopTypes[SHOP_KIND_TO_TYPE[spot.kind]];
-  const item = t?.inventory?.[0]; if (!item) return null;
-  const price = Math.max(1, Math.round((item.price_egp[0] + item.price_egp[1]) / 2 * DATA.districtMul));
-  return { typeName: t.name_ar, item: item.item_ar, price };
+  if (!t?.inventory?.length) return null;
+  const item = t.inventory[Math.floor(game.hour) % t.inventory.length];
+  const dist = DATA.districts[districtOf(spot)] || {};
+  const mul = dist.price_multiplier ?? 1;
+  let h = 0; for (const c of spot.name + item.item_ar) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  const frac = (h % 100) / 100; // تذبذب ثابت لكل محل وسلعة داخل نطاق السعر
+  const price = Math.max(1, Math.round((item.price_egp[0] +
+    (item.price_egp[1] - item.price_egp[0]) * frac) * mul));
+  return { typeName: t.name_ar, item: item.item_ar, price, district: dist.name_ar || '' };
 }
 
 /* ============ حالة اللعبة وحوار الركاب ============ */
@@ -695,7 +716,7 @@ function interact() {
       game.money -= offer.price;
       if (['food', 'bakery', 'juice', 'cafe', 'kiosk'].includes(s.kind)) game.energy = 100;
       persist(); refreshHUD();
-      return toast(`اشتريت ${offer.item} من ${s.name} بـ ${offer.price} ج 🛍️`);
+      return toast(`اشتريت ${offer.item} من ${s.name} بـ ${offer.price} ج 🛍️${offer.district ? ` (${offer.district})` : ''}`);
     }
   }
 }
