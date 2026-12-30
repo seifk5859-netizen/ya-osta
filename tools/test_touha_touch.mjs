@@ -286,7 +286,7 @@ const s31h = createTouchInput();
 reduceTouchEvent(s31h, { type: 'down', pointerId: 1, control: 'right' });
 reduceTouchEvent(s31h, { type: 'steerDrag', pointerId: 1, dx: -44.8 });
 const hero31 = deriveHeroInput(s31h, 0);
-ok(Math.abs(hero31.x - 0.24) < 0.021 && hero31.z === 0, 'r31 hero analog sidestep partial speed');
+ok(Math.abs(hero31.x + 0.24) < 0.021 && hero31.z === 0, 'r31/r52 hero analog sidestep screen-right at yaw0 is -X');
 const doc31 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const acts31 = [];
@@ -855,6 +855,20 @@ console.log(`touha touch tests round47: ${n}/${n} passed`);
   const back51 = createTouchInput(); reduceTouchEvent(back51, { type: 'down', pointerId: 1, control: 'brake' });
   ok(deriveHeroInput(back51).z === -0.55, 'r51 backward 0.55 speed');
   const side51 = createTouchInput(); reduceTouchEvent(side51, { type: 'down', pointerId: 1, control: 'right' });
-  ok(Math.abs(deriveHeroInput(side51).x - 0.8) < 1e-9, 'r51 sidestep 0.8 speed');
+  ok(Math.abs(deriveHeroInput(side51).x + 0.8) < 1e-9, 'r51/r52 sidestep 0.8 screen-right');
 }
 console.log(`touha touch tests round51: ${n}/${n} passed`);
+
+// جولة 52: يمين اللمس = يمين الشاشة = يمين الكيبورد عند كل yaw
+{
+  const right52 = createTouchInput(); reduceTouchEvent(right52, { type: 'down', pointerId: 1, control: 'right' });
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const v = deriveHeroInput(right52, yaw);
+    const rx = -Math.cos(yaw) * 0.8, rz = Math.sin(yaw) * 0.8;
+    ok(Math.abs(v.x - rx) < 1e-9 && Math.abs(v.z - rz) < 1e-9, `r52 touch right matches keyboard right yaw=${yaw.toFixed(2)}`);
+  }
+  const fwd52 = createTouchInput(); reduceTouchEvent(fwd52, { type: 'down', pointerId: 1, control: 'gas' });
+  const fv = deriveHeroInput(fwd52, Math.PI);
+  ok(Math.abs(fv.x) < 1e-9 && Math.abs(fv.z + 1) < 1e-9, 'r52 touch forward at yaw pi is -Z');
+}
+console.log(`touha touch tests round52: ${n}/${n} passed`);

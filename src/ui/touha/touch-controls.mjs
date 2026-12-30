@@ -215,7 +215,7 @@ export function deriveHeroInput(state, cameraYaw = 0) {
   const yaw = Number.isFinite(cameraYaw) ? cameraYaw : 0;
   const c = Math.cos(yaw), s = Math.sin(yaw); // قدام = اتجاه الكاميرا، لا محور عالم ثابت
   const mag = Math.max(1, Math.hypot(lxS, lz)); // قطري مطبّع بلا تضخيم جزئي: lx=0.3 سرعته جزئية
-  return { x: (lxS * c + lz * s) / mag, z: (-lxS * s + lz * c) / mag, run: on('run') || !!state.runLatch };
+  return { x: (lz * s - lxS * c) / mag, z: (lz * c + lxS * s) / mag, run: on('run') || !!state.runLatch }; // يمين الشاشة (-cos,sin): الصيغة القديمة كانت معكوسة ضد الكيبورد (جولة 52)
 }
 
 const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، صف] — دواسات في الركن دايمًا، بلا لفّ صفوف

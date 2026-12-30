@@ -2714,3 +2714,28 @@ console.log(`touha ui tests round47: ${n}/${n} passed`);
   ae51.close(); delete globalThis.AudioContext;
 }
 console.log(`touha ui tests round51: ${n}/${n} passed`);
+// --- جولة 52: البطل ظاهر في اللعب (سيف seq275 «فين شخصية البطل؟») ---
+{
+  const fs52 = await import('node:fs');
+  const index52 = fs52.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(index52.includes('const heroMesh = makePerson(THREE'), 'r52 hero body exists in index');
+  ok(index52.includes("e.code === 'KeyF'") && index52.includes('function toggleHeroMode()'), 'r52 F exits/enters taxi');
+  ok(index52.includes('sliceFrame.mode = heroMode') && index52.includes('hero: heroFrame'), 'r52 frame carries mode+hero every frame');
+  ok(index52.includes('heroPosePhase += spd * dt * 5.18'), 'r52 walk pose phase by distance, no foot slide');
+  ok(index52.includes('dynamicColliders') && index52.includes('fillCarBox'), 'r52 hero collides with parked/traffic cars');
+  ok(index52.includes("heroMode === 'foot'") && index52.includes('CTX_ENTER') && index52.includes('CTX_EXIT'), 'r52 touch interact enter/exit contexts');
+  const { mountTouhaSlice: m52 } = await import('../src/ui/touha/mount.mjs');
+  const s52 = m52({ game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: fakeDoc(), storage: false });
+  let audio52 = null; const orig52 = s52.touha.syncAudio;
+  s52.touha.syncAudio = a => { audio52 = a; return orig52(a); };
+  s52.heroCtl.hero.x = 10; s52.heroCtl.hero.z = 20;
+  for (let i = 0; i < 90; i++)
+    s52.frame({ dt: 1 / 60, mode: 'foot', speedMs: 0, hero: { keyboard: { x: 0, z: 1, run: false }, cameraYaw: 0, colliders: [] } });
+  ok(s52.heroCtl.mode === 'foot' && s52.touch.mode === 'foot', 'r52 slice+touch switch to foot');
+  ok(s52.heroCtl.hero.z > 21 && Math.abs(s52.heroCtl.hero.x - 10) < 0.01, 'r52 keyboard world vector walks hero forward');
+  ok(audio52.engineOn === false && audio52.hornHeld === false && audio52.cabin === 0, 'r52 engine/horn/cabin off on foot');
+  s52.frame({ dt: 1 / 60, mode: 'drive', speedMs: 0, hero: { keyboard: { x: 0, z: 0 }, colliders: [] } });
+  ok(s52.heroCtl.mode === 'drive' && s52.touch.mode === 'drive' && audio52.engineOn === true, 'r52 re-enter restores drive');
+  s52.destroy();
+}
+console.log(`touha ui tests round52: ${n}/${n} passed`);
