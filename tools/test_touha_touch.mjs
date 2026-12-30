@@ -664,6 +664,36 @@ console.log(`touha touch tests round43: ${n}/${n} passed`);
   reduceTouchEvent(st43b, { type: 'up', pointerId: 2, control: 'handbrake' });
   ok(deriveDriveInput(st43b).handbrake === true, 'r43 slide into handbrake toggles once');
   reduceTouchEvent(st43b, { type: 'blur' });
-  ok(deriveDriveInput(st43b).handbrake === false, 'r43 blur/reset releases handbrake latch');
+  ok(deriveDriveInput(st43b).handbrake === true, 'r44 blur keeps handbrake toggle parked (phone/pause/exit must not release it)');
 }
 console.log(`touha touch tests round43b: ${n}/${n} passed`);
+
+
+// جولة 44: موبايل index فوق طبقة النظر + فرامل يد تفضل مركونة + تحذير بنزين مرة
+{
+  ok(TOUCH_CONTROLS_CSS.includes('#phoneBtn,#phone{z-index:9}'), 'r44 legacy phone above look layer (was dead on touch)');
+  const doc44 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const tc44 = mountTouchControls({ doc: doc44, onInput: () => {} });
+  const root44 = doc44.body.children.find(e => e.id === 'touha-drive');
+  const btn44 = a => root44.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === a);
+  const down44 = (a, pid) => btn44(a).l.pointerdown({ pointerId: pid, button: 0, clientX: 0, preventDefault() {} });
+  const up44 = (a, pid) => btn44(a).l.pointerup({ pointerId: pid, button: 0 });
+  down44('handbrake', 1); up44('handbrake', 1);
+  ok(tc44.input().handbrake === true, 'r44 handbrake parked');
+  tc44.setEnabled(false); tc44.setEnabled(true); // فتح موبايل/بوز ثم قفل
+  ok(tc44.input().handbrake === true, 'r44 phone open/pause does not release parked handbrake');
+  tc44.setMode('foot'); tc44.setMode('drive'); // نزول من العربية ورجوع
+  ok(tc44.input().handbrake === true, 'r44 exiting car keeps handbrake parked');
+  down44('gas', 2);
+  ok(btn44('handbrake').className.includes('td-reject'), 'r44 first gas with handbrake on warns once');
+  up44('gas', 2); down44('gas', 2);
+  ok(!btn44('handbrake').className.includes('td-reject'), 'r44 handbrake gas warning not repeated same engagement');
+  up44('gas', 2);
+  tc44.setInteract({ label: 'اشحن الموبايل في العربية دلوقتي', icon: '🔌' });
+  tc44.setInteract({ label: 'اشحن الموبايل في البيت عند الحاجة', icon: '🔌' });
+  ok(btn44('interact').attrs['aria-label'] === 'اشحن الموبايل في البيت عند الحاجة', 'r44 interact aria updates past 14-char clip');
+  tc44.destroy();
+  ok(tc44.input().handbrake === false, 'r44 destroy releases handbrake');
+}
+console.log(`touha touch tests round44: ${n}/${n} passed`);

@@ -42,6 +42,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#000a;color:#fff;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
 #touha-steer-hint[hidden]{display:none}
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
+#phoneBtn,#phone{z-index:9} /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
 #touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
 @media (max-width:640px){#touha-look-hint{top:calc(216px + env(safe-area-inset-top,0px))}} /* تحت بانر عرض بورتريه لا محجوبًا به */`;
@@ -102,7 +103,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
     for (const s of Object.values(state.edge)) s.clear();
-    state.lastSteer = 0; state.fired = []; state.active.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.handbrakeLatch = false; return state; // blur/تعطيل/تبديل وضع يفصل فرامل اليد: لا رجوع بعربية واقفة فجأة // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
+    state.lastSteer = 0; state.fired = []; state.active.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; return state; // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
   }
   if (type === 'steerDrag') { const e = state.steerDrag[pointerId]; const dx = ev.dx;
     if (!e || !(state.held.left.has(pointerId) || state.held.right.has(pointerId)) || !Number.isFinite(dx)) return state; // صباع مش دايس توجيه أو dx فاسد: لا شيء
@@ -252,7 +253,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const btns = {}; const caps = {}; const icons = {}; const startX = new Map();
   const btnView = {}; let steerBarView = '', steerThumbView = '';
   let interactCtx; // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
-  let lastEmit = '';
+  let lastEmit = '', handbrakeWarned = false; // تحذير مرة واحدة لكل تشغيلة فرامل يد عند أول بنزين
   const emit = () => {
     const input = deriveDriveInput(state);
     const buckets = [...HOLD, ...EDGE].map(k => (state.held[k] ?? state.edge[k]).size).join('.');
@@ -280,6 +281,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!view || view.pressed !== pressed) b.setAttribute?.('aria-pressed', pressed);
       btnView[kind] = { cls, pressed }; // سحبة 50 حركة لا تعيد كتابة 9 أزرار بنفس القيم
     }
+    if (!state.handbrakeLatch) handbrakeWarned = false;
+    else if (input.gas && !handbrakeWarned) { handbrakeWarned = true; flash('handbrake', 'td-reject'); buzz(25); } // toggle منسية: العربية تزحف واللاعب لا يعرف ليه؛ وميض+اهتزاز مرة لكل تشغيلة بلا تغيير قيادة
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
     for (const f of [...extra.onInput]) { try { f(input); } catch {} }
@@ -450,8 +453,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!ctx || typeof ctx !== 'object' || typeof ctx.label !== 'string' || !ctx.label.trim()) return false; // ctx فاسد لا يموّت الزر
       const fullLabel = ctx.label.trim(); const label = [...fullLabel].slice(0, 14).join(''); // قص عرض بنقاط كود، وaria بالاسم الكامل دايمًا
       const icon = typeof ctx.icon === 'string' && ctx.icon.trim() ? [...ctx.icon.trim()].slice(0, 2).join('') : '✋';
-      if (interactCtx && interactCtx.label === label && interactCtx.icon === icon) return false;
-      interactCtx = { label, icon };
+      if (interactCtx && interactCtx.fullLabel === fullLabel && interactCtx.icon === icon) return false; // dedupe بالاسم الكامل: تغيير بعد حرف 14 كان يُبتلع وaria يفضل قديمًا
+      interactCtx = { label, fullLabel, icon };
       if (caps.interact) { caps.interact.textContent = label;
         const n = [...label].length; caps.interact.style.fontSize = n <= 6 ? '10px' : n <= 9 ? '9px' : n <= 12 ? '8px' : '7px'; } // «اشحن الموبايل» لا تتقص بنقط على زر 48px
       if (icons.interact) icons.interact.textContent = icon;
@@ -460,7 +463,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; }
       if (enabled) flash('interact', 'td-pulse'); // سياق جديد يلفت العين مرة واحدة: dedupe فوق يمنع نبض كل فريم
       return true; },
-    destroy() { if (destroyed) return; destroyed = true; for (const t of Object.values(flashTimers)) clearTimeout(t); endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); reduceTouchEvent(state, { type: 'reset' }); const zeroInput = deriveDriveInput(state); try { onInput?.(zeroInput); } catch {} for (const f of [...extra.onInput]) { try { f(zeroInput); } catch {} } for (const set of Object.values(extra)) set.clear(); // مشترك addCallbacks لا يفضل شايف بنزين ممسوك بعد التدمير
+    destroy() { if (destroyed) return; destroyed = true; for (const t of Object.values(flashTimers)) clearTimeout(t); endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); state.handbrakeLatch = false; reduceTouchEvent(state, { type: 'reset' }); // destroy وحده يفصل فرامل اليد
+      const zeroInput = deriveDriveInput(state); try { onInput?.(zeroInput); } catch {} for (const f of [...extra.onInput]) { try { f(zeroInput); } catch {} } for (const set of Object.values(extra)) set.clear(); // مشترك addCallbacks لا يفضل شايف بنزين ممسوك بعد التدمير
       globalThis.removeEventListener?.('pointerup', onPointerEnd);
       globalThis.removeEventListener?.('pointercancel', onPointerEnd);
       doc.removeEventListener?.('visibilitychange', onVis);

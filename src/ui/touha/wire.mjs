@@ -78,14 +78,16 @@ export function attachTouhaUi(opts = {}) {
         if ('battery' in intended) { const merged = Math.max(phone.battery, intended.battery); phone.battery = merged; phone.dead = merged <= 0.05; game.battery = merged; game.phoneDead = batteryDead(phone); lastBattery = merged; } // شحن تبويبين: الأعلى يكسب لا الأقدم
         const body = { ...curBody, ...intended, ...( 'settings' in intended ? { settings: playerSettings } : {}), ...( 'battery' in intended ? { battery: Math.round(phone.battery * 1000) / 1000, phoneDead: !!phone.dead } : {}) };
         const json = JSON.stringify(body); if (json === lastSavedJson) return;
+        const at1 = Math.max(Date.now(), cur.at + 1, lastSavedAt + 1); store?.setItem?.('touha-phone-v1', JSON.stringify({ ...body, at: at1 })); // كتابة فاشلة (quota) لا تُعلَّم محفوظة فإعادة نفس الحفظ تنجح
         lastSavedDead = body.phoneDead; lastSavedVol = body.volume; lastSavedMuted = body.muted; lastSavedSettings = JSON.stringify(body.settings); lastSavedWriteAt = Date.now();
-        lastSavedJson = json; lastSavedAt = Math.max(Date.now(), cur.at + 1, lastSavedAt + 1); store?.setItem?.('touha-phone-v1', JSON.stringify({ ...body, at: lastSavedAt })); return; }
+        lastSavedJson = json; lastSavedAt = at1; return; }
       const body = localBody();
       const json = JSON.stringify(body); if (json === lastSavedJson) return;
       const urgent = body.phoneDead !== lastSavedDead || body.volume !== lastSavedVol || body.muted !== lastSavedMuted || JSON.stringify(body.settings) !== lastSavedSettings;
       if (!force && !urgent && Date.now() - lastSavedWriteAt < 5000) return; // أفعال صريحة تحفظ فورًا لا تضيع بالخنق // بطارية float تتغير كل sync: كتابة كل 5ث بس، والموت/الصوت فورًا
+      const at2 = Math.max(Date.now(), (Number.isFinite(cur?.at) ? cur.at : 0) + 1, lastSavedAt + 1); store?.setItem?.('touha-phone-v1', JSON.stringify({ ...body, at: at2 })); // فشل كتابة لا يبتلع إعادة المحاولة بنفس الجسم
       lastSavedDead = body.phoneDead; lastSavedVol = body.volume; lastSavedMuted = body.muted; lastSavedSettings = JSON.stringify(body.settings); lastSavedWriteAt = Date.now();
-      lastSavedJson = json; lastSavedAt = Math.max(Date.now(), (Number.isFinite(cur?.at) ? cur.at : 0) + 1, lastSavedAt + 1); store?.setItem?.('touha-phone-v1', JSON.stringify({ ...body, at: lastSavedAt })); } catch {} }; // طابع أحدث من أي تبويب: الفعل الصريح يكسب في حقله بس
+      lastSavedJson = json; lastSavedAt = at2; } catch {} }; // طابع أحدث من أي تبويب: الفعل الصريح يكسب في حقله بس
 
   const legacy = hideLegacy ? ['phoneBtn', 'phone'].map(id => doc?.getElementById?.(id)).filter(Boolean) : [];
   const legacyDisplay = legacy.map(el => el.style?.display ?? '');
@@ -220,6 +222,7 @@ export function attachTouhaUi(opts = {}) {
       try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} // موتور/كلاكس اللعبة القديمة لا يرجعوا مع فك كتم الريسيت
       try { snd.setMuted?.(o.muted === true || o.muted === 'true'); } catch {} game.muted = !!snd.muted; // لعبة جديدة بلا كتم موروث إلا لو المضيف طلبه صراحة؛ reset('false') لا يكتم
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; lowWarned = false; deathPending = false;
+      paused = false; acc = 0; lastSyncAt = null; hud?.setPaused?.(false); // reset لعبة جديدة لا يورث بوزًا: mount يصفّر paused عنده فالشريحة كلها تتفق
       resetting = true;
       if (wasOpenReset) safe(() => onToggle?.(false)); // تصفير قبل callbacks: عرض جديد من callback يعيش لا يُمسح
       if (lostOffer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostOffer }));

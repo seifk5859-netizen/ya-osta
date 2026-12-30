@@ -107,6 +107,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
   if (rawLen > 1) { ix /= rawLen; iz /= rawLen; } // تطبيع يحفظ الزاوية: قص كل محور لوحده كان يدوّر الاتجاه لـ45°
   const len = Math.min(1, rawLen);
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
+  if (typeof state.exhausted !== 'boolean') state.exhausted = state.stamina <= 0.05; // 'yes' نصية من حفظ كانت تفضل منهكًا للأبد بين العتبتين
   if (state.stamina <= 0.05) state.exhausted = true;
   else if (state.stamina >= 0.25) state.exhausted = false;
   if (!GRIPS.includes(state.grip)) state.grip = 'none';

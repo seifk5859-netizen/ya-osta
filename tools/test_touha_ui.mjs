@@ -1888,3 +1888,30 @@ console.log(`touha ui tests round42 logic: ${n}/${n} passed`);
   hostTouch43.destroy();
 }
 console.log(`touha ui tests round43: ${n}/${n} passed`);
+
+
+// جولة 44: قبول نصي/أجرة فاسدة/حالة مجمدة/إنهاك نصي/حفظ يعاد/ريسيت يفك البوز
+{
+  const { setOffer: so44, respondOffer: ro44 } = await import('../src/ui/touha/phone-state.mjs');
+  const p44 = createPhoneState({}); so44(p44, { id: 'x44', kind: 'job', fare: 50 });
+  const r44a = ro44(p44, 'false');
+  ok(!r44a.ok && r44a.reason === 'bad_accept' && !!p44.offer && !p44.activeJob, 'r44 string false does not accept offer');
+  const p44b = createPhoneState({}); p44b.offer = { id: 'c44', kind: 'job', text: 'x', fare: -500, expiresIn: 1e9 };
+  const r44b = ro44(p44b, true);
+  ok(!r44b.ok && r44b.reason === 'bad_offer' && !p44b.activeJob, 'r44 corrupt negative fare offer rejected');
+  const p44c = Object.freeze(createPhoneState({}));
+  ok(so44(p44c, { id: 'y44', fare: 10 }).ok === false && ro44(p44c, true).ok === false, 'r44 frozen phone state returns shape not throw');
+  const h44 = createHeroState(); h44.stamina = 0.15; h44.exhausted = 'yes';
+  for (let i = 0; i < 120; i++) stepHero(h44, { x: 0, z: 1 }, 1 / 60);
+  ok(h44.exhausted === false && Math.hypot(h44.vx, h44.vz) > 1.2, 'r44 string exhausted sanitized to walk speed');
+  let fail44 = true; const mem44 = {};
+  const store44 = { getItem: k => mem44[k] ?? null, setItem: (k, v) => { if (fail44) throw new Error('quota'); mem44[k] = v; }, removeItem: k => delete mem44[k] };
+  const ui44 = attachTouhaUi({ game: { money: 500, familyNeed: 0, familyPaid: 0, battery: 0.82 }, doc: fakeDoc(), storage: store44, hideLegacy: false });
+  ui44.setSettings({ vibration: false });
+  fail44 = false; ui44.setSettings({ vibration: false });
+  ok(!!mem44['touha-phone-v1'], 'r44 failed local save retries same body');
+  ui44.setPaused(true); ui44.reset(); ui44.offer({ id: 'p44', fare: 50, expiresIn: 5 }); ui44.sync(60);
+  ok(!ui44.phone.offer, 'r44 reset clears pause consistently (offer clock runs)');
+  ui44.destroy();
+}
+console.log(`touha ui tests round44: ${n}/${n} passed`);

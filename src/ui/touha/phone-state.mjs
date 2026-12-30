@@ -112,7 +112,7 @@ export function familyBasket(need) {
 
 // عرض شغل بمهلة قبول: قبول/رفض/انتهاء مرة واحدة، وبطارية ميتة ترفض القبول.
 export function setOffer(state, offer = {}) {
-  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!state || typeof state !== 'object' || !Object.isExtensible(state)) return { ok: false, reason: 'bad_state' }; // حالة مجمّدة من المضيف لا ترمي
   if (!offer || typeof offer !== 'object') return { ok: false, reason: 'bad_offer' };
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
@@ -209,10 +209,14 @@ export function tickOffer(state, seconds) {
   return { ok: true, remaining: state.offer.expiresIn, expiredQueued };
 }
 export function respondOffer(state, accept) {
-  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!state || typeof state !== 'object' || !Object.isExtensible(state)) return { ok: false, reason: 'bad_state' }; // حالة مجمّدة لا ترمي عند الحسم
+  if (typeof accept !== 'boolean') return { ok: false, reason: 'bad_accept', offer: state.offer ?? null }; // 'false' نصية truthy كانت تقبل العرض عكس قصد المضيف
   if (!state.offer || typeof state.offer !== 'object') { try { state.offer = null; } catch {} return { ok: false, reason: 'no_offer' }; }
   if (!Object.isExtensible(state.offer)) state.offer = { ...state.offer }; // عرض مجمّد من المضيف لا يرمي عند الحسم
-  state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? num(state.offer.expiresIn) : 0;
+  state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, num(state.offer.expiresIn)) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer
+  const fareNum = num(state.offer.fare);
+  if (!Number.isFinite(fareNum) || fareNum < 0 || fareNum > 1e6) { const bad = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: false, reason: 'bad_offer', offer: bad, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; } // أجرة سالبة من حفظ مسترجع لا تولّد طلبًا بأجرة -500
+  state.offer.fare = Math.round(fareNum);
   if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   if (accept && state.activeJob && typeof state.activeJob === 'object') return { ok: false, reason: 'job_active', offer: state.offer, activeJob: state.activeJob, message: 'عندك طلب شغال — خلّصه الأول أو ارفض العرض ده' }; // قبول تاني كان بيطمس الطلب الشغال بصمت ويضيّع أجرته؛ العرض يفضل لحد مهلته أو الرفض
