@@ -903,3 +903,19 @@ console.log(`touha touch tests round54: ${n}/${n} passed`);
   ok(src55.includes('deriveDriveInput(state)'), 'r55 extra listeners get fresh input, no ghost gas');
 }
 console.log(`touha touch tests round55: ${n}/${n} passed`);
+// جولة 56: إصبع edge لا يشغّل دواسة بالانزلاق + تخطيط مكبر/صغير
+{
+  const s56 = createTouchInput();
+  reduceTouchEvent(s56, { type: 'down', pointerId: 1, control: 'horn' });
+  reduceTouchEvent(s56, { type: 'slide', pointerId: 1, control: 'gas' });
+  ok(deriveDriveInput(s56).gas === false && deriveDriveInput(s56).hornHeld === false,
+    'r56 edge-origin slide does not engage pedal');
+  reduceTouchEvent(s56, { type: 'up', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(s56, { type: 'down', pointerId: 1, control: 'gas' });
+  ok(deriveDriveInput(s56).gas === true, 'r56 direct pedal press after edge slide works');
+  const fs56t = await import('node:fs');
+  const src56 = fs56t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src56.includes('documentElement') && src56.includes('edgeOrigin') && src56.includes('>= 8'),
+    'r56 button scale reaches HUD offsets + stationary finger skips hit-test');
+}
+console.log(`touha touch tests round56: ${n}/${n} passed`);

@@ -503,7 +503,7 @@ ok(ui11.audio.volume === 0.35 && g11.volume === 0.35, 'saved volume restored');
 const panel11 = doc11.body.children.find(e => e.id === 'touha-phone');
 doc11.body.children.find(e => e.id === 'touha-phone-btn').click();
 panel11.children[1].children[6].click(); // settings
-const volRow11 = panel11.children[7]; // r51 jobRow قبل volRow
+const volRow11 = panel11.children[8]; // r56 chargeRow قبل offer/job/vol
 ok(volRow11.hidden === false, 'volume row visible in settings');
 volRow11.children[2].click();
 ok(ui11.audio.volume === 1 && g11.volume === 1, 'volume button sets and persists to game');
@@ -2156,8 +2156,8 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
 {
   const G47 = await import('../src/ui/touha/grips.mjs');
   const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
-  // مقاسات: كتف→طرف إصبع 44% من طول 1.75م، والرسغ هو hand في IK
-  ok(Math.abs((G47.ARM.upper + G47.ARM.fore + G47.ARM.hand) / 1.75 - 0.44) < 0.005, 'r47 arm proportions vs 1.75m stature');
+  // مقاسات: نفس عظام person.mjs بالضبط، والرسغ هو hand في IK
+  ok(G47.ARM.upper === 0.29 && G47.ARM.fore === 0.26 && G47.ARM.hand === 0.18, 'r56 arm lengths match person bones');
   const ik3 = G47.solveArmIK3D({ x: -0.205, y: 1.45, z: 0 }, { x: -0.19, y: 1.36, z: -0.44 }, { x: -0.55, y: -1, z: 0.35 });
   ok(ik3.reached && ik3.reachError < 1e-9 && Math.abs(d3(ik3.elbow, { x: -0.205, y: 1.45, z: 0 }) - G47.ARM.upper) < 1e-9
     && Math.abs(d3(ik3.hand, ik3.elbow) - G47.ARM.fore) < 1e-9, 'r47 IK3D exact bone lengths, wrist on target');
@@ -2853,8 +2853,74 @@ console.log(`touha ui tests round54: ${n}/${n} passed`);
   ok(G55.solveArmIK({ x: 0, y: 0 }, { x: 0, y: 0 }).reachError > 0.1, 'r55 IK shoulder target reachError honest');
   const fs55 = await import('node:fs');
   const idx55 = fs55.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx55.includes('side < 1.8') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('buyL <= 0'), 'r55 traffic lane brake + foot beacon + fuel softlock');
+  ok(idx55.includes('trafficObstacles.slice(0, nObs)') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('buyL <= 0'), 'r55/r56 traffic lane obstacles + foot beacon + fuel softlock');
   const hud55 = fs55.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud55.includes('position:sticky;bottom:0;background:#10151a') && hud55.includes('100dvh - 190px'), 'r55 banner buttons sticky + no panel overlap');
 }
 console.log(`touha ui tests round55: ${n}/${n} passed`);
+// جولة 56: عروض ركاب موصلة، صوت عربية حقيقي، OBB، مسكات بمقاس الجسم، عقود وحفظ
+{
+  const G56 = await import('../src/ui/touha/grips.mjs');
+  const solver56 = G56.createArmSolver({ maxWristSpeed: 2.4 });
+  let rigid56 = null;
+  for (let i = 0; i <= 10; i++) rigid56 = solver56.update(
+    { x: i * 10 / 60, y: 1.42, z: 0 }, { x: i * 10 / 60 - 0.19, y: 1.33, z: -0.40 }, 1 / 60);
+  ok(rigid56.targetError < 0.01 && Math.abs(Math.hypot(rigid56.hand.x - rigid56.elbow.x,
+    rigid56.hand.y - rigid56.elbow.y, rigid56.hand.z - rigid56.elbow.z) - G56.ARM.fore) < 1e-9,
+    'r56 rigid body translation does not stretch forearm');
+  const flexSolver56 = G56.createArmSolver({ maxWristSpeed: 4, maxElbowFlexionSpeed: 3.5 });
+  let prevFlex56 = flexSolver56.update({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -0.54 }, 1 / 60).elbowFlexion;
+  let maxFlexRate56 = 0;
+  for (let i = 1; i <= 30; i++) {
+    const r = flexSolver56.update({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -0.54 + i * 0.01 }, 1 / 60);
+    maxFlexRate56 = Math.max(maxFlexRate56, Math.abs(r.elbowFlexion - prevFlex56) * 60); prevFlex56 = r.elbowFlexion;
+  }
+  ok(maxFlexRate56 <= 3.6, `r56 elbow flexion speed capped (${maxFlexRate56.toFixed(2)} rad/s)`);
+  const sg56 = G56.createSteeringGrip(); let maxProt56 = 0, maxRim56 = 0;
+  for (let d = -90; d <= 90; d += 5) { let r; for (let k = 0; k < 12; k++) r = sg56.update(d * Math.PI / 180, 1 / 60);
+    maxProt56 = Math.max(maxProt56, r.left.protraction, r.right.protraction);
+    maxRim56 = Math.max(maxRim56, r.left.rimError, r.right.rimError); }
+  ok(maxRim56 < 0.002 && maxProt56 <= 0.05, `r56 steering defaults match hero bones (prot ${(maxProt56 * 1000).toFixed(1)}mm)`);
+
+  const MV56 = await import('../src/ui/touha/movement.mjs');
+  const hObb56 = MV56.createHeroState(); hObb56.x = 2.9; hObb56.z = 2.9; hObb56.heading = Math.PI / 4;
+  const obb56 = [{ obb: true, cx: 0, cz: 0, fx: Math.SQRT1_2, fz: Math.SQRT1_2,
+    sx: -Math.SQRT1_2, sz: Math.SQRT1_2, halfLen: 2.35, halfWidth: 0.95, vx: 0, vz: 0 }];
+  const rObb56 = MV56.stepHero(hObb56, { x: 0, z: 0 }, 1 / 60, [], obb56);
+  ok(!rObb56.hit && Math.hypot(hObb56.x - 2.9, hObb56.z - 2.9) < 0.01, 'r56 diagonal OBB has no invisible AABB wall');
+  const hTurn56 = MV56.createHeroState(); hTurn56.heading = 0;
+  for (let i = 0; i < 30; i++) MV56.stepHero(hTurn56, { x: 0, z: -1 }, 1 / 60);
+  ok(hTurn56.stepCount + hTurn56.gaitPhase > 0.1 && Math.hypot(hTurn56.x, hTurn56.z) < 0.05,
+    'r56 turn in place advances gait without moonwalk');
+
+  const HC56 = await import('../src/ui/touha/hero-controller.mjs');
+  const sealed56 = Object.seal({ ...MV56.createHeroState(), grip: 'steering' });
+  const ctl56 = HC56.createHeroController({ hero: sealed56 });
+  ok(ctl56.setMode('foot').ok && ctl56.hero.grip === 'none', 'r56 sealed hero replaced with writable copy');
+  ctl56.step(1 / 60, { keyboard: { x: 0, z: 1 } });
+  ok(Number.isFinite(ctl56.hero.z), 'r56 sealed hero first step does not throw'); ctl56.destroy();
+
+  const doc56 = fakeDoc(); const g56 = { money: 1e308, familyNeed: 1e308, familyPaid: 0, battery: 0.15 };
+  const ui56 = attachTouhaUi({ game: g56, doc: doc56 });
+  ok(g56.money === 1e9 && g56.familyNeed === 1e9, 'r56 wire caps money/familyNeed at 1e9');
+  ok(ui56.setPaused('false') === false, "r56 setPaused('false') does not pause");
+  const panel56 = doc56.body.children.find(e => e.id === 'touha-phone');
+  doc56.body.children.find(e => e.id === 'touha-phone-btn').click();
+  ok(panel56.children[5].hidden === false && panel56.children[5].children[0].textContent.includes('اشحن'),
+    'r56 proactive charge button visible at low battery');
+  ui56.destroy();
+
+  const fs56 = await import('node:fs');
+  const idx56 = fs56.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx56.includes('onOffer: handleOfferResult') && idx56.includes('maybeOfferPassenger(dt)') &&
+     idx56.includes("slice.setJobStage('dropoff')") && idx56.includes("slice.setJobStage('done')"),
+     'r56 passenger offers wired through phone banner');
+  ok(idx56.includes('sliceFrame.rpm = drive ? vehicle.rpm : 0') && idx56.includes('vehicle.engineLoad') &&
+     idx56.includes('brake: phoneOpen && player.speed > 0.35 ? 0.6 : 0'),
+     'r56 real vehicle audio + phone-open soft brake');
+  ok(idx56.includes('jerrycanLiters') && idx56.includes('processFixedCosts') && idx56.includes('cleanNeighborMap') &&
+     idx56.includes('شبعان على الآخر'), 'r56 jerrycan + rent/installment arrears + save sanitize + food guard');
+  const mount56 = fs56.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mount56.includes('audioFrame.gearSound = !teleport'), 'r56 explicit gear shift sounds with real rpm');
+}
+console.log(`touha ui tests round56: ${n}/${n} passed`);

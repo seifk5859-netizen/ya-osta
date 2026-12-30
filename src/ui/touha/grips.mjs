@@ -5,7 +5,7 @@
 // من الكتف لطرف الإصبع ≈ 44% من الطول، وهي النسبة التشريحية المعتادة.
 // تنبيه عقد: `hand` في حلول IK هي مفصل الرسغ، لا طرف الإصبع؛ طرف
 // الإصبع = الرسغ + ARM.hand في اتجاه المسكة الذي يحدده المضيف.
-export const ARM = Object.freeze({ upper: 0.30, fore: 0.28, hand: 0.19 });
+export const ARM = Object.freeze({ upper: 0.29, fore: 0.26, hand: 0.18 }); // نفس عظام person.mjs: كتف→كوع→رسغ→يد
 
 // حدود مفاصل تشريحية بالراديان، مصدر واحد لكل الحلول تحت.
 export const JOINT_LIMITS = Object.freeze({
@@ -162,7 +162,9 @@ export function createArmSolver(opts = {}) {
     ? Math.min(12, Math.max(0.2, o.maxAxisSpeed)) : 2.2; // راديان/ث لدوران محور الكتف→الرسغ (سرعة مفصل كتف واقعية)
   const maxElbowDirSpeed = Number.isFinite(o.maxElbowDirSpeed)
     ? Math.min(16, Math.max(0.2, o.maxElbowDirSpeed)) : 3.5; // راديان/ث لجهة الكوع: لا جلدة عند تفرد pole
-  let wrist = null, elbowDir = null;
+  const maxElbowFlexionSpeed = Number.isFinite(o.maxElbowFlexionSpeed)
+    ? Math.min(12, Math.max(0.2, o.maxElbowFlexionSpeed)) : 3.5; // راديان/ث لثني الكوع نفسه، لا جلدة قرب الاستقامة
+  let wrist = null, elbowDir = null, prevShoulder = null;
   return {
     update(shoulder, target, dt, poleDir = o.pole ?? { x: 0, y: -1, z: 0 }) {
       const s = v3(shoulder), t = v3(target, s);
@@ -173,6 +175,14 @@ export function createArmSolver(opts = {}) {
         : wrist ? norm3(sub3(wrist, s), { x: 0, y: -1, z: 0 }) : { x: 0, y: -1, z: 0 };
       const desired = add3(s, scale3(axis, Math.min(maxReach, Math.max(minReach, dist))));
       const step = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
+      if (wrist && prevShoulder) { // حركة جسم صلبة: الكتف والهدف يتحركان معًا فالرسغ يتبع بلا عقاب سرعة ولا تمدد ساعد
+        wrist = add3(wrist, sub3(s, prevShoulder));
+        const rel0 = sub3(wrist, s), r0 = len3(rel0);
+        if (r0 > 1e-9 && (r0 > maxReach || r0 < minReach))
+          wrist = add3(s, scale3(rel0, Math.min(maxReach, Math.max(minReach, r0)) / r0));
+      }
+      const flexionFor = r => Math.PI - Math.acos(Math.min(1, Math.max(-1,
+        (L1 * L1 + L2 * L2 - r * r) / (2 * L1 * L2))));
       const prevWrist = wrist;
       if (!wrist) wrist = desired; // أول إطار: تهيئة لا قفزة من العدم
       else {
@@ -180,7 +190,8 @@ export function createArmSolver(opts = {}) {
         const moveLen = len3(sub3(desired, wrist));
         const axisAngle = Math.acos(Math.min(1, Math.max(-1,
           dot3(norm3(sub3(wrist, s), axis), norm3(sub3(desired, s), axis)))));
-        if (moveLen <= cap && axisAngle <= maxAxisSpeed * step) wrist = desired; // الالتقاط المباشر لا يتجاوز حد سرعة المحور
+        const flexionSnap = Math.abs(flexionFor(len3(sub3(desired, s))) - flexionFor(len3(sub3(wrist, s))));
+        if (moveLen <= cap && axisAngle <= maxAxisSpeed * step && flexionSnap <= maxElbowFlexionSpeed * step) wrist = desired; // الالتقاط المباشر لا يتجاوز سرعة محور ولا ثني كوع
         else {
           // حركة كروية حول الكتف (اتجاه + نصف قطر) لا ديكارتية: الخط
           // المستقيم قرب الكتف يمر بالتفرد فينقلب الاتجاه ويقفز الرسغ،
@@ -192,7 +203,9 @@ export function createArmSolver(opts = {}) {
           const angle = Math.acos(cosA), arc = angle * r0, radial = Math.abs(rD - r0);
           const budget = Math.max(1e-9, arc + radial);
           const turn = Math.min(angle, (cap * arc / budget) / r0, maxAxisSpeed * step);
-          const r1 = r0 + Math.sign(rD - r0) * Math.min(radial, cap * radial / budget);
+          const interior0 = Math.PI - flexionFor(r0);
+          const radialByFlexion = maxElbowFlexionSpeed * step * L1 * L2 * Math.max(0.02, Math.sin(interior0)) / Math.max(0.05, r0);
+          const r1 = r0 + Math.sign(rD - r0) * Math.min(radial, cap * radial / budget, radialByFlexion); // قرب الاستقامة: شعاعي صغير يعني ثنيًا ضخمًا فيُحدّ بالمعدل الزاوي
           let dir1 = dir0;
           if (turn > 1e-9) {
             // محور الدوران: عمودي على الاتجاهين؛ عند التعاكس التام يدور
@@ -235,10 +248,10 @@ export function createArmSolver(opts = {}) {
           ik.foreDir = norm3(sub3(wrist, ik.elbow), ik.axis);
         }
       }
-      elbowDir = ik.elbowDir;
+      elbowDir = ik.elbowDir; prevShoulder = s;
       return { ...ik, hand: wrist, wrist, targetError: len3(sub3(wrist, t)) };
     },
-    reset() { wrist = null; elbowDir = null; },
+    reset() { wrist = null; elbowDir = null; prevShoulder = null; },
   };
 }
 
@@ -338,12 +351,12 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
 // ميل طارة 0.30 راديان (أعلاها أقرب للسائق)، كتفان ±0.205م.
 export function createSteeringGrip(opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
-  const center = v3(o.center ?? { x: 0, y: 1.36, z: -0.44 });
+  const center = v3(o.center ?? { x: 0, y: 1.33, z: -0.40 });
   const radius = Number.isFinite(o.radius) ? Math.min(0.30, Math.max(0.10, o.radius)) : 0.19;
   const tilt = Number.isFinite(o.tilt) ? Math.min(1, Math.max(-1, o.tilt)) : 0.30;
   const shoulders = {
-    left: v3(o.shoulders?.left ?? { x: -0.205, y: 1.45, z: 0 }),
-    right: v3(o.shoulders?.right ?? { x: 0.205, y: 1.45, z: 0 }),
+    left: v3(o.shoulders?.left ?? { x: -0.20, y: 1.42, z: 0 }),
+    right: v3(o.shoulders?.right ?? { x: 0.20, y: 1.42, z: 0 }),
   };
   const maxProtraction = Number.isFinite(o.protraction)
     ? Math.min(0.08, Math.max(0, o.protraction)) : 0.05;

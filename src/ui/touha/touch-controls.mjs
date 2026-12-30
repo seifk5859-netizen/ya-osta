@@ -46,7 +46,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
 #phoneBtn,#phone{z-index:9}
 #phone{max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain} /* لوحة index بلا max-height/overflow وbody مقفول: محتوى الجيران/السكن مقصوص ≥91px في landscape وغير قابل للوصول */
-@media (max-width:640px){#dialogue{bottom:calc(238px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
+@media (max-width:640px){#dialogue{bottom:calc(238px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
 #touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
 @media (max-width:640px){#touha-look-hint{top:calc(216px + env(safe-area-inset-top,0px))}} /* تحت بانر عرض بورتريه لا محجوبًا به */
@@ -54,7 +54,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (min-width:641px){#touha-drive{padding-left:calc(126px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}
  #touha-steerbar{left:calc(126px + env(safe-area-inset-left,0px))}#touha-steer-hint{left:calc(126px + env(safe-area-inset-left,0px))}} /* فوق 640 العداد 104 والخريطة 132 كبار: حشو 110 كان يغطيهما في landscape والتابلت (844x390 بنزين فوق خريطة 36px) */
 @media (max-width:640px){#objective{top:calc(112px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));transform:none;max-width:min(168px,46vw);white-space:normal;text-align:center}}
-@media (max-width:400px) and (max-height:420px){#touha-drive{padding-left:calc(110px + env(safe-area-inset-left,0px));padding-right:calc(118px + env(safe-area-inset-right,0px))}#touha-drive button{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}} /* شاشة صغيرة landscape: دواسات لا فوق خريطة/عداد */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
+@media (max-width:400px) and (max-height:420px){#touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}#touha-drive button{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}} /* شاشة صغيرة landscape: دواسات لا فوق خريطة/عداد */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
@@ -97,7 +97,7 @@ const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];
 export function createTouchInput() {
   return { active: new Set(), held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
-           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), slideHeld: { handbrake: new Set(), run: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
+           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Set(), slideHeld: { handbrake: new Set(), run: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
 }
 // مساعدات بلا تخصيص مصفوفات: reduce/derive على مسار pointermove والفريم.
 const samePid = (a, b) => a === b || (a != null && b != null && String(a) === String(b)); // steerPointer قد يرجع مفتاحًا نصيًا
@@ -118,6 +118,7 @@ export function reduceTouchEvent(state, ev = {}) {
   const { type, pointerId = 0, control } = ev;
   for (const k of HOLD) if (!(state.held[k] instanceof Set)) state.held[k] = new Set(); // حالة JSON مسترجعة: Sets ميتة تُبنى
   for (const k of EDGE) if (!(state.edge[k] instanceof Set)) state.edge[k] = new Set();
+  if (!(state.edgeOrigin instanceof Set)) state.edgeOrigin = new Set();
   if (!state.slideHeld || typeof state.slideHeld !== 'object') state.slideHeld = {};
   for (const k of ['handbrake', 'run']) if (!(state.slideHeld[k] instanceof Set)) state.slideHeld[k] = new Set(); // عضوية انزلاق لحظية لا تحجب دوسة latch مباشرة
   if (!Array.isArray(state.fired)) state.fired = [];
@@ -129,7 +130,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
     for (const s of Object.values(state.edge)) s.clear();
-    state.lastSteer = 0; state.fired = []; state.active.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); return state; // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
+    state.lastSteer = 0; state.fired = []; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); return state; // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
   }
   if (type === 'steerDrag') { const e = state.steerDrag[pointerId]; const dx = ev.dx;
     if (!e || !(state.held.left.has(pointerId) || state.held.right.has(pointerId)) || !Number.isFinite(dx)) return state; // صباع مش دايس توجيه أو dx فاسد: لا شيء
@@ -146,6 +147,10 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
   if (type === 'slide') { // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
+    if (state.edgeOrigin.has(pointerId)) { // بدأ على زر edge: انزلاقه لدواسة لا يشغّلها بلا دوسة مباشرة
+      for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId);
+      delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state);
+      state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; }
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
       if (Object.hasOwn(state.edge, control)) { for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId); delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق من كلاكس لزر edge جار يحرر الكلاكس بلا إطلاق الجديد
       for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
@@ -180,10 +185,11 @@ export function reduceTouchEvent(state, ev = {}) {
     if (control === 'handbrake' && latchFree) state.handbrakeLatch = !state.handbrakeLatch; // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId);
+    if (Object.hasOwn(state.edge, control)) state.edgeOrigin.add(pointerId); else state.edgeOrigin.delete(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; state.steerPointer = pointerId; state.lastSteer = base; }
   } else if (['up', 'cancel', 'lostcapture'].includes(type)) {
-    clearPointer(state, pointerId); state.active.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
+    clearPointer(state, pointerId); state.active.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
     state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
       : state.held.right.size ? 1 : state.held.left.size ? -1 : 0; // أي إفلات يعيد الحساب: انزلاق لزر تاني لا يعلّق توجيه
@@ -256,7 +262,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (typeof partial.vibration === 'boolean') touchSettings.vibration = partial.vibration;
     const ss = clampSens(partial.steerSensitivity); if (ss !== null) touchSettings.steerSensitivity = ss;
     const ls = clampSens(partial.lookSensitivity); if (ls !== null) { touchSettings.lookSensitivity = ls; lookSens = ls; }
-    if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} }
+    if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
     return { ...touchSettings }; };
   const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
   // مستمعون إضافيون: لمس مضيف متبنّى في mount لا يبتلع callbacks الشريحة بصمت،
@@ -289,7 +295,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (steerHintTimer) { clearTimeout(steerHintTimer); steerHintTimer = null; } };
   const completeSteerHint = () => { if (steerHintDone) return; steerHintDone = true; hideSteerHint();
     try { globalThis.localStorage?.setItem('touha-steer-hint-v1', '1'); } catch {} };
-  const btns = {}; const btnList = []; const caps = {}; const icons = {}; const startX = new Map();
+  const btns = {}; const btnList = []; const caps = {}; const icons = {}; const startX = new Map(); const lastHit = new Map();
   const btnView = {}; let steerBarView = '', steerThumbView = '';
   let interactCtx; // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
   let handbrakeWarned = false; // تحذير مرة واحدة لكل تشغيلة فرامل يد عند أول بنزين
@@ -351,6 +357,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && kind === 'interact' && interactCtx === null) { e.preventDefault?.(); buzz(15); flash(kind, 'td-reject'); return; } // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق ولا فوكس
+      if (type === 'down') lastHit.delete(e.pointerId ?? 0); // أول حركة تُفحص مرة، والثبات بعدها بلا hit-test
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
       if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
       if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); }
@@ -364,9 +371,13 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (destroyed || !enabled || !e.buttons) return;
       const pid = e.pointerId ?? 0;
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد
+      const lastP = lastHit.get(pid);
+      const farHit = !lastP || Math.hypot((e.clientX ?? 0) - lastP.x, (e.clientY ?? 0) - lastP.y) >= 8;
       if (state.steerDrag[pid] && startX.has(pid)) {
-        let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-        const tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null;
+        let tgtS = null;
+        if (farHit) { lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 });
+          let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
+          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null; } // حركة شبه ثابتة لا hit-test كل pointermove
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
         if (tgtS && tgtS !== curS && tgtS !== 'left' && tgtS !== 'right' && (HOLD.includes(tgtS) || EDGE.includes(tgtS))) { // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
           reduceTouchEvent(state, { type: 'slide', pointerId: pid, control: tgtS });
@@ -381,11 +392,16 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         if (prevSteer !== 0 && nowSteer === 0) buzz(6); // إحساس مركز: صفّرت العجل بلا ما تبص للشريط
         else if (Math.abs(prevSteer) < 1 && Math.abs(nowSteer) >= 1) buzz(12); // لفة كاملة
         return; } // سحب توجيه لا يعدي على slide
+      if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات
+      lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 });
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
       const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
       let current = null; for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
       if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; }
       if (target === current) return;
+      if (current && target && HOLD.includes(current) && HOLD.includes(target)) { // اختراق 4px داخل الجار قبل النقل: فجوة ::after لا تقلب بنزين/فرامل مع كل رعشة
+        const r = btns[target]?.getBoundingClientRect?.();
+        if (r && (e.clientX < r.left + 4 || e.clientX > r.right - 4 || e.clientY < r.top + 4 || e.clientY > r.bottom - 4)) return; }
       if (!target && current) { // hysteresis: فجوة 8px بين الدواستين لا تقطع
         const r = btns[current]?.getBoundingClientRect?.();
         if (r && e.clientX >= r.left - 14 && e.clientX <= r.right + 14 && e.clientY >= r.top - 14 && e.clientY <= r.bottom + 14) return;
@@ -414,13 +430,13 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
   let destroyed = false;
-  const onBlur = () => { startX.clear(); endLook('blur'); reduceTouchEvent(state, { type: 'blur' }); emit(); };
+  const onBlur = () => { startX.clear(); lastHit.clear(); endLook('blur'); reduceTouchEvent(state, { type: 'blur' }); emit(); };
   const onVis = () => { if (doc.hidden) { startX.clear(); endLook('hidden'); reduceTouchEvent(state, { type: 'hidden' }); emit(); } };
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     const had = anyPointer(state, 'kbd:' + e.key);
     if (had) { reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: 'gas' }); emit(); } }; // up واحد يحرر كل الحاويات: شبكة أمان أي keyup في المستند
   const onPointerEnd = e => { if (destroyed || (e.type !== 'pointercancel' && e.button !== undefined && e.button !== 0)) return; // pointercancel زرّه -1: تجاهله يعلّق دواسة لو فشل الالتقاط ورفع الإصبع بره الزر
-    const pid = e.pointerId ?? 0; startX.delete(pid);
+    const pid = e.pointerId ?? 0; startX.delete(pid); lastHit.delete(pid);
     if (anyPointer(state, pid)) { reduceTouchEvent(state, { type: 'up', pointerId: pid, control: 'gas' }); emit(); } }; // شبكة أمان صامتة بلا تغيير
   globalThis.addEventListener?.('pointerup', onPointerEnd);
   globalThis.addEventListener?.('pointercancel', onPointerEnd);

@@ -19,7 +19,10 @@ export function createHeroController(opts = {}) {
   const { touch = null } = (opts && typeof opts === 'object') ? opts : {};
   let audio = (opts && typeof opts === 'object') ? (opts.audio ?? null) : null;
   let hero = (opts?.hero && typeof opts.hero === 'object') ? opts.hero : createHeroState();
-  try { hero.grip = hero.grip; } catch { hero = createHeroState(); } // بطل مجمّد/للقراءة: حالة جديدة لا رمي
+  { const fields = [...Object.keys(createHeroState()), '_hitLatch'];
+    const readonly = !Object.isExtensible(hero) || fields.some(k => { const d = Object.getOwnPropertyDescriptor(hero, k);
+      return d && (('writable' in d && !d.writable) || ('set' in d && !d.set)); });
+    if (readonly) hero = { ...createHeroState(), ...hero }; } // sealed/readonly جزئيًا: نسخة قابلة للكتابة، لا كذب مسكة ولا رمي في أول خطوة
   const animator = createGripAnimator('none');
   let mode = touch?.mode === 'foot' ? 'foot' : 'drive'; const origTouchMode = mode; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف، والتدمير يرجع له
   let carry = 'none';

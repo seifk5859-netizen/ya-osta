@@ -101,6 +101,13 @@ function nearbyBoxes(colliders, x, z, out) {
 // دائرة نصف قطرها HERO_RADIUS ضد صندوق: الركن دائري لا مربع موسّع،
 // فلا حائط غير مرئي عند الأركان. العمق = مقدار الاختراق الحقيقي.
 function boxDepth(b, x, z) {
+  if (b.obb) { const dx = x - b.cx, dz = z - b.cz;
+    const along = dx * b.fx + dz * b.fz, side = dx * b.sx + dz * b.sz;
+    const ca = Math.min(b.halfLen, Math.max(-b.halfLen, along));
+    const cs = Math.min(b.halfWidth, Math.max(-b.halfWidth, side));
+    const d = Math.hypot(along - ca, side - cs);
+    if (d > 0) return Math.max(0, HERO_RADIUS - d);
+    return HERO_RADIUS + Math.min(b.halfLen - Math.abs(along), b.halfWidth - Math.abs(side)); } // مستطيل موجه: لا حائط AABB غير مرئي قدام صدام مائل
   if (x < b.minX - HERO_RADIUS || x > b.maxX + HERO_RADIUS || z < b.minZ - HERO_RADIUS || z > b.maxZ + HERO_RADIUS) return 0;
   const cx = Math.min(b.maxX, Math.max(b.minX, x));
   const cz = Math.min(b.maxZ, Math.max(b.minZ, z));
@@ -239,14 +246,23 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const boxes = nearbyBoxes(colliders, state.x, state.z, scratchBoxes);
   if (Array.isArray(dynamicColliders)) { let dynUsed = 0; // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
     for (const b of dynamicColliders) {
-      if (!b || !Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
-          || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6) continue;
+      if (!b) continue;
+      const isObb = b.obb && [b.cx,b.cz,b.fx,b.fz,b.sx,b.sz,b.halfLen,b.halfWidth].every(v => Number.isFinite(v) && Math.abs(v) <= 1e6);
+      if (!isObb && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
+          || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6)) continue;
       const p = dynPool[dynUsed] ?? (dynPool[dynUsed] = {}); dynUsed++; // صندوق مُعاد استعماله لا تخصيص كل فريم
       p.dynamic = true;
       p.vx = Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0; // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
       p.vz = Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0;
-      p.minX = Math.min(b.minX, b.maxX) + p.vx * dynT; p.maxX = Math.max(b.minX, b.maxX) + p.vx * dynT;
-      p.minZ = Math.min(b.minZ, b.maxZ) + p.vz * dynT; p.maxZ = Math.max(b.minZ, b.maxZ) + p.vz * dynT;
+      p.obb = !!isObb;
+      if (isObb) { p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
+        p.fx = b.fx; p.fz = b.fz; p.sx = b.sx; p.sz = b.sz;
+        p.halfLen = Math.min(10, Math.max(0.05, b.halfLen)); p.halfWidth = Math.min(10, Math.max(0.05, b.halfWidth));
+        const hx = Math.abs(p.fx) * p.halfLen + Math.abs(p.sx) * p.halfWidth;
+        const hz = Math.abs(p.fz) * p.halfLen + Math.abs(p.sz) * p.halfWidth;
+        p.minX = p.cx - hx; p.maxX = p.cx + hx; p.minZ = p.cz - hz; p.maxZ = p.cz + hz; }
+      else { p.minX = Math.min(b.minX, b.maxX) + p.vx * dynT; p.maxX = Math.max(b.minX, b.maxX) + p.vx * dynT;
+        p.minZ = Math.min(b.minZ, b.maxZ) + p.vz * dynT; p.maxZ = Math.max(b.minZ, b.maxZ) + p.vz * dynT; }
       boxes.push(p);
     } }
   const curDepth = totalDepth(boxes, state.x, state.z, 1e-4);
@@ -260,8 +276,14 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     const dyn = overlap.filter(b => b.dynamic && Math.hypot(b.vx ?? 0, b.vz ?? 0) > 0.5);
     const exits = [];
     for (const bx of overlap) {
-      for (const [ex, ez] of [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
-                              [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]]) {
+      const cand = bx.obb ? (() => { const dx = state.x - bx.cx, dz = state.z - bx.cz;
+          const along = dx * bx.fx + dz * bx.fz, side = dx * bx.sx + dz * bx.sz;
+          const at = (a, sd) => [bx.cx + bx.fx * a + bx.sx * sd, bx.cz + bx.fz * a + bx.sz * sd];
+          return [at(along, -(bx.halfWidth + HERO_RADIUS)), at(along, bx.halfWidth + HERO_RADIUS),
+                  at(-(bx.halfLen + HERO_RADIUS), side), at(bx.halfLen + HERO_RADIUS, side)]; })()
+        : [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
+           [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]];
+      for (const [ex, ez] of cand) {
         if (exitDepth(colliders, boxes, ex, ez) > 1e-4) continue;
         const d = Math.hypot(ex - state.x, ez - state.z);
         const velAlign = dyn.length && d > 0 ? Math.max(...dyn.map(b => { const sp = Math.hypot(b.vx, b.vz); return ((ex-state.x)/d)*(b.vx/sp) + ((ez-state.z)/d)*(b.vz/sp); })) : 0;
@@ -321,12 +343,12 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // دوران جسم لا قفز: سرعة زاوية قصوى تنقص مع السرعة (4.2راد/ث واقفًا → 2.4
   // جريًا) وتسارع زاوي محدود. كان الأسي بمعدل 10 يقفز 27.6° في فريم واحد عند
   // الانعكاس. عند سرعة منخفضة الجسم يبدأ اللف نحو الإدخال قبل بناء السرعة.
-  let desiredHeading = null;
+  let desiredHeading = null, turnDiff = 0;
   if (target > 0 && speed <= 0.35) desiredHeading = Math.atan2(ix, iz);
   else if (speed > 0.35) desiredHeading = Math.atan2(state.vx, state.vz);
   else if (state.moving) desiredHeading = Math.atan2(state.vx, state.vz);
   if (desiredHeading !== null && rule.canWalk) {
-    const diff = shortestAngle(desiredHeading - state.heading);
+    const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
     const maxRate = 4.2 - 1.8 * Math.min(1, speed / SPEEDS.run);
     const desRate = Math.min(maxRate, Math.max(-maxRate, diff * 7));
     const dRate = desRate - state.turnRate, maxDRate = 22 * step;
@@ -355,12 +377,15 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // فلا تقفز الركبة، والإيقاع ينحسر بسلاسة لصفر.
   const strideLen = strideLengthFor(speed);
   let footfalls = 0;
-  if (state.moving) {
-    state.gaitPhase += Math.min(Math.hypot(state.x - startX, state.z - startZ), Math.max(speed * step, 1)) / strideLen; // دفع سباون عميق لا ملايين خطوات وهمية
+  const turningInPlace = target > 0 && speed <= 0.35 && Math.abs(turnDiff) > 0.1 && Math.abs(state.turnRate) > 0.2;
+  if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
+    state.gaitPhase += state.moving
+      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), Math.max(speed * step, 1)) / strideLen
+      : Math.abs(state.turnRate) * step / Math.PI;
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = state.moving ? speed / strideLen : 0;
+  const cadenceTarget = state.moving ? speed / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / Math.PI) : 0;
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
   // تعب: الجري يستهلك، والاسترجاع واقفًا أسرع من ماشيًا (كانا متساويين)
