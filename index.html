@@ -359,8 +359,9 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low') {
   if (taxi && detail === 'high') {
     signTexture = canvasTex(256, 96, (c, w, h) => {
       c.fillStyle = '#111'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#ffd54f'; c.font = 'bold 56px system-ui'; c.textAlign = 'center';
-      c.fillText('تاكسي', w / 2, h / 2 + 20);
+      c.fillStyle = '#ffd54f'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = 'bold 42px system-ui, sans-serif'; c.fillText('تاكسي', w / 2, 30);
+      c.font = 'bold 28px system-ui, sans-serif'; c.fillText('T A X I', w / 2, 72);
     });
   }
   const g = buildCar(THREE, { color, taxi, detail, signTexture });
