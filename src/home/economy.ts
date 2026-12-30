@@ -1,6 +1,7 @@
 // Home economy constants — aligned 2026-12-30 with Samah's tuned package
 // (docs/economy-balance.md, Monte Carlo seed 1900, re-run after tuning).
-// Single source of truth: home obligations derive from these numbers only.
+// Single source of truth is data/economy.json (Samah); values here mirror it
+// until Vite JSON imports land - economy.json wins on any conflict.
 // NOTE: the simulation's net/day already subtracts rent, installment, food
 // and family requests. Never subtract them again on top of net.
 

@@ -302,7 +302,7 @@
   ],
   "installmentFirstDueDay": 11,
   "installmentWeekly": 900,
-  "note": "Aligned 2026-12-30: home obligations derive from Samah constants only (src/home/economy.ts). Sim net/day already subtracts rent/installment/food/family - do not double-charge. School/medicine/gameya/utilities flavor accruals removed until Samah adds them to the sim.",
+  "note": "Aligned 2026-12-30 to Samah data/economy.json (single source; values below are derived cache, economy.json wins on conflict). Sim net/day already subtracts rent/installment/food/family - do not double-charge.",
   "obligationsTotalPerDay": {
    "fromDay11": 485.0,
    "graceWeek": 356.4
@@ -320,6 +320,7 @@
    "scenario": "regular_8_jobs_fuel92_tuned"
   },
   "source": "Samah tuned package, docs/economy-balance.md (Monte Carlo seed 1900, re-run)",
+  "sourceFile": "data/economy.json",
   "startingCash": 150,
   "startingFloat": 240
  },
