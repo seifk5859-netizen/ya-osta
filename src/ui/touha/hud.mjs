@@ -386,7 +386,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   };
   btn.addEventListener('click', togglePhone);
   const onKey = e => {
-    if (destroyed || e.repeat) return;
+    if (destroyed || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+P طباعة وCtrl+Y لا يقبل عرضًا: اختصارات المتصفح مش بتاعتنا
     const tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return; // كتابة في حقل لا تقبل عرضًا
     if (e.key === 'Escape' && phone.open) { closePhone(phone); try { onToggle?.(false); } catch {} render(true); try { btn.focus?.(); } catch {} return; }
     if (phoneKey && e.code === phoneKey) { e.preventDefault?.(); togglePhone(); return; } // مفتاح موبايل اختياري يختاره المضيف فاضيًا عنده

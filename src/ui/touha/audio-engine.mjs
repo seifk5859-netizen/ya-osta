@@ -130,8 +130,8 @@ export function createAudioEngine(opts = {}) {
     setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (muted) stopHornInner(); else if (hornWant && !hornNode && !hornCapped) setHorn(true); }, // سقف 10ث لاتش: كتم وفك لا يهزموه والصوبع ما اترفعش، وكتم طويل لا يفعّل السقف فيقتل كلاكس ممسوك بعد فكه
     get volume() { return level; },
     setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHornInner(); stopEngine(); } else if (hornWant && !hornNode && !hornCapped) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
-    get activeVoices() { return active; },
-    get unlocked() { return unlocked; },
+    get activeVoices() { return ctx?.state === 'closed' ? 0 : active; }, // سياق مقفول من برّه: الحالة لا تكذب
+    get unlocked() { return unlocked && ctx?.state === 'running'; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
     // والتردد/الفلتر/الكسب بيتنعموا بـsetTargetAtTime فلا تقطيع ولا تكديس عقد.
     setEngine(rpm01 = 0, load01 = 0) {
@@ -175,7 +175,7 @@ export function createAudioEngine(opts = {}) {
       }
     },
     stopEngine,
-    get engineOn() { return !!engine; },
+    get engineOn() { return !!engine && ctx?.state !== 'closed'; },
     close() { unlocked = false; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; generation += 1; engine = null; hornNode = null; hornCapped = false; hornWant = false; if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } lastEngine = -1;
       if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       try { master?.disconnect?.(); } catch {}

@@ -186,7 +186,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
         const pts = [];
         for (const x of axisPts(bx.minX, bx.maxX, edgeXs, state.x)) pts.push([x, bx.minZ - HERO_RADIUS], [x, bx.maxZ + HERO_RADIUS]);
         for (const z of axisPts(bx.minZ, bx.maxZ, edgeZs, state.z)) pts.push([bx.minX - HERO_RADIUS, z], [bx.maxX + HERO_RADIUS, z]);
-        for (const [ex, ez] of pts) { if (totalDepth(ex, ez, nearDoor) > 1e-4) continue; // جيران الباب بس: فحص 800 صندوق لكل مرشح كان عنق الزجاجة
+        for (const [ex, ez] of pts) { if (totalDepth(ex, ez, nearDoor) > 1e-4 || exitDepth(ex, ez) > 1e-4) continue; // فحص nearDoor وحده: صلاحية المرشح تتغير مع حركة البطل فيتذبذب محبوسًا 20ث؛ exitDepth يثبّت المخرج
           const d = Math.hypot(ex - state.x, ez - state.z);
           const align = d > 0 && len > 0.12 ? ((ex - state.x) * ix / len + (ez - state.z) * iz / len) : 0;
           const score = d - Math.min(Math.max(0, align), 2) * 0.5; // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية

@@ -11,7 +11,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive .td-right{align-items:flex-end}
 #touha-drive button[hidden]{display:none}
 #touha-drive button.td-idle{opacity:.45}
-#touha-drive.td-disabled button{opacity:.32;filter:grayscale(.75)}
+#touha-drive.td-disabled button{opacity:.32;filter:grayscale(.75);pointer-events:none} /* معطّل لا يبلع دوسات واجهة المضيف تحته */
 #touha-drive button.td-flash{box-shadow:0 0 0 6px #ffd54fcc,0 0 26px #ffb300}
 #touha-drive button.td-reject{box-shadow:0 0 0 6px #e53935cc,0 0 22px #e53935}
 #touha-drive button.td-pulse{box-shadow:0 0 0 6px #7cb342cc,0 0 26px #7cb342}
@@ -120,7 +120,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'slide') { // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
-      if (Object.hasOwn(state.edge, control)) return state; // فوق كلاكس/كاميرا: الدواسة تفضل
+      if (Object.hasOwn(state.edge, control)) { for (const x of Object.values(state.held)) x.delete(pointerId); delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق فوق كلاكس/تفاعل: لا إطلاق، وبنزين ممسوك بلا ما يبان كان يعلّق — الدواسة تتحرر
       for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
       delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.entries(state.steerDrag).sort((a,b)=>(a[1].seq??0)-(b[1].seq??0)).at(-1)?.[0] ?? null; // أحدث صباع توجيه باقي بـseq
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
@@ -129,8 +129,7 @@ export function reduceTouchEvent(state, ev = {}) {
     const prevDrag = state.steerDrag[pointerId];
     const wasHandbrake = state.held.handbrake.has(pointerId); const wasRun = state.held.run.has(pointerId);
     for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId);
-    if (control === 'handbrake' && !wasHandbrake && state.held.handbrake.size === 0) state.handbrakeLatch = !state.handbrakeLatch;
-    if (control === 'run' && !wasRun && state.held.run.size === 0) state.runLatch = !state.runLatch; // انزلاق للجري يبدّل زي فرامل اليد والدوسة المباشرة، لا يموت عند الرفع // انزلاق داخلًا يبدّل مرة، والبقاء فوقه لا يكرر
+    // انزلاق داخلًا لا يبدّل latch: زحلقة إبهام من فرامل لفرامل يد جارتها كانت تركن العربية بالغلط؛ التبديل لدوسة مباشرة بس، والعضوية لحظية طول الصباع فوقه
     state.held[control].add(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       if (prevDrag && prevDrag.base === base) { state.steerDrag[pointerId] = prevDrag; } // انزلاق لنفس الزرار لا يصفّر التناظري
@@ -202,7 +201,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
 ];
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
-  setEnabled: () => false, setMode: () => 'drive', lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
+  setEnabled: () => false, setMode: () => 'drive', clearLatches: () => false, lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
 export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null, onLook = null, lookSensitivity = 1, steerBar = true, settings = null } = (opts && typeof opts==='object') ? opts : {};
   if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
   if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
@@ -381,6 +380,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس، وتسميات على قد الوضع
     if (btns.run) btns.run.hidden = mode !== 'foot';
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';
+    if (btns.horn) btns.horn.hidden = mode !== 'drive'; // كلاكس على الرجلين = تكلّكس العربية عن بُعد
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
     if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? '10px' : '8px'; } // الرجوع معلن بصريًا لا في aria بس
@@ -434,6 +434,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       root.className = enabled ? root.className.replace(/\btd-disabled\b/g,'').trim() : `${root.className} td-disabled`.trim();
       for (const [k2, b2] of Object.entries(btns))
         b2.setAttribute?.('aria-disabled', String(!enabled || (k2 === 'interact' && interactCtx === null)));
+      if (lookEl) lookEl.style.pointerEvents = enabled ? '' : 'none'; // طبقة نظر معطّلة لا تبلع لمس المضيف
       if (!enabled) { hideHint(); hideSteerHint(); endLook('reset'); reduceTouchEvent(state, { type: 'reset' }); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
       else scheduleHint();
       return enabled; },
@@ -447,6 +448,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     get enabled() { return enabled; },
     get lookEnabled() { return !!lookEl; }, // لمس مركّب بلا onLook: addCallbacks(onLook) لا يبني منطقة نظر، فالمضيف يعرف بدل صمت
     get steerBarEnabled() { return !!steerBarEl; },
+    clearLatches() { if (destroyed) return false; const had = state.handbrakeLatch || state.runLatch; state.handbrakeLatch = false; state.runLatch = false; reduceTouchEvent(state, { type: 'reset' }); emit(); return had; }, // لعبة جديدة: فرامل يد/جري اللعبة القديمة لا يورثوا (reset العادي يحفظ الركن عمدًا)
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
       if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة

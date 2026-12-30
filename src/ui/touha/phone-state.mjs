@@ -116,11 +116,13 @@ export function setOffer(state, offer = {}) {
   if (!offer || typeof offer !== 'object') return { ok: false, reason: 'bad_offer' };
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
+  const fareRaw = typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare;
+  if (offer.fare !== undefined && !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' }; // أجرة '1e999'/true كانت تتحول صفرًا وتتقبل شغلانة مجانية
   const incoming = {
     id: (typeof offer.id === 'string' && offer.id !== '') || (typeof offer.id === 'number' && Number.isFinite(offer.id)) ? String(offer.id) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة بلا قص: قص 64 ثم 256 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
     kind,
     text: clip(typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
-    fare: Math.min(1e6, Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare))), // سقف عند الإرسال: أجرة >1e6 كانت تُقبل ثم تتبخر عند القبول بلا onOffer
+    fare: Math.min(1e6, Math.round(money(fareRaw))), // سقف عند الإرسال: أجرة >1e6 كانت تُقبل ثم تتبخر عند القبول بلا onOffer
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(offer.expiresIn)) ? num(offer.expiresIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
   };
   // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا

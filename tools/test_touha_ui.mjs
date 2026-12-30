@@ -1972,3 +1972,18 @@ console.log(`touha ui tests round45: ${n}/${n} passed`);
   ok(re46.ok === true && !re46.duplicate && p46b.offer.fare === 60 && re46.expired?.id === 'x46', 'r46 resend after expiry fresh not duplicate');
 }
 console.log(`touha ui tests round46: ${n}/${n} passed`);
+
+// جولة 47: أجرة فاسدة + بوز API + اختصارات متصفح (فحص مصدر للكيبورد)
+{
+  const p47 = createPhoneState({ wallet: 240, familyNeed: 0 });
+  ok(setOffer(p47, { id: 'bad47', fare: '1e999' }).reason === 'bad_offer' && !p47.offer, 'r47 infinite fare rejected not free job');
+  ok(setOffer(p47, { id: 'bad47b', fare: true }).reason === 'bad_offer', 'r47 boolean fare rejected');
+  const hudSrc47 = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8'));
+  ok(hudSrc47.includes('e.ctrlKey || e.metaKey || e.altKey'), 'r47 Ctrl+P/Y browser shortcuts not swallowed');
+  const wireSrc47 = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8'));
+  ok(wireSrc47.includes("if (paused) return { ok: false, reason: 'paused' };"), 'r47 paused gates offer/notify');
+  const mountSrc47 = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8'));
+  ok(mountSrc47.includes('fr.paused && !touha.phone?.open'), 'r47 phoneOpen passed as paused does not freeze battery/offers');
+  ok(mountSrc47.includes('hideLegacy === undefined ? !!hostSlot'), 'r47 hostSlot defaults hideLegacy');
+}
+console.log(`touha ui tests round47: ${n}/${n} passed`);

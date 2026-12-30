@@ -220,14 +220,14 @@ reduceTouchEvent(s23, { type: 'down', pointerId: 2, control: 'left' });
 reduceTouchEvent(s23, { type: 'slide', pointerId: 2, control: 'right' });
 ok(deriveDriveInput(s23).steer === 1, 'r23 slide left->right flips steer');
 reduceTouchEvent(s23, { type: 'slide', pointerId: 2, control: 'horn' });
-ok(deriveDriveInput(s23).steer === 1 && !drainActions(s23).includes('horn'), 'r23 slide onto horn keeps steer, no fire');
+ok(deriveDriveInput(s23).steer === 0 && !drainActions(s23).includes('horn'), 'r47 slide onto horn releases steer, no fire (held pedal invisible was stuck)');
 ok(TOUCH_CONTROLS_CSS.includes('bottom:calc(116px'), 'r23 clusters raised above speed/minimap on small screens');
 reduceTouchEvent(s23, { type: 'down', pointerId: 3, control: 'gas' });
 reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: null });
 reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: 'brake' });
 ok(deriveDriveInput(s23).brake === true, 'r23 finger survives gap crossing');
 reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: 'interact' });
-ok(deriveDriveInput(s23).brake === true && !drainActions(s23).includes('interact'), 'r23 slide never fires edge buttons');
+ok(deriveDriveInput(s23).brake === false && !drainActions(s23).includes('interact'), 'r47 slide onto edge releases pedal, never fires');
 console.log(`touha touch tests round23: ${n}/${n} passed`);
 
 // جولة 24: اصطلاح زاوية البطل عكس heading العربية
@@ -662,7 +662,9 @@ console.log(`touha touch tests round43: ${n}/${n} passed`);
   reduceTouchEvent(st43b, { type: 'down', pointerId: 2, control: 'gas' });
   reduceTouchEvent(st43b, { type: 'slide', pointerId: 2, control: 'handbrake' });
   reduceTouchEvent(st43b, { type: 'up', pointerId: 2, control: 'handbrake' });
-  ok(deriveDriveInput(st43b).handbrake === true, 'r43 slide into handbrake toggles once');
+  ok(deriveDriveInput(st43b).handbrake === false, 'r47 slide into handbrake does not toggle latch (thumb slip from brake must not park)');
+  reduceTouchEvent(st43b, { type: 'down', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st43b, { type: 'up', pointerId: 1, control: 'handbrake' });
   reduceTouchEvent(st43b, { type: 'blur' });
   ok(deriveDriveInput(st43b).handbrake === true, 'r44 blur keeps handbrake toggle parked (phone/pause/exit must not release it)');
 }
@@ -727,7 +729,7 @@ console.log(`touha touch tests round45: ${n}/${n} passed`);
   reduceTouchEvent(st46, { type: 'down', control: 'gas', pointerId: 1 });
   reduceTouchEvent(st46, { type: 'slide', control: 'run', pointerId: 1 });
   reduceTouchEvent(st46, { type: 'up', control: 'run', pointerId: 1 });
-  ok(deriveHeroInput(st46).run === true, 'r46 slide gas->run latch survives lift');
+  ok(deriveHeroInput(st46).run === false, 'r47 slide gas->run does not latch (direct tap toggles)');
   reduceTouchEvent(st46, { type: 'down', control: 'gas', pointerId: 2 });
   reduceTouchEvent(st46, { type: 'slide', control: 'run', pointerId: 2 });
   reduceTouchEvent(st46, { type: 'up', control: 'run', pointerId: 2 });
@@ -736,3 +738,14 @@ console.log(`touha touch tests round45: ${n}/${n} passed`);
   ok(TOUCH_CONTROLS_CSS.includes('#dialogue{bottom:calc(238px'), 'r46 dialogue clear of touch clusters');
 }
 console.log(`touha touch tests round46: ${n}/${n} passed`);
+
+// جولة 47: انزلاق لا يبدّل latch + clearLatches + كلاكس رجلين + تعطيل لا يبلع
+{
+  const st47 = createTouchInput();
+  reduceTouchEvent(st47, { type: 'down', pointerId: 1, control: 'brake' });
+  reduceTouchEvent(st47, { type: 'slide', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st47, { type: 'up', pointerId: 1, control: 'handbrake' });
+  ok(deriveDriveInput(st47).handbrake === false, 'r47 thumb slip brake->handbrake does not park');
+  ok(TOUCH_CONTROLS_CSS.includes('.td-disabled button{opacity:.32;filter:grayscale(.75);pointer-events:none}'), 'r47 disabled buttons do not swallow host touches');
+}
+console.log(`touha touch tests round47: ${n}/${n} passed`);
