@@ -127,7 +127,7 @@ export function createAudioEngine(opts = {}) {
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
     setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (muted) stopHorn(); else { hornCapped = false; if (hornWant && !hornNode) setHorn(true); } }, // كتم طويل لا يفعّل سقف 10ث فيقتل كلاكس ممسوك بعد فكه
     get volume() { return level; },
-    setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHorn(); stopEngine(); } else if (hornWant && !hornNode) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
+    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHorn(); stopEngine(); } else if (hornWant && !hornNode) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
     get activeVoices() { return active; },
     get unlocked() { return unlocked; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
@@ -218,9 +218,9 @@ export function createAudioEngine(opts = {}) {
         lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
         expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
         lowBattery: [740, 554, 'square', 0.2, 0.07] };
-      const t = Object.hasOwn(table, name) ? table[name] : null; if (!t || !cool('sfx', 0.12)) return false; // أسماء prototype لا تشغّل نغمة افتراضية
+      const t = Object.hasOwn(table, name) ? table[name] : null; if (!t || !cool('sfx:' + name, name === 'crash' ? 0.3 : 0.12)) return false; // خنق لكل اسم: click لا يحجب crash // أسماء prototype لا تشغّل نغمة افتراضية
       const ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4] });
-      if (ok) stamp('sfx'); return ok; },
+      if (ok) stamp('sfx:' + name); return ok; },
     step(speed = 1.4) { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4; if (!cool('step', v > 2 ? 0.12 : 0.18)) return false; const ok = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.06 + v * 0.012 }); if (ok) stamp('step'); return ok; }, // خطوة جري أسرع وأعلى من خطوة مشي، لا نغمة واحدة
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.

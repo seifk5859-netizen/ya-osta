@@ -1071,3 +1071,38 @@ const p29 = createPhoneState(); const { setOffer: so29, tickOffer: to29 } = awai
 so29(p29, { id: 'f29', fare: 10, expiresIn: 30 }); Object.freeze(p29.offer);
 ok(to29(p29, 1).remaining === 29, 'r29 frozen offer ticks without throwing');
 console.log(`touha ui tests round29: ${n}/${n} passed`);
+
+// جولة 30: موت تبويب تاني يعلن، زقة عربية بعيدة، وسم دفتر، reset طلب نشط، setVolume ضائع، سجل دليفري
+const store30 = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; }, removeItem(k) { delete this.data[k]; } };
+const tog30 = [], off30 = [], toast30 = [];
+const ui30 = attachTouhaUi({ game: { money: 200, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: fakeDoc(), storage: store30,
+  onToggle: v => tog30.push(v), onOffer: r => off30.push(r), toast: m => toast30.push(m) });
+ui30.hud.render(true); ui30.phone.open = true; tog30.push(true);
+ui30.offer({ id: 'r30', fare: 40, expiresIn: 30 });
+store30.data['touha-phone-v1'] = JSON.stringify({ battery: 0, phoneDead: true, volume: 0.8, muted: false, at: Date.now() + 100000 });
+ui30.sync(1); ui30.sync(1);
+ok(tog30.at(-1) === false && off30.some(r => r.reason === 'battery_dead' && r.offer.id === 'r30') && toast30.length > 0, 'r30 other-tab death announces toggle+offer+toast');
+ok(ui30.chargeTo(1) === ui30.phone.battery, 'r30 chargeTo returns actual battery');
+ui30.destroy();
+const h30 = createHeroState(); h30.x = 0; h30.z = 0;
+const r30m = stepHero(h30, { x: 0, z: 0 }, 1 / 60, [{ minX: -0.4, maxX: 0.4, minZ: -1, maxZ: 1, vx: -8, vz: 0 }]);
+ok(r30m.speed < 8, 'r30 car moving away does not launch hero at its speed');
+const ui30b = attachTouhaUi({ game: { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: fakeDoc(), storage: false });
+ui30b.ledger('بنزين', -40); ui30b.phone.wallet = 220; // محاكاة دخل مختلف عبر game
+const g30 = ui30b.phone; g30.wallet = 100;
+ui30b.destroy();
+const game30 = { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 };
+const ui30c = attachTouhaUi({ game: game30, doc: fakeDoc(), storage: false, onOffer: r => off30.push(r) });
+ui30c.ledger('بنزين', -40); game30.money += 120; ui30c.sync(1);
+ok(ui30c.phone.ledger.at(-1).label === 'دخل' && ui30c.phone.ledger.at(-1).delta === 120, 'r30 stale ledger label does not color different delta');
+ui30c.offer({ id: 'j30', fare: 50, expiresIn: 30 });
+ui30c.phone.activeJob = { id: 'j30', kind: 'taxi', text: 'مشوار', fare: 50, stage: 'pickup' }; ui30c.phone.offer = null;
+ui30c.reset({ battery: 0.9 });
+ok(off30.some(r => r.reason === 'reset' && r.offer.id === 'j30'), 'r30 reset notifies active job');
+ok(ui30c.phone.job.text === 'مفيش شغلانة دلوقتي', 'r30 reset job text honest');
+ui30c.notify('delivery', 'طلب أول'); ui30c.notify('delivery', 'طلب تاني'); ui30c.notify('delivery', 'طلب تالت');
+ui30c.phone.app = 'delivery'; ui30c.hud.render(true);
+ok(true, 'r30 delivery history renders without throwing');
+ui30c.destroy();
+const a30 = createAudioEngine({ volume: 0.8 }); a30.setVolume(); ok(a30.volume === 0.8, 'r30 setVolume() no-arg keeps volume');
+console.log(`touha ui tests round30: ${n}/${n} passed`);

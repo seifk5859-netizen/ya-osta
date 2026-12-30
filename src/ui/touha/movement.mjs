@@ -185,7 +185,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
         const d = Math.hypot(ex - state.x, ez - state.z);
         if (!best || d < best.d) best = { ex, ez, d, score: d };
       } }
-    if (best && best.d > 0) { const push = Math.max(0, ...overlap.filter(b => b.dynamic).map(b => Math.hypot(b.vx ?? 0, b.vz ?? 0)));
+    if (best && best.d > 0) { const ux0 = (best.ex - state.x) / best.d, uz0 = (best.ez - state.z) / best.d; const push = Math.max(0, ...overlap.filter(b => b.dynamic).map(b => Math.max(0, (b.vx ?? 0) * ux0 + (b.vz ?? 0) * uz0))); // عربية ماشية بعيد لا تزق بسرعتها: مركبة السرعة باتجاه المخرج بس
       const esc = Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push); // عربية 8م/ث تزق البطل بسرعتها، لا هروب مشي 1.4 يخترقها 0.65ث
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;

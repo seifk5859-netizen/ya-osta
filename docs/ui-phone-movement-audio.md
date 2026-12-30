@@ -9,7 +9,7 @@
 1. احفظ مقبض `mountTouchControls(...)` ولا ترمه؛ heroCtl يحتاجه. ركّب اللمس قبل `attachTouhaUi`.
 2. `onAction` مجموعتان: attach = horn/interact/charge، اللمس = horn/interact/camera — لا تمرر نفس handler للاتنين بلا تمييز.
 3. dedupe نتائج `onOffer` بـ`kind:id` لا id وحده.
-4. كل فريم: `touha.sync()` و`syncAudio({rpm,load,hornHeld,stamina})`؛ عند الهدف: `touha.setNav({label,distM,bearingDeg})`؛ قبل خصم/دخل موسوم: `touha.ledger('بنزين',-40)`.
+4. كل فريم: `touha.sync()` و`syncAudio({engineOn,rpm,load,hornHeld,stamina})` (engineOn:false على الرجلين/موتور مطفي)؛ عند الهدف: `touha.setNav({label,distM,relativeBearingDeg})` (0=قدام العربية، نداء كل فريم آمن مخنوق داخليًا)؛ قبل خصم/دخل موسوم: `touha.ledger('بنزين',-40)`.
 
 ## الميزانية (بوابة رفاعي)
 - الواجهة DOM/CSS فقط: **صفر draw call وصفر مثلث** من شريحتي.
@@ -290,7 +290,7 @@ node tools/test_touha_ui.mjs
   ومدخلات فاسدة (BigInt مهلة، id بلا toString، عرض فاسد، game/hero مجمّد)
   ترجع شكلًا آمنًا لا ترمي. `rolloverDay` يعلن موت بطارية خارجي قبل اليوم الجديد.
 - تجربة لاعب: `hostSlot(el,app)` لمحتوى المضيف (جيران/سكن) جوه لوحة الموبايل
-  بدل ضياعه مع `hideLegacy`، `syncAudio({rpm,load,hornHeld,stamina})` عقد موتور/
+  بدل ضياعه مع `hideLegacy`، `syncAudio({engineOn,rpm,load,hornHeld,stamina})` (engineOn:false على الرجلين/موتور مطفي) عقد موتور/
   كلاكس مستمر كل فريم، تحذير بطارية عند 20% قبل الموت، زر إغلاق باللمس جوه
   اللوحة، تأكيد دوسة تانية قبل إرسال طلبات البيت، فتح من زر تطبيق يبلّغ
   `onToggle`، وتدمير HUD يقفل الموبايل عند المضيف.
@@ -336,7 +336,7 @@ node tools/test_touha_ui.mjs
 - قبول عرض ثانٍ أثناء `activeJob` مرفوض `job_active` بلا طمس الطلب الشغال؛ العرض يفضل لمهلته أو الرفض.
 - `etaMin` يترسم في البانر ويتنقل للطلب النشط (كان يُخزَّن ويضيع).
 - سجل رسائل آخر 5 لكل قناة، دفتر محفظة آخر 8 حركات من فرق `game.money` مع `touha.ledger(label,delta)` لتسمية الحركة الجاية.
-- `touha.setNav({label,distM,bearingDeg})` يعرض هدفًا ومسافة وسهم اتجاه في تطبيق الخريطة.
+- `touha.setNav({label,distM,relativeBearingDeg})` (0=قدام العربية، نداء كل فريم آمن مخنوق داخليًا) يعرض هدفًا ومسافة وسهم اتجاه في تطبيق الخريطة.
 - أصوات `expire/lowBattery` موصلة داخليًا، وإحياء الشحن يصوّت `success`. بانر العرض تحت لوحة مفتوحة لا فوق قفلها، وصف الإرسال/القبول sticky، وشبكة التطبيقات 3 أعمدة في البورتريه.
 - الاختبار 333/333 + لمس 59/59. أغلب الشريحة لسه غير موصلة في index.html والدمج عند مختار وحده، مفيش صورة إثبات جديدة، ولا قياس FPS ولا ادعاء سلاسة قبل قياس رفاعي على جهاز حقيقي وحكم سيف.
 
