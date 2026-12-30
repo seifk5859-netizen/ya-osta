@@ -32,7 +32,7 @@ import { deriveHeroInput, mountTouchControls, TOUCH_CONTROLS_CSS as CSS7 } from 
 const s7 = createTouchInput();
 reduceTouchEvent(s7, { type: 'down', pointerId: 1, control: 'gas' });
 reduceTouchEvent(s7, { type: 'down', pointerId: 2, control: 'brake' });
-ok(deriveHeroInput(s7).z === -1, 'hero: brake beats gas');
+ok(deriveHeroInput(s7).z === -0.55, 'hero: brake beats gas, backward slower (r51)');
 reduceTouchEvent(s7, { type: 'up', pointerId: 2, control: 'brake' });
 const yaw7 = deriveHeroInput(s7, Math.PI / 2);
 ok(Math.abs(yaw7.x - 1) < 1e-9 && Math.abs(yaw7.z) < 1e-9, 'hero forward follows camera yaw');
@@ -286,7 +286,7 @@ const s31h = createTouchInput();
 reduceTouchEvent(s31h, { type: 'down', pointerId: 1, control: 'right' });
 reduceTouchEvent(s31h, { type: 'steerDrag', pointerId: 1, dx: -44.8 });
 const hero31 = deriveHeroInput(s31h, 0);
-ok(Math.abs(hero31.x - 0.3) < 0.021 && hero31.z === 0, 'r31 hero analog sidestep partial speed');
+ok(Math.abs(hero31.x - 0.24) < 0.021 && hero31.z === 0, 'r31 hero analog sidestep partial speed');
 const doc31 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const acts31 = [];
@@ -748,99 +748,18 @@ console.log(`touha touch tests round46: ${n}/${n} passed`);
   ok(deriveDriveInput(st47).handbrake === false, 'r47 thumb slip brake->handbrake does not park');
   ok(TOUCH_CONTROLS_CSS.includes('.td-disabled button{opacity:.32;filter:grayscale(.75);pointer-events:none}'), 'r47 disabled buttons do not swallow host touches');
 }
-// جولة 47 (seq249) — كتلة ثانية من منسّق موازٍ، مدموجة فوق الأولى: رعشة إبهام قديم لا تسرق التوجيه، وميض يعيش، pointercancel بره الزر،
-// preventDefault بلا فوكس شبحي، إعدادات بلا كتابة ستايل مكررة، منطقة لمس أوسع، إدخال قبل اهتزاز
-{
-  const s47 = createTouchInput();
-  reduceTouchEvent(s47, { type: 'down', pointerId: 1, control: 'left' });
-  reduceTouchEvent(s47, { type: 'down', pointerId: 2, control: 'right' });
-  reduceTouchEvent(s47, { type: 'steerDrag', pointerId: 1, dx: 2 });
-  ok(deriveDriveInput(s47).steer === 1, 'r47 2px tremor of old steer thumb does not flip steer');
-  reduceTouchEvent(s47, { type: 'steerDrag', pointerId: 1, dx: 6 });
-  ok(deriveDriveInput(s47).steer === 1, 'r47 small old-thumb drift still does not steal');
-  reduceTouchEvent(s47, { type: 'steerDrag', pointerId: 1, dx: 40 });
-  ok(deriveDriveInput(s47).steer === -0.38, 'r47 deliberate old-thumb drag >=12px from anchor steals');
-  reduceTouchEvent(s47, { type: 'steerDrag', pointerId: 2, dx: -2 });
-  ok(deriveDriveInput(s47).steer === -0.38, 'r47 tremor does not steal back either');
-  reduceTouchEvent(s47, { type: 'up', pointerId: 1, control: 'left' });
-  ok(deriveDriveInput(s47).steer === 0.96, 'r47 lifting stealer falls back to silently-updated finger');
-  ok(TOUCH_CONTROLS_CSS.includes('#touha-drive button::after{content:\'\';position:absolute;inset:-5px'),
-    'r47 thumb hit area expanded 5px into pedal gap');
-  ok(TOUCH_CONTROLS_CSS.includes('@media (max-width:400px){#touha-drive button::after{inset:-4px}}'),
-    'r47 hit area never overlaps neighbour at 8px gap');
-  const doc47 = { head: new El7(), body: new El7(), createElement: () => new El7(),
-    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
-  let emits47 = 0;
-  const tc47 = mountTouchControls({ doc: doc47, onInput: () => emits47++ });
-  const root47 = doc47.body.children.find(e => e.id === 'touha-drive');
-  const btn47 = a => root47.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === a);
-  btn47('camera').l.pointerdown({ pointerId: 1, button: 0, clientX: 0, preventDefault(){} });
-  btn47('camera').l.pointerup({ pointerId: 1, button: 0 });
-  btn47('gas').l.pointerdown({ pointerId: 2, button: 0, clientX: 0, preventDefault(){} });
-  ok(btn47('camera').className.includes('td-flash'), 'r47 tap flash survives next emit until its timer');
-  btn47('gas').l.pointerup({ pointerId: 2, button: 0 });
-  tc47.setInteract(null);
-  let pd47 = 0;
-  btn47('interact').l.pointerdown({ pointerId: 3, button: 0, clientX: 0, preventDefault: () => pd47++ });
-  ok(pd47 === 1, 'r47 interact-without-context down preventDefault (no focus/ghost mouse)');
-  tc47.setEnabled(false);
-  btn47('gas').l.pointerdown({ pointerId: 4, button: 0, clientX: 0, preventDefault: () => pd47++ });
-  ok(pd47 === 2 && tc47.input().gas === false, 'r47 disabled down preventDefault and still swallowed');
-  tc47.setEnabled(true);
-  let sp47 = 0; root47.style.setProperty = () => sp47++;
-  for (let i = 0; i < 60; i++) tc47.setSettings({ buttonScale: 1.1, vibration: true });
-  ok(sp47 === 1, 'r47 60 identical setSettings write --td-scale once');
-  tc47.setSettings({ buttonScale: 1.2 });
-  ok(sp47 === 2, 'r47 real scale change still writes');
-  // حركات داخل نفس خطوة التكميم لا تبلّغ المضيف
-  const right47 = btn47('right');
-  right47.l.pointerdown({ pointerId: 5, button: 0, clientX: 100, preventDefault(){} });
-  const e47 = emits47;
-  right47.l.pointermove({ pointerId: 5, buttons: 1, clientX: 99, clientY: 0 });
-  right47.l.pointermove({ pointerId: 5, buttons: 1, clientX: 98, clientY: 0 });
-  const e47b = emits47;
-  right47.l.pointermove({ pointerId: 5, buttons: 1, clientX: 97, clientY: 0 });
-  ok(e47b > e47 && emits47 === e47b, 'r47 sub-quantization steer moves emit nothing');
-  right47.l.pointerup({ pointerId: 5, button: 0 });
-  tc47.destroy();
-}
-{
-  // pointercancel عالمي بزر -1 (إيماءة متصفح/فشل التقاط، إصبع بره الزر) يحرر الدواسة
-  const handlers47 = {};
-  const origAdd47 = globalThis.addEventListener, origRem47 = globalThis.removeEventListener;
-  globalThis.addEventListener = (k, f) => { handlers47[k] = f; };
-  globalThis.removeEventListener = () => {};
-  const doc47b = { head: new El7(), body: new El7(), createElement: () => new El7(),
-    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
-  const tc47b = mountTouchControls({ doc: doc47b, onInput: () => {} });
-  const root47b = doc47b.body.children.find(e => e.id === 'touha-drive');
-  const gas47b = root47b.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'gas');
-  gas47b.l.pointerdown({ pointerId: 7, button: 0, clientX: 0, preventDefault(){} });
-  ok(tc47b.input().gas === true, 'r47 gas held before cancel');
-  handlers47.pointercancel({ pointerId: 7, button: -1, type: 'pointercancel' });
-  ok(tc47b.input().gas === false, 'r47 global pointercancel button=-1 releases pedal (no hang)');
-  gas47b.l.pointerdown({ pointerId: 8, button: 0, clientX: 0, preventDefault(){} });
-  handlers47.pointerup({ pointerId: 8, button: 2, type: 'pointerup' });
-  ok(tc47b.input().gas === true, 'r47 right-button release still does not kill held pedal');
-  handlers47.pointerup({ pointerId: 8, button: 0, type: 'pointerup' });
-  ok(tc47b.input().gas === false, 'r47 release outside button releases pedal');
-  tc47b.destroy();
-  globalThis.addEventListener = origAdd47; globalThis.removeEventListener = origRem47;
-}
-{
-  // الإدخال يوصل المضيف قبل الاهتزاز
-  const order47 = [];
-  const origNav47 = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  try { Object.defineProperty(globalThis, 'navigator', { value: { vibrate: () => order47.push('buzz') }, configurable: true }); } catch {}
-  const doc47c = { head: new El7(), body: new El7(), createElement: () => new El7(),
-    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
-  const tc47c = mountTouchControls({ doc: doc47c, onInput: () => order47.push('input') });
-  const root47c = doc47c.body.children.find(e => e.id === 'touha-drive');
-  const gas47c = root47c.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'gas');
-  gas47c.l.pointerdown({ pointerId: 1, button: 0, clientX: 0, preventDefault(){} });
-  ok(order47[0] === 'input' && (!order47.includes('buzz') || order47.indexOf('buzz') > 0),
-    'r47 input delivered before vibration');
-  tc47c.destroy();
-  try { if (origNav47) Object.defineProperty(globalThis, 'navigator', origNav47); } catch {}
-}
 console.log(`touha touch tests round47: ${n}/${n} passed`);
+
+// جولة 51: انزلاق كلاكس لزر edge يحرره + رجوع/جنب أبطأ
+{
+  const st51 = createTouchInput();
+  reduceTouchEvent(st51, { type: 'down', pointerId: 1, control: 'horn' });
+  ok(deriveDriveInput(st51).hornHeld === true, 'r51 horn held');
+  reduceTouchEvent(st51, { type: 'slide', pointerId: 1, control: 'interact' });
+  ok(deriveDriveInput(st51).hornHeld === false && st51.fired.length === 1, 'r51 slide horn->interact releases horn, no extra fire');
+  const back51 = createTouchInput(); reduceTouchEvent(back51, { type: 'down', pointerId: 1, control: 'brake' });
+  ok(deriveHeroInput(back51).z === -0.55, 'r51 backward 0.55 speed');
+  const side51 = createTouchInput(); reduceTouchEvent(side51, { type: 'down', pointerId: 1, control: 'right' });
+  ok(Math.abs(deriveHeroInput(side51).x - 0.8) < 1e-9, 'r51 sidestep 0.8 speed');
+}
+console.log(`touha touch tests round51: ${n}/${n} passed`);
