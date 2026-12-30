@@ -10,6 +10,7 @@
 import { createHeroState, setGrip, stepHero } from './movement.mjs';
 import { createGripAnimator, steeringHands } from './grips.mjs';
 import { heroYawFromHeading } from './touch-controls.mjs';
+import { batteryDead } from './phone-state.mjs';
 
 const CARRY = ['none', 'bag', 'tray']; // اللي يتشال على الرجلين؛ phone/steering/gear حالات لا حمل
 const safe = fn => { try { return fn?.(); } catch { return undefined; } };
@@ -17,7 +18,8 @@ const safe = fn => { try { return fn?.(); } catch { return undefined; } };
 export function createHeroController(opts = {}) {
   const { touch = null } = (opts && typeof opts === 'object') ? opts : {};
   let audio = (opts && typeof opts === 'object') ? (opts.audio ?? null) : null;
-  const hero = (opts?.hero && typeof opts.hero === 'object') ? opts.hero : createHeroState(); // بطل فاسد لا يوقع step/destroy
+  let hero = (opts?.hero && typeof opts.hero === 'object') ? opts.hero : createHeroState();
+  try { hero.grip = hero.grip; } catch { hero = createHeroState(); } // بطل مجمّد/للقراءة: حالة جديدة لا رمي
   const animator = createGripAnimator('none');
   let mode = 'drive';       // الافتراضي قيادة: اللعبة تبدأ في العربية
   let carry = 'none';
@@ -38,7 +40,7 @@ export function createHeroController(opts = {}) {
   apply();
   function syncPhoneInner(phone) { // كل فريم من touha.phone: موت بطارية/غلق خارجي يُلقط بلا انتظار callback
     if (destroyed || !phone || typeof phone !== 'object') return false;
-    const open = !!phone.open && !phone.dead && !(Number.isFinite(phone.battery) && phone.battery <= 0); // بطارية صفر بلا dead لا تمسك موبايل
+    const open = !!phone.open && !batteryDead(phone); // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
     apply();
@@ -95,7 +97,7 @@ export function createHeroController(opts = {}) {
       if (f.phone) syncPhoneInner(f.phone); // بلا this: فكّ step من الكائن لا يوقع اللعبة // مزامنة موبايل حتى أثناء إيقاف المضيف: قفله لا يسيب لمسًا معطّلًا بعد الرجوع
       if (!hostEnabled) return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
         grip: gripNow(), mode, pose: animator.pose(), hands: null }; // قائمة/إيقاف المضيف تجمّد الحركة والمسكة، لا اللمس بس
-      if (gearLeft > 0) { gearLeft -= Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
+      if (gearLeft > 0) { gearLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // Infinity سقف لا تجميد فتيس // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
         if (gearLeft <= 0) { gearLeft = 0; apply(); } } // رجوع اليد للدركسيون بعد النقلة
       const pose = animator.update(dt);
       if (mode === 'drive') { // قاعد: لا مشي، بس المسكة بتتحرك لشكلها

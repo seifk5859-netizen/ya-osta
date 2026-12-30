@@ -184,8 +184,8 @@ console.log(`touha touch tests round13: ${n}/${n} passed`);
 // جولة 18: توجيه فاسد لا يعدي للفيزياء
 const s18 = createTouchInput(); s18.lastSteer = NaN;
 ok(deriveDriveInput(s18).steer === 0, 'NaN steer sanitized to 0');
-s18.lastSteer = 5;
-ok(deriveDriveInput(s18).steer === 1, 'steer clamped to [-1,1]');
+s18.lastSteer = 5; reduceTouchEvent(s18, { type: 'down', pointerId: 9, control: 'right' }); s18.lastSteer = 5;
+ok(deriveDriveInput(s18).steer === 1, 'steer clamped to [-1,1] while held');
 console.log(`touha touch tests round18: ${n}/${n} passed`);
 
 // جولة 21: نفس الإصبع وحالة JSON
@@ -238,3 +238,11 @@ const fwd24b = deriveHeroInput(s24, heroYawFromHeading(Math.PI / 2));
 ok(Math.abs(fwd24b.x + 1) < 1e-9, 'r24 gas + gameHeading 90deg = (-1,0) like car forward');
 ok(heroYawFromHeading(NaN) === 0, 'r24 corrupt heading safe');
 console.log(`touha touch tests round24: ${n}/${n} passed`);
+
+// جولة 25: lastSteer مسترجع من JSON بلا زر ممسوك لا يوجّه لوحده
+const s25 = JSON.parse(JSON.stringify(createTouchInput())); s25.lastSteer = 1;
+s25.held = Object.fromEntries(Object.keys(s25.held).map(k => [k, new Set()])); s25.edge = { horn: new Set(), interact: new Set(), camera: new Set() };
+ok(deriveDriveInput(s25).steer === 0 && !deriveDriveInput(s25).right, 'r25 restored lastSteer alone does not steer');
+reduceTouchEvent(s25, { type: 'down', pointerId: 1, control: 'gas' });
+ok(deriveDriveInput(s25).steer === 0 && deriveHeroInput(s25, 0).x === 0, 'r25 gas after restore still straight');
+console.log(`touha touch tests round25: ${n}/${n} passed`);

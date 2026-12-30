@@ -15,7 +15,7 @@ export function createAudioEngine(opts = {}) {
     try {
       if (ctx && ctx.state !== 'closed') {
         if (ctx.state === 'suspended' || ctx.state === 'interrupted')
-          ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); })?.catch?.(() => { unlocked = false; }); // كلاكس ممسوك أثناء الاستئناف يبدأ وحده
+          { const mine = ctx; mine.resume()?.then?.(() => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); })?.catch?.(() => { if (mine === ctx) unlocked = false; }); } // رفض سياق قديم لا يقتل الجديد
         unlocked = ctx.state === 'running'; return unlocked; // لا كذب: معلّق يعني مش مفتوح
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -23,7 +23,7 @@ export function createAudioEngine(opts = {}) {
       ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; engine = null; hornNode = null; hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
-      try { ctx.addEventListener?.('statechange', () => { unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); }); } catch {} // مكالمة/انقطاع: unlocked يتبع السياق والكلاكس الممسوك يرجع
+      { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); }); } catch {} } // مكالمة/انقطاع: unlocked يتبع السياق والكلاكس الممسوك يرجع
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ
@@ -32,7 +32,7 @@ export function createAudioEngine(opts = {}) {
         master.connect(comp); comp.connect(ctx.destination);
       } else master.connect(ctx.destination);
       if (ctx.state === 'suspended' || ctx.state === 'interrupted')
-        ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); })?.catch?.(() => { unlocked = false; }); // كلاكس ممسوك أثناء الاستئناف يبدأ وحده
+        { const mine = ctx; mine.resume()?.then?.(() => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); })?.catch?.(() => { if (mine === ctx) unlocked = false; }); } // رفض سياق قديم لا يقتل الجديد
       unlocked = ctx.state === 'running';
       if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); // كلاكس مضغوط قبل أول فتح يبدأ عند الفتح
       return unlocked;

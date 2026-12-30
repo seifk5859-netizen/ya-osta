@@ -74,7 +74,7 @@ const CSS = `
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null,
-                                 onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true } = {}) {
+                                 onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy
   const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, setStamina: () => false, destroy() {} }); // شكل آمن كامل
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
@@ -95,14 +95,16 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const head = doc.createElement('div'); head.className = 'tp-head';
   const title = doc.createElement('div'); title.className = 'tp-title'; title.textContent = '📱 موبايل الأسطى';
   const batt = doc.createElement('div'); batt.className = 'tp-batt';
-  head.append(title, batt);
+  const closeBtn = doc.createElement('button'); closeBtn.type='button'; closeBtn.textContent='✖ اقفل'; closeBtn.dataset.close='1'; closeBtn.setAttribute?.('aria-label','اقفل الموبايل');
+  closeBtn.addEventListener('click', () => { if (destroyed) return; closePhone(phone); try { onToggle?.(false); } catch {} render(true); try { btn.focus?.(); } catch {} }); // إغلاق باللمس جوه اللوحة، لا Escape بس
+  head.append(title, batt, closeBtn);
 
   const apps = doc.createElement('div'); apps.className = 'tp-apps';
   const appBtns = {};
   for (const app of PHONE_APPS) {
     const b = doc.createElement('button');
     b.type = 'button'; b.dataset.app = app;
-    b.addEventListener('click', () => { if (destroyed) return; openApp(phone, app); msg.textContent = ''; render(true); });
+    b.addEventListener('click', () => { if (destroyed) return; const was = phone.open; openApp(phone, app); msg.textContent = ''; if (!was && phone.open) try { onToggle?.(true); } catch {} render(true); }); // فتح من زر تطبيق يبلّغ المضيف زي زر الموبايل
     appBtns[app] = b; apps.appendChild(b);
   }
 
@@ -111,10 +113,12 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   msg.setAttribute?.('role', 'status');
   const action = doc.createElement('button');
   action.type = 'button'; action.className = 'tp-action';
-  let destroyed = false, sending = false, hornRelease = null, hornDocRelease = null;
+  let destroyed = false, sending = false, hornRelease = null, hornDocRelease = null, confirmSendAt = 0;
   action.addEventListener('click', () => {
     if (destroyed || sending) return;
     if (phone.app === 'family') {
+      if (Date.now() - confirmSendAt > 4000) { confirmSendAt = Date.now(); msg.textContent = 'متأكد؟ دوس تاني عشان تبعت طلبات البيت 🏠'; render(true); return; } // لمسة غلط لا تفضي المحفظة
+      confirmSendAt = 0;
       sending = true;
       try {
         try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🪫'; render(true); return; } // لا إرسال فلوس من موبايل ميت
@@ -159,7 +163,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       msg.textContent = `مستوى الصوت: ${label}`; try { onVolume?.(audio.volume ?? v); } catch {} render(true); });
     volRow.appendChild(b);
   }
-  panel.append(head, apps, view, action, msg, offerRow, volRow);
+  const hostEl = doc.createElement('div'); hostEl.className='tp-host'; hostEl.hidden = !hostSlot;
+  panel.append(head, apps, view, action, msg, offerRow, volRow, hostEl);
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; banner.setAttribute?.('aria-live','polite'); // قارئ الشاشة يسمع العرض
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
@@ -256,6 +261,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
     if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`;
     action.hidden = !((phone.app === 'family' && Math.round(phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio)); // لا زر ميت لحاجة كسرية
+    if (hostSlot && phone.open) { try { hostSlot(hostEl, phone.app); } catch {} }
     action.textContent = phone.app === 'settings'
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠';
     return true;
@@ -281,6 +287,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     notifyChanged: () => render(true),
     destroy() {
       if (destroyed) return; destroyed = true;
+      if (phone.open) { closePhone(phone); try { onToggle?.(false); } catch {} } // تدمير لا يسيب موبايل مفتوح شبحيًا عند المضيف
       try { hornRelease?.(); } catch {} // تدمير يسكّت كلاكسنا بس، لا كلاكس تحكم لمس ممسوك على صوت مشترك
       doc.removeEventListener?.('keydown', onKey);
       if (hornDocRelease) { doc.removeEventListener?.('pointerup', hornDocRelease); doc.removeEventListener?.('pointercancel', hornDocRelease); hornDocRelease = null; } // لا تسريب إغلاق يحتفظ بـaudio/phone

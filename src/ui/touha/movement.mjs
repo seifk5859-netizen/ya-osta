@@ -45,6 +45,7 @@ function buildIndex(colliders) {
     const box = { minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) };
     if (box.maxX - box.minX > BIG && box.maxZ - box.minZ > BIG) { big.push(box); continue; }
+    if ((box.maxX-box.minX)/CELL * Math.max(1,(box.maxZ-box.minZ)/CELL) > 4096) { big.push(box); continue; } // صندوق رفيع ضخم: تقطيعه كان بيجمّد بناء الفهرس ثواني
     if (box.maxX - box.minX > BIG || box.maxZ - box.minZ > BIG) { // حائط طويل رفيع يتقطع شرائح مفهرسة لا big يُفحص كل خطوة
       const alongX = box.maxX - box.minX > BIG, len = alongX ? box.maxX - box.minX : box.maxZ - box.minZ;
       for (let s0 = 0; s0 < len; s0 += BIG) { const s1 = Math.min(len, s0 + BIG);
@@ -191,7 +192,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
       if (!at(to)) { if (axis === 'x') state.x = to; else state.z = to; return; }
       let lo = from, hi = to; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (at(mid)) hi = mid; else lo = mid; }
       if (axis === 'x') { state.x = lo; state.vx = 0; } else { state.z = lo; state.vz = 0; } hit = true; };
-    sweep('x'); sweep('z', 1e-4); // محور تاني بـepsilon تلامس: انزلاق على الحائط لا يحبس
+    sweep('x', curDepth); sweep('z', curDepth); // epsilon تلامس للمحورين: انزلاق على حائط أفقي/عمودي لا يحبس (كان x بلا eps فيلزق)
   }
   const speed = step === 0 ? 0 : Math.hypot(state.vx, state.vz); if (step===0){state.moving=false; return {speed:0,moving:false,stamina:state.stamina,hit,stepped:false,grip:state.grip};}
   // خطوة كل مسافة حقيقية (مشي 0.72م، جري 1.05م) عشان الصوت/الأنيميشن يمشي مع الرجلين

@@ -112,11 +112,11 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   const incoming = {
-    id: clip(String(offer.id ?? `${kind}-${Date.now()}-${++offerSeq}`), 64),
+    id: (typeof offer.id === 'string' || typeof offer.id === 'number') && String(offer.id) !== '' ? String(offer.id).slice(0, 256) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة: قص 64 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
     kind,
     text: clip(typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
     fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
-    expiresIn: Math.min(120, Math.max(5, Number.isFinite(+offer.expiresIn) && offer.expiresIn !== null && offer.expiresIn !== '' ? +offer.expiresIn : 30)), queuedAge: 0,
+    expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(offer.expiresIn)) ? num(offer.expiresIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
   };
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
@@ -149,6 +149,7 @@ function takeStaleQueued(state){ if(state.nextOffer && (Number.isFinite(state.ne
 export function tickOffer(state, seconds) {
   let elapsed = secs(seconds);
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
+  try { if (state.offer && typeof state.offer !== 'object') state.offer = null; if (state.nextOffer && typeof state.nextOffer !== 'object') state.nextOffer = null; } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض فاسد/مجمّد لا يرمي
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
   // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة
   // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.
@@ -190,7 +191,7 @@ export function tickOffer(state, seconds) {
 }
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
-  if (!state.offer) return { ok: false, reason: 'no_offer' };
+  if (!state.offer || typeof state.offer !== 'object') { try { state.offer = null; } catch {} return { ok: false, reason: 'no_offer' }; }
   if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول

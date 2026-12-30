@@ -99,7 +99,7 @@ ok(ui.phone.open && !panel.hidden, 'phone button opens panel');
 const appsEl = panel.children[1];
 appsEl.children.find(b => b.dataset.app === 'family').click();
 ok(ui.phone.app === 'family', 'family app opens');
-panel.children[3].click(); // زر إرسال طلبات البيت
+panel.children[3].click(); panel.children[3].click(); // تأكيد ثم إرسال طلبات البيت
 ok(game.money === 60 && game.familyPaid === 180 && persisted === 1, 'family send reflects on game + persist');
 ok(toasted.includes('طلبات البيت'), 'toast on family send');
 ui.destroy();
@@ -123,7 +123,7 @@ const panel2 = doc2.body.children.find(e => e.id === 'touha-phone');
 doc2.body.children.find(e => e.id === 'touha-phone-btn').click();
 ok(toggled === true, 'onToggle forwarded');
 panel2.children[1].children.find(b => b.dataset.app === 'family').click();
-panel2.children[3].click();
+panel2.children[3].click(); panel2.children[3].click();
 ok(g2.money === 60 && g2.familyPaid === 180, 'double family pay impossible after resync');
 ui2.destroy();
 ok(legacyBtn.style.display === '', 'legacy phone restored on destroy');
@@ -168,7 +168,7 @@ ok(ui3.phone.job.text.includes('مفيش شغلانة'), 'no passenger clears st
 const panel3 = doc3.body.children.find(e => e.id === 'touha-phone');
 doc3.body.children.find(e => e.id === 'touha-phone-btn').click();
 panel3.children[1].children.find(b => b.dataset.app === 'family').click();
-panel3.children[3].click();
+panel3.children[3].click(); panel3.children[3].click();
 ok(g3.money === 320 && g3.familyPaid === 180, 'pay once from corrupt save');
 panel3.children[3].click();
 ok(g3.money === 320, 'second click: no double pay');
@@ -891,3 +891,41 @@ const c24b = chc24({}); ok(!c24b.setCarry('bag').ok && c24b.carry === 'none', 'r
 c24b.setMode('foot'); c24b.setCarry('tray'); c24b.destroy();
 ok(c24b.animator.pose().spread === 0.65, 'r24 destroy snaps grip pose, no frozen fingers');
 console.log(`touha ui tests round24: ${n}/${n} passed`);
+
+// جولة 25: انزلاق أفقي، فهرس ضخم، Infinity فتيس/مزامنة، بطارية فاسدة، id طويل، مدخلات ترمي
+import { setOffer as so25, tickOffer as to25 } from '../src/ui/touha/phone-state.mjs';
+const hw25 = createHeroState(); hw25.x = 0; hw25.z = 0.65;
+for (let i = 0; i < 120; i++) stepHero(hw25, { x: 1, z: 0.3 }, 1 / 60, [{ minX: -10, maxX: 10, minZ: 1, maxZ: 3 }]);
+ok(hw25.x > 1 && hw25.z <= 1 - 0.35 + 1e-6, `r25 slide along horizontal wall x=${hw25.x.toFixed(2)} z=${hw25.z.toFixed(2)}`);
+const t25 = Date.now(); const hb25 = createHeroState();
+stepHero(hb25, { x: 0, z: 1 }, 1 / 60, [{ minX: -1e6, maxX: 1e6, minZ: 5, maxZ: 36 }]);
+ok(Date.now() - t25 < 1000, 'r25 huge thin wall index does not freeze');
+const c25 = chc24({}); c25.gearShift(0.7);
+for (let i = 0; i < 5; i++) c25.step(Infinity, {});
+ok(c25.grip === 'steering', 'r25 gear dt Infinity returns hand to wheel');
+ok(c25.syncPhone({ open: true, dead: false, battery: NaN }) === false && !c25.phoneOpen, 'r25 syncPhone NaN battery = dead, no phone grip');
+ok(c25.syncPhone({ open: true, dead: false, battery: '0' }) === false && !c25.phoneOpen, 'r25 syncPhone string 0 battery = dead');
+const p25 = createPhoneState({ battery: 0.9 });
+ok(so25(p25, { id: 'a'.repeat(64) + '1', fare: 10 }).ok && so25(p25, { id: 'a'.repeat(64) + '2', fare: 99 }).queued === true, 'r25 long offer ids do not collide');
+ok(so25(createPhoneState({ battery: 0.9 }), { expiresIn: 10n }).ok, 'r25 BigInt expiresIn safe');
+ok(so25(createPhoneState({ battery: 0.9 }), { id: Object.create(null) }).ok, 'r25 null-proto id safe');
+const p25b = createPhoneState({}); p25b.offer = 'x'; ok(to25(p25b, 1).ok === false, 'r25 corrupt offer tick safe');
+ok(attachTouhaUi({ game: Object.freeze({ money: 1 }), doc: fakeDoc() }).ok === false, 'r25 frozen game safe API');
+ok(chc24({ hero: Object.freeze({}) }).step(0.1, {}).speed === 0, 'r25 frozen hero safe');
+const doc25 = fakeDoc(); const g25 = { money: 500, familyNeed: 180, familyPaid: 0, battery: 0.21 };
+let toast25 = '', host25 = 0;
+const ui25 = attachTouhaUi({ game: g25, doc: doc25, toast: t => toast25 = t, hostSlot: el => { host25++; el.textContent = 'جيران'; } });
+ui25.offer({ id: 'o25', text: 'مشوار', fare: 50, expiresIn: 5 });
+ui25.sync(Infinity); ui25.sync(Infinity);
+ok(!ui25.phone.offer, 'r25 sync Infinity expires offer at cap');
+g25.battery = 0.19; ui25.sync(0.2);
+ok(toast25.includes('قربت تخلص'), 'r25 low battery warning before death');
+ok(typeof ui25.syncAudio === 'function' && ui25.syncAudio({ stamina: 0.5 }) === false, 'r25 syncAudio contract exists');
+const panel25 = doc25.body.children.find(e => e.id === 'touha-phone');
+doc25.body.children.find(e => e.id === 'touha-phone-btn').click();
+ok(host25 > 0, 'r25 hostSlot renders host content in panel');
+const close25 = panel25.children[0].children.find(b => b.dataset?.close);
+ok(!!close25, 'r25 close button inside panel'); close25.click();
+ok(!ui25.phone.open && panel25.hidden, 'r25 close button closes by touch');
+ui25.destroy();
+console.log(`touha ui tests round25: ${n}/${n} passed`);
