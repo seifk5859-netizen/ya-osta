@@ -91,6 +91,7 @@ import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
 const SEED = 20261230;
@@ -102,7 +103,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CITY = 360;            // حجم المدينة بالمتر
 const BLOCK = 60;            // كل بلوك 60م: شارع + مباني
 const ROAD = 14;             // عرض الشارع
-const colliders = [];        // {minX,maxX,minZ,maxZ}
 
 /* ============ المشهد والإضاءة ============ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -127,7 +127,6 @@ sun.shadow.camera.far = 500; sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a7a5f, 0.9));
 
-/* خامات إجرائية بالكانفس: أسفلت، واجهات، يفط */
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -135,120 +134,40 @@ function canvasTex(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-const asphaltTex = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#33373c'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2600; i++) {
-    g.fillStyle = `rgba(${140 + rnd() * 80},${140 + rnd() * 80},${140 + rnd() * 80},${rnd() * .16})`;
-    g.fillRect(rnd() * w, rnd() * h, 2, 2);
-  }
-  g.fillStyle = 'rgba(0,0,0,.18)';
-  for (let i = 0; i < 14; i++) g.beginPath(), g.ellipse(rnd() * w, rnd() * h, 8 + rnd() * 30, 5 + rnd() * 14, rnd() * 3, 0, 7), g.fill();
-});
-asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
-
-function facadeTex(base, floors, cols, shop) {
-  return canvasTex(256, 512, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,45,30,${rnd() * .12})`; g.fillRect(rnd() * w, rnd() * h, 3, 3); }
-    const fh = h / (floors + 1);
-    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
-      const x = 14 + c * (w - 28) / cols, y = 12 + f * fh, ww = (w - 28) / cols - 14, hh = fh - 22;
-      g.fillStyle = rnd() < .18 ? '#ffd98a' : '#22384a'; g.fillRect(x, y, ww, hh);
-      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x, y, ww, 4);
-      g.fillStyle = '#0006'; g.fillRect(x - 3, y + hh, ww + 6, 5);            // بلكونة
-      if (rnd() < .5) { g.fillStyle = '#e8e8e8'; g.fillRect(x + ww - 16, y + hh + 6, 15, 11); } // تكييف
-      if (rnd() < .35) { // غسيل
-        g.strokeStyle = '#0008'; g.beginPath(); g.moveTo(x, y + hh + 4); g.lineTo(x + ww, y + hh + 4); g.stroke();
-        for (let k = 0; k < 3; k++) { g.fillStyle = pick(['#e57373', '#64b5f6', '#fff176', '#a5d6a7']); g.fillRect(x + 3 + k * ww / 3, y + hh + 4, ww / 3 - 5, 13); }
-      }
-    }
-    if (shop) { // أرضي محلات
-      g.fillStyle = shop.color; g.fillRect(0, h - fh, w, fh);
-      g.fillStyle = '#fff'; g.font = 'bold 34px system-ui'; g.textAlign = 'center';
-      g.fillText(shop.name, w / 2, h - fh + 42);
-      g.fillStyle = '#14202acc'; g.fillRect(18, h - fh + 54, w - 36, fh - 62);
-      g.fillStyle = '#ffe082'; for (let i = 0; i < 5; i++) g.fillRect(30 + i * (w - 60) / 5, h - fh + 62, 26, 30);
-    }
-  });
-}
-const SHOPS = [
-  { name: 'كشري البحر', color: '#b71c1c', kind: 'food' },
-  { name: 'سوبر ماركت النور', color: '#1565c0', kind: 'market' },
-  { name: 'صيدلية الشفا', color: '#2e7d32', kind: 'pharmacy' },
-  { name: 'قهوة الأسطى', color: '#4e342e', kind: 'cafe' },
-  { name: 'ميكانيكي الحاج', color: '#37474f', kind: 'mechanic' },
-  { name: 'كشك السعادة', color: '#6a1b9a', kind: 'kiosk' },
-  { name: 'عصير قصب طازة', color: '#00838f', kind: 'juice' },
-  { name: 'مخبز البلدي', color: '#ef6c00', kind: 'bakery' },
-  { name: 'جزارة الحاج علي', color: '#8e2424', kind: 'butcher' },
-  { name: 'ملابس النور', color: '#ad1457', kind: 'clothes' },
-  { name: 'موبايلات تك', color: '#283593', kind: 'mobile' },
-  { name: 'حلاق الأسطى', color: '#00695c', kind: 'barber' },
-  { name: 'خضري الحتة', color: '#558b2f', kind: 'greengrocer' },
-  { name: 'مغسلة الصفا', color: '#0277bd', kind: 'laundry' },
-  { name: 'سباكة وكهربا', color: '#6d4c41', kind: 'hardware' },
-  { name: 'مكتبة المعرفة', color: '#4527a0', kind: 'stationery' },
-];
-const FACADE_COLORS = ['#d9c3a5', '#c8a87e', '#e6d7bd', '#b98d63', '#d7b48f', '#a9714b', '#e8e0d0', '#cbb59a'];
-const facadeMats = [];
-for (let i = 0; i < SHOPS.length + 2; i++) { // 16 نوع محل + واجهتين سادة
-  const shop = i < SHOPS.length ? SHOPS[i] : null;
-  facadeMats.push(new THREE.MeshStandardMaterial({
-    map: facadeTex(pick(FACADE_COLORS), 4 + Math.floor(rnd() * 5), 3 + Math.floor(rnd() * 3), shop),
-    roughness: .92,
-  }));
-}
-const roofMat = new THREE.MeshStandardMaterial({ color: 0x8d7d68, roughness: 1 });
-
-/* ============ المدينة: أرض، شوارع، مباني، كورنيش وبحر ============ */
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(CITY + 240, CITY + 240),
-  new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 1 }));
-ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true;
-scene.add(ground);
-
-const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: .95 });
-const walkMat = new THREE.MeshStandardMaterial({ color: 0xcbbfa5, roughness: 1 });
+/* ============ المدينة (شريحة ناصر seq249): src/city/city.mjs ============
+   مباني/أحياء/محلات/بنزينة/ميادين/جسور إجرائية بالكامل، buckets مدمجة
+   بدل Mesh لكل مبنى ونخلة. العقود القديمة محفوظة: colliders/shopSpots/GAS. */
+const city = buildCity(THREE, { seed: SEED });
+scene.add(city.group);
+window.__naserCity = city.stats;
+const colliders = city.colliders;
+const shopSpots = city.shopSpots;
+const GAS = city.GAS;
+const lampGlowMat = city.lampGlowMat;
+const sea = city.sea;
+const roadCenters = city.plan.roadCenters;
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
-const shopSpots = [];   // {kind,name,x,z}
 
-/* خطوط الطريق (منتصف + حواف) تُجمع مصفوفات وتُرسم InstancedMesh واحدة بدل 644 Mesh.
-   حتمية من roadCenters، بلا استهلاك rnd. */
-const dashMats = [];
-const dashDummy = new THREE.Object3D();
-const dashFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-function pushRoadLine(x, z, sx, sz) {
-  dashDummy.position.set(x, 0.03, z); dashDummy.quaternion.copy(dashFlat);
-  dashDummy.scale.set(sx, sz, 1); dashDummy.updateMatrix();
-  dashMats.push(dashDummy.matrix.clone());
-}
-function addRoad(x, z, w, d, vertical) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadMat.clone());
-  m.material.map = asphaltTex.clone();
-  m.material.map.needsUpdate = true;
-  m.material.map.repeat.set(w / 18, d / 18);
-  // الأفقي أعلى 2مم لكسر تعادل الارتفاع (z-fighting) في مربعات تداخل التقاطعات
-  m.rotation.x = -Math.PI / 2; m.position.set(x, vertical ? 0.01 : 0.012, z); m.receiveShadow = true;
-  scene.add(m);
-  const len = vertical ? d : w;
-  for (let s = -len / 2 + 4; s < len / 2 - 2; s += 8) {
-    if (roadCenters.some(c => Math.abs(s - c) < 10.5)) continue; // لا شرطات داخل التقاطع/العبور
-    pushRoadLine(vertical ? x : x + s, vertical ? z + s : z, vertical ? .28 : 3.2, vertical ? 3.2 : .28);
-  }
-  // خطا حافة متصلان ±5.85م (داخل الأسفلت المرئي 12م) لكل مقطع بين تقاطعين،
-  // طول 40م ينتهي قبل خطوط العبور فلا يتداخل معها
-  for (let j = 0; j < roadCenters.length - 1; j++) {
-    const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
-    for (const side of [-1, 1]) {
-      if (vertical) pushRoadLine(x + side * 5.85, mid, .18, 40);
-      else pushRoadLine(mid, z + side * 5.85, 40, .18);
+/* خطوط طريق تمارا (8a465c1): منتصف + حواف InstancedMesh واحدة، بلا تقاطعات */
+{
+  const dashMats = [], dummy = new THREE.Object3D();
+  const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const pushLine = (x, z, sx, sz) => {
+    dummy.position.set(x, 0.03, z); dummy.quaternion.copy(flat); dummy.scale.set(sx, sz, 1);
+    dummy.updateMatrix(); dashMats.push(dummy.matrix.clone());
+  };
+  for (const c of roadCenters) for (const vertical of [true, false]) {
+    for (let s = -CITY / 2 + 4; s < CITY / 2 - 2; s += 8) {
+      if (roadCenters.some(rc => Math.abs(s - rc) < 10.5)) continue;
+      pushLine(vertical ? c : s, vertical ? s : c, vertical ? .28 : 3.2, vertical ? 3.2 : .28);
+    }
+    for (let j = 0; j < roadCenters.length - 1; j++) {
+      const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
+      for (const side of [-1, 1])
+        pushLine(vertical ? c + side * 5.85 : mid, vertical ? mid : c + side * 5.85,
+          vertical ? .18 : 40, vertical ? 40 : .18);
     }
   }
-}
-const roadCenters = [];
-for (let i = -CITY / 2; i <= CITY / 2; i += BLOCK) roadCenters.push(i);
-for (const c of roadCenters) { addRoad(c, 0, ROAD, CITY + ROAD, true); addRoad(0, c, CITY + ROAD, ROAD, false); }
-{
   const roadLines = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lineMat, dashMats.length);
   dashMats.forEach((m, i) => roadLines.setMatrixAt(i, m));
   roadLines.instanceMatrix.needsUpdate = true; scene.add(roadLines);
@@ -308,95 +227,6 @@ for (const c of roadCenters) { addRoad(c, 0, ROAD, CITY + ROAD, true); addRoad(0
   window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
-const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
-const acGeo = new THREE.BoxGeometry(.9, .7, .5);
-const acMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: .8 });
-const dishGeo = new THREE.CylinderGeometry(.55, .55, .08, 12);
-const tankGeo = new THREE.CylinderGeometry(.8, .8, 1.4, 10);
-const tankMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .9 });
-
-for (let bx = -CITY / 2 + BLOCK / 2; bx < CITY / 2; bx += BLOCK)
-  for (let bz = -CITY / 2 + BLOCK / 2; bz < CITY / 2; bz += BLOCK) {
-    // رصيف البلوك
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(BLOCK - ROAD + 2, .18, BLOCK - ROAD + 2), walkMat);
-    walk.position.set(bx, .09, bz); walk.receiveShadow = true; scene.add(walk);
-    // 4 مباني في البلوك
-    for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
-      if (rnd() < .08) continue; // أرض فاضية أحيانًا
-      const w = 15 + rnd() * 6, d = 15 + rnd() * 6, h = 14 + rnd() * 30;
-      const mat = pick(facadeMats);
-      const b = new THREE.Mesh(buildingGeo, [mat, mat, roofMat, roofMat, mat, mat]);
-      b.scale.set(w, h, d); b.position.set(bx + ox, h / 2, bz + oz);
-      b.castShadow = true; b.receiveShadow = true; scene.add(b);
-      colliders.push({ minX: bx + ox - w / 2, maxX: bx + ox + w / 2, minZ: bz + oz - d / 2, maxZ: bz + oz + d / 2 });
-      // سطح: خزان مية ودش
-      const tank = new THREE.Mesh(tankGeo, tankMat);
-      tank.position.set(bx + ox + (rnd() - .5) * w * .5, h + .7, bz + oz + (rnd() - .5) * d * .5);
-      scene.add(tank);
-      const dish = new THREE.Mesh(dishGeo, acMat);
-      dish.position.set(bx + ox + (rnd() - .5) * w * .6, h + .5, bz + oz + (rnd() - .5) * d * .6);
-      dish.rotation.set(.7, rnd() * 3, 0); scene.add(dish);
-      const shopIdx = facadeMats.indexOf(mat);
-      if (shopIdx >= 0 && shopIdx < SHOPS.length && rnd() < .5)
-        shopSpots.push({ ...SHOPS[shopIdx], x: bx + ox, z: bz + oz + d / 2 + 9 });
-    }
-  }
-
-/* الكورنيش والبحر شمال المدينة */
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 420),
-  new THREE.MeshStandardMaterial({ color: 0x1478a8, roughness: .25, metalness: .1, transparent: true, opacity: .94 }));
-sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.4, -CITY / 2 - 235); scene.add(sea);
-const corniche = new THREE.Mesh(new THREE.BoxGeometry(CITY + 160, .5, 16), walkMat);
-corniche.position.set(0, .25, -CITY / 2 - 16); corniche.receiveShadow = true; scene.add(corniche);
-
-/* نخل وعواميد نور على الشوارع */
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 1 });
-const frondMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: .9 });
-function palm(x, z) {
-  const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16, .24, 6, 7), trunkMat);
-  trunk.position.y = 3; trunk.castShadow = true; g.add(trunk);
-  for (let i = 0; i < 7; i++) {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(.5, 3.4, 5), frondMat);
-    const a = i / 7 * Math.PI * 2;
-    f.position.set(Math.cos(a) * 1.3, 6.4, Math.sin(a) * 1.3);
-    f.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
-    g.add(f);
-  }
-  g.position.set(x, 0, z); scene.add(g);
-}
-const lampMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: .6, metalness: .5 });
-const lampGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
-function lamp(x, z) {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat);
-  pole.position.set(x, 3.25, z); scene.add(pole);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat);
-  bulb.position.set(x, 6.6, z); scene.add(bulb);
-}
-for (const c of roadCenters) for (let s = -CITY / 2 + 20; s < CITY / 2; s += 40) {
-  if (rnd() < .7) palm(c + ROAD / 2 + 2.2, s + rnd() * 8);
-  if (rnd() < .6) lamp(s + rnd() * 8, c - ROAD / 2 - 1.6);
-}
-for (let x = -CITY / 2; x <= CITY / 2; x += 24) palm(x, -CITY / 2 - 18);
-
-/* بنزينة ثابتة عند تقاطع معروف */
-const GAS = { x: 30, z: 30 };
-{
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(18, .6, 14),
-    new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: .5 }));
-  canopy.position.set(GAS.x + 16, 5.4, GAS.z + 16); canopy.castShadow = true; scene.add(canopy);
-  for (const [ox, oz] of [[-7, -5], [7, -5], [-7, 5], [7, 5]]) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 5.4, 8), lampMat);
-    col.position.set(GAS.x + 16 + ox, 2.7, GAS.z + 16 + oz); scene.add(col);
-  }
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, .4),
-    new THREE.MeshStandardMaterial({ map: canvasTex(512, 160, (g, w, h) => {
-      g.fillStyle = '#c62828'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#fff'; g.font = 'bold 72px system-ui'; g.textAlign = 'center';
-      g.fillText('بنزينة النور ⛽', w / 2, h / 2 + 26);
-    }), roughness: .5 }));
-  sign.position.set(GAS.x + 16, 7.2, GAS.z + 16); scene.add(sign);
-}
 /* ============ العربيات الإجرائية: جسم، كابينة، عجل بيلف، نور ============ */
 function makeCar(color, taxi = false, scale = 1) {
   const g = new THREE.Group();
@@ -756,9 +586,9 @@ let touch = { gas: false, brake: false, left: false, right: false, handbrake: fa
 let lookYaw = 0, lookPitch = 0, lookReturning = false;
 function applyQuality(partial, all) { // جودة إعدادات توحة توصل للرندر فعليًا
   const q = all?.quality ?? partial?.quality;
-  if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; }
-  else if (q === 'high') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); sun.castShadow = true; }
-  else if (q === 'medium') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); sun.castShadow = true; }
+  if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; city.setQuality('low'); }
+  else if (q === 'high') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); sun.castShadow = true; city.setQuality('high'); }
+  else if (q === 'medium') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); sun.castShadow = true; city.setQuality('medium'); }
 }
 slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hideLegacy: true,
   hostSlot: el => { // محتوى الموبايل القديم (شغلانة/بيت/جيران/سكن/طاقة) جوه موبايل توحة، بلا زرّي موبايل
