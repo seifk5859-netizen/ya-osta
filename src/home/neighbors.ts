@@ -90,6 +90,7 @@ export const NEIGHBORS: Record<NeighborId, Neighbor> = {
 export function neighborAt(id: NeighborId, hour: number): NeighborBlock {
   const safeHour = Number.isFinite(hour) ? hour : 12; // ساعة فاسدة من حفظ ما توقعش الجدول
   const h = ((safeHour % 24) + 24) % 24;
+  if (!Object.hasOwn(NEIGHBORS, id)) return { from: 0, to: 24, place: "flat", activity: "" }; // unknown id from an old save: never throws, never encounterable
   const block = NEIGHBORS[id].schedule.find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`neighbor schedule gap: ${id} @ ${h}`);
   return block;
@@ -122,7 +123,8 @@ export const FAVOR_DELTAS: Record<FavorAction, number> = {
 export interface Standing { [id: string]: number }
 export function applyFavor(standing: Standing, id: NeighborId, action: FavorAction): Standing {
   const next = { ...standing };
-  const cur = Number.isFinite(next[id]) ? next[id] : 0;
+  if (!Object.hasOwn(NEIGHBORS, id)) return next; // unknown/inherited id ("constructor") earns nothing
+  const cur = Math.max(-100, Math.min(100, Number.isFinite(next[id]) ? next[id] : 0));
   const delta = Number.isFinite(FAVOR_DELTAS[action]) ? FAVOR_DELTAS[action] : 0; // فعل غير معروف ما يسممش السمعة بـNaN
   next[id] = Math.max(-100, Math.min(100, cur + delta));
   return next;
@@ -154,7 +156,7 @@ function usableStamp(stamps: FavorStamps, id: NeighborId, nowHours: number): num
 }
 /** Hours until this neighbor can gain standing again; 0 = ready now. */
 export function favorCooldownLeft(stamps: FavorStamps, id: NeighborId, nowHours: number): number {
-  if (!NEIGHBORS[id]) return 0;
+  if (!Object.hasOwn(NEIGHBORS, id)) return 0;
   if (typeof nowHours !== "number" || !Number.isFinite(nowHours)) return FAVOR_COOLDOWN_HOURS;
   const s = usableStamp(stamps, id, nowHours);
   if (s === null) return 0;
@@ -166,9 +168,13 @@ export function applyFavorOnce(
 ): FavorOnceResult {
   const noop = (reason: FavorOnceReason, nextAt: number | null = null): FavorOnceResult =>
     ({ standing, stamps, applied: false, delta: 0, nextAt, reason });
-  if (!NEIGHBORS[id] || !Number.isFinite(FAVOR_DELTAS[action]) ||
+  if (!Object.hasOwn(NEIGHBORS, id) || !Object.hasOwn(FAVOR_DELTAS, action) || !Number.isFinite(FAVOR_DELTAS[action]) ||
       typeof nowHours !== "number" || !Number.isFinite(nowHours)) return noop("invalid");
-  const cur = Number.isFinite(standing?.[id]) ? standing[id] : 0;
+  // Normalize corrupt out-of-range standing first, or delta is absurd
+  // (9999 + greet = -9899) and the cooldown stamp burns on a "gain" that
+  // lowered standing. At the real cap this is the limit case, no stamp.
+  const cur = Math.max(-100, Math.min(100,
+    Number.isFinite(standing?.[id]) ? standing[id] : 0));
   const wanted = FAVOR_DELTAS[action];
   const clamped = Math.max(-100, Math.min(100, cur + wanted));
   const delta = clamped - cur;
@@ -192,7 +198,9 @@ export function applyFavorOnce(
 export type NeighborHelp = "borrow_small" | "rooftop_key" | "ride_tip" | "meal_invite" | "complaint";
 /** What a neighbor does for/against the hero at their current standing. */
 export function helpAt(standing: Standing, id: NeighborId): NeighborHelp[] {
-  const s = Number.isFinite(standing?.[id]) ? standing[id] : 0; // standing فاضي من حفظ فاسد = صفر
+  if (!Object.hasOwn(NEIGHBORS, id)) return []; // unknown id gets no help
+  const s = Math.max(-100, Math.min(100,
+    Number.isFinite(standing?.[id]) ? standing[id] : 0)); // standing فاضي من حفظ فاسد = صفر
   if (s <= -30) return ["complaint"];
   const out: NeighborHelp[] = [];
   if (s >= 20) out.push("borrow_small");

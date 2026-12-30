@@ -38,5 +38,7 @@ export function firstFareSeconds(elevatorTripS: number): number {
   const door = 1.0;
   const call = 0.4;
   const walkToStreetS = 8;
-  return door + call + elevatorTripS + walkToStreetS;
+  const trip = Number.isNaN(elevatorTripS) ? Infinity
+    : Math.max(0, elevatorTripS); // unknown/negative trip must not pass the budget
+  return door + call + trip + walkToStreetS;
 }

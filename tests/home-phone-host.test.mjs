@@ -134,8 +134,16 @@ for (const mod of [ts, mjs]) {
   // Day 3, 18:00 -> absolute hour 66. Answered then: blocked, 6 left.
   const stamped = at(3, 18, { neighborRepliedAt: { hagg_mahmoud: 66 } });
   assert.equal(mod.neighborReplyCooldownLeft(stamped, "hagg_mahmoud"), 6);
-  assert.equal(mod.homePhoneView(stamped).canReply, false);
-  assert.equal(mod.homePhoneView(stamped).replyCooldownHours, 6);
+  // The cooled pick no longer blocks free neighbours (was a 6h dead-end:
+  // encounters only advances on a reply). Someone else shows, replyable.
+  assert.equal(mod.homePhoneView(stamped).canReply, true);
+  assert.notEqual(mod.homePhoneView(stamped).neighbor.id, "hagg_mahmoud");
+  // Only when everyone encounterable is cooled does the wait show.
+  const allCooled = at(3, 18, { neighborRepliedAt: {
+    hagg_mahmoud: 66, doaa_nurse: 66, abu_fady: 66, karim_student: 66,
+    umm_karim: 66, ostaz_samy: 66 } });
+  assert.equal(mod.homePhoneView(allCooled).canReply, false);
+  assert.equal(mod.homePhoneView(allCooled).replyCooldownHours, 6);
   // Other neighbours are unaffected; expiry is exact at +6h.
   assert.equal(mod.neighborReplyCooldownLeft(stamped, "doaa_nurse"), 0);
   assert.equal(mod.neighborReplyCooldownLeft(
@@ -165,9 +173,9 @@ for (const mod of [ts, mjs]) {
     { id: "hagg_mahmoud", action: "help", at: 66 }), { hagg_mahmoud: 66 });
   // Key changes while cooling down so refreshHost fires on expiry.
   assert.notEqual(mod.homeHostKey(stamped), mod.homeHostKey(at(3, 18)));
-  // Render: cooling neighbour shows the wait line and NO buttons.
+  // Render: when everyone is cooling, the wait line shows, NO buttons.
   const el = fakeEl();
-  mod.renderHomeHost(el, "family", stamped, () => {});
+  mod.renderHomeHost(el, "family", allCooled, () => {});
   assert.equal(el.children.filter((c) => c.tag === "button").length, 0);
   assert.match(el.children.map((c) => c.textContent).join(" "),
     /سيبه في حاله/);
@@ -222,6 +230,23 @@ for (const bad of [1066, NaN, Infinity]) {
     btns[btns.length - 1].onclick();
   }
   assert.equal(replies, 3, `corrupt stamp ${String(bad)}: guard holds`);
+}
+
+
+// homeHostKey must change across days at the same hour, or a stale panel
+// stamps replies with yesterday's absolute hour and zeroes the cooldown.
+for (const mod of [ts, mjs]) {
+  assert.notEqual(mod.homeHostKey({ day: 1, hour: 18 }),
+    mod.homeHostKey({ day: 2, hour: 18 }));
+  assert.notEqual(mod.homeHostKey({ day: 3, hour: 8 }),
+    mod.homeHostKey({ day: 3, hour: 9 }));
+  // A cooled pick must not block free neighbours: day3 18:00, Hagg
+  // Mahmoud stamped at abs hour 66 (now), others free -> someone replyable.
+  const view = mod.homePhoneView({ day: 3, hour: 18, neighborEncounters: 0,
+    neighborRepliedAt: { hagg_mahmoud: 66 } });
+  assert.ok(view.neighbor, "a neighbour is shown");
+  assert.equal(view.canReply, true, "cooled pick skipped for a free neighbour");
+  assert.notEqual(view.neighbor.id, "hagg_mahmoud");
 }
 
 console.log("home-phone-host: PASS");

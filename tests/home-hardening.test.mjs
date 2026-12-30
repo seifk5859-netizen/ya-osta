@@ -90,4 +90,31 @@ for (const [family, neighbors, dialogue, tag] of [
   for (let i = 0; i < 14; i++) { const q = neighbors.applyFavorOnce(st, sp, "hagg_mahmoud", "fix_fuse", 8); st = q.standing; sp = q.stamps; }
   assert.equal(st.hagg_mahmoud, 10, tag);
 }
+
+// Unknown / inherited ids from an old save: no throw, no favour, no help.
+for (const [family, neighbors, dialogue, tag] of [
+  [familyTs, neighborsTs, dialogueTs, "ts"],
+  [familyMjs, neighborsMjs, dialogueMjs, "mjs"],
+]) {
+  assert.equal(family.whereAt("old_member", 8).place, "street", tag);
+  assert.equal(neighbors.neighborAt("old_neighbor", 8).place, "flat", tag);
+  assert.equal(dialogue.neighborDialogue("constructor", 8, {}), null, tag);
+  assert.equal(dialogue.neighborDialogue("toString", 8, {}), null, tag);
+  const fav = neighbors.applyFavorOnce({}, {}, "constructor", "fix_fuse", 8);
+  assert.equal(fav.applied, false, tag);
+  assert.deepEqual(neighbors.helpAt({ old_neighbor: 65 }, "old_neighbor"), [], tag);
+  assert.deepEqual(neighbors.applyFavor({}, "constructor", "fix_fuse"), {}, tag);
+  // Corrupt out-of-range standing normalizes before delta/stamp.
+  const cap = neighbors.applyFavorOnce({ hagg_mahmoud: 9999 }, {}, "hagg_mahmoud", "greet", 8);
+  assert.equal(cap.applied, false, tag);
+  assert.equal(cap.reason, "limit", tag);
+  assert.deepEqual(cap.stamps, {}, tag);
+  const neg = neighbors.applyFavorOnce({ hagg_mahmoud: -9999 }, {}, "hagg_mahmoud", "noise_late", 8);
+  assert.equal(neg.delta, 0, tag);
+  // reserveToday normalizes the day like duesOn / the phone view.
+  assert.equal(family.reserveToday(Infinity), family.reserveToday(1), tag);
+  assert.equal(family.reserveToday("11"), family.reserveToday(1), tag);
+  assert.equal(family.reserveToday(11.9), family.reserveToday(11), tag);
+}
+
 console.log("home-hardening.test.mjs PASS");

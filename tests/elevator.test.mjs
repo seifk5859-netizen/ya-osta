@@ -253,4 +253,28 @@ function stopsOf(e, seconds = 180) {
   assert.deepEqual(stopsOf(d), [5, 1, 0], "both reversal calls served");
 }
 
+
+// Same-floor press during closing, then obstruction: call must survive
+// until doors actually open (was deleted at reopen, car left without it).
+{
+  const e = new Elevator();
+  e.requestFloor(0);
+  runUntil(e, (x) => x.state === "doors_open");
+  e.requestFloor(3);
+  runUntil(e, (x) => x.state === "doors_closing");
+  e.requestFloor(0); // rider at 0: reopen
+  assert.ok(e.requestedFloors().includes(0), "reopen press keeps the call");
+  assert.ok(e.go("doors_blocked"), "obstruction during reopen");
+  assert.deepEqual(stopsOf(e, 120), [0, 3], "obstructed reopen still serves 0 then 3");
+}
+// Non-numeric floor (missing button value) must not NaN-poison the car.
+{
+  const e = new Elevator();
+  for (const bad of [undefined, "abc", {}, null]) e.requestFloor(bad);
+  assert.deepEqual(e.requestedFloors(), [], "non-numeric calls ignored");
+  e.requestFloor(2);
+  assert.deepEqual(stopsOf(e), [2], "car still works after non-numeric calls");
+  assert.ok(Number.isFinite(e.positionM) && Number.isFinite(e.floor));
+}
+
 console.log("elevator.test.mjs OK");

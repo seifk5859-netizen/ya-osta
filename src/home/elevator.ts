@@ -181,7 +181,7 @@ export class Elevator {
    * out_of_service are ignored.
    */
   requestFloor(floor: number): number {
-    if (Number.isNaN(floor)) return this.targetFloor;
+    if (typeof floor !== "number" || Number.isNaN(floor)) return this.targetFloor; // non-numeric (missing button value) must not NaN-poison the car
     if (this.state === "out_of_service") return this.targetFloor;
     const target = clampFloor(floor);
     const targetM = target * ELEVATOR.floorHeightM;
@@ -230,8 +230,10 @@ export class Elevator {
         break;
       case "doors_closing":
         if (target === this.floor && this.isAligned()) {
-          this.requests.delete(target);
-          this.pendingRequest = this.requests.size > 0;
+          // Keep the call until doors_open actually serves it: deleting
+          // here lost it when the reopen was obstructed (proved: press
+          // during closing + obstruction = car left, call gone).
+          this.pendingRequest = [...this.requests].some((f) => f !== this.floor);
           this.setState("doors_opening"); // reopen for this floor
         } else {
           this.pickTarget(this.floor);
@@ -239,8 +241,10 @@ export class Elevator {
         break;
       case "doors_blocked":
         if (target === this.floor && this.isAligned()) {
-          this.requests.delete(target);
-          this.pendingRequest = this.requests.size > 0;
+          // Keep the call until doors_open actually serves it: deleting
+          // here lost it when the reopen was obstructed (proved: press
+          // during closing + obstruction = car left, call gone).
+          this.pendingRequest = [...this.requests].some((f) => f !== this.floor);
           this.setState("doors_opening");
         } else {
           this.pickTarget(this.floor); // departs once doors manage to close

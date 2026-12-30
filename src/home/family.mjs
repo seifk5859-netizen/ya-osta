@@ -68,6 +68,7 @@ export const SCHEDULES                                    = {
 export function whereAt(member          , hour        )                {
   const safeHour = Number.isFinite(hour) ? hour : 12; // ساعة فاسدة من حفظ ما توقعش الجدول
   const h = ((safeHour % 24) + 24) % 24;
+  if (!Object.hasOwn(SCHEDULES, member)) return { from: 0, to: 24, place: "street", activity: "" }; // unknown member from an old save: never throws
   const block = SCHEDULES[member].find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`schedule gap: ${member} @ ${h}`);
   return block;
@@ -126,5 +127,6 @@ export function duesOn(day        )             {
 }
 /** Cash the player should keep aside today so dues never bounce. */
 export function reserveToday(day        )         {
-  return Math.round(dailyObligations(day).total);
+  const d = typeof day === "number" && Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1; // same day normalization as duesOn/phone view
+  return Math.round(dailyObligations(d).total);
 }

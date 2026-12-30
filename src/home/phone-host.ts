@@ -8,7 +8,7 @@
 //   touha = attachTouhaUi({ ..., hostSlot: createHomeHostSlot(
 //     () => game,
 //     (r) => { game.neighborStanding =
-//                applyFavor(game.neighborStanding, r.id, r.action);
+//                applyFavorOnce(...).standing; // 24h favour cap, see neighbors.ts
 //              game.neighborRepliedAt =
 //                markNeighborReply(game.neighborRepliedAt, r);
 //              game.neighborEncounters++; persist(); },
@@ -168,7 +168,16 @@ export function homePhoneView(state: HomePhoneState | null | undefined): HomePho
   const here = encounterableAt(hour);
   let neighbor: Dialogue | null = null;
   if (here.length) {
-    const pick = here[encounters % here.length];
+    // Rotate from the encounter pick, but skip neighbours inside their
+    // reply cooldown: showing a cooled neighbour with no buttons while
+    // others are free dead-ends the phone for the whole cooldown
+    // (encounters only advances on a reply). All cooled = show the pick.
+    const start = encounters % here.length;
+    let pick = here[start];
+    for (let i = 0; i < here.length; i++) {
+      const cand = here[(start + i) % here.length];
+      if (neighborReplyCooldownLeft(s, cand.id) === 0) { pick = cand; break; }
+    }
     neighbor = neighborDialogue(
       pick.id, hour, standing, Math.floor(hour * 2) + encounters,
     );
@@ -283,7 +292,10 @@ export function homeHostKey(
   // Whole neighbour object, not id+line: place/tier/replies are rendered
   // too, and a place-only change (entrance 18h -> balcony 21h, same line)
   // must still change the key or refreshHost never fires.
-  return JSON.stringify([view.lines, view.neighbor, view.neighborPlaceAr,
+  // Day/hour included: without them the key was identical next day at
+  // the same hour, so a stale panel kept yesterday's buttons and stamped
+  // replies with yesterday's absolute hour, zeroing the cooldown.
+  return JSON.stringify([view.day, view.hour, view.lines, view.neighbor, view.neighborPlaceAr,
     view.neighborStanding, view.canReply, view.replyCooldownHours]);
 }
 
