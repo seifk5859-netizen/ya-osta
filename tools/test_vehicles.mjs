@@ -293,5 +293,43 @@ check("Infinity input equals full input, not zero input",
   Math.abs(infInput.speed - fullInput.speed) < 1e-9 &&
   Math.abs(infInput.x - fullInput.x) < 1e-9);
 
+// Round 8: engine braking is one of the max() braking systems (a light
+// brake must never stop longer than lifting off), it works in reverse,
+// load scales it, corrupt setLoad keeps the load, frame-rate honesty.
+const stopFrom = (speed, input, fuelLiters = 20) => {
+  const car = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+    { speed, fuelLiters });
+  let t = 0;
+  while (car.speed !== 0 && t < 300) { stepVehicle(car, input, 1 / 60); t += 1 / 60; }
+  return { t, dist: car.odometerM };
+};
+check("light brake never stops longer than lifting off",
+  stopFrom(27.8, { brake: 0.05 }).dist <= stopFrom(27.8, {}).dist + 1 &&
+  stopFrom(27.8, { reverse: 0.05 }).dist <= stopFrom(27.8, {}).dist + 1 &&
+  stopFrom(20, { brake: 1 }).dist > 20);
+const reverseCoast = stopFrom(-4.2, {});
+const deadReverseCoast = stopFrom(-4.2, {}, 0);
+check("lifting off reverse engine-brakes; dead engine rolls farther",
+  reverseCoast.dist < 30 && reverseCoast.t < 20 &&
+  deadReverseCoast.dist > reverseCoast.dist * 1.5);
+const loadedCoastCar = setLoad(restoreVehicle(data.classes.taxi_sedan,
+  data.fuel.petrol92, { speed: 27.8, fuelLiters: 20 }), 600);
+for (let t = 0; t < 300 && loadedCoastCar.speed > 0; t += 1 / 60)
+  stepVehicle(loadedCoastCar, {}, 1 / 60);
+check("loaded car coasts farther than empty (engine braking scales)",
+  loadedCoastCar.odometerM > liveCoast.dist);
+v = setLoad(taxi(), 600);
+setLoad(v, NaN); setLoad(v, undefined);
+const keptLoad = v.loadKg;
+setLoad(v, -50);
+check("corrupt setLoad keeps current load, finite value still sets it",
+  keptLoad === 600 && v.loadKg === 0);
+const hz60 = taxi(), hz144 = taxi();
+for (let i = 0; i < 60; i++) stepVehicle(hz60, { throttle: 1, steer: 0.5 }, 1 / 60);
+for (let i = 0; i < 144; i++) stepVehicle(hz144, { throttle: 1, steer: 0.5 }, 1 / 144);
+check("60Hz and 144Hz hosts stay near-identical (not bit-identical)",
+  Math.abs(hz60.x - hz144.x) < 0.01 && Math.abs(hz60.z - hz144.z) < 0.03 &&
+  Math.abs(hz60.speed - hz144.speed) < 0.01);
+
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
