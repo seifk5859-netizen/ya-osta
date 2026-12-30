@@ -685,7 +685,7 @@ const ph16 = createPhoneState({ wallet: 100 });
 setOffer(ph16, { id: 'a16', fare: 50, expiresIn: 5 });
 setOffer(ph16, { id: 'b16', fare: 60, expiresIn: 30 });
 const tick16 = tickOffer(ph16, 3600);
-ok(tick16.expired?.id === 'a16' && tick16.expiredQueued?.id === 'b16' && !ph16.offer, 'queued offer aged out in background, not promoted fresh');
+ok(tick16.expired?.id === 'a16' && !ph16.offer && !ph16.nextOffer, 'background hour: both offers expire in chronological order, none lives'); // جولة18: ترتيب زمني
 console.log(`touha ui tests round16c: ${n}/${n} passed`);
 
 // جولة 17: عيوب مراجعة الشريحة المثبتة
@@ -700,3 +700,19 @@ ok(q17.queued && ph17c.nextOffer.kind === 'delivery', 'offer id collision across
 const { formatMoney: fm17 } = await import('../src/ui/touha/hud.mjs');
 ok(fm17('500') === '500 ج', 'formatMoney parses numeric string');
 console.log(`touha ui tests round17: ${n}/${n} passed`);
+
+// جولة 18: أحداث زمنية بترتيبها + مسكة idempotent + IK صادق
+const run18 = split => { const ph = createPhoneState({}); setOffer(ph, { id: 'A18', expiresIn: 30 }); setOffer(ph, { id: 'B18', expiresIn: 120 });
+  if (split) for (let i = 0; i < 100; i++) tickOffer(ph, 1); else tickOffer(ph, 100); return ph.offer?.id ?? null; };
+ok(run18(false) === 'B18' && run18(true) === 'B18', 'big tick equals split ticks: queued offer survives background');
+const { createGripAnimator: cga18, GRIP_POSES: GP18, solveArmIK: ik18 } = await import('../src/ui/touha/grips.mjs');
+const g18 = cga18('none'); let done18;
+for (let i = 0; i < 120; i++) { g18.setGrip('phone'); done18 = g18.update(1 / 60).done; }
+ok(done18 && Math.abs(g18.pose().thumb - GP18.phone.thumb) < 1e-9, 'setGrip every frame is idempotent, transition completes');
+ok(ik18({ x: 0, y: 0 }, { x: 0, y: 0 }).reached === false, 'IK target at shoulder: reached tells truth');
+const ikBig18 = ik18({ x: 0, y: 0 }, { x: 0.3, y: 0 }, 1, { upper: 1e200, fore: 0.28 });
+ok(Number.isFinite(ikBig18.elbow.x) && Number.isFinite(ikBig18.shoulderAngle), 'IK huge arm length capped, no NaN');
+ok('inbox' in createPhoneState({}), 'inbox initialized at creation');
+const au18 = createAudioEngine({ volume: '0.5' });
+ok(Math.abs(au18.volume - 0.5) < 1e-9, 'string volume parsed, not silence');
+console.log(`touha ui tests round18: ${n}/${n} passed`);

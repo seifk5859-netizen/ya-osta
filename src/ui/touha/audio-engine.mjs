@@ -1,6 +1,6 @@
 // أصوات إجرائية بالكامل بـ WebAudio — صفر ملفات صوت، صفر نماذج خارجية.
 // يبدأ فقط بعد إيماءة مستخدم. سقف أصوات متزامنة حسب الجودة (Low: 12).
-const clamp01 = v => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+const clamp01 = v => { const n = Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0); return Math.min(1, Math.max(0, n)); }; // حجم محفوظ نصي لا يصمت
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
   const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : 12)));
@@ -19,7 +19,7 @@ export function createAudioEngine(opts = {}) {
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; engine = null; hornNode = null; hornCapped = false; if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // لا موتور زومبي ولا صمت خنق من سياق ميت
+      ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; engine = null; hornNode = null; hornCapped = false; hornWant = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; } // إغلاق خارجي: لا hornWant عالق يحجب ولا interval يتيم if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // لا موتور زومبي ولا صمت خنق من سياق ميت
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ
@@ -181,7 +181,7 @@ export function createAudioEngine(opts = {}) {
       const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12 });
       const b = maxVoices >= 2 ? tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12 }) : a;
       if (a || b) { stamp('horn'); hornPulse += 1;
-        if (typeof setTimeout === 'function') setTimeout(() => { hornPulse = Math.max(0, hornPulse - 1); if (hornWant && !hornNode) setHorn(true); }, 500)?.unref?.(); }
+        if (typeof setTimeout === 'function') { const gen = generation; setTimeout(() => { if (gen !== generation) return; hornPulse = Math.max(0, hornPulse - 1); if (hornWant && !hornNode) setHorn(true); }, 500)?.unref?.(); } } // مؤقّت نبضة بجيل: لا تداخل بعد close/reopen
       return a && b;
     },
     // كلاكس مستمر طول الضغط: المضيف ينادي setHorn(input.hornHeld) عند التغير أو كل فريم (idempotent).

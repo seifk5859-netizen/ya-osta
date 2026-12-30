@@ -16,6 +16,7 @@ export function createPhoneState(opts = {}) {
     battery: clamp01(battery), dead: clamp01(battery) <= 0, // صفر لاتش: شحن جزئي لحد ٥٪ لا يفتح
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
+    inbox: {}, // مهيأ من الأول: قراءة phone.inbox.messages قبل أول notify لا تقع
     offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn}
     nextOffer: null, // عرض تالٍ واحد يستنى حسم الحالي، وساعته تبدأ عند الترقية
   };
@@ -136,20 +137,39 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   return state.offer;
 }
 export function tickOffer(state, seconds) {
-  const elapsed = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  // منتظر له سقف انتظار 90ث حقيقية: تبويب في الخلفية ساعة ما يرقّيش عرضًا
-  // قديمًا بمهلة جديدة كأنه لسه واصل.
-  let expiredQueued = null;
-  if (state?.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
-    if (state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } }
-  if (!state?.offer) { const promoted = state ? promoteNextOffer(state) : null; // بعد الشحن المنتظر لا يعلق قديمًا
-    return promoted ? { ok: true, promoted, remaining: promoted.expiresIn, expiredQueued } : { ok: false, reason: 'no_offer', expiredQueued }; }
-  if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0; // مهلة فاسدة تنتهي، لا تعيش للأبد
-  state.offer.expiresIn -= elapsed;
-  if (state.offer.expiresIn <= 0) {
-    const expired = state.offer; state.offer = null; clearOfferNotice(state, expired);
-    return { ok: true, expired, promoted: promoteNextOffer(state), expiredQueued };
+  let elapsed = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
+  let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
+  // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة
+  // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.
+  for (let guard = 0; guard < 4; guard++) {
+    if (!state.offer) {
+      if (state.nextOffer && !batteryDead(state)) {
+        const age = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
+        if (age > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; elapsed = 0; break; }
+        promoted = promoteNextOffer(state); elapsed = 0; break; // ساعته تبدأ الآن
+      }
+      if (state.nextOffer) { // ميتة: عمر الانتظار يمشي وسقفه 90ث
+        state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
+        if (state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
+      }
+      break;
+    }
+    if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0;
+    const wait = Math.min(elapsed, Math.max(0, state.offer.expiresIn));
+    if (state.nextOffer) state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + wait;
+    state.offer.expiresIn -= wait; elapsed -= wait;
+    if (state.offer.expiresIn > 0) break;
+    if (!expired) expired = state.offer; else expiredPromoted = state.offer; // الأول والمرقّى المنتهي بعده، المضيف يعرف الاتنين
+    state.offer = null; clearOfferNotice(state, expired);
+    if (state.nextOffer && state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
+    promoted = promoteNextOffer(state); // الترقية لحظة الانتهاء، لا بعد الباقي
+    if (elapsed <= 0 || !promoted) break;
+    // باقي زمن بعد الانتهاء يطبق على العرض المرقّى في اللفة الجاية
   }
+  if (expired) return { ok: true, expired, expiredPromoted, promoted: promoted ?? state.offer, expiredQueued };
+  if (promoted) return { ok: true, promoted, remaining: promoted.expiresIn, expiredQueued };
+  if (!state.offer) return { ok: false, reason: 'no_offer', expiredQueued };
   return { ok: true, remaining: state.offer.expiresIn, expiredQueued };
 }
 export function respondOffer(state, accept) {

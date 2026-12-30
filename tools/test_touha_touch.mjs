@@ -180,3 +180,10 @@ run13.l.pointerdown({ pointerId: 3, button: 0, preventDefault(){} });
 ok(tc13.heroInput(0).run === true && run13.className.includes('td-on') && emits13 > e13, 'run button lights and emits in foot mode');
 tc13.destroy();
 console.log(`touha touch tests round13: ${n}/${n} passed`);
+
+// جولة 18: توجيه فاسد لا يعدي للفيزياء
+const s18 = createTouchInput(); s18.lastSteer = NaN;
+ok(deriveDriveInput(s18).steer === 0, 'NaN steer sanitized to 0');
+s18.lastSteer = 5;
+ok(deriveDriveInput(s18).steer === 1, 'steer clamped to [-1,1]');
+console.log(`touha touch tests round18: ${n}/${n} passed`);

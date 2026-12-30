@@ -1,7 +1,8 @@
 // محول توصيل آمن لشريحة توحة — سطر واحد عند مختار في التكامل، بلا لمس منطق اللعبة:
 //   import { attachTouhaUi } from './src/ui/touha/wire.mjs';
 //   const touha = attachTouhaUi({ game, toast, persist, refreshHUD }); // hideLegacy=true افتراضيًا
-//   // في الحلقة بحد أقصى 6/ثانية: touha.sync(dt);
+//   // في الحلقة كل فريم: touha.sync(dt) بـdt الإطار الحقيقي (التحديث الداخلي مخنوق ≤6/ثانية،
+//   //   لكن dt لازم يكون زمن الإطار كله وإلا العروض والبطارية تبطأ عشر مرات)
 // لا يستبدل HUD الحالي ولا يخصم فلوس بنفسه إلا عبر sendFamilyNeeds ثم يعكسها على game.
 import { createPhoneState, notify, drainBattery, chargeBattery, batteryDead, setOffer, tickOffer } from './phone-state.mjs';
 import { createAudioEngine } from './audio-engine.mjs';

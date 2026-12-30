@@ -29,13 +29,13 @@ export function blendGrip(from, to, t) {
 // هدف أبعد من مدى الذراع يُقصّ على أقصى امتداد بدل NaN، وهدف عند الكتف
 // نفسه يرجع كوعًا مثنيًا آمنًا. يرجع موضع الكوع واليد وزاويتي المفصلين.
 export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
-  const L1 = Math.max(0.01, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper);
-  const L2 = Math.max(0.01, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore);
+  const L1 = Math.min(2, Math.max(0.01, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper)); // سقف علوي: تربيع 1e200 يفيض NaN
+  const L2 = Math.min(2, Math.max(0.01, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
   const sane = (v, d = 0) => Number.isFinite(v) && Math.abs(v) <= 1e6 ? v : d; // 1e308 كان بيطلع NaN رغم وعد بلا NaN
   const sx = sane(shoulder?.x), sy = sane(shoulder?.y);
   let dx = sane(target?.x, sx) - sx;
   let dy = sane(target?.y, sy) - sy;
-  let dist = Math.hypot(dx, dy);
+  let dist = Math.hypot(dx, dy); const origDist = dist;
   // حدود تشريحية لا هندسية: ثني كوع أقصى 145° وزاوية داخلية قصوى 170°
   // (لا فرط امتداد)، فهدف موبايل قريب من الصدر ما يتنيش الساعد مستحيلًا.
   const dFor = (deg) => Math.sqrt(Math.max(0, L1*L1 + L2*L2 - 2*L1*L2*Math.cos(deg*Math.PI/180)));
@@ -56,7 +56,7 @@ export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
     elbowAngle: Math.atan2(hand.y - elbow.y, hand.x - elbow.x), // مطلقة لاتجاه الساعد
     elbowRelative: Math.atan2(Math.sin(Math.atan2(hand.y - elbow.y, hand.x - elbow.x) - Math.atan2(elbow.y - sy, elbow.x - sx)),
                               Math.cos(Math.atan2(hand.y - elbow.y, hand.x - elbow.x) - Math.atan2(elbow.y - sy, elbow.x - sx))), // نسبية للمفصل: دي اللي تتطبق دورانًا محليًا
-    reached: dist <= maxReach && dist >= minReach,
+    reached: origDist <= maxReach && origDist >= minReach, // هدف عند الكتف: اليد بعيدة عنه فعلًا فلا كذب
     clampedDist: clamped,
   };
 }
@@ -82,6 +82,7 @@ export function createGripAnimator(initial = 'none') {
   return {
     setGrip(name, dur = 0.28) {
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
+      if (name === toName) return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال
       from = current(); // القطع من الظاهر: لا قفزة
       toName = name;
       duration = Number.isFinite(dur) ? Math.min(2, Math.max(0.05, dur)) : 0.28;

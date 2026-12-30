@@ -58,8 +58,9 @@ export function deriveDriveInput(state) {
   if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false };
   const on = k => (state.held[k]?.size ?? 0) > 0;
   const brake = on('brake');
+  const steer = Number.isFinite(state.lastSteer) ? Math.min(1, Math.max(-1, state.lastSteer)) : 0; // حالة مكشوفة للمضيف: NaN لا يعدي للفيزياء
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
-           left: state.lastSteer < 0, right: state.lastSteer > 0, steer: state.lastSteer,
+           left: steer < 0, right: steer > 0, steer,
            hornHeld: (state.edge.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
 export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; return a; }
@@ -67,7 +68,7 @@ export function drainActions(state) { if (!state || !Array.isArray(state.fired))
 export function deriveHeroInput(state, cameraYaw = 0) {
   if (!state?.held) return { x: 0, z: 0, run: false };
   const on = k => (state.held[k]?.size ?? 0) > 0;
-  const lx = state.lastSteer || ((on('right') ? 1 : 0) - (on('left') ? 1 : 0));
+  const lx = (Number.isFinite(state.lastSteer) ? Math.min(1, Math.max(-1, state.lastSteer)) : 0) || ((on('right') ? 1 : 0) - (on('left') ? 1 : 0));
   const lz = on('brake') ? -1 : (on('gas') ? 1 : 0); // فرامل تغلب بنزين زي القيادة
   const yaw = Number.isFinite(cameraYaw) ? cameraYaw : 0;
   const c = Math.cos(yaw), s = Math.sin(yaw); // قدام = اتجاه الكاميرا، لا محور عالم ثابت

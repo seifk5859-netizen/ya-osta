@@ -108,7 +108,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   msg.setAttribute?.('role', 'status');
   const action = doc.createElement('button');
   action.type = 'button'; action.className = 'tp-action';
-  let destroyed = false, sending = false, hornRelease = null;
+  let destroyed = false, sending = false, hornRelease = null, hornDocRelease = null;
   action.addEventListener('click', () => {
     if (destroyed || sending) return;
     if (phone.app === 'family') {
@@ -182,15 +182,17 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
       b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0);
         try { b.setPointerCapture?.(e.pointerId); } catch {}
-        try { const was = audio?.unlock?.(); if (!audio?.setHorn?.(true) && !was)
-          setTimeout(() => { if (hornPointers.size && !destroyed) try { audio?.setHorn?.(true); } catch {} }, 300); } catch {} // أول ضغطة لا تضيع مع سياق معلّق
+        try { audio?.unlock?.(); if (!audio?.setHorn?.(true)) { let tries = 0;
+          const retry = () => { if (!hornPointers.size || destroyed || ++tries > 20) return;
+            try { if (!audio?.setHorn?.(true)) setTimeout(retry, 150); } catch {} };
+          setTimeout(retry, 150); } } catch {} // استئناف بطيء: محاولة دورية طول الضغط، أول ضغطة لا تضيع
         try { if (first) onAction?.(kind); } catch {} }); // أكشن مرة واحدة عند أول صباع
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
         b.addEventListener(t, e => { hornPointers.delete(e.pointerId ?? 0); suppressClickUntil = Date.now() + 700;
           if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }); // سكوت لما آخر صباع يترفع بس
       // شبكة أمان: رفع الصباع بره الزر وفشل الالتقاط لا يعلّق الكلاكس لحد السقف
       const releaseAll = () => { if (hornPointers.size) { hornPointers.clear(); suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} } };
-      doc.addEventListener?.('pointerup', releaseAll); doc.addEventListener?.('pointercancel', releaseAll);
+      if (touchButtons) { doc.addEventListener?.('pointerup', releaseAll); doc.addEventListener?.('pointercancel', releaseAll); hornDocRelease = releaseAll; } // بلا أزرار لمس: لا مستمعين على doc أصلًا
       hornRelease = releaseAll;
     }
     b.addEventListener('click', () => {
@@ -245,8 +247,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     view.textContent = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
       ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
       : viewText();
-    offerRow.hidden = !offerHere; // لا قبول أعمى: أزرار بس مع تفاصيلها
-    banner.hidden = !(phone.offer && !(phone.open && offerHere)); // عدّاد العرض باين دايمًا في حتة واحدة
+    offerRow.hidden = !offerHere || batteryDead(phone); // لا قبول أعمى ولا عرض على موبايل ميت
+    banner.hidden = !(phone.offer && !batteryDead(phone) && !(phone.open && offerHere)); // عدّاد العرض باين دايمًا في حتة واحدة
     volRow.hidden = !(phone.app === 'settings' && audio);
     for (const b of volRow.children ?? []) b.setAttribute?.('aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
@@ -279,6 +281,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (destroyed) return; destroyed = true;
       try { hornRelease?.(); } catch {} // تدمير يسكّت كلاكسنا بس، لا كلاكس تحكم لمس ممسوك على صوت مشترك
       doc.removeEventListener?.('keydown', onKey);
+      if (hornDocRelease) { doc.removeEventListener?.('pointerup', hornDocRelease); doc.removeEventListener?.('pointercancel', hornDocRelease); hornDocRelease = null; } // لا تسريب إغلاق يحتفظ بـaudio/phone
       btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.();
     },
   };
