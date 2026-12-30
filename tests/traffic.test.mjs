@@ -112,4 +112,36 @@ check('طابور على حافة واحدة: السريع ورا البطيء �
   console.log('   فجوة صافية دنيا في الطابور (م):', minGap.toFixed(2));
 });
 
+check('لا فرملة وهمية: عربية في الحارة المعاكسة أو خروج لفة تانية ما تفرملكش', () => {
+  const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0 && graph.nodes[e.to].z === 0);
+  const reverse = graph.edges.find(e => e.from === edge.to && e.to === edge.from);
+  const turnExit = graph.edges.find(e => e.from === edge.to && !e.vertical && e.dir === 1);
+  const straight0 = graph.edges.find(e => e.from === edge.to && e.vertical && e.dir === 1 && e.lane === 0);
+  for (const otherEdge of [reverse, turnExit]) {
+    const v = makeVehicle(edge, { s: 55, speed: 9, cruise: 9 });
+    v.nextEdge = straight0;
+    const other = makeVehicle(otherEdge, { s: 2, speed: 9, cruise: 9 });
+    for (let t = 0; t < 1; t += 1 / 30) stepTraffic(graph, [v, other], 1 / 30, () => 0);
+    assert.ok(v.speed > 8.5, 'سرعة بعد ثانية: ' + v.speed.toFixed(2));
+  }
+  // والقائد على الخروج المختار نفسه لسه بيفرملك قبل اللفة
+  const v = makeVehicle(edge, { s: 55, speed: 9, cruise: 9 });
+  const straight = graph.edges.find(e => e.from === edge.to && e.vertical && e.dir === 1 && e.lane === 0);
+  v.nextEdge = straight; // المسار المختار مسبقًا هو المستقيم
+  const leader = makeVehicle(straight, { s: 1, speed: 0, cruise: 4 });
+  for (let t = 0; t < 1; t += 1 / 30) stepTraffic(graph, [v, leader], 1 / 30, () => 0);
+  assert.ok(v.speed < 6, 'فرملة خلف قائد واقف بعد التقاطع: ' + v.speed.toFixed(2));
+});
+
+check('شبكة غير منتظمة: طول الحافة من التباعد الفعلي، والمراكز المكررة تتلغي', () => {
+  const g2 = buildLaneGraph([-180, -60, 0, 180], 60);
+  assert.deepEqual([...new Set(g2.edges.map(e => e.length))].sort((a, b) => a - b), [60, 120, 180]);
+  assert.equal(buildLaneGraph([0, 0, 60], 60).nodes.length, 4);
+});
+
+check('معاملات IDM فاسدة ترجع تسارعًا منتهيًا لا NaN', () => {
+  for (const bad of [{ aMax: NaN }, { brake: NaN }, { s0: Infinity }, { headway: NaN }])
+    assert.ok(Number.isFinite(idmAcceleration({ speed: 5, cruise: 10, gap: 8, leaderSpeed: 3, ...bad })));
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
