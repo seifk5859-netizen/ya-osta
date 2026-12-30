@@ -749,7 +749,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     { // لوحات الداخلية مدمجة بنفس نمط اليُفط (وجه +z المحلي نحو الشارع)
       const base = new THREE.BoxGeometry(1, 1, 1);
       const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
-      const pos = [], nor = [], uv = [], idx = [];
+      const pos = [], nor = [], uv = [], idx = [], col = []; // تلوين لكل لوح ضد تكرار الخلية
       const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
       const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
       glassPanels.forEach((pn, pi) => {
@@ -757,13 +757,28 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[pn.face]);
         mtx.compose(new THREE.Vector3(pn.x, pn.y, pn.z), q, new THREE.Vector3(pn.w, pn.h, pn.d));
         const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 8;
+        // كسر تكرار نفس خلية النوع بين المحلات: هاش صحيح ثابت من موضع اللوح
+        // بالسنتيمتر (لا عشوائية ولا ترتيب) يختار قلبًا أفقيًا ودرجة حرارة
+        // لون وإضاءة. القصّ مرفوض بالفحص: هامش الخلية الآمن 12px فقط.
+        // كله في نفس الـMesh المدمج: صفر draw calls ومثلثات إضافية.
+        let hh = Math.imul(Math.round(pn.x * 100), 0x9E3779B1) ^
+          Math.imul(Math.round(pn.z * 100), 0x85EBCA6B);
+        hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
+        const hu = hh >>> 0, flip = hu % 2 === 0;
+        const warm = [[1, .95, .88], [.96, .96, .96], [.9, .94, 1], [1, .92, .84]][(hu >>> 3) % 4];
+        const bright = .9 + ((hu >>> 6) % 4) * .033; // .9..~1.0
+        const tint = warm.map(c => .82 + .18 * c * bright); // محصور .82..1.0
         for (let i = 0; i < bp.count; i++) {
           v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
           const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
           nor.push(n.x, n.y, n.z);
-          if (bn.getZ(i) === 1) // وجه الشارع: خلية الداخلية بهامش ضد نزيف الـmips
-            uv.push(u0 + .01 + bu.getX(i) * .48, vTop - .01 - (1 - bu.getY(i)) * .105);
-          else uv.push(u0 + .004, vTop - .004);
+          if (bn.getZ(i) === 1) { // وجه الشارع: خلية الداخلية بهامش ضد نزيف الـmips
+            uv.push(u0 + .01 + (flip ? 1 - bu.getX(i) : bu.getX(i)) * .48,
+              vTop - .01 - (1 - bu.getY(i)) * .105);
+            col.push(tint[0], tint[1], tint[2]);
+          } else { // جوانب اللوح الرفيعة: لون محايد غامق لا حافة مشبعة
+            uv.push(u0 + .004, vTop - .004); col.push(.45, .42, .4);
+          }
         }
         for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + pi * bp.count);
       });
@@ -771,8 +786,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.setIndex(idx);
-      const glassMat = std({ map: interiorAtlas, roughness: .35, metalness: .1,
+      const glassMat = std({ map: interiorAtlas, roughness: .35, metalness: .1, vertexColors: true,
         emissive: 0xffffff, emissiveMap: interiorAtlas, emissiveIntensity: .32 });
       const glassMesh = add(new THREE.Mesh(geo, glassMat), glassPanels.length * 12);
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
