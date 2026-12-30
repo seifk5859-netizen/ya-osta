@@ -1,1 +1,554 @@
-{"apartment":{"ceilingHeightM":2.8,"colliders":"AABB for walls and large furniture only; proxy AABBs for interaction raycast","interactables":[{"durationS":1.0,"effect":"leave_home","grip":"Power","hand":"right","id":"apt_door_handle","room":"hall"},{"durationS":0.6,"effect":"show_daily_tasks","grip":"Pinch","hand":"right","id":"fridge_note","room":"kitchen"},{"durationS":2.0,"effect":"sleep_energy","grip":"Push","hand":"both","id":"bed","room":"bedroom_main"},{"durationS":20.0,"effect":"family_meal_hunger_stress","grip":"Hook","hand":"both","id":"tablia","room":"living"},{"durationS":15.0,"effect":"stress_down","grip":"Pinch","hand":"right","id":"balcony_tea","room":"balcony"},{"durationS":1.2,"effect":"cook","grip":"Press","hand":"right","id":"stove","room":"kitchen"},{"durationS":0.8,"effect":"wash_energy","grip":"Power","hand":"right","id":"tap","room":"bathroom"},{"durationS":0.3,"effect":"toggle_light","grip":"Press","hand":"right","id":"light_switch","room":"hall"},{"durationS":0.5,"effect":"take_car_keys","grip":"Pinch","hand":"right","id":"keys_hook","room":"hall"},{"durationS":0.5,"effect":"charge_phone","grip":"Pinch","hand":"right","id":"phone_charger","room":"living"}],"rooms":[{"doors":[{"to":"hall","widthM":0.9}],"id":"living","nameAr":"صالة","sizeM":[4.2,3.6],"windows":1},{"doors":[{"to":"entrance","widthM":1.0}],"id":"hall","nameAr":"طرقة","sizeM":[3.0,1.2],"windows":0},{"doors":[{"to":"hall","widthM":0.85}],"id":"bedroom_main","nameAr":"أوضة نوم","sizeM":[3.6,3.2],"windows":1},{"doors":[{"to":"hall","widthM":0.85}],"id":"bedroom_kids","nameAr":"أوضة العيال","sizeM":[3.2,2.8],"windows":1},{"doors":[{"to":"hall","widthM":0.85}],"id":"kitchen","nameAr":"مطبخ","sizeM":[2.6,2.2],"windows":1},{"doors":[{"to":"hall","widthM":0.8}],"id":"bathroom","nameAr":"حمام","sizeM":[2.0,1.6],"windows":1},{"doors":[{"to":"living","widthM":0.9}],"id":"balcony","nameAr":"بلكونة","sizeM":[3.4,1.2],"windows":0}],"upgrades":[{"effect":"bulk_food_discount","id":"bigger_fridge"},{"effect":"faster_energy","id":"water_heater"},{"effect":"deeper_sleep","id":"bedroom_ac"}]},"budgets":{"firstFareSecondsMax":60,"globalLowRefai":{"drawCallsMax":80,"firstLoadCapMB":15,"firstLoadTargetMB":12,"visibleTrianglesMax":200000},"interiorShare":{"drawCallsHardCap":90,"drawCallsTarget":70,"dynamicLightsMax":3,"pixelRatioStart":1.0,"textureMBMax":48,"visibleTrianglesMax":120000}},"building":{"bawab":{"monthlyFeeEGP":150,"satisfactionMemory":true,"services":["parking_hold","news","basket_rope","errands"],"tipRangeEGP":[10,50]},"elevatorShaftM":[1.6,1.6],"entranceOnSidewalk":true,"floorHeightM":3.0,"floors":6,"stairsAlwaysAvailable":true},"economyRelative":{"avgFare":55,"currency":"EGP","dailyObligations":[{"amount":180,"id":"food"},{"amount":120,"id":"rent_accrual","monthly":3600},{"amount":25,"id":"utilities"},{"amount":40,"id":"school_accrual"},{"amount":30,"id":"medicine_accrual"},{"amount":100,"id":"gameya"}],"days":[{"id":"good","trips":16},{"id":"normal","trips":12},{"id":"bad","trips":8}],"note":"Relative starting numbers to bind with Samah economy; end-of-day pay-or-defer choice is the tension.","shiftCosts":150,"shopCreditCap":500,"startingCash":300},"elevator":{"accelMps2":0.6,"acceptance":{"ridesWithoutGlitch":20,"tests":["button_spam","power_cut","tab_return","fps_drop"]},"cabinM":[1.3,1.3],"doorTimeS":1.2,"dwellOpenS":3.0,"hardRules":["no motion before both doors locked","no opening unless level within tolerance"],"levelToleranceM":0.02,"riderMotion":"platformDelta per fixed physics step, never parenting","speedMps":0.8,"states":["IdleClosed","Opening","OpenDwell","Closing","Locked","Accelerating","Cruising","Decelerating","Leveling","Obstructed","EmergencyStop","OutOfService"],"transitions":[["IdleClosed","Opening"],["Opening","OpenDwell"],["OpenDwell","Closing"],["Closing","Locked"],["Closing","Obstructed"],["Obstructed","Opening"],["Locked","Accelerating"],["Accelerating","Cruising"],["Cruising","Decelerating"],["Decelerating","Leveling"],["Leveling","Opening"],["Accelerating","EmergencyStop"],["Cruising","EmergencyStop"],["Decelerating","EmergencyStop"],["EmergencyStop","Leveling"],["IdleClosed","OutOfService"],["OutOfService","IdleClosed"]]},"heroNeeds":[{"affects":"driving_reaction","id":"energy","restoredBy":["sleep","coffee","wash"]},{"affects":"tips_and_patience","id":"hunger","restoredBy":["family_meal","koshari","sandwich"]},{"affects":"bargaining","id":"stress","restoredBy":["balcony_tea","family_time"]}],"integration":{"mokhtar_characters":"family/bawab/neighbor lines from schedules, shared grips","nasser_city":"entrance on sidewalk, shaft 1.6x1.6, floor height 3.0, balcony facade matches apartment openings","refai_performance":"gate before merge, interior inside global Low cap","samah_economy":"food/medicine prices, shop credit, gameya","tamara_roads":"hero drop point at entrance and car parking, no trapping","tamer_vehicles":"car door and steering grip handoff as data point","touha_ui_sound":"fridge note, phone hub, elevator/door/key sounds"},"meta":{"note":"Starting numbers for playtest, not measurements. No FPS claim before a named mid Android device.","owner":"شهد","slice":"home-elevator-interactions","units":"meters, seconds, EGP","version":"0.1-spec"},"npcSchedules":[{"id":"bawab","slots":[{"action":"watch_and_news","from":"06:00","place":"entrance","to":"23:00"}]},{"id":"wife","slots":[{"action":"breakfast_and_tasks","from":"06:30","place":"kitchen","to":"08:00"},{"action":"family_evening","from":"18:00","place":"living","to":"22:00"}]},{"id":"kids","slots":[{"action":"school_rush","from":"07:00","place":"hall","to":"07:45"},{"action":"play","from":"15:00","place":"stairs","to":"17:00"},{"action":"homework","from":"19:00","place":"bedroom_kids","to":"20:30"}]},{"id":"balcony_neighbor","slots":[{"action":"morning_chat","from":"08:00","place":"balcony","to":"10:00"}]},{"id":"elevator_neighbor","slots":[{"action":"one_line_by_event","from":"07:30","place":"elevator","to":"09:00"}]}]}
+{
+ "apartment": {
+  "ceilingHeightM": 2.8,
+  "colliders": "AABB for walls and large furniture only; proxy AABBs for interaction raycast",
+  "interactables": [
+   {
+    "durationS": 1.0,
+    "effect": "leave_home",
+    "grip": "Power",
+    "hand": "right",
+    "id": "apt_door_handle",
+    "room": "hall"
+   },
+   {
+    "durationS": 0.6,
+    "effect": "show_daily_tasks",
+    "grip": "Pinch",
+    "hand": "right",
+    "id": "fridge_note",
+    "room": "kitchen"
+   },
+   {
+    "durationS": 2.0,
+    "effect": "sleep_energy",
+    "grip": "Push",
+    "hand": "both",
+    "id": "bed",
+    "room": "bedroom_main"
+   },
+   {
+    "durationS": 20.0,
+    "effect": "family_meal_hunger_stress",
+    "grip": "Hook",
+    "hand": "both",
+    "id": "tablia",
+    "room": "living"
+   },
+   {
+    "durationS": 15.0,
+    "effect": "stress_down",
+    "grip": "Pinch",
+    "hand": "right",
+    "id": "balcony_tea",
+    "room": "balcony"
+   },
+   {
+    "durationS": 1.2,
+    "effect": "cook",
+    "grip": "Press",
+    "hand": "right",
+    "id": "stove",
+    "room": "kitchen"
+   },
+   {
+    "durationS": 0.8,
+    "effect": "wash_energy",
+    "grip": "Power",
+    "hand": "right",
+    "id": "tap",
+    "room": "bathroom"
+   },
+   {
+    "durationS": 0.3,
+    "effect": "toggle_light",
+    "grip": "Press",
+    "hand": "right",
+    "id": "light_switch",
+    "room": "hall"
+   },
+   {
+    "durationS": 0.5,
+    "effect": "take_car_keys",
+    "grip": "Pinch",
+    "hand": "right",
+    "id": "keys_hook",
+    "room": "hall"
+   },
+   {
+    "durationS": 0.5,
+    "effect": "charge_phone",
+    "grip": "Pinch",
+    "hand": "right",
+    "id": "phone_charger",
+    "room": "living"
+   },
+   {
+    "durationS": 0.4,
+    "effect": "call_elevator",
+    "grip": "Press",
+    "hand": "right",
+    "id": "elevator_call",
+    "room": "landing"
+   }
+  ],
+  "rooms": [
+   {
+    "doors": [
+     {
+      "to": "hall",
+      "widthM": 0.9
+     }
+    ],
+    "id": "living",
+    "nameAr": "صالة",
+    "sizeM": [
+     4.2,
+     3.6
+    ],
+    "windows": 1
+   },
+   {
+    "doors": [
+     {
+      "to": "entrance",
+      "widthM": 1.0
+     }
+    ],
+    "id": "hall",
+    "nameAr": "طرقة",
+    "sizeM": [
+     3.0,
+     1.2
+    ],
+    "windows": 0
+   },
+   {
+    "doors": [
+     {
+      "to": "hall",
+      "widthM": 0.85
+     }
+    ],
+    "id": "bedroom_main",
+    "nameAr": "أوضة نوم",
+    "sizeM": [
+     3.6,
+     3.2
+    ],
+    "windows": 1
+   },
+   {
+    "doors": [
+     {
+      "to": "hall",
+      "widthM": 0.85
+     }
+    ],
+    "id": "bedroom_kids",
+    "nameAr": "أوضة العيال",
+    "sizeM": [
+     3.2,
+     2.8
+    ],
+    "windows": 1
+   },
+   {
+    "doors": [
+     {
+      "to": "hall",
+      "widthM": 0.85
+     }
+    ],
+    "id": "kitchen",
+    "nameAr": "مطبخ",
+    "sizeM": [
+     2.6,
+     2.2
+    ],
+    "windows": 1
+   },
+   {
+    "doors": [
+     {
+      "to": "hall",
+      "widthM": 0.8
+     }
+    ],
+    "id": "bathroom",
+    "nameAr": "حمام",
+    "sizeM": [
+     2.0,
+     1.6
+    ],
+    "windows": 1
+   },
+   {
+    "doors": [
+     {
+      "to": "living",
+      "widthM": 0.9
+     }
+    ],
+    "id": "balcony",
+    "nameAr": "بلكونة",
+    "sizeM": [
+     3.4,
+     1.2
+    ],
+    "windows": 0
+   }
+  ],
+  "upgrades": [
+   {
+    "effect": "bulk_food_discount",
+    "id": "bigger_fridge"
+   },
+   {
+    "effect": "faster_energy",
+    "id": "water_heater"
+   },
+   {
+    "effect": "deeper_sleep",
+    "id": "bedroom_ac"
+   }
+  ]
+ },
+ "budgets": {
+  "firstFareSecondsMax": 60,
+  "globalLowRefai": {
+   "drawCallsMax": 80,
+   "firstLoadCapMB": 15,
+   "firstLoadTargetMB": 12,
+   "visibleTrianglesMax": 200000
+  },
+  "interiorShare": {
+   "drawCallsHardCap": 90,
+   "drawCallsTarget": 70,
+   "dynamicLightsMax": 3,
+   "pixelRatioStart": 1.0,
+   "textureMBMax": 48,
+   "visibleTrianglesMax": 120000
+  }
+ },
+ "building": {
+  "bawab": {
+   "monthlyFeeEGP": 150,
+   "satisfactionMemory": true,
+   "services": [
+    "parking_hold",
+    "news",
+    "basket_rope",
+    "errands"
+   ],
+   "tipRangeEGP": [
+    10,
+    50
+   ]
+  },
+  "elevatorShaftM": [
+   1.6,
+   1.6
+  ],
+  "entranceOnSidewalk": true,
+  "floorHeightM": 3.0,
+  "floors": 6,
+  "stairsAlwaysAvailable": true
+ },
+ "economyRelative": {
+  "currency": "EGP",
+  "dailyObligationsAccrual": [
+   {
+    "amountPerDay": 171.4,
+    "id": "rent",
+    "weekly": 1200
+   },
+   {
+    "amountPerDay": 128.6,
+    "fromDay": 11,
+    "id": "installment",
+    "weekly": 900
+   },
+   {
+    "amountPerDay": 135,
+    "id": "food_mid",
+    "range": [
+     90,
+     180
+    ]
+   },
+   {
+    "amountPerDay": 50,
+    "chancePerDay": 0.2,
+    "id": "family_expected",
+    "range": [
+     100,
+     400
+    ]
+   }
+  ],
+  "deliveryPayRange": [
+   45,
+   100
+  ],
+  "familyRequestChancePerDay": 0.2,
+  "familyRequestRange": [
+   100,
+   400
+  ],
+  "foodDailyRange": [
+   90,
+   180
+  ],
+  "installmentFirstDueDay": 11,
+  "installmentWeekly": 900,
+  "note": "Aligned 2026-12-30: home obligations derive from Samah constants only (src/home/economy.ts). Sim net/day already subtracts rent/installment/food/family - do not double-charge. School/medicine/gameya/utilities flavor accruals removed until Samah adds them to the sim.",
+  "obligationsTotalPerDay": {
+   "fromDay11": 485.0,
+   "graceWeek": 356.4
+  },
+  "rentWeekly": 1200,
+  "shopCreditCap": 500,
+  "simReference": {
+   "bankruptcyPct": 3.1,
+   "casualNetP50": 8,
+   "netPerDay": {
+    "p10": 225,
+    "p50": 292,
+    "p90": 340
+   },
+   "scenario": "regular_8_jobs_fuel92_tuned"
+  },
+  "source": "Samah tuned package, docs/economy-balance.md (Monte Carlo seed 1900, re-run)",
+  "startingCash": 150,
+  "startingFloat": 240
+ },
+ "elevator": {
+  "accelMps2": 0.6,
+  "acceptance": {
+   "ridesWithoutGlitch": 20,
+   "tests": [
+    "button_spam",
+    "power_cut",
+    "tab_return",
+    "fps_drop"
+   ]
+  },
+  "cabinM": [
+   1.3,
+   1.3
+  ],
+  "doorTimeS": 1.2,
+  "dwellOpenS": 3.0,
+  "hardRules": [
+   "no motion before both doors locked",
+   "no opening unless level within tolerance"
+  ],
+  "levelToleranceM": 0.02,
+  "riderMotion": "platformDelta per fixed physics step, never parenting",
+  "speedMps": 0.8,
+  "states": [
+   "IdleClosed",
+   "Opening",
+   "OpenDwell",
+   "Closing",
+   "Locked",
+   "Accelerating",
+   "Cruising",
+   "Decelerating",
+   "Leveling",
+   "Obstructed",
+   "EmergencyStop",
+   "OutOfService"
+  ],
+  "transitions": [
+   [
+    "IdleClosed",
+    "Opening"
+   ],
+   [
+    "Opening",
+    "OpenDwell"
+   ],
+   [
+    "OpenDwell",
+    "Closing"
+   ],
+   [
+    "Closing",
+    "Locked"
+   ],
+   [
+    "Closing",
+    "Obstructed"
+   ],
+   [
+    "Obstructed",
+    "Opening"
+   ],
+   [
+    "Locked",
+    "Accelerating"
+   ],
+   [
+    "Accelerating",
+    "Cruising"
+   ],
+   [
+    "Cruising",
+    "Decelerating"
+   ],
+   [
+    "Decelerating",
+    "Leveling"
+   ],
+   [
+    "Leveling",
+    "Opening"
+   ],
+   [
+    "Accelerating",
+    "EmergencyStop"
+   ],
+   [
+    "Cruising",
+    "EmergencyStop"
+   ],
+   [
+    "Decelerating",
+    "EmergencyStop"
+   ],
+   [
+    "EmergencyStop",
+    "Leveling"
+   ],
+   [
+    "IdleClosed",
+    "OutOfService"
+   ],
+   [
+    "OutOfService",
+    "IdleClosed"
+   ]
+  ]
+ },
+ "heroNeeds": [
+  {
+   "affects": "driving_reaction",
+   "id": "energy",
+   "restoredBy": [
+    "sleep",
+    "coffee",
+    "wash"
+   ]
+  },
+  {
+   "affects": "tips_and_patience",
+   "id": "hunger",
+   "restoredBy": [
+    "family_meal",
+    "koshari",
+    "sandwich"
+   ]
+  },
+  {
+   "affects": "bargaining",
+   "id": "stress",
+   "restoredBy": [
+    "balcony_tea",
+    "family_time"
+   ]
+  }
+ ],
+ "integration": {
+  "mokhtar_characters": "family/bawab/neighbor lines from schedules, shared grips",
+  "nasser_city": "entrance on sidewalk, shaft 1.6x1.6, floor height 3.0, balcony facade matches apartment openings",
+  "refai_performance": "gate before merge, interior inside global Low cap",
+  "samah_economy": "food/medicine prices, shop credit, gameya",
+  "tamara_roads": "hero drop point at entrance and car parking, no trapping",
+  "tamer_vehicles": "car door and steering grip handoff as data point",
+  "touha_ui_sound": "fridge note, phone hub, elevator/door/key sounds"
+ },
+ "meta": {
+  "note": "Starting numbers for playtest, not measurements. No FPS claim before a named mid Android device.",
+  "owner": "شهد",
+  "slice": "home-elevator-interactions",
+  "units": "meters, seconds, EGP",
+  "version": "0.2-economy-aligned"
+ },
+ "npcSchedules": [
+  {
+   "id": "bawab",
+   "slots": [
+    {
+     "action": "watch_and_news",
+     "from": "06:00",
+     "place": "entrance",
+     "to": "23:00"
+    }
+   ]
+  },
+  {
+   "id": "wife",
+   "slots": [
+    {
+     "action": "breakfast_and_tasks",
+     "from": "06:30",
+     "place": "kitchen",
+     "to": "08:00"
+    },
+    {
+     "action": "family_evening",
+     "from": "18:00",
+     "place": "living",
+     "to": "22:00"
+    }
+   ]
+  },
+  {
+   "id": "kids",
+   "slots": [
+    {
+     "action": "school_rush",
+     "from": "07:00",
+     "place": "hall",
+     "to": "07:45"
+    },
+    {
+     "action": "play",
+     "from": "15:00",
+     "place": "stairs",
+     "to": "17:00"
+    },
+    {
+     "action": "homework",
+     "from": "19:00",
+     "place": "bedroom_kids",
+     "to": "20:30"
+    }
+   ]
+  },
+  {
+   "id": "balcony_neighbor",
+   "slots": [
+    {
+     "action": "morning_chat",
+     "from": "08:00",
+     "place": "balcony",
+     "to": "10:00"
+    }
+   ]
+  },
+  {
+   "id": "elevator_neighbor",
+   "slots": [
+    {
+     "action": "one_line_by_event",
+     "from": "07:30",
+     "place": "elevator",
+     "to": "09:00"
+    }
+   ]
+  }
+ ]
+}
