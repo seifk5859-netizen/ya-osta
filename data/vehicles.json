@@ -1,1 +1,149 @@
-{"_note":"Parametric procedural vehicles, no external models. Starter numbers, to be tuned by playtest and Rafaii performance gate.","budget_low":{"player_car_draw_calls_max":12,"traffic":"instanced_archetypes"},"classes":{"bus":{"body":{"height_m":3.1,"length_m":11.0,"type":"bus","wheelbase_m":5.9,"width_m":2.55},"grips":["steering_wheel","gear_lever","door_lever","ticket_machine"],"job":"bus","physics":{"brake_mps2":5.0,"grip":0.7,"mass_kg":9000,"power_hp":220,"top_speed_kmh":100}},"delivery_motorbike":{"body":{"height_m":1.3,"length_m":2.0,"type":"motorbike_box","wheelbase_m":1.35,"width_m":0.7},"grips":["handlebar","delivery_box","phone"],"job":"delivery","physics":{"brake_mps2":6.0,"grip":0.7,"mass_kg":180,"power_hp":15,"top_speed_kmh":100}},"microbus":{"body":{"height_m":2.3,"length_m":5.4,"type":"van","wheelbase_m":3.4,"width_m":2.0},"grips":["steering_wheel","gear_lever","handbrake","sliding_door","fare_tray"],"job":"microbus","physics":{"brake_mps2":6.0,"grip":0.75,"mass_kg":2100,"power_hp":130,"top_speed_kmh":130}},"taxi_sedan":{"body":{"height_m":1.45,"length_m":4.6,"type":"sedan","wheelbase_m":2.7,"width_m":1.8},"grips":["steering_wheel","gear_lever","handbrake","door","fuel_cap","phone"],"job":"taxi","physics":{"brake_mps2":7.5,"grip":0.85,"mass_kg":1250,"power_hp":110,"top_speed_kmh":160}},"truck":{"body":{"height_m":3.4,"length_m":8.5,"type":"truck","wheelbase_m":4.8,"width_m":2.5},"grips":["steering_wheel","gear_lever","handbrake","cargo_doors","fuel_cap"],"job":"truck","physics":{"brake_mps2":4.5,"grip":0.65,"mass_kg":12000,"power_hp":300,"top_speed_kmh":110}}},"fuel":{"gas":{"engine_wear":1.15,"power_factor":0.9,"price_factor":0.55},"petrol80":{"engine_wear":1.3,"power_factor":0.92,"price_factor":0.85},"petrol92":{"engine_wear":1.0,"power_factor":1.0,"price_factor":1.0}}}
+{
+  "_note": "Parametric procedural vehicles, no external models. Starter numbers, to be tuned by playtest and Rafaii performance gate.",
+  "budget_low": {
+    "player_car_draw_calls_max": 12,
+    "traffic": "instanced_archetypes"
+  },
+  "classes": {
+    "bus": {
+      "body": {
+        "height_m": 3.1,
+        "length_m": 11.0,
+        "type": "bus",
+        "wheelbase_m": 5.9,
+        "width_m": 2.55
+      },
+      "grips": [
+        "steering_wheel",
+        "gear_lever",
+        "door_lever",
+        "ticket_machine"
+      ],
+      "job": "bus",
+      "physics": {
+        "brake_mps2": 5.0,
+        "grip": 0.7,
+        "mass_kg": 9000,
+        "power_hp": 220,
+        "tank_liters": 200,
+        "top_speed_kmh": 100
+      }
+    },
+    "delivery_motorbike": {
+      "body": {
+        "height_m": 1.3,
+        "length_m": 2.0,
+        "type": "motorbike_box",
+        "wheelbase_m": 1.35,
+        "width_m": 0.7
+      },
+      "grips": [
+        "handlebar",
+        "delivery_box",
+        "phone"
+      ],
+      "job": "delivery",
+      "physics": {
+        "brake_mps2": 6.0,
+        "grip": 0.7,
+        "mass_kg": 180,
+        "power_hp": 15,
+        "tank_liters": 12,
+        "top_speed_kmh": 100
+      }
+    },
+    "microbus": {
+      "body": {
+        "height_m": 2.3,
+        "length_m": 5.4,
+        "type": "van",
+        "wheelbase_m": 3.4,
+        "width_m": 2.0
+      },
+      "grips": [
+        "steering_wheel",
+        "gear_lever",
+        "handbrake",
+        "sliding_door",
+        "fare_tray"
+      ],
+      "job": "microbus",
+      "physics": {
+        "brake_mps2": 6.0,
+        "grip": 0.75,
+        "mass_kg": 2100,
+        "power_hp": 130,
+        "tank_liters": 70,
+        "top_speed_kmh": 130
+      }
+    },
+    "taxi_sedan": {
+      "body": {
+        "height_m": 1.45,
+        "length_m": 4.6,
+        "type": "sedan",
+        "wheelbase_m": 2.7,
+        "width_m": 1.8
+      },
+      "grips": [
+        "steering_wheel",
+        "gear_lever",
+        "handbrake",
+        "door",
+        "fuel_cap",
+        "phone"
+      ],
+      "job": "taxi",
+      "physics": {
+        "brake_mps2": 7.5,
+        "grip": 0.85,
+        "mass_kg": 1250,
+        "power_hp": 110,
+        "tank_liters": 45,
+        "top_speed_kmh": 160
+      }
+    },
+    "truck": {
+      "body": {
+        "height_m": 3.4,
+        "length_m": 8.5,
+        "type": "truck",
+        "wheelbase_m": 4.8,
+        "width_m": 2.5
+      },
+      "grips": [
+        "steering_wheel",
+        "gear_lever",
+        "handbrake",
+        "cargo_doors",
+        "fuel_cap"
+      ],
+      "job": "truck",
+      "physics": {
+        "brake_mps2": 4.5,
+        "grip": 0.65,
+        "mass_kg": 12000,
+        "power_hp": 300,
+        "tank_liters": 200,
+        "top_speed_kmh": 110
+      }
+    }
+  },
+  "fuel": {
+    "gas": {
+      "engine_wear": 1.15,
+      "power_factor": 0.9,
+      "price_factor": 0.55
+    },
+    "petrol80": {
+      "engine_wear": 1.3,
+      "power_factor": 0.92,
+      "price_factor": 0.85
+    },
+    "petrol92": {
+      "engine_wear": 1.0,
+      "power_factor": 1.0,
+      "price_factor": 1.0
+    }
+  }
+}
