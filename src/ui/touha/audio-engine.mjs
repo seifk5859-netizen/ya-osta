@@ -212,10 +212,10 @@ export function createAudioEngine(opts = {}) {
         src.start(); lfo.start(); ambience = made; active += 1; // لا زومبي: الحفظ بعد نجاح البدء بس
       }
       if (ambience.applied !== undefined && Math.abs(lv - ambience.applied) < 0.01) return true; // نداء كل فريم بنفس المستوى: لا 3 أحداث أتمتة/فريم
-      ambience.applied = lv;
       ambience.g.gain.setTargetAtTime(0.012 + lv * 0.045, ctx.currentTime, 0.6);
       ambience.f.frequency.setTargetAtTime(280 + lv * 420, ctx.currentTime, 0.6);
       ambience.depth.gain.setTargetAtTime(0.004 + lv * 0.01, ctx.currentTime, 0.6);
+      ambience.applied = lv; // ختم بعد نجاح الأتمتة: رمية لا تضيّع تغيير المستوى للأبد
       return true;
     } catch {
       if (made && ambience === made) { ambience = null; active = Math.max(0, active - 1); }
@@ -268,9 +268,9 @@ export function createAudioEngine(opts = {}) {
     setMaxVoices(v) { const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Math.floor(Number(v)) : NaN; if (!Number.isFinite(n)) return maxVoices; maxVoices = Math.min(32, Math.max(1, n)); if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); return maxVoices; }, // جودة تغيّر سقف الأصوات فعلًا
     // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
-    setMuted(v) { muted = v === true || v === 'true'; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (muted) { stopHornInner(); stopTransients(); } else { if (ambienceLevel > 0.01 && level > 0) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // سقف 10ث لاتش: كتم وفك لا يهزموه والصوبع ما اترفعش، وكتم طويل لا يفعّل السقف فيقتل كلاكس ممسوك بعد فكه
+    setMuted(v) { muted = v === true || v === 'true'; try { if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); } catch {} if (muted) { stopHornInner(); stopTransients(); } else { if (ambienceLevel > 0.01 && level > 0) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // سقف 10ث لاتش: كتم وفك لا يهزموه والصوبع ما اترفعش، وكتم طويل لا يفعّل السقف فيقتل كلاكس ممسوك بعد فكه
     get volume() { return level; },
-    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHornInner(); stopTransients(); stopEngine(); stopAmbienceInner(); } else { if (ambienceLevel > 0.01 && !muted) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // صفر يوقف القائم لا يحجز أصوات صامتة
+    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); try { if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); } catch {} if (level<=0) { stopHornInner(); stopTransients(); stopEngine(); stopAmbienceInner(); } else { if (ambienceLevel > 0.01 && !muted) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // صفر يوقف القائم لا يحجز أصوات صامتة
     get activeVoices() { return ctx?.state === 'closed' ? 0 : active; }, // سياق مقفول من برّه: الحالة لا تكذب
     get unlocked() { return unlocked && ctx?.state === 'running'; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
@@ -412,7 +412,7 @@ export function createAudioEngine(opts = {}) {
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, fuelStart: 0.8 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
       if ((name === 'crash' || name === 'brake') && ready()) priorityRoom(2);
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج

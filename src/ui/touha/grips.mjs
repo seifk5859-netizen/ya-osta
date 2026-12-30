@@ -89,7 +89,7 @@ export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
     shoulderAngle, elbowAngle, elbowRelative,
     elbowFlexion: Math.abs(elbowRelative), // 0 مستقيم، حتى 145° بالقصّ فوق
     reached: origDist <= maxReach && origDist >= minReach, // هدف عند الكتف: الرسغ بعيد عنه فعلًا فلا كذب
-    reachError: Math.hypot(hand.x - (sx + dx), hand.y - (sy + dy)),
+    reachError: dist < 1e-9 || origDist < 1e-9 ? minReach : Math.hypot(hand.x - (sx + dx), hand.y - (sy + dy)), // هدف عند الكتف: خطأ حقيقي لا صفر كاذب
     clampedDist: clamped,
   };
 }

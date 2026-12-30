@@ -10,7 +10,7 @@
   #game{position:fixed;inset:0}
   canvas{display:block}
   .hud{position:fixed;z-index:5;text-shadow:0 1px 3px #0009}
-  #top{top:10px;right:10px;background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;backdrop-filter:blur(6px)}
+  #top{top:10px;right:10px;background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;}
   #top h1{font-size:19px;margin:0 0 4px}
   #top .row{display:flex;justify-content:space-between;gap:18px;font-size:14px;line-height:1.7}
   .bar{height:8px;background:#fff2;border-radius:99px;overflow:hidden;margin:3px 0 6px}
@@ -601,7 +601,7 @@ addEventListener('keydown', e => {
     toast(on ? '🅿️ فرامل اليد شغالة' : 'فرامل اليد اتفصلت');
   }
   if (e.code === 'KeyH' && !e.repeat) horn();
-  if (e.code === 'KeyC') camMode = (camMode + 1) % 3;
+  if (e.code === 'KeyC' && !e.repeat) camMode = (camMode + 1) % 3;
   if (e.code === 'KeyF' && !e.repeat) toggleHeroMode();
   if (e.code === 'KeyE' && !e.repeat) interact();
 });
@@ -673,7 +673,7 @@ function nearTaxiDoor(x, z) { // إسقاط محلي: جنب جسم العربي
   const dx = x - player.pos.x, dz = z - player.pos.z;
   const fwd = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
   const along = dx * fwd + dz * fwdZ, side = Math.abs(dx * fwdZ - dz * fwd);
-  return side > 0.7 && side < 2.6 && Math.abs(along) < 2.2;
+  return side > 1.15 && side < 2.6 && Math.abs(along - 0.25) < 1.1; // لا ركوب من جوه الصاج ولا من الكبوت/الشنطة
 }
 function exitSpot() { // كل المرشحين يُقيَّمون: باب السواق أولوية، والأبعد عن حارات المرور يكسب
   const fwdX = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
@@ -682,7 +682,7 @@ function exitSpot() { // كل المرشحين يُقيَّمون: باب الس
   for (const side of [1, -1]) for (const d of [1.55, 2.1]) {
     const x = player.pos.x + leftX * side * d + fwdX * .25;
     const z = player.pos.z + leftZ * side * d + fwdZ * .25;
-    if (Math.abs(x) > CITY / 2 + 6 || Math.abs(z) > CITY / 2 + 6) continue;
+    if (Math.abs(x) > CITY / 2 + 4 || Math.abs(z) > CITY / 2 + 4) continue; // حد النزول = حد قص البطل: لا ظهور جوه التاكسي عند الحافة
     let blocked = false;
     for (const c of colliders)
       if (x > c.minX - .42 && x < c.maxX + .42 && z > c.minZ - .42 && z < c.maxZ + .42) { blocked = true; break; }
@@ -711,7 +711,7 @@ function toggleHeroMode() {
     heroCamYaw = spot.heading; lookPitch = 0; lookReturning = false;
     vehicle.speed = 0; player.speed = 0; player.steer = 0; vehicle.steer = 0;
     for (const k in keys) keys[k] = false; heroToggleAt = now;
-    heroMode = 'foot'; heroMesh.visible = true;
+    heroMode = 'foot'; heroMesh.visible = true; setBeacon(player.pos, 0x42a5f5); // شعاع الهدف للتاكسي على رجليك لا للراكب
     $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; // هدف على رجليك لا يناقض السهم
     heroMesh.position.set(spot.x, 0, spot.z); heroMesh.rotation.set(0, spot.heading, 0);
     toast('نزلت من التاكسي 🚶 WASD/الأسهم للمشي، Shift للجري، F جنب العربية للركوب');
@@ -719,7 +719,7 @@ function toggleHeroMode() {
     const h = heroPos();
     if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖');
     for (const k in keys) keys[k] = false; heroToggleAt = now;
-    heroMode = 'drive'; heroMesh.visible = false; lookYaw = 0; lookPitch = 0;
+    heroMode = 'drive'; heroMesh.visible = false; lookYaw = 0; if (game.passenger) setBeacon(game.phase === 'pickup' ? game.passenger.at : game.passenger.to, game.phase === 'pickup' ? 0xffd54f : 0x69f0ae); lookPitch = 0;
     if (game.passenger) $('objective').textContent = game.phase === 'pickup'
       ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
       : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`;
@@ -756,7 +756,7 @@ function interact() {
     const tank = tankLiters(vehicle), needL = Math.max(0, tank - vehicle.fuelLiters);
     if (needL <= tank * 0.02) return toast('التانك مليان ⛽');
     const buyL = Math.min(needL, game.money / DATA.fuelPrice92); // سعر اللتر الحقيقي + تعبئة جزئية على قد الفلوس
-    if (buyL < 0.5) return toast(`البنزين بـ ${DATA.fuelPrice92} ج/لتر، مش مكفي نص لتر`);
+    if (buyL <= 0) return toast(`البنزين بـ ${DATA.fuelPrice92} ج/لتر، معاكش تمن أي بنزين`); // أقل من نص لتر يمشّيك: لا قفل نهائي
     const cost = Math.ceil(buyL * DATA.fuelPrice92);
     slice?.ledger?.('بنزين', -cost); game.money -= cost; vehicle.fuelLiters += buyL;
     player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); persist(); refreshHUD();
@@ -867,9 +867,13 @@ function step(dt) {
 
   /* المرور: خطوة IDM واحدة للكل، وبعدها الموضع والاتجاه من الحافة الحالية */
   for (const t of traffic) { // مرور لا يخترق تاكسي مركون ولا يزق بطل بلا فرملة
-    const dTaxi = t.mesh.position.distanceTo(player.pos);
-    const dHero = foot ? Math.hypot(t.mesh.position.x - actorX0, t.mesh.position.z - actorZ0) : 99;
-    const dNear = Math.min(dTaxi, dHero);
+    const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading); // فرملة لهدف أمامها في حارتها بس: تاكسي مركون جنبها لا يجمّدها وبطل رصيف لا يبطّئها
+    let dNear = 99;
+    for (const [tx, tz] of [[player.pos.x, player.pos.z], ...(foot ? [[actorX0, actorZ0]] : [])]) {
+      const dx = tx - t.mesh.position.x, dz = tz - t.mesh.position.z;
+      const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+      if (along > 0 && side < 1.8) dNear = Math.min(dNear, along);
+    }
     if (dNear < 10) t.vehicle.speed = Math.min(t.vehicle.speed, Math.max(0, (dNear - 3.4) * 1.4));
   }
   stepTraffic(trafficGraph, trafficVehicles, dt, rnd);
@@ -920,7 +924,7 @@ function step(dt) {
   if (P && game.phase === 'pickup') {
     poseWave(passengerMesh, performance.now() / 1000);  // بيشاور حتى لو البطل نزل يتمشى
     passengerMesh.lookAt(actorX0, 0, actorZ0);
-    if (!foot && player.pos.distanceTo(P.at) < 6 && Math.abs(player.speed) < 1.2) {
+    if (!foot && player.pos.distanceTo(P.at) < 4.5 && Math.abs(player.speed) < 0.35) { game.comfort = 100; // راحة تبدأ عند الركوب لا التوليد
       game.phase = 'dropoff';
       game.fareCap = (DATA.fareBase + P.at.distanceTo(P.to) * DATA.farePerMeter) * 1.25;
       passengerMesh.visible = false;
@@ -935,7 +939,7 @@ function step(dt) {
       P.lineIdx++; say(P.name, P.lines[P.lineIdx], 5); lineTimer = 11;
     }
     if (brake && player.speed > 12) game.comfort = clamp(game.comfort - dt * 9, 0, 100);
-    if (player.pos.distanceTo(P.to) < 7 && Math.abs(player.speed) < 1.2) {
+    if (player.pos.distanceTo(P.to) < 5 && Math.abs(player.speed) < 0.35) {
       const fare = Math.round(game.fare);
       const tip = Math.round(fare * (game.comfort / 100) * DATA.tipMaxPct / 100); // سقف البقشيش من economy.json
       const stars = game.comfort > 82 ? 5 : game.comfort > 60 ? 4 : game.comfort > 38 ? 3 : 2;
@@ -965,7 +969,7 @@ function step(dt) {
   const night = day < .3;
   player.mesh.userData.headMat.emissiveIntensity = night && !foot ? 2.2 : .25;
   headlight.intensity = night && !foot ? 160 : 0; // مركون: النور مطفي
-  headlight.position.set(player.pos.x, 1, player.pos.z);
+  headlight.position.set(player.pos.x, 0.68, player.pos.z); // ارتفاع فانوس سيدان حقيقي
   headlight.target.position.set(
     player.pos.x - Math.sin(player.heading) * 34, 0,
     player.pos.z - Math.cos(player.heading) * 34);
@@ -1139,7 +1143,7 @@ function animate() {
 newPassenger(); refreshHUD(); drawMinimap(); animate();
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62; // عمودي: أفقي 31° كان يخفي الشارع الجانبي
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });

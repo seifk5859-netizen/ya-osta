@@ -2820,3 +2820,41 @@ console.log(`touha ui tests round53: ${n}/${n} passed`);
   ok(mount54.includes('hostPaused && !touha.phone?.open') && mount54.includes("touha.reason === 'already_mounted'"), 'r54 single pause source + inert duplicate');
 }
 console.log(`touha ui tests round54: ${n}/${n} passed`);
+// جولة 55: مراجعة 12 وكيلًا — نوع عرض، يوم، أجرة مسترجعة، شحن يرقّي، ديناميكي فرعي، IK
+{
+  const PS = await import('../src/ui/touha/phone-state.mjs');
+  const p55 = PS.createPhoneState({ battery: 0.9 });
+  PS.setOffer(p55, { id: 1, kind: 'job', text: 'شغلانة', fare: 50, expiresIn: 30 });
+  PS.setOffer(p55, { id: 1, kind: 'delivery', text: 'دليفري', fare: 70, expiresIn: 30 });
+  PS.respondOffer(p55, false);
+  const stale55 = PS.respondOffer(p55, true, 1, 'job');
+  ok(!stale55.ok && stale55.reason === 'stale_offer' && !p55.activeJob, 'r55 late press cannot accept other-kind same-id offer');
+  const d55 = PS.createPhoneState({ battery: 0.9, familyNeed: 0 });
+  PS.rolloverDay(d55, 180, 20261231); d55.familyNeed = 0;
+  ok(PS.rolloverDay(d55, 180, '20261231').duplicate === true && d55.familyNeed === 0, 'r55 day key number/string same day');
+  PS.rolloverDay(d55, 200, '20270101'); d55.familyNeed = 0;
+  ok(PS.rolloverDay(d55, 180, 20261231).duplicate === true, 'r55 clock back does not revive paid day');
+  const fare55 = PS.restorePhoneState({ battery: 0.9, offer: { id: 'x', kind: 'job', text: 't', fare: 5000000, expiresIn: 30 } });
+  ok(PS.respondOffer(fare55, true).reason === 'bad_offer' && !fare55.activeJob, 'r55 restored huge fare not laundered to 1e6');
+  const exp55 = PS.restorePhoneState({ battery: 0.9, offer: { id: 'x', kind: 'job', text: 'old', fare: 50, expiresIn: 0 }, nextOffer: { id: 'x', kind: 'job', text: 'new', fare: 60, expiresIn: 30 } });
+  ok(exp55.offer && exp55.offer.text === 'new', 'r55 valid queued survives expired current same id');
+  const ch55 = PS.createPhoneState({ battery: 0.9 });
+  PS.setOffer(ch55, { id: 'a', kind: 'job', text: 'A', fare: 50, expiresIn: 30 });
+  PS.setOffer(ch55, { id: 'b', kind: 'job', text: 'B', fare: 60, expiresIn: 30 });
+  ch55.battery = 0; ch55.dead = true; PS.respondOffer(ch55, false);
+  PS.chargeBattery(ch55, 500);
+  ok(ch55.offer && ch55.offer.id === 'b', 'r55 charging promotes queued offer');
+  ok(PS.clamp01(Infinity) === 1, 'r55 Infinity battery full not dead');
+  const MV = await import('../src/ui/touha/movement.mjs');
+  const h55 = MV.createHeroState(); h55.x = 0; h55.z = 0;
+  const r55 = MV.stepHero(h55, { x: 0, z: 0 }, 0.5, [], [{ minX: 6, maxX: 8, minZ: -1, maxZ: 1, vx: -12, vz: 0 }]);
+  ok(r55.hit || h55.x !== 0, 'r55 dynamic collider advances across substeps');
+  const G55 = await import('../src/ui/touha/grips.mjs');
+  ok(G55.solveArmIK({ x: 0, y: 0 }, { x: 0, y: 0 }).reachError > 0.1, 'r55 IK shoulder target reachError honest');
+  const fs55 = await import('node:fs');
+  const idx55 = fs55.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx55.includes('side < 1.8') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('buyL <= 0'), 'r55 traffic lane brake + foot beacon + fuel softlock');
+  const hud55 = fs55.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud55.includes('position:sticky;bottom:0;background:#10151a') && hud55.includes('100dvh - 190px'), 'r55 banner buttons sticky + no panel overlap');
+}
+console.log(`touha ui tests round55: ${n}/${n} passed`);

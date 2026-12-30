@@ -231,7 +231,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
 ];
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
-  setEnabled: () => false, setMode: () => 'drive', clearLatches: () => false, lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
+  setEnabled: () => false, setMode: () => 'drive', clearLatches: () => false, setHandbrakeLatch: () => false, handbrakeLatch: false, clearRunLatch: () => false, buzz: () => false, setBrakeLabel: () => false, lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
 export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null, onLook = null, lookSensitivity = 1, steerBar = true, settings = null } = (opts && typeof opts==='object') ? opts : {};
   if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
   if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
@@ -310,7 +310,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const steering = state.held.left.size > 0 || state.held.right.size > 0;
     if (steerBarEl) { const vis = steering ? 'visible' : 'hidden';
       if (vis !== steerBarView) { steerBarView = vis; steerBarEl.style.visibility = vis; }
-      if (steering && steerThumb) { const left = `${50 + input.steer * 48}%`;
+      if (steering && steerThumb) { const left = `calc(${50 + input.steer * 50}% - ${input.steer * 9}px)`; // مؤشر 18px لا يفيض عن الشريط عند لفة كاملة
         const cls = Math.abs(input.steer) < 0.08 ? 'td-center' : ''; const view = `${left}|${cls}`;
         if (view !== steerThumbView) { steerThumbView = view; steerThumb.style.left = left; steerThumb.className = cls; } } } // أخضر في deadzone: العجل مستقيم
     if (steerHintEl && !steerHintDone && !steerHintExpired) {
@@ -334,7 +334,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     else if (mode === 'drive' && input.gas && !handbrakeWarned) /* تحذير لا يتحرق على الرجلين */ { handbrakeWarned = true; flash('handbrake', 'td-reject', 'warn'); buzz(25); } // toggle منسية: العربية تزحف واللاعب لا يعرف ليه؛ وميض+اهتزاز مرة لكل تشغيلة بلا تغيير قيادة
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
-    if (extra.onInput.size) for (const f of [...extra.onInput]) { try { f(input); } catch {} }
+    if (extra.onInput.size) for (const f of [...extra.onInput]) { try { f(deriveDriveInput(state)); } catch {} } // مستمع عطّل داخل emit: الباقي ياخد صفر لحظي لا بنزين شبحي
     for (const a of actions) { if (destroyed) break; try { onAction?.(a); } catch {}
       if (extra.onAction.size) for (const f of [...extra.onAction]) { if (destroyed) break; try { f(a); } catch {} } }
   };
@@ -368,7 +368,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
         const tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null;
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
-        if (tgtS && tgtS !== curS && (HOLD.includes(tgtS) || EDGE.includes(tgtS))) { // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
+        if (tgtS && tgtS !== curS && tgtS !== 'left' && tgtS !== 'right' && (HOLD.includes(tgtS) || EDGE.includes(tgtS))) { // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
           reduceTouchEvent(state, { type: 'slide', pointerId: pid, control: tgtS });
           if (tgtS === 'left' || tgtS === 'right') startX.set(pid, e.clientX ?? 0); else startX.delete(pid);
           emit(); buzz(10); return; }

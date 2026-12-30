@@ -403,9 +403,9 @@ const bar36 = root36.children.find(c => c.id === 'touha-steerbar');
 ok(!!bar36 && bar36.style.visibility !== 'visible', 'r36 steer bar built, hidden until steering');
 const left36 = root36.children[0].children[1].children[0];
 left36.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
-ok(bar36.style.visibility === 'visible' && bar36.children[0].style.left === '2%', 'r36 steer bar shows thumb at full left');
+ok(bar36.style.visibility === 'visible' && bar36.children[0].style.left === 'calc(0% - -9px)', 'r36 steer bar shows thumb at full left');
 left36.l.pointermove({ pointerId: 1, clientX: 164, clientY: 0, buttons: 1 });
-ok(tc36.input().steer === 0 && bar36.children[0].style.left === '50%' && bar36.children[0].className === 'td-center', 'r36 drag to center: thumb centered and green deadzone');
+ok(tc36.input().steer === 0 && bar36.children[0].style.left === 'calc(50% - 0px)' && bar36.children[0].className === 'td-center', 'r36 drag to center: thumb centered and green deadzone');
 left36.l.pointerup({ pointerId: 1, button: 0 });
 ok(bar36.style.visibility === 'hidden', 'r36 steer bar hides on release');
 tc36.destroy();
@@ -894,3 +894,12 @@ console.log(`touha touch tests round53: ${n}/${n} passed`);
   ok(touchSrc54.includes('إبهام وصل زرارًا تاني فعلًا'), 'r54 steer finger reaching another button slides');
 }
 console.log(`touha touch tests round54: ${n}/${n} passed`);
+// جولة 55: شقيق توجيه لا انزلاق + deadTouch كامل + مؤشر شريط
+{
+  const fs55t = await import('node:fs');
+  const src55 = fs55t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src55.includes("tgtS !== 'left' && tgtS !== 'right'"), 'r55 steer sibling not slide: analog reverse reachable');
+  ok(src55.includes('setHandbrakeLatch: () => false') && src55.includes('setBrakeLabel: () => false'), 'r55 deadTouch full latch interface');
+  ok(src55.includes('deriveDriveInput(state)'), 'r55 extra listeners get fresh input, no ghost gas');
+}
+console.log(`touha touch tests round55: ${n}/${n} passed`);

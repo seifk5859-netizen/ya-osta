@@ -75,7 +75,7 @@ export const TOUHA_HUD_CSS = `
 #touha-nav{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #touha-nav[hidden]{display:none}
 #touha-offer .to-text{font-size:16px;font-weight:700;line-height:1.7}
-#touha-offer .to-row{display:flex;gap:8px;margin-top:8px}
+#touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
 #touha-offer button{flex:1;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800}
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
@@ -146,7 +146,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       sending = true;
       try {
         try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🪫'; render(true); return; } // لا إرسال فلوس من موبايل ميت
-        const nowAmount = Math.round(phone.familyNeed ?? 0);
+        const nowAmount = Math.max(1, Math.round(phone.familyNeed ?? 0)); // حاجة 0.4 لا حلقة تأكيد أبدية
         if (nowAmount !== amount) { confirmSend = { amount: nowAmount, at: Date.now() }; msg.textContent = `الحاجة اتغيرت: متأكد؟ دوس تاني عشان تبعت ${nowAmount} جنيه طلبات البيت 🏠`; render(true); return; } // resync غيّر المبلغ بعد التأكيد: لا خصم غير المؤكَّد
         const r = sendFamilyNeeds(phone);
         msg.textContent = r.ok ? 'طلبات البيت اتبعتت 🏠 البيت بيدعيلك' : (r.message ?? 'مش مكفي دلوقتي');
@@ -163,13 +163,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   let lastOfferResolveAt = -1e9, guardedOfferKey = null, lastResolvedKey = null; // الحارس لأي عرض جديد بعد حسم: مترقّي أو مضيف عرضه في callback الرفض
   const respondUi = (accept, viaKeyboard = false) => { // نقرة مزدوجة لا تقبل عرضًا مترقّيًا لسه ما اتقراش؛ كيبورد مقصود بلا حارس (repeat محجوب أصلًا)
-    if (destroyed || hudPaused || (!viaKeyboard && Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
+    if (destroyed || hudPaused || (Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
     const seenKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; // هوية العرض اللي اللاعب شافه وداس عليه
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
     const nowKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
     if (seenKey && nowKey !== seenKey) { lastOfferResolveAt = Date.now(); guardedOfferKey = nowKey; msg.textContent = 'العرض خلص خلاص ⏰'; try { onToast?.(msg.textContent); } catch {} try { if (nowKey) audio?.notify?.('offer'); } catch {} render(true); return; } // tick قبل القبول رقّى عرضًا ما اتقراش: نفس الضغطة لا تحسمه
     if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🪫'; try { onToast?.(msg.textContent); } catch {} render(true); return; } // فشل مرئي ولو اللوحة مقفولة
-    const r = respondOffer(phone, accept);
+    const r = respondOffer(phone, accept, seenKey ? seenKey.split(':').slice(1).join(':') : null, seenKey ? seenKey.split(':')[0] : null); // نوع+id: ضغطة متأخرة لا تقبل عرض نظام تاني
     if (r.ok || r.expired || r.promoted) { lastOfferResolveAt = Date.now(); lastResolvedKey = seenKey; guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : '__new__'; /* قبول يولّد عرضًا في callback: دوسة تانية لا تقبله بلا قراءة */ } // bad_offer يرقّي أيضًا: بلا حارس الدوسة التانية تقبل عرض ما اتقراش // بعد قبول لا حارس: قبول تالٍ مقصود؛ بعد رفض/انتهاء دوسة مزدوجة لا تقبل الجديد // دوسة تانية سريعة لا تحسم عرضًا ظهر بعد الحسم
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
     if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { onToast?.(msg.textContent); } catch {} try { if (r.promoted) audio?.notify?.('offer'); } catch {} render(true); return; } // job_active/انتهاء لا يعدي صامت والبانر بره اللوحة
@@ -303,7 +303,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         return `🏠 ${said ? `${said} — ` : ''}${basket}`; }
       case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج`).join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
       case 'map': { const t = navText(); return t ? `🗺️ ${t}` : '🗺️ مفيش هدف محدد دلوقتي'; } // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
-      case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
+      case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
       case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText() : null) ?? (h.length ? h.map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 طلبات الدليفري بتظهر هنا أول ما تيجي')); } // سجل مخزّن يُعرض لا يموت
       case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'} — المستوى ${Math.round((audio.volume ?? 0.8) * 100)}%` : '⚙️ الإعدادات';
       default: return '';
@@ -331,7 +331,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const key = JSON.stringify([phone.open, phone.app, formatMoney(phone.wallet), phone.familyNeed,
       formatMoney(phone.familySentToday), batteryPercent(phone.battery),
       PHONE_APPS.map(a => Math.min(99, unreadNum(phone.unread?.[a]))), phone.job?.text, formatMoney(phone.job?.fare),
-      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, Array.isArray(phone.history?.messages) ? phone.history.messages.join('—') : '', Array.isArray(phone.history?.delivery) ? phone.history.delivery.join('—') : '', Array.isArray(phone.history?.family) ? phone.history.family.join('—') : '', phone.nav?.label, phone.nav && distKey(hnum(phone.nav.distM)), phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2), confirmCancel && Date.now() - confirmCancel.at <= 4000 ? confirmCancel.key : null, phone.nav && (Number.isFinite(phone.nav.bearingDeg) ? Math.round(((phone.nav.bearingDeg % 360) + 360) % 360 / 45) % 8 : -1), Array.isArray(phone.ledger) ? phone.ledger.map(x => (x?.label ?? '') + (x?.delta ?? '')).join(',') : '', audio?.muted, audio && Math.round((audio.volume ?? 0.8) * 100), audio && [0.35, 0.8, 1].findIndex(v => Math.abs((audio.volume ?? -1) - v) < 0.01), // حالة فاسدة مسترجعة لا ترمي في مفتاح الرسم
+      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, Array.isArray(phone.history?.messages) ? phone.history.messages.join('—') : '', Array.isArray(phone.history?.delivery) ? phone.history.delivery.join('—') : '', Array.isArray(phone.history?.family) ? phone.history.family.join('—') : '', phone.nav?.label, phone.nav && distKey(hnum(phone.nav.distM)), phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2), confirmCancel && Date.now() - confirmCancel.at <= 4000 ? confirmCancel.key : null, confirmSend && Date.now() - confirmSend.at <= 4000 ? confirmSend.amount : null, phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1), Array.isArray(phone.ledger) ? phone.ledger.map(x => (x?.label ?? '') + (x?.delta ?? '')).join(',') : '', audio?.muted, audio && Math.round((audio.volume ?? 0.8) * 100), audio && [0.35, 0.8, 1].findIndex(v => Math.abs((audio.volume ?? -1) - v) < 0.01), // حالة فاسدة مسترجعة لا ترمي في مفتاح الرسم
       phone.offer?.id, phone.offer?.text, formatMoney(phone.offer?.fare), phone.offer?.kind, distKey(hnum(phone.offer?.pickupM)), distKey(hnum(phone.offer?.tripM)), phone.offer?.dest, etaKey(hnum(phone.offer?.etaMin)), etaKey(hnum(phone.activeJob?.etaMin)), phone.activeJob?.kind, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, formatMoney(phone.activeJob?.fare), phone.activeJob?.dest, distKey(hnum(phone.activeJob?.tripM)), distKey(hnum(phone.activeJob?.pickupM)), phone.offer && Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0))), !!phone.nextOffer, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false;
     if (!force && lastKey && msg.textContent && !(confirmSend && Date.now() - confirmSend.at <= 4000)) { msg.textContent = ''; confirmSend = null; } // عدّاد عرض بيتغير كل ثانية لا يلغي تأكيد 4ث بعد ثانية؛ رسالة قديمة تانية تتمسح
@@ -398,7 +398,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const measureKey = [banner.hidden, strip.hidden, phone.open, phone.app, lastBannerText, lastViewText, hostGen].join('|');
     if (measureKey !== lastMeasureKey) { lastMeasureKey = measureKey;
       if (!banner.hidden && phone.open) { const ph = panel.offsetHeight; // سقف فوق عنقودي المشي: بانر يركب أسفل لوحة قابلة للتمرير ولا يغطي أزرار المشي
-        setTop(banner, ph ? `max(calc(72px + env(safe-area-inset-top,0px)),min(calc(${72 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 360px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
+        setTop(banner, ph ? `max(calc(72px + env(safe-area-inset-top,0px)),min(calc(${72 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 190px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
       else if (!banner.hidden) setTop(banner, '');
       if (!strip.hidden && !banner.hidden) { const bh = banner.offsetHeight, bt = banner.offsetTop;
         setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); } // نص عرض طويل يدفع الشريط لتحت فعليًا

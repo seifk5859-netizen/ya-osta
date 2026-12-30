@@ -147,16 +147,16 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   // الخطوات الفرعية تكتب في خدش واحد؛ النتيجة الراجعة نسخة جديدة واحدة لكل استدعاء
   if (total <= 1 / 60) { // أي dt أكبر من خطوة يتقسم: لا قفزة اصطدام عند حد 0.1
     return { ...stepHeroOnce(state, input, total, colliders, dynamicColliders, scratchResult) }; }
-  let steps = 0, hit = false, left = total;
-  while (left > 1e-9) { const chunk = Math.min(1 / 60, left); left -= chunk;
-    const r = stepHeroOnce(state, input, chunk, colliders, dynamicColliders, scratchResult);
+  let steps = 0, hit = false, left = total, dynT = 0;
+  while (left > 1e-9) { const chunk = Math.min(1 / 60, left); left -= chunk; dynT += chunk;
+    const r = stepHeroOnce(state, input, chunk, colliders, dynamicColliders, scratchResult, dynT); // ديناميكي يتقدم مع الخطوات الفرعية: عربية لا تخترق البطل في فريم بطيء
     steps += r.steps; if (r.hit) hit = true; }
   return { ...scratchResult, hit, stepped: steps > 0, steps };
 }
-function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
+function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT = dt) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
   if (!state || typeof state !== 'object' || !Object.isExtensible(state)) { // مجمّدة: نتيجة صفرية صريحة لا TypeError
     out.speed = 0; out.moving = false; out.stamina = 0; out.hit = false; out.stepped = false; out.steps = 0;
-    out.grip = 'none'; out.lean = 0; out.turnLean = 0; out.turnRate = 0; out.gaitPhase = 0; out.cadence = 0; out.stepInterval = 0;
+    out.stepCount = 0; out.grip = 'none'; out.lean = 0; out.turnLean = 0; out.turnRate = 0; out.gaitPhase = 0; out.cadence = 0; out.stepInterval = 0;
     return out; }
   // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
   state.x = Math.min(1e5, Math.max(-1e5, fin(state.x))); state.z = Math.min(1e5, Math.max(-1e5, fin(state.z))); // إحداثي ضخم فاسد كان بيعلّق حلقة الخلايا للأبد (cx+1===cx)
@@ -243,10 +243,10 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
           || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6) continue;
       const p = dynPool[dynUsed] ?? (dynPool[dynUsed] = {}); dynUsed++; // صندوق مُعاد استعماله لا تخصيص كل فريم
       p.dynamic = true;
-      p.minX = Math.min(b.minX, b.maxX); p.maxX = Math.max(b.minX, b.maxX);
-      p.minZ = Math.min(b.minZ, b.maxZ); p.maxZ = Math.max(b.minZ, b.maxZ);
       p.vx = Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0; // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
       p.vz = Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0;
+      p.minX = Math.min(b.minX, b.maxX) + p.vx * dynT; p.maxX = Math.max(b.minX, b.maxX) + p.vx * dynT;
+      p.minZ = Math.min(b.minZ, b.maxZ) + p.vz * dynT; p.maxZ = Math.max(b.minZ, b.maxZ) + p.vz * dynT;
       boxes.push(p);
     } }
   const curDepth = totalDepth(boxes, state.x, state.z, 1e-4);
@@ -313,8 +313,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;
   } else {
-    if (sweepAxis(state, boxes, 'x', step, curDepth)) hit = true;
-    if (sweepAxis(state, boxes, 'z', step, curDepth)) hit = true; // epsilon تلامس للمحورين: انزلاق على حائط أفقي/عمودي لا يحبس
+    for (const ax of Math.abs(state.vx) >= Math.abs(state.vz) ? ['x', 'z'] : ['z', 'x'])
+      if (sweepAxis(state, boxes, ax, step, curDepth)) hit = true; // محور أكبر سرعة أولًا: ركن ومرآته نفس الانزلاق // epsilon تلامس للمحورين: انزلاق على حائط أفقي/عمودي لا يحبس
   }
   const speed = Math.hypot(state.vx, state.vz);
   state.moving = speed > 0.05;
@@ -356,7 +356,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
   const strideLen = strideLengthFor(speed);
   let footfalls = 0;
   if (state.moving) {
-    state.gaitPhase += Math.hypot(state.x - startX, state.z - startZ) / strideLen;
+    state.gaitPhase += Math.min(Math.hypot(state.x - startX, state.z - startZ), Math.max(speed * step, 1)) / strideLen; // دفع سباون عميق لا ملايين خطوات وهمية
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
@@ -367,7 +367,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
   // جهد الجري يستهلك من أثناء التسارع (كان يرجّع تعبًا لحد تجاوز سرعة المشي)،
   // لكن دفع حائط بسرعة ~صفر لا يستنزف: العتبة سرعة فعلية لا نية جري.
-  const effort = wantRun ? Math.min(1, Math.max(0, (speed - 0.5) / 2.0)) : 0; // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
+  const effort = wantRun ? Math.min(1, Math.max(0, (speed - SPEEDS.walk) / (SPEEDS.run - SPEEDS.walk))) : 0; // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
                              : (speed < 0.05 ? 0.045 : 0.02) * step)));

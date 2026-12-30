@@ -80,8 +80,9 @@ export function mountTouhaSlice(opts = {}) {
   // تسجّل onAction تاني فيزدوج الكلاكس/التفاعل طول ما النسخة المكررة عايشة.
   const subscribeTouch = () => { if (touchSubscribed) return; touchSubscribed = true;
     if (adoptedTouch && (onInput || onAction || onLook) && typeof touch.addCallbacks === 'function')
-      unsubTouch = safe(() => touch.addCallbacks({ onInput, onLook,
-        onAction: onAction ? a => safe(() => onAction(a, 'touch')) : null })) ?? null; };
+      try { unsubTouch = touch.addCallbacks({ onInput, onLook,
+        onAction: onAction ? a => safe(() => onAction(a, 'touch')) : null }) ?? null; }
+      catch { unsubTouch = null; touchWarning = 'adopted_touch_addCallbacks_failed'; } }; // رمي اشتراك لا موت صامت بلا تحذير
   if (adoptedTouch && (onInput || onAction || onLook)) {
     if (typeof touch.addCallbacks !== 'function')
       touchWarning = 'adopted_touch_no_addCallbacks_callbacks_ignored';
@@ -89,7 +90,7 @@ export function mountTouhaSlice(opts = {}) {
       touchWarning = 'adopted_touch_no_look_rebuild_with_onLook'; // اشتراك onLook على لمس بلا منطقة نظر = نظر ميت بصمت
   }
   // كابشن تفاعل ثابت كل فريم: لا نداء setInteract (قص/فحص) لنفس label+icon؛ frame هو مالك الكابشن.
-  let lastInteractKey = undefined; safe(() => touch?.setInteract?.(null)); // undefined = لسه ما اتطبقش، null = مفيش سياق
+  let lastInteractKey = undefined; if (!adoptedTouch) safe(() => touch?.setInteract?.(null)); // تركيب مكرر لا يمسح كابشن النسخة الحية // undefined = لسه ما اتطبقش، null = مفيش سياق
   const applyInteract = interact => {
     const key = interact === null ? null
       : (interact && typeof interact === 'object' && typeof interact.label === 'string')
@@ -125,10 +126,10 @@ export function mountTouhaSlice(opts = {}) {
     setCarry: () => ({ ok: false, reason }), gearShift: () => ({ ok: false, reason }),
     refreshHost: () => false, ledger: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setStamina: () => false,
     charge: () => 0, chargeTo: () => 0, cancelJob: () => ({ ok: false, reason }),
-    setJobStage: () => ({ ok: false, reason }), reset: () => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; paused = false; safe(() => touch?.clearLatches?.()); safe(() => touch?.setEnabled?.(true)); return { ok: false, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
+    setJobStage: () => ({ ok: false, reason }), reset: () => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; paused = false; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => touch?.setMode?.('drive')); safe(() => touch?.clearLatches?.()); safe(() => touch?.setEnabled?.(true)); return { ok: false, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
     rolloverDay: () => ({ ok: false, reason }),
     setPaused(v) { if (inert) return paused; if (destroyed) return false; paused = !!v; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} return paused; },
-    destroy() { if (destroyed) return; destroyed = true; safe(() => unsubTouch?.());
+    destroy() { if (destroyed) return; destroyed = true; paused = false; if (!inert) { lastInteractKey = null; safe(() => touch?.setInteract?.(null)); } safe(() => unsubTouch?.());
       if (adoptedOrig && fallbackTouched) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
   });
 

@@ -24,7 +24,7 @@ export function attachTouhaUi(opts = {}) {
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
   try { for (const k of ['money','familyNeed','familyPaid','battery','volume','muted','phoneDead']) if (k in game) game[k] = game[k];
-    if (!Object.isExtensible(game) && ['money','familyNeed','familyPaid'].some(k => !(k in game))) return deadApi('game_readonly'); } catch { return deadApi('game_readonly'); } // game مجمّد فاضي: إضافة مفاتيح التطبيع ترمي، شكل آمن لا استثناء
+    if (!Object.isExtensible(game) && ['money','familyNeed','familyPaid','battery','volume','muted','phoneDead'].some(k => !(k in game))) return deadApi('game_readonly'); } catch { return deadApi('game_readonly'); } // game مجمّد فاضي: إضافة مفاتيح التطبيع ترمي، شكل آمن لا استثناء
   if (!doc?.createElement || !doc.body) return deadApi('no_dom'); // فشل توصيل لا يعدّل game
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina'].some(id => doc.getElementById?.(id))) return deadApi('already_mounted'); // أي بقايا تركيب تمنع ازدواج ids // تركيب تاني فاشل لا يعدّل game التاني
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
