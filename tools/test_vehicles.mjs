@@ -1,6 +1,9 @@
 // Run: node tools/test_vehicles.mjs  (from repo root)
 import { readFileSync } from "node:fs";
-import { createVehicle, stepVehicle, kmh } from "../src/vehicles/driving.mjs";
+import {
+  createVehicle, stepVehicle, kmh, setLoad, refuel,
+  serializeVehicle, restoreVehicle, dashboard, engineAudio,
+} from "../src/vehicles/driving.mjs";
 
 const data = JSON.parse(readFileSync(new URL("../data/vehicles.json", import.meta.url)));
 let pass = 0, fail = 0;
@@ -57,6 +60,55 @@ check("jam creeping overheats and cuts power", v.overheated && v.engineTempC > 1
 
 v = drive(taxi(), { throttle: 0.7 }, 180);
 check("cruising does not overheat", !v.overheated && v.engineTempC < 110);
+
+// Round 2: load, slope, wear, handbrake yaw, tank/refuel, save/restore, HUD.
+const loaded = drive(setLoad(taxi(), 600), { throttle: 1 }, 10);
+check("passenger load slows acceleration", loaded.speed < cab.speed);
+const loadedBrake = drive(setLoad(taxi(), 600), { throttle: 1 }, 5);
+const emptyBrake = drive(taxi(), { throttle: 1 }, 5);
+const loadedStopM = (() => { const o = loadedBrake.odometerM; drive(loadedBrake, { brake: 1 }, 5); return loadedBrake.odometerM - o; })();
+const emptyStopM = (() => { const o = emptyBrake.odometerM; drive(emptyBrake, { brake: 1 }, 5); return emptyBrake.odometerM - o; })();
+check("loaded car needs more room to stop", loadedStopM > emptyStopM && loadedBrake.speed === 0);
+
+v = drive(taxi(), { grade: 0.15 }, 3);
+check("car rolls back on a slope with no brake", v.speed < -1);
+v = drive(taxi(), { grade: 0.15, brake: 1 }, 3);
+check("held brake holds the car on a slope", v.speed === 0 && v.x === 0);
+const uphill = drive(taxi(), { throttle: 1, grade: 0.12 }, 10);
+check("uphill is slower than flat", uphill.speed < cab.speed && uphill.speed > 0);
+
+const worn = drive(createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { wear: 1 }), { throttle: 1 }, 10);
+check("full wear cuts power", worn.speed < cab.speed);
+
+const driftBase = drive(taxi(), { throttle: 1 }, 4);
+const drift = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92, serializeVehicle(driftBase));
+const gripTurn = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92, serializeVehicle(driftBase));
+drive(drift, { steer: 1, handbrake: true }, 1);
+drive(gripTurn, { steer: 1 }, 1);
+check("handbrake turns the car harder", Math.abs(drift.heading) > Math.abs(gripTurn.heading) * 1.3 && drift.skidding);
+
+v = createVehicle(data.classes.taxi_sedan, data.fuel.gas, { fuelLiters: 40 });
+const fill = refuel(v, 100, 10);
+check("refuel stops at tank capacity and prices by fuel", v.fuelLiters === 45 && fill.addedLiters === 5 && Math.abs(fill.cost - 5 * 10 * 0.55) < 1e-9);
+check("fuel in createVehicle is clamped to tank",
+  createVehicle(data.classes.delivery_motorbike, data.fuel.petrol92).fuelLiters === 12);
+
+const saved = serializeVehicle(drive(taxi(), { throttle: 1, steer: 0.2 }, 3));
+const restored = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92, saved);
+check("save/restore round-trips state", Math.abs(restored.x - saved.x) < 1e-9 && restored.fuelLiters === saved.fuelLiters);
+const corrupted = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { x: NaN, speed: Infinity, fuelLiters: 9999, wear: 7, loadKg: -50, engineTempC: 999 });
+check("corrupted save is sanitized, not NaN",
+  Number.isFinite(corrupted.x) && corrupted.fuelLiters === 45 && corrupted.wear === 1 &&
+  corrupted.loadKg === 0 && corrupted.engineTempC === 130);
+
+v = drive(taxi(), { throttle: 1 }, 5);
+const dash = dashboard(v), audio = engineAudio(v);
+check("dashboard and engine audio contracts", dash.speedKmh === kmh(v) && dash.fuelFraction > 0 &&
+  dash.fuelFraction <= 1 && audio.rpm > 900 && audio.load === 1);
+const dead = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { fuelLiters: 0 });
+drive(dead, { throttle: 1 }, 1);
+check("empty tank means engine off in audio", engineAudio(dead).rpm === 0);
 
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
