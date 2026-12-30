@@ -67,7 +67,7 @@
     <div id="neighborReplies"></div></div>
   <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
   <div class="app">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (قف عنده ودوس E)</div>
-  <div class="app">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة • مسافة فرامل يد • H كلاكس • C كاميرا • E تفاعل عند المحلات</div>
+  <div class="app">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل • H كلاكس • C كاميرا • E تفاعل عند المحلات</div>
 </div>
 
 <div class="hud" id="dialogue"></div>
@@ -78,14 +78,15 @@
   <h1>وردية بحر النور</h1>
   <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية.</p>
-  <p>🚖 الأسهم أو WASD للسواقة • مسافة فرامل يد • H كلاكس</p>
+  <p>🚖 الأسهم أو WASD للسواقة • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل • H كلاكس</p>
   <button id="startBtn">ابدأ الوردية ▶</button>
   <p style="font-size:13px;opacity:.75">نسخة أولى قابلة للعب — الاسم مؤقت لحد ما نخلص فحص الأسماء</p>
 </div></div>
 
 <script type="module">
 import * as THREE from 'three';
-import { mountTouchControls } from './src/ui/touha/touch-controls.mjs'; // تحكم لمس الحاجة توحة
+import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
+import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 
@@ -500,6 +501,11 @@ beaconRing.rotation.x = Math.PI / 2; beaconRing.position.y = .15; scene.add(beac
 
 /* بارامترات العربيات من data/vehicles.json (شريحة تامر الجيار) — دمج مختار */
 const vehicleParams = { topSpeedMs: 34, brake: 20, grip: .85, powerHp: 110 };
+const TAXI_SPEC = { body: { wheelbase_m: 2.7 }, physics: { brake_mps2: 7.5, grip: .85,
+  mass_kg: 1250, power_hp: 110, tank_liters: 45, top_speed_kmh: 160 } }; // مرآة data/vehicles.json
+const vehicle = createVehicle(TAXI_SPEC, { power_factor: 1, engine_wear: 1, price_factor: 1 },
+  { x: player.pos.x, z: player.pos.z, heading: player.heading + Math.PI, // heading النموذج عكس اتجاه index
+    fuelLiters: player.fuel / 100 * TAXI_SPEC.physics.tank_liters });
 fetch('data/vehicles.json').then(r => r.ok ? r.json() : null).then(d => {
   const taxi = d && d.classes && d.classes.taxi_sedan;
   if (!taxi) return;
@@ -507,6 +513,7 @@ fetch('data/vehicles.json').then(r => r.ok ? r.json() : null).then(d => {
   vehicleParams.brake = taxi.physics.brake_mps2 * 2.6;   // مقياس لعب، مش محاكاة حرفية
   vehicleParams.grip = taxi.physics.grip;
   vehicleParams.powerHp = taxi.physics.power_hp;
+  vehicle.spec = taxi; // مواصفة الملف تكسب الافتراضية
 }).catch(() => { /* القيم الافتراضية شغالة لو الملف مش متاح */ });
 
 /* شرائح الفريق الموصلة فعليًا (دمج مختار 19:30): economy + shops + home.
@@ -577,7 +584,7 @@ const save = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
 const game = {
   money: save.money ?? 240, rating: save.rating ?? 4.8, trips: save.trips ?? 0,
   familyNeed: 180, familyPaid: save.familyPaid ?? 0, energy: 100,
-  hour: 8, started: false, phase: 'pickup', // pickup | dropoff
+  hour: Number.isFinite(save.hour) ? save.hour % 24 : 8, started: false, phase: 'pickup', // pickup | dropoff
   passenger: null, comfort: 100, fare: 0, tripDist: 0,
   neighborStanding: save.neighborStanding ?? {}, neighborEncounters: save.neighborEncounters ?? 0,
   neighborFavorStamps: save.neighborFavorStamps ?? {}, totalHours: save.totalHours ?? 8, // عدّاد رتيب لكولداون شهد
@@ -622,11 +629,28 @@ function toast(text) {
   setTimeout(() => t.style.display = 'none', 3400);
 }
 function persist() {
+  try { // تبويب تاني مفتوح: أختام المعروف والعدّاد الرتيب ما يرجعوش لورا أبدًا
+    const other = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
+    if (Number.isFinite(other.totalHours)) game.totalHours = Math.max(game.totalHours, other.totalHours);
+    for (const [id, t] of Object.entries(other.neighborFavorStamps || {}))
+      if (Number.isFinite(t)) game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t);
+  } catch { /* حفظ فاسد لا يوقف الحفظ */ }
   localStorage.setItem('bahr-el-noor-save', JSON.stringify(
     { money: game.money, rating: game.rating, trips: game.trips, familyPaid: game.familyPaid,
       neighborStanding: game.neighborStanding, neighborEncounters: game.neighborEncounters,
-      neighborFavorStamps: game.neighborFavorStamps, totalHours: game.totalHours }));
+      neighborFavorStamps: game.neighborFavorStamps, totalHours: game.totalHours, hour: game.hour }));
 }
+addEventListener('pagehide', persist);
+document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+addEventListener('storage', e => { // تبويب تاني حفظ: خد الأختام والعدّاد الأحدث فورًا
+  if (e.key !== 'bahr-el-noor-save' || !e.newValue) return;
+  try {
+    const other = JSON.parse(e.newValue);
+    if (Number.isFinite(other.totalHours)) game.totalHours = Math.max(game.totalHours, other.totalHours);
+    for (const [id, t] of Object.entries(other.neighborFavorStamps || {}))
+      if (Number.isFinite(t)) game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t);
+  } catch { /* تجاهل */ }
+});
 function refreshHUD() {
   $('money').textContent = `${Math.floor(game.money)} ج`;
   $('rating').textContent = game.rating.toFixed(1);
@@ -659,6 +683,9 @@ function renderNeighbor() {
     const b = document.createElement('button');
     b.textContent = r.text; b.style.margin = '6px 0 0 6px';
     b.onclick = () => {
+      if (!encounterableAt(game.hour).some(n => n.id === pickN.id)) {
+        toast(`${pickN.name} مشي خلاص 🏢`); renderNeighbor(); return;
+      }
       const res = applyFavorOnce(game.neighborStanding, game.neighborFavorStamps,
         d.id, r.action, game.totalHours); // معروف إيجابي واحد لكل جار كل 24 ساعة لعب
       game.neighborStanding = res.standing; game.neighborFavorStamps = res.stamps;
@@ -698,26 +725,45 @@ function horn() {
 
 /* ============ التحكم ============ */
 const keys = {};
+let slice = null, handbrakeLatch = false; // فرامل اليد toggle: دوسة تشغّل ودوسة تفصل (سيف seq227)
 addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (slice?.phoneOpen) return; // الموبايل مفتوح: لا قيادة ولا أفعال ورا القائمة
+  if (e.code === 'Space' && !e.repeat && game.started) {
+    handbrakeLatch = !handbrakeLatch;
+    toast(handbrakeLatch ? '🅿️ فرامل اليد شغالة' : 'فرامل اليد اتفصلت');
+  }
   if (e.code === 'KeyH') horn();
   if (e.code === 'KeyC') camMode = (camMode + 1) % 3;
   if (e.code === 'KeyE') interact();
-  if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);
 let touch = { gas: false, brake: false, left: false, right: false, handbrake: false, steer: 0 };
 /* توصيل مختار 22:15 لشريحة توحة الحيّة: توجيه تناظري (input.steer) + نظر بالسحب
    (onLook) + زر تفاعل مفسّر (setInteract) — كانت في touch-controls.mjs بلا مضيف. */
 let lookYaw = 0, lookPitch = 0, lookReturning = false;
-const touchCtl = matchMedia('(pointer:coarse)').matches // أزرار توحة على اللمس بس، مش على الديسكتوب
-  ? mountTouchControls({ onInput: i => { touch = i; },
-      onLook: r => { lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
-                     lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.65);
-                     lookReturning = r.phase === 'end'; },
-      onAction: a => { if (a === 'horn') horn(); else if (a === 'interact') interact();
-                       else if (a === 'camera') camMode = (camMode + 1) % 3; } })
-  : null;
+function applyQuality(partial, all) { // جودة إعدادات توحة توصل للرندر فعليًا
+  const q = all?.quality ?? partial?.quality;
+  if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; }
+  else if (q === 'high') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); sun.castShadow = true; }
+  else if (q === 'medium') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); sun.castShadow = true; }
+}
+slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hideLegacy: true,
+  hostSlot: el => { // محتوى الموبايل القديم (شغلانة/بيت/جيران/سكن/طاقة) جوه موبايل توحة، بلا زرّي موبايل
+    for (const app of document.querySelectorAll('#phone .app')) el.appendChild(app);
+    renderNeighbor();
+  },
+  onInput: i => { touch = i; },
+  onLook: r => { lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
+                 lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.65);
+                 lookReturning = r.phase === 'end'; },
+  onAction: a => { if (a === 'horn') horn(); else if (a === 'interact') interact();
+                   else if (a === 'camera') camMode = (camMode + 1) % 3; },
+  onSettings: applyQuality,
+  onToggle: open => { if (open) renderNeighbor(); } });
+if (!slice.ok || slice.touchWarning || slice.legacyWarning)
+  console.warn('[integration] slice warnings', slice.ok, slice.touchWarning, slice.legacyWarning);
 function interactContext() { // سياق زر التفاعل: نفس مسافات interact() بالظبط
   if (Math.abs(player.speed) > 1.2) return null;
   const p = player.pos;
@@ -756,7 +802,7 @@ function interact() {
     const cost = Math.ceil(need * DATA.fuelPrice92 / 20); // سعر 92 من economy.json
     if (need <= 2) return toast('التانك مليان ⛽');
     if (game.money < cost) return toast(`البنزين بـ ${cost} ج، مش مكفي`);
-    game.money -= cost; player.fuel = 100; persist(); refreshHUD();
+    game.money -= cost; vehicle.fuelLiters = tankLiters(vehicle); player.fuel = 100; persist(); refreshHUD();
     return toast(`فوّلت بـ ${cost} ج ⛽ يلا بينا`);
   }
   for (const s of shopSpots) {
@@ -784,7 +830,7 @@ function interact() {
 let camMode = 0;
 const clock = new THREE.Clock();
 const camPos = new THREE.Vector3(0, 8, 44);
-let lineTimer = 0, hudTimer = 0;
+let lineTimer = 0, hudTimer = 0, saveTimer = 10;
 
 function collide(pos, radius) {
   let hit = false;
@@ -807,43 +853,35 @@ function collide(pos, radius) {
 }
 
 function step(dt) {
-  const gas = keys.ArrowUp || keys.KeyW || touch.gas;
-  const brake = keys.ArrowDown || keys.KeyS || touch.brake;
-  const left = keys.ArrowLeft || keys.KeyA || touch.left;
-  const right = keys.ArrowRight || keys.KeyD || touch.right;
-  const hand = keys.Space || touch.handbrake;
-
-  const maxSpeed = player.fuel > 0 ? vehicleParams.topSpeedMs : 6;
-  const accel = player.fuel > 0 ? 11 : 3;
-  if (gas) player.speed += accel * dt * (1 - Math.abs(player.speed) / (maxSpeed * 1.6));
-  else if (brake) player.speed -= (player.speed > .5 ? vehicleParams.brake : 7) * dt;
-  else player.speed -= player.speed * .55 * dt;      // مقاومة هوا واحتكاك
-  if (hand) player.speed -= player.speed * 2.2 * dt;
-  player.speed = clamp(player.speed, -9, maxSpeed);
-  if (Math.abs(player.speed) < .04 && !gas && !brake) player.speed = 0;
+  const phoneOpen = !!slice?.phoneOpen;
+  const gas = !phoneOpen && (keys.ArrowUp || keys.KeyW || touch.gas);
+  const brake = !phoneOpen && (keys.ArrowDown || keys.KeyS || touch.brake);
+  const hand = handbrakeLatch || touch.handbrake; // toggle كيبورد أو لمس توحة
 
   // كيبورد ثنائي، ولمس تناظري: steer توحة -1=يسار..1=يمين، وsteerTarget هنا عكسه
-  const steerTarget = (keys.ArrowLeft || keys.KeyA) ? 1
+  const steerTarget = phoneOpen ? 0
+    : (keys.ArrowLeft || keys.KeyA) ? 1
     : (keys.ArrowRight || keys.KeyD) ? -1
     : Number.isFinite(touch.steer) ? -clamp(touch.steer, -1, 1) : 0;
-  player.steer += (steerTarget - player.steer) * Math.min(1, dt * 9);
-  const turnRate = player.steer * clamp(Math.abs(player.speed) / 9, 0, 1) * (hand ? 1.7 : 1.05) * (0.7 + vehicleParams.grip * 0.4);
-  player.heading += turnRate * dt * Math.sign(player.speed || 1);
-
+  // نموذج تامر: بنزين/رجوع (الرجوع يفرمل الأول وهو ماشي) وفرامل يد، بلا تراكم أنظمة فرملة
+  stepVehicle(vehicle, { throttle: gas ? 1 : 0, reverse: brake ? 1 : 0,
+    handbrake: hand, steer: steerTarget }, dt);
   const prev = player.pos.clone();
-  player.pos.x -= Math.sin(player.heading) * player.speed * dt;
-  player.pos.z -= Math.cos(player.heading) * player.speed * dt;
+  player.pos.set(vehicle.x, 0, vehicle.z);
+  player.heading = vehicle.heading - Math.PI;
+  player.speed = vehicle.speed; player.steer = vehicle.steer;
   if (collide(player.pos, 1.35)) {
+    vehicle.x = player.pos.x; vehicle.z = player.pos.z; // التصادم عند المضيف، والنموذج يكمل من مكانه المصحح
     if (Math.abs(player.speed) > 4) {
       player.damage = clamp(player.damage + Math.abs(player.speed) * .7, 0, 100);
       game.comfort = clamp(game.comfort - 14, 0, 100);
       toast('خبطت! 💥 العربية اتضررت والراكب اتضايق');
     }
-    player.speed *= .25;
+    vehicle.speed *= .25; player.speed = vehicle.speed;
   }
   const moved = player.pos.distanceTo(prev);
   if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = DATA.fareBase + game.tripDist * DATA.farePerMeter; } // أساس الأجرة من economy.json
-  player.fuel = clamp(player.fuel - moved * .012 - (gas ? dt * .05 : 0), 0, 100);
+  player.fuel = clamp(vehicle.fuelLiters / tankLiters(vehicle) * 100, 0, 100); // البنزين من خزان النموذج
   game.energy = clamp(game.energy - dt * .22, 0, 100);
   game.hour = (game.hour + dt / 150) % 24;            // اليوم الكامل ~ ساعة لعب
   game.totalHours += dt / 150;                        // رتيب: ما بيلفش مع اليوم
@@ -877,7 +915,7 @@ function step(dt) {
     for (const w of t.mesh.userData.wheels) w.rotation.x -= t.speed * dt / .36;
     // خبطة مرور خفيفة
     if (t.mesh.position.distanceTo(player.pos) < 3.1 && Math.abs(player.speed) > 3) {
-      player.speed *= .4; player.damage = clamp(player.damage + 5, 0, 100);
+      vehicle.speed *= .4; player.speed = vehicle.speed; player.damage = clamp(player.damage + 5, 0, 100);
       game.comfort = clamp(game.comfort - 10, 0, 100);
       toast('حاسب! خبطت عربية تانية 🚗💥');
     }
@@ -964,14 +1002,14 @@ function step(dt) {
   camera.lookAt(player.pos.x - Math.sin(camAngle) * 7, 1.3 + lookPitch * 7,
     player.pos.z - Math.cos(camAngle) * 7);
 
-  /* صوت الموتور */
-  if (audio && engineOsc) {
-    engineOsc.frequency.value = 55 + Math.abs(player.speed) * 4.6 + (gas ? 22 : 0);
-    engineGain.gain.value = game.started ? .016 + Math.abs(player.speed) * .0009 : 0;
-  }
+  /* صوت الموتور من شريحة توحة عبر slice.frame في animate — الصوت القديم ساكت */
+  if (engineGain) engineGain.gain.value = 0;
   if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
   hudTimer -= dt;
-  if (hudTimer <= 0) { refreshHUD(); drawMinimap(); touchCtl?.setInteract(interactContext()); hudTimer = .18; }
+  if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18;
+    if (slice?.phoneOpen) renderNeighbor(); } // لوحة الجار ما تقدمش والموبايل مفتوح
+  saveTimer -= dt;
+  if (saveTimer <= 0) { persist(); saveTimer = 10; } // حفظ دوري: totalHours ما يضيعش بقفل مفاجئ
 }
 
 function drawMinimap() {
@@ -1003,6 +1041,13 @@ function animate() {
     scene.background = new THREE.Color(0x9fd4ee);
     sun.position.set(160, 240, 120);
   }
+  const navT = game.passenger ? (game.phase === 'pickup' ? game.passenger.at : game.passenger.to) : null;
+  slice?.frame({ dt, mode: 'drive', paused: !game.started || !!slice.phoneOpen,
+    interact: game.started ? interactContext() : null,
+    navTarget: navT ? { label: game.phase === 'pickup' ? game.passenger.name : game.passenger.dest,
+      x: navT.x, z: navT.z } : null,
+    player: { x: player.pos.x, z: player.pos.z, heading: player.heading },
+    speedMs: player.speed });
   renderer.render(scene, camera);
 }
 newPassenger(); refreshHUD(); drawMinimap(); animate();
