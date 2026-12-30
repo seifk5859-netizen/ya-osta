@@ -88,7 +88,8 @@ export const NEIGHBORS: Record<NeighborId, Neighbor> = {
 };
 
 export function neighborAt(id: NeighborId, hour: number): NeighborBlock {
-  const h = ((hour % 24) + 24) % 24;
+  const safeHour = Number.isFinite(hour) ? hour : 12; // ساعة فاسدة من حفظ ما توقعش الجدول
+  const h = ((safeHour % 24) + 24) % 24;
   const block = NEIGHBORS[id].schedule.find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`neighbor schedule gap: ${id} @ ${h}`);
   return block;
@@ -130,7 +131,7 @@ export function applyFavor(standing: Standing, id: NeighborId, action: FavorActi
 export type NeighborHelp = "borrow_small" | "rooftop_key" | "ride_tip" | "meal_invite" | "complaint";
 /** What a neighbor does for/against the hero at their current standing. */
 export function helpAt(standing: Standing, id: NeighborId): NeighborHelp[] {
-  const s = Number.isFinite(standing[id]) ? standing[id] : 0;
+  const s = Number.isFinite(standing?.[id]) ? standing[id] : 0; // standing فاضي من حفظ فاسد = صفر
   if (s <= -30) return ["complaint"];
   const out: NeighborHelp[] = [];
   if (s >= 20) out.push("borrow_small");
@@ -155,13 +156,20 @@ const EVENT_TEXT: Record<NeighborEvent["kind"], string> = {
   elevator_chat: "حكى في الأسانسير عن شغلانة ممكن تنفعك",
   fuse_out: "الكهربا فصلت في الدور وعايز حد يشوف الفيوز",
 };
+// Same guard as family.ts: a rand() outside [0,1) or NaN must never yield
+// an event with undefined from/kind/text or an out-of-range borrow amount.
+function safeRoll(rand: () => number, nanValue: number): number {
+  const v = rand();
+  if (!Number.isFinite(v)) return nanValue;
+  return Math.min(1 - Number.EPSILON, Math.max(0, v));
+}
 export function neighborEvent(day: number, rand: () => number): NeighborEvent | null {
-  if (rand() >= NEIGHBOR_EVENT_CHANCE) return null;
+  if (safeRoll(rand, 1) >= NEIGHBOR_EVENT_CHANCE) return null;
   const ids = Object.keys(NEIGHBORS) as NeighborId[];
-  const from = ids[Math.floor(rand() * ids.length)];
+  const from = ids[Math.floor(safeRoll(rand, 0) * ids.length)];
   const kinds = Object.keys(EVENT_TEXT) as NeighborEvent["kind"][];
-  const kind = kinds[Math.floor(rand() * kinds.length)];
-  const amount = kind === "borrow" ? 50 + Math.round(rand() * 100) : 0;
+  const kind = kinds[Math.floor(safeRoll(rand, 0) * kinds.length)];
+  const amount = kind === "borrow" ? 50 + Math.round(safeRoll(rand, 0) * 100) : 0;
   return { day, from, kind, amount, text: EVENT_TEXT[kind] };
 }
 export { rng };

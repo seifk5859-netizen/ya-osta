@@ -74,7 +74,8 @@ export const NEIGHBORS = {
 };
 
 export function neighborAt(id, hour) {
-  const h = ((hour % 24) + 24) % 24;
+  const safeHour = Number.isFinite(hour) ? hour : 12; // ساعة فاسدة من حفظ ما توقعش الجدول
+  const h = ((safeHour % 24) + 24) % 24;
   const block = NEIGHBORS[id].schedule.find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`neighbor schedule gap: ${id} @ ${h}`);
   return block;
@@ -111,7 +112,7 @@ export function applyFavor(standing, id, action) {
 
 /** What a neighbor does for/against the hero at their current standing. */
 export function helpAt(standing, id) {
-  const s = Number.isFinite(standing[id]) ? standing[id] : 0;
+  const s = Number.isFinite(standing?.[id]) ? standing[id] : 0; // standing فاضي من حفظ فاسد = صفر
   if (s <= -30) return ["complaint"];
   const out = [];
   if (s >= 20) out.push("borrow_small");
@@ -132,12 +133,19 @@ const EVENT_TEXT = {
   elevator_chat: "حكى في الأسانسير عن شغلانة ممكن تنفعك",
   fuse_out: "الكهربا فصلت في الدور وعايز حد يشوف الفيوز",
 };
+// Same guard as family.ts: a rand() outside [0,1) or NaN must never yield
+// an event with undefined from/kind/text or an out-of-range borrow amount.
+function safeRoll(rand, nanValue) {
+  const v = rand();
+  if (!Number.isFinite(v)) return nanValue;
+  return Math.min(1 - Number.EPSILON, Math.max(0, v));
+}
 export function neighborEvent(day, rand) {
-  if (rand() >= NEIGHBOR_EVENT_CHANCE) return null;
+  if (safeRoll(rand, 1) >= NEIGHBOR_EVENT_CHANCE) return null;
   const ids = Object.keys(NEIGHBORS);
-  const from = ids[Math.floor(rand() * ids.length)];
+  const from = ids[Math.floor(safeRoll(rand, 0) * ids.length)];
   const kinds = Object.keys(EVENT_TEXT);
-  const kind = kinds[Math.floor(rand() * kinds.length)];
-  const amount = kind === "borrow" ? 50 + Math.round(rand() * 100) : 0;
+  const kind = kinds[Math.floor(safeRoll(rand, 0) * kinds.length)];
+  const amount = kind === "borrow" ? 50 + Math.round(safeRoll(rand, 0) * 100) : 0;
   return { day, from, kind, amount, text: EVENT_TEXT[kind] };
 }

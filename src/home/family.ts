@@ -64,7 +64,8 @@ export const SCHEDULES: Record<MemberId, ScheduleBlock[]> = {
 };
 
 export function whereAt(member: MemberId, hour: number): ScheduleBlock {
-  const h = ((hour % 24) + 24) % 24;
+  const safeHour = Number.isFinite(hour) ? hour : 12; // ساعة فاسدة من حفظ ما توقعش الجدول
+  const h = ((safeHour % 24) + 24) % 24;
   const block = SCHEDULES[member].find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`schedule gap: ${member} @ ${h}`);
   return block;
@@ -96,11 +97,18 @@ const REASONS: [MemberId, string][] = [
 ];
 /** One roll per day: fires with ECONOMY.familyRequestChancePerDay (20%),
  *  amount uniform in ECONOMY.familyRequestRange (100–400). */
+// A rand() outside [0,1) — or NaN from a corrupt save — must never crash
+// the roll or push the amount out of range. NaN on the fire roll = no fire.
+function safeRoll(rand: () => number, nanValue: number): number {
+  const v = rand();
+  if (!Number.isFinite(v)) return nanValue;
+  return Math.min(1 - Number.EPSILON, Math.max(0, v));
+}
 export function familyRequest(day: number, rand: () => number): FamilyRequest | null {
-  if (rand() >= ECONOMY.familyRequestChancePerDay) return null;
+  if (safeRoll(rand, 1) >= ECONOMY.familyRequestChancePerDay) return null;
   const [lo, hi] = ECONOMY.familyRequestRange;
-  const amount = Math.round(lo + rand() * (hi - lo));
-  const [from, reason] = REASONS[Math.floor(rand() * REASONS.length)];
+  const amount = Math.round(lo + safeRoll(rand, 0) * (hi - lo));
+  const [from, reason] = REASONS[Math.floor(safeRoll(rand, 0) * REASONS.length)];
   return { day, from, amount, reason };
 }
 

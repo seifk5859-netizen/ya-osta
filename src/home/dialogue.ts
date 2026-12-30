@@ -144,6 +144,7 @@ const REPLIES: Record<StandingTier, DialogueReply[]> = {
 export function neighborDialogue(
   id: NeighborId, hour: number, standing: Standing, seed = 0,
 ): Dialogue | null {
+  if (!NEIGHBORS[id]) return null; // id فاسد من حفظ قديم ما يوقعش الحوار
   const block = neighborAt(id, Number.isFinite(hour) ? hour : 12);
   if (!["entrance", "elevator", "stairs", "rooftop", "balcony"].includes(block.place)) return null;
   const tier = standingTier(standing, id);
