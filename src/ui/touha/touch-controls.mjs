@@ -1,6 +1,7 @@
 // تحكم لمس كامل للموبايل — نواة نقية قابلة لاختبار Node + تركيب DOM رقيق.
 // التكامل عند مختار: يستبدل #touch في index.html ويغذي deriveDriveInput في الحلقة.
 export const TOUCH_CONTROLS_CSS = `
+#touha-drive,#touha-drive *,#touha-steerbar,#touha-steer-hint,#touha-look-hint{box-sizing:border-box}
 #touha-drive{position:fixed;z-index:8;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));
  display:flex;justify-content:space-between;direction:ltr;pointer-events:none;
  padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(12px + env(safe-area-inset-right,0px))}
@@ -10,7 +11,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive .td-right{align-items:flex-end}
 #touha-drive button[hidden]{display:none}
 #touha-drive button.td-idle{opacity:.45}
-#touha-drive button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;
+#touha-drive button{width:64px;height:64px;padding:0;border-radius:50%;border:0;background:#000a;color:#fff;
  font-size:24px;cursor:pointer;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #touha-drive button.td-small{width:56px;height:56px;font-size:20px}
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
@@ -130,7 +131,7 @@ export function reduceTouchEvent(state, ev = {}) {
     for (const s of [...Object.values(state.held), ...Object.values(state.edge)]) if (s !== bucket) s.delete(pointerId); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
       if (state.steerPointer === pointerId) state.steerPointer = Object.entries(state.steerDrag).sort((a,b)=>(a[1].seq??0)-(b[1].seq??0)).at(-1)?.[0] ?? null; }
-    if (control === 'run' && !bucket.has(pointerId)) state.runLatch = !state.runLatch; // دوسة تشغّل ودوسة تطفي، انزلاق فوقه لا يبدّل
+    if (control === 'run' && bucket.size === 0) state.runLatch = !state.runLatch; // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
     bucket.add(pointerId); state.active.add(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;

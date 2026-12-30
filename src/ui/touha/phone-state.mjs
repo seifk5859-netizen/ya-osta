@@ -63,7 +63,7 @@ export function notify(state, channel, text = null) {
 export function sendFamilyNeeds(state) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', wallet: 0 };
   sanitize(state); // حفظ فاسد unread/inbox لا يوقع الإرسال بعد الخصم
-  state.wallet = Math.floor(money(state.wallet));
+  state.wallet = money(state.wallet); // كسر المحفظة لا يُؤكل حتى عند فشل الإرسال: الخصم بالمبلغ الصحيح والباقي يفضل
   state.familySentToday = Math.floor(money(state.familySentToday));
   state.familyNeed = Math.round(money(state.familyNeed)); // جنيهات صحيحة: لا كسر يفضل في مصدر الحقيقة
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', wallet: state.wallet, message: 'الموبايل فصل شحن — اشحنه الأول' }; // حالة لا HUD بس

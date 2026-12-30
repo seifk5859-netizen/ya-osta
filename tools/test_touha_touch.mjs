@@ -502,3 +502,16 @@ interact37.l.keydown({ key: 'Enter', repeat: false, preventDefault(){} });
 ok(acts37.join() === 'interact', 'r37 keyboard Enter fires when interact context exists');
 tc37c.destroy();
 console.log(`touha touch tests round37 final: ${n}/${n} passed`);
+
+// جولة 38 — box-sizing ذاتي: مقاسات الأزرار لا تعتمد على reset المضيف
+ok(TOUCH_CONTROLS_CSS.includes('#touha-drive,#touha-drive *') && TOUCH_CONTROLS_CSS.includes('box-sizing:border-box'), 'r38 touch css box-sizing self-contained');
+ok(/#touha-drive button\{width:64px;height:64px;padding:0/.test(TOUCH_CONTROLS_CSS), 'r38 touch buttons padding zero: 52px means 52px at 360px');
+console.log(`touha touch tests round38: ${n}/${n} passed`);
+const s38 = createTouchInput();
+reduceTouchEvent(s38, { type: 'down', pointerId: 1, control: 'run' });
+reduceTouchEvent(s38, { type: 'down', pointerId: 2, control: 'run' });
+ok(s38.runLatch === true, 'r38 second finger on run does not toggle latch off');
+reduceTouchEvent(s38, { type: 'up', pointerId: 1, control: 'run' });
+reduceTouchEvent(s38, { type: 'up', pointerId: 2, control: 'run' });
+ok(s38.runLatch === true, 'r38 run latch survives release');
+console.log(`touha touch tests round38 final: ${n}/${n} passed`);

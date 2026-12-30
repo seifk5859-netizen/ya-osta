@@ -200,7 +200,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
       // سرعة العربية الكاملة للهروب بس لو البطل على نصفها الأمامي (في طريقها فعلًا):
       // عربية ماشية بعيد عنه أو جنبه كانت تقذفه بسرعتها 12م/ث وينزلق بعد الخروج بلا إدخال
       const dynSpeed = Math.min(12, Math.max(0, ...dyn.filter(b => (state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0).map(b => Math.hypot(b.vx, b.vz))));
-      const esc = Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed); // خبطة في النص: مخرج جنب بسرعة مشي = العربية تعدي خلاله 1.04م؛ الهروب بسرعتها يقفل الاختراق
+      const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS))); // مسافة الخروج الجانبي أكبر من نصف القطر: هروب بسرعة العربية بس يخلي مقدمتها تعدي المركز (اختراق 0.58م مثبت)؛ التناسب مع المسافة يقفله
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;
       const ev = Math.min(step > 0 ? move / step : 0, SPEEDS.run); state.vx = ux * ev; state.vz = uz * ev; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج

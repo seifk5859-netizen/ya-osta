@@ -206,7 +206,7 @@ export function attachTouhaUi(opts = {}) {
       resync(); // محفظة/حاجة اللعبة الجديدة فورًا، لا قيم قديمة لحد أول sync
       // عقد الريسيت: المضيف يضبط فلوس/حاجة اللعبة الجديدة قبل reset() فتُعتمد هنا، وأول أجرة بعدها تدخل الدفتر لا تُبتلع
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
-      saveLocal(true); safe(persist); hud.notifyChanged(); return { ok: true, battery: phone.battery };
+      saveLocal(true, false); safe(persist); hud.notifyChanged(); return { ok: true, battery: phone.battery }; // reset لا يتبنى حفظ تبويب تاني: لعبة جديدة ببطارية ميتة موروثة
     },
     rolloverDay(need) { // يوم جديد عند المضيف أولًا حتى لا تطمسه المزامنة
       if (destroyed) return { ok: false, reason: 'destroyed' };
@@ -256,7 +256,7 @@ export function attachTouhaUi(opts = {}) {
       return ok;
     },
     destroy() {
-      if (destroyed) return; destroyed = true; const openD = phone.open, offerD = phone.offer, nextD = phone.nextOffer; saveLocal(true); phone.open = openD; phone.offer = offerD; phone.nextOffer = nextD; doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture);
+      if (destroyed) return; destroyed = true; const openD = phone.open, offerD = phone.offer, nextD = phone.nextOffer; saveLocal(true, false); phone.open = openD; phone.offer = offerD; phone.nextOffer = nextD; doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture);
       if (phone.open) { phone.open = false; safe(() => onToggle?.(false)); }
       if (phone.offer) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.offer })); // عرض معلق لا يضيع بصمت عند التدمير
       if (phone.nextOffer) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.nextOffer }));

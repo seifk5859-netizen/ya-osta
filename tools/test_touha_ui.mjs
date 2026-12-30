@@ -1425,3 +1425,77 @@ panel37c.children[1].children.find(b => b.dataset.app === 'family').click();
 ok(panel37c.children[2].textContent.includes('عايزين سكر وشاي') && panel37c.children[2].textContent.includes('الإجمالي'), 'r37 family history shown beside basket total');
 ui37c.destroy();
 console.log(`touha ui tests round37: ${n}/${n} passed`);
+
+// جولة 38 — واجهة دمج واحدة + box-sizing + مواضع مقاسة
+import { mountTouhaSlice } from '../src/ui/touha/mount.mjs';
+import { TOUHA_HUD_CSS } from '../src/ui/touha/hud.mjs';
+ok(TOUHA_HUD_CSS.includes('#touha-offer,#touha-offer *') && TOUHA_HUD_CSS.includes('box-sizing:border-box'), 'r38 hud css box-sizing covers banner/strip/nav/btn');
+const doc38 = fakeDoc();
+const origAppendChild38 = doc38.body.appendChild.bind(doc38.body);
+doc38.body.appendChild = k => { if (k.id) doc38.body.children.push(k); return origAppendChild38(k); };
+// getElementById في fakeDoc يقرأ خريطة append بس: وسّعها لتشمل appendChild
+const byId38 = id => doc38.body.children.find(e => e.id === id) ?? null;
+doc38.getElementById = byId38;
+const legacy38 = new El('button'); legacy38.id = 'phoneBtn'; legacy38.style.display = '';
+doc38.body.append(legacy38);
+const actions38 = [], offers38 = [];
+const slice38 = mountTouhaSlice({ game: { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 },
+  doc: doc38, storage: false, onAction: (a, src) => actions38.push(a + ':' + src),
+  onOffer: r => offers38.push(r) });
+ok(slice38.ok && slice38.touch && slice38.touha && slice38.heroCtl, 'r38 mount wires touch+ui+hero in one call');
+ok(legacy38.style.display === '', 'r38 mount hideLegacy defaults false: legacy phone not silently hidden');
+ok(!byId38('touha-touch'), 'r38 mount no duplicate horn/interact buttons');
+slice38.frame({ interact: { label: 'اركب' }, nav: { label: 'البنزينة', distM: 300, relativeBearingDeg: 0 } });
+ok(slice38.touha.phone.nav?.label === 'البنزينة', 'r38 frame forwards nav');
+slice38.offer({ id: 'J38', kind: 'taxi', text: 'زبون', fare: 80, expiresIn: 30 });
+slice38.frame({ paused: true, dt: 10 });
+ok(slice38.touha.phone.offer?.id === 'J38', 'r38 frame paused: offer clock does not die');
+slice38.frame({ paused: false, dt: 0.01 });
+const banner38 = byId38('touha-offer');
+banner38.children[1].children[0].click(); // اقبل من البانر
+ok(offers38.length === 1 && offers38[0].accepted === true, 'r38 offer accept reaches host once');
+slice38.cancelJob();
+ok(offers38.length === 2 && offers38[1].cancelled === true, 'r38 cancel after accept is a distinct event, not deduped away');
+slice38.cancelJob();
+ok(offers38.length === 2, 'r38 second cancel emits nothing');
+// مواضع مقاسة: لوحة مفتوحة على تطبيق تاني + عرض = بانر تحت اللوحة فعليًا
+slice38.offer({ id: 'J38b', kind: 'taxi', text: 'زبون تاني', fare: 60, expiresIn: 30 });
+byId38('touha-phone-btn').click();
+const panel38 = byId38('touha-phone');
+panel38.children[1].children.find(b => b.dataset.app === 'wallet').click();
+panel38.offsetHeight = 300;
+slice38.touha.hud.render(true);
+ok(banner38.hidden === false && banner38.style.top.includes('372px'), 'r38 banner top measured below open panel');
+slice38.destroy();
+// fallback: game غير جاهز = لمس فقط بلا رمي
+const doc38b = fakeDoc();
+doc38b.body.appendChild = k => { doc38b.body.children.push(k); return k; };
+doc38b.getElementById = id => doc38b.body.children.find(e => e.id === id) ?? null;
+const slice38b = mountTouhaSlice({ doc: doc38b, onAction: () => {} });
+ok(slice38b.ok && slice38b.reason === 'touch_only_no_game' && slice38b.frame({ interact: null }) === true, 'r38 mount fallback touch-only without game');
+ok(slice38b.offer({ id: 1 }).ok === false, 'r38 fallback offer safe shape');
+slice38b.destroy();
+console.log(`touha ui tests round38: ${n}/${n} passed`);
+
+// جولة 38ب — عيوب مراجعة منطق مثبتة
+{ // عربية جاية في وش بطل واقف: المركز لا يدخل جسمها
+  const hero38 = createHeroState(); hero38.x = 0; hero38.z = 0;
+  let centerInside38 = 0, maxPen38 = 0;
+  for (let i = 0; i < 180; i++) { const cz = -6 + 5 * i / 60;
+    const car = { minX: -0.9, maxX: 0.9, minZ: cz - 2.2, maxZ: cz + 2.2, vx: 0, vz: 5 };
+    stepHero(hero38, { x: 0, z: 0 }, 1 / 60, [], [car]);
+    if (hero38.x > car.minX && hero38.x < car.maxX && hero38.z > car.minZ && hero38.z < car.maxZ) centerInside38++;
+    const cx = Math.min(car.maxX, Math.max(car.minX, hero38.x)), czz = Math.min(car.maxZ, Math.max(car.minZ, hero38.z));
+    maxPen38 = Math.max(maxPen38, 0.35 - Math.hypot(hero38.x - cx, hero38.z - czz)); }
+  ok(centerInside38 === 0 && maxPen38 < 0.35, `r38 car front hit: center never inside car (pen ${maxPen38.toFixed(3)})`);
+}
+const doc38c = fakeDoc();
+const ui38c = attachTouhaUi({ game: { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc38c, storage: false });
+ui38c.phone.history.messages = 42; ui38c.phone.ledger = [null];
+ok(ui38c.hud.render(true) === true, 'r38 hud render survives corrupt history/ledger');
+ui38c.destroy();
+const p38 = createPhoneState({ wallet: 100.99, familyNeed: 180 });
+ok(sendFamilyNeeds(p38).ok === false && p38.wallet === 100.99, 'r38 failed family send keeps wallet fraction');
+const p38b = createPhoneState({ wallet: 240.99, familyNeed: 180 });
+ok(sendFamilyNeeds(p38b).ok && Math.abs(p38b.wallet - 60.99) < 1e-9, 'r38 family send deducts exact need, fraction stays');
+console.log(`touha ui tests round38 final: ${n}/${n} passed`);
