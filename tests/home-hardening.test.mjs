@@ -46,5 +46,48 @@ for (const [family, neighbors, dialogue, tag] of [
   const borrow = neighbors.neighborEvent(3, seq([0, 0, 0, 5]));
   assert.equal(borrow.kind, "borrow", tag);
   assert.ok(borrow.amount >= 50 && borrow.amount <= 150, tag);
+
+  // Fractional day from a save must match the phone view (which floors):
+  // duesOn(7.5) used to drop the rent silently. Corrupt day = no dues.
+  assert.deepEqual(family.duesOn(7.5), [{ day: 7, kind: "rent", amount: 1200 }], tag);
+  assert.deepEqual(family.duesOn(11.2), [{ day: 11, kind: "installment", amount: 900 }], tag);
+  assert.deepEqual(family.duesOn(NaN), [], tag);
+  assert.deepEqual(family.duesOn(Infinity), [], tag);
+  assert.deepEqual(family.duesOn(0.5), [], tag);
+
+  // Favor farming guard: one positive favor per neighbor per 24 game-hours.
+  // (Wired index pattern capped Hagg Mahmoud in 14 clicks before this.)
+  let r = neighbors.applyFavorOnce({}, {}, "hagg_mahmoud", "carry_bags", 8);
+  assert.equal(r.applied, true, tag); assert.equal(r.delta, 6, tag);
+  assert.equal(r.standing.hagg_mahmoud, 6, tag); assert.equal(r.nextAt, 32, tag);
+  const r2 = neighbors.applyFavorOnce(r.standing, r.stamps, "hagg_mahmoud", "fix_fuse", 8);
+  assert.equal(r2.applied, false, tag); assert.equal(r2.reason, "cooldown", tag);
+  assert.equal(r2.standing, r.standing, tag); // same ref: host can skip persist churn
+  assert.equal(neighbors.favorCooldownLeft(r.stamps, "hagg_mahmoud", 8), 24, tag);
+  // Another neighbor is unaffected; exactly +24h is ready again.
+  assert.equal(neighbors.applyFavorOnce(r.standing, r.stamps, "umm_karim", "greet", 8).applied, true, tag);
+  assert.equal(neighbors.applyFavorOnce(r.standing, r.stamps, "hagg_mahmoud", "greet", 32).applied, true, tag);
+  // Negative actions always land and never burn/refresh the stamp.
+  const rn = neighbors.applyFavorOnce(r.standing, r.stamps, "hagg_mahmoud", "noise_late", 9);
+  assert.equal(rn.applied, true, tag); assert.equal(rn.delta, -8, tag); assert.equal(rn.stamps, r.stamps, tag);
+  // At the 100 cap a positive action does not burn the stamp.
+  const rc = neighbors.applyFavorOnce({ hagg_mahmoud: 100 }, {}, "hagg_mahmoud", "fix_fuse", 8);
+  assert.equal(rc.applied, false, tag); assert.equal(rc.reason, "limit", tag);
+  assert.deepEqual(rc.stamps, {}, tag);
+  // Partial clamp reports the real delta.
+  assert.equal(neighbors.applyFavorOnce({ hagg_mahmoud: 97 }, {}, "hagg_mahmoud", "fix_fuse", 8).delta, 3, tag);
+  // Corrupt stamps never lock forever; a slightly-future stamp still blocks
+  // (clock stepped back must not reopen farming); invalid inputs are no-ops.
+  assert.equal(neighbors.applyFavorOnce({}, { hagg_mahmoud: NaN }, "hagg_mahmoud", "greet", 8).applied, true, tag);
+  assert.equal(neighbors.applyFavorOnce({}, { hagg_mahmoud: Infinity }, "hagg_mahmoud", "greet", 8).applied, true, tag);
+  assert.equal(neighbors.applyFavorOnce({}, { hagg_mahmoud: 1e12 }, "hagg_mahmoud", "greet", 8).applied, true, tag);
+  assert.equal(neighbors.applyFavorOnce({}, { hagg_mahmoud: 10 }, "hagg_mahmoud", "greet", 8).reason, "cooldown", tag);
+  assert.equal(neighbors.applyFavorOnce({}, {}, "bogus_id", "fix_fuse", 8).reason, "invalid", tag);
+  assert.equal(neighbors.applyFavorOnce({}, {}, "hagg_mahmoud", "bogus", 8).reason, "invalid", tag);
+  assert.equal(neighbors.applyFavorOnce({}, {}, "hagg_mahmoud", "greet", NaN).reason, "invalid", tag);
+  // 14 instant clicks through the guard gain only the first favor.
+  let st = {}, sp = {};
+  for (let i = 0; i < 14; i++) { const q = neighbors.applyFavorOnce(st, sp, "hagg_mahmoud", "fix_fuse", 8); st = q.standing; sp = q.stamps; }
+  assert.equal(st.hagg_mahmoud, 10, tag);
 }
 console.log("home-hardening.test.mjs PASS");

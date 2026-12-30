@@ -110,6 +110,58 @@ export function applyFavor(standing, id, action) {
   return next;
 }
 
+// --- One positive favor per neighbor per game day ---------------------------
+// index.html wires neighbor replies straight into applyFavor + immediate
+// re-render, so at 08:00 (only Hagg Mahmoud encounterable) 14 clicks capped
+// his standing at 100 with persist() after each — proven by script. The host
+// should route replies through applyFavorOnce with a persisted monotonic
+// game-hour counter (totalHours, not hour-of-day) and persisted stamps.
+// Negative actions always land (being rude is never on cooldown); a positive
+// action at the 100 cap does not burn the stamp. Corrupt stamps never lock a
+// neighbor forever: non-finite, or more than one cooldown ahead of now
+// (impossible under a monotonic clock), are ignored; a stamp slightly ahead
+// (clock stepped back) still blocks, so rewinding time cannot farm.
+export const FAVOR_COOLDOWN_HOURS = 24;
+function usableStamp(stamps, id, nowHours) {
+  const s = stamps?.[id];
+  if (typeof s !== "number" || !Number.isFinite(s)) return null;
+  if (s > nowHours + FAVOR_COOLDOWN_HOURS) return null; // ختم فاسد ما يقفلش الجار للأبد
+  return s;
+}
+/** Hours until this neighbor can gain standing again; 0 = ready now. */
+export function favorCooldownLeft(stamps, id, nowHours) {
+  if (!NEIGHBORS[id]) return 0;
+  if (typeof nowHours !== "number" || !Number.isFinite(nowHours)) return FAVOR_COOLDOWN_HOURS;
+  const s = usableStamp(stamps, id, nowHours);
+  if (s === null) return 0;
+  return Math.max(0, s + FAVOR_COOLDOWN_HOURS - nowHours);
+}
+export function applyFavorOnce(standing, stamps, id, action, nowHours) {
+  const noop = (reason, nextAt = null) =>
+    ({ standing, stamps, applied: false, delta: 0, nextAt, reason });
+  if (!NEIGHBORS[id] || !Number.isFinite(FAVOR_DELTAS[action]) ||
+      typeof nowHours !== "number" || !Number.isFinite(nowHours)) return noop("invalid");
+  const cur = Number.isFinite(standing?.[id]) ? standing[id] : 0;
+  const wanted = FAVOR_DELTAS[action];
+  const clamped = Math.max(-100, Math.min(100, cur + wanted));
+  const delta = clamped - cur;
+  if (wanted > 0) {
+    const left = favorCooldownLeft(stamps, id, nowHours);
+    if (left > 0) return noop("cooldown", nowHours + left);
+    if (delta === 0) return noop("limit"); // عند السقف: ما تحرقش الختم على صفر
+    return {
+      standing: { ...standing, [id]: clamped },
+      stamps: { ...stamps, [id]: nowHours },
+      applied: true, delta, nextAt: nowHours + FAVOR_COOLDOWN_HOURS, reason: "applied",
+    };
+  }
+  if (delta === 0) return noop("limit");
+  return {
+    standing: { ...standing, [id]: clamped }, stamps,
+    applied: true, delta, nextAt: null, reason: "applied",
+  };
+}
+
 /** What a neighbor does for/against the hero at their current standing. */
 export function helpAt(standing, id) {
   const s = Number.isFinite(standing?.[id]) ? standing[id] : 0; // standing فاضي من حفظ فاسد = صفر

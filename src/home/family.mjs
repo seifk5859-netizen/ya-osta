@@ -117,10 +117,11 @@ export function familyRequest(day        , rand              )                  
                                                                                        
 /** Weekly dues: rent every 7 days from day 7; installment from day 11, weekly. */
 export function duesOn(day        )             {
+  const d = typeof day === "number" && Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1;
   const out             = [];
-  if (day >= 7 && day % 7 === 0) out.push({ day, kind: "rent", amount: ECONOMY.rentWeekly });
-  if (day >= ECONOMY.installmentFirstDueDay && (day - ECONOMY.installmentFirstDueDay) % 7 === 0)
-    out.push({ day, kind: "installment", amount: ECONOMY.installmentWeekly });
+  if (d >= 7 && d % 7 === 0) out.push({ day: d, kind: "rent", amount: ECONOMY.rentWeekly });
+  if (d >= ECONOMY.installmentFirstDueDay && (d - ECONOMY.installmentFirstDueDay) % 7 === 0)
+    out.push({ day: d, kind: "installment", amount: ECONOMY.installmentWeekly });
   return out;
 }
 /** Cash the player should keep aside today so dues never bounce. */
