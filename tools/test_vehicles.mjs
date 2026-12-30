@@ -49,5 +49,14 @@ v = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { fuelLiters: 0 }
 drive(v, { throttle: 1 }, 3);
 check("empty tank means no power", v.speed === 0);
 
+v = drive(taxi(), { reverse: 1 }, 10);
+check("reverse burns fuel", v.fuelLiters < 19.995);
+
+v = drive(taxi(), { throttle: 1, brake: 1 }, 180);
+check("jam creeping overheats and cuts power", v.overheated && v.engineTempC > 115);
+
+v = drive(taxi(), { throttle: 0.7 }, 180);
+check("cruising does not overheat", !v.overheated && v.engineTempC < 110);
+
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
