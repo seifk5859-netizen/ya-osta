@@ -92,6 +92,7 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
     s: clamp(s, 0, edge ? edge.length : 0),
     speed: clamp(speed, 0, 60),
     cruise: clamp(cruise, 2, 16),
+    yieldWait: 0, // ثواني وقوف منتظرًا أولوية تقاطع (كسر جمود بعد 4ث)
   };
 }
 
@@ -158,6 +159,74 @@ function obstacleGap(graph, v, obstacles) {
 }
 
 /**
+ * مسار العربية القريب كقطع مستقيمة محورّية: بقية حافتها الحالية + أول 16م من
+ * خروجها المختار. كل قطعة {x0,z0,x1,z1,d0} وd0 مسافة بدايتها من مركز العربية.
+ */
+function nearPath(graph, v, back = 0) {
+  const segs = [];
+  // back: امتداد خلف المركز (مؤخرة العربية التانية لسه في حارتك بعد ما مركزها عدّى)
+  const p0 = positionOnEdge(graph, v.edge, Math.max(0, v.s - back));
+  const p1 = positionOnEdge(graph, v.edge, v.edge.length);
+  segs.push({ x0: p0.x, z0: p0.z, x1: p1.x, z1: p1.z, d0: -(v.s - Math.max(0, v.s - back)) });
+  const next = v.nextEdge && v.nextEdge.from === v.edge.to ? v.nextEdge : null;
+  if (next) {
+    const q0 = positionOnEdge(graph, next, 0);
+    const q1 = positionOnEdge(graph, next, Math.min(16, next.length));
+    segs.push({ x0: q0.x, z0: q0.z, x1: q1.x, z1: q1.z, d0: v.edge.length - v.s });
+  }
+  return segs;
+}
+
+/** تقاطع قطعتين محورّيتين متعامدتين: مسافتا النقطة على كل مسار، أو null. */
+function segCross(a, b) {
+  const aVert = a.x0 === a.x1, bVert = b.x0 === b.x1;
+  if (aVert === bVert) return null; // متوازية/متعاكسة: القائد يعالجها، لا أولوية
+  const vSeg = aVert ? a : b, hSeg = aVert ? b : a;
+  const cx = vSeg.x0, cz = hSeg.z0;
+  const inRange = (val, p, q) => val >= Math.min(p, q) - 1e-9 && val <= Math.max(p, q) + 1e-9;
+  if (!inRange(cx, hSeg.x0, hSeg.x1) || !inRange(cz, vSeg.z0, vSeg.z1)) return null;
+  const dA = a.d0 + Math.abs(cx - a.x0) + Math.abs(cz - a.z0);
+  const dB = b.d0 + Math.abs(cx - b.x0) + Math.abs(cz - b.z0);
+  return { dA, dB };
+}
+
+/**
+ * أولوية تقاطع بلا إشارة: لو مسارك القريب بيقطع مسار عربية تانية (متعامدة أو
+ * لفة شمال قدام مستقيم معاكس)، اللي يوصل نقطة القطع الأول يعدي والتاني يقف
+ * قبلها بخط وقوف افتراضي يغذّي IDM. قبل كده عربيتين بفارق توقيت معين كانت
+ * مراكزهما تتطابق في قلب التقاطع (قياس: مسافة صفر). التعادل يحسمه رقم الحافة
+ * فلا يقف الاتنين، ووقوف 4ث يكسر أي جمود دائري. الملتزم فعلًا (قريب و سريع)
+ * لا يقف في قلب التقاطع إلا لو التاني جوّه نقطة القطع.
+ */
+function yieldGap(graph, vehicles, v) {
+  if (v.yieldWait > 4) return Infinity; // جمود: اتحرك بحذر بدل وقوف أبدي
+  const myPath = nearPath(graph, v);
+  let gap = Infinity;
+  for (const o of vehicles) {
+    if (o === v || !o.edge) continue;
+    // ترشيح رخيص: تقاطع مختلف تمامًا لا يهمنا
+    const nearNode = o.edge.to === v.edge.to || o.edge.from === v.edge.to
+      || (v.nextEdge && o.edge.to === v.nextEdge.to);
+    if (!nearNode) continue;
+    const otherPath = nearPath(graph, o, VEHICLE_LENGTH / 2);
+    for (const a of myPath) for (const b of otherPath) {
+      const hit = segCross(a, b);
+      if (!hit) continue;
+      const { dA: dMe, dB: dOther } = hit;
+      if (dMe > 16 || dOther < -VEHICLE_LENGTH || dOther > 22) continue;
+      const tMe = dMe / Math.max(v.speed, 0.8);
+      const tOther = Math.max(dOther, 0) / Math.max(o.speed, 0.8);
+      const otherFirst = dOther <= 0.5 || tOther < tMe - 0.25
+        || (Math.abs(tOther - tMe) <= 0.25 && o.edge.id < v.edge.id);
+      if (!otherFirst) continue;
+      if (dMe < 2.5 && v.speed > 2.5 && dOther > 0.5) continue; // ملتزم: كمّل
+      gap = Math.min(gap, Math.max(dMe - VEHICLE_LENGTH / 2 - 1.2, 0.05));
+    }
+  }
+  return gap;
+}
+
+/**
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
  * العربية اللي تعدي آخر الحافة تلف على خروج مختار وتكمل بالفائض، بلا اختفاء ولا لف حوالين المدينة.
  */
@@ -174,10 +243,15 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
       v.nextEdge = chooseNextEdge(graph, v.edge, rng);
     const lead = leaderGap(graph, list, v);
     const obs = obstacleGap(graph, v, obstacles);
-    const useObs = obs.gap < lead.gap;
-    v.accel = idmAcceleration({ speed: v.speed, cruise: v.cruise,
-      gap: useObs ? obs.gap : lead.gap,
-      leaderSpeed: useObs ? obs.leaderSpeed : lead.leaderSpeed });
+    const yld = yieldGap(graph, list, v);
+    // عدّاد جمود الأولوية: يقف منتظرًا فيتراكم، ويتحرك فيتصفّر
+    v.yieldWait = Number.isFinite(yld) && v.speed < 0.3
+      ? (v.yieldWait || 0) + step
+      : Math.max(0, (v.yieldWait || 0) - step * 0.25); // تناقص بطيء: زحف كسر الجمود يكمل
+    let gap = lead.gap, leaderSpeed = lead.leaderSpeed;
+    if (obs.gap < gap) { gap = obs.gap; leaderSpeed = obs.leaderSpeed; }
+    if (yld < gap) { gap = yld; leaderSpeed = 0; } // خط وقوف التقاطع ثابت
+    v.accel = idmAcceleration({ speed: v.speed, cruise: v.cruise, gap, leaderSpeed });
     return v.accel;
   });
   list.forEach((v, i) => {
