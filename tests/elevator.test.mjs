@@ -1,0 +1,175 @@
+// Headless checks for elevator movement + overload. Run: node tests/elevator.test.mjs
+import assert from "node:assert";
+import { ELEVATOR, Elevator, allStatesReachable, tripSeconds } from "../src/home/elevator.ts";
+
+const DT = 1 / 60;
+
+// Tick until predicate(elevator) holds; collect states, events, platform travel.
+function runUntil(e, predicate, maxS = 120) {
+  const states = new Set([e.state]);
+  const events = [];
+  let timeS = 0;
+  let travelM = 0;
+  let prevM = e.positionM;
+  while (!predicate(e) && timeS < maxS) {
+    events.push(...e.tick(DT));
+    timeS += DT;
+    travelM += e.platformDelta(prevM);
+    prevM = e.positionM;
+    states.add(e.state);
+    assert.ok(Number.isFinite(e.positionM), "position finite");
+    assert.ok(e.positionM >= 0 && e.positionM <= 15, `position in shaft: ${e.positionM}`);
+    assert.ok(Math.abs(e.velocityMps) <= ELEVATOR.speedMps + 1e-9, "speed capped");
+    if (e.state === "doors_open" || e.state === "doors_opening") {
+      assert.ok(e.isAligned(), `doors never open unaligned (pos ${e.positionM})`);
+    }
+    if (["accelerating", "cruising", "decelerating", "leveling"].includes(e.state)) {
+      assert.ok(e.doorsClosed, "no motion with doors open");
+    }
+  }
+  assert.ok(predicate(e), `reached condition within ${maxS}s (state ${e.state})`);
+  return { timeS, states, events, travelM };
+}
+
+function openDoors(e) {
+  assert.ok(e.go("doors_opening"), "doors_opening from idle_closed");
+  runUntil(e, (x) => x.state === "doors_open");
+}
+
+// --- Capacity / state graph -------------------------------------------------
+assert.equal(ELEVATOR.capacityKg, 320);
+assert.ok(allStatesReachable(), "all 12 states reachable");
+
+// --- Full trip 0 -> 5 --------------------------------------------------------
+// tripSeconds counts dwell + closing at origin + ride + opening at target,
+// so start the clock with the doors open at floor 0, passenger inside.
+const e = new Elevator();
+openDoors(e);
+assert.equal(e.requestFloor(5), 5);
+const up = runUntil(e, (x) => x.state === "doors_open" && x.floor === 5);
+assert.equal(e.positionM, 15, "exactly top floor height");
+assert.equal(e.floor, 5);
+assert.equal(e.velocityMps, 0);
+for (const s of ["accelerating", "cruising", "decelerating", "leveling"]) {
+  assert.ok(up.states.has(s), `traversed ${s}`);
+}
+for (const ev of ["doors_closed", "departed", "arrived", "doors_open"]) {
+  assert.ok(up.events.includes(ev), `event ${ev}`);
+}
+assert.ok(Math.abs(up.travelM - 15) < 1e-9, `platformDelta sums to travel: ${up.travelM}`);
+const estimateS = tripSeconds(0, 5);
+console.log("trip 0->5 simulated", up.timeS.toFixed(2), "s, tripSeconds", estimateS.toFixed(2), "s");
+assert.ok(Math.abs(up.timeS - estimateS) <= 2, "simulated time sane vs tripSeconds");
+
+// --- Return trip 5 -> 0 ------------------------------------------------------
+assert.equal(e.requestFloor(0), 0);
+const down = runUntil(e, (x) => x.state === "doors_open" && x.floor === 0);
+assert.equal(e.positionM, 0, "exactly ground, no undershoot");
+assert.ok(Math.abs(down.travelM + 15) < 1e-9, "platformDelta sums to -15 going down");
+for (const s of ["accelerating", "cruising", "decelerating", "leveling"]) {
+  assert.ok(down.states.has(s), `down traversed ${s}`);
+}
+
+// --- Overload blocks doors + motion, then clears -----------------------------
+const o = new Elevator();
+openDoors(o);
+o.requestFloor(3);
+o.setLoad(400);
+assert.ok(o.isOverloaded());
+assert.equal(o.state, "overload", "doors_open + 400kg -> overload");
+assert.equal(o.canGo("doors_closing"), false, "overload only goes to doors_open");
+assert.equal(o.go("doors_closing"), false, "cannot close doors overloaded");
+assert.equal(o.go("accelerating"), false, "cannot move overloaded");
+assert.equal(o.go("doors_open"), false, "cannot leave overload while still overloaded");
+let overloadEvents = [];
+for (let t = 0; t < 10; t += DT) overloadEvents.push(...o.tick(DT));
+assert.deepEqual(overloadEvents.filter((x) => x === "overload").length, 1, "overload emitted once");
+assert.equal(o.state, "overload", "still holding doors open after 10s");
+assert.equal(o.positionM, 0, "car did not move overloaded");
+
+o.setLoad(200);
+assert.equal(o.isOverloaded(), false);
+assert.equal(o.state, "doors_open", "load within capacity -> doors_open");
+const cleared = runUntil(o, (x) => x.state === "doors_open" && x.floor === 3);
+assert.ok(cleared.events.includes("overload_cleared"), "overload_cleared emitted");
+assert.equal(o.positionM, 9, "trip proceeds after clearing");
+
+// Overload with doors closed also prevents departure (go + requestFloor).
+const c = new Elevator();
+c.setLoad(400);
+assert.ok(c.canGo("accelerating"));
+assert.equal(c.go("accelerating"), false, "go() refuses motion while overloaded");
+c.requestFloor(2);
+for (let t = 0; t < 5; t += DT) c.tick(DT);
+assert.equal(c.state, "idle_closed", "departure held while overloaded");
+assert.equal(c.positionM, 0);
+c.setLoad(100);
+runUntil(c, (x) => x.state === "doors_open" && x.floor === 2);
+assert.equal(c.positionM, 6, "held call departs once load clears");
+
+// Overload appearing while doors close reopens them.
+const r = new Elevator();
+openDoors(r);
+r.requestFloor(2);
+runUntil(r, (x) => x.state === "doors_closing");
+r.setLoad(400);
+assert.equal(r.state, "doors_opening", "closing doors reopen on overload");
+runUntil(r, (x) => x.state === "overload");
+assert.equal(r.positionM, 0);
+
+// --- Sanitizing: NaN / negative / infinite load and dt -----------------------
+const n = new Elevator();
+n.setLoad(Number.NaN);
+assert.equal(n.loadKg, 0);
+n.setLoad(-50);
+assert.equal(n.loadKg, 0);
+n.setLoad(Number.POSITIVE_INFINITY);
+assert.equal(n.loadKg, 0);
+assert.equal(n.isOverloaded(), false);
+assert.deepEqual(n.tick(Number.NaN), []);
+assert.deepEqual(n.tick(-1), []);
+assert.equal(n.state, "idle_closed");
+assert.equal(n.positionM, 0);
+n.go("doors_opening");
+n.tick(1e9); // clamped to 0.25s: doors cannot finish a 3.5s cycle at once
+assert.equal(n.state, "doors_opening", "huge dt clamped");
+n.setLoad(Number.NaN);
+assert.equal(n.state, "doors_opening", "NaN load does not corrupt state");
+
+// --- requestFloor clamping ----------------------------------------------------
+const hi = new Elevator();
+assert.equal(hi.requestFloor(99), 5);
+assert.equal(hi.targetFloor, 5);
+const lo = new Elevator();
+assert.equal(lo.requestFloor(-3), 0);
+assert.equal(lo.targetFloor, 0);
+assert.equal(lo.state, "doors_opening", "already at floor 0: doors open");
+const nanReq = new Elevator();
+assert.equal(nanReq.requestFloor(Number.NaN), 0, "NaN request ignored");
+assert.equal(nanReq.state, "idle_closed");
+
+// --- Doors never open unaligned ----------------------------------------------
+const u = new Elevator();
+u.positionM = 7.5; // mid-shaft, between floors 2 and 3
+u.floor = 2;
+assert.equal(u.isAligned(), false);
+assert.equal(u.go("doors_opening"), false, "doors_opening refused mid-shaft");
+assert.equal(u.state, "idle_closed");
+
+const b = new Elevator();
+b.go("doors_opening");
+b.positionM = 7.5; // forced unaligned while opening
+b.floor = 2;
+runUntil(b, (x) => x.state === "doors_blocked");
+assert.notEqual(b.state, "doors_open", "opening aborts to blocked, never opens unaligned");
+
+// --- holdDoors pauses dwell ----------------------------------------------------
+const h = new Elevator();
+openDoors(h);
+h.holdDoors = true;
+for (let t = 0; t < 10; t += DT) h.tick(DT);
+assert.equal(h.state, "doors_open", "held doors stay open past dwell");
+h.holdDoors = false;
+runUntil(h, (x) => x.state === "idle_closed");
+
+console.log("elevator.test.mjs OK");
