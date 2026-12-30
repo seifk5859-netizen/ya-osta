@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   buildLaneGraph, positionOnEdge, chooseNextEdge,
-  idmAcceleration, makeVehicle, stepTraffic, VEHICLE_LENGTH,
+  idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
 } from '../src/roads/traffic.mjs';
 
 let passed = 0;
@@ -183,7 +183,7 @@ check('أولوية تقاطع: متعامدتان بكل فروق التوقي�
     for (let t = 0; t < secs; t += 1 / 30) {
       stepTraffic(graph, vehicles, 1 / 30, () => 0);
       for (const a of vehicles) for (const b of vehicles) if (a !== b) {
-        const pa = positionOnEdge(graph, a.edge, a.s), pb = positionOnEdge(graph, b.edge, b.s);
+        const pa = vehiclePosition(graph, a), pb = vehiclePosition(graph, b);
         md = Math.min(md, Math.hypot(pa.x - pb.x, pa.z - pb.z));
       }
     }
@@ -219,6 +219,77 @@ check('أولوية تقاطع: متعامدتان بكل فروق التوقي�
   C.nextEdge = straight(approaches[1]);
   const rl = run([A, C]);
   assert.ok(rl.md > VEHICLE_LENGTH && rl.passed, `لفة شمال: مسافة ${rl.md.toFixed(2)}`);
+});
+
+check('سير يمين على كل الحواف: الإزاحة دايمًا على يمين اتجاه السير', () => {
+  for (const e of graph.edges) {
+    const f = e.vertical ? { x: 0, z: e.dir } : { x: e.dir, z: 0 };
+    const right = { x: -f.z, z: f.x };
+    const p = positionOnEdge(graph, e, 30);
+    const node = graph.nodes[e.from];
+    const lateral = e.vertical ? p.x - e.lane : p.z - e.lane;
+    const rightLat = e.vertical ? right.x : right.z;
+    assert.ok(Math.abs(lateral * rightLat - 3.4) < 1e-9, `حافة ${e.id}`);
+    assert.ok(node);
+  }
+});
+
+const edgeAt = (vertical, dir, lane, fromCoord) => graph.edges.find(e =>
+  e.vertical === vertical && e.dir === dir && e.lane === lane
+  && (vertical ? graph.nodes[e.from].z : graph.nodes[e.from].x) === fromCoord);
+const exitTo = (edge, vertical, dir) =>
+  graph.edges.find(e => e.from === edge.to && e.vertical === vertical && e.dir === dir);
+
+check('اللفة قوس متصل: لا قفزة 4.81م ولا قفزة اتجاه في أي لفة', () => {
+  for (const [vertical, dir, label] of [[true, 1, 'مستقيم'], [false, 1, 'شمال'], [false, -1, 'يمين']]) {
+    const edge = edgeAt(true, 1, 0, -60);
+    const v = makeVehicle(edge, { s: 40, speed: 9, cruise: 9 });
+    v.nextEdge = exitTo(edge, vertical, dir);
+    let prev = vehiclePosition(graph, v), maxStep = 0, maxHeading = 0;
+    for (let t = 0; t < 4; t += 1 / 30) {
+      stepTraffic(graph, [v], 1 / 30, () => 0);
+      const p = vehiclePosition(graph, v);
+      maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.z - prev.z));
+      maxHeading = Math.max(maxHeading,
+        Math.abs(Math.atan2(Math.sin(p.headingY - prev.headingY),
+          Math.cos(p.headingY - prev.headingY))));
+      prev = p;
+    }
+    assert.ok(maxStep <= 9 / 30 + 0.02, `${label}: أكبر خطوة ${maxStep.toFixed(3)}م`);
+    assert.ok(maxHeading < 0.12, `${label}: أكبر قفزة اتجاه ${maxHeading.toFixed(3)}`);
+  }
+});
+
+check('أولوية تقاطع: المتقاطعان لا يخترقان، والمعاكس المستقيم لا يقف', () => {
+  const runPair = (aEdge, aNext, bEdge, bNext, secs = 7) => {
+    const a = makeVehicle(aEdge, { s: 40, speed: 9, cruise: 9 }); a.nextEdge = aNext;
+    const b = makeVehicle(bEdge, { s: 33.2, speed: 9, cruise: 9 }); b.nextEdge = bNext;
+    let min = Infinity;
+    for (let t = 0; t < secs; t += 1 / 60) {
+      stepTraffic(graph, [a, b], 1 / 60, () => 0);
+      const pa = vehiclePosition(graph, a), pb = vehiclePosition(graph, b);
+      min = Math.min(min, Math.hypot(pa.x - pb.x, pa.z - pb.z));
+    }
+    return { min, a, b };
+  };
+  const south = edgeAt(true, 1, 0, -60), east = edgeAt(false, 1, 0, -60);
+  const cross = runPair(south, exitTo(south, true, 1), east, exitTo(east, false, 1));
+  assert.ok(cross.min > 6, 'تقاطع عمودي: أقل مسافة مركزية ' + cross.min.toFixed(2));
+  const north = edgeAt(true, -1, 0, 60);
+  const left = runPair(south, exitTo(south, false, 1), north, exitTo(north, true, -1));
+  assert.ok(left.min > 6, 'لفة شمال ضد معاكس: ' + left.min.toFixed(2));
+  const oppA = makeVehicle(south, { s: 40, speed: 9, cruise: 9 });
+  oppA.nextEdge = exitTo(south, true, 1);
+  const oppB = makeVehicle(north, { s: 40, speed: 9, cruise: 9 });
+  oppB.nextEdge = exitTo(north, true, -1);
+  let minOpp = Infinity;
+  for (let t = 0; t < 5; t += 1 / 60) {
+    stepTraffic(graph, [oppA, oppB], 1 / 60, () => 0);
+    const pa = vehiclePosition(graph, oppA), pb = vehiclePosition(graph, oppB);
+    minOpp = Math.min(minOpp, Math.hypot(pa.x - pb.x, pa.z - pb.z));
+    assert.ok(oppA.speed > 8.5 && oppB.speed > 8.5, 'فرملة وهمية للمعاكس');
+  }
+  assert.ok(Math.abs(minOpp - 6.8) < 0.05, 'المعاكسان يمران على 6.8م: ' + minOpp.toFixed(2));
 });
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
