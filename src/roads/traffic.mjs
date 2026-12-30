@@ -12,10 +12,11 @@ export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
 
 /** عقد تقاطعات + حواف موجهة لكل اتجاه سير، حتمية من roadCenters بلا rnd. */
 export function buildLaneGraph(roadCenters, block) {
-  const centers = (Array.isArray(roadCenters) ? roadCenters : [])
-    .filter(Number.isFinite).slice().sort((a, b) => a - b);
+  // مراكز مكررة كانت تعمل عقدًا مزدوجة وحواف صفرية؛ وطول الحافة من التباعد
+  // الفعلي بين المركزين لا من block ثابت، عشان شبكة غير منتظمة ما تلفش بدري/متأخر.
+  const centers = [...new Set((Array.isArray(roadCenters) ? roadCenters : [])
+    .filter(Number.isFinite))].sort((a, b) => a - b);
   const n = centers.length;
-  const length = clamp(block, 1, 10000);
   const nodes = [], edges = [];
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n; j++)
@@ -23,6 +24,7 @@ export function buildLaneGraph(roadCenters, block) {
   const nodeId = (i, j) => i * n + j;
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n - 1; j++) {
+      const length = centers[j + 1] - centers[j];
       edges.push({ id: edges.length, from: nodeId(i, j), to: nodeId(i, j + 1), vertical: true, lane: centers[i], dir: 1, offset: LANE_OFFSET, length });
       edges.push({ id: edges.length, from: nodeId(i, j + 1), to: nodeId(i, j), vertical: true, lane: centers[i], dir: -1, offset: -LANE_OFFSET, length });
       edges.push({ id: edges.length, from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: centers[i], dir: 1, offset: -LANE_OFFSET, length });
@@ -71,28 +73,40 @@ export function chooseNextEdge(graph, edge, rng = Math.random) {
 export function idmAcceleration({ speed, cruise, gap = Infinity, leaderSpeed = 0,
   aMax = 2.2, brake = 3.0, s0 = 2.0, headway = 1.1 } = {}) {
   const v = clamp(speed, 0, 60), v0 = clamp(cruise, 1, 60);
+  // معاملات فاسدة (NaN من إعدادات مضيف مثلًا) كانت ترجع تسارع NaN يوقف العربية.
+  const A = clamp(finite(aMax, 2.2), 0.1, 10), B = clamp(finite(brake, 3.0), 0.1, 12);
+  const S0 = clamp(finite(s0, 2.0), 0, 10), T = clamp(finite(headway, 1.1), 0, 4);
   const free = 1 - Math.pow(v / v0, 4);
-  if (!Number.isFinite(gap)) return aMax * free;
+  if (!Number.isFinite(gap)) return A * free;
   const g = Math.max(gap, 0.1);
   const dv = v - clamp(leaderSpeed, 0, 60);
-  const sStar = s0 + v * headway + (v * dv) / (2 * Math.sqrt(aMax * brake));
-  return aMax * (free - Math.pow(Math.max(sStar, 0) / g, 2));
+  const sStar = S0 + v * T + (v * dv) / (2 * Math.sqrt(A * B));
+  return A * (free - Math.pow(Math.max(sStar, 0) / g, 2));
 }
 
 export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
   return {
     edge,
+    nextEdge: null, // خروج التقاطع الجاي، يُختار مسبقًا في stepTraffic
     s: clamp(s, 0, edge ? edge.length : 0),
     speed: clamp(speed, 0, 60),
     cruise: clamp(cruise, 2, 16),
   };
 }
 
-/** أقرب قائد: على نفس الحافة، أو على أي خروج من التقاطع اللي جاي (عشان ما تخبطش بعد اللفة). */
+/**
+ * أقرب قائد: على نفس الحافة، أو على الخروج المختار مسبقًا من التقاطع اللي جاي
+ * (عشان ما تخبطش بعد اللفة). قبل كده كان أي خروج بيتحسب، فعربية جاية في
+ * الحارة المعاكسة أو خارجة في لفة تانية تفرملك فرملة وهمية عند كل تقاطع.
+ * من غير مسار مختار لسه: كل الخروجات عدا المعاكس، احتياطًا.
+ */
 function leaderGap(graph, vehicles, v) {
   let gap = Infinity, leaderSpeed = 0;
   const consider = (g, speed) => { if (g > -VEHICLE_LENGTH && g < gap) { gap = g; leaderSpeed = speed; } };
-  const nextIds = new Set((graph.outgoing.get(v.edge.to) || []).map(e => e.id));
+  const routed = v.nextEdge && v.nextEdge.from === v.edge.to ? v.nextEdge : null;
+  const nextIds = routed
+    ? new Set([routed.id])
+    : new Set((graph.outgoing.get(v.edge.to) || []).filter(e => !isReverse(v.edge, e)).map(e => e.id));
   for (const o of vehicles) {
     if (o === v || !o.edge) continue;
     if (o.edge.id === v.edge.id && o.s > v.s)
@@ -114,6 +128,10 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random) {
     v.speed = clamp(v.speed, 0, 60);
     v.cruise = clamp(v.cruise, 2, 16);
     v.s = clamp(v.s, 0, v.edge.length);
+    // مسار مختار مسبقًا: الفرملة بعد التقاطع على الخروج اللي هتاخده فعلًا بس.
+    // مسار قديم (المضيف نقل العربية لحافة تانية) يتعاد اختياره.
+    if (!v.nextEdge || v.nextEdge.from !== v.edge.to)
+      v.nextEdge = chooseNextEdge(graph, v.edge, rng);
     const { gap, leaderSpeed } = leaderGap(graph, list, v);
     return idmAcceleration({ speed: v.speed, cruise: v.cruise, gap, leaderSpeed });
   });
@@ -122,10 +140,12 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random) {
     v.s += v.speed * step;
     let guard = 0;
     while (v.s >= v.edge.length && guard++ < 8) {
-      const next = chooseNextEdge(graph, v.edge, rng);
-      if (!next) { v.s = v.edge.length; v.speed = 0; break; }
+      const next = (v.nextEdge && v.nextEdge.from === v.edge.to)
+        ? v.nextEdge : chooseNextEdge(graph, v.edge, rng);
+      if (!next) { v.s = v.edge.length; v.speed = 0; v.nextEdge = null; break; }
       v.s -= v.edge.length;
       v.edge = next;
+      v.nextEdge = chooseNextEdge(graph, v.edge, rng);
     }
     if (v.s >= v.edge.length) v.s = v.edge.length;
   });
