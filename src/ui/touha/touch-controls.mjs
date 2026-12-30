@@ -16,10 +16,10 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}
 @media (max-height:420px){#touha-drive .td-cluster{gap:6px}#touha-drive .td-row{gap:6px}
- #touha-drive button{width:48px;height:48px}#touha-drive button.td-small{width:44px;height:44px}}
+ #touha-drive button{width:48px;height:48px}#touha-drive button.td-small{width:48px;height:48px}}
 @media (max-width:400px){#touha-drive{padding-left:8px;padding-right:8px}
  #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
- #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:44px;height:44px}}`;
+ #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:48px;height:48px}}`;
 
 const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];

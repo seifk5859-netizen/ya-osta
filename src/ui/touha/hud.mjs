@@ -44,6 +44,7 @@ const CSS = `
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
+#touha-stamina{position:fixed;z-index:8;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(220px,60vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
 #touha-phone .tp-offer{display:flex;gap:8px;margin-top:8px}
 #touha-phone .tp-offer[hidden]{display:none}
@@ -71,8 +72,8 @@ const CSS = `
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null,
-                                 onOffer = null, onMuted = null, onVolume = null, touchButtons = true } = {}) {
-  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, destroy() {} }); // شكل آمن كامل
+                                 onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true } = {}) {
+  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, setStamina: () => false, destroy() {} }); // شكل آمن كامل
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
 
@@ -135,7 +136,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (r.ok || r.expired) lastOfferResolveAt = Date.now();
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
     if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { if (r.promoted) audio?.notify?.(); } catch {} render(true); return; }
-    msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌';
+    msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌'; try { onToast?.(msg.textContent); } catch {} // تأكيد مرئي ولو اللوحة مقفولة والبانر اختفى
     try { onOffer?.(r); } catch {}
     try { if (r.accepted || r.promoted) audio?.notify?.(); } catch {}
     render(true);
@@ -199,7 +200,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     });
     touch.appendChild(b);
   }
-  if (touchButtons) doc.body.append(btn, panel, touch, banner); else doc.body.append(btn, panel, banner);
+  const stam = doc.createElement('div'); stam.id='touha-stamina'; stam.hidden=true; const stamBar=doc.createElement('i'); stam.appendChild(stamBar); stam.setAttribute?.('aria-label','التعب');
+  if (touchButtons) doc.body.append(btn, panel, touch, banner, stam); else doc.body.append(btn, panel, banner, stam);
 
   function viewText() {
     switch (phone.app) {
@@ -272,14 +274,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   render(true);
   return {
-    ok: true, render, update: () => render(false),
+    ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} stam.hidden=n>=0.999; stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
     notifyChanged: () => render(true),
     destroy() {
       if (destroyed) return; destroyed = true;
       try { hornRelease?.(); } catch {} // تدمير يسكّت كلاكسنا بس، لا كلاكس تحكم لمس ممسوك على صوت مشترك
       doc.removeEventListener?.('keydown', onKey);
       if (hornDocRelease) { doc.removeEventListener?.('pointerup', hornDocRelease); doc.removeEventListener?.('pointercancel', hornDocRelease); hornDocRelease = null; } // لا تسريب إغلاق يحتفظ بـaudio/phone
-      btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.();
+      btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.(); stam.remove?.();
     },
   };
 }

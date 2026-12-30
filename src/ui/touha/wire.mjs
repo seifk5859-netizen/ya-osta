@@ -12,7 +12,7 @@ const num = (v, d = 0) => Number.isFinite(v) ? v : (typeof v === 'string' && v.t
 const safe = fn => { try { fn?.(); } catch {} };
 const deadApi = reason => ({ ok: false, reason, phone: null, audio: null, hud: null, sync: () => false,
   notify: () => ({ ok: false, reason }), offer: () => ({ ok: false, reason }),
-  charge: () => 0, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
+  charge: () => 0, setStamina: () => false, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
 
 export function attachTouhaUi(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
@@ -61,8 +61,9 @@ export function attachTouhaUi(opts = {}) {
     game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery;
   };
   let acc = 0, destroyed = false, wasOpen = false;
+  const gesture = () => { safe(() => snd.unlock?.()); doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); }; doc.addEventListener?.('pointerdown', gesture); doc.addEventListener?.('keydown', gesture); // أول إيماءة في أي حتة تفتح الصوت، لا زر الموبايل بس
   let hud; try { hud = createTouhaHud({ // أزرار HUD اللمسية تُخفى تلقائيًا لو تحكم القيادة مركّب: لا ازدواج كلاكس
-    doc, phone, audio: snd, onAction, onOffer, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: resync,
+    doc, phone, audio: snd, onAction, onOffer, onToast: toast, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: resync,
     onToggle(open) { wasOpen = open; safe(() => onToggle?.(open)); },
     onMuted() { game.muted = !!snd.muted; safe(persist); },
     onVolume(v) { game.volume = v; safe(persist); },
@@ -158,8 +159,9 @@ export function attachTouhaUi(opts = {}) {
       if (r.ok) { if (!batteryDead(phone)) safe(() => snd.notify?.()); hud.notifyChanged(); }
       return r;
     },
+    setStamina(v){ return destroyed ? false : hud.setStamina?.(v); },
     destroy() {
-      if (destroyed) return; destroyed = true;
+      if (destroyed) return; destroyed = true; doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture);
       if (phone.open) { phone.open = false; safe(() => onToggle?.(false)); }
       if (phone.offer) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.offer })); // عرض معلق لا يضيع بصمت عند التدمير
       if (phone.nextOffer) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.nextOffer }));

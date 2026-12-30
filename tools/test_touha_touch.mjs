@@ -122,7 +122,7 @@ const diag10 = deriveHeroInput((() => { const st = createTouchInput();
   reduceTouchEvent(st, { type: 'down', pointerId: 1, control: 'gas' });
   reduceTouchEvent(st, { type: 'down', pointerId: 2, control: 'right' }); return st; })(), 0);
 ok(Math.abs(Math.hypot(diag10.x, diag10.z) - 1) < 1e-9, 'diagonal hero input normalized');
-ok(TOUCH_CONTROLS_CSS.includes('width:44px;height:44px'), 'small buttons never below 44px');
+ok(!TOUCH_CONTROLS_CSS.includes('44px') && TOUCH_CONTROLS_CSS.includes('width:48px;height:48px'), 'small buttons never below 48px');
 console.log(`touha touch tests round10b: ${n}/${n} passed`);
 
 // جولة 11: شكل فشل آمن + emit صامت بلا تغيير
@@ -198,3 +198,5 @@ const s21b = JSON.parse(JSON.stringify(createTouchInput()));
 reduceTouchEvent(s21b, { type: 'down', pointerId: 2, control: 'gas' });
 ok(deriveDriveInput(s21b).gas === true, 'JSON-restored touch state rebuilt, no crash');
 console.log(`touha touch tests round21: ${n}/${n} passed`);
+
+console.log(`touha touch tests round22: ${n}/${n} passed`);

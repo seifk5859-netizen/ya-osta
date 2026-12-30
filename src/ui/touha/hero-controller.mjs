@@ -28,7 +28,7 @@ export function createHeroController(opts = {}) {
     const g = gripNow();
     setGrip(hero, g);
     animator.setGrip(g);
-    if (touch) { safe(() => touch.setMode?.(mode)); safe(() => touch.setEnabled?.(hostEnabled && !phoneOpen && !destroyed)); }
+    if (touch) { safe(() => touch.setMode?.(mode)); safe(() => touch.setEnabled?.(hostEnabled && !destroyed && (mode === 'foot' || !phoneOpen))); }
     return g;
   };
   apply();
@@ -97,7 +97,7 @@ export function createHeroController(opts = {}) {
                  grip: g, mode, pose: pose.pose,
                  hands: !wh || g === 'phone' ? null : g === 'gear' ? { ...wh, right: null } : wh }; } // موبايل/فتيس: لا إيدين على الطارة معًا
       // على الرجلين: لمس مفعّل يغذي، والموبايل المفتوح يعطله فالكيبورد بس يمشي ببطء المسكة
-      const input = (!phoneOpen && touch?.heroInput)
+      const input = (touch?.heroInput)
         ? safe(() => touch.heroInput(f.cameraYaw ?? 0)) ?? f.keyboard
         : f.keyboard;
       const r = stepHero(hero, input ?? { x: 0, z: 0 }, dt, f.colliders ?? [], f.dynamicColliders ?? []);
