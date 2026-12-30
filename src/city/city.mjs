@@ -427,7 +427,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // كل الصناديق الصلبة في bucket واحد ملوّن (trim)، الزجاج bucket، واليفط
   // Mesh مدمج واحد بأطلس يفط من بيانات سماح — الأساسي ظاهر حتى في Low.
   {
-    const trimMats = [], trimColors = [], glassMats = [], glassColors = [];
+    const trimMats = [], trimColors = [], glassPanels = []; // لوحات داخليات مدمجة (سماح)
     const C = h => new THREE.Color(h);
     const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x3e2f22), canopyC = C(0xbfae94);
     // صندوق على واجهة مبنى: u إزاحة على الواجهة، n بروز من سطحها، w عرض، d عمق
@@ -458,9 +458,14 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       put(b, u, 3.08, .13, sw, .32, .3, pilC);                   // عتب واجهة تحت اليافطة
       for (const mu of [-sw / 6, sw / 6])
         put(b, u + mu, 1.57, .1, .12, 2.65, .12, C(0x37474f));   // قوائم زجاج
-      const glowC = C(shop.kelvin <= 3000 ? 0x8a5a28 : shop.kelvin <= 4000 ? 0x9a7a3a
-        : shop.kelvin <= 5000 ? 0x8f8a6a : 0x5a7a8f);            // زجاج مضاء بلون كلفن سماح
-      put(b, u, 1.55, .02, sw - .9, 2.6, .08, glowC, glassMats, glassColors);
+      // لوح زجاج/داخلية: نفس موضع/مقاس الزجاج القديم، لكن وجهه أطلس داخليات
+      // لكل نوع (رفوف/كاونتر/بضاعة) بدل لون مصمت — يُبنى مدمجًا تحت.
+      { const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+        const tan = [dir[1], -dir[0]];
+        const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+        glassPanels.push({ x: b.x + dir[0] * (front + .02) + tan[0] * u, y: 1.55,
+          z: b.z + dir[1] * (front + .02) + tan[1] * u, w: sw - .9, h: 2.6, d: .08,
+          face: b.face, kind: shop.kind }); }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
       const lum = c => .3 * c.r + .59 * c.g + .11 * c.b;
@@ -471,8 +476,183 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       put(b, u + sg.w / 2 + .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
     }
     inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
-    inst(boxGeo, std({ roughness: .25, metalness: .15 }), glassMats,
-      { colors: glassColors, receive: true });
+    // أطلس داخليات 2x8 (خلية 512x144 ≈ نسبة اللوح): كل نوع محل داخلية مرسومة
+    // بظلال بضاعته وإضاءة كلفنه، بدل زجاج مصمت. Mesh مدمج واحد = نفس draw
+    // call الزجاج القديم ونفس مثلثاته (12/لوح)، بلا أنوار إضافية.
+    const interiorAtlas = canvasTex(THREE, 1024, 1152, g => {
+      const wall = k => k <= 3000 ? '#926439' : k <= 4000 ? '#927762'
+        : k <= 5000 ? '#928376' : '#928c86';
+      const lamp = k => k <= 3000 ? '#ffd7b3' : k <= 4000 ? '#ffe9d7'
+        : k <= 5000 ? '#fff3e9' : '#fffbf7';
+      SHOPS.forEach((shop, i) => {
+        const x0 = (i % 2) * 512, y0 = Math.floor(i / 2) * 144, W = 512, H = 144;
+        g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip(); g.translate(x0, y0);
+        const grad = g.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, lamp(shop.kelvin)); grad.addColorStop(.35, wall(shop.kelvin));
+        grad.addColorStop(1, '#4a3a2c');
+        g.fillStyle = grad; g.fillRect(0, 0, W, H);
+        // لمبات سقف بعدد fixtures
+        for (let f = 0; f < shop.fixtures; f++) {
+          const lx = 60 + f * (W - 120) / Math.max(1, shop.fixtures - 1);
+          g.strokeStyle = 'rgba(40,30,20,.7)'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, 14); g.stroke();
+          g.fillStyle = lamp(shop.kelvin);
+          g.beginPath(); g.arc(lx, 19, 7, 0, 7); g.fill();
+        }
+        const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+        const O = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+        const shelf = (x, y, w, rows, cols) => { // رفوف بضاعة ملونة
+          for (let r = 0; r < rows; r++) {
+            const sy = y + r * 26;
+            for (let cxi = 0; cxi < Math.floor(w / 18); cxi++)
+              R(x + cxi * 18 + 2, sy + 4 + ((cxi + r) % 3) * 2, 13, 18 - ((cxi + r) % 3) * 2,
+                cols[(cxi + r * 2) % cols.length]);
+            R(x - 3, sy + 23, w + 6, 4, '#3a2c20');
+          }
+        };
+        const counter = (x, w, c) => { R(x, 104, w, 40, c); R(x - 4, 100, w + 8, 6, '#2c2118'); };
+        const goods = ['#c1272d', '#e8a13a', '#2e7d32', '#1565c0', '#f2e3c6', '#7b4b94'];
+        switch (shop.kind) {
+          case 'food': // حلل كشري على كاونتر + سيخ شاورما
+            shelf(30, 34, 200, 2, goods); counter(20, 300, '#8a3324');
+            for (const px of [60, 130, 200]) { O(px, 92, 24, '#b9c0c6'); R(px - 26, 92, 52, 10, '#7d868d'); }
+            R(400, 30, 10, 80, '#5a4632'); O(405, 58, 26, '#a9713f'); O(405, 84, 20, '#8a5a30');
+            break;
+          case 'market': // تلاجة مشروبات + رفوف + كاشير
+            R(24, 26, 74, 118, '#dfe9ee'); R(30, 32, 62, 78, '#9fc6d8');
+            for (let r = 0; r < 4; r++) for (let cxi = 0; cxi < 5; cxi++) R(34 + cxi * 12, 36 + r * 19, 8, 14, goods[(cxi + r) % 6]);
+            shelf(130, 30, 240, 3, goods); counter(400, 92, '#24507a'); R(428, 78, 34, 24, '#22262b');
+            break;
+          case 'pharmacy': // رفوف بيضاء + صليب أخضر + فاترينة
+            shelf(26, 28, 300, 3, ['#ffffff', '#cfe8d8', '#e8f2ff', '#f6e8c9']);
+            R(420, 34, 14, 44, '#0a7a3d'); R(405, 49, 44, 14, '#0a7a3d');
+            counter(60, 300, '#e8f0ea');
+            for (const px of [110, 180, 250]) { R(px, 72, 20, 30, '#bcd8c6'); R(px + 6, 64, 8, 8, '#0a7a3d'); }
+            break;
+          case 'cafe': // طاولات وكراسي + بار + شيشة
+            shelf(330, 30, 150, 2, ['#f2c14e', '#e8e0d0', '#a9713f']);
+            counter(330, 160, '#4e342e'); R(356, 72, 44, 30, '#9aa3ab');
+            for (const px of [80, 190, 290]) { O(px, 104, 30, '#6d4c41'); R(px - 3, 104, 6, 34, '#3a2c20');
+              R(px - 52, 108, 20, 30, '#5a4632'); R(px + 34, 108, 20, 30, '#5a4632'); }
+            R(150, 62, 5, 44, '#37474f'); O(152, 56, 9, '#c1272d'); O(152, 116, 13, '#1565c0');
+            break;
+          case 'mechanic': // كاوتش مكدس + علب زيت + لوح عدة
+            for (const [px, py] of [[70, 112], [70, 74], [150, 112], [150, 74]]) {
+              O(px, py, 30, '#1c1e20'); O(px, py, 14, '#8d949b'); }
+            shelf(250, 32, 130, 2, ['#c1272d', '#e8a13a', '#37474f']);
+            for (let cxi = 0; cxi < 4; cxi++) R(410 + cxi * 24, 92, 18, 48, goods[cxi]);
+            counter(240, 150, '#37474f');
+            break;
+          case 'kiosk': // رفوف كثيفة للسقف + تلاجة + جرايد
+            shelf(24, 24, 300, 4, goods);
+            R(356, 24, 62, 120, '#dfe9ee'); R(362, 30, 50, 84, '#9fc6d8');
+            for (let r = 0; r < 4; r++) for (let cxi = 0; cxi < 4; cxi++) R(366 + cxi * 12, 34 + r * 20, 8, 15, goods[(cxi + r) % 6]);
+            for (let cxi = 0; cxi < 3; cxi++) R(438 + cxi * 22, 84 - cxi * 8, 18, 56, '#e8e0d0');
+            break;
+          case 'juice': // هرم برتقال + خلاطات + سباطة موز
+            for (let r = 0; r < 4; r++) for (let cxi = 0; cxi < 6 - r; cxi++)
+              O(60 + cxi * 30 + r * 15, 122 - r * 24, 14, r % 2 ? '#e86a00' : '#f49c2e');
+            counter(270, 220, '#00838f');
+            for (const px of [310, 380, 450]) { R(px - 14, 62, 28, 40, '#cfd8dc'); R(px - 9, 48, 18, 16, '#e86a00'); }
+            for (let cxi = 0; cxi < 5; cxi++) O(238 + cxi * 10, 44 + Math.abs(cxi - 2) * 6, 8, '#f2c14e');
+            break;
+          case 'bakery': // رفوف عيش بلدي + بُق فرن متوهج
+            for (let r = 0; r < 3; r++) { for (let cxi = 0; cxi < 9; cxi++)
+              O(46 + cxi * 34, 52 + r * 32, 15, r % 2 ? '#c98d4b' : '#dfae6d');
+              R(24, 64 + r * 32, 320, 5, '#5a4632'); }
+            R(380, 44, 104, 100, '#4a3428'); O(432, 104, 34, '#ff8c1a'); O(432, 108, 20, '#ffd23f');
+            break;
+          case 'butcher': // لحمة معلقة على خطافات + قرمة
+            R(30, 34, 340, 6, '#5a4632');
+            for (const px of [80, 160, 240, 320]) { R(px - 2, 40, 4, 16, '#9aa3ab');
+              O(px, 82, 27, '#9e2b35'); O(px - 8, 72, 12, '#c14b55'); R(px - 3, 50, 7, 18, '#f2e3c6'); }
+            O(440, 112, 30, '#a9713f'); R(436, 66, 6, 34, '#5a4632'); R(424, 58, 30, 12, '#b9c0c6');
+            counter(40, 320, '#e8e0d0');
+            break;
+          case 'clothes': // علّاقة هدوم + مانيكان
+            R(30, 44, 330, 6, '#37474f');
+            for (let cxi = 0; cxi < 9; cxi++) { const px = 48 + cxi * 36;
+              R(px, 50, 26, 58 + (cxi % 3) * 10, goods[cxi % 6]); }
+            O(438, 52, 13, '#e8c39e'); R(420, 66, 36, 52, '#ad1457'); R(434, 118, 6, 24, '#37474f');
+            break;
+          case 'mobile': // حيطة موبايلات مضيئة + فاترينة
+            for (let r = 0; r < 3; r++) for (let cxi = 0; cxi < 10; cxi++) {
+              R(34 + cxi * 34, 30 + r * 34, 24, 28, '#101c33');
+              R(38 + cxi * 34, 34 + r * 34, 16, 18, ['#35c4ff', '#ffd23f', '#7ee787'][ (cxi + r) % 3]); }
+            counter(120, 280, '#283593'); R(130, 84, 260, 18, '#bfe6ff');
+            break;
+          case 'barber': // مرايات + كراسي حلاقة + عمود
+            for (const px of [90, 230, 370]) { R(px - 42, 30, 84, 62, '#cfd8dc'); R(px - 36, 36, 72, 50, '#eaf4f8');
+              R(px - 24, 104, 48, 12, '#37474f'); R(px - 26, 84, 12, 34, '#263238'); R(px - 4, 116, 8, 24, '#9aa3ab'); }
+            for (let r = 0; r < 6; r++) R(478, 34 + r * 16, 18, 16, ['#c1272d', '#f5efe2', '#1446a0'][r % 3]);
+            break;
+          case 'greengrocer': // أقفاص خضار هرمية + بطيخ
+            for (let r = 0; r < 3; r++) for (let cxi = 0; cxi < 4 - r; cxi++) {
+              const px = 40 + cxi * 92 + r * 46, py = 96 - r * 38;
+              R(px, py, 84, 40, '#8a6f52');
+              for (let k = 0; k < 4; k++) O(px + 14 + k * 19, py - 2, 11, ['#2e7d32', '#c1272d', '#e8a13a', '#7cb342'][(k + r) % 4]); }
+            for (const [px, py] of [[440, 118], [440, 84], [472, 118]]) { O(px, py, 20, '#1e6b2e'); O(px - 6, py - 6, 6, '#7cb342'); }
+            break;
+          case 'laundry': // غسالات بفتحات دائرية + هدوم معلقة
+            for (let cxi = 0; cxi < 4; cxi++) { const px = 36 + cxi * 78;
+              R(px, 62, 68, 80, '#eceff1'); O(px + 34, 102, 24, '#37474f'); O(px + 34, 102, 15, '#90a4ae'); }
+            R(360, 40, 130, 5, '#37474f');
+            for (let cxi = 0; cxi < 4; cxi++) R(368 + cxi * 32, 46, 24, 44, goods[cxi]);
+            break;
+          case 'hardware': // سلم + مواسير + علب دهان
+            g.strokeStyle = '#8a6f52'; g.lineWidth = 7;
+            g.beginPath(); g.moveTo(70, 142); g.lineTo(120, 26); g.moveTo(130, 142); g.lineTo(176, 26); g.stroke();
+            for (let r = 0; r < 5; r++) R(82 + r * 11, 116 - r * 22, 52, 6, '#a9713f');
+            for (let cxi = 0; cxi < 5; cxi++) R(230 + cxi * 16, 34 + (cxi % 2) * 10, 10, 108, '#eceff1');
+            shelf(340, 44, 140, 3, ['#c1272d', '#1565c0', '#e8a13a', '#2e7d32']);
+            break;
+          case 'stationery': // رفوف كتب + شنط معلقة + ماكينة تصوير
+            shelf(26, 28, 260, 3, ['#4527a0', '#c1272d', '#1565c0', '#2e7d32', '#e8a13a']);
+            for (const px of [340, 396]) { R(px, 44, 40, 52, px === 340 ? '#c1272d' : '#1565c0');
+              R(px + 8, 34, 24, 12, '#37474f'); }
+            R(420, 92, 76, 50, '#eceff1'); R(428, 80, 60, 12, '#b0bec5');
+            break;
+          default:
+            shelf(30, 32, 300, 3, goods); counter(60, 300, '#6d4c41');
+        }
+        // انعكاس زجاج خفيف فوق الكل
+        g.fillStyle = 'rgba(255,255,255,.10)';
+        g.beginPath(); g.moveTo(90, 144); g.lineTo(210, 0); g.lineTo(290, 0); g.lineTo(170, 144); g.fill();
+        g.restore();
+      });
+    }, rnd);
+    { // لوحات الداخلية مدمجة بنفس نمط اليُفط (وجه +z المحلي نحو الشارع)
+      const base = new THREE.BoxGeometry(1, 1, 1);
+      const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
+      const pos = [], nor = [], uv = [], idx = [];
+      const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
+      const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
+      glassPanels.forEach((pn, pi) => {
+        const shopIdx = Math.max(0, SHOPS.findIndex(x => x.kind === pn.kind));
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[pn.face]);
+        mtx.compose(new THREE.Vector3(pn.x, pn.y, pn.z), q, new THREE.Vector3(pn.w, pn.h, pn.d));
+        const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 8;
+        for (let i = 0; i < bp.count; i++) {
+          v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
+          const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
+          nor.push(n.x, n.y, n.z);
+          if (bn.getZ(i) === 1) // وجه الشارع: خلية الداخلية بهامش ضد نزيف الـmips
+            uv.push(u0 + .01 + bu.getX(i) * .48, vTop - .01 - (1 - bu.getY(i)) * .105);
+          else uv.push(u0 + .004, vTop - .004);
+        }
+        for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + pi * bp.count);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      const glassMat = std({ map: interiorAtlas, roughness: .35, metalness: .1,
+        emissive: 0xffffff, emissiveMap: interiorAtlas, emissiveIntensity: .32 });
+      const glassMesh = add(new THREE.Mesh(geo, glassMat), glassPanels.length * 12);
+      glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
+      group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
+    }
     // أطلس يفط 2x8: كل خلية اسم محل بألوان سماح؛ جوانب الصندوق من ركن الخلية
     const signAtlas = canvasTex(THREE, 2048, 1024, g => { // خلية 1024x128 = نسبة اليافطة 8-9:1
       SHOPS.forEach((shop, i) => {
