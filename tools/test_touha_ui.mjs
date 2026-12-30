@@ -782,7 +782,8 @@ const h20a = createHeroState(), h20b = createHeroState();
 for (let i = 0; i < 60; i++) stepHero(h20a, { x: 1, z: 0 }, 1 / 60);
 for (let i = 0; i < 6; i++) stepHero(h20b, { x: 1, z: 0 }, 1 / 6);
 ok(Math.abs(h20a.x - h20b.x) < 0.05, 'slow frames equal split frames, no slow-motion');
-const h20c = createHeroState(); const wall20 = [{ minX: 1, maxX: 2, minZ: -5, maxZ: 5 }];
+const h20c = createHeroState(); h20c.vx = SPEEDS.run; h20c.heading = Math.PI / 2; // جري كامل فعلًا: من السكون التسارع الواقعي لا يبلغ الحائط في 0.5ث (جولة47)
+const wall20 = [{ minX: 1, maxX: 2, minZ: -5, maxZ: 5 }];
 const r20 = stepHero(h20c, { x: 1, z: 0, run: true }, 0.5, wall20);
 ok(h20c.x < 1 && r20.hit, 'substepped run cannot tunnel through wall');
 const h20d = createHeroState(); stepHero(h20d, { x: 1, z: 0 }, 60);
@@ -2147,6 +2148,513 @@ console.log(`touha ui tests round49: ${n}/${n} passed`);
   ae.close(); delete globalThis.AudioContext;
 }
 console.log(`touha ui tests round50: ${n}/${n} passed`);
+// كتلتا صوت المحرك/الأحداث من هذا المنسّق حُذفتا عند الدمج: جولات 48-50 أعادت بناء
+// audio-engine واختباراتها فوقه (round48-50 أعلاه)، فلا اختبار ميت ضد تنفيذ مستبدَل.
+// جولة 47 (seq249): مسكات واقعية — IK ثلاثي، يدين دركسيون بلا انفصال،
+// مسار فتيس عبر البوابة، إبهام موبايل بمعارضة، انتقال مسكة بسرعة محفوظة
+{
+  const G47 = await import('../src/ui/touha/grips.mjs');
+  const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
+  // مقاسات: كتف→طرف إصبع 44% من طول 1.75م، والرسغ هو hand في IK
+  ok(Math.abs((G47.ARM.upper + G47.ARM.fore + G47.ARM.hand) / 1.75 - 0.44) < 0.005, 'r47 arm proportions vs 1.75m stature');
+  const ik3 = G47.solveArmIK3D({ x: -0.205, y: 1.45, z: 0 }, { x: -0.19, y: 1.36, z: -0.44 }, { x: -0.55, y: -1, z: 0.35 });
+  ok(ik3.reached && ik3.reachError < 1e-9 && Math.abs(d3(ik3.elbow, { x: -0.205, y: 1.45, z: 0 }) - G47.ARM.upper) < 1e-9
+    && Math.abs(d3(ik3.hand, ik3.elbow) - G47.ARM.fore) < 1e-9, 'r47 IK3D exact bone lengths, wrist on target');
+  ok(ik3.elbowFlexion > G47.JOINT_LIMITS.elbowFlexionMin && ik3.elbowFlexion < G47.JOINT_LIMITS.elbowFlexionMax, 'r47 IK3D flexion within joint limits');
+  const ik3Far = G47.solveArmIK3D({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2 }, { x: 0, y: -1, z: 0 });
+  ok(!ik3Far.reached && ik3Far.reachError > 1 && ik3Far.elbowFlexion >= G47.JOINT_LIMITS.elbowFlexionMin - 1e-9, 'r47 IK3D far target: honest error, no hyperextension');
+  // يدين على الطارة ±90° بخطوات 1°: لا انفصال، لا انقلاب كوع، ثني داخل الحدود
+  const sg47 = G47.createSteeringGrip();
+  let maxRim47 = 0, flips47 = 0, prev47 = null, flexOk47 = true;
+  for (let d = -90; d <= 90; d += 1) {
+    const r = sg47.update(d * Math.PI / 180, 1 / 60);
+    maxRim47 = Math.max(maxRim47, r.left.rimError, r.right.rimError);
+    flexOk47 &&= [r.left, r.right].every(h => h.elbowFlexion >= G47.JOINT_LIMITS.elbowFlexionMin - 1e-9
+      && h.elbowFlexion <= G47.JOINT_LIMITS.elbowFlexionMax + 1e-9);
+    if (prev47) for (const side of ['left', 'right']) {
+      const a = r[side].elbowDir, b = prev47[side].elbowDir;
+      if (a.x * b.x + a.y * b.y + a.z * b.z < 0.9) flips47++;
+    }
+    prev47 = r;
+  }
+  ok(maxRim47 < 0.001 && flips47 === 0 && flexOk47, `r47 steering hands glued to rim +-90deg (rim err ${(maxRim47 * 1000).toFixed(3)}mm)`);
+  ok(sg47.update(Math.PI, 1 / 60).needsRegrip === true && sg47.update(NaN, 1 / 60).needsRegrip === true, 'r47 steering regrip flagged beyond range/corrupt');
+  ok(G47.steeringHands({ x: 0, y: 0 }, 0).onRim === true && Math.abs(G47.steeringHands({ x: 0, y: 0 }, 0).rightTangent - Math.PI / 2) < 1e-9, 'r47 steeringHands wrist tangent to rim');
+  // حلّال ذو ذاكرة يعبر بجوار الكتف بلا قفزة يد/كوع وبعظم دقيق
+  const solver47 = G47.createArmSolver({ pole: { x: 0, y: -1, z: 0.3 } });
+  let maxStep47 = 0, prevS47 = null, bones47 = true;
+  for (let x = 0.04; x >= -0.04; x -= 0.001) {
+    const r = solver47.update({ x: 0, y: 0, z: 0 }, { x, y: 0.002, z: 0 }, 1 / 60);
+    bones47 &&= Math.abs(d3(r.elbow, { x: 0, y: 0, z: 0 }) - G47.ARM.upper) < 1e-9
+      && Math.abs(d3(r.hand, r.elbow) - G47.ARM.fore) < 1e-9;
+    if (prevS47) maxStep47 = Math.max(maxStep47, d3(r.hand, prevS47.hand), d3(r.elbow, prevS47.elbow));
+    prevS47 = r;
+  }
+  ok(maxStep47 < 0.025 && bones47, `r47 arm solver near-shoulder no jump (max step ${(maxStep47 * 1000).toFixed(1)}mm)`);
+  // فتيس: 2→3 عبر حياد لا قطريًا، نهايات دقيقة، مدة واقعية
+  let gate47 = 0, prevK47 = null;
+  for (let i = 0; i <= 200; i++) {
+    const p = G47.gearPath('2', '3', i / 200);
+    if (prevK47 && Math.abs(p.knob.x - prevK47.x) > 1e-9 && Math.abs(p.knob.z) > 0.012) gate47++;
+    prevK47 = p.knob;
+  }
+  const gearEnd47 = G47.gearPath('2', '3', 1);
+  ok(gate47 === 0 && d3(gearEnd47.knob, G47.GEAR_GATES['3']) < 1e-9 && gearEnd47.duration > 0.3 && gearEnd47.duration < 0.7, 'r47 gear path through neutral gate, exact end');
+  ok(G47.gearPath('X', '3', 0.5).ok === false && G47.gearPath('1', '2', 0).pose.opposition > 0.5, 'r47 gear unknown flagged, grip pose has opposition');
+  // موبايل: معارضة إبهام وقوس مسح مستمر ومرآة يد يسرى
+  const fa47 = G47.fingerAngles(G47.GRIP_POSES.phone);
+  let maxTip47 = 0, prevT47 = null;
+  for (let i = 0; i <= 200; i++) {
+    const p = G47.phoneThumb(i / 200);
+    if (prevT47) maxTip47 = Math.max(maxTip47, Math.hypot(p.tip.x - prevT47.x, p.tip.y - prevT47.y));
+    prevT47 = p.tip;
+  }
+  ok(fa47.thumb.opposition > 0.4 && fa47.thumb.opposition <= G47.JOINT_LIMITS.thumbOpposition && maxTip47 < 0.003, 'r47 phone thumb opposition + smooth swipe arc');
+  ok(Math.abs(G47.phoneThumb(0.5, { side: 'left' }).tip.x + G47.phoneThumb(0.5).tip.x) < 1e-9, 'r47 phone thumb mirrors for left hand');
+  // انتقال مسكة: قطع في المنتصف يحفظ السرعة، وblend بلا سرعة عند الطرفين
+  const anim47 = G47.createGripAnimator('none'); anim47.setGrip('bag');
+  let prevP47 = anim47.pose().index, velB47 = 0;
+  for (let i = 0; i < 34; i++) { const p = anim47.update(1 / 240).pose.index; velB47 = (p - prevP47) * 240; prevP47 = p; }
+  anim47.setGrip('tray');
+  const velA47 = (anim47.update(1 / 240).pose.index - prevP47) * 240;
+  ok(Math.abs(velA47 - velB47) < 0.6, `r47 grip interrupt preserves finger velocity (${velB47.toFixed(2)}->${velA47.toFixed(2)})`);
+  ok(Math.abs(G47.blendGrip('none', 'bag', 0.001).index - G47.GRIP_POSES.none.index) < 0.001, 'r47 blendGrip eases in, no velocity snap');
+  let poseBound47 = true;
+  const anim47b = G47.createGripAnimator('none');
+  for (const g of ['bag', 'tray', 'phone', 'steering', 'gear', 'none']) {
+    anim47b.setGrip(g);
+    for (let i = 0; i < 20; i++) { const p = anim47b.update(1 / 240).pose;
+      poseBound47 &&= Object.entries(p).every(([k, v]) => k === 'wrist' ? Math.abs(v) <= 0.8 : v >= 0 && v <= 1); }
+  }
+  ok(poseBound47, 'r47 grip poses stay within anatomical bounds through interrupts');
+}
+
+{ // جولة 47: واقعية حركة — جيرك محدود، دوران جسم، ميلان، إيقاع خطوة متصل، stamina
+  const { strideLengthFor: sl47 } = await import('../src/ui/touha/movement.mjs');
+  const dt47 = 1 / 60;
+  // تسارع ناعم: أول فريم سرعة صغيرة (كان 0.092 بقفزة تسارع لحظية) وبلوغ 90% مشي في زمن بشري
+  const hw47 = createHeroState(); const rFirst47 = stepHero(hw47, { x: 0, z: 1 }, dt47);
+  ok(rFirst47.speed < 0.05, `r47 jerk-limited start, first frame speed ${rFirst47.speed.toFixed(3)}`);
+  let t90w47 = null;
+  for (let i = 1; i < 300 && t90w47 === null; i++) { const r = stepHero(hw47, { x: 0, z: 1 }, dt47);
+    if (r.speed >= 0.9 * SPEEDS.walk) t90w47 = (i + 1) * dt47; }
+  ok(t90w47 > 0.2 && t90w47 < 0.55, `r47 walk t90 human ${t90w47?.toFixed(2)}s`);
+  // وقوف من الجري: مسافة/زمن واقعيان لا جدار سرعة
+  const hr47 = createHeroState(); for (let i = 0; i < 240; i++) stepHero(hr47, { x: 0, z: 1, run: true }, dt47);
+  ok(hr47.lean > 0.08 && hr47.lean < 0.18, `r47 run forward lean ${(hr47.lean * 180 / Math.PI).toFixed(1)}deg`);
+  ok(hr47.cadence > 3 && hr47.cadence < 3.7, `r47 run cadence ${hr47.cadence.toFixed(2)} steps/s`);
+  const zStop47 = hr47.z; let tStop47 = null;
+  for (let i = 0; i < 300 && tStop47 === null; i++) { const r = stepHero(hr47, { x: 0, z: 0 }, dt47);
+    if (r.speed < 0.05) tStop47 = (i + 1) * dt47; }
+  ok(tStop47 > 0.5 && tStop47 < 1.2 && hr47.z - zStop47 > 1.1 && hr47.z - zStop47 < 1.9,
+     `r47 sprint stop ${tStop47?.toFixed(2)}s ${(hr47.z - zStop47).toFixed(2)}m`);
+  for (let i = 0; i < 60; i++) stepHero(hr47, { x: 0, z: 0 }, dt47); // ثانية وقوف: الميلان/الإيقاع ينحسران
+  ok(Math.abs(hr47.lean) < 0.03 && hr47.cadence < 0.2, 'r47 lean/cadence settle at standstill');
+  // انعكاس 180 جريًا: لا قفزة اتجاه (كانت 27.6°/فريم) ومحاذاة جسم/سرعة محفوظة بالقوس
+  const hv47 = createHeroState(); for (let i = 0; i < 240; i++) stepHero(hv47, { x: 0, z: 1, run: true }, dt47);
+  let maxJump47 = 0, maxMis47 = 0;
+  for (let i = 0; i < 300; i++) { const p = hv47.heading; stepHero(hv47, { x: 0, z: -1, run: true }, dt47);
+    maxJump47 = Math.max(maxJump47, Math.abs(Math.atan2(Math.sin(hv47.heading - p), Math.cos(hv47.heading - p))));
+    const sp = Math.hypot(hv47.vx, hv47.vz);
+    if (sp > 0.5) { const des = Math.atan2(hv47.vx, hv47.vz);
+      maxMis47 = Math.max(maxMis47, Math.abs(Math.atan2(Math.sin(des - hv47.heading), Math.cos(des - hv47.heading)))); } }
+  ok(maxJump47 < 0.09, `r47 reverse heading jump ${(maxJump47 * 180 / Math.PI).toFixed(2)}deg/frame`);
+  ok(maxMis47 < 0.6, `r47 reverse body/velocity misalign ${(maxMis47 * 180 / Math.PI).toFixed(1)}deg`);
+  ok(Math.abs(Math.abs(hv47.heading) - Math.PI) < 0.1 && hv47.vz < -3, 'r47 reverse completes facing/moving backward');
+  // بدء جانبي من السكون: الجسم يلف تدريجيًا لا يقفز 13.8°/فريم
+  const hs47 = createHeroState(); let maxSide47 = 0;
+  for (let i = 0; i < 180; i++) { const p = hs47.heading; stepHero(hs47, { x: 1, z: 0 }, dt47);
+    maxSide47 = Math.max(maxSide47, Math.abs(hs47.heading - p)); }
+  ok(maxSide47 < 0.09 && Math.abs(hs47.heading - Math.PI / 2) < 0.05,
+     `r47 sideways start turn ${(maxSide47 * 180 / Math.PI).toFixed(2)}deg/frame settles 90deg`);
+  // ميلان جانبي داخل انعطاف 90 جريًا
+  const ht47 = createHeroState(); for (let i = 0; i < 240; i++) stepHero(ht47, { x: 0, z: 1, run: true }, dt47);
+  let maxTurnLean47 = 0;
+  for (let i = 0; i < 240; i++) { stepHero(ht47, { x: 1, z: 0, run: true }, dt47);
+    maxTurnLean47 = Math.max(maxTurnLean47, Math.abs(ht47.turnLean)); }
+  ok(maxTurnLean47 > 0.1 && maxTurnLean47 < 0.32, `r47 turn lean ${(maxTurnLean47 * 180 / Math.PI).toFixed(1)}deg`);
+  // طول خطوة متصل: لا قفزة 0.72→1.05 عند تجاوز سرعة المشي
+  ok(Math.abs(sl47(SPEEDS.walk) - 0.716) < 0.01 && sl47(1.45) - sl47(1.4) < 0.02 && sl47(SPEEDS.run) > 1.2,
+     `r47 stride length continuous walk ${sl47(1.4).toFixed(3)} run ${sl47(4.2).toFixed(3)}`);
+  // إيقاع فعلي لا ينهار فوق سرعة المشي بشعرة (كان 1.9→1.3 خطوة/ث)
+  const cadAt47 = speed => { const len = 0.12 + (speed / SPEEDS.run) * 0.88, h = createHeroState(); h.vz = speed;
+    let r; for (let i = 0; i < 300; i++) { h.stamina = 1; h.exhausted = false; r = stepHero(h, { x: 0, z: len, run: true }, dt47); }
+    return r; };
+  const cadWalk47 = cadAt47(1.4), cadAbove47 = cadAt47(1.45);
+  ok(cadAbove47.cadence > cadWalk47.cadence * 0.9 && cadAbove47.stepInterval > 0.4 && cadAbove47.stepInterval < 0.65,
+     `r47 cadence no cliff 1.4->${cadWalk47.cadence.toFixed(2)} 1.45->${cadAbove47.cadence.toFixed(2)}`);
+  ok(cadWalk47.gaitPhase >= 0 && cadWalk47.gaitPhase < 1, 'r47 gaitPhase in [0,1) for knee bend');
+  // stamina: استرجاع واقفًا أسرع من ماشيًا (كانا متساويين 8.35ث)
+  const rec47 = inp => { const h = createHeroState(); h.stamina = 0; h.exhausted = true;
+    for (let i = 1; i < 3600; i++) { stepHero(h, inp, dt47); if (!h.exhausted) return i * dt47; } return Infinity; };
+  const recStand47 = rec47({ x: 0, z: 0 }), recWalk47 = rec47({ x: 0, z: 1 });
+  ok(recStand47 < recWalk47 * 0.7, `r47 stamina recover stand ${recStand47.toFixed(1)}s < walk ${recWalk47.toFixed(1)}s`);
+  // تصادم: اختراق صفر واهتزاز صفر مع انزلاق
+  const hWall47 = createHeroState(); let maxX47 = -Infinity; const xs47 = [];
+  for (let i = 0; i < 300; i++) { stepHero(hWall47, { x: 1, z: 0.2, run: true }, dt47, [{ minX: 2, maxX: 4, minZ: -10, maxZ: 10 }]);
+    maxX47 = Math.max(maxX47, hWall47.x); if (i > 180) xs47.push(hWall47.x); }
+  ok(maxX47 <= 1.65 + 1e-9 && Math.max(...xs47) - Math.min(...xs47) < 1e-6 && hWall47.z > 2,
+     `r47 wall zero penetration/jitter slide z=${hWall47.z.toFixed(2)}`);
+  // حقول فاسدة/حفظ قديم
+  const hBad47 = createHeroState(); hBad47.ax = NaN; hBad47.lean = 99; hBad47.gaitPhase = 7; hBad47.cadence = -3;
+  const rBad47 = stepHero(hBad47, { x: 0, z: 1 }, dt47);
+  ok(Number.isFinite(rBad47.lean) && Math.abs(rBad47.lean) <= 0.35 && rBad47.gaitPhase >= 0 && rBad47.gaitPhase < 1 && rBad47.cadence >= 0,
+     'r47 corrupt realism fields sanitized');
+  const hOld47 = createHeroState(); hOld47.stride = 0.36; delete hOld47.gaitPhase;
+  stepHero(hOld47, { x: 0, z: 0 }, 0);
+  ok(Math.abs(hOld47.gaitPhase - 0.5) < 0.01, 'r47 old save stride derives gaitPhase');
+  // متحكم: فاصل أصوات الخطوات من الإيقاع الفعلي + حقول وضعية في القيادة
+  const { createHeroController: chc47 } = await import('../src/ui/touha/hero-controller.mjs');
+  const delays47 = []; const c47 = chc47({ audio: { step: (sp, d) => delays47.push(d) } });
+  c47.setMode('foot');
+  for (let i = 0; i < 240; i++) c47.step(dt47, { keyboard: { x: 0, z: 1, run: true } });
+  let multi47 = null;
+  for (let i = 0; i < 6 && !multi47; i++) { delays47.length = 0;
+    const r = c47.step(0.5, { keyboard: { x: 0, z: 1, run: true } });
+    if (r.steps >= 2 && delays47.length >= 2) multi47 = { r, d: delays47[1] }; }
+  ok(!!multi47 && multi47.d > 0.26 && multi47.d < 0.36 && multi47.r.cadence > 3,
+     `r47 footstep audio interval from cadence ${multi47?.d.toFixed(3)}s`);
+  const c47b = chc47({}); c47b.hero.lean = 0.2; c47b.hero.cadence = 3;
+  const rDrive47 = c47b.step(0.5, {});
+  ok(Number.isFinite(rDrive47.lean) && rDrive47.lean < 0.05 && rDrive47.cadence < 0.5,
+     'r47 drive decays lean/cadence, pose fields present');
+}
+
+{ // جولة 47: HUD بلا كتابات DOM زائدة + مناطق آمنة + إتاحة (قياس قبل: 2850 كتابة/118 قراءة layout في 10ث قيادة)
+  let writes47 = 0, layout47 = 0;
+  class El47 {
+    constructor(tag) { this.tagName = tag; this.children = []; this.dataset = {}; this.listeners = {}; this.attrs = {};
+      this._text = ''; this._html = ''; this._hidden = false; this._cls = ''; this._oh = 120;
+      this.style = new Proxy({}, { set(t, k, v) { writes47++; t[k] = v; return true; } }); }
+    get textContent() { return this._text; } set textContent(v) { writes47++; this._text = v; }
+    get innerHTML() { return this._html; } set innerHTML(v) { writes47++; this._html = v; }
+    get hidden() { return this._hidden; } set hidden(v) { writes47++; this._hidden = !!v; }
+    get className() { return this._cls; } set className(v) { writes47++; this._cls = v; }
+    get offsetHeight() { layout47++; return this._oh; }
+    get offsetTop() { layout47++; return 64; }
+    append(...k) { this.children.push(...k); }
+    appendChild(k) { this.children.push(k); return k; }
+    setAttribute(k, v) { writes47++; this.attrs[k] = v; }
+    addEventListener(k, fn) { (this.listeners[k] ??= []).push(fn); }
+    removeEventListener() {}
+    remove() { this.removed = true; }
+    click() { for (const fn of this.listeners.click ?? []) fn({}); }
+  }
+  const fakeDoc47 = () => { const byId = {}; const winListeners = {};
+    const doc = { head: new El47('head'), body: new El47('body'), createElement: t => new El47(t),
+      getElementById: id => byId[id] ?? null, addEventListener() {}, removeEventListener() {},
+      defaultView: { addEventListener(k, f) { winListeners[k] = f; }, removeEventListener(k) { delete winListeners[k]; } },
+      _win: winListeners, _byId: byId };
+    const orig = doc.body.append.bind(doc.body);
+    doc.body.append = (...k) => { for (const e of k) if (e.id) byId[e.id] = e; orig(...k); };
+    return doc; };
+
+  // أ: قيادة + طلب شغال + عرض بعدّاد، update 6/ثانية لمدة 10ث
+  const doc47 = fakeDoc47(); const p47 = createPhoneState({ wallet: 500, familyNeed: 100 });
+  p47.activeJob = { id: 'j47', kind: 'taxi', text: 'راكب', fare: 60, stage: 'pickup' };
+  p47.offer = { id: 'o47', kind: 'taxi', text: 'راكب تاني للكورنيش', fare: 80, expiresIn: 30, pickupM: 400, tripM: 3000, dest: 'الكورنيش' };
+  p47.nav = { label: 'الراكب', distM: 300, bearingDeg: 10 };
+  const hud47 = createTouhaHud({ doc: doc47, phone: p47, audio: { muted: false, volume: 0.8 } });
+  ok(doc47._byId['touha-offer'].attrs['aria-live'] === 'polite', 'r47 offer arrival announced once (aria-live polite)');
+  ok(doc47._byId['touha-jobstrip'].attrs['aria-live'] === 'polite', 'r47 job stage announced once');
+  writes47 = 0; layout47 = 0;
+  for (let i = 0; i < 60; i++) { p47.nav.distM = 300 - i * 1.33; p47.nav.bearingDeg = 10 + i * 0.4;
+    p47.offer.expiresIn = 30 - i / 6; p47.battery = 0.82 - i * 0.00006; hud47.update(); }
+  ok(writes47 <= 120, `r47 driving 10s DOM writes ${writes47} <= 120 (was 2850)`);
+  ok(layout47 <= 24, `r47 driving 10s layout reads ${layout47} <= 24 (was 118)`);
+  ok(doc47._byId['touha-offer'].attrs['aria-live'] === 'off', 'r47 countdown ticks not re-announced to screen reader');
+  ok(doc47._byId['touha-jobstrip'].attrs['aria-live'] === 'off', 'r47 distance ticks not re-announced');
+  hud47.destroy();
+  ok(!doc47._win.resize, 'r47 resize listener removed on destroy');
+
+  // ب: زحمة بطيئة — مسافة 0.3م/تحديث لا ترسم إلا عند تغير النص المعروض
+  const doc47b = fakeDoc47(); const p47b = createPhoneState({});
+  p47b.nav = { label: 'البيت', distM: 850, bearingDeg: 90 };
+  const hud47b = createTouhaHud({ doc: doc47b, phone: p47b });
+  let renders47 = 0;
+  for (let i = 0; i < 60; i++) { p47b.nav.distM = 850 - i * 0.3; p47b.nav.bearingDeg = 90 + i * 0.2; if (hud47b.update()) renders47++; }
+  ok(renders47 <= 25, `r47 slow traffic renders ${renders47}/60 (was 59)`);
+  // كسور فلوس واتجاه داخل نفس القطاع لا ترسم؛ تغير مرئي يرسم
+  p47b.wallet = 500.9; hud47b.update();
+  p47b.wallet = 500.1; ok(hud47b.update() === false, 'r47 money fraction below displayed pound does not render');
+  p47b.wallet = 501; ok(hud47b.update() === true, 'r47 displayed money change renders');
+  hud47b.destroy();
+
+  // ج: طاقة بـscaleX لا width، وبطارية منخفضة مسماة لقارئ الشاشة
+  const doc47c = fakeDoc47(); const p47c = createPhoneState({ battery: 0.15 });
+  const hud47c = createTouhaHud({ doc: doc47c, phone: p47c });
+  const batt47 = doc47c._byId['touha-phone'].children[0].children[1];
+  ok(batt47.className.includes('low') && batt47.attrs['aria-label'].includes('15%') && batt47.attrs['aria-label'].includes('قربت تخلص'), 'r47 low battery state labelled in Arabic');
+  hud47c.setStamina(0.5);
+  const stam47 = doc47c._byId['touha-stamina'];
+  ok(stam47.hidden === false && stam47.children[0].style.transform === 'scaleX(0.5)' && stam47.children[0].style.width === undefined, 'r47 stamina bar scaleX, no width layout');
+  writes47 = 0; for (let i = 0; i < 60; i++) hud47c.setStamina(0.5);
+  ok(writes47 === 0, 'r47 stamina same value 60 calls = 0 DOM writes');
+  hud47c.destroy();
+
+  // د: تدوير الشاشة يعيد قياس موضع البانر تحت اللوحة
+  const doc47d = fakeDoc47(); const p47d = createPhoneState({ wallet: 500 });
+  p47d.open = true; p47d.app = 'wallet';
+  p47d.offer = { id: 'o47d', kind: 'taxi', text: 'زبون', fare: 60, expiresIn: 30 };
+  const hud47d = createTouhaHud({ doc: doc47d, phone: p47d });
+  doc47d._byId['touha-phone']._oh = 300;
+  doc47d._win.resize();
+  ok(doc47d._byId['touha-offer'].style.top.includes('372px'), 'r47 resize re-measures banner below panel');
+  hud47d.destroy();
+
+  // هـ: CSS — أمان نوتش، تباين شارة، تركيز كيبورد، أهداف لمس
+  ok(/#touha-touch\{[^}]*inset-inline-end:calc\(12px \+ env\(safe-area-inset-left/.test(TOUHA_HUD_CSS), 'r47 touch cluster safe-area on its actual (left, rtl end) side');
+  ok(!TOUHA_HUD_CSS.includes('background:#e53935;color:#fff'), 'r47 badge contrast: no white on #e53935 (4.23:1)');
+  ok(TOUHA_HUD_CSS.includes('#touha-phone-btn:focus-visible') && TOUHA_HUD_CSS.includes('#touha-offer button:focus-visible') && TOUHA_HUD_CSS.includes('#touha-jobstrip button:focus-visible'), 'r47 keyboard focus visible on phone/offer/strip buttons');
+  ok(TOUHA_HUD_CSS.includes('width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px))'), 'r47 centered banner/strip respect both notch sides');
+  ok(TOUHA_HUD_CSS.includes('min-width:44px') && TOUHA_HUD_CSS.includes('min-height:48px'), 'r47 touch targets >=44px wide, >=48px tall in panel');
+}
+{ // جولة 47: حالة مجمّدة/مصفوفة، مال ضخم، مهلة مسترجعة، حقول فاسدة، ضغطة مزدوجة، استعادة حفظ
+  const P47 = await import('../src/ui/touha/phone-state.mjs');
+  const fz47 = () => Object.freeze(P47.createPhoneState({}));
+  ok(P47.openApp(fz47(), 'map').reason === 'bad_state', 'r47 frozen openApp no throw');
+  const fzOpen47 = P47.createPhoneState({}); fzOpen47.open = true; Object.freeze(fzOpen47);
+  ok(P47.closePhone(fzOpen47).reason === 'bad_state' && P47.closePhone(fz47()).ok === true, 'r47 frozen closePhone explicit, already-closed ok');
+  ok(P47.notify(fz47(), 'messages', 'x').reason === 'bad_state', 'r47 frozen notify no throw');
+  ok(P47.sendFamilyNeeds(fz47()).reason === 'bad_state', 'r47 frozen sendFamily no throw no deduct');
+  ok(P47.drainBattery(fz47(), 10) === 0.82 && P47.chargeBattery(fz47(), 10) === 0.82, 'r47 frozen drain/charge read-only');
+  ok(P47.rolloverDay(fz47(), 100).reason === 'bad_state', 'r47 frozen rollover no throw');
+  const fzJob47 = P47.createPhoneState({}); fzJob47.activeJob = { id: 'a', stage: 'pickup' }; Object.freeze(fzJob47);
+  ok(P47.setJobStage(fzJob47, 'done').reason === 'bad_state', 'r47 frozen setJobStage done no throw');
+  const fzBox47 = P47.createPhoneState({ wallet: 500, familyNeed: 100 });
+  fzBox47.unread = Object.freeze({ messages: 0, delivery: 0, family: 2 }); fzBox47.inbox = Object.freeze({ family: 'طلبات' });
+  ok(P47.sendFamilyNeeds(fzBox47).ok && fzBox47.wallet === 400 && fzBox47.unread.family === 0, 'r47 frozen unread/inbox cloned before deduct');
+  const big47 = P47.createPhoneState({ wallet: 1e308, familyNeed: 1e308 }); big47.familySentToday = 1e308;
+  const bigR47 = P47.sendFamilyNeeds(big47);
+  ok(bigR47.ok && Number.isFinite(big47.familySentToday) && JSON.parse(JSON.stringify(big47)).familySentToday === big47.familySentToday, 'r47 huge money capped, no Infinity->null on save');
+  ok(P47.familyBasket(1e308).reduce((a, x) => a + x.amount, 0) === 1e9, 'r47 basket huge sums to cap');
+  const tick47 = P47.createPhoneState({}); P47.setOffer(tick47, { id: 'a', fare: 10, expiresIn: 30 }); tick47.offer.expiresIn = 1e9;
+  ok(P47.tickOffer(tick47, 60).remaining === 60, 'r47 tick caps restored 1e9 deadline to 120');
+  const prom47 = P47.createPhoneState({}); P47.setOffer(prom47, { id: 'a', fare: 10, expiresIn: 5 }); P47.setOffer(prom47, { id: 'b', fare: 10, expiresIn: 30 });
+  prom47.nextOffer.expiresIn = 1e9;
+  ok(P47.tickOffer(prom47, 5).promoted.expiresIn === 120, 'r47 promoted offer deadline capped at promotion');
+  const arr47 = P47.createPhoneState({}); arr47.unread = []; arr47.inbox = []; arr47.history = [];
+  P47.notify(arr47, 'messages', 'سلام');
+  ok(JSON.parse(JSON.stringify(arr47)).unread.messages === 1 && JSON.parse(JSON.stringify(arr47)).inbox.messages === 'سلام', 'r47 array containers repaired, survive JSON');
+  const junk47 = P47.createPhoneState({}); junk47.offer = []; junk47.activeJob = [];
+  ok(P47.setOffer(junk47, { id: 'a', fare: 10 }).ok && !junk47.nextOffer, 'r47 array offer junk does not queue-block');
+  ok(P47.respondOffer(junk47, true).ok && junk47.activeJob.id === 'a', 'r47 array activeJob junk does not block accept');
+  const corrupt47 = P47.createPhoneState({});
+  corrupt47.offer = { kind: 'hack', fare: 50, expiresIn: 30, pickupM: -5, tripM: 1e12, dest: 42, etaMin: NaN };
+  ok(P47.respondOffer(corrupt47, true).ok && corrupt47.activeJob.kind === 'job' && typeof corrupt47.activeJob.id === 'string'
+     && corrupt47.activeJob.text && !('pickupM' in corrupt47.activeJob) && corrupt47.activeJob.tripM === 1e6
+     && !('dest' in corrupt47.activeJob) && !('etaMin' in corrupt47.activeJob), 'r47 corrupt offer fields sanitized into activeJob');
+  const dbl47 = P47.createPhoneState({}); P47.setOffer(dbl47, { id: 'a', fare: 10 }); P47.setOffer(dbl47, { id: 'b', fare: 20 });
+  ok(P47.respondOffer(dbl47, false, 'a').ok && dbl47.offer.id === 'b', 'r47 decline with expectedId resolves shown offer');
+  ok(P47.respondOffer(dbl47, false, 'a').reason === 'stale_offer' && dbl47.offer.id === 'b', 'r47 double-tap decline does not kill promoted offer');
+  ok(P47.respondOffer(dbl47, true, 'b').ok && dbl47.activeJob.id === 'b', 'r47 expectedId match accepts');
+  const un47 = P47.createPhoneState({}); un47.unread.messages = 1e308; P47.notify(un47, 'messages', 'x');
+  ok(un47.unread.messages === 999, 'r47 unread capped 999');
+  const scr47 = P47.createPhoneState({ battery: 1 }); P47.drainBattery(scr47, 100, { screenOn: 'false' });
+  ok(Math.abs(scr47.battery - 0.995) < 1e-9, "r47 screenOn 'false' string drains at idle rate");
+  const roll47 = P47.createPhoneState({}); roll47.familySentToday = 180;
+  ok(P47.rolloverDay(roll47, -500).reason === 'bad_need' && roll47.familySentToday === 180, 'r47 negative rollover need rejected, sent preserved');
+  const frac47 = P47.createPhoneState({ wallet: 100, familyNeed: 0.4 });
+  ok(P47.sendFamilyNeeds(frac47).sent === 1 && P47.familyBasket(0.4).reduce((a, x) => a + x.amount, 0) === 1, 'r47 fractional need 0.4 is 1 pound not vanished');
+  const done47 = P47.createPhoneState({}); done47.activeJob = { id: 'a', stage: 'done' };
+  ok(P47.setJobStage(done47, 'dropoff').reason === 'no_active_job' && done47.activeJob === null, 'r47 done job in save not resurrected');
+  const saved47 = JSON.parse(JSON.stringify((() => { const s = P47.createPhoneState({ wallet: 700, familyNeed: 0, battery: 0.03 });
+    s.familySentToday = 180; s.unread.messages = 3; s.inbox.messages = 'أهلًا'; s.history.messages = ['أ', 'ب'];
+    s.activeJob = { id: 'j1', kind: 'delivery', text: 'طلب', fare: 80, stage: 'dropoff', since: 123, dest: 'المعادي' };
+    s.offer = { id: 'o1', kind: 'job', text: 'راكب', fare: 60, expiresIn: 1e9, queuedAge: 0 };
+    s.nextOffer = { id: 'j1', kind: 'delivery', text: 'مكرر', fare: 80, expiresIn: 30, queuedAge: 0 }; return s; })()));
+  const rest47 = P47.restorePhoneState(saved47);
+  ok(rest47.wallet === 700 && rest47.familySentToday === 180 && rest47.unread.messages === 3 && rest47.inbox.messages === 'أهلًا'
+     && rest47.history.messages.length === 2 && rest47.activeJob.stage === 'dropoff' && rest47.activeJob.dest === 'المعادي'
+     && rest47.offer.expiresIn === 120 && rest47.nextOffer === null && rest47.open === false && rest47.dead === true,
+     'r47 restorePhoneState round-trip: no loss, caps, duplicate dropped, dead from battery');
+  ok(P47.restorePhoneState(null).wallet === 240 && P47.restorePhoneState('junk').battery === 0.82, 'r47 restore junk falls back to fresh state');
+  const negFare47 = P47.restorePhoneState({ battery: 0.9, offer: { id: 'n', kind: 'job', text: 'x', fare: -500, expiresIn: 30 } });
+  ok(P47.respondOffer(negFare47, true).reason === 'bad_offer', 'r47 restored negative fare reported bad_offer not silently zeroed');
+}
+
+// جولة 47: متانة توصيل — إخفاء/بلور/مغادرة تسكّت الموتور والكلاكس، رجوع/إيماءة تستعيد،
+// تركيب مكرر لا يزدوج أكشن ولا يسترجع لمسًا، وتنظيف مستمعين، وفريم بلا شغل مكرر.
+{
+  const { mountTouhaSlice: m47 } = await import('../src/ui/touha/mount.mjs');
+  // DOM وهمي بمستمعين قابلين للإزالة وdefaultView وbyId يتنظف مع remove
+  class El47 { constructor(tag, doc) { this.tagName = tag; this.children = []; this.dataset = {};
+      this.style = { setProperty() {} }; this.className = ''; this.textContent = ''; this.innerHTML = '';
+      this.hidden = false; this.listeners = {}; this._doc = doc; }
+    append(...k) { for (const x of k) this.appendChild(x); }
+    appendChild(k) { this.children.push(k); if (k.id) this._doc.byId[k.id] = k; return k; }
+    setAttribute(k, v) { (this.attrs ??= {})[k] = v; }
+    addEventListener(k, f) { (this.listeners[k] ??= []).push(f); }
+    removeEventListener(k, f) { const a = this.listeners[k]; if (a) { const i = a.indexOf(f); if (i >= 0) a.splice(i, 1); } }
+    remove() { this.removed = true; if (this.id && this._doc.byId[this.id] === this) delete this._doc.byId[this.id]; }
+    click() { for (const f of [...(this.listeners.click ?? [])]) f({}); } }
+  const mkDoc47 = () => { const byId = {};
+    const view = { listeners: {}, addEventListener(k, f) { (this.listeners[k] ??= []).push(f); },
+      removeEventListener(k, f) { const a = this.listeners[k]; if (a) { const i = a.indexOf(f); if (i >= 0) a.splice(i, 1); } },
+      fire(k, e = {}) { for (const f of [...(this.listeners[k] ?? [])]) f(e); } };
+    const doc = { byId, head: null, body: null, listeners: {}, hidden: false, defaultView: view,
+      createElement(t) { return new El47(t, doc); }, createTextNode(t) { return { textContent: t }; },
+      getElementById: id => byId[id] ?? null,
+      addEventListener(k, f) { (this.listeners[k] ??= []).push(f); },
+      removeEventListener(k, f) { const a = this.listeners[k]; if (a) { const i = a.indexOf(f); if (i >= 0) a.splice(i, 1); } },
+      fire(k, e = {}) { for (const f of [...(this.listeners[k] ?? [])]) f(e); } };
+    doc.head = new El47('head', doc); doc.body = new El47('body', doc); return doc; };
+  const game47 = () => ({ money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 });
+
+  // إخفاء/بلور/مغادرة: إسكات فوري وبوابة syncAudio/sfx، ورجوع يستعيد الفتح
+  const doc47 = mkDoc47(); const calls47 = [];
+  const audio47 = { volume: 0.8, muted: false, unlocked: true,
+    unlock() { calls47.push('unlock'); this.unlocked = true; return true; },
+    setVolume() {}, setMuted() {},
+    setEngine() { calls47.push('engine'); return true; },
+    stopEngine() { calls47.push('stopEngine'); return true; },
+    setHorn(v) { calls47.push('horn:' + v); return true; },
+    sfx() { calls47.push('sfx'); return true; }, notify: () => false, close() {} };
+  const ui47 = attachTouhaUi({ game: game47(), doc: doc47, storage: false, audio: audio47 });
+  ok(ui47.ok, 'r47 wire attaches');
+  ui47.syncAudio({ rpm: 0.5, load: 0.5, hornHeld: true }); calls47.length = 0;
+  doc47.hidden = true; doc47.fire('visibilitychange');
+  ok(calls47.join() === 'stopEngine,horn:false', 'r47 tab hidden stops engine+horn immediately');
+  calls47.length = 0;
+  ok(ui47.syncAudio({ rpm: 0.5, hornHeld: true }) === false && calls47.length === 0,
+     'r47 syncAudio while hidden does not revive engine/horn');
+  ok(ui47.sfx('click') === false && calls47.length === 0, 'r47 sfx while hidden is silent');
+  audio47.unlocked = false; // مكالمة قطعت السياق أثناء الإخفاء
+  doc47.hidden = false; doc47.fire('visibilitychange');
+  ok(calls47.join() === 'unlock', 'r47 visible again attempts audio resume');
+  calls47.length = 0;
+  ui47.syncAudio({ rpm: 0.5, hornHeld: false });
+  ok(calls47.join() === 'engine,horn:false', 'r47 engine resumes on next frame after return');
+  calls47.length = 0;
+  doc47.defaultView.fire('blur');
+  ok(calls47.join() === 'stopEngine,horn:false', 'r47 window blur stops engine+horn');
+  calls47.length = 0;
+  ok(ui47.syncAudio({ rpm: 0.5, hornHeld: true }) === false && calls47.length === 0,
+     'r47 syncAudio while blurred stays gated');
+  audio47.unlocked = false; doc47.defaultView.fire('focus');
+  ok(calls47.join() === 'unlock', 'r47 focus attempts audio resume');
+  calls47.length = 0;
+  doc47.fire('pointerdown');
+  ok(calls47.length === 0, 'r47 gesture while unlocked does not re-unlock every tap/key');
+  audio47.unlocked = false; doc47.fire('touchstart');
+  ok(calls47.join() === 'unlock', 'r47 touchstart gesture reopens interrupted audio');
+  calls47.length = 0;
+  doc47.defaultView.fire('pagehide');
+  ok(calls47.join() === 'stopEngine,horn:false', 'r47 pagehide stops engine+horn');
+  calls47.length = 0; audio47.unlocked = false;
+  doc47.defaultView.fire('pageshow');
+  ok(calls47.join() === 'unlock', 'r47 pageshow (bfcache) attempts audio resume');
+  ui47.destroy();
+  const left47 = [...Object.values(doc47.listeners), ...Object.values(doc47.defaultView.listeners)]
+    .reduce((a, v) => a + v.length, 0);
+  ok(left47 === 0, 'r47 destroy removes every wire/hud listener (doc+view)');
+
+  // setNav نفس الهدف: تحديث في مكانه بلا كائن جديد، وتغيير الهدف كائن جديد
+  const ui47b = attachTouhaUi({ game: game47(), doc: mkDoc47(), storage: false });
+  ui47b.setNav({ label: 'محطة بنزين', distM: 300.4, bearingDeg: 10 });
+  const nav47 = ui47b.phone.nav;
+  ui47b.setNav({ label: 'محطة بنزين', distM: 299.6, bearingDeg: 11 });
+  ok(ui47b.phone.nav === nav47 && nav47.distM === 299.6 && nav47.bearingDeg === 11,
+     'r47 setNav same target updates in place (no per-frame allocation)');
+  ui47b.setNav({ label: 'البيت', distM: 100, bearingDeg: 0 });
+  ok(ui47b.phone.nav !== nav47 && ui47b.phone.nav.label === 'البيت', 'r47 setNav new target replaces');
+  ui47b.destroy();
+
+  // تركيب مكرر على لمس متبنّى: لا اشتراك أكشن تاني، وتدمير المكرر غير المستعمل لا يحرّك اللمس
+  const subs47 = []; let inputCalls47 = 0, interactCalls47 = 0;
+  const hostTouch47 = { ok: true, mode: 'drive', enabled: true, lookEnabled: true,
+    input() { inputCalls47 += 1; return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false }; },
+    heroInput: () => ({ x: 0, z: 0, run: false }),
+    setEnabled(v) { this.enabled = !!v; return this.enabled; },
+    setMode(m) { this.mode = m; return m; },
+    setInteract() { interactCalls47 += 1; return true; },
+    setSettings: () => ({}), settings: {},
+    addCallbacks(cbs) { subs47.push(cbs); return () => { const i = subs47.indexOf(cbs); if (i >= 0) subs47.splice(i, 1); return true; }; },
+    destroy() { this.destroyed = true; } };
+  const doc47c = mkDoc47(); const actions47 = [];
+  const s47 = m47({ game: game47(), doc: doc47c, storage: false, touch: hostTouch47,
+                    onAction: (a, src) => actions47.push(a + ':' + src) });
+  ok(s47.ok && subs47.length === 1, 'r47 slice subscribes adopted touch once');
+  const dup47 = m47({ game: game47(), doc: doc47c, storage: false, touch: hostTouch47,
+                      onAction: (a, src) => actions47.push('dup:' + a + ':' + src) });
+  ok(dup47.ok === true && dup47.reason === 'touch_only_already_mounted' && subs47.length === 1,
+     'r47 duplicate mount does not subscribe adopted touch again');
+  for (const cbs of [...subs47]) cbs.onAction?.('horn');
+  ok(actions47.join() === 'horn:touch', 'r47 duplicate mount does not double-fire touch action');
+  s47.setPaused(true);
+  ok(hostTouch47.enabled === false, 'r47 pause disables adopted touch');
+  dup47.destroy();
+  ok(hostTouch47.enabled === false && hostTouch47.mode === 'drive',
+     'r47 destroying unused duplicate does not restore/unpause original touch');
+  s47.setPaused(false);
+  // فريم: بوز بلا استطلاع لمس، وhornHeld+load صريحان بلا استطلاع، وكابشن ثابت مرة واحدة
+  inputCalls47 = 0; interactCalls47 = 0;
+  s47.frame({ paused: true, dt: 1 / 60, speedMs: 10, interact: { label: 'اركب', icon: '🚕' } });
+  ok(inputCalls47 === 0, 'r47 paused frame does not poll touch input');
+  s47.frame({ paused: false, dt: 1 / 60, speedMs: 10, hornHeld: false, load: 0.5, interact: { label: 'اركب', icon: '🚕' } });
+  s47.frame({ paused: false, dt: 1 / 60, speedMs: 10, hornHeld: false, load: 0.5, interact: { label: 'اركب', icon: '🚕' } });
+  ok(inputCalls47 === 0 && interactCalls47 === 1,
+     'r47 frame with explicit horn/load skips input poll; same interact caption applied once');
+  s47.frame({ paused: false, dt: 1 / 60, speedMs: 10, interact: { label: 'انزل', icon: '🚶' } });
+  ok(inputCalls47 === 1 && interactCalls47 === 2,
+     'r47 frame without horn/load polls touch once; changed caption reapplied');
+  s47.destroy();
+  ok(subs47.length === 0 && !hostTouch47.destroyed, 'r47 destroy unsubscribes adopted touch, host touch lives');
+  hostTouch47.setMode('foot');
+  ok(s47.reset().ok === false && hostTouch47.mode === 'foot',
+     'r47 reset after destroy does not move adopted host touch');
+  // إعادة تركيب بعد تدمير على نفس المستند
+  const doc47d = mkDoc47();
+  const s47d = m47({ game: game47(), doc: doc47d, storage: false });
+  s47d.destroy();
+  const s47e = m47({ game: game47(), doc: doc47d, storage: false });
+  ok(s47e.ok === true, 'r47 remount after destroy on same doc works');
+  s47e.destroy();
+  const left47d = [...Object.values(doc47d.listeners), ...Object.values(doc47d.defaultView.listeners)]
+    .reduce((a, v) => a + v.length, 0);
+  ok(left47d === 0, 'r47 slice destroy leaves zero doc/view listeners');
+}
+{ // جولة 47 (مراجعة عدائية): توصيل index لا يبوّز الموبايل المفتوح + reset بعد destroy + صمت البوز
+  const { mountTouhaSlice: m47 } = await import('../src/ui/touha/mount.mjs');
+  const { mountTouchControls: mt47 } = await import('../src/ui/touha/touch-controls.mjs');
+  const doc47 = fakeDoc(); const g47 = { money: 500, familyNeed: 180, familyPaid: 0, started: true, phase: 'pickup', fare: 0, passenger: null };
+  const s47 = m47({ game: g47, doc: doc47, storage: false, phoneKey: 'KeyP', hideLegacy: true, onInput: () => {}, onLook: () => {} });
+  const frame47 = () => s47.frame({ dt: 1 / 60, mode: 'drive', paused: !g47.started, interact: null, speedMs: 0 }); // paused بلا phoneOpen زي index بعد الإصلاح
+  for (let i = 0; i < 30; i++) frame47();
+  doc47.body.children.find(e => e.id === 'touha-phone-btn').click();
+  ok(s47.phoneOpen === true, 'r47 phone opens');
+  for (let i = 0; i < 30; i++) frame47();
+  const panel47 = doc47.body.children.find(e => e.id === 'touha-phone');
+  panel47.children[1].children.find(b => b.dataset.app === 'family').click();
+  ok(s47.touha.phone.app === 'family', 'r47 app switch works while phone open (no paused=phoneOpen)');
+  panel47.children[3].click(); panel47.children[3].click();
+  ok(g47.money === 320 && g47.familyPaid === 180, 'r47 family send works while phone open');
+  s47.offer({ id: 'r47o', fare: 50, expiresIn: 5 });
+  for (let i = 0; i < 600; i++) frame47();
+  ok(s47.touha.phone.offer === null, 'r47 offer clock ticks while phone open');
+  s47.destroy();
+  // reset بعد destroy لا يحرّك لمس مضيف متبنّى
+  const doc47b = fakeDoc(); const host47 = mt47({ doc: doc47b, onInput: () => {}, onLook: () => {} });
+  host47.setMode('foot');
+  const s47b = m47({ game: { money: 500, familyNeed: 180, familyPaid: 0 }, doc: doc47b, storage: false, touch: host47 });
+  s47b.destroy();
+  ok(host47.mode === 'foot', 'r47 destroy restores adopted touch mode');
+  ok(s47b.reset().ok === false && host47.mode === 'foot', 'r47 reset after destroy does not move host touch');
+  host47.destroy();
+  // notify/offer/sfx ورا البوز بلا صوت، والحالة تتسجل
+  const sounds47 = []; const fakeAudio47 = { volume: .8, muted: false, unlock: () => true,
+    notify: () => { sounds47.push('notify'); return true; }, sfx: nm => { sounds47.push(nm); return true; },
+    setVolume() {}, setMuted() {}, stopEngine() {}, setHorn() {}, close() {} };
+  const ui47 = attachTouhaUi({ game: { money: 500, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: false, audio: fakeAudio47 });
+  ui47.setPaused(true); sounds47.length = 0;
+  ui47.notify('messages', 'hi'); ui47.offer({ id: 'r47p', fare: 10, expiresIn: 30 });
+  ok(sounds47.length === 0 && !ui47.phone.offer && !ui47.phone.unread.messages, 'r47 paused notify/offer silent and rejected (head semantics)');
+  ok(ui47.sfx('crash') === false && sounds47.length === 0, 'r47 paused sfx silent');
+  ui47.setPaused(false);
+  ok(ui47.sfx('crash') === true, 'r47 sfx sounds after unpause');
+  ui47.destroy();
+}
+console.log(`touha ui tests round47: ${n}/${n} passed`);
 
 // --- جولة 51: بانر مشغول/اهتزاز، سلانسيه، باب/فتيس، أولوية صوت كاملة ---
 {

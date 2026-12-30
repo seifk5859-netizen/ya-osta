@@ -130,9 +130,22 @@ export function attachTouhaUi(opts = {}) {
   let acc = 0, destroyed = false, resetting = false, wasOpen = false, lowWarned = false, lastSyncAt = null, paused = false;
   let lastAmbience = 0, lastGear = null, lastCabin = 0, urgentWarnedKey = null;
   const buzz = pattern => { if (playerSettings.vibration) { try { globalThis.navigator?.vibrate?.(pattern); } catch {} } }; // بوز يطفي الأجواء ويرجعها، ونقلة غيار تصوّت مرة واحدة
-  const gesture = () => { safe(() => snd.unlock?.()); }; // المستمع يفضل: سياق اتقطع بمكالمة يرجع بأول إيماءة، لا صوت ميت للأبد
-  doc.addEventListener?.('pointerdown', gesture); doc.addEventListener?.('keydown', gesture); // أول إيماءة في أي حتة تفتح الصوت، لا زر الموبايل بس
-  const announceTick = tick => { if (tick.promoted && phone.offer) { hud?.guardPromoted?.(phone.offer.kind + ':' + phone.offer.id); safe(() => snd.notify?.('offer')); buzz([80, 40, 80]); } // ترقية بانتهاء طبيعي محمية من دوسة كانت رايحة للسابق
+  let suspended = false, gestured = false, lastStaminaPct = null, lastNavObj = null, lastNavRaw = null; // إخفاء/بلور/مكالمة: إسكات فوري وبوابة على syncAudio/sfx
+  const gesture = () => { if (destroyed) return; gestured = true; suspended = false;
+    if (snd.unlocked !== true) safe(() => snd.unlock?.()); }; // المستمع يفضل: سياق اتقطع يرجع بأول إيماءة، بلا unlock مكرر وهو مفتوح
+  const onSuspend = () => { if (destroyed || suspended) return; suspended = true;
+    try { snd.stopEngine?.(); snd.setHorn?.(false); snd.stopAmbience?.(); snd.stopTransients?.(); } catch {}
+    saveLocal(true, true, []); }; // حفظ يثبت قبل ما التبويب يموت
+  const onResume = () => { if (destroyed || doc.hidden) return; const was = suspended; suspended = false;
+    if ((was || gestured) && snd.unlocked !== true) safe(() => snd.unlock?.()); };
+  const onVisibility = () => { if (doc.hidden) onSuspend(); else onResume(); };
+  const view = doc.defaultView ?? null;
+  const lifecycle = [[doc, 'pointerdown', gesture], [doc, 'keydown', gesture], [doc, 'touchstart', gesture],
+    [doc, 'visibilitychange', onVisibility], [doc, 'freeze', onSuspend], [doc, 'resume', onResume],
+    ...(view ? [[view, 'pagehide', onSuspend], [view, 'pageshow', onResume], [view, 'blur', onSuspend], [view, 'focus', onResume]] : [])];
+  for (const [t, k, f] of lifecycle) try { t.addEventListener?.(k, f); } catch {}
+  const unlisten = () => { for (const [t, k, f] of lifecycle) try { t.removeEventListener?.(k, f); } catch {} };
+  const announceTick = tick => { if (tick.promoted && phone.offer) { hud?.guardPromoted?.(phone.offer.kind + ':' + phone.offer.id); safe(() => snd.notify?.()); } // ترقية بانتهاء طبيعي محمية من دوسة كانت رايحة للسابق
     if (tick.expiredQueued) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, queued: true, offer: tick.expiredQueued }));
     if (tick.expired) { safe(() => snd.sfx?.('expire')); safe(() => toast?.('العرض راح عليك ⏰')); safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expired })); }
     if (tick.expiredPromoted) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expiredPromoted })); };
@@ -155,8 +168,8 @@ export function attachTouhaUi(opts = {}) {
       safe(persist); safe(refreshHUD);
       safe(() => toast?.('بعت طلبات البيت 🏠 البيت بيدعيلك'));
     },
-  }); } catch { doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) { try { snd.close?.(); } catch {} } return deadApi('hud_failed'); } // فشل بناء HUD لا يرمي ولا يسيب القديم مخفيًا
-  if (!hud.ok) { doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) snd.close?.(); return deadApi(hud.reason ?? 'hud_failed'); }
+  }); } catch { unlisten(); legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) { try { snd.close?.(); } catch {} } return deadApi('hud_failed'); } // فشل بناء HUD لا يرمي ولا يسيب القديم مخفيًا
+  if (!hud.ok) { unlisten(); legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) snd.close?.(); return deadApi(hud.reason ?? 'hud_failed'); }
 
   const api = {
     ok: true, phone, audio: snd, hud,
@@ -257,7 +270,7 @@ export function attachTouhaUi(opts = {}) {
       if (r.expired) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: r.expired })); // حالي منتهي بلا tick انتهى فورًا ويُبلَّغ
       if (r.promoted) hud?.guardPromoted?.(r.promoted.kind + ':' + r.promoted.id);
       if (r.ok) { const shownNow = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
-        if (!batteryDead(phone) && shownNow && shownNow !== shownBefore) { safe(() => snd.notify?.('offer')); buzz([80, 40, 80]); } // عرض ظهر بالترقية يصوّت أيًا كان المسار
+        if (!paused && !batteryDead(phone) && shownNow && shownNow !== shownBefore) { safe(() => snd.notify?.('offer')); buzz([80, 40, 80]); } // عرض ظهر بالترقية يصوّت أيًا كان المسار، لا ورا البوز
         hud.notifyChanged(); }
       return r;
     },
@@ -266,32 +279,39 @@ export function attachTouhaUi(opts = {}) {
       if (paused) return { ok: false, reason: 'paused' };
       resync(); announceDeath();
       const r = notify(phone, channel, text);
-      if (r.ok) { if (!batteryDead(phone)) safe(() => snd.notify?.(channel === 'family' ? 'family' : 'message')); if (typeof text === 'string' && text && !(phone.open && phone.app === channel)) safe(() => toast?.(`${channel === 'family' ? '🏠 البيت' : channel === 'delivery' ? '🛵 دليفري' : '💬 رسالة'}: ${[...text].slice(0, 60).join('')}`)); hud.notifyChanged(); } // معاينة بلا فتح موبايل وانت سايق
+      if (r.ok) { if (!paused && !batteryDead(phone)) { safe(() => snd.notify?.(channel === 'family' ? 'family' : 'message')); if (typeof text === 'string' && text && !(phone.open && phone.app === channel)) safe(() => toast?.(`${channel === 'family' ? '🏠 البيت' : channel === 'delivery' ? '🛵 دليفري' : '💬 رسالة'}: ${[...text].slice(0, 60).join('')}`)); } hud.notifyChanged(); } // رسالة ورا البوز تتسجل بلا صوت
       return r;
     },
     setNav(nav) { if (destroyed) return false; if (!nav || typeof nav !== 'object') { if (phone.nav) { phone.nav = null; hud.notifyChanged(); } return true; }
-      const next = { label: typeof nav.label === 'string' && nav.label.trim() ? [...nav.label.trim()].slice(0, 40).join('') : 'الهدف',
-        distM: Number.isFinite(num(nav.distM, NaN)) && num(nav.distM) >= 0 ? Math.min(1e6, num(nav.distM)) : undefined,
-        bearingDeg: Number.isFinite(num(nav.relativeBearingDeg, NaN)) ? num(nav.relativeBearingDeg) : Number.isFinite(num(nav.bearingDeg, NaN)) ? num(nav.bearingDeg) : undefined }; // NaN نسبي لا يحجب bearing صالح // bearing نسبي لاتجاه العربية/الشاشة: 0=قدام
-      const prev = phone.nav; phone.nav = next;
-      if (!prev || prev.label !== next.label || Math.round(prev.distM ?? -1) !== Math.round(next.distM ?? -1) || Math.round(prev.bearingDeg ?? -999) !== Math.round(next.bearingDeg ?? -999)) hud.notifyChanged(); // نداء كل فريم لا يكسر ميزانية الرسم
+      const distM = Number.isFinite(num(nav.distM, NaN)) && num(nav.distM) >= 0 ? Math.min(1e6, num(nav.distM)) : undefined;
+      const bearingDeg = Number.isFinite(num(nav.relativeBearingDeg, NaN)) ? num(nav.relativeBearingDeg) : Number.isFinite(num(nav.bearingDeg, NaN)) ? num(nav.bearingDeg) : undefined; // NaN نسبي لا يحجب bearing صالح // bearing نسبي لاتجاه العربية/الشاشة: 0=قدام
+      const prev = phone.nav;
+      if (prev && prev === lastNavObj && nav.label === lastNavRaw) { // نفس الهدف كل فريم: تحديث في مكانه بلا كائن/مصفوفة حروف جديدة
+        const changed = Math.round(prev.distM ?? -1) !== Math.round(distM ?? -1) || Math.round(prev.bearingDeg ?? -999) !== Math.round(bearingDeg ?? -999);
+        prev.distM = distM; prev.bearingDeg = bearingDeg;
+        if (changed) hud.notifyChanged(); // نداء كل فريم لا يكسر ميزانية الرسم
+        return true; }
+      const rawLabel = typeof nav.label === 'string' ? nav.label.trim() : '';
+      const next = { label: rawLabel ? (rawLabel.length <= 40 ? rawLabel : [...rawLabel].slice(0, 40).join('')) : 'الهدف', distM, bearingDeg };
+      phone.nav = next; lastNavObj = next; lastNavRaw = nav.label;
+      if (!prev || prev.label !== next.label || Math.round(prev.distM ?? -1) !== Math.round(next.distM ?? -1) || Math.round(prev.bearingDeg ?? -999) !== Math.round(next.bearingDeg ?? -999)) hud.notifyChanged();
       return true; }, // سطر عند المضيف: touha.setNav({label,distM,bearingDeg})
     ledger(label, delta) { if (destroyed) return false; const d = Math.round(num(delta, NaN)); if (!Number.isFinite(d) || !d) return false; const lab = typeof label === 'string' && label.trim() ? [...label.trim()].slice(0, 30).join('') : null; if (lab) pendingLedger = [...pendingLedger, { label: lab, delta: d, at: Date.now() }].slice(-8); return true; }, // طابور وسوم يعيش 10ث بس // تسمية حركات الفلوس الجاية (بنزين/أجرة)
     cancelJob() { if (destroyed || !phone.activeJob) return { ok: false, reason: 'no_job' }; const job = phone.activeJob; phone.activeJob = null; phone.nav = null; safe(() => onOffer?.({ ok: true, cancelled: true, accepted: false, offer: job })); safe(() => toast?.('لغيت الطلب ❌')); hud.resetConfirms?.(); hud.notifyChanged(); return { ok: true, cancelled: true, offer: job }; }, // غلطة قبول لا تفسد الوردية: إلغاء صريح يبلّغ المضيف
-    setStamina(v){ return destroyed ? false : hud.setStamina?.(v); },
+    setStamina(v){ if (destroyed) return false; lastStaminaPct = Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 100) : null; return hud.setStamina?.(v); },
     get settings(){ return { ...playerSettings }; },
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false;
       playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); hud.setSettings?.(playerSettings);
       saveLocal(true, true, [{ settings: Object.keys(partial) }]); announceDeath(); const cleanPartial = {}; // تبنّي حفظ قاتل يُعلن فورًا
       for (const k of Object.keys(partial)) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); safe(() => onSettings?.(cleanPartial, { ...playerSettings })); return { ...playerSettings }; },
-    sfx(name){ return destroyed || paused ? false : !!snd.sfx?.(name); }, // صوت ورا قائمة الإيقاف ضد تصميم البوز // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key
+    sfx(name){ return destroyed || paused || suspended ? false : !!snd.sfx?.(name); }, // صوت ورا قائمة الإيقاف ضد تصميم البوز // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key
     setAmbience(level){ if (destroyed) return false; lastAmbience = clamp01(level); return paused ? true : !!snd.setAmbience?.(lastAmbience); }, // أجواء شارع 0..1: البوز يطفيها ويحفظ مستواها للرجوع
     trafficHorn(o){ return destroyed || paused ? false : !!snd.trafficHorn?.(o); }, // كلاكس مرور بعيد {dist,pan}
     setCabin(v){ if (destroyed) return false; lastCabin = v === true ? 1 : v === false ? 0 : clamp01(v); try { return snd.setCabin?.(lastCabin) ?? lastCabin; } catch { return false; } }, // 1 جوه العربية، 0 على الرجلين
     stopTransients(){ return destroyed ? false : (snd.stopTransients?.() ?? false); },
     event(name){ return destroyed || paused || !['passengerIn','fare','fuelStart','fuelDone','door','indicator'].includes(name) ? false : name === 'door' ? !!snd.door?.() : name === 'indicator' ? !!snd.indicator?.() : !!snd.sfx?.(name); }, // باب/إشارة جاهزان ومختبَران: يوصلان للمضيف لا كود ميت // أحداث بلا نداء قائم: تموين/قبض صريح عند المضيف
     syncAudio(a = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
-      if (destroyed || !a || typeof a !== 'object') return false;
+      if (destroyed || suspended || !a || typeof a !== 'object') return false; // فريم خلفي لا يبعث موتور/كلاكس
       if (Number.isFinite(a.ambience)) lastAmbience = clamp01(a.ambience); // حتى في البوز: فكه يرجع آخر مستوى شارع
       const gearRaw = (typeof a.gear === 'number' || (typeof a.gear === 'string' && a.gear.trim() !== '')) ? Number(a.gear) : NaN; if (paused) { if (Number.isFinite(gearRaw)) lastGear = Math.min(5, Math.max(-1, Math.trunc(gearRaw))); return false; } // نقلة أثناء البوز لا ترن بعد الفك
       let ok = false; const gear = Number.isFinite(gearRaw) ? Math.min(5, Math.max(-1, Math.trunc(gearRaw))) : null;
@@ -301,13 +321,14 @@ export function attachTouhaUi(opts = {}) {
       if (gear !== null) lastGear = gear;
       try { if (typeof a.hornHeld === 'boolean') ok = !!snd.setHorn?.(a.hornHeld) || ok; } catch {}
       try { if (Number.isFinite(a.ambience)) ok = !!snd.setAmbience?.(lastAmbience) || ok; } catch {} // أجواء من نفس نداء الفريم
-      if (Number.isFinite(a.stamina)) hud.setStamina?.(a.stamina); // شريط تعب يتحرك من نفس نداء الفريم
+      if (Number.isFinite(a.stamina)) { const pct = Math.round(Math.min(1, Math.max(0, a.stamina)) * 100);
+        if (pct !== lastStaminaPct) { lastStaminaPct = pct; hud.setStamina?.(a.stamina); } } // شريط تعب بلا كتابة DOM لنفس النسبة
       return ok;
     },
     destroy() {
       if (destroyed) return; destroyed = true; const openD = phone.open, offerD = phone.offer, nextD = phone.nextOffer; saveLocal(true, true, []); // قفل تبويب قديم لا يكتب فوق شحن تبويب تاني
       phone.open = openD; phone.offer = offerD; phone.nextOffer = nextD; // تبنّي حفظ أحدث لا يبلع إعلان القفل/العروض عند التدمير
-      doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); // مستمعو إيماءة لا يتسربون ولا يبعثون صوتًا بعد destroy
+      unlisten(); // مستمعو إيماءة/دورة حياة لا يتسربون ولا يبعثون صوتًا بعد destroy
       if (phone.open) { phone.open = false; safe(() => onToggle?.(false)); }
       if (phone.offer) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.offer })); // عرض معلق لا يضيع بصمت عند التدمير
       if (phone.nextOffer) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.nextOffer }));
