@@ -65,6 +65,9 @@ export function refuel(v, liters, basePricePerLiter = 0) {
   const room = Math.max(0, tankLiters(v) - v.fuelLiters);
   const addedLiters = Math.min(room, Math.max(0, finite(liters, 0)));
   v.fuelLiters += addedLiters;
+  // Refuelling a dead car restarts the dashboard/audio contract at once:
+  // rpm must not stay 0 with fuel in the tank until the next step.
+  if (v.fuelLiters > 0 && v.rpm === 0) v.rpm = 900;
   const cost = addedLiters * Math.max(0, finite(basePricePerLiter, 0)) *
     clamp(v.fuelSpec.price_factor, 0.1, 3);
   return { addedLiters, cost };
@@ -115,9 +118,14 @@ export function engineAudio(v) {
 
 function substep(v, input, dt) {
   const p = v.spec.physics;
-  const throttle = v.fuelLiters > 0 ? clamp01(input.throttle) : 0;
+  // Powered pedals need fuel; the raw pedals still brake against the
+  // direction of travel with a dead engine. Before, reverse was not
+  // fuel-gated at all: an empty tank reversed to -15 km/h at rpm 0.
+  const rawThrottle = clamp01(input.throttle);
+  const rawReverse = clamp01(input.reverse);
+  const throttle = v.fuelLiters > 0 ? rawThrottle : 0;
   const brake = clamp01(input.brake);
-  const reverse = clamp01(input.reverse);
+  const reverse = v.fuelLiters > 0 ? rawReverse : 0;
   const handbrake = !!input.handbrake;
 
   // Steering: less lock at speed, smoothed toward the driver's input.
@@ -137,7 +145,16 @@ function substep(v, input, dt) {
   const brakeMps2 = p.brake_mps2 * (p.mass_kg / effMass);
   let accel = 0;
   if (throttle > 0 && v.speed >= 0) {
-    accel += Math.min((throttle * powerW) / (effMass * Math.max(v.speed, 4)), gripAccel * 0.75);
+    // Launch is torque/gearing limited, not tyre-grip limited: capping at
+    // grip alone launched the 110hp taxi 0-60 km/h in 3.0s and the hero
+    // microbus in 3.9s. Cap by power-to-weight (loaded mass included),
+    // scaled by throttle and the same fuel/heat/wear factors as powerW.
+    const hpPerTon = p.power_hp / (effMass / 1000);
+    const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.2, 3.2) *
+      clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
+      (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
+    accel += Math.min((throttle * powerW) / (effMass * Math.max(v.speed, 4)),
+      throttle * launchCap, gripAccel * 0.75);
   }
   if (reverse > 0 && v.speed <= 0.5) {
     accel -= Math.min(reverse * 2.2 * (p.mass_kg / effMass), gripAccel * 0.4);
@@ -145,11 +162,13 @@ function substep(v, input, dt) {
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
   // before pulling away. Without this the car coasts through the input.
-  if (reverse > 0 && v.speed > 0.5) {
-    v.speed -= Math.min(v.speed, reverse * brakeMps2 * dt);
+  // Brake all the way to a stop, not to 0.5 m/s: stopping the pedal-brake
+  // at 0.5 left a dead-engine car creeping forward on rolling resistance.
+  if (rawReverse > 0 && v.speed > 0) {
+    v.speed -= Math.min(v.speed, rawReverse * brakeMps2 * dt);
   }
-  if (throttle > 0 && v.speed < 0) {
-    v.speed += Math.min(-v.speed, throttle * brakeMps2 * dt);
+  if (rawThrottle > 0 && v.speed < 0) {
+    v.speed += Math.min(-v.speed, rawThrottle * brakeMps2 * dt);
   }
   // Slope (bridge ramps, garage exits): grade is rise/run, + = uphill in the
   // direction of travel. A held brake holds the car on the slope instead of
@@ -229,8 +248,10 @@ function substep(v, input, dt) {
   v.engineTempC += clamp(heatTarget - v.engineTempC, -1.2 * dt, 0.35 * dt);
   v.engineTempC = clamp(v.engineTempC, 40, 130);
 
-  // Wear grows with throttle and the fuel's wear factor (80/gas wear faster).
-  v.wear = clamp01(v.wear + throttle * clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
+  // Wear grows with engine work and the fuel's wear factor (80/gas wear
+  // faster); reversing is engine work too, at half rate like its fuel load.
+  v.wear = clamp01(v.wear + (throttle + reverse * 0.5) *
+    clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
 
   // Automatic gears from speed fraction; rpm follows within the gear band.
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
