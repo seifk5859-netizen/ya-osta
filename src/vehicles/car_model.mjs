@@ -111,7 +111,7 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}) {
     let mat;
     if (group === "glass") {
       mat = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.08, metalness: 0.1,
+        vertexColors: true, roughness: 0.08, metalness: 0.1, envMapIntensity: 1.2,
         transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.45,
       });
     } else if (group === "head") {
@@ -123,7 +123,8 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}) {
     } else if (group === "lens") {
       mat = new THREE.MeshBasicMaterial({ vertexColors: true });
     } else if (group === "paint") {
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25 });
+      // Clearcoat over the colour coat, like real car paint.
+      mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 });
     } else if (group === "metal") {
       mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.75 });
     } else if (group === "interior") {
@@ -142,13 +143,27 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}) {
 // buildCar(THREE, { color, taxi, detail: 'high'|'low', signTexture })
 // Returns a Group whose userData matches the host contract:
 // { wheels, frontPivots, headMat, tailMat, steeringWheel, calipers }
+// Static rows for a detail level. Traffic (low) drops exterior trim
+// smaller than 10 cm (handles, badges, thin chrome) but always keeps
+// lights, plates and glass: ~30% fewer triangles per traffic car,
+// invisible at traffic distance, kinder to weak phones.
+const LOW_KEEP_MATERIALS = new Set(["headLens", "redLens", "amberLens", "whitePlate", "glass"]);
+export function partsForDetail(detail, taxi = false) {
+  if (detail !== "low") return PARTS.filter((row) => taxi || row[2] !== 2);
+  return PARTS.filter((row) => {
+    if (row[2] !== 0) return false;
+    if (LOW_KEEP_MATERIALS.has(MATERIALS[row[0]])) return true;
+    const maxDim = row[1] === 0 ? Math.max(row[6], row[7], row[8]) : Math.max(row[6] * 2, row[8]);
+    return maxDim >= 0.1;
+  });
+}
+
 export function buildCar(THREE, opts = {}) {
   const color = opts.color ?? 0xf9a825;
   const detail = opts.detail === "low" ? "low" : "high";
   const car = new THREE.Group();
 
-  const rows = PARTS.filter((row) =>
-    detail === "high" ? (opts.taxi || row[2] !== 2) : row[2] === 0);
+  const rows = partsForDetail(detail, opts.taxi);
   const registry = {};
   for (const mesh of groupMeshes(THREE, rows, color, detail, registry)) car.add(mesh);
 
@@ -193,12 +208,14 @@ export function buildCar(THREE, opts = {}) {
     wheels.push(spin);
     if (front) frontPivots.push(pivot);
     if (detail === "high") {
-      // Brake caliper: fixed to the car at the wheel, never spins.
+      // Brake caliper: never spins with the wheel. On the front axle it
+      // is parented to the steer pivot so it turns with the steering
+      // instead of staying straight while the wheel turns away from it.
       const caliper = new THREE.Group();
-      caliper.position.copy(pivot.position);
       if (sx < 0) caliper.rotation.y = Math.PI;
       for (const mesh of cloneMeshes(caliperMeshes)) caliper.add(mesh);
-      car.add(caliper);
+      if (front) pivot.add(caliper);
+      else { caliper.position.copy(pivot.position); car.add(caliper); }
       calipers.push(caliper);
     }
   }
