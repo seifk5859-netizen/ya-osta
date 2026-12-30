@@ -1214,3 +1214,38 @@ const p33b = createPhoneState({ battery: 0.9 }); p33b.nextOffer = { id: 'Q33', k
 const t33 = to33(p33b, 0);
 ok(!p33b.offer && t33.expiredQueued?.id === 'Q33', 'r33 string queuedAge over cap expires not promotes');
 console.log(`touha ui tests round33: ${n}/${n} passed`);
+
+// جولة 34: قفل عيوب مراجعة منطق مثبتة
+const tog34 = []; const game34 = { money: 500, familyNeed: 180, familyPaid: 0, battery: 0.9 };
+let ui34; ui34 = attachTouhaUi({ game: game34, doc: fakeDoc(), storage: false,
+  onToggle: o => tog34.push(o),
+  onOffer: r => { if (r.reason === 'reset' && r.offer?.id === 'R34') ui34.offer({ id: 'NEW34', fare: 20, expiresIn: 60 }); } });
+ui34.phone.open = true; ui34.offer({ id: 'R34', fare: 10, expiresIn: 60 });
+ui34.reset({ battery: 0.9 });
+ok(ui34.phone.open === false && ui34.phone.dead === false, 'r34 reset actually closes phone and clears dead latch');
+ok(ui34.phone.offer?.id === 'NEW34', 'r34 offer created inside reset callback survives reset');
+game34.money = 240; ui34.sync(0.2);
+ok(!ui34.phone.ledger.some(x => x.delta === -260), 'r34 new-game money set after reset is not phantom ledger expense');
+ok(ui34.chargeTo(Infinity) === 1, 'r34 chargeTo(Infinity) full charge');
+ui34.setNav({ label: 'الكورنيش', distM: 800, bearingDeg: 90 });
+ui34.offer({ id: 'J34', fare: 30, expiresIn: 60 });
+// قبول عبر الحالة مباشرة لاختبار setJobStage
+const { respondOffer: ro34 } = await import('../src/ui/touha/phone-state.mjs');
+ro34(ui34.phone, true); ui34.setJobStage('dropoff'); ui34.setJobStage('done');
+ok(ui34.phone.activeJob === null && ui34.phone.nav === null, 'r34 done job clears stale nav target');
+ui34.destroy();
+const g34ro = { money: 100, familyNeed: 0, familyPaid: 0 };
+Object.defineProperty(g34ro, 'battery', { value: 0.9, writable: false });
+ok(attachTouhaUi({ game: g34ro, doc: fakeDoc(), storage: false }).ok === false, 'r34 readonly battery attach returns deadApi not throw');
+// موت خارجي يُعلن مرة واحدة ويقفل فعلًا
+const tog34b = [], toast34b = []; const game34b = { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 };
+const ui34b = attachTouhaUi({ game: game34b, doc: fakeDoc(), storage: false, onToggle: o => tog34b.push(o), toast: m => toast34b.push(m) });
+ui34b.phone.open = true; game34b.battery = 0.04; ui34b.sync(0.2); ui34b.sync(0.2);
+ok(ui34b.phone.open === false && tog34b.filter(x => x === false).length === 1 && toast34b.filter(m => m.includes('فصل شحن')).length === 1, 'r34 external death closes and announces exactly once');
+ui34b.destroy();
+// stamina ترجع وانت سايق
+const { createHeroController: chc34 } = await import('../src/ui/touha/hero-controller.mjs');
+const hc34 = chc34({}); hc34.setMode('drive');
+let st34; for (let i = 0; i < 40; i++) st34 = hc34.step(0.5, {});
+ok(st34.stamina > 0.9, 'r34 stamina regenerates while driving');
+console.log(`touha ui tests round34: ${n}/${n} passed`);

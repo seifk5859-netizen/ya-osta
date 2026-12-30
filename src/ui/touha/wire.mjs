@@ -23,7 +23,7 @@ export function attachTouhaUi(opts = {}) {
           refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true, touchButtons = null, hostSlot = null, storage = undefined } =
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
-  try { game.money = game.money; game.familyNeed = game.familyNeed; game.familyPaid = game.familyPaid; } catch { return deadApi('game_readonly'); } // game جزئي القراءة بس: شكل آمن لا رمي في التطبيع
+  try { for (const k of ['money','familyNeed','familyPaid','battery','volume','muted','phoneDead']) if (k in game) game[k] = game[k]; } catch { return deadApi('game_readonly'); } // game جزئي القراءة بس: شكل آمن لا رمي في التطبيع
   if (!doc?.createElement || !doc.body) return deadApi('no_dom'); // فشل توصيل لا يعدّل game
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch'].some(id => doc.getElementById?.(id))) return deadApi('already_mounted'); // أي بقايا تركيب تمنع ازدواج ids // تركيب تاني فاشل لا يعدّل game التاني
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
@@ -54,7 +54,8 @@ export function attachTouhaUi(opts = {}) {
   let lastSavedJson = '', lastSavedAt = Number.isFinite(savedLocal?.at) ? savedLocal.at : 0, lastSavedWriteAt = 0, lastSavedDead = null, lastSavedVol = null, lastSavedMuted = null;
   const saveLocal = (force = false) => { try { const cur = JSON.parse(store?.getItem?.('touha-phone-v1') ?? 'null');
       if (cur && Number.isFinite(cur.at) && cur.at > lastSavedAt) { lastSavedAt = cur.at; lastSavedJson = JSON.stringify(cur); // تبويب تاني أحدث: اعتمد حفظه ولا تطمسه بمزامنة قديمة
-        if (Number.isFinite(num(cur.battery, NaN))) { const wasDeadA = phone.dead, wasOpenA = phone.open; phone.battery = Math.min(1, Math.max(0, num(cur.battery))); phone.dead = !!cur.phoneDead && phone.battery <= 0.05; if (phone.dead) phone.open = false; if (phone.dead && (!wasDeadA || wasOpenA)) deathPending = true; game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; }
+        if (Number.isFinite(num(cur.battery, NaN))) { const wasDeadA = phone.dead, wasOpenA = phone.open; phone.battery = Math.min(1, Math.max(0, num(cur.battery))); phone.dead = phone.battery <= 0.05; if (phone.dead) phone.open = false; if (phone.dead && (!wasDeadA || wasOpenA)) deathPending = true; game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; } // بطارية ≤٥٪ ميتة ولو الحفظ قال phoneDead:false
+
         if (Number.isFinite(num(cur.volume, NaN))) { try { snd.setVolume?.(num(cur.volume)); } catch {} game.volume = snd.volume; }
         if (typeof cur.muted === 'boolean') { try { snd.setMuted?.(cur.muted); } catch {} game.muted = !!snd.muted; } return; }
       const body = { battery: Math.round(phone.battery * 1000) / 1000, phoneDead: !!phone.dead, volume: snd.volume, muted: !!snd.muted };
@@ -93,7 +94,7 @@ export function attachTouhaUi(opts = {}) {
     if (wasOpenR && !phone.open && batteryDead(phone)) deathPending = true;
   };
   const announceDeath = () => { if (!deathPending) return; deathPending = false;
-    const lost = phone.offer, lostNext = phone.nextOffer; phone.offer = null; phone.nextOffer = null;
+    const lost = phone.offer, lostNext = phone.nextOffer; phone.offer = null; phone.nextOffer = null; phone.dead = true; phone.open = false; // إعلان الموت يقفل فعلًا قبل callbacks، لا إعلان تاني في resync الجاي
     safe(() => onToggle?.(false));
     safe(() => toast?.('الموبايل فصل شحن 🪫 اشحنه في العربية أو البيت'));
     if (lost) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lost }));
@@ -176,24 +177,27 @@ export function attachTouhaUi(opts = {}) {
     },
     chargeTo(target) { // شحن لنسبة صريحة عند البنزينة/البيت: charge(30) من صفر = ٦٪ بس، فالمثال القديم كان مضلّلًا
       if (destroyed) return 0;
-      const t = clamp01(target); if (!(t > phone.battery)) return phone.battery;
+      const t = target === Infinity ? 1 : clamp01(target); if (!(t > phone.battery)) return phone.battery; // chargeTo(Infinity) شحن كامل زي charge(Infinity)
       return api.charge((t - phone.battery) / 0.002); // مفكوك من الكائن لا يرمي
     },
-    setJobStage(stage) { if (destroyed) return { ok: false, reason: 'destroyed' }; const r = setJobStage(phone, stage); if (r.ok) hud.notifyChanged(); return r; }, // pickup→dropoff→done/cancelled
+    setJobStage(stage) { if (destroyed) return { ok: false, reason: 'destroyed' }; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) phone.nav = null; if (r.ok) hud.notifyChanged(); return r; }, // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
     reset(opts = {}) { // لعبة جديدة عند المضيف: لا بطارية ميتة/كتم موروث من جلسة سابقة على نفس المتصفح
       if (destroyed) return { ok: false, reason: 'destroyed' };
       const o = (opts && typeof opts === 'object') ? opts : {};
       try { store?.removeItem?.('touha-phone-v1'); } catch {} lastSavedJson = ''; lastSavedAt = Date.now();
-      if (phone.open) safe(() => onToggle?.(false)); // reset لا يسيب المضيف فاكر الموبايل مفتوح وقيادته مقفولة
-      if (phone.offer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: phone.offer }));
-      if (phone.nextOffer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: phone.nextOffer })); // عرض معلّق لا يختفي بصمت
-      if (phone.activeJob) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: phone.activeJob })); // طلب شغال لا يتلغي بصمت
-      acc = 0; lastSyncAt = null; phone.battery = clamp01(o.battery ?? 0.82); // زمن متراكم قبل الريسيت لا يخصم من عرض بعده phone.dead = phone.battery <= 0.05; phone.open = false;
-      phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.unread = { messages: 0, delivery: 0, family: 0 }; phone.inbox = {}; phone.history = { messages: [], delivery: [], family: [] }; phone.ledger = []; phone.nav = null; phone.job = { kind: 'taxi', text: 'مفيش شغلانة دلوقتي', fare: 0 }; phone.familySentToday = 0; lastMoney = game.money; adoptMoneyOnce = true; pendingLedgerLabel = null; pendingLedgerDelta = null;
+      const wasOpenReset = phone.open, lostOffer = phone.offer, lostNext = phone.nextOffer, lostJob = phone.activeJob;
+      acc = 0; lastSyncAt = null; phone.battery = clamp01(o.battery ?? 0.82); // زمن متراكم قبل الريسيت لا يخصم من عرض بعده
+      phone.dead = phone.battery <= 0.05; phone.open = false; // سطر لوحده: تعليق كان بيبلع القفل واللاتش
+      phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.unread = { messages: 0, delivery: 0, family: 0 }; phone.inbox = {}; phone.history = { messages: [], delivery: [], family: [] }; phone.ledger = []; phone.nav = null; phone.job = { kind: 'taxi', text: 'مفيش شغلانة دلوقتي', fare: 0 }; phone.familySentToday = 0; lastMoney = game.money; pendingLedgerLabel = null; pendingLedgerDelta = null;
       if (o.volume !== undefined) { try { snd.setVolume?.(o.volume); } catch {} game.volume = snd.volume; }
       if (o.muted !== undefined) { try { snd.setMuted?.(!!o.muted); } catch {} game.muted = !!snd.muted; }
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; lowWarned = false; deathPending = false;
+      if (wasOpenReset) safe(() => onToggle?.(false)); // تصفير قبل callbacks: عرض جديد من callback يعيش لا يُمسح
+      if (lostOffer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostOffer }));
+      if (lostNext) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostNext }));
+      if (lostJob) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostJob }));
       resync(); // محفظة/حاجة اللعبة الجديدة فورًا، لا قيم قديمة لحد أول sync
+      adoptMoneyOnce = true; // بعد resync الريسيت: أول ضبط فلوس للعبة الجديدة اعتماد لا مصروف وهمي في الدفتر
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
       saveLocal(true); safe(persist); hud.notifyChanged(); return { ok: true, battery: phone.battery };
     },

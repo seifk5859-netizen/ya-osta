@@ -335,3 +335,61 @@ reduceTouchEvent(s33c, { type: 'steerDrag', pointerId: 1, dx: 32 });
 reduceTouchEvent(s33c, { type: 'slide', pointerId: 1, control: 'left' });
 ok(deriveDriveInput(s33c).steer === -0.5, 'r33 slide to same steer keeps analog value');
 console.log(`touha touch tests round33: ${n}/${n} passed`);
+
+// جولة 34: نظر بالسحب opt-in
+import { createLookState, reduceLookEvent } from '../src/ui/touha/touch-controls.mjs';
+const lk = createLookState();
+ok(reduceLookEvent(lk, { type: 'down', pointerId: 1, x: 100, y: 100 }).phase === 'start', 'r34 look start');
+ok(reduceLookEvent(lk, { type: 'move', pointerId: 1, x: 102, y: 100 }).dyaw === 0, 'r34 look deadzone swallows 2px');
+const lkMove = reduceLookEvent(lk, { type: 'move', pointerId: 1, x: 260, y: 50 });
+ok(Math.abs(lkMove.dyaw - 160 * 0.0032) < 1e-9 && lkMove.dpitch > 0, 'r34 drag right+up looks right+up full accumulated');
+ok(reduceLookEvent(lk, { type: 'down', pointerId: 2, x: 0, y: 0 }) === null, 'r34 second look finger ignored');
+ok(reduceLookEvent(lk, { type: 'move', pointerId: 2, x: 500, y: 0 }) === null, 'r34 second finger move ignored');
+const lkJump = reduceLookEvent(lk, { type: 'move', pointerId: 1, x: 100000, y: 50 });
+ok(Math.abs(lkJump.dyaw - 160 * 0.0032) < 1e-9, 'r34 coordinate jump capped per event');
+ok(reduceLookEvent(lk, { type: 'up', pointerId: 1 }).phase === 'end', 'r34 look end on up');
+ok(reduceLookEvent(lk, { type: 'move', pointerId: 1, x: 0, y: 0 }) === null, 'r34 move after end ignored');
+reduceLookEvent(lk, { type: 'down', pointerId: 3, x: 0, y: 0 });
+ok(reduceLookEvent(lk, { type: 'blur' }).phase === 'end', 'r34 blur ends look');
+ok(reduceLookEvent(lk, { type: 'blur' }) === null, 'r34 blur with no look is null');
+const lkSens = createLookState();
+reduceLookEvent(lkSens, { type: 'down', pointerId: 1, x: 0, y: 0 });
+ok(Math.abs(reduceLookEvent(lkSens, { type: 'move', pointerId: 1, x: 100, y: 0 }, 0.5).dyaw - 100 * 0.0032 * 0.5) < 1e-9, 'r34 sensitivity scales');
+ok(reduceLookEvent(null, { type: 'down' }) === null && reduceLookEvent(lkSens, null) === null, 'r34 corrupt look input safe');
+// DOM: بلا onLook مفيش منطقة، وبـonLook موجودة وتتشال في destroy
+const doc34a = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc34a = mountTouchControls({ doc: doc34a, onInput: () => {} });
+ok(!doc34a.body.children.some(c => c.id === 'touha-look'), 'r34 no look layer without onLook (opt-in)');
+tc34a.destroy();
+const doc34 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const looks34 = [];
+const tc34 = mountTouchControls({ doc: doc34, onInput: () => {}, onLook: r => looks34.push(r) });
+const lookEl34 = doc34.body.children.find(c => c.id === 'touha-look');
+ok(!!lookEl34, 'r34 look layer built with onLook');
+lookEl34.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 100, button: 0 });
+lookEl34.l.pointermove({ pointerId: 1, clientX: 200, clientY: 100, buttons: 1 });
+ok(looks34.at(-1).dyaw > 0 && looks34.at(-1).phase === 'move', 'r34 DOM drag emits dyaw');
+tc34.setEnabled(false);
+ok(looks34.at(-1).phase === 'end', 'r34 disable ends active look');
+lookEl34.l.pointerdown({ pointerId: 2, clientX: 0, clientY: 0, button: 0 });
+ok(looks34.filter(r => r.phase === 'start').length === 1, 'r34 disabled look does not start');
+tc34.setEnabled(true);
+ok(tc34.setLookSensitivity(2) === true && tc34.setLookSensitivity(NaN) === false, 'r34 setLookSensitivity guarded');
+tc34.destroy();
+ok(tc34.setLookSensitivity(1) === false, 'r34 setLookSensitivity after destroy false');
+console.log(`touha touch tests round34: ${n}/${n} passed`);
+// انزلاق من دواسة لزر توجيه: السحب التناظري يشتغل ولو زر البداية مش توجيه
+const doc34b = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, elementFromPoint: () => ({ dataset: { action: 'right' } }),
+  addEventListener(){}, removeEventListener(){} };
+const tc34b = mountTouchControls({ doc: doc34b, onInput: () => {} });
+const gas34b = doc34b.body.children[0].children[1].children[1].children[1];
+gas34b.l.pointerdown({ pointerId: 1, clientX: 200, clientY: 0, button: 0, preventDefault(){} });
+gas34b.l.pointermove({ pointerId: 1, clientX: 200, clientY: 0, buttons: 1 });
+ok(tc34b.input().steer === 1, 'r34 slide gas->right full steer');
+gas34b.l.pointermove({ pointerId: 1, clientX: 136, clientY: 0, buttons: 1 });
+ok(tc34b.input().steer === 0, 'r34 analog drag works after slide from pedal');
+tc34b.destroy();
+console.log(`touha touch tests round34 final: ${n}/${n} passed`);

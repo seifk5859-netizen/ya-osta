@@ -100,7 +100,8 @@ export function createHeroController(opts = {}) {
       if (gearLeft > 0) { gearLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // Infinity سقف لا تجميد فتيس // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
         if (gearLeft <= 0) { gearLeft = 0; apply(); } } // رجوع اليد للدركسيون بعد النقلة
       const pose = animator.update(dt);
-      if (mode === 'drive') { // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
+      if (mode === 'drive') { hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)))); if (hero.stamina >= 0.25) hero.exhausted = false; // قاعد سايق: التعب يرجع، لا إنهاك محبوس لحد النزول
+        // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
         const g = gripNow(), wh = f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null;
         return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
                  grip: g, mode, pose: pose.pose,
