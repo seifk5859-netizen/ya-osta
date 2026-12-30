@@ -72,7 +72,7 @@ const CSS = `
 #touha-offer button{flex:1;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800}
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
-@media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:max(190px,calc(100dvh - 322px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
+@media (max-width:640px){#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:max(190px,calc(100dvh - 322px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
 @media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}} /* أزرار التطبيقات ≥48px حتى في landscape القصير، واللوحة تمرر */
 `;
 
@@ -146,7 +146,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   let lastOfferResolveAt = -1e9, guardedOfferKey = null; // الحارس للعرض المترقّي بس، لا عرض جديد من المضيف
   const respondUi = accept => { // نقرة مزدوجة لا تقبل عرضًا مترقّيًا لسه ما اتقراش
     if (destroyed || (Date.now() - lastOfferResolveAt < 350 && phone.offer && guardedOfferKey === phone.offer.kind + ':' + phone.offer.id)) return;
+    const seenKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; // هوية العرض اللي اللاعب شافه وداس عليه
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
+    const nowKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
+    if (seenKey && nowKey !== seenKey) { lastOfferResolveAt = Date.now(); guardedOfferKey = nowKey; msg.textContent = 'العرض خلص خلاص ⏰'; try { onToast?.(msg.textContent); } catch {} try { if (nowKey) audio?.notify?.(); } catch {} render(true); return; } // tick قبل القبول رقّى عرضًا ما اتقراش: نفس الضغطة لا تحسمه
     if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🪫'; try { onToast?.(msg.textContent); } catch {} render(true); return; } // فشل مرئي ولو اللوحة مقفولة
     const r = respondOffer(phone, accept);
     if (r.ok || r.expired) { lastOfferResolveAt = Date.now(); guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : null; }
@@ -190,10 +193,11 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const strip = doc.createElement('div'); strip.id = 'touha-jobstrip'; strip.hidden = true; strip.setAttribute?.('aria-live','polite');
   const stripText = doc.createElement('div'); stripText.className = 'tj-text';
   const stripCancel = doc.createElement('button'); stripCancel.type = 'button'; stripCancel.textContent = 'إلغاء الطلب'; stripCancel.dataset.cancelJob = '1';
-  let confirmCancelAt = 0;
+  let confirmCancel = null; // {key,at}: تأكيد مربوط بهوية الطلب زي تأكيد إرسال البيت بالمبلغ
   stripCancel.addEventListener('click', () => { if (destroyed || !phone.activeJob) return;
-    if (Date.now() - confirmCancelAt > 4000) { confirmCancelAt = Date.now(); stripCancel.textContent = 'متأكد؟ دوس تاني'; return; } // لمسة غلط لا تلغي مشوار
-    confirmCancelAt = 0; stripCancel.textContent = 'إلغاء الطلب'; try { onCancelJob?.(); } catch {} render(true); });
+    const key = phone.activeJob.kind + ':' + phone.activeJob.id;
+    if (!confirmCancel || confirmCancel.key !== key || Date.now() - confirmCancel.at > 4000) { confirmCancel = { key, at: Date.now() }; stripCancel.textContent = 'متأكد؟ دوس تاني'; return; } // لمسة غلط لا تلغي مشوار، وتأكيد طلب قديم لا يلغي الجديد
+    confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; try { onCancelJob?.(); } catch {} render(true); });
   strip.append(stripText, stripCancel);
   // أزرار لمس كلاكس/تفاعل ≥64px: المضيف يستقبل onAction('horn'|'interact')، والكلاكس يصوّت هنا
   const touch = doc.createElement('div'); touch.id = 'touha-touch'; if (!touchButtons) touch.hidden = true;
@@ -261,7 +265,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, phone.history?.messages?.join('—'), phone.history?.delivery?.join('—'), phone.nav?.label, phone.nav && Math.round((phone.nav.distM ?? -1) * 10), phone.nav && Math.round(phone.nav.bearingDeg ?? -1), phone.ledger?.map(x => x.label + x.delta).join(','), audio?.muted, audio?.volume,
-      phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer?.pickupM, phone.offer?.tripM, phone.offer?.dest, phone.offer?.etaMin, phone.activeJob?.etaMin, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, phone.activeJob?.fare, phone.activeJob?.dest, phone.activeJob?.tripM, phone.activeJob?.pickupM, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
+      phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer?.pickupM, phone.offer?.tripM, phone.offer?.dest, phone.offer?.etaMin, phone.activeJob?.etaMin, phone.activeJob?.kind, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, phone.activeJob?.fare, phone.activeJob?.dest, phone.activeJob?.tripM, phone.activeJob?.pickupM, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false;
     if (!force && lastKey && msg.textContent && !(confirmSend && Date.now() - confirmSend.at <= 4000)) { msg.textContent = ''; confirmSend = null; } // عدّاد عرض بيتغير كل ثانية لا يلغي تأكيد 4ث بعد ثانية؛ رسالة قديمة تانية تتمسح
     lastKey = key;
@@ -283,11 +287,11 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
       : viewText();
     offerRow.hidden = !offerHere || batteryDead(phone); // لا قبول أعمى ولا عرض على موبايل ميت
-    banner.hidden = !(phone.offer && !batteryDead(phone) && !(phone.open && offerHere)); banner.style.top = phone.open ? 'calc(64px + env(safe-area-inset-top,0px) + min(46dvh,340px))' : ''; // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
+    banner.hidden = !(phone.offer && !batteryDead(phone) && !(phone.open && offerHere)); banner.style.top = phone.open ? 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))' : ''; // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
     volRow.hidden = !(phone.app === 'settings' && audio);
     for (const b of volRow.children ?? []) b.setAttribute?.('aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
-    strip.hidden = !phone.activeJob || !!phone.offer; // عرض معلّق ياخد مكانه، والطلب النشط يرجع بعد حسمه
+    strip.hidden = !phone.activeJob || !!phone.offer || phone.open; // لوحة مفتوحة فيها الطلب في تطبيقه، والشريط لا يركب فوقها/زر الموبايل // عرض معلّق ياخد مكانه، والطلب النشط يرجع بعد حسمه
     if (phone.activeJob) { const n = phone.nav; const arrow = n && Number.isFinite(n.bearingDeg) ? ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((n.bearingDeg % 360) + 360) % 360 / 45) % 8] : '📍';
       const dist = n && Number.isFinite(n.distM) ? (n.distM >= 1000 ? (n.distM/1000).toFixed(1)+'كم' : Math.round(n.distM)+'م') : '';
       stripText.textContent = `${activeText()}${n ? ` — ${arrow} ${n.label ?? 'الهدف'}${dist ? ' ' + dist : ''}` : ''}`; }

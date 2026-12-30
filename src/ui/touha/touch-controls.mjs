@@ -30,7 +30,7 @@ const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];
 export function createTouchInput() {
   return { active: new Set(), held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
-           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null }; // توجيه تناظري بالسحب على نفس الزرارين
+           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false }; // جري toggle: إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
 }
 // أحداث: down/up/cancel/lostcapture/leave على زر، أو blur/hidden/reset عامة.
 export function reduceTouchEvent(state, ev = {}) {
@@ -45,7 +45,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
     for (const s of Object.values(state.edge)) s.clear();
-    state.lastSteer = 0; state.fired = []; state.active.clear(); state.steerDrag = {}; state.steerPointer = null; return state;
+    state.lastSteer = 0; state.fired = []; state.active.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; return state; // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
   }
   if (type === 'steerDrag') { const e = state.steerDrag[pointerId]; const dx = ev.dx;
     if (!e || !(state.held.left.has(pointerId) || state.held.right.has(pointerId)) || !Number.isFinite(dx)) return state; // صباع مش دايس توجيه أو dx فاسد: لا شيء
@@ -58,14 +58,18 @@ export function reduceTouchEvent(state, ev = {}) {
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
       if (Object.hasOwn(state.edge, control)) return state; // فوق كلاكس/كاميرا: الدواسة تفضل
       for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
-      delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.keys(state.steerDrag).at(-1) ?? null;
+      delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.entries(state.steerDrag).sort((a,b)=>(a[1].seq??0)-(b[1].seq??0)).at(-1)?.[0] ?? null; // أحدث صباع توجيه باقي بـseq
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
       return state;
     }
+    const prevDrag = state.steerDrag[pointerId];
     for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId);
     state.held[control].add(pointerId);
-    if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1; state.steerDrag[pointerId] = { base, value: base }; state.steerPointer = pointerId; } // انزلاق داخلًا لتوجيه = كامل بلا أصل سحب
-    else { delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.keys(state.steerDrag).at(-1) ?? null; }
+    if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
+      if (prevDrag && prevDrag.base === base) { state.steerDrag[pointerId] = prevDrag; } // انزلاق لنفس الزرار لا يصفّر التناظري
+      else state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq };
+      state.steerPointer = pointerId; } // انزلاق داخلًا لتوجيه = كامل بلا أصل سحب
+    else { delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.entries(state.steerDrag).sort((a,b)=>(a[1].seq??0)-(b[1].seq??0)).at(-1)?.[0] ?? null; } // أحدث صباع توجيه باقي بـseq
     state.lastSteer = state.held.left.size && state.held.right.size ? (control === 'left' ? -1 : control === 'right' ? 1 : state.lastSteer)
       : state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
     return state;
@@ -74,13 +78,14 @@ export function reduceTouchEvent(state, ev = {}) {
     : Object.hasOwn(state.edge, control) ? state.edge[control] : null; // 'toString' لا يرمي
   if (!bucket) return state;
   if (type === 'down') {
+    if (control === 'run' && !bucket.has(pointerId)) state.runLatch = !state.runLatch; // دوسة تشغّل ودوسة تطفي، انزلاق فوقه لا يبدّل
     if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
     bucket.add(pointerId); state.active.add(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
-      state.steerDrag[pointerId] = { base, value: base }; state.steerPointer = pointerId; state.lastSteer = base; }
+      state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq }; state.steerPointer = pointerId; state.lastSteer = base; }
   } else if (['up', 'cancel', 'lostcapture'].includes(type)) {
     for (const s of [...Object.values(state.held), ...Object.values(state.edge)]) s.delete(pointerId); state.active.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
-    delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.keys(state.steerDrag).at(-1) ?? null; // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
+    delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = Object.entries(state.steerDrag).sort((a,b)=>(a[1].seq??0)-(b[1].seq??0)).at(-1)?.[0] ?? null; // أحدث صباع توجيه باقي بـseq // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
     state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
       : state.held.right.size ? 1 : state.held.left.size ? -1 : 0; // أي إفلات يعيد الحساب: انزلاق لزر تاني لا يعلّق توجيه
   }
@@ -91,7 +96,7 @@ export function deriveDriveInput(state) {
   const on = k => (state.held[k]?.size ?? 0) > 0;
   const brake = on('brake');
   const ls = Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0;
-  const drag = state.steerDrag && typeof state.steerDrag === 'object' ? (state.steerDrag[state.steerPointer] ?? Object.values(state.steerDrag).at(-1)) : null;
+  const drag = state.steerDrag && typeof state.steerDrag === 'object' ? (state.steerDrag[state.steerPointer] ?? Object.values(state.steerDrag).sort((a,b)=>(a.seq??0)-(b.seq??0)).at(-1)) : null; // مفاتيح عددية مرتبة رقميًا: الأحدث بـseq لا at(-1)
   const steer = drag && Number.isFinite(drag.value) && (on('left') || on('right')) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && on(ls > 0 ? 'right' : 'left') ? ls : 0) || ((on('right') ? 1 : 0) - (on('left') ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
@@ -108,14 +113,14 @@ export function deriveHeroInput(state, cameraYaw = 0) {
   if (!state?.held) return { x: 0, z: 0, run: false };
   const on = k => (state.held[k]?.size ?? 0) > 0;
   const ls = Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0;
-  const drag = state.steerDrag && typeof state.steerDrag === 'object' ? (state.steerDrag[state.steerPointer] ?? Object.values(state.steerDrag).at(-1)) : null;
+  const drag = state.steerDrag && typeof state.steerDrag === 'object' ? (state.steerDrag[state.steerPointer] ?? Object.values(state.steerDrag).sort((a,b)=>(a.seq??0)-(b.seq??0)).at(-1)) : null; // مفاتيح عددية مرتبة رقميًا: الأحدث بـseq لا at(-1)
   const lx = drag && Number.isFinite(drag.value) && (on('left') || on('right')) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && on(ls > 0 ? 'right' : 'left') ? ls : 0) || ((on('right') ? 1 : 0) - (on('left') ? 1 : 0)); // مشي جانبي هادي تناظري
   const lz = on('brake') ? -1 : (on('gas') ? 1 : 0); // فرامل تغلب بنزين زي القيادة
   const yaw = Number.isFinite(cameraYaw) ? cameraYaw : 0;
   const c = Math.cos(yaw), s = Math.sin(yaw); // قدام = اتجاه الكاميرا، لا محور عالم ثابت
   const mag = Math.max(1, Math.hypot(lx, lz)); // قطري مطبّع بلا تضخيم جزئي: lx=0.3 سرعته جزئية
-  return { x: (lx * c + lz * s) / mag, z: (-lx * s + lz * c) / mag, run: on('run') };
+  return { x: (lx * c + lz * s) / mag, z: (-lx * s + lz * c) / mag, run: on('run') || !!state.runLatch };
 }
 
 const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، صف] — دواسات في الركن دايمًا، بلا لفّ صفوف
@@ -148,10 +153,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const emit = () => {
     const input = deriveDriveInput(state);
     const buckets = [...HOLD, ...EDGE].map(k => (state.held[k] ?? state.edge[k]).size).join('.');
-    const key = JSON.stringify(input) + '|' + buckets + '|' + state.fired.join(','); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
+    const key = JSON.stringify(input) + '|' + buckets + '|' + state.fired.join(',') + '|' + (state.runLatch?1:0); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
     if (key === lastEmit) return; lastEmit = key; // pointerup ثم lostcapture: إبلاغ واحد
     for (const [kind, b] of Object.entries(btns)) {
-      const active = HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0;
+      const active = (HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0) || (kind === 'run' && state.runLatch);
       b.className = `${b.dataset.small ? 'td-small' : ''}${active ? ' td-on' : ''}${kind === 'interact' && interactCtx === null ? ' td-idle' : ''}`.trim();
       b.setAttribute?.('aria-pressed', String(active));
     }
@@ -191,6 +196,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         if (r && e.clientX >= r.left - 14 && e.clientX <= r.right + 14 && e.clientY >= r.top - 14 && e.clientY <= r.bottom + 14) return;
       }
       reduceTouchEvent(state, { type: 'slide', pointerId: pid, control: target });
+      if (target === 'left' || target === 'right') startX.set(pid, e.clientX ?? 0); // انزلاق لتوجيه: أصل سحب جديد فالتناظري يشتغل
       if (target && HOLD.includes(target)) { try { globalThis.navigator?.vibrate?.(10); } catch {} }
       emit();
     });
@@ -230,9 +236,14 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   globalThis.addEventListener?.('blur', onBlur);
   doc.body.appendChild(root);
   const legacyTouch = doc.getElementById?.('touha-touch'); const legacyHidden = legacyTouch?.hidden; if (legacyTouch) legacyTouch.hidden = true; // لا زرّي كلاكس مهما ترتيب التركيب
-  const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس
+  const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس، وتسميات على قد الوضع
     if (btns.run) btns.run.hidden = mode !== 'foot';
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';
+    const foot = mode === 'foot';
+    if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
+    if (caps.brake) caps.brake.textContent = foot ? 'ورا' : 'فرامل ورجوع';
+    btns.gas?.setAttribute?.('aria-label', foot ? 'قدام' : 'بنزين');
+    btns.brake?.setAttribute?.('aria-label', foot ? 'ورا' : 'فرامل ورجوع');
   };
   applyMode();
   return { ok: true, state, input: () => deriveDriveInput(state),

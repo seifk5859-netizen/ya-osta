@@ -149,11 +149,11 @@ export function setOffer(state, offer = {}) {
 function clearOfferNotice() { /* العرض منفصل عن inbox: حسمه لا يمسح رسائل ما اتقرتش */ }
 function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني
   if (!state.nextOffer || batteryDead(state)) return null;
-  if ((Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
+  if ((Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
   state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
   return state.offer;
 }
-function takeStaleQueued(state){ if(state.nextOffer && (Number.isFinite(state.nextOffer.queuedAge)?state.nextOffer.queuedAge:0)>90){ const q=state.nextOffer; state.nextOffer=null; return q; } return null; }
+function takeStaleQueued(state){ if(state.nextOffer && num(state.nextOffer.queuedAge,0)>90){ const q=state.nextOffer; state.nextOffer=null; return q; } return null; }
 export function tickOffer(state, seconds) {
   let elapsed = secs(seconds);
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
@@ -172,25 +172,25 @@ export function tickOffer(state, seconds) {
         continue;
       }
       if (state.nextOffer) { // ميتة: عمر الانتظار يمشي وسقفه 90ث
-        state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
-        if (state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
+        state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
+        if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
       }
       break;
     }
     state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.max(0, num(state.offer.expiresIn)) : 0; // مهلة نصية من حفظ تُحلَّل لا تموت فورًا
     if (state.nextOffer) state.nextOffer.queuedAge = Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0;
     const wait = Math.min(elapsed, Math.max(0, state.offer.expiresIn));
-    if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + wait;
-      if (state.nextOffer.queuedAge > 90 && state.offer.expiresIn - wait > 0) { expiredQueued = state.nextOffer; state.nextOffer = null; } } // منتظر يموت عند 90 حتى والحالي حي، ويُبلَّغ لا يحجز الطابور
+    if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + wait;
+      if (num(state.nextOffer.queuedAge, 0) > 90 && state.offer.expiresIn - wait > 0) { expiredQueued = state.nextOffer; state.nextOffer = null; } } // منتظر يموت عند 90 حتى والحالي حي، ويُبلَّغ لا يحجز الطابور
     state.offer.expiresIn -= wait; elapsed -= wait;
     if (state.offer.expiresIn > 0) break;
     if (!expired) expired = state.offer; else expiredPromoted = state.offer; // الأول والمرقّى المنتهي بعده، المضيف يعرف الاتنين
     state.offer = null; clearOfferNotice(state, expired);
-    if (state.nextOffer && state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
+    if (state.nextOffer && num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
     promoted = promoteNextOffer(state); // الترقية لحظة الانتهاء، لا بعد الباقي
     if (!promoted && state.nextOffer && elapsed > 0) { // ترقية ممنوعة بالموت: باقي الزمن عمر انتظار لا يضيع
-      state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
-      if (state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } }
+      state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
+      if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } }
     if (elapsed <= 0 || !promoted) break;
     // باقي زمن بعد الانتهاء يطبق على العرض المرقّى في اللفة الجاية
   }
@@ -202,6 +202,7 @@ export function tickOffer(state, seconds) {
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!state.offer || typeof state.offer !== 'object') { try { state.offer = null; } catch {} return { ok: false, reason: 'no_offer' }; }
+  if (!Object.isExtensible(state.offer)) state.offer = { ...state.offer }; // عرض مجمّد من المضيف لا يرمي عند الحسم
   state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? num(state.offer.expiresIn) : 0;
   if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };

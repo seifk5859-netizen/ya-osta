@@ -1150,7 +1150,7 @@ const action32 = panel32.children.find(c => c.className === 'tp-action');
 action32.click(); ui32.sync(1); action32.click();
 ok(ui32.phone.familySentToday === 180, 'r32 confirm send survives offer countdown render');
 ui32.phone.activeJob = { id: 'j32', kind: 'taxi', text: 'مشوار المنيل', fare: 80, stage: 'pickup' }; ui32.phone.offer = null;
-ui32.setNav({ label: 'الراكب', distM: 350, relativeBearingDeg: 0 }); ui32.hud.render(true);
+ui32.setNav({ label: 'الراكب', distM: 350, relativeBearingDeg: 0 }); ui32.phone.open = false; ui32.hud.render(true); // الشريط بره الموبايل: لوحة مفتوحة تخفيه
 const strip32 = doc32.getElementById('touha-jobstrip');
 ok(strip32 && strip32.hidden === false && strip32.children[0].textContent.includes('350م'), 'r32 job strip visible outside phone with nav distance');
 strip32.children[1].click(); ok(ui32.phone.activeJob?.id === 'j32', 'r32 cancel needs second tap');
@@ -1170,3 +1170,47 @@ ok(sh32({ x: 0, y: 0 }, Infinity).needsRegrip === true, 'r32 Infinity wheel angl
 const p32 = createPhoneState({ battery: 0.9 }); p32.unread.messages = '7';
 ok(unreadTotal(p32) === 7, 'r32 string unread badge shows');
 console.log(`touha ui tests round32: ${n}/${n} passed`);
+
+// جولة 33: ضغطة على عرض منتهي لا تحسم المترقّي، تأكيد إلغاء مربوط بالطلب، destroy/reset/حفظ/موت خارجي
+const doc33 = fakeDoc(), off33 = [], tog33 = [];
+const ui33 = attachTouhaUi({ game: { money: 1000, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc33, storage: false, onOffer: r => off33.push(r), onToggle: o => tog33.push(o) });
+ui33.offer({ id: 'A33', fare: 50, expiresIn: 5 }); ui33.offer({ id: 'B33', fare: 999, expiresIn: 30 });
+ui33.phone.offer.expiresIn = 0.1; ui33.sync(0.16); // acc مخنوق لسه ما اتحسمش
+const banner33 = doc33.getElementById('touha-offer');
+banner33.children[1].children[0].click(); // اقبل A المنتهي فعليًا
+ok(!off33.some(r => r.accepted) && ui33.phone.offer?.id === 'B33' && !ui33.phone.activeJob, 'r33 tap on expired offer does not accept promoted unread offer');
+await new Promise(r => setTimeout(r, 400)); banner33.children[1].children[0].click(); // بعد حارس النقرة المزدوجة وضغطة تانية بعد القراءة تقبل B
+ok(ui33.phone.activeJob?.id === 'B33', 'r33 second tap accepts promoted offer after seeing it');
+const strip33 = doc33.getElementById('touha-jobstrip'); ui33.hud.render(true);
+strip33.children[1].click(); // تسليح تأكيد B33
+ui33.setJobStage('done'); ui33.offer({ id: 'C33', fare: 60, expiresIn: 30 });
+banner33.children[1].children[0].click(); ui33.hud.render(true);
+strip33.children[1].click(); // ضغطة واحدة على طلب جديد لا تلغيه بتأكيد القديم
+ok(ui33.phone.activeJob?.id === 'C33', 'r33 cancel confirm bound to job identity');
+ui33.destroy();
+ok(off33.some(r => r.reason === 'destroyed' && r.offer?.id === 'C33') && !ui33.phone.activeJob, 'r33 destroy announces active job');
+// موت خارجي مرة واحدة + reset يعتمد فلوس اللعبة الجديدة ويصفّر acc
+const tog33b = [], toast33b = [];
+const game33 = { money: 500, familyNeed: 180, familyPaid: 0, battery: 0.9 };
+const ui33b = attachTouhaUi({ game: game33, doc: fakeDoc(), storage: false, onToggle: o => tog33b.push(o), toast: m => toast33b.push(m) });
+ui33b.phone.open = true; game33.battery = 0; ui33b.sync(1);
+ok(tog33b.filter(x => x === false).length === 1 && toast33b.filter(m => m.includes('فصل شحن')).length === 1, 'r33 external death announced once');
+game33.money = 240; game33.familyNeed = 200; game33.familyPaid = 0;
+ui33b.sync(0.16); ui33b.reset({ battery: 0.3 });
+ok(ui33b.phone.wallet === 240 && ui33b.phone.familyNeed === 200, 'r33 reset adopts new game money/need immediately');
+ui33b.offer({ id: 'D33', fare: 10, expiresIn: 30 }); ui33b.sync(0.01);
+ok(ui33b.phone.offer.expiresIn > 29.9, 'r33 reset clears accumulated dt');
+ui33b.destroy();
+// حفظ قسري: شحن صريح ثم destroy فورًا لا يضيع بالخنق
+const store33 = new Map(); const storage33 = { getItem: k => store33.get(k) ?? null, setItem: (k,v) => store33.set(k,v), removeItem: k => store33.delete(k) };
+const ui33c = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: fakeDoc(), storage: storage33 });
+ui33c.sync(1); ui33c.chargeTo(0.95); ui33c.destroy();
+ok(JSON.parse(store33.get('touha-phone-v1')).battery >= 0.95, 'r33 explicit charge saved before destroy despite throttle');
+// عرض مجمّد + عمر انتظار نصي
+const { respondOffer: ro33, tickOffer: to33 } = await import('../src/ui/touha/phone-state.mjs');
+const p33 = createPhoneState({ battery: 0.9 }); p33.offer = Object.freeze({ id: 'F33', kind: 'taxi', text: 'x', fare: 10, expiresIn: 30 });
+ok(ro33(p33, true).ok && p33.activeJob?.id === 'F33', 'r33 frozen offer respond does not throw');
+const p33b = createPhoneState({ battery: 0.9 }); p33b.nextOffer = { id: 'Q33', kind: 'taxi', text: 'x', fare: 10, expiresIn: 30, queuedAge: '95' };
+const t33 = to33(p33b, 0);
+ok(!p33b.offer && t33.expiredQueued?.id === 'Q33', 'r33 string queuedAge over cap expires not promotes');
+console.log(`touha ui tests round33: ${n}/${n} passed`);

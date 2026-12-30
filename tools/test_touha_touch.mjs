@@ -310,3 +310,28 @@ ok(tc31.input().steer === 0.5, 'r31 DOM drag on steer button analog');
 tc31.destroy();
 ok(tc31.setInteract({ label: 'اركب' }) === false, 'r31 setInteract after destroy false');
 console.log(`touha touch tests round31: ${n}/${n} passed`);
+
+// جولة 33: جري toggle وتسميات مشي وترتيب صوابع توجيه
+const s33 = createTouchInput();
+reduceTouchEvent(s33, { type: 'down', pointerId: 1, control: 'run' }); reduceTouchEvent(s33, { type: 'up', pointerId: 1, control: 'run' });
+reduceTouchEvent(s33, { type: 'down', pointerId: 2, control: 'gas' });
+ok(deriveHeroInput(s33, 0).run === true, 'r33 run latch: tap run then forward runs');
+reduceTouchEvent(s33, { type: 'down', pointerId: 3, control: 'run' }); reduceTouchEvent(s33, { type: 'up', pointerId: 3, control: 'run' });
+ok(deriveHeroInput(s33, 0).run === false, 'r33 second run tap walks');
+reduceTouchEvent(s33, { type: 'down', pointerId: 4, control: 'run' });
+reduceTouchEvent(s33, { type: 'slide', pointerId: 2, control: 'run' });
+ok(deriveHeroInput(s33, 0).run === true, 'r33 slide over run does not toggle it off');
+reduceTouchEvent(s33, { type: 'blur' });
+ok(deriveHeroInput(s33, 0).run === false, 'r33 blur clears run latch');
+const s33b = createTouchInput();
+reduceTouchEvent(s33b, { type: 'down', pointerId: 10, control: 'right' });
+reduceTouchEvent(s33b, { type: 'down', pointerId: 2, control: 'left' });
+reduceTouchEvent(s33b, { type: 'down', pointerId: 3, control: 'right' });
+reduceTouchEvent(s33b, { type: 'up', pointerId: 3, control: 'right' });
+ok(deriveDriveInput(s33b).steer === -1, 'r33 newest steer finger wins after release');
+const s33c = createTouchInput();
+reduceTouchEvent(s33c, { type: 'down', pointerId: 1, control: 'left' });
+reduceTouchEvent(s33c, { type: 'steerDrag', pointerId: 1, dx: 32 });
+reduceTouchEvent(s33c, { type: 'slide', pointerId: 1, control: 'left' });
+ok(deriveDriveInput(s33c).steer === -0.5, 'r33 slide to same steer keeps analog value');
+console.log(`touha touch tests round33: ${n}/${n} passed`);
