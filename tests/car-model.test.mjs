@@ -82,5 +82,41 @@ const traffic = buildCar(THREE, { detail: "low" });
 check("low car: no steering/caliper, wheels still 4",
   traffic.userData.steeringWheel === null && traffic.userData.calipers.length === 0 && traffic.userData.wheels.length === 4);
 
+// Roof sign: textured faces outside the lens boxes, pointing outward.
+const SENTINEL = { sentinel: true };
+const signed = buildCar(THREE, { taxi: true, detail: "high", signTexture: SENTINEL });
+const faces = signed.children.filter(m => m.material?.map === SENTINEL)
+  .sort((a, b) => a.position.z - b.position.z);
+const signLenses = PARTS.filter(r => r[2] === 2 && MATERIALS[r[0]] === "headLens" && r[4] === 1.63)
+  .sort((a, b) => a[5] - b[5]);
+check("roof sign: exactly 2 textured faces", faces.length === 2 && signLenses.length === 2);
+check("roof sign faces outside lens boxes",
+  faces[0].position.z < signLenses[0][5] - signLenses[0][8] / 2 - 0.001 &&
+  faces[1].position.z > signLenses[1][5] + signLenses[1][8] / 2 + 0.001);
+check("roof sign faces point outward",
+  Math.abs(faces[0].rotation.y - Math.PI) < 1e-6 && faces[1].rotation.y === 0);
+
+// Taxi plates carry glyphs on their outer face, inside the plate bounds.
+const plateGlyphs = (s) => {
+  const plate = PARTS.find(r => r[2] === 2 && MATERIALS[r[0]] === "whitePlate" && Math.sign(r[5]) === s);
+  return PARTS.filter(r => r[2] === 2 && r[1] === 0 && MATERIALS[r[0]] === "blackPlastic" &&
+    s * (r[5] - plate[5]) > plate[8] / 2 &&
+    Math.abs(r[3]) + r[6] / 2 <= plate[6] / 2 &&
+    Math.abs(r[4] - plate[4]) + r[7] / 2 <= plate[7] / 2);
+};
+check("taxi front plate has glyphs", plateGlyphs(-1).length >= 12 &&
+  new Set(plateGlyphs(-1).map(r => r[3].toFixed(3))).size >= 6);
+check("taxi rear plate has glyphs", plateGlyphs(1).length >= 12 &&
+  new Set(plateGlyphs(1).map(r => r[3].toFixed(3))).size >= 6);
+
+// Track: outer tyre face proud of the flank, inside the arch lip (0.92).
+check("trackHalfM 0.80, tyre face inside arch",
+  CAR_SPEC.trackHalfM === 0.80 && CAR_SPEC.trackHalfM + 0.11 < 0.92 &&
+  CAR_SPEC.trackHalfM + 0.11 > CAR_SPEC.widthM / 2);
+check("all 4 wheel pivots at ±trackHalfM",
+  u.wheels.map(w => w.parent.position).every(p =>
+    Math.abs(Math.abs(p.x) - CAR_SPEC.trackHalfM) < 1e-9 &&
+    p.y === CAR_SPEC.wheelRadiusM && Math.abs(p.z) === 1.35));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
