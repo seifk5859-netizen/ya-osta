@@ -212,24 +212,48 @@ const walkMat = new THREE.MeshStandardMaterial({ color: 0xcbbfa5, roughness: 1 }
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
 const shopSpots = [];   // {kind,name,x,z}
 
+/* خطوط الطريق (منتصف + حواف) تُجمع مصفوفات وتُرسم InstancedMesh واحدة بدل 644 Mesh.
+   حتمية من roadCenters، بلا استهلاك rnd. */
+const dashMats = [];
+const dashDummy = new THREE.Object3D();
+const dashFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+function pushRoadLine(x, z, sx, sz) {
+  dashDummy.position.set(x, 0.03, z); dashDummy.quaternion.copy(dashFlat);
+  dashDummy.scale.set(sx, sz, 1); dashDummy.updateMatrix();
+  dashMats.push(dashDummy.matrix.clone());
+}
 function addRoad(x, z, w, d, vertical) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadMat.clone());
   m.material.map = asphaltTex.clone();
   m.material.map.needsUpdate = true;
   m.material.map.repeat.set(w / 18, d / 18);
-  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); m.receiveShadow = true;
+  // الأفقي أعلى 2مم لكسر تعادل الارتفاع (z-fighting) في مربعات تداخل التقاطعات
+  m.rotation.x = -Math.PI / 2; m.position.set(x, vertical ? 0.01 : 0.012, z); m.receiveShadow = true;
   scene.add(m);
   const len = vertical ? d : w;
   for (let s = -len / 2 + 4; s < len / 2 - 2; s += 8) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(vertical ? .28 : 3.2, vertical ? 3.2 : .28), lineMat);
-    dash.rotation.x = -Math.PI / 2;
-    dash.position.set(vertical ? x : x + s, 0.03, vertical ? z + s : z);
-    scene.add(dash);
+    if (roadCenters.some(c => Math.abs(s - c) < 10.5)) continue; // لا شرطات داخل التقاطع/العبور
+    pushRoadLine(vertical ? x : x + s, vertical ? z + s : z, vertical ? .28 : 3.2, vertical ? 3.2 : .28);
+  }
+  // خطا حافة متصلان ±5.85م (داخل الأسفلت المرئي 12م) لكل مقطع بين تقاطعين،
+  // طول 40م ينتهي قبل خطوط العبور فلا يتداخل معها
+  for (let j = 0; j < roadCenters.length - 1; j++) {
+    const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
+    for (const side of [-1, 1]) {
+      if (vertical) pushRoadLine(x + side * 5.85, mid, .18, 40);
+      else pushRoadLine(mid, z + side * 5.85, 40, .18);
+    }
   }
 }
 const roadCenters = [];
 for (let i = -CITY / 2; i <= CITY / 2; i += BLOCK) roadCenters.push(i);
 for (const c of roadCenters) { addRoad(c, 0, ROAD, CITY + ROAD, true); addRoad(0, c, CITY + ROAD, ROAD, false); }
+{
+  const roadLines = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lineMat, dashMats.length);
+  dashMats.forEach((m, i) => roadLines.setMatrixAt(i, m));
+  roadLines.instanceMatrix.needsUpdate = true; scene.add(roadLines);
+  window.__tamaraRoadLines = dashMats.length;
+}
 
 /* تفاصيل شارع تمارا: عبور مشاة + مطبات معلّمة — InstancedMesh (draw call واحد لكل نوع)
    حتمية بالكامل من roadCenters، بلا استهلاك rnd حتى لا يتغير توليد باقي المدينة. */
