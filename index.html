@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>وردية بحر النور — لعبة حياة مصرية</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1622;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#fff}
+  #game{position:fixed;inset:0}
+  canvas{display:block}
+  .hud{position:fixed;z-index:5;text-shadow:0 1px 3px #0009}
+  #top{top:10px;right:10px;background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;backdrop-filter:blur(6px)}
+  #top h1{font-size:19px;margin:0 0 4px}
+  #top .row{display:flex;justify-content:space-between;gap:18px;font-size:14px;line-height:1.7}
+  .bar{height:8px;background:#fff2;border-radius:99px;overflow:hidden;margin:3px 0 6px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .3s}
+  #objective{top:10px;left:50%;transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
+    border-radius:99px;padding:9px 20px;font-size:16px;font-weight:700;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #dialogue{bottom:118px;left:50%;transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
+    font-size:17px;max-width:min(620px,92vw);text-align:center;display:none;border:1px solid #fff3}
+  #dialogue b{color:#ffd54f}
+  #speed{bottom:14px;left:14px;background:#0008;border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;border:2px solid #fff4}
+  #speed b{font-size:34px;line-height:1}#speed span{font-size:12px;opacity:.85}
+  #minimap{bottom:14px;right:14px;width:132px;height:132px;border-radius:14px;border:2px solid #fff4;background:#10222e}
+  #phoneBtn{top:10px;left:10px;background:#1565c0;border:0;color:#fff;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
+  #phone{top:64px;left:10px;width:min(320px,92vw);background:#10151add;border:1px solid #fff3;border-radius:22px;padding:16px;display:none;backdrop-filter:blur(8px)}
+  #phone h2{margin:0 0 8px;font-size:18px}
+  #phone .app{background:#ffffff14;border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.8}
+  #phone button{background:#ffb300;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit}
+  #touch{bottom:0;left:0;right:0;display:none;justify-content:space-between;padding:0 12px 128px;pointer-events:none}
+  #touch .cluster{display:flex;gap:10px;pointer-events:auto}
+  #touch button{width:64px;height:64px;border-radius:50%;border:2px solid #fff6;background:#0009;color:#fff;font-size:24px;touch-action:none}
+  #touch button:active{background:#ffb300;color:#000}
+  #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000b)}
+  #start .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:28px;max-width:min(560px,92vw);text-align:center}
+  #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
+  #start p{line-height:1.9;font-size:16px}
+  #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
+  #toast{top:64px;left:50%;transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9}
+  @media (pointer:coarse){#touch{display:flex}#dialogue{bottom:210px}}
+  @media (max-width:640px){#top{min-width:160px;padding:8px 10px}#top h1{font-size:16px}#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud" id="objective">🚖 روح للراكب اللي بيشاور لك</div>
+<div class="hud" id="toast"></div>
+
+<div class="hud" id="top">
+  <h1>وردية بحر النور 🌊</h1>
+  <div class="row"><span>💰 المحفظة</span><b id="money">240 ج</b></div>
+  <div class="row"><span>⭐ السمعة</span><b id="rating">4.8</b></div>
+  <div class="row"><span>🕐 الوقت</span><b id="clock">08:00</b></div>
+  <div>⛽ البنزين</div><div class="bar"><i id="fuelBar" style="width:80%"></i></div>
+  <div>🏠 طلبات البيت</div><div class="bar"><i id="familyBar" style="width:35%"></i></div>
+</div>
+
+<button class="hud" id="phoneBtn">📱 موبايلي</button>
+<div class="hud" id="phone">
+  <h2>📱 موبايل الأسطى</h2>
+  <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
+  <div class="app">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
+    <button id="payFamily">ابعت طلبات البيت</button></div>
+  <div class="app">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (قف عنده ودوس E)</div>
+  <div class="app">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة • مسافة فرامل يد • H كلاكس • C كاميرا • E تفاعل عند المحلات</div>
+</div>
+
+<div class="hud" id="dialogue"></div>
+<div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة</span></div>
+<canvas class="hud" id="minimap" width="264" height="264"></canvas>
+
+<div class="hud" id="touch">
+  <div class="cluster">
+    <button data-k="left">◀</button><button data-k="right">▶</button>
+  </div>
+  <div class="cluster">
+    <button data-k="brake">🛑</button><button data-k="gas">⬆</button>
+  </div>
+</div>
+
+<div id="start"><div class="card">
+  <h1>وردية بحر النور</h1>
+  <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
+     حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية.</p>
+  <p>🚖 الأسهم أو WASD للسواقة • مسافة فرامل يد • H كلاكس</p>
+  <button id="startBtn">ابدأ الوردية ▶</button>
+  <p style="font-size:13px;opacity:.75">نسخة أولى قابلة للعب — الاسم مؤقت لحد ما نخلص فحص الأسماء</p>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
+const SEED = 20261230;
+let rngState = SEED >>> 0;
+const rnd = () => { rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const CITY = 360;            // حجم المدينة بالمتر
+const BLOCK = 60;            // كل بلوك 60م: شارع + مباني
+const ROAD = 14;             // عرض الشارع
+const colliders = [];        // {minX,maxX,minZ,maxZ}
+
+/* ============ المشهد والإضاءة ============ */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('game').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfe8f5, 180, 620);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1200);
+
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
+sun.shadow.camera.far = 500; sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a7a5f, 0.9));
+
+/* خامات إجرائية بالكانفس: أسفلت، واجهات، يفط */
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+const asphaltTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#33373c'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(${140 + rnd() * 80},${140 + rnd() * 80},${140 + rnd() * 80},${rnd() * .16})`;
+    g.fillRect(rnd() * w, rnd() * h, 2, 2);
+  }
+  g.fillStyle = 'rgba(0,0,0,.18)';
+  for (let i = 0; i < 14; i++) g.beginPath(), g.ellipse(rnd() * w, rnd() * h, 8 + rnd() * 30, 5 + rnd() * 14, rnd() * 3, 0, 7), g.fill();
+});
+asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
+
+function facadeTex(base, floors, cols, shop) {
+  return canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,45,30,${rnd() * .12})`; g.fillRect(rnd() * w, rnd() * h, 3, 3); }
+    const fh = h / (floors + 1);
+    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
+      const x = 14 + c * (w - 28) / cols, y = 12 + f * fh, ww = (w - 28) / cols - 14, hh = fh - 22;
+      g.fillStyle = rnd() < .18 ? '#ffd98a' : '#22384a'; g.fillRect(x, y, ww, hh);
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x, y, ww, 4);
+      g.fillStyle = '#0006'; g.fillRect(x - 3, y + hh, ww + 6, 5);            // بلكونة
+      if (rnd() < .5) { g.fillStyle = '#e8e8e8'; g.fillRect(x + ww - 16, y + hh + 6, 15, 11); } // تكييف
+      if (rnd() < .35) { // غسيل
+        g.strokeStyle = '#0008'; g.beginPath(); g.moveTo(x, y + hh + 4); g.lineTo(x + ww, y + hh + 4); g.stroke();
+        for (let k = 0; k < 3; k++) { g.fillStyle = pick(['#e57373', '#64b5f6', '#fff176', '#a5d6a7']); g.fillRect(x + 3 + k * ww / 3, y + hh + 4, ww / 3 - 5, 13); }
+      }
+    }
+    if (shop) { // أرضي محلات
+      g.fillStyle = shop.color; g.fillRect(0, h - fh, w, fh);
+      g.fillStyle = '#fff'; g.font = 'bold 34px system-ui'; g.textAlign = 'center';
+      g.fillText(shop.name, w / 2, h - fh + 42);
+      g.fillStyle = '#14202acc'; g.fillRect(18, h - fh + 54, w - 36, fh - 62);
+      g.fillStyle = '#ffe082'; for (let i = 0; i < 5; i++) g.fillRect(30 + i * (w - 60) / 5, h - fh + 62, 26, 30);
+    }
+  });
+}
+const SHOPS = [
+  { name: 'كشري البحر', color: '#b71c1c', kind: 'food' },
+  { name: 'سوبر ماركت النور', color: '#1565c0', kind: 'market' },
+  { name: 'صيدلية الشفا', color: '#2e7d32', kind: 'pharmacy' },
+  { name: 'قهوة الأسطى', color: '#4e342e', kind: 'cafe' },
+  { name: 'ميكانيكي الحاج', color: '#37474f', kind: 'mechanic' },
+  { name: 'كشك السعادة', color: '#6a1b9a', kind: 'kiosk' },
+  { name: 'عصير قصب طازة', color: '#00838f', kind: 'juice' },
+  { name: 'مخبز البلدي', color: '#ef6c00', kind: 'bakery' },
+];
+const FACADE_COLORS = ['#d9c3a5', '#c8a87e', '#e6d7bd', '#b98d63', '#d7b48f', '#a9714b', '#e8e0d0', '#cbb59a'];
+const facadeMats = [];
+for (let i = 0; i < 10; i++) {
+  const shop = i < SHOPS.length ? SHOPS[i] : null;
+  facadeMats.push(new THREE.MeshStandardMaterial({
+    map: facadeTex(pick(FACADE_COLORS), 4 + Math.floor(rnd() * 5), 3 + Math.floor(rnd() * 3), shop),
+    roughness: .92,
+  }));
+}
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x8d7d68, roughness: 1 });
+
+/* ============ المدينة: أرض، شوارع، مباني، كورنيش وبحر ============ */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(CITY + 240, CITY + 240),
+  new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true;
+scene.add(ground);
+
+const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: .95 });
+const walkMat = new THREE.MeshStandardMaterial({ color: 0xcbbfa5, roughness: 1 });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
+const shopSpots = [];   // {kind,name,x,z}
+
+function addRoad(x, z, w, d, vertical) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roadMat.clone());
+  m.material.map = asphaltTex.clone();
+  m.material.map.needsUpdate = true;
+  m.material.map.repeat.set(w / 18, d / 18);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); m.receiveShadow = true;
+  scene.add(m);
+  const len = vertical ? d : w;
+  for (let s = -len / 2 + 4; s < len / 2 - 2; s += 8) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(vertical ? .28 : 3.2, vertical ? 3.2 : .28), lineMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(vertical ? x : x + s, 0.03, vertical ? z + s : z);
+    scene.add(dash);
+  }
+}
+const roadCenters = [];
+for (let i = -CITY / 2; i <= CITY / 2; i += BLOCK) roadCenters.push(i);
+for (const c of roadCenters) { addRoad(c, 0, ROAD, CITY + ROAD, true); addRoad(0, c, CITY + ROAD, ROAD, false); }
+
+const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
+const acGeo = new THREE.BoxGeometry(.9, .7, .5);
+const acMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: .8 });
+const dishGeo = new THREE.CylinderGeometry(.55, .55, .08, 12);
+const tankGeo = new THREE.CylinderGeometry(.8, .8, 1.4, 10);
+const tankMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .9 });
+
+for (let bx = -CITY / 2 + BLOCK / 2; bx < CITY / 2; bx += BLOCK)
+  for (let bz = -CITY / 2 + BLOCK / 2; bz < CITY / 2; bz += BLOCK) {
+    // رصيف البلوك
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(BLOCK - ROAD + 2, .18, BLOCK - ROAD + 2), walkMat);
+    walk.position.set(bx, .09, bz); walk.receiveShadow = true; scene.add(walk);
+    // 4 مباني في البلوك
+    for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
+      if (rnd() < .08) continue; // أرض فاضية أحيانًا
+      const w = 15 + rnd() * 6, d = 15 + rnd() * 6, h = 14 + rnd() * 30;
+      const mat = pick(facadeMats);
+      const b = new THREE.Mesh(buildingGeo, [mat, mat, roofMat, roofMat, mat, mat]);
+      b.scale.set(w, h, d); b.position.set(bx + ox, h / 2, bz + oz);
+      b.castShadow = true; b.receiveShadow = true; scene.add(b);
+      colliders.push({ minX: bx + ox - w / 2, maxX: bx + ox + w / 2, minZ: bz + oz - d / 2, maxZ: bz + oz + d / 2 });
+      // سطح: خزان مية ودش
+      const tank = new THREE.Mesh(tankGeo, tankMat);
+      tank.position.set(bx + ox + (rnd() - .5) * w * .5, h + .7, bz + oz + (rnd() - .5) * d * .5);
+      scene.add(tank);
+      const dish = new THREE.Mesh(dishGeo, acMat);
+      dish.position.set(bx + ox + (rnd() - .5) * w * .6, h + .5, bz + oz + (rnd() - .5) * d * .6);
+      dish.rotation.set(.7, rnd() * 3, 0); scene.add(dish);
+      const shopIdx = facadeMats.indexOf(mat);
+      if (shopIdx >= 0 && shopIdx < SHOPS.length && rnd() < .5)
+        shopSpots.push({ ...SHOPS[shopIdx], x: bx + ox, z: bz + oz + d / 2 + 9 });
+    }
+  }
+
+/* الكورنيش والبحر شمال المدينة */
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 420),
+  new THREE.MeshStandardMaterial({ color: 0x1478a8, roughness: .25, metalness: .1, transparent: true, opacity: .94 }));
+sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.4, -CITY / 2 - 235); scene.add(sea);
+const corniche = new THREE.Mesh(new THREE.BoxGeometry(CITY + 160, .5, 16), walkMat);
+corniche.position.set(0, .25, -CITY / 2 - 16); corniche.receiveShadow = true; scene.add(corniche);
+
+/* نخل وعواميد نور على الشوارع */
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 1 });
+const frondMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: .9 });
+function palm(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.16, .24, 6, 7), trunkMat);
+  trunk.position.y = 3; trunk.castShadow = true; g.add(trunk);
+  for (let i = 0; i < 7; i++) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(.5, 3.4, 5), frondMat);
+    const a = i / 7 * Math.PI * 2;
+    f.position.set(Math.cos(a) * 1.3, 6.4, Math.sin(a) * 1.3);
+    f.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
+    g.add(f);
+  }
+  g.position.set(x, 0, z); scene.add(g);
+}
+const lampMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: .6, metalness: .5 });
+const lampGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
+function lamp(x, z) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat);
+  pole.position.set(x, 3.25, z); scene.add(pole);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat);
+  bulb.position.set(x, 6.6, z); scene.add(bulb);
+}
+for (const c of roadCenters) for (let s = -CITY / 2 + 20; s < CITY / 2; s += 40) {
+  if (rnd() < .7) palm(c + ROAD / 2 + 2.2, s + rnd() * 8);
+  if (rnd() < .6) lamp(s + rnd() * 8, c - ROAD / 2 - 1.6);
+}
+for (let x = -CITY / 2; x <= CITY / 2; x += 24) palm(x, -CITY / 2 - 18);
+
+/* بنزينة ثابتة عند تقاطع معروف */
+const GAS = { x: 30, z: 30 };
+{
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(18, .6, 14),
+    new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: .5 }));
+  canopy.position.set(GAS.x + 16, 5.4, GAS.z + 16); canopy.castShadow = true; scene.add(canopy);
+  for (const [ox, oz] of [[-7, -5], [7, -5], [-7, 5], [7, 5]]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 5.4, 8), lampMat);
+    col.position.set(GAS.x + 16 + ox, 2.7, GAS.z + 16 + oz); scene.add(col);
+  }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, .4),
+    new THREE.MeshStandardMaterial({ map: canvasTex(512, 160, (g, w, h) => {
+      g.fillStyle = '#c62828'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff'; g.font = 'bold 72px system-ui'; g.textAlign = 'center';
+      g.fillText('بنزينة النور ⛽', w / 2, h / 2 + 26);
+    }), roughness: .5 }));
+  sign.position.set(GAS.x + 16, 7.2, GAS.z + 16); scene.add(sign);
+}
+/* ============ العربيات الإجرائية: جسم، كابينة، عجل بيلف، نور ============ */
+function makeCar(color, taxi = false, scale = 1) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: .32, metalness: .25 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x16283a, roughness: .12, metalness: .4 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.82, .62, 4.4), paint);
+  body.position.y = .62; body.castShadow = true; g.add(body);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.7, .34, .9), paint);
+  nose.position.set(0, .5, -2.35); nose.castShadow = true; g.add(nose);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, .62, 2.2), glass);
+  cabin.position.set(0, 1.18, .18); cabin.castShadow = true; g.add(cabin);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.7, .1, 2.3), paint);
+  roof.position.set(0, 1.53, .18); roof.castShadow = true; g.add(roof);
+  const bumperMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .8 });
+  for (const z of [-2.62, 2.26]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.86, .3, .28), bumperMat);
+    b.position.set(0, .42, z); g.add(b);
+  }
+  const wheelGeo = new THREE.CylinderGeometry(.36, .36, .26, 18);
+  const tyreMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: .95 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: .35, metalness: .7 });
+  const wheels = [], frontPivots = [];
+  for (const [x, z, front] of [[-.82, -1.5, 1], [.82, -1.5, 1], [-.82, 1.45, 0], [.82, 1.45, 0]]) {
+    const pivot = new THREE.Group(); pivot.position.set(x, .36, z);
+    const w = new THREE.Mesh(wheelGeo, tyreMat);
+    w.rotation.z = Math.PI / 2; w.castShadow = true;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .28, 10), hubMat);
+    hub.rotation.z = Math.PI / 2;
+    pivot.add(w, hub); g.add(pivot);
+    wheels.push(pivot); if (front) frontPivots.push(pivot);
+  }
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffecb3, emissiveIntensity: .25 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, emissive: 0xd32f2f, emissiveIntensity: .35 });
+  for (const x of [-.62, .62]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(.42, .18, .08), headMat);
+    hl.position.set(x, .66, -2.78); g.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(.42, .16, .08), tailMat);
+    tl.position.set(x, .72, 2.24); g.add(tl);
+  }
+  if (taxi) {
+    const signTex = canvasTex(256, 96, (c, w, h) => {
+      c.fillStyle = '#111'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#ffd54f'; c.font = 'bold 56px system-ui'; c.textAlign = 'center';
+      c.fillText('تاكسي', w / 2, h / 2 + 20);
+    });
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.05, .4, .22),
+      new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffd54f, emissiveIntensity: .18 }));
+    sign.position.set(0, 1.82, .18); g.add(sign);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.86, .16, 4.42),
+      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .5 }));
+    stripe.position.y = .78; g.add(stripe);
+  }
+  g.scale.setScalar(scale);
+  g.userData = { wheels, frontPivots, headMat, tailMat };
+  return g;
+}
+
+const player = {
+  mesh: makeCar(0xf9a825, true),
+  pos: new THREE.Vector3(3.5, 0, 26), heading: Math.PI, speed: 0, steer: 0,
+  fuel: 80, damage: 0,
+};
+scene.add(player.mesh);
+const headlight = new THREE.SpotLight(0xffe9b0, 0, 55, .5, .45);
+scene.add(headlight, headlight.target);
+
+/* مرور بسيط: عربيات ماشية في حاراتها حوالين البلوكات */
+const traffic = [];
+const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b9a, 0x2e7d32, 0xc62828];
+for (let i = 0; i < 16; i++) {
+  const vertical = rnd() < .5;
+  const lane = pick(roadCenters.slice(1, -1));
+  const dir = rnd() < .5 ? 1 : -1;
+  const mesh = makeCar(pick(TRAFFIC_COLORS), rnd() < .18, rnd() < .15 ? 1.22 : 1);
+  scene.add(mesh);
+  traffic.push({ mesh, vertical, lane, dir, s: (rnd() - .5) * CITY, speed: 7 + rnd() * 6 });
+}
+
+/* ============ الناس الإجرائية: جسم، راس، دراعات ورجلين بيتحركوا ============ */
+function makePerson(shirt, pants, skin = 0xc68863, hijab = null) {
+  const g = new THREE.Group();
+  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.21, .5, 4, 10), mat(shirt));
+  torso.position.y = 1.05; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 12), mat(skin));
+  head.position.y = 1.62; head.castShadow = true; g.add(head);
+  if (hijab) {
+    const scarf = new THREE.Mesh(new THREE.SphereGeometry(.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * .62), mat(hijab));
+    scarf.position.y = 1.66; g.add(scarf);
+  } else {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * .45), mat(0x201612));
+    hair.position.y = 1.65; g.add(hair);
+  }
+  const limbs = {};
+  for (const [name, x, y, len, c] of [
+    ['armL', -.3, 1.32, .58, shirt], ['armR', .3, 1.32, .58, shirt],
+    ['legL', -.12, .72, .72, pants], ['legR', .12, .72, .72, pants]]) {
+    const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(.075, len - .15, 3, 8), mat(c));
+    limb.position.y = -len / 2; limb.castShadow = true;
+    pivot.add(limb); g.add(pivot); limbs[name] = pivot;
+  }
+  g.userData.limbs = limbs;
+  return g;
+}
+const walkers = [];
+for (let i = 0; i < 26; i++) {
+  const vertical = rnd() < .5;
+  const lane = pick(roadCenters.slice(1, -1)) + (rnd() < .5 ? -1 : 1) * (ROAD / 2 + 2.4);
+  const p = makePerson(pick([0x1565c0, 0xc62828, 0x2e7d32, 0xf9a825, 0x6a1b9a, 0xeceff1, 0x00838f]),
+    pick([0x263238, 0x4e342e, 0x1a237e, 0x37474f]),
+    pick([0xc68863, 0xa9714b, 0xe0ac82, 0x8d5a3b]),
+    rnd() < .4 ? pick([0x880e4f, 0x1565c0, 0x4a148c, 0x004d40, 0xeceff1]) : null);
+  scene.add(p);
+  walkers.push({ mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
+    speed: 1.1 + rnd() * .9, phase: rnd() * 9 });
+}
+
+/* الراكب وعلامة الهدف */
+const passengerMesh = makePerson(0xff7043, 0x263238, 0xc68863, null);
+scene.add(passengerMesh);
+const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 26, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false }));
+beacon.position.y = 13; scene.add(beacon);
+const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, .12, 8, 32),
+  new THREE.MeshBasicMaterial({ color: 0xffd54f }));
+beaconRing.rotation.x = Math.PI / 2; beaconRing.position.y = .15; scene.add(beaconRing);
+
+/* ============ حالة اللعبة وحوار الركاب ============ */
+const $ = id => document.getElementById(id);
+const save = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
+const game = {
+  money: save.money ?? 240, rating: save.rating ?? 4.8, trips: save.trips ?? 0,
+  familyNeed: 180, familyPaid: save.familyPaid ?? 0, energy: 100,
+  hour: 8, started: false, phase: 'pickup', // pickup | dropoff
+  passenger: null, comfort: 100, fare: 0, tripDist: 0,
+};
+const PASSENGERS = [
+  { name: 'الحاج محمود', dest: 'الكورنيش', lines: ['على البحر يا أسطى، عايز أشم هوا', 'العداد ده بيجري ليه يا أسطى؟', 'على مهلك، أنا مش مستعجل'] },
+  { name: 'أستاذة منى', dest: 'المدرسة', lines: ['المدرسة بسرعة لو سمحت، الحصة الأولى هتبدأ', 'معلش مفيش فكة؟ معايا مية', 'شكرًا، سواقتك هادية'] },
+  { name: 'كابتن سامح', dest: 'الاستاد', lines: ['الاستاد يا كابتن، الماتش هيبدأ', 'خش من الشارع ده، مختصر', 'يا رب نكسب النهاردة'] },
+  { name: 'أم كريم', dest: 'السوق', lines: ['السوق يا ابني، هجيب طلبات البيت', 'خلي بالك من المطبات، ضهري واجعني', 'ربنا يخليك، وصلنا بسرعة'] },
+  { name: 'مهندس عمر', dest: 'الشركة', lines: ['الشركة، عندي اجتماع تسعة', 'الموبايل هيفصل، عندك شاحن؟', 'تمام، دي أجرة زيادة عشان السرعة'] },
+  { name: 'تيتة فاطمة', dest: 'الصيدلية', lines: ['الصيدلية يا حبيبي، أجيب الدوا', 'على مهلك عليا يا ابني', 'دعيتلك والله، ربنا يستر طريقك'] },
+];
+function roadPoint() {
+  const vertical = rnd() < .5;
+  const lane = pick(roadCenters.slice(1, -1));
+  const s = clamp((rnd() - .5) * (CITY - 60), -CITY / 2 + 24, CITY / 2 - 24);
+  return vertical ? new THREE.Vector3(lane + 4.6, 0, s) : new THREE.Vector3(s, 0, lane + 4.6);
+}
+function newPassenger() {
+  game.passenger = { ...pick(PASSENGERS), at: roadPoint(), to: roadPoint(), lineIdx: 0 };
+  if (game.passenger.at.distanceTo(game.passenger.to) < 120) game.passenger.to = roadPoint();
+  game.phase = 'pickup'; game.comfort = 100; game.fare = 0; game.tripDist = 0;
+  passengerMesh.visible = true;
+  passengerMesh.position.copy(game.passenger.at);
+  setBeacon(game.passenger.at, 0xffd54f);
+  $('objective').textContent = `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`;
+  $('jobText').textContent = `راكب: ${game.passenger.name} رايح ${game.passenger.dest}`;
+}
+function setBeacon(pos, color) {
+  beacon.position.set(pos.x, 13, pos.z);
+  beaconRing.position.set(pos.x, .15, pos.z);
+  beacon.material.color.set(color); beaconRing.material.color.set(color);
+}
+let dialogueTimer = 0;
+function say(who, text, secs = 4) {
+  const d = $('dialogue');
+  d.innerHTML = `<b>${who}:</b> ${text}`; d.style.display = 'block';
+  dialogueTimer = secs;
+}
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3400);
+}
+function persist() {
+  localStorage.setItem('bahr-el-noor-save', JSON.stringify(
+    { money: game.money, rating: game.rating, trips: game.trips, familyPaid: game.familyPaid }));
+}
+function refreshHUD() {
+  $('money').textContent = `${Math.floor(game.money)} ج`;
+  $('rating').textContent = game.rating.toFixed(1);
+  const hh = Math.floor(game.hour) % 24, mm = Math.floor((game.hour % 1) * 60);
+  $('clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  $('fuelBar').style.width = `${clamp(player.fuel, 0, 100)}%`;
+  $('familyBar').style.width = `${clamp(game.familyPaid / game.familyNeed * 100, 0, 100)}%`;
+  $('energyText').textContent = game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩';
+  $('speedVal').textContent = Math.round(Math.abs(player.speed) * 3.6);
+}
+
+/* ============ الصوت: موتور وكلاكس بالويب أوديو، من غير ملفات ============ */
+let audio = null, engineOsc = null, engineGain = null;
+function initAudio() {
+  if (audio) return;
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    engineOsc = audio.createOscillator(); engineOsc.type = 'sawtooth';
+    const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420;
+    engineGain = audio.createGain(); engineGain.gain.value = 0;
+    engineOsc.connect(filter).connect(engineGain).connect(audio.destination);
+    engineOsc.start();
+  } catch (e) { /* الصوت اختياري */ }
+}
+function horn() {
+  if (!audio) return;
+  for (const f of [370, 466]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(.06, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .45);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .5);
+  }
+  say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2);
+}
+
+/* ============ التحكم ============ */
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyH') horn();
+  if (e.code === 'KeyC') camMode = (camMode + 1) % 3;
+  if (e.code === 'KeyE') interact();
+  if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => keys[e.code] = false);
+const touch = {};
+for (const btn of document.querySelectorAll('#touch button')) {
+  const k = btn.dataset.k;
+  const on = e => { e.preventDefault(); touch[k] = true; };
+  const off = e => { e.preventDefault(); touch[k] = false; };
+  btn.addEventListener('pointerdown', on);
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointerleave', off);
+  btn.addEventListener('pointercancel', off);
+}
+$('phoneBtn').onclick = () => {
+  const p = $('phone');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+};
+$('payFamily').onclick = () => {
+  const due = game.familyNeed - game.familyPaid;
+  if (due <= 0) return toast('طلبات البيت خلصانة النهاردة ✅');
+  if (game.money < due) return toast(`محتاج ${due} ج لطلبات البيت، معاك ${Math.floor(game.money)} ج بس`);
+  game.money -= due; game.familyPaid = game.familyNeed; persist(); refreshHUD();
+  toast('بعت طلبات البيت 🏠 ماما بتدعيلك');
+  say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
+};
+$('startBtn').onclick = () => {
+  $('start').style.display = 'none';
+  game.started = true; initAudio();
+  newPassenger(); refreshHUD();
+  toast('الوردية بدأت! أول راكب مستنيك 🚖');
+};
+
+function interact() {
+  if (Math.abs(player.speed) > 1.2) return;
+  const p = player.pos;
+  if (p.distanceTo(new THREE.Vector3(GAS.x + 16, 0, GAS.z + 16)) < 17) {
+    const need = Math.ceil(100 - player.fuel);
+    const cost = Math.ceil(need * .9);
+    if (need <= 2) return toast('التانك مليان ⛽');
+    if (game.money < cost) return toast(`البنزين بـ ${cost} ج، مش مكفي`);
+    game.money -= cost; player.fuel = 100; persist(); refreshHUD();
+    return toast(`فوّلت بـ ${cost} ج ⛽ يلا بينا`);
+  }
+  for (const s of shopSpots) {
+    if (p.distanceTo(new THREE.Vector3(s.x, 0, s.z)) < 15) {
+      if (s.kind === 'food' || s.kind === 'bakery' || s.kind === 'juice') {
+        if (game.money < 45) return toast('الأكلة بـ 45 ج، مش مكفي');
+        game.money -= 45; game.energy = 100; persist(); refreshHUD();
+        return toast(`كلت من ${s.name} 🍲 الطاقة رجعت`);
+      }
+      if (s.kind === 'mechanic') {
+        const cost = Math.ceil(player.damage * 2);
+        if (cost <= 2) return toast('العربية سليمة 🔧');
+        if (game.money < cost) return toast(`التصليح بـ ${cost} ج، مش مكفي`);
+        game.money -= cost; player.damage = 0; persist(); refreshHUD();
+        return toast(`الميكانيكي صلّح العربية بـ ${cost} ج 🔧`);
+      }
+      return toast(`ده ${s.name} — لسه بنجهز داخله من جوه 🚧`);
+    }
+  }
+}
+
+/* ============ حلقة اللعب ============ */
+let camMode = 0;
+const clock = new THREE.Clock();
+const camPos = new THREE.Vector3(0, 8, 44);
+let lineTimer = 0, hudTimer = 0;
+
+function collide(pos, radius) {
+  let hit = false;
+  for (const c of colliders) {
+    if (pos.x > c.minX - radius && pos.x < c.maxX + radius &&
+        pos.z > c.minZ - radius && pos.z < c.maxZ + radius) {
+      const pushL = pos.x - (c.minX - radius), pushR = (c.maxX + radius) - pos.x;
+      const pushB = pos.z - (c.minZ - radius), pushF = (c.maxZ + radius) - pos.z;
+      const m = Math.min(pushL, pushR, pushB, pushF);
+      if (m === pushL) pos.x = c.minX - radius;
+      else if (m === pushR) pos.x = c.maxX + radius;
+      else if (m === pushB) pos.z = c.minZ - radius;
+      else pos.z = c.maxZ + radius;
+      hit = true;
+    }
+  }
+  pos.x = clamp(pos.x, -CITY / 2 - 6, CITY / 2 + 6);
+  pos.z = clamp(pos.z, -CITY / 2 - 10, CITY / 2 + 6);
+  return hit;
+}
+
+function step(dt) {
+  const gas = keys.ArrowUp || keys.KeyW || touch.gas;
+  const brake = keys.ArrowDown || keys.KeyS || touch.brake;
+  const left = keys.ArrowLeft || keys.KeyA || touch.left;
+  const right = keys.ArrowRight || keys.KeyD || touch.right;
+  const hand = keys.Space;
+
+  const maxSpeed = player.fuel > 0 ? 34 : 6;         // ~122 كم/ساعة
+  const accel = player.fuel > 0 ? 11 : 3;
+  if (gas) player.speed += accel * dt * (1 - Math.abs(player.speed) / (maxSpeed * 1.6));
+  else if (brake) player.speed -= (player.speed > .5 ? 20 : 7) * dt;
+  else player.speed -= player.speed * .55 * dt;      // مقاومة هوا واحتكاك
+  if (hand) player.speed -= player.speed * 2.2 * dt;
+  player.speed = clamp(player.speed, -9, maxSpeed);
+  if (Math.abs(player.speed) < .04 && !gas && !brake) player.speed = 0;
+
+  const steerTarget = (left ? 1 : 0) - (right ? 1 : 0);
+  player.steer += (steerTarget - player.steer) * Math.min(1, dt * 9);
+  const turnRate = player.steer * clamp(Math.abs(player.speed) / 9, 0, 1) * (hand ? 1.7 : 1.05);
+  player.heading += turnRate * dt * Math.sign(player.speed || 1);
+
+  const prev = player.pos.clone();
+  player.pos.x -= Math.sin(player.heading) * player.speed * dt;
+  player.pos.z -= Math.cos(player.heading) * player.speed * dt;
+  if (collide(player.pos, 1.35)) {
+    if (Math.abs(player.speed) > 4) {
+      player.damage = clamp(player.damage + Math.abs(player.speed) * .7, 0, 100);
+      game.comfort = clamp(game.comfort - 14, 0, 100);
+      toast('خبطت! 💥 العربية اتضررت والراكب اتضايق');
+    }
+    player.speed *= .25;
+  }
+  const moved = player.pos.distanceTo(prev);
+  if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = 15 + game.tripDist * .14; }
+  player.fuel = clamp(player.fuel - moved * .012 - (gas ? dt * .05 : 0), 0, 100);
+  game.energy = clamp(game.energy - dt * .22, 0, 100);
+  game.hour = (game.hour + dt / 150) % 24;            // اليوم الكامل ~ ساعة لعب
+
+  /* جسم العربية: ميلان مع اللف والفرامل، عجل بيلف ويلف مع الدركسيون */
+  player.mesh.position.copy(player.pos);
+  player.mesh.rotation.set(
+    clamp((brake ? .022 : gas ? -.016 : 0), -.03, .03), player.heading,
+    clamp(-player.steer * Math.abs(player.speed) * .0016, -.05, .05));
+  for (const w of player.mesh.userData.wheels) w.rotation.x -= player.speed * dt / .36;
+  for (const p of player.mesh.userData.frontPivots) p.rotation.y = player.steer * .42;
+
+  /* المرور */
+  for (const t of traffic) {
+    t.s += t.dir * t.speed * dt;
+    if (t.s > CITY / 2 + 20) t.s = -CITY / 2 - 20;
+    if (t.s < -CITY / 2 - 20) t.s = CITY / 2 + 20;
+    const off = 3.4 * t.dir;
+    if (t.vertical) { t.mesh.position.set(t.lane + off, 0, t.s); t.mesh.rotation.y = t.dir > 0 ? Math.PI : 0; }
+    else { t.mesh.position.set(t.s, 0, t.lane - off); t.mesh.rotation.y = t.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.speed * dt / .36;
+    // خبطة مرور خفيفة
+    if (t.mesh.position.distanceTo(player.pos) < 3.1 && Math.abs(player.speed) > 3) {
+      player.speed *= .4; player.damage = clamp(player.damage + 5, 0, 100);
+      game.comfort = clamp(game.comfort - 10, 0, 100);
+      toast('حاسب! خبطت عربية تانية 🚗💥');
+    }
+  }
+
+  /* المشاة */
+  for (const w of walkers) {
+    w.s += w.dir * w.speed * dt; w.phase += dt * w.speed * 3.4;
+    if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
+    if (w.vertical) { w.mesh.position.set(w.lane, 0, w.s); w.mesh.rotation.y = w.dir > 0 ? 0 : Math.PI; }
+    else { w.mesh.position.set(w.s, 0, w.lane); w.mesh.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    const L = w.mesh.userData.limbs, sw = Math.sin(w.phase) * .55;
+    L.armL.rotation.x = sw; L.armR.rotation.x = -sw;
+    L.legL.rotation.x = -sw; L.legR.rotation.x = sw;
+  }
+
+  /* الراكب: بيشاور، يركب، يتكلم، يدفع */
+  const P = game.passenger;
+  if (P && game.phase === 'pickup') {
+    const L = passengerMesh.userData.limbs;
+    L.armR.rotation.z = -2.6 + Math.sin(performance.now() / 180) * .45;  // بيشاور
+    passengerMesh.lookAt(player.pos.x, 0, player.pos.z);
+    if (player.pos.distanceTo(P.at) < 6 && Math.abs(player.speed) < 1.2) {
+      game.phase = 'dropoff';
+      passengerMesh.visible = false;
+      setBeacon(P.to, 0x69f0ae);
+      $('objective').textContent = `🧭 ودّي ${P.name} لـ ${P.dest} — العداد شغال`;
+      $('jobText').textContent = `في المشوار: ${P.name} ← ${P.dest}`;
+      say(P.name, P.lines[0], 5); lineTimer = 9;
+    }
+  } else if (P && game.phase === 'dropoff') {
+    lineTimer -= dt;
+    if (lineTimer <= 0 && P.lineIdx < P.lines.length - 1) {
+      P.lineIdx++; say(P.name, P.lines[P.lineIdx], 5); lineTimer = 11;
+    }
+    if (brake && player.speed > 12) game.comfort = clamp(game.comfort - dt * 9, 0, 100);
+    if (player.pos.distanceTo(P.to) < 7 && Math.abs(player.speed) < 1.2) {
+      const fare = Math.round(game.fare);
+      const tip = Math.round(fare * (game.comfort / 100) * .35);
+      const stars = game.comfort > 82 ? 5 : game.comfort > 60 ? 4 : game.comfort > 38 ? 3 : 2;
+      game.money += fare + tip; game.trips++;
+      game.rating = clamp((game.rating * 9 + stars) / 10, 1, 5);
+      persist();
+      toast(`وصلت! أجرة ${fare} ج + بقشيش ${tip} ج — تقييم ${'⭐'.repeat(stars)}`);
+      say(P.name, tip > 8 ? 'خد الباقي يا أسطى، تستاهل' : 'شكرًا يا أسطى، مع السلامة', 5);
+      newPassenger();
+    }
+  }
+  beaconRing.scale.setScalar(1 + Math.sin(performance.now() / 300) * .12);
+
+  /* الشمس والليل والنهار */
+  const sunAngle = (game.hour - 6) / 12 * Math.PI;
+  const day = clamp(Math.sin(sunAngle), -.25, 1);
+  sun.position.set(player.pos.x + Math.cos(sunAngle) * 260,
+    Math.max(24, Math.sin(sunAngle) * 300), player.pos.z + 130);
+  sun.target.position.copy(player.pos);
+  sun.intensity = .25 + clamp(day, 0, 1) * 2.4;
+  sun.color.setHSL(.1, .65, .62 + clamp(day, 0, 1) * .18);
+  const sky = new THREE.Color().setHSL(.56, .62, .16 + clamp(day, 0, 1) * .52);
+  scene.background = sky; scene.fog.color.copy(sky);
+  lampGlowMat.emissiveIntensity = day < .28 ? 2.4 : 0;
+  const night = day < .3;
+  player.mesh.userData.headMat.emissiveIntensity = night ? 2.2 : .25;
+  headlight.intensity = night ? 160 : 0;
+  headlight.position.set(player.pos.x, 1, player.pos.z);
+  headlight.target.position.set(
+    player.pos.x - Math.sin(player.heading) * 34, 0,
+    player.pos.z - Math.cos(player.heading) * 34);
+  sea.position.y = -.4 + Math.sin(performance.now() / 1400) * .07;
+
+  /* الكاميرا: مطاردة / فوق / قريبة */
+  const back = [11.5, 26, 6.5][camMode], up = [4.6, 20, 2.4][camMode];
+  const desired = new THREE.Vector3(
+    player.pos.x + Math.sin(player.heading) * back, up,
+    player.pos.z + Math.cos(player.heading) * back);
+  camPos.lerp(desired, Math.min(1, dt * (camMode === 2 ? 7 : 3.2)));
+  camera.position.copy(camPos);
+  camera.lookAt(player.pos.x - Math.sin(player.heading) * 7, 1.3,
+    player.pos.z - Math.cos(player.heading) * 7);
+
+  /* صوت الموتور */
+  if (audio && engineOsc) {
+    engineOsc.frequency.value = 55 + Math.abs(player.speed) * 4.6 + (gas ? 22 : 0);
+    engineGain.gain.value = game.started ? .016 + Math.abs(player.speed) * .0009 : 0;
+  }
+  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
+  hudTimer -= dt;
+  if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18; }
+}
+
+function drawMinimap() {
+  const c = $('minimap').getContext('2d'), S = 264, k = S / (CITY + 40);
+  c.fillStyle = '#17303f'; c.fillRect(0, 0, S, S);
+  c.fillStyle = '#1478a8'; c.fillRect(0, 0, S, 16);           // البحر
+  c.strokeStyle = '#546e7a'; c.lineWidth = 5;
+  for (const r of roadCenters) {
+    c.beginPath(); c.moveTo((r + CITY / 2 + 20) * k, 0); c.lineTo((r + CITY / 2 + 20) * k, S); c.stroke();
+    c.beginPath(); c.moveTo(0, (r + CITY / 2 + 20) * k); c.lineTo(S, (r + CITY / 2 + 20) * k); c.stroke();
+  }
+  const dot = (v, color, r) => {
+    c.fillStyle = color; c.beginPath();
+    c.arc((v.x + CITY / 2 + 20) * k, (v.z + CITY / 2 + 20) * k, r, 0, 7); c.fill();
+  };
+  dot(new THREE.Vector3(GAS.x + 16, 0, GAS.z + 16), '#ef5350', 6);
+  if (game.passenger) dot(game.phase === 'pickup' ? game.passenger.at : game.passenger.to, '#ffd54f', 8);
+  dot(player.pos, '#fff', 7); dot(player.pos, '#f9a825', 5);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .05);
+  if (game.started) step(dt);
+  else { // كاميرا سينمائية قبل البدء
+    const t = performance.now() / 9000;
+    camera.position.set(Math.sin(t) * 70, 30, Math.cos(t) * 70);
+    camera.lookAt(0, 4, 0);
+    scene.background = new THREE.Color(0x9fd4ee);
+    sun.position.set(160, 240, 120);
+  }
+  renderer.render(scene, camera);
+}
+newPassenger(); refreshHUD(); drawMinimap(); animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
