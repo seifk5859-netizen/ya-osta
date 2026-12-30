@@ -400,7 +400,8 @@ export function createSteeringGrip(opts = {}) {
     const radial = norm3(sub3(rim, center), { x: 1, y: 0, z: 0 });
     const thumbDir = norm3(sub3(up, scale3(radial, up.x*radial.x + up.y*radial.y + up.z*radial.z)), up); // إبهام لأعلى في 9 و3
     return { ...ik, rimPoint: rim, wristTarget, rimError: len3(sub3(sub3(ik.hand, scale3(wheelNormal, 0.08)), rim)), shoulder, protraction,
-      handFrame: { wrist: ik.hand, palm: rim, palmNormal: scale3(wheelNormal, -1), thumbDir } }; // rimError عند تلامس الكف لا الرسغ
+      handFrame: { wrist: ik.hand, palm: rim, palmNormal: norm3(add3(scale3(radial, -0.85), scale3(wheelNormal, -0.5)), scale3(wheelNormal, -1)), thumbDir } // كف يواجه مركز الطارة مع ميل أمامي، لا يدفعها كحائط
+      }; // rimError عند تلامس الكف لا الرسغ
   };
   return {
     update(wheelAngle, dt) {

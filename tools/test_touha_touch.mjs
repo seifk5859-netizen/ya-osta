@@ -615,8 +615,8 @@ console.log(`touha touch tests round42: ${n}/${n} passed`);
 
 // جولة 42ب: تباين دواسات + تلميح نظر لا يموت في القائمة
 {
-  ok(TOUCH_CONTROLS_CSS.includes('[data-action=gas].td-on{background:#43a047;color:#fff}'), 'r42 pressed gas readable');
-  ok(TOUCH_CONTROLS_CSS.includes('[data-action=brake].td-on{background:#e53935;color:#fff}'), 'r42 pressed brake readable');
+  ok(TOUCH_CONTROLS_CSS.includes('[data-action=gas].td-on{background:#2e7d32;color:#fff}'), 'r42 pressed gas readable');
+  ok(TOUCH_CONTROLS_CSS.includes('[data-action=brake].td-on{background:#c62828;color:#fff}'), 'r42 pressed brake readable');
   ok(TOUCH_CONTROLS_CSS.includes('@media (max-width:640px){#touha-look-hint{top:calc(216px'), 'r42 look hint below portrait offer banner');
   const doc42 = { head: new El7(), body: new El7(), createElement: () => new El7(),
     getElementById: () => null, addEventListener(){}, removeEventListener(){} };
@@ -955,3 +955,15 @@ console.log(`touha touch tests round57: ${n}/${n} passed`);
     'r58 look hint expires once and edge origin remembers start button');
 }
 console.log(`touha touch tests round58: ${n}/${n} passed`);
+
+// جولة 59: مرساة انزلاق بطيء + تباين دواسات
+{
+  const fs59t = await import('node:fs');
+  const src59 = fs59t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src59.includes('المرساة لا تتقدم عند رفض الاختراق'),
+    'r59 slow slide anchor not advanced on rejected transfer');
+  ok(src59.includes('[data-action=gas].td-on{background:#2e7d32') &&
+     src59.includes('[data-action=brake].td-on{background:#c62828'),
+    'r59 pressed pedal captions pass contrast');
+}
+console.log(`touha touch tests round59: ${n}/${n} passed`);

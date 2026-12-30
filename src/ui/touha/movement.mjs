@@ -328,10 +328,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       // سرعة العربية الكاملة للهروب بس لو البطل على نصفها الأمامي (في طريقها فعلًا):
       // عربية ماشية بعيد عنه أو جنبه كانت تقذفه بسرعتها 12م/ث وينزلق بعد الخروج بلا إدخال
       const dynSpeed = Math.min(12, Math.max(0, ...dyn.filter(b => (state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0).map(b => Math.hypot(b.vx, b.vz))));
-      const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS))); // مسافة الخروج الجانبي أكبر من نصف القطر: هروب بسرعة العربية بس يخلي مقدمتها تعدي المركز (اختراق 0.58م مثبت)؛ التناسب مع المسافة يقفله
-      const move = (!dyn.length && best.d > 1.5) ? best.d : Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; // عمق سباون فاسد: تصحيح فوري لا مشي 5.6ث جوه مبنى
-      escapeDist = move; escapeInstant = !dyn.length && best.d > 1.5; state.x += ux * move; state.z += uz * move;
-      const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? SPEEDS.run : SPEEDS.walk); state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
+      const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS), Math.min(6, best.d / 0.25))); // عمق التداخل يسرّع الخروج تناسبيًا بسقف 6م/ث: لا زحف دقيقة جوه عربية ولا قفزة تخترق عربية/حائط/حد مدينة في فريم
+      const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
+      escapeDist = move; escapeInstant = false; state.x += ux * move; state.z += uz * move;
+      const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : SPEEDS.walk * rule.speedMul); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
+      state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;
   } else {

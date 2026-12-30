@@ -494,7 +494,7 @@ const hEsc11 = createHeroState(); hEsc11.x = 5; hEsc11.z = 5; hEsc11.grip = 'tra
 let escMoving = 0, escSteps = 0;
 for (let i = 0; i < 360; i++) { const r = stepHero(hEsc11, { x: 0, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
   if (r.moving) escMoving++; if (r.stepped) escSteps++; }
-ok(escMoving > 0 && escSteps === 0 && // r57: تصحيح سباون فوري لا يولّد خطوة شبحية
+ok(escMoving > 0 && escSteps > 0 && // r59: خروج تدريجي مرئي بخطوات حقيقية، لا قفزة تخترق حائطًا
   ( (hEsc11.x < 0 || hEsc11.x > 10 || hEsc11.z < 0 || hEsc11.z > 10), `escape is visible motion, no teleport step (moving=${escMoving} steps=${escSteps})`));
 const hDyn11 = createHeroState(); hDyn11.x = -0.4; hDyn11.z = 5;
 for (let i = 0; i < 120; i++) stepHero(hDyn11, { x: 1, z: 0 }, 1 / 60, [], [{ minX: 0, maxX: 2, minZ: 4, maxZ: 6 }]);
@@ -2798,7 +2798,9 @@ console.log(`touha ui tests round53: ${n}/${n} passed`);
   ok(hw54.z < 0, 'r54 escape alignment bonus does not cross thin wall');
   const deep54 = M54.createHeroState(); deep54.x = 0; deep54.z = 0;
   M54.stepHero(deep54, { x: 0, z: 1, run: true }, 1 / 60, [{ minX: -7.5, maxX: 7.5, minZ: -7.5, maxZ: 7.5 }]);
-  ok(Math.abs(deep54.z) > 7.5 || Math.abs(deep54.x) > 7.5, 'r54 deep inside building corrected instantly');
+  ok(Math.hypot(deep54.x, deep54.z) <= 0.11, 'r59 deep inside building escapes gradually, no teleport through walls');
+  for (let i = 0; i < 600; i++) M54.stepHero(deep54, { x: 0, z: 1, run: true }, 1 / 60, [{ minX: -7.5, maxX: 7.5, minZ: -7.5, maxZ: 7.5 }]);
+  ok(Math.abs(deep54.z) > 7.5 || Math.abs(deep54.x) > 7.5, 'r59 deep escape eventually exits');
   const moon54 = M54.createHeroState(); moon54.heading = 0;
   let moonDist = 0; const mz0 = moon54.z;
   for (let i = 0; i < 24; i++) { M54.stepHero(moon54, { x: 0, z: -1 }, 1 / 60); }
@@ -3048,8 +3050,8 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
     'r58 hero boundary walls + start-of-frame dynamic boxes + waiting walker speed zero');
   ok(idx58.includes('cleanRev') && idx58.includes('rememberPayload') && idx58.includes('حذف/فساد خارجي'),
     'r58 save rev saturation + lastGood + dedupe verification');
-  ok(idx58.includes("{ cash: false }") && idx58.includes('Math.min(5 * DATA.fuelPrice92, game.fuelDebt'),
-    'r58 non-cash debt ledger + fuel debt hard cap');
+  ok(idx58.includes("{ cash: false }") && idx58.includes('game.fuelDebt += cost - paid'),
+    'r58 non-cash debt ledger + fuel debt recorded (r59 emergency litre uncapped)');
   ok(idx58.includes('safe-area-inset') && idx58.includes('pointer-events:none') && idx58.includes('max-height:100%;overflow:auto'),
     'r58 host HUD safe-area, pointer pass-through, start card scroll');
   ok(idx58.includes('trafficHorn?.({ dist, pan })') && idx58.includes("slice?.sfx?.('lowFuel')") &&
@@ -3057,3 +3059,72 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
     'r58 traffic horn, low-fuel and jerrycan pour sounds wired');
 }
 console.log(`touha ui tests round58: ${n}/${n} passed`);
+
+// جولة 59: موتور لا يبتلع آخر دعسة، طلب شبحي، هروب بلا قفز، كف طارة، عداد طريق
+{
+  const PS59 = await import('../src/ui/touha/phone-state.mjs');
+  const ghost59 = PS59.createPhoneState({ battery: .9 });
+  ok(!PS59.restoreJob(ghost59, {}).ok && !ghost59.activeJob, 'r59 restoreJob {} plants no ghost job');
+  ok(!PS59.restoreJob(ghost59, { id: 'x', fare: 50, stage: 'done' }).ok && !ghost59.activeJob,
+    'r59 restoreJob done job not resurrected');
+  ok(PS59.restoreJob(ghost59, { id: 'live59', fare: 99, stage: 'dropoff' }).ok, 'r59 restoreJob live ok');
+  ok(!PS59.restoreJob(ghost59, { id: 'old59', fare: 5, stage: 'pickup' }).ok &&
+     ghost59.activeJob.id === 'live59' && ghost59.activeJob.stage === 'dropoff',
+    'r59 restoreJob old save does not overwrite live job');
+  ok(PS59.restoreJob(ghost59, { id: 'live59', fare: 99, stage: 'pickup' }).duplicate &&
+     ghost59.activeJob.stage === 'dropoff', 'r59 restoreJob retry keeps stage');
+  const long59 = PS59.createPhoneState({ battery: .9 });
+  PS59.setOffer(long59, { id: 'x'.repeat(5000), kind: 'job', text: 'راكب', fare: 10, expiresIn: 30 });
+  ok(long59.offer.id.length < 40 && JSON.stringify(long59).length < 2000,
+    'r59 long offer id hashed, save not bloated');
+  ok(PS59.respondOffer(long59, false, 'x'.repeat(5000), 'job').ok,
+    'r59 long id expected match via same hash');
+  ok(!PS59.rolloverDay(long59, 100, Object.create(null)).ok, 'r59 null-proto dayKey rejected, no throw');
+  const sent59 = PS59.createPhoneState({ wallet: 1e9, familyNeed: 1e9, battery: .9 });
+  sent59.familySentToday = 2e9; PS59.sendFamilyNeeds(sent59);
+  ok(sent59.familySentToday === 2e9, 'r59 familySentToday cap holds after send');
+
+  const M59 = await import('../src/ui/touha/movement.mjs');
+  const gap59 = M59.createHeroState(); gap59.x = 0; gap59.z = 0;
+  const cars59 = [{ minX: -3, maxX: -0.15, minZ: -2, maxZ: 2 }, { minX: 0.15, maxX: 3, minZ: -2, maxZ: 2 }];
+  M59.stepHero(gap59, { x: 0, z: 0 }, 1 / 60, cars59);
+  ok(Math.hypot(gap59.x, gap59.z) <= 0.11, 'r59 hero squeezed between cars does not teleport through one');
+
+  const G59 = await import('../src/ui/touha/grips.mjs');
+  const steer59 = G59.createSteeringGrip({ center: { x: 0, y: 1, z: 0 }, radius: .19 });
+  const hands59 = steer59.update(0, 1 / 60);
+  ok(hands59.left.handFrame.palmNormal.x > 0.5 && hands59.right.handFrame.palmNormal.x < -0.5,
+    'r59 palms face wheel centre, opposite each other');
+
+  const freqs59 = [];
+  class FP59 { constructor(){this.value=0;} setValueAtTime(v){this.value=v;}
+    setTargetAtTime(v){this.value=v; freqs59.push(v);} exponentialRampToValueAtTime(v){this.value=v;} }
+  class FN59 { constructor(){this.gain=new FP59();this.frequency=new FP59();this.Q=new FP59();this.type='';}
+    connect(){} disconnect(){} start(){} stop(){} }
+  globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};this.currentTime=10;}
+    createGain(){return new FN59();} createOscillator(){return new FN59();}
+    createBiquadFilter(){return new FN59();}
+    createDynamicsCompressor(){const c=new FN59();c.threshold=new FP59();c.ratio=new FP59();return c;}
+    createBuffer(){return { getChannelData: () => new Float32Array(16) };}
+    createBufferSource(){return new FN59();} createStereoPanner(){const n=new FN59();n.pan=new FP59();return n;}
+    resume(){return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} };
+  const ae59 = createAudioEngine({ maxVoices: 5 });
+  ae59.unlock(); ae59.setEngine(0, 0); ae59.setEngine(1, 1); // داخل نافذة الخنق
+  await new Promise(r => setTimeout(r, 70));
+  ae59.setEngine(1, 1); // نفس القيمة المستقرة بعد النافذة: لازم تتطبق
+  ok(freqs59.includes(220), 'r59 engine throttle does not swallow final steady rpm');
+  ae59.close(); delete globalThis.AudioContext;
+
+  const fs59 = await import('node:fs');
+  const idx59 = fs59.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx59.includes('slice.touha?.ok') && idx59.includes('hornHeld = drive && !phoneOpen && keys.KeyH ? true : undefined'),
+    'r59 offersLive needs real slice + keyboard horn held');
+  ok(idx59.includes('const roadDist') && idx59.includes('roadDist(offerCandidate.at, offerCandidate.to)'),
+    'r59 fare quoted on road distance, not straight line');
+  ok(idx59.includes('Math.min(needL, 10,') && idx59.includes('لتر طوارئ خارج سقف الدين'),
+    'r59 fuel press capped 10L + emergency litre past debt cap');
+  const hud59 = fs59.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud59.includes('عرض شغال فاضل') && hud59.includes("phone.activeJob.since ?? ''"),
+    'r59 offer countdown visible in other apps + cancel fingerprint');
+}
+console.log(`touha ui tests round59: ${n}/${n} passed`);

@@ -284,7 +284,7 @@ export function createAudioEngine(opts = {}) {
       // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
       lastEngineCall = Date.now(); // النداء نفسه دليل حياة: ثبات rpm لا يقتل الموتور
       if (engine && Math.abs(rpm - engine.rpm) < 0.012 && Math.abs(load - engine.load) < 0.012 && gear === (engine.gear ?? null)) return true;
-      if (engine && gear === (engine.gear ?? null) && Date.now() - (engine.autoAt ?? 0) < 50) { engine.rpm = rpm; engine.load = load; return true; } // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
+      if (engine && gear === (engine.gear ?? null) && Date.now() - (engine.autoAt ?? 0) < 50) return true; // لا تخزين قيمة غير مطبقة: عتبة الثبات كانت تبتلع آخر دعسة مستقرة للأبد // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
       let made = null;
       try {
         if (!engine) {
@@ -390,8 +390,8 @@ export function createAudioEngine(opts = {}) {
       const ok = latch || thud; if (ok) stamp('door'); return !!ok; },
     cash() { // نقود: رنة معدنية بتوافقيات غير متناغمة + حفيف ورق
       if (!cool('cash', 0.25)) return false; if (ready()) priorityRoom(2);
-      const a = tone({ freq: 2093, dur: 0.22, gain: 0.07 }); const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: 2960, dur: 0.16, gain: 0.045, delay: 0.015 }) : a; const stopB = lastToneStop;
+      const a = tone({ freq: 2093, dur: 0.22, gain: 0.07, priority: true }); const stopA = lastToneStop; // أولوية فعلية: طرد الأجواء ثم الصمت عند السقف كان عكس الوعد
+      const b = maxVoices >= 2 ? tone({ freq: 2960, dur: 0.16, gain: 0.045, delay: 0.015, priority: true }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; }
       if (!a && b) { stopB?.(); return false; }
       burst({ dur: 0.14, gain: 0.05, type: 'highpass', freq: 3200, delay: 0.05 }); // حفيف فلوس ورق
@@ -401,8 +401,8 @@ export function createAudioEngine(opts = {}) {
     notify(kind = 'message') { // إشعار مميز بالأذن: عرض شغل أعلى، بيت أدفأ، رسالة وسط
       const base = kind === 'offer' ? [1047, 1568] : kind === 'family' ? [659, 880] : [880, 1318];
       if (!cool('notify', 0.4)) return false; if (ready()) priorityRoom(2); // عرض شغل لا يضيع صوته عند سقف مليان
-      const a = tone({ freq: base[0], dur: 0.14, gain: 0.09 }); const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: base[1], dur: 0.22, gain: 0.09, delay: 0.11 }) : a; const stopB = lastToneStop;
+      const a = tone({ freq: base[0], dur: 0.14, gain: 0.09, priority: true }); const stopA = lastToneStop; // عرض شغل لا يضيع صوته فعلًا
+      const b = maxVoices >= 2 ? tone({ freq: base[1], dur: 0.22, gain: 0.09, delay: 0.11, priority: true }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; }
       if (!a && b) { stopB?.(); return false; }
       tone({ freq: 2637, dur: 0.1, gain: 0.02, delay: 0.11 }); // لمعة توافقية
@@ -417,7 +417,7 @@ export function createAudioEngine(opts = {}) {
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
       if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
-      if ((name === 'crash' || name === 'brake') && ready()) priorityRoom(name === 'crash' ? 2 : 1); // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
+      if (['crash','brake','starter','gear'].includes(name) && ready()) priorityRoom(name === 'crash' || name === 'starter' ? 2 : 1); // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
         ok = burst({ dur: 0.4, gain: 0.32, type: 'lowpass', freq: 900, freqEnd: 160, priority: true })
@@ -428,12 +428,12 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.45, gain: 0.06, type: 'bandpass', freq: 3400, freqEnd: 2300, q: 9, sustain: true, priority: true })
           || tone({ freq: 3200, freqEnd: 2400, type: 'sine', dur: 0.4, gain: 0.04, priority: true });
       } else if (name === 'starter') { // مارش: نبضات كرنك ثم يلقط
-        ok = tone({ freq: 95, freqEnd: 70, type: 'sawtooth', dur: 0.55, gain: 0.1, sustain: true });
+        ok = tone({ freq: 95, freqEnd: 70, type: 'sawtooth', dur: 0.55, gain: 0.1, sustain: true, priority: true });
         burst({ dur: 0.55, gain: 0.05, type: 'bandpass', freq: 600, q: 1.2, sustain: true });
         tone({ freq: 140, freqEnd: 210, type: 'sawtooth', dur: 0.25, gain: 0.08, delay: 0.55 });
       } else if (name === 'gear') { // نقلة فتيس: خبطة ميكانيكية قصيرة
-        ok = burst({ dur: 0.07, gain: 0.14, type: 'bandpass', freq: 900, q: 1.4 })
-          || tone({ freq: 220, freqEnd: 140, type: 'square', dur: 0.07, gain: 0.08 });
+        ok = burst({ dur: 0.07, gain: 0.14, type: 'bandpass', freq: 900, q: 1.4, priority: true })
+          || tone({ freq: 220, freqEnd: 140, type: 'square', dur: 0.07, gain: 0.08, priority: true });
       } else if (name === 'belt') { // حزام أمان: طقة قفل
         ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2 })
           || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05 });

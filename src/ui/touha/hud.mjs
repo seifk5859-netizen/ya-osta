@@ -166,7 +166,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   let lastOfferResolveAt = -1e9, guardedOfferKey = null, lastResolvedKey = null; // الحارس لأي عرض جديد بعد حسم: مترقّي أو مضيف عرضه في callback الرفض
   const respondUi = (accept, viaKeyboard = false) => { // نقرة مزدوجة لا تقبل عرضًا مترقّيًا لسه ما اتقراش؛ كيبورد مقصود بلا حارس (repeat محجوب أصلًا)
-    if (destroyed || hudPaused || (!viaKeyboard && Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
+    if (destroyed || hudPaused || ((!viaKeyboard || !accept) && Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
     const seenKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; // هوية العرض اللي اللاعب شافه وداس عليه
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
     const nowKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
@@ -240,7 +240,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const stripCancel = doc.createElement('button'); stripCancel.type = 'button'; stripCancel.textContent = 'إلغاء الطلب'; stripCancel.dataset.cancelJob = '1';
   let confirmCancel = null; // {key,at}: تأكيد مربوط بهوية الطلب زي تأكيد إرسال البيت بالمبلغ
   const cancelUi = btn => { if (destroyed || hudPaused || !phone.activeJob) return;
-    const key = phone.activeJob.kind + ':' + phone.activeJob.id;
+    const key = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? ''); // بصمة نسخة: طلب جديد بنفس id لا يرث تأكيد مسلّح
     if (!confirmCancel || confirmCancel.key !== key || Date.now() - confirmCancel.at > 4000) { confirmCancel = { key, at: Date.now() }; stripCancel.textContent = 'متأكد؟ دوس تاني'; jobCancel.textContent = 'متأكد؟ دوس تاني للإلغاء'; return; } // زرا الإلغاء متزامنان: تسليح واحد لا يلغي بضغطة على زر يبدو عاديًا
     confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; jobCancel.textContent = 'إلغاء الطلب الشغال'; try { onCancelJob?.(); } catch {} render(true); };
   stripCancel.addEventListener('click', () => cancelUi(stripCancel)); jobCancel.addEventListener('click', () => cancelUi(jobCancel));
@@ -363,7 +363,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const offerHere = phone.offer && ((phone.offer.kind === 'delivery' && phone.app === 'delivery') || (phone.offer.kind !== 'delivery' && phone.app === 'job'));
     const nextView = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
       ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
-      : viewText();
+      : (phone.offer && !batteryDead(phone) ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق الشغلانة\n` : '') + viewText(); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
     if (phone.open && nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } // لوحة مخفية لا تُكتب كل ثانية
     setHidden(chargeRow, batteryDead(phone) || !(pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !offerHere || batteryDead(phone)); // لا قبول أعمى ولا عرض على موبايل ميت
     setHidden(jobRow, !(phone.activeJob && (phone.app === 'job' || phone.app === 'delivery')) || batteryDead(phone)); if (lastBusy !== !!phone.activeJob) { lastBusy = !!phone.activeJob; for (const b of acceptBtns) { b.disabled = lastBusy; b.textContent = lastBusy ? '⏳ عندك طلب شغال' : '✅ اقبل'; } }
@@ -384,7 +384,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
       const short = `${j.kind === 'delivery' ? '🛵' : '🚖'} ${j.stage === 'dropoff' ? 'في الطريق للتوصيل — العداد' : 'روح استلم'} ${formatMoney(meter)}${t ? ` — ${t}` : (j.dest ? ` — لـ${j.dest}` : '')}`; // عداد جارٍ ظاهر أثناء القيادة، لا أجرة عرض ثابتة
       if (short !== lastStripText) { lastStripText = short; stripText.textContent = short; }
-      const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id;
+      const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? '');
       if (!confirmCancel || confirmCancel.key !== jobKey || Date.now() - confirmCancel.at > 4000) { confirmCancel = null; setText(stripCancel, 'إلغاء الطلب'); setText(jobCancel, 'إلغاء الطلب الشغال'); } else setText(stripCancel, 'متأكد؟ دوس تاني'); } // تأكيد مسلّح لا يعيش لطلب جديد بنفس id بعد إلغاء خارجي // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
     const navT = navText();
     setHidden(navPill, hudPaused || !navT || phone.open || !!phone.offer || !!phone.activeJob); // ملاحة مضيف لا تموت بموت بطارية الموبايل // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة

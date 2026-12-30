@@ -13,7 +13,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-idle{opacity:.45}
 #touha-drive.td-disabled button{opacity:.32;filter:grayscale(.75);pointer-events:none} /* معطّل لا يبلع دوسات واجهة المضيف تحته */
 #touha-drive button.td-flash{box-shadow:0 0 0 6px #ffd54fcc,0 0 26px #ffb300}
-#touha-drive button.td-reject{box-shadow:0 0 0 6px #e53935cc,0 0 22px #e53935}
+#touha-drive button.td-reject{box-shadow:0 0 0 6px #c62828cc,0 0 22px #e53935}
 #touha-drive button.td-pulse{box-shadow:0 0 0 6px #7cb342cc,0 0 26px #7cb342}
 @media (prefers-reduced-motion:reduce){#touha-drive button{transition:none!important;animation:none!important}}
 #touha-drive button{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1));padding:0;border-radius:50%;border:0;background:#000a;color:#fff;
@@ -23,7 +23,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1));font-size:20px}
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
 #touha-drive button[data-action=gas]{background:#1b5e20cc}#touha-drive button[data-action=brake]{background:#7f1d1dcc}
-#touha-drive button[data-action=gas].td-on{background:#43a047;color:#fff}#touha-drive button[data-action=brake].td-on{background:#e53935;color:#fff} /* مضغوطة: نص أبيض على لون أفتح، لا غامق على غامق */
+#touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff}#touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff} /* مضغوطة: نص أبيض على لون أفتح، لا غامق على غامق */
 #touha-drive button small{display:block;font-size:10px;line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
@@ -381,13 +381,14 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       const farHit = !lastP || Math.hypot((e.clientX ?? 0) - lastP.x, (e.clientY ?? 0) - lastP.y) >= 8;
       if (state.steerDrag[pid] && startX.has(pid)) {
         let tgtS = null;
-        if (farHit) { lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 });
+        if (farHit) { // لا تقدّم المرساة قبل قبول النقل: انزلاق بطيء مرفوض عند الحافة كان يجمّد الدواسة الغلط
           let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
           tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null;
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
         if (tgtS && tgtS !== curS && tgtS !== 'left' && tgtS !== 'right' && (HOLD.includes(tgtS) || EDGE.includes(tgtS))) { // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
+          lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 });
           reduceTouchEvent(state, { type: 'slide', pointerId: pid, control: tgtS });
           if (tgtS === 'left' || tgtS === 'right') startX.set(pid, e.clientX ?? 0); else startX.delete(pid);
           emit(); buzz(10); return; }
@@ -400,13 +401,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         if (prevSteer !== 0 && nowSteer === 0) buzz(6); // إحساس مركز: صفّرت العجل بلا ما تبص للشريط
         else if (Math.abs(prevSteer) < 1 && Math.abs(nowSteer) >= 1) buzz(12); // لفة كاملة
         return; } // سحب توجيه لا يعدي على slide
-      if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات
-      lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 });
+      if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات؛ المرساة لا تتقدم عند رفض الاختراق فالحركة التالية ولو 1px تعيد الفحص
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
       const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
       let current = null; for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
       if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; }
-      if (target === current) return;
+      if (target === current) { lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 }); return; }
       if (current && target && current !== target) { // اختراق 4px داخل الجار قبل النقل: فجوة ::after لا تقلب بنزين/فرامل مع كل رعشة
         const r = btns[target]?.getBoundingClientRect?.();
         if (r && (e.clientX < r.left + 4 || e.clientX > r.right - 4 || e.clientY < r.top + 4 || e.clientY > r.bottom - 4)) return; }
@@ -414,6 +414,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         const r = btns[current]?.getBoundingClientRect?.();
         if (r && e.clientX >= r.left - 14 && e.clientX <= r.right + 14 && e.clientY >= r.top - 14 && e.clientY <= r.bottom + 14) return;
       }
+      lastHit.set(pid, { x: e.clientX ?? 0, y: e.clientY ?? 0 });
       reduceTouchEvent(state, { type: 'slide', pointerId: pid, control: target });
       if (target === 'left' || target === 'right') startX.set(pid, e.clientX ?? 0); // انزلاق لتوجيه: أصل سحب جديد فالتناظري يشتغل
       emit();
