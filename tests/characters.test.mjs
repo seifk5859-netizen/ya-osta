@@ -19,7 +19,7 @@ const b = bounds(g);
 assert.ok(b.max[1] > 1.70 && b.max[1] < 1.74, `height ${b.max[1]}`);
 assert.ok(b.min[1] >= -0.001 && b.min[1] < 0.01, `feet on ground ${b.min[1]}`);
 const width = b.max[0] - b.min[0];
-assert.ok(width > 0.50 && width < 0.58, `shoulder/arm width ${width}`);
+assert.ok(width > 0.46 && width < 0.54, `shoulder/arm width ${width}`);
 const depth = b.max[2] - b.min[2];
 assert.ok(depth > 0.24 && depth < 0.34, `depth incl. feet ${depth}`);
 
