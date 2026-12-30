@@ -227,6 +227,43 @@ const roadCenters = [];
 for (let i = -CITY / 2; i <= CITY / 2; i += BLOCK) roadCenters.push(i);
 for (const c of roadCenters) { addRoad(c, 0, ROAD, CITY + ROAD, true); addRoad(0, c, CITY + ROAD, ROAD, false); }
 
+/* تفاصيل شارع تمارا: عبور مشاة + مطبات معلّمة — InstancedMesh (draw call واحد لكل نوع)
+   حتمية بالكامل من roadCenters، بلا استهلاك rnd حتى لا يتغير توليد باقي المدينة. */
+{
+  const stripeMats = [], bumpMats = [];
+  const dummy = new THREE.Object3D();
+  const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const pushFlat = (x, z, sx, sz) => {
+    dummy.position.set(x, 0.04, z); dummy.quaternion.copy(flat); dummy.scale.set(sx, sz, 1);
+    dummy.updateMatrix(); stripeMats.push(dummy.matrix.clone());
+  };
+  // عبور مشاة على الجوانب الأربعة لكل تقاطع: 5 خطوط بيضاء بعرض الطريق
+  for (const cx of roadCenters) for (const cz of roadCenters) {
+    for (const side of [-1, 1]) {
+      for (let i = -2; i <= 2; i++) {
+        pushFlat(cx + i * 2.6, cz + side * (ROAD / 2 + 1.6), 1.4, 2.6); // عبور الشارع الرأسي
+        pushFlat(cx + side * (ROAD / 2 + 1.6), cz + i * 2.6, 2.6, 1.4); // عبور الشارع الأفقي
+      }
+    }
+  }
+  const stripes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lineMat, stripeMats.length);
+  stripeMats.forEach((m, i) => stripes.setMatrixAt(i, m));
+  stripes.instanceMatrix.needsUpdate = true; scene.add(stripes);
+  // مطبات صفراء معلّمة في منتصف بلوكات متناوبة (لا تسد الطريق، ارتفاع 0.12م)
+  for (let i = 0; i < roadCenters.length; i++)
+    for (let j = 0; j < roadCenters.length - 1; j++) {
+      if ((i + j) % 2) continue;
+      const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
+      dummy.position.set(roadCenters[i], 0.06, mid); dummy.quaternion.identity();
+      dummy.scale.set(ROAD - 2, 0.12, 0.9); dummy.updateMatrix(); bumpMats.push(dummy.matrix.clone());
+    }
+  const bumps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .8 }), bumpMats.length);
+  bumpMats.forEach((m, i) => bumps.setMatrixAt(i, m));
+  bumps.instanceMatrix.needsUpdate = true; bumps.receiveShadow = true; scene.add(bumps);
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length, speedBumps: bumpMats.length };
+}
+
 const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
 const acGeo = new THREE.BoxGeometry(.9, .7, .5);
 const acMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: .8 });
