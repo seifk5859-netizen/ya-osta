@@ -50,6 +50,7 @@ export function mountTouhaSlice(opts = {}) {
         settings: settings ?? undefined,
         onAction: a => safe(() => onAction?.(a, 'touch')) }));
   const touchOk = !!(touch && touch.ok);
+  const touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : null; // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
   const destroyTouch = () => { if (!adoptedTouch) safe(() => touch?.destroy?.()); }; // لمس المضيف يفضل عايش بعدنا
 
   // fallback لمس فقط بنفس شكل النجاح كاملًا: مضيف بلا فحص ok لا يقع ولا يرمي.
@@ -96,7 +97,7 @@ export function mountTouhaSlice(opts = {}) {
   safe(() => onSettings?.({}, touha.settings)); // جودة محفوظة تصل المضيف عند التركيب، لا زر ميت
 
   return {
-    ok: true, touch: touchOk ? touch : null, touha, heroCtl,
+    ok: true, touch: touchOk ? touch : null, touha, heroCtl, touchWarning,
     // نداء فريم واحد عند المضيف. mode/carry: نزول/ركوب وحمل (رفض hands_full يرجع
     // مرة واحدة لا يحجب نتيجة البطل كل فريم)، interact/nav كل فريم، hero لخطوة البطل.
     frame(f = {}) {

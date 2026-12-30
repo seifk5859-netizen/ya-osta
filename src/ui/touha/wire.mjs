@@ -125,7 +125,7 @@ export function attachTouhaUi(opts = {}) {
     onMuted() { game.muted = !!snd.muted; saveLocal(true, false); safe(persist); },
     onVolume(v) { game.volume = v; saveLocal(true, false); safe(persist); },
     settings: playerSettings,
-    onSettings(partial) { playerSettings = cleanSettings({ ...playerSettings, ...partial }); saveLocal(true, false); safe(() => onSettings?.(partial, { ...playerSettings })); }, // جودة/حجم/اهتزاز/نظر: المضيف يطبق، والحفظ عندنا
+    onSettings(partial) { playerSettings = cleanSettings({ ...playerSettings, ...partial }); saveLocal(true, false); const cleanPartial = {}; for (const k of Object.keys(partial ?? {})) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => onSettings?.(cleanPartial, { ...playerSettings })); }, // partial معقّم زي all: المضيف لا يطبق قيمة مختلفة عن الشريحة
     onSendFamily(r) {
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
@@ -260,7 +260,7 @@ export function attachTouhaUi(opts = {}) {
     get settings(){ return { ...playerSettings }; },
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false;
       playerSettings = cleanSettings({ ...playerSettings, ...partial }); hud.setSettings?.(playerSettings);
-      saveLocal(true, false); safe(() => onSettings?.(partial, { ...playerSettings })); return { ...playerSettings }; },
+      saveLocal(true, false); const cleanPartial = {}; for (const k of Object.keys(partial)) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => onSettings?.(cleanPartial, { ...playerSettings })); return { ...playerSettings }; },
     sfx(name){ return destroyed ? false : !!snd.sfx?.(name); }, // أحداث المضيف: crash/success/lowFuel/buy/expire/click/lowBattery
     syncAudio(a = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
       if (destroyed || paused || !a || typeof a !== 'object') return false; // بوز: لا إحياء موتور من نداء فريم

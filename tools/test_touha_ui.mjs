@@ -298,7 +298,7 @@ ok(hIn.x >= 10.35 || hIn.x <= -0.35, `inside building center: escapes via an exi
 const hGrip = createHeroState(); hGrip.grip = 'rocket';
 stepHero(hGrip, { x: 0, z: 1 }, 1 / 60);
 ok(hGrip.grip === 'none', 'corrupt grip sanitized');
-import { createTouchInput, reduceTouchEvent, deriveHeroInput } from '../src/ui/touha/touch-controls.mjs';
+import { createTouchInput, reduceTouchEvent, deriveHeroInput, mountTouchControls } from '../src/ui/touha/touch-controls.mjs';
 const ts6 = createTouchInput();
 reduceTouchEvent(ts6, { type: 'down', pointerId: 1, control: 'gas' });
 reduceTouchEvent(ts6, { type: 'down', pointerId: 2, control: 'run' });
@@ -1554,3 +1554,20 @@ console.log(`touha ui tests round38 final: ${n}/${n} passed`);
   fb39.destroy(); ok(fb39.setPaused(true) === false, 'r39 fallback destroyed setPaused false');
 }
 console.log(`touha ui tests round39: ${n}/${n} passed`);
+
+// جولة 39ب — تحذير لمس مركّب بلا مقبض + partial معقّم
+{
+  const doc39d = fakeDoc();
+  doc39d.body.appendChild = k => { doc39d.body.children.push(k); return k; };
+  doc39d.getElementById = id => doc39d.body.children.find(e => e.id === id) ?? null;
+  const hostTouch39 = mountTouchControls({ doc: doc39d });
+  const seen39d = [];
+  const slice39d = mountTouhaSlice({ doc: doc39d, storage: false,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 },
+    onSettings: (partial, all) => seen39d.push([partial, all]) });
+  ok(slice39d.touchWarning === 'touch_already_mounted_pass_opts_touch', 'r39b pre-mounted touch without handle warns explicitly');
+  slice39d.setSettings({ lookSensitivity: 99 });
+  ok(seen39d.at(-1)[0].lookSensitivity === 3 && seen39d.at(-1)[1].lookSensitivity === 3, 'r39b onSettings partial sanitized like all');
+  slice39d.destroy(); hostTouch39.destroy();
+}
+console.log(`touha ui tests round39 final: ${n}/${n} passed`);
