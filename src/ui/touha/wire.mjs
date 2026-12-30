@@ -237,7 +237,7 @@ export function attachTouhaUi(opts = {}) {
       if (need !== undefined && !Number.isFinite(num(need, NaN))) return { ok: false, reason: 'bad_need' }; // NaN لا يحيي يوم مدفوع
       game.familyNeed = Math.max(0, Math.ceil(num(need, game.familyNeed))); // ceil زي التركيب/المزامنة: تقريب مختلف كان يغيّر الحاجة جنيهًا
       game.familyPaid = 0; lastPaid = 0; resync(); announceDeath(); // موت خارجي قبل اليوم الجديد يتبلّغ لا يستنى sync
-      if (phone.inbox) delete phone.inbox.family; if (phone.unread) phone.unread.family = 0; hud.notifyChanged(); // رسالة امبارح لا تعيش ليوم جديد
+      if (phone.inbox) delete phone.inbox.family; if (phone.unread) phone.unread.family = 0; if (phone.history) phone.history.family = []; hud.resetConfirms?.(); hud.notifyChanged(); // رسالة وسجل وتأكيد إرسال امبارح لا يعيشوا ليوم جديد
       safe(persist); return { ok: true, familyNeed: game.familyNeed };
     },
     offer(offer) { // المضيف يعرض شغلانة/دليفري بمهلة، والقبول/الرفض يرجع عبر onOffer

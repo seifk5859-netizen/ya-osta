@@ -70,6 +70,8 @@ export function mountTouhaSlice(opts = {}) {
       unsubTouch = safe(() => touch.addCallbacks({ onInput, onLook,
         onAction: onAction ? a => safe(() => onAction(a, 'touch')) : null })) ?? null;
     else touchWarning = 'adopted_touch_no_addCallbacks_callbacks_ignored';
+    if (onLook && touch.lookEnabled === false && !touchWarning)
+      touchWarning = 'adopted_touch_no_look_rebuild_with_onLook'; // اشتراك onLook على لمس بلا منطقة نظر = نظر ميت بصمت
   }
   const legacyWarning = (!hideLegacy && safe(() => doc?.getElementById?.('phoneBtn') || doc?.getElementById?.('phone')))
     ? 'legacy_phone_visible_pass_hideLegacy_or_hostSlot' : null; // زرّي موبايل قدام اللاعب: فخ مرئي لا صامت، بلا تغيير سلوك
@@ -150,12 +152,12 @@ export function mountTouhaSlice(opts = {}) {
       else if (fr.navTarget && fr.player) safe(() => touha.setNav(navFromWorld({ label: fr.navTarget.label,
         fromX: fr.player.x, fromZ: fr.player.z, heading: fr.player.heading, toX: fr.navTarget.x, toZ: fr.navTarget.z }))); // سهم محسوب صح مرة واحدة
       safe(() => touha.sync(fr.dt)); // dt غايب = زمن داخلي حقيقي
-      if (fr.rpm !== undefined || fr.hornHeld !== undefined || fr.engineOn !== undefined || fr.speedMs !== undefined) {
-        const inp = touchOk ? safe(() => touch.input()) : null;
+      { const inp = touchOk ? safe(() => touch.input()) : null;
+        const hasAudio = fr.rpm !== undefined || fr.hornHeld !== undefined || fr.engineOn !== undefined || fr.speedMs !== undefined;
         const rpm = fr.rpm ?? (Number.isFinite(fr.speedMs) ? Math.min(1, Math.abs(fr.speedMs) / 34) : undefined);
-        safe(() => touha.syncAudio({ // قيم صريحة تكسب دايمًا؛ غياب hornHeld لا يصمّت كلاكس اللمس
-          engineOn: fr.engineOn ?? (wantMode === 'foot' || heroCtl.mode === 'foot' ? false : true),
-          rpm, load: fr.load ?? (inp?.gas ? 1 : 0.3),
+        safe(() => touha.syncAudio({ // كلاكس اللمس يُزامن كل فريم دائمًا: نسيان speedMs لا يصمّته؛ الموتور مشروط ببياناته فلا سلانسيه مفاجئ
+          engineOn: hasAudio ? (fr.engineOn ?? (wantMode === 'foot' || heroCtl.mode === 'foot' ? false : true)) : undefined,
+          rpm: hasAudio ? rpm : undefined, load: fr.load ?? (inp?.gas ? 1 : 0.3),
           hornHeld: fr.hornHeld ?? inp?.hornHeld ?? false, stamina: heroCtl.hero?.stamina })); }
       let heroResult = null;
       if (fr.hero && typeof fr.hero === 'object')
@@ -168,8 +170,10 @@ export function mountTouhaSlice(opts = {}) {
     },
     offer: o2 => { // id يُعاد استعماله بعد إلغاء من الشريط/انتهاء: نسيان التوقيع قبل العرض الجديد لو مفيش حي بنفس id، فالقبول التاني يوصل المضيف
       const live = touha.phone?.offer, job = touha.phone?.activeJob;
-      if (o2 && o2.id !== undefined && !(live && String(live.id) === String(o2.id)) && !(job && String(job.id) === String(o2.id)))
-        forgetOffer({ kind: o2.kind ?? 'taxi', id: o2.id }), forgetOffer({ kind: 'delivery', id: o2.id }), forgetOffer({ kind: 'taxi', id: o2.id }), forgetOffer({ kind: 'job', id: o2.id }); // setOffer يطبّع taxi→job: نسيان job وإلا رفض/انتهاء ثانٍ بنفس id يضيع صامتًا
+      if (o2 && o2.id !== undefined) { const nk = (o2.kind === 'delivery' ? 'delivery' : 'job');
+        const liveSame = live && String(live.id) === String(o2.id) && (live.kind === 'delivery' ? 'delivery' : 'job') === nk;
+        const jobSame = job && String(job.id) === String(o2.id) && (job.kind === 'delivery' ? 'delivery' : 'job') === nk;
+        if (!liveSame && !jobSame) forgetOffer({ kind: nk, id: o2.id }); } // id لكل نظام لوحده: طلب job X شغال لا يحجب انتهاء delivery X المعاد، والعكس
       return touha.offer(o2); },
     notify: (ch, text) => touha.notify(ch, text),
     charge: s => touha.charge(s),

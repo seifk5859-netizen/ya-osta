@@ -11,7 +11,10 @@
    كل فريم بدل النداءات المتفرقة تحت. `onAction(action,'touch'|'phone')` مميز المصدر،
    ونتائج `onOffer` مكررة لنفس الحدث تُحجب. `hideLegacy` افتراضيًا false في mount:
    إخفاء موبايل index القديم قرارك الصريح بعد نقل الجيران/السكن عبر hostSlot.
-   game غير جاهز = لمس فقط كما في النسخة الشغالة.
+   game غير جاهز = لمس فقط كما في النسخة الشغالة. لمس متبنّى (`opts.touch`) مركّب أصلًا
+   بلا `onLook` لا يبني منطقة نظر باشتراك لاحق: الشريحة تعلن
+   `touchWarning='adopted_touch_no_look_rebuild_with_onLook'`، والحل إعادة تركيب اللمس
+   بـ`onLook` أو ترك الشريحة تركّبه. `touch.lookEnabled/steerBarEnabled` قابلان للفحص.
 1. احفظ مقبض `mountTouchControls(...)` ولا ترمه؛ heroCtl يحتاجه. ركّب اللمس قبل `attachTouhaUi`.
 2. `onAction` مجموعتان: attach = horn/interact/charge، اللمس = horn/interact/camera — لا تمرر نفس handler للاتنين بلا تمييز.
 3. dedupe نتائج `onOffer` بـ`kind:id` لا id وحده.

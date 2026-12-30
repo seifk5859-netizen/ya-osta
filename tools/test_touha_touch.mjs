@@ -437,8 +437,8 @@ const hint37 = root37.children.find(c => c.id === 'touha-steer-hint');
 ok(!!hint37 && hint37.hidden === true, 'r37 steer-drag hint built hidden until first steering hold');
 const left37 = root37.children[0].children[1].children[0];
 const brake37 = root37.children[1].children[1].children[0];
-ok(brake37.children.at(-1).textContent === 'فرامل' && brake37.attrs['aria-label'] === 'فرامل ورجوع',
-  'r37 brake caption short, full name kept in aria-label');
+ok(brake37.children.at(-1).textContent === 'فرامل/رجوع' && brake37.attrs['aria-label'] === 'فرامل ورجوع',
+  'r42 brake caption says reverse too, full name in aria-label');
 // عدّ كتابات className/aria-pressed على الأزرار أثناء سحبة طويلة
 let classWrites37 = 0, ariaWrites37 = 0;
 const buttons37 = [];
@@ -593,3 +593,36 @@ console.log(`touha touch tests round41: ${n}/${n} passed`);
   tc41f.destroy();
 }
 console.log(`touha touch tests round41 final: ${n}/${n} passed`);
+
+// جولة 42: نظر قابل للاكتشاف — لمس بلا onLook لا يدّعي نظرًا
+{
+  const mk42 = () => ({ head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} });
+  const noLook42 = mountTouchControls({ doc: mk42(), onInput: () => {} });
+  ok(noLook42.lookEnabled === false && noLook42.steerBarEnabled === true, 'r42 touch without onLook reports lookEnabled false');
+  let lookFired42 = 0;
+  noLook42.addCallbacks({ onLook: () => lookFired42++ });
+  ok(noLook42.lookEnabled === false && lookFired42 === 0, 'r42 addCallbacks(onLook) alone does not fake a look area');
+  noLook42.destroy();
+  const withLook42 = mountTouchControls({ doc: mk42(), onInput: () => {}, onLook: () => {} });
+  ok(withLook42.lookEnabled === true, 'r42 touch mounted with onLook reports lookEnabled true');
+  withLook42.destroy();
+  const noBar42 = mountTouchControls({ doc: mk42(), onInput: () => {}, steerBar: false });
+  ok(noBar42.steerBarEnabled === false, 'r42 steerBar opt-out is discoverable');
+  noBar42.destroy();
+}
+console.log(`touha touch tests round42: ${n}/${n} passed`);
+
+// جولة 42ب: تباين دواسات + تلميح نظر لا يموت في القائمة
+{
+  ok(TOUCH_CONTROLS_CSS.includes('[data-action=gas].td-on{background:#43a047;color:#fff}'), 'r42 pressed gas readable');
+  ok(TOUCH_CONTROLS_CSS.includes('[data-action=brake].td-on{background:#e53935;color:#fff}'), 'r42 pressed brake readable');
+  ok(TOUCH_CONTROLS_CSS.includes('@media (max-width:640px){#touha-look-hint{top:calc(216px'), 'r42 look hint below portrait offer banner');
+  const doc42 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const tc42 = mountTouchControls({ doc: doc42, onInput: () => {}, onLook: () => {} });
+  const hint42 = doc42.body.children.find(c => c.id === 'touha-look-hint');
+  ok(!hint42 || hint42.hidden === true, 'r42 look hint not shown at mount (menu time does not burn it)');
+  tc42.destroy();
+}
+console.log(`touha touch tests round42 final: ${n}/${n} passed`);

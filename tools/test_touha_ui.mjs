@@ -1741,3 +1741,69 @@ console.log(`touha ui tests round41: ${n}/${n} passed`);
   ok(fb41e.setMode('drive').ok === false && host41e.mode === 'drive', 'r41b fallback setMode after destroy does not move host touch');
 }
 console.log(`touha ui tests round41 final: ${n}/${n} passed`);
+
+// جولة 42: تبنّي لمس بلا منطقة نظر مع onLook = تحذير معلن لا نظر ميت صامت
+{
+  const mkHost42 = lookEnabled => ({ ok: true, mode: 'drive', enabled: true, lookEnabled,
+    input: () => ({ gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false }),
+    heroInput: () => ({ x: 0, z: 0, run: false }),
+    setEnabled(v) { this.enabled = !!v; return this.enabled; },
+    setMode(m) { this.mode = m; return m; }, setInteract: () => true, setSettings: () => ({}), settings: {},
+    addCallbacks: () => () => true, destroy() { this.destroyed = true; } });
+  const game42 = () => ({ money: 240, familyNeed: 180, familyPaid: 0, battery: 0.5 });
+  const s42a = mountTouhaSlice({ doc: fakeDoc(), game: game42(), touch: mkHost42(false), onLook: () => {} });
+  ok(s42a.touchWarning === 'adopted_touch_no_look_rebuild_with_onLook', 'r42 adopted touch without look area warns when onLook given');
+  s42a.destroy();
+  const s42b = mountTouhaSlice({ doc: fakeDoc(), game: game42(), touch: mkHost42(true), onLook: () => {} });
+  ok(s42b.touchWarning === null, 'r42 adopted touch with look area: no warning');
+  s42b.destroy();
+  const s42c = mountTouhaSlice({ doc: fakeDoc(), game: game42(), touch: mkHost42(false) });
+  ok(s42c.touchWarning === null, 'r42 no onLook requested: no look warning');
+  s42c.destroy();
+}
+console.log(`touha ui tests round42: ${n}/${n} passed`);
+
+// جولة 42ب: بوابة بوز للموبايل + سقف بانر + موضع تعب
+{
+  const doc42 = fakeDoc();
+  const ui42 = attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.5 }, doc: doc42 });
+  const btn42 = doc42.body.children.find(e => e.id === 'touha-phone-btn');
+  ui42.setPaused(true); btn42.click();
+  ok(!ui42.phone.open, 'r42 phone does not open over pause menu');
+  ui42.setPaused(false); btn42.click();
+  ok(ui42.phone.open, 'r42 phone opens after unpause');
+  ui42.setPaused(true); btn42.click();
+  ok(!ui42.phone.open, 'r42 closing phone while paused still allowed');
+  ui42.setPaused(false);
+  ui42.offer({ id: 'r42', kind: 'taxi', text: 'راكب', fare: 50, expiresIn: 30 });
+  btn42.click(); // لوحة مفتوحة على تطبيق غير الشغلانة غالبًا
+  const panel42 = doc42.body.children.find(e => e.id === 'touha-phone');
+  const banner42 = doc42.body.children.find(e => e.id === 'touha-offer');
+  panel42.offsetHeight = 318; ui42.sync(1);
+  ok(banner42.hidden || String(banner42.style.top).includes('100dvh - 360px'), 'r42 offer banner capped above touch clusters');
+  ok(TOUHA_HUD_CSS.includes('@media (max-height:420px){#touha-stamina{bottom:calc(122px'), 'r42 stamina bar sits above clusters in landscape');
+  ui42.destroy();
+}
+console.log(`touha ui tests round42 final: ${n}/${n} passed`);
+
+// جولة 42ج: عيوب مراجعة منطق — بوز كلاكس، دوسة مزدوجة، rollover، id عبر نوعين
+{
+  const doc42c = fakeDoc(), ev42c = [];
+  const ui42c = attachTouhaUi({ game: { money: 1000, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc42c, storage: false,
+    onOffer: r => { ev42c.push(r); if (r.offer?.id === 'A42' && !r.accepted) ui42c.offer({ id: 'B42', fare: 70, expiresIn: 30 }); } });
+  ui42c.offer({ id: 'A42', fare: 50, expiresIn: 30 });
+  const banner42c = doc42c.getElementById('touha-offer');
+  banner42c.children[1].children[1].click(); // ارفض A، المضيف يعرض B فورًا في callback
+  banner42c.children[1].children[0].click(); // دوسة مزدوجة لا تقبل B اللي ما اتقراش
+  ok(!ui42c.phone.activeJob && ui42c.phone.offer?.id === 'B42', 'r42 double tap after reject does not accept host-offered unread offer');
+  ui42c.destroy();
+}
+{
+  const doc42d = fakeDoc();
+  const ui42d = attachTouhaUi({ game: { money: 500, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc42d, storage: false });
+  ui42d.phone.history.family = ['رسالة امبارح']; ui42d.phone.inbox.family = 'رسالة امبارح';
+  ui42d.rolloverDay(180);
+  ok(ui42d.phone.history.family.length === 0 && !ui42d.phone.inbox.family, 'r42 rollover clears family history too');
+  ui42d.destroy();
+}
+console.log(`touha ui tests round42 logic: ${n}/${n} passed`);
