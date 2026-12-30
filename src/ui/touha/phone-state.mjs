@@ -16,7 +16,7 @@ export function createPhoneState(opts = {}) {
     wallet: money(wallet),
     familyNeed: money(familyNeed),
     familySentToday: 0,
-    battery: clamp01(battery), dead: clamp01(battery) <= 0, // صفر لاتش: شحن جزئي لحد ٥٪ لا يفتح
+    battery: clamp01(battery), dead: clamp01(battery) <= 0.05, // 1-5% لاتش ميت من الإنشاء، لا موبايل يفتح بلا شحن // صفر لاتش: شحن جزئي لحد ٥٪ لا يفتح
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
     inbox: {}, history: { messages: [], delivery: [], family: [] }, // سجل آخر رسائل: نص واحد كان بيتمسح باللي بعده
@@ -32,7 +32,7 @@ export function clamp01(v) { return Math.min(1, Math.max(0, Number.isFinite(num(
 export function openApp(state, app) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (clamp01(state.battery) > 0.05) state.dead = false; // حفظ فاسد dead مع بطارية عالية لا يحبس الموبايل
-  if ((state.dead || clamp01(state.battery) <= 0) && clamp01(state.battery) <= 0.05) { state.dead = true; state.open = false; return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن — اشحنه في العربية أو البيت لحد ما يعدي ٥٪' }; }
+  if (clamp01(state.battery) <= 0.05) { state.dead = true; state.open = false; return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن — اشحنه في العربية أو البيت لحد ما يعدي ٥٪' }; }
   if (!state.unread || typeof state.unread !== 'object') state.unread = { messages: 0, delivery: 0, family: 0 };
   if (!PHONE_APPS.includes(app)) return { ok: false, reason: 'unknown_app' };
   state.open = true;
@@ -42,7 +42,7 @@ export function openApp(state, app) {
 }
 
 export function closePhone(state) { if (state && typeof state === 'object') state.open = false; return { ok: true }; }
-export const batteryDead = state => clamp01(state?.battery) <= 0.05 && (!!state?.dead || clamp01(state?.battery) <= 0);
+export const batteryDead = state => clamp01(state?.battery) <= 0.05; // لاتش 5%: أي بطارية ≤5% ميتة لحد شحن فوقها، dead وحدها لا تحبس عالية
 
 export function notify(state, channel, text = null) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
@@ -50,7 +50,7 @@ export function notify(state, channel, text = null) {
   if (!state.inbox || typeof state.inbox !== 'object') state.inbox = {};
   if (!['messages','delivery','family'].includes(channel)) return { ok: false, reason: 'unknown_channel' }; // قائمة بيضاء: مفتاح ملوث في unread لا يخلق قناة
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
-  if (!Number.isFinite(state.unread[channel]) || state.unread[channel] < 0) state.unread[channel] = 0; // حفظ فاسد NaN لا يجمّد الشارة
+  state.unread[channel] = Number.isFinite(num(state.unread[channel])) ? Math.max(0, Math.floor(num(state.unread[channel]))) : 0; // شارة نصية '7' تُحلَّل لا تتمسح // حفظ فاسد NaN لا يجمّد الشارة
   if (typeof text === 'string' && text) { state.inbox[channel] = clip(text, 140);
     if (!state.history || typeof state.history !== 'object') state.history = {};
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
@@ -86,7 +86,7 @@ export function drainBattery(state, seconds, opts = {}) {
   if (!state || typeof state !== 'object') return 0;
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
   state.battery = clamp01(clamp01(state.battery) - secs(seconds) * rate);
-  if (state.battery <= 0) { state.open = false; state.dead = true; } // نفاد حقيقي: الشاشة تقفل، والشحن فوق 5% يرجعها
+  if (state.battery <= 0.05) { state.open = false; state.dead = true; } // لاتش 5%: الشاشة تقفل، والشحن فوق 5% يرجعها
   return state.battery;
 }
 
@@ -117,7 +117,7 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   const incoming = {
-    id: (typeof offer.id === 'string' || typeof offer.id === 'number') && String(offer.id) !== '' ? String(offer.id).slice(0, 256) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة: قص 64 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
+    id: (typeof offer.id === 'string' && offer.id !== '') || (typeof offer.id === 'number' && Number.isFinite(offer.id)) ? String(offer.id).slice(0, 256) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة: قص 64 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
     kind,
     text: clip(typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
     fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
@@ -177,7 +177,8 @@ export function tickOffer(state, seconds) {
       }
       break;
     }
-    if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0;
+    state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.max(0, num(state.offer.expiresIn)) : 0; // مهلة نصية من حفظ تُحلَّل لا تموت فورًا
+    if (state.nextOffer) state.nextOffer.queuedAge = Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0;
     const wait = Math.min(elapsed, Math.max(0, state.offer.expiresIn));
     if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + wait;
       if (state.nextOffer.queuedAge > 90 && state.offer.expiresIn - wait > 0) { expiredQueued = state.nextOffer; state.nextOffer = null; } } // منتظر يموت عند 90 حتى والحالي حي، ويُبلَّغ لا يحجز الطابور
@@ -201,7 +202,8 @@ export function tickOffer(state, seconds) {
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!state.offer || typeof state.offer !== 'object') { try { state.offer = null; } catch {} return { ok: false, reason: 'no_offer' }; }
-  if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
+  state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? num(state.offer.expiresIn) : 0;
+  if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   if (accept && state.activeJob && typeof state.activeJob === 'object') return { ok: false, reason: 'job_active', offer: state.offer, activeJob: state.activeJob, message: 'عندك طلب شغال — خلّصه الأول أو ارفض العرض ده' }; // قبول تاني كان بيطمس الطلب الشغال بصمت ويضيّع أجرته؛ العرض يفضل لحد مهلته أو الرفض
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
@@ -229,6 +231,10 @@ export function setJobStage(state, stage) {
   if (!state.activeJob || typeof state.activeJob !== 'object') { try { state.activeJob = null; } catch {} return { ok: false, reason: 'no_active_job' }; }
   if (!['pickup','dropoff','done','cancelled'].includes(stage)) return { ok: false, reason: 'unknown_stage' };
   const job = state.activeJob;
+  const cur = ['pickup','dropoff'].includes(job.stage) ? job.stage : 'pickup';
+  if (stage !== 'done' && stage !== 'cancelled' && ['pickup','dropoff'].indexOf(stage) < ['pickup','dropoff'].indexOf(cur))
+    return { ok: false, reason: 'stage_regression', job, stage: cur }; // مرحلة لا ترجع لورا
   if (stage === 'done' || stage === 'cancelled') { state.activeJob = null; return { ok: true, job, stage }; }
-  job.stage = stage; return { ok: true, job, stage };
+  try { job.stage = stage; } catch { state.activeJob = { ...job, stage }; return { ok: true, job: state.activeJob, stage }; } // طلب مجمّد يُستنسخ لا يرمي
+  return { ok: true, job, stage };
 }

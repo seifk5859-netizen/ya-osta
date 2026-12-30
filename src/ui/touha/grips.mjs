@@ -14,7 +14,7 @@ export const GRIP_POSES = {
 };
 
 for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
-const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+const clamp01 = (v) => v === Infinity ? 1 : v === -Infinity ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); // blendGrip(Infinity) نهاية لا بداية
 
 // انتقال ناعم بين مسكتين: t خارج 0..1 يُقصّ، ومسكة مجهولة ترجع none.
 export function blendGrip(from, to, t) {
@@ -81,11 +81,12 @@ export function createGripAnimator(initial = 'none') {
     return out;
   };
   return {
-    setGrip(name, dur = 0.28) {
+    setGrip(name, dur) { // بلا مدة = مزامنة، ومدة صريحة لنفس المسكة تعيد ضبط الانتقال الجاري تناسبيًا
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
-      const d = Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
-      if (name === toName) { if (d === 0) { from = { ...poseOf(name) }; duration = 0; elapsed = 0; } // قطع فوري صريح
-        return { ok: true, grip: name, already: true }; } // مزامنة كل فريم لا تصفّر الانتقال
+      const d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
+      if (name === toName) { if (dur !== undefined && d === 0) { from = { ...poseOf(name) }; duration = 0; elapsed = 0; } // قطع فوري صريح
+        else if (dur !== undefined && elapsed < duration && d !== duration) { const prog = duration > 0 ? elapsed / duration : 1; duration = d; elapsed = prog * d; }
+        return { ok: true, grip: name, already: true }; } // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
       from = current(); // القطع من الظاهر: لا قفزة
       toName = name;
       duration = d; // صفر = فوري

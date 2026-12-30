@@ -123,7 +123,7 @@ export function createHeroController(opts = {}) {
       hero.vx = 0; hero.vz = 0; hero.moving = false; // لا سرعة شبحية في حالة البطل بعد التدمير
       setGrip(hero, mode === 'drive' ? 'steering' : carry);
       animator.setGrip(hero.grip, 0); // وضعية نهائية لا أصابع مجمدة في نص انتقال
-      if (touch) safe(() => touch.setEnabled?.(hostEnabled)); // يرجع لبوابة المضيف لا true تحت قائمة/إيقاف
+      if (touch) { safe(() => touch.setMode?.('drive')); safe(() => touch.setEnabled?.(hostEnabled)); } // وضع قيادة يرجع: لا زر جري وفرامل يد مخفية بعد التدمير
     },
   };
 }

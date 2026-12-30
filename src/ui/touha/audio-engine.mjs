@@ -67,7 +67,7 @@ export function createAudioEngine(opts = {}) {
 
   const ready = () => !muted && level > 0 && unlocked && ctx && ctx.state === 'running'; // حجم صفر = صمت لا يختم خنق
   function cool(key, gap) { if (!ready()) return false; // الختم عند النجاح بس: كتم/تعليق لا يبلع الصوت الجاي
-    return (ctx.currentTime - lastAt[key]) >= gap; }
+    return (ctx.currentTime - (lastAt[key] ?? -9)) >= gap; } // مفتاح sfx:* جديد لا NaN يقتل الصوت
   const stamp = key => { lastAt[key] = ctx?.currentTime ?? 0; };
   function stopEngine() {
     if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
@@ -82,7 +82,7 @@ export function createAudioEngine(opts = {}) {
     return true;
   }
 
-  function stopHorn() {
+  function stopHornInner() {
     if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; }
     if (!hornNode) return false;
     const h = hornNode; hornNode = null;
@@ -95,7 +95,7 @@ export function createAudioEngine(opts = {}) {
     return true;
   }
   function setHorn(on) {
-      if (!on) { hornWant = false; hornCapped = false; return stopHorn(); }
+      if (!on) { hornWant = false; hornCapped = false; return stopHornInner(); }
       hornWant = true; if (hornCapped) return false;
       if (hornNode) return true;
       if (hornPulse > 0) return false; // نبضة كلاكس شغالة: لا كلاكسين فوق بعض، والإعادة عند انتهائها
@@ -112,7 +112,7 @@ export function createAudioEngine(opts = {}) {
         made = { a, b, g, gen: generation, voices: b ? 2 : 1 };
         a.start(); b?.start();
         hornNode = made; active += made.voices;
-        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; hornCapped = true; stopHorn(); }, 10000); hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
+        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; hornCapped = true; stopHornInner(); }, 10000); hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
         return true;
       } catch {
         if (made) { if (hornNode===made) active = Math.max(0, active - made.voices); hornNode = null;
@@ -125,9 +125,9 @@ export function createAudioEngine(opts = {}) {
     unlock: ensure,
     // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
-    setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (muted) stopHorn(); else { hornCapped = false; if (hornWant && !hornNode) setHorn(true); } }, // كتم طويل لا يفعّل سقف 10ث فيقتل كلاكس ممسوك بعد فكه
+    setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (muted) stopHornInner(); else if (hornWant && !hornNode && !hornCapped) setHorn(true); }, // سقف 10ث لاتش: كتم وفك لا يهزموه والصوبع ما اترفعش، وكتم طويل لا يفعّل السقف فيقتل كلاكس ممسوك بعد فكه
     get volume() { return level; },
-    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHorn(); stopEngine(); } else if (hornWant && !hornNode) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
+    setVolume(v) { if (!Number.isFinite(v) && !(typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))) return level; level = clamp01(+v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHornInner(); stopEngine(); } else if (hornWant && !hornNode && !hornCapped) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
     get activeVoices() { return active; },
     get unlocked() { return unlocked; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
@@ -193,7 +193,7 @@ export function createAudioEngine(opts = {}) {
     // كلاكس مستمر طول الضغط: المضيف ينادي setHorn(input.hornHeld) عند التغير أو كل فريم (idempotent).
     // سقف أمان 10 ثوانٍ: ضغطة عالقة (pointerup ضائع) لا تزنّ للأبد.
     setHorn,
-    stopHorn,
+    stopHorn() { hornWant = false; hornCapped = false; return stopHornInner(); }, // إيقاف صريح يمسح اللاتش: لا رجوع لوحده بعد 300ms
     get hornOn() { return !!hornNode; },
     indicator() { if (!cool('indicator', 0.3)) return false; const ok = tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05 }); if (ok) stamp('indicator'); return ok; },
     door() { if (!cool('door', 0.25)) return false; const ok = tone({ freq: 140, freqEnd: 70, type: 'triangle', dur: 0.18, gain: 0.25 }); if (ok) stamp('door'); return ok; },

@@ -182,8 +182,8 @@ console.log(`touha ui tests round3: ${n}/${n} passed`);
 // --- جولة 4: بطارية صفر/إنهاك hysteresis/تناظري/أزرار لمس ---
 import { batteryDead } from '../src/ui/touha/phone-state.mjs';
 const pb = createPhoneState({ battery: 0.001 });
-ok(openApp(pb, 'job').ok && pb.open, 'phone opens with charge');
-drainBattery(pb, 100);
+ok(openApp(pb, 'job').reason === 'battery_dead' && !pb.open, 'battery 1-5% latch: phone refuses open until charge above 5%'); chargeBattery(pb, 40); ok(openApp(pb, 'job').ok && pb.open, 'phone opens after charge above latch');
+drainBattery(pb, 300);
 ok(pb.battery === 0 && pb.open === false && batteryDead(pb), 'battery 0 closes phone');
 ok(openApp(pb, 'job').reason === 'battery_dead' && !pb.open, 'dead battery refuses open');
 chargeBattery(pb, 30);
@@ -376,10 +376,10 @@ ok(sent8.ok && sent8.sent === 181 && p8.wallet === 319 && Number.isInteger(p8.wa
 const pDead8 = createPhoneState({ battery: 0 }); pDead8.dead = true;
 ok(notify(pDead8, 'messages', 'x').ok === false && pDead8.unread.messages === 0, 'dead phone: no badge');
 const doc8 = fakeDoc(); const toasts8 = []; const offers8 = [];
-const g8 = { money: 500, familyNeed: 180.5, familyPaid: 0, battery: 0.001, phoneDead: false, phase: 'idle', fare: 0, passenger: null };
+const g8 = { money: 500, familyNeed: 180.5, familyPaid: 0, battery: 0.051, phoneDead: false, phase: 'idle', fare: 0, passenger: null };
 const ui8 = attachTouhaUi({ game: g8, doc: doc8, toast: t => toasts8.push(t), onOffer: r => offers8.push(r) });
 ok(g8.familyNeed === 181 && Number.isInteger(g8.money), 'wire normalizes fractional money');
-ui8.offer({ id: 'o8', kind: 'job', text: 'راكب', fare: 40, expiresIn: 60 });
+ui8.offer({ id: 'o8', kind: 'job', text: 'راكب', fare: 40, expiresIn: 120 });
 ui8.sync(30); // بطارية تموت والموبايل مقفول
 ok(ui8.phone.offer === null && toasts8.some(t => t.includes('فصل شحن')) && offers8.some(r => r.reason === 'battery_dead'), 'closed-phone battery death announced, banner offer cleared');
 g8.battery = 1; ui8.sync(0.2);
@@ -1106,3 +1106,31 @@ ok(true, 'r30 delivery history renders without throwing');
 ui30c.destroy();
 const a30 = createAudioEngine({ volume: 0.8 }); a30.setVolume(); ok(a30.volume === 0.8, 'r30 setVolume() no-arg keeps volume');
 console.log(`touha ui tests round30: ${n}/${n} passed`);
+
+// جولة 31: sfx حي، stopHorn صريح، لاتش بطارية، حفظ نصي، مرحلة لا ترجع، بوابة بوز
+const p31 = createPhoneState({ battery: 0.03 });
+ok(batteryDead(p31) && openApp(p31, 'job').reason === 'battery_dead', 'r31 battery 3% latch dead');
+const p31b = createPhoneState({ battery: 0.9 });
+p31b.unread.messages = '7'; notify(p31b, 'messages', 'سلام');
+ok(p31b.unread.messages === 8, 'r31 string unread parsed not wiped');
+const { setOffer: so31, tickOffer: to31, respondOffer: ro31, setJobStage: sj31 } = await import('../src/ui/touha/phone-state.mjs');
+so31(p31b, { id: NaN, fare: 40, expiresIn: 30 }); so31(p31b, { id: NaN, fare: 50, expiresIn: 30 });
+ok(p31b.nextOffer && p31b.nextOffer.fare === 50, 'r31 NaN offer ids do not collide');
+p31b.offer.expiresIn = '30';
+ok(to31(p31b, 1).remaining === 29, 'r31 string expiresIn parsed');
+ok(ro31(p31b, true).ok && sj31(p31b, 'dropoff').ok && sj31(p31b, 'pickup').reason === 'stage_regression', 'r31 job stage never regresses');
+Object.freeze(p31b.activeJob);
+ok(sj31(p31b, 'done').ok, 'r31 frozen active job stage no throw');
+const ui31 = attachTouhaUi({ game: { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: fakeDoc(), storage: false });
+const { chargeTo: ct31 } = ui31;
+ok(ct31(1) > 0.99, 'r31 destructured chargeTo works');
+ui31.offer({ id: 'p31', fare: 40, expiresIn: 30 });
+ok(ui31.setPaused(true) === true && ui31.sync(60) === false && ui31.phone.offer?.id === 'p31', 'r31 pause gate: menu time does not kill offer');
+ui31.setPaused(false); ui31.sync(1);
+ok(ui31.phone.offer && ui31.phone.offer.expiresIn >= 28, 'r31 resume ticks from pause point');
+ui31.destroy();
+const { blendGrip: bg31, createGripAnimator: ga31, fingerAngles: fa31 } = await import('../src/ui/touha/grips.mjs');
+ok(bg31('none', 'bag', Infinity).index === 0.95 && fa31({ index: Infinity }).index.mcp > 1.4, 'r31 Infinity blend/finger = full');
+const anim31 = ga31('none'); anim31.setGrip('bag', 2); anim31.update(0.1); anim31.setGrip('bag', 0.1);
+ok(anim31.update(0.1).done === true, 'r31 explicit duration retunes same-grip transition');
+console.log(`touha ui tests round31: ${n}/${n} passed`);

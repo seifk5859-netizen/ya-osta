@@ -9,7 +9,7 @@
 1. احفظ مقبض `mountTouchControls(...)` ولا ترمه؛ heroCtl يحتاجه. ركّب اللمس قبل `attachTouhaUi`.
 2. `onAction` مجموعتان: attach = horn/interact/charge، اللمس = horn/interact/camera — لا تمرر نفس handler للاتنين بلا تمييز.
 3. dedupe نتائج `onOffer` بـ`kind:id` لا id وحده.
-4. كل فريم: `touha.sync()` و`syncAudio({engineOn,rpm,load,hornHeld,stamina})` (engineOn:false على الرجلين/موتور مطفي)؛ عند الهدف: `touha.setNav({label,distM,relativeBearingDeg})` (0=قدام العربية، نداء كل فريم آمن مخنوق داخليًا)؛ قبل خصم/دخل موسوم: `touha.ledger('بنزين',-40)`.
+4. كل فريم: `touha.sync()` و`touch.setInteract(سياق ? {label:'اركب'} : null)` (بلا نداء أبدًا = سلوك قديم يطلق دايمًا؛ null = باهت لا يطلق)؛ توجيه اللمس تناظري بالسحب على ◀▶ و`input.steer` كسر في [-1,1] وleft/right من إشارته؛ مع قائمة/إيقاف: `touha.setPaused(true/false)` فزمن البوز لا يقتل عرضًا؛ و`syncAudio({engineOn,rpm,load,hornHeld,stamina})` (engineOn:false على الرجلين/موتور مطفي)؛ عند الهدف: `touha.setNav({label,distM,relativeBearingDeg})` (0=قدام العربية، نداء كل فريم آمن مخنوق داخليًا)؛ قبل خصم/دخل موسوم: `touha.ledger('بنزين',-40)`.
 
 ## الميزانية (بوابة رفاعي)
 - الواجهة DOM/CSS فقط: **صفر draw call وصفر مثلث** من شريحتي.
@@ -345,3 +345,10 @@ node tools/test_touha_ui.mjs
 - الحفظ المحلي مختوم زمنيًا ويُكتب عند التغيير بس؛ تبويب قديم يعتمد حفظ تبويب أحدث ولا يطمسه.
 - عرض مجمّد يُستنسخ قبل تعديل مهلته، و`firedDropped` لكل drain لا تراكمي.
 - الاختبار 336/336 + لمس 61/61. الدمج لسه عند مختار، بلا صورة ولا FPS ولا ادعاء سلاسة.
+
+
+## جولة 31
+- توجيه تناظري: دوسة ◀▶ كاملة، سحب 64px للنص صفر و128px عكس كامل، deadzone 0.08 وخطوات 0.02.
+- `touch.setInteract({label,icon?}|null)`: زر التفاعل يقول فعله («اركب»)، وnull يبهّته ويمنع الإطلاق، وبلا أي نداء يفضل legacy.
+- `touha.setPaused(bool)`: بوابة قائمة/إيقاف لزمن العروض والبطارية.
+- قفل عيوب مثبتة: sfx كان ميتًا (خنق NaN)، stopHorn الصريح يمسح اللاتش وسقف 10ث لا يتهزم بالكتم، لاتش بطارية 1–5%، حفظ نصي للمهلة والشارة، id NaN لا يصادم، مرحلة طلب لا ترجع، تأكيد إرسال يتفك مع مسح رسالته، حارس نقرة مزدوجة للعرض المترقّي بس، وسم دفتر يعيش 10ث، وchargeTo مفكوك يعمل.

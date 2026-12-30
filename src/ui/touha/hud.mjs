@@ -139,13 +139,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     render(true); // رسالة النجاح/الكتم لا تتمسح برندر الحالة اللي غيّرها الفعل نفسه
   });
 
-  let lastOfferResolveAt = -1e9;
+  let lastOfferResolveAt = -1e9, guardedOfferKey = null; // الحارس للعرض المترقّي بس، لا عرض جديد من المضيف
   const respondUi = accept => { // نقرة مزدوجة لا تقبل عرضًا مترقّيًا لسه ما اتقراش
-    if (destroyed || Date.now() - lastOfferResolveAt < 350) return;
+    if (destroyed || (Date.now() - lastOfferResolveAt < 350 && phone.offer && guardedOfferKey === phone.offer.kind + ':' + phone.offer.id)) return;
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
     if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🪫'; try { onToast?.(msg.textContent); } catch {} render(true); return; } // فشل مرئي ولو اللوحة مقفولة
     const r = respondOffer(phone, accept);
-    if (r.ok || r.expired) lastOfferResolveAt = Date.now();
+    if (r.ok || r.expired) { lastOfferResolveAt = Date.now(); guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : null; }
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
     if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { onToast?.(msg.textContent); } catch {} try { if (r.promoted) audio?.notify?.(); } catch {} render(true); return; } // job_active/انتهاء لا يعدي صامت والبانر بره اللوحة
     msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌'; try { onToast?.(msg.textContent); } catch {} // تأكيد مرئي ولو اللوحة مقفولة والبانر اختفى
@@ -247,10 +247,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const key = JSON.stringify([phone.open, phone.app, phone.wallet, phone.familyNeed,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
-      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, phone.history?.messages?.length, phone.history?.messages?.at?.(-1), phone.nav?.label, phone.nav && Math.round(phone.nav.distM ?? -1), phone.nav && Math.round(phone.nav.bearingDeg ?? -1), phone.ledger?.length, phone.ledger?.at?.(-1)?.delta, audio?.muted, audio?.volume,
+      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, phone.history?.messages?.join('—'), phone.history?.delivery?.join('—'), phone.nav?.label, phone.nav && Math.round(phone.nav.distM ?? -1), phone.nav && Math.round(phone.nav.bearingDeg ?? -1), phone.ledger?.map(x => x.label + x.delta).join(','), audio?.muted, audio?.volume,
       phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer?.pickupM, phone.offer?.tripM, phone.offer?.dest, phone.offer?.etaMin, phone.activeJob?.etaMin, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, phone.activeJob?.fare, phone.activeJob?.dest, phone.activeJob?.tripM, phone.activeJob?.pickupM, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false;
-    if (!force && lastKey && msg.textContent) msg.textContent = ''; // حالة اتغيرت بالمزامنة: رسالة قديمة بأرقام غلط تتمسح
+    if (!force && lastKey && msg.textContent) { msg.textContent = ''; confirmSend = null; } // رسالة التأكيد اتمسحت بالمزامنة: التأكيد يتفك، دوسة تانية لا تبعت على عماها // حالة اتغيرت بالمزامنة: رسالة قديمة بأرقام غلط تتمسح
     lastKey = key;
     const unread = unreadTotal(phone);
     btn.innerHTML = `${batteryDead(phone) ? '🪫 اشحن الموبايل' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
