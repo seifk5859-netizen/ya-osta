@@ -40,6 +40,29 @@ const floorOf = id => NEIGHBORS[id]?.floor ?? 3;
 export const SURFACE_Y = Object.freeze({ sidewalk: 0.18, step: 0.32,
   balconySlab: 0.29, roofSlab: 0.36 });
 
+/* ارتفاع سطح الوقوف عند أي نقطة في شبكة الشوارع: الأسفلت صفر
+ * وبلاطة رصيف البلوك .18 (city.mjs: صندوق مركزه .09 وسمكه .18،
+ * وحدّه عند حافة الأسفلت تمامًا). البطل والمشاة والراكب كانوا
+ * كلهم عند صفر دائمًا فتغوص أقدامهم 18سم في الرصيف. الانتقال
+ * منحدر ناعم على .7م حول البردورة بدل قفزة فورية، ومدخلات
+ * فاسدة أو خارج شبكة الطرق = صفر آمن. دالة نقية للاختبار. */
+export function groundYAt(x, z, roadCenters, roadHalf = 7) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)
+      || !Array.isArray(roadCenters) || !roadCenters.length
+      || !Number.isFinite(roadHalf) || roadHalf <= 0) return 0;
+  let d = Infinity, lo = Infinity, hi = -Infinity;
+  for (const c of roadCenters) {
+    if (!Number.isFinite(c)) continue;
+    d = Math.min(d, Math.abs(x - c), Math.abs(z - c));
+    lo = Math.min(lo, c); hi = Math.max(hi, c);
+  }
+  if (!Number.isFinite(d)) return 0;
+  if (x < lo - roadHalf - 1 || x > hi + roadHalf + 1
+      || z < lo - roadHalf - 1 || z > hi + roadHalf + 1) return 0;
+  const t = Math.min(1, Math.max(0, (d - (roadHalf - 0.3)) / 0.7));
+  return SURFACE_Y.sidewalk * t * t * (3 - 2 * t);
+}
+
 const HIDDEN = Object.freeze({ visible: false, pose: 'idle',
   x: 0, y: 0, z: 0, facing: 0, place: 'hidden', activity: '' });
 

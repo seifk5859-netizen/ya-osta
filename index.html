@@ -97,7 +97,7 @@ import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // �
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
-import { mountCastScene } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
+import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
 import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
 
@@ -424,8 +424,13 @@ for (let i = 0; i < 26; i++) {
     detail: 'low',
   });
   scene.add(p);
-  walkers.push({ mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
-    speed: 1.1 + rnd() * .9, phase: rnd() * 9 });
+  const w0 = { mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
+    speed: 1.1 + rnd() * .9, phase: rnd() * 9 };
+  walkers.push(w0);
+  // موضع ابتدائي فعلي على سطحه: قبل البدء كان الـ26 مكدسين عند الأصل
+  { const wx = vertical ? lane : w0.s, wz = vertical ? w0.s : lane;
+    p.position.set(wx, groundYAt(wx, wz, roadCenters), wz);
+    p.rotation.y = vertical ? (w0.dir > 0 ? 0 : Math.PI) : (w0.dir > 0 ? Math.PI / 2 : -Math.PI / 2); }
 }
 
 /* طاقم العمارة (شهد): العائلة والبواب والجيران الستة بمظاهرهم
@@ -457,7 +462,7 @@ const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد ب�
     const score = Math.min(roadDist, 9) + (side > 0 ? .2 : 0) - d * .1;
     if (!best || score > best.score) best = { x, z, heading: Math.atan2(leftX * side, leftZ * side), score };
   }
-  if (best) { heroMesh.position.set(best.x, 0, best.z); heroMesh.rotation.y = best.heading; }
+  if (best) { heroMesh.position.set(best.x, groundYAt(best.x, best.z, roadCenters), best.z); heroMesh.rotation.y = best.heading; }
   else heroMesh.visible = false; // لا بطل شبح داخل مبنى قبل البدء
 }
 scene.add(heroMesh);
@@ -645,7 +650,7 @@ function makePassengerCandidate() {
 function revealPassenger(passenger) { // القبول وحده يظهر الراكب والهدف، لا راكب تلقائي ورا بانر
   game.passenger = passenger; game.phase = 'pickup'; game.comfort = 100;
   game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
-  passengerMesh.visible = true; passengerMesh.position.copy(passenger.at);
+  passengerMesh.visible = true; passengerMesh.position.set(passenger.at.x, groundYAt(passenger.at.x, passenger.at.z, roadCenters), passenger.at.z); // على سطح الرصيف لا غائصًا فيه
   if (heroMode === 'foot') setBeacon(player.pos, 0x42a5f5); else setBeacon(passenger.at, 0xffd54f);
   $('objective').textContent = heroMode === 'foot' ? '🚖 ارجع اركب التاكسي الأول عشان تروح للراكب' : `🚖 ${passenger.name} مستنيك — روح له واقف جنبه`;
   $('jobText').textContent = `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)}ج`;
@@ -731,7 +736,7 @@ function handleOfferResult(r) {
 function setBeacon(pos, color) {
   beacon.visible = true; beaconRing.visible = true;
   beacon.position.set(pos.x, 13, pos.z);
-  beaconRing.position.set(pos.x, .15, pos.z);
+  beaconRing.position.set(pos.x, groundYAt(pos.x, pos.z, roadCenters) + .15, pos.z);
   beacon.material.color.set(color); beaconRing.material.color.set(color);
 }
 function hideBeacon() { beacon.visible = false; beaconRing.visible = false; }
@@ -1140,7 +1145,7 @@ function toggleHeroMode() {
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     heroMode = 'foot'; heroMesh.visible = true; setBeacon(player.pos, 0x42a5f5); // شعاع الهدف للتاكسي على رجليك لا للراكب
     $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; // هدف على رجليك لا يناقض السهم
-    heroMesh.position.set(spot.x, 0, spot.z); heroMesh.rotation.set(0, spot.heading, 0);
+    heroMesh.position.set(spot.x, groundYAt(spot.x, spot.z, roadCenters), spot.z); heroMesh.rotation.set(0, spot.heading, 0);
     persist(); toast('نزلت من التاكسي 🚶 WASD/الأسهم للمشي، Shift للجري، F جنب العربية للركوب');
   } else {
     const h = heroPos();
@@ -1190,7 +1195,7 @@ $('startBtn').onclick = () => {
     const h = slice.heroCtl.hero;
     if (h) { h.x = heroX; h.z = heroZ; h.heading = hh; h.vx = 0; h.vz = 0; h.ax = 0; h.az = 0; }
     heroMode = 'foot'; heroCamYaw = hh; heroMesh.visible = true;
-    heroMesh.position.set(heroX, 0, heroZ); heroMesh.rotation.set(0, hh, 0);
+    heroMesh.position.set(heroX, groundYAt(heroX, heroZ, roadCenters), heroZ); heroMesh.rotation.set(0, hh, 0);
     setBeacon(player.pos, 0x42a5f5);
     $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار';
   }
@@ -1558,9 +1563,13 @@ function step(dt) {
     if (hold) pedWaiting++;
     else { w.s = nextS; w.phase += dt * w.speed * 4.2; }
     if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
-    if (w.vertical) { w.mesh.position.set(w.lane, 0, w.s); w.mesh.rotation.y = w.dir > 0 ? 0 : Math.PI; }
-    else { w.mesh.position.set(w.s, 0, w.lane); w.mesh.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-    if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) poseWalk(w.mesh, w.phase); // بعيد >90م: لا pose كل فريم
+    { const wx = w.vertical ? w.lane : w.s, wz = w.vertical ? w.s : w.lane;
+      w.mesh.position.set(wx, groundYAt(wx, wz, roadCenters), wz); } // رصيف .18 وأسفلت صفر وبردورة منحدرة
+    w.mesh.rotation.y = w.vertical ? (w.dir > 0 ? 0 : Math.PI) : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) {
+      if (hold) poseIdle(w.mesh, performance.now() / 1000 + w.phase); // واقف عند العبور لا متجمد منتصف خطوة
+      else poseWalk(w.mesh, w.phase);
+    } // بعيد >90م: لا pose كل فريم
   }
   window.__tamaraPedWaiting = pedWaiting;
 
@@ -1583,7 +1592,7 @@ function step(dt) {
   const P = game.passenger;
   if (P && game.phase === 'pickup') {
     poseWave(passengerMesh, performance.now() / 1000);  // بيشاور حتى لو البطل نزل يتمشى
-    passengerMesh.lookAt(actorX0, 0, actorZ0);
+    passengerMesh.lookAt(actorX0, passengerMesh.position.y, actorZ0);
     if (!foot && player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35
         && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z)) { // راكب رصيف: نطاق أوسع، وبلا ركوب عبر ركن مبنى game.comfort = 100; // راحة تبدأ عند الركوب لا التوليد
       game.phase = 'dropoff'; game.tripDist = 0; game.fare = DATA.fareBase; // العداد ظاهر من أول المشوار
@@ -1849,7 +1858,7 @@ function animate() {
     if (clampedX !== h.x) { h.x = clampedX; h.vx = 0; h.ax = 0; }
     const clampedZ = clamp(h.z, -CITY / 2 - 8, CITY / 2 + 4);
     if (clampedZ !== h.z) { h.z = clampedZ; h.vz = 0; h.az = 0; } // حدود المدينة: لا مشي في البحر/الفراغ ولا سرعة/تسارع شبح يعيد الدفع في الحد
-    heroMesh.position.set(h.x, 0, h.z);
+    heroMesh.position.set(h.x, groundYAt(h.x, h.z, roadCenters), h.z); // قدمه على الرصيف/الأسفلت لا غائصة
     heroMesh.rotation.order = 'YXZ'; heroMesh.rotation.set(h.lean ?? 0, h.heading, -(h.turnLean ?? 0)); /* ميل أمامي لا جانبي حسب الاتجاه */
     const spd = Math.hypot(h.vx ?? 0, h.vz ?? 0);
     if (spd > .12 || Math.abs(h.turnRate ?? 0) > 0.35) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI; poseWalk(heroMesh, heroPosePhase); } /* +نصف خطوة: صوت الخطوة على ضربة القدم لا قبلها؛ ولف في المكان مشية لا تمثال */
@@ -1864,7 +1873,8 @@ function animate() {
     poseHeroDrive(seatedHero, player.steer, seatedGearT);
     updateGearLever(gearLever, vehicle.gear);
   }
-  castScene?.update(game.hour, performance.now() / 1000, player.pos.x, player.pos.z);
+  { const castActor = heroMode === 'foot' ? heroPos() : player.pos; // الطاقم يظهر قرب البطل ماشيًا لا قرب التاكسي المركون
+    castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z); }
   renderer.render(scene, camera);
 }
 if (offersLive) clearPassenger(); else newPassenger(); refreshHUD(); drawMinimap(); animate();

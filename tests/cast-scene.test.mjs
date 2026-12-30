@@ -1,7 +1,7 @@
 /* اختبارات توصيل طاقم العمارة بالمشهد: مواضع من الجداول الحقيقية. */
 import assert from 'node:assert';
 import { CAST_IDS } from '../src/characters/cast.mjs';
-import { pickHomeBuilding, castPlacement, SURFACE_Y }
+import { pickHomeBuilding, castPlacement, SURFACE_Y, groundYAt }
   from '../src/characters/cast-scene.mjs';
 
 /* خطة مدينة مصغّرة: عمارة قريبة قصيرة تُتخطى، وعمارة البطل 5 أدوار
@@ -172,6 +172,21 @@ const noHeightHome = { ...home,
 assert.ok(Math.abs(castPlacement('karim_student', 21, noHeightHome).y
   - (15.5 + SURFACE_Y.roofSlab)) < 0.01,
   'سطح بلا h يُشتق من عدد الأدوار');
+
+/* سطح الوقوف: أسفلت صفر، رصيف .18، منحدر بردورة بينهما */
+const RC = [-60, 0, 60];
+assert.equal(groundYAt(0, 30, RC), 0, 'قلب الأسفلت صفر');
+assert.equal(groundYAt(9.4, 30, RC), SURFACE_Y.sidewalk, 'حارة مشاة الرصيف .18');
+assert.equal(groundYAt(30, 30, RC), SURFACE_Y.sidewalk, 'قلب البلوك .18');
+assert.equal(groundYAt(7.8, 30, RC), SURFACE_Y.sidewalk, 'راكب الرصيف .18');
+const curb = groundYAt(7.05, 30, RC);
+assert.ok(curb > 0 && curb < SURFACE_Y.sidewalk, `منحدر البردورة ${curb}`);
+assert.ok(groundYAt(6.8, 30, RC) < curb && curb < groundYAt(7.3, 30, RC),
+  'المنحدر رتيب عبر البردورة');
+assert.equal(groundYAt(NaN, 30, RC), 0, 'x فاسد = صفر');
+assert.equal(groundYAt(30, 30, null), 0, 'بلا مراكز = صفر');
+assert.equal(groundYAt(30, 30, [NaN]), 0, 'مراكز فاسدة = صفر');
+assert.equal(groundYAt(30, 300, RC), 0, 'خارج الشبكة = صفر لا طفو');
 
 console.log('cast-scene PASS maxVisible', maxVisible,
   'home entrance', home.entrance.x, home.entrance.z);
