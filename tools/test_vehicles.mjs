@@ -66,8 +66,11 @@ check("cruising does not overheat", !v.overheated && v.engineTempC < 110);
 // Round 2: load, slope, wear, handbrake yaw, tank/refuel, save/restore, HUD.
 const loaded = drive(setLoad(taxi(), 600), { throttle: 1 }, 10);
 check("passenger load slows acceleration", loaded.speed < cab.speed);
-const loadedBrake = drive(setLoad(taxi(), 600), { throttle: 1 }, 5);
-const emptyBrake = drive(taxi(), { throttle: 1 }, 5);
+// Same starting speed for both: braking room must not conflate launch pace.
+const loadedBrake = setLoad(restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { speed: 15, fuelLiters: 20 }), 600);
+const emptyBrake = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
+  { speed: 15, fuelLiters: 20 });
 const loadedStopM = (() => { const o = loadedBrake.odometerM; drive(loadedBrake, { brake: 1 }, 5); return loadedBrake.odometerM - o; })();
 const emptyStopM = (() => { const o = emptyBrake.odometerM; drive(emptyBrake, { brake: 1 }, 5); return emptyBrake.odometerM - o; })();
 check("loaded car needs more room to stop", loadedStopM > emptyStopM && loadedBrake.speed === 0);
@@ -114,7 +117,7 @@ check("empty tank means engine off in audio", engineAudio(dead).rpm === 0);
 
 // Round 3: opposing-pedal braking, idle burn, engine-off cooling,
 // restore/dashboard consistency, bounded heading.
-v = drive(taxi(), { throttle: 1 }, 5);
+v = drive(taxi(), { throttle: 1 }, 6);
 const fwdSpeed = v.speed;
 drive(v, { reverse: 1 }, 2);
 const brakedSpeed = v.speed;
@@ -161,13 +164,42 @@ check("brake too weak for the slope still creeps back", v.speed < -0.5);
 const partialFuel = createVehicle(data.classes.taxi_sedan, {});
 check("partial fuelSpec defaults factors to 1, not clamp floors",
   refuel(partialFuel, 10, 10).cost === 100 &&
-  drive(createVehicle(data.classes.taxi_sedan, {}), { throttle: 1 }, 10).speed > 30);
+  drive(createVehicle(data.classes.taxi_sedan, {}), { throttle: 1 }, 10).speed > 20);
 
 v = taxi();
 stepVehicle(v, null, 1 / 60);
 check("null input frame does not crash",
   Number.isFinite(v.speed) &&
   createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, null).fuelLiters === 20);
+
+// Round 5: fuel-gated reverse, dead-engine pedal braking, refuel restart,
+// torque-limited launch, reverse wear.
+v = drive(createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { fuelLiters: 0 }),
+  { reverse: 1 }, 3);
+check("empty tank cannot reverse either", v.speed === 0 && v.rpm === 0);
+v = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { speed: -3, fuelLiters: 0 });
+drive(v, { throttle: 1 }, 2);
+check("dead-engine throttle brakes rollback without driving", v.speed === 0);
+v = restoreVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { speed: 10, fuelLiters: 0 });
+drive(v, { reverse: 1 }, 3);
+check("dead-engine reverse brakes without reversing", v.speed === 0);
+
+v = createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, { fuelLiters: 0 });
+refuel(v, 10, 10);
+check("refuelling a dead car restarts rpm/audio at once",
+  v.rpm === 900 && engineAudio(v).rpm === 900);
+
+const timeTo60 = (cls) => {
+  const car = createVehicle(cls, data.fuel.petrol92, { fuelLiters: cls.physics.tank_liters });
+  for (let t = 0; t < 60; t += 1 / 60) { stepVehicle(car, { throttle: 1 }, 1 / 60); if (car.speed >= 16.67) return t; }
+  return Infinity;
+};
+const taxi60 = timeTo60(data.classes.taxi_sedan), micro60 = timeTo60(data.classes.microbus);
+check("launch is torque-limited, not grip-limited (taxi/microbus 0-60)",
+  taxi60 > 5 && taxi60 < 12 && micro60 > taxi60 && micro60 < 15);
+
+v = drive(taxi(), { reverse: 1 }, 60);
+check("reversing wears the engine too", v.wear > 0);
 
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
