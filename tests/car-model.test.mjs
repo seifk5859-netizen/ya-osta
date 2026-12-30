@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CAR_SPEC, PART_COUNTS, _PARTS_FOR_TEST, buildCar } from "../src/vehicles/car_model.mjs";
+import { CAR_SPEC, PART_COUNTS, _PARTS_FOR_TEST, buildCar, partsForDetail } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -41,6 +41,46 @@ check("nothing below ground", lo[1] > -0.02);
 check("interior present", PARTS.some(r => r[2] === 1) && PARTS.filter(r => r[2] === 1).length > 500);
 check("taxi kit present", PARTS.filter(r => r[2] === 2).length > 50);
 check("glass present", PARTS.some(r => MATERIALS[r[0]] === "glass"));
+
+// Low detail (traffic): small trim culled, lights/plates/glass kept.
+const tris = (rows) => rows.reduce((n, r) => n + (r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4), 0);
+const low = partsForDetail("low"), ext = PARTS.filter(r => r[2] === 0);
+console.log("low tris", tris(low), "exterior tris", tris(ext));
+check("low detail culls >=25% tris", tris(low) < tris(ext) * 0.75);
+check("low keeps lights/plates/glass", ["headLens", "redLens", "amberLens", "whitePlate", "glass"]
+  .every(name => low.filter(r => MATERIALS[r[0]] === name).length ===
+                 ext.filter(r => MATERIALS[r[0]] === name).length));
+check("low has no interior/taxi kit", low.every(r => r[2] === 0));
+check("high taxi includes kit, non-taxi excludes it",
+  partsForDetail("high", true).length > partsForDetail("high", false).length);
+
+// buildCar with a minimal THREE stub: front calipers must hang on the
+// steer pivots (turn with steering, never spin), rear on the car body.
+class V3 { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
+  set(x,y,z){this.x=x;this.y=y;this.z=z;} copy(v){this.x=v.x;this.y=v.y;this.z=v.z;} }
+class Obj { constructor(){this.children=[];this.parent=null;this.position=new V3();
+    this.rotation={x:0,y:0,z:0,copy(r){this.x=r.x;this.y=r.y;this.z=r.z;}};}
+  add(c){c.parent=this;this.children.push(c);} }
+class Geo { constructor(){const a={count:3,getX:()=>0,getY:()=>0,getZ:()=>0};
+    this.attributes={position:a,normal:a};this.index={count:3,getX:i=>i};}
+  applyMatrix4(){} setAttribute(){} setIndex(){} dispose(){} }
+class Mat { constructor(o){Object.assign(this,o);} }
+const THREE = { Group: Obj, Mesh: class extends Obj { constructor(g,m){super();this.geometry=g;this.material=m;} },
+  BoxGeometry: Geo, CylinderGeometry: Geo, PlaneGeometry: Geo, BufferGeometry: Geo,
+  Float32BufferAttribute: class {}, MeshStandardMaterial: Mat, MeshBasicMaterial: Mat,
+  MeshPhysicalMaterial: Mat, Color: class { setHex(){this.r=this.g=this.b=0;} },
+  Euler: class { constructor(x,y,z){this.x=x;this.y=y;this.z=z;} },
+  Matrix4: class { makeRotationFromEuler(){return this;} setPosition(){return this;} } };
+const car = buildCar(THREE, { taxi: true, detail: "high" });
+const u = car.userData;
+check("4 wheels, 2 front pivots, 4 calipers", u.wheels.length === 4 && u.frontPivots.length === 2 && u.calipers.length === 4);
+check("front calipers on steer pivots", u.calipers[0].parent === u.frontPivots[0] && u.calipers[1].parent === u.frontPivots[1]);
+check("rear calipers on body", u.calipers[2].parent === car && u.calipers[3].parent === car);
+check("calipers never in spin groups", u.calipers.every(c => !u.wheels.includes(c.parent)));
+check("steering wheel present", !!u.steeringWheel);
+const traffic = buildCar(THREE, { detail: "low" });
+check("low car: no steering/caliper, wheels still 4",
+  traffic.userData.steeringWheel === null && traffic.userData.calipers.length === 0 && traffic.userData.wheels.length === 4);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
