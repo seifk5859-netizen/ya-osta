@@ -14,12 +14,14 @@ export function createAudioEngine(opts = {}) {
     try {
       if (ctx && ctx.state !== 'closed') {
         if (ctx.state === 'suspended' || ctx.state === 'interrupted')
-          ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; })?.catch?.(() => { unlocked = false; });
+          ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); })?.catch?.(() => { unlocked = false; }); // كلاكس ممسوك أثناء الاستئناف يبدأ وحده
         unlocked = ctx.state === 'running'; return unlocked; // لا كذب: معلّق يعني مش مفتوح
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; engine = null; hornNode = null; hornCapped = false; hornWant = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; } // إغلاق خارجي: لا hornWant عالق يحجب ولا interval يتيم if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // لا موتور زومبي ولا صمت خنق من سياق ميت
+      ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; engine = null; hornNode = null; hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
+      if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
+      lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ
@@ -28,8 +30,9 @@ export function createAudioEngine(opts = {}) {
         master.connect(comp); comp.connect(ctx.destination);
       } else master.connect(ctx.destination);
       if (ctx.state === 'suspended' || ctx.state === 'interrupted')
-        ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; })?.catch?.(() => { unlocked = false; });
+        ctx.resume()?.then?.(() => { unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); })?.catch?.(() => { unlocked = false; }); // كلاكس ممسوك أثناء الاستئناف يبدأ وحده
       unlocked = ctx.state === 'running';
+      if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); // كلاكس مضغوط قبل أول فتح يبدأ عند الفتح
       return unlocked;
     } catch { try { ctx?.close?.()?.catch?.(() => {}); } catch {} ctx = null; master = null; engine = null; active = 0; return false; }
   }
@@ -107,7 +110,7 @@ export function createAudioEngine(opts = {}) {
         made = { a, b, g, gen: generation, voices: b ? 2 : 1 };
         a.start(); b?.start();
         hornNode = made; active += made.voices;
-        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { hornCapped = true; stopHorn(); }, 10000); hornWatch?.unref?.(); }
+        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; hornCapped = true; stopHorn(); }, 10000); hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
         return true;
       } catch {
         if (made) { if (hornNode===made) active = Math.max(0, active - made.voices); hornNode = null;

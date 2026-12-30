@@ -61,7 +61,7 @@ export function deriveDriveInput(state) {
   const steer = (Number.isFinite(state.lastSteer) ? Math.min(1, Math.max(-1, state.lastSteer)) : 0) || ((on('right') ? 1 : 0) - (on('left') ? 1 : 0)); // lastSteer فاسد/مصفّر لا يلغي زر ممسوك
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
            left: steer < 0, right: steer > 0, steer,
-           hornHeld: (state.edge.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
+           hornHeld: (state.edge?.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
 export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; return a; }
 // نفس الأزرار تمشي البطل على رجليه: بنزين=قدام، فرامل=ورا، توجيه=جنب، وجري بزر 🏃

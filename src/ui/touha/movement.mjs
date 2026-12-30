@@ -68,7 +68,20 @@ function nearbyBoxes(colliders, x, z) {
 }
 
 // input: {x,z} اتجاه مرغوب (يُطبَّع)، run: جري. dt بالثواني.
-export function stepHero(state, input, dt, colliders = [], dynamicColliders = []) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
+// فريم بطيء (0.3ث) كان يتقص عند 0.1 فيمشي البطل slow-motion بينما العروض
+// بزمنها الحقيقي. دلوقتي dt يتقسم خطوات ≤1/30 لحد سقف كلي 0.5ث (قفزة تبويب
+// أطول من كده لا تنقله)، فخطوة كبيرة تساوي تقسيمها بلا اختراق حيطان.
+export function stepHero(state, input, dt, colliders = [], dynamicColliders = []) {
+  const total = Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
+  if (total <= 1 / 30) { const r = stepHeroOnce(state, input, total, colliders, dynamicColliders); // أي dt أكبر من خطوة يتقسم: لا قفزة اصطدام عند حد 0.1
+    return { ...r, steps: r.stepped ? 1 : 0 }; }
+  let r = null, steps = 0, hit = false, left = total;
+  while (left > 1e-9) { const chunk = Math.min(1 / 30, left); left -= chunk;
+    r = stepHeroOnce(state, input, chunk, colliders, dynamicColliders);
+    if (r.stepped) steps++; if (r.hit) hit = true; }
+  return { ...r, hit, stepped: steps > 0, steps };
+}
+function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
   if (!state || typeof state !== 'object') return { speed: 0, moving: false, stamina: 0, hit: false };
   // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
   state.x = Math.min(1e5, Math.max(-1e5, fin(state.x))); state.z = Math.min(1e5, Math.max(-1e5, fin(state.z))); // إحداثي ضخم فاسد كان بيعلّق حلقة الخلايا للأبد (cx+1===cx)
@@ -147,7 +160,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
     if (best && best.d > 0) { const esc = (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul;
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;
-      state.vx = ux * esc; state.vz = uz * esc; } // هروب مرئي: moving/خطوات/دوران، لا انزلاق شبحي
+      const ev = step > 0 ? move / step : 0; state.vx = ux * ev; state.vz = uz * ev; } // سرعة بقدر الخروج الفعلي: لمس حافة لا يولّد اندفاع مشي كامل بلا إدخال
     else { state.vx = 0; state.vz = 0; }
     hit = true;
   } else {

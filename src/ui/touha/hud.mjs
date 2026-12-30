@@ -12,10 +12,10 @@ export function formatMoney(v) {
   return `${n.toLocaleString('en-US')} ج`;
 }
 export function batteryPercent(b) {
-  return Math.round(Math.min(1, Math.max(0, Number.isFinite(b) ? b : 0)) * 100);
+  const n = Number.isFinite(b) ? b : (typeof b === 'string' && b.trim() !== '' && Number.isFinite(+b) ? +b : 0); return Math.round(Math.min(1, Math.max(0, n)) * 100); // بطارية محفوظة نصيًا لا تتعرض 0%
 }
 export function unreadTotal(phone) {
-  return Object.values(phone?.unread ?? {}).reduce((s, v) => s + (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0), 0)
+  return PHONE_APPS.reduce((s, a) => { const v = phone?.unread?.[a]; return s + (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0); }, 0) // مفاتيح غريبة لا تصنع شارة شبح
     + (phone?.offer ? 1 : 0); // العرض شارة مستقلة عن inbox
 }
 export function appBadge(phone, app) {
@@ -188,7 +188,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
           setTimeout(retry, 150); } } catch {} // استئناف بطيء: محاولة دورية طول الضغط، أول ضغطة لا تضيع
         try { if (first) onAction?.(kind); } catch {} }); // أكشن مرة واحدة عند أول صباع
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        b.addEventListener(t, e => { hornPointers.delete(e.pointerId ?? 0); suppressClickUntil = Date.now() + 700;
+        b.addEventListener(t, e => { if (!hornPointers.delete(e.pointerId ?? 0)) return; suppressClickUntil = Date.now() + 700; // رفع غريب لا يكتم نقر الكيبورد
           if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }); // سكوت لما آخر صباع يترفع بس
       // شبكة أمان: رفع الصباع بره الزر وفشل الالتقاط لا يعلّق الكلاكس لحد السقف
       const releaseAll = () => { if (hornPointers.size) { hornPointers.clear(); suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} } };
@@ -227,14 +227,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted, audio?.volume,
-      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
+      phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);
     btn.innerHTML = `${batteryDead(phone) ? '🪫 اشحن الموبايل' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
     btn.setAttribute?.('aria-expanded', String(!!phone.open));
     btn.setAttribute?.('aria-label', phone.open ? 'اقفل موبايل الأسطى' : 'افتح موبايل الأسطى');
-    panel.hidden = !phone.open;
+    panel.hidden = !phone.open || batteryDead(phone); // لوحة على موبايل ميت لا تعرض محفظة
     const pct = batteryPercent(phone.battery);
     batt.textContent = `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`;
     batt.className = `tp-batt${pct <= 20 ? ' low' : ''}`;

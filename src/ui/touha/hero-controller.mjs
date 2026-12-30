@@ -22,7 +22,7 @@ export function createHeroController(opts = {}) {
   let gearLeft = 0;         // مسكة فتيس مؤقتة أثناء النقلة ثم دركسيون
   let destroyed = false;
 
-  const gripNow = () => mode === 'drive' ? (gearLeft > 0 && !phoneOpen ? 'gear' : 'steering')
+  const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : gearLeft > 0 ? 'gear' : 'steering') // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
     : (phoneOpen ? 'phone' : carry);
   const apply = () => { // نقطة واحدة للحقيقة: حركة وأصابع ولمس يتفقوا دايمًا
     const g = gripNow();
@@ -58,6 +58,7 @@ export function createHeroController(opts = {}) {
     gearShift(seconds = 0.7) { // إيد على الفتيس أثناء النقلة ثم ترجع للدركسيون وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode !== 'drive') return { ok: false, reason: 'not_driving' };
+      if (phoneOpen) return { ok: false, reason: 'phone_open' }; // إيد على الموبايل: لا نقلة تظهر متأخرة بعد قفله
       gearLeft = Number.isFinite(seconds) ? Math.min(2, Math.max(0.1, seconds)) : 0.7;
       return { ok: true, grip: apply() };
     },
@@ -82,11 +83,15 @@ export function createHeroController(opts = {}) {
     },
     step(dt, frame = {}) {
       const f = (frame && typeof frame === 'object') ? frame : {};
+      if (destroyed) return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
+        grip: gripNow(), mode, pose: animator.pose(), hands: null }; // تدمير نهائي: لا apply يعيد تعطيل اللمس
+      if (!hostEnabled) return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
+        grip: gripNow(), mode, pose: animator.pose(), hands: null }; // قائمة/إيقاف المضيف تجمّد الحركة والمسكة، لا اللمس بس
       if (f.phone) this.syncPhone(f.phone);
-      if (gearLeft > 0) { gearLeft -= Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
+      if (gearLeft > 0) { gearLeft -= Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
         if (gearLeft <= 0) { gearLeft = 0; apply(); } } // رجوع اليد للدركسيون بعد النقلة
       const pose = animator.update(dt);
-      if (destroyed || mode === 'drive') // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
+      if (mode === 'drive') // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
         return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false,
                  grip: gripNow(), mode, pose: pose.pose,
                  hands: f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null };
@@ -95,13 +100,16 @@ export function createHeroController(opts = {}) {
         ? safe(() => touch.heroInput(f.cameraYaw ?? 0)) ?? f.keyboard
         : f.keyboard;
       const r = stepHero(hero, input ?? { x: 0, z: 0 }, dt, f.colliders ?? [], f.dynamicColliders ?? []);
-      if (r.stepped) safe(() => audio?.step?.(r.speed)); // خطوة مسموعة مع الرجلين
+      for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)
+        safe(() => audio?.step?.(r.speed)); // خطوات الفريم البطيء مسموعة بسقف 3: لا صمت ولا انفجار أصوات
       return { ...r, mode, pose: pose.pose, hands: null };
     },
     destroy() { // اللمس يرجع لمضيفه مفعّلًا: لا تحكم ميت بعد التدمير
       if (destroyed) return;
       destroyed = true;
       phoneOpen = false;
+      gearLeft = 0;
+      hero.vx = 0; hero.vz = 0; hero.moving = false; // لا سرعة شبحية في حالة البطل بعد التدمير
       setGrip(hero, mode === 'drive' ? 'steering' : carry);
       animator.setGrip(hero.grip);
       if (touch) safe(() => touch.setEnabled?.(true));

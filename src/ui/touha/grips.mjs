@@ -90,7 +90,7 @@ export function createGripAnimator(initial = 'none') {
       return { ok: true, grip: name };
     },
     update(dt) {
-      const step = Number.isFinite(dt) ? Math.min(0.1, Math.max(0, dt)) : 0; // قفزة تبويب لا تكمل الانتقال فجأة
+      const step = Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0; // فريم بطيء يكمل انتقاله الحقيقي، وقفزة تبويب أطول تتقص عند نص ثانية
       elapsed += step;
       return { pose: current(), grip: toName, done: elapsed >= duration };
     },

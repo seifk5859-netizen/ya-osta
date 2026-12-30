@@ -741,7 +741,7 @@ c19.syncPhone({ open: true, dead: true });
 ok(c19.phoneOpen === false && c19.grip === 'bag' && t19.enabled === true, 'battery death: grip back to bag, touch restored');
 ok(!c19.setMode('drive').ok && c19.mode === 'foot', 'hands full: cannot drive holding bag');
 c19.setCarry('none'); c19.setMode('drive'); c19.phoneToggled(true);
-ok(c19.grip === 'steering' && t19.enabled === false, 'phone in car: steering grip kept, touch disabled');
+ok(c19.grip === 'phone' && t19.enabled === false, 'phone in car: phone grip, touch disabled');
 const hands19 = c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands;
 ok(hands19 && hands19.left.x < 0 && hands19.right.x > 0, 'driving step returns 9-and-3 hands');
 c19.phoneToggled(false);
@@ -772,3 +772,36 @@ const { steeringHands: sh19 } = await import('../src/ui/touha/grips.mjs');
 ok(sh19({ x: 0, y: 0 }, 100 * Math.PI / 180).needsRegrip === true, 'regrip flagged when hands cross');
 ok(Number.isFinite(sh19({ x: 1e308, y: 0 }, 1e308).left.x), 'steering hands finite on corrupt input');
 console.log(`touha ui tests round19b: ${n}/${n} passed`);
+
+// جولة 20: substep — فريم بطيء يساوي تقسيمه، لا slow-motion
+const h20a = createHeroState(), h20b = createHeroState();
+for (let i = 0; i < 60; i++) stepHero(h20a, { x: 1, z: 0 }, 1 / 60);
+for (let i = 0; i < 6; i++) stepHero(h20b, { x: 1, z: 0 }, 1 / 6);
+ok(Math.abs(h20a.x - h20b.x) < 0.05, 'slow frames equal split frames, no slow-motion');
+const h20c = createHeroState(); const wall20 = [{ minX: 1, maxX: 2, minZ: -5, maxZ: 5 }];
+const r20 = stepHero(h20c, { x: 1, z: 0, run: true }, 0.5, wall20);
+ok(h20c.x < 1 && r20.hit, 'substepped run cannot tunnel through wall');
+const h20d = createHeroState(); stepHero(h20d, { x: 1, z: 0 }, 60);
+ok(h20d.x < 1, 'tab jump capped at 0.5s of movement');
+const g20 = createGripAnimator('none'); g20.setGrip('bag');
+ok(g20.update(0.3).done === true, 'grip transition completes in real time on slow frame');
+const c20 = createHeroController({}); c20.gearShift(0.2); c20.step(0.3, {});
+ok(c20.grip === 'steering', 'gear grip ends in real time on slow frame');
+console.log(`touha ui tests round20: ${n}/${n} passed`);
+
+// جولة 20ب: عيوب مراجعة مثبتة اتقفلت
+const h20e = createHeroState(); h20e.x = 1.5; h20e.vx = 4.2;
+stepHero(h20e, { x: 1, z: 0, run: true }, 0.1, [{ minX: 2, maxX: 4, minZ: -5, maxZ: 5 }]);
+ok(h20e.x > 1.6, 'dt=0.1 substepped: no invisible wall gap');
+const c20b = createHeroController({}); c20b.setMode('foot'); c20b.setHostEnabled(false);
+c20b.step(1 / 60, { keyboard: { x: 0, z: 1 } });
+ok(c20b.hero.z === 0, 'host pause freezes hero movement');
+const t20 = { enabled: true, setEnabled(v) { this.enabled = v; }, setMode() {} };
+const c20c = createHeroController({ touch: t20 }); c20c.gearShift(0.1); c20c.destroy(); c20c.step(0.1, {});
+ok(t20.enabled === true, 'destroy is final: step does not re-disable touch');
+const c20d = createHeroController({});
+ok(c20d.phoneToggled(true).grip === 'phone' && !c20d.gearShift().ok, 'phone grip while driving, gear shift rejected');
+const h20f = createHeroState(); h20f.x = -0.349; h20f.z = 5;
+stepHero(h20f, { x: 0, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
+ok(Math.hypot(h20f.vx, h20f.vz) < 0.2, 'edge escape generates no full-speed lurch');
+console.log(`touha ui tests round20b: ${n}/${n} passed`);
