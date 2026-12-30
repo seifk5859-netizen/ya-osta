@@ -1597,8 +1597,8 @@ ok(navFromWorld({ fromX: NaN, fromZ: 0, heading: 0, toX: 1, toZ: 1 }) === null, 
   let audioSeen40 = null; const origSync40 = slice40.touha.syncAudio;
   slice40.touha.syncAudio = a => { audioSeen40 = a; return origSync40(a); };
   slice40.frame({ speedMs: 17 });
-  ok(audioSeen40 && audioSeen40.hornHeld === true && Math.abs(audioSeen40.rpm - 0.5) < 1e-9 && audioSeen40.engineOn === true,
-     'r40 frame speedMs derives rpm and hornHeld from touch');
+  ok(audioSeen40 && audioSeen40.hornHeld === true && audioSeen40.gear === 3 && audioSeen40.rpm > 0.55 && audioSeen40.rpm < 0.66 && audioSeen40.engineOn === true,
+     'r40/r49 frame speedMs derives gear-band rpm and hornHeld from touch');
   slice40.frame({ speedMs: 0, hornHeld: false, engineOn: false });
   ok(audioSeen40.hornHeld === false && audioSeen40.engineOn === false, 'r40 explicit audio values win');
   hornBtn40.listeners.pointerup[0]({ pointerId: 7, button: 0 });
@@ -2021,3 +2021,95 @@ console.log(`touha ui tests round47: ${n}/${n} passed`);
   ae48b.close(); delete globalThis.AudioContext;
 }
 console.log(`touha ui tests round48: ${n}/${n} passed`);
+
+// جولة 49: بوز يوقف المجدول ويرجع الأجواء + غيارات/حمل/كابينة من frame
+{
+  let t49 = 300; const nodes49 = [];
+  class P49 { constructor(){this.value=0;} setValueAtTime(v){this.value=v;} setTargetAtTime(v){this.value=v;} exponentialRampToValueAtTime(v){this.value=v;} }
+  class N49 { constructor(kind){this.kind=kind;this.gain=new P49();this.frequency=new P49();this.Q=new P49();this.pan=new P49();this.playbackRate=new P49();this.type='';this.stopCalls=0;nodes49.push(this);}
+    connect(){} disconnect(){} start(){} stop(){this.stopCalls++;} }
+  globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};this.sampleRate=8000;}
+    get currentTime(){return t49;}
+    createGain(){return new N49('gain');} createOscillator(){return new N49('osc');}
+    createBiquadFilter(){return new N49('filter');} createStereoPanner(){return new N49('pan');}
+    createDynamicsCompressor(){const c=new N49('comp');c.threshold=new P49();c.ratio=new P49();return c;}
+    createBuffer(ch,len){return{getChannelData:()=>new Float32Array(len)};}
+    createBufferSource(){return new N49('src');}
+    resume(){return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} addEventListener(){} };
+  const ae49 = createAudioEngine({ maxVoices: 12 }); ae49.unlock();
+  ok(ae49.sfx('starter') && ae49.transientVoices === 3 && ae49.activeVoices === 3, 'r49 starter transients registered');
+  const stopped49 = ae49.stopTransients();
+  ok(stopped49 === 3 && ae49.transientVoices === 0 && ae49.activeVoices === 0, 'r49 stopTransients stops scheduled sounds and frees voices');
+  for (const nd of nodes49) nd.onended?.();
+  ok(ae49.activeVoices === 0, 'r49 late onended after stop does not double-free voices');
+  t49 += 1; ok(ae49.setAmbience(0.6) && ae49.ambienceOn, 'r49 ambience starts');
+  const ambGain49 = nodes49.filter(x => x.kind === 'gain')[1].gain.value; // باص الخارجي
+  const ambFilter49 = nodes49.filter(x => x.kind === 'filter')[0].frequency.value;
+  ok(ae49.setCabin(1) === 1 && nodes49.filter(x => x.kind === 'gain')[1].gain.value < ambGain49
+     && nodes49.filter(x => x.kind === 'filter')[0].frequency.value < ambFilter49,
+     'r49 cabin muffles street ambience gain and filter');
+  ok(ae49.setEngine(0.5, 0.8, { gear: -1 }) && ae49.engineOn, 'r49 reverse gear engine');
+  ae49.setCabin(0); ae49.setEngine(0.5, 0.8, { gear: -1 });
+  const revNoise49 = nodes49.filter(x => x.kind === 'filter').at(-1).frequency.value;
+  ae49.setEngine(0.5, 0.8, { gear: 0 });
+  ok(nodes49.filter(x => x.kind === 'filter').at(-1).frequency.value < revNoise49, 'r49 reverse gear whine above neutral exhaust');
+  const { setVolume: setVol49, setAmbience: setAmb49 } = ae49; // تفكيك الدوال لا يرمي this
+  setVol49(0); ok(!ae49.ambienceOn, 'r49 volume zero stops ambience');
+  setVol49(0.8); ok(ae49.ambienceOn, 'r49 volume restore revives desired ambience');
+  ok(setAmb49(0) === true && !ae49.ambienceOn, 'r49 destructured setAmbience stops without this crash');
+  ae49.setEngine(0.3, 0.5); t49 += 2;
+  ok(ae49.sfx('starter') === false, 'r49 starter blocked while engine running');
+  ae49.close(); delete globalThis.AudioContext;
+
+  const calls49 = [];
+  const stub49 = { volume: 0.8, muted: false, unlock: () => true,
+    stopEngine: () => calls49.push('stopEngine'), setHorn: v => calls49.push('horn:' + v),
+    stopAmbience: () => calls49.push('stopAmbience'), stopTransients: () => calls49.push('stopTransients'),
+    setAmbience: v => { calls49.push('amb:' + v); return true; },
+    setCabin: v => { calls49.push('cabin:' + v); return v; },
+    setEngine: (rpm, load, o) => { calls49.push(`engine:${rpm}:${load}:${o?.gear}`); return true; },
+    sfx: name => { calls49.push('sfx:' + name); return true; },
+    setMuted() {}, setVolume() {}, close() {} };
+  const ui49 = attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: false, audio: stub49 });
+  ok(ui49.ok && ui49.setAmbience(0.6) === true, 'r49 wire ambience set');
+  ui49.setPaused(true);
+  ok(calls49.includes('stopAmbience') && calls49.includes('stopTransients'), 'r49 pause stops ambience and scheduled transients');
+  ui49.syncAudio({ ambience: 0.8, rpm: 0.5 });
+  ui49.setPaused(false);
+  ok(calls49.at(-1) === 'amb:0.8', 'r49 unpause restores latest ambience level');
+  ui49.syncAudio({ rpm: 0.4, load: 0.5, gear: 2, cabin: 1 });
+  ui49.syncAudio({ rpm: 0.3, load: 0.5, gear: 3, cabin: 1 });
+  ui49.syncAudio({ rpm: 0.31, load: 0.5, gear: 3, cabin: 1 });
+  ok(calls49.filter(x => x === 'sfx:gear').length === 1 && calls49.includes('cabin:1'),
+     'r49 gear change sfx once, cabin forwarded');
+  ui49.phone.activeJob = { stage: 'pickup', fare: 80 };
+  ui49.setJobStage('dropoff'); ui49.setJobStage('dropoff'); ui49.setJobStage('done');
+  ok(calls49.filter(x => x === 'sfx:passengerIn').length === 1 && calls49.filter(x => x === 'sfx:fare').length === 1,
+     'r49 job dropoff/done sound once on transition');
+  ok(ui49.event('fuelDone') === true && ui49.event('nope') === false, 'r49 explicit fuel event, unknown false');
+  ui49.destroy();
+  ok(calls49.filter(x => x === 'stopTransients').length >= 2, 'r49 destroy stops scheduled transients');
+
+  const { mountTouhaSlice: m49 } = await import('../src/ui/touha/mount.mjs');
+  const s49 = m49({ game: { money: 240, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: false });
+  let seen49 = null; const orig49 = s49.touha.syncAudio;
+  s49.touha.syncAudio = a => { seen49 = a; return orig49(a); };
+  s49.frame({ speedMs: 3, throttle: 1 }); // أول غيار
+  const low49 = { ...seen49 };
+  s49.frame({ speedMs: 9, throttle: 1 }); // آخر الأول قبل النقلة
+  ok(low49.gear === 1 && seen49.gear === 1 && seen49.rpm > low49.rpm + 0.25 && low49.cabin === 0.72 && low49.ambience === 0.3,
+     'r49 frame speed derives gear band rpm cabin ambience');
+  s49.frame({ speedMs: 9.4, throttle: 1 }); // نقلة للثاني: RPM يهبط
+  ok(seen49.gear === 2 && seen49.rpm < 0.7, 'r49 upshift drops rpm band');
+  for (let i = 0; i < 60; i++) s49.frame({ rpm: 4100, gear: 4, throttle: 0.7, cabin: 0.5, ambience: 0.1 });
+  ok(Math.abs(seen49.rpm - (4100 - 900) / 4100) < 1e-9 && seen49.gear === 4 && Math.abs(seen49.load - 0.7) < 0.01 && seen49.cabin === 0.5,
+     'r49 explicit actual rpm gear throttle cabin win');
+  s49.frame({ speedMs: 0, throttle: 1 });
+  ok(seen49.rpm > 0.7, 'r49 stationary throttle revs');
+  for (let i = 0; i < 60; i++) s49.frame({ speedMs: 10, throttle: 0 });
+  ok(seen49.load < 0.1, 'r49 lift-off load closes');
+  s49.frame({ speedMs: 30, throttle: 1 });
+  ok(seen49.gearSound === false, 'r49 teleport resyncs gear silently');
+  s49.destroy();
+}
+console.log(`touha ui tests round49: ${n}/${n} passed`);

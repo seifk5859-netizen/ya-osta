@@ -1,7 +1,7 @@
 // محول توصيل آمن لشريحة توحة — سطر واحد عند مختار في التكامل، بلا لمس منطق اللعبة:
 //   import { attachTouhaUi } from './src/ui/touha/wire.mjs';
 //   const touha = attachTouhaUi({ game, toast, persist, refreshHUD, onToggle, onAction, onOffer, hostSlot });
-  //   // hostSlot(el,app): محتوى المضيف (جيران/سكن) جوه لوحة الموبايل؛ syncAudio({rpm,load,hornHeld}) كل فريم للموتور/الكلاكس المستمر، وصوت index القديم يتشال عند الدمج
+  //   // hostSlot(el,app): محتوى المضيف (جيران/سكن) جوه لوحة الموبايل؛ syncAudio({rpm,load,gear,cabin,hornHeld,ambience}) كل فريم للموتور/الكلاكس المستمر، وصوت index القديم يتشال عند الدمج
   //   // onToggle(open): عطّل قيادة اللمس/الكيبورد والموبايل مفتوح؛ onOffer(r): نفّذ القبول/الانتهاء مرة واحدة بـr.offer.kind+':'+r.offer.id (id لكل نظام لوحده)
   //   // hideLegacy=true افتراضيًا بيخفي موبايل index القديم (جيران/سكن/طاقة): انقل محتواه أو مرّر hideLegacy=false بقرار
 //   // في الحلقة كل فريم: touha.sync() بلا وسيط (زمن داخلي حقيقي) أو touha.sync(rawDt) قبل أي قصّ (التحديث الداخلي مخنوق ≤6/ثانية،
@@ -16,11 +16,11 @@ const num = (v, d = 0) => Number.isFinite(v) ? v : (typeof v === 'string' && v.t
 const safe = fn => { try { fn?.(); } catch {} };
 const deadApi = reason => ({ ok: false, reason, phone: null, audio: null, hud: null, sync: () => false,
   notify: () => ({ ok: false, reason }), offer: () => ({ ok: false, reason }),
-  charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setSettings: () => false, settings: null, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
+  charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setSettings: () => false, settings: null, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
 
 export function attachTouhaUi(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
-          refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true, touchButtons = null, hostSlot = null, storage = undefined, onSettings = null, settings: initialSettings = null, phoneKey = null } =
+          refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true, touchButtons = null, hostSlot = null, storage = undefined, onSettings = null, settings: initialSettings = null, phoneKey = null, jobSounds = true } =
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
   try { for (const k of ['money','familyNeed','familyPaid','battery','volume','muted','phoneDead']) if (k in game) game[k] = game[k];
@@ -128,6 +128,7 @@ export function attachTouhaUi(opts = {}) {
     if (lostNext) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lostNext }));
     saveLocal(); safe(persist); };
   let acc = 0, destroyed = false, resetting = false, wasOpen = false, lowWarned = false, lastSyncAt = null, paused = false;
+  let lastAmbience = 0, lastGear = null, lastCabin = 0; // بوز يطفي الأجواء ويرجعها، ونقلة غيار تصوّت مرة واحدة
   const gesture = () => { safe(() => snd.unlock?.()); }; // المستمع يفضل: سياق اتقطع بمكالمة يرجع بأول إيماءة، لا صوت ميت للأبد
   doc.addEventListener?.('pointerdown', gesture); doc.addEventListener?.('keydown', gesture); // أول إيماءة في أي حتة تفتح الصوت، لا زر الموبايل بس
   const announceTick = tick => { if (tick.promoted && phone.offer) { hud?.guardPromoted?.(phone.offer.kind + ':' + phone.offer.id); safe(() => snd.notify?.()); } // ترقية بانتهاء طبيعي محمية من دوسة كانت رايحة للسابق
@@ -159,7 +160,7 @@ export function attachTouhaUi(opts = {}) {
   const api = {
     ok: true, phone, audio: snd, hud,
     // مزامنة رخيصة: المضيف ينادي كل فريم، والتنفيذ الفعلي ≤6 مرات/ثانية.
-    setPaused(v) { if (destroyed) return false; if (!!v === paused) return paused; paused = !!v; lastSyncAt = null; acc = 0; hud?.setPaused?.(paused); if (paused) { try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} } return paused; }, // frame({paused}) كل فريم: إعادة التطبيق كانت تصفّر المتراكم فتتجمد العروض والبطارية للأبد؛ بانر/شريط مخفيان في البوز
+    setPaused(v) { if (destroyed) return false; if (!!v === paused) return paused; paused = !!v; lastSyncAt = null; acc = 0; hud?.setPaused?.(paused); if (paused) { try { snd.stopEngine?.(); snd.setHorn?.(false); snd.stopAmbience?.(); snd.stopTransients?.(); } catch {} } else if (lastAmbience > 0.01) { try { snd.setAmbience?.(lastAmbience); } catch {} } return paused; }, // بوز: لا أجواء ولا صوت مجدول ورا القائمة، وفكه يرجع مستوى الشارع // frame({paused}) كل فريم: إعادة التطبيق كانت تصفّر المتراكم فتتجمد العروض والبطارية للأبد؛ بانر/شريط مخفيان في البوز
     sync(dt) {
       if (destroyed || paused) return false;
       if (dt === undefined) { const now = (globalThis.performance?.now?.() ?? Date.now()) / 1000; dt = lastSyncAt === null ? 0 : Math.max(0, now - lastSyncAt); lastSyncAt = now; } // بلا وسيط: زمن حقيقي داخلي، فقصّ dt المضيف (.05) لا يطوّل مهلة العروض
@@ -210,7 +211,7 @@ export function attachTouhaUi(opts = {}) {
       const t = target === Infinity ? 1 : clamp01(target); if (!(t > phone.battery)) return phone.battery; // chargeTo(Infinity) شحن كامل زي charge(Infinity)
       return api.charge((t - phone.battery) / 0.002); // مفكوك من الكائن لا يرمي
     },
-    setJobStage(stage) { if (destroyed) return { ok: false, reason: 'destroyed' }; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) { phone.nav = null; hud.resetConfirms?.(); } if (r.ok) hud.notifyChanged(); return r; }, // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
+    setJobStage(stage) { if (destroyed) return { ok: false, reason: 'destroyed' }; const prevStage = phone.activeJob?.stage ?? 'pickup'; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) { phone.nav = null; hud.resetConfirms?.(); } if (r.ok && jobSounds !== false && !paused && prevStage !== stage) { if (stage === 'dropoff') safe(() => snd.sfx?.('passengerIn')); else if (stage === 'done') safe(() => snd.sfx?.('fare')); } if (r.ok) hud.notifyChanged(); return r; }, // ركوب/قبض يصوّتان من النداء القائم، مرة عند التحول بس // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
     reset(opts = {}) { // لعبة جديدة عند المضيف: لا بطارية ميتة/كتم موروث من جلسة سابقة على نفس المتصفح
       if (destroyed) return { ok: false, reason: 'destroyed' };
       const o = (opts && typeof opts === 'object') ? opts : {};
@@ -220,7 +221,7 @@ export function attachTouhaUi(opts = {}) {
       phone.dead = phone.battery <= 0.05; phone.open = false; // سطر لوحده: تعليق كان بيبلع القفل واللاتش
       phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.unread = { messages: 0, delivery: 0, family: 0 }; phone.inbox = {}; phone.history = { messages: [], delivery: [], family: [] }; phone.ledger = []; phone.nav = null; phone.job = { kind: 'taxi', text: 'مفيش شغلانة دلوقتي', fare: 0 }; phone.familySentToday = 0; lastMoney = game.money; pendingLedger = [];
       if (o.volume !== undefined) { try { snd.setVolume?.(o.volume); } catch {} game.volume = snd.volume; }
-      try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} // موتور/كلاكس اللعبة القديمة لا يرجعوا مع فك كتم الريسيت
+      try { snd.stopEngine?.(); snd.setHorn?.(false); snd.setAmbience?.(0); snd.stopTransients?.(); snd.setCabin?.(0); } catch {} lastAmbience = 0; lastGear = null; lastCabin = 0; // موتور/كلاكس/أجواء/أصوات مجدولة اللعبة القديمة لا تعيش في الجديدة
       try { snd.setMuted?.(o.muted === true || o.muted === 'true'); } catch {} game.muted = !!snd.muted; // لعبة جديدة بلا كتم موروث إلا لو المضيف طلبه صراحة؛ reset('false') لا يكتم
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; lowWarned = false; deathPending = false;
       paused = false; acc = 0; lastSyncAt = null; hud?.setPaused?.(false); // reset لعبة جديدة لا يورث بوزًا: mount يصفّر paused عنده فالشريحة كلها تتفق
@@ -283,14 +284,23 @@ export function attachTouhaUi(opts = {}) {
       saveLocal(true, true, [{ settings: Object.keys(partial) }]); announceDeath(); const cleanPartial = {}; // تبنّي حفظ قاتل يُعلن فورًا
       for (const k of Object.keys(partial)) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => onSettings?.(cleanPartial, { ...playerSettings })); return { ...playerSettings }; },
     sfx(name){ return destroyed || paused ? false : !!snd.sfx?.(name); }, // صوت ورا قائمة الإيقاف ضد تصميم البوز // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key
-    setAmbience(level){ return destroyed ? false : !!snd.setAmbience?.(paused ? 0 : level); }, // أجواء شارع: مستوى زحمة 0..1، والبوز يطفيها
+    setAmbience(level){ if (destroyed) return false; lastAmbience = clamp01(level); return paused ? true : !!snd.setAmbience?.(lastAmbience); }, // أجواء شارع 0..1: البوز يطفيها ويحفظ مستواها للرجوع
     trafficHorn(o){ return destroyed || paused ? false : !!snd.trafficHorn?.(o); }, // كلاكس مرور بعيد {dist,pan}
+    setCabin(v){ if (destroyed) return false; lastCabin = v === true ? 1 : v === false ? 0 : clamp01(v); try { return snd.setCabin?.(lastCabin) ?? lastCabin; } catch { return false; } }, // 1 جوه العربية، 0 على الرجلين
+    stopTransients(){ return destroyed ? false : (snd.stopTransients?.() ?? false); },
+    event(name){ return destroyed || paused || !['passengerIn','fare','fuelStart','fuelDone'].includes(name) ? false : !!snd.sfx?.(name); }, // أحداث بلا نداء قائم: تموين/قبض صريح عند المضيف
     syncAudio(a = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
-      if (destroyed || paused || !a || typeof a !== 'object') return false; // بوز: لا إحياء موتور من نداء فريم
+      if (destroyed || !a || typeof a !== 'object') return false;
+      if (Number.isFinite(a.ambience)) lastAmbience = clamp01(a.ambience); // حتى في البوز: فكه يرجع آخر مستوى شارع
+      if (paused) return false; // بوز: لا إحياء موتور من نداء فريم
       let ok = false;
-      try { if (a.engineOn === false) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(a.rpm)) ok = !!snd.setEngine?.(a.rpm, a.load); } catch {} // engineOn:false يسكّت الموتور فورًا لا زنّة سلانسيه على الرجلين
+      const gearRaw = Number(a.gear); const gear = Number.isFinite(gearRaw) ? Math.min(5, Math.max(-1, Math.trunc(gearRaw))) : null;
+      if (a.cabin !== undefined) { lastCabin = a.cabin === true ? 1 : a.cabin === false ? 0 : clamp01(a.cabin); try { snd.setCabin?.(lastCabin); } catch {} }
+      try { if (a.engineOn === false) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(a.rpm)) ok = !!snd.setEngine?.(a.rpm, a.load, { gear }); } catch {} // engineOn:false يسكّت الموتور فورًا لا زنّة سلانسيه على الرجلين
+      if (gear !== null && lastGear !== null && gear !== lastGear && a.engineOn !== false && a.gearSound !== false) safe(() => snd.sfx?.('gear')); // نقلة حقيقية تصوّت مرة، أول قراءة لا
+      if (gear !== null) lastGear = gear;
       try { if (typeof a.hornHeld === 'boolean') ok = !!snd.setHorn?.(a.hornHeld) || ok; } catch {}
-      try { if (Number.isFinite(a.ambience)) ok = !!snd.setAmbience?.(a.ambience) || ok; } catch {} // أجواء من نفس نداء الفريم
+      try { if (Number.isFinite(a.ambience)) ok = !!snd.setAmbience?.(lastAmbience) || ok; } catch {} // أجواء من نفس نداء الفريم
       if (Number.isFinite(a.stamina)) hud.setStamina?.(a.stamina); // شريط تعب يتحرك من نفس نداء الفريم
       return ok;
     },
@@ -304,7 +314,7 @@ export function attachTouhaUi(opts = {}) {
       if (phone.activeJob) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.activeJob })); // طلب شغال لا يبتلع بصمت زي reset
       phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.nav = null;
       hud.destroy();
-      try { snd.stopEngine?.(); snd.setHorn?.(false); snd.stopAmbience?.(); } catch {} // صوت خارجي: موتور/كلاكس/أجواء ما يزنّوش بعد التدمير، والسياق يفضل لصاحبه
+      try { snd.stopEngine?.(); snd.setHorn?.(false); snd.setAmbience?.(0); snd.stopTransients?.(); } catch {} // صوت خارجي: موتور/كلاكس/أجواء ما يزنّوش بعد التدمير، والسياق يفضل لصاحبه
       if (ownAudio) snd.close?.();
       legacy.forEach((el, i) => { if (el.style && el.style.display === 'none') el.style.display = legacyDisplay[i]; });
     },
