@@ -27,7 +27,7 @@ export function appBadge(phone, app) {
 
 const CSS = `
 #touha-phone,#touha-phone *{box-sizing:border-box}
-#touha-phone{position:fixed;z-index:8;top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(340px,94vw);max-height:calc(100dvh - 84px);overflow:auto;direction:rtl;
+#touha-phone{position:fixed;z-index:10;top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(340px,94vw);max-height:calc(100dvh - 84px);overflow:auto;direction:rtl;
  background:#10151ae8;border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
  font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-phone[hidden]{display:none}
@@ -44,7 +44,7 @@ const CSS = `
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
-#touha-stamina{position:fixed;z-index:8;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(220px,60vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
+#touha-stamina{position:fixed;z-index:8;bottom:calc(128px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
 #touha-phone .tp-offer{display:flex;gap:8px;margin-top:8px}
 #touha-phone .tp-offer[hidden]{display:none}
@@ -59,7 +59,7 @@ const CSS = `
 #touha-touch[hidden]{display:none}
 #touha-touch button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:26px;cursor:pointer;font-family:inherit;touch-action:manipulation}
 #touha-touch button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
-#touha-offer{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,94vw);direction:rtl;
+#touha-offer{position:fixed;z-index:11;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,94vw);direction:rtl;
  background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-offer[hidden]{display:none}
 #touha-offer .to-text{font-size:16px;font-weight:700;line-height:1.7}
@@ -68,6 +68,7 @@ const CSS = `
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
 @media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
+@media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}#touha-phone .tp-apps button{min-height:40px}}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
@@ -229,6 +230,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted, audio?.volume,
       phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
+    if (!force && lastKey && msg.textContent) msg.textContent = ''; // حالة اتغيرت بالمزامنة: رسالة قديمة بأرقام غلط تتمسح
     lastKey = key;
     const unread = unreadTotal(phone);
     btn.innerHTML = `${batteryDead(phone) ? '🪫 اشحن الموبايل' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة

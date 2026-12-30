@@ -12,19 +12,23 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;
  font-size:24px;cursor:pointer;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #touha-drive button.td-small{width:56px;height:56px;font-size:20px}
-#touha-drive button.td-on{background:#ffb300;color:#1a1200}
+#touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
+#touha-drive button[data-action=gas]{background:#1b5e20cc}#touha-drive button[data-action=brake]{background:#7f1d1dcc}
+#touha-drive button small{display:block;font-size:10px;line-height:1}
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
-@media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}
-@media (max-height:420px){#touha-drive .td-cluster{gap:6px}#touha-drive .td-row{gap:6px}
+@media (max-width:640px){#touha-drive{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
+ #touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}
+@media (max-height:420px){#touha-drive{bottom:calc(12px + env(safe-area-inset-bottom,0px));padding-left:calc(110px + env(safe-area-inset-left,0px));padding-right:calc(110px + env(safe-area-inset-right,0px))}
+ #touha-drive .td-cluster{gap:6px}#touha-drive .td-row{gap:6px}
  #touha-drive button{width:48px;height:48px}#touha-drive button.td-small{width:48px;height:48px}}
-@media (max-width:400px){#touha-drive{padding-left:8px;padding-right:8px}
+@media (max-width:400px){#touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
  #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
  #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:48px;height:48px}}`;
 
 const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];
 export function createTouchInput() {
-  return { held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
+  return { active: new Set(), held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
            edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), lastSteer: 0, fired: [] };
 }
 // أحداث: down/up/cancel/lostcapture/leave على زر، أو blur/hidden/reset عامة.
@@ -34,22 +38,37 @@ export function reduceTouchEvent(state, ev = {}) {
   for (const k of HOLD) if (!(state.held[k] instanceof Set)) state.held[k] = new Set(); // حالة JSON مسترجعة: Sets ميتة تُبنى
   for (const k of EDGE) if (!(state.edge[k] instanceof Set)) state.edge[k] = new Set();
   if (!Array.isArray(state.fired)) state.fired = [];
+  if (!(state.active instanceof Set)) state.active = new Set([...Object.values(state.held), ...Object.values(state.edge)].flatMap(x => [...x]));
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
     for (const s of Object.values(state.edge)) s.clear();
-    state.lastSteer = 0; state.fired = []; return state;
+    state.lastSteer = 0; state.fired = []; state.active.clear(); return state;
   }
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
+  if (type === 'slide') { // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
+    if (!state.active.has(pointerId)) return state;
+    if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
+      if (Object.hasOwn(state.edge, control)) return state; // فوق كلاكس/كاميرا: الدواسة تفضل
+      for (const x of Object.values(state.held)) x.delete(pointerId);
+      state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
+      return state;
+    }
+    for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId);
+    state.held[control].add(pointerId);
+    state.lastSteer = state.held.left.size && state.held.right.size ? (control === 'left' ? -1 : control === 'right' ? 1 : state.lastSteer)
+      : state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
+    return state;
+  }
   const bucket = Object.hasOwn(state.held, control) ? state.held[control]
     : Object.hasOwn(state.edge, control) ? state.edge[control] : null; // 'toString' لا يرمي
   if (!bucket) return state;
   if (type === 'down') {
     if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
-    bucket.add(pointerId);
+    bucket.add(pointerId); state.active.add(pointerId);
     if (control === 'left') state.lastSteer = -1;
     if (control === 'right') state.lastSteer = 1;
   } else if (['up', 'cancel', 'lostcapture'].includes(type)) {
-    for (const s of [...Object.values(state.held), ...Object.values(state.edge)]) s.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
+    for (const s of [...Object.values(state.held), ...Object.values(state.edge)]) s.delete(pointerId); state.active.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
       : state.held.right.size ? 1 : state.held.left.size ? -1 : 0; // أي إفلات يعيد الحساب: انزلاق لزر تاني لا يعلّق توجيه
   }
@@ -78,10 +97,10 @@ export function deriveHeroInput(state, cameraYaw = 0) {
 }
 
 const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، صف] — دواسات في الركن دايمًا، بلا لفّ صفوف
-  ['camera', '🎥', 'كاميرا', 1, 0, 0],
+  ['camera', '🎥', 'كاميرا', 1, 0, 0], ['horn', '📯', 'كلاكس', 1, 0, 0],
   ['left', '◀', 'يسار', 0, 0, 1], ['right', '▶', 'يمين', 0, 0, 1],
-  ['handbrake', '🅿️', 'فرامل يد', 1, 1, 0], ['horn', '📯', 'كلاكس', 1, 1, 0], ['interact', '✋', 'تفاعل', 1, 1, 0],
-  ['brake', '▼', 'فرامل ورجوع', 0, 1, 1], ['run', '🏃', 'جري', 1, 1, 1], ['gas', '▲', 'بنزين', 0, 1, 1],
+  ['handbrake', '🅿️', 'فرامل يد', 1, 1, 0], ['run', '🏃', 'جري', 1, 1, 0], ['interact', '✋', 'تفاعل', 1, 1, 0],
+  ['brake', '▼', 'فرامل ورجوع', 0, 1, 1], ['gas', '▲', 'بنزين', 0, 1, 1],
 ];
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
@@ -120,6 +139,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   BUTTONS.forEach(([kind, label, aria, small, cluster, row]) => {
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.action = kind;
+    const cap = doc.createElement('small'); cap.textContent = aria; b.appendChild?.(cap);
     if (small) { b.dataset.small = '1'; b.className = 'td-small'; }
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
@@ -129,6 +149,22 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       reduceTouchEvent(state, { type, pointerId: e.pointerId ?? 0, control: kind });
       emit();
     };
+    b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
+      if (destroyed || !enabled || !e.buttons) return;
+      const pid = e.pointerId ?? 0;
+      if (![...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has(pid))) return;
+      let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
+      const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
+      const current = [...HOLD, ...EDGE].find(k => (state.held[k] ?? state.edge[k]).has(pid));
+      if (target === current) return;
+      if (!target && current) { // hysteresis: فجوة 8px بين الدواستين لا تقطع
+        const r = btns[current]?.getBoundingClientRect?.();
+        if (r && e.clientX >= r.left - 14 && e.clientX <= r.right + 14 && e.clientY >= r.top - 14 && e.clientY <= r.bottom + 14) return;
+      }
+      reduceTouchEvent(state, { type: 'slide', pointerId: pid, control: target });
+      if (target && HOLD.includes(target)) { try { globalThis.navigator?.vibrate?.(10); } catch {} }
+      emit();
+    });
     b.addEventListener('pointerdown', handler('down'));
     b.addEventListener('pointerup', handler('up'));
     b.addEventListener('pointercancel', handler('cancel'));

@@ -76,7 +76,7 @@ export function createAudioEngine(opts = {}) {
     try { e.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch {}
     try { e.osc.stop(ctx.currentTime + 0.25); e.sub?.stop(ctx.currentTime + 0.25); } catch {}
     if (e.gen === generation) { active = Math.max(0, active - (e.voices ?? 2)); fading += (e.voices ?? 2); // موتور مذبذبان: يُحسب صوتين في السقف // تلاشي 0.25ث محسوب: دورات سريعة لا تكدّس فوق السقف
-      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - (e.voices ?? 2)); } };
+      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) { fading = Math.max(0, fading - (e.voices ?? 2)); if (hornWant && !hornNode && !hornCapped) setHorn(true); } } }; // سقف فضي: كلاكس ممسوك يبدأ
       e.osc.onended = () => { fin(); try { e.osc.disconnect(); e.sub?.disconnect(); e.filter.disconnect(); e.g.disconnect(); } catch {} };
       if (typeof setTimeout === 'function') setTimeout(fin, 300)?.unref?.(); }
     return true;
@@ -89,7 +89,7 @@ export function createAudioEngine(opts = {}) {
     try { h.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03); } catch {}
     try { h.a.stop(ctx.currentTime + 0.15); h.b?.stop(ctx.currentTime + 0.15); } catch {}
     if (h.gen === generation) { active = Math.max(0, active - h.voices); fading += h.voices;
-      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - h.voices); } };
+      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) { fading = Math.max(0, fading - h.voices); if (hornWant && !hornNode && !hornCapped) setHorn(true); } } };
       h.a.onended = () => { fin(); try { h.a.disconnect(); h.b?.disconnect(); h.g.disconnect(); } catch {} };
       if (typeof setTimeout === 'function') setTimeout(fin, 200)?.unref?.(); }
     return true;

@@ -88,8 +88,8 @@ export function attachTouhaUi(opts = {}) {
       safe(persist); safe(refreshHUD);
       safe(() => toast?.('بعت طلبات البيت 🏠 البيت بيدعيلك'));
     },
-  }); } catch { legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) { try { snd.close?.(); } catch {} } return deadApi('hud_failed'); } // فشل بناء HUD لا يرمي ولا يسيب القديم مخفيًا
-  if (!hud.ok) { legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) snd.close?.(); return deadApi(hud.reason ?? 'hud_failed'); }
+  }); } catch { doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) { try { snd.close?.(); } catch {} } return deadApi('hud_failed'); } // فشل بناء HUD لا يرمي ولا يسيب القديم مخفيًا
+  if (!hud.ok) { doc.removeEventListener?.('pointerdown', gesture); doc.removeEventListener?.('keydown', gesture); legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) snd.close?.(); return deadApi(hud.reason ?? 'hud_failed'); }
 
   return {
     ok: true, phone, audio: snd, hud,
@@ -100,7 +100,7 @@ export function attachTouhaUi(opts = {}) {
       if (acc < 1 / 6) return false;
       const elapsed = acc; acc = 0;
       const openPre = phone.open, deadPre = batteryDead(phone);
-      resync();
+      resync(); announceDeath(); // موت خارجي قبل الخطوة: إعلان واحد فوري، لا انتهاء طبيعي كاذب
       const extMuted = game.muted === true || game.muted === 'true' ? true : game.muted === false || game.muted === 'false' ? false : null;
       if (extMuted !== null && extMuted !== !!snd.muted) { try { snd.setMuted?.(extMuted); } catch {} } // كتم خارجي يُعتمد ولو نصي
       const extVol = num(game.volume, NaN);
@@ -133,7 +133,7 @@ export function attachTouhaUi(opts = {}) {
     },
     charge(seconds) { // شحن في العربية/البيت: فوق ٥٪ الموبايل يرجع يفتح
       if (destroyed) return 0;
-      resync(); // بطارية المضيف الحالية أولًا: شحن لا يطمس تغييرًا خارجيًا
+      resync(); announceDeath(); // موت خارجي يُعلن قبل الإحياء، لا توست فصل بعد الشحن
       if (!(seconds === Infinity || (Number.isFinite(num(seconds, NaN)) && num(seconds, NaN) > 0))) return phone.battery; // شحن صفر/NaN لا يحفظ بلا شحن
       const b = chargeBattery(phone, seconds);
       game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery;

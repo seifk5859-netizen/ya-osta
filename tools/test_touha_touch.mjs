@@ -57,7 +57,7 @@ const doc8 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const inputs8 = [];
 const tc8 = mountTouchControls({ doc: doc8, onInput: i => inputs8.push(i) });
-const gasBtn8 = doc8.body.children[0].children[1].children[1].children[2];
+const gasBtn8 = doc8.body.children[0].children[1].children[1].children[1];
 tc8.setEnabled(false); inputs8.length = 0;
 gasBtn8.l.keydown({ key: ' ', repeat: false, preventDefault(){} });
 ok(tc8.input().gas === false && inputs8.length === 0, 'keyboard cannot drive while disabled');
@@ -71,7 +71,7 @@ ok(CSS7.includes('@media (max-width:400px)'), 'narrow screens shrink touch clust
 const doc9 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, _l: {}, addEventListener(k,f){this._l[k]=f;}, removeEventListener(){} };
 const tc9 = mountTouchControls({ doc: doc9, onInput: () => {} });
-const gasBtn9 = doc9.body.children[0].children[1].children[1].children[2];
+const gasBtn9 = doc9.body.children[0].children[1].children[1].children[1];
 gasBtn9.l.keydown({ key: ' ', repeat: false, preventDefault(){} });
 ok(tc9.input().gas === true, 'keyboard space holds gas');
 gasBtn9.l.blur();
@@ -89,7 +89,7 @@ let calls9b = 0; const actions9b = [];
 const tc9b = mountTouchControls({ doc: doc9b,
   onInput: () => { calls9b++; tc9b.setEnabled(false); },
   onAction: a => actions9b.push(a) });
-const hornBtn9b = doc9b.body.children[0].children[1].children[0].children[1];
+const hornBtn9b = doc9b.body.children[0].children[0].children[0].children[1];
 hornBtn9b.l.pointerdown({ pointerId: 1, preventDefault(){} });
 ok(calls9b <= 3 && actions9b.includes('horn'), `disable inside onInput: no reentrancy storm, horn delivered (calls=${calls9b})`);
 tc9b.destroy(); tc9b.setMode('foot');
@@ -97,7 +97,7 @@ ok(tc9b.mode === 'drive', 'destroy is final: setMode after destroy ignored');
 const doc9c = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc9c = mountTouchControls({ doc: doc9c, onInput: () => {} });
-const gasBtn9c = doc9c.body.children[0].children[1].children[1].children[2];
+const gasBtn9c = doc9c.body.children[0].children[1].children[1].children[1];
 gasBtn9c.l.pointerdown({ pointerId: 2, preventDefault(){} });
 tc9c.setMode('drive');
 ok(tc9c.input().gas === true, 'redundant setMode does not cut driving');
@@ -132,7 +132,7 @@ let emits11 = 0;
 const doc11 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc11 = mountTouchControls({ doc: doc11, onInput: () => emits11++ });
-const gas11 = doc11.body.children[0].children[1].children[1].children[2];
+const gas11 = doc11.body.children[0].children[1].children[1].children[1];
 gas11.l.pointerdown({ pointerId: 7, preventDefault(){} });
 const afterDown11 = emits11;
 gas11.l.pointerup({ pointerId: 7 });
@@ -146,7 +146,7 @@ let emits12 = 0; const acts12 = [];
 const doc12 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc12 = mountTouchControls({ doc: doc12, onInput: () => emits12++, onAction: a => acts12.push(a) });
-const gas12 = doc12.body.children[0].children[1].children[1].children[2];
+const gas12 = doc12.body.children[0].children[1].children[1].children[1];
 gas12.l.pointerdown({ pointerId: 1, button: 2, preventDefault(){} });
 ok(tc12.input().gas === false, 'right click does not drive');
 gas12.l.keydown({ key: ' ', preventDefault(){} });
@@ -174,7 +174,7 @@ right13.l.pointerdown({ pointerId: 2, button: 0, preventDefault(){} });
 left13.l.pointerup({ pointerId: 1 });
 ok(tc13.input().steer === 1 && !left13.className.includes('td-on'), 'released steer button unlights');
 tc13.setMode('foot');
-const run13 = doc13.body.children[0].children[1].children[1].children[1];
+const run13 = doc13.body.children[0].children[1].children[0].children[1];
 const e13 = emits13;
 run13.l.pointerdown({ pointerId: 3, button: 0, preventDefault(){} });
 ok(tc13.heroInput(0).run === true && run13.className.includes('td-on') && emits13 > e13, 'run button lights and emits in foot mode');
@@ -206,3 +206,26 @@ reduceTouchEvent(s22b, { type: 'down', pointerId: 1, control: 'left' });
 reduceTouchEvent(s22b, { type: 'up', pointerId: 1, control: 'gas' });
 ok(deriveDriveInput(s22b).steer === 0, 'r22b release on other button clears steer');
 console.log(`touha touch tests round22b: ${n}/${n} passed`);
+
+// جولة 23: انزلاق إصبع بين الدواسات + عناقيد فوق العداد/الخريطة
+const s23 = createTouchInput();
+reduceTouchEvent(s23, { type: 'down', pointerId: 1, control: 'gas' });
+reduceTouchEvent(s23, { type: 'slide', pointerId: 1, control: 'brake' });
+ok(deriveDriveInput(s23).brake === true && deriveDriveInput(s23).gas === false, 'r23 slide gas->brake transfers pedal');
+reduceTouchEvent(s23, { type: 'slide', pointerId: 1, control: null });
+ok(deriveDriveInput(s23).brake === false, 'r23 slide into gap releases pedal');
+reduceTouchEvent(s23, { type: 'slide', pointerId: 9, control: 'gas' });
+ok(deriveDriveInput(s23).gas === false, 'r23 slide without press invents nothing');
+reduceTouchEvent(s23, { type: 'down', pointerId: 2, control: 'left' });
+reduceTouchEvent(s23, { type: 'slide', pointerId: 2, control: 'right' });
+ok(deriveDriveInput(s23).steer === 1, 'r23 slide left->right flips steer');
+reduceTouchEvent(s23, { type: 'slide', pointerId: 2, control: 'horn' });
+ok(deriveDriveInput(s23).steer === 1 && !drainActions(s23).includes('horn'), 'r23 slide onto horn keeps steer, no fire');
+ok(TOUCH_CONTROLS_CSS.includes('bottom:calc(116px'), 'r23 clusters raised above speed/minimap on small screens');
+reduceTouchEvent(s23, { type: 'down', pointerId: 3, control: 'gas' });
+reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: null });
+reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: 'brake' });
+ok(deriveDriveInput(s23).brake === true, 'r23 finger survives gap crossing');
+reduceTouchEvent(s23, { type: 'slide', pointerId: 3, control: 'interact' });
+ok(deriveDriveInput(s23).brake === true && !drainActions(s23).includes('interact'), 'r23 slide never fires edge buttons');
+console.log(`touha touch tests round23: ${n}/${n} passed`);

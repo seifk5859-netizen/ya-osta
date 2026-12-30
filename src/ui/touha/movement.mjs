@@ -158,6 +158,15 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
         const score = d - Math.min(Math.max(0, align), 2) * 0.5; // تفضيل اتجاه بلا اختيار مخرج بعيد
         if (!best || score < best.score) best = { ex, ez, d, score };
       } }
+    if (!best) { // فتحة على ضلع بعيد عن الإسقاط والأركان: عيّن الأضلع قبل التجميد
+      for (const bx of overlap) {
+        const pts = [];
+        for (let x = bx.minX; x <= bx.maxX; x += Math.max(0.25, (bx.maxX - bx.minX) / 40)) { pts.push([x, bx.minZ - HERO_RADIUS], [x, bx.maxZ + HERO_RADIUS]); }
+        for (let z = bx.minZ; z <= bx.maxZ; z += Math.max(0.25, (bx.maxZ - bx.minZ) / 40)) { pts.push([bx.minX - HERO_RADIUS, z], [bx.maxX + HERO_RADIUS, z]); }
+        for (const [ex, ez] of pts) { if (exitDepth(ex, ez) > 1e-4) continue;
+          const d = Math.hypot(ex - state.x, ez - state.z);
+          if (!best || d < best.d) best = { ex, ez, d, score: d }; }
+      } }
     if (!best) { // مخارج المحاور مقفولة بصناديق جارة: جرّب أركان الصندوق قطريًا قبل التجميد
       for (const bx of overlap) for (const [ex, ez] of [[bx.minX - HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.minX - HERO_RADIUS, bx.maxZ + HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.maxZ + HERO_RADIUS]]) {
         if (exitDepth(ex, ez) > 1e-4) continue;

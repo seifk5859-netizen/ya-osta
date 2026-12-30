@@ -99,7 +99,7 @@ export function createHeroController(opts = {}) {
       // على الرجلين: لمس مفعّل يغذي، والموبايل المفتوح يعطله فالكيبورد بس يمشي ببطء المسكة
       const ti = touch?.heroInput ? safe(() => touch.heroInput(f.cameraYaw ?? 0)) : null;
       const kb = f.keyboard;
-      const input = ti && Math.hypot(ti.x ?? 0, ti.z ?? 0) > 0.05 ? { ...ti, run: !!(ti.run || kb?.run) }
+      const input = ti && Math.hypot(ti.x ?? 0, ti.z ?? 0) > 0.12 ? { ...ti, run: !!(ti.run || kb?.run) }
         : kb && Math.hypot(kb.x ?? 0, kb.z ?? 0) > 0.05 ? kb : (ti ?? kb); // لمس خامل لا يحجب كيبورد جهاز هجين
       const r = stepHero(hero, input ?? { x: 0, z: 0 }, dt, f.colliders ?? [], f.dynamicColliders ?? []);
       for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)

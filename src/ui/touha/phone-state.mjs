@@ -174,6 +174,9 @@ export function tickOffer(state, seconds) {
     state.offer = null; clearOfferNotice(state, expired);
     if (state.nextOffer && state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
     promoted = promoteNextOffer(state); // الترقية لحظة الانتهاء، لا بعد الباقي
+    if (!promoted && state.nextOffer && elapsed > 0) { // ترقية ممنوعة بالموت: باقي الزمن عمر انتظار لا يضيع
+      state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
+      if (state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } }
     if (elapsed <= 0 || !promoted) break;
     // باقي زمن بعد الانتهاء يطبق على العرض المرقّى في اللفة الجاية
   }

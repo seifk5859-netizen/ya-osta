@@ -853,3 +853,12 @@ const c22b=createHeroController({touch:t22b}); c22b.setMode('foot');
 for(let i=0;i<120;i++) c22b.step(1/60,{keyboard:{x:0,z:1,run:true}});
 ok(c22b.hero.z>1,'r22b idle touch does not block keyboard');
 console.log(`touha ui tests round22b: ${n}/${n} passed`);
+
+// جولة 23: عمر منتظر ببطارية ميتة لا يضيع في خطوة كبيرة
+const p23 = createPhoneState({ wallet: 240, familyNeed: 0 });
+setOffer(p23, { id: 'A23', text: 'مشوار', fare: 50, expiresIn: 10 });
+setOffer(p23, { id: 'B23', text: 'مشوار تاني', fare: 60, expiresIn: 60 });
+p23.battery = 0; p23.dead = true;
+const t23 = tickOffer(p23, 200);
+ok(p23.nextOffer === null && t23.expiredQueued?.id === 'B23', 'r23 dead-battery queued offer ages out in big tick');
+console.log(`touha ui tests round23: ${n}/${n} passed`);
