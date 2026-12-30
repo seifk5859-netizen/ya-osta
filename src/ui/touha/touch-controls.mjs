@@ -53,7 +53,8 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-height:420px){#touha-drive{padding-right:calc(118px + env(safe-area-inset-right,0px))}} /* خريطة 96 تنتهي قبل 118: حافة العنقود لا تلامسها بفجوة صفر عند 640x360 */
 @media (min-width:641px){#touha-drive{padding-left:calc(126px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}
  #touha-steerbar{left:calc(126px + env(safe-area-inset-left,0px))}#touha-steer-hint{left:calc(126px + env(safe-area-inset-left,0px))}} /* فوق 640 العداد 104 والخريطة 132 كبار: حشو 110 كان يغطيهما في landscape والتابلت (844x390 بنزين فوق خريطة 36px) */
-@media (max-width:640px){#objective{top:calc(112px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));transform:none;max-width:min(168px,46vw);white-space:normal;text-align:center}} /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
+@media (max-width:640px){#objective{top:calc(112px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));transform:none;max-width:min(168px,46vw);white-space:normal;text-align:center}}
+@media (max-width:400px) and (max-height:420px){#touha-drive{padding-left:calc(110px + env(safe-area-inset-left,0px));padding-right:calc(118px + env(safe-area-inset-right,0px))}#touha-drive button{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}} /* شاشة صغيرة landscape: دواسات لا فوق خريطة/عداد */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
@@ -326,7 +327,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       btnView[kind] = { cls, pressed }; // سحبة 50 حركة لا تعيد كتابة 9 أزرار بنفس القيم
     }
     if (!state.handbrakeLatch) handbrakeWarned = false;
-    else if (input.gas && !handbrakeWarned) { handbrakeWarned = true; flash('handbrake', 'td-reject', 'warn'); buzz(25); } // toggle منسية: العربية تزحف واللاعب لا يعرف ليه؛ وميض+اهتزاز مرة لكل تشغيلة بلا تغيير قيادة
+    else if (mode === 'drive' && input.gas && !handbrakeWarned) /* تحذير لا يتحرق على الرجلين */ { handbrakeWarned = true; flash('handbrake', 'td-reject', 'warn'); buzz(25); } // toggle منسية: العربية تزحف واللاعب لا يعرف ليه؛ وميض+اهتزاز مرة لكل تشغيلة بلا تغيير قيادة
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
     if (extra.onInput.size) for (const f of [...extra.onInput]) { try { f(input); } catch {} }
@@ -388,9 +389,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.addEventListener('lostpointercapture', handler('lostcapture'));
     b.addEventListener('contextmenu', e => e.preventDefault?.());
     b.addEventListener('keydown', e => { if (destroyed || !enabled || e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
-      e.preventDefault?.(); if (kind === 'interact' && interactCtx === null) { buzz(15); flash(kind, 'td-reject'); return; } // بوابة التفاعل للكيبورد زي اللمس: Enter لا يتجاوز setInteract(null)
+      e.preventDefault?.(); e.stopPropagation?.(); /* مسافة على زر مركّز لا تفعل فعلين: زر + فرامل يد مضيف */ if (kind === 'interact' && interactCtx === null) { buzz(15); flash(kind, 'td-reject'); return; } // بوابة التفاعل للكيبورد زي اللمس: Enter لا يتجاوز setInteract(null)
       reduceTouchEvent(state, { type: 'down', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
-    b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return;
+    b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return; e.stopPropagation?.();
       reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
     // نقل التركيز أثناء ضغط مسافة/Enter: keyup بيروح لعنصر تاني فالبنزين يعلق.
     // فقدان تركيز الزر يحرر ضغطة الكيبورد بتاعته فورًا.
@@ -487,6 +488,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     get enabled() { return enabled; },
     get lookEnabled() { return !!lookEl; }, // لمس مركّب بلا onLook: addCallbacks(onLook) لا يبني منطقة نظر، فالمضيف يعرف بدل صمت
     get steerBarEnabled() { return !!steerBarEl; },
+    setHandbrakeLatch(v) { if (destroyed) return false; const next = v === true || v === 'true'; if (state.handbrakeLatch === next) return next; state.handbrakeLatch = next; if (!next) handbrakeWarned = false; emit(); return next; }, // لاتش واحد للمضيف واللمس: مسافة تفصل ما شغّله اللمس
+    get handbrakeLatch() { return !!state.handbrakeLatch; },
     clearRunLatch() { if (destroyed || !state.runLatch) return false; state.runLatch = false; emit(); return true; }, // إنهاك: لا رجوع جري لوحده بعد تعافٍ جزئي
     buzz(ms) { if (!destroyed) buzz(ms); return !destroyed; },
     setBrakeLabel(label) { if (destroyed || mode !== 'drive' || !caps.brake) return false; const t = label === 'رجوع' ? 'رجوع' : 'فرامل'; if (caps.brake.textContent === t) return false; caps.brake.textContent = t; caps.brake.style.fontSize = '10px'; return true; }, // دوسة جاية فرملة ولا رجوع، بخط مقروء

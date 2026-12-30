@@ -29,7 +29,7 @@ export function createHeroController(opts = {}) {
   let destroyed = false;
   const inputScratch = { x: 0, z: 0, run: false }; // إدخال مُعاد استعماله: لا كائن جديد كل فريم
   const poseFields = () => ({ lean: hero.lean ?? 0, turnLean: hero.turnLean ?? 0, turnRate: hero.turnRate ?? 0,
-    gaitPhase: hero.gaitPhase ?? 0, cadence: hero.cadence ?? 0,
+    gaitPhase: hero.gaitPhase ?? 0, cadence: hero.cadence ?? 0, stepCount: hero.stepCount ?? 0,
     stepInterval: (hero.cadence ?? 0) > 0.2 ? 1 / hero.cadence : 0 });
 
   const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : gearLeft > 0 ? 'gear' : 'steering') // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
@@ -44,9 +44,10 @@ export function createHeroController(opts = {}) {
   apply();
   function syncPhoneInner(phone) { // كل فريم من touha.phone: موت بطارية/غلق خارجي يُلقط بلا انتظار callback
     if (destroyed || !phone || typeof phone !== 'object') return false;
-    const open = !!phone.open && !batteryDead(phone); // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
+    const open = (phone.open === true || phone.open === 'true') && !batteryDead(phone); // open:'false' النصية كانت تفتح // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
+    if (open) gearLeft = 0; // نقلة اتقطعت بالموبايل لا ترجع من الموت بعد قفله
     apply();
     return true;
   }
@@ -91,6 +92,7 @@ export function createHeroController(opts = {}) {
     phoneToggled(open) { // من onToggle في wire: فتح يعطل اللمس ويبدل المسكة فورًا
       if (destroyed) return { ok: false, reason: 'destroyed' };
       phoneOpen = open === true || open === 'true';
+      if (phoneOpen) gearLeft = 0;
       return { ok: true, phoneOpen, grip: apply() };
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
@@ -116,7 +118,7 @@ export function createHeroController(opts = {}) {
         const decay = Math.exp(-dStep / 0.12);
         hero.lean = (hero.lean ?? 0) * decay; hero.turnLean = (hero.turnLean ?? 0) * decay;
         hero.cadence = (hero.cadence ?? 0) * Math.exp(-dStep / 0.15); if (hero.cadence < 0.01) hero.cadence = 0;
-        hero.turnRate = 0; hero.ax = 0; hero.az = 0;
+        hero.turnRate = 0; hero.ax = 0; hero.az = 0; hero.vx = 0; hero.vz = 0; hero.moving = false; // مسكة موبايل في العربية canWalk: سرعة جري قديمة كانت تنزلق بعد النزول 1.49م
         // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
         const g = gripNow(), wh = f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null;
         return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
@@ -126,10 +128,10 @@ export function createHeroController(opts = {}) {
       const yaw = Number.isFinite(f.cameraYaw) ? f.cameraYaw : heroYawFromHeading(f.gameHeading); const ti = touch?.heroInput ? safe(() => touch.heroInput(yaw)) : null; // gameHeading عربية يتحول، لا مشي للخلف
       const kbRaw = f.keyboard;
       const kb = kbRaw && Number.isFinite(kbRaw.x) && Number.isFinite(kbRaw.z) ? { x: kbRaw.x, z: kbRaw.z, run: kbRaw.run === true || kbRaw.run === 'true' } : null; // إدخال نصي لا يحجب اللمس
-      const src = ti && Math.hypot(ti.x ?? 0, ti.z ?? 0) > 0.12 ? ti
-        : kb && Math.hypot(kb.x, kb.z) > 0.05 ? kb : (ti ?? kb);
+      const tiMag = ti ? Math.hypot(ti.x ?? 0, ti.z ?? 0) : 0, kbMag = kb ? Math.hypot(kb.x, kb.z) : 0;
+      const src = tiMag > 0.12 && tiMag >= kbMag ? ti : kbMag > 0.05 ? kb : (tiMag > 0.12 ? ti : (ti ?? kb)); // لمس خفيف لا يحجب كيبورد أقوى
       inputScratch.x = src?.x ?? 0; inputScratch.z = src?.z ?? 0;
-      inputScratch.run = !!((ti?.run === true || ti?.run === 'true') || kb?.run);
+      inputScratch.run = src === ti ? (ti?.run === true || ti?.run === 'true') : !!kb?.run; // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
       const r = stepHero(hero, inputScratch, dt, f.colliders ?? [], f.dynamicColliders ?? []);
       hero._hitLatch = !!r.hit; if (r.hit && !wasHit) { safe(() => audio?.sfx?.('click')); safe(() => touch?.buzz?.(18)); }

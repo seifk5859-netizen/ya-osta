@@ -89,7 +89,7 @@ export function mountTouhaSlice(opts = {}) {
       touchWarning = 'adopted_touch_no_look_rebuild_with_onLook'; // اشتراك onLook على لمس بلا منطقة نظر = نظر ميت بصمت
   }
   // كابشن تفاعل ثابت كل فريم: لا نداء setInteract (قص/فحص) لنفس label+icon؛ frame هو مالك الكابشن.
-  let lastInteractKey = undefined; // undefined = لسه ما اتطبقش، null = مفيش سياق
+  let lastInteractKey = undefined; safe(() => touch?.setInteract?.(null)); // undefined = لسه ما اتطبقش، null = مفيش سياق
   const applyInteract = interact => {
     const key = interact === null ? null
       : (interact && typeof interact === 'object' && typeof interact.label === 'string')
@@ -189,6 +189,7 @@ export function mountTouhaSlice(opts = {}) {
       if ('nav' in fr) safe(() => touha.setNav(fr.nav));
       else if (fr.navTarget && fr.player) safe(() => touha.setNav(navFromWorld({ label: fr.navTarget.label,
         fromX: fr.player.x, fromZ: fr.player.z, heading: fr.player.heading, toX: fr.navTarget.x, toZ: fr.navTarget.z }))); // سهم محسوب صح مرة واحدة
+      else if ('navTarget' in fr) safe(() => touha.setNav(null)); // هدف خلص: حبة قديمة مجمدة على راكب منتهٍ لا تعيش
       safe(() => touha.sync(fr.dt)); // dt غايب = زمن داخلي حقيقي
       { const needInp = !paused && (fr.hornHeld === undefined ||
           (fr.load === undefined && ((fr.throttle === undefined && fr.reverse === undefined) || fr.brake === undefined)));
@@ -233,8 +234,8 @@ export function mountTouhaSlice(opts = {}) {
               ? 0.03 + throttle * 0.55 // تزويد واقف في المور/الأول
               : 0.03 + band * 0.62 + (throttle ?? 0) * 0.10)) : undefined; // سلانسيه قريب 900 لفة لا 2000، وهبوط واضح عند النقلة
         const foot = wantMode === 'foot' || heroCtl.mode === 'foot';
-        if (gear !== null && lastGearSeen !== null && gear !== lastGearSeen && !foot && !paused) safe(() => heroCtl.gearShift(0.7)); // يد على الفتيس مع صوت النقلة
-        if (gear !== null) lastGearSeen = gear;
+        if (gear != null && lastGearSeen != null && gear !== lastGearSeen && !foot && !paused) safe(() => heroCtl.gearShift(0.7)); // يد على الفتيس مع صوت النقلة
+        if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) safe(() => touha.sfx('brake')); // صرير فرملة جامدة، خنق المحرك يمنع التكرار
         safe(() => touch?.setBrakeLabel?.(Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'));
         safe(() => touha.syncAudio({ // كلاكس اللمس يُزامن كل فريم دائمًا: نسيان speedMs لا يصمّته؛ الموتور مشروط ببياناته فلا سلانسيه مفاجئ

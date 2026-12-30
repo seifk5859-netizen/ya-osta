@@ -8,7 +8,7 @@
 const clamp01 = v => { const n = Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0); return Math.min(1, Math.max(0, n)); }; // حجم محفوظ نصي لا يصمت
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
-  let maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : (typeof opts?.maxVoices==='string' && Number.isFinite(+opts.maxVoices) ? +opts.maxVoices : 12))));
+  let maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : (typeof opts?.maxVoices==='string' && opts.maxVoices.trim() !== '' && Number.isFinite(+opts.maxVoices) ? +opts.maxVoices : 12))));
   let ctx = null, master = null, outside = null, outsideGain = null, active = 0, muted = false, unlocked = false, generation = 0, lastEngine = -1;
   let engine = null, engineWatch = null, lastEngineCall = 0;
   let noiseBuf = null, ambience = null, ambienceLevel = 0, cabin = 0; // بفر مشترك + أجواء واحدة + حجب كابينة 0..1
@@ -28,7 +28,7 @@ export function createAudioEngine(opts = {}) {
     const e = { gen: generation, done: false,
       finish(retryHorn = true) { if (e.done) return false; e.done = true; transients.delete(e);
         if (e.gen === generation) { active = Math.max(0, active - 1);
-          if (retryHorn && hornWant && !hornNode && !hornCapped) setHorn(true); }
+          if (retryHorn && hornWant && !hornNode && !hornCapped) setHorn(true); if (retryHorn && ambienceLevel > 0.01 && !ambience && !hornNode) setAmbienceInner(ambienceLevel); } // أجواء مطرودة ترجع بعد الصوت العابر
         for (const n of nodes) { try { n?.disconnect?.(); } catch {} }
         return true; },
       stop() { if (e.done) return false;
@@ -48,7 +48,7 @@ export function createAudioEngine(opts = {}) {
       ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
-      { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (unlocked) { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }); } catch {} } // مكالمة/انقطاع: unlocked يتبع السياق والكلاكس الممسوك يرجع
+      { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (!unlocked) stopTransients(); else { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }); } catch {} } // مكالمة/انقطاع: unlocked يتبع السياق والكلاكس الممسوك يرجع
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ
@@ -71,7 +71,7 @@ export function createAudioEngine(opts = {}) {
   }
 
   function tone({ freq = 440, freqEnd = null, type = 'sine', dur = 0.2, gain = 0.2, delay = 0, pan = null, outside: isOutside = false, sustain = false, formant = null, priority = false }) {
-    if (muted || !unlocked || !ctx || ctx.state !== 'running' || (!priority && active + fading >= maxVoices)) return false; // أولوية سلامة تتجاوز سقفًا مالئه غير الأجواء // معلّق: لا جدولة تنفجر عند الاستئناف
+    if (muted || !unlocked || !ctx || ctx.state !== 'running' || (active + fading >= maxVoices + (priority ? 4 : 0))) return false; // أولوية سلامة تتجاوز بسقف محدود +2 لا بلا حد تتجاوز سقفًا مالئه غير الأجواء // معلّق: لا جدولة تنفجر عند الاستئناف
     const t0 = ctx.currentTime + delay;
     let osc = null, g = null, entry = null;
     try {
@@ -119,7 +119,7 @@ export function createAudioEngine(opts = {}) {
   }
   // دفقة ضجيج مفلترة بصوت واحد محسوب في السقف. false لو مفيش buffer/سقف مليان.
   function burst({ dur = 0.15, gain = 0.15, type = 'lowpass', freq = 800, freqEnd = null, q = 0.7, delay = 0, pan = null, outside: isOutside = false, sustain = false, priority = false } = {}) {
-    if (!ready() || (!priority && active + fading >= maxVoices)) return false;
+    if (!ready() || active + fading >= maxVoices + (priority ? 4 : 0)) return false;
     const buf = noise(); if (!buf) return false;
     const t0 = ctx.currentTime + delay;
     let src = null, f = null, g = null, entry = null;
@@ -209,6 +209,8 @@ export function createAudioEngine(opts = {}) {
         made = { src, f, g, lfo, depth, gen: generation };
         src.start(); lfo.start(); ambience = made; active += 1; // لا زومبي: الحفظ بعد نجاح البدء بس
       }
+      if (ambience.applied !== undefined && Math.abs(lv - ambience.applied) < 0.01) return true; // نداء كل فريم بنفس المستوى: لا 3 أحداث أتمتة/فريم
+      ambience.applied = lv;
       ambience.g.gain.setTargetAtTime(0.012 + lv * 0.045, ctx.currentTime, 0.6);
       ambience.f.frequency.setTargetAtTime(280 + lv * 420, ctx.currentTime, 0.6);
       ambience.depth.gain.setTargetAtTime(0.004 + lv * 0.01, ctx.currentTime, 0.6);
@@ -327,7 +329,7 @@ export function createAudioEngine(opts = {}) {
         engine.rpm = rpm; engine.load = load; engine.gear = gear; lastEngineCall = Date.now();
         if (!engineWatch && typeof setInterval === 'function') {
           // المضيف وقف النداء (بوز/تبويب مخفي/نزول من العربية): الموتور يسكت بدل الزنّ للأبد
-          engineWatch = setInterval(() => { if (engine && Date.now() - lastEngineCall > 400) stopEngine(); }, 250);
+          engineWatch = setInterval(() => { if (engine && Date.now() - lastEngineCall > 1500) stopEngine(); }, 250);
           engineWatch?.unref?.();
         }
         return true;
@@ -371,13 +373,11 @@ export function createAudioEngine(opts = {}) {
     setHorn,
     stopHorn() { hornWant = false; hornCapped = false; return stopHornInner(); }, // إيقاف صريح يمسح اللاتش: لا رجوع لوحده بعد 300ms
     get hornOn() { return !!hornNode && ctx?.state !== 'closed'; }, // قفل خارجي: لا كذب
-    indicator() { if (ready()) priorityRoom(1); // ريلاي إشارة: طقة ميكانيكية قصيرة لا بيب
-      if (!cool('indicator', 0.3)) return false;
+    indicator() { if (!cool('indicator', 0.3)) return false; if (ready()) priorityRoom(1); // خنق أولًا: نداء مخنوق لا يطرد الأجواء بلا صوت
       const ok = burst({ dur: 0.035, gain: 0.14, type: 'bandpass', freq: 2400, q: 2.5, priority: true })
         || tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05, priority: true });
       if (ok) stamp('indicator'); return ok; },
-    door() { if (ready()) priorityRoom(1); // باب عربية: مزلاج يطق + جسم يخبط + صرير خفيف
-      if (!cool('door', 0.25)) return false;
+    door() { if (!cool('door', 0.25)) return false; if (ready()) priorityRoom(2); // باب يحتاج صوتين أولوية
       const latch = burst({ dur: 0.04, gain: 0.16, type: 'bandpass', freq: 1800, q: 1.6, priority: true });
       const thud = tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: true });
       burst({ dur: 0.16, gain: 0.035, type: 'bandpass', freq: 700, freqEnd: 420, q: 6, delay: 0.02 }); // صرير مفصلة
@@ -410,8 +410,8 @@ export function createAudioEngine(opts = {}) {
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if ((name === 'crash' || name === 'brake') && ready()) priorityRoom(2); // أولوية سلامة قبل الخنق/الجدولة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, fuelStart: 0.8 }[name] ?? 0.12)) return false; // خنق لكل اسم: click لا يحجب crash
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, fuelStart: 0.8 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
+      if ((name === 'crash' || name === 'brake') && ready()) priorityRoom(2);
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
         ok = burst({ dur: 0.4, gain: 0.32, type: 'lowpass', freq: 900, freqEnd: 160, priority: true })
@@ -457,7 +457,7 @@ export function createAudioEngine(opts = {}) {
       const d = Number.isFinite(delay) ? Math.min(1, Math.max(0, delay)) : 0; const gap = v > 2 ? 0.12 : 0.18;
       if (!ready() || (ctx.currentTime + d) - (lastAt.step ?? -9) < gap) return false; // خطوة مجدولة بعد فريم بطيء: الخنق على زمن سماعها لا زمن النداء
       // سطح: أسفلت خشن، بلاط طقة، تراب مكتوم. ضجيج كعب + خبط جسم.
-      const surf = { asphalt: [1400, 0.075], tile: [2600, 0.05], dirt: [520, 0.1] }[surface] || [1400, 0.075];
+      const surfTable = { asphalt: [1400, 0.075], tile: [2600, 0.05], dirt: [520, 0.1] }; const surf = Object.hasOwn(surfTable, surface) ? surfTable[surface] : surfTable.asphalt; // constructor/__proto__ كانا NaN
       const scuff = burst({ dur: surf[1], gain: 0.05 + v * 0.014, type: 'bandpass', freq: surf[0] * (0.9 + Math.random() * 0.25), q: 0.9, delay: d });
       const thump = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.05 + v * 0.01, delay: d });
       const ok = scuff || thump;
@@ -470,9 +470,9 @@ export function createAudioEngine(opts = {}) {
     get ambienceOn() { return !!ambience && ctx?.state !== 'closed'; },
     // كلاكس مرور بعيد: نغمتان مكتومتان بمسافة واتجاه. المضيف/المرور يناديه
     // عند كلاكس عربية تانية؛ الخنق يمنع سيل كلاكسات يغطي صوت اللاعب.
-    trafficHorn({ dist = 30, pan = 0 } = {}) {
+    trafficHorn(o) { const { dist = 30, pan = 0 } = (o && typeof o === 'object') ? o : {}; // null لا يرمي للمضيف
       const d = Number.isFinite(dist) ? Math.min(160, Math.max(4, dist)) : 30;
-      if (!cool('traffic', 0.9)) return false;
+      if (active + fading + Math.min(2, maxVoices) > maxVoices || !cool('traffic', 0.9)) return false; // مكان لصوتين قبل البدء: لا تدوير عقد بلا صوت
       const gain = Math.min(0.09, 0.55 / d); // 1/d: 160م أبعد بجد من 80م لا أرضية مسطحة // كابينة تكتمه عبر باص الخارجي
       const lp = Math.max(500, 2600 - d * 14); // البعيد مكتوم: العالي يضيع في الهوا
       const a = tone({ freq: 392, type: 'square', dur: 0.32, gain, pan, outside: true, sustain: true, formant: 950 }); const stopA = lastToneStop;

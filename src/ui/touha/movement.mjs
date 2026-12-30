@@ -1,13 +1,13 @@
 // حركة البطل على رجليه — حسابات نقية، سرعات واقعية، بلا تخصيص في الحلقة.
 export const SPEEDS = Object.freeze({ walk: 1.4, run: 4.2, tired: 0.9 }); // م/ث — مجمدة: عبث خارجي لا يغير كل النسخ
-export const GRIPS = ['none', 'phone', 'steering', 'gear', 'bag', 'tray'];
+export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray']); // عبث خارجي كان يحوّل setGrip لرمي
 
 export function createHeroState() {
   // ax/az: تسارع حالي (جيرك محدود)، turnRate: سرعة دوران الجسم، lean/turnLean:
   // ميلان أمامي/جانبي بالراديان للأنيميشن، gaitPhase: طور الخطوة 0..1 (0=ضربة قدم،
   // 0.5=القدم التانية — لثني الركبة)، cadence: خطوات/ثانية.
   return { x: 0, z: 0, vx: 0, vz: 0, ax: 0, az: 0, heading: 0, turnRate: 0,
-           lean: 0, turnLean: 0, gaitPhase: 0, cadence: 0,
+           lean: 0, turnLean: 0, gaitPhase: 0, cadence: 0, stepCount: 0, // عدّاد خطوات تراكمي: المضيف يبني طور poseWalk (دورة=خطوتان) بلا انزلاق
            stamina: 1, exhausted: false, grip: 'none', moving: false, stride: 0 };
 }
 // طول الخطوة متصل مع السرعة: كان يقفز 0.72→1.05م عند تجاوز سرعة المشي بشعرة
@@ -31,6 +31,7 @@ export const GRIP_RULES = {
 for (const r of Object.values(GRIP_RULES)) Object.freeze(r); Object.freeze(GRIP_RULES);
 export function setGrip(state, grip) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!Object.isExtensible(state)) return { ok: false, reason: 'bad_state' }; // مجمّدة: رفض صريح لا رمي
   if (!GRIPS.includes(grip)) return { ok: false, reason: 'unknown_grip' };
   state.grip = grip;
   if (!GRIP_RULES[grip].canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; state.turnRate = 0; state.cadence = 0; state.moving = false; state.stride = 0; } // قاعد: لا سرعة/حركة شبحية
@@ -132,7 +133,7 @@ function fillResult(out, state, speed, hit, footfalls) {
   out.speed = speed; out.moving = state.moving; out.stamina = state.stamina; out.hit = hit;
   out.stepped = footfalls > 0; out.steps = footfalls; out.grip = state.grip;
   out.lean = state.lean; out.turnLean = state.turnLean; out.turnRate = state.turnRate;
-  out.gaitPhase = state.gaitPhase; out.cadence = state.cadence;
+  out.gaitPhase = state.gaitPhase; out.cadence = state.cadence; out.stepCount = Number.isFinite(state.stepCount) ? state.stepCount : 0;
   out.stepInterval = state.cadence > 0.2 ? 1 / state.cadence : 0;
   return out;
 }
@@ -187,7 +188,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
   else if (state.stamina >= 0.25) state.exhausted = false;
   if (!GRIPS.includes(state.grip)) state.grip = 'none';
   const rule = GRIP_RULES[state.grip];
-  const wantRun = !!input?.run && rule.canRun && !state.exhausted && state.stamina > 0.05;
+  const wantRun = (input?.run === true || input?.run === 'true') && rule.canRun /* run:'false' النصية كانت تجري */ && !state.exhausted && state.stamina > 0.05;
   const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
   const base = (wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk)) * rule.speedMul;
   const target = analog * base < 0.06 ? 0 : analog * base; // لا زحف صامت
@@ -355,7 +356,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
   let footfalls = 0;
   if (state.moving) {
     state.gaitPhase += Math.hypot(state.x - startX, state.z - startZ) / strideLen;
-    while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; }
+    while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
   const cadenceTarget = state.moving ? speed / strideLen : 0;
@@ -365,9 +366,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
   // جهد الجري يستهلك من أثناء التسارع (كان يرجّع تعبًا لحد تجاوز سرعة المشي)،
   // لكن دفع حائط بسرعة ~صفر لا يستنزف: العتبة سرعة فعلية لا نية جري.
-  const running = wantRun && speed > 0.6;
+  const effort = wantRun ? Math.min(1, Math.max(0, (speed - 0.5) / 2.0)) : 0; // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
-    state.stamina + (running ? -0.055 * step * (0.4 + 0.6 * Math.min(1, speed / SPEEDS.run))
+    state.stamina + (effort > 0 ? -0.075 * step * effort
                              : (speed < 0.05 ? 0.045 : 0.02) * step)));
   return fillResult(out, state, speed, hit, footfalls);
 }

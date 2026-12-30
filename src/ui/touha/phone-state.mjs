@@ -17,7 +17,7 @@ export function createPhoneState(opts = {}) {
     open: false,
     app: 'job',
     wallet: money(wallet),
-    familyNeed: money(familyNeed),
+    familyNeed: money(familyNeed) > 0 ? Math.max(1, Math.round(money(familyNeed))) : 0, /* حاجة 0.4 لا تخنق زر الإرسال */
     familySentToday: 0,
     battery: clamp01(battery), dead: clamp01(battery) <= 0.05, // 1-5% لاتش ميت من الإنشاء، لا موبايل يفتح بلا شحن // صفر لاتش: شحن جزئي لحد ٥٪ لا يفتح
     unread: { messages: 0, delivery: 0, family: 0 },
@@ -59,7 +59,8 @@ export function notify(state, channel, text = null) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
   sanitize(state); box(state, 'history', {});
   state.unread[channel] = Number.isFinite(num(state.unread[channel])) ? Math.min(999, Math.max(0, Math.floor(num(state.unread[channel])))) : 0; // شارة نصية '7' تُحلَّل، و1e308 تُقص 999 لا شارة لا نهائية
-  if (typeof text === 'string' && text) { state.inbox[channel] = clip(text, 140);
+  if (text !== null && text !== undefined && typeof text !== 'string') return { ok: false, reason: 'bad_text' };
+  if (typeof text === 'string' && text.trim()) { state.inbox[channel] = clip(text, 140);
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
     state.history[channel] = [...state.history[channel].slice(-50).filter(x => typeof x === 'string'), clip(text, 140)].slice(-5); } // سجل فاسد مليون عنصر: آخر 50 بس تُفحص لا الكل كل إشعار
   if (!(state.open && state.app === channel)) state.unread[channel] = Math.min(999, state.unread[channel] + 1);
@@ -84,6 +85,7 @@ export function sendFamilyNeeds(state) {
   state.wallet -= need;
   state.familySentToday += need;
   state.familyNeed = 0;
+  box(state, 'history', {}); state.history.family = []; // سجل بيت امبارح لا يعدّي لليوم الجديد
   if (state.inbox) delete state.inbox.family; // رسالة البيت القديمة لا تخفي حالة اليوم
   if (state.unread) state.unread.family = 0;
   return { ok: true, wallet: state.wallet, sent: need, message: 'طلبات البيت اتبعتت' };
@@ -127,7 +129,7 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   const fareRaw = typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare;
-  if (offer.fare !== undefined && !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
+  if (offer.fare === undefined || !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
   if (fareRaw > 0 && Math.round(fareRaw) === 0) return { ok: false, reason: 'bad_offer' }; // أجرة كسرية 0.4 لا تتحول شغلانة مجانية صامتًا // أجرة '1e999'/true كانت تتحول صفرًا وتتقبل شغلانة مجانية
   const incoming = {
     id: (typeof offer.id === 'string' && offer.id !== '') || (typeof offer.id === 'number' && Number.isFinite(offer.id)) ? String(offer.id) : `${kind}-${Date.now()}-${++offerSeq}`, // هوية كاملة بلا قص: قص 64 ثم 256 كان يصادم عرضين مختلفين فيضيع واحد بصمت، وكائن بلا toString لا يرمي
@@ -141,6 +143,7 @@ export function setOffer(state, offer = {}) {
   if (typeof offer.dest === 'string' && offer.dest.slice(0, 2000).trim()) incoming.dest = clip(offer.dest.slice(0, 2000).trim(), 60);
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
+  if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد
   if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === state.activeJob.id && incoming.kind === state.activeJob.kind)
     return { ok: true, duplicate: true, active: true, offer: null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
@@ -254,11 +257,14 @@ export function respondOffer(state, accept, expectedId = null) {
 }
 
 // يوم جديد: تصفير المبعوت وضبط حاجة اليوم (المضيف يقرر الرقم من الاقتصاد).
-export function rolloverDay(state, need = 0) {
+export function rolloverDay(state, need = 0, dayKey = null) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
   if (!Object.isExtensible(state)) return { ok: false, reason: 'bad_state' };
   if (!Number.isFinite(num(need)) || num(need) < 0) return { ok: false, reason: 'bad_need' }; // NaN/سالب لا يصفّر مبعوت يوم مدفوع ولا يحيي طلباته
+  if (dayKey !== null && dayKey !== undefined && state.lastRolloverDay === dayKey)
+    return { ok: true, duplicate: true, familyNeed: state.familyNeed }; // نداء مزدوج لا يحيي طلبات مدفوعة
   sanitize(state);
+  if (dayKey !== null && dayKey !== undefined) state.lastRolloverDay = dayKey;
   state.familySentToday = 0;
   state.familyNeed = money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0;
   if (state.inbox) delete state.inbox.family;
@@ -291,7 +297,7 @@ function cleanSavedOffer(o) {
     id: (typeof o.id === 'string' && o.id !== '') || (typeof o.id === 'number' && Number.isFinite(o.id)) ? String(o.id) : `${kind}-${Date.now()}-${++offerSeq}`,
     kind,
     text: clip(typeof o.text === 'string' && o.text.slice(0, 2000).trim() ? o.text.slice(0, 2000) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
-    fare: Number.isFinite(fareNum) ? Math.min(1e6, Math.round(fareNum)) : null, // سالبة/فاسدة تفضل كما هي ليُبلِّغ respondOffer bad_offer لا تتبخر بصمت
+    fare: Number.isFinite(fareNum) ? (fareNum !== 0 && Math.round(fareNum) === 0 ? fareNum : Math.min(1e6, Math.round(fareNum))) : null, /* كسرية صغيرة تفضل ليُبلِّغ bad_offer لا تتغسل صفرًا */ // سالبة/فاسدة تفضل كما هي ليُبلِّغ respondOffer bad_offer لا تتبخر بصمت
     expiresIn: Number.isFinite(num(o.expiresIn)) ? Math.min(120, Math.max(0, num(o.expiresIn))) : 0,
     queuedAge: Number.isFinite(num(o.queuedAge)) ? Math.max(0, num(o.queuedAge)) : 0,
   };
@@ -327,5 +333,8 @@ export function restorePhoneState(saved) {
   const same = (a, b) => a && b && a.id === b.id && a.kind === b.kind;
   if (same(s.offer, s.activeJob)) s.offer = null; // إعادة إرسال نفس الطلب الشغال لا عرض شبحي
   if (same(s.nextOffer, s.offer) || same(s.nextOffer, s.activeJob)) s.nextOffer = null;
+  if (s.offer && s.offer.expiresIn <= 0) s.offer = null; // منتهي مسترجع لا بانر 0 ثانية
+  if (s.nextOffer && s.nextOffer.queuedAge > 90) s.nextOffer = null; // منتظر ميت لا يحجز
+  if (!s.offer && s.nextOffer) promoteNextOffer(s); // منتظر صالح يترقّى فورًا لا عالق بلا بانر
   return s;
 }

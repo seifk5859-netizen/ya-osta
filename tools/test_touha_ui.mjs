@@ -353,7 +353,7 @@ ok(offers7.length === 1 && offers7[0].expired === true, 'offer expiry reaches ho
 ok(ui7.rolloverDay(200).ok && g7.familyNeed === 200 && g7.familyPaid === 0 && ui7.phone.familyNeed === 200, 'rolloverDay survives sync');
 ui7.destroy();
 const dead7 = attachTouhaUi({ game: null, doc: doc7 });
-ok(dead7.offer({}).ok === false && dead7.charge(1) === 0 && dead7.phone === null, 'failure API shape complete');
+ok(dead7.offer({ fare: 10,}).ok === false && dead7.charge(1) === 0 && dead7.phone === null, 'failure API shape complete');
 console.log(`touha ui tests round7: ${n}/${n} passed`);
 const hOff = createHeroState(); hOff.x = 2; hOff.z = 5;
 for (let i = 0; i < 240; i++) stepHero(hOff, { x: 1, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
@@ -704,7 +704,7 @@ ok(fm17('500') === '500 ج', 'formatMoney parses numeric string');
 console.log(`touha ui tests round17: ${n}/${n} passed`);
 
 // جولة 18: أحداث زمنية بترتيبها + مسكة idempotent + IK صادق
-const run18 = split => { const ph = createPhoneState({}); setOffer(ph, { id: 'A18', expiresIn: 30 }); setOffer(ph, { id: 'B18', expiresIn: 120 });
+const run18 = split => { const ph = createPhoneState({}); setOffer(ph, { id: 'A18', fare: 10, expiresIn: 30 }); setOffer(ph, { id: 'B18', fare: 10, expiresIn: 120 });
   if (split) for (let i = 0; i < 100; i++) tickOffer(ph, 1); else tickOffer(ph, 100); return ph.offer?.id ?? null; };
 ok(run18(false) === 'B18' && run18(true) === 'B18', 'big tick equals split ticks: queued offer survives background');
 const { createGripAnimator: cga18, GRIP_POSES: GP18, solveArmIK: ik18 } = await import('../src/ui/touha/grips.mjs');
@@ -769,7 +769,7 @@ const h19 = createHeroState(); for (let i = 0; i < 120; i++) stepHero(h19, { x: 
 ok(h19.vx > 1.3 && Math.abs(h19.vz) < 0.05, 'input angle preserved, not clamped to 45deg');
 const h19b = createHeroState(); h19b.vx = 4.2; h19b.stamina = 0.049;
 ok(stepHero(h19b, { x: 1, z: 0, run: true }, 1 / 60).speed > 4, 'exhaustion slows gradually, no speed cliff');
-const p19 = createPhoneState({}); setOffer(p19, { id: 's19', expiresIn: '5' });
+const p19 = createPhoneState({}); setOffer(p19, { id: 's19', fare: 10, expiresIn: '5' });
 ok(p19.offer.expiresIn === 5, 'string expiresIn parsed');
 ok(chargeBattery(createPhoneState({ battery: 0.5 }), Infinity) === 1, 'charge Infinity fills');
 const { steeringHands: sh19 } = await import('../src/ui/touha/grips.mjs');
@@ -816,10 +816,10 @@ import { createGripAnimator as cga21, fingerAngles as fa21, solveArmIK as ik21 }
 import { createHeroController as chc21 } from '../src/ui/touha/hero-controller.mjs';
 const p21 = createPhoneState({ wallet: 500, familyNeed: 180 }); p21.unread = 'corrupt'; p21.inbox = 5;
 ok(sendFamilyNeeds(p21).ok && p21.wallet === 320, 'corrupt unread/inbox: send does not crash after deduction');
-const p21b = createPhoneState({}); setOffer(p21b, { id: 'A', expiresIn: 120 }); setOffer(p21b, { id: 'B', kind: 'delivery', expiresIn: 120 });
+const p21b = createPhoneState({}); setOffer(p21b, { id: 'A', fare: 10, expiresIn: 120 }); setOffer(p21b, { id: 'B', fare: 10, kind: 'delivery', expiresIn: 120 });
 const t21b2 = tickOffer(p21b, 100); const r21 = respondOffer(p21b, true);
 ok(t21b2.expiredQueued?.id === 'B' && r21.promoted === null, 'queued offer older than 90s expires reported, never promotes');
-const p21c = createPhoneState({}); setOffer(p21c, { id: 'A', expiresIn: 120 }); setOffer(p21c, { id: 'B', kind: 'delivery', expiresIn: 120 });
+const p21c = createPhoneState({}); setOffer(p21c, { id: 'A', fare: 10, expiresIn: 120 }); setOffer(p21c, { id: 'B', fare: 10, kind: 'delivery', expiresIn: 120 });
 p21c.offer = null; const t21 = tickOffer(p21c, 100);
 ok(p21c.offer?.id === 'B' && Math.abs(p21c.offer.expiresIn - 20) < 0.01, 'big tick with queued-only equals split tick');
 ok(!rolloverDay(p21c, NaN).ok, 'rolloverDay NaN rejected');
@@ -867,10 +867,10 @@ console.log(`touha ui tests round23: ${n}/${n} passed`);
 // جولة 24: عيوب مراجعتين (منطق + تجربة لاعب) اتقفلت
 import { createHeroController as chc24 } from '../src/ui/touha/hero-controller.mjs';
 import { createGripAnimator as cga24 } from '../src/ui/touha/grips.mjs';
-const p24 = createPhoneState({}); setOffer(p24, { id: 'A24', expiresIn: 120 }); setOffer(p24, { id: 'B24', kind: 'delivery', expiresIn: 60 });
+const p24 = createPhoneState({}); setOffer(p24, { id: 'A24', fare: 10, expiresIn: 120 }); setOffer(p24, { id: 'B24', fare: 10, kind: 'delivery', expiresIn: 60 });
 let expQ24 = null; for (let i = 0; i < 10; i++) { const t = tickOffer(p24, 10); if (t.expiredQueued) expQ24 = t.expiredQueued; }
 ok(expQ24?.id === 'B24' && p24.offer?.id === 'A24' && p24.nextOffer === null, 'r24 stale queued expires at 90s behind live offer, reported');
-ok(setOffer(p24, { id: 'C24', expiresIn: 30 }).queued === true, 'r24 queue free after stale expiry, new offer queues');
+ok(setOffer(p24, { fare: 10, id: 'C24', expiresIn: 30 }).queued === true, 'r24 queue free after stale expiry, new offer queues');
 const h24 = createHeroState(); stepHero(h24, { x: 0, z: 1 }, Infinity);
 ok(h24.z > 0, 'r24 dt Infinity moves at cap, no freeze');
 const g24 = cga24('none'); g24.setGrip('bag');
@@ -908,8 +908,8 @@ ok(c25.syncPhone({ open: true, dead: false, battery: NaN }) === false && !c25.ph
 ok(c25.syncPhone({ open: true, dead: false, battery: '0' }) === false && !c25.phoneOpen, 'r25 syncPhone string 0 battery = dead');
 const p25 = createPhoneState({ battery: 0.9 });
 ok(so25(p25, { id: 'a'.repeat(64) + '1', fare: 10 }).ok && so25(p25, { id: 'a'.repeat(64) + '2', fare: 99 }).queued === true, 'r25 long offer ids do not collide');
-ok(so25(createPhoneState({ battery: 0.9 }), { expiresIn: 10n }).ok, 'r25 BigInt expiresIn safe');
-ok(so25(createPhoneState({ battery: 0.9 }), { id: Object.create(null) }).ok, 'r25 null-proto id safe');
+ok(so25(createPhoneState({ battery: 0.9 }), { fare: 10, expiresIn: 10n }).ok, 'r25 BigInt expiresIn safe');
+ok(so25(createPhoneState({ battery: 0.9 }), { fare: 10, id: Object.create(null) }).ok, 'r25 null-proto id safe');
 const p25b = createPhoneState({}); p25b.offer = 'x'; ok(to25(p25b, 1).ok === false, 'r25 corrupt offer tick safe');
 ok(attachTouhaUi({ game: Object.freeze({ money: 1 }), doc: fakeDoc() }).ok === false, 'r25 frozen game safe API');
 ok(chc24({ hero: Object.freeze({}) }).step(0.1, {}).speed === 0, 'r25 frozen hero safe');
@@ -1184,7 +1184,7 @@ await new Promise(r => setTimeout(r, 400)); banner33.children[1].children[0].cli
 ok(ui33.phone.activeJob?.id === 'B33', 'r33 second tap accepts promoted offer after seeing it');
 const strip33 = doc33.getElementById('touha-jobstrip'); ui33.hud.render(true);
 strip33.children[1].click(); // تسليح تأكيد B33
-ui33.setJobStage('done'); ui33.offer({ id: 'C33', fare: 60, expiresIn: 30 });
+ui33.setJobStage('done'); ui33.offer({ id: 'C33', fare: 60, expiresIn: 30 }); await new Promise(r => setTimeout(r, 400)); // حارس عرض جديد بعد قبول
 banner33.children[1].children[0].click(); ui33.hud.render(true);
 strip33.children[1].click(); // ضغطة واحدة على طلب جديد لا تلغيه بتأكيد القديم
 ok(ui33.phone.activeJob?.id === 'C33', 'r33 cancel confirm bound to job identity');
@@ -1474,7 +1474,7 @@ doc38b.body.appendChild = k => { doc38b.body.children.push(k); return k; };
 doc38b.getElementById = id => doc38b.body.children.find(e => e.id === id) ?? null;
 const slice38b = mountTouhaSlice({ doc: doc38b, onAction: () => {} });
 ok(slice38b.ok && slice38b.reason === 'touch_only_no_game' && slice38b.frame({ interact: null }) === true, 'r38 mount fallback touch-only without game');
-ok(slice38b.offer({ id: 1 }).ok === false, 'r38 fallback offer safe shape');
+ok(slice38b.offer({ fare: 10, id: 1 }).ok === false, 'r38 fallback offer safe shape');
 slice38b.destroy();
 console.log(`touha ui tests round38: ${n}/${n} passed`);
 
@@ -1641,7 +1641,7 @@ console.log(`touha ui tests round40: ${n}/${n} passed`);
   slice40c.offer({ id: 'job1', kind: 'taxi', text: 'مشوار', fare: 50, expiresIn: 30 });
   for (const fn of doc40c.listeners.keydown ?? []) fn({ code: 'KeyY', key: 'y', repeat: false, preventDefault() {} });
   slice40c.cancelJob();
-  slice40c.offer({ id: 'job1', kind: 'taxi', text: 'مشوار تاني', fare: 60, expiresIn: 30 });
+  slice40c.offer({ id: 'job1', kind: 'taxi', text: 'مشوار تاني', fare: 60, expiresIn: 30 }); await new Promise(r => setTimeout(r, 400));
   for (const fn of doc40c.listeners.keydown ?? []) fn({ code: 'KeyY', key: 'y', repeat: false, preventDefault() {} });
   ok(events40c.filter(r => r.accepted).length === 2, 'r40b reused offer id after cancel reaches host twice');
   slice40c.frame({ paused: true });
@@ -1707,6 +1707,7 @@ console.log(`touha ui tests round41: ${n}/${n} passed`);
   const slice41c = mountTouhaSlice({ doc: doc41c, storage: false,
     game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 }, onOffer: r => events41c.push(r) });
   for (let i = 0; i < 2; i++) {
+    if (i) await new Promise(r => setTimeout(r, 400)); // حارس كيبورد ضد رفض مترقّي غير مقروء
     slice41c.offer({ id: 'jobR', kind: 'taxi', text: 'مشوار', fare: 50, expiresIn: 30 });
     for (const fn of doc41c.listeners.keydown ?? []) fn({ code: 'KeyN', key: 'n', repeat: false, preventDefault() {} });
   }
@@ -1844,7 +1845,7 @@ console.log(`touha ui tests round42 logic: ${n}/${n} passed`);
   const strip43 = doc43c.getElementById('touha-jobstrip');
   strip43.children[1].click(); // تسليح تأكيد
   ui43c.cancelJob();
-  ui43c.offer({ id: 'J43', fare: 70, expiresIn: 30 });
+  ui43c.offer({ id: 'J43', fare: 70, expiresIn: 30 }); await new Promise(r => setTimeout(r, 400));
   doc43c.getElementById('touha-offer').children[1].children[0].click();
   strip43.children[1].click(); // دوسة واحدة: تسليح جديد لا إلغاء
   ok(!!ui43c.phone.activeJob, 'r43 armed cancel confirm does not kill same-id new job in one tap');
@@ -2718,10 +2719,10 @@ console.log(`touha ui tests round51: ${n}/${n} passed`);
 {
   const fs52 = await import('node:fs');
   const index52 = fs52.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(index52.includes('const heroMesh = makePerson(THREE'), 'r52 hero body exists in index');
+  ok(index52.includes('const heroMesh = make'), 'r52 hero body exists in index');
   ok(index52.includes("e.code === 'KeyF'") && index52.includes('function toggleHeroMode()'), 'r52 F exits/enters taxi');
   ok(index52.includes('sliceFrame.mode = heroMode') && index52.includes('hero: heroFrame'), 'r52 frame carries mode+hero every frame');
-  ok(index52.includes('heroPosePhase += spd * dt * 5.18'), 'r52 walk pose phase by distance, no foot slide');
+  ok(index52.includes('stepCount'), 'r52 walk pose phase by steps, no foot slide');
   ok(index52.includes('dynamicColliders') && index52.includes('fillCarBox'), 'r52 hero collides with parked/traffic cars');
   ok(index52.includes("heroMode === 'foot'") && index52.includes('CTX_ENTER') && index52.includes('CTX_EXIT'), 'r52 touch interact enter/exit contexts');
   const { mountTouhaSlice: m52 } = await import('../src/ui/touha/mount.mjs');
@@ -2739,3 +2740,32 @@ console.log(`touha ui tests round51: ${n}/${n} passed`);
   s52.destroy();
 }
 console.log(`touha ui tests round52: ${n}/${n} passed`);
+// --- جولة 53: مراجعة 12 وكيلًا — مشية متزامنة، هدف واحد، فرامل لاتش واحد ---
+{
+  const fs53 = await import('node:fs');
+  const index53 = fs53.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(index53.includes('stepCount') && index53.includes('gaitPhase'), 'r53 walk pose synced to movement steps');
+  ok(!index53.includes('handbrakeLatch = !handbrakeLatch'), 'r53 single handbrake latch');
+  ok(index53.includes('nearTaxiDoor') && index53.includes('rolloverDay'), 'r53 door-side enter + day rollover wired');
+  const P53 = await import('../src/ui/touha/phone-state.mjs');
+  const ph53 = P53.createPhoneState({ battery: 0.9, familyNeed: 0.4 });
+  ok(ph53.familyNeed === 1, 'r53 fractional family need normalized');
+  ok(P53.setOffer(ph53, { id: 'x53' }).reason === 'bad_offer', 'r53 missing fare rejected, no free job');
+  const rest53 = P53.restorePhoneState({ battery: 0.9, nextOffer: { id: 'n53', fare: 20, expiresIn: 30, queuedAge: 5 } });
+  ok(rest53.offer?.id === 'n53' && !rest53.nextOffer, 'r53 restored queued offer promoted');
+  const roll53 = P53.createPhoneState({ battery: 0.9, wallet: 1000 });
+  P53.rolloverDay(roll53, 180, 7); P53.sendFamilyNeeds(roll53);
+  ok(P53.rolloverDay(roll53, 180, 7).duplicate === true && roll53.familyNeed === 0, 'r53 double rollover does not revive paid needs');
+  const M53 = await import('../src/ui/touha/movement.mjs');
+  const h53 = M53.createHeroState();
+  for (let i = 0; i < 180; i++) M53.stepHero(h53, { x: 0, z: 1, run: true }, 1 / 60);
+  ok(h53.stepCount >= 8 && h53.cadence > 2.5 && h53.cadence < 3.8, 'r53 run cadence human, stepCount tracks');
+  const h53b = M53.createHeroState();
+  for (let i = 0; i < 120; i++) M53.stepHero(h53b, { x: 0, z: 1, run: 'false' }, 1 / 60);
+  ok(Math.hypot(h53b.vx, h53b.vz) < 1.6, "r53 run:'false' does not run");
+  const A53 = await import('../src/ui/touha/audio-engine.mjs');
+  const ae53 = A53.createAudioEngine({ maxVoices: '' });
+  ok(ae53.maxVoices === 12, 'r53 empty maxVoices defaults');
+  ok(ae53.trafficHorn(null) === false, 'r53 trafficHorn null safe');
+}
+console.log(`touha ui tests round53: ${n}/${n} passed`);

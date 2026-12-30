@@ -872,3 +872,12 @@ console.log(`touha touch tests round51: ${n}/${n} passed`);
   ok(Math.abs(fv.x) < 1e-9 && Math.abs(fv.z + 1) < 1e-9, 'r52 touch forward at yaw pi is -Z');
 }
 console.log(`touha touch tests round52: ${n}/${n} passed`);
+// جولة 53: لاتش فرامل واحد للمضيف واللمس
+{
+  const doc53 = { head: new El7(), body: new El7(), createElement: () => new El7(), getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const t53 = mountTouchControls({ doc: doc53 });
+  ok(t53.setHandbrakeLatch(true) === true && t53.input().handbrake === true, 'r53 host sets handbrake latch');
+  ok(t53.setHandbrakeLatch(false) === false && t53.input().handbrake === false, 'r53 host clears touch handbrake');
+  t53.destroy();
+}
+console.log(`touha touch tests round53: ${n}/${n} passed`);
