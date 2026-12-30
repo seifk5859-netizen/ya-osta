@@ -21,6 +21,7 @@ export function clamp01(v) { return Math.min(1, Math.max(0, Number.isFinite(v) ?
 
 export function openApp(state, app) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (clamp01(state.battery) <= 0) { state.open = false; return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن — اشحنه في العربية أو البيت' }; }
   state.unread ??= { messages: 0, delivery: 0, family: 0 };
   if (!PHONE_APPS.includes(app)) return { ok: false, reason: 'unknown_app' };
   state.open = true;
@@ -29,7 +30,8 @@ export function openApp(state, app) {
   return { ok: true, app };
 }
 
-export function closePhone(state) { state.open = false; return { ok: true }; }
+export function closePhone(state) { if (state && typeof state === 'object') state.open = false; return { ok: true }; }
+export const batteryDead = state => clamp01(state?.battery) <= 0;
 
 export function notify(state, channel, text = null) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
@@ -62,6 +64,7 @@ export function sendFamilyNeeds(state) {
 export function drainBattery(state, seconds, { screenOn = true } = {}) {
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
   state.battery = clamp01(state.battery - Math.max(0, Number.isFinite(seconds) ? seconds : 0) * rate);
+  if (state.battery <= 0) state.open = false; // نفاد حقيقي: الشاشة تقفل، والشحن فوق 5% يرجعها
   return state.battery;
 }
 

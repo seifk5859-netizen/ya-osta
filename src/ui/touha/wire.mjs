@@ -14,7 +14,7 @@ const deadApi = reason => ({ ok: false, reason, sync: () => false,
 
 export function attachTouhaUi(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
-          refreshHUD = null, audio = null, onToggle = null, hideLegacy = true } =
+          refreshHUD = null, audio = null, onToggle = null, onAction = null, hideLegacy = true } =
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
@@ -38,7 +38,7 @@ export function attachTouhaUi(opts = {}) {
     phone.familySentToday = game.familyPaid;
   };
   const hud = createTouhaHud({
-    doc, phone, audio: snd, onToggle, onBeforeSendFamily: resync,
+    doc, phone, audio: snd, onToggle, onAction, onBeforeSendFamily: resync,
     onSendFamily(r) {
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
@@ -53,7 +53,7 @@ export function attachTouhaUi(opts = {}) {
   });
   if (!hud.ok) { legacy.forEach((el, i) => { if (el.style) el.style.display = legacyDisplay[i]; }); if (ownAudio) snd.close?.(); return deadApi(hud.reason ?? 'hud_failed'); }
 
-  let acc = 0, destroyed = false;
+  let acc = 0, destroyed = false, wasOpen = false;
   return {
     ok: true, phone, audio: snd, hud,
     // مزامنة رخيصة: المضيف ينادي كل فريم، والتنفيذ الفعلي ≤6 مرات/ثانية.
@@ -70,6 +70,8 @@ export function attachTouhaUi(opts = {}) {
         phone.job.fare = Math.max(0, Math.round(num(game.fare, 0)));
       } else { phone.job.text = 'مفيش شغلانة دلوقتي'; phone.job.fare = 0; }
       drainBattery(phone, elapsed, { screenOn: phone.open });
+      if (wasOpen && !phone.open) safe(() => onToggle?.(false)); // بطارية ماتت: المضيف يعرف
+      wasOpen = phone.open;
       return hud.update();
     },
     notify(channel, text = null) {
@@ -80,6 +82,7 @@ export function attachTouhaUi(opts = {}) {
     },
     destroy() {
       if (destroyed) return; destroyed = true;
+      if (phone.open) { phone.open = false; safe(() => onToggle?.(false)); }
       hud.destroy();
       if (ownAudio) snd.close?.();
       legacy.forEach((el, i) => { if (el.style && el.style.display === 'none') el.style.display = legacyDisplay[i]; });

@@ -178,3 +178,41 @@ ok(g3.money === 320 && ui3.sync(0.2) === false, 'destroy is final: no pay/sync a
 const dead = attachTouhaUi({ game: null, doc: doc3 });
 ok(dead.ok === false && dead.sync(0.2) === false && typeof dead.destroy === 'function', 'failure returns safe API shape');
 console.log(`touha ui tests round3: ${n}/${n} passed`);
+
+// --- جولة 4: بطارية صفر/إنهاك hysteresis/تناظري/أزرار لمس ---
+import { batteryDead } from '../src/ui/touha/phone-state.mjs';
+const pb = createPhoneState({ battery: 0.001 });
+ok(openApp(pb, 'job').ok && pb.open, 'phone opens with charge');
+drainBattery(pb, 100);
+ok(pb.battery === 0 && pb.open === false && batteryDead(pb), 'battery 0 closes phone');
+ok(openApp(pb, 'job').reason === 'battery_dead' && !pb.open, 'dead battery refuses open');
+chargeBattery(pb, 30);
+ok(pb.battery > 0.05 && openApp(pb, 'family').ok, 'charging revives phone');
+
+const he = createHeroState(); he.stamina = 0.06;
+for (let i = 0; i < 30; i++) stepHero(he, { x: 0, z: 1, run: true }, 1 / 60);
+ok(he.exhausted === true, 'exhaustion latches at zero stamina');
+let maxTired = 0;
+for (let i = 0; i < 60; i++) { const r = stepHero(he, { x: 0, z: 1, run: true }, 1 / 60); maxTired = Math.max(maxTired, r.speed); }
+ok(maxTired <= SPEEDS.tired + 0.05, 'no run/tired jitter while exhausted');
+for (let i = 0; i < 900 && he.exhausted; i++) stepHero(he, { x: 0, z: 0 }, 1 / 60);
+ok(he.exhausted === false && he.stamina >= 0.25, 'exhaustion clears only at 25%');
+
+const ha = createHeroState();
+for (let i = 0; i < 240; i++) stepHero(ha, { x: 0, z: 0.56 }, 1 / 60);
+const half = Math.hypot(ha.vx, ha.vz);
+ok(half > 0.4 && half < SPEEDS.walk * 0.75, `analog proportional speed ${half.toFixed(2)}`);
+const hd = createHeroState();
+for (let i = 0; i < 60; i++) stepHero(hd, { x: 0.05, z: 0.05 }, 1 / 60);
+ok(hd.x === 0 && hd.z === 0, 'analog deadzone: no drift');
+
+const doc4 = fakeDoc(); const acts = [];
+const g4 = { money: 240, familyNeed: 180, familyPaid: 0, phase: 'pickup', fare: 0, passenger: null };
+const ui4 = attachTouhaUi({ game: g4, doc: doc4, onAction: a => acts.push(a) });
+const touch4 = doc4.body.children.find(e => e.id === 'touha-touch');
+ok(ui4.ok && touch4 && touch4.children.length === 2, 'touch horn/interact buttons mounted');
+touch4.children[0].click(); touch4.children[1].click();
+ok(acts.join(',') === 'horn,interact', 'touch actions forwarded to host');
+ui4.destroy();
+ok(touch4.removed, 'touch buttons removed on destroy');
+console.log(`touha ui tests round4: ${n}/${n} passed`);

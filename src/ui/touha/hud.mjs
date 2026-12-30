@@ -23,6 +23,7 @@ export function appBadge(phone, app) {
 }
 
 const CSS = `
+#touha-phone,#touha-phone *{box-sizing:border-box}
 #touha-phone{position:fixed;z-index:8;top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(340px,94vw);max-height:calc(100dvh - 84px);overflow:auto;direction:rtl;
  background:#10151ae8;border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
  font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
@@ -41,16 +42,19 @@ const CSS = `
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
-#touha-phone-btn{position:fixed;z-index:8;top:10px;left:10px;min-height:48px;border:0;border-radius:14px;
+#touha-phone-btn{position:fixed;z-index:8;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));min-height:48px;border:0;border-radius:14px;
  background:#1565c0;color:#fff;padding:10px 16px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
 #touha-phone-btn .tp-badge{position:absolute;top:-6px;inset-inline-end:-6px;background:#e53935;color:#fff;
  border-radius:99px;min-width:22px;height:22px;line-height:22px;font-size:12px;padding:0 5px}
-@media (max-width:640px){#touha-phone{top:64px;left:8px}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
+#touha-touch{position:fixed;z-index:8;bottom:calc(14px + env(safe-area-inset-bottom,0px));inset-inline-end:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:10px;direction:rtl}
+#touha-touch button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:26px;cursor:pointer;font-family:inherit;touch-action:manipulation}
+#touha-touch button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+@media (max-width:640px){#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
-                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null } = {}) {
+                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null } = {}) {
   if (!doc?.createElement || !doc.body || !phone) return { ok: false, reason: 'no_dom_or_phone' };
   if (doc.getElementById?.('touha-phone')) return { ok: false, reason: 'already_mounted' };
 
@@ -106,7 +110,20 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   });
 
   panel.append(head, apps, view, action, msg);
-  doc.body.append(btn, panel);
+  // أزرار لمس كلاكس/تفاعل ≥64px: المضيف يستقبل onAction('horn'|'interact')، والكلاكس يصوّت هنا
+  const touch = doc.createElement('div'); touch.id = 'touha-touch';
+  for (const [kind, label, aria] of [['horn', '📯', 'كلاكس'], ['interact', '✋', 'تفاعل']]) {
+    const b = doc.createElement('button');
+    b.type = 'button'; b.textContent = label; b.dataset.action = kind;
+    b.setAttribute?.('aria-label', aria);
+    b.addEventListener('click', () => {
+      if (destroyed) return;
+      try { audio?.unlock?.(); if (kind === 'horn') audio?.horn?.(); } catch {}
+      try { onAction?.(kind); } catch {}
+    });
+    touch.appendChild(b);
+  }
+  doc.body.append(btn, panel, touch);
 
   function viewText() {
     switch (phone.app) {
@@ -133,7 +150,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);
-    btn.innerHTML = `📱 موبايلي${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`;
+    btn.innerHTML = `${phone.battery <= 0 ? '🪫 فصل شحن' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`;
     btn.setAttribute?.('aria-expanded', String(!!phone.open));
     panel.hidden = !phone.open;
     const pct = batteryPercent(phone.battery);
@@ -153,7 +170,9 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   btn.addEventListener('click', () => {
     if (destroyed) return;
-    if (phone.open) closePhone(phone); else openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
+    if (phone.open) closePhone(phone);
+    else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
+      if (!r.ok) msg.textContent = r.message ?? 'الموبايل مش بيفتح دلوقتي'; }
     audio?.unlock?.();
     onToggle?.(phone.open);
     render(true);
@@ -170,7 +189,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     destroy() {
       if (destroyed) return; destroyed = true;
       doc.removeEventListener?.('keydown', onKey);
-      btn.remove?.(); panel.remove?.();
+      btn.remove?.(); panel.remove?.(); touch.remove?.();
     },
   };
 }

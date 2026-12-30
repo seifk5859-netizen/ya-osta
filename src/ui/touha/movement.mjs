@@ -3,10 +3,11 @@ export const SPEEDS = { walk: 1.4, run: 4.2, tired: 0.9 }; // م/ث
 export const GRIPS = ['none', 'phone', 'steering', 'gear', 'bag', 'tray'];
 
 export function createHeroState() {
-  return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, stamina: 1, grip: 'none', moving: false };
+  return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, stamina: 1, exhausted: false, grip: 'none', moving: false };
 }
 
 export function setGrip(state, grip) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!GRIPS.includes(grip)) return { ok: false, reason: 'unknown_grip' };
   state.grip = grip;
   return { ok: true, grip };
@@ -25,26 +26,33 @@ export function stepHero(state, input, dt, colliders = []) {
   // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
   state.x = fin(state.x); state.z = fin(state.z);
   state.vx = fin(state.vx); state.vz = fin(state.vz);
+  const spd0 = Math.hypot(state.vx, state.vz);
+  if (spd0 > 6) { state.vx *= 6 / spd0; state.vz *= 6 / spd0; } // سرعة فاسدة لا تخترق حيطان
   state.heading = shortestAngle(fin(state.heading));
   state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
   const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
   const ix = Math.min(1, Math.max(-1, fin(input?.x))), iz = Math.min(1, Math.max(-1, fin(input?.z)));
   const len = Math.hypot(ix, iz);
-  const wantRun = !!input?.run && state.stamina > 0.05;
-  const target = len > 0.01
-    ? (wantRun ? SPEEDS.run : (state.stamina <= 0.05 ? SPEEDS.tired : SPEEDS.walk))
-    : 0;
-  const dx = len > 0.01 ? (ix / len) * target : 0;
-  const dz = len > 0.01 ? (iz / len) * target : 0;
+  // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
+  if (state.stamina <= 0.05) state.exhausted = true;
+  else if (state.stamina >= 0.25) state.exhausted = false;
+  const wantRun = !!input?.run && !state.exhausted && state.stamina > 0.05;
+  const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
+  const base = wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk);
+  const target = analog * base < 0.06 ? 0 : analog * base; // لا زحف صامت
+  const dx = len > 0.12 ? (ix / len) * target : 0;
+  const dz = len > 0.12 ? (iz / len) * target : 0;
   const accel = target > 0 ? 6 : 10; // م/ث²
-  const blend = Math.min(1, accel * step / Math.max(target, 1));
+  const blend = 1 - Math.exp(-accel * step / Math.max(target, 1)); // مستقل عن معدل الفريمات
   state.vx += (dx - state.vx) * blend;
   state.vz += (dz - state.vz) * blend;
   // تكامل منفصل المحاور + اصطدام منزلق اختياري بنفس صيغة عوائق index.html {minX,maxX,minZ,maxZ}
   let hit = false;
   const boxes = Array.isArray(colliders) ? colliders : [];
-  const blocked = (x, z) => boxes.some(b => b && x > b.minX - HERO_RADIUS && x < b.maxX + HERO_RADIUS
-                                          && z > b.minZ - HERO_RADIUS && z < b.maxZ + HERO_RADIUS);
+  const valid = b => b && [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite) && b.minX <= b.maxX && b.minZ <= b.maxZ;
+  const inside = (b, x, z) => x > b.minX - HERO_RADIUS && x < b.maxX + HERO_RADIUS && z > b.minZ - HERO_RADIUS && z < b.maxZ + HERO_RADIUS;
+  // صندوق يحتوي البطل أصلًا لا يحبسه: الخروج مسموح، الدخول من برّه ممنوع
+  const blocked = (x, z) => boxes.some(b => valid(b) && !inside(b, state.x, state.z) && inside(b, x, z));
   const nx = state.x + state.vx * step;
   if (blocked(nx, state.z)) { state.vx = 0; hit = true; } else state.x = nx;
   const nz = state.z + state.vz * step;
