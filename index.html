@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>وردية بحر النور — لعبة حياة مصرية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1622">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بحر النور">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#0b1622;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#fff}
@@ -83,6 +91,8 @@
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية.</p>
   <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس</p>
   <button id="startBtn">ابدأ الوردية ▶</button>
+  <button id="installBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;font-size:16px;font-weight:700;cursor:pointer">📲 ثبّت اللعبة على الموبايل</button>
+  <p id="installHint" hidden style="font-size:13px;opacity:.85;margin-top:10px"></p>
   <p style="font-size:13px;opacity:.75">نسخة أولى قابلة للعب — الاسم مؤقت لحد ما نخلص فحص الأسماء</p>
 </div></div>
 
@@ -1890,6 +1900,37 @@ const onResize = () => {
   renderer.setSize(innerWidth, innerHeight);
 };
 addEventListener('resize', onResize); onResize(); // بورتريه من أول تحميل لا بعد أول تدوير
+</script>
+<script>
+/* PWA: تسجيل service worker وزر التثبيت — منفصل عن منطق اللعبة */
+(function () {
+  if ('serviceWorker' in navigator) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  const btn = document.getElementById('installBtn');
+  const hint = document.getElementById('installHint');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) return;
+  let deferred = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    btn.hidden = false;
+  });
+  btn.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    const choice = await deferred.userChoice.catch(() => null);
+    if (choice && choice.outcome === 'accepted') btn.hidden = true;
+    deferred = null;
+  });
+  addEventListener('appinstalled', () => { btn.hidden = true; hint.hidden = true; });
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIOS) {
+    hint.textContent = '📲 للتثبيت على آيفون: دوس زر المشاركة في سفاري واختار «إضافة إلى الشاشة الرئيسية».';
+    hint.hidden = false;
+  }
+})();
 </script>
 </body>
 </html>
