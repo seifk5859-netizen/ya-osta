@@ -25,7 +25,7 @@ export function attachTouhaUi(opts = {}) {
   if (!game || typeof game !== 'object') return deadApi('no_game');
   try { for (const k of ['money','familyNeed','familyPaid','battery','volume','muted','phoneDead']) if (k in game) game[k] = game[k]; } catch { return deadApi('game_readonly'); } // game جزئي القراءة بس: شكل آمن لا رمي في التطبيع
   if (!doc?.createElement || !doc.body) return deadApi('no_dom'); // فشل توصيل لا يعدّل game
-  if (['touha-phone','touha-phone-btn','touha-offer','touha-touch'].some(id => doc.getElementById?.(id))) return deadApi('already_mounted'); // أي بقايا تركيب تمنع ازدواج ids // تركيب تاني فاشل لا يعدّل game التاني
+  if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav'].some(id => doc.getElementById?.(id))) return deadApi('already_mounted'); // أي بقايا تركيب تمنع ازدواج ids // تركيب تاني فاشل لا يعدّل game التاني
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
   const has = k => Object.hasOwn(game, k) && game[k] !== undefined && game[k] !== null;
   game.familyNeed = Math.ceil(Math.max(0, num(game.familyNeed, has('familyNeed') ? 0 : 180))); // فاسد صريح غير غايب: NaN لا يخلق فلوس/حاجة
@@ -77,18 +77,17 @@ export function attachTouhaUi(opts = {}) {
       game.money = Math.floor(Math.max(0, num(game.money, 0)));
     else game.money = phone.wallet; // NaN لحظي من المضيف لا يصفّر الفلوس نهائيًا
     if (pendingLedgerLabel && Date.now() - pendingLedgerAt > 10000) { pendingLedgerLabel = null; pendingLedgerDelta = null; } // وسم قديم لا يلوّن حركة بعدين
-    if (adoptMoneyOnce) { adoptMoneyOnce = false; lastMoney = game.money; } // لعبة جديدة: أول ضبط فلوس اعتماد لا دخل وهمي في الدفتر
     if (game.money !== lastMoney) { const deltaM = game.money - lastMoney; pushLedger(pendingLedgerLabel && pendingLedgerDelta === deltaM ? pendingLedgerLabel : (deltaM > 0 ? 'دخل' : 'مصروف'), deltaM); pendingLedgerLabel = null; pendingLedgerDelta = null; lastMoney = game.money; } // دفتر محفظة من فرق المضيف، لا شغل عند مختار
     phone.wallet = game.money;
     phone.familyNeed = game.familyNeed - game.familyPaid;
     phone.familySentToday = game.familyPaid;
-    const extBatt = num(game.battery, NaN);
+    const extBatt = resetting ? NaN : num(game.battery, NaN); // أثناء reset بطارية opts حاكمة: callback يصفّر game.battery ثم يعرض شغلانة لا يقتلها
     if (Number.isFinite(extBatt) && Math.abs(extBatt - lastBattery) > 1e-9) { game.battery = extBatt;
       phone.battery = Math.min(1, Math.max(0, game.battery));
       if (phone.battery > 0.05) phone.dead = false;
       else if (game.phoneDead || phone.battery <= 0) { phone.dead = true; phone.open = false; } // صفر خارجي لاتش
     }
-    if (game.phoneDead === true && !phone.dead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; } // موت خارجي بلا تغيير رقم بطارية يُحترم
+    if (!resetting && game.phoneDead === true && !phone.dead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; } // موت خارجي بلا تغيير رقم بطارية يُحترم
     game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
     if (!wasDead && batteryDead(phone)) deathPending = true; // أي مسار يقتل البطارية يبلّغ مرة واحدة مركزيًا
     if (wasOpenR && !phone.open && batteryDead(phone)) deathPending = true;
@@ -100,7 +99,7 @@ export function attachTouhaUi(opts = {}) {
     if (lost) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lost }));
     if (lostNext) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lostNext }));
     saveLocal(); safe(persist); };
-  let acc = 0, destroyed = false, wasOpen = false, lowWarned = false, lastSyncAt = null, paused = false, pendingLedgerAt = 0, adoptMoneyOnce = false;
+  let acc = 0, destroyed = false, resetting = false, wasOpen = false, lowWarned = false, lastSyncAt = null, paused = false, pendingLedgerAt = 0;
   const gesture = () => { safe(() => snd.unlock?.()); }; // المستمع يفضل: سياق اتقطع بمكالمة يرجع بأول إيماءة، لا صوت ميت للأبد
   doc.addEventListener?.('pointerdown', gesture); doc.addEventListener?.('keydown', gesture); // أول إيماءة في أي حتة تفتح الصوت، لا زر الموبايل بس
   const announceTick = tick => { if (tick.promoted && phone.offer) safe(() => snd.notify?.());
@@ -177,6 +176,7 @@ export function attachTouhaUi(opts = {}) {
     },
     chargeTo(target) { // شحن لنسبة صريحة عند البنزينة/البيت: charge(30) من صفر = ٦٪ بس، فالمثال القديم كان مضلّلًا
       if (destroyed) return 0;
+      resync(); announceDeath(); // بطارية المضيف الحالية أولًا: موت خارجي بلا sync كان يخلي chargeTo يحسب من قيمة قديمة فيرجع بلا شحن أو يهبط تحت اللاتش
       const t = target === Infinity ? 1 : clamp01(target); if (!(t > phone.battery)) return phone.battery; // chargeTo(Infinity) شحن كامل زي charge(Infinity)
       return api.charge((t - phone.battery) / 0.002); // مفكوك من الكائن لا يرمي
     },
@@ -192,12 +192,16 @@ export function attachTouhaUi(opts = {}) {
       if (o.volume !== undefined) { try { snd.setVolume?.(o.volume); } catch {} game.volume = snd.volume; }
       if (o.muted !== undefined) { try { snd.setMuted?.(!!o.muted); } catch {} game.muted = !!snd.muted; }
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; lowWarned = false; deathPending = false;
+      resetting = true;
       if (wasOpenReset) safe(() => onToggle?.(false)); // تصفير قبل callbacks: عرض جديد من callback يعيش لا يُمسح
       if (lostOffer) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostOffer }));
       if (lostNext) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostNext }));
       if (lostJob) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'reset', offer: lostJob }));
+      resetting = false;
+      game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; // بطارية reset({battery}) هي الحاكمة: callback يصفّر game.battery لا يقتل موبايل اللعبة الجديدة
+      hud.resetConfirms?.(); // تأكيد إلغاء/إرسال مسلّح من اللعبة القديمة لا يحسم بضغطة واحدة في الجديدة
       resync(); // محفظة/حاجة اللعبة الجديدة فورًا، لا قيم قديمة لحد أول sync
-      adoptMoneyOnce = true; // بعد resync الريسيت: أول ضبط فلوس للعبة الجديدة اعتماد لا مصروف وهمي في الدفتر
+      // عقد الريسيت: المضيف يضبط فلوس/حاجة اللعبة الجديدة قبل reset() فتُعتمد هنا، وأول أجرة بعدها تدخل الدفتر لا تُبتلع
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
       saveLocal(true); safe(persist); hud.notifyChanged(); return { ok: true, battery: phone.battery };
     },

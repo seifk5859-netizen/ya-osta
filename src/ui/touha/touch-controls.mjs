@@ -290,7 +290,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // z-index 7 تحت الأزرار (8) والموبايل (8) والبانر (11): السحب من فراغ الشاشة بس.
   // أي زر مضيف على الشاشة لازم z-index>=8 وإلا منطقة النظر تبلع دوسه.
   let lookSens = Number.isFinite(lookSensitivity) ? Math.min(3, Math.max(0.3, lookSensitivity)) : 1;
-  const lookState = createLookState(); let lookEl = null, hintEl = null, hintTimer = null;
+  const lookState = createLookState(); let lookEl = null, hintEl = null, hintTimer = null, hintDone = false;
   const hideHint = () => { if (hintEl) hintEl.hidden = true; if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; } };
   const endLook = type => { const r = reduceLookEvent(lookState, { type }, lookSens); if (r) try { onLook?.(r); } catch {} };
   if (typeof onLook === 'function') {
@@ -302,7 +302,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (type === 'down') { try { lookEl.setPointerCapture?.(e.pointerId); } catch {} }
       const r = reduceLookEvent(lookState, { type, pointerId: e.pointerId ?? 0, x: e.clientX, y: e.clientY }, lookSens);
       if (!r) return;
-      if (lookState.dist > 24) { hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} } // أول سحبة ناجحة: التلميح خلص مهمته
+      if (lookState.dist > 24 && !hintDone) { hintDone = true; hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} } // أول سحبة ناجحة مرة واحدة: لا كتابة localStorage مع كل pointermove
       try { onLook(r); } catch {}
     };
     lookEl.addEventListener('pointerdown', lookHandler('down'));
@@ -316,7 +316,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       hintEl = doc.createElement('div'); hintEl.id = 'touha-look-hint';
       hintEl.textContent = 'اسحب على الشاشة عشان تبص حواليك 👀';
       doc.body.appendChild(hintEl);
-      hintTimer = setTimeout(() => { hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} }, 6000);
+      hintTimer = setTimeout(() => { if (!hintDone) { hintDone = true; hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} } }, 6000);
       hintTimer?.unref?.();
     }
   }

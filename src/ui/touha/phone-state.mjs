@@ -126,6 +126,8 @@ export function setOffer(state, offer = {}) {
   // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا
   for (const k of ['pickupM','tripM','etaMin']) { const v = num(offer[k]); if (Number.isFinite(v) && v >= 0) incoming[k] = Math.min(1e6, v); }
   if (typeof offer.dest === 'string' && offer.dest.trim()) incoming.dest = clip(offer.dest.trim(), 60);
+  if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === state.activeJob.id && incoming.kind === state.activeJob.kind)
+    return { ok: true, duplicate: true, active: true, offer: null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
   if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };

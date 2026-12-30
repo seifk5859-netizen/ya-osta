@@ -1224,8 +1224,8 @@ ui34.phone.open = true; ui34.offer({ id: 'R34', fare: 10, expiresIn: 60 });
 ui34.reset({ battery: 0.9 });
 ok(ui34.phone.open === false && ui34.phone.dead === false, 'r34 reset actually closes phone and clears dead latch');
 ok(ui34.phone.offer?.id === 'NEW34', 'r34 offer created inside reset callback survives reset');
-game34.money = 240; ui34.sync(0.2);
-ok(!ui34.phone.ledger.some(x => x.delta === -260), 'r34 new-game money set after reset is not phantom ledger expense');
+game34.money += 50; ui34.sync(0.2);
+ok(ui34.phone.ledger.some(x => x.delta === 50), 'r35 first fare after reset enters ledger (host sets new-game money before reset)');
 ok(ui34.chargeTo(Infinity) === 1, 'r34 chargeTo(Infinity) full charge');
 ui34.setNav({ label: 'الكورنيش', distM: 800, bearingDeg: 90 });
 ui34.offer({ id: 'J34', fare: 30, expiresIn: 60 });
@@ -1249,3 +1249,39 @@ const hc34 = chc34({}); hc34.setMode('drive');
 let st34; for (let i = 0; i < 40; i++) st34 = hc34.step(0.5, {});
 ok(st34.stamina > 0.9, 'r34 stamina regenerates while driving');
 console.log(`touha ui tests round34: ${n}/${n} passed`);
+
+// جولة 35: حبة هدف دائمة بره الموبايل من نفس setNav، بلا توصيل جديد ولا ازدواج
+const doc35 = fakeDoc();
+const ui35 = attachTouhaUi({ game: { money: 300, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc35, storage: false });
+const nav35 = doc35.getElementById('touha-nav');
+ok(nav35 && nav35.hidden === true, 'r35 nav pill hidden without nav (no break for unwired host)');
+ui35.setNav({ label: 'محطة بنزين', distM: 850, relativeBearingDeg: 90 }); ui35.hud.render(true);
+ok(nav35.hidden === false && nav35.textContent.includes('محطة بنزين') && nav35.textContent.includes('850م') && nav35.textContent.includes('➡️'), 'r35 nav pill shows arrow/label/distance outside phone');
+ui35.phone.open = true; ui35.hud.render(true);
+ok(nav35.hidden === true, 'r35 nav pill hides while phone panel open (no duplication)');
+ui35.phone.open = false; ui35.offer({ id: 'N35', fare: 40, expiresIn: 60 }); ui35.hud.render(true);
+ok(nav35.hidden === true, 'r35 nav pill hides behind offer banner');
+const { respondOffer: ro35 } = await import('../src/ui/touha/phone-state.mjs');
+ro35(ui35.phone, true); ui35.hud.render(true);
+ok(nav35.hidden === true && doc35.getElementById('touha-jobstrip').hidden === false, 'r35 active job strip owns nav display, pill stays hidden');
+ui35.setJobStage('done'); ui35.setNav({ label: 'البيت', distM: 2400, relativeBearingDeg: -90 }); ui35.hud.render(true);
+ok(nav35.hidden === false && nav35.textContent.includes('البيت') && nav35.textContent.includes('2.4كم') && nav35.textContent.includes('⬅️'), 'r35 nav pill returns after job done with km distance');
+ui35.setNav(null); ui35.hud.render(true);
+ok(nav35.hidden === true, 'r35 clearing nav hides pill');
+ui35.destroy();
+ok(nav35.removed === true, 'r35 destroy removes nav pill');
+console.log(`touha ui tests round35: ${n}/${n} passed`);
+
+// جولة 35ب: قفل عيوب مراجعة منطق مثبتة بسكربتات
+const game35b = { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.9 };
+const ui35b = attachTouhaUi({ game: game35b, doc: fakeDoc(), storage: false });
+ui35b.phone.open = true; game35b.battery = 0; // موت خارجي بلا sync
+ok(ui35b.chargeTo(0.5) === 0.5 && ui35b.phone.open === false, 'r35 chargeTo resyncs external death first, lands on target');
+ok(ui35b.chargeTo(0.95) === 0.95 && !ui35b.phone.dead, 'r35 chargeTo from dead lands above latch');
+ui35b.destroy();
+const { setOffer: so35, respondOffer: ro35b } = await import('../src/ui/touha/phone-state.mjs');
+const p35 = createPhoneState({ battery: 0.9 });
+so35(p35, { id: 'J35', fare: 50, expiresIn: 30 }); ro35b(p35, true);
+const dup35 = so35(p35, { id: 'J35', fare: 50, expiresIn: 30 });
+ok(dup35.ok && dup35.active && p35.offer === null && p35.activeJob.id === 'J35', 'r35 re-offer of active job is duplicate, no ghost offer');
+console.log(`touha ui tests round35 final: ${n}/${n} passed`);
