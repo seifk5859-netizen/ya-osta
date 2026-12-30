@@ -56,6 +56,7 @@ const CSS = `
 #touha-phone-btn .tp-badge{position:absolute;top:-6px;inset-inline-end:-6px;background:#e53935;color:#fff;
  border-radius:99px;min-width:22px;height:22px;line-height:22px;font-size:12px;padding:0 5px}
 #touha-touch{position:fixed;z-index:8;bottom:calc(14px + env(safe-area-inset-bottom,0px));inset-inline-end:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:10px;direction:rtl}
+#touha-touch[hidden]{display:none}
 #touha-touch button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:26px;cursor:pointer;font-family:inherit;touch-action:manipulation}
 #touha-touch button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 #touha-offer{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,94vw);direction:rtl;
@@ -190,7 +191,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
           if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }); // سكوت لما آخر صباع يترفع بس
       // شبكة أمان: رفع الصباع بره الزر وفشل الالتقاط لا يعلّق الكلاكس لحد السقف
       const releaseAll = () => { if (hornPointers.size) { hornPointers.clear(); suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} } };
-      if (touchButtons) { doc.addEventListener?.('pointerup', releaseAll); doc.addEventListener?.('pointercancel', releaseAll); hornDocRelease = releaseAll; } // بلا أزرار لمس: لا مستمعين على doc أصلًا
+      const docRelease = e => { if (!hornPointers.delete(e?.pointerId ?? 0)) return; suppressClickUntil = Date.now() + 700; if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }; if (touchButtons) { doc.addEventListener?.('pointerup', docRelease); doc.addEventListener?.('pointercancel', docRelease); hornDocRelease = docRelease; } // بلا أزرار لمس: لا مستمعين على doc أصلًا
       hornRelease = releaseAll;
     }
     b.addEventListener('click', () => {

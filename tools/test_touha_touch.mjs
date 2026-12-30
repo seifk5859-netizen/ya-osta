@@ -200,3 +200,9 @@ ok(deriveDriveInput(s21b).gas === true, 'JSON-restored touch state rebuilt, no c
 console.log(`touha touch tests round21: ${n}/${n} passed`);
 
 console.log(`touha touch tests round22: ${n}/${n} passed`);
+// جولة 22ب: إفلات على زر تاني لا يعلّق توجيه
+const s22b = createTouchInput();
+reduceTouchEvent(s22b, { type: 'down', pointerId: 1, control: 'left' });
+reduceTouchEvent(s22b, { type: 'up', pointerId: 1, control: 'gas' });
+ok(deriveDriveInput(s22b).steer === 0, 'r22b release on other button clears steer');
+console.log(`touha touch tests round22b: ${n}/${n} passed`);

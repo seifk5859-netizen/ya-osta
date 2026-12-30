@@ -74,10 +74,10 @@ export function createAudioEngine(opts = {}) {
     if (!engine) return false;
     const e = engine; engine = null;
     try { e.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch {}
-    try { e.osc.stop(ctx.currentTime + 0.25); e.sub.stop(ctx.currentTime + 0.25); } catch {}
-    if (e.gen === generation) { active = Math.max(0, active - 2); fading += 2; // موتور مذبذبان: يُحسب صوتين في السقف // تلاشي 0.25ث محسوب: دورات سريعة لا تكدّس فوق السقف
-      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - 2); } };
-      e.osc.onended = () => { fin(); try { e.osc.disconnect(); e.sub.disconnect(); e.filter.disconnect(); e.g.disconnect(); } catch {} };
+    try { e.osc.stop(ctx.currentTime + 0.25); e.sub?.stop(ctx.currentTime + 0.25); } catch {}
+    if (e.gen === generation) { active = Math.max(0, active - (e.voices ?? 2)); fading += (e.voices ?? 2); // موتور مذبذبان: يُحسب صوتين في السقف // تلاشي 0.25ث محسوب: دورات سريعة لا تكدّس فوق السقف
+      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - (e.voices ?? 2)); } };
+      e.osc.onended = () => { fin(); try { e.osc.disconnect(); e.sub?.disconnect(); e.filter.disconnect(); e.g.disconnect(); } catch {} };
       if (typeof setTimeout === 'function') setTimeout(fin, 300)?.unref?.(); }
     return true;
   }
@@ -143,19 +143,19 @@ export function createAudioEngine(opts = {}) {
       try {
         if (!engine) {
           if (active + fading + Math.min(2, maxVoices) > maxVoices) return false;
-          const osc = ctx.createOscillator(), sub = ctx.createOscillator();
+          const osc = ctx.createOscillator(), sub = maxVoices >= 2 ? ctx.createOscillator() : null;
           const filter = ctx.createBiquadFilter(), g = ctx.createGain();
-          osc.type = 'sawtooth'; sub.type = 'square';
+          osc.type = 'sawtooth'; if (sub) sub.type = 'square';
           filter.type = 'lowpass'; filter.Q.value = 2;
           g.gain.value = 0.0001;
-          osc.connect(filter); sub.connect(filter); filter.connect(g); g.connect(master);
-          made = { osc, sub, filter, g, gen: generation, rpm: -1, load: -1 }; // قبل start: فشل التاني لا يسرّب الأول
-          osc.start(); sub.start();
-          engine = made; active += 2;
+          osc.connect(filter); sub?.connect(filter); filter.connect(g); g.connect(master);
+          made = { osc, sub, filter, g, gen: generation, rpm: -1, load: -1, voices: sub ? 2 : 1 }; // قبل start: فشل التاني لا يسرّب الأول
+          osc.start(); sub?.start();
+          engine = made; active += made.voices;
         }
         const f = 48 + rpm * 172; // 48Hz سلانسيه لحد ~220Hz عند الخط الأحمر
         engine.osc.frequency.setTargetAtTime(f, t, 0.05);
-        engine.sub.frequency.setTargetAtTime(f / 2, t, 0.05);
+        engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime(320 + rpm * 1500 + load * 700, t, 0.08);
         engine.g.gain.setTargetAtTime(0.035 + load * 0.05 + rpm * 0.02, t, 0.09);
         engine.rpm = rpm; engine.load = load; lastEngineCall = Date.now();
@@ -166,9 +166,9 @@ export function createAudioEngine(opts = {}) {
         }
         return true;
       } catch { // فشل إنشاء/أتمتة لا يسمم المحرك ولا يسرّب عدّاد أصوات
-        if (made) { if (engine===made) active = Math.max(0, active - 2); engine = null;
-          try { made.osc.stop(); made.sub.stop(); } catch {}
-          try { made.osc.disconnect(); made.sub.disconnect(); made.filter.disconnect(); made.g.disconnect(); } catch {} }
+        if (made) { if (engine===made) active = Math.max(0, active - (made.voices ?? 2)); engine = null;
+          try { made.osc.stop(); made.sub?.stop(); } catch {}
+          try { made.osc.disconnect(); made.sub?.disconnect(); made.filter.disconnect(); made.g.disconnect(); } catch {} }
         return false;
       }
     },

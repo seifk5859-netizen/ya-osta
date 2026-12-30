@@ -50,10 +50,8 @@ export function reduceTouchEvent(state, ev = {}) {
     if (control === 'right') state.lastSteer = 1;
   } else if (['up', 'cancel', 'lostcapture'].includes(type)) {
     for (const s of [...Object.values(state.held), ...Object.values(state.edge)]) s.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
-    if ((control === 'left' || control === 'right') && state.held.left.size === 0 && state.held.right.size === 0)
-      state.lastSteer = 0;
-    else if (control === 'left' && state.held.left.size === 0 && state.held.right.size > 0) state.lastSteer = 1;
-    else if (control === 'right' && state.held.right.size === 0 && state.held.left.size > 0) state.lastSteer = -1;
+    state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
+      : state.held.right.size ? 1 : state.held.left.size ? -1 : 0; // أي إفلات يعيد الحساب: انزلاق لزر تاني لا يعلّق توجيه
   }
   return state;
 }

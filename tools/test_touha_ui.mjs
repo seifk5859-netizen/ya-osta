@@ -847,3 +847,9 @@ for(let i=0;i<180;i++) c22.step(1/60,{});
 ok(c22.hero.z>1 && Math.hypot(c22.hero.vx,c22.hero.vz)<=SPEEDS.walk*0.72+0.02,'r22 phone foot touch walks at grip speed');
 c22.setMode('drive'); ok(t22.enabled===false,'r22 phone in car disables drive touch');
 console.log(`touha ui tests round22: ${n}/${n} passed`);
+// جولة 22ب: كيبورد مع لمس خامل
+const t22b={enabled:true,input:{x:0,z:0,run:false},setEnabled(v){this.enabled=v;},setMode(){},heroInput(){return this.input;}};
+const c22b=createHeroController({touch:t22b}); c22b.setMode('foot');
+for(let i=0;i<120;i++) c22b.step(1/60,{keyboard:{x:0,z:1,run:true}});
+ok(c22b.hero.z>1,'r22b idle touch does not block keyboard');
+console.log(`touha ui tests round22b: ${n}/${n} passed`);
