@@ -87,6 +87,7 @@
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
+import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربيات تامر المفصّل (داخلية ودركسيون)
 import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
@@ -227,65 +228,25 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc });
   window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
-/* ============ العربيات الإجرائية: جسم، كابينة، عجل بيلف، نور ============ */
-function makeCar(color, taxi = false, scale = 1) {
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: .32, metalness: .25 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x16283a, roughness: .12, metalness: .4 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.82, .62, 4.4), paint);
-  body.position.y = .62; body.castShadow = true; g.add(body);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.7, .34, .9), paint);
-  nose.position.set(0, .5, -2.35); nose.castShadow = true; g.add(nose);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, .62, 2.2), glass);
-  cabin.position.set(0, 1.18, .18); cabin.castShadow = true; g.add(cabin);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.7, .1, 2.3), paint);
-  roof.position.set(0, 1.53, .18); roof.castShadow = true; g.add(roof);
-  const bumperMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .8 });
-  for (const z of [-2.62, 2.26]) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(1.86, .3, .28), bumperMat);
-    b.position.set(0, .42, z); g.add(b);
-  }
-  const wheelGeo = new THREE.CylinderGeometry(.36, .36, .26, 18);
-  const tyreMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: .95 });
-  const hubMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: .35, metalness: .7 });
-  const wheels = [], frontPivots = [];
-  for (const [x, z, front] of [[-.82, -1.5, 1], [.82, -1.5, 1], [-.82, 1.45, 0], [.82, 1.45, 0]]) {
-    const pivot = new THREE.Group(); pivot.position.set(x, .36, z);
-    const w = new THREE.Mesh(wheelGeo, tyreMat);
-    w.rotation.z = Math.PI / 2; w.castShadow = true;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .28, 10), hubMat);
-    hub.rotation.z = Math.PI / 2;
-    pivot.add(w, hub); g.add(pivot);
-    wheels.push(pivot); if (front) frontPivots.push(pivot);
-  }
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xffecb3, emissiveIntensity: .25 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, emissive: 0xd32f2f, emissiveIntensity: .35 });
-  for (const x of [-.62, .62]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(.42, .18, .08), headMat);
-    hl.position.set(x, .66, -2.78); g.add(hl);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(.42, .16, .08), tailMat);
-    tl.position.set(x, .72, 2.24); g.add(tl);
-  }
-  if (taxi) {
-    const signTex = canvasTex(256, 96, (c, w, h) => {
+/* ============ العربيات: موديل تامر المفصّل 4.60×1.80×1.45م ============
+   جسم وكابينة وداخلية كاملة (تابلوه ودركسيون بيلف وكراسي) مدمجة حسب
+   الخامة في src/vehicles/car_model.mjs؛ المرور detail:'low' بلا داخلية. */
+function makeCar(color, taxi = false, scale = 1, detail = 'low') {
+  let signTexture;
+  if (taxi && detail === 'high') {
+    signTexture = canvasTex(256, 96, (c, w, h) => {
       c.fillStyle = '#111'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#ffd54f'; c.font = 'bold 56px system-ui'; c.textAlign = 'center';
       c.fillText('تاكسي', w / 2, h / 2 + 20);
     });
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.05, .4, .22),
-      new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffd54f, emissiveIntensity: .18 }));
-    sign.position.set(0, 1.82, .18); g.add(sign);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.86, .16, 4.42),
-      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .5 }));
-    stripe.position.y = .78; g.add(stripe);
   }
+  const g = buildCar(THREE, { color, taxi, detail, signTexture });
   g.scale.setScalar(scale);
-  g.userData = { wheels, frontPivots, headMat, tailMat };
   return g;
 }
 
 const player = {
-  mesh: makeCar(0xf9a825, true),
+  mesh: makeCar(0xf9a825, true, 1, 'high'),
   pos: new THREE.Vector3(3.5, 0, 26), heading: Math.PI, speed: 0, steer: 0,
   fuel: 80, damage: 0,
 };
@@ -843,8 +804,9 @@ function step(dt) {
   player.mesh.rotation.set(
     clamp((brake ? .022 : gas ? -.016 : 0), -.03, .03), player.heading,
     clamp(-player.steer * Math.abs(player.speed) * .0016, -.05, .05));
-  for (const w of player.mesh.userData.wheels) w.rotation.x -= player.speed * dt / .36;
+  for (const w of player.mesh.userData.wheels) w.rotation.x -= player.speed * dt / .33;
   for (const p of player.mesh.userData.frontPivots) p.rotation.y = player.steer * .42;
+  if (player.mesh.userData.steeringWheel) player.mesh.userData.steeringWheel.rotation.z = -player.steer * 2.4;
 
   /* المرور: خطوة IDM واحدة للكل، وبعدها الموضع والاتجاه من الحافة الحالية */
   stepTraffic(trafficGraph, trafficVehicles, dt, rnd);
@@ -856,7 +818,7 @@ function step(dt) {
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     t.heading += clamp(dh, -2.6 * dt, 2.6 * dt);
     t.mesh.rotation.y = t.heading;
-    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .36;
+    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .33;
     // خبطة مرور خفيفة
     if (!foot && t.mesh.position.distanceTo(player.pos) < 3.1 && Math.abs(player.speed) > 3) {
       vehicle.speed *= .4; player.speed = vehicle.speed; player.damage = clamp(player.damage + 5, 0, 100);
