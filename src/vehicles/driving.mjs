@@ -9,8 +9,16 @@ const HP_W = 745.7;
 const STEP = 1 / 60;
 
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
+// Infinity clamps to the bound like any huge finite value (throttle 1e9
+// is full throttle, so throttle Infinity must not suddenly be zero);
+// only NaN falls back to the low bound.
+const clamp = (v, lo, hi) => (v === Infinity ? hi : v === -Infinity ? lo :
+  Math.min(hi, Math.max(lo, finite(v, lo))));
 const clamp01 = (v) => clamp(v, 0, 1);
+// clamp with a non-bound default for missing/NaN, while Infinity still
+// clamps to the bound (finite() first would turn Infinity into default).
+const clampOr = (v, lo, hi, fallback) =>
+  clamp(Number.isFinite(v) || v === Infinity || v === -Infinity ? v : fallback, lo, hi);
 // Heading stays in [-PI, PI] forever: circling a block for an hour must not
 // grow it to thousands of radians in state, saves, or the render transform.
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -28,9 +36,9 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     // default each missing factor to 1, not to the clamp floor: missing
     // price_factor used to price fuel at 0.1x and power at 0.5x.
     fuelSpec: {
-      power_factor: clamp(finite(fuelSpec?.power_factor, 1), 0.5, 1.2),
-      engine_wear: clamp(finite(fuelSpec?.engine_wear, 1), 0.5, 2),
-      price_factor: clamp(finite(fuelSpec?.price_factor, 1), 0.1, 3),
+      power_factor: clampOr(fuelSpec?.power_factor, 0.5, 1.2, 1),
+      engine_wear: clampOr(fuelSpec?.engine_wear, 0.5, 2, 1),
+      price_factor: clampOr(fuelSpec?.price_factor, 0.1, 3, 1),
     },
     x: finite(opts.x), z: finite(opts.z),
     heading: finite(opts.heading), // radians, 0 = +Z, grows toward +X
@@ -39,15 +47,15 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     gear: 1, rpm: 900, engineLoad: 0,
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
-    engineTempC: clamp(finite(opts.engineTempC, 70), 40, 130),
+    engineTempC: clampOr(opts.engineTempC, 40, 130, 70),
     wear: clamp01(opts.wear ?? 0),
     // Passengers / cargo / delivery box. A loaded microbus or truck is a
     // different vehicle: slower off the line, longer to stop, thirstier.
-    loadKg: clamp(finite(opts.loadKg, 0), 0, classSpec.physics.mass_kg),
+    loadKg: clamp(opts.loadKg, 0, classSpec.physics.mass_kg),
     skidding: false,
     overheated: false,
   };
-  v.fuelLiters = clamp(finite(opts.fuelLiters, 20), 0, tankLiters(v));
+  v.fuelLiters = clampOr(opts.fuelLiters, 0, tankLiters(v), 20);
   v.overheated = v.engineTempC > 115;
   v.heading = wrapAngle(v.heading);
   if (v.fuelLiters <= 0) v.rpm = 0;
@@ -55,7 +63,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
 }
 
 export function setLoad(v, kg) {
-  v.loadKg = clamp(finite(kg, 0), 0, v.spec.physics.mass_kg);
+  v.loadKg = clamp(kg, 0, v.spec.physics.mass_kg);
   return v;
 }
 
@@ -63,7 +71,7 @@ export function setLoad(v, kg) {
 // price the economy passes in, so gas stays cheaper per fill than petrol92.
 export function refuel(v, liters, basePricePerLiter = 0) {
   const room = Math.max(0, tankLiters(v) - v.fuelLiters);
-  const addedLiters = Math.min(room, Math.max(0, finite(liters, 0)));
+  const addedLiters = clamp(liters, 0, room); // "fill it up" may pass Infinity
   v.fuelLiters += addedLiters;
   // Refuelling a dead car restarts the dashboard/audio contract at once:
   // rpm must not stay 0 with fuel in the tank until the next step.
@@ -90,8 +98,8 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   // the first step.
   const topMs = (classSpec.physics.top_speed_kmh / 3.6) *
     clamp(v.fuelSpec.power_factor, 0.5, 1.05);
-  v.speed = clamp(finite(save?.speed, 0), -4.2, topMs);
-  v.steer = clamp(finite(save?.steer, 0), -1, 1);
+  v.speed = clampOr(save?.speed, -4.2, topMs, 0);
+  v.steer = clampOr(save?.steer, -1, 1, 0);
   v.heading = wrapAngle(v.heading);
   // Dashboard/audio must agree with the restored state before the first
   // step: reversing shows gear -1, a hot engine shows overheated.
@@ -136,9 +144,10 @@ function substep(v, input, dt) {
   const handbrake = !!input.handbrake;
 
   // Steering: less lock at speed, smoothed toward the driver's input.
+  const startSpeed = v.speed;
   const speedAbs = Math.abs(v.speed);
   const maxSteerRad = 0.55 / (1 + speedAbs * 0.06); // ~31deg parking, ~7deg highway
-  const targetSteer = clamp(finite(input.steer, 0), -1, 1);
+  const targetSteer = clampOr(input.steer, -1, 1, 0);
   v.steer += clamp(targetSteer - v.steer, -3.2 * dt, 3.2 * dt);
   const steerRad = v.steer * maxSteerRad;
 
@@ -146,8 +155,12 @@ function substep(v, input, dt) {
   // power. Load (passengers/cargo) is real mass in every term below.
   v.overheated = v.engineTempC > 115;
   const effMass = p.mass_kg + v.loadKg;
-  const powerW = p.power_hp * HP_W * clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
+  // One power factor for every drive path: reverse used to ignore fuel,
+  // heat and wear, so an overheated worn engine reversed at full power
+  // while forward drive was cut to 45%.
+  const powerFactors = clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
     (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
+  const powerW = p.power_hp * HP_W * powerFactors;
   const gripAccel = p.grip * G;
   const brakeMps2 = p.brake_mps2 * (p.mass_kg / effMass);
   // Brake priority: drive force scales down with the brake pedal, both
@@ -167,30 +180,25 @@ function substep(v, input, dt) {
     // microbus in 3.9s. Cap by power-to-weight (loaded mass included),
     // scaled by throttle and the same fuel/heat/wear factors as powerW.
     const hpPerTon = p.power_hp / (effMass / 1000);
-    const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.2, 3.2) *
-      clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
-      (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
+    // Floor is first-gear torque, not power-to-weight: at 1.2 a loaded
+    // bus/truck could not climb even a 10% grade (net accel ~0 after
+    // slope + rolling resistance) and sat there revving forever.
+    const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
     accel += Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
       driveThrottle * launchCap, gripAccel * 0.75);
   }
   if (driveReverse > 0 && v.speed <= 0.5) {
-    accel -= Math.min(driveReverse * 2.2 * (p.mass_kg / effMass), gripAccel * 0.4);
+    accel -= Math.min(driveReverse * 2.2 * (p.mass_kg / effMass) * powerFactors,
+      gripAccel * 0.4);
   }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
-  // before pulling away. Without this the car coasts through the input.
-  // Brake all the way to a stop, not to 0.5 m/s: stopping the pedal-brake
-  // at 0.5 left a dead-engine car creeping forward on rolling resistance.
-  if (rawReverse > 0 && v.speed > 0) {
-    v.speed -= Math.min(v.speed, rawReverse * brakeMps2 * dt);
-  }
-  if (rawThrottle > 0 && v.speed < 0) {
-    v.speed += Math.min(-v.speed, rawThrottle * brakeMps2 * dt);
-  }
+  // before pulling away. That braking is applied once, below, together
+  // with the brake pedal and handbrake — see the unified brake there.
   // Slope (bridge ramps, garage exits): grade is rise/run, + = uphill in the
   // direction of travel. A held brake holds the car on the slope instead of
   // creeping; with no brake and no throttle the car rolls back.
-  const grade = clamp(finite(input.grade, 0), -0.35, 0.35);
+  const grade = clampOr(input.grade, -0.35, 0.35, 0);
   const slopeAccel = -(G * grade) / Math.sqrt(1 + grade * grade);
   // Holding force at a standstill is proportional, not a 0.3 threshold:
   // a light brake or the handbrake alone must hold the car on a slope it
@@ -211,17 +219,29 @@ function substep(v, input, dt) {
   }
   // Drag + rolling resistance.
   accel -= 0.00035 * v.speed * speedAbs + Math.sign(v.speed) * 0.12;
-  v.speed += accel * dt;
-  // Brakes never push the car backwards; handbrake locks the rear axle.
-  // Applied after integrating accel, so a brake stronger than the drive
-  // force holds the car at exactly 0 instead of creeping one substep of
-  // drive accel per frame.
-  if (brake > 0 && v.speed !== 0 && !holding) {
-    const decel = brake * brakeMps2 * dt;
-    v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), decel);
+  // Engine braking: lifting off in gear must slow the car. With drag and
+  // rolling resistance alone, coasting from 100 km/h took 151 s and
+  // 1.7 km to stop, so the car rolled through the city on no input. A
+  // dead engine (empty tank) has no engine braking and coasts longer.
+  if (v.fuelLiters > 0 && rawThrottle === 0 && rawReverse === 0 &&
+      brake === 0 && !handbrake && v.speed > 0.5) {
+    accel -= Math.min(0.9, 0.25 + v.speed * 0.02);
   }
-  if (handbrake && v.speed !== 0 && !holding) {
-    const decel = brakeMps2 * 0.7 * dt;
+  v.speed += accel * dt;
+  // One braking force, never stacked: brake pedal, opposing pedal and
+  // handbrake all act through the same tyres, so the strongest system
+  // wins. Stacking them stopped the taxi from 72 km/h in 13.0 m
+  // (reverse+brake) or 15.3 m (brake+handbrake) instead of 25.8 m —
+  // decel past the grip limit. Applied after integrating accel, so a
+  // brake stronger than the drive force holds the car at exactly 0
+  // instead of creeping one substep of drive accel per frame, and it
+  // brakes all the way to a stop, never pushing the car backwards.
+  const brakePedal = Math.max(brake,
+    rawReverse > 0 && startSpeed > 0 ? rawReverse : 0,
+    rawThrottle > 0 && startSpeed < 0 ? rawThrottle : 0,
+    handbrake ? 0.7 : 0);
+  if (brakePedal > 0 && v.speed !== 0 && !holding) {
+    const decel = brakePedal * brakeMps2 * dt;
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), decel);
   }
   const topMs = (p.top_speed_kmh / 3.6) * clamp(v.fuelSpec.power_factor, 0.5, 1.05);
@@ -270,8 +290,10 @@ function substep(v, input, dt) {
   v.engineTempC = clamp(v.engineTempC, 40, 130);
 
   // Wear grows with engine work and the fuel's wear factor (80/gas wear
-  // faster); reversing is engine work too, at half rate like its fuel load.
-  v.wear = clamp01(v.wear + (throttle + reverse * 0.5) *
+  // faster); reversing is engine work too, at half rate like its fuel
+  // load. Both pedals together are one engine working, not 1.5 engines:
+  // wear (and rpm below) take the max pedal, never the sum.
+  v.wear = clamp01(v.wear + Math.max(throttle, reverse * 0.5) *
     clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
 
   // Automatic gears from speed fraction; rpm follows within the gear band.
@@ -279,7 +301,7 @@ function substep(v, input, dt) {
   v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
   const band = frac >= 1 ? 1 : (frac * 5) % 1; // top of last gear, see restore
   v.rpm = v.fuelLiters > 0
-    ? Math.round(900 + throttle * 900 + reverse * 1400 + band * 3200)
+    ? Math.round(900 + Math.max(throttle * 900, reverse * 1400) + band * 3200)
     : 0; // empty tank: engine off, audio and dashboard must say so
   return v;
 }
