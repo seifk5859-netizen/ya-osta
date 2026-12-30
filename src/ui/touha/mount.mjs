@@ -105,7 +105,7 @@ export function mountTouhaSlice(opts = {}) {
     setSettings: p2 => destroyed ? false : touchOk ? touch.setSettings(p2) : false,
     setMode: m => destroyed ? { ok: false, reason: 'destroyed' } : !touchOk ? { ok: false, reason: 'no_touch' } : (m === 'foot' || m === 'drive') ? { ok: true, mode: touch.setMode(m) } : { ok: false, reason: 'unknown_mode' }, // fallback يرفض وضعًا فاسدًا زي hero-controller، وبعد destroy لا يحرّك لمس المضيف
     setCarry: () => ({ ok: false, reason }), gearShift: () => ({ ok: false, reason }),
-    refreshHost: () => false, ledger: () => false, sfx: () => false, setStamina: () => false,
+    refreshHost: () => false, ledger: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setStamina: () => false,
     charge: () => 0, chargeTo: () => 0, cancelJob: () => ({ ok: false, reason }),
     setJobStage: () => ({ ok: false, reason }), reset: () => { safe(() => touch?.clearLatches?.()); return { ok: false, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
     rolloverDay: () => ({ ok: false, reason }),
@@ -170,7 +170,7 @@ export function mountTouhaSlice(opts = {}) {
         safe(() => touha.syncAudio({ // كلاكس اللمس يُزامن كل فريم دائمًا: نسيان speedMs لا يصمّته؛ الموتور مشروط ببياناته فلا سلانسيه مفاجئ
           engineOn: hasAudio ? (fr.engineOn ?? (wantMode === 'foot' || heroCtl.mode === 'foot' ? false : true)) : undefined,
           rpm: hasAudio ? rpm : undefined, load: fr.load ?? (inp?.gas ? 1 : 0.3),
-          hornHeld: (heroCtl.mode === 'foot' ? false : fr.hornHeld ?? inp?.hornHeld ?? false), stamina: // كلاكس على الرجلين لا يزنّ
+          hornHeld: (heroCtl.mode === 'foot' ? false : fr.hornHeld ?? inp?.hornHeld ?? false), ambience: fr.ambience, stamina: // كلاكس على الرجلين لا يزنّ
            heroCtl.hero?.stamina })); }
       let heroResult = null;
       if (fr.hero && typeof fr.hero === 'object')
@@ -199,7 +199,7 @@ export function mountTouhaSlice(opts = {}) {
     setSettings: p2 => touha.setSettings(p2),
     setMode: m => heroCtl.setMode(m), setCarry: c => heroCtl.setCarry(c),
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
-    sfx: name => touha.sfx(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
+    sfx: name => touha.sfx(name), setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: need => { seenOfferEvents.clear(); return touha.rolloverDay(need); }, // يوم جديد: id الأمس لا يحجب عرض النهارده
     reset(o2) { seenOfferEvents.clear(); paused = false; safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); return touha.reset(o2); }, // بطل/وضع/بوز اللعبة القديمة لا يورثوا
     setPaused(v) { if (destroyed) return false; paused = !!v;

@@ -1987,3 +1987,37 @@ console.log(`touha ui tests round46: ${n}/${n} passed`);
   ok(mountSrc47.includes('hideLegacy === undefined ? !!hostSlot'), 'r47 hostSlot defaults hideLegacy');
 }
 console.log(`touha ui tests round47: ${n}/${n} passed`);
+
+// جولة 48: إعادة بناء الأصوات (أمر سيف seq249) بمحاكاة كاملة buffer/panner
+{
+  let t48 = 200, buf48 = 0, src48 = 0;
+  class P48 { constructor(){this.value=0;} setValueAtTime(v){this.value=v;} setTargetAtTime(v){this.value=v;} exponentialRampToValueAtTime(v){this.value=v;} }
+  class N48 { constructor(){this.gain=new P48();this.frequency=new P48();this.Q=new P48();this.pan=new P48();this.playbackRate=new P48();this.type='';}
+    connect(){} disconnect(){} start(){} stop(){} }
+  globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};this.sampleRate=8000;}
+    get currentTime(){return t48;}
+    createGain(){return new N48();} createOscillator(){return new N48();}
+    createBiquadFilter(){return new N48();} createStereoPanner(){return new N48();}
+    createDynamicsCompressor(){const c=new N48();c.threshold=new P48();c.ratio=new P48();return c;}
+    createBuffer(ch,len){buf48++;return{getChannelData:()=>new Float32Array(len)};}
+    createBufferSource(){src48++;return new N48();}
+    resume(){return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} addEventListener(){} };
+  const ae48 = createAudioEngine({ maxVoices: 12 });
+  ok(ae48.unlock() && ae48.setEngine(0.2, 0.5) && ae48.activeVoices === 2, 'r48 engine still 2 voices with noise exhaust');
+  ok(ae48.setAmbience(0.6) && ae48.ambienceOn && ae48.activeVoices === 3, 'r48 street ambience one voice');
+  ok(ae48.setAmbience(0.9) && ae48.activeVoices === 3, 'r48 ambience update reuses node');
+  t48 += 1; ok(ae48.trafficHorn({ dist: 40, pan: -0.5 }) === true, 'r48 distant traffic horn');
+  ok(ae48.trafficHorn({ dist: 10 }) === false, 'r48 traffic horn throttled');
+  t48 += 1; ok(ae48.step(1.4, 0, 'tile') === true && ae48.door() === true, 'r48 surface step + latch door');
+  const ae48c = createAudioEngine({ maxVoices: 12 }); ae48c.unlock(); // محاكاة لا تطلق onended: سقف الأصوات يمتلئ حسابيًا
+  ok(ae48c.sfx('brake') && ae48c.sfx('gear') && ae48c.sfx('belt') && ae48c.sfx('starter'), 'r48 new sfx brake/gear/belt/starter');
+  ae48c.close();
+  ok(buf48 === 2 && src48 > 3, 'r48 one shared noise buffer per engine reused');
+  ok(ae48.stopAmbience() && !ae48.ambienceOn, 'r48 ambience stops');
+  ae48.close();
+  // أولوية كلاكس عند سقف ضيق: موتور مالئ السقف لا يصمّت الكلاكس
+  const ae48b = createAudioEngine({ maxVoices: 2 }); ae48b.unlock(); ae48b.setEngine(0.3, 0.5);
+  ok(ae48b.setHorn(true) === true && ae48b.hornOn, 'r48 horn priority over engine at tight cap');
+  ae48b.close(); delete globalThis.AudioContext;
+}
+console.log(`touha ui tests round48: ${n}/${n} passed`);

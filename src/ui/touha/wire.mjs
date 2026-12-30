@@ -16,7 +16,7 @@ const num = (v, d = 0) => Number.isFinite(v) ? v : (typeof v === 'string' && v.t
 const safe = fn => { try { fn?.(); } catch {} };
 const deadApi = reason => ({ ok: false, reason, phone: null, audio: null, hud: null, sync: () => false,
   notify: () => ({ ok: false, reason }), offer: () => ({ ok: false, reason }),
-  charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, setSettings: () => false, settings: null, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
+  charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setSettings: () => false, settings: null, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
 
 export function attachTouhaUi(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
@@ -282,12 +282,15 @@ export function attachTouhaUi(opts = {}) {
       playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); hud.setSettings?.(playerSettings);
       saveLocal(true, true, [{ settings: Object.keys(partial) }]); announceDeath(); const cleanPartial = {}; // تبنّي حفظ قاتل يُعلن فورًا
       for (const k of Object.keys(partial)) if (k in playerSettings) cleanPartial[k] = playerSettings[k]; safe(() => onSettings?.(cleanPartial, { ...playerSettings })); return { ...playerSettings }; },
-    sfx(name){ return destroyed || paused ? false : !!snd.sfx?.(name); }, // صوت ورا قائمة الإيقاف ضد تصميم البوز // أحداث المضيف: crash/success/lowFuel/buy/expire/click/lowBattery
+    sfx(name){ return destroyed || paused ? false : !!snd.sfx?.(name); }, // صوت ورا قائمة الإيقاف ضد تصميم البوز // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key
+    setAmbience(level){ return destroyed ? false : !!snd.setAmbience?.(paused ? 0 : level); }, // أجواء شارع: مستوى زحمة 0..1، والبوز يطفيها
+    trafficHorn(o){ return destroyed || paused ? false : !!snd.trafficHorn?.(o); }, // كلاكس مرور بعيد {dist,pan}
     syncAudio(a = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
       if (destroyed || paused || !a || typeof a !== 'object') return false; // بوز: لا إحياء موتور من نداء فريم
       let ok = false;
       try { if (a.engineOn === false) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(a.rpm)) ok = !!snd.setEngine?.(a.rpm, a.load); } catch {} // engineOn:false يسكّت الموتور فورًا لا زنّة سلانسيه على الرجلين
       try { if (typeof a.hornHeld === 'boolean') ok = !!snd.setHorn?.(a.hornHeld) || ok; } catch {}
+      try { if (Number.isFinite(a.ambience)) ok = !!snd.setAmbience?.(a.ambience) || ok; } catch {} // أجواء من نفس نداء الفريم
       if (Number.isFinite(a.stamina)) hud.setStamina?.(a.stamina); // شريط تعب يتحرك من نفس نداء الفريم
       return ok;
     },
@@ -301,7 +304,7 @@ export function attachTouhaUi(opts = {}) {
       if (phone.activeJob) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: phone.activeJob })); // طلب شغال لا يبتلع بصمت زي reset
       phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.nav = null;
       hud.destroy();
-      try { snd.stopEngine?.(); snd.setHorn?.(false); } catch {} // صوت خارجي: موتور/كلاكس ما يزنّوش بعد التدمير، والسياق يفضل لصاحبه
+      try { snd.stopEngine?.(); snd.setHorn?.(false); snd.stopAmbience?.(); } catch {} // صوت خارجي: موتور/كلاكس/أجواء ما يزنّوش بعد التدمير، والسياق يفضل لصاحبه
       if (ownAudio) snd.close?.();
       legacy.forEach((el, i) => { if (el.style && el.style.display === 'none') el.style.display = legacyDisplay[i]; });
     },
