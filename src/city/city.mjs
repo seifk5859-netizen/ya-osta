@@ -824,10 +824,21 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     }, rnd);
     const base = new THREE.BoxGeometry(1, 1, 1);
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
-    const pos = [], nor = [], uv = [], idx = [];
+    const pos = [], nor = [], uv = [], idx = [], col = []; // تلوين لكل يافطة
     const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     plan.signs.forEach((sg, si) => {
+      // تباين اليُفط لكل محل (سماح): هاش ثابت من موضع اليافطة بالسنتيمتر
+      // يختار إضاءة .80/.87/.94/1.0 ولمحة دافئة أو باردة خفيفة، فلا تتوهج
+      // كل اليُفط بنفس الدرجة ليلًا ولا تبدو جديدة كلها نهارًا. الحد الأدنى
+      // .80 حتى يبقى الاسم مقروءًا. نفس الـMesh: صفر draw calls إضافية.
+      let hh = Math.imul(Math.round(sg.x * 100), 0x9E3779B1) ^
+        Math.imul(Math.round(sg.z * 100), 0x85EBCA6B) ^ 0x51ED270B;
+      hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
+      const hu = hh >>> 0, bright = .80 + (hu % 4) * .07; // .80..1.01
+      const lean = ((hu >>> 5) % 3) - 1; // -1 بارد، 0 محايد، 1 دافئ
+      const tint = [bright * (1 + lean * .03), bright, bright * (1 - lean * .04)]
+        .map(c => Math.min(1, c));
       const shopIdx = SHOPS.findIndex(x => x.kind === sg.kind);
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[sg.face]);
       mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
@@ -837,9 +848,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
-        if (Math.floor(i / 4) === 4) // وجه +z المحلي = وجه اليافطة نحو الشارع
+        if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
           uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 8);
-        else uv.push(u0 + .004, vTop - .004); // جوانب/ظهر بلون خلفية الخلية
+          col.push(tint[0], tint[1], tint[2]);
+        } else { // جوانب/ظهر: لون خلفية الخلية مخفوتًا لا حافة مشبعة
+          uv.push(u0 + .004, vTop - .004); col.push(.55, .53, .51);
+        }
       }
       for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + si * bp.count);
     });
@@ -847,9 +861,19 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
-    const signMat = std({ map: signAtlas, roughness: .55,
+    const signMat = std({ map: signAtlas, roughness: .55, vertexColors: true,
       emissive: 0xffffff, emissiveMap: signAtlas, emissiveIntensity: .18 });
+    // توهج اليافطة ليلًا يتبع لونها نفسه (إضاءة ولمحة الهاش): عامل فعلي
+    // ~.83..1.30 بدل درجة موحدة، والجوانب المخفوتة (.55) تخفت أكثر.
+    signMat.onBeforeCompile = sh => {
+      if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
+        console.warn('shop sign: emissivemap_fragment chunk missing, night tint skipped');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.3;');
+    };
+    signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor';
     const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 12);
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
