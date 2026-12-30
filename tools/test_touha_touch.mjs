@@ -27,3 +27,27 @@ const d = deriveDriveInput(s);
 ok(!d.gas && !d.brake && d.steer === 0, 'blur resets everything');
 ok(TOUCH_CONTROLS_CSS.includes('direction:ltr') && TOUCH_CONTROLS_CSS.includes('safe-area-inset') && TOUCH_CONTROLS_CSS.includes('64px'), 'css: ltr clusters + safe-area + 64px');
 console.log(`touha touch tests: ${n}/${n} passed`);
+// جولة 7: مدخل بطل نسبي للكاميرا وفرامل تغلب، وتخطيط بلا لفّ
+import { deriveHeroInput, mountTouchControls, TOUCH_CONTROLS_CSS as CSS7 } from '../src/ui/touha/touch-controls.mjs';
+const s7 = createTouchInput();
+reduceTouchEvent(s7, { type: 'down', pointerId: 1, control: 'gas' });
+reduceTouchEvent(s7, { type: 'down', pointerId: 2, control: 'brake' });
+ok(deriveHeroInput(s7).z === -1, 'hero: brake beats gas');
+reduceTouchEvent(s7, { type: 'up', pointerId: 2, control: 'brake' });
+const yaw7 = deriveHeroInput(s7, Math.PI / 2);
+ok(Math.abs(yaw7.x - 1) < 1e-9 && Math.abs(yaw7.z) < 1e-9, 'hero forward follows camera yaw');
+ok(!CSS7.includes('flex-wrap:wrap') && CSS7.includes('.td-row'), 'layout: pedal rows never wrap');
+class El7 { constructor(){this.children=[];this.dataset={};this.style={};}
+  append(...c){this.children.push(...c);} appendChild(c){this.children.push(c);return c;}
+  setAttribute(){} addEventListener(k,f){(this.l??={})[k]=f;} remove(){} }
+const doc7 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const inputs7 = [];
+const tc7 = mountTouchControls({ doc: doc7, onInput: i => inputs7.push(i) });
+ok(tc7.ok && tc7.mode === 'drive', 'touch mounts in drive mode');
+tc7.setEnabled(false);
+ok(tc7.enabled === false && tc7.input().gas === false, 'setEnabled(false) zeroes driving');
+tc7.setEnabled(true); tc7.setMode('foot');
+ok(tc7.mode === 'foot', 'setMode foot for on-foot hero');
+tc7.destroy();
+console.log(`touha touch tests round7: ${n}/${n} passed`);

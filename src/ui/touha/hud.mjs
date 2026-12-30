@@ -1,6 +1,6 @@
 // واجهة موبايل البطل الفعلية — DOM/CSS فقط: صفر draw call وصفر مثلث.
 // المضيف (تكامل مختار) يستدعي update() بحد أقصى 6 مرات/ثانية؛ لا rAF خاص هنا.
-import { PHONE_APPS, openApp, closePhone, sendFamilyNeeds, familyBasket, respondOffer } from './phone-state.mjs';
+import { PHONE_APPS, openApp, closePhone, sendFamilyNeeds, familyBasket, respondOffer, batteryDead } from './phone-state.mjs';
 
 export const APP_LABELS = {
   job: '🚖 الشغلانة', family: '👨‍👩‍👧 البيت', wallet: '💰 المحفظة',
@@ -54,6 +54,14 @@ const CSS = `
 #touha-touch{position:fixed;z-index:8;bottom:calc(14px + env(safe-area-inset-bottom,0px));inset-inline-end:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:10px;direction:rtl}
 #touha-touch button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:26px;cursor:pointer;font-family:inherit;touch-action:manipulation}
 #touha-touch button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+#touha-offer{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,94vw);direction:rtl;
+ background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
+#touha-offer[hidden]{display:none}
+#touha-offer .to-text{font-size:16px;font-weight:700;line-height:1.7}
+#touha-offer .to-row{display:flex;gap:8px;margin-top:8px}
+#touha-offer button{flex:1;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800}
+#touha-offer .tp-accept{background:#2e7d32;color:#fff}
+#touha-offer .tp-decline{background:#c62828;color:#fff}
 @media (max-width:640px){#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
 `;
 
@@ -132,6 +140,25 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     offerRow.appendChild(b);
   }
   panel.append(head, apps, view, action, msg, offerRow);
+  // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
+  const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true;
+  const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
+  const bannerRow = doc.createElement('div'); bannerRow.className = 'to-row';
+  for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
+    const b = doc.createElement('button');
+    b.type = 'button'; b.textContent = label; b.className = cls; b.dataset.offer = accept ? 'accept' : 'decline';
+    b.addEventListener('click', () => {
+      if (destroyed) return;
+      const r = respondOffer(phone, accept);
+      if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; render(true); return; }
+      msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌';
+      try { onOffer?.(r); } catch {}
+      try { if (r.accepted) audio?.notify?.(); } catch {}
+      render(true);
+    });
+    bannerRow.appendChild(b);
+  }
+  banner.append(bannerText, bannerRow);
   // أزرار لمس كلاكس/تفاعل ≥64px: المضيف يستقبل onAction('horn'|'interact')، والكلاكس يصوّت هنا
   const touch = doc.createElement('div'); touch.id = 'touha-touch'; if (!touchButtons) touch.hidden = true;
   for (const [kind, label, aria] of [['horn', '📯', 'كلاكس'], ['interact', '✋', 'تفاعل']]) {
@@ -145,7 +172,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     });
     touch.appendChild(b);
   }
-  if (touchButtons) doc.body.append(btn, panel, touch); else doc.body.append(btn, panel);
+  if (touchButtons) doc.body.append(btn, panel, touch, banner); else doc.body.append(btn, panel, banner);
 
   function viewText() {
     switch (phone.app) {
@@ -169,11 +196,11 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted,
-      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn)]);
+      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn), batteryDead(phone)]);
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);
-    btn.innerHTML = `${phone.battery <= 0 ? '🪫 فصل شحن' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`;
+    btn.innerHTML = `${batteryDead(phone) ? '🪫 اشحن الموبايل' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
     btn.setAttribute?.('aria-expanded', String(!!phone.open));
     btn.setAttribute?.('aria-label', phone.open ? 'اقفل موبايل الأسطى' : 'افتح موبايل الأسطى');
     panel.hidden = !phone.open;
@@ -189,6 +216,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية`
       : viewText();
     offerRow.hidden = !phone.offer;
+    banner.hidden = !(phone.offer && !phone.open); // العرض يتشاف وانت سايق
+    if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية`;
     action.hidden = !((phone.app === 'family' && phone.familyNeed > 0) || (phone.app === 'settings' && audio));
     action.textContent = phone.app === 'settings'
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠';
@@ -216,7 +245,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     destroy() {
       if (destroyed) return; destroyed = true;
       doc.removeEventListener?.('keydown', onKey);
-      btn.remove?.(); panel.remove?.(); touch.remove?.();
+      btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.();
     },
   };
 }

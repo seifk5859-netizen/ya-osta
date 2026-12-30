@@ -3,8 +3,8 @@ export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delive
 
 const money = v => Number.isFinite(v) ? Math.max(0, v) : 0;
 
-export function createPhoneState({ wallet = 240, familyNeed = 180, battery = 0.82 } = {}) {
-  if (!arguments[0] || typeof arguments[0] !== 'object') { wallet = 240; familyNeed = 180; battery = 0.82; }
+export function createPhoneState(opts = {}) {
+  const { wallet = 240, familyNeed = 180, battery = 0.82 } = (opts && typeof opts === 'object') ? opts : {};
   return {
     open: false,
     app: 'job',
@@ -22,6 +22,7 @@ export function clamp01(v) { return Math.min(1, Math.max(0, Number.isFinite(v) ?
 
 export function openApp(state, app) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (clamp01(state.battery) > 0.05) state.dead = false; // حفظ فاسد dead مع بطارية عالية لا يحبس الموبايل
   if ((state.dead || clamp01(state.battery) <= 0) && clamp01(state.battery) <= 0.05) { state.dead = true; state.open = false; return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن — اشحنه في العربية أو البيت لحد ما يعدي ٥٪' }; }
   if (!state.unread || typeof state.unread !== 'object') state.unread = { messages: 0, delivery: 0, family: 0 };
   if (!PHONE_APPS.includes(app)) return { ok: false, reason: 'unknown_app' };
@@ -32,7 +33,7 @@ export function openApp(state, app) {
 }
 
 export function closePhone(state) { if (state && typeof state === 'object') state.open = false; return { ok: true }; }
-export const batteryDead = state => !!state?.dead || clamp01(state?.battery) <= 0;
+export const batteryDead = state => clamp01(state?.battery) <= 0.05 && (!!state?.dead || clamp01(state?.battery) <= 0);
 
 export function notify(state, channel, text = null) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
@@ -62,7 +63,8 @@ export function sendFamilyNeeds(state) {
   return { ok: true, wallet: state.wallet, sent: need, message: 'طلبات البيت اتبعتت' };
 }
 
-export function drainBattery(state, seconds, { screenOn = true } = {}) {
+export function drainBattery(state, seconds, opts = {}) {
+  const { screenOn = true } = (opts && typeof opts === 'object') ? opts : {};
   if (!state || typeof state !== 'object') return 0;
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
   state.battery = clamp01(state.battery - Math.max(0, Number.isFinite(seconds) ? seconds : 0) * rate);
@@ -93,6 +95,11 @@ export function familyBasket(need) {
 // عرض شغل بمهلة قبول: قبول/رفض/انتهاء مرة واحدة، وبطارية ميتة ترفض القبول.
 export function setOffer(state, offer = {}) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!offer || typeof offer !== 'object') return { ok: false, reason: 'bad_offer' };
+  if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
+  // عرض معلّق لا يُبدَّل تحت صباع اللاعب: نفس id تحديث صامت، وغيره يُرفض لحد ما يخلص
+  if (state.offer && String(offer.id ?? '') !== state.offer.id) return { ok: false, reason: 'offer_pending', offer: state.offer };
+  const sameOffer = !!state.offer;
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   state.offer = {
     id: String(offer.id ?? `${kind}-${Date.now()}`).slice(0, 64),
@@ -101,11 +108,12 @@ export function setOffer(state, offer = {}) {
     fare: Math.round(money(offer.fare)),
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)),
   };
-  notify(state, kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
+  if (!sameOffer) notify(state, kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
   return { ok: true, offer: state.offer };
 }
 export function tickOffer(state, seconds) {
   if (!state?.offer) return { ok: false, reason: 'no_offer' };
+  if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0; // مهلة فاسدة تنتهي، لا تعيش للأبد
   state.offer.expiresIn -= Math.max(0, Number.isFinite(seconds) ? seconds : 0);
   if (state.offer.expiresIn <= 0) {
     const expired = state.offer; state.offer = null;
@@ -116,6 +124,7 @@ export function tickOffer(state, seconds) {
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!state.offer) return { ok: false, reason: 'no_offer' };
+  if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; return { ok: false, reason: 'offer_expired', expired }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const offer = state.offer; state.offer = null; // مرة واحدة: ضغطة تانية لا تكرر القبول
   return { ok: true, accepted: !!accept, offer };

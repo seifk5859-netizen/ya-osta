@@ -236,7 +236,9 @@ ok(respondOffer(po, true).accepted === true && po.offer === null, 'offer accept 
 ok(respondOffer(po, true).ok === false, 'offer cannot accept twice');
 setOffer(po, { id: 'j1', kind: 'job', text: 'راكب لرمسيس', fare: 45, expiresIn: 5 });
 ok(tickOffer(po, 6).expired?.id === 'j1' && po.offer === null, 'offer expires by timer');
-po.battery = 0; setOffer(po, { id: 'j2', fare: 10 });
+po.battery = 0;
+ok(setOffer(po, { id: 'j2', fare: 10 }).reason === 'battery_dead' && po.offer === null, 'dead battery receives no offer');
+po.battery = 0.8; setOffer(po, { id: 'j2', fare: 10 }); po.battery = 0; po.dead = true;
 ok(respondOffer(po, true).reason === 'battery_dead', 'dead battery cannot accept offer');
 
 // صوت بمحاكاة AudioContext: موتور مستمر عقدة واحدة + خنق كلاكس + إعادة فتح بلا صمت
@@ -291,7 +293,7 @@ ok(ui6.phone.open, 'charge over 5% revives phone');
 ui6.destroy();
 const hIn = createHeroState(); hIn.x = 5; hIn.z = 5;
 for (let i = 0; i < 600; i++) stepHero(hIn, { x: 1, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
-ok(hIn.x < 6, `inside building: nearest exit only, no crossing (x=${hIn.x.toFixed(2)})`);
+ok(hIn.x <= -0.35, `inside building center: escapes via an exit, no soft-lock (x=${hIn.x.toFixed(2)})`);
 const hGrip = createHeroState(); hGrip.grip = 'rocket';
 stepHero(hGrip, { x: 0, z: 1 }, 1 / 60);
 ok(hGrip.grip === 'none', 'corrupt grip sanitized');
@@ -303,3 +305,53 @@ const hi6 = deriveHeroInput(ts6);
 ok(hi6.z === 1 && hi6.run === true, 'touch buttons walk/run hero on foot');
 ok(deriveHeroInput(null).z === 0, 'hero input corrupt-safe');
 console.log(`touha ui tests round6: ${n}/${n} passed`);
+
+// --- جولة 7: قفل عيوب مراجعة مسارين ---
+import { setOffer as setOffer7, tickOffer as tickOffer7, respondOffer as respondOffer7 } from '../src/ui/touha/phone-state.mjs';
+ok(createPhoneState(null).wallet === 240, 'createPhoneState(null) safe');
+const p7 = createPhoneState({ battery: 0.8 });
+ok(setOffer7(p7, null).ok === false, 'setOffer(null) safe');
+ok(setOffer7(p7, { id: 'a', fare: 10, expiresIn: 30 }).ok, 'offer a set');
+ok(setOffer7(p7, { id: 'b', fare: 99 }).reason === 'offer_pending' && p7.offer.id === 'a', 'pending offer not swapped under finger');
+const unread7 = p7.unread.messages;
+ok(setOffer7(p7, { id: 'a', fare: 12, expiresIn: 30 }).ok && p7.unread.messages === unread7, 'same offer id updates silently');
+p7.offer.expiresIn = -1;
+ok(respondOffer7(p7, true).reason === 'offer_expired' && p7.offer === null, 'accept after deadline refused');
+setOffer7(p7, { id: 'c', fare: 10 }); p7.offer.expiresIn = NaN;
+ok(tickOffer7(p7, 0.1).expired?.id === 'c', 'corrupt offer deadline expires');
+const pDead7 = createPhoneState({ battery: 0.8 }); pDead7.dead = true;
+ok(openApp(pDead7, 'job').ok && pDead7.dead === false, 'corrupt dead flag with high battery clears');
+// حركة: صندوقان متداخلان لا يحبسان، ومسكة قاعد تصفّر الانزلاق
+const hBox = createHeroState(); hBox.x = 0.4; hBox.z = 5;
+const boxes7 = [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }, { minX: -2, maxX: 0.2, minZ: 4, maxZ: 6 }];
+for (let i = 0; i < 240; i++) stepHero(hBox, { x: -1, z: 0 }, 1 / 60, boxes7);
+ok(hBox.x < -1, `overlapping boxes: hero escapes (x=${hBox.x.toFixed(2)})`);
+const hSeat = createHeroState(); hSeat.vz = 4.2; setGrip(hSeat, 'steering');
+stepHero(hSeat, { x: 0, z: 1 }, 1 / 60);
+ok(hSeat.z === 0 && hSeat.vz === 0, 'seated grip: zero slide');
+const hPhone7 = createHeroState(); hPhone7.vz = 4.2; setGrip(hPhone7, 'phone');
+stepHero(hPhone7, { x: 0, z: 1 }, 1 / 60);
+ok(Math.hypot(hPhone7.vx, hPhone7.vz) <= SPEEDS.walk * 0.72 + 0.05, 'phone grip caps speed instantly');
+// توصيل: انتهاء عرض يصل للمضيف، بطارية محفوظة، يوم جديد، شكل فشل كامل
+const doc7 = fakeDoc(); const offers7 = [];
+const g7 = { money: 240, familyNeed: 180, familyPaid: 180, battery: 0.03, phoneDead: true, phase: 'idle', fare: 0, passenger: null };
+const ui7 = attachTouhaUi({ game: g7, doc: doc7, onOffer: r => offers7.push(r) });
+ok(ui7.phone.battery === 0.03 && ui7.phone.dead === true, 'saved dead battery restored, not revived');
+const btn7 = doc7.body.children.find(e => e.id === 'touha-phone-btn');
+ok(btn7.innerHTML.includes('اشحن الموبايل'), 'dead-battery message visible on button at 3%');
+ui7.charge(30);
+ok(ui7.offer({ id: 'x1', kind: 'job', text: 'راكب للعتبة', fare: 40, expiresIn: 5 }).ok, 'offer after charge');
+const banner7 = doc7.body.children.find(e => e.id === 'touha-offer');
+ui7.sync(0.2);
+ok(banner7 && banner7.hidden === false, 'offer banner visible outside closed phone');
+ui7.sync(6);
+ok(offers7.length === 1 && offers7[0].expired === true, 'offer expiry reaches host via onOffer');
+ok(ui7.rolloverDay(200).ok && g7.familyNeed === 200 && g7.familyPaid === 0 && ui7.phone.familyNeed === 200, 'rolloverDay survives sync');
+ui7.destroy();
+const dead7 = attachTouhaUi({ game: null, doc: doc7 });
+ok(dead7.offer({}).ok === false && dead7.charge(1) === 0 && dead7.phone === null, 'failure API shape complete');
+console.log(`touha ui tests round7: ${n}/${n} passed`);
+const hOff = createHeroState(); hOff.x = 2; hOff.z = 5;
+for (let i = 0; i < 240; i++) stepHero(hOff, { x: 1, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
+ok(hOff.x <= 2.01, `off-center inside: cannot cross building (x=${hOff.x.toFixed(2)})`);
+console.log(`touha ui tests round7 final: ${n}/${n} passed`);
