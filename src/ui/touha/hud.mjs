@@ -15,11 +15,11 @@ export function batteryPercent(b) {
   return Math.round(Math.min(1, Math.max(0, Number.isFinite(b) ? b : 0)) * 100);
 }
 export function unreadTotal(phone) {
-  return Object.values(phone?.unread ?? {}).reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
+  return Object.values(phone?.unread ?? {}).reduce((s, v) => s + (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0), 0);
 }
 export function appBadge(phone, app) {
   const n = phone?.unread?.[app];
-  return Number.isFinite(n) && n > 0 ? String(Math.min(99, n)) : '';
+  return Number.isFinite(n) && n > 0 ? String(Math.min(99, Math.floor(n))) : '';
 }
 
 const CSS = `
@@ -60,7 +60,7 @@ const CSS = `
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null,
-                                 onOffer = null } = {}) {
+                                 onOffer = null, onMuted = null, touchButtons = true } = {}) {
   if (!doc?.createElement || !doc.body || !phone) return { ok: false, reason: 'no_dom_or_phone' };
   if (doc.getElementById?.('touha-phone')) return { ok: false, reason: 'already_mounted' };
 
@@ -102,15 +102,16 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (phone.app === 'family') {
       sending = true;
       try {
-        onBeforeSendFamily?.(); // إعادة مزامنة من مصدر الحقيقة قبل الخصم: لا خصم مزدوج
+        try { onBeforeSendFamily?.(); } catch {} // إعادة مزامنة من مصدر الحقيقة قبل الخصم: لا خصم مزدوج
         const r = sendFamilyNeeds(phone);
         msg.textContent = r.ok ? 'طلبات البيت اتبعتت 🏠 البيت بيدعيلك' : (r.message ?? 'مش مكفي دلوقتي');
         try { onSendFamily?.(r); } catch {} // اللعبة أولًا: صوت يرمي لا يمنع انعكاس الخصم
         try { if (r.ok) audio?.cash?.(); else audio?.notify?.(); } catch {}
       } finally { sending = false; }
     } else if (phone.app === 'settings' && audio) {
-      audio.setMuted(!audio.muted);
+      try { audio.setMuted(!audio.muted); } catch {}
       msg.textContent = audio.muted ? 'الصوت اتكتم 🔇' : 'الصوت اشتغل 🔊';
+      try { onMuted?.(audio.muted); } catch {}
     }
     render();
   });
@@ -132,7 +133,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   }
   panel.append(head, apps, view, action, msg, offerRow);
   // أزرار لمس كلاكس/تفاعل ≥64px: المضيف يستقبل onAction('horn'|'interact')، والكلاكس يصوّت هنا
-  const touch = doc.createElement('div'); touch.id = 'touha-touch';
+  const touch = doc.createElement('div'); touch.id = 'touha-touch'; if (!touchButtons) touch.hidden = true;
   for (const [kind, label, aria] of [['horn', '📯', 'كلاكس'], ['interact', '✋', 'تفاعل']]) {
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.action = kind;
@@ -144,12 +145,12 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     });
     touch.appendChild(b);
   }
-  doc.body.append(btn, panel, touch);
+  if (touchButtons) doc.body.append(btn, panel, touch); else doc.body.append(btn, panel);
 
   function viewText() {
     switch (phone.app) {
       case 'job': return `🚖 ${phone.job?.text ?? 'مفيش شغلانة دلوقتي'}${phone.job?.fare ? ` — الأجرة ${formatMoney(phone.job.fare)}` : ''}`;
-      case 'family': return phone.familyNeed > 0
+      case 'family': return phone.inbox?.family ? `🏠 ${phone.inbox.family}` : phone.familyNeed > 0
         ? `🏠 طلبات البيت: ${familyBasket(phone.familyNeed).map(x => `${x.name} ${formatMoney(x.amount)}`).join('، ')} — الإجمالي ${formatMoney(phone.familyNeed)}`
         : '🏠 طلبات البيت خلصانة النهاردة ✅';
       case 'wallet': return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}`;
@@ -167,13 +168,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const key = JSON.stringify([phone.open, phone.app, phone.wallet, phone.familyNeed,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
-      phone.inbox?.messages, phone.inbox?.delivery, audio?.muted,
+      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted,
       phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn)]);
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);
     btn.innerHTML = `${phone.battery <= 0 ? '🪫 فصل شحن' : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`;
     btn.setAttribute?.('aria-expanded', String(!!phone.open));
+    btn.setAttribute?.('aria-label', phone.open ? 'اقفل موبايل الأسطى' : 'افتح موبايل الأسطى');
     panel.hidden = !phone.open;
     const pct = batteryPercent(phone.battery);
     batt.textContent = `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`;
@@ -197,13 +199,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (destroyed) return;
     if (phone.open) closePhone(phone);
     else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
-      if (!r.ok) msg.textContent = r.message ?? 'الموبايل مش بيفتح دلوقتي'; }
-    audio?.unlock?.();
-    onToggle?.(phone.open);
+      msg.textContent = r.ok ? '' : (r.message ?? 'الموبايل مش بيفتح دلوقتي'); }
+    try { audio?.unlock?.(); } catch {}
+    try { onToggle?.(phone.open); } catch {}
     render(true);
   });
   const onKey = e => {
-    if (e.key === 'Escape' && phone.open) { closePhone(phone); onToggle?.(false); render(true); }
+    if (e.key === 'Escape' && phone.open) { closePhone(phone); try { onToggle?.(false); } catch {} render(true); try { btn.focus?.(); } catch {} }
   };
   doc.addEventListener?.('keydown', onKey);
 

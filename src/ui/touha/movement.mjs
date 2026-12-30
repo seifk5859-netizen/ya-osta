@@ -46,7 +46,8 @@ export function stepHero(state, input, dt, colliders = []) {
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
   if (state.stamina <= 0.05) state.exhausted = true;
   else if (state.stamina >= 0.25) state.exhausted = false;
-  const rule = GRIP_RULES[state.grip] ?? GRIP_RULES.none;
+  if (!GRIPS.includes(state.grip)) state.grip = 'none';
+  const rule = GRIP_RULES[state.grip];
   const wantRun = !!input?.run && rule.canRun && !state.exhausted && state.stamina > 0.05;
   const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
   const base = (wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk)) * rule.speedMul;
@@ -63,7 +64,16 @@ export function stepHero(state, input, dt, colliders = []) {
   const valid = b => b && [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite) && b.minX <= b.maxX && b.minZ <= b.maxZ;
   const inside = (b, x, z) => x > b.minX - HERO_RADIUS && x < b.maxX + HERO_RADIUS && z > b.minZ - HERO_RADIUS && z < b.maxZ + HERO_RADIUS;
   // صندوق يحتوي البطل أصلًا لا يحبسه: الخروج مسموح، الدخول من برّه ممنوع
-  const blocked = (x, z) => boxes.some(b => valid(b) && !inside(b, state.x, state.z) && inside(b, x, z));
+  const blocked = (x, z) => boxes.some(b => {
+    if (!valid(b) || !inside(b, x, z)) return false;
+    if (!inside(b, state.x, state.z)) return true; // دخول من برّه ممنوع
+    // جوه الصندوق أصلًا: الخروج لأقرب حافة بس، لا عبور للمبنى كله
+    const exits = [state.x - (b.minX - HERO_RADIUS), (b.maxX + HERO_RADIUS) - state.x,
+                   state.z - (b.minZ - HERO_RADIUS), (b.maxZ + HERO_RADIUS) - state.z];
+    const nearest = exits.indexOf(Math.min(...exits));
+    const toward = [x < state.x, x > state.x, z < state.z, z > state.z][nearest];
+    return !toward;
+  });
   const nx = state.x + state.vx * step;
   if (blocked(nx, state.z)) { state.vx = 0; hit = true; } else state.x = nx;
   const nz = state.z + state.vz * step;

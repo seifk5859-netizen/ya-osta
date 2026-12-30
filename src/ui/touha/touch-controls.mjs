@@ -12,7 +12,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}#touha-drive .td-cluster{flex-wrap:wrap;max-width:46vw}}`;
 
-const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake'];
+const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
 const EDGE = ['horn', 'interact', 'camera'];
 export function createTouchInput() {
   return { held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
@@ -20,6 +20,7 @@ export function createTouchInput() {
 }
 // أحداث: down/up/cancel/lostcapture/leave على زر، أو blur/hidden/reset عامة.
 export function reduceTouchEvent(state, ev = {}) {
+  if (!state?.held || !state?.edge) return state;
   const { type, pointerId = 0, control } = ev;
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
@@ -44,17 +45,25 @@ export function reduceTouchEvent(state, ev = {}) {
   return state;
 }
 export function deriveDriveInput(state) {
-  const on = k => state.held[k].size > 0;
+  if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0 };
+  const on = k => (state.held[k]?.size ?? 0) > 0;
   const brake = on('brake');
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
            left: state.lastSteer < 0, right: state.lastSteer > 0, steer: state.lastSteer };
 }
 export function drainActions(state) { const a = state.fired; state.fired = []; return a; }
+// نفس الأزرار تمشي البطل على رجليه: بنزين=قدام، فرامل=ورا، توجيه=جنب، وجري بزر 🏃
+export function deriveHeroInput(state) {
+  if (!state?.held) return { x: 0, z: 0, run: false };
+  const on = k => (state.held[k]?.size ?? 0) > 0;
+  return { x: (on('right') ? 1 : 0) - (on('left') ? 1 : 0),
+           z: (on('gas') ? 1 : 0) - (on('brake') ? 1 : 0), run: on('run') };
+}
 
 const BUTTONS = [
   ['left', '◀', 'يسار', 0], ['right', '▶', 'يمين', 0], ['camera', '🎥', 'كاميرا', 1],
   ['handbrake', '🅿️', 'فرامل يد', 1], ['horn', '📯', 'كلاكس', 1], ['interact', '✋', 'تفاعل', 1],
-  ['brake', '🛑', 'فرامل ورجوع', 0], ['gas', '⛽', 'بنزين', 0],
+  ['brake', '🛑', 'فرامل ورجوع', 0], ['run', '🏃', 'جري', 1], ['gas', '⛽', 'بنزين', 0],
 ];
 export function mountTouchControls({ doc = globalThis.document, onInput = null, onAction = null } = {}) {
   if (!doc?.createElement || !doc.body) return { ok: false, reason: 'no_dom' };
@@ -95,6 +104,10 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     b.addEventListener('pointercancel', handler('cancel'));
     b.addEventListener('lostpointercapture', handler('lostcapture'));
     b.addEventListener('contextmenu', e => e.preventDefault?.());
+    b.addEventListener('keydown', e => { if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
+      e.preventDefault?.(); reduceTouchEvent(state, { type: 'down', pointerId: 'kbd', control: kind }); emit(); });
+    b.addEventListener('keyup', e => { if (e.key !== ' ' && e.key !== 'Enter') return;
+      reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); emit(); });
     btns[kind] = b;
     clusters[i < 3 ? 0 : 1].appendChild(b); // توجيه يسار، دواسات يمين (direction:ltr)
   });
