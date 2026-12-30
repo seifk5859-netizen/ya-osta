@@ -55,3 +55,32 @@ test('أعداد معقولة لميزانية buckets (مبانٍ/نخل/عوا
   assert.ok(plan.buildings.length > 100 && plan.buildings.length < 160);
   assert.ok(new Set(plan.buildings.map(b => b.variant)).size <= 20);
 });
+test('مدخل عمارة لكل مبنى على واجهة الشارع، وباي جانبي جنب المحل', () => {
+  assert.equal(plan.entrances.length, plan.buildings.length);
+  for (const e of plan.entrances) {
+    const b = plan.buildings[e.building];
+    assert.equal(e.face, b.face);
+    assert.ok(e.stepDepth <= 0.72 && e.frameDepth > 0);
+    if (b.shop) assert.ok(Math.abs(e.offset) > 3, 'مدخل المحل لا يحجب واجهته');
+    else assert.equal(e.offset, 0);
+  }
+});
+test('يافطة بارزة لكل محل: سمك حقيقي وقاع فوق المظلة ولا فوق باي المدخل', () => {
+  assert.equal(plan.signs.length, plan.shopSpots.length);
+  assert.equal(new Set(plan.signs.map(s => s.kind)).size, SHOPS.length);
+  for (const sg of plan.signs) {
+    assert.ok(sg.thickness >= 0.2, `${sg.name} يافطة مسطحة`);
+    assert.ok(sg.bottom >= 3.5 && sg.h >= 0.6 && sg.h <= 1.0);
+    const e = plan.entrances[sg.building];
+    assert.ok(Math.abs(sg.offset - e.offset) > sg.w / 2, `${sg.name} فوق المدخل`);
+  }
+});
+test('درجات المداخل لا تنزل على الأسفلت (validatePlacement تشملها)', () => {
+  assert.deepEqual(validatePlacement(plan).filter(v => v.includes('entrance')), []);
+  for (const e of plan.entrances)
+    for (const c of plan.roadCenters) {
+      const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[e.face];
+      assert.ok(Math.abs(e.x + dir[0] * e.stepDepth - c) >= 7 || Math.abs(e.x - c) < 7);
+      assert.ok(Math.abs(e.z + dir[1] * e.stepDepth - c) >= 7 || Math.abs(e.z - c) < 7);
+    }
+});

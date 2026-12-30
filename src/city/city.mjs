@@ -46,6 +46,7 @@ export function planCity(seed = 20261230) {
   const roadCenters = [];
   for (let i = -CITY_SIZE / 2; i <= CITY_SIZE / 2; i += BLOCK) roadCenters.push(i);
   const buildings = [], shopSpots = [], colliders = [], palms = [], lamps = [];
+  const entrances = [], signs = []; // مداخل/يفط بارزة 3D (جولة seq249 الثانية)
   // قطع محجوزة بلا مباني: بنزينة (ربع بلوك 30,30)، ميدان حي (-41,-41)، حديقة صغيرة (101,101)
   const reserved = [
     { x: 41, z: 41, kind: 'gas' }, { x: -41, z: -41, kind: 'square' }, { x: 101, z: 101, kind: 'garden' },
@@ -71,6 +72,34 @@ export function planCity(seed = 20261230) {
           seed: rnd() };
         buildings.push(b);
         colliders.push({ ...b.rect, kind: 'building' });
+        // مدخل عمارة حقيقي على واجهة الشارع: في المنتصف للسادة، وباي جانبي
+        // جنب المحل لمباني المحلات (المحل لا يبتلع باب العمارة). بروز الدرجة
+        // 0.72م كحد أقصى: الرصيف الفعلي 2.01-4.46م فيبقى ممر حر >=1.29م.
+        const dirE = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[face];
+        const tanE = [dirE[1], -dirE[0]];
+        const spanE = (face === 'S' || face === 'N') ? w : d;
+        const frontE = (face === 'S' || face === 'N') ? d / 2 : w / 2;
+        const offE = shop ? spanE / 2 - 1.55 : 0;
+        const ent = { building: buildings.length - 1, face, offset: offE,
+          x: x + dirE[0] * frontE + tanE[0] * offE,
+          z: z + dirE[1] * frontE + tanE[1] * offE,
+          w: 1.5, h: 2.45, frameW: 2.3, frameDepth: 0.34, stepDepth: 0.72, hasShop: !!shop };
+        entrances.push(ent);
+        colliders.push({ kind: 'entrance',
+          minX: ent.x - (dirE[1] ? 1.0 : 0) + Math.min(0, dirE[0] * 0.72),
+          maxX: ent.x + (dirE[1] ? 1.0 : 0) + Math.max(0, dirE[0] * 0.72),
+          minZ: ent.z - (dirE[0] ? 1.0 : 0) + Math.min(0, dirE[1] * 0.72),
+          maxZ: ent.z + (dirE[0] ? 1.0 : 0) + Math.max(0, dirE[1] * 0.72) });
+        if (shop) {
+          // يافطة بارزة فوق واجهة المحل (لا فوق باي المدخل): قاع ثابت 3.58م
+          // فوق المظلة/البلكونة، سمك 0.26م، هوية سماح كما هي في أطلس يفط.
+          const shopW = spanE - 3.4, shopOff = -1.2;
+          signs.push({ building: buildings.length - 1, face, kind: shop.kind, name: shop.name,
+            offset: shopOff, shopW, w: Math.min(shop.signH * 9, shopW * 0.85), h: shop.signH, // نسبة 9:1 حتى لا تتمدد الحروف
+            y: 3.58 + shop.signH / 2, bottom: 3.58, thickness: 0.26,
+            x: x + dirE[0] * (frontE + 0.11) + tanE[0] * shopOff,
+            z: z + dirE[1] * (frontE + 0.11) + tanE[1] * shopOff });
+        }
         if (shop) {
           // نقطة تفاعل على حافة الطريق أمام الواجهة (بره المبنى، على الأسفلت/الرصيف)
           const gap = 4.5;
@@ -111,7 +140,7 @@ export function planCity(seed = 20261230) {
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2;
     palms.push({ x: -41 + Math.cos(a) * 8.6, z: -41 + Math.sin(a) * 8.6 });
     palms.push({ x: 101 + Math.cos(a) * 8.6, z: 101 + Math.sin(a) * 8.6 }); }
-  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps, reserved };
+  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps, reserved, entrances, signs };
 }
 
 export function validatePlacement(plan) {
@@ -125,6 +154,20 @@ export function validatePlacement(plan) {
   solids.forEach((r, i) => { if (overlaps(r, plan.gas.rect)) violations.push(`building ${i} overlaps gas plot`); });
   for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++)
     if (overlaps(solids[i], solids[j])) violations.push(`buildings ${i}/${j} overlap`);
+  for (const e of plan.entrances || []) { // درجة المدخل لا تنزل على الأسفلت
+    const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[e.face];
+    const tipX = e.x + dir[0] * e.stepDepth, tipZ = e.z + dir[1] * e.stepDepth;
+    for (const c of plan.roadCenters) {
+      if (Math.abs(tipX - c) < ROAD_W / 2 && Math.abs(e.x - c) >= ROAD_W / 2)
+        violations.push(`entrance ${e.building} step on vertical road`);
+      if (Math.abs(tipZ - c) < ROAD_W / 2 && Math.abs(e.z - c) >= ROAD_W / 2)
+        violations.push(`entrance ${e.building} step on horizontal road`);
+    }
+  }
+  for (const sg of plan.signs || []) {
+    if (!(sg.thickness > 0)) violations.push(`sign ${sg.name} flat`);
+    if (sg.bottom < 3.5) violations.push(`sign ${sg.name} too low`);
+  }
   for (const sq of plan.squares) if (sq.r > 3)
     solids.forEach((r, i) => { if (overlaps(r, { minX: sq.x - sq.r, maxX: sq.x + sq.r, minZ: sq.z - sq.r, maxZ: sq.z + sq.r }))
       violations.push(`building ${i} overlaps ${sq.name}`); });
@@ -162,41 +205,33 @@ function drawFacade(g, x0, y0, w, h, variant, rnd) {
         for (let k = 0; k < 3; k++) { g.fillStyle = cols2[Math.floor(rnd() * 4)];
           g.fillRect(x + 2 + k * ww / 3, y + hh + 9, ww / 3 - 4, 12); } }
     }
-    if (shop) { // هوية visual من data/shops.json (سماح): لافتة/مظلة/إضاءة/داخلية لكل نوع
-      const gy = h - fh, band = Math.max(30, fh * shop.signH / 3.2);
-      g.fillStyle = shop.signBg; g.fillRect(0, gy, w, band);
-      g.fillStyle = shop.signFg; g.font = 'bold 32px system-ui'; g.textAlign = 'center';
-      g.fillText(shop.name, w / 2, gy + band - 12, w - 16);
-      let wy = gy + band + 4;
-      if (shop.awning !== 'none') {
-        const ah = 16;
-        if (shop.awning.startsWith('striped')) for (let x = 0; x < w; x += 32) {
-          g.fillStyle = shop.signBg; g.fillRect(x, wy, 16, ah);
-          g.fillStyle = '#f5efe2'; g.fillRect(x + 16, wy, 16, ah);
-        } else if (shop.awning.includes('metal') || shop.awning.includes('roller')) {
-          g.fillStyle = '#8a8f94'; g.fillRect(0, wy, w, ah);
-          g.fillStyle = '#6d7278'; for (let y = wy + 3; y < wy + ah; y += 4) g.fillRect(0, y, w, 2);
-        } else { g.fillStyle = shop.signBg; g.globalAlpha = .82; g.fillRect(0, wy, w, ah); g.globalAlpha = 1; }
-        wy += ah + 3;
-      }
+    if (shop) { // الشريط الأرضي هادئ: الاسم على يافطة 3D بارزة بأطلس يفط من
+      // نفس بيانات سماح (signBg/signFg/signH)، والواجهة الزجاجية/المظلة 3D.
+      // الشريط المرسوم القديم كان يتحرك مع ارتفاع المبنى (1.38-4.82م) ويكرر الاسم.
+      const gy = h - fh;
+      g.fillStyle = '#c9a87e'; g.fillRect(0, gy, w, fh); // فاشيا حائط بلا نص
+      g.fillStyle = shop.signBg; g.globalAlpha = .55; g.fillRect(0, gy, w, 5); g.globalAlpha = 1;
+      g.fillStyle = '#1a2833'; g.fillRect(14, gy + 12, w - 28, fh - 16); // زجاج خلف إطار 3D
       const glow = shop.kelvin <= 3000 ? '#ffb45e' : shop.kelvin <= 4000 ? '#ffd9a0'
         : shop.kelvin <= 5000 ? '#fff2cc' : '#dff2ff';
-      g.fillStyle = '#14202acc'; g.fillRect(14, wy, w - 28, h - wy - 8);
-      g.fillStyle = glow; g.globalAlpha = .9;
+      g.fillStyle = glow; g.globalAlpha = .5;
       const n = shop.fixtures + 2;
       for (let i = 0; i < n; i++) {
-        const fx = 24 + i * (w - 48) / n, fhgt = 22 + ((i * 37 + shop.kelvin) % 26);
-        g.fillRect(fx, h - 12 - fhgt, (w - 48) / n - 8, fhgt);
+        const fx = 24 + i * (w - 48) / n;
+        g.fillRect(fx, gy + fh - 16, (w - 48) / n - 8, 8);
       }
       g.globalAlpha = 1;
       if (shop.kind === 'pharmacy') { g.fillStyle = '#0a7a3d';
-        g.fillRect(w - 44, wy + 8, 10, 30); g.fillRect(w - 54, wy + 18, 30, 10); }
+        g.fillRect(w - 44, gy + 16, 10, 26); g.fillRect(w - 54, gy + 24, 30, 10); }
       if (shop.kind === 'barber') for (let i = 0; i < 5; i++) {
         g.fillStyle = ['#c1272d', '#f5efe2', '#1446a0'][i % 3];
-        g.fillRect(20, wy + 6 + i * 9, 12, 9); }
-    } else { // مدخل عمارة
-      g.fillStyle = '#3e2f22'; g.fillRect(w / 2 - 20, h - fh + 8, 40, fh - 8);
-      g.fillStyle = '#ffd98a'; g.fillRect(w / 2 - 14, h - fh + 16, 28, 18);
+        g.fillRect(20, gy + 14 + i * 7, 12, 7); }
+    } else { // دور أرضي سادة: شبابيك فقط — الباب 3D على واجهة الشارع وحدها
+      // (المرسوم القديم كان يظهر على كل جهات المبنى بما فيها الضهر)
+      for (const wx of [w * .18, w * .68]) {
+        g.fillStyle = '#5d4632'; g.fillRect(wx - 3, h - fh + 12, 34, fh - 24);
+        g.fillStyle = '#22384a'; g.fillRect(wx, h - fh + 15, 28, fh - 30);
+      }
     }
   g.restore();
 }
@@ -248,10 +283,10 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const railMatC = std({ color: 0x546e7a, roughness: .45, metalness: .55 });
   const postMats = [];
   for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4) postMats.push(M(x, .85, -203.4, .09, .7, .09));
-  inst(new THREE.BoxGeometry(1, 1, 1), railMatC, postMats); // دايمًا ظاهر: هو مبرر المصادم بصريًا
   const railSegs = [[-162, 196], [102, 316]]; // [مركز, طول] على جانبي فتحة الجسر (-64..-56)
-  inst(new THREE.BoxGeometry(1, 1, 1), railMatC,
-    railSegs.flatMap(([cx, len]) => [M(cx, 1.18, -203.4, len, .08, .08), M(cx, .88, -203.4, len, .06, .06)]));
+  inst(new THREE.BoxGeometry(1, 1, 1), railMatC, // أعمدة+قضبان bucket واحد، دايمًا ظاهر
+    [...postMats, ...railSegs.flatMap(([cx, len]) =>
+      [M(cx, 1.18, -203.4, len, .08, .08), M(cx, .88, -203.4, len, .06, .06)])]);
   const foam = add(new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 160, 1.4),
     new THREE.MeshBasicMaterial({ color: 0xeaf6fb, transparent: true, opacity: .55 })), 2);
   foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.3, -205.8);
@@ -332,22 +367,26 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
     const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
     const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
-    for (let f = 1; f < Math.min(b.floors, 7); f++) for (const off of [-span / 4, span / 4]) {
+    for (let f = b.shop ? 2 : 1; f < Math.min(b.floors, 7); f++) for (const off of [-span / 4, span / 4]) { // بلكونة f=1 كانت تقص مظلة/يافطة المحل
       const px = b.x + dir[0] * (front + .55) + (dir[1] ? off : 0);
       const pz = b.z + dir[1] * (front + .55) + (dir[0] ? off : 0);
       balconyMats.push(M(px, f * 3.1 + .2, pz, dir[1] ? 3.4 : 1.1, .18, dir[1] ? 1.1 : 3.4));
       if (rnd() < .5) acMats.push(M(px + (dir[1] ? 1.2 : dir[0] * .2), f * 3.1 + 1.6, pz + (dir[0] ? 1.2 : dir[1] * .2), .9, .7, .5));
     }
-    if (b.shop && b.shop.awning !== 'none') { // مظلة 3D فقط لمن له مظلة في visual، بلون لافتته
-      awningMats.push(M(b.x + dir[0] * (front + 1.1), 3.4, b.z + dir[1] * (front + 1.1),
-        dir[1] ? Math.min(span * .8, 12) : 2.2, .16, dir[1] ? 2.2 : Math.min(span * .8, 12)));
+    if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)،
+      // عمق 1.6م لا ينزل على الأسفلت، وقاع اليافطة 3.58 فوقها بلا قص
+      const tan = [dir[1], -dir[0]], aw = Math.min((span - 3.4) * .92, 11);
+      awningMats.push(M(b.x + dir[0] * (front + .8) + tan[0] * -1.2, 3.38,
+        b.z + dir[1] * (front + .8) + tan[1] * -1.2,
+        dir[1] ? aw : 1.6, .14, dir[1] ? 1.6 : aw));
       awningColors.push(new THREE.Color(b.shop.signBg));
     }
     tankMats.push(M(b.x + (b.seed - .5) * b.w * .5, b.h + 1.05, b.z + (rnd() - .5) * b.d * .5, 1, 1, 1));
     dishMats.push(M(b.x + (rnd() - .5) * b.w * .6, b.h + .8, b.z + (rnd() - .5) * b.d * .6, 1, 1, 1, rnd() * 3, .7));
   }
-  inst(boxGeo, std({ color: 0xbfae94, roughness: .95 }), balconyMats, { parent: detail });
-  inst(boxGeo, std({ color: 0xe8e8e8, roughness: .8 }), acMats, { parent: detail });
+  const detailBoxMats = [...balconyMats, ...acMats]; // تُدمج مع مقاعد الكورنيش تحت
+  const detailBoxColors = [...balconyMats.map(() => new THREE.Color(0xbfae94)),
+    ...acMats.map(() => new THREE.Color(0xe8e8e8))];
   inst(boxGeo, std({ roughness: .7 }), awningMats, { colors: awningColors, shadow: true });
   inst(new THREE.CylinderGeometry(.8, .8, 1.4, 10), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 12), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
@@ -364,22 +403,119 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // عواميد نور: أعمدة + لمبات (مادة واحدة يتحكم فيها الليل)
   const lampGlowMat = std({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
   const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
-  inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat, plan.lamps.map(p => M(p.x, 3.25, p.z)));
-  inst(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat, plan.lamps.map(p => M(p.x, 6.6, p.z)));
+  const lampPoleMats = plan.lamps.map(p => M(p.x, 3.25, p.z));
+  const lampGlobeMats = plan.lamps.map(p => M(p.x, 6.6, p.z));
   // عواميد كورنيش مقصودة كل 32م على حافة البلاطة الجنوبية + مقاعد تواجه البحر
   // بين النخل (نخل الكورنيش كل 24م عند z=-198)، بنفس خامة التوهج الليلي
   const cornicheLampX = [];
   for (let x = -176; x <= 176; x += 32) cornicheLampX.push(x);
   inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat,
-    cornicheLampX.map(x => M(x, 3.25 + .5, -190.5)));
+    [...lampPoleMats, ...cornicheLampX.map(x => M(x, 3.25 + .5, -190.5))]);
   inst(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat,
-    cornicheLampX.map(x => M(x, 7.1, -190.5)));
+    [...lampGlobeMats, ...cornicheLampX.map(x => M(x, 7.1, -190.5))]);
   const cornicheBenchMats = [];
   for (let x = -168; x <= 168; x += 24) if (Math.abs(x + 60) > 8) {
     cornicheBenchMats.push(M(x, .95, -201.5, 2.2, .14, .6));      // قاعدة على البلاطة y=.5
     cornicheBenchMats.push(M(x, 1.35, -200.95, 2.2, .7, .12));    // ظهر جنوبي: القاعد يواجه البحر شمالًا
   }
-  inst(boxGeo, std({ color: 0x6d4c41, roughness: .9 }), cornicheBenchMats, { parent: detail });
+  inst(boxGeo, std({ roughness: .9 }), // بلكونات+تكييف+مقاعد كورنيش: bucket تفاصيل واحد
+    [...detailBoxMats, ...cornicheBenchMats],
+    { parent: detail, colors: [...detailBoxColors,
+      ...cornicheBenchMats.map(() => new THREE.Color(0x6d4c41))] });
+
+  // مداخل عمارات بارزة/غائرة + واجهات محلات بإطار + يفط بارزة بسمك وإطار.
+  // كل الصناديق الصلبة في bucket واحد ملوّن (trim)، الزجاج bucket، واليفط
+  // Mesh مدمج واحد بأطلس يفط من بيانات سماح — الأساسي ظاهر حتى في Low.
+  {
+    const trimMats = [], trimColors = [], glassMats = [], glassColors = [];
+    const C = h => new THREE.Color(h);
+    const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x3e2f22), canopyC = C(0xbfae94);
+    // صندوق على واجهة مبنى: u إزاحة على الواجهة، n بروز من سطحها، w عرض، d عمق
+    const put = (b, u, y, n, w, h, d, color, mats = trimMats, colors = trimColors) => {
+      const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+      const tan = [dir[1], -dir[0]];
+      const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+      mats.push(M(b.x + dir[0] * (front + n) + tan[0] * u, y,
+        b.z + dir[1] * (front + n) + tan[1] * u,
+        dir[1] ? w : d, h, dir[1] ? d : w));
+      colors.push(color);
+    };
+    for (const e of plan.entrances) {
+      const b = plan.buildings[e.building], u = e.offset;
+      const frameC = b.variant === SHOPS.length + 1 ? stoneC : C(0x8a6f52); // طوب: إطار حجر فاتح
+      put(b, u - 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم إطار أيسر بارز
+      put(b, u + 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم أيمن
+      put(b, u, 2.8, .15, 2.3, .3, .34, frameC);           // عتب علوي
+      put(b, u, 1.4, .03, 1.5, 2.45, .08, doorC);          // ضلفة حديد غائرة خلف وجه الإطار بـ0.25م
+      put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
+      put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
+    }
+    for (const sg of plan.signs) {
+      const b = plan.buildings[sg.building], shop = b.shop, u = sg.offset, sw = sg.shopW;
+      const pilC = C(shop.signBg).multiplyScalar(.8);
+      put(b, u - sw / 2 + .28, 1.7, .15, .55, 3.05, .36, pilC);  // عمود واجهة أيسر
+      put(b, u + sw / 2 - .28, 1.7, .15, .55, 3.05, .36, pilC);  // عمود أيمن
+      put(b, u, 3.08, .13, sw, .32, .3, pilC);                   // عتب واجهة تحت اليافطة
+      for (const mu of [-sw / 6, sw / 6])
+        put(b, u + mu, 1.57, .1, .12, 2.65, .12, C(0x37474f));   // قوائم زجاج
+      const glowC = C(shop.kelvin <= 3000 ? 0x8a5a28 : shop.kelvin <= 4000 ? 0x9a7a3a
+        : shop.kelvin <= 5000 ? 0x8f8a6a : 0x5a7a8f);            // زجاج مضاء بلون كلفن سماح
+      put(b, u, 1.55, .02, sw - .9, 2.6, .08, glowC, glassMats, glassColors);
+      // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
+      const bg = C(shop.signBg), fg = C(shop.signFg);
+      const lum = c => .3 * c.r + .59 * c.g + .11 * c.b;
+      const frameC = (lum(bg) < lum(fg) ? bg : fg).multiplyScalar(.55);
+      put(b, u, sg.y + sg.h / 2 + .06, .13, sg.w + .24, .12, .3, frameC);
+      put(b, u, sg.y - sg.h / 2 - .06, .13, sg.w + .24, .12, .3, frameC);
+      put(b, u - sg.w / 2 - .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
+      put(b, u + sg.w / 2 + .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
+    }
+    inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
+    inst(boxGeo, std({ roughness: .25, metalness: .15 }), glassMats,
+      { colors: glassColors, receive: true });
+    // أطلس يفط 2x8: كل خلية اسم محل بألوان سماح؛ جوانب الصندوق من ركن الخلية
+    const signAtlas = canvasTex(THREE, 2048, 1024, g => { // خلية 1024x128 = نسبة اليافطة 8-9:1
+      SHOPS.forEach((shop, i) => {
+        const x0 = (i % 2) * 1024, y0 = Math.floor(i / 2) * 128;
+        g.fillStyle = shop.signBg; g.fillRect(x0, y0, 1024, 128);
+        g.fillStyle = shop.signFg; g.font = 'bold 84px system-ui';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(shop.name, x0 + 512, y0 + 68, 960);
+      });
+    }, rnd);
+    const base = new THREE.BoxGeometry(1, 1, 1);
+    const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
+    const pos = [], nor = [], uv = [], idx = [];
+    const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
+    const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
+    plan.signs.forEach((sg, si) => {
+      const shopIdx = SHOPS.findIndex(x => x.kind === sg.kind);
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[sg.face]);
+      mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
+        new THREE.Vector3(sg.w, sg.h, sg.thickness));
+      const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 8;
+      for (let i = 0; i < bp.count; i++) {
+        v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
+        const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
+        nor.push(n.x, n.y, n.z);
+        if (Math.floor(i / 4) === 4) // وجه +z المحلي = وجه اليافطة نحو الشارع
+          uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 8);
+        else uv.push(u0 + .004, vTop - .004); // جوانب/ظهر بلون خلفية الخلية
+      }
+      for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + si * bp.count);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const signMat = std({ map: signAtlas, roughness: .55,
+      emissive: 0xffffff, emissiveMap: signAtlas, emissiveIntensity: .18 });
+    const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 12);
+    signsMesh.castShadow = true; signsMesh.receiveShadow = true;
+    signsMesh.matrixAutoUpdate = false;
+    group.userData.signMat = signMat;
+  }
 
   // بنزينة على قطعتها المحجوزة: كانوبي/أعمدة/طلمبات/كشك/يافطة/برج سعر
   const gas = plan.gas;
@@ -387,8 +523,11 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   canopy.position.set(gas.x, 5.4, gas.z); canopy.castShadow = true;
   inst(new THREE.CylinderGeometry(.25, .25, 5.4, 8), lampMat,
     [[-7, -5], [7, -5], [-7, 5], [7, 5]].map(([a, b]) => M(gas.x + a, 2.7, gas.z + b)));
-  inst(boxGeo, std({ color: 0xf5f5f5, roughness: .5 }), gas.pumps.map(p => M(p.x, .75, p.z, 1.1, 1.5, .6)));
-  inst(boxGeo, std({ color: 0xc62828, roughness: .5 }), gas.pumps.map(p => M(p.x, 1.35, p.z, 1.16, .3, .66)));
+  inst(boxGeo, std({ roughness: .5 }),
+    [...gas.pumps.map(p => M(p.x, .75, p.z, 1.1, 1.5, .6)),
+     ...gas.pumps.map(p => M(p.x, 1.35, p.z, 1.16, .3, .66))],
+    { colors: [...gas.pumps.map(() => new THREE.Color(0xf5f5f5)),
+               ...gas.pumps.map(() => new THREE.Color(0xc62828))] });
   const kiosk = add(new THREE.Mesh(new THREE.BoxGeometry(gas.kiosk.w, 3.4, gas.kiosk.d),
     std({ map: canvasTex(THREE, 512, 256, (g, w, h) => {
       g.fillStyle = '#eceff1'; g.fillRect(0, 0, w, h); g.fillStyle = '#c62828'; g.fillRect(0, 0, w, 64);
@@ -461,11 +600,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, lamps: plan.lamps.length,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
+    entrances: plan.entrances.length, signs: plan.signs.length,
     violations: validatePlacement(plan),
     districts: [...new Set(plan.buildings.map(b => b.district))],
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
   };
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
-    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, sea,
+    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, sea, signMat: group.userData.signMat,
     setQuality(q) { detail.visible = q !== 'low'; } };
 }
