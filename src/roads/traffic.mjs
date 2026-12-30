@@ -1,6 +1,6 @@
 // src/roads/traffic.mjs — تمارا: lane graph + مرور IDM نقي قابل للاختبار.
-// نفس اتفاقات index.html الحالية: إزاحة حارة 3.4م، رأسي dir=+1 إزاحته +3.4 في x،
-// أفقي dir=+1 إزاحته -3.4 في z. لا THREE ولا DOM هنا؛ الدمج في index عند مختار.
+// سير يمين زي مصر (اتصلح 2026-12-31، كان شمال): رأسي dir=+1 (جنوبًا +z) إزاحته -3.4 في x (الجانب الغربي)،
+// أفقي dir=+1 (شرقًا +x) إزاحته +3.4 في z (الجانب الجنوبي). لا THREE ولا DOM هنا؛ الدمج في index عند مختار.
 // الهدف: عربيات تلف في التقاطعات على الرسم بدل المشي المستقيم واللف حوالين المدينة،
 // وفرملة IDM حقيقية خلف اللي قدامها حتى بعد اللفة.
 
@@ -25,10 +25,10 @@ export function buildLaneGraph(roadCenters, block) {
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n - 1; j++) {
       const length = centers[j + 1] - centers[j];
-      edges.push({ id: edges.length, from: nodeId(i, j), to: nodeId(i, j + 1), vertical: true, lane: centers[i], dir: 1, offset: LANE_OFFSET, length });
-      edges.push({ id: edges.length, from: nodeId(i, j + 1), to: nodeId(i, j), vertical: true, lane: centers[i], dir: -1, offset: -LANE_OFFSET, length });
-      edges.push({ id: edges.length, from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: centers[i], dir: 1, offset: -LANE_OFFSET, length });
-      edges.push({ id: edges.length, from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: centers[i], dir: -1, offset: LANE_OFFSET, length });
+      edges.push({ id: edges.length, from: nodeId(i, j), to: nodeId(i, j + 1), vertical: true, lane: centers[i], dir: 1, offset: -LANE_OFFSET, length });
+      edges.push({ id: edges.length, from: nodeId(i, j + 1), to: nodeId(i, j), vertical: true, lane: centers[i], dir: -1, offset: LANE_OFFSET, length });
+      edges.push({ id: edges.length, from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: centers[i], dir: 1, offset: LANE_OFFSET, length });
+      edges.push({ id: edges.length, from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: centers[i], dir: -1, offset: -LANE_OFFSET, length });
     }
   const outgoing = new Map(nodes.map(node => [node.id, []]));
   for (const e of edges) outgoing.get(e.from).push(e);
