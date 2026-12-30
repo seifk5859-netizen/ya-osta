@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave } from '../src/characters/person.mjs';
+import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
+  poseSit, poseTea, posePhone, poseArmsCrossed } from '../src/characters/person.mjs';
 
 const g = buildPersonGeometry({ shirt: 0x1565c0, pants: 0x263238, skin: 0xc68863 });
 const low = buildPersonGeometry({ detail: 'low', hijab: 0x880e4f });
@@ -32,7 +33,7 @@ for (const geo of [g, low]) {
   for (let i = 0; i < geo.skinWeights.length; i += 4) {
     const sum = geo.skinWeights[i] + geo.skinWeights[i + 1] + geo.skinWeights[i + 2] + geo.skinWeights[i + 3];
     assert.ok(Math.abs(sum - 1) < 1e-5, `weight sum ${sum}`);
-    assert.equal(geo.skinWeights[i + 2] + geo.skinWeights[i + 3], 0);
+    assert.ok(geo.skinWeights[i + 3] === 0, 'ثلاثة تأثيرات كحد أقصى (انسدال الجلابية)');
     assert.ok(geo.skinIndices[i] < BONES.length && geo.skinIndices[i + 1] < BONES.length);
   }
   /* أنصاف الأقطار وحدة الطول */
@@ -78,6 +79,72 @@ const idle = poseIdle(person, 1);
 assert.ok(Math.abs(idle.upperArmL.rotation.z) < 0.15, 'idle arms rest by the body');
 const wave = poseWave(person, 0.5);
 assert.ok(wave.upperArmR.rotation.z > 2.4, 'wave arm raised overhead');
+
+/* أوضاع الجلوس/الشاي/الموبايل/التقاطع: FK بنفس اتفاق THREE
+   (Euler XYZ يعني R=Rx*Ry*Rz) وفحص مواضع المفاصل فعليًا */
+const boneIdx = Object.fromEntries(BONES.map(([n], i) => [n, i]));
+function fk(bones) {
+  const rot = e => {
+    const [cx, sx, cy, sy, cz, sz] = [Math.cos(e.x), Math.sin(e.x), Math.cos(e.y),
+      Math.sin(e.y), Math.cos(e.z), Math.sin(e.z)];
+    const mul = (A, B) => A.map(r => B[0].map((_, j) => r[0]*B[0][j] + r[1]*B[1][j] + r[2]*B[2][j]));
+    return mul([[1,0,0],[0,cx,-sx],[0,sx,cx]],
+      mul([[cy,0,sy],[0,1,0],[-sy,0,cy]], [[cz,-sz,0],[sz,cz,0],[0,0,1]]));
+  };
+  const world = {};
+  for (const [name, parent, p] of BONES) {
+    const pp = parent ? BONES[boneIdx[parent]][2] : [0, 0, 0];
+    const local = name === 'hips' ? [0, bones.hips.position.y, 0]
+      : [p[0]-pp[0], p[1]-pp[1], p[2]-pp[2]];
+    const R = rot(bones[name].rotation);
+    if (!parent) world[name] = { R, t: local };
+    else {
+      const W = world[parent];
+      const t = W.R.map(r => r[0]*local[0] + r[1]*local[1] + r[2]*local[2])
+        .map((v, i) => v + W.t[i]);
+      world[name] = { R: W.R.map(r => R[0].map((_, j) => r[0]*R[0][j] + r[1]*R[1][j] + r[2]*R[2][j])), t };
+    }
+  }
+  return world;
+}
+const rig = () => ({ userData: { bones: makeBoneRig(), baseHipsY: 0.94 } });
+
+for (const seatHeight of [0.32, 0.45, 0.58]) {
+  const w = fk(poseSit(rig(), 1, { seatHeight }));
+  assert.ok(Math.abs(w.hips.t[1] - (seatHeight + 0.11)) < 0.01, 'حوض فوق الكرسي');
+  for (const side of ['L', 'R']) {
+    assert.ok(w[`foot${side}`].t[1] > 0.05 && w[`foot${side}`].t[1] < 0.11,
+      `كاحل ${side} على الأرض عند كرسي ${seatHeight}: ${w[`foot${side}`].t[1]}`);
+    assert.ok(w[`shin${side}`].t[2] > 0.36, 'ركبة أمام الحوض');
+    assert.ok(Math.abs(w[`foot${side}`].t[2] - w[`shin${side}`].t[2]) < 0.10, 'ساق شبه عمودية');
+  }
+}
+{ // مدخلات فاسدة لا تسمّم الوضع، والانتقال sit->idle يعيد الحوض
+  const p = rig();
+  const w = fk(poseSit(p, NaN, { seatHeight: NaN }));
+  assert.ok(Number.isFinite(w.hips.t[1]) && w.footL.t[1] > 0.05, 'NaN آمن');
+  poseIdle(p, 0);
+  assert.equal(p.userData.bones.hips.position.y, 0.94, 'لا تسرّب ارتفاع جلوس');
+}
+{ // شاي: يد قدام الصدر، والرشفة ترفعها ناحية الفم؛ وقاعدًا يبقى قاعدًا
+  const rest = fk(poseTea(rig(), 3.5)).handR.t;
+  const sip = fk(poseTea(rig(), 0.8)).handR.t;
+  assert.ok(rest[1] > 1.05 && rest[1] < 1.35 && rest[2] > 0.12, `يد الشاي ${rest}`);
+  assert.ok(sip[1] > rest[1] + 0.05, 'الرشفة ترفع الكوباية');
+  const seated = fk(poseTea(rig(), 3.5, { seated: true }));
+  assert.ok(seated.hips.t[1] < 0.62 && seated.footL.t[1] < 0.11, 'شاي قاعدًا لا يوقف الشخص');
+}
+{ // موبايل: إيدان متقاربتان قدام الجسم وراس نازلة
+  const p = rig(); const w = fk(posePhone(p, 2));
+  const d = Math.hypot(w.handL.t[0] - w.handR.t[0], w.handL.t[1] - w.handR.t[1]);
+  assert.ok(d < 0.22 && w.handR.t[2] > 0.20, `إيدا الموبايل ${d}`);
+  assert.ok(p.userData.bones.head.rotation.x > 0.25, 'راس نازلة على الموبايل');
+}
+{ // دراعات متقاطعة: كل إيد عبرت خط المنتصف فعلًا وقدام الصدر
+  const w = fk(poseArmsCrossed(rig(), 1));
+  assert.ok(w.handL.t[0] > 0.02 && w.handR.t[0] < -0.02, 'تقاطع فعلي');
+  assert.ok(w.handL.t[2] > 0.14 && w.handR.t[2] > 0.14, 'ساعدان قدام الصدر لا داخله');
+}
 
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);

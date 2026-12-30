@@ -25,12 +25,13 @@ const signatures = new Set();
 for (const id of CAST_IDS) {
   const g = buildPersonGeometry(castOpts(id));
   checkGeometry(g, id);
-  assert.ok(g.triangles <= 6600, `${id}: ${g.triangles} مثلثًا فوق السقف`);
+  assert.ok(g.triangles <= 6750, // +حلقتا انسدال جلابية للجلوس
+     `${id}: ${g.triangles} مثلثًا فوق السقف`);
   totalTris += g.triangles;
   const low = buildPersonGeometry(castOpts(id, { detail: 'low' }));
   checkGeometry(low, `${id}/low`);
   assert.ok(low.triangles < g.triangles, `${id}: low لا يقلل المثلثات`);
-  assert.ok(low.triangles <= 4100, `${id}/low: ${low.triangles} مثلثًا`);
+  assert.ok(low.triangles <= 4250, `${id}/low: ${low.triangles} مثلثًا`);
   // بصمة لونية: متوسط الألوان يفرّق كل شخصية عن غيرها
   const sig = [0, 1, 2].map(c => {
     let s = 0; for (let i = c; i < g.colors.length; i += 3) s += g.colors[i];

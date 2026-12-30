@@ -92,14 +92,13 @@ export function buildPersonGeometry(opts = {}) {
 
   /* أنبوب حلقات إهليجية مدمج في الشبكة الواحدة.
      ring: {c:[x,y,z], rx, rz, u?, v?} — u/v محورا مقطع الحلقة.
-     colorAt(ring, angle) وweightAt(ring) لكل حلقة. */
+     colorAt(ring, angle) وweightAt(ring, angle) لكل رأس (حتى 4 تأثيرات). */
   function tube(rings, radial, colorAt, weightAt, capStart = true, capEnd = true, flip = false) {
     const base = pos.length / 3;
     const ringStart = [];
     for (const r of rings) {
       ringStart.push(pos.length / 3);
       const u = r.u || [1, 0, 0], v = r.v || [0, 0, 1];
-      const w = weightAt(r);
       for (let i = 0; i < radial; i++) {
         const a = (i / radial) * Math.PI * 2;
         const ca = Math.cos(a), sa = Math.sin(a);
@@ -109,9 +108,11 @@ export function buildPersonGeometry(opts = {}) {
           r.c[1] + (u[1] * ca * r.rx + v[1] * sa * r.rz) * m,
           r.c[2] + (u[2] * ca * r.rx + v[2] * sa * r.rz) * m);
         col.push(...colorAt(r, a));
-        const [b0, w0] = w[0], [b1, w1] = w[1] || [b0, 0];
-        skinIdx.push(BONE_INDEX[b0], BONE_INDEX[b1], 0, 0);
-        skinW.push(w0, w1, 0, 0);
+        const w = weightAt(r, a);
+        for (let k = 0; k < 4; k++) {
+          const [bk, wk] = w[k] || [w[0][0], 0];
+          skinIdx.push(BONE_INDEX[bk]); skinW.push(wk);
+        }
       }
     }
     for (let k = 0; k < rings.length - 1; k++) {
@@ -399,7 +400,8 @@ export function buildPersonGeometry(opts = {}) {
     const robeRings = [
       [1.462, 0.172, 0.108], [1.40, 0.178, 0.114], [1.34, 0.178, 0.114],
       [1.22, 0.174, 0.112], [1.08, 0.170, 0.108], [0.92, 0.182, 0.120],
-      [0.70, 0.192, 0.130], [0.45, 0.204, 0.140], [0.20, 0.214, 0.147],
+      [0.70, 0.192, 0.130], [0.58, 0.198, 0.135], [0.45, 0.204, 0.140],
+      [0.32, 0.209, 0.144], [0.20, 0.214, 0.147],
       [0.105, 0.218, 0.150],
     ];
     tube(robeRings.map(([y, rx, rz]) => ring(0, y, 0, rx, rz, {
@@ -418,12 +420,25 @@ export function buildPersonGeometry(opts = {}) {
         if (y < 0.12) base = shade(robe, 0.84); // حافة ذيل
         return ao(base, a, 0.9);
       },
-      r => {
+      (r, a) => {
         const y = r.c[1];
         if (y > 1.30) return jointWeight(y, 1.44, 0.05, 'neck', 'chest');
         if (y > 1.02) return jointWeight(y, 1.16, 0.08, 'chest', 'spine');
-        if (y > 0.86) return jointWeight(y, 1.00, 0.07, 'spine', 'hips');
-        return [['hips', 1]];
+        if (y > 0.92) return jointWeight(y, 1.00, 0.07, 'spine', 'hips');
+        /* أسفل الجلابية ينسدل على الرجلين: الأمام على الفخذ ثم
+           الساق عند الذيل، والظهر يتشد مع فخذ جهته — فعند الجلوس
+           تغطي الفخذين والركب بدل أن تخترقها الرجلان أو يغوص
+           الذيل تحت الأرض مع نزول الحوض. */
+        const side = Math.cos(a) < 0 ? 'L' : 'R';
+        const front = Math.max(0, Math.sin(a));
+        const down = Math.min(1, (0.92 - y) / 0.8);
+        const thighW = Math.min(0.85, (0.30 + 0.55 * front) * down ** 0.8)
+          * (0.55 + 0.45 * Math.abs(Math.cos(a))); // المنتصف لا ينشق بين الفخذين
+        const shinW = front * Math.min(1, Math.max(0, (0.52 - y) / 0.42)) * 0.55;
+        const hipsW = Math.max(0, 1 - thighW - shinW);
+        const tot = thighW + shinW + hipsW;
+        return [[`thigh${side}`, thighW / tot], [`shin${side}`, shinW / tot],
+          ['hips', hipsW / tot]];
       }, true, false);
   }
   if (beard) { // لحية تتبع الفك وتنزل مدببة، لا قناع على الفم
@@ -591,6 +606,135 @@ export function poseWave(person, t = 0) {
   return b;
 }
 
+/* زمن/خيارات فاسدة لا تسمّم الوضع: NaN يرجع صفرًا */
+const safeT = t => (Number.isFinite(t) ? t : 0);
+
+/* جلوس على كرسي (بواب المدخل/الحاج على القهوة): الفخذ شبه أفقي
+   والساق شبه عمودية والقدم مسطحة على الأرض. زاوية الفخذ تُحل من
+   ارتفاع الكرسي بحيث يبقى الكاحل عند 0.08م مهما كان الكرسي:
+   kneeY = 0.08 + 0.39*cos(0.10)، وcos(thigh) = (hipY-kneeY)/0.43.
+   opts.seatHeight بالمتر (افتراضي 0.45، يُقص 0.28–0.60)،
+   وopts.handsOnThighs افتراضيًا true. */
+export function poseSit(person, t = 0, opts = {}) {
+  const b = person.userData.bones;
+  resetPose(b);
+  t = safeT(t);
+  const sy = Number.isFinite(person.userData.heightScale) && person.userData.heightScale > 0
+    ? person.userData.heightScale : 1;
+  const seatWorld = Number.isFinite(opts?.seatHeight)
+    ? Math.max(0.28, Math.min(0.60, opts.seatHeight)) : 0.45;
+  const seat = seatWorld / sy; // ارتفاع الكرسي عالمي، والعظام محلية
+  const hipY = seat + 0.11; // مفصل الحوض فوق سطح الكرسي بسمك الأرداف
+  const kneeY = 0.08 + 0.39 * Math.cos(0.10);
+  const thighA = Math.acos(Math.max(-1, Math.min(1, (hipY - 0.04 - kneeY) / 0.43))); // مفصل الفخذ تحت الحوض بـ0.04
+  const breath = Math.sin(t * 1.4);
+  b.thighL.rotation.x = -thighA;
+  b.thighR.rotation.x = -thighA + 0.03; // رجل أريح من التانية
+  b.thighL.rotation.z = -0.02; // ركب متقاربة تناسب الجلابية
+  b.thighR.rotation.z = 0.04;
+  b.shinL.rotation.x = thighA + 0.10; // ساق عمودية وكاحل تحت الركبة بقليل
+  b.shinR.rotation.x = thighA + 0.04;
+  b.footL.rotation.x = -0.10;
+  b.footR.rotation.x = -0.04 + 0.07 * Math.max(0, Math.sin(t * 2.6)) ** 2; // هز قدم خفيف
+  b.footL.rotation.y = -0.10;
+  b.footR.rotation.y = 0.14;
+  b.hips.rotation.x = 0.04;
+  b.spine.rotation.x = 0.05;
+  b.chest.rotation.x = 0.04 + 0.010 * breath;
+  b.head.rotation.y = 0.16 * Math.sin(t * 0.35); // بيتفرج على الشارع
+  b.head.rotation.x = 0.03;
+  if (opts?.handsOnThighs === false) {
+    b.upperArmL.rotation.z = -0.16;
+    b.upperArmR.rotation.z = 0.16;
+    b.forearmL.rotation.x = -0.18;
+    b.forearmR.rotation.x = -0.18;
+  } else {
+    b.upperArmL.rotation.x = 0.02; // كوع بجانب الجسم والساعد هو العامل
+    b.upperArmR.rotation.x = 0.06;
+    b.upperArmL.rotation.z = 0.08;
+    b.upperArmR.rotation.z = -0.08;
+    b.forearmL.rotation.x = -0.88; // كف مسطحة على الفخذ
+    b.forearmR.rotation.x = -0.84;
+    b.forearmL.rotation.y = 1.25; // كبّ الساعد: الكف لأسفل لا على حافتها
+    b.forearmR.rotation.y = -1.25;
+    b.handL.rotation.x = -0.45;
+    b.handR.rotation.x = -0.45;
+  }
+  b.hips.position.y = hipY;
+  return b;
+}
+
+/* كوباية شاي في اليمين: ساعد مرفوع والكوباية قدام الصدر، وكل
+   ~7 ثواني رشفة ترفعها ناحية الفم مع إيماءة راس خفيفة.
+   يد الكوباية شبه ثابتة (أي هز فيها يقرأ انسكابًا). */
+export function poseTea(person, t = 0, opts = {}) {
+  const b = opts?.seated ? poseSit(person, safeT(t), opts) : poseIdle(person, safeT(t));
+  t = safeT(t);
+  b.forearmR.rotation.y = 0; b.handR.rotation.z = 0;
+  const cycle = ((t % 7) + 7) % 7;
+  const sip = cycle < 1.6 ? Math.sin((cycle / 1.6) * Math.PI) ** 2 : 0;
+  b.upperArmR.rotation.x = -0.12 - 0.06 * sip; // كوع واطي والساعد يشتغل
+  b.upperArmR.rotation.y = -0.55 - 0.15 * sip; // مستوى الثني لجوه عبر الصدر
+  b.upperArmR.rotation.z = 0.20;
+  b.forearmR.rotation.x = -1.90 - 0.45 * sip;
+  b.handR.rotation.x = 0.25 + 0.30 * sip; // معصم يعوّض حتى لا يميل الكوب
+  b.head.rotation.x = 0.06 + 0.14 * sip;
+  b.head.rotation.y = 0.10 * Math.sin(t * 0.4);
+  if (!opts?.seated) b.forearmL.rotation.x = -0.42; // الشمال مرتاحة على جنبه/فخذه
+  return b;
+}
+
+/* موبايل بإيدين قدام البطن/الصدر وراس نازلة عليه، مع رفعة راس
+   عرضية كل ~9 ثواني يبص على الشارع ويرجع. */
+export function posePhone(person, t = 0, opts = {}) {
+  const b = opts?.seated ? poseSit(person, safeT(t), opts) : poseIdle(person, safeT(t));
+  t = safeT(t);
+  b.forearmL.rotation.y = 0; b.forearmR.rotation.y = 0;
+  b.handL.rotation.x = 0; b.handR.rotation.x = 0;
+  const cycle = ((t % 9) + 9) % 9;
+  const glance = cycle > 7.6 ? Math.sin(((cycle - 7.6) / 1.4) * Math.PI) ** 2 : 0;
+  b.upperArmL.rotation.x = -0.20; // كوعان لاصقان بالجانبين لا مرفوعان
+  b.upperArmR.rotation.x = -0.24;
+  b.upperArmL.rotation.z = 0.10; // كوعين داخلين لجوه
+  b.upperArmR.rotation.z = -0.10;
+  b.forearmL.rotation.x = -1.32;
+  b.forearmR.rotation.x = -1.38;
+  b.handL.rotation.x = 0.42; // كفان لأعلى تحتضنان الموبايل
+  b.handR.rotation.x = 0.46;
+  b.forearmL.rotation.z = 0.38; // إيدين متقاربين على الموبايل
+  b.forearmR.rotation.z = -0.38;
+  b.handR.rotation.z = 0.05 * Math.sin(t * 2.2); // إبهام بيقلّب
+  b.chest.rotation.x = 0.10 - 0.05 * glance;
+  b.neck.rotation.x = 0.16 * (1 - glance);
+  b.head.rotation.x = 0.34 * (1 - glance) + 0.015 * Math.sin(t * 1.1);
+  b.head.rotation.y = 0.05 * Math.sin(t * 0.3) + 0.18 * glance;
+  return b;
+}
+
+/* دراعات متقاطعة على الصدر: وقفة بواب/أستاذ بيتفرج ويراقب.
+   الساعدان أفقيان متقاطعان أمام الصدر، واليمين فوق الشمال. */
+export function poseArmsCrossed(person, t = 0, opts = {}) {
+  const b = opts?.seated ? poseSit(person, safeT(t), opts) : poseIdle(person, safeT(t));
+  t = safeT(t);
+  b.forearmL.rotation.y = 0; b.forearmR.rotation.y = 0;
+  b.handL.rotation.x = 0; b.handR.rotation.x = 0;
+  b.upperArmL.rotation.x = -0.30;
+  b.upperArmR.rotation.x = -0.36;
+  b.upperArmL.rotation.z = 0.22; // عضد داخل لجوه
+  b.upperArmR.rotation.z = -0.22;
+  b.forearmL.rotation.x = -1.05;
+  b.forearmR.rotation.x = -1.18;
+  b.forearmL.rotation.z = 0.92; // ساعد يعبر الصدر (z لا y: ترتيب أويلر)
+  b.forearmR.rotation.z = -0.92;
+  b.handL.rotation.z = 0.20;
+  b.handR.rotation.z = -0.20;
+  b.chest.rotation.x = 0.02;
+  b.head.rotation.y = 0.18 * Math.sin(t * 0.32); // نظرات أوسع: مراقبة
+  b.head.rotation.x = 0.02;
+  b.hips.rotation.z = 0.035 + 0.010 * Math.sin(t * 0.4); // نقل وزن بطيء
+  return b;
+}
+
 const materialCache = new WeakMap();
 
 export function makePerson(THREE, opts = {}) {
@@ -637,6 +781,7 @@ export function makePerson(THREE, opts = {}) {
   group.scale.set(sy * build, sy, sy * build);
   group.userData.bones = bones;
   group.userData.baseHipsY = BONES[0][2][1];
+  group.userData.heightScale = sy;
   group.userData.mesh = mesh;
   group.userData.triangles = data.triangles;
   /* توافق مع كود المشاة/الراكب القديم في index */
