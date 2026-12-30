@@ -63,6 +63,8 @@
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
   <div class="app">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
     <button id="payFamily">ابعت طلبات البيت</button></div>
+  <div class="app" id="neighborApp">🏢 <b>جيران العمارة:</b> <span id="neighborText">بنبص مين في المدخل…</span>
+    <div id="neighborReplies"></div></div>
   <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
   <div class="app">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (قف عنده ودوس E)</div>
   <div class="app">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة • مسافة فرامل يد • H كلاكس • C كاميرا • E تفاعل عند المحلات</div>
@@ -84,6 +86,8 @@
 <script type="module">
 import * as THREE from 'three';
 import { mountTouchControls } from './src/ui/touha/touch-controls.mjs'; // تحكم لمس الحاجة توحة
+import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
+import { encounterableAt, applyFavor } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
 const SEED = 20261230;
@@ -575,6 +579,7 @@ const game = {
   familyNeed: 180, familyPaid: save.familyPaid ?? 0, energy: 100,
   hour: 8, started: false, phase: 'pickup', // pickup | dropoff
   passenger: null, comfort: 100, fare: 0, tripDist: 0,
+  neighborStanding: save.neighborStanding ?? {}, neighborEncounters: save.neighborEncounters ?? 0,
 };
 const PASSENGERS = [
   { name: 'الحاج محمود', dest: 'الكورنيش', lines: ['على البحر يا أسطى، عايز أشم هوا', 'العداد ده بيجري ليه يا أسطى؟', 'على مهلك، أنا مش مستعجل'] },
@@ -617,7 +622,8 @@ function toast(text) {
 }
 function persist() {
   localStorage.setItem('bahr-el-noor-save', JSON.stringify(
-    { money: game.money, rating: game.rating, trips: game.trips, familyPaid: game.familyPaid }));
+    { money: game.money, rating: game.rating, trips: game.trips, familyPaid: game.familyPaid,
+      neighborStanding: game.neighborStanding, neighborEncounters: game.neighborEncounters }));
 }
 function refreshHUD() {
   $('money').textContent = `${Math.floor(game.money)} ج`;
@@ -628,6 +634,33 @@ function refreshHUD() {
   $('familyBar').style.width = `${clamp(game.familyPaid / game.familyNeed * 100, 0, 100)}%`;
   $('energyText').textContent = game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩';
   $('speedVal').textContent = Math.round(Math.abs(player.speed) * 3.6);
+}
+
+/* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
+   سطره مربوط بالسمعة، والرد بيغذي applyFavor وبيتحفظ. */
+const PLACE_AR = { entrance: 'المدخل', elevator: 'الأسانسير', stairs: 'السلم', rooftop: 'السطح', balcony: 'البلكونة' };
+function renderNeighbor() {
+  const text = $('neighborText'), box = $('neighborReplies');
+  if (!text || !box) return;
+  box.replaceChildren();
+  const here = encounterableAt(game.hour);
+  if (!here.length) { text.textContent = 'مفيش حد في المدخل دلوقتي، كل واحد في حاله.'; return; }
+  const pickN = here[game.neighborEncounters % here.length];
+  const d = neighborDialogue(pickN.id, game.hour, game.neighborStanding,
+    Math.floor(game.hour * 2) + game.neighborEncounters);
+  if (!d) { text.textContent = 'مفيش حد قابل للمقابلة دلوقتي.'; return; }
+  const standing = Math.round(game.neighborStanding[d.id] ?? 0);
+  text.textContent = `${d.name} في ${PLACE_AR[d.place] || d.place} (${d.activity}) — سمعتك عنده ${standing}. «${d.line}»`;
+  for (const r of d.replies) {
+    const b = document.createElement('button');
+    b.textContent = r.text; b.style.margin = '6px 0 0 6px';
+    b.onclick = () => {
+      game.neighborStanding = applyFavor(game.neighborStanding, d.id, r.action);
+      game.neighborEncounters++; persist(); renderNeighbor();
+      toast(`سمعتك عند ${d.name} بقت ${Math.round(game.neighborStanding[d.id] ?? 0)} 🏢`);
+    };
+    box.appendChild(b);
+  }
 }
 
 /* ============ الصوت: موتور وكلاكس بالويب أوديو، من غير ملفات ============ */
@@ -673,6 +706,7 @@ if (matchMedia('(pointer:coarse)').matches) // أزرار توحة على الل
 $('phoneBtn').onclick = () => {
   const p = $('phone');
   p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  if (p.style.display === 'block') renderNeighbor();
 };
 $('payFamily').onclick = () => {
   const due = game.familyNeed - game.familyPaid;
