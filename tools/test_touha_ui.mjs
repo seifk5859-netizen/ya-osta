@@ -106,3 +106,25 @@ ui.destroy();
 ok(panel.removed && phoneBtn.removed, 'destroy removes hud');
 ok(createTouhaHud({ doc: null, phone: ui.phone }).ok === false, 'hud without DOM fails safely');
 console.log(`touha ui tests total: ${n}/${n} passed`);
+
+// بوابة أمان الدمج: خصم مزدوج مستحيل + sync(NaN) لا يسمم
+const doc2 = fakeDoc();
+const legacyBtn = new El('button'); legacyBtn.id = 'phoneBtn'; legacyBtn.style.display = '';
+doc2.body.append(legacyBtn);
+const g2 = { money: 240, familyNeed: 180, familyPaid: 0, phase: 'pickup', fare: 0, passenger: null };
+let toggled = null;
+const ui2 = attachTouhaUi({ game: g2, doc: doc2, hideLegacy: true, onToggle: o => toggled = o });
+ok(ui2.ok && legacyBtn.style.display === 'none', 'legacy phone hidden on attach');
+ui2.sync(NaN); ui2.sync(0.2);
+ok(Number.isFinite(ui2.phone.wallet), 'sync(NaN) does not poison');
+// محاكاة زر قديم خصم قبل ضغط زرنا: الحالة الداخلية قديمة، إعادة المزامنة تمنع الخصم الثاني
+g2.money = 60; g2.familyPaid = 180;
+const panel2 = doc2.body.children.find(e => e.id === 'touha-phone');
+doc2.body.children.find(e => e.id === 'touha-phone-btn').click();
+ok(toggled === true, 'onToggle forwarded');
+panel2.children[1].children.find(b => b.dataset.app === 'family').click();
+panel2.children[3].click();
+ok(g2.money === 60 && g2.familyPaid === 180, 'double family pay impossible after resync');
+ui2.destroy();
+ok(legacyBtn.style.display === '', 'legacy phone restored on destroy');
+console.log(`touha ui tests final: ${n}/${n} passed`);

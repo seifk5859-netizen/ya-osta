@@ -23,7 +23,7 @@ export function appBadge(phone, app) {
 }
 
 const CSS = `
-#touha-phone{position:fixed;z-index:8;top:64px;left:10px;width:min(340px,94vw);direction:rtl;
+#touha-phone{position:fixed;z-index:8;top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(340px,94vw);max-height:calc(100dvh - 84px);overflow:auto;direction:rtl;
  background:#10151ae8;border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
  font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-phone[hidden]{display:none}
@@ -50,7 +50,7 @@ const CSS = `
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
-                                 onSendFamily = null, onToggle = null } = {}) {
+                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null } = {}) {
   if (!doc?.createElement || !doc.body || !phone) return { ok: false, reason: 'no_dom_or_phone' };
   if (doc.getElementById?.('touha-phone')) return { ok: false, reason: 'already_mounted' };
 
@@ -88,6 +88,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   action.type = 'button'; action.className = 'tp-action';
   action.addEventListener('click', () => {
     if (phone.app === 'family') {
+      onBeforeSendFamily?.(); // إعادة مزامنة من مصدر الحقيقة قبل الخصم: لا خصم مزدوج
       const r = sendFamilyNeeds(phone);
       msg.textContent = r.ok ? 'طلبات البيت اتبعتت 🏠 ماما بتدعيلك' : (r.message ?? 'مش مكفي دلوقتي');
       if (r.ok) audio?.cash?.(); else audio?.notify?.();
