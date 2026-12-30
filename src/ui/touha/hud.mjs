@@ -65,15 +65,16 @@ const CSS = `
 #touha-offer button{flex:1;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800}
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
-@media (max-width:640px){#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null,
                                  onOffer = null, onMuted = null, onVolume = null, touchButtons = true } = {}) {
-  if (!doc?.createElement || !doc.body || !phone) return { ok: false, reason: 'no_dom_or_phone' };
-  if (doc.getElementById?.('touha-phone')) return { ok: false, reason: 'already_mounted' };
+  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, destroy() {} }); // شكل آمن كامل
+  if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
+  if (doc.getElementById?.('touha-phone')) return deadHud('already_mounted');
 
   if (!doc.getElementById?.('touha-phone-style')) {
     const style = doc.createElement('style');
@@ -134,10 +135,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.addEventListener('click', () => {
       if (destroyed) return;
       const r = respondOffer(phone, accept);
-      if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; render(true); return; }
+      if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { if (r.promoted) audio?.notify?.(); } catch {} render(true); return; }
       msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌';
       try { onOffer?.(r); } catch {}
-      try { if (r.accepted) audio?.notify?.(); } catch {}
+      try { if (r.accepted || r.promoted) audio?.notify?.(); } catch {} // مترقّي بعد رفض يصوّت زي الجديد
       render(true);
     });
     offerRow.appendChild(b);
@@ -162,10 +163,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.addEventListener('click', () => {
       if (destroyed) return;
       const r = respondOffer(phone, accept);
-      if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; render(true); return; }
+      if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { if (r.promoted) audio?.notify?.(); } catch {} render(true); return; }
       msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌';
       try { onOffer?.(r); } catch {}
-      try { if (r.accepted) audio?.notify?.(); } catch {}
+      try { if (r.accepted || r.promoted) audio?.notify?.(); } catch {} // مترقّي بعد رفض يصوّت زي الجديد
       render(true);
     });
     bannerRow.appendChild(b);
@@ -177,18 +178,19 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.action = kind;
     b.setAttribute?.('aria-label', aria);
-    let hornPointer = false, suppressClickUntil = 0;
+    const hornPointers = new Set(); let suppressClickUntil = 0; // صباعين: رفع واحد لا يسكّت التاني
     if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
-      b.addEventListener('pointerdown', e => { if (destroyed) return; hornPointer = true;
+      b.addEventListener('pointerdown', e => { if (destroyed) return; const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0);
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         try { const was = audio?.unlock?.(); if (!audio?.setHorn?.(true) && !was)
-          setTimeout(() => { if (hornPointer && !destroyed) try { audio?.setHorn?.(true); } catch {} }, 300); } catch {} // أول ضغطة لا تضيع مع سياق معلّق
-        try { onAction?.(kind); } catch {} });
+          setTimeout(() => { if (hornPointers.size && !destroyed) try { audio?.setHorn?.(true); } catch {} }, 300); } catch {} // أول ضغطة لا تضيع مع سياق معلّق
+        try { if (first) onAction?.(kind); } catch {} }); // أكشن مرة واحدة عند أول صباع
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        b.addEventListener(t, () => { hornPointer = false; suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} }); // المنع من الرفع لا الضغط: ضغطة طويلة لا تضرب مرتين
+        b.addEventListener(t, e => { hornPointers.delete(e.pointerId ?? 0); suppressClickUntil = Date.now() + 700;
+          if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }); // سكوت لما آخر صباع يترفع بس
     }
     b.addEventListener('click', () => {
-      if (destroyed || hornPointer || Date.now() < suppressClickUntil) return; // نقر كيبورد بلا pointer يفضل شغال
+      if (destroyed || hornPointers.size || Date.now() < suppressClickUntil) return; // نقر كيبورد بلا pointer يفضل شغال
       try { audio?.unlock?.(); if (kind === 'horn') audio?.horn?.(); } catch {}
       try { onAction?.(kind); } catch {}
     });

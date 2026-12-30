@@ -579,3 +579,19 @@ ae13.setVolume(0);
 ok(ae13.enginePulse(0.5) === false && ae13.activeVoices === 0, 'enginePulse at volume 0 consumes nothing');
 ae13.close(); delete globalThis.AudioContext;
 console.log(`touha ui tests round13: ${n}/${n} passed`);
+
+// جولة 14: لاتش بطارية، NaN لا يخلق فلوس، تركيب تاني نظيف، HUD آمن
+const ph14 = createPhoneState({ battery: 0 });
+chargeBattery(ph14, 20);
+ok(ph14.battery > 0 && ph14.battery <= 0.05 && openApp(ph14, 'job').ok === false, 'partial charge to 4% stays latched dead');
+chargeBattery(ph14, 30);
+ok(openApp(ph14, 'job').ok === true, 'charge past 5% revives');
+const doc14 = fakeDoc(); const g14 = { money: NaN, battery: NaN, phoneDead: true, familyNeed: 180 };
+const ui14 = attachTouhaUi({ game: g14, doc: doc14 });
+ok(g14.money === 0 && g14.battery === 0 && g14.phoneDead === true, 'explicit NaN creates no money, dead stays dead');
+const g14b = { money: 100.6, familyNeed: 180 };
+ok(attachTouhaUi({ game: g14b, doc: doc14 }).ok === false && g14b.money === 100.6 && !('volume' in g14b), 'second attach mutates nothing');
+ui14.destroy();
+const hud14 = createTouhaHud({ doc: null, phone: createPhoneState() });
+ok(hud14.ok === false && hud14.update() === false && hud14.render() === false, 'dead HUD shape is safe');
+console.log(`touha ui tests round14: ${n}/${n} passed`);

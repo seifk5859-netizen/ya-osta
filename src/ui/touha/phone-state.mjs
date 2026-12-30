@@ -12,7 +12,7 @@ export function createPhoneState(opts = {}) {
     wallet: money(wallet),
     familyNeed: money(familyNeed),
     familySentToday: 0,
-    battery: clamp01(battery),
+    battery: clamp01(battery), dead: clamp01(battery) <= 0, // صفر لاتش: شحن جزئي لحد ٥٪ لا يفتح
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
     offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn}

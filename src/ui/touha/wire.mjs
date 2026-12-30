@@ -19,12 +19,14 @@ export function attachTouhaUi(opts = {}) {
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
   if (!doc?.createElement || !doc.body) return deadApi('no_dom'); // فشل توصيل لا يعدّل game
+  if (doc.getElementById?.('touha-phone')) return deadApi('already_mounted'); // تركيب تاني فاشل لا يعدّل game التاني
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
-  game.familyNeed = Math.round(Math.max(0, num(game.familyNeed, 180)));
+  const has = k => Object.hasOwn(game, k) && game[k] !== undefined && game[k] !== null;
+  game.familyNeed = Math.round(Math.max(0, num(game.familyNeed, has('familyNeed') ? 0 : 180))); // فاسد صريح غير غايب: NaN لا يخلق فلوس/حاجة
   game.familyPaid = Math.min(game.familyNeed, Math.round(Math.max(0, num(game.familyPaid, 0))));
-  game.money = Math.round(Math.max(0, num(game.money, 240))); // جنيهات صحيحة في مصدر الحقيقة
+  game.money = Math.round(Math.max(0, num(game.money, has('money') ? 0 : 240)));
   const phone = createPhoneState({ wallet: game.money, familyNeed: game.familyNeed - game.familyPaid,
-    battery: Number.isFinite(num(game.battery, NaN)) ? num(game.battery) : 0.82 }); // بطارية نصية '0' لا تحيي ميت // بطارية محفوظة لا تُحيا بإعادة تحميل
+    battery: Number.isFinite(num(game.battery, NaN)) ? num(game.battery) : (has('battery') ? (game.phoneDead ? 0 : 0.82) : 0.82) });
   if (game.phoneDead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; }
   game.battery = phone.battery; game.phoneDead = !!phone.dead; // كتابة راجعة فورًا زي الفلوس
   phone.familySentToday = game.familyPaid;
@@ -51,7 +53,7 @@ export function attachTouhaUi(opts = {}) {
     if (Number.isFinite(extBatt) && Math.abs(extBatt - lastBattery) > 1e-9) { game.battery = extBatt;
       phone.battery = Math.min(1, Math.max(0, game.battery));
       if (phone.battery > 0.05) phone.dead = false;
-      else if (game.phoneDead) { phone.dead = true; phone.open = false; }
+      else if (game.phoneDead || phone.battery <= 0) { phone.dead = true; phone.open = false; } // صفر خارجي لاتش
     }
     game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery;
   };
