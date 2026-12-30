@@ -3,6 +3,9 @@ export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delive
 
 const num = v => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); // حفظ نصي يُحلَّل لا ينهار
 const money = v => Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0;
+const clip = (t,n) => [...t].slice(0,n).join(''); // قص بنقاط كود: إيموجي لا يتقطع نصف surrogate
+const secs = v => v === Infinity ? 1e6 : Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0; // ثواني نصية من حفظ تُحلَّل
+function sanitize(state){ if(!state.unread||typeof state.unread!=='object') state.unread={messages:0,delivery:0,family:0}; if(!state.inbox||typeof state.inbox!=='object') state.inbox={}; }
 
 let offerSeq = 0;
 export function createPhoneState(opts = {}) {
@@ -46,7 +49,7 @@ export function notify(state, channel, text = null) {
   if (!['messages','delivery','family'].includes(channel)) return { ok: false, reason: 'unknown_channel' }; // قائمة بيضاء: مفتاح ملوث في unread لا يخلق قناة
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
   if (!Number.isFinite(state.unread[channel]) || state.unread[channel] < 0) state.unread[channel] = 0; // حفظ فاسد NaN لا يجمّد الشارة
-  if (typeof text === 'string' && text) state.inbox[channel] = text.slice(0, 140);
+  if (typeof text === 'string' && text) state.inbox[channel] = clip(text, 140);
   if (!(state.open && state.app === channel)) state.unread[channel] += 1;
   return { ok: true, unread: state.unread[channel] };
 }
@@ -54,6 +57,7 @@ export function notify(state, channel, text = null) {
 // إرسال طلبات البيت: خصم كامل أو رفض صريح، لا خصم جزئي أبدًا.
 export function sendFamilyNeeds(state) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', wallet: 0 };
+  sanitize(state); // حفظ فاسد unread/inbox لا يوقع الإرسال بعد الخصم
   state.wallet = Math.floor(money(state.wallet));
   state.familySentToday = Math.floor(money(state.familySentToday));
   state.familyNeed = Math.round(money(state.familyNeed)); // جنيهات صحيحة: لا كسر يفضل في مصدر الحقيقة
@@ -76,14 +80,14 @@ export function drainBattery(state, seconds, opts = {}) {
   const { screenOn = true } = (opts && typeof opts === 'object') ? opts : {};
   if (!state || typeof state !== 'object') return 0;
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
-  state.battery = clamp01(clamp01(state.battery) - Math.max(0, seconds === Infinity ? 1e6 : Number.isFinite(seconds) ? seconds : 0) * rate);
+  state.battery = clamp01(clamp01(state.battery) - secs(seconds) * rate);
   if (state.battery <= 0) { state.open = false; state.dead = true; } // نفاد حقيقي: الشاشة تقفل، والشحن فوق 5% يرجعها
   return state.battery;
 }
 
 export function chargeBattery(state, seconds) {
   if (!state || typeof state !== 'object') return 0;
-  state.battery = clamp01(clamp01(state.battery) + Math.max(0, seconds === Infinity ? 1e6 : Number.isFinite(seconds) ? seconds : 0) * 0.002);
+  state.battery = clamp01(clamp01(state.battery) + secs(seconds) * 0.002);
   if (state.battery > 0.05) state.dead = false; // إحياء فوق ٥٪ بس
   return state.battery;
 }
@@ -108,9 +112,9 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
   const incoming = {
-    id: String(offer.id ?? `${kind}-${Date.now()}-${++offerSeq}`).slice(0, 64),
+    id: clip(String(offer.id ?? `${kind}-${Date.now()}-${++offerSeq}`), 64),
     kind,
-    text: (typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
+    text: clip(typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
     fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(+offer.expiresIn) && offer.expiresIn !== null && offer.expiresIn !== '' ? +offer.expiresIn : 30)), queuedAge: 0,
   };
@@ -123,6 +127,8 @@ export function setOffer(state, offer = {}) {
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   }
   if (state.nextOffer) { // منتظر قديم (بطارية ميتة منعت ترقيته): الجديد لا يقفز فوقه أبدًا
+    const stale = takeStaleQueued(state);
+    if (stale) { state.offer = incoming; return { ok: true, offer: state.offer, expiredQueued: stale }; } // منتظر عدى 90ث يموت ويُبلَّغ، لا يترقّى
     if (!promoteNextOffer(state)) return { ok: false, reason: 'offer_queue_full', offer: null, nextOffer: state.nextOffer };
     state.nextOffer = incoming;
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
@@ -133,11 +139,13 @@ export function setOffer(state, offer = {}) {
 function clearOfferNotice() { /* العرض منفصل عن inbox: حسمه لا يمسح رسائل ما اتقرتش */ }
 function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني
   if (!state.nextOffer || batteryDead(state)) return null;
+  if ((Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
   state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
   return state.offer;
 }
+function takeStaleQueued(state){ if(state.nextOffer && (Number.isFinite(state.nextOffer.queuedAge)?state.nextOffer.queuedAge:0)>90){ const q=state.nextOffer; state.nextOffer=null; return q; } return null; }
 export function tickOffer(state, seconds) {
-  let elapsed = Math.max(0, seconds === Infinity ? 1e6 : Number.isFinite(seconds) ? seconds : 0);
+  let elapsed = secs(seconds);
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
   // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة
@@ -145,9 +153,11 @@ export function tickOffer(state, seconds) {
   for (let guard = 0; guard < 4; guard++) {
     if (!state.offer) {
       if (state.nextOffer && !batteryDead(state)) {
-        const age = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
-        if (age > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; elapsed = 0; break; }
-        promoted = promoteNextOffer(state); elapsed = 0; break; // ساعته تبدأ الآن
+        expiredQueued = takeStaleQueued(state); // عدى السقف قبل الخطوة: يموت
+        if (expiredQueued) { elapsed = 0; break; }
+        promoted = promoteNextOffer(state); // يترقّى الآن وباقي الزمن يمشي على مهلته: خطوة كبيرة = تقسيمها
+        if (!promoted || elapsed <= 0) break;
+        continue;
       }
       if (state.nextOffer) { // ميتة: عمر الانتظار يمشي وسقفه 90ث
         state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
@@ -175,15 +185,17 @@ export function tickOffer(state, seconds) {
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!state.offer) return { ok: false, reason: 'no_offer' };
-  if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); return { ok: false, reason: 'offer_expired', expired, promoted: promoteNextOffer(state) }; }
+  if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
-  return { ok: true, accepted: !!accept, offer, promoted: promoteNextOffer(state) };
+  const p = promoteNextOffer(state); return { ok: true, accepted: !!accept, offer, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) };
 }
 
 // يوم جديد: تصفير المبعوت وضبط حاجة اليوم (المضيف يقرر الرقم من الاقتصاد).
 export function rolloverDay(state, need = 0) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!Number.isFinite(num(need))) return { ok: false, reason: 'bad_need' }; // NaN لا يصفّر/يحيي طلبات يوم مدفوع
+  sanitize(state);
   state.familySentToday = 0;
   state.familyNeed = Math.round(money(need));
   if (state.inbox) delete state.inbox.family;

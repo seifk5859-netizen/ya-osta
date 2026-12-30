@@ -1,5 +1,5 @@
 // حركة البطل على رجليه — حسابات نقية، سرعات واقعية، بلا تخصيص في الحلقة.
-export const SPEEDS = { walk: 1.4, run: 4.2, tired: 0.9 }; // م/ث
+export const SPEEDS = Object.freeze({ walk: 1.4, run: 4.2, tired: 0.9 }); // م/ث — مجمدة: عبث خارجي لا يغير كل النسخ
 export const GRIPS = ['none', 'phone', 'steering', 'gear', 'bag', 'tray'];
 
 export function createHeroState() {
@@ -16,6 +16,7 @@ export const GRIP_RULES = {
   gear: { speedMul: 0, canRun: false, canWalk: false },
 };
 
+for (const r of Object.values(GRIP_RULES)) Object.freeze(r); Object.freeze(GRIP_RULES);
 export function setGrip(state, grip) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!GRIPS.includes(grip)) return { ok: false, reason: 'unknown_grip' };
@@ -43,7 +44,15 @@ function buildIndex(colliders) {
     if (!b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(v => Number.isFinite(v) && Math.abs(v) <= 1e6)) continue; // صندوق بإحداثي 1e308 كان بيعلّق بناء الفهرس
     const box = { minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) };
-    if (box.maxX - box.minX > BIG || box.maxZ - box.minZ > BIG) { big.push(box); continue; }
+    if (box.maxX - box.minX > BIG && box.maxZ - box.minZ > BIG) { big.push(box); continue; }
+    if (box.maxX - box.minX > BIG || box.maxZ - box.minZ > BIG) { // حائط طويل رفيع يتقطع شرائح مفهرسة لا big يُفحص كل خطوة
+      const alongX = box.maxX - box.minX > BIG, len = alongX ? box.maxX - box.minX : box.maxZ - box.minZ;
+      for (let s0 = 0; s0 < len; s0 += BIG) { const s1 = Math.min(len, s0 + BIG);
+        const slice = alongX ? { ...box, minX: box.minX + s0, maxX: box.minX + s1 } : { ...box, minZ: box.minZ + s0, maxZ: box.minZ + s1 };
+        const x0 = Math.floor((slice.minX - HERO_RADIUS) / CELL), x1 = Math.floor((slice.maxX + HERO_RADIUS) / CELL);
+        const z0 = Math.floor((slice.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((slice.maxZ + HERO_RADIUS) / CELL);
+        for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const k = cx + ',' + cz; let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(slice); } }
+      continue; }
     const x0 = Math.floor((box.minX - HERO_RADIUS) / CELL), x1 = Math.floor((box.maxX + HERO_RADIUS) / CELL);
     const z0 = Math.floor((box.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((box.maxZ + HERO_RADIUS) / CELL);
     for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
@@ -108,9 +117,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
   const dx = len > 0.12 ? (ix / len) * target : 0;
   const dz = len > 0.12 ? (iz / len) * target : 0;
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
-  else { const cap = SPEEDS.walk * rule.speedMul; const sp = Math.hypot(state.vx, state.vz);
-    if (!rule.canRun && sp > cap && sp > 0) { state.vx *= cap / sp; state.vz *= cap / sp; }
-} // إنهاك: الهدف تعبان والقصور يبطّأ تدريجيًا، لا سقوط سرعة 4.2→0.9 في فريم
+  // تبديل مسكة أثناء الجري: الهدف الأبطأ يشدّ بالقصور تحت، لا قصّ لحظي 4.2→1.0 في فريم
   // قصور حقيقي: السرعة تقترب من الهدف بتسارع/تباطؤ محدود (م/ث²)، لا قفزة فريم واحد
   const rate = (target > 0 ? 5.5 : 7) * step;
   const dvx = dx - state.vx, dvz = dz - state.vz, dv = Math.hypot(dvx, dvz);
@@ -132,20 +139,20 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
     if (d > 0) return Math.max(0, HERO_RADIUS - d);
     return HERO_RADIUS + Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z); // المركز جوه
   };
-  const totalDepth = (x, z, list = boxes) => { let s=0; for (const b of list) { const d=depth(b,x,z); if (d>1e-4) s+=d; } return s; };
+  const totalDepth = (x, z, list = boxes) => { let s=0; for (const b of list) s+=depth(b,x,z); return s; }; // عمق صغير يُحسب: قصّ التلامس لا يعدي الحد بـepsilon
   const exitDepth = (x, z) => totalDepth(x, z, nearbyBoxes(colliders, x, z).concat(boxes.filter(b => b.dynamic))); // فحص المخرج بصناديق مكانه لا مكان البطل: لا مخرج حر كذبًا // epsilon: مخرج على R بالضبط لا يُرفض بشعرة فاصلة
   const curDepth = totalDepth(state.x, state.z);
-  if (curDepth > 0 && !rule.canWalk) {
+  if (curDepth > 1e-4 && !rule.canWalk) {
     // قاعد دركسيون/فتيس جوه صندوق (العربية نفسها): لا دفع ولا انزلاق شبحي
     state.vx = 0; state.vz = 0; hit = true;
-  } else if (curDepth > 0) { // جوه مبنى/صناديق متداخلة: دفع لأقرب مخرج خارج الكل، لا حبس ولا عبور
+  } else if (curDepth > 1e-4) { // جوه مبنى/صناديق متداخلة: دفع لأقرب مخرج خارج الكل، لا حبس ولا عبور
     let best = null;
     const overlap = boxes.filter(b => depth(b, state.x, state.z) > 1e-4)
       .sort((a,b) => depth(b,state.x,state.z) - depth(a,state.x,state.z)).slice(0, 12); // أقرب 12 بس: 200 متداخل كان 21ms/خطوة تربيعيًا
     for (const bx of overlap) {
       for (const [ex, ez] of [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
                               [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]]) {
-        if (exitDepth(ex, ez) > 0) continue;
+        if (exitDepth(ex, ez) > 1e-4) continue;
         const d = Math.hypot(ex - state.x, ez - state.z);
         const align = d>0 && len>0.12 ? ((ex-state.x)*ix/len + (ez-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
         const score = d - Math.min(Math.max(0, align), 2) * 0.5; // تفضيل اتجاه بلا اختيار مخرج بعيد
@@ -153,7 +160,7 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
       } }
     if (!best) { // مخارج المحاور مقفولة بصناديق جارة: جرّب أركان الصندوق قطريًا قبل التجميد
       for (const bx of overlap) for (const [ex, ez] of [[bx.minX - HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.minX - HERO_RADIUS, bx.maxZ + HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.maxZ + HERO_RADIUS]]) {
-        if (exitDepth(ex, ez) > 0) continue;
+        if (exitDepth(ex, ez) > 1e-4) continue;
         const d = Math.hypot(ex - state.x, ez - state.z);
         if (!best || d < best.d) best = { ex, ez, d, score: d };
       } }
@@ -164,11 +171,15 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
     else { state.vx = 0; state.vz = 0; }
     hit = true;
   } else {
-    const blocked = (x, z) => totalDepth(x, z) > 0;
-    const nx = state.x + state.vx * step;
-    if (blocked(nx, state.z)) { state.vx = 0; hit = true; } else state.x = nx;
-    const nz = state.z + state.vz * step;
-    if (blocked(state.x, nz)) { state.vz = 0; hit = true; } else state.z = nz;
+    const blocked = (x, z, eps = 0) => totalDepth(x, z) > eps;
+    // قصّ عند نقطة التلامس (بحث ثنائي على المحور): لا سرعة صفر قبل اللمس ولا فجوة زحف
+    const sweep = (axis, eps = 0) => { const v = axis === 'x' ? state.vx : state.vz; if (!v) return;
+      const from = axis === 'x' ? state.x : state.z, to = from + v * step;
+      const at = t => axis === 'x' ? blocked(t, state.z, eps) : blocked(state.x, t, eps);
+      if (!at(to)) { if (axis === 'x') state.x = to; else state.z = to; return; }
+      let lo = from, hi = to; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (at(mid)) hi = mid; else lo = mid; }
+      if (axis === 'x') { state.x = lo; state.vx = 0; } else { state.z = lo; state.vz = 0; } hit = true; };
+    sweep('x'); sweep('z', 1e-4); // محور تاني بـepsilon تلامس: انزلاق على الحائط لا يحبس
   }
   const speed = step === 0 ? 0 : Math.hypot(state.vx, state.vz); if (step===0){state.moving=false; return {speed:0,moving:false,stamina:state.stamina,hit,stepped:false,grip:state.grip};}
   // خطوة كل مسافة حقيقية (مشي 0.72م، جري 1.05م) عشان الصوت/الأنيميشن يمشي مع الرجلين

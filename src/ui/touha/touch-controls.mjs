@@ -31,6 +31,9 @@ export function createTouchInput() {
 export function reduceTouchEvent(state, ev = {}) {
   if (!state?.held || !state?.edge || !ev || typeof ev !== 'object') return state;
   const { type, pointerId = 0, control } = ev;
+  for (const k of HOLD) if (!(state.held[k] instanceof Set)) state.held[k] = new Set(); // حالة JSON مسترجعة: Sets ميتة تُبنى
+  for (const k of EDGE) if (!(state.edge[k] instanceof Set)) state.edge[k] = new Set();
+  if (!Array.isArray(state.fired)) state.fired = [];
   if (['blur', 'hidden', 'reset'].includes(type)) {
     for (const s of Object.values(state.held)) s.clear();
     for (const s of Object.values(state.edge)) s.clear();
@@ -41,12 +44,12 @@ export function reduceTouchEvent(state, ev = {}) {
     : Object.hasOwn(state.edge, control) ? state.edge[control] : null; // 'toString' لا يرمي
   if (!bucket) return state;
   if (type === 'down') {
-    if (state.edge[control] && bucket.size === 0 && state.fired.length < 8) state.fired.push(control); // حافة: مرة واحدة
+    if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
     bucket.add(pointerId);
     if (control === 'left') state.lastSteer = -1;
     if (control === 'right') state.lastSteer = 1;
   } else if (['up', 'cancel', 'lostcapture'].includes(type)) {
-    bucket.delete(pointerId);
+    for (const s of [...Object.values(state.held), ...Object.values(state.edge)]) s.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     if ((control === 'left' || control === 'right') && state.held.left.size === 0 && state.held.right.size === 0)
       state.lastSteer = 0;
     else if (control === 'left' && state.held.left.size === 0 && state.held.right.size > 0) state.lastSteer = 1;
@@ -123,6 +126,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed || !enabled) return; if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
+      if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
       if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); }
       reduceTouchEvent(state, { type, pointerId: e.pointerId ?? 0, control: kind });
       emit();
@@ -151,7 +155,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has('kbd:' + e.key));
     for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind });
     if (had) emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
-  const onPointerEnd = e => { if (destroyed) return; // شبكة أمان لو فشل setPointerCapture، صامتة بلا تغيير
+  const onPointerEnd = e => { if (destroyed || (e.button !== undefined && e.button !== 0)) return; // شبكة أمان لو فشل setPointerCapture، صامتة بلا تغيير
     const pid = e.pointerId ?? 0;
     const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has(pid));
     for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: pid, control: kind });

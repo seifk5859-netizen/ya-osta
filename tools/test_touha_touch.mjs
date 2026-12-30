@@ -187,3 +187,14 @@ ok(deriveDriveInput(s18).steer === 0, 'NaN steer sanitized to 0');
 s18.lastSteer = 5;
 ok(deriveDriveInput(s18).steer === 1, 'steer clamped to [-1,1]');
 console.log(`touha touch tests round18: ${n}/${n} passed`);
+
+// جولة 21: نفس الإصبع وحالة JSON
+const s21 = createTouchInput();
+reduceTouchEvent(s21, { type: 'down', pointerId: 1, control: 'gas' });
+reduceTouchEvent(s21, { type: 'down', pointerId: 1, control: 'brake' });
+reduceTouchEvent(s21, { type: 'up', pointerId: 1, control: 'gas' });
+ok(deriveDriveInput(s21).brake === false, 'same pointer up clears every bucket');
+const s21b = JSON.parse(JSON.stringify(createTouchInput()));
+reduceTouchEvent(s21b, { type: 'down', pointerId: 2, control: 'gas' });
+ok(deriveDriveInput(s21b).gas === true, 'JSON-restored touch state rebuilt, no crash');
+console.log(`touha touch tests round21: ${n}/${n} passed`);

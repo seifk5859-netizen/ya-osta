@@ -252,9 +252,9 @@ globalThis.AudioContext = class { constructor(){this.state='running';this.destin
   createBiquadFilter(){return new FakeNode();} createDynamicsCompressor(){const c=new FakeNode();c.threshold=new FakeParam();c.ratio=new FakeParam();return c;}
   resume(){this.state='running';return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} };
 const ae = createAudioEngine({ maxVoices: 12 });
-ok(ae.unlock() && ae.setEngine(0.2, 0.5) && ae.engineOn && ae.activeVoices === 1, 'continuous engine: one voice');
+ok(ae.unlock() && ae.setEngine(0.2, 0.5) && ae.engineOn && ae.activeVoices === 2, 'continuous engine: two oscillators counted');
 ae.setEngine(0.9, 1); ae.setEngine(0.5, 0.2);
-ok(ae.activeVoices === 1, 'engine updates reuse same nodes');
+ok(ae.activeVoices === 2, 'engine updates reuse same nodes');
 ok(ae.horn() === true && ae.horn() === false, 'horn cooldown stops stacking');
 fakeTime += 1; ok(ae.stopEngine() && !ae.engineOn, 'engine stops cleanly');
 ae.close(); fakeTime = 0;
@@ -333,7 +333,9 @@ stepHero(hSeat, { x: 0, z: 1 }, 1 / 60);
 ok(hSeat.z === 0 && hSeat.vz === 0, 'seated grip: zero slide');
 const hPhone7 = createHeroState(); hPhone7.vz = 4.2; setGrip(hPhone7, 'phone');
 stepHero(hPhone7, { x: 0, z: 1 }, 1 / 60);
-ok(Math.hypot(hPhone7.vx, hPhone7.vz) <= SPEEDS.walk * 0.72 + 0.05, 'phone grip caps speed instantly');
+ok(Math.hypot(hPhone7.vx, hPhone7.vz) > 3.5, 'phone grip: no instant speed cut');
+for (let i = 0; i < 120; i++) stepHero(hPhone7, { x: 0, z: 1 }, 1 / 60);
+ok(Math.hypot(hPhone7.vx, hPhone7.vz) <= SPEEDS.walk * 0.72 + 0.05, 'phone grip speed settles gradually');
 // توصيل: انتهاء عرض يصل للمضيف، بطارية محفوظة، يوم جديد، شكل فشل كامل
 const doc7 = fakeDoc(); const offers7 = [];
 const g7 = { money: 240, familyNeed: 180, familyPaid: 180, battery: 0.03, phoneDead: true, phase: 'idle', fare: 0, passenger: null };
@@ -420,7 +422,7 @@ const ae9 = createAudioEngine({ maxVoices: 12 });
 ae9.unlock(); ae9.setEngine(0.3, 0.4);
 const oscAfterStart9 = osc9;
 for (let i = 0; i < 5; i++) { ae9.setMuted(true); ae9.setMuted(false); ae9.setEngine(0.3, 0.4); }
-ok(ae9.engineOn && ae9.activeVoices === 1 && osc9 === oscAfterStart9, 'mute/unmute cycles never stack engines');
+ok(ae9.engineOn && ae9.activeVoices === 2 && osc9 === oscAfterStart9, 'mute/unmute cycles never stack engines');
 ae9.close();
 globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
   get currentTime(){return 50;}
@@ -742,6 +744,8 @@ ok(c19.phoneOpen === false && c19.grip === 'bag' && t19.enabled === true, 'batte
 ok(!c19.setMode('drive').ok && c19.mode === 'foot', 'hands full: cannot drive holding bag');
 c19.setCarry('none'); c19.setMode('drive'); c19.phoneToggled(true);
 ok(c19.grip === 'phone' && t19.enabled === false, 'phone in car: phone grip, touch disabled');
+ok(c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands === null, 'phone grip: no hands on wheel');
+c19.phoneToggled(false);
 const hands19 = c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands;
 ok(hands19 && hands19.left.x < 0 && hands19.right.x > 0, 'driving step returns 9-and-3 hands');
 c19.phoneToggled(false);
@@ -805,3 +809,33 @@ const h20f = createHeroState(); h20f.x = -0.349; h20f.z = 5;
 stepHero(h20f, { x: 0, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
 ok(Math.hypot(h20f.vx, h20f.vz) < 0.2, 'edge escape generates no full-speed lurch');
 console.log(`touha ui tests round20b: ${n}/${n} passed`);
+
+// جولة 21: عيوب مراجعتين مثبتة اتقفلت
+import { createGripAnimator as cga21, fingerAngles as fa21, solveArmIK as ik21 } from '../src/ui/touha/grips.mjs';
+import { createHeroController as chc21 } from '../src/ui/touha/hero-controller.mjs';
+const p21 = createPhoneState({ wallet: 500, familyNeed: 180 }); p21.unread = 'corrupt'; p21.inbox = 5;
+ok(sendFamilyNeeds(p21).ok && p21.wallet === 320, 'corrupt unread/inbox: send does not crash after deduction');
+const p21b = createPhoneState({}); setOffer(p21b, { id: 'A', expiresIn: 120 }); setOffer(p21b, { id: 'B', kind: 'delivery', expiresIn: 120 });
+tickOffer(p21b, 100); const r21 = respondOffer(p21b, true);
+ok(r21.promoted === null && r21.expiredQueued?.id === 'B', 'queued offer older than 90s never promotes');
+const p21c = createPhoneState({}); setOffer(p21c, { id: 'A', expiresIn: 120 }); setOffer(p21c, { id: 'B', kind: 'delivery', expiresIn: 120 });
+p21c.offer = null; const t21 = tickOffer(p21c, 100);
+ok(p21c.offer?.id === 'B' && Math.abs(p21c.offer.expiresIn - 20) < 0.01, 'big tick with queued-only equals split tick');
+ok(!rolloverDay(p21c, NaN).ok, 'rolloverDay NaN rejected');
+const p21d = createPhoneState({}); notify(p21d, 'messages', 'x'.repeat(139) + '😀');
+ok(!/[\uD800-\uDBFF]$/.test(p21d.inbox.messages), 'clip never splits emoji surrogate');
+const h21 = createHeroState(); h21.x = 1.64; h21.vx = 4.2;
+stepHero(h21, { x: 1, z: 0, run: true }, 1 / 30, [{ minX: 2, maxX: 4, minZ: -5, maxZ: 5 }]);
+ok(h21.x > 1.649 && h21.x <= 1.65 + 1e-9, 'wall contact clamped at touch point, no creep gap');
+const g21 = cga21('none'); g21.setGrip('bag', 0);
+ok(g21.update(0).done && g21.pose().index === 0.95, 'grip duration 0 is instant');
+ok(fa21({}).index.mcp > 0.4, 'missing finger takes none pose, not flat');
+ok(Math.hypot(ik21({x:0,y:0},{x:0.5,y:0},1,{upper:2,fore:0.01}).hand.x) <= 1.2, 'IK absurd arm ratio clamped');
+const c21 = chc21({ hero: null }); ok(c21.step(1/60, {}).steps === 0, 'corrupt hero replaced, step safe');
+const t21b = { enabled: true, setEnabled(v){this.enabled=v;}, setMode(){} };
+const c21b = chc21({ touch: t21b }); c21b.phoneToggled(true); c21b.setHostEnabled(false);
+c21b.step(1/60, { phone: { open: false, dead: false, battery: 0.5 } }); c21b.setHostEnabled(true);
+ok(t21b.enabled === true, 'phone close during host pause syncs, touch restored');
+const c21c = chc21({ touch: t21b }); c21c.setHostEnabled(false); c21c.destroy();
+ok(t21b.enabled === false, 'destroy returns touch to host gate, not true under pause');
+console.log(`touha ui tests round21: ${n}/${n} passed`);

@@ -1,7 +1,7 @@
 // مسكات البطل: وضعيات أصابع + IK ذراع (عظمتان) — حساب خالص بلا رسم،
 // عشان مختار يوصله على أي هيكل شخصية من غير ما الشريحة تلمس index.html.
 // كل الأطوال بالمتر وبمقاس إنسان بالغ واقعي.
-export const ARM = { upper: 0.30, fore: 0.28, hand: 0.19 };
+export const ARM = Object.freeze({ upper: 0.30, fore: 0.28, hand: 0.19 });
 
 // انحناء كل إصبع 0..1 (0 مفرود، 1 مقبوض كليًا) + انتشار الإبهام.
 export const GRIP_POSES = {
@@ -13,6 +13,7 @@ export const GRIP_POSES = {
   tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45 },
 };
 
+for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
 const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 
 // انتقال ناعم بين مسكتين: t خارج 0..1 يُقصّ، ومسكة مجهولة ترجع none.
@@ -29,8 +30,8 @@ export function blendGrip(from, to, t) {
 // هدف أبعد من مدى الذراع يُقصّ على أقصى امتداد بدل NaN، وهدف عند الكتف
 // نفسه يرجع كوعًا مثنيًا آمنًا. يرجع موضع الكوع واليد وزاويتي المفصلين.
 export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
-  const L1 = Math.min(2, Math.max(0.01, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper)); // سقف علوي: تربيع 1e200 يفيض NaN
-  const L2 = Math.min(2, Math.max(0.01, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
+  const L1 = Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper)); // نسب ذراع واقعية: 2/0.01 كانت تطرد اليد مترين
+  const L2 = Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
   const sane = (v, d = 0) => Number.isFinite(v) && Math.abs(v) <= 1e6 ? v : d; // 1e308 كان بيطلع NaN رغم وعد بلا NaN
   const sx = sane(shoulder?.x), sy = sane(shoulder?.y);
   let dx = sane(target?.x, sx) - sx;
@@ -41,7 +42,7 @@ export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
   const dFor = (deg) => Math.sqrt(Math.max(0, L1*L1 + L2*L2 - 2*L1*L2*Math.cos(deg*Math.PI/180)));
   const maxReach = Math.min(L1 + L2 - 1e-6, dFor(170));
   const minReach = Math.max(Math.abs(L1 - L2) + 1e-6, dFor(35)); // 180-145
-  if (dist < 1e-9) { dx = minReach; dy = 0; dist = minReach; }
+  if (dist < 1e-9) { dx = 0; dy = -minReach; dist = minReach; } // هدف عند الكتف: يد تحت الكتف والكوع يتبع pole، لا عبور جسم
   const clamped = Math.min(maxReach, Math.max(minReach, dist));
   const ux = dx / dist, uy = dy / dist;
   const hand = { x: sx + ux * clamped, y: sy + uy * clamped };
@@ -82,11 +83,14 @@ export function createGripAnimator(initial = 'none') {
   return {
     setGrip(name, dur = 0.28) {
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
-      if (name === toName) return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال
+      const d = Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
+      if (name === toName) { if (d === 0) { from = { ...poseOf(name) }; duration = 0; elapsed = 0; } // قطع فوري صريح
+        return { ok: true, grip: name, already: true }; } // مزامنة كل فريم لا تصفّر الانتقال
       from = current(); // القطع من الظاهر: لا قفزة
       toName = name;
-      duration = Number.isFinite(dur) ? Math.min(2, Math.max(0.05, dur)) : 0.28;
-      elapsed = 0;
+      duration = d; // صفر = فوري
+      elapsed = d === 0 ? 0 : 0;
+      if (d === 0) from = { ...poseOf(name) };
       return { ok: true, grip: name };
     },
     update(dt) {
@@ -119,10 +123,10 @@ const FINGER_LIMITS = { thumb: [0.9, 1.1, 0.0], index: [1.48, 1.75, 1.22], middl
 export function fingerAngles(pose) {
   const out = {};
   for (const [finger, limits] of Object.entries(FINGER_LIMITS)) {
-    const curl = clamp01(pose?.[finger]);
+    const curl = pose && Object.hasOwn(pose, finger) ? clamp01(pose[finger]) : GRIP_POSES.none[finger]; // ناقص ياخد none، وفاسد صريح يتصفر
     out[finger] = { mcp: curl * limits[0], pip: curl * limits[1], dip: curl * limits[2] };
   }
-  out.spread = clamp01(pose?.spread) * 0.35; // انتشار بين الأصابع لحد ~20°
+  out.spread = (pose && Object.hasOwn(pose,'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; // انتشار بين الأصابع لحد ~20°
   out.wrist = Number.isFinite(pose?.wrist) ? Math.min(0.8, Math.max(-0.8, pose.wrist)) : 0;
   return out;
 }

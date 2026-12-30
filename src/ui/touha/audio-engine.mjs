@@ -3,10 +3,11 @@
 const clamp01 = v => { const n = Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0); return Math.min(1, Math.max(0, n)); }; // حجم محفوظ نصي لا يصمت
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
-  const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : 12)));
+  const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : (typeof opts?.maxVoices==='string' && Number.isFinite(+opts.maxVoices) ? +opts.maxVoices : 12))));
   let ctx = null, master = null, active = 0, muted = false, unlocked = false, generation = 0, lastEngine = -1;
   let engine = null, engineWatch = null, lastEngineCall = 0;
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, fading = 0, hornPulse = 0; // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
+  let lastToneStop = null;
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9 }; // خنق ضد التكديس والقص
   let level = clamp01(volume);
 
@@ -22,6 +23,7 @@ export function createAudioEngine(opts = {}) {
       ctx = new AC(); generation += 1; active = 0; fading = 0; hornPulse = 0; engine = null; hornNode = null; hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
+      try { ctx.addEventListener?.('statechange', () => { unlocked = ctx?.state === 'running'; if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); }); } catch {} // مكالمة/انقطاع: unlocked يتبع السياق والكلاكس الممسوك يرجع
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ
@@ -34,7 +36,7 @@ export function createAudioEngine(opts = {}) {
       unlocked = ctx.state === 'running';
       if (unlocked && hornWant && !hornNode && !hornCapped) setHorn(true); // كلاكس مضغوط قبل أول فتح يبدأ عند الفتح
       return unlocked;
-    } catch { try { ctx?.close?.()?.catch?.(() => {}); } catch {} ctx = null; master = null; engine = null; active = 0; return false; }
+    } catch { try { ctx?.close?.()?.catch?.(() => {}); } catch {} ctx = null; master = null; engine = null; hornNode = null; unlocked = false; active = 0; fading = 0; if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } if (engineWatch) { clearInterval(engineWatch); engineWatch = null; } return false; } // فشل إعادة فتح لا يكذب unlocked/hornOn
   }
 
   function tone({ freq = 440, freqEnd = null, type = 'sine', dur = 0.2, gain = 0.2, delay = 0 }) {
@@ -55,7 +57,7 @@ export function createAudioEngine(opts = {}) {
           if (hornWant && !hornNode && !hornCapped) setHorn(true); } // صوت فضي: كلاكس ممسوك يبدأ بلا نداء جديد
         try { osc.disconnect(); g.disconnect(); } catch {} };
       osc.start(t0); osc.stop(t0 + dur + 0.02);
-      return true;
+      lastToneStop = () => { try { osc.stop(); } catch {} }; return true;
     } catch {
       if (counted) active = Math.max(0, active - 1);
       try { osc?.disconnect?.(); } catch {} try { g?.disconnect?.(); } catch {}
@@ -73,8 +75,8 @@ export function createAudioEngine(opts = {}) {
     const e = engine; engine = null;
     try { e.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch {}
     try { e.osc.stop(ctx.currentTime + 0.25); e.sub.stop(ctx.currentTime + 0.25); } catch {}
-    if (e.gen === generation) { active = Math.max(0, active - 1); fading += 1; // تلاشي 0.25ث محسوب: دورات سريعة لا تكدّس فوق السقف
-      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - 1); } }; // timeout جيل قديم لا يخصم تلاشي جديد
+    if (e.gen === generation) { active = Math.max(0, active - 2); fading += 2; // موتور مذبذبان: يُحسب صوتين في السقف // تلاشي 0.25ث محسوب: دورات سريعة لا تكدّس فوق السقف
+      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - 2); } };
       e.osc.onended = () => { fin(); try { e.osc.disconnect(); e.sub.disconnect(); e.filter.disconnect(); e.g.disconnect(); } catch {} };
       if (typeof setTimeout === 'function') setTimeout(fin, 300)?.unref?.(); }
     return true;
@@ -125,7 +127,7 @@ export function createAudioEngine(opts = {}) {
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
     setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (!muted && hornWant && !hornNode) setHorn(true); },
     get volume() { return level; },
-    setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level>0 && hornWant && !hornNode) setHorn(true); },
+    setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHorn(); stopEngine(); } else if (hornWant && !hornNode) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
     get activeVoices() { return active; },
     get unlocked() { return unlocked; },
     // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
@@ -140,7 +142,7 @@ export function createAudioEngine(opts = {}) {
       let made = null;
       try {
         if (!engine) {
-          if (active + fading >= maxVoices) return false;
+          if (active + fading + Math.min(2, maxVoices) > maxVoices) return false;
           const osc = ctx.createOscillator(), sub = ctx.createOscillator();
           const filter = ctx.createBiquadFilter(), g = ctx.createGain();
           osc.type = 'sawtooth'; sub.type = 'square';
@@ -149,7 +151,7 @@ export function createAudioEngine(opts = {}) {
           osc.connect(filter); sub.connect(filter); filter.connect(g); g.connect(master);
           made = { osc, sub, filter, g, gen: generation, rpm: -1, load: -1 }; // قبل start: فشل التاني لا يسرّب الأول
           osc.start(); sub.start();
-          engine = made; active += 1;
+          engine = made; active += 2;
         }
         const f = 48 + rpm * 172; // 48Hz سلانسيه لحد ~220Hz عند الخط الأحمر
         engine.osc.frequency.setTargetAtTime(f, t, 0.05);
@@ -164,7 +166,7 @@ export function createAudioEngine(opts = {}) {
         }
         return true;
       } catch { // فشل إنشاء/أتمتة لا يسمم المحرك ولا يسرّب عدّاد أصوات
-        if (made) { if (engine===made) active = Math.max(0, active - 1); engine = null;
+        if (made) { if (engine===made) active = Math.max(0, active - 2); engine = null;
           try { made.osc.stop(); made.sub.stop(); } catch {}
           try { made.osc.disconnect(); made.sub.disconnect(); made.filter.disconnect(); made.g.disconnect(); } catch {} }
         return false;
@@ -181,8 +183,9 @@ export function createAudioEngine(opts = {}) {
     horn() { // كلاكس مصري: نغمتان معًا أو لا شيء، ولا نبضة فوق كلاكس ممسوك
       if (hornNode || hornWant) return false;
       if (active + fading + Math.min(2, maxVoices) > maxVoices || !cool('horn', 0.46)) return false;
-      const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12 });
+      const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12 }); const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12 }) : a;
+      if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
       if (a || b) { stamp('horn'); hornPulse += 1;
         if (typeof setTimeout === 'function') { const gen = generation; setTimeout(() => { if (gen !== generation) return; hornPulse = Math.max(0, hornPulse - 1); if (hornWant && !hornNode) setHorn(true); }, 500)?.unref?.(); } } // مؤقّت نبضة بجيل: لا تداخل بعد close/reopen
       return a && b;
@@ -196,15 +199,17 @@ export function createAudioEngine(opts = {}) {
     door() { if (!cool('door', 0.25)) return false; const ok = tone({ freq: 140, freqEnd: 70, type: 'triangle', dur: 0.18, gain: 0.25 }); if (ok) stamp('door'); return ok; },
     cash() {
       if (active + fading + Math.min(2, maxVoices) > maxVoices || !cool('cash', 0.25)) return false;
-      const a = tone({ freq: 1320, dur: 0.09, gain: 0.12 });
+      const a = tone({ freq: 1320, dur: 0.09, gain: 0.12 }); const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 1760, dur: 0.14, gain: 0.12, delay: 0.08 }) : a;
+      if (a && !b) { stopA?.(); return false; }
       if (a || b) stamp('cash');
       return a && b;
     },
     notify() {
       if (active + fading + Math.min(2, maxVoices) > maxVoices || !cool('notify', 0.4)) return false;
-      const a = tone({ freq: 880, dur: 0.1, gain: 0.1 });
+      const a = tone({ freq: 880, dur: 0.1, gain: 0.1 }); const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 1175, dur: 0.16, gain: 0.1, delay: 0.1 }) : a;
+      if (a && !b) { stopA?.(); return false; }
       if (a || b) stamp('notify');
       return a && b;
     },
@@ -212,6 +217,7 @@ export function createAudioEngine(opts = {}) {
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.
     enginePulse(rpm01 = 0.2) {
+      if (engine) return false; // لا موتوران فوق بعض
       if (!ready()) return false; // حجم صفر/كتم: لا صوت مستهلك بصمت
       const now = ctx?.currentTime ?? 0;
       if (now - lastEngine < 0.14) return false; // خنق أطول من المدة: لا تداخل نبضتين
