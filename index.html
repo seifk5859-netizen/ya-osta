@@ -481,6 +481,17 @@ const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, .12, 8, 32),
   new THREE.MeshBasicMaterial({ color: 0xffd54f }));
 beaconRing.rotation.x = Math.PI / 2; beaconRing.position.y = .15; scene.add(beaconRing);
 
+/* بارامترات العربيات من data/vehicles.json (شريحة تامر الجيار) — دمج مختار */
+const vehicleParams = { topSpeedMs: 34, brake: 20, grip: .85, powerHp: 110 };
+fetch('data/vehicles.json').then(r => r.ok ? r.json() : null).then(d => {
+  const taxi = d && d.classes && d.classes.taxi_sedan;
+  if (!taxi) return;
+  vehicleParams.topSpeedMs = Math.min(taxi.physics.top_speed_kmh / 3.6, 36);
+  vehicleParams.brake = taxi.physics.brake_mps2 * 2.6;   // مقياس لعب، مش محاكاة حرفية
+  vehicleParams.grip = taxi.physics.grip;
+  vehicleParams.powerHp = taxi.physics.power_hp;
+}).catch(() => { /* القيم الافتراضية شغالة لو الملف مش متاح */ });
+
 /* ============ حالة اللعبة وحوار الركاب ============ */
 const $ = id => document.getElementById(id);
 const save = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
@@ -671,10 +682,10 @@ function step(dt) {
   const right = keys.ArrowRight || keys.KeyD || touch.right;
   const hand = keys.Space;
 
-  const maxSpeed = player.fuel > 0 ? 34 : 6;         // ~122 كم/ساعة
+  const maxSpeed = player.fuel > 0 ? vehicleParams.topSpeedMs : 6;
   const accel = player.fuel > 0 ? 11 : 3;
   if (gas) player.speed += accel * dt * (1 - Math.abs(player.speed) / (maxSpeed * 1.6));
-  else if (brake) player.speed -= (player.speed > .5 ? 20 : 7) * dt;
+  else if (brake) player.speed -= (player.speed > .5 ? vehicleParams.brake : 7) * dt;
   else player.speed -= player.speed * .55 * dt;      // مقاومة هوا واحتكاك
   if (hand) player.speed -= player.speed * 2.2 * dt;
   player.speed = clamp(player.speed, -9, maxSpeed);
@@ -682,7 +693,7 @@ function step(dt) {
 
   const steerTarget = (left ? 1 : 0) - (right ? 1 : 0);
   player.steer += (steerTarget - player.steer) * Math.min(1, dt * 9);
-  const turnRate = player.steer * clamp(Math.abs(player.speed) / 9, 0, 1) * (hand ? 1.7 : 1.05);
+  const turnRate = player.steer * clamp(Math.abs(player.speed) / 9, 0, 1) * (hand ? 1.7 : 1.05) * (0.7 + vehicleParams.grip * 0.4);
   player.heading += turnRate * dt * Math.sign(player.speed || 1);
 
   const prev = player.pos.clone();
