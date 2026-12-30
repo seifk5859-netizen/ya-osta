@@ -21,9 +21,17 @@ export function tankLiters(v) {
 
 export function createVehicle(classSpec, fuelSpec, opts = {}) {
   if (!classSpec?.physics || !classSpec?.body) throw new Error("classSpec from data/vehicles.json required");
+  opts = opts ?? {};
   const v = {
     spec: classSpec,
-    fuelSpec: fuelSpec ?? { power_factor: 1, engine_wear: 1, price_factor: 1 },
+    // A partial fuelSpec (economy passes only the fields it knows) must
+    // default each missing factor to 1, not to the clamp floor: missing
+    // price_factor used to price fuel at 0.1x and power at 0.5x.
+    fuelSpec: {
+      power_factor: clamp(finite(fuelSpec?.power_factor, 1), 0.5, 1.2),
+      engine_wear: clamp(finite(fuelSpec?.engine_wear, 1), 0.5, 2),
+      price_factor: clamp(finite(fuelSpec?.price_factor, 1), 0.1, 3),
+    },
     x: finite(opts.x), z: finite(opts.z),
     heading: finite(opts.heading), // radians, 0 = +Z, grows toward +X
     speed: 0, // m/s, signed
@@ -147,16 +155,31 @@ function substep(v, input, dt) {
   // direction of travel. A held brake holds the car on the slope instead of
   // creeping; with no brake and no throttle the car rolls back.
   const grade = clamp(finite(input.grade, 0), -0.35, 0.35);
-  const brakeHolds = brake > 0.3 && throttle === 0 && reverse === 0 && speedAbs < 0.15;
-  if (!brakeHolds) accel -= (G * grade) / Math.sqrt(1 + grade * grade);
+  const slopeAccel = -(G * grade) / Math.sqrt(1 + grade * grade);
+  // Holding force at a standstill is proportional, not a 0.3 threshold:
+  // a light brake or the handbrake alone must hold the car on a slope it
+  // can overpower, and only creep (reduced) on one it cannot. Before,
+  // brake 0.2 rolled away at -1.55 m/s and handbrake crept forever.
+  const holdCap = brake * brakeMps2 + (handbrake ? 0.7 * brakeMps2 : 0);
+  const holding = throttle === 0 && reverse === 0 && speedAbs < 0.15 && holdCap > 0;
+  const brakeHolds = throttle === 0 && reverse === 0 && speedAbs < 0.15 &&
+    holdCap >= Math.abs(slopeAccel);
+  if (holding) {
+    // One holding force, counted once: the brake/handbrake decel below is
+    // suppressed this substep so an insufficient brake still creeps.
+    accel += slopeAccel - Math.sign(slopeAccel) * Math.min(holdCap, Math.abs(slopeAccel));
+    if (brakeHolds) v.speed = 0;
+  } else {
+    accel += slopeAccel;
+  }
   // Drag + rolling resistance.
   accel -= 0.00035 * v.speed * speedAbs + Math.sign(v.speed) * 0.12;
   // Brakes never push the car backwards; handbrake locks the rear axle.
-  if (brake > 0 && v.speed !== 0) {
+  if (brake > 0 && v.speed !== 0 && !holding) {
     const decel = brake * brakeMps2 * dt;
     v.speed -= Math.sign(v.speed) * Math.min(speedAbs, decel);
   }
-  if (handbrake && v.speed !== 0) {
+  if (handbrake && v.speed !== 0 && !holding) {
     const decel = brakeMps2 * 0.7 * dt;
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), decel);
   }
@@ -220,6 +243,7 @@ function substep(v, input, dt) {
 }
 
 export function stepVehicle(v, input = {}, dt = STEP) {
+  input = input ?? {}; // a null input frame (no driver yet) must not crash
   let remaining = clamp(dt, 0, 0.25); // tab-switch hitch never teleports the car
   while (remaining > 1e-9) {
     const h = Math.min(STEP, remaining);
