@@ -11,6 +11,9 @@ const STEP = 1 / 60;
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
 const clamp01 = (v) => clamp(v, 0, 1);
+// Heading stays in [-PI, PI] forever: circling a block for an hour must not
+// grow it to thousands of radians in state, saves, or the render transform.
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function tankLiters(v) {
   return Math.max(1, finite(v.spec.physics.tank_liters, 45));
@@ -37,6 +40,9 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     overheated: false,
   };
   v.fuelLiters = clamp(finite(opts.fuelLiters, 20), 0, tankLiters(v));
+  v.overheated = v.engineTempC > 115;
+  v.heading = wrapAngle(v.heading);
+  if (v.fuelLiters <= 0) v.rpm = 0;
   return v;
 }
 
@@ -71,6 +77,13 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   const topMs = classSpec.physics.top_speed_kmh / 3.6;
   v.speed = clamp(finite(save?.speed, 0), -4.2, topMs);
   v.steer = clamp(finite(save?.steer, 0), -1, 1);
+  v.heading = wrapAngle(v.heading);
+  // Dashboard/audio must agree with the restored state before the first
+  // step: reversing shows gear -1, a hot engine shows overheated.
+  v.overheated = v.engineTempC > 115;
+  const frac = clamp01(Math.max(v.speed, 0) / topMs);
+  v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
+  v.rpm = v.fuelLiters > 0 ? Math.round(900 + ((frac * 5) % 1) * 3200) : 0;
   return v;
 }
 
@@ -121,6 +134,15 @@ function substep(v, input, dt) {
   if (reverse > 0 && v.speed <= 0.5) {
     accel -= Math.min(reverse * 2.2 * (p.mass_kg / effMass), gripAccel * 0.4);
   }
+  // Opposing pedal brakes first, then drives: S/reverse at speed is how a
+  // player stops, and throttle while rolling backwards stops the rollback
+  // before pulling away. Without this the car coasts through the input.
+  if (reverse > 0 && v.speed > 0.5) {
+    v.speed -= Math.min(v.speed, reverse * brakeMps2 * dt);
+  }
+  if (throttle > 0 && v.speed < 0) {
+    v.speed += Math.min(-v.speed, throttle * brakeMps2 * dt);
+  }
   // Slope (bridge ramps, garage exits): grade is rise/run, + = uphill in the
   // direction of travel. A held brake holds the car on the slope instead of
   // creeping; with no brake and no throttle the car rolls back.
@@ -156,7 +178,7 @@ function substep(v, input, dt) {
   // higher; capping it at grip would make the handbrake do nothing at speed.
   const yawCap = gripAccel * (handbrake && speedAbs > 3 ? 1.8 : 1);
   const yawApplied = lateral > yawCap ? Math.sign(yawRate) * (yawCap / Math.max(speedAbs, 0.1)) : yawRate;
-  v.heading += yawApplied * dt;
+  v.heading = wrapAngle(v.heading + yawApplied * dt);
   if (v.skidding && !handbrake) v.speed *= 1 - 0.35 * dt;
 
   v.x += Math.sin(v.heading) * v.speed * dt;
@@ -169,11 +191,18 @@ function substep(v, input, dt) {
   const load = Math.max(throttle, reverse * 0.5);
   v.engineLoad = load;
   const litersPerMeter = (0.000035 + load * 0.00011) * (effMass / 1250);
-  v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist - load * 0.0004 * dt);
+  // Idling burns fuel too (~0.6 L/h for the taxi): sitting in a jam with the
+  // engine on is not free, and an empty tank stops the clock entirely.
+  const idleLitersPerSec = v.fuelLiters > 0 ? 0.00017 * (effMass / 1250) : 0;
+  v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist -
+    load * 0.0004 * dt - idleLitersPerSec * dt);
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
   // airflow cools it. Jam creeping must be able to overheat; cruise must not.
-  const heatTarget = 90 + load * 34 - Math.min(speedAbs, 25) * 1.1;
+  // Engine off (empty tank) only cools toward ambient — it never warms up.
+  const heatTarget = v.fuelLiters > 0
+    ? 90 + load * 34 - Math.min(speedAbs, 25) * 1.1
+    : 40;
   v.engineTempC += clamp(heatTarget - v.engineTempC, -1.2 * dt, 0.35 * dt);
   v.engineTempC = clamp(v.engineTempC, 40, 130);
 
