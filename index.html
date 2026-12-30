@@ -91,7 +91,7 @@ import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربيات تامر المفصّل (داخلية ودركسيون)
-import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
+import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
@@ -399,7 +399,7 @@ for (let i = 0; i < 16; i++) {
     if (!clash) break;
     vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
   }
-  const pos = positionOnEdge(trafficGraph, edge, vehicle.s);
+  const pos = vehiclePosition(trafficGraph, vehicle);
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
   traffic.push({ mesh, vehicle, heading: pos.headingY, scale, hitCd: 0 });
@@ -1477,12 +1477,8 @@ function step(dt) {
   }
   stepTraffic(trafficGraph, trafficVehicles, dt, rnd); // IDM للمرور بينه وبين بعضه، وعوائق العالم بفرملة الممر فوق
   for (const t of traffic) {
-    const pos = positionOnEdge(trafficGraph, t.vehicle.edge, t.vehicle.s);
-    { // positionOnEdge يقفز ~4.7م عند تبديل الحافة في التقاطع: الجسم يلحق الهدف بسرعة مقصوصة كقوس لفة، لا اختفاء/ظهور
-      const mdx = pos.x - t.mesh.position.x, mdz = pos.z - t.mesh.position.z;
-      const md = Math.hypot(mdx, mdz), maxStep = (t.vehicle.speed * 1.7 + 3) * dt;
-      if (md > 14 || md <= maxStep) t.mesh.position.set(pos.x, 0, pos.z);
-      else { t.mesh.position.x += mdx / md * maxStep; t.mesh.position.z += mdz / md * maxStep; } }
+    const pos = vehiclePosition(trafficGraph, t.vehicle); // قوس لفة حقيقي في traffic.mjs: لا قفزة ولا مطاردة جسم
+    t.mesh.position.set(pos.x, 0, pos.z);
     // لفّة ناعمة عند التقاطع بدل قفزة اتجاه فورية
     let dh = pos.headingY - t.heading;
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -1515,7 +1511,7 @@ function step(dt) {
         }
         if (!separated && foot) {
           t.vehicle.speed = 0; t.vehicle.s = Math.max(0, t.vehicle.s - minOverlap - .05);
-          const back = positionOnEdge(trafficGraph, t.vehicle.edge, t.vehicle.s);
+          const back = vehiclePosition(trafficGraph, t.vehicle);
           t.mesh.position.set(back.x, 0, back.z); // مرور يقف/يرجع، تاكسي مركون لا يتزحزح ولا ضرر/توست وانت بره
         } else if (!separated) {
           const prePlayer = Math.abs(player.speed), preTraffic = t.vehicle.speed;
