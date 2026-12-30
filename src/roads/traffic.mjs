@@ -81,7 +81,8 @@ export function idmAcceleration({ speed, cruise, gap = Infinity, leaderSpeed = 0
   const g = Math.max(gap, 0.1);
   const dv = v - clamp(leaderSpeed, 0, 60);
   const sStar = S0 + v * T + (v * dv) / (2 * Math.sqrt(A * B));
-  return A * (free - Math.pow(Math.max(sStar, 0) / g, 2));
+  // سقف فرملة واقعي: بلا سقف كانت فجوة صغيرة مفاجئة تعمل -46 م/ث² وقفة خاطفة.
+  return Math.max(-14, A * (free - Math.pow(Math.max(sStar, 0) / g, 2)));
 }
 
 export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
@@ -118,10 +119,49 @@ function leaderGap(graph, vehicles, v) {
 }
 
 /**
+ * عوائق المضيف (تاكسي اللاعب/البطل على رجليه/ماشي داخل الطريق): تُسقَط على
+ * ممر حارة العربية الحالية وخروجها المختار، والفجوة صدام-لصدام زي القائد.
+ * عائق {x,z,halfLength,corridor,vx,vz}: corridor نصف عرض ممر القبول حول
+ * مركز الحارة (ماشي 1.55، بطل 1.60، تاكسي 2.15) فلا فرملة للرصيف أو الحارة
+ * المعاكسة (6.8م) أو منتظر الرصيف (3.2م). السرعة على محور الحافة تمنع
+ * معاملة تاكسي متحرك كحائط. عائق جنبك أو وراك (ds<=1) يُتجاهل فلا قفل.
+ */
+function obstacleGap(graph, v, obstacles) {
+  let gap = Infinity, leaderSpeed = 0;
+  if (!Array.isArray(obstacles)) return { gap, leaderSpeed };
+  const edges = [v.edge];
+  if (v.nextEdge && v.nextEdge.from === v.edge.to) edges.push(v.nextEdge);
+  for (const o of obstacles) {
+    if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.z)) continue;
+    const corridor = clamp(finite(o.corridor, 1.55), 0.3, 3);
+    const halfLen = clamp(finite(o.halfLength, 0.35), 0, 4);
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i], from = graph.nodes[e.from];
+      let lat, sObs, speedAlong;
+      if (e.vertical) {
+        lat = Math.abs(o.x - (e.lane + e.offset));
+        sObs = e.dir > 0 ? o.z - from.z : from.z - o.z;
+        speedAlong = e.dir * finite(o.vz, 0);
+      } else {
+        lat = Math.abs(o.z - (e.lane + e.offset));
+        sObs = e.dir > 0 ? o.x - from.x : from.x - o.x;
+        speedAlong = e.dir * finite(o.vx, 0);
+      }
+      if (lat > corridor || sObs < 0 || sObs > e.length) continue;
+      const ds = i === 0 ? sObs - v.s : (v.edge.length - v.s) + sObs;
+      if (ds <= 1) continue; // جنبك أو وراك: لا فرملة ولا قفل
+      const g = Math.max(ds - VEHICLE_LENGTH / 2 - halfLen, 0.05);
+      if (g < gap) { gap = g; leaderSpeed = clamp(speedAlong, 0, 60); }
+    }
+  }
+  return { gap, leaderSpeed };
+}
+
+/**
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
  * العربية اللي تعدي آخر الحافة تلف على خروج مختار وتكمل بالفائض، بلا اختفاء ولا لف حوالين المدينة.
  */
-export function stepTraffic(graph, vehicles, dt, rng = Math.random) {
+export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = null) {
   const step = clamp(dt, 0, 0.1);
   const list = (Array.isArray(vehicles) ? vehicles : []).filter(v => v && v.edge);
   const accels = list.map(v => {
@@ -132,8 +172,13 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random) {
     // مسار قديم (المضيف نقل العربية لحافة تانية) يتعاد اختياره.
     if (!v.nextEdge || v.nextEdge.from !== v.edge.to)
       v.nextEdge = chooseNextEdge(graph, v.edge, rng);
-    const { gap, leaderSpeed } = leaderGap(graph, list, v);
-    return idmAcceleration({ speed: v.speed, cruise: v.cruise, gap, leaderSpeed });
+    const lead = leaderGap(graph, list, v);
+    const obs = obstacleGap(graph, v, obstacles);
+    const useObs = obs.gap < lead.gap;
+    v.accel = idmAcceleration({ speed: v.speed, cruise: v.cruise,
+      gap: useObs ? obs.gap : lead.gap,
+      leaderSpeed: useObs ? obs.leaderSpeed : lead.leaderSpeed });
+    return v.accel;
   });
   list.forEach((v, i) => {
     v.speed = clamp(v.speed + accels[i] * step, 0, 60);
