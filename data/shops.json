@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "currency": "EGP",
   "note": "Test/balancing prices from docs/shops-taxonomy.md. Final price = base range pick x district multiplier x event multiplier, rounded 0.5 EGP small / 5 EGP large. Never hard-code prices in scenes.",
   "districts": {
@@ -128,7 +128,40 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#0b6e2f",
+          "fg": "#ffffff",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 6.0,
+          "height_m": 1.0,
+          "text_ar": "سوبر ماركت"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 5000,
+          "night": "sign_emissive+window_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "aisles_3",
+          "fixtures": [
+            "shelves_packed",
+            "fridge_wall",
+            "freezer_chest",
+            "checkout_counter",
+            "promo_stack"
+          ],
+          "floor": "ceramic_white",
+          "wall": "paint_offwhite"
+        },
+        "facade": {
+          "awning": "striped_awning_green",
+          "display": "glass_front_goods"
+        }
+      }
     },
     {
       "id": "pharmacy",
@@ -181,7 +214,39 @@
           ],
           "unit": "service"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#ffffff",
+          "fg": "#0a7a3d",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 4.0,
+          "height_m": 0.9,
+          "text_ar": "صيدلية"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 6000,
+          "night": "green_cross_emissive",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "counter_front",
+          "fixtures": [
+            "medicine_shelves_glass",
+            "fridge_small",
+            "scale",
+            "waiting_chair"
+          ],
+          "floor": "ceramic_white",
+          "wall": "paint_white_green_stripe"
+        },
+        "facade": {
+          "awning": "none",
+          "display": "glass_front_cross"
+        }
+      }
     },
     {
       "id": "koshary",
@@ -234,7 +299,39 @@
           ],
           "unit": "drink"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#c1272d",
+          "fg": "#ffd23f",
+          "material": "painted_metal",
+          "mount": "flat",
+          "width_m": 4.5,
+          "height_m": 1.0,
+          "text_ar": "كشري"
+        },
+        "lighting": {
+          "kind": "warm_bulbs",
+          "kelvin": 2700,
+          "night": "sign_emissive+steam_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "counter_long",
+          "fixtures": [
+            "big_pots_row",
+            "steam",
+            "plastic_tables",
+            "menu_board_wall"
+          ],
+          "floor": "tiles_checkered",
+          "wall": "tiles_cream_red"
+        },
+        "facade": {
+          "awning": "canvas_awning_red",
+          "display": "open_front_counter"
+        }
+      }
     },
     {
       "id": "mechanic",
@@ -295,7 +392,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#222222",
+          "fg": "#ff8c1a",
+          "material": "painted_metal",
+          "mount": "flat",
+          "width_m": 5.0,
+          "height_m": 1.0,
+          "text_ar": "ميكانيكي"
+        },
+        "lighting": {
+          "kind": "work_lamp",
+          "kelvin": 4000,
+          "night": "sign_emissive+work_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "lift_2post",
+          "fixtures": [
+            "tool_wall",
+            "tire_stack",
+            "oil_barrels",
+            "workbench"
+          ],
+          "floor": "concrete_oil_stained",
+          "wall": "plaster_grey_posters"
+        },
+        "facade": {
+          "awning": "roller_shutter_half",
+          "display": "open_bay_car_inside"
+        }
+      }
     },
     {
       "id": "kiosk",
@@ -348,7 +477,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#1446a0",
+          "fg": "#ffffff",
+          "material": "printed_banner",
+          "mount": "flat",
+          "width_m": 2.4,
+          "height_m": 0.6,
+          "text_ar": "كشك"
+        },
+        "lighting": {
+          "kind": "fluorescent_tube",
+          "kelvin": 4000,
+          "night": "tube_glow_hanging_goods",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "counter_window",
+          "fixtures": [
+            "cigarette_rack",
+            "fridge_drinks",
+            "hanging_snacks",
+            "shelf_dense"
+          ],
+          "floor": "concrete",
+          "wall": "paint_blue"
+        },
+        "facade": {
+          "awning": "metal_awning",
+          "display": "hanging_goods_front"
+        }
+      }
     },
     {
       "id": "bakery",
@@ -401,7 +562,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#8a4b16",
+          "fg": "#fff3d6",
+          "material": "painted_wood",
+          "mount": "flat",
+          "width_m": 4.0,
+          "height_m": 0.9,
+          "text_ar": "مخبز"
+        },
+        "lighting": {
+          "kind": "warm_bulbs",
+          "kelvin": 2700,
+          "night": "oven_glow+sign_emissive",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "oven_mouth_fire",
+          "fixtures": [
+            "bread_racks",
+            "flour_sacks",
+            "counter_scale",
+            "trays_stack"
+          ],
+          "floor": "tiles_beige",
+          "wall": "plaster_warm"
+        },
+        "facade": {
+          "awning": "canvas_awning_beige",
+          "display": "bread_display_window"
+        }
+      }
     },
     {
       "id": "butcher",
@@ -454,7 +647,39 @@
           ],
           "unit": "kg"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#7a1020",
+          "fg": "#ffffff",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 4.0,
+          "height_m": 0.9,
+          "text_ar": "جزار"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 4500,
+          "night": "sign_emissive+cold_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "meat_counter_glass",
+          "fixtures": [
+            "hanging_carcass_hook",
+            "chopping_block",
+            "scale_hanging",
+            "fridge_wall"
+          ],
+          "floor": "tiles_white_red",
+          "wall": "tiles_white"
+        },
+        "facade": {
+          "awning": "striped_awning_red",
+          "display": "glass_front_meat"
+        }
+      }
     },
     {
       "id": "clothes",
@@ -507,7 +732,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#5b2a86",
+          "fg": "#ffd7f2",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 4.5,
+          "height_m": 0.9,
+          "text_ar": "ملابس"
+        },
+        "lighting": {
+          "kind": "spot_track",
+          "kelvin": 3500,
+          "night": "sign_emissive+mannequin_spots",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "racks_rows",
+          "fixtures": [
+            "mannequins_2",
+            "mirror_wall",
+            "fitting_curtain",
+            "counter"
+          ],
+          "floor": "laminate_wood",
+          "wall": "paint_lilac"
+        },
+        "facade": {
+          "awning": "none",
+          "display": "mannequins_window"
+        }
+      }
     },
     {
       "id": "mobile",
@@ -568,7 +825,39 @@
           ],
           "unit": "service"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#0d1b3e",
+          "fg": "#35c4ff",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 4.0,
+          "height_m": 0.9,
+          "text_ar": "موبايلات"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 6000,
+          "night": "sign_emissive+screen_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "glass_counters",
+          "fixtures": [
+            "phone_wall_lit",
+            "accessories_wall",
+            "repair_bench",
+            "poster_phones"
+          ],
+          "floor": "ceramic_grey",
+          "wall": "paint_dark_blue"
+        },
+        "facade": {
+          "awning": "none",
+          "display": "glass_front_phones_lit"
+        }
+      }
     },
     {
       "id": "cafe",
@@ -613,7 +902,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#3d2b1f",
+          "fg": "#f2c14e",
+          "material": "painted_wood",
+          "mount": "flat",
+          "width_m": 4.5,
+          "height_m": 0.9,
+          "text_ar": "قهوة بلدي"
+        },
+        "lighting": {
+          "kind": "warm_bulbs_string",
+          "kelvin": 2700,
+          "night": "bulb_string_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "counter_tea",
+          "fixtures": [
+            "shisha_corner",
+            "wood_tables",
+            "plastic_chairs",
+            "tv_wall_corner"
+          ],
+          "floor": "tiles_pattern_old",
+          "wall": "plaster_cream_photos"
+        },
+        "facade": {
+          "awning": "canvas_awning_brown",
+          "display": "chairs_tables_sidewalk"
+        }
+      }
     },
     {
       "id": "juice",
@@ -666,7 +987,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#e86a00",
+          "fg": "#ffffff",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 3.5,
+          "height_m": 0.9,
+          "text_ar": "عصير"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 5000,
+          "night": "sign_emissive+fruit_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "counter_blenders",
+          "fixtures": [
+            "fruit_pyramids",
+            "sugarcane_press",
+            "fridge_glass",
+            "stools"
+          ],
+          "floor": "tiles_orange_white",
+          "wall": "tiles_cream"
+        },
+        "facade": {
+          "awning": "striped_awning_orange",
+          "display": "fruit_display_front"
+        }
+      }
     },
     {
       "id": "barber",
@@ -711,7 +1064,39 @@
           ],
           "unit": "service"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#111111",
+          "fg": "#e8e8e8",
+          "material": "painted_metal",
+          "mount": "flat",
+          "width_m": 3.0,
+          "height_m": 0.8,
+          "text_ar": "حلاق"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 5000,
+          "night": "barber_pole_emissive",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "chairs_2_mirrors",
+          "fixtures": [
+            "tool_counter",
+            "waiting_bench",
+            "poster_haircuts",
+            "fan_ceiling"
+          ],
+          "floor": "tiles_black_white",
+          "wall": "paint_white_mirror"
+        },
+        "facade": {
+          "awning": "none",
+          "display": "glass_front_chairs"
+        }
+      }
     },
     {
       "id": "greengrocer",
@@ -756,7 +1141,38 @@
           ],
           "unit": "bundle"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#1e7a1e",
+          "fg": "#fff7ae",
+          "material": "printed_banner",
+          "mount": "flat",
+          "width_m": 4.0,
+          "height_m": 0.8,
+          "text_ar": "خضري"
+        },
+        "lighting": {
+          "kind": "fluorescent_tube",
+          "kelvin": 4000,
+          "night": "tube_glow_crates",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "crates_rows",
+          "fixtures": [
+            "scale_hanging",
+            "sacks_potato_onion",
+            "counter"
+          ],
+          "floor": "concrete",
+          "wall": "plaster_green"
+        },
+        "facade": {
+          "awning": "canvas_awning_green",
+          "display": "crates_sidewalk"
+        }
+      }
     },
     {
       "id": "laundry",
@@ -809,7 +1225,38 @@
           ],
           "unit": "service"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#2a7fbf",
+          "fg": "#ffffff",
+          "material": "painted_metal",
+          "mount": "flat",
+          "width_m": 3.0,
+          "height_m": 0.8,
+          "text_ar": "مكوجي/مغسلة"
+        },
+        "lighting": {
+          "kind": "fluorescent_tube",
+          "kelvin": 5000,
+          "night": "sign_emissive+steam_glow",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "press_machine",
+          "fixtures": [
+            "hanging_clothes_rail",
+            "counter_bags",
+            "iron_board"
+          ],
+          "floor": "tiles_blue_white",
+          "wall": "paint_light_blue"
+        },
+        "facade": {
+          "awning": "none",
+          "display": "hanging_clothes_window"
+        }
+      }
     },
     {
       "id": "hardware",
@@ -862,7 +1309,38 @@
           ],
           "unit": "day"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#b3540e",
+          "fg": "#ffffff",
+          "material": "painted_metal",
+          "mount": "flat",
+          "width_m": 4.5,
+          "height_m": 0.9,
+          "text_ar": "سباكة وكهربا"
+        },
+        "lighting": {
+          "kind": "fluorescent_tube",
+          "kelvin": 4000,
+          "night": "sign_emissive",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "shelves_dense",
+          "fixtures": [
+            "pipes_corner",
+            "paint_cans_wall",
+            "counter_tools"
+          ],
+          "floor": "concrete",
+          "wall": "plaster_orange_stripe"
+        },
+        "facade": {
+          "awning": "metal_awning",
+          "display": "pipes_buckets_front"
+        }
+      }
     },
     {
       "id": "stationery",
@@ -915,7 +1393,39 @@
           ],
           "unit": "item"
         }
-      ]
+      ],
+      "visual": {
+        "sign": {
+          "bg": "#274690",
+          "fg": "#ffe45e",
+          "material": "acrylic_box",
+          "mount": "flat",
+          "width_m": 3.5,
+          "height_m": 0.8,
+          "text_ar": "مكتبة"
+        },
+        "lighting": {
+          "kind": "led_panel",
+          "kelvin": 5000,
+          "night": "sign_emissive",
+          "rule": "emissive+fake glow only, no per-shop point light (render_budget_low)"
+        },
+        "interior": {
+          "layout": "shelves_books",
+          "fixtures": [
+            "counter_glass_pens",
+            "photocopier",
+            "backpacks_wall"
+          ],
+          "floor": "laminate_light",
+          "wall": "paint_cream_blue"
+        },
+        "facade": {
+          "awning": "none",
+          "display": "books_window_display"
+        }
+      }
     }
-  ]
+  ],
+  "visual_note": "Samah seq249: per-type sign/lighting/interior/facade identity, 16/16 distinct; renderer consumes visual{} (sign atlas + emissive), index loads this file already."
 }
