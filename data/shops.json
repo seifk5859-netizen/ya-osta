@@ -1,0 +1,921 @@
+{
+  "version": 1,
+  "currency": "EGP",
+  "note": "Test/balancing prices from docs/shops-taxonomy.md. Final price = base range pick x district multiplier x event multiplier, rounded 0.5 EGP small / 5 EGP large. Never hard-code prices in scenes.",
+  "districts": {
+    "shaabi_old": {
+      "name_ar": "شعبي قديم",
+      "price_multiplier": 0.85,
+      "credit_common": true
+    },
+    "residential": {
+      "name_ar": "سكني متوسط",
+      "price_multiplier": 1.0,
+      "credit_common": false
+    },
+    "market_station": {
+      "name_ar": "سوق/محطة",
+      "price_multiplier": 1.1,
+      "credit_common": false
+    },
+    "coastal": {
+      "name_ar": "كورنيش/ساحلي",
+      "price_multiplier": 1.2,
+      "credit_common": false
+    },
+    "upscale": {
+      "name_ar": "راقي/تجاري",
+      "price_multiplier": 1.35,
+      "credit_common": false
+    }
+  },
+  "reputation_tiers": [
+    {
+      "tier": 0,
+      "name_ar": "غريب",
+      "min_rep": -100,
+      "discount_pct": 0,
+      "credit_limit": 0
+    },
+    {
+      "tier": 1,
+      "name_ar": "زبون معروف",
+      "min_rep": 10,
+      "discount_pct": 3,
+      "credit_limit": 0,
+      "phone_order": true
+    },
+    {
+      "tier": 2,
+      "name_ar": "ابن الحتة",
+      "min_rep": 40,
+      "discount_pct": 7,
+      "credit_limit": 300,
+      "queue_priority": true
+    },
+    {
+      "tier": 3,
+      "name_ar": "صاحب مكان",
+      "min_rep": 75,
+      "discount_pct": 12,
+      "credit_limit": 1000,
+      "shop_missions": true
+    }
+  ],
+  "render_budget_low": {
+    "shops_draw_calls_peak": 30,
+    "scene_draw_calls_total": 80,
+    "scene_triangles_total": 200000,
+    "rule": "one sign atlas + one goods atlas, InstancedMesh props, only active interior detailed, no per-shop point lights"
+  },
+  "types": [
+    {
+      "id": "supermarket",
+      "name_ar": "سوبر ماركت",
+      "name_en": "Supermarket",
+      "function": "family restock hub",
+      "hours": [
+        7,
+        2
+      ],
+      "interior_triangle_cap": 22000,
+      "inventory": [
+        {
+          "item_ar": "عيش/رز/مكرونة",
+          "price_egp": [
+            15,
+            60
+          ],
+          "unit": "pack"
+        },
+        {
+          "item_ar": "زيت/سكر",
+          "price_egp": [
+            40,
+            120
+          ],
+          "unit": "pack"
+        },
+        {
+          "item_ar": "لبن/جبن/بيض",
+          "price_egp": [
+            25,
+            150
+          ],
+          "unit": "pack"
+        },
+        {
+          "item_ar": "لحوم مجمدة",
+          "price_egp": [
+            120,
+            350
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "منظفات",
+          "price_egp": [
+            30,
+            180
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "سناكس",
+          "price_egp": [
+            10,
+            50
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "pharmacy",
+      "name_ar": "صيدلية",
+      "name_en": "Pharmacy",
+      "function": "health/medicine",
+      "hours": [
+        8,
+        24
+      ],
+      "interior_triangle_cap": 12000,
+      "inventory": [
+        {
+          "item_ar": "مسكن",
+          "price_egp": [
+            30,
+            90
+          ],
+          "unit": "pack"
+        },
+        {
+          "item_ar": "دواء مزمن",
+          "price_egp": [
+            60,
+            400
+          ],
+          "unit": "pack"
+        },
+        {
+          "item_ar": "فيتامين",
+          "price_egp": [
+            80,
+            350
+          ],
+          "unit": "pack"
+        },
+        {
+          "item_ar": "مستلزمات أطفال",
+          "price_egp": [
+            50,
+            300
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "قياس ضغط/سكر",
+          "price_egp": [
+            20,
+            50
+          ],
+          "unit": "service"
+        }
+      ]
+    },
+    {
+      "id": "koshary",
+      "name_ar": "كشري",
+      "name_en": "Koshary",
+      "function": "cheap filling meal",
+      "hours": [
+        10,
+        1
+      ],
+      "interior_triangle_cap": 10000,
+      "inventory": [
+        {
+          "item_ar": "طبق صغير",
+          "price_egp": [
+            25,
+            40
+          ],
+          "unit": "plate"
+        },
+        {
+          "item_ar": "طبق كبير",
+          "price_egp": [
+            45,
+            70
+          ],
+          "unit": "plate"
+        },
+        {
+          "item_ar": "كمالة",
+          "price_egp": [
+            10,
+            20
+          ],
+          "unit": "extra"
+        },
+        {
+          "item_ar": "رز بلبن",
+          "price_egp": [
+            20,
+            35
+          ],
+          "unit": "cup"
+        },
+        {
+          "item_ar": "مشروب",
+          "price_egp": [
+            15,
+            30
+          ],
+          "unit": "drink"
+        }
+      ]
+    },
+    {
+      "id": "mechanic",
+      "name_ar": "ميكانيكي",
+      "name_en": "Mechanic",
+      "function": "car repair/upgrade",
+      "hours": [
+        9,
+        22
+      ],
+      "interior_triangle_cap": 18000,
+      "inventory": [
+        {
+          "item_ar": "كشف",
+          "price_egp": [
+            100,
+            200
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "زيت وفلاتر",
+          "price_egp": [
+            600,
+            1500
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "فرامل",
+          "price_egp": [
+            800,
+            2500
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "كاوتش",
+          "price_egp": [
+            1500,
+            4500
+          ],
+          "unit": "tire"
+        },
+        {
+          "item_ar": "سمكرة/دهان",
+          "price_egp": [
+            2000,
+            12000
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "بطارية",
+          "price_egp": [
+            1800,
+            3500
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "kiosk",
+      "name_ar": "كشك",
+      "name_en": "Kiosk",
+      "function": "impulse/recharge",
+      "hours": [
+        6,
+        3
+      ],
+      "interior_triangle_cap": 7000,
+      "inventory": [
+        {
+          "item_ar": "مشروب غازي",
+          "price_egp": [
+            12,
+            25
+          ],
+          "unit": "drink"
+        },
+        {
+          "item_ar": "مياه",
+          "price_egp": [
+            5,
+            10
+          ],
+          "unit": "bottle"
+        },
+        {
+          "item_ar": "بسكويت/شيبسي",
+          "price_egp": [
+            8,
+            30
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "شحن رصيد",
+          "price_egp": [
+            10,
+            200
+          ],
+          "unit": "credit"
+        },
+        {
+          "item_ar": "جرائد",
+          "price_egp": [
+            5,
+            15
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "bakery",
+      "name_ar": "مخبز",
+      "name_en": "Bakery",
+      "function": "daily bread",
+      "hours": [
+        5,
+        23
+      ],
+      "interior_triangle_cap": 12000,
+      "inventory": [
+        {
+          "item_ar": "عيش بلدي",
+          "price_egp": [
+            1.5,
+            3
+          ],
+          "unit": "loaf"
+        },
+        {
+          "item_ar": "فينو",
+          "price_egp": [
+            2,
+            5
+          ],
+          "unit": "loaf"
+        },
+        {
+          "item_ar": "كحك/بسكويت",
+          "price_egp": [
+            80,
+            250
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "فطير",
+          "price_egp": [
+            40,
+            120
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "تورتة بالطلب",
+          "price_egp": [
+            250,
+            700
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "butcher",
+      "name_ar": "جزار",
+      "name_en": "Butcher",
+      "function": "fresh meat",
+      "hours": [
+        8,
+        22
+      ],
+      "interior_triangle_cap": 12000,
+      "inventory": [
+        {
+          "item_ar": "لحم بقري",
+          "price_egp": [
+            320,
+            480
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "ضاني",
+          "price_egp": [
+            450,
+            650
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "كبدة",
+          "price_egp": [
+            300,
+            450
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "مفروم",
+          "price_egp": [
+            300,
+            420
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "سجق بلدي",
+          "price_egp": [
+            250,
+            380
+          ],
+          "unit": "kg"
+        }
+      ]
+    },
+    {
+      "id": "clothes",
+      "name_ar": "ملابس",
+      "name_en": "Clothes",
+      "function": "appearance/gifts",
+      "hours": [
+        10,
+        23
+      ],
+      "interior_triangle_cap": 14000,
+      "inventory": [
+        {
+          "item_ar": "تيشيرت",
+          "price_egp": [
+            150,
+            450
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "بنطلون",
+          "price_egp": [
+            350,
+            900
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "جلابية",
+          "price_egp": [
+            400,
+            1200
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "حذاء",
+          "price_egp": [
+            500,
+            2000
+          ],
+          "unit": "pair"
+        },
+        {
+          "item_ar": "ملابس أطفال",
+          "price_egp": [
+            120,
+            500
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "mobile",
+      "name_ar": "موبايلات",
+      "name_en": "Mobile shop",
+      "function": "phone/repair/credit",
+      "hours": [
+        10,
+        24
+      ],
+      "interior_triangle_cap": 14000,
+      "inventory": [
+        {
+          "item_ar": "شاشة",
+          "price_egp": [
+            800,
+            3500
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "بطارية",
+          "price_egp": [
+            400,
+            1200
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "جراب/اسكرينة",
+          "price_egp": [
+            80,
+            350
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "موبايل جديد",
+          "price_egp": [
+            4500,
+            35000
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "مستعمل",
+          "price_egp": [
+            1500,
+            8000
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "صيانة سوفت",
+          "price_egp": [
+            150,
+            500
+          ],
+          "unit": "service"
+        }
+      ]
+    },
+    {
+      "id": "cafe",
+      "name_ar": "قهوة بلدي",
+      "name_en": "Cafe",
+      "function": "social/energy/intel",
+      "hours": [
+        6,
+        2
+      ],
+      "interior_triangle_cap": 10000,
+      "inventory": [
+        {
+          "item_ar": "شاي",
+          "price_egp": [
+            10,
+            20
+          ],
+          "unit": "cup"
+        },
+        {
+          "item_ar": "قهوة",
+          "price_egp": [
+            20,
+            45
+          ],
+          "unit": "cup"
+        },
+        {
+          "item_ar": "عصير",
+          "price_egp": [
+            30,
+            70
+          ],
+          "unit": "drink"
+        },
+        {
+          "item_ar": "سندويتشات",
+          "price_egp": [
+            25,
+            80
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "juice",
+      "name_ar": "عصير",
+      "name_en": "Juice shop",
+      "function": "fresh drinks/heat",
+      "hours": [
+        9,
+        1
+      ],
+      "interior_triangle_cap": 10000,
+      "inventory": [
+        {
+          "item_ar": "قصب",
+          "price_egp": [
+            15,
+            30
+          ],
+          "unit": "drink"
+        },
+        {
+          "item_ar": "مانجو/فراولة",
+          "price_egp": [
+            40,
+            90
+          ],
+          "unit": "drink"
+        },
+        {
+          "item_ar": "سوبيا/تمر هندي",
+          "price_egp": [
+            20,
+            40
+          ],
+          "unit": "drink"
+        },
+        {
+          "item_ar": "كوكتيل",
+          "price_egp": [
+            60,
+            120
+          ],
+          "unit": "drink"
+        },
+        {
+          "item_ar": "آيس كريم",
+          "price_egp": [
+            25,
+            70
+          ],
+          "unit": "item"
+        }
+      ]
+    },
+    {
+      "id": "barber",
+      "name_ar": "حلاق",
+      "name_en": "Barber",
+      "function": "appearance/intel",
+      "hours": [
+        10,
+        24
+      ],
+      "interior_triangle_cap": 7000,
+      "inventory": [
+        {
+          "item_ar": "حلاقة",
+          "price_egp": [
+            60,
+            150
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "دقن",
+          "price_egp": [
+            40,
+            80
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "صبغة",
+          "price_egp": [
+            150,
+            400
+          ],
+          "unit": "service"
+        },
+        {
+          "item_ar": "تنظيف بشرة",
+          "price_egp": [
+            100,
+            300
+          ],
+          "unit": "service"
+        }
+      ]
+    },
+    {
+      "id": "greengrocer",
+      "name_ar": "خضري",
+      "name_en": "Greengrocer",
+      "function": "fresh produce",
+      "hours": [
+        6,
+        23
+      ],
+      "interior_triangle_cap": 7000,
+      "inventory": [
+        {
+          "item_ar": "طماطم/بطاطس",
+          "price_egp": [
+            15,
+            40
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "خضار موسمي",
+          "price_egp": [
+            10,
+            60
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "فاكهة",
+          "price_egp": [
+            30,
+            150
+          ],
+          "unit": "kg"
+        },
+        {
+          "item_ar": "أعشاب/ليمون",
+          "price_egp": [
+            10,
+            40
+          ],
+          "unit": "bundle"
+        }
+      ]
+    },
+    {
+      "id": "laundry",
+      "name_ar": "مكوجي/مغسلة",
+      "name_en": "Ironing & laundry",
+      "function": "clean clothes",
+      "hours": [
+        8,
+        23
+      ],
+      "interior_triangle_cap": 7000,
+      "inventory": [
+        {
+          "item_ar": "كي قطعة",
+          "price_egp": [
+            10,
+            25
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "غسيل+كي",
+          "price_egp": [
+            25,
+            60
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "بدلة",
+          "price_egp": [
+            80,
+            180
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "بطانية",
+          "price_egp": [
+            100,
+            250
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "توصيل",
+          "price_egp": [
+            20,
+            40
+          ],
+          "unit": "service"
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "name_ar": "سباكة وكهربا",
+      "name_en": "Hardware",
+      "function": "home repair/tools",
+      "hours": [
+        8,
+        22
+      ],
+      "interior_triangle_cap": 14000,
+      "inventory": [
+        {
+          "item_ar": "أدوات",
+          "price_egp": [
+            50,
+            800
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "لمبات/كابلات",
+          "price_egp": [
+            20,
+            300
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "خلاطات/محابس",
+          "price_egp": [
+            150,
+            1500
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "دهانات",
+          "price_egp": [
+            200,
+            900
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "تأجير عدة",
+          "price_egp": [
+            50,
+            200
+          ],
+          "unit": "day"
+        }
+      ]
+    },
+    {
+      "id": "stationery",
+      "name_ar": "مكتبة",
+      "name_en": "Stationery",
+      "function": "school/books/printing",
+      "hours": [
+        8,
+        22
+      ],
+      "interior_triangle_cap": 7000,
+      "inventory": [
+        {
+          "item_ar": "كراسات/أقلام",
+          "price_egp": [
+            10,
+            80
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "كتب خارجية",
+          "price_egp": [
+            80,
+            350
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "طباعة ورقة",
+          "price_egp": [
+            2,
+            5
+          ],
+          "unit": "page"
+        },
+        {
+          "item_ar": "هدايا/كروت",
+          "price_egp": [
+            30,
+            250
+          ],
+          "unit": "item"
+        },
+        {
+          "item_ar": "ألعاب أطفال",
+          "price_egp": [
+            60,
+            500
+          ],
+          "unit": "item"
+        }
+      ]
+    }
+  ]
+}
