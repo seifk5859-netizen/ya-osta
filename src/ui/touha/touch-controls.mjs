@@ -27,7 +27,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:640px){#touha-drive{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
  #touha-drive button{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}}
 @media (max-height:420px){#touha-drive{bottom:calc(12px + env(safe-area-inset-bottom,0px));padding-left:calc(110px + env(safe-area-inset-left,0px));padding-right:calc(110px + env(safe-area-inset-right,0px))}
- #touha-drive .td-cluster{gap:6px}#touha-drive .td-row{gap:6px}
+ #touha-drive .td-cluster{gap:10px}#touha-drive .td-row{gap:10px} /* فجوة 6 بين دواسات 48 كانت ضيقة على صوبع، والوسط واسع */
  #touha-drive button{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}}
 @media (max-width:400px){#touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
  #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
@@ -37,7 +37,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-steerbar i{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#ffb300;transform:translate(-50%,-50%);box-shadow:0 0 0 3px #0008}
 #touha-steerbar i.td-center{background:#7cb342}
 @media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:calc(112px*var(--td-scale,1) + 10px)}}
-@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 6px)}}
+@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 10px)}}
 @media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}
 #touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#000a;color:#fff;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
 #touha-steer-hint[hidden]{display:none}
@@ -45,7 +45,11 @@ export const TOUCH_CONTROLS_CSS = `
 #phoneBtn,#phone{z-index:9} /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
 #touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
-@media (max-width:640px){#touha-look-hint{top:calc(216px + env(safe-area-inset-top,0px))}} /* تحت بانر عرض بورتريه لا محجوبًا به */`;
+@media (max-width:640px){#touha-look-hint{top:calc(216px + env(safe-area-inset-top,0px))}} /* تحت بانر عرض بورتريه لا محجوبًا به */
+@media (max-height:420px){#touha-drive{padding-right:calc(118px + env(safe-area-inset-right,0px))}} /* خريطة 96 تنتهي قبل 118: حافة العنقود لا تلامسها بفجوة صفر عند 640x360 */
+@media (min-width:641px){#touha-drive{padding-left:calc(126px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}
+ #touha-steerbar{left:calc(126px + env(safe-area-inset-left,0px))}#touha-steer-hint{left:calc(126px + env(safe-area-inset-left,0px))}} /* فوق 640 العداد 104 والخريطة 132 كبار: حشو 110 كان يغطيهما في landscape والتابلت (844x390 بنزين فوق خريطة 36px) */
+@media (max-width:640px){#objective{top:calc(112px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));transform:none;max-width:min(168px,46vw);white-space:normal;text-align:center}} /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
@@ -266,7 +270,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         const cls = Math.abs(input.steer) < 0.08 ? 'td-center' : ''; const view = `${left}|${cls}`;
         if (view !== steerThumbView) { steerThumbView = view; steerThumb.style.left = left; steerThumb.className = cls; } } } // أخضر في deadzone: العجل مستقيم
     if (steerHintEl && !steerHintDone && !steerHintExpired) {
-      if (steering && steerHintEl.hidden) { steerHintEl.hidden = false;
+      const dlg45 = (() => { try { const d = doc.getElementById?.('dialogue'); return !!(d && d.style?.display !== 'none' && (d.textContent || '').trim()); } catch { return false; } })(); // تلميح فوق حوار جيران يغطي نصه أول 6ث: يتأجل ولا يحترق مؤقته
+      if (steering && steerHintEl.hidden && !dlg45) { steerHintEl.hidden = false;
         if (!steerHintTimer) { steerHintTimer = setTimeout(() => { steerHintExpired = true; hideSteerHint(); }, 6000);
           steerHintTimer?.unref?.(); } } // المؤقت يخفيه هذه الجلسة فقط ولا يحرق علم أول سحبة ناجحة
       else if (!steering && !steerHintEl.hidden) steerHintEl.hidden = true;

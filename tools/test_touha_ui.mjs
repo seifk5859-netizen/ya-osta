@@ -1915,3 +1915,41 @@ console.log(`touha ui tests round43: ${n}/${n} passed`);
   ui44.destroy();
 }
 console.log(`touha ui tests round44: ${n}/${n} passed`);
+
+// جولة 45: كلاكس مزدوج بعد مكالمة + reset بوز + مجمّدات + حجم فارغ
+{
+  const { mountTouhaSlice: mts45 } = await import('../src/ui/touha/mount.mjs');
+  const slice45 = mts45({ doc: fakeDoc(), storage: false, game: { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 } });
+  slice45.setPaused(true); slice45.reset();
+  ok(slice45.paused === false && slice45.touch.enabled === true, 'r45 reset while paused re-enables touch');
+  slice45.frame({ mode: 'foot' });
+  ok(slice45.heroCtl.step(0.5, { keyboard: { x: 0, z: 1 } }).speed > 0, 'r45 reset while paused hero can move');
+  slice45.destroy();
+  const dead45 = attachTouhaUi({ game: Object.freeze({}), doc: fakeDoc(), storage: false });
+  ok(dead45.ok === false && dead45.reason === 'game_readonly', 'r45 frozen empty game returns deadApi not throw');
+  const { setOffer: so45, tickOffer: to45 } = await import('../src/ui/touha/phone-state.mjs');
+  const p45 = createPhoneState({}); so45(p45, { id: 'x45', fare: 50, expiresIn: 5 }); Object.freeze(p45);
+  ok(to45(p45, 10).ok === false, 'r45 tickOffer frozen state bad_state not throw');
+  ok(createAudioEngine({ volume: '' }).volume === 0.8 && createAudioEngine({ volume: ' ' }).volume === 0.8, 'r45 blank string volume defaults not silence');
+  // نبضة كلاكس ثم انقطاع مكالمة (زمن سياق مجمّد) وكلاكس ممسوك: لا صوتين فوق بعض عند الرجوع
+  let oscs45 = [], ctx45 = null;
+  class P45 { constructor(v = 0) { this.value = v; } setValueAtTime(v) { this.value = v; } exponentialRampToValueAtTime(v) { this.value = v; } setTargetAtTime(v) { this.value = v; } }
+  class Osc45 { constructor() { this.frequency = new P45(); oscs45.push(this); } connect() {} disconnect() {} start() {} stop() {} }
+  class Gain45 { constructor() { this.gain = new P45(); } connect() {} disconnect() {} }
+  const prevAC45 = globalThis.AudioContext;
+  globalThis.AudioContext = class { constructor() { ctx45 = this; this.state = 'running'; this.currentTime = 10; this.destination = {}; this.listeners = {}; }
+    createOscillator() { return new Osc45(); } createGain() { return new Gain45(); }
+    createDynamicsCompressor() { return { threshold: new P45(), ratio: new P45(), connect() {} }; }
+    addEventListener(k, f) { this.listeners[k] = f; } resume() { this.state = 'running'; this.listeners.statechange?.(); return Promise.resolve(); }
+    close() { this.state = 'closed'; return Promise.resolve(); } };
+  const ae45 = createAudioEngine(); ae45.unlock();
+  ok(ae45.horn() === true && oscs45.length === 2, 'r45 horn pulse two tones');
+  ae45.setHorn(true); ctx45.state = 'interrupted';
+  await new Promise(r => setTimeout(r, 650)); // مؤقّت الحائط يعدي وزمن السياق مجمّد
+  ctx45.state = 'running'; ctx45.listeners.statechange?.();
+  ok(ae45.hornOn === false && oscs45.length === 2, 'r45 resume after call does not stack held horn on pulse');
+  ctx45.currentTime = 10.6; ae45.setHorn(true);
+  ok(ae45.hornOn === true && oscs45.length === 4, 'r45 held horn starts once pulse ctx-time elapsed');
+  ae45.close(); globalThis.AudioContext = prevAC45;
+}
+console.log(`touha ui tests round45: ${n}/${n} passed`);

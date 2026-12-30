@@ -166,6 +166,7 @@ function takeStaleQueued(state){ if(state.nextOffer && num(state.nextOffer.queue
 export function tickOffer(state, seconds) {
   let elapsed = secs(seconds);
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', expiredQueued: null };
+  if (!Object.isExtensible(state)) return { ok: false, reason: 'bad_state', expiredQueued: null }; // حالة مجمّدة: انتهاء العرض يكتب offer فيرمي، حارس زي setOffer/respondOffer
   try { if (state.offer && typeof state.offer !== 'object') state.offer = null; if (state.nextOffer && typeof state.nextOffer !== 'object') state.nextOffer = null;
     if (state.offer && !Object.isExtensible(state.offer)) state.offer = { ...state.offer }; if (state.nextOffer && !Object.isExtensible(state.nextOffer)) state.nextOffer = { ...state.nextOffer }; } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض مجمّد يُستنسخ قبل التعديل فلا يرمي
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;

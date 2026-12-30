@@ -420,7 +420,7 @@ console.log(`touha touch tests round36: ${n}/${n} passed`);
 const css37 = TOUCH_CONTROLS_CSS;
 const barBase37 = css37.indexOf('#touha-steerbar{');
 const bar640_37 = css37.indexOf('@media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:calc(112px*var(--td-scale,1) + 10px)}}');
-const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 6px)}}');
+const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 10px)}}');
 const bar400_37 = css37.indexOf('@media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}');
 ok(barBase37 >= 0 && bar640_37 > barBase37 && barLand37 > bar640_37 && bar400_37 > barLand37,
   'r37 steer bar breakpoints after base in root-padding cascade order (360 center=64, landscape center=161)');
@@ -697,3 +697,28 @@ console.log(`touha touch tests round43b: ${n}/${n} passed`);
   ok(tc44.input().handbrake === false, 'r44 destroy releases handbrake');
 }
 console.log(`touha touch tests round44: ${n}/${n} passed`);
+
+// جولة 45: عنقودان لا يغطيان عداد/خريطة كبار + هدف مهمة ظاهر + تلميح لا يغطي حوار
+{
+  ok(TOUCH_CONTROLS_CSS.includes('@media (min-width:641px){#touha-drive{padding-left:calc(126px'), 'r45 wide screens clear big speedo/minimap');
+  ok(TOUCH_CONTROLS_CSS.includes('@media (max-height:420px){#touha-drive{padding-right:calc(118px'), 'r45 landscape cluster clears minimap with gap');
+  ok(TOUCH_CONTROLS_CSS.includes('#objective{top:calc(112px'), 'r45 objective not buried between phone btn and top panel');
+  ok(TOUCH_CONTROLS_CSS.includes('#touha-drive .td-row{gap:10px}'), 'r45 landscape pedal gap 10px');
+  const prevStorage45 = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  const dlg45 = new El7(); dlg45.id = 'dialogue'; dlg45.textContent = 'جار: صباح الخير'; dlg45.style.display = 'block';
+  const doc45 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: id => id === 'dialogue' ? dlg45 : null, addEventListener() {}, removeEventListener() {} };
+  const tc45 = mountTouchControls({ doc: doc45, onInput: () => {} });
+  const root45 = doc45.body.children.find(e => e.id === 'touha-drive');
+  const hint45 = root45.children.find(c => c.id === 'touha-steer-hint');
+  const left45 = root45.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'left');
+  left45.l.pointerdown({ pointerId: 1, button: 0, clientX: 0, preventDefault() {} });
+  ok(hint45.hidden === true, 'r45 steer hint waits while dialogue visible');
+  dlg45.style.display = 'none';
+  left45.l.pointerup({ pointerId: 1, button: 0 }); left45.l.pointerdown({ pointerId: 2, button: 0, clientX: 0, preventDefault() {} });
+  ok(hint45.hidden === false, 'r45 steer hint shows after dialogue gone');
+  left45.l.pointerup({ pointerId: 2, button: 0 }); tc45.destroy();
+  globalThis.localStorage = prevStorage45;
+}
+console.log(`touha touch tests round45: ${n}/${n} passed`);

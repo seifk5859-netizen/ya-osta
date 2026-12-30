@@ -90,7 +90,7 @@ export function createHeroController(opts = {}) {
       return { ok: true, phoneOpen, grip: apply() };
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
-      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0;
+      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; hostEnabled = true; // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
       hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.moving = false; hero.stamina = 1; hero.exhausted = false;
       return { ok: true, mode, carry, grip: apply() }; }, // لعبة جديدة: لا وضع/حمل/تعب/موضع موروث يرفض الركوب hands_full
     syncPhone: syncPhoneInner,
