@@ -85,8 +85,8 @@ export const TOUHA_HUD_CSS = `
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onBeforeRespond = null, onAction = null,
-                                 onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null, onCancelJob = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy
-  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, destroy() {} }); // شكل آمن كامل
+                                 onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null, onCancelJob = null, settings = null, onSettings = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy
+  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, settings: null, destroy() {} }); // شكل آمن كامل
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
 
@@ -185,8 +185,24 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       msg.textContent = `مستوى الصوت: ${label}`; try { onVolume?.(audio.volume ?? v); } catch {} render(true); });
     volRow.appendChild(b);
   }
+  // إعدادات لاعب في الموبايل: حجم أزرار/اهتزاز/حساسية نظر وجودة (الجودة قرار مضيف عبر onSettings)
+  const playerSettings = { buttonScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium',
+    ...(settings && typeof settings === 'object' ? settings : {}) };
+  const setRows = [];
+  const mkSetRow = (key, options) => { const row = doc.createElement('div'); row.className = 'tp-offer'; row.hidden = true;
+    for (const [v, label] of options) { const b = doc.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.dataset.setting = key; b.dataset.value = String(v);
+      b.addEventListener('click', () => { if (destroyed) return; playerSettings[key] = v;
+        msg.textContent = `الإعداد اتظبط: ${label}`; try { onSettings?.({ [key]: v }, { ...playerSettings }); } catch {} render(true); });
+      row.appendChild(b); }
+    setRows.push(row); return row; };
+  const sizeRow = mkSetRow('buttonScale', [[1, '🔘 أزرار عادية'], [1.15, '🔘 أكبر'], [1.3, '🔘 أكبر قوي']]);
+  const vibRow = mkSetRow('vibration', [[true, '📳 اهتزاز شغال'], [false, '📴 اهتزاز مقفول']]);
+  const lookRow = mkSetRow('lookSensitivity', [[0.6, '👀 نظر هادي'], [1, '👀 نظر عادي'], [1.6, '👀 نظر سريع']]);
+  const steerRow = mkSetRow('steerSensitivity', [[0.6, '🎯 توجيه هادي'], [1, '🎯 توجيه عادي'], [1.6, '🎯 توجيه سريع']]);
+  const qualRow = mkSetRow('quality', [['low', '🎨 جودة خفيفة'], ['medium', '🎨 جودة متوسطة'], ['high', '🎨 جودة عالية']]);
   const hostEl = doc.createElement('div'); hostEl.className='tp-host'; hostEl.hidden = !hostSlot;
-  panel.append(head, apps, view, action, msg, offerRow, volRow, hostEl);
+  panel.append(head, apps, view, action, msg, offerRow, volRow, sizeRow, vibRow, lookRow, steerRow, qualRow, hostEl);
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; banner.setAttribute?.('aria-live','polite'); // قارئ الشاشة يسمع العرض
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
@@ -317,6 +333,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     offerRow.hidden = !offerHere || batteryDead(phone); // لا قبول أعمى ولا عرض على موبايل ميت
     banner.hidden = !(phone.offer && !batteryDead(phone) && !(phone.open && offerHere)); // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
     volRow.hidden = !(phone.app === 'settings' && audio);
+    for (const row of setRows) { row.hidden = phone.app !== 'settings';
+      for (const b of row.children ?? []) b.setAttribute?.('aria-pressed', String(String(playerSettings[b.dataset.setting]) === b.dataset.value)); }
     for (const b of volRow.children ?? []) b.setAttribute?.('aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
     strip.hidden = !phone.activeJob || phone.open; // عرض معلّق لا يخفي إلغاء الطلب الشغال: الشريط ينزل تحت البانر ويبقى قابلًا للدوس
@@ -366,6 +384,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   render(true);
   return {
     ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} if(Math.round(n*100)===stam._pct && stam.hidden===(n>=0.999)) return true; stam._pct=Math.round(n*100); stam.hidden=n>=0.999; stam.setAttribute?.('aria-valuenow',String(Math.round(n*100))); stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
+    setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; Object.assign(playerSettings, partial); return render(true); }, get settings(){ return { ...playerSettings }; },
     guardPromoted(key){ if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
     notifyChanged: () => render(true), resetConfirms(){ confirmSend = null; confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; return true; }, refreshHost(){ lastHostKey = null; return render(true); }, // مضيف غيّر محتواه (رد جار) يطلب تحديثًا صريحًا
     destroy() {

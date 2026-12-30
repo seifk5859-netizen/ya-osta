@@ -1499,3 +1499,58 @@ ok(sendFamilyNeeds(p38).ok === false && p38.wallet === 100.99, 'r38 failed famil
 const p38b = createPhoneState({ wallet: 240.99, familyNeed: 180 });
 ok(sendFamilyNeeds(p38b).ok && Math.abs(p38b.wallet - 60.99) < 1e-9, 'r38 family send deducts exact need, fraction stays');
 console.log(`touha ui tests round38 final: ${n}/${n} passed`);
+
+// جولة 39 — إعدادات لاعب: حفظ وتطبيق على اللمس وجودة للمضيف
+{
+  const store39 = new Map();
+  const storage39 = { getItem: k => store39.get(k) ?? null, setItem: (k, v) => store39.set(k, v), removeItem: k => store39.delete(k) };
+  const seen39 = [];
+  const doc39 = fakeDoc();
+  doc39.body.appendChild = k => { doc39.body.children.push(k); return k; };
+  doc39.getElementById = id => doc39.body.children.find(e => e.id === id) ?? null;
+  const slice39 = mountTouhaSlice({ doc: doc39, storage: storage39,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 },
+    onSettings: (partial, all) => seen39.push([partial, all]) });
+  ok(slice39.ok && slice39.settings.buttonScale === 1, 'r39 default settings');
+  slice39.setSettings({ buttonScale: 1.3, vibration: false, quality: 'low', lookSensitivity: 1.6 });
+  ok(slice39.settings.buttonScale === 1.3 && slice39.touch.settings.buttonScale === 1.3
+     && slice39.touch.settings.vibration === false && slice39.touch.settings.lookSensitivity === 1.6,
+     'r39 settings apply to touch controls');
+  ok(seen39[0][1].quality === 'medium' && seen39.at(-1)[1].quality === 'low', 'r39 quality notified at mount and on change');
+  slice39.setSettings({ buttonScale: 0.5, quality: 'ultra' });
+  ok(slice39.settings.buttonScale === 1 && slice39.settings.quality === 'medium', 'r39 corrupt settings sanitized');
+  slice39.setSettings({ buttonScale: 1.15, quality: 'high' });
+  slice39.destroy();
+  const doc39b = fakeDoc();
+  doc39b.body.appendChild = k => { doc39b.body.children.push(k); return k; };
+  doc39b.getElementById = id => doc39b.body.children.find(e => e.id === id) ?? null;
+  const slice39b = mountTouhaSlice({ doc: doc39b, storage: storage39,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 } });
+  ok(slice39b.settings.buttonScale === 1.15 && slice39b.settings.quality === 'high'
+     && slice39b.touch.settings.buttonScale === 1.15, 'r39 settings survive reload and apply at mount');
+  slice39b.destroy();
+}
+// وضع النزول/الحمل من frame: رفض hands_full يوصل للمضيف
+{
+  const doc39c = fakeDoc();
+  doc39c.body.appendChild = k => { doc39c.body.children.push(k); return k; };
+  doc39c.getElementById = id => doc39c.body.children.find(e => e.id === id) ?? null;
+  const slice39c = mountTouhaSlice({ doc: doc39c, storage: false,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 } });
+  ok(slice39c.frame({ mode: 'foot' }) === true && slice39c.heroCtl.mode === 'foot', 'r39 frame mode foot');
+  slice39c.frame({ carry: 'bag' });
+  const rej39 = slice39c.frame({ mode: 'drive' });
+  ok(rej39 && rej39.ok === false && rej39.reason === 'hands_full', 'r39 frame drive with bag refused visibly');
+  ok(slice39c.setCarry('none').ok && slice39c.setMode('drive').ok, 'r39 setCarry/setMode connectors');
+  slice39c.destroy();
+}
+{
+  const fb39 = mountTouhaSlice({ doc: fakeDoc() });
+  ok(typeof fb39.ledger === 'function' && fb39.ledger('بنزين', -40) === false && typeof fb39.sfx === 'function',
+     'r39 fallback full safe shape, no throw');
+  fb39.setPaused(true); ok(fb39.touch.enabled === false, 'r39 fallback pause disables touch');
+  fb39.frame({ paused: false, mode: 'foot' });
+  ok(fb39.touch.enabled === true && fb39.touch.mode === 'foot', 'r39 fallback frame paused/mode');
+  fb39.destroy(); ok(fb39.setPaused(true) === false, 'r39 fallback destroyed setPaused false');
+}
+console.log(`touha ui tests round39: ${n}/${n} passed`);

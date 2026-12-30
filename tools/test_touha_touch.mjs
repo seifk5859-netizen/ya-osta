@@ -122,7 +122,7 @@ const diag10 = deriveHeroInput((() => { const st = createTouchInput();
   reduceTouchEvent(st, { type: 'down', pointerId: 1, control: 'gas' });
   reduceTouchEvent(st, { type: 'down', pointerId: 2, control: 'right' }); return st; })(), 0);
 ok(Math.abs(Math.hypot(diag10.x, diag10.z) - 1) < 1e-9, 'diagonal hero input normalized');
-ok(!TOUCH_CONTROLS_CSS.includes('44px') && TOUCH_CONTROLS_CSS.includes('width:48px;height:48px'), 'small buttons never below 48px');
+ok(!TOUCH_CONTROLS_CSS.includes('44px') && TOUCH_CONTROLS_CSS.includes('width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))'), 'small buttons never below 48px');
 console.log(`touha touch tests round10b: ${n}/${n} passed`);
 
 // جولة 11: شكل فشل آمن + emit صامت بلا تغيير
@@ -419,9 +419,9 @@ console.log(`touha touch tests round36: ${n}/${n} passed`);
 // جولة 37: محاذاة مؤشر التوجيه على الموبايل + تعليم السحب + كتابة على قد التغيير
 const css37 = TOUCH_CONTROLS_CSS;
 const barBase37 = css37.indexOf('#touha-steerbar{');
-const bar640_37 = css37.indexOf('@media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:122px}}');
-const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:102px}}');
-const bar400_37 = css37.indexOf('@media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:112px}}');
+const bar640_37 = css37.indexOf('@media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:calc(112px*var(--td-scale,1) + 10px)}}');
+const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 6px)}}');
+const bar400_37 = css37.indexOf('@media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}');
 ok(barBase37 >= 0 && bar640_37 > barBase37 && barLand37 > bar640_37 && bar400_37 > barLand37,
   'r37 steer bar breakpoints after base in root-padding cascade order (360 center=64, landscape center=161)');
 ok(css37.includes('#touha-drive button small{display:block;font-size:10px;line-height:1;white-space:nowrap'),
@@ -505,7 +505,7 @@ console.log(`touha touch tests round37 final: ${n}/${n} passed`);
 
 // جولة 38 — box-sizing ذاتي: مقاسات الأزرار لا تعتمد على reset المضيف
 ok(TOUCH_CONTROLS_CSS.includes('#touha-drive,#touha-drive *') && TOUCH_CONTROLS_CSS.includes('box-sizing:border-box'), 'r38 touch css box-sizing self-contained');
-ok(/#touha-drive button\{width:64px;height:64px;padding:0/.test(TOUCH_CONTROLS_CSS), 'r38 touch buttons padding zero: 52px means 52px at 360px');
+ok(/#touha-drive button\{width:calc\(64px\*var\(--td-scale,1\)\);height:calc\(64px\*var\(--td-scale,1\)\);padding:0/.test(TOUCH_CONTROLS_CSS), 'r38 touch buttons padding zero: 52px means 52px at 360px');
 console.log(`touha touch tests round38: ${n}/${n} passed`);
 const s38 = createTouchInput();
 reduceTouchEvent(s38, { type: 'down', pointerId: 1, control: 'run' });
@@ -515,3 +515,14 @@ reduceTouchEvent(s38, { type: 'up', pointerId: 1, control: 'run' });
 reduceTouchEvent(s38, { type: 'up', pointerId: 2, control: 'run' });
 ok(s38.runLatch === true, 'r38 run latch survives release');
 console.log(`touha touch tests round38 final: ${n}/${n} passed`);
+
+// جولة 39 — إعدادات لاعب: حجم أزرار تكبير بس، اهتزاز، حساسية توجيه
+const s39 = createTouchInput();
+reduceTouchEvent(s39, { type: 'down', pointerId: 1, control: 'right' });
+reduceTouchEvent(s39, { type: 'steerDrag', pointerId: 1, dx: -32, sens: 2 });
+ok(deriveDriveInput(s39).steer === 0, 'r39 steer sensitivity 2: 32px drag reaches center');
+const s39b = createTouchInput();
+reduceTouchEvent(s39b, { type: 'down', pointerId: 1, control: 'right' });
+reduceTouchEvent(s39b, { type: 'steerDrag', pointerId: 1, dx: -32 });
+ok(deriveDriveInput(s39b).steer === 0.5, 'r39 default steer sensitivity unchanged');
+console.log(`touha touch tests round39: ${n}/${n} passed`);
