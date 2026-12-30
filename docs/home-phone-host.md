@@ -64,6 +64,12 @@ absolute game hour of the last reply (persist it via
   session, so farming stops even before the host persists
   `neighborRepliedAt`; persisting it makes the cooldown survive reload.
   `homeHostKey` carries the cooldown, so `refreshHost` fires on expiry.
+  A corrupt persisted stamp (far-future/NaN/Infinity) cannot defeat the
+  session guard: the stamp that actually cools down wins.
+- Elevator multi-call: every accepted `requestFloor` is remembered until
+  its doors open (`requestedFloors()` for button lights), served nearest
+  first; a stoppable floor on the way is inserted without dropping the
+  original destination, and reversal calls queue behind the trip.
 - Corrupt-save safe: NaN day/hour/encounters and non-object standing
   sanitize instead of throwing; a broken host element never breaks the
   panel render.

@@ -188,4 +188,46 @@ huge.requestFloor(5);
 huge.tick(1e9);
 assert.equal(inf.positionM, huge.positionM, "Infinity == huge dt after clamp");
 
+// --- Every accepted call is served (multi-call) ------------------------------
+// Proved before the fix: pressing 5 then 3 (doors open, or mid-trip)
+// silently dropped 5; the car ended idle_closed at 3. Now requests are
+// remembered until their doors open, nearest first, deduped.
+function stopsOf(e, seconds = 180) {
+  const stops = [];
+  for (let t = 0; t < seconds; t += DT)
+    for (const ev of e.tick(DT)) if (ev === "doors_open") stops.push(e.floor);
+  return stops;
+}
+{
+  const a = new Elevator();
+  a.requestFloor(0);
+  while (a.state !== "doors_open") a.tick(DT);
+  a.requestFloor(5); a.requestFloor(3); a.requestFloor(3); // dedupe
+  assert.deepEqual(a.requestedFloors(), [3, 5], "both calls lit, deduped");
+  assert.deepEqual(stopsOf(a), [3, 5], "doors-open presses both served");
+  assert.deepEqual(a.requestedFloors(), [], "lights out after serving");
+  assert.equal(a.state, "idle_closed");
+}
+{
+  const b = new Elevator();
+  b.requestFloor(5);
+  stopsOf(b, 2);
+  b.requestFloor(3); // stoppable on the way: inserted, 5 not dropped
+  assert.deepEqual(stopsOf(b), [3, 5], "mid-trip insertion serves both");
+}
+{
+  const c = new Elevator();
+  c.requestFloor(2);
+  while (c.state !== "leveling") c.tick(DT);
+  c.requestFloor(5); // farther call must not skip the current stop
+  assert.deepEqual(stopsOf(c), [2, 5], "farther call waits its turn");
+}
+{
+  const d = new Elevator();
+  d.requestFloor(5);
+  stopsOf(d, 6); // well past floor 1, heading up
+  d.requestFloor(1); d.requestFloor(0); // two reversal calls
+  assert.deepEqual(stopsOf(d), [5, 1, 0], "both reversal calls served");
+}
+
 console.log("elevator.test.mjs OK");

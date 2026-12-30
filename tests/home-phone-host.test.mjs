@@ -199,4 +199,29 @@ for (const mod of [ts, mjs]) {
     "cooldown expired next day");
 }
 
+// Session guard vs corrupt persisted stamps: comparing stamps
+// numerically let a far-future/NaN persisted stamp beat the session
+// stamp, then the cooldown check ignored it and farming resumed
+// (proved: 30 replies in one game hour). The stamp that actually
+// cools down must win.
+for (const bad of [1066, NaN, Infinity]) {
+  const game = { day: 3, hour: 18, neighborStanding: {},
+    neighborEncounters: 0,
+    neighborRepliedAt: { hagg_mahmoud: bad, doaa_nurse: bad, abu_fady: bad } };
+  let replies = 0;
+  const host = fakeEl();
+  let slot;
+  slot = mjs.createHomeHostSlot(() => game,
+    () => { replies++; game.neighborEncounters++; },
+    () => slot(host, "family"));
+  slot(host, "family");
+  for (let i = 0; i < 30; i++) {
+    const btns = host.children.filter(
+      (c) => c.tag === "button" && !c.disabled);
+    if (!btns.length) break;
+    btns[btns.length - 1].onclick();
+  }
+  assert.equal(replies, 3, `corrupt stamp ${String(bad)}: guard holds`);
+}
+
 console.log("home-phone-host: PASS");

@@ -260,13 +260,18 @@ export function createHomeHostSlot(getState, onReply, refresh) {
         ...(state?.neighborRepliedAt ?? {}),
       },
     };
-    // Persisted stamp wins only when it is the later one.
+    // The stamp that actually cools down wins. Comparing stamps
+    // numerically let a corrupt persisted stamp (far-future, NaN,
+    // Infinity) beat the session stamp, after which the cooldown
+    // check ignored the corrupt one and the session guard vanished:
+    // favour farming again despite both guards. Compare the
+    // cooldown each stamp really produces instead.
     for (const [k, v] of Object.entries(sessionRepliedAt)) {
-      const persisted = merged.neighborRepliedAt[k];
-      if (typeof v === "number" &&
-          (typeof persisted !== "number" || v > persisted)) {
-        merged.neighborRepliedAt[k] = v;
-      }
+      if (typeof v !== "number") continue;
+      const persistedLeft = neighborReplyCooldownLeft(merged, k);
+      const sessionLeft = neighborReplyCooldownLeft(
+        { ...merged, neighborRepliedAt: { [k]: v } }, k);
+      if (sessionLeft > persistedLeft) merged.neighborRepliedAt[k] = v;
     }
     return renderHomeHost(el, app, merged, (reply) => {
       if (neighborReplyCooldownLeft(merged, reply.id) > 0) return;

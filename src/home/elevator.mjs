@@ -98,7 +98,7 @@ export class Elevator {
 
           timerS = 0; // time left in the current timed state
           pendingRequest = false; // targetFloor still needs serving
-          queuedFloor                = null; // call that needs a reversal
+          requests = new Set(); // every accepted call, served in turn
           overloadSignalled = false; // overload event already emitted
           pendingEvents                  = []; // delivered by next tick()
 
@@ -154,15 +154,32 @@ export class Elevator {
     this.syncOverload(this.pendingEvents);
   }
 
+  /** Floors with an accepted call not yet served, ascending (button lights). */
+  requestedFloors() {
+    return [...this.requests].sort((x, y) => x - y);
+  }
+
+  /** Point targetFloor at the nearest unserved call to fromFloor. */
+  pickTarget(fromFloor) {
+    let best = null;
+    for (const f of this.requests) {
+      if (best === null || Math.abs(f - fromFloor) < Math.abs(best - fromFloor)) best = f;
+    }
+    this.targetFloor = best ?? fromFloor;
+    this.pendingRequest = best !== null;
+  }
+
   /**
    * Ask for a floor (clamped to 0..floors-1; NaN is ignored, infinities
    * clamp). Returns the accepted target floor. From idle_closed at that
    * floor the doors open; from idle_closed elsewhere the car departs at
    * once (unless overloaded, in which case the call waits); with the doors
    * open the target is remembered and the doors close after the dwell.
-   * A call that would need reversing mid-trip is queued and served after
-   * the current trip's doors have opened. Calls while out_of_service are
-   * ignored.
+   * Every accepted call is remembered until its doors actually open:
+   * pressing 5 then 3 serves both (nearest first), a stoppable floor on
+   * the way is inserted, and a call needing a reversal is served after
+   * the current trip. Repeated presses dedupe. Calls while
+   * out_of_service are ignored.
    */
   requestFloor(floor        )         {
     if (Number.isNaN(floor)) return this.targetFloor;
@@ -170,59 +187,64 @@ export class Elevator {
     const target = clampFloor(floor);
     const targetM = target * ELEVATOR.floorHeightM;
 
+    this.requests.add(target);
+
     if (MOTION_STATES.includes(this.state)) {
       const direction = Math.sign(this.velocityMps) || Math.sign(this.targetFloor * ELEVATOR.floorHeightM - this.positionM);
       const ahead = (targetM - this.positionM) * direction;
+      const targetAheadM = (this.targetFloor * ELEVATOR.floorHeightM - this.positionM) * direction;
       const brakingM = (this.velocityMps * this.velocityMps) / (2 * ELEVATOR.accelMps2);
-      if (target === this.targetFloor) {
-        this.queuedFloor = null;
-      } else if (ahead > brakingM + ELEVATOR.levelingZoneM) {
-        this.targetFloor = target; // can still stop there: retarget
-        this.queuedFloor = null;
-      } else {
-        this.queuedFloor = target; // serve after this trip's doors open
+      // Insert a stoppable call only when it lies before the current
+      // target; a farther call must not skip the current stop, and a
+      // call behind is served after this trip. Either way it stays in
+      // requests until its doors open, so no accepted call is lost.
+      if (target !== this.targetFloor &&
+          ahead > brakingM + ELEVATOR.levelingZoneM && ahead < targetAheadM) {
+        this.targetFloor = target;
       }
+      this.pendingRequest = true;
       return target;
     }
 
-    this.targetFloor = target;
-    this.queuedFloor = null;
-
     switch (this.state) {
-      case "idle_closed":
-        this.pendingRequest = true;
-        if (Math.abs(this.positionM - targetM) <= ELEVATOR.alignToleranceM) {
-          this.floor = target;
-          this.pendingRequest = false;
+      case "idle_closed": {
+        this.pickTarget(clampFloor(this.positionM / ELEVATOR.floorHeightM));
+        const destM = this.targetFloor * ELEVATOR.floorHeightM;
+        if (Math.abs(this.positionM - destM) <= ELEVATOR.alignToleranceM) {
+          this.floor = this.targetFloor;
           this.setState("doors_opening");
         } else if (!this.isOverloaded() && this.doorsClosed) {
           this.setState("accelerating"); // departed; tick() drives physics
         }
         // Overloaded: stay put; tick() departs once the load clears.
         break;
+      }
       case "doors_open":
       case "overload":
-        this.pendingRequest = target !== this.floor;
-        if (!this.pendingRequest) this.timerS = ELEVATOR.dwellS; // hold a bit
+        this.requests.delete(this.floor); // open doors serve this floor
+        if (target === this.floor) this.timerS = ELEVATOR.dwellS; // hold a bit
+        this.pickTarget(this.floor);
         break;
       case "doors_opening":
       case "arrived":
-        this.pendingRequest = target !== this.floor;
+        this.pendingRequest = [...this.requests].some((f) => f !== this.floor);
         break;
       case "doors_closing":
         if (target === this.floor && this.isAligned()) {
-          this.pendingRequest = false;
+          this.requests.delete(target);
+          this.pendingRequest = this.requests.size > 0;
           this.setState("doors_opening"); // reopen for this floor
         } else {
-          this.pendingRequest = true;
+          this.pickTarget(this.floor);
         }
         break;
       case "doors_blocked":
         if (target === this.floor && this.isAligned()) {
-          this.pendingRequest = false;
+          this.requests.delete(target);
+          this.pendingRequest = this.requests.size > 0;
           this.setState("doors_opening");
         } else {
-          this.pendingRequest = true; // departs once doors manage to close
+          this.pickTarget(this.floor); // departs once doors manage to close
         }
         break;
       default:
@@ -313,7 +335,7 @@ export class Elevator {
           const targetM = this.targetFloor * ELEVATOR.floorHeightM;
           if (Math.abs(this.positionM - targetM) <= ELEVATOR.alignToleranceM) {
             this.floor = this.targetFloor;
-            this.pendingRequest = false;
+            this.pendingRequest = [...this.requests].some((f) => f !== this.targetFloor);
             this.setState("doors_opening", events);
           } else {
             this.setState("accelerating", events);
@@ -364,7 +386,7 @@ export class Elevator {
       this.positionM = targetM;
       this.velocityMps = 0;
       this.floor = this.targetFloor;
-      this.pendingRequest = false;
+      this.pendingRequest = [...this.requests].some((f) => f !== this.targetFloor);
       this.setState("arrived", events);
       return true;
     }
@@ -407,7 +429,7 @@ export class Elevator {
       this.positionM = targetM;
       this.velocityMps = 0;
       this.floor = this.targetFloor;
-      this.pendingRequest = false;
+      this.pendingRequest = [...this.requests].some((f) => f !== this.targetFloor);
       this.setState("arrived", events);
       return true;
     }
@@ -459,13 +481,8 @@ export class Elevator {
       this.doorsClosed = false;
       this.velocityMps = 0;
       this.floor = clampFloor(this.positionM / ELEVATOR.floorHeightM);
-      if (this.queuedFloor !== null) {
-        this.targetFloor = this.queuedFloor;
-        this.queuedFloor = null;
-        this.pendingRequest = this.targetFloor !== this.floor;
-      } else if (this.targetFloor === this.floor) {
-        this.pendingRequest = false;
-      }
+      this.requests.delete(this.floor); // this call is now served
+      this.pickTarget(this.floor); // next unserved call, if any
       if (from !== "overload") events.push("doors_open");
     } else if (to === "idle_closed") {
       this.timerS = 0;
