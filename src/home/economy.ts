@@ -30,8 +30,12 @@ export function dailyObligations(day: number): {
   total: number;
 } {
   const rent = ECONOMY.rentWeekly / 7;
+  // Corrupt day (NaN/string/null from a save) must not silently drop the
+  // installment: unknown day accrues it, like reserveToday's fail-safe.
+  const d = typeof day === "number" && Number.isFinite(day)
+    ? day : ECONOMY.installmentFirstDueDay;
   const installment =
-    day >= ECONOMY.installmentFirstDueDay ? ECONOMY.installmentWeekly / 7 : 0;
+    d >= ECONOMY.installmentFirstDueDay ? ECONOMY.installmentWeekly / 7 : 0;
   const foodMid = (ECONOMY.foodDailyRange[0] + ECONOMY.foodDailyRange[1]) / 2;
   const familyExpected =
     ECONOMY.familyRequestChancePerDay *
@@ -54,3 +58,11 @@ export const SIM_REFERENCE = {
   casualNetP50: 8, // still break-even: casual needs its own lever
   source: "docs/economy-balance.md (Samah, seed 1900)",
 } as const;
+
+// Exported constants are frozen at runtime too, not just \`as const\`:
+// a stray write (ECONOMY.rentWeekly = 0) must not rewrite the economy
+// for every consumer.
+for (const v of Object.values(ECONOMY)) if (Array.isArray(v)) Object.freeze(v);
+Object.freeze(ECONOMY);
+Object.freeze(SIM_REFERENCE.netPerDay);
+Object.freeze(SIM_REFERENCE);

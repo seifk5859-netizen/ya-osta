@@ -57,7 +57,12 @@ const BLOCKED_RETRY_S = 2.0; // doors_blocked re-tries closing after this
 
 /** Full trip time ground<->top including both door cycles (seconds). */
 export function tripSeconds(fromFloor        , toFloor        )         {
-  const distanceM = Math.abs(toFloor - fromFloor) * ELEVATOR.floorHeightM;
+  // Same clamping as requestFloor: tripSeconds(0, 99) claimed 382s for a
+  // 6-floor building, and NaN/null propagated or read as ground (proved).
+  if (typeof fromFloor !== "number" || typeof toFloor !== "number" ||
+      !Number.isFinite(fromFloor) || !Number.isFinite(toFloor)) return Infinity;
+  const distanceM =
+    Math.abs(clampFloor(toFloor) - clampFloor(fromFloor)) * ELEVATOR.floorHeightM;
   const rideS = distanceM / ELEVATOR.speedMps;
   return rideS + 2 * ELEVATOR.doorCycleS + ELEVATOR.dwellS;
 }
@@ -104,7 +109,7 @@ export class Elevator {
           pendingEvents                  = []; // delivered by next tick()
 
   canGo(to               )          {
-    return TRANSITIONS[this.state].includes(to);
+    return TRANSITIONS[this.state]?.includes(to) ?? false; // corrupt restored state must not throw
   }
 
   go(to               )          {
@@ -137,6 +142,8 @@ export class Elevator {
 
   /** Rider displacement for one frame: platform delta, no parenting. */
   platformDelta(previousM        )         {
+    // A NaN previous/position must not NaN-poison the rider for good.
+    if (!Number.isFinite(previousM) || !Number.isFinite(this.positionM)) return 0;
     return this.positionM - previousM;
   }
 
@@ -145,13 +152,15 @@ export class Elevator {
   }
 
   /**
-   * Set the cabin load. NaN, negative and infinite values sanitize to 0.
+   * Set the cabin load. A non-numeric, NaN, negative or infinite value is
+   * ignored and the previous load kept: setLoad("400") during a real
+   * overload used to zero the load, close the doors and travel (proved).
    * Becoming overloaded with the doors open enters the overload state at
    * once (and reopens closing doors); clearing it returns to doors_open.
    * The overload / overload_cleared event is delivered by the next tick().
    */
   setLoad(kg        )       {
-    this.loadKg = Number.isFinite(kg) && kg > 0 ? kg : 0;
+    if (typeof kg === "number" && Number.isFinite(kg) && kg >= 0) this.loadKg = kg;
     this.syncOverload(this.pendingEvents);
   }
 
@@ -259,6 +268,37 @@ export class Elevator {
   }
 
   /**
+   * Fields are public and a host may restore them from a save: a corrupt
+   * state ("bogus") made canGo throw and tick() strand an accepted call
+   * forever, and positionM=NaN poisoned position/velocity permanently
+   * (both proved by script). Recover to a sane car instead of stranding.
+   */
+  sanitizeRestored() {
+    if (!Object.hasOwn(TRANSITIONS, this.state)) {
+      this.state = "idle_closed";
+      this.doorsClosed = true;
+      this.velocityMps = 0;
+      this.pickTarget(clampFloor(
+        Number.isFinite(this.positionM) ? this.positionM / ELEVATOR.floorHeightM : 0));
+    }
+    if (typeof this.positionM !== "number" || !Number.isFinite(this.positionM)) {
+      const f = clampFloor(Number.isFinite(this.floor) ? this.floor : 0);
+      this.floor = f;
+      this.positionM = f * ELEVATOR.floorHeightM;
+      this.velocityMps = 0;
+    }
+    if (typeof this.velocityMps !== "number" || !Number.isFinite(this.velocityMps))
+      this.velocityMps = 0;
+    if (typeof this.loadKg !== "number" || !Number.isFinite(this.loadKg) || this.loadKg < 0)
+      this.loadKg = this.state === "overload" ? ELEVATOR.capacityKg + 1 : 0;
+    if (typeof this.floor !== "number" || !Number.isFinite(this.floor))
+      this.floor = clampFloor(this.positionM / ELEVATOR.floorHeightM);
+    if (typeof this.targetFloor !== "number" || !Number.isFinite(this.targetFloor))
+      this.targetFloor = this.floor;
+    else this.targetFloor = clampFloor(this.targetFloor);
+  }
+
+  /**
    * Advance timers and physics by dtSeconds (sanitized: NaN/negative count
    * as 0, anything larger is clamped to 0.25s per tick). Returns the events
    * that occurred since the previous tick, including any raised by
@@ -267,6 +307,7 @@ export class Elevator {
   tick(dtSeconds        )                  {
     const events = this.pendingEvents;
     this.pendingEvents = [];
+    this.sanitizeRestored();
     this.syncOverload(events); // catches direct loadKg assignment too
 
     let remaining =
@@ -555,3 +596,7 @@ export function allStatesReachable()          {
   }
   return seen.size === 12;
 }
+
+// Frozen at runtime: ELEVATOR.speedMps = 0 stranded the car in cruising
+// at position 0 forever (proved by script).
+Object.freeze(ELEVATOR);

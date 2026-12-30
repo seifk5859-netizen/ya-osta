@@ -69,7 +69,7 @@ export function whereAt(member: MemberId, hour: number): ScheduleBlock {
   if (!Object.hasOwn(SCHEDULES, member)) return { from: 0, to: 24, place: "street", activity: "" }; // unknown member from an old save: never throws
   const block = SCHEDULES[member].find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`schedule gap: ${member} @ ${h}`);
-  return block;
+  return { ...block }; // copy: caller mutation must not corrupt the schedule
 }
 /** Who is home (for greetings / family scenes) at an hour. */
 export function homeAt(hour: number): MemberId[] {
@@ -101,6 +101,7 @@ const REASONS: [MemberId, string][] = [
 // A rand() outside [0,1) — or NaN from a corrupt save — must never crash
 // the roll or push the amount out of range. NaN on the fire roll = no fire.
 function safeRoll(rand: () => number, nanValue: number): number {
+  if (typeof rand !== "function") return nanValue; // missing rand must not throw
   const v = rand();
   if (!Number.isFinite(v)) return nanValue;
   return Math.min(1 - Number.EPSILON, Math.max(0, v));
@@ -110,7 +111,11 @@ export function familyRequest(day: number, rand: () => number): FamilyRequest | 
   const [lo, hi] = ECONOMY.familyRequestRange;
   const amount = Math.round(lo + safeRoll(rand, 0) * (hi - lo));
   const [from, reason] = REASONS[Math.floor(safeRoll(rand, 0) * REASONS.length)];
-  return { day, from, amount, reason };
+  // Same day normalization as duesOn/phone: a NaN/fractional day fired a
+  // money request stamped day:NaN, which no === dedupe can ever match.
+  const d = typeof day === "number" && Number.isFinite(day) && day >= 1
+    ? Math.floor(day) : 1;
+  return { day: d, from, amount, reason };
 }
 
 export interface DueEvent { day: number; kind: "rent" | "installment"; amount: number }
@@ -130,3 +135,11 @@ export function reserveToday(day: number): number {
   const d = typeof day === "number" && Number.isFinite(day) && day >= 1 ? Math.floor(day) : 1; // same day normalization as duesOn/phone view
   return Math.round(dailyObligations(d).total);
 }
+
+// Frozen schedules: whereAt returns copies, and the table itself cannot
+// be rewritten by a stray write.
+for (const blocks of Object.values(SCHEDULES)) {
+  for (const b of blocks) Object.freeze(b);
+  Object.freeze(blocks);
+}
+Object.freeze(SCHEDULES);

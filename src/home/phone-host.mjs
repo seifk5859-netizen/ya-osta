@@ -26,7 +26,7 @@
 // a stale panel can never farm favour by repeated clicks.
 
 import { homeAt, duesOn, reserveToday } from "./family.mjs";
-import { encounterableAt } from "./neighbors.mjs";
+import { encounterableAt, NEIGHBORS } from "./neighbors.mjs";
 import { neighborDialogue } from "./dialogue.mjs";
 
 
@@ -86,10 +86,14 @@ export function markNeighborReply(repliedAt, reply) {
   const out = {};
   if (repliedAt && typeof repliedAt === "object") {
     for (const [k, v] of Object.entries(repliedAt)) {
-      if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+      // Known neighbours only: corrupt/unknown ids (and a reply with a
+      // missing id) used to be kept and persisted forever (proved).
+      if (Object.hasOwn(NEIGHBORS, k) &&
+          typeof v === "number" && Number.isFinite(v)) out[k] = v;
     }
   }
-  if (reply && typeof reply.at === "number" && Number.isFinite(reply.at)) {
+  if (reply && Object.hasOwn(NEIGHBORS, reply.id) &&
+      typeof reply.at === "number" && Number.isFinite(reply.at)) {
     out[reply.id] = reply.at;
   }
   return out;
@@ -158,7 +162,7 @@ export function homePhoneView(state) {
     neighborPlaceAr: neighbor ? PLACE_AR[neighbor.place] : null,
     neighborStanding:
       typeof rawStanding === "number" && Number.isFinite(rawStanding)
-        ? Math.max(-100, Math.min(100, Math.round(rawStanding))) : 0,
+        ? Math.max(-100, Math.min(100, Math.trunc(rawStanding))) : 0,
     replyCooldownHours: neighbor
       ? neighborReplyCooldownLeft(s, neighbor.id) : 0,
     canReply: !!neighbor && neighborReplyCooldownLeft(s, neighbor.id) === 0,
@@ -244,7 +248,11 @@ export function homeHostKey(state) {
   // Day/hour included: without them the key was identical next day at
   // the same hour, so a stale panel kept yesterday's buttons and stamped
   // replies with yesterday's absolute hour, zeroing the cooldown.
-  return JSON.stringify([view.day, view.hour, view.lines, view.neighbor, view.neighborPlaceAr,
+  // Whole hour only: a fractional game hour changed the key every tick
+  // (60 distinct keys in one hour, proved) while the rendered content was
+  // identical, churning refreshHost and replacing buttons under a finger.
+  // Intra-hour changes still show via neighbor/lines/canReply/cooldown.
+  return JSON.stringify([view.day, Math.floor(view.hour), view.lines, view.neighbor, view.neighborPlaceAr,
     view.neighborStanding, view.canReply, view.replyCooldownHours]);
 }
 
@@ -260,7 +268,7 @@ export function createHomeHostSlot(getState, onReply, refresh) {
   // neighborRepliedAt, replies made through this slot still cool down,
   // so refreshHost rotation cannot farm favour within the session.
   const sessionRepliedAt = {};
-  return (el, app) => {
+  const slot = (el, app) => {
     let state;
     try {
       state = typeof getState === "function" ? getState() : getState;
@@ -292,4 +300,10 @@ export function createHomeHostSlot(getState, onReply, refresh) {
       try { refresh?.(); } catch { /* refresh is best-effort */ }
     });
   };
+  // Host calls reset() on new game / save load: without it the session
+  // guard cooled a neighbour in a brand-new game (proved by script).
+  slot.reset = () => {
+    for (const k of Object.keys(sessionRepliedAt)) delete sessionRepliedAt[k];
+  };
+  return slot;
 }

@@ -38,7 +38,15 @@ export function firstFareSeconds(elevatorTripS: number): number {
   const door = 1.0;
   const call = 0.4;
   const walkToStreetS = 8;
-  const trip = Number.isNaN(elevatorTripS) ? Infinity
-    : Math.max(0, elevatorTripS); // unknown/negative trip must not pass the budget
+  // Unknown/negative/non-numeric trip must not pass the budget: Math.max(0, x)
+  // turned -100/null/false/"" into a 9.4s pass (proved by script).
+  const trip = typeof elevatorTripS === "number" &&
+      Number.isFinite(elevatorTripS) && elevatorTripS >= 0
+    ? elevatorTripS : Infinity;
   return door + call + trip + walkToStreetS;
 }
+
+// Frozen registry: mutating a proofInteractions() entry must not corrupt
+// INTERACTABLES for every other consumer.
+for (const i of INTERACTABLES) Object.freeze(i);
+Object.freeze(INTERACTABLES);

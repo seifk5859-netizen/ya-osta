@@ -249,4 +249,22 @@ for (const mod of [ts, mjs]) {
   assert.notEqual(view.neighbor.id, "hagg_mahmoud");
 }
 
+
+// 2026-12-30 23:12 round.
+for (const mod of [ts, mjs]) {
+  // Fractional hour ticks must not churn the host key.
+  const keys = new Set();
+  for (let m = 0; m < 30; m++) keys.add(mod.homeHostKey({ day: 3, hour: 18 + m / 60 }));
+  assert.equal(keys.size, 1, "one key per rendered half hour (dialogue seed)");
+  // markNeighborReply keeps known neighbours only.
+  assert.deepEqual(
+    mod.markNeighborReply({ evil: 5, doaa_nurse: 10 }, { id: undefined, at: 66 }),
+    { doaa_nurse: 10 });
+  assert.deepEqual(mod.markNeighborReply({}, { id: "__proto__", at: 66 }), {});
+  // Fractional standing display never crosses a tier threshold.
+  const v = mod.homePhoneView({ day: 3, hour: 18,
+    neighborStanding: { hagg_mahmoud: 19.6 } });
+  if (v.neighbor?.id === "hagg_mahmoud") assert.equal(v.neighborStanding, 19);
+}
+
 console.log("home-phone-host: PASS");

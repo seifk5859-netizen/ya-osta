@@ -165,3 +165,5 @@ export function neighborDialogue(
 
 export const DIALOGUE_TIERS: StandingTier[] =
   ["hostile", "cold", "neutral", "warm", "close", "family_like"];
+
+Object.freeze(DIALOGUE_TIERS);

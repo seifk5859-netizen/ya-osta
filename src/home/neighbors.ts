@@ -93,7 +93,7 @@ export function neighborAt(id: NeighborId, hour: number): NeighborBlock {
   if (!Object.hasOwn(NEIGHBORS, id)) return { from: 0, to: 24, place: "flat", activity: "" }; // unknown id from an old save: never throws, never encounterable
   const block = NEIGHBORS[id].schedule.find((b) => h >= b.from && h < b.to);
   if (!block) throw new Error(`neighbor schedule gap: ${id} @ ${h}`);
-  return block;
+  return { ...block }; // copy: caller mutation must not corrupt the schedule
 }
 
 /** Places where the hero can actually run into a neighbor face to face. */
@@ -121,8 +121,13 @@ export const FAVOR_DELTAS: Record<FavorAction, number> = {
 };
 
 export interface Standing { [id: string]: number }
+function plainMap(o: unknown): { [id: string]: number } {
+  // A string/array standing spread into index keys ("0":"a"...) that then
+  // got persisted; only a plain object carries over.
+  return o && typeof o === "object" && !Array.isArray(o) ? { ...o } : {};
+}
 export function applyFavor(standing: Standing, id: NeighborId, action: FavorAction): Standing {
-  const next = { ...standing };
+  const next = plainMap(standing);
   if (!Object.hasOwn(NEIGHBORS, id)) return next; // unknown/inherited id ("constructor") earns nothing
   const cur = Math.max(-100, Math.min(100, Number.isFinite(next[id]) ? next[id] : 0));
   const delta = Number.isFinite(FAVOR_DELTAS[action]) ? FAVOR_DELTAS[action] : 0; // فعل غير معروف ما يسممش السمعة بـNaN
@@ -183,14 +188,14 @@ export function applyFavorOnce(
     if (left > 0) return noop("cooldown", nowHours + left);
     if (delta === 0) return noop("limit"); // عند السقف: ما تحرقش الختم على صفر
     return {
-      standing: { ...standing, [id]: clamped },
-      stamps: { ...stamps, [id]: nowHours },
+      standing: { ...plainMap(standing), [id]: clamped },
+      stamps: { ...plainMap(stamps), [id]: nowHours },
       applied: true, delta, nextAt: nowHours + FAVOR_COOLDOWN_HOURS, reason: "applied",
     };
   }
   if (delta === 0) return noop("limit");
   return {
-    standing: { ...standing, [id]: clamped }, stamps,
+    standing: { ...plainMap(standing), [id]: clamped }, stamps,
     applied: true, delta, nextAt: null, reason: "applied",
   };
 }
@@ -228,6 +233,7 @@ const EVENT_TEXT: Record<NeighborEvent["kind"], string> = {
 // Same guard as family.ts: a rand() outside [0,1) or NaN must never yield
 // an event with undefined from/kind/text or an out-of-range borrow amount.
 function safeRoll(rand: () => number, nanValue: number): number {
+  if (typeof rand !== "function") return nanValue; // missing rand must not throw
   const v = rand();
   if (!Number.isFinite(v)) return nanValue;
   return Math.min(1 - Number.EPSILON, Math.max(0, v));
@@ -239,6 +245,20 @@ export function neighborEvent(day: number, rand: () => number): NeighborEvent | 
   const kinds = Object.keys(EVENT_TEXT) as NeighborEvent["kind"][];
   const kind = kinds[Math.floor(safeRoll(rand, 0) * kinds.length)];
   const amount = kind === "borrow" ? 50 + Math.round(safeRoll(rand, 0) * 100) : 0;
-  return { day, from, kind, amount, text: EVENT_TEXT[kind] };
+  const d = typeof day === "number" && Number.isFinite(day) && day >= 1
+    ? Math.floor(day) : 1; // same day normalization as duesOn/phone
+  return { day: d, from, kind, amount, text: EVENT_TEXT[kind] };
 }
 export { rng };
+
+// Frozen tables: FAVOR_DELTAS.greet = 100 made one greet worth +100, and
+// pushing "flat" into ENCOUNTER_PLACES made encounterableAt return a
+// neighbour whose dialogue is null (both proved by script).
+Object.freeze(FAVOR_DELTAS);
+Object.freeze(ENCOUNTER_PLACES);
+for (const n of Object.values(NEIGHBORS)) {
+  for (const b of n.schedule) Object.freeze(b);
+  Object.freeze(n.schedule);
+  Object.freeze(n);
+}
+Object.freeze(NEIGHBORS);
