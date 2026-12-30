@@ -1,6 +1,8 @@
 // Vehicle driving model — Tamer slice. Pure, deterministic, no rendering.
 // Specs come from data/vehicles.json (single source); this module only steps
-// state. Fixed 60Hz substeps internally, so frame rate never changes physics.
+// state. Substeps are capped at 60Hz internally; a frame remainder steps
+// as-is, so high-refresh hosts stay smooth without interpolation. Physics
+// is near-identical across frame rates, not bit-identical.
 // Rapier will own collisions later; this is the drivetrain/steering feel layer
 // that feeds it (and the fallback if WASM physics is unavailable on Low).
 
@@ -63,7 +65,10 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
 }
 
 export function setLoad(v, kg) {
-  v.loadKg = clamp(kg, 0, v.spec.physics.mass_kg);
+  // A missing/corrupt load (undefined/NaN from the economy slice) keeps
+  // the current load instead of silently unloading every passenger;
+  // Infinity still means max load, a finite value still sets it.
+  v.loadKg = clampOr(kg, 0, v.spec.physics.mass_kg, v.loadKg);
   return v;
 }
 
@@ -223,29 +228,37 @@ function substep(v, input, dt) {
   }
   // Drag + rolling resistance.
   accel -= 0.00035 * v.speed * speedAbs + Math.sign(v.speed) * 0.12;
-  // Engine braking: lifting off in gear must slow the car. With drag and
-  // rolling resistance alone, coasting from 100 km/h took 151 s and
-  // 1.7 km to stop, so the car rolled through the city on no input. A
-  // dead engine (empty tank) has no engine braking and coasts longer.
-  if (v.fuelLiters > 0 && rawThrottle === 0 && rawReverse === 0 &&
-      brake === 0 && !handbrake && v.speed > 0.5) {
-    accel -= Math.min(0.9, 0.25 + v.speed * 0.02);
-  }
   v.speed += accel * dt;
-  // One braking force, never stacked: brake pedal, opposing pedal and
-  // handbrake all act through the same tyres, so the strongest system
-  // wins. Stacking them stopped the taxi from 72 km/h in 13.0 m
-  // (reverse+brake) or 15.3 m (brake+handbrake) instead of 25.8 m —
-  // decel past the grip limit. Applied after integrating accel, so a
-  // brake stronger than the drive force holds the car at exactly 0
-  // instead of creeping one substep of drive accel per frame, and it
-  // brakes all the way to a stop, never pushing the car backwards.
+  // One braking force, never stacked: brake pedal, opposing pedal,
+  // handbrake and engine braking all act through the same tyres, so
+  // the strongest system wins. Stacking them stopped the taxi from
+  // 72 km/h in 13.0 m (reverse+brake) or 15.3 m (brake+handbrake)
+  // instead of 25.8 m — decel past the grip limit. Engine braking
+  // used to live in accel above and switch off the moment any brake
+  // or opposing pedal was touched, so a light brake (0.05) from
+  // 100 km/h stopped in 622 m, longer than lifting off entirely
+  // (472 m): pressing the brake made stopping worse. As one of the
+  // max() systems it can only help a light pedal and never adds to a
+  // full one. It works in reverse too — lifting off reverse used to
+  // roll 71.6 m from -15 km/h with no engine braking at all — and
+  // load scales it like the brake pedal: same engine, more mass. A
+  // drive pedal in the direction of travel cancels it (throttle
+  // forward, reverse backward); a dead engine has none and coasts
+  // longer. Applied after integrating accel, so a brake stronger
+  // than the drive force holds the car at exactly 0 instead of
+  // creeping one substep of drive accel per frame, and it brakes
+  // all the way to a stop, never pushing the car backwards.
+  const engineBrake = v.fuelLiters > 0 && speedAbs > 0.5 &&
+    ((startSpeed > 0 && rawThrottle === 0) ||
+     (startSpeed < 0 && rawReverse === 0))
+    ? Math.min(0.9, 0.25 + speedAbs * 0.02) * (p.mass_kg / effMass) : 0;
   const brakePedal = Math.max(brake,
     rawReverse > 0 && startSpeed > 0 ? rawReverse : 0,
     rawThrottle > 0 && startSpeed < 0 ? rawThrottle : 0,
     handbrake ? 0.7 : 0);
-  if (brakePedal > 0 && v.speed !== 0 && !holding) {
-    const decel = brakePedal * brakeMps2 * dt;
+  const brakeRate = Math.max(brakePedal * brakeMps2, engineBrake);
+  if (brakeRate > 0 && v.speed !== 0 && !holding) {
+    const decel = brakeRate * dt;
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), decel);
   }
   const topMs = (p.top_speed_kmh / 3.6) * clamp(v.fuelSpec.power_factor, 0.5, 1.05);
