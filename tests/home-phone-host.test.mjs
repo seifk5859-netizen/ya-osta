@@ -71,4 +71,44 @@ for (const bad of [null, undefined, 42, "x", {}])
   mjs.renderHomeHost(bad, "family", state);
 mjs.renderHomeHost(fakeEl(), "family", { day: "x", hour: {}, neighborStanding: [] });
 
+// One-shot replies (round 26/27 contract: hostSlot fires only on
+// open/app switch, so a stale render must not farm favour).
+const el2 = fakeEl();
+const replies2 = [];
+mjs.renderHomeHost(el2, "family", state, (r) => replies2.push(r));
+const btns2 = el2.children.filter((c) => c.tag === "button");
+btns2[1].onclick(); btns2[1].onclick(); btns2[0].onclick();
+assert.equal(replies2.length, 1, "one reply per render, no farming");
+assert.ok(btns2.every((b) => b.disabled === true), "buttons disabled after reply");
+
+// createHomeHostSlot: live state + refresh after reply (refreshHost).
+for (const mod of [ts, mjs]) {
+  const el3 = fakeEl();
+  let refreshes = 0; const got = [];
+  const slot = mod.createHomeHostSlot(() => state, (r) => got.push(r),
+    () => { refreshes++; });
+  slot(el3, "family");
+  const b3 = el3.children.filter((c) => c.tag === "button");
+  assert.equal(b3.length, 2);
+  b3[0].onclick(); b3[0].onclick();
+  assert.equal(got.length, 1);
+  assert.equal(refreshes, 1, "refresh asked once, after the reply");
+  slot(el3, "wallet");
+  assert.equal(el3.children.length, 0, "slot clears other apps");
+  // Broken getters/handlers never throw into the panel render.
+  const badSlot = mod.createHomeHostSlot(
+    () => { throw new Error("x"); },
+    () => { throw new Error("y"); },
+    () => { throw new Error("z"); });
+  badSlot(fakeEl(), "family");
+}
+
+// homeHostKey: stable for same view, changes when content would change.
+assert.equal(mjs.homeHostKey(state), ts.homeHostKey(state));
+assert.equal(mjs.homeHostKey(state), mjs.homeHostKey({ ...state }));
+assert.notEqual(mjs.homeHostKey(state),
+  mjs.homeHostKey({ ...state, neighborEncounters: 1 }));
+assert.notEqual(mjs.homeHostKey({ day: 1, hour: 12 }),
+  mjs.homeHostKey({ day: 7, hour: 12 }));
+
 console.log("home-phone-host: PASS");

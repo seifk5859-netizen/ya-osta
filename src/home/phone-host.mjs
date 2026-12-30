@@ -1,16 +1,22 @@
 // Phone host content for the home slice (Shahd), built for Touha's
-// hostSlot(el, app) contract (hud.mjs round 25): the neighbours/home
+// hostSlot(el, app) contract (hud.mjs rounds 25-27): the neighbours/home
 // content lives inside the phone panel instead of being lost with
-// hideLegacy. Mokhtar wires it in one line, e.g.
-//   hostSlot: (el, app) => renderHomeHost(el, app, game, (r) => {
-//     game.neighborStanding = applyFavor(game.neighborStanding, r.id, r.action);
-//     game.neighborEncounters++; persist();
-//   })
+// hideLegacy. Since round 26/27 hostSlot fires only on open/app switch,
+// NOT on every sync; fresh content needs an explicit touha.refreshHost().
+// Mokhtar wires it in one place, e.g.
+//   let touha;
+//   touha = attachTouhaUi({ ..., hostSlot: createHomeHostSlot(
+//     () => game,
+//     (r) => { game.neighborStanding =
+//                applyFavor(game.neighborStanding, r.id, r.action);
+//              game.neighborEncounters++; persist(); },
+//     () => touha?.refreshHost()) });
 // State shape matches index.html's game object: { day, hour,
 // neighborStanding, neighborEncounters }. Corrupt-save values sanitize
 // instead of throwing, same as the rest of the slice. Rendering uses
-// textContent only (never innerHTML) and is idempotent: hostSlot is
-// called on every panel render, so each call rebuilds the host element.
+// textContent only (never innerHTML) and is idempotent: each call
+// rebuilds the host element. Reply buttons are one-shot per render, so
+// a stale panel can never farm favour by repeated clicks.
 
 import { homeAt, duesOn, reserveToday } from "./family.mjs";
 import { encounterableAt } from "./neighbors.mjs";
@@ -130,8 +136,12 @@ export function renderHomeHost(el, app, state, onReply) {
         `${view.neighbor.name} في ${view.neighborPlaceAr} — سمعتك عنده ${view.neighborStanding}`,
       );
       add("div", `«${view.neighbor.line}»`);
+      const buttons = [];
+      let answered = false; // one reply per render: hostSlot no longer
+      // refires on sync (round 26/27), so live buttons would farm favour
       for (const reply of view.neighbor.replies) {
         const btn = add("button", reply.text);
+        buttons.push(btn);
         btn.type = "button";
         if (btn.style) {
           btn.style.minHeight = "48px";
@@ -139,6 +149,9 @@ export function renderHomeHost(el, app, state, onReply) {
           btn.style.marginTop = "6px";
         }
         btn.onclick = () => {
+          if (answered) return;
+          answered = true;
+          for (const b of buttons) { try { b.disabled = true; } catch {} }
           try { onReply?.({ id: view.neighbor.id, action: reply.action }); }
           catch { /* host content must never break the panel render */ }
         };
@@ -148,4 +161,40 @@ export function renderHomeHost(el, app, state, onReply) {
     }
   } catch { /* a broken host element leaves the panel usable */ }
   return view;
+}
+
+/**
+ * Staleness key for the rendered content. While the family app stays
+ * open, time passing (hour/day/standing changes) does not refire
+ * hostSlot; the host compares this key on its own sync tick and calls
+ * touha.refreshHost() when it changes.
+ */
+export function homeHostKey(state) {
+  const view = homePhoneView(state);
+  return JSON.stringify([
+    view.lines,
+    view.neighbor?.id ?? null,
+    view.neighbor?.line ?? null,
+    view.neighborStanding,
+  ]);
+}
+
+/**
+ * Ready-made hostSlot for attachTouhaUi: renders from live state and,
+ * after a reply, asks the host to refresh (touha.refreshHost) so the
+ * next neighbour/standing shows instead of the answered one. `refresh`
+ * is called lazily, so it may close over the not-yet-assigned touha
+ * handle. Nothing here throws into Touha's panel render.
+ */
+export function createHomeHostSlot(getState, onReply, refresh) {
+  return (el, app) => {
+    let state;
+    try {
+      state = typeof getState === "function" ? getState() : getState;
+    } catch { state = null; }
+    return renderHomeHost(el, app, state, (reply) => {
+      try { onReply?.(reply); } catch { /* host handler must not break us */ }
+      try { refresh?.(); } catch { /* refresh is best-effort */ }
+    });
+  };
 }
