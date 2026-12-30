@@ -262,6 +262,12 @@ check("loaded bus climbs a 10% grade instead of sitting revving",
 v = drive(createVehicle(data.classes.truck, data.fuel.petrol80,
   { fuelLiters: 100, loadKg: 8000 }), { throttle: 1, grade: 0.1 }, 5);
 check("loaded truck climbs a 10% grade too", v.speed > 1.5 && v.z > 3);
+// Documented limit, not an accident: loaded heavy holds on 20% at full
+// throttle (no rollback) but does not climb it from a standstill.
+v = drive(createVehicle(data.classes.bus, data.fuel.petrol80,
+  { fuelLiters: 100, loadKg: 4000 }), { throttle: 1, grade: 0.2 }, 5);
+check("loaded bus holds on 20% grade, documented no-climb limit",
+  Math.abs(v.speed) < 0.1 && Math.abs(v.z) < 0.5);
 
 const hotReverse = drive(createVehicle(data.classes.taxi_sedan, data.fuel.petrol92,
   { fuelLiters: 20, engineTempC: 125 }), { reverse: 1 }, 2);
