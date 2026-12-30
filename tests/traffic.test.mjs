@@ -172,4 +172,53 @@ check('عوائق المضيف: فرملة خلف تاكسي واقف وماشي
   assert.ok(idmAcceleration({ speed: 13, cruise: 13, gap: 0.5, leaderSpeed: 0 }) >= -14);
 });
 
+check('أولوية تقاطع: متعامدتان بكل فروق التوقيت لا تتطابقان وكلتاهما تعدي', () => {
+  const center = graph.nodes.find(n => n.x === 0 && n.z === 0).id;
+  const straight = e => graph.edges.find(x => x.from === e.to && x.vertical === e.vertical && x.dir === e.dir && x.lane === e.lane);
+  const Ae = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0 && e.to === center);
+  const Be = graph.edges.find(e => !e.vertical && e.dir === 1 && e.lane === 0 && e.to === center);
+  const run = (vehicles, secs = 25) => {
+    let md = Infinity;
+    const start = vehicles.map(v => v.edge.id);
+    for (let t = 0; t < secs; t += 1 / 30) {
+      stepTraffic(graph, vehicles, 1 / 30, () => 0);
+      for (const a of vehicles) for (const b of vehicles) if (a !== b) {
+        const pa = positionOnEdge(graph, a.edge, a.s), pb = positionOnEdge(graph, b.edge, b.s);
+        md = Math.min(md, Math.hypot(pa.x - pb.x, pa.z - pb.z));
+      }
+    }
+    return { md, passed: vehicles.every((v, i) => v.edge.id !== start[i]) };
+  };
+  // قبل الأولوية: offset=-6.8 كان يعطي مسافة مركزية صفر (تطابق كامل)
+  for (const off of [-13.6, -6.8, -3.4, 0, 3.4, 6.8]) {
+    const A = makeVehicle(Ae, { s: 35, speed: 9, cruise: 9 });
+    const B = makeVehicle(Be, { s: 35 + off, speed: 9, cruise: 9 });
+    A.nextEdge = straight(Ae); B.nextEdge = straight(Be);
+    const r = run([A, B]);
+    assert.ok(r.md > VEHICLE_LENGTH, `offset ${off}: أقل مسافة ${r.md.toFixed(2)}`);
+    assert.ok(r.passed, `offset ${off}: جمود، حد ما عدّاش`);
+  }
+  // أربع عربيات من الأربع جهات في نفس اللحظة: الكل يعدي بلا جمود
+  const approaches = [
+    Ae,
+    graph.edges.find(e => e.vertical && e.dir === -1 && e.lane === 0 && e.to === center),
+    Be,
+    graph.edges.find(e => !e.vertical && e.dir === -1 && e.lane === 0 && e.to === center),
+  ];
+  const four = approaches.map(e => {
+    const v = makeVehicle(e, { s: 40, speed: 9, cruise: 9 });
+    v.nextEdge = straight(e);
+    return v;
+  });
+  const r4 = run(four, 30);
+  assert.ok(r4.md > VEHICLE_LENGTH && r4.passed, `أربع جهات: مسافة ${r4.md.toFixed(2)}`);
+  // لفة شمال قدام مستقيم معاكس: الشمال يستنى
+  const A = makeVehicle(Ae, { s: 38, speed: 9, cruise: 9 });
+  const C = makeVehicle(approaches[1], { s: 35, speed: 9, cruise: 9 });
+  A.nextEdge = graph.edges.find(e => e.from === Ae.to && !e.vertical && e.dir === 1);
+  C.nextEdge = straight(approaches[1]);
+  const rl = run([A, C]);
+  assert.ok(rl.md > VEHICLE_LENGTH && rl.passed, `لفة شمال: مسافة ${rl.md.toFixed(2)}`);
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
