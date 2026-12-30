@@ -1018,3 +1018,35 @@ ok(ui27ro.ok === false && ui27ro.reason === 'game_readonly' && ui27ro.chargeTo()
 ok(sh27({ x: 0, y: 0 }, Math.PI * 2).needsRegrip === true, 'r27 full-turn regrip flagged');
 ok(unreadTotal({ battery: 0, dead: true, unread: { messages: 2 }, offer: { id: 'x' } }) === 0, 'r27 dead phone no badge');
 console.log(`touha ui tests round27: ${n}/${n} passed`);
+
+// جولة 28: طلب شغال لا يُطمس، etaMin يترسم ويتنقل، سجل رسائل، دفتر محفظة، setNav
+const p28 = createPhoneState();
+setOffer28: { const { setOffer, respondOffer } = await import('../src/ui/touha/phone-state.mjs');
+  setOffer(p28, { id: 'a28', kind: 'job', fare: 50, etaMin: 7 });
+  ok(respondOffer(p28, true).ok && p28.activeJob.etaMin === 7, 'r28 etaMin carried to activeJob');
+  setOffer(p28, { id: 'b28', kind: 'delivery', fare: 80 });
+  const busy = respondOffer(p28, true);
+  ok(!busy.ok && busy.reason === 'job_active' && p28.activeJob.id === 'a28' && p28.offer?.id === 'b28', 'r28 second accept does not overwrite active job');
+  ok(respondOffer(p28, false).ok && p28.activeJob.id === 'a28', 'r28 decline while busy keeps active job');
+}
+notify(p28, 'messages', 'رسالة أولى'); notify(p28, 'messages', 'رسالة تانية');
+ok(p28.history.messages.length === 2 && p28.inbox.messages === 'رسالة تانية', 'r28 message history kept, inbox latest');
+const doc28 = fakeDoc(); const g28 = { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 };
+const ui28 = attachTouhaUi({ game: g28, doc: doc28, storage: false });
+ui28.ledger('بنزين', -40); g28.money -= 40; ui28.sync(0.2);
+ok(ui28.phone.ledger.at(-1)?.label === 'بنزين' && ui28.phone.ledger.at(-1)?.delta === -40, 'r28 ledger labels host money diff');
+g28.money += 120; ui28.sync(0.2);
+ok(ui28.phone.ledger.at(-1)?.delta === 120, 'r28 ledger records income diff');
+ok(ui28.setNav({ label: 'محطة بنزين', distM: 850, bearingDeg: 90 }).ok !== false && ui28.phone.nav.label === 'محطة بنزين', 'r28 setNav stored');
+ui28.offer({ id: 'e28', kind: 'job', text: 'راكب', fare: 45, etaMin: 6, expiresIn: 30 });
+const banner28 = doc28.body.children.find(e => e.id === 'touha-offer');
+ok(banner28.children[0].textContent.includes('6 دقيقة'), 'r28 banner renders etaMin');
+ui28.reset({ battery: 0.8 });
+ok(ui28.phone.ledger.length === 0 && ui28.phone.nav === null && ui28.phone.history.messages.length === 0, 'r28 reset clears ledger/nav/history');
+ui28.destroy();
+const doc28b = fakeDoc(); const ui28b = attachTouhaUi({ game: { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc28b, storage: false });
+ui28b.offer({ id: 'x28', fare: 50, expiresIn: 30 }); ui28b.phone.offer.expiresIn = 0.05; ui28b.sync(0.1);
+doc28b.body.children.find(e => e.id === 'touha-offer').children[1].children[0].click();
+ok(ui28b.phone.activeJob === null, 'r28 throttled sync: accept after real expiry rejected');
+ui28b.destroy();
+console.log(`touha ui tests round28: ${n}/${n} passed`);

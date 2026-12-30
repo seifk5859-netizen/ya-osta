@@ -19,7 +19,8 @@ export function createPhoneState(opts = {}) {
     battery: clamp01(battery), dead: clamp01(battery) <= 0, // صفر لاتش: شحن جزئي لحد ٥٪ لا يفتح
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
-    inbox: {}, // مهيأ من الأول: قراءة phone.inbox.messages قبل أول notify لا تقع
+    inbox: {}, history: { messages: [], delivery: [], family: [] }, // سجل آخر رسائل: نص واحد كان بيتمسح باللي بعده
+    // مهيأ من الأول: قراءة phone.inbox.messages قبل أول notify لا تقع
     offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn,pickupM?,tripM?,dest?,etaMin?}
     activeJob: null, // طلب مقبول حي: {id,kind,text,fare,stage:'pickup'|'dropoff',since,pickupM?,tripM?,dest?} — القبول لا يموت بصمت
     nextOffer: null, // عرض تالٍ واحد يستنى حسم الحالي، وساعته تبدأ عند الترقية
@@ -50,7 +51,10 @@ export function notify(state, channel, text = null) {
   if (!['messages','delivery','family'].includes(channel)) return { ok: false, reason: 'unknown_channel' }; // قائمة بيضاء: مفتاح ملوث في unread لا يخلق قناة
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
   if (!Number.isFinite(state.unread[channel]) || state.unread[channel] < 0) state.unread[channel] = 0; // حفظ فاسد NaN لا يجمّد الشارة
-  if (typeof text === 'string' && text) state.inbox[channel] = clip(text, 140);
+  if (typeof text === 'string' && text) { state.inbox[channel] = clip(text, 140);
+    if (!state.history || typeof state.history !== 'object') state.history = {};
+    if (!Array.isArray(state.history[channel])) state.history[channel] = [];
+    state.history[channel] = [...state.history[channel].filter(x => typeof x === 'string'), clip(text, 140)].slice(-5); }
   if (!(state.open && state.app === channel)) state.unread[channel] += 1;
   return { ok: true, unread: state.unread[channel] };
 }
@@ -198,10 +202,11 @@ export function respondOffer(state, accept) {
   if (!state.offer || typeof state.offer !== 'object') { try { state.offer = null; } catch {} return { ok: false, reason: 'no_offer' }; }
   if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
+  if (accept && state.activeJob && typeof state.activeJob === 'object') return { ok: false, reason: 'job_active', offer: state.offer, activeJob: state.activeJob, message: 'عندك طلب شغال — خلّصه الأول أو ارفض العرض ده' }; // قبول تاني كان بيطمس الطلب الشغال بصمت ويضيّع أجرته؛ العرض يفضل لحد مهلته أو الرفض
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
   if (accept) state.activeJob = { id: offer.id, kind: offer.kind, text: offer.text, fare: offer.fare, stage: 'pickup', since: Date.now(),
     ...(offer.pickupM !== undefined ? { pickupM: offer.pickupM } : {}), ...(offer.tripM !== undefined ? { tripM: offer.tripM } : {}),
-    ...(offer.dest ? { dest: offer.dest } : {}) }; // طلب حي يفضل باين في التطبيق لحد ما المضيف يقدّم مرحلته
+    ...(offer.dest ? { dest: offer.dest } : {}), ...(offer.etaMin !== undefined ? { etaMin: offer.etaMin } : {}) }; // etaMin كان بيضيع عند القبول // طلب حي يفضل باين في التطبيق لحد ما المضيف يقدّم مرحلته
   const p = promoteNextOffer(state); return { ok: true, accepted: !!accept, offer, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) };
 }
 

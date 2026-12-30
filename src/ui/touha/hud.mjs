@@ -44,10 +44,10 @@ const CSS = `
 #touha-phone .tp-badge{position:absolute;top:4px;inset-inline-end:6px;background:#e53935;color:#fff;
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
-#touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
+#touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
 #touha-stamina{position:fixed;z-index:8;bottom:calc(248px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%}#touha-stamina[hidden]{display:none}
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
-#touha-phone .tp-offer{display:flex;gap:8px;margin-top:8px}
+#touha-phone .tp-offer{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding:6px 0}
 #touha-phone .tp-offer[hidden]{display:none}
 #touha-phone .tp-offer button{flex:1}
 #touha-phone .tp-accept{background:#2e7d32;color:#fff}
@@ -68,7 +68,7 @@ const CSS = `
 #touha-offer button{flex:1;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:16px;font-weight:800}
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
-@media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:max(190px,calc(100dvh - 322px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}#touha-phone .tp-apps{grid-template-columns:repeat(2,1fr)}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
+@media (max-width:640px){#touha-offer{top:calc(64px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:max(190px,calc(100dvh - 322px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
 @media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}} /* أزرار التطبيقات ≥48px حتى في landscape القصير، واللوحة تمرر */
 `;
 
@@ -221,6 +221,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (Number.isFinite(o.tripM)) parts.push(`مشوار ${o.tripM >= 1000 ? (o.tripM/1000).toFixed(1)+'كم' : Math.round(o.tripM)+'م'}`);
     if (Number.isFinite(o.tripM) && o.tripM > 0 && o.fare > 0) parts.push(`${Math.round(o.fare/(o.tripM/1000))}ج/كم`);
     if (o.dest) parts.push(`لـ${o.dest}`);
+    if (Number.isFinite(o.etaMin) && o.etaMin > 0) parts.push(`حوالي ${Math.round(o.etaMin)} دقيقة`); // etaMin كان بيُخزَّن ولا يترسم
     return parts.length ? ' — ' + parts.join(' • ') : ''; }; // بيانات قرار قبل القبول وانت سايق
   const activeText = () => { const j = phone.activeJob; if (!j) return null;
     return `${j.kind === 'delivery' ? '🛵' : '🚖'} طلب شغال: ${j.text} — ${formatMoney(j.fare)} — ${j.stage === 'dropoff' ? 'في الطريق للتوصيل 📍' : 'روح استلم الأول 📍'}${offerDetails(j)}`; };
@@ -231,9 +232,9 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
           ? `طلبات البيت: ${familyBasket(phone.familyNeed).map(x => `${x.name} ${formatMoney(x.amount)}`).join('، ')} — الإجمالي ${formatMoney(Math.round(phone.familyNeed))}`
           : 'طلبات البيت خلصانة النهاردة ✅'; // الرسالة لا تخفي السلة والإجمالي
         return `🏠 ${phone.inbox?.family ? `${phone.inbox.family} — ` : ''}${basket}`; }
-      case 'wallet': return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}`;
-      case 'map': return '🗺️ الخريطة المصغرة تحت على الشاشة — الهدف بالأصفر';
-      case 'messages': return phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة';
+      case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج`).join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
+      case 'map': { const n = phone.nav; if (n && typeof n === 'object') { const arrow = Number.isFinite(n.bearingDeg) ? ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((n.bearingDeg % 360) + 360) % 360 / 45) % 8] : '📍'; const dist = Number.isFinite(n.distM) ? (n.distM >= 1000 ? (n.distM/1000).toFixed(1)+'كم' : Math.round(n.distM)+'م') : ''; return `🗺️ ${arrow} ${n.label ?? 'الهدف'}${dist ? ' — على بعد ' + dist : ''}`; } return '🗺️ الخريطة المصغرة تحت على الشاشة — الهدف بالأصفر'; } // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
+      case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
       case 'delivery': return (phone.activeJob?.kind === 'delivery' ? activeText() : null) ?? (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 طلبات الدليفري بتظهر هنا أول ما تيجي');
       case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'} — المستوى ${Math.round((audio.volume ?? 0.8) * 100)}%` : '⚙️ الإعدادات';
       default: return '';
@@ -246,8 +247,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const key = JSON.stringify([phone.open, phone.app, phone.wallet, phone.familyNeed,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
-      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted, audio?.volume,
-      phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer?.pickupM, phone.offer?.tripM, phone.offer?.dest, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
+      phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, phone.history?.messages?.length, phone.history?.messages?.at?.(-1), phone.nav?.label, phone.nav && Math.round(phone.nav.distM ?? -1), phone.nav && Math.round(phone.nav.bearingDeg ?? -1), phone.ledger?.length, phone.ledger?.at?.(-1)?.delta, audio?.muted, audio?.volume,
+      phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer?.pickupM, phone.offer?.tripM, phone.offer?.dest, phone.offer?.etaMin, phone.activeJob?.etaMin, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, phone.activeJob?.fare, phone.activeJob?.dest, phone.activeJob?.tripM, phone.activeJob?.pickupM, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false;
     if (!force && lastKey && msg.textContent) msg.textContent = ''; // حالة اتغيرت بالمزامنة: رسالة قديمة بأرقام غلط تتمسح
     lastKey = key;
@@ -269,7 +270,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
       : viewText();
     offerRow.hidden = !offerHere || batteryDead(phone); // لا قبول أعمى ولا عرض على موبايل ميت
-    banner.hidden = !(phone.offer && !batteryDead(phone) && !(phone.open && offerHere)); // عدّاد العرض باين دايمًا في حتة واحدة
+    banner.hidden = !(phone.offer && !batteryDead(phone) && !(phone.open && offerHere)); banner.style.top = phone.open ? 'calc(64px + env(safe-area-inset-top,0px) + min(46dvh,340px))' : ''; // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
     volRow.hidden = !(phone.app === 'settings' && audio);
     for (const b of volRow.children ?? []) b.setAttribute?.('aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
