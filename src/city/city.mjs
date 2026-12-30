@@ -636,9 +636,23 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       { const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
         const tan = [dir[1], -dir[0]];
         const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
-        glassPanels.push({ x: b.x + dir[0] * (front + .02) + tan[0] * u, y: 1.55,
-          z: b.z + dir[1] * (front + .02) + tan[1] * u, w: sw - .9, h: 2.6, d: .08,
-          face: b.face, kind: shop.kind }); }
+        // عمق داخلية بثلاث بايات متدرجة (سماح): جانبيتان متقدمتان 0.14م
+        // ووسطى متراجعة لوجه 0.05م، فيتحرك المنظور بينها وبين الأعمدة
+        // (وجهها 0.33م) أثناء المشي بدل لوح مسطح واحد. خلية الداخلية
+        // نفسها مقسومة أثلاثًا على البايات فالصورة متصلة، وكلها في نفس
+        // الـMesh المدمج: +24 مثلثًا/محل وصفر draw calls. قاعدة سفلية
+        // (stallriser) بارتفاع 0.36م بلون اليافطة الغامق أمام أسفل الزجاج
+        // كما في واجهات المحلات الحقيقية، وشريطا كشف غامقان يسدان درجة
+        // العمق بين الوسطى والجانبيتين.
+        const W = sw - .9;
+        const bays = [[-.35, .3, .10, 0], [0, .4, .01, 1], [.35, .3, .10, 2]];
+        for (const [fc, fw, n, slice] of bays)
+          glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
+            y: 1.55, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W),
+            w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice });
+        for (const s of [-1, 1])
+          put(b, u + s * .2 * W, 1.55, .075, .06, 2.6, .17, C(0x2c2620));
+        put(b, u, .18, .13, W, .36, .1, pilC); }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
       const lum = c => .3 * c.r + .59 * c.g + .11 * c.b;
@@ -826,7 +840,8 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
           nor.push(n.x, n.y, n.z);
           if (bn.getZ(i) === 1) { // وجه الشارع: خلية الداخلية بهامش ضد نزيف الـmips
-            uv.push(u0 + .01 + (flip ? 1 - bu.getX(i) : bu.getX(i)) * .48,
+            const frac = (pn.slice + bu.getX(i)) / 3; // ثلث الخلية لبايته
+            uv.push(u0 + .01 + (flip ? 1 - frac : frac) * .48,
               vTop - .01 - (1 - bu.getY(i)) * .105);
             col.push(tint[0], tint[1], tint[2]);
           } else { // جوانب اللوح الرفيعة: لون محايد غامق لا حافة مشبعة
