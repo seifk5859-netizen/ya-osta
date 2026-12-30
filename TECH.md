@@ -8,3 +8,11 @@
   (planar reflections / volumetric / SSS / motion blur) على High/Ultra بس.
 - الخطوة الجاية تقنيًا: تقسيم وحدات (core/world/vehicles/characters/ai/gameplay/ui)
   لما كل وكيل يرفع شريحته، من غير كسر النسخة الشغالة.
+
+## قرار صاحب اللعبة 2026-12-30: أقوى تقنيات 3D للمتصفح
+- TypeScript + Vite وتقسيم وحدات (core/world/vehicles/characters/ai/gameplay/ui).
+- Three.js WebGPURenderer مع fallback تلقائي لـ WebGL2.
+- Rapier (WASM) لفيزياء عربية اللاعب بخطوة ثابتة 60Hz؛ المرور kinematic.
+- Web Workers لتوليد المدينة والبحث عن الطرق.
+- InstancedMesh + LOD + dynamic resolution؛ التأثيرات التقيلة High/Ultra فقط.
+- الترقية تدريجية من غير كسر النسخة القابلة للعب.
