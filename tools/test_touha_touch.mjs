@@ -649,3 +649,21 @@ console.log(`touha touch tests round42 final: ${n}/${n} passed`);
   ok(zeros43.length && zeros43.at(-1).gas === false && zeros43.at(-1).brake === false, 'r43 destroy zeroes addCallbacks subscribers');
 }
 console.log(`touha touch tests round43: ${n}/${n} passed`);
+
+// جولة 43ب: فرامل يد toggle بأمر سيف بنفسه seq227
+{
+  const st43b = createTouchInput();
+  reduceTouchEvent(st43b, { type: 'down', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st43b, { type: 'up', pointerId: 1, control: 'handbrake' });
+  ok(deriveDriveInput(st43b).handbrake === true, 'r43 handbrake toggle stays on after release (Seif seq227)');
+  reduceTouchEvent(st43b, { type: 'down', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st43b, { type: 'up', pointerId: 1, control: 'handbrake' });
+  ok(deriveDriveInput(st43b).handbrake === false, 'r43 handbrake second tap releases');
+  reduceTouchEvent(st43b, { type: 'down', pointerId: 2, control: 'gas' });
+  reduceTouchEvent(st43b, { type: 'slide', pointerId: 2, control: 'handbrake' });
+  reduceTouchEvent(st43b, { type: 'up', pointerId: 2, control: 'handbrake' });
+  ok(deriveDriveInput(st43b).handbrake === true, 'r43 slide into handbrake toggles once');
+  reduceTouchEvent(st43b, { type: 'blur' });
+  ok(deriveDriveInput(st43b).handbrake === false, 'r43 blur/reset releases handbrake latch');
+}
+console.log(`touha touch tests round43b: ${n}/${n} passed`);
