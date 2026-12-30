@@ -12,16 +12,23 @@ export function setGrip(state, grip) {
   return { ok: true, grip };
 }
 
+export const HERO_RADIUS = 0.35;
 function shortestAngle(a) {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
+  if (!Number.isFinite(a)) return 0;
+  return Math.atan2(Math.sin(a), Math.cos(a)); // modulo آمن: لا حلقة تعلق مع heading فاسد
 }
+const fin = (v, d = 0) => Number.isFinite(v) ? v : d;
 
 // input: {x,z} اتجاه مرغوب (يُطبَّع)، run: جري. dt بالثواني.
-export function stepHero(state, input, dt) {
+export function stepHero(state, input, dt, colliders = []) {
+  if (!state || typeof state !== 'object') return { speed: 0, moving: false, stamina: 0, hit: false };
+  // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
+  state.x = fin(state.x); state.z = fin(state.z);
+  state.vx = fin(state.vx); state.vz = fin(state.vz);
+  state.heading = shortestAngle(fin(state.heading));
+  state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
   const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
-  const ix = Number.isFinite(input?.x) ? input.x : 0, iz = Number.isFinite(input?.z) ? input.z : 0;
+  const ix = Math.min(1, Math.max(-1, fin(input?.x))), iz = Math.min(1, Math.max(-1, fin(input?.z)));
   const len = Math.hypot(ix, iz);
   const wantRun = !!input?.run && state.stamina > 0.05;
   const target = len > 0.01
@@ -33,8 +40,15 @@ export function stepHero(state, input, dt) {
   const blend = Math.min(1, accel * step / Math.max(target, 1));
   state.vx += (dx - state.vx) * blend;
   state.vz += (dz - state.vz) * blend;
-  state.x += state.vx * step;
-  state.z += state.vz * step;
+  // تكامل منفصل المحاور + اصطدام منزلق اختياري بنفس صيغة عوائق index.html {minX,maxX,minZ,maxZ}
+  let hit = false;
+  const boxes = Array.isArray(colliders) ? colliders : [];
+  const blocked = (x, z) => boxes.some(b => b && x > b.minX - HERO_RADIUS && x < b.maxX + HERO_RADIUS
+                                          && z > b.minZ - HERO_RADIUS && z < b.maxZ + HERO_RADIUS);
+  const nx = state.x + state.vx * step;
+  if (blocked(nx, state.z)) { state.vx = 0; hit = true; } else state.x = nx;
+  const nz = state.z + state.vz * step;
+  if (blocked(state.x, nz)) { state.vz = 0; hit = true; } else state.z = nz;
   const speed = Math.hypot(state.vx, state.vz);
   state.moving = speed > 0.05;
   if (state.moving) {
@@ -44,5 +58,5 @@ export function stepHero(state, input, dt) {
   // تعب: الجري يستهلك، والوقوف/المشي يرجّع ببطء
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (wantRun && state.moving ? -0.08 * step : 0.03 * step)));
-  return { speed, moving: state.moving, stamina: state.stamina };
+  return { speed, moving: state.moving, stamina: state.stamina, hit };
 }

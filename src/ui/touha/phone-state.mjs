@@ -4,6 +4,7 @@ export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delive
 const money = v => Number.isFinite(v) ? Math.max(0, v) : 0;
 
 export function createPhoneState({ wallet = 240, familyNeed = 180, battery = 0.82 } = {}) {
+  if (!arguments[0] || typeof arguments[0] !== 'object') { wallet = 240; familyNeed = 180; battery = 0.82; }
   return {
     open: false,
     app: 'job',
@@ -19,6 +20,8 @@ export function createPhoneState({ wallet = 240, familyNeed = 180, battery = 0.8
 export function clamp01(v) { return Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); }
 
 export function openApp(state, app) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  state.unread ??= { messages: 0, delivery: 0, family: 0 };
   if (!PHONE_APPS.includes(app)) return { ok: false, reason: 'unknown_app' };
   state.open = true;
   state.app = app;
@@ -28,15 +31,23 @@ export function openApp(state, app) {
 
 export function closePhone(state) { state.open = false; return { ok: true }; }
 
-export function notify(state, channel) {
-  if (!(channel in state.unread)) return { ok: false, reason: 'unknown_channel' };
+export function notify(state, channel, text = null) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  state.unread ??= { messages: 0, delivery: 0, family: 0 };
+  state.inbox ??= {};
+  if (!Object.hasOwn(state.unread, channel)) return { ok: false, reason: 'unknown_channel' };
+  if (typeof text === 'string' && text) state.inbox[channel] = text.slice(0, 140);
   if (!(state.open && state.app === channel)) state.unread[channel] += 1;
   return { ok: true, unread: state.unread[channel] };
 }
 
 // إرسال طلبات البيت: خصم كامل أو رفض صريح، لا خصم جزئي أبدًا.
 export function sendFamilyNeeds(state) {
-  const need = Math.max(0, Math.round(state.familyNeed));
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', wallet: 0 };
+  state.wallet = Math.floor(money(state.wallet));
+  state.familySentToday = Math.floor(money(state.familySentToday));
+  state.familyNeed = money(state.familyNeed);
+  const need = Math.round(state.familyNeed);
   if (need === 0) return { ok: false, reason: 'nothing_needed', wallet: state.wallet };
   if (state.wallet < need) {
     return { ok: false, reason: 'insufficient_wallet', wallet: state.wallet, need,
@@ -57,4 +68,25 @@ export function drainBattery(state, seconds, { screenOn = true } = {}) {
 export function chargeBattery(state, seconds) {
   state.battery = clamp01(state.battery + Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 0.002);
   return state.battery;
+}
+
+// قائمة طلبات بيت مفصلة: بنود سوق مصرية مجموعها = الحاجة بالضبط، بلا أصول خارجية.
+export function familyBasket(need) {
+  const total = Math.round(money(need));
+  if (total <= 0) return [];
+  const parts = [['عيش بلدي', 0.10], ['لبن وبيض', 0.30], ['سكر وشاي', 0.20], ['خضار السوق', 0.40]];
+  let used = 0;
+  return parts.map(([name, share], i) => {
+    const amount = i === parts.length - 1 ? total - used : Math.round(total * share);
+    used += amount;
+    return { name, amount: Math.max(0, amount) };
+  }).filter(x => x.amount > 0);
+}
+
+// يوم جديد: تصفير المبعوت وضبط حاجة اليوم (المضيف يقرر الرقم من الاقتصاد).
+export function rolloverDay(state, need = 0) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  state.familySentToday = 0;
+  state.familyNeed = money(need);
+  return { ok: true, familyNeed: state.familyNeed };
 }

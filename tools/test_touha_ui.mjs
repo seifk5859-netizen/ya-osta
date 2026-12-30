@@ -128,3 +128,53 @@ ok(g2.money === 60 && g2.familyPaid === 180, 'double family pay impossible after
 ui2.destroy();
 ok(legacyBtn.style.display === '', 'legacy phone restored on destroy');
 console.log(`touha ui tests final: ${n}/${n} passed`);
+
+// --- جولة تقوية: تسميم حالة/خصم مزدوج/تدمير/اصطدام منزلق/قائمة بيت ---
+import { familyBasket, rolloverDay } from '../src/ui/touha/phone-state.mjs';
+ok(familyBasket(180).reduce((s, x) => s + x.amount, 0) === 180, 'basket sums to need');
+ok(familyBasket(181).reduce((s, x) => s + x.amount, 0) === 181 && familyBasket(0).length === 0, 'basket rounding + zero');
+ok(familyBasket(180).some(x => x.name === 'عيش بلدي'), 'basket Egyptian items');
+const pp = createPhoneState({ wallet: 500, familyNeed: 180 });
+pp.familyNeed = NaN;
+ok(sendFamilyNeeds(pp).ok === false && pp.wallet === 500, 'NaN need: no phantom send');
+pp.familyNeed = 180; pp.wallet = NaN;
+ok(sendFamilyNeeds(pp).ok === false, 'NaN wallet: send refused, no NaN money');
+ok(notify(pp, 'toString').ok === false && notify(pp, '__proto__').ok === false, 'prototype channels rejected');
+ok(notify(pp, 'messages', 'هات عيش وانت جاي').ok && pp.inbox.messages.includes('عيش'), 'inbox text stored');
+rolloverDay(pp, 200);
+ok(pp.familySentToday === 0 && pp.familyNeed === 200, 'rollover day resets sent');
+
+// حركة: heading فاسد لا يعلّق، واصطدام منزلق
+const hc = createHeroState(); hc.heading = Infinity; hc.stamina = NaN;
+stepHero(hc, { x: 0, z: 1 }, 1 / 60);
+ok(Number.isFinite(hc.heading) && Number.isFinite(hc.stamina), 'corrupt hero state sanitized');
+const hw = createHeroState(); hw.x = 0; hw.z = 0;
+for (let i = 0; i < 120; i++) stepHero(hw, { x: 1, z: 1 }, 1 / 60, [{ minX: 2, maxX: 4, minZ: -10, maxZ: 10 }]);
+ok(hw.x <= 2 - 0.35 + 1e-9 && hw.z > 1, 'wall slide: no penetration, slides along');
+
+// صوت: NaN لا يفتح السقف، ولا صوت قبل unlock
+const a2 = createAudioEngine({ maxVoices: NaN, volume: NaN });
+ok(a2.horn() === false && a2.activeVoices === 0, 'audio locked before unlock, NaN-safe');
+a2.setVolume(NaN); a2.close(); a2.close();
+ok(true, 'audio close idempotent');
+
+// wire: familyPaid فاسد لا يخصم مرتين، وdestroy نهائي، وفشل بشكل API آمن
+const doc3 = fakeDoc();
+const g3 = { money: 500, familyNeed: 180, familyPaid: NaN, phase: 'pickup', fare: NaN, passenger: null };
+const ui3 = attachTouhaUi({ game: g3, doc: doc3 });
+ok(ui3.ok && g3.familyPaid === 0, 'NaN familyPaid normalized + written back');
+ui3.sync(0.2);
+ok(ui3.phone.job.text.includes('مفيش شغلانة'), 'no passenger clears stale job');
+const panel3 = doc3.body.children.find(e => e.id === 'touha-phone');
+doc3.body.children.find(e => e.id === 'touha-phone-btn').click();
+panel3.children[1].children.find(b => b.dataset.app === 'family').click();
+panel3.children[3].click();
+ok(g3.money === 320 && g3.familyPaid === 180, 'pay once from corrupt save');
+panel3.children[3].click();
+ok(g3.money === 320, 'second click: no double pay');
+ui3.destroy(); ui3.destroy();
+panel3.children[3].click();
+ok(g3.money === 320 && ui3.sync(0.2) === false, 'destroy is final: no pay/sync after');
+const dead = attachTouhaUi({ game: null, doc: doc3 });
+ok(dead.ok === false && dead.sync(0.2) === false && typeof dead.destroy === 'function', 'failure returns safe API shape');
+console.log(`touha ui tests round3: ${n}/${n} passed`);

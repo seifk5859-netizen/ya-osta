@@ -1,22 +1,31 @@
 // أصوات إجرائية بالكامل بـ WebAudio — صفر ملفات صوت، صفر نماذج خارجية.
 // يبدأ فقط بعد إيماءة مستخدم. سقف أصوات متزامنة حسب الجودة (Low: 12).
-export function createAudioEngine({ maxVoices = 12, volume = 0.8 } = {}) {
-  let ctx = null, master = null, active = 0, muted = false;
-  let level = Math.min(1, Math.max(0, volume));
+const clamp01 = v => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+export function createAudioEngine(opts = {}) {
+  const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
+  const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : 12)));
+  let ctx = null, master = null, active = 0, muted = false, unlocked = false;
+  let level = clamp01(volume);
 
-  function ensure() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
-    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AC) return false;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = muted ? 0 : level;
-    master.connect(ctx.destination);
-    return true;
+  function ensure() { // يُستدعى من unlock فقط (إيماءة مستخدم): لا جدولة أصوات قديمة قبل الفتح
+    try {
+      if (ctx && ctx.state !== 'closed') {
+        if (ctx.state === 'suspended') ctx.resume()?.catch?.(() => {});
+        unlocked = true; return true;
+      }
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : level;
+      master.connect(ctx.destination);
+      unlocked = true;
+      return true;
+    } catch { ctx = null; master = null; return false; }
   }
 
   function tone({ freq = 440, freqEnd = null, type = 'sine', dur = 0.2, gain = 0.2, delay = 0 }) {
-    if (muted || active >= maxVoices || !ensure()) return false;
+    if (muted || !unlocked || !ctx || ctx.state === 'closed' || active >= maxVoices) return false;
     const t0 = ctx.currentTime + delay;
     const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.type = type;
@@ -34,8 +43,13 @@ export function createAudioEngine({ maxVoices = 12, volume = 0.8 } = {}) {
   return {
     unlock: ensure,
     setMuted(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : level; },
-    setVolume(v) { level = Math.min(1, Math.max(0, v)); if (master && !muted) master.gain.value = level; },
+    setVolume(v) { level = clamp01(v); if (master && !muted) master.gain.value = level; },
     get activeVoices() { return active; },
+    get unlocked() { return unlocked; },
+    close() { unlocked = false; active = 0;
+      try { master?.disconnect?.(); } catch {}
+      try { ctx?.close?.()?.catch?.(() => {}); } catch {}
+      ctx = null; master = null; },
     get muted() { return muted; },
     horn() { // كلاكس مصري: نغمتان معًا
       const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12 });
@@ -56,7 +70,7 @@ export function createAudioEngine({ maxVoices = 12, volume = 0.8 } = {}) {
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.
     enginePulse(rpm01 = 0.2) {
-      const f = 55 + Math.min(1, Math.max(0, rpm01)) * 165;
+      const f = 55 + clamp01(rpm01) * 165;
       return tone({ freq: f, type: 'sawtooth', dur: 0.12, gain: 0.06 });
     },
   };
