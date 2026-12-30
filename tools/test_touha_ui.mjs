@@ -1285,3 +1285,12 @@ so35(p35, { id: 'J35', fare: 50, expiresIn: 30 }); ro35b(p35, true);
 const dup35 = so35(p35, { id: 'J35', fare: 50, expiresIn: 30 });
 ok(dup35.ok && dup35.active && p35.offer === null && p35.activeJob.id === 'J35', 'r35 re-offer of active job is duplicate, no ghost offer');
 console.log(`touha ui tests round35 final: ${n}/${n} passed`);
+// حفظ تبويبين بجسم متماثل لا يتكرر
+const store35 = new Map(); let writes35 = 0;
+const storage35 = { getItem: k => store35.get(k) ?? null, setItem: (k,v) => { writes35++; store35.set(k,v); }, removeItem: k => store35.delete(k) };
+const ui35c = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 1 }, doc: fakeDoc(), storage: storage35 });
+const ui35d = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 1 }, doc: fakeDoc(), storage: storage35 });
+ui35c.sync(0.2); ui35d.sync(0.2); ui35c.sync(0.2); ui35d.sync(0.2);
+ok(writes35 <= 1, 'r35 cross-tab identical save body written once');
+ui35c.destroy(); ui35d.destroy();
+console.log(`touha ui tests round35 cross-tab: ${n}/${n} passed`);
