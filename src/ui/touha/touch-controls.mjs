@@ -36,7 +36,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#000a;color:#fff;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:nowrap}
 #touha-steer-hint[hidden]{display:none}
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
-#touha-look-hint{position:fixed;z-index:7;top:calc(118px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:nowrap}
+#touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:nowrap}
 #touha-look-hint[hidden]{display:none}`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
@@ -274,7 +274,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (type === 'down' && kind === 'interact' && interactCtx === null) { buzz(15); return; } // مفيش سياق: اهتزاز بس بلا إطلاق
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
       if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
-      if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); }
+      if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); buzz(8); } // تأكيد لمسي: لون الزر بيتغير تحت الإبهام فمش باين
       reduceTouchEvent(state, { type, pointerId: e.pointerId ?? 0, control: kind });
       emit();
     };
@@ -349,8 +349,13 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // z-index 7 تحت الأزرار (8) والموبايل (8) والبانر (11): السحب من فراغ الشاشة بس.
   // أي زر مضيف على الشاشة لازم z-index>=8 وإلا منطقة النظر تبلع دوسه.
   let lookSens = touchSettings.lookSensitivity; if (settings) applySettings(settings); else applySettings({});
-  const lookState = createLookState(); let lookEl = null, hintEl = null, hintTimer = null, hintDone = false;
-  const hideHint = () => { if (hintEl) hintEl.hidden = true; if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; } };
+  const lookState = createLookState(); let lookEl = null, hintEl = null, hintTimer = null, hintShowTimer = null, hintDone = false;
+  const hideHint = () => { if (hintEl) hintEl.hidden = true; if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    if (hintShowTimer) { clearTimeout(hintShowTimer); hintShowTimer = null; } };
+  const scheduleHint = () => { if (!hintEl || hintDone || !enabled || hintShowTimer || (hintEl && !hintEl.hidden)) return;
+    hintShowTimer = setTimeout(() => { hintShowTimer = null; if (!enabled || hintDone || destroyed) return;
+      hintEl.hidden = false; hintTimer = setTimeout(() => { hideHint(); }, 6000); hintTimer?.unref?.(); }, 800); // تلميح نظر لا يظهر فوق قائمة معطّلة، ويتجدول عند التفعيل
+    hintShowTimer?.unref?.(); };
   const endLook = type => { const r = reduceLookEvent(lookState, { type }, lookSens); if (r) try { onLook?.(r); } catch {} };
   if (typeof onLook === 'function') {
     lookEl = doc.createElement('div'); lookEl.id = 'touha-look';
@@ -372,18 +377,18 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     doc.body.appendChild(lookEl);
     let seen = false; try { seen = !!globalThis.localStorage?.getItem('touha-look-hint-v1'); } catch {}
     if (!seen) { // إيماءة مخفية بلا تلميح = محدش هيكتشفها، زي التوجيه التناظري
-      hintEl = doc.createElement('div'); hintEl.id = 'touha-look-hint';
+      hintEl = doc.createElement('div'); hintEl.id = 'touha-look-hint'; hintEl.hidden = true;
       hintEl.textContent = 'اسحب على الشاشة عشان تبص حواليك 👀';
-      doc.body.appendChild(hintEl);
-      hintTimer = setTimeout(() => { hideHint(); }, 6000); // انتهاء المؤقت لا يحرق التلميح: اللاعب قد يكون في القائمة، فيظهر المرة الجاية
-      hintTimer?.unref?.();
+      doc.body.appendChild(hintEl); scheduleHint(); // يبدأ مخفيًا: تعطيل فوري للقائمة لا يسيبه ظاهرًا فوقها
     }
   }
   return { ok: true, state, input: () => deriveDriveInput(state),
     heroInput: yaw => deriveHeroInput(state, yaw),
     // idempotent: تعطيل داخل onInput لا يعيد الدخول ولا يفيض الستاك
     setEnabled(v) { if (destroyed || enabled === !!v) return enabled; enabled = !!v;
-      if (!enabled) { endLook('reset'); reduceTouchEvent(state, { type: 'reset' }); emit(); } return enabled; }, // موبايل مفتوح/بوز: لا نظر معلّق
+      if (!enabled) { hideHint(); endLook('reset'); reduceTouchEvent(state, { type: 'reset' }); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
+      else scheduleHint();
+      return enabled; },
     setLookSensitivity(v) { if (destroyed || !Number.isFinite(v)) return false; lookSens = Math.min(3, Math.max(0.3, v)); touchSettings.lookSensitivity = lookSens; return true; },
     setSettings(partial) { if (destroyed) return false; return applySettings(partial); },
     get settings() { return { ...touchSettings }; },
@@ -394,16 +399,18 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     get mode() { return mode; },
     setInteract(ctx) { if (destroyed) return false; // نداء كل فريم آمن مخنوق: لا كتابة DOM بلا تغيير
       if (ctx === null) { if (interactCtx === null) return false; interactCtx = null;
-        if (caps.interact) caps.interact.textContent = 'تفاعل'; if (icons.interact) icons.interact.textContent = '✋';
+        if (caps.interact) { caps.interact.textContent = 'تفاعل'; caps.interact.style.fontSize = '10px'; } if (icons.interact) icons.interact.textContent = '✋';
         btns.interact?.setAttribute?.('aria-label', 'تفاعل'); btns.interact?.setAttribute?.('aria-disabled', 'true');
         if (btns.interact) { const cls = `${btns.interact.dataset.small ? 'td-small' : ''}${state.edge.interact.size ? ' td-on' : ''} td-idle`.trim();
           btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; } return true; }
       if (!ctx || typeof ctx !== 'object' || typeof ctx.label !== 'string' || !ctx.label.trim()) return false; // ctx فاسد لا يموّت الزر
-      const label = [...ctx.label.trim()].slice(0, 12).join(''); // قص بنقاط كود: إيموجي لا يتقطع
+      const label = [...ctx.label.trim()].slice(0, 10).join(''); // قص بنقاط كود: إيموجي لا يتقطع، و10 تسع الزر الصغير
       const icon = typeof ctx.icon === 'string' && ctx.icon.trim() ? [...ctx.icon.trim()].slice(0, 2).join('') : '✋';
       if (interactCtx && interactCtx.label === label && interactCtx.icon === icon) return false;
       interactCtx = { label, icon };
-      if (caps.interact) caps.interact.textContent = label; if (icons.interact) icons.interact.textContent = icon;
+      if (caps.interact) { caps.interact.textContent = label;
+        const n = [...label].length; caps.interact.style.fontSize = n <= 6 ? '10px' : n <= 9 ? '9px' : '8px'; } // «اشحن الموبايل» لا تتقص بنقط على زر 48px
+      if (icons.interact) icons.interact.textContent = icon;
       btns.interact?.setAttribute?.('aria-label', label); btns.interact?.setAttribute?.('aria-disabled', 'false');
       if (btns.interact) { const cls = btns.interact.className.replace(/\btd-idle\b/g, '').trim();
         btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; } return true; },

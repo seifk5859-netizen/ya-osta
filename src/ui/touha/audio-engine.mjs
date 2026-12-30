@@ -9,7 +9,7 @@ export function createAudioEngine(opts = {}) {
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, fading = 0, hornPulse = 0; // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9, sfx: -9 }; // خنق ضد التكديس والقص
-  let level = clamp01(volume);
+  let level = (volume === true || volume === null || volume === undefined) ? 0.8 : clamp01(volume); // true/null فاسد لا يصمّت اللعبة
 
   function ensure() { // يُستدعى من unlock فقط (إيماءة مستخدم): لا جدولة أصوات قديمة قبل الفتح
     try {

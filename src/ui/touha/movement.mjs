@@ -171,20 +171,21 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
       if (!best || score < best.score) best = { ex: e.ex, ez: e.ez, d: e.d, score };
     }
     if (!best) { // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف الجيران ومنتصفاتها تحدد مركز الفتحة بالضبط
-      const edgeXs = boxes.flatMap(b => [b.minX - HERO_RADIUS, b.maxX + HERO_RADIUS, b.minX, b.maxX]);
-      const edgeZs = boxes.flatMap(b => [b.minZ - HERO_RADIUS, b.maxZ + HERO_RADIUS, b.minZ, b.maxZ]);
+      const nearDoor = boxes.filter(b => b.maxX > state.x - 1.5 && b.minX < state.x + 1.5 && b.maxZ > state.z - 1.5 && b.minZ < state.z + 1.5); // حواف الجيران بس: عنقود 800 صندوق كان 28ms/خطوة
+      const edgeXs = nearDoor.flatMap(b => [b.minX - HERO_RADIUS, b.maxX + HERO_RADIUS, b.minX, b.maxX]);
+      const edgeZs = nearDoor.flatMap(b => [b.minZ - HERO_RADIUS, b.maxZ + HERO_RADIUS, b.minZ, b.maxZ]);
       const axisPts = (lo, hi, edges, center) => { const vals = new Set([lo, hi, center >= lo && center <= hi ? center : (lo + hi) / 2]);
         const stepS = Math.max(0.1, (hi - lo) / 80);
         for (let v = lo; v <= hi; v += stepS) vals.add(v);
         const inside = edges.filter(v => v >= lo && v <= hi).sort((a,b) => a - b);
         for (const v of inside) vals.add(v);
         for (let i = 0; i + 1 < inside.length; i++) vals.add((inside[i] + inside[i + 1]) / 2); // مركز فجوة الباب بين حافتين
-        return [...vals]; };
+        return [...vals].sort((a, b) => Math.abs(a - center) - Math.abs(b - center)).slice(0, 90); }; // سقف مرشحين: بحث باب لا يجمد فريم موبايل ضعيف
       for (const bx of overlap) {
         const pts = [];
         for (const x of axisPts(bx.minX, bx.maxX, edgeXs, state.x)) pts.push([x, bx.minZ - HERO_RADIUS], [x, bx.maxZ + HERO_RADIUS]);
         for (const z of axisPts(bx.minZ, bx.maxZ, edgeZs, state.z)) pts.push([bx.minX - HERO_RADIUS, z], [bx.maxX + HERO_RADIUS, z]);
-        for (const [ex, ez] of pts) { if (exitDepth(ex, ez) > 1e-4) continue;
+        for (const [ex, ez] of pts) { if (totalDepth(ex, ez, nearDoor) > 1e-4) continue; // جيران الباب بس: فحص 800 صندوق لكل مرشح كان عنق الزجاجة
           const d = Math.hypot(ex - state.x, ez - state.z);
           const align = d > 0 && len > 0.12 ? ((ex - state.x) * ix / len + (ez - state.z) * iz / len) : 0;
           const score = d - Math.min(Math.max(0, align), 2) * 0.5; // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية

@@ -526,3 +526,22 @@ reduceTouchEvent(s39b, { type: 'down', pointerId: 1, control: 'right' });
 reduceTouchEvent(s39b, { type: 'steerDrag', pointerId: 1, dx: -32 });
 ok(deriveDriveInput(s39b).steer === 0.5, 'r39 default steer sensitivity unchanged');
 console.log(`touha touch tests round39: ${n}/${n} passed`);
+
+// جولة 40 — تلميح نظر يحترم التعطيل + كابشن تفاعل لا يتقص
+ok(TOUCH_CONTROLS_CSS.includes('#touha-look-hint{position:fixed;z-index:7;top:calc(176px'), 'r40 look hint below banner/nav pill');
+{
+  const doc40 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const tc40 = mountTouchControls({ doc: doc40, onInput: () => {}, onLook: () => {} });
+  const hint40 = doc40.body.children.find(e => e.id === 'touha-look-hint');
+  ok(!hint40 || hint40.hidden === true, 'r40 look hint starts hidden, not over menu');
+  tc40.setEnabled(false);
+  ok(!hint40 || hint40.hidden === true, 'r40 look hint stays hidden while disabled');
+  tc40.setInteract({ label: 'اشحن الموبايل' });
+  const root40 = doc40.body.children.find(e => e.id === 'touha-drive');
+  const interact40 = root40.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'interact');
+  const cap40 = interact40.children.find(c => c.style?.fontSize);
+  ok(!!cap40 && cap40.style.fontSize === '8px', 'r40 long interact caption shrinks instead of ellipsis');
+  tc40.destroy();
+}
+console.log(`touha touch tests round40: ${n}/${n} passed`);

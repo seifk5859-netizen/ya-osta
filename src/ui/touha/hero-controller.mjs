@@ -21,7 +21,7 @@ export function createHeroController(opts = {}) {
   let hero = (opts?.hero && typeof opts.hero === 'object') ? opts.hero : createHeroState();
   try { hero.grip = hero.grip; } catch { hero = createHeroState(); } // بطل مجمّد/للقراءة: حالة جديدة لا رمي
   const animator = createGripAnimator('none');
-  let mode = touch?.mode === 'foot' ? 'foot' : 'drive'; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف
+  let mode = touch?.mode === 'foot' ? 'foot' : 'drive'; const origTouchMode = mode; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف، والتدمير يرجع له
   let carry = 'none';
   let phoneOpen = false;
   let hostEnabled = touch && typeof touch.enabled === 'boolean' ? touch.enabled : true; // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
@@ -124,7 +124,7 @@ export function createHeroController(opts = {}) {
       hero.vx = 0; hero.vz = 0; hero.moving = false; // لا سرعة شبحية في حالة البطل بعد التدمير
       setGrip(hero, mode === 'drive' ? 'steering' : carry);
       animator.setGrip(hero.grip, 0); // وضعية نهائية لا أصابع مجمدة في نص انتقال
-      if (touch) { safe(() => touch.setMode?.('drive')); safe(() => touch.setEnabled?.(hostEnabled)); } // وضع قيادة يرجع: لا زر جري وفرامل يد مخفية بعد التدمير
+      if (touch) { safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
     },
   };
 }

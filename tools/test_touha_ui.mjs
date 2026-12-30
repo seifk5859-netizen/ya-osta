@@ -1518,7 +1518,7 @@ console.log(`touha ui tests round38 final: ${n}/${n} passed`);
      'r39 settings apply to touch controls');
   ok(seen39[0][1].quality === 'medium' && seen39.at(-1)[1].quality === 'low', 'r39 quality notified at mount and on change');
   slice39.setSettings({ buttonScale: 0.5, quality: 'ultra' });
-  ok(slice39.settings.buttonScale === 1 && slice39.settings.quality === 'medium', 'r39 corrupt settings sanitized');
+  ok(slice39.settings.buttonScale === 1 && slice39.settings.quality === 'low', 'r40 corrupt quality keeps player previous, not default');
   slice39.setSettings({ buttonScale: 1.15, quality: 'high' });
   slice39.destroy();
   const doc39b = fakeDoc();
@@ -1571,3 +1571,84 @@ console.log(`touha ui tests round39: ${n}/${n} passed`);
   slice39d.destroy(); hostTouch39.destroy();
 }
 console.log(`touha ui tests round39 final: ${n}/${n} passed`);
+
+// جولة 40 — frame يشتق الصوت والملاحة، تحذير موبايل مزدوج، كيبورد عروض
+import { navFromWorld } from '../src/ui/touha/mount.mjs';
+ok(Math.abs(navFromWorld({ fromX: 0, fromZ: 0, heading: 0, toX: 10, toZ: 0 }).bearingDeg - 90) < 1e-9, 'r40 nav heading0 target +X is right +90');
+ok(Math.abs(navFromWorld({ fromX: 0, fromZ: 0, heading: 0, toX: 0, toZ: -10 }).bearingDeg) < 1e-9, 'r40 nav target -Z ahead 0');
+ok(Math.abs(navFromWorld({ fromX: 0, fromZ: 0, heading: Math.PI / 2, toX: -10, toZ: 0 }).bearingDeg) < 1e-9, 'r40 nav heading pi/2 target -X ahead');
+ok(navFromWorld({ fromX: NaN, fromZ: 0, heading: 0, toX: 1, toZ: 1 }) === null, 'r40 nav corrupt coords null');
+{
+  const doc40 = fakeDoc();
+  doc40.body.appendChild = k => { doc40.body.children.push(k); return k; };
+  doc40.getElementById = id => doc40.body.children.find(e => e.id === id) ?? null;
+  const legacy40 = doc40.createElement('button'); legacy40.id = 'phoneBtn'; doc40.body.appendChild(legacy40);
+  const slice40 = mountTouhaSlice({ doc: doc40, storage: false, phoneKey: 'KeyP',
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 } });
+  ok(slice40.legacyWarning === 'legacy_phone_visible_pass_hideLegacy_or_hostSlot', 'r40 legacy phone duplicate warns explicitly');
+  ok(slice40.phoneOpen === false && slice40.paused === false && slice40.input.gas === false, 'r40 polling getters');
+  slice40.frame({ navTarget: { label: 'البيت', x: 10, z: 0 }, player: { x: 0, z: 0, heading: 0 } });
+  ok(Math.abs(slice40.touha.phone.nav.bearingDeg - 90) < 1e-9 && slice40.touha.phone.nav.distM === 10, 'r40 frame navTarget computes bearing');
+  // كلاكس لمس ممسوك + frame بسرعة بس: الصوت يشتق hornHeld/rpm
+  const hornBtn40 = doc40.body.children.find(e => e.id === 'touha-drive')
+    .children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'horn');
+  hornBtn40.listeners.pointerdown[0]({ pointerId: 7, button: 0, preventDefault() {} });
+  ok(slice40.input.hornHeld === true, 'r40 touch horn held');
+  let audioSeen40 = null; const origSync40 = slice40.touha.syncAudio;
+  slice40.touha.syncAudio = a => { audioSeen40 = a; return origSync40(a); };
+  slice40.frame({ speedMs: 17 });
+  ok(audioSeen40 && audioSeen40.hornHeld === true && Math.abs(audioSeen40.rpm - 0.5) < 1e-9 && audioSeen40.engineOn === true,
+     'r40 frame speedMs derives rpm and hornHeld from touch');
+  slice40.frame({ speedMs: 0, hornHeld: false, engineOn: false });
+  ok(audioSeen40.hornHeld === false && audioSeen40.engineOn === false, 'r40 explicit audio values win');
+  hornBtn40.listeners.pointerup[0]({ pointerId: 7, button: 0 });
+  // كيبورد: P يفتح الموبايل، Y يقبل عرضًا
+  for (const fn of doc40.listeners.keydown ?? []) fn({ code: 'KeyP', key: 'p', repeat: false, preventDefault() {} });
+  ok(slice40.phoneOpen === true, 'r40 phoneKey opens phone');
+  for (const fn of doc40.listeners.keydown ?? []) fn({ code: 'KeyP', key: 'p', repeat: false, preventDefault() {} });
+  ok(slice40.phoneOpen === false, 'r40 phoneKey closes phone');
+  slice40.offer({ id: 'r40y', kind: 'taxi', text: 'مشوار', fare: 50, expiresIn: 30 });
+  for (const fn of doc40.listeners.keydown ?? []) fn({ code: 'KeyY', key: 'y', repeat: false, preventDefault() {} });
+  ok(slice40.touha.phone.activeJob?.id === 'r40y', 'r40 KeyY accepts offer');
+  slice40.destroy();
+}
+console.log(`touha ui tests round40: ${n}/${n} passed`);
+
+// جولة 40ب — قفل عيوب مراجعة منطق: تبويب قديم، id معاد، بوز، قيم نصية
+{
+  const store40b = new Map();
+  const storage40b = { getItem: k => store40b.get(k) ?? null, setItem: (k, v) => store40b.set(k, v), removeItem: k => store40b.delete(k) };
+  const mkDoc40b = () => { const d = fakeDoc(); d.body.appendChild = k => { d.body.children.push(k); return k; };
+    d.getElementById = id => d.body.children.find(e => e.id === id) ?? null; return d; };
+  const tab1 = mountTouhaSlice({ doc: mkDoc40b(), storage: storage40b, game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.5 } });
+  const tab2 = mountTouhaSlice({ doc: mkDoc40b(), storage: storage40b, game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.5 } });
+  tab2.chargeTo(1);
+  ok(JSON.parse(store40b.get('touha-phone-v1')).battery === 1, 'r40b tab2 full charge stored');
+  tab1.setSettings({ quality: 'low' });
+  const stored40b = JSON.parse(store40b.get('touha-phone-v1'));
+  ok(stored40b.battery === 1 && stored40b.settings.quality === 'low', 'r40b old tab settings do not overwrite newer charge');
+  tab1.destroy();
+  ok(JSON.parse(store40b.get('touha-phone-v1')).battery === 1, 'r40b old tab destroy does not revive old battery');
+  tab2.destroy();
+}
+{
+  const events40c = [];
+  const doc40c = fakeDoc(); doc40c.body.appendChild = k => { doc40c.body.children.push(k); return k; };
+  doc40c.getElementById = id => doc40c.body.children.find(e => e.id === id) ?? null;
+  const slice40c = mountTouhaSlice({ doc: doc40c, storage: false,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 }, onOffer: r => events40c.push(r) });
+  slice40c.offer({ id: 'job1', kind: 'taxi', text: 'مشوار', fare: 50, expiresIn: 30 });
+  for (const fn of doc40c.listeners.keydown ?? []) fn({ code: 'KeyY', key: 'y', repeat: false, preventDefault() {} });
+  slice40c.cancelJob();
+  slice40c.offer({ id: 'job1', kind: 'taxi', text: 'مشوار تاني', fare: 60, expiresIn: 30 });
+  for (const fn of doc40c.listeners.keydown ?? []) fn({ code: 'KeyY', key: 'y', repeat: false, preventDefault() {} });
+  ok(events40c.filter(r => r.accepted).length === 2, 'r40b reused offer id after cancel reaches host twice');
+  slice40c.frame({ paused: true });
+  const banner40c = doc40c.body.children.find(e => e.id === 'touha-offer');
+  ok(banner40c.hidden === true, 'r40b offer banner hidden while paused');
+  slice40c.destroy();
+  const fb40c = mountTouhaSlice({ doc: fakeDoc() });
+  ok(fb40c.setMode('bogus').ok === false, 'r40b fallback rejects unknown mode');
+  fb40c.destroy();
+}
+console.log(`touha ui tests round40 final: ${n}/${n} passed`);
