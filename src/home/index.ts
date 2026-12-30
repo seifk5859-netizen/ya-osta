@@ -3,3 +3,5 @@
 export * from "./economy.ts";
 export * from "./elevator.ts";
 export * from "./interactions.ts";
+
+export * from "./family.ts";
