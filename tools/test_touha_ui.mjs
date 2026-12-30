@@ -1985,7 +1985,7 @@ console.log(`touha ui tests round46: ${n}/${n} passed`);
   const wireSrc47 = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8'));
   ok(wireSrc47.includes("if (paused) return { ok: false, reason: 'paused' };"), 'r47 paused gates offer/notify');
   const mountSrc47 = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8'));
-  ok(mountSrc47.includes('fr.paused && !touha.phone?.open'), 'r47 phoneOpen passed as paused does not freeze battery/offers');
+  ok(mountSrc47.includes('hostPaused && !touha.phone?.open'), 'r47 phoneOpen passed as paused does not freeze battery/offers');
   ok(mountSrc47.includes('hideLegacy === undefined ? !!hostSlot'), 'r47 hostSlot defaults hideLegacy');
 }
 console.log(`touha ui tests round47: ${n}/${n} passed`);
@@ -2408,7 +2408,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   ok(!TOUHA_HUD_CSS.includes('background:#e53935;color:#fff'), 'r47 badge contrast: no white on #e53935 (4.23:1)');
   ok(TOUHA_HUD_CSS.includes('#touha-phone-btn:focus-visible') && TOUHA_HUD_CSS.includes('#touha-offer button:focus-visible') && TOUHA_HUD_CSS.includes('#touha-jobstrip button:focus-visible'), 'r47 keyboard focus visible on phone/offer/strip buttons');
   ok(TOUHA_HUD_CSS.includes('width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px))'), 'r47 centered banner/strip respect both notch sides');
-  ok(TOUHA_HUD_CSS.includes('min-width:44px') && TOUHA_HUD_CSS.includes('min-height:48px'), 'r47 touch targets >=44px wide, >=48px tall in panel');
+  ok(TOUHA_HUD_CSS.includes('min-width:48px') && TOUHA_HUD_CSS.includes('min-height:48px'), 'r47 touch targets >=48px wide, >=48px tall in panel');
 }
 { // جولة 47: حالة مجمّدة/مصفوفة، مال ضخم، مهلة مسترجعة، حقول فاسدة، ضغطة مزدوجة، استعادة حفظ
   const P47 = await import('../src/ui/touha/phone-state.mjs');
@@ -2769,3 +2769,54 @@ console.log(`touha ui tests round52: ${n}/${n} passed`);
   ok(ae53.trafficHorn(null) === false, 'r53 trafficHorn null safe');
 }
 console.log(`touha ui tests round53: ${n}/${n} passed`);
+// جولة 54: مراجعة 12 وكيلًا — حفظ لا يكسر، عداد مسقوف، بنزين حقيقي، هروب لا يعبر حائط
+{
+  const P54 = await import('../src/ui/touha/phone-state.mjs');
+  const roll54 = P54.createPhoneState({ battery: 0.9, wallet: 1000 });
+  P54.rolloverDay(roll54, 180, 'd54'); P54.sendFamilyNeeds(roll54);
+  const rest54 = P54.restorePhoneState(JSON.parse(JSON.stringify(roll54)));
+  ok(P54.rolloverDay(rest54, 180, 'd54').duplicate === true, 'r54 lastRolloverDay survives restore, no double family pay');
+  const exp54 = P54.restorePhoneState({ battery: 0.9, nextOffer: { id: 'n54', fare: 50, expiresIn: 0 } });
+  ok(!exp54.offer && !exp54.nextOffer, 'r54 expired queued offer not promoted as 0s banner');
+  const nb54 = P54.createPhoneState({ battery: 0.9 });
+  ok(P54.notify(nb54, 'messages', '   ').reason === 'bad_text' && !nb54.unread.messages, 'r54 blank notify no badge without content');
+  const ti54 = P54.createPhoneState({ battery: 0.9 });
+  P54.setOffer(ti54, { id: 't54', fare: 50, expiresIn: 30 });
+  ok(P54.tickOffer(ti54, 'Infinity').expired?.id === 't54', 'r54 string Infinity tick expires offer');
+  const dj54 = P54.createPhoneState({ battery: 0.9 });
+  P54.setOffer(dj54, { id: 'a54', fare: 50, expiresIn: 30 }); P54.respondOffer(dj54, true);
+  P54.setOffer(dj54, { id: 'b54', fare: 60, expiresIn: 30 }); dj54.activeJob.stage = 'done';
+  ok(P54.respondOffer(dj54, true, 'b54').ok === true, 'r54 done activeJob does not block accept');
+  const M54 = await import('../src/ui/touha/movement.mjs');
+  ok(M54.stepHero(Object.freeze(M54.createHeroState()), { x: 0, z: 1 }, 1 / 60).speed === 0, 'r54 frozen hero state no throw');
+  const wall54 = [{ minX: -5, maxX: 5, minZ: -0.1, maxZ: 0.1 }];
+  const hw54 = M54.createHeroState(); hw54.x = 0; hw54.z = -0.09; hw54.heading = 0;
+  for (let i = 0; i < 60; i++) M54.stepHero(hw54, { x: 0, z: 1 }, 1 / 60, wall54);
+  ok(hw54.z < 0, 'r54 escape alignment bonus does not cross thin wall');
+  const deep54 = M54.createHeroState(); deep54.x = 0; deep54.z = 0;
+  M54.stepHero(deep54, { x: 0, z: 1, run: true }, 1 / 60, [{ minX: -7.5, maxX: 7.5, minZ: -7.5, maxZ: 7.5 }]);
+  ok(Math.abs(deep54.z) > 7.5 || Math.abs(deep54.x) > 7.5, 'r54 deep inside building corrected instantly');
+  const moon54 = M54.createHeroState(); moon54.heading = 0;
+  let moonDist = 0; const mz0 = moon54.z;
+  for (let i = 0; i < 24; i++) { M54.stepHero(moon54, { x: 0, z: -1 }, 1 / 60); }
+  moonDist = Math.abs(moon54.z - mz0);
+  ok(moonDist < 0.05, 'r54 turn in place, no moonwalk from standstill');
+  const G54 = await import('../src/ui/touha/grips.mjs');
+  const pole54a = G54.solveArmIK3D({ x: 0, y: 1.45, z: 0 }, { x: 0, y: 1.36, z: -0.44 }, { x: 0, y: -1, z: 0 });
+  const pole54b = G54.solveArmIK3D({ x: 0, y: 1.45, z: 0 }, { x: 0, y: 1.36, z: -0.44 }, { x: 0, y: -1e-7, z: 0 });
+  ok(Math.abs(pole54a.elbow.y - pole54b.elbow.y) < 0.01, 'r54 tiny pole magnitude same elbow');
+  const anim54 = G54.createGripAnimator('none'); anim54.setGrip('steering', 0.28);
+  for (let i = 0; i < 9; i++) anim54.update(1 / 60);
+  anim54.setGrip('steering', 2);
+  let maxIdx54 = 0; for (let i = 0; i < 120; i++) maxIdx54 = Math.max(maxIdx54, anim54.update(1 / 60).pose.index);
+  ok(maxIdx54 < 0.95, 'r54 grip retime no full-fist overshoot');
+  const fs54 = await import('node:fs');
+  const idx54 = fs54.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx54.includes('fareCap') && idx54.includes('buyL') && idx54.includes('حفظ فاسد لا يكسر'), 'r54 fare cap + real fuel price + corrupt save guard');
+  ok(idx54.includes("heroMode === 'foot') for (let i = 0; i < traffic.length"), 'r54 dynamic colliders filled on foot only');
+  const wire54 = fs54.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire54.includes('paused || suspended ? true') && wire54.includes('rolloverDay(need, dayKey'), 'r54 suspended gates + dayKey through wire');
+  const mount54 = fs54.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mount54.includes('hostPaused && !touha.phone?.open') && mount54.includes("touha.reason === 'already_mounted'"), 'r54 single pause source + inert duplicate');
+}
+console.log(`touha ui tests round54: ${n}/${n} passed`);

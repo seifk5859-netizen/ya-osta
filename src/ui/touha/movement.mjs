@@ -154,7 +154,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   return { ...scratchResult, hit, stepped: steps > 0, steps };
 }
 function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
-  if (!state || typeof state !== 'object') {
+  if (!state || typeof state !== 'object' || !Object.isExtensible(state)) { // مجمّدة: نتيجة صفرية صريحة لا TypeError
     out.speed = 0; out.moving = false; out.stamina = 0; out.hit = false; out.stepped = false; out.steps = 0;
     out.grip = 'none'; out.lean = 0; out.turnLean = 0; out.turnRate = 0; out.gaitPhase = 0; out.cadence = 0; out.stepInterval = 0;
     return out; }
@@ -209,7 +209,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
   const curSpeed = Math.hypot(state.vx, state.vz);
   if (target > 0 && curSpeed < 0.92 * target) {
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
-    if (align < 0) { const f = 0.3 + 0.35 * (align + 1); aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65
+    if (align < -0.5 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
+    else if (align < 0) { const f = 0.3 + 0.35 * (align + 1); aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65
   }
   // انعكاس على قوس: إدخال عكس السرعة يضيف تسارعًا جانبيًا يدوّر متجه السرعة
   // مع الجسم (لفة زرع قدم) بدل فرملة مستقيمة ثم انطلاق والظهر للاتجاه —
@@ -271,7 +272,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
     const sideNear = exits.some(e => Math.abs(e.velAlign) < 0.5 && e.d < 1.3);
     for (const e of exits) {
       const align = e.d>0 && len>0.12 ? ((e.ex-state.x)*ix/len + (e.ez-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
-      const score = e.d - Math.min(Math.max(0, align), 2) * 0.5 + (sideNear ? Math.max(0, e.velAlign) * 4 : 0);
+      const score = e.d - Math.min(Math.max(0, align), 0.15) + (sideNear ? Math.max(0, e.velAlign) * 4 : 0);
       if (!best || score < best.score) best = { ex: e.ex, ez: e.ez, d: e.d, score };
     }
     if (!best) { // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف الجيران ومنتصفاتها تحدد مركز الفتحة بالضبط
@@ -292,7 +293,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
         for (const [ex, ez] of pts) { if (totalDepth(nearDoor, ex, ez, 1e-4) > 1e-4 || exitDepth(colliders, boxes, ex, ez) > 1e-4) continue; // جيران الباب + فحص مخرج بمكانه: لا تذبذب محبوس ولا فحص 800 صندوق
           const d = Math.hypot(ex - state.x, ez - state.z);
           const align = d > 0 && len > 0.12 ? ((ex - state.x) * ix / len + (ez - state.z) * iz / len) : 0;
-          const score = d - Math.min(Math.max(0, align), 2) * 0.5; // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية
+          const score = d - Math.min(Math.max(0, align), 0.15); // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية
           if (!best || score < best.score) best = { ex, ez, d, score }; }
       } }
     if (!best) { // مخارج المحاور مقفولة بصناديق جارة: جرّب أركان الصندوق قطريًا قبل التجميد
@@ -306,9 +307,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out) { // �
       // عربية ماشية بعيد عنه أو جنبه كانت تقذفه بسرعتها 12م/ث وينزلق بعد الخروج بلا إدخال
       const dynSpeed = Math.min(12, Math.max(0, ...dyn.filter(b => (state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0).map(b => Math.hypot(b.vx, b.vz))));
       const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS))); // مسافة الخروج الجانبي أكبر من نصف القطر: هروب بسرعة العربية بس يخلي مقدمتها تعدي المركز (اختراق 0.58م مثبت)؛ التناسب مع المسافة يقفله
-      const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
+      const move = (!dyn.length && best.d > 1.5) ? best.d : Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; // عمق سباون فاسد: تصحيح فوري لا مشي 5.6ث جوه مبنى
       state.x += ux * move; state.z += uz * move;
-      const ev = Math.min(step > 0 ? move / step : 0, SPEEDS.run); state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
+      const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? SPEEDS.run : SPEEDS.walk); state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;
   } else {

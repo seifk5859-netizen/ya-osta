@@ -4,7 +4,7 @@ export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delive
 const num = v => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); // حفظ نصي يُحلَّل لا ينهار
 const money = v => Number.isFinite(num(v)) ? Math.min(1e9, Math.max(0, num(v))) : 0; // سقف مليار: محفظة/مبعوت 1e308 كان مجموعهما Infinity يتحول null في JSON فيضيع عند إعادة تحميل
 const clip = (t,n) => [...t.slice(0, n * 2)].slice(0,n).join(''); // قص بنقاط كود بلا نشر النص الضخم كله: 5MB كانت ~800ms، وأول n نقطة كود داخل أول 2n وحدة دائمًا
-const secs = v => v === Infinity ? 1e6 : Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0; // ثواني نصية من حفظ تُحلَّل
+const secs = v => v === Infinity || (typeof v === 'string' && +v === Infinity) ? 1e6 : Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0; // 'Infinity'/'1e999' نصية = الرقمية: عرض لا يعيش للأبد وشحن لا يموت
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v); // مصفوفة كحاوية: خصائصها تضيع في JSON.stringify فتضيع الحالة عند الحفظ
 const isState = s => plain(s);
 function box(state, k, def) { if (!plain(state[k])) state[k] = def; else if (!Object.isExtensible(state[k])) state[k] = { ...state[k] }; return state[k]; } // حاوية مجمّدة تُستنسخ قبل الكتابة فلا ترمي بعد خصم مال
@@ -59,7 +59,7 @@ export function notify(state, channel, text = null) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
   sanitize(state); box(state, 'history', {});
   state.unread[channel] = Number.isFinite(num(state.unread[channel])) ? Math.min(999, Math.max(0, Math.floor(num(state.unread[channel])))) : 0; // شارة نصية '7' تُحلَّل، و1e308 تُقص 999 لا شارة لا نهائية
-  if (text !== null && text !== undefined && typeof text !== 'string') return { ok: false, reason: 'bad_text' };
+  if (text !== null && text !== undefined && (typeof text !== 'string' || !text.trim())) return { ok: false, reason: 'bad_text' }; // نص فارغ: شارة بلا محتوى يُقرأ
   if (typeof text === 'string' && text.trim()) { state.inbox[channel] = clip(text, 140);
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
     state.history[channel] = [...state.history[channel].slice(-50).filter(x => typeof x === 'string'), clip(text, 140)].slice(-5); } // سجل فاسد مليون عنصر: آخر 50 بس تُفحص لا الكل كل إشعار
@@ -177,6 +177,7 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   if ((Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
   if (!Object.isExtensible(state.nextOffer)) state.nextOffer = { ...state.nextOffer }; // منتظر مجمّد يُستنسخ قبل تطبيع مهلته
   state.nextOffer.expiresIn = Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer لحظة الترقية لا تعيش للأبد
+  if (state.nextOffer.expiresIn <= 0) { state.nextOffer = null; return null; } // منتظر منتهي المهلة لا يترقّى بانر «٠ ثانية» عالق
   state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
   return state.offer;
 }
@@ -248,6 +249,7 @@ export function respondOffer(state, accept, expectedId = null) {
   state.offer.fare = Math.round(fareNum);
   if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
+  if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس القبول هنا كما في setOffer
   if (accept && plain(state.activeJob)) return { ok: false, reason: 'job_active', offer: state.offer, activeJob: state.activeJob, message: 'عندك طلب شغال — خلّصه الأول أو ارفض العرض ده' }; // قبول تاني كان بيطمس الطلب الشغال بصمت ويضيّع أجرته؛ العرض يفضل لحد مهلته أو الرفض
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
   if (accept) state.activeJob = { id: offer.id, kind: offer.kind, text: offer.text, fare: offer.fare, stage: 'pickup', since: Date.now(),
@@ -309,6 +311,7 @@ export function restorePhoneState(saved) {
   const s = createPhoneState(plain(saved) ? saved : {});
   if (!plain(saved)) return s;
   s.familySentToday = Math.floor(money(saved.familySentToday));
+  if (typeof saved.lastRolloverDay === 'string' || Number.isFinite(saved.lastRolloverDay)) s.lastRolloverDay = saved.lastRolloverDay; // مفتاح اليوم يعيش الحفظ: دفع البيت لا يتكرر بعد reload
   s.app = PHONE_APPS.includes(saved.app) ? saved.app : 'job';
   s.open = false; s.dead = s.battery <= 0.05;
   if (plain(saved.unread)) for (const ch of ['messages', 'delivery', 'family'])
@@ -335,6 +338,7 @@ export function restorePhoneState(saved) {
   if (same(s.nextOffer, s.offer) || same(s.nextOffer, s.activeJob)) s.nextOffer = null;
   if (s.offer && s.offer.expiresIn <= 0) s.offer = null; // منتهي مسترجع لا بانر 0 ثانية
   if (s.nextOffer && s.nextOffer.queuedAge > 90) s.nextOffer = null; // منتظر ميت لا يحجز
+  if (s.nextOffer && s.nextOffer.expiresIn <= 0) s.nextOffer = null; // منتظر منتهي لا بانر ٠ ثانية
   if (!s.offer && s.nextOffer) promoteNextOffer(s); // منتظر صالح يترقّى فورًا لا عالق بلا بانر
   return s;
 }

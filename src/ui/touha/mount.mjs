@@ -65,7 +65,7 @@ export function mountTouhaSlice(opts = {}) {
     for (const sig of [...seenOfferEvents]) { try { const [k, id] = JSON.parse(sig);
       if (k === off.kind && String(id) === String(off.id)) seenOfferEvents.delete(sig); } catch {} } };
 
-  let destroyed = false, paused = false, lastRejectSig = '';
+  let destroyed = false, paused = false, hostPaused = false, lastRejectSig = ''; let applyPausedRef = null; // مصدر حقيقة واحد للبوز: نية المضيف × موبايل مقفول
   const adoptedTouch = !!(hostTouch && hostTouch.ok);
   const touch = adoptedTouch ? hostTouch
     : safe(() => mountTouchControls({ doc, onInput, onLook, steerBar, lookSensitivity,
@@ -106,11 +106,11 @@ export function mountTouhaSlice(opts = {}) {
   // fallback لمس فقط بنفس شكل النجاح كاملًا: مضيف بلا فحص ok لا يقع ولا يرمي.
   const adoptedOrig = adoptedTouch ? { mode: touch.mode, enabled: touch.enabled } : null; // fallback يرجّع لمس المضيف لوضعه، لا يسيبه معطّلًا/على رجليه
   let fallbackTouched = false; // نسخة مكررة ما استعملتش اللمس: تدميرها لا يسترجع وضعًا قديمًا فوق بوز/موبايل النسخة الأصلية
-  const fallback = reason => ({
+  const fallback = (reason, inert = false) => ({ // inert: نسخة مكررة لا تحرّك لمس النسخة الحية ولا تفك بوزها
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning,
     get phoneOpen() { return false; }, get paused() { return paused; },
     get input() { return touchOk ? touch.input() : null; },
-    frame(f = {}) { if (destroyed) return false;
+    frame(f = {}) { if (destroyed || inert) return false;
       const fr = (f && typeof f === 'object') ? f : {};
       if (typeof fr.paused === 'boolean') { paused = fr.paused; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} }
       if (fr.mode !== undefined && touchOk) { fallbackTouched = true; try { touch.setMode(fr.mode); } catch {} }
@@ -118,16 +118,16 @@ export function mountTouhaSlice(opts = {}) {
       return touchOk; },
     offer: () => ({ ok: false, reason }), notify: () => ({ ok: false, reason }),
     get settings() { return touchOk ? touch.settings : null; },
-    setSettings: p2 => destroyed ? false : touchOk ? touch.setSettings(p2) : false,
-    setMode: m => { if (destroyed) return { ok: false, reason: 'destroyed' }; if (!touchOk) return { ok: false, reason: 'no_touch' };
+    setSettings: p2 => destroyed || inert ? false : touchOk ? touch.setSettings(p2) : false,
+    setMode: m => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; if (!touchOk) return { ok: false, reason: 'no_touch' };
       if (m !== 'foot' && m !== 'drive') return { ok: false, reason: 'unknown_mode' }; fallbackTouched = true;
       return { ok: true, mode: touch.setMode(m) }; }, // fallback يرفض وضعًا فاسدًا زي hero-controller، وبعد destroy لا يحرّك لمس المضيف
     setCarry: () => ({ ok: false, reason }), gearShift: () => ({ ok: false, reason }),
     refreshHost: () => false, ledger: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setStamina: () => false,
     charge: () => 0, chargeTo: () => 0, cancelJob: () => ({ ok: false, reason }),
-    setJobStage: () => ({ ok: false, reason }), reset: () => { if (destroyed) return { ok: false, reason: 'destroyed' }; paused = false; safe(() => touch?.clearLatches?.()); safe(() => touch?.setEnabled?.(true)); return { ok: false, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
+    setJobStage: () => ({ ok: false, reason }), reset: () => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; paused = false; safe(() => touch?.clearLatches?.()); safe(() => touch?.setEnabled?.(true)); return { ok: false, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
     rolloverDay: () => ({ ok: false, reason }),
-    setPaused(v) { if (destroyed) return false; paused = !!v; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} return paused; },
+    setPaused(v) { if (inert) return paused; if (destroyed) return false; paused = !!v; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} return paused; },
     destroy() { if (destroyed) return; destroyed = true; safe(() => unsubTouch?.());
       if (adoptedOrig && fallbackTouched) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
   });
@@ -144,13 +144,14 @@ export function mountTouhaSlice(opts = {}) {
     onSettings: (partial, all) => { safe(() => touch?.setSettings?.(all)); safe(() => onSettings?.(partial, all)); },
     onAction: a => safe(() => onAction?.(a, 'phone')),
     onOffer: emitOffer,
-    onToggle: open => { safe(() => heroCtl.phoneToggled(open)); safe(() => onToggle?.(open)); } });
+    onToggle: open => { safe(() => heroCtl.phoneToggled(open)); safe(() => applyPausedRef?.()); safe(() => onToggle?.(open)); } }); // قفل موبايل وقائمة مفتوحة: البوز يشتغل فورًا لا فريم جاي
   if (!touha.ok) { // فشل الواجهة لا يموّت اللمس الشغال: fallback لمس فقط معلن
     safe(() => heroCtl.destroy());
     if (touha.reason !== 'already_mounted') subscribeTouch(); // مكرر: لا اشتراك تاني على نفس اللمس فيزدوج الأكشن
-    return fallback(touchOk ? `touch_only_${touha.reason ?? 'ui_failed'}` : (touha.reason ?? 'ui_failed'));
+    return fallback(touchOk ? `touch_only_${touha.reason ?? 'ui_failed'}` : (touha.reason ?? 'ui_failed'), touha.reason === 'already_mounted');
   }
   subscribeTouch();
+  applyPausedRef = () => { paused = hostPaused && !touha.phone?.open; safe(() => touha.setPaused(paused)); safe(() => heroCtl.setHostEnabled(!paused)); };
   safe(() => heroCtl.setAudio(touha.audio));
   if (!adoptedTouch) safe(() => touch?.setInteract?.(null)); // زر تفاعل بلا سياق باهت من أول فريم، لا دوسة في الهوا
   safe(() => touch?.setSettings?.(touha.settings)); // إعدادات محفوظة تُطبق على اللمس عند التركيب
@@ -171,9 +172,7 @@ export function mountTouhaSlice(opts = {}) {
       const fr = (f && typeof f === 'object') ? f : {};
       if (typeof fr.paused === 'boolean') { // يُعاد تطبيقه كل فريم: نداء مباشر على touha لا يفك مزامنة البوز
         // paused قائمة/قبل البدء بس: تمرير phoneOpen فيه كان يجمّد البطارية والعروض والموبايل مفتوح (دمج e62984f) فالشريحة تستثني فتح موبايلها بنفسها
-        paused = fr.paused && !touha.phone?.open;
-        safe(() => touha.setPaused(paused));
-        safe(() => heroCtl.setHostEnabled(!paused));
+        hostPaused = fr.paused; applyPausedRef(); // نفس نية المضيف من frame أو setPaused: نتيجة واحدة
       }
       const wantMode = fr.mode ?? fr.hero?.mode; // hero.mode مقبول زي mode العلوي
       let modeResult = null;
@@ -273,11 +272,11 @@ export function mountTouhaSlice(opts = {}) {
     setMode: m => heroCtl.setMode(m), setCarry: c => heroCtl.setCarry(c),
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
     sfx: name => touha.sfx(name), setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setCabin: v => touha.setCabin(v), stopTransients: () => touha.stopTransients(), event: name => touha.event(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
-    rolloverDay: need => { seenOfferEvents.clear(); return touha.rolloverDay(need); }, // يوم جديد: id الأمس لا يحجب عرض النهارده
-    reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; seenOfferEvents.clear(); paused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = 'drive'; lastInteractKey = undefined; safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); return touha.reset(o2); }, // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
-    setPaused(v) { if (destroyed) return false; paused = !!v;
-      safe(() => touha.setPaused(paused)); safe(() => heroCtl.setHostEnabled(!paused)); return paused; },
+    rolloverDay: (need, dayKey) => { seenOfferEvents.clear(); return touha.rolloverDay(need, dayKey); }, // مفتاح اليوم يوصل: تكرار لا يحيي مدفوع // يوم جديد: id الأمس لا يحجب عرض النهارده
+    reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; seenOfferEvents.clear(); paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = 'drive'; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); return touha.reset(o2); }, // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
+    setPaused(v) { if (destroyed) return false; hostPaused = !!v; applyPausedRef(); return paused; },
     destroy() { if (destroyed) return; destroyed = true;
+      safe(() => touch?.setInteract?.(null)); // زر شبح بعد التدمير لا يطلق تفاعلًا
       safe(() => unsubTouch?.()); safe(() => touha.destroy()); safe(() => heroCtl.destroy()); if (adoptedOrig) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); }, // لمس مضيف يرجع لأصله حتى لو التدمير أثناء بوز
   };
 }

@@ -28,9 +28,10 @@ export function createHeroController(opts = {}) {
   let gearLeft = 0;         // مسكة فتيس مؤقتة أثناء النقلة ثم دركسيون
   let destroyed = false;
   const inputScratch = { x: 0, z: 0, run: false }; // إدخال مُعاد استعماله: لا كائن جديد كل فريم
-  const poseFields = () => ({ lean: hero.lean ?? 0, turnLean: hero.turnLean ?? 0, turnRate: hero.turnRate ?? 0,
-    gaitPhase: hero.gaitPhase ?? 0, cadence: hero.cadence ?? 0, stepCount: hero.stepCount ?? 0,
-    stepInterval: (hero.cadence ?? 0) > 0.2 ? 1 / hero.cadence : 0 });
+  const fin0 = v => Number.isFinite(v) ? v : 0;
+  const poseFields = () => ({ lean: fin0(hero.lean), turnLean: fin0(hero.turnLean), turnRate: fin0(hero.turnRate),
+    gaitPhase: fin0(hero.gaitPhase), cadence: fin0(hero.cadence), stepCount: fin0(hero.stepCount),
+    stepInterval: fin0(hero.cadence) > 0.2 ? 1 / hero.cadence : 0 }); // NaN لا يعدي في pose القيادة
 
   const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : gearLeft > 0 ? 'gear' : 'steering') // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
     : (phoneOpen ? 'phone' : carry);
@@ -98,7 +99,7 @@ export function createHeroController(opts = {}) {
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
       mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; hostEnabled = true; // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
       hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.heading = 0;
-      hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0;
+      hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false; // طور مشية اللعبة الجديدة على نفس القدم
       hero.moving = false; hero.stamina = 1; hero.exhausted = false;
       return { ok: true, mode, carry, grip: apply() }; }, // لعبة جديدة: لا وضع/حمل/تعب/موضع موروث يرفض الركوب hands_full
     syncPhone: syncPhoneInner,
@@ -116,8 +117,8 @@ export function createHeroController(opts = {}) {
         hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * dStep)); if (hero.stamina >= 0.25) hero.exhausted = false; // قاعد سايق: التعب يرجع، وInfinity بسقف 0.5ث زي باقي المسارات
         // قاعد: ميلان/إيقاع المشية ينحسران لصفر بدل تجميد آخر وضعية مشي
         const decay = Math.exp(-dStep / 0.12);
-        hero.lean = (hero.lean ?? 0) * decay; hero.turnLean = (hero.turnLean ?? 0) * decay;
-        hero.cadence = (hero.cadence ?? 0) * Math.exp(-dStep / 0.15); if (hero.cadence < 0.01) hero.cadence = 0;
+        hero.lean = fin0(hero.lean) * decay; hero.turnLean = fin0(hero.turnLean) * decay;
+        hero.cadence = fin0(hero.cadence) * Math.exp(-dStep / 0.15); if (hero.cadence < 0.01) hero.cadence = 0;
         hero.turnRate = 0; hero.ax = 0; hero.az = 0; hero.vx = 0; hero.vz = 0; hero.moving = false; // مسكة موبايل في العربية canWalk: سرعة جري قديمة كانت تنزلق بعد النزول 1.49م
         // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
         const g = gripNow(), wh = f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null;

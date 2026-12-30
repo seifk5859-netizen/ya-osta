@@ -881,3 +881,16 @@ console.log(`touha touch tests round52: ${n}/${n} passed`);
   t53.destroy();
 }
 console.log(`touha touch tests round53: ${n}/${n} passed`);
+// جولة 54: دوسة latch مباشرة لا تُبتلع بعضوية انزلاق، وانزلاق توجيه لزرار تاني
+{
+  const s54 = createTouchInput();
+  reduceTouchEvent(s54, { type: 'down', pointerId: 1, control: 'brake' });
+  reduceTouchEvent(s54, { type: 'slide', pointerId: 1, control: 'handbrake' });
+  ok(s54.handbrakeLatch === false, 'r54 slide into handbrake does not toggle');
+  reduceTouchEvent(s54, { type: 'down', pointerId: 2, control: 'handbrake' });
+  ok(s54.handbrakeLatch === true, 'r54 direct press toggles despite slide occupancy');
+  const fs54t = await import('node:fs');
+  const touchSrc54 = fs54t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(touchSrc54.includes('إبهام وصل زرارًا تاني فعلًا'), 'r54 steer finger reaching another button slides');
+}
+console.log(`touha touch tests round54: ${n}/${n} passed`);

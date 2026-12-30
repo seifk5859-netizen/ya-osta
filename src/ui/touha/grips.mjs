@@ -110,7 +110,8 @@ const len3 = (a) => Math.hypot(a.x, a.y, a.z);
 const norm3 = (a, fallback) => { const l = len3(a); return l > 1e-9 ? scale3(a, 1 / l) : fallback; };
 // مركبة اتجاه عمودية على محور، مُطبعة؛ null لو موازٍ للمحور.
 const perp3 = (dir, axis) => {
-  const p = sub3(dir, scale3(axis, dot3(dir, axis)));
+  const dn = norm3(dir, null); if (!dn) return null; // تطبيع أولًا: مقدار pole صغير لا يقلب الكوع فوق الكتف
+  const p = sub3(dn, scale3(axis, dot3(dn, axis)));
   return len3(p) > 1e-6 ? norm3(p) : null;
 };
 const anyPerp3 = (axis) => perp3(Math.abs(axis.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 }, axis);
@@ -172,6 +173,7 @@ export function createArmSolver(opts = {}) {
         : wrist ? norm3(sub3(wrist, s), { x: 0, y: -1, z: 0 }) : { x: 0, y: -1, z: 0 };
       const desired = add3(s, scale3(axis, Math.min(maxReach, Math.max(minReach, dist))));
       const step = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
+      const prevWrist = wrist;
       if (!wrist) wrist = desired; // أول إطار: تهيئة لا قفزة من العدم
       else {
         const cap = maxWristSpeed * step;
@@ -207,6 +209,8 @@ export function createArmSolver(opts = {}) {
           wrist = add3(s, scale3(dir1, Math.min(maxReach, Math.max(minReach, r1))));
         }
       }
+      if (prevWrist) { const disp = sub3(wrist, prevWrist), dl = len3(disp), capG = maxWristSpeed * step;
+        if (dl > capG) wrist = add3(prevWrist, scale3(disp, capG / dl)); } // حد سرعة عالمي: حركة كتف لا تجرّ الرسغ فوق الحد ولا قفزة dt=0
       const ik = solveArmIK3D(s, wrist, poleDir, arm, { prevElbowDir: elbowDir });
       if (elbowDir) {
         // حد سرعة جهة الكوع داخل مستواها العمودي على المحور: أطوال العظم
@@ -272,7 +276,9 @@ export function createGripAnimator(initial = 'none') {
   };
   const begin = (name, d) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
-    vel0 = v;
+    const target = poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
+    for (const k of POSE_KEYS) { const capV = d > 0 ? 2 * Math.abs(target[k] - f[k]) / d : 0;
+      vel0[k] = Math.min(capV, Math.max(-capV, v[k])); }
     from = f;
     toName = name;
     duration = d;
@@ -282,7 +288,8 @@ export function createGripAnimator(initial = 'none') {
   return {
     setGrip(name, dur) { // بلا مدة = مزامنة، ومدة صريحة لنفس المسكة تعيد ضبط الانتقال الجاري بلا قفزة
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
-      const d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
+      let d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
+      if (d > 0 && d < 0.1) d = 0.1; // مدة ضئيلة = سرعة مفصل مستحيلة عند القطع
       if (name === toName) {
         if (dur !== undefined && d === 0) begin(name, 0); // قطع فوري صريح
         else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d); // إعادة توقيت بسرعة محفوظة
