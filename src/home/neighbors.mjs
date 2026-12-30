@@ -149,3 +149,5 @@ export function neighborEvent(day, rand) {
   const amount = kind === "borrow" ? 50 + Math.round(safeRoll(rand, 0) * 100) : 0;
   return { day, from, kind, amount, text: EVENT_TEXT[kind] };
 }
+// Parity with neighbors.ts, which re-exports rng from family.
+export { rng } from "./family.mjs";

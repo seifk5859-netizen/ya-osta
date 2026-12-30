@@ -110,5 +110,17 @@ assert.notEqual(mjs.homeHostKey(state),
   mjs.homeHostKey({ ...state, neighborEncounters: 1 }));
 assert.notEqual(mjs.homeHostKey({ day: 1, hour: 12 }),
   mjs.homeHostKey({ day: 7, hour: 12 }));
+// Place-only change (same neighbour, same line, entrance 18h -> balcony
+// 21h) must change the key, or refreshHost never fires and the panel keeps
+// showing the old place. Corrupt standing clamps to the documented range.
+for (const mod of [ts, mjs]) {
+  assert.notEqual(mod.homeHostKey({ day: 1, hour: 18, neighborEncounters: 0 }),
+    mod.homeHostKey({ day: 1, hour: 21, neighborEncounters: 0 }),
+    "place-only change changes key");
+  assert.equal(mod.homePhoneView({ day: 1, hour: 18, neighborEncounters: 0,
+    neighborStanding: { hagg_mahmoud: 9999 } }).neighborStanding, 100);
+  assert.equal(mod.homePhoneView({ day: 1, hour: 18, neighborEncounters: 0,
+    neighborStanding: { hagg_mahmoud: -9999 } }).neighborStanding, -100);
+}
 
 console.log("home-phone-host: PASS");

@@ -172,4 +172,20 @@ assert.equal(h.state, "doors_open", "held doors stay open past dwell");
 h.holdDoors = false;
 runUntil(h, (x) => x.state === "idle_closed");
 
+// --- go("arrived") unaligned refused; tick(Infinity) clamps like huge dt ---
+const lv = new Elevator();
+lv.requestFloor(1);
+while (lv.state !== "leveling") lv.tick(DT);
+assert.equal(lv.isAligned(), false, "leveling starts outside 2cm alignment");
+assert.equal(lv.go("arrived"), false, "arrived refused unaligned (deadlock)");
+runUntil(lv, (x) => x.state === "doors_open" && x.floor === 1);
+const inf = new Elevator();
+inf.requestFloor(5);
+inf.tick(Infinity);
+assert.ok(inf.positionM > 0, "tick(Infinity) clamps to 0.25s, not 0");
+const huge = new Elevator();
+huge.requestFloor(5);
+huge.tick(1e9);
+assert.equal(inf.positionM, huge.positionM, "Infinity == huge dt after clamp");
+
 console.log("elevator.test.mjs OK");

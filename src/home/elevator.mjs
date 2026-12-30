@@ -121,6 +121,10 @@ export class Elevator {
     if ((to === "doors_opening" || to === "doors_open") && !this.isAligned()) {
       return false;
     }
+    // "arrived" unaligned is a deadlock: tick() only leaves it when
+    // aligned and doors_opening is refused unaligned. Leveling zone is
+    // 12cm, alignment 2cm, so most of leveling must refuse "arrived".
+    if (to === "arrived" && !this.isAligned()) return false;
     this.setState(to);
     return true;
   }
@@ -239,13 +243,16 @@ export class Elevator {
     this.syncOverload(events); // catches direct loadKg assignment too
 
     let remaining =
-      Number.isFinite(dtSeconds) && dtSeconds > 0
+      !Number.isNaN(dtSeconds) && dtSeconds > 0
         ? Math.min(dtSeconds, MAX_TICK_DT_S)
         : 0;
     if (remaining <= 0) return events;
 
     // "arrived" rests for the remainder of the tick it was reached in, then
     // the doors start opening on the next tick.
+    if (this.state === "arrived" && !this.isAligned()) {
+      this.setState("leveling", events); // never rest unaligned: resume
+    }
     if (this.state === "arrived" && this.isAligned()) {
       this.setState("doors_opening", events);
     }

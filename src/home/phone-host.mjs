@@ -100,7 +100,7 @@ export function homePhoneView(state) {
     neighborPlaceAr: neighbor ? PLACE_AR[neighbor.place] : null,
     neighborStanding:
       typeof rawStanding === "number" && Number.isFinite(rawStanding)
-        ? Math.round(rawStanding) : 0,
+        ? Math.max(-100, Math.min(100, Math.round(rawStanding))) : 0,
   };
 }
 
@@ -171,12 +171,11 @@ export function renderHomeHost(el, app, state, onReply) {
  */
 export function homeHostKey(state) {
   const view = homePhoneView(state);
-  return JSON.stringify([
-    view.lines,
-    view.neighbor?.id ?? null,
-    view.neighbor?.line ?? null,
-    view.neighborStanding,
-  ]);
+  // Whole neighbour object, not id+line: place/tier/replies are rendered
+  // too, and a place-only change (entrance 18h -> balcony 21h, same line)
+  // must still change the key or refreshHost never fires.
+  return JSON.stringify([view.lines, view.neighbor, view.neighborPlaceAr,
+    view.neighborStanding]);
 }
 
 /**
