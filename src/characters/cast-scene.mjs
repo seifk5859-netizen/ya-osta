@@ -76,7 +76,7 @@ function poseFor(id, place, activity) {
 
 /* موضع شخصية في ساعة معينة داخل عمارة البطل. يعيد دائمًا كائنًا
  * جديدًا: {visible, pose, x, y, z, facing, place, activity}. */
-export function castPlacement(id, hour, home) {
+function basePlacement(id, hour, home) {
   if (!CAST_IDS.includes(id) || !home?.entrance || !home?.building)
     return { ...HIDDEN };
   if (!Number.isFinite(hour)) return { ...HIDDEN };
@@ -136,6 +136,69 @@ export function castPlacement(id, hour, home) {
   }
 }
 
+/* انتقالات المشي عند حدود الجدول: بدل الظهور/الاختفاء الفجائي عند
+ * الخانة، الشخصية تمشي أول 0.05 ساعة لعب (3 دقائق لعب) من الباب
+ * (لو جاية من داخل العمارة) أو من آخر الرصيف (لو جاية من شغل/
+ * مدرسة/سوق/مسجد) أو من مكانها الأرضي السابق، وتمشي آخر 0.05
+ * ساعة قبل الاختفاء إلى الباب أو آخر الرصيف حسب وجهتها. البلكونة
+ * والسطح بلا مشي أرضي (طلوعها من داخل العمارة). دالة نقية من
+ * الساعة فقط، فقفزة حفظ/تحميل لا تترك حالة انتقال عالقة، وكتلة
+ * منتصف الليل بنفس المكان لا تصنع مشيًا وهميًا لأن الشرط اختلاف
+ * المكان السابق/التالي فعلًا. */
+const TRANSIT_H = 0.05;
+const EXTERNAL = new Set(['work', 'school', 'market', 'mosque']);
+const blockAt = (id, h) => FAMILY.has(id) ? whereAt(id, h)
+  : neighborAt(id, h);
+const smooth = p => p * p * (3 - 2 * p);
+
+export function castPlacement(id, hour, home) {
+  const cur = basePlacement(id, hour, home);
+  if (!CAST_IDS.includes(id) || !home?.entrance || !Number.isFinite(hour))
+    return cur;
+  const h = ((hour % 24) + 24) % 24;
+  const block = blockAt(id, h);
+  const ent = home.entrance;
+  const dir = FACE_DIR[ent.face] ?? [0, 1];
+  const tan = [dir[1], -dir[0]];
+  const slot = SLOT[id] ?? 0;
+  const point = (out, along) => ({
+    x: ent.x + dir[0] * out + tan[0] * along,
+    z: ent.z + dir[1] * out + tan[1] * along });
+  /* عتبة الباب مزاحة بخانة الشخصية حتى لا يعبر اثنان نفس النقطة،
+   * وآخر الرصيف في جهة خانته حتى لا يعبر أمام الكل. */
+  const door = point(0.35, slot * 0.3);
+  const streetEnd = point(3.4, slot + (slot >= 0 ? 7 : -7));
+  const ground = p => p.visible && p.y === 0;
+  const walkTo = (from, to, progress, base) => {
+    const e = smooth(Math.min(1, Math.max(0, progress)));
+    const x = from.x + (to.x - from.x) * e;
+    const z = from.z + (to.z - from.z) * e;
+    const dx = to.x - from.x, dz = to.z - from.z;
+    return { ...base, visible: true, pose: 'walk', x, y: 0, z,
+      facing: Math.hypot(dx, dz) > 0.01 ? Math.atan2(dx, dz)
+        : base.facing, transit: true };
+  };
+  /* خروج: آخر نافذة الانتقال قبل مكان مخفي/مرتفع */
+  if (ground(cur) && block.to - h < TRANSIT_H) {
+    const next = basePlacement(id, block.to + 0.001, home);
+    if (!ground(next) && next.place !== cur.place) {
+      const dest = EXTERNAL.has(next.place) ? streetEnd : door;
+      return walkTo(cur, dest, 1 - (block.to - h) / TRANSIT_H, cur);
+    }
+  }
+  /* دخول: أول نافذة الانتقال بعد حد الجدول */
+  if (ground(cur) && h - block.from < TRANSIT_H) {
+    const prev = basePlacement(id, block.from - 0.001, home);
+    if (prev.place !== cur.place) {
+      const start = ground(prev) ? prev
+        : EXTERNAL.has(prev.place) ? streetEnd : door;
+      if (Math.hypot(start.x - cur.x, start.z - cur.z) > 0.05)
+        return walkTo(start, cur, (h - block.from) / TRANSIT_H, cur);
+    }
+  }
+  return cur;
+}
+
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
   walk: (m, t) => poseWalk(m, t * 4.2),
@@ -186,16 +249,20 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       if (!near) { m.mesh.visible = false; continue; }
       const p = castPlacement(m.id, hour, home);
       m.mesh.visible = p.visible;
-      if (!p.visible) continue;
+      if (!p.visible) { m.streetSince = undefined; continue; }
       visibleCount++;
       let { x, z } = p;
-      if (p.pose === 'walk') {
-        /* مشي رايح جاي على الرصيف قدام العمارة ±6م من خانته */
-        const swing = Math.sin(tt * 0.22 + m.phase) * 6;
+      if (p.place === 'street' && !p.transit) {
+        /* مشي رايح جاي على الرصيف ±6م من خانته، يبدأ من الصفر عند
+         * دخوله الشارع حتى لا يقفز من موضع وصوله لموضع التأرجح */
+        if (m.streetSince === undefined) m.streetSince = tt;
+        const st = (tt - m.streetSince) * 0.35 + m.phase;
+        const swing = (Math.sin(st) - Math.sin(m.phase)) * 3;
         x += tan[0] * swing; z += tan[1] * swing;
-        const heading = Math.cos(tt * 0.22 + m.phase) >= 0 ? 1 : -1;
+        const heading = Math.cos(st) >= 0 ? 1 : -1;
         m.mesh.rotation.y = Math.atan2(tan[0] * heading, tan[1] * heading);
       } else {
+        if (p.place !== 'street') m.streetSince = undefined;
         m.mesh.rotation.y = p.facing;
       }
       m.mesh.position.set(x, p.y, z);

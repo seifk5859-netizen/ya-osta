@@ -86,5 +86,43 @@ for (let h = 0; h < 24; h += 0.25) {
 }
 assert.ok(maxVisible >= 3 && maxVisible <= 8,
   `أقصى ظاهرين معًا ${maxVisible} (لا فراغ ولا زحمة 11)`);
+/* انتقالات المشي عند حدود الجدول */
+const abuIn = castPlacement('abu_fady', 7.01, home);
+assert.ok(abuIn.visible && abuIn.transit && abuIn.pose === 'walk',
+  'أبو فادي يخرج من الباب ماشيًا لا يظهر فجأة عند خانته');
+const abuSettled = castPlacement('abu_fady', 7.2, home);
+assert.ok(!abuSettled.transit, 'أبو فادي استقر بعد الانتقال');
+assert.ok(Math.hypot(abuIn.x - abuSettled.x, abuIn.z - abuSettled.z) > 0.5,
+  'بداية الانتقال عند الباب بعيدة عن الخانة');
+const abuOut = castPlacement('abu_fady', 7.49, home);
+assert.ok(abuOut.visible && abuOut.transit && abuOut.pose === 'walk',
+  'أبو فادي يمشي لآخر الرصيف قبل الشغل لا يختفي فجأة');
+assert.equal(castPlacement('abu_fady', 7.6, home).visible, false,
+  'أبو فادي في الشغل مخفي بعد الانتقال');
+const haggOut = castPlacement('hagg_mahmoud', 10.99, home);
+assert.ok(haggOut.transit && haggOut.z > hagg9.z,
+  'الحاج يمشي راجعًا للباب قبل دخول شقته');
+const fatherIn = castPlacement('father', 15.01, home);
+assert.ok(fatherIn.transit && fatherIn.pose === 'walk',
+  'الأب راجع من الشغل يمشي من آخر الرصيف');
+const ummBalconyIn = castPlacement('umm_karim', 15.01, home);
+assert.ok(ummBalconyIn.visible && !ummBalconyIn.transit
+  && ummBalconyIn.place === 'balcony',
+  'البلكونة بلا مشي أرضي وهمي');
+assert.equal(castPlacement('mother', 0.01, home).visible, false,
+  'منتصف الليل بنفس المكان لا يصنع انتقالًا');
+/* مسح دقيق: لا تداخل أرضي أثناء الانتقالات */
+for (let h = 0; h < 24; h += 0.01) {
+  const ground = CAST_IDS.map(id => [id, castPlacement(id, h, home)])
+    .filter(([, p]) => p.visible && p.y === 0);
+  for (let i = 0; i < ground.length; i++)
+    for (let j = i + 1; j < ground.length; j++) {
+      const d = Math.hypot(ground[i][1].x - ground[j][1].x,
+        ground[i][1].z - ground[j][1].z);
+      assert.ok(d > 0.35,
+        `@${h.toFixed(2)}: ${ground[i][0]} و${ground[j][0]} ${d.toFixed(2)}م`);
+    }
+}
+
 console.log('cast-scene PASS maxVisible', maxVisible,
   'home entrance', home.entrance.x, home.entrance.z);
