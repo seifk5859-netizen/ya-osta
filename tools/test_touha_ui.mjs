@@ -1020,7 +1020,7 @@ ui27.destroy();
 const g27ro = { money: 100, familyPaid: 0 }; Object.defineProperty(g27ro, 'familyNeed', { value: 180, writable: false });
 const ui27ro = attachTouhaUi({ game: g27ro, doc: fakeDoc(), storage: false });
 ok(ui27ro.ok === false && ui27ro.reason === 'game_readonly' && ui27ro.chargeTo() === 0 && !ui27ro.reset().ok, 'r27 partial readonly safe shape');
-ok(sh27({ x: 0, y: 0 }, Math.PI * 2).needsRegrip === true, 'r27 full-turn regrip flagged');
+ok(sh27({ x: 0, y: 0 }, Math.PI * 2).needsRegrip === false, 'r61 full turn returns to 9-and-3: no regrip (was r27 bug)');
 ok(unreadTotal({ battery: 0, dead: true, unread: { messages: 2 }, offer: { id: 'x' } }) === 0, 'r27 dead phone no badge');
 console.log(`touha ui tests round27: ${n}/${n} passed`);
 
@@ -3313,7 +3313,7 @@ console.log(`touha ui tests round60 hero/traffic: ${n}/${n} passed`);
   // باب: خطاف وسحب وذراع داخلي وإطار كف
   const door60 = G60.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, pull: 1 });
   const lever60 = G60.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever' });
-  ok(door60.wrist.x > 0.09 && door60.pose.index === G60.GRIP_POSES.door.index
+  ok(door60.wrist.x > 0.08 && door60.pose.index < G60.GRIP_POSES.door.index /* r61: سحب أطول أصابع تستقيم ويد لا تتمدد */
     && door60.handFrame.palmNormal.x === -1 && lever60.wrist.y > 1 && lever60.pose.wrist > 0,
     'r60 door pull hook and interior lever frames differ anatomically');
   ok(Math.abs(G60.gearPath('2', '3', 0.5).handFrame.palmNormal.y + 1) < 1e-9,
@@ -3650,3 +3650,33 @@ console.log(`touha ui tests round60-contracts: ${n}/${n} passed`);
   if (prevAC60au) globalThis.AudioContext = prevAC60au; else delete globalThis.AudioContext;
 }
 console.log(`touha ui tests round60-audio: ${n}/${n} passed`);
+
+// جولة 61: عيوب مثبتة من 12 مراجعًا — راحة ركوب، ختم خنق صوت، مسكات صادقة، حفظ
+{
+  const fs61 = await import('node:fs');
+  const idx61 = fs61.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx61.includes("\n      game.comfort = 100; //"), 'r61 comfort reset is live code, not inside a comment');
+  ok(!idx61.includes('comfort = 100; game.phase'), 'r61 comfort reset not swallowed');
+  ok(idx61.includes('offersLive && game.phoneDead'), 'r61 dead phone start promise is honest');
+  ok(idx61.includes('fuelEmptyWarned'), 'r61 empty fuel announced once');
+  ok(idx61.includes('hungerWarned'), 'r61 hunger warnings exist');
+  ok(idx61.includes('toastSaved(savedF'), 'r61 fuel success respects persist failure');
+  ok(idx61.includes('h.stamina = snum(q.stamina'), 'r61 stamina restored from save');
+  const aud61 = fs61.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok(!/\/\/[^\n]*lastAt\.set/.test(aud61), 'r61 throttle re-stamp not inside a comment');
+  const { steeringHands, createArmSolver, doorHandleGrip, phoneThumb } = await import('../src/ui/touha/grips.mjs');
+  ok(steeringHands({x:0,y:0}, Math.PI*2).needsRegrip === false, 'r61 full turn no regrip');
+  ok(steeringHands({x:0,y:0}, NaN).onRim === false, 'r61 NaN angle onRim false');
+  const solver61 = createArmSolver();
+  const far61 = solver61.update({x:0,y:1.4,z:0}, {x:3,y:1.4,z:0}, 1);
+  ok(far61.reached === false && far61.targetError > 1, 'r61 impossible target reached=false with real error');
+  far61.wrist.x = 99;
+  const again61 = solver61.update({x:0,y:1.4,z:0}, {x:0.3,y:1.2,z:0.2}, 1);
+  ok(Math.abs(again61.wrist.x) < 2, 'r61 host mutating result does not corrupt solver');
+  ok(doorHandleGrip({x:NaN,y:1,z:0}).ok === false, 'r61 door grip NaN handle ok=false');
+  const dg0 = doorHandleGrip({x:0,y:1,z:0},{pull:0}), dg1 = doorHandleGrip({x:0,y:1,z:0},{pull:1});
+  const stretch61 = Math.hypot(dg1.wrist.x-dg1.palm.x, dg1.wrist.y-dg1.palm.y, dg1.wrist.z-dg1.palm.z);
+  ok(stretch61 < 0.095, 'r61 door hand does not stretch past anatomy on pull');
+  ok(phoneThumb(0).pose.thumb === 0.55, 'r61 phone thumb starts at phone pose, no jump');
+}
+console.log(`touha ui tests round61: ${n}/${n} passed`);

@@ -21,7 +21,8 @@ export function createAudioEngine(opts = {}) {
   function stopTransients() {
     let stopped = 0;
     for (const e of [...transients]) if (e.stop()) stopped += 1;
-    hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; lastAt.step = -9; // مارش اتقطع ببوز/كتم/مكالمة: قفل الكرنك لا يؤخر موتور ما بعد الفك if (stopped > 0) for (const k in lastAt) lastAt[k] = -9; // صوت اتقطع: ختم خنقه لا ياكل الضغطة الجاية // خطوة مجدولة اتلغت: ختمها المستقبلي لا يحبس خطوات بعد البوز // نبضة اتوقفت فعلًا: لا لاتش يمنع كلاكس ممسوك بعد فك البوز
+    hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; lastAt.step = -9; // مارش اتقطع ببوز/كتم/مكالمة: قفل الكرنك لا يؤخر موتور ما بعد الفك
+    if (stopped > 0) for (const k in lastAt) lastAt[k] = -9; // صوت اتقطع: ختم خنقه لا ياكل الضغطة الجاية (كان مبلوعًا في تعليق)
     if (hornWant && !hornNode && !hornCapped) setHorn(true); // سقف فضي بالإيقاف الصريح: كلاكس ممسوك/أجواء معلّقة يعيدان المحاولة لا صمت للأبد
     else if (ambienceLevel > 0.01 && !ambience && !hornNode) setAmbienceInner(ambienceLevel);
     return stopped;
@@ -265,7 +266,7 @@ export function createAudioEngine(opts = {}) {
         return false;
       }
     }
-  function priorityRoom(need) { if (active + fading + need <= maxVoices) return true; if (ambience) stopAmbienceInner(true); return active + fading + need <= maxVoices + 1; } // crash/brake يطردان الأجواء ولا يصمتان عند امتلاء السقف
+  function priorityRoom(need) { if (active + fading + need <= maxVoices + 1) return true; if (ambience) stopAmbienceInner(true); return active + fading + need <= maxVoices + 1; } // طرد الأجواء بس عند حاجة فعلية: نغمة أولوية لها سماح، وطرد بلا لزوم = هبطة شارع مسموعة عند رجوعها // crash/brake يطردان الأجواء ولا يصمتان عند امتلاء السقف
   const api = {
     unlock: ensure,
     get maxVoices() { return maxVoices; },
@@ -423,7 +424,7 @@ export function createAudioEngine(opts = {}) {
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
       if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
-      if (['crash','brake','starter','gear'].includes(name) && ready()) priorityRoom(name === 'crash' || name === 'starter' ? 2 : 1); // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
+      if (['crash','brake','starter','gear','passengerIn','fare','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(['crash','starter','passengerIn','fare','fuelDone'].includes(name) ? 2 : 1); // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
         ok = burst({ dur: 0.4, gain: 0.32, type: 'lowpass', freq: 900, freqEnd: 160, priority: true })
@@ -445,19 +446,19 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2 })
           || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05 });
       } else if (name === 'passengerIn') { // راكب ركب: باب يقفل ثم حزام
-        const latch = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 1700, q: 1.5 });
+        const latch = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 1700, q: 1.5, priority: true });
         ok = latch || tone({ freq: 125, freqEnd: 60, type: 'triangle', dur: 0.18, gain: 0.24, delay: 0.03 }); if (latch) tone({ freq: 125, freqEnd: 60, type: 'triangle', dur: 0.18, gain: 0.24, delay: 0.03 });
         burst({ dur: 0.045, gain: 0.12, type: 'bandpass', freq: 2600, q: 2, delay: 0.22 });
       } else if (name === 'fare') { // قبض أجرة: معدن وورق، لا بيب نجاح عام
-        ok = tone({ freq: 2093, dur: 0.22, gain: 0.07 });
+        ok = tone({ freq: 2093, dur: 0.22, gain: 0.07, priority: true });
         tone({ freq: 2960, dur: 0.16, gain: 0.045, delay: 0.015 });
         burst({ dur: 0.16, gain: 0.055, type: 'highpass', freq: 3200, delay: 0.06 });
       } else if (name === 'fuelStart') { // مسدس بنزين: طقة ثم سائل يجري
-        ok = burst({ dur: 0.05, gain: 0.13, type: 'bandpass', freq: 2100, q: 2 })
+        ok = burst({ dur: 0.05, gain: 0.13, type: 'bandpass', freq: 2100, q: 2, priority: true })
           || tone({ freq: 1400, freqEnd: 900, type: 'square', dur: 0.12, gain: 0.05 });
         burst({ dur: 0.7, gain: 0.045, type: 'lowpass', freq: 900, freqEnd: 620, delay: 0.06 });
       } else if (name === 'fuelDone') { // مسدس فصل: طقة إغلاق وخبط غطا
-        const latch2 = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 2400, q: 2 });
+        const latch2 = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 2400, q: 2, priority: true });
         ok = latch2 || tone({ freq: 180, freqEnd: 90, type: 'triangle', dur: 0.14, gain: 0.12, delay: 0.08 }); if (latch2) tone({ freq: 180, freqEnd: 90, type: 'triangle', dur: 0.14, gain: 0.12, delay: 0.08 });
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05 });

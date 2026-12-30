@@ -383,6 +383,8 @@ export function createArmSolver(opts = {}) {
       elbowDir = ik.elbowDir; prevShoulder = s;
       ik.hand = wrist; ik.wrist = wrist;
       ik.targetError = Math.hypot(wrist.x - tx, wrist.y - ty, wrist.z - tz);
+      ik.reachError = ik.targetError; ik.reached = ik.targetError <= 0.002; // reached من الهدف الحقيقي لا من الرسغ نفسه: هدف مستحيل لا يرجع reached=true بخطأ صفر
+      ik.hand = { ...wrist }; ik.wrist = ik.hand; // نسخة: تعديل المضيف للنتيجة لا يفسد حالة الحلّال
       return ik;
     },
     reset() { wrist = null; elbowDir = null; prevShoulder = null; },
@@ -483,14 +485,14 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
   const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
   const thumbAngle = wrap(Math.PI / 2 + a); // إبهامان لأعلى معًا ويدوران مع الطارة، لا متعاكسان
   return {
-    left, right, radius: r, angle: a, onRim: true,
+    left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle), // زاوية فاسدة: onRim كاذبة لا true
     leftAngle: wrap(Math.PI + a), rightAngle: a,
     leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
     leftFrame: { palm: left, wrist: { x: left.x, y: left.y }, wristOffset: 0.08, // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
       thumbAngle, palmAngle: wrap(Math.PI + a + Math.PI), side: -1 },
     rightFrame: { palm: right, wrist: { x: right.x, y: right.y }, wristOffset: 0.08,
       thumbAngle, palmAngle: wrap(a + Math.PI), side: 1 },
-    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2,
+    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2, // لفة كاملة ترجع 9 و3: لا إعادة مسك بلا سبب
   };
 }
 
@@ -567,13 +569,16 @@ export function createSteeringGrip(opts = {}) {
       const px = vx - hdX * dot, py = vy - hdY * dot, pz = vz - hdZ * dot;
       const pl = Math.hypot(px, py, pz);
       return pl > 1e-9 ? { x: px * (1 / pl), y: py * (1 / pl), z: pz * (1 / pl) } : { x: fbX, y: fbY, z: fbZ }; };
-    const upDot = up.x * rdX + up.y * rdY + up.z * rdZ;
-    const thumbDir = ortho(up.x - rdX * upDot, up.y - rdY * upDot, up.z - rdZ * upDot, up.x, up.y, up.z); // إبهام لأعلى في 9 و3
+    const tSign = side === 'right' ? 1 : -1; // إبهام على مماس الطارة ويدور معها: عند ±90° كان شعاعيًا يخترق الحافة
+    const tgX = (wheelNormal.y * rdZ - wheelNormal.z * rdY) * tSign;
+    const tgY = (wheelNormal.z * rdX - wheelNormal.x * rdZ) * tSign;
+    const tgZ = (wheelNormal.x * rdY - wheelNormal.y * rdX) * tSign;
+    const thumbDir = ortho(tgX, tgY, tgZ, up.x, up.y, up.z);
     const wristDeviation = Math.acos(Math.min(1, Math.max(-1,
       ik.foreDir.x * hdX + ik.foreDir.y * hdY + ik.foreDir.z * hdZ)));
     ik.rimPoint = rim; ik.wristTarget = wristTarget;
     ik.rimError = Math.hypot(ik.hand.x - wtX, ik.hand.y - wtY, ik.hand.z - wtZ);
-    ik.shoulder = shoulder; ik.protraction = protraction;
+    ik.shoulder = { ...shoulder }; ik.protraction = protraction; // نسخة: تعديل المضيف لا يفسد كتف الحلّال الداخلي
     ik.handFrame = { wrist: ik.hand, palm: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristDeviation,
       wristOffsetDir: { x: offX, y: offY, z: offZ },
       palmNormal: ortho(rdX * -0.85 + wheelNormal.x * -0.5, rdY * -0.85 + wheelNormal.y * -0.5,
@@ -589,7 +594,7 @@ export function createSteeringGrip(opts = {}) {
       const onRim = left.rimError <= 0.002 && right.rimError <= 0.002;
       return {
         left, right, angle: a, radius, onRim,
-        needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2 || !onRim,
+        needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2 || !onRim,
       };
     },
     reset() { solvers.left.reset(); solvers.right.reset(); },
@@ -712,9 +717,10 @@ export function phoneThumb(t, opts = {}) {
   let dAng = angEnd - angStart; dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng)); const a = angStart + dAng * k; // لا دوران 302° لموبايل قصير
   const r = Math.min(0.095, radStart + (radEnd - radStart) * k); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
-  const opposition = 0.55 + 0.35 * Math.sin(Math.PI * clamp01(t)); // ذروة معارضة منتصف المسحة
-  const pose = { ...GRIP_POSES.phone, thumb: 0.40 + 0.25 * k, opposition };
-  return { tip, cmc, opposition, pose, angles: fingerAngles(pose), reached: radEnd <= 0.095 + 1e-9, needsRegrip: radEnd > 0.095 }; // موبايل كبير: علم صريح لا توقف صامت
+  const opposition = 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) - 0.30 * k; // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
+  const pose = { ...GRIP_POSES.phone, thumb: 0.55 + 0.10 * k, opposition };
+  const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9; // البداية والنهاية: سقف الطول يقطع أيهما
+  return { tip, cmc, opposition, pose, angles: fingerAngles(pose), reached: reachedBoth, needsRegrip: !reachedBoth }; // موبايل كبير: علم صريح لا توقف صامت
 }
 
 // --- مسكة مقبض باب: خطاف أصابع خلف قضيب وسحب ---
@@ -734,13 +740,14 @@ export function doorHandleGrip(handle, opts = {}) {
   const pull = clamp01(o.pull ?? 0);
   const lever = o.kind === 'lever';
   const side = o.side === 'left' ? -1 : 1;
-  const wrist = add3(h, add3(scale3(normal, lever ? 0.055 : 0.070 + 0.030 * pull),
+  const wrist = add3(h, add3(scale3(normal, lever ? 0.055 : 0.070 + 0.018 * pull),
     scale3(up, lever ? 0.045 : -0.015))); // خطاف: رسغ أسفل القضيب قليلًا؛ ذراع: رسغ فوقه
-  const pose = blendGrip('none', 'door', 0.55 + 0.45 * pull);
+  const palmPt = lever ? h : add3(h, scale3(normal, 0.012 * pull)); // كف ينزلق مع السحب: يد لا تتمدد 41% أثناء الشد
+  const pose = blendGrip('none', 'door', lever ? 0.55 + 0.45 * pull : 0.75 - 0.20 * pull); // سحب أطول = أصابع تستقيم لا قبضة أشد ووصول أطول معًا
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب
   return {
-    ok: true, kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: h,
-    handFrame: { wrist, palm: h, palmNormal: scale3(normal, -1), // كف يواجه الصاج
+    ok: Number.isFinite(handle?.x) && Number.isFinite(handle?.y) && Number.isFinite(handle?.z), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,
+    handFrame: { wrist, palm: palmPt, palmNormal: scale3(normal, -1), // كف يواجه الصاج
       fingerDir: norm3(add3(scale3(normal, -0.8), scale3(up, lever ? -0.6 : 0.35))),
       thumbDir: norm3(add3(scale3(barDir, side), scale3(up, 0.35))) }, // إبهام على القضيب باتجاه مقدمة الباب
     pose, angles: fingerAngles(pose),

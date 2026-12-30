@@ -165,11 +165,12 @@ export function reduceTouchEvent(state, ev = {}) {
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
       if (Object.hasOwn(state.edge, control)) { clearPointer(state, pointerId); delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق من كلاكس لزر edge جار يحرر الكلاكس بلا إطلاق الجديد
       clearPointer(state, pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
+      if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; // رجوع لنفس الزر يستعيد التناظري لا لفة كاملة
       delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
       return state;
     }
-    const prevDrag = state.steerDrag[pointerId];
+    const prevDrag = state.steerDrag[pointerId] ?? state.steerStash?.[pointerId];
     const wasHandbrake = state.held.handbrake.has(pointerId); const wasRun = state.held.run.has(pointerId);
     clearPointer(state, pointerId);
     // انزلاق داخلًا لا يبدّل latch: زحلقة إبهام من فرامل لفرامل يد جارتها كانت تركن العربية بالغلط؛ التبديل لدوسة مباشرة بس، والعضوية لحظية طول الصباع فوقه
@@ -203,6 +204,7 @@ export function reduceTouchEvent(state, ev = {}) {
   } else if (type === 'up' || type === 'cancel' || type === 'lostcapture') {
     clearPointer(state, pointerId); state.active.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
+    if (state.steerStash) delete state.steerStash[pointerId]; // رفع الصباع ينهي ذاكرة الانزلاق
     state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
       : state.held.right.size ? 1 : state.held.left.size ? -1 : 0; // أي إفلات يعيد الحساب: انزلاق لزر تاني لا يعلّق توجيه
   }
@@ -255,6 +257,8 @@ export function interactCaption(fullLabel) {
   const priceAt = text.lastIndexOf('بـ');
   if (priceAt > 0) {
     const suffix = [...text.slice(priceAt)];
+    if (suffix.length > 10 && suffix.length <= 14) return suffix.join(''); // سعر طويل وحده أصدق من حذفه كله
+    if (suffix.length > 14) return '…' + suffix.slice(-13).join(''); // سعر ضخم: آخره ظاهر بعلامة قص معلنة
     if (suffix.length <= 10) {
       const head = [...text.slice(0, priceAt).trimEnd()];
       return head.slice(0, Math.max(1, 13 - suffix.length)).join('') + '…' + suffix.join('');
@@ -438,6 +442,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
           reduce('slide', pid, tgtS);
           if (tgtS === 'left' || tgtS === 'right') startX.set(pid, e.clientX ?? 0); else startX.delete(pid);
           emit(); buzz(10); return; }
+        if (farHit && tgtS !== null) setHit(pid, e.clientX ?? 0, e.clientY ?? 0); // بقاء على التوجيه: المرساة تتقدم فلا elementFromPoint كل حركة
         const dx = (e.clientX ?? 0) - startX.get(pid);
         if (Math.abs(dx) > 24) completeSteerHint();
         const prevSteer = state.steerDrag[pid].value;

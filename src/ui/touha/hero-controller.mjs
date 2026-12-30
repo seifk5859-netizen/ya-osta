@@ -93,6 +93,7 @@ export function createHeroController(opts = {}) {
     },
     setHostEnabled(v) { // قائمة/إيقاف عند المضيف: قفل الموبايل لا يفتح لمسًا مقفولًا من المضيف
       if (destroyed) return { ok: false, reason: 'destroyed' };
+      if (v === undefined) return { ok: true, hostEnabled }; // undefined لحظي من المضيف لا يعطّل اللمس
       hostEnabled = hostBool(v); // setHostEnabled(1) تفعيل لا تعطيل صامت
       apply();
       return { ok: true, hostEnabled };

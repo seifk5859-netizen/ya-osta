@@ -77,7 +77,7 @@ export function mountTouhaSlice(opts = {}) {
   let destroyed = false, paused = false, hostPaused = false, lastRejectSig = ''; let applyPausedRef = null; // مصدر حقيقة واحد للبوز: نية المضيف × موبايل مقفول
   const adoptedTouch = !!(hostTouch && hostTouch.ok);
   const touch = adoptedTouch ? hostTouch
-    : safe(() => mountTouchControls({ doc, onInput, onLook, steerBar, lookSensitivity,
+    : safe(() => mountTouchControls({ doc, onInput, onLook, steerBar, lookSensitivity, storage,
         settings: settings ?? undefined,
         onAction: a => safe(() => onAction?.(a, 'touch')) }));
   const touchOk = !!(touch && touch.ok);
@@ -105,9 +105,10 @@ export function mountTouhaSlice(opts = {}) {
   // كابشن تفاعل ثابت كل فريم: لا نداء setInteract (قص/فحص) لنفس label+icon؛ frame هو مالك الكابشن.
   let lastInteractKey = undefined; if (!adoptedTouch) safe(() => touch?.setInteract?.(null)); // تركيب مكرر لا يمسح كابشن النسخة الحية // undefined = لسه ما اتطبقش، null = مفيش سياق
   const applyInteract = interact => {
+    let label, icon; try { label = interact?.label; } catch {} try { icon = interact?.icon; } catch {} // getter رامٍ من المضيف لا يوقع الفريم
     const key = interact === null ? null
-      : (interact && typeof interact === 'object' && typeof interact.label === 'string')
-        ? interact.label + '\0' + (typeof interact.icon === 'string' ? interact.icon : '') : undefined;
+      : (interact && typeof interact === 'object' && typeof label === 'string')
+        ? label + '\0' + (typeof icon === 'string' ? icon : '') : undefined;
     if (key !== undefined && key === lastInteractKey) return;
     lastInteractKey = key;
     try { touch?.setInteract?.(interact); } catch {} };
@@ -210,7 +211,7 @@ export function mountTouhaSlice(opts = {}) {
   const HERO_KEYS = ['keyboard','gameHeading','cameraYaw','colliders','dynamicColliders','surface','wheel'];
   const frScratch = {}, heroInScratch = {}; let frameDepth = 0; // خدش إطار: إعادة دخول من callback تأخذ كائنات جديدة فلا تُطمس اللقطة الخارجية
 
-  let derivedGear = 1, lastSpeedMs = null, smoothLoad = 0.12, lastGearSeen = null, prevMode = heroCtl.mode; // ناقل مشتق بهيستيريسيس: حد النقلة لا يهتز ولا يصوّت كل فريم
+  let derivedGear = 1, lastSpeedMs = null, smoothLoad = 0.12, lastGearSeen = null, prevMode = heroCtl.mode, resetGen = 0, lastBrakeLabel = null; // ناقل مشتق بهيستيريسيس: حد النقلة لا يهتز ولا يصوّت كل فريم
   const frameInner = (f, fr, heroIn) => {
       if (destroyed) return false;
       const src = (f && typeof f === 'object') ? f : {};
@@ -271,7 +272,7 @@ export function mountTouhaSlice(opts = {}) {
           try { touha.setNav(navFrame); } catch {}
         } else { try { touha.setNav(null); } catch {} } } // كائن ملاحة واحد معاد استعماله، والسهم محسوب صح مرة واحدة
       else if (hasNav || hasNavTarget) { try { touha.setNav(null); } catch {} } // هدف خلص: حبة قديمة مجمدة على راكب منتهٍ لا تعيش، وnav:undefined لا يلغي navTarget صالحًا
-      try { touha.sync(fr.dt); } catch {} if (destroyed) return false; // destroy من onOffer أثناء sync
+      const genAtSync = resetGen; try { touha.sync(fr.dt); } catch {} if (destroyed || resetGen !== genAtSync) return false; // destroy/reset من onOffer أثناء sync: صوت اللعبة القديمة لا يبعث في الجديدة
       { const needInp = !paused && (fr.hornHeld === undefined ||
           (fr.load === undefined && ((fr.throttle === undefined && fr.reverse === undefined) || fr.brake === undefined)));
         let inp = null; if (touchOk && needInp) { try { inp = touch.input(); } catch {} } // بوز/قيم صريحة: لا استطلاع لمس كل فريم
@@ -320,7 +321,7 @@ export function mountTouhaSlice(opts = {}) {
         if (gear != null && lastGearSeen != null && gear !== lastGearSeen && !foot && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // يد على الفتيس مع صوت النقلة، لا مع respawn
         if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake'); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
-        try { touch?.setBrakeLabel?.(Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'); } catch {}
+        { const bl = Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'; if (bl !== lastBrakeLabel) { lastBrakeLabel = bl; try { touch?.setBrakeLabel?.(bl); } catch {} } } // نداء عند التبديل بس لا كل فريم
         audioFrame.engineOn = hasAudio ? (fr.engineOn ?? (foot ? false : true)) : undefined;
         audioFrame.rpm = hasAudio ? rpm : undefined; audioFrame.gear = gear; audioFrame.gearSound = !teleport; // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
         audioFrame.load = smoothLoad;
@@ -373,7 +374,7 @@ export function mountTouhaSlice(opts = {}) {
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
     sfx: name => touha.sfx(name), setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setCabin: v => touha.setCabin(v), stopTransients: () => touha.stopTransients(), event: name => touha.event(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: (need, dayKey) => { seenOfferEvents.clear(); return touha.rolloverDay(need, dayKey); }, // مفتاح اليوم يوصل: تكرار لا يحيي مدفوع // يوم جديد: id الأمس لا يحجب عرض النهارده
-    reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; seenOfferEvents.clear(); lastRejectSig = ''; paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = 'drive'; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); return touha.reset(o2); }, // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
+    reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; resetGen++; seenOfferEvents.clear(); lastRejectSig = ''; paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = 'drive'; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); return touha.reset(o2); }, // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
     setPaused(v) { if (destroyed) return false; hostPaused = hostBool(v); applyPausedRef(); return paused; },
     destroy() { if (destroyed) return; destroyed = true; paused = false; hostPaused = false;
       safe(() => touch?.setInteract?.(null)); // teardown لمس/بطل قبل إعلانات touha: إعادة تركيب داخل onOffer تنجح

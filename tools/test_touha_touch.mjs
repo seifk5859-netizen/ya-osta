@@ -1021,3 +1021,17 @@ console.log(`touha touch tests round60: ${n}/${n} passed`);
   ok(interactCaption('انزل') === 'انزل', 'r60p short caption untouched');
 }
 console.log(`touha touch tests round60-player: ${n}/${n} passed`);
+
+// جولة 61: كابشن سعر طويل، وانزلاق توجيه راجع يستعيد التناظري
+{
+  const { interactCaption } = await import('../src/ui/touha/touch-controls.mjs');
+  ok(interactCaption('فوّل التانك كله بـ1800.0ج').includes('1800'), 'r61 long price not deleted from caption');
+  const st61 = createTouchInput();
+  reduceTouchEvent(st61, { type:'down', pointerId:7, control:'left' });
+  reduceTouchEvent(st61, { type:'steerDrag', pointerId:7, dx:64 });
+  const analog61 = deriveDriveInput(st61).steer;
+  reduceTouchEvent(st61, { type:'slide', pointerId:7, control:null });
+  reduceTouchEvent(st61, { type:'slide', pointerId:7, control:'left' });
+  ok(Math.abs(deriveDriveInput(st61).steer - analog61) < 0.03, 'r61 slide out and back restores analog steer, not full lock');
+}
+console.log(`touha touch tests round61: ${n}/${n} passed`);

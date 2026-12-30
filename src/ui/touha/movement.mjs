@@ -290,6 +290,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (Array.isArray(dynamicColliders)) { let dynUsed = 0; // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
     for (const b of dynamicColliders) {
       if (!b) continue;
+      const bcx = Number.isFinite(b.cx) ? b.cx : (Number.isFinite(b.minX) && Number.isFinite(b.maxX) ? (b.minX + b.maxX) / 2 : NaN);
+      const bcz = Number.isFinite(b.cz) ? b.cz : (Number.isFinite(b.minZ) && Number.isFinite(b.maxZ) ? (b.minZ + b.maxZ) / 2 : NaN);
+      if (Number.isFinite(bcx) && Number.isFinite(bcz) && Math.abs(bcx - state.x) > 32 && Math.abs(bcz - state.z) > 32) continue; // بعيد في المحورين: لا normObb ولا صندوق كل خطوة
+      if (Number.isFinite(bcx) && Math.abs(bcx - state.x) > 40) continue;
+      if (Number.isFinite(bcz) && Math.abs(bcz - state.z) > 40) continue;
       const obbBox = normObb(b, 10, obbScratch); // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
       if (!obbBox && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
           || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6)) continue;
@@ -500,7 +505,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const turningInPlace = target > 0 && speed <= 0.35 && Math.abs(turnDiff) > 0.1 && Math.abs(state.turnRate) > 0.2;
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     state.gaitPhase += state.moving
-      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), (escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, escapeDist))) / strideLen // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة مرئية
+      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), (escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, strideLen * 0.9)))) / strideLen // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة واحدة لا 14 خطوة/ث
       : Math.abs(state.turnRate) * step / Math.PI;
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
