@@ -85,7 +85,11 @@ export function serializeVehicle(v) {
 
 export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   const v = createVehicle(classSpec, fuelSpec, save ?? {});
-  const topMs = classSpec.physics.top_speed_kmh / 3.6;
+  // Same fuel-scaled top speed the step enforces: clamping a gas restore
+  // to the petrol top speed let it spawn at 160 km/h and drop to 144 in
+  // the first step.
+  const topMs = (classSpec.physics.top_speed_kmh / 3.6) *
+    clamp(v.fuelSpec.power_factor, 0.5, 1.05);
   v.speed = clamp(finite(save?.speed, 0), -4.2, topMs);
   v.steer = clamp(finite(save?.steer, 0), -1, 1);
   v.heading = wrapAngle(v.heading);
@@ -94,7 +98,10 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   v.overheated = v.engineTempC > 115;
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
   v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
-  v.rpm = v.fuelLiters > 0 ? Math.round(900 + ((frac * 5) % 1) * 3200) : 0;
+  // At exactly top speed the band wraps to 0 and rpm fell to near idle;
+  // the top of the last gear is full band, not the start of a sixth.
+  const band = frac >= 1 ? 1 : (frac * 5) % 1;
+  v.rpm = v.fuelLiters > 0 ? Math.round(900 + band * 3200) : 0;
   return v;
 }
 
@@ -143,8 +150,18 @@ function substep(v, input, dt) {
     (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
   const gripAccel = p.grip * G;
   const brakeMps2 = p.brake_mps2 * (p.mass_kg / effMass);
+  // Brake priority: drive force scales down with the brake pedal, both
+  // pedals together cancel drive (they brake to a hold instead), and a
+  // handbrake at a standstill holds against the throttle. Before, full
+  // brake + full throttle crept 6.8 m in 180 s because drive accel was
+  // added after the brake decel every substep. Load/heat/fuel/wear below
+  // still count the raw pedals: revving against a held brake is real work.
+  const bothPedals = rawThrottle > 0 && rawReverse > 0;
+  const driveScale = bothPedals || (handbrake && speedAbs < 0.15) ? 0 : 1 - brake;
+  const driveThrottle = throttle * driveScale;
+  const driveReverse = reverse * driveScale;
   let accel = 0;
-  if (throttle > 0 && v.speed >= 0) {
+  if (driveThrottle > 0 && v.speed >= 0) {
     // Launch is torque/gearing limited, not tyre-grip limited: capping at
     // grip alone launched the 110hp taxi 0-60 km/h in 3.0s and the hero
     // microbus in 3.9s. Cap by power-to-weight (loaded mass included),
@@ -153,11 +170,11 @@ function substep(v, input, dt) {
     const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.2, 3.2) *
       clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
       (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
-    accel += Math.min((throttle * powerW) / (effMass * Math.max(v.speed, 4)),
-      throttle * launchCap, gripAccel * 0.75);
+    accel += Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
+      driveThrottle * launchCap, gripAccel * 0.75);
   }
-  if (reverse > 0 && v.speed <= 0.5) {
-    accel -= Math.min(reverse * 2.2 * (p.mass_kg / effMass), gripAccel * 0.4);
+  if (driveReverse > 0 && v.speed <= 0.5) {
+    accel -= Math.min(driveReverse * 2.2 * (p.mass_kg / effMass), gripAccel * 0.4);
   }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
@@ -179,9 +196,10 @@ function substep(v, input, dt) {
   // a light brake or the handbrake alone must hold the car on a slope it
   // can overpower, and only creep (reduced) on one it cannot. Before,
   // brake 0.2 rolled away at -1.55 m/s and handbrake crept forever.
-  const holdCap = brake * brakeMps2 + (handbrake ? 0.7 * brakeMps2 : 0);
-  const holding = throttle === 0 && reverse === 0 && speedAbs < 0.15 && holdCap > 0;
-  const brakeHolds = throttle === 0 && reverse === 0 && speedAbs < 0.15 &&
+  const holdCap = brake * brakeMps2 + (handbrake ? 0.7 * brakeMps2 : 0) +
+    (bothPedals ? brakeMps2 : 0);
+  const holding = driveThrottle === 0 && driveReverse === 0 && speedAbs < 0.15 && holdCap > 0;
+  const brakeHolds = driveThrottle === 0 && driveReverse === 0 && speedAbs < 0.15 &&
     holdCap >= Math.abs(slopeAccel);
   if (holding) {
     // One holding force, counted once: the brake/handbrake decel below is
@@ -193,21 +211,24 @@ function substep(v, input, dt) {
   }
   // Drag + rolling resistance.
   accel -= 0.00035 * v.speed * speedAbs + Math.sign(v.speed) * 0.12;
+  v.speed += accel * dt;
   // Brakes never push the car backwards; handbrake locks the rear axle.
+  // Applied after integrating accel, so a brake stronger than the drive
+  // force holds the car at exactly 0 instead of creeping one substep of
+  // drive accel per frame.
   if (brake > 0 && v.speed !== 0 && !holding) {
     const decel = brake * brakeMps2 * dt;
-    v.speed -= Math.sign(v.speed) * Math.min(speedAbs, decel);
+    v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), decel);
   }
   if (handbrake && v.speed !== 0 && !holding) {
     const decel = brakeMps2 * 0.7 * dt;
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), decel);
   }
-  v.speed += accel * dt;
   const topMs = (p.top_speed_kmh / 3.6) * clamp(v.fuelSpec.power_factor, 0.5, 1.05);
   v.speed = clamp(v.speed, -4.2, topMs); // reverse capped ~15 km/h
   // Settle to a stop on the flat (or under a held brake) — never on a slope,
   // where settling would cancel the rollback the player should feel.
-  if (throttle === 0 && reverse === 0 && Math.abs(v.speed) < 0.08 &&
+  if (driveThrottle === 0 && driveReverse === 0 && Math.abs(v.speed) < 0.08 &&
       (Math.abs(grade) < 0.01 || brakeHolds)) v.speed = 0;
 
   // Bicycle model yaw, with lateral grip limit -> skid + speed scrub.
@@ -256,7 +277,7 @@ function substep(v, input, dt) {
   // Automatic gears from speed fraction; rpm follows within the gear band.
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
   v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
-  const band = (frac * 5) % 1;
+  const band = frac >= 1 ? 1 : (frac * 5) % 1; // top of last gear, see restore
   v.rpm = v.fuelLiters > 0
     ? Math.round(900 + throttle * 900 + reverse * 1400 + band * 3200)
     : 0; // empty tank: engine off, audio and dashboard must say so
@@ -265,7 +286,9 @@ function substep(v, input, dt) {
 
 export function stepVehicle(v, input = {}, dt = STEP) {
   input = input ?? {}; // a null input frame (no driver yet) must not crash
-  let remaining = clamp(dt, 0, 0.25); // tab-switch hitch never teleports the car
+  // Tab-switch hitch never teleports the car; an infinite dt is the
+  // biggest hitch of all, so it caps at 0.25 instead of stepping zero.
+  let remaining = dt === Infinity ? 0.25 : clamp(dt, 0, 0.25);
   while (remaining > 1e-9) {
     const h = Math.min(STEP, remaining);
     substep(v, input, h);
