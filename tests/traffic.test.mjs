@@ -1,0 +1,115 @@
+// tests/traffic.test.mjs — اختبارات وحدة مرور تمارا: node tests/traffic.test.mjs
+import assert from 'node:assert/strict';
+import {
+  buildLaneGraph, positionOnEdge, chooseNextEdge,
+  idmAcceleration, makeVehicle, stepTraffic, VEHICLE_LENGTH,
+} from '../src/roads/traffic.mjs';
+
+let passed = 0;
+const check = (name, fn) => { fn(); passed++; console.log('ok -', name); };
+const mulberry32 = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+
+const centers = [-180, -120, -60, 0, 60, 120, 180]; // CITY=360, BLOCK=60 زي index
+const graph = buildLaneGraph(centers, 60);
+
+check('الرسم: 49 عقدة و168 حافة موجهة', () => {
+  assert.equal(graph.nodes.length, 49);
+  assert.equal(graph.edges.length, 168);
+  for (const e of graph.edges) assert.equal(e.length, 60);
+});
+
+check('إزاحات الحارات بنفس اتفاق index (رأسي +3.4، أفقي -3.4 لاتجاه +1)', () => {
+  const v = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0);
+  const h = graph.edges.find(e => !e.vertical && e.dir === 1 && e.lane === 0);
+  assert.equal(positionOnEdge(graph, v, 0).x, 3.4);
+  assert.equal(positionOnEdge(graph, h, 0).z, -3.4);
+  assert.equal(positionOnEdge(graph, v, 60).z - positionOnEdge(graph, v, 0).z, 60);
+});
+
+check('لا يوتيرن في تقاطع داخلي، والمستقيم ممكن', () => {
+  const rng = mulberry32(7);
+  const intoCenter = graph.edges.find(e => e.to === 24 && e.vertical && e.dir === 1); // عقدة المركز (0,0)
+  let straight = 0;
+  for (let i = 0; i < 300; i++) {
+    const next = chooseNextEdge(graph, intoCenter, rng);
+    assert.ok(!(next.from === intoCenter.to && next.to === intoCenter.from), 'يوتيرن ممنوع');
+    if (next.vertical && next.dir === 1) straight++;
+  }
+  assert.ok(straight > 100, 'المستقيم مرجّح فعلًا: ' + straight);
+});
+
+check('IDM: طريق فاضي يسرّع، وقائد قريب يفرمل، ووقوف خلف واقف', () => {
+  assert.ok(idmAcceleration({ speed: 2, cruise: 10 }) > 1.5);
+  assert.ok(Math.abs(idmAcceleration({ speed: 10, cruise: 10 })) < 0.01);
+  assert.ok(idmAcceleration({ speed: 10, cruise: 10, gap: 6, leaderSpeed: 0 }) < -2);
+  assert.ok(idmAcceleration({ speed: 0, cruise: 10, gap: 2, leaderSpeed: 0 }) <= 0.01);
+});
+
+check('مدخلات فاسدة لا تولّد NaN', () => {
+  const v = makeVehicle(graph.edges[0], { s: NaN, speed: NaN, cruise: NaN });
+  stepTraffic(graph, [v], NaN, mulberry32(1));
+  assert.ok(Number.isFinite(v.s) && Number.isFinite(v.speed));
+  assert.equal(buildLaneGraph(null, NaN).edges.length, 0);
+});
+
+check('محاكاة 120 ثانية: 16 عربية تلف وتكمل بلا اختراق ولا NaN ولا خروج من الشبكة', () => {
+  const rng = mulberry32(42);
+  const vehicles = [];
+  for (let i = 0; i < 16; i++) {
+    const edge = graph.edges[Math.floor(rng() * graph.edges.length)];
+    vehicles.push(makeVehicle(edge, { s: rng() * 50, speed: 5 + rng() * 5, cruise: 7 + rng() * 6 }));
+  }
+  const startEdges = new Set(vehicles.map(v => v.edge.id));
+  let turns = 0, minCenterGap = Infinity;
+  const prevEdge = vehicles.map(v => v.edge.id);
+  for (let t = 0; t < 120; t += 1 / 30) {
+    stepTraffic(graph, vehicles, 1 / 30, rng);
+    vehicles.forEach((v, i) => {
+      assert.ok(Number.isFinite(v.s) && Number.isFinite(v.speed));
+      assert.ok(v.s >= 0 && v.s <= v.edge.length);
+      assert.ok(v.speed >= 0 && v.speed <= 17);
+      if (v.edge.id !== prevEdge[i]) { turns++; prevEdge[i] = v.edge.id; }
+      const p = positionOnEdge(graph, v.edge, v.s);
+      assert.ok(Math.abs(p.x) <= 184 && Math.abs(p.z) <= 184, 'بره المدينة');
+    });
+    for (const a of vehicles) for (const b of vehicles)
+      if (a !== b && a.edge.id === b.edge.id && b.s > a.s)
+        minCenterGap = Math.min(minCenterGap, b.s - a.s);
+  }
+  assert.ok(turns > 100, 'لفات كفاية: ' + turns);
+  assert.ok(minCenterGap > VEHICLE_LENGTH * 0.75, 'أقل فجوة مركزية: ' + minCenterGap.toFixed(2));
+  console.log('   لفات/عبور تقاطعات:', turns, '| أقل فجوة مركزية (م):', minCenterGap.toFixed(2),
+    '| حواف بداية مختلفة:', startEdges.size);
+});
+
+check('حتمية: نفس البذرة = نفس النتيجة', () => {
+  const run = () => {
+    const rng = mulberry32(99);
+    const vs = [makeVehicle(graph.edges[10], { s: 5, speed: 8, cruise: 11 })];
+    for (let t = 0; t < 30; t += 1 / 30) stepTraffic(graph, vs, 1 / 30, rng);
+    return [vs[0].edge.id, +vs[0].s.toFixed(6), +vs[0].speed.toFixed(6)];
+  };
+  assert.deepEqual(run(), run());
+});
+
+check('طابور على حافة واحدة: السريع ورا البطيء يهدي ولا يخترقه', () => {
+  const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0 && graph.nodes[e.from].z === -180);
+  const slow = makeVehicle(edge, { s: 45, speed: 4, cruise: 4 });
+  const fast = makeVehicle(edge, { s: 20, speed: 13, cruise: 13 });
+  let minGap = Infinity;
+  for (let t = 0; t < 20; t += 1 / 30) {
+    stepTraffic(graph, [slow, fast], 1 / 30, () => 0); // rng=0 يختار المستقيم المرجّح أولًا
+    if (slow.edge.id === fast.edge.id && slow.s > fast.s)
+      minGap = Math.min(minGap, slow.s - fast.s - VEHICLE_LENGTH);
+    assert.ok(fast.speed >= 0);
+  }
+  assert.ok(minGap > 0.5, 'فجوة صافية دنيا: ' + minGap.toFixed(2));
+  console.log('   فجوة صافية دنيا في الطابور (م):', minGap.toFixed(2));
+});
+
+console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
