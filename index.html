@@ -92,6 +92,7 @@ import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { mountCastScene } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
 import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
 
@@ -315,6 +316,13 @@ for (let i = 0; i < 26; i++) {
   walkers.push({ mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
     speed: 1.1 + rnd() * .9, phase: rnd() * 9 });
 }
+
+/* طاقم العمارة (شهد): العائلة والبواب والجيران الستة بمظاهرهم
+   الثابتة في أقرب عمارة لبداية اللاعب، يظهر كلٌّ حسب جدوله:
+   بواب وحاج قعدة شاي عند المدخل، أم كريم في بلكونة دورها،
+   وكريم على السطح ليلًا. داخل الشقة/الشغل = مخفي. */
+const castScene = mountCastScene(THREE, scene, city.plan,
+  { near: { x: player.pos.x, z: player.pos.z } });
 
 /* البطل نفسه (سيف seq275: «فين شخصية البطل؟»): جسم واحد كامل التفاصيل
    يقف جنب التاكسي قبل الوردية، وينزل/يمشي/يجري/يركب في اللعب بحركة
@@ -1322,6 +1330,7 @@ function animate() {
     poseHeroDrive(seatedHero, player.steer, seatedGearT);
     updateGearLever(gearLever, vehicle.gear);
   }
+  castScene?.update(game.hour, performance.now() / 1000, player.pos.x, player.pos.z);
   renderer.render(scene, camera);
 }
 if (offersLive) clearPassenger(); else newPassenger(); refreshHUD(); drawMinimap(); animate();
