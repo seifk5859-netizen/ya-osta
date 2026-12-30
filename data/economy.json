@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "currency": "EGP",
   "note": "Single source of truth for economy constants. Home/family/shop modules must read from here, not hard-code. Test/balancing numbers from Monte Carlo sim (docs/economy-balance.md, tools/economy_sim.py), seed 1900, 1000x30-day runs.",
   "start": {
@@ -51,7 +51,11 @@
     "gas": {
       "price_per_unit": 8.0,
       "km_per_unit": 10,
-      "balance_warning": "gas strictly dominates (+62 EGP/day vs 92 at regular) with no downside modelled; needs conversion cost / fewer stations / power penalty, or price ~11-12, before launch"
+      "conversion_cost_one_time": 1800,
+      "power_factor": 0.9,
+      "engine_wear_factor": 1.15,
+      "station_scarcity": "gas stations only at district-edge mechanic/fuel stops, not every fuel stop (shops.json mechanic types)",
+      "balance_note": "Decided 2026-12-30 (Samah, 19:30 slot): gas no longer strictly dominates. Saving vs 92 is ~62 EGP/day at regular pace, so 1800 conversion pays back in ~29 working days; power_factor 0.9 and wear 1.15 match data/vehicles.json fuel.gas (Tamer driving model), so the trade-off is felt in driving, not price only. Casual players should stay on 92; grinders benefit late. Re-tune after Mokhtar integration + playtest."
     }
   },
   "fixed_costs": {
