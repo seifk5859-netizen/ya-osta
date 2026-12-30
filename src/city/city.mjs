@@ -4,22 +4,22 @@
 // بـ InstancedMesh buckets بدل Mesh لكل مبنى/نخلة/عمود (draw calls كانت ~594+).
 export const CITY_SIZE = 360, BLOCK = 60, ROAD_W = 14;
 export const SHOPS = [
-  { name: 'كشري البحر', color: '#b71c1c', kind: 'food' },
-  { name: 'سوبر ماركت النور', color: '#1565c0', kind: 'market' },
-  { name: 'صيدلية الشفا', color: '#2e7d32', kind: 'pharmacy' },
-  { name: 'قهوة الأسطى', color: '#4e342e', kind: 'cafe' },
-  { name: 'ميكانيكي الحاج', color: '#37474f', kind: 'mechanic' },
-  { name: 'كشك السعادة', color: '#6a1b9a', kind: 'kiosk' },
-  { name: 'عصير قصب طازة', color: '#00838f', kind: 'juice' },
-  { name: 'مخبز البلدي', color: '#ef6c00', kind: 'bakery' },
-  { name: 'جزارة الحاج علي', color: '#8e2424', kind: 'butcher' },
-  { name: 'ملابس النور', color: '#ad1457', kind: 'clothes' },
-  { name: 'موبايلات تك', color: '#283593', kind: 'mobile' },
-  { name: 'حلاق الأسطى', color: '#00695c', kind: 'barber' },
-  { name: 'خضري الحتة', color: '#558b2f', kind: 'greengrocer' },
-  { name: 'مغسلة الصفا', color: '#0277bd', kind: 'laundry' },
-  { name: 'سباكة وكهربا', color: '#6d4c41', kind: 'hardware' },
-  { name: 'مكتبة المعرفة', color: '#4527a0', kind: 'stationery' },
+  { name: 'كشري البحر', color: '#b71c1c', kind: 'food' , signBg: '#c1272d', signFg: '#ffd23f', signH: 1.0, kelvin: 2700, awning: 'canvas_awning_red', fixtures: 4 },
+  { name: 'سوبر ماركت النور', color: '#1565c0', kind: 'market' , signBg: '#0b6e2f', signFg: '#ffffff', signH: 1.0, kelvin: 5000, awning: 'striped_awning_green', fixtures: 5 },
+  { name: 'صيدلية الشفا', color: '#2e7d32', kind: 'pharmacy' , signBg: '#ffffff', signFg: '#0a7a3d', signH: 0.9, kelvin: 6000, awning: 'none', fixtures: 4 },
+  { name: 'قهوة الأسطى', color: '#4e342e', kind: 'cafe' , signBg: '#3d2b1f', signFg: '#f2c14e', signH: 0.9, kelvin: 2700, awning: 'canvas_awning_brown', fixtures: 4 },
+  { name: 'ميكانيكي الحاج', color: '#37474f', kind: 'mechanic' , signBg: '#222222', signFg: '#ff8c1a', signH: 1.0, kelvin: 4000, awning: 'roller_shutter_half', fixtures: 4 },
+  { name: 'كشك السعادة', color: '#6a1b9a', kind: 'kiosk' , signBg: '#1446a0', signFg: '#ffffff', signH: 0.6, kelvin: 4000, awning: 'metal_awning', fixtures: 4 },
+  { name: 'عصير قصب طازة', color: '#00838f', kind: 'juice' , signBg: '#e86a00', signFg: '#ffffff', signH: 0.9, kelvin: 5000, awning: 'striped_awning_orange', fixtures: 4 },
+  { name: 'مخبز البلدي', color: '#ef6c00', kind: 'bakery' , signBg: '#8a4b16', signFg: '#fff3d6', signH: 0.9, kelvin: 2700, awning: 'canvas_awning_beige', fixtures: 4 },
+  { name: 'جزارة الحاج علي', color: '#8e2424', kind: 'butcher' , signBg: '#7a1020', signFg: '#ffffff', signH: 0.9, kelvin: 4500, awning: 'striped_awning_red', fixtures: 4 },
+  { name: 'ملابس النور', color: '#ad1457', kind: 'clothes' , signBg: '#5b2a86', signFg: '#ffd7f2', signH: 0.9, kelvin: 3500, awning: 'none', fixtures: 4 },
+  { name: 'موبايلات تك', color: '#283593', kind: 'mobile' , signBg: '#0d1b3e', signFg: '#35c4ff', signH: 0.9, kelvin: 6000, awning: 'none', fixtures: 4 },
+  { name: 'حلاق الأسطى', color: '#00695c', kind: 'barber' , signBg: '#111111', signFg: '#e8e8e8', signH: 0.8, kelvin: 5000, awning: 'none', fixtures: 4 },
+  { name: 'خضري الحتة', color: '#558b2f', kind: 'greengrocer' , signBg: '#1e7a1e', signFg: '#fff7ae', signH: 0.8, kelvin: 4000, awning: 'canvas_awning_green', fixtures: 3 },
+  { name: 'مغسلة الصفا', color: '#0277bd', kind: 'laundry' , signBg: '#2a7fbf', signFg: '#ffffff', signH: 0.8, kelvin: 5000, awning: 'none', fixtures: 3 },
+  { name: 'سباكة وكهربا', color: '#6d4c41', kind: 'hardware' , signBg: '#b3540e', signFg: '#ffffff', signH: 0.9, kelvin: 4000, awning: 'metal_awning', fixtures: 3 },
+  { name: 'مكتبة المعرفة', color: '#4527a0', kind: 'stationery' , signBg: '#274690', signFg: '#ffe45e', signH: 0.8, kelvin: 5000, awning: 'none', fixtures: 3 },
 ];
 // واجهات سادة (بلا محل) — 4 أنماط: محارة/طوب/حديث/قديم
 export const PLAIN_VARIANTS = 4;
@@ -159,12 +159,38 @@ function drawFacade(g, x0, y0, w, h, variant, rnd) {
         for (let k = 0; k < 3; k++) { g.fillStyle = cols2[Math.floor(rnd() * 4)];
           g.fillRect(x + 2 + k * ww / 3, y + hh + 9, ww / 3 - 4, 12); } }
     }
-    if (shop) {
-      g.fillStyle = shop.color; g.fillRect(0, h - fh, w, fh);
-      g.fillStyle = '#fff'; g.font = 'bold 36px system-ui'; g.textAlign = 'center';
-      g.fillText(shop.name, w / 2, h - fh + 44, w - 16);
-      g.fillStyle = '#14202acc'; g.fillRect(16, h - fh + 56, w - 32, fh - 64);
-      g.fillStyle = '#ffe082'; for (let i = 0; i < 5; i++) g.fillRect(28 + i * (w - 56) / 5, h - fh + 64, 24, 28);
+    if (shop) { // هوية visual من data/shops.json (سماح): لافتة/مظلة/إضاءة/داخلية لكل نوع
+      const gy = h - fh, band = Math.max(30, fh * shop.signH / 3.2);
+      g.fillStyle = shop.signBg; g.fillRect(0, gy, w, band);
+      g.fillStyle = shop.signFg; g.font = 'bold 32px system-ui'; g.textAlign = 'center';
+      g.fillText(shop.name, w / 2, gy + band - 12, w - 16);
+      let wy = gy + band + 4;
+      if (shop.awning !== 'none') {
+        const ah = 16;
+        if (shop.awning.startsWith('striped')) for (let x = 0; x < w; x += 32) {
+          g.fillStyle = shop.signBg; g.fillRect(x, wy, 16, ah);
+          g.fillStyle = '#f5efe2'; g.fillRect(x + 16, wy, 16, ah);
+        } else if (shop.awning.includes('metal') || shop.awning.includes('roller')) {
+          g.fillStyle = '#8a8f94'; g.fillRect(0, wy, w, ah);
+          g.fillStyle = '#6d7278'; for (let y = wy + 3; y < wy + ah; y += 4) g.fillRect(0, y, w, 2);
+        } else { g.fillStyle = shop.signBg; g.globalAlpha = .82; g.fillRect(0, wy, w, ah); g.globalAlpha = 1; }
+        wy += ah + 3;
+      }
+      const glow = shop.kelvin <= 3000 ? '#ffb45e' : shop.kelvin <= 4000 ? '#ffd9a0'
+        : shop.kelvin <= 5000 ? '#fff2cc' : '#dff2ff';
+      g.fillStyle = '#14202acc'; g.fillRect(14, wy, w - 28, h - wy - 8);
+      g.fillStyle = glow; g.globalAlpha = .9;
+      const n = shop.fixtures + 2;
+      for (let i = 0; i < n; i++) {
+        const fx = 24 + i * (w - 48) / n, fhgt = 22 + ((i * 37 + shop.kelvin) % 26);
+        g.fillRect(fx, h - 12 - fhgt, (w - 48) / n - 8, fhgt);
+      }
+      g.globalAlpha = 1;
+      if (shop.kind === 'pharmacy') { g.fillStyle = '#0a7a3d';
+        g.fillRect(w - 44, wy + 8, 10, 30); g.fillRect(w - 54, wy + 18, 30, 10); }
+      if (shop.kind === 'barber') for (let i = 0; i < 5; i++) {
+        g.fillStyle = ['#c1272d', '#f5efe2', '#1446a0'][i % 3];
+        g.fillRect(20, wy + 6 + i * 9, 12, 9); }
     } else { // مدخل عمارة
       g.fillStyle = '#3e2f22'; g.fillRect(w / 2 - 20, h - fh + 8, 40, fh - 8);
       g.fillStyle = '#ffd98a'; g.fillRect(w / 2 - 14, h - fh + 16, 28, 18);
@@ -293,10 +319,10 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       balconyMats.push(M(px, f * 3.1 + .2, pz, dir[1] ? 3.4 : 1.1, .18, dir[1] ? 1.1 : 3.4));
       if (rnd() < .5) acMats.push(M(px + (dir[1] ? 1.2 : dir[0] * .2), f * 3.1 + 1.6, pz + (dir[0] ? 1.2 : dir[1] * .2), .9, .7, .5));
     }
-    if (b.shop) {
+    if (b.shop && b.shop.awning !== 'none') { // مظلة 3D فقط لمن له مظلة في visual، بلون لافتته
       awningMats.push(M(b.x + dir[0] * (front + 1.1), 3.4, b.z + dir[1] * (front + 1.1),
         dir[1] ? Math.min(span * .8, 12) : 2.2, .16, dir[1] ? 2.2 : Math.min(span * .8, 12)));
-      awningColors.push(new THREE.Color(b.shop.color));
+      awningColors.push(new THREE.Color(b.shop.signBg));
     }
     tankMats.push(M(b.x + (b.seed - .5) * b.w * .5, b.h + 1.05, b.z + (rnd() - .5) * b.d * .5, 1, 1, 1));
     dishMats.push(M(b.x + (rnd() - .5) * b.w * .6, b.h + .8, b.z + (rnd() - .5) * b.d * .6, 1, 1, 1, rnd() * 3, .7));
