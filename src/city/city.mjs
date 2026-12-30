@@ -813,13 +813,24 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
     }
     // أطلس يفط 2x8: كل خلية اسم محل بألوان سماح؛ جوانب الصندوق من ركن الخلية
-    const signAtlas = canvasTex(THREE, 2048, 1024, g => { // خلية 1024x128 = نسبة اليافطة 8-9:1
+    // أطلس 2048x1536: الثلثان العلويان يفط أفقية (خلية 1024x128)، والثلث
+    // السفلي خلايا مربعة 256x256 ليفط عمودية (blade) باسم مكدّس الأسطر —
+    // فرض خلية 8:1 على وجه عمودي يشوّه الحروف ~14 مرة (فحص agent02).
+    const signAtlas = canvasTex(THREE, 2048, 1536, g => {
       SHOPS.forEach((shop, i) => {
         const x0 = (i % 2) * 1024, y0 = Math.floor(i / 2) * 128;
         g.fillStyle = shop.signBg; g.fillRect(x0, y0, 1024, 128);
         g.fillStyle = shop.signFg; g.font = 'bold 84px system-ui';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(shop.name, x0 + 512, y0 + 68, 960);
+        const bx = (i % 8) * 256, by = 1024 + Math.floor(i / 8) * 256;
+        g.fillStyle = shop.signBg; g.fillRect(bx, by, 256, 256);
+        g.strokeStyle = shop.signFg; g.lineWidth = 10;
+        g.strokeRect(bx + 8, by + 8, 240, 240);
+        g.fillStyle = shop.signFg; g.font = 'bold 46px system-ui';
+        const words = shop.name.split(' ');
+        words.forEach((wd, wi) =>
+          g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
       });
     }, rnd);
     const base = new THREE.BoxGeometry(1, 1, 1);
@@ -827,6 +838,8 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     const pos = [], nor = [], uv = [], idx = [], col = []; // تلوين لكل يافطة
     const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
+    let vBase = 0, bladeCount = 0;
+    const BLADE_KINDS = new Set(['pharmacy', 'mobile', 'barber', 'clothes', 'stationery', 'laundry']);
     plan.signs.forEach((sg, si) => {
       // تباين اليُفط لكل محل (سماح): هاش ثابت من موضع اليافطة بالسنتيمتر
       // يختار إضاءة .80/.87/.94/1.0 ولمحة دافئة أو باردة خفيفة، فلا تتوهج
@@ -843,19 +856,57 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[sg.face]);
       mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
         new THREE.Vector3(sg.w, sg.h, sg.thickness));
-      const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 8;
+      const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 12;
       for (let i = 0; i < bp.count; i++) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
-          uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 8);
+          uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 12);
           col.push(tint[0], tint[1], tint[2]);
         } else { // جوانب/ظهر: لون خلفية الخلية مخفوتًا لا حافة مشبعة
           uv.push(u0 + .004, vTop - .004); col.push(.55, .53, .51);
         }
       }
-      for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + si * bp.count);
+      for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + vBase);
+      vBase += bp.count;
+      // يافطة عمودية (سماح) لأنواع خدمية تُقرأ من امتداد الرصيف: لوحة
+      // مربعة .8x.8م بارزة .8م عن الواجهة، قاعها 2.45م (خلوص مشاة >2.2م)
+      // وقمتها 3.25م تحت المظلة (3.31م) وقاع اليافطة الأفقية (3.58م).
+      // نفس الـMesh والأطلس والـtint: صفر draw calls، +24 مثلثًا للمحل
+      // (لوحة + ذراع تثبيت) لأنواع مختارة فقط لا كل المحلات.
+      if (BLADE_KINDS.has(sg.kind)) {
+        bladeCount++;
+        const dir = FACE_DIR[sg.face], tan = [dir[1], -dir[0]];
+        const endU = sg.w / 2 + .02; // عند طرف اليافطة الأفقية
+        const cx = sg.x + tan[0] * endU + dir[0] * .29;
+        const cz = sg.z + tan[1] * endU + dir[1] * .29;
+        const bu0 = (shopIdx % 8) / 8, bvTop = 1 / 3 - Math.floor(shopIdx / 8) / 6;
+        const qb = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
+        const boxes = [
+          { x: cx, y: 2.85, z: cz, sx: .8, sy: .8, sz: .09, blade: true },
+          { x: cx, y: 3.29, z: cz, sx: .84, sy: .05, sz: .05, blade: false }, // ذراع
+        ];
+        for (const bx of boxes) {
+          mtx.compose(new THREE.Vector3(bx.x, bx.y, bx.z), qb,
+            new THREE.Vector3(bx.sx, bx.sy, bx.sz));
+          for (let i = 0; i < bp.count; i++) {
+            v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
+            const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(qb);
+            nor.push(n.x, n.y, n.z);
+            if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
+              const uu = bn.getZ(i) > .5 ? bu.getX(i) : 1 - bu.getX(i); // قلب U خلفيًا ضد المرآة
+              uv.push(bu0 + uu / 8, bvTop - (1 - bu.getY(i)) / 6);
+              col.push(tint[0], tint[1], tint[2]);
+            } else {
+              uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
+            }
+          }
+          for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + vBase);
+          vBase += bp.count;
+        }
+      }
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -874,7 +925,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.3;');
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor';
-    const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 12);
+    const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 12 + bladeCount * 24);
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
     group.userData.signMat = signMat;
