@@ -15,6 +15,7 @@ export function createPhoneState(opts = {}) {
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
     offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn}
+    nextOffer: null, // عرض تالٍ واحد يستنى حسم الحالي، وساعته تبدأ عند الترقية
   };
 }
 
@@ -40,6 +41,7 @@ export function notify(state, channel, text = null) {
   if (!state.unread || typeof state.unread !== 'object') state.unread = { messages: 0, delivery: 0, family: 0 };
   if (!state.inbox || typeof state.inbox !== 'object') state.inbox = {};
   if (!Object.hasOwn(state.unread, channel)) return { ok: false, reason: 'unknown_channel' };
+  if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
   if (typeof text === 'string' && text) state.inbox[channel] = text.slice(0, 140);
   if (!(state.open && state.app === channel)) state.unread[channel] += 1;
   return { ok: true, unread: state.unread[channel] };
@@ -50,9 +52,9 @@ export function sendFamilyNeeds(state) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state', wallet: 0 };
   state.wallet = Math.floor(money(state.wallet));
   state.familySentToday = Math.floor(money(state.familySentToday));
-  state.familyNeed = money(state.familyNeed);
-  const need = Math.round(state.familyNeed);
-  if (need === 0) return { ok: false, reason: 'nothing_needed', wallet: state.wallet };
+  state.familyNeed = Math.round(money(state.familyNeed)); // جنيهات صحيحة: لا كسر يفضل في مصدر الحقيقة
+  const need = state.familyNeed;
+  if (need === 0) return { ok: false, reason: 'nothing_needed', wallet: state.wallet, message: 'طلبات البيت خلصانة النهاردة ✅' };
   if (state.wallet < need) {
     return { ok: false, reason: 'insufficient_wallet', wallet: state.wallet, need,
              message: `المحفظة ${state.wallet} ج وطلبات البيت ${need} ج — اشتغل وردية كمان` };
@@ -60,6 +62,8 @@ export function sendFamilyNeeds(state) {
   state.wallet -= need;
   state.familySentToday += need;
   state.familyNeed = 0;
+  if (state.inbox) delete state.inbox.family; // رسالة البيت القديمة لا تخفي حالة اليوم
+  if (state.unread) state.unread.family = 0;
   return { ok: true, wallet: state.wallet, sent: need, message: 'طلبات البيت اتبعتت' };
 }
 
@@ -97,43 +101,62 @@ export function setOffer(state, offer = {}) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!offer || typeof offer !== 'object') return { ok: false, reason: 'bad_offer' };
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
-  // عرض معلّق لا يُبدَّل تحت صباع اللاعب: نفس id تحديث صامت، وغيره يُرفض لحد ما يخلص
-  if (state.offer && String(offer.id ?? '') !== state.offer.id) return { ok: false, reason: 'offer_pending', offer: state.offer };
-  const sameOffer = !!state.offer;
   const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
-  state.offer = {
+  const incoming = {
     id: String(offer.id ?? `${kind}-${Date.now()}`).slice(0, 64),
     kind,
     text: String(offer.text ?? (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
     fare: Math.round(money(offer.fare)),
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)),
   };
-  if (!sameOffer) notify(state, kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
+  // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
+  if (state.offer && incoming.id === state.offer.id) return { ok: true, duplicate: true, offer: state.offer };
+  if (state.nextOffer && incoming.id === state.nextOffer.id) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
+  if (state.offer) { // ضغط شغلانات متزامنة جزء من اللعب: واحد يستنى بدل ما يضيع بصمت
+    if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: state.offer, nextOffer: state.nextOffer };
+    state.nextOffer = incoming;
+    return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
+  }
+  state.offer = incoming;
+  notify(state, kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
   return { ok: true, offer: state.offer };
+}
+function clearOfferNotice(state, offer) { // حسم العرض ينضف badge ونصه، لا يفضل كأنه جديد
+  const ch = offer?.kind === 'delivery' ? 'delivery' : 'messages';
+  if (state.unread) state.unread[ch] = 0;
+  if (state.inbox && state.inbox[ch] === offer?.text) delete state.inbox[ch];
+}
+function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني
+  if (!state.nextOffer || batteryDead(state)) return null;
+  state.offer = state.nextOffer; state.nextOffer = null;
+  notify(state, state.offer.kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
+  return state.offer;
 }
 export function tickOffer(state, seconds) {
   if (!state?.offer) return { ok: false, reason: 'no_offer' };
   if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0; // مهلة فاسدة تنتهي، لا تعيش للأبد
   state.offer.expiresIn -= Math.max(0, Number.isFinite(seconds) ? seconds : 0);
   if (state.offer.expiresIn <= 0) {
-    const expired = state.offer; state.offer = null;
-    return { ok: true, expired };
+    const expired = state.offer; state.offer = null; clearOfferNotice(state, expired);
+    return { ok: true, expired, promoted: promoteNextOffer(state) };
   }
   return { ok: true, remaining: state.offer.expiresIn };
 }
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!state.offer) return { ok: false, reason: 'no_offer' };
-  if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; return { ok: false, reason: 'offer_expired', expired }; }
+  if (!Number.isFinite(state.offer.expiresIn) || state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); return { ok: false, reason: 'offer_expired', expired, promoted: promoteNextOffer(state) }; }
   if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
-  const offer = state.offer; state.offer = null; // مرة واحدة: ضغطة تانية لا تكرر القبول
-  return { ok: true, accepted: !!accept, offer };
+  const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
+  return { ok: true, accepted: !!accept, offer, promoted: promoteNextOffer(state) };
 }
 
 // يوم جديد: تصفير المبعوت وضبط حاجة اليوم (المضيف يقرر الرقم من الاقتصاد).
 export function rolloverDay(state, need = 0) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   state.familySentToday = 0;
-  state.familyNeed = money(need);
+  state.familyNeed = Math.round(money(need));
+  if (state.inbox) delete state.inbox.family;
+  if (state.unread) state.unread.family = 0;
   return { ok: true, familyNeed: state.familyNeed };
 }

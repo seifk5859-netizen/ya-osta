@@ -17,7 +17,7 @@ export function createAudioEngine(opts = {}) {
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC(); generation += 1; active = 0; engine = null; lastEngine = -1; // لا موتور زومبي من سياق ميت for (const k in lastAt) lastAt[k] = -9;
+      ctx = new AC(); generation += 1; active = 0; engine = null; lastEngine = -1; for (const k in lastAt) lastAt[k] = -9; // لا موتور زومبي ولا صمت خنق من سياق ميت
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ

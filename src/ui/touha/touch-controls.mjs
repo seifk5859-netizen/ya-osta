@@ -114,9 +114,9 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
     b.addEventListener('pointercancel', handler('cancel'));
     b.addEventListener('lostpointercapture', handler('lostcapture'));
     b.addEventListener('contextmenu', e => e.preventDefault?.());
-    b.addEventListener('keydown', e => { if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
+    b.addEventListener('keydown', e => { if (destroyed || !enabled || e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
       e.preventDefault?.(); reduceTouchEvent(state, { type: 'down', pointerId: 'kbd', control: kind }); emit(); });
-    b.addEventListener('keyup', e => { if (e.key !== ' ' && e.key !== 'Enter') return;
+    b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return;
       reduceTouchEvent(state, { type: 'up', pointerId: 'kbd', control: kind }); emit(); });
     btns[kind] = b;
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)

@@ -177,9 +177,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   function viewText() {
     switch (phone.app) {
       case 'job': return `🚖 ${phone.job?.text ?? 'مفيش شغلانة دلوقتي'}${phone.job?.fare ? ` — الأجرة ${formatMoney(phone.job.fare)}` : ''}`;
-      case 'family': return phone.inbox?.family ? `🏠 ${phone.inbox.family}` : phone.familyNeed > 0
-        ? `🏠 طلبات البيت: ${familyBasket(phone.familyNeed).map(x => `${x.name} ${formatMoney(x.amount)}`).join('، ')} — الإجمالي ${formatMoney(phone.familyNeed)}`
-        : '🏠 طلبات البيت خلصانة النهاردة ✅';
+      case 'family': { const basket = Math.round(phone.familyNeed ?? 0) > 0
+          ? `طلبات البيت: ${familyBasket(phone.familyNeed).map(x => `${x.name} ${formatMoney(x.amount)}`).join('، ')} — الإجمالي ${formatMoney(Math.round(phone.familyNeed))}`
+          : 'طلبات البيت خلصانة النهاردة ✅'; // الرسالة لا تخفي السلة والإجمالي
+        return `🏠 ${phone.inbox?.family ? `${phone.inbox.family} — ` : ''}${basket}`; }
       case 'wallet': return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}`;
       case 'map': return '🗺️ الخريطة المصغرة تحت على الشاشة — الهدف بالأصفر';
       case 'messages': return phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة';
@@ -196,7 +197,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted,
-      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn), batteryDead(phone)]);
+      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, batteryDead(phone)]);
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);
@@ -212,13 +213,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       appBtns[app].innerHTML = `${APP_LABELS[app]}${badge ? `<span class="tp-badge">${badge}</span>` : ''}`;
       appBtns[app].setAttribute?.('aria-pressed', String(phone.app === app));
     }
-    view.textContent = phone.offer
-      ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية`
+    const offerHere = phone.offer && ((phone.offer.kind === 'delivery' && phone.app === 'delivery') || (phone.offer.kind !== 'delivery' && phone.app === 'job'));
+    view.textContent = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
+      ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
       : viewText();
     offerRow.hidden = !phone.offer;
     banner.hidden = !(phone.offer && !phone.open); // العرض يتشاف وانت سايق
-    if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية`;
-    action.hidden = !((phone.app === 'family' && phone.familyNeed > 0) || (phone.app === 'settings' && audio));
+    if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`;
+    action.hidden = !((phone.app === 'family' && Math.round(phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio)); // لا زر ميت لحاجة كسرية
     action.textContent = phone.app === 'settings'
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠';
     return true;

@@ -57,10 +57,11 @@ export function stepHero(state, input, dt, colliders = []) {
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   else { const cap = SPEEDS.walk * rule.speedMul; const sp = Math.hypot(state.vx, state.vz);
     if (!rule.canRun && sp > cap && sp > 0) { state.vx *= cap / sp; state.vz *= cap / sp; } } // مسكة جديدة تقصص السرعة فورًا
-  const accel = target > 0 ? 6 : 10; // م/ث²
-  const blend = 1 - Math.exp(-accel * step / Math.max(target, 1)); // مستقل عن معدل الفريمات
-  state.vx += (dx - state.vx) * blend;
-  state.vz += (dz - state.vz) * blend;
+  // قصور حقيقي: السرعة تقترب من الهدف بتسارع/تباطؤ محدود (م/ث²)، لا قفزة فريم واحد
+  const rate = (target > 0 ? 5.5 : 7) * step;
+  const dvx = dx - state.vx, dvz = dz - state.vz, dv = Math.hypot(dvx, dvz);
+  if (dv <= rate) { state.vx = dx; state.vz = dz; }
+  else if (dv > 0) { state.vx += dvx / dv * rate; state.vz += dvz / dv * rate; }
   // تكامل منفصل المحاور + اصطدام منزلق اختياري بنفس صيغة عوائق index.html {minX,maxX,minZ,maxZ}
   let hit = false;
   const boxes = Array.isArray(colliders) ? colliders : [];

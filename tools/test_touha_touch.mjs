@@ -51,3 +51,17 @@ tc7.setEnabled(true); tc7.setMode('foot');
 ok(tc7.mode === 'foot', 'setMode foot for on-foot hero');
 tc7.destroy();
 console.log(`touha touch tests round7: ${n}/${n} passed`);
+
+// جولة 8: كيبورد الأزرار لا يتجاوز التعطيل/التدمير
+const doc8 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const inputs8 = [];
+const tc8 = mountTouchControls({ doc: doc8, onInput: i => inputs8.push(i) });
+const gasBtn8 = doc8.body.children[0].children[1].children[1].children[2];
+tc8.setEnabled(false); inputs8.length = 0;
+gasBtn8.l.keydown({ key: ' ', repeat: false, preventDefault(){} });
+ok(tc8.input().gas === false && inputs8.length === 0, 'keyboard cannot drive while disabled');
+tc8.setEnabled(true); tc8.destroy(); inputs8.length = 0;
+gasBtn8.l.keydown({ key: 'Enter', repeat: false, preventDefault(){} });
+ok(inputs8.length === 0, 'keyboard cannot drive after destroy');
+console.log(`touha touch tests round8: ${n}/${n} passed`);
