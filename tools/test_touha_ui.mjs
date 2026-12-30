@@ -687,3 +687,16 @@ setOffer(ph16, { id: 'b16', fare: 60, expiresIn: 30 });
 const tick16 = tickOffer(ph16, 3600);
 ok(tick16.expired?.id === 'a16' && tick16.expiredQueued?.id === 'b16' && !ph16.offer, 'queued offer aged out in background, not promoted fresh');
 console.log(`touha ui tests round16c: ${n}/${n} passed`);
+
+// جولة 17: عيوب مراجعة الشريحة المثبتة
+const ph17 = createPhoneState({ wallet: 500, familyNeed: 180, battery: 0 });
+ok(!sendFamilyNeeds(ph17).ok && ph17.wallet === 500, 'dead battery: family send refused at state layer');
+const ph17b = createPhoneState({}); ph17b.unread.evil = 0;
+ok(!notify(ph17b, 'evil').ok, 'notify channel whitelist vs polluted unread');
+const ph17c = createPhoneState({});
+setOffer(ph17c, { id: '1', kind: 'job', fare: 50 });
+const q17 = setOffer(ph17c, { id: '1', kind: 'delivery', fare: 60 });
+ok(q17.queued && ph17c.nextOffer.kind === 'delivery', 'offer id collision across kinds queues, not dropped');
+const { formatMoney: fm17 } = await import('../src/ui/touha/hud.mjs');
+ok(fm17('500') === '500 ج', 'formatMoney parses numeric string');
+console.log(`touha ui tests round17: ${n}/${n} passed`);

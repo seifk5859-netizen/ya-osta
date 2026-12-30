@@ -42,7 +42,7 @@ export function notify(state, channel, text = null) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!state.unread || typeof state.unread !== 'object') state.unread = { messages: 0, delivery: 0, family: 0 };
   if (!state.inbox || typeof state.inbox !== 'object') state.inbox = {};
-  if (!Object.hasOwn(state.unread, channel)) return { ok: false, reason: 'unknown_channel' };
+  if (!['messages','delivery','family'].includes(channel)) return { ok: false, reason: 'unknown_channel' }; // قائمة بيضاء: مفتاح ملوث في unread لا يخلق قناة
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
   if (!Number.isFinite(state.unread[channel]) || state.unread[channel] < 0) state.unread[channel] = 0; // حفظ فاسد NaN لا يجمّد الشارة
   if (typeof text === 'string' && text) state.inbox[channel] = text.slice(0, 140);
@@ -56,6 +56,7 @@ export function sendFamilyNeeds(state) {
   state.wallet = Math.floor(money(state.wallet));
   state.familySentToday = Math.floor(money(state.familySentToday));
   state.familyNeed = Math.round(money(state.familyNeed)); // جنيهات صحيحة: لا كسر يفضل في مصدر الحقيقة
+  if (batteryDead(state)) return { ok: false, reason: 'battery_dead', wallet: state.wallet, message: 'الموبايل فصل شحن — اشحنه الأول' }; // حالة لا HUD بس
   const need = state.familyNeed;
   if (need === 0) return { ok: false, reason: 'nothing_needed', wallet: state.wallet, message: 'طلبات البيت خلصانة النهاردة ✅' };
   if (state.wallet < need) {
@@ -113,8 +114,8 @@ export function setOffer(state, offer = {}) {
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)), queuedAge: 0,
   };
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
-  if (state.offer && incoming.id === state.offer.id) return { ok: true, duplicate: true, offer: state.offer };
-  if (state.nextOffer && incoming.id === state.nextOffer.id) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
+  if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return // id لكل نظام لوحده: شغل 1 غير دليفري 1 { ok: true, duplicate: true, offer: state.offer };
+  if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   if (state.offer) { // ضغط شغلانات متزامنة جزء من اللعب: واحد يستنى بدل ما يضيع بصمت
     if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: state.offer, nextOffer: state.nextOffer };
     state.nextOffer = incoming;

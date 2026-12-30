@@ -71,7 +71,7 @@ export function createAudioEngine(opts = {}) {
     try { e.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch {}
     try { e.osc.stop(ctx.currentTime + 0.25); e.sub.stop(ctx.currentTime + 0.25); } catch {}
     if (e.gen === generation) { active = Math.max(0, active - 1); fading += 1; // تلاشي 0.25ث محسوب: دورات سريعة لا تكدّس فوق السقف
-      let done = false; const fin = () => { if (!done) { done = true; fading = Math.max(0, fading - 1); } };
+      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - 1); } }; // timeout جيل قديم لا يخصم تلاشي جديد
       e.osc.onended = () => { fin(); try { e.osc.disconnect(); e.sub.disconnect(); e.filter.disconnect(); e.g.disconnect(); } catch {} };
       if (typeof setTimeout === 'function') setTimeout(fin, 300)?.unref?.(); }
     return true;
@@ -84,7 +84,7 @@ export function createAudioEngine(opts = {}) {
     try { h.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03); } catch {}
     try { h.a.stop(ctx.currentTime + 0.15); h.b?.stop(ctx.currentTime + 0.15); } catch {}
     if (h.gen === generation) { active = Math.max(0, active - h.voices); fading += h.voices;
-      let done = false; const fin = () => { if (!done) { done = true; fading = Math.max(0, fading - h.voices); } };
+      let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) fading = Math.max(0, fading - h.voices); } };
       h.a.onended = () => { fin(); try { h.a.disconnect(); h.b?.disconnect(); h.g.disconnect(); } catch {} };
       if (typeof setTimeout === 'function') setTimeout(fin, 200)?.unref?.(); }
     return true;
@@ -129,7 +129,7 @@ export function createAudioEngine(opts = {}) {
     // والتردد/الفلتر/الكسب بيتنعموا بـsetTargetAtTime فلا تقطيع ولا تكديس عقد.
     setEngine(rpm01 = 0, load01 = 0) {
       if (engine) lastEngineCall = Date.now(); // كتم مع نداء مستمر: العقدة تفضل عايشة صامتة، لا قتل watchdog
-      if (muted || !unlocked || !ctx || ctx.state !== 'running') return false;
+      if (muted || level <= 0 || !unlocked || !ctx || ctx.state !== 'running') return false; // حجم صفر لا يحجز صوتًا صامتًا يحجب الكلاكس
       const rpm = clamp01(rpm01), load = clamp01(load01), t = ctx.currentTime;
       // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
       lastEngineCall = Date.now(); // النداء نفسه دليل حياة: ثبات rpm لا يقتل الموتور

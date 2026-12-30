@@ -8,7 +8,7 @@ export const APP_LABELS = {
 };
 
 export function formatMoney(v) {
-  const n = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+  const num = Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); const n = Number.isFinite(num) ? Math.max(0, Math.floor(num)) : 0;
   return `${n.toLocaleString('en-US')} ج`;
 }
 export function batteryPercent(b) {
@@ -108,7 +108,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   msg.setAttribute?.('role', 'status');
   const action = doc.createElement('button');
   action.type = 'button'; action.className = 'tp-action';
-  let destroyed = false, sending = false;
+  let destroyed = false, sending = false, hornRelease = null;
   action.addEventListener('click', () => {
     if (destroyed || sending) return;
     if (phone.app === 'family') {
@@ -180,7 +180,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.setAttribute?.('aria-label', aria);
     const hornPointers = new Set(); let suppressClickUntil = 0; // صباعين: رفع واحد لا يسكّت التاني
     if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
-      b.addEventListener('pointerdown', e => { if (destroyed) return; const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0);
+      b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0);
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         try { const was = audio?.unlock?.(); if (!audio?.setHorn?.(true) && !was)
           setTimeout(() => { if (hornPointers.size && !destroyed) try { audio?.setHorn?.(true); } catch {} }, 300); } catch {} // أول ضغطة لا تضيع مع سياق معلّق
@@ -188,6 +188,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
         b.addEventListener(t, e => { hornPointers.delete(e.pointerId ?? 0); suppressClickUntil = Date.now() + 700;
           if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }); // سكوت لما آخر صباع يترفع بس
+      // شبكة أمان: رفع الصباع بره الزر وفشل الالتقاط لا يعلّق الكلاكس لحد السقف
+      const releaseAll = () => { if (hornPointers.size) { hornPointers.clear(); suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} } };
+      doc.addEventListener?.('pointerup', releaseAll); doc.addEventListener?.('pointercancel', releaseAll);
+      hornRelease = releaseAll;
     }
     b.addEventListener('click', () => {
       if (destroyed || hornPointers.size || Date.now() < suppressClickUntil) return; // نقر كيبورد بلا pointer يفضل شغال
@@ -239,14 +243,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     }
     const offerHere = phone.offer && ((phone.offer.kind === 'delivery' && phone.app === 'delivery') || (phone.offer.kind !== 'delivery' && phone.app === 'job'));
     view.textContent = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
-      ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
+      ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
       : viewText();
     offerRow.hidden = !offerHere; // لا قبول أعمى: أزرار بس مع تفاصيلها
     banner.hidden = !(phone.offer && !(phone.open && offerHere)); // عدّاد العرض باين دايمًا في حتة واحدة
     volRow.hidden = !(phone.app === 'settings' && audio);
     for (const b of volRow.children ?? []) b.setAttribute?.('aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
-    if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`;
+    if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`;
     action.hidden = !((phone.app === 'family' && Math.round(phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio)); // لا زر ميت لحاجة كسرية
     action.textContent = phone.app === 'settings'
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠';
@@ -273,7 +277,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     notifyChanged: () => render(true),
     destroy() {
       if (destroyed) return; destroyed = true;
-      try { audio?.setHorn?.(false); } catch {} // تدمير أثناء الضغط لا يسيب كلاكس يزنّ
+      try { hornRelease?.(); } catch {} // تدمير يسكّت كلاكسنا بس، لا كلاكس تحكم لمس ممسوك على صوت مشترك
       doc.removeEventListener?.('keydown', onKey);
       btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.();
     },

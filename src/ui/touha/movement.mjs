@@ -125,7 +125,8 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
     state.vx = 0; state.vz = 0; hit = true;
   } else if (curDepth > 0) { // جوه مبنى/صناديق متداخلة: دفع لأقرب مخرج خارج الكل، لا حبس ولا عبور
     let best = null;
-    const overlap = boxes.filter(b => depth(b, state.x, state.z) > 1e-4); // مرشحون من المتداخل بس: لا تربيعي مع مدينة كاملة
+    const overlap = boxes.filter(b => depth(b, state.x, state.z) > 1e-4)
+      .sort((a,b) => depth(b,state.x,state.z) - depth(a,state.x,state.z)).slice(0, 12); // أقرب 12 بس: 200 متداخل كان 21ms/خطوة تربيعيًا
     for (const bx of overlap) {
       for (const [ex, ez] of [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
                               [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]]) {
