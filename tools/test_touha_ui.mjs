@@ -929,3 +929,50 @@ ok(!!close25, 'r25 close button inside panel'); close25.click();
 ok(!ui25.phone.open && panel25.hidden, 'r25 close button closes by touch');
 ui25.destroy();
 console.log(`touha ui tests round25: ${n}/${n} passed`);
+
+// جولة 26: إيماءة صوت، تأكيد مبلغ، قبول ميت، rollover، hostSlot، حفظ محلي، شحن، sfx، عربية حافة
+const doc26 = fakeDoc(); const g26 = { money: 1000, familyNeed: 180, familyPaid: 0, battery: 0.9 };
+const store26 = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+let host26 = 0, action26 = null, offer26 = null;
+const ui26 = attachTouhaUi({ game: g26, doc: doc26, storage: store26, hostSlot: () => host26++, onAction: a => action26 = a, onOffer: r => offer26 = r });
+ok((doc26.listeners.pointerdown?.length ?? 0) >= 1 && (doc26.listeners.keydown?.length ?? 0) >= 1, 'r26 gesture unlock listeners actually registered');
+const btn26 = doc26.body.children.find(e => e.id === 'touha-phone-btn');
+const panel26 = doc26.body.children.find(e => e.id === 'touha-phone');
+btn26.click(); // يفتح على job
+const apps26 = panel26.children.find(e => e.className === 'tp-apps');
+apps26.children.find(b => b.dataset.app === 'family').click();
+const act26 = panel26.children.find(e => e.className === 'tp-action');
+act26.click(); // تأكيد على 180
+ui26.rolloverDay(500); // المبلغ اتغير
+act26.click(); // ضغطة واحدة لا تبعت 500 بلا تأكيد عليه
+ok(g26.money === 1000 && g26.familyPaid === 0, 'r26 confirm bound to amount: changed amount needs new confirm');
+act26.click();
+ok(g26.money === 500 && g26.familyPaid === 500, 'r26 second confirm sends new amount');
+apps26.children.find(b => b.dataset.app === 'job').click(); ui26.notify('family', 'طلبات امبارح');
+ok(ui26.phone.inbox.family && ui26.phone.unread.family >= 1, 'r26 family inbox set');
+ui26.rolloverDay(200);
+ok(!ui26.phone.inbox.family && ui26.phone.unread.family === 0, 'r26 rollover clears family inbox/badge');
+const hostBefore26 = host26; ui26.sync(0.2); ui26.sync(0.2);
+ok(host26 > hostBefore26, 'r26 hostSlot refreshes on sync while open');
+ui26.offer({ id: 'j26', text: 'مشوار', fare: 40, expiresIn: 30 });
+g26.battery = 0; g26.phoneDead = true; // موت من المضيف قبل sync
+const banner26 = doc26.body.children.find(e => e.id === 'touha-offer');
+banner26.children[1].children.find(b => b.dataset?.offer === 'accept').click();
+ok(!offer26?.accepted, 'r26 accept on host-killed phone rejected before sync');
+btn26.click();
+ok(action26 === 'charge', 'r26 dead phone button requests charge via onAction');
+ok(ui26.sfx('crash') === false && ui26.sfx('nope') === false, 'r26 sfx safe without AudioContext/unknown name');
+ui26.destroy();
+const saved26 = JSON.parse(store26.data['touha-phone-v1'] ?? 'null');
+ok(saved26 && saved26.battery <= 0.05, 'r26 local storage saved dead battery');
+// إعادة تحميل: game جديد ببطارية افتراضية، الحفظ المحلي يغلب فلا يحيي الميت
+const doc26b = fakeDoc(); const g26b = { money: 100, familyNeed: 180, familyPaid: 0, battery: 0.82 };
+const ui26b = attachTouhaUi({ game: g26b, doc: doc26b, storage: store26 });
+ok(ui26b.phone.dead === true || ui26b.phone.battery <= 0.05, 'r26 reload does not revive dead phone');
+ui26b.destroy();
+// عربية عند حافة البطل: يزحلق من جنبها لا يتركب قدامها 17م
+const h26 = createHeroState(); h26.x = 0.85; h26.z = 0;
+for (let i = 0; i < 180; i++) { const cz = -3 + 8 * (i / 60);
+  stepHero(h26, { x: 0, z: 0 }, 1 / 60, [], [{ minX: -0.9, maxX: 0.9, minZ: cz - 2.2, maxZ: cz + 2.2, vx: 0, vz: 8 }]); }
+ok(Math.abs(h26.z) < 3 && Math.abs(h26.x) > 0.9, `r26 hero at car edge slides aside x=${h26.x.toFixed(2)} z=${h26.z.toFixed(2)}`);
+console.log(`touha ui tests round26: ${n}/${n} passed`);

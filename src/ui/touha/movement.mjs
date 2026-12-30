@@ -152,15 +152,24 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
     let best = null;
     const overlap = boxes.filter(b => depth(b, state.x, state.z) > 1e-4)
       .sort((a,b) => depth(b,state.x,state.z) - depth(a,state.x,state.z)).slice(0, 12); // أقرب 12 بس: 200 متداخل كان 21ms/خطوة تربيعيًا
+    const dyn = overlap.filter(b => b.dynamic && Math.hypot(b.vx ?? 0, b.vz ?? 0) > 0.5);
+    const exits = [];
     for (const bx of overlap) {
       for (const [ex, ez] of [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
                               [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]]) {
         if (exitDepth(ex, ez) > 1e-4) continue;
         const d = Math.hypot(ex - state.x, ez - state.z);
-        const align = d>0 && len>0.12 ? ((ex-state.x)*ix/len + (ez-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
-        const score = d - Math.min(Math.max(0, align), 2) * 0.5; // تفضيل اتجاه بلا اختيار مخرج بعيد
-        if (!best || score < best.score) best = { ex, ez, d, score };
+        const velAlign = dyn.length && d > 0 ? Math.max(...dyn.map(b => { const sp = Math.hypot(b.vx, b.vz); return ((ex-state.x)/d)*(b.vx/sp) + ((ez-state.z)/d)*(b.vz/sp); })) : 0;
+        exits.push({ ex, ez, d, velAlign });
       } }
+    // عربية متحركة والبطل عند حافتها: مخرج جانبي قريب يغلب الركوب قدامها للأبد؛
+    // خبطة في النص بلا مخرج جانبي قريب: الدفع قدامها هو الصح، لا زحلقة عبر طولها
+    const sideNear = exits.some(e => Math.abs(e.velAlign) < 0.5 && e.d < 1.3);
+    for (const e of exits) {
+      const align = e.d>0 && len>0.12 ? ((e.ex-state.x)*ix/len + (e.ez-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
+      const score = e.d - Math.min(Math.max(0, align), 2) * 0.5 + (sideNear ? Math.max(0, e.velAlign) * 4 : 0);
+      if (!best || score < best.score) best = { ex: e.ex, ez: e.ez, d: e.d, score };
+    }
     if (!best) { // فتحة على ضلع بعيد عن الإسقاط والأركان: عيّن الأضلع قبل التجميد
       for (const bx of overlap) {
         const pts = [];

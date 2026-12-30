@@ -246,3 +246,11 @@ ok(deriveDriveInput(s25).steer === 0 && !deriveDriveInput(s25).right, 'r25 resto
 reduceTouchEvent(s25, { type: 'down', pointerId: 1, control: 'gas' });
 ok(deriveDriveInput(s25).steer === 0 && deriveHeroInput(s25, 0).x === 0, 'r25 gas after restore still straight');
 console.log(`touha touch tests round25: ${n}/${n} passed`);
+
+// جولة 26: انزلاق من الكلاكس لفراغ يحرره زي البنزين
+const s26 = createTouchInput();
+reduceTouchEvent(s26, { type: 'down', pointerId: 1, control: 'horn' });
+ok(deriveDriveInput(s26).hornHeld === true, 'r26 horn held');
+reduceTouchEvent(s26, { type: 'slide', pointerId: 1, control: null });
+ok(deriveDriveInput(s26).hornHeld === false, 'r26 slide horn to gap releases it');
+console.log(`touha touch tests round26: ${n}/${n} passed`);

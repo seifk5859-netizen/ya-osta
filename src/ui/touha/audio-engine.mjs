@@ -8,7 +8,7 @@ export function createAudioEngine(opts = {}) {
   let engine = null, engineWatch = null, lastEngineCall = 0;
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, fading = 0, hornPulse = 0; // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
-  const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9 }; // خنق ضد التكديس والقص
+  const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9, sfx: -9 }; // خنق ضد التكديس والقص
   let level = clamp01(volume);
 
   function ensure() { // يُستدعى من unlock فقط (إيماءة مستخدم): لا جدولة أصوات قديمة قبل الفتح
@@ -125,7 +125,7 @@ export function createAudioEngine(opts = {}) {
     unlock: ensure,
     // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
-    setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (!muted && hornWant && !hornNode) setHorn(true); },
+    setMuted(v) { muted = !!v; if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); if (muted) stopHorn(); else { hornCapped = false; if (hornWant && !hornNode) setHorn(true); } }, // كتم طويل لا يفعّل سقف 10ث فيقتل كلاكس ممسوك بعد فكه
     get volume() { return level; },
     setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); if (level<=0) { stopHorn(); stopEngine(); } else if (hornWant && !hornNode) setHorn(true); }, // صفر يوقف القائم لا يحجز أصوات صامتة
     get activeVoices() { return active; },
@@ -213,6 +213,14 @@ export function createAudioEngine(opts = {}) {
       if (a || b) stamp('notify');
       return a && b;
     },
+    sfx(name) { // أصوات أحداث إجرائية: المضيف ينادي touha.sfx('crash'|'success'|'lowFuel'|'buy'|'expire'|'click'|'lowBattery') سطر لكل حدث
+      const table = { crash: [180, 45, 'sawtooth', 0.35, 0.3], success: [784, 1175, 'sine', 0.25, 0.14],
+        lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
+        expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
+        lowBattery: [740, 554, 'square', 0.2, 0.07] };
+      const t = table[name]; if (!t || !cool('sfx', 0.12)) return false;
+      const ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4] });
+      if (ok) stamp('sfx'); return ok; },
     step(speed = 1.4) { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4; if (!cool('step', v > 2 ? 0.12 : 0.18)) return false; const ok = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.06 + v * 0.012 }); if (ok) stamp('step'); return ok; }, // خطوة جري أسرع وأعلى من خطوة مشي، لا نغمة واحدة
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.

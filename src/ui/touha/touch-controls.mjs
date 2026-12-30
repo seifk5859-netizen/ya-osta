@@ -49,7 +49,7 @@ export function reduceTouchEvent(state, ev = {}) {
     if (!state.active.has(pointerId)) return state;
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
       if (Object.hasOwn(state.edge, control)) return state; // فوق كلاكس/كاميرا: الدواسة تفضل
-      for (const x of Object.values(state.held)) x.delete(pointerId);
+      for (const x of [...Object.values(state.held), ...Object.values(state.edge)]) x.delete(pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
       return state;
     }

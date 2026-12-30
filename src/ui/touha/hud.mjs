@@ -73,7 +73,7 @@ const CSS = `
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
-                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null,
+                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onBeforeRespond = null, onAction = null,
                                  onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy
   const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, setStamina: () => false, destroy() {} }); // شكل آمن كامل
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
@@ -104,7 +104,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   for (const app of PHONE_APPS) {
     const b = doc.createElement('button');
     b.type = 'button'; b.dataset.app = app;
-    b.addEventListener('click', () => { if (destroyed) return; const was = phone.open; openApp(phone, app); msg.textContent = ''; if (!was && phone.open) try { onToggle?.(true); } catch {} render(true); }); // فتح من زر تطبيق يبلّغ المضيف زي زر الموبايل
+    b.addEventListener('click', () => { if (destroyed) return; confirmSend = null; const was = phone.open; openApp(phone, app); msg.textContent = ''; if (!was && phone.open) try { onToggle?.(true); } catch {} render(true); }); // فتح من زر تطبيق يبلّغ المضيف زي زر الموبايل
     appBtns[app] = b; apps.appendChild(b);
   }
 
@@ -113,12 +113,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   msg.setAttribute?.('role', 'status');
   const action = doc.createElement('button');
   action.type = 'button'; action.className = 'tp-action';
-  let destroyed = false, sending = false, hornRelease = null, hornDocRelease = null, confirmSendAt = 0;
+  let destroyed = false, sending = false, hornRelease = null, hornDocRelease = null, confirmSend = null; // {amount,at}: تأكيد مربوط بالمبلغ لا نافذة عمياء
   action.addEventListener('click', () => {
     if (destroyed || sending) return;
     if (phone.app === 'family') {
-      if (Date.now() - confirmSendAt > 4000) { confirmSendAt = Date.now(); msg.textContent = 'متأكد؟ دوس تاني عشان تبعت طلبات البيت 🏠'; render(true); return; } // لمسة غلط لا تفضي المحفظة
-      confirmSendAt = 0;
+      const amount = Math.round(phone.familyNeed ?? 0);
+      if (!confirmSend || confirmSend.amount !== amount || Date.now() - confirmSend.at > 4000) { confirmSend = { amount, at: Date.now() }; msg.textContent = `متأكد؟ دوس تاني عشان تبعت ${amount} جنيه طلبات البيت 🏠`; render(true); return; } // لمسة غلط لا تفضي المحفظة، ومبلغ اتغير يحتاج تأكيد جديد
+      confirmSend = null;
       sending = true;
       try {
         try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🪫'; render(true); return; } // لا إرسال فلوس من موبايل ميت
@@ -138,6 +139,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   let lastOfferResolveAt = -1e9;
   const respondUi = accept => { // نقرة مزدوجة لا تقبل عرضًا مترقّيًا لسه ما اتقراش
     if (destroyed || Date.now() - lastOfferResolveAt < 350) return;
+    try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
+    if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🪫'; render(true); return; }
     const r = respondOffer(phone, accept);
     if (r.ok || r.expired) lastOfferResolveAt = Date.now();
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
@@ -234,7 +237,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, audio?.muted, audio?.volume,
       phone.offer?.id, phone.offer?.text, phone.offer?.fare, phone.offer?.kind, phone.offer && Math.ceil(phone.offer.expiresIn), phone.nextOffer?.id, phone.nextOffer?.text, phone.nextOffer?.fare, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
-    if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
+    if (!force && key === lastKey) { if (hostSlot && phone.open && !batteryDead(phone)) { try { hostSlot(hostEl, phone.app); } catch {} } return false; } // محتوى مضيف (جيران/سكن) يتجدد مع المزامنة ولو حالة الموبايل ثابتة؛ المضيف idempotent
     if (!force && lastKey && msg.textContent) msg.textContent = ''; // حالة اتغيرت بالمزامنة: رسالة قديمة بأرقام غلط تتمسح
     lastKey = key;
     const unread = unreadTotal(phone);
@@ -268,7 +271,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   }
 
   btn.addEventListener('click', () => {
-    if (destroyed) return;
+    if (destroyed) return; confirmSend = null;
+    if (batteryDead(phone)) { try { onAction?.('charge'); } catch {} msg.textContent = 'الموبايل فصل شحن 🪫 اشحنه في العربية أو البيت'; render(true); return; } // زر الشحن الظاهر: المضيف يوصل onAction('charge') بـtouha.charge عند العربية/البيت
     if (phone.open) closePhone(phone);
     else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
       msg.textContent = r.ok ? '' : (r.message ?? 'الموبايل مش بيفتح دلوقتي'); }
