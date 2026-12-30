@@ -89,6 +89,8 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
   return {
     edge,
     nextEdge: null, // خروج التقاطع الجاي، يُختار مسبقًا في stepTraffic
+    prevEdge: null,
+    turn: null, // حالة قوس اللفة أثناء عبور التقاطع
     s: clamp(s, 0, edge ? edge.length : 0),
     speed: clamp(speed, 0, 60),
     cruise: clamp(cruise, 2, 16),
@@ -96,25 +98,73 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
   };
 }
 
+const edgeDir = e => (e.vertical ? { x: 0, z: e.dir } : { x: e.dir, z: 0 });
+const rightOf = f => ({ x: -f.z, z: f.x }); // جنوبًا (0,1) يمينه غرب (-1,0) زي مصر
+
 /**
- * أقرب قائد: على نفس الحافة، أو على الخروج المختار مسبقًا من التقاطع اللي جاي
- * (عشان ما تخبطش بعد اللفة). قبل كده كان أي خروج بيتحسب، فعربية جاية في
- * الحارة المعاكسة أو خارجة في لفة تانية تفرملك فرملة وهمية عند كل تقاطع.
- * من غير مسار مختار لسه: كل الخروجات عدا المعاكس، احتياطًا.
+ * هندسة اللفة عند تقاطع: قوس دائري مماس لحارة الدخول وحارة الخروج بدل
+ * القفزة القديمة 4.81م (3.4√2) عند تبديل الحافة. يمين: نصف قطر 3.4 يبدأ
+ * 6.8م قبل المركز وينتهي عند s=6.8 على الخروج؛ شمال: نصف قطر 6.8 يبدأ
+ * 3.4م قبل المركز وينتهي s=3.4؛ يوتيرن طرف الشبكة: نصف دائرة نصف قطرها 3.4.
+ * s يفضل مسافة طريق حقيقية على القوس (dist) فلا سرعة بصرية وهمية.
  */
-function leaderGap(graph, vehicles, v) {
+export function turnInfo(graph, edge, next) {
+  if (!edge || !next || next.from !== edge.to) return null;
+  if (isStraight(edge, next))
+    return { straight: true, entryS: edge.length, exitS: 0, arcLength: 0,
+      node: graph.nodes[edge.to] };
+  const fIn = edgeDir(edge), fOut = edgeDir(next), rightIn = rightOf(fIn);
+  const uTurn = isReverse(edge, next);
+  const side = !uTurn && (fOut.x * rightIn.x + fOut.z * rightIn.z) > 0 ? 1 : -1;
+  const radius = side > 0 || uTurn ? LANE_OFFSET : LANE_OFFSET * 2;
+  const entryS = edge.length - (side > 0 ? LANE_OFFSET * 2 : LANE_OFFSET);
+  const exitS = side > 0 ? LANE_OFFSET * 2 : LANE_OFFSET;
+  const a = positionOnEdge(graph, edge, entryS);
+  const center = { x: a.x + side * rightIn.x * radius, z: a.z + side * rightIn.z * radius };
+  const angle = uTurn ? Math.PI : Math.PI / 2;
+  return { straight: false, uTurn, side, radius, entryS, exitS, angle,
+    arcLength: radius * angle, center, node: graph.nodes[edge.to],
+    theta0: Math.atan2(a.z - center.z, a.x - center.x) };
+}
+
+function arcPoint(info, dist) {
+  const frac = clamp(dist / info.arcLength, 0, 1);
+  const theta = info.theta0 + info.side * info.angle * frac;
+  const fx = info.side * -Math.sin(theta), fz = info.side * Math.cos(theta);
+  return { x: info.center.x + info.radius * Math.cos(theta),
+    z: info.center.z + info.radius * Math.sin(theta),
+    headingY: Math.atan2(-fx, -fz) };
+}
+
+/** موضع العربية الفعلي: على الحارة، أو على قوس اللفة أثناء التقاطع. */
+export function vehiclePosition(graph, v) {
+  if (v && v.turn) return arcPoint(v.turn, v.turn.dist);
+  return positionOnEdge(graph, v.edge, v.s);
+}
+
+// موضع العربية على مسارها بالمتر الحقيقي (القوس محسوب بطوله لا بإسقاطه)
+const routePos = v => (v.turn ? v.turn.entryS + v.turn.dist : v.s);
+const routeLength = (edge, info) => (info && !info.straight
+  ? info.entryS + info.arcLength : edge.length);
+
+/**
+ * أقرب قائد على مسار العربية: نفس الحافة (أو قوسها)، أو الخروج المختار
+ * مسبقًا، بمسافة طريق حقيقية عبر اللفة. عربية في حارة معاكسة أو خروج
+ * لفة تانية لا تفرملك فرملة وهمية.
+ */
+function leaderGap(graph, vehicles, v, info) {
   let gap = Infinity, leaderSpeed = 0;
-  const consider = (g, speed) => { if (g > -VEHICLE_LENGTH && g < gap) { gap = g; leaderSpeed = speed; } };
-  const routed = v.nextEdge && v.nextEdge.from === v.edge.to ? v.nextEdge : null;
-  const nextIds = routed
-    ? new Set([routed.id])
-    : new Set((graph.outgoing.get(v.edge.to) || []).filter(e => !isReverse(v.edge, e)).map(e => e.id));
+  const own = routePos(v), base = routeLength(v.edge, info);
+  const exitS = info ? info.exitS : 0;
   for (const o of vehicles) {
     if (o === v || !o.edge) continue;
-    if (o.edge.id === v.edge.id && o.s > v.s)
-      consider(o.s - v.s - VEHICLE_LENGTH, o.speed);
-    else if (nextIds.has(o.edge.id))
-      consider((v.edge.length - v.s) + o.s - VEHICLE_LENGTH, o.speed);
+    let oPos = null;
+    if (o.edge.id === v.edge.id) oPos = routePos(o);
+    else if (v.nextEdge && o.edge.id === v.nextEdge.id)
+      oPos = base + (routePos(o) - exitS);
+    if (oPos === null || oPos <= own) continue;
+    const g = oPos - own - VEHICLE_LENGTH;
+    if (g > -VEHICLE_LENGTH && g < gap) { gap = g; leaderSpeed = o.speed; }
   }
   return { gap, leaderSpeed };
 }
@@ -123,15 +173,15 @@ function leaderGap(graph, vehicles, v) {
  * عوائق المضيف (تاكسي اللاعب/البطل على رجليه/ماشي داخل الطريق): تُسقَط على
  * ممر حارة العربية الحالية وخروجها المختار، والفجوة صدام-لصدام زي القائد.
  * عائق {x,z,halfLength,corridor,vx,vz}: corridor نصف عرض ممر القبول حول
- * مركز الحارة (ماشي 1.55، بطل 1.60، تاكسي 2.15) فلا فرملة للرصيف أو الحارة
- * المعاكسة (6.8م) أو منتظر الرصيف (3.2م). السرعة على محور الحافة تمنع
- * معاملة تاكسي متحرك كحائط. عائق جنبك أو وراك (ds<=1) يُتجاهل فلا قفل.
+ * مركز الحارة فلا فرملة للرصيف أو الحارة المعاكسة. عائق جنبك أو وراك
+ * (ds<=1) يُتجاهل فلا قفل.
  */
-function obstacleGap(graph, v, obstacles) {
+function obstacleGap(graph, v, obstacles, info) {
   let gap = Infinity, leaderSpeed = 0;
   if (!Array.isArray(obstacles)) return { gap, leaderSpeed };
   const edges = [v.edge];
   if (v.nextEdge && v.nextEdge.from === v.edge.to) edges.push(v.nextEdge);
+  const own = routePos(v), base = routeLength(v.edge, info);
   for (const o of obstacles) {
     if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.z)) continue;
     const corridor = clamp(finite(o.corridor, 1.55), 0.3, 3);
@@ -149,7 +199,7 @@ function obstacleGap(graph, v, obstacles) {
         speedAlong = e.dir * finite(o.vx, 0);
       }
       if (lat > corridor || sObs < 0 || sObs > e.length) continue;
-      const ds = i === 0 ? sObs - v.s : (v.edge.length - v.s) + sObs;
+      const ds = (i === 0 ? sObs : base + (sObs - (info ? info.exitS : 0))) - own;
       if (ds <= 1) continue; // جنبك أو وراك: لا فرملة ولا قفل
       const g = Math.max(ds - VEHICLE_LENGTH / 2 - halfLen, 0.05);
       if (g < gap) { gap = g; leaderSpeed = clamp(speedAlong, 0, 60); }
@@ -199,6 +249,7 @@ function segCross(a, b) {
  * لا يقف في قلب التقاطع إلا لو التاني جوّه نقطة القطع.
  */
 function yieldGap(graph, vehicles, v) {
+  if (v.turn) return Infinity; // ملتزم على قوس اللفة: يكمل ولا يقف في الصندوق
   if (v.yieldWait > 4) return Infinity; // جمود: اتحرك بحذر بدل وقوف أبدي
   const myPath = nearPath(graph, v);
   let gap = Infinity;
@@ -228,21 +279,26 @@ function yieldGap(graph, vehicles, v) {
 
 /**
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
- * العربية اللي تعدي آخر الحافة تلف على خروج مختار وتكمل بالفائض، بلا اختفاء ولا لف حوالين المدينة.
+ * اللفة قوس دائري بمسافة طريق حقيقية (لا قفزة 4.81م)، وأولوية التقاطع أعلاه.
  */
 export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = null) {
   const step = clamp(dt, 0, 0.1);
   const list = (Array.isArray(vehicles) ? vehicles : []).filter(v => v && v.edge);
-  const accels = list.map(v => {
+  const infos = new Map();
+  for (const v of list) {
     v.speed = clamp(v.speed, 0, 60);
     v.cruise = clamp(v.cruise, 2, 16);
     v.s = clamp(v.s, 0, v.edge.length);
-    // مسار مختار مسبقًا: الفرملة بعد التقاطع على الخروج اللي هتاخده فعلًا بس.
-    // مسار قديم (المضيف نقل العربية لحافة تانية) يتعاد اختياره.
-    if (!v.nextEdge || v.nextEdge.from !== v.edge.to)
+    if (v.turn && (v.turn.fromEdge !== v.edge || v.turn.toEdge !== v.nextEdge))
+      v.turn = null; // المضيف نقل العربية: حالة قوس قديمة لا تُستخدم
+    if (!v.turn && (!v.nextEdge || v.nextEdge.from !== v.edge.to))
       v.nextEdge = chooseNextEdge(graph, v.edge, rng);
-    const lead = leaderGap(graph, list, v);
-    const obs = obstacleGap(graph, v, obstacles);
+    infos.set(v, turnInfo(graph, v.edge, v.nextEdge));
+  }
+  const accels = list.map(v => {
+    const info = infos.get(v);
+    const lead = leaderGap(graph, list, v, info);
+    const obs = obstacleGap(graph, v, obstacles, info);
     const yld = yieldGap(graph, list, v);
     // عدّاد جمود الأولوية: يقف منتظرًا فيتراكم، ويتحرك فيتصفّر
     v.yieldWait = Number.isFinite(yld) && v.speed < 0.3
@@ -256,17 +312,34 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
   });
   list.forEach((v, i) => {
     v.speed = clamp(v.speed + accels[i] * step, 0, 60);
-    v.s += v.speed * step;
-    let guard = 0;
-    while (v.s >= v.edge.length && guard++ < 8) {
-      const next = (v.nextEdge && v.nextEdge.from === v.edge.to)
-        ? v.nextEdge : chooseNextEdge(graph, v.edge, rng);
-      if (!next) { v.s = v.edge.length; v.speed = 0; v.nextEdge = null; break; }
-      v.s -= v.edge.length;
-      v.edge = next;
+    let travel = v.speed * step, guard = 0;
+    while (travel > 0 && guard++ < 8) {
+      if (v.turn) {
+        v.turn.dist += travel; travel = 0;
+        if (v.turn.dist < v.turn.arcLength) {
+          v.s = v.turn.entryS + (v.edge.length - v.turn.entryS)
+            * (v.turn.dist / v.turn.arcLength);
+        } else {
+          travel = v.turn.dist - v.turn.arcLength;
+          v.prevEdge = v.edge; v.edge = v.turn.toEdge; v.s = v.turn.exitS;
+          v.turn = null; v.nextEdge = chooseNextEdge(graph, v.edge, rng);
+        }
+        continue;
+      }
+      const info = turnInfo(graph, v.edge, v.nextEdge);
+      if (info && !info.straight && v.s + travel >= info.entryS) {
+        travel = Math.max(0, v.s + travel - info.entryS);
+        v.turn = { ...info, fromEdge: v.edge, toEdge: v.nextEdge, dist: 0 };
+        v.s = info.entryS;
+        continue;
+      }
+      if (v.s + travel < v.edge.length) { v.s += travel; travel = 0; break; }
+      travel = v.s + travel - v.edge.length;
+      if (!v.nextEdge) { v.s = v.edge.length; v.speed = 0; break; }
+      v.prevEdge = v.edge; v.edge = v.nextEdge; v.s = 0;
       v.nextEdge = chooseNextEdge(graph, v.edge, rng);
     }
-    if (v.s >= v.edge.length) v.s = v.edge.length;
+    if (!v.turn && v.s > v.edge.length) v.s = v.edge.length;
   });
   return list;
 }
