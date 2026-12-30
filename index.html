@@ -261,7 +261,23 @@ for (const c of roadCenters) { addRoad(c, 0, ROAD, CITY + ROAD, true); addRoad(0
     new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .8 }), bumpMats.length);
   bumpMats.forEach((m, i) => bumps.setMatrixAt(i, m));
   bumps.instanceMatrix.needsUpdate = true; bumps.receiveShadow = true; scene.add(bumps);
-  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length, speedBumps: bumpMats.length };
+  // Lane graph صريح (خطوة تمارا الجاية المعلنة seq36): عقد تقاطعات + حواف موجهة لكل اتجاه سير،
+  // إزاحة حارة 3.4م بنفس اتفاق المرور الحالي. بيانات نقية جاهزة للنقل لوحدة TypeScript/Web Worker
+  // حسب ستاك seq41، وبلا استهلاك rnd فتوليد المدينة ثابت.
+  const laneNodes = [], laneEdges = [];
+  for (let i = 0; i < roadCenters.length; i++)
+    for (let j = 0; j < roadCenters.length; j++)
+      laneNodes.push({ id: i * roadCenters.length + j, x: roadCenters[i], z: roadCenters[j] });
+  const nodeId = (i, j) => i * roadCenters.length + j;
+  for (let i = 0; i < roadCenters.length; i++)
+    for (let j = 0; j < roadCenters.length - 1; j++) {
+      laneEdges.push({ from: nodeId(i, j), to: nodeId(i, j + 1), vertical: true, lane: roadCenters[i], dir: 1, offset: 3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(i, j + 1), to: nodeId(i, j), vertical: true, lane: roadCenters[i], dir: -1, offset: -3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: roadCenters[i], dir: 1, offset: -3.4, length: BLOCK });
+      laneEdges.push({ from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: roadCenters[i], dir: -1, offset: 3.4, length: BLOCK });
+    }
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length, speedBumps: bumpMats.length, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
+  window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
 const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -723,6 +739,16 @@ function step(dt) {
 
   /* المرور */
   for (const t of traffic) {
+    // متابعة بسيطة على نفس الحارة (بذرة IDM): فرملة سلسة خلف اللي قدامك بدل الاختراق
+    if (t.cruise === undefined) t.cruise = t.speed;
+    let gap = Infinity;
+    for (const o of traffic) {
+      if (o === t || o.vertical !== t.vertical || o.lane !== t.lane || o.dir !== t.dir) continue;
+      const g = (o.s - t.s) * t.dir;
+      if (g > 0 && g < gap) gap = g;
+    }
+    const target = gap < 7 ? 0 : t.cruise * clamp((gap - 7) / 11, .15, 1);
+    t.speed += clamp(target - t.speed, -10 * dt, 6 * dt);
     t.s += t.dir * t.speed * dt;
     if (t.s > CITY / 2 + 20) t.s = -CITY / 2 - 20;
     if (t.s < -CITY / 2 - 20) t.s = CITY / 2 + 20;
