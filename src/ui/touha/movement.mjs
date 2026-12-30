@@ -186,7 +186,8 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
         if (!best || d < best.d) best = { ex, ez, d, score: d };
       } }
     if (best && best.d > 0) { const ux0 = (best.ex - state.x) / best.d, uz0 = (best.ez - state.z) / best.d; const push = Math.max(0, ...overlap.filter(b => b.dynamic).map(b => Math.max(0, (b.vx ?? 0) * ux0 + (b.vz ?? 0) * uz0))); // عربية ماشية بعيد لا تزق بسرعتها: مركبة السرعة باتجاه المخرج بس
-      const esc = Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push); // عربية 8م/ث تزق البطل بسرعتها، لا هروب مشي 1.4 يخترقها 0.65ث
+      const dynSpeed = Math.min(12, Math.max(0, ...dyn.map(b => Math.hypot(b.vx ?? 0, b.vz ?? 0))));
+      const esc = Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed); // خبطة في النص: مخرج جنب بسرعة مشي = العربية تعدي خلاله 1.04م؛ الهروب بسرعتها يقفل الاختراق
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;
       const ev = step > 0 ? move / step : 0; state.vx = ux * ev; state.vz = uz * ev; } // سرعة بقدر الخروج الفعلي: لمس حافة لا يولّد اندفاع مشي كامل بلا إدخال

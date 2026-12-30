@@ -1134,3 +1134,39 @@ ok(bg31('none', 'bag', Infinity).index === 0.95 && fa31({ index: Infinity }).ind
 const anim31 = ga31('none'); anim31.setGrip('bag', 2); anim31.update(0.1); anim31.setGrip('bag', 0.1);
 ok(anim31.update(0.1).done === true, 'r31 explicit duration retunes same-grip transition');
 console.log(`touha ui tests round31: ${n}/${n} passed`);
+
+// جولة 32: موت لاتش ٥٪ بخطوة كبيرة، تأكيد مع عرض، خبطة عربية في النص، شريط طلب وإلغاء
+const off32a = [], ui32a = attachTouhaUi({ game: { money: 1000, familyNeed: 0, familyPaid: 0, battery: 0.06 }, doc: fakeDoc(), storage: false, onOffer: r => off32a.push(r) });
+ui32a.phone.open = true; ui32a.offer({ id: 'd32', fare: 50, expiresIn: 50 }); ui32a.sync(100);
+ok(off32a.some(r => r.reason === 'battery_dead' && r.offer.id === 'd32'), 'r32 big step: offer dies at 5% latch not natural expiry');
+ok(Math.abs(ui32a.phone.battery - 0.0463) < 0.002, 'r32 big step battery = split steps battery');
+ui32a.destroy();
+const doc32 = fakeDoc(), off32 = [];
+const ui32 = attachTouhaUi({ game: { money: 1000, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc32, storage: false, onOffer: r => off32.push(r) });
+ui32.offer({ id: 'o32', fare: 50, expiresIn: 30 });
+ui32.phone.open = true; ui32.phone.app = 'family'; ui32.hud.render(true);
+const panel32 = doc32.getElementById('touha-phone');
+const action32 = panel32.children.find(c => c.className === 'tp-action');
+action32.click(); ui32.sync(1); action32.click();
+ok(ui32.phone.familySentToday === 180, 'r32 confirm send survives offer countdown render');
+ui32.phone.activeJob = { id: 'j32', kind: 'taxi', text: 'مشوار المنيل', fare: 80, stage: 'pickup' }; ui32.phone.offer = null;
+ui32.setNav({ label: 'الراكب', distM: 350, relativeBearingDeg: 0 }); ui32.hud.render(true);
+const strip32 = doc32.getElementById('touha-jobstrip');
+ok(strip32 && strip32.hidden === false && strip32.children[0].textContent.includes('350م'), 'r32 job strip visible outside phone with nav distance');
+strip32.children[1].click(); ok(ui32.phone.activeJob?.id === 'j32', 'r32 cancel needs second tap');
+strip32.children[1].click();
+ok(!ui32.phone.activeJob && off32.some(r => r.cancelled && r.offer.id === 'j32'), 'r32 cancel job notifies host');
+ui32.setPaused(true);
+ok(ui32.syncAudio({ rpm: 0.5, hornHeld: true }) === false, 'r32 paused syncAudio silent');
+ui32.destroy();
+const h32 = createHeroState(); let maxPen32 = 0, carZ32 = -2.2;
+for (let i = 0; i < 120; i++) { carZ32 += 8 / 60; const box = { minX: -0.9, maxX: 0.9, minZ: carZ32 - 2.2, maxZ: carZ32 + 2.2, vx: 0, vz: 8 };
+  stepHero(h32, {}, 1 / 60, [], [box]);
+  const cx = Math.min(box.maxX, Math.max(box.minX, h32.x)), cz = Math.min(box.maxZ, Math.max(box.minZ, h32.z));
+  maxPen32 = Math.max(maxPen32, 0.35 - Math.hypot(h32.x - cx, h32.z - cz)); }
+ok(maxPen32 < 0.45, `r32 center car hit does not pass through hero (pen ${maxPen32.toFixed(2)})`);
+const { steeringHands: sh32 } = await import('../src/ui/touha/grips.mjs');
+ok(sh32({ x: 0, y: 0 }, Infinity).needsRegrip === true, 'r32 Infinity wheel angle flags regrip');
+const p32 = createPhoneState({ battery: 0.9 }); p32.unread.messages = '7';
+ok(unreadTotal(p32) === 7, 'r32 string unread badge shows');
+console.log(`touha ui tests round32: ${n}/${n} passed`);
