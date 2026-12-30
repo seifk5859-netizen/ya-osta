@@ -165,8 +165,18 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.action = kind;
     b.setAttribute?.('aria-label', aria);
+    let hornPointer = false;
+    if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
+      b.addEventListener('pointerdown', e => { if (destroyed) return; hornPointer = true;
+        try { b.setPointerCapture?.(e.pointerId); } catch {}
+        try { const was = audio?.unlock?.(); if (!audio?.setHorn?.(true) && !was)
+          setTimeout(() => { if (hornPointer && !destroyed) try { audio?.setHorn?.(true); } catch {} }, 300); } catch {} // أول ضغطة لا تضيع مع سياق معلّق
+        try { onAction?.(kind); } catch {} });
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        b.addEventListener(t, () => { hornPointer = false; try { audio?.setHorn?.(false); } catch {} });
+    }
     b.addEventListener('click', () => {
-      if (destroyed) return;
+      if (destroyed || hornPointer) return; // click بعد pointerup لا يعيد النفخة
       try { audio?.unlock?.(); if (kind === 'horn') audio?.horn?.(); } catch {}
       try { onAction?.(kind); } catch {}
     });
@@ -217,7 +227,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     view.textContent = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
       ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
       : viewText();
-    offerRow.hidden = !phone.offer;
+    offerRow.hidden = !(phone.offer && (phone.app === 'job' || phone.app === 'delivery')); // لا قبول أعمى بلا تفاصيل
     banner.hidden = !(phone.offer && !phone.open); // العرض يتشاف وانت سايق
     if (phone.offer) bannerText.textContent = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`;
     action.hidden = !((phone.app === 'family' && Math.round(phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio)); // لا زر ميت لحاجة كسرية

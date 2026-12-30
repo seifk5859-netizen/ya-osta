@@ -133,7 +133,8 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   return state.offer;
 }
 export function tickOffer(state, seconds) {
-  if (!state?.offer) return { ok: false, reason: 'no_offer' };
+  if (!state?.offer) { const promoted = state ? promoteNextOffer(state) : null; // بعد الشحن المنتظر لا يعلق قديمًا
+    return promoted ? { ok: true, promoted, remaining: promoted.expiresIn } : { ok: false, reason: 'no_offer' }; }
   if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0; // مهلة فاسدة تنتهي، لا تعيش للأبد
   state.offer.expiresIn -= Math.max(0, Number.isFinite(seconds) ? seconds : 0);
   if (state.offer.expiresIn <= 0) {

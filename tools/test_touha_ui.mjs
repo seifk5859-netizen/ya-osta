@@ -449,3 +449,29 @@ const ae9c = createAudioEngine();
 ok(ae9c.unlock() === false && ae9c.unlocked === false, 'unlock does not lie while suspended');
 delete globalThis.AudioContext;
 console.log(`touha ui tests round9b: ${n}/${n} passed`);
+
+// جولة 10: كلاكس مستمر طول الضغط
+let osc10 = 0;
+globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
+  get currentTime(){return 60;}
+  createGain(){return new FakeNode();} createOscillator(){osc10++;return new FakeNode();}
+  createBiquadFilter(){return new FakeNode();}
+  resume(){return Promise.resolve();} close(){return Promise.resolve();} };
+const ae10 = createAudioEngine({ maxVoices: 12 });
+ok(ae10.unlock() && ae10.setHorn(true) && ae10.hornOn && ae10.activeVoices === 2, 'held horn: sustained dual tone, 2 voices');
+const oscAfter10 = osc10;
+ok(ae10.setHorn(true) && osc10 === oscAfter10, 'setHorn(true) idempotent: no stacked horns');
+ok(ae10.setHorn(false) && !ae10.hornOn && ae10.activeVoices === 0, 'release stops horn, voices freed');
+ok(ae10.setHorn(false) === false, 'double release is safe false');
+ae10.setMuted(true);
+ok(ae10.setHorn(true) === false && !ae10.hornOn, 'muted held horn stays silent');
+ae10.setMuted(false); ae10.setHorn(true); ae10.close();
+ok(!ae10.hornOn && ae10.activeVoices === 0, 'close kills held horn');
+delete globalThis.AudioContext;
+console.log(`touha ui tests round10: ${n}/${n} passed`);
+
+// جولة 10ب: عيوب مراجعة مثبتة
+const hRun10 = createHeroState(); let runSteps10 = 0;
+for (let i = 0; i < 600; i++) if (stepHero(hRun10, { x: 0, z: 1, run: true }, 1 / 60).stepped) runSteps10++;
+ok(runSteps10 > 20, `run footsteps fire at 60fps (steps=${runSteps10})`);
+console.log(`touha ui tests round10b: ${n}/${n} passed`);

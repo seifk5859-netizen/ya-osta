@@ -137,7 +137,7 @@ export function stepHero(state, input, dt, colliders = []) {
   }
   const speed = Math.hypot(state.vx, state.vz);
   // خطوة كل مسافة حقيقية (مشي 0.72م، جري 1.05م) عشان الصوت/الأنيميشن يمشي مع الرجلين
-  state.stride = Math.min(0.71, Math.max(0, fin(state.stride))); // حفظ فاسد لا يولّد خطوات للأبد
+  const rawStride = fin(state.stride); state.stride = rawStride > 1.05 ? 0 : Math.max(0, rawStride); // فاسد كبير يتصفر، وخطوة جري 1.05 تبلغ // حفظ فاسد لا يولّد خطوات للأبد
   let stepped = false;
   if (speed > 0.05) {
     state.stride += speed * step;

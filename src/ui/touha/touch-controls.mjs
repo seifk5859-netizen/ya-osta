@@ -16,7 +16,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive button{width:56px;height:56px}#touha-drive button.td-small{width:48px;height:48px}}
 @media (max-height:420px){#touha-drive .td-cluster{gap:6px}#touha-drive .td-row{gap:6px}
- #touha-drive button{width:48px;height:48px}#touha-drive button.td-small{width:40px;height:40px}}
+ #touha-drive button{width:48px;height:48px}#touha-drive button.td-small{width:44px;height:44px}}
 @media (max-width:400px){#touha-drive{padding-left:8px;padding-right:8px}
  #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
  #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:44px;height:44px}}`;
@@ -55,11 +55,12 @@ export function reduceTouchEvent(state, ev = {}) {
   return state;
 }
 export function deriveDriveInput(state) {
-  if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0 };
+  if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false };
   const on = k => (state.held[k]?.size ?? 0) > 0;
   const brake = on('brake');
   return { gas: on('gas') && !brake, brake, handbrake: on('handbrake'),
-           left: state.lastSteer < 0, right: state.lastSteer > 0, steer: state.lastSteer };
+           left: state.lastSteer < 0, right: state.lastSteer > 0, steer: state.lastSteer,
+           hornHeld: (state.edge.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
 export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; return a; }
 // نفس الأزرار تمشي البطل على رجليه: بنزين=قدام، فرامل=ورا، توجيه=جنب، وجري بزر 🏃
@@ -70,7 +71,8 @@ export function deriveHeroInput(state, cameraYaw = 0) {
   const lz = on('brake') ? -1 : (on('gas') ? 1 : 0); // فرامل تغلب بنزين زي القيادة
   const yaw = Number.isFinite(cameraYaw) ? cameraYaw : 0;
   const c = Math.cos(yaw), s = Math.sin(yaw); // قدام = اتجاه الكاميرا، لا محور عالم ثابت
-  return { x: lx * c + lz * s, z: -lx * s + lz * c, run: on('run') };
+  const mag = Math.hypot(lx, lz) || 1; // قطري مطبّع: لا سرعة +41%
+  return { x: (lx * c + lz * s) / mag, z: (-lx * s + lz * c) / mag, run: on('run') };
 }
 
 const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، صف] — دواسات في الركن دايمًا، بلا لفّ صفوف
@@ -148,6 +150,7 @@ export function mountTouchControls({ doc = globalThis.document, onInput = null, 
   doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
   doc.body.appendChild(root);
+  const legacyTouch = doc.getElementById?.('touha-touch'); if (legacyTouch) legacyTouch.hidden = true; // لا زرّي كلاكس مهما ترتيب التركيب
   const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس
     if (btns.run) btns.run.hidden = mode !== 'foot';
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';

@@ -103,3 +103,24 @@ tc9c.setMode('drive');
 ok(tc9c.input().gas === true, 'redundant setMode does not cut driving');
 tc9c.destroy();
 console.log(`touha touch tests round9b: ${n}/${n} passed`);
+
+// جولة 10: hornHeld مستمر طول الضغط
+const s10 = createTouchInput();
+reduceTouchEvent(s10, { type: 'down', pointerId: 1, control: 'horn' });
+ok(deriveDriveInput(s10).hornHeld === true, 'hornHeld true while pressed');
+reduceTouchEvent(s10, { type: 'down', pointerId: 2, control: 'horn' });
+reduceTouchEvent(s10, { type: 'up', pointerId: 1, control: 'horn' });
+ok(deriveDriveInput(s10).hornHeld === true, 'second finger keeps horn held');
+reduceTouchEvent(s10, { type: 'up', pointerId: 2, control: 'horn' });
+ok(deriveDriveInput(s10).hornHeld === false, 'hornHeld false after release');
+reduceTouchEvent(s10, { type: 'down', pointerId: 3, control: 'horn' });
+reduceTouchEvent(s10, { type: 'blur' });
+ok(deriveDriveInput(s10).hornHeld === false, 'blur releases held horn');
+console.log(`touha touch tests round10: ${n}/${n} passed`);
+
+const diag10 = deriveHeroInput((() => { const st = createTouchInput();
+  reduceTouchEvent(st, { type: 'down', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st, { type: 'down', pointerId: 2, control: 'right' }); return st; })(), 0);
+ok(Math.abs(Math.hypot(diag10.x, diag10.z) - 1) < 1e-9, 'diagonal hero input normalized');
+ok(TOUCH_CONTROLS_CSS.includes('width:44px;height:44px'), 'small buttons never below 44px');
+console.log(`touha touch tests round10b: ${n}/${n} passed`);
