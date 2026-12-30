@@ -89,6 +89,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربيات تامر المفصّل (داخلية ودركسيون)
 import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
+import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
@@ -150,6 +151,7 @@ const lampGlowMat = city.lampGlowMat;
 const sea = city.sea;
 const roadCenters = city.plan.roadCenters;
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحاتها، حتمية بلا rnd
 
 /* خطوط طريق تمارا (8a465c1): منتصف + حواف InstancedMesh واحدة، بلا تقاطعات */
 {
@@ -162,6 +164,9 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: tr
   for (const c of roadCenters) for (const vertical of [true, false]) {
     for (let s = -CITY / 2 + 4; s < CITY / 2 - 2; s += 8) {
       if (roadCenters.some(rc => Math.abs(s - rc) < 10.5)) continue;
+      // لا خط منتصف تحت جزيرة x=0 (يظهر في الفجوات والفتحات بس)
+      if (vertical && c === MEDIAN.avenueX &&
+          medianPlan.segments.some(seg => s + 1.6 > seg.z0 && s - 1.6 < seg.z1)) continue;
       pushLine(vertical ? c : s, vertical ? s : c, vertical ? .28 : 3.2, vertical ? 3.2 : .28);
     }
     for (let j = 0; j < roadCenters.length - 1; j++) {
@@ -209,6 +214,25 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: tr
       }
     }
   }
+  // أسهم يوتيرن مرسومة في حارة الاقتراب قبل كل فتحة جزيرة (نفس bucket
+  // الزيبرا وlineMat، صفر draw calls جديدة): ساقان + وصلة + رأس سهم راجع.
+  let uTurnMarkings = 0;
+  const pushBar = (x, z, sx, sz, ry = 0) => {
+    dummy.position.set(x, 0.045, z);
+    dummy.quaternion.copy(flat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, ry)));
+    dummy.scale.set(sx, sz, 1); dummy.updateMatrix();
+    stripeMats.push(dummy.matrix.clone()); uTurnMarkings++;
+  };
+  for (const o of medianPlan.openings) {
+    const gzS = o.z - 8; // اقتراب جنوبي (+z) في الحارة الغربية x=-3.4
+    pushBar(-4.05, gzS, .35, 2.8); pushBar(-2.75, gzS, .35, 2.8);
+    pushBar(-3.4, gzS + 1.4, 1.65, .35);
+    pushBar(-3.05, gzS - 1.65, .32, 1.0, .7); pushBar(-2.45, gzS - 1.65, .32, 1.0, -.7);
+    const gzN = o.z + 8; // اقتراب شمالي (-z) في الحارة الشرقية x=+3.4
+    pushBar(2.75, gzN, .35, 2.8); pushBar(4.05, gzN, .35, 2.8);
+    pushBar(3.4, gzN - 1.4, 1.65, .35);
+    pushBar(2.45, gzN + 1.65, .32, 1.0, .7); pushBar(3.05, gzN + 1.65, .32, 1.0, -.7);
+  }
   const stripes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lineMat, stripeMats.length);
   stripeMats.forEach((m, i) => stripes.setMatrixAt(i, m));
   stripes.instanceMatrix.needsUpdate = true; scene.add(stripes);
@@ -217,13 +241,47 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: tr
     for (let j = 0; j < roadCenters.length - 1; j++) {
       if ((i + j) % 2) continue;
       const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
-      dummy.position.set(roadCenters[i], 0.06, mid); dummy.quaternion.identity();
-      dummy.scale.set(ROAD - 2, 0.12, 0.9); dummy.updateMatrix(); bumpMats.push(dummy.matrix.clone());
+      dummy.quaternion.identity();
+      if (roadCenters[i] === MEDIAN.avenueX) {
+        // مطب x=0 مقسوم حوالين الجزيرة: نصف لكل اتجاه (1.2..6م من المنتصف)
+        for (const side of [-1, 1]) {
+          dummy.position.set(side * 3.6, 0.06, mid);
+          dummy.scale.set(4.8, 0.12, 0.9); dummy.updateMatrix(); bumpMats.push(dummy.matrix.clone());
+        }
+      } else {
+        dummy.position.set(roadCenters[i], 0.06, mid);
+        dummy.scale.set(ROAD - 2, 0.12, 0.9); dummy.updateMatrix(); bumpMats.push(dummy.matrix.clone());
+      }
     }
   const bumps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .8 }), bumpMats.length);
   bumpMats.forEach((m, i) => bumps.setMatrixAt(i, m));
   bumps.instanceMatrix.needsUpdate = true; bumps.receiveShadow = true; scene.add(bumps);
+  // جزيرة وسطى مرتفعة على x=0 (بايلوت تمارا): جسم خرساني بلون الرصيف
+  // وأغطية أنف صفراء، InstancedMesh واحدة بألوان instance (+1 draw call)،
+  // وتصادم AABB لكل قطعة في colliders نفسها (لاعب وبطل على رجليه).
+  // فجوات 12م عند كل تقاطع (زيبرا/خط توقف/نصب سليمين) وفتحتا يوتيرن
+  // 10م عند z=-30/+90 للاعب؛ مرور الذكاء لا يستخدمها بعد.
+  {
+    const mats = [], colors = [];
+    const pushBox = (z, len, color) => {
+      dummy.position.set(MEDIAN.avenueX, MEDIAN.height / 2, z);
+      dummy.quaternion.identity(); dummy.scale.set(MEDIAN.width, MEDIAN.height, len);
+      dummy.updateMatrix(); mats.push(dummy.matrix.clone()); colors.push(new THREE.Color(color));
+    };
+    for (const seg of medianPlan.segments) {
+      pushBox((seg.z0 + seg.z1) / 2, seg.length, 0xcbbfa5);
+      pushBox(seg.z0 + 0.3, 0.6, 0xf2c230); // غطا أنف أصفر
+      pushBox(seg.z1 - 0.3, 0.6, 0xf2c230);
+      colliders.push({ minX: seg.minX, maxX: seg.maxX, minZ: seg.minZ, maxZ: seg.maxZ, kind: 'median' });
+    }
+    const medianMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), mats.length);
+    mats.forEach((m, i) => { medianMesh.setMatrixAt(i, m); medianMesh.setColorAt(i, colors[i]); });
+    medianMesh.instanceMatrix.needsUpdate = true;
+    if (medianMesh.instanceColor) medianMesh.instanceColor.needsUpdate = true;
+    medianMesh.receiveShadow = true; scene.add(medianMesh);
+  }
   // Lane graph صريح (خطوة تمارا الجاية المعلنة seq36): عقد تقاطعات + حواف موجهة لكل اتجاه سير،
   // إزاحة حارة 3.4م بنفس اتفاق المرور الحالي. بيانات نقية جاهزة للنقل لوحدة TypeScript/Web Worker
   // حسب ستاك seq41، وبلا استهلاك rnd فتوليد المدينة ثابت.
@@ -239,7 +297,7 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: tr
       laneEdges.push({ from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: roadCenters[i], dir: 1, offset: 3.4, length: BLOCK });
       laneEdges.push({ from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: roadCenters[i], dir: -1, offset: -3.4, length: BLOCK });
     }
-  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines, stopLines, speedBumps: bumpMats.length, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines - uTurnMarkings, stopLines, speedBumps: bumpMats.length, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
   window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
@@ -1168,7 +1226,7 @@ function step(dt) {
   { // كاميرا لا تدخل مبنى: قص المسافة عند أول صندوق على شعاع البطل→الكاميرا
     let camBack = back; const cdx = Math.sin(camAngle), cdz = Math.cos(camAngle);
     const camY = up + lookPitch * 3;
-    const lowTop = { corniche: 0.5, pump: 1.5, 'gas-kiosk': 2.6, fountain: 1.2, monument: 2.2 };
+    const lowTop = { corniche: 0.5, pump: 1.5, 'gas-kiosk': 2.6, fountain: 1.2, monument: 2.2, median: 0.18 };
     for (const c of colliders) {
       const top = Number.isFinite(c.top) ? c.top : lowTop[c.kind];
       if (Number.isFinite(top) && camY > top + 0.35) continue; // كاميرا فوق كورنيش/طلمبة لا تنكمش ل0.35م بلا سبب
