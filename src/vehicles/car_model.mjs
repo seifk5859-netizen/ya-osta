@@ -19,7 +19,7 @@
 export const CAR_SPEC = {
   lengthM: 4.6, widthM: 1.8, heightM: 1.45, wheelbaseM: 2.7,
   wheelRadiusM: 0.33, wheelWidthM: 0.22,
-  frontAxleZ: -1.35, rearAxleZ: 1.35, trackHalfM: 0.79,
+  frontAxleZ: -1.35, rearAxleZ: 1.35, trackHalfM: 0.80, // outer tyre face 0.91: 1 cm proud of the flank, 1 cm inside the arch lip
 };
 
 // Part rows: [material, shape, group, ...numbers]
@@ -32,6 +32,59 @@ const WHEEL_PARTS = [[5, 1, 0, -0.01, 0.0, 0.0, 0.318, 0.318, 0.2, 36.0, 0.0, 0.
 const WHEEL_STATIC_PARTS = [[9, 0, 0, 0.097, -0.053, 0.1457, 0.026, 0.11, 0.055, 1.9199, 0.0, 0.0], [1, 0, 0, 0.108, -0.053, 0.1457, 0.004, 0.07, 0.03, 1.9199, 0.0, 0.0], [3, 1, 0, 0.108, -0.0189, 0.1538, 0.006, 0.006, 0.004, 6.0, 0.0, 0.0, 1.5708], [3, 1, 0, 0.108, -0.0844, 0.13, 0.006, 0.006, 0.004, 6.0, 0.0, 0.0, 1.5708]];
 const STEERING_PARTS = [[4, 0, 1, 0.19, 0.0, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 1.571], [4, 0, 1, 0.181, 0.059, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 1.885], [4, 0, 1, 0.154, 0.112, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 2.199], [4, 0, 1, 0.112, 0.154, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 2.513], [4, 0, 1, 0.059, 0.181, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 2.827], [4, 0, 1, 0.0, 0.19, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 3.142], [4, 0, 1, -0.059, 0.181, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -2.827], [4, 0, 1, -0.112, 0.154, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -2.513], [4, 0, 1, -0.154, 0.112, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -2.199], [4, 0, 1, -0.181, 0.059, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -1.885], [4, 0, 1, -0.19, 0.0, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -1.571], [4, 0, 1, -0.181, -0.059, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -1.257], [4, 0, 1, -0.154, -0.112, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -0.942], [4, 0, 1, -0.112, -0.154, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -0.628], [4, 0, 1, -0.059, -0.181, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, -0.314], [4, 0, 1, 0.0, -0.19, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 0.0], [4, 0, 1, 0.059, -0.181, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 0.314], [4, 0, 1, 0.112, -0.154, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 0.628], [4, 0, 1, 0.154, -0.112, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 0.942], [4, 0, 1, 0.181, -0.059, 0.0, 0.062, 0.03, 0.032, 0.0, 0.0, 1.257], [6, 0, 1, 0.115, 0.0, -0.005, 0.15, 0.035, 0.028, 0.0, 0.0, 0.0], [6, 0, 1, -0.115, 0.0, -0.005, 0.15, 0.035, 0.028, 0.0, 0.0, 0.0], [6, 0, 1, 0.0, -0.115, -0.005, 0.04, 0.15, 0.028, 0.0, 0.0, 0.0], [3, 0, 1, 0.12, 0.0, 0.012, 0.11, 0.01, 0.006, 0.0, 0.0, 0.0], [3, 0, 1, -0.12, 0.0, 0.012, 0.11, 0.01, 0.006, 0.0, 0.0, 0.0], [3, 0, 1, 0.0, -0.12, 0.012, 0.01, 0.11, 0.006, 0.0, 0.0, 0.0], [6, 1, 1, 0.0, 0.0, 0.0, 0.055, 0.06, 0.07, 24.0, 1.571, 0.0, 0.0], [6, 1, 1, 0.0, 0.0, -0.045, 0.04, 0.04, 0.04, 20.0, 1.571, 0.0, 0.0], [4, 0, 1, 0.0, 0.0, 0.04, 0.13, 0.09, 0.03, 0.0, 0.0, 0.0], [3, 1, 1, 0.0, 0.0, 0.057, 0.018, 0.018, 0.006, 20.0, 1.571, 0.0, 0.0]];
 const STEERING_MOUNT = { x: -0.38, y: 0.92, z: -0.48, tiltX: -0.42 };
+
+// Rear-readability detail (visual check from the live site, seq320): the
+// taxi plates were blank, the tail lenses flat rectangles and the rear
+// silhouette a plain box. Rows below are merged by material like the rest,
+// so they add no draw calls; plate rows are taxi-kit (group 2), so traffic
+// (detail low) never builds them.
+// Taxi plates: amber band over seven-segment style letters + digits 123.
+// Front plate x is mirrored so it reads correctly seen from the front.
+{
+  const SEG = { // [dx, dy, sx, sy] within a 0.05 x 0.07 cell
+    a: [0, 0.030, 0.042, 0.010], b: [0.020, 0.016, 0.010, 0.030],
+    c: [0.020, -0.016, 0.010, 0.030], d: [0, -0.030, 0.042, 0.010],
+    e: [-0.020, -0.016, 0.010, 0.030], f: [-0.020, 0.016, 0.010, 0.030],
+    g: [0, 0, 0.042, 0.010],
+  };
+  const CELLS = [ // [centreX, segments] letters left, digits right
+    [-0.175, "fed"], [-0.110, "afged"], [-0.045, "afbg"],
+    [0.030, "bc"], [0.105, "abged"], [0.180, "abgcd"],
+  ];
+  for (const [plateY, plateZ, dir] of [[0.58, 2.3265, 1], [0.48, -2.3265, -1]]) {
+    PARTS.push([10, 0, 2, 0, plateY + 0.045, plateZ, 0.48, 0.024, 0.003, 0, 0, 0]);
+    for (const [cx, segs] of CELLS)
+      for (const seg of segs) {
+        const [dx, dy, sx, sy] = SEG[seg];
+        PARTS.push([4, 0, 2, dir * (cx + dx), plateY - 0.014 + dy, plateZ, sx, sy, 0.003, 0, 0, 0]);
+      }
+  }
+  // Tail-lens grid: dark ribs over the visible red, 3x2 cells per side.
+  for (const s of [-1, 1]) {
+    PARTS.push([4, 0, 0, s * 0.628, 0.895, 2.301, 0.245, 0.012, 0.004, 0, 0, 0]);
+    PARTS.push([4, 0, 0, s * 0.628, 0.848, 2.301, 0.245, 0.006, 0.004, 0, 0, 0]);
+    PARTS.push([4, 0, 0, s * 0.628, 0.942, 2.301, 0.245, 0.006, 0.004, 0, 0, 0]);
+    PARTS.push([4, 0, 0, s * 0.586, 0.895, 2.301, 0.010, 0.140, 0.004, 0, 0, 0]);
+    PARTS.push([4, 0, 0, s * 0.671, 0.895, 2.301, 0.010, 0.140, 0.004, 0, 0, 0]);
+  }
+  // Rear shoulders: angled paint panels breaking the flat rear face,
+  // staying inside |x| <= 0.90 and z <= 2.31.
+  for (const s of [-1, 1]) {
+    PARTS.push([0, 0, 0, s * 0.70, 1.01, 2.17, 0.38, 0.07, 0.09, 0, s * 0.50, 0]);
+    PARTS.push([0, 0, 0, s * 0.74, 0.64, 2.19, 0.30, 0.20, 0.08, 0, s * 0.55, 0]);
+    PARTS.push([0, 0, 0, s * 0.72, 0.40, 2.17, 0.34, 0.28, 0.09, 0, s * 0.50, 0]);
+    // Trunk seam under the chrome strip + trunk lip split around the badge.
+    PARTS.push([1, 0, 0, s * 0.535, 0.982, 2.283, 0.59, 0.010, 0.012, 0, 0, 0]);
+    PARTS.push([1, 0, 0, s * 0.79, 0.995, 2.283, 0.012, 0.036, 0.012, 0, 0, 0]);
+    PARTS.push([4, 0, 0, s * 0.4125, 1.045, 2.29, 0.715, 0.020, 0.040, 0, 0, 0]);
+  }
+  // Exhaust tip proud of the bumper + a fourth diffuser fin and its lip.
+  PARTS.push([3, 1, 0, -0.58, 0.205, 2.3125, 0.054, 0.054, 0.045, 28, 1.5708, 0, 0]);
+  PARTS.push([4, 1, 0, -0.58, 0.205, 2.334, 0.041, 0.041, 0.006, 28, 1.5708, 0, 0]);
+  PARTS.push([4, 0, 0, 0.66, 0.105, 2.205, 0.025, 0.085, 0.17, 0, 0, 0]);
+  PARTS.push([0, 0, 0, 0.12, 0.075, 2.29, 1.15, 0.016, 0.03, 0, 0, 0]);
+}
+
 export const PART_COUNTS = {
   static: PARTS.length, wheel: WHEEL_PARTS.length,
   wheelStatic: WHEEL_STATIC_PARTS.length, steering: STEERING_PARTS.length,
@@ -44,8 +97,8 @@ const MAT_STYLE = {
   paintDark:    { group: "dark",     color: 0x1a1a1a },
   glass:        { group: "glass",    color: 0x9fc4d8 },
   chrome:       { group: "metal",    color: 0xd7dde2 },
-  blackPlastic: { group: "dark",     color: 0x232323 },
-  rubber:       { group: "dark",     color: 0x141414 },
+  blackPlastic: { group: "dark",     color: 0x2b2d2f },
+  rubber:       { group: "dark",     color: 0x1e2022 },
   interiorDark: { group: "interior", color: 0x3a3f45 },
   interiorLight:{ group: "interior", color: 0xb8b0a0 },
   seatFabric:   { group: "interior", color: 0x5a4a3a },
@@ -53,7 +106,7 @@ const MAT_STYLE = {
   amberLens:    { group: "lens",     color: 0xe08a00 },
   headLens:     { group: "head",     color: 0xfff2cc },
   whitePlate:   { group: "lens",     color: 0xf2f2f2 },
-  metal:        { group: "metal",    color: 0x8a9299 },
+  metal:        { group: "metal",    color: 0xa9b2b9 },
 };
 
 function partGeometry(THREE, row) {
@@ -180,11 +233,11 @@ export function buildCar(THREE, opts = {}) {
   } else {
     const tyre = new THREE.Mesh(
       new THREE.CylinderGeometry(0.33, 0.33, 0.22, 20),
-      new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 }));
+      new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.95 }));
     tyre.rotation.z = Math.PI / 2;
     const hub = new THREE.Mesh(
       new THREE.CylinderGeometry(0.19, 0.19, 0.23, 12),
-      new THREE.MeshStandardMaterial({ color: 0x8a9299, roughness: 0.35, metalness: 0.7 }));
+      new THREE.MeshStandardMaterial({ color: 0xa9b2b9, roughness: 0.35, metalness: 0.7 }));
     hub.rotation.z = Math.PI / 2;
     wheelMeshes = [tyre, hub];
   }
@@ -237,10 +290,12 @@ export function buildCar(THREE, opts = {}) {
     const signMat = new THREE.MeshStandardMaterial({
       map: opts.signTexture, emissive: 0xffd54f, emissiveIntensity: 0.25, roughness: 0.5,
     });
-    for (const dz of [-0.082, 0.082]) {
+    // Lens boxes span z 0.103..0.121 and 0.279..0.297, so the textured
+    // faces sit 3 mm clear of them and point outward (front face -Z).
+    for (const dz of [-0.100, 0.100]) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.17), signMat);
       face.position.set(0, 1.63, 0.2 + dz);
-      if (dz > 0) face.rotation.y = Math.PI;
+      if (dz < 0) face.rotation.y = Math.PI;
       car.add(face);
     }
   }
