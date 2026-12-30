@@ -92,6 +92,7 @@ import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge } from './src/
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
 import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
@@ -308,11 +309,22 @@ for (let i = 0; i < 26; i++) {
    يقف جنب التاكسي قبل الوردية، وينزل/يمشي/يجري/يركب في اللعب بحركة
    توحة (movement + hero-controller عبر slice.frame). شكله مميز عن المشاة:
    قميص أخضر مزرق وبنطلون غامق ولحية قصيرة وطاقية. */
-const heroMesh = makePerson(THREE, { shirt: 0x00796b, pants: 0x263238, skin: 0xb97a56,
-  hair: 0x1a120c, beard: 0x241812, cap: 0xf9a825, height: 1.76, build: 1.04 });
+const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد بالظبط
 heroMesh.position.set(player.pos.x + 1.55, 0, player.pos.z - .2);
 heroMesh.rotation.y = Math.PI / 2; // واقف جنب باب السواق وباصص للشارع
 scene.add(heroMesh);
+/* نفس البطل قاعدًا على كرسي السواق في عربية تامر (لا يختفي وهو
+   سايق): جسم واحد إيديه على الطارة اللي بتلف وإيده الداخلية بتنزل
+   لعصا الفتيس عند تبديل الغيار، خلف زجاج العربية الشفاف. يظهر في
+   وضع القيادة بعد بدء الوردية بس حتى لا يتكرر مع جسمه على رجليه. */
+const seatedHero = makeHero(THREE);
+seatedHero.position.set(HERO.seat.x, HERO.seat.y, HERO.seat.z);
+seatedHero.rotation.set(0, Math.PI, 0);
+seatedHero.visible = false;
+const gearLever = makeGearLever(THREE);
+player.mesh.add(gearLever, seatedHero);
+poseHeroDrive(seatedHero, 0, 0);
+let seatedGearT = 0, seatedLastGear = 1, seatedGearTimer = 0;
 let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البدء، ويختفي داخل العربية عند بدء الوردية
 let heroCamYaw = Math.PI / 2, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0;
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
@@ -1058,6 +1070,14 @@ function animate() {
     if (spd > .12) { heroPosePhase += spd * dt * 5.18; poseWalk(heroMesh, heroPosePhase); } // طور بالمسافة: لا انزلاق قدم
     else poseIdle(heroMesh, heroPoseT);
     hudSet('speedVal', 'text', String(Math.round(spd * 3.6))); // عداد سرعة المشي لا العربية المركونة
+  }
+  seatedHero.visible = game.started && heroMode === 'drive';
+  if (seatedHero.visible) {
+    if (vehicle.gear !== seatedLastGear) { seatedLastGear = vehicle.gear; seatedGearTimer = .55; }
+    seatedGearTimer = Math.max(0, seatedGearTimer - dt);
+    seatedGearT += clamp((seatedGearTimer > 0 ? 1 : 0) - seatedGearT, -dt * 5, dt * 5);
+    poseHeroDrive(seatedHero, player.steer, seatedGearT);
+    updateGearLever(gearLever, vehicle.gear);
   }
   renderer.render(scene, camera);
 }
