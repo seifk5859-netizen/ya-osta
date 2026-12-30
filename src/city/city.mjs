@@ -2,6 +2,7 @@
 // كلها إجرائية بالكود (أمر سيف seq24: ممنوع نماذج خارجية).
 // planCity() نقية وقابلة للاختبار في Node بلا THREE؛ buildCity() تبني المشهد
 // بـ InstancedMesh buckets بدل Mesh لكل مبنى/نخلة/عمود (draw calls كانت ~594+).
+import { PALMS, guardPalms, palmHash01, palmVariation } from '../roads/palms.mjs'; // حارس مواضع النخل وتنويعه (تمارا)
 export const CITY_SIZE = 360, BLOCK = 60, ROAD_W = 14;
 export const SHOPS = [
   { name: 'كشري البحر', color: '#b71c1c', kind: 'food' , signBg: '#c1272d', signFg: '#ffd23f', signH: 1.0, kelvin: 2700, awning: 'canvas_awning_red', fixtures: 4 },
@@ -307,6 +308,14 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
 
 export function buildCity(THREE, { seed = 20261230 } = {}) {
   const plan = planCity(seed);
+  // حارس نخل تمارا: ترحيل ما وقع في زيبرا/أسفلت تقاطع/مدخل جسر قبل
+  // البناء، ومصدّم جذع ±0.3م لكل نخلة بره بلاطة الكورنيش (المحجوبة
+  // أصلًا بصندوقها) فيصل للتاكسي والبطل من نفس مصفوفة colliders.
+  const palmGuard = guardPalms(plan.palms, plan.roadCenters);
+  plan.palms = palmGuard.palms;
+  for (const p of plan.palms) if (p.z > -188)
+    plan.colliders.push({ minX: p.x - PALMS.trunkR, maxX: p.x + PALMS.trunkR,
+      minZ: p.z - PALMS.trunkR, maxZ: p.z + PALMS.trunkR, kind: 'palm', top: 6 });
   let s = (seed ^ 0x9e3779b9) >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const group = new THREE.Group(); group.name = 'naser-city';
@@ -517,15 +526,53 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
-  // نخل: جذوع bucket + سعف bucket واحد لكل النخل
-  inst(new THREE.CylinderGeometry(.16, .24, 6, 7), std({ color: 0x7a5c3e, roughness: 1 }),
-    plan.palms.map(p => M(p.x, 3, p.z)), { shadow: true });
-  const frondMats = [];
-  for (const p of plan.palms) for (let i = 0; i < 7; i++) {
-    const a = i / 7 * Math.PI * 2;
-    frondMats.push(M(p.x + Math.cos(a) * 1.3, 6.4, p.z + Math.sin(a) * 1.3, 1, 1, 1, 0, Math.sin(a) * 1.15, -Math.cos(a) * 1.15));
+  // نخل متنوع حتميًا (تمارا): جذوع + سعف + قلب/تمر = 3 draw calls لكل
+  // النخل مهما كان عددها. خامات بيضاء واللون instanceColor حتى لا
+  // يُضرب لون في لون. الميلان يحرك التاج مع الجذع فلا ينفصل السعف.
+  {
+    const trunkMats = [], trunkColors = [], frondMats = [], frondColors = [];
+    const crownMats = [], crownColors = [];
+    // مزج لوني يدوي برقم hex (لا clone/lerp: اختبار المدينة بـTHREE stub)
+    const mix = (a, b, t, k = 1) => new THREE.Color([16, 8, 0].reduce((acc, sh) =>
+      acc | (Math.min(255, Math.round((((a >> sh) & 255) +
+        (((b >> sh) & 255) - ((a >> sh) & 255)) * t) * k)) << sh), 0));
+    for (const p of plan.palms) {
+      const v = palmVariation(p.x, p.z);
+      const baseY = p.z <= -188 ? .5 : 0; // نخل الكورنيش على البلاطة لا غائص فيها
+      const topY = baseY + 6 * v.heightScale;
+      const leanX = Math.cos(v.leanDir) * v.lean * 6 * v.heightScale;
+      const leanZ = Math.sin(v.leanDir) * v.lean * 6 * v.heightScale;
+      trunkMats.push(M(p.x + leanX / 2, baseY + 3 * v.heightScale, p.z + leanZ / 2,
+        v.trunkScale, v.heightScale, v.trunkScale,
+        0, Math.sin(v.leanDir) * v.lean, -Math.cos(v.leanDir) * v.lean));
+      trunkColors.push(mix(0x6d4c33, 0x8a6a48, v.trunkTint));
+      const cx = p.x + leanX, cz = p.z + leanZ;
+      for (let i = 0; i < v.fronds; i++) {
+        const a = v.crownYaw + i / v.fronds * Math.PI * 2;
+        const jit = palmHash01(p.x, p.z, 100 + i);
+        const len = v.frondScale * (0.92 + jit * 0.16);
+        const droop = v.droop + (jit - .5) * 0.22;
+        frondMats.push(M(cx + Math.cos(a) * 1.3 * len, topY + .4 * v.heightScale,
+          cz + Math.sin(a) * 1.3 * len, len, len, len,
+          0, Math.sin(a) * droop, -Math.cos(a) * droop));
+        frondColors.push(v.dry ? mix(0x7a7a2e, 0x7a7a2e, 0, 0.9 + jit * 0.2)
+          : mix(0x1b5e20, 0x558b2f, v.frondTint, 0.9 + jit * 0.2));
+      }
+      crownMats.push(M(cx, topY + .25, cz, 1.7, 1.1, 1.7));
+      crownColors.push(new THREE.Color(0x5d6b2f));
+      if (v.dates) for (const s of [-1, 1]) {
+        const a = v.crownYaw + s * 1.1;
+        crownMats.push(M(cx + Math.cos(a) * .55, topY - .35, cz + Math.sin(a) * .55, 1, 1.5, 1));
+        crownColors.push(mix(0xd98a1f, 0xd98a1f, 0, 0.9 + palmHash01(p.x, p.z, 200 + s) * 0.2));
+      }
+    }
+    inst(new THREE.CylinderGeometry(.16, .24, 6, 7), std({ roughness: 1 }),
+      trunkMats, { shadow: true, colors: trunkColors });
+    inst(new THREE.ConeGeometry(.5, 3.4, 5), std({ roughness: .9, flatShading: true }),
+      frondMats, { colors: frondColors });
+    inst(new THREE.SphereGeometry(.32, 6, 5), std({ roughness: .85 }),
+      crownMats, { colors: crownColors });
   }
-  inst(new THREE.ConeGeometry(.5, 3.4, 5), std({ color: 0x2e7d32, roughness: .9 }), frondMats);
   // عواميد نور: أعمدة + لمبات (مادة واحدة يتحكم فيها الليل)
   const lampGlowMat = std({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
   const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
@@ -1062,7 +1109,8 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
-    palms: plan.palms.length, lamps: plan.lamps.length,
+    palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
+    palmDrawCalls: 3, lamps: plan.lamps.length,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
