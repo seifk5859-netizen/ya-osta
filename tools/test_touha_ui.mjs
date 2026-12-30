@@ -547,3 +547,35 @@ ui12d.offer({ id: 'o12d', kind: 'job', fare: 50, expiresIn: 60 });
 ui12d.destroy();
 ok(offers12d.some(o => o.reason === 'destroyed'), 'destroy cancels pending offer loudly');
 console.log(`touha ui tests round12: ${n}/${n} passed`);
+
+// جولة 13: طابور لا يقفز، هروب قطري، dt=0 نظيف، تلاشي صوت محسوب
+const ph13 = createPhoneState({ battery: 0.9 });
+setOffer(ph13, { id: 'a13', kind: 'job', fare: 40, expiresIn: 60 });
+setOffer(ph13, { id: 'b13', kind: 'delivery', fare: 30, expiresIn: 60 });
+ph13.battery = 0; ph13.dead = true;
+respondOffer(ph13, false);
+ok(ph13.offer === null && ph13.nextOffer?.id === 'b13', 'dead battery: queued offer waits');
+ok(setOffer(ph13, { id: 'c13', kind: 'job', fare: 99 }).ok === false && ph13.nextOffer.id === 'b13', 'new offer never jumps queued one');
+const hero13 = createHeroState(); hero13.x = 5; hero13.z = 5;
+const walls13 = [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 },
+  { minX: -1.2, maxX: -0.2, minZ: 4.5, maxZ: 5.5 }, { minX: 10.2, maxX: 11.2, minZ: 4.5, maxZ: 5.5 },
+  { minX: 4.5, maxX: 5.5, minZ: -1.2, maxZ: -0.2 }, { minX: 4.5, maxX: 5.5, minZ: 10.2, maxZ: 11.2 }];
+for (let i = 0; i < 600; i++) stepHero(hero13, { x: 1, z: 1, run: true }, 1 / 60, walls13);
+ok(hero13.x < 0 || hero13.x > 10 || hero13.z < 0 || hero13.z > 10, 'corner escape when axis exits blocked');
+const hero13b = createHeroState(); hero13b.x = 5; hero13b.z = 5;
+const r13 = stepHero(hero13b, { x: 1, z: 0 }, 0, walls13);
+ok(r13.speed === 0 && hero13b.vx === 0 && hero13b.x === 5, 'dt=0 inside box writes no ghost velocity');
+globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
+  get currentTime(){return 90;}
+  createGain(){return new FakeNode();} createOscillator(){return new FakeNode();}
+  createBiquadFilter(){return new FakeNode();}
+  resume(){return Promise.resolve();} close(){return Promise.resolve();} };
+const ae13 = createAudioEngine({ maxVoices: 1 });
+ae13.unlock(); ae13.setEngine(0.3, 0.4); ae13.stopEngine();
+ok(ae13.setEngine(0.3, 0.4) === false, 'fading engine counts against voice cap');
+const { setMuted: sm13 } = ae13; sm13(true); sm13(false);
+ok(ae13.muted === false, 'destructured setMuted does not throw');
+ae13.setVolume(0);
+ok(ae13.enginePulse(0.5) === false && ae13.activeVoices === 0, 'enginePulse at volume 0 consumes nothing');
+ae13.close(); delete globalThis.AudioContext;
+console.log(`touha ui tests round13: ${n}/${n} passed`);

@@ -103,7 +103,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   let lastEmit = '';
   const emit = () => {
     const input = deriveDriveInput(state);
-    const key = JSON.stringify(input) + '|' + state.fired.join(',');
+    const buckets = [...HOLD, ...EDGE].map(k => (state.held[k] ?? state.edge[k]).size).join('.');
+    const key = JSON.stringify(input) + '|' + buckets + '|' + state.fired.join(','); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
     if (key === lastEmit) return; lastEmit = key; // pointerup ثم lostcapture: إبلاغ واحد
     for (const [kind, b] of Object.entries(btns)) {
       const active = HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0;

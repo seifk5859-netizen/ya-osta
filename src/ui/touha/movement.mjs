@@ -77,6 +77,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   state.heading = shortestAngle(fin(state.heading));
   state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
   const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
+  if (step === 0) { state.moving = false; return { speed: 0, moving: false, stamina: state.stamina, hit: false, stepped: false, grip: state.grip }; } // dt=0: لا كتابة سرعة شبحية
   const ix = Math.min(1, Math.max(-1, fin(input?.x))), iz = Math.min(1, Math.max(-1, fin(input?.z)));
   const len = Math.hypot(ix, iz);
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
@@ -92,7 +93,8 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   const dz = len > 0.12 ? (iz / len) * target : 0;
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   else { const cap = SPEEDS.walk * rule.speedMul; const sp = Math.hypot(state.vx, state.vz);
-    if (!rule.canRun && sp > cap && sp > 0) { state.vx *= cap / sp; state.vz *= cap / sp; } } // مسكة جديدة تقصص السرعة فورًا
+    if (!rule.canRun && sp > cap && sp > 0) { state.vx *= cap / sp; state.vz *= cap / sp; }
+    if (state.exhausted && sp > SPEEDS.tired && sp > 0) { const k = SPEEDS.tired / sp; state.vx *= k; state.vz *= k; } } // إنهاك يقصص فورًا لا انزلاق جري
   // قصور حقيقي: السرعة تقترب من الهدف بتسارع/تباطؤ محدود (م/ث²)، لا قفزة فريم واحد
   const rate = (target > 0 ? 5.5 : 7) * step;
   const dvx = dx - state.vx, dvz = dz - state.vz, dv = Math.hypot(dvx, dvz);
@@ -131,6 +133,12 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
         const score = d - Math.min(Math.max(0, align), 2) * 0.5; // تفضيل اتجاه بلا اختيار مخرج بعيد
         if (!best || score < best.score) best = { ex, ez, d, score };
       } }
+    if (!best) { // مخارج المحاور مقفولة بصناديق جارة: جرّب أركان الصندوق قطريًا قبل التجميد
+      for (const bx of overlap) for (const [ex, ez] of [[bx.minX - HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.minX - HERO_RADIUS, bx.maxZ + HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.maxZ + HERO_RADIUS]]) {
+        if (totalDepth(ex, ez) > 0) continue;
+        const d = Math.hypot(ex - state.x, ez - state.z);
+        if (!best || d < best.d) best = { ex, ez, d, score: d };
+      } }
     if (best && best.d > 0) { const esc = (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul;
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;
@@ -160,8 +168,8 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   }
   // تعب: الجري يستهلك، والوقوف/المشي يرجّع ببطء
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
-  const running = wantRun && speed > 0.05 && (analog > 0.35 || speed > SPEEDS.walk * rule.speedMul);
+  const running = wantRun && speed > SPEEDS.walk * rule.speedMul + 0.05; // تعب على سرعة فوق المشي فعلًا: هروب/حائط لا يستنزف
   state.stamina = Math.min(1, Math.max(0,
-    state.stamina + (running ? -0.08 * step * analog : 0.03 * step)));
+    state.stamina + (running ? -0.11 * step * (0.5 + 0.5 * Math.min(1, speed / SPEEDS.run)) : (wantRun ? 0 : 0.03 * step)))); // تسارع للجري لا يرجّع تعب
   return { speed, moving: state.moving, stamina: state.stamina, hit, stepped, grip: state.grip };
 }

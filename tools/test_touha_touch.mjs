@@ -161,3 +161,22 @@ gas12.l.lostpointercapture({ pointerId: 9 });
 ok(emits12 === e12 + 2, `up+lostcapture emits once (emits=${emits12 - e12})`);
 tc12.destroy();
 console.log(`touha touch tests round12: ${n}/${n} passed`);
+
+// جولة 13: emit لا يبلع شكل زر/جري
+let emits13 = 0;
+const doc13 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc13 = mountTouchControls({ doc: doc13, onInput: () => emits13++ });
+const left13 = doc13.body.children[0].children[0].children[1].children[0];
+const right13 = doc13.body.children[0].children[0].children[1].children[1];
+left13.l.pointerdown({ pointerId: 1, button: 0, preventDefault(){} });
+right13.l.pointerdown({ pointerId: 2, button: 0, preventDefault(){} });
+left13.l.pointerup({ pointerId: 1 });
+ok(tc13.input().steer === 1 && !left13.className.includes('td-on'), 'released steer button unlights');
+tc13.setMode('foot');
+const run13 = doc13.body.children[0].children[1].children[1].children[1];
+const e13 = emits13;
+run13.l.pointerdown({ pointerId: 3, button: 0, preventDefault(){} });
+ok(tc13.heroInput(0).run === true && run13.className.includes('td-on') && emits13 > e13, 'run button lights and emits in foot mode');
+tc13.destroy();
+console.log(`touha touch tests round13: ${n}/${n} passed`);

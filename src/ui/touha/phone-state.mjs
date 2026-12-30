@@ -119,6 +119,11 @@ export function setOffer(state, offer = {}) {
     state.nextOffer = incoming;
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   }
+  if (state.nextOffer) { // منتظر قديم (بطارية ميتة منعت ترقيته): الجديد لا يقفز فوقه أبدًا
+    if (!promoteNextOffer(state)) return { ok: false, reason: 'offer_queue_full', offer: null, nextOffer: state.nextOffer };
+    state.nextOffer = incoming;
+    return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
+  }
   state.offer = incoming; // العرض لا يطمس inbox الرسائل/الدليفري: شارتها من offer.kind في HUD
   return { ok: true, offer: state.offer };
 }
