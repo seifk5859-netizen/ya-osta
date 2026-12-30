@@ -886,6 +886,7 @@ function step(dt) {
     t.heading += clamp(dh, -2.6 * dt, 2.6 * dt);
     t.mesh.rotation.y = t.heading;
     for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .33;
+    for (const p of t.mesh.userData.frontPivots) p.rotation.y = clamp(dh * 2, -.45, .45); // عجل المرور الأمامي يلف مع اللفة
     // خبطة مرور خفيفة
     if (!foot && t.mesh.position.distanceTo(player.pos) < 3.1 && Math.abs(player.speed) > 3) {
       vehicle.speed *= .4; player.speed = vehicle.speed; player.damage = clamp(player.damage + 5, 0, 100);
@@ -968,6 +969,7 @@ function step(dt) {
   lampGlowMat.emissiveIntensity = day < .28 ? 2.4 : 0;
   const night = day < .3;
   player.mesh.userData.headMat.emissiveIntensity = night && !foot ? 2.2 : .25;
+  if (player.mesh.userData.tailMat) player.mesh.userData.tailMat.emissiveIntensity = brake ? 2.4 : night && !foot ? .8 : .35; // نور فرامل تامر: يولع مع الدوسة
   headlight.intensity = night && !foot ? 160 : 0; // مركون: النور مطفي
   headlight.position.set(player.pos.x, 0.68, player.pos.z); // ارتفاع فانوس سيدان حقيقي
   headlight.target.position.set(
