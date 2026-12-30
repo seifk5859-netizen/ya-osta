@@ -170,14 +170,25 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
       const score = e.d - Math.min(Math.max(0, align), 2) * 0.5 + (sideNear ? Math.max(0, e.velAlign) * 4 : 0);
       if (!best || score < best.score) best = { ex: e.ex, ez: e.ez, d: e.d, score };
     }
-    if (!best) { // فتحة على ضلع بعيد عن الإسقاط والأركان: عيّن الأضلع قبل التجميد
+    if (!best) { // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف الجيران ومنتصفاتها تحدد مركز الفتحة بالضبط
+      const edgeXs = boxes.flatMap(b => [b.minX - HERO_RADIUS, b.maxX + HERO_RADIUS, b.minX, b.maxX]);
+      const edgeZs = boxes.flatMap(b => [b.minZ - HERO_RADIUS, b.maxZ + HERO_RADIUS, b.minZ, b.maxZ]);
+      const axisPts = (lo, hi, edges, center) => { const vals = new Set([lo, hi, center >= lo && center <= hi ? center : (lo + hi) / 2]);
+        const stepS = Math.max(0.1, (hi - lo) / 80);
+        for (let v = lo; v <= hi; v += stepS) vals.add(v);
+        const inside = edges.filter(v => v >= lo && v <= hi).sort((a,b) => a - b);
+        for (const v of inside) vals.add(v);
+        for (let i = 0; i + 1 < inside.length; i++) vals.add((inside[i] + inside[i + 1]) / 2); // مركز فجوة الباب بين حافتين
+        return [...vals]; };
       for (const bx of overlap) {
         const pts = [];
-        for (let x = bx.minX; x <= bx.maxX; x += Math.max(0.25, (bx.maxX - bx.minX) / 40)) { pts.push([x, bx.minZ - HERO_RADIUS], [x, bx.maxZ + HERO_RADIUS]); }
-        for (let z = bx.minZ; z <= bx.maxZ; z += Math.max(0.25, (bx.maxZ - bx.minZ) / 40)) { pts.push([bx.minX - HERO_RADIUS, z], [bx.maxX + HERO_RADIUS, z]); }
+        for (const x of axisPts(bx.minX, bx.maxX, edgeXs, state.x)) pts.push([x, bx.minZ - HERO_RADIUS], [x, bx.maxZ + HERO_RADIUS]);
+        for (const z of axisPts(bx.minZ, bx.maxZ, edgeZs, state.z)) pts.push([bx.minX - HERO_RADIUS, z], [bx.maxX + HERO_RADIUS, z]);
         for (const [ex, ez] of pts) { if (exitDepth(ex, ez) > 1e-4) continue;
           const d = Math.hypot(ex - state.x, ez - state.z);
-          if (!best || d < best.d) best = { ex, ez, d, score: d }; }
+          const align = d > 0 && len > 0.12 ? ((ex - state.x) * ix / len + (ez - state.z) * iz / len) : 0;
+          const score = d - Math.min(Math.max(0, align), 2) * 0.5; // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية
+          if (!best || score < best.score) best = { ex, ez, d, score }; }
       } }
     if (!best) { // مخارج المحاور مقفولة بصناديق جارة: جرّب أركان الصندوق قطريًا قبل التجميد
       for (const bx of overlap) for (const [ex, ez] of [[bx.minX - HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.minX - HERO_RADIUS, bx.maxZ + HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.maxZ + HERO_RADIUS]]) {

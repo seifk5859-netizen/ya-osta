@@ -1341,3 +1341,87 @@ banner36.children[1].children[0].click();
 ok(ui36d.phone.activeJob === null && ui36d.phone.offer?.id === 'B36d', 'r36 promoted-by-sync offer guarded from stale accept tap');
 ui36d.destroy();
 console.log(`touha ui tests round36: ${n}/${n} passed`);
+
+// جولة 37: قفل عيوب منطق + تجربة لاعب مثبتة بسكربت إثبات
+const { setOffer: so37, respondOffer: ro37 } = await import('../src/ui/touha/phone-state.mjs');
+// عرض/منتظر فاسد لا يُرقّى ولا يحجز الطابور
+const p37a = createPhoneState({ battery: 0.9 }); p37a.nextOffer = 'junk';
+const r37a = so37(p37a, { id: 'A37', fare: 10 });
+ok(r37a.ok && !r37a.queued && p37a.offer?.id === 'A37' && !p37a.nextOffer, 'r37 junk nextOffer cleaned, valid offer shows at once');
+const p37b = createPhoneState({ battery: 0.9 }); p37b.offer = 'junk';
+const r37b = so37(p37b, { id: 'B37', fare: 10 });
+ok(r37b.ok && !r37b.queued && p37b.offer?.id === 'B37' && !p37b.nextOffer, 'r37 junk offer cleaned, valid offer not queued behind ghost');
+// هروب من فتحة باب 0.9م غير مصطفة مع عينات خشنة
+const h37 = createHeroState();
+const boxes37 = [
+  { minX: -2, maxX: 2, minZ: -2, maxZ: 2 },
+  { minX: -3, maxX: -0.08, minZ: 2, maxZ: 2.4 },
+  { minX: 0.82, maxX: 3, minZ: 2, maxZ: 2.4 },
+  { minX: -3, maxX: 3, minZ: -2.4, maxZ: -2 },
+  { minX: -3, maxX: -2, minZ: -2.4, maxZ: 2.4 },
+  { minX: 2, maxX: 3, minZ: -2.4, maxZ: 2.4 },
+];
+for (let i = 0; i < 600; i++) stepHero(h37, { x: 0, z: 1 }, 1 / 60, boxes37);
+ok(h37.z > 2.4, 'r37 escape finds 0.9m door gap, hero exits instead of freezing');
+// خطوات فريم بطيء مجدولة: صوتان لا واحد
+let osc37 = 0;
+class FakeOsc37 { constructor(){ this.frequency = { setValueAtTime(){}, exponentialRampToValueAtTime(){} }; }
+  connect(){} disconnect(){} start(){} stop(){} }
+class FakeGain37 { constructor(){ this.gain = { value: 0, setValueAtTime(){}, exponentialRampToValueAtTime(){}, setTargetAtTime(){} }; }
+  connect(){} disconnect(){} }
+globalThis.AudioContext = class { constructor(){ this.state = 'running'; this.currentTime = 10; this.destination = {}; }
+  createOscillator(){ osc37++; return new FakeOsc37(); } createGain(){ return new FakeGain37(); }
+  resume(){ return Promise.resolve(); } addEventListener(){} };
+const ae37 = createAudioEngine({ maxVoices: 12 }); ae37.unlock();
+ok(ae37.step(4.2, 0) === true && ae37.step(4.2, 0.25) === true && osc37 === 2, 'r37 slow-frame second step scheduled, throttle on heard time');
+delete globalThis.AudioContext;
+// تعب قيادة عند Infinity بسقف 0.5ث
+const { createHeroController: chc37 } = await import('../src/ui/touha/hero-controller.mjs');
+const hc37 = chc37({}); hc37.hero.stamina = 0.1; hc37.step(Infinity, {});
+ok(Math.abs(hc37.hero.stamina - 0.125) < 1e-9, 'r37 drive stamina Infinity capped at 0.5s');
+hc37.destroy();
+// شريط طلب شغال ظاهر تحت بانر عرض معلّق + نص قصير + استعجال
+const doc37 = fakeDoc(); const toggles37 = [];
+const ui37 = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc37, storage: false, onToggle: v => toggles37.push(v) });
+ui37.offer({ id: 'J37', text: 'زبون من العتبة للكورنيش', fare: 80, expiresIn: 30, pickupM: 400, tripM: 5200, dest: 'الكورنيش' });
+const { respondOffer: ro37c } = await import('../src/ui/touha/phone-state.mjs');
+ro37c(ui37.phone, true);
+ui37.setNav({ label: 'الهدف', distM: 300, relativeBearingDeg: 0 });
+ui37.offer({ id: 'J37b', text: 'زبون تاني', fare: 60, expiresIn: 30 });
+ui37.hud.render(true);
+const strip37 = doc37.getElementById('touha-jobstrip');
+ok(strip37.hidden === false && strip37.className === 'td-below-offer', 'r37 active strip stays visible below pending offer banner');
+ok(strip37.children[0].textContent.length < 80 && strip37.children[0].textContent.includes('روح استلم'), 'r37 strip text short: stage+fare+nav only');
+ui37.phone.offer.expiresIn = 3; ui37.hud.render(true);
+ok(doc37.getElementById('touha-offer').className === 'tp-urgent', 'r37 offer last 5s gets urgent banner class');
+// كاش innerHTML: تغيير مسافة فقط لا يعيد بناء الأزرار
+const panel37 = doc37.getElementById('touha-phone');
+let htmlWrites37 = 0;
+const countHtml37 = el => { let v = el.innerHTML ?? '';
+  Object.defineProperty(el, 'innerHTML', { get: () => v, set: x => { htmlWrites37++; v = x; } }); };
+countHtml37(doc37.getElementById('touha-phone-btn'));
+for (const b of panel37.children[1].children) countHtml37(b);
+for (let i = 0; i < 10; i++) { ui37.setNav({ label: 'الهدف', distM: 300 - i * 10, relativeBearingDeg: 0 }); ui37.hud.render(true); }
+ok(htmlWrites37 === 0, 'r37 nav distance updates write no button innerHTML');
+ui37.destroy();
+// موبايل مفتوح ثم ميت: قفل مُبلَّغ ولا رجوع تلقائي بعد الشحن
+const doc37b = fakeDoc(); const toggles37b = [];
+const ui37b = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.8 }, doc: doc37b, storage: false, onToggle: v => toggles37b.push(v) });
+doc37b.getElementById('touha-phone-btn').click();
+ok(ui37b.phone.open === true && toggles37b.join() === 'true', 'r37 phone opens with toggle true');
+ui37b.phone.battery = 0.03; ui37b.phone.dead = true;
+doc37b.getElementById('touha-phone-btn').click();
+ok(ui37b.phone.open === false && toggles37b.join() === 'true,false', 'r37 dead-open phone closes with toggle false on charge button');
+chargeBattery(ui37b.phone, 10000); ui37b.hud.render(true);
+ok(ui37b.phone.open === false && doc37b.getElementById('touha-phone').hidden === true, 'r37 charged phone does not auto-reopen');
+ui37b.destroy();
+// سجل رسائل البيت يظهر في تطبيق البيت
+const doc37c = fakeDoc();
+const ui37c = attachTouhaUi({ game: { money: 500, familyNeed: 100, familyPaid: 0, battery: 0.9 }, doc: doc37c, storage: false });
+ui37c.notify('family', 'عايزين سكر وشاي');
+doc37c.getElementById('touha-phone-btn').click();
+const panel37c = doc37c.getElementById('touha-phone');
+panel37c.children[1].children.find(b => b.dataset.app === 'family').click();
+ok(panel37c.children[2].textContent.includes('عايزين سكر وشاي') && panel37c.children[2].textContent.includes('الإجمالي'), 'r37 family history shown beside basket total');
+ui37c.destroy();
+console.log(`touha ui tests round37: ${n}/${n} passed`);

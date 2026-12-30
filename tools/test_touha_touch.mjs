@@ -39,7 +39,7 @@ ok(Math.abs(yaw7.x - 1) < 1e-9 && Math.abs(yaw7.z) < 1e-9, 'hero forward follows
 ok(!CSS7.includes('flex-wrap:wrap') && CSS7.includes('.td-row'), 'layout: pedal rows never wrap');
 class El7 { constructor(){this.children=[];this.dataset={};this.style={};}
   append(...c){this.children.push(...c);} appendChild(c){this.children.push(c);return c;}
-  setAttribute(){} addEventListener(k,f){(this.l??={})[k]=f;} remove(){} }
+  setAttribute(k,v){(this.attrs??={})[k]=v;} addEventListener(k,f){(this.l??={})[k]=f;} remove(){} }
 const doc7 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const inputs7 = [];
@@ -415,3 +415,90 @@ const tc36b = mountTouchControls({ doc: doc36b, onInput: () => {}, steerBar: fal
 ok(!doc36b.body.children[0].children.some(c => c.id === 'touha-steerbar'), 'r36 steerBar:false opt-out builds nothing');
 tc36b.destroy();
 console.log(`touha touch tests round36: ${n}/${n} passed`);
+
+// جولة 37: محاذاة مؤشر التوجيه على الموبايل + تعليم السحب + كتابة على قد التغيير
+const css37 = TOUCH_CONTROLS_CSS;
+const barBase37 = css37.indexOf('#touha-steerbar{');
+const bar640_37 = css37.indexOf('@media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:122px}}');
+const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:102px}}');
+const bar400_37 = css37.indexOf('@media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:112px}}');
+ok(barBase37 >= 0 && bar640_37 > barBase37 && barLand37 > bar640_37 && bar400_37 > barLand37,
+  'r37 steer bar breakpoints after base in root-padding cascade order (360 center=64, landscape center=161)');
+ok(css37.includes('#touha-drive button small{display:block;font-size:10px;line-height:1;white-space:nowrap'),
+  'r37 button captions never wrap to two lines');
+const store37 = new Map();
+const prevStorage37 = globalThis.localStorage;
+globalThis.localStorage = { getItem: k => store37.get(k) ?? null, setItem: (k,v) => store37.set(k,v) };
+const doc37 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc37 = mountTouchControls({ doc: doc37, onInput: () => {} });
+const root37 = doc37.body.children[0];
+const hint37 = root37.children.find(c => c.id === 'touha-steer-hint');
+ok(!!hint37 && hint37.hidden === true, 'r37 steer-drag hint built hidden until first steering hold');
+const left37 = root37.children[0].children[1].children[0];
+const brake37 = root37.children[1].children[1].children[0];
+ok(brake37.children.at(-1).textContent === 'فرامل' && brake37.attrs['aria-label'] === 'فرامل ورجوع',
+  'r37 brake caption short, full name kept in aria-label');
+// عدّ كتابات className/aria-pressed على الأزرار أثناء سحبة طويلة
+let classWrites37 = 0, ariaWrites37 = 0;
+const buttons37 = [];
+for (const cluster of root37.children.slice(0,2)) for (const row of cluster.children) buttons37.push(...row.children);
+for (const b of buttons37) { let cls = b.className ?? '';
+  Object.defineProperty(b, 'className', { get: () => cls, set: v => { classWrites37++; cls = v; } });
+  const origSet37 = b.setAttribute.bind(b);
+  b.setAttribute = (k,v) => { if (k === 'aria-pressed') ariaWrites37++; origSet37(k,v); }; }
+left37.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
+ok(hint37.hidden === false, 'r37 hint shows on first steering hold');
+classWrites37 = 0; ariaWrites37 = 0;
+for (let i = 1; i <= 50; i++) left37.l.pointermove({ pointerId: 1, clientX: 100 + i, clientY: 0, buttons: 1 });
+ok(classWrites37 === 0 && ariaWrites37 === 0, 'r37 50-move steer drag writes no button class/aria (change-only cache)');
+ok(hint37.hidden === true && store37.get('touha-steer-hint-v1') === '1', 'r37 first drag >24px completes hint once and saves flag');
+left37.l.pointerup({ pointerId: 1, button: 0 });
+left37.l.pointerdown({ pointerId: 2, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
+ok(hint37.hidden === true, 'r37 completed hint never reshows');
+left37.l.pointerup({ pointerId: 2, button: 0 });
+tc37.destroy();
+// المؤقت يخفي التلميح هذه الجلسة ولا يحرق علم أول سحبة
+store37.clear();
+const realSetTimeout37 = globalThis.setTimeout, realClearTimeout37 = globalThis.clearTimeout;
+let hintTimerCb37 = null;
+globalThis.setTimeout = cb => { hintTimerCb37 = cb; return { unref(){} }; };
+globalThis.clearTimeout = () => {};
+const doc37b = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc37b = mountTouchControls({ doc: doc37b, onInput: () => {} });
+const root37b = doc37b.body.children[0];
+const hint37b = root37b.children.find(c => c.id === 'touha-steer-hint');
+const left37b = root37b.children[0].children[1].children[0];
+left37b.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
+ok(hint37b.hidden === false && typeof hintTimerCb37 === 'function', 'r37 hint timer starts on first show, not mount');
+hintTimerCb37();
+ok(hint37b.hidden === true && !store37.has('touha-steer-hint-v1'), 'r37 hint timer hides without burning saved flag');
+left37b.l.pointerup({ pointerId: 1, button: 0 });
+left37b.l.pointerdown({ pointerId: 2, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
+ok(hint37b.hidden === true, 'r37 expired hint does not nag again this session');
+left37b.l.pointerup({ pointerId: 2, button: 0 });
+tc37b.destroy();
+globalThis.setTimeout = realSetTimeout37; globalThis.clearTimeout = realClearTimeout37;
+if (prevStorage37 === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevStorage37;
+console.log(`touha touch tests round37: ${n}/${n} passed`);
+
+// جولة 37ب: إصبع واحد في مكان واحد + بوابة تفاعل للكيبورد
+const s37 = createTouchInput();
+reduceTouchEvent(s37, { type: 'down', pointerId: 1, control: 'gas' });
+reduceTouchEvent(s37, { type: 'down', pointerId: 1, control: 'brake' });
+ok(!s37.held.gas.has(1) && s37.held.brake.has(1), 'r37 same pointer down twice: one finger one place');
+const doc37c = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const acts37 = [];
+const tc37c = mountTouchControls({ doc: doc37c, onInput: () => {}, onAction: a => acts37.push(a) });
+tc37c.setInteract(null);
+const root37c = doc37c.body.children[0];
+const interact37 = root37c.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'interact');
+interact37.l.keydown({ key: 'Enter', repeat: false, preventDefault(){} });
+ok(acts37.length === 0, 'r37 keyboard Enter respects setInteract(null) gate');
+tc37c.setInteract({ label: 'افتح الباب' });
+interact37.l.keydown({ key: 'Enter', repeat: false, preventDefault(){} });
+ok(acts37.join() === 'interact', 'r37 keyboard Enter fires when interact context exists');
+tc37c.destroy();
+console.log(`touha touch tests round37 final: ${n}/${n} passed`);

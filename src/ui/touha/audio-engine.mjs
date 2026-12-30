@@ -221,7 +221,11 @@ export function createAudioEngine(opts = {}) {
       const t = Object.hasOwn(table, name) ? table[name] : null; if (!t || !cool('sfx:' + name, name === 'crash' ? 0.3 : 0.12)) return false; // خنق لكل اسم: click لا يحجب crash // أسماء prototype لا تشغّل نغمة افتراضية
       const ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4] });
       if (ok) stamp('sfx:' + name); return ok; },
-    step(speed = 1.4) { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4; if (!cool('step', v > 2 ? 0.12 : 0.18)) return false; const ok = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.06 + v * 0.012 }); if (ok) stamp('step'); return ok; }, // خطوة جري أسرع وأعلى من خطوة مشي، لا نغمة واحدة
+    step(speed = 1.4, delay = 0) { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4;
+      const d = Number.isFinite(delay) ? Math.min(1, Math.max(0, delay)) : 0; const gap = v > 2 ? 0.12 : 0.18;
+      if (!ready() || (ctx.currentTime + d) - (lastAt.step ?? -9) < gap) return false; // خطوة مجدولة بعد فريم بطيء: الخنق على زمن سماعها لا زمن النداء
+      const ok = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.06 + v * 0.012, delay: d });
+      if (ok) lastAt.step = ctx.currentTime + d; return ok; }, // خطوة جري أسرع وأعلى من خطوة مشي، لا نغمة واحدة
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.
     enginePulse(rpm01 = 0.2) {

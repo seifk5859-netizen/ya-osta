@@ -100,7 +100,7 @@ export function createHeroController(opts = {}) {
       if (gearLeft > 0) { gearLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // Infinity سقف لا تجميد فتيس // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
         if (gearLeft <= 0) { gearLeft = 0; apply(); } } // رجوع اليد للدركسيون بعد النقلة
       const pose = animator.update(dt);
-      if (mode === 'drive') { hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)))); if (hero.stamina >= 0.25) hero.exhausted = false; // قاعد سايق: التعب يرجع، لا إنهاك محبوس لحد النزول
+      if (mode === 'drive') { hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * (dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0))))); if (hero.stamina >= 0.25) hero.exhausted = false; // قاعد سايق: التعب يرجع، وInfinity بسقف 0.5ث زي باقي المسارات
         // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
         const g = gripNow(), wh = f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null;
         return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
@@ -113,7 +113,7 @@ export function createHeroController(opts = {}) {
         : kb && Math.hypot(kb.x ?? 0, kb.z ?? 0) > 0.05 ? { ...kb, run: !!(kb.run || ti?.run) } : (ti ?? kb); // جري اللمس لا يضيع مع اتجاه كيبورد (دمج متماثل) ولمس خامل لا يحجب كيبورد
       const r = stepHero(hero, input ?? { x: 0, z: 0 }, dt, f.colliders ?? [], f.dynamicColliders ?? []);
       for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)
-        safe(() => audio?.step?.(r.speed)); // خطوات الفريم البطيء مسموعة بسقف 3: لا صمت ولا انفجار أصوات
+        safe(() => audio?.step?.(r.speed, i * (r.speed > 1.4 ? 0.25 : 0.51))); // خطوات فريم بطيء مجدولة بفاصل خطوة: خنق الصوت لا يبتلع التانية
       return { ...r, mode, pose: pose.pose, hands: null };
     },
     destroy() { // اللمس يرجع لمضيفه مفعّلًا: لا تحكم ميت بعد التدمير
