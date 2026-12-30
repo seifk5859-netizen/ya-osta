@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "currency": "EGP",
+  "note": "Single source of truth for economy constants. Home/family/shop modules must read from here, not hard-code. Test/balancing numbers from Monte Carlo sim (docs/economy-balance.md, tools/economy_sim.py), seed 1900, 1000x30-day runs.",
+  "start": {
+    "float": 240,
+    "cash": 150
+  },
+  "income": {
+    "taxi": {
+      "base": 25,
+      "per_km": 12,
+      "tip_pct": [
+        0,
+        30
+      ],
+      "distance_km_triangular": [
+        2,
+        6,
+        18
+      ],
+      "deadhead_factor": 1.4
+    },
+    "delivery": {
+      "per_job": [
+        45,
+        100
+      ],
+      "km_per_job": 5,
+      "note": "floor raised 35->45 in tuned package"
+    },
+    "job_mix": {
+      "taxi": 0.6,
+      "delivery": 0.4
+    },
+    "jobs_per_day_scenarios": {
+      "casual": 5,
+      "regular": 8,
+      "grinder": 12
+    }
+  },
+  "fuel": {
+    "80": {
+      "price_per_unit": 16.0,
+      "km_per_unit": 9
+    },
+    "92": {
+      "price_per_unit": 18.0,
+      "km_per_unit": 11
+    },
+    "gas": {
+      "price_per_unit": 8.0,
+      "km_per_unit": 10,
+      "balance_warning": "gas strictly dominates (+62 EGP/day vs 92 at regular) with no downside modelled; needs conversion cost / fewer stations / power penalty, or price ~11-12, before launch"
+    }
+  },
+  "fixed_costs": {
+    "rent_weekly": 1200,
+    "rent_daily_equivalent": 171.4,
+    "rent_due_days": [
+      7,
+      14,
+      21,
+      28
+    ],
+    "installment_weekly": 900,
+    "installment_first_due_day": 11,
+    "installment_note": "grace week: first installment no earlier than day 11 (liquidity fix, bankruptcy 10.4%->3.1% regular)",
+    "food_daily": [
+      90,
+      180
+    ],
+    "wear_reserve_per_km": 1.0
+  },
+  "random_costs": {
+    "repairs": {
+      "chance_per_day": 0.025,
+      "cost": [
+        600,
+        1800
+      ],
+      "note": "capped in tuned package; repair frequency is top bankruptcy lever"
+    },
+    "family_requests": {
+      "chance_per_day": 0.2,
+      "cost": [
+        100,
+        400
+      ]
+    }
+  },
+  "home_alignment": {
+    "instruction": "data/home.json must derive rent/obligations from fixed_costs above; do not keep a second rent number",
+    "rent_weekly": 1200,
+    "regular_net_p50_daily": 292,
+    "note": "292 is tuned regular/92 net p50 after all modelled costs incl. rent; home obligations are already inside it, not on top"
+  },
+  "sim_results_tuned": {
+    "casual_92": {
+      "net_p50_daily": 8,
+      "bankruptcy_pct": 50.5
+    },
+    "casual_gas": {
+      "net_p50_daily": 46,
+      "bankruptcy_pct": 24.7
+    },
+    "regular_92": {
+      "net_p50_daily": 292,
+      "bankruptcy_pct": 3.1
+    },
+    "regular_gas": {
+      "net_p50_daily": 354,
+      "bankruptcy_pct": 2.8
+    },
+    "grinder_92": {
+      "net_p50_daily": 663,
+      "bankruptcy_pct": 1.2
+    },
+    "grinder_gas": {
+      "net_p50_daily": 756,
+      "bankruptcy_pct": 1.0
+    },
+    "open_problems": [
+      "casual (5 jobs/day) still ~break-even on petrol; needs cheaper housing tier or 6-7 job definition if meant viable",
+      "grinder ends ~20k up in 30 days; needs scaling sinks (housing tiers, car upgrades, fatigue past 8 jobs/day), not flat rent hikes",
+      "soft bankruptcy (overdraft/missed-rent strikes) recommended over instant fail at <0"
+    ]
+  }
+}
