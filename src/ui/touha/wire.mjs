@@ -98,6 +98,7 @@ export function attachTouhaUi(opts = {}) {
       } else { phone.job.text = 'مفيش شغلانة دلوقتي'; phone.job.fare = 0; }
       const tick = tickOffer(phone, elapsed);
       if (tick.promoted) safe(() => snd.notify?.()); // عرض مترقّي يصوّت زي الجديد
+      if (tick.expiredQueued) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, queued: true, offer: tick.expiredQueued })); // منتظر قديم لا يختفي بصمت
       if (tick.expired) { safe(() => toast?.('العرض راح عليك ⏰'));
         safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expired })); } // المضيف يعرف، لا انتظار للأبد
       const openBefore = openPre, deadBefore = deadPre; // تحول خارجي (بطارية صفر من المضيف) يُلقط كتحول

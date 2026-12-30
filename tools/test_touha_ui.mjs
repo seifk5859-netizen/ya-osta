@@ -639,3 +639,51 @@ const esc15 = createHeroState(); esc15.x = 3.9; esc15.z = 0;
 for (let i = 0; i < 1200; i++) stepHero(esc15, { x: 0, z: 0 }, 1/60, big15);
 ok(Math.abs(esc15.x) > 10 || Math.abs(esc15.z) > 10, `big-building escape exits, no oscillation trap (${esc15.x.toFixed(2)},${esc15.z.toFixed(2)})`);
 console.log(`touha ui tests round15c: ${n}/${n} passed`);
+
+// جولة 16: محرك انتقال مسكة + يدين دركسيون + زوايا مفاصل
+const { createGripAnimator, steeringHands, fingerAngles } = await import('../src/ui/touha/grips.mjs');
+const ga16 = createGripAnimator('none');
+ok(ga16.setGrip('bag').ok && !ga16.setGrip('sword').ok, 'animator accepts known, rejects unknown');
+const mid16 = ga16.update(0.14).pose;
+ok(mid16.index > GRIP_POSES.none.index && mid16.index < GRIP_POSES.bag.index, 'animator mid-transition between poses');
+ga16.setGrip('tray'); // قطع في النص
+ok(Math.abs(ga16.pose().index - mid16.index) < 1e-9, 'interrupt starts from visible pose, no finger snap');
+let done16 = false; for (let i = 0; i < 60 && !done16; i++) done16 = ga16.update(1/60).done;
+ok(done16 && Math.abs(ga16.pose().spread - GRIP_POSES.tray.spread) < 1e-9, 'animator completes to tray pose');
+const ga16b = createGripAnimator('phone'); ga16b.setGrip('none', NaN);
+ok(ga16b.update(NaN).pose.index === GRIP_POSES.phone.index, 'NaN dt/duration: pose holds, no jump');
+const sh16 = steeringHands({ x: 1, y: 2 }, 0);
+ok(Math.abs(sh16.left.x - 0.81) < 1e-9 && Math.abs(sh16.right.x - 1.19) < 1e-9 && !sh16.needsRegrip, 'steering hands at 9 and 3 on 0.19m rim');
+const sh16b = steeringHands({ x: 0, y: 0 }, Math.PI);
+ok(sh16b.needsRegrip && sh16b.left.x > 0 && sh16b.right.x < 0, 'half-turn flags hand-over-hand regrip');
+ok(steeringHands(null, NaN, 99).radius === 0.30, 'steering radius clamped, corrupt input safe');
+const fa16 = fingerAngles(GRIP_POSES.bag);
+ok(fa16.middle.mcp === 1.48 && fa16.middle.pip === 1.75 && fa16.thumb.dip === 0, 'finger angles at anatomical limits for fist');
+ok(fingerAngles({ index: NaN, wrist: 99 }).index.mcp === 0 && fingerAngles({ wrist: 99 }).wrist === 0.8, 'finger angles sanitize corrupt pose');
+console.log(`touha ui tests round16: ${n}/${n} passed`);
+
+// جولة 16ب: عيوب مراجعة المسكات/الحركة المثبتة
+const ik16 = solveArmIK({x:0,y:0},{x:0.05,y:0});
+const flex16 = Math.PI - Math.abs(ik16.elbowRelative);
+ok(flex16 <= 145*Math.PI/180 + 1e-9 && ik16.reached === false, 'IK elbow flexion within anatomical 145deg, close target not reached');
+const ik16b = solveArmIK({x:0,y:0},{x:0.3,y:0.3});
+ok(Math.abs(ik16b.elbowRelative - (ik16b.elbowAngle - ik16b.shoulderAngle)) < 1e-9, 'IK elbowRelative is true local joint angle');
+ok(Number.isFinite(solveArmIK({x:-1e308,y:0},{x:1e308,y:0}).elbow.x), 'IK huge corrupt coords: no NaN');
+const hero16 = createHeroState(); hero16.x = 1e308; hero16.z = 0;
+stepHero(hero16, {x:1,z:0}, 1/60, [{minX:1e308,maxX:1e308,minZ:-1,maxZ:1}]);
+ok(Number.isFinite(hero16.x) && Math.abs(hero16.x) <= 1e5 + 1, 'huge corrupt coords clamp, no freeze');
+const hero16b = createHeroState(); hero16b.grip='phone'; hero16b.exhausted=true; hero16b.stamina=0; hero16b.vx=4.2;
+stepHero(hero16b, {x:1,z:0}, 1/60, []);
+ok(Math.hypot(hero16b.vx,hero16b.vz) > 0.5, 'phone+exhausted double-cap no longer multiplies to 0.308');
+const hA16 = createHeroState(), hB16 = createHeroState();
+stepHero(hA16, {x:1,z:0}, 0.1, []); for(let i=0;i<6;i++) stepHero(hB16,{x:1,z:0},0.1/6,[]);
+ok(Math.abs(hA16.heading-hB16.heading) < 0.35, 'heading roughly frame-rate independent');
+console.log(`touha ui tests round16b: ${n}/${n} passed`);
+
+// جولة 16ج: منتظر قديم لا يعيش ساعة خلفية
+const ph16 = createPhoneState({ wallet: 100 });
+setOffer(ph16, { id: 'a16', fare: 50, expiresIn: 5 });
+setOffer(ph16, { id: 'b16', fare: 60, expiresIn: 30 });
+const tick16 = tickOffer(ph16, 3600);
+ok(tick16.expired?.id === 'a16' && tick16.expiredQueued?.id === 'b16' && !ph16.offer, 'queued offer aged out in background, not promoted fresh');
+console.log(`touha ui tests round16c: ${n}/${n} passed`);

@@ -20,7 +20,7 @@ export function setGrip(state, grip) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!GRIPS.includes(grip)) return { ok: false, reason: 'unknown_grip' };
   state.grip = grip;
-  if (!GRIP_RULES[grip].canWalk) { state.vx = 0; state.vz = 0; } // قاعد: لا سرعة جري شبحية تنزلق عند النزول
+  if (!GRIP_RULES[grip].canWalk) { state.vx = 0; state.vz = 0; state.moving = false; state.stride = 0; } // قاعد: لا سرعة/حركة شبحية
   return { ok: true, grip };
 }
 
@@ -40,7 +40,7 @@ const indexCache = new WeakMap();
 function buildIndex(colliders) {
   const cells = new Map(), big = [];
   for (const b of colliders) {
-    if (!b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite)) continue;
+    if (!b || ![b.minX, b.maxX, b.minZ, b.maxZ].every(v => Number.isFinite(v) && Math.abs(v) <= 1e6)) continue; // صندوق بإحداثي 1e308 كان بيعلّق بناء الفهرس
     const box = { minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) };
     if (box.maxX - box.minX > BIG || box.maxZ - box.minZ > BIG) { big.push(box); continue; }
@@ -71,14 +71,14 @@ function nearbyBoxes(colliders, x, z) {
 export function stepHero(state, input, dt, colliders = [], dynamicColliders = []) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
   if (!state || typeof state !== 'object') return { speed: 0, moving: false, stamina: 0, hit: false };
   // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
-  state.x = fin(state.x); state.z = fin(state.z);
+  state.x = Math.min(1e5, Math.max(-1e5, fin(state.x))); state.z = Math.min(1e5, Math.max(-1e5, fin(state.z))); // إحداثي ضخم فاسد كان بيعلّق حلقة الخلايا للأبد (cx+1===cx)
   state.vx = fin(state.vx); state.vz = fin(state.vz);
   const spd0 = Math.hypot(state.vx, state.vz);
   if (spd0 > SPEEDS.run) { state.vx *= SPEEDS.run / spd0; state.vz *= SPEEDS.run / spd0; } // سرعة فاسدة لا تخترق حيطان
   state.heading = shortestAngle(fin(state.heading));
   state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
   const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // سقف ضد قفزات التبويب
-  if (step === 0) { state.moving = false; return { speed: 0, moving: false, stamina: state.stamina, hit: false, stepped: false, grip: state.grip }; } // dt=0: لا كتابة سرعة شبحية
+  if (step === 0) { state.moving = false; if (!GRIPS.includes(state.grip)) state.grip = 'none'; if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; } return { speed: 0, moving: false, stamina: state.stamina, hit: false, stepped: false, grip: state.grip }; } // dt=0: لا كتابة سرعة شبحية
   const ix = Math.min(1, Math.max(-1, fin(input?.x))), iz = Math.min(1, Math.max(-1, fin(input?.z)));
   const len = Math.hypot(ix, iz);
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
@@ -95,7 +95,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   else { const cap = SPEEDS.walk * rule.speedMul; const sp = Math.hypot(state.vx, state.vz);
     if (!rule.canRun && sp > cap && sp > 0) { state.vx *= cap / sp; state.vz *= cap / sp; }
-    if (state.exhausted && sp > SPEEDS.tired && sp > 0) { const k = SPEEDS.tired / sp; state.vx *= k; state.vz *= k; } } // إنهاك يقصص فورًا لا انزلاق جري
+    const sp2 = Math.hypot(state.vx, state.vz); if (state.exhausted && sp2 > SPEEDS.tired && sp2 > 0) { const k = SPEEDS.tired / sp2; state.vx *= k; state.vz *= k; } } // sp بعد قص المسكة لا قبلها: قصان ما يضربوش في بعض، وإنهاك يقصص فورًا
   // قصور حقيقي: السرعة تقترب من الهدف بتسارع/تباطؤ محدود (م/ث²)، لا قفزة فريم واحد
   const rate = (target > 0 ? 5.5 : 7) * step;
   const dvx = dx - state.vx, dvz = dz - state.vz, dv = Math.hypot(dvx, dvz);
@@ -105,7 +105,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   let hit = false;
   const boxes = nearbyBoxes(colliders, state.x, state.z);
   if (Array.isArray(dynamicColliders)) for (const b of dynamicColliders) // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
-    if (b && [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite))
+    if (b && [b.minX, b.maxX, b.minZ, b.maxZ].every(v => Number.isFinite(v) && Math.abs(v) <= 1e6))
       boxes.push({ dynamic: true, minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
                    minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) });
   // دائرة نصف قطرها HERO_RADIUS ضد صندوق: الركن دائري لا مربع موسّع،
@@ -166,7 +166,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   state.moving = speed > 0.05;
   if (state.moving) {
     const desired = Math.atan2(state.vx, state.vz);
-    state.heading += shortestAngle(desired - state.heading) * Math.min(1, 10 * step);
+    state.heading += shortestAngle(desired - state.heading) * (1 - Math.exp(-10 * step)); // أسي: نفس الدوران على أي معدل فريمات
   }
   // تعب: الجري يستهلك، والوقوف/المشي يرجّع ببطء
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط

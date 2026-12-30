@@ -110,7 +110,7 @@ export function setOffer(state, offer = {}) {
     kind,
     text: (typeof offer.text === 'string' && offer.text.trim() ? offer.text : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
     fare: Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare)),
-    expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)),
+    expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)), queuedAge: 0,
   };
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && incoming.id === state.offer.id) return { ok: true, duplicate: true, offer: state.offer };
@@ -135,15 +135,21 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   return state.offer;
 }
 export function tickOffer(state, seconds) {
+  const elapsed = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  // منتظر له سقف انتظار 90ث حقيقية: تبويب في الخلفية ساعة ما يرقّيش عرضًا
+  // قديمًا بمهلة جديدة كأنه لسه واصل.
+  let expiredQueued = null;
+  if (state?.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(state.nextOffer.queuedAge) ? state.nextOffer.queuedAge : 0) + elapsed;
+    if (state.nextOffer.queuedAge > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } }
   if (!state?.offer) { const promoted = state ? promoteNextOffer(state) : null; // بعد الشحن المنتظر لا يعلق قديمًا
-    return promoted ? { ok: true, promoted, remaining: promoted.expiresIn } : { ok: false, reason: 'no_offer' }; }
+    return promoted ? { ok: true, promoted, remaining: promoted.expiresIn, expiredQueued } : { ok: false, reason: 'no_offer', expiredQueued }; }
   if (!Number.isFinite(state.offer.expiresIn)) state.offer.expiresIn = 0; // مهلة فاسدة تنتهي، لا تعيش للأبد
-  state.offer.expiresIn -= Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  state.offer.expiresIn -= elapsed;
   if (state.offer.expiresIn <= 0) {
     const expired = state.offer; state.offer = null; clearOfferNotice(state, expired);
-    return { ok: true, expired, promoted: promoteNextOffer(state) };
+    return { ok: true, expired, promoted: promoteNextOffer(state), expiredQueued };
   }
-  return { ok: true, remaining: state.offer.expiresIn };
+  return { ok: true, remaining: state.offer.expiresIn, expiredQueued };
 }
 export function respondOffer(state, accept) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
