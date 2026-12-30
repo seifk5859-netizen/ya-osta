@@ -3,7 +3,7 @@
 //   const touha = attachTouhaUi({ game, toast, persist, refreshHUD }); // hideLegacy=true افتراضيًا
 //   // في الحلقة بحد أقصى 6/ثانية: touha.sync(dt);
 // لا يستبدل HUD الحالي ولا يخصم فلوس بنفسه إلا عبر sendFamilyNeeds ثم يعكسها على game.
-import { createPhoneState, notify, drainBattery } from './phone-state.mjs';
+import { createPhoneState, notify, drainBattery, setOffer, tickOffer } from './phone-state.mjs';
 import { createAudioEngine } from './audio-engine.mjs';
 import { createTouhaHud } from './hud.mjs';
 
@@ -14,7 +14,7 @@ const deadApi = reason => ({ ok: false, reason, sync: () => false,
 
 export function attachTouhaUi(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
-          refreshHUD = null, audio = null, onToggle = null, onAction = null, hideLegacy = true } =
+          refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true } =
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
@@ -38,7 +38,7 @@ export function attachTouhaUi(opts = {}) {
     phone.familySentToday = game.familyPaid;
   };
   const hud = createTouhaHud({
-    doc, phone, audio: snd, onToggle, onAction, onBeforeSendFamily: resync,
+    doc, phone, audio: snd, onToggle, onAction, onOffer, onBeforeSendFamily: resync,
     onSendFamily(r) {
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
@@ -69,10 +69,18 @@ export function attachTouhaUi(opts = {}) {
         phone.job.text = game.phase === 'dropoff' ? `معاك ${name} رايح ${dest}` : `راكب: ${name} رايح ${dest}`;
         phone.job.fare = Math.max(0, Math.round(num(game.fare, 0)));
       } else { phone.job.text = 'مفيش شغلانة دلوقتي'; phone.job.fare = 0; }
+      const tick = tickOffer(phone, elapsed);
+      if (tick.expired) safe(() => toast?.('العرض راح عليك ⏰'));
       drainBattery(phone, elapsed, { screenOn: phone.open });
       if (wasOpen && !phone.open) safe(() => onToggle?.(false)); // بطارية ماتت: المضيف يعرف
       wasOpen = phone.open;
       return hud.update();
+    },
+    offer(offer) { // المضيف يعرض شغلانة/دليفري بمهلة، والقبول/الرفض يرجع عبر onOffer
+      if (destroyed) return { ok: false, reason: 'destroyed' };
+      const r = setOffer(phone, offer);
+      if (r.ok) { safe(() => snd.notify?.()); hud.notifyChanged(); }
+      return r;
     },
     notify(channel, text = null) {
       if (destroyed) return { ok: false, reason: 'destroyed' };

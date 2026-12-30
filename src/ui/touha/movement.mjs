@@ -3,8 +3,18 @@ export const SPEEDS = { walk: 1.4, run: 4.2, tired: 0.9 }; // م/ث
 export const GRIPS = ['none', 'phone', 'steering', 'gear', 'bag', 'tray'];
 
 export function createHeroState() {
-  return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, stamina: 1, exhausted: false, grip: 'none', moving: false };
+  return { x: 0, z: 0, vx: 0, vz: 0, heading: 0, stamina: 1, exhausted: false, grip: 'none', moving: false, stride: 0 };
 }
+// المسكة ليست زينة: موبايل في اليد يبطّئ ويمنع الجري، شنطة/صينية تمنع الجري،
+// ودركسيون/فتيس يعني البطل قاعد في العربية فلا مشي أصلًا.
+export const GRIP_RULES = {
+  none: { speedMul: 1, canRun: true, canWalk: true },
+  phone: { speedMul: 0.72, canRun: false, canWalk: true },
+  bag: { speedMul: 0.88, canRun: false, canWalk: true },
+  tray: { speedMul: 0.78, canRun: false, canWalk: true },
+  steering: { speedMul: 0, canRun: false, canWalk: false },
+  gear: { speedMul: 0, canRun: false, canWalk: false },
+};
 
 export function setGrip(state, grip) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
@@ -36,9 +46,10 @@ export function stepHero(state, input, dt, colliders = []) {
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
   if (state.stamina <= 0.05) state.exhausted = true;
   else if (state.stamina >= 0.25) state.exhausted = false;
-  const wantRun = !!input?.run && !state.exhausted && state.stamina > 0.05;
+  const rule = GRIP_RULES[state.grip] ?? GRIP_RULES.none;
+  const wantRun = !!input?.run && rule.canRun && !state.exhausted && state.stamina > 0.05;
   const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
-  const base = wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk);
+  const base = (wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk)) * rule.speedMul;
   const target = analog * base < 0.06 ? 0 : analog * base; // لا زحف صامت
   const dx = len > 0.12 ? (ix / len) * target : 0;
   const dz = len > 0.12 ? (iz / len) * target : 0;
@@ -58,6 +69,14 @@ export function stepHero(state, input, dt, colliders = []) {
   const nz = state.z + state.vz * step;
   if (blocked(state.x, nz)) { state.vz = 0; hit = true; } else state.z = nz;
   const speed = Math.hypot(state.vx, state.vz);
+  // خطوة كل مسافة حقيقية (مشي 0.72م، جري 1.05م) عشان الصوت/الأنيميشن يمشي مع الرجلين
+  state.stride = fin(state.stride);
+  let stepped = false;
+  if (speed > 0.05) {
+    state.stride += speed * step;
+    const strideLen = speed > SPEEDS.walk ? 1.05 : 0.72;
+    if (state.stride >= strideLen) { state.stride -= strideLen; stepped = true; }
+  } else state.stride = 0;
   state.moving = speed > 0.05;
   if (state.moving) {
     const desired = Math.atan2(state.vx, state.vz);
@@ -66,5 +85,5 @@ export function stepHero(state, input, dt, colliders = []) {
   // تعب: الجري يستهلك، والوقوف/المشي يرجّع ببطء
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (wantRun && state.moving ? -0.08 * step : 0.03 * step)));
-  return { speed, moving: state.moving, stamina: state.stamina, hit };
+  return { speed, moving: state.moving, stamina: state.stamina, hit, stepped, grip: state.grip };
 }

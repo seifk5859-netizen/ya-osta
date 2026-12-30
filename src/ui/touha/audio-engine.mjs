@@ -5,77 +5,134 @@ export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
   const maxVoices = Math.min(32, Math.max(1, Math.floor(Number.isFinite(opts?.maxVoices) ? opts.maxVoices : 12)));
   let ctx = null, master = null, active = 0, muted = false, unlocked = false, generation = 0, lastEngine = -1;
+  let engine = null; // عقدة موتور مستمرة واحدة: مذبذب + فلتر + كسب، لا نبضات كل فريم
+  const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9 }; // خنق ضد التكديس والقص
   let level = clamp01(volume);
 
   function ensure() { // يُستدعى من unlock فقط (إيماءة مستخدم): لا جدولة أصوات قديمة قبل الفتح
     try {
       if (ctx && ctx.state !== 'closed') {
-        if (ctx.state === 'suspended') ctx.resume()?.catch?.(() => {});
+        if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume()?.catch?.(() => {});
         unlocked = true; return true;
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC(); generation += 1; active = 0;
+      ctx = new AC(); generation += 1; active = 0; lastEngine = -1; for (const k in lastAt) lastAt[k] = -9;
       master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
-      master.connect(ctx.destination);
+      if (ctx.createDynamicsCompressor) { // محدِّد: تكديس الأصوات لا يقصّ
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 8;
+        master.connect(comp); comp.connect(ctx.destination);
+      } else master.connect(ctx.destination);
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume()?.catch?.(() => {});
       unlocked = true;
       return true;
-    } catch { ctx = null; master = null; return false; }
+    } catch { try { ctx?.close?.()?.catch?.(() => {}); } catch {} ctx = null; master = null; return false; }
   }
 
   function tone({ freq = 440, freqEnd = null, type = 'sine', dur = 0.2, gain = 0.2, delay = 0 }) {
     if (muted || !unlocked || !ctx || ctx.state !== 'running' || active >= maxVoices) return false; // معلّق: لا جدولة تنفجر عند الاستئناف
     const t0 = ctx.currentTime + delay;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), t0 + dur);
-    g.gain.setValueAtTime(gain, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(master);
-    active += 1; const gen = generation;
-    osc.onended = () => { if (gen === generation) active = Math.max(0, active - 1); osc.disconnect(); g.disconnect(); };
-    try { osc.start(t0); osc.stop(t0 + dur + 0.02); } catch { if (gen === generation) active = Math.max(0, active - 1); return false; }
+    let osc = null, g = null, counted = false;
+    try {
+      osc = ctx.createOscillator(); g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); // هجوم 4ms: لا طقطقة بدء
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(master);
+      active += 1; counted = true; const gen = generation;
+      osc.onended = () => { if (gen === generation) active = Math.max(0, active - 1);
+        try { osc.disconnect(); g.disconnect(); } catch {} };
+      osc.start(t0); osc.stop(t0 + dur + 0.02);
+      return true;
+    } catch {
+      if (counted) active = Math.max(0, active - 1);
+      try { osc?.disconnect?.(); } catch {} try { g?.disconnect?.(); } catch {}
+      return false;
+    }
+  }
+
+  function cool(key, gap) { const now = ctx?.currentTime ?? 0;
+    if (now - lastAt[key] < gap) return false; lastAt[key] = now; return true; }
+  function stopEngine() {
+    if (!engine) return false;
+    const e = engine; engine = null;
+    try { e.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); } catch {}
+    try { e.osc.stop(ctx.currentTime + 0.25); e.sub.stop(ctx.currentTime + 0.25); } catch {}
+    e.osc.onended = () => { if (e.gen === generation) active = Math.max(0, active - 1);
+      try { e.osc.disconnect(); e.sub.disconnect(); e.filter.disconnect(); e.g.disconnect(); } catch {} };
     return true;
   }
 
   return {
     unlock: ensure,
-    setMuted(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : level; },
-    setVolume(v) { level = clamp01(v); if (master && !muted) master.gain.value = level; },
+    setMuted(v) { muted = !!v; if (muted) stopEngine(); if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); },
+    setVolume(v) { level = clamp01(v); if (master && ctx && !muted) master.gain.setTargetAtTime(level, ctx.currentTime, 0.02); },
     get activeVoices() { return active; },
     get unlocked() { return unlocked; },
-    close() { unlocked = false; active = 0; generation += 1;
+    // موتور مستمر: المضيف ينادي setEngine(rpm01, load01) كل فريم بسعر رخيص،
+    // والتردد/الفلتر/الكسب بيتنعموا بـsetTargetAtTime فلا تقطيع ولا تكديس عقد.
+    setEngine(rpm01 = 0, load01 = 0) {
+      if (muted || !unlocked || !ctx || ctx.state !== 'running') return false;
+      const rpm = clamp01(rpm01), load = clamp01(load01), t = ctx.currentTime;
+      if (!engine) {
+        if (active >= maxVoices) return false;
+        const osc = ctx.createOscillator(), sub = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter(), g = ctx.createGain();
+        osc.type = 'sawtooth'; sub.type = 'square';
+        filter.type = 'lowpass'; filter.Q.value = 2;
+        g.gain.value = 0.0001;
+        osc.connect(filter); sub.connect(filter); filter.connect(g); g.connect(master);
+        osc.start(); sub.start();
+        engine = { osc, sub, filter, g, gen: generation };
+        active += 1;
+      }
+      const f = 48 + rpm * 172; // 48Hz سلانسيه لحد ~220Hz عند الخط الأحمر
+      engine.osc.frequency.setTargetAtTime(f, t, 0.05);
+      engine.sub.frequency.setTargetAtTime(f / 2, t, 0.05);
+      engine.filter.frequency.setTargetAtTime(320 + rpm * 1500 + load * 700, t, 0.08);
+      engine.g.gain.setTargetAtTime(0.035 + load * 0.05 + rpm * 0.02, t, 0.09);
+      return true;
+    },
+    stopEngine,
+    get engineOn() { return !!engine; },
+    close() { unlocked = false; active = 0; generation += 1; engine = null; lastEngine = -1;
       try { master?.disconnect?.(); } catch {}
       try { ctx?.close?.()?.catch?.(() => {}); } catch {}
       ctx = null; master = null; },
     get muted() { return muted; },
     horn() { // كلاكس مصري: نغمتان معًا أو لا شيء عند حافة السقف
-      if (active + 2 > maxVoices) return false;
+      if (active + 2 > maxVoices || !cool('horn', 0.28)) return false;
       const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12 });
       const b = tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12 });
       return a || b;
     },
-    indicator() { return tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05 }); },
+    indicator() { if (!cool('indicator', 0.3)) return false; return tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05 }); },
     door() { return tone({ freq: 140, freqEnd: 70, type: 'triangle', dur: 0.18, gain: 0.25 }); },
     cash() {
+      if (!cool('cash', 0.25)) return false;
       tone({ freq: 1320, dur: 0.09, gain: 0.12 });
       return tone({ freq: 1760, dur: 0.14, gain: 0.12, delay: 0.08 });
     },
     notify() {
+      if (!cool('notify', 0.4)) return false;
       tone({ freq: 880, dur: 0.1, gain: 0.1 });
       return tone({ freq: 1175, dur: 0.16, gain: 0.1, delay: 0.1 });
     },
-    step() { return tone({ freq: 90, freqEnd: 55, type: 'triangle', dur: 0.07, gain: 0.08 }); },
+    step() { if (!cool('step', 0.18)) return false; return tone({ freq: 90, freqEnd: 55, type: 'triangle', dur: 0.07, gain: 0.08 }); },
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.
     enginePulse(rpm01 = 0.2) {
       const now = ctx?.currentTime ?? 0;
-      if (now - lastEngine < 0.09) return false; // خنق: لا يلتهم سقف الأصوات كل فريم
-      lastEngine = now;
+      if (now - lastEngine < 0.14) return false; // خنق أطول من المدة: لا تداخل نبضتين
       const f = 55 + clamp01(rpm01) * 165;
-      return tone({ freq: f, type: 'sawtooth', dur: 0.12, gain: 0.06 });
+      const okPulse = tone({ freq: f, type: 'sawtooth', dur: 0.12, gain: 0.06 });
+      if (okPulse) lastEngine = now; // الختم يستهلك عند النجاح فقط
+      return okPulse;
     },
   };
 }

@@ -14,6 +14,7 @@ export function createPhoneState({ wallet = 240, familyNeed = 180, battery = 0.8
     battery: clamp01(battery),
     unread: { messages: 0, delivery: 0, family: 0 },
     job: { kind: 'taxi', text: 'راكب مستنيك', fare: 0 },
+    offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn}
   };
 }
 
@@ -84,6 +85,37 @@ export function familyBasket(need) {
     used += amount;
     return { name, amount: Math.max(0, amount) };
   }).filter(x => x.amount > 0);
+}
+
+// عرض شغل بمهلة قبول: قبول/رفض/انتهاء مرة واحدة، وبطارية ميتة ترفض القبول.
+export function setOffer(state, offer = {}) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
+  state.offer = {
+    id: String(offer.id ?? `${kind}-${Date.now()}`).slice(0, 64),
+    kind,
+    text: String(offer.text ?? (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة')).slice(0, 140),
+    fare: Math.round(money(offer.fare)),
+    expiresIn: Math.min(120, Math.max(5, Number.isFinite(offer.expiresIn) ? offer.expiresIn : 30)),
+  };
+  notify(state, kind === 'delivery' ? 'delivery' : 'messages', state.offer.text);
+  return { ok: true, offer: state.offer };
+}
+export function tickOffer(state, seconds) {
+  if (!state?.offer) return { ok: false, reason: 'no_offer' };
+  state.offer.expiresIn -= Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  if (state.offer.expiresIn <= 0) {
+    const expired = state.offer; state.offer = null;
+    return { ok: true, expired };
+  }
+  return { ok: true, remaining: state.offer.expiresIn };
+}
+export function respondOffer(state, accept) {
+  if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
+  if (!state.offer) return { ok: false, reason: 'no_offer' };
+  if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
+  const offer = state.offer; state.offer = null; // مرة واحدة: ضغطة تانية لا تكرر القبول
+  return { ok: true, accepted: !!accept, offer };
 }
 
 // يوم جديد: تصفير المبعوت وضبط حاجة اليوم (المضيف يقرر الرقم من الاقتصاد).

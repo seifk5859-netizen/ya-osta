@@ -216,3 +216,60 @@ ok(acts.join(',') === 'horn,interact', 'touch actions forwarded to host');
 ui4.destroy();
 ok(touch4.removed, 'touch buttons removed on destroy');
 console.log(`touha ui tests round4: ${n}/${n} passed`);
+
+// --- جولة 5: مسكات مؤثرة/خطوات/موتور مستمر/عروض بمهلة/خنق صوت ---
+import { GRIP_RULES } from '../src/ui/touha/movement.mjs';
+import { setOffer, tickOffer, respondOffer } from '../src/ui/touha/phone-state.mjs';
+const hPhone = createHeroState(); setGrip(hPhone, 'phone');
+for (let i = 0; i < 240; i++) stepHero(hPhone, { x: 0, z: 1, run: true }, 1 / 60);
+ok(Math.hypot(hPhone.vx, hPhone.vz) <= SPEEDS.walk * GRIP_RULES.phone.speedMul + 0.05, 'phone grip: no run, slower walk');
+const hSteer = createHeroState(); setGrip(hSteer, 'steering');
+for (let i = 0; i < 120; i++) stepHero(hSteer, { x: 0, z: 1 }, 1 / 60);
+ok(hSteer.x === 0 && hSteer.z === 0, 'steering grip: seated, no walking');
+const hStep = createHeroState(); let steps = 0;
+for (let i = 0; i < 600; i++) if (stepHero(hStep, { x: 0, z: 1 }, 1 / 60).stepped) steps++;
+ok(steps >= 15 && steps <= 22, `footsteps by distance (${steps} in ~14m)`);
+
+const po = createPhoneState({ wallet: 240, familyNeed: 0 });
+ok(setOffer(po, { id: 'd1', kind: 'delivery', text: 'طلب كشري للزمالك', fare: 70, expiresIn: 20 }).ok, 'offer set');
+ok(respondOffer(po, true).accepted === true && po.offer === null, 'offer accept once');
+ok(respondOffer(po, true).ok === false, 'offer cannot accept twice');
+setOffer(po, { id: 'j1', kind: 'job', text: 'راكب لرمسيس', fare: 45, expiresIn: 5 });
+ok(tickOffer(po, 6).expired?.id === 'j1' && po.offer === null, 'offer expires by timer');
+po.battery = 0; setOffer(po, { id: 'j2', fare: 10 });
+ok(respondOffer(po, true).reason === 'battery_dead', 'dead battery cannot accept offer');
+
+// صوت بمحاكاة AudioContext: موتور مستمر عقدة واحدة + خنق كلاكس + إعادة فتح بلا صمت
+class FakeParam { constructor(){this.value=0;} setValueAtTime(v){this.value=v;} setTargetAtTime(v){this.value=v;} exponentialRampToValueAtTime(v){this.value=v;} }
+class FakeNode { constructor(){this.gain=new FakeParam();this.frequency=new FakeParam();this.Q=new FakeParam();this.type='';}
+  connect(){} disconnect(){this.disconnected=true;} start(){} stop(){} }
+let fakeTime = 100;
+globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
+  get currentTime(){return fakeTime;}
+  createGain(){return new FakeNode();} createOscillator(){return new FakeNode();}
+  createBiquadFilter(){return new FakeNode();} createDynamicsCompressor(){const c=new FakeNode();c.threshold=new FakeParam();c.ratio=new FakeParam();return c;}
+  resume(){this.state='running';return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} };
+const ae = createAudioEngine({ maxVoices: 12 });
+ok(ae.unlock() && ae.setEngine(0.2, 0.5) && ae.engineOn && ae.activeVoices === 1, 'continuous engine: one voice');
+ae.setEngine(0.9, 1); ae.setEngine(0.5, 0.2);
+ok(ae.activeVoices === 1, 'engine updates reuse same nodes');
+ok(ae.horn() === true && ae.horn() === false, 'horn cooldown stops stacking');
+fakeTime += 1; ok(ae.stopEngine() && !ae.engineOn, 'engine stops cleanly');
+ae.close(); fakeTime = 0;
+ok(ae.unlock() && ae.enginePulse(0.5) === true, 'reopen after long session: engine not silent');
+delete globalThis.AudioContext;
+
+const doc5 = fakeDoc(); const offers = [];
+const g5 = { money: 240, familyNeed: 0, familyPaid: 0, phase: 'idle', fare: 0, passenger: null };
+const ui5 = attachTouhaUi({ game: g5, doc: doc5, onOffer: r => offers.push(r) });
+ok(ui5.offer({ id: 'd9', kind: 'delivery', text: 'طلب فول للعتبة', fare: 55, expiresIn: 30 }).ok, 'wire offer reaches phone');
+const panel5 = doc5.body.children.find(e => e.id === 'touha-phone');
+doc5.body.children.find(e => e.id === 'touha-phone-btn').click();
+const offerRow5 = panel5.children[5];
+ok(offerRow5 && offerRow5.hidden === false, 'offer accept/decline row visible');
+offerRow5.children[0].click();
+ok(offers.length === 1 && offers[0].accepted && offers[0].offer.id === 'd9', 'accept forwarded to host once');
+offerRow5.children[0].click();
+ok(offers.length === 1, 'second accept click does nothing');
+ui5.destroy();
+console.log(`touha ui tests round5: ${n}/${n} passed`);

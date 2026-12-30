@@ -1,6 +1,6 @@
 // واجهة موبايل البطل الفعلية — DOM/CSS فقط: صفر draw call وصفر مثلث.
 // المضيف (تكامل مختار) يستدعي update() بحد أقصى 6 مرات/ثانية؛ لا rAF خاص هنا.
-import { PHONE_APPS, openApp, closePhone, sendFamilyNeeds, familyBasket } from './phone-state.mjs';
+import { PHONE_APPS, openApp, closePhone, sendFamilyNeeds, familyBasket, respondOffer } from './phone-state.mjs';
 
 export const APP_LABELS = {
   job: '🚖 الشغلانة', family: '👨‍👩‍👧 البيت', wallet: '💰 المحفظة',
@@ -42,6 +42,11 @@ const CSS = `
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px}
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
+#touha-phone .tp-offer{display:flex;gap:8px;margin-top:8px}
+#touha-phone .tp-offer[hidden]{display:none}
+#touha-phone .tp-offer button{flex:1}
+#touha-phone .tp-accept{background:#2e7d32;color:#fff}
+#touha-phone .tp-decline{background:#c62828;color:#fff}
 #touha-phone-btn{position:fixed;z-index:8;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));min-height:48px;border:0;border-radius:14px;
  background:#1565c0;color:#fff;padding:10px 16px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
 #touha-phone-btn .tp-badge{position:absolute;top:-6px;inset-inline-end:-6px;background:#e53935;color:#fff;
@@ -54,7 +59,8 @@ const CSS = `
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
-                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null } = {}) {
+                                 onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onAction = null,
+                                 onOffer = null } = {}) {
   if (!doc?.createElement || !doc.body || !phone) return { ok: false, reason: 'no_dom_or_phone' };
   if (doc.getElementById?.('touha-phone')) return { ok: false, reason: 'already_mounted' };
 
@@ -109,7 +115,22 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     render();
   });
 
-  panel.append(head, apps, view, action, msg);
+  const offerRow = doc.createElement('div'); offerRow.className = 'tp-offer'; offerRow.hidden = true;
+  for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
+    const b = doc.createElement('button');
+    b.type = 'button'; b.textContent = label; b.className = cls; b.dataset.offer = accept ? 'accept' : 'decline';
+    b.addEventListener('click', () => {
+      if (destroyed) return;
+      const r = respondOffer(phone, accept);
+      if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; render(true); return; }
+      msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌';
+      try { onOffer?.(r); } catch {}
+      try { if (r.accepted) audio?.notify?.(); } catch {}
+      render(true);
+    });
+    offerRow.appendChild(b);
+  }
+  panel.append(head, apps, view, action, msg, offerRow);
   // أزرار لمس كلاكس/تفاعل ≥64px: المضيف يستقبل onAction('horn'|'interact')، والكلاكس يصوّت هنا
   const touch = doc.createElement('div'); touch.id = 'touha-touch';
   for (const [kind, label, aria] of [['horn', '📯', 'كلاكس'], ['interact', '✋', 'تفاعل']]) {
@@ -146,7 +167,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const key = JSON.stringify([phone.open, phone.app, phone.wallet, phone.familyNeed,
       phone.familySentToday, batteryPercent(phone.battery),
       PHONE_APPS.map(a => phone.unread?.[a] ?? 0), phone.job?.text, phone.job?.fare,
-      phone.inbox?.messages, phone.inbox?.delivery, audio?.muted]);
+      phone.inbox?.messages, phone.inbox?.delivery, audio?.muted,
+      phone.offer?.id, phone.offer && Math.ceil(phone.offer.expiresIn)]);
     if (!force && key === lastKey) return false; // لا كتابة DOM بلا تغيير
     lastKey = key;
     const unread = unreadTotal(phone);
@@ -161,7 +183,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       appBtns[app].innerHTML = `${APP_LABELS[app]}${badge ? `<span class="tp-badge">${badge}</span>` : ''}`;
       appBtns[app].setAttribute?.('aria-pressed', String(phone.app === app));
     }
-    view.textContent = viewText();
+    view.textContent = phone.offer
+      ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)} — فاضل ${Math.max(0, Math.ceil(phone.offer.expiresIn))} ثانية`
+      : viewText();
+    offerRow.hidden = !phone.offer;
     action.hidden = !((phone.app === 'family' && phone.familyNeed > 0) || (phone.app === 'settings' && audio));
     action.textContent = phone.app === 'settings'
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠';
