@@ -302,7 +302,9 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     for (const b of volRow.children ?? []) b.setAttribute?.('aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01));
     if (touchButtons) touch.hidden = !!doc.getElementById?.('touha-drive'); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
     strip.hidden = !phone.activeJob || !!phone.offer || phone.open; // لوحة مفتوحة فيها الطلب في تطبيقه، والشريط لا يركب فوقها/زر الموبايل // عرض معلّق ياخد مكانه، والطلب النشط يرجع بعد حسمه
-    if (phone.activeJob) { const t = navText(); stripText.textContent = `${activeText()}${t ? ` — ${t}` : ''}`; }
+    if (phone.activeJob) { const t = navText(); stripText.textContent = `${activeText()}${t ? ` — ${t}` : ''}`;
+      const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id;
+      if (!confirmCancel || confirmCancel.key !== jobKey || Date.now() - confirmCancel.at > 4000) stripCancel.textContent = 'إلغاء الطلب'; } // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
     const navT = navText();
     navPill.hidden = !navT || phone.open || !!phone.offer || !!phone.activeJob || batteryDead(phone); // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     if (navT && !navPill.hidden) navPill.textContent = navT;
@@ -333,6 +335,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   render(true);
   return {
     ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){stam.hidden=true;return false;} if(Math.round(n*100)===stam._pct && stam.hidden===(n>=0.999)) return true; stam._pct=Math.round(n*100); stam.hidden=n>=0.999; stam.setAttribute?.('aria-valuenow',String(Math.round(n*100))); stamBar.style.width=Math.round(n*100)+'%'; stamBar.style.background=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; return true; }, // تعب مرئي قبل البطء المفاجئ
+    guardPromoted(key){ if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
     notifyChanged: () => render(true), resetConfirms(){ confirmSend = null; confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; return true; }, refreshHost(){ lastHostKey = null; return render(true); }, // مضيف غيّر محتواه (رد جار) يطلب تحديثًا صريحًا
     destroy() {
       if (destroyed) return; destroyed = true;

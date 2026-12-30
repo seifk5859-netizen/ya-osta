@@ -130,23 +130,28 @@ export function setOffer(state, offer = {}) {
     return { ok: true, duplicate: true, active: true, offer: null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // id لكل نظام لوحده
-  if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
+  const staleFirst = takeStaleQueued(state); // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
+  if (state.nextOffer && incoming.id === state.nextOffer.id && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleFirst };
+  if (state.offer && num(state.offer.expiresIn, 0) <= 0) { const expiredCur = state.offer; state.offer = null; // حالي منتهي بلا tick: ينتهي ويُبلَّغ فورًا لا يقف الجديد منتظرًا وراه
+    const p = promoteNextOffer(state);
+    if (p) { state.nextOffer = incoming; return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expired: expiredCur, promoted: p, expiredQueued: staleFirst }; }
+    state.offer = incoming; return { ok: true, offer: state.offer, expired: expiredCur, expiredQueued: staleFirst }; }
   if (state.offer) { // ضغط شغلانات متزامنة جزء من اللعب: واحد يستنى بدل ما يضيع بصمت
     const staleQ = takeStaleQueued(state); // منتظر ميت >90ث لا يحجز الطابور ولا يرفض الجديد
-    if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleQ };
-    if (staleQ) { state.nextOffer = incoming; return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleQ }; }
+    if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleQ ?? staleFirst };
+    if (staleQ) { state.nextOffer = incoming; return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleQ ?? staleFirst }; }
     state.nextOffer = incoming;
-    return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
+    return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleFirst };
   }
   if (state.nextOffer) { // منتظر قديم (بطارية ميتة منعت ترقيته): الجديد لا يقفز فوقه أبدًا
     const stale = takeStaleQueued(state);
-    if (stale) { state.offer = incoming; return { ok: true, offer: state.offer, expiredQueued: stale }; } // منتظر عدى 90ث يموت ويُبلَّغ، لا يترقّى
+    if (stale || staleFirst) { state.offer = incoming; return { ok: true, offer: state.offer, expiredQueued: stale ?? staleFirst }; } // منتظر عدى 90ث يموت ويُبلَّغ، لا يترقّى
     if (!promoteNextOffer(state)) return { ok: false, reason: 'offer_queue_full', offer: null, nextOffer: state.nextOffer };
     state.nextOffer = incoming;
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   }
   state.offer = incoming; // العرض لا يطمس inbox الرسائل/الدليفري: شارتها من offer.kind في HUD
-  return { ok: true, offer: state.offer };
+  return { ok: true, offer: state.offer, expiredQueued: staleFirst };
 }
 function clearOfferNotice() { /* العرض منفصل عن inbox: حسمه لا يمسح رسائل ما اتقرتش */ }
 function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني

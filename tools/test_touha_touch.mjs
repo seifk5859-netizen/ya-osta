@@ -393,3 +393,25 @@ gas34b.l.pointermove({ pointerId: 1, clientX: 136, clientY: 0, buttons: 1 });
 ok(tc34b.input().steer === 0, 'r34 analog drag works after slide from pedal');
 tc34b.destroy();
 console.log(`touha touch tests round34 final: ${n}/${n} passed`);
+
+// جولة 36: مؤشر توجيه تناظري مرئي فوق عنقود التوجيه
+const doc36 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc36 = mountTouchControls({ doc: doc36, onInput: () => {} });
+const root36 = doc36.body.children[0];
+const bar36 = root36.children.find(c => c.id === 'touha-steerbar');
+ok(!!bar36 && bar36.style.visibility !== 'visible', 'r36 steer bar built, hidden until steering');
+const left36 = root36.children[0].children[1].children[0];
+left36.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
+ok(bar36.style.visibility === 'visible' && bar36.children[0].style.left === '2%', 'r36 steer bar shows thumb at full left');
+left36.l.pointermove({ pointerId: 1, clientX: 164, clientY: 0, buttons: 1 });
+ok(tc36.input().steer === 0 && bar36.children[0].style.left === '50%' && bar36.children[0].className === 'td-center', 'r36 drag to center: thumb centered and green deadzone');
+left36.l.pointerup({ pointerId: 1, button: 0 });
+ok(bar36.style.visibility === 'hidden', 'r36 steer bar hides on release');
+tc36.destroy();
+const doc36b = { head: new El7(), body: new El7(), createElement: () => new El7(),
+  getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+const tc36b = mountTouchControls({ doc: doc36b, onInput: () => {}, steerBar: false });
+ok(!doc36b.body.children[0].children.some(c => c.id === 'touha-steerbar'), 'r36 steerBar:false opt-out builds nothing');
+tc36b.destroy();
+console.log(`touha touch tests round36: ${n}/${n} passed`);

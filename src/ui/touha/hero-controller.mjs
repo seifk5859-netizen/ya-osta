@@ -21,10 +21,10 @@ export function createHeroController(opts = {}) {
   let hero = (opts?.hero && typeof opts.hero === 'object') ? opts.hero : createHeroState();
   try { hero.grip = hero.grip; } catch { hero = createHeroState(); } // بطل مجمّد/للقراءة: حالة جديدة لا رمي
   const animator = createGripAnimator('none');
-  let mode = 'drive';       // الافتراضي قيادة: اللعبة تبدأ في العربية
+  let mode = touch?.mode === 'foot' ? 'foot' : 'drive'; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف
   let carry = 'none';
   let phoneOpen = false;
-  let hostEnabled = true;   // بوابة قائمة/إيقاف من المضيف: AND مع بوابة الموبايل
+  let hostEnabled = touch && typeof touch.enabled === 'boolean' ? touch.enabled : true; // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
   let gearLeft = 0;         // مسكة فتيس مؤقتة أثناء النقلة ثم دركسيون
   let destroyed = false;
 
@@ -106,7 +106,7 @@ export function createHeroController(opts = {}) {
         return { speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
                  grip: g, mode, pose: pose.pose,
                  hands: !wh || g === 'phone' ? null : g === 'gear' ? { ...wh, right: null } : wh }; } // موبايل/فتيس: لا إيدين على الطارة معًا
-      // على الرجلين: لمس مفعّل يغذي، والموبايل المفتوح يعطله فالكيبورد بس يمشي ببطء المسكة
+      // على الرجلين: اللمس يفضل مفعّلًا والموبايل مفتوح (يمشي بمسكة موبايل ×0.72، جولة 22)؛ التعطيل للقيادة بس
       const yaw = Number.isFinite(f.cameraYaw) ? f.cameraYaw : heroYawFromHeading(f.gameHeading); const ti = touch?.heroInput ? safe(() => touch.heroInput(yaw)) : null; // gameHeading عربية يتحول، لا مشي للخلف
       const kb = f.keyboard;
       const input = ti && Math.hypot(ti.x ?? 0, ti.z ?? 0) > 0.12 ? { ...ti, run: !!(ti.run || kb?.run) }

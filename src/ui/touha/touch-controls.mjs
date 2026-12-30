@@ -25,6 +25,10 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:400px){#touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
  #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
  #touha-drive button{width:52px;height:52px}#touha-drive button.td-small{width:48px;height:48px}}
+#touha-steerbar{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(100% + 8px);width:min(138px,38vw);height:10px;border-radius:99px;background:#000a;pointer-events:none;visibility:hidden}
+#touha-steerbar::after{content:'';position:absolute;left:50%;top:-3px;width:2px;height:16px;background:#fff9;transform:translateX(-50%)}
+#touha-steerbar i{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#ffb300;transform:translate(-50%,-50%);box-shadow:0 0 0 3px #0008}
+#touha-steerbar i.td-center{background:#7cb342}
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
 #touha-look-hint{position:fixed;z-index:7;top:calc(118px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:nowrap}
 #touha-look-hint[hidden]{display:none}`;
@@ -172,7 +176,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
   setEnabled: () => false, setMode: () => 'drive', setInteract: () => false, setLookSensitivity: () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
-export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null, onLook = null, lookSensitivity = 1 } = (opts && typeof opts==='object') ? opts : {};
+export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null, onLook = null, lookSensitivity = 1, steerBar = true } = (opts && typeof opts==='object') ? opts : {};
   if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
   if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
   if (!doc.getElementById?.('touha-drive-style')) {
@@ -187,6 +191,13 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const r = [doc.createElement('div'), doc.createElement('div')];
     r.forEach(x => { x.className = 'td-row'; c.appendChild(x); }); root.appendChild(c); return r; });
   let enabled = true, mode = 'drive';
+  // مؤشر توجيه تناظري مرئي: الإيماءة كانت مخفية ورد الفعل ثنائيًا، فاللاعب يبالغ في اللف.
+  // مطلق فوق عنقود التوجيه وارتفاعه محجوز بالرؤية لا التخطيط: لا قفزة ولا إزاحة دواسات،
+  // ويصل للنسخة الحية بتحديث هذا الملف وحده (index يستورده أصلًا) بلا توصيل عند مختار.
+  let steerBarEl = null, steerThumb = null;
+  if (steerBar !== false) { steerBarEl = doc.createElement('div'); steerBarEl.id = 'touha-steerbar';
+    steerBarEl.setAttribute?.('aria-hidden', 'true'); steerThumb = doc.createElement('i');
+    steerThumb.style.left = '50%'; steerBarEl.appendChild(steerThumb); root.appendChild(steerBarEl); }
   const btns = {}; const caps = {}; const icons = {}; const startX = new Map();
   let interactCtx; // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
   let lastEmit = '';
@@ -195,6 +206,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const buckets = [...HOLD, ...EDGE].map(k => (state.held[k] ?? state.edge[k]).size).join('.');
     const key = JSON.stringify(input) + '|' + buckets + '|' + state.fired.join(',') + '|' + (state.runLatch?1:0); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
     if (key === lastEmit) return; lastEmit = key; // pointerup ثم lostcapture: إبلاغ واحد
+    if (steerBarEl) { const steering = state.held.left.size > 0 || state.held.right.size > 0;
+      steerBarEl.style.visibility = steering ? 'visible' : 'hidden';
+      if (steering && steerThumb) { steerThumb.style.left = `${50 + input.steer * 48}%`;
+        steerThumb.className = Math.abs(input.steer) < 0.08 ? 'td-center' : ''; } } // أخضر في deadzone: العجل مستقيم
     for (const [kind, b] of Object.entries(btns)) {
       const active = (HOLD.includes(kind) ? state.held[kind].size > 0 : state.edge[kind].size > 0) || (kind === 'run' && state.runLatch);
       b.className = `${b.dataset.small ? 'td-small' : ''}${active ? ' td-on' : ''}${kind === 'interact' && interactCtx === null ? ' td-idle' : ''}`.trim();
@@ -258,14 +273,14 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
   let destroyed = false;
-  const onBlur = () => { endLook('blur'); reduceTouchEvent(state, { type: 'blur' }); emit(); };
-  const onVis = () => { if (doc.hidden) { endLook('hidden'); reduceTouchEvent(state, { type: 'hidden' }); emit(); } };
+  const onBlur = () => { startX.clear(); endLook('blur'); reduceTouchEvent(state, { type: 'blur' }); emit(); };
+  const onVis = () => { if (doc.hidden) { startX.clear(); endLook('hidden'); reduceTouchEvent(state, { type: 'hidden' }); emit(); } };
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has('kbd:' + e.key));
     for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind });
     if (had) emit(); }; // شبكة أمان: أي keyup في المستند يحرر ضغطات كيبورد الأزرار كلها
   const onPointerEnd = e => { if (destroyed || (e.button !== undefined && e.button !== 0)) return; // شبكة أمان لو فشل setPointerCapture، صامتة بلا تغيير
-    const pid = e.pointerId ?? 0;
+    const pid = e.pointerId ?? 0; startX.delete(pid);
     const had = [...Object.values(state.held), ...Object.values(state.edge)].some(s => s.has(pid));
     for (const kind of [...HOLD, ...EDGE]) reduceTouchEvent(state, { type: 'up', pointerId: pid, control: kind });
     if (had) emit(); };
@@ -316,7 +331,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       hintEl = doc.createElement('div'); hintEl.id = 'touha-look-hint';
       hintEl.textContent = 'اسحب على الشاشة عشان تبص حواليك 👀';
       doc.body.appendChild(hintEl);
-      hintTimer = setTimeout(() => { if (!hintDone) { hintDone = true; hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} } }, 6000);
+      hintTimer = setTimeout(() => { hideHint(); }, 6000); // انتهاء المؤقت لا يحرق التلميح: اللاعب قد يكون في القائمة، فيظهر المرة الجاية
       hintTimer?.unref?.();
     }
   }

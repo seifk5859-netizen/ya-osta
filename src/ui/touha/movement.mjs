@@ -186,11 +186,13 @@ function stepHeroOnce(state, input, dt, colliders = [], dynamicColliders = []) {
         if (!best || d < best.d) best = { ex, ez, d, score: d };
       } }
     if (best && best.d > 0) { const ux0 = (best.ex - state.x) / best.d, uz0 = (best.ez - state.z) / best.d; const push = Math.max(0, ...overlap.filter(b => b.dynamic).map(b => Math.max(0, (b.vx ?? 0) * ux0 + (b.vz ?? 0) * uz0))); // عربية ماشية بعيد لا تزق بسرعتها: مركبة السرعة باتجاه المخرج بس
-      const dynSpeed = Math.min(12, Math.max(0, ...dyn.map(b => Math.hypot(b.vx ?? 0, b.vz ?? 0))));
+      // سرعة العربية الكاملة للهروب بس لو البطل على نصفها الأمامي (في طريقها فعلًا):
+      // عربية ماشية بعيد عنه أو جنبه كانت تقذفه بسرعتها 12م/ث وينزلق بعد الخروج بلا إدخال
+      const dynSpeed = Math.min(12, Math.max(0, ...dyn.filter(b => (state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0).map(b => Math.hypot(b.vx, b.vz))));
       const esc = Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed); // خبطة في النص: مخرج جنب بسرعة مشي = العربية تعدي خلاله 1.04م؛ الهروب بسرعتها يقفل الاختراق
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       state.x += ux * move; state.z += uz * move;
-      const ev = step > 0 ? move / step : 0; state.vx = ux * ev; state.vz = uz * ev; } // سرعة بقدر الخروج الفعلي: لمس حافة لا يولّد اندفاع مشي كامل بلا إدخال
+      const ev = Math.min(step > 0 ? move / step : 0, SPEEDS.run); state.vx = ux * ev; state.vz = uz * ev; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; }
     hit = true;
   } else {

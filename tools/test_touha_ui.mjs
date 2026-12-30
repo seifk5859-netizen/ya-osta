@@ -1294,3 +1294,50 @@ ui35c.sync(0.2); ui35d.sync(0.2); ui35c.sync(0.2); ui35d.sync(0.2);
 ok(writes35 <= 1, 'r35 cross-tab identical save body written once');
 ui35c.destroy(); ui35d.destroy();
 console.log(`touha ui tests round35 cross-tab: ${n}/${n} passed`);
+
+// جولة 36: قفل عيوب مراجعة منطق مثبتة بسكربتات
+const store36 = new Map(); const storage36 = { getItem: k => store36.get(k) ?? null, setItem: (k,v) => store36.set(k,v), removeItem: k => store36.delete(k) };
+const ui36 = attachTouhaUi({ game: { money: 500, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: fakeDoc(), storage: storage36 });
+store36.set('touha-phone-v1', JSON.stringify({ battery: 0.5, phoneDead: false, volume: 0.8, muted: false, at: Date.now() + 1000 })); // حفظ تبويب تاني أحدث من آخر حفظنا
+ok(ui36.chargeTo(1) === 1 && ui36.phone.battery === 1, 'r36 explicit charge wins over other-tab save, not adopted away');
+ui36.ledger('بنزين', -40); ui36.ledger('أجرة', 50);
+const g36 = ui36; g36.phone.wallet; // حركتان موسومتان بين مزامنتين
+ui36.destroy();
+const game36b = { money: 500, familyNeed: 0, familyPaid: 0, battery: 0.9 };
+const ui36b = attachTouhaUi({ game: game36b, doc: fakeDoc(), storage: false });
+ui36b.ledger('بنزين', -40); game36b.money -= 40; ui36b.ledger('أجرة', 50); game36b.money += 50; ui36b.sync(0.2);
+ok(ui36b.phone.ledger.some(x => x.label === 'بنزين' && x.delta === -40) && ui36b.phone.ledger.some(x => x.label === 'أجرة' && x.delta === 50), 'r36 two labelled money moves keep both labels');
+ui36b.destroy();
+const { setOffer: so36 } = await import('../src/ui/touha/phone-state.mjs');
+const p36 = createPhoneState({ battery: 0.9 });
+so36(p36, { id: 'A36', fare: 10, expiresIn: 30 }); so36(p36, { id: 'B36', fare: 20, expiresIn: 30 });
+p36.nextOffer.queuedAge = 100;
+const re36 = so36(p36, { id: 'B36', fare: 20, expiresIn: 30 });
+ok(re36.ok && re36.queued && re36.expiredQueued?.id === 'B36' && p36.nextOffer.queuedAge === 0, 'r36 stale queued re-offer re-queues fresh, stale reported');
+const p36b = createPhoneState({ battery: 0.9 });
+so36(p36b, { id: 'C36', fare: 10, expiresIn: 30 }); p36b.offer.expiresIn = 0;
+const re36b = so36(p36b, { id: 'D36', fare: 20, expiresIn: 30 });
+ok(re36b.ok && re36b.expired?.id === 'C36' && p36b.offer.id === 'D36' && !p36b.nextOffer, 'r36 expired current offer expires at once, new one shows not queues');
+const { createHeroController: chc36 } = await import('../src/ui/touha/hero-controller.mjs');
+const touch36 = { mode: 'foot', enabled: false, setMode(m){ this.mode = m; return m; }, setEnabled(v){ this.enabled = !!v; return this.enabled; }, heroInput: () => ({ x: 0, z: 0, run: false }) };
+const hc36 = chc36({ touch: touch36 });
+ok(hc36.mode === 'foot' && touch36.mode === 'foot' && touch36.enabled === false, 'r36 hero controller respects host touch mode/gate at construction');
+hc36.destroy();
+const h36 = createHeroState(); h36.x = 1.9; h36.z = 0;
+const r36 = stepHero(h36, { x: 0, z: 0 }, 0.1, [], [{ minX: 0, maxX: 2, minZ: -1, maxZ: 1, vx: -12, vz: 0 }]);
+ok(r36.speed <= SPEEDS.run + 0.01 && h36.x < 2.6, 'r36 car moving away does not launch hero at car speed');
+const toast36 = [];
+const ui36c = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.03 }, doc: fakeDoc(), storage: false, toast: m => toast36.push(m) });
+ui36c.sync(0.2);
+ok(!toast36.some(m => m.includes('قربت تخلص')), 'r36 dead-at-attach battery gets no low-battery toast');
+ui36c.destroy();
+// ترقية بانتهاء طبيعي في sync محمية من دوسة كانت رايحة للعرض السابق
+const doc36d = fakeDoc();
+const ui36d = attachTouhaUi({ game: { money: 0, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc36d, storage: false });
+ui36d.offer({ id: 'A36d', fare: 10, expiresIn: 5 }); ui36d.offer({ id: 'B36d', fare: 999, expiresIn: 60 });
+ui36d.sync(6);
+const banner36 = doc36d.getElementById('touha-offer');
+banner36.children[1].children[0].click();
+ok(ui36d.phone.activeJob === null && ui36d.phone.offer?.id === 'B36d', 'r36 promoted-by-sync offer guarded from stale accept tap');
+ui36d.destroy();
+console.log(`touha ui tests round36: ${n}/${n} passed`);
