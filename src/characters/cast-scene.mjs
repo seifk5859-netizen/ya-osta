@@ -32,6 +32,13 @@ const SLOT = { brother: -4.5, mother: -3.6, karim_student: -2.7,
 /* دور كل شخصية في العمارة: الجيران من NEIGHBORS، والعائلة في
  * الدور الثالث (شقة البطل) — للبلكونة والسطح فقط. */
 const floorOf = id => NEIGHBORS[id]?.floor ?? 3;
+/* أسطح الوقوف الفعلية من هندسة city.mjs، وأصل الشخصية عند نعلها:
+ * بلاطة الرصيف مركزها .09 وسمكها .18 فسطحها .18، ودرجة المدخل
+ * سطحها .32، وبلاطة البلكونة سطحها bl.y+.29، وبلاطة السطح
+ * مركزها b.h+.18 وسمكها .36 فسطحها b.h+.36. الوقوف عند صفر أو
+ * bl.y أو b.h كان يغوص بالقدم 18–36سم داخل البلاطات. */
+export const SURFACE_Y = Object.freeze({ sidewalk: 0.18, step: 0.32,
+  balconySlab: 0.29, roofSlab: 0.36 });
 
 const HIDDEN = Object.freeze({ visible: false, pose: 'idle',
   x: 0, y: 0, z: 0, facing: 0, place: 'hidden', activity: '' });
@@ -55,7 +62,8 @@ export function pickHomeBuilding(plan, near = { x: -3.5, z: 26 }) {
   if (!best) return null;
   const balconies = (Array.isArray(plan.balconies) ? plan.balconies : [])
     .filter(bl => bl && buildings[bl.building] === best.building
-      && Number.isFinite(bl.x) && Number.isFinite(bl.z));
+      && Number.isFinite(bl.x) && Number.isFinite(bl.z)
+      && Number.isFinite(bl.y) && Number.isFinite(bl.floor));
   return { ...best, balconies };
 }
 
@@ -64,7 +72,10 @@ function poseFor(id, place, activity) {
   if (place === 'street') return 'walk';
   if (/بيسلّم|بيسلم/.test(a)) return 'wave';
   if (/شاي|قهوة|جرنال|قعدة|عصاري|سهرة|غدا وشاي|نوم خفيف/.test(a))
-    return place === 'balcony' ? 'tea' : 'teaSeated';
+    /* الجلوس فقط حيث يوجد كرسي فعلًا: خاناتا البواب والحاج عند
+     * المدخل. غيرهما يشرب واقفًا بدل الجلوس على هوا. */
+    return place === 'entrance' && (id === 'bawab' || id === 'hagg_mahmoud')
+      ? 'teaSeated' : 'tea';
   if (/موبايل|مذاكرة/.test(a)) return 'phone';
   if (/غسيل|مراقبة|شيشة|تعبانة|هوا/.test(a)) return 'arms';
   if (place === 'entrance' && (id === 'bawab' || id === 'hagg_mahmoud'))
@@ -87,7 +98,7 @@ function basePlacement(id, hour, home) {
   const tan = [dir[1], -dir[0]];
   const slot = SLOT[id] ?? 0;
   const facingOut = Math.atan2(dir[0], dir[1]);
-  const at = (out, along, y = 0) => ({
+  const at = (out, along, y = SURFACE_Y.sidewalk) => ({
     x: ent.x + dir[0] * out + tan[0] * along,
     y,
     z: ent.z + dir[1] * out + tan[1] * along,
@@ -112,23 +123,36 @@ function basePlacement(id, hour, home) {
     case 'balcony': {
       const floor = floorOf(id);
       /* بلكونة الدور نفسه إن وجدت، وإلا أقرب دور (أعلى دور في
-       * الخطة بلا بلكونة) مع إزاحة بخانة الشخصية حتى لا يقف اثنان
-       * في نفس البلكونة في نفس النقطة. */
-      const bl = [...home.balconies].sort((a, b2) =>
-        (Math.abs(a.floor - floor) - Math.abs(b2.floor - floor))
-        || ((b2.face === ent.face) - (a.face === ent.face)))[0];
+       * الخطة بلا بلكونة). مسح خطي بلا نسخ/فرز كل إطار، وأول
+       * عنصر عند التعادل كما كان الفرز المستقر يفعل. إزاحة خانة
+       * دائمًا (لا عند اختلاف الدور فقط) حتى لا يقف اثنان من نفس
+       * الدور في النقطة نفسها، ومقصوصة عند ±1م داخل خد البلكونة
+       * الداخلي (1.38م) مهما كبرت الخانة. */
+      let bl = null, blKey = null;
+      for (const c of Array.isArray(home.balconies) ? home.balconies : []) {
+        if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.z)
+          || !Number.isFinite(c.y) || !Number.isFinite(c.floor)) continue;
+        const key = [Math.abs(c.floor - floor), c.face === ent.face ? 0 : 1];
+        if (!bl || key[0] < blKey[0]
+          || (key[0] === blKey[0] && key[1] < blKey[1])) { bl = c; blKey = key; }
+      }
       if (!bl) return { ...HIDDEN, place, activity };
       const bd = FACE_DIR[bl.face] ?? dir;
       const bt = [bd[1], -bd[0]];
-      const off = bl.floor === floor ? 0 : slot * 0.35;
+      const off = Math.max(-1, Math.min(1, slot * 0.22));
       return { visible: true, pose,
-        x: bl.x + bd[0] * 0.35 + bt[0] * off, y: bl.y,
+        x: bl.x + bd[0] * 0.35 + bt[0] * off,
+        y: bl.y + SURFACE_Y.balconySlab,
         z: bl.z + bd[1] * 0.35 + bt[1] * off,
         facing: Math.atan2(bd[0], bd[1]), place, activity };
     }
     case 'rooftop': {
+      if (!Number.isFinite(b.x) || !Number.isFinite(b.z))
+        return { ...HIDDEN, place, activity };
+      const roofY = Number.isFinite(b.h) ? b.h
+        : Number.isFinite(b.floors) ? b.floors * 3.1 : 15.5;
       return { visible: true, pose,
-        x: b.x + slot, y: Number.isFinite(b.h) ? b.h : 15.5,
+        x: b.x + slot, y: roofY + SURFACE_Y.roofSlab,
         z: b.z, facing: facingOut, place, activity };
     }
     default:
@@ -161,20 +185,22 @@ export function castPlacement(id, hour, home) {
   const dir = FACE_DIR[ent.face] ?? [0, 1];
   const tan = [dir[1], -dir[0]];
   const slot = SLOT[id] ?? 0;
-  const point = (out, along) => ({
-    x: ent.x + dir[0] * out + tan[0] * along,
+  const point = (out, along, y = SURFACE_Y.sidewalk) => ({
+    x: ent.x + dir[0] * out + tan[0] * along, y,
     z: ent.z + dir[1] * out + tan[1] * along });
   /* عتبة الباب مزاحة بخانة الشخصية حتى لا يعبر اثنان نفس النقطة،
    * وآخر الرصيف في جهة خانته حتى لا يعبر أمام الكل. */
-  const door = point(0.35, slot * 0.3);
+  const door = point(0.35, slot * 0.3, SURFACE_Y.step);
   const streetEnd = point(3.4, slot + (slot >= 0 ? 7 : -7));
-  const ground = p => p.visible && p.y === 0;
+  const ground = p => p.visible && p.y < 1;
   const walkTo = (from, to, progress, base) => {
     const e = smooth(Math.min(1, Math.max(0, progress)));
     const x = from.x + (to.x - from.x) * e;
     const z = from.z + (to.z - from.z) * e;
     const dx = to.x - from.x, dz = to.z - from.z;
-    return { ...base, visible: true, pose: 'walk', x, y: 0, z,
+    const y = (from.y ?? SURFACE_Y.sidewalk)
+      + ((to.y ?? SURFACE_Y.sidewalk) - (from.y ?? SURFACE_Y.sidewalk)) * e;
+    return { ...base, visible: true, pose: 'walk', x, y, z,
       facing: Math.hypot(dx, dz) > 0.01 ? Math.atan2(dx, dz)
         : base.facing, transit: true };
   };
@@ -194,6 +220,27 @@ export function castPlacement(id, hour, home) {
         : EXTERNAL.has(prev.place) ? streetEnd : door;
       if (Math.hypot(start.x - cur.x, start.z - cur.z) > 0.05)
         return walkTo(start, cur, (h - block.from) / TRANSIT_H, cur);
+    }
+  }
+  /* بلكونة/سطح: خروج من باب البلكونة أو من عمق السطح مشيًا بدل
+   * الظهور الفجائي في الخانة، ورجوع للداخل قبل الاختفاء. نقطة
+   * البدء داخل الواجهة المعتمة (البلكونة) أو أعمق في السطح،
+   * فالانتقال مقروء ولا قفزة عند حد الجدول. */
+  if (cur.visible && cur.y >= 1
+    && (cur.place === 'balcony' || cur.place === 'rooftop')) {
+    const fx = Math.sin(cur.facing), fz = Math.cos(cur.facing);
+    const depth = cur.place === 'balcony' ? 0.9 : 2.2;
+    const inside = { x: cur.x - fx * depth, y: cur.y,
+      z: cur.z - fz * depth };
+    if (block.to - h < TRANSIT_H) {
+      const next = basePlacement(id, block.to + 0.001, home);
+      if (next.place !== cur.place)
+        return walkTo(cur, inside, 1 - (block.to - h) / TRANSIT_H, cur);
+    }
+    if (h - block.from < TRANSIT_H) {
+      const prev = basePlacement(id, block.from - 0.001, home);
+      if (prev.place !== cur.place)
+        return walkTo(inside, cur, (h - block.from) / TRANSIT_H, cur);
     }
   }
   return cur;
@@ -235,7 +282,8 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     const stool = new THREE.Mesh(
       new THREE.BoxGeometry(0.44, 0.45, 0.44), stoolMat);
     stool.position.set(
-      ent.x + dir[0] * 1.7 + tan[0] * slot, 0.225,
+      ent.x + dir[0] * 1.7 + tan[0] * slot,
+      SURFACE_Y.sidewalk + 0.225,
       ent.z + dir[1] * 1.7 + tan[1] * slot);
     stool.castShadow = true; stool.receiveShadow = true;
     scene.add(stool);

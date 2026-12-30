@@ -1,7 +1,7 @@
 /* اختبارات توصيل طاقم العمارة بالمشهد: مواضع من الجداول الحقيقية. */
 import assert from 'node:assert';
 import { CAST_IDS } from '../src/characters/cast.mjs';
-import { pickHomeBuilding, castPlacement }
+import { pickHomeBuilding, castPlacement, SURFACE_Y }
   from '../src/characters/cast-scene.mjs';
 
 /* خطة مدينة مصغّرة: عمارة قريبة قصيرة تُتخطى، وعمارة البطل 5 أدوار
@@ -39,14 +39,21 @@ assert.ok(Math.abs(bawab8.x - hagg9.x) > 2, 'خانتان منفصلتان لا 
 /* أم كريم شاي البلكونة عصرًا في دورها الثاني فعلًا */
 const umm16 = castPlacement('umm_karim', 16, home);
 assert.ok(umm16.visible && umm16.place === 'balcony', 'أم كريم في البلكونة');
-assert.ok(Math.abs(umm16.y - 6.2) < 0.01, `دور ثانٍ y=${umm16.y}`);
+assert.ok(Math.abs(umm16.y - (6.2 + SURFACE_Y.balconySlab)) < 0.01,
+  `قدم أم كريم على بلاطة البلكونة لا غائصة فيها y=${umm16.y}`);
 assert.equal(umm16.pose, 'tea', 'شاي ومراقبة شارع');
 
 /* الأم بلكونة العصاري، كريم سطح الليل، الأخ كورة الشارع */
-assert.ok(castPlacement('mother', 16, home).visible, 'الأم بلكونة 16');
+const mother16 = castPlacement('mother', 16, home);
+assert.ok(mother16.visible && mother16.place === 'balcony', 'الأم بلكونة 16');
+assert.ok(Math.abs(mother16.y - (9.3 + SURFACE_Y.balconySlab)) < 0.01,
+  `الأم دور ثالث على البلاطة y=${mother16.y}`);
+assert.ok(Math.hypot(mother16.x - umm16.x, mother16.y - umm16.y) > 3,
+  'بلكونتا الأم وأم كريم منفصلتان دورًا');
 const karim21 = castPlacement('karim_student', 21, home);
 assert.ok(karim21.visible && karim21.place === 'rooftop', 'كريم على السطح');
-assert.ok(Math.abs(karim21.y - 15.5) < 0.01, 'ارتفاع سطح العمارة');
+assert.ok(Math.abs(karim21.y - (15.5 + SURFACE_Y.roofSlab)) < 0.01,
+  `قدم كريم على بلاطة السطح لا غائصة فيها y=${karim21.y}`);
 const bro15 = castPlacement('brother', 15.5, home);
 assert.ok(bro15.visible && bro15.pose === 'walk', 'الأخ في الشارع ماشيًا');
 
@@ -106,15 +113,23 @@ const fatherIn = castPlacement('father', 15.01, home);
 assert.ok(fatherIn.transit && fatherIn.pose === 'walk',
   'الأب راجع من الشغل يمشي من آخر الرصيف');
 const ummBalconyIn = castPlacement('umm_karim', 15.01, home);
-assert.ok(ummBalconyIn.visible && !ummBalconyIn.transit
-  && ummBalconyIn.place === 'balcony',
-  'البلكونة بلا مشي أرضي وهمي');
+assert.ok(ummBalconyIn.visible && ummBalconyIn.transit
+  && ummBalconyIn.pose === 'walk' && ummBalconyIn.place === 'balcony',
+  'أم كريم تخرج من باب البلكونة مشيًا لا ظهورًا فجائيًا');
+assert.ok(ummBalconyIn.z > umm16.z, 'بدء الانتقال داخل الواجهة');
+const ummBalconyNear = castPlacement('umm_karim', 15.04, home);
+assert.ok(Math.abs(ummBalconyNear.z - umm16.z)
+  < Math.abs(ummBalconyIn.z - umm16.z), 'تقترب من خانتها رتيبًا');
+const karimRoofIn = castPlacement('karim_student', 20.01, home);
+assert.ok(karimRoofIn.visible && karimRoofIn.transit
+  && karimRoofIn.pose === 'walk' && karimRoofIn.place === 'rooftop',
+  'كريم يمشي من عمق السطح لخانته لا ظهورًا فجائيًا');
 assert.equal(castPlacement('mother', 0.01, home).visible, false,
   'منتصف الليل بنفس المكان لا يصنع انتقالًا');
 /* مسح دقيق: لا تداخل أرضي أثناء الانتقالات */
 for (let h = 0; h < 24; h += 0.01) {
   const ground = CAST_IDS.map(id => [id, castPlacement(id, h, home)])
-    .filter(([, p]) => p.visible && p.y === 0);
+    .filter(([, p]) => p.visible && p.y < 1);
   for (let i = 0; i < ground.length; i++)
     for (let j = i + 1; j < ground.length; j++) {
       const d = Math.hypot(ground[i][1].x - ground[j][1].x,
@@ -123,6 +138,40 @@ for (let h = 0; h < 24; h += 0.01) {
         `@${h.toFixed(2)}: ${ground[i][0]} و${ground[j][0]} ${d.toFixed(2)}م`);
     }
 }
+
+/* أسطح الوقوف: قدم الأرضيين على الرصيف لا غائصة 18سم، والجلوس
+ * فقط عند كرسيي المدخل، وبلكونة فاسدة الارتفاع لا تُظهر شخصية NaN */
+assert.equal(bawab8.y, SURFACE_Y.sidewalk, 'قدم البواب على سطح الرصيف');
+for (let h = 0; h < 24; h += 0.25) for (const id of CAST_IDS) {
+  const p = castPlacement(id, h, home);
+  if (p.pose === 'teaSeated')
+    assert.ok(p.place === 'entrance'
+      && (id === 'bawab' || id === 'hagg_mahmoud'),
+      `@${h} ${id} جالس بلا كرسي في ${p.place}`);
+  if (p.visible) assert.ok(Number.isFinite(p.x + p.y + p.z),
+    `@${h} ${id} موضع غير منتهٍ`);
+}
+const badBalconyHome = pickHomeBuilding({ ...plan,
+  balconies: plan.balconies.map(b => ({ ...b, y: NaN })) },
+  { x: -3.5, z: 26 });
+assert.equal(castPlacement('umm_karim', 16, badBalconyHome).visible, false,
+  'بلكونات فاسدة الارتفاع = مخفية لا NaN ظاهرة');
+const noBalconyHome = { ...home, balconies: [] };
+assert.equal(castPlacement('umm_karim', 16, noBalconyHome).visible, false,
+  'بلا بلكونات = مخفية');
+const shortHome = { ...home,
+  balconies: home.balconies.filter(b => b.floor < 5) };
+const abuFallback = castPlacement('abu_fady', 21.5, shortHome);
+assert.ok(abuFallback.visible && abuFallback.place === 'balcony'
+  && Math.abs(abuFallback.y - (12.4 + SURFACE_Y.balconySlab)) < 0.01,
+  `أبو فادي على أقرب بلكونة y=${abuFallback.y}`);
+assert.ok(Math.abs(abuFallback.x - 11.6) <= 1,
+  `إزاحة أبو فادي داخل خد البلكونة x=${abuFallback.x}`);
+const noHeightHome = { ...home,
+  building: { ...home.building, h: NaN } };
+assert.ok(Math.abs(castPlacement('karim_student', 21, noHeightHome).y
+  - (15.5 + SURFACE_Y.roofSlab)) < 0.01,
+  'سطح بلا h يُشتق من عدد الأدوار');
 
 console.log('cast-scene PASS maxVisible', maxVisible,
   'home entrance', home.entrance.x, home.entrance.z);
