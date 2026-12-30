@@ -618,14 +618,16 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     // وباقي الأنواع بنسب نهارية واقعية: 0 مفتوح، 1 شيش نصف نازل، 2 مقفول.
     const CLOSED_P = { mechanic: .3, barber: .25, stationery: .25, clothes: .2,
       laundry: .2, hardware: .2, mobile: .15, butcher: .15, food: .1,
-      greengrocer: .1, juice: .1, market: .05, bakery: .05, cafe: .05,
+      greengrocer: .1, juice: .1, market: .05, bakery: .18, cafe: .05,
       pharmacy: 0, kiosk: 0 };
     const closedState = (b, kind) => {
       let hh = Math.imul(Math.round(b.x * 100), 0x9E3779B1) ^
         Math.imul(Math.round(b.z * 100), 0x85EBCA6B) ^ 0x27D4EB2F;
       hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
       const r = (hh >>> 0) / 4294967296, pc = CLOSED_P[kind] ?? .1;
-      return r < pc * .65 ? 2 : r < pc ? 1 : 0;
+      const cs = r < pc * .65 ? 2 : r < pc ? 1 : 0;
+      // قهوة مفتوحة الواجهة وسوبر ماركت زجاجي لا يُنصَّفان أبدًا (فحص agent07)
+      return cs === 1 && (kind === 'cafe' || kind === 'market') ? 0 : cs;
     };
     for (const e of plan.entrances) {
       const b = plan.buildings[e.building], u = e.offset;
@@ -659,11 +661,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         // كما في واجهات المحلات الحقيقية، وشريطا كشف غامقان يسدان درجة
         // العمق بين الوسطى والجانبيتين.
         const W = sw - .9;
+        const cs = closedState(b, shop.kind); // قبل البايات: يُخزَّن فيها لإطفاء توهج ليل المقفول
         const bays = [[-.35, .3, .10, 0], [0, .4, .01, 1], [.35, .3, .10, 2]];
         for (const [fc, fw, n, slice] of bays)
           glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
             y: 1.55, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W),
-            w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice });
+            w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice, cs });
         for (const s of [-1, 1])
           put(b, u + s * .2 * W, 1.55, .075, .06, 2.6, .17, C(0x2c2620));
         put(b, u, .18, .13, W, .36, .1, pilC);
@@ -671,17 +674,19 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         // نفس trim bucket المدمج أمام البايات (وجهها .20م، خلف الأعمدة
         // .33م) بلا أطلس ولا draw calls. الشريحة 0.17م بخطوة 0.185م،
         // ألوان مجلفنة/مدهونة متناوبة خفيفة، سكتا جانب وقضيب قاع وقفل.
-        const cs = closedState(b, shop.kind);
         if (cs) {
           const topY = 2.95, botY = cs === 2 ? .34 : 1.42;
           const shutC = [C(0x8d99a3), C(0x7e8b94), C(0x6f7d84)];
-          let si = 0;
-          for (let y = topY; y > botY; y -= .185, si++)
-            put(b, u, y - .0925, .19, W - .06, .185, .05, shutC[si % 3]);
-          put(b, u - W / 2 + .05, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
-          put(b, u + W / 2 - .05, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
-          put(b, u, botY + .05, .21, W - .02, .12, .09, C(0x3d454c));
-          if (cs === 2) put(b, u, .62, .26, .16, .22, .06, C(0x2b2f33)); // قفل
+          // خطوة مضبوطة على الارتفاع فتنتهي آخر شريحة عند botY تمامًا،
+          // لا تتجاوزه .165م وتترك القضيب عائمًا فوق الحافة (فحص agent03/10)
+          const nSlat = Math.ceil((topY - botY) / .185), pitch = (topY - botY) / nSlat;
+          for (let si = 0; si < nSlat; si++)
+            put(b, u, topY - pitch * (si + .5), .19, W - .06, pitch, .05, shutC[si % 3]);
+          // سكتا جانب داخل الفتحة ملاصقتان لوجه العمود الداخلي، لا مدفونتين فيه
+          put(b, u - W / 2 + .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
+          put(b, u + W / 2 - .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
+          put(b, u, botY + .06, .21, W - .02, .12, .09, C(0x3d454c)); // قضيب قاع على الحافة
+          if (cs === 2) put(b, u, .58, .245, .16, .22, .06, C(0x2b2f33)); // قفل يلامس وجه الشرائح .215
         } }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
@@ -840,7 +845,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     { // لوحات الداخلية مدمجة بنفس نمط اليُفط (وجه +z المحلي نحو الشارع)
       const base = new THREE.BoxGeometry(1, 1, 1);
       const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
-      const pos = [], nor = [], uv = [], idx = [], col = []; // تلوين لكل لوح ضد تكرار الخلية
+      const pos = [], nor = [], uv = [], idx = [], col = [], night = []; // تلوين + عامل توهج ليل لكل لوح
       const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
       const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
       glassPanels.forEach((pn, pi) => {
@@ -869,6 +874,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
           const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
           nor.push(n.x, n.y, n.z);
+          // مقفول كليًا: داخليته مطفأة ليلًا (aNight=0) فلا تتوهج خلف الشيش،
+          // ونصف المقفول تسريب خافت .3 تحت الحافة لا توهج محل مفتوح
+          night.push(pn.cs === 2 ? 0 : pn.cs === 1 ? .3 : 1);
           if (bn.getZ(i) === 1) { // وجه الشارع: خلية الداخلية بهامش ضد نزيف الـmips
             const frac = (pn.slice + bu.getX(i)) / 3; // ثلث الخلية لبايته
             uv.push(u0 + .01 + (flip ? 1 - frac : frac) * .48,
@@ -885,6 +893,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setAttribute('aNight', new THREE.Float32BufferAttribute(night, 1));
       geo.setIndex(idx);
       const glassMat = std({ map: interiorAtlas, roughness: .35, metalness: .1, vertexColors: true,
         emissive: 0xffffff, emissiveMap: interiorAtlas, emissiveIntensity: .32 });
@@ -894,12 +903,16 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       // (~.74^2*1.25=.69 .. ~.99^2*1.25=1.23)، وجوانب اللوح الغامقة
       // (.45) تخفت أكثر ليلًا. نفس الـMesh والبرنامج: صفر draw calls.
       glassMat.onBeforeCompile = sh => {
-        if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
-          console.warn('shop glass: emissivemap_fragment chunk missing, night tint skipped');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.25;');
+        if (!sh.fragmentShader.includes('#include <emissivemap_fragment>') ||
+            !sh.vertexShader.includes('#include <begin_vertex>'))
+          console.warn('shop glass: shader chunk missing, night tint skipped');
+        sh.vertexShader = 'attribute float aNight; varying float vNight;\n' + sh.vertexShader
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvNight = aNight;');
+        sh.fragmentShader = 'varying float vNight;\n' + sh.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.25 * vNight;');
       };
-      glassMat.customProgramCacheKey = () => 'shop-glass-emissive-vcolor';
+      glassMat.customProgramCacheKey = () => 'shop-glass-emissive-vcolor-anight';
       const glassMesh = add(new THREE.Mesh(geo, glassMat), glassPanels.length * 12);
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
@@ -927,7 +940,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     }, rnd);
     const base = new THREE.BoxGeometry(1, 1, 1);
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
-    const pos = [], nor = [], uv = [], idx = [], col = []; // تلوين لكل يافطة
+    const pos = [], nor = [], uv = [], idx = [], col = [], night = []; // تلوين + عامل توهج ليل لكل يافطة
     const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     let vBase = 0, bladeCount = 0;
@@ -943,7 +956,10 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       const hu = hh >>> 0, bright = .80 + (hu % 4) * .07; // .80..1.01
       const lean = ((hu >>> 5) % 3) - 1; // -1 بارد، 0 محايد، 1 دافئ
       const csSign = closedState(plan.buildings[sg.building], sg.kind);
-      const dim = csSign === 2 ? .32 : csSign === 1 ? .65 : 1; // يافطة المقفول مطفأة ليلًا
+      // النهار: وجه المقفول باهت قليلًا لكن مقروء (.82)؛ الليل: aNight يطفئ
+      // التوهج وحده (مقفول 0، نصف .35) بدل ظلم النهار بـdim=.32 (فحص agent02)
+      const dim = csSign === 2 ? .82 : csSign === 1 ? .92 : 1;
+      const nightF = csSign === 2 ? 0 : csSign === 1 ? .35 : 1;
       const tint = [bright * (1 + lean * .03), bright, bright * (1 - lean * .04)]
         .map(c => Math.min(1, c * dim));
       const shopIdx = SHOPS.findIndex(x => x.kind === sg.kind);
@@ -955,6 +971,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
+        night.push(nightF); // الجوانب والظهر مع الوجه: لا توهج حواف لمقفول
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
           uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 12);
           col.push(tint[0], tint[1], tint[2]);
@@ -989,6 +1006,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
             v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
             const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(qb);
             nor.push(n.x, n.y, n.z);
+            night.push(nightF);
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
               const uu = bn.getZ(i) > .5 ? bu.getX(i) : 1 - bu.getX(i); // قلب U خلفيًا ضد المرآة
               uv.push(bu0 + uu / 8, bvTop - (1 - bu.getY(i)) / 6);
@@ -1007,18 +1025,23 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('aNight', new THREE.Float32BufferAttribute(night, 1));
     geo.setIndex(idx);
     const signMat = std({ map: signAtlas, roughness: .55, vertexColors: true,
       emissive: 0xffffff, emissiveMap: signAtlas, emissiveIntensity: .18 });
     // توهج اليافطة ليلًا يتبع لونها نفسه (إضاءة ولمحة الهاش): عامل فعلي
     // ~.83..1.30 بدل درجة موحدة، والجوانب المخفوتة (.55) تخفت أكثر.
     signMat.onBeforeCompile = sh => {
-      if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
-        console.warn('shop sign: emissivemap_fragment chunk missing, night tint skipped');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.3;');
+      if (!sh.fragmentShader.includes('#include <emissivemap_fragment>') ||
+          !sh.vertexShader.includes('#include <begin_vertex>'))
+        console.warn('shop sign: shader chunk missing, night tint skipped');
+      sh.vertexShader = 'attribute float aNight; varying float vNight;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvNight = aNight;');
+      sh.fragmentShader = 'varying float vNight;\n' + sh.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.3 * vNight;');
     };
-    signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor';
+    signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 12 + bladeCount * 24);
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
