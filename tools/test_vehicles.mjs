@@ -150,5 +150,24 @@ v = drive(taxi(), { throttle: 0.5, steer: 1 }, 600);
 check("heading stays bounded while circling",
   Math.abs(v.heading) <= Math.PI && Number.isFinite(v.x) && Number.isFinite(v.z));
 
+// Round 4: proportional slope hold, partial fuelSpec, null input/opts.
+v = drive(taxi(), { handbrake: true, grade: 0.2 }, 5);
+check("handbrake alone holds on a slope, no creep", v.speed === 0 && v.z === 0);
+v = drive(taxi(), { brake: 0.3, grade: 0.2 }, 5);
+check("light brake that can overpower the slope holds", v.speed === 0 && v.z === 0);
+v = drive(taxi(), { brake: 0.1, grade: 0.35 }, 5);
+check("brake too weak for the slope still creeps back", v.speed < -0.5);
+
+const partialFuel = createVehicle(data.classes.taxi_sedan, {});
+check("partial fuelSpec defaults factors to 1, not clamp floors",
+  refuel(partialFuel, 10, 10).cost === 100 &&
+  drive(createVehicle(data.classes.taxi_sedan, {}), { throttle: 1 }, 10).speed > 30);
+
+v = taxi();
+stepVehicle(v, null, 1 / 60);
+check("null input frame does not crash",
+  Number.isFinite(v.speed) &&
+  createVehicle(data.classes.taxi_sedan, data.fuel.petrol92, null).fuelLiters === 20);
+
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
