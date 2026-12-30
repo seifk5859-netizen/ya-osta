@@ -2,7 +2,8 @@
 export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delivery', 'settings'];
 
 const num = v => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); // حفظ نصي يُحلَّل لا ينهار
-const money = v => Number.isFinite(num(v)) ? Math.min(1e9, Math.max(0, num(v))) : 0; // سقف مليار: محفظة/مبعوت 1e308 كان مجموعهما Infinity يتحول null في JSON فيضيع عند إعادة تحميل
+const money = v => v===Infinity||(typeof v==='string'&&+v===Infinity) ? 1e9 : Number.isFinite(num(v)) ? Math.min(1e9, Math.max(0, num(v))) : 0;
+const sentMoney = v => v===Infinity||(typeof v==='string'&&+v===Infinity) ? 2e9 : Number.isFinite(num(v)) ? Math.min(2e9, Math.max(0, num(v))) : 0; // مبعوت = محفظة+حاجة بسقفيهما // سقف مليار: محفظة/مبعوت 1e308 كان مجموعهما Infinity يتحول null في JSON فيضيع عند إعادة تحميل
 const clip = (t,n) => [...t.slice(0, n * 2)].slice(0,n).join(''); // قص بنقاط كود بلا نشر النص الضخم كله: 5MB كانت ~800ms، وأول n نقطة كود داخل أول 2n وحدة دائمًا
 const secs = v => v === Infinity || (typeof v === 'string' && +v === Infinity) ? 1e6 : Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0; // 'Infinity'/'1e999' نصية = الرقمية: عرض لا يعيش للأبد وشحن لا يموت
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v); // مصفوفة كحاوية: خصائصها تضيع في JSON.stringify فتضيع الحالة عند الحفظ
@@ -30,7 +31,7 @@ export function createPhoneState(opts = {}) {
   };
 }
 
-export function clamp01(v) { return v===Infinity?1:v===-Infinity?0:Math.min(1, Math.max(0, Number.isFinite(num(v)) ? num(v) : 0)); } // Infinity بطارية ممتلئة لا ميتة
+export function clamp01(v) { return v===Infinity||(typeof v==='string'&&+v===Infinity)?1:v===-Infinity||(typeof v==='string'&&+v===-Infinity)?0:Math.min(1, Math.max(0, Number.isFinite(num(v)) ? num(v) : 0)); } // Infinity بطارية ممتلئة لا ميتة
 
 export function openApp(state, app) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
@@ -73,7 +74,7 @@ export function sendFamilyNeeds(state) {
   if (!Object.isExtensible(state)) return { ok: false, reason: 'bad_state', wallet: money(state.wallet) }; // مجمّدة: لا رمي ولا خصم
   sanitize(state); // حفظ فاسد/مجمّد unread/inbox يُستنسخ قبل الخصم فلا يوقع الإرسال بعده
   state.wallet = money(state.wallet); // كسر المحفظة لا يُؤكل حتى عند فشل الإرسال: الخصم بالمبلغ الصحيح والباقي يفضل
-  state.familySentToday = Math.floor(money(state.familySentToday));
+  state.familySentToday = Math.floor(sentMoney(state.familySentToday));
   state.familyNeed = money(state.familyNeed) > 0 ? Math.max(1, Math.round(money(state.familyNeed))) : 0; // جنيهات صحيحة، وحاجة 0.4 لا تتبخر «خلصانة» وهي لسه مطلوبة
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', wallet: state.wallet, message: 'الموبايل فصل شحن — اشحنه الأول' }; // حالة لا HUD بس
   const need = state.familyNeed;
@@ -85,10 +86,7 @@ export function sendFamilyNeeds(state) {
   state.wallet -= need;
   state.familySentToday += need;
   state.familyNeed = 0;
-  box(state, 'history', {}); state.history.family = []; // سجل بيت امبارح لا يعدّي لليوم الجديد
-  if (state.history) state.history.family = []; // سجل امبارح لا يظهر في اليوم الجديد
-  if (state.inbox) delete state.inbox.family; // رسالة البيت القديمة لا تخفي حالة اليوم
-  if (state.unread) state.unread.family = 0;
+  if (state.unread) state.unread.family = 0; // سجل/رسالة البيت يفضلوا باينين بعد الإرسال؛ مسحهما في rolloverDay
   return { ok: true, wallet: state.wallet, sent: need, message: 'طلبات البيت اتبعتت' };
 }
 
@@ -146,7 +144,7 @@ export function setOffer(state, offer = {}) {
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد
   if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === state.activeJob.id && incoming.kind === state.activeJob.kind)
-    return { ok: true, duplicate: true, active: true, offer: null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
+    return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === state.offer.id && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
   const staleFirst = takeStaleQueued(state); // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
@@ -182,7 +180,7 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
   return state.offer;
 }
-function takeStaleQueued(state){ if(state.nextOffer && num(state.nextOffer.queuedAge,0)>90){ const q=state.nextOffer; state.nextOffer=null; return q; } return null; }
+function takeStaleQueued(state){ if(state.nextOffer && (num(state.nextOffer.queuedAge,0)>90 || !(num(state.nextOffer.expiresIn)>0))){ const q=state.nextOffer; state.nextOffer=null; return q; } return null; } // منتهي المهلة يموت ويُبلَّغ لا يتبخر ويكذب queue_full
 export function tickOffer(state, seconds) {
   let elapsed = secs(seconds);
   if (!isState(state)) return { ok: false, reason: 'no_state', expiredQueued: null };
@@ -265,12 +263,12 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
 export function rolloverDay(state, need = 0, dayKey = null) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
   if (!Object.isExtensible(state)) return { ok: false, reason: 'bad_state' };
-  if (!Number.isFinite(num(need)) || num(need) < 0) return { ok: false, reason: 'bad_need' }; // NaN/سالب لا يصفّر مبعوت يوم مدفوع ولا يحيي طلباته
+  if (!(need===Infinity||(typeof need==='string'&&+need===Infinity)) && (!Number.isFinite(num(need)) || num(need) < 0)) return { ok: false, reason: 'bad_need' }; // NaN/سالب لا يصفّر مبعوت يوم مدفوع ولا يحيي طلباته
   const key = dayKey === null || dayKey === undefined ? null : String(dayKey); // رقم ونص لنفس اليوم يوم واحد
-  const seen = Array.isArray(state.rolloverDays) ? state.rolloverDays : (state.lastRolloverDay != null ? [String(state.lastRolloverDay)] : []);
+  const seen = [...new Set([...(Array.isArray(state.rolloverDays)?state.rolloverDays.map(String):[]), ...(state.lastRolloverDay!=null?[String(state.lastRolloverDay)]:[])])]; // اتحاد المصدرين: يوم مدفوع لا يتحيي بحفظ مختلط
   if (key !== null && seen.includes(key))
     return { ok: true, duplicate: true, familyNeed: state.familyNeed }; // رجوع ساعة d2→d1→d2 لا يحيي مدفوعًا
-  sanitize(state);
+  sanitize(state); box(state,'history',{}); state.history.family = []; // سجل امبارح يموت عند اليوم الجديد لا عند الإرسال
   if (key !== null) { state.lastRolloverDay = key; state.rolloverDays = [...seen, key].slice(-31); }
   state.familySentToday = 0;
   state.familyNeed = money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0;
@@ -315,9 +313,9 @@ function cleanSavedOffer(o) {
 export function restorePhoneState(saved) {
   const s = createPhoneState(plain(saved) ? saved : {});
   if (!plain(saved)) return s;
-  s.familySentToday = Math.floor(money(saved.familySentToday));
+  s.familySentToday = Math.floor(sentMoney(saved.familySentToday));
   if (typeof saved.lastRolloverDay === 'string' || Number.isFinite(saved.lastRolloverDay)) s.lastRolloverDay = String(saved.lastRolloverDay);
-  if (Array.isArray(saved.rolloverDays)) s.rolloverDays = saved.rolloverDays.filter(x=>typeof x==='string'||Number.isFinite(x)).map(String).slice(-31); // مفتاح اليوم يعيش الحفظ: دفع البيت لا يتكرر بعد reload
+  s.rolloverDays = [...new Set([...(Array.isArray(saved.rolloverDays)?saved.rolloverDays.filter(x=>typeof x==='string'||Number.isFinite(x)).map(String):[]), ...(s.lastRolloverDay?[s.lastRolloverDay]:[])])].slice(-31); // مفتاح اليوم يعيش الحفظ: دفع البيت لا يتكرر بعد reload
   s.app = PHONE_APPS.includes(saved.app) ? saved.app : 'job';
   s.open = false; s.dead = s.battery <= 0.05;
   if (plain(saved.unread)) for (const ch of ['messages', 'delivery', 'family'])

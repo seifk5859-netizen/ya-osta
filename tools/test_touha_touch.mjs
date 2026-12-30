@@ -919,3 +919,19 @@ console.log(`touha touch tests round55: ${n}/${n} passed`);
     'r56 button scale reaches HUD offsets + stationary finger skips hit-test');
 }
 console.log(`touha touch tests round56: ${n}/${n} passed`);
+
+// جولة 57: pointerId نصي، نظر ماوس بلا ضغط، مقاسات ضيقة، تنظيف ستايل
+{
+  const s57 = createTouchInput();
+  reduceTouchEvent(s57, { type: 'down', pointerId: '7', control: 'gas' });
+  reduceTouchEvent(s57, { type: 'up', pointerId: 7, control: 'gas' });
+  ok(deriveDriveInput(s57).gas === false, 'r57 numeric string pointerId unified with number');
+  const fs57t = await import('node:fs');
+  const src57 = fs57t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src57.includes("e.pointerType !== 'touch' && e.buttons === 0"), 'r57 mouse look requires pressed button');
+  ok(src57.includes('(100vw - 40px') && src57.includes('(100vw - 258px'), 'r57 enlarged buttons capped on narrow screens');
+  ok(src57.includes('createdStyle?.remove') && src57.includes("removeProperty?.('--td-scale')"),
+    'r57 destroy removes own style and scale');
+  ok(src57.includes('hideSteerHint(); // مؤقت لا يحترق'), 'r57 steer hint timer pauses while hidden');
+}
+console.log(`touha touch tests round57: ${n}/${n} passed`);

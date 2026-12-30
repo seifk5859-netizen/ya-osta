@@ -492,7 +492,8 @@ const hEsc11 = createHeroState(); hEsc11.x = 5; hEsc11.z = 5; hEsc11.grip = 'tra
 let escMoving = 0, escSteps = 0;
 for (let i = 0; i < 360; i++) { const r = stepHero(hEsc11, { x: 0, z: 0 }, 1 / 60, [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 }]);
   if (r.moving) escMoving++; if (r.stepped) escSteps++; }
-ok(escMoving > 0 && escSteps > 0 && (hEsc11.x < 0 || hEsc11.x > 10 || hEsc11.z < 0 || hEsc11.z > 10), `escape is visible motion (moving=${escMoving} steps=${escSteps})`);
+ok(escMoving > 0 && escSteps === 0 && // r57: تصحيح سباون فوري لا يولّد خطوة شبحية
+  ( (hEsc11.x < 0 || hEsc11.x > 10 || hEsc11.z < 0 || hEsc11.z > 10), `escape is visible motion, no teleport step (moving=${escMoving} steps=${escSteps})`));
 const hDyn11 = createHeroState(); hDyn11.x = -0.4; hDyn11.z = 5;
 for (let i = 0; i < 120; i++) stepHero(hDyn11, { x: 1, z: 0 }, 1 / 60, [], [{ minX: 0, maxX: 2, minZ: 4, maxZ: 6 }]);
 ok(hDyn11.x < 0, 'dynamic colliders block without static index rebuild');
@@ -2200,7 +2201,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
     prevK47 = p.knob;
   }
   const gearEnd47 = G47.gearPath('2', '3', 1);
-  ok(gate47 === 0 && d3(gearEnd47.knob, G47.GEAR_GATES['3']) < 1e-9 && gearEnd47.duration > 0.3 && gearEnd47.duration < 0.7, 'r47 gear path through neutral gate, exact end');
+  ok(gate47 === 0 && Math.hypot(gearEnd47.knob.x-G47.GEAR_GATES['3'].x, gearEnd47.knob.z-G47.GEAR_GATES['3'].z) < 1e-9 && gearEnd47.knob.y < -0.009 && gearEnd47.duration > 0.3 && gearEnd47.duration < 0.7, 'r47 gear path through neutral gate, exact end');
   ok(G47.gearPath('X', '3', 0.5).ok === false && G47.gearPath('1', '2', 0).pose.opposition > 0.5, 'r47 gear unknown flagged, grip pose has opposition');
   // موبايل: معارضة إبهام وقوس مسح مستمر ومرآة يد يسرى
   const fa47 = G47.fingerAngles(G47.GRIP_POSES.phone);
@@ -2813,7 +2814,7 @@ console.log(`touha ui tests round53: ${n}/${n} passed`);
   const fs54 = await import('node:fs');
   const idx54 = fs54.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx54.includes('fareCap') && idx54.includes('buyL') && idx54.includes('حفظ فاسد لا يكسر'), 'r54 fare cap + real fuel price + corrupt save guard');
-  ok(idx54.includes("heroMode === 'foot') for (let i = 0; i < traffic.length"), 'r54 dynamic colliders filled on foot only');
+  ok(idx54.includes("if (heroMode === 'foot') {") && idx54.includes('heroFrame.dynamicColliders[17 + i]'), 'r54/r57 dynamic colliders filled on foot only');
   const wire54 = fs54.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire54.includes('paused || suspended ? true') && wire54.includes('rolloverDay(need, dayKey'), 'r54 suspended gates + dayKey through wire');
   const mount54 = fs54.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
@@ -2853,7 +2854,7 @@ console.log(`touha ui tests round54: ${n}/${n} passed`);
   ok(G55.solveArmIK({ x: 0, y: 0 }, { x: 0, y: 0 }).reachError > 0.1, 'r55 IK shoulder target reachError honest');
   const fs55 = await import('node:fs');
   const idx55 = fs55.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx55.includes('trafficObstacles.slice(0, nObs)') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('buyL <= 0'), 'r55/r56 traffic lane obstacles + foot beacon + fuel softlock');
+  ok(idx55.includes('stepTraffic(trafficGraph, trafficVehicles, dt, rnd);') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('buyL <= 0'), 'r55/r57 traffic radial cap + foot beacon + fuel softlock');
   const hud55 = fs55.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud55.includes('position:sticky;bottom:0;background:#10151a') && hud55.includes('100dvh - 190px'), 'r55 banner buttons sticky + no panel overlap');
 }
@@ -2924,3 +2925,70 @@ console.log(`touha ui tests round55: ${n}/${n} passed`);
   ok(mount56.includes('audioFrame.gearSound = !teleport'), 'r56 explicit gear shift sounds with real rpm');
 }
 console.log(`touha ui tests round56: ${n}/${n} passed`);
+
+// جولة 57: مراجعة 12 وكيلًا — حفظ/مشوار/تصادم/كاميرا/موبايل/حركة/مسكات/صوت/عقود
+{
+  const PS57 = await import('../src/ui/touha/phone-state.mjs');
+  const fam57 = PS57.createPhoneState({ battery: .9, wallet: 1000, familyNeed: 180 });
+  PS57.notify(fam57, 'family', 'طلبات البيت'); PS57.sendFamilyNeeds(fam57);
+  ok(fam57.history.family.length === 1 && fam57.inbox.family, 'r57 family send keeps same-day history/message');
+  PS57.rolloverDay(fam57, 200, 'd57');
+  ok(fam57.history.family.length === 0 && !fam57.inbox.family, 'r57 rollover clears family history/message');
+  const seen57 = PS57.restorePhoneState({ battery: .9, rolloverDays: ['a57'], lastRolloverDay: 'b57', familyNeed: 0, familyPaid: 10 });
+  ok(PS57.rolloverDay(seen57, 100, 'a57').duplicate && PS57.rolloverDay(seen57, 100, 'b57').duplicate,
+    'r57 restore unions rolloverDays + lastRolloverDay');
+  ok(PS57.createPhoneState({ wallet: Infinity }).wallet === 1e9 &&
+     PS57.createPhoneState({ wallet: 'Infinity' }).wallet === 1e9 && PS57.clamp01('Infinity') === 1,
+    'r57 Infinity money/battery clamp instead of zeroing');
+  const q57 = PS57.createPhoneState({ battery: .9 });
+  PS57.setOffer(q57, { id: 'a57', fare: 10, expiresIn: 30 });
+  PS57.setOffer(q57, { id: 'b57', fare: 10, expiresIn: 30 });
+  q57.nextOffer.expiresIn = 0; // مهلة منتظر انتهت وهو في الطابور
+  const q57r = PS57.setOffer(q57, { id: 'c57', fare: 10, expiresIn: 30 });
+  ok(q57r.ok && q57.nextOffer?.id === 'c57', 'r57 expired queued offer reported, new offer queued');
+  PS57.respondOffer(q57, true);
+  const dup57 = PS57.setOffer(q57, { id: 'a57', fare: 10, expiresIn: 30 });
+  ok(dup57.duplicate && dup57.offer?.id === 'c57', 'r57 duplicate active offer does not hide current offer');
+
+  const MV57 = await import('../src/ui/touha/movement.mjs');
+  const corner57 = MV57.createHeroState(); corner57.x = -1.2; corner57.z = .5; corner57.heading = Math.atan2(.9, .2);
+  const box57 = [{ minX: 0, maxX: 4, minZ: 0, maxZ: 4 }];
+  for (let i = 0; i < 240; i++) MV57.stepHero(corner57, { x: .9, z: .2 }, 1 / 60, box57);
+  ok(corner57.z > 2 && corner57.x < 0, 'r57 wall tangential slide does not stick forever');
+  const tired57 = MV57.createHeroState(); tired57.stamina = .5;
+  for (let i = 0; i < 30; i++) MV57.stepHero(tired57, { x: 0, z: 1, run: true }, 1 / 60);
+  ok(tired57.stamina < .5, 'r57 run acceleration does not recover stamina');
+
+  const G57 = await import('../src/ui/touha/grips.mjs');
+  const sg57 = G57.createSteeringGrip(); let rim57 = 0;
+  for (let d = 0; d <= 360; d += 30) { let r; for (let k = 0; k < 12; k++) r = sg57.update(d * Math.PI / 180, 1 / 60);
+    rim57 = Math.max(rim57, r.left.rimError, r.right.rimError); }
+  ok(rim57 < .01, `r57 steering hands stay on rim at fast turn (${(rim57*1000).toFixed(1)}mm)`);
+  const phoneGrip57 = G57.phoneThumb(.5, { width: .16, height: .32 });
+  ok(Math.hypot(phoneGrip57.tip.x - phoneGrip57.cmc.x, phoneGrip57.tip.y - phoneGrip57.cmc.y) <= .095001,
+    'r57 phone thumb does not stretch with huge phone');
+  const gear57 = G57.gearPath('2', '3', 1);
+  ok(gear57.knob.y < -.009, 'r57 gear knob follows lever arc downward');
+
+  const fs57 = await import('node:fs');
+  const idx57 = fs57.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx57.includes('saveRev') && idx57.includes('markSaveStale') && idx57.includes('restoredTrip') &&
+     idx57.includes('applyRestoredTrip()') && idx57.includes('heroMode: heroMode'),
+     'r57 rev-guarded save + trip/pos/hero restore');
+  ok(idx57.includes('collideOBB(player.pos') && idx57.includes('OBB↔OBB SAT') &&
+     idx57.includes('heroFrame.dynamicColliders[43]') && idx57.includes('camBack < back - .01'),
+     'r57 OBB collisions + pedestrian colliders + camera clip follows immediately');
+  ok(idx57.includes('const onResize') && idx57.includes('onResize(); // بورتريه') &&
+     idx57.includes("5 * DATA.fuelPrice92 - game.fuelDebt"),
+     'r57 portrait FOV at load + capped emergency fuel debt');
+  const hud57 = fs57.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud57.includes('#toast{z-index:12') && hud57.includes('hornHeld:') && hud57.includes('createdStyle?.remove'),
+     'r57 toast above banner + hornHeld exposed + style cleanup');
+  const wire57 = fs57.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire57.includes('Date.now() + 600000') && wire57.includes('hornHeld?.()'),
+     'r57 save stamp ceiling + held horn resumes after blur');
+  const mount57 = fs57.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mount57.includes("reason: 'unknown_mode'") && mount57.includes('fbSettings'),
+     'r57 fallback settings/mode contracts');
+}
+console.log(`touha ui tests round57: ${n}/${n} passed`);

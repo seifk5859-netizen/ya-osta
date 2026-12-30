@@ -1,7 +1,7 @@
 // مسكات البطل: وضعيات أصابع + IK ذراع — حساب خالص بلا رسم، عشان مختار
 // يوصله على أي هيكل شخصية من غير ما الشريحة تلمس index.html.
-// كل الأطوال بالمتر وبمقاس إنسان بالغ واقعي (~1.75م):
-// عضد 0.30 + ساعد 0.28 (كوع→رسغ) + يد 0.19 (رسغ→طرف إصبع) = 0.77م
+// كل الأطوال بالمتر وبمقاس إنسان بالغ واقعي (~1.72م):
+// عضد 0.29 + ساعد 0.26 (كوع→رسغ) + يد 0.18 (رسغ→طرف إصبع) = 0.73م
 // من الكتف لطرف الإصبع ≈ 44% من الطول، وهي النسبة التشريحية المعتادة.
 // تنبيه عقد: `hand` في حلول IK هي مفصل الرسغ، لا طرف الإصبع؛ طرف
 // الإصبع = الرسغ + ARM.hand في اتجاه المسكة الذي يحدده المضيف.
@@ -204,8 +204,8 @@ export function createArmSolver(opts = {}) {
           const budget = Math.max(1e-9, arc + radial);
           const turn = Math.min(angle, (cap * arc / budget) / r0, maxAxisSpeed * step);
           const interior0 = Math.PI - flexionFor(r0);
-          const radialByFlexion = maxElbowFlexionSpeed * step * L1 * L2 * Math.max(0.02, Math.sin(interior0)) / Math.max(0.05, r0);
-          const r1 = r0 + Math.sign(rD - r0) * Math.min(radial, cap * radial / budget, radialByFlexion); // قرب الاستقامة: شعاعي صغير يعني ثنيًا ضخمًا فيُحدّ بالمعدل الزاوي
+          const flex0 = flexionFor(r0), rFlexLo = reachFor(L1, L2, flex0 + maxElbowFlexionSpeed * step), rFlexHi = reachFor(L1, L2, flex0 - maxElbowFlexionSpeed * step);
+          const r1 = Math.min(rFlexHi, Math.max(rFlexLo, r0 + Math.sign(rD - r0) * Math.min(radial, cap * radial / budget))); // قص شعاعي تام: تقريب خطي كان يخترق سقف الثني 4-9% // قرب الاستقامة: شعاعي صغير يعني ثنيًا ضخمًا فيُحدّ بالمعدل الزاوي
           let dir1 = dir0;
           if (turn > 1e-9) {
             // محور الدوران: عمودي على الاتجاهين؛ عند التعاكس التام يدور
@@ -347,8 +347,8 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
 // لوح كتف حقيقية) قبل أن تنفصل اليد عن الطارة؛ أي انفصال متبقٍ يُقاس
 // في rimError ويُعلَّم needsRegrip بدل إخفائه.
 // إحداثيات: x يمين السائق، y أعلى، z نحو السائق (أمام العربية -z).
-// الافتراضي: مركز طارة على بعد 0.44م من مستوى الكتفين وأسفلهما 9سم،
-// ميل طارة 0.30 راديان (أعلاها أقرب للسائق)، كتفان ±0.205م.
+// الافتراضي: مركز طارة على بعد 0.40م من مستوى الكتفين وأسفلهما 9سم،
+// ميل طارة 0.30 راديان (أعلاها أقرب للسائق)، كتفان ±0.20م.
 export function createSteeringGrip(opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
   const center = v3(o.center ?? { x: 0, y: 1.33, z: -0.40 });
@@ -363,8 +363,8 @@ export function createSteeringGrip(opts = {}) {
   const { L1, L2 } = armLens(o.arm ?? ARM);
   const comfyReach = reachFor(L1, L2, 18 * Math.PI / 180); // أبعد من كده الكوع شبه مستقيم
   const solvers = {
-    left: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8 }), // نقطة الطارة عند لف سريع ~1.8م/ث
-    right: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8 }),
+    left: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8, maxElbowFlexionSpeed: 11 }), // هندسة الطارة تفرض ثنيًا حتى 10.3راد/ث عند لف 360°/ث: سقف 3.5 كان يفصل اليد 85مم؛ نقطة الطارة عند لف سريع ~1.8م/ث
+    right: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8, maxElbowFlexionSpeed: 11 }),
   };
   const up = { x: 0, y: Math.cos(tilt), z: Math.sin(tilt) };
   const rimPoint = (theta) => add3(center, add3(
@@ -442,6 +442,7 @@ export function gearPath(from, to, t, origin = { x: 0, y: 0, z: 0 }) {
     }
     remain -= lengths[i];
   }
+  const lever = 0.27; knob = { ...knob, y: Math.sqrt(Math.max(0.01, lever*lever - knob.x*knob.x - knob.z*knob.z)) - lever }; // قوس ذراع النقلة: المقبض ينزل 10-15مم عند الأطراف لا مستوى أفقي
   const knobAbs = add3(org, knob);
   const squeeze = Math.sin(Math.PI * clamp01(t)); // قبضة تشد في منتصف النقلة
   return {
@@ -451,7 +452,7 @@ export function gearPath(from, to, t, origin = { x: 0, y: 0, z: 0 }) {
     wrist: add3(knobAbs, { x: 0, y: 0.05, z: 0.02 }),
     pose: blendGrip('gear', 'bag', 0.25 * squeeze),
     pathLength: totalLen,
-    duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // سرعة يد نقلة ~0.45م/ث
+    duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // متوسط سرعة يد نقلة 0.45م/ث (الذروة ~1.8× بسلاسة الطرفين)
     phase: clamp01(t) <= 0 ? 'start' : clamp01(t) >= 1 ? 'done' : 'shifting',
   };
 }
@@ -465,14 +466,14 @@ export function phoneThumb(t, opts = {}) {
   const width = Number.isFinite(o.width) ? Math.min(0.12, Math.max(0.04, o.width)) : 0.075;
   const height = Number.isFinite(o.height) ? Math.min(0.24, Math.max(0.08, o.height)) : 0.16;
   const side = o.side === 'left' ? -1 : 1; // يد يمنى: قاعدة الإبهام يمين أسفل الشاشة
-  const cmc = { x: side * width * 0.62, y: -height * 0.62 };
+  const cmc = { x: side * (width / 2 + 0.008), y: -height / 2 + 0.028 }; // CMC على اليد لا نسب الشاشة: إبهام لا يتمدد 18.5مم ولا يكبر مع الموبايل
   const start = { x: -side * width * 0.30, y: -height * 0.18 }; // أبعد نقطة يصلها الإبهام عبر الشاشة
   const end = { x: side * width * 0.34, y: height * 0.10 };
   const ang = (p) => Math.atan2(p.y - cmc.y, p.x - cmc.x);
   const rad = (p) => Math.hypot(p.x - cmc.x, p.y - cmc.y);
   const k = smooth(clamp01(t));
   const a = ang(start) + (ang(end) - ang(start)) * k;
-  const r = rad(start) + (rad(end) - rad(start)) * k;
+  const r = Math.min(0.095, rad(start) + (rad(end) - rad(start)) * k); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
   const opposition = 0.55 + 0.35 * Math.sin(Math.PI * clamp01(t)); // ذروة معارضة منتصف المسحة
   const pose = { ...GRIP_POSES.phone, thumb: 0.40 + 0.25 * k, opposition };

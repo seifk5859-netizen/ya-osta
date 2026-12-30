@@ -68,7 +68,7 @@ export function createHeroController(opts = {}) {
       if (next !== 'drive' && next !== 'foot') return { ok: false, reason: 'unknown_mode' };
       if (next === 'drive' && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
-      mode = next;
+      mode = next; hero._hitLatch = false; // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
       if (mode === 'foot') gearLeft = 0;
       return { ok: true, mode, grip: apply() };
     },

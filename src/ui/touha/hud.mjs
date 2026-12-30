@@ -46,7 +46,8 @@ export const TOUHA_HUD_CSS = `
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:15px}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
-#touha-stamina{position:fixed;z-index:8;pointer-events:none;direction:ltr;bottom:calc(248px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
+#toast{z-index:12;pointer-events:none}
+#touha-stamina{position:fixed;z-index:10;pointer-events:none;direction:ltr;bottom:calc(248px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
 @media (max-height:420px){#touha-stamina{bottom:calc(122px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))}}
 @media (min-width:641px) and (min-height:421px){#touha-stamina{bottom:calc(158px + (var(--td-scale,1) - 1)*130px + env(safe-area-inset-bottom,0px))}} /* شريط تعب فوق العنقودين فعلًا لا عائمًا في نص الشاشة */
 #touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082}
@@ -65,14 +66,14 @@ export const TOUHA_HUD_CSS = `
 #touha-touch[hidden]{display:none}
 #touha-touch button{width:64px;height:64px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:26px;cursor:pointer;font-family:inherit;touch-action:manipulation}
 #touha-touch button:focus-visible,#touha-phone-btn:focus-visible,#touha-offer button:focus-visible,#touha-jobstrip button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px} /* تركيز كيبورد باين على كل زر HUD لا اللوحة واللمس بس */
-#touha-offer{position:fixed;z-index:11;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;
+#touha-offer{position:fixed;z-index:11;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;
  max-height:calc(100dvh - 140px);overflow:auto;background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-offer[hidden]{display:none}
-#touha-jobstrip{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;background:#10151ad9;border:1px solid #4caf50;border-radius:14px;padding:8px 12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;gap:8px;align-items:center}
+#touha-jobstrip{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;background:#10151ad9;border:1px solid #4caf50;border-radius:14px;padding:8px 12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;gap:8px;align-items:center}
 #touha-jobstrip[hidden]{display:none}
-#touha-jobstrip .tj-text{flex:1;font-size:15px;font-weight:700;line-height:1.5}
+#touha-jobstrip{flex-wrap:wrap}#touha-jobstrip .tj-text{flex:1 1 150px;font-size:15px;font-weight:700;line-height:1.5}
 #touha-jobstrip button{min-height:48px;border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:800;background:#c62828;color:#fff;padding:0 14px}
-#touha-nav{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#touha-nav{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
 #touha-nav[hidden]{display:none}
 #touha-offer .to-text{font-size:16px;font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
@@ -84,7 +85,7 @@ export const TOUHA_HUD_CSS = `
 #touha-offer.tp-urgent{border-color:#e53935;animation:touha-urgent 0.7s ease-in-out infinite alternate}
 @keyframes touha-urgent{from{box-shadow:0 12px 40px #000a}to{box-shadow:0 0 0 4px #e5393588,0 12px 40px #000a}}
 @media (prefers-reduced-motion:reduce){#touha-offer.tp-urgent{animation:none}}
-@media (max-width:640px){#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px))}#touha-nav{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;white-space:normal;border-radius:18px;text-align:center;line-height:1.35}#toast{top:calc(132px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center} /* عمود أيسر تحت زر الموبايل: لا قص مسافة ولا ركوب لوحة #top */#touha-jobstrip.td-below-offer{top:calc(222px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:max(190px,calc(100dvh - 322px - (var(--td-scale,1) - 1)*112px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
+@media (max-width:640px){#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px))}#touha-nav{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;white-space:normal;border-radius:18px;text-align:center;line-height:1.35}#toast{top:calc(132px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center} /* عمود أيسر تحت زر الموبايل: لا قص مسافة ولا ركوب لوحة #top */#touha-jobstrip.td-below-offer{top:calc(222px + env(safe-area-inset-top,0px))}#touha-phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));max-height:min(max(190px,calc(100dvh - 322px - (var(--td-scale,1) - 1)*112px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))),calc(100dvh - 294px - (var(--td-scale,1) - 1)*104px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* لوحة بورتريه تقف فوق عنقودي المشي: امشِ والموبايل مفتوح فعلًا */
 @media (max-height:420px){#touha-phone .tp-apps{grid-template-columns:repeat(4,1fr)}#touha-phone{max-height:calc(100dvh - 182px - (var(--td-scale,1) - 1)*96px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* لوحة landscape تقف فوق عنقود اللمس لا تغطي صف الكاميرا/الكلاكس */
 @media (min-width:641px) and (max-width:859px){#touha-offer,#touha-jobstrip{width:min(420px,calc(100vw - 460px))}#touha-nav{max-width:min(420px,calc(100vw - 460px))}#touha-jobstrip{flex-wrap:wrap}} /* بانر لا يحجب لوحة المضيف العلوية في landscape/تابلت */
 @media (max-width:400px){#touha-nav{white-space:normal;border-radius:18px;text-align:center}} /* حبة 320: المسافة والتحذير لا يُقصّان */
@@ -98,10 +99,11 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
 
+  let createdStyle = null;
   if (!doc.getElementById?.('touha-phone-style')) {
-    const style = doc.createElement('style');
-    style.id = 'touha-phone-style'; style.textContent = TOUHA_HUD_CSS;
-    (doc.head ?? doc.body).appendChild(style);
+    createdStyle = doc.createElement('style');
+    createdStyle.id = 'touha-phone-style'; createdStyle.textContent = TOUHA_HUD_CSS;
+    (doc.head ?? doc.body).appendChild(createdStyle);
   }
 
   const btn = doc.createElement('button');
@@ -281,16 +283,16 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   const offerDetails = o => { if (!o) return ''; const parts = [];
     const pm = hnum(o.pickupM), tm = hnum(o.tripM), eta = hnum(o.etaMin), fare = hnum(o.fare);
-    if (Number.isFinite(pm) && pm >= 0) parts.push(`استلام على بعد ${pm >= 1000 ? (pm/1000).toFixed(1)+'كم' : Math.round(pm)+'م'}`);
-    if (Number.isFinite(tm) && tm >= 0) parts.push(`مشوار ${tm >= 1000 ? (tm/1000).toFixed(1)+'كم' : Math.round(tm)+'م'}`);
+    if (Number.isFinite(pm) && pm >= 0) parts.push(`استلام على بعد ${pm >= 999.5 ? (pm/1000).toFixed(1)+'كم' : Math.round(pm)+'م'}`);
+    if (Number.isFinite(tm) && tm >= 0) parts.push(`مشوار ${tm >= 999.5 ? (tm/1000).toFixed(1)+'كم' : Math.round(tm)+'م'}`);
     if (Number.isFinite(tm) && tm > 0 && fare > 0) parts.push(`${Math.round(fare/(tm/1000))}ج/كم`);
     if (o.dest) parts.push(`لـ${o.dest}`);
-    if (Number.isFinite(eta) && eta > 0) parts.push(`حوالي ${Math.round(eta)} دقيقة`); // etaMin كان بيُخزَّن ولا يترسم
+    if (Number.isFinite(eta) && eta > 0) parts.push(`حوالي ${Math.max(1, Math.round(eta))} دقيقة`); // etaMin كان بيُخزَّن ولا يترسم
     return parts.length ? ' — ' + parts.join(' • ') : ''; }; // بيانات قرار قبل القبول وانت سايق
   const navText = () => { const n = phone.nav; if (!n || typeof n !== 'object') return null;
     const bd = hnum(n.bearingDeg), dm = hnum(n.distM);
     const arrow = Number.isFinite(bd) ? ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((bd % 360) + 360) % 360 / 45) % 8] : '📍';
-    const dist = Number.isFinite(dm) && dm >= 0 ? (dm >= 1000 ? (dm/1000).toFixed(1)+'كم' : Math.round(dm)+'م') : '';
+    const dist = Number.isFinite(dm) && dm >= 0 ? (dm >= 999.5 ? (dm/1000).toFixed(1)+'كم' : Math.round(dm)+'م') : '';
     const label = typeof n.label === 'string' && n.label.trim() ? [...n.label.trim()].slice(0, 40).join('') : 'الهدف';
     const near = Number.isFinite(dm) && dm >= 0 ? (dm <= 7 ? ' — اقف خالص جنبه 🛑' : dm <= 18 ? ' — هدّي… 🐢' : '') : ''; const fare = !phone.activeJob && phone.job?.fare > 0 ? ` — العداد ${formatMoney(phone.job.fare)}` : ''; return `${arrow} ${label}${dist ? ' — ' + dist : ''}${near}${fare}`; }; // الشريط يعرض العداد مع الطلب النشط بلا ازدواج؛ قرب وعداد في الحبة: لا فتح موبايل وانت سايق للخريطة والشريط والحبة: لا اختلاف مسافة/اتجاه بينهم
   const activeText = () => { const j = phone.activeJob; if (!j) return null;
@@ -324,7 +326,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const setClass = (el, v) => { if (el.className !== v) el.className = v; };
   const setAttr = (el, k, v) => { const c = el._attrCache ?? (el._attrCache = {}); if (c[k] !== v) { c[k] = v; el.setAttribute?.(k, v); } };
   const setTop = (el, v) => { if (el.style.top !== v) el.style.top = v; };
-  const distKey = d => !Number.isFinite(d) ? -1 : d >= 1000 ? (d / 1000).toFixed(1) : Math.round(d); // بدقة العرض حرفيًا: 1م تحت كم، 0.1كم فوقها (حدود toFixed لا تقريب حسابي)
+  const distKey = d => !Number.isFinite(d) ? -1 : d >= 999.5 ? (d / 1000).toFixed(1) : Math.round(d); // بدقة العرض حرفيًا: 1م تحت كم، 0.1كم فوقها (حدود toFixed لا تقريب حسابي)
   const etaKey = v => Number.isFinite(v) && v > 0 ? Math.round(v) : -1;
   const lastAppHtml = {}; // كاش DOM: تحديث مسافة لا يعيد بناء زر الموبايل وأزرار التطبيقات كل رندر
   const reconcileDead = () => { if (batteryDead(phone) && phone.open) { closePhone(phone);
@@ -337,7 +339,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       Math.floor(hnum(phone.familySentToday) || 0), batteryPercent(phone.battery),
       PHONE_APPS.map(a => Math.min(99, unreadNum(phone.unread?.[a]))), phone.job?.text, Math.floor(hnum(phone.job?.fare) || 0),
       phone.inbox?.messages, phone.inbox?.delivery, phone.inbox?.family, Array.isArray(phone.history?.messages) ? phone.history.messages.join('—') : '', Array.isArray(phone.history?.delivery) ? phone.history.delivery.join('—') : '', Array.isArray(phone.history?.family) ? phone.history.family.join('—') : '', phone.nav?.label, phone.nav && distKey(hnum(phone.nav.distM)), phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2), confirmCancel && Date.now() - confirmCancel.at <= 4000 ? confirmCancel.key : null, confirmSend && Date.now() - confirmSend.at <= 4000 ? confirmSend.amount : null, phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1), Array.isArray(phone.ledger) ? phone.ledger.map(x => (x?.label ?? '') + (x?.delta ?? '')).join(',') : '', audio?.muted, audio && Math.round((audio.volume ?? 0.8) * 100), audio && [0.35, 0.8, 1].findIndex(v => Math.abs((audio.volume ?? -1) - v) < 0.01), // حالة فاسدة مسترجعة لا ترمي في مفتاح الرسم
-      phone.offer?.id, phone.offer?.text, Math.floor(hnum(phone.offer?.fare) || 0), phone.offer?.kind, distKey(hnum(phone.offer?.pickupM)), distKey(hnum(phone.offer?.tripM)), phone.offer?.dest, etaKey(hnum(phone.offer?.etaMin)), etaKey(hnum(phone.activeJob?.etaMin)), phone.activeJob?.kind, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, Math.floor(hnum(phone.activeJob?.fare) || 0), phone.activeJob?.dest, distKey(hnum(phone.activeJob?.tripM)), distKey(hnum(phone.activeJob?.pickupM)), phone.offer && Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0))), !!phone.nextOffer, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
+      phone.offer?.id, phone.offer?.text, Math.floor(hnum(phone.offer?.fare) || 0), phone.offer?.kind, distKey(hnum(phone.offer?.pickupM)), distKey(hnum(phone.offer?.tripM)), phone.offer?.dest, etaKey(hnum(phone.offer?.etaMin)), etaKey(hnum(phone.activeJob?.etaMin)), phone.activeJob?.kind, phone.activeJob?.id, phone.activeJob?.stage, phone.activeJob?.text, Math.floor(hnum(phone.activeJob?.fare) || 0), phone.activeJob?.dest, distKey(hnum(phone.activeJob?.tripM)), distKey(hnum(phone.activeJob?.pickupM)), hnum(phone.offer?.tripM) > 0 ? Math.round(hnum(phone.offer.fare)/(hnum(phone.offer.tripM)/1000)) : -1, hnum(phone.activeJob?.tripM) > 0 ? Math.round(hnum(phone.activeJob.fare)/(hnum(phone.activeJob.tripM)/1000)) : -1, phone.offer && Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0))), !!phone.nextOffer, batteryDead(phone), !!doc.getElementById?.('touha-drive')]); // قيادة ركبت بعدنا تُخفي كلاكس HUD
     if (!force && key === lastKey) return false;
     if (!force && lastKey && msg.textContent && !(confirmSend && Date.now() - confirmSend.at <= 4000)) { msg.textContent = ''; confirmSend = null; } // عدّاد عرض بيتغير كل ثانية لا يلغي تأكيد 4ث بعد ثانية؛ رسالة قديمة تانية تتمسح
     lastKey = key;
@@ -392,7 +394,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!offerKey) announcedOfferKey = null;
     if (phone.offer) { const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${globalThis.matchMedia?.('(pointer:coarse)')?.matches ? '' : ' (Y قبول / N رفض)'}`; // تعليمة كيبورد لا تظهر للاعب لمس
       if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; }
-      setClass(banner, Number.isFinite(phone.offer.expiresIn) && phone.offer.expiresIn <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
+      setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
     setHidden(action, !((phone.app === 'family' && (phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio))); // لا زر ميت لحاجة كسرية
     setHidden(hostEl, !hostSlot || !['job','family','settings'].includes(phone.app)); /* محتوى مضيف لا يظهر تحت كل تطبيق */ const hostKey = phone.open && !batteryDead(phone) ? phone.app : null;
@@ -401,14 +403,17 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : 'ابعت طلبات البيت 🏠');
     // مواضع مقاسة لا ثابتة، والقياس (offsetHeight = layout قسري) عند تغير ما يغيّر الارتفاع بس لا كل رندر؛ رندر قسري يعيد القياس دايمًا
     if (force) lastMeasureKey = null;
-    const measureKey = [banner.hidden, strip.hidden, phone.open, phone.app, lastBannerText, lastViewText, hostGen].join('|');
+    const measureKey = [banner.hidden, strip.hidden, phone.open, phone.app, lastBannerText, lastViewText, chargeRow.hidden, jobRow.hidden, offerRow.hidden, action.hidden, msg.textContent, hostGen].join('|');
     if (measureKey !== lastMeasureKey) { lastMeasureKey = measureKey;
       if (!banner.hidden && phone.open) { const ph = panel.offsetHeight; // سقف فوق عنقودي المشي: بانر يركب أسفل لوحة قابلة للتمرير ولا يغطي أزرار المشي
         setTop(banner, ph ? `max(calc(72px + env(safe-area-inset-top,0px)),min(calc(${72 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 190px - (var(--td-scale,1) - 1)*112px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
       else if (!banner.hidden) setTop(banner, '');
-      if (!strip.hidden && !banner.hidden) { const bh = banner.offsetHeight, bt = banner.offsetTop;
-        setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); } // نص عرض طويل يدفع الشريط لتحت فعليًا
-      else setTop(strip, ''); }
+      if (!strip.hidden && !banner.hidden) { const bt = banner.offsetTop || 64;
+        const mh = `max(120px,calc(100dvh - ${bt}px - 98px - env(safe-area-inset-bottom,0px)))`; // حجز شريط+فجوة بلا قراءة layout إضافية
+        if (banner.style.maxHeight !== mh) banner.style.maxHeight = mh; // بانر بسقفه لا يدفع إلغاء الشريط بره الشاشة
+        const bh = banner.offsetHeight;
+        setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); }
+      else { if (banner.style.maxHeight) banner.style.maxHeight = ''; setTop(strip, ''); } }
     return true;
   }
 
@@ -438,7 +443,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   render(true);
   return {
-    ok: true, render, update: () => render(false), setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){setHidden(stam,true);stam._pct=undefined;return false;} const pct=Math.round(n*100), hide=n>=0.999; if(pct===stam._pct && stam.hidden===hide) return true; if(hide && stam.hidden && stam._pct===undefined){stam._pct=pct;return true;} stam._pct=pct; setHidden(stam,hide); setAttr(stam,'aria-valuenow',String(pct)); const tr=`scaleX(${pct/100})`; if(stamBar.style.transform!==tr) stamBar.style.transform=tr; const bg=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; if(stamBar.style.background!==bg) stamBar.style.background=bg; return true; }, // تعب مرئي قبل البطء المفاجئ؛ scaleX ولون عند تغير الشريط بس
+    ok: true, render, update: () => render(false), hornHeld: () => hornHeldCount?.() ?? 0, setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){setHidden(stam,true);stam._pct=undefined;return false;} const pct=Math.round(n*100), hide=n>=0.999; if(pct===stam._pct && stam.hidden===hide) return true; if(hide && stam.hidden && stam._pct===undefined){stam._pct=pct;return true;} stam._pct=pct; setHidden(stam,hide); setAttr(stam,'aria-valuenow',String(pct)); const tr=`scaleX(${pct/100})`; if(stamBar.style.transform!==tr) stamBar.style.transform=tr; const bg=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; if(stamBar.style.background!==bg) stamBar.style.background=bg; return true; }, // تعب مرئي قبل البطء المفاجئ؛ scaleX ولون عند تغير الشريط بس
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; Object.assign(playerSettings, partial); return render(true); }, get settings(){ return { ...playerSettings }; },
     setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; if (!hudPaused && hornHeldCount?.() > 0) try { audio?.unlock?.(); audio?.setHorn?.(true); } catch {} return render(true); }, // كلاكس HUD ممسوك عبر البوز يرجع عند الفك والصوبع لسه ضاغط // بلا render قسري كل فريم من frame({paused})
     guardPromoted(key){ if (destroyed) return false; if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
@@ -450,7 +455,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       doc.removeEventListener?.('keydown', onKey);
       try { win.removeEventListener?.('resize', onResize); } catch {}
       if (hornDocRelease) { doc.removeEventListener?.('pointerup', hornDocRelease); doc.removeEventListener?.('pointercancel', hornDocRelease); hornDocRelease = null; } // لا تسريب إغلاق يحتفظ بـaudio/phone
-      btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.(); strip.remove?.(); navPill.remove?.(); stam.remove?.();
+      btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.(); strip.remove?.(); navPill.remove?.(); stam.remove?.(); createdStyle?.remove?.();
     },
   };
 }

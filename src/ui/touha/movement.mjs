@@ -216,7 +216,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const curSpeed = Math.hypot(state.vx, state.vz);
   if (target > 0 && curSpeed < 0.92 * target) {
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
-    if (align < -0.5 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
+    if (align < 0 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
     else if (align < 0) { const f = 0.3 + 0.35 * (align + 1); aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65
   }
   // انعكاس على قوس: إدخال عكس السرعة يضيف تسارعًا جانبيًا يدوّر متجه السرعة
@@ -242,7 +242,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (Math.sqrt(rvx * rvx + rvz * rvz) < 0.012 || (target === 0 && Math.sqrt(state.vx * state.vx + state.vz * state.vz) < 0.03)) {
     state.vx = dx; state.vz = dz; state.ax = 0; state.az = 0; } // استقرار تام: لا زحف أسي لا نهائي
   // تكامل منفصل المحاور + اصطدام منزلق اختياري بنفس صيغة عوائق index.html {minX,maxX,minZ,maxZ}
-  let hit = false;
+  let hit = false, escapeDist = 0, escapeInstant = false;
   const boxes = nearbyBoxes(colliders, state.x, state.z, scratchBoxes);
   if (Array.isArray(dynamicColliders)) { let dynUsed = 0; // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
     for (const b of dynamicColliders) {
@@ -291,7 +291,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       } }
     // عربية متحركة والبطل عند حافتها: مخرج جانبي قريب يغلب الركوب قدامها للأبد؛
     // خبطة في النص بلا مخرج جانبي قريب: الدفع قدامها هو الصح، لا زحلقة عبر طولها
-    const sideNear = exits.some(e => Math.abs(e.velAlign) < 0.5 && e.d < 1.3);
+    const sideNear = exits.some(e => Math.abs(e.velAlign) < 0.5 && e.d < 0.75); // خبطة نص: مخرج جانبي 1.30م لا يصنفها حافة فيخترق 0.29م
     for (const e of exits) {
       const align = e.d>0 && len>0.12 ? ((e.ex-state.x)*ix/len + (e.ez-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
       const score = e.d - Math.min(Math.max(0, align), 0.15) + (sideNear ? Math.max(0, e.velAlign) * 4 : 0);
@@ -330,13 +330,21 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       const dynSpeed = Math.min(12, Math.max(0, ...dyn.filter(b => (state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0).map(b => Math.hypot(b.vx, b.vz))));
       const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS))); // مسافة الخروج الجانبي أكبر من نصف القطر: هروب بسرعة العربية بس يخلي مقدمتها تعدي المركز (اختراق 0.58م مثبت)؛ التناسب مع المسافة يقفله
       const move = (!dyn.length && best.d > 1.5) ? best.d : Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; // عمق سباون فاسد: تصحيح فوري لا مشي 5.6ث جوه مبنى
-      state.x += ux * move; state.z += uz * move;
+      escapeDist = move; escapeInstant = !dyn.length && best.d > 1.5; state.x += ux * move; state.z += uz * move;
       const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? SPEEDS.run : SPEEDS.walk); state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;
   } else {
     for (const ax of Math.abs(state.vx) >= Math.abs(state.vz) ? ['x', 'z'] : ['z', 'x'])
       if (sweepAxis(state, boxes, ax, step, curDepth)) hit = true; // محور أكبر سرعة أولًا: ركن ومرآته نفس الانزلاق // epsilon تلامس للمحورين: انزلاق على حائط أفقي/عمودي لا يحبس
+    if (hit && target > 0 && Math.hypot(state.vx, state.vz) < 0.35 * target) { // ركن محدب/عضادة باب: قص محوري وحده تعلّق أبدي وطريق حر على سنتيمترات
+      const eps = 0.01, gx = totalDepth(boxes, state.x + eps, state.z, 1e-4) - totalDepth(boxes, state.x - eps, state.z, 1e-4);
+      const gz = totalDepth(boxes, state.x, state.z + eps, 1e-4) - totalDepth(boxes, state.x, state.z - eps, 1e-4);
+      const gl = Math.hypot(gx, gz);
+      if (gl > 1e-9) { const nx = gx / gl, nz = gz / gl, dn = dx * nx + dz * nz;
+        const tx = dx - dn * nx, tz = dz - dn * nz;
+        if (Math.hypot(tx, tz) > 0.05 && totalDepth(boxes, state.x + tx * step, state.z + tz * step, 1e-4) <= 1e-4) {
+          state.x += tx * step; state.z += tz * step; state.vx = tx; state.vz = tz; } } }
   }
   const speed = Math.hypot(state.vx, state.vz);
   state.moving = speed > 0.05;
@@ -357,8 +365,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     if (Math.sign(dHeading) === Math.sign(diff) && Math.abs(dHeading) >= Math.abs(diff)) {
       state.heading = desiredHeading; state.turnRate = 0; // لا تجاوز/اهتزاز حول الاتجاه
     } else state.heading = shortestAngle(state.heading + dHeading);
-  } else { // واقف/قاعد: سرعة الدوران تنحسر ولا ينجرف الاتجاه
+  } else { // إفلات الإدخال: الجسم يكمل بالقصور أثناء انحسار سرعة الدوران لا توقف زاوي لحظي
     const maxDRate = 22 * step;
+    if (rule.canWalk) state.heading = shortestAngle(state.heading + state.turnRate * step);
     state.turnRate -= Math.min(maxDRate, Math.max(-maxDRate, state.turnRate));
   }
   // ميلان من التسارع الفعلي (بعد التصادم، مقصوص 9م/ث²): أمامي مع السرعة
@@ -380,7 +389,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const turningInPlace = target > 0 && speed <= 0.35 && Math.abs(turnDiff) > 0.1 && Math.abs(state.turnRate) > 0.2;
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     state.gaitPhase += state.moving
-      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), Math.max(speed * step, 1)) / strideLen
+      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), (escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, escapeDist))) / strideLen // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة مرئية
       : Math.abs(state.turnRate) * step / Math.PI;
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
@@ -392,9 +401,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
   // جهد الجري يستهلك من أثناء التسارع (كان يرجّع تعبًا لحد تجاوز سرعة المشي)،
   // لكن دفع حائط بسرعة ~صفر لا يستنزف: العتبة سرعة فعلية لا نية جري.
-  const effort = wantRun ? Math.min(1, Math.max(0, (speed - SPEEDS.walk) / (SPEEDS.run - SPEEDS.walk))) : 0; // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
+  const effort = (wantRun || speed > SPEEDS.walk) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
-                             : (speed < 0.05 ? 0.045 : 0.02) * step)));
+                             : (wantRun && target > SPEEDS.walk ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step)));
   return fillResult(out, state, speed, hit, footfalls);
 }
