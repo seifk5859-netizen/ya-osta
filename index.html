@@ -492,34 +492,60 @@ addEventListener('storage', e => { // تبويب تاني حفظ: خد الأخ�
       if (Number.isFinite(t)) game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t);
   } catch { /* تجاهل */ }
 });
+/* HUD كل 0.18ث: مراجع عناصر مخزنة مرة واحدة وكتابة DOM عند التغير فقط
+   (قبلها 7 بحث getElementById + 7 كتابات في كل نداء مهما ثبتت القيم).
+   عرض الشريط مقرب لعشر بالمئة: أقل من بكسل على الشاشة، ويمنع كتابة كل نداء. */
+const hudEls = {}, hudLast = {};
+function hudSet(id, prop, value) {
+  const key = id + prop;
+  if (hudLast[key] === value) return;
+  hudLast[key] = value;
+  const el = hudEls[id] ??= $(id);
+  if (prop === 'text') el.textContent = value; else el.style.width = value;
+}
 function refreshHUD() {
-  $('money').textContent = `${Math.floor(game.money)} ج`;
-  $('rating').textContent = game.rating.toFixed(1);
+  hudSet('money', 'text', `${Math.floor(game.money)} ج`);
+  hudSet('rating', 'text', game.rating.toFixed(1));
   const hh = Math.floor(game.hour) % 24, mm = Math.floor((game.hour % 1) * 60);
-  $('clock').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  $('fuelBar').style.width = `${clamp(player.fuel, 0, 100)}%`;
-  $('familyBar').style.width = `${clamp(game.familyPaid / game.familyNeed * 100, 0, 100)}%`;
-  $('energyText').textContent = game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩';
-  $('speedVal').textContent = Math.round(Math.abs(player.speed) * 3.6);
+  hudSet('clock', 'text', `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+  hudSet('fuelBar', 'width', `${clamp(player.fuel, 0, 100).toFixed(1)}%`);
+  hudSet('familyBar', 'width', `${clamp(game.familyPaid / game.familyNeed * 100, 0, 100).toFixed(1)}%`);
+  hudSet('energyText', 'text', game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩');
+  hudSet('speedVal', 'text', String(Math.round(Math.abs(player.speed) * 3.6)));
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
    سطره مربوط بالسمعة، والرد بيغذي applyFavor وبيتحفظ. */
 const PLACE_AR = { entrance: 'المدخل', elevator: 'الأسانسير', stairs: 'السلم', rooftop: 'السطح', balcony: 'البلكونة' };
+let lastNeighborSig = null;
 function renderNeighbor() {
   const text = $('neighborText'), box = $('neighborReplies');
   if (!text || !box) return;
-  box.replaceChildren();
   const here = encounterableAt(game.hour);
-  if (!here.length) { text.textContent = 'مفيش حد في المدخل دلوقتي، كل واحد في حاله.'; return; }
+  if (!here.length) {
+    if (lastNeighborSig === 'none') return; // نداء كل 0.18ث والموبايل مفتوح: لا هدم DOM بلا تغيير
+    lastNeighborSig = 'none'; box.replaceChildren();
+    text.textContent = 'مفيش حد في المدخل دلوقتي، كل واحد في حاله.'; return;
+  }
   const pickN = here[game.neighborEncounters % here.length];
   const d = neighborDialogue(pickN.id, game.hour, game.neighborStanding,
     Math.floor(game.hour * 2) + game.neighborEncounters);
-  if (!d) { text.textContent = 'مفيش حد قابل للمقابلة دلوقتي.'; return; }
+  if (!d) {
+    if (lastNeighborSig === 'none2') return;
+    lastNeighborSig = 'none2'; box.replaceChildren();
+    text.textContent = 'مفيش حد قابل للمقابلة دلوقتي.'; return;
+  }
   const standing = Math.round(game.neighborStanding[d.id] ?? 0);
   const cdLeft = favorCooldownLeft(game.neighborFavorStamps, d.id, game.totalHours);
-  text.textContent = `${d.name} في ${PLACE_AR[d.place] || d.place} (${d.activity}) — سمعتك عنده ${standing}` +
+  const line = `${d.name} في ${PLACE_AR[d.place] || d.place} (${d.activity}) — سمعتك عنده ${standing}` +
     (cdLeft > 0 ? ` (المعروف الجاي بعد ${Math.ceil(cdLeft)} ساعة لعب)` : '') + `. «${d.line}»`;
+  // توقيع العرض كاملًا (نص + ردود): نفس التوقيع = نفس الشاشة، فلا إعادة بناء أزرار
+  // كل 0.18ث (كانت تقطع اللمسة الجارية أيضًا باستبدال الزر تحت الصباع).
+  const sig = line + '|' + d.replies.map(r => r.text).join('|');
+  if (sig === lastNeighborSig) return;
+  lastNeighborSig = sig;
+  box.replaceChildren();
+  text.textContent = line;
   for (const r of d.replies) {
     const b = document.createElement('button');
     b.textContent = r.text; b.style.margin = '6px 0 0 6px';
@@ -539,28 +565,13 @@ function renderNeighbor() {
   }
 }
 
-/* ============ الصوت: موتور وكلاكس بالويب أوديو، من غير ملفات ============ */
-let audio = null, engineOsc = null, engineGain = null;
-function initAudio() {
-  if (audio) return;
-  try {
-    audio = new (window.AudioContext || window.webkitAudioContext)();
-    engineOsc = audio.createOscillator(); engineOsc.type = 'sawtooth';
-    const filter = audio.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420;
-    engineGain = audio.createGain(); engineGain.gain.value = 0;
-    engineOsc.connect(filter).connect(engineGain).connect(audio.destination);
-    engineOsc.start();
-  } catch (e) { /* الصوت اختياري */ }
-}
+/* الصوت كله من شريحة توحة (audio-engine عبر slice.frame): الصوت القديم inline
+   كان AudioContext ثانيًا بمذبذب موتور شغال للأبد على gain صفر يُصفَّر كل فريم،
+   وكلاكسه نفس نغمتي الشريحة (370/466) — حُذف، والكلاكس هنا نبضة الشريحة نفسها
+   (تُخنق 0.46ث ولا تتكدس فوق كلاكس لمس ممسوك). قبل بدء الوردية صامت كما كان. */
 function horn() {
-  if (!audio) return;
-  for (const f of [370, 466]) {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = 'square'; o.frequency.value = f;
-    g.gain.setValueAtTime(.06, audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .45);
-    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .5);
-  }
+  if (!game.started) return;
+  slice?.touha?.audio?.horn?.();
   say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2);
 }
 
@@ -580,6 +591,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') interact();
 });
 addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // مفاتيح لا تعلق عند فقدان تركيز النافذة
 let touch = { gas: false, brake: false, left: false, right: false, handbrake: false, steer: 0 };
 /* توصيل مختار 22:15 لشريحة توحة الحيّة: توجيه تناظري (input.steer) + نظر بالسحب
    (onLook) + زر تفاعل مفسّر (setInteract) — كانت في touch-controls.mjs بلا مضيف. */
@@ -599,20 +611,29 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
   onLook: r => { lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
                  lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.65);
                  lookReturning = r.phase === 'end'; },
-  onAction: a => { if (a === 'horn') horn(); else if (a === 'interact') interact();
+  onAction: a => { if (a === 'horn') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); // صوت اللمس من hornHeld في الفريم: نبضة هنا كانت كلاكسًا مزدوجًا
+                   else if (a === 'interact') interact();
+                   else if (a === 'charge') { slice?.charge?.(90); toast('الموبايل بيشحن في العربية 🔌'); } // شحن عربية: +18% يرجّعه فوق حد الموت، لا موت للأبد
                    else if (a === 'camera') camMode = (camMode + 1) % 3; },
   onSettings: applyQuality,
   onToggle: open => { if (open) renderNeighbor(); } });
 if (!slice.ok || slice.touchWarning || slice.legacyWarning)
   console.warn('[integration] slice warnings', slice.ok, slice.touchWarning, slice.legacyWarning);
-function interactContext() { // سياق زر التفاعل: نفس مسافات interact() بالظبط
+/* سياقات مجمدة ثابتة: تُمرر بالمرجع نفسه كل فريم فيتعرفها setInteract بالهوية
+   بلا معالجة نص، ولا كائن جديد لكل فريم. */
+const CTX_FUEL = Object.freeze({ label: 'فوّل', icon: '⛽' });
+const CTX_FIX = Object.freeze({ label: 'صلّح', icon: '🔧' });
+const CTX_BUY = Object.freeze({ label: 'اشتري', icon: '🛍️' });
+function interactContext() { // سياق زر التفاعل كل فريم: نفس مسافات interact() بالظبط، بلا أي تخصيص
   if (Math.abs(player.speed) > 1.2) return null;
-  const p = player.pos;
-  if (p.distanceTo(new THREE.Vector3(GAS.x + 16, 0, GAS.z + 16)) < 17)
-    return { label: 'فوّل', icon: '⛽' };
-  for (const sh of shopSpots)
-    if (p.distanceTo(new THREE.Vector3(sh.x, 0, sh.z)) < 15)
-      return sh.kind === 'mechanic' ? { label: 'صلّح', icon: '🔧' } : { label: 'اشتري', icon: '🛍️' };
+  const px = player.pos.x, pz = player.pos.z;
+  let dx = px - (GAS.x + 16), dz = pz - (GAS.z + 16);
+  if (dx * dx + dz * dz < 289) return CTX_FUEL; // 17² — كان Vector3 جديدًا + sqrt لكل فريم
+  for (const sh of shopSpots) {
+    dx = px - sh.x; if (dx > 15 || dx < -15) continue;
+    dz = pz - sh.z;
+    if (dx * dx + dz * dz < 225) return sh.kind === 'mechanic' ? CTX_FIX : CTX_BUY; // 15²
+  }
   return null;
 }
 $('phoneBtn').onclick = () => {
@@ -630,7 +651,7 @@ $('payFamily').onclick = () => {
 };
 $('startBtn').onclick = () => {
   $('start').style.display = 'none';
-  game.started = true; initAudio();
+  game.started = true;
   newPassenger(); refreshHUD();
   toast('الوردية بدأت! أول راكب مستنيك 🚖');
 };
@@ -832,8 +853,6 @@ function step(dt) {
   camera.lookAt(player.pos.x - Math.sin(camAngle) * 7, 1.3 + lookPitch * 7,
     player.pos.z - Math.cos(camAngle) * 7);
 
-  /* صوت الموتور من شريحة توحة عبر slice.frame في animate — الصوت القديم ساكت */
-  if (engineGain) engineGain.gain.value = 0;
   if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
   hudTimer -= dt;
   if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18;
@@ -842,24 +861,41 @@ function step(dt) {
   if (saveTimer <= 0) { persist(); saveTimer = 10; } // حفظ دوري: totalHours ما يضيعش بقفل مفاجئ
 }
 
+/* المينيماب كل 0.18ث: الخلفية والبحر والشوارع طبقة ثابتة تُرسم مرة واحدة في
+   كانفس خارجي، وكل رسمة بعدها drawImage + النقط المتحركة فقط (نفس البكسلات). */
+let minimapCtx = null, minimapStatic = null;
 function drawMinimap() {
-  const c = $('minimap').getContext('2d'), S = 264, k = S / (CITY + 40);
-  c.fillStyle = '#17303f'; c.fillRect(0, 0, S, S);
-  c.fillStyle = '#1478a8'; c.fillRect(0, 0, S, 16);           // البحر
-  c.strokeStyle = '#546e7a'; c.lineWidth = 5;
-  for (const r of roadCenters) {
-    c.beginPath(); c.moveTo((r + CITY / 2 + 20) * k, 0); c.lineTo((r + CITY / 2 + 20) * k, S); c.stroke();
-    c.beginPath(); c.moveTo(0, (r + CITY / 2 + 20) * k); c.lineTo(S, (r + CITY / 2 + 20) * k); c.stroke();
+  const S = 264, k = S / (CITY + 40);
+  if (!minimapCtx) {
+    minimapCtx = $('minimap').getContext('2d');
+    minimapStatic = document.createElement('canvas');
+    minimapStatic.width = minimapStatic.height = S;
+    const c = minimapStatic.getContext('2d');
+    c.fillStyle = '#17303f'; c.fillRect(0, 0, S, S);
+    c.fillStyle = '#1478a8'; c.fillRect(0, 0, S, 16);           // البحر
+    c.strokeStyle = '#546e7a'; c.lineWidth = 5;
+    for (const r of roadCenters) {
+      c.beginPath(); c.moveTo((r + CITY / 2 + 20) * k, 0); c.lineTo((r + CITY / 2 + 20) * k, S); c.stroke();
+      c.beginPath(); c.moveTo(0, (r + CITY / 2 + 20) * k); c.lineTo(S, (r + CITY / 2 + 20) * k); c.stroke();
+    }
   }
-  const dot = (v, color, r) => {
+  const c = minimapCtx;
+  c.drawImage(minimapStatic, 0, 0);
+  const dot = (x, z, color, r) => {
     c.fillStyle = color; c.beginPath();
-    c.arc((v.x + CITY / 2 + 20) * k, (v.z + CITY / 2 + 20) * k, r, 0, 7); c.fill();
+    c.arc((x + CITY / 2 + 20) * k, (z + CITY / 2 + 20) * k, r, 0, 7); c.fill();
   };
-  dot(new THREE.Vector3(GAS.x + 16, 0, GAS.z + 16), '#ef5350', 6);
-  if (game.passenger) dot(game.phase === 'pickup' ? game.passenger.at : game.passenger.to, '#ffd54f', 8);
-  dot(player.pos, '#fff', 7); dot(player.pos, '#f9a825', 5);
+  dot(GAS.x + 16, GAS.z + 16, '#ef5350', 6);
+  if (game.passenger) {
+    const t = game.phase === 'pickup' ? game.passenger.at : game.passenger.to;
+    dot(t.x, t.z, '#ffd54f', 8);
+  }
+  dot(player.pos.x, player.pos.z, '#fff', 7); dot(player.pos.x, player.pos.z, '#f9a825', 5);
 }
 
+const sliceNavTarget = { label: '', x: 0, z: 0 };
+const sliceFrame = { dt: 0, mode: 'drive', paused: true, interact: null,
+  navTarget: null, player: { x: 0, z: 0, heading: 0 }, speedMs: 0 };
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .05);
@@ -872,12 +908,21 @@ function animate() {
     sun.position.set(160, 240, 120);
   }
   const navT = game.passenger ? (game.phase === 'pickup' ? game.passenger.at : game.passenger.to) : null;
-  slice?.frame({ dt, mode: 'drive', paused: !game.started || !!slice.phoneOpen,
-    interact: game.started ? interactContext() : null,
-    navTarget: navT ? { label: game.phase === 'pickup' ? game.passenger.name : game.passenger.dest,
-      x: navT.x, z: navT.z } : null,
-    player: { x: player.pos.x, z: player.pos.z, heading: player.heading },
-    speedMs: player.speed });
+  // كائن فريم واحد يُعاد استعماله (mount يقرأ الحقول متزامنًا ولا يحتفظ بالمرجع):
+  // كان 3 كائنات جديدة كل فريم (frame + navTarget + player).
+  sliceFrame.dt = dt;
+  sliceFrame.paused = !game.started; // لا phoneOpen: بوز الشريحة يقفل أزرار الموبايل نفسه ويجمّد عرضه وبطاريته
+  sliceFrame.interact = game.started ? interactContext() : null;
+  if (navT) {
+    sliceNavTarget.label = game.phase === 'pickup' ? game.passenger.name : game.passenger.dest;
+    sliceNavTarget.x = navT.x; sliceNavTarget.z = navT.z;
+    sliceFrame.navTarget = sliceNavTarget;
+  } else sliceFrame.navTarget = null;
+  sliceFrame.player.x = player.pos.x;
+  sliceFrame.player.z = player.pos.z;
+  sliceFrame.player.heading = player.heading;
+  sliceFrame.speedMs = player.speed;
+  slice?.frame(sliceFrame);
   renderer.render(scene, camera);
 }
 newPassenger(); refreshHUD(); drawMinimap(); animate();

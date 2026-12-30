@@ -1,97 +1,294 @@
-// مسكات البطل: وضعيات أصابع + IK ذراع (عظمتان) — حساب خالص بلا رسم،
-// عشان مختار يوصله على أي هيكل شخصية من غير ما الشريحة تلمس index.html.
-// كل الأطوال بالمتر وبمقاس إنسان بالغ واقعي.
+// مسكات البطل: وضعيات أصابع + IK ذراع — حساب خالص بلا رسم، عشان مختار
+// يوصله على أي هيكل شخصية من غير ما الشريحة تلمس index.html.
+// كل الأطوال بالمتر وبمقاس إنسان بالغ واقعي (~1.75م):
+// عضد 0.30 + ساعد 0.28 (كوع→رسغ) + يد 0.19 (رسغ→طرف إصبع) = 0.77م
+// من الكتف لطرف الإصبع ≈ 44% من الطول، وهي النسبة التشريحية المعتادة.
+// تنبيه عقد: `hand` في حلول IK هي مفصل الرسغ، لا طرف الإصبع؛ طرف
+// الإصبع = الرسغ + ARM.hand في اتجاه المسكة الذي يحدده المضيف.
 export const ARM = Object.freeze({ upper: 0.30, fore: 0.28, hand: 0.19 });
 
-// انحناء كل إصبع 0..1 (0 مفرود، 1 مقبوض كليًا) + انتشار الإبهام.
+// حدود مفاصل تشريحية بالراديان، مصدر واحد لكل الحلول تحت.
+export const JOINT_LIMITS = Object.freeze({
+  elbowFlexionMin: 10 * Math.PI / 180,  // لا فرط امتداد: الكوع لا يستقيم كليًا تحت حمل
+  elbowFlexionMax: 145 * Math.PI / 180, // أقصى ثني كوع واقعي
+  wrist: 0.8,                           // ثني/بسط رسغ محافظ (~46°)
+  thumbOpposition: 1.0,                 // معارضة إبهام CMC (~57°)
+});
+
+// انحناء كل إصبع 0..1 (0 مفرود، 1 مقبوض كليًا) + انتشار + معارضة إبهام
+// (دوران قاعدة الإبهام ليواجه الأصابع؛ بلا معارضة يبدو الإبهام مثنيًا في
+// مستوى الأصابع نفسه وهو ما لا يفعله إبهام حقيقي في أي مسكة).
 export const GRIP_POSES = {
-  none:     { thumb: 0.25, index: 0.30, middle: 0.35, ring: 0.40, pinky: 0.45, spread: 0.20, wrist: 0.00 },
-  phone:    { thumb: 0.55, index: 0.85, middle: 0.90, ring: 0.95, pinky: 0.80, spread: 0.10, wrist: -0.35 },
-  steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.90, pinky: 0.90, spread: 0.05, wrist: 0.10 },
-  gear:     { thumb: 0.45, index: 0.75, middle: 0.80, ring: 0.85, pinky: 0.85, spread: 0.08, wrist: -0.15 },
-  bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05 },
-  tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45 },
+  none:     { thumb: 0.25, index: 0.30, middle: 0.35, ring: 0.40, pinky: 0.45, spread: 0.20, wrist: 0.00, opposition: 0.15 },
+  phone:    { thumb: 0.55, index: 0.85, middle: 0.90, ring: 0.95, pinky: 0.80, spread: 0.10, wrist: -0.35, opposition: 0.85 },
+  steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.90, pinky: 0.90, spread: 0.05, wrist: 0.10, opposition: 0.55 },
+  gear:     { thumb: 0.45, index: 0.75, middle: 0.80, ring: 0.85, pinky: 0.85, spread: 0.08, wrist: -0.15, opposition: 0.60 },
+  bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05, opposition: 0.70 },
+  tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
 };
 
 for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
 const clamp01 = (v) => v === Infinity ? 1 : v === -Infinity ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); // blendGrip(Infinity) نهاية لا بداية
+const smooth = (t) => t * t * (3 - 2 * t); // smoothstep: بداية ونهاية بلا سرعة مفاجئة
+const poseOf = (name) => Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none;
+const POSE_KEYS = Object.keys(GRIP_POSES.none);
+const clampPoseValue = (key, v) => key === 'wrist'
+  ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, v)) : clamp01(v);
 
 // انتقال ناعم بين مسكتين: t خارج 0..1 يُقصّ، ومسكة مجهولة ترجع none.
+// التخفيف smoothstep لا خطي: الخطي كان يبدأ وينتهي بسرعة ثابتة ثم يقف
+// فجأة (قفزة سرعة أصابع عند الطرفين)، والناعم سرعته صفر عند الطرفين.
 export function blendGrip(from, to, t) {
-  const a = Object.hasOwn(GRIP_POSES, from) ? GRIP_POSES[from] : GRIP_POSES.none; // toString لا يرث وضعية
-  const b = Object.hasOwn(GRIP_POSES, to) ? GRIP_POSES[to] : GRIP_POSES.none;
-  const k = clamp01(t);
+  const a = poseOf(from); // toString لا يرث وضعية
+  const b = poseOf(to);
+  const k = smooth(clamp01(t));
   const out = {};
-  for (const key of Object.keys(a)) out[key] = a[key] + (b[key] - a[key]) * k;
+  for (const key of POSE_KEYS) out[key] = a[key] + (b[key] - a[key]) * k;
   return out;
 }
 
+// أطوال ذراع آمنة ومدى وصول تشريحي: ثني كوع بين 10° و145°، فلا هدف
+// قريب من الصدر يثني الساعد مستحيلًا ولا هدف بعيد يفرط امتداد الكوع.
+const armLens = (arm) => ({
+  L1: Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper)), // نسب واقعية: 2/0.01 كانت تطرد اليد مترين
+  L2: Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore)),
+});
+const reachFor = (L1, L2, flexion) => Math.sqrt(Math.max(0,
+  L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(flexion))); // مسافة كتف→رسغ عند ثني معين
+const reachLimits = (L1, L2) => ({
+  min: Math.max(Math.abs(L1 - L2) + 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMax)),
+  max: Math.min(L1 + L2 - 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMin)),
+});
+const sane = (v, d = 0) => Number.isFinite(v) && Math.abs(v) <= 1e6 ? v : d; // 1e308 كان بيطلع NaN رغم وعد بلا NaN
+
 // IK عظمتين في مستوى: shoulder وtarget {x,y}، وpole يحدد جهة الكوع (+1/-1).
 // هدف أبعد من مدى الذراع يُقصّ على أقصى امتداد بدل NaN، وهدف عند الكتف
-// نفسه يرجع كوعًا مثنيًا آمنًا. يرجع موضع الكوع واليد وزاويتي المفصلين.
+// نفسه يرجع كوعًا مثنيًا آمنًا. يرجع موضع الكوع والرسغ وزاويتي المفصلين
+// وثني الكوع وخطأ الوصول صراحة (reached وحده لا يكفي المضيف للقياس).
 export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
-  const L1 = Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper)); // نسب ذراع واقعية: 2/0.01 كانت تطرد اليد مترين
-  const L2 = Math.min(0.6, Math.max(0.1, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
-  const sane = (v, d = 0) => Number.isFinite(v) && Math.abs(v) <= 1e6 ? v : d; // 1e308 كان بيطلع NaN رغم وعد بلا NaN
+  const { L1, L2 } = armLens(arm);
   const sx = sane(shoulder?.x), sy = sane(shoulder?.y);
   let dx = sane(target?.x, sx) - sx;
   let dy = sane(target?.y, sy) - sy;
   let dist = Math.hypot(dx, dy); const origDist = dist;
-  // حدود تشريحية لا هندسية: ثني كوع أقصى 145° وزاوية داخلية قصوى 170°
-  // (لا فرط امتداد)، فهدف موبايل قريب من الصدر ما يتنيش الساعد مستحيلًا.
-  const dFor = (deg) => Math.sqrt(Math.max(0, L1*L1 + L2*L2 - 2*L1*L2*Math.cos(deg*Math.PI/180)));
-  const maxReach = Math.min(L1 + L2 - 1e-6, dFor(170));
-  const minReach = Math.max(Math.abs(L1 - L2) + 1e-6, dFor(35)); // 180-145
-  if (dist < 1e-9) { dx = 0; dy = -minReach; dist = minReach; } // هدف عند الكتف: يد تحت الكتف والكوع يتبع pole، لا عبور جسم
+  const { min: minReach, max: maxReach } = reachLimits(L1, L2);
+  if (dist < 1e-9) { dx = 0; dy = -minReach; dist = minReach; } // هدف عند الكتف: رسغ تحت الكتف والكوع يتبع pole، لا عبور جسم
   const clamped = Math.min(maxReach, Math.max(minReach, dist));
   const ux = dx / dist, uy = dy / dist;
   const hand = { x: sx + ux * clamped, y: sy + uy * clamped };
-  // قانون جيب التمام: مسافة الكوع على محور الكتف→اليد وارتفاعه عنه.
+  // قانون جيب التمام: مسافة الكوع على محور الكتف→الرسغ وارتفاعه عنه.
   const a = (L1 * L1 - L2 * L2 + clamped * clamped) / (2 * clamped);
   const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
   const side = pole < 0 ? -1 : 1;
   const elbow = { x: sx + ux * a - uy * h * side, y: sy + uy * a + ux * h * side };
+  const shoulderAngle = Math.atan2(elbow.y - sy, elbow.x - sx); // مطلقة لاتجاه العضد
+  const elbowAngle = Math.atan2(hand.y - elbow.y, hand.x - elbow.x); // مطلقة لاتجاه الساعد
+  const elbowRelative = Math.atan2(Math.sin(elbowAngle - shoulderAngle), Math.cos(elbowAngle - shoulderAngle)); // نسبية للمفصل: دي اللي تتطبق دورانًا محليًا
   return {
-    elbow, hand,
-    shoulderAngle: Math.atan2(elbow.y - sy, elbow.x - sx), // مطلقة لاتجاه العضد
-    elbowAngle: Math.atan2(hand.y - elbow.y, hand.x - elbow.x), // مطلقة لاتجاه الساعد
-    elbowRelative: Math.atan2(Math.sin(Math.atan2(hand.y - elbow.y, hand.x - elbow.x) - Math.atan2(elbow.y - sy, elbow.x - sx)),
-                              Math.cos(Math.atan2(hand.y - elbow.y, hand.x - elbow.x) - Math.atan2(elbow.y - sy, elbow.x - sx))), // نسبية للمفصل: دي اللي تتطبق دورانًا محليًا
-    reached: origDist <= maxReach && origDist >= minReach, // هدف عند الكتف: اليد بعيدة عنه فعلًا فلا كذب
+    elbow, hand, wrist: hand,
+    shoulderAngle, elbowAngle, elbowRelative,
+    elbowFlexion: Math.abs(elbowRelative), // 0 مستقيم، حتى 145° بالقصّ فوق
+    reached: origDist <= maxReach && origDist >= minReach, // هدف عند الكتف: الرسغ بعيد عنه فعلًا فلا كذب
+    reachError: Math.hypot(hand.x - (sx + dx), hand.y - (sy + dy)),
     clampedDist: clamped,
   };
 }
 
-// --- جولة 16: محرك انتقال مسكة بالزمن + يدين على الدركسيون + زوايا مفاصل ---
+// --- IK ثلاثي الأبعاد: جسم واحد بمفاصل متقاربة ---
+// الثنائي وحده لا يكفي الدركسيون: نقطة الطارة في مستوى الطارة، والكتف
+// خلفها ~0.44م؛ إسقاط الكتف في مستوى الطارة يجعل الهدف أقرب من أدنى
+// مدى فتُطرد اليد عن الطارة سنتيمترات. هنا الكتف والهدف والكوع في فضاء
+// واحد، وpoleDir اتجاه يميل له الكوع (أسفل/للخارج/للخلف عادة).
+const v3 = (p, d = { x: 0, y: 0, z: 0 }) => ({
+  x: sane(p?.x, d.x), y: sane(p?.y, d.y), z: sane(p?.z, d.z),
+});
+const sub3 = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const add3 = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+const scale3 = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const len3 = (a) => Math.hypot(a.x, a.y, a.z);
+const norm3 = (a, fallback) => { const l = len3(a); return l > 1e-9 ? scale3(a, 1 / l) : fallback; };
+// مركبة اتجاه عمودية على محور، مُطبعة؛ null لو موازٍ للمحور.
+const perp3 = (dir, axis) => {
+  const p = sub3(dir, scale3(axis, dot3(dir, axis)));
+  return len3(p) > 1e-6 ? norm3(p) : null;
+};
+const anyPerp3 = (axis) => perp3(Math.abs(axis.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 }, axis);
+
+export function solveArmIK3D(shoulder, target, poleDir = { x: 0, y: -1, z: 0 }, arm = ARM, opts = {}) {
+  const { L1, L2 } = armLens(arm);
+  const s = v3(shoulder), t = v3(target, s);
+  const delta = sub3(t, s);
+  const origDist = len3(delta);
+  const { min: minReach, max: maxReach } = reachLimits(L1, L2);
+  const axis = origDist > 1e-9 ? scale3(delta, 1 / origDist) : { x: 0, y: -1, z: 0 }; // هدف عند الكتف: رسغ أسفله
+  const clamped = Math.min(maxReach, Math.max(minReach, origDist));
+  const hand = add3(s, scale3(axis, clamped));
+  const a = (L1 * L1 - L2 * L2 + clamped * clamped) / (2 * clamped);
+  const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  // جهة الكوع: من pole، ممزوجة باتجاه الكوع السابق إن وُجد حتى لا ينقلب
+  // الكوع فجأة حين يمر محور الذراع قرب اتجاه pole (نقطة انقلاب كلاسيكية).
+  const polePerp = perp3(v3(poleDir, { x: 0, y: -1, z: 0 }), axis);
+  const prevPerp = opts?.prevElbowDir ? perp3(v3(opts.prevElbowDir), axis) : null;
+  let elbowDir;
+  if (polePerp && prevPerp) elbowDir = norm3(add3(polePerp, scale3(prevPerp, 0.65)), prevPerp);
+  else elbowDir = polePerp ?? prevPerp ?? anyPerp3(axis);
+  const elbow = add3(add3(s, scale3(axis, a)), scale3(elbowDir, h));
+  const interior = Math.acos(Math.min(1, Math.max(-1,
+    (L1 * L1 + L2 * L2 - clamped * clamped) / (2 * L1 * L2))));
+  return {
+    elbow, hand, wrist: hand, elbowDir, axis,
+    upperDir: norm3(sub3(elbow, s), axis),
+    foreDir: norm3(sub3(hand, elbow), axis),
+    elbowFlexion: Math.PI - interior,
+    reached: origDist <= maxReach && origDist >= minReach,
+    reachError: len3(sub3(hand, t)),
+    clampedDist: clamped,
+  };
+}
+
+// حلّال ذراع ذو ذاكرة: الرسغ يتحرك بسرعة يد واقعية قصوى نحو الهدف بدل
+// القفز إليه، والكوع يُشتق كل مرة بأطوال عظم دقيقة (مفاصل لا تنفصل
+// أثناء الانتقال) وجهة كوع مستمرة (لا انقلاب). ده اللي يمنع قفزة
+// اليد ~8سم حين يعبر الهدف بجوار الكتف في الحل عديم الذاكرة.
+// خطأ التتبع يُعلن في targetError بدل إخفائه.
+export function createArmSolver(opts = {}) {
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const arm = o.arm ?? ARM;
+  const maxWristSpeed = Number.isFinite(o.maxWristSpeed)
+    ? Math.min(4, Math.max(0.1, o.maxWristSpeed)) : 1.4; // م/ث: سرعة يد ممسكة بشيء، لا سوط
+  const maxAxisSpeed = Number.isFinite(o.maxAxisSpeed)
+    ? Math.min(12, Math.max(0.2, o.maxAxisSpeed)) : 2.2; // راديان/ث لدوران محور الكتف→الرسغ (سرعة مفصل كتف واقعية)
+  const maxElbowDirSpeed = Number.isFinite(o.maxElbowDirSpeed)
+    ? Math.min(16, Math.max(0.2, o.maxElbowDirSpeed)) : 3.5; // راديان/ث لجهة الكوع: لا جلدة عند تفرد pole
+  let wrist = null, elbowDir = null;
+  return {
+    update(shoulder, target, dt, poleDir = o.pole ?? { x: 0, y: -1, z: 0 }) {
+      const s = v3(shoulder), t = v3(target, s);
+      const { L1, L2 } = armLens(arm);
+      const { min: minReach, max: maxReach } = reachLimits(L1, L2);
+      const delta = sub3(t, s), dist = len3(delta);
+      const axis = dist > 1e-9 ? scale3(delta, 1 / dist)
+        : wrist ? norm3(sub3(wrist, s), { x: 0, y: -1, z: 0 }) : { x: 0, y: -1, z: 0 };
+      const desired = add3(s, scale3(axis, Math.min(maxReach, Math.max(minReach, dist))));
+      const step = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
+      if (!wrist) wrist = desired; // أول إطار: تهيئة لا قفزة من العدم
+      else {
+        const cap = maxWristSpeed * step;
+        const moveLen = len3(sub3(desired, wrist));
+        const axisAngle = Math.acos(Math.min(1, Math.max(-1,
+          dot3(norm3(sub3(wrist, s), axis), norm3(sub3(desired, s), axis)))));
+        if (moveLen <= cap && axisAngle <= maxAxisSpeed * step) wrist = desired; // الالتقاط المباشر لا يتجاوز حد سرعة المحور
+        else {
+          // حركة كروية حول الكتف (اتجاه + نصف قطر) لا ديكارتية: الخط
+          // المستقيم قرب الكتف يمر بالتفرد فينقلب الاتجاه ويقفز الرسغ،
+          // والقوس حول الكتف يبقي الخطوة محدودة والمسافة داخل المدى.
+          const rel = sub3(wrist, s), r0 = Math.max(minReach, Math.min(maxReach, len3(rel)));
+          const dir0 = norm3(rel, axis);
+          const relD = sub3(desired, s), rD = len3(relD), dirD = norm3(relD, dir0);
+          const cosA = Math.min(1, Math.max(-1, dot3(dir0, dirD)));
+          const angle = Math.acos(cosA), arc = angle * r0, radial = Math.abs(rD - r0);
+          const budget = Math.max(1e-9, arc + radial);
+          const turn = Math.min(angle, (cap * arc / budget) / r0, maxAxisSpeed * step);
+          const r1 = r0 + Math.sign(rD - r0) * Math.min(radial, cap * radial / budget);
+          let dir1 = dir0;
+          if (turn > 1e-9) {
+            // محور الدوران: عمودي على الاتجاهين؛ عند التعاكس التام يدور
+            // حول جهة الكوع فلا يختار جهة عشوائية كل إطار
+            let rotAxis = { x: dir0.y * dirD.z - dir0.z * dirD.y,
+              y: dir0.z * dirD.x - dir0.x * dirD.z, z: dir0.x * dirD.y - dir0.y * dirD.x };
+            if (len3(rotAxis) < 1e-6) rotAxis = elbowDir ?? anyPerp3(dir0);
+            rotAxis = norm3(rotAxis, anyPerp3(dir0));
+            const cross = { x: rotAxis.y * dir0.z - rotAxis.z * dir0.y,
+              y: rotAxis.z * dir0.x - rotAxis.x * dir0.z, z: rotAxis.x * dir0.y - rotAxis.y * dir0.x };
+            dir1 = norm3(add3(add3(scale3(dir0, Math.cos(turn)), scale3(cross, Math.sin(turn))),
+              scale3(rotAxis, dot3(rotAxis, dir0) * (1 - Math.cos(turn)))), dir0);
+          }
+          wrist = add3(s, scale3(dir1, Math.min(maxReach, Math.max(minReach, r1))));
+        }
+      }
+      const ik = solveArmIK3D(s, wrist, poleDir, arm, { prevElbowDir: elbowDir });
+      if (elbowDir) {
+        // حد سرعة جهة الكوع داخل مستواها العمودي على المحور: أطوال العظم
+        // تبقى دقيقة، والكوع يدور تدريجيًا بدل الجلدة عند تفرد pole
+        const prevProj = perp3(elbowDir, ik.axis);
+        if (prevProj) {
+          const cosA = Math.min(1, Math.max(-1, dot3(prevProj, ik.elbowDir)));
+          const angle = Math.acos(cosA), capA = maxElbowDirSpeed * step;
+          let dir = ik.elbowDir;
+          if (angle > capA) {
+            const sinA = Math.sin(angle);
+            dir = sinA > 1e-6
+              ? norm3(add3(scale3(prevProj, Math.sin(angle - capA) / sinA),
+                  scale3(ik.elbowDir, Math.sin(capA) / sinA)), prevProj)
+              : prevProj; // تعاكس تام: ابقَ مكانك هذا الإطار بدل اختيار جهة عشوائية
+          }
+          const a = dot3(sub3(ik.elbow, s), ik.axis);
+          const h = len3(sub3(ik.elbow, add3(s, scale3(ik.axis, a))));
+          ik.elbow = add3(add3(s, scale3(ik.axis, a)), scale3(dir, h));
+          ik.elbowDir = dir;
+          ik.upperDir = norm3(sub3(ik.elbow, s), ik.axis);
+          ik.foreDir = norm3(sub3(wrist, ik.elbow), ik.axis);
+        }
+      }
+      elbowDir = ik.elbowDir;
+      return { ...ik, hand: wrist, wrist, targetError: len3(sub3(wrist, t)) };
+    },
+    reset() { wrist = null; elbowDir = null; },
+  };
+}
+
+// --- محرك انتقال مسكة بالزمن ---
 // blendGrip لوحده بيخلي المضيف يحسب t بنفسه وكل مضيف يعملها بشكل مختلف،
 // وقطع الانتقال في النص كان بيقفز. هنا الحالة عندنا: قطع الانتقال يبدأ
-// من الوضعية الظاهرة فعلًا، فلا قفزة أصابع أبدًا.
-const POSE_KEYS = Object.keys(GRIP_POSES.none);
-const poseOf = (name) => Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none;
-const smooth = (t) => t * t * (3 - 2 * t); // smoothstep: بداية ونهاية بلا سرعة مفاجئة
-
+// من الوضعية الظاهرة فعلًا وبسرعتها الظاهرة (Hermite)، فلا قفزة موضع
+// ولا وقفة مفاجئة ثم انطلاق من الصفر في منتصف حركة الأصابع.
 export function createGripAnimator(initial = 'none') {
   let from = { ...poseOf(initial) };
+  let vel0 = Object.fromEntries(POSE_KEYS.map((k) => [k, 0])); // سرعة بداية الانتقال (وضعية/ث)
   let toName = Object.hasOwn(GRIP_POSES, initial) ? initial : 'none';
   let elapsed = 1, duration = 0.28; // مدة انتقال واقعية لليد: ~ربع ثانية
   const current = () => {
-    const k = duration > 0 ? smooth(Math.min(1, elapsed / duration)) : 1;
+    const u = duration > 0 ? Math.min(1, Math.max(0, elapsed / duration)) : 1;
     const b = poseOf(toName), out = {};
-    for (const key of POSE_KEYS) out[key] = from[key] + (b[key] - from[key]) * k;
+    const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2;
+    for (const key of POSE_KEYS)
+      out[key] = clampPoseValue(key, h00 * from[key] + h10 * duration * vel0[key] + h01 * b[key]);
     return out;
   };
+  const velocity = () => { // مشتقة الوضعية الظاهرة الآن، لكل مفتاح
+    if (!(duration > 0) || elapsed >= duration) return Object.fromEntries(POSE_KEYS.map((k) => [k, 0]));
+    const u = Math.min(1, Math.max(0, elapsed / duration));
+    const b = poseOf(toName), now = current(), out = {};
+    for (const key of POSE_KEYS) {
+      const d = ((6 * u ** 2 - 6 * u) * from[key] + (3 * u ** 2 - 4 * u + 1) * duration * vel0[key]
+        + (-6 * u ** 2 + 6 * u) * b[key]) / duration;
+      // عند حد تشريحي والسرعة تدفع للخارج، الظاهر فعليًا واقف عند الحد
+      const hi = key === 'wrist' ? JOINT_LIMITS.wrist : 1;
+      const lo = key === 'wrist' ? -JOINT_LIMITS.wrist : 0;
+      out[key] = (now[key] >= hi - 1e-9 && d > 0) || (now[key] <= lo + 1e-9 && d < 0) ? 0 : d;
+    }
+    return out;
+  };
+  const begin = (name, d) => {
+    const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
+    vel0 = v;
+    from = f;
+    toName = name;
+    duration = d;
+    elapsed = 0;
+    if (d === 0) { from = { ...poseOf(name) }; vel0 = Object.fromEntries(POSE_KEYS.map((k) => [k, 0])); }
+  };
   return {
-    setGrip(name, dur) { // بلا مدة = مزامنة، ومدة صريحة لنفس المسكة تعيد ضبط الانتقال الجاري تناسبيًا
+    setGrip(name, dur) { // بلا مدة = مزامنة، ومدة صريحة لنفس المسكة تعيد ضبط الانتقال الجاري بلا قفزة
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
       const d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
-      if (name === toName) { if (dur !== undefined && d === 0) { from = { ...poseOf(name) }; duration = 0; elapsed = 0; } // قطع فوري صريح
-        else if (dur !== undefined && elapsed < duration && d !== duration) { const prog = duration > 0 ? elapsed / duration : 1; duration = d; elapsed = prog * d; }
-        return { ok: true, grip: name, already: true }; } // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
-      from = current(); // القطع من الظاهر: لا قفزة
-      toName = name;
-      duration = d; // صفر = فوري
-      elapsed = d === 0 ? 0 : 0;
-      if (d === 0) from = { ...poseOf(name) };
+      if (name === toName) {
+        if (dur !== undefined && d === 0) begin(name, 0); // قطع فوري صريح
+        else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d); // إعادة توقيت بسرعة محفوظة
+        return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
+      }
+      begin(name, d);
       return { ok: true, grip: name };
     },
     update(dt) {
@@ -107,6 +304,7 @@ export function createGripAnimator(initial = 'none') {
 // يدين على طارة الدركسيون: وضع 9 و3 (واقعي) بيلف مع زاوية الطارة،
 // نصف قطر طارة عربية حقيقي ~0.19م. اليد الشمال تفضل شمال طول ما اللفة
 // أقل من نص لفة؛ فوق كده المضيف يقرر يعيد مسك (hand-over-hand) فبنعلّم.
+// النقطتان في مستوى الطارة؛ للذراعين كاملين استخدم createSteeringGrip.
 export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
   const cx = Number.isFinite(center?.x) ? Math.min(1e4, Math.max(-1e4, center.x)) : 0;
   const cy = Number.isFinite(center?.y) ? Math.min(1e4, Math.max(-1e4, center.y)) : 0;
@@ -114,12 +312,156 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
   const a = Number.isFinite(wheelAngle) ? Math.atan2(Math.sin(wheelAngle), Math.cos(wheelAngle)) : 0; // زاوية ضخمة فاسدة لا تكدس اليدين في نقطة
   const left = { x: cx + r * Math.cos(Math.PI + a), y: cy + r * Math.sin(Math.PI + a) };
   const right = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-  return { left, right, radius: r, needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2 }; // لفة كاملة تراكمية تُعلَّم، وزاوية فاسدة لا تدّعي مسكة سليمة
+  const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+  return {
+    left, right, radius: r, angle: a, onRim: true,
+    leftAngle: wrap(Math.PI + a), rightAngle: a, // زاوية نقطة المسك على الطارة
+    leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2), // اتجاه الرسغ مماسًا للطارة
+    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2, // لفة كاملة تراكمية تُعلَّم، وزاوية فاسدة لا تدّعي مسكة سليمة
+  };
+}
+
+// مسكة دركسيون كاملة بذراعين متزامنتين في 3D: اليدان ملتصقتان بنقطتي
+// 9 و3 على الطارة وبتلفا معها، والكوعان أسفل/للخارج بلا انقلاب، ولو
+// الهدف أبعد من مدى مريح يتقدم حزام الكتف (protraction حتى 5سم، حركة
+// لوح كتف حقيقية) قبل أن تنفصل اليد عن الطارة؛ أي انفصال متبقٍ يُقاس
+// في rimError ويُعلَّم needsRegrip بدل إخفائه.
+// إحداثيات: x يمين السائق، y أعلى، z نحو السائق (أمام العربية -z).
+// الافتراضي: مركز طارة على بعد 0.44م من مستوى الكتفين وأسفلهما 9سم،
+// ميل طارة 0.30 راديان (أعلاها أقرب للسائق)، كتفان ±0.205م.
+export function createSteeringGrip(opts = {}) {
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const center = v3(o.center ?? { x: 0, y: 1.36, z: -0.44 });
+  const radius = Number.isFinite(o.radius) ? Math.min(0.30, Math.max(0.10, o.radius)) : 0.19;
+  const tilt = Number.isFinite(o.tilt) ? Math.min(1, Math.max(-1, o.tilt)) : 0.30;
+  const shoulders = {
+    left: v3(o.shoulders?.left ?? { x: -0.205, y: 1.45, z: 0 }),
+    right: v3(o.shoulders?.right ?? { x: 0.205, y: 1.45, z: 0 }),
+  };
+  const maxProtraction = Number.isFinite(o.protraction)
+    ? Math.min(0.08, Math.max(0, o.protraction)) : 0.05;
+  const { L1, L2 } = armLens(o.arm ?? ARM);
+  const comfyReach = reachFor(L1, L2, 18 * Math.PI / 180); // أبعد من كده الكوع شبه مستقيم
+  const solvers = {
+    left: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8 }), // نقطة الطارة عند لف سريع ~1.8م/ث
+    right: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8 }),
+  };
+  const up = { x: 0, y: Math.cos(tilt), z: Math.sin(tilt) };
+  const rimPoint = (theta) => add3(center, add3(
+    scale3({ x: 1, y: 0, z: 0 }, radius * Math.cos(theta)),
+    scale3(up, radius * Math.sin(theta))));
+  const solveSide = (side, theta, dt) => {
+    const rim = rimPoint(theta);
+    const base = shoulders[side];
+    const toRim = sub3(rim, base), d = len3(toRim);
+    const protraction = d > comfyReach ? Math.min(maxProtraction, d - comfyReach) : 0;
+    const shoulder = protraction > 0 ? add3(base, scale3(toRim, protraction / d)) : base;
+    const pole = side === 'left' ? { x: -0.55, y: -1, z: 0.35 } : { x: 0.55, y: -1, z: 0.35 };
+    const ik = solvers[side].update(shoulder, rim, dt, pole);
+    return { ...ik, rimPoint: rim, rimError: len3(sub3(ik.hand, rim)), shoulder, protraction };
+  };
+  return {
+    update(wheelAngle, dt) {
+      const a = Number.isFinite(wheelAngle) ? Math.atan2(Math.sin(wheelAngle), Math.cos(wheelAngle)) : 0;
+      const left = solveSide('left', Math.PI + a, dt);
+      const right = solveSide('right', a, dt);
+      const onRim = left.rimError <= 0.002 && right.rimError <= 0.002;
+      return {
+        left, right, angle: a, radius, onRim,
+        needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(wheelAngle) > Math.PI / 2 || !onRim,
+      };
+    },
+    reset() { solvers.left.reset(); solvers.right.reset(); },
+  };
+}
+
+// --- مسار عصاية الفتيس عبر بوابات H ---
+// أعمدة على بعد 52مم ومشوار أمامي/خلفي ±72مم (مقاسات عصاية يدوية حقيقية).
+// النقلة بين عمودين تمر بممر الحياد ولا تقطع قطريًا عبر جدار البوابة،
+// مع تقويس زوايا 8مم كما تتحرك يد حقيقية، وتخفيف سرعة عند الطرفين.
+export const GEAR_GATES = Object.freeze(Object.fromEntries(Object.entries({
+  '1': { x: -0.052, y: 0, z: -0.072 }, '2': { x: -0.052, y: 0, z: 0.072 },
+  '3': { x: 0, y: 0, z: -0.072 }, '4': { x: 0, y: 0, z: 0.072 },
+  '5': { x: 0.052, y: 0, z: -0.072 }, 'R': { x: 0.052, y: 0, z: 0.072 },
+  'N': { x: 0, y: 0, z: 0 },
+}).map(([k, v]) => [k, Object.freeze(v)])));
+
+export function gearPath(from, to, t, origin = { x: 0, y: 0, z: 0 }) {
+  const okFrom = Object.hasOwn(GEAR_GATES, from), okTo = Object.hasOwn(GEAR_GATES, to);
+  const A = GEAR_GATES[okFrom ? from : 'N'], B = GEAR_GATES[okTo ? to : 'N'];
+  const org = v3(origin);
+  // نقاط الطريق: خروج لحياد العمود، عبور، دخول — أو مباشرة في نفس العمود
+  const pts = A.x === B.x ? [A, B] : [A, { x: A.x, y: 0, z: 0 }, { x: B.x, y: 0, z: 0 }, B];
+  // تقويس الزوايا ببيزيه تربيعي نصف قطره 8مم، ثم معايرة بطول القوس
+  const FILLET = 0.008, segs = [];
+  let cursor = pts[0];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const corner = pts[i], prev = pts[i - 1], next = pts[i + 1];
+    const inDir = norm3(sub3(corner, prev), { x: 0, y: 0, z: 1 });
+    const outDir = norm3(sub3(next, corner), { x: 0, y: 0, z: 1 });
+    const f = Math.min(FILLET, len3(sub3(corner, prev)) / 2, len3(sub3(next, corner)) / 2);
+    const p0 = sub3(corner, scale3(inDir, f)), p1 = add3(corner, scale3(outDir, f));
+    segs.push({ type: 'line', from: cursor, to: p0 });
+    segs.push({ type: 'quad', from: p0, ctrl: corner, to: p1 });
+    cursor = p1;
+  }
+  segs.push({ type: 'line', from: cursor, to: pts[pts.length - 1] });
+  const segLen = (s) => s.type === 'line' ? len3(sub3(s.to, s.from))
+    : (() => { let l = 0, p = s.from; for (let i = 1; i <= 16; i++) { const q = quadAt(s, i / 16); l += len3(sub3(q, p)); p = q; } return l; })();
+  const quadAt = (s, u) => add3(add3(scale3(s.from, (1 - u) ** 2), scale3(s.ctrl, 2 * u * (1 - u))), scale3(s.to, u ** 2));
+  const lengths = segs.map(segLen);
+  const totalLen = lengths.reduce((x, y) => x + y, 0);
+  const k = smooth(clamp01(t));
+  let remain = k * totalLen, knob = B;
+  for (let i = 0; i < segs.length; i++) {
+    if (remain <= lengths[i] || i === segs.length - 1) {
+      const u = lengths[i] > 1e-9 ? Math.min(1, remain / lengths[i]) : 1;
+      knob = segs[i].type === 'line'
+        ? add3(segs[i].from, scale3(sub3(segs[i].to, segs[i].from), u)) : quadAt(segs[i], u);
+      break;
+    }
+    remain -= lengths[i];
+  }
+  const knobAbs = add3(org, knob);
+  const squeeze = Math.sin(Math.PI * clamp01(t)); // قبضة تشد في منتصف النقلة
+  return {
+    ok: okFrom && okTo, from: okFrom ? from : 'N', to: okTo ? to : 'N',
+    knob: knobAbs,
+    hand: add3(knobAbs, { x: 0, y: 0.05, z: 0.02 }), // رسغ فوق المقبض وكف عليه
+    wrist: add3(knobAbs, { x: 0, y: 0.05, z: 0.02 }),
+    pose: blendGrip('gear', 'bag', 0.25 * squeeze),
+    pathLength: totalLen,
+    duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // سرعة يد نقلة ~0.45م/ث
+    phase: clamp01(t) <= 0 ? 'start' : clamp01(t) >= 1 ? 'done' : 'shifting',
+  };
+}
+
+// --- إبهام الموبايل: قوس مسح حول مفصل قاعدة الإبهام ---
+// طرف الإبهام لا يتحرك خطيًا عبر الشاشة؛ يدور حول مفصل CMC عند قاعدة
+// اليد فيقوس، ومعارضته تزيد في منتصف المسح. t من 0 ل1 مسحة واحدة.
+// إحداثيات محلية للهاتف: x عرضًا، y طولًا، الأصل مركز الشاشة.
+export function phoneThumb(t, opts = {}) {
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const width = Number.isFinite(o.width) ? Math.min(0.12, Math.max(0.04, o.width)) : 0.075;
+  const height = Number.isFinite(o.height) ? Math.min(0.24, Math.max(0.08, o.height)) : 0.16;
+  const side = o.side === 'left' ? -1 : 1; // يد يمنى: قاعدة الإبهام يمين أسفل الشاشة
+  const cmc = { x: side * width * 0.62, y: -height * 0.62 };
+  const start = { x: -side * width * 0.30, y: -height * 0.18 }; // أبعد نقطة يصلها الإبهام عبر الشاشة
+  const end = { x: side * width * 0.34, y: height * 0.10 };
+  const ang = (p) => Math.atan2(p.y - cmc.y, p.x - cmc.x);
+  const rad = (p) => Math.hypot(p.x - cmc.x, p.y - cmc.y);
+  const k = smooth(clamp01(t));
+  const a = ang(start) + (ang(end) - ang(start)) * k;
+  const r = rad(start) + (rad(end) - rad(start)) * k;
+  const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
+  const opposition = 0.55 + 0.35 * Math.sin(Math.PI * clamp01(t)); // ذروة معارضة منتصف المسحة
+  const pose = { ...GRIP_POSES.phone, thumb: 0.40 + 0.25 * k, opposition };
+  return { tip, cmc, opposition, pose, angles: fingerAngles(pose) };
 }
 
 // انحناء 0..1 لزوايا مفاصل حقيقية بالراديان بحدود تشريحية: MCP لحد 85°،
-// PIP لحد 100°، DIP لحد 70°، والإبهام أقل. المضيف يطبقها على عظام الأصابع
-// مباشرة بدل ما يخترع تحويله.
+// PIP لحد 100°، DIP لحد 70°، والإبهام أقل مع معارضة CMC. المضيف يطبقها
+// على عظام الأصابع مباشرة بدل ما يخترع تحويله.
 const FINGER_LIMITS = { thumb: [0.9, 1.1, 0.0], index: [1.48, 1.75, 1.22], middle: [1.48, 1.75, 1.22], ring: [1.48, 1.75, 1.22], pinky: [1.48, 1.75, 1.22] };
 export function fingerAngles(pose) {
   const out = {};
@@ -127,7 +469,9 @@ export function fingerAngles(pose) {
     const curl = pose && Object.hasOwn(pose, finger) ? clamp01(pose[finger]) : GRIP_POSES.none[finger]; // ناقص ياخد none، وفاسد صريح يتصفر
     out[finger] = { mcp: curl * limits[0], pip: curl * limits[1], dip: curl * limits[2] };
   }
-  out.spread = (pose && Object.hasOwn(pose,'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; // انتشار بين الأصابع لحد ~20°
-  out.wrist = Number.isFinite(pose?.wrist) ? Math.min(0.8, Math.max(-0.8, pose.wrist)) : 0;
+  const opposition = pose && Object.hasOwn(pose, 'opposition') ? clamp01(pose.opposition) : GRIP_POSES.none.opposition;
+  out.thumb.opposition = opposition * JOINT_LIMITS.thumbOpposition;
+  out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; // انتشار بين الأصابع لحد ~20°
+  out.wrist = Number.isFinite(pose?.wrist) ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, pose.wrist)) : 0;
   return out;
 }
