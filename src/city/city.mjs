@@ -99,6 +99,9 @@ export function planCity(seed = 20261230) {
     { id: 'corniche-pier', name: 'جسر الكورنيش', x: -60, z: -196, length: 64, over: 'sea' },
   ];
   for (const sx of [-11.5, 11.5]) colliders.push({ minX: sx - .8, maxX: sx + .8, minZ: -91, maxZ: -89, kind: 'bridge-column' });
+  // بلاطة الكورنيش نفسها (تمارا): العربية ما تغوصش فيها ولا توصل لحافة البحر؛
+  // الرد جنوبًا عند z=-186.65 بنصف قطر العربية، وقصّ -190 في index شبكة أمان.
+  colliders.push({ minX: -260, maxX: 260, minZ: -205, maxZ: -188, kind: 'corniche' });
   // نخل وعواميد على أرصفة الشوارع (حتمي، خارج الأسفلت: إزاحة 9.2م من مركز الطريق)
   for (const c of roadCenters) for (let t = -CITY_SIZE / 2 + 18; t < CITY_SIZE / 2; t += 36) {
     if (rnd() < .75) palms.push({ x: c + ROAD_W / 2 + 1.2, z: t + rnd() * 6 }) // رصيف: قبل واجهات المباني (≥9م);
@@ -226,16 +229,32 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const std = o => new THREE.MeshStandardMaterial(o);
   const add = (mesh, tris) => { group.add(mesh); drawCalls++; triangles += tris; return mesh; };
 
-  // أرض + بحر + كورنيش
-  const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 240, CITY_SIZE + 240),
+  // أرض + بحر + كورنيش (إصلاح تمارا: الأرض كانت بتمتد لـz=-300 فوق البحر
+  // y=-0.4 فبتحجبه بشريط رملي ~96م؛ دلوقتي الأرض بتنتهي عند حافة الكورنيش
+  // z=-204 والبلاطة 18م ملاصقة الطريق الشمالي (-187) والبحر (-205) بلا فجوات)
+  const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 240, CITY_SIZE + 144),
     std({ color: 0xb8a888, roughness: 1 })), 2);
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true;
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.05, 48); ground.receiveShadow = true;
   const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(1400, 420),
-    std({ color: 0x1478a8, roughness: .25, metalness: .1, transparent: true, opacity: .94 })), 2);
+    std({ color: 0x1478a8, roughness: .25, metalness: .1 })), 2); // معتم: لا مزج شفافية على أكبر سطح
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.4, -CITY_SIZE / 2 - 235);
-  const corniche = add(new THREE.Mesh(new THREE.BoxGeometry(CITY_SIZE + 160, .5, 16),
+  const corniche = add(new THREE.Mesh(new THREE.BoxGeometry(CITY_SIZE + 160, .5, 18),
     std({ color: 0xcbbfa5, roughness: 1 })), 12);
   corniche.position.set(0, .25, -CITY_SIZE / 2 - 16); corniche.receiveShadow = true;
+  // جدار بحري + درابزين + رغوة شاطئ: حتمي بلا rnd، فتحة عند مدخل جسر الكورنيش x=-60
+  const seawall = add(new THREE.Mesh(new THREE.BoxGeometry(CITY_SIZE + 160, 1.2, .6),
+    std({ color: 0x9a8f7a, roughness: .95 })), 12);
+  seawall.position.set(0, -0.1, -204.7);
+  const railMatC = std({ color: 0x546e7a, roughness: .45, metalness: .55 });
+  const postMats = [];
+  for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4) postMats.push(M(x, .85, -203.4, .09, .7, .09));
+  inst(new THREE.BoxGeometry(1, 1, 1), railMatC, postMats); // دايمًا ظاهر: هو مبرر المصادم بصريًا
+  const railSegs = [[-162, 196], [102, 316]]; // [مركز, طول] على جانبي فتحة الجسر (-64..-56)
+  inst(new THREE.BoxGeometry(1, 1, 1), railMatC,
+    railSegs.flatMap(([cx, len]) => [M(cx, 1.18, -203.4, len, .08, .08), M(cx, .88, -203.4, len, .06, .06)]));
+  const foam = add(new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 160, 1.4),
+    new THREE.MeshBasicMaterial({ color: 0xeaf6fb, transparent: true, opacity: .55 })), 2);
+  foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.3, -205.8);
 
   // طرق (instanced) + داشات (instanced) بدل Mesh لكل شارع وداش
   const asphaltTex = canvasTex(THREE, 256, 256, (g, w, h) => {
@@ -347,6 +366,20 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
   inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat, plan.lamps.map(p => M(p.x, 3.25, p.z)));
   inst(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat, plan.lamps.map(p => M(p.x, 6.6, p.z)));
+  // عواميد كورنيش مقصودة كل 32م على حافة البلاطة الجنوبية + مقاعد تواجه البحر
+  // بين النخل (نخل الكورنيش كل 24م عند z=-198)، بنفس خامة التوهج الليلي
+  const cornicheLampX = [];
+  for (let x = -176; x <= 176; x += 32) cornicheLampX.push(x);
+  inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat,
+    cornicheLampX.map(x => M(x, 3.25 + .5, -190.5)));
+  inst(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat,
+    cornicheLampX.map(x => M(x, 7.1, -190.5)));
+  const cornicheBenchMats = [];
+  for (let x = -168; x <= 168; x += 24) if (Math.abs(x + 60) > 8) {
+    cornicheBenchMats.push(M(x, .95, -201.5, 2.2, .14, .6));      // قاعدة على البلاطة y=.5
+    cornicheBenchMats.push(M(x, 1.35, -200.95, 2.2, .7, .12));    // ظهر جنوبي: القاعد يواجه البحر شمالًا
+  }
+  inst(boxGeo, std({ color: 0x6d4c41, roughness: .9 }), cornicheBenchMats, { parent: detail });
 
   // بنزينة على قطعتها المحجوزة: كانوبي/أعمدة/طلمبات/كشك/يافطة/برج سعر
   const gas = plan.gas;
