@@ -87,9 +87,9 @@ export const TOUHA_HUD_CSS = `
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onBeforeRespond = null, onAction = null,
                                  onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null, onCancelJob = null, settings = null, onSettings = null, phoneKey = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy؛ phoneKey اختياري (مثل 'KeyP') افتراضيًا لا مفتاح
-  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, setPaused: () => false, settings: null, destroy() {} }); // شكل آمن كامل
+  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, setPaused: () => false, guardPromoted: () => false, refreshHost: () => false, settings: null, destroy() {} }); // شكل آمن كامل فعلًا
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
-  if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
+  if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
 
   if (!doc.getElementById?.('touha-phone-style')) {
     const style = doc.createElement('style');
@@ -347,7 +347,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id;
       if (!confirmCancel || confirmCancel.key !== jobKey || Date.now() - confirmCancel.at > 4000) stripCancel.textContent = 'إلغاء الطلب'; } // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
     const navT = navText();
-    navPill.hidden = !navT || phone.open || !!phone.offer || !!phone.activeJob || batteryDead(phone); // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
+    navPill.hidden = hudPaused || !navT || phone.open || !!phone.offer || !!phone.activeJob || batteryDead(phone); // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     if (navT && !navPill.hidden && navT !== lastNavText) { lastNavText = navT; navPill.textContent = navT; }
     if (phone.offer) { const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — ${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.max(0, Math.ceil(Number.isFinite(phone.offer.expiresIn) ? phone.offer.expiresIn : 0))} ثانية${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''} (Y قبول / N رفض)`;
       if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; }

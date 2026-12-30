@@ -1652,3 +1652,92 @@ console.log(`touha ui tests round40: ${n}/${n} passed`);
   fb40c.destroy();
 }
 console.log(`touha ui tests round40 final: ${n}/${n} passed`);
+
+// جولة 41 — لمس متبنّى: callbacks الشريحة تُسلسل لا تُبتلع
+{
+  const hostCbs = { onInput: [], onAction: [], onLook: [] };
+  const hostTouch41 = { ok: true, mode: 'drive', enabled: true,
+    input: () => ({ gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false }),
+    heroInput: () => ({ x: 0, z: 0, run: false }),
+    setEnabled(v) { this.enabled = !!v; return this.enabled; },
+    setMode(m) { this.mode = m; return m; }, setInteract: () => true,
+    setSettings: () => ({}), settings: {},
+    addCallbacks(cbs) { const added = [];
+      for (const k of ['onInput','onAction','onLook']) if (typeof cbs[k] === 'function') { hostCbs[k].push(cbs[k]); added.push([k, cbs[k]]); }
+      return () => { for (const [k, f] of added) hostCbs[k] = hostCbs[k].filter(x => x !== f); return true; }; },
+    destroy() { this.destroyed = true; } };
+  const sliceActs41 = [];
+  const doc41u = fakeDoc(); doc41u.body.appendChild = k => { doc41u.body.children.push(k); return k; };
+  doc41u.getElementById = id => doc41u.body.children.find(e => e.id === id) ?? null;
+  const slice41 = mountTouhaSlice({ doc: doc41u, storage: false, touch: hostTouch41,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 },
+    onAction: (a, src) => sliceActs41.push(`${a}:${src}`) });
+  ok(slice41.ok && hostCbs.onAction.length === 1, 'r41 adopted touch subscribes slice callbacks');
+  for (const f of [...hostCbs.onAction]) f('horn');
+  ok(sliceActs41.join() === 'horn:touch', 'r41 adopted touch horn reaches slice with touch source');
+  slice41.destroy();
+  ok(hostCbs.onAction.length === 0 && !hostTouch41.destroyed, 'r41 destroy unsubscribes slice, host touch stays alive');
+  const oldTouch41 = { ...hostTouch41, addCallbacks: undefined, destroyed: false };
+  const doc41v = fakeDoc(); doc41v.body.appendChild = k => { doc41v.body.children.push(k); return k; };
+  doc41v.getElementById = id => doc41v.body.children.find(e => e.id === id) ?? null;
+  const slice41b = mountTouhaSlice({ doc: doc41v, storage: false, touch: oldTouch41,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 }, onAction: () => {} });
+  ok(slice41b.touchWarning === 'adopted_touch_no_addCallbacks_callbacks_ignored', 'r41 old adopted handle warns instead of silent callback loss');
+  slice41b.destroy();
+}
+console.log(`touha ui tests round41: ${n}/${n} passed`);
+
+// جولة 41ب — قفل عيوب مراجعة منطق: destroy، id معاد رفض، إعدادات بمفتاح، fallback
+{
+  const doc41b = fakeDoc(); doc41b.body.appendChild = k => { doc41b.body.children.push(k); return k; };
+  doc41b.getElementById = id => doc41b.body.children.find(e => e.id === id) ?? null;
+  const removed41 = [];
+  doc41b.removeEventListener = (k, fn) => { removed41.push(k); doc41b.listeners[k] = (doc41b.listeners[k] ?? []).filter(f => f !== fn); };
+  const slice41b2 = mountTouhaSlice({ doc: doc41b, storage: false,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 } });
+  ok(typeof slice41b2.setStamina === 'function', 'r41b success shape has setStamina like fallback');
+  slice41b2.destroy();
+  ok(removed41.includes('pointerdown') && removed41.includes('keydown'), 'r41b destroy removes gesture listeners, no audio resurrection');
+}
+{
+  const events41c = [];
+  const doc41c = fakeDoc(); doc41c.body.appendChild = k => { doc41c.body.children.push(k); return k; };
+  doc41c.getElementById = id => doc41c.body.children.find(e => e.id === id) ?? null;
+  const slice41c = mountTouhaSlice({ doc: doc41c, storage: false,
+    game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.9 }, onOffer: r => events41c.push(r) });
+  for (let i = 0; i < 2; i++) {
+    slice41c.offer({ id: 'jobR', kind: 'taxi', text: 'مشوار', fare: 50, expiresIn: 30 });
+    for (const fn of doc41c.listeners.keydown ?? []) fn({ code: 'KeyN', key: 'n', repeat: false, preventDefault() {} });
+  }
+  ok(events41c.filter(r => r.expired || r.rejected || r.accepted === false).length >= 2, 'r41b reused id second reject reaches host');
+  slice41c.destroy();
+}
+{
+  const store41d = new Map();
+  const storage41d = { getItem: k => store41d.get(k) ?? null, setItem: (k, v) => store41d.set(k, v), removeItem: k => store41d.delete(k) };
+  const mk41d = () => { const d = fakeDoc(); d.body.appendChild = k => { d.body.children.push(k); return k; };
+    d.getElementById = id => d.body.children.find(e => e.id === id) ?? null; return d; };
+  const t1 = mountTouhaSlice({ doc: mk41d(), storage: storage41d, game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.5 } });
+  const t2 = mountTouhaSlice({ doc: mk41d(), storage: storage41d, game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.5 } });
+  t2.setSettings({ buttonScale: 1.3, quality: 'low' });
+  t1.setSettings({ vibration: false });
+  const stored41d = JSON.parse(store41d.get('touha-phone-v1'));
+  ok(stored41d.settings.buttonScale === 1.3 && stored41d.settings.quality === 'low' && stored41d.settings.vibration === false,
+    'r41b one settings key in old tab does not stomp newer tab settings');
+  t1.destroy(); t2.destroy();
+}
+{
+  const host41e = { ok: true, mode: 'drive', enabled: true,
+    input: () => ({ gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false }),
+    heroInput: () => ({ x: 0, z: 0, run: false }),
+    setEnabled(v) { this.enabled = !!v; return this.enabled; },
+    setMode(m) { this.mode = m; return m; }, setInteract: () => true, setSettings: () => ({}), settings: {},
+    addCallbacks: () => () => true, destroy() { this.destroyed = true; } };
+  const fb41e = mountTouhaSlice({ doc: fakeDoc(), touch: host41e }); // بلا game = fallback
+  fb41e.frame({ paused: true, mode: 'foot' });
+  ok(host41e.enabled === false && host41e.mode === 'foot', 'r41b fallback drives adopted touch while alive');
+  fb41e.destroy();
+  ok(host41e.enabled === true && host41e.mode === 'drive' && !host41e.destroyed, 'r41b fallback destroy restores adopted touch');
+  ok(fb41e.setMode('drive').ok === false && host41e.mode === 'drive', 'r41b fallback setMode after destroy does not move host touch');
+}
+console.log(`touha ui tests round41 final: ${n}/${n} passed`);

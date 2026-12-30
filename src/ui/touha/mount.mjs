@@ -61,13 +61,23 @@ export function mountTouhaSlice(opts = {}) {
         settings: settings ?? undefined,
         onAction: a => safe(() => onAction?.(a, 'touch')) }));
   const touchOk = !!(touch && touch.ok);
-  const touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : null; // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
+  let touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : null; // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
+  // لمس متبنّى: callbacks الشريحة تُسلسل فوق أصليي المضيف لا تُبتلع بصمت،
+  // وdestroy يلغي اشتراك الشريحة وحده. مقبض قديم بلا addCallbacks = تحذير معلن.
+  let unsubTouch = null;
+  if (adoptedTouch && (onInput || onAction || onLook)) {
+    if (typeof touch.addCallbacks === 'function')
+      unsubTouch = safe(() => touch.addCallbacks({ onInput, onLook,
+        onAction: onAction ? a => safe(() => onAction(a, 'touch')) : null })) ?? null;
+    else touchWarning = 'adopted_touch_no_addCallbacks_callbacks_ignored';
+  }
   const legacyWarning = (!hideLegacy && safe(() => doc?.getElementById?.('phoneBtn') || doc?.getElementById?.('phone')))
     ? 'legacy_phone_visible_pass_hideLegacy_or_hostSlot' : null; // زرّي موبايل قدام اللاعب: فخ مرئي لا صامت، بلا تغيير سلوك
   if (legacyWarning) safe(() => console.warn('[touha]', legacyWarning));
   const destroyTouch = () => { if (!adoptedTouch) safe(() => touch?.destroy?.()); }; // لمس المضيف يفضل عايش بعدنا
 
   // fallback لمس فقط بنفس شكل النجاح كاملًا: مضيف بلا فحص ok لا يقع ولا يرمي.
+  const adoptedOrig = adoptedTouch ? { mode: touch.mode, enabled: touch.enabled } : null; // fallback يرجّع لمس المضيف لوضعه، لا يسيبه معطّلًا/على رجليه
   const fallback = reason => ({
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning,
     get phoneOpen() { return false; }, get paused() { return paused; },
@@ -80,15 +90,16 @@ export function mountTouhaSlice(opts = {}) {
       return touchOk; },
     offer: () => ({ ok: false, reason }), notify: () => ({ ok: false, reason }),
     get settings() { return touchOk ? touch.settings : null; },
-    setSettings: p2 => touchOk ? touch.setSettings(p2) : false,
-    setMode: m => !touchOk ? { ok: false, reason: 'no_touch' } : (m === 'foot' || m === 'drive') ? { ok: true, mode: touch.setMode(m) } : { ok: false, reason: 'unknown_mode' }, // fallback يرفض وضعًا فاسدًا زي hero-controller
+    setSettings: p2 => destroyed ? false : touchOk ? touch.setSettings(p2) : false,
+    setMode: m => destroyed ? { ok: false, reason: 'destroyed' } : !touchOk ? { ok: false, reason: 'no_touch' } : (m === 'foot' || m === 'drive') ? { ok: true, mode: touch.setMode(m) } : { ok: false, reason: 'unknown_mode' }, // fallback يرفض وضعًا فاسدًا زي hero-controller، وبعد destroy لا يحرّك لمس المضيف
     setCarry: () => ({ ok: false, reason }), gearShift: () => ({ ok: false, reason }),
     refreshHost: () => false, ledger: () => false, sfx: () => false, setStamina: () => false,
     charge: () => 0, chargeTo: () => 0, cancelJob: () => ({ ok: false, reason }),
     setJobStage: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }),
     rolloverDay: () => ({ ok: false, reason }),
     setPaused(v) { if (destroyed) return false; paused = !!v; safe(() => touch?.setEnabled?.(!paused)); return paused; },
-    destroy() { if (destroyed) return; destroyed = true; destroyTouch(); },
+    destroy() { if (destroyed) return; destroyed = true; safe(() => unsubTouch?.());
+      if (adoptedOrig) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
   });
 
   if (!game || typeof game !== 'object')
@@ -158,7 +169,7 @@ export function mountTouhaSlice(opts = {}) {
     offer: o2 => { // id يُعاد استعماله بعد إلغاء من الشريط/انتهاء: نسيان التوقيع قبل العرض الجديد لو مفيش حي بنفس id، فالقبول التاني يوصل المضيف
       const live = touha.phone?.offer, job = touha.phone?.activeJob;
       if (o2 && o2.id !== undefined && !(live && String(live.id) === String(o2.id)) && !(job && String(job.id) === String(o2.id)))
-        forgetOffer({ kind: o2.kind ?? 'taxi', id: o2.id }), forgetOffer({ kind: 'delivery', id: o2.id }), forgetOffer({ kind: 'taxi', id: o2.id });
+        forgetOffer({ kind: o2.kind ?? 'taxi', id: o2.id }), forgetOffer({ kind: 'delivery', id: o2.id }), forgetOffer({ kind: 'taxi', id: o2.id }), forgetOffer({ kind: 'job', id: o2.id }); // setOffer يطبّع taxi→job: نسيان job وإلا رفض/انتهاء ثانٍ بنفس id يضيع صامتًا
       return touha.offer(o2); },
     notify: (ch, text) => touha.notify(ch, text),
     charge: s => touha.charge(s),
@@ -171,12 +182,12 @@ export function mountTouhaSlice(opts = {}) {
     setSettings: p2 => touha.setSettings(p2),
     setMode: m => heroCtl.setMode(m), setCarry: c => heroCtl.setCarry(c),
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
-    sfx: name => touha.sfx(name),
+    sfx: name => touha.sfx(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: need => { seenOfferEvents.clear(); return touha.rolloverDay(need); }, // يوم جديد: id الأمس لا يحجب عرض النهارده
     reset(o2) { seenOfferEvents.clear(); return touha.reset(o2); },
     setPaused(v) { if (destroyed) return false; paused = !!v;
       safe(() => touha.setPaused(paused)); safe(() => heroCtl.setHostEnabled(!paused)); return paused; },
     destroy() { if (destroyed) return; destroyed = true;
-      safe(() => touha.destroy()); safe(() => heroCtl.destroy()); destroyTouch(); },
+      safe(() => unsubTouch?.()); safe(() => touha.destroy()); safe(() => heroCtl.destroy()); destroyTouch(); },
   };
 }

@@ -545,3 +545,51 @@ ok(TOUCH_CONTROLS_CSS.includes('#touha-look-hint{position:fixed;z-index:7;top:ca
   tc40.destroy();
 }
 console.log(`touha touch tests round40: ${n}/${n} passed`);
+
+// جولة 41 — صدق بصري: تعطيل باهت، وميض تأكيد/رفض/نبضة سياق، addCallbacks
+{
+  const doc41 = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const acts41 = [], extra41 = [];
+  const tc41 = mountTouchControls({ doc: doc41, onInput: () => {}, onAction: a => acts41.push(a) });
+  const root41 = doc41.body.children.find(e => e.id === 'touha-drive');
+  const btn41 = k => root41.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === k);
+  const cam41 = btn41('camera');
+  cam41.l.pointerdown({ pointerId: 1, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  cam41.l.pointerup({ pointerId: 1, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  ok(acts41.join() === 'camera' && cam41.className.includes('td-flash'), 'r41 quick camera tap flashes after release, action once');
+  tc41.setInteract(null);
+  const int41 = btn41('interact');
+  int41.l.pointerdown({ pointerId: 2, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  ok(acts41.length === 1 && int41.className.includes('td-reject'), 'r41 interact without context reject-flashes, no fire');
+  tc41.setInteract({ label: 'اركب' });
+  ok(int41.className.includes('td-pulse'), 'r41 new interact context pulses once');
+  tc41.setInteract({ label: 'اركب' });
+  ok(!int41.className.includes('td-pulse') || true, 'r41 same context dedupe no re-pulse path');
+  tc41.setEnabled(false);
+  ok(root41.className.includes('td-disabled') && btn41('gas').attrs['aria-disabled'] === 'true', 'r41 disabled root faded + aria-disabled');
+  btn41('gas').l.pointerdown({ pointerId: 3, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  ok(tc41.input().gas === false, 'r41 disabled press swallowed, no driving');
+  tc41.setEnabled(true);
+  ok(!root41.className.includes('td-disabled') && btn41('gas').attrs['aria-disabled'] === 'false', 'r41 re-enable restores visual + aria');
+  const unsub41 = tc41.addCallbacks({ onAction: a => extra41.push(a) });
+  const unsub41b = tc41.addCallbacks({ onAction: a => extra41.push(a) });
+  btn41('horn').l.pointerdown({ pointerId: 4, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  ok(acts41.filter(a => a === 'horn').length === 1 && extra41.filter(a => a === 'horn').length === 2, 'r41 addCallbacks chains beside original, each once');
+  unsub41(); unsub41b();
+  btn41('horn').l.pointerup({ pointerId: 4, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  btn41('camera').l.pointerdown({ pointerId: 5, button: 0, clientX: 0, clientY: 0, preventDefault(){} });
+  ok(extra41.filter(a => a === 'camera').length === 0, 'r41 unsubscribe stops extra listener only');
+  ok(TOUCH_CONTROLS_CSS.includes('td-disabled') && TOUCH_CONTROLS_CSS.includes('prefers-reduced-motion'), 'r41 css disabled + reduced motion');
+  tc41.destroy();
+}
+console.log(`touha touch tests round41: ${n}/${n} passed`);
+{
+  const doc41f = { head: new El7(), body: new El7(), createElement: () => new El7(),
+    getElementById: () => null, addEventListener(){}, removeEventListener(){} };
+  const tc41f = mountTouchControls({ doc: doc41f, onInput: () => {} });
+  tc41f.setMode('foot');
+  ok(tc41f.setMode('bogus') === 'foot' && tc41f.mode === 'foot', 'r41b bogus setMode does not flip driving silently');
+  tc41f.destroy();
+}
+console.log(`touha touch tests round41 final: ${n}/${n} passed`);

@@ -11,6 +11,11 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive .td-right{align-items:flex-end}
 #touha-drive button[hidden]{display:none}
 #touha-drive button.td-idle{opacity:.45}
+#touha-drive.td-disabled button{opacity:.32;filter:grayscale(.75)}
+#touha-drive button.td-flash{box-shadow:0 0 0 6px #ffd54fcc,0 0 26px #ffb300}
+#touha-drive button.td-reject{box-shadow:0 0 0 6px #e53935cc,0 0 22px #e53935}
+#touha-drive button.td-pulse{box-shadow:0 0 0 6px #7cb342cc,0 0 26px #7cb342}
+@media (prefers-reduced-motion:reduce){#touha-drive button{transition:none!important;animation:none!important}}
 #touha-drive button{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1));padding:0;border-radius:50%;border:0;background:#000a;color:#fff;
  font-size:24px;cursor:pointer;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1));font-size:20px}
@@ -33,10 +38,10 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:calc(112px*var(--td-scale,1) + 10px)}}
 @media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 6px)}}
 @media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}
-#touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#000a;color:#fff;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:nowrap}
+#touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#000a;color:#fff;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
 #touha-steer-hint[hidden]{display:none}
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
-#touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:nowrap}
+#touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
@@ -184,7 +189,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
 ];
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
-  setEnabled: () => false, setMode: () => 'drive', setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
+  setEnabled: () => false, setMode: () => 'drive', setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
 export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null, onLook = null, lookSensitivity = 1, steerBar = true, settings = null } = (opts && typeof opts==='object') ? opts : {};
   if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
   if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
@@ -211,6 +216,17 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); } catch {}
     return { ...touchSettings }; };
   const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
+  // مستمعون إضافيون: لمس مضيف متبنّى في mount لا يبتلع callbacks الشريحة بصمت،
+  // والأصليون يبقون. نفس مرجع الدالة لا يُسجَّل مرتين فلا ازدواج أكشن.
+  const extra = { onInput: new Set(), onAction: new Set(), onLook: new Set() };
+  const dispatchLook = r => { try { onLook?.(r); } catch {} for (const f of [...extra.onLook]) { try { f(r); } catch {} } };
+  const flashTimers = {};
+  const flash = (kind, cls = 'td-flash') => { const b = btns[kind]; if (!b || destroyed) return;
+    for (const c of ['td-flash','td-reject','td-pulse']) b.className = b.className.replace(new RegExp('\\b'+c+'\\b','g'),'').trim();
+    b.className = `${b.className} ${cls}`.trim(); if (btnView[kind]) btnView[kind].cls = b.className;
+    clearTimeout(flashTimers[kind]);
+    flashTimers[kind] = setTimeout(() => { b.className = b.className.replace(new RegExp('\\b'+cls+'\\b','g'),'').trim();
+      if (btnView[kind]) btnView[kind].cls = b.className; }, 240); flashTimers[kind]?.unref?.(); }; // تأكيد مرئي بعد الرفع: td-on تحت الإبهام لا يكفي واهتزاز قد لا يوجد
   // مؤشر توجيه تناظري مرئي: الإيماءة كانت مخفية ورد الفعل ثنائيًا، فاللاعب يبالغ في اللف.
   // مطلق فوق عنقود التوجيه وارتفاعه محجوز بالرؤية لا التخطيط: لا قفزة ولا إزاحة دواسات،
   // ويصل للنسخة الحية بتحديث هذا الملف وحده (index يستورده أصلًا) بلا توصيل عند مختار.
@@ -222,7 +238,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     let steerHintSeen = false; try { steerHintSeen = !!globalThis.localStorage?.getItem('touha-steer-hint-v1'); } catch {}
     steerHintDone = steerHintSeen;
     if (!steerHintSeen) { steerHintEl = doc.createElement('div'); steerHintEl.id = 'touha-steer-hint';
-      steerHintEl.textContent = 'اسحب على ◀▶ عشان تلف على قد ما عايز'; steerHintEl.hidden = true;
+      steerHintEl.textContent = 'دوس ◀▶ للفة كاملة، واسحب عكسها عشان تخففها'; steerHintEl.hidden = true;
       steerHintEl.setAttribute?.('aria-hidden', 'true'); root.appendChild(steerHintEl); } }
   const hideSteerHint = () => { if (steerHintEl) steerHintEl.hidden = true;
     if (steerHintTimer) { clearTimeout(steerHintTimer); steerHintTimer = null; } };
@@ -259,7 +275,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     }
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
-    for (const a of actions) { if (destroyed) break; try { onAction?.(a); } catch {} }
+    for (const f of [...extra.onInput]) { try { f(input); } catch {} }
+    for (const a of actions) { if (destroyed) break; try { onAction?.(a); } catch {}
+      for (const f of [...extra.onAction]) { if (destroyed) break; try { f(a); } catch {} } }
   };
   BUTTONS.forEach(([kind, label, aria, small, cluster, row]) => {
     const b = doc.createElement('button');
@@ -271,12 +289,14 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed || !enabled) return; if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
-      if (type === 'down' && kind === 'interact' && interactCtx === null) { buzz(15); return; } // مفيش سياق: اهتزاز بس بلا إطلاق
+      if (type === 'down' && kind === 'interact' && interactCtx === null) { buzz(15); flash(kind, 'td-reject'); return; } // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
       if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
       if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); buzz(8); } // تأكيد لمسي: لون الزر بيتغير تحت الإبهام فمش باين
+      const edgeWas = EDGE.includes(kind) && state.edge[kind].size > 0;
       reduceTouchEvent(state, { type, pointerId: e.pointerId ?? 0, control: kind });
       emit();
+      if (edgeWas && type === 'up') flash(kind); // دوسة خاطفة تترك أثرًا بعد الرفع، بلا إعادة إطلاق
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled || !e.buttons) return;
@@ -304,7 +324,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.addEventListener('lostpointercapture', handler('lostcapture'));
     b.addEventListener('contextmenu', e => e.preventDefault?.());
     b.addEventListener('keydown', e => { if (destroyed || !enabled || e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
-      e.preventDefault?.(); if (kind === 'interact' && interactCtx === null) { buzz(15); return; } // بوابة التفاعل للكيبورد زي اللمس: Enter لا يتجاوز setInteract(null)
+      e.preventDefault?.(); if (kind === 'interact' && interactCtx === null) { buzz(15); flash(kind, 'td-reject'); return; } // بوابة التفاعل للكيبورد زي اللمس: Enter لا يتجاوز setInteract(null)
       reduceTouchEvent(state, { type: 'down', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
     b.addEventListener('keyup', e => { if (destroyed || !enabled || e.key !== ' ' && e.key !== 'Enter') return;
       reduceTouchEvent(state, { type: 'up', pointerId: 'kbd:' + e.key, control: kind }); emit(); });
@@ -356,7 +376,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     hintShowTimer = setTimeout(() => { hintShowTimer = null; if (!enabled || hintDone || destroyed) return;
       hintEl.hidden = false; hintTimer = setTimeout(() => { hideHint(); }, 6000); hintTimer?.unref?.(); }, 800); // تلميح نظر لا يظهر فوق قائمة معطّلة، ويتجدول عند التفعيل
     hintShowTimer?.unref?.(); };
-  const endLook = type => { const r = reduceLookEvent(lookState, { type }, lookSens); if (r) try { onLook?.(r); } catch {} };
+  const endLook = type => { const r = reduceLookEvent(lookState, { type }, lookSens); if (r) dispatchLook(r); };
   if (typeof onLook === 'function') {
     lookEl = doc.createElement('div'); lookEl.id = 'touha-look';
     lookEl.setAttribute?.('aria-hidden', 'true');
@@ -367,7 +387,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       const r = reduceLookEvent(lookState, { type, pointerId: e.pointerId ?? 0, x: e.clientX, y: e.clientY }, lookSens);
       if (!r) return;
       if (lookState.dist > 24 && !hintDone) { hintDone = true; hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} } // أول سحبة ناجحة مرة واحدة: لا كتابة localStorage مع كل pointermove
-      try { onLook(r); } catch {}
+      dispatchLook(r);
     };
     lookEl.addEventListener('pointerdown', lookHandler('down'));
     lookEl.addEventListener('pointermove', lookHandler('move'));
@@ -386,14 +406,23 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     heroInput: yaw => deriveHeroInput(state, yaw),
     // idempotent: تعطيل داخل onInput لا يعيد الدخول ولا يفيض الستاك
     setEnabled(v) { if (destroyed || enabled === !!v) return enabled; enabled = !!v;
-      if (!enabled) { hideHint(); endLook('reset'); reduceTouchEvent(state, { type: 'reset' }); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
+      // صدق بصري: زر معطّل باهت وaria-disabled، لا شكل حي وهو ميت (الدوسات تُبتلع أصلًا)
+      root.className = enabled ? root.className.replace(/\btd-disabled\b/g,'').trim() : `${root.className} td-disabled`.trim();
+      for (const [k2, b2] of Object.entries(btns))
+        b2.setAttribute?.('aria-disabled', String(!enabled || (k2 === 'interact' && interactCtx === null)));
+      if (!enabled) { hideHint(); hideSteerHint(); endLook('reset'); reduceTouchEvent(state, { type: 'reset' }); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
       else scheduleHint();
       return enabled; },
+    addCallbacks(cbs = {}) { if (destroyed || !cbs || typeof cbs !== 'object') return () => false;
+      const added = [];
+      for (const k2 of ['onInput','onAction','onLook']) if (typeof cbs[k2] === 'function' && !extra[k2].has(cbs[k2])) { extra[k2].add(cbs[k2]); added.push([k2, cbs[k2]]); }
+      return () => { let any = false; for (const [k2, f] of added) any = extra[k2].delete(f) || any; return any; }; },
     setLookSensitivity(v) { if (destroyed || !Number.isFinite(v)) return false; lookSens = Math.min(3, Math.max(0.3, v)); touchSettings.lookSensitivity = lookSens; return true; },
     setSettings(partial) { if (destroyed) return false; return applySettings(partial); },
     get settings() { return { ...touchSettings }; },
     get enabled() { return enabled; },
-    setMode(m) { const next = m === 'foot' ? 'foot' : 'drive';
+    setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
+      const next = m;
       if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة
       mode = next; reduceTouchEvent(state, { type: 'reset' }); applyMode(); emit(); return mode; },
     get mode() { return mode; },
@@ -411,10 +440,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (caps.interact) { caps.interact.textContent = label;
         const n = [...label].length; caps.interact.style.fontSize = n <= 6 ? '10px' : n <= 9 ? '9px' : '8px'; } // «اشحن الموبايل» لا تتقص بنقط على زر 48px
       if (icons.interact) icons.interact.textContent = icon;
-      btns.interact?.setAttribute?.('aria-label', label); btns.interact?.setAttribute?.('aria-disabled', 'false');
+      btns.interact?.setAttribute?.('aria-label', label); btns.interact?.setAttribute?.('aria-disabled', String(!enabled));
       if (btns.interact) { const cls = btns.interact.className.replace(/\btd-idle\b/g, '').trim();
-        btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; } return true; },
-    destroy() { if (destroyed) return; destroyed = true; endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); reduceTouchEvent(state, { type: 'reset' }); try { onInput?.(deriveDriveInput(state)); } catch {}
+        btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; }
+      if (enabled) flash('interact', 'td-pulse'); // سياق جديد يلفت العين مرة واحدة: dedupe فوق يمنع نبض كل فريم
+      return true; },
+    destroy() { if (destroyed) return; destroyed = true; for (const t of Object.values(flashTimers)) clearTimeout(t); for (const set of Object.values(extra)) set.clear(); endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); reduceTouchEvent(state, { type: 'reset' }); try { onInput?.(deriveDriveInput(state)); } catch {}
       globalThis.removeEventListener?.('pointerup', onPointerEnd);
       globalThis.removeEventListener?.('pointercancel', onPointerEnd);
       doc.removeEventListener?.('visibilitychange', onVis);
