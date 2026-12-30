@@ -1,7 +1,8 @@
 // حالة موبايل البطل — منطق نقي قابل للاختبار، بلا DOM وبلا أصول خارجية.
 export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delivery', 'settings'];
 
-const money = v => Number.isFinite(v) ? Math.max(0, v) : 0;
+const num = v => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); // حفظ نصي يُحلَّل لا ينهار
+const money = v => Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0;
 
 let offerSeq = 0;
 export function createPhoneState(opts = {}) {
@@ -20,7 +21,7 @@ export function createPhoneState(opts = {}) {
   };
 }
 
-export function clamp01(v) { return Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); }
+export function clamp01(v) { return Math.min(1, Math.max(0, Number.isFinite(num(v)) ? num(v) : 0)); }
 
 export function openApp(state, app) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
@@ -73,14 +74,14 @@ export function drainBattery(state, seconds, opts = {}) {
   const { screenOn = true } = (opts && typeof opts === 'object') ? opts : {};
   if (!state || typeof state !== 'object') return 0;
   const rate = screenOn ? 0.00035 : 0.00005; // نسبة/ثانية، معايرة لعب لا قياس جهاز
-  state.battery = clamp01(state.battery - Math.max(0, Number.isFinite(seconds) ? seconds : 0) * rate);
+  state.battery = clamp01(clamp01(state.battery) - Math.max(0, Number.isFinite(seconds) ? seconds : 0) * rate);
   if (state.battery <= 0) { state.open = false; state.dead = true; } // نفاد حقيقي: الشاشة تقفل، والشحن فوق 5% يرجعها
   return state.battery;
 }
 
 export function chargeBattery(state, seconds) {
   if (!state || typeof state !== 'object') return 0;
-  state.battery = clamp01(state.battery + Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 0.002);
+  state.battery = clamp01(clamp01(state.battery) + Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 0.002);
   if (state.battery > 0.05) state.dead = false; // إحياء فوق ٥٪ بس
   return state.battery;
 }

@@ -595,3 +595,47 @@ ui14.destroy();
 const hud14 = createTouhaHud({ doc: null, phone: createPhoneState() });
 ok(hud14.ok === false && hud14.update() === false && hud14.render() === false, 'dead HUD shape is safe');
 console.log(`touha ui tests round14: ${n}/${n} passed`);
+
+// جولة 15: مسكات أصابع + IK ذراع
+const { GRIP_POSES, blendGrip, solveArmIK, ARM } = await import('../src/ui/touha/grips.mjs');
+ok(Object.keys(GRIP_POSES).length === 6 && GRIP_POSES.bag.middle === 1 && GRIP_POSES.tray.spread > GRIP_POSES.steering.spread, 'grip poses: bag fist, tray spread');
+const bg15 = blendGrip('none', 'phone', 0.5);
+ok(bg15.index > GRIP_POSES.none.index && bg15.index < GRIP_POSES.phone.index, 'grip blend midpoint');
+ok(blendGrip('nope', 'also-nope', 99).index === GRIP_POSES.none.index, 'unknown grips fall back, t clamped');
+const ik15 = solveArmIK({ x: 0, y: 0 }, { x: 0.4, y: 0.1 }, 1);
+ok(ik15.reached && Math.abs(ik15.hand.x - 0.4) < 1e-9 && Math.abs(Math.hypot(ik15.elbow.x, ik15.elbow.y) - ARM.upper) < 1e-9, 'IK reaches target, upper arm length exact');
+ok(Math.abs(Math.hypot(ik15.hand.x - ik15.elbow.x, ik15.hand.y - ik15.elbow.y) - ARM.fore) < 1e-9, 'IK forearm length exact');
+const ikFar = solveArmIK({ x: 0, y: 0 }, { x: 5, y: 0 }, 1);
+ok(!ikFar.reached && ikFar.hand.x <= ARM.upper + ARM.fore && Number.isFinite(ikFar.elbow.y), 'IK far target clamped, no NaN');
+const ikZero = solveArmIK({ x: 1, y: 1 }, { x: 1, y: 1 }, -1);
+ok(Number.isFinite(ikZero.elbow.x + ikZero.hand.x) && ikZero.elbow.y < 1, 'IK zero target safe, pole flips elbow');
+console.log(`touha ui tests round15: ${n}/${n} passed`);
+
+// جولة 15ب: عيوب مراجعة مثبتة — NaN حاجة، موت خارجي، تقريب، حفظ نصي
+const doc15 = fakeDoc(); const g15 = { money: 500, familyNeed: 0, familyPaid: 0, battery: 0.8 };
+const ui15 = attachTouhaUi({ game: g15, doc: doc15 });
+g15.familyNeed = NaN; ui15.sync(0.2);
+ok(g15.familyNeed === 0, 'mid-game NaN familyNeed creates no 180 need');
+g15.battery = 0.03; ui15.sync(0.2); g15.phoneDead = true; ui15.sync(0.2);
+ok(g15.phoneDead === true && ui15.offer({ id: 'x15', fare: 50 }).ok === false, 'external phoneDead alone respected, no offer on dead phone');
+ui15.destroy();
+const g15b = { money: 179.5, familyNeed: 180, familyPaid: 179.6, battery: 0.8 };
+const ui15b = attachTouhaUi({ game: g15b, doc: fakeDoc() });
+ok(g15b.money === 179 && g15b.familyPaid === 179, 'rounding creates no money or free completion');
+ui15b.destroy();
+const ph15 = createPhoneState({ wallet: '240', familyNeed: '180', battery: '0.8' });
+ok(ph15.wallet === 240 && ph15.battery === 0.8 && chargeBattery(ph15, 30) > 0.8, 'string-typed save parses, charge does not kill');
+console.log(`touha ui tests round15b: ${n}/${n} passed`);
+
+// جولة 15ج: هروب مبنى كبير، سرعة شبحية، مسكة موروثة
+ok(blendGrip('toString', 'phone', 0).index === GRIP_POSES.none.index, 'blendGrip toString falls back to none');
+ok(solveArmIK({x:0,y:0},{x:0.01,y:0}).reached === false, 'IK too-close target not reached');
+const hero15 = createHeroState(); hero15.vx = 4.2; setGrip(hero15, 'steering');
+ok(hero15.vx === 0 && hero15.vz === 0, 'seated grip zeroes ghost run velocity');
+const big15 = [{minX:-10,maxX:10,minZ:-10,maxZ:10},
+  {minX:10.3,maxX:14,minZ:-2,maxZ:2},{minX:-14,maxX:-10.3,minZ:-2,maxZ:2},
+  {minX:-2,maxX:2,minZ:10.3,maxZ:14},{minX:-2,maxX:2,minZ:-14,maxZ:-10.3}];
+const esc15 = createHeroState(); esc15.x = 3.9; esc15.z = 0;
+for (let i = 0; i < 1200; i++) stepHero(esc15, { x: 0, z: 0 }, 1/60, big15);
+ok(Math.abs(esc15.x) > 10 || Math.abs(esc15.z) > 10, `big-building escape exits, no oscillation trap (${esc15.x.toFixed(2)},${esc15.z.toFixed(2)})`);
+console.log(`touha ui tests round15c: ${n}/${n} passed`);

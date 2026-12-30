@@ -22,9 +22,9 @@ export function attachTouhaUi(opts = {}) {
   if (doc.getElementById?.('touha-phone')) return deadApi('already_mounted'); // تركيب تاني فاشل لا يعدّل game التاني
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
   const has = k => Object.hasOwn(game, k) && game[k] !== undefined && game[k] !== null;
-  game.familyNeed = Math.round(Math.max(0, num(game.familyNeed, has('familyNeed') ? 0 : 180))); // فاسد صريح غير غايب: NaN لا يخلق فلوس/حاجة
-  game.familyPaid = Math.min(game.familyNeed, Math.round(Math.max(0, num(game.familyPaid, 0))));
-  game.money = Math.round(Math.max(0, num(game.money, has('money') ? 0 : 240)));
+  game.familyNeed = Math.ceil(Math.max(0, num(game.familyNeed, has('familyNeed') ? 0 : 180))); // فاسد صريح غير غايب: NaN لا يخلق فلوس/حاجة
+  game.familyPaid = Math.min(game.familyNeed, Math.floor(Math.max(0, num(game.familyPaid, 0)))); // تقريب المدفوع لفوق إكمال مجاني
+  game.money = Math.floor(Math.max(0, num(game.money, has('money') ? 0 : 240))); // تقريب الفلوس لفوق يخلق جنيهات
   const phone = createPhoneState({ wallet: game.money, familyNeed: game.familyNeed - game.familyPaid,
     battery: Number.isFinite(num(game.battery, NaN)) ? num(game.battery) : (has('battery') ? (game.phoneDead ? 0 : 0.82) : 0.82) });
   if (game.phoneDead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; }
@@ -39,12 +39,12 @@ export function attachTouhaUi(opts = {}) {
   const legacy = hideLegacy ? ['phoneBtn', 'phone'].map(id => doc?.getElementById?.(id)).filter(Boolean) : [];
   const legacyDisplay = legacy.map(el => el.style?.display ?? '');
   for (const el of legacy) if (el.style) el.style.display = 'none';
-  let lastBattery = phone.battery; // آخر بطارية كتبناها: تغيير المضيف (شاحن/حفظ) يُعتمد لا يُطمس
+  let lastBattery = phone.battery, lastNeed = game.familyNeed; // آخر قيم كتبناها: تغيير المضيف يُعتمد، وNaN لحظي لا يخلق حاجة 180
   const resync = () => {
-    game.familyNeed = Math.round(Math.max(0, num(game.familyNeed, 180)));
-    game.familyPaid = Math.min(game.familyNeed, Math.round(Math.max(0, num(game.familyPaid, 0))));
+    game.familyNeed = Math.ceil(Math.max(0, num(game.familyNeed, lastNeed))); lastNeed = game.familyNeed;
+    game.familyPaid = Math.min(game.familyNeed, Math.floor(Math.max(0, num(game.familyPaid, 0))));
     if (Number.isFinite(game.money) || (typeof game.money === 'string' && game.money.trim() !== '' && Number.isFinite(+game.money)))
-      game.money = Math.round(Math.max(0, num(game.money, 0)));
+      game.money = Math.floor(Math.max(0, num(game.money, 0)));
     else game.money = phone.wallet; // NaN لحظي من المضيف لا يصفّر الفلوس نهائيًا
     phone.wallet = game.money;
     phone.familyNeed = game.familyNeed - game.familyPaid;
@@ -55,6 +55,7 @@ export function attachTouhaUi(opts = {}) {
       if (phone.battery > 0.05) phone.dead = false;
       else if (game.phoneDead || phone.battery <= 0) { phone.dead = true; phone.open = false; } // صفر خارجي لاتش
     }
+    if (game.phoneDead === true && !phone.dead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; } // موت خارجي بلا تغيير رقم بطارية يُحترم
     game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery;
   };
   let acc = 0, destroyed = false, wasOpen = false;
@@ -115,24 +116,27 @@ export function attachTouhaUi(opts = {}) {
     },
     charge(seconds) { // شحن في العربية/البيت: فوق ٥٪ الموبايل يرجع يفتح
       if (destroyed) return 0;
+      resync(); // بطارية المضيف الحالية أولًا: شحن لا يطمس تغييرًا خارجيًا
       const b = chargeBattery(phone, seconds);
       game.battery = phone.battery; game.phoneDead = !!phone.dead; lastBattery = phone.battery;
-      hud.notifyChanged(); return b;
+      safe(persist); hud.notifyChanged(); return b;
     },
     rolloverDay(need) { // يوم جديد عند المضيف أولًا حتى لا تطمسه المزامنة
       if (destroyed) return { ok: false, reason: 'destroyed' };
       game.familyNeed = Math.max(0, Math.round(num(need, game.familyNeed)));
       game.familyPaid = 0; resync(); if (phone.inbox) delete phone.inbox.family; if (phone.unread) phone.unread.family = 0; hud.notifyChanged(); // رسالة امبارح لا تعيش ليوم جديد
-      return { ok: true, familyNeed: game.familyNeed };
+      safe(persist); return { ok: true, familyNeed: game.familyNeed };
     },
     offer(offer) { // المضيف يعرض شغلانة/دليفري بمهلة، والقبول/الرفض يرجع عبر onOffer
       if (destroyed) return { ok: false, reason: 'destroyed' };
+      resync(); // موت خارجي قبل أي sync: لا بانر على موبايل ميت
       const r = setOffer(phone, offer);
       if (r.ok) { if (!batteryDead(phone) && !r.duplicate && !r.queued) safe(() => snd.notify?.()); hud.notifyChanged(); } // صوت للعرض الظاهر بس
       return r;
     },
     notify(channel, text = null) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
+      resync();
       const r = notify(phone, channel, text);
       if (r.ok) { if (!batteryDead(phone)) safe(() => snd.notify?.()); hud.notifyChanged(); }
       return r;

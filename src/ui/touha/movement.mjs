@@ -20,6 +20,7 @@ export function setGrip(state, grip) {
   if (!state || typeof state !== 'object') return { ok: false, reason: 'no_state' };
   if (!GRIPS.includes(grip)) return { ok: false, reason: 'unknown_grip' };
   state.grip = grip;
+  if (!GRIP_RULES[grip].canWalk) { state.vx = 0; state.vz = 0; } // قاعد: لا سرعة جري شبحية تنزلق عند النزول
   return { ok: true, grip };
 }
 
@@ -105,7 +106,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
   const boxes = nearbyBoxes(colliders, state.x, state.z);
   if (Array.isArray(dynamicColliders)) for (const b of dynamicColliders) // عربيات/ناس متحركة بلا كسر عقد الفهرس الثابت
     if (b && [b.minX, b.maxX, b.minZ, b.maxZ].every(Number.isFinite))
-      boxes.push({ minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
+      boxes.push({ dynamic: true, minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
                    minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) });
   // دائرة نصف قطرها HERO_RADIUS ضد صندوق: الركن دائري لا مربع موسّع،
   // فلا حائط غير مرئي عند الأركان. العمق = مقدار الاختراق الحقيقي.
@@ -116,7 +117,8 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
     if (d > 0) return Math.max(0, HERO_RADIUS - d);
     return HERO_RADIUS + Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z); // المركز جوه
   };
-  const totalDepth = (x, z) => { let s=0; for (const b of boxes) { const d=depth(b,x,z); if (d>1e-4) s+=d; } return s; }; // epsilon: مخرج على R بالضبط لا يُرفض بشعرة فاصلة
+  const totalDepth = (x, z, list = boxes) => { let s=0; for (const b of list) { const d=depth(b,x,z); if (d>1e-4) s+=d; } return s; };
+  const exitDepth = (x, z) => totalDepth(x, z, nearbyBoxes(colliders, x, z).concat(boxes.filter(b => b.dynamic))); // فحص المخرج بصناديق مكانه لا مكان البطل: لا مخرج حر كذبًا // epsilon: مخرج على R بالضبط لا يُرفض بشعرة فاصلة
   const curDepth = totalDepth(state.x, state.z);
   if (curDepth > 0 && !rule.canWalk) {
     // قاعد دركسيون/فتيس جوه صندوق (العربية نفسها): لا دفع ولا انزلاق شبحي
@@ -127,7 +129,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
     for (const bx of overlap) {
       for (const [ex, ez] of [[bx.minX - HERO_RADIUS, state.z], [bx.maxX + HERO_RADIUS, state.z],
                               [state.x, bx.minZ - HERO_RADIUS], [state.x, bx.maxZ + HERO_RADIUS]]) {
-        if (totalDepth(ex, ez) > 0) continue;
+        if (exitDepth(ex, ez) > 0) continue;
         const d = Math.hypot(ex - state.x, ez - state.z);
         const align = d>0 && len>0.12 ? ((ex-state.x)*ix/len + (ez-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
         const score = d - Math.min(Math.max(0, align), 2) * 0.5; // تفضيل اتجاه بلا اختيار مخرج بعيد
@@ -135,7 +137,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
       } }
     if (!best) { // مخارج المحاور مقفولة بصناديق جارة: جرّب أركان الصندوق قطريًا قبل التجميد
       for (const bx of overlap) for (const [ex, ez] of [[bx.minX - HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.minX - HERO_RADIUS, bx.maxZ + HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.minZ - HERO_RADIUS], [bx.maxX + HERO_RADIUS, bx.maxZ + HERO_RADIUS]]) {
-        if (totalDepth(ex, ez) > 0) continue;
+        if (exitDepth(ex, ez) > 0) continue;
         const d = Math.hypot(ex - state.x, ez - state.z);
         if (!best || d < best.d) best = { ex, ez, d, score: d };
       } }
