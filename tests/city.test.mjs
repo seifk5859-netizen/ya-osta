@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -83,4 +83,83 @@ test('درجات المداخل لا تنزل على الأسفلت (validatePla
       assert.ok(Math.abs(e.x + dir[0] * e.stepDepth - c) >= 7 || Math.abs(e.x - c) < 7);
       assert.ok(Math.abs(e.z + dir[1] * e.stepDepth - c) >= 7 || Math.abs(e.z - c) < 7);
     }
+});
+
+test('واجهات جانبية E/W حقيقية لكل مبنى (شارع + جار) وظهر، بلا تسرب محل للجانب', () => {
+  for (let i = 0; i < plan.buildings.length; i++) {
+    const kinds = new Set(plan.openings.filter(o => o.building === i).map(o => o.faceKind));
+    assert.deepEqual([...kinds].sort(), ['back', 'front', 'party', 'side']);
+    const sideFaces = new Set(plan.openings.filter(o => o.building === i &&
+      (o.faceKind === 'side' || o.faceKind === 'party')).map(o => o.face));
+    assert.deepEqual([...sideFaces].sort(), ['E', 'W']);
+  }
+  for (const sg of plan.signs) assert.ok(sg.face === 'N' || sg.face === 'S');
+});
+test('تجاويف حقيقية لا رسم مسطح: عمق وبروز ومواضع داخل الواجهة والدور', () => {
+  assert.ok(plan.openings.length > 8000);
+  for (const o of plan.openings) {
+    assert.ok(o.depth >= .12 && o.protrusion <= .16);
+    const b = plan.buildings[o.building];
+    const span = (o.face === 'S' || o.face === 'N') ? b.w : b.d;
+    assert.ok(Math.abs(o.u) + o.w / 2 <= span / 2 + 1e-9);
+    assert.ok(o.y - o.h / 2 >= o.floor * 3.1 - 1e-9 && o.y + o.h / 2 <= (o.floor + 1) * 3.1 + 1e-9);
+    if (o.faceKind === 'front' && b.shop) assert.ok(o.floor >= 2, 'فتحة فوق يافطة محل');
+  }
+  const lit = plan.openings.filter(o => o.lit && !o.shutter).length / plan.openings.length;
+  assert.ok(lit > .05 && lit < .25, `نسبة مضاء ${lit}`);
+});
+test('بلكونات أمامية وركنية جانبية، ولا بلكونة جار/ظهر ولا فوق يافطة', () => {
+  const front = plan.balconies.filter(b => b.faceKind === 'front');
+  const side = plan.balconies.filter(b => b.faceKind === 'side');
+  assert.ok(front.length > 1000 && side.length > 400);
+  for (const bl of plan.balconies) {
+    assert.ok(bl.depth <= 1.2 && bl.floor >= 1 && bl.floor < 7);
+    const b = plan.buildings[bl.building];
+    if (bl.faceKind === 'front' && b.shop) assert.ok(bl.floor >= 2);
+    // باب بلكونة مطابق لكل بلكونة
+    assert.ok(plan.openings.some(o => o.building === bl.building && o.face === bl.face &&
+      o.kind === 'door' && o.floor === bl.floor && Math.abs(o.u - bl.u) < 1e-9));
+  }
+  assert.deepEqual(validatePlacement(plan).filter(v => v.includes('balcony')), []);
+});
+test('حتمية الفتحات/البلكونات مع البذرة', () => {
+  assert.deepEqual(planCity(20261230).openings, plan.openings);
+  assert.deepEqual(planCity(20261230).balconies, plan.balconies);
+});
+test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => {
+  class V3 { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
+    set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}
+    fromBufferAttribute(a,i){this.x=a.getX(i);this.y=a.getY(i);this.z=a.getZ(i);return this;}
+    applyMatrix4(){return this;} applyQuaternion(){return this;} }
+  class Attr { constructor(arr,n){this.array=arr;this.itemSize=n;this.count=arr.length/n;}
+    getX(i){return this.array[i*this.itemSize];} getY(i){return this.array[i*this.itemSize+1];}
+    getZ(i){return this.array[i*this.itemSize+2];} }
+  class Geo { constructor(){ this.attributes={ position:new Attr(new Array(72).fill(.5),3),
+      normal:new Attr(new Array(72).fill(0),3), uv:new Attr(new Array(48).fill(0),2) };
+      this.index=new Attr(Array.from({length:36},(_,i)=>i%24),1); }
+    setAttribute(n,a){this.attributes[n]=a;} setIndex(i){this.index=Array.isArray(i)?new Attr(i,1):i;} }
+  class Obj { constructor(){this.children=[];this.position=new V3();this.rotation=new V3();
+      this.scale=new V3(1,1,1);this.visible=true;this.userData={};}
+    add(o){this.children.push(o);} updateMatrix(){} }
+  class Mesh extends Obj { constructor(g,m){super();this.geometry=g;this.material=m;this.isMesh=true;} }
+  class Inst extends Mesh { constructor(g,m,n){super(g,m);this.count=n;
+      this.instanceMatrix={needsUpdate:false};}
+    setMatrixAt(){} setColorAt(){this.instanceColor={needsUpdate:false};} }
+  class Color { constructor(h=0xffffff){this.r=((h>>16)&255)/255;this.g=((h>>8)&255)/255;this.b=(h&255)/255;}
+    multiplyScalar(k){this.r*=k;this.g*=k;this.b*=k;return this;} }
+  const THREE = { Group:Obj, Object3D:class extends Obj{constructor(){super();this.matrix={clone:()=>({})};}},
+    Mesh, InstancedMesh:Inst, BoxGeometry:Geo, PlaneGeometry:Geo, CylinderGeometry:Geo,
+    SphereGeometry:Geo, ConeGeometry:Geo, BufferGeometry:Geo, Float32BufferAttribute:Attr,
+    Vector3:V3, Color, Matrix4:class{compose(){}}, Quaternion:class{setFromAxisAngle(){return this;}},
+    MeshStandardMaterial:class{constructor(o){Object.assign(this,o);}},
+    MeshBasicMaterial:class{constructor(o){Object.assign(this,o);}},
+    SRGBColorSpace:'srgb', RepeatWrapping:1 };
+  const city = buildCity(THREE, { seed: 20261230 });
+  const count = o => { let n = 0; const walk = x => { if (x.visible === false) return;
+    if (x.isMesh) n++; (x.children || []).forEach(walk); }; walk(o); return n; };
+  city.setQuality('high'); assert.ok(count(city.group) <= 43, `high ${count(city.group)}`);
+  city.setQuality('low'); assert.ok(count(city.group) <= 38, `low ${count(city.group)}`);
+  assert.equal(city.stats.openings, plan.openings.length);
+  assert.equal(city.stats.balconies, plan.balconies.length);
+  assert.deepEqual(city.stats.violations, []);
 });

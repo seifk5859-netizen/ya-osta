@@ -39,6 +39,63 @@ export function districtAt(x, z) {
 }
 const overlaps = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 export { overlaps as rectsOverlap };
+export const FACE_DIR = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
+const OPP_FACE = { S: 'N', N: 'S', E: 'W', W: 'E' };
+// هاش حتمي بلا استهلاك rnd(): إضافة الفتحات لا تزيح خريطة المدينة القائمة
+function hash01(n) { let x = Math.imul(Math.floor(n) | 0, 2654435761) >>> 0; x ^= x >>> 13;
+  x = Math.imul(x, 1274126177) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; }
+const LIT_P = { market: .2, popular: .18, residential: .16, corniche: .14, upscale: .12 };
+// فتحات حقيقية لكل واجهات المبنى (جولة 0015): أمامية شارع N/S، جانبية شارع
+// E/W ببلكونة ركنية، ظهر، وجانب جار شبه أعمى. face دائمًا N/S لأن إزاحات
+// البلوك ±11/±11، فالجانبيتان E/W دائمًا: خارجية على طريق عرضي وداخلية لجار.
+function planOpenings(buildings) {
+  const openings = [], balconies = [];
+  buildings.forEach((b, bi) => {
+    const streetSide = b.ox > 0 ? 'E' : 'W';
+    const faces = [{ face: b.face, kind: 'front' }, { face: streetSide, kind: 'side' },
+      { face: OPP_FACE[b.face], kind: 'back' }, { face: OPP_FACE[streetSide], kind: 'party' }];
+    for (const { face, kind } of faces) {
+      const span = (face === 'S' || face === 'N') ? b.w : b.d;
+      const dir = FACE_DIR[face], tan = [dir[1], -dir[0]];
+      const front = (face === 'S' || face === 'N') ? b.d / 2 : b.w / 2;
+      const at = u => ({ x: b.x + dir[0] * front + tan[0] * u, z: b.z + dir[1] * front + tan[1] * u });
+      const push = o => openings.push({ building: bi, face, faceKind: kind, depth: .14,
+        protrusion: .16, ...at(o.u), ...o });
+      const lit = (f, u) => hash01(bi * 100003 + face.charCodeAt(0) * 101 + f * 17 + Math.round((u + 20) * 10)) < (LIT_P[b.district] || .15);
+      const shut = (f, u) => hash01(bi * 99991 + face.charCodeAt(0) * 57 + f * 29 + Math.round((u + 20) * 10)) < (kind === 'back' ? .15 : .28);
+      if (kind !== 'front' || !b.shop) // أرضي: شبابيك حقيقية (واجهة المحل لها إطارها الزجاجي)
+        for (const u of kind === 'party' ? [0] : [-span / 4, span / 4])
+          push({ kind: 'window', floor: 0, u, y: 1.75, w: kind === 'party' ? .8 : 1.2, h: 1.3,
+            lit: lit(0, u), shutter: false });
+      // باي بلكونة الجانب: الأقرب لركن الواجهة الأمامية (إحساس ركن مصري)
+      const cornerSign = Math.sign(tan[0] * FACE_DIR[b.face][0] + tan[1] * FACE_DIR[b.face][1]) || 1;
+      for (let f = 1; f < b.floors; f++) {
+        if (kind === 'party') { // جانب جار: شباك صغير واحد متناوب، بلا بلكونة
+          const u = (f % 2 ? -1 : 1) * span / 5;
+          push({ kind: 'small', floor: f, u, y: f * 3.1 + 1.85, w: .8, h: 1.0,
+            lit: lit(f, u), shutter: false });
+          continue;
+        }
+        if (kind === 'front' && b.shop && f === 1) continue; // يافطة/مظلة المحل تشغل الدور
+        const bays = kind === 'back' ? [-span / 3, 0, span / 3]
+          : [-3 * span / 8, -span / 8, span / 8, 3 * span / 8];
+        const balconyUs = kind === 'front' && f >= (b.shop ? 2 : 1) && f < 7
+            ? [-3 * span / 8, 3 * span / 8]
+          : kind === 'side' && f < 7 ? [cornerSign * 3 * span / 8] : [];
+        for (const u of bays) {
+          if (balconyUs.includes(u)) {
+            balconies.push({ building: bi, face, faceKind: kind, u, floor: f, y: f * 3.1,
+              width: 3.0, depth: 1.1, ...at(u) });
+            push({ kind: 'door', floor: f, u, y: f * 3.1 + 1.33, w: 1.15, h: 2.25,
+              lit: lit(f, u), shutter: false });
+          } else push({ kind: 'window', floor: f, u, y: f * 3.1 + 1.7, w: 1.3, h: 1.5,
+            lit: lit(f, u), shutter: shut(f, u) });
+        }
+      }
+    }
+  });
+  return { openings, balconies };
+}
 
 export function planCity(seed = 20261230) {
   let s = seed >>> 0;
@@ -67,7 +124,7 @@ export function planCity(seed = 20261230) {
         const variant = shop ? SHOPS.indexOf(shop) : SHOPS.length + Math.floor(rnd() * PLAIN_VARIANTS);
         // واجهة المحل تواجه أقرب طريق رأسي/أفقي: نختار اتجاه أقرب حافة بلوك
         const face = Math.abs(ox) > Math.abs(oz) ? (ox > 0 ? 'E' : 'W') : (oz > 0 ? 'S' : 'N');
-        const b = { x, z, w, d, h, floors, variant, district: dist.id, tint: dist.tint, shop, face,
+        const b = { x, z, w, d, h, floors, variant, district: dist.id, tint: dist.tint, shop, face, ox, oz,
           rect: { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 },
           seed: rnd() };
         buildings.push(b);
@@ -140,7 +197,8 @@ export function planCity(seed = 20261230) {
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2;
     palms.push({ x: -41 + Math.cos(a) * 8.6, z: -41 + Math.sin(a) * 8.6 });
     palms.push({ x: 101 + Math.cos(a) * 8.6, z: 101 + Math.sin(a) * 8.6 }); }
-  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps, reserved, entrances, signs };
+  const { openings, balconies } = planOpenings(buildings);
+  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps, reserved, entrances, signs, openings, balconies };
 }
 
 export function validatePlacement(plan) {
@@ -168,6 +226,30 @@ export function validatePlacement(plan) {
     if (!(sg.thickness > 0)) violations.push(`sign ${sg.name} flat`);
     if (sg.bottom < 3.5) violations.push(`sign ${sg.name} too low`);
   }
+  for (const o of plan.openings || []) { // تجويف حقيقي داخل واجهته ودوره، بروز محدود
+    const b = plan.buildings[o.building];
+    const span = (o.face === 'S' || o.face === 'N') ? b.w : b.d;
+    if (!(o.depth >= .12)) violations.push(`opening ${o.building} flat`);
+    if (o.protrusion > .16) violations.push(`opening ${o.building} protrudes`);
+    if (Math.abs(o.u) + o.w / 2 > span / 2) violations.push(`opening ${o.building} outside facade`);
+    if (o.y - o.h / 2 < o.floor * 3.1 || o.y + o.h / 2 > (o.floor + 1) * 3.1)
+      violations.push(`opening ${o.building} outside floor`);
+    if (o.faceKind === 'party' && o.kind === 'door') violations.push(`party door ${o.building}`);
+    if (o.faceKind === 'front' && b.shop && o.floor < 2) violations.push(`shop front opening ${o.building}`);
+  }
+  for (const bl of plan.balconies || []) { // طرف البلكونة لا يعبر الأسفلت، ولا بلكونة جار/محل f=1
+    const b = plan.buildings[bl.building], dir = FACE_DIR[bl.face];
+    if (bl.depth > 1.2) violations.push(`balcony ${bl.building} too deep`);
+    if (bl.faceKind === 'party' || bl.faceKind === 'back') violations.push(`balcony ${bl.building} inner`);
+    if (bl.faceKind === 'front' && b.shop && bl.floor < 2) violations.push(`balcony ${bl.building} over sign`);
+    const tipX = bl.x + dir[0] * bl.depth, tipZ = bl.z + dir[1] * bl.depth;
+    for (const c of plan.roadCenters) {
+      if (Math.abs(tipX - c) < ROAD_W / 2 && Math.abs(bl.x - c) >= ROAD_W / 2)
+        violations.push(`balcony ${bl.building} over vertical road`);
+      if (Math.abs(tipZ - c) < ROAD_W / 2 && Math.abs(bl.z - c) >= ROAD_W / 2)
+        violations.push(`balcony ${bl.building} over horizontal road`);
+    }
+  }
   for (const sq of plan.squares) if (sq.r > 3)
     solids.forEach((r, i) => { if (overlaps(r, { minX: sq.x - sq.r, maxX: sq.x + sq.r, minZ: sq.z - sq.r, maxZ: sq.z + sq.r }))
       violations.push(`building ${i} overlaps ${sq.name}`); });
@@ -183,56 +265,43 @@ function canvasTex(THREE, w, h, draw, rnd) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-function drawFacade(g, x0, y0, w, h, variant, rnd) {
+// أطلس حائط فقط (جولة 0015): النوافذ/البلكونات هندسة حقيقية، فلا رسم مسطح
+// فوق الأرضي. الخلية تمثل 20م عرضًا × 43.4م ارتفاعًا (14 دورًا) وقصّ UV
+// بالمتر مثبّت من الأرض، فخطوط الأدوار عند مضاعفات 3.1م تصطف مع الهندسة
+// مهما كان ارتفاع المبنى (المدّ القديم كان يمدّ 8 أدوار مرسومة على 4-14 دورًا).
+export const WALL_W = 20, WALL_H = 43.4;
+function drawWall(g, x0, y0, w, h, variant, rnd) {
   const shop = variant < SHOPS.length ? SHOPS[variant] : null;
   const plain = ['#d9c3a5', '#a9714b', '#e8e0d0', '#c8a87e'][variant - SHOPS.length] || '#d9c3a5';
   const brick = variant === SHOPS.length + 1;
+  const pxM = h / WALL_H; // بكسل لكل متر رأسيًا
   g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, w, h); g.clip();
     g.fillStyle = shop ? '#d7b48f' : plain; g.fillRect(0, 0, w, h);
-    if (brick) { g.strokeStyle = 'rgba(90,40,25,.35)'; g.lineWidth = 2;
-      for (let y = 0; y < h; y += 14) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
-        for (let x = (y / 14 % 2) * 18; x < w; x += 36) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 14); g.stroke(); } } }
-    for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(60,45,30,${rnd() * .1})`; g.fillRect(rnd() * w, rnd() * h, 3, 3); }
-    const floors = 8, fh = h / (floors + 1), cols = 4;
-    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
-      const x = 12 + c * (w - 24) / cols, y = 10 + f * fh, ww = (w - 24) / cols - 12, hh = fh - 20;
-      g.fillStyle = '#5d4632'; g.fillRect(x - 3, y - 3, ww + 6, hh + 6); // إطار شيش
-      g.fillStyle = rnd() < .16 ? '#ffd98a' : '#22384a'; g.fillRect(x, y, ww, hh);
-      g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x, y, ww, 4);
-      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x - 4, y + hh + 3, ww + 8, 6); // ظل بلكونة
-      if (rnd() < .45) { g.fillStyle = '#eceff1'; g.fillRect(x + ww - 15, y + hh + 9, 14, 10); }
-      if (rnd() < .3) { const cols2 = ['#c96f6f', '#7fa8c9', '#d9c97a', '#9db98a'];
-        for (let k = 0; k < 3; k++) { g.fillStyle = cols2[Math.floor(rnd() * 4)];
-          g.fillRect(x + 2 + k * ww / 3, y + hh + 9, ww / 3 - 4, 12); } }
+    if (brick) { // طوب مكشوف بمقياس ثابت: صف 0.22م، قالب 0.45م تقريبًا
+      g.strokeStyle = 'rgba(90,40,25,.4)'; g.lineWidth = 1;
+      const rowH = .22 * pxM;
+      for (let y = h; y > 0; y -= rowH) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+        const off = (Math.round((h - y) / rowH) % 2) * 2.3;
+        for (let x = off; x < w; x += 4.6) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - rowH); g.stroke(); } }
     }
-    if (shop) { // الشريط الأرضي هادئ: الاسم على يافطة 3D بارزة بأطلس يفط من
-      // نفس بيانات سماح (signBg/signFg/signH)، والواجهة الزجاجية/المظلة 3D.
-      // الشريط المرسوم القديم كان يتحرك مع ارتفاع المبنى (1.38-4.82م) ويكرر الاسم.
-      const gy = h - fh;
-      g.fillStyle = '#c9a87e'; g.fillRect(0, gy, w, fh); // فاشيا حائط بلا نص
-      g.fillStyle = shop.signBg; g.globalAlpha = .55; g.fillRect(0, gy, w, 5); g.globalAlpha = 1;
-      g.fillStyle = '#1a2833'; g.fillRect(14, gy + 12, w - 28, fh - 16); // زجاج خلف إطار 3D
-      const glow = shop.kelvin <= 3000 ? '#ffb45e' : shop.kelvin <= 4000 ? '#ffd9a0'
-        : shop.kelvin <= 5000 ? '#fff2cc' : '#dff2ff';
-      g.fillStyle = glow; g.globalAlpha = .5;
-      const n = shop.fixtures + 2;
-      for (let i = 0; i < n; i++) {
-        const fx = 24 + i * (w - 48) / n;
-        g.fillRect(fx, gy + fh - 16, (w - 48) / n - 8, 8);
-      }
-      g.globalAlpha = 1;
-      if (shop.kind === 'pharmacy') { g.fillStyle = '#0a7a3d';
-        g.fillRect(w - 44, gy + 16, 10, 26); g.fillRect(w - 54, gy + 24, 30, 10); }
-      if (shop.kind === 'barber') for (let i = 0; i < 5; i++) {
-        g.fillStyle = ['#c1272d', '#f5efe2', '#1446a0'][i % 3];
-        g.fillRect(20, gy + 14 + i * 7, 12, 7); }
-    } else { // دور أرضي سادة: شبابيك فقط — الباب 3D على واجهة الشارع وحدها
-      // (المرسوم القديم كان يظهر على كل جهات المبنى بما فيها الضهر)
-      for (const wx of [w * .18, w * .68]) {
-        g.fillStyle = '#5d4632'; g.fillRect(wx - 3, h - fh + 12, 34, fh - 24);
-        g.fillStyle = '#22384a'; g.fillRect(wx, h - fh + 15, 28, fh - 30);
-      }
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,45,30,${rnd() * .09})`;
+      g.fillRect(rnd() * w, rnd() * h, 3, 3); }
+    for (let i = 0; i < 26; i++) { // بقع محارة/ترقيع كبيرة بلا ارتباط بفتحات
+      g.fillStyle = `rgba(${rnd() < .5 ? '255,244,220' : '96,72,50'},${.04 + rnd() * .07})`;
+      g.fillRect(rnd() * w, rnd() * h, 14 + rnd() * 42, 10 + rnd() * 30); }
+    for (let f = 1; f * 3.1 < WALL_H; f++) { // خط دور عند أسفل بلاطة البلكونة
+      const y = h - f * 3.1 * pxM;
+      g.fillStyle = 'rgba(70,52,36,.28)'; g.fillRect(0, y - 1, w, 2);
+      g.fillStyle = 'rgba(255,250,238,.18)'; g.fillRect(0, y + 1, w, 1); }
+    for (let i = 0; i < 18; i++) { // سيلان مطر رأسي
+      g.fillStyle = `rgba(66,50,36,${.05 + rnd() * .08})`;
+      const sx = rnd() * w, sy = rnd() * h * .8; g.fillRect(sx, sy, 2, 30 + rnd() * 90); }
+    if (shop) { // شريط أرضي بلون المحل خلف إطار الواجهة 3D (الاسم على اليافطة)
+      const gy = h - 3.1 * pxM;
+      g.fillStyle = '#c9a87e'; g.fillRect(0, gy, w, 3.1 * pxM);
+      g.fillStyle = shop.signBg; g.globalAlpha = .5; g.fillRect(0, gy, w, 4); g.globalAlpha = 1;
     }
+    g.fillStyle = 'rgba(58,44,30,.35)'; g.fillRect(0, h - .6 * pxM, w, .6 * pxM); // وزرة متسخة
   g.restore();
 }
 
@@ -262,7 +331,32 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     dummy.rotation.set(rx, ry, rz); dummy.updateMatrix(); return dummy.matrix.clone();
   };
   const std = o => new THREE.MeshStandardMaterial(o);
+  const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
+  const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
   const add = (mesh, tris) => { group.add(mesh); drawCalls++; triangles += tris; return mesh; };
+  const rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+  // هندسة quads مدمجة بألوان vertex: كل quad = [p1,p2,p3,p4,color,desiredNormal]
+  const quadGeo = quads => {
+    const pos = [], nor = [], col = [], idx = [];
+    quads.forEach(([p1, p2, p3, p4, color, want], qi) => {
+      let pts = [p1, p2, p3, p4];
+      const ax = p2[0] - p1[0], ay = p2[1] - p1[1], az = p2[2] - p1[2];
+      const bx = p4[0] - p1[0], by = p4[1] - p1[1], bz = p4[2] - p1[2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      if (want && nx * want[0] + ny * want[1] + nz * want[2] < 0) {
+        pts = [p1, p4, p3, p2]; nx = -nx; ny = -ny; nz = -nz; }
+      const len = Math.hypot(nx, ny, nz) || 1;
+      for (const p of pts) { pos.push(p[0], p[1], p[2]);
+        nor.push(nx / len, ny / len, nz / len); col.push(color[0], color[1], color[2]); }
+      idx.push(qi * 4, qi * 4 + 1, qi * 4 + 2, qi * 4, qi * 4 + 2, qi * 4 + 3);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    return geo;
+  };
 
   // أرض + بحر + كورنيش (إصلاح تمارا: الأرض كانت بتمتد لـz=-300 فوق البحر
   // y=-0.4 فبتحجبه بشريط رملي ~96م؛ دلوقتي الأرض بتنتهي عند حافة الكورنيش
@@ -277,9 +371,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     std({ color: 0xcbbfa5, roughness: 1 })), 12);
   corniche.position.set(0, .25, -CITY_SIZE / 2 - 16); corniche.receiveShadow = true;
   // جدار بحري + درابزين + رغوة شاطئ: حتمي بلا rnd، فتحة عند مدخل جسر الكورنيش x=-60
-  const seawall = add(new THREE.Mesh(new THREE.BoxGeometry(CITY_SIZE + 160, 1.2, .6),
-    std({ color: 0x9a8f7a, roughness: .95 })), 12);
-  seawall.position.set(0, -0.1, -204.7);
+  pushTrim(M(0, -0.1, -204.7, CITY_SIZE + 160, 1.2, .6), new THREE.Color(0x9a8f7a)); // جدار بحري في trim
   const railMatC = std({ color: 0x546e7a, roughness: .45, metalness: .55 });
   const postMats = [];
   for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4) postMats.push(M(x, .85, -203.4, .09, .7, .09));
@@ -319,11 +411,11 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     byVariant.get(b.variant).push(b);
   }
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  { // كل المباني في Mesh واحد: أطلس واجهات 5×4 + UV لكل مبنى + لون حي vertex color
+  { // كل المباني في Mesh واحد: أطلس حائط 5×4 + قصّ UV بالمتر + لون حي vertex color
     const COLS = 5, ROWS = 4, CW = 204, CH = 512;
     const atlas = canvasTex(THREE, COLS * CW, ROWS * CH, g => {
       for (let v = 0; v < SHOPS.length + PLAIN_VARIANTS; v++)
-        drawFacade(g, (v % COLS) * CW, Math.floor(v / COLS) * CH, CW, CH, v, rnd);
+        drawWall(g, (v % COLS) * CW, Math.floor(v / COLS) * CH, CW, CH, v, rnd);
     }, rnd);
     const base = new THREE.BoxGeometry(1, 1, 1);
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
@@ -332,19 +424,32 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     plan.buildings.forEach((b, bi2) => {
       mtx.compose(new THREE.Vector3(b.x, b.h / 2, b.z), q,
         new THREE.Vector3(b.w, b.h, b.d));
-      // واجهة المحل على جهة الشارع فقط؛ باقي الجهات سادة (لا يفط على الضهر/الزقاق)
+      // عائلة حائط واحدة للمبنى من بذرته؛ واجهة المحل على جهة الشارع فقط،
+      // جانب الجار طوب مكشوف دائمًا، وجانب الشارع/الظهر بعائلة المبنى
+      const family = b.shop ? SHOPS.length + Math.floor(b.seed * PLAIN_VARIANTS) % PLAIN_VARIANTS
+        : b.variant;
+      const streetSide = b.ox > 0 ? 'E' : 'W';
       const faceVariant = f => {
-        const names = ['E', 'W', 'T', 'B', 'S', 'N'];
-        if (b.shop && names[f] !== b.face) return SHOPS.length + (bi2 % PLAIN_VARIANTS);
-        return b.variant;
+        const name = ['E', 'W', 'T', 'B', 'S', 'N'][f];
+        if (name === 'T' || name === 'B') return SHOPS.length; // سطح تحت بلاطة السطح
+        if (name === b.face) return b.variant;
+        if (name !== streetSide && (name === 'E' || name === 'W'))
+          return SHOPS.length + 1; // جانب جار: طوب مكشوف
+        return family;
       };
       for (let i = 0; i < bp.count; i++) {
-        const variant = faceVariant(Math.floor(i / 4));
-        const u0 = (variant % COLS) / COLS, vTop = 1 - Math.floor(variant / COLS) / ROWS;
+        const f = Math.floor(i / 4), name = ['E', 'W', 'T', 'B', 'S', 'N'][f];
+        const variant = faceVariant(f);
+        const span = (name === 'S' || name === 'N') ? b.w : b.d;
+        const cellU = (variant % COLS) / COLS, cellV = 1 - (Math.floor(variant / COLS) + 1) / ROWS;
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         nor.push(bn.getX(i), bn.getY(i), bn.getZ(i));
-        uv.push(u0 + bu.getX(i) / COLS, vTop - (1 - bu.getY(i)) / ROWS);
-        col.push(b.tint[0], b.tint[1], b.tint[2]);
+        if (name === 'T' || name === 'B') uv.push(cellU + .5 / COLS, cellV + .98 / ROWS);
+        else uv.push( // قصّ بالمتر: أفقي متمركز، رأسي مثبّت من الأرض
+          cellU + ((WALL_W - span) / 2 + bu.getX(i) * span) / WALL_W / COLS,
+          cellV + bu.getY(i) * b.h / WALL_H / ROWS);
+        const shade = name === 'T' ? .82 : 1;
+        col.push(b.tint[0] * shade, b.tint[1] * shade, b.tint[2] * shade);
       }
       for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + bi2 * bp.count);
     });
@@ -361,21 +466,43 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   }
   inst(boxGeo, std({ color: 0x8d7d68, roughness: 1 }),
     plan.buildings.map(b => M(b.x, b.h + .18, b.z, b.w + .5, .36, b.d + .5)), { shadow: true });
-  // بلكونات بارزة حقيقية على الواجهة الأمامية + تكييفات + خزانات + دش (تفاصيل تُخفى في Low بعيدًا)
-  const balconyMats = [], acMats = [], tankMats = [], dishMats = [], awningMats = [], awningColors = [];
+  // بلكونات حقيقية (أمامية + ركنية جانبية E/W): وحدة هندسية واحدة مدمجة
+  // (بلاطة/صدر/خدود/درابزين = 12 quad) تُستنسخ لكل بلكونة في detail،
+  // وبابها الغائر في هندسة الفتحات تحت. تكييفات على الحائط جنب الشبابيك.
+  const acMats = [], tankMats = [], dishMats = [], awningMats = [], awningColors = [];
+  {
+    const conc = rgb(0xbfae94), concD = rgb(0x9a8a70), railC = rgb(0x37474f);
+    const Q = (x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, c, want) =>
+      [[x1, y1, z1], [x2, y2, z2], [x3, y3, z3], [x4, y4, z4], c, want];
+    const unit = quadGeo([
+      Q(-1.5,.29,0, 1.5,.29,0, 1.5,.29,1.1, -1.5,.29,1.1, conc, [0,1,0]),       // بلاطة علوية
+      Q(-1.5,.11,1.1, 1.5,.11,1.1, 1.5,.29,1.1, -1.5,.29,1.1, concD, [0,0,1]), // واجهة بلاطة
+      Q(-1.5,.11,0, 1.5,.11,0, 1.5,.11,1.1, -1.5,.11,1.1, concD, [0,-1,0]),    // بطن بلاطة
+      Q(-1.5,.29,1.1, 1.5,.29,1.1, 1.5,.89,1.1, -1.5,.89,1.1, conc, [0,0,1]),   // صدر أمامي
+      Q(-1.5,.89,.98, 1.5,.89,.98, 1.5,.89,1.1, -1.5,.89,1.1, conc, [0,1,0]),   // كتف الصدر
+      Q(-1.5,.29,.98, 1.5,.29,.98, 1.5,.89,.98, -1.5,.89,.98, concD, [0,0,-1]), // صدر داخلي
+      Q(-1.5,.29,0, -1.5,.29,1.1, -1.5,.89,1.1, -1.5,.89,0, conc, [-1,0,0]),    // خد أيسر خارجي
+      Q(-1.5,.89,0, -1.38,.89,0, -1.38,.89,1.1, -1.5,.89,1.1, conc, [0,1,0]),
+      Q(1.5,.29,0, 1.5,.29,1.1, 1.5,.89,1.1, 1.5,.89,0, conc, [1,0,0]),         // خد أيمن
+      Q(1.38,.89,0, 1.5,.89,0, 1.5,.89,1.1, 1.38,.89,1.1, conc, [0,1,0]),
+      Q(-1.5,.98,1.08, 1.5,.98,1.08, 1.5,1.04,1.08, -1.5,1.04,1.08, railC, [0,0,1]), // درابزين
+      Q(-1.5,1.04,1.0, 1.5,1.04,1.0, 1.5,1.04,1.08, -1.5,1.04,1.08, railC, [0,1,0]),
+    ]);
+    const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
+    inst(unit, std({ roughness: .85, vertexColors: true }),
+      plan.balconies.map(bl => M(bl.x, bl.y, bl.z, 1, 1, 1, ryOf[bl.face])),
+      { parent: detail }); // بلا castShadow: توفير تمريرة الظل
+  }
   for (const b of plan.buildings) {
-    const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+    const dir = FACE_DIR[b.face], tan = [dir[1], -dir[0]];
     const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
     const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
-    for (let f = b.shop ? 2 : 1; f < Math.min(b.floors, 7); f++) for (const off of [-span / 4, span / 4]) { // بلكونة f=1 كانت تقص مظلة/يافطة المحل
-      const px = b.x + dir[0] * (front + .55) + (dir[1] ? off : 0);
-      const pz = b.z + dir[1] * (front + .55) + (dir[0] ? off : 0);
-      balconyMats.push(M(px, f * 3.1 + .2, pz, dir[1] ? 3.4 : 1.1, .18, dir[1] ? 1.1 : 3.4));
-      if (rnd() < .5) acMats.push(M(px + (dir[1] ? 1.2 : dir[0] * .2), f * 3.1 + 1.6, pz + (dir[0] ? 1.2 : dir[1] * .2), .9, .7, .5));
-    }
+    for (let f = 2; f < Math.min(b.floors, 7); f++) for (const u of [-span / 8, span / 8])
+      if (rnd() < .4) { const uu = u + 1.05; // تكييف على الحائط جنب شباك داخلي
+        acMats.push(M(b.x + dir[0] * (front + .3) + tan[0] * uu, f * 3.1 + .62,
+          b.z + dir[1] * (front + .3) + tan[1] * uu, dir[1] ? .9 : .5, .7, dir[1] ? .5 : .9)); }
     if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)،
-      // عمق 1.6م لا ينزل على الأسفلت، وقاع اليافطة 3.58 فوقها بلا قص
-      const tan = [dir[1], -dir[0]], aw = Math.min((span - 3.4) * .92, 11);
+      const aw = Math.min((span - 3.4) * .92, 11);
       awningMats.push(M(b.x + dir[0] * (front + .8) + tan[0] * -1.2, 3.38,
         b.z + dir[1] * (front + .8) + tan[1] * -1.2,
         dir[1] ? aw : 1.6, .14, dir[1] ? 1.6 : aw));
@@ -384,12 +511,11 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     tankMats.push(M(b.x + (b.seed - .5) * b.w * .5, b.h + 1.05, b.z + (rnd() - .5) * b.d * .5, 1, 1, 1));
     dishMats.push(M(b.x + (rnd() - .5) * b.w * .6, b.h + .8, b.z + (rnd() - .5) * b.d * .6, 1, 1, 1, rnd() * 3, .7));
   }
-  const detailBoxMats = [...balconyMats, ...acMats]; // تُدمج مع مقاعد الكورنيش تحت
-  const detailBoxColors = [...balconyMats.map(() => new THREE.Color(0xbfae94)),
-    ...acMats.map(() => new THREE.Color(0xe8e8e8))];
+  const detailBoxMats = [...acMats]; // تُدمج مع مقاعد الكورنيش تحت
+  const detailBoxColors = acMats.map(() => new THREE.Color(0xe8e8e8));
   inst(boxGeo, std({ roughness: .7 }), awningMats, { colors: awningColors, shadow: true });
-  inst(new THREE.CylinderGeometry(.8, .8, 1.4, 10), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
-  inst(new THREE.CylinderGeometry(.55, .55, .08, 12), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
+  inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
+  inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
   // نخل: جذوع bucket + سعف bucket واحد لكل النخل
   inst(new THREE.CylinderGeometry(.16, .24, 6, 7), std({ color: 0x7a5c3e, roughness: 1 }),
@@ -411,14 +537,14 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   for (let x = -176; x <= 176; x += 32) cornicheLampX.push(x);
   inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat,
     [...lampPoleMats, ...cornicheLampX.map(x => M(x, 3.25 + .5, -190.5))]);
-  inst(new THREE.SphereGeometry(.24, 10, 8), lampGlowMat,
+  inst(new THREE.SphereGeometry(.24, 8, 6), lampGlowMat,
     [...lampGlobeMats, ...cornicheLampX.map(x => M(x, 7.1, -190.5))]);
   const cornicheBenchMats = [];
   for (let x = -168; x <= 168; x += 24) if (Math.abs(x + 60) > 8) {
     cornicheBenchMats.push(M(x, .95, -201.5, 2.2, .14, .6));      // قاعدة على البلاطة y=.5
     cornicheBenchMats.push(M(x, 1.35, -200.95, 2.2, .7, .12));    // ظهر جنوبي: القاعد يواجه البحر شمالًا
   }
-  inst(boxGeo, std({ roughness: .9 }), // بلكونات+تكييف+مقاعد كورنيش: bucket تفاصيل واحد
+  inst(boxGeo, std({ roughness: .9 }), // تكييف+مقاعد كورنيش: bucket تفاصيل واحد
     [...detailBoxMats, ...cornicheBenchMats],
     { parent: detail, colors: [...detailBoxColors,
       ...cornicheBenchMats.map(() => new THREE.Color(0x6d4c41))] });
@@ -427,7 +553,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // كل الصناديق الصلبة في bucket واحد ملوّن (trim)، الزجاج bucket، واليفط
   // Mesh مدمج واحد بأطلس يفط من بيانات سماح — الأساسي ظاهر حتى في Low.
   {
-    const trimMats = [], trimColors = [], glassPanels = []; // لوحات داخليات مدمجة (سماح)
+    const glassPanels = []; // لوحات داخليات مدمجة (سماح) — trim معرّف أعلى buildCity
     const C = h => new THREE.Color(h);
     const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x3e2f22), canopyC = C(0xbfae94);
     // صندوق على واجهة مبنى: u إزاحة على الواجهة، n بروز من سطحها، w عرض، d عمق
@@ -475,7 +601,6 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       put(b, u - sg.w / 2 - .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
       put(b, u + sg.w / 2 + .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
     }
-    inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
     // أطلس داخليات 2x8 (خلية 512x144 ≈ نسبة اللوح): كل نوع محل داخلية مرسومة
     // بظلال بضاعته وإضاءة كلفنه، بدل زجاج مصمت. Mesh مدمج واحد = نفس draw
     // call الزجاج القديم ونفس مثلثاته (12/لوح)، بلا أنوار إضافية.
@@ -697,6 +822,59 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     group.userData.signMat = signMat;
   }
 
+
+  // فتحات حقيقية على الواجهات الأربع (جولة 0015): إطار/تجويف غائر 0.14م
+  // (detail، يختفي في Low) + زجاج/شيش/مضاء في الأساسي حتى تبقى الواجهة
+  // مقروءة في Low بلا رسم أطلس. المضاء يستخدم lampGlowMat نفسها فيتوهج
+  // ليلًا مع عواميد النور بلا سطر index جديد. فوق الدور 7 بلا تجويف (LOD).
+  {
+    const glassQ = [], litQ = [], revealQ = [];
+    const FRAME_C = { corniche: 0x5d4632, market: 0x6b4a2f, popular: 0x74563a,
+      upscale: 0x3a3f44, residential: 0x5d4632 };
+    const SHUT_C = { corniche: [0x2e7d8c, 0x24507a], market: [0x4a7a5a, 0x7a4a2e],
+      popular: [0x4a7a72, 0x5a7a9a, 0xb98a3a], upscale: [0x1f4a3a, 0x333a40],
+      residential: [0x3f6b4f, 0x6b4a2f] };
+    const sillC = rgb(0xd8cfbc), glassC = rgb(0x22384a), curtainC = rgb(0x8a7a5e);
+    for (const o of plan.openings) {
+      const b = plan.buildings[o.building], dir = FACE_DIR[o.face], tan = [dir[1], -dir[0]];
+      const front = (o.face === 'S' || o.face === 'N') ? b.d / 2 : b.w / 2;
+      const P = (u, y, n) => [b.x + dir[0] * (front + n) + tan[0] * u, y,
+        b.z + dir[1] * (front + n) + tan[1] * u];
+      const rect = (arr, w, h, n, color) => arr.push([
+        P(o.u - w / 2, o.y - h / 2, n), P(o.u + w / 2, o.y - h / 2, n),
+        P(o.u + w / 2, o.y + h / 2, n), P(o.u - w / 2, o.y + h / 2, n),
+        color, [dir[0], 0, dir[1]]]);
+      const frameC = rgb(FRAME_C[b.district] || 0x5d4632);
+      if (o.faceKind === 'front' || o.faceKind === 'side')
+        rect(glassQ, o.w + .24, o.h + .24, .012, frameC); // حلقة إطار شارعية (ظاهرة في Low)
+      const pick = hash01(o.building * 7919 + o.floor * 31 + Math.round((o.u + 20) * 10));
+      if (o.lit && !o.shutter) rect(litQ, o.w, o.h, .025, rgb(0xfff2cc));
+      else if (o.shutter) { const sc = SHUT_C[b.district] || SHUT_C.residential;
+        rect(glassQ, o.w, o.h, .025, rgb(sc[Math.floor(pick * sc.length) % sc.length])); }
+      else rect(glassQ, o.w, o.h, .025, pick < .2 ? curtainC : glassC);
+      if (o.floor < 8) { // تجويف: جوانب مائلة + عتبة من إطار بارز 0.16م لزجاج 0.02م
+        const ow = o.w + .24, oh = o.h + .24, dark = frameC.map(v => v * .72);
+        revealQ.push([P(o.u - ow/2, o.y - oh/2, .16), P(o.u + ow/2, o.y - oh/2, .16),
+          P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
+        revealQ.push([P(o.u - ow/2, o.y - oh/2, .16), P(o.u - ow/2, o.y + oh/2, .16),
+          P(o.u - o.w/2, o.y + o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), frameC,
+          [tan[0], 0, tan[1]]]);
+        revealQ.push([P(o.u + ow/2, o.y - oh/2, .16), P(o.u + ow/2, o.y + oh/2, .16),
+          P(o.u + o.w/2, o.y + o.h/2, .02), P(o.u + o.w/2, o.y - o.h/2, .02), frameC,
+          [-tan[0], 0, -tan[1]]]);
+        if (o.kind === 'door') rect(revealQ, .07, o.h, .04, dark); // قائم باب البلكونة
+      }
+    }
+    add(new THREE.Mesh(quadGeo(glassQ),
+      std({ roughness: .35, metalness: .1, vertexColors: true })), glassQ.length * 2)
+      .receiveShadow = true;
+    add(new THREE.Mesh(quadGeo(litQ), lampGlowMat), litQ.length * 2);
+    const revealMesh = new THREE.Mesh(quadGeo(revealQ),
+      std({ roughness: .85, vertexColors: true }));
+    revealMesh.receiveShadow = true; revealMesh.matrixAutoUpdate = false;
+    detail.add(revealMesh); drawCalls++; triangles += revealQ.length * 2;
+  }
+
   // بنزينة على قطعتها المحجوزة: كانوبي/أعمدة/طلمبات/كشك/يافطة/برج سعر
   const gas = plan.gas;
   const canopy = add(new THREE.Mesh(new THREE.BoxGeometry(18, .6, 14), std({ color: 0xc62828, roughness: .5 })), 12);
@@ -733,9 +911,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const orb = add(new THREE.Mesh(new THREE.SphereGeometry(.62, 14, 10),
     std({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: .35, roughness: .35 })), 280);
   orb.position.set(0, 8.6, 0);
-  const plaza = add(new THREE.Mesh(new THREE.CylinderGeometry(10.5, 10.5, .22, 28),
-    std({ color: 0xd6c9ae, roughness: 1 })), 112);
-  plaza.position.set(-41, .11, -41); plaza.receiveShadow = true;
+  inst(new THREE.CylinderGeometry(10.5, 10.5, .22, 28), std({ roughness: 1 }),
+    [M(-41, .11, -41), M(101, .1, 101)],
+    { receive: true, colors: [new THREE.Color(0xd6c9ae), new THREE.Color(0x558b2f)] });
   const basin = add(new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, .9, 20), stone), 80);
   basin.position.set(-41, .45, -41);
   const water = add(new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, .15, 20),
@@ -743,15 +921,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   water.position.set(-41, .92, -41);
   const fountainPost = add(new THREE.Mesh(new THREE.CylinderGeometry(.22, .4, 2.2, 10), stone), 40);
   fountainPost.position.set(-41, 1.6, -41);
-  const gardenDisc = add(new THREE.Mesh(new THREE.CylinderGeometry(10.5, 10.5, .2, 28),
-    std({ color: 0x558b2f, roughness: 1 })), 112);
-  gardenDisc.position.set(101, .1, 101); gardenDisc.receiveShadow = true;
   const benchMats = [];
   for (const [cx, cz] of [[-41, -41], [101, 101]]) for (let i = 0; i < 6; i++) {
     const a = i / 6 * Math.PI * 2;
     benchMats.push(M(cx + Math.cos(a) * 7.4, .45, cz + Math.sin(a) * 7.4, 2.2, .14, .6, -a));
   }
-  inst(boxGeo, std({ color: 0x6d4c41, roughness: .9 }), benchMats);
+  for (const bm of benchMats) pushTrim(bm, new THREE.Color(0x6d4c41)); // مقاعد في trim
 
   // كوبري مشاة فوق الشارع الرئيسي عند z=-90 + جسر/لسان الكورنيش فوق البحر
   const bridgeMat = std({ color: 0x90a4ae, roughness: .55, metalness: .35 });
@@ -763,8 +938,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   for (const dz of [-1.55, 1.55]) railMats.push(M(0, 6.92, -90 + dz, 27, .1, .1));
   for (const side of [-1, 1]) for (let i = 0; i < 9; i++)
     stepMats.push(M(side * (14.2 + i * .85), 5.25 - i * .62, -90, .9, .28, 3.2));
-  inst(boxGeo, bridgeMat, railMats, { parent: detail });
-  inst(boxGeo, stone, stepMats);
+  for (const sm of stepMats) pushTrim(sm, new THREE.Color(0xd8cfbc)); // درجات كوبري في trim
   const pier = add(new THREE.Mesh(new THREE.BoxGeometry(7, .7, 66), stone), 12);
   pier.position.set(-60, 1.1, -196 - 30); pier.castShadow = true;
   inst(new THREE.CylinderGeometry(.35, .45, 2.2, 8), bridgeMat,
@@ -772,15 +946,18 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const pierRail = [];
   for (let z = -198; z >= -258; z -= 4) for (const dx of [-3.3, 3.3]) pierRail.push(M(-60 + dx, 2.0, z, .09, 1.1, .09));
   for (const dx of [-3.3, 3.3]) pierRail.push(M(-60 + dx, 2.56, -228, .1, .1, 64));
-  inst(boxGeo, bridgeMat, pierRail, { parent: detail });
+  inst(boxGeo, bridgeMat, [...railMats, ...pierRail], { parent: detail }); // درابزينان في bucket
   const pavilion = add(new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 8), std({ color: 0xc62828, roughness: .7 })), 32);
   pavilion.position.set(-60, 5.4, -256);
 
+  inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, lamps: plan.lamps.length,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     entrances: plan.entrances.length, signs: plan.signs.length,
+    openings: plan.openings.length, balconies: plan.balconies.length,
+    litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
     violations: validatePlacement(plan),
     districts: [...new Set(plan.buildings.map(b => b.district))],
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
