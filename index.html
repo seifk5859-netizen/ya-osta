@@ -1031,7 +1031,7 @@ import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, sh
 import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition, signalFor, signalBlink } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor, duskStep, poolVertexColors } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
-import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs';
+import { planCrosswalkMarkings, planMinimapStatic, planMainStreetMarkings } from './src/roads/markings.mjs';
 import { buildTrafficSignals } from './src/roads/signals.mjs'; // إشارات مرور مصرية مرئية (تمارا ao) // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
@@ -1164,7 +1164,7 @@ const GAS = city.GAS;
 const lampGlowMat = city.lampGlowMat;
 const sea = city.sea;
 const roadCenters = city.plan.roadCenters;
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحاتها، حتمية بلا rnd
 const medianLamps = planMedianLamps(medianPlan); // 12 عمودًا بذراعين على الجزيرة
 city.stats.medianLamps = medianLamps.length; // حزمة t: stats.lamps يعكس المرسوم كله
@@ -1176,51 +1176,36 @@ const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, vertexColors:
 /* خطوط طريق تمارا (8a465c1): منتصف + حواف + زيبرا + أسهم يوتيرن
    في InstancedMesh واحدة بنفس lineMat (شريحة أداء: كانت خطوط
    وزيبرا bucketين منفصلين بنفس الخامة/الهندسة، -1 draw call) */
-const lineMatsAll = [];
+const lineMatsAll = []; // {matrix,color} دهان ممسوح بدرجات لكل قطعة
+let curbRampWedges = [];
 {
-  const dashMats = lineMatsAll, dummy = new THREE.Object3D();
+  const dummy = new THREE.Object3D();
   const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-  const pushLine = (x, z, sx, sz) => {
-    dummy.position.set(x, 0.03, z); dummy.quaternion.copy(flat); dummy.scale.set(sx, sz, 1);
-    dummy.updateMatrix(); dashMats.push(dummy.matrix.clone());
-  };
-  for (const c of roadCenters) for (const vertical of [true, false]) {
-    for (let s = -CITY / 2 + 4; s < CITY / 2 - 2; s += 8) {
-      if (roadCenters.some(rc => Math.abs(s - rc) < 10.5)) continue;
-      // لا خط منتصف تحت جزيرة x=0 (يظهر في الفجوات والفتحات بس)
-      if (vertical && c === MEDIAN.avenueX &&
-          medianPlan.segments.some(seg => s + 1.6 > seg.z0 && s - 1.6 < seg.z1)) continue;
-      pushLine(vertical ? c : s, vertical ? s : c, vertical ? .28 : 3.2, vertical ? 3.2 : .28);
-    }
-    for (let j = 0; j < roadCenters.length - 1; j++) {
-      const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
-      for (const side of [-1, 1])
-        pushLine(vertical ? c + side * 5.85 : mid, vertical ? mid : c + side * 5.85,
-          vertical ? .18 : 40, vertical ? 40 : .18);
-    }
+  // علامات مصرية باينة: داشات ممسوحة متفاوتة، حواف مقطعة بتقف قبل
+  // الزيبرا، شريط أصفر ممنوع وقوف على الرئيسي، أسهم اتجاه قبل كل
+  // تقاطع، منحدرات رصيف ببلاطات تحذير صفرا، زيبرا بدرجات ممسوحة
+  // وخطوط وقف ساطعة. التخطيط النقي في markings.mjs بلا rnd.
+  const plan = planMainStreetMarkings(roadCenters, ROAD, BLOCK, medianPlan.segments);
+  curbRampWedges = plan.wedges;
+  for (const m of plan.paint) {
+    dummy.position.set(m.x, 0.04, m.z);
+    dummy.quaternion.copy(flat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, m.ry || 0)));
+    dummy.scale.set(m.sx, m.sz, 1); dummy.updateMatrix();
+    const yellow = m.kind === 'curb-yellow' || m.kind === 'ramp-tactile';
+    const base = yellow ? [0.95, 0.76, 0.19] : [0.96, 0.94, 0.86];
+    lineMatsAll.push({ matrix: dummy.matrix.clone(),
+      color: new THREE.Color(base[0] * m.shade, base[1] * m.shade, base[2] * m.shade) });
   }
-  window.__tamaraRoadLines = dashMats.length; // تُرسم مع الزيبرا تحت
+  window.__tamaraRoadLines = lineMatsAll.length;
+  window.__tamaraMarkings = { paint: plan.paint.length, ramps: plan.wedges.length };
 }
 
 /* تفاصيل شارع تمارا: عبور مشاة + مطبات معلّمة — InstancedMesh (draw call واحد لكل نوع)
    حتمية بالكامل من roadCenters، بلا استهلاك rnd حتى لا يتغير توليد باقي المدينة. */
 {
-  const stripeMats = [];
+  const stripeMats = []; // {matrix,color} أسهم يوتيرن
   const dummy = new THREE.Object3D();
   const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-  const pushFlat = (x, z, sx, sz) => {
-    dummy.position.set(x, 0.04, z); dummy.quaternion.copy(flat); dummy.scale.set(sx, sz, 1);
-    dummy.updateMatrix(); stripeMats.push(dummy.matrix.clone());
-  };
-  // عبور مشاة بمقاس واقعي (حزمة q، بند رفاعي seq492-8: الزيبرا كانت عملاقة):
-  // 11 خطًا 0.6م بفجوة 0.6 وعمق نطاق 3.4م (7.3..10.7) بدل 5 خطوط 1.4×2.6،
-  // وخط توقف على 12.2م بفجوة صافية ~1.28م. التخطيط النقي في markings.mjs
-  // (استثناء شمال الكورنيش وحارة الاقتراب فقط محفوظان هناك)، بلا rnd.
-  let stopLines = 0;
-  for (const m of planCrosswalkMarkings(roadCenters, ROAD, BLOCK)) {
-    pushFlat(m.x, m.z, m.sx, m.sz);
-    if (m.kind === 'stop') stopLines++;
-  }
   // أسهم يوتيرن مرسومة في حارة الاقتراب قبل كل فتحة جزيرة (نفس bucket
   // الزيبرا وlineMat، صفر draw calls جديدة): ساقان + وصلة + رأس سهم راجع.
   let uTurnMarkings = 0;
@@ -1228,7 +1213,7 @@ const lineMatsAll = [];
     dummy.position.set(x, 0.045, z);
     dummy.quaternion.copy(flat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, ry)));
     dummy.scale.set(sx, sz, 1); dummy.updateMatrix();
-    stripeMats.push(dummy.matrix.clone()); uTurnMarkings++;
+    stripeMats.push({ matrix: dummy.matrix.clone(), color: new THREE.Color(0.86, 0.84, 0.77) }); uTurnMarkings++;
   };
   for (const o of medianPlan.openings) {
     const gzS = o.z - 8; // اقتراب جنوبي (+z) في الحارة الغربية x=-3.4
@@ -1249,14 +1234,34 @@ const lineMatsAll = [];
   const lineGeo = new THREE.PlaneGeometry(1, 1);
   const quadrants = [[], [], [], []];
   for (const m of allLines)
-    quadrants[(m.elements[12] >= 0 ? 1 : 0) + (m.elements[14] >= 0 ? 2 : 0)].push(m);
+    quadrants[(m.matrix.elements[12] >= 0 ? 1 : 0) + (m.matrix.elements[14] >= 0 ? 2 : 0)].push(m);
   for (const mats of quadrants) {
     if (!mats.length) continue;
     const stripes = new THREE.InstancedMesh(lineGeo, lineMat, mats.length);
-    mats.forEach((m, i) => stripes.setMatrixAt(i, m));
+    mats.forEach((m, i) => { stripes.setMatrixAt(i, m.matrix); stripes.setColorAt(i, m.color); });
     stripes.instanceMatrix.needsUpdate = true;
+    if (stripes.instanceColor) stripes.instanceColor.needsUpdate = true;
     stripes.computeBoundingSphere?.();
     scene.add(stripes);
+  }
+  // منحدرات رصيف خرسانية عند طرفي زيبرا الرئيسي: منشور وتد واحد
+  // InstancedMesh (+1 draw call) من ارتفاع الرصيف لصفر عند الأسفلت
+  {
+    const v = new Float32Array([-0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5, -0.5,1,-0.5, -0.5,1,0.5]);
+    const idx = [0,1,2, 0,2,3, 0,4,5, 0,5,3, 4,1,2, 4,2,5, 0,1,4, 3,5,2];
+    const wedgeGeo = new THREE.BufferGeometry();
+    wedgeGeo.setAttribute('position', new THREE.BufferAttribute(v, 3));
+    wedgeGeo.setIndex(idx); wedgeGeo.computeVertexNormals();
+    const ramps = new THREE.InstancedMesh(wedgeGeo,
+      new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 0.95 }), curbRampWedges.length);
+    curbRampWedges.forEach((w, i) => {
+      dummy.position.set(w.x, 0, w.z);
+      dummy.quaternion.setFromEuler(new THREE.Euler(0, w.ry, 0));
+      dummy.scale.set(w.sx, w.h, w.sz); dummy.updateMatrix();
+      ramps.setMatrixAt(i, dummy.matrix);
+    });
+    ramps.instanceMatrix.needsUpdate = true;
+    ramps.receiveShadow = true; scene.add(ramps);
   }
   // صناديق الطريق كلها bucket واحد بألوان instance (شريحة أداء):
   // مطبات + جزيرة وسطى + أعمدة إنارة الجزيرة كانت 3 رسومات دائمة.
