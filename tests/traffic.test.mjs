@@ -5,7 +5,7 @@ import {
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
-  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT, parkBrakeLight, brakeTailEmissive, brakeHoldState,
+  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT, parkBrakeLight, resumeBrakeLight, brakeTailEmissive, brakeHoldState,
 } from '../src/roads/traffic.mjs';
 import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE, pedestrianState } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
@@ -1255,6 +1255,27 @@ check('r260 نور فرملة: تصفير لحظة الإخفاء وحفظ stopp
   assert.ok(Math.abs(brakeTailEmissive(1, 1) - 2.4) < 1e-9);
   assert.equal(brakeTailEmissive(NaN, NaN), 0.35);
   assert.deepEqual(parkBrakeLight(null), { level: 0, on: false, onFor: 0, creepOffFor: 0, stoppedFor: 0 });
+});
+check('r271 استئناف cull: واقف إشارة يرجع مولعًا ومتسارع لا نور وهمي', () => {
+  const parked = parkBrakeLight({ level: 1, on: true, onFor: 9, stoppedFor: 9 });
+  // hold: كامل فورًا لا صعود، onFor=minOn فلا تأخير إطفاء، stoppedFor محفوظ
+  assert.deepEqual(resumeBrakeLight(parked, 'hold', -0.1, 0, 'car'),
+    { level: 1, on: true, onFor: BRAKE_LIGHT.minOn, creepOffFor: 0, stoppedFor: 9 });
+  // creep مريّح يولع، وحدود صارمة: سرعة 0.6/1.5 وaccel=creepOn لا تولع
+  assert.equal(resumeBrakeLight(parked, 'creep', -0.1, 1.0, 'car').on, true);
+  assert.equal(resumeBrakeLight(parked, 'creep', -0.04, 1.0, 'motorcycle').on, true, 'موتو -0.04');
+  assert.equal(resumeBrakeLight(parked, 'creep', -0.04, 1.0, 'car').on, false);
+  assert.equal(resumeBrakeLight(parked, 'hold', -0.1, 0.6, 'car').on, false, 'حد hold');
+  assert.equal(resumeBrakeLight(parked, 'creep', -0.1, 1.5, 'car').on, false, 'حد creep');
+  assert.equal(resumeBrakeLight(parked, 'creep', BRAKE_LIGHT.creepOn, 1.0, 'car').on, false, 'مساواة creepOn');
+  // free/متسارع/فاسد: مركون كما هو، بلا استثناء
+  for (const [h, a, v] of [['free', -1, 0], ['creep', 0.3, 1.0], ['hold', NaN, NaN],
+      [null, -1, 0], ['hold', -1, -1], ['creep', -Infinity, 1.0]])
+    assert.deepEqual(resumeBrakeLight(parked, h, a, v, 'car'), parked, `${h}/${a}/${v}`);
+  assert.equal(resumeBrakeLight(null, 'hold', 0, 0, 'car').level, 1);
+  // بعد الاستئناف انطلاق creep يطفي فورًا (onFor=minOn لا يحبس)
+  const resumed = resumeBrakeLight(parked, 'creep', -0.1, 1.0, 'car');
+  assert.equal(brakeLightStep(resumed, 0.6, 1.0, 1 / 60, 'car', { hold: 'creep' }).on, false);
 });
 check('r263 نور فرملة: hold صريح بلا حد 30ث وcreep يفرق عن الدواسة', () => {
   // تصنيف من قيد IDM: توازن وقوف hold، قائد بعيد free، زحف مقيد creep
