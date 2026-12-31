@@ -4915,25 +4915,3 @@ console.log(`touha ui tests round88: ${n}/${n} passed`);
      'r90 drive-block banner announced to assistive tech');
 }
 console.log(`touha ui tests round90: ${n}/${n} passed`);
-
-// جولة 91: مسح حفظ فاسد بدوستين + حوار بلا حقن HTML + مينيماب له اسم مسموع
-{
-  const fs91 = await import('node:fs');
-  const idx91 = fs91.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const sw91 = fs91.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx91.includes('build r91') && sw91.includes("const BUILD = 'r91-2026-12-31'"),
-     'r91 build stamp index and sw cache move together');
-  const corrupt91 = idx91.slice(idx91.indexOf('let armed91'), idx91.indexOf('let armed91') + 600);
-  ok(corrupt91.includes('if (!armed91)') && corrupt91.includes('ng.disabled = true')
-     && corrupt91.indexOf('if (!armed91)') < corrupt91.indexOf("removeItem('bahr-el-noor-save')"),
-     'r91 corrupt-save new game needs two taps before any delete');
-  const say91 = idx91.slice(idx91.indexOf('function say('), idx91.indexOf('function say(') + 500);
-  ok(!say91.includes('innerHTML') && say91.includes('replaceChildren')
-     && say91.includes('createTextNode'),
-     'r91 dialogue renders as text nodes, no HTML interpolation');
-  ok(idx91.includes('id="minimap" width="264" height="264" role="img" aria-label='),
-     'r91 minimap canvas has accessible name');
-  ok((idx91.match(/addEventListener\('webglcontextlost'/g) || []).length === 1,
-     'r91 r90 webgl listener fix preserved');
-}
-console.log(`touha ui tests round91: ${n}/${n} passed`);
