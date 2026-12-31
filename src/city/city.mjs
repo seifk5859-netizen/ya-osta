@@ -1827,7 +1827,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
   let shopBladeSigns = 0, shopBladeGlowTris = 0, identityFlatSegs = 0;
-  let shopShuttersClosed = 0, shopShuttersHalf = 0; // شيش محلات مقفول/نصف (سماح 17:45) // يفط عمودية + بلاط هوية r181
+  let shopShuttersClosed = 0, shopShuttersHalf = 0;
+  let shopInteriorStretchAfterMax = 0, shopInteriorRepeatMax = 1; // سماح 18:30 // شيش محلات مقفول/نصف (سماح 17:45) // يفط عمودية + بلاط هوية r181
   // أنواع خدمية لها يافطة عمودية نصية من الأطلس (تحت)؛ تعريف واحد
   // مشترك حتى لا يحصل المحل على يافطتين عموديتين (سماح 14:30:
   // كانت 28 محلًا من 70 بيافطة لون بلا نص + يافطة نص معًا).
@@ -3293,22 +3294,43 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // كما في واجهات المحلات الحقيقية، وشريطا كشف غامقان يسدان درجة
         // العمق بين الوسطى والجانبيتين.
         const W = sw - .9;
+        // تمدد الداخلية أفقيًا (سماح 18:30): قصّ الخلية 491.5x121px
+        // نسبته 4.06 وارتفاع اللوح 2.71م فيطابق عرض 11.01م؛ أوسع من
+        // كده كانت الصورة كلها تتمدد حتى 1.43 مرة (ثلاجة السوق
+        // المرسومة 74px تقرأ 2.36م عرضًا عند W=15.7م). الحل في
+        // حلقة UV تحت: تكرار مرآتي بعامل W/11.01 للمحلات الأوسع
+        // فقط فكثافة التكسل ثابتة والتمدد 1.00، +مثلثان/محل متأثر وصفر draws.
+        shopInteriorStretchAfterMax = Math.max(shopInteriorStretchAfterMax, Math.min(1, W / 11.01));
+        shopInteriorRepeatMax = Math.max(shopInteriorRepeatMax, W / 11.01);
         const cs = closedState(b, shop.kind); // قبل البايات: يُخزَّن فيها لإطفاء توهج ليل المقفول
         const bayS = (1 - bayC) / 2;
         const bays = [[-(1 + bayC) / 4, bayS, sideN],
           [0, bayC, centN], [(1 + bayC) / 4, bayS, sideN]];
-        for (const [fc, fw, n] of bays)
+        // خط مرآة الداخلية (سماح 18:30): عند frac=11.01/W داخل باية
+        // غالبًا، وUV الرؤوس وحدها لا تطوي داخل الquad (استكمال خطي
+        // يجمّد شريحة)، فالباية التي فيها الخط تنقسم لوحين متلاصقين
+        // عند الخط نفسه بلا فجوة إضافية: +مثلثان/محل متأثر وصفر
+        // draw calls، والطيّ عند رأس فعلي في حلقة UV تحت.
+        const seamF = W > 11.01 ? 11.01 / W : 2;
+        for (const [fc, fw, n] of bays) {
           // حصة الخلية بحسب موضع اللوح الفيزيائي لا ثلث ثابت (سماح
           // 16:30): البايات غير متساوية (وسطى bayC وجانبية bayS) فالثلث
           // كان يكسر مقياس الصورة عند القوائم حتى 1.51 مرة. uf0/uf1
           // على حواف اللوح نفسه (fw*W-.04) فالكثافة 1/W في الثلاث،
           // والفجوة .04/W خلف القائمة (عرضها .10-.16) محجوبة أصلًا.
-          glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
-            y: 1.605, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W), // قمة 2.96 خلف العتب (أعلى قاع عتب 2.95) فلا شق 2سم، والقاع ثابت .25 (سماح 14:45)
-            w: fw * W - .04, h: 2.71, d: .08, face: b.face, kind: shop.kind, cs,
-            uf0: .5 + fc - (fw * W - .04) / (2 * W),
-            uf1: .5 + fc + (fw * W - .04) / (2 * W),
-            flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
+          const a0 = .5 + fc - (fw * W - .04) / (2 * W);
+          const a1 = .5 + fc + (fw * W - .04) / (2 * W);
+          const spans = (seamF > a0 && seamF < a1)
+            ? [[a0, seamF], [seamF, a1]] : [[a0, a1]];
+          for (const [sa, sb] of spans)
+            glassPanels.push({ x: b.x + dir[0] * (front + n) +
+                tan[0] * (u + ((sa + sb) / 2 - .5) * W),
+              y: 1.605, z: b.z + dir[1] * (front + n) +
+                tan[1] * (u + ((sa + sb) / 2 - .5) * W), // قمة 2.96 خلف العتب (أعلى قاع عتب 2.95) فلا شق 2سم، والقاع ثابت .25 (سماح 14:45)
+              w: (sb - sa) * W, h: 2.71, d: .08, face: b.face, kind: shop.kind, cs,
+              glassW: W, uf0: sa, uf1: sb,
+              flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
+        }
         for (const mu of [-bayC / 2 * W, bayC / 2 * W])
           put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620)); // كشف متراجع وجهه .13
         put(b, u, stallH / 2, .13, W, stallH, .1, pilC, trimMats, trimColors, false, 'faceTop'); // ظهرها نحو الزجاج وجانباها في عمودي الواجهة
@@ -3898,7 +3920,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // ونصف المقفول تسريب خافت .3 تحت الحافة لا توهج محل مفتوح
           night.push(pn.cs === 2 ? 0 : pn.cs === 1 ? .3 : 1);
           const frac = pn.uf0 + (lx + .5) * (pn.uf1 - pn.uf0); // حصة فيزيائية لا ثلث (سماح 16:30)
-          uv.push(u0 + .01 + (flip ? 1 - frac : frac) * .48,
+          // تكرار مرآتي (سماح 18:30): المحل الأوسع من 11.01م يعيد
+          // آخر شريط من الخلية مرآتيًا بدل تمديد الصورة كلها، فالثلاجة
+          // والرفوف بمقياس واحد في كل محل. خط المرآة عند frac=11.01/W
+          // متصل بلا قفزة UV؛ عيبه المعلن تكرار مرآتي لآخر 43% كحد
+          // أقصى من الداخلية عند أوسع محل، أهون من تشويه 1.43 مرة.
+          const rep = Math.max(1, (pn.glassW || 11.01) / 11.01);
+          const sc = frac * rep, pp = sc > 1 ? 2 - sc : sc;
+          uv.push(u0 + .01 + (flip ? 1 - pp : pp) * .48,
             vTop - .01 - (.5 - ly) * .105);
           col.push(tint[0], tint[1], tint[2]);
         }
@@ -5738,7 +5767,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     landmarkBoxes, landmarkTris: landmarkBoxes * 10,
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
-    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, shopShuttersClosed, shopShuttersHalf, shopShutterClosedBottomY: .18, shopShutterHalfBottomY: 1.42, shopShutterTopY: 2.95, shopShutterClosedSlats: 15, shopShutterHalfSlats: 9, shopShutterLockY: .29, // 17:45 قاع الشيش المقفول على الرصيف وقفله على قضيب القاع // 17:00 تحت قاع العارضة 3.22
+    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, shopShuttersClosed, shopShuttersHalf, shopShutterClosedBottomY: .18, shopShutterHalfBottomY: 1.42, shopShutterTopY: 2.95, shopShutterClosedSlats: 15, shopShutterHalfSlats: 9, shopShutterLockY: .29, shopInteriorStretchAfterMax: +shopInteriorStretchAfterMax.toFixed(3), shopInteriorRepeatMax: +shopInteriorRepeatMax.toFixed(3), shopInteriorFridgeMaxW: 1.66, // 17:45 قاع الشيش المقفول على الرصيف وقفله على قضيب القاع // 17:00 تحت قاع العارضة 3.22
     // عمق واجهة r199 في Mesh المباني القائم (صفر draws، يظهر Low)
     facadeDepthItems: facadeDepth.items.length,
     facadeDepthCornices: facadeDepth.cornices,
