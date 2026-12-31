@@ -168,7 +168,7 @@ const grp224 = readFileSync(new URL('../src/ui/touha/grips.mjs', import.meta.url
 const phn224 = readFileSync(new URL('../src/ui/touha/phone-state.mjs', import.meta.url), 'utf8');
 ok(idx.includes('body #touha-offer,body #touha-jobstrip,body #touha-nav{top:calc(184px') && !idx.includes('#touha-jobstrip,body #touha-nav{top:calc(184px + env(safe-area-inset-top,0px))!important'), 'r229 portrait JS stacking wins, strip not buried under banner');
 ok(idx.includes('body #startBtn{order:99!important;position:sticky!important') && idx.includes('body #yaLoadSteps{display:none!important}'), 'r224 start button truly sticky + short portrait loader steps hidden');
-ok(idx.includes('body #touha-offer{max-height:calc(100dvh - 176px)!important'), 'r224 landscape offer text visible not zero-height');
+ok(idx.includes('body #touha-offer{max-height:calc(100dvh - 148px)!important'), 'r252 landscape offer text visible not 14px slit');
 ok(idx.includes('fallbackCancelArmKey224') && idx.includes('Date.now() - fallbackCancelArmAt < 350'), 'r224 fallback cancel arm bound to job + Enter repeat guard');
 ok(idx.includes('بطارية الموبايل ممتلئة') && idx.includes('otherRev > saveRev && other.tabId === TAB_ID'), 'r224 full charge no cooldown burn + duplicate tab rev guard');
 ok(aud.includes('radioBus: 0.9') && aud.includes('comp.threshold.value = -4.5'), 'r224 radio under engine + compressor not mix processor');
@@ -294,6 +294,20 @@ ok(idx.includes('left:calc(308px') && idx.includes('#wheelHud'), 'r242 goal pill
   for(let i=0;i<600;i++){ const r=mov231.stepHero(hero,{x:Math.sin(i/60*2.2),z:Math.cos(i/60*2.2),run:false},1/60,[]); steps+=r.steps||0; }
   ok(steps>0, 'r250 turning still steps'); }
 ok(idx.includes('#resumeBtn{position:sticky') && !idx.includes('#pause .card button{position:sticky') && idx.includes('overscroll-behavior:contain'), 'r250 pause resume only sticky + no pull-refresh leak');
-assert.deepEqual(fails229, [], 'r250 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 192, 'r250 expected check count, deletion must not pass silently');
+// r252 فحوص من عدسات الجولة: استعادة ما مسحه دريناج r251 + سلوكيات
+ok(idx.includes('.ya-modes{grid-template-columns:repeat(3,1fr)') && idx.includes('#driveGearboxBtn,body:has(#pause[style*="flex"]) #driveRadioBtn{display:none!important}'), 'r252 restored modes 3col + gearbox/radio hidden over pause');
+ok(sw185.includes('مفيش اتصال') && sw185.includes('scopePath252') && sw185.includes("parseInt(a.match(/r(\\d+)/)"), 'r252 restored sw offline page + deep-path guard + numeric cache sort');
+ok(idx.includes('max-height:560px){body #gearGate,body #rpmWrap{display:none!important}') && idx.includes('body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden])) #minimap,body:has(#touha-phone.tp-mounted'), 'r252 short portrait objective/minimap not buried');
+ok(aud.includes('api.setRadio(st252)') && aud.includes('!!radioTimer') && aud.includes("freq: 2600, freqEnd: 1900, q: 4"), 'r252 radio revives after ctx reopen + brake audible in cabin');
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'}); tch231.reduceTouchEvent(s,{type:'down',pointerId:2,control:'gas'});
+  for (const c of ['gearUp','gearDown','gearUp']) tch231.reduceTouchEvent(s,{type:'slide',pointerId:2,control:c});
+  ok(s.fired.length===1 && s.fired[0]==='gearUp', 'r252 gear slide back-and-forth fires once per touch, got '+s.fired.join(',')); }
+{ const st=phn231.createPhoneState(); const r1=phn231.sendFamilyNeeds(st); const r2=phn231.sendFamilyNeeds(st);
+  ok(r1.ok && r1.sent===180 && st.wallet===60 && !r2.ok && r2.reason==='nothing_needed' && st.wallet===60, 'r252 family needs sent once, no double debit'); }
+{ const hero=mov231.createHeroState(); const box={minX:2,maxX:5,minZ:-5,maxZ:5};
+  for(let i=0;i<600;i++) mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[box]);
+  ok(Math.abs(hero.x-1.65)<0.01, 'r252 hero stops at wall radius, x='+hero.x.toFixed(3)); }
+ok(idx.includes('offer: null, nextOffer: null, activeJob: null') && idx.includes("removeItem('ya-charge-at220')"), 'r252 reset clears queued/active + charge cooldown');
+assert.deepEqual(fails229, [], 'r252 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 200, 'r252 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

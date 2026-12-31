@@ -342,7 +342,7 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden} 
 }
 @media (max-height:420px) and (orientation:landscape){
  #objective{max-width:min(280px,calc(100vw - 448px))}
- #touha-offer,#touha-jobstrip,#touha-nav{top:calc(88px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);width:min(280px,calc(100vw - 502px));max-width:min(280px,calc(100vw - 502px)) /* r247 عند740 قبول العرض كان تحت فرامل اليد 20.5x37: البانر ينتهي قبل عنقود اليمين */}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(88px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);width:min(280px,max(200px,calc(100vw - 502px)));max-width:min(280px,max(200px,calc(100vw - 502px))) /* r252 بانر لاندسكيب 568 كان 66px وزرا قبول 19px */ /* r247 عند740 قبول العرض كان تحت فرامل اليد 20.5x37: البانر ينتهي قبل عنقود اليمين */}
  body:has(#touha-offer:not([hidden])) #dialogue{opacity:0!important} /* r220 حوار لاندسكيب كان مرسومًا كله فوق أسفل البانر ولا شريط حر أصلًا */
  #touha-phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 }
@@ -599,7 +599,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       // شبكة أمان: رفع الصباع بره الزر وفشل الالتقاط لا يعلّق الكلاكس لحد السقف
       const releaseAll = () => { if (hornPointers.size) { hornPointers.clear(); suppressClickUntil = Date.now() + 700; try { audio?.setHorn?.(false); } catch {} } };
       const docRelease = e => { if (!hornPointers.delete(e?.pointerId ?? 0)) return; suppressClickUntil = Date.now() + 700; if (hornPointers.size === 0) try { audio?.setHorn?.(false); } catch {} }; if (touchButtons) { doc.addEventListener?.('pointerup', docRelease); doc.addEventListener?.('pointercancel', docRelease); hornDocRelease = docRelease; } // بلا أزرار لمس: لا مستمعين على doc أصلًا
-      hornRelease = releaseAll; hornHeldCount = () => hornPointers.size;
+      hornRelease = releaseAll; hornHeldCount = () => hornPointers.size; try { globalThis.addEventListener?.('blur', releaseAll); doc.addEventListener?.('visibilitychange', () => { if (doc.hidden) releaseAll(); }); } catch {} /* r252 كلاكس HUD احتياطي كان يرن بلا إصبع بعد Alt+Tab */
     }
     b.addEventListener('click', () => {
       if (destroyed || hornPointers.size || Date.now() < suppressClickUntil) return; disarmConfirms134(); /* نقر كلاكس/تفاعل بالكيبورد أو اللمس فعل وسيط زي ضغطة الكلاكس */ // touchBtns132 مسار pointer اتعالج في pointerdown فلا توست مزدوج

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin> <!-- r83 seq501: اتصال CDN بدري لا بعد تحليل الصفحة -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
 <!-- r84 seq501: شلال اكتشاف الشريحة كان 3 جولات قبل أول bootPhase؛ preload يلغي جولتين بلا بايت زيادة -->
-<link rel="modulepreload" href="./src/ui/touha/hero.mjs"><!-- r85 hero مباشر كان بره preload: جولة اكتشاف زيادة --><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/mount.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/touch-controls.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/wire.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/hero-controller.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/phone-state.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/hud.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/audio-engine.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/movement.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/grips.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/passenger-voice.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/tab-owner.mjs"><!-- r242 ملفان كانا بره preload فجولة اكتشاف زيادة -->
+<link rel="modulepreload" href="./src/ui/touha/hero.mjs"><!-- r85 hero مباشر كان بره preload: جولة اكتشاف زيادة --><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/mount.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/touch-controls.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/wire.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/hero-controller.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/phone-state.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/hud.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/audio-engine.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/movement.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/grips.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/passenger-voice.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/tab-owner.mjs"><!-- r242 ملفان كانا بره preload فجولة اكتشاف زيادة --><link rel="modulepreload" fetchpriority="low" href="./src/city/city.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/characters/person.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/vehicles/car_model.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/characters/clips.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/vehicles/traffic_bodies.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/roads/traffic.mjs"><!-- r252 أكبر استيرادات مباشرة 1.57MB كانت تُكتشف بعد تحليل HTML -->
 <link rel="preload" href="assets/fonts/noto-ar-Bold.woff2" as="font" type="font/woff2" crossorigin><!-- خط عربي مضمّن: توفو العربي على أجهزة بلا خط عربي نظامي -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1622">
@@ -121,7 +121,9 @@
   @media (max-width:640px){#driveGearboxBtn{left:calc(174px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px))}#driveRadioBtn{left:calc(238px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px))}}
   #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#0009,#000c),url('assets/textures/pause-backdrop.webp') center/cover no-repeat #000a;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))} /* r77 seq466 خلفية استراحة AI webp قهوة ليلية، لون بديل لو ما حملتش */
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
-  #pause .card button{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 18px #101c28} /* r247 زر استئناف الاستراحة كان تحت الطية دائمًا في لاندسكيب */
+  #resumeBtn{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 18px #101c28} /* r252 استعادة r250: القاعدة العامة كانت تلصق كل أزرار الاستراحة فزر الدفتر يدفن «كمّل الوردية» (r251 دريناج مبني على نسخة أقدم مسحها) */
+  #start .card,#pause .card,#yaLoader .ya-card{overscroll-behavior:contain} /* r252 استعادة r250: سحب عند قمة بطاقة كان يسرّب pull-to-refresh */
+  #pause .card{padding-bottom:64px;scroll-padding-bottom:64px} /* r252 آخر محتوى الاستراحة كان تحت زر الاستئناف اللاصق بلا حشو تعويضي */
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
@@ -129,7 +131,7 @@
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
   @media (forced-colors:active){.hud,button{border:1px solid ButtonText!important}button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px}} /* توحة: وضع ألوان النظام القسرية كان يمسح حدود HUD والأزرار وحلقة التركيز */ /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
-  @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
+  @media (max-height:420px) and (orientation:landscape){#pause .card{max-width:min(680px,100%);padding:14px 18px;scroll-padding-bottom:76px}#pause h1{font-size:22px}#pause p{font-size:14px;line-height:1.55;margin:4px 0}#yaLoader .ya-card{width:min(640px,100%);padding-bottom:76px!important;scroll-padding-bottom:76px!important} /* r252 استعادة r250 + حجز لودر لاندسكيب: آخر المحتوى كان تحت زر البدء اللاصق */ #dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
   @media (max-width:640px){#top{min-width:144px;max-width:144px;padding:7px 9px}#top h1{display:none}#top .rating{display:none} /* hudFit126 HUD موبايل أصغر: لوحة144 وخريطة78 وعداد72، وحجز عمود البانر188 يفضل أوسع فلا ركوب */ /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */#minimap{width:78px;height:78px}#speed{width:72px;min-height:72px}#speedVal{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
@@ -186,7 +188,7 @@
     .ya-modes{grid-template-columns:repeat(3,1fr)}
   }
   /* seq874: طارة/عداد/خريطة HUD لا تظهر فوق القائمة قبل البدء */
-  body:not([data-game-started="1"]) #wheelHud,body:not([data-game-started="1"]) #speed,body:not([data-game-started="1"]) #minimap,body:not([data-game-started="1"]) #touha-drive,body:has(#pause[style*="flex"]) #touha-drive,body:has(#pause[style*="flex"]) #wheelHud{display:none!important} /* r247 دواسات مرسومة فوق شاشة البداية وطارة فوق الاستراحة */
+  body:not([data-game-started="1"]) #wheelHud,body:not([data-game-started="1"]) #speed,body:not([data-game-started="1"]) #minimap,body:not([data-game-started="1"]) #touha-drive,body:has(#pause[style*="flex"]) #touha-drive,body:has(#pause[style*="flex"]) #wheelHud,body:has(#pause[style*="flex"]) #driveGearboxBtn,body:has(#pause[style*="flex"]) #driveRadioBtn{display:none!important} /* r252 استعادة r250: زرا فتيس/راديو inert فوق بطاقة الاستراحة */ /* r247 دواسات مرسومة فوق شاشة البداية وطارة فوق الاستراحة */
   @media (max-width:640px) and (min-height:421px){
     /* عداد السرعة في الوسط الفارغ بين العنقودين لا تحت أزرار التوجيه */
     #wheelHud{width:92px;height:92px;bottom:calc(138px + env(safe-area-inset-bottom,0px))}
@@ -233,7 +235,7 @@
   #wheelRing::before{content:'';position:absolute;left:50%;top:50%;width:86%;height:15px;margin:-7.5px 0 0 -43%;background:#1b1b1f;border-radius:8px}
   #wheelRing::after{content:'';position:absolute;left:50%;top:50%;width:15px;height:52%;margin:0 0 0 -7.5px;background:#1b1b1f;border-radius:8px}
   #wheelHub{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffe082,#ff8f00);border:3px solid #26160a;display:flex;align-items:center;justify-content:center;font-size:21px;z-index:2}
-  .wheelHand{position:absolute;top:50%;width:34px;height:44px;margin-top:-22px;border-radius:16px 16px 20px 20px;background:linear-gradient(180deg,#e0ac82,#b97a4e);border:2px solid #6d4525;z-index:3;transition:transform .12s linear}
+  .wheelHand{position:absolute;top:50%;width:28px;height:44px;pointer-events:none; /* r252 إيدين الطارة كانتا تسرقان حافة زر التوجيه/الفرامل 5-10px */margin-top:-22px;border-radius:16px 16px 20px 20px;background:linear-gradient(180deg,#e0ac82,#b97a4e);border:2px solid #6d4525;z-index:3;transition:transform .12s linear}
   #handL{left:-8px;transform-origin:calc(50% + 60px) 50%}#handR{right:-8px;transform-origin:calc(50% - 60px) 50%} /* r173 محور دوران الإيدين مركز الطارة بالضبط فلا تنفصل عن الطوق عند اللف */
   @media (max-width:640px){#wheelHud{width:104px;height:104px;bottom:calc(150px + env(safe-area-inset-bottom,0px))}#needle{height:34px}#handL{transform-origin:calc(50% + 43px) 50%}#handR{transform-origin:calc(50% - 43px) 50%}}
   /* r175: كبسولة غيار r174 رجعت بعد ما كوميت مطبات تامر اتبنى على نسخة قبلها + شريط RPM حي تحت العداد يتشاف مع كل دعسة */
@@ -367,7 +369,7 @@
  #saveState{font-size:12.5px;line-height:1.5;padding:6px 12px}
  #startBtn{min-height:56px;font-size:21px;border-radius:16px}
  #newGameBtn,#installBtn{min-height:48px;font-size:14px}
- .ya-modes{grid-template-columns:repeat(5,1fr);gap:8px}
+ .ya-modes{grid-template-columns:repeat(3,1fr);gap:8px} /* r252 استعادة r250: خمسة أعمدة عند740 بطاقة128px وزر اختيار يلتف 6-12 سطرًا */
  #start .ya-mode{padding:9px 8px 7px;border-radius:14px}
  #start .ya-mode h2{font-size:14.5px;margin:0 0 3px}
  #start .ya-mode p{display:none}
@@ -476,7 +478,7 @@
   }
   /* r224 لاندسكيب قصير: بانر سقفه 125 والثوابت 130 فنص العرض صفر؛ شريط تحت البانر خارج الشاشة؛ زر بدء order5 لا يلتصق */
   @media (max-height:420px) and (orientation:landscape){
-    body #touha-offer{max-height:calc(100dvh - 176px)!important;padding-top:20px!important} /* r228 سقف 96 كان يدفن الشريط والطارة فوق أزرار القبول */
+    body #touha-offer{max-height:calc(100dvh - 148px)!important;padding-top:20px!important} /* r252 سقف H320 كان 144 والثوابت130 فنص العرض شق14px */ /* r228 سقف 96 كان يدفن الشريط والطارة فوق أزرار القبول */
     body #touha-jobstrip.td-below-offer{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;max-height:max(68px,calc(100dvh - 280px))!important} /* r228 عند H320 سقف40 أصغر من زر الإلغاء 48+حشو */
     body #startBtn{order:99!important;position:sticky!important;bottom:0!important} body #start #startBtn{min-height:56px;font-size:21px} /* r228 خصوصية #start button كانت تقتل حجم لاندسكيب */
     body #start .card{padding-bottom:76px!important;scroll-padding-bottom:76px!important}
@@ -487,6 +489,8 @@
     body #yaLoadSteps{display:none!important}
     body #yaLoader .ya-card{padding-bottom:68px!important;scroll-padding-bottom:68px!important}
   }
+  @media (max-width:640px) and (min-height:421px) and (max-height:560px){body #gearGate,body #rpmWrap{display:none!important}body #speed{bottom:calc(186px + env(safe-area-inset-bottom,0px))!important}body #touha-stamina{bottom:calc(170px + env(safe-area-inset-bottom,0px))!important}} /* r252 عداد بورتريه قصير كان يدفن حبة الهدف كلها عند H480 */
+  @media (max-width:640px) and (min-height:421px){body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden])) #minimap,body:has(#touha-phone.tp-mounted:not([hidden])) #minimap{visibility:hidden}body:has(#touha-offer:not([hidden])) #dialogue{opacity:0!important}body #fallbackOffer{max-height:max(170px,calc(100dvh - 425px))!important;overflow:auto!important}} /* r252 بانر/شريط/مثبت كانوا يدفنون المينيماب، وحوار يرسم فوق البانر، واحتياطي بلا سقف يقبل فوق الدواسات */
   @media (forced-colors:active){body #touha-stamina i,body .tp-cell i,body .bar i,body .ya-prepbar i{forced-color-adjust:none}}
 </style>
 <script type="importmap">
@@ -1148,9 +1152,9 @@
     newGameBtn.disabled = true;
     try { var keepSettings = null;
       try { var phoneSave = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null'); keepSettings = phoneSave && phoneSave.settings; } catch (e2) {}
-      localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1');
+      localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); localStorage.removeItem('ya-charge-at220'); /* r252 كولداون شحن الوردية القديمة كان يورث الجديدة */
       // r149/lensFix151 زي زراري شاشة البداية: وردية جديدة تمسح الحفظ لا إعدادات اللاعب، وat جديد يمنع تبويبًا قديمًا يبعث الموبايل القديم فوق الريسيت — زرار اللودر كان يمسح الإعدادات كلها (جودة/فتيس/خط/أزرار)
-      if (keepSettings && typeof keepSettings === 'object' && !Array.isArray(keepSettings)) localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keepSettings, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() }));
+      if (keepSettings && typeof keepSettings === 'object' && !Array.isArray(keepSettings)) localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keepSettings, offer: null, nextOffer: null, activeJob: null, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() }));
     } catch (e) {}
     location.reload();
   });
@@ -1163,7 +1167,7 @@
 <div class="hud" id="objective" role="status" aria-live="polite" aria-atomic="true">🚖 روح للراكب اللي بيشاور لك</div>
 <div class="hud" id="driveWhy" role="status" aria-live="polite" style="opacity:0;pointer-events:none"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
-<div class="hud" id="fallbackOffer" hidden role="alertdialog" aria-label="عرض شغلانة" style="top:calc(120px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:12;pointer-events:auto;background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;width:min(420px,calc(100vw - 502px));text-align:center; /* r247 fallback عند740 كان يغطي عنقود اليمين 89px من القبول */box-shadow:0 12px 40px #000a">
+<div class="hud" id="fallbackOffer" hidden role="alertdialog" aria-label="عرض شغلانة" aria-describedby="fallbackOfferText" style="top:calc(120px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:12;pointer-events:auto;background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;width:min(420px,calc(100vw - 502px));text-align:center; /* r247 fallback عند740 كان يغطي عنقود اليمين 89px من القبول */box-shadow:0 12px 40px #000a">
   <div id="fallbackOfferText" style="font-weight:800;line-height:1.7;overflow-wrap:break-word"></div>
   <div style="display:flex;gap:8px;margin-top:8px">
     <button type="button" id="fallbackAccept" style="flex:1;min-height:52px;border:0;border-radius:14px;background:#2e7d32;color:#fff;font:inherit;font-weight:800;cursor:pointer">✅ اقبل (Y)</button>
@@ -1275,7 +1279,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r253 · 2026-12-31'; // r253/shahd-1942 فوق r252: نعل سند ركوع fixing ما بيغوصش تحت الأرض (كان -3مم في الطلوع seq1221، بقى أدنى +1.0مم وأصابع يمنى +2.5مم بقياس كثيف واحد) برفع حوض مخبوز موضعي، وطفو الركوع مفتوح، بلا إغلاق قبل لعب حي وحكم سيف /* r252 فوق r251: حدث عبور أغطية/شبكات لكل عجلة (enter/exit، نوع وجهة وسرعة موقعة) يُبث yaosta:drainage-crossing للاعب بس لصوت توحة، بلا عقوبة ولا فرملة ترافيك، واختبار تغيير حارة قدام ثم ورا 89/89، بلا إغلاق قبل لعب حي وحكم سيف /* r251 فوق r250: أصابع يمين ركوع fixing ما بتغوصش في النزول (كانت -15.4مم عند 0.38ث، بقت +0.8مم أدنى على المقطع كله) بتعديل مخبوز أول 9 إطارات، بلا إغلاق قبل لعب حي وحكم سيف /* r250 فوق r249: أغطية بالوعات وشبكات تصريف تمارا (2سم) بقت فيزياء عبور عجل للاعب والترافيك بلا تباطؤ مرور ولا عقوبة مطب، وصوت الخبطة لسه مفتوح، بلا إغلاق قبل لعب حي وحكم سيف /* r249 فوق r248: نزول/طلوع ركوع fixing أهدى مخبوزًا (1.1/1.6ث، ذروة حوض -0.53/+0.67) ومفتاح لا يظهر إلا قرب الركوع، بلا إغلاق قبل لعب حي وحكم سيف /* r248 فوق r247: سطح ساق ركوع fixing ملامس الأرض IK مخبوز (كان غائصًا -48مم، seq1184) ونعل سند مزروع، بلا إغلاق قبل لعب حي وحكم سيف /* // r247 فوق r246: قبول عرض بره فرامل اليد وراديو متعادل ومون ووك مقصوص ومسكات شلال من 12 عدسة توحة، بلا إغلاق قبل لعب حي وحكم سيف /* r246 فوق r245: مرور يهدئ قبل المطبات /* // r245 فوق r244: مفتاح ربط بلدي في يد ركوع التصليح fixing بقبضة أصابع وإبهام مقاسين، بلا إغلاق قبل لعب حي وحكم سيف /* // r244 فوق r243: راديو مسموع وكلاكس نبضة لا يرمي وتركيز موبايل وطارة بره الاستراحة من 12 عدسة توحة، بلا إغلاق قبل لعب حي وحكم سيف /* r243 فوق r242: عبور المطب بسرعة له تمن (راحة/ضرر/كبح) بعد لافتات تمارا، بلا إغلاق قبل لعب حي وحكم سيف /* // r242 فوق r241: قدم سند fixing مزروعة IK مخبوز ونعلها على الأرض طوال الركوع وأصابع اليمنى ملامسة (seq1169)، بلا إغلاق قبل لعب حي وحكم سيف /* r240 فوق r239: مطبات مدينة تمارا (seq1164) بقت فيزياء بدرجتيها .07/.14 في الرئيسي والعرضي، max لا مجموع عند التكديس، بلا إغلاق قبل لعب حي وحكم سيف /* r239 فوق r238: مقطع fixing ركوع تصليح UAL كامل الجسم عند الميكانيكي ووشه للعربية بدل تفاعل واقف، بلا إغلاق قبل لعب حي وحكم سيف /* r238: خطوة رتيبة، بطارية من حالة الفتح، يد شبحية، قلم hover، عدّاد لاصق، أجواء مسموعة، بطاقة دليفري، استلام بلا حيطة، Space فرامل يد (seq948) */ */ */
+const BUILD_STAMP = 'build r254 · 2026-12-31'; // r254 فوق r253: استعادة إصلاحات r250 اللي مسحها دريناج مبني على نسخة أقدم + بورتريه قصير وراديو يرجع وفرامل مسموعة من 12 عدسة توحة، مع حدث عبور الأغطية r252 وركوع شهد r253 محفوظين، بلا إغلاق قبل لعب حي وحكم سيف
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1305,12 +1309,12 @@ try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = B
       el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 10) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length + Object.keys(sv.motoPrep?.done || {}).length, 0, 99)} — تدريبات محفوظة ${cl(Object.keys(sv.prep?.busTrainDone || {}).length + Object.keys(sv.prep?.truckTrainDone || {}).length + Object.keys(sv.motoPrep?.trainDone || {}).length, 0, 99)} — الوقت ${hh167}:${mm167} — الهدف: ${goal167}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
-        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} // r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب
+        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); localStorage.removeItem('ya-charge-at220'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, offer: null, nextOffer: null, activeJob: null, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} // r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب
         location.reload(); };
     }  } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false; let armed91 = false;
       ng.onclick = () => { if (!armed91) { armed91 = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         ng.disabled = true;
-        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} /* r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب */ location.reload(); }; } }
+        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); localStorage.removeItem('ya-charge-at220'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, offer: null, nextOffer: null, activeJob: null, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} /* r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب */ location.reload(); }; } }
 }
 const touhaWatchdog = () => { const b = document.getElementById('startBtn');
   if (!b || !b.disabled) return;
@@ -3193,8 +3197,8 @@ function handleOfferResult(r) {
     if (sameId84(game.passenger?.offerId)) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
       const boardingMesh = rideAnim?.kind === 'board';
       prepGoalHoldUntil162 = Date.now() + 20000; clearPassenger(); if (wasDropoff && !wasDelivery && !boardingMesh) startAlighting(alightAt); // إلغاء أثناء قفل الباب: جسم الركوب نفسه يخرج راجعًا، لا جسم قاعد مكرر // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
-      const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
-    else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; restoredOfferPending = false; persist(); schedulePassengerOffer(3); /* r217 رفض/إلغاء بلا حفظ فوري كان يبعث العرض المرفوض بعد قتل التبويب */ toast(offerGoneToast167('اتلغى العرض 🚖')); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد // r167 ورجوع المعاينة/التدريب معلن
+      const svC = persist(); schedulePassengerOffer(4); toastSaved(svC, /* r252 إلغاء بعد قبول كان أسرع من الرفض: إعادة سحب بلا خصم */ wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
+    else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; restoredOfferPending = false; persist(); schedulePassengerOffer(4); /* r252 كولداون إلغاء = رفض */ /* r217 رفض/إلغاء بلا حفظ فوري كان يبعث العرض المرفوض بعد قتل التبويب */ toast(offerGoneToast167('اتلغى العرض 🚖')); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد // r167 ورجوع المعاينة/التدريب معلن
     return;
   }
   if (!offerCandidate || !sameId84(offerCandidate.offerId)) return; // r207 نتيجة مجهولة/مكررة: تجاهل كامل، كانت تمسح مرشحًا حيًا وتلغي شغلانة مقبولة
@@ -3459,7 +3463,7 @@ function persist() {
     } // حذف/فساد خارجي: أعد الكتابة، dedupe لا يكذب نجاحًا
   }
   if (saveRev >= Number.MAX_SAFE_INTEGER - 2) {
-    if (revRebasePending && otherOk && cleanRev(other?.rev) === saveRev) {
+    if ((revRebasePending || saveRev >= Number.MAX_SAFE_INTEGER - 4) && otherOk && cleanRev(other?.rev) === saveRev) { /* r252 وصول للسقف أثناء الجلسة كان قفل حفظ دائم برسالة تبويب تاني كاذبة */
       saveRev = 0; revRebasePending = false; // إعادة تأسيس مرة واحدة والمخزن كما هو عند التحميل
     } else { markSaveStale(); return false; } }
   const preserved = {};
@@ -4272,8 +4276,9 @@ slice?.setHostStale?.(saveStale);
       const btn = forwarded205.get(e.pointerId ?? 0);
       if (!btn) return;
       e.preventDefault(); e.stopPropagation();
-      if (type !== 'pointermove') forwarded205.delete(e.pointerId ?? 0);
-      btn.dispatchEvent(synth205(type, e));
+      const lostUp252 = type === 'pointermove' && (e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0; /* r252 رفع ماوس بره النافذة كان يعلّق البنزين ويبتلع كل حركة */
+      if (type !== 'pointermove' || lostUp252) forwarded205.delete(e.pointerId ?? 0);
+      btn.dispatchEvent(synth205(lostUp252 ? 'pointerup' : type, e));
     }, true);
   }
 }
@@ -4475,7 +4480,7 @@ function toggleHeroMode() {
     persist(); toast(matchMedia('(pointer:coarse)').matches ? 'نزلت من التاكسي 🚶 عصاية المشي على الشاشة، وزر التفاعل جنب الباب للركوب' : 'نزلت من التاكسي 🚶 WASD/الأسهم للمشي، Shift للجري، F جنب العربية للركوب');
   } else {
     const h = heroPos();
-    if (Math.hypot(h.vx ?? 0, h.vz ?? 0) > 2.5) return toast('هدّي الأول وبعدين اركب 🚖'); // r69 لا اختفاء لحظي من الجري
+    if (Math.hypot(h.vx ?? 0, h.vz ?? 0) > 1.6) return toast(/* r252 بوابة ركوب 2.5 كانت تناقض رفض المتحكم فوق1.6 فيتبدل الوضع محليًا بس */'هدّي الأول وبعدين اركب 🚖'); // r69 لا اختفاء لحظي من الجري
     if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖 (ابعد خطوة عن الصاج)');
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     heroMode = 'drive'; heroClipName = ''; heroClipW = 0; if (heroMesh.userData.bones?.hips?.position) heroMesh.userData.bones.hips.position.z = 0; heroGroundCan = false; heroCanAnchorX = NaN; heroMesh.visible = false; lookYaw = 0; lookPitch = 0; camSnap = true;
@@ -6397,7 +6402,7 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
       else posePhone(heroMesh, heroPoseT);
       const ph = slice?.phone;
       heroMesh.userData.phone?.userData.setScreen(!(ph?.dead || (Number.isFinite(ph?.battery) && ph.battery <= 0.05)));
-    } else if (heroGaitBlend > .02) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI;
+    } else if (heroGaitBlend > .02) { if (spd > 0.35) heroSettleT = 1; /* r252 استقرار باب كان يُرحَّل وينفجر انحناءة بعيدًا عن العربية عند أول وقوف */ heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI;
       poseWalk(heroMesh, heroPosePhase, heroAmp,
         { speed: spd, turnRate: h.turnRate ?? 0, accel: heroAccel,
           ...(game.jerrycanLiters > 0.01 ? { carry: 'bag' } : {}) }); // جركن في الإيد باين وبيتأرجح، لا حمل غير مرئي
@@ -6610,10 +6615,11 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
       + Math.max(0, -(vehicle.accel ?? 0)) / 14, 0, 1);
     seatedHero.userData.gripSm = (seatedHero.userData.gripSm ?? 0)
       + (gripTarget - (seatedHero.userData.gripSm ?? 0)) * Math.min(1, dt * 5); // قبضة منعّمة لا اهتزاز إطار
+    { const ped252 = seatedHero.userData.ped252 ??= { t: 0, b: 0, c: 0 }; const k252 = Math.min(1, dt * 8); /* r252 دواسات ثنائية كانت تنقض قدم السواق فريمًا واحدًا */ ped252.t += (((keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0) - ped252.t) * k252; ped252.b += (((keys.ArrowDown || keys.KeyS || touch.brake) ? 1 : 0) - ped252.b) * k252; ped252.c += (((gearboxMode === 'manual' && (touch.clutch || clutchPulseS > 0)) ? 1 : 0) - ped252.c) * k252; }
     poseHeroDrive(seatedHero, player.steer, seatedGearT, {
-      throttle: (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0,
-      brake: (keys.ArrowDown || keys.KeyS || touch.brake) ? 1 : 0,
-      clutch: gearboxMode === 'manual' && (touch.clutch || clutchPulseS > 0) ? 1 : 0, // رجل الدبرياش على الزر الصريح/النبضة بس
+      throttle: seatedHero.userData.ped252.t,
+      brake: seatedHero.userData.ped252.b,
+      clutch: seatedHero.userData.ped252.c, // رجل الدبرياش على الزر الصريح/النبضة بس
       pitch: passengerMotion.pitch, roll: passengerMotion.roll,
       gearboxMode, reverse: vehicle.gear < 0, gear: vehicle.gear,
       gripLoad: seatedHero.userData.gripSm, speed01: Math.min(1, Math.abs(player.speed) / 22) }); // r187 اهتزاز سرعة السواق موصّل فعلًا // قبضة تشد في الملف/الفرملة
