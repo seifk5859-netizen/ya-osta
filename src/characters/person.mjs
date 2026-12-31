@@ -1873,7 +1873,14 @@ const BAG_CURL = [[0.60, 1.20, 0.55], [0.65, 1.25, 0.60],
 function bagGrip(b) {
   curlHand(b, 'R', BAG_CURL, [0.48, 0.60, 0.42], null, 0.2);
   if (b.handR) { b.handR.rotation.x += 0.02; b.handR.rotation.y -= 0.10; }
-  if (b.thumb1R) b.thumb1R.rotation.x += 0.42;
+  if (b.thumb1R) { b.thumb1R.rotation.x += 0.42; b.thumb1R.rotation.y -= 0.06; }
+  // تعميق عبور الإبهام (16:42): لفّ مشط y-0.06 + مقابلة
+  // thumb2/3 x فالطرف الممتد يعبر الوجه الداخلي 9مم بدل 3مم
+  // (x-26/y+3/z+30مم من مركز القضيب واقفًا) دون مسّ الأصابع
+  // الأربع أو الرسغ، فهامش الخنصر ثابت وبُعد الطرف عن
+  // السبابة/الوسطى 24/19مم. gripK يدرّجها مع باقي الإبهام.
+  if (b.thumb2R) b.thumb2R.rotation.x += 0.12;
+  if (b.thumb3R) b.thumb3R.rotation.x += 0.06;
 }
 /* شلال استرخاء طبيعي: الخنصر أثنى من السبابة دائمًا */
 const RELAXED = [[0.22, 0.28, 0.12], [0.26, 0.34, 0.15], [0.30, 0.40, 0.18], [0.36, 0.46, 0.22]];

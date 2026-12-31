@@ -365,7 +365,7 @@ for (const name of ['sitIdle','driving']){
     }
   }
   assert.ok(tipsInGap, 'all fingertips inside handle leg gap on Z');
-  assert.ok(minThumbCross > 0.002,
+  assert.ok(minThumbCross > 0.006,
     `thumb tip across bar inner face ${minThumbCross}`);
   assert.ok(maxRel < 0.045, `grip rel middle bounded ${maxRel}`);
   assert.ok(maxRelY - minRelY < 0.05,
