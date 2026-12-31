@@ -91,11 +91,11 @@ assert.deepStrictEqual(
   [castOpts('umm_karim').shirt, castOpts('umm_karim').pants, castOpts('umm_karim').shoe],
   [0x5d3a68, 0x2e2a33, 0x1f1b1e], 'ملابس أم كريم المقصودة حاضرة');
 assert.deepStrictEqual([castOpts('ostaz_samy').height, castOpts('ostaz_samy').build],
-  [1.63, 0.92], 'طول وبنية الأستاذ سامي المقصودان حاضران');
+  [1.63, 1.00], 'طول وبنية الأستاذ سامي المقصودان حاضران (بنية متوسطة 11:42)');
 assert.deepStrictEqual(
   [castOpts('abu_fady').noseW, castOpts('abu_fady').browT, castOpts('abu_fady').eyeGap,
    castOpts('abu_fady').height, castOpts('abu_fady').build],
-  [1.12, 1.15, 1.01, 1.78, 1.30], 'وش وطول وبنية أبو فادي المقصودة حاضرة');
+  [1.12, 1.15, 0.94, 1.78, 1.30], 'وش وطول وبنية أبو فادي المقصودة حاضرة');
 assert.strictEqual(castOpts('nobody'), null);
 assert.strictEqual(castOpts('constructor'), null);
 assert.strictEqual(makeCastMember({}, 'nobody'), null);

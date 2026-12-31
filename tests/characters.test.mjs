@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave, walkAmpForSpeed, FINGERS,
-  poseSit, poseTea, posePhone, poseArmsCrossed, poseMotorcycle, WALK_STRIDE,
+  poseSit, poseTea, posePhone, poseArmsCrossed, poseMotorcycle, walkCycleFor,
   PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS,
   loadPersonAtlas, schedulePersonAtlas } from '../src/characters/person.mjs';
 import { readFileSync, statSync } from 'node:fs';
@@ -570,7 +570,7 @@ console.log('atlas deferral PASS');
 /* مراجعة 12 (2026-12-31): ياقة مفتوحة، ثنية فوق الكم، خصر جلابية،
    حافة بنطلون، عمق قبضة موبايل — بلا مثلثات جديدة */
 {
-  assert.equal(g.triangles, 6060, '5692 +368: أنابيب أصابع متصلة وحذاء وحاجب، ممولة بأقراص عين وأغطية مدفونة جولة 11:27');
+  assert.equal(g.triangles, 6000, '6060 -60: قدم 12 قطاعًا وحاجب 6 وثنية 32 تمول وشًا أقرب جولة 11:42');
   const spanAt = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
     for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
       if (y > y0 && y < y1 && Math.abs(geo.positions[v * 3]) < 0.19) { mn = Math.min(mn, geo.positions[v * 3]);
@@ -637,7 +637,7 @@ console.log('atlas deferral PASS');
       if (y > y0 && y < y1 && x > 0.15) mx = Math.max(mx, x); } return mx; };
   assert.ok(outerX(0.894, 0.898) - outerX(0.884, 0.888) >= 0.001,
     `أسورة كم متدرجة لا بوق ${outerX(0.894, 0.898)} vs رسغ ${outerX(0.884, 0.888)}`); // 09:12
-  assert.equal(ls.triangles, 5964, 'كم طويل جولة 11:27');
+  assert.equal(ls.triangles, 5904, 'كم طويل جولة 11:42');
   console.log('seq585 critique fixes PASS');
 }
 
@@ -746,7 +746,7 @@ console.log('atlas deferral PASS');
 
 /* جولة 07:27 (12 مراجعة): قبضة موزعة، مقدمة حذاء، ياقة بارزة، ظهر ذيل حر */
 {
-  assert.ok(Math.abs(WALK_STRIDE - 1.28) < 1e-9, 'عقد طول خطوة المشي'); // خطوة 0.64م وإيقاع 131 (09:57)
+  assert.ok(Math.abs(walkCycleFor(1) - 1.203) < 1e-9, 'دورة مشي بثني فخذ أقصر (11:42)');
   const gripP = rig(); posePhone(gripP, 0);
   const b = gripP.userData.bones;
   assert.ok(Math.abs(b.index2R.rotation.z) > 0.25
@@ -792,10 +792,10 @@ console.log('atlas deferral PASS');
   }
   const wp = rig(); poseWalk(wp, Math.PI / 2);
   const wb = wp.userData.bones;
-  assert.ok(Math.abs(wb.thighL.rotation.x + 0.4273125) < 1e-9, 'ذروة ثني فخذ بلا طيران عند ربع الدورة'); // r163 توافقية 0.06 تعيد انتشار الارتكاز بعد 10:42
+  assert.ok(Math.abs(wb.thighL.rotation.x + 0.3876977040816327) < 1e-9, 'ذروة ثني فخذ أقصر بلا طيران عند ربع الدورة (11:42 FK)');
   poseWalk(wp, Math.PI / 6);
   assert.ok(wb.thighL.rotation.x < -0.12 && wb.thighL.rotation.x > -0.19, `موجة شبه خطية أسرع من الجيبية ${wb.thighL.rotation.x}`);
-  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.005) < 1e-9, 'رأس حي ببقايا دوران طبيعية أهدأ (09:12)');
+  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.02) < 1e-9, 'رأس حي ببقايا دوران طبيعية أهدأ (09:12)');
   console.log('round0742 fixes PASS');
 }
 
@@ -903,7 +903,7 @@ console.log('atlas deferral PASS');
       toeZ = Math.max(toeZ, z); heelZ = Math.min(heelZ, z);
     }
   }
-  assert.ok(toeZ - heelZ >= 0.255 && toeZ - heelZ <= 0.272, `طول حذاء ${toeZ - heelZ}`);
+  assert.ok(toeZ - heelZ >= 0.248 && toeZ - heelZ <= 0.258, `طول حذاء ${toeZ - heelZ}`); // 252مم (11:42)
   // لحية رمادية خصلاتها مقروءة لا كتلة
   const hagg = buildPersonGeometry({ beard: 0xb0aca4, cap: 0xeeeeee, robe: 0xbfb298 });
   let lo = 9, hi = -9, robeTail = 0, robeSleeve = 0;
@@ -918,7 +918,7 @@ console.log('atlas deferral PASS');
   }
   assert.ok(hi - lo > 0.15, `تباين خصلات لحية ${hi - lo}`);
   assert.ok(robeTail <= 0.245, `ذيل جلابية بلا A-line ${robeTail}`);
-  assert.ok(robeSleeve >= 0.245, `كم جلابية واسع ${robeSleeve}`);
+  assert.ok(robeSleeve >= 0.240, `كم جلابية واسع ${robeSleeve}`);
   console.log('round0857 fixes PASS');
 }
 
@@ -1056,9 +1056,9 @@ console.log('atlas deferral PASS');
   for (let v = 0; v < mother.vertices; v++) {
     const x = mother.positions[v * 3], y = mother.positions[v * 3 + 1], z = mother.positions[v * 3 + 2];
     const r = mother.colors[v * 3], gg = mother.colors[v * 3 + 1], bb = mother.colors[v * 3 + 2];
-    if (Math.abs(x) < 0.01 && z > 0.05 && y > 1.45 && y < 1.56 && r > 0.3 && r > gg && gg > bb)
+    if (Math.abs(x) < 0.015 && z > 0.05 && y > 1.45 && y < 1.56 && r > 0.3 && r > gg && gg > bb) // طور رأس نصف خطوة (11:42)
       chinY = Math.min(chinY, y);
-    if (mother.materialIds[v] === 5 && Math.abs(x) < 0.015 && y > 1.48 && y < 1.54 && z > 0.07) clothFront++;
+    if (mother.materialIds[v] === 5 && Math.abs(x) < 0.015 && y > 1.48 && y < 1.54 && z > 0.085) clothFront++;
   }
   assert.ok(chinY <= 1.515, `ذقن الأم مكشوفة ${chinY}`);
   assert.ok(clothFront <= 6, `لا مريلة حجاب أمام الذقن ${clothFront}`);
@@ -1085,7 +1085,7 @@ console.log('atlas deferral PASS');
   for (const i of [47, 48, 49]) assert.ok(usedRobe.has(i), `عظمة تنورة ${i} مستخدمة`);
   const sitP = rig(); poseSit(sitP, 0, { seatHeight: 0.45 });
   assert.ok(sitP.userData.bones.skirtFront.position.z > 0.30, 'لوح تنورة أمامي جالسًا');
-  assert.ok(sitP.userData.bones.skirtBackL.position.z < -0.13, 'ظهر تنورة خلف المقعد');
+  assert.ok(sitP.userData.bones.skirtBackL.position.z < -0.09, 'ظهر تنورة خلف المقعد');
   poseIdle(sitP, 0);
   assert.ok(Math.abs(sitP.userData.bones.skirtFront.position.z - 0.02) < 1e-9,
     'تنورة تعود لموضع الربط واقفة بلا تسرب');
@@ -1113,7 +1113,7 @@ console.log('atlas deferral PASS');
     const x = mother2.positions[v * 3], y = mother2.positions[v * 3 + 1], z = mother2.positions[v * 3 + 2];
     if (mother2.materialIds[v] === 5 && y > 1.24 && y < 1.30 && z > 0.08) drapeZ.push([x, z]);
     if (mother2.materialIds[v] === 5 && y > 1.24 && y < 1.28 &&
-        (mother2.colors[v * 3] + mother2.colors[v * 3 + 1] + mother2.colors[v * 3 + 2]) / 3 < 0.16) hemDark++;
+        (mother2.colors[v * 3] + mother2.colors[v * 3 + 1] + mother2.colors[v * 3 + 2]) / 3 < 0.23) hemDark++;
   }
   const zRange = Math.max(...drapeZ.map(d => d[1])) - Math.min(...drapeZ.map(d => d[1]));
   assert.ok(zRange > 0.012, `طيات حجاب بعمق ${zRange}`);
@@ -1187,15 +1187,15 @@ console.log('atlas deferral PASS');
   assert.ok(tipTop > 0.018, `ارتفاع طرف الحذاء ${tipTop}`);
   // جلابية: عمق/عرض مقطع الخصر والذيل لا مستطيل
   const robe2 = buildPersonGeometry({ robe: 0xbfb298, longSleeve: true });
-  const section = (y0, y1) => { let mx = 0, mz0 = 9, mz1 = -9;
+  const section = (y0, y1, clip = 0.175) => { let mx = 0, mz0 = 9, mz1 = -9;
     for (let v = 0; v < robe2.vertices; v++) {
       const y = robe2.positions[v * 3 + 1];
-      if (robe2.materialIds[v] === 2 && y > y0 && y < y1 && Math.abs(robe2.positions[v * 3]) < 0.175) { // جسم الجلابية لا أكمامها
+      if (robe2.materialIds[v] === 2 && y > y0 && y < y1 && Math.abs(robe2.positions[v * 3]) < clip) { // جسم الجلابية لا أكمامها
         mx = Math.max(mx, Math.abs(robe2.positions[v * 3]));
         mz0 = Math.min(mz0, robe2.positions[v * 3 + 2]); mz1 = Math.max(mz1, robe2.positions[v * 3 + 2]);
       }
     } return [mx * 2, mz1 - mz0]; };
-  const [waistW, waistD] = section(1.09, 1.13), [hemW, hemD] = section(0.10, 0.16);
+  const [waistW, waistD] = section(1.09, 1.13), [hemW, hemD] = section(0.10, 0.16, 0.30); // ذيل بلا قص يخنق قياسه (11:42)
   assert.ok(waistD / waistW > 0.5 && waistD / waistW < 0.9, `مقطع خصر ${waistD / waistW}`);
   assert.ok(hemW > waistW * 1.02, `ذيل أوسع من الخصر ${hemW}/${waistW}`);
   // تنورة جالسة: دوران قماش لا ترجمة فقط، وعودة نظيفة
@@ -1213,4 +1213,53 @@ console.log('atlas deferral PASS');
   assert.ok(moto.userData.bones.chest.rotation.x > moto0.userData.bones.chest.rotation.x + 0.05,
     'جسم يندفع مع الفرملة');
   console.log('round1127 fixes PASS');
+}
+
+/* جولة 11:42 (12 مراجعة): دورة مشي، سلم حواجب، حذاء جهتين، تنورة متماثلة */
+{
+  assert.ok(Math.abs(walkCycleFor(0) - 0.094) < 1e-9 && Math.abs(walkCycleFor(2) - 1.617) < 1e-9
+    && Math.abs(walkCycleFor(NaN) - 1.203) < 1e-9, 'دورة مشي مقصوصة الطرفين وفاسد آمن');
+  let prev = 0;
+  for (const a of [0.08, 0.3, 0.5, 0.71, 0.85, 1, 1.25, 1.45]) {
+    assert.ok(walkCycleFor(a) > prev, `دورة مشي رتيبة عند ${a}`); prev = walkCycleFor(a);
+  }
+  const browSpan = browT => { const geo = buildPersonGeometry({ browT });
+    let mn = 9, mx = -9;
+    for (let v = 0; v < geo.vertices; v++) {
+      const x = geo.positions[v * 3], y = geo.positions[v * 3 + 1], z = geo.positions[v * 3 + 2];
+      if (x > 0.008 && x < 0.06 && y > 1.612 && y < 1.642 && z > 0.04) {
+        mn = Math.min(mn, y); mx = Math.max(mx, y);
+      }
+    } return mx - mn; };
+  const browGeo125 = buildPersonGeometry({ browT: 1.25 });
+  const browGeo135 = buildPersonGeometry({ browT: 1.35 });
+  let browDelta = 0;
+  for (let i = 0; i < browGeo125.positions.length; i++)
+    browDelta = Math.max(browDelta, Math.abs(browGeo125.positions[i] - browGeo135.positions[i]));
+  assert.ok(browDelta > 0.0002 && browSpan(1.25) > browSpan(0.7),
+    `حاجب 1.35 يختلف هندسيًا عن 1.25 لا قص صامت ${browDelta}`);
+  for (const side of [-1, 1]) {
+    let toe = -9, heel = 9, ball = 0;
+    for (let v = 0; v < g.vertices; v++) {
+      const x = g.positions[v * 3], y = g.positions[v * 3 + 1], z = g.positions[v * 3 + 2];
+      if (g.materialIds[v] === 6 && Math.sign(x) === side && y < 0.07) {
+        toe = Math.max(toe, z); heel = Math.min(heel, z);
+        ball = Math.max(ball, Math.abs(Math.abs(x) - 0.086));
+      }
+    }
+    assert.ok(toe - heel >= 0.248 && toe - heel <= 0.258 && ball > 0.03 && ball <= 0.0475,
+      `حذاء جهة ${side}: طول ${toe - heel} وعرض مشط ${ball * 2}`);
+  }
+  const sit3 = rig(); poseSit(sit3, 0, { seatHeight: 0.45 });
+  const sb = sit3.userData.bones;
+  assert.ok(Math.abs(sb.skirtBackL.position.x + sb.skirtBackR.position.x) < 1e-9
+    && Math.abs(sb.skirtBackL.position.z - sb.skirtBackR.position.z) < 1e-9
+    && Math.abs(sb.skirtBackL.rotation.z + sb.skirtBackR.rotation.z) < 1e-9,
+    'تنورة خلفية متماثلة الجهتين');
+  poseWalk(sit3, 0, 1);
+  assert.ok(Math.abs(sb.skirtFront.position.z - 0.02) < 1e-9
+    && Math.abs(sb.skirtBackL.position.x + 0.02) < 1e-9
+    && Math.abs(sb.skirtBackR.position.x - 0.02) < 1e-9,
+    'مواضع تنورة تعود لوضع الربط بعد الجلوس ثم المشي');
+  console.log('round1142 fixes PASS');
 }

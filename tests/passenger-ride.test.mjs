@@ -10,7 +10,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 /* القعدة على الكنبة بلا غوص (تدقيق C): أصل الجسم على أرضية
  * الخلفية، المؤخرة على سطح الوسادة المنزّلة، القدم على
  * الأرضية، والتاج تحت السقف بميلان محسوب بطول الراكب. */
-assert.ok(BACK_SEAT.z > 0.78 && BACK_SEAT.z <= 0.86, 'القعدة على النصف الأمامي من الوسادة');
+assert.ok(BACK_SEAT.z >= 0.95 && BACK_SEAT.z <= 1.05, 'قعدة بسند فخذ داخل الوسادة لا على شفتها (11:42)');
 assert.ok(Math.abs(BACK_SEAT.x) < 0.68, 'القعدة داخل عرض الكنبة');
 assert.equal(BACK_SEAT.y, BACK_SEAT.floorY, 'أصل الجسم على الأرضية لا تحتها');
 assert.ok(Math.abs(BACK_SEAT.floorY + BACK_SEAT.seatHeight - BACK_SEAT.cushionTopY) < 1e-9,

@@ -13,10 +13,10 @@ import { makePerson } from './person.mjs';
 
 export const CAST = Object.freeze({
   mother: { name: 'الأم', opts: { faceW: 1.06, jawW: 1.04, noseW: 1.02, browT: 0.85, eyeGap: 1.02, height: 1.58, build: 1.22, skin: 0xb07d5f,
-    shirt: 0x175050, pants: 0x3b332e, shoe: 0x33261e, hijab: 0x9a3548,
+    shirt: 0x175050, pants: 0x54463a, shoe: 0x33261e, hijab: 0x9a3548, // شريط كاحل يقرأ ضد العباية ولا قميص ميت تحتها (11:42)
     robe: 0x1c1c1e, longSleeve: // عباية سوداء يومية لا روب ملون مكرر (09:27)
      true } }, // فصل قيمة حجاب/عباية Δ12 لا صبغة فقط (seq627)
-  father: { name: 'الأب', opts: { faceW: 1.03, jawW: 1.08, noseW: 1.02, browT: 1.25, eyeGap: 1.03, height: 1.70, build: 1.20, skin: 0xa9764f,
+  father: { name: 'الأب', opts: { faceW: 1.03, jawW: 1.08, noseW: 1.02, browT: 1.25, eyeGap: 1.03, height: 1.70, build: 1.20, skin: 0x9e6a45, // جلد يفصل عن الحاج (11:42)
     shirt: 0x67784f, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a, // زيتوني لا يطابق جلابية الحاج (08:57)
     beard: 0x9a9a94, longSleeve: true } },
   sister: { name: 'الأخت', opts: { faceW: 1.01, jawW: 0.84, noseW: // وش قلب (10:27)
@@ -24,10 +24,10 @@ export const CAST = Object.freeze({
      0.90, skin: 0xb87a52, // كان داخل تعليق فلا يُطبق (08:57)
     shirt: 0x2c4a7c, pants: 0x7a99c2, shoe: 0x20242b, hijab: 0xcfc6b4,
     backpack: 0xd64570, longSleeve: true } },
-  brother: { name: 'الأخ', opts: { faceW: 0.95, jawW: 0.92, noseW: 0.95, browT: 0.95, eyeGap: 1.02, height: 1.55, build: 0.82, skin: 0x8c5c34, // أقرب لعائلته لا قطيعة (10:27) // درجة أغمق توزع الطاقم بلا إيحاء مهني (09:27)
+  brother: { name: 'الأخ', opts: { faceW: 0.95, jawW: 0.92, noseW: 1.04, browT: 0.95, eyeGap: 0.97, height: 1.55, build: 0.82, skin: 0x8c5c34, // أقرب لعائلته لا قطيعة (10:27) // درجة أغمق توزع الطاقم بلا إيحاء مهني (09:27) // وش يبتعد عن كريم (11:42)
     shirt: 0xc1272d, pants: 0x1e2a44, shoe: 0xc9c9c7, hair: 0x1a120b,
     shorts: true, longSleeve: false } },
-  bawab: { name: 'البواب', opts: { faceW: 1.02, jawW: 1.1, noseW: 1.15, browT: 1.3, eyeGap: 0.96, height: 1.65, build: 1.12, skin: 0x9c6a44, // ليس الأغمق وحده (08:42)
+  bawab: { name: 'البواب', opts: { faceW: 1.02, jawW: 1.1, noseW: 1.15, browT: 1.3, eyeGap: 0.96, height: 1.65, build: 1.05, skin: 0x9c6a44, // بنية متوسطة تملأ فجوة النحيف/الممتلئ (11:42) // ليس الأغمق وحده (08:42)
     shirt: 0x9a8f7a, pants: 0x6b6257, shoe: 0x4a3220, hair: 0xb0aca0,
     robe: 0x5a6570, cap: 0x4a3826, beard: // جلد/جلابية لا يندمجان (09:12)
      0xa39a88, longSleeve: true } }, // طاقية أغمق من الجلابية (08:57)
@@ -39,8 +39,8 @@ export const CAST = Object.freeze({
     skin: 0x9a6a42, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e, // أقرب لابنها كريم (10:27) — r162 القيم كانت بعد // فلا تُطبق
     hijab: 0xd9a441, robe: 0x4a2f54, longSleeve: // فصل جلابية عن ما تحتها (09:27)
      true } }, // خردلي لا عنابي مكرر (08:57)
-  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 0.88, eyeGap: 1.04, height: 1.63, build: 0.92, // وش مربع ورجل قصير (10:27/08:42) — r162 height/build كانتا بعد // فلا تُطبقان
-    skin: 0xb07a52, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
+  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 0.88, eyeGap: 1.04, height: 1.63, build: 1.00, // بنية متوسطة (11:42) // وش مربع ورجل قصير (10:27/08:42) — r162 height/build كانتا بعد // فلا تُطبقان
+    skin: 0xc79a72, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512, // أفتح وأبرد من الأخت (11:42)
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
   doaa_nurse: { name: 'دعاء', opts: { faceW: 1.04, jawW: 0.87, noseW: 0.94, browT: 1.02, eyeGap: 1.03, height: 1.70, build: 0.91, // قلب ونحيفة وحاجب أسمك (10:27)
     skin: 0x96613e, shirt: 0x2f6f8f, pants: 0x265a75, shoe: 0xf0eee8,
@@ -49,7 +49,7 @@ export const CAST = Object.freeze({
     skin: 0x7c4f2e, shirt: 0xe8e4da, pants: 0x33506e, shoe: // قميص أبيض وجينز يومي لا برتقالي مشبع (09:27)
      0xc4bfb2,
     hair: 0x17120f, backpack: 0x24344d, longSleeve: false } }, // كم قصير في حر مصر (09:12)
-  abu_fady: { name: 'أبو فادي', opts: { faceW: 1.03, jawW: 1.12, noseW: 1.12, browT: 1.15, eyeGap: 1.01, height: 1.78, build: 1.30, // الفك هو المميز وممتلئ فعلًا (10:27/08:42) — r162 القيم كانت بعد // فلا تُطبق
+  abu_fady: { name: 'أبو فادي', opts: { faceW: 1.03, jawW: 1.12, noseW: 1.12, browT: 1.15, eyeGap: 0.94, height: 1.78, build: 1.30, // الفك هو المميز وممتلئ فعلًا (10:27/08:42) — r162 القيم كانت بعد // فلا تُطبق // عينان متقاربتان مع الفك العريض (11:42)
     skin: 0x8f5b38, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
     hair: 0x2a2320, moustache: 0x4a403a, apron: 0x4f3b2a,
     longSleeve: false } }, // مريلة وكم قصير (09:12)

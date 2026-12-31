@@ -433,7 +433,7 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
   let visibleCount = 0, builtCount = 0, pendingVisible = 0, warmTick = 0;
   const GROUND = new Set(['entrance', 'elevator', 'stairs', 'street']);
   function tryBuild(m) {
-    try { m.mesh = buildMember(THREE, m.id, { detail: 'low' }); }
+    try { m.mesh = buildMember(THREE, m.id, { detail: 'low', farLod: true }); } // طاقم بعيد بهندسة far لا low حتى 80م (11:42)
     catch { m.mesh = null; }
     if (!m.mesh) { m.failed = true; return; }
     m.mesh.visible = false;
@@ -487,9 +487,9 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
           dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
           const hdt = m.lastT === null ? 0.016
             : Math.max(0, Math.min(0.1, tt - m.lastT));
-          const applied = Math.max(-1.6 * hdt, Math.min(1.6 * hdt, dyaw));
+          const applied = Math.max(-1.1 * hdt, Math.min(1.1 * hdt, dyaw)); // دوران بخطوات صغيرة لا محور (11:42)
           m.headingY += applied;
-          m.turnStep = Math.abs(applied) * 1.2; // لا انزلاق قدم مزروعة في الالتفاف (11:27) // خطوات دوران لا محور على نعل ثابت (08:57)
+          m.turnStep = Math.abs(applied) * 3.4; // ~3.4 خطوات في 180° (11:42) // لا انزلاق قدم مزروعة في الالتفاف (11:27) // خطوات دوران لا محور على نعل ثابت (08:57)
         }
         m.mesh.rotation.y = m.headingY;
       } else {
@@ -505,18 +505,22 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
         const speed = dt > 0 ? dist / dt : 0;
         if (dt > 0) { // dt=0 لا يحرّك السعة وحدها (08:42)
           const targetAmp = walkAmpForSpeed(speed);
-          if (!m.walkAmp && targetAmp > 0) m.walkAmp = targetAmp; // أول إطار بلا انزلاق بداية
-          else m.walkAmp += (targetAmp - m.walkAmp) * Math.min(1, dt * 14); // اختلاف دورة 13%->5%
+          m.walkAmp += (targetAmp - m.walkAmp) * Math.min(1, dt * (m.walkAmp < targetAmp * 0.5 ? 6 : 14)); // دخول مشي متدرج لا قفزة منتصف خطوة (11:42)
         }
         if (m.turnStep) { m.walkPhase += m.turnStep;
-          if (m.walkAmp < 0.35) m.walkAmp = 0.35; m.turnStep = 0; }
+          if (m.walkAmp < 0.50) m.walkAmp = 0.50; m.turnStep = 0; }
         m.walkPhase += Math.min(dist, 2.0 * dt + 0.02) * Math.PI * 2
           / (walkCycleFor(m.walkAmp)
             * (m.mesh.userData.heightScale || 1)); // دورة بسعة فعلية لا أرضية 0.35 تنزلق (08:57)
         walkCtx = { phase: m.walkPhase, amp: m.walkAmp };
       } else m.walkAmp = 0;
       m.lastPos = [x, z]; m.lastT = tt;
-      (POSES[p.pose] ?? POSES.idle)(m.mesh, tt + m.phase, walkCtx);
+      const distActor = Math.hypot(x - actorX, z - actorZ);
+      m.mesh.userData.setDetailDistance?.(distActor); // تبديل far بعد 26م (11:42)
+      if (m.mesh.userData.mesh) m.mesh.userData.mesh.castShadow = distActor < 35; // ظل بعيد لا يُرى (11:42)
+      m.poseTick = (m.poseTick || 0) + 1;
+      if (!(distActor > 35 && m.poseTick % 3 !== 0)) // وضع كل 3 إطارات بعيدًا (11:42)
+        (POSES[p.pose] ?? POSES.idle)(m.mesh, tt + m.phase, walkCtx);
     }
     return visibleCount;
   }
