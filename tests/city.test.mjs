@@ -178,4 +178,8 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   // مختلفة فعلًا بين المحلات (seq432)، بنفس سقف draw calls فوق.
   assert.ok(city.stats.shopFacadeVariants >= 24,
     `shopFacadeVariants ${city.stats.shopFacadeVariants}`);
+  // داخليات المحلات تكستشر AI بصيغة WebP (seq466) مع بديل canvas:
+  // المرجع ثابت في stats والبناء في Node بلا document لا يكسر.
+  assert.equal(city.stats.shopInteriorTexture,
+    'assets/textures/shop-interiors.webp');
 });
