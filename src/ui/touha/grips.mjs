@@ -21,14 +21,14 @@ export const JOINT_LIMITS = Object.freeze({
 // (دوران قاعدة الإبهام ليواجه الأصابع؛ بلا معارضة يبدو الإبهام مثنيًا في
 // مستوى الأصابع نفسه وهو ما لا يفعله إبهام حقيقي في أي مسكة).
 export const GRIP_POSES = {
-  none:     { thumb: 0.25, index: 0.30, middle: 0.35, ring: 0.40, pinky: 0.45, spread: 0.20, wrist: 0.00, opposition: 0.15 },
-  phone:    { thumb: 0.55, index: 0.38, middle: 0.42, ring: 0.46, pinky: 0.60, spread: 0.10, wrist: -0.35, opposition: 0.85 }, // أصابع مفرودة خلف ظهر مسطح (انحناء .5 كان يلف 127° كقبضة ويخترق الظهر)؛ خنصر تحت القاعدة أكثر
+  none:     { thumb: 0.20, index: 0.20, middle: 0.24, ring: 0.28, pinky: 0.32, spread: 0.20, wrist: 0.00, opposition: 0.15 }, /* r224 خنصر راحة 114 درجة: شلال راحة واقعي 70-90 */
+  phone:    { thumb: 0.40, index: 0.24, middle: 0.27, ring: 0.31, pinky: 0.45, spread: 0.10, wrist: 0.15, opposition: 0.85 }, /* r224 رسغ مثني 20 درجة وأصابع تحفر في ظهر مسطح وإبهام خطاف 39 درجة: رسغ بسط خفيف وأصابع أفرود */ // أصابع مفرودة خلف ظهر مسطح (انحناء .5 كان يلف 127° كقبضة ويخترق الظهر)؛ خنصر تحت القاعدة أكثر
   door:     { thumb: 0.35, index: 0.70, middle: 0.75, ring: 0.80, pinky: 0.85, spread: 0.06, wrist: -0.10, opposition: 0.35 }, // خطاف أصابع خلف مقبض باب والإبهام فوقه، لا معارضة قبضة كاملة
   steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.88, pinky: 0.82, spread: 0.05, wrist: 0.10, opposition: 0.55 },
   gear:     { thumb: 0.45, index: 0.72, middle: 0.76, ring: 0.80, pinky: 0.78, spread: 0.08, wrist: -0.15, opposition: 0.60 },
   bag:      { thumb: 0.35, index: 0.62, middle: 0.68, ring: 0.72, pinky: 0.78, spread: 0.02, wrist: -0.05, opposition: 0.35 }, /* r219 قبضة جركن كانت قبضة مغلقة 255 درجة لا خطاف حمل */
   tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
-  key:      { thumb: 0.38, index: 0.35, middle: 0.38, ring: 0.78, pinky: 0.85, spread: 0.04, wrist: 0.10, opposition: 0.90 }, // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
+  key:      { thumb: 0.38, index: 0.35, middle: 0.38, ring: 0.55, pinky: 0.62, spread: 0.04, wrist: 0.10, opposition: 0.90 }, /* r224 بنصر/خنصر قرصة 199/217 درجة أطراف مغروسة في الكف */ // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
   // r131: قبضة جادون موتوسيكل — أصابع ملفوفة على قبضة مطاطية
   // (~32مم) والإبهام تحتها، رسغ مبسوط قليلًا فوق الجادون؛
   // وحزام ميكروباص معلّق — خطاف أصابع داخل الحلقة وإبهام ساند.
@@ -888,7 +888,7 @@ export function fingerAngles(pose) {
   }
   const opposition = pose && Object.hasOwn(pose, 'opposition') ? clamp01(pose.opposition) : GRIP_POSES.none.opposition;
   out.thumb.opposition = opposition * JOINT_LIMITS.thumbOpposition;
-  out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; out.spreadPerGap = out.spread / 3; // 4 أصابع بينها 3 فجوات لا 4: الربع كان ينقص المروحة الكلية 25% عند التطبيق فجوةً فجوة
+  out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.8; /* r224 انتشار صينية 0.65 كان مروحة 13 درجة بس مقابل 35-50 واقعيًا */ out.spreadPerGap = out.spread / 3; // 4 أصابع بينها 3 فجوات لا 4: الربع كان ينقص المروحة الكلية 25% عند التطبيق فجوةً فجوة
   out.wrist = Number.isFinite(pose?.wrist) ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, pose.wrist)) : 0;
   out.wristDeviation = Number.isFinite(pose?.wristDeviation) ? Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, pose.wristDeviation)) : 0; // r84
   return out;

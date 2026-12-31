@@ -202,6 +202,7 @@ function fillResult(out, state, speed, hit, footfalls) {
   out.lean = state.lean; out.turnLean = state.turnLean; out.turnRate = state.turnRate;
   out.gaitPhase = state.gaitPhase; out.cadence = state.cadence; out.stepCount = Number.isFinite(state.stepCount) ? state.stepCount : 0;
   out.stepInterval = state.cadence > 0.2 ? 1 / state.cadence : 0;
+  out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = Math.atan2(state.vx, state.vz); out.misalign = Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))); /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
   return out;
 }
 
@@ -517,7 +518,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (gl > 1e-9) { const nx = gx / gl, nz = gz / gl, dn = dx * nx + dz * nz;
         const tx = dx - dn * nx, tz = dz - dn * nz;
         const tMag208 = Math.hypot(tx, tz); const useTx208 = tMag208 > 0.05 ? tx : -nz * 0.3 * target * (state.turnRate < 0 ? -1 : 1); const useTz208 = tMag208 > 0.05 ? tz : nx * 0.3 * target * (state.turnRate < 0 ? -1 : 1); /* r208 قطر 45° على ركن محدب: مماسية صفر فتعلّق أبدي؛ كسر تعادل مماسي */
-        const corner219 = tMag208 > 0.05 || totalDepth(boxes, state.x - nz * 0.4, state.z + nx * 0.4, 1e-4) !== totalDepth(boxes, state.x + nz * 0.4, state.z - nx * 0.4, 1e-4); if (corner219 && totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { /* r219 دفع مستقيم في حائط مسطح كان انجرافًا جانبيًا أبديًا: مساعدة ركن لركن حقيقي بس */ const tx = useTx208, tz = useTz208;
+        const corner219 = tMag208 > 0.05 || totalDepth(boxes, state.x + nx * 0.1 - nz * 0.4, state.z + nz * 0.1 + nx * 0.4, 1e-4) === 0 || totalDepth(boxes, state.x + nx * 0.1 + nz * 0.4, state.z + nz * 0.1 - nx * 0.4, 1e-4) === 0; /* r224 ركن محدب قطري بالضبط كان تعلقًا أبديًا: فحص داخل الحائط لا خارجه، وحائط مسطح طويل عمقه 0.10 الجهتين فيبقى منع الانجراف */ if (corner219 && totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { /* r219 دفع مستقيم في حائط مسطح كان انجرافًا جانبيًا أبديًا: مساعدة ركن لركن حقيقي بس */ const tx = useTx208, tz = useTz208;
           const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * step; // r72 لا قفزة سرعة لحظية من مساعدة الركن
           const k = dvm > cap ? cap / dvm : 1; state.vx += dvx * k; state.vz += dvz * k;
           { const swept213 = Math.hypot(state.vx, state.vz) * step; const k213 = Math.max(0, Math.min(0.75, 1 - swept213 / Math.max(1e-6, target * step))); state.x += state.vx * step * k213; state.z += state.vz * step * k213; } /* r214 انزلاق حائط بسرعة 1.75×: sweepAxis حرّك مماسيًا والمساعدة أضافت 0.75 فوقها فخطوة قدم واحدة على 2.5م */ } } }
@@ -565,7 +566,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   let footfalls = 0;
   const turningInPlace = rule.canWalk && speed <= 0.35 && Math.abs(state.turnRate) > 0.2 && (target === 0 || Math.abs(turnDiff) > 0.1); /* r197 دوران قصور بعد إفلات الإدخال كان 25° بلا خطوات: تمثال يدور */
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
-    const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen;
+    const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(Math.max(speed, target) * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen; /* r224 سقف طور كان ينقص إزاحة مساعدة الركن حتى 43% */
+    state.strideLen224 = strideLen; state.phaseRate224 = step > 0 ? dispPhase184 / step : 0;
     const turnPhase184 = Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) * step; /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }

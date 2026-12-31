@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r225-2026-12-31';
+const BUILD = 'r226-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -160,12 +160,12 @@ self.addEventListener('install', (event) => {
   // شيء ويبقى الـSW القديم شغالًا بنسخته المتسقة.
   event.waitUntil((async () => {
     const OPTIONAL217 = /\.(?:webp|png|jpg|jpeg|svg|ico|woff2?|ttf)$/i; // r219 ملف اختياري واحد بطيء/مفقود كان يقفل التحديث للأبد بصمت ويعيد تحميل 64 ملفًا كل فتح
-    const fetched = (await Promise.all(CORE.map(async (url) => {
+    const fetched224 = []; { let ix224 = 0; const worker224 = async () => { while (ix224 < CORE.length) { const url = CORE[ix224++]; try { const response = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + 'build=' + BUILD, INSTALL_TIMEOUT_MS); /* r224 جلب مثبت بالبناء وحد تزامن 6: 64 fetch متوازية بلا نسخة كانت تخلط لقطة النشر وتسحق شبكة ضعيفة */ if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status); fetched224.push([url, response]); } catch (err) { if (!OPTIONAL217.test(url)) throw err; } } }; await Promise.all(Array.from({ length: 6 }, worker224)); } const fetched = fetched224; if (false) { const _old224 = (await Promise.all(CORE.map(async (url) => {
       try { const response = await fetchWithTimeout(url, INSTALL_TIMEOUT_MS);
         if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status);
         return [url, response];
       } catch (err) { if (OPTIONAL217.test(url)) return null; throw err; }
-    }))).filter(Boolean);
+    }))).filter(Boolean); }
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));

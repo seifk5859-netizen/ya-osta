@@ -35,9 +35,9 @@ const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== ''
    لا ادعاء سماع على سماعة حقيقية. */
 export const AUDIO_LEVELS = Object.freeze({
   engineIdle: 0.090, engineLoad: 0.070, engineRpm: 0.018,
-  hornPulse: 0.185, hornHeld: 0.36,
+  hornPulse: 0.185, hornHeld: 0.15,
   indicatorOn: 0.045, indicatorOff: 0.036, indicatorBody: 0.050,
-  radioBus: 0.9,
+  radioBus: 0.5,
 });
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
@@ -49,7 +49,7 @@ export function createAudioEngine(opts = {}) {
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, hornHeldSince = 0, ambTailUntil = 0, ambRetry205 = null, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
   let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, curTag = null, ambTimer = null, radioStatic = null, footSide = 1;
-  let radioBus = null, radioTuneUntil = 0, radioNotes = 0; const RADIO_BUS_GAIN = AUDIO_LEVELS.radioBus; // r205 باص راديو مستقل: مستوى المحطة قابل للقياس/الخفض عن الموتور، وعدّاد نغمات مجدولة للوج // r72 وسم نغمات الراديو لإيقافها عند القفل/التبديل // r71 راديو عربية إجرائي seq432
+  let radioBus = null, radioTuneUntil = 0, radioNotes = 0; const RADIO_BUS_GAIN = AUDIO_LEVELS.radioBus; // r226 راديو 0.5 لا ينافس الموتور
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, door: -9, doorOpen: -9, doorClose: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
   let level = (!(typeof volume === 'number' || (typeof volume === 'string' && volume.trim() !== '')) || Number.isNaN(+volume)) ? 0.8 : clamp01(volume); // true/null/نص فارغ فاسد لا يصمّت اللعبة
 
@@ -99,7 +99,7 @@ export function createAudioEngine(opts = {}) {
       try { radioBus = ctx.createGain(); radioBus.gain.value = RADIO_BUS_GAIN; radioBus.connect(master); } catch { radioBus = null; } // r205 فشل الباص يرجع التوصيل المباشر بـmaster
       try { if (!ctx.createDynamicsCompressor) throw 0; // محدِّد: تكديس الأصوات لا يقصّ؛ رميه لا يقتل الصوت كله
         const comp = ctx.createDynamicsCompressor(); compNode = comp; let hpOk220 = false; // r66 يُفصل عند close
-        comp.threshold.value = -9; comp.ratio.value = 20; /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 0; comp.attack.value = 0.001; comp.release.value = 0.08; /* r219 ليميتر حقيقي لا كمبريسور يسحق الموتور */ try { const hp217 = ctx.createBiquadFilter(); hp217.type = 'highpass'; hp217.frequency.value = 60; hp217.Q.value = 0.7; master.disconnect(); master.connect(hp217); hp217.connect(comp); hpOk220 = true; } catch {} /* r219 هاي-باس 60 */ if (!hpOk220) master.connect(comp); comp.connect(ctx.destination); /* r220 توصيل ماستر مزدوج كان +6dB وقصّ/ضخ ليميتر دائم ويلغي الهاي-باس */
+        comp.threshold.value = -4.5; comp.ratio.value = 14; /* r224 كمبريسور -9/20 كان ميكس دائم يخفض 3.7dB ويضخ مع كل نغمة */ /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 5; comp.attack.value = 0.003; comp.release.value = 0.14; /* r219 ليميتر حقيقي لا كمبريسور يسحق الموتور */ try { const hp217 = ctx.createBiquadFilter(); hp217.type = 'highpass'; hp217.frequency.value = 40; /* r224 هاي-باس 60 كان يخفض أساسي سلانسيه 30Hz بنحو 12dB */ hp217.Q.value = 0.7; master.disconnect(); master.connect(hp217); hp217.connect(comp); hpOk220 = true; } catch {} /* r219 هاي-باس 60 */ if (!hpOk220) master.connect(comp); comp.connect(ctx.destination); /* r220 توصيل ماستر مزدوج كان +6dB وقصّ/ضخ ليميتر دائم ويلغي الهاي-باس */
       } catch { master.connect(ctx.destination); }
       try { outside = ctx.createBiquadFilter(); outside.type = 'lowpass'; outside.Q.value = 0.4;
         outside.frequency.value = 18000 * Math.pow(0.05, cabin);
@@ -334,7 +334,7 @@ export function createAudioEngine(opts = {}) {
           b.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.06);
           b.frequency.exponentialRampToValueAtTime(490, ctx.currentTime + 1.0); }
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(AUDIO_LEVELS.hornHeld, ctx.currentTime + 0.008); /* r208 كلاكس ممسوك 0.16 مشتركة كان أهدى من نبضته بـ8dB وأهدى من موتور دعسة كاملة؛ دلوقتي حاضر فوقه */
+        g.gain.exponentialRampToValueAtTime(AUDIO_LEVELS.hornHeld, ctx.currentTime + 0.008); /* r226 ممسوك 0.15: 0.36 مشتركة كانت عند حد القص مع موتور وراديو */
         // فورمانت بوق: باندباس حوالين 950Hz يخلي المربعين صوت كلاكس عربية
         // حقيقي بدل بيب إلكتروني. اختياري: فشله يرجع للتوصيل المباشر.
         let hornOut = g, bp2 = null, g2 = null;
@@ -518,7 +518,7 @@ export function createAudioEngine(opts = {}) {
           // زيادة (نبضة burst كانت هتكسر سقف الأصوات واختبار الموتور).
           try { engine.barkGain?.gain.setTargetAtTime(0.055 * distGain, t, 0.02);
             engine.intakeGain?.gain.setTargetAtTime(0.030 * distGain, t, 0.02);
-            engine.barkGain?.gain.setTargetAtTime((0.014 + load * 0.022 + rpm * 0.008) * (1 - cabin * 0.35) * distGain, t + 0.14, 0.05); /* r208 سبايك كان هدفًا نهائيًا يفضل دائم لو القيم ثبتت والنداء الجاي early-return */
+            engine.barkGain?.gain.setTargetAtTime((0.030 + load * 0.022 + rpm * 0.008) /* r224 رجوع نباح كان -6.6dB عن خط الأساس ويبقى أضعف لو القيم ثبتت */ * (1 - cabin * 0.35) * distGain, t + 0.14, 0.05); /* r208 سبايك كان هدفًا نهائيًا يفضل دائم لو القيم ثبتت والنداء الجاي early-return */
             engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t + 0.14, 0.05); } catch {}
         }
         if (engine.load > 0.55 && load < engine.load - 0.38 && rpm > 0.32
@@ -537,9 +537,9 @@ export function createAudioEngine(opts = {}) {
           try { engine.barkGain?.gain.setTargetAtTime((gear === -1 ? 0.075 : 0.06) * distGain, t, 0.015);
             engine.intakeGain?.gain.setTargetAtTime(0.002 * distGain, t, 0.015);
             engine.noiseGain?.gain.setTargetAtTime(0.045 * distGain, t, 0.015);
-            engine.barkGain?.gain.setTargetAtTime((0.014 + load * 0.022 + rpm * 0.008) * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
+            engine.barkGain?.gain.setTargetAtTime((0.030 + load * 0.022 + rpm * 0.008) /* r224 رجوع نباح كان -6.6dB عن خط الأساس ويبقى أضعف لو القيم ثبتت */ * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
             engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t + 0.16, 0.05);
-            engine.noiseGain?.gain.setTargetAtTime((0.017 + load * (gear === 0 ? 0.01 : 0.014) + rpm * 0.008) * (1 - cabin * 0.55) * distGain, t + 0.16, 0.05); } catch {}
+            engine.noiseGain?.gain.setTargetAtTime((0.026 + load * (gear === 0 ? 0.01 : 0.014) + rpm * 0.008) /* r224 رجوع ضجيج كان -3.7dB */ * (1 - cabin * 0.55) * distGain, t + 0.16, 0.05); } catch {}
         }
         if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.moto = moto; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {

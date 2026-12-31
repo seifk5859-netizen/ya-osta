@@ -445,6 +445,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       try { onBeforeSendFamily?.(); } catch {} // r68 مزامنة قبل قرار التأكيد: رفض مستحيل لا يُسلَّح
       const amount = Math.min(1e9, Math.max(1, Math.round(Number.isFinite(hnum(phone.familyNeed)) ? hnum(phone.familyNeed) : 1e9))); // r69 حاجة نصية لا مليار // r67 تأكيد لا يعرض Infinity
       if (phone.wallet < amount) { confirmSend = null; msg.textContent = `المحفظة ${formatMoney(phone.wallet)} وطلبات البيت ${amount}ج — اشتري جزء من المحلات بيتحسب من الطلبات، أو اشتغل وردية كمان 🏠`; render(true); return; }
+      if (confirmSend && confirmSend.amount === amount && Date.now() - confirmSend.at < 350) return; /* r224 إمساك Enter بتكرار تلقائي كان يسلّح ويؤكد بدوسة واحدة */
       if (!confirmSend || confirmSend.amount !== amount || Date.now() - confirmSend.at > 4000) { confirmSend = { amount, at: Date.now() }; msg.textContent = `متأكد؟ دوس تاني عشان تبعت ${amount} جنيه طلبات البيت 🏠`; render(true); return; } // لمسة غلط لا تفضي المحفظة، ومبلغ اتغير يحتاج تأكيد جديد
       confirmSend = null;
       sending = true;
@@ -565,6 +566,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   let confirmCancel = null; // {key,at}: تأكيد مربوط بهوية الطلب زي تأكيد إرسال البيت بالمبلغ
   const cancelUi = btn => { if (destroyed) return; if (hudStale) { confirmCancel = null; refuseStale129('cancel', 'تبويب قديم — حدّث الصفحة عشان تلغي الطلب'); return; } if (hudPaused) { confirmCancel = null; refusePaused131('cancel', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تلغي الطلب'); return; } if (!phone.activeJob) return; // staleBtns129 إلغاء تبويب قديم بعد دوستي تأكيد كان يرجع stale من wire بصمت والشريط باقي فيُحسب الزر بايظًا
     const key = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? '') + ':' + (phone.activeJob.stage ?? '') /* تأكيد مسلّح قبل الاستلام لا يعيش لبعده: السياق اتغير والطلب بقى في ايدك */; // بصمة نسخة: طلب جديد بنفس id لا يرث تأكيد مسلّح
+    if (confirmCancel && confirmCancel.key === key && Date.now() - confirmCancel.at < 350) return; /* r224 تكرار Enter لا يؤكد الإلغاء */
     if (!confirmCancel || confirmCancel.key !== key || Date.now() - confirmCancel.at > 12000) { confirmCancel = { key, at: Date.now() }; stripCancel.textContent = 'متأكد؟ دوس تاني للإلغاء'; try { onToast?.('دوس «متأكد؟» تاني عشان تلغي الطلب — بلا خصم'); } catch {} jobCancel.textContent = 'متأكد؟ دوس تاني للإلغاء'; return; } // زرا الإلغاء متزامنان: تسليح واحد لا يلغي بضغطة على زر يبدو عاديًا
     confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; jobCancel.textContent = 'إلغاء الطلب الشغال'; try { onCancelJob?.(); } catch {} render(true); };
   stripCancel.addEventListener('click', () => cancelUi(stripCancel)); jobCancel.addEventListener('click', () => cancelUi(jobCancel));
@@ -782,7 +784,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!banner.hidden && offerKey && offerKey !== announcedOfferKey) { setAttr(banner, 'aria-live', 'polite'); announcedOfferKey = offerKey; }
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
-    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
+    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { if (offerKey !== lastBannerOfferKey) banner.scrollTop = 0; /* r224 تمرير بانر كان ينتقل لعرض جديد */ lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
       if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); setText(bannerCountSr, `مهلة الرد فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
@@ -842,8 +844,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (batteryDead(phone)) { refusePhone122('battery', 'الموبايل فصل شحن 🔋 اشحنه في العربية'); return; }
       msg.textContent = 'اتشحن 🔌'; /* شحن من صفر نجح: نفس دوسة P/الزر تفتح الموبايل، لا «ميت» بعد شحن ناجح ولا دوسة تانية مجهولة */ }
     if (phone.open) disarmConfirms134(); else confirmSend = null; refusalKey122 = ''; // confirmClose135 قفل بزر الموبايل/P يفك التأكيدين، والفتح يسيب تسليح الشريط المتزامن زي ما كان
-    if (phone.open) closePhone(phone);
-    else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
+    if (phone.open) { closePhone(phone); try { btn.focus?.(); } catch {} } /* r224 قفل بـP كان يرمي التركيز لـbody */
+    else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job'); panel.scrollTop = 0; /* r224 إعادة فتح لوحة ممررة لآخرها */
       if (r.ok) msg.textContent = ''; else { refusePhone122('app', r.message ?? 'الموبايل مش بيفتح دلوقتي'); return; } } // phoneRefusal122 فشل فتح تطبيق كان رسالة جوه لوحة ما فتحتش أصلًا
     try { audio?.unlock?.(); } catch {}
     try { onToggle?.(phone.open); } catch {}

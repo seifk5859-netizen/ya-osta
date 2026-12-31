@@ -451,6 +451,41 @@
 #minimap{border:3px solid #ffd54f}
 #phoneBtn{border:2px solid #b3e5fc}
 #pauseBtn{background:linear-gradient(180deg,#ffe082,#ffb300);color:#26160a;border:2px solid #fff8e1}
+
+  /* r224 بورتريه: بانر/شريط/ملاحة/احتياطي كانوا يدفنون لوحة الفلوس (128x44 عند360 و96x64 عند320 بخط وصول1.3) */
+  @media (max-width:640px) and (min-height:421px){
+    body #touha-offer,body #touha-jobstrip,body #touha-nav{top:calc(184px + env(safe-area-inset-top,0px))!important}
+    body #fallbackOffer{top:calc(184px + env(safe-area-inset-top,0px))!important;left:calc(166px + env(safe-area-inset-left,0px))!important;right:calc(8px + env(safe-area-inset-right,0px))!important;width:auto!important;transform:none!important}
+    body #objective{font-size:calc(13px*min(var(--tp-text,1),1.15))!important}
+    body #touha-stamina{left:calc(8px + env(safe-area-inset-left,0px))!important;transform:none!important}
+    body #toast{left:calc(166px + env(safe-area-inset-left,0px))!important;right:calc(8px + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important}
+    body:has(#toast:not(:empty)) #minimap{visibility:hidden}
+    body:has(#driveWhy:not(:empty)) #speed{visibility:hidden}
+    body:has(#touha-offer:not([hidden])):has(#toast:not(:empty)) #dialogue{opacity:0!important}
+    body #driveGearboxBtn{left:calc(172px + env(safe-area-inset-left,0px))!important;width:48px;max-width:48px;overflow:hidden}
+    body #touha-phone{width:min(208px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important}
+    body #touha-phone .tp-apps{grid-template-columns:repeat(3,1fr)!important}
+  }
+  @media (max-width:359px) and (min-height:421px){
+    body #touha-offer,body #touha-jobstrip,body #touha-nav,body #fallbackOffer{top:calc(204px + env(safe-area-inset-top,0px))!important}
+    body #driveGearboxBtn{left:calc(88px + env(safe-area-inset-left,0px))!important;top:calc(64px + env(safe-area-inset-top,0px))!important}
+    body #driveRadioBtn{left:calc(160px + env(safe-area-inset-left,0px))!important}
+    body #top .stat{gap:4px}body #top .stat .bar{min-width:14px}
+    body #gearGate,body #rpmWrap{display:none!important}
+  }
+  /* r224 لاندسكيب قصير: بانر سقفه 125 والثوابت 130 فنص العرض صفر؛ شريط تحت البانر خارج الشاشة؛ زر بدء order5 لا يلتصق */
+  @media (max-height:420px) and (orientation:landscape){
+    body #touha-offer{max-height:calc(100dvh - 96px)!important;padding-top:20px!important}
+    body #touha-jobstrip.td-below-offer{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;max-height:calc(100dvh - 280px)!important}
+    body #startBtn{order:99!important;position:sticky!important;bottom:0!important}
+    body #start .card{padding-bottom:76px!important;scroll-padding-bottom:76px!important}
+    body #objective{left:calc(294px + env(safe-area-inset-left,0px))!important}
+  }
+  @media (max-height:700px) and (orientation:portrait){
+    body #yaLoadSteps{display:none!important}
+    body #yaLoader .ya-card{padding-bottom:68px!important;scroll-padding-bottom:68px!important}
+  }
+  @media (forced-colors:active){body #touha-stamina i,body .tp-cell i,body .bar i,body .ya-prepbar i{forced-color-adjust:none}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1238,7 +1273,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r225 · 2026-12-31'; // r225 فوق r224 تنبؤ ممر المشاة: نفس اتجاه r221 البصري بقوة بعد حكم سيف «جامدة اوي بجد» — قوس عجل مفتوح ear-clip وجنب أنضف، دعامات شراع وبلكونات/محلات ملونة ويافطات خدمات، قبضة طارة/فتيس أقرب وأزرار موبايل أكبر وأصوات أوضح، كسر دوامة محاكاة وسقف فاعلين Low/طوارئ وتشخيص blocker222 (بلا إغلاق قبل لعب حي ولوج موبايل وحكم سيف النهائي)
+const BUILD_STAMP = 'build r226 · 2026-12-31'; // r226 فوق r225 (r224 اتاخدت تنبؤ ممر مشاة) من 12 عدسة توحة: بانر/شريط تحت لوحة الفلوس، زر بدء لاصق فعلي، كلاكس ممسوك بلا قص وراديو أهدى، ركن قطري ما يعلقش، تأكيد إلغاء مربوط بهوية الطلب، شحن ممتلئ لا يحرق الكولداون (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3023,8 +3058,8 @@ function clearPassenger() {
 /* fallback العروض لو شريحة الموبايل وقعت (r157): بانر مضيف بقبول/رفض
    ومهلة 30ث وY/N، لا راكب مقبول تلقائيًا أبدًا — القبول وحده يكشف
    الراكب/الهدف، والرفض/الانتهاء يجدول عرضًا تانيًا فعلًا. */
-let fallbackOfferSecsShown = -1, fallbackCancelArmAt = 0;
-function hideFallbackOffer() { const el = $('fallbackOffer'); if (el) el.hidden = true; fallbackOfferSecsShown = -1; }
+let fallbackOfferSecsShown = -1, fallbackCancelArmAt = 0, fallbackCancelArmKey224 = null; // r224 تسليح إلغاء مربوط بهوية الطلب
+function hideFallbackOffer() { const el = $('fallbackOffer'); if (el) el.hidden = true; fallbackOfferSecsShown = -1; fallbackCancelArmAt = 0; fallbackCancelArmKey224 = null; } // r224 تسليح لا يعبر لطلب تاني
 function showFallbackOffer() {
   const c = offerCandidate, el = $('fallbackOffer'); if (!c || !el) return;
   const secs = Math.max(0, Math.ceil(30 - offerAge));
@@ -3057,9 +3092,12 @@ function cancelFallbackJob() {
   if (offersLive || !game.passenger) return;
   if (game.phase === 'dropoff' && game.passenger.kind !== 'delivery') { toast('الراكب ركب خلاص 🚖 وصّله الأول'); return; } // r220 إلغاء راكب قاعد كان ينزّله بلا أجرة
   if (saveStale) { toast('في تبويب تاني شغال فعلًا ⚠️ اقفله وارجع هنا وهتستعيد التحكم لوحدك خلال ثوانٍ'); return; }
-  if (Date.now() - fallbackCancelArmAt > 12000) { fallbackCancelArmAt = Date.now();
+  const armKey224 = (game.passenger.kind || '') + ':' + (game.passenger.id ?? game.passenger.name ?? '') + ':' + game.phase; if (fallbackCancelArmKey224 !== armKey224 || Date.now() - fallbackCancelArmAt > 12000) { fallbackCancelArmAt = Date.now(); fallbackCancelArmKey224 = armKey224; // r224 أول دوسة على طلب جديد تسلّح بس
     $('fallbackCancel').textContent = 'متأكد؟ دوس تاني للإلغاء'; toast('دوس «متأكد؟» تاني عشان تلغي الطلب — بلا خصم'); return; }
-  fallbackCancelArmAt = 0;
+  if (Date.now() - fallbackCancelArmAt < 350) return; // r224 إمساك Enter/تكرار لا يؤكد بنفس الدوسة
+  if (false) {
+    $('fallbackCancel').textContent = 'متأكد؟ دوس تاني للإلغاء'; toast('دوس «متأكد؟» تاني عشان تلغي الطلب — بلا خصم'); return; }
+  fallbackCancelArmAt = 0; fallbackCancelArmKey224 = null;
   const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery';
   const alightAt = { x: player.pos.x, z: player.pos.z }, boardingMesh = rideAnim?.kind === 'board';
   prepGoalHoldUntil162 = Date.now() + 20000; clearPassenger(); hideFallbackOffer();
@@ -3389,6 +3427,7 @@ function persist() {
   try {
     other = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}'); otherOk = true;
     const otherRev = cleanRev(other?.rev);
+    if (other && typeof other === 'object' && !Array.isArray(other) && otherRev > saveRev && other.tabId === TAB_ID && saveRev !== saveBaseRev) { saveStale = true; return false; } // r224 نسخة مكررة بنفس الهوية تقدّمت بالحفظ: رجوع الأصلي لا يمسح تقدمها بـrev أقدم
     const unchangedLoaded = saveRev === saveBaseRev && otherRev === saveBaseRev
       && other?.tabId === save.tabId && JSON.stringify(other) === JSON.stringify(save); // r70 أول حفظ بعد تحميل: tabId المخزن دائمًا جلسة سابقة فلا stale ما لم يتغير المخزن عما حُمّل
     if (other && typeof other === 'object' && !Array.isArray(other) && other.tabId !== TAB_ID
@@ -4136,7 +4175,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
                  lookReturning = r.phase === 'end'; },
   onAction: a => { if (gamePaused || saveStale) return; /* r201 فعل لمس متسرب خلف بوز/stale */ if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
-                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; const wait197 = Math.ceil(((window.__chargeAt197 ??= Math.min(Date.now(), Number(localStorage.getItem('ya-charge-at220')) || 0)) + 90000 - Date.now()) / 1000); /* r220 كولداون الشحن كان يتصفر بـreload فسبام +18% لحد 100% */ const dead197 = !(Number(slice?.phone?.battery) > 0.05); if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else if (wait197 > 0 && !dead197) toast(`الشاحن لسه موصّل 🔌 الشحنة الجاية بعد ${wait197} ثانية`); else { window.__chargeAt197 = Date.now(); try { localStorage.setItem('ya-charge-at220', String(window.__chargeAt197)); } catch {} const batt = slice?.charge?.(90); /* r197 شحن +18% كان سبام لحد 100% في ثانيتين: كولداون 90ث بنفس المعدل، والميت معفى ضد الحبس */ if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
+                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; window.__chargeAt197 = Math.min(Date.now(), Number(localStorage.getItem('ya-charge-at220')) || 0); const wait197 = Math.ceil((window.__chargeAt197 + 90000 - Date.now()) / 1000); /* r224 كولداون يُقرأ كل فعل لا كاش تبويب قديم */ /* r220 كولداون الشحن كان يتصفر بـreload فسبام +18% لحد 100% */ const dead197 = !(Number(slice?.phone?.battery) > 0.05); if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else if (Number(slice?.phone?.battery) >= 0.99) toast('بطارية الموبايل ممتلئة 🔋 لا شحن لازم'); /* r224 شحن 100% كان يحرق كولداون 90ث */ else if (wait197 > 0 && !dead197) toast(`الشاحن لسه موصّل 🔌 الشحنة الجاية بعد ${wait197} ثانية`); else { window.__chargeAt197 = Date.now(); try { localStorage.setItem('ya-charge-at220', String(window.__chargeAt197)); } catch {} const batt = slice?.charge?.(90); /* r197 شحن +18% كان سبام لحد 100% في ثانيتين: كولداون 90ث بنفس المعدل، والميت معفى ضد الحبس */ if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'signalLeft') toggleTurnSignal163(-1); else if (a === 'signalRight') toggleTurnSignal163(1); // غماز لمس بنفس منطق Z/X والفصل الذاتي
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },

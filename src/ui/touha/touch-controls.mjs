@@ -25,7 +25,8 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button[data-action=gas]{background:#1b5e20}#touha-drive button[data-action=brake]{background:#7f1d1d}
 #touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff}#touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff} /* مضغوطة: نص أبيض على لون أفتح، لا غامق على غامق */
 #touha-drive button small{display:inline-block;margin-top:2px;padding:2px 7px;border-radius:99px;background:#000c;color:#ffe082;font-weight:800;font-size:calc(11px*var(--tp-text,1));line-height:1.25;white-space:nowrap;max-width:118%;overflow:hidden;text-overflow:ellipsis} /* r173 كابشن كبسولة داكنة بكلمة مقروءة تحت كل زر لمس */
-#touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
+#touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px;box-shadow:0 0 0 5px #000} /* r224 حلقة تركيز صفراء على سما فاتحة تباينها 1.04:1 */
+#touha-drive button.td-on:focus-visible{box-shadow:0 0 0 5px #000}
 @media (max-width:640px){#touha-drive{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
  #touha-drive button{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}}
 @media (max-height:420px){#touha-drive{bottom:calc(12px + env(safe-area-inset-bottom,0px));padding-left:calc(110px + env(safe-area-inset-left,0px));padding-right:calc(110px + env(safe-area-inset-right,0px))}
@@ -912,7 +913,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
   let destroyed = false;
-  const onBlur = () => { startX.clear(); lastHit.clear(); endLook('blur'); reduce('blur', 0, null); emit(); };
+  const onBlur = () => { startX.clear(); lastHit.clear(); greyInteractPids.clear(); /* r224 إصبع تفاعل رمادي قديم كان يطلق تفاعلًا ثانيًا */ endLook('blur'); reduce('blur', 0, null); emit(); };
   const onVis = () => { if (doc.hidden) { startX.clear(); endLook('hidden'); reduce('hidden', 0, null); emit(); } };
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     const had = anyPointer(state, 'kbd:' + e.key);
@@ -1046,7 +1047,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     for (const [t, f] of [['pointerdown', wDown], ['pointermove', wMove], ['pointerup', wUp], ['pointercancel', wUp], ['lostpointercapture', wUp]]) {
       wheelEl.addEventListener(t, f); wheelHandlers.push([t, f]); }
     wheelEl.removeAttribute?.('role'); wheelEl.setAttribute?.('aria-hidden', 'true'); /* r219 طارة slider وهمية بلا قيمة ولا كيبورد: أزرار التوجيه والأسهم هي الوصول */
-    wheelEl.removeAttribute?.('aria-hidden'); }
+    /* r224 طارة بلا اسم/دور كانت مكشوفة لقارئ الشاشة: أزرار التوجيه هي الوصول */ }
   doc.addEventListener?.('pointerdown', onDocPointerDown167, true);
   return { ok: true, state, get hornHeld() { return state.edge.horn.size > 0; }, input: () => deriveDriveInput(state),
     heroInput: (yaw, out) => deriveHeroInput(state, yaw, out),
