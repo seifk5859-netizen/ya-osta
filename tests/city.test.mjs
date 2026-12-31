@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 32);
+  assert.equal(city.stats.parkedCarTris, 40 * 34); // ck: +لوحة خلفية 2/عربية
   assert.equal(city.plan.colliders.filter(
     c => c.kind === 'parked-car').length, 40);
   for (const car of planParkedCars()) {
@@ -680,8 +680,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // فchunkTris 120960 بهامش 40 تحت سقف 121000 الثابت.
   // 00:30 فوق ch: بطن دورَي2/3 +232 مموّل مدفون -232
   // فchunkTris ثابت 120960 بهامش 40 بلا رفع السقف.
-  assert.ok(city.stats.chunkTris <= 120966, // cj: +38 صافي بعد تمويل مدفون
-    `chunkTris ${city.stats.chunkTris} فوق 120966 بعد عربيات cj`);
+  assert.ok(city.stats.chunkTris <= 120976, // ck: لوحات +80 مموّلة مدفون -70، هامش 24 تحت 121000
+    `chunkTris ${city.stats.chunkTris} فوق 120976 بعد لوحات ck`);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
