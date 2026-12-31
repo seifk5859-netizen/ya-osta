@@ -112,7 +112,7 @@ const WRENCH_CURL = [[0.72, 1.38, 0.66], [0.78, 1.44, 0.70],
    0.684..0.698م، والأقصى ثابت قبل الوجه بمليمتر. الانسحاب
    بعد 4.4ث ما زال يطفو (مسار المقطع نفسه) بلا مطاردة. */
 export const FIXING_JAW_Z = [0.1,0.108,0.13,0.17,0.273,0.373,0.436,0.475,0.504,0.532,0.565,0.6,0.647,0.675,0.683,0.653,0.629,0.639,0.663,0.689,0.706,0.714,0.718,0.722,0.726,0.73,0.733,0.737,0.735,0.734,0.731,0.72,0.692,0.657,0.628,0.612,0.611,0.619,0.609,0.604,0.634,0.628,0.623,0.618,0.607,0.571,0.517,0.462,0.377,0.298,0.236,0.214,0.238,0.261,0.289,0.289,0.28,0.258,0.229,0.194,0.163,0.131,0.113,0.1];
-export const FIXING_JAW_TARGET_Z = 0.692;
+export const FIXING_JAW_TARGET_Z = 0.696; // r277: تعويض سحب العمق من تقوية محاذاة x والرفع
 /* مركز فتحة فك fixing أفقيًا لكل إطار (r275/shahd-2157):
    وسيط انحياز +103مم يمين أدنى صامولة (x=0.022 عند وقفة
    r267) ومدى نواة -0.036..0.179 فالفك يشتغل جنب الصامولة
@@ -123,6 +123,18 @@ export const FIXING_JAW_TARGET_Z = 0.692;
    بلا ادعاء تعشيق أو تلامس. صفر خارج fixing وdelta. */
 export const FIXING_MOUTH_X = [0.353,0.36,0.369,0.379,0.382,0.378,0.371,0.369,0.365,0.365,0.361,0.347,0.308,0.241,0.101,-0.048,-0.112,-0.095,-0.036,0.043,0.11,0.157,0.178,0.179,0.171,0.163,0.152,0.139,0.122,0.109,0.099,0.094,0.101,0.122,0.151,0.167,0.17,0.173,0.164,0.104,-0.008,-0.02,0.001,0.039,0.088,0.139,0.186,0.229,0.272,0.289,0.307,0.309,0.315,0.318,0.325,0.332,0.34,0.345,0.349,0.35,0.352,0.352,0.353,0.353];
 export const FIXING_MOUTH_TARGET_X = 0.022;
+/* r277/shahd-2212 (نقد توحة seq1342: المسار يمين وتحت الصامولة،
+   وسيط +60مم وتحت ~32مم عن أدنى صامولة y~0.287): تقوية مكسب
+   محاذاة x من 0.8 إلى 1.25 وقصّها من -0.10 إلى -0.15راد، ورفع
+   ثابت لا جدول لكل إطار حتى لا يُقتل شوط الراتشيت: forearmR.x
+   -0.07 وhandR.x -0.09 بنفس مغلّف الشغل (جاكوبيان مقاس: الساعد
+   dx~0.30/dy~-0.15 واليد dy~-0.11 لكل راد، وأثر العمق صغير
+   يُعوَّض بهدف عمق 0.696). صفر في النزول/الطلوع وخارج fixing
+   وdelta. لا ادعاء تعشيق أو تلامس: الفتحة ما زالت قبل وجه
+   الصامولة والشوط يمرّ حولها لا عليها كل إطار. */
+export const FIXING_MOUTH_TARGET_Y = 0.287;
+export const FIXING_LIFT_FOREARM_X = -0.07;
+export const FIXING_LIFT_HAND_X = -0.09;
 const WRENCH_THUMB = [[-0.36, 0.804, 0.696], [-0.58, 0.37, 0],
   [-0.40, 0.16, 0]]; // [z,x,y] لكل عقلة إبهام يمنى
 const meanCache = new Map();
@@ -176,7 +188,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
   }
   /* r270/r273: تصحيح عمق الفك (أعلاه) من جدول الإطارات بنفس
      استيفاء المقطع، مغلّفه صفر في النزول/الصعود. */
-  let jawCorr = 0, mouthCorr = 0;
+  let jawCorr = 0, mouthCorr = 0, mouthLift = 0;
   if (name === 'fixing' && !delta
       && FIXING_JAW_Z.length === clip.frames.length) {
     const jx = tt / clip.dur * (clip.frames.length - 1);
@@ -190,8 +202,9 @@ export function poseClip(person, name, t = 0, opts = {}) {
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
-      mouthCorr = Math.max(-0.10, Math.min(0.0, // r275 محاذاة جزئية
-        (FIXING_MOUTH_TARGET_X - mx) * 0.8)) * env;
+      mouthCorr = Math.max(-0.15, Math.min(0.0, // r277 محاذاة أقوى
+        (FIXING_MOUTH_TARGET_X - mx) * 1.25)) * env;
+      mouthLift = env; // r277 رفع ثابت بمغلّف الشغل نفسه
     }
   }
   const x = tt / clip.dur * (clip.frames.length - 1);
@@ -205,7 +218,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
       if (jawCorr && k === 2 && CLIP_BONES[i] === 'upperArmR')
         target += jawCorr; // r270/r273: عمق فك نحو وجه الصامولة
       if (mouthCorr && k === 1 && CLIP_BONES[i] === 'upperArmR')
-        target += mouthCorr; // r275: مركز فتحة الفك نحو الصامولة
+        target += mouthCorr; // r275/r277: مركز فتحة الفك نحو الصامولة
+      if (mouthLift && k === 0 && CLIP_BONES[i] === 'forearmR')
+        target += FIXING_LIFT_FOREARM_X * mouthLift; // r277 رفع الفتحة
+      if (mouthLift && k === 0 && CLIP_BONES[i] === 'handR')
+        target += FIXING_LIFT_HAND_X * mouthLift; // r277 رفع الفتحة
       if (fixD > 0 && k === 0) { // r259: ساق ترفع الكمّ وقدم تعوّض
         if (CLIP_BONES[i] === 'shinR') target += 0.046 * fixD * fixS;
         else if (CLIP_BONES[i] === 'footR') target -= 0.129 * fixD * fixS;
