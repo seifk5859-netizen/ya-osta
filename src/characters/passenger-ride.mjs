@@ -56,6 +56,17 @@ export const REAR_DOOR = Object.freeze({ x: 1.12, z: 0.72 });
 export const backSeatForSide = side => Object.freeze({
   ...BACK_SEAT, x: (side === -1 ? -1 : 1) * BACK_SEAT.x });
 
+/* جهة كتف حزام الأمان (person.mjs seatbelt) من موضع القعدة في
+ * العربية: القاعد ملفوف rotation.y=π فمحور x المحلي معكوس عن
+ * محور العربية، والحزام ينزل من الكتف الخارجي ناحية القائم
+ * لقفل الحوض الداخلي. قعدة الكنبة يمين (+0.45) = حزام -1،
+ * وقعدة السواق شمال (-0.38) = +1 (نفس حزام r163). موضع
+ * صفري/فاسد = 0 بلا حزام، لا جهة مخمّنة. */
+export function seatbeltSideForSeatX(seatX) {
+  if (!Number.isFinite(seatX) || seatX === 0) return 0;
+  return seatX > 0 ? -1 : 1;
+}
+
 /* نقطة انتظار خارج قوس تأرجح ضلفة الباب (نصف قطر 0.82م من
    المفصلة) حتى يكتمل الفتح، ثم خطوة أخيرة لنقطة الباب (08:42) */
 export const doorWaitPoint = side => Object.freeze({

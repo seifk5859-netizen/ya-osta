@@ -831,7 +831,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r163 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r164 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -876,7 +876,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
-import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
+import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
@@ -1595,7 +1595,10 @@ for (let i = 0; i < PASSENGER_LOOKS.length; i++) { const look = PASSENGER_LOOKS[
   m.visible = false; m.userData.passengerId = look.id; waitingPool.push(m);
 }
 const seatedPool = PASSENGER_LOOKS.map((look, i) => {
-  const m = makePerson(THREE, passengerLook(i, { detail: 'low' }));
+  // حزام الكنبة بجهة قعدتها يمين (-1 محليًا): جسم الانتظار/المشي بلا حزام،
+  // والقاعد وحده لابسه فيطابق صوت قفل passengerIn بعد قفل الباب
+  const m = makePerson(THREE, passengerLook(i, { detail: 'low',
+    seatbelt: seatbeltSideForSeatX(BACK_SEAT.x) }));
   m.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
   m.rotation.set(0, Math.PI, 0); // يواجه أمام العربية -Z
   m.visible = false;
@@ -1615,8 +1618,9 @@ function setPassengerLook(idx) {
   const i = entry ? idx : 0; // idx فاسد لا يوقع الكشف: أول مظهر
   /* نزول جارٍ بجسم القاعد نفسه المطلوب الآن (نفس الراكب تاني):
      إنهاؤه فورًا بدل جسم واحد في مكانين — قبل الرجوع المبكر لنفس idx */
-  if (rideAnim?.kind === 'alight' && rideAnim.mesh === seatedPool[i])
-    endAlight(rideAnim.mesh);
+  if (rideAnim?.kind === 'alight'
+      && (rideAnim.mesh === seatedPool[i] || rideAnim.mesh === waitingPool[i]))
+    endAlight(rideAnim.mesh); // جسم المشي بعد تبديل الحزام كمان: لا جسم في مشوارين
   if (i === passengerIdx) return;
   passengerMesh.visible = false;
   passengerMesh.removeFromParent();
@@ -1681,8 +1685,10 @@ const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) 
 function setStage(stage) { rideAnim.stage = stage; rideAnim.stageT = 0; }
 function endAlight(mesh = seatedPassenger) { // إعادة النازل الملتقط للكنبة وإخفاؤه
   mesh.visible = false;
-  mesh.userData.mesh.castShadow = false;
-  if (mesh === seatedPassenger) {
+  if (mesh === passengerMesh) { // جسم مشي النزول بلا حزام: يفضل في المشهد مخفيًا لكشف جاي
+    mesh.userData.mesh.castShadow = true;
+  } else if (mesh === seatedPassenger) {
+    mesh.userData.mesh.castShadow = false;
     if (mesh.parent !== player.mesh) player.mesh.add(mesh);
     mesh.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
     mesh.rotation.set(0, Math.PI, 0);
@@ -1706,6 +1712,7 @@ function segCutsTaxi(x, z, x2, z2) { // قطعة تقطع جسم التاكسي 
 }
 function startBoarding(at) {
   if (rideAnim?.kind === 'alight') endAlight(rideAnim.mesh); // r69 النازل الملتقط لا جسم الحالي
+  passengerMesh.visible = true; // نفس الراكب راكب تاني بعد مشي نزوله: endAlight أخفى جسم الركوب نفسه
   const door = rearDoorPoint(taxiPose(), at);
   requestDoorSide(door.side); doorState.target = 0;
   const staging = taxiLocalToWorld(taxiPose(), door.side * 1.55, BACK_SEAT.z);
@@ -1890,6 +1897,22 @@ function updateRideAnim(dt, now) {
       if (rideAnim.stageT >= DOOR_TIMING.exit) {
         doorState.target = 0; slice?.event?.('doorClose'); // الباب يقفل وراه وهو ماشي
         setLoad(vehicle, 0); // وزنه خرج من العربية فعلًا
+        // فك الحزام عند الباب: جسم الكنبة المحزّم يرجع قعدته مخفيًا،
+        // وجسم الانتظار نفسه (بلا حزام) يكمل مشي النزول من نفس الموضع
+        const belted = mesh;
+        passengerMesh.position.copy(belted.position);
+        passengerMesh.rotation.set(0, belted.rotation.y, 0);
+        passengerMesh.visible = true;
+        passengerMesh.userData.mesh.castShadow = true;
+        scene.add(passengerMesh);
+        poseWalk(passengerMesh, rideAnim.phase, walkAmpForSpeed(1.25));
+        rideAnim.mesh = passengerMesh;
+        belted.visible = false;
+        belted.userData.mesh.castShadow = false;
+        if (belted.parent !== player.mesh) player.mesh.add(belted);
+        belted.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
+        belted.rotation.set(0, Math.PI, 0);
+        poseSit(belted, 0, seatPoseOpts(belted));
         rideAnim.t = 0;
         setStage('walk');
       }
@@ -4669,7 +4692,7 @@ function drawMinimap() {
 }
 
 const sliceNavTarget = { label: '', x: 0, z: 0, foot: false };
-let currentGoal = null, goalKeyShown = '', goalToastAt = 0; // هدف واحد ثابت: حبة وخريطة ونص من chooseGoal، والتبديل معلن بسببه
+let currentGoal = null, goalKeyShown = '', goalSigShown164 = '', goalToastAt = 0; // هدف واحد ثابت: حبة وخريطة ونص من chooseGoal، والتبديل معلن بسببه
 const heroKeyboard = { x: 0, z: 0, run: false };
 const heroColliders = colliders.filter(c => !['fountain', 'monument', 'pump'].includes(c.kind)).concat(
   // r69 أثاث شارع مرئي بلا صناديق: البطل كان يعدي خلال النخل والأعمدة والمقاعد ويدخل النافورة
@@ -4760,12 +4783,18 @@ function animate() {
       foodGoal: foodFt?.kind === 'food' ? foodFt : null, mechanic: mech,
       prepTarget: (() => { const a = prepTarget(game.prep), b = motorcycleTarget(game.motoPrep); return a?.training ? a : b?.training ? b : a || b; })(), phoneDead: !!game.phoneDead },
       currentGoal?.key || '');
-    if (currentGoal.key !== goalKeyShown) {
-      const firstGoal = !goalKeyShown;
-      goalKeyShown = currentGoal.key;
+    // r164 نفس المفتاح بهدف جديد كان يفضل بالنص القديم: موبايل يموت/يتشحن
+    // وانت «waiting»، نسبة بنزين/ضرر تنزل وانت «fuel»/«mechanic»، أقرب
+    // محل أكل/ورشة يتبدل، أو محطة معاينة/تدريب تالية. التوقيع على الهدف
+    // نفسه (لا على النص المعروض) فلا يدهس رسائل الوقوف/الركوب المؤقتة
+    // طول ما الهدف ثابت، والتوست عند تبديل المفتاح بس لا كل نسبة.
+    const goalSig164 = [currentGoal.key, currentGoal.label, currentGoal.objective, currentGoal.x, currentGoal.z].join('|');
+    if (goalSig164 !== goalSigShown164) {
+      const firstGoal = !goalKeyShown, keyChanged164 = currentGoal.key !== goalKeyShown;
+      goalSigShown164 = goalSig164; goalKeyShown = currentGoal.key;
       if (game.started) $('objective').textContent = currentGoal.objective;
-      if ((currentGoal.key === 'prep' || currentGoal.key === 'training') && currentGoal.x !== null) setBeacon(currentGoal, currentGoal.color); // شعاع المعاينة يرجع بعد مهلة الإلغاء لا يضيع
-      if (game.started && !firstGoal && performance.now() - goalToastAt > 3000) {
+      if ((currentGoal.key === 'prep' || currentGoal.key === 'training') && currentGoal.x !== null) setBeacon(currentGoal, currentGoal.color); // شعاع المعاينة يرجع بعد مهلة الإلغاء لا يضيع، ويتنقل للمحطة التالية
+      if (game.started && !firstGoal && keyChanged164 && performance.now() - goalToastAt > 3000) {
         goalToastAt = performance.now();
         toast(`🎯 الهدف اتبدل: ${currentGoal.label} — ${currentGoal.reason}`);
       }

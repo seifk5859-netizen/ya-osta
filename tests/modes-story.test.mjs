@@ -437,5 +437,29 @@ check("prep bars are labelled progressbars",
     !index.includes("harsh: decel > 6"));
 }
 
+// --- r164: same goal key, new objective must not stay stale in the UI ---
+{
+  const waitAlive = chooseGoal(goalBase);
+  const waitDead = chooseGoal({ ...goalBase, phoneDead: true });
+  check("phone dying while waiting keeps key but changes objective",
+    waitAlive.key === "waiting" && waitDead.key === "waiting" &&
+    waitAlive.objective !== waitDead.objective && /موبايلك ميت/.test(waitDead.objective));
+  const fuel15 = chooseGoal({ ...goalBase, fuel: 15 });
+  const fuel5 = chooseGoal({ ...goalBase, fuel: 5 }, "fuel");
+  check("fuel goal objective tracks the dropping percentage under one key",
+    fuel15.key === fuel5.key && /15%/.test(fuel15.objective) && /5%/.test(fuel5.objective));
+  const prepA = chooseGoal({ ...goalBase, prepTarget: prepTarget(chooseBusLine(sanitizePrep(null), "corniche")) });
+  const atStop2 = checkPrepArrival(chooseBusLine(sanitizePrep(null), "corniche"), BUS_LINES[0].stops[0], 0).state;
+  const prepB = chooseGoal({ ...goalBase, prepTarget: prepTarget(atStop2) });
+  check("next survey stop keeps prep key but changes label/objective/coords",
+    prepA.key === "prep" && prepB.key === "prep" &&
+    prepA.label !== prepB.label && prepA.objective !== prepB.objective && prepA.x !== prepB.x);
+  check("host refreshes objective/beacon on goal signature, toasts on key change only",
+    index.includes("goalSigShown164") &&
+    index.includes("[currentGoal.key, currentGoal.label, currentGoal.objective, currentGoal.x, currentGoal.z]") &&
+    index.includes("keyChanged164 && performance.now() - goalToastAt > 3000") &&
+    !index.includes("if (currentGoal.key !== goalKeyShown) {"));
+}
+
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);
