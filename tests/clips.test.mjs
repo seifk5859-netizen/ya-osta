@@ -1,7 +1,7 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
 import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
-import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP } from '../src/characters/person.mjs';
+import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
 function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
@@ -464,16 +464,40 @@ for (const name of ['sitIdle','driving']){
   let soleLMin = 9, soleLMax = -9, toeRMin = 9, toeRMax = -9, endSoleMax = -9;
   let toeRAllMin = 9; // r251: أصابع اليمنى على المدة كاملة لا الركوع فقط
   let wrenchTipYMin = 9; // طرف فك المفتاح لا يغوص في الأرض (r245)
-  for (let s = 0; s <= 240; s++) {
-    const t = CLIPS.fixing.dur * s / 240;
+  // r256/shahd-1957 (seq1233): أدنى رأس في الشبكة المجلّدة الفعلية
+  // أسفل الجسم — نقطة الأصابع التحليلية مركز حلقة الطرف لا قاعها
+  // (فرق 10.5مم) فكانت تخفي غوص الحذاء وكمّ البنطلون. الرؤوس من
+  // buildPersonGeometry نفسها فلا بروفايل منسوخ ينحرف صامتًا.
+  const meshGeo = buildPersonGeometry({});
+  const meshVerts = [];
+  for (let v = 0; v < meshGeo.vertices; v++) {
+    const inf = [];
+    for (let k = 0; k < 4; k++) { const wt = meshGeo.skinWeights[v * 4 + k];
+      if (wt > 0) inf.push([BONES[meshGeo.skinIndices[v * 4 + k]][0], wt]); }
+    if (inf.some(([bn]) => /^(hips|thigh|shin|foot|skirt)/.test(bn)))
+      meshVerts.push([meshGeo.positions[v * 3], meshGeo.positions[v * 3 + 1],
+        meshGeo.positions[v * 3 + 2], inf]);
+  }
+  let meshMinY = 9, meshArg = '';
+  for (let s = 0; s <= 630; s++) {
+    const t = CLIPS.fixing.dur * s / 630;
     const p = person(); poseClip(p, 'fixing', t, { loop: false });
     const w = fk(p.userData.bones, [p.userData.bones.hips.position.x,
       p.userData.bones.hips.position.y, p.userData.bones.hips.position.z]);
     const spL = solePts(w,'L'), spR = solePts(w,'R');
+    { const yRow = {};
+      for (const [n] of BONES) { const R = v => { let d = v;
+          for (const e of [...w[n].chain].reverse()) d = rot(e, d); return d; };
+        yRow[n] = [R([1,0,0])[1], R([0,1,0])[1], R([0,0,1])[1]]; }
+      for (const [vx, vy, vz, inf] of meshVerts) { let y = 0;
+        for (const [bn, wt] of inf) { const r = yRow[bn], rp = rest[bn].pos;
+          y += wt * (w[bn].pos[1] + r[0] * (vx - rp[0])
+            + r[1] * (vy - rp[1]) + r[2] * (vz - rp[2])); }
+        if (y < meshMinY) { meshMinY = y; meshArg = `t=${t.toFixed(2)} ${inf[0][0]}`; } } }
     toeRAllMin = Math.min(toeRAllMin, spR.toe[1]);
     soleLMin = Math.min(soleLMin, spL.heel[1], spL.ball[1]);
     soleLMax = Math.max(soleLMax, spL.heel[1], spL.ball[1]);
-    if (t === 0 || s === 240)
+    if (t === 0 || s === 630)
       endSoleMax = Math.max(endSoleMax, spL.heel[1], spL.ball[1],
         spR.heel[1], spR.ball[1]);
     if (t >= 0) { // r249 طرف المفتاح فوق الأرض كامل المدة لا الشغل فقط
@@ -515,6 +539,10 @@ for (const name of ['sitIdle','driving']){
   assert.ok(toeRAllMin > 0.001, // r253 أدنى كثيف +2.5مم
     `fixing toe never dips ${toeRAllMin}`);
   assert.ok(endSoleMax < 0.015, `fixing standing soles ${endSoleMax}`);
+  // r256: لا رأس شبكة تحت الأرض على المدة كلها (كان -7.6مم حذاء
+  // يمين طلوعًا و-4.1مم كمّ ساق نزولًا؛ الوقوف عند الطرفين صفر)
+  assert.ok(meshMinY > -0.0005,
+    `fixing mesh lowest vertex ${meshMinY} at ${meshArg}`);
   // r249: ذروة سرعة الحوض الرأسية من إطارات الحوض نفسها —
   // النزول كان -0.83 والطلوع +1.19م/ث (سقوط/انقضاض لا ركوع)
   assert.ok(Math.abs(CLIPS.fixing.dur - 6.3) < 0.01,
@@ -531,6 +559,7 @@ for (const name of ['sitIdle','driving']){
   worst.fixingSoleL = [+soleLMin.toFixed(3), +soleLMax.toFixed(3)];
   worst.fixingToeR = [+toeRMin.toFixed(3), +toeRMax.toFixed(3)];
   worst.fixingToeRAllMin = +toeRAllMin.toFixed(3);
+  worst.fixingMeshMinY = +meshMinY.toFixed(4);
   worst.fixingKneeR = [+kneeRMin.toFixed(3), +kneeRMax.toFixed(3)];
   worst.fixingHandPath = +handPath.toFixed(2);
   // مفتاح الربط (r245): هندسة مقاسة وقبضة مغلقة وإخفاء بلا تسرب
