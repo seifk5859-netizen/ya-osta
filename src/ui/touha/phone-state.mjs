@@ -167,10 +167,10 @@ export function setOffer(state, offer = {}) {
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد
-  if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === String(state.activeJob.id) && incoming.kind === state.activeJob.kind)
-    return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
+  const staleDup231 = takeStaleQueued(state); /* r231 إعادة إرسال مكررة كانت تترك منتظرًا منتهيًا بلا إبلاغ */ if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === String(state.activeJob.id) && incoming.kind === state.activeJob.kind)
+    return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob, expiredQueued: staleDup231 }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
-  if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === String(state.offer.id) && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer }; // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
+  if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === String(state.offer.id) && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer, expiredQueued: staleDup231 }; /* r231 */ // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
   const staleFirst = takeStaleQueued(state); // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
   if (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === state.nextOffer.kind) {
     if (state.offer && !(num(state.offer.expiresIn) > 0)) { const expiredCur = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: true, duplicate: true, offer: state.offer, nextOffer: state.nextOffer, expired: expiredCur, promoted: p, expiredQueued: staleFirst }; } // retry منتظر وحالي منتهي: ترقية فورية لا بانر صفر ثانية
@@ -273,7 +273,7 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
     o.id = storedKey(o.id) ?? `${o.kind}-${Date.now()}-${++offerSeq}`;
     o.text = clip(typeof o.text === 'string' && trimSlice(o.text) ? trimSlice(o.text) : (o.kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140);
     for (const k of ['pickupM', 'tripM', 'etaMin']) { const v = num(o[k]); if (Number.isFinite(v) && v >= 0) o[k] = Math.min(1e6, v); else delete o[k]; }
-    if (typeof o.dest === 'string' && trimSlice(o.dest)) o.dest = clip(trimSlice(o.dest), 60); else delete o.dest; }
+    if (typeof o.dest === 'string' && trimSlice(o.dest)) o.dest = clip(trimSlice(o.dest), 60); else delete o.dest; if (typeof o.dirArrow === 'string' && o.dirArrow.trim()) o.dirArrow = clip(o.dirArrow.trim(), 4); else delete o.dirArrow; } /* r231 dirArrow فاسد كان ينتقل كاملًا للطلب النشط ويضخم الحفظ */
   if (state.activeJob && !plain(state.activeJob)) state.activeJob = null; // طلب نشط junk/مصفوفة لا يحبس القبول للأبد
   state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, num(state.offer.expiresIn)) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer
   const fareNum = num(state.offer.fare);

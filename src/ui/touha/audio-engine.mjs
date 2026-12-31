@@ -35,7 +35,7 @@ const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== ''
    لا ادعاء سماع على سماعة حقيقية. */
 export const AUDIO_LEVELS = Object.freeze({
   engineIdle: 0.090, engineLoad: 0.070, engineRpm: 0.018,
-  hornPulse: 0.185, hornHeld: 0.22, /* r229 ممسوك كان +1.6dB بس فوق دعسة كاملة */
+  hornPulse: 0.185, hornHeld: 0.17, /* r231 ممسوك بوقين في كسب واحد: 0.22 ذروته 0.499 أعلى من النبضة +3.6dB ويضخ الكمبريسور مع راديو وموتور */ /* r229 ممسوك كان +1.6dB بس فوق دعسة كاملة */
   indicatorOn: 0.14, indicatorOff: 0.11, indicatorBody: 0.050, /* r229 طقة الغماز كانت تحت الموتور 13dB بغلاف أسي وباندباس ضيق */
   radioBus: 0.9, /* r229 باص 0.5 دفن الراديو 10-19dB تحت الموتور */
 });
@@ -99,7 +99,7 @@ export function createAudioEngine(opts = {}) {
       try { radioBus = ctx.createGain(); radioBus.gain.value = RADIO_BUS_GAIN; radioBus.connect(master); } catch { radioBus = null; } // r205 فشل الباص يرجع التوصيل المباشر بـmaster
       try { if (!ctx.createDynamicsCompressor) throw 0; // محدِّد: تكديس الأصوات لا يقصّ؛ رميه لا يقتل الصوت كله
         const comp = ctx.createDynamicsCompressor(); compNode = comp; let hpOk220 = false; // r66 يُفصل عند close
-        comp.threshold.value = -4.5; comp.ratio.value = 14; /* r224 كمبريسور -9/20 كان ميكس دائم يخفض 3.7dB ويضخ مع كل نغمة */ /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 5; comp.attack.value = 0.003; comp.release.value = 0.14; /* r219 ليميتر حقيقي لا كمبريسور يسحق الموتور */ try { const hp217 = ctx.createBiquadFilter(); hp217.type = 'highpass'; hp217.frequency.value = 40; /* r224 هاي-باس 60 كان يخفض أساسي سلانسيه 30Hz بنحو 12dB */ hp217.Q.value = 0.7; master.disconnect(); master.connect(hp217); hp217.connect(comp); hpOk220 = true; } catch {} /* r219 هاي-باس 60 */ if (!hpOk220) master.connect(comp); comp.connect(ctx.destination); /* r220 توصيل ماستر مزدوج كان +6dB وقصّ/ضخ ليميتر دائم ويلغي الهاي-باس */
+        comp.threshold.value = -4.5; comp.ratio.value = 14; /* r224 كمبريسور -9/20 كان ميكس دائم يخفض 3.7dB ويضخ مع كل نغمة */ /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 5; comp.attack.value = 0.003; comp.release.value = 0.14; /* r219 ليميتر حقيقي لا كمبريسور يسحق الموتور */ try { const hp217 = ctx.createBiquadFilter(); hp217.type = 'highpass'; hp217.frequency.value = 28; /* r231 هاي-باس 40 كان ياكل أساسي سلانسيه 30Hz ‏-6.2dB */ /* r224 هاي-باس 60 كان يخفض أساسي سلانسيه 30Hz بنحو 12dB */ hp217.Q.value = 0.7; master.disconnect(); master.connect(hp217); hp217.connect(comp); hpOk220 = true; } catch {} /* r219 هاي-باس 60 */ if (!hpOk220) master.connect(comp); comp.connect(ctx.destination); /* r220 توصيل ماستر مزدوج كان +6dB وقصّ/ضخ ليميتر دائم ويلغي الهاي-باس */
       } catch { master.connect(ctx.destination); }
       try { outside = ctx.createBiquadFilter(); outside.type = 'lowpass'; outside.Q.value = 0.4;
         outside.frequency.value = 18000 * Math.pow(0.05, cabin);
@@ -516,8 +516,8 @@ export function createAudioEngine(opts = {}) {
           engine.tipInAt = nowMs;
           // رفع لحظي لكسب نباح/سحب موجودين أصلًا: صفر أصوات محسوبة
           // زيادة (نبضة burst كانت هتكسر سقف الأصوات واختبار الموتور).
-          try { engine.barkGain?.gain.setTargetAtTime(0.055 * distGain, t, 0.02);
-            engine.intakeGain?.gain.setTargetAtTime(0.030 * distGain, t, 0.02);
+          try { engine.barkGain?.gain.setTargetAtTime(Math.max(0.055, (0.037 + load * 0.026 + rpm * 0.008) * 1.5) * (1 - cabin * 0.35) * distGain, t, 0.02); /* r231 سبايك tip-in بلا عامل كابينة كان يقفز +11.8dB سحب جوه الكابينة */
+            engine.intakeGain?.gain.setTargetAtTime(0.030 * (1 - cabin * 0.5) * distGain, t, 0.02);
             engine.barkGain?.gain.setTargetAtTime((0.030 + load * 0.022 + rpm * 0.008) /* r224 رجوع نباح كان -6.6dB عن خط الأساس ويبقى أضعف لو القيم ثبتت */ * (1 - cabin * 0.35) * distGain, t + 0.14, 0.05); /* r208 سبايك كان هدفًا نهائيًا يفضل دائم لو القيم ثبتت والنداء الجاي early-return */
             engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t + 0.14, 0.05); } catch {}
         }
@@ -534,9 +534,9 @@ export function createAudioEngine(opts = {}) {
         if (engine.gear != null && gear != null && gear !== engine.gear && engine.gear !== 0 && gear !== 0
             && nowMs - (engine.shiftAt ?? 0) > 350) {
           engine.shiftAt = nowMs;
-          try { engine.barkGain?.gain.setTargetAtTime((gear === -1 ? 0.075 : 0.06) * distGain, t, 0.015);
+          try { engine.barkGain?.gain.setTargetAtTime(Math.max(gear === -1 ? 0.075 : 0.06, (0.037 + load * 0.026 + rpm * 0.008) * 1.7) * (1 - cabin * 0.35) * distGain, t, 0.015); /* r231 خبطة نقلة كانت هبطة -1.5dB عند دعسة كاملة بره الكابينة */
             engine.intakeGain?.gain.setTargetAtTime(0.002 * distGain, t, 0.015);
-            engine.noiseGain?.gain.setTargetAtTime(0.045 * distGain, t, 0.015);
+            engine.noiseGain?.gain.setTargetAtTime(Math.max(0.045, (0.026 + load * 0.014 + rpm * 0.008) * 1.6) * (1 - cabin * 0.55) * distGain, t, 0.015); /* r231 سبايك ضجيج النقلة نسبي وبعامل كابينة */
             engine.barkGain?.gain.setTargetAtTime((0.030 + load * 0.022 + rpm * 0.008) /* r224 رجوع نباح كان -6.6dB عن خط الأساس ويبقى أضعف لو القيم ثبتت */ * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
             engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t + 0.16, 0.05);
             engine.noiseGain?.gain.setTargetAtTime((0.026 + load * (gear === 0 ? 0.01 : 0.014) + rpm * 0.008) /* r224 رجوع ضجيج كان -3.7dB */ * (1 - cabin * 0.55) * distGain, t + 0.16, 0.05); } catch {}
@@ -814,8 +814,7 @@ export function createAudioEngine(opts = {}) {
           if (!crowded && phrase === 9) burst({ dur: .3, gain: .02, type: 'bandpass', freq: 2400, q: 0.5, radio: true }); // وشوشة بين الجمل
           if (s % 32 === 31) { tone({ freq: 880, type: 'sine', dur: .12, gain: .05, radio: true, priority: 'soft' }); tone({ freq: 880, type: 'sine', dur: .12, gain: .05, delay: .18, radio: true }); }
         } } finally { curTag = null; } };
-      radioTimer = setInterval(tick, 60000 / bpm / 2); radioTimer?.unref?.(); tick();
-      const kick = setTimeout(tick, 330); kick?.unref?.(); // أول نغمة واضحة بعد الوشوشة مباشرة لا بعد تكة كاملة
+      const stepMs231 = 60000 / bpm / 2; radioTimer = setTimeout(() => { tick(); radioTimer = setInterval(tick, stepMs231); radioTimer?.unref?.(); }, 330); radioTimer?.unref?.(); /* r231 kick+interval كانا يلزقان أول نغمتين (طرب فجوة 27ms بدل 357) */
       return radioStation; },
     get radio() { return radioStation; },
     get radioPaused() { return radioPaused; },
@@ -836,8 +835,8 @@ export function createAudioEngine(opts = {}) {
     trafficHorn(o) { const { dist = 30, pan = 0 } = (o && typeof o === 'object') ? o : {}; // null لا يرمي للمضيف
       const d = Number.isFinite(dist) ? Math.min(160, Math.max(4, dist)) : 30;
       if (active + fading + Math.min(2, maxVoices) > maxVoices || !cool('traffic', 0.9)) return false; // مكان لصوتين قبل البدء: لا تدوير عقد بلا صوت
-      const gain = Math.max(0.02, Math.min(0.09, 1.2 / d)); /* r219 كلاكس مرور 80م كان يبتلع في الأجواء */ /* r204 كلاكس مرور مسافة حقيقية */ // r73 أرضية كسب: كلاكس 80م كان تحت الأجواء بـ15dB فمهدور // 1/d: 160م أبعد بجد من 80م لا أرضية مسطحة // كابينة تكتمه عبر باص الخارجي
-      const lp = Math.max(500, 2600 - d * 14); // البعيد مكتوم: العالي يضيع في الهوا
+      const gain = Math.max(0.008, Math.min(0.09, 1.2 / d)); /* r231 أرضية 0.02 كانت تجمد مستوى كلاكس المرور من 60 لـ160م */ /* r219 كلاكس مرور 80م كان يبتلع في الأجواء */ /* r204 كلاكس مرور مسافة حقيقية */ // r73 أرضية كسب: كلاكس 80م كان تحت الأجواء بـ15dB فمهدور // 1/d: 160م أبعد بجد من 80م لا أرضية مسطحة // كابينة تكتمه عبر باص الخارجي
+      const lp = Math.max(380, 2600 - d * 14); /* r231 تيمبر البعيد كان يجمد عند 500Hz */ // البعيد مكتوم: العالي يضيع في الهوا
       const a = tone({ freq: 392, type: 'square', dur: 0.32, gain, pan, outside: true, sustain: true, formant: Math.min(950, lp) }); const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 494, type: 'square', dur: 0.32, gain: gain * 0.85, pan, outside: true, sustain: true, formant: Math.min(950, lp) }) : a; const stopB = lastToneStop; // النغمتان نفسهن على باص الخارجي والبان، لا الضجيج بس
       if (a && !b) { stopA?.(); return false; }

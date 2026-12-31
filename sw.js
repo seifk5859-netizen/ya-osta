@@ -12,10 +12,9 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r232-2026-12-31';
+const BUILD = 'r233-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
-const CORE = [
-  './',
+const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
   './manifest.webmanifest',
   './assets/fonts/noto-ar-Bold.woff2',
@@ -24,6 +23,10 @@ const CORE = [
   './assets/textures/start-backdrop.webp',
   './assets/textures/phone-wallpaper.webp',
   './assets/textures/delivery-header.webp', /* r204 خلفيتا موبايل البطل أوفلاين */
+  './assets/textures/road-asphalt.webp', './assets/textures/sidewalk-paving.webp', /* r231 تكستشرات مدينة/عربيات/شخصيات كانت خارج precache فأول أوفلاين بعد زيارة واحدة ناقص */
+  './assets/textures/shop-awning.webp', './assets/textures/shop-interiors.webp',
+  './assets/textures/street-furniture.webp', './assets/textures/vehicle-atlas.webp',
+  './assets/textures/characters/person-atlas.webp',
   './data/economy.json',
   './data/home.json',
   './data/shops.json',
@@ -96,7 +99,7 @@ function fetchWithTimeout(request, ms, cacheMode) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   return fetch(request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' })
-    .then(async (res) => { const body = await res.arrayBuffer(); clearTimeout(timer); const hd213 = new Headers(res.headers); hd213.delete('content-encoding'); hd213.delete('content-length'); return new Response(body, { status: res.status, statusText: res.statusText, headers: hd213 }); }) /* r214 هيدرز مضغوطة على جسم مفكوك كانت تُخزَّن في الكاش: مخاطرة فشل فك ترميز صامت للخطوط والتكستشرات */
+    .then(async (res) => { if (res.type === 'opaque' || res.status === 0 || res.status === 204 || res.status === 205 || res.status === 304) { clearTimeout(timer); return res; } /* r231 إعادة بناء الرد كانت ترمي مع opaque/null-body فتكسر الطلب */ const body = await res.arrayBuffer(); clearTimeout(timer); const hd213 = new Headers(res.headers); hd213.delete('content-encoding'); hd213.delete('content-length'); return new Response(body, { status: res.status, statusText: res.statusText, headers: hd213 }); }) /* r214 هيدرز مضغوطة على جسم مفكوك كانت تُخزَّن في الكاش: مخاطرة فشل فك ترميز صامت للخطوط والتكستشرات */
     .catch((err) => { clearTimeout(timer); throw err; }); // r207 المهلة تشمل الجسم لا الـheaders بس، فجسم معلق لا يعلق التثبيت للأبد /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
 }
 
