@@ -1735,6 +1735,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let busStops = 0, busStopBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
+  let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
   let shopBladeSigns = 0, shopBladeGlowTris = 0, identityFlatSegs = 0; // يفط عمودية + بلاط هوية r181
   // أنواع خدمية لها يافطة عمودية نصية من الأطلس (تحت)؛ تعريف واحد
@@ -1924,19 +1925,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // المضاء كان Mesh مدينة كاملة مع كرات اللمبات، دلوقتي ملحوم في
   // خلية فتحاته فيُحجب معها وخامة الفتحات تتوهج بمقداره وحده).
   const quadGeoSteps = function* (quads) {
-    const pos = [], nor = [], col = [], night = [], idx = [];
+    const pos = [], nor = [], col = [], night = [], uvA = [], idx = [];
     for (let qi = 0; qi < quads.length; qi++) {
       const [p1, p2, p3, p4, color, want, nightF = 0] = quads[qi];
-      let pts = [p1, p2, p3, p4];
+      let pts = [p1, p2, p3, p4], ptIdx = [0, 1, 2, 3];
       const ax = p2[0] - p1[0], ay = p2[1] - p1[1], az = p2[2] - p1[2];
       const bx = p4[0] - p1[0], by = p4[1] - p1[1], bz = p4[2] - p1[2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
       if (want && nx * want[0] + ny * want[1] + nz * want[2] < 0) {
-        pts = [p1, p4, p3, p2]; nx = -nx; ny = -ny; nz = -nz; }
+        pts = [p1, p4, p3, p2]; ptIdx = [0, 3, 2, 1];
+        nx = -nx; ny = -ny; nz = -nz; }
       const len = Math.hypot(nx, ny, nz) || 1;
-      for (const p of pts) { pos.push(p[0], p[1], p[2]);
+      // UV أطلس الزجاج (جولة 17:30، نقد توحة seq1122): quad
+      // الزجاج/الشيش/الستارة يحمل .uv=[u0,v0,u1,v1] لخليته،
+      // وكل quad آخر يأخذ بكسلًا أبيض محايدًا فلا يتغير لونه
+      // على خامة الفتحات المشتركة. صفر مثلثات/draw calls.
+      const uvr = quads[qi].uv || [.125, .75, .125, .75];
+      const cornerUv = [[uvr[0], uvr[1]], [uvr[2], uvr[1]],
+        [uvr[2], uvr[3]], [uvr[0], uvr[3]]];
+      pts.forEach((p, k) => { pos.push(p[0], p[1], p[2]);
         nor.push(nx / len, ny / len, nz / len); col.push(color[0], color[1], color[2]);
-        night.push(nightF); }
+        night.push(nightF); uvA.push(...cornerUv[ptIdx[k]]); });
       idx.push(qi * 4, qi * 4 + 1, qi * 4 + 2, qi * 4, qi * 4 + 2, qi * 4 + 3);
       if ((qi & 1023) === 1023 && due()) yield prog;
     }
@@ -1945,6 +1954,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setAttribute('aNight', new THREE.Float32BufferAttribute(night, 1));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
     geo.setIndex(idx);
     return geo;
   };
@@ -2467,9 +2477,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
         paint.map(v => v * .52), [0, -1, 0]]; // بطن بلاطة بظل دافئ من لونها
       if (bl.floor >= 5) { frontQ.lowDrop = true; balconyLowDropQuads++; } // 17:00: صدر دور4 يبقى في Low فيرسّخ سوره العائم (58 صدرًا، +116 مثلث Low، صفر chunk/draws، فحص 04)
-      if (bl.floor >= 2) { underQ.lowDrop = true; balconyLowDropQuads++; }
-      openingQuads.push(frontQ, underQ);
-      balconyLowQuads += 2;
+      // 17:30 تمويل مدفون مدينة فقط: بطن بلكونة دور>=2 كان
+      // lowDrop (لا يُرسم في Low أصلًا) ونسخة دهان فوق وحدة
+      // detail بإزاحة 12مم؛ حذفه صفر تغيير Low ويموّل المدخل
+      // في عدّ chunk، وثمنه المعلن أن بطن medium/high يرجع
+      // للون وحدة detail. بطن دور<2 المرئي من الشارع يبقى.
+      openingQuads.push(frontQ);
+      balconyLowQuads += 1;
+      if (bl.floor < 2) { openingQuads.push(underQ); balconyLowQuads++; }
       if (bl.faceKind === 'front' && bl.floor <= 4) {
         // خدّان يغلقان حجم البلكونة في Low بدل صدر عائم من زاوية
         // مائلة؛ إزاحة .012 للخارج تمنع z-fighting مع detail.
@@ -2971,6 +2986,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // (noTop/faceOnly) صفر تغيير مرئي ويموّل إطارات Low.
       put(b, u, 2.8, .18, 2.3, .3, .4, frameC, trimMats, trimColors, 'noTop'); // عتب علوي بلا سطح مدفون
       put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC, trimMats, trimColors, false, 'faceOnly'); // ضلفة وجه فقط، جوانبها/سطحها مدفونان
+      // 17:30 (نقد توحة seq1122: مدخل بلا مقبض/عتبة، ضلفة
+      // مستطيل غامق): حقل حشوة أفتح 1.44x1.60م يقسمه فاصل
+      // ضلفتين غامق، ومقبض شدّ نحاسي رأسي .06x.38م عند
+      // u+.14 ومركز 1.05م، وعتبة حجر فاتحة 1.68x.05م قمتها
+      // .37م فوق الدرجة .32م بوجه وسطح. كلها quads في خلية
+      // الفتحات القائمة: صفر draw calls، و10 مثلثات/مدخل
+      // ممولة تحت بوجوه مدينة مدفونة (عتبات شبابيك لا تُرى
+      // من الشارع + بطن تاج/بلكونة lowDrop). المقبض quad
+      // مسطح لا زعنفة بارزة: قراءته من المائل الحاد عيب
+      // مفتوح معلن، وكل شيء داخل بصمة المدخل/الدرجة القائمة
+      // فلا مصدّم جديد.
+      put(b, u, 1.38, -.005, 1.44, 1.60, .08, C(0x6b4a2e), trimMats, trimColors, false, 'faceOnly'); // حشوة
+      put(b, u, 1.47, 0, .05, 2.31, .08, C(0x241708), trimMats, trimColors, false, 'faceOnly'); // فاصل ضلفتين
+      put(b, u + .14, 1.05, .01, .06, .38, .08, C(0xd4af37), trimMats, trimColors, false, 'faceOnly'); // مقبض نحاسي
+      put(b, u, .345, .10, 1.68, .05, .24, stoneC, trimMats, trimColors, false, 'faceTop'); // عتبة حجر
+      entranceDetailQuads += 5; // حشوة+فاصل+مقبض+عتبة(وجه+سطح)
 
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       // كابولي بلون الإطار لا الخرسانة الفاتحة (نقد توحة seq1043
@@ -2993,7 +3024,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // ويموّل إطارات جانبي دور5 في عدّ chunk. بطن التاج
         // يبقى سوفيتًا مرئيًا، وجانبا العمود يبقيان في Low.
         it.kind === 'pilaster' ? 'noTopKeepSides'
-          : it.kind === 'band' ? 'noSidesUnderDrop' : 'noTop');
+          : it.kind === 'band' ? 'noSidesUnderDrop'
+          : 'noTopBottom'); // 17:30: بطن التاج lowDrop منطبق على بلاطة السطح عدا شفة 5سم، حذفه يموّل المدخل في chunk وصفر تغيير Low
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
     // البلكونات detail مخفية): قطعة أو قطعتان لثلث المباني بهاش
@@ -4141,17 +4173,40 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         (!(o.lit && !o.shutter) || o.floor >= 4); // ظهر/جار detail في Low (حارة بينية لا شارع)؛ مضاء الأدوار القريبة يفضل لنمط الليل، ومضاء الرابع فأعلى يموّل شجر الشوارع
       if (innerHigh) openingInnerDetail++;
       const glassArr = innerHigh ? revealQ : glassQ;
+      // 17:30 أطلس زجاج صفري المثلثات (نقد توحة seq1122:
+      // شبابيك مستطيلات غامقة بلا زجاج/تقسيم): خلية نمط
+      // لكل زجاج/باب بلكونة/شيش/ستارة على openingMat
+      // القائمة، و3 تنويعات زجاج + عكس أفقي بالهاش لكسر
+      // تكرار اللمعة، وتنويع tint خفيف. الإطار الهندسي
+      // والعتبة كما هما؛ النمط لا يدّعي عمقًا من المائل.
+      const cellUv = (col, row, flip) => { const u0 = col / 4 + .004,
+        u1 = (col + 1) / 4 - .004, v1 = 1 - row / 2 - .004,
+        v0 = 1 - (row + 1) / 2 + .004;
+        return flip ? [u1, v0, u0, v1] : [u0, v0, u1, v1]; };
+      const glassUv = o.kind === 'door' ? cellUv(0, 1, pick < .5)
+        : cellUv(1 + Math.floor(pick * 3) % 3, 0, pick < .5);
       if (o.lit && !o.shutter) { rect(glassQ, o.w, o.h, .025, rgb(0xfff2cc));
-        glassQ[glassQ.length - 1].push(1); litCount++; } // aNight=1
+        glassQ[glassQ.length - 1].push(1); // aNight=1
+        glassQ[glassQ.length - 1].uv = glassUv; glassPatternQuads++; litCount++; }
       else if (o.shutter) { const sc = SHUT_C[b.district] || SHUT_C.residential;
-        rect(glassArr, o.w, o.h, .025, rgb(sc[Math.floor(pick * sc.length) % sc.length])); }
-      else rect(glassArr, o.w, o.h, .025, pick < .2 ? curtainC : glassC);
+        rect(glassArr, o.w, o.h, .025, rgb(sc[Math.floor(pick * sc.length) % sc.length]));
+        glassArr[glassArr.length - 1].uv = cellUv(1, 1, false); glassPatternQuads++; }
+      else { const tint = [0x22384a, 0x2a4258, 0x1e3040][Math.floor(pick * 3) % 3];
+        rect(glassArr, o.w, o.h, .025, pick < .2 ? curtainC : rgb(tint));
+        glassArr[glassArr.length - 1].uv = pick < .2
+          ? cellUv(2, 1, pick < .1) : glassUv; glassPatternQuads++; }
       if (o.floor < 8 && o.faceKind !== 'party') { // تجويف غائر 0.30م: جوانب + عتبة (جانب الجار بلا تجويف: لا يُرى)
         const ow = o.w + .24, oh = o.h + .24, dark = frameC.map(v => v * .72);
         // عتبة الواجهة الأمامية دورَي الشارع في الأساسي فتظهر في
         // Low (أقوى إشارة عمق عند مستوى العين) بدل detail؛ نقل
         // لا نسخ فلا z-fighting في medium/high.
-        const sillArr = (o.faceKind === 'front' && (o.floor === 1 || (o.kind !== 'door' && o.floor >= 2 && o.floor <= 4))) ? glassQ : revealQ; // عتبات أمامية 1-4 في Low مموّلة بوجوه مدفونة (14:30)
+        // 17:30 تمويل مدفون: عتبة باب بلكونة أمامي دور1 تحت
+        // بلاطة بلكونتها نفسها لا تُرى أبدًا، وعتبة شباك
+        // أمامي دور4 وجهها العلوي يُقصّ من كاميرا الشارع
+        // تحتها (شريط رعي شبه معدوم عند أبعد كاميرا)؛ نقل
+        // الاثنتين detail يموّل المدخل في chunk وLow معًا
+        // وmedium/high مطابق حرفيًا. عتبات شبابيك 1-3 تبقى.
+        const sillArr = (o.faceKind === 'front' && o.kind !== 'door' && o.floor >= 1 && o.floor <= 3) ? glassQ : revealQ;
         if (sillArr === glassQ) lowSillQuads++;
         sillArr.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
           P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
@@ -4191,7 +4246,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const soup = soupByCell?.get(cx + ',' + cz);
         if (soup) {
           const merged = new THREE.BufferGeometry();
-          for (const name of ['position', 'normal', 'color', 'aNight']) {
+          for (const name of ['position', 'normal', 'color', 'aNight', 'uv']) {
             const at = geo.attributes[name];
             merged.setAttribute(name, new THREE.Float32BufferAttribute(
               [...Array.from(at.array), ...soup[name]], at.itemSize));
@@ -4222,20 +4277,60 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const key = Math.min(2, Math.max(0, ccx)) + ',' +
           Math.min(2, Math.max(0, ccz));
         if (!globeSoup.has(key)) globeSoup.set(key,
-          { position: [], normal: [], color: [], aNight: [], index: [] });
+          { position: [], normal: [], color: [], aNight: [], uv: [], index: [] });
         const soup = globeSoup.get(key), off = soup.position.length / 3;
         for (const [vx, vy, vz] of v) {
           soup.position.push(gx + vx, gy + vy, gz + vz);
           const l = Math.hypot(vx, vy, vz) || 1;
           soup.normal.push(vx / l, vy / l, vz / l);
           soup.color.push(cream[0], cream[1], cream[2]);
-          soup.aNight.push(1);
+          soup.aNight.push(1); soup.uv.push(.125, .75); // بكسل محايد
         }
         for (const i of faces) soup.index.push(i + off);
       }
     }
     openingGlowTris = litCount * 2 + lampGlobePos.length * 4 + shopLanterns * 6 + shopBladeGlowTris; // +فوانيس (13:45) +يفط لون عمودية (15:45)
+    // أطلس نمط الزجاج 256x256 (4x2 خلايا 64x128): محايد
+    // أبيض، 3 زجاج بتقسيم ولمعة مائلة، باب بلكونة بإطار
+    // وقائم ومقبض مرسوم، شيش بشرائح، ستارة بطيّات. النمط
+    // قيمة رمادية تُضرب في لون الرأس القائم؛ بلا canvas
+    // يبقى map=null والشكل الحالي هو الاحتياط.
+    const windowAtlas = canvasTex(THREE, 256, 256, g => {
+      const cell = (col, row, draw) => { g.save();
+        g.translate(col * 64, row * 128); g.beginPath();
+        g.rect(0, 0, 64, 128); g.clip(); draw(); g.restore(); };
+      const sheen = (x0, x1) => { g.fillStyle = 'rgba(255,255,255,.55)';
+        g.beginPath(); g.moveTo(x0, 128); g.lineTo(x0 + 26, 0);
+        g.lineTo(x1, 0); g.lineTo(x1 - 26, 128); g.closePath(); g.fill(); };
+      const frame = (w, c) => { g.strokeStyle = c; g.lineWidth = w;
+        g.strokeRect(w / 2, w / 2, 64 - w, 128 - w); };
+      cell(0, 0, () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 128); });
+      const glassCell = (col, flip, transomY) => cell(col, 0, () => {
+        g.fillStyle = '#cfd8dc'; g.fillRect(0, 0, 64, 128);
+        sheen(flip ? 34 : 4, flip ? 62 : 32);
+        g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, 0, 64, 34);
+        g.fillStyle = '#2e2e2e'; g.fillRect(29, 0, 6, 128);
+        g.fillRect(0, transomY, 64, 6); frame(7, '#454545');
+        const gr = g.createLinearGradient(0, 104, 0, 128);
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.38)');
+        g.fillStyle = gr; g.fillRect(0, 104, 64, 24); }); // ظل عتبة سفلي
+      glassCell(1, false, 58); glassCell(2, true, 58); glassCell(3, false, 38);
+      cell(0, 1, () => { g.fillStyle = '#c8d2d6'; g.fillRect(0, 0, 64, 128);
+        sheen(6, 34); g.fillStyle = '#2e2e2e'; g.fillRect(29, 0, 6, 128);
+        g.fillRect(0, 62, 64, 6); frame(9, '#3d3d3d');
+        g.fillStyle = '#d4af37'; g.fillRect(38, 66, 5, 18); }); // مقبض باب
+      cell(1, 1, () => { g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, 64, 128);
+        g.fillStyle = '#8a8a8a';
+        for (let y = 6; y < 128; y += 11) g.fillRect(0, y, 64, 3);
+        g.fillStyle = '#555555'; g.fillRect(30, 0, 4, 128); frame(6, '#666666'); });
+      cell(2, 1, () => { g.fillStyle = '#f2eee6'; g.fillRect(0, 0, 64, 128);
+        for (let x = 0; x < 64; x += 10) { g.fillStyle = 'rgba(0,0,0,.20)';
+          g.fillRect(x, 0, 4, 128); g.fillStyle = 'rgba(255,255,255,.5)';
+          g.fillRect(x + 5, 0, 3, 128); } frame(6, '#777777'); });
+      cell(3, 1, () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 128); });
+    });
     const openingMat = std({ roughness: .35, metalness: .1, vertexColors: true,
+      map: windowAtlas, emissiveMap: windowAtlas,
       emissive: 0xffffff, emissiveIntensity: 0 });
     openingMat.onBeforeCompile = sh => {
       if (!sh.fragmentShader.includes('#include <emissivemap_fragment>') ||
@@ -5164,7 +5259,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // (~8.5k quad) فلا يُبنى كله دفعة متزامنة عند ذيل التحميل.
       const extra = yield* quadGeoSteps(qs), old = chunk.mesh.geometry;
       const geo = new THREE.BufferGeometry();
-      for (const name of ['position', 'normal', 'color', 'aNight']) {
+      for (const name of ['position', 'normal', 'color', 'aNight', 'uv']) {
         const a = old.attributes[name], b = extra.attributes[name];
         geo.setAttribute(name, new THREE.Float32BufferAttribute(
           [...Array.from(a.array), ...Array.from(b.array)], a.itemSize));
@@ -5327,6 +5422,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
+    entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
+    glassPatternQuads, windowAtlasPx: '256x256',
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     shopAwningTexture: 'assets/textures/shop-awning.webp',
