@@ -3499,7 +3499,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // السفلي خلايا مربعة 256x256 ليفط عمودية (blade) باسم مكدّس الأسطر —
     // فرض خلية 8:1 على وجه عمودي يشوّه الحروف ~14 مرة (فحص agent02).
     const landmarkSignsDrawn = new Set();
-    const signCv = makeCanvas(2048, 2048); // +4 صفوف ليفط جامع/خدمات/بوابات/كوبري (خلايا 16..22)
+    // ضغط الأطلس 2048x2048 <- 2048x1536 (سماح 16:15): صفوف أفقية
+    // 0..9 (محلات 0..15 + خدمات 16/17 + كوبري مضغوط 22->18 داخل
+    // البنّاء فقط، atlasIdx في الخطة ثابت) ثم شريط blade واحد
+    // y1280..1536 بست خلايا للأنواع الستة فقط لا 16. بلا تصغير أي
+    // خلية/خط: -25% بكسلات (~5.3MiB GPU مع mips)، صفر مثلثات/draw.
+    const bladeSlot = new Map([...BLADE_KINDS].map((k, slot) => [k, slot]));
+    const compactIdx = idx => idx === 22 ? 18 : idx;
+    const signCv = makeCanvas(2048, 1536);
     let signAtlas = null;
     if (signCv) { const g = signCv.g;
       for (let i = 0; i < SHOPS.length; i++) { const shop = SHOPS[i];
@@ -3508,14 +3515,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.fillStyle = shop.signFg; g.font = 'bold 84px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(shop.name, x0 + 512, y0 + 68, 960);
-        const bx = (i % 8) * 256, by = 1536 + Math.floor(i / 8) * 256;
-        g.fillStyle = shop.signBg; g.fillRect(bx, by, 256, 256);
-        g.strokeStyle = shop.signFg; g.lineWidth = 10;
-        g.strokeRect(bx + 8, by + 8, 240, 240);
-        g.fillStyle = shop.signFg; g.font = 'bold 46px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
-        const words = shop.name.split(' ');
-        words.forEach((wd, wi) =>
-          g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
+        if (bladeSlot.has(shop.kind)) {
+          const bx = bladeSlot.get(shop.kind) * 256, by = 1280;
+          g.fillStyle = shop.signBg; g.fillRect(bx, by, 256, 256);
+          g.strokeStyle = shop.signFg; g.lineWidth = 10;
+          g.strokeRect(bx + 8, by + 8, 240, 240);
+          g.fillStyle = shop.signFg; g.font = 'bold 46px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+          const words = shop.name.split(' ');
+          words.forEach((wd, wi) =>
+            g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
+        }
         if (due()) yield prog;
       }
       for (const sg of plan.landmarkSigns || []) {
@@ -3524,7 +3533,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const def = [...(plan.services || []), ...(plan.gates || []),
           { kind: 'bridge', name: 'كوبري الحي', signBg: '#14506e', signFg: '#ffe9a8' }]
           .find(d => d.name === sg.name);
-        const x0 = (sg.atlasIdx % 2) * 1024, y0 = Math.floor(sg.atlasIdx / 2) * 128;
+        const cIdx = compactIdx(sg.atlasIdx);
+        const x0 = (cIdx % 2) * 1024, y0 = Math.floor(cIdx / 2) * 128;
         g.fillStyle = def?.signBg || '#14506e'; g.fillRect(x0, y0, 1024, 128);
         g.strokeStyle = def?.signFg || '#ffe9a8'; g.lineWidth = 6;
         g.strokeRect(x0 + 10, y0 + 10, 1004, 108);
@@ -3567,14 +3577,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[sg.face]);
       mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
         new THREE.Vector3(sg.w, sg.h, sg.thickness));
-      const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 16;
+      const cIdx = compactIdx(shopIdx);
+      const u0 = (cIdx % 2) / 2, vTop = 1 - Math.floor(cIdx / 2) / 12;
       for (let i = 0; i < bp.count; i++) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
         night.push(bn.getZ(i) > .5 ? nightF : 0); // وجه القراءة بس يتوهج؛ الجوانب والظهر مطفية
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
-          uv.push(u0 + (.01 + bu.getX(i) * .98) / 2, vTop - (.01 + (1 - bu.getY(i)) * .98) / 16); // هامش UV ضد تسرب الصف المجاور
+          uv.push(u0 + (.01 + bu.getX(i) * .98) / 2, vTop - (.01 + (1 - bu.getY(i)) * .98) / 12); // هامش UV ضد تسرب الصف المجاور
           col.push(tint[0], tint[1], tint[2]);
         } else { // جوانب/ظهر: لون خلفية الخلية مخفوتًا لا حافة مشبعة
           uv.push(u0 + .004, vTop - .004); col.push(.55, .53, .51);
@@ -3606,7 +3617,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const endU = sg.w / 2 + .02; // عند طرف اليافطة الأفقية
         const cx = sg.x + tan[0] * endU + dir[0] * .29;
         const cz = sg.z + tan[1] * endU + dir[1] * .29;
-        const bu0 = (shopIdx % 8) / 8, bvTop = 1 / 4 - Math.floor(shopIdx / 8) / 8;
+        const bu0 = bladeSlot.get(sg.kind) / 8, bvTop = 1 / 6;
         const qb = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
         const boxes = [
@@ -3623,7 +3634,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             night.push(bx.blade && Math.abs(bn.getZ(i)) > .5 ? nightF : 0); // الذراع والحواف مطفية
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
               const uu = bu.getX(i); // UV الصندوق غير معكوسة أصلًا على -z؛ القلب كان يصنع المرآة (سماح 14:00)
-              uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 8);
+              uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 6);
               col.push(tint[0], tint[1], tint[2]);
             } else {
               uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
@@ -4692,7 +4703,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // LOD Low وحده: quads سطح/جانبي الرفيع وحواف سمك اليفط
     // تسقط بـdrawRange (أرقام كاملة ترجع في medium/high).
     facadeLowDropQuads, facadeLowDropTris: facadeLowDropQuads * 2,
-    signLowDropTris,
+    signLowDropTris, signAtlasPx: '2048x1536',
     // أعمدة/قوائم جوانب quad (pushPole فوق): 8 بدل 10/عمود في
     // كل الجودات، وحواف ذراع اليافطة العمودية داخل signLowDrop.
     poleQuadPoles, poleQuadTris: poleQuadPoles * 8,
