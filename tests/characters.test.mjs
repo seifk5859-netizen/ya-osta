@@ -479,3 +479,48 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
 assert.equal(loadPersonAtlas({}), false, 'load قبل makePerson = false آمن');
 assert.equal(typeof schedulePersonAtlas, 'function', 'جدولة الأطلس مصدّرة');
 console.log('atlas deferral PASS');
+
+/* فصل البنية عن الرأس: build يُخبز في الهندسة بمعامل منطقة،
+   فلا يتسع رأس السمين ولا يضيق رأس النحيف، والجذع وحده يتغير */
+{
+  const { buildJointX } = await import('../src/characters/person.mjs');
+  const span = (geo, pred, ax) => {
+    let mn = 1e9, mx = -1e9;
+    for (let v = 0; v < geo.vertices; v++) if (pred(v, geo)) {
+      mn = Math.min(mn, geo.positions[v * 3 + ax]);
+      mx = Math.max(mx, geo.positions[v * 3 + ax]);
+    }
+    return mx - mn;
+  };
+  const boneW = (geo, name, minW) => {
+    const bi = BONES.findIndex(([n]) => n === name);
+    return v => { for (let k = 0; k < 4; k++)
+      if (geo.skinIndices[v * 4 + k] === bi && geo.skinWeights[v * 4 + k] > minW) return true;
+      return false; };
+  };
+  const slim = buildPersonGeometry({ build: 0.88 });
+  const heavy = buildPersonGeometry({ build: 1.22 });
+  const headBand = (v, geo) => geo.positions[v * 3 + 1] > 1.585
+    && geo.positions[v * 3 + 1] < 1.645;
+  const headS = span(slim, headBand, 0), headH = span(heavy, headBand, 0);
+  assert.ok(Math.abs(headH - headS) < 0.002,
+    `عرض الرأس ثابت مع البنية ${headS} vs ${headH}`);
+  const chestBand = geo => { const bw = boneW(geo, 'chest', 0.5);
+    return v => bw(v) && geo.positions[v * 3 + 1] > 1.22
+      && geo.positions[v * 3 + 1] < 1.34; };
+  const chestS = span(slim, chestBand(slim), 0);
+  const chestH = span(heavy, chestBand(heavy), 0);
+  assert.ok(chestH / chestS > 1.28 && chestH / chestS < 1.42,
+    `الصدر يتسع مع البنية ${chestS} -> ${chestH}`);
+  const footS = span(slim, boneW(slim, 'footR', 0.9), 2);
+  const footH = span(heavy, boneW(heavy, 'footR', 0.9), 2);
+  assert.ok(Math.abs(footH - footS) < 0.002, `طول القدم ثابت ${footS} vs ${footH}`);
+  const handS = span(slim, boneW(slim, 'handR', 0.9), 2);
+  const handH = span(heavy, boneW(heavy, 'handR', 0.9), 2);
+  assert.ok(Math.abs(handH - handS) < 0.006, `الكف شبه ثابت ${handS} vs ${handH}`);
+  assert.ok(buildJointX('upperArmR', 1.22) > buildJointX('upperArmR', 0.88),
+    'الكتف يتباعد مع البنية');
+  assert.ok(buildJointX('thighR', 1.35) > 0.10, 'الفخذ يتباعد عند الحد الأقصى');
+  assert.equal(buildJointX('head', 1.35), 0, 'الرأس على المحور دائمًا');
+  console.log(`build/head separation PASS head=${headS.toFixed(3)} chest=${chestS.toFixed(3)}->${chestH.toFixed(3)}`);
+}

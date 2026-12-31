@@ -82,6 +82,36 @@ function fingerBones() {
 }
 const BONE_INDEX = Object.fromEntries(BONES.map(([n], i) => [n, i]));
 
+/* فصل البنية عن الرأس: build كان مقياس مجموعة أفقيًا يوسّع
+   الرأس واليدين والقدمين والموبايل بنفس نسبة الجذع (رأس الأم
+   build=1.22 أعرض 22%، والنحيف 0.88 أضيق 12%). الآن يُخبز في
+   الهندسة شعاعيًا حول محور كل عظمة بمعامل منطقة k ممزوج بأوزان
+   الجلد نفسها (لا عظمة غالبة، فلا درجات عند الحدود):
+   [kx, kz, shift] — الرأس/الأصابع صفر، الرقبة جزئية (دهن)،
+   الجذع/الحوض كامل، الذراع/الفخذ أغلب، اليد/القدم شبه ثابتة
+   وطول القدم ثابت (kz=0). shift يباعد مراكز الأطراف مخففًا
+   حتى لا يبتلع الجذع السمين الذراع ولا يتقاطع فخذاه، وتتحرك
+   عظام السلسلة بنفس المقدار قبل bind فيبقى محور الدوران صحيحًا
+   ومقياس المجموعة موحّدًا فلا قصّ ولا موبايل مشوّه. */
+const BUILD_REGION = {
+  hips: [1, 1, 0], spine: [0.95, 1.1, 0], chest: [0.88, 0.85, 0],
+  neck: [0.4, 0.4, 0], head: [0, 0, 0],
+  upperArmL: [0.75, 0.75, 0.55], upperArmR: [0.75, 0.75, 0.55],
+  forearmL: [0.5, 0.5, 0.45], forearmR: [0.5, 0.5, 0.45],
+  handL: [0.1, 0.1, 0.35], handR: [0.1, 0.1, 0.35],
+  thighL: [0.85, 0.85, 0.5], thighR: [0.85, 0.85, 0.5],
+  shinL: [0.55, 0.55, 0.4], shinR: [0.55, 0.55, 0.4],
+  footL: [0.08, 0, 0.3], footR: [0.08, 0, 0.3],
+};
+const buildRegion = name => BUILD_REGION[name] || [0, 0, 0.35]; // أصابع: إزاحة يد فقط
+export const clampBuild = v => Number.isFinite(v)
+  ? Math.max(0.7, Math.min(1.35, v)) : 1;
+/* موضع مفصل عظمة بعد تباعد البنية (x فقط، y/z ثابتان) */
+export function buildJointX(name, build) {
+  const p = BONES[BONE_INDEX[name]][2];
+  return p[0] * (1 + (clampBuild(build) - 1) * buildRegion(name)[2]);
+}
+
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const smooth = (v, a, b) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hex = c => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
@@ -849,6 +879,27 @@ export function buildPersonGeometry(opts = {}) {
     }
   }
 
+  /* خبز البنية في المواضع قبل النورمالز فتُحسب صحيحة تلقائيًا
+     بلا inverse-transpose يدوي. لكل رأس: مرساة = متوسط مفاصل
+     عظامه الموزون، والمعامل ممزوج بالأوزان نفسها. */
+  const build = clampBuild(opts.build);
+  if (build !== 1) {
+    const d = build - 1;
+    for (let vi = 0; vi < pos.length / 3; vi++) {
+      let ax = 0, az = 0, axS = 0, kx = 0, kz = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = skinW[vi * 4 + k]; if (!w) continue;
+        const [name, , jp] = BONES[skinIdx[vi * 4 + k]];
+        const [rkx, rkz, shift] = buildRegion(name);
+        ax += w * jp[0]; az += w * jp[2];
+        axS += w * jp[0] * (1 + d * shift);
+        kx += w * rkx; kz += w * rkz;
+      }
+      pos[vi * 3] = axS + (pos[vi * 3] - ax) * (1 + d * kx);
+      pos[vi * 3 + 2] = az + (pos[vi * 3 + 2] - az) * (1 + d * kz);
+    }
+  }
+
   /* أنصاف أقطار ناعمة: متوسط موزون بمساحة المثلثات */
   const normals = new Float32Array(pos.length);
   for (let t = 0; t < idx.length; t += 3) {
@@ -1480,8 +1531,7 @@ export function schedulePersonAtlas(THREE, delayMs = 1200) {
 export function makePerson(THREE, opts = {}) {
   const height = Number.isFinite(opts.height)
     ? Math.max(1.2, Math.min(2.0, opts.height)) : PERSON_HEIGHT;
-  const build = Number.isFinite(opts.build)
-    ? Math.max(0.7, Math.min(1.35, opts.build)) : 1;
+  const build = clampBuild(opts.build);
   const data = buildPersonGeometry(opts);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
@@ -1526,7 +1576,11 @@ export function makePerson(THREE, opts = {}) {
     const bone = new THREE.Bone();
     bone.name = name;
     const pp = parent ? BONES[BONE_INDEX[parent]][2] : [0, 0, 0];
-    bone.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]);
+    /* x محلي من هدفي البنية العالميين حتى تطابق العظام مراكز
+       الهندسة المتباعدة قبل bind (أصابع تتبع إزاحة اليد فقط) */
+    const wx = buildJointX(name, build);
+    const px = parent ? buildJointX(parent, build) : 0;
+    bone.position.set(wx - px, p[1] - pp[1], p[2] - pp[2]);
     if (parent) bones[parent].add(bone);
     bones[name] = bone;
     boneList.push(bone);
@@ -1546,7 +1600,8 @@ export function makePerson(THREE, opts = {}) {
     group.userData.phone = phone;
   }
   const sy = height / PERSON_HEIGHT;
-  group.scale.set(sy * build, sy, sy * build);
+  group.scale.set(sy, sy, sy); // البنية مخبوزة في الهندسة، لا قصّ
+  group.userData.build = build;
   group.userData.bones = bones;
   group.userData.baseHipsY = BONES[0][2][1];
   group.userData.heightScale = sy;
