@@ -700,11 +700,11 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
             hardware: [[-.13, 1.36, .55, 1.98, 0xe0e0e0], [.1, .67, .6, .6, 0xb3540e], [.1, 1.2, .45, .45, 0x1565c0]],
             stationery: [[.12, .8, .9, .86, 0xeceff1], [-.13, 1.45, .45, .6, 0xc1272d], [-.05, 1.35, .45, .6, 0x1565c0]],
           };
-          const sil = hex => {
+          const sil = (hex, cap = .035) => {
             const c = C(hex), dk = C(0x2b2018); // lerp يدوي: stub الاختبار بلا Color.lerp
             c.r += (dk.r - c.r) * .45; c.g += (dk.g - c.g) * .45; c.b += (dk.b - c.b) * .45;
             const lum = .2126 * c.r + .7152 * c.g + .0722 * c.b;
-            return c.multiplyScalar(Math.min(.18, .035 / Math.max(lum, 1e-4)));
+            return c.multiplyScalar(Math.min(.18, cap / Math.max(lum, 1e-4)));
           };
           let kh = 0; for (const ch of shop.kind) kh = (kh * 31 + ch.charCodeAt(0)) | 0;
           (GOODS[shop.kind] || []).forEach(([fx, gy, gw, gh, gc], gi) => {
@@ -716,6 +716,48 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
             const sc = .94 + ((hh >>> 5) % 13) / 100;
             const bot = gy - gh / 2, h2 = gh * sc;
             put(b, u + fx * W + jx, bot + h2 / 2, .095, gw * sc, h2, .07, sil(gc));
+          });
+          // بضاعة البايتين الجانبيتين (سماح): عنصر قائم يسارًا وكومة منخفضة
+          // يمينًا لكل نوع (فحص agent04)، فلا تبقى الجانبيتان صورة مسطحة
+          // بينما الوسطى بعمق. الغلاف (agent01/08): n=.17 d=.04 فالظهر
+          // .15م أمام وجه الجانبية .14م والوجه .19م خلف الشيش .215م
+          // والأعمدة .33م؛ العرض <=.80م داخل صافي الباية >=3.07م
+          // (agent03/10) والقاع .37م فوق stallriser .36م (agent09).
+          // سقف إضاءة .030 أخفت من الوسطى .035 فتبقى البؤرة وسطًا
+          // (agent05) ولا كتل سوداء عريضة (agent11). هاش مستقل بملح
+          // 0x165667B1 وإزاحة +-0.08م (agent08) بلا rnd فلا تتزحزح
+          // المدينة ولا حالة الإغلاق. نصف مقفول: القمة الفعلية بعد
+          // المقياس <=1.40م تحت حافة الشيش 1.42م (agent02)، فالكومة
+          // اليمنى المنخفضة تبقى والقائم الطويل يختفي خلف الشيش.
+          // [عرض, ارتفاع, لون] يسار ثم يمين، بمقاسات مترية لكل نوع.
+          const SIDE = {
+            food: [[.42, 1.45, 0x6d4c41], [.7, .62, 0x8a3324]],
+            market: [[.55, 1.55, 0xc98a3a], [.8, .7, 0x2e7d32]],
+            pharmacy: [[.6, 1.05, 0x0a7a3d], [.75, .8, 0xe8f5e9]],
+            cafe: [[.28, 1.1, 0x8e6b3a], [.65, .6, 0x4e342e]],
+            mechanic: [[.65, 1.3, 0x1c1e20], [.7, .55, 0xc1272d]],
+            kiosk: [[.8, .85, 0xdfe9ee], [.6, .75, 0xe8a13a]],
+            juice: [[.35, 1.8, 0x7a9a3a], [.7, .6, 0xe86a00]],
+            bakery: [[.7, 1.6, 0x8a6f52], [.75, .65, 0xc98a3a]],
+            butcher: [[.6, .75, 0x9a7b5a], [.55, .85, 0x8e2424]],
+            clothes: [[.45, 1.65, 0xad1457], [.5, .8, 0x1565c0]],
+            mobile: [[.5, 1.6, 0x35c4ff], [.7, .7, 0x283593]],
+            barber: [[.3, 1.4, 0xb0bec5], [.55, .65, 0x263238]],
+            greengrocer: [[.75, 1.1, 0x558b2f], [.7, .6, 0xe8a13a]],
+            laundry: [[.45, 1.35, 0x4fc3f7], [.65, .85, 0xeceff1]],
+            hardware: [[.5, 1.85, 0xe0e0e0], [.6, .6, 0xb3540e]],
+            stationery: [[.55, 1.5, 0xc1272d], [.65, .7, 0x1565c0]],
+          };
+          (SIDE[shop.kind] || []).forEach(([sw2, sh2, sc2], si) => {
+            let hh = Math.imul(Math.round(b.x * 100) + (si + 1) * 9541, 0x85EBCA6B) ^
+              Math.imul(Math.round(b.z * 100) - (si + 1) * 20333, 0x27D4EB2F) ^
+              kh ^ 0x165667B1 ^ Math.imul(Math.round(u * 100), 0x9E3779B1);
+            hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
+            const jx = ((hh >>> 0) % 17 - 8) / 100;
+            const sc = .94 + ((hh >>> 8) % 13) / 100, h2 = sh2 * sc;
+            if (cs === 1 && .37 + h2 > 1.40) return; // قمة فعلية فوق حافة الشيش النصف
+            put(b, u + (si ? .35 : -.35) * W + jx, .37 + h2 / 2, .17,
+              sw2 * sc, h2, .04, sil(sc2, .03));
           });
         }
         // شيش صاج لمحل مقفول/نصف مقفول (سماح): شرائح أفقية حقيقية في
