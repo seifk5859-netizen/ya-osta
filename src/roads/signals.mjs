@@ -1,0 +1,310 @@
+// src/roads/signals.mjs — PROTOTYPE (packet ao facet04, local only, not committed)
+// Visible Egyptian junction traffic lights, instanced, driven by ONE pure
+// phase clock shared by the visual heads and (when wired) stepTraffic.
+//
+// IMPORTANT naming correction, verified on main 2648c90:
+//   traffic.mjs signalFor(graph, v) is the per-vehicle TURN INDICATOR
+//   (غماز: -1 left / 0 off / +1 right, blinked by signalBlink at 1.5 Hz,
+//   consumed in index.html ~line 4218 via setIndicator). It is NOT a
+//   junction signal phase and must not drive signal heads: it differs per
+//   vehicle and says nothing about right of way. There is currently NO
+//   junction phase anywhere in traffic.mjs/index.html; junction priority
+//   is yieldGap() inside stepTraffic. So this module introduces the phase
+//   clock (signalPhaseAt) as the single sync source: heads render it and
+//   signalGapFor() lets traffic obey the same state. Shipping heads
+//   without signalGapFor wired would show reds that AI cars drive through.
+//
+// Geometry grounded in main: roadCenters -180..180 step 60 (city.mjs
+// CITY_SIZE 360 / BLOCK 60), ROAD_W 14 (half 7), zebra band 7.3..10.7 m
+// from junction centre spanning +/-6.3 m (markings.mjs ZEBRA), stop line
+// 12.2 m from centre on the approach lane only (right-hand traffic,
+// LANE_OFFSET 3.4). Pole at the far-side right corner (+/-8.2, +/-8.2):
+// on the sidewalk corner, outside the zebra span (|8.2| > 6.3) and outside
+// the asphalt (|8.2| > 7), ~20.4 m ahead of the stop line, 4.8 m to the
+// driver's right of the approach lane centre. One head per pole, facing
+// its approach. Egyptian street furniture: dark pole with yellow/black
+// warning bands at the base, black 3-section head (300 mm lenses) with
+// visor hoods and a yellow-edged backplate, head centre ~3.25 m.
+
+export const SIGNAL = Object.freeze({
+  poleOffset: 8.2,      // corner offset from junction centre, both axes
+  poleHeight: 3.8,
+  poleRadius: 0.09,
+  headCentreY: 3.25,
+  headW: 0.36, headH: 0.96, headD: 0.28,
+  lensRadius: 0.15,     // 300 mm lens
+  lensPitch: 0.32,      // red/amber/green centres at +pitch/0/-pitch
+  stopOffset: 12.2,     // = markings.mjs ZEBRA.stopOffset
+  // phase timing (s): NS green, NS amber, all-red, EW green, EW amber, all-red
+  green: 18, amber: 3, allRed: 1,
+});
+export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.amber + SIGNAL.allRed); // 44
+
+const finite = (v, f) => (Number.isFinite(v) ? v : f);
+
+/**
+ * Phase at absolute time t (seconds, same clock the host passes to
+ * stepTraffic). Deterministic, no state, no rnd: visual and traffic can
+ * never disagree. offset shifts a junction (green-wave / stagger); keep
+ * offsets identical in both consumers — planTrafficSignals stamps each
+ * junction's offset and signalGapFor reads it back from the plan map.
+ * Returns { ns: 'green'|'amber'|'red', ew: ..., tInCycle }.
+ * Invariant: ns and ew are never non-red together; amber always precedes
+ * red; 1 s all-red clearance between axes.
+ */
+export function signalPhaseAt(t, offset = 0) {
+  const c = SIGNAL_CYCLE;
+  const x = (((finite(t, 0) + finite(offset, 0)) % c) + c) % c;
+  const G = SIGNAL.green, A = SIGNAL.amber, R = SIGNAL.allRed;
+  let ns = 'red', ew = 'red';
+  if (x < G) ns = 'green';
+  else if (x < G + A) ns = 'amber';
+  else if (x < G + A + R) { /* all-red */ }
+  else if (x < 2 * G + A + R) ew = 'green';
+  else if (x < 2 * G + 2 * A + R) ew = 'amber';
+  return { ns, ew, tInCycle: x };
+}
+
+/** Seconds until the given axis next turns green (for a future countdown
+ *  display, common on Cairo signals; not rendered in this prototype). */
+export function secondsToGreen(t, axis, offset = 0) {
+  const c = SIGNAL_CYCLE;
+  const x = (((finite(t, 0) + finite(offset, 0)) % c) + c) % c;
+  const start = axis === 'ns' ? 0 : SIGNAL.green + SIGNAL.amber + SIGNAL.allRed;
+  return (start - x + c) % c;
+}
+
+// Approach table. dir = travel direction of the approach traffic.
+// Pole corner = far-side right corner for right-hand traffic:
+//   SB (+z, lane x=cx-3.4) -> SW pole; EB (+x, lane z=cz+3.4) -> SE;
+//   NB (-z, lane x=cx+3.4) -> NE;     WB (-x, lane z=cz-3.4) -> NW.
+// face = unit vector from head toward the approaching driver (head front).
+// headingY follows the host convention (positionOnEdge headingY): a box
+// whose front is local +z needs rotation.y = atan2(face.x, face.z).
+export const APPROACHES = Object.freeze([
+  Object.freeze({ id: 'SB', axis: 'ns', travel: { x: 0, z: 1 },  corner: { x: -1, z: 1 },  face: { x: 0, z: -1 } }),
+  Object.freeze({ id: 'EB', axis: 'ew', travel: { x: 1, z: 0 },  corner: { x: 1, z: 1 },   face: { x: -1, z: 0 } }),
+  Object.freeze({ id: 'NB', axis: 'ns', travel: { x: 0, z: -1 }, corner: { x: 1, z: -1 },  face: { x: 0, z: 1 } }),
+  Object.freeze({ id: 'WB', axis: 'ew', travel: { x: -1, z: 0 }, corner: { x: -1, z: -1 }, face: { x: 1, z: 0 } }),
+]);
+
+/**
+ * Which junctions get signals. Default 'main-avenues': the x=0 median
+ * avenue and the z=0 avenue only (9 junctions on the 7x7 grid) — side
+ * streets stay unsignalised priority junctions as today (yieldGap), which
+ * is both realistic for Egypt and keeps the visible-red-but-AI-ignores-it
+ * surface minimal until signalGapFor is wired. 'interior' = every
+ * non-edge junction (25). Edge junctions (|c|=180, incl. the corniche
+ * north row) never get signals: no approach exists from outside the city,
+ * matching the zebra/stop-line exclusion in markings.mjs.
+ * Offset: stagger by grid position so the whole city does not flip in
+ * lockstep; 7 s per block along the avenue approximates a green wave at
+ * ~8.6 m/s cruise on 60 m blocks. Deterministic from coordinates only.
+ */
+export function planTrafficSignals(roadCenters, { mode = 'main-avenues' } = {}) {
+  const centers = [...new Set((Array.isArray(roadCenters) ? roadCenters : [])
+    .filter(Number.isFinite))].sort((a, b) => a - b);
+  const edge = Math.max(...centers.map(Math.abs), 0);
+  const junctions = [], heads = [];
+  for (const cx of centers) for (const cz of centers) {
+    if (Math.abs(cx) === edge || Math.abs(cz) === edge) continue;
+    if (mode === 'main-avenues' && cx !== 0 && cz !== 0) continue;
+    const offset = ((cx + cz) / 60) * 7;
+    const junction = { cx, cz, offset, key: `${cx},${cz}` };
+    junctions.push(junction);
+    for (const a of APPROACHES) {
+      heads.push({
+        junction: junction.key, cx, cz, offset,
+        approach: a.id, axis: a.axis,
+        poleX: cx + a.corner.x * SIGNAL.poleOffset,
+        poleZ: cz + a.corner.z * SIGNAL.poleOffset,
+        faceX: a.face.x, faceZ: a.face.z,
+        headingY: Math.atan2(a.face.x, a.face.z),
+        // stop-line centre for this approach (matches markings.mjs:
+        // approach lane only, 12.2 m before centre, lane offset 3.4 —
+        // markings uses 3.1 for the painted bar centre; lane centre 3.4)
+        stopX: cx - a.travel.x * SIGNAL.stopOffset + (a.axis === 'ns' ? -a.travel.z * 3.4 : 0),
+        stopZ: cz - a.travel.z * SIGNAL.stopOffset + (a.axis === 'ew' ? a.travel.x * 3.4 : 0),
+      });
+    }
+  }
+  return { junctions, heads, byKey: new Map(junctions.map(j => [j.key, j])) };
+}
+
+/**
+ * Gap (m, bumper to stop line) at which IDM should brake for the signal
+ * ahead of vehicle v, or Infinity. Plug into stepTraffic exactly like
+ * yieldGap: gap = min(gap, signalGapFor(...)) with leaderSpeed 0.
+ * Needs the plan's byKey map + the same t the heads render with.
+ * Rules: only before the stop line (past it = committed, never brake
+ * inside the box); red always stops; amber stops only if a comfortable
+ * stop is possible (braking distance at 2.5 m/s^2 + 1 m margin), else
+ * proceed — no dilemma-zone slam. Axis from edge.vertical.
+ */
+export function signalGapFor(graph, v, t, byKey) {
+  if (!graph || !v || !v.edge || v.turn || !byKey) return Infinity;
+  const node = graph.nodes[v.edge.to];
+  if (!node) return Infinity;
+  const junction = byKey.get(`${node.x},${node.z}`);
+  if (!junction) return Infinity;
+  const axis = v.edge.vertical ? 'ns' : 'ew';
+  const state = signalPhaseAt(t, junction.offset)[axis];
+  if (state === 'green') return Infinity;
+  const stopS = v.edge.length - SIGNAL.stopOffset;
+  const halfLen = (Number.isFinite(v.length) && v.length > 0 ? v.length : 4.6) / 2;
+  const gap = stopS - (v.s + halfLen);
+  if (gap <= 0) return Infinity; // already past the line: clear the box
+  if (state === 'amber') {
+    const speed = Math.max(0, finite(v.speed, 0));
+    if (gap < speed * speed / (2 * 2.5) + 1) return Infinity;
+  }
+  return gap;
+}
+// signals-host.mjs — PROTOTYPE host wiring (packet ao facet04, local only).
+// Builds ALL signal furniture in 3 InstancedMesh buckets (3 draw calls
+// total, same pattern as the median-lamp/road-box buckets in index.html):
+//   1. poles   CylinderGeometry(1,1,1,8,1,true) unit, per-instance scale:
+//              pole + 2 yellow warning bands per pole (instanceColor).
+//   2. boxes   BoxGeometry(1,1,1) unit: yellow backplate + black housing
+//              + 3 visor hoods per head (instanceColor, rotated by headingY).
+//   3. lenses  CircleGeometry(1,12) unit disc: 3 per head, MeshBasicMaterial
+//              toneMapped:false, instanceColor = lit bright / unlit dark.
+// Lens colours are rewritten ONLY when a junction's phase bucket changes
+// (checked per frame as one integer compare per junction; at most a few
+// junctions flip in the same frame), never per frame. No per-head meshes,
+// no lights, no sprites/glow bucket. Deterministic: consumes no rnd, so
+// city generation order is untouched. Pushes one AABB collider per pole
+// (kind 'signal', same shape as lamp colliders) if a colliders array is
+// passed. Returns { group, plan, update(t), stats } — host calls
+// update(nowSeconds) once per frame with the SAME clock it passes to
+// stepTraffic/signalGapFor, so heads and AI obedience cannot drift apart.
+// NOTE: signalFor/signalBlink (turn indicators) are untouched by this.
+
+
+const LIT = { red: 0xff2a1a, amber: 0xffb300, green: 0x22e06c };
+const UNLIT = { red: 0x3a0f0c, amber: 0x3a2a08, green: 0x0c2e1a };
+const POLE = 0x2e3438, BAND = 0xf2c230, HOUSING = 0x14181a, BACKPLATE = 0xf2c230;
+
+export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues', colliders = null } = {}) {
+  const plan = planTrafficSignals(roadCenters, { mode });
+  const heads = plan.heads;
+  const group = new THREE.Group();
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+
+  // --- bucket 1: poles + warning bands (3 instances per head) ---
+  const poleGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+  const poles = new THREE.InstancedMesh(poleGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8, metalness: .25 }),
+    heads.length * 3);
+  heads.forEach((h, i) => {
+    dummy.quaternion.identity();
+    dummy.position.set(h.poleX, SIGNAL.poleHeight / 2, h.poleZ);
+    dummy.scale.set(SIGNAL.poleRadius, SIGNAL.poleHeight, SIGNAL.poleRadius);
+    dummy.updateMatrix();
+    poles.setMatrixAt(i * 3, dummy.matrix);
+    poles.setColorAt(i * 3, color.setHex(POLE));
+    // yellow bands at 0.55 m and 1.05 m (Egyptian pole warning stripes)
+    [0.55, 1.05].forEach((y, k) => {
+      dummy.position.set(h.poleX, y, h.poleZ);
+      dummy.scale.set(SIGNAL.poleRadius + .012, .28, SIGNAL.poleRadius + .012);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i * 3 + 1 + k, dummy.matrix);
+      poles.setColorAt(i * 3 + 1 + k, color.setHex(BAND));
+    });
+    if (colliders) colliders.push({
+      minX: h.poleX - .16, maxX: h.poleX + .16,
+      minZ: h.poleZ - .16, maxZ: h.poleZ + .16, kind: 'signal', top: SIGNAL.poleHeight,
+    });
+  });
+  poles.instanceMatrix.needsUpdate = true;
+  if (poles.instanceColor) poles.instanceColor.needsUpdate = true;
+  poles.castShadow = true;
+  poles.computeBoundingSphere?.();
+  group.add(poles);
+
+  // --- bucket 2: backplate + housing + visors (5 instances per head) ---
+  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }),
+    heads.length * 5);
+  heads.forEach((h, i) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
+    const put = (slot, lx, ly, lz, sx, sy, sz, hex, tiltX = 0) => {
+      // local frame: +z = head front (toward approaching driver)
+      const off = new THREE.Vector3(lx, ly, lz).applyQuaternion(q);
+      dummy.position.set(h.poleX + off.x, ly === null ? 0 : SIGNAL.headCentreY + off.y, h.poleZ + off.z);
+      dummy.quaternion.copy(q).multiply(
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, 0)));
+      dummy.scale.set(sx, sy, sz);
+      dummy.updateMatrix();
+      boxes.setMatrixAt(i * 5 + slot, dummy.matrix);
+      boxes.setColorAt(i * 5 + slot, color.setHex(hex));
+    };
+    put(0, 0, 0, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
+    put(1, 0, 0, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
+    // visor hoods: thin slabs over each lens, tilted down toward driver
+    [SIGNAL.lensPitch, 0, -SIGNAL.lensPitch].forEach((dy, k) =>
+      put(2 + k, 0, dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .07,
+        SIGNAL.lensRadius * 2 + .04, .03, .2, HOUSING, -.5));
+  });
+  boxes.instanceMatrix.needsUpdate = true;
+  if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
+  boxes.castShadow = true;
+  boxes.computeBoundingSphere?.();
+  group.add(boxes);
+
+  // --- bucket 3: lenses (3 per head, colours updated on phase change) ---
+  const lenses = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    heads.length * 3);
+  const lensKind = ['red', 'amber', 'green']; // top to bottom, as in Egypt
+  heads.forEach((h, i) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
+    lensKind.forEach((kind, k) => {
+      const dy = SIGNAL.lensPitch * (1 - k);
+      const off = new THREE.Vector3(0, dy, SIGNAL.headD / 2 + .005).applyQuaternion(q);
+      dummy.position.set(h.poleX + off.x, SIGNAL.headCentreY + off.y, h.poleZ + off.z);
+      dummy.quaternion.copy(q);
+      dummy.scale.set(SIGNAL.lensRadius, SIGNAL.lensRadius, 1);
+      dummy.updateMatrix();
+      lenses.setMatrixAt(i * 3 + k, dummy.matrix);
+      lenses.setColorAt(i * 3 + k, color.setHex(UNLIT[kind]));
+    });
+  });
+  lenses.instanceMatrix.needsUpdate = true;
+  lenses.computeBoundingSphere?.();
+  group.add(lenses);
+
+  // phase-bucket cache: junction key -> "ns/ew" string last painted
+  const painted = new Map();
+  function update(t) {
+    let dirty = false;
+    for (const j of plan.junctions) {
+      const phase = signalPhaseAt(t, j.offset);
+      const bucket = `${phase.ns}/${phase.ew}`;
+      if (painted.get(j.key) === bucket) continue;
+      painted.set(j.key, bucket);
+      heads.forEach((h, i) => {
+        if (h.junction !== j.key) return;
+        const state = phase[h.axis];
+        lensKind.forEach((kind, k) => {
+          lenses.setColorAt(i * 3 + k,
+            color.setHex(kind === state ? LIT[kind] : UNLIT[kind]));
+        });
+      });
+      dirty = true;
+    }
+    if (dirty && lenses.instanceColor) lenses.instanceColor.needsUpdate = true;
+    return dirty;
+  }
+  update(0);
+
+  const stats = {
+    mode, junctions: plan.junctions.length, heads: heads.length,
+    drawCalls: 3,
+    instances: { poles: heads.length * 3, boxes: heads.length * 5, lenses: heads.length * 3 },
+    // approx tris: pole cyl 8seg open = 16, box = 12, lens disc 12seg = 12
+    tris: heads.length * (3 * 16 + 5 * 12 + 3 * 12),
+  };
+  return { group, plan, update, stats };
+}
