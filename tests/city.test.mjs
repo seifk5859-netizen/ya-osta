@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -199,7 +199,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // القائم (صفر draw calls) فوق r177.
   // r181: يفط عمودية/بلاط هوية في خلايا الفتحات +~1.4k مثلثًا
   // بصفر draw calls (سقوف 63/38 فوق هي الحكم) فالسقف 68k.
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 68000,
+  // ba: بردورة كل الشوارع +~10.7k مثلثًا بصفر draw calls جديدة
+  // (63/38 ثابتان) فالسقف 79k لقياس رفاعي، لا ادعاء FPS.
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 79000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -421,10 +423,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ودهان حافة رصيف الشارع الرئيسي، بلا مصدّمات جديدة.
   assert.equal(city.stats.fishingRods, 7);
   assert.equal(city.stats.railingPlanters, 10);
-  assert.equal(city.stats.curbPaintSegs, 252); // بلوكات مدهونة
-  assert.equal(city.stats.curbBlocks, 276); // +24 منحدر تقاطع
-  assert.equal(city.stats.curbRampBlocks, 24);
-  assert.equal(city.stats.curbTris, 1752); // بلوك مدهون 3 أوجه بدل صندوق
+  assert.equal(city.stats.curbPaintSegs, 2520); // بلوكات مدهونة كل الشوارع (ba)
+  assert.equal(city.stats.curbBlocks, 2760); // +240 منحدر تقاطع
+  assert.equal(city.stats.curbRampBlocks, 240);
+  assert.equal(city.stats.curbTris, 12480); // بلوك مدهون 3 أوجه بدل صندوق
   assert.equal(city.plan.colliders.filter(k =>
     ['fishing', 'railing-planter', 'curb-paint'].includes(k.kind)).length, 0);
   // شريحة أداء+مدينة: بلاطات مسطحة سطح quad ملحوم في خلايا
@@ -868,5 +870,20 @@ test('جولة 13:15: صفر تداخل بلكونة×عمود وخدمات مح
     for (const rc of plan.roadCenters)
       assert.ok(Math.abs(poi.spot.x - rc) >= 7 || Math.abs(poi.spot.z - rc) >= 7,
         `spot ${poi.id} على أسفلت`);
+  }
+});
+
+test('بردورة كل الشوارع (ba): لا بلوك في صندوق تقاطع ولا على زبرا', () => {
+  const all = planAllStreetCurbs();
+  assert.equal(all.length, 2760);
+  assert.equal(planMainStreetCurbs().length, 276);
+  assert.equal(all.filter(b => b.axis === 'v').length, 1380);
+  assert.equal(all.filter(b => b.axis === 'h').length, 1380);
+  for (const b of all) {
+    const off = Math.abs((b.axis === 'v' ? b.x : b.z) - b.center);
+    assert.ok(off >= 7 && off <= 7.31, `بردورة بره حافة الأسفلت ${off}`);
+    const t = b.axis === 'v' ? b.z : b.x;
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(t - c) >= 7, `بلوك بردورة في صندوق تقاطع ${t}`);
   }
 });
