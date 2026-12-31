@@ -83,7 +83,7 @@ for (const bad of [null, undefined, 42, 'x', { shirt: '#fff', height: NaN },
   checkGeometry(buildPersonGeometry(bad), `corrupt ${JSON.stringify(bad)}`);
 }
 /* جلد الأخت المقصود حاضر فعلًا (كان داخل تعليق فأخذت لون أم كريم) */
-assert.strictEqual(castOpts('sister').skin, 0xb87a52, 'skin الأخت');
+assert.strictEqual(castOpts('sister').skin, 0xbd8558, 'skin الأخت');
 assert.notStrictEqual(castOpts('sister').skin, castOpts('umm_karim').skin);
 assert.ok(!('0' in castOpts('sister', ['low'])), 'extra مصفوفة لا تلوث الخيارات');
 /* r162: قيم كانت بعد // في نفس السطر فابتلعها التعليق ولم تُطبق */
@@ -91,11 +91,11 @@ assert.deepStrictEqual(
   [castOpts('umm_karim').shirt, castOpts('umm_karim').pants, castOpts('umm_karim').shoe],
   [0x5d3a68, 0x2e2a33, 0x1f1b1e], 'ملابس أم كريم المقصودة حاضرة');
 assert.deepStrictEqual([castOpts('ostaz_samy').height, castOpts('ostaz_samy').build],
-  [1.63, 1.00], 'طول وبنية الأستاذ سامي المقصودان حاضران (بنية متوسطة 11:42)');
+  [1.63, 0.95], 'طول وبنية الأستاذ سامي المقصودان حاضران (11:57)');
 assert.deepStrictEqual(
   [castOpts('abu_fady').noseW, castOpts('abu_fady').browT, castOpts('abu_fady').eyeGap,
    castOpts('abu_fady').height, castOpts('abu_fady').build],
-  [1.12, 1.15, 0.94, 1.78, 1.30], 'وش وطول وبنية أبو فادي المقصودة حاضرة');
+  [1.17, 1.15, 0.94, 1.83, 1.30], 'وش وطول وبنية أبو فادي المقصودة حاضرة');
 assert.strictEqual(castOpts('nobody'), null);
 assert.strictEqual(castOpts('constructor'), null);
 assert.strictEqual(makeCastMember({}, 'nobody'), null);
