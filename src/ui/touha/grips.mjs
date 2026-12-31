@@ -782,8 +782,8 @@ export function phoneThumb(t, opts = {}) {
   let dAng = angEnd - angStart; dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng)); const a = angStart + dAng * k; // لا دوران 302° لموبايل قصير
   const r = Math.max(0.05, Math.min(0.095, radStart + (radEnd - radStart) * k)); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
-  const opposition = 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) - 0.30 * k; // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
-  const pose = { ...GRIP_POSES.phone, thumb: 0.55 + 0.10 * Math.sin(Math.PI * clamp01(t)), opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
+  const opposition = 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) - 0.0 * k; /* r242 نهاية مسح الإبهام كانت تقفز opposition 0.55 بدل وضعية phone ‏0.85 */ // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
+  const pose = { ...GRIP_POSES.phone, thumb: 0.40 + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r242 نهاية المسح = وضعية phone thumb 0.40 بلا قفزة */, opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
   const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9 && radStart >= 0.05 && radEnd >= 0.05; // البداية والنهاية: سقف الطول يقطع أيهما
   return { tip, cmc, opposition: pose.opposition, pose, angles: fingerAngles(pose), reached: reachedBoth && width >= 0.045, needsRegrip: !reachedBoth || width < 0.045 }; // r69 موبايل أصغر من 45مم يحتاج إعادة مسك معلنة // موبايل كبير: علم صريح لا توقف صامت
 }
@@ -816,7 +816,7 @@ export function doorHandleGrip(handle, opts = {}) {
     ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(barDir, -Math.sin(leverDrop))), scale3(up, -1)) // lensFix148 أصابع تنزل مع الذراع في مستوى الباب
     : up;
   const wrist = add3(palmPt, scale3(handDir83, -0.08));
-  const doorK = 0.75 + 0.20 * pull; // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
+  const doorK = 0.90 + 0.10 * pull; /* r242 أصابع مقبض الباب كانت 75% معلّقة عند pull=0 ولا تقفل أبدًا */ // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });
   const pose = {}; for (const key of POSE_KEYS) pose[key] = GRIP_POSES.none[key] + (doorBase[key] - GRIP_POSES.none[key]) * doorK;
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب

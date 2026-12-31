@@ -379,7 +379,7 @@ function attachTouhaUiInner(opts = {}) {
       if (dayKey === null || dayKey === undefined) return { ok: false, reason: 'bad_day' }; // r78 بلا مفتاح يوم النداء المتكرر يضاعف طلبات البيت كل مرة (180→360) عكس phone-state
       if (phoneSafeKey(dayKey) === null) return { ok: false, reason: 'bad_day' }; // null-prototype كان يرمي في String()، وضخم كان يضخّم الحفظ خامًا
       const key = dayKey === null || dayKey === undefined ? null : phoneSafeKey(dayKey); // رقم ونص وهاش ضخم: هوية واحدة زي phone-state
-      saveLocal(true, true, []); resync(); if (destroyed) return { ok: false, reason: 'destroyed' }; // r66 تبنٍّ قبل الحساب: يوم سجّله تبويب أحدث لا يضيع ولا يتجدد مرتين
+      saveLocal(true, true, []); resync(); if (destroyed) return { ok: false, reason: 'destroyed' }; if (hostStale) return { ok: false, reason: 'stale' }; /* r242 rollover في تبويب stale كان يعدّل الاقتصاد بلا مفتاح يوم فتتضاعف المتأخرات */ // r66 تبنٍّ قبل الحساب: يوم سجّله تبويب أحدث لا يضيع ولا يتجدد مرتين
       const seenDays = [...new Set([...(Array.isArray(phone.rolloverDays) ? phone.rolloverDays.slice(-512).map(phoneSafeKey).filter(Boolean) : []), ...(phoneSafeKey(phone.lastRolloverDay) ? [phoneSafeKey(phone.lastRolloverDay)] : [])])];
       if (key !== null && seenDays.includes(key))
         { let gNeedD; try { gNeedD = game.familyNeed; } catch {} return { ok: true, duplicate: true, familyNeed: num(gNeedD, lastNeed) }; } // رجوع ساعة d2→d1→d2 لا يحيي مدفوعًا

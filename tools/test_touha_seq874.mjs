@@ -31,7 +31,7 @@ ok(TOUCH_CONTROLS_CSS.includes('overflow:visible; /* r184'), 'r184 touch hit are
 ok(aud.includes('subGain.gain.value = 0.5'), 'r184 sub gain half, no clipping into saturator');
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
-ok(idx.includes('build r241') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
+ok(idx.includes('build r244') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
 ok(idx.includes('#handL{transform-origin:calc(50% + 33px) 50%}#handR{transform-origin:calc(50% - 33px) 50%}'), 'r187 wheel hands origin exact center for 84px');
 ok(idx.includes("font:700 14px 'YaOsta Arabic'"), 'r185 diag button arabic font no tofu');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]{color:#fff'), 'r185 open app name white');
@@ -39,7 +39,7 @@ ok(aud.includes('gain: on181 ? AUDIO_LEVELS.indicatorOn : AUDIO_LEVELS.indicator
 const hc185 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc185.includes("if (mode !== 'foot') { hero.vx = 0;"), 'r185 no ghost run speed on motorcycle');
 const sw185 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw185.includes('r241-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
+ok(sw185.includes('r244-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
 ok(hud184.includes("match(/(\\d{1,2}:\\d{2})\\s*$/)"), 'r187 hero phone clock from shift not device');
 ok(idx.includes('#phone .ya-choices button[aria-pressed="true"]{background:#3a2a10'), 'r187 phone choice pressed visible');
 ok(idx.includes('#gearKnob{left:19px;top:7px}'), 'r187 portrait gear knob centered');
@@ -80,7 +80,7 @@ ok(idx.includes('<div id="start" inert>') && idx.includes('id="phoneBtn" inert')
 ok(idx.includes('saveStale && game.started') && idx.includes('!gamePaused && !saveStale') && idx.includes('if (!game.started || saveStale) return'), 'r197 stale tab cannot drive or buy');
 ok(idx.includes('__chargeAt197') && idx.includes('wait197 > 0 && !dead197'), 'r197 charge cooldown 90s, dead phone exempt');
 const sw197 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw197.includes("BUILD = 'r241-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
+ok(sw197.includes("BUILD = 'r244-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
 ok(hc195.includes('doorLeft = 0; /* r197'), 'r197 gear shift cancels door grip, hand reaches shifter');
 ok(mov184.includes('target === 0 || Math.abs(turnDiff) > 0.1'), 'r197 inertia turn keeps stepping');
 ok(tch194.includes('state.active instanceof Set'), 'r197 slid finger survives mode switch');
@@ -179,7 +179,7 @@ ok(hud220.includes('banner.scrollTop = 0') && hud220.includes('panel.scrollTop =
 ok(hud220.includes('Date.now() - confirmSend.at < 350') && hud220.includes('Date.now() - confirmCancel.at < 350'), 'r224 held Enter cannot arm+confirm in one press');
 ok(tch220.includes('greyInteractPids.clear()') && tch220.includes('box-shadow:0 0 0 5px #000'), 'r224 grey interact finger cleared + focus ring visible on bright scene');
 ok(sw185.includes('worker224') && sw185.includes("'build=' + BUILD"), 'r224 SW install concurrency 6 + build-pinned fetch');
-ok(phn224.length > 1000 && idx.includes('build r241'), 'r224 phone-state present + build stamp r224');
+ok(phn224.length > 1000 && idx.includes('build r244'), 'r224 phone-state present + build stamp r224');
 ok(idx.includes('body #start #startBtn{min-height:56px') && idx.includes('max-height:max(68px,calc(100dvh - 280px))'), 'r229 landscape start size + strip taller than its button');
 ok(aud.includes('instanceof GainNode') && aud.includes('radioBus: 0.9'), 'r229 transient fade on GainNode + radio audible');
 ok(!mov224.includes('mix229') && !mov224.includes('s > 0.05 ?'), 'r234 stride monotonic formula, no mix dip');
@@ -187,7 +187,7 @@ ok(idx.includes('stored229 <= Date.now()') && idx.includes('deadKey217.clear()')
 ok(idx.includes("e.repeat && (e.code === 'Enter'"), 'r229 held Enter cannot arm+confirm');
 const wire229 = readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
 ok(wire229.includes('audible() && !phone.dead'), 'r229 urgent warn not burned while battery dead');
-ok(idx.includes('build r241') && sw185.includes('r241-2026-12-31'), 'r233 build stamp index+sw agree');
+ok(idx.includes('build r244') && sw185.includes('r244-2026-12-31'), 'r233 build stamp index+sw agree');
 
 // r231 فحوص سلوكية: استيراد فعلي للوحدات وثوابت من الكائنات لا نص يمر على كود ميت
 const aud231 = await import('../src/ui/touha/audio-engine.mjs');
@@ -231,6 +231,20 @@ ok(wire229.includes('الطلب معاك رايح') && idx.includes('segClear(pl
   ok(a.battery<0.9 && Math.abs(a.battery-(0.9-60*0.00012))<0.002, 'r241 drainBattery screenOn null absolute open rate'); }
 ok(mov231.strideLengthFor(4.2) <= 1.35 && mov231.strideLengthFor(4.2) > 1.1, 'r241 stride capped at run speed');
 ok(idx.includes('refreshHUD(); /* r241'), 'r241 repair refreshHUD not swallowed by comment');
-assert.deepEqual(fails229, [], 'r241 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 169, 'r241 expected check count, deletion must not pass silently');
+// r242 فحوص سلوكية من عدسات الجولة
+{ const st=phn231.createPhoneState(); st.battery=0.05; st.dead=true; st.nextOffer={kind:'job',id:'q242',text:'x',fare:50,expiresIn:0,queuedAge:0};
+  const r=phn231.tickOffer(st,10); ok(r.expiredQueued && r.expiredQueued.id==='q242' && !st.nextOffer, 'r242 dead phone no-offer stale queued reported'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'a242',text:'x',fare:50,expiresIn:0});
+  phn231.setOffer(st,{kind:'job',id:'b242',text:'y',fare:50,expiresIn:60}); const before=st.offer?.id; phn231.chargeBattery(st,0);
+  ok(st.offer?.id===before, 'r242 zero charge does not clear/promote offer'); }
+{ const st=phn231.createPhoneState(); st.battery=0.02; st.dead=true; st.offer={kind:'job',id:'d242',text:'x',fare:-5,expiresIn:60};
+  const r=phn231.respondOffer(st,true); ok(!r.ok && r.reason==='battery_dead' && st.offer?.id==='d242', 'r242 dead frozen offer not cleared by bad fare'); }
+ok(mov231.GRIP_RULES.doorStrap.speedMul === 0.45*0.55 && mov231.GRIPS.includes('doorStrap'), 'r242 door+strap composite grip slower than door');
+{ const hero=mov231.createHeroState(); const r=mov231.stepHero(hero,{x:0,z:0,run:false},1/60,[]);
+  ok(r.misalign===0 && r.phaseRate===0, 'r242 standing misalign/phaseRate zero not stale'); }
+{ const g=await import('../src/ui/touha/grips.mjs'); const end=g.phoneThumb(1);
+  ok(Math.abs(end.pose.thumb-0.40)<1e-9 && Math.abs(end.pose.opposition-0.85)<1e-9, 'r242 phone thumb sweep ends at phone pose'); }
+ok(idx.includes('left:calc(308px') && idx.includes('#wheelHud'), 'r242 goal pill clear of radio + wheel inert pause');
+assert.deepEqual(fails229, [], 'r242 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 176, 'r242 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

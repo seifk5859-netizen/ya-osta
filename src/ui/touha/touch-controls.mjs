@@ -592,7 +592,7 @@ export function deriveDriveInput(state) {
   const ls = Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0;
   const drag = dragOf(state); // الأحدث بـseq، بلا تخصيص كل فريم
   const wheelV = state.wheel && Number.isFinite(state.wheel.value) ? Math.min(1, Math.max(-1, state.wheel.value)) : 0;
-  const steer = ((state.wheel?.pointer !== null && state.wheel?.pointer !== undefined) && Math.abs(wheelV) > 0.08) || (wheelV !== 0 && !leftOn && !rightOn) ? wheelV /* r219 طارة في المنتصف/راجعة كانت تلغي أزرار التوجيه ثم قفزة */ // r205 طارة مسحوبة/راجعة تغلب أزرار التوجيه، والبنزين/الفرامل مستقلان
+  const steer = ((state.wheel?.pointer !== null && state.wheel?.pointer !== undefined)) || (wheelV !== 0 && !leftOn && !rightOn) ? wheelV /* r242 طارة ممسوكة في المنتصف كانت تسلّم لزر توجيه بقفزة كاملة */ /* r219 طارة في المنتصف/راجعة كانت تلغي أزرار التوجيه ثم قفزة */ // r205 طارة مسحوبة/راجعة تغلب أزرار التوجيه، والبنزين/الفرامل مستقلان
     : drag && Number.isFinite(drag.value) && (leftOn || rightOn) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
   return { gas: (h.gas?.size ?? 0) > 0, brake, /* r219 كبت البنزين عند الفرامل كان يحوّل بنزين+فرامل لمس لريفرس أوتوماتيك: المضيف يبوّب throttle/reverse بنفسه */ handbrake: (state.slideHeld?.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
@@ -765,7 +765,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     buckets += (state.slideHeld.handbrake.size ? 1 : 0) + (state.slideHeld.run.size ? 2 : 0); // r80 حقني فعلًا كنص: الترميز الرقمي r76 تجاوز 2^53 فابتلع تغيير غيار صغير
     const bits = (input.gas?1:0) | (input.brake?2:0) | (input.handbrake?4:0) | (input.left?8:0) | (input.right?16:0) | (input.hornHeld?32:0) | (input.clutch?64:0);
     const fired = (state.firedSeq || 0) + ':' + (state.fired.length ? state.fired.join(',') : ''); // r76 إعادة دوسة بنفس pointerId بعد إفلات ضائع لا تُبتلع بتطابق النص
-    const latches = (state.runLatch?1:0) | (state.handbrakeLatch?2:0) | ((state.signal===-1?1:state.signal===1?2:0)<<2); // مرآة غماز تغيّر التوقيع فلا تُبتلع إعادة الرسم // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
+    const latches = (state.wheel?.pointer != null ? 16 : 0) | (state.runLatch?1:0) /* r242 إمساك طارة في المنتصف كان لا يظهر شريط التوجيه */ | (state.handbrakeLatch?2:0) | ((state.signal===-1?1:state.signal===1?2:0)<<2); // مرآة غماز تغيّر التوقيع فلا تُبتلع إعادة الرسم // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
     if (lastEmit.init && lastEmit.bits === bits && lastEmit.steer === input.steer && lastEmit.buckets === buckets
         && lastEmit.fired === fired && lastEmit.latches === latches) return; // pointerup ثم lostcapture: إبلاغ واحد
     lastEmit.init = true; lastEmit.bits = bits; lastEmit.steer = input.steer;
@@ -971,7 +971,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     lookEl.setAttribute?.('aria-hidden', 'true');
     const lookHandler = type => e => {
       if (destroyed || !enabled) return;
-      if (type === 'move' && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) { if (lookState.pointer !== null && lookState.pointerType !== 'touch') endLook('reset'); return; } // r68 مرور ماوس على جهاز هجين لا يقتل سحب نظر بالإصبع // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
+      if (type === 'move' && e.isTrusted !== false && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) /* r242 حركة نظر اصطناعية كانت تقتل سحبًا حقيقيًا */ { if (lookState.pointer !== null && lookState.pointerType !== 'touch') endLook('reset'); return; } // r68 مرور ماوس على جهاز هجين لا يقتل سحب نظر بالإصبع // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
       if (type === 'down' && ((e.button ?? 0) !== 0 || state.active.has(e.pointerId ?? 0))) return; // إصبع زر لا يتحول نظر
       if (type === 'down') { try { lookEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); } // لا أحداث ماوس توافقية شبحية بعد لمسة النظر
       const coalesced = type === 'move' && e.getCoalescedEvents ? (() => { try { const c = e.getCoalescedEvents(); return c && c.length > 1 ? c : null; } catch { return null; } })() : null; // r69 سحبة سريعة لا تفقد دورانها لقص 160px

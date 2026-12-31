@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r243-2026-12-31';
+const BUILD = 'r244-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -149,6 +149,7 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
   if (cached) return cached;
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
+    if (!response.ok) throw new Error('http ' + response.status); /* r242 رد 404/500 عابر كان يُرجع كما هو فيموت التحميل بلا محاولة أخيرة */
     /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
     return response;
   } catch (err) {

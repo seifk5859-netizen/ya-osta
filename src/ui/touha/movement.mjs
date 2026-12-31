@@ -1,6 +1,6 @@
 // حركة البطل على رجليه — حسابات نقية، سرعات واقعية، بلا تخصيص في الحلقة.
 export const SPEEDS = Object.freeze({ walk: 1.4, run: 4.2, tired: 0.9 }); // م/ث — مجمدة: عبث خارجي لا يغير كل النسخ
-export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray', 'door', 'phoneBag', 'phoneTray', 'motorcycle', 'strap', 'strapBag', 'strapTray', 'phoneStrap', 'phoneStrapBag', 'phoneStrapTray']); /* r186 مركّب ثلاثي: موبايل وحزام وحمل */ // عبث خارجي كان يحوّل setGrip لرمي
+export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray', 'door', 'phoneBag', 'phoneTray', 'motorcycle', 'strap', 'strapBag', 'strapTray', 'phoneStrap', 'phoneStrapBag', 'phoneStrapTray', 'doorStrap']); /* r242 باب+حزام مركّب */ /* r186 مركّب ثلاثي: موبايل وحزام وحمل */ // عبث خارجي كان يحوّل setGrip لرمي
 
 export function createHeroState() {
   // ax/az: تسارع حالي (جيرك محدود)، turnRate: سرعة دوران الجسم، lean/turnLean:
@@ -36,6 +36,7 @@ export const GRIP_RULES = {
   phoneStrap: { speedMul: 0.55 * 0.72, canRun: false, canWalk: true },
   phoneStrapBag: { speedMul: 0.55 * 0.72 * 0.88, canRun: false, canWalk: true },
   phoneStrapTray: { speedMul: 0.55 * 0.72 * 0.78, canRun: false, canWalk: true },
+  doorStrap: { speedMul: 0.45 * 0.55, canRun: false, canWalk: true }, /* r242 باب+حزام كان أسرع من الباب وحده */
 };
 
 for (const r of Object.values(GRIP_RULES)) Object.freeze(r); Object.freeze(GRIP_RULES);
@@ -202,7 +203,7 @@ function fillResult(out, state, speed, hit, footfalls) {
   out.lean = state.lean; out.turnLean = state.turnLean; out.turnRate = state.turnRate;
   out.gaitPhase = state.gaitPhase; out.cadence = state.cadence; out.stepCount = Number.isFinite(state.stepCount) ? state.stepCount : 0;
   out.stepInterval = state.cadence > 0.2 ? 1 / state.cadence : 0;
-  out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = Math.atan2(state.vx, state.vz); out.misalign = Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))); /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
+  out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = speed > 0.02 ? Math.atan2(state.vx, state.vz) : state.heading; out.misalign = speed > 0.02 ? Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))) : 0; /* r242 واقف كان misalign حتى 180 درجة من atan2(0,0) */ /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
   return out;
 }
 
@@ -524,7 +525,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           { const swept213 = Math.hypot(state.vx, state.vz) * step; const k213 = Math.max(0, Math.min(0.75, 1 - swept213 / Math.max(1e-6, target * step))); state.x += state.vx * step * k213; state.z += state.vz * step * k213; } /* r214 انزلاق حائط بسرعة 1.75×: sweepAxis حرّك مماسيًا والمساعدة أضافت 0.75 فوقها فخطوة قدم واحدة على 2.5م */ } } }
   }
   const speed = Math.hypot(state.vx, state.vz);
-  state.moving = speed > 0.02; // r75 إمالة خفيفة زحف حقيقي: مشية لا تتجمد والجسم يتحرك
+  state.moving = speed > 0.02 || (rule.canWalk && speed <= 0.35 && Math.abs(state.turnRate) > 0.2); /* r242 لف في المكان بخطوات كان moving=false */ // r75 إمالة خفيفة زحف حقيقي: مشية لا تتجمد والجسم يتحرك
   // دوران جسم لا قفز: سرعة زاوية قصوى تنقص مع السرعة (4.2راد/ث واقفًا → 2.4
   // جريًا) وتسارع زاوي محدود. كان الأسي بمعدل 10 يقفز 27.6° في فريم واحد عند
   // الانعكاس. عند سرعة منخفضة الجسم يبدأ اللف نحو الإدخال قبل بناء السرعة.
@@ -573,7 +574,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) : 0;
+  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
+  if (!state.moving && !turningInPlace) { state.phaseRate224 = 0; state.strideLen224 = strideLen; } /* r242 حقول طور قديمة بعد الوقوف كانت آخر قيم جري */
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
   // تعب: الجري يستهلك، والاسترجاع واقفًا أسرع من ماشيًا (كانا متساويين)

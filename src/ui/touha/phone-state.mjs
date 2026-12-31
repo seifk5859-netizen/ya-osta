@@ -124,6 +124,7 @@ export function drainBattery(state, seconds, opts = {}) { // opts بوليني �
 
 export function chargeBattery(state, seconds) {
   if (!isState(state)) return 0;
+  if (!(secs(seconds) > 0)) return clamp01(get(state, 'battery')); /* r242 شحن صفر/سالب كان يمسح عرضًا منتهيًا ويرقّي منتظرًا بلا شحن */
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'dead'])) return clamp01(get(state, 'battery'));
   const nb = clamp01(clamp01(get(state, 'battery')) + secs(seconds) * BATTERY_CHARGE); state.battery = nb;
   if (nb > 0.05) { state.dead = false; if (!stateLocked(state, ['offer', 'nextOffer'])) { if (state.offer && !(num(state.offer.expiresIn)>0)) state.offer=null; if (!state.offer) promoteNextOffer(state); } } // عرض مقفول لا يمنع الشحن ولا يرمي في الترقية // شحن يصفّي حاليًا منتهيًا ويرقّي منتظرًا عالقًا بلا بانر
@@ -230,7 +231,8 @@ export function tickOffer(state, seconds) {
         if (!promoted || elapsed <= 0) break;
         continue;
       }
-      if (state.nextOffer) { // ميتة: عمر الانتظار يمشي وسقفه 90ث
+      if (state.nextOffer) { const staleQ242 = takeStaleQueued(state); if (staleQ242) { expiredQueued = staleQ242; break; } // r242 منتظر منتهي في موبايل ميت بلا عرض حالي كان لا يُبلَّغ حتى 90ث
+        // ميتة: عمر الانتظار يمشي وسقفه 90ث
         state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
         if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
       }
@@ -276,6 +278,7 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
     if (typeof o.dest === 'string' && trimSlice(o.dest)) o.dest = clip(trimSlice(o.dest), 60); else delete o.dest; if (typeof o.dirArrow === 'string' && o.dirArrow.trim()) o.dirArrow = clip(o.dirArrow.trim(), 4); else delete o.dirArrow; } /* r231 dirArrow فاسد كان ينتقل كاملًا للطلب النشط ويضخم الحفظ */
   if (state.activeJob && !plain(state.activeJob)) state.activeJob = null; // طلب نشط junk/مصفوفة لا يحبس القبول للأبد
   state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, num(state.offer.expiresIn)) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer
+  if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; /* r242 عرض مجمّد بأجرة فاسدة كان يُمسح قبل فحص الموت */
   const fareNum = num(state.offer.fare);
   if (!Number.isFinite(fareNum) || fareNum < 0 || fareNum > 1e6 || (fareNum > 0 && Math.round(fareNum) === 0)) { const bad = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: false, reason: 'bad_offer', offer: bad, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; } // أجرة سالبة من حفظ مسترجع لا تولّد طلبًا بأجرة -500
   state.offer.fare = Math.round(fareNum);

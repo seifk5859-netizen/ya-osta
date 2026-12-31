@@ -404,7 +404,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   btn.setAttribute?.('aria-label', 'افتح موبايل الأسطى'); btn.setAttribute?.('aria-controls', 'touha-phone'); // phoneDialog102 زر بيعلن فتح/قفل من غير ما يقول بيتحكم في إيه
   const panel = doc.createElement('section');
   panel.id = 'touha-phone'; panel.hidden = true;
-  panel.setAttribute?.('role', 'dialog'); panel.setAttribute?.('aria-label', 'موبايل الأسطى'); // phoneDialog102 لوحة موبايل بلا role: قارئ الشاشة لا يعرف إن ده حوار اتفتح
+  panel.setAttribute?.('role', 'dialog'); panel.setAttribute?.('aria-modal', 'false'); /* r242 لوحة موبايل غير modal صراحة مع نقل تركيز عند الفتح */ panel.setAttribute?.('aria-label', 'موبايل الأسطى'); // phoneDialog102 لوحة موبايل بلا role: قارئ الشاشة لا يعرف إن ده حوار اتفتح
 
   const head = doc.createElement('div'); head.className = 'tp-head';
   const title = doc.createElement('div'); title.className = 'tp-title'; title.innerHTML = '<span aria-hidden="true">📱</span> موبايل الأسطى'; // phoneDialog102 إيموجي العنوان لا يتقري بصوت عالي
@@ -528,7 +528,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const setRows = [];
   const applyTextScale = () => { const v = Number.isFinite(hnum(playerSettings.textScale)) ? Math.min(1.3, Math.max(1, hnum(playerSettings.textScale))) : 1; playerSettings.textScale = v;
     try { doc.documentElement?.style?.setProperty?.('--tp-text', String(v)); } catch {} return v; }; // على الجذر: بانر/شريط/ملاحة بره اللوحة يكبروا معها
-  const mkSetRow = (key, options, title = '') => { const row = doc.createElement('div'); row.className = 'tp-offer'; row.hidden = true;
+  const mkSetRow = (key, options, title = '') => { const row = doc.createElement('div'); row.className = 'tp-offer'; row.hidden = true; if (title) { row.setAttribute?.('role', 'group'); row.setAttribute?.('aria-label', title); } /* r242 عناوين صفوف إعدادات كانت غير مرتبطة بأزرارها */
     if (title) { const t = doc.createElement('div'); t.className = 'tp-set-title'; t.textContent = title; row.appendChild(t); } // عنوان صف: اللاعب يعرف ده بتاع إيه بلا قراءة كل زر
     for (const [v, label] of options) { const b = doc.createElement('button'); b.type = 'button'; b.textContent = label;
       b.dataset.setting = key; b.dataset.value = String(v);
@@ -849,7 +849,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (r.ok) msg.textContent = ''; else { refusePhone122('app', r.message ?? 'الموبايل مش بيفتح دلوقتي'); return; } } // phoneRefusal122 فشل فتح تطبيق كان رسالة جوه لوحة ما فتحتش أصلًا
     try { audio?.unlock?.(); } catch {}
     try { onToggle?.(phone.open); } catch {}
-    render(true);
+    render(true); if (phone.open) { try { closeBtn.focus?.({ preventScroll: true }); } catch {} } /* r242 فتح موبايل البطل كان لا ينقل التركيز ولا يُعلن لقارئ الشاشة */
   };
   btn.addEventListener('click', togglePhone);
   const onKey = e => {
