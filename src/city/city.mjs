@@ -530,6 +530,34 @@ export function planBumpSigns() {
   return signs;
 }
 
+// أغطية بالوعات وشبكات تصريف مطر (bk): الرئيسي x=0
+// والعرضي z=60، خارج صناديق التقاطعات/الزبرا (>=15م من
+// أي محور متقاطع). أغطية في منتصف حارة بالتبادل بين
+// الجهتين، دائرية مدرّجة ومربعة بالتبادل، وشبكات في
+// مجرى الماء جنب البردورة (|off|=6.15 داخل الأسفلت 7)
+// على الجهتين. نقية بلا rnd.
+export function planDrainage() {
+  const manholes = [], grates = [];
+  for (const av of [{ axis: 'v', road: 0 }, { axis: 'h', road: 60 }]) {
+    const at = (along, off) => av.axis === 'v'
+      ? { x: av.road + off, z: along } : { x: along, z: av.road + off };
+    [-165, -135, -105, -75, -45, -15, 15, 45, 75, 105, 135, 165]
+      .forEach((along, i) => {
+        const off = (i % 2 === 0 ? -1.75 : 1.75) * (av.axis === 'v' ? 1 : -1);
+        manholes.push({ axis: av.axis, road: av.road, along, off,
+          shape: i % 2 === 0 ? 'round' : 'square',
+          size: i % 2 === 0 ? 1.0 : .95, height: .09, ...at(along, off) });
+      });
+    for (const along of [-138.75, -78.75, -18.75, 41.25, 101.25, 161.25])
+      for (const side of [-1, 1]) {
+        const off = side * 6.15;
+        grates.push({ axis: av.axis, road: av.road, along, off, side,
+          len: 1.3, width: .62, height: .06, ...at(along, off) });
+      }
+  }
+  return { manholes, grates };
+}
+
 
 // مواقف ميكروباص مظللة (bb+bc): 30 موقفًا — الرئيسي x=0
 // (12)، العرضي z=60 (12)، ورصيف الكورنيش الجنوبي z=-170.4
@@ -1822,6 +1850,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
   let bumpSigns = 0, bumpSignBoxes = 0; // لافتات مطب (bj)
+  let manholes = 0, drainGrates = 0, drainageBoxes = 0; // بالوعات/تصريف (bk)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -5042,6 +5071,48 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     bumpSigns++;
   }
 
+
+  // أغطية بالوعات وشبكات تصريف في trim القائم: صفر draw
+  // calls جديدة. الدائري صليب مدرّج (إطار غامق + قلب أفتح
+  // مرتفع الحواف + صرّة)، والمربع إطار وقلب وشقّان،
+  // والشبكة حفرة سوداء فوقها 4 قضبان حديد فتُقرأ فتحات.
+  {
+    const iron = new THREE.Color(0x2e3236), ironLit = new THREE.Color(0x565e66);
+    const pit = new THREE.Color(0x0d0f11), bar = new THREE.Color(0x7d868f);
+    const { manholes: mhs, grates } = planDrainage();
+    for (const mh of mhs) {
+      const v = mh.axis === 'v';
+      const B = (y, sa, sy, so, color) => {
+        pushTrim(v ? M(mh.x, y, mh.z, so, sy, sa)
+          : M(mh.x, y, mh.z, sa, sy, so), color);
+        drainageBoxes++;
+      };
+      if (mh.shape === 'round') {
+        B(.025, .98, .05, .58, iron); B(.025, .58, .05, .98, iron);
+        B(.03, .72, .06, .72, iron);
+        B(.065, .68, .05, .4, ironLit); B(.065, .4, .05, .68, ironLit);
+        B(.1, .2, .04, .2, iron);
+      } else {
+        B(.025, .95, .05, .95, iron);
+        B(.06, .76, .06, .76, ironLit);
+        B(.095, .76, .02, .09, pit); B(.095, .09, .02, .76, pit);
+      }
+      manholes++;
+    }
+    for (const gr of grates) {
+      const v = gr.axis === 'v';
+      const B = (da, y, sa, sy, so, color) => {
+        pushTrim(v ? M(gr.x, y, gr.z + da, so, sy, sa)
+          : M(gr.x + da, y, gr.z, sa, sy, so), color);
+        drainageBoxes++;
+      };
+      B(0, .02, gr.len, .04, gr.width, pit);
+      for (let i = 0; i < 4; i++)
+        B(-.45 + i * .3, .055, .1, .05, .54, bar);
+      drainGrates++;
+    }
+  }
+
   // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
   // 15 صندوقًا/موقف × 30 = 450 صندوقًا، بلا مصدّمات (الرصيف
   // نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر). إحداثيات
@@ -5760,6 +5831,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
     bumpSigns, bumpSignBoxes, bumpSignTris: bumpSignBoxes * 10,
+    manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
