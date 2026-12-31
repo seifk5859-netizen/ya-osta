@@ -395,6 +395,7 @@ export function createAudioEngine(opts = {}) {
           } catch { shaper = null; filter.connect(g); }
           g.connect(master);
           made = { osc, sub, filter, shaper, g, gen: generation, rpm: -1, load: -1, gear: null, voices: sub ? 2 : 1 }; // قبل start: فشل التاني لا يسرّب الأول
+          try { const f0 = moto ? 55 + rpm * 260 : 27 + rpm * 173; osc.frequency.value = f0; if (sub) sub.frequency.value = f0 / 2; filter.frequency.value = Math.max(950, 760 + rpm * (moto ? 2400 : 1250)); } catch {} /* r188 المذبذب كان يبدأ 440Hz الافتراضية فيزحلق نازلًا ~150ms فوق المارش عند كل تشغيل؛ التردد مضبوط قبل start */
           osc.start(); sub?.start();
           // جولة 48: نبض احتراق (AM على الكسب بتردد الإشعال) + ضجيج عادم
           // مفلتر + تشبع خفيف. كلها اختيارية: فشلها لا يقتل الموتور الأساسي،
@@ -456,21 +457,21 @@ export function createAudioEngine(opts = {}) {
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime((Math.max(950, 760 + rpm * (moto ? 2400 : 1250)) + load * 450) * (1 - cabin * 0.15), t, 0.08); /* r185 دمج: لو-باس واسع + عامل كابينة أخف */
         try { engine.filter.Q.setTargetAtTime(2.0 + load * 2.8 + (gear === -1 ? 1 : 0), t, 0.1); } catch {} // r127 رنين عادم يفتح مع الدعسة لا فلتر ثابت
-        const baseGain187 = (0.062 + load * (gear === 0 ? 0.040 : 0.078) + rpm * 0.024) * (1 - cabin * 0.18) * distGain; engine.g.gain.setTargetAtTime(baseGain187, t, 0.09); // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
+        const baseGain187 = (0.078 + load * (gear === 0 ? 0.040 : 0.062) + rpm * 0.018) /* r188 سلانسيه مسموع على سماعة موبايل لا مدفون تحت الأجواء، والسقف الأقصى أقل */ * (1 - cabin * 0.18) * distGain; engine.g.gain.setTargetAtTime(baseGain187, t, 0.09); // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(16, f), t, 0.05); // AM بتردد الإشعال نفسه لا نصفه
           engine.depth?.gain.setTargetAtTime(Math.min((0.016 + load * (gear === 0 ? 0.014 : 0.026) + (1 - rpm) * 0.014) * (moto ? 1.7 : 1) * distGain, baseGain187 * 0.45), t, 0.08); /* r187 نبض موتوسيكل كان يقارب/يتجاوز 100% في الكابينة فيعكس قطبية الصوت؛ سقف 45% من الأساسي */ } catch {} // seq874 نبض أعمق: سلانسيه يطقطق ودعسة تزمجر
         try { engine.rdepth?.gain.setTargetAtTime((1 - rpm) * (1 - load * 0.7) * 16, t, 0.12); } catch {} // خشونة تموت مع اللفات/الحمل
-        try { engine.intakeFilter?.frequency.setTargetAtTime(900 + rpm * 1500 + load * 500, t, 0.1);
-          engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.016) * (1 - cabin * 0.5) * distGain, t, 0.1); } catch {}
+        try { engine.intakeFilter?.frequency.setTargetAtTime(900 + rpm * 900 + load * 300, t, 0.1);
+          engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t, 0.1); } catch {}
         try { engine.barkFilter?.frequency.setTargetAtTime(300 + rpm * 520 + load * 160, t, 0.08);
-          engine.barkGain?.gain.setTargetAtTime((0.006 + load * 0.030 + rpm * 0.010) * (1 - cabin * 0.35) * distGain, t, 0.08); } catch {} /* r181 نباح يعلو مع الحمل */
+          engine.barkGain?.gain.setTargetAtTime((0.014 + load * 0.022 + rpm * 0.008) * (1 - cabin * 0.35) * distGain, t, 0.08); } catch {} /* r181 نباح يعلو مع الحمل */
         try { engine.noiseSrc?.playbackRate.setTargetAtTime(0.65 + rpm * 1.05, t, 0.1); } catch {} // r127 نفخ العادم يسرع مع اللفات لا ضجيج بسرعة ثابتة
-        try { engine.noiseFilter?.frequency.setTargetAtTime((430 + rpm * 650 /* r175 نفخ عادم سلانسيه في نطاق سماعة الموبايل */ + load * 340 + (gear === -1 ? 650 : 0)) * (1 - cabin * 0.4), t, 0.08); // ريفرس: صفارة تروس فوق العادم
-          engine.noiseGain?.gain.setTargetAtTime((0.011 + load /* r175 */ * (gear === 0 ? 0.01 : 0.02) + rpm * 0.012 + (gear === -1 ? 0.008 : 0)) * (1 - cabin * 0.55) * distGain, t, 0.09); } catch {}
-        try { engine.roadFilter?.frequency.setTargetAtTime(450 + speed01 * 1100, t, 0.15);
-          engine.roadGain?.gain.setTargetAtTime(speed01 * speed01 * 0.055 * (1 - cabin * 0.45) * distGain, t, 0.15); } catch {}
+        try { engine.noiseFilter?.frequency.setTargetAtTime((430 + rpm * 650 /* r175 نفخ عادم سلانسيه في نطاق سماعة الموبايل */ + load * 340 + (gear === -1 ? 650 * Math.max(speed01, rpm * 0.7) : 0)) * (1 - cabin * 0.4), t, 0.08); // ريفرس: صفارة تروس فوق العادم
+          engine.noiseGain?.gain.setTargetAtTime((0.017 + load * (gear === 0 ? 0.01 : 0.014) + rpm * 0.008 + (gear === -1 ? 0.008 * Math.max(speed01, rpm * 0.7) : 0)) /* r188 ريفرس واقف لا يصفّر: إزاحة التروس تتناسب مع الحركة */ * (1 - cabin * 0.55) * distGain, t, 0.09); } catch {}
+        try { engine.roadFilter?.frequency.setTargetAtTime(450 + speed01 * 650, t, 0.15); /* r188 وشوشة سرعة أقل: طريق/سحب كانا ينافسان جسم الموتور */
+          engine.roadGain?.gain.setTargetAtTime(speed01 * speed01 * 0.030 * (1 - cabin * 0.45) * distGain, t, 0.15); } catch {}
         /* رفع رجل فجأة من دعسة: فرقعة عادم قصيرة (burble) مرة
            واحدة مخنوقة، لا كل رفع صغير */
         /* r187 دعسة مفاجئة (tip-in): نباح سحب قصير مرة مخنوقة،

@@ -122,7 +122,7 @@ const diag10 = deriveHeroInput((() => { const st = createTouchInput();
   reduceTouchEvent(st, { type: 'down', pointerId: 1, control: 'gas' });
   reduceTouchEvent(st, { type: 'down', pointerId: 2, control: 'right' }); return st; })(), 0);
 ok(Math.abs(Math.hypot(diag10.x, diag10.z) - 1) < 1e-9, 'diagonal hero input normalized');
-ok(!TOUCH_CONTROLS_CSS.includes('44px') && TOUCH_CONTROLS_CSS.includes('width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))'), 'small buttons never below 48px');
+ok(!/(^|[^0-9])44px/.test(TOUCH_CONTROLS_CSS) /* r188 144px للخريطة ليست زر 44 */ && TOUCH_CONTROLS_CSS.includes('width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))'), 'small buttons never below 48px');
 console.log(`touha touch tests round10b: ${n}/${n} passed`);
 
 // جولة 11: شكل فشل آمن + emit صامت بلا تغيير
@@ -1398,13 +1398,13 @@ console.log(`touha touch tests round85: ${n}/${n} passed`);
 {
   const fs88t = await import('node:fs');
   const src88t = fs88t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(src88t.includes('@media (hover:hover) and (pointer:fine){#touha-drive{opacity:.22'),
+  ok(/@media(?=[^{]*\(hover:hover\))(?=[^{]*\(pointer:fine\))[^{]*\{#touha-drive\{opacity:\.22/.test(src88t) && !/@media[^{]*\(pointer:coarse\)[^{]*\{#touha-drive[^{]*\{opacity/.test(src88t), // r188 تطابق حرفي كان stale بعد حارس الأجهزة الهجينة
      'r88 touch cluster fades only on fine-pointer hover devices');
   ok(src88t.includes('#touha-drive:hover,#touha-drive:focus-within{opacity:1}') && src88t.includes('#touha-drive:hover button,#touha-drive:focus-within button{pointer-events:auto}')
-     && src88t.includes('#touha-drive.td-disabled button{opacity:.32'),
+     && src88t.includes('.td-disabled button{opacity:.32;filter:grayscale(.75);pointer-events:none}'),
      'r88 hover/keyboard-focus/pressed restore full opacity, disabled stays dim');
   ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:1}'),
-     'r88 cluster never display:none on desktop, idle interact dimmer than rest');
+     'r88 cluster never display:none on desktop, idle interact opaque on coarse');
 }
 console.log(`touha touch tests round88: ${n}/${n} passed`);
 

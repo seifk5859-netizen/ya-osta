@@ -129,7 +129,8 @@ export const TOUCH_CONTROLS_CSS = `
  #touha-drive button[data-action=gas]{height:min(calc(88px*var(--td-scale,1)),calc((100vw - 40px)*88/288))}
  #touha-drive button[data-action=brake]{height:min(calc(76px*var(--td-scale,1)),calc((100vw - 40px)*76/288))}
  #touha-drive button[data-action=interact]{width:min(calc(84px*var(--td-scale,1)),calc((100vw - 40px)*84/288))}
- #minimap{bottom:calc(264px + env(safe-area-inset-bottom,0px))} /* seq874 خريطة فوق عنقود الإبهام الجديد لا تحت حبة التفاعل */
+ #minimap{bottom:calc(264px + (var(--td-scale,1) - 1)*144px + env(safe-area-inset-bottom,0px))} /* r188 تكبير الأزرار كان يدفن 45% من الخريطة تحت العنقود عند مقياس 1.3؛ الخريطة تتحرك مع المقياس */
+ body:has(#touha-drive.td-manual) #minimap{bottom:calc(324px + (var(--td-scale,1) - 1)*200px + env(safe-area-inset-bottom,0px))} /* r188 مانويل: معامل 33 كان ناقصًا فيدفن 31px */
  body:has(#touha-drive) #dialogue{bottom:calc(330px + (var(--td-scale,1) - 1)*140px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-height:420px){

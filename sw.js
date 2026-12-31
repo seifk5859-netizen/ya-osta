@@ -12,12 +12,20 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r188-2026-12-31';
+const BUILD = 'r189-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './assets/fonts/noto-ar-Bold.woff2',
+  './assets/fonts/noto-ar-Regular.woff2',
+  './assets/textures/pause-backdrop.webp',
+  './assets/textures/start-backdrop.webp',
+  './data/economy.json',
+  './data/home.json',
+  './data/shops.json',
+  './data/vehicles.json', /* r188 بيانات وخطوط وخلفيات رجعت precache: ضاعت تحت كوميتات لاحقة فالأوفلاين كان بخط بديل وافتراضيات */
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

@@ -3039,8 +3039,9 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
     'r58 steering hand frames carry wrist offset and both thumbs up');
   const thumb58 = G58.phoneThumb(.5, { width: .04, height: .08 });
   ok(!thumb58.reached && thumb58.needsRegrip, 'r69 small phone under 45mm needs regrip declared');
-  ok(Math.abs(G58.fingerAngles({ spread: .8 }).spreadPerGap * 3 - G58.fingerAngles({ spread: .8 }).spread) < 1e-9, // 3 فجوات بين 4 أصابع
-    'r58 finger spread exposes per-gap angle');
+  const fa58 = G58.fingerAngles({ spread: .8 });
+  ok(Math.abs(fa58.spreadPerGap * 3 - 0.35 * .8) < 1e-9 && G58.fingerAngles({ spread: 0 }).spreadPerGap === 0, // r188 تأكيد r58 كان stale بعد سقف r60 التشريحي 0.35rad
+    'r58/r60 finger spread: 3 gaps share 0.35rad max scaled by pose');
 
   const fs58 = await import('node:fs');
   const idx58 = fs58.readFileSync(new URL('../index.html', import.meta.url), 'utf8');

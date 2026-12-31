@@ -52,13 +52,13 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 /* r174 seq874/891/893: أيقونات تطبيقات ملونة كشاشة تليفون حقيقية، كل تطبيق بلونه */
 #touha-phone .tp-apps button{min-height:66px;border-radius:18px;font-size:calc(13px*var(--tp-text,1));line-height:1.5;text-shadow:0 1px 3px #0009;box-shadow:inset 0 2px 0 #fff6,0 6px 14px #0007}
-#touha-phone .tp-apps button[data-app="job"]{background:linear-gradient(160deg,#ffb300,#e65100)}
-#touha-phone .tp-apps button[data-app="family"]{background:linear-gradient(160deg,#ec407a,#880e4f)}
-#touha-phone .tp-apps button[data-app="wallet"]{background:linear-gradient(160deg,#66bb6a,#1b5e20)}
-#touha-phone .tp-apps button[data-app="map"]{background:linear-gradient(160deg,#42a5f5,#0d47a1)}
-#touha-phone .tp-apps button[data-app="messages"]{background:linear-gradient(160deg,#26c6da,#006064)}
+#touha-phone .tp-apps button[data-app="job"]{background:linear-gradient(160deg,#a65c00,#7a3c00) /* r188 تباين اسم التطبيق كان 1.79:1 أبيض على كهرماني فاتح؛ قمة أغمق 5.06:1 واللون باقٍ */}
+#touha-phone .tp-apps button[data-app="family"]{background:linear-gradient(160deg,#c2185b,#880e4f)}
+#touha-phone .tp-apps button[data-app="wallet"]{background:linear-gradient(160deg,#2e7d32,#1b5e20)}
+#touha-phone .tp-apps button[data-app="map"]{background:linear-gradient(160deg,#1565c0,#0d47a1)}
+#touha-phone .tp-apps button[data-app="messages"]{background:linear-gradient(160deg,#00838f,#006064)}
 #touha-phone .tp-apps button[data-app="delivery"]{background:linear-gradient(160deg,#ab47bc,#4a148c)}
-#touha-phone .tp-apps button[data-app="settings"]{background:linear-gradient(160deg,#78909c,#263238)}
+#touha-phone .tp-apps button[data-app="settings"]{background:linear-gradient(160deg,#546e7a,#263238)}
 #touha-phone .tp-apps button[aria-pressed="true"]{color:#fff;outline:3px solid #fff;outline-offset:-3px;transform:scale(1.04);box-shadow:0 0 0 3px #ffb300,0 8px 18px #0009} /* r184 التطبيق المفتوح كان يفقد لونه بـbackground:inherit فيبقى شفافًا غامقًا؛ لونه يفضل وحلقة بيضا وكهرماني تعلّمه */
 #touha-phone button{min-height:48px;min-width:48px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;
  background:#10151ab8;color:#fff;font-size:calc(14px*var(--tp-text,1));font-weight:700;padding:8px 6px;position:relative} /* r76 زر تطبيق داكن فوق خلفية الصورة لا أبيض شفاف يضيع على سما فاتحة */
@@ -68,7 +68,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
 #touha-phone .tp-hero{height:86px;border-radius:16px;margin-bottom:8px;background:linear-gradient(180deg,#0000,#10151a99),url('assets/textures/delivery-header.webp') center/cover no-repeat #263238} /* r77 seq466 ترويسة دليفري AI webp، لون بديل لو ما حملتش */
 #touha-phone .tp-hero[hidden]{display:none}
-#touha-phone .tp-view{overflow-wrap:anywhere;background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
+#touha-phone .tp-view{white-space:pre-line;overflow-wrap:break-word; /* r188 رسائل بسطور حقيقية لا جدار نص، وكسر كلمات لا يقطع حروف عربي */background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
 #toast{z-index:21;pointer-events:none} /* فوق الاستراحة z19 والبداية z20: اختيار مود منهما كان توسته مدفونًا تحتهما، وتحت اللودر60/التشخيص95 */
 #touha-stamina{position:fixed;z-index:11;pointer-events:none;direction:ltr;bottom:calc(286px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#10151ad9;border:1px solid #fff6;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
@@ -78,7 +78,8 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-host .app{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1));margin-top:8px}
 #touha-phone .tp-host button{background:#ffb300;color:#1a1200}
 #touha-phone .tp-offer{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;background:#10151a;padding:6px 0}
-#touha-phone .tp-offer.tp-sticky{position:sticky;bottom:0} /* sticky لصف العرض بس: صفوف إعدادات كانت تركب فوق بعض */
+#touha-phone .tp-offer.tp-sticky{position:sticky;bottom:0}
+#touha-phone:has(.tp-action:not([hidden])) .tp-offer.tp-sticky{position:static} /* r188 صف قبول/رفض كان يدفن زر إرسال البيت/الكتم اللاصق في نفس الشريط */ /* sticky لصف العرض بس: صفوف إعدادات كانت تركب فوق بعض */
 #touha-phone .tp-set-title{flex:1 0 100%;font-size:13px;font-weight:800;opacity:.85}
 #touha-phone .tp-offer[hidden]{display:none}
 #touha-phone .tp-offer button{flex:1}
@@ -469,13 +470,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
           ? `طلبات البيت: ${familyBasket(phone.familyNeed).map(x => `${x.name} ${formatMoney(x.amount)}`).join('، ')} — الإجمالي ${formatMoney(Math.max(1, Math.round(phone.familyNeed)))}`
           : 'طلبات البيت خلصانة النهاردة ✅'; // الرسالة لا تخفي السلة والإجمالي
         const h = Array.isArray(phone.history?.family) ? phone.history.family.filter(x => typeof x === 'string') : [];
-        const said = h.length ? h.slice(-4).map(x => `💬 ${x}`).join(' — ') // سجل بيت مخزّن يُعرض، لا يموت بعد إرسال الطلبات
+        const said = h.length ? h.slice(-4).map(x => `💬 ${x}`).join('\n') /* r188 سجل بسطور */ // سجل بيت مخزّن يُعرض، لا يموت بعد إرسال الطلبات
           : (phone.inbox?.family ? `💬 ${phone.inbox.family}` : '');
         return `🏠 ${said ? `${said} — ` : ''}${basket} — المحفظة ${formatMoney(phone.wallet)}`; }
       case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج${x.cash === false ? ' (غير مدفوع)' : ''}`) /* r149 دين لا يبان حركة محفظة */.join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
       case 'map': return navT ? `🗺️ ${navT}` : '🗺️ مفيش هدف محدد دلوقتي'; // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
-      case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
-      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText(navT) : null) ?? (h.length ? h.slice(-8).map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 لسه مفيش طلب دليفري — العروض بتتناوب راكب تاكسي وطلب دليفري على الموبايل')); } // r84 سجل دليفري ذيل 8 زي الرسائل، لا جدار نص كامل
+      case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join('\n') /* r188 سجل بسطور */ : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
+      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText(navT) : null) ?? (h.length ? h.slice(-8).map(x => `🛵 ${x}`).join('\n') /* r188 سجل بسطور */ : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 لسه مفيش طلب دليفري — العروض بتتناوب راكب تاكسي وطلب دليفري على الموبايل')); } // r84 سجل دليفري ذيل 8 زي الرسائل، لا جدار نص كامل
       case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'} — المستوى ${Math.round((Number.isFinite(hnum(audio.volume)) ? hnum(audio.volume) : 0.8) * 100)}%` : '⚙️ الإعدادات'; // NaN لا يتعرض حرفيًا
       default: return '';
     }
@@ -522,7 +523,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     key += encV(phone.nav?.label); key += encV(phone.nav?.destKey110); key += encV(!!phone.nav?.foot); /* commentSwallow142 navDest110 تغير المكان بنفس التسمية/المسافة يعيد الرسم فيُعلن، والتعليق السطري كان يبلع since فطلب جديد بنفس id يعدي بمفتاح قديم ولافتة تأكيد الإلغاء تفضل مسلّحة الشكل */ key += encV(phone.activeJob?.since); // r69 قلب foot/طلب جديد يعيد الرسم ويمسح تأكيد إلغاء قديم
     key += encV(phone.nav && distKey(hnum(phone.nav.distM)));
     key += encV(phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2));
-    key += encV(confirmCancel && nowMs - confirmCancel.at <= 4000 ? confirmCancel.key : null);
+    key += encV(confirmCancel && nowMs - confirmCancel.at <= 12000 /* r188 مهلة تأكيد الإلغاء 12ث لا 4: اللافتة كانت تفضل مسلحة بعد انتهائها فالدوسة لا تلغي */ ? confirmCancel.key : null);
     key += encV(confirmSend && nowMs - confirmSend.at <= 4000 ? confirmSend.amount : null);
     key += encV(phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1));
     if (phone.open && Array.isArray(phone.ledger)) { key += phone.ledger.length + '['; // r69 دفتر مقفول لا يُسلسل
