@@ -2381,8 +2381,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [0, bayC, centN, 1], [(1 + bayC) / 4, bayS, sideN, 2]];
         for (const [fc, fw, n, slice] of bays)
           glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
-            y: 1.55, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W),
-            w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice, cs,
+            y: 1.59, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W), // قمة 2.93 تحت العتب فلا شق 6-10سم (سماح 14:00)
+            w: fw * W - .04, h: 2.68, d: .08, face: b.face, kind: shop.kind, slice, cs,
             flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
         for (const mu of [-bayC / 2 * W, bayC / 2 * W])
           put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620)); // كشف متراجع وجهه .13
@@ -2478,8 +2478,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             const jx = ((hh >>> 0) % 17 - 8) / 100;
             const sc = .94 + ((hh >>> 8) % 13) / 100, h2 = sh2 * sc;
             if (cs === 1 && .37 + h2 > 1.40) return; // قمة فعلية فوق حافة الشيش النصف
-            put(b, u + (si ? 1 : -1) * (1 + bayC) / 4 * W + jx, .37 + h2 / 2, .15,
-              sw2 * sc, h2, .08, sil(sc2, .68)); // سمك 8سم: ظهر .11 داخل اللوح ووجه .19 خلف الشيش
+            put(b, u + (si ? 1 : -1) * (1 + bayC) / 4 * W + jx, .37 + h2 / 2, .17,
+              sw2 * sc, h2, .04, sil(sc2, .68)); // ظهر .15 أمام الزجاج .12-.14 ووجه .19 كما هو (سماح 14:00)
           });
         }
         // شيش صاج لمحل مقفول/نصف مقفول (سماح): شرائح أفقية حقيقية في
@@ -2631,8 +2631,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           pushTrim(M(x1, .78, z1, .5, .36, .4, ryB + .18), C(crateC).multiplyScalar(1.12));
           pushTrim(M(x2, .38, z2, .42, .4, .42, ryB - .12),
             C(shop.kind === 'greengrocer' ? 0x558b2f : 0xc9b18a)); // شوال/خضرة
-          const [mx, mz] = at(uC + .39, .42);
-          const hx = dir[1] ? .95 : .38, hz = dir[1] ? .38 : .95;
+          const [mx, mz] = at(uC + .35, .41); // مصدّم على غلاف الصناديق المرئي 1.38x.56 لا 1.90x.76 (سماح 14:00)
+          const hx = dir[1] ? .69 : .28, hz = dir[1] ? .28 : .69;
           plan.colliders.push({ minX: mx - hx, maxX: mx + hx,
             minZ: mz - hz, maxZ: mz + hz, kind: 'crate', top: 1.0 });
           sidewalkCrates++;
@@ -2721,12 +2721,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const dirP = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
         const tanP = [dirP[1], -dirP[0]];
         const frontP = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
-        for (const pu of [u - sw / 2 + .45, u + sw / 2 - .45]) {
-          put(b, pu, 1.48, .92, .07, 2.96, .07, C(0x37474f)); // n=.92: ممر حر >=1.05م
+        // القائمان تحت بلاطة المظلة فعلًا (سماح 14:00): العرض بسقف
+        // البلاطة نفسه min(sw*.92,11) لا sw كاملًا (كانا يبعدان حتى
+        // 2.35م عن طرفيها في المحلات الواسعة)، والقمة لباطن البلاطة
+        // عند n=.92 بنفس هاش ميلها/سمكها (كانت فجوة .10-.30م).
+        let ph2 = Math.imul(Math.round(b.x * 100), 0x9E3779B1) ^
+          Math.imul(Math.round(b.z * 100), 0x85EBCA6B) ^ 0xA24B5EED;
+        ph2 ^= ph2 >>> 13; ph2 = Math.imul(ph2, 0xC2B2AE35); ph2 ^= ph2 >>> 16;
+        const pSlope = (9 + ((ph2 >>> 0) % 8)) * Math.PI / 180;
+        const pThick = .09 + ((ph2 >>> 6) % 4) * .02;
+        const pWallY = 3.4 + ((ph2 >>> 8) % 6) * .01;
+        const pTop = pWallY - .92 * Math.tan(pSlope) -
+          pThick / 2 / Math.cos(pSlope) + .02; // غرس 2سم في الباطن
+        const pOff = Math.min(sw * .92, 11) / 2 - .45;
+        for (const pu of [u - pOff, u + pOff]) {
+          put(b, pu, pTop / 2, .92, .07, pTop, .07, C(0x37474f)); // n=.92: ممر حر >=1.05م
           const px = b.x + dirP[0] * (frontP + .92) + tanP[0] * pu;
           const pz = b.z + dirP[1] * (frontP + .92) + tanP[1] * pu;
           plan.colliders.push({ minX: px - .035, maxX: px + .035,
-            minZ: pz - .035, maxZ: pz + .035, kind: 'awning-post', top: 2.96 }); // مصدّم ببصمة القائم فلا مرور خلاله (سماح 13:45)
+            minZ: pz - .035, maxZ: pz + .035, kind: 'awning-post', top: pTop }); // مصدّم ببصمة القائم فلا مرور خلاله (سماح 13:45)
         }
       }
       if (due()) yield prog;
@@ -3092,7 +3105,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             nor.push(n.x, n.y, n.z);
             night.push(nightF);
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
-              const uu = bn.getZ(i) > .5 ? bu.getX(i) : 1 - bu.getX(i); // قلب U خلفيًا ضد المرآة
+              const uu = bu.getX(i); // UV الصندوق غير معكوسة أصلًا على -z؛ القلب كان يصنع المرآة (سماح 14:00)
               uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 8);
               col.push(tint[0], tint[1], tint[2]);
             } else {
