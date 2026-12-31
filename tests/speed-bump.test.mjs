@@ -3,7 +3,7 @@
 // height field mirrors the visual boxes, each axle rises in turn,
 // wheels keep contact via suspension travel, grade resists the
 // climb but never traps a stopped car, and the body settles after.
-import { SPEED_BUMP, bumpHeightAt, bumpPoseAt, bumpRects, createBumpState, stepBumpPose, bumpWheelTravel }
+import { SPEED_BUMP, BUMP_IMPACT, bumpHeightAt, bumpPoseAt, bumpRects, bumpImpactRate, createBumpState, stepBumpPose, bumpWheelTravel }
   from "../src/vehicles/speed-bump.mjs";
 import { planSpeedBumps } from "../src/city/city.mjs"; // r240 contract: physics rects mirror Tamara's visual plan
 let pass = 0, fail = 0;
@@ -150,6 +150,56 @@ for (const [label, poseAt, from, to, stepSign] of [
     maxRoll = Math.max(maxRoll, Math.abs(s.roll));
   }
   check("r240 one-side strip rolls without sinking", maxRoll > 0.02 && maxRoll < 0.09 && worstSink <= 0.005);
+}
+
+
+// r243: fast crossings cost comfort/damage/speed, crawls are free.
+{
+  const at = (kmh, h = 0.14, f = 1) => bumpImpactRate(kmh / 3.6, h, f);
+  check("r243 crawl and safe speed are free", at(5).severity === 0 && at(11).severity === 0);
+  check("r243 severity rises with speed", at(20).severity > 0 && at(20).severity < at(30).severity
+    && at(30).severity < at(40).severity && at(50).severity === 1);
+  check("r243 lower step is gentler (sqrt height scaling)",
+    at(30, 0.07).severity > 0 && at(30, 0.07).severity < at(30, 0.14).severity);
+  check("r243 reverse equals forward", near(bumpImpactRate(-30 / 3.6, 0.14).severity, at(30).severity));
+  check("r243 partial contact scales rates", near(at(50, 0.14, 0.5).comfortPerMeter,
+    at(50).comfortPerMeter / 2, 1e-9));
+  check("r243 corrupt inputs are zero, never NaN",
+    [bumpImpactRate(NaN, 0.14), bumpImpactRate(20, 0), bumpImpactRate(20, NaN),
+     bumpImpactRate(Infinity, 0.14), bumpImpactRate(20, 0.14, NaN)]
+      .every(r => r.severity === 0 && Number.isFinite(r.comfortPerMeter)));
+  check("r243 huge speed saturates at caps", at(200).severity === 1
+    && near(at(200).comfortPerMeter, BUMP_IMPACT.comfortPerMeter)
+    && near(at(200).damagePerMeter, BUMP_IMPACT.damagePerMeter));
+  check("r243 no damage at 30, damage band at 50",
+    at(30).damagePerMeter === 0 && at(50).damagePerMeter > 0);
+  // Simulated avenue crossing, host formula: per-metre rates times
+  // metres travelled, encounter cap, contact fraction from pose.
+  const crossing = (kmh, fps) => {
+    const v = kmh / 3.6; let comfort = 0, damage = 0, scrub = 0, charged = 0;
+    for (let z = -142; z >= -158; z -= v / fps) {
+      const t = bumpPoseAt(3.9, z, 0, rcReal, 0);
+      if (!t.onBump) continue;
+      const d = Math.min(v / fps, Math.max(0, BUMP_IMPACT.encounterCapM - charged));
+      charged += d;
+      const r = bumpImpactRate(v, t.max, clamp01((t.front + t.rear) / 0.14));
+      comfort += r.comfortPerMeter * d; damage += r.damagePerMeter * d;
+      scrub += r.scrubPerMeter * d;
+    }
+    return { comfort, damage, scrubPct: (1 - Math.exp(-scrub)) * 100 };
+  };
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const c30 = crossing(30, 60), c50 = crossing(50, 60);
+  check("r243 crossing 30km/h comfort ~2.5, no damage",
+    c30.comfort > 2 && c30.comfort < 3 && c30.damage === 0);
+  check("r243 crossing 50km/h comfort ~8, damage ~1, scrub ~6%",
+    c50.comfort > 7 && c50.comfort < 9 && c50.damage > 0.7 && c50.damage < 1.3
+    && c50.scrubPct > 5 && c50.scrubPct < 7);
+  const c50lo = crossing(50, 30), c50hi = crossing(50, 120);
+  check("r243 totals frame-rate independent",
+    Math.abs(c50lo.comfort - c50hi.comfort) < 0.6
+    && Math.abs(c50lo.damage - c50hi.damage) < 0.25);
+  check("r243 crawl crossing free", crossing(10, 60).comfort === 0);
 }
 
 console.log(`${pass} passed, ${fail} failed`);
