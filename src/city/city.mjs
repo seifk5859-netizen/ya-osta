@@ -773,22 +773,17 @@ export function planStreetFrontage(plan) {
 // عمق واجهة حقيقي r199 (حكم سيف/توحة: صناديق مسطحة ومحلات صور):
 // كرانيش خرسانية بارزة عند كل بلاطة دور على الواجهة الأمامية وجانب
 // الشارع الجانبي (الجانب الذي يراه السائق على الطريق العرضي)،
-// وماسورة صرف رأسية عند الركن الخلفي لجانب الشارع، وعتبة محل
-// حجرية بدرجتين أمام كل محل. كلها تُلحم في Mesh المباني المدمج
+// وماسورة صرف رأسية عند الركن الخلفي لجانب الشارع. كلها تُلحم في Mesh المباني المدمج
 // القائم نفسه (صفر draw calls جديدة) فتظهر في Low كما في High،
 // وبلا مصدّمات: بروز الكورنيش <=0.36م فوق مستوى الراس، والماسورة
-// 0.14م ملاصقة للحائط، والعتبة درجتان واطيتان (قمة 0.18م) طرفهما
-// الخارجي 0.86م من الواجهة فيبقى >=1.15م ممرًا في أضيق رصيف
-// (2.01م) ولا تصل لنقطة تفاعل المحل (>=1.4م من الواجهة) ولا لباي
-// مدخل العمارة. نقية بهاش حتمي بلا rnd فخريطة المدينة ثابتة.
+// 0.14م ملاصقة للحائط. نقية بهاش حتمي بلا rnd فخريطة المدينة ثابتة.
 export function planFacadeDepth(plan) {
   const CORN_C = { corniche: 0xe6d7b8, market: 0xc9a06a, popular: 0xa9714b,
     upscale: 0xb8bcc0, residential: 0xd9c3a5 };
   const PIPE_C = [0x5a4632, 0x4a535a, 0x6d4c41, 0x37474f];
-  const STEP_C = [0xb8a888, 0x9a8f7a, 0xcbbfa5];
   const signByBuilding = new Map(plan.signs.map(sg => [sg.building, sg]));
   const items = [], variants = new Set();
-  let cornices = 0, pipes = 0, thresholds = 0, headers = 0;
+  let cornices = 0, pipes = 0, headers = 0;
   let portals = 0, portalTris = 0;
   plan.buildings.forEach((b, i) => {
     const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
@@ -816,17 +811,10 @@ export function planFacadeDepth(plan) {
     pipes++;
     const sg = signByBuilding.get(i);
     if (sg) {
-      const stepC = STEP_C[Math.floor(hash01(i * 69069 + 13) * STEP_C.length) % STEP_C.length];
-      const shade = .88 + hash01(i * 40503 + 61) * .18;
-      items.push({ building: i, kind: 'threshold', face: b.face, u: sg.offset,
-        y: .09, n: .24, w: sg.shopW - 1.2, h: .18, d: .72, color: stepC,
-        shade, protrusion: .6 });
-      // درجة سفلية بلا جانبين: طرفاها داخل ظل بواكي المحل وشقها
-      // .09م لا يُقرأ، ويموّل البواكي (وجه وسطح فقط).
-      items.push({ building: i, kind: 'threshold', face: b.face, u: sg.offset,
-        y: .045, n: .37, w: sg.shopW - 1.8, h: .09, d: .98, color: stepC,
-        shade: shade * .92, protrusion: .86, sides: false });
-      thresholds += 2;
+      // عتبتا المحل حُذفتا 16:45: سطح الرصيف y=.18 فقمة العليا
+      // (.18) متطابقة معه z-fight والسفلى (.09) مدفونة كلها تحته؛
+      // 12 مثلثًا/محل بلا أي عائد بصري. أرضية المحل بمستوى الرصيف
+      // واقعية، وشرائط انسكاب الضوء y=.19 ترسم خط العتبة.
       // محل بلا مظلة قماش: عارضة واجهة عميقة تحت اليافطة بدل فراغ
       // مسطح بين العتب واليافطة (المظلة تقوم مقامها بصريًا عند غيره،
       // ولو وُضعت تحتها لاخترقت ميلها). بين العمودين فلا أطراف لها.
@@ -894,9 +882,8 @@ export function planFacadeDepth(plan) {
   // >=6.16م بشريط رعي) فيُحذف ويموّل بواكي المحلات؛ عارضة بلا سطح 4
   // كسطح بلاطة السطح قبله: وجه وبطن فقط (4 بدل 6 مثلثات).
   const tris = items.reduce((a, it) => a +
-    (it.kind === 'threshold' ? (it.sides === false ? 4 : 8)
-      : (it.kind === 'cornice' || it.kind === 'header') && !it.top ? 4 : 6), 0);
-  return { items, variants: variants.size, cornices, pipes, thresholds,
+    ((it.kind === 'cornice' || it.kind === 'header') && !it.top ? 4 : 6), 0);
+  return { items, variants: variants.size, cornices, pipes,
     headers, portals, portalTris, tris };
 }
 
@@ -5089,7 +5076,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     facadeDepthItems: facadeDepth.items.length,
     facadeDepthCornices: facadeDepth.cornices,
     facadeDepthPipes: facadeDepth.pipes,
-    facadeDepthThresholds: facadeDepth.thresholds,
+    facadeDepthThresholds: 0, // 16:45: عتبات مدفونة تحت الرصيف حُذفت (-840 مثلثًا)
     facadeDepthHeaders: facadeDepth.headers,
     shopPortals: facadeDepth.portals,
     shopPortalTris: facadeDepth.portalTris,
