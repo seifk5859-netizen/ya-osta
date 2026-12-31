@@ -1302,6 +1302,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
   let shopBladeSigns = 0, identityFlatSegs = 0; // يفط عمودية + بلاط هوية r181
+  // أنواع خدمية لها يافطة عمودية نصية من الأطلس (تحت)؛ تعريف واحد
+  // مشترك حتى لا يحصل المحل على يافطتين عموديتين (سماح 14:30:
+  // كانت 28 محلًا من 70 بيافطة لون بلا نص + يافطة نص معًا).
+  const BLADE_KINDS = new Set(['pharmacy', 'mobile', 'barber', 'clothes', 'stationery', 'laundry']);
   let hopscotchCourts = 0, openingGlowTris = 0;
   // صناديق واجهة ظهرها داخل الحائط/ملاصق له (put تحت): quads
   // بلا وجه خلفي ملحومة في خلايا الفتحات بدل صناديق trim.
@@ -2559,7 +2563,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // quadان مزدوجا الوجه + شريطا لون الحروف في خلايا الفتحات
       // وذراعها صندوق واجهة put: صفر draw calls، والتكستشر
       // الداخلي/اليافطة الأصلية كما هما لا بديل عنهما.
-      {
+      // محل له يافطة نصية (BLADE_KINDS) لا يأخذ يافطة اللون هذه:
+      // يافطة عمودية واحدة لكل محل، وتوفير 28x16=448 مثلثًا.
+      if (!BLADE_KINDS.has(shop.kind)) {
         const dirB = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
         const tanB = [dirB[1], -dirB[0]];
         const spanB = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
@@ -3077,7 +3083,6 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     let vBase = 0, bladeCount = 0;
-    const BLADE_KINDS = new Set(['pharmacy', 'mobile', 'barber', 'clothes', 'stationery', 'laundry']);
     const allSigns = [...plan.signs, ...(plan.landmarkSigns || [])];
     for (let si = 0; si < allSigns.length; si++) { const sg = allSigns[si];
       // تباين اليُفط لكل محل (سماح): هاش ثابت من موضع اليافطة بالسنتيمتر
@@ -3128,7 +3133,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // نفس الـMesh والأطلس والـtint: صفر draw calls، +24 مثلثًا للمحل
       // (لوحة + ذراع تثبيت) لأنواع مختارة فقط لا كل المحلات.
       if (BLADE_KINDS.has(sg.kind)) {
-        bladeCount++;
+        bladeCount++; shopBladeSigns++; // عدّاد واحد: يافطة عمودية/محل
         const dir = FACE_DIR[sg.face], tan = [dir[1], -dir[0]];
         const endU = sg.w / 2 + .02; // عند طرف اليافطة الأفقية
         const cx = sg.x + tan[0] * endU + dir[0] * .29;
