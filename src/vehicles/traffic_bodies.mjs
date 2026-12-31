@@ -282,8 +282,14 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     return car;
   }
   const spec = TRAFFIC_BODY_SPECS[type];
-  const paint = opts.color ?? DEFAULT_PAINT[type];
-  const accent = opts.accent ?? DEFAULT_ACCENT[type];
+  // الميكروباص المصري أبيض دائمًا: لون الأسطول يروح لخطه الجانبي لو ملوّن،
+  // لا لجسمه كله (لقطة لعب: ميكروباص أخضر كامل ما اتقراش ميكروباص)
+  const fleetColor = opts.color ?? DEFAULT_PAINT[type];
+  const rgb = [(fleetColor >> 16) & 255, (fleetColor >> 8) & 255, fleetColor & 255];
+  const saturated = Math.max(...rgb) - Math.min(...rgb) > 40;
+  const paint = type === "microbus" ? DEFAULT_PAINT.microbus : fleetColor;
+  const accent = opts.accent ?? (type === "microbus" && saturated
+    ? fleetColor : DEFAULT_ACCENT[type]);
   const vehicle = new THREE.Group();
   const registry = {};
   const rows = PART_BUILDERS[type]();
