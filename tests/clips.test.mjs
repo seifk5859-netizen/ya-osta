@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -627,7 +627,7 @@ for (const name of ['sitIdle','driving']){
       && FIXING_JAW_AFFINE_B === 0.0085, 'jaw affine constants'); // r307 pivot
     // r304: سحب نافذة ذروة t~2.25 استعاد هامش الأسوأ 0.4->3.1مم
     assert.ok(FIXING_JAW_PEAK_PULL === 0.006, 'jaw peak pull constant');
-    assert.ok(jawHiB <= 0.7073 && jawMedB >= 0.698 && jawMedB <= 0.704, // r310 هامش مستعاد
+    assert.ok(jawHiB <= 0.7068 && jawMedB >= 0.698 && jawMedB <= 0.704, // r310 هامش مستعاد
       `fixing jaw build=${build} med ${jawMedB} hi ${jawHiB}`);
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,
@@ -704,7 +704,7 @@ for (const name of ['sitIdle','driving']){
   assert.ok(Math.abs(mouthMed-FIXING_MOUTH_TARGET_X)<=0.018
     && Math.abs(mouthYMed-FIXING_MOUTH_TARGET_Y)<=0.012
     && mouthSorted[mouthSorted.length-1]-mouthSorted[0]>0.11
-    && mouthYSorted[mouthYSorted.length-1]-mouthYSorted[0]>0.08
+    && mouthYSorted[mouthYSorted.length-1]-mouthYSorted[0]>0.065 // r312 مدى y قلّ بخفض الرفع (0.070 مقاس) فلا انهيار
     && jawCoreHi<=0.710,
     `mouth core med ${mouthMed},${mouthYMed} x ${mouthSorted[0]}..${mouthSorted[mouthSorted.length-1]} y ${mouthYSorted[0]}..${mouthYSorted[mouthYSorted.length-1]}`);
   worst.fixingMouthCoreX=[+mouthSorted[0].toFixed(3),+mouthMed.toFixed(3),
@@ -748,7 +748,13 @@ for (const name of ['sitIdle','driving']){
       mouthCoreY[i]-FIXING_MOUTH_TARGET_Y)<=0.02);
     const condFrac=condZ.length/zs.length;
     const condMed=condZ.length?med(condZ):0;
-    assert.ok(condFrac>=0.08 && condMed>=0.7015 && condMed<=0.7075,
+    // r312: خفض رفع نافذة y رفع تغطية المحاذاة كثيفًا
+    // 12.3->32.8% فالحارس أشد تغطية، وذروة كل بنية أشد
+    // أعلاه بهامش حارس أوسع من 0.1مم بتاع r310
+    assert.ok(FIXING_LIFT_DIP===0.7 && FIXING_LIFT_DIP_PULL===0.009
+      && FIXING_LIFT_DIP_T0===2.8 && FIXING_LIFT_DIP_T1===3.9,
+      'jaw lift dip constants');
+    assert.ok(condFrac>=0.20 && condMed>=0.7005 && condMed<=0.7075,
       `jaw conditional frac ${condFrac} med ${condMed}`);
     worst.fixingJawConditional=[+condFrac.toFixed(3),
       +condMed.toFixed(4)]; }

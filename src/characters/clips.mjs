@@ -275,6 +275,25 @@ export const FIXING_MOUTH_TARGET_X = 0.022;
 export const FIXING_MOUTH_TARGET_Y = 0.287;
 export const FIXING_LIFT_FOREARM_X = -0.07;
 export const FIXING_LIFT_HAND_X = -0.09;
+/* r312/shahd-0142 (نقد توحة seq1525: البطل ما اتحسنش في
+   r310 وy بلا تغذية): الرفع الثابت r277 يرفع y فوق الهدف
+   في نافذة صعود الشوط — كثيف 1260 وسيط y عند 3.2-3.8ث
+   كان 0.320م قصاد هدف 0.287 وتغطية محاذاة r<=20مم صفر
+   هناك، فتغطية النواة كلها 12.3% بس. الحل خفض الرفع
+   70% في نافذة 2.8-3.9ث (smoothstep دخول/خروج 0.3ث)
+   مع سحب هدف عمق معوّض 9مم في نفس النافذة، لأن خفض
+   الرفع وحده يدفع الفك للأمام (اقتران مقاس: رفع نصف
+   بلا سحب اخترق الوجه 0.7119). النتيجة كثيف 1260:
+   تغطية البطل 12.3->32.8%، وسيط y ‏0.302->0.288،
+   ذروات كل البنى <=0.7062 (كانت <=0.7072) بهامش حارس
+   أوسع، jump50 ‏0.25->0.15. ثمن معلن: وسيط عمق البطل
+   0.7025->0.7015 والمشروط 0.7038->0.7018 (عينات
+   محاذاة جديدة أبعد في z تدخل الحساب). فجوة موجبة،
+   بلا تعشيق ولا تلامس. */
+export const FIXING_LIFT_DIP = 0.7;
+export const FIXING_LIFT_DIP_PULL = 0.009;
+export const FIXING_LIFT_DIP_T0 = 2.8;
+export const FIXING_LIFT_DIP_T1 = 3.9;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -370,6 +389,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
       - FIXING_JAW_BUILD_COMP_LO * Math.max(0, 1 - buildC)
       + FIXING_JAW_EARLY_BOOST * (1 - ss((tt - 3.2) / 0.25)) // r299
       - FIXING_JAW_LATE_PULL * ss((tt - 3.3) / 0.2) // r299
+      - FIXING_LIFT_DIP_PULL * ss((tt - FIXING_LIFT_DIP_T0) / 0.3)
+        * (1 - ss((tt - FIXING_LIFT_DIP_T1) / 0.3)) // r312 سحب معوّض
       - FIXING_JAW_PEAK_PULL * ss((tt - 1.95) / 0.25) // r304 نافذة الذروة
         * (1 - ss((tt - 2.5) / 0.3));
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
@@ -379,7 +400,9 @@ export function poseClip(person, name, t = 0, opts = {}) {
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
       mouthCorr = Math.max(-0.15, Math.min(0.0, // r277 محاذاة أقوى
         (FIXING_MOUTH_TARGET_X - mx) * 1.25)) * env;
-      mouthLift = env; // r277 رفع ثابت بمغلّف الشغل نفسه
+      mouthLift = env * (1 - FIXING_LIFT_DIP // r312 خفض نافذة y
+        * ss((tt - FIXING_LIFT_DIP_T0) / 0.3)
+        * (1 - ss((tt - FIXING_LIFT_DIP_T1) / 0.3)));
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
         0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorr),
