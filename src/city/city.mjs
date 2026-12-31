@@ -631,7 +631,18 @@ const PARKING_SEGMENTS = [
   { axis: 'v', road: 60, from: 73.5 },
   { axis: 'v', road: 60, from: 133.5 },
   { axis: 'v', road: 120, from: -106.5 },
-  { axis: 'v', road: 120, from: 133.5 }];
+  { axis: 'v', road: 120, from: 133.5 },
+  // cg: الشوارع العرضية الجانبية z=-120/-60/0 كاملة
+  // (3x5=15 مقطعًا، +180 بايًا/+480 مثلثًا) بنفس النمط:
+  // خلوص 13.5م من كل محور رأسي متقاطع فبعيد عن الزبرا/
+  // خط الوقوف، وصافي سير 9.6م. z=60 عرضي رئيسي ممنوع
+  // الوقوف فبلا بايات، وz=120 باقٍ لحزمة لاحقة. التمويل:
+  // وجوه نهايات وحدات المطبات الداخلية المدفونة -416
+  // (تحت) + هامش cf ‏72 = 488 >= 480، فchunkTris
+  // 120928-416+480=120992 بهامش 8 تحت سقف 121000.
+  ...[-120, -60, 0].flatMap(road =>
+    [-106.5, -46.5, 13.5, 73.5, 133.5].map(from =>
+      ({ axis: 'h', road, from })))];
 export function planParkingBays() {
   const bays = [];
   for (const seg of PARKING_SEGMENTS)
@@ -639,7 +650,9 @@ export function planParkingBays() {
       for (let i = 0; i < (seg.trim?.[side] ?? 6); i++) {
         const along = seg.from + 5.5 * (i + .5), off = side * 5.9;
         bays.push({ axis: seg.axis, road: seg.road, side, along, off,
-          len: 5.5, width: 2.2, x: seg.road + off, z: along });
+          len: 5.5, width: 2.2,
+          x: seg.axis === 'v' ? seg.road + off : along,
+          z: seg.axis === 'v' ? along : seg.road + off });
       }
   return bays;
 }
@@ -2052,7 +2065,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
   let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let roadStuds = 0; // عواكس طريق (bh)
-  let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
+  let speedBumps = 0, speedBumpModules = 0, speedBumpBuriedEnds = 0; // مطبات (bi) + وجوه نهايات مدفونة محذوفة (cg)
   let bumpSigns = 0, bumpSignBoxes = 0, bumpSignQuadBoxes = 0; // لافتات مطب (bj/ce)
   let manholes = 0, drainGrates = 0, drainageBoxes = 0; // بالوعات/تصريف (bk)
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
@@ -5610,14 +5623,59 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const md of bp.modules) {
       const cx = bp.axis === 'v' ? bp.road + md.off : bp.along;
       const cz = bp.axis === 'v' ? bp.along : bp.road + md.off;
-      const wAcross = bp.axis === 'v' ? md.width : bp.depth;
-      const dAlong = bp.axis === 'v' ? bp.depth : md.width;
-      pushTrim(M(cx, .035, cz, wAcross, .07, dAlong),
-        new THREE.Color(md.color));
-      pushTrim(M(cx, .105, cz,
-        bp.axis === 'v' ? md.width : .45, .07,
-        bp.axis === 'v' ? .45 : md.width),
-        new THREE.Color(md.color));
+      // cg تمويل مثبت: وحدات المطب متلاصقة بلا فجوة على
+      // امتدادها (off/width من planSpeedBumps: امتدادات
+      // [-6.4,-1.4]/[1.4,6.4] رأسي و[-6.4,6.4] عرضي مقسومة
+      // وحدات متساوية)، فوجه نهاية الوحدة الذي يشاركه جار
+      // في نفس المطب محبوس كليًا بين حجمين متطابقَي المقطع
+      // (قاعدة .07 + قمة .07 بنفس العرض) فلا يصل لأي كاميرا.
+      // 52 تجاورًا (رأسي 4x2x2 + عرضي 6x6) x وجهان/تجاور/
+      // طبقة x طبقتان = 208 وجوه = 416 مثلثًا. الصندوقان
+      // يصيران quads بنفس الأركان/اللون في openingQuads
+      // القائم بلا الوجوه المدفونة وبلا قاع (كما كان trim
+      // بلا قاع): داخلي 6 مثلثات/صندوق وطرفي 8 بدل 10.
+      // الثمن المعلن: خامة الفتحات وحجب Low عند حد خليتها
+      // (185م بدل trim ‏190م) — مطب 14سم عند 185م في ضباب
+      // Low غير مقروء أصلًا، وبصفر draw calls جديدة.
+      const lo = md.off - md.width / 2, hi = md.off + md.width / 2;
+      const buriedLo = bp.modules.some(o => o !== md &&
+        Math.abs(o.off + o.width / 2 - lo) < 1e-9);
+      const buriedHi = bp.modules.some(o => o !== md &&
+        Math.abs(o.off - o.width / 2 - hi) < 1e-9);
+      const cc = new THREE.Color(md.color);
+      const col = [cc.r, cc.g, cc.b];
+      const box = (y, across, alongD) => {
+        const sx = bp.axis === 'v' ? across : alongD;
+        const sz = bp.axis === 'v' ? alongD : across;
+        const x0 = cx - sx / 2, x1 = cx + sx / 2;
+        const z0 = cz - sz / 2, z1 = cz + sz / 2;
+        const y0 = y - .035, y1 = y + .035;
+        openingQuads.push( // سطح علوي
+          [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col, [0, 1, 0]]);
+        if (bp.axis === 'v') { // جانبا السير ±z دائمًا، والنهايتان ±x
+          openingQuads.push(
+            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, [0, 0, 1]],
+            [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, [0, 0, -1]]);
+          if (!buriedHi) openingQuads.push(
+            [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, [1, 0, 0]]);
+          else speedBumpBuriedEnds++;
+          if (!buriedLo) openingQuads.push(
+            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, [-1, 0, 0]]);
+          else speedBumpBuriedEnds++;
+        } else { // جانبا السير ±x دائمًا، والنهايتان ±z
+          openingQuads.push(
+            [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, [1, 0, 0]],
+            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, [-1, 0, 0]]);
+          if (!buriedHi) openingQuads.push(
+            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, [0, 0, 1]]);
+          else speedBumpBuriedEnds++;
+          if (!buriedLo) openingQuads.push(
+            [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, [0, 0, -1]]);
+          else speedBumpBuriedEnds++;
+        }
+      };
+      box(.035, md.width, bp.depth); // قاعدة عمق 1م
+      box(.105, md.width, .45);      // قمة عمق 45سم
       speedBumpModules++;
     }
     speedBumps++;
@@ -5731,17 +5789,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const seg of PARKING_SEGMENTS)
     for (const side of [-1, 1]) {
       const n = seg.trim?.[side] ?? 6; // cf: قصّ جهة البنزينة
-      const xo = seg.road + side * 4.8, xc = seg.road + side * 7;
-      const xa = Math.min(xo, xc), xb = Math.max(xo, xc);
+      // cg: نفس الرسم للمحورين — P(along, off) نقطة على
+      // المقطع؛ الخط الخارجي عند |off|=4.8 وشرطات التقسيم
+      // من 4.8 للبردورة 7.0 كل 5.5م (16 quad/مقطع كامل).
+      const P = (along, off) => seg.axis === 'v'
+        ? [seg.road + off, .021, along] : [along, .021, seg.road + off];
+      const oOut = side * 4.8, oCurb = side * 7;
       openingQuads.push(
-        [[xo - .075, .021, seg.from], [xo + .075, .021, seg.from],
-         [xo + .075, .021, seg.from + n * 5.5], [xo - .075, .021, seg.from + n * 5.5], paint, [0, 1, 0]]);
+        [P(seg.from, oOut - .075), P(seg.from, oOut + .075),
+         P(seg.from + n * 5.5, oOut + .075),
+         P(seg.from + n * 5.5, oOut - .075), paint, [0, 1, 0]]);
       parkingBayQuads++;
       for (let i = 0; i <= n; i++) {
-        const z = seg.from + i * 5.5;
+        const a = seg.from + i * 5.5;
         openingQuads.push(
-          [[xa, .021, z - .075], [xb, .021, z - .075],
-           [xb, .021, z + .075], [xa, .021, z + .075], paint, [0, 1, 0]]);
+          [P(a - .075, oOut), P(a - .075, oCurb),
+           P(a + .075, oCurb), P(a + .075, oOut), paint, [0, 1, 0]]);
         parkingBayQuads++;
       }
     }
@@ -6665,7 +6728,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     busStops, busStopBoxes, busStopSideQuadBoxes,
     busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
-    speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
+    speedBumps, speedBumpModules, speedBumpBuriedEnds,
+    speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
     bumpSigns, bumpSignBoxes, bumpSignQuadBoxes,
     bumpSignTris: bumpSignBoxes * 10 - bumpSignQuadBoxes * 2, // ce: -120 ظهر مدفون
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
