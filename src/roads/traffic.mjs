@@ -656,7 +656,7 @@ function yieldGap(graph, vehicles, v) {
           ? stopDist <= 0.3 : stopDist <= vehicleLength(v) / 2 + 0.6;
         if (!committed) {
           const stopAt = Math.min(stopDist, dMe - 1.2);
-          gap = Math.min(gap, Math.max(stopAt - vehicleLength(v) / 2 - 1.8, 0.05)); // حزمة u: خط وقوف أبكر 1.2م من 0.6 — المنتظر بأنفه داخل حارة العبور كان يقفل دورة أولوية seed6 ويكسر بوابة 16 بعد الفجوات الزوجية
+          gap = Math.min(gap, Math.max(stopAt - vehicleLength(v) / 2 - 3.0, 0.05)); // حزمة x: +1.2م فوق حزمة u (1.8->3.0) — منتظر الشمال كان يقف مركزه 3.426-4.093م من حارة العبور (seed1/16/29)؛ حزمة u: خط وقوف أبكر 1.2م من 0.6 — المنتظر بأنفه داخل حارة العبور كان يقفل دورة أولوية seed6 ويكسر بوابة 16 بعد الفجوات الزوجية
         }
         continue;
       }
@@ -684,7 +684,7 @@ function yieldGap(graph, vehicles, v) {
           || (Math.abs(tEntryOther - tEntryMe) <= 0.1 && o.edge.id < v.edge.id)));
       if (!otherFirst) continue;
       if (dMe < 2.5 && v.speed > 2.5 && dOther > 0.5) continue; // ملتزم: كمّل
-      gap = Math.min(gap, Math.max(dMe - vehicleLength(v) / 2 - 3.0, 0.05)); // حزمة u: نفس هامش خط الوقوف في فرع التوقيت (كان 1.8)
+      gap = Math.min(gap, Math.max(dMe - vehicleLength(v) / 2 - 4.2, 0.05)); // حزمة x: +1.2م فوق حزمة u (3.0->4.2)؛ حزمة u: نفس هامش خط الوقوف في فرع التوقيت (كان 1.8)
     }
   }
   return gap;
