@@ -1285,6 +1285,36 @@ check('r263 نور فرملة: hold صريح بلا حد 30ث وcreep يفرق �
   assert.equal(brakeLightStep(null, 0, 9, 0.1, 'car', { hold: 'hold' }).on, false, 'hold قديم بسرعة عالية');
   assert.equal(brakeLightStep(null, -0.2, 9, 0.1, 'car', { hold: 'creep' }).on, false, 'creep قديم بسرعة عالية');
 });
+check('r266 زحف أسرع 0.55-1.5: إعادة إضاءة بترييح وحدود ونهاية حافة', () => {
+  // حدود فك اللاتش والزحف (توحة seq1295)
+  assert.equal(brakeHoldState(0.549, 0.1, 4.0, 2.0, 'hold'), 'hold');
+  assert.equal(brakeHoldState(0.55, 0.1, 4.0, 2.0, 'hold'), 'creep');
+  assert.equal(brakeHoldState(1.499, 0, 5.0, 2.0), 'creep');
+  assert.equal(brakeHoldState(1.5, 0, 5.0, 2.0), 'free');
+  // انطلاق داخل الزحف يطفي، وترييح -0.1 عند 1.0م/ث يعيد الإضاءة
+  // (كان يبقى مطفيًا بعتبة -0.15)، و-0.04 لا يولع فلا ولعة تسارع
+  let s = brakeLightStep({ level: 1, on: true, onFor: 5 }, 0.6, 1.0, 0.1, 'car', { hold: 'creep' });
+  assert.equal(s.on, false, 'انطلاق زحف');
+  s = brakeLightStep(s, -0.1, 1.0, 0.1, 'car', { hold: 'creep' });
+  assert.equal(s.on, true, 'إعادة إضاءة بترييح -0.1');
+  assert.equal(brakeLightStep({ level: 0, on: false, onFor: 0 }, -0.04, 1.0, 0.1, 'car', { hold: 'creep' }).on, false);
+  assert.equal(brakeLightStep({ level: 0, on: false, onFor: 0 }, -0.04, 1.0, 0.1, 'motorcycle', { hold: 'creep' }).on, true, 'موتو -0.04');
+  assert.equal(brakeLightStep({ level: 0, on: false, onFor: 0 }, -0.02, 1.0, 0.1, 'motorcycle', { hold: 'creep' }).on, false);
+  // رجوع من cull: park تصفّر on، والترييح في creep يعيد الإضاءة
+  const parked = parkBrakeLight({ level: 1, on: true, onFor: 9, stoppedFor: 3 });
+  assert.equal(brakeLightStep(parked, -0.1, 0.9, 0.1, 'car', { hold: 'creep' }).on, true, 'رجوع cull بترييح');
+  // نهاية حافة بلا مخرج: زحف قرب النهاية creep لا free، وبعيد free
+  const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0
+    && graph.nodes[e.from].z === -180);
+  const dead = { ...graph, outgoing: new Map(graph.outgoing) };
+  dead.outgoing.set(edge.to, []);
+  const near = makeVehicle(edge, { s: 56, speed: 0.8, cruise: 9 });
+  stepTraffic(dead, [near], 1 / 60, () => 0);
+  assert.equal(near.brakeHold, 'creep', 'اقتراب نهاية حافة');
+  const far = makeVehicle(edge, { s: 40, speed: 0.8, cruise: 9 });
+  stepTraffic(dead, [far], 1 / 60, () => 0);
+  assert.equal(far.brakeHold, 'free', 'بعيد عن النهاية');
+});
 check('r263 طرف لطرف: واقف خلف عائق 45ث hold مولع بعد 30ث', () => {
   const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0
     && graph.nodes[e.from].z === -180);
