@@ -33,7 +33,7 @@ export const CAST = Object.freeze({
     longSleeve: true } },
   umm_karim: { name: 'أم كريم', opts: { height: 1.62, build: 1.12,
     skin: 0xc68863, shirt: 0x4a235a, pants: 0x2e2a33, shoe: 0x1f1b1e,
-    hijab: 0xd81b60, robe: 0x4a235a, longSleeve: true } },
+    hijab: 0xb03060, robe: 0x4a235a, longSleeve: true } },
   ostaz_samy: { name: 'الأستاذ سامي', opts: { height: 1.72, build: 0.95,
     skin: 0xb97a56, shirt: 0xd7e6f2, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },

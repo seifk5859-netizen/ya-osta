@@ -146,5 +146,26 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   assert.ok(w.handL.t[2] > 0.14 && w.handR.t[2] > 0.14, 'ساعدان قدام الصدر لا داخله');
 }
 
+
+/* إصلاحات seq375: حجاب بحافة منحنية، كاحل تحت الذيل، حذاء بمقدمة، كوع وقفة */
+{
+  const hj = buildPersonGeometry({ hijab: 0x243b53 });
+  let hemFront = 9, hemSide = -9, ankle = 0, toe = 0;
+  for (let i = 0; i < hj.positions.length; i += 3) {
+    const [x, y, z] = [hj.positions[i], hj.positions[i + 1], hj.positions[i + 2]];
+    if (y > 1.24 && y < 1.34 && z > 0.10 && Math.abs(x) < 0.03) hemFront = Math.min(hemFront, y);
+    if (y > 1.24 && y < 1.36 && Math.abs(x) > 0.17) hemSide = Math.max(hemSide, y);
+    if (y > 0.05 && y < 0.09 && Math.abs(Math.abs(x) - 0.086) < 0.03) ankle++;
+    toe = Math.max(toe, z);
+  }
+  assert.ok(hemFront < 1.29 && hemSide > hemFront + 0.03,
+    `حافة حجاب منحنية أمام ${hemFront} جانب ${hemSide}`);
+  assert.ok(ankle > 10, 'كاحل مدبب تحت الذيل لا كرة');
+  assert.ok(toe > 0.19, 'مقدمة حذاء ممتدة لا كرة');
+  const idl = poseIdle(rig(), 0);
+  assert.ok(idl.forearmL.rotation.x < -0.3 && idl.forearmR.rotation.x < -0.3,
+    'كوع الوقفة مثني باين');
+}
+
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);
