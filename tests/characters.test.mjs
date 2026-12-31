@@ -114,7 +114,7 @@ const rig = () => ({ userData: { bones: makeBoneRig(), baseHipsY: 0.94 } });
 
 for (const seatHeight of [0.32, 0.45, 0.58]) {
   const w = fk(poseSit(rig(), 1, { seatHeight }));
-  assert.ok(Math.abs(w.hips.t[1] - (seatHeight + 0.11)) < 0.01, 'حوض فوق الكرسي');
+  assert.ok(Math.abs(w.hips.t[1] - (seatHeight + 0.12)) < 0.01, 'حوض فوق الكرسي بلا غوص: أسفله 140مم تحت المفصل');
   for (const side of ['L', 'R']) {
     assert.ok(w[`foot${side}`].t[1] > 0.05 && w[`foot${side}`].t[1] < 0.11,
       `كاحل ${side} على الأرض عند كرسي ${seatHeight}: ${w[`foot${side}`].t[1]}`);
@@ -560,4 +560,27 @@ console.log('atlas deferral PASS');
   }
   assert.ok(drapeZ > robeZ + 0.003, `ثنية الحجاب خارج العباية أماميًا ${drapeZ} vs ${robeZ}`);
   console.log('seq546 critique fixes PASS');
+}
+
+/* مراجعة 12 (2026-12-31): ياقة مفتوحة، ثنية فوق الكم، خصر جلابية،
+   حافة بنطلون، عمق قبضة موبايل — بلا مثلثات جديدة */
+{
+  assert.equal(g.triangles, 5804, 'لا مثلثات جديدة في جولة المراجعة');
+  const spanAt = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
+    for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
+      if (y > y0 && y < y1 && Math.abs(geo.positions[v * 3]) < 0.19) { mn = Math.min(mn, geo.positions[v * 3]);
+        mx = Math.max(mx, geo.positions[v * 3]); } } return mx - mn; };
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0x8a3542, robe: 0x1f6464,
+    shirt: 0x1f6464, longSleeve: true });
+  assert.ok(spanAt(mother, 1.24, 1.28) > 0.36,
+    `ثنية الحجاب خارج الكم جانبيًا ${spanAt(mother, 1.24, 1.28)}`);
+  const waist = spanAt(mother, 1.07, 1.11), hip = spanAt(mother, 0.97, 1.00);
+  assert.ok(hip - waist > 0.004, `خصر الجلابية أضيق من الحوض ${waist} vs ${hip}`);
+  const phoneAt = build => { const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, build, phone: { position: { set(x, y, z) { this.z = z; } },
+      rotation: { set() {} } } } };
+    posePhone(person, 0); return person.userData.phone.position.z; };
+  assert.ok(phoneAt(1.35) < phoneAt(1) - 0.015 && phoneAt(0.7) > phoneAt(1) + 0.012,
+    'الموبايل يتحرك مع عمق قبضة البنية');
+  console.log('review12 fixes PASS');
 }

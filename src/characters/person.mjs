@@ -553,12 +553,12 @@ export function buildPersonGeometry(opts = {}) {
           ring(0, 1.5378, 0.0797, 0.0042, 0.0038, lip), ring(0.013, 1.5388, 0.0787, 0.0038, 0.0038, lip),
           ring(0.027, 1.5365, 0.0737, 0.0018, 0.0030, lip)],
       seg(8), (r, a) => shade(lipU,
-        1 - 0.48 * Math.max(0, -Math.cos(a)) ** 2 * Math.max(0, Math.sin(a))),
+        1 - 0.55 * Math.max(0, -Math.cos(a)) ** 2),
       faceWeight, true, true, false);
     tube([ring(-0.022, 1.5298, 0.0742, 0.0030, 0.0028, lip), ring(0, 1.5288, 0.0782, 0.0046, 0.0038, lip),
           ring(0.022, 1.5298, 0.0742, 0.0030, 0.0028, lip)],
       seg(8), (r, a) => shade(lipL,
-        1 - 0.36 * Math.max(0, Math.cos(a)) ** 2 * Math.max(0, Math.sin(a))),
+        1 - 0.45 * Math.max(0, Math.cos(a)) ** 2),
       faceWeight, true, true, false);
   }
 
@@ -578,11 +578,14 @@ export function buildPersonGeometry(opts = {}) {
     ];
     /* 36 قطاعًا بدل 28: حافة الثنية كانت مسننة شراشيب لأن 5 طيات
        على 28 قطاعًا تعني 5.6 عيّنة للطية وشرائط ظل تنتهي فجأة */
-    tube(drape.map(([y, rx, rz, z, k, sh]) => ring(0, y, z, rx, rz, {
+    tube(drape.map(([y, rx, rz, z, k, sh]) => ring(0, y,
+      z, rx * (y >= 1.39 ? 1 + 0.12 * Math.max(0, clampBuild(opts.build) - 1) : 1), rz, { // كتف الممتلئة كان يسبق الثنية ويخترقها
       // أمام الثنية ينزل تحت الفم/الذقن لا يغطيهما (إثبات بصري)
       dy: a => hemDy(k)(a) - (y > 1.44 ? (y - 1.44) * 0.35 * Math.max(0, Math.sin(a)) ** 3 : 0), sh,
       // قيعان مقصوصة عند -0.15: تلاصق الصدر ولا تغوص فيه فتظهر العباية رقعًا
-      mod: a => 1 + 0.050 * Math.max(0, Math.min(1, (1.50 - y) / 0.14)) *
+      mod: a => 1 + 0.10 * Math.abs(Math.cos(a)) ** 8 *
+          Math.max(0, Math.min(1, (1.34 - y) / 0.08)) // حافة جانبية قرب الذيل فوق الكم لا عباءة مستطيلة
+        + 0.050 * Math.max(0, Math.min(1, (1.50 - y) / 0.14)) *
         Math.max(-0.15, Math.cos(5 * (a - Math.PI / 2) + 2.2 * (1.42 - y))) *
         (0.30 + 0.25 * Math.cos(a) ** 2 + 0.70 * Math.max(0, Math.sin(a)) ** 2),
     })), lowDetail ? 20 : 40, // 8 عينات/طية ورأس أمامي: 25 كانت أسنانًا متعرجة
@@ -703,7 +706,7 @@ export function buildPersonGeometry(opts = {}) {
       [0.38, 0.088, 0.057, 0.062, -0.010], [0.31, 0.087, 0.056, 0.059, -0.008],
       [0.23, 0.086, 0.052, 0.054, -0.004], [0.178, 0.086, 0.050, 0.053, -0.006],
       [0.165, 0.086, 0.050, 0.053, -0.008], [0.130, 0.086, 0.052, 0.054, -0.010],
-      [0.122, 0.086, 0.040, 0.044, -0.012], [0.085, 0.086, 0.037, 0.041, -0.012],
+      [0.108, 0.086, 0.047, 0.050, -0.012], [0.085, 0.086, 0.037, 0.041, -0.012], // حافة تغطي ياقة الحذاء لا كاحل عارٍ 35مم
       [0.060, 0.086, 0.035, 0.039, -0.012],
     ];
     // حلقات حافة الشورت لمن يلبسه فقط، لا تكلفة مثلثات على الكل
@@ -767,7 +770,7 @@ export function buildPersonGeometry(opts = {}) {
     const robeRings = [ // خصر حقيقي (نقد seq546 أسطوانة): صدر 35.4، خصر 30.6، حوض 36.8، ذيل 46.4سم
       [1.490, 0.085, 0.066], [1.478, 0.126, 0.085], [1.455, 0.154, 0.104],
       [1.425, 0.170, 0.116], [1.40, 0.177, 0.123],
-      [1.30, 0.169, 0.117], [1.18, 0.159, 0.110], [1.07, 0.153, 0.104],
+      [1.30, 0.169, 0.117], [1.20, 0.161, 0.111], [1.09, 0.150, 0.104], // خصر أضيق وأعلى: كان فرقه 5مم فيقرأ رف ورك
       [0.985, 0.176, 0.120], [0.90, 0.190, 0.132], [0.70, 0.200, 0.136], // ورك أوسع من الفخذ المخفي حتى عند قاع الطية
       [0.48, 0.209, 0.141], [0.32, 0.218, 0.146], [0.20, 0.226, 0.151],
       [0.135, 0.232, 0.154],
@@ -1387,7 +1390,7 @@ export function poseSit(person, t = 0, opts = {}) {
   const lean = Number.isFinite(opts?.lean)
     ? Math.max(0, Math.min(0.65, opts.lean)) : 0;
   const seat = seatWorld / sy; // ارتفاع الكرسي عالمي، والعظام محلية
-  const hipY = seat + 0.11; // مفصل الحوض فوق سطح الكرسي بسمك الأرداف
+  const hipY = seat + 0.12; // أسفل الحوض 140مم تحت المفصل: 0.11 كانت تغوص 30مم في المقعد
   const kneeY = 0.08 + 0.39 * Math.cos(0.10);
   const thighA = Math.acos(Math.max(-1, Math.min(1, (hipY - 0.04 - kneeY) / 0.43))); // مفصل الفخذ تحت الحوض بـ0.04
   const breath = Math.sin(t * 1.4);
@@ -1490,8 +1493,10 @@ export function posePhone(person, t = 0, opts = {}) {
   const phone = person.userData.phone;
   if (phone) {
     phone.visible = true;
+    const bd = clampBuild(person.userData?.build) - 1; // عمق القبضة ينزاح مع البنية فالموبايل يتحرك مع اليدين
     if (phone.position?.set) phone.position.set(PHONE.center[0],
-      PHONE.center[1] + (b.hips.position.y - 0.94) - 0.010 * glance, PHONE.center[2]);
+      PHONE.center[1] + (b.hips.position.y - 0.94) - 0.010 * glance + 0.007 * bd,
+      PHONE.center[2] - 0.053 * bd);
     if (phone.rotation?.set) phone.rotation.set(PHONE.tilt - 0.12 * glance, 0, 0);
   }
   return b;
