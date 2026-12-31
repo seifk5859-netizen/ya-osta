@@ -464,7 +464,8 @@ for (const { vehicle, scale, color, taxi, type } of
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
   const bodySpec = trafficBodySpec(type);
   traffic.push({ mesh, vehicle, heading: pos.headingY, scale: bodyScale, type, hitCd: 0,
-    halfLen: bodySpec.halfLen * bodyScale, halfWidth: bodySpec.halfWidth * bodyScale }); // تصادم بمقاس الجسم الحقيقي لا سيدان ثابت
+    halfLen: bodySpec.halfLen * bodyScale, halfWidth: bodySpec.halfWidth * bodyScale,
+    height: bodySpec.height * bodyScale }); // تصادم بمقاس الجسم الحقيقي لا سيدان ثابت
 }
 
 setTimeout(() => loadVehicleAtlas(THREE), 1200); // أطلس عربيات AI webp بعد الإقلاع: لا يحبس أول فريم (رفاعي seq501)
@@ -2330,7 +2331,7 @@ function step(dt) {
       }
       if (okSeg && t0 < camBack) camBack = Math.max(0.35, t0);
     }
-    if (camY < 1.9) { // كاميرا واطية لا تدخل جسم عربية خلفية
+    if (camY < 3.2) { // كاميرا لا تدخل جسم عربية خلفية، وميكروباص/نقل طوال لحد 3م (لقطة لعب: الكاميرا جوه سقف اللي ورا)
       const clipCar = (cx, cz, heading, hl, hw) => {
         const fx = -Math.sin(heading), fz = -Math.cos(heading);
         const dx = actorX - cx, dz = actorZ - cz;
@@ -2344,8 +2345,9 @@ function step(dt) {
             t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return; } }
         if (t0 > 0.01 && t0 < camBack) camBack = Math.max(0.35, t0);
       };
-      if (foot) clipCar(player.pos.x, player.pos.z, player.heading, 2.35, .95);
+      if (foot && camY < 1.9) clipCar(player.pos.x, player.pos.z, player.heading, 2.35, .95);
       for (const t of traffic) {
+        if ((t.height ?? 1.45) <= camY - .35) continue; // سيدان واطي تحت الكاميرا لا يقصها
         if (Math.abs(t.mesh.position.x - actorX) > back + 4 || Math.abs(t.mesh.position.z - actorZ) > back + 4) continue;
         clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth); }
     }
@@ -2366,10 +2368,11 @@ function step(dt) {
       return true; };
     const lerpBlocked = camBack >= back - .01
       && (!segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, camY)
-        || (camY < 1.9 && ((foot && segCutsCar(player.pos.x, player.pos.z, player.heading, 2.35, .95))
-          || traffic.some(t => Math.abs(t.mesh.position.x - actorX) < back + 4
+        || ((camY < 1.9 && foot && segCutsCar(player.pos.x, player.pos.z, player.heading, 2.35, .95))
+          || traffic.some(t => (t.height ?? 1.45) > camY - .35
+            && Math.abs(t.mesh.position.x - actorX) < back + 4
             && Math.abs(t.mesh.position.z - actorZ) < back + 4
-            && segCutsCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth)))));
+            && segCutsCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth))));
     if (camBack < back - .01 || lerpBlocked) camPos.copy(desiredCam); // أي قص/عبور: اتباع فوري لا ليرب عبر الحيطة
     else camPos.lerp(desiredCam, Math.min(1, dt * (camMode === 2 ? 7 : 3.2)));
   }
