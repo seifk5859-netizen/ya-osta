@@ -115,9 +115,25 @@ export const SEGMENTS = Object.freeze([
   [1,1,1,1,1,1,1],[1,1,1,1,0,1,1],
 ].map(r => Object.freeze(r)));
 export const COUNTDOWN = Object.freeze({
-  panelX: 0.55, panelW: 0.56, panelH: 0.44, // beside the side head, facing driver
-  digitDx: 0.14, segLen: 0.16, segThick: 0.035, segHalfH: 0.16,
+  // packet aw (Touha seq1011): smaller panel beside the HANGING head
+  // over the lane where the driver looks (local x from pole)
+  panelX: -4.8 + 0.47, panelW: 0.44, panelH: 0.34,
+  digitDx: 0.11, segLen: 0.125, segThick: 0.028, segHalfH: 0.12,
 });
+// Pedestrian signal (packet aw): box under the side head on the same
+// pole, red standing / green walking figure from small boxes in the
+// existing boxes bucket (+0 draw calls). Faces back across its own
+// approach, serving pedestrians crossing THAT approach: green only
+// while the cross axis is green with >4 s left (this approach held
+// red), never into amber/all-red; flashing clearance is future work.
+export const PED = Object.freeze({
+  centreY: 2.3, boxW: 0.36, boxH: 0.64, boxD: 0.16, clearSeconds: 4,
+});
+export function pedestrianState(t, axis, offset = 0) {
+  const cross = axis === 'ns' ? 'ew' : 'ns';
+  return signalPhaseAt(t, offset)[cross] === 'green'
+    && countdownSeconds(t, cross, offset) > PED.clearSeconds ? 'green' : 'red';
+}
 
 // Approach table. dir = travel direction of the approach traffic.
 // Pole corner = far-side right corner for right-hand traffic:
@@ -275,7 +291,7 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   // hanging head border+backplate+housing+visors + countdown (29/head, +0 draws) ---
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }),
-    heads.length * 29);
+    heads.length * 42);
   heads.forEach((h, i) => {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
     const put = (slot, lx, ly, lz, sx, sy, sz, hex, tiltX = 0) => {
@@ -286,8 +302,8 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
         new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, 0)));
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
-      boxes.setMatrixAt(i * 29 + slot, dummy.matrix);
-      boxes.setColorAt(i * 29 + slot, color.setHex(hex));
+      boxes.setMatrixAt(i * 42 + slot, dummy.matrix);
+      boxes.setColorAt(i * 42 + slot, color.setHex(hex));
     };
     // r199 white border plate (contrast vs sky/buildings) + yellow
     // backplate + housing, side head then hanging head
@@ -313,13 +329,26 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
     // countdown panel (packet av): housing + 14 seven-seg boxes, colours
     // repainted by update() when the displayed second changes; slots
     // remapped after the r199 shell (14 shell slots/head) to 14..28
-    put(14, COUNTDOWN.panelX, .1, -.02, COUNTDOWN.panelW, COUNTDOWN.panelH, .1, HOUSING);
-    const segPos = [[0,.16,1],[.085,.08,0],[.085,-.08,0],[0,-.16,1],[-.085,-.08,0],[-.085,.08,0],[0,0,1]];
+    put(14, COUNTDOWN.panelX, hangDy + .1, -.02, COUNTDOWN.panelW, COUNTDOWN.panelH, .1, HOUSING);
+    const segPos = [[0,.12,1],[.066,.06,0],[.066,-.06,0],[0,-.12,1],[-.066,-.06,0],[-.066,.06,0],[0,0,1]];
     for (let dgt = 0; dgt < 2; dgt++) segPos.forEach(([sx, sy, horiz], k) =>
       put(15 + dgt * 7 + k, COUNTDOWN.panelX + (dgt ? COUNTDOWN.digitDx : -COUNTDOWN.digitDx) + sx,
-        .1 + sy, .045,
+        hangDy + .1 + sy, .045,
         horiz ? COUNTDOWN.segLen : COUNTDOWN.segThick,
         horiz ? COUNTDOWN.segThick : COUNTDOWN.segHalfH * .875, .02, 0x1a0d08));
+    // pedestrian signal slots 29 housing, 30-34 standing, 35-41 walking
+    const pedDy = PED.centreY - SIGNAL.headCentreY;
+    put(29, 0, pedDy, 0, PED.boxW, PED.boxH, PED.boxD, HOUSING);
+    const fig = (slot, cy, parts) => parts.forEach(([dx, dy, w, h, tilt], k) => {
+      const off = new THREE.Vector3(dx, pedDy + cy + dy, PED.boxD / 2 + .012).applyQuaternion(q);
+      dummy.position.set(h.poleX + off.x, SIGNAL.headCentreY + off.y, h.poleZ + off.z);
+      dummy.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, tilt || 0)));
+      dummy.scale.set(w, h, .02); dummy.updateMatrix();
+      boxes.setMatrixAt(i * 42 + slot + k, dummy.matrix);
+      boxes.setColorAt(i * 42 + slot + k, color.setHex(0x1a0d08));
+    });
+    fig(30, .16, [[0,.105,.055,.055,0],[0,.02,.045,.13,0],[-.035,-.085,.04,.11,.12],[.035,-.085,.04,.11,-.12],[0,-.01,.11,.035,0]]);
+    fig(35, -.16, [[.02,.105,.055,.055,0],[0,.02,.045,.13,-.25],[-.055,-.085,.04,.12,.65],[.06,-.08,.04,.12,-.55],[-.06,0,.035,.11,-.6],[.055,.01,.035,.11,.55],[0,-.03,.05,.05,0]]);
   });
   boxes.instanceMatrix.needsUpdate = true;
   if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
@@ -372,10 +401,15 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
           lenses.setColorAt(i * 6 + 3 + k,
             color.setHex(kind === state ? LIT[kind] : UNLIT[kind]));
         });
+        const ped = pedestrianState(t, h.axis, j.offset);
+        for (let k = 0; k < 5; k++) boxes.setColorAt(i * 42 + 30 + k,
+          color.setHex(ped === 'red' ? LIT.red : 0x2a0d08));
+        for (let k = 0; k < 7; k++) boxes.setColorAt(i * 42 + 35 + k,
+          color.setHex(ped === 'green' ? LIT.green : 0x0a2414));
         const val = cd[h.axis];
         [Math.floor(val / 10), val % 10].forEach((digit, dgt) =>
           SEGMENTS[digit].forEach((on, k) =>
-            boxes.setColorAt(i * 29 + 15 + dgt * 7 + k,
+            boxes.setColorAt(i * 42 + 15 + dgt * 7 + k,
               color.setHex(on ? LIT[state] : 0x1a0d08))));
       });
       dirty = true;
@@ -388,10 +422,10 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   const stats = {
     mode, junctions: plan.junctions.length, heads: heads.length,
     drawCalls: 3,
-    instances: { poles: heads.length * 3, boxes: heads.length * 29, lenses: heads.length * 6 },
-    countdownPanels: heads.length,
+    instances: { poles: heads.length * 3, boxes: heads.length * 42, lenses: heads.length * 6 },
+    countdownPanels: heads.length, pedestrianSignals: heads.length,
     // approx tris: pole cyl 8seg open = 16, box = 12, lens disc 12seg = 12
-    tris: heads.length * (3 * 16 + 29 * 12 + 6 * 12),
+    tris: heads.length * (3 * 16 + 42 * 12 + 6 * 12),
   };
   return { group, plan, update, stats };
 }
