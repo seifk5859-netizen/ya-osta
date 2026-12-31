@@ -703,8 +703,9 @@ export function pedBrakeHoldPosition(speed, ahead) {
  *  30 km/h stepping in at 0.60 m gap it reads 8.3 -> 3.0 m/s in
  *  one 1/30 chunk, then 0 at the floor next chunk, instead of
  *  39 flat-travel frames. Only an actual drive hit feeds this
- *  (host tracks it separately): predictive hits and clearance-only
- *  blocks keep the old hold, near-standstill keeps the anti-creep
+ *  (host tracks it separately; r234 predictive hits clamp to the
+ *  full-margin PED_PREDICT_FLOOR_M instead, clearance-only blocks
+ *  keep the old hold), near-standstill keeps the anti-creep
  *  freeze, and escaping motion (closing <= 0) is never capped.
  *  Inputs are closing magnitudes in the intended direction:
  *  closingSpeed = intended*speed after pedBrakeSpeed, aheadBefore
@@ -715,14 +716,29 @@ export function pedBrakeHoldPosition(speed, ahead) {
  *  chunk's proposed closing displacement. Junk fails safe to a
  *  full stop, like pedBrakeHoldPosition. */
 export const PED_EMERGENCY_FLOOR_M = 0.5; // bumper-to-centre, see above
-export function pedEmergencyStep(closingSpeed, aheadBefore, closingTravel, dt) {
+/** Predictive floor (r234): a walker still OUTSIDE the corridor has
+ *  not spent the stop margin yet, so a late predictive hit keeps
+ *  the full 1 m margin instead of consuming it down to the 0.50 m
+ *  emergency floor toward someone who may never enter (false
+ *  positive at the kerb). Already inside the margin, allowed
+ *  travel is zero and the speed cap reads 0 in one chunk — an
+ *  emergency stop with honest speed, replacing the position
+ *  freeze whose HUD decayed over flat travel (18 flat frames in
+ *  the slow step-in sim). The 0.65 m skin over body radius also
+ *  absorbs a walker closing along the axis during one late chunk
+ *  (1.9 m/s x 0.1 s = 0.19 m) that the 0.15 m skin could not.
+ *  Once they actually enter, the 0.50 m floor governs as before. */
+export const PED_PREDICT_FLOOR_M = PED_STOP_MARGIN; // 1.0 m, see above
+export function pedEmergencyStep(closingSpeed, aheadBefore, closingTravel, dt,
+  floorM = PED_EMERGENCY_FLOOR_M) {
   const v = finite(closingSpeed, NaN), a = finite(aheadBefore, NaN);
   const travel = finite(closingTravel, NaN), h = finite(dt, NaN);
-  if (![v, a, travel, h].every(Number.isFinite) || h <= 0) {
+  const floor = finite(floorM, NaN);
+  if (![v, a, travel, h, floor].every(Number.isFinite) || h <= 0 || floor < 0) {
     return { travel: 0, speed: 0, capped: true };
   }
   if (v <= 0 || travel <= 0) return { travel, speed: v, capped: false };
-  const allowed = Math.min(travel, Math.max(0, a - 2.35 - PED_EMERGENCY_FLOOR_M));
+  const allowed = Math.min(travel, Math.max(0, a - 2.35 - floor));
   if (allowed >= travel) return { travel, speed: v, capped: false };
   return { travel: allowed, speed: Math.min(v, allowed / h), capped: true };
 }
