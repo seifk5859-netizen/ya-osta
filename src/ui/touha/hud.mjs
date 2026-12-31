@@ -31,7 +31,7 @@ export function appBadge(phone, app) {
 export const TOUHA_HUD_CSS = `
 #touha-phone,#touha-phone *,#touha-phone-btn,#touha-phone-btn *,#touha-touch,#touha-touch *,#touha-offer,#touha-offer *,#touha-jobstrip,#touha-jobstrip *,#touha-nav,#touha-stamina,#touha-stamina *{box-sizing:border-box}
 #touha-phone{position:fixed;z-index:10;top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(340px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));max-height:min(calc(100dvh - 74px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),calc(100dvh - 210px - (var(--td-scale,1) - 1)*130px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));overflow:auto; /* تابلت: اللوحة تقف فوق عنقود اللمس المكبر */direction:rtl; /* عرض/ارتفاع يحترمان النوتش يمين وشمال وفوق وتحت، لا 94vw تعدي تحت النوتش في landscape */
- background:#10151ae8;border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
+ background:linear-gradient(180deg,#10151acc,#10151ae6),var(--tp-wallpaper,url('assets/textures/phone-wallpaper.webp')) center/cover no-repeat #10151a; /* r76 seq466 خلفية موبايل AI webp تحت تعتيم يخلي النص مقروء، واللون بديل لو الصورة ما حملتش */border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
  font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-phone[hidden]{display:none}
 #touha-phone.tp-mounted{left:auto;right:calc(10px + env(safe-area-inset-right,0px));top:auto;bottom:min(calc(296px + (var(--td-scale,1) - 1)*152px + env(safe-area-inset-bottom,0px)),calc(100dvh - 290px));width:min(280px,max(72vw,250px));max-height:max(190px,calc(100dvh - 396px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));border:3px solid #263238;box-shadow:0 10px 28px #000a} /* r71 seq432: موبايل على مثبت التابلوه وانت سايق، في اليد على رجليك */
@@ -44,12 +44,12 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-batt.low{color:#ff8a80;font-weight:700}
 #touha-phone .tp-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 #touha-phone button{min-height:48px;min-width:48px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;
- background:#ffffff1a;color:#fff;font-size:calc(14px*var(--tp-text,1));font-weight:700;padding:8px 6px;position:relative}
+ background:#10151ab8;color:#fff;font-size:calc(14px*var(--tp-text,1));font-weight:700;padding:8px 6px;position:relative} /* r76 زر تطبيق داكن فوق خلفية الصورة لا أبيض شفاف يضيع على سما فاتحة */
 #touha-phone button[aria-pressed="true"]{background:#ffb300;color:#1a1200}
 #touha-phone button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px;box-shadow:0 0 0 5px #000}
 #touha-phone .tp-badge{position:absolute;top:4px;inset-inline-end:6px;background:#c62828;color:#fff; /* تباين أبيض 5.62:1 لا 4.23 على #e53935 لنص 12px */
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
-#touha-phone .tp-view{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
+#touha-phone .tp-view{background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
 #toast{z-index:12;pointer-events:none}
 #touha-stamina{position:fixed;z-index:11;pointer-events:none;direction:ltr;bottom:calc(286px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
@@ -409,7 +409,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!force && key === lastKey) return false;
     lastKey = key;
     const unread = unreadTotal(phone);
-    const btnHtml = `${dead ? '🪫 اشحن الموبايل' : pct <= 20 ? `🪫 موبايلي ${pct}%` : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
+    const btnHtml = `${dead ? '🪫 اشحن' : pct <= 20 ? `🪫 ${pct}%` /* r76 نص قصير: الزر الممتد كان يركب زر البوز ويحجب بدايته */ : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
     if (btnHtml !== lastBtnHtml) { lastBtnHtml = btnHtml; btn.innerHTML = btnHtml; }
     setAttr(btn, 'aria-expanded', String(!!phone.open));
     setAttr(btn, 'aria-label', dead ? 'اشحن الموبايل، البطارية فصلت' : phone.open ? 'اقفل موبايل الأسطى' : `افتح موبايل الأسطى${unread ? `، ${Math.min(99, unread)} غير مقروء` : ''}${pct <= 20 ? `، البطارية ${pct}%` : ''}`); // قارئ شاشة لا يسمع «افتح» وزر بيقول اشحن، والشارة توصله
@@ -428,7 +428,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (phone.open) { // لوحة مقفولة: نص العرض/التطبيق لا يُبنى أصلًا ليُرمى
       const nextView = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
         ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
-        : (phone.offer && !dead ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق الشغلانة\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
+        : (phone.offer && !dead ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق ${phone.offer.kind === 'delivery' ? 'الدليفري 🛵' : 'الشغلانة 🚖'}\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
       if (nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } } // لوحة مخفية لا تُكتب كل ثانية
     setHidden(chargeRow, dead || !(pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !offerHere || dead); // لا قبول أعمى ولا عرض على موبايل ميت
     setHidden(jobRow, !(phone.activeJob && phone.activeJob.stage !== 'dropoff' && (phone.app === 'job' || phone.app === 'delivery')) || dead); // r66 لا زر إلغاء يعد بما يُرفض والراكب راكب
@@ -457,7 +457,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         if (short !== lastStripText) { lastStripText = short; stripText.textContent = short; } } // شريط مخفي: نصه لا يُبنى، وعند ظهوره يُبنى ويُقارن
       const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? '');
       if (!confirmCancel || confirmCancel.key !== jobKey || nowMs - confirmCancel.at > 4000) { confirmCancel = null; setText(stripCancel, 'إلغاء الطلب'); setText(jobCancel, 'إلغاء الطلب الشغال'); } else setText(stripCancel, 'متأكد؟ بلا خصم — دوس تاني'); } // تأكيد مسلّح لا يعيش لطلب جديد بنفس id بعد إلغاء خارجي // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
-    const waitText = !navT && !phone.offer && !phone.activeJob && !phone.open && !hudPaused ? (dead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب' : '🚖 مستني عرض راكب على الموبايل…') : null; // r66 انتظار/موت معلن لا صمت
+    const waitText = !navT && !phone.offer && !phone.activeJob && !phone.open && !hudPaused ? (dead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب' : '🚖 مستني عرض راكب أو دليفري على الموبايل…') : null; // r66 انتظار/موت معلن لا صمت
     setHidden(navPill, hudPaused || !(navT || waitText) || phone.open || !!phone.offer || !!phone.activeJob); // ملاحة مضيف لا تموت بموت بطارية الموبايل // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     const pillText = navT ?? waitText;
     if (pillText && !navPill.hidden && pillText !== lastNavText) { lastNavText = pillText; navPill.textContent = pillText; }
@@ -510,7 +510,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const togglePhone = () => {
     if (destroyed) return; confirmSend = null;
     if (hudPaused && !phone.open) return; // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، فلا وضع نصفي ميت بلا تفسير
-    if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} msg.textContent = 'الموبايل فصل شحن 🪫 اشحنه في العربية أو البيت'; render(true); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا
+    if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} msg.textContent = 'الموبايل فصل شحن 🪫 اشحنه في العربية'; render(true); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا
     if (phone.open) closePhone(phone);
     else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
       msg.textContent = r.ok ? '' : (r.message ?? 'الموبايل مش بيفتح دلوقتي'); }

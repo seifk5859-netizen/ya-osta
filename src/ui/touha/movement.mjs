@@ -239,7 +239,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     return fillResult(out, state, 0, false, 0); } // dt=0: لا كتابة سرعة شبحية
   let ix = fin(input?.x), iz = fin(input?.z);
-  const rawLen = Math.hypot(ix, iz);
+  let rawLen = Math.hypot(ix, iz); if (!Number.isFinite(rawLen) && (ix || iz)) { const m = Math.max(Math.abs(ix), Math.abs(iz)); ix /= m; iz /= m; rawLen = Math.hypot(ix, iz); } // r76 إدخال 1.7e308 كان يصفّر الحركة
   if (rawLen > 1) { ix /= rawLen; iz /= rawLen; } // تطبيع يحفظ الزاوية: قص كل محور لوحده كان يدوّر الاتجاه لـ45°
   const len = Math.min(1, rawLen);
   // hysteresis إنهاك: يوصل صفر يفضل منهك لحد 25% — لا اهتزاز جري/تعب كل فريم
@@ -481,7 +481,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         const ps = Math.hypot(px, pz); if (ps > pushSp) { pushSp = ps; pushX = px; pushZ = pz; } }
       let nx = state.x + ux * move, nz = state.z + uz * move;
       if (pushSp > 0) { const cx2 = nx + pushX * step, cz2 = nz + pushZ * step;
-        if (totalDepth(boxes, cx2, cz2, 1e-4) <= curDepth + 0.02) { nx = cx2; nz = cz2; } }
+        // r76 مجموع العمق كان يبدّل اختراق عربية باختراق حائط ويعدّيه: سقف لكل صندوق ثابت + عينات قطعة
+        let pushOk = totalDepth(boxes, cx2, cz2, 1e-4) <= curDepth + 0.02;
+        if (pushOk) for (let si = 1; si <= 4 && pushOk; si++) { const sx = nx + (cx2 - nx) * si / 4, sz = nz + (cz2 - nz) * si / 4;
+          for (const b of boxes) if (!b.dynamic && boxDepth(b, sx, sz) > boxDepth(b, state.x, state.z) + 0.02) { pushOk = false; break; } }
+        if (pushOk) { nx = cx2; nz = cz2; } }
       escapeDist = Math.hypot(nx - state.x, nz - state.z); escapeInstant = false; state.x = nx; state.z = nz;
       const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : 0.3); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
       state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج

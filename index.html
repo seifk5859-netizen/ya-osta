@@ -19,7 +19,7 @@
   canvas{display:block}
   .hud{position:fixed;z-index:5;text-shadow:0 1px 3px #0009;pointer-events:none} /* HUD معلومات لا يبلع لمس نظر/قيادة */
   #phoneBtn,#phone{pointer-events:auto}
-  #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;max-width:210px} /* سقف عرض فعلي: حجز البانر مبني على210 لا محتوى يتمدد بفلوس كبيرة فيركب البانر */
+  #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#10151ad9; /* r76 تباين فوق مشهد فاتح */border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;max-width:210px} /* سقف عرض فعلي: حجز البانر مبني على210 لا محتوى يتمدد بفلوس كبيرة فيركب البانر */
   #top h1{font-size:19px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #top .row{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--tp-text,1));line-height:1.7}
   #top .row span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .row b{flex:0 0 auto;white-space:nowrap} /* r73 رقم المحفظة لا يُقص بـellipsis من 10 آلاف: الليبل ينكمش والرقم كامل */
@@ -30,7 +30,7 @@
   #dialogue{z-index:11;bottom:calc(118px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
     font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;display:none;border:1px solid #fff3}
   #dialogue b{color:#ffd54f}
-  #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#0008;border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
+  #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#10151ad9; /* r76 تباين عداد فوق مشهد فاتح */border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
     align-items:center;justify-content:center;border:2px solid #fff4}
   #speed b{font-size:calc(34px*var(--tp-text,1));line-height:1}#speed span{font-size:calc(12px*var(--tp-text,1));opacity:.85}
   #minimap{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:calc(14px + env(safe-area-inset-right,0px));width:132px;height:132px;border-radius:14px;border:2px solid #fff4;background:#10222e}
@@ -39,7 +39,7 @@
   #phone h2{margin:0 0 8px;font-size:18px}
   #phone .app{background:#ffffff14;border-radius:14px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.8}
   #phone button{min-height:48px;background:#ffb300;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit}
-  #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000b);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+  #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000c),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622; /* r76 seq466 خلفية بدء AI webp كورنيش غروب، لون بديل لو ما حملتش */padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
   #start .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:28px;max-width:min(560px,100%);max-height:100%;overflow:auto;text-align:center}
   #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
   #start p{line-height:1.9;font-size:16px}
@@ -1031,7 +1031,7 @@ function maybeOfferPassenger(dt) {
   const tripM = Math.round(roadDist(offerCandidate.at, offerCandidate.to));
   const fare = offerCandidate.fareQuote ?? Math.round(DATA.fareBase + roadDist(offerCandidate.at, offerCandidate.to) * DATA.farePerMeter);
   const etaMin = pickupM / 480; // كسر دقيقة: 35م مش «حوالي دقيقة»
-  const relBearing = Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)) - player.heading;
+  const relBearing = player.heading - Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)); // r76 إشارة معكوسة: راكب يمين العربية كان سهمه شمال
   const dirArrow = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][Math.round(((relBearing % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8]; // r70 اتجاه الراكب قبل القبول لا مسافة عمياء
   const r = slice.offer({ id: offerCandidate.offerId, kind: offerCandidate.kind === 'delivery' ? 'delivery' : 'job',
     text: offerCandidate.kind === 'delivery' ? `📦 طلب من ${offerCandidate.shopName} يتوصل لـ ${offerCandidate.dest}` : `${offerCandidate.name} عايز يروح ${offerCandidate.dest}`, fare, expiresIn: 30,
@@ -1306,7 +1306,7 @@ let slice = null; // فرامل اليد toggle بلاتش لمس واحد (سي
 let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
 function togglePause() {
   if (!game.started) return;
-  if (!gamePaused && slice?.phoneOpen) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); // r75 بوز والموبايل مفتوح كان يسيب قبول عرض غير مرئي وصوت شغال ورا الملخص
+  if (!gamePaused && slice?.phoneOpen) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); // r76 حدث ناقص key وعلى window كان لا يصل HUD: الموبايل فضل مفتوحًا وقبول Y/N أعمى ورا البوز بوز والموبايل مفتوح كان يسيب قبول عرض غير مرئي وصوت شغال ورا الملخص
   gamePaused = !gamePaused;
   for (const k in keys) keys[k] = false; // مفاتيح ممسوكة لا تكمل قيادة بعد الاستراحة
   if (gamePaused) {
@@ -1872,8 +1872,8 @@ function step(dt) {
       for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; break; }
       { const ap = activePassengerPos();
         if (!pedHit && ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z)) pedHit = true; }
-      if (pedHit && Math.abs(player.speed) > .35) {
-        vehicle.speed = 0; // وقوف كامل لا زحف 0.35 خلال جسم ماشي مجمّد داخل الصندوق
+      if (pedHit && Math.abs(player.speed) > .02) {
+        vehicle.speed = 0; // r76 وقوف كامل لا زحف خلال جسم ماشي بدوسة مستمرة تحت عتبة 0.35
         player.speed = vehicle.speed;
         if (pedHitCd <= 0) { pedHitCd = 1.2; game.comfort = clamp(game.comfort - 18, 0, 100);
           slice?.sfx?.('crash'); toast('حاسب! كنت هتخبط حد ماشي 🚶'); }
@@ -1948,7 +1948,7 @@ function step(dt) {
         const det = fx * ofz - fz * ofx; // r70 أولوية تقاطع حقيقية: الأقرب لنقطة التعارض يكمل والأبعد يفرمل بدري، لا فرملة متماثلة بعد فوات الأوان
         if (Math.abs(det) > .01) { const u = (odx * ofz - odz * ofx) / det, v = (odx * fz - odz * fx) / det;
           if (u > -2.35 * (t.scale || 1) && v > -2.35 * (o.scale || 1) && (u < v - 1 || (Math.abs(u - v) <= 1 && t.mesh.id < o.mesh.id))) continue; }
-        brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR + 2.2,
+        brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR + 14, // r76 ممر عبور واسع: بوابة جانبية ضيقة كانت تسمح باختراق متعامد 32-42 فريمًا
           o.vehicle.speed * (ofx * fx + ofz * fz)); }
     } };
     applyTrafficBrakes(true);
@@ -2067,7 +2067,7 @@ function step(dt) {
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.6, dt * 0.6);
         if (Math.abs(w.sideOff) > 0.3) hold = false; // اتنحى كفاية: يكمل عدّي جنبه
       } else if (carHold) { let nearestRc = roadCenters[0]; for (const rc of roadCenters) if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
-        const sign = (w.sideOff || 0) !== 0 ? Math.sign(w.sideOff) : (Math.sign(w.lane - nearestRc) || 1); // r70 تنحٍّ بعيدًا عن الطريق لا داخله لنصف الحارات
+        const sign = (w.sideOff || 0) !== 0 ? Math.sign(w.sideOff) : (Math.sign(w.lane - (w.vertical ? (w._carX ?? nearestRc) : (w._carZ ?? nearestRc))) || Math.sign(w.lane - nearestRc) || 1); // r76 تنحٍّ بعيدًا عن جسم العربية نفسها: إشارة الطريق كانت تمشّيه خلالها
         const sc75 = w._carSc || 1, ax75 = w.vertical ? 1 : 0, az75 = w.vertical ? 0 : 1; // r75 عربية بالعرض: الخلوص إسقاط نصف الطول على محور التنحي لا العرض بس، وإلا الماشي يعدي جوه جسمها
         const needOff = (2.35 * Math.abs((w._carFx || 0) * ax75 + (w._carFz || 0) * az75) + .95 * Math.abs((w._carFz || 0) * ax75 - (w._carFx || 0) * az75)) * sc75 + .45;
         const laneC = w.vertical ? (w._carX ?? w.lane) : (w._carZ ?? w.lane), cur = w.sideOff || 0;
@@ -2482,7 +2482,7 @@ function animate() {
           why = Math.abs(player.speed) >= 0.35 ? 'اقف خالص جنبه 🛑' : player.pos.distanceTo(tgt) >= (isDel ? 8 : 5.6) ? 'قرّب أكتر واقف جنبه' : 'في حاجز — لف من الشارع'; }
       if (!why && (game.phase === 'dropoff' || game.phase === 'pickup') && player.fuel <= 0.5) why = 'البنزين خلص ⛽ انزل هات جركن'; // r69 سبب دائم لدواسة ميتة لا توست يختفي
       ph.job.why = why; }
-    if (ph?.offer && offerCandidate?.offered) { const pm = Math.round(roadDist(player.pos, offerCandidate.at)); ph.offer.pickupM = pm; ph.offer.etaMin = pm / 480; }
+    if (ph?.offer && offerCandidate?.offered) { const pm = Math.round(roadDist(player.pos, offerCandidate.at)); ph.offer.pickupM = pm; ph.offer.etaMin = pm / 480; const rb = player.heading - Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)); ph.offer.dirArrow = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((rb % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) / (Math.PI/4)) % 8]; } // r76 سهم حي مع المسافة لا مجمد لحظة العرض
     if (ph?.activeJob?.stage === 'pickup' && game.passenger) { const pm = Math.round(roadDist(player.pos, game.passenger.at)); ph.activeJob.pickupM = pm; ph.activeJob.etaMin = pm / 480; }
   }
   const heroResult = slice?.frame(sliceFrame);

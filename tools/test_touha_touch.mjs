@@ -404,9 +404,9 @@ const bar36 = root36.children.find(c => c.id === 'touha-steerbar');
 ok(!!bar36 && bar36.style.visibility !== 'visible', 'r36 steer bar built, hidden until steering');
 const left36 = root36.children[0].children[1].children[0];
 left36.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
-ok(bar36.style.visibility === 'visible' && bar36.children[0].style.left === 'calc(0% - -9px)', 'r36 steer bar shows thumb at full left');
+ok(bar36.style.visibility === 'visible' && bar36.children[0].style.transform === 'translate(calc(-50% + -60.0px),-50%)', 'r36 steer bar shows thumb at full left');
 left36.l.pointermove({ pointerId: 1, clientX: 164, clientY: 0, buttons: 1 });
-ok(tc36.input().steer === 0 && bar36.children[0].style.left === 'calc(50% - 0px)' && bar36.children[0].className === 'td-center', 'r36 drag to center: thumb centered and green deadzone');
+ok(tc36.input().steer === 0 && bar36.children[0].style.transform === 'translate(calc(-50% + 0.0px),-50%)' && bar36.children[0].className === 'td-center', 'r36 drag to center: thumb centered and green deadzone');
 left36.l.pointerup({ pointerId: 1, button: 0 });
 ok(bar36.style.visibility === 'hidden', 'r36 steer bar hides on release');
 tc36.destroy();
@@ -1287,3 +1287,17 @@ console.log(`touha touch tests round73: ${n}/${n} passed`);
   ok(drainActions(st75).length === 0, 'r75 slide onto directly-held gear button does not double-shift');
 }
 console.log(`touha touch tests round75: ${n}/${n} passed`);
+
+// جولة 76 لمس: ترميز حقني + firedSeq + قص سفر التوجيه
+{
+  const fs76 = await import('node:fs');
+  const src76 = fs76.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src76.includes('buckets * 256') && src76.includes('state.firedSeq') && src76.includes('Math.max(-128, Math.min(128, prevDrag.dxLast))'),
+     'r76 injective buckets + fired seq + clamped steer dead travel');
+  const st76 = createTouchInput();
+  reduceTouchEvent(st76, { type: 'down', pointerId: 7, control: 'gearUp' });
+  const seq1 = st76.firedSeq;
+  reduceTouchEvent(st76, { type: 'down', pointerId: 7, control: 'gearUp' });
+  ok(st76.firedSeq > seq1, 'r76 re-press same pointerId increments firedSeq (not swallowed)');
+}
+console.log(`touha touch tests round76: ${n}/${n} passed`);

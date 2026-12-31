@@ -180,8 +180,9 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
   if (hasPole && hasPrev) {
     const dotAB = PERP_A.x * PERP_B.x + PERP_A.y * PERP_B.y + PERP_A.z * PERP_B.z;
     if (dotAB < -0.999) { let tx = ay * PERP_B.z - az * PERP_B.y, ty = az * PERP_B.x - ax * PERP_B.z, tz = ax * PERP_B.y - ay * PERP_B.x; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl; if (tx * PERP_A.x + ty * PERP_A.y + tz * PERP_A.z < 0) { tx = -tx; ty = -ty; tz = -tz; } const c = Math.cos(0.02), sn = Math.sin(0.02); ex = PERP_B.x * c + tx * sn; ey = PERP_B.y * c + ty * sn; ez = PERP_B.z * c + tz * sn; } // r72 تعاكس تام: دوران حول المحور لا مزج خطي متجمد
-    else if (dotAB < 0) { const mx = PERP_B.x + PERP_A.x * 0.08, my = PERP_B.y + PERP_A.y * 0.08, mz = PERP_B.z + PERP_A.z * 0.08; const ml = Math.hypot(mx, my, mz) || 1; ex = mx / ml; ey = my / ml; ez = mz / ml; } // r67 سابق عكس القطب كان يجمّد الكوع فوق الكتف للأبد؛ دوران مقيد نحو القطب بلا قفزة
-    else { const mx = PERP_A.x + PERP_B.x * 0.65, my = PERP_A.y + PERP_B.y * 0.65, mz = PERP_A.z + PERP_B.z * 0.65;
+    else { const t76 = Math.min(1, Math.max(0, (dotAB + 0.25) / 0.5)); const sm76 = t76 * t76 * (3 - 2 * t76);
+      const k76 = 0.08 + (1 / 0.65 - 0.08) * sm76; // r76 وزن مزج متصل عند dotAB=0: فرعان كانا يقفزان بالكوع 174مم في خطوة
+      const mx = PERP_B.x + PERP_A.x * k76, my = PERP_B.y + PERP_A.y * k76, mz = PERP_B.z + PERP_A.z * k76;
       const ml = Math.hypot(mx, my, mz);
       if (ml > 1e-9) { const inv = 1 / ml; ex = mx * inv; ey = my * inv; ez = mz * inv; }
       else { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; } }
@@ -794,7 +795,9 @@ export function doorHandleGrip(handle, opts = {}) {
         scale3(up, 0.045 * Math.cos(leverDrop) - 0.055 * Math.sin(leverDrop)))
     : add3(scale3(normal, 0.070 + 0.018 * pull), scale3(up, -0.015));
   const wrist = add3(h, wristOff); // خطاف: رسغ أسفل القضيب قليلًا؛ ذراع: رسغ فوقه وينزل معه
-  const palmPt = lever ? h : add3(h, scale3(normal, 0.012 * pull)); // كف ينزلق مع السحب: يد لا تتمدد 41% أثناء الشد
+  const palmPt = lever // r76 كف الذراع تسافر قوسه فعلًا (نصف قطر 70مم) لا ثابتة عند الارتكاز والرسغ يدور حولها
+    ? add3(h, add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(normal, 0.07 * (1 - Math.cos(leverDrop)))))
+    : add3(h, scale3(normal, 0.018 * pull)); // كف بنفس سفر الرسغ: يد لا تتمدد أثناء الشد
   const doorK = 0.75 + 0.20 * pull; // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });
   const pose = {}; for (const key of POSE_KEYS) pose[key] = GRIP_POSES.none[key] + (doorBase[key] - GRIP_POSES.none[key]) * doorK;

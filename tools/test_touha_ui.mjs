@@ -344,7 +344,7 @@ const g7 = { money: 240, familyNeed: 180, familyPaid: 180, battery: 0.03, phoneD
 const ui7 = attachTouhaUi({ game: g7, doc: doc7, onOffer: r => offers7.push(r) });
 ok(ui7.phone.battery === 0.03 && ui7.phone.dead === true, 'saved dead battery restored, not revived');
 const btn7 = doc7.body.children.find(e => e.id === 'touha-phone-btn');
-ok(btn7.innerHTML.includes('اشحن الموبايل'), 'dead-battery message visible on button at 3%');
+ok(btn7.innerHTML.includes('اشحن'), 'r76 dead-battery short label visible, no overlap with pause button');
 ui7.charge(30);
 ok(ui7.offer({ id: 'x1', kind: 'job', text: 'راكب للعتبة', fare: 40, expiresIn: 5 }).ok, 'offer after charge');
 const banner7 = doc7.body.children.find(e => e.id === 'touha-offer');
@@ -4358,11 +4358,11 @@ console.log(`touha ui tests round74: ${n}/${n} passed`);
   ok(idx75.includes('#top .row{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--tp-text,1))')
      && idx75.includes('#speed b{font-size:calc(34px*var(--tp-text,1))'),
      'r75 text scale reaches host money panel + speedometer');
-  ok(idx75.includes("dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))"),
+  ok(idx75.includes("key: 'Escape', bubbles: true"), // r76 حدث كامل على document لا code وحده على window
      'r75 pause with phone open closes phone first (no invisible accept)');
   ok(idx75.includes('if (saveStale) return; // r75 نتيجة عرض') && hud75.includes('hudStale'),
      'r75 stale tab offer result blocked in hud + host');
-  ok(wire75.includes('cur75') && aud75.includes('maxVoices - 2'),
+  ok(wire75.includes('cur75') && aud75.includes('maxVoices - 3'), // r76 حجز 3 أصوات
      'r75 stale charge adopts first + radio reserves two voices');
   ok(idx75.includes('needOff = (2.35 * Math.abs') && idx75.includes('w._carFx'),
      'r75 ped sidestep clearance projects car half-length (sideways car)');
@@ -4374,3 +4374,62 @@ console.log(`touha ui tests round74: ${n}/${n} passed`);
   ok(door75.ok && Math.abs(door75.handFrame.fingerDir.y) > 0.1, 'r75 door lever rotates about spindle normal');
 }
 console.log(`touha ui tests round75: ${n}/${n} passed`);
+// ===== جولة 76: تكستشرات AI webp في شريحة توحة (seq466) =====
+{
+  const fs76 = await import('node:fs');
+  const hud76 = fs76.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const idx76 = fs76.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(hud76.includes("url('assets/textures/phone-wallpaper.webp')") && hud76.includes('linear-gradient(180deg,#10151acc,#10151ae6)'),
+     'r76 phone wallpaper AI webp under readable dark overlay');
+  ok(idx76.includes("url('assets/textures/start-backdrop.webp')") && idx76.includes('linear-gradient(180deg,#0006,#000c)'),
+     'r76 start backdrop AI webp under gradient');
+  for (const f of ['phone-wallpaper.webp','start-backdrop.webp']) {
+    const p = new URL(`../assets/textures/${f}`, import.meta.url);
+    const buf = fs76.readFileSync(p);
+    ok(buf.length > 5000 && buf.length < 160000 && buf.toString('ascii',0,4) === 'RIFF' && buf.toString('ascii',8,12) === 'WEBP',
+       `r76 ${f} real webp, mobile-sized (${Math.round(buf.length/1024)}KB)`);
+  }
+  const wire76 = fs76.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  const aud76 = fs76.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  const mov76 = fs76.readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url), 'utf8');
+  ok(idx76.includes("key: 'Escape', bubbles: true") && idx76.includes('document.dispatchEvent'),
+     'r76 pause closes open phone via full Escape on document');
+  ok(idx76.includes('const relBearing = player.heading - Math.atan2') && idx76.includes('ph.offer.dirArrow ='),
+     'r76 offer arrow sign fixed + live update');
+  ok(idx76.includes('#speed{') && idx76.includes('background:#10151ad9') && idx76.includes('oSideR + 14')
+     && idx76.includes('pedHit && Math.abs(player.speed) > .02'),
+     'r76 speed contrast + intersection corridor + no taxi creep through ped');
+  ok(wire76.includes('if (hostStale) { saveLocal(true, true, []); return hud.update(); }')
+     && wire76.includes('starterUntil = 0;') && aud76.includes('radioPaused = true;')
+     && aud76.includes("const nk = 'notify:'"),
+     'r76 stale sync inert + reset clears starter + radio silenced + per-kind notify');
+  ok(mov76.includes('pushOk') && mov76.includes('rawLen = Math.hypot(ix, iz); if (!Number.isFinite(rawLen)'),
+     'r76 perpendicular push per-static-box cap + huge input normalized');
+  const ps76 = await import('../src/ui/touha/phone-state.mjs');
+  const st76 = ps76.createPhoneState({ battery: 0.9, wallet: 100 });
+  const off76 = ps76.setOffer(st76, { id: 'x76', kind: 'job', text: 't', fare: 50, expiresIn: Infinity });
+  ok(off76.ok && st76.offer.expiresIn === 120, 'r76 Infinity offer expiry saturates to 120');
+  const led76 = [{ label: 'صالح', delta: 40 }, ...Array.from({ length: 600 }, () => ({ label: '', delta: 'x' }))];
+  const rest76 = ps76.restorePhoneState({ battery: 0.9, wallet: 10, ledger: led76 });
+  ok(rest76.ledger.length === 1 && rest76.ledger[0].delta === 40, 'r76 ledger valid entry survives garbage tail');
+  const grips76 = await import('../src/ui/touha/grips.mjs');
+  const lev0 = grips76.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever', pull: 0 });
+  const lev1 = grips76.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever', pull: 1 });
+  const palmTravel = Math.hypot(lev1.palm.x - lev0.palm.x, lev1.palm.y - lev0.palm.y, lev1.palm.z - lev0.palm.z);
+  ok(palmTravel > 0.035 && palmTravel < 0.065, `r76 lever palm travels arc (${(palmTravel*1000).toFixed(0)}mm)`);
+  const sh76 = { x: 0, y: 1.4, z: 0 }, tg76 = { x: 0.3, y: 1.0, z: -0.3 };
+  let prev76 = null, maxJump76 = 0;
+  for (let i = 0; i <= 40; i++) {
+    const pole = { x: Math.cos(i / 40 * Math.PI), y: -1, z: Math.sin(i / 40 * Math.PI) };
+    const r76 = grips76.solveArmIK3D(sh76, tg76, pole, grips76.ARM, prev76 ? { prevElbowDir: prev76 } : {});
+    if (prev76) maxJump76 = Math.max(maxJump76, Math.hypot(r76.elbowDir.x - prev76.x, r76.elbowDir.y - prev76.y, r76.elbowDir.z - prev76.z));
+    prev76 = r76.elbowDir;
+  }
+  ok(maxJump76 < 0.6, `r76 elbow blend continuous (max step ${maxJump76.toFixed(3)})`);
+  const movM76 = await import('../src/ui/touha/movement.mjs');
+  const h76 = movM76.createHeroState();
+  for (let i = 0; i < 60; i++) movM76.stepHero(h76, { x: 1.7e308, z: 1.7e308 }, 1/60, []);
+  ok(Math.hypot(h76.x, h76.z) > 0.5, 'r76 huge finite input still moves hero');
+}
+console.log(`touha ui tests round76: ${n}/${n} passed`);
+

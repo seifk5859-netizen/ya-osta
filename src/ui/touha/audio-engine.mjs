@@ -20,6 +20,7 @@ export function createAudioEngine(opts = {}) {
   let level = (!(typeof volume === 'number' || (typeof volume === 'string' && volume.trim() !== '')) || Number.isNaN(+volume)) ? 0.8 : clamp01(volume); // true/null/نص فارغ فاسد لا يصمّت اللعبة
 
   function stopTransients() {
+    radioPaused = true; // r76 بوز/إسكات لا يبعث راديو بعده: مؤقته كان يعيد النغمات ورا القائمة
     let stopped = 0;
     for (const e of [...transients]) if (e.stop()) stopped += 1;
     hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; pendingHorn = 0; lastAt.step = -9; // r65: بوز/مكالمة لا يبعث نبضة كلاكس بعد الرجوع // مارش اتقطع ببوز/كتم/مكالمة: قفل الكرنك لا يؤخر موتور ما بعد الفك
@@ -147,7 +148,7 @@ export function createAudioEngine(opts = {}) {
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       src.connect(f); f.connect(g);
       let out = g;
-      if (pan !== null && ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Number.isFinite(pan) ? Math.min(1, Math.max(-1, pan)) : 0; g.connect(pn); out = pn; }
+      if (pan !== null && ctx.createStereoPanner) { try { const pn = ctx.createStereoPanner(); pn.pan.value = Number.isFinite(pan) ? Math.min(1, Math.max(-1, pan)) : 0; g.connect(pn); out = pn; } catch { out = g; } } // r76 panner رامٍ لا يقتل الدفقة كلها
       out.connect(isOutside && outside ? outside : master);
       entry = registerTransient(src, [src, f, g, out]);
       src.onended = () => entry.finish();
@@ -426,13 +427,13 @@ export function createAudioEngine(opts = {}) {
     },
     notify(kind = 'message') { // إشعار مميز بالأذن: عرض شغل أعلى، بيت أدفأ، رسالة وسط
       const base = kind === 'offer' ? [1047, 1568] : kind === 'family' ? [659, 880] : [880, 1318];
-      if (!cool('notify', 0.4)) return false; if (ready()) priorityRoom(2, 2); // r66 soft هامشها 2 // عرض شغل لا يضيع صوته عند سقف مليان
+      const nk = 'notify:' + (kind === 'offer' || kind === 'family' ? kind : 'message'); if (!cool(nk, 0.4)) return false; if (ready()) priorityRoom(3, 2); // r76 خنق لكل نوع + حجز لمعة ثالثة // r66 soft هامشها 2 // عرض شغل لا يضيع صوته عند سقف مليان
       const a = tone({ freq: base[0], dur: 0.14, gain: 0.09, priority: 'soft' }); const stopA = lastToneStop; // عرض شغل لا يضيع صوته فعلًا
       const b = maxVoices >= 2 ? tone({ freq: base[1], dur: 0.22, gain: 0.09, delay: 0.11, priority: 'soft' }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; }
       if (!a && b) { stopB?.(); return false; }
       tone({ freq: 2637, dur: 0.1, gain: 0.02, delay: 0.11 }); // لمعة توافقية
-      if (a || b) stamp('notify');
+      if (a || b) stamp(nk);
       return a && b;
     },
     sfx(name) { // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key/passengerIn/fare/fuelStart/fuelDone
@@ -509,7 +510,7 @@ export function createAudioEngine(opts = {}) {
       if (st === 'off') return radioStation;
       const bpm = st === 'shaabi' ? 132 : st === 'tarab' ? 84 : 60;
       const tick = () => { if (radioPaused || !ready()) return; const s = radioStep++; curTag = 'radio'; try {
-        if (active + fading >= maxVoices - 2) return; // r75 التكة صوتان: حجز مقعدين للموتور/الكلاكس لا مقعد: لا يزاحم سقف الأصوات
+        if (active + fading >= maxVoices - 3) return; // r76 طرب 3 أصوات: حجز 3 للموتور/كلاكس/إشعار // r75 التكة صوتان: حجز مقعدين للموتور/الكلاكس لا مقعد: لا يزاحم سقف الأصوات
         if (st === 'shaabi') { // شعبي: طبلة + صاجات + باص حجاز
           if (s % 4 === 0) tone({ freq: 120, freqEnd: 55, type: 'sine', dur: .16, gain: .11 });
           if (s % 4 === 2) burst({ dur: .05, gain: .035, type: 'highpass', freq: 6000 });
