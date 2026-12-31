@@ -1096,6 +1096,20 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.25 * vNight;');
       };
       glassMat.customProgramCacheKey = () => 'shop-glass-emissive-vcolor-anight';
+      // تكستشر داخليات مولّد بالذكاء الاصطناعي WebP (أمر سيف seq466):
+      // أطلس 2x8 بنفس ترتيب SHOPS وUV الحالية، 1024x1152 جودة 76
+      // (~248KB). الـcanvas الإجرائي يفضل ظاهرًا كبديل لحد ما الـWebP
+      // يحمل، ولو فشل التحميل يفضل البديل بلا كسر. نفس الـMesh والمادة:
+      // صفر draw calls ومثلثات إضافية، وذاكرة GPU نفس أبعاد الـcanvas.
+      if (typeof document !== 'undefined' && THREE.TextureLoader) {
+        const url = new URL('../../assets/textures/shop-interiors.webp', import.meta.url).href;
+        new THREE.TextureLoader().load(url, tex => {
+          tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+          glassMat.map = tex; glassMat.emissiveMap = tex;
+          glassMat.needsUpdate = true;
+          group.userData.shopInteriorTex = 'webp';
+        }, undefined, () => { group.userData.shopInteriorTex = 'canvas-fallback'; });
+      }
       const glassMesh = add(new THREE.Mesh(geo, glassMat), glassPanels.length * 12);
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
@@ -1387,6 +1401,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     shopFacadeVariants: shopFacadeVariants.size,
+    shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
