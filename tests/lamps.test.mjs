@@ -1,7 +1,8 @@
 // اختبارات أعمدة جزيرة x=0 وعامل الغسق (تمارا) — node --test tests/lamps.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAMPS, duskFactor, lampGlowIntensity, planMedianLamps, validateLamps } from '../src/roads/lamps.mjs';
+import { LAMPS, STREET_LAMP_CLEAR, duskFactor, guardStreetLamps, lampGlowIntensity, planMedianLamps, validateLamps } from '../src/roads/lamps.mjs';
+import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 
 const centers = [-180, -120, -60, 0, 60, 120, 180];
@@ -66,4 +67,37 @@ test('المدقق يمسك عمودًا مزروعًا في فتحة وآخر �
   const v = validateLamps(bad, median, centers);
   assert.ok(v.some(s => s.includes('فتحة')), v.join('؛'));
   assert.ok(v.some(s => s.includes('بره قلب الجزيرة')), v.join('؛'));
+});
+
+test('حارس أعمدة الشوارع: ترحيل عن الزيبرا/الأسفلت وحارة المشاة لركن 8.4', () => {
+  const gas = { minX: 30, maxX: 52, minZ: 30, maxZ: 52 };
+  const input = [
+    { x: 59.9, z: -8.4 },   // في زيبرا cx=60
+    { x: -120, z: 51.6 },   // تعادل عند المركز: يروح غربًا
+    { x: 68.4, z: 51.6 },   // على الخلوص بالضبط: لا يتحرك
+    { x: 58.7, z: 51.6 },   // هدفه الغربي داخل قطعة البنزينة: ينقلب شرقًا
+    { x: NaN, z: 0 },       // فاسد: يُحذف
+  ];
+  const frozen = Object.freeze(input.map(Object.freeze));
+  const r = guardStreetLamps(frozen, centers, [gas]);
+  assert.equal(r.dropped, 1);
+  assert.equal(r.moved, 3);
+  assert.deepEqual(r.lamps.map(l => l.x), [51.6, -128.4, 68.4, 68.4]);
+  assert.equal(frozen[0].x, 59.9, 'المدخل لا يُعدّل');
+  // حتمي وقائم بذاته: إعادة الحارس لا تحرّك شيئًا
+  assert.equal(guardStreetLamps(r.lamps, centers, [gas]).moved, 0);
+  assert.deepEqual(guardStreetLamps(null, centers), { lamps: [], moved: 0, dropped: 0 });
+  assert.equal(guardStreetLamps([{ x: 1, z: 2 }], []).lamps[0].x, 1);
+});
+
+test('خطة المدينة: لا عمود في زيبرا/أسفلت/بنزينة والعدد والخريطة ثابتان', () => {
+  const plan = planCity(20261230);
+  assert.equal(plan.lamps.length, 64);
+  assert.equal(plan.buildings.length, 131); // بلا rnd: باقي الخريطة لم تنزح
+  assert.equal(plan.palms.length, 84);
+  for (const l of plan.lamps) {
+    for (const cx of centers)
+      assert.ok(Math.abs(l.x - cx) >= STREET_LAMP_CLEAR - 1e-9, `عمود ${l.x},${l.z} قرب طريق رأسي ${cx}`);
+    assert.ok(!(l.x > 30 && l.x < 52 && l.z > 30 && l.z < 52), 'عمود داخل قطعة البنزينة');
+  }
 });
