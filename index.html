@@ -651,7 +651,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r93 · 2026-12-31'; // رفاعي r91 إصلاح فشل 18% الكاذب وتجميد الأزرار فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r94 · 2026-12-31'; // رفاعي r91 إصلاح فشل 18% الكاذب وتجميد الأزرار فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -768,9 +768,28 @@ function canvasTex(w, h, draw) {
 await bootPhase('بنبني المدينة… 🏙️ ٢٠٪');
 // دفعات حقيقية داخل buildCity: التقدم ٢٠←٢٨٪ لا يتحرك إلا بقسم خلص،
 // وbootPhase نفسه هو التنفس بين الدفعات فلا yield مزدوج.
-const city = await buildCityAsync(THREE, { seed: SEED,
-  yieldFn: async () => {},
-  onProgress: p => bootPhase(`بنبني المدينة… 🏙️ ${String(Math.round(20 + p * 8)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}٪`) });
+let city;
+{
+  let cityPct = 20, cityPaintAt = 0;
+  try {
+    city = await buildCityAsync(THREE, { seed: SEED,
+      yieldFn: async () => {},
+      onProgress: async p => {
+        window.__touhaBootAt = Date.now();
+        const pct = Math.min(27, Math.round(20 + p * 8)), t = Date.now();
+        if (pct !== cityPct || t - cityPaintAt >= 150) {
+          cityPct = pct; cityPaintAt = t;
+          await bootPhase(`بنبني المدينة… 🏙️ ${String(pct).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}٪`);
+        } else await new Promise(r => setTimeout(r, 0));
+        window.__touhaBootAt = Date.now();
+      } });
+  } catch (e) {
+    const b = document.getElementById('startBtn');
+    if (b) { b.disabled = false; b.textContent = 'حصلت مشكلة في بناء المدينة ⚠️ دوس إعادة المحاولة';
+      b.onclick = () => location.reload(); }
+    throw e;
+  }
+}
 scene.add(city.group);
 await bootPhase('بنرسم الشوارع والعلامات… 🛣️ ٢٨٪'); // r83 seq501 كتلة مدينة+علامات+عربية لاعب كانت مهمة واحدة 20←45٪
 window.__naserCity = city.stats;
