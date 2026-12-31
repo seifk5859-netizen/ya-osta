@@ -528,6 +528,82 @@ export function gearKnobPos(gear = 0) {
   B(9, 1, 0.02, 0.84, -0.598, 0.055, 0.032, 0.014, 0, 0, 0, true);
   B(12, 1, 0.02, 0.84, -0.589, 0.018, 0.016, 0.006, 0, 0, 0, true);
 }
+
+// ---- r189 body shell (Seif seq938: overlapping cubes, no smooth
+// edges, glass wrong, seats invisible) ----
+// The hood/trunk/roof were 12/9/7 overlapping paint slices and the
+// windshield/rear glass 4 slices each: every slice edge read as a
+// cube seam. Those slices are replaced by ONE lofted panel each
+// (crowned across its width, smooth normals, closed underside),
+// defined by section tables in car space. The row tuple keeps the
+// panel's centre/bounds so every predicate (doors, cabin cutaway,
+// Low culling, bounds tests) works unchanged; row.loft names the
+// panel. Thick paint/seat rows additionally get analytic rounded
+// boxes in partGeometry (detailed meshes only; Low/merged twins
+// stay plain boxes for weak phones). Glass goes clearer and the
+// seat fabric lighter so the seats read through it.
+const crownGrid = (sections, dropPow = 3) => sections.map(([z, y, halfW, drop]) =>
+  [-1, -0.5, 0, 0.5, 1].map((t) => [t * halfW, y - drop * Math.abs(t) ** dropPow, z]));
+const glassGrid = (sections, dir) => sections.map(([z, y, halfW, crown]) =>
+  [-1, -0.5, 0, 0.5, 1].map((t) => [t * halfW, y, z + dir * crown * (1 - t * t)]));
+const LOFTS = {
+  // [z, topY, halfWidth, edgeDrop] front -> rear, from the old
+  // slice tops (centre) and fender line (edges).
+  hood: { grid: crownGrid([
+    [-2.28, 0.755, 0.78, 0.075], [-2.08, 0.805, 0.86, 0.03],
+    [-1.68, 0.88, 0.86, 0.028], [-1.28, 0.945, 0.86, 0.028],
+    [-0.92, 0.99, 0.86, 0.028], [-0.72, 1.005, 0.84, 0.03],
+  ]), under: [0, -0.04, 0] },
+  trunk: { grid: crownGrid([
+    [1.45, 1.03, 0.80, 0.03], [1.58, 1.01, 0.86, 0.025],
+    [1.85, 0.99, 0.86, 0.025], [2.10, 0.965, 0.85, 0.03],
+    [2.26, 0.94, 0.80, 0.045],
+  ]), under: [0, -0.04, 0] },
+  roof: { grid: crownGrid([
+    [-0.36, 1.445, 0.68, 0.055], [0.0, 1.455, 0.72, 0.06],
+    [0.6, 1.455, 0.72, 0.06], [1.24, 1.44, 0.68, 0.055],
+  ]), under: [0, -0.035, 0] },
+  // [z, y, halfWidth, crown] bottom -> top; crown bulges outward.
+  shield: { grid: glassGrid([
+    [-0.82, 1.01, 0.72, 0.028], [-0.68, 1.14, 0.715, 0.03],
+    [-0.53, 1.27, 0.70, 0.03], [-0.37, 1.415, 0.66, 0.026],
+  ], -1), under: [0, 0, 0.014] },
+  rearGlass: { grid: glassGrid([
+    [1.58, 1.07, 0.70, 0.026], [1.45, 1.18, 0.695, 0.028],
+    [1.33, 1.29, 0.68, 0.028], [1.21, 1.405, 0.65, 0.024],
+  ], 1), under: [0, 0, -0.014] },
+};
+export const LOFT_TRIS = Object.fromEntries(Object.entries(LOFTS).map(([name, loft]) => {
+  const R = loft.grid.length, C = loft.grid[0].length;
+  return [name, 4 * (R - 1) * (C - 1) + 4 * ((R - 1) + (C - 1))];
+}));
+{
+  const mat = (r) => MATERIALS[r[0]];
+  const dropWhere = (pred) => {
+    for (let i = PARTS.length - 1; i >= 0; i--) if (pred(PARTS[i])) PARTS.splice(i, 1);
+  };
+  dropWhere((r) => mat(r) === "paint" && r[2] === 0 && r[7] === 0.05
+    && r[5] < 0 && r[4] > 0.7 && r[4] < 1.0 && (r[6] === 0.4 || r[6] === 0.92)); // hood slices
+  dropWhere((r) => mat(r) === "paint" && r[2] === 0 && r[5] >= 1.5
+    && ((r[7] === 0.05 && (r[6] === 0.4 || r[6] === 0.92)) || r[6] === 1.54)); // trunk slices + deck slab
+  dropWhere((r) => mat(r) === "paint" && r[4] > 1.38 && (r[8] === 1.48 || r[8] === 1.56)); // roof slices
+  dropWhere((r) => mat(r) === "paintDark" && r[4] === 1.462 && r[6] === 1.28); // two-tone slab over roof
+  dropWhere((r) => mat(r) === "glass" && r[3] === 0 && r[5] < -0.3 && r[6] > 1.3); // windshield slices
+  dropWhere((r) => mat(r) === "glass" && r[3] === 0 && r[5] > 0.5 && r[6] > 1.2); // rear glass slices
+  // Parcel shelf under the rear glass was body-colour paint.
+  for (const r of PARTS)
+    if (mat(r) === "paint" && r[7] === 0.05 && r[5] === 1.18 && r[4] < 1.1) r[0] = 7; // interiorLight
+  const loftRow = (matIdx, x, y, z, sx, sy, sz, rx, name) => {
+    const row = [matIdx, 0, 0, x, y, z, sx, sy, sz, rx, 0, 0];
+    row.loft = name;
+    PARTS.push(row);
+  };
+  loftRow(0, 0, 0.88, -1.5, 1.72, 0.26, 1.56, 0, "hood");
+  loftRow(0, 0, 0.99, 1.86, 1.72, 0.1, 0.82, 0, "trunk");
+  loftRow(0, 0, 1.435, 0.44, 1.44, 0.07, 1.6, 0, "roof");
+  loftRow(2, 0, 1.21, -0.6, 1.44, 0.44, 0.46, 0.8552, "shield");
+  loftRow(2, 0, 1.24, 1.4, 1.4, 0.36, 0.4, -0.85, "rearGlass");
+}
 // Gear lever that belongs to the gate above: thin stalk, knob with
 // chrome ring, tilts sideways+fore/aft into its gate slot so the
 // driver's hand (drive-pose gearKnobPos) stays on the knob.
@@ -622,7 +698,22 @@ export function cabinBlockerRows(rows) {
     return false;
   });
 }
-const rowTriangles = (r) => r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4;
+// Rounded-box eligibility is a pure function of the tuple (door
+// offset clones lose custom props), detailed meshes only.
+const roundedSteps = (r) => {
+  if (r[1] !== 0 || r.loft) return 0;
+  const name = MATERIALS[r[0]];
+  if (name !== "paint" && name !== "seatFabric") return 0;
+  const min = Math.min(r[6], r[7], r[8]);
+  if (min < 0.05 || Math.max(r[6], r[7], r[8]) < 0.16) return 0;
+  return min >= 0.09 ? 2 : 1;
+};
+export const rowTriangles = (r, detailed = false) => {
+  if (r.loft) return LOFT_TRIS[r.loft];
+  if (r[1] !== 0) return Math.max(5, Math.round(r[9])) * 4;
+  const m = detailed ? roundedSteps(r) : 0;
+  return m ? 12 + 24 * m + 8 * m * m : 12;
+};
 
 export const PART_COUNTS = {
   static: PARTS.length, wheel: WHEEL_PARTS.length,
@@ -634,13 +725,13 @@ export const _PARTS_FOR_TEST = { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERIN
 const MAT_STYLE = {
   paint:        { group: "paint",    color: null }, // opts.color
   paintDark:    { group: "dark",     color: 0x1a1a1a },
-  glass:        { group: "glass",    color: 0x9fc4d8 },
+  glass:        { group: "glass",    color: 0xa8c8d8 },
   chrome:       { group: "metal",    color: 0xd7dde2 },
   blackPlastic: { group: "dark",     color: 0x2b2d2f },
   rubber:       { group: "dark",     color: 0x1e2022 },
   interiorDark: { group: "interior", color: 0x596069 }, // أفتح: تابلوه أسود في المقصورة كان فراغًا
   interiorLight:{ group: "interior", color: 0xb8b0a0 },
-  seatFabric:   { group: "interior", color: 0x5a4a3a },
+  seatFabric:   { group: "interior", color: 0xa07c58 }, // بيج دافئ: الكراسي تقرأ من ورا الزجاج
   redLens:      { group: "tail",     color: 0xc01818 },
   amberLens:    { group: "lens",     color: 0xe08a00 },
   headLens:     { group: "head",     color: 0xfff2cc },
@@ -648,25 +739,151 @@ const MAT_STYLE = {
   metal:        { group: "metal",    color: 0xa9b2b9 },
 };
 
-function partGeometry(THREE, row) {
+// Analytic rounded box: flat core faces + bevel strips + corner
+// patches, welded, analytic normals, same outer bounds as the box.
+// m bevel steps -> 12 + 24m + 8m^2 triangles (rowTriangles).
+function roundedBoxGeometry(THREE, a, b, c, r, m) {
+  const h = [a / 2, b / 2, c / 2], inner = h.map((v) => v - r);
+  const pos = [], nor = [], idx = [], seen = new Map();
+  const vert = (p) => {
+    const key = p.map((v) => Math.round(v * 1e5)).join(",");
+    let i = seen.get(key);
+    if (i === undefined) {
+      i = pos.length / 3;
+      seen.set(key, i);
+      pos.push(...p);
+      const d = p.map((v, k) => v - Math.max(-inner[k], Math.min(inner[k], v)));
+      const len = Math.hypot(...d) || 1;
+      nor.push(d[0] / len, d[1] / len, d[2] / len);
+    }
+    return i;
+  };
+  const tri = (p, q, t) => {
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const v = [t[0] - p[0], t[1] - p[1], t[2] - p[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const cen = [(p[0] + q[0] + t[0]) / 3, (p[1] + q[1] + t[1]) / 3, (p[2] + q[2] + t[2]) / 3];
+    if (n[0] * cen[0] + n[1] * cen[1] + n[2] * cen[2] < 0) [q, t] = [t, q];
+    idx.push(vert(p), vert(q), vert(t));
+  };
+  const quad = (p, q, t, w) => { tri(p, q, t); tri(p, t, w); };
+  for (let axis = 0; axis < 3; axis++) {
+    const j = (axis + 1) % 3, k = (axis + 2) % 3;
+    for (const s of [-1, 1]) { // flat face
+      const at = (sj, sk) => { const p = [0, 0, 0]; p[axis] = s * h[axis]; p[j] = sj * inner[j]; p[k] = sk * inner[k]; return p; };
+      quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+    }
+    for (const sj of [-1, 1]) for (const sk of [-1, 1]) { // bevel strip along axis
+      const arc = [];
+      for (let t = 0; t <= m; t++) {
+        const th = (t / m) * Math.PI / 2;
+        arc.push([sj * (inner[j] + r * Math.cos(th)), sk * (inner[k] + r * Math.sin(th))]);
+      }
+      const at = (len, [pj, pk]) => { const p = [0, 0, 0]; p[axis] = len; p[j] = pj; p[k] = pk; return p; };
+      for (let t = 0; t < m; t++)
+        quad(at(-inner[axis], arc[t]), at(inner[axis], arc[t]),
+             at(inner[axis], arc[t + 1]), at(-inner[axis], arc[t + 1]));
+    }
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const P = (i, j) => {
+      const k = m - i - j, len = Math.hypot(i, j, k) || 1;
+      return [sx * inner[0] + r * sx * i / len, sy * inner[1] + r * sy * j / len,
+              sz * inner[2] + r * sz * k / len];
+    };
+    for (let i = 0; i < m; i++) for (let j = 0; j < m - i; j++) {
+      tri(P(i, j), P(i + 1, j), P(i, j + 1));
+      if (i + j < m - 1) tri(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1));
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+// Lofted panel: crowned grid + underside offset + skirt, smooth
+// normals accumulated from faces. Points are already in car space.
+function loftGeometry(THREE, name) {
+  const { grid, under } = LOFTS[name];
+  const R = grid.length, C = grid[0].length;
+  const pos = [];
+  for (const layer of [0, 1])
+    for (const row of grid) for (const p of row)
+      pos.push(p[0] + layer * under[0], p[1] + layer * under[1], p[2] + layer * under[2]);
+  const centre = [0, 0, 0];
+  for (let i = 0; i < pos.length; i += 3)
+    for (let k = 0; k < 3; k++) centre[k] += pos[i + k] / (pos.length / 3);
+  const idx = [];
+  const tri = (a, b, c) => {
+    const p = pos.slice(a * 3, a * 3 + 3), q = pos.slice(b * 3, b * 3 + 3), t = pos.slice(c * 3, c * 3 + 3);
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [t[0] - p[0], t[1] - p[1], t[2] - p[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const cen = [(p[0] + q[0] + t[0]) / 3 - centre[0], (p[1] + q[1] + t[1]) / 3 - centre[1],
+                 (p[2] + q[2] + t[2]) / 3 - centre[2]];
+    if (n[0] * cen[0] + n[1] * cen[1] + n[2] * cen[2] < 0) [b, c] = [c, b];
+    idx.push(a, b, c);
+  };
+  const at = (layer, i, j) => layer * R * C + i * C + j;
+  for (let layer = 0; layer < 2; layer++)
+    for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) {
+      tri(at(layer, i, j), at(layer, i + 1, j), at(layer, i + 1, j + 1));
+      tri(at(layer, i, j), at(layer, i + 1, j + 1), at(layer, i, j + 1));
+    }
+  const rim = [];
+  for (let j = 0; j < C; j++) rim.push([0, j]);
+  for (let i = 1; i < R; i++) rim.push([i, C - 1]);
+  for (let j = C - 2; j >= 0; j--) rim.push([R - 1, j]);
+  for (let i = R - 2; i >= 1; i--) rim.push([i, 0]);
+  for (let n = 0; n < rim.length; n++) {
+    const [i1, j1] = rim[n], [i2, j2] = rim[(n + 1) % rim.length];
+    tri(at(0, i1, j1), at(0, i2, j2), at(1, i2, j2));
+    tri(at(0, i1, j1), at(1, i2, j2), at(1, i1, j1));
+  }
+  const nor = new Array(pos.length).fill(0);
+  for (let n = 0; n < idx.length; n += 3) {
+    const [a, b, c] = [idx[n], idx[n + 1], idx[n + 2]];
+    const p = pos.slice(a * 3, a * 3 + 3), q = pos.slice(b * 3, b * 3 + 3), t = pos.slice(c * 3, c * 3 + 3);
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [t[0] - p[0], t[1] - p[1], t[2] - p[2]];
+    const fn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    for (const vtx of [a, b, c]) for (let k = 0; k < 3; k++) nor[vtx * 3 + k] += fn[k];
+  }
+  for (let i = 0; i < nor.length; i += 3) {
+    const len = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1;
+    nor[i] /= len; nor[i + 1] /= len; nor[i + 2] /= len;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+function partGeometry(THREE, row, detailed = false) {
   const [, shape, , x, y, z, a, b, c, d, e, f, g] = row;
+  if (row.loft) return loftGeometry(THREE, row.loft);
   let geo, rx, ry, rz;
-  if (shape === 0) { geo = new THREE.BoxGeometry(a, b, c); rx = d; ry = e; rz = f; }
-  else { geo = new THREE.CylinderGeometry(a, b, c, Math.max(5, Math.round(d))); rx = e; ry = f; rz = g; }
-  const m = new THREE.Matrix4()
+  if (shape === 0) {
+    const m = detailed ? roundedSteps(row) : 0;
+    geo = m ? roundedBoxGeometry(THREE, a, b, c, Math.min(0.035, 0.42 * Math.min(a, b, c)), m)
+            : new THREE.BoxGeometry(a, b, c);
+    rx = d; ry = e; rz = f;
+  } else { geo = new THREE.CylinderGeometry(a, b, c, Math.max(5, Math.round(d))); rx = e; ry = f; rz = g; }
+  const mtx = new THREE.Matrix4()
     .makeRotationFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0))
     .setPosition(x, y, z);
-  geo.applyMatrix4(m);
+  geo.applyMatrix4(mtx);
   return geo;
 }
 
 // Merge indexed geometries (position/normal/uv) with a per-part colour.
-function mergeParts(THREE, rows, colorFor) {
+function mergeParts(THREE, rows, colorFor, detailed = false) {
   const pos = [], nor = [], col = [], idx = [];
   let offset = 0;
   const color = new THREE.Color();
   for (const row of rows) {
-    const geo = partGeometry(THREE, row);
+    const geo = partGeometry(THREE, row, detailed);
     const p = geo.attributes.position, n = geo.attributes.normal;
     color.setHex(colorFor(row));
     for (let i = 0; i < p.count; i++) {
@@ -720,12 +937,13 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
         if (group === "ind") return indicatorColorForX(row[3]);
         const style = MAT_STYLE[MATERIALS[row[0]]];
         return style.color === null ? paintColor : style.color;
-      }));
+      }, !merge && detail === "high"));
     const makeMat = () => { let m;
     if (group === "glass") {
       m = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.05, metalness: 0, envMapIntensity: 1.2,
-        transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.38,
+        vertexColors: true, roughness: 0.08, metalness: 0, envMapIntensity: 0.6,
+        transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.22,
+        depthWrite: detail === "low",
       });
     } else if (group === "head") {
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffecb3, emissiveIntensity: 0.25, roughness: 0.3 });
@@ -761,7 +979,8 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     // groups cast (paint/dark/interior); glass, lights, lens and thin
     // metal trim sit inside that silhouette and add nothing to it.
     mesh.castShadow = group === "paint" || group === "dark" || group === "interior" || group === "body";
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = group !== "interior"; // ظل السقف كان يطفئ الكراسي
+    if (group === "glass" && detail !== "low") mesh.renderOrder = 10;
     meshes.push(mesh);
   }
   return meshes;
@@ -890,7 +1109,7 @@ export function buildCar(THREE, opts = {}) {
   const blockerTrisByGroup = {};
   for (const r of blockerRows) {
     const group = rowGroup(r);
-    blockerTrisByGroup[group] = (blockerTrisByGroup[group] || 0) + rowTriangles(r);
+    blockerTrisByGroup[group] = (blockerTrisByGroup[group] || 0) + rowTriangles(r, true);
   }
   const cabinRanges = staticMeshes
     .map((mesh) => ({ geometry: mesh.geometry,
@@ -1186,7 +1405,7 @@ export function buildCar(THREE, opts = {}) {
     get cabinView() { return cabinViewOn; },
     cabinBlockers: Object.freeze({
       rows: blockerRows.length,
-      triangles: blockerRows.reduce((n, r) => n + rowTriangles(r), 0),
+      triangles: blockerRows.reduce((n, r) => n + rowTriangles(r, true), 0),
       trianglesByGroup: Object.freeze({ ...blockerTrisByGroup }),
     }),
     damageOverlay: damageOverlay.mesh,
