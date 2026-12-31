@@ -2567,73 +2567,90 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         Math.round((bl.z + 200) * 10));
       const paint = rgb(balconyColorOf(bl.building))
         .map(v => Math.min(1, v * paintShade));
-      const frontQ = [P(-hw, bl.y + .29, bl.depth + .012),
-        P(hw, bl.y + .29, bl.depth + .012),
-        P(hw, bl.y + .95, bl.depth + .012), P(-hw, bl.y + .95, bl.depth + .012),
+      // 18:45 صدر أمامي أدوار1-4 يمتد لأسفل حتى .095 وعرضه
+      // hw+.012 بصفر مثلثات: يغلق واجهة البلاطة الأمامية
+      // (.095-.29 كانت شقًّا مفتوحًا في Low) ويلاقي الخدّين
+      // عند الركن بدل شق قطري ~17مم (فحص 07).
+      const frontLow = bl.faceKind === 'front' && bl.floor <= 4;
+      const chw = frontLow ? hw + .012 : hw, cy0 = frontLow ? .095 : .29;
+      const frontQ = [P(-chw, bl.y + cy0, bl.depth + .012),
+        P(chw, bl.y + cy0, bl.depth + .012),
+        P(chw, bl.y + .95, bl.depth + .012), P(-chw, bl.y + .95, bl.depth + .012),
         paint, [dir[0], 0, dir[1]]]; // صدر مدهون بلون العمارة لا رمادي
       const underQ = [P(-hw, bl.y + .095, 0), P(hw, bl.y + .095, 0),
         P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
         paint.map(v => v * .52), [0, -1, 0]]; // بطن بلاطة بظل دافئ من لونها
-      if (bl.floor >= 5) { frontQ.lowDrop = true; balconyLowDropQuads++; } // 17:00: صدر دور4 يبقى في Low فيرسّخ سوره العائم (58 صدرًا، +116 مثلث Low، صفر chunk/draws، فحص 04)
+      // 18:45 تمويل مدفون: صدر دور5 الأمامي كان lowDrop (لا
+      // يُرسم في Low) ونسخة دهان فوق صدر وحدة detail؛ حذفه
+      // -92 مثلث chunk وصفر تغيير Low، وثمنه أن صدر دور5 في
+      // medium/high يرجع للون وحدة detail (كبطن 17:30).
       // 17:30 تمويل مدفون مدينة فقط: بطن بلكونة دور>=2 كان
       // lowDrop (لا يُرسم في Low أصلًا) ونسخة دهان فوق وحدة
       // detail بإزاحة 12مم؛ حذفه صفر تغيير Low ويموّل المدخل
       // في عدّ chunk، وثمنه المعلن أن بطن medium/high يرجع
       // للون وحدة detail. بطن دور<2 المرئي من الشارع يبقى.
-      openingQuads.push(frontQ);
-      balconyLowQuads += 1;
-      if (bl.floor < 2) { openingQuads.push(underQ); balconyLowQuads++; }
+      if (bl.floor < 5) { openingQuads.push(frontQ); balconyLowQuads++; }
+      // 18:45 بطن دور4 الأمامي يرجع في Low (58 quad، +116
+      // مثلث chunk/Low): صدر بلا قاعدة من عبر الشارع (فحص 02)؛
+      // في medium/high نسخة دهان ×.52 تحت بطن detail بـ15مم.
+      if (bl.floor < 2 || (bl.faceKind === 'front' && bl.floor === 4)) {
+        openingQuads.push(underQ); balconyLowQuads++; }
       if (bl.faceKind === 'front' && bl.floor <= 4) {
-        // خدّان يغلقان حجم البلكونة في Low بدل صدر عائم من زاوية
-        // مائلة؛ إزاحة .012 للخارج تمنع z-fighting مع detail.
-        for (const sd of [-1, 1]) {
-          const cheekQ = [P(sd * (hw + .012), bl.y + .095, 0),
-            P(sd * (hw + .012), bl.y + .095, bl.depth),
-            P(sd * (hw + .012), bl.y + .95, bl.depth),
-            P(sd * (hw + .012), bl.y + .95, 0),
-            paint.map(v => v * .82), [sd * tan[0], 0, sd * tan[1]]];
-          if (bl.floor >= 2) { cheekQ.lowDrop = true; balconyLowDropQuads++; }
-          openingQuads.push(cheekQ);
+        // 18:45 خدّا دور4 يرجعان في Low (116 quad، صفر chunk
+        // و+232 مثلث Low معلن): صدر عائم من المائل الحاد.
+        // خدّا دورَي2-3 كانا lowDrop ونسخة دهان فوق خدّي وحدة
+        // detail؛ حذفهما تمويل مدفون -464 مثلث chunk وصفر
+        // تغيير Low، وثمنه أن خدّي2-3 في medium/high يرجعان
+        // لوحدة detail الأصغر (.29-.89) وخدّا2-3 يبقيان غائبين
+        // في Low عيبًا مفتوحًا معلنًا. عمق الخد حتى depth+.012
+        // فيلاقي الصدر عند الركن بصفر مثلثات.
+        if (bl.floor === 1 || bl.floor === 4) {
+          for (const sd of [-1, 1]) {
+            openingQuads.push([P(sd * (hw + .012), bl.y + .095, 0),
+              P(sd * (hw + .012), bl.y + .095, bl.depth + .012),
+              P(sd * (hw + .012), bl.y + .95, bl.depth + .012),
+              P(sd * (hw + .012), bl.y + .95, 0),
+              paint.map(v => v * .82), [sd * tan[0], 0, sd * tan[1]]]);
+          }
+          balconyLowQuads += 2;
         }
-        balconyLowQuads += 2;
-        // سور بلكونة حقيقي في Low (توحة seq958: بلكونات بلا سور):
-        // شريط درابزين معدني غامق فوق الصدر .95-1.11م (.16م، كان
-        // .09 خطًا متقطعًا رفيعًا seq989) بنفس إزاحة
-        // .012 أمام detail فلا z-fighting ولا تداخل مع الخدين
-        // (قمتهما .95) ولا الصدر (قمته .95)؛ quad واحد/بلكونة
-        // ملحوم في خلايا الفتحات، صفر draw calls.
-        if (bl.floor === 4) {
-          // 18:30 نقد توحة seq1156: السور المصمت .31م كان يتقرأ
-          // عتبة خضراء. دور4 الأمامي (58) سور مفتوح حقيقي في
-          // Low: قضيب علوي + 4 قوائم بعرض .06م وفتحات ~1.02م
-          // بينها تُظهر باب/واجهة البلكونة خلفها، قمة 1.25م
-          // (.96م فوق سطح البلاطة .29، ارتفاع واقعي بدل .82)
-          // وقوائم من قمة الصدر .95. لون معدني يتنوع حتميًا
-          // بين 3 درجات غامقة لكسر النسخ. 5 quads بدل 1
-          // (+464 مثلث chunk/Low) مموّلة بنقل عتبة شباك دور3
-          // detail تحت (-524) فالصافي سالب، صفر draws.
-          const railC = rgb([0x1f3a3a, 0x24333d, 0x2e2a24][
-            Math.floor(hash01(bl.building * 31337 + bl.floor * 104729 +
-              Math.round((bl.z + 200) * 10)) * 3) % 3]);
-          const rn = bl.depth + .020;
+        // 18:45 نقد توحة seq1156/1166: أسوار أدوار1-3 الأمامية
+        // (130 بلكونة) كانت شريطًا مصمتًا .31م بقمة 1.11 يتقرأ
+        // عتبة تحت سور دور4 المفتوح. دلوقتي سور مفتوح بقمة
+        // 1.25 موحدة لأدوار1-4 (.96م فوق البلاطة): دور4 قضيب
+        // +4 قوائم .06م كما 18:30، وأدوار1-3 حل أرخص مبرر
+        // بالقياس (فحص 06): قضيب .08م + قائمتان .09م عند
+        // ±.57 فثلاث فتحات ~1.07م ونفس الشريط المضيء .22م
+        // الذي يحمل قراءة الفراغ من 15-25م، +4 مثلثات/بلكونة
+        // بدل +8. القوائم تنتهي عند قاع القضيب لا قمته فلا
+        // رقع منطبقة z-fighting (فحص 07). لون معدني 3 درجات
+        // بهاش فيه x فينكسر تطابق الزوج الأفقي (فحص 11).
+        // التمويل مدفون/رعي مدينة فقط: خدّا2-3 وصدر5 الـlowDrop
+        // المحذوفان فوق (-556) وسطح حزام الدور الرعي (-262)
+        // في put تحت، فصافي chunk سالب وصفر draws جديدة؛
+        // كلفة Low المرسومة +868 معلنة منفصلة في التقرير.
+        // في medium/high شريط detail المصمت .95-1.11 خلف
+        // الفتحات كما دور4 أصلًا: سور مزدوج عيب مفتوح معلن.
+        const railC = rgb([0x1f3a3a, 0x24333d, 0x2e2a24][
+          Math.floor(hash01(bl.building * 31337 + bl.floor * 104729 +
+            Math.round((bl.x + 200) * 10) * 131 +
+            Math.round((bl.z + 200) * 10)) * 3) % 3]);
+        const rn = bl.depth + .020;
+        const topY = bl.floor === 4 ? 1.18 : 1.17;
+        openingQuads.push(
+          [P(-hw, bl.y + topY, rn), P(hw, bl.y + topY, rn),
+           P(hw, bl.y + 1.25, rn), P(-hw, bl.y + 1.25, rn),
+           railC, [dir[0], 0, dir[1]]]); // قضيب علوي
+        const posts = bl.floor === 4
+          ? [[-1.62, .03], [-.54, .03], [.54, .03], [1.62, .03]]
+          : [[-.57, .045], [.57, .045]];
+        for (const [pu, pw2] of posts)
           openingQuads.push(
-            [P(-hw, bl.y + 1.18, rn), P(hw, bl.y + 1.18, rn),
-             P(hw, bl.y + 1.25, rn), P(-hw, bl.y + 1.25, rn),
-             railC, [dir[0], 0, dir[1]]]); // قضيب علوي .07م
-          for (const pu of [-1.62, -.54, .54, 1.62])
-            openingQuads.push(
-              [P(pu - .03, bl.y + .95, rn), P(pu + .03, bl.y + .95, rn),
-               P(pu + .03, bl.y + 1.25, rn), P(pu - .03, bl.y + 1.25, rn),
-               railC, [dir[0], 0, dir[1]]]); // قائمة .06م
-          balconyLowQuads += 5;
-          balconyRailOpenQuads += 5; balconyRailOpenCount++;
-        } else {
-          openingQuads.push( // 17:00: سور .16->.31م لأسفل بقمة ثابتة وبروز 8مم عن الصدر فلا z-fight (صفر مثلثات)
-            [P(-hw, bl.y + .80, bl.depth + .020), P(hw, bl.y + .80, bl.depth + .020),
-             P(hw, bl.y + 1.11, bl.depth + .020), P(-hw, bl.y + 1.11, bl.depth + .020),
-             rgb(0x1f3a3a), [dir[0], 0, dir[1]]]);
-          balconyLowQuads += 1;
-        }
+            [P(pu - pw2, bl.y + .95, rn), P(pu + pw2, bl.y + .95, rn),
+             P(pu + pw2, bl.y + topY, rn), P(pu - pw2, bl.y + topY, rn),
+             railC, [dir[0], 0, dir[1]]]); // قائمة
+        balconyLowQuads += 1 + posts.length;
+        balconyRailOpenQuads += 1 + posts.length; balconyRailOpenCount++;
       }
     }
   }
@@ -3059,7 +3076,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           facadeLowDropQuads += keepSides === 'noTop' ||
             keepSides === 'noTopBottom' ? 2 :
             keepSides === 'noTopKeepSides' ||
-            keepSides === 'frontOnly' ? 0 : keepSides ? 1 : 3;
+            keepSides === 'frontOnly' ||
+            keepSides === 'noSidesNoTopUnderDrop' ? 0 : keepSides ? 1 : 3;
         }
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
@@ -3069,6 +3087,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], topQ);
           hiddenFaceTrisSaved += 4; }
+        // 18:45 سطح حزام الدور (y=3.45، عمق .28م مكشوف) كان
+        // lowDrop لا يُرسم في Low، ووجهه العلوي من عين 1.7م
+        // مقصوص بالظهر ومن كاميرا 6.5م عبر الشارع شريط رعي
+        // ~6سم مسقطًا؛ حذفه -262 مثلث chunk وصفر تغيير Low
+        // يموّل أسوار أدوار1-3، وثمنه المعلن غياب شريط سطح
+        // الحزام في medium/high من كاميرا عالية قريبة.
+        else if (keepSides === 'noSidesNoTopUnderDrop') {
+          openingQuads.push(
+          [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
+            col, [dir[0], 0, dir[1]]]);
+          hiddenFaceTrisSaved += 6; }
         else if (keepSides === 'noTop' || keepSides === 'noTopKeepSides') { openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], side0Q, side1Q);
@@ -3100,15 +3129,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // بطن حزام الدور (y3.25 فوق يافطة/مظلة) يسقط في Low وحده
           // كسطحه وجانبيه قبله: الوجه الشارعي يفضل وشريط الظل .28م
           // لا يُقرأ عند مستوى الشارع، ويموّل بواكي المحلات.
-          if (keepSides === 'noSidesUnderDrop') {
+          if (keepSides === 'noSidesUnderDrop' ||
+              keepSides === 'noSidesNoTopUnderDrop') {
             underQ.lowDrop = true; facadeLowDropQuads++; }
           openingQuads.push(underQ);
           facadeQuadUndersides++;
-          return keepSides === 'noSides' ||
+          return keepSides === 'noSidesNoTopUnderDrop' ? 4 :
+            keepSides === 'noSides' ||
             keepSides === 'noSidesUnderDrop' ? 6 :
             keepSides === 'noTop' || keepSides === 'noTopKeepSides' ? 8 : 10;
         }
-        return keepSides === 'noSides' ||
+        return keepSides === 'noSidesNoTopUnderDrop' ? 2 :
+          keepSides === 'noSides' ||
           keepSides === 'noSidesUnderDrop' ? 4 :
           keepSides === 'noTop' || keepSides === 'noTopKeepSides' ? 6 : 8;
       }
@@ -3197,7 +3229,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // ويموّل إطارات جانبي دور5 في عدّ chunk. بطن التاج
         // يبقى سوفيتًا مرئيًا، وجانبا العمود يبقيان في Low.
         it.kind === 'pilaster' ? 'noTopKeepSides'
-          : it.kind === 'band' ? 'noSidesUnderDrop'
+          : it.kind === 'band' ? 'noSidesNoTopUnderDrop' // 18:45 سطح الحزام الرعي محذوف تمويلًا لأسوار1-3
           : 'frontOnly'); // 18:00: جانبا التاج lowDrop حُذفا تمويلًا لزعنفة المقبض (صفر Low)؛ 17:30 بطن التاج حُذف قبلهما
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
@@ -5740,6 +5772,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
     balconyRailOpenQuads, balconyRailOpenCount,
     balconyRailTopM: 1.25, balconyRailPosts: 4,
+    // 18:45 عدّ صريح من الخطة: خدّا وبطن دور4 الأمامي في Low
+    balconyFloor4CheeksLow: plan.balconies.filter(bl => {
+      const bb = plan.buildings[bl.building];
+      return bl.faceKind === 'front' && bl.floor === 4 &&
+        Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
+    balconyFloor4UnderLow: plan.balconies.filter(bl => {
+      const bb = plan.buildings[bl.building];
+      return bl.faceKind === 'front' && bl.floor === 4 &&
+        Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
     glassPatternQuads, windowAtlasPx: '256x256',
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
