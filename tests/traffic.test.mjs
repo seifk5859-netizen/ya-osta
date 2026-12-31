@@ -1277,6 +1277,31 @@ check('r271 استئناف cull: واقف إشارة يرجع مولعًا وم�
   const resumed = resumeBrakeLight(parked, 'creep', -0.1, 1.0, 'car');
   assert.equal(brakeLightStep(resumed, 0.6, 1.0, 1 / 60, 'car', { hold: 'creep' }).on, false);
 });
+check('r274 استئناف cull: فرملة قوية free ترجع مولعة لا صعود من صفر', () => {
+  const parked = parkBrakeLight({ level: 1, on: true, onFor: 9, stoppedFor: 9 });
+  // free بتفرمل بقوة: كامل فورًا وstoppedFor محفوظ وonFor=minOn
+  assert.deepEqual(resumeBrakeLight(parked, 'free', -1.5, 8, 'car'),
+    { level: 1, on: true, onFor: BRAKE_LIGHT.minOn, creepOffFor: 0, stoppedFor: 9 });
+  assert.equal(resumeBrakeLight(parked, null, -1, 9, 'car').level, 1, 'مضيف قديم');
+  assert.equal(resumeBrakeLight(parked, 'free', -0.5, 8, 'motorcycle').on, true, 'موتو بين العتبتين');
+  assert.equal(resumeBrakeLight(parked, 'free', -0.5, 8, 'car').on, false, 'عربية فوق عتبتها');
+  // حدود صارمة: مساواة العتبة وسرعة تحت stopped لا تولع، و0.3 بالضبط تولع
+  assert.equal(resumeBrakeLight(parked, 'free', BRAKE_LIGHT.on, 8, 'car').on, false);
+  assert.equal(resumeBrakeLight(parked, 'free', BRAKE_LIGHT.motoOn, 8, 'motorcycle').on, false);
+  assert.equal(resumeBrakeLight(parked, 'free', -1, 0.29, 'car').on, false);
+  assert.equal(resumeBrakeLight(parked, 'free', -1, BRAKE_LIGHT.stopped, 'car').on, true);
+  // فاسد/غريب: مركون بلا رمي ولا إكراه أنواع
+  for (const [h, a, v] of [['free', NaN, 8], ['free', -Infinity, 8], ['free', -1, Infinity],
+      ['free', -1, NaN], ['free', -1, -5], ['free', '-1', '8'], ['free', [-1], [8]],
+      ['parked', -1, 8], ['free', Symbol(), 8]])
+    assert.deepEqual(resumeBrakeLight(parked, h, a, v, 'car'), parked, `${String(h)}/${String(a)}/${String(v)}`);
+  // بعد الاستئناف خفوت الفرملة فوق حد الإطفاء يطفي فورًا ثم يهبط 5/ث
+  const resumed = resumeBrakeLight(parked, 'free', -1.5, 8, 'car');
+  const next = brakeLightStep(resumed, 0, 8, 1 / 60, 'car', { hold: 'free' });
+  assert.equal(next.on, false); assert.ok(next.level < 1 && next.level > 0.9, `هبوط ${next.level}`);
+  // وشريط الهيستيريسيس يصمد: accel بين on وoff لا يطفي المستأنف
+  assert.equal(brakeLightStep(resumed, -0.4, 8, 1 / 60, 'car', { hold: 'free' }).on, true);
+});
 check('r263 نور فرملة: hold صريح بلا حد 30ث وcreep يفرق عن الدواسة', () => {
   // تصنيف من قيد IDM: توازن وقوف hold، قائد بعيد free، زحف مقيد creep
   assert.equal(brakeHoldState(0, 0, 2.0, 2.0), 'hold');
