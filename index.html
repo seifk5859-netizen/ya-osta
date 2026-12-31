@@ -1273,7 +1273,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r227 · 2026-12-31'; // r227 فوق r226: جركن الحمل مربوط FK بالرسغ ماشيًا وواقفًا بدل صيغة تمايل تنزلق عشرات المليمترات (عبور إبهام موجب طول الدورة، انزلاق وسطى <5مم FK، بلا إغلاق قبل لعب حي وحكم سيف) // r226 فوق r225 (r224 اتاخدت تنبؤ ممر مشاة) من 12 عدسة توحة: بانر/شريط تحت لوحة الفلوس، زر بدء لاصق فعلي، كلاكس ممسوك بلا قص وراديو أهدى، ركن قطري ما يعلقش، تأكيد إلغاء مربوط بهوية الطلب، شحن ممتلئ لا يحرق الكولداون (seq948)
+const BUILD_STAMP = 'build r228 · 2026-12-31'; // r228 فوق r227: سرعة ماشي فعلية مقاسة شاملة تنحّي sideOff في تنبؤ دخول الممر بدل سرعة اللين بس فالواقف المتنحي ما يبقاش أعمى (محاكاة قبل/بعد، بلا إغلاق قبل لعب حي وحكم سيف) // r227 فوق r226: جركن الحمل مربوط FK بالرسغ ماشيًا وواقفًا بدل صيغة تمايل تنزلق عشرات المليمترات (عبور إبهام موجب طول الدورة، انزلاق وسطى <5مم FK، بلا إغلاق قبل لعب حي وحكم سيف) // r226 فوق r225 (r224 اتاخدت تنبؤ ممر مشاة) من 12 عدسة توحة: بانر/شريط تحت لوحة الفلوس، زر بدء لاصق فعلي، كلاكس ممسوك بلا قص وراديو أهدى، ركن قطري ما يعلقش، تأكيد إلغاء مربوط بهوية الطلب، شحن ممتلئ لا يحرق الكولداون (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1325,7 +1325,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
 import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality, simChunkFor, activeActorIndices } from './src/perf/low-budget.mjs'; // r222 chunk/actor budget // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { lowBudgetGuard } from './src/perf/low-budget.mjs'; // r217 حارس ميزانية Low من renderer.info
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
@@ -5037,8 +5037,15 @@ function step(dt) {
       let pedBlocker197 = null;
       const pedBlockers205 = []; // r205 كل الحابسين يوسّعوا، لا أول واحد بس
       for (const w of activeWalkers222) { const wSpd218 = (w.hold || w._dwellT > 0) ? 0 : w.dir * (w._speedCur ?? w.speed);
+        // r228 سرعة فعلية مقاسة شاملة تنحّي sideOff/الكلاكس: واقف hold
+        // سرعة لينه صفر وهو بيتنحى جانبيًا 0.8م/ث فكان أعمى للتنبؤ.
+        // القياس من خطوة فاتت (القيادة قبل تحديث المشاة) وطازج <0.5ث
+        // وإلا احتياطي سرعة اللين (أول فريم/ماشي كان غير نشط).
+        const meas228 = Number.isFinite(w._velX) && Number.isFinite(w._velZ)
+          && signalSimTime - (w._velAt ?? -9) < 0.5;
         const hit218 = testPed(w.mesh.position.x, w.mesh.position.z, true,
-          w.vertical ? 0 : wSpd218, w.vertical ? wSpd218 : 0);
+          meas228 ? w._velX : (w.vertical ? 0 : wSpd218),
+          meas228 ? w._velZ : (w.vertical ? wSpd218 : 0));
         if (hit218) { pedHit = true; if (hit218 === 2) pedBlockers205.push(w); } } // r218 التنبؤي لا يتنحى: التنحي للي حابس فعليًا أو خلوص
       for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
         if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlockers205.push(m); }
@@ -5505,6 +5512,8 @@ function step(dt) {
         wz = w.vertical ? w.s : w.lane + off + nextHornOff;
       w.mesh.position.set(wx, groundYAt(wx, wz, roadCenters), wz); }
     const dispX = w.mesh.position.x - prevWx, dispZ = w.mesh.position.z - prevWz;
+    { const mv228 = nextWalkerVelocity(w._velX || 0, w._velZ || 0, dispX, dispZ, dt);
+      w._velX = mv228.x; w._velZ = mv228.z; w._velAt = signalSimTime; } // r228 للتنبؤ الخطوة الجاية
     const disp = Math.hypot(dispX, dispZ);
     const actualSpeed = dt > 0 ? disp / dt : 0;
     const targetAmpW = Math.min(1.45, walkAmpForSpeed(actualSpeed) * (w.prof?.stride ?? 1)); // خطوة شخصية: الطويل أهدأ إيقاعًا
