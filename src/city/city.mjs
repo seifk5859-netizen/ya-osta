@@ -1664,9 +1664,10 @@ export async function buildCityAsync(THREE, { seed = 20261230, onProgress, yield
     setTimeout(go, 60);
   }));
   const steps = buildCitySteps(THREE, { seed });
-  let r = steps.next();
+  let r = steps.next(), lastProgress = -1;
   while (!r.done) {
-    if (onProgress) await onProgress(r.value);
+    const p = Math.min(.999999, Math.max(r.value, lastProgress + .000001)); lastProgress = p;
+    if (onProgress) await onProgress(p); // دفعات زمنية بنفس حصة القسم لا ترجع/تقف في التقدم
     await breathe(r.value);
     r = steps.next();
   }
