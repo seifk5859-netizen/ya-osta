@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -218,6 +218,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.manholes, 24);
   assert.equal(city.stats.drainGrates, 24);
   assert.equal(city.stats.drainageBoxes, 156);
+  // bm: 25 عمود لافتة اسم شارع ×5 صناديق trim + 100 وجه
+  // قراءة في signsMesh القائم +0 draw calls، أطلس 2048x2560.
+  assert.equal(city.stats.streetNameSigns, 25);
+  assert.equal(city.stats.streetNameBoxes, 125);
+  assert.equal(city.stats.streetNameFaces, 100);
+  assert.equal(city.stats.signAtlasPx, '2048x2560');
   assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 121000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
@@ -298,7 +304,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // يفضل. أعمدة/قوائم جوانب quad: 168×8 بدل 10 صندوق trim.
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
   assert.equal(city.stats.signLowDropTris, 480);
-  assert.equal(city.stats.signAtlasPx, '2048x2048'); // bf: شريط أسماء محطات
+  assert.equal(city.stats.signAtlasPx, '2048x2560'); // bm // bf: شريط أسماء محطات
   assert.equal(city.stats.stationNameSigns, 30); // وجه اسم عربي مرسوم/موقف
   // بايات المحل تأخذ حصصها الفيزيائية من خلية الداخلية لا أثلاثًا
   // ثابتة (سماح 16:30): كثافة تكسل واحدة عبر القوائم بلا كسر مقياس.
@@ -314,17 +320,19 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
       if (x.isMesh && x.material === city.signMat) signMesh = x;
       (x.children || []).forEach(walk); }; walk(city.group);
     assert.ok(signMesh, 'sign mesh');
-    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false, mosqueCorner = false, hospitalCorner = false, stationCorner = false;
+    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false, mosqueCorner = false, hospitalCorner = false, stationCorner = false, streetCorner = false;
     for (let i = 0; i < uvA.count; i++) { const u = uvA.getX(i), v = uvA.getY(i);
       assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `sign uv ${u},${v}`);
-      if (Math.abs(u - .504) < 1e-9 && Math.abs(v - .4335) < 1e-9) mosqueCorner = true; // bf أطلس 2048: صف9 vTop=.4375 // خلية 19 بقت يافطة جامع r220
-      if (u > .75 && u < .875 && v > .25 && v < 3 / 8) hospitalCorner = true; // bf شريط blade v .25..375 // خلية blade 6 بقت لوحة مستشفى r220
-      if (Math.abs(u - .004) < 1e-9 && Math.abs(v - .4335) < 1e-9) bridgeCorner = true;
-      if (v > .21 && v < .25 && u < .25) stationCorner = true; } // bf خلية اسم محطة 512x64
+      if (Math.abs(u - .504) < 1e-9 && Math.abs(v - .546) < 1e-9) mosqueCorner = true; // bm أطلس 2560: صف9 vTop=.55
+      if (u > .75 && u < .875 && v > .4 && v < .5) hospitalCorner = true; // bm شريط blade v .4..5
+      if (Math.abs(u - .004) < 1e-9 && Math.abs(v - .546) < 1e-9) bridgeCorner = true;
+      if (v > .36 && v < .4 && u < .25) stationCorner = true;
+      if (v > .08 && v < .2 && u < .25) streetCorner = true; } // bm خلية اسم شارع 512x96
     assert.ok(bridgeCorner, 'bridge compacted corner uv');
     assert.ok(mosqueCorner, 'mosque sign cell19 uv');
     assert.ok(hospitalCorner, 'hospital sign blade cell6 uv');
-    assert.ok(stationCorner, 'station name cell uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
+    assert.ok(stationCorner, 'station name cell uv');
+    assert.ok(streetCorner, 'street name cell uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
   assert.equal(city.stats.poleQuadPoles, 245); // 16:15: +76 قائمة مظلة جوانب فقط (قمة/قاع مدفونان)
   assert.equal(city.stats.poleQuadTris, 245 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
@@ -1167,4 +1175,30 @@ test('بالوعات وتصريف (bk+bl): 24 غطاءً مستويًا و24 ش�
     h.axis === g.axis && h.along === g.along && h.off === -g.off &&
     h.len === g.len && h.width === g.width), 'شبكة بلا توأم متماثل');
   assert.deepEqual(planDrainage(), { manholes, grates }); // حتمي بلا rnd
+});
+
+test('لافتات أسماء شوارع (bm): 25 تقاطعًا بلوحتين زرقاوين متعامدتين بره الزبرا/المنحدر', () => {
+  const signs = planStreetNameSigns();
+  assert.equal(signs.length, 25);
+  assert.equal(new Set(signs.map(s => s.cx + ',' + s.cz)).size, 25);
+  const names = [...Object.values(STREET_NAMES.v), ...Object.values(STREET_NAMES.h)];
+  assert.equal(names.length, 10);
+  assert.equal(new Set(names).size, 10);
+  for (const sg of signs) {
+    // ركن رصيف: 1.9م بره الأسفلت (7) وبعيد عن منحدر الركن
+    // عند البردورة (7..7.3) وعن الزبرا (|إزاحة|<=6.3)
+    assert.ok(Math.abs(sg.x - sg.cx - 8.9) < 1e-9); assert.ok(Math.abs(sg.z - sg.cz - 8.9) < 1e-9);
+    assert.ok(sg.cornerOff - 7.3 >= 1.5, 'عمود على منحدر/بردورة');
+    assert.equal(sg.color, 0x123e8f); // مينا أزرق مصري
+    assert.equal(sg.plates.length, 2);
+    assert.equal(sg.plates[0].axis, 'v'); assert.equal(sg.plates[1].axis, 'h');
+    assert.equal(sg.plates[0].name, STREET_NAMES.v[sg.cx]);
+    assert.equal(sg.plates[1].name, STREET_NAMES.h[sg.cz]);
+    assert.deepEqual(sg.plates[0].faces, ['E', 'W']);
+    assert.deepEqual(sg.plates[1].faces, ['S', 'N']);
+    // قاع اللوحة فوق راس المشاة وطرفها لا يدخل صندوق التقاطع
+    assert.ok(sg.plateY - sg.plateH / 2 >= 2.3, 'لوحة واطية');
+    assert.ok(sg.cornerOff - sg.plateW / 2 > 7.3, 'طرف لوحة فوق منحدر');
+  }
+  assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
