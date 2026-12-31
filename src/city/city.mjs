@@ -485,6 +485,33 @@ export function planRoadStuds() {
   return studs;
 }
 
+// مطبات صناعية (bi): الشارع الرئيسي x=0 والعرضي z=60 في
+// منتصف البلوكات بعيدًا عن التقاطعات وفتحات اليوتيرن
+// (z=-30/+90). كل مطب وحدات ~1م صفراء/سوداء بالتبادل
+// (شيفرون المطب المصري) بارتفاع 14سم وعمق 1م بمقطع
+// مدرّج درجتين، وفجوة عند الجزيرة الوسطى في الرئيسي
+// وفجوة صرف 60سم عند الرصيفين. نقية بلا rnd.
+export function planSpeedBumps() {
+  const bumps = [];
+  const spots = [
+    ...[-150, -90, 30, 150].map(along => ({ axis: 'v', road: 0, along })),
+    ...[-150, -90, -30, 30, 90, 150].map(along => ({ axis: 'h', road: 60, along }))];
+  for (const sp of spots) {
+    const spans = sp.axis === 'v' ? [[-6.4, -1.4], [1.4, 6.4]] : [[-6.4, 6.4]];
+    const modules = [];
+    for (const [a, b] of spans) {
+      const n = Math.ceil((b - a) / 2), w = (b - a) / n;
+      for (let i = 0; i < n; i++) modules.push({
+        off: a + w * (i + .5), width: w,
+        color: (modules.length % 2 === 0) ? 0xf7b500 : 0x1a1a1a });
+    }
+    bumps.push({ ...sp, depth: 1.0, height: .14, modules,
+      x: sp.axis === 'v' ? sp.road : sp.along,
+      z: sp.axis === 'v' ? sp.along : sp.road });
+  }
+  return bumps;
+}
+
 
 // مواقف ميكروباص مظللة (bb+bc): 30 موقفًا — الرئيسي x=0
 // (12)، العرضي z=60 (12)، ورصيف الكورنيش الجنوبي z=-170.4
@@ -1774,6 +1801,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
   let busStops = 0, busStopBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let roadStuds = 0; // عواكس طريق (bh)
+  let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -4848,6 +4876,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     roadStuds++;
   }
 
+
+  // المطبات في trim القائم: درجتان لكل وحدة (قاعدة عمق 1م
+  // بارتفاع 7سم وقمة عمق 45سم حتى 14سم) بلون الشيفرون،
+  // صفر draw calls جديدة و20 مثلثًا/وحدة.
+  for (const bp of planSpeedBumps()) {
+    for (const md of bp.modules) {
+      const cx = bp.axis === 'v' ? bp.road + md.off : bp.along;
+      const cz = bp.axis === 'v' ? bp.along : bp.road + md.off;
+      const wAcross = bp.axis === 'v' ? md.width : bp.depth;
+      const dAlong = bp.axis === 'v' ? bp.depth : md.width;
+      pushTrim(M(cx, .035, cz, wAcross, .07, dAlong),
+        new THREE.Color(md.color));
+      pushTrim(M(cx, .105, cz,
+        bp.axis === 'v' ? md.width : .45, .07,
+        bp.axis === 'v' ? .45 : md.width),
+        new THREE.Color(md.color));
+      speedBumpModules++;
+    }
+    speedBumps++;
+  }
+
   // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
   // 15 صندوقًا/موقف × 30 = 450 صندوقًا، بلا مصدّمات (الرصيف
   // نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر). إحداثيات
@@ -5564,6 +5613,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
+    speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
