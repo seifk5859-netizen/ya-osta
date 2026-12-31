@@ -402,5 +402,36 @@ check("prep bars are labelled progressbars",
     index.includes("Object.keys(sv.prep?.truckTrainDone || {})"));
 }
 
+// --- r159: truck harsh cooldown in pure logic + pause choices + moto threshold ---
+{
+  let ht = startTraining(sanitizePrep({ truckDone: { drinks: 1 } }), "truck", "drinks");
+  let hr; do { hr = stepTraining(ht, drinks.fromPoint, 0, 0.5); ht = hr.state; } while (!hr.event);
+  hr = stepTraining(ht, { x: 0, z: 0 }, 10, 0.1, { harsh: true }); ht = hr.state;
+  check("first harsh braking after loading damages fragile cargo",
+    hr.event === "harsh" && ht.train.condition === 92 && ht.train.harsh === 1);
+  hr = stepTraining(ht, { x: 0, z: 0 }, 10, 0.1, { harsh: true }); ht = hr.state;
+  check("harsh every frame does not re-damage within 1.5s (pure cooldown, like moto)",
+    hr.event === "" && ht.train.condition === 92 && ht.train.harsh === 1);
+  hr = stepTraining(ht, { x: 0, z: 0 }, 10, 1.5, { harsh: true }); ht = hr.state;
+  check("harsh after the cooldown damages again",
+    hr.event === "harsh" && ht.train.condition === 84 && ht.train.harsh === 2);
+  check("old save without harshAt sanitizes so first harsh counts",
+    sanitizePrep({ truckDone: { drinks: 1 },
+      train: { kind: "truck", id: "drinks", idx: 1, condition: 100 } }).train.harshAt === -9);
+  check("pause carries the same survey/training choices the next-step text points to",
+    index.includes('id="pauseModesChoices"') && index.includes('id="busChoicesPause"') &&
+    index.includes('id="truckChoicesPause"') && index.includes('id="motoChoicesPause"') &&
+    index.includes("buildPrepChoices('busChoicesPause', 'bus')") &&
+    index.includes("buildPrepChoices('truckChoicesPause', 'truck')") &&
+    index.includes("buildMotoChoices('motoChoicesPause')") &&
+    index.includes("سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني</summary>"));
+  check("pause choice buttons do not inherit the big amber pause button style",
+    index.includes("#pause .ya-choices button{background:#ffffff14") &&
+    index.includes(".ya-choices button:disabled{opacity:.65"));
+  check("moto harsh threshold matches truck (normal 6m/s2 braking is not harsh)",
+    index.includes("harsh: decel > 8.5 && Math.abs(player.speed) > 2 });") &&
+    !index.includes("harsh: decel > 6"));
+}
+
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

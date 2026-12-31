@@ -73,7 +73,13 @@
   .ya-choices{display:grid;gap:8px;margin-top:8px}
   .ya-choices button{width:100%;min-height:48px;text-align:right;background:#ffffff14;color:#fff;border:1px solid #fff3;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;cursor:pointer;font-family:inherit;overflow-wrap:anywhere}
   .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800}
+  .ya-choices button:disabled{opacity:.65;cursor:not-allowed} /* زر تدريب مقفول/معاينة أثناء تدريبها: باين مقفول في الموبايل والاستراحة زي البداية */
   #phone .ya-choices button{background:#ffffff14;color:#fff}
+  #pause .ya-choices button{background:#ffffff14;color:#fff;border:1px solid #fff3;padding:10px 12px;font-size:14px;font-weight:400;text-align:right} /* أزرار مودات الاستراحة لا ترث كهرماني #pause button الكبير */
+  #pause .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800}
+  #pauseModesChoices{margin:10px 0;text-align:right}
+  #pauseModesChoices summary{min-height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+  #pauseModesChoices summary:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px}
   #phone .ya-line{border-top:1px solid #fff2;padding:6px 0;overflow-wrap:anywhere}
   #phone .ya-line:first-of-type{border-top:0}
   .ya-story .ya-prepbar{display:block}
@@ -737,6 +743,11 @@
   <div class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyPauseBarWrap"><i id="storyPauseBar" style="width:0%"></i></div>
   <p class="ya-nextstep" id="modesNextStepPause"></p>
   <p id="pauseModes" style="font-size:14px;line-height:1.8"></p>
+  <details id="pauseModesChoices"><summary>🎮 اختار/استأنف معاينة أو تدريب وردية بالتاكسي — سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني</summary>
+    <div class="ya-choices" id="busChoicesPause" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي من الاستراحة"></div>
+    <div class="ya-choices" id="truckChoicesPause" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي من الاستراحة"></div>
+    <div class="ya-choices" id="motoChoicesPause" aria-label="اختيار مسار موتوسيكل لمعاينته أو تدريب ورديته بالتاكسي من الاستراحة"></div>
+  </details>
   <button type="button" id="resumeBtn">كمّل الوردية ▶</button>
   <button type="button" class="ya-journalBtn" id="journalPauseBtn" aria-expanded="false" aria-controls="journalPause" style="background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📚 دفتر الوردية: كل الفصول</button>
   <div class="ya-journal" id="journalPause" hidden style="font-size:14px"></div>
@@ -789,7 +800,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r159 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r160 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2937,6 +2948,10 @@ function refreshStoryModes() {
   buildPrepChoices('busChoices', 'bus'); buildPrepChoices('truckChoices', 'truck');
   buildPrepChoices('busChoicesPhone', 'bus'); buildPrepChoices('truckChoicesPhone', 'truck');
   buildMotoChoices('motoChoices'); buildMotoChoices('motoChoicesPhone');
+  // الاستراحة: نفس أزرار المعاينة/التدريب (مطوية) — خطوة «تحت» الجاية
+  // كانت تشاور على أزرار مش موجودة هناك، فالاختيار من الاستراحة مستحيل.
+  buildPrepChoices('busChoicesPause', 'bus'); buildPrepChoices('truckChoicesPause', 'truck');
+  buildMotoChoices('motoChoicesPause');
   refreshPrepMarkers();
   set('modesPhoneText', MODES.map(m => `${m.icon} ${m.name}: ${m.status === 'playable' ? 'قابل للعب' : `معاينة وتدريب وردية بالتاكسي شغالين، تحضير ${m.id === 'bus' ? bus.pct : truck.pct}% — سواقته مش قابلة للعب لسه`}`).join(' • ') + ` • 🏍️ موتوسيكل: معاينة وتدريب وردية بالتاكسي شغالين، تحضير ${moto.pct}% — سواقته مش قابلة للعب لسه`);
   const linesBox = $('modesPhoneLines');
@@ -4269,7 +4284,7 @@ function step(dt) {
       if (mt.training) { // تدريب وردية موتوسيكل: مناولة بزمن + فرملة عنيفة تأذي الطرد
         const decel = dt > 0 ? ((step.trainPrevSpeed ?? player.speed) - player.speed) / dt : 0;
         const res = stepMotorcycleTraining(game.motoPrep, player.pos, player.speed, dt,
-          { clear: clearMoto, harsh: decel > 6 && Math.abs(player.speed) > 2 });
+          { clear: clearMoto, harsh: decel > 8.5 && Math.abs(player.speed) > 2 }); // نفس عتبة النقل: الفرملة العادية 6م/ث² كانت تأذي الطرد كل 1.5ث كأنها عنيفة
         game.motoPrep = res.state;
         if (nearMoto && Math.abs(player.speed) < 0.35 && !res.event) {
           const why = `🎓 اثبت واقف… مناولة تدريب الموتوسيكل ${res.dwellPct}% 🛑`;

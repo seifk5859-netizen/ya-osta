@@ -214,6 +214,7 @@ const cleanTrain = (raw, src) => {
     collected: Math.floor(num(raw.collected, 0, 0, 1e6)),
     condition: kind === 'truck' ? num(raw.condition, 100, 40, 100) : 100,
     harsh: Math.floor(num(raw.harsh, 0, 0, 999)),
+    harshAt: num(raw.harshAt, -9, -9, 1e6), // حفظ قديم بلا harshAt: أول فرملة عنيفة تتحسب
     elapsed: num(raw.elapsed, 0, 0, 1e6) };
 };
 
@@ -227,7 +228,7 @@ export function startTraining(state, kind, id) {
   if (!trainingUnlocked(state, kind, id)) return null;
   const s = sanitizePrep(state);
   return { ...s, train: { kind, id, idx: 0, dwell: 0, aboard: 0,
-    collected: 0, condition: 100, harsh: 0, elapsed: 0 } };
+    collected: 0, condition: 100, harsh: 0, harshAt: -9, elapsed: 0 } };
 }
 export const cancelTraining = state => ({ ...sanitizePrep(state), train: null });
 
@@ -287,10 +288,13 @@ export function stepTraining(state, pos, speed, dt, { clear = true, harsh = fals
   const dx = num(pos?.x, NaN) - t.x, dz = num(pos?.z, NaN) - t.z;
   const near = Number.isFinite(dx) && Math.hypot(dx, dz) <= PREP_RADIUS;
   const stopped = Math.abs(num(speed, Infinity)) < PREP_STOP_SPEED;
-  // فرملة عنيفة والحمولة محمّلة (بعد التحميل) تأذي حالتها، القابل للكسر أكتر.
-  if (harsh && tr.kind === 'truck' && tr.idx === 1 && !stopped) {
+  // فرملة عنيفة والحمولة محمّلة (بعد التحميل) تأذي حالتها، القابل للكسر
+  // أكتر — مرة كل 1.5ث زي الموتوسيكل، لا كل فريم يمرره المضيف فتتدمر
+  // الحمولة في أجزاء ثانية لو غابت مهلة المضيف.
+  if (harsh && tr.kind === 'truck' && tr.idx === 1 && !stopped
+      && tr.elapsed - tr.harshAt >= 1.5) {
     const load = truckLoadById(tr.id);
-    tr.harsh++;
+    tr.harsh++; tr.harshAt = tr.elapsed;
     tr.condition = Math.max(40, tr.condition - (load.fragile ? 8 : 2));
     const next = { ...s, train: tr };
     return { state: next, event: 'harsh', completed: false, rewardEgp: 0,
