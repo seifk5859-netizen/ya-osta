@@ -56,12 +56,13 @@ test('index.html wires markings module (no dead extraction)', () => {
   assert.ok(src.includes('planMinimapStatic(city.plan'));
 });
 
-test('main-street markings: worn paint, arrows, yellow curb, curb ramps', () => {
+test('citywide markings: worn paint, arrows, yellow curb, curb ramps on every street', () => {
   const p = planMainStreetMarkings(CENTERS, 14, 60, []);
   const by = k => p.paint.filter(q => q.kind === k).length;
   assert.equal(by('zebra'), 1848); assert.equal(by('stop'), 168);
-  assert.equal(by('arrow-shaft'), 12); assert.equal(by('curb-yellow'), 72);
-  assert.equal(by('ramp-tactile'), 72); assert.equal(p.wedges.length, 24);
+  assert.equal(by('arrow-shaft'), 168); assert.equal(by('arrow-head'), 336);
+  assert.equal(by('curb-yellow'), 216);
+  assert.equal(by('ramp-tactile'), 1008); assert.equal(p.wedges.length, 336);
   assert.ok(by('dash-eaten') > 20, 'eaten dashes ' + by('dash-eaten'));
   assert.ok(new Set(p.paint.map(q => q.shade.toFixed(3))).size > 50, 'worn shades vary');
   assert.ok(p.paint.every(q => q.shade > 0.4 && q.shade <= 1));
