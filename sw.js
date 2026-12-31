@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r206-2026-12-31';
+const BUILD = 'r207-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -96,7 +96,8 @@ function fetchWithTimeout(request, ms, cacheMode) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   return fetch(request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' })
-    .finally(() => clearTimeout(timer)); /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
+    .then(async (res) => { const body = await res.arrayBuffer(); clearTimeout(timer); return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers }); })
+    .catch((err) => { clearTimeout(timer); throw err; }); // r207 المهلة تشمل الجسم لا الـheaders بس، فجسم معلق لا يعلق التثبيت للأبد /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
 }
 
 // المطابقة داخل كاش البناء الحالي فقط: caches.match العامة تبحث في كل
@@ -171,7 +172,7 @@ self.addEventListener('install', (event) => {
       throw err;
     }
     try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'default'); if (three.ok) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
-    await self.skipWaiting();
+    // r207 بلا skipWaiting: الاستلام الفوري وسط تحميل يخلط كود ذاكرة قديم بكاش بناء جديد؛ الجديد ينتظر إغلاق التبويبات
   })());
 });
 
@@ -183,7 +184,7 @@ self.addEventListener('activate', (event) => {
         keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE)
           .map((k) => caches.delete(k))
       ))
-      .then(() => self.clients.claim())
+      // r207 بلا clients.claim لنفس سبب خلط النسخ أعلاه
   );
 });
 

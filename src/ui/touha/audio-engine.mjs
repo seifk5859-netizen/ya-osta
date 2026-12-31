@@ -35,7 +35,7 @@ export function createAudioEngine(opts = {}) {
   let engine = null, engineWatch = null, lastEngineCall = 0, crankUntil = 0; // مارش شغال: نغمة الموتور تستنى اللقطة لا تزنّ فوق الكرنك
   let noiseBuf = null, ambience = null, ambienceLevel = 0, cabin = 0; // بفر مشترك + أجواء واحدة + حجب كابينة 0..1
   const transients = new Set(); // كل نغمة/دفقة قصيرة مسجلة: بوز/تدمير يوقفها لا ترن ورا القائمة
-  let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, hornHeldSince = 0, ambTailUntil = 0, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
+  let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, hornHeldSince = 0, ambTailUntil = 0, ambRetry205 = null, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
   let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, curTag = null, ambTimer = null, radioStatic = null, footSide = 1; // r72 وسم نغمات الراديو لإيقافها عند القفل/التبديل // r71 راديو عربية إجرائي seq432
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, door: -9, doorOpen: -9, doorClose: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
@@ -244,7 +244,7 @@ export function createAudioEngine(opts = {}) {
     let made = null;
     try {
       if (!ambience) {
-        const buf = noise(); if (!buf || active + fading >= maxVoices || Date.now() < ambTailUntil) return false; // r85 لا مصدر ثانٍ فوق ذيل الأول
+        const buf = noise(); if (!buf || active + fading >= maxVoices) return false; if (Date.now() < ambTailUntil) { if (!ambRetry205) ambRetry205 = setTimeout(() => { ambRetry205 = null; if (ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); }, ambTailUntil - Date.now() + 10); return false; } // r207 أجواء مطرودة كانت تموت للأبد عند مضيف change-only // r85 لا مصدر ثانٍ فوق ذيل الأول
         const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = 0.6;
         const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 0.4;
         const g = ctx.createGain(); g.gain.value = 0.0001;

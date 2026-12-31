@@ -377,11 +377,28 @@
  #gearKnob{left:calc(50% - 7px);top:calc(50% - 7px);width:14px;height:14px}
  #minimap{width:68px;height:68px;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px));border-radius:14px}
 }
-@media (min-width:901px){
+@media (min-width:901px) and (min-height:421px){
  #start h1{font-size:48px}
  #startBtn{min-height:72px;font-size:26px}
  #speed{width:148px}
  #gearGate{width:104px;height:42px;--gate-x:39px;margin-left:auto;margin-right:auto}
+}
+
+@media (max-width:640px) and (min-height:421px){ /* r207 عدسات بورتريه */
+ #driveRadioBtn{left:calc(174px + env(safe-area-inset-left,0px));top:calc(64px + env(safe-area-inset-top,0px));width:48px;max-width:48px;overflow:hidden}
+ #touha-phone{padding-top:56px;max-height:min(262px,calc(100dvh - 453px))}
+ #touha-steer-hint{left:148px;max-width:204px}
+ #start .card{padding-bottom:90px;scroll-padding-bottom:76px}
+}
+@media (max-height:420px){ /* r207 عدسة لاندسكيب قصير */
+ #touha-jobstrip.td-below-offer{top:calc(100dvh - 128px);max-height:120px}
+ body:has(#touha-drive) #dialogue{bottom:198px!important}
+}
+@media (min-width:641px) and (max-height:420px){
+ #objective{left:308px;transform:none;max-width:min(320px,calc(100vw - 456px))}
+}
+@media (max-width:640px) and (max-height:420px){
+ #objective{left:294px;transform:none;max-width:198px}
 }
 </style>
 <script type="importmap">
@@ -1129,7 +1146,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r206 · 2026-12-31'; // r206 سفر فعلي أثناء فرملة المشاة بدل تجميد موضع من الكشف // r205 شهد فوق r204: انحناء رفع ووش هدف للبطل (توحة seq1014)
+const BUILD_STAMP = 'build r207 · 2026-12-31'; // r207 توحة فوق r207: نتيجة عرض مجهولة وبنزين+فرامل وخلط نسخ SW (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2972,14 +2989,7 @@ function handleOfferResult(r) {
     else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; restoredOfferPending = false; schedulePassengerOffer(3); toast(offerGoneToast167('اتلغى العرض 🚖')); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد // r167 ورجوع المعاينة/التدريب معلن
     return;
   }
-  if (!offerCandidate || !sameId84(offerCandidate.offerId)) {
-    // نتيجة مجهولة/قديمة (id لا يطابق مرشحًا ولا راكبًا): تصفير
-    // المرشح المعلّق واسترداد العروض، لا قفل للأبد (تدقيق C)
-    if (offerCandidate?.offered) offerCandidate = null;
-    offerAge = 0;
-    if (r?.accepted) slice?.setJobStage?.('cancelled'); // r82 قبول بلا مرشح لا يزرع يتيمًا
-    schedulePassengerOffer(3);
-    return; }
+  if (!offerCandidate || !sameId84(offerCandidate.offerId)) return; // r207 نتيجة مجهولة/مكررة: تجاهل كامل، كانت تمسح مرشحًا حيًا وتلغي شغلانة مقبولة
   if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; restoredOfferPending = false; revealPassenger(passenger); const saved197 = persist(); window.__yaDiag?.log('GOAL', 'offer accepted kind=' + (passenger.kind || 'job') + ' saved=' + saved197); toastSaved(saved197, passenger.kind === 'delivery' ? `قبلت طلب دليفري من ${passenger.shopName} 📦 روح استلمه — ده هدفك دلوقتي` : `قبلت راكب: ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه — ده هدفك دلوقتي`); } // r197 قبول معلن بنوعه ومحفوظ فورًا، لا استبدال هدف صامت // r67
   else { offerCandidate = null; offerAge = 0; restoredOfferPending = false; schedulePassengerOffer(4); toast(offerGoneToast167(r?.expired ? 'العرض راح عليك ⏰' : 'رفضت العرض ❌')); } // رفض/انتهاء فعلي: لا راكب مكشوف، والمعاينة/التدريب يرجعان معلنين (r167 الانتهاء كان يتلبس «رفضت»)
 }
@@ -4638,7 +4648,7 @@ function step(dt) {
     const fuelBefore156 = vehicle.fuelLiters;
     const throttle1149 = gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0;
     stepVehicle(vehicle, { throttle: throttle1149, // أوتوماتيك لا يموت بغيار مانويل قديم
-      reverse: brake && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
+      reverse: brake && !gas && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
       brake: brake && (player.speed > 0.35 || player.speed < -0.35 || (gearboxMode === 'manual' && manualGear !== -1)) ? 0.8 : 0, // فرامل تمسك في المور/الأول وتوقف الريفرس السريع، والرجوع بس في R/أوتوماتيك من وقوف
       handbrake: hand, steer: steerTarget,
       grade: (grade199 = bumpPoseAt(player.pos.x, player.pos.z, player.heading, roadCenters, MEDIAN.avenueX).grade) }, dt); // طلوع المطب يقاوم كمنحدر حقيقي // r199 grade للوج/driveWhy
@@ -4692,7 +4702,7 @@ function step(dt) {
       const fx = -Math.sin(player.heading), fz = -Math.cos(player.heading);
       let pedHit = false;
       const intended162 = gas ? 1 : brake ? -1 : Math.sign(player.speed);
-      let pedAhead206 = Infinity; // r206 أقرب حابس على اتجاه الحركة: يقرر تجميد الموضع أو سفر الفرملة
+      let pedAhead206 = Infinity; // r207 أقرب حابس على اتجاه الحركة: يقرر تجميد الموضع أو سفر الفرملة
       const testPed = (x, z) => { const dx = x - player.pos.x, dz = z - player.pos.z;
         const along162 = dx * fx + dz * fz, side162 = dx * fz - dz * fx;
         const driveHit206 = pedBlocksDrive(along162, side162, intended162, player.speed);
@@ -4702,7 +4712,7 @@ function step(dt) {
           pedAhead206 = Math.min(pedAhead206, along162 * intended162);
         return hit206; }; // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
-      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlocker197 ??= w; } // r206 فحص الكل: الأقرب يحكم التجميد لا أول القائمة
+      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlocker197 ??= w; } // r207 فحص الكل: الأقرب يحكم التجميد لا أول القائمة
 
       for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
         if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlocker197 ??= m; } // r199 راكب الوقفة يوسّع زي الماشي، كان حبسًا بلا مخرج
@@ -4730,7 +4740,7 @@ function step(dt) {
         const speedBefore206 = player.speed; // شرط تجميد الموضع يقرأ ما قبل الفرملة لا بعدها
         vehicle.speed = Math.abs(player.speed) <= 0.35 ? 0 : pedBrakeSpeed(player.speed, dt);
         player.speed = vehicle.speed;
-        // r206 إرجاع الموضع كل خطوة (r199) كان يلغي سفر بروفايل r202:
+        // r207 إرجاع الموضع كل خطوة (r199) كان يلغي سفر بروفايل r202:
         // السرعة تنخفض في العداد والعربية شبه مجمدة من لحظة الكشف.
         // السفر هو الفرملة المتدرجة؛ التجميد قرب الوقوف (ضد زحف r199
         // ~9سم/ث خلال الجسم) أو عند فجوة صدام 1م فقط (دخول متأخر).

@@ -671,12 +671,17 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     try { globalThis.localStorage?.setItem('touha-steer-hint-v1', '1'); } catch {} };
   const btns = {}; const btnHandlers = {}; const btnList = []; const caps = {}; const icons = {}; const startX = new Map(); const lastHit = new Map();
   const geometricAction163 = (x, y) => { // r163 طبقة HUD فوق الزر تخطف elementFromPoint فيتحرر بنزين ممسوك رغم الصباع فوقه هندسيًا
+    let best205 = null, bestD205 = Infinity; // r207 أقرب حافة لا أول تطابق: فجوة 7px بتوسيع 5 كانت ترجع فرامل بدل بنزين ويسار بدل يمين
     for (const [kind, b] of Object.entries(btns)) {
       if (b.hidden) continue;
       const r = b.getBoundingClientRect?.();
-      if (r && x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5) return kind;
+      if (r && x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5) {
+        const dx205 = Math.max(r.left - x, 0, x - r.right), dy205 = Math.max(r.top - y, 0, y - r.bottom);
+        const d205 = dx205 * dx205 + dy205 * dy205;
+        if (d205 < bestD205) { bestD205 = d205; best205 = kind; }
+      }
     }
-    return null;
+    return best205;
   };
   const evScratch = { type: '', pointerId: 0, control: null, dx: 0, sens: 1 }; // حدث خدش: reduce يقرأه متزامنًا ولا يحتفظ به، فلا كائن لكل pointermove
   const reduce = (type, pointerId, control, dx = 0, sens = 1) => {

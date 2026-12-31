@@ -309,7 +309,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #gearKnob{left:calc(50% - 7px);top:calc(50% - 7px);width:14px;height:14px}
  #minimap{width:68px;height:68px;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px));border-radius:14px}
 }
-@media (min-width:901px){
+@media (min-width:901px) and (min-height:421px){
  #start h1{font-size:48px}
  #startBtn{min-height:72px;font-size:26px}
  #speed{width:148px}
@@ -475,7 +475,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const lookRow = mkSetRow('lookSensitivity', [[0.6, '👀 نظر هادي'], [1, '👀 نظر عادي'], [1.6, '👀 نظر سريع']], 'حساسية النظر');
   const steerRow = mkSetRow('steerSensitivity', [[0.6, '🎯 توجيه هادي'], [1, '🎯 توجيه عادي'], [1.6, '🎯 توجيه سريع']], 'حساسية التوجيه');
   const qualRow = mkSetRow('quality', [['low', '🎨 جودة خفيفة'], ['medium', '🎨 جودة متوسطة'], ['high', '🎨 جودة عالية']], 'الجودة');
-  const gearRow = mkSetRow('gearbox', [['auto', '⚙️ فتيس أوتوماتيك'], ['manual', '🕹️ فتيس مانويل + دبرياش']], 'الفتيس (مانويل: Q/E أو أزرار الغيار، والدبرياش Shift/زر الدبرياش)');
+  const gearRow = mkSetRow('gearbox', [['auto', '⚙️ فتيس أوتوماتيك'], ['manual', '🕹️ فتيس مانويل + دبرياش']], 'الفتيس (مانويل: Q/E أو أزرار الغيار، والدبرياش زر الدبرياش في اللمس)');
   const radioRow = mkSetRow('radio', [['off', '📻 الراديو مقفول'], ['shaabi', '📻 شعبي'], ['tarab', '📻 طرب'], ['news', '📻 أخبار وطريق']], 'راديو العربية'); // r71 seq432
   const hostEl = doc.createElement('div'); hostEl.className='tp-host'; hostEl.hidden = !hostSlot;
   panel.append(status, head, apps, hero, view, action, msg, chargeRow, offerRow, jobRow, volRow, sizeRow, textRow, vibRow, lookRow, steerRow, qualRow, gearRow, radioRow, hostEl);

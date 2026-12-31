@@ -174,8 +174,9 @@ export function createHeroController(opts = {}) {
         if (gearLeft <= 0) { gearLeft = 0; apply(); } } // رجوع اليد للدركسيون بعد النقلة
       if (doorLeft > 0) { doorLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0));
         if (doorLeft <= 0) { doorLeft = 0; apply(); } } // فك مقبض الباب بعد الفتح
-      const pose = animator.update(dt);
-      const poseL = animatorLeft.update(dt);
+      const dtAnim205 = dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // r207 dt خام سالب/ضخم كان يقفز باليد والجسم مقيد
+      const pose = animator.update(dtAnim205);
+      const poseL = animatorLeft.update(dtAnim205);
       if (mode === 'drive' || mode === 'motorcycle') { const dStep = dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0));
         try { hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * dStep)); if (hero.stamina >= 0.25) hero.exhausted = false; } catch {} // قاعد سايق: التعب يرجع، وInfinity بسقف 0.5ث زي باقي المسارات
         // قاعد: ميلان/إيقاع المشية ينحسران لصفر بدل تجميد آخر وضعية مشي
