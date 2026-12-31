@@ -383,7 +383,12 @@ function yieldGap(graph, vehicles, v) {
         }
         continue;
       }
-      if (deadlockBreak) continue;
+      // كسر الجمود لا يبرر العبور من خلال عربية واقفة فعلًا في نقطة القطع:
+      // بذرة 1 عند dt=1/30 عربية واقفة عند مدخل قوسها سادّة حارة الخروج،
+      // واللي في الصندوق كسر جمودها بعد 4ث وعدّت من خلالها (مركزان 0.4م).
+      const occupied = o.speed < 0.5 && dOther > -VEHICLE_LENGTH / 2
+        && dOther < VEHICLE_LENGTH / 2;
+      if (deadlockBreak && !occupied) continue;
       const tMe = dMe / Math.max(v.speed, 0.8);
       const tOther = Math.max(dOther, 0) / Math.max(o.speed, 0.8);
       // أولوية بإخلاء: الوصول لنقطة القطع قبله بشوية مش كفاية لو جسمي لسه
