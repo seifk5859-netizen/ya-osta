@@ -109,3 +109,29 @@ test('countdown counts current state and never disagrees with phase', () => {
   assert.equal(SEGMENTS[8].reduce((a,b)=>a+b,0), 7);
   assert.equal(SEGMENTS[1].reduce((a,b)=>a+b,0), 2);
 });
+
+// حزمة (aw): إشارة مشاة + عدّاد أصغر جنب الرأس المعلقة (seq1011)
+import { pedestrianState, COUNTDOWN, PED } from '../src/roads/signals.mjs';
+test('pedestrian signal: green only while cross axis green with clearance left', () => {
+  // box serves crossing its own approach: NS approach held red while EW green
+  assert.equal(pedestrianState(0, 'ns'), 'red');        // NS traffic green
+  assert.equal(pedestrianState(21, 'ns'), 'green');     // EW green starts
+  assert.equal(pedestrianState(32.5, 'ns'), 'green');   // EW 5 left
+  assert.equal(pedestrianState(33.5, 'ns'), 'red');     // EW 4 left: clearance
+  assert.equal(pedestrianState(37, 'ns'), 'red');       // EW amber
+  assert.equal(pedestrianState(0, 'ew'), 'green');      // NS green, EW held
+  assert.equal(pedestrianState(21, 'ew'), 'red');
+  for (let t = 0; t < 200; t += 0.31) for (const axis of ['ns', 'ew']) {
+    if (pedestrianState(t, axis, 7) === 'green') {
+      const cross = axis === 'ns' ? 'ew' : 'ns';
+      assert.equal(signalPhaseAt(t, 7)[cross], 'green');
+      assert.equal(signalPhaseAt(t, 7)[axis], 'red');
+      assert.ok(countdownSeconds(t, cross, 7) > PED.clearSeconds);
+    }
+  }
+  // العدّاد أصغر من رأس الإشارة وجنب المعلقة فوق الحارة
+  assert.ok(COUNTDOWN.panelW > SIGNAL.headW && COUNTDOWN.panelW < 0.5);
+  assert.ok(COUNTDOWN.panelH < SIGNAL.headH / 2);
+  assert.ok(Math.abs(COUNTDOWN.panelX - (-MAST.armReach + 0.47)) < 1e-9);
+  assert.ok(PED.centreY + PED.boxH / 2 < SIGNAL.headCentreY - SIGNAL.headH / 2);
+});
