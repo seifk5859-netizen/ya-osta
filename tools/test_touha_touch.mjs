@@ -57,7 +57,7 @@ const doc8 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const inputs8 = [];
 const tc8 = mountTouchControls({ doc: doc8, onInput: i => inputs8.push(i) });
-const gasBtn8 = doc8.body.children[0].children[1].children[1].children[1];
+const gasBtn8 = doc8.body.children[0].children[1].children[2].children[1];
 tc8.setEnabled(false); inputs8.length = 0;
 gasBtn8.l.keydown({ key: ' ', repeat: false, preventDefault(){} });
 ok(tc8.input().gas === false && inputs8.length === 0, 'keyboard cannot drive while disabled');
@@ -71,7 +71,7 @@ ok(CSS7.includes('@media (max-width:400px)'), 'narrow screens shrink touch clust
 const doc9 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, _l: {}, addEventListener(k,f){this._l[k]=f;}, removeEventListener(){} };
 const tc9 = mountTouchControls({ doc: doc9, onInput: () => {} });
-const gasBtn9 = doc9.body.children[0].children[1].children[1].children[1];
+const gasBtn9 = doc9.body.children[0].children[1].children[2].children[1];
 gasBtn9.l.keydown({ key: ' ', repeat: false, preventDefault(){} });
 ok(tc9.input().gas === true, 'keyboard space holds gas');
 gasBtn9.l.blur();
@@ -97,7 +97,7 @@ ok(tc9b.mode === 'drive', 'destroy is final: setMode after destroy ignored');
 const doc9c = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc9c = mountTouchControls({ doc: doc9c, onInput: () => {} });
-const gasBtn9c = doc9c.body.children[0].children[1].children[1].children[1];
+const gasBtn9c = doc9c.body.children[0].children[1].children[2].children[1];
 gasBtn9c.l.pointerdown({ pointerId: 2, preventDefault(){} });
 tc9c.setMode('drive');
 ok(tc9c.input().gas === true, 'redundant setMode does not cut driving');
@@ -132,7 +132,7 @@ let emits11 = 0;
 const doc11 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc11 = mountTouchControls({ doc: doc11, onInput: () => emits11++ });
-const gas11 = doc11.body.children[0].children[1].children[1].children[1];
+const gas11 = doc11.body.children[0].children[1].children[2].children[1];
 gas11.l.pointerdown({ pointerId: 7, preventDefault(){} });
 const afterDown11 = emits11;
 gas11.l.pointerup({ pointerId: 7 });
@@ -146,7 +146,7 @@ let emits12 = 0; const acts12 = [];
 const doc12 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc12 = mountTouchControls({ doc: doc12, onInput: () => emits12++, onAction: a => acts12.push(a) });
-const gas12 = doc12.body.children[0].children[1].children[1].children[1];
+const gas12 = doc12.body.children[0].children[1].children[2].children[1];
 gas12.l.pointerdown({ pointerId: 1, button: 2, preventDefault(){} });
 ok(tc12.input().gas === false, 'right click does not drive');
 gas12.l.keydown({ key: ' ', preventDefault(){} });
@@ -174,7 +174,7 @@ right13.l.pointerdown({ pointerId: 2, button: 0, preventDefault(){} });
 left13.l.pointerup({ pointerId: 1 });
 ok(tc13.input().steer === 1 && !left13.className.includes('td-on'), 'released steer button unlights');
 tc13.setMode('foot');
-const run13 = doc13.body.children[0].children[1].children[0].children[1];
+const run13 = doc13.body.children[0].children[1].children[1].children[1];
 const e13 = emits13;
 run13.l.pointerdown({ pointerId: 3, button: 0, preventDefault(){} });
 ok(tc13.heroInput(0).run === true && run13.className.includes('td-on') && emits13 > e13, 'run button lights and emits in foot mode');
@@ -291,7 +291,7 @@ const doc31 = { head: new El7(), body: new El7(), createElement: () => new El7()
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const acts31 = [];
 const tc31 = mountTouchControls({ doc: doc31, onAction: a => acts31.push(a) });
-const interact31 = doc31.body.children[0].children[1].children[0].children[2];
+const interact31 = doc31.body.children[0].children[1].children[1].children[2];
 interact31.l.pointerdown({ pointerId: 1, button: 0, preventDefault(){} });
 ok(acts31.join() === 'interact', 'r31 legacy interact fires before any setInteract');
 ok(tc31.setInteract({ label: 'اركب' }) === true && tc31.setInteract({ label: 'اركب' }) === false, 'r31 setInteract throttled by change');
@@ -386,7 +386,7 @@ const doc34b = { head: new El7(), body: new El7(), createElement: () => new El7(
   getElementById: () => null, elementFromPoint: () => ({ dataset: { action: 'right' } }),
   addEventListener(){}, removeEventListener(){} };
 const tc34b = mountTouchControls({ doc: doc34b, onInput: () => {} });
-const gas34b = doc34b.body.children[0].children[1].children[1].children[1];
+const gas34b = doc34b.body.children[0].children[1].children[2].children[1];
 gas34b.l.pointerdown({ pointerId: 1, clientX: 200, clientY: 0, button: 0, preventDefault(){} });
 gas34b.l.pointermove({ pointerId: 1, clientX: 200, clientY: 0, buttons: 1 });
 ok(tc34b.input().steer === 1, 'r34 slide gas->right full steer');
@@ -437,7 +437,7 @@ const root37 = doc37.body.children[0];
 const hint37 = root37.children.find(c => c.id === 'touha-steer-hint');
 ok(!!hint37 && hint37.hidden === true, 'r37 steer-drag hint built hidden until first steering hold');
 const left37 = root37.children[0].children[1].children[0];
-const brake37 = root37.children[1].children[1].children[0];
+const brake37 = root37.children[1].children[2].children[0];
 ok(brake37.children.at(-1).textContent === 'فرامل/رجوع' && brake37.attrs['aria-label'] === 'فرامل ورجوع',
   'r42 brake caption says reverse too, full name in aria-label');
 // عدّ كتابات className/aria-pressed على الأزرار أثناء سحبة طويلة
@@ -1213,3 +1213,16 @@ console.log(`touha touch tests round69: ${n}/${n} passed`);
      'r70 slideEdge in emit signature, addCallbacks no original duplicate');
 }
 console.log(`touha touch tests round70: ${n}/${n} passed`);
+
+// جولة 71 لمس: دبرياش وغيار مانويل
+{
+  const st71 = createTouchInput();
+  reduceTouchEvent(st71, { type: 'down', pointerId: 1, control: 'clutch' });
+  ok(deriveDriveInput(st71).clutch === true, 'r71 clutch held in drive input');
+  reduceTouchEvent(st71, { type: 'up', pointerId: 1, control: 'clutch' });
+  ok(deriveDriveInput(st71).clutch === false, 'r71 clutch released');
+  reduceTouchEvent(st71, { type: 'down', pointerId: 2, control: 'gearUp' });
+  reduceTouchEvent(st71, { type: 'down', pointerId: 3, control: 'gearDown' });
+  ok(drainActions(st71).join(',') === 'gearUp,gearDown', 'r71 gear shift edge actions fire once each');
+}
+console.log(`touha touch tests round71: ${n}/${n} passed`);

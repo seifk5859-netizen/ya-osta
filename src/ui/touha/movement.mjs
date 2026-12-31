@@ -553,6 +553,6 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
-                             : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > 0 ? 0 : dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
+                             : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > SPEEDS.walk ? 0 : /* منهك/مسكة تمنع الجري: زر الجري لا يجمد الاسترجاع للأبد */ dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
   return fillResult(out, state, speed, hit, footfalls);
 }

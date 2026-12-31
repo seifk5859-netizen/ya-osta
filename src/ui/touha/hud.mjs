@@ -34,6 +34,9 @@ export const TOUHA_HUD_CSS = `
  background:#10151ae8;border:1px solid #fff3;border-radius:24px;padding:14px;color:#fff;
  font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;box-shadow:0 12px 40px #000a}
 #touha-phone[hidden]{display:none}
+#touha-phone.tp-mounted{left:auto;right:calc(10px + env(safe-area-inset-right,0px));top:auto;bottom:calc(296px + (var(--td-scale,1) - 1)*120px + env(safe-area-inset-bottom,0px));width:min(280px,72vw);max-height:calc(100dvh - 396px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));border:3px solid #263238;box-shadow:0 10px 28px #000a} /* r71 seq432: موبايل على مثبت التابلوه وانت سايق، في اليد على رجليك */
+@media (max-height:420px){#touha-phone.tp-mounted{bottom:calc(132px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 196px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* مثبت فوق الدواسات لا فوقها (مراجعة HUD r71) */
+#touha-phone.tp-mounted::before{content:'📱 على المثبت';display:block;font-size:12px;font-weight:800;opacity:.85;margin-bottom:4px}
 #touha-phone .tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #touha-phone .tp-title{font-size:18px;font-weight:800}
 #touha-phone .tp-batt{font-size:13px;opacity:.9}
@@ -98,7 +101,7 @@ export const TOUHA_HUD_CSS = `
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onBeforeRespond = null, onAction = null,
                                  onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null, onCancelJob = null, settings = null, onSettings = null, phoneKey = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy؛ phoneKey اختياري (مثل 'KeyP') افتراضيًا لا مفتاح
-  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, setPaused: () => false, guardPromoted: () => false, refreshHost: () => false, settings: { buttonScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium' }, hornHeld: () => 0, destroy() {} }); // شكل آمن كامل فعلًا
+  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, setPaused: () => false, guardPromoted: () => false, refreshHost: () => false, settings: { buttonScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium', gearbox: 'auto', radio: 'off' }, hornHeld: () => 0, destroy() {} }); // شكل آمن كامل فعلًا
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
 
@@ -228,8 +231,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const lookRow = mkSetRow('lookSensitivity', [[0.6, '👀 نظر هادي'], [1, '👀 نظر عادي'], [1.6, '👀 نظر سريع']], 'حساسية النظر');
   const steerRow = mkSetRow('steerSensitivity', [[0.6, '🎯 توجيه هادي'], [1, '🎯 توجيه عادي'], [1.6, '🎯 توجيه سريع']], 'حساسية التوجيه');
   const qualRow = mkSetRow('quality', [['low', '🎨 جودة خفيفة'], ['medium', '🎨 جودة متوسطة'], ['high', '🎨 جودة عالية']], 'الجودة');
+  const gearRow = mkSetRow('gearbox', [['auto', '⚙️ فتيس أوتوماتيك'], ['manual', '🕹️ فتيس مانويل + دبرياش']], 'الفتيس (مانويل: Q/E أو أزرار الغيار، والدبرياش Shift/زر الدبرياش)');
+  const radioRow = mkSetRow('radio', [['off', '📻 الراديو مقفول'], ['shaabi', '📻 شعبي'], ['tarab', '📻 طرب'], ['news', '📻 أخبار وطريق']], 'راديو العربية'); // r71 seq432
   const hostEl = doc.createElement('div'); hostEl.className='tp-host'; hostEl.hidden = !hostSlot;
-  panel.append(head, apps, view, action, msg, chargeRow, offerRow, jobRow, volRow, sizeRow, vibRow, lookRow, steerRow, qualRow, hostEl);
+  panel.append(head, apps, view, action, msg, chargeRow, offerRow, jobRow, volRow, sizeRow, vibRow, lookRow, steerRow, qualRow, gearRow, radioRow, hostEl);
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; // aria-live في render: إعلان مرة عند وصول العرض، لا العدّاد كل ثانية
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
@@ -528,7 +533,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   render(true);
   return {
     ok: true, render, update: () => render(false), hornHeld: () => hornHeldCount?.() ?? 0, setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){setHidden(stam,true);stam._pct=undefined;return false;} const pct=Math.round(n*100), hide=n>=0.999; if(pct===stam._pct && stam.hidden===hide) return true; if(hide && stam.hidden && stam._pct===undefined){stam._pct=pct;return true;} stam._pct=pct; setHidden(stam,hide); setAttr(stam,'aria-valuenow',String(pct)); const tr=`scaleX(${pct/100})`; if(stamBar.style.transform!==tr) stamBar.style.transform=tr; const bg=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; if(stamBar.style.background!==bg) stamBar.style.background=bg; return true; }, // تعب مرئي قبل البطء المفاجئ؛ scaleX ولون عند تغير الشريط بس
-    setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; const clean = {}; for (const k of ['buttonScale','lookSensitivity','steerSensitivity']) if (Number.isFinite(hnum(partial[k]))) clean[k] = Math.min(2, Math.max(0.5, hnum(partial[k]))); if (typeof partial.vibration === 'boolean') clean.vibration = partial.vibration; if (['low','medium','high'].includes(partial.quality)) clean.quality = partial.quality; Object.assign(playerSettings, clean); return render(true); }, get settings(){ return { ...playerSettings }; },
+    setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; const clean = {}; for (const k of ['buttonScale','lookSensitivity','steerSensitivity']) if (Number.isFinite(hnum(partial[k]))) clean[k] = Math.min(2, Math.max(0.5, hnum(partial[k]))); if (typeof partial.vibration === 'boolean') clean.vibration = partial.vibration; if (['low','medium','high'].includes(partial.quality)) clean.quality = partial.quality; if (['auto','manual'].includes(partial.gearbox)) clean.gearbox = partial.gearbox; if (['off','shaabi','tarab','news'].includes(partial.radio)) clean.radio = partial.radio; Object.assign(playerSettings, clean); return render(true); }, get settings(){ return { ...playerSettings }; },
+    setMounted(v){ if (destroyed) return false; const on = !!v; if (panel.classList?.contains?.('tp-mounted') === on) return true; try { panel.classList?.toggle?.('tp-mounted', on); } catch {} return true; }, get mounted(){ return !!panel.classList?.contains?.('tp-mounted'); }, // r71 seq432 مثبت/يد
     setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; if (!hudPaused && hornHeldCount?.() > 0) try { audio?.unlock?.(); audio?.setHorn?.(true); } catch {} return render(true); }, // كلاكس HUD ممسوك عبر البوز يرجع عند الفك والصوبع لسه ضاغط // بلا render قسري كل فريم من frame({paused})
     guardPromoted(key){ if (destroyed) return false; if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
     notifyChanged: () => render(true), resetConfirms(){ if (destroyed) return false; confirmSend = null; confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; jobCancel.textContent = 'إلغاء الطلب الشغال'; return true; }, refreshHost(){ lastHostKey = null; return render(true); }, // مضيف غيّر محتواه (رد جار) يطلب تحديثًا صريحًا

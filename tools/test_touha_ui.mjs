@@ -2922,8 +2922,8 @@ console.log(`touha ui tests round55: ${n}/${n} passed`);
      idx56.includes("slice.setJobStage('dropoff', { sound: false })") && idx56.includes("slice.setJobStage('done', { sound: payout - debtPaid > 0 })"),
      'r56 passenger offers wired through phone banner');
   ok(idx56.includes('sliceFrame.rpm = drive ? vehicle.rpm : 0') && idx56.includes('vehicle.engineLoad') &&
-     idx56.includes('brake: phoneOpen && player.speed > 0.35 ? 0.6 : 0'),
-     'r56 real vehicle audio + phone-open soft brake');
+     idx56.includes('موبايل على المثبت: القيادة شغالة'),
+     'r56 real vehicle audio + mounted phone keeps driving (r71 seq432)');
   ok(idx56.includes('jerrycanLiters') && idx56.includes('processFixedCosts') && idx56.includes('cleanNeighborMap') &&
      idx56.includes('شبعان على الآخر'), 'r56 jerrycan + rent/installment arrears + save sanitize + food guard');
   const mount56 = fs56.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
@@ -4158,3 +4158,23 @@ console.log(`touha ui tests round69: ${n}/${n} passed`);
      'r70 hostStale exposed, no door on restore, stopHorn clears pending');
 }
 console.log(`touha ui tests round70: ${n}/${n} passed`);
+
+// جولة 71 (seq432): فتيس مانويل/أوتوماتيك، راديو عربية، موبايل على مثبت، كاميرا مقصورة
+{
+  const a71 = createAudioEngine({ maxVoices: 12 });
+  ok(a71.setRadio('shaabi') === 'shaabi' && a71.radio === 'shaabi', 'r71 radio shaabi station state');
+  ok(a71.setRadio('bogus') === 'off' && a71.radio === 'off', 'r71 radio bogus station -> off');
+  ok(a71.setRadioPaused(true) === true && a71.setRadioPaused(false) === false, 'r71 radio pause gate');
+  const fs71 = await import('node:fs');
+  const idx71 = fs71.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx71.includes('shiftGear') && idx71.includes('GEAR_CAPS') && idx71.includes('engineStalled')
+     && idx71.includes("e.code === 'KeyR'") && idx71.includes('كاميرا المقصورة'),
+     'r71 index: manual gearbox+clutch, radio key, interior camera');
+  const hud71 = fs71.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const wire71 = fs71.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  const mount71 = fs71.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(hud71.includes("mkSetRow('gearbox'") && hud71.includes("mkSetRow('radio'") && hud71.includes('tp-mounted')
+     && wire71.includes("gearbox: ['auto','manual']") && mount71.includes('audioFrame.mounted = !foot'),
+     'r71 settings rows + mounted phone plumbing');
+}
+console.log(`touha ui tests round71: ${n}/${n} passed`);

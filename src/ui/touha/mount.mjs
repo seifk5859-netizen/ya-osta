@@ -32,7 +32,7 @@ const numStr = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim
 const hostBool = v => v === 'false' || v === '0' ? false : !!v;
 const boolVal = v => (typeof v === 'boolean' || v === 1 || v === 0 || v === 'true' || v === 'false' || v === '1' || v === '0') ? hostBool(v) : undefined; // فاسد = غير مصرّح
 const pickSettings = v => { const o = {}; if (!v || typeof v !== 'object') return o;
-  for (const k of ['buttonScale','vibration','lookSensitivity','steerSensitivity','quality'])
+  for (const k of ['buttonScale','vibration','lookSensitivity','steerSensitivity','quality','gearbox','radio'])
     try { if (v[k] !== undefined) o[k] = v[k]; } catch {} return o; }; // getter رامٍ/مفاتيح غريبة لا تدخل
 const subscribedTouch = new WeakSet(); const GEAR_MAX = [10.5, 17, 25, 35, 47];
 // ملاحة من إحداثيات العالم: اتجاه نسبي حسابه فخ إشارة صامت (سهم معكوس = لاعب تايه)،
@@ -134,7 +134,9 @@ export function mountTouhaSlice(opts = {}) {
       vibration: o.vibration === false || o.vibration === 'false' ? false : o.vibration === true || o.vibration === 'true' ? true : (pv.vibration ?? true),
       lookSensitivity: clampFb(o.lookSensitivity, 0.3, 3, pv.lookSensitivity ?? 1),
       steerSensitivity: clampFb(o.steerSensitivity, 0.3, 3, pv.steerSensitivity ?? 1),
-      quality: ['low', 'medium', 'high'].includes(o.quality) ? o.quality : (pv.quality ?? 'medium') }; }; // fallback زي wire: محفوظ فاسد لا يوصل المضيف buttonScale=99
+      quality: ['low', 'medium', 'high'].includes(o.quality) ? o.quality : (pv.quality ?? 'medium'),
+      gearbox: ['auto','manual'].includes(o.gearbox) ? o.gearbox : (pv.gearbox ?? 'auto'),
+      radio: ['off','shaabi','tarab','news'].includes(o.radio) ? o.radio : (pv.radio ?? 'off') }; }; // r71 seq432 // fallback زي wire: محفوظ فاسد لا يوصل المضيف buttonScale=99
   let fbSettings = cleanFb(pickSettings(settings), cleanFb(pickSettings(savedFb))); // r67 إعداد أولي فاسد لا يطمس المحفوظ لافتراضيات // fallback لا يطمس جودة محفوظة بـmedium ولا يرمي من getter إعدادات
   let fbWarned = false, fbDirty = false, fbStale = false; // r69 fallback stale لا يكتب فوق الحي // r66 كوتا fallback تُعاد ولو القيمة لم تتغير
   const persistFbSettings = partial => { if (fbStale) return; try { // r69 // r60: إعدادات fallback كانت تضيع عند إعادة التحميل — تُحفظ مع بطارية/حجم/كتم الحفظ الحالي بلا طمسها
@@ -221,7 +223,7 @@ export function mountTouhaSlice(opts = {}) {
   // كائنات فريم معاد استعمالها: syncAudio/setNav يقرآنها لحظيًا ولا يحتفظان بها، فلا تخصيص كل فريم.
   const audioFrame = { engineOn: undefined, rpm: undefined, load: 0.3, hornHeld: false, stamina: undefined };
   const navFrame = { label: 'الهدف', distM: undefined, bearingDeg: undefined };
-  const FRAME_KEYS = ['dt','paused','mode','carry','interact','nav','navTarget','player','speedMs','rpm','gear','throttle','reverse','brake','load','hornHeld','engineOn','engineDist','cabin','insideCar','ambience','surface','hero'];
+  const FRAME_KEYS = ['dt','paused','mode','carry','interact','nav','navTarget','player','speedMs','rpm','gear','throttle','reverse','brake','load','hornHeld','engineOn','engineDist','cabin','insideCar','ambience','surface','hero','radio','mounted'];
   const HERO_KEYS = ['keyboard','gameHeading','cameraYaw','colliders','dynamicColliders','surface','wheel','canRun'];
   const frScratch = {}, heroInScratch = {}; let frameDepth = 0; // خدش إطار: إعادة دخول من callback تأخذ كائنات جديدة فلا تُطمس اللقطة الخارجية
 
@@ -345,6 +347,7 @@ export function mountTouhaSlice(opts = {}) {
         audioFrame.cabin = fr.cabin ?? fr.insideCar ?? (foot ? 0 : hasAudio ? 0.72 : undefined);
         audioFrame.engineDist = fr.engineDist; audioFrame.starterSound = !foot;
         audioFrame.hornHeld = (foot || hostPaused) ? false : fr.hornHeld ?? inp?.hornHeld ?? false;
+        audioFrame.radio = (foot || hostPaused) ? 'off' : (fr.radio ?? touha.settings?.radio ?? 'off'); audioFrame.mounted = !foot; // r71 seq432 راديو العربية وموبايل على المثبت سايقًا، في اليد على الرجلين
         audioFrame.ambience = hostPaused ? 0 : fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
         audioFrame.stamina = heroCtl.hero?.stamina;
         try { touha.syncAudio(audioFrame); } catch {} } // كائن صوت واحد معاد استعماله؛ هوا سرعة فوق شارع أساسي، وصريح المضيف يكسب

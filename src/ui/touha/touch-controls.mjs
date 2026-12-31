@@ -3,9 +3,9 @@
 export const TOUCH_CONTROLS_CSS = `
 #touha-drive,#touha-drive *,#touha-steerbar,#touha-steer-hint,#touha-look-hint{box-sizing:border-box}
 #touha-drive{position:fixed;z-index:8;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));
- display:flex;justify-content:space-between;direction:ltr;pointer-events:none;
+ display:flex;justify-content:space-between;align-items:flex-end;direction:ltr;pointer-events:none;
  padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(12px + env(safe-area-inset-right,0px))}
-#touha-drive .td-cluster{display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#touha-drive .td-cluster{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;pointer-events:none}
 #touha-drive button{pointer-events:auto}
 #touha-drive .td-row{display:flex;gap:10px;flex-wrap:nowrap}
 #touha-drive .td-right{align-items:flex-end}
@@ -121,11 +121,11 @@ export function reduceLookEvent(state, ev = {}, sens = 1) {
   return { dyaw: dx * 0.0032 * s, dpitch: -dy * 0.0026 * s, phase: 'move' }; // 200px ≈ 37°
 }
 
-const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run'];
-const EDGE = ['horn', 'interact', 'camera'];
+const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run', 'clutch']; // r71 دبرياش مانويل seq432
+const EDGE = ['horn', 'interact', 'camera', 'gearUp', 'gearDown'];
 export function createTouchInput() {
   return { active: new Set(), held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
-           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Map(), /* pid→زر البداية: رجوع الانزلاق لنفس الزر يعيد العضوية بلا إطلاق جديد */ slideHeld: { handbrake: new Set(), run: new Set() }, slideEdge: { horn: new Set(), interact: new Set(), camera: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
+           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Map(), /* pid→زر البداية: رجوع الانزلاق لنفس الزر يعيد العضوية بلا إطلاق جديد */ slideHeld: { handbrake: new Set(), run: new Set() }, slideEdge: { horn: new Set(), interact: new Set(), camera: new Set(), gearUp: new Set(), gearDown: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
 }
 // مساعدات بلا تخصيص مصفوفات: reduce/derive على مسار pointermove والفريم.
 const samePid = (a, b) => a === b || (a != null && b != null && String(a) === String(b)); // steerPointer قد يرجع مفتاحًا نصيًا
@@ -238,7 +238,7 @@ export function reduceTouchEvent(state, ev = {}) {
   return state;
 }
 export function deriveDriveInput(state) {
-  if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false };
+  if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false, clutch: false };
   const h = state.held;
   const brake = (h.brake?.size ?? 0) > 0, leftOn = (h.left?.size ?? 0) > 0, rightOn = (h.right?.size ?? 0) > 0;
   const ls = Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0;
@@ -247,7 +247,7 @@ export function deriveDriveInput(state) {
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
   return { gas: (h.gas?.size ?? 0) > 0 && !brake, brake, handbrake: (state.slideHeld?.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
            left: steer < 0, right: steer > 0, steer,
-           hornHeld: (state.edge?.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
+           hornHeld: (state.edge?.horn?.size ?? 0) > 0, clutch: (h.clutch?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
 export function drainActions(state) { if (!state || !Array.isArray(state.fired)) return []; const a = state.fired; state.fired = []; state.firedDropped = 0; return a; } // firedDropped لكل drain لا تراكمي: قراءته مرتين لا تعدّ نفس الضياع
 // اصطلاح الزاوية: cameraYaw صفر = قدام +Z (heading البطل atan2(vx,vz))، عكس قدام عربية
@@ -305,8 +305,9 @@ export function interactCaption(fullLabel) {
 const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، صف] — دواسات في الركن دايمًا، بلا لفّ صفوف
   ['camera', '🎥', 'كاميرا', 1, 0, 0], ['horn', '📯', 'كلاكس', 1, 0, 0],
   ['left', '◀', 'يسار', 0, 0, 1], ['right', '▶', 'يمين', 0, 0, 1],
-  ['handbrake', '🅿️', 'فرامل يد', 1, 1, 0], ['run', '🏃', 'جري', 1, 1, 0], ['interact', '✋', 'تفاعل', 1, 1, 0],
-  ['brake', '▼', 'فرامل ورجوع', 0, 1, 1], ['gas', '▲', 'بنزين', 0, 1, 1],
+  ['gearDown', '−', 'غيار أقل', 1, 1, 0], ['gearUp', '+', 'غيار أعلى', 1, 1, 0], ['clutch', '🦶', 'دبرياش', 1, 1, 0], // r71 مانويل: صف مستقل فوق، لا فيض عرض (مراجعة HUD)
+  ['handbrake', '🅿️', 'فرامل يد', 1, 1, 1], ['run', '🏃', 'جري', 1, 1, 1], ['interact', '✋', 'تفاعل', 1, 1, 1],
+  ['brake', '▼', 'فرامل ورجوع', 0, 1, 2], ['gas', '▲', 'بنزين', 0, 1, 2],
 ];
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
@@ -324,18 +325,19 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const root = doc.createElement('div'); root.id = 'touha-drive';
   const clusters = [doc.createElement('div'), doc.createElement('div')];
   const rows = clusters.map((c, ci) => { c.className = `td-cluster${ci ? ' td-right' : ''}`;
-    const r = [doc.createElement('div'), doc.createElement('div')];
+    const r = Array.from({length: ci ? 3 : 2}, () => doc.createElement('div')); // يمين 3 صفوف: مانويل/صغار/دواسات
     r.forEach(x => { x.className = 'td-row'; c.appendChild(x); }); root.appendChild(c); return r; });
   let enabled = true, mode = 'drive';
   // إعدادات لاعب: حجم أزرار/اهتزاز/حساسية توجيه ونظر — تُضبط من موبايل البطل عبر mount
   const clampSens = v => Number.isFinite(v) ? Math.min(3, Math.max(0.3, v)) : null;
-  const touchSettings = { buttonScale: 1, vibration: true, steerSensitivity: 1, lookSensitivity: clampSens(lookSensitivity) ?? 1 };
+  const touchSettings = { buttonScale: 1, vibration: true, steerSensitivity: 1, lookSensitivity: clampSens(lookSensitivity) ?? 1, gearbox: 'auto' };
   let appliedScale = null; // مزامنة إعدادات كل فريم لا تبطل ستايل الشجرة بلا تغيير
   const applySettings = (partial = {}) => { if (!partial || typeof partial !== 'object') return { ...touchSettings };
     if (Number.isFinite(partial.buttonScale)) touchSettings.buttonScale = Math.min(1.3, Math.max(1, partial.buttonScale)) // تكبير بس: تصغير يكسر حد لمس 48px;
     if (typeof partial.vibration === 'boolean') touchSettings.vibration = partial.vibration;
     const ss = clampSens(partial.steerSensitivity); if (ss !== null) touchSettings.steerSensitivity = ss;
     const ls = clampSens(partial.lookSensitivity); if (ls !== null) { touchSettings.lookSensitivity = ls; lookSens = ls; }
+    if (['auto','manual'].includes(partial.gearbox)) { touchSettings.gearbox = partial.gearbox; applyMode(); } // أزرار مانويل تظهر/تختفي فورًا
     if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
     return { ...touchSettings }; };
   const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
@@ -387,7 +389,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const input = deriveDriveInput(state);
     let buckets = 0; for (const k of HOLD) buckets = buckets * 16 + Math.min(15, state.held[k].size);
     for (const k of EDGE) buckets = buckets * 16 + Math.min(15, state.edge[k].size) + Math.min(15, state.slideEdge[k]?.size || 0) * 16; buckets = buckets * 4 + (state.slideHeld.handbrake.size ? 1 : 0) + (state.slideHeld.run.size ? 2 : 0); // r70 انزلاق لفراغ يطفي التنوير فعلًا
-    const bits = (input.gas?1:0) | (input.brake?2:0) | (input.handbrake?4:0) | (input.left?8:0) | (input.right?16:0) | (input.hornHeld?32:0);
+    const bits = (input.gas?1:0) | (input.brake?2:0) | (input.handbrake?4:0) | (input.left?8:0) | (input.right?16:0) | (input.hornHeld?32:0) | (input.clutch?64:0);
     const fired = state.fired.length ? state.fired.join(',') : '';
     const latches = (state.runLatch?1:0) | (state.handbrakeLatch?2:0); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
     if (lastEmit.init && lastEmit.bits === bits && lastEmit.steer === input.steer && lastEmit.buckets === buckets
@@ -552,6 +554,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (btns.run) btns.run.hidden = mode !== 'foot';
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';
     if (btns.horn) btns.horn.hidden = mode !== 'drive'; // كلاكس على الرجلين = تكلّكس العربية عن بُعد
+    for (const k of ['clutch','gearUp','gearDown']) if (btns[k]) btns[k].hidden = mode !== 'drive' || touchSettings.gearbox !== 'manual'; // r71
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
     if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? '10px' : '8px'; } // الرجوع معلن بصريًا لا في aria بس
