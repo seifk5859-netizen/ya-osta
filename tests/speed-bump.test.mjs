@@ -3,7 +3,7 @@
 // height field mirrors the visual boxes, each axle rises in turn,
 // wheels keep contact via suspension travel, grade resists the
 // climb but never traps a stopped car, and the body settles after.
-import { SPEED_BUMP, BUMP_IMPACT, bumpHeightAt, surfaceHeightAt, drainageRects, bumpPoseAt, bumpRects, bumpImpactRate, createBumpState, stepBumpPose, bumpWheelTravel }
+import { SPEED_BUMP, BUMP_IMPACT, bumpHeightAt, surfaceHeightAt, drainageRects, bumpPoseAt, bumpRects, bumpImpactRate, createBumpState, stepBumpPose, bumpWheelTravel, createDrainageCrossingState, stepDrainageCrossing, DRAINAGE_CROSSING }
   from "../src/vehicles/speed-bump.mjs";
 import { planSpeedBumps, planDrainage } from "../src/city/city.mjs"; // r240 contract: physics rects mirror Tamara's visual plan
 let pass = 0, fail = 0;
@@ -236,6 +236,79 @@ for (const [label, poseAt, from, to, stepSign] of [
   const gr = plan.grates.find(g => g.axis === 'v' && g.side === 1);
   const gt = bumpPoseAt(gr.x - 0.8, gr.z + 1.35, 0, rcReal, 0); // front axle over grate centre
   check("r250 grate under right wheels lifts pose, not bump", gt.onDrainage && !gt.onBump && gt.drainMax > 0.01);
+}
+
+// r252 crossing event contract (Touha seq1215): per-wheel kind,
+// enter/exit edge detector, lane-change front-then-rear timing.
+{
+  const kinds = drainageRects().map(r => r[6]);
+  check("r252 rect kinds 24 cover + 24 grate",
+    kinds.filter(k => k === 'cover').length === 24
+    && kinds.filter(k => k === 'grate').length === 24);
+  const plan = planDrainage();
+  const mh = plan.manholes.find(m => m.axis === 'v' && m.along === -15);
+  const onCover = bumpPoseAt(mh.x + 0.8, mh.z + 1.35, 0, rcReal, 0);
+  check("r252 pose kinds: left wheels cover, right null",
+    onCover.drainKinds[0] === 'cover' && onCover.drainKinds[2] === null
+    && onCover.drainKinds[1] === null && onCover.drainKinds[3] === null
+    && onCover.drainContacts[0] > 0.015);
+  const gr = plan.grates.find(g => g.axis === 'v' && g.side === 1);
+  const onGrate = bumpPoseAt(gr.x - 0.8, gr.z + 1.35, 0, rcReal, 0);
+  check("r252 pose kind grate under right-front", onGrate.drainKinds[1] === 'grate');
+  const onBump = bumpPoseAt(30, -13.65, 0, rc, 0);
+  check("r252 bump pose kinds all null", onBump.drainKinds.every(k => k === null));
+  // Detector unit: prime silent, one enter, hysteresis, exit, re-arm.
+  const ds = createDrainageCrossingState();
+  const pose = (c, kind = 'cover') => ({ drainContacts: [c, 0, 0, 0],
+    drainKinds: [kind, null, null, null] });
+  check("r252 spawn on cover primes silent",
+    stepDrainageCrossing(ds, pose(0.02), 8).length === 0);
+  check("r252 exit fires once with kind kept",
+    (() => { const e = stepDrainageCrossing(ds, pose(0), 8);
+      return e.length === 1 && e[0].phase === 'exit' && e[0].kind === 'cover'
+        && e[0].wheel === 'FL' && e[0].side === 'left'; })());
+  check("r252 graze under enter threshold stays silent",
+    stepDrainageCrossing(ds, pose(0.005), 8).length === 0);
+  const enter = stepDrainageCrossing(ds, pose(0.012, 'grate'), -2.5);
+  check("r252 enter carries kind/side/signed speed",
+    enter.length === 1 && enter[0].phase === 'enter' && enter[0].kind === 'grate'
+    && enter[0].axle === 'front' && enter[0].speedMps === -2.5
+    && enter[0].type === DRAINAGE_CROSSING.eventName);
+  check("r252 no repeat while inside / in hysteresis band",
+    stepDrainageCrossing(ds, pose(0.02), 8).length === 0
+    && stepDrainageCrossing(ds, pose(0.005), 8).length === 0);
+  // Lane change over the avenue cover at 30 km/h, heading -5 deg so
+  // the right wheels run one straight line through the cover centre
+  // (rear follows the front line exactly): FR enter, then RR enter
+  // one wheelbase later (2.70/8.33 = 0.324 s), left wheels silent,
+  // and the cover never reads as a bump anywhere on the path.
+  const speed = 30 / 3.6, heading = -5 * Math.PI / 180, dt = 1 / 60;
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  const rx = Math.cos(heading), rz = -Math.sin(heading);
+  const frOff = [fx * 1.35 + rx * 0.8, fz * 1.35 + rz * 0.8];
+  const S = 25; // FR reaches cover centre after 25 m of travel
+  const startX = mh.x - frOff[0] - fx * S, startZ = mh.z - frOff[1] - fz * S;
+  const cs = createDrainageCrossingState();
+  const seen = [];
+  let sawBump = false;
+  for (let step = 0; step * speed * dt <= 32; step++) {
+    const d = step * speed * dt;
+    const t = bumpPoseAt(startX + fx * d, startZ + fz * d, heading, rcReal, 0);
+    sawBump ||= t.onBump;
+    for (const e of stepDrainageCrossing(cs, t, speed))
+      seen.push({ ...e, t: step * dt });
+  }
+  const enters = seen.filter(e => e.phase === 'enter');
+  const exits = seen.filter(e => e.phase === 'exit');
+  check("r252 lane change: exactly FR then RR enter, both cover/right",
+    enters.length === 2 && enters[0].wheel === 'FR' && enters[1].wheel === 'RR'
+    && enters.every(e => e.kind === 'cover' && e.side === 'right'));
+  check("r252 lane change: rear enter one wheelbase after front (0.324s)",
+    Math.abs((enters[1].t - enters[0].t) - 2.70 / speed) <= dt + 1e-9);
+  check("r252 lane change: exits follow enters, left wheels silent",
+    exits.length === 2 && exits[0].wheel === 'FR' && exits[1].wheel === 'RR'
+    && seen.every(e => e.side === 'right'));
+  check("r252 lane change over iron never reads as bump", !sawBump);
 }
 
 console.log(`${pass} passed, ${fail} failed`);
