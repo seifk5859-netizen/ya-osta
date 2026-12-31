@@ -570,8 +570,11 @@ export function pedBlocksDrive(along, side, intended, speed = 0, chunkDt = 1 / 3
  *  at or below zero there is no arrival to predict. The detection
  *  reach grows by approach speed x pedStopTime so the profile can
  *  still stop short of the margin. alongVel defaults to 0, which
- *  reproduces r218 exactly. The host passes lane velocity only:
- *  sideOff aside-stepping velocity is not in it — declared limit. */
+ *  reproduces r218 exactly. r228: the host passes the walker's
+ *  MEASURED velocity (nextWalkerVelocity), so sideOff/horn
+ *  aside-stepping counts too — a walker on hold (lane velocity 0)
+ *  stepping sideways into the corridor at 0.8 m/s was invisible to
+ *  this prediction until they were already inside it. */
 export const PED_CORRIDOR_HALF_M = 1.3;
 export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0, options) {
   const chunkDt = typeof options === 'number' ? options : options?.chunkDt;
@@ -594,6 +597,38 @@ export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0, o
   const tArrive = Math.max(0, (ahead - 2.35) / closing);
   const tClear = tArrive + 4.7 / closing;
   return tEnter <= tClear && tExit >= tArrive - 0.25;
+}
+
+/** Measured walker velocity (r228): one EMA step (tau 0.08 s) of the
+ *  walker's actual displacement/dt, as a signed vector — magnitude
+ *  alone cannot tell stepping INTO the corridor from stepping away,
+ *  and lane velocity alone misses aside-stepping entirely (hold =
+ *  0 while sideOff moves them 0.8 m/s sideways). The host measures
+ *  the logic root position (lane/s/sideOff/hornOff), which carries
+ *  no pose sway, and passes the result to pedEnteringCorridor the
+ *  NEXT step (drive test runs before the walker update), so the
+ *  value is one step old — declared, ~1-4 cm at aside speed.
+ *  Guards: junk/dt<=0 -> zero; a displacement jump beyond
+ *  2.5*dt+0.3 m is a respawn/teleport, not walking -> zero rather
+ *  than a capped ghost velocity; magnitude capped at 2.5 m/s
+ *  (fastest tempo walk ~1.9 + aside 0.8 combined diagonally);
+ *  below 0.03 m/s reads as standstill. The 0.3 m/s sideOff decay
+ *  stays under pedEnteringCorridor's 0.35 lateral floor, so a
+ *  fading aside offset never predicts entry by itself. */
+export const WALKER_VEL_CAP_MS = 2.5;
+export function nextWalkerVelocity(prevX, prevZ, dispX, dispZ, dt) {
+  const px = finite(prevX, NaN), pz = finite(prevZ, NaN);
+  const dx = finite(dispX, NaN), dz = finite(dispZ, NaN);
+  const h = finite(dt, NaN);
+  if (![px, pz, dx, dz, h].every(Number.isFinite) || h <= 0) return { x: 0, z: 0 };
+  if (Math.hypot(dx, dz) > WALKER_VEL_CAP_MS * h + 0.3) return { x: 0, z: 0 };
+  const alpha = 1 - Math.exp(-h / 0.08);
+  let x = px + alpha * (dx / h - px);
+  let z = pz + alpha * (dz / h - pz);
+  const mag = Math.hypot(x, z);
+  if (mag < 0.03) return { x: 0, z: 0 };
+  if (mag > WALKER_VEL_CAP_MS) { x *= WALKER_VEL_CAP_MS / mag; z *= WALKER_VEL_CAP_MS / mag; }
+  return { x, z };
 }
 
 /** Safe pull-away clearance (seq981/983): a walker beside the body at
