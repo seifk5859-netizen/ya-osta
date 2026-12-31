@@ -199,6 +199,7 @@
   #gearVal{display:inline-block;font-size:27px!important;color:#b71c1c;background:#fff;border:2px solid #b71c1c;border-radius:12px;padding:0 12px;line-height:1.25}
   #gearGate{position:relative;width:64px;height:34px;margin-top:4px;border-radius:10px;background:#26160a repeating-linear-gradient(90deg,transparent 0 18px,#ffd54f66 18px 20px)}
   #gearGate::before{content:'';position:absolute;left:6px;right:6px;top:16px;height:3px;background:#ffd54f88}
+  #gearGate b{position:absolute;font-size:9px;line-height:1;color:#ffe082;font-weight:800} /* r177 بوابة فتيس معلّمة أرقام وحروف لا خانات صامتة */
   #gearKnob{position:absolute;left:26px;top:11px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe082,#ff8f00);border:2px solid #26160a;transition:transform .18s}
   #objective{background:#fff8e1;color:#4e2600;border:2px solid #ffb300;box-shadow:0 8px 22px #0008}
   #phoneBtn{background:linear-gradient(180deg,#42a5f5,#0d47a1);font-size:18px;padding:14px 22px;border-radius:18px;box-shadow:0 8px 22px #0009}
@@ -884,7 +885,7 @@
 </div>
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
-<div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><div id="speedArc" aria-hidden="true"></div><div id="needle" aria-hidden="true"></div><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span><span id="gearState">محرك داير</span><div id="rpmWrap" aria-hidden="true"><div id="rpmFill"></div></div><div id="gearGate" aria-hidden="true"><i id="gearKnob"></i></div></div>
+<div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><div id="speedArc" aria-hidden="true"></div><div id="needle" aria-hidden="true"></div><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span><span id="gearState">محرك داير</span><div id="rpmWrap" aria-hidden="true"><div id="rpmFill"></div></div><div id="gearGate" aria-hidden="true"><b style="left:5px;top:3px">1</b><b style="left:29px;top:3px">3</b><b style="right:5px;top:3px">5</b><b style="left:5px;bottom:3px">2</b><b style="left:29px;bottom:3px">4</b><b style="right:5px;bottom:3px">R</b><i id="gearKnob"></i></div></div>
 <div id="wheelHud" aria-hidden="true"><div id="wheelRing"></div><div class="wheelHand" id="handL"></div><div class="wheelHand" id="handR"></div><div id="wheelHub">🚕</div></div>
 <canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة تتبع موضعك وخط المسار للهدف"></canvas>
 
@@ -953,7 +954,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r176 · 2026-12-31'; // seq874/r174 واجهة رئيسية بعد التحميل + أزرار إبهام شفافة + محرك إشعال حقيقي وتيك-تاك، فوق r173
+const BUILD_STAMP = 'build r177 · 2026-12-31'; // seq874/r174 واجهة رئيسية بعد التحميل + أزرار إبهام شفافة + محرك إشعال حقيقي وتيك-تاك، فوق r173
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');

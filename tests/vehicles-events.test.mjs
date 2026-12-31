@@ -223,7 +223,7 @@ check("إيد مشغولة تمنع الركوب", ctl.setMode("motorcycle").ok 
   has("كاميرا خارج واجهة", "resolveCameraPoint({ x: actorX, z: actorZ }");
   has("كاميرا تقفز عند النزول/الركوب", "camSnap = true");
   has("راكب يمسك مقبض عند الخطر", "strap: Math.abs(passengerMotion.pitch) > 0.55");
-  check("BUILD_STAMP لم يُلمس", idx.includes("build r176"));
+  check("BUILD_STAMP لم يُلمس", idx.includes("build r177"));
 }
 
 console.log(`\nvehicles-events: ${pass} pass, 0 fail`);
