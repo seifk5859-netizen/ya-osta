@@ -902,13 +902,23 @@ test('بردورة كل الشوارع (ba): لا بلوك في صندوق تق�
   }
 });
 
-test('مواقف ميكروباص (bb): 12 مظلة على رصيف الرئيسي بلا أسفلت/زبرا', () => {
+test('مواقف ميكروباص (bb+bc): 30 مظلة رئيسي/عرضي/كورنيش بلا أسفلت/زبرا', () => {
   const stops = planBusStops();
-  assert.equal(stops.length, 12);
+  assert.equal(stops.length, 30);
+  assert.equal(stops.filter(s => s.axis === 'v').length, 12);
+  assert.equal(stops.filter(s => s.road === 60).length, 12);
+  assert.equal(stops.filter(s => s.road === -180).length, 6);
   assert.equal(new Set(stops.map(s => s.adColor)).size, 6); // إعلان مختلف
   for (const s of stops) {
-    assert.ok(Math.abs(s.x) - s.depth / 2 >= 8.79, 'موقف على الأسفلت');
+    const perp = s.axis === 'v' ? Math.abs(s.x - s.road) : Math.abs(s.z - s.road);
+    assert.ok(perp - s.depth / 2 >= 8.79, 'موقف على الأسفلت');
+    const along = s.axis === 'v' ? s.z : s.x;
     for (const c of plan.roadCenters)
-      assert.ok(Math.abs(s.z - c) >= 20, 'موقف قرب تقاطع/زبرا');
+      assert.ok(Math.abs(along - c) >= 20, 'موقف قرب تقاطع/زبرا');
+    if (s.road === -180) assert.equal(s.z, -170.4); // جهة المدينة فقط
   }
+  for (let i = 0; i < stops.length; i++)
+    for (let j = i + 1; j < stops.length; j++)
+      assert.ok(Math.hypot(stops[i].x - stops[j].x,
+        stops[i].z - stops[j].z) >= 12, 'موقفان متلاصقان');
 });
