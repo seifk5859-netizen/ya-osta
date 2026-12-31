@@ -7,6 +7,50 @@
 export const LANE_OFFSET = 3.4;
 export const VEHICLE_LENGTH = 4.2; // متر، من الصدام للصدام تقريبًا
 
+/**
+ * أنواع مركبات المرور (حزمة o، أمر المالك seq432 وتوزيع رفاعي seq444):
+ * قبلها كان الكل سيدان واحدة cruise موحّدة 7-13م/ث وتسارع IDM واحد،
+ * والتاكسي/المقاس تجميليين. الحصص من خليط شارع مصري مختلط (تاكسي .18
+ * كما كان)، وcruise سرعة حرة مرغوبة لا متوسط زحمة (الازدحام يخصمها
+ * IDM/اللفات أصلًا بنحو 17%) وسقفها 13 هو حد بوابة الأولوية المُتحقق
+ * منه. length طول جسم حقيقي تقريبي لاستخدام المجسّم لاحقًا (شريحة
+ * تامر)؛ فجوات IDM ما زالت على VEHICLE_LENGTH الموحّد حتى يهبط طول
+ * زوجي (lenOwn+lenOther)/2 مع بوابته في حزمة مستقلة — لا نخلطهما هنا.
+ * car بمعاملات اليوم حرفيًا (2.2/3.0/2.0/1.1) فلا تتغير بوابات قديمة
+ * صُنعت بعربيات صريحة cruise.
+ */
+export const VEHICLE_TYPES = Object.freeze({
+  car:       Object.freeze({ share: .44, cruiseLo: 7.5, cruiseHi: 11.5, aMax: 2.2, brake: 3.0, s0: 2.0, headway: 1.1,  length: 4.6 }),
+  taxi:      Object.freeze({ share: .18, cruiseLo: 8.0, cruiseHi: 12.5, aMax: 2.4, brake: 3.2, s0: 2.0, headway: 1.1,  length: 4.6 }),
+  microbus:  Object.freeze({ share: .20, cruiseLo: 7.0, cruiseHi: 10.5, aMax: 1.5, brake: 2.8, s0: 2.5, headway: 1.3,  length: 5.4 }),
+  truck:     Object.freeze({ share: .06, cruiseLo: 6.0, cruiseHi: 9.0,  aMax: 1.1, brake: 2.6, s0: 3.0, headway: 1.5,  length: 6.5 }),
+  motorcycle:Object.freeze({ share: .12, cruiseLo: 9.0, cruiseHi: 12.5, aMax: 3.2, brake: 4.0, s0: 1.8, headway: 1.0,  length: 2.1 }),
+});
+// ترتيب فواصل سحبة النوع: التاكسي أولًا [.0,.18) كما كان علمه بالضبط
+const TYPE_ORDER = ['taxi', 'microbus', 'truck', 'motorcycle', 'car'];
+export const vehicleType = type =>
+  (typeof type === 'string' && VEHICLE_TYPES[type]) || VEHICLE_TYPES.car;
+/**
+ * نوع + كسر cruise من سحبة واحدة u بلا أي سحبة إضافية: u تقع في فاصل
+ * حصة النوع، والكسر المُطبّع داخل الفاصل مستقل عن النوع. NaN يسقط
+ * لسيارة كما كان علم التاكسي يسقط false. بهذا يبقى تيار rng وعدد
+ * السحوبات (7/عربية عند المضيف) مطابقين، فلا يتحرك تسلسل الركاب.
+ */
+export function typeFromDraw(u) {
+  let lo = 0;
+  for (const name of TYPE_ORDER) {
+    const share = VEHICLE_TYPES[name].share;
+    if (u >= lo && u < lo + share)
+      return { type: name, frac: (u - lo) / share };
+    lo += share;
+  }
+  return { type: 'car', frac: clamp(u, 0, 1) };
+}
+const cruiseFor = (type, frac) => {
+  const t = vehicleType(type);
+  return t.cruiseLo + clamp(frac, 0, 1) * (t.cruiseHi - t.cruiseLo);
+};
+
 const finite = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
 
@@ -87,15 +131,20 @@ export function idmAcceleration({ speed, cruise, gap = Infinity, leaderSpeed = 0
   return Math.max(-14, A * (free - Math.pow(Math.max(sStar, 0) / g, 2)));
 }
 
-export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
+export function makeVehicle(edge, { s = 0, speed = 0, cruise, type = 'car' } = {}) {
+  const kind = (typeof type === 'string' && VEHICLE_TYPES[type]) ? type : 'car';
+  const spec = VEHICLE_TYPES[kind];
   return {
     edge,
+    type: kind, // نوع المركبة: cruise/تسارع/فجوة IDM منه في stepTraffic
+    length: spec.length, // طول الجسم الحقيقي (المجسّم لاحقًا؛ الفجوات موحّدة بعد)
     nextEdge: null, // خروج التقاطع الجاي، يُختار مسبقًا في stepTraffic
     prevEdge: null,
     turn: null, // حالة قوس اللفة أثناء عبور التقاطع
     s: clamp(s, 0, edge ? edge.length : 0),
     speed: clamp(speed, 0, 60),
-    cruise: clamp(cruise, 2, 16),
+    // cruise صريحة موثوقة كما هي؛ غيابها = منتصف نطاق النوع (car: 9 كما كان)
+    cruise: clamp(cruise === undefined ? (kind === 'car' ? 9 : cruiseFor(kind, .5)) : cruise, 2, 16),
     yieldWait: 0, // ثواني وقوف منتظرًا أولوية تقاطع (كسر جمود بعد 4ث)
   };
 }
@@ -143,8 +192,12 @@ export function spawnVehicles(graph, count, rng = Math.random,
       if (margin >= -1e-9) break;
     }
     placed.push(best.p);
-    vehicles.push(makeVehicle(best.edge, { s: best.s,
-      speed: 5 + clamp(draw(), 0, 1) * 5, cruise: 7 + clamp(draw(), 0, 1) * 6 }));
+    // سحبة cruise الأخيرة نفسها تحمل النوع (فاصل الحصة) وكسره داخل
+    // النطاق: صفر سحوبات إضافية، والمواضع/السرعة/تيار rng لا تتغير
+    const speed = 5 + clamp(draw(), 0, 1) * 5;
+    const { type, frac } = typeFromDraw(clamp(draw(), 0, 0.999999));
+    vehicles.push(makeVehicle(best.edge, { s: best.s, speed, type,
+      cruise: cruiseFor(type, frac) }));
   }
   return vehicles;
 }
@@ -188,9 +241,14 @@ export function planHostTraffic(graph, count, rng = Math.random,
     const edge = edges[Math.min(edges.length - 1, Math.floor(draw() * edges.length))];
     const scale = draw() < .15 ? 1.22 : 1;
     const color = palette[Math.min(palette.length - 1, Math.floor(draw() * palette.length))];
-    const taxi = draw() < .18;
+    // سحبة التاكسي نفسها تحمل النوع (فاصل [.0,.18) = تاكسي كما كان
+    // العلم بالضبط) وسحبة cruise تُعاد خريطتها داخل نطاق النوع: نفس
+    // 7 سحوبات/عربية بنفس الترتيب فلا يتحرك تيار rnd ولا الركاب
+    const { type } = typeFromDraw(draw());
+    const taxi = type === 'taxi';
+    const s0 = 10 + draw() * 40, speed = 5 + draw() * 5;
     const vehicle = makeVehicle(edge,
-      { s: 10 + draw() * 40, speed: 5 + draw() * 5, cruise: 7 + draw() * 6 });
+      { s: s0, speed, type, cruise: cruiseFor(type, draw()) });
     for (let k = 0; k < 8 && scoreAt(vehicle.edge, vehicle.s) < 0; k++)
       vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
     if (scoreAt(vehicle.edge, vehicle.s) < 0) {
@@ -216,7 +274,7 @@ export function planHostTraffic(graph, count, rng = Math.random,
       vehicle.edge = bestEdge; vehicle.s = bestS;
     }
     placed.push(vehicle);
-    fleet.push({ vehicle, scale, color, taxi });
+    fleet.push({ vehicle, scale, color, taxi, type }); // type للمجسّم (تامر)؛ المضيف يتجاهله بعد
   }
   return fleet;
 }
@@ -597,8 +655,15 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
       const dist = v.turn ? 0 : Math.max(0, info.entryS - v.s);
       cruise = Math.min(v.cruise, Math.sqrt(vTurn * vTurn + 2 * 2.2 * dist));
     }
+    // معاملات النوع: تسارع/فرملة مريحة/فجوة وقوف/زمن تتبّع لكل نوع.
+    // تهدئة اللفة بأرضية 4.5 كما كانت قبل الأنواع وإلا دخلت الشاحنة
+    // (aMax=1.1) القوس أسرع من بوابة سرعة اللفة؛ وs0/headway لا
+    // يضيقان عن السيارة عند التاكسي/الموتوسيكل (قياس بوابة 16: تضييقهما
+    // مع cruise أعلى كسر 0/36 إلى 2/36، فأُعيدا وخفّض متوسط cruise)
+    const spec = vehicleType(v.type);
     v.accel = idmAcceleration({ speed: v.speed, cruise, gap, leaderSpeed,
-      aMax: cruise < v.speed ? 4.5 : 2.2 });
+      aMax: cruise < v.speed ? Math.max(4.5, Math.min(2 * spec.aMax, 6.4)) : spec.aMax,
+      brake: spec.brake, s0: spec.s0, headway: spec.headway });
     return v.accel;
   });
   list.forEach((v, i) => {
