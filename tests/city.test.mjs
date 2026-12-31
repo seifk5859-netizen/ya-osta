@@ -490,8 +490,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.colliders.length > plan.colliders.length + 400,
     'مصدّمات البناء مش موجودة في الفحص');
   for (const sg of planStreetNameSigns()) {
-    const foot = { minX: sg.x - sg.baseHalf, maxX: sg.x + sg.baseHalf,
-      minZ: sg.z - sg.baseHalf, maxZ: sg.z + sg.baseHalf };
+    const foot = { minX: sg.x - sg.baseHalfX, maxX: sg.x + sg.baseHalfX,
+      minZ: sg.z - sg.baseHalfZ, maxZ: sg.z + sg.baseHalfZ };
     for (const c of city.colliders)
       assert.ok(!rectsOverlap(foot, c),
         `بصمة قاعدة يافطة (${sg.x},${sg.z}) داخلة مصدّم بناء ${c.kind}`);
@@ -508,6 +508,24 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     }
     assert.ok(nearest >= .25,
       `خلوص قاعدة يافطة (${sg.x},${sg.z}) ${nearest.toFixed(3)}م تحت هامش .25م`);
+    // ca: نفس هامش .25م ضد بلوكات البردورة/المنحدر كلها
+    // بلا استثناء؛ قبل ca كانت قاعدة ركن البنزينة (52.4,48.8)
+    // على .04م من البردورة في شريط صافيه .70م، وبعد القاعدة
+    // النحيفة .18م والإزاحة لمركز الشريط بقى .26م.
+    let nearestCurb = 1e9;
+    for (const b of planAllStreetCurbs()) {
+      const r = b.axis === 'v'
+        ? { minX: b.x - b.width / 2, maxX: b.x + b.width / 2,
+            minZ: b.z - b.len / 2, maxZ: b.z + b.len / 2 }
+        : { minX: b.x - b.len / 2, maxX: b.x + b.len / 2,
+            minZ: b.z - b.width / 2, maxZ: b.z + b.width / 2 };
+      const dx = Math.max(r.minX - foot.maxX, foot.minX - r.maxX);
+      const dz = Math.max(r.minZ - foot.maxZ, foot.minZ - r.maxZ);
+      nearestCurb = Math.min(nearestCurb,
+        dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz));
+    }
+    assert.ok(nearestCurb >= .25,
+      `خلوص قاعدة يافطة (${sg.x},${sg.z}) من البردورة ${nearestCurb.toFixed(3)}م تحت هامش .25م`);
   }
   // الحارات البينية سطح quad بمثلثين فالمجموع لم يعد مضاعف 10.
   assert.ok(city.stats.cityLifeTris > 1200 && city.stats.cityLifeTris < 3000,
@@ -1335,11 +1353,11 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
       '120,-60,NE': [8.5, 12.95] }
       [sg.cx + ',' + sg.cz + ',' + sg.corner];
     assert.ok(clearOff ? (Math.abs(ox - clearOff[0]) < 1e-9 && Math.abs(oz - clearOff[1]) < 1e-9)
-      : gasCorner ? (Math.abs(ox + 7.6) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
+      : gasCorner ? (Math.abs(ox + 7.65) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
       : ((Math.abs(Math.abs(ox) - 11.2) < 1e-9 && Math.abs(Math.abs(oz) - 8.5) < 1e-9) ||
       (Math.abs(Math.abs(ox) - 8.5) < 1e-9 && Math.abs(Math.abs(oz) - 11.2) < 1e-9)),
       'موضع عمود غير مقاس');
-    assert.ok(sg.cornerOff - 7.3 >= (gasCorner ? .29 : 1.2), 'عمود على منحدر/بردورة');
+    assert.ok(sg.cornerOff - 7.3 >= (gasCorner ? .35 : 1.2), 'عمود على منحدر/بردورة');
     assert.ok(Math.min(Math.abs(ox), Math.abs(oz)) > 6.3, 'عمود على زبرا');
     const sx = sg.corner[1] === 'E' ? 1 : -1, sz = sg.corner[0] === 'N' ? 1 : -1;
     assert.ok(Math.hypot(ox - sx * 8.25, oz - sz * 8.25) >= 2.9, 'عمود لازق في شجرة الركن');
@@ -1355,9 +1373,10 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
     // مبنى. تدقيق bw لقى قاعدة (-108.8,8.5) داخلة .12م في
     // درجة مدخل والفحص النقطي فوق عدّاها؛ ده بيقفل الثغرة
     // للـ100 يافطة كلها.
-    assert.equal(sg.baseHalf, .26);
-    const foot = { minX: sg.x - sg.baseHalf, maxX: sg.x + sg.baseHalf,
-      minZ: sg.z - sg.baseHalf, maxZ: sg.z + sg.baseHalf };
+    assert.equal(sg.baseHalfX, gasCorner ? .09 : .26); // ca: قاعدة نحيفة .18م عند البنزينة
+    assert.equal(sg.baseHalfZ, .26);
+    const foot = { minX: sg.x - sg.baseHalfX, maxX: sg.x + sg.baseHalfX,
+      minZ: sg.z - sg.baseHalfZ, maxZ: sg.z + sg.baseHalfZ };
     const hits = r => Math.min(foot.maxX, r.maxX) - Math.max(foot.minX, r.minX) > 1e-9 &&
       Math.min(foot.maxZ, r.maxZ) - Math.max(foot.minZ, r.minZ) > 1e-9;
     for (const c of plan.colliders)
