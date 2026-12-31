@@ -530,12 +530,15 @@ export function planBumpSigns() {
   return signs;
 }
 
-// أغطية بالوعات وشبكات تصريف مطر (bk): الرئيسي x=0
-// والعرضي z=60، خارج صناديق التقاطعات/الزبرا (>=15م من
-// أي محور متقاطع). أغطية في منتصف حارة بالتبادل بين
-// الجهتين، دائرية مدرّجة ومربعة بالتبادل، وشبكات في
-// مجرى الماء جنب البردورة (|off|=6.15 داخل الأسفلت 7)
-// على الجهتين. نقية بلا rnd.
+// أغطية بالوعات وشبكات تصريف مطر (bk، إصلاح bl لمراجعة
+// الحاجة توحة seq1184): الرئيسي x=0 والعرضي z=60، خارج
+// صناديق التقاطعات/الزبرا (>=15م من أي محور متقاطع).
+// الأغطية مستوية مع الأسفلت (ارتفاع .02م فقط، كانت .09
+// فتُقرأ مطبًا صغيرًا في نص الحارة) بإطار مسطح مقروء.
+// الشبكات متماثلة تمامًا في الجهتين: نفس المحطات ونفس
+// |off|=6.35 وعرض .70 فتمتد 6.00..6.70 داخل مجرى
+// الأسفلت، بعيدة .30م عن حافة الأسفلت/البردورة (7) فلا
+// تركب البردورة ولا الرصيف في أي جهة. نقية بلا rnd.
 export function planDrainage() {
   const manholes = [], grates = [];
   for (const av of [{ axis: 'v', road: 0 }, { axis: 'h', road: 60 }]) {
@@ -546,13 +549,13 @@ export function planDrainage() {
         const off = (i % 2 === 0 ? -1.75 : 1.75) * (av.axis === 'v' ? 1 : -1);
         manholes.push({ axis: av.axis, road: av.road, along, off,
           shape: i % 2 === 0 ? 'round' : 'square',
-          size: i % 2 === 0 ? 1.0 : .95, height: .09, ...at(along, off) });
+          size: i % 2 === 0 ? 1.0 : .95, height: .02, ...at(along, off) });
       });
     for (const along of [-138.75, -78.75, -18.75, 41.25, 101.25, 161.25])
       for (const side of [-1, 1]) {
-        const off = side * 6.15;
+        const off = side * 6.35;
         grates.push({ axis: av.axis, road: av.road, along, off, side,
-          len: 1.3, width: .62, height: .06, ...at(along, off) });
+          len: 1.6, width: .7, height: .02, ...at(along, off) });
       }
   }
   return { manholes, grates };
@@ -5073,9 +5076,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
 
 
   // أغطية بالوعات وشبكات تصريف في trim القائم: صفر draw
-  // calls جديدة. الدائري صليب مدرّج (إطار غامق + قلب أفتح
-  // مرتفع الحواف + صرّة)، والمربع إطار وقلب وشقّان،
-  // والشبكة حفرة سوداء فوقها 4 قضبان حديد فتُقرأ فتحات.
+  // calls جديدة (bl). كل الأسطح مستوية: أعلى نقطة .02م
+  // فوق الأسفلت فلا مطب. الدائري 4 صناديق (صليب إطار مسطح
+  // + قلب أفتح + صرّة غامقة)، والمربع 3 (إطار + قلب + شق)،
+  // والشبكة 3 (حفرة مجرى سوداء + قضيبان عريضان) فيُقرأ
+  // مجرى الماء بفتحاته. المجموع 156 صندوقًا بدل 240
+  // (-84 صندوقًا) فتنزل chunkTris تحت سقف 121k دون رفعه.
   {
     const iron = new THREE.Color(0x2e3236), ironLit = new THREE.Color(0x565e66);
     const pit = new THREE.Color(0x0d0f11), bar = new THREE.Color(0x7d868f);
@@ -5088,14 +5094,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         drainageBoxes++;
       };
       if (mh.shape === 'round') {
-        B(.025, .98, .05, .58, iron); B(.025, .58, .05, .98, iron);
-        B(.03, .72, .06, .72, iron);
-        B(.065, .68, .05, .4, ironLit); B(.065, .4, .05, .68, ironLit);
-        B(.1, .2, .04, .2, iron);
+        B(.008, .98, .016, .58, iron); B(.008, .58, .016, .98, iron);
+        B(.012, .66, .016, .66, ironLit);
+        B(.014, .2, .012, .2, pit);
       } else {
-        B(.025, .95, .05, .95, iron);
-        B(.06, .76, .06, .76, ironLit);
-        B(.095, .76, .02, .09, pit); B(.095, .09, .02, .76, pit);
+        B(.008, .95, .016, .95, iron);
+        B(.012, .76, .016, .76, ironLit);
+        B(.014, .76, .012, .09, pit);
       }
       manholes++;
     }
@@ -5106,9 +5111,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           : M(gr.x + da, y, gr.z, sa, sy, so), color);
         drainageBoxes++;
       };
-      B(0, .02, gr.len, .04, gr.width, pit);
-      for (let i = 0; i < 4; i++)
-        B(-.45 + i * .3, .055, .1, .05, .54, bar);
+      B(0, .008, gr.len, .016, gr.width, pit);
+      for (const da of [-.4, .4])
+        B(da, .012, .18, .016, .62, bar);
       drainGrates++;
     }
   }
