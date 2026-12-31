@@ -410,23 +410,30 @@ for (let i = 0; i < 16; i++) {
   scene.add(mesh);
   const vehicle = makeVehicle(edge, { s: 10 + rnd() * 40, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 });
   // تباعد إنشاء حتمي بلا سحوبات rnd إضافية (تسلسل الركاب لا يتغير):
-  // إزاحة s بخطوات ثابتة حتى 12م من عربية على الحافة و15م من بدء اللاعب
-  for (let k = 0; k < 8; k++) {
+  // إزاحة s بخطوات ثابتة حتى 12م من عربية على نفس الحافة، و6.8م إقليديًا
+  // من أي عربية موضوعة (المعاكسة/المتعامدة عند تقاطع كانت تتداخل لأن
+  // الفحص كان نفس-الحافة فقط)، و15م من بدء اللاعب
+  const spawnClash = () => {
     const q = positionOnEdge(trafficGraph, edge, vehicle.s);
-    const clash = traffic.some(t => t.vehicle.edge.id === edge.id && Math.abs(t.vehicle.s - vehicle.s) < 12)
-      || Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 15;
-    if (!clash) break;
+    if (Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 15) return true;
+    return traffic.some(t => (t.vehicle.edge.id === edge.id
+        && Math.abs(t.vehicle.s - vehicle.s) < 12)
+      || Math.hypot(q.x - vehiclePosition(trafficGraph, t.vehicle).x,
+        q.z - vehiclePosition(trafficGraph, t.vehicle).z) < 6.8);
+  };
+  for (let k = 0; k < 8; k++) {
+    if (!spawnClash()) break;
     vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
   }
-  { const q0 = positionOnEdge(trafficGraph, edge, vehicle.s);
-    const clash0 = traffic.some(t => t.vehicle.edge.id === edge.id && Math.abs(t.vehicle.s - vehicle.s) < 12)
-      || Math.hypot(q0.x - player.pos.x, q0.z - player.pos.z) < 15;
-    if (clash0) { let bestS = vehicle.s, bestScore = -1;
-      for (let cand = 10; cand < 50; cand += 3.7) { const q = positionOnEdge(trafficGraph, edge, cand);
-        let score = Math.hypot(q.x - player.pos.x, q.z - player.pos.z);
-        for (const t of traffic) if (t.vehicle.edge.id === edge.id) score = Math.min(score, Math.abs(t.vehicle.s - cand));
-        if (score > bestScore) { bestScore = score; bestS = cand; } }
-      vehicle.s = bestS; } }
+  if (spawnClash()) { let bestS = vehicle.s, bestScore = -Infinity;
+    for (let cand = 10; cand < 50; cand += 3.7) { const q = positionOnEdge(trafficGraph, edge, cand);
+      let score = Math.hypot(q.x - player.pos.x, q.z - player.pos.z) - 15;
+      for (const t of traffic) { const p = vehiclePosition(trafficGraph, t.vehicle);
+        score = Math.min(score, Math.hypot(q.x - p.x, q.z - p.z) - 6.8);
+        if (t.vehicle.edge.id === edge.id)
+          score = Math.min(score, Math.abs(t.vehicle.s - cand) - 12); }
+      if (score > bestScore) { bestScore = score; bestS = cand; } }
+    vehicle.s = bestS; }
   const pos = vehiclePosition(trafficGraph, vehicle);
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
