@@ -28,9 +28,9 @@ export const CAST = Object.freeze({
     shirt: 0x9a8f7a, pants: 0x6b6257, shoe: 0x4a3220, hair: 0xb0aca0,
     robe: 0x7d6e54, cap: 0x7c5a36, beard: 0xa39a88, longSleeve: true } },
   hagg_mahmoud: { name: 'الحاج محمود', opts: { height: 1.69, build: 0.88,
-    skin: 0xa9714b, shirt: 0xcac2ae, pants: 0xc2bba9, shoe: 0x5c3a21,
-    hair: 0xb5b0a4, robe: 0xcac2ae, cap: 0xd6d2c6, beard: 0xbdb8ac,
-    longSleeve: true } },
+    skin: 0xa9714b, shirt: 0xbfb298, pants: 0xc2bba9, shoe: 0x5c3a21,
+    hair: 0x9d988e, robe: 0xbfb298, cap: 0xe9e3d3, beard: 0x8a857a,
+    longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { height: 1.65, build: 1.08,
     skin: 0xc68863, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
     hijab: 0x9c4a62, robe: 0x5d3a68, longSleeve: true } },

@@ -225,7 +225,7 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
     const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
     if (x > 0.20 && y < 0.78)
       bands.forEach(([z0, z1], f) => { if (z >= z0 && z <= z1) tipY[f] = Math.min(tipY[f], y); });
-    if (y > 1.383 && y < 1.387 && x > 0.10) {
+    if (y > 1.376 && y < 1.380 && x > 0.10) { // حلقة الدالية بعد إعادة توزيع الكتف seq585
       deltoidInner = Math.min(deltoidInner, x);
       deltoidOuter = Math.max(deltoidOuter, x);
     }
@@ -537,8 +537,8 @@ console.log('atlas deferral PASS');
     return spanX(geo, (v, g) => { let w = 0;
       for (let k = 0; k < 4; k++) if (g.skinIndices[v * 4 + k] === bi) w = g.skinWeights[v * 4 + k];
       return w > 0.9 && g.positions[v * 3 + 1] > 1.02 && g.positions[v * 3 + 1] < 1.06; }); };
-  assert.ok(foreDiam(1.22) > 0.067, `ساعد الممتلئ أتخن ${foreDiam(1.22)}`);
-  assert.ok(Math.abs(foreDiam(0.88) - 0.0545) < 0.002, 'ساعد النحيف لم يتغير');
+  assert.ok(foreDiam(1.22) > 0.073, `ساعد الممتلئ أتخن ${foreDiam(1.22)}`); // seq585: 75.8مم
+  assert.ok(Math.abs(foreDiam(0.88) - 0.0573) < 0.002, 'ساعد النحيف 57.3مم بعد رفع القاعدة seq585');
   const packW = build => spanX(buildPersonGeometry({ build, backpack: 0xd64570 }),
     (v, g) => g.positions[v * 3 + 2] < -0.20 && g.positions[v * 3 + 1] > 0.95
       && g.positions[v * 3 + 1] < 1.25);
@@ -565,7 +565,7 @@ console.log('atlas deferral PASS');
 /* مراجعة 12 (2026-12-31): ياقة مفتوحة، ثنية فوق الكم، خصر جلابية،
    حافة بنطلون، عمق قبضة موبايل — بلا مثلثات جديدة */
 {
-  assert.equal(g.triangles, 5804, 'لا مثلثات جديدة في جولة المراجعة');
+  assert.equal(g.triangles, 5852, '5804 + 48 خط تماس فم seq585 فقط');
   const spanAt = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
     for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
       if (y > y0 && y < y1 && Math.abs(geo.positions[v * 3]) < 0.19) { mn = Math.min(mn, geo.positions[v * 3]);
@@ -583,4 +583,50 @@ console.log('atlas deferral PASS');
   assert.ok(phoneAt(1.35) < phoneAt(1) - 0.015 && phoneAt(0.7) > phoneAt(1) + 0.012,
     'الموبايل يتحرك مع عمق قبضة البنية');
   console.log('review12 fixes PASS');
+}
+
+/* نقد توحة seq585: كتف منحدر، ثنية مموّجة، خصر مقروء، ياقة أخفض،
+   ذراع ممتلئ، أسورة بحافة، ذيل عباية أطول — قياسات لا ادعاءات */
+{
+  const armIdx = new Set(BONES.map(([n], i) => [n, i])
+    .filter(([n]) => /Arm|forearm|hand/.test(n)).map(([, i]) => i));
+  const robeSpan = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
+    for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
+      if (geo.materialIds[v] !== 2 || y <= y0 || y >= y1) continue;
+      let aw = 0; for (let k = 0; k < 4; k++)
+        if (armIdx.has(geo.skinIndices[v * 4 + k])) aw += geo.skinWeights[v * 4 + k];
+      if (aw > 0.1) continue;
+      mn = Math.min(mn, geo.positions[v * 3]); mx = Math.max(mx, geo.positions[v * 3]); }
+    return mx - mn; };
+  for (const build of [0.88, 1.22]) {
+    const robe = buildPersonGeometry({ build, robe: 0xcac2ae, shirt: 0xcac2ae, longSleeve: true });
+    const chest = robeSpan(robe, 1.28, 1.32), waist = robeSpan(robe, 1.11, 1.15),
+      hip = robeSpan(robe, 0.94, 0.98);
+    assert.ok(waist / chest <= 0.86 && waist / hip <= 0.85,
+      `خصر جلابية مقروء build=${build}: ${waist}/${chest}/${hip}`);
+  }
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0x8a3542, robe: 0x1f6464,
+    shirt: 0x1f6464, longSleeve: true, pants: 0x3b332e, shoe: 0x5a3a28 });
+  const hemYs = [];
+  let robeHemFront = 9;
+  for (let v = 0; v < mother.vertices; v++) {
+    const [x, y, z] = [mother.positions[v * 3], mother.positions[v * 3 + 1], mother.positions[v * 3 + 2]];
+    if (mother.materialIds[v] === 5 && y < 1.27 && z > 0.09 && Math.abs(x) < 0.16) hemYs.push(y);
+    if (mother.materialIds[v] === 2 && z > 0.10) robeHemFront = Math.min(robeHemFront, y);
+  }
+  assert.ok(Math.max(...hemYs) - Math.min(...hemYs) >= 0.015,
+    `حافة حجاب مموّجة لا خط مستقيم ${Math.min(...hemYs)}..${Math.max(...hemYs)}`);
+  assert.ok(robeHemFront <= 0.11, `ذيل عباية فوق الحذاء بفجوة صغيرة ${robeHemFront}`);
+  let skinNeck = 0;
+  for (let v = 0; v < g.vertices; v++) { const y = g.positions[v * 3 + 1];
+    if (g.materialIds[v] === 3 && y > 1.488 && y < 1.505) skinNeck++; }
+  assert.ok(skinNeck > 20, `جلد رقبة ظاهر فوق الياقة ${skinNeck}`);
+  const ls = buildPersonGeometry({ longSleeve: true });
+  const outerX = (y0, y1) => { let mx = 0;
+    for (let v = 0; v < ls.vertices; v++) { const y = ls.positions[v * 3 + 1], x = ls.positions[v * 3];
+      if (y > y0 && y < y1 && x > 0.15) mx = Math.max(mx, x); } return mx; };
+  assert.ok(outerX(0.900, 0.905) - outerX(0.873, 0.877) >= 0.004,
+    `درجة أسورة كم حقيقية ${outerX(0.900, 0.905)} vs رسغ ${outerX(0.873, 0.877)}`);
+  assert.equal(ls.triangles, 5756, 'كم طويل: 5708 قبل + 48 خط فم فقط، الأسورة صفر صافي');
+  console.log('seq585 critique fixes PASS');
 }
