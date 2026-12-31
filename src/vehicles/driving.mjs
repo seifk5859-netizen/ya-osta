@@ -349,8 +349,8 @@ function substep(v, input, dt) {
   // forward) contributes nothing. The 1.4 cap binds only above
   // ~97 km/h in 1st (base there is 0.79), so 1st/2nd stay
   // distinct at town speeds: at 60 the rates are 1.05/0.88/0.67/
-  // 0.50/0.35 before the mass ratio. Still open: no rpm term
-  // inside a gear, no per-class (diesel/motorcycle) factors, no
+  // 0.50/0.35 before the mass ratio and the r306 idle fade below.
+  // Still open: no per-class (diesel/motorcycle) factors, no
   // clutch input, and the economy auto still upshifts on lift-off
   // so the strong end shows mainly in manual/downshift use.
   const ENGINE_BRAKE_GEAR = [0, 1.8, 1.5, 1.15, 0.85, 0.6];
@@ -358,11 +358,41 @@ function substep(v, input, dt) {
       Number.isInteger(v.gear) && v.gear >= 1 && v.gear <= 5
     ? ENGINE_BRAKE_GEAR[v.gear]
     : startSpeed < 0 && v.gear === -1 ? 1.2 : 0;
+  // r306: engine braking fades out near idle. r303's gear factors
+  // never faded, so manual 1st lifted off at 30 km/h still reached
+  // 3.5 km/h after 10 s — the engine dragged the car far below its
+  // own idle speed (7 km/h in 1st on the taxi) with no clutch to
+  // disconnect it. Implied rpm comes from road speed and the
+  // engaged gear, the same autoSpeedRpm the dashboard uses, before
+  // its 900 floor: full braking at 1600+, smoothstep to zero at
+  // the 900 idle, where the idle governor holds net torque ~0.
+  // No floor under the fade: any positive floor drags the car
+  // below idle again, which is the defect. Rolling resistance
+  // (0.12) and drag still stop the car; there is no creep torque
+  // or stall model yet, declared open. Reverse has no gear top in
+  // the table, so its implied rpm uses 1st's rpm-per-speed scaled
+  // by its 1.2 factor (taxi: 2306 at the -15 km/h cap, fade from
+  // ~10.4 down to ~5.9 km/h). A corrupt top speed fails closed to
+  // no engine braking rather than NaN physics. The fade multiplies
+  // inside the 1.4 cap, so a loaded car leaves saturation first
+  // and the load penalty returns gradually instead of both cars
+  // sitting at 1.4*fade. Still open: one 900/1600 band and gear
+  // factors for every class (diesel idle/redline and motorcycle
+  // differ), no clutch input, no lockup factor for the auto.
+  const brakeTopMs = (p.top_speed_kmh / 3.6) *
+    clamp(v.fuelSpec.power_factor, 0.5, 1.05);
+  const impliedRpm = gearFactor === 0 ||
+      !(Number.isFinite(brakeTopMs) && brakeTopMs > 0) ? 0
+    : startSpeed > 0
+      ? autoSpeedRpm(clamp01(speedAbs / brakeTopMs), v.gear)
+      : speedAbs * 3.6 * (4100 / (p.top_speed_kmh / 5)) * 1.2;
+  const fadeT = clamp01((impliedRpm - 900) / 700);
+  const idleFade = fadeT * fadeT * (3 - 2 * fadeT);
   const engineBrake = v.fuelLiters > 0 && speedAbs > 0.5 &&
     ((startSpeed > 0 && rawThrottle === 0) ||
      (startSpeed < 0 && rawReverse === 0))
     ? Math.min(1.4, Math.min(0.9, 0.25 + speedAbs * 0.02) *
-        gearFactor * (p.mass_kg / effMass)) : 0;
+        gearFactor * idleFade * (p.mass_kg / effMass)) : 0;
   const brakePedal = Math.max(brake,
     rawReverse > 0 && startSpeed > 0 ? rawReverse : 0,
     rawThrottle > 0 && startSpeed < 0 ? rawThrottle : 0,
