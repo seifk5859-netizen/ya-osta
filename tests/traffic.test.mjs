@@ -292,4 +292,26 @@ check('أولوية تقاطع: المتقاطعان لا يخترقان، وا�
   assert.ok(Math.abs(minOpp - 6.8) < 0.05, 'المعاكسان يمران على 6.8م: ' + minOpp.toFixed(2));
 });
 
+check('اندماج التقاطعات: 16 عربية بذرة 7 لا تقترب مراكزها تحت طول العربية', () => {
+  // قبل مسار القوس في nearPath كانت أقل مسافة 2.76م و22 إطارًا تحت 4.2م:
+  // الاندماج في نفس المخرج كان أعمى لأن segCross يرجع null للمتوازي.
+  const rnd = mulberry32(7);
+  const vs = [];
+  for (let i = 0; i < 16; i++) {
+    const e = graph.edges[Math.floor(rnd() * graph.edges.length)];
+    vs.push(makeVehicle(e, { s: 10 + rnd() * 40, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 }));
+  }
+  let min = Infinity, speedSum = 0, samples = 0;
+  for (let f = 0; f < 270 * 30; f++) {
+    stepTraffic(graph, vs, 1 / 30, rnd);
+    if (f < 30 * 30) continue;
+    const pos = vs.map(v => vehiclePosition(graph, v));
+    for (let i = 0; i < 16; i++) for (let j = i + 1; j < 16; j++)
+      min = Math.min(min, Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z));
+    for (const v of vs) { speedSum += v.speed; samples++; }
+  }
+  assert.ok(min > VEHICLE_LENGTH, 'أقل مسافة مركزية ' + min.toFixed(2));
+  assert.ok(speedSum / samples > 6, 'متوسط السرعة ' + (speedSum / samples).toFixed(2));
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
