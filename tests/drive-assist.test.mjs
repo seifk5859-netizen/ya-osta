@@ -1052,4 +1052,23 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.equal(creepRev.accel, creepBrake.accel, 'reverse creep accel = brake-only');
   for (let i = 0; i < 59; i++) stepVehicle(creepRev, { reverse: 1 }, 1 / 60);
   assert.ok(creepRev.speed < -1, `reverse engages after stop ${creepRev.speed}`);
+  // Reverse tapers into the -4.2 cap over the last 1.0 m/s
+  // (smoothstep): launch accel unchanged, no clamp jerk (was
+  // 90 m/s3), settles near -4.06 without crossing the cap.
+  const revTaper = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  stepVehicle(revTaper, { reverse: 1 }, 1 / 60);
+  assert.ok(Math.abs(revTaper.accel + 2.08) < 0.01, `reverse launch unchanged ${revTaper.accel}`);
+  let prevAccel = revTaper.accel, maxJerk = 0;
+  for (let i = 0; i < 60 * 6; i++) {
+    stepVehicle(revTaper, { reverse: 1 }, 1 / 60);
+    maxJerk = Math.max(maxJerk, Math.abs(revTaper.accel - prevAccel) * 60);
+    prevAccel = revTaper.accel;
+    assert.ok(revTaper.speed >= -4.2, `reverse cap ${revTaper.speed}`);
+  }
+  assert.ok(maxJerk < 10, `reverse taper jerk ${maxJerk}`);
+  assert.ok(revTaper.speed < -4.0 && revTaper.speed > -4.12, `reverse settles ${revTaper.speed}`);
+  const revAtCap = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  revAtCap.speed = -4.2;
+  for (let i = 0; i < 120; i++) stepVehicle(revAtCap, { reverse: 1 }, 1 / 60);
+  assert.ok(revAtCap.speed > -4.12 && revAtCap.speed < -4.0, `reverse from cap settles ${revAtCap.speed}`);
 });
