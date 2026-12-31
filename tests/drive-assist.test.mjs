@@ -8,6 +8,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
   pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
+  pedEmergencyStep, PED_EMERGENCY_FLOOR_M,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
@@ -750,4 +751,98 @@ test('measured walker velocity: aside-stepping counts, jumps do not (r228)', () 
     assert.ok(after.minGap >= PED_STOP_MARGIN - 0.01, `dt ${dt}: min gap ${after.minGap.toFixed(3)} m at margin`);
     assert.ok(after.endGap >= PED_STOP_MARGIN - 0.01 && after.endGap < 1.1, `dt ${dt}: stops at margin ${after.endGap.toFixed(3)} m`);
   }
+});
+
+test('ped emergency clamp: late entry travels to floor, speed agrees (r230)', () => {
+  const v0 = 30 / 3.6;
+  // Unit: uncapped when the chunk fits above the floor (clean stop
+  // path untouched), partial travel + speed=allowed/dt when it does
+  // not, full stop at/inside the floor with no backward push, escape
+  // (closing <= 0) never capped, junk fails safe to a stop.
+  assert.deepEqual(pedEmergencyStep(8, 2.35 + 1.01, 0.278, 1 / 30),
+    { travel: 0.278, speed: 8, capped: false }, 'fits above floor: untouched');
+  const partial = pedEmergencyStep(8.078, 2.95, 0.417, 0.05); // gap 0.60
+  assert.ok(Math.abs(partial.travel - 0.1) < 1e-9, `partial travel ${partial.travel}`);
+  assert.ok(Math.abs(partial.speed - 2) < 1e-9, 'speed = allowed/dt');
+  assert.equal(partial.capped, true);
+  assert.deepEqual(pedEmergencyStep(8, 2.35 + PED_EMERGENCY_FLOOR_M, 0.278, 1 / 30),
+    { travel: 0, speed: 0, capped: true }, 'at floor: stop, no residual speed');
+  assert.deepEqual(pedEmergencyStep(8, 2.5, 0.278, 1 / 30),
+    { travel: 0, speed: 0, capped: true }, 'inside floor: no push back out');
+  assert.deepEqual(pedEmergencyStep(-2, 2.95, -0.06, 1 / 30),
+    { travel: -0.06, speed: -2, capped: false }, 'escaping never capped');
+  for (const junk of [[NaN, 2.95, 0.2, 1 / 30], [8, NaN, 0.2, 1 / 30],
+    [8, Infinity, 0.2, 1 / 30], [8, 2.95, NaN, 1 / 30], [8, 2.95, 0.2, 0]]) {
+    assert.deepEqual(pedEmergencyStep(...junk), { travel: 0, speed: 0, capped: true },
+      `junk ${junk} fails safe`);
+  }
+  // Sweep: capped travel never crosses the floor, speed never
+  // exceeds allowed/dt, sign/magnitude never grow.
+  for (const v of [0.36, 2, v0, 60 / 3.6]) for (const gap of [0, 0.15, 0.5, 0.51, 0.6, 1, 2])
+    for (const dt of [1 / 60, 1 / 30, 0.05, 0.1]) {
+      const r = pedEmergencyStep(v, 2.35 + gap, v * dt, dt);
+      assert.ok(r.travel >= 0 && r.travel <= v * dt + 1e-9, 'travel bounded');
+      assert.ok(gap - r.travel >= Math.min(gap, PED_EMERGENCY_FLOOR_M) - 1e-9,
+        `floor kept v=${v} gap=${gap} dt=${dt}`);
+      assert.ok(r.speed >= 0 && r.speed <= v + 1e-9, 'speed never grows');
+      if (r.capped) assert.ok(r.speed <= r.travel / dt + 1e-9, 'speed agrees with travel');
+    }
+  // Host-order sim, gas held 30 km/h, walker already in corridor at
+  // 0.60 m bumper gap before the first chunk (late step-in / start
+  // from rest inside the margin). Before: position freeze, travel
+  // flat while speed decays (35 frames at dt=1/30). After: partial
+  // travel to the 0.50 m floor, zero flat-rolling frames, speed 0.
+  for (const dt of [1 / 30, 0.05, 0.1]) {
+    const run = (after, startAhead) => {
+      const v = freshCar(20); v.speed = v0; v.gear = 2;
+      let ahead = startAhead, travel = 0, t = 0, scale = 1, held = false;
+      let flatRolling = 0, cappedFrames = 0, minGap = Infinity;
+      for (let i = 0; i < 900; i++) {
+        const prevTravel = travel;
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+          handbrake: false, steer: 0, grade: 0 }, dt);
+        const proposed = v.speed * dt;
+        travel += proposed; ahead -= proposed; t += dt;
+        const hit = pedBlocksDrive(ahead, 0, 1, v.speed, dt);
+        if (hit && Math.abs(v.speed) > 0.02) {
+          const before = v.speed;
+          v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+          if (after && before > 0.35) {
+            const step = pedEmergencyStep(v.speed, ahead + proposed, proposed, dt);
+            if (step.capped) { cappedFrames++; const back = proposed - step.travel;
+              ahead += back; travel -= back; v.speed = step.speed; }
+          } else if (pedBrakeHoldPosition(before, ahead)) { ahead += proposed; travel -= proposed; }
+        }
+        held = pedThrottleHeld(hit, ahead, held);
+        scale = nextPedThrottleScale(scale, held, dt);
+        if (travel === prevTravel && Math.abs(v.speed) > 0.35) flatRolling++;
+        minGap = Math.min(minGap, ahead - 2.35);
+        if (v.speed === 0 && t > dt) break;
+        if (t > 6) break;
+      }
+      return { flatRolling, cappedFrames, minGap, endGap: ahead - 2.35, travel };
+    };
+    const before = run(false, 2.95), after = run(true, 2.95);
+    assert.ok(before.flatRolling >= 12, `dt ${dt}: freeze flat-rolling ${before.flatRolling}`);
+    assert.equal(before.travel, 0, `dt ${dt}: freeze travel zero`);
+    assert.equal(after.flatRolling, 0, `dt ${dt}: no flat travel at speed`);
+    assert.ok(Math.abs(after.travel - 0.1) < 0.01, `dt ${dt}: travels to floor ${after.travel.toFixed(3)}`);
+    assert.ok(after.minGap >= PED_EMERGENCY_FLOOR_M - 1e-9, `dt ${dt}: floor kept ${after.minGap.toFixed(3)}`);
+    assert.ok(Math.abs(after.endGap - PED_EMERGENCY_FLOOR_M) < 0.01, `dt ${dt}: ends at floor`);
+    // Clean detection-range stop: cap never binds, path identical.
+    if (dt !== 0.1) {
+      const cleanBefore = run(false, 12), cleanAfter = run(true, 12);
+      assert.equal(cleanAfter.cappedFrames, 0, `dt ${dt}: clean stop never capped`);
+      assert.ok(Math.abs(cleanAfter.travel - cleanBefore.travel) < 1e-9
+        && Math.abs(cleanAfter.endGap - cleanBefore.endGap) < 1e-9,
+        `dt ${dt}: clean stop identical`);
+      assert.ok(cleanAfter.endGap >= PED_STOP_MARGIN, `dt ${dt}: clean margin kept`);
+    }
+  }
+  // Host wiring: actual-hit-only ahead feeds the clamp, displacement
+  // is interpolated prev->pos (not full reset) on the capped path.
+  const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(idx, /pedDriveAhead230 = Math\.min\(pedDriveAhead230, along162 \* intended162\)/);
+  assert.match(idx, /pedEmergencyStep\(intended162 \* vehicle\.speed, pedDriveAhead230 \+ travel230, travel230, dt\)/);
+  assert.match(idx, /vehicle\.x = prevX \+ dx230 \* ratio230/);
 });
