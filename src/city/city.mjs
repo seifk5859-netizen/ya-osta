@@ -3657,7 +3657,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // بلا سمك، والسطح وحده يسقط (لا يُقرأ من الشارع).
           topQ.lowDrop = true;
           if (!keepSides || keepSides === 'noTop' ||
-              keepSides === 'noTopBottom')
+              keepSides === 'noTopBottom' || keepSides === 'noFront')
             side0Q.lowDrop = side1Q.lowDrop = true;
           // noTopKeepSides (16:30): سطحه محذوف وجانباه يبقيان في
           // Low كعمود الركن قبلًا، فلا وجه عائم ولا تغيير Low.
@@ -3667,7 +3667,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             keepSides === 'noTopBottom' ? 2 :
             keepSides === 'noTopKeepSides' ||
             keepSides === 'frontOnly' ||
-            keepSides === 'noSidesNoTopUnderDrop' ? 0 : keepSides ? 1 : 3;
+            keepSides === 'noSidesNoTopUnderDrop' ? 0 :
+            keepSides === 'noFront' ? 3 : keepSides ? 1 : 3;
         }
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
@@ -3705,6 +3706,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]]);
           hiddenFaceTrisSaved += 8; }
+        // cm: وجه أمامي مدفون كليًا داخل حجم قائمة الباية
+        // (كشف المحل: عرض .06 داخل قائمة .10-.16 بنفس المركز،
+        // وجهه n=.13 داخل عمقها .04-.16، وارتفاعه داخلها) فلا
+        // يصله أي شعاع نظر؛ حذفه -2 مثلث/كشف صفر خسارة مرئية
+        // ويموّل وجه العربية المركونة. السطح والجانبان يبقيان.
+        else if (keepSides === 'noFront') { openingQuads.push(
+          topQ, side0Q, side1Q);
+          hiddenFaceTrisSaved += 2; }
         else openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], // وجه نحو الشارع
@@ -3732,7 +3741,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         return keepSides === 'noSidesNoTopUnderDrop' ? 2 :
           keepSides === 'noSides' ||
           keepSides === 'noSidesUnderDrop' ? 4 :
-          keepSides === 'noTop' || keepSides === 'noTopKeepSides' ? 6 : 8;
+          keepSides === 'noTop' || keepSides === 'noTopKeepSides' ||
+          keepSides === 'noFront' ? 6 : 8;
       }
       const mtx = M(b.x + dir[0] * (front + n) + tan[0] * u, y,
         b.z + dir[1] * (front + n) + tan[1] * u,
@@ -3954,7 +3964,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
         }
         for (const mu of [-bayC / 2 * W, bayC / 2 * W])
-          put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620)); // كشف متراجع وجهه .13
+          put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620),
+            trimMats, trimColors, 'noFront'); // cm: كشف وجهه .13 مدفون داخل القائمة، بلا وجه أمامي
         put(b, u, stallH / 2, .13, W, stallH, .1, pilC, trimMats, trimColors, false, 'faceTop'); // ظهرها نحو الزجاج وجانباها في عمودي الواجهة
         if (cs < 2) put(b, u, .355, .13, W - .21, .03, .14, C(0x5a4632), trimMats, trimColors, false, 'faceTop'); // لوح رف قمته .37م = قاع البضاعة فلا تطفو فوق قاعدة .28-.36م (سماح 13:45)
         // ظلال بضاعة أمامية (سماح): 3 صناديق trim لكل نوع محل أمام الباية
@@ -6036,9 +6047,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         : [car.x + a * car.dir, y, car.z + o];
       pushTrim(v ? M(car.x, .55, car.z, 1.75, .55, 4.2)
         : M(car.x, .55, car.z, 4.2, .55, 1.75), body);
-      const cab = P(-.1, 0, 1.07);
-      pushTrim(v ? M(cab[0], 1.07, cab[2], 1.58, .5, 2.0)
-        : M(cab[0], 1.07, cab[2], 2.0, .5, 1.58), glass, true);
+      // cm: كابينة 4 جوانب quads بدل صندوق trim: سطحها
+      // (y=1.32) محجوب كليًا بـquad السقف الأوسع عند 1.33
+      // وبطنها محذوف أصلًا، فحذف السطح -2 مثلث/عربية صفر
+      // خسارة مرئية. نفس الأركان/اللون (a -1.1..9، o +-.79،
+      // y .82-1.32) في openingQuads القائم.
+      const gc = [glass.r, glass.g, glass.b];
+      const fn = v ? [0, 0, car.dir] : [car.dir, 0, 0];
+      const rn = v ? [0, 0, -car.dir] : [-car.dir, 0, 0];
+      openingQuads.push(
+        [P(.9, .79, .82), P(.9, -.79, .82), P(.9, -.79, 1.32),
+         P(.9, .79, 1.32), gc, fn],
+        [P(-1.1, -.79, .82), P(-1.1, .79, .82), P(-1.1, .79, 1.32),
+         P(-1.1, -.79, 1.32), gc, rn]);
+      for (const o of [-.79, .79]) openingQuads.push(
+        [P(-1.1, o, .82), P(.9, o, .82), P(.9, o, 1.32),
+         P(-1.1, o, 1.32), gc,
+         v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)]]);
       openingQuads.push(
         [P(-1.175, -.84, 1.33), P(.975, -.84, 1.33),
          P(.975, .84, 1.33), P(-1.175, .84, 1.33), bc, [0, 1, 0]],
@@ -6066,6 +6091,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [P(.82, o - .06, .95), P(.82, o + .06, .95),
          P(.82, o + .06, 1.09), P(.82, o - .06, 1.09),
          [.10, .11, .12], pn]);
+      // cm: وجه أمامي يُقرأ من قدام (نقد توحة seq1528: الوجه
+      // صندوق سادة): كشافان فاتحان .38x.16م عند o +-(.39-.77)
+      // وشبكة غامقة .60x.16م بينهما، كلها y .60-.76 فوق اللوحة
+      // (.38-.55)، وشريط إكصدام غامق 1.60x.07م y .295-.365
+      // تحتها، عند a=2.115 (5مم قدام مستوى اللوحة فلا z-fight
+      // و1.5سم قدام وجه الهيكل 2.10). 4 quads = +8 مثلثات/
+      // عربية x40 = +320، مموّلة كشف بايات المحلات المدفون
+      // -280 وسطح الكابينة المدفون -80 فالصافي -40 تحت السقف.
+      for (const o of [-.58, .58]) openingQuads.push(
+        [P(2.115, o + .19, .60), P(2.115, o - .19, .60),
+         P(2.115, o - .19, .76), P(2.115, o + .19, .76),
+         [.98, .93, .75], fn]);
+      openingQuads.push(
+        [P(2.115, .30, .60), P(2.115, -.30, .60),
+         P(2.115, -.30, .76), P(2.115, .30, .76),
+         [.07, .08, .09], fn],
+        [P(2.115, .80, .295), P(2.115, -.80, .295),
+         P(2.115, -.80, .365), P(2.115, .80, .365),
+         [.16, .17, .18], fn]);
       for (const a of [-1.35, 1.35]) for (const o of [-.885, .885]) {
         const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
         openingQuads.push(
@@ -7027,7 +7071,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 40, // cl: 34 + لوحة أمامية 2 + مرايتان 4
+    parkedCars, parkedCarTris: parkedCars * 46, // cm: 40 - سطح كابينة مدفون 2 + وجه أمامي 8 (كشافان/شبكة/إكصدام)
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
