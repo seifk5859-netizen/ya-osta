@@ -603,7 +603,16 @@ const PARKING_SEGMENTS = [
   { axis: 'v', road: -120, from: 13.5 },
   { axis: 'v', road: -60, from: -46.5 },
   { axis: 'v', road: 60, from: 13.5 },
-  { axis: 'v', road: 120, from: 73.5 }];
+  { axis: 'v', road: 120, from: 73.5 },
+  // ce: تمويل مدفون مثبت -120 (ظهور شرائح صفراء لافتات
+  // المطب داخل الحمراء، تحت) فامتدت البايات 5 مقاطع جديدة
+  // (+160): صافي chunkTris 120930-120+160=120970، هامش 30
+  // تحت سقف 121000 الثابت. 11 مقطعًا/132 بايًا على 4 شوارع.
+  { axis: 'v', road: -120, from: 73.5 },
+  { axis: 'v', road: -120, from: -46.5 },
+  { axis: 'v', road: 120, from: 13.5 },
+  { axis: 'v', road: 120, from: -46.5 },
+  { axis: 'v', road: -60, from: 133.5 }];
 export function planParkingBays() {
   const bays = [];
   for (const seg of PARKING_SEGMENTS)
@@ -2023,7 +2032,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
-  let bumpSigns = 0, bumpSignBoxes = 0; // لافتات مطب (bj)
+  let bumpSigns = 0, bumpSignBoxes = 0, bumpSignQuadBoxes = 0; // لافتات مطب (bj/ce)
   let manholes = 0, drainGrates = 0, drainageBoxes = 0; // بالوعات/تصريف (bk)
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
   let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0; // لافتات أسماء (bm)
@@ -5527,7 +5536,32 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (let i = 0; i < 3; i++) {                // مثلث مدرّج
       const y = 2.04 + i * .27, w = 1.06 - i * .36;
       B(0, y, w, .22, .06, 0xc1272d);
-      B(0, y, Math.max(.12, w - .17), .19, .075, 0xf7b500, .012);
+      // ce: الشريحة الصفراء ظهرها عند -0.0255م داخل الحمراء
+      // (سمكها .06 ورفع الصفراء .012) وبصمتها أصغر بـ.17/.03
+      // فظهرها مدفون كليًا لا يُرى من أي زاوية: تُرسم وجهًا
+      // وسطحًا وطرفين quads في openingQuads القائم (8 بدل 10
+      // مثلثات، 60 شريحة = -120 تموّل بايات ce) بنفس الأركان
+      // واللون، +0 draws. الثمن: حجب Low عند حد خلية الفتحات
+      // بدل trim (أبعد من قراءة لافتة مطب أصلًا).
+      {
+        const yw = Math.max(.12, w - .17), hw = yw / 2, ht = .075 / 2;
+        const fx = sg.x + sg.face.x * .012, fz = sg.z + sg.face.z * .012;
+        const sgn = v ? sg.face.z : -sg.face.x;
+        const P = (u, d, yy) => v
+          ? [fx + sgn * u, yy, fz + sg.face.z * d]
+          : [fx + sg.face.x * d, yy, fz + sgn * u];
+        const cc = new THREE.Color(0xf7b500), col = [cc.r, cc.g, cc.b];
+        const y0 = y - .095, y1 = y + .095;
+        const nF = [sg.face.x, 0, sg.face.z];
+        const nU = v ? [sgn, 0, 0] : [0, 0, sgn];
+        openingQuads.push(
+          [P(-hw, ht, y0), P(hw, ht, y0), P(hw, ht, y1), P(-hw, ht, y1), col, nF],
+          [P(-hw, ht, y1), P(hw, ht, y1), P(hw, -ht, y1), P(-hw, -ht, y1), col, [0, 1, 0]],
+          [P(hw, ht, y0), P(hw, -ht, y0), P(hw, -ht, y1), P(hw, ht, y1), col, nU],
+          [P(-hw, -ht, y0), P(-hw, ht, y0), P(-hw, ht, y1), P(-hw, -ht, y1), col,
+            [-nU[0], 0, -nU[2]]]);
+        bumpSignBoxes++; bumpSignQuadBoxes++;
+      }
     }
     B(0, 2.16, .62, .09, .09, 0x1a1a1a, .03);    // رمز المطب
     B(0, 2.26, .4, .09, .09, 0x1a1a1a, .03);
@@ -6496,7 +6530,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
-    bumpSigns, bumpSignBoxes, bumpSignTris: bumpSignBoxes * 10,
+    bumpSigns, bumpSignBoxes, bumpSignQuadBoxes,
+    bumpSignTris: bumpSignBoxes * 10 - bumpSignQuadBoxes * 2, // ce: -120 ظهر مدفون
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
     streetNameSigns, streetNameBoxes, streetNameFaces,
