@@ -672,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r106 · 2026-12-31'; // توحة جولة 106 فوق رأس 7ff8bb9f20a7: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r107 · 2026-12-31'; // توحة جولة 106 فوق رأس 7ff8bb9f20a7: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2771,7 +2771,7 @@ function step(dt) {
         clutch: clutchIn && clutchPulseS <= 0, energy: game.energy }) : null;
       const txt = why?.text ?? '';
       if (txt !== driveWhyTxt) { driveWhyTxt = txt; const el = $('driveWhy');
-        if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; } // liveRegion101 } }
+        if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; } } } // liveRegion101: قوسا الإغلاق قبل التعليق، كانا مبتلعين فيه فكسرا syntax من r101
     const manualDrive = gearboxMode !== 'manual' || (!clutchIn && manualGear !== 0 && !engineStalled);
     stepVehicle(vehicle, { throttle: gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: brake && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
@@ -3303,7 +3303,7 @@ function step(dt) {
     (foot ? 1.45 : 1.0) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * lookAhead);
 
-  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.opacity = '0'; // liveRegion101 }
+  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.opacity = '0'; } // liveRegion101: قوس الإغلاق قبل التعليق، كان مبتلعًا فيه فكسر syntax من r101
   hudTimer -= dt;
   if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18;
     if (slice?.phoneOpen) renderNeighbor(); } // لوحة الجار ما تقدمش والموبايل مفتوح
