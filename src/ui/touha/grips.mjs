@@ -504,7 +504,7 @@ export function createGripAnimator(initial = 'none') {
       return { ok: true, grip: name, duration }; // مدة فعلية معلنة لا تمديد صامت
     },
     update(dt) {
-      const step = dt === Infinity ? Math.max(0.5, duration) : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0; // r69 Infinity يكمل الانتقال فعلًا لا نص ثانية // فريم بطيء يكمل انتقاله الحقيقي، وقفزة تبويب أطول تتقص عند نص ثانية
+      const step = dt === Infinity ? Math.max(0.5, duration) : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 1/60; /* r300 dt محذوف/NaN كان يجمّد الانتقال */ // r69 Infinity يكمل الانتقال فعلًا لا نص ثانية // فريم بطيء يكمل انتقاله الحقيقي، وقفزة تبويب أطول تتقص عند نص ثانية
       elapsed += step;
       return { pose: current(), grip: toName, done: elapsed >= duration };
     },
@@ -531,9 +531,9 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
     left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle), // زاوية فاسدة: onRim كاذبة لا true
     leftAngle: wrap(Math.PI + a), rightAngle: a,
     leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
-    leftFrame: { palm: left, wrist: { x: cx + (left.x - cx) * Math.max(0, r - 0.08) / r, y: cy + (left.y - cy) * Math.max(0, r - 0.08) / r }, wristOffset: 0.08, /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
+    leftFrame: { palm: left, wrist: { ...left }, wristOffset: 0.08, wristAxis: 'wheel-normal', /* r300 رسغ 2D كان مزاحًا شعاعيًا جوه فتحة الطارة عكس تعليقه: الإسقاط = الكف والمقدار على محور الطارة يضيفه مضيف 3D */ /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
       thumbAngle, palmAngle: wrap(Math.PI + a + Math.PI), side: -1 },
-    rightFrame: { palm: right, wrist: { x: cx + (right.x - cx) * Math.max(0, r - 0.08) / r, y: cy + (right.y - cy) * Math.max(0, r - 0.08) / r }, wristOffset: 0.08,
+    rightFrame: { palm: right, wrist: { ...right }, wristOffset: 0.08, wristAxis: 'wheel-normal',
       thumbAngle, palmAngle: wrap(a + Math.PI), side: 1 },
     needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2, // لفة كاملة ترجع 9 و3: لا إعادة مسك بلا سبب
   };
@@ -911,7 +911,7 @@ export function motorcycleHands(center = { x: 0, y: 1.04, z: -0.42 }, steer = 0,
     // نقطة القبضة: توجيه حول محور عمودي ثم ميلان حول محور أمامي
     const gx = s * hw * cs, gz = -s * hw * sn;
     const palm = { x: cx + gx * cl, y: cy - gx * sl, z: cz + gz };
-    const wx270 = 0.08 * sn * cl, wy270 = -0.02 - 0.08 * sn * sl, wz270 = 0.08 * cs; /* r280 إشارة رسغ جادون يمين كانت معكوسة: خطأ 97مم عند اللف وlean لا يدير الإزاحة */ return { palm, wrist: { x: palm.x + wx270, y: palm.y + wy270, z: palm.z + wz270 }, handFrame: { side: s, steer: st, lean: ln }, /* r270 رسغ جادون ثابت المحاور كان ينحرف 36° عند اللف وطوله 72مم لا 80 */
+    const _wl300 = Math.hypot(sn * cl, -0.25 - sn * sl, cs) || 1, wx270 = 0.08 * sn * cl / _wl300, wy270 = 0.08 * (-0.25 - sn * sl) / _wl300, wz270 = 0.08 * cs / _wl300; /* r300 رسغ جادون كان 82.5-90مم لا 80 */ /* r280 إشارة رسغ جادون يمين كانت معكوسة: خطأ 97مم عند اللف وlean لا يدير الإزاحة */ return { palm, wrist: { x: palm.x + wx270, y: palm.y + wy270, z: palm.z + wz270 }, handFrame: { side: s, steer: st, lean: ln }, /* r270 رسغ جادون ثابت المحاور كان ينحرف 36° عند اللف وطوله 72مم لا 80 */
       gripDiameter: 0.032, side: s };
   };
   return { left: side(-1), right: side(1), steer: st, lean: ln,
@@ -928,7 +928,7 @@ export function strapHand(anchor = { x: -0.55, y: 2.02, z: -0.10 }, sway = {}) {
   const swing = 0.16; // طول الحزام الحر تحت السكة
   const dx149 = roll * swing * 0.55, dz149 = -pitch * swing * 0.55; // r149 بندول صلب: هبوط من طول الحزام لا تمدد 22.6مم
   const palm = { x: ax + dx149, y: ay - Math.sqrt(Math.max(0, swing * swing - dx149 * dx149 - dz149 * dz149)), z: az + dz149 };
-  return { palm, wrist: { x: palm.x, y: palm.y - 0.09, z: palm.z + 0.03 },
+  return { palm, wrist: { x: palm.x, y: palm.y - 0.076, z: palm.z + 0.025 }, /* r300 عقد يد صلبة 80مم: حزام كان 94.9مم */
     strapWidth: 0.025, sway: { pitch, roll },
     pose: poseFor('strap', { strapWidth: 0.025 }) };
 }

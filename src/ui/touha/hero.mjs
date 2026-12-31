@@ -171,8 +171,8 @@ export function gaitAngles(phase = 0, run = 0) {
   const thighAmp = lerp(0.42, 0.78, r), armAmp = lerp(0.34, 0.62, r);
   // r269 طور الركبة كان معكوسًا: ثني كبير في الوقوف وقدم تجر في التأرجح.
   // دلوقتي الوقوف شبه مفرود (0.08..0.18) وذروة الثني في منتصف التأرجح.
-  const knee = ph => 0.08 + lerp(0.62, 1.05, r) *
-    Math.pow(Math.max(0, Math.sin(ph + 0.55)), 1.6) + 0.10 * Math.max(0, -Math.sin(ph));
+  const knee = ph => 0.06 + lerp(0.62, 1.18, r) *
+    Math.pow(Math.max(0, Math.sin(ph - 0.35)), 1.6) + 0.05 * Math.max(0, -Math.sin(ph)); /* r300 ذروة ثني الركبة كانت قبل ملامسة القدم و51° جريًا لحظة اللمس: اتمركزت في منتصف التأرجح */
   return {
     thighLX: -thighAmp * s, thighRX: thighAmp * s,
     shinLX: knee(p), shinRX: knee(p + Math.PI),
@@ -260,6 +260,9 @@ export function poseHeroGait(hero, phase = 0, run = 0) {
   b.upperArmL.rotation.x = a.upperArmLX; b.upperArmL.rotation.z = a.upperArmLZ;
   b.upperArmR.rotation.x = a.upperArmRX; b.upperArmR.rotation.z = a.upperArmRZ;
   b.forearmL.rotation.x = a.forearmLX; b.forearmR.rotation.x = a.forearmRX;
+  { const sw300 = Math.sin(phase || 0); const curl300 = base => [[base,base*0.8,base*0.55],[base*1.08,base*0.88,base*0.6],[base*1.15,base*0.95,base*0.65],[base*1.35,base*1.1,base*0.75]]; /* r300 أصابع مفرودة تمامًا أثناء المشي/الجري */
+    curlHand(b, 'L', curl300(0.34 + 0.10 * Math.max(0, sw300)), [0.22,0.28,0.16]);
+    curlHand(b, 'R', curl300(0.34 + 0.10 * Math.max(0, -sw300)), [0.22,0.28,0.16]); }
   return a;
 }
 

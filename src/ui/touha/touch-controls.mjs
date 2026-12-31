@@ -565,6 +565,8 @@ export function reduceModeSwitch(state) {
   if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set();
   for (const k of ['clutch', 'run', 'handbrake']) for (const pid of state.held[k] ?? []) state.deadUntilUp208.add(pid);
   for (const k of EDGE) for (const pid of state.edge[k] ?? []) state.deadUntilUp208.add(pid); // r220 إصبع غيار/كلاكس نازل كان يتحول لجري بعد النزول من العربية بالانزلاق
+  for (const k of EDGE) for (const pid of state.slideEdge?.[k] ?? []) state.deadUntilUp208.add(pid); /* r300 إصبع slideEdge كان يسوق بلا دوسة جديدة بعد تبديل الوضع */
+  for (const pid of state.greyInteractPids300 ?? []) state.deadUntilUp208.add(pid);
   for (const k of ['clutch', 'run', 'handbrake']) state.held[k]?.clear();
   for (const k of EDGE) state.edge[k]?.clear();
   for (const k of EDGE) state.slideEdge?.[k]?.clear();
@@ -1092,7 +1094,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
       if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة
-      mode = next; greyInteractPids.clear(); /* r250 إصبع تفاعل رمادي كان ينجو من تبديل الوضع فيطلق ركوبًا فوريًا غير مقصود */ reduceModeSwitch(state); applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
+      mode = next; state.greyInteractPids300 = [...greyInteractPids.keys()]; greyInteractPids.clear(); /* r300 إصبع رمادي كان يسوق بعد تبديل الوضع بلا دوسة جديدة */ reduceModeSwitch(state); delete state.greyInteractPids300; applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
     get mode() { return mode; },
     setInteract(ctx) { if (destroyed) return false; // نداء كل فريم آمن مخنوق: لا كتابة DOM بلا تغيير
       if (ctx !== null && ctx === lastFrozenCtx) return false; // نفس المرجع المجمد = نفس السياق حتمًا

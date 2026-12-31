@@ -128,7 +128,7 @@ export function chargeBattery(state, seconds) {
   if (!(secs(seconds) > 0)) return clamp01(get(state, 'battery')); /* r242 شحن صفر/سالب كان يمسح عرضًا منتهيًا ويرقّي منتظرًا بلا شحن */
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'dead'])) return clamp01(get(state, 'battery'));
   const nb = clamp01(clamp01(get(state, 'battery')) + secs(seconds) * BATTERY_CHARGE); state.battery = nb;
-  if (nb > 0.05) { state.dead = false; if (!stateLocked(state, ['offer', 'nextOffer'])) { if (state.offer && !(num(state.offer.expiresIn)>0)) state.offer=null; if (!state.offer) { promoteNextOffer(state); if (!state.offer) takeStaleQueued(state); } } } /* r247 شحن كان يترك منتظرًا ميتًا عالقًا بلا إبلاغ */ // عرض مقفول لا يمنع الشحن ولا يرمي في الترقية // شحن يصفّي حاليًا منتهيًا ويرقّي منتظرًا عالقًا بلا بانر
+  if (nb > 0.05) { state.dead = false; if (!stateLocked(state, ['offer', 'nextOffer'])) { if (state.offer && state.offer.expiresIn !== Infinity && !(typeof state.offer.expiresIn === 'string' && +state.offer.expiresIn === Infinity) && !(num(state.offer.expiresIn)>0)) state.offer=null; else if (state.offer && (state.offer.expiresIn === Infinity || (typeof state.offer.expiresIn === 'string' && +state.offer.expiresIn === Infinity))) state.offer.expiresIn = 120; /* r300 شحن كان يمسح عرض Infinity صامتًا */ if (!state.offer) { promoteNextOffer(state); if (!state.offer) takeStaleQueued(state); } } } /* r247 شحن كان يترك منتظرًا ميتًا عالقًا بلا إبلاغ */ // عرض مقفول لا يمنع الشحن ولا يرمي في الترقية // شحن يصفّي حاليًا منتهيًا ويرقّي منتظرًا عالقًا بلا بانر
   return nb;
 }
 
@@ -215,7 +215,7 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   if (plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') return null; /* r256 منتظر لا يترقى وطلب شغال فينتهي وهو غير قابل للقبول */
   if (state.nextOffer.queuedAge === Infinity || state.nextOffer.queuedAge === 'Infinity' || (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; /* r291 عمر انتظار Infinity كان يتصفر في الترقية ويبعث منتظرًا ميتًا */ // سقف انتظار 90ث في كل المسارات لا tick بس
   state.nextOffer = thaw(state.nextOffer); // منتظر مجمّد/مقفول الخصائص يُستنسخ قبل تطبيع مهلته
-  state.nextOffer.expiresIn = Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer لحظة الترقية لا تعيش للأبد
+  state.nextOffer.expiresIn = state.nextOffer.expiresIn === Infinity || (typeof state.nextOffer.expiresIn === 'string' && +state.nextOffer.expiresIn === Infinity) ? 120 : Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; /* r300 مهلة منتظر Infinity تتشبع لا تموت */
   if (state.nextOffer.expiresIn <= 0) return null; // r77 لا تبخير صامت: يفضل مكانه عشان takeStaleQueued يبلّغ المضيف بانتهائه
   state.nextOffer.expiresIn = Math.max(3, state.nextOffer.expiresIn); /* r296 ترقية بمهلة شبه صفرية كانت تموت قبل ما اللاعب يلحق يقبل: أرضية 3ث في الترقية نفسها لا الإحياء بس */
   state.offer = state.nextOffer; state.nextOffer = null; state.offer.queuedAge = 0; /* r291 عمر الانتظار كان يفضل بعد الترقية فيقتل العرض بعد تنزيله منتظرًا */ // بلا طمس inbox
@@ -252,8 +252,8 @@ export function tickOffer(state, seconds) {
       }
       break;
     }
-    state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, Math.max(0, num(state.offer.expiresIn))) : 0; // مهلة نصية تُحلَّل، وفاسدة 1e9 تُقص لسقف setOffer لا تعيش للأبد
-    if (state.nextOffer) state.nextOffer.queuedAge = Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0;
+    state.offer.expiresIn = state.offer.expiresIn === Infinity || (typeof state.offer.expiresIn === 'string' && +state.offer.expiresIn === Infinity) ? 120 : Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, Math.max(0, num(state.offer.expiresIn))) : 0; /* r300 مهلة Infinity تتشبع 120 لا صفر */
+    if (state.nextOffer) state.nextOffer.queuedAge = state.nextOffer.queuedAge === Infinity || (typeof state.nextOffer.queuedAge === 'string' && +state.nextOffer.queuedAge === Infinity) ? 1e6 : Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0; /* r300 عمر انتظار Infinity كان يتصفر فيبعث منتظرًا ميتًا */
     const wait = Math.min(elapsed, Math.max(0, state.offer.expiresIn));
     if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + wait;
       if (num(state.nextOffer.queuedAge, 0) > 90 && state.offer.expiresIn - wait > 0) { expiredQueued = state.nextOffer; state.nextOffer = null; } } // منتظر يموت عند 90 حتى والحالي حي، ويُبلَّغ لا يحجز الطابور
@@ -428,7 +428,23 @@ export function restorePhoneState(saved, ageSec270 = 0) { /* r270 مهلة عر�
   }
   s.offer = cleanSavedOffer(saved.offer);
   s.nextOffer = cleanSavedOffer(saved.nextOffer);
-  let age275 = 0; { const age270 = Math.min(86400, secs(ageSec270)); /* r285 عمر حفظ نصي/Infinity كان صفرًا فيبعث عرض ميت */ age275 = age270; if (age270 > 0) { if (s.offer && s.battery > 0.05 && !s.activeJob) s.offer.expiresIn -= age270; if (s.nextOffer) s.nextOffer.queuedAge += age270; } } /* r275 عرض مجمّد بموت بطارية كان يموت بصمت عند reload، ومنتظر يتحرق مرتين مهلة+انتظار، وعرض فوق طلب شغال يتحرق قبل تنزيله */ /* r270 عمر الحفظ يخصم من المهلة ويزود عمر الانتظار */
+  let age275 = 0; { const age270 = Math.min(86400, secs(ageSec270)); age275 = age270;
+    if (age270 > 0 && s.offer && s.nextOffer && s.battery > 0.05 && !s.activeJob) {
+      /* r300 ترتيب أحداث الغياب: الحالي يموت أولًا ثم المنتظر يعيش
+         باقي العمر بمهلته، لا خصم العمر كاملًا من الاتنين فيُبعث ميت
+         أو يُقتل حي. مثال: حالي 10ث ومنتظر عمره 80 ومهلته 30 وغياب
+         25ث => المنتظر اترقى بعد 10 وعاش 15 فباقي له 15. */
+      const curLife300 = Math.max(0, s.offer.expiresIn);
+      if (age270 < curLife300) { s.offer.expiresIn -= age270; s.nextOffer.queuedAge += age270; }
+      else {
+        const queuedAtPromotion300 = s.nextOffer.queuedAge + curLife300;
+        const afterPromotion300 = age270 - curLife300;
+        s.offer = null;
+        if (queuedAtPromotion300 > 90) s.nextOffer = null;
+        else { s.nextOffer.queuedAge = 0; s.nextOffer.expiresIn -= afterPromotion300; }
+      }
+    } else if (age270 > 0) { if (s.offer && s.battery > 0.05 && !s.activeJob) s.offer.expiresIn -= age270; if (s.nextOffer) s.nextOffer.queuedAge += age270; }
+  } /* r275/r300 عرض مجمّد بموت بطارية لا يموت، ومنتظر لا يتحرق مرتين */
   if (s.offer && s.offer.expiresIn <= 0) s.offer = null; // منتهي يسقط أولًا: منتظر صالح بنفس id يترقّى لا يموت معاه
   if (s.nextOffer && (s.nextOffer.queuedAge > 90 || s.nextOffer.expiresIn <= 0)) s.nextOffer = null;
   const same = (a, b) => a && b && a.id === b.id && a.kind === b.kind;

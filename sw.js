@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r299-shahd-2027-01-01';
+const BUILD = 'r300-touha-2027-01-01';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -104,8 +104,8 @@ function fetchWithTimeout(request, ms, cacheMode) {
 // المطابقة داخل كاش البناء الحالي فقط: caches.match العامة تبحث في كل
 // كاشات الأصل بترتيب الإنشاء، فممكن ترجع أصلًا من كاش بناء قديم (أو مشروع
 // آخر على نفس أصل github.io) قبل كاش البناء الحالي.
-function matchCurrent(key) {
-  return caches.open(CACHE).then((cache) => cache.match(key,{ignoreSearch:true,ignoreVary:true}) /* r201 ?v/Vary كانا يخطئان precache */).catch(() => undefined);
+async function matchCurrent(key) { /* r300 caches.open كان يعيد إنشاء كاش محذوف فاضي عند كل fetch */
+  try { if (!(await caches.has(CACHE))) return undefined; const cache = await caches.open(CACHE); const hit = await cache.match(key,{ignoreSearch:true,ignoreVary:true}); if (hit && !responseFits264(key, hit)) { await cache.delete(key,{ignoreSearch:true,ignoreVary:true}).catch(()=>{}); return undefined; } /* r300 نوع المحتوى كان يُفحص عند الكتابة بس فHTML captive portal يتقدم مكان موديول */ return hit; } catch { return undefined; }
 }
 
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
@@ -159,11 +159,11 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
   if (cached) return cached;
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
-    if (!response.ok) throw new Error('http ' + response.status); /* r242 رد 404/500 عابر كان يُرجع كما هو فيموت التحميل بلا محاولة أخيرة */
+    if (!response.ok || !responseFits264(cacheKey, response)) throw new Error('http/type ' + response.status); /* r300 رد HTML مكان كود لا يتقدم */ /* r242 رد 404/500 عابر كان يُرجع كما هو فيموت التحميل بلا محاولة أخيرة */
     /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
     return response;
   } catch (err) {
-    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok) { if (request.mode === 'navigate') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); } return last247; } /* r256 تنقل 404/500 كان نصًا خامًا لا صفحة أوفلاين عربية */ catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
+    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok || (request.mode !== 'navigate' && !responseFits264(cacheKey, last247))) { /* r300 احتياطي بنوع غلط لا يتقدم مكان موديول */ if (request.mode === 'navigate') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); } return last247; } /* r256 تنقل 404/500 كان نصًا خامًا لا صفحة أوفلاين عربية */ catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
   }
 }
 
@@ -182,7 +182,7 @@ self.addEventListener('install', (event) => {
     } catch (err) {
       throw err; /* r219 فشل put كان يمسح الكاش الحي كله فيموت الأوفلاين */
     }
-    try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'default'); if (responseFits264('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three)) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); /* r264 HTML من CDN لا يتخزن مكان Three */ } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
+    try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'no-cache') /* r300 Three كان بكاش HTTP عادي وبقية precache no-cache */; if (responseFits264('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three)) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); /* r264 HTML من CDN لا يتخزن مكان Three */ } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
     // r207 بلا skipWaiting: الاستلام الفوري وسط تحميل يخلط كود ذاكرة قديم بكاش بناء جديد؛ الجديد ينتظر إغلاق التبويبات
   })());
 });
@@ -221,7 +221,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const cached = await matchCurrent(request);
       if (cached) return cached;
-      const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'default');
+      const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'no-cache');
       cacheOk(event, request, response);
       return response;
     })());
