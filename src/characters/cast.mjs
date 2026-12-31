@@ -13,7 +13,7 @@ import { makePerson } from './person.mjs';
 
 export const CAST = Object.freeze({
   mother: { name: 'الأم', opts: { faceW: 1.06, jawW: 1.04, noseW: 1.02, browT: 0.85, eyeGap: 1.02, height: 1.58, build: 1.22, skin: 0xb07d5f,
-    shirt: 0x175050, pants: 0x3b332e, shoe: 0x33261e, hijab: 0xa84357,
+    shirt: 0x175050, pants: 0x3b332e, shoe: 0x33261e, hijab: 0x9a3548,
     robe: 0x1c1c1e, longSleeve: // عباية سوداء يومية لا روب ملون مكرر (09:27)
      true } }, // فصل قيمة حجاب/عباية Δ12 لا صبغة فقط (seq627)
   father: { name: 'الأب', opts: { faceW: 1.03, jawW: 1.08, noseW: 1.02, browT: 1.25, eyeGap: 1.03, height: 1.70, build: 1.20, skin: 0xa9764f,
