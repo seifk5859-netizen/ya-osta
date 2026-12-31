@@ -30,7 +30,7 @@
    عند كعب اليسرى t~5.03ث في الطلوع و-1.7مم في النزول. رفع حوض
    مخبوز موضعي 1-4مم على إطارات النزول/الطلوع فقط (الركوع نفسه
    بلا لمس، مفصل الركبة كما هو)، فأدنى نعل سند +1.0مم وأدنى
-   أصابع يمنى +2.5مم، الرقمان من قياس كثيف واحد 1260 فترة.
+   أصابع يمنى +2.4مم، الرقمان من قياس كثيف واحد 1260 فترة.
    الطفو في الركوع (كعب ~+10/مشط ~+5مم) ما زال مفتوحًا: خفض
    الحوض يغوّص سطح الساق. صفر كلفة تشغيل.
    r256/shahd-1957 (نقد توحة seq1233): قياس رؤوس الشبكة المجلّدة
@@ -206,6 +206,25 @@ export const FIXING_JAW_AFFINE_B = 0.0085;
    نافذة ss((t-1.95)/0.25)*(1-ss((t-2.5)/0.3)). القياس بعدها
    في تعليق الاختبار. لسه بلا تعشيق ولا تلامس. */
 export const FIXING_JAW_PEAK_PULL = 0.006;
+/* r309/shahd-0112 (نقد توحة seq1502): الوسيط العام تحسّن في
+   r307 لكن الفجوة المشروطة بمحاذاة الفتحة ضمن r<=20مم من
+   مركز أدنى صامولة (12.9% من النواة عند البطل) تراجعت
+   0.7033->0.7028م، فالتحسن أغلبه والفتحة مش فوق الصامولة.
+   الحل دفعة هدف عمق مشروطة ببقايا المحاذاة بعد mouthCorr
+   لا بـmx الخام (xhat=mx+0.55*mouthCorr، جاكوبيان r275):
+   w=ss((0.055-|xhat-0.022|)/0.04) بوابة ناعمة عرضها 40مم
+   حتى لا تصنع قفزة dz/dt، والدفعة +2.4مم كحد أقصى بمغلّف
+   الشغل نفسه وتتلاشى من 3.2ث قبل ذروة العمق العامة
+   t~3.5ث (دفعة +3مم بلا تلاشٍ رفعت ذروة build=1 إلى
+   0.7096 فمرفوضة). كثيف 1260: وسيط البطل المشروط
+   0.7028->0.7038م (تغطية 12.9->12.3% معلنة) وذروته
+   المشروطة 0.7062، ووسيطه العام 0.7021->0.7025 وذروته
+   ثابتة 0.7071، وذروات البنى كلها <=0.7074 قبل وجه
+   0.710 (أسوأها 1.35 صعدت 0.7062->0.7074 معلن). لسه بلا
+   تعشيق ولا تلامس وy بلا تغذية راجعة. */
+export const FIXING_JAW_ALIGN_BOOST = 0.0024;
+export const FIXING_JAW_ALIGN_GATE = 0.055;
+export const FIXING_JAW_ALIGN_WIDTH = 0.04;
 /* r280/shahd-2227 (نقد توحة seq1358: عمق الفك أغلبه 0.67-0.69
    قبل وجه الصامولة 0.710 ويقرب فقط آخر النواة بقفزة حادة):
    السبب اقتران لا هدف — mouthCorr (كتف y، مشبَع -0.15 أغلب
@@ -322,7 +341,20 @@ export function poseClip(person, name, t = 0, opts = {}) {
       + (FIXING_JAW_Z[ji + 1] - FIXING_JAW_Z[ji]) * (jx - ji);
     const ss = v => { const u = clamp01(v); return u * u * (3 - 2 * u); };
     const env = ss((tt - 1.3) / 0.5) * (1 - ss((tt - 4.55) / 0.6)); // r273
+    let alignW = 0; // r309 بوابة محاذاة (أعلاه)
+    if (FIXING_MOUTH_X.length === clip.frames.length) {
+      const mx0 = FIXING_MOUTH_X[ji]
+        + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
+      const mc0 = Math.max(-0.15, Math.min(0.0,
+        (FIXING_MOUTH_TARGET_X - mx0) * 1.25)) * env;
+      const xHat = mx0 + 0.55 * mc0;
+      alignW = ss((FIXING_JAW_ALIGN_GATE
+        - Math.abs(xHat - FIXING_MOUTH_TARGET_X))
+        / FIXING_JAW_ALIGN_WIDTH);
+    }
     const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
+      + FIXING_JAW_ALIGN_BOOST * alignW * env
+      * (1 - ss((tt - 3.2) / 0.25)) // r309 تتلاشى قبل ذروة 3.5ث
       - FIXING_JAW_BUILD_COMP_HI * Math.max(0, buildC - 1)
       - FIXING_JAW_BUILD_COMP_LO * Math.max(0, 1 - buildC)
       + FIXING_JAW_EARLY_BOOST * (1 - ss((tt - 3.2) / 0.25)) // r299

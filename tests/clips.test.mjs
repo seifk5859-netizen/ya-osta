@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -731,7 +731,24 @@ for (const name of ['sitIdle','driving']){
       && zFrac>=0.45 && zJump<=0.35,
       `jaw depth median ${zMed} halves ${zHalf1}/${zHalf2} frac ${zFrac} jump50 ${zJump}`);
     worst.fixingJawMedian=[+zMed.toFixed(3),+zHalf1.toFixed(3),
-      +zHalf2.toFixed(3),+zFrac.toFixed(2),+zJump.toFixed(2)]; }
+      +zHalf2.toFixed(3),+zFrac.toFixed(2),+zJump.toFixed(2)];
+    // r309 (seq1502): الوسيط العام وحده مرّر تراجع العمق لحظة
+    // المحاذاة نفسها (مشروط r<=20مم 0.7033->0.7028 في r307)
+    // فحارس مشترك: تغطية المحاذاة لا تختفي ووسيطها المشروط
+    // لا يتراجع بصمت ولا يلتصق بالوجه. عينات الاختبار أخف
+    // من كثيف 1260 (مشروط البطل فيه 0.7038 بتغطية 12.3%).
+    assert.ok(FIXING_JAW_ALIGN_BOOST===0.0024
+      && FIXING_JAW_ALIGN_GATE===0.055
+      && FIXING_JAW_ALIGN_WIDTH===0.04, 'jaw align boost constants');
+    const condZ=zs.filter((z,i)=>Math.hypot(
+      mouthCoreX[i]-FIXING_MOUTH_TARGET_X,
+      mouthCoreY[i]-FIXING_MOUTH_TARGET_Y)<=0.02);
+    const condFrac=condZ.length/zs.length;
+    const condMed=condZ.length?med(condZ):0;
+    assert.ok(condFrac>=0.08 && condMed>=0.7015 && condMed<=0.7075,
+      `jaw conditional frac ${condFrac} med ${condMed}`);
+    worst.fixingJawConditional=[+condFrac.toFixed(3),
+      +condMed.toFixed(4)]; }
   worst.fixingJawCore = [+jawCoreLo.toFixed(3), +jawCoreHi.toFixed(3),
     +jawDipLo.toFixed(3)];
   worst.fixingJaw = jawLo.map((v,k)=>[+v.toFixed(3),+jawHi[k].toFixed(3)]);
