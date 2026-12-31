@@ -592,6 +592,43 @@ export function pedNearMiss(ahead, closingSpeed) {
   return ahead - 2.35 <= PED_STOP_MARGIN && closingSpeed > 1;
 }
 
+/** Throttle cut while ped-braking (r213, seq1045/1054). With the gas
+ *  held, stepVehicle kept accelerating against the brake profile:
+ *  the car reached the 1 m margin at ~19 km/h, position froze there
+ *  and speed decayed in place (travel flat from ~0.9 s, r206 picture
+ *  contradiction confirmed by host-order sim). Cutting drive input
+ *  for the whole braking encounter lets the profile travel its own
+ *  stopping distance and stop short of the margin. The host detects
+ *  after stepVehicle, so the scale latches for the NEXT frame; one
+ *  detection frame of throttle is inside the reach slack. Return is
+ *  gradual (2.5/s, full in 0.4 s) so a walker stepping aside never
+ *  launches the car. Hold also while the nearest blocker in the
+ *  intended direction is within 4 m of centre: near standstill the
+ *  detection reach shrinks below the stopped gap and the raw hit
+ *  flickers, which would blip throttle back on at the ped's feet. */
+export const PED_THROTTLE_RETURN_PER_S = 2.5;
+export const PED_THROTTLE_HOLD_AHEAD_M = 4;
+export const PED_THROTTLE_RELEASE_AHEAD_M = 4.5; // hysteresis: no blip at the 4 m edge
+export function pedThrottleHeld(pedHit, nearestAhead, wasHeld = false) {
+  const limit = wasHeld ? PED_THROTTLE_RELEASE_AHEAD_M : PED_THROTTLE_HOLD_AHEAD_M;
+  return !!pedHit || (Number.isFinite(nearestAhead)
+    && nearestAhead > 0.9 && nearestAhead <= limit);
+}
+/** Escaping away from the blocker is never throttled: a scale cut for
+ *  a ped ahead must not delay reversing away from them (or vice versa).
+ *  heldDir/intended are signs; unknown or same direction keeps scale. */
+export function pedThrottleScaleFor(scale, heldDir, intended) {
+  const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
+  if (dir && (heldDir === 1 || heldDir === -1) && dir !== heldDir) return 1;
+  return clamp(finite(scale, 1), 0, 1);
+}
+export function nextPedThrottleScale(prevScale, held, dt) {
+  if (held) return 0;
+  const scale = clamp(finite(prevScale, 1), 0, 1);
+  const step = Math.min(0.25, Math.max(0, finite(dt)));
+  return Math.min(1, scale + PED_THROTTLE_RETURN_PER_S * step);
+}
+
 /** Which way to rotate the nose to escape a wall/traffic car the taxi
  *  is pressed against (r199 seq994: straight gas into an overlapping
  *  collider/traffic car held speed ~0 for 17.6 s; the old escape needed
