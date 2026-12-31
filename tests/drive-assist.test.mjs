@@ -7,7 +7,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
-  pedEnteringCorridor, pedStopTime,
+  pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
@@ -683,5 +683,71 @@ test('ped entering corridor: along-axis walker velocity (r224)', () => {
     assert.ok(after.detectT < before.detectT, `dt ${dt}: detected earlier`);
     assert.ok(after.entryGap > 1.2, `dt ${dt}: entry gap ${after.entryGap.toFixed(2)} m`);
     assert.ok(after.minGap >= PED_STOP_MARGIN, `dt ${dt}: min gap ${after.minGap.toFixed(2)} m`);
+  }
+});
+
+test('measured walker velocity: aside-stepping counts, jumps do not (r228)', () => {
+  const v0 = 30 / 3.6;
+  // Unit guards: junk, dt<=0, respawn jump, cap, deadband.
+  assert.deepEqual(nextWalkerVelocity(0, 0, NaN, 0, 1 / 30), { x: 0, z: 0 }, 'junk disp');
+  assert.deepEqual(nextWalkerVelocity(0, 0, 0.1, 0, 0), { x: 0, z: 0 }, 'dt 0');
+  assert.deepEqual(nextWalkerVelocity(1, 0, 5, 0, 1 / 30), { x: 0, z: 0 }, 'teleport jump zeroed, not capped');
+  const capped = nextWalkerVelocity(0, 0, 0.3, 0.3, 0.25); // raw 1.7 m/s diag, under jump guard
+  assert.ok(Math.hypot(capped.x, capped.z) <= WALKER_VEL_CAP_MS, 'cap respected');
+  assert.deepEqual(nextWalkerVelocity(0, 0, 0.0001, 0, 1 / 30), { x: 0, z: 0 }, 'deadband standstill');
+  // Aside-stepping at 0.8 m/s converges to the signed vector; the
+  // sideOff decay rate 0.3 stays under the 0.35 prediction floor.
+  let mv = { x: 0, z: 0 };
+  for (let i = 0; i < 30; i++) mv = nextWalkerVelocity(mv.x, mv.z, -0.8 / 30, 0, 1 / 30);
+  assert.ok(Math.abs(mv.x + 0.8) < 0.01 && mv.z === 0, `aside converged ${mv.x.toFixed(3)}`);
+  let decay = { x: 0, z: 0 };
+  for (let i = 0; i < 30; i++) decay = nextWalkerVelocity(decay.x, decay.z, -0.3 / 30, 0, 1 / 30);
+  assert.ok(Math.abs(decay.x) < 0.35, 'decay alone never predicts entry');
+  // Direction matters: same magnitude stepping away does not predict.
+  assert.equal(pedEnteringCorridor(9, 2.2, -0.8, 1, v0, { chunkDt: 1 / 30 }), true, 'stepping in predicts');
+  assert.equal(pedEnteringCorridor(9, 2.2, 0.8, 1, v0, { chunkDt: 1 / 30 }), false, 'stepping away does not');
+  // Host-order sim, gas held 30 km/h: walker on hold (lane velocity
+  // 0) 10 m ahead, side 2.2 m, aside-stepping into the corridor at
+  // 0.8 m/s. Before (lane velocity passed): never detected — the
+  // walker enters the corridor already beside/behind the bumper
+  // (entry gap < 0) and the flank brushes past. After (measured
+  // velocity, one step old): detected ~0.17-0.2 s, car stops at
+  // the 1 m margin. Margin-hold tail frames are the declared
+  // pedBrakeHoldPosition behaviour, not an inside-margin freeze.
+  for (const dt of [1 / 30, 0.05]) {
+    const run = (measured) => {
+      const v = freshCar(20); v.speed = v0; v.gear = 2;
+      let ahead = 10, side = 2.2, t = 0, scale = 1, held = false;
+      let mvx = 0, mvz = 0, detectT = null, entryGap = null, minGap = Infinity;
+      for (let i = 0; i < 900; i++) {
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+          handbrake: false, steer: 0, grade: 0 }, dt);
+        ahead -= v.speed * dt; t += dt;
+        const dispSide = -0.8 * dt; side += dispSide;
+        if (entryGap === null && Math.abs(side) < 1.3) entryGap = ahead - 2.35;
+        const hit = pedBlocksDrive(ahead, side, 1, v.speed, dt)
+          || pedEnteringCorridor(ahead, side, measured ? mvx : 0, 1, v.speed,
+            { alongVel: 0, chunkDt: dt });
+        if (hit && detectT === null) detectT = t;
+        if (hit && Math.abs(v.speed) > 0.02) {
+          const before = v.speed;
+          v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+          if (pedBrakeHoldPosition(before, ahead)) ahead += before * dt;
+        }
+        held = pedThrottleHeld(hit, Math.abs(side) < 1.3 ? ahead : Infinity, held);
+        scale = nextPedThrottleScale(scale, held, dt);
+        if (measured) { const m2 = nextWalkerVelocity(mvx, mvz, dispSide, 0, dt); mvx = m2.x; mvz = m2.z; }
+        minGap = Math.min(minGap, ahead - 2.35);
+        if (v.speed === 0 && t > 0.5) break;
+        if (t > 6) break;
+      }
+      return { detectT, entryGap, minGap, endGap: ahead - 2.35 };
+    };
+    const before = run(false), after = run(true);
+    assert.equal(before.detectT, null, `dt ${dt}: lane velocity never detects aside-stepper`);
+    assert.ok(before.entryGap < 0, `dt ${dt}: entry beside/behind bumper, gap ${before.entryGap.toFixed(2)} m`);
+    assert.ok(after.detectT !== null && after.detectT <= 0.21, `dt ${dt}: detected at ${after.detectT?.toFixed(3)} s`);
+    assert.ok(after.minGap >= PED_STOP_MARGIN - 0.01, `dt ${dt}: min gap ${after.minGap.toFixed(3)} m at margin`);
+    assert.ok(after.endGap >= PED_STOP_MARGIN - 0.01 && after.endGap < 1.1, `dt ${dt}: stops at margin ${after.endGap.toFixed(3)} m`);
   }
 });
