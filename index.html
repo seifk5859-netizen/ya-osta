@@ -1116,7 +1116,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r201 · 2026-12-31'; // r200 تامر فوق r199: خلوص ماشي آمن + فرملة متدرجة
+const BUILD_STAMP = 'build r202 · 2026-12-31'; // r202 تامر فوق r201: بروفايل فرملة أهدى بدري + هامش وقوف 1م (seq999)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -4659,8 +4659,9 @@ function step(dt) {
       if (pedHit) step.lastPedBlockAt = performance.now(); // سبب معلن في بانر الوقوف لا سرعة0 صامتة
       lastDriveDiag1149 = { throttle: throttle1149, pedBlock: pedHit, collideBlock: collideHit1149 };
       if (pedHit && Math.abs(player.speed) > .02) {
-        // r200 فرملة متدرجة قوية 8م/ث² من السرعة بدل تصفير لحظي (حيطة
-        // خفية seq983)؛ الكشف المبكر حسب السرعة يديها مسافة الوقوف.
+        // r202 بروفايل أهدى بدري (5.08م/ث² عند 30كم/س) يشتد قرب الوقوف
+        // بدل 8 ثابتة (seq999)؛ مدى الكشف من مسافة وقوف البروفايل نفسه
+        // + هامش 1م + خطوة متأخرة 1/30، وdt كبير يتقسم خطوات فرعية.
         // عند الوقوف تقريبًا تثبيت صلب حتى لا تزحف العربية خلال الماشي.
         vehicle.speed = Math.abs(player.speed) <= 0.35 ? 0 : pedBrakeSpeed(player.speed, dt);
         player.speed = vehicle.speed;
