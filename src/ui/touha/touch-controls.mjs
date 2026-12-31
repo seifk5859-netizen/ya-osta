@@ -18,7 +18,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (prefers-reduced-motion:reduce){#touha-drive button{transition:none!important;animation:none!important}}
 #touha-drive button{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1));padding:0;border-radius:50%;border:0;background:#10151a;color:#fff;border:2px solid #ffffff55;
  font-size:24px;cursor:pointer;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative}
-#touha-drive button::after{content:'';position:absolute;inset:-5px;border-radius:50%} /* منطقة لمس أوسع 10px تملأ فجوة الدواسات: دوسة في الفجوة لا تتحول نظرًا */
+#touha-drive button::after{content:'';position:absolute;inset:-3px; /* r194 فجوة 7px وامتداد -5 كان يتداخل 3px فيسرق اللاحق شريط جاره */border-radius:50%} /* منطقة لمس أوسع 10px تملأ فجوة الدواسات: دوسة في الفجوة لا تتحول نظرًا */
 @media (max-width:400px){#touha-drive button::after{inset:-4px}} /* فجوة 8px هنا: لا تراكب بين جارين */
 #touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1));font-size:20px}
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}

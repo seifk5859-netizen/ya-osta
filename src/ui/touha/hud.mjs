@@ -164,7 +164,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  background-size:28px 16px;background-color:rgba(5,18,30,.92)} /* موج بحر أسفل البطاقة: توقيع الاسم لا زخرفة عشوائية */
 #start h1{color:#fff3e0;text-shadow:0 3px 0 #b25f00,0 0 26px rgba(255,179,0,.55),0 12px 30px rgba(0,0,0,.9)}
 #start .ya-logo{width:84px;height:84px}
-#startBtn{min-height:84px;font-size:29px;border-radius:24px;letter-spacing:.2px}
+#startBtn{min-height:84px;font-size:29px;border-radius:24px} /* r194 letter-spacing على عربي يفك الحروف المتصلة */
 #start .ya-mode{border-top:7px solid #ffd54f;padding:14px 14px 12px}
 #start .ya-mode:nth-child(1){border-top-color:#ffb300;background:linear-gradient(165deg,rgba(255,179,0,.20),rgba(255,255,255,.04))}
 #start .ya-mode:nth-child(2){border-top-color:#ab47bc;background:linear-gradient(165deg,rgba(171,71,188,.20),rgba(255,255,255,.04))}
@@ -193,10 +193,11 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #start h1{font-size:42px}
  #startBtn{min-height:84px;font-size:28px}
  #start .ya-mode{padding:14px}
- #speed{width:104px;min-height:104px;padding:8px 6px}
- #gearVal{font-size:26px!important;min-width:50px;padding:1px 12px}
- #gearGate{width:64px;height:34px}
- #gearKnob{width:14px;height:14px;left:25px;top:10px}} /* بورتريه: بوابة كاملة 64 لا مضغوطة 50، والعداد أعرض لها */
+ #speed{width:66px;min-height:66px;padding:4px 3px}
+ #gearVal{font-size:16px!important;min-width:0;padding:0 7px}
+ #gearGate{width:44px;height:22px;--gate-x:16.5px}
+ #gearKnob{width:10px;height:10px;left:16px;top:5px;background:transparent;border:3px solid #ff8f00}
+ #gearState{font-size:10px}} /* r194 كاسكيد hud كان يلغي ضغط r190 بورتريه: العداد 104 والبوابة 64 فوق الحوار؛ دلوقتي 66/44 زي index والمقبض حلقة لا تدفن الرقم */
 @media (max-height:420px) and (orientation:landscape){
  #gearVal{font-size:19px!important;min-width:42px;padding:0 10px}
  #gearGate{width:46px;height:23px}
