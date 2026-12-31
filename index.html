@@ -1200,7 +1200,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r216 · 2026-12-31'; // r216 فوق r215: جسم تاكسي بانل واحد منحني وزجاج شبه منحرف وكراسي باينة، بواكي محلات عميقة 64/70 بصفر draw، لمس هندسي HOLD+EDGE بلا ازدواج وtouchGas يرجع، توست تبويب مرة واسترداد مالك شبح، سقف محاكاة 0.5ث (seq1061/938)
+const BUILD_STAMP = 'build r217 · 2026-12-31'; // r217 فوق r216: جركن ملفوف 90° مقبضه على Z مع الأصابع وقبضة مثبّتة على اليد في ذيل الرفع (توحة seq1069)، وr216 جسم تاكسي بانل واحد منحني وزجاج شبه منحرف وكراسي باينة، بواكي محلات عميقة 64/70 بصفر draw، لمس هندسي HOLD+EDGE بلا ازدواج وtouchGas يرجع، توست تبويب مرة واسترداد مالك شبح، سقف محاكاة 0.5ث (seq1061/938)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1269,7 +1269,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs';
-import { poseClip, clipDuration, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
+import { poseClip, clipDuration, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, gripCanPos, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt, walkerProfileFor, walkerDwellFor, walkerPaceAt, walkerEdgeReflect } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -2038,8 +2038,8 @@ function playHeroClip(name, tx, tz, groundCan = false) { // يُستدعى من 
        الأرض يمين البطل بصريًا (دوران الشبكة لا اتجاه الحركة)،
        فلا يُجرّ مع المشي/اللف أثناء الرفع (15:42) */
     const cy = Math.cos(heroMesh.rotation.y), sy = Math.sin(heroMesh.rotation.y);
-    heroCanAnchorX = heroMesh.position.x + 0.35 * cy + 0.13 * sy;
-    heroCanAnchorZ = heroMesh.position.z - 0.35 * sy + 0.13 * cy;
+    heroCanAnchorX = heroMesh.position.x + 0.26 * cy + 0.09 * sy; // جركن ملفوف 90° مركزه أقرب للرجل (seq1069)
+    heroCanAnchorZ = heroMesh.position.z - 0.26 * sy + 0.09 * cy;
     heroCanAnchorY = heroMesh.position.y;
     heroCanFromX = heroMesh.position.x; heroCanFromZ = heroMesh.position.z;
     heroCanYaw = heroMesh.rotation.y;
@@ -2053,27 +2053,44 @@ function playHeroClip(name, tx, tz, groundCan = false) { // يُستدعى من 
      يلف الجركن على الأرض مع لف البطل. lift يمزج لموضع الحمل
      الحي المكتوب هذا الفريم فلا قفزة تسليم. */
   var placeGroundCan = (jc, lift) => {
-    const cx = jc.position.x, cy2 = jc.position.y, cz = jc.position.z;
+    const cx = Number.isFinite(jc.position.x) ? jc.position.x : 0.265;
+    const cy2 = Number.isFinite(jc.position.y) ? jc.position.y : 0.535;
+    const cz = Number.isFinite(jc.position.z) ? jc.position.z : 0.08;
     const loc = groundCanLocal(heroCanAnchorX, heroCanAnchorZ,
       heroMesh.position.x, heroMesh.position.z, heroMesh.rotation.y, 1.2,
       placeGroundCan._o || (placeGroundCan._o = {}));
-    let gx = 0.35, gy = 0.16, gz = 0.13, rel = 1;
+    let gx = 0.26, gy = 0.16, gz = 0.09, rel = 1;
     if (loc) {
       rel = groundAnchorBlend(Math.hypot(heroMesh.position.x - heroCanFromX,
         heroMesh.position.z - heroCanFromZ));
-      gx = loc.x + (0.35 - loc.x) * rel;
-      gz = loc.z + (0.13 - loc.z) * rel;
-      const ay = 0.16 - (heroMesh.position.y - heroCanAnchorY);
+      gx = loc.x + (0.26 - loc.x) * rel;
+      gz = loc.z + (0.09 - loc.z) * rel;
+      const ay = Number.isFinite(heroCanAnchorY)
+        ? 0.16 - (heroMesh.position.y - heroCanAnchorY) : 0.16;
       gy = ay + (0.16 - ay) * rel;
     }
-    jc.position.set(gx + (cx - gx) * lift, gy + (cy2 - gy) * lift,
-      gz + (cz - gz) * lift);
+    let px = gx + (cx - gx) * lift, py = gy + (cy2 - gy) * lift,
+      pz = gz + (cz - gz) * lift;
+    /* ذيل الرفع مثبّت على اليد (seq1069): من بدء الرفع
+       يتبع الجركن معصم اليمين FK بإزاحة القبض→الحمل، فلا
+       تنزلق القبضة عن المقبض بمنحنيين مستقلين، والتسليم
+       لوضع الحمل بلا قفزة لأن الإزاحة تنتهي عنده. */
+    const grip = lift > 0 ? gripCanPos(heroMesh, lift,
+      placeGroundCan._g || (placeGroundCan._g = {})) : null;
+    if (grip) {
+      const k = Math.min(1, lift / 0.15);
+      const kk = k * k * (3 - 2 * k);
+      px += (grip.x - px) * kk; py += (grip.y - py) * kk;
+      pz += (grip.z - pz) * kk;
+    }
+    jc.position.set(px, py, pz);
     if (jc.rotation) {
       const dyaw = Number.isFinite(heroCanYaw)
         ? Math.atan2(Math.sin(heroCanYaw - heroMesh.rotation.y),
             Math.cos(heroCanYaw - heroMesh.rotation.y)) : 0;
       jc.rotation.set(jc.rotation.x * lift,
-        dyaw * (1 - lift) * (1 - rel) + jc.rotation.y * lift,
+        (Math.PI / 2 + dyaw * (1 - rel)) * (1 - lift)
+          + jc.rotation.y * lift, // أرضي ملفوف 90° من الأول فلا دوران أثناء الرفع ينزلق بالقبضة
         jc.rotation.z * lift);
     }
   };

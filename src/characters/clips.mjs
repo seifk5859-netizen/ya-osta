@@ -243,6 +243,54 @@ export function blendLeftArm(person, snap, k) {
   }
   return kk;
 }
+/* تثبيت الجركن على اليد في ذيل الرفع (توحة seq1069):
+   الجركن واليد كانا يتحركان بمنحنيين مستقلين فانزلقت
+   القبضة عن المقبض ذهابًا وإيابًا. هنا موضع الجركن =
+   موضع معصم اليمين FK (سلسلة hips→chest→يد يمين من
+   مواضع الربط في person.mjs) + إزاحة معايرة FK تمزج من
+   لحظة القبض الأرضي (0.023,-0.379,-0.020) لوضع الحمل
+   (0.008,-0.364,0.001) بمعامل الرفع، فلا انزلاق ولا
+   قفزة تسليم. out يُعاد استعماله، ومدخل فاسد = null. */
+const GRIP_CHAIN = [['hips', 0, 0.94, 0], ['spine', 0, 1.06, 0],
+  ['chest', 0, 1.22, 0], ['upperArmR', 0.188, 1.42, 0],
+  ['forearmR', 0.198, 1.13, 0], ['handR', 0.208, 0.87, 0]];
+export function gripCanPos(person, lift, out = {}) {
+  const b = person?.userData?.bones;
+  if (!b || !Number.isFinite(lift)) return null;
+  let x = 0, y = 0, z = 0;
+  const chain = [];
+  for (let i = 0; i < GRIP_CHAIN.length; i++) {
+    const [name, rx, ry, rz] = GRIP_CHAIN[i];
+    const r = b[name]?.rotation;
+    if (!r || ![r.x, r.y, r.z].every(Number.isFinite)) return null;
+    if (i === 0) {
+      const hp = b.hips?.position;
+      x = Number.isFinite(hp?.x) ? hp.x : 0;
+      y = Number.isFinite(hp?.y) ? hp.y : ry;
+      z = Number.isFinite(hp?.z) ? hp.z : 0;
+    } else {
+      const pp = GRIP_CHAIN[i - 1];
+      let vx = rx - pp[1], vy = ry - pp[2], vz = rz - pp[3];
+      for (let k = chain.length - 1; k >= 0; k--) {
+        const [ex, ey, ez] = chain[k];
+        let c = Math.cos(ez), sn = Math.sin(ez);
+        [vx, vy] = [vx * c - vy * sn, vx * sn + vy * c];
+        c = Math.cos(ey); sn = Math.sin(ey);
+        [vx, vz] = [vx * c + vz * sn, -vx * sn + vz * c];
+        c = Math.cos(ex); sn = Math.sin(ex);
+        [vy, vz] = [vy * c - vz * sn, vy * sn + vz * c];
+      }
+      x += vx; y += vy; z += vz;
+    }
+    chain.push([r.x, r.y, r.z]);
+  }
+  const u = clamp01(lift);
+  out.x = x + 0.023 + (0.008 - 0.023) * u;
+  out.y = y - 0.379 + (-0.364 + 0.379) * u;
+  out.z = z - 0.020 + (0.001 + 0.020) * u;
+  out.handX = x; out.handY = y; out.handZ = z;
+  return out;
+}
 export function faceYaw(heading, dx, dz, w) {
   if (!Number.isFinite(heading)) return 0;
   if (![dx, dz, w].every(Number.isFinite)) return heading;

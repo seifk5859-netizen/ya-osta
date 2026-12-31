@@ -1,7 +1,7 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm } from '../src/characters/clips.mjs';
-import { BONES, makeBoneRig, poseWalk, poseIdle } from '../src/characters/person.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
+import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
 function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
@@ -300,5 +300,69 @@ for (const name of ['sitIdle','driving']){
   assert.equal(snapshotLeftArm(null),null,'snapshot null person');
   worst.leftWristMaxX=+maxLX.toFixed(3);
   worst.leftWristMinX=+minLX.toFixed(3);
+}
+
+// مقبض على Z وقبضة لا تنزلق في ذيل الرفع (توحة seq1069):
+// الجركن ملفوف 90° فالمقبض على محور صف الأصابع، وموضعه
+// أثناء الرفع مثبّت على المعصم FK. كل أطراف الأصابع داخل
+// فراغ رجلي المقبض، وإزاحة طرف الوسطى عن مركز المقبض
+// محدودة طوال الذيل لا تتأرجح كما قبل (كانت y ‏+20..+70مم).
+{
+  assert.equal(buildJerrycanGeometry().triangles, 72,
+    'jerrycan still 6 boxes / 72 triangles');
+  const dur = 1.05;
+  let maxRel = 0, minRelY = 9, maxRelY = -9, tipsInGap = true;
+  for (let i = 0; i <= 60; i++) {
+    const f = i / 60, t = dur * f, pp = person();
+    poseIdle(pp, 0, { carry: 'bag' });
+    const snap = snapshotLeftArm(pp, {});
+    const w = oneShotEnvelope(t, dur);
+    poseClip(pp, 'pickUp', t * clipDuration('pickUp') / dur,
+      { loop: false, hips: false, boneMask: MASK_LEFT_UPPER, blend: 0.92 * w });
+    const crouch = interactCrouch('pickUp', t, dur) * w;
+    applyInteractCrouch(pp, crouch, 1);
+    const bb = pp.userData.bones;
+    bb.upperArmR.rotation.x -= 0.90 * crouch;
+    bb.forearmR.rotation.x += 0.16 * crouch;
+    bb.spine.rotation.y *= 1 - crouch; bb.chest.rotation.y *= 1 - crouch;
+    blendLeftArm(pp, snap, 0.85 * Math.max(crouch, groundGrab('pickUp', t, dur) * w));
+    if (bb.neck) bb.neck.rotation.y = bb.neck.rotation.y * (1 - crouch) + 0.18 * crouch;
+    bb.head.rotation.y = bb.head.rotation.y * (1 - crouch) + 0.52 * crouch;
+    const gripU = Math.max(0, Math.min(1, (f - 0.16) / 0.14));
+    const gripK = 1 - (1 - (0.35 + 0.65 * gripU * gripU * (3 - 2 * gripU)))
+      * Math.max(0, Math.min(1, w * 2));
+    for (const fn of ['index', 'middle', 'ring', 'pinky', 'thumb'])
+      for (let fi = 1; fi <= 3; fi++) { const fb = bb[fn + fi + 'R'];
+        if (fb) { fb.rotation.z *= gripK;
+          if (fn === 'thumb') { fb.rotation.x *= gripK; fb.rotation.y *= gripK; } } }
+    const ww = fk(bb, [bb.hips.position.x, bb.hips.position.y, bb.hips.position.z]);
+    const g = groundGrab('pickUp', t, dur);
+    const ground = [0.26, 0.16, 0.09], carry = [0.265, 0.535, 0.08];
+    let can = ground.map((v, k) => v + (carry[k] - v) * g);
+    const grip = g > 0 ? gripCanPos(pp, g, {}) : null;
+    if (grip) { const k = Math.min(1, g / 0.15), kk = k * k * (3 - 2 * k);
+      can = can.map((v, j) => v + ([grip.x, grip.y, grip.z][j] - v) * kk);
+      assert.ok(Math.abs(grip.handX - ww.handR.pos[0]) < 0.002
+        && Math.abs(grip.handY - ww.handR.pos[1]) < 0.002
+        && Math.abs(grip.handZ - ww.handR.pos[2]) < 0.002,
+        `gripCanPos hand FK matches ${grip.handX},${grip.handY},${grip.handZ}`); }
+    if (f < 0.28) continue;
+    const handle = [can[0], can[1] + 0.252, can[2] + 0.02];
+    const rel = ww.middle3R.pos.map((v, k) => v - handle[k]);
+    maxRel = Math.max(maxRel, Math.hypot(...rel));
+    minRelY = Math.min(minRelY, rel[1]); maxRelY = Math.max(maxRelY, rel[1]);
+    for (const fn of ['index', 'middle', 'ring', 'pinky']) {
+      const tz = ww[fn + '3R'].pos[2];
+      if (tz < can[2] - 0.038 || tz > can[2] + 0.078) tipsInGap = false;
+    }
+  }
+  assert.ok(tipsInGap, 'all fingertips inside handle leg gap on Z');
+  assert.ok(maxRel < 0.045, `grip rel middle bounded ${maxRel}`);
+  assert.ok(maxRelY - minRelY < 0.05,
+    `grip slip Y range ${minRelY}..${maxRelY}`);
+  assert.equal(gripCanPos(null, 0.5, {}), null, 'gripCanPos null person');
+  assert.equal(gripCanPos(person(), NaN, {}), null, 'gripCanPos NaN lift');
+  worst.gripMaxRel = +maxRel.toFixed(3);
+  worst.gripSlipYRange = +(maxRelY - minRelY).toFixed(3);
 }
 console.log('clips PASS', JSON.stringify(worst));

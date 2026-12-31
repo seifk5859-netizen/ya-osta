@@ -1801,9 +1801,9 @@ export function buildJerrycanGeometry() {
   return buildMergedBoxesGeometry([
     { w: 0.30, h: 0.32, d: 0.16, x: 0, y: 0, z: 0 },              // جسم
     { w: 0.26, h: 0.05, d: 0.13, x: 0, y: 0.185, z: 0 },          // كتف علوي
-    { w: 0.20, h: 0.035, d: 0.045, x: -0.02, y: 0.245, z: 0 },    // مقبض
-    { w: 0.035, h: 0.06, d: 0.045, x: -0.11, y: 0.215, z: 0 },    // رجل مقبض
-    { w: 0.035, h: 0.06, d: 0.045, x: 0.07, y: 0.215, z: 0 },
+    { w: 0.18, h: 0.032, d: 0.034, x: -0.02, y: 0.252, z: 0 },    // مقبض أرقّ وأقصر: قبضة أصابع لا قضيب 45مم (توحة seq1069)
+    { w: 0.032, h: 0.065, d: 0.034, x: -0.094, y: 0.218, z: 0 },  // رجل مقبض: فراغ داخلي 116مم لصف الأصابع
+    { w: 0.032, h: 0.065, d: 0.034, x: 0.054, y: 0.218, z: 0 },
     { w: 0.07, h: 0.07, d: 0.07, x: 0.13, y: 0.20, z: 0 },        // غطا/بوز
   ]);
 }
@@ -1819,12 +1819,20 @@ export function makeJerrycanProp(THREE) {
   mesh.userData.triangles = data.triangles;
   return mesh;
 }
-const showJerrycan = (person, phase = 0) => {
+/* الجركن كله ملفوف 90° (توحة seq1069): المقبض كان على X
+   والأصابع مصفوفة على Z فإصبعان يفوتانه. باللف يصير المقبض
+   على Z مع البعد الطويل، والجسم 0.16 في X و0.30 في Z وجهه
+   العريض جنب الرجل كشنطة، والغطا ورا. المركز معاير FK:
+   مركز المقبض (0.265,0.787,0.10) بين البراجم وأطراف
+   الأصابع واقفًا، وx يتبع تمايل اليد ماشيًا بسعة المشي. */
+const showJerrycan = (person, phase = 0, walkAmp = 0) => {
   const j = person.userData.jerrycan; if (!j) return;
   j.visible = true;
   const sw = Math.sin(phase);
-  if (j.position?.set) j.position.set(0.33, 0.50 + 0.012 * Math.cos(2 * phase), 0.04 + 0.035 * sw);
-  if (j.rotation?.set) j.rotation.set(0.10 * sw, 0, 0.04 * Math.cos(phase));
+  const a = Number.isFinite(walkAmp) ? Math.max(0, Math.min(1.45, walkAmp)) : 0;
+  if (j.position?.set) j.position.set(0.265 + 0.035 * a * Math.cos(phase),
+    0.535 + 0.006 * Math.cos(2 * phase), 0.08 + 0.018 * sw);
+  if (j.rotation?.set) j.rotation.set(0.06 * sw, Math.PI / 2, 0.03 * Math.cos(phase));
 };
 
 /* ثني أصابع يد: الكف في مستوى YZ ووجها للداخل، فالثني دوران
@@ -2060,7 +2068,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   const sway = 0.05 * s;
   curlHand(b, 'L', RELAXED.map((c, f) => c.map((v, i) => v + sway * [0.6, 0.85, 1.0, 1.15][f] * [1, 0.7, 0.4][i])), [0.18 + 0.02 * s, 0.22, 0.12], null, 1); // أصابع متدرجة لا مخلب واحد (13:12)
   if (carry === 'bag') // قبضة مقبض شنطة/جركن مقفولة
-    curlHand(b, 'R', [[0.95,1.0,0.8],[1.0,1.05,0.85],[1.0,1.05,0.85],[0.95,1.0,0.8]], [0.45,0.5,0.35], null, 0.2);
+    curlHand(b, 'R', [[0.60,1.20,0.55],[0.65,1.25,0.60],[0.70,1.30,0.60],[0.80,1.35,0.55]], [0.40,0.45,0.30], null, 0.2); // قبضة قضيب 32مم: PIP هو اللف الرئيسي تحت المقبض وتدرج سبابة→خنصر (seq1069)
   else if (carry === 'phone') // أصابع خلف ظهر الموبايل وخنصر تحت قاعدته
     curlHand(b, 'R', [[0.38,0.3,0.2],[0.42,0.34,0.22],[0.46,0.38,0.24],[0.6,0.5,0.35]], [0.4,0.45,0.3], null, 0.4);
   else if (carry === 'tray') // أصابع مفرودة تحت الصينية لا قبضة
@@ -2080,7 +2088,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   const swR = Number.isFinite(opts?.sway?.roll) ? Math.min(1, Math.max(-1, opts.sway.roll)) : 0;
   if (swP || swR) { b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
     b.hips.rotation.z += swR * 0.05; b.head.rotation.z -= swR * 0.08; }
-  if (carry === 'bag') showJerrycan(person, phase);
+  if (carry === 'bag') showJerrycan(person, phase, A);
     b.hips.position.y = person.userData.baseHipsY + 0.0055 * gate
        - 0.004 * Math.max(0, A - 0.85) // هبوط بسعة: عند 1.4م/ث النعل كان عائمًا +2..8مم 43% من الدورة (12:27 FK)
        - Math.min(0.060, (0.040 + 0.003 * kFly) * g.bob * A * (0.5 - 0.5 * Math.cos(2 * phase)) ** 1.5); // هبوط أبكر لا قمة مسطحة ولا غوص 93مم عند تراكب السعة والشخصية
@@ -2201,7 +2209,7 @@ export function poseIdle(person, t = 0, opts = {}) {
   if (opts?.carry === 'bag') { // واقف شايل: دراع يمين نازلة بقبضة مقبض وميل خفيف ناحية الحمل
     b.upperArmR.rotation.x = -0.06; b.forearmR.rotation.x = -0.18;
     b.chest.rotation.z = 0.045;
-    curlHand(b, 'R', [[0.95,1.0,0.8],[1.0,1.05,0.85],[1.0,1.05,0.85],[0.95,1.0,0.8]], [0.45,0.5,0.35], null, 0.2);
+    curlHand(b, 'R', [[0.60,1.20,0.55],[0.65,1.25,0.60],[0.70,1.30,0.60],[0.80,1.35,0.55]], [0.40,0.45,0.30], null, 0.2); // قبضة قضيب 32مم: PIP هو اللف الرئيسي تحت المقبض وتدرج سبابة→خنصر (seq1069)
     showJerrycan(person, t * 1.4);
   } else if (opts?.carry === 'tray') {
     b.upperArmR.rotation.x = -0.28; b.forearmR.rotation.x = -1.42;
