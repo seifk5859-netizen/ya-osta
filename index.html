@@ -107,7 +107,7 @@ import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربيات تامر المفصّل (داخلية ودركسيون)
-import { buildLaneGraph, makeVehicle, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
+import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
@@ -403,37 +403,13 @@ scene.add(headlight, headlight.target);
 const trafficGraph = buildLaneGraph(roadCenters, BLOCK);
 const traffic = [];
 const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b9a, 0x2e7d32, 0xc62828];
-for (let i = 0; i < 16; i++) {
-  const edge = pick(trafficGraph.edges);
-  const scale = rnd() < .15 ? 1.22 : 1; // مقياس الجسم يتحفظ: تصادم/نزول بمقاسه لا بمقاس عربية عادية
-  const mesh = makeCar(pick(TRAFFIC_COLORS), rnd() < .18, scale);
+// خطة الإنشاء في traffic.mjs (planHostTraffic) قابلة للاختبار الآلي:
+// نفس 7 سحوبات rnd/عربية ونفس قيود 15م لاعب و12م نفس حافة و6.8م إقليدي،
+// والتباعد حتمي بصفر سحوبات فلا يتغير تسلسل الركاب
+for (const { vehicle, scale, color, taxi } of
+    planHostTraffic(trafficGraph, 16, rnd, { playerPos: player.pos, colors: TRAFFIC_COLORS })) {
+  const mesh = makeCar(color, taxi, scale);
   scene.add(mesh);
-  const vehicle = makeVehicle(edge, { s: 10 + rnd() * 40, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 });
-  // تباعد إنشاء حتمي بلا سحوبات rnd إضافية (تسلسل الركاب لا يتغير):
-  // إزاحة s بخطوات ثابتة حتى 12م من عربية على نفس الحافة، و6.8م إقليديًا
-  // من أي عربية موضوعة (المعاكسة/المتعامدة عند تقاطع كانت تتداخل لأن
-  // الفحص كان نفس-الحافة فقط)، و15م من بدء اللاعب
-  const spawnClash = () => {
-    const q = positionOnEdge(trafficGraph, edge, vehicle.s);
-    if (Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 15) return true;
-    return traffic.some(t => (t.vehicle.edge.id === edge.id
-        && Math.abs(t.vehicle.s - vehicle.s) < 12)
-      || Math.hypot(q.x - vehiclePosition(trafficGraph, t.vehicle).x,
-        q.z - vehiclePosition(trafficGraph, t.vehicle).z) < 6.8);
-  };
-  for (let k = 0; k < 8; k++) {
-    if (!spawnClash()) break;
-    vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
-  }
-  if (spawnClash()) { let bestS = vehicle.s, bestScore = -Infinity;
-    for (let cand = 10; cand < 50; cand += 3.7) { const q = positionOnEdge(trafficGraph, edge, cand);
-      let score = Math.hypot(q.x - player.pos.x, q.z - player.pos.z) - 15;
-      for (const t of traffic) { const p = vehiclePosition(trafficGraph, t.vehicle);
-        score = Math.min(score, Math.hypot(q.x - p.x, q.z - p.z) - 6.8);
-        if (t.vehicle.edge.id === edge.id)
-          score = Math.min(score, Math.abs(t.vehicle.s - cand) - 12); }
-      if (score > bestScore) { bestScore = score; bestS = cand; } }
-    vehicle.s = bestS; }
   const pos = vehiclePosition(trafficGraph, vehicle);
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
