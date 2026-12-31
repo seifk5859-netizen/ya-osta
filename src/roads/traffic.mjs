@@ -5,6 +5,7 @@
 // وفرملة IDM حقيقية خلف اللي قدامها حتى بعد اللفة.
 
 import { signalGapFor, signalPhaseAt, pedestrianState } from './signals.mjs'; // ساعة طور واحدة: رؤوس الإشارة وطاعة الترافيك
+import { bumpRects } from '../vehicles/speed-bump.mjs'; // r246 تعريف المطبات مصدره الوحيد speed-bump (تامر)، والسياسة هنا
 
 export const LANE_OFFSET = 3.4;
 // Legacy uniform length, kept only as a named fallback for old
@@ -786,6 +787,71 @@ function yieldGap(graph, vehicles, v, signalState = null) {
 }
 
 /**
+ * r246 تهدئة المرور قبل المطبات (تامر): الجسم كان يطلع المطب
+ * بصريًا (r240) بسرعة cruise كاملة، بينما اللاعب يدفع تمن العبور
+ * السريع (r243، آمن ~12كم/س). سقف cruise مؤقت مثل تهدئة اللفة:
+ * sqrt(vBump² + 2·a·dist) بتباطؤ مريح a=1.2 (رفع قدم لا فرملة
+ * ذعر؛ اللافتة قبل 18م تأكيد لا زناد). تعريف المطبات من
+ * bumpRects وحدها (لا نسخة زوجية ثانية تنحرف)، وشعاع على خط
+ * الحارة يراها عبر التقاطع السابق إن كان الطريق مستقيمًا، فتبدأ
+ * التهدئة قبل ~60م من cruise القصوى بدل فرملة قاسية عند مدخل
+ * البلوك. vBump بالصيغة أقل من سرعة الوصول الفعلية بنحو 7%
+ * (تجاوز IDM الحتمي r≈1.07 عند a=1.2/A=4.5) فالوصول: سيارة
+ * ~3.0م/ث، تاكسي ~3.2، ميكروباص ~2.5، نقل ~2.2، موتوسيكل ~3.3
+ * عند .12م، وأقل بجذر(.12/h) عند .14م. مزاج السائق من cruise
+ * الفردية ±8% بلا سحبة rng جديدة. المسافة للمحور الأمامي
+ * (0.35·الطول) والسقف يثبت حتى يخرج الخلفي (0.30·الطول+0.2م)
+ * فلا تسارع والمحور الخلفي على المطب. أثناء اللفة سقف اللفة
+ * وحده يحكم. مفتوح معلن: spawn قريب من مطب بسرعة عالية لا
+ * تكفيه المسافة (أرضية الفرملة -2.6 أدناه تمنع الوقفة الخاطفة
+ * ولا تصنع مسافة)، ولا أضواء فرملة مميزة للتهدئة بعد.
+ */
+export const BUMP_CRUISE = Object.freeze({
+  car: 2.8, taxi: 3.0, microbus: 2.35, truck: 2.05, motorcycle: 3.1,
+});
+export const BUMP_DECEL = 1.2;
+const bumpRectCache = new WeakMap();
+export function bumpCruiseCap(graph, v) {
+  if (!graph || !v || !v.edge || v.turn) return Infinity;
+  let rects = bumpRectCache.get(graph);
+  if (!rects) { rects = bumpRects(graph.centers, 0); bumpRectCache.set(graph, rects); }
+  const pos = positionOnEdge(graph, v.edge, v.s);
+  const fx = v.edge.vertical ? 0 : v.edge.dir;
+  const fz = v.edge.vertical ? v.edge.dir : 0;
+  const len = vehicleLength(v);
+  const frontM = 0.35 * len, releaseM = 0.30 * len + 0.2;
+  const spec = vehicleType(v.type);
+  const frac = clamp((clamp(v.cruise, 2, 16) - spec.cruiseLo)
+    / Math.max(0.1, spec.cruiseHi - spec.cruiseLo), 0, 1);
+  const temper = 0.92 + 0.16 * frac;
+  let cap = Infinity;
+  for (const [x0, x1, z0, z1, hgt] of rects) {
+    // شعاع الحارة ضد مستطيل المطب (slab): دخول/خروج على المحورين
+    let tEnter = -Infinity, tExit = Infinity;
+    if (fx === 0) { if (pos.x <= x0 || pos.x >= x1) continue; }
+    else {
+      let ta = (x0 - pos.x) / fx, tb = (x1 - pos.x) / fx;
+      if (ta > tb) [ta, tb] = [tb, ta];
+      tEnter = Math.max(tEnter, ta); tExit = Math.min(tExit, tb);
+    }
+    if (fz === 0) { if (pos.z <= z0 || pos.z >= z1) continue; }
+    else {
+      let ta = (z0 - pos.z) / fz, tb = (z1 - pos.z) / fz;
+      if (ta > tb) [ta, tb] = [tb, ta];
+      tEnter = Math.max(tEnter, ta); tExit = Math.min(tExit, tb);
+    }
+    if (tEnter > tExit || tExit < -releaseM) continue;
+    const dist = tEnter - frontM;
+    if (dist > 70) continue;
+    const vBump = (BUMP_CRUISE[v.type] ?? BUMP_CRUISE.car) * temper
+      * Math.sqrt(0.12 / Math.max(0.05, hgt));
+    cap = Math.min(cap, Math.sqrt(vBump * vBump
+      + 2 * BUMP_DECEL * Math.max(0, dist)));
+  }
+  return cap;
+}
+
+/**
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
  * اللفة قوس دائري بمسافة طريق حقيقية (لا قفزة 4.81م)، وأولوية التقاطع أعلاه.
  */
@@ -849,9 +915,16 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
     // يضيقان عن السيارة عند التاكسي/الموتوسيكل (قياس بوابة 16: تضييقهما
     // مع cruise أعلى كسر 0/36 إلى 2/36، فأُعيدا وخفّض متوسط cruise)
     const spec = vehicleType(v.type);
-    v.accel = idmAcceleration({ speed: v.speed, cruise, gap, leaderSpeed,
-      aMax: cruise < v.speed ? Math.max(4.5, Math.min(2 * spec.aMax, 6.4)) : spec.aMax,
+    const accelFor = c => idmAcceleration({ speed: v.speed, cruise: c, gap, leaderSpeed,
+      aMax: c < v.speed ? Math.max(4.5, Math.min(2 * spec.aMax, 6.4)) : spec.aMax,
       brake: spec.brake, s0: spec.s0, headway: spec.headway });
+    // r246 سقف المطب فوق سقف اللفة (الأشد يحكم). أرضية -2.6 لفرملة
+    // المطب وحدها: ظهور السقف متأخرًا (spawn/خروج لفة) لا يعمل وقفة
+    // خاطفة، وفرملة القائد/الإشارة الأقوى تمر كما هي عبر min.
+    const bumpCap = bumpCruiseCap(graph, v);
+    v.accel = bumpCap < cruise
+      ? Math.min(accelFor(cruise), Math.max(accelFor(bumpCap), -2.6))
+      : accelFor(cruise);
     return v.accel;
   });
   list.forEach((v, i) => {
