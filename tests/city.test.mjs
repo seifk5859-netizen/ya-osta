@@ -439,7 +439,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyLowQuads, 1171); // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 0); // 18:45: خدّا دور4 رجعا Low وخدّا2-3/صدر5 حُذفا تمويلًا فلا lowDrop بلكونة // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 1056); // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
-  assert.equal(city.stats.hiddenFaceTrisSaved, 11944); // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
+  assert.equal(city.stats.hiddenFaceTrisSaved, 11682); // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -493,13 +493,21 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
   // 17:30 نقد توحة seq1122: مدخل بمقبض وعتبة + زجاج مقسم
-  assert.equal(city.stats.entranceDetailQuads, 917); // 7 quads x131 مدخلًا (18:00 المقبض وجه+زعنفة وجهين)
-  assert.equal(city.stats.entranceDetailTris, 1834);
+  assert.equal(city.stats.entranceDetailQuads, 1048); // 8 quads x131 مدخلًا (19:30 المقبض وردة+وجه+ساق وجهين)
+  assert.equal(city.stats.entranceDetailTris, 2096);
   // 18:00 مقبض زعنفة T صريح لا داخل مجموع: 3 quads/مدخل ووجهه
   // عند بروز .11م وعمق مكشوف .075م أمام الحشوة.
-  assert.equal(city.stats.entranceHandleQuads, plan.entrances.length * 3);
+  assert.equal(city.stats.entranceHandleQuads, plan.entrances.length * 4);
   assert.equal(city.stats.entranceHandleFrontN, .11);
   assert.equal(city.stats.entranceHandleFinDepth, .075);
+  // 19:30 ساق وسطى قصيرة + وردة تثبيت على الحشوة (نقد توحة
+  // seq1190)، وتمويل Low النظيف: 52 وجه معالم + قوس بوابات.
+  assert.equal(city.stats.entranceHandleStemH, .14);
+  assert.equal(city.stats.entranceHandleRosetteW, .14);
+  assert.equal(city.stats.entranceHandleRosetteH, .5);
+  assert.equal(city.stats.entranceHandleRosetteN, .04);
+  assert.equal(city.stats.landmarkFaceQuads, 52);
+  assert.equal(city.stats.gatewayArchSegs, city.stats.districtGateways * 7);
   // 58 صدر بلكونة دور4 أمامي في Low بعدّ صريح من الخطة بحدود
   // الشارع الرئيسي نفسها، لا دلتا عدّاد (نقد توحة seq1132).
   assert.equal(city.stats.balconyFloor4FrontLow, 58);
@@ -557,7 +565,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
     city.stats.sideStreetSegs +
     city.stats.cornerPaving + city.stats.hopscotchCourts * 8 +
-    city.stats.cornicheScallopSegs + 2 + city.stats.canalSegs * 3 + 1 +
+    city.stats.cornicheScallopSegs + 1 + city.stats.canalSegs * 3 + 1 + // 19:30: -1 مهبط مستشفى محجوب حُذف تمويلًا
     city.stats.identityFlatSegs + city.stats.alleyDashes +
     city.stats.towelQuads + city.stats.foamQuads); // + داشات حارة قطرية/فوط/رغوة سطح quad
   // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك

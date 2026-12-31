@@ -1336,8 +1336,8 @@ export function planStreetIdentity(plan) {
 // وفوانيس قاعها فوق 6.9م، فخلوص أي عربية/شاحنة محفوظ ولا مساس
 // بمسار أو نقطة محل. نقية بلا rnd، وأي موضع يصطدم عموده بمبنى/
 // محل/مصدّم قائم يُسقط بدل ما يزحم، وكل صناديقها trim قائم
-// (40 قطعة للبوابة: 17 صندوقًا و19 وجهًا مزدوجًا و4 فوانيس
-// متقاطعة = 278 مثلثًا، صفر draw calls جديدة).
+// (40 قطعة للبوابة: 10 صناديق عمود و7 شرائح قوس وجهان+بطن
+// و19 وجهًا مزدوجًا و4 فوانيس متقاطعة، صفر draw calls جديدة).
 export function planDistrictGateways(plan) {
   const SPOTS = [[0, -150], [0, 30], [-120, 30],
     [120, 30], [0, 150]]; // بوابة لكل حي: كورنيش/سوق/شعبية/راقي/سكني
@@ -1361,10 +1361,12 @@ export function planDistrictGateways(plan) {
         p.x - .8 < c.maxX && p.z + .8 > c.minZ && p.z - .8 < c.maxZ));
     if (blocked) continue;
     const boxes = [];
-    // kind: solid صندوق trim (10) / quad وجهان (4) / cross وجهان
-    // متقاطعان (8) — الرفيع المعلّق لا يدفع ثمن صندوق كامل.
-    const B = (x, y, sx, sy, sz, c, rz = 0, kind = 'solid') =>
-      boxes.push({ x, y, z: gz, sx, sy, sz, color: c, rz, kind });
+    // kind: solid صندوق trim (10) / arch وجهان+بطن (6، و8 بغطاء
+    // الطرف الخارجي) / quad وجهان (4) / cross وجهان متقاطعان
+    // (8) — الرفيع المعلّق وسطح القوس فوق مغلّف الكاميرا لا
+    // يدفعان ثمن صندوق كامل (19:30 تمويل Low نظيف).
+    const B = (x, y, sx, sy, sz, c, rz = 0, kind = 'solid', cap = 0) =>
+      boxes.push({ x, y, z: gz, sx, sy, sz, color: c, rz, kind, cap });
     for (const p of pillars) {
       B(p.x, .25, 1.6, .5, 1.6, 0x9a8f7a); // قاعدة حجر
       B(p.x, 4.05, 1.05, 7.1, 1.05, SAND); // جسم العمود
@@ -1378,7 +1380,8 @@ export function planDistrictGateways(plan) {
       B(gx + (dx0 + dx1) / 2, (archY(dx0) + archY(dx1)) / 2,
         Math.hypot(dx1 - dx0, archY(dx1) - archY(dx0)) + .14,
         .7, .9, i % 2 ? SAND : color,
-        Math.atan2(archY(dx1) - archY(dx0), dx1 - dx0)); // قوس مخطط يقرأ من بعيد
+        Math.atan2(archY(dx1) - archY(dx0), dx1 - dx0), 'arch',
+        i === 0 ? -1 : i === 6 ? 1 : 0); // قوس وجهان+بطن (+غطاء طرف خارجي)
     }
     B(gx, 10.78, .8, .8, .3, GOLD, Math.PI / 4, 'quad'); // ميدالية القمة
     B(gx, 8.95, 5.2, 1.6, .18, color, 0, 'quad'); // لافتة معلّقة (قاع 8.15م)
@@ -1864,6 +1867,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const landmarkParts = []; // قبة/مئذنة/تيجان كوبري: تُدمج مع معالم الحجر تحت
   let landmarkTrimBoxes = 0, landmarkQuads = 0, balconyLowQuads = 0;
+  let landmarkFaceQuads = 0; // 19:30 شبابيك/شرائط معالم وجه فقط
   let balconyRailOpenQuads = 0, balconyRailOpenCount = 0; // 18:30 سور دور4 مفتوح
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
   const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
@@ -3100,11 +3104,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // فتُقرأ من الجانبين. عمق مكشوف حقيقي بدل quad مسطح يختفي
         // من المائل الحاد، في خلية الفتحات القائمة بصفر draws.
         if (faceOnly === 'faceFin') {
-          const fin = [P(u, y0, n - d / 2), P(u, y0, n + d / 2),
-            P(u, y1, n + d / 2), P(u, y1, n - d / 2)];
-          openingQuads.push([...fin, col, [tan[0], 0, tan[1]]],
+          // 19:30 (نقد توحة seq1190: زعنفة دهبي عائمة بلا ساق/
+          // وردة): الزعنفة كاملة الارتفاع صارت ساقًا وسطى قصيرة
+          // .14م (y+-.07) بوجهين متعاكسين تصل منتصف القبضة
+          // بالباب، وفراغ أصابع حر فوقها وتحتها، ولوحة وردة
+          // تثبيت .14x.50م على وجه الحشوة (مستوى n-.02=.04،
+          // 5مم أمام الحشوة .035 فلا z-fighting) بلون نحاسي
+          // أغمق يفصلها عن القبضة. +1 quad/مدخل في خلية
+          // الفتحات القائمة، صفر draws، ومموّل تحت بوجوه
+          // معالم/بوابات نظيفة ومهبط محجوب.
+          const fin = [P(u, y - .07, n - d / 2), P(u, y - .07, n + d / 2),
+            P(u, y + .07, n + d / 2), P(u, y + .07, n - d / 2)];
+          const ros = new THREE.Color(0xb08a2e);
+          openingQuads.push(
+            [P(u - .07, y - .25, n - .02), P(u + .07, y - .25, n - .02),
+             P(u + .07, y + .25, n - .02), P(u - .07, y + .25, n - .02),
+             [ros.r, ros.g, ros.b], [dir[0], 0, dir[1]]],
+            [...fin, col, [tan[0], 0, tan[1]]],
             [...fin, col, [-tan[0], 0, -tan[1]]]);
-          tris = 6; }
+          tris = 8; }
         hiddenFaceBoxes++; hiddenFaceTrisSaved += 10 - tris;
         return tris;
       }
@@ -3271,7 +3289,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // تحت بسطح كتل السطح وجانبي تاج lowDrop (مدينة فقط).
       put(b, u + .14, 1.05, .06, .06, .38, .10, C(0xd4af37), trimMats, trimColors, false, 'faceFin'); // مقبض نحاسي بزعنفة
       put(b, u, .345, .10, 1.68, .05, .24, stoneC, trimMats, trimColors, false, 'faceTop'); // عتبة حجر
-      entranceDetailQuads += 7; // حشوة+فاصل+مقبض(وجه+زعنفة وجهين)+عتبة(وجه+سطح)
+      entranceDetailQuads += 8; // حشوة+فاصل+مقبض(وردة+وجه+ساق وجهين)+عتبة(وجه+سطح)
 
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       // كابولي بلون الإطار لا الخرسانة الفاتحة (نقد توحة seq1043
@@ -5423,6 +5441,26 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       pushTrim(M(x, y, z, w, h, d, ry, 0, rz), new THREE.Color(c));
       landmarkBoxes++;
     };
+    // 19:30 تمويل Low نظيف (دين +868 من 18:45): شبابيك/شرائط
+    // المعالم ظهرها منطبق على حائطها ووجهها الأمامي وحده هو
+    // المقروء من الشارع، فصارت وجهًا واحدًا عند مستوى وجه
+    // الصندوق الحالي حرفيًا (نفس الموضع/المقاس/اللون بمكوّنات
+    // THREE.Color كـput لا rgb الخام) في خلية الفتحات القائمة:
+    // 52 صندوقًا، -520 chunk و-454 Low مرسومة، صفر draws.
+    // الثمن المعلن: رجعة عمق .10-.16م تختفي من المائل الحاد
+    // فيقرأ الشباك ملصقًا مسطحًا، وحجب Low عند 170م بدل 190م
+    // كفتحات مباني الخلية نفسها. w عرض على المماس، (nx,nz)
+    // الناظم الخارجي، و(x,z) مركز مستوى الوجه الأمامي.
+    const F = (x, y, z, w, h, c, nx, nz) => {
+      const col = new THREE.Color(c), tx = nz, tz = -nx;
+      openingQuads.push([
+        [x - tx * w / 2, y - h / 2, z - tz * w / 2],
+        [x + tx * w / 2, y - h / 2, z + tz * w / 2],
+        [x + tx * w / 2, y + h / 2, z + tz * w / 2],
+        [x - tx * w / 2, y + h / 2, z - tz * w / 2],
+        [col.r, col.g, col.b], [nx, 0, nz]]);
+      landmarkFaceQuads++;
+    };
     const sand = 0xe6d7b8, sandD = 0xc9a87e, teal = 0x1e7a6e,
       tealD = 0x14594f, white = 0xf5f1e6, gold = 0xd9a441;
     // جامع النور: قاعة حجرية + شريط أخضر + نوافذ مقوّسة (إطار أبيض
@@ -5431,18 +5469,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const mq = MOSQUE;
     T(mq.x, mq.hallH / 2, mq.z, 17, mq.hallH, 13, sand);
     T(mq.x, mq.hallH + .35, mq.z, 17.7, .7, 13.7, sandD); // كورنيش سقف
-    T(mq.x, 6.55, mq.z + 6.56, 17.1, .85, .12, teal); // شريط أخضر جنوبي
-    T(mq.x, 6.55, mq.z - 6.56, 17.1, .85, .12, teal);
-    T(mq.x + 8.56, 6.55, mq.z, .12, .85, 13.1, teal);
-    T(mq.x - 8.56, 6.55, mq.z, .12, .85, 13.1, teal);
+    F(mq.x, 6.55, mq.z + 6.62, 17.1, .85, teal, 0, 1); // شريط أخضر جنوبي وجه فقط
+    F(mq.x, 6.55, mq.z - 6.62, 17.1, .85, teal, 0, -1);
+    F(mq.x + 8.62, 6.55, mq.z, 13.1, .85, teal, 1, 0);
+    F(mq.x - 8.62, 6.55, mq.z, 13.1, .85, teal, -1, 0);
     for (const wx of [-6.4, -3.2, 3.2, 6.4]) { // نوافذ جنوبية (بوابة بالوسط)
-      T(mq.x + wx, 3.4, mq.z + 6.58, 1.5, 4.4, .16, white);
-      T(mq.x + wx, 3.4, mq.z + 6.68, 1.1, 4.0, .1, tealD);
+      F(mq.x + wx, 3.4, mq.z + 6.66, 1.5, 4.4, white, 0, 1);
+      F(mq.x + wx, 3.4, mq.z + 6.73, 1.1, 4.0, tealD, 0, 1);
       T(mq.x + wx, 5.85, mq.z + 6.62, 1.06, 1.06, .12, teal, 0, Math.PI / 4);
     }
     for (const wz of [-4, 0, 4]) { // نوافذ شرقية نحو الشارع
-      T(mq.x + 8.58, 3.4, mq.z + wz, .16, 4.4, 1.5, white);
-      T(mq.x + 8.68, 3.4, mq.z + wz, .1, 4.0, 1.1, tealD);
+      F(mq.x + 8.66, 3.4, mq.z + wz, 1.5, 4.4, white, 1, 0);
+      F(mq.x + 8.73, 3.4, mq.z + wz, 1.1, 4.0, tealD, 1, 0);
       T(mq.x + 8.62, 5.85, mq.z + wz, .12, 1.06, 1.06, teal, 0, 0);
     }
     T(mq.x, 3.1, mq.z + 6.95, 3.6, 6.2, .9, sandD); // بوابة دخول بارزة
@@ -5481,23 +5519,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const hs = HOSPITAL;
     T(hs.x, hs.h / 2, hs.z, 16.5, hs.h, 18, white);
     T(hs.x, hs.h + .3, hs.z, 17.2, .6, 18.7, 0xb8c4cc); // كورنيش
-    T(hs.x - 8.31, 10.6, hs.z, .12, 1.5, 18.1, 0x1565c0); // شريط أزرق غربي
-    T(hs.x, 10.6, hs.z + 9.06, 16.6, 1.5, .12, 0x1565c0);
+    F(hs.x - 8.37, 10.6, hs.z, 18.1, 1.5, 0x1565c0, -1, 0); // شريط أزرق غربي وجه فقط
+    F(hs.x, 10.6, hs.z + 9.12, 16.6, 1.5, 0x1565c0, 0, 1);
     for (let f = 0; f < 4; f++) for (const wz of [-6.4, -3.2, 0, 3.2, 6.4])
-      T(hs.x - 8.32, 2.0 + f * 2.9, hs.z + wz, .14, 1.7, 1.9,
-        f === 0 ? 0x9fc6d8 : 0x2e4a5a); // شبابيك غرب
+      F(hs.x - 8.39, 2.0 + f * 2.9, hs.z + wz, 1.9, 1.7,
+        f === 0 ? 0x9fc6d8 : 0x2e4a5a, -1, 0); // شبابيك غرب وجه فقط
     for (let f = 1; f < 4; f++) for (const wx of [-5.4, -1.8, 1.8, 5.4])
-      T(hs.x + wx, 2.0 + f * 2.9, hs.z + 9.07, 1.9, 1.7, .14, 0x2e4a5a);
+      F(hs.x + wx, 2.0 + f * 2.9, hs.z + 9.14, 1.9, 1.7, 0x2e4a5a, 0, 1);
     T(hs.x - 8.45, 8.6, hs.z, .22, 3.4, 1.1, 0xc1272d); // صليب أحمر 3D
     T(hs.x - 8.45, 8.6, hs.z, .22, 1.1, 3.4, 0xc1272d);
     T(hs.x - 9.6, 3.6, hs.z, 2.6, .35, 7.5, 0xc1272d); // مظلة طوارئ
     for (const dz of [-3.4, 3.4]) T(hs.x - 10.7, 1.8, hs.z + dz, .28, 3.6, .28, 0x90a4ae);
     T(hs.x - 8.36, 1.55, hs.z, .14, 3.1, 4.6, 0x37474f); // باب زجاجي
     pushFlat(M(hs.x - 11.5, .2, hs.z, 3.4, .05, 8.5), new THREE.Color(0xc1272d)); // حارة إسعاف
-    pushFlat(M(hs.x + 2, hs.h + .62, hs.z - 3, 7.5, .05, 7.5), new THREE.Color(0x37474f)); // مهبط
-    T(hs.x + 2, hs.h + .68, hs.z - 3, .7, .06, 4.6, white); // حرف H
-    T(hs.x + .2, hs.h + .68, hs.z - 3, .7, .06, 4.6, white);
-    T(hs.x + 3.8, hs.h + .68, hs.z - 3, .7, .06, 4.6, white);
+    // 19:30 مهبط السطح وأشرطة H حُذفا تمويلًا (-38 chunk/Low):
+    // سطحه عند 13.045 خلف كورنيش قمته 13.0 بتراجع >=2.6م،
+    // فلا كاميرا شارع/مطاردة <=6.5م داخل المدينة تراه هندسيًا
+    // (يلزم >239م)، ولا دور gameplay له. سطح الكورنيش يبقى.
     landmarkStone.push({ geo: new THREE.CylinderGeometry(1.5, 1.5, 2.2, 10, 1, true),
       x: hs.x - 5, y: hs.h + 1.7, z: hs.z + 5.5, color: rgb(0x90a4ae) }); // خزان سطح
     // بوابات أحياء: عمودان + عتبة + شريط لون الحي + قبيبات ركن،
@@ -5601,6 +5639,34 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const corner = (lx, ly, z) => [bx.x + lx * cs - ly * sn,
           bx.y + lx * sn + ly * cs, z];
         const col = rgb(bx.color), hw = bx.sx / 2, hh = bx.sy / 2;
+        if (bx.kind === 'arch') {
+          // 19:30 شريحة قوس: وجهان أمامي/خلفي + بطن (السطح
+          // العلوي فوق مغلّف كاميرا 6.5م ووجهه لأعلى فيُقصّ من
+          // تحت، وأغطية الوصلات الداخلية مدفونة بتداخل .14م)،
+          // وغطاء الطرف الخارجي وحده يبقى فوق تاج العمود فلا
+          // شق. لون بمكوّنات THREE.Color كصندوق trim السابق.
+          // -38 مثلثًا/بوابة chunk وLow، صفر draws، وثمنه حجب
+          // Low عند 170م بدل 190م كلافتة البوابة نفسها.
+          const cc = new THREE.Color(bx.color);
+          const acol = [cc.r, cc.g, cc.b];
+          for (const s of [-1, 1])
+            openingQuads.push([corner(-hw, -hh, bx.z + s * bx.sz / 2),
+              corner(hw, -hh, bx.z + s * bx.sz / 2),
+              corner(hw, hh, bx.z + s * bx.sz / 2),
+              corner(-hw, hh, bx.z + s * bx.sz / 2), acol, [0, 0, s]]);
+          openingQuads.push([corner(-hw, -hh, bx.z - bx.sz / 2),
+            corner(hw, -hh, bx.z - bx.sz / 2),
+            corner(hw, -hh, bx.z + bx.sz / 2),
+            corner(-hw, -hh, bx.z + bx.sz / 2), acol, [sn, -cs, 0]]);
+          if (bx.cap) openingQuads.push([
+            corner(bx.cap * hw, -hh, bx.z - bx.sz / 2),
+            corner(bx.cap * hw, -hh, bx.z + bx.sz / 2),
+            corner(bx.cap * hw, hh, bx.z + bx.sz / 2),
+            corner(bx.cap * hw, hh, bx.z - bx.sz / 2), acol,
+            [bx.cap * cs, bx.cap * sn, 0]]);
+          landmarkQuads += bx.cap ? 4 : 3;
+          continue;
+        }
         for (const s of [-1, 1])
           openingQuads.push([corner(-hw, -hh, bx.z + s * bx.sz / 2),
             corner(hw, -hh, bx.z + s * bx.sz / 2),
@@ -5945,8 +6011,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
     // بلكونة دور4 الأمامية الراجعة في Low صريحًا لا دلتا عدّاد.
-    entranceHandleQuads: plan.entrances.length * 3,
+    entranceHandleQuads: plan.entrances.length * 4,
     entranceHandleFrontN: .11, entranceHandleFinDepth: .075,
+    entranceHandleStemH: .14, entranceHandleRosetteW: .14,
+    entranceHandleRosetteH: .5, entranceHandleRosetteN: .04,
     balconyFloor4FrontLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
       return bl.faceKind === 'front' && bl.floor === 4 &&
@@ -6005,7 +6073,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     gatewayDistricts: districtGateways.map(g => g.district),
     gatewayBoxes: districtGateways.reduce((a, g) => a + g.boxes.length, 0),
     gatewayTris: districtGateways.reduce((a, g) => a + g.boxes.reduce(
-      (n, b) => n + (b.kind === 'solid' ? 10 : b.kind === 'cross' ? 8 : 4), 0), 0),
+      (n, b) => n + (b.kind === 'solid' ? 10 : b.kind === 'arch' ?
+        (b.cap ? 8 : 6) : b.kind === 'cross' ? 8 : 4), 0), 0),
+    gatewayArchSegs: districtGateways.reduce((a, g) =>
+      a + g.boxes.filter(b => b.kind === 'arch').length, 0),
+    landmarkFaceQuads,
     // شجر شوارع فوق r193: 30 مثلثًا للشجرة في Mesh المعالم
     // القائم (صفر draws)، وتعويض Low فوق (إطارات/عتبات دور أول
     // وبلكونات عالية lowDrop) يغطيها أو يزيد في Low وحده.
