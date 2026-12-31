@@ -492,6 +492,14 @@ export function planBusStops() {
     : road === -180 ? 'corniche' : 'cross';
   const boardColors = { main: 0xc1272d, cross: 0x1565c0,
     corniche: 0x2e7d6b };
+  // أرقام خطوط مصرية معقولة لكل مسار (bg): رئيسي 14 حلوان/شبرا،
+  // عرضي 27 الجيزة/مدينة نصر، كورنيش 8 للمعادي؛ الاتجاه من جهة
+  // الموقف (side) فيُقرأ رقم+سهم+وجهة داخل خلية الأطلس.
+  const routeNos = { main: '14', cross: '27', corniche: '8' };
+  const routeDestOf = (route, side) => route === 'main'
+    ? (side > 0 ? 'إلى شبرا الخيمة' : 'إلى حلوان')
+    : route === 'cross' ? (side > 0 ? 'إلى مدينة نصر' : 'إلى الجيزة')
+    : 'إلى المعادي';
   let i = 0;
   const add = (axis, road, along, side) => {
     const idx = i++, route = routeOf(axis, road);
@@ -513,6 +521,7 @@ export function planBusStops() {
     stops.push({
       axis, road, side, len: 6, depth: 1.6, roofY: 2.62, x, z,
       route, boardColor: boardColors[route],
+      routeNo: routeNos[route], routeDest: routeDestOf(route, side),
       stationName: stationNames[idx],
       nameBoard: { u: 0, v: -.92, w: 3.4, h: .42, color: boardColors[route] },
       passengers, adColor: adColors[idx % adColors.length] });
@@ -3859,11 +3868,19 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const routeCss = '#' + st.boardColor.toString(16).padStart(6, '0');
         g.fillStyle = '#ffffff'; g.fillRect(x0, y0, 512, 64);
         g.fillStyle = routeCss; g.fillRect(x0, y0 + 52, 512, 12);
-        g.fillRect(x0 + 452, y0 + 8, 44, 36); // مربع هوية الخط يمينًا (بداية RTL)
+        g.fillRect(x0 + 424, y0 + 2, 80, 48); // مربع هوية الخط يمينًا (بداية RTL)
+        g.fillStyle = '#ffffff'; // رقم الخط + سهم الاتجاه (bg، كان فاضيًا)
+        g.font = 'bold 28px system-ui,sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(st.routeNo, x0 + 464, y0 + 17);
+        g.font = 'bold 18px system-ui,sans-serif';
+        g.fillText(st.side > 0 ? '\u2190' : '\u2192', x0 + 464, y0 + 39);
         g.fillStyle = '#10243e';
         g.font = 'bold 38px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(st.stationName, x0 + 216, y0 + 27, 420);
+        g.fillText(st.stationName, x0 + 205, y0 + 25, 400);
+        g.fillStyle = '#ffffff'; // الوجهة في شريط الخط السفلي
+        g.font = 'bold 11px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+        g.fillText(st.routeDest, x0 + 205, y0 + 58, 400);
       });
       signAtlas = finishCanvas(THREE, signCv.c);
     }
@@ -4748,6 +4765,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         : M(st.x + u, y, st.z + st.side * v, su, sy, sv), color);
       busStopBoxes++;
     };
+    // صندوق قطري في مستوي u-y (bg): دعامات سقف ولمعات زجاج مائلة،
+    // في trim القائم نفسه (+0 draw calls). ang ميل خط الصندوق عن
+    // محور u، وdepth سمكه في v.
+    const BR = (u, v, y, len, ang, thick, color, depth = thick) => {
+      pushTrim(st.axis === 'v'
+        ? M(st.x + st.side * v, y, st.z + u, depth, thick, len, 0, -ang, 0)
+        : M(st.x + u, y, st.z + st.side * v, len, thick, depth, 0, 0, ang),
+        color);
+      busStopBoxes++;
+    };
     for (const u of [-2.8, 2.8]) for (const v of [-.74, .74]) {
       B(u, v, 1.31, .13, 2.62, .13, steel); // 4 قوائم سقف واصلة للأرض (bf أسمك)
       B(u, v, .03, .3, .06, .3, steel); // قاعدة معدنية على الرصيف
@@ -4755,6 +4782,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     B(0, 0, st.roofY, 6.4, .09, 1.9, new THREE.Color(0x2e7d6b)); // سقف أخضر
     B(0, -.86, st.roofY - .16, 6.4, .34, .06,
       new THREE.Color(0xf4efe2)); // حافة بيضاء تُقرأ من الطريق
+    // دعامات قطرية لطرفي السقف (bg): من القائمة (u=\u00b12.8،
+    // y1.85) لطرف السقف الكريمي (u=\u00b13.18، y2.60) أمامًا
+    // وخلفًا، فلا طرف عائم بره القوائم.
+    for (const us of [-1, 1]) for (const v of [-.74, .74])
+      BR(us * 2.99, v, 2.22, .86, us * 1.1, .09, steel);
     B(0, .74, 1.45, 5.6, 1.9, .05, new THREE.Color(0x7fb3b0)); // ظهر زجاجي
     for (const u of [-2.8, 2.8])
       B(u, 0, 1.45, .05, 1.9, 1.5, new THREE.Color(0x9fc6c2)); // جانبان
@@ -4768,8 +4800,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const u of [-2.8, 2.8]) for (const y of [.52, 2.38])
       B(u, 0, y, .07, .07, 1.5, steel);
     const glint = new THREE.Color(0xe8f4f2);
+    // لمعات انعكاس قطرية على الظهر (bg) بدل شرائط رأسية مسطحة
     for (const [u, y] of [[-2.05, 1.95], [-.65, 1.0], [.75, 1.95], [2.1, 1.0]])
-      B(u, .695, y, .16, .62, .015, glint);
+      BR(u, .705, y, .85, 1.05, .14, glint, .015);
+    // زجاج جانبي مؤطر (bg): قائمة وسطى وعارضة وسطى ولمعتان لكل
+    // جانب، فالجانب زجاج مقسّم لا لوح فيروزي صامت.
+    for (const u of [-2.8, 2.8]) {
+      B(u, 0, 1.45, .07, 1.94, .07, steel);
+      B(u, 0, 1.45, .07, .07, 1.5, steel);
+      const gi = u - Math.sign(u) * .04;
+      B(gi, -.35, 1.9, .015, .55, .16, glint);
+      B(gi, .35, 1.0, .015, .55, .16, glint);
+    }
     B(0, .35, .62, 4.6, .08, .55, new THREE.Color(0x8d6e63)); // مقعد خشبي
     B(0, .62, .95, 4.6, .55, .06, new THREE.Color(0x6d4c41)); // ظهر المقعد
     // قوائم مقعد معدنية ومساند (be): المقعد يقف على الأرض
@@ -4796,9 +4838,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // حاملا لوحة الاسم (bf): شريطان رأسيان خلف اللوحة يصلانها
     // بحافة السقف + ذراعان أفقيتان فوق السقف لقمة إطارها، فلا
     // لوحة عائمة. شريط/مربع الخط صارا مرسومين في خلية الأطلس.
-    for (const u of [-1.4, 1.4]) {
-      B(u, -.86, 2.62, .07, .52, .07, steel);
-      B(u, -.8, 2.74, .07, .06, .34, steel);
+    for (const u of [-1.62, 1.62]) { // عند الطرفين فلا يغطيان رقم الخط
+      B(u, -.86, 2.62, .12, .52, .12, steel); // شريط خلفي أسمك
+      B(u, -.975, 2.42, .13, .74, .04, steel); // حزام أمامي فوق اللوحة يُقرأ من الرصيف
+      B(u, -.72, 2.72, .13, .12, .56, steel); // ذراع علوية سميكة للسقف
+      B(u, -1.0, 2.28, .07, .07, .03, glint); // مسمار الحزام
     }
     busNameBoards++;
     // ركاب منتظرون (bd): صناديق trim بسيطة (رجلان/جذع/ذراعان/
@@ -4816,10 +4860,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           B(u + du, v - .125, y + .02, .035, .045, .015, shoe);
       };
       if (ps.pose === 'sit') { // قاعد حقيقي: وركه على المقعد (.66)
-        for (const du of [-.12, .12]) {
-          B(ps.u + du, .22, .71, .15, .13, .52, pant); // فخذ أفقي للأمام
-          B(ps.u + du, -.02, .36, .13, .6, .13, pant); // ساق نازلة
-          B(ps.u + du, -.1, .045, .13, .09, .3, shoe); // حذاء للأمام
+        for (const du of [-.15, .15]) {
+          B(ps.u + du, .2, .71, .17, .14, .56, pant); // فخذ أفقي للأمام بره حافة المقعد
+          B(ps.u + du, -.08, .72, .16, .15, .1, pant); // ركبة بارزة
+          B(ps.u + du, -.06, .36, .15, .62, .15, pant); // ساق نازلة للأرض
+          B(ps.u + du, -.15, .045, .15, .09, .36, shoe); // حذاء للأمام على الأرض
         }
         B(ps.u, .44, 1.06, .44, .6, .26, shirt); // جذع فوق المقعد
         for (const du of [-.29, .29]) {
