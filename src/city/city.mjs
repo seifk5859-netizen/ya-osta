@@ -454,6 +454,25 @@ export function planAllStreetCurbs() {
   return blocks;
 }
 
+
+// مواقف ميكروباص مظللة على الشارع الرئيسي x=0 (حزمة bb):
+// 12 موقفًا (6 منتصفات بلوك × جهتين) على الرصيف عند |x|=9.6
+// بعمق 1.6م (8.8..10.4) فلا تلمس الأسفلت (7) ولا صف النخل
+// (8.2) ولا الزبرا (منتصف البلوك بعيد 30م عن التقاطع)، وطول
+// 6م. سقف ومقعد وظهر زجاجي ملوّن وجانبان ولوحة إعلان بلون
+// مختلف لكل موقف ويافطة موقف زرقاء على عمود عند طرفه، فتُقرأ
+// محطة ركوب مصرية من العربية لا رصيفًا فاضيًا. نقية بلا rnd.
+export function planBusStops() {
+  const stops = [], adColors = [0xc1272d, 0x1565c0, 0x2e7d6b,
+    0xf2c14e, 0x8e44ad, 0xe67e22];
+  let i = 0;
+  for (const z of [-150, -90, -30, 30, 90, 150])
+    for (const side of [-1, 1])
+      stops.push({ x: side * 9.6, z, side, len: 6, depth: 1.6,
+        roofY: 2.62, adColor: adColors[i++ % adColors.length] });
+  return stops;
+}
+
 export function validatePlacement(plan) {
   const violations = [];
   const solids = plan.buildings.map(b => b.rect);
@@ -1619,6 +1638,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
+  let busStops = 0, busStopBoxes = 0; // مواقف ميكروباص (bb)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
@@ -4371,6 +4391,39 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
     curbBlocks++;
   }
+
+  // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
+  // 15 صندوقًا/موقف (4 قوائم، سقف+حافة، ظهر، جانبان، مقعد+ظهره،
+  // لوحة إعلان، عمود يافطة+لوحتها) = 180 صندوقًا، بلا مصدّمات
+  // (الرصيف نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر).
+  for (const st of planBusStops()) {
+    const bx = st.x, backX = bx + st.side * .74, frontX = bx - st.side * .74;
+    const steel = new THREE.Color(0x37474f);
+    for (const dz of [-2.8, 2.8]) for (const px of [frontX, backX]) {
+      pushTrim(M(px, 1.31, st.z + dz, .09, 2.62, .09), steel); busStopBoxes++;
+    }
+    pushTrim(M(bx, st.roofY, st.z, 1.9, .09, 6.4),
+      new THREE.Color(0x2e7d6b)); busStopBoxes++; // سقف أخضر
+    pushTrim(M(frontX - st.side * .12, st.roofY - .16, st.z, .06, .34, 6.4),
+      new THREE.Color(0xf4efe2)); busStopBoxes++; // حافة بيضاء تُقرأ من الطريق
+    pushTrim(M(backX, 1.45, st.z, .05, 1.9, 5.6),
+      new THREE.Color(0x7fb3b0)); busStopBoxes++; // ظهر زجاجي مزرقّ
+    for (const dz of [-2.8, 2.8]) {
+      pushTrim(M(bx, 1.45, st.z + dz, 1.5, 1.9, .05),
+        new THREE.Color(0x9fc6c2)); busStopBoxes++; // جانبان
+    }
+    pushTrim(M(bx + st.side * .35, .62, st.z, .55, .08, 4.6),
+      new THREE.Color(0x8d6e63)); busStopBoxes++; // مقعد خشبي
+    pushTrim(M(bx + st.side * .62, .95, st.z, .06, .55, 4.6),
+      new THREE.Color(0x6d4c41)); busStopBoxes++; // ظهر المقعد
+    pushTrim(M(backX - st.side * .06, 1.5, st.z + 1.9, .04, 1.5, 1.5),
+      new THREE.Color(st.adColor)); busStopBoxes++; // لوحة إعلان ملونة
+    const signZ = st.z - 3.6;
+    pushTrim(M(frontX, 1.5, signZ, .07, 3.0, .07), steel); busStopBoxes++;
+    pushTrim(M(frontX, 2.85, signZ, .05, .62, .62),
+      new THREE.Color(0x1565c0)); busStopBoxes++; // يافطة موقف زرقاء
+    busStops++;
+  }
   // حجلة مرسومة على بلاطة الكورنيش (حياة مدينة، شريحة أداء+مدينة):
   // 6 ملاعب طباشير ملوّنة بين المقاعد (كل 24م) وصف أعمدة النور
   // (z=-190.5) وأقواس البلاط (z<=-196.75)، مركزها z=-192.5 على
@@ -4854,6 +4907,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4 + curbRampBlocks * 10,
+    busStops, busStopBoxes, busStopTris: busStopBoxes * 10,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
