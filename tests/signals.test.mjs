@@ -2,7 +2,7 @@
 // تدقيق البولاردز على الأسفلت بالمتر (seq963)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planTrafficSignals, SIGNAL, MAST } from '../src/roads/signals.mjs';
+import { planTrafficSignals, signalGapFor, SIGNAL, MAST } from '../src/roads/signals.mjs';
 import { planCornerBollards, planCurbRamps, ZEBRA } from '../src/roads/markings.mjs';
 
 const CENTERS = [-180, -120, -60, 0, 60, 120, 180];
@@ -68,4 +68,21 @@ test('mast arm: hanging head over approach-lane centre, truck clearance', () => 
     const lat = h.axis === 'ns' ? Math.abs(hx - h.cx) : Math.abs(hz - h.cz);
     assert.ok(Math.abs(lat - 3.4) < 1e-9, `hanging head lateral ${lat} ${h.junction} ${h.approach}`);
   }
+});
+
+test('interior mode: signals at all 25 interior junctions, traffic obeys side streets too', () => {
+  const { junctions, heads, byKey } = planTrafficSignals(CENTERS, { mode: 'interior' });
+  assert.equal(junctions.length, 25);
+  assert.equal(heads.length, 100);
+  const diag = planCurbRamps(CENTERS).wedges.filter(w => w.kind === 'curb-ramp-diagonal');
+  for (const h of heads) {
+    assert.ok(!diag.some(w => inWedge({ x: h.poleX, z: h.poleZ }, w, 0.16)),
+      `pole ${h.junction} ${h.approach} on ramp`);
+  }
+  // عربية على شارع جانبي (تقاطع 60,60) تقف على الأحمر وتمشي على الأخضر
+  const graph = { nodes: [{ x: 60, z: 60 }] };
+  const v = { edge: { to: 0, vertical: true, length: 60 }, s: 40, speed: 5, length: 4.6, turn: null };
+  const off = byKey.get('60,60').offset;
+  assert.ok(Number.isFinite(signalGapFor(graph, v, 25 - off, byKey)), 'red on side street must stop');
+  assert.equal(signalGapFor(graph, v, 5 - off, byKey), Infinity, 'green must pass');
 });
