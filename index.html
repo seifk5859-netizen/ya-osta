@@ -1183,7 +1183,8 @@ import { buildTrafficSignals } from './src/roads/signals.mjs'; // إشارات �
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs';
+import { poseClip, clipDuration } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt, walkerProfileFor, walkerDwellFor, walkerPaceAt, walkerEdgeReflect } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -5068,10 +5069,17 @@ function step(dt) {
     let dyawW = w._yaw - prevYawW;
     dyawW = Math.atan2(Math.sin(dyawW), Math.cos(dyawW));
     if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) {
-      if (w._amp > 0.04 || actualSpeed > 0.15) poseWalk(w.mesh, w.phase, w._amp,
+      if (w._amp > 0.04 || actualSpeed > 0.15) { poseWalk(w.mesh, w.phase, w._amp,
         { lookYaw: hornRel, lookAmt: w._hornAmt,
           turnRate: dt > 0 ? dyawW / dt : 0,
           accel: dt > 0 ? (actualSpeed - (w._prevSpeed ?? actualSpeed)) / dt : 0 });
+        // مشية جاهزة UAL تذوب فوق الإجرائية مع السرعة (seq944): الطور
+        // نفسه يقود الاثنتين فلا انزلاق إضافي، وسقف المزج 0.85 يبقي
+        // نظرة الكلاكس واللف الإجرائيين مقروءين جزئيًا
+        const clipBlend = 0.85 * Math.max(0, Math.min(1, (w._amp - 0.35) / 0.55));
+        if (clipBlend > 0.01 && w._hornAmt < 0.5)
+          poseClip(w.mesh, w.prof?.formal ? 'walkFormal' : 'walk',
+            (w.phase / (Math.PI * 2)) * clipDuration('walk'), { blend: clipBlend }); }
       else if (w._dwellT > 0 && w._hornAmt < 0.25
           && w.prof?.dwellPose === 'phone')
         posePhone(w.mesh, performance.now() / 1000 + w.phase); // وقفة موبايل، والكلاكس يلغيها

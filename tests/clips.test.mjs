@@ -1,0 +1,81 @@
+// مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
+import assert from 'node:assert/strict';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration } from '../src/characters/clips.mjs';
+import { BONES, makeBoneRig, poseWalk } from '../src/characters/person.mjs';
+
+const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
+function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
+  let c=Math.cos(ez),s=Math.sin(ez); [x,y]=[x*c-y*s,x*s+y*c];
+  c=Math.cos(ey);s=Math.sin(ey); [x,z]=[x*c+z*s,-x*s+z*c];
+  c=Math.cos(ex);s=Math.sin(ex); [y,z]=[y*c-z*s,y*s+z*c]; return [x,y,z]; }
+function fk(bones, hipsPos){
+  const world={};
+  for(const [n,p,pos] of BONES){
+    const e=[bones[n].rotation.x,bones[n].rotation.y,bones[n].rotation.z];
+    if(!p){ world[n]={pos:hipsPos,chain:[e]}; continue; }
+    const pp=rest[p].pos; let v=[pos[0]-pp[0],pos[1]-pp[1],pos[2]-pp[2]];
+    for(const ce of [...world[p].chain].reverse()) v=rot(ce,v);
+    world[n]={pos:world[p].pos.map((a,k)=>a+v[k]),chain:[...world[p].chain,e]};
+  }
+  return world;
+}
+const person = () => ({ userData:{ bones:makeBoneRig(), baseHipsY:0.94 } });
+let worst={};
+for (const [name,clip] of Object.entries(CLIPS)){
+  assert.ok(clip.dur>0 && clip.frames.length>=8, `${name} dur/frames`);
+  assert.equal(clipDuration(name), clip.dur);
+  for (const row of clip.frames){ assert.equal(row.length, CLIP_BONES.length*3);
+    for (const v of row) assert.ok(Number.isFinite(v), `${name} finite`); }
+  // لوب: أول وآخر إطار متقاربان في المقاطع الدورية
+  if (!['sitEnter','sitExit','interact','pickUp'].includes(name)){
+    let jump=0; const A=clip.frames[0], B=clip.frames.at(-1);
+    for(let i=0;i<A.length;i++) jump=Math.max(jump,Math.abs(A[i]-B[i]));
+    assert.ok(jump<0.35, `${name} loop jump ${jump}`);
+    worst[name+'LoopJump']=+jump.toFixed(3);
+  }
+  // عينة كثيفة: قدم لا تغوص، حوض في مدى معقول، لا قفزات بين عينات
+  let minFoot=9, prev=null, maxStep=0;
+  for(let s=0;s<=240;s++){
+    const p=person(); poseClip(p,name,clip.dur*s/240,{loop:false});
+    const w=fk(p.userData.bones,[p.userData.bones.hips.position.x,
+      p.userData.bones.hips.position.y,p.userData.bones.hips.position.z]);
+    minFoot=Math.min(minFoot,w.footL.pos[1],w.footR.pos[1]);
+    const hy=p.userData.bones.hips.position.y;
+    assert.ok(hy>0.35&&hy<1.05, `${name} hipsY ${hy}`);
+    const cur=CLIP_BONES.flatMap(bn=>[p.userData.bones[bn].rotation.x,
+      p.userData.bones[bn].rotation.y,p.userData.bones[bn].rotation.z]);
+    if(prev) for(let i=0;i<cur.length;i++)
+      maxStep=Math.max(maxStep,Math.abs(cur[i]-prev[i]));
+    prev=cur;
+  }
+  assert.ok(minFoot>0.02, `${name} foot penetration ankleY=${minFoot}`);
+  assert.ok(maxStep<0.25, `${name} sample step ${maxStep}`);
+  worst[name+'MinAnkleY']=+minFoot.toFixed(3);
+}
+// إشارات المشي على اتفاقية الكود: فخذ أمامي x سالب، ركبة x موجب، ذراع L z سالب
+{
+  const p=person(); let thighMin=9,shinMax=-9,armZ=0;
+  for(let s=0;s<60;s++){ poseClip(p,'walk',CLIPS.walk.dur*s/60);
+    thighMin=Math.min(thighMin,p.userData.bones.thighL.rotation.x);
+    shinMax=Math.max(shinMax,p.userData.bones.shinL.rotation.x);
+    armZ+=p.userData.bones.upperArmL.rotation.z; }
+  assert.ok(thighMin<-0.3,`walk thigh swing ${thighMin}`);
+  assert.ok(shinMax>0.5&&shinMax<1.8,`walk knee ${shinMax}`);
+  assert.ok(armZ/60<0,`walk armL abduction sign ${armZ/60}`);
+}
+// مزج من poseWalk: blend=0 لا يغير، blend=0.5 بينهما
+{
+  const p=person(); p.userData.gait=undefined;
+  poseWalk(p,1.0,1); const before=p.userData.bones.thighL.rotation.x;
+  poseClip(p,'walk',0.3,{blend:0});
+  assert.equal(p.userData.bones.thighL.rotation.x,before);
+  poseClip(p,'walk',0.3,{blend:0.5});
+  assert.ok(Number.isFinite(p.userData.bones.thighL.rotation.x));
+}
+// جلوس وسواقة: فخذ أفقي تقريبًا وحوض منخفض
+for (const name of ['sitIdle','driving']){
+  const p=person(); poseClip(p,name,0.4);
+  assert.ok(p.userData.bones.hips.position.y<0.65,`${name} seat hips`);
+  assert.ok(Math.abs(p.userData.bones.thighL.rotation.x)>0.9,`${name} thigh horizontal`);
+}
+console.log('clips PASS', JSON.stringify(worst));
