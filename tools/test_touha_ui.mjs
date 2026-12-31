@@ -99,7 +99,7 @@ ok(ui.phone.open && !panel.hidden, 'phone button opens panel');
 const appsEl = panel.children[1];
 appsEl.children.find(b => b.dataset.app === 'family').click();
 ok(ui.phone.app === 'family', 'family app opens');
-panel.children[3].click(); panel.children[3].click(); // تأكيد ثم إرسال طلبات البيت
+const actionEl = panel.children.find(e => e.className === 'tp-action'); actionEl.click(); actionEl.click(); // r77 بالكلاس لا بالترتيب: ترويسة دليفري زحزحت الفهارس // تأكيد ثم إرسال طلبات البيت
 ok(game.money === 60 && game.familyPaid === 180 && persisted === 1, 'family send reflects on game + persist');
 ok(toasted.includes('طلبات البيت'), 'toast on family send');
 ui.destroy();
@@ -123,7 +123,7 @@ const panel2 = doc2.body.children.find(e => e.id === 'touha-phone');
 doc2.body.children.find(e => e.id === 'touha-phone-btn').click();
 ok(toggled === true, 'onToggle forwarded');
 panel2.children[1].children.find(b => b.dataset.app === 'family').click();
-panel2.children[3].click(); panel2.children[3].click();
+panel2.children[4].click(); panel2.children[4].click();
 ok(g2.money === 60 && g2.familyPaid === 180, 'double family pay impossible after resync');
 ui2.destroy();
 ok(legacyBtn.style.display === '', 'legacy phone restored on destroy');
@@ -168,12 +168,12 @@ ok(ui3.phone.job.text.includes('مفيش شغلانة'), 'no passenger clears st
 const panel3 = doc3.body.children.find(e => e.id === 'touha-phone');
 doc3.body.children.find(e => e.id === 'touha-phone-btn').click();
 panel3.children[1].children.find(b => b.dataset.app === 'family').click();
-panel3.children[3].click(); panel3.children[3].click();
+panel3.children[4].click(); panel3.children[4].click();
 ok(g3.money === 320 && g3.familyPaid === 180, 'pay once from corrupt save');
-panel3.children[3].click();
+panel3.children[4].click();
 ok(g3.money === 320, 'second click: no double pay');
 ui3.destroy(); ui3.destroy();
-panel3.children[3].click();
+panel3.children[4].click();
 ok(g3.money === 320 && ui3.sync(0.2) === false, 'destroy is final: no pay/sync after');
 const dead = attachTouhaUi({ game: null, doc: doc3 });
 ok(dead.ok === false && dead.sync(0.2) === false && typeof dead.destroy === 'function', 'failure returns safe API shape');
@@ -267,7 +267,7 @@ const ui5 = attachTouhaUi({ game: g5, doc: doc5, onOffer: r => offers.push(r) })
 ok(ui5.offer({ id: 'd9', kind: 'delivery', text: 'طلب فول للعتبة', fare: 55, expiresIn: 30 }).ok, 'wire offer reaches phone');
 const panel5 = doc5.body.children.find(e => e.id === 'touha-phone');
 doc5.body.children.find(e => e.id === 'touha-phone-btn').click();
-const offerRow5 = panel5.children[5];
+const offerRow5 = panel5.children[6];
 const banner5 = doc5.body.children.find(e => e.id === 'touha-offer');
 ok(offerRow5.hidden === true && banner5.hidden === true, 'r58 delivery offer in job app: no blind accept and banner stays under open panel');
 doc5.body.children.find(e => e.id === 'touha-phone-btn').click();
@@ -506,7 +506,7 @@ ok(ui11.audio.volume === 0.35 && g11.volume === 0.35, 'saved volume restored');
 const panel11 = doc11.body.children.find(e => e.id === 'touha-phone');
 doc11.body.children.find(e => e.id === 'touha-phone-btn').click();
 panel11.children[1].children[6].click(); // settings
-const volRow11 = panel11.children[8]; // r56 chargeRow قبل offer/job/vol
+const volRow11 = panel11.children[9]; // r77 hero قبل view فالفهارس +1 // r56 chargeRow قبل offer/job/vol
 ok(volRow11.hidden === false, 'volume row visible in settings');
 volRow11.children[2].click();
 ok(ui11.audio.volume === 1 && g11.volume === 1, 'volume button sets and persists to game');
@@ -1428,7 +1428,7 @@ ui37c.notify('family', 'عايزين سكر وشاي');
 doc37c.getElementById('touha-phone-btn').click();
 const panel37c = doc37c.getElementById('touha-phone');
 panel37c.children[1].children.find(b => b.dataset.app === 'family').click();
-ok(panel37c.children[2].textContent.includes('عايزين سكر وشاي') && panel37c.children[2].textContent.includes('الإجمالي'), 'r37 family history shown beside basket total');
+ok(panel37c.children[3].textContent.includes('عايزين سكر وشاي') && panel37c.children[3].textContent.includes('الإجمالي'), 'r37 family history shown beside basket total');
 ui37c.destroy();
 console.log(`touha ui tests round37: ${n}/${n} passed`);
 
@@ -2633,7 +2633,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   const panel47 = doc47.body.children.find(e => e.id === 'touha-phone');
   panel47.children[1].children.find(b => b.dataset.app === 'family').click();
   ok(s47.touha.phone.app === 'family', 'r47 app switch works while phone open (no paused=phoneOpen)');
-  panel47.children[3].click(); panel47.children[3].click();
+  panel47.children[4].click(); panel47.children[4].click();
   ok(g47.money === 320 && g47.familyPaid === 180, 'r47 family send works while phone open');
   s47.offer({ id: 'r47o', fare: 50, expiresIn: 5 });
   for (let i = 0; i < 600; i++) frame47();
@@ -2913,7 +2913,7 @@ console.log(`touha ui tests round55: ${n}/${n} passed`);
   ok(ui56.setPaused('false') === false, "r56 setPaused('false') does not pause");
   const panel56 = doc56.body.children.find(e => e.id === 'touha-phone');
   doc56.body.children.find(e => e.id === 'touha-phone-btn').click();
-  ok(panel56.children[5].hidden === false && panel56.children[5].children[0].textContent.includes('اشحن'),
+  ok(panel56.children[6].hidden === false && panel56.children[6].children[0].textContent.includes('اشحن'),
     'r56 proactive charge button visible at low battery');
   ui56.destroy();
 
@@ -4400,7 +4400,7 @@ console.log(`touha ui tests round75: ${n}/${n} passed`);
      && idx76.includes('pedHit && Math.abs(player.speed) > .02'),
      'r76 speed contrast + intersection corridor + no taxi creep through ped');
   ok(wire76.includes('if (hostStale) { saveLocal(true, true, []); return hud.update(); }')
-     && wire76.includes('starterUntil = 0;') && aud76.includes('radioPaused = true;')
+     && wire76.includes('starterUntil = 0;') && aud76.includes('setRadioPaused(v)') /* r77: لاتش stopTransients اتشال، البوز الصريح باقٍ */
      && aud76.includes("const nk = 'notify:'"),
      'r76 stale sync inert + reset clears starter + radio silenced + per-kind notify');
   ok(mov76.includes('pushOk') && mov76.includes('rawLen = Math.hypot(ix, iz); if (!Number.isFinite(rawLen)'),
@@ -4433,3 +4433,59 @@ console.log(`touha ui tests round75: ${n}/${n} passed`);
 }
 console.log(`touha ui tests round76: ${n}/${n} passed`);
 
+
+// ===== جولة 77: تكستشرات AI webp جديدة + إصلاحات مراجعة 12 عدسة =====
+{
+  const fs77 = await import('node:fs');
+  const hud77s = fs77.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const idx77 = fs77.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const aud77 = fs77.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok(idx77.includes("url('assets/textures/pause-backdrop.webp')") && idx77.includes('linear-gradient(180deg,#0009,#000c)'),
+     'r77 pause backdrop AI webp under gradient');
+  ok(hud77s.includes("url('assets/textures/delivery-header.webp')") && hud77s.includes('.tp-hero[hidden]{display:none}'),
+     'r77 delivery header AI webp, hidden outside delivery app');
+  for (const f of ['pause-backdrop.webp','delivery-header.webp']) {
+    const buf = fs77.readFileSync(new URL(`../assets/textures/${f}`, import.meta.url));
+    ok(buf.length > 5000 && buf.length < 160000 && buf.toString('ascii',0,4) === 'RIFF' && buf.toString('ascii',8,12) === 'WEBP',
+       `r77 ${f} real webp, mobile-sized (${Math.round(buf.length/1024)}KB)`);
+  }
+  const stopSeg = aud77.slice(aud77.indexOf('function stopTransients'), aud77.indexOf('function stopTransients') + 700);
+  ok(!stopSeg.includes('radioPaused = true'), 'r77 stopTransients no radio latch (mute/call no longer kills radio forever)');
+  ok(hud77s.includes('!hudPaused && !hudStale && (e.code === \'KeyY\''),
+     'r77 Y/N does not pierce pause/stale');
+  ok(hud77s.includes('hudStale) { if (hudStale)') && hud77s.includes('تبويب قديم — حدّث الصفحة'),
+     'r77 stale family send shows no fake success');
+  ok(hud77s.includes('encV(phone.offer?.dirArrow)') && hud77s.includes('overflow-wrap:anywhere'),
+     'r77 dirArrow in render key + long words wrap');
+  ok(idx77.includes('id="saveState"') && idx77.includes('id="newGameBtn"')
+     && idx77.includes("localStorage.removeItem('bahr-el-noor-save')") && idx77.includes('#startBtn{position:sticky'),
+     'r77 save state + two-tap new game escape + sticky start button');
+  ok(idx77.includes('player.speed >= -0.35') && idx77.includes('player.speed < -0.35'),
+     'r77 fast reverse + brake = brake, not faster reverse');
+  ok(idx77.includes("game.passenger.kind !== 'delivery'") && idx77.includes("heroMode === 'foot' ? '🚶'"),
+     'r77 no ghost seated passenger in delivery + foot speedometer no car gear');
+  ok(idx77.includes('const score = d < 35 ? 35 - d : d;'),
+     'r77 delivery picks nearest shop beyond 35m, not first in band');
+  const ps77 = await import('../src/ui/touha/phone-state.mjs');
+  const st77 = ps77.createPhoneState({ battery: 0.9, wallet: 100 });
+  ps77.setOffer(st77, { id: 'cur77', kind: 'job', text: 't', fare: 50, expiresIn: 30 });
+  ps77.setOffer(st77, { id: 'next77', kind: 'job', text: 't2', fare: 60, expiresIn: 30 });
+  ok(st77.nextOffer?.id === 'next77', 'r77 second offer queued');
+  st77.nextOffer.expiresIn = 0;
+  const res77 = ps77.respondOffer(st77, false);
+  ok(res77.expiredQueued?.id === 'next77' && !st77.offer,
+     'r77 expired queued offer reported to host, not vaporized');
+  const doc77 = fakeDoc(); doc77.body.appendChild = k => { doc77.body.children.push(k); return k; };
+  doc77.getElementById = id => doc77.body.children.find(e => e.id === id) ?? null;
+  const ph77 = createPhoneState({ wallet: 500, familyNeed: 100 });
+  const hud77 = createTouhaHud({ doc: doc77, phone: ph77 });
+  const panel77 = doc77.body.children.find(e => e.id === 'touha-phone');
+  const hero77 = panel77?.children.find(c => c.className === 'tp-hero');
+  ok(!!hero77 && hero77.hidden === true, 'r77 delivery hero exists, hidden by default');
+  openApp(ph77, 'delivery'); hud77.update?.(true);
+  ok(hero77.hidden === false, 'r77 delivery hero shows in delivery app');
+  openApp(ph77, 'job'); hud77.update?.(true);
+  ok(hero77.hidden === true, 'r77 delivery hero hides outside delivery app');
+  hud77.destroy?.();
+}
+console.log(`touha ui tests round77: ${n}/${n} passed`);

@@ -194,7 +194,7 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   if ((Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
   state.nextOffer = thaw(state.nextOffer); // منتظر مجمّد/مقفول الخصائص يُستنسخ قبل تطبيع مهلته
   state.nextOffer.expiresIn = Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer لحظة الترقية لا تعيش للأبد
-  if (state.nextOffer.expiresIn <= 0) { state.nextOffer = null; return null; } // منتظر منتهي المهلة لا يترقّى بانر «٠ ثانية» عالق
+  if (state.nextOffer.expiresIn <= 0) return null; // r77 لا تبخير صامت: يفضل مكانه عشان takeStaleQueued يبلّغ المضيف بانتهائه
   state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
   return state.offer;
 }

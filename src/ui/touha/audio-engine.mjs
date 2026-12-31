@@ -20,7 +20,7 @@ export function createAudioEngine(opts = {}) {
   let level = (!(typeof volume === 'number' || (typeof volume === 'string' && volume.trim() !== '')) || Number.isNaN(+volume)) ? 0.8 : clamp01(volume); // true/null/نص فارغ فاسد لا يصمّت اللعبة
 
   function stopTransients() {
-    radioPaused = true; // r76 بوز/إسكات لا يبعث راديو بعده: مؤقته كان يعيد النغمات ورا القائمة
+    // r77 لا لاتش راديو هنا: الكتم/حجم صفر/مكالمة كانوا يقتلون الراديو للأبد بعد الفك؛ البوز في wire يضبط setRadioPaused صراحة وبوابة ready توقف النغمات أثناء الكتم
     let stopped = 0;
     for (const e of [...transients]) if (e.stop()) stopped += 1;
     hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; pendingHorn = 0; lastAt.step = -9; // r65: بوز/مكالمة لا يبعث نبضة كلاكس بعد الرجوع // مارش اتقطع ببوز/كتم/مكالمة: قفل الكرنك لا يؤخر موتور ما بعد الفك

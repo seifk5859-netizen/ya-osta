@@ -49,7 +49,9 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px;box-shadow:0 0 0 5px #000}
 #touha-phone .tp-badge{position:absolute;top:4px;inset-inline-end:6px;background:#c62828;color:#fff; /* تباين أبيض 5.62:1 لا 4.23 على #e53935 لنص 12px */
  border-radius:99px;min-width:20px;height:20px;line-height:20px;font-size:12px;padding:0 5px}
-#touha-phone .tp-view{background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
+#touha-phone .tp-hero{height:86px;border-radius:16px;margin-bottom:8px;background:linear-gradient(180deg,#0000,#10151a99),url('assets/textures/delivery-header.webp') center/cover no-repeat #263238} /* r77 seq466 ترويسة دليفري AI webp، لون بديل لو ما حملتش */
+#touha-phone .tp-hero[hidden]{display:none}
+#touha-phone .tp-view{overflow-wrap:anywhere;background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
 #toast{z-index:12;pointer-events:none}
 #touha-stamina{position:fixed;z-index:11;pointer-events:none;direction:ltr;bottom:calc(286px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
@@ -140,6 +142,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     appBtns[app] = b; apps.appendChild(b);
   }
 
+  const hero = doc.createElement('div'); hero.className = 'tp-hero'; hero.hidden = true; hero.setAttribute?.('aria-hidden','true'); // ترويسة دليفري بس، لا صورة تزحم كل تطبيق
   const view = doc.createElement('div'); view.className = 'tp-view';
   const msg = doc.createElement('div'); msg.className = 'tp-msg';
   msg.setAttribute?.('role', 'status');
@@ -147,7 +150,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   action.type = 'button'; action.className = 'tp-action';
   let destroyed = false, sending = false, hudPaused = false, hudStale = false, mountedCache = false, hornRelease = null, hornHeldCount = null, hornDocRelease = null, confirmSend = null; // {amount,at}: تأكيد مربوط بالمبلغ لا نافذة عمياء
   action.addEventListener('click', () => {
-    if (destroyed || sending || hudPaused) return; // بوز: لا إرسال فلوس ورا القائمة
+    if (destroyed || sending || hudPaused || hudStale) { if (hudStale) { msg.textContent = 'تبويب قديم — حدّث الصفحة عشان تكمل من أحدث حفظ'; render(true); } return; } // r77 stale: لا نجاح إرسال كاذب محليًا // بوز: لا إرسال فلوس ورا القائمة
     if (phone.app === 'family') {
       try { onBeforeSendFamily?.(); } catch {} // r68 مزامنة قبل قرار التأكيد: رفض مستحيل لا يُسلَّح
       const amount = Math.min(1e9, Math.max(1, Math.round(Number.isFinite(hnum(phone.familyNeed)) ? hnum(phone.familyNeed) : 1e9))); // r69 حاجة نصية لا مليار // r67 تأكيد لا يعرض Infinity
@@ -238,7 +241,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const gearRow = mkSetRow('gearbox', [['auto', '⚙️ فتيس أوتوماتيك'], ['manual', '🕹️ فتيس مانويل + دبرياش']], 'الفتيس (مانويل: Q/E أو أزرار الغيار، والدبرياش Shift/زر الدبرياش)');
   const radioRow = mkSetRow('radio', [['off', '📻 الراديو مقفول'], ['shaabi', '📻 شعبي'], ['tarab', '📻 طرب'], ['news', '📻 أخبار وطريق']], 'راديو العربية'); // r71 seq432
   const hostEl = doc.createElement('div'); hostEl.className='tp-host'; hostEl.hidden = !hostSlot;
-  panel.append(head, apps, view, action, msg, chargeRow, offerRow, jobRow, volRow, sizeRow, textRow, vibRow, lookRow, steerRow, qualRow, gearRow, radioRow, hostEl);
+  panel.append(head, apps, hero, view, action, msg, chargeRow, offerRow, jobRow, volRow, sizeRow, textRow, vibRow, lookRow, steerRow, qualRow, gearRow, radioRow, hostEl);
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; // aria-live في render: إعلان مرة عند وصول العرض، لا العدّاد كل ثانية
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
@@ -395,7 +398,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         else if (Math.abs(av - 1) < 0.01) vi = 2; } key += encV(audio && vi); } // حالة فاسدة مسترجعة لا ترمي في مفتاح الرسم
     key += encV(phone.offer?.id); key += encV(phone.offer?.text); key += encV(Math.floor(hnum(phone.offer?.fare) || 0));
     key += encV(phone.offer?.kind); key += encV(distKey(hnum(phone.offer?.pickupM))); key += encV(distKey(hnum(phone.offer?.tripM)));
-    key += encV(phone.offer?.dest); key += encV(etaKey(hnum(phone.offer?.etaMin))); key += encV(etaKey(hnum(phone.activeJob?.etaMin)));
+    key += encV(phone.offer?.dest); key += encV(phone.offer?.dirArrow); key += encV(etaKey(hnum(phone.offer?.etaMin))); key += encV(etaKey(hnum(phone.activeJob?.etaMin)));
     key += encV(phone.activeJob?.kind); key += encV(phone.activeJob?.id); key += encV(phone.activeJob?.stage);
     key += encV(phone.activeJob?.text); key += encV(Math.floor(hnum(phone.activeJob?.fare) || 0));
     key += encV(phone.activeJob?.dest); key += encV(phone.job?.why); key += encV(Math.round(hnum(phone.job?.fareCap) || 0)); key += encV(Math.round(hnum(phone.job?.comfort) || 0)); key += encV(distKey(hnum(phone.activeJob?.tripM)));
@@ -430,6 +433,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
         : (phone.offer && !dead ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق ${phone.offer.kind === 'delivery' ? 'الدليفري 🛵' : 'الشغلانة 🚖'}\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
       if (nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } } // لوحة مخفية لا تُكتب كل ثانية
+    setHidden(hero, phone.app !== 'delivery'); // r77 صورة الدليفري في تطبيقها بس
     setHidden(chargeRow, dead || !(pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !offerHere || dead); // لا قبول أعمى ولا عرض على موبايل ميت
     setHidden(jobRow, !(phone.activeJob && phone.activeJob.stage !== 'dropoff' && (phone.app === 'job' || phone.app === 'delivery')) || dead); // r66 لا زر إلغاء يعد بما يُرفض والراكب راكب
     { const fareBad = !!phone.offer && !(Number.isFinite(hnum(phone.offer.fare)) && hnum(phone.offer.fare) >= 0 && hnum(phone.offer.fare) <= 1e6 && !(hnum(phone.offer.fare) > 0 && Math.round(hnum(phone.offer.fare)) === 0));
@@ -524,7 +528,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return; // كتابة في حقل لا تقبل عرضًا
     if (e.key === 'Escape' && phone.open) { confirmSend = null; closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
     if (phoneKey && e.code === phoneKey) { e.preventDefault?.(); togglePhone(); return; } // مفتاح موبايل اختياري يختاره المضيف فاضيًا عنده
-    if (phone.offer && !batteryDead(phone) && (e.code === 'KeyY' || e.code === 'KeyN')) { // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل
+    if (phone.offer && !batteryDead(phone) && !hudPaused && !hudStale && (e.code === 'KeyY' || e.code === 'KeyN')) { // r77 Y/N لا يخترق بوز/stale ويفتح تطبيقًا ورا القائمة // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل
       const offerApp = phone.offer.kind === 'delivery' ? 'delivery' : 'job';
       if (phone.open && phone.app !== offerApp) { openApp(phone, offerApp); msg.textContent = 'فتحتلك تطبيق العرض — شوفه ودوس Y قبول أو N رفض 🚖'; try { onToggle?.(true); } catch {} render(true); return; } // r72 Y لا يرفض بصمت: يفتح تطبيق العرض
       respondUi(e.code === 'KeyY', true); } // ديسكتوب: قبول/رفض بلا ماوس وانت سايق WASD

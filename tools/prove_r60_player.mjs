@@ -54,7 +54,7 @@ const fakeDoc = () => { const byId = {}; const doc = { head: new El('head'), bod
   const phone = createPhoneState({ wallet: 240, familyNeed: 180, battery: 0.82 });
   const hud = createTouhaHud({ doc, phone, touchButtons: false });
   const panel = doc.body.children.find(e => e.id === 'touha-phone');
-  const view = panel.children[2];
+  const view = panel.children.find(c => c.className === 'tp-view'); // r77 ترويسة الدليفري زحزحت الفهارس
   openApp(phone, 'delivery'); hud.render(true);
   ok(view.textContent.includes('العروض بتتناوب راكب تاكسي وطلب دليفري'),
      `دليفري فارغ صادق: «${view.textContent}»`);
