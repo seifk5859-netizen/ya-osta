@@ -831,7 +831,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r167 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r168 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -949,9 +949,11 @@ const coarsePointer = matchMedia('(pointer:coarse)').matches;
 let savedQuality = null;
 try { savedQuality = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings?.quality || null; } catch {}
 if (!['low', 'medium', 'high'].includes(savedQuality)) savedQuality = null; // مراجعة r151: جودة فاسدة من حفظ (كائن/ultra) كانت تعدي كـhigh على الديسكتوب؛ الشريحة تنقّي بقائمة بيضاء والمضيف لا
-/* r100: الموبايل يبدأ Low فعليًا من أول فريم؛ Medium المحفوظة كانت افتراضية
-   قديمة لا اختيارًا واعيًا، أما High الصريحة فتُحترم. */
-const initialQuality = coarsePointer ? (['high','medium'].includes(savedQuality) ? savedQuality : 'low') : (savedQuality || 'medium'); /* lensFix151 جودة متوسطة مختارة واعيًا كانت مستحيلة الحفظ على اللمس وتُمسح low */
+/* r168 لوج موبايل سيف الحقيقي: coarse=true وsavedQuality=high فبدأ High
+   بمرور 16 ومشاة 26 على موبايله. الموبايل يبدأ Low فعليًا من أول فريم
+   مهما كانت المحفوظة، والسبب معلن في اللوج؛ يقدر يرفعها من الإعدادات
+   بعد البدء باختيار صريح في نفس الجلسة. */
+const initialQuality = coarsePointer ? 'low' : (savedQuality || 'medium');
 window.__yaQuality = initialQuality;
 const renderer = new THREE.WebGLRenderer({ antialias: initialQuality !== 'low', powerPreference: 'high-performance' });
 renderer.localClippingEnabled = true; // قص جسم السائق خلف الطارة في المقصورة فتبان إيديه بس
@@ -3430,7 +3432,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
 }
 refreshTabOwnership157(false); // إعادة تحقق عند التركيب بنبضة الملكية: مالك حي بس يمنع، وكتابة كاتب ميت أثناء البوت لا تحبس الموبايل
 slice?.setHostStale?.(saveStale);
-window.__yaDiag?.log('PERF', 'quality=' + initialQuality + ' coarse=' + coarsePointer + ' savedQuality=' + savedQuality + ' traffic=' + traffic.length + ' walkers=' + walkers.length);
+window.__yaDiag?.log('PERF', 'quality=' + initialQuality + ' coarse=' + coarsePointer + ' savedQuality=' + savedQuality + (coarsePointer && savedQuality && savedQuality !== 'low' ? ' qualityReason=coarse-boot-low-saved-' + savedQuality + '-overridden-raise-in-settings' : '') + ' traffic=' + traffic.length + ' walkers=' + walkers.length);
 offersLive = !!(slice.touha?.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function'); // fallback لمس فقط ok:true وtouha:null: عروضه ترفض للأبد فلا نعطّل راكب fallback
 { const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
 if (!slice.ok || slice.touchWarning || slice.legacyWarning)

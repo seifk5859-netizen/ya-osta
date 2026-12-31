@@ -12,8 +12,8 @@ import { restoredTripDisposition } from '../src/ui/touha/phone-state.mjs';
 
 const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-assert.match(idx, /build r167 ·/, 'build stamp untouched in this slice');
-assert.match(sw, /const BUILD = 'r167-/, 'sw build untouched in this slice');
+assert.match(idx, /build r168 ·/, 'build stamp untouched in this slice');
+assert.match(sw, /const BUILD = 'r168-/, 'sw build untouched in this slice');
 
 // --- محاكاة: pickup مقبول قبل reload + معاينة مختارة، ثم إعادة تحميل ---
 const prep = chooseBusLine(sanitizePrep(null), 'corniche');

@@ -106,6 +106,7 @@ assert.ok(scan('synthetic', 'slice = mount();').length === 1, 'gate misses undec
 assert.ok(scan('synthetic', 'if (x < best) best = x;').length === 1, 'gate misses undeclared best assignment');
 assert.equal(scan('synthetic', 'let slice = null; slice = mount(); const {a: best} = o; best2 = 1;').length, 1,
   'gate must flag only the never-declared name');
+assert.ok(scan('synthetic', 'let diag = {}; // diag comment let prepX162 = 0; let sigX = 0;\nprepX162 = 2; sigX = 1;').length === 2, 'gate misses comment-swallowed declarations (Seif phone r166 prepGoalHoldUntil162)');
 assert.equal(scan('synthetic', 'const f = ({now = Date.now(), explicit = false} = {}) => { explicit = true; };').length, 0,
   'gate false-positives on destructured params with call defaults');
 

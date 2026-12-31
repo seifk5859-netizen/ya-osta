@@ -29,7 +29,7 @@ const fin = (v, d = 0) => (Number.isFinite(v) ? v : d);
  * الوسادة (0.78..1.28) حتى لا يعبر الرأس مستوى الزجاج الخلفي
  * المائل، والميلان لقدام يبعده عنه أكثر. */
 export const BACK_SEAT = Object.freeze({
-  x: 0.45, y: 0.375, z: 1.00, seatHeight: 0.18, // سند فخذ 220مم لا قعدة على شفة الوسادة (11:42 FK)
+  x: 0.45, y: 0.375, z: 0.86, seatHeight: 0.18,
   cushionTopY: 0.555, floorY: 0.375, roofY: 1.404,
 });
 
@@ -43,7 +43,7 @@ export function seatLeanForHeight(height) {
   const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.135; // نفس إزاحة poseSit (08:57)
   const crownAboveHips = 0.786 * (h / 1.72);
   const cos = (BACK_SEAT.roofY - 0.02 - hipsY) / crownAboveHips;
-  return Math.max(0, Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) + 0.09)); // هامش تاج مع تعويض الرقبة (11:42 FK) // FK فعلي: تعويض الرقبة يلغي جزءًا فالتاج كان يخترق السقف 14مم (09:27)
+  return Math.max(0, Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) + 0.06)); // FK فعلي: تعويض الرقبة يلغي جزءًا فالتاج كان يخترق السقف 14مم (09:27)
 }
 
 /* نقطة الوقوف عند الباب الخلفي: خارج جسم العربية (نصف العرض
