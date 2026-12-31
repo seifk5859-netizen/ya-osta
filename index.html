@@ -103,7 +103,7 @@
 </div>
 <script>
 (function () {
-  var t0 = performance.now(), MAX = 600, lines = [], dropped = 0, paused = false, lastErr = '';
+  var t0 = performance.now(), MAX = 600, lines = [], dropped = 0, paused = false, lastErr = '', lastFailMsg = '', lastFailCount = 0;
   var btn = document.getElementById('yaDiagBtn'), panel = document.getElementById('yaDiag'),
       dot = document.getElementById('yaDiagDot'), logEl = document.getElementById('yaDiagLog'),
       metEl = document.getElementById('yaDiagMetrics'), errEl = document.getElementById('yaDiagLastErr'),
@@ -121,6 +121,10 @@
     render();
   }
   function fail(tag, msg) {
+    if (msg === lastFailMsg && lines.length) { lastFailCount++;
+      lines[lines.length-1] = '[' + stamp() + '] [' + tag + '] ' + msg + ' (×' + lastFailCount + ' متكرر)';
+      lastErr = '[' + stamp() + '] ' + msg + ' (×' + lastFailCount + ')'; render(); return; }
+    lastFailMsg = msg; lastFailCount = 1;
     lastErr = '[' + stamp() + '] ' + msg;
     errEl.hidden = false; errEl.textContent = '⚠️ آخر خطأ: ' + msg;
     dot.hidden = false;
@@ -666,7 +670,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r98 · 2026-12-31'; // توحة جولة 98 فوق رأس 3d99f493416f: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r99 · 2026-12-31'; // توحة جولة 98 فوق رأس 3d99f493416f: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3426,7 +3430,8 @@ function animate() {
     heroKeyboard.z = heroMode === 'foot' ? cy * lz + sy * lx : (fwdKey - backKey); // قيادة: كيبورد مسموع تزويد/فرملة لا أعمى
     heroKeyboard.run = !!(keys.ShiftLeft || keys.ShiftRight) && game.energy > 5; heroFrame.canRun = game.energy > 5; // بوابة جوع واحدة كيبورد ولمس /* جوع صفر لا جري كامل */
     heroFrame.cameraYaw = heroCamYaw;
-    if (heroMode === 'foot') { const h0 = heroPos();
+    const h0 = heroMode === 'foot' ? heroPos() : null; // r99 إصلاح h0: كان معرفًا داخل شرط ومستخدمًا خارجه فيجمد كل فريم مشي
+    if (heroMode === 'foot') {
       const onRoad = roadCenters.some(rc => Math.abs(h0.x - rc) <= ROAD / 2 || Math.abs(h0.z - rc) <= ROAD / 2);
       heroFrame.surface = onRoad ? 'asphalt' : (h0.z < -CITY / 2 + 2 ? 'tile' : 'tile'); // رصيف/كورنيش بلاط، طريق أسفلت
     }
