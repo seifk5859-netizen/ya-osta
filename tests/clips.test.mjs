@@ -46,8 +46,11 @@ for (const [name,clip] of Object.entries(CLIPS)){
   }
   // عينة كثيفة: قدم لا تغوص، حوض في مدى معقول، لا قفزات بين عينات
   let minFoot=9, prev=null, maxStep=0;
-  for(let s=0;s<=240;s++){
-    const p=person(); poseClip(p,name,clip.dur*s/240,{loop:false});
+  // كثافة عيّنة ثابتة زمنيًا (~46/ث): مقطع أطول (fixing r249
+  // 6.3ث) لا يُعاقب بخطوة عيّنة أكبر زمنيًا لا حركيًا
+  const NS = Math.max(240, Math.round(clip.dur * 46));
+  for(let s=0;s<=NS;s++){
+    const p=person(); poseClip(p,name,clip.dur*s/NS,{loop:false});
     const w=fk(p.userData.bones,[p.userData.bones.hips.position.x,
       p.userData.bones.hips.position.y,p.userData.bones.hips.position.z]);
     minFoot=Math.min(minFoot,w.footL.pos[1],w.footR.pos[1]);
@@ -448,8 +451,10 @@ for (const name of ['sitIdle','driving']){
   sweep('idleGrip', 240,
     (pp, i) => poseIdle(pp, i * 0.25, { carry: 'bag' }));
 }
-// fixing (r238): ركوع تصليح فعلي لا انحناء واقف — في مقطع الشغل
-// (1.2-4.2ث) الركبة اليمنى عند الأرض والحوض هابط ويد الشغل تتحرك
+// fixing (r238، أعيد توقيته r249): ركوع تصليح فعلي لا انحناء
+// واقف — نزول 1.1ث وشغل حتى 4.7ث وطلوع 1.6ث (المدة 6.3ث).
+// في مقطع الشغل (1.6-4.6ث) الركبة اليمنى عند الأرض والحوض
+// هابط ويد الشغل تتحرك
 // في منطقة منخفضة، والطرفان وقوف فيرجع الحوض لارتفاعه بلا نطة.
 {
   let kneeRMin = 9, kneeRMax = -9, hipsMid = [], handPath = 0, prevHand = null;
@@ -469,12 +474,12 @@ for (const name of ['sitIdle','driving']){
     if (t === 0 || s === 240)
       endSoleMax = Math.max(endSoleMax, spL.heel[1], spL.ball[1],
         spR.heel[1], spR.ball[1]);
-    if (t >= 0.8 && t <= 4.6) {
+    if (t >= 0) { // r249 طرف المفتاح فوق الأرض كامل المدة لا الشغل فقط
       let tv = [WRENCH_GRIP[0], WRENCH_GRIP[1], WRENCH_GRIP[2] + 0.145];
       for (const e of [...w.handR.chain].reverse()) tv = rot(e, tv);
       wrenchTipYMin = Math.min(wrenchTipYMin, w.handR.pos[1] + tv[1]);
     }
-    if (t >= 1.2 && t <= 4.2) {
+    if (t >= 1.6 && t <= 4.6) {
       toeRMin = Math.min(toeRMin, spR.toe[1]);
       toeRMax = Math.max(toeRMax, spR.toe[1]);
       kneeRMin = Math.min(kneeRMin, w.shinR.pos[1]);
@@ -505,6 +510,19 @@ for (const name of ['sitIdle','driving']){
   assert.ok(toeRMin > -0.01 && toeRMax < 0.015,
     `fixing kneel toe contact ${toeRMin}..${toeRMax}`);
   assert.ok(endSoleMax < 0.015, `fixing standing soles ${endSoleMax}`);
+  // r249: ذروة سرعة الحوض الرأسية من إطارات الحوض نفسها —
+  // النزول كان -0.83 والطلوع +1.19م/ث (سقوط/انقضاض لا ركوع)
+  assert.ok(Math.abs(CLIPS.fixing.dur - 6.3) < 0.01,
+    `fixing dur ${CLIPS.fixing.dur}`);
+  let vyMin = 9, vyMax = -9;
+  const hh = CLIPS.fixing.hips;
+  for (let i = 1; i < hh.length; i++) {
+    const vy = (hh[i][1] - hh[i-1][1]) * CLIPS.fixing.fps;
+    vyMin = Math.min(vyMin, vy); vyMax = Math.max(vyMax, vy);
+  }
+  assert.ok(vyMin > -0.60, `fixing descent vy ${vyMin}`);
+  assert.ok(vyMax < 0.75, `fixing rise vy ${vyMax}`);
+  worst.fixingVy = [+vyMin.toFixed(2), +vyMax.toFixed(2)];
   worst.fixingSoleL = [+soleLMin.toFixed(3), +soleLMax.toFixed(3)];
   worst.fixingToeR = [+toeRMin.toFixed(3), +toeRMax.toFixed(3)];
   worst.fixingKneeR = [+kneeRMin.toFixed(3), +kneeRMax.toFixed(3)];
