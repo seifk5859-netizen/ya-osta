@@ -269,7 +269,10 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     if (group === "head") registry.headMat = mat;
     if (group === "tail") registry.tailMat = mat;
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = group !== "glass";
+    // Shadow pass is a second draw per caster: only the silhouette
+    // groups cast (paint/dark/interior); glass, lights, lens and thin
+    // metal trim sit inside that silhouette and add nothing to it.
+    mesh.castShadow = group === "paint" || group === "dark" || group === "interior";
     mesh.receiveShadow = true;
     meshes.push(mesh);
   }
@@ -338,25 +341,24 @@ export function buildCar(THREE, opts = {}) {
   // Wheels: steer pivot (rotation.y, front) wraps a spin group
   // (rotation.x) so steering and rolling never fight in one Euler.
   // Wheel/caliper geometry is built once and shared by all four corners.
-  // Traffic (detail low) gets a two-mesh wheel and no calipers, so a
-  // traffic car stays near the old box car's draw-call count.
+  // Traffic (detail low) gets a one-mesh wheel (tyre+hub merged with
+  // vertex colours) and no calipers: 4 wheel draws per car, not 8 —
+  // at 16 traffic cars that is ~64 fewer draws in the main pass.
   const wheels = [], frontPivots = [], calipers = [];
   let wheelMeshes, caliperMeshes = [];
   if (detail === "high") {
     wheelMeshes = groupMeshes(THREE, WHEEL_PARTS, color, detail, {}, "wheel");
     caliperMeshes = groupMeshes(THREE, WHEEL_STATIC_PARTS, color, detail, {}, "wheelStatic");
   } else {
-    const tyre = new THREE.Mesh(
-      cachedGeo(THREE, "lowTyre", () => new THREE.CylinderGeometry(0.33, 0.33, 0.22, 20)),
-      cachedMat(THREE, "lowTyre", () =>
-        new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.95 })));
-    tyre.rotation.z = Math.PI / 2;
-    const hub = new THREE.Mesh(
-      cachedGeo(THREE, "lowHub", () => new THREE.CylinderGeometry(0.19, 0.19, 0.23, 12)),
-      cachedMat(THREE, "lowHub", () =>
-        new THREE.MeshStandardMaterial({ color: 0xa9b2b9, roughness: 0.35, metalness: 0.7 })));
-    hub.rotation.z = Math.PI / 2;
-    wheelMeshes = [tyre, hub];
+    const wheel = new THREE.Mesh(
+      cachedGeo(THREE, "lowWheel", () => mergeParts(THREE, [
+        [5, 1, 0, 0, 0, 0, 0.33, 0.33, 0.22, 20, 0, 0, 0],   // tyre (rubber)
+        [13, 1, 0, 0, 0, 0, 0.19, 0.19, 0.23, 12, 0, 0, 0],  // hub (metal)
+      ], (row) => MAT_STYLE[MATERIALS[row[0]]].color)),
+      cachedMat(THREE, "lowWheel", () =>
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 })));
+    wheel.rotation.z = Math.PI / 2;
+    wheelMeshes = [wheel];
   }
   const cloneMeshes = (meshes) => meshes.map((m) => {
     const c = new THREE.Mesh(m.geometry, m.material);
