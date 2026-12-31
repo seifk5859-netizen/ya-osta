@@ -57,4 +57,19 @@ for (const dir of ['src', 'tests', 'tools']) {
 execFileSync(process.execPath, ['--check', join(root, 'sw.js')], { stdio: 'pipe' });
 modules++;
 
+// Regression r148: r143-r147 hero pre-start block used `best` without
+// declaring it, so boot threw "ReferenceError: best is not defined" at
+// 58% on every reload, mislabelled non-fatal. Pin the declaration before
+// first use, and pin fatal-code-error handling in the loader.
+{
+  const start = html.indexOf('const heroMesh = makeHero(THREE);');
+  const end = html.indexOf('scene.add(heroMesh);', start);
+  assert.ok(start >= 0 && end > start, 'hero pre-start block not found');
+  const block = html.slice(start, end);
+  const decl = block.search(/\blet\s+best\s*=\s*null\s*;/);
+  assert.ok(decl >= 0, 'hero pre-start block must declare `let best = null;`');
+  assert.ok(block.search(/\bbest\b/) === decl + 'let '.length, '`best` used before declaration');
+  assert.ok(html.includes('fatalCodeError'), 'loader must treat code errors as fatal');
+}
+
 console.log(`index-syntax: OK (${checked} inline scripts, ${modules} module files)`);

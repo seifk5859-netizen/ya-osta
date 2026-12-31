@@ -76,6 +76,13 @@
   #phone .ya-choices button{background:#ffffff14;color:#fff}
   #phone .ya-line{border-top:1px solid #fff2;padding:6px 0;overflow-wrap:anywhere}
   #phone .ya-line:first-of-type{border-top:0}
+  .ya-story .ya-prepbar{display:block}
+  .ya-journal{text-align:right;margin-top:8px}
+  .ya-chapter{border-top:1px solid #fff2;padding:7px 0;overflow-wrap:anywhere;line-height:1.7}
+  .ya-chapter:first-child{border-top:0}
+  .ya-chapter.locked{opacity:.72}
+  .ya-chapter.current b{color:#ffd54f}
+  .ya-journalBtn{width:100%;min-height:48px;margin-top:8px}
   @media (min-width:900px){#start .card{max-width:min(780px,100%)}#pause .card{max-width:min(560px,100%)}#phone{width:min(360px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px))}}
   @media (max-width:640px){.ya-modes{grid-template-columns:1fr}.ya-mode p{font-size:13.5px}}
   #top h1 .ya-logo{display:inline-block;width:22px;height:22px;vertical-align:-5px;margin:0 0 0 6px}
@@ -571,13 +578,24 @@
     try { console.warn('[loader] non-fatal', kind, detail || ''); } catch (e) {}
     lastProgressAt = Date.now(); // نشاط فعلي: لا ركود كاذب فوق تحميل حي
   }
+  // r148: خطأ كود (متغير غير معرف/Syntax) أثناء التحميل قاتل فعليًا —
+  // best is not defined علّق r143-r147 عند ٥٨٪ وهو موسوم «غير قاتل»
+  // ورسالة الشبكة مضللة. يعلن فشلًا صريحًا فورًا بسبب الخطأ نفسه.
+  function fatalCodeError(msg) {
+    return /is not defined|SyntaxError|Unexpected token|Unexpected end/.test(String(msg || ''));
+  }
   addEventListener('error', function (e) {
     if (ready || started) return;
     var target = e && e.target;
-    noteNonFatal('error', target && target.tagName ? target.tagName : (e && e.message));
+    var msg = e && e.message;
+    if (fatalCodeError(msg)) { fail('حصل خطأ في كود اللعبة أثناء التحميل (' + msg + ') — دي مش شبكة. دوس إعادة المحاولة، ولو اتكررت ابعت اللوج 🧾.'); return; }
+    noteNonFatal('error', target && target.tagName ? target.tagName : msg);
   }, true);
   addEventListener('unhandledrejection', function (e) {
-    if (!ready && !started) noteNonFatal('rejection', e && e.reason && e.reason.message);
+    if (ready || started) return;
+    var msg = e && e.reason && e.reason.message;
+    if (fatalCodeError(msg)) { fail('حصل خطأ في كود اللعبة أثناء التحميل (' + msg + ') — دي مش شبكة. دوس إعادة المحاولة، ولو اتكررت ابعت اللوج 🧾.'); return; }
+    noteNonFatal('rejection', msg);
   });
   // r90 توحة: مستمعا فقدان/رجوع سياق WebGL كانا داخل مؤقت الركود (تدقيق A) فيتسجلان كل 5ث ولا يوجدان أول 5ث — دلوقتي مرة واحدة فورًا
   // فقدان سياق WebGL: قبل البدء يلغي الجاهزية، وبعده طبقة صريحة بإعادة تحميل
@@ -608,7 +626,7 @@
     if (ready || failed) { clearInterval(stallTimer); if (slowEl) slowEl.hidden = true; return; }
     var idleS = Math.round((Date.now() - lastProgressAt) / 1000), totalS = Math.round((Date.now() - loadT0) / 1000);
     if (idleS >= 45) { clearInterval(stallTimer); fail('التحميل وقف عند ' + pct + '% من ' + idleS + ' ثانية بلا تقدم. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.'); return; }
-    if (slowEl && totalS >= 20) { slowEl.hidden = false; slowEl.textContent = 'التحميل بطيء (' + totalS + ' ثانية، وصلنا ' + pct + '%) — الشبكة غالبًا ضعيفة. سيبه يكمل، ولو وقف التقدم 45 ثانية هتظهر إعادة المحاولة.'; }
+    if (slowEl && totalS >= 20) { slowEl.hidden = false; slowEl.textContent = 'التحميل بطيء (' + totalS + ' ثانية، وصلنا ' + pct + '%) — ممكن شبكة بطيئة أو جهاز مشغول. سيبه يكمل، ولو وقف التقدم 45 ثانية هتظهر إعادة المحاولة.'; }
   }, 5000);
   startBtn.addEventListener('click', function () {
     // حارس دوسة مزدوجة: أول دوسة تقفل الزر فورًا فلا إعادة دخول تمسح مشوارًا مستعادًا
@@ -668,8 +686,8 @@
 <div class="hud" id="phone" role="dialog" aria-label="موبايل الأسطى">
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
-  <div class="app" id="storyApp">📖 <b id="storyPhoneTitle">حكاية الوردية:</b> <span id="storyPhoneText">بنحمّل فصلك…</span><br><span id="storyPhoneGoal"></span></div>
-  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل ثم تدريب ورديتهما بالتاكسي شغالين، وسواقتهما نفسها لسه بتتبني.</span><div id="prepPhoneGoal"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div><div id="modesPhoneLines"></div></div>
+  <div class="app" id="storyApp">📖 <b id="storyPhoneTitle">حكاية الوردية:</b> <span id="storyPhoneText">بنحمّل فصلك…</span><br><span id="storyPhoneGoal"></span><div class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyPhoneBarWrap"><i id="storyPhoneBar" style="width:0%"></i></div><button type="button" class="ya-journalBtn" id="journalPhoneBtn" aria-expanded="false" aria-controls="journalPhone">📚 دفتر الوردية: كل الفصول</button><div class="ya-journal" id="journalPhone" hidden></div></div>
+  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل ثم تدريب ورديتهما بالتاكسي شغالين، وسواقتهما نفسها لسه بتتبني.</span><div id="prepPhoneGoal"></div><div id="prepStatusPhone"></div><div id="prepNextPhone"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div><div id="modesPhoneLines"></div></div>
   <div class="app" id="familyApp">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
     <button type="button" id="payFamily">ابعت طلبات البيت</button></div>
   <div class="app" id="neighborApp">🏢 <b>جيران العمارة:</b> <span id="neighborText">بنبص مين في المدخل…</span>
@@ -687,7 +705,11 @@
   <h1 id="pauseTitle">⏸️ استراحة</h1>
   <p id="pauseSummary">ملخص الوردية…</p>
   <p id="pauseStory" style="font-size:14px;line-height:1.8"></p>
+  <div class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyPauseBarWrap"><i id="storyPauseBar" style="width:0%"></i></div>
+  <p id="pauseModes" style="font-size:14px;line-height:1.8"></p>
   <button type="button" id="resumeBtn">كمّل الوردية ▶</button>
+  <button type="button" class="ya-journalBtn" id="journalPauseBtn" aria-expanded="false" aria-controls="journalPause" style="background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📚 دفتر الوردية: كل الفصول</button>
+  <div class="ya-journal" id="journalPause" hidden style="font-size:14px"></div>
   <button type="button" id="pauseInstallBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
   <p id="pauseInstallHint" hidden style="font-size:13px;opacity:.85"></p>
   <p style="font-size:13px;opacity:.75">Esc أو زر ⏸️ للرجوع — الوقت والعروض واقفين طول الاستراحة</p>
@@ -701,7 +723,8 @@
   <p class="ya-story"><b id="storyTitle">🌅 حكاية الوردية:</b> <span id="storyBody">الفجر طلع على بحر النور، والتاكسي واقف تحت العمارة مستنيك.
      البيت محتاج طلباته، والبنزين مش هيستنى، وأول راكب هيشاور لك من على الكورنيش.
      هدفك النهاردة بسيط وصعب: لمّ أجرة تكفي البيت والعربية ونفسك — قبل ما الليل يقفل الوردية.</span>
-     <span class="ya-goal" id="storyGoal"></span></p>
+     <span class="ya-goal" id="storyGoal"></span>
+     <span class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyBarWrap"><i id="storyBar" style="width:0%"></i></span></p>
   <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية ولا ملفات صوت.</p>
   <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p>
@@ -731,7 +754,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r148 · 2026-12-31'; // lensFix148 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 148 فوق رأس 5a9d8c656bf5: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r149 · 2026-12-31'; // وردية ليل r149 فوق توحة r148: إصلاح best + lensFix148 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 148 فوق رأس 5a9d8c656bf5: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -759,11 +782,12 @@ setTimeout(touhaWatchdog, 60000); // r73 زر بدء ميت بلا تفسير ل
 <script type="module">
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
-import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal } from './src/modes/modes-story.mjs'; // مودات صادقة: معاينة ثم تدريب وردية بالتاكسي + هدف واحد ثابت معلن، سواقة أتوبيس/نقل تحضير + قصة تقدمية
+import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal } from './src/modes/modes-story.mjs'; // مودات صادقة: معاينة ثم تدريب وردية بالتاكسي + هدف واحد ثابت معلن، سواقة أتوبيس/نقل تحضير + قصة تقدمية
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { sequentialShift, driveBlockReason, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane } from './src/vehicles/drive-assist.mjs';
 import { buildCar } from './src/vehicles/car_model.mjs';
-import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466) // موديل عربيات تامر المفصّل (داخلية ودركسيون)
+import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466)
+import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, shouldPlanStop, stopApproachCap } from './src/vehicles/microbus-boarding.mjs'; // وقفة ميكروباص: ركاب يركبون/ينزلون بصريًا للقريب بس
 import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
@@ -1177,6 +1201,218 @@ for (let i = 0; i < (initialQuality === 'low' ? 14 : 26); i++) {
     p.rotation.y = vertical ? (w0.dir > 0 ? 0 : Math.PI) : (w0.dir > 0 ? Math.PI / 2 : -Math.PI / 2); }
 }
 
+/* وقفة ميكروباص حية (وردية ليل): تجميعة ٣ ركاب far-detail
+ * (٢٨٦٦ مثلثًا/رسم واحد لكل واحد) مخفية تمامًا إلا أثناء وقفة
+ * واحدة قريبة من البطل — نازل من كنبة حقيقية لحد الرصيف ويمشي،
+ * وراكب/اتنين من الطابور يطلعوا الدرجة ويقعدوا على كنب فاضية.
+ * الباب لا يفتح إلا داخل التسلسل ده: زحمة/تقاطع/باب مسدود =
+ * باب مقفول، عكس r147 اللي كان بيفتح على جسم مصمت بلا ناس. */
+const microbusPool = [
+  { shirt: 0x8c3b2e, pants: 0x263238, skin: 0xa9714b, height: 1.72 },
+  { shirt: 0x1565c0, pants: 0x37474f, skin: 0xc68863, hijab: 0x880e4f, height: 1.64 },
+  { shirt: 0xf9a825, pants: 0x1a237e, skin: 0x8d5a3b, height: 1.76 },
+].map(look => {
+  const m = makePerson(THREE, { ...look, detail: 'far', phone: false });
+  m.visible = false; m.userData.outside = false;
+  scene.add(m);
+  return m;
+});
+let microbusStop = null, microbusStopSeq = 0;
+const busLocal = (t, lx, lz) => {
+  const c = Math.cos(t.heading), sn = Math.sin(t.heading);
+  return { x: t.mesh.position.x + lx * c + lz * sn,
+           z: t.mesh.position.z - lx * sn + lz * c };
+};
+function microbusDoorClear(t, actorX, actorZ) {
+  const pts = [busLocal(t, MICROBUS_DOOR.queueX, -0.35),
+    busLocal(t, MICROBUS_DOOR.curbX, -0.85),
+    busLocal(t, MICROBUS_DOOR.curbX, 0.9),
+    busLocal(t, MICROBUS_DOOR.curbX, -1.6)];
+  for (const q of pts) {
+    if (Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 2.6) return false;
+    if (Math.hypot(q.x - actorX, q.z - actorZ) < 1.5) return false;
+    for (const c of colliders)
+      if (q.x > c.minX - .35 && q.x < c.maxX + .35 &&
+          q.z > c.minZ - .35 && q.z < c.maxZ + .35) return false;
+    for (const o of traffic)
+      if (o !== t && Math.hypot(q.x - o.mesh.position.x, q.z - o.mesh.position.z) < 4.2)
+        return false;
+    for (const w of walkers)
+      if (Math.hypot(q.x - w.mesh.position.x, q.z - w.mesh.position.z) < 0.9)
+        return false;
+  }
+  return true;
+}
+function poseBoardingPerson(mesh, sample, now) {
+  if (sample.pose === 'sit')
+    poseSit(mesh, now, { seatHeight: MICROBUS_DOOR.seatHeight, lean: 0.06 });
+  else if (sample.pose === 'idle') poseIdle(mesh, now);
+  else {
+    poseWalk(mesh, sample.dist * Math.PI * 2 / walkCycleFor(walkAmpForSpeed(1.35)),
+      walkAmpForSpeed(1.35));
+    if (sample.duck > 0) { // وطّي تحت عتبة الباب العلوية
+      const b = mesh.userData.bones;
+      b.chest.rotation.x += 0.34 * sample.duck;
+      b.head.rotation.x -= 0.18 * sample.duck;
+    }
+  }
+}
+function endMicrobusStop(hidePeople = true) {
+  if (!microbusStop) return;
+  microbusStop.t._boardCd = 45;
+  microbusStop.t.mesh.userData.setSlidingDoor?.(0);
+  microbusStop = null;
+  if (hidePeople) for (const m of microbusPool) {
+    m.visible = false; m.userData.outside = false;
+  }
+}
+/* تُنادى من حلقة المرور لكل ميكروباص: تشغيل وقفة جارية، أو
+ * بدء وقفة جديدة لو كل بوابات boardingEligible عدّت. */
+function updateMicrobusStop(t, dt, actorX, actorZ) {
+  t._boardCd = Math.max(0, (t._boardCd || 0) - dt);
+  const dist = Math.hypot(t.mesh.position.x - actorX, t.mesh.position.z - actorZ);
+  if (microbusStop && microbusStop.t === t) {
+    const st = microbusStop;
+    if (dist > MICROBUS_DOOR.hideM) { endMicrobusStop(); return; } // بعيد: لا رسم ولا تثبيت
+    if (st.phase === 'aftermath') {
+      st.afterT += dt;
+      // الراكب قاعد جوه ويمشي مع الميكروباص، والنازل يكمل على الرصيف
+      const seat = busLocal(t, 0.48, st.seatZ);
+      const rider = microbusPool[1];
+      rider.position.set(seat.x, MICROBUS_DOOR.floorY, seat.z);
+      rider.rotation.set(0, t.heading + Math.PI, 0);
+      poseBoardingPerson(rider, { pose: 'sit' }, performance.now() / 1000);
+      if (microbusPool[2].visible) {
+        const seat2 = busLocal(t, 0.48, 2.22);
+        microbusPool[2].position.set(seat2.x, MICROBUS_DOOR.floorY, seat2.z);
+        microbusPool[2].rotation.set(0, t.heading + Math.PI, 0);
+        poseBoardingPerson(microbusPool[2], { pose: 'sit' }, performance.now() / 1000);
+      }
+      const out = microbusPool[0];
+      out.position.x += st.walkDirX * 1.45 * dt;
+      out.position.z += st.walkDirZ * 1.45 * dt;
+      out.position.y = groundYAt(out.position.x, out.position.z, roadCenters);
+      st.walkDist += 1.45 * dt;
+      poseBoardingPerson(out, { pose: 'walk', dist: st.walkDist, duck: 0 },
+        performance.now() / 1000);
+      if (st.afterT > 22 || st.walkDist > 30) endMicrobusStop();
+      return;
+    }
+    // تثبيت الميكروباص طول الوقفة: لا زحف IDM والباب مفتوح وناس على الدرجة
+    t.vehicle.speed = 0;
+    t.vehicle.edge = st.snap.edge; t.vehicle.s = st.snap.s;
+    t.vehicle.nextEdge = st.snap.nextEdge; t.vehicle.turn = null;
+    t.mesh.position.set(st.snap.x, 0, st.snap.z);
+    t.heading = st.snap.heading; t.mesh.rotation.y = st.snap.heading;
+    st.time += dt;
+    const sample = sampleBoarding(st.plan, st.time);
+    if (!st.soundedOpen && sample.door01 > 0.02) {
+      st.soundedOpen = true; slice?.sfx?.('slidingDoor');
+    }
+    if (!st.soundedClose && st.time >= st.plan.doorCloseAt) {
+      st.soundedClose = true; slice?.sfx?.('slidingDoor');
+    }
+    t.mesh.userData.setSlidingDoor(sample.door01);
+    t._doorOpen = sample.door01;
+    sample.people.forEach((person, i) => {
+      const mesh = microbusPool[i];
+      const w = busLocal(t, person.x, person.z);
+      const groundBlend = clamp((person.x - 2.6) / 0.95, 0, 1);
+      mesh.visible = true;
+      mesh.userData.outside = person.x > 1.6;
+      mesh.position.set(w.x,
+        person.y + groundYAt(w.x, w.z, roadCenters) * groundBlend, w.z);
+      mesh.rotation.set(0, t.heading + person.heading, 0);
+      poseBoardingPerson(mesh, person, performance.now() / 1000);
+    });
+    for (let i = sample.people.length; i < microbusPool.length; i++)
+      microbusPool[i].visible = false;
+    if (sample.done) {
+      // الباب قفل: الميكروباص يتحرر، والناس تكمل aftermath بلا pop
+      const out = microbusPool[0];
+      const fwdX = -Math.sin(t.heading), fwdZ = -Math.cos(t.heading);
+      st.phase = 'aftermath'; st.afterT = 0;
+      st.walkDist = 14;
+      st.walkDirX = fwdX * -st.plan.dir; st.walkDirZ = fwdZ * -st.plan.dir;
+      st.seatZ = 1.45;
+      out.userData.outside = true;
+      t._boardCd = 45;
+    }
+    return;
+  }
+  if (microbusStop) return; // وقفة واحدة عالميًا: سقف رسم/مثلثات صلب
+  // وقفة مخططة: ميكروباص ماشي قرب البطل يهدي لوقفة ركاب حقيقية
+  // بدل انتظار زحمة صدفة — IDM لسه مسؤول عن فجوات اللي قدامه،
+  // والسقف هنا يقلل السرعة بس ولا يزودها أبدًا.
+  if (t._stopSoon) {
+    const soon = t._stopSoon;
+    soon.t += dt;
+    const remaining = soon.sStop - t.vehicle.s;
+    if (dist > 38 || soon.t > 14 || t.vehicle.turn ||
+        t.vehicle.edge !== soon.edge) {
+      t._stopSoon = null; t._boardCd = Math.max(t._boardCd || 0, 15);
+    } else if (remaining <= 0.25) {
+      t.vehicle.speed = 0; t._stopSoon = null; // وصل: بوابات الوقفة تقرر
+    } else {
+      t.vehicle.speed = Math.min(t.vehicle.speed, stopApproachCap(remaining));
+      return;
+    }
+  }
+  const dwell = t.vehicle.speed < 0.3 && !t.vehicle.turn;
+  t._doorWait = dwell ? (t._doorWait || 0) + dt : 0;
+  if (!dwell) {
+    if (dist <= MICROBUS_DOOR.nearM && (t._boardCd || 0) <= 0) {
+      t._clearT = (t._clearT || 0) - dt;
+      if (t._clearT <= 0) {
+        t._clearT = 0.4;
+        t._doorClear = microbusDoorClear(t, actorX, actorZ);
+      }
+      const dx = actorX - t.mesh.position.x, dz = actorZ - t.mesh.position.z;
+      const actorLocalZ = dx * Math.sin(t.heading) + dz * Math.cos(t.heading);
+      if (shouldPlanStop({ type: t.type, speed: t.vehicle.speed, dist,
+          edgeS: t.vehicle.s, edgeLength: t.vehicle.edge?.length,
+          turning: !!t.vehicle.turn, cooldown: t._boardCd || 0,
+          active: false, doorClear: !!t._doorClear, actorLocalZ })) {
+        const len = t.vehicle.edge?.length || 60;
+        t._stopSoon = { edge: t.vehicle.edge, t: 0,
+          sStop: Math.min(len - 13, t.vehicle.s +
+            Math.max(8, t.vehicle.speed * 1.7)) };
+      }
+    }
+    return;
+  }
+  if (t._doorWait <= 0.6 || dist > MICROBUS_DOOR.nearM) return;
+  t._clearT = (t._clearT || 0) - dt;
+  if (t._clearT <= 0) {
+    t._clearT = 0.3;
+    t._doorClear = microbusDoorClear(t, actorX, actorZ);
+  }
+  const gate = boardingEligible({
+    type: t.type, speed: t.vehicle.speed, dwell: t._doorWait, dist,
+    edgeS: t.vehicle.s, edgeLength: t.vehicle.edge?.length,
+    turning: !!t.vehicle.turn, cooldown: t._boardCd || 0,
+    active: false, doorClear: !!t._doorClear,
+  });
+  if (!gate.ok) {
+    if (t._doorWait > 2.5) t._boardCd = Math.max(t._boardCd || 0, 20);
+    return;
+  }
+  // الطابور ييجي من جهة عكس البطل على محور الميكروباص: الجسم يحجب الظهور
+  const dx = actorX - t.mesh.position.x, dz = actorZ - t.mesh.position.z;
+  const actorLocalZ = dx * Math.sin(t.heading) + dz * Math.cos(t.heading);
+  const plan = createBoardingPlan({
+    boarders: microbusStopSeq % 3 === 2 ? 2 : 1,
+    spawnDir: actorLocalZ > -0.35 ? -1 : 1,
+  });
+  microbusStopSeq++;
+  microbusStop = { t, plan, time: 0, phase: 'stop',
+    soundedOpen: false, soundedClose: false,
+    snap: { edge: t.vehicle.edge, s: t.vehicle.s,
+      nextEdge: t.vehicle.nextEdge, heading: t.heading,
+      x: t.mesh.position.x, z: t.mesh.position.z } };
+  t.vehicle.speed = 0;
+}
+
 /* طاقم العمارة (شهد): العائلة والبواب والجيران الستة بمظاهرهم
    الثابتة في أقرب عمارة لبداية اللاعب، يظهر كلٌّ حسب جدوله:
    بواب وحاج قعدة شاي عند المدخل، أم كريم في بلكونة دورها،
@@ -1193,6 +1429,7 @@ const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد ب�
 { // موضع قبل البدء نسبي لاتجاه تاكسي مستعاد ومفحوص: لا داخل مبنى/حارة مرور
   const fwdX = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
   const leftX = -Math.cos(player.heading), leftZ = Math.sin(player.heading);
+  let best = null; // r148: كان مفقودًا فوقف التحميل عند ٥٨٪ بـbest is not defined (r143-r147)
   exitSpot.cands = [];
   for (const side of [1, -1]) for (const d of [1.55, 1.85]) { // r70 نطاق نزول داخل نطاق ركوب 1.9: لا تنزل ثم «ارجع جنب الباب»
     const x = player.pos.x + leftX * side * d + fwdX * .25;
@@ -2212,7 +2449,8 @@ let storySig = '';
 function showPrepObjectiveIfIdle() {
   if (!game.started || game.passenger || heroMode !== 'drive') return false;
   const t = prepTarget(game.prep);
-  if (!t) { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب أو دليفري على الموبايل…'; return false; }
+  if (!t) { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب أو دليفري على الموبايل…';
+    $('jobText').textContent = prepGoalText(game.prep); return false; } // معاينة واقفة مؤقتًا: نص الشغلانة يقول كده لا هدف قديم
   setBeacon(t, t.kind === 'bus' ? 0xffb300 : 0x4dd0e1);
   $('objective').textContent = t.objective + ' — أو اقبل عرض راكب من الموبايل';
   $('jobText').textContent = prepGoalText(game.prep);
@@ -2226,7 +2464,9 @@ function choosePrep(kind, id) {
   storySig = ''; refreshStoryModes();
   showPrepObjectiveIfIdle();
   const t = prepTarget(game.prep);
-  toastSaved(saved, `اخترت معاينة ${t ? t.label : ''} ${kind === 'bus' ? '🚌' : '🚚'}${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`);
+  toastSaved(saved, !t && game.prep.active === 'none'
+    ? '⏸️ وقّفت المعاينة مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف'
+    : `اخترت معاينة ${t ? t.label : ''} ${kind === 'bus' ? '🚌' : '🚚'}${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`);
 }
 function trainPrep(kind, id) { // تدريب وردية بالتاكسي بعد معاينة الخط/الحمولة: دوسة تبدأ ودوسة تلغي
   const active = game.prep.train?.kind === kind && game.prep.train?.id === id;
@@ -2306,20 +2546,54 @@ function buildPrepChoices(boxId, kind) {
     }
     if (kind === 'bus') {
       const line = BUS_LINES.find(l => l.id === id);
-      pressed = game.prep.busLineId === id;
-      label = `🚌 عاين ${line.name} — ${line.stops.length} محطات • ${busRouteMeters(line)}م على الشوارع • بدل أول إتمام 120ج`
+      const chosen = game.prep.busLineId === id;
+      pressed = chosen && game.prep.active === 'bus';
+      label = chosen && game.prep.active === 'none'
+        ? `⏸️ ${line.name} واقف مؤقتًا عند محطة ${game.prep.busStopIdx + 1}/${line.stops.length} — دوس للاستئناف`
+        : `🚌 عاين ${line.name} — ${line.stops.length} محطات • ${busRouteMeters(line)}م على الشوارع • بدل أول إتمام 120ج`
         + (game.prep.busDone[id] ? ' • اتعاين ✅' : '')
-        + (pressed ? ` • جارٍ: محطة ${game.prep.busStopIdx + 1}/${line.stops.length}` : '');
+        + (pressed ? ` • جارٍ: محطة ${game.prep.busStopIdx + 1}/${line.stops.length} — دوس للإيقاف المؤقت` : '');
     } else {
       const load = TRUCK_LOADS.find(l => l.id === id);
-      pressed = game.prep.truckLoadId === id;
-      label = `🚚 عاين ${load.name} — ${load.from} ← ${load.to} • ${truckRouteMeters(load)}م • بدل أول إتمام ${truckSurveyReward(load)}ج`
+      const chosen = game.prep.truckLoadId === id;
+      pressed = chosen && game.prep.active === 'truck';
+      label = chosen && game.prep.active === 'none'
+        ? `⏸️ حمولة ${load.name} واقفة مؤقتًا عند ${game.prep.truckStage === 'dropoff' ? 'التسليم' : 'التحميل'} — دوس للاستئناف`
+        : `🚚 عاين ${load.name} — ${load.from} ← ${load.to} • ${truckRouteMeters(load)}م • بدل أول إتمام ${truckSurveyReward(load)}ج`
         + (game.prep.truckDone[id] ? ' • اتعاين ✅' : '')
-        + (pressed ? ` • جارٍ: ${game.prep.truckStage === 'dropoff' ? 'رايح التسليم' : 'رايح التحميل'}` : '');
+        + (pressed ? ` • جارٍ: ${game.prep.truckStage === 'dropoff' ? 'رايح التسليم' : 'رايح التحميل'} — دوس للإيقاف المؤقت` : '');
     }
     if (b.textContent !== label) b.textContent = label;
     b.setAttribute('aria-pressed', String(pressed));
   }
+}
+/* دفتر الوردية في الموبايل والاستراحة: يتبني عند تغير الفصول/المتبقي
+   بس (لا كل تحديث تدريب) حتى لا يقفز تمرير القائمة وهي مفتوحة. */
+let journalSig = '';
+function buildJournal(boxId, stats) {
+  const box = $(boxId); if (!box) return;
+  box.replaceChildren();
+  for (const c of storyJournal(stats, game.storyChapter)) {
+    const d = document.createElement('div');
+    d.className = 'ya-chapter' + (c.state === 'locked' ? ' locked' : c.state === 'current' ? ' current' : '');
+    const head = document.createElement('b');
+    head.textContent = `${c.state === 'done' ? '✅' : c.state === 'current' ? '📖' : '🔒'} الفصل ${c.index + 1}: ${c.title}${c.state === 'current' ? ' (انت هنا)' : ''}`;
+    d.appendChild(head);
+    const body = document.createElement('div');
+    body.textContent = c.state === 'locked'
+      ? `لسه مقفول — فاضل: ${c.remaining.map(g => `${g.target - g.current} ${g.label} (${g.current}/${g.target})`).join('، و')}`
+      : c.body;
+    d.appendChild(body);
+    box.appendChild(d);
+  }
+}
+for (const [btnId, boxId] of [['journalPhoneBtn', 'journalPhone'], ['journalPauseBtn', 'journalPause']]) {
+  const btn = $(btnId), box = $(boxId);
+  if (btn && box) btn.onclick = () => {
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+    btn.textContent = box.hidden ? '📚 دفتر الوردية: كل الفصول' : '📚 اقفل دفتر الوردية';
+  };
 }
 function refreshStoryModes() {
   const day = Math.floor(snum(game.totalHours, 8, 0, 1e9) / 24) + 1;
@@ -2380,6 +2654,17 @@ function refreshStoryModes() {
   }
   const pauseStory = $('pauseStory');
   if (pauseStory) pauseStory.textContent = `📖 ${st.headline} — ${st.dayLine} 🎯 ${st.goal} ${prepGoalText(game.prep)}`;
+  for (const [barId, wrapId] of [['storyBar', 'storyBarWrap'], ['storyPhoneBar', 'storyPhoneBarWrap'], ['storyPauseBar', 'storyPauseBarWrap']]) {
+    const bar = $(barId), wrap = $(wrapId);
+    if (bar) bar.style.width = st.progressPct + '%';
+    if (wrap) wrap.setAttribute('aria-valuenow', String(st.progressPct));
+  }
+  set('prepStatusPhone', prepStatusText(game.prep));
+  set('prepNextPhone', `🚌 تحضير الأتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير النقل ${truck.pct}%: ${truck.nextText}`);
+  set('pauseModes', `🎮 تاكسي ودليفري قابلين للعب • 🚌 تحضير أتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير نقل ${truck.pct}%: ${truck.nextText} • ${prepStatusText(game.prep)} — سواقة الأتوبيس والنقل نفسها لسه بتتبني.`);
+  const jSig = [st.index, game.trips, day, doneCounts.total, doneCounts.trainTotal,
+    doneCounts.busLinesDone, doneCounts.truckLoadsDone, doneCounts.busTrainDone, doneCounts.truckTrainDone].join('|');
+  if (jSig !== journalSig) { journalSig = jSig; buildJournal('journalPhone', stats); buildJournal('journalPause', stats); }
 }
 
 function refreshHUD() {
@@ -2517,7 +2802,7 @@ function shiftGear(dir) { if (gearboxMode !== 'manual' || heroMode !== 'drive') 
      الدبرياش الحقيقي لسه شغال وبلا نبضة. */
   const clutch = keys.ShiftLeft || keys.ShiftRight || touch.clutch;
   const res = sequentialShift(manualGear, dir, player.speed, !!clutch);
-  if (res.rejected === 'reverse-moving') { toast('اقف خالص قبل الريفرس ⛔'); return; }
+  if (res.rejected === 'reverse-moving') { slice?.sfx?.('gearGrind'); toast('اقف خالص قبل الريفرس ⛔'); return; }
   if (res.rejected) return;
   manualGear = res.gear; clutchPulseS = Math.max(clutchPulseS, res.clutchPulseS);
   stallTimerS = 0; slice?.sfx?.('gear'); refreshHUD();
@@ -2561,7 +2846,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
                  lookReturning = r.phase === 'end'; },
   onAction: a => { if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
-                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else { const batt = slice?.charge?.(90); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% — دوس P يفتح` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
+                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else { const batt = slice?.charge?.(90); if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% — دوس P يفتح` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
   onSettings: applyQuality,
@@ -2931,7 +3216,7 @@ function interact() {
         const cost = Math.ceil(player.damage * 2);
         if (cost <= 2) return toast('العربية سليمة 🔧');
         if (game.money < cost) return toast(`التصليح بـ ${cost} ج، مش مكفي`);
-        slice?.ledger?.('تصليح', -cost); slice?.sfx?.('buy'); game.money -= cost; player.damage = 0; const savedR = persist(); refreshHUD();
+        slice?.ledger?.('تصليح', -cost); slice?.sfx?.('repair'); game.money -= cost; player.damage = 0; const savedR = persist(); refreshHUD();
         return toastSaved(savedR, `الميكانيكي صلّح العربية بـ ${cost} ج 🔧`);
       }
       const offer = (shownShopOffer?.spot === s && performance.now() - shownShopOffer.at < 5000) ? shownShopOffer.offer : shopOffer(s); // r69 المخصوم = الليبل المعروض
@@ -2946,7 +3231,7 @@ function interact() {
       const effPrice = offer.price; // r69 سعر كامل: صنف أغلى من الباقي لا يباع بسعر الباقي
       if (game.money < effPrice)
         return toast(`${offer.item} من ${s.name} بـ ${effPrice} ج، مش مكفي`);
-      slice?.ledger?.(offer.item, -effPrice); slice?.sfx?.('buy'); game.money -= effPrice;
+      slice?.ledger?.(offer.item, -effPrice); if (isFood) slice?.sfx?.('eat'); else slice?.sfx?.('buy'); game.money -= effPrice;
       let gain = 0;
       if (isFood) { const before = game.energy;
         game.energy = clamp(game.energy + clamp((offer.basePrice ?? offer.price) * 1.5, 25, 100), 0, 100); // r69 طاقة من قيمة الصنف لا مضاعف الحي
@@ -3108,7 +3393,7 @@ function step(dt) {
          العربية في نفس الفريم (كان فخ المؤشر الواحد التاني) */
         if (manualGear >= 1 && Math.abs(vehicle.speed) < 0.4 && !clutchIn && !gas && game.started && !engineStalled) {
           stallTimerS += dt;
-          if (stallTimerS > 1.2) { engineStalled = true; toast('العربية بطّلت! دوس بنزين وهتدور ✋'); }
+          if (stallTimerS > 1.2) { engineStalled = true; slice?.sfx?.('stall'); toast('العربية بطّلت! دوس بنزين وهتدور ✋'); }
         } else stallTimerS = 0; }
       vehicle.gear = manualGear;
       const cap = manualGear >= 1 ? GEAR_CAPS[manualGear - 1] : 4.2;
@@ -3135,6 +3420,8 @@ function step(dt) {
       const testPed = (x, z) => { const dx = x - player.pos.x, dz = z - player.pos.z;
         return Math.abs(dx * fx + dz * fz) < 2.7 && Math.abs(dx * fz - dz * fx) < 1.3; };
       for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; break; }
+      if (!pedHit) for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
+        if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; break; }
       { const ap = activePassengerPos();
         if (!pedHit && ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z)) pedHit = true; }
       if (pedHit && Math.abs(player.speed) > .02) {
@@ -3210,6 +3497,8 @@ function step(dt) {
           (w.hold ? 0 : w.dir * w.speed) * (w.vertical ? fz : fx)); } // r85 سرعة ماشي على اتجاه العربية // r73 ماشي رصيف بممر 4.6 كان فرملة شبحية للأبد؛ داخل الطريق بس الممر الواسع
       { const ap = activePassengerPos();
         if (ap) brakeFor(t, fx, fz, ap.x, ap.z, .35, 2.6); }
+      for (const m of microbusPool) // ناس الوقفة في الطريق/على الرصيف: فرملة ممر
+        if (m.visible && m.userData.outside) brakeFor(t, fx, fz, m.position.x, m.position.z, .35, 2.6);
       for (const o of traffic) { if (o === t) continue; // r69 مرور×مرور في التقاطع: ممر أمامي لأقرب عربية عابرة، الأقرب للعقدة يكمل فلا deadlock
         const odx = o.mesh.position.x - t.mesh.position.x, odz = o.mesh.position.z - t.mesh.position.z;
         if (odx * odx + odz * odz > 900) continue;
@@ -3264,22 +3553,9 @@ function step(dt) {
     const tAccel = t.vehicle.accel ?? (t.vehicle.speed - (t.prevSpeed ?? t.vehicle.speed)) / Math.max(dt, 1e-3);
     t.prevSpeed = t.vehicle.speed;
     if (t.mesh.userData.tailMat) t.mesh.userData.tailMat.emissiveIntensity = tAccel < -.6 ? 2.4 : .35;
-    { // باب ميكروباص منزلق: يقف وقفة ركاب حقيقية فيفتح على السكة بصوته، ويقفل قبل ما يتحرك
-      if (t.type === 'microbus' && t.mesh.userData.setSlidingDoor) {
-        const dwell = t.vehicle.speed < 0.3;
-        t._doorWait = dwell ? (t._doorWait || 0) + dt : 0;
-        const want = t._doorWait > 1.2 ? 1 : 0;
-        const cur = t._doorOpen || 0;
-        if (cur !== want) {
-          const nxt = clamp(cur + (want ? dt / 0.9 : -dt / 0.7), 0, 1);
-          if ((cur === 0 && nxt > 0) || (cur === 1 && nxt < 1)) {
-            const pd = Math.hypot(t.mesh.position.x - actorX0, t.mesh.position.z - actorZ0);
-            if (pd < 30) slice?.sfx?.('slidingDoor'); // صوت الباب للقريب بس
-          }
-          t._doorOpen = nxt;
-          t.mesh.userData.setSlidingDoor(nxt);
-        }
-      } }
+    // وقفة ركاب ميكروباص: باب منزلق + ناس تركب/تنزل للقريب بس
+    // (microbus-boarding.mjs) — زحمة/تقاطع بلا باب مفتوح على الفاضي
+    if (t.type === 'microbus') updateMicrobusStop(t, dt, actorX0, actorZ0);
     // خبطة مرور: تهدئة 0.8ث لكل عربية فلا ضرر كل إطار، وتشمل مرورًا صدم
     // تاكسي واقفًا أو بطلًا على رجليه، والضرر على قدر سرعة الاقتراب
     { // تلامس مرور↔ماشي/بطل/راكب منتظر: وقوف فوري لا دهس ومرور خلال الجسم
@@ -3416,7 +3692,7 @@ function step(dt) {
       w.mesh.position.set(wx, groundYAt(wx, wz, roadCenters), wz); }
     w.mesh.rotation.y = w.vertical ? (w.dir > 0 ? 0 : Math.PI) : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
     if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) {
-      if (hold) poseIdle(w.mesh, performance.now() / 1000 + w.phase); // واقف عند العبور لا متجمد منتصف خطوة
+      if (hold) poseIdle(w.mesh, performance.now() / 1000 + w.phase, { lookYaw: Math.tanh(2.2 * Math.sin(performance.now() / 900 + w.phase)) * 0.62 }); // واقف عند العبور يبص يمين وشمال للعربيات
       else poseWalk(w.mesh, w.phase, walkAmpForSpeed(w.speed));
     } // بعيد >90م: لا pose كل فريم
   }

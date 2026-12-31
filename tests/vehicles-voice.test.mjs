@@ -147,11 +147,11 @@ console.log("near tris bus", interiorTris, "moto", motoTris,
   "sedan", sedanTris, "taxi", taxiTris, "truck", truckTris);
 // Near-only budgets (one merged draw each, hidden past 16-32 m):
 // bus carries driver + 4 passengers + dressing, moto gauges/detail.
-check("microbus near under 1700 tris, one draw", interiorTris > 900 && interiorTris < 1700);
+check("microbus near under 2400 tris, one draw", interiorTris > 900 && interiorTris < 2400); // r148 كابينة مجوفة وفتحة باب حقيقية
 check("motorcycle near under 900 tris, one draw", motoTris > 500 && motoTris < 900);
 check("sedan near under 950 tris", sedanTris > 400 && sedanTris < 950);
 check("taxi near = sedan + meter/phone/beads", taxiTris > sedanTris && taxiTris < 1050);
-check("truck near under 550 tris", truckTris > 250 && truckTris < 550);
+check("truck near under 850 tris", truckTris > 250 && truckTris < 850); // r148 تبّاع راكب + مناديل
 check("microbus people rows present (driver+passengers)",
   _PARTS_FOR_TEST.microbusPeopleParts().length >= 60);
 check("sedan seed varies the cabin (not clones)",

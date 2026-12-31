@@ -7,9 +7,9 @@ import { MODES, BUS_LINES, TRUCK_LOADS, TRUCK_CAPACITY, ROAD_CENTERS,
   onRoadNetwork, busRouteMeters, truckRouteMeters, truckSurveyReward,
   validateModesData, prepProgress, sanitizePrep, chooseBusLine,
   chooseTruckLoad, prepTarget, prepGoalText, prepDoneCounts,
-  checkPrepArrival, STORY_CHAPTERS, storyState, startTraining,
+  checkPrepArrival, STORY_CHAPTERS, storyState, storyJournal, startTraining,
   cancelTraining, stepTraining, trainingUnlocked, busStopExchange,
-  truckDwellSec, chooseGoal }
+  truckDwellSec, chooseGoal, prepStatusText }
   from "../src/modes/modes-story.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -300,6 +300,68 @@ check("prep bars are labelled progressbars",
   dr = checkPrepArrival(dr.state, stop, 0, { dt: 0.6 });
   dr = checkPrepArrival(dr.state, stop, 0, { dt: 0.6 });
   check("fixed stop 1.2s registers the survey stop", dr.advanced);
+}
+
+// --- survey pause/resume: idle goal returns to waiting, progress kept ---
+{
+  let ps = chooseBusLine(sanitizePrep(null), "corniche");
+  ps = checkPrepArrival(ps, BUS_LINES[0].stops[0], 0).state;
+  const paused = chooseBusLine(ps, "corniche");
+  check("re-pressing running line pauses survey, no target, progress kept",
+    paused.active === "none" && prepTarget(paused) === null &&
+    paused.busStopIdx === 1 && /واقفة مؤقتًا/.test(prepGoalText(paused)) &&
+    /بوابة الشاطئ/.test(prepGoalText(paused)));
+  check("paused survey goal falls back to waiting, not prep hijack",
+    chooseGoal({ started: true, fuel: 80, energy: 100, damage: 0,
+      prepTarget: prepTarget(paused) }).key === "waiting");
+  check("paused state round-trips sanitize; none without choice dropped",
+    sanitizePrep(JSON.parse(JSON.stringify(paused))).active === "none" &&
+    sanitizePrep({ active: "none" }).active === null);
+  check("arrival does not register while paused",
+    !checkPrepArrival(paused, BUS_LINES[0].stops[1], 0).advanced);
+  const resumed = chooseBusLine(paused, "corniche");
+  check("re-press resumes at the same stop",
+    resumed.active === "bus" && prepTarget(resumed).index === 1);
+  let ts = chooseTruckLoad(sanitizePrep(null), "drinks");
+  ts = checkPrepArrival(ts, TRUCK_LOADS.find(l => l.id === "drinks").fromPoint, 0).state;
+  const tPaused = chooseTruckLoad(ts, "drinks");
+  check("truck survey pauses at dropoff stage and resumes there",
+    tPaused.active === "none" && /التسليم/.test(prepGoalText(tPaused)) &&
+    chooseTruckLoad(tPaused, "drinks").truckStage === "dropoff");
+  check("choosing another item while paused activates it",
+    chooseTruckLoad(paused, "drinks").active === "truck");
+}
+
+// --- story journal + live prep status ---
+{
+  const j = storyJournal({ trips: 40, day: 9, prepDone: 1 });
+  check("journal marks done/current/locked for every chapter",
+    j.length === STORY_CHAPTERS.length &&
+    j.filter(c => c.state === "done").length === 5 &&
+    j[5].state === "current" && j[6].state === "locked");
+  check("locked journal hides body and names exact remaining gates",
+    j[6].body === "" && j[6].remaining.some(g => g.label === "مشوار" && g.current === 40 && g.target === 60) &&
+    j[5].body.length > 20 && j[0].body.length > 20);
+  check("journal current matches storyState incl. saved chapter floor",
+    storyJournal({ trips: 0, day: 1 }, 3).find(c => c.state === "current").index === 3);
+  const earned = sanitizePrep({ prepEarned: 225, trainEarned: 90 });
+  check("prep status shows earned allowances (were saved but invisible)",
+    /بدلات معاينة 225ج/.test(prepStatusText(earned)) &&
+    /بدلات تدريب 90ج/.test(prepStatusText(earned)));
+  let live = startTraining(sanitizePrep({ busDone: { corniche: 1 } }), "bus", "corniche");
+  live = stepTraining(live, BUS_LINES[0].stops[0], 0, 0.5).state;
+  check("live bus training status: stop/aboard/fares/budget",
+    /محطة 1\/5/.test(prepStatusText(live)) && /تذاكر 0ج/.test(prepStatusText(live)) &&
+    /ميزانية جدول/.test(prepStatusText(live)));
+  check("journal + status + pause/resume wired mobile and desktop",
+    index.includes('id="journalPhone"') && index.includes('id="journalPause"') &&
+    index.includes('id="journalPhoneBtn"') && index.includes('id="journalPauseBtn"') &&
+    index.includes("buildJournal('journalPhone', stats)") &&
+    index.includes('id="storyBarWrap"') && index.includes('id="storyPhoneBarWrap"') &&
+    index.includes('id="storyPauseBarWrap"') && index.includes('id="pauseModes"') &&
+    index.includes('id="prepStatusPhone"') && index.includes('id="prepNextPhone"') &&
+    index.includes("دوس للإيقاف المؤقت") && index.includes("دوس للاستئناف") &&
+    index.includes("prepStatusText(game.prep)") && index.includes("bus.nextText"));
 }
 
 console.log(`\n${pass} pass, ${fail} fail`);

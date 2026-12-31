@@ -4,7 +4,7 @@
 // والكسب في محاكاة AudioContext — لا ادعاء سماع بشري هنا.
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
-import { BONES, makeBoneRig, poseWalk, poseSit, buildJointX,
+import { BONES, makeBoneRig, poseWalk, poseSit, poseIdle, gazeAt, buildJointX,
   WALK_STRIDE, walkCycleFor, walkAmpForSpeed,
   buildPersonGeometry } from "../src/characters/person.mjs";
 import { poseHeroDrive, driveAngles, HERO } from "../src/ui/touha/hero.mjs";
@@ -91,7 +91,8 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دورة تكبر مع السعة", walkCycleFor(1.4) > walkCycleFor(1)
     && walkCycleFor(0.8) < walkCycleFor(1));
   check("سعة من السرعة", walkAmpForSpeed(1.4) === 1
-    && walkAmpForSpeed(2.8) === 1.4 && walkAmpForSpeed(0.5) === 0.7);
+    && walkAmpForSpeed(2.8) === 1.4 && walkAmpForSpeed(0) === 0
+    && Math.abs(walkAmpForSpeed(0.5) - Math.sqrt(0.5 / 1.4)) < 1e-9);
   const dzs = [];
   let zmin = 9, zmax = -9, minSole = 9;
   for (let i = 0; i < 400; i++) {
@@ -156,6 +157,44 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     { seatHeight: 0.45, motion: { pitch: NaN, roll: Infinity }, duck: NaN });
   check("قيم حركة فاسدة لا تسمّم الوضعية",
     Number.isFinite(nan.userData.bones.chest.rotation.x));
+}
+
+/* ---- وجه/حياة: نظرة سكادية ونقل وزن ونقر إصبع، صفر مثلثات ---- */
+{
+  let hold = 0, n = 0, maxYaw = 0, maxBlink = 0;
+  for (let t = 0; t < 30; t += 0.02) {
+    const g = gazeAt(t, 3), g2 = gazeAt(t + 0.02, 3);
+    if (Math.abs(g2.yaw - g.yaw) / 0.02 < 0.05) hold++;
+    n++; maxYaw = Math.max(maxYaw, Math.abs(g.yaw));
+    maxBlink = Math.max(maxBlink, g.blink);
+    assert.ok(Math.abs(g.pitch) < 0.16 && g.blink >= 0 && g.blink <= 1);
+  }
+  check(`نظرة تثبت ${(hold / n * 100).toFixed(0)}% من الوقت وتقفز بين أهداف`,
+    hold / n > 0.8 && maxYaw > 0.25 && maxYaw <= 0.42);
+  check("رمشة غمضة رأس دورية موجودة ومحدودة", maxBlink > 0.9);
+  let differ = 0;
+  for (let t = 0; t < 20; t += 0.1)
+    if (Math.abs(gazeAt(t, 1).yaw - gazeAt(t, 2).yaw) > 0.1) differ++;
+  check(`بذرتان لا تتزامنان (${differ}/200 عينة مختلفة)`, differ > 60);
+  check("نظرة بقيم فاسدة آمنة", Number.isFinite(gazeAt(NaN, Infinity).yaw));
+  const a = rig(), b = rig();
+  poseIdle(a, 5, { seed: 1 }); poseIdle(b, 5, { seed: 4 });
+  check("وقفة بذرتين: تنفس/وزن/رأس غير متزامنة",
+    Math.abs(a.userData.bones.hips.position.x
+      - b.userData.bones.hips.position.x) > 0.002
+    || Math.abs(a.userData.bones.head.rotation.y
+      - b.userData.bones.head.rotation.y) > 0.05);
+  const look = rig(); poseIdle(look, 0, { lookYaw: 9 });
+  check("بصّة عبور مفروضة تُقص ±0.85",
+    Math.abs(look.userData.bones.head.rotation.y - 0.85) < 1e-9);
+  let tapMin = 9, tapMax = -9;
+  for (let t = 0; t < 20; t += 0.02) {
+    const q = rig(); poseSit(q, t, { seatHeight: 0.45, seed: 2 });
+    const z = q.userData.bones.index1R.rotation.z;
+    tapMin = Math.min(tapMin, z); tapMax = Math.max(tapMax, z);
+  }
+  check(`نقر سبابة على الفخذ يتحرك (${(tapMax - tapMin).toFixed(2)} راد)`,
+    tapMax - tapMin > 0.12);
 }
 
 /* ---- أصوات: قياس عقد/كسب بمحاكاة، لا سماع ---- */
@@ -243,6 +282,33 @@ check("معاينة راكب تشتغل عند الطلب بس",
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   for (const name of ["key", "carryLift", "carrySet"])
     check(`صوت ${name} موصل بحدث لعب في index`, html.includes(`sfx?.('${name}')`));
+}
+
+/* أصوات جديدة موصلة بأحداث فعلية + حارس يتامى شامل */
+for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug"]) {
+  eng.stopTransients(); // محاكاة: طبقات الصوت السابق انتهت وحررت السقف
+  const before = made.buffers + made.oscs;
+  check(`صوت ${name} يبني عقدًا ويُخنق عند التكديس`,
+    eng.sfx(name) === true && made.buffers + made.oscs > before
+    && eng.sfx(name) === false);
+}
+check("أصوات يتيمة محذوفة لا ترجع", eng.sfx("wiper") === false
+  && eng.indicator === undefined && eng.enginePulse === undefined);
+{
+  const host = ["../index.html", "../src/ui/touha/wire.mjs",
+    "../src/ui/touha/mount.mjs", "../src/ui/touha/hero-controller.mjs",
+    "../src/ui/touha/hud.mjs"].map(f =>
+    readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+  const names = ["crash", "success", "lowFuel", "buy", "expire", "click",
+    "lowBattery", "reject", "brake", "starter", "stall", "gear",
+    "gearGrind", "belt", "key", "passengerIn", "fare", "fuelStart",
+    "fuelDone", "slidingDoor", "reverseBeep", "handbrake", "passBy",
+    "carryLift", "carrySet", "carrySlosh", "strapCreak", "repair",
+    "eat", "chargePlug"];
+  const orphans = names.filter(nm => !host.includes(`'${nm}'`));
+  check(`لا صوت يتيم: ${names.length} اسمًا كلها بأحداث مضيف`, orphans.length === 0);
+  for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug"])
+    check(`صوت ${name} موصل في index`, host.includes(`sfx?.('${name}')`));
 }
 
 eng.stopAmbience(); eng.stopEngine(); eng.stopTransients(); eng.close();

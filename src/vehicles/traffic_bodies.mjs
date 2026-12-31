@@ -98,68 +98,90 @@ const C = (g, x, y, z, r, h, seg = 14, rx = 0, ry = 0, rz = 0, col) =>
 const pair = fn => [fn(-1), fn(1)]; // mirrored ±x parts
 
 function microbusParts() {
+  // Shell panels around a REAL doorway (right side, z -0.99..0.29)
+  // and a hollow cabin: r147's solid lower body + full-length
+  // glass/stripe meant the sliding panel opened onto a dark plane
+  // and any boarding passenger would clip through body, glass and
+  // accent stripe. Every right-side band is now segmented around
+  // the doorway; the closed door panel (microbusDoorParts) fills
+  // the opening, so the far silhouette is unchanged. Window band
+  // lowered to 1.30..2.12 so seated passengers (heads ~1.75 m on
+  // the 0.60 m floor) read through the glass and a standing
+  // passenger fits under the 2.38 m roof lining.
+  const segR = (g, y, sy, col) => [ // right-side band, doorway cut out
+    B(g, 0.96, y, -1.805, 0.06, sy, 1.63, 0, 0, 0, col),
+    B(g, 0.96, y, 1.455, 0.06, sy, 2.33, 0, 0, 0, col),
+  ];
   const p = [
-    // body shell (white paint; colour comes from opts, default off-white)
-    B("paint", 0, 1.06, 0, 1.98, 0.68, 5.24),
-    B("paint", 0, 0.51, -2.45, 1.98, 0.46, 0.34),
-    B("paint", 0, 0.51, -0.05, 1.98, 0.46, 2.68),
-    B("paint", 0, 0.51, 2.40, 1.98, 0.46, 0.44),
-    // Upper shell is panels around the window band, NOT a solid box:
-    // near detail shows a real interior through the glass, so the
-    // cabin must be hollow. Far away the opaque glass reads the same.
-    ...pair(s => B("paint", s * 0.93, 1.535, 0.225, 0.06, 0.27, 4.79)), // below windows
-    ...pair(s => B("paint", s * 0.93, 2.35, 0.225, 0.06, 0.12, 4.79)),  // above windows
+    // lower side panels (hollow cabin behind them), front/rear faces
+    B("paint", -0.96, 0.79, 0, 0.06, 1.02, 5.24),          // left wall
+    ...segR("paint", 0.79, 1.02),                          // right, door cut
+    B("paint", 0.96, 0.42, -0.35, 0.06, 0.28, 1.28),       // doorway sill
+    B("paint", 0, 0.79, -2.60, 1.92, 1.02, 0.06),
+    B("paint", 0, 0.79, 2.60, 1.92, 1.02, 0.06),
+    // above-window bands + roof
+    ...pair(s => B("paint", s * 0.96, 2.24, 0.225, 0.06, 0.24, 4.79)),
     B("paint", 0, 2.44, 0.15, 1.96, 0.12, 4.95),
     B("paint", 0, 2.34, -2.26, 1.92, 0.22, 0.06, 0.47), // windscreen header
-    ...pair(s => B("paint", s * 0.90, 1.95, -2.42, 0.12, 1.05, 0.06, 0.47)), // A-pillars
-    B("paint", 0, 1.535, 2.60, 1.92, 0.27, 0.06),       // rear panel below glass
-    B("paint", 0, 2.35, 2.60, 1.92, 0.12, 0.06),        // rear panel above glass
-    ...pair(s => B("paint", s * 0.86, 1.98, 2.60, 0.20, 0.62, 0.06)),
-    B("paint", 0, 1.18, -2.635, 1.90, 0.38, 0.05),
-    // sliding door panel lives in microbusDoorParts(): a separate
-    // animated mesh (r146), not baked into the body bucket.
-    ...pair(s => B("paint", s * 1.005, 0.91, -1.72, 0.025, 0.88, 1.12)),
-    // accent stripe wrapping the body (Egyptian microbus line colour)
-    ...pair(s => B("accent", s * 1.015, 1.00, 0, 0.03, 0.22, 5.18)),
-    B("accent", 0, 1.00, -2.645, 1.90, 0.22, 0.03),
-    B("accent", 0, 1.00, 2.645, 1.90, 0.22, 0.03),
-    // glass band, opaque for traffic
-    B("glass", 0, 1.905, -2.435, 1.70, 1.04, 0.035, 0.47),
-    ...pair(s => B("glass", s * 0.97, 1.98, -1.68, 0.03, 0.62, 1.02)),
-    ...pair(s => B("glass", s * 0.97, 1.98, 0.72, 0.03, 0.62, 3.55)),
-    B("glass", 0, 1.98, 2.635, 1.52, 0.62, 0.03),
-    // pillars over the glass band
+    ...pair(s => B("paint", s * 0.90, 1.71, -2.42, 0.12, 1.05, 0.06, 0.47)), // A-pillars
+    B("paint", 0, 2.24, 2.60, 1.92, 0.24, 0.06),       // rear panel above glass
+    ...pair(s => B("paint", s * 0.86, 1.71, 2.60, 0.20, 0.82, 0.06)),
+    B("paint", 0, 1.12, -2.635, 1.90, 0.36, 0.05),     // nose panel
+    // front cab doors (both sides, ahead of the sliding door)
+    ...pair(s => B("paint", s * 1.005, 0.82, -1.72, 0.025, 1.06, 1.12)),
+    // accent stripe wrapping the body (Egyptian microbus line colour),
+    // segmented on the right so it never crosses the open doorway
+    B("accent", -1.015, 0.92, 0, 0.03, 0.22, 5.18),
+    B("accent", 1.015, 0.92, -1.805, 0.03, 0.22, 1.63),
+    B("accent", 1.015, 0.92, 1.455, 0.03, 0.22, 2.33),
+    B("accent", 0, 0.92, -2.645, 1.90, 0.22, 0.03),
+    B("accent", 0, 0.92, 2.645, 1.90, 0.22, 0.03),
+    // glass band, opaque for traffic; right rear glass starts
+    // behind the doorway (the door carries its own window)
+    B("glass", 0, 1.71, -2.435, 1.70, 1.04, 0.035, 0.47),
+    ...pair(s => B("glass", s * 0.97, 1.71, -1.68, 0.03, 0.82, 1.02)),
+    B("glass", -0.97, 1.71, 0.72, 0.03, 0.82, 3.55),
+    B("glass", 0.97, 1.71, 1.395, 0.03, 0.82, 2.21),
+    B("glass", 0, 1.71, 2.635, 1.52, 0.82, 0.03),
+    // pillars over the glass band (0.34/-1.11 frame the doorway)
     ...[-1.11, 0.34, 1.38, 2.34].flatMap(z =>
-      pair(s => B("paint", s * 0.98, 1.96, z, 0.04, 0.68, 0.09))),
+      pair(s => B("paint", s * 0.98, 1.71, z, 0.04, 0.86, 0.09))),
     // dark trim: chassis, bumpers, grille, mirrors, steps, rails
     B("dark", 0, 0.34, 0, 1.70, 0.22, 4.90),
     B("dark", 0, 0.47, -2.63, 1.86, 0.30, 0.14),
     B("dark", 0, 0.47, 2.63, 1.86, 0.30, 0.14),
     B("dark", 0, 0.92, -2.655, 1.05, 0.24, 0.04),
     B("dark", 0, 0.70, -2.64, 1.30, 0.14, 0.04),
-    B("dark", 0.985, 0.90, -0.35, 0.02, 0.96, 1.36), // doorway shadow behind sliding door
-    B("dark", 1.0, 1.50, 1.225, 0.025, 0.045, 1.85), // sliding rail
-    ...pair(s => B("dark", s * 1.02, 1.88, -2.26, 0.18, 0.04, 0.04)),
-    ...pair(s => B("dark", s * 1.13, 1.74, -2.26, 0.07, 0.30, 0.18)),
+    B("dark", 1.0, 1.18, 1.225, 0.025, 0.045, 1.85), // sliding rail
+    ...pair(s => B("dark", s * 1.02, 1.72, -2.26, 0.18, 0.04, 0.04)),
+    ...pair(s => B("dark", s * 1.13, 1.58, -2.26, 0.07, 0.30, 0.18)),
     ...pair(s => B("dark", s * 1.0, 0.30, -1.72, 0.22, 0.06, 0.95)),
-    B("dark", 1.02, 0.30, -0.35, 0.28, 0.07, 1.15),
+    B("dark", 1.02, 0.30, -0.35, 0.26, 0.07, 1.15),  // boarding step
+    B("dark", 0.86, 0.45, -0.35, 0.20, 0.06, 1.10),  // inner threshold step
     ...pair(s => B("dark", s * 0.84, 0.24, 2.24, 0.26, 0.34, 0.03)), // mudflaps
     ...pair(s => B("dark", s * 0.78, 2.535, 0.35, 0.04, 0.05, 3.60)), // roof rails
+    C("metal", -0.62, 0.22, 2.45, 0.035, 0.46, 8, Math.PI / 2), // exhaust tailpipe
+    B("dark", 0.30, 1.62, 2.66, 0.035, 0.55, 0.02, 0, 0, 0.5),  // rear wiper
     // lights and plates
     ...pair(s => B("head", s * 0.70, 0.98, -2.66, 0.42, 0.20, 0.04)),
     ...pair(s => B("lens", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("lens", s * 1.02, 0.98, -1.22, 0.03, 0.07, 0.16, 0, 0, 0, 0xe08a00)), // side repeaters
     ...pair(s => B("tail", s * 0.84, 1.05, 2.66, 0.16, 0.52, 0.04)),
     B("lens", 0, 0.47, -2.69, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
     B("lens", 0, 0.74, 2.635, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
-    B("lens", 0.45, 2.215, -2.31, 0.55, 0.18, 0.02, 0.47, 0, 0, 0xf2f2f2), // route sign
+    B("lens", 0.45, 2.02, -2.36, 0.55, 0.18, 0.02, 0.47, 0, 0, 0xf2f2f2), // route sign
     B("lens", 0, 2.55, 0.55, 1.08, 0.10, 1.85, 0, 0, 0, 0xe3e5df),        // roof A/C
-    // curtains over the rear windows
-    ...pair(s => B("fabric", s * 0.99, 2.22, 0.72, 0.015, 0.14, 3.50, 0, 0, 0, 0xcfc3a5)),
-    // chrome strip above the accent line
-    ...pair(s => B("metal", s * 1.015, 1.16, 0, 0.02, 0.03, 5.18)),
+    // curtains over the rear windows (right one behind the doorway)
+    B("fabric", -0.99, 1.98, 0.72, 0.015, 0.20, 3.50, 0, 0, 0, 0xcfc3a5),
+    B("fabric", 0.99, 1.98, 1.395, 0.015, 0.20, 2.21, 0, 0, 0, 0xcfc3a5),
+    // chrome strip above the accent line, segmented at the doorway
+    B("metal", -1.015, 1.08, 0, 0.02, 0.03, 5.18),
+    B("metal", 1.015, 1.08, -1.805, 0.02, 0.03, 1.63),
+    B("metal", 1.015, 1.08, 1.455, 0.02, 0.03, 2.33),
   ];
   return p;
 }
+
 
 // Sliding-door panel (right side, closed pose baked at x~1.01,
 // z=-0.35). One merged mesh per microbus; the host slides it +Z
@@ -167,14 +189,16 @@ function microbusParts() {
 // window ride with the panel, like the real Hiace-style door.
 function microbusDoorParts(accent) {
   return [
-    B("paint", 1.01, 0.90, -0.35, 0.035, 0.88, 1.28, 0, 0, 0, 0xeef0ec),
-    B("accent", 1.032, 1.00, -0.35, 0.02, 0.22, 1.28, 0, 0, 0, accent),
-    B("glass", 1.015, 1.98, -0.35, 0.03, 0.62, 1.10, 0, 0, 0, 0x16242c),
-    B("paint", 1.01, 1.60, -0.35, 0.035, 0.14, 1.28, 0, 0, 0, 0xeef0ec),
-    B("dark", 1.035, 1.28, -0.92, 0.03, 0.05, 0.22, 0, 0, 0, 0x2b2d2f), // handle
-    B("dark", 1.02, 0.48, -0.35, 0.04, 0.05, 1.28, 0, 0, 0, 0x2b2d2f),  // lower edge
+    B("paint", 1.01, 0.81, -0.35, 0.035, 0.98, 1.28, 0, 0, 0, 0xeef0ec),
+    B("accent", 1.032, 0.92, -0.35, 0.02, 0.22, 1.28, 0, 0, 0, accent),
+    B("glass", 1.015, 1.71, -0.35, 0.03, 0.82, 1.10, 0, 0, 0, 0x16242c),
+    B("paint", 1.01, 1.30, -0.35, 0.035, 0.10, 1.28, 0, 0, 0, 0xeef0ec),
+    B("fabric", 0.985, 0.85, -0.35, 0.015, 0.80, 1.10, 0, 0, 0, 0x8a8378), // inner card
+    B("dark", 1.035, 1.18, -0.92, 0.03, 0.05, 0.22, 0, 0, 0, 0x2b2d2f), // handle
+    B("dark", 1.02, 0.36, -0.35, 0.04, 0.05, 1.28, 0, 0, 0, 0x2b2d2f),  // lower edge
   ];
 }
+
 
 function truckParts() {
   return [
@@ -241,41 +265,60 @@ function motorcycleParts() {
 // shared material ever gains a map (today it is flat on purpose).
 const SEAT = 0x51606e, SEAT_WORN = 0x6b7a86, TRIM = 0x2e2c2a;
 function microbusInteriorParts() {
+  // Real floor height (0.60 m): r147 sat everyone on a 1.44 m
+  // platform with no legs, which read as a high-floor bus and made
+  // standing/boarding impossible. Now: step 0.30 -> threshold
+  // 0.45 -> floor 0.60, cushions at 0.945, seated heads ~1.75 m
+  // in the lowered window band, standing head 2.30 m under the
+  // roof. First bench is a narrow left pair so the doorway aisle
+  // (x ~0.55) stays clear for boarding passengers.
   const p = [
-    B("dark", 0, 1.42, 0.25, 1.78, 0.05, 4.65, 0, 0, 0, 0x3a3733), // cabin floor
-    B("dark", 0, 1.50, -2.28, 1.72, 0.26, 0.42, 0, 0, 0, TRIM),    // dashboard
-    B("dark", 0, 1.65, -2.24, 1.72, 0.05, 0.36, 0, 0, 0, 0x45413c),// dash top pad
-    B("dark", 0, 2.30, -2.05, 0.34, 0.11, 0.03, 0, 0, 0, 0x1c1e20),// rear-view mirror
+    B("dark", 0, 0.575, 0.25, 1.82, 0.05, 4.65, 0, 0, 0, 0x3a3733), // cabin floor
+    B("dark", 0, 1.02, -2.28, 1.72, 0.30, 0.42, 0, 0, 0, TRIM),    // dashboard
+    B("dark", 0, 1.19, -2.24, 1.72, 0.05, 0.36, 0, 0, 0, 0x45413c),// dash top pad
+    B("dark", 0, 1.98, -2.12, 0.34, 0.11, 0.03, 0, 0, 0, 0x1c1e20),// rear-view mirror
     B("fabric", 0, 2.36, 0.45, 0.30, 0.03, 2.60, 0, 0, 0, 0xd8d2c2),// ceiling light strip
-    ...pair(s => C("metal", s * 0.72, 2.28, 0.55, 0.022, 3.30, 8, Math.PI / 2, 0, 0, 0x9aa0a6)), // grab rails
-    C("dark", -0.48, 1.56, -2.08, 0.03, 0.34, 8, 1.05, 0, 0, TRIM), // steering column
-    C("dark", -0.48, 1.64, -1.94, 0.055, 0.05, 10, Math.PI / 2 - 0.35, 0, 0, TRIM), // hub
+    ...pair(s => C("metal", s * 0.72, 2.06, 0.55, 0.022, 3.30, 8, Math.PI / 2, 0, 0, 0x9aa0a6)), // grab rails
+    C("dark", -0.48, 1.06, -2.08, 0.03, 0.34, 8, 1.05, 0, 0, TRIM), // steering column
+    C("dark", -0.48, 1.14, -1.94, 0.055, 0.05, 10, Math.PI / 2 - 0.35, 0, 0, TRIM), // hub
     ...[0, 1, 2, 3, 4, 5].map(i => {
       const a = i / 6 * Math.PI * 2;
-      return B("dark", -0.48 + Math.cos(a) * 0.19, 1.64 + Math.sin(a) * 0.185,
+      return B("dark", -0.48 + Math.cos(a) * 0.19, 1.14 + Math.sin(a) * 0.185,
         -1.94 - Math.sin(a) * 0.065, 0.13, 0.035, 0.035, 0.35, 0, a, TRIM);
     }),
-    C("dark", -0.10, 1.52, -1.78, 0.018, 0.34, 8, 0.25, 0, 0, TRIM), // gear lever
-    B("dark", -0.10, 1.70, -1.82, 0.055, 0.055, 0.055, 0, 0, 0, 0x17181a),
+    C("dark", -0.10, 1.00, -1.78, 0.018, 0.34, 8, 0.25, 0, 0, TRIM), // gear lever
+    B("dark", -0.10, 1.18, -1.82, 0.055, 0.055, 0.055, 0, 0, 0, 0x17181a),
+    // wall liners + doorway grab pole (boarding handhold)
+    B("fabric", -0.915, 0.95, 0.25, 0.02, 0.70, 4.60, 0, 0, 0, 0x9a917f),
+    B("fabric", 0.915, 0.95, 1.455, 0.02, 0.70, 2.30, 0, 0, 0, 0x9a917f),
+    C("metal", 0.86, 1.35, -0.90, 0.02, 1.45, 8, 0, 0, 0, 0xc0c6cc),
+    B("lens", 0.90, 1.24, -0.20, 0.02, 0.05, 0.30, 0, 0, 0, 0xfff2cc), // step light
   ];
   for (const x of [-0.48, 0.48]) { // driver + front passenger
-    p.push(B("fabric", x, 1.40, -1.62, 0.56, 0.13, 0.52, 0, 0, 0, SEAT));
-    p.push(B("fabric", x, 1.76, -1.34, 0.56, 0.66, 0.13, -0.10, 0, 0, SEAT));
-    p.push(B("fabric", x, 2.16, -1.30, 0.30, 0.16, 0.09, -0.10, 0, 0, SEAT_WORN));
+    p.push(B("fabric", x, 0.88, -1.62, 0.56, 0.13, 0.52, 0, 0, 0, SEAT));
+    p.push(B("fabric", x, 1.24, -1.34, 0.56, 0.66, 0.13, -0.10, 0, 0, SEAT));
+    p.push(B("fabric", x, 1.64, -1.30, 0.30, 0.16, 0.09, -0.10, 0, 0, SEAT_WORN));
   }
-  for (const z of [-0.55, 0.45, 1.45, 2.22]) { // passenger benches
-    p.push(B("fabric", -0.06, 1.40, z, 1.62, 0.13, 0.50, 0, 0, 0, SEAT));
-    p.push(B("fabric", -0.06, 1.76, z + 0.28, 1.62, 0.66, 0.13, -0.08, 0, 0, SEAT));
-    p.push(B("fabric", -0.06, 1.82, z + 0.205, 0.34, 0.52, 0.02, -0.08, 0, 0, SEAT_WORN));
-    for (const x of [-0.55, 0.43])
-      p.push(B("fabric", x, 2.16, z + 0.32, 0.30, 0.15, 0.09, -0.08, 0, 0, SEAT_WORN));
+  // benches: narrow left pair by the door, then full benches.
+  // Right seats at z 1.45/2.22 stay empty for boarding passengers.
+  const benches = [
+    { z: -0.55, x: -0.45, w: 0.92 }, { z: 0.45, x: -0.06, w: 1.62 },
+    { z: 1.45, x: -0.06, w: 1.62 }, { z: 2.22, x: -0.06, w: 1.62 },
+  ];
+  for (const b of benches) {
+    p.push(B("fabric", b.x, 0.88, b.z, b.w, 0.13, 0.50, 0, 0, 0, SEAT));
+    p.push(B("fabric", b.x, 1.24, b.z + 0.28, b.w, 0.66, 0.13, -0.08, 0, 0, SEAT));
+    p.push(B("fabric", b.x, 1.30, b.z + 0.205, Math.min(0.34, b.w), 0.52, 0.02, -0.08, 0, 0, SEAT_WORN));
+    p.push(B("dark", b.x, 0.68, b.z, b.w - 0.15, 0.28, 0.40, 0, 0, 0, 0x2e2c2a)); // bench base
+    for (const x of [b.x - b.w / 4, b.x + b.w / 4])
+      p.push(B("fabric", x, 1.64, b.z + 0.32, 0.30, 0.15, 0.09, -0.08, 0, 0, SEAT_WORN));
   }
-  // r131 near dressing: visors, pedals, handbrake, grab handles,
-  // dome light — same single near mesh, +0 draws.
-  p.push(...pair(s => B("dark", s * 0.48, 2.24, -2.18, 0.52, 0.16, 0.02, 0.5, 0, 0, 0x8a8378))); // شماسات
+  // r131 near dressing at the new heights: visors, pedals,
+  // handbrake, dome light — same single near mesh, +0 draws.
+  p.push(...pair(s => B("dark", s * 0.48, 1.96, -2.18, 0.52, 0.16, 0.02, 0.5, 0, 0, 0x8a8378))); // شماسات
   p.push(...[-0.62, -0.48, -0.34].map(x =>
-    B("dark", x, 1.50, -2.02, 0.09, 0.14, 0.02, -0.5, 0, 0, 0x22201e))); // دواسات
-  p.push(C("dark", 0.02, 1.52, -1.55, 0.02, 0.30, 6, 0.9, 0, 0, TRIM)); // فرامل يد
+    B("dark", x, 0.72, -2.02, 0.09, 0.14, 0.02, -0.5, 0, 0, 0x22201e))); // دواسات
+  p.push(C("dark", 0.02, 0.98, -1.55, 0.02, 0.30, 6, 0.9, 0, 0, TRIM)); // فرامل يد
   p.push(B("lens", 0, 2.385, 0.45, 0.22, 0.02, 0.30, 0, 0, 0, 0xfff2cc)); // نور سقف
   p.push(...microbusPeopleParts()); // driver + passengers + cabin dressing
   return p;
@@ -362,39 +405,39 @@ function seatedPerson(o) {
 // grab straps, windscreen stickers. All near-only, one draw.
 function microbusPeopleParts() {
   const p = [
-    ...seatedPerson({ x: -0.48, z: -1.55, seatY: 1.40, shirt: 0x33526b,
-      skin: SKIN[1], head: "cap", headColor: 0x1f3a5f, driver: true, shins: false }),
-    ...seatedPerson({ x: 0.48, z: -1.55, seatY: 1.40, shirt: 0x7a4a63,
-      skin: SKIN[2], head: "scarf", headColor: 0xd8cfc0, bag: 0x4a3520, shins: false }),
-    ...seatedPerson({ x: -0.52, z: -0.50, seatY: 1.40, shirt: 0x4a6741,
-      skin: SKIN[0], head: "hair", phone: true, shins: false }),
-    ...seatedPerson({ x: 0.48, z: 0.50, seatY: 1.40, shirt: 0xb8b0a0,
-      skin: SKIN[3], head: "bald", shins: false, strapArm: true }), // ماسك حزام السكة اللي فوقه (x .72, z .55)
-    ...seatedPerson({ x: -0.18, z: 1.50, seatY: 1.40, shirt: 0x8c3b2e,
-      skin: SKIN[1], head: "scarf", headColor: 0x33526b, bag: 0x22201e, shins: false }),
+    ...seatedPerson({ x: -0.48, z: -1.55, seatY: 0.92, floorY: 0.60, shirt: 0x33526b,
+      skin: SKIN[1], head: "cap", headColor: 0x1f3a5f, driver: true }),
+    ...seatedPerson({ x: 0.48, z: -1.55, seatY: 0.92, floorY: 0.60, shirt: 0x7a4a63,
+      skin: SKIN[2], head: "scarf", headColor: 0xd8cfc0, bag: 0x4a3520 }),
+    ...seatedPerson({ x: -0.52, z: -0.50, seatY: 0.92, floorY: 0.60, shirt: 0x4a6741,
+      skin: SKIN[0], head: "hair", phone: true }),
+    ...seatedPerson({ x: 0.48, z: 0.50, seatY: 0.92, floorY: 0.60, shirt: 0xb8b0a0,
+      skin: SKIN[3], head: "bald", strapArm: true }), // ماسك حزام السكة اللي فوقه (x .72, z .55)
+    ...seatedPerson({ x: -0.18, z: 1.50, seatY: 0.92, floorY: 0.60, shirt: 0x8c3b2e,
+      skin: SKIN[1], head: "scarf", headColor: 0x33526b, bag: 0x22201e }),
     // fare tray + coins beside the driver (الأجرة على التابلوه)
-    B("dark", -0.05, 1.70, -2.18, 0.34, 0.035, 0.24, 0, 0, 0, 0x5a4632),
-    C("metal", -0.13, 1.725, -2.20, 0.035, 0.012, 7, 0, 0, 0, 0xd8c98a),
-    C("metal", -0.02, 1.725, -2.13, 0.030, 0.012, 7, 0, 0, 0, 0xc0c6cc),
-    C("metal", 0.07, 1.725, -2.22, 0.032, 0.012, 7, 0, 0, 0, 0xd8c98a),
+    B("dark", -0.05, 1.235, -2.18, 0.34, 0.035, 0.24, 0, 0, 0, 0x5a4632),
+    C("metal", -0.13, 1.26, -2.20, 0.035, 0.012, 7, 0, 0, 0, 0xd8c98a),
+    C("metal", -0.02, 1.26, -2.13, 0.030, 0.012, 7, 0, 0, 0, 0xc0c6cc),
+    C("metal", 0.07, 1.26, -2.22, 0.032, 0.012, 7, 0, 0, 0, 0xd8c98a),
     // cassette deck + knobs in the dash face
-    B("dark", 0.28, 1.52, -2.06, 0.30, 0.11, 0.03, 0, 0, 0, 0x17181a),
-    B("lens", 0.28, 1.54, -2.045, 0.16, 0.045, 0.01, 0, 0, 0, 0xe8a33d),
-    ...pair(s => C("dark", 0.28 + s * 0.11, 1.48, -2.045, 0.022, 0.025, 7, Math.PI / 2, 0, 0, 0x3a3d40)),
+    B("dark", 0.28, 1.04, -2.06, 0.30, 0.11, 0.03, 0, 0, 0, 0x17181a),
+    B("lens", 0.28, 1.06, -2.045, 0.16, 0.045, 0.01, 0, 0, 0, 0xe8a33d),
+    ...pair(s => C("dark", 0.28 + s * 0.11, 1.00, -2.045, 0.022, 0.025, 7, Math.PI / 2, 0, 0, 0x3a3d40)),
     // little dash fan (مروحة التابلوه)
-    C("dark", 0.68, 1.78, -2.16, 0.085, 0.04, 9, Math.PI / 2 - 0.3, 0, 0, 0x2b2d2f),
-    B("dark", 0.68, 1.66, -2.20, 0.04, 0.10, 0.04, 0, 0, 0, 0x2b2d2f),
+    C("dark", 0.68, 1.34, -2.16, 0.085, 0.04, 9, Math.PI / 2 - 0.3, 0, 0, 0x2b2d2f),
+    B("dark", 0.68, 1.22, -2.20, 0.04, 0.10, 0.04, 0, 0, 0, 0x2b2d2f),
     // prayer beads hanging from the mirror (سبحة)
     ...[0, 1, 2, 3, 4].map(i =>
-      B("lens", -0.06 + i * 0.03, 2.16 - Math.sin(i / 4 * Math.PI) * 0.07, -2.03,
+      B("lens", -0.06 + i * 0.03, 1.86 - Math.sin(i / 4 * Math.PI) * 0.07, -2.08,
         0.024, 0.024, 0.024, 0, 0, 0, 0x8c5a2e)),
     // hanging grab straps from the ceiling rails
     ...[-0.35, 0.55, 1.45].flatMap(z => pair(s =>
-      B("dark", s * 0.72, 2.13, z, 0.03, 0.26, 0.015, 0, 0, 0, 0x3a3733))),
+      B("dark", s * 0.72, 1.92, z, 0.03, 0.26, 0.015, 0, 0, 0, 0x3a3733))),
     // windscreen corner stickers + aisle mat
-    B("lens", -0.72, 2.18, -2.30, 0.14, 0.10, 0.01, 0.47, 0, 0, 0x2e7d32),
-    B("lens", -0.72, 2.04, -2.36, 0.14, 0.08, 0.01, 0.47, 0, 0, 0xe8a33d),
-    B("dark", 0.42, 1.455, 0.55, 0.55, 0.015, 3.30, 0, 0, 0, 0x2e2c2a),
+    B("lens", -0.72, 1.86, -2.34, 0.14, 0.10, 0.01, 0.47, 0, 0, 0x2e7d32),
+    B("lens", -0.72, 1.72, -2.40, 0.14, 0.08, 0.01, 0.47, 0, 0, 0xe8a33d),
+    B("dark", 0.42, 0.61, 0.55, 0.55, 0.015, 3.30, 0, 0, 0, 0x2e2c2a),
   ];
   return p;
 }
@@ -551,6 +594,10 @@ function truckNearParts() {
     B("fabric", 0.62, 1.30, -1.90, 0.52, 0.14, 0.30, 0, 0.1, 0, 0xd8d2c2), // مخدة النوم
     ...seatedPerson({ x: -0.52, z: -2.30, seatY: 1.18, floorY: 0.95,
       shirt: 0x6b4a2e, skin: SKIN[1], head: "cap", headColor: 0x33526b, driver: true }),
+    // bench passenger (تبّاع) with a bag — cab was driver-only
+    ...seatedPerson({ x: 0.55, z: -2.30, seatY: 1.18, floorY: 0.95,
+      shirt: 0x4a6741, skin: SKIN[2], head: "hair", bag: 0x22201e }),
+    B("lens", 0.10, 1.72, -3.02, 0.24, 0.09, 0.12, 0, 0.12, 0, 0xe8e2d2), // tissue box on dash
   ];
 }
 

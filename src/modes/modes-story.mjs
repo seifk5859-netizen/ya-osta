@@ -170,7 +170,10 @@ export function sanitizePrep(raw) {
   const line = busLineById(src.busLineId);
   const load = truckLoadById(src.truckLoadId);
   return {
-    active: src.active === 'truck' && load ? 'truck'
+    // 'none' = معاينة مختارة واقفة مؤقتًا بدوسة اللاعب: التقدم محفوظ
+    // والهدف يرجع للانتظار/المشاوير، ودوسة نفس الزر تستأنفها.
+    active: src.active === 'none' && (line || load) ? 'none'
+      : src.active === 'truck' && load ? 'truck'
       : src.active === 'bus' && line ? 'bus'
       : line ? 'bus' : load ? 'truck' : null,
     busLineId: line ? line.id : null,
@@ -354,7 +357,10 @@ export function chooseBusLine(state, lineId) {
   const line = busLineById(lineId);
   if (!line) return null;
   const s = sanitizePrep(state);
-  // إعادة اختيار نفس الخط الجاري لا تصفّر تقدمه؛ خط جديد يبدأ من أول محطة.
+  // دوسة نفس الخط الجاري توقّف المعاينة مؤقتًا (تقدمها محفوظ) ودوسة
+  // تانية تستأنفها؛ خط جديد يبدأ من أول محطة ولا يصفّر تقدم غيره.
+  if (s.busLineId === line.id && s.active === 'bus' && !s.train)
+    return { ...s, active: 'none' };
   return { ...s, active: 'bus', busLineId: line.id,
     busStopIdx: s.busLineId === line.id ? s.busStopIdx : 0 };
 }
@@ -363,15 +369,19 @@ export function chooseTruckLoad(state, loadId) {
   const load = truckLoadById(loadId);
   if (!load) return null;
   const s = sanitizePrep(state);
+  if (s.truckLoadId === load.id && s.active === 'truck' && !s.train)
+    return { ...s, active: 'none' };
   return { ...s, active: 'truck', truckLoadId: load.id,
     truckStage: s.truckLoadId === load.id ? s.truckStage : 'pickup' };
 }
 
 // الهدف الحالي للمعاينة: النشط أولًا، ولو خلص/مش مختار فالتاني الجاري.
+// معاينة واقفة مؤقتًا (active='none') بلا هدف: الهدف يرجع للانتظار.
 export function prepTarget(state) {
   const s = sanitizePrep(state);
   const train = trainingTarget(s);
   if (train) return train; // التدريب الجاري هو الهدف، المعاينة تستنى
+  if (s.active === 'none') return null;
   const bus = () => {
     const line = busLineById(s.busLineId);
     if (!line) return null;
@@ -412,9 +422,32 @@ export function prepGoalText(state) {
   const done = prepDoneCounts(s);
   if (t?.training) return `🎯 ${t.objective} — خلصت ${done.trainTotal} تدريب وردية لحد دلوقتي.`;
   if (t) return `🎯 هدف التحضير: ${t.objective.replace(/^[🚌🚚] /, '')} — عاينت ${done.total} خط/حمولة لحد دلوقتي.`;
+  if (s.active === 'none') {
+    const line = busLineById(s.busLineId), load = truckLoadById(s.truckLoadId);
+    const where = line && load ? `${line.name} وحمولة ${load.name}`
+      : line ? `${line.name} عند محطة ${line.stops[s.busStopIdx].name} (${s.busStopIdx + 1}/${line.stops.length})`
+      : load ? `حمولة ${load.name} عند ${s.truckStage === 'dropoff' ? 'التسليم' : 'التحميل'}` : '';
+    return `⏸️ المعاينة واقفة مؤقتًا (${where}) وتقدمها محفوظ — دوس زر ${line && load ? 'الخط أو الحمولة' : 'نفس الاختيار'} تاني للاستئناف، أو كمّل مشاويرك عادي.`;
+  }
   return done.total
     ? `🎯 عاينت ${done.total} خط/حمولة ✅ اختار خطًا أو حمولة تانية من المودات عشان تكمل تحضيرك.`
     : '🎯 اختار خط أتوبيس أو حمولة نقل من المودات وعاين مسارها بالتاكسي — دي أول خطوة تحضير حقيقية.';
+}
+
+// حالة حية واحدة للموبايل/الاستراحة: تدريب جارٍ بأرقامه (راكب/تذاكر/
+// جدول أو حالة حمولة)، وبدلات المعاينة والتدريب اللي كسبتها فعلًا —
+// كانت محفوظة ومش ظاهرة في أي واجهة.
+export function prepStatusText(state) {
+  const s = sanitizePrep(state);
+  const earned = `بدلات معاينة ${s.prepEarned}ج • بدلات تدريب ${s.trainEarned}ج`;
+  const tr = s.train;
+  if (!tr) return `💰 ${earned}`;
+  if (tr.kind === 'bus') {
+    const line = busLineById(tr.id);
+    return `🎓 تدريب ${line.name} بالتاكسي: محطة ${tr.idx + 1}/${line.stops.length} • راكب ${tr.aboard}/${line.capacity} • تذاكر ${tr.collected}ج • ${Math.round(tr.elapsed)}ث من ميزانية جدول ${busTrainBudgetSec(line)}ث — ${earned}`;
+  }
+  const load = truckLoadById(tr.id);
+  return `🎓 تدريب نقل ${load.name} بالتاكسي: ${tr.idx === 0 ? 'لسه عند التحميل' : `حالة الحمولة ${Math.round(tr.condition)}%${tr.harsh ? ` بعد ${tr.harsh} فرملة عنيفة` : ''}`} • ${Math.round(tr.elapsed)}ث — ${earned}`;
 }
 
 // تسجيل وقوف عند الهدف: قرب + وقوف فعلي + خط نظر مفتوح (المضيف يحسب
@@ -541,21 +574,26 @@ export const STORY_CHAPTERS = [
     body: 'عاينت كل خطوط الأتوبيس وكل حمولات النقل ودرّبت وردياتها كلها بالتاكسي، وحفظت بحر النور شارع شارع. سواقة الأتوبيس والنقل نفسها لسه بتتبني، بس يوم ما تجهز، أول سواق جاهز هو انت.' },
 ];
 
+const storyStats = (stats = {}) => ({
+  trips: Math.floor(num(stats.trips, 0, 0, 1e6)),
+  day: Math.max(1, Math.floor(num(stats.day, 1, 1, 1e6))),
+  prep: Math.floor(num(stats.prepDone, 0, 0, 1e6)),
+  train: Math.floor(num(stats.trainDone, 0, 0, 1e6)),
+  bus: Math.floor(num(stats.busLinesDone, 0, 0, 1e6)),
+  truck: Math.floor(num(stats.truckLoadsDone, 0, 0, 1e6)),
+  busTrain: Math.floor(num(stats.busTrainDone, 0, 0, 1e6)),
+  truckTrain: Math.floor(num(stats.truckTrainDone, 0, 0, 1e6)),
+});
+const chapterGates = (s, c) => [['trips', s.trips, c.trips, 'مشوار'], ['day', s.day, c.day, 'يوم وردية'],
+  ['prep', s.prep, c.prep || 0, 'معاينة خط/حمولة'], ['train', s.train, c.train || 0, 'تدريب وردية'],
+  ['bus', s.bus, c.bus || 0, 'خط أتوبيس معاين'], ['truck', s.truck, c.truck || 0, 'حمولة معاينة'],
+  ['busTrain', s.busTrain, c.busTrain || 0, 'تدريب خط'], ['truckTrain', s.truckTrain, c.truckTrain || 0, 'تدريب حمولة']]
+  .map(([key, current, target, label]) => ({ key, current, target, label,
+    done: current >= target, pct: target ? Math.min(100, Math.round(current / target * 100)) : 100 }));
+
 export function storyState(stats = {}, savedChapter = 0) {
-  const trips = Math.floor(num(stats.trips, 0, 0, 1e6));
-  const day = Math.max(1, Math.floor(num(stats.day, 1, 1, 1e6)));
-  const prep = Math.floor(num(stats.prepDone, 0, 0, 1e6));
-  const train = Math.floor(num(stats.trainDone, 0, 0, 1e6));
-  const per = { bus: Math.floor(num(stats.busLinesDone, 0, 0, 1e6)),
-    truck: Math.floor(num(stats.truckLoadsDone, 0, 0, 1e6)),
-    busTrain: Math.floor(num(stats.busTrainDone, 0, 0, 1e6)),
-    truckTrain: Math.floor(num(stats.truckTrainDone, 0, 0, 1e6)) };
-  const gates = c => [['trips', trips, c.trips, 'مشوار'], ['day', day, c.day, 'يوم وردية'],
-    ['prep', prep, c.prep || 0, 'معاينة خط/حمولة'], ['train', train, c.train || 0, 'تدريب وردية'],
-    ['bus', per.bus, c.bus || 0, 'خط أتوبيس معاين'], ['truck', per.truck, c.truck || 0, 'حمولة معاينة'],
-    ['busTrain', per.busTrain, c.busTrain || 0, 'تدريب خط'], ['truckTrain', per.truckTrain, c.truckTrain || 0, 'تدريب حمولة']]
-    .map(([key, current, target, label]) => ({ key, current, target, label,
-      done: current >= target, pct: target ? Math.min(100, Math.round(current / target * 100)) : 100 }));
+  const { trips, day } = storyStats(stats);
+  const gates = c => chapterGates(storyStats(stats), c);
   let idx = 0;
   STORY_CHAPTERS.forEach((c, i) => { if (gates(c).every(g => g.done)) idx = i; });
   idx = Math.max(idx, Math.min(STORY_CHAPTERS.length - 1,
@@ -586,6 +624,22 @@ export function storyState(stats = {}, savedChapter = 0) {
     headline: idx === 0 && trips === 0 && day === 1
       ? '🌅 حكاية الوردية'
       : `📖 حكاية الوردية — الفصل ${idx + 1} من ${STORY_CHAPTERS.length}: ${chapter.title}` };
+}
+
+// دفتر الوردية: كل الفصول في قائمة واحدة — المفتوح يتقري تاني،
+// الحالي معلّم، والمقفول يقول فاضل له إيه بالضبط من نفس بوابات القصة
+// (لا أرقام تانية في الواجهة تكذب على الهدف).
+export function storyJournal(stats = {}, savedChapter = 0) {
+  const s = storyStats(stats);
+  const current = storyState(stats, savedChapter).index;
+  return STORY_CHAPTERS.map((c, i) => ({
+    index: i, id: c.id, title: c.title,
+    state: i < current ? 'done' : i === current ? 'current' : 'locked',
+    body: i <= current ? c.body : '',
+    remaining: i <= current ? []
+      : chapterGates(s, c).filter(g => g.target > 0 && !g.done)
+        .map(g => ({ label: g.label, current: g.current, target: g.target })),
+  }));
 }
 
 /* ================= هدف واحد ثابت معلن =================

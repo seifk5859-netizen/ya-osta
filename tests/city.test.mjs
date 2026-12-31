@@ -176,7 +176,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   city.setQuality('low'); assert.ok(count(city.group) <= 38, `low ${count(city.group)}`);
   assert.equal(city.stats.cellSize, 120);
   assert.ok(city.stats.chunks >= 40, `chunks ${city.stats.chunks}`);
-  assert.ok(city.stats.chunkTris > 68000 && city.stats.chunkTris < 76000,
+  // night9: زجاج الفتحات الداخلية العالية راح detail فchunkTris
+  // نزلت 71992 ← 67544 رغم حياة trim الإضافية تحت.
+  assert.ok(city.stats.chunkTris > 64000 && city.stats.chunkTris < 70000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -306,6 +308,19 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     `frameLow ${city.stats.openingFrameLow}`);
   assert.ok(city.stats.openingFrameDetail > 5000,
     `frameDetail ${city.stats.openingFrameDetail}`);
+  // LOD الفتحات الداخلية: زجاج ظهر/جار فوق الدور الثاني في detail
+  // (يختفي Low ويرجع medium/high)، والمضاء يفضل في الأساسي.
+  assert.ok(city.stats.openingInnerDetail > 2000,
+    `innerDetail ${city.stats.openingInnerDetail}`);
+  // حياة كورنيش/شاطئ/ميدان في trim: حوامل عجل وشبكتا طائرة
+  // ونفاثات نافورة، بلا مصدّمات جديدة (مناطق محجوبة أصلًا).
+  assert.equal(city.stats.bikeRacks, 7);
+  assert.equal(city.stats.volleyNets, 2);
+  assert.equal(city.stats.fountainJets, 8);
+  assert.equal(city.plan.colliders.filter(k =>
+    ['bike-rack', 'volley', 'jet'].includes(k.kind)).length, 0);
+  // انسكاب الضوء مخفي ابتدائيًا والمضيف يظهره عند الغسق.
+  assert.equal(city.spillMesh.visible, false);
 });
 
 test('واجهات شارع: أعمدة ركن/حزام/تاج متفاوتة داخل حدود واجهتها وبلا مساس بالخطة', () => {

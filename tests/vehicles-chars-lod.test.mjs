@@ -194,7 +194,7 @@ for (const [type, midDraws, farDraws, midDist] of
   const eng = createAudioEngine({ maxVoices: 12 });
   check("audio unlock (fake ctx)", eng.unlock() === true);
   for (const name of ["slidingDoor", "reverseBeep", "handbrake",
-      "wiper", "passBy"]) {
+      "gearGrind", "passBy"]) {
     const before = made.oscs + made.buffers;
     check(`sfx ${name} creates nodes`, eng.sfx(name) === true
       && made.oscs + made.buffers > before);

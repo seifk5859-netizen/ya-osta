@@ -240,14 +240,15 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
     `draws ${total.drawCalls} > ${LOW_BUDGET.drawCalls}`);
   assert.ok(total.triangles <= LOW_BUDGET.triangles,
     `tris ${total.triangles} > ${LOW_BUDGET.triangles}`);
-  // Regression ceilings with headroom over the measured 65 / 124,252
-  // (perf-city slice: was 66 / 128,860 at r143; ground merged into
-  // sidewalk bucket, bridge pillars into trim chunks, monument
-  // orb + fountain water into merged landmarks, opening frames
-  // above floor 2 moved to detail, hidden glass/sign backs dropped,
-  // offset by corniche/beach/shopfront trim life in existing cells).
-  assert.ok(total.drawCalls <= 66, `draws regressed: ${total.drawCalls}`);
-  assert.ok(total.triangles <= 128_000, `tris regressed: ${total.triangles}`);
+  // Regression ceilings with headroom over the measured 63 / 115,932
+  // (night9 perf-city slice: was 65 / 124,312 at 5a9d8c6; inner
+  // back/party opening glass above floor 2 to detail, Low cross-
+  // plane fronds, shop glass front quad only, octahedron lamp
+  // globes, roof slab top/bottom dropped, spill hidden until dusk,
+  // sea frustum sphere shrunk, offset by bike racks / volleyball
+  // nets / fountain jets in existing trim cells).
+  assert.ok(total.drawCalls <= 64, `draws regressed: ${total.drawCalls}`);
+  assert.ok(total.triangles <= 118_000, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -255,7 +256,7 @@ test('city Low frustum worst poses stay in share', () => {
   city.setQuality('low');
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
-  assert.ok(all.drawCalls <= 38, `city total draws ${all.drawCalls}`);
+  assert.ok(all.drawCalls <= 37, `city total draws ${all.drawCalls}`);
   assert.equal(LOW_LOD.cityOpeningHideM, 185);
   for (const [name, x, z, heading] of [
       ['center N', 0, 7.4, 0], ['corniche S', 0, -197, Math.PI],
@@ -264,8 +265,8 @@ test('city Low frustum worst poses stay in share', () => {
     const c = countScene(city.group,
       { x, y: 3, z, heading, fov: 62, aspect: 19.5 / 9, far: 430 });
     console.log(`city ${name}: ${c.drawCalls} draws, ${c.triangles} tris`);
-    assert.ok(c.drawCalls <= 31, `city ${name} draws ${c.drawCalls}`);
-    assert.ok(c.triangles <= 72_000, `city ${name} tris ${c.triangles}`);
+    assert.ok(c.drawCalls <= 26, `city ${name} draws ${c.drawCalls}`);
+    assert.ok(c.triangles <= 62_000, `city ${name} tris ${c.triangles}`);
   }
 });
 
