@@ -988,3 +988,56 @@ test('ped drive reach: along-axis approach extends detection (r236)', () => {
   assert.match(idx, /const alongVel236 = velX218 \* fx \+ velZ218 \* fz/);
   assert.match(idx, /pedBlocksDrive\(along162, side162, intended162, player\.speed, dt, alongVel236\)/);
 });
+
+test('static rolling friction: tiny throttle holds at zero, breakaway unchanged (r281)', () => {
+  const run = (input, secs = 10, speed0 = 0) => {
+    const v = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+    v.speed = speed0;
+    let signChanges = 0, prev = 0;
+    for (let i = 0; i < secs * 60; i++) {
+      stepVehicle(v, input, 1 / 60);
+      if (prev !== 0 && v.speed !== 0 && Math.sign(v.speed) !== Math.sign(prev)) signChanges++;
+      if (v.speed !== 0) prev = v.speed;
+    }
+    return { v, signChanges };
+  };
+  // Drive accel under rolling resistance (0.12 m/s^2): held at
+  // exactly 0. Before r281 throttle .02 crossed zero 399 times/10 s.
+  for (const th of [.01, .02, .03, .04]) {
+    const { v, signChanges } = run({ throttle: th });
+    assert.equal(v.speed, 0, `throttle ${th} speed`);
+    assert.equal(v.z, 0, `throttle ${th} travel`);
+    assert.equal(signChanges, 0, `throttle ${th} jitter`);
+  }
+  for (const rv of [.02, .04]) {
+    const { v, signChanges } = run({ reverse: rv });
+    assert.equal(v.speed, 0, `reverse ${rv} speed`);
+    assert.equal(signChanges, 0, `reverse ${rv} jitter`);
+  }
+  // Above breakaway the net is the rolling net, as before.
+  const above = run({ throttle: .05 });
+  assert.ok(above.v.speed > .19 && above.v.speed < .23, `throttle .05 ${above.v.speed}`);
+  const revAbove = run({ reverse: .06 });
+  assert.ok(revAbove.v.speed < -.1 && revAbove.v.speed > -.14, `reverse .06 ${revAbove.v.speed}`);
+  const full = run({ throttle: 1 }, 1);
+  assert.ok(full.v.speed > 2.4 && full.v.speed < 2.8, `full launch ${full.v.speed}`);
+  // Mild grade holds from rest; 2% still rolls back.
+  assert.equal(run({ grade: .01 }).v.speed, 0, 'grade 1% holds');
+  assert.ok(run({ grade: .02 }).v.speed < -.4, 'grade 2% rolls back');
+  // Tiny nonzero speed is captured, not bounced across zero.
+  for (const s0 of [.001, -.001, .003]) {
+    const { v, signChanges } = run({ throttle: .02 }, 2, s0);
+    assert.equal(v.speed, 0, `capture ${s0}`);
+    assert.equal(signChanges, 0, `capture jitter ${s0}`);
+  }
+  // Coast to a stop stays monotonic and ends at exactly 0.
+  const coast = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  coast.speed = 1;
+  let last = 1;
+  for (let i = 0; i < 60 * 9; i++) {
+    stepVehicle(coast, {}, 1 / 60);
+    assert.ok(coast.speed <= last + 1e-12 && coast.speed >= 0, 'coast monotonic');
+    last = coast.speed;
+  }
+  assert.equal(coast.speed, 0, 'coast ends at 0');
+});
