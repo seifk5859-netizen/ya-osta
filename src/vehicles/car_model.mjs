@@ -604,6 +604,51 @@ export const LOFT_TRIS = Object.fromEntries(Object.entries(LOFTS).map(([name, lo
   loftRow(2, 0, 1.21, -0.6, 1.44, 0.44, 0.46, 0.8552, "shield");
   loftRow(2, 0, 1.24, 1.4, 1.4, 0.36, 0.4, -0.85, "rearGlass");
 }
+
+// ---- Wheel wells (تامر, quarter after r194) ----
+// Above every tyre (top y=0.66) the arch opening (inner lip
+// y~0.71-0.76) was see-through: no backing behind the wheel, only
+// three arch-trim layers (body-colour flare x0.905, paintDark band
+// x0.895, black liner segments x0.83) floating over a slot you
+// could see through to the other side of the car. Each wheel now
+// gets ONE dark tub: a half-cylinder shell (radius 0.40 around the
+// axle, from the arch lip x=+-0.85 inward) closed by a half-disc
+// backing at |x|=0.54. The backing sits that deep because a front
+// tyre at full lock sweeps its inner corner to |x|=0.551 (12-agent
+// audit: a backing at the tyre's inner face 0.69 is crossed at
+// ~4 degrees of steer); 0.54 keeps 11 mm clearance, and every tyre
+// point stays within 0.348 m of the axle centre, inside the 0.40
+// shell. The arc runs 20 degrees below axle height at both ends
+// (lowest y=0.19, never under the road) so the slots fore/aft of
+// the tyre close too. The black liner segments the shell replaces
+// are removed: 4 tubs x 36 tris in, 20 liner boxes x 12 tris out,
+// net -96 tris per car at every detail level, same dark bucket,
+// zero new draw calls. Row tuple is the tub bounds so Low culling
+// (maxDim 0.80), door split (z=+-1.35, |x|=0.695) and cabin
+// cutaway (y=0.46) predicates all leave it alone; row.well carries
+// side/axle for wellGeometry, like row.loft.
+export const WHEEL_WELL_SPEC = Object.freeze({
+  radiusM: 0.40, backingX: 0.54, lipX: 0.85, segments: 12,
+  arcPadRad: 0.35, // below axle height at both ends
+});
+export const WELL_TRIS = WHEEL_WELL_SPEC.segments * 3; // fan + shell
+{
+  const mat = (r) => MATERIALS[r[0]];
+  // Black arch-liner segments at |x|=0.83: the tub shell now does
+  // their job continuously instead of in 5 floating slices.
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const r = PARTS[i];
+    if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.83) < 0.001
+        && Math.abs(Math.abs(r[5]) - 1.35) < 0.4 && r[4] < 0.8)
+      PARTS.splice(i, 1);
+  }
+  for (const side of [-1, 1]) for (const axle of [-1.35, 1.35]) {
+    const row = [4, 0, 0, side * 0.695, 0.46, axle, 0.31, 0.54, 0.80, 0, 0, 0];
+    row.well = { side, axle };
+    row.sculpt = 1;
+    PARTS.push(row);
+  }
+}
 // Gear lever that belongs to the gate above: thin stalk, knob with
 // chrome ring, tilts sideways+fore/aft into its gate slot so the
 // driver's hand (drive-pose gearKnobPos) stays on the knob.
@@ -709,6 +754,7 @@ const roundedSteps = (r) => {
   return min >= 0.09 ? 2 : 1;
 };
 export const rowTriangles = (r, detailed = false) => {
+  if (r.well) return WELL_TRIS;
   if (r.loft) return LOFT_TRIS[r.loft];
   if (r[1] !== 0) return Math.max(5, Math.round(r[9])) * 4;
   const m = detailed ? roundedSteps(r) : 0;
@@ -860,8 +906,45 @@ function loftGeometry(THREE, name) {
   return geo;
 }
 
+// Wheel-well tub: half-disc backing fan at |x|=backingX (normal
+// outward) + half-cylinder shell to the arch lip (normals radial
+// inward, the surface seen over the tyre). Single-sided on
+// purpose: from inside the body it is never the visible surface,
+// and the opposite wheel's tub covers the through-view. Winding
+// flips with side so the front face is the visible one.
+function wellGeometry(THREE, { side, axle }) {
+  const { radiusM: R, backingX, lipX, segments: N, arcPadRad } = WHEEL_WELL_SPEC;
+  const cy = CAR_SPEC.wheelRadiusM;
+  const pos = [], nor = [], idx = [];
+  const pt = (x, t) => [side * x, cy + R * Math.sin(t), axle + R * Math.cos(t)];
+  const arc = [];
+  for (let i = 0; i <= N; i++) arc.push(-arcPadRad + (Math.PI + 2 * arcPadRad) * i / N);
+  // Backing fan: centre + arc ring at backingX.
+  pos.push(side * backingX, cy, axle); nor.push(side, 0, 0);
+  for (const t of arc) { pos.push(...pt(backingX, t)); nor.push(side, 0, 0); }
+  for (let i = 0; i < N; i++)
+    if (side > 0) idx.push(0, i + 2, i + 1); else idx.push(0, i + 1, i + 2);
+  // Shell: arc ring at backingX and at lipX, radial-inward normals.
+  const base = pos.length / 3;
+  for (const x of [backingX, lipX])
+    for (const t of arc) {
+      pos.push(...pt(x, t));
+      nor.push(0, -Math.sin(t), -Math.cos(t));
+    }
+  for (let i = 0; i < N; i++) {
+    const a = base + i, b = base + N + 1 + i, c = b + 1, d = a + 1;
+    if (side > 0) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
 function partGeometry(THREE, row, detailed = false) {
   const [, shape, , x, y, z, a, b, c, d, e, f, g] = row;
+  if (row.well) return wellGeometry(THREE, row.well);
   if (row.loft) return loftGeometry(THREE, row.loft);
   let geo, rx, ry, rz;
   if (shape === 0) {
