@@ -232,7 +232,8 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
     }
   }
   assert.ok(tipY.every(y => y < 0.73), `أطراف أصابع موجودة ${tipY}`);
-  assert.ok(tipY[1] < tipY[3] - 0.02, `وسطى أطول من خنصر ${tipY}`);
+  assert.ok(tipY[1] < tipY[3] - 0.012, // خنصر أطول تشريحيًا 58مم (10:27)
+     `وسطى أطول من خنصر ${tipY}`);
   assert.ok(deltoidInner < 0.15 && deltoidOuter < 0.23,
     `دالية مندمجة داخل ${deltoidInner} خارج ${deltoidOuter}`);
 }
@@ -569,7 +570,7 @@ console.log('atlas deferral PASS');
 /* مراجعة 12 (2026-12-31): ياقة مفتوحة، ثنية فوق الكم، خصر جلابية،
    حافة بنطلون، عمق قبضة موبايل — بلا مثلثات جديدة */
 {
-  assert.equal(g.triangles, 6104, '5992 + 96 مقطع أصابع 8 نقاط جولة 09:57');
+  assert.equal(g.triangles, 5752, '6104 +240 أربطة/حاجب −592 قطاعات رأس/جذع/ساق جولة 10:27');
   const spanAt = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
     for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
       if (y > y0 && y < y1 && Math.abs(geo.positions[v * 3]) < 0.19) { mn = Math.min(mn, geo.positions[v * 3]);
@@ -636,7 +637,7 @@ console.log('atlas deferral PASS');
       if (y > y0 && y < y1 && x > 0.15) mx = Math.max(mx, x); } return mx; };
   assert.ok(outerX(0.894, 0.898) - outerX(0.884, 0.888) >= 0.001,
     `أسورة كم متدرجة لا بوق ${outerX(0.894, 0.898)} vs رسغ ${outerX(0.884, 0.888)}`); // 09:12
-  assert.equal(ls.triangles, 6008, 'كم طويل: 5896 + 96 أصابع (09:57)');
+  assert.equal(ls.triangles, 5656, 'كم طويل: 5896 + 96 أصابع (09:57)');
   console.log('seq585 critique fixes PASS');
 }
 
@@ -891,7 +892,8 @@ console.log('atlas deferral PASS');
     if (Math.abs(x) < 0.003 && y > 1.524 && y < 1.543) lipZ = Math.max(lipZ, z);
     if (Math.abs(x) < 0.003 && y > 1.5325 && y < 1.5345) contactZ = Math.max(contactZ, z);
   }
-  assert.ok(tipZ >= 0.099 && tipZ <= 0.103, `طرف أنف ${tipZ}`);
+  assert.ok(tipZ >= 0.097 && tipZ <= 0.103, // طرف 98مم أهدأ (10:27)
+     `طرف أنف ${tipZ}`);
   assert.ok(lipZ >= 0.083, `شفتان بارزتان لا خط ${lipZ}`);
   // حذاء 262مم وحافة بنطلون ضيقة
   let toeZ = -9, heelZ = 9;
@@ -928,7 +930,8 @@ console.log('atlas deferral PASS');
   poseSit(rigSit, 0, { seatHeight: 0.45, lean: 0.3 });
   const b = rigSit.userData.bones;
   assert.ok(b.thighL.rotation.z > 0 && b.thighR.rotation.z < 0, 'ركب الجلوس للداخل لا للجار');
-  assert.ok(Math.abs(b.footL.rotation.x + 0.11) < 1e-9, 'قدم الجلوس لا تغوص مع الميلان');
+  assert.ok(Math.abs(b.footL.rotation.x + 0.135) < 1e-9, // نعل مستوٍ مقاس FK (10:27)
+     'قدم الجلوس لا تغوص مع الميلان');
   console.log('round0912 fixes PASS');
 }
 
@@ -1012,4 +1015,19 @@ console.log('atlas deferral PASS');
     assert.equal(bad, 0, 'أوزان مجموعها 1');
   }
   console.log('round0957 fixes PASS');
+}
+
+/* جولة 10:27: استعادة 09:57 بعد كتابة فوقها + 12 مراجعة */
+{
+  const lens = FINGERS.map(([, , l]) => l[0] + l[1] + l[2]);
+  assert.ok(lens[0] / lens[1] > 0.88 && lens[3] / lens[1] > 0.74,
+    `نسب أصابع تشريحية ${lens}`); // سبابة/خنصر لا جذوع
+  const amp14 = walkAmpForSpeed(1.4);
+  assert.ok(amp14 > 1.08 && amp14 < 1.16, `سعة مشي 1.4م/ث ${amp14}`); // إيقاع ~119
+  assert.equal(walkAmpForSpeed(0), 0, 'وقوف عند سرعة صفر');
+  const far = buildPersonGeometry({ detail: 'far' });
+  assert.ok(far.triangles <= 2650, `بعيد داخل السقف ${far.triangles}`);
+  const low = buildPersonGeometry({ detail: 'low' });
+  assert.ok(low.triangles < 3900, `منخفض أرخص ${low.triangles}`);
+  console.log('round1027 fixes PASS');
 }

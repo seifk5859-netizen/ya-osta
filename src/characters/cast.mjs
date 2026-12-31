@@ -19,11 +19,12 @@ export const CAST = Object.freeze({
   father: { name: 'الأب', opts: { faceW: 1.03, jawW: 1.08, noseW: 1.1, browT: 1.25, eyeGap: 0.98, height: 1.70, build: 1.20, skin: 0xa9764f,
     shirt: 0x67784f, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a, // زيتوني لا يطابق جلابية الحاج (08:57)
     beard: 0x9a9a94, longSleeve: true } },
-  sister: { name: 'الأخت', opts: { faceW: 0.94, jawW: 0.9, noseW: 0.9, browT: 0.8, eyeGap: 1.04, height: 1.61, build: // ثانوية لا أطول من الأم (09:27)
+  sister: { name: 'الأخت', opts: { faceW: 1.01, jawW: 0.84, noseW: // وش قلب (10:27)
+       0.9, browT: 0.8, eyeGap: 1.04, height: 1.61, build: // ثانوية لا أطول من الأم (09:27)
      0.90, skin: 0xb87a52, // كان داخل تعليق فلا يُطبق (08:57)
     shirt: 0x2c4a7c, pants: 0x7a99c2, shoe: 0x20242b, hijab: 0xcfc6b4,
     backpack: 0xd64570, longSleeve: true } },
-  brother: { name: 'الأخ', opts: { faceW: 0.95, jawW: 0.92, noseW: 0.95, browT: 0.95, eyeGap: 1.02, height: 1.55, build: 0.82, skin: 0x6f4527, // درجة أغمق توزع الطاقم بلا إيحاء مهني (09:27)
+  brother: { name: 'الأخ', opts: { faceW: 0.95, jawW: 0.92, noseW: 0.95, browT: 0.95, eyeGap: 1.02, height: 1.55, build: 0.82, skin: 0x8c5c34, // أقرب لعائلته لا قطيعة (10:27) // درجة أغمق توزع الطاقم بلا إيحاء مهني (09:27)
     shirt: 0xc1272d, pants: 0x1e2a44, shoe: 0xc9c9c7, hair: 0x1a120b,
     shorts: true, longSleeve: false } },
   bawab: { name: 'البواب', opts: { faceW: 1.02, jawW: 1.1, noseW: 1.15, browT: 1.3, eyeGap: 0.96, height: 1.65, build: 1.12, skin: 0x9c6a44, // ليس الأغمق وحده (08:42)
@@ -35,20 +36,20 @@ export const CAST = Object.freeze({
     hair: 0x9d988e, robe: 0xa89a7c, cap: 0xe9e3d3, beard: 0xf4f1e8, // لحية بيضاء فوق جلابية أغمق (09:12) // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { faceW: 1.08, jawW: 1.06, noseW: 1.05, browT: 0.9, eyeGap: 1.0, height: 1.65, build: 1.08,
-    skin: 0xc68863, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
+    skin: 0x9a6a42, // أقرب لابنها كريم (10:27) shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
     hijab: 0xd9a441, robe: 0x4a2f54, longSleeve: // فصل جلابية عن ما تحتها (09:27)
      true } }, // خردلي لا عنابي مكرر (08:57)
-  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.94, jawW: 0.94, noseW: 0.92, browT: 1.05, eyeGap: 0.98, height: 1.63, build: 0.92, // رجل قصير (08:42)
+  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 1.05, eyeGap: 1.04, // وش مربع (10:27) height: 1.63, build: 0.92, // رجل قصير (08:42)
     skin: 0xb07a52, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
-  doaa_nurse: { name: 'دعاء', opts: { faceW: 0.97, jawW: 0.93, noseW: 0.94, browT: 0.85, eyeGap: 1.03, height: 1.70, build: 1.02,
+  doaa_nurse: { name: 'دعاء', opts: { faceW: 1.04, jawW: 0.87, noseW: 0.94, browT: 1.02, eyeGap: 1.03, height: 1.70, build: 0.91, // قلب ونحيفة وحاجب أسمك (10:27)
     skin: 0x96613e, shirt: 0x2f6f8f, pants: 0x265a75, shoe: 0xf0eee8,
     hijab: 0xf2efe9, longSleeve: true } }, // سكراب أزرق وحجاب أبيض يقرأ تمريضًا (09:12) // أطول وأغمق وبلا نضارة مكررة (08:42)
   karim_student: { name: 'كريم', opts: { faceW: 0.92, jawW: 0.9, noseW: 1.0, browT: 1.0, eyeGap: 0.99, height: 1.76, build: 0.84, // طويل نحيف (08:42)
     skin: 0x7c4f2e, shirt: 0xe8e4da, pants: 0x33506e, shoe: // قميص أبيض وجينز يومي لا برتقالي مشبع (09:27)
      0xc4bfb2,
     hair: 0x17120f, backpack: 0x24344d, longSleeve: false } }, // كم قصير في حر مصر (09:12)
-  abu_fady: { name: 'أبو فادي', opts: { faceW: 1.09, jawW: 1.12, noseW: 1.12, browT: 1.15, eyeGap: 1.01, height: 1.78, build: 1.30, // ممتلئ فعلًا (08:42)
+  abu_fady: { name: 'أبو فادي', opts: { faceW: 1.03, jawW: 1.12, // الفك هو المميز لا العرض كله (10:27) noseW: 1.12, browT: 1.15, eyeGap: 1.01, height: 1.78, build: 1.30, // ممتلئ فعلًا (08:42)
     skin: 0x8f5b38, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
     hair: 0x2a2320, moustache: 0x4a403a, apron: 0x4f3b2a,
     longSleeve: false } }, // مريلة وكم قصير (09:12)
