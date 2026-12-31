@@ -619,8 +619,8 @@ export function planStreetNameSigns() {
         x: cx + (gasCorner ? -7.6 : sgn * (swap ? 8.5 : 11.2)),
         z: cz + (gasCorner ? -11.2 : sgn * (swap ? 11.2 : 8.5)),
         cornerOff: gasCorner ? 7.6 : 8.5,
-        plateW: 1.7, plateH: .32, plateY: 2.62,
-        poleH: 3.05, color: 0x123e8f,
+        plateW: 2.1, plateH: .4, plateY: 2.7,
+        poleH: 3.15, color: 0x1450b4,
         plates: [
           { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
             nameIdx: vi, faces: ['E', 'W'],
@@ -4248,11 +4248,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         ...Object.values(STREET_NAMES.h)];
       streetNames.forEach((nm, i) => {
         const x0 = (i % 4) * 512, y0 = 2048 + Math.floor(i / 4) * 96;
-        g.fillStyle = '#123e8f'; g.fillRect(x0, y0, 512, 96);
-        g.strokeStyle = '#f4f1e6'; g.lineWidth = 5;
-        g.strokeRect(x0 + 9, y0 + 9, 494, 78);
+        g.fillStyle = '#1450b4'; g.fillRect(x0, y0, 512, 96);
+        g.strokeStyle = '#f4f1e6'; g.lineWidth = 4;
+        g.strokeRect(x0 + 7, y0 + 7, 498, 82);
         g.fillStyle = '#ffffff';
-        g.font = 'bold 50px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+        g.font = 'bold 58px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(nm, x0 + 256, y0 + 51, 470);
       });
