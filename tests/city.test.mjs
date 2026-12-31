@@ -228,8 +228,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // bt: قاعدة/قمة أكبر بنفس الصناديق (seq1288: بالكاد تُرى) فصفر مثلثات
   assert.equal(city.stats.streetNameBaseW, .52);
   assert.equal(city.stats.streetNameBaseH, .3);
-  assert.equal(city.stats.streetNameCapW, .24);
-  assert.equal(city.stats.streetNameCapH, .14);
+  assert.equal(city.stats.streetNameCapW, .3);
+  assert.equal(city.stats.streetNameCapH, .16);
+  assert.equal(city.stats.streetNamePlateH, .5);
+  assert.equal(city.stats.streetNamePoleW, .12);
   assert.equal(city.stats.signAtlasPx, '2048x2560');
   assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 121000,
     `chunkTris ${city.stats.chunkTris}`);
@@ -1260,7 +1262,7 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
       assert.ok(!(sg.x > c.minX && sg.x < c.maxX && sg.z > c.minZ && sg.z < c.maxZ),
         'عمود داخل مصدّم');
     assert.equal(sg.color, 0x1450b4); // bp: مينا أزرق أفتح
-    assert.equal(sg.plateW, 2.1); assert.equal(sg.plateH, .4);
+    assert.equal(sg.plateW, 2.1); assert.equal(sg.plateH, .5); // bu
     assert.equal(sg.plates.length, 2);
     assert.equal(sg.plates[0].axis, 'v'); assert.equal(sg.plates[1].axis, 'h');
     assert.equal(sg.plates[0].name, STREET_NAMES.v[sg.cx]);
