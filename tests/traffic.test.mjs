@@ -5,7 +5,7 @@ import {
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
-  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT, parkBrakeLight, brakeTailEmissive,
+  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT, parkBrakeLight, brakeTailEmissive, brakeHoldState,
 } from '../src/roads/traffic.mjs';
 import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE, pedestrianState } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
@@ -1255,6 +1255,72 @@ check('r260 نور فرملة: تصفير لحظة الإخفاء وحفظ stopp
   assert.ok(Math.abs(brakeTailEmissive(1, 1) - 2.4) < 1e-9);
   assert.equal(brakeTailEmissive(NaN, NaN), 0.35);
   assert.deepEqual(parkBrakeLight(null), { level: 0, on: false, onFor: 0, stoppedFor: 0 });
+});
+check('r263 نور فرملة: hold صريح بلا حد 30ث وcreep يفرق عن الدواسة', () => {
+  // تصنيف من قيد IDM: توازن وقوف hold، قائد بعيد free، زحف مقيد creep
+  assert.equal(brakeHoldState(0, 0, 2.0, 2.0), 'hold');
+  assert.equal(brakeHoldState(0, 0, 3.6, 3.0), 'hold', 'نقل s0=3 لا يفلت');
+  assert.equal(brakeHoldState(0, 2.2, 40, 2.0), 'free', 'spawn بلا قيد');
+  assert.equal(brakeHoldState(0.8, -0.1, 3.5, 2.0), 'creep');
+  assert.equal(brakeHoldState(0.8, 0.4, Infinity, 2.0), 'free');
+  assert.equal(brakeHoldState(NaN, NaN, NaN, NaN), 'free');
+  // لاتش: نبضة زحف لا تطفي، وأمر انطلاق قوي يحرر
+  assert.equal(brakeHoldState(0.4, 0.1, 2.8, 2.0, 'hold'), 'hold');
+  assert.notEqual(brakeHoldState(0.4, 0.8, 2.8, 2.0, 'hold'), 'hold');
+  // دايس فرامل 45ث يفضل مولعًا (كان ينطفئ بعد 30ث)
+  let s = null;
+  for (let i = 0; i < 60 * 45; i++) s = brakeLightStep(s, 0, 0, 1 / 60, 'car', { hold: 'hold' });
+  assert.equal(s.on, true); assert.equal(s.level, 1);
+  // زاحف بترييح خفيف يفضل مولعًا، وبانطلاق واضح ينطفئ
+  s = brakeLightStep({ level: 1, on: true, onFor: 5 }, -0.1, 0.8, 0.1, 'car', { hold: 'creep' });
+  assert.equal(s.on, true, 'ترييح زحف');
+  s = brakeLightStep(s, 0.6, 1.0, 0.1, 'car', { hold: 'creep' });
+  assert.equal(s.on, false, 'انطلاق من زحف');
+  // free واقف لحظيًا بلا قيد: لا دواسة وهمية
+  assert.equal(brakeLightStep(null, 2.2, 0, 0.1, 'car', { hold: 'free' }).on, false);
+  // parked يغلب hold، وقيمة غريبة/قديمة ترجع للمسار القديم
+  assert.equal(brakeLightStep({ level: 1, on: true, onFor: 5 }, 0, 0, 0.1, 'car',
+    { parked: true, hold: 'hold' }).on, false);
+  assert.equal(brakeLightStep(null, 0, 0, 0.1, 'car', { hold: undefined }).on, true);
+  assert.equal(brakeLightStep(null, 0, 9, 0.1, 'car', { hold: 'hold' }).on, false, 'hold قديم بسرعة عالية');
+  assert.equal(brakeLightStep(null, -0.2, 9, 0.1, 'car', { hold: 'creep' }).on, false, 'creep قديم بسرعة عالية');
+});
+check('r263 طرف لطرف: واقف خلف عائق 45ث hold مولع بعد 30ث', () => {
+  const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0
+    && graph.nodes[e.from].z === -180);
+  const v = makeVehicle(edge, { s: 20, speed: 0, cruise: 9 });
+  const obsPos = positionOnEdge(graph, edge, 26);
+  let s = null, stoppedFrames = 0;
+  for (let i = 0; i < 60 * 45; i++) {
+    stepTraffic(graph, [v], 1 / 60, () => 0, [{ x: obsPos.x, z: obsPos.z }]);
+    s = brakeLightStep(s, v.accel, v.speed, 1 / 60, v.type, { hold: v.brakeHold });
+    if (v.speed < 0.3) stoppedFrames++;
+  }
+  assert.equal(v.brakeHold, 'hold');
+  assert.ok(stoppedFrames > 60 * 30, `واقف ${stoppedFrames / 60}ث`);
+  assert.equal(s.on, true, 'مولع بعد وقوف فوق 30ث');
+});
+check('r263 أسطول بمسار الإنتاج: hold مولع ووميض قصير صفر', () => {
+  const plan = planTrafficSignals(centers);
+  for (const seed of [1, 7, 42]) {
+    const rng = mulberry32(seed);
+    const vs = spawnVehicles(graph, 16, rng);
+    const states = new Map(); let shortOn = 0, holdStopped = 0, holdLit = 0;
+    for (let i = 0; i < 60 * 300; i++) {
+      stepTraffic(graph, vs, 1 / 60, rng, null, { t: i / 60, byKey: plan.byKey });
+      for (const v of vs) {
+        const prev = states.get(v) || { s: null, since: i };
+        const s = brakeLightStep(prev.s, v.accel, v.speed, 1 / 60, v.type, { hold: v.brakeHold });
+        if (prev.s && prev.s.on && !s.on && (i - prev.since) / 60 < 0.3) shortOn++;
+        states.set(v, { s, since: prev.s && s.on === prev.s.on ? prev.since : i });
+        if (v.brakeHold === 'hold' && v.speed < 0.3) { holdStopped++; if (s.level > 0.9) holdLit++; }
+      }
+    }
+    assert.equal(shortOn, 0, `seed${seed} حلقات قصيرة ${shortOn}`);
+    assert.ok(holdStopped > 0 && holdLit / holdStopped > 0.95,
+      `seed${seed} hold مولع ${holdLit}/${holdStopped}`);
+    console.log(`   seed${seed} hold مولع ${(100 * holdLit / holdStopped).toFixed(1)}% قصير ${shortOn}`);
+  }
 });
 check('r255 أسطول: وميض قصير أقل والواقف مولع دائمًا بعد التنعيم', () => {
   const plan = planTrafficSignals(centers);
