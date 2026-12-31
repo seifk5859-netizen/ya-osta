@@ -420,17 +420,37 @@ export function groundHeightAt(plan, x, z) {
 // والجهتان بنفس اللون عند نفس z كالبردورة الحقيقية. نقية بلا
 // rnd فخريطة المدينة ثابتة، وبلا مصدّمات (شفّة 6سم تُخطى).
 export function planMainStreetCurbs() {
+  return planAllStreetCurbs().filter(b => b.axis === 'v' && b.center === 0);
+}
+
+// بردورة كل الشوارع (حزمة ba): نفس بلوك الرئيسي ممتدًا لكل محور
+// رأسي وأفقي، فتُقرأ حواف الأسفلت مرتفعة أبيض/أسود في المدينة
+// كلها لا شارعًا واحدًا. المحاور عند مضاعفات BLOCK، والمقاطع
+// 46م بين تقاطعين فلا بلوك داخل صندوق تقاطع ولا على زبرا
+// (الزبرا داخل |إزاحة|<=6.3 والبردورة عند 7.0..7.3 من المحور)،
+// وبلوكا الطرف منحدرا عبور واطيان عند كل ركن. طور التناوب
+// ينعكس كل مقطع ويختلف بطور المحور فلا تتطابق الشوارع المتجاورة.
+// نقية بلا rnd وبلا مصدّمات.
+export function planAllStreetCurbs() {
   const blocks = [], half = (BLOCK - ROAD_W) / 2; // 23م: نصف بلاطة
-  for (const side of [-1, 1]) {
-    let run = 0;
-    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK, run++)
-      for (let i = 0; i < half; i++) { // 23 بلوكًا × 2م = 46م
-        const z = bz - half + 1 + i * 2, ramp = i === 0 || i === half - 1;
-        blocks.push({ x: side * (ROAD_W / 2 + .15), z, side, len: 1.96,
-          width: .3, top: ramp ? .12 : .24, kind: ramp ? 'ramp' : 'paint',
-          paint: ramp ? null : (i + run) % 2 ? 'white' : 'black' });
+  const centers = [];
+  // محاور الحافة ±180 بلا بردورة: بره المدينة وتفتح خلايا chunk جديدة
+  for (let c = -CITY_SIZE / 2 + BLOCK; c < CITY_SIZE / 2; c += BLOCK) centers.push(c);
+  for (const axis of ['v', 'h'])
+    centers.forEach((center, ci) => {
+      for (const side of [-1, 1]) {
+        let run = 0;
+        for (let bc = -CITY_SIZE / 2 + BLOCK / 2; bc < CITY_SIZE / 2; bc += BLOCK, run++)
+          for (let i = 0; i < half; i++) { // 23 بلوكًا × 2م = 46م
+            const t = bc - half + 1 + i * 2, ramp = i === 0 || i === half - 1;
+            const off = center + side * (ROAD_W / 2 + .15);
+            blocks.push({ x: axis === 'v' ? off : t, z: axis === 'v' ? t : off,
+              axis, center, side, len: 1.96, width: .3,
+              top: ramp ? .12 : .24, kind: ramp ? 'ramp' : 'paint',
+              paint: ramp ? null : (i + run + ci) % 2 ? 'white' : 'black' });
+          }
       }
-  }
+    });
   return blocks;
 }
 
@@ -4302,16 +4322,34 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // صفر draw calls جديدة، و10 مثلثات/بلوك بلا قاع. تدرّج لون
   // حتمي خفيف لكل بلوك (دهان مستهلك لا بلاستيك موحّد)، والأبيض
   // دافئ والأصفر/الأسود المسطح القديم اتشال فلا طبقتين متنافستين.
-  for (const b of planMainStreetCurbs()) {
+  for (const b of planAllStreetCurbs()) {
     const base = b.kind === 'ramp' ? 0xb8ab90
       : b.paint === 'white' ? 0xf4efe2 : 0x23262a;
-    const col = new THREE.Color(base)
-      .multiplyScalar(.92 + hash01(b.z * 10 + b.side) * .08);
+    // المنحدرات بلون خرساني موحّد: منحدرا الركن (رأسي/أفقي)
+    // يتداخلان في مربع 28سم عند كل ركن، فتوحيد اللون يجعل
+    // التداخل غير مرئي بدل وميض وجهين بلونين.
+    const col = new THREE.Color(base);
+    if (b.kind !== 'ramp')
+      col.multiplyScalar(.92 + hash01((b.axis === 'h' ? b.x : b.z) * 10 + b.side + (b.center || 0)) * .08);
     if (b.kind === 'ramp') { // منحدرات التقاطع صناديق كما هي
-      pushTrim(M(b.x, b.top / 2, b.z, b.width, b.top, b.len), col);
+      pushTrim(b.axis === 'h'
+        ? M(b.x, b.top / 2, b.z, b.len, b.top, b.width)
+        : M(b.x, b.top / 2, b.z, b.width, b.top, b.len), col);
       curbRampBlocks++;
+    } else if (b.axis === 'h') {
+      // نفس البلوك المدهون 3 أوجه مدوّرًا للشوارع الأفقية:
+      // سطح + وجه أسفلت (نحو المحور) + وجه رصيف.
+      const cc = [col.r ?? 1, col.g ?? 1, col.b ?? 1];
+      const x0 = b.x - b.len / 2, x1 = b.x + b.len / 2;
+      const z0 = b.z - b.width / 2, z1 = b.z + b.width / 2;
+      openingQuads.push(
+        [[x0, b.top, z0], [x1, b.top, z0], [x1, b.top, z1], [x0, b.top, z1], cc, [0, 1, 0]],
+        [[x0, 0, b.z - b.side * b.width / 2], [x1, 0, b.z - b.side * b.width / 2],
+         [x1, b.top, b.z - b.side * b.width / 2], [x0, b.top, b.z - b.side * b.width / 2],
+         cc, [0, 0, -b.side]]); // وجه الرصيف 6سم فوق البلاطة يُحذف توفيرًا (ba)
+      curbPaintSegs++;
     } else {
-      // بلوك مدهون 3 أوجه (سطح+وجه أسفلت+وجه رصيف) بدل صندوق
+      // بلوك مدهون وجهين (سطح+وجه أسفلت+وجه رصيف) بدل صندوق
       // 10 مثلثات: وجها الطرفين داخل فاصل مونة 4سم لا يُقرآن.
       const cc = [col.r ?? 1, col.g ?? 1, col.b ?? 1];
       const x0 = b.x - b.width / 2, x1 = b.x + b.width / 2;
@@ -4320,10 +4358,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [[x0, b.top, z0], [x1, b.top, z0], [x1, b.top, z1], [x0, b.top, z1], cc, [0, 1, 0]],
         [[b.x - b.side * b.width / 2, 0, z0], [b.x - b.side * b.width / 2, 0, z1],
          [b.x - b.side * b.width / 2, b.top, z1], [b.x - b.side * b.width / 2, b.top, z0],
-         cc, [-b.side, 0, 0]],
-        [[b.x + b.side * b.width / 2, 0, z1], [b.x + b.side * b.width / 2, 0, z0],
-         [b.x + b.side * b.width / 2, b.top, z0], [b.x + b.side * b.width / 2, b.top, z1],
-         cc, [b.side, 0, 0]]);
+         cc, [-b.side, 0, 0]]); // وجه الرصيف 6سم فوق البلاطة يُحذف توفيرًا (ba)
       curbPaintSegs++;
     }
     curbBlocks++;
@@ -4798,7 +4833,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       beachCabins * 3 + laundryCloths + shopLanterns * 2 +
       cornicheBenches + bikeRacks * 3 + volleyNets * 9 + fountainJets +
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 +
-      cornerPaving * 2 + curbPaintSegs * 6 + curbRampBlocks * 10,
+      cornerPaving * 2 + curbPaintSegs * 4 + curbRampBlocks * 10,
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -4810,7 +4845,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     openingFrameLowDrop, balconyLowDropQuads,
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
-    curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 6 + curbRampBlocks * 10,
+    curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4 + curbRampBlocks * 10,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
