@@ -405,6 +405,18 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     `shutters closed ${city.stats.shopShuttersClosed} half ${city.stats.shopShuttersHalf}`);
   assert.ok(city.stats.shopShuttersClosed +
     city.stats.shopShuttersHalf <= plan.signs.length);
+  // 18:30 داخلية المحل لا تتمدد مع عرض المبنى: قصّ الخلية
+  // 491.5x121px يناسب لوحًا عرضه 11.01م بارتفاع 2.71م، والأوسع
+  // (حتى 15.7م) يكرر آخر شريط مرآتيًا بعامل حتى 1.43 بدل تمديد
+  // الصورة 1.43 مرة، فالتمدد الفعلي <=1.00 وثلاجة السوق المرسومة
+  // 74px سقف عرضها 1.66م لا 2.36م. صفر مثلثات/draw calls جديدة.
+  assert.ok(city.stats.shopInteriorRepeatMax > 1.3 &&
+    city.stats.shopInteriorRepeatMax <= 1.43,
+    `interior repeat ${city.stats.shopInteriorRepeatMax}`);
+  assert.ok(city.stats.shopInteriorStretchAfterMax <= 1.001,
+    `interior stretch ${city.stats.shopInteriorStretchAfterMax}`);
+  assert.ok(city.stats.shopInteriorFridgeMaxW <= 1.66,
+    `fridge width ${city.stats.shopInteriorFridgeMaxW}`);
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
   assert.equal(city.stats.facadeLowDropQuads, 2868); // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
   assert.equal(city.stats.facadeLowDropTris, 5736);
