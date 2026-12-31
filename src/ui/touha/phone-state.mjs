@@ -294,7 +294,7 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
   state.offer.expiresIn = Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, num(state.offer.expiresIn)) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; /* r242 عرض مجمّد بأجرة فاسدة كان يُمسح قبل فحص الموت */
   const fareNum = num(state.offer.fare);
-  if (!Number.isFinite(fareNum) || fareNum < 0 || fareNum > 1e6 || (fareNum > 0 && Math.round(fareNum) === 0)) { const bad = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: false, reason: 'bad_offer', offer: bad, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; } // أجرة سالبة من حفظ مسترجع لا تولّد طلبًا بأجرة -500
+  if (!Number.isFinite(fareNum) || fareNum < 0 || fareNum > 1e6 || (fareNum > 0 && Math.round(fareNum) === 0)) { const bad = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: false, reason: 'bad_offer', expired: true, accepted: false, offer: bad, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; /* r302 أجرة فاسدة كانت تمسح العرض بلا حدث نهائي فيفضل مرشح المضيف معلقًا */ } // أجرة سالبة من حفظ مسترجع لا تولّد طلبًا بأجرة -500
   state.offer.fare = Math.round(fareNum);
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; /* r241 فحص الانتهاء قبل الموت كان يمسح العرض المجمّد */
   if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }

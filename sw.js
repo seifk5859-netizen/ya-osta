@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r304-shahd-2027-01-01';
+const BUILD = 'r305-touha-2027-01-01';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -208,7 +208,7 @@ self.addEventListener('fetch', (event) => {
   // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش.
   if (request.mode === 'navigate') {
     const scopePath252 = new URL(self.registration.scope).pathname;
-    if (url.pathname !== scopePath252 && url.pathname !== scopePath252 + 'index.html') return; /* r252 استعادة r250: مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
+    if (url.pathname !== scopePath252 && url.pathname !== scopePath252.replace(/\/$/, '') && url.pathname !== scopePath252 + 'index.html') return; /* r302 عنوان محفوظ بلا شرطة أخيرة كان لا يُخدم أوفلاين رغم كاش كامل */ /* r252 استعادة r250: مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
     event.respondWith(networkFirst(event, request, NAV_TIMEOUT_MS, './index.html'));
     return;
   }
@@ -245,8 +245,9 @@ self.addEventListener('fetch', (event) => {
       /* r247 إعادة تحقق أصل داخل كاش بناء قديم كانت تخلط تكستشر جديدًا بكود قديم: لقطة البناء لا تكتب وقت التشغيل */
       return cached;
     }
-    const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
-    /* r272 أصل وقت تشغيل من نشر مستقبلي كان يُختم داخل كاش البناء القديم فيخلط النسخ للأبد: لا كتابة */
-    return response;
+    try { const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
+      /* r272 أصل وقت تشغيل من نشر مستقبلي كان يُختم داخل كاش البناء القديم فيخلط النسخ للأبد: لا كتابة */
+      return response;
+    } catch { return new Response('', { status: 504, statusText: 'asset unavailable offline' }); } /* r302 أصل غير مخزّن أوفلاين كان يرفض respondWith بخطأ شبكة خام بعد 20ث */
   })());
 });

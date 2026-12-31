@@ -95,7 +95,7 @@ export function createAudioEngine(opts = {}) {
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } if (ambTimer) { clearTimeout(ambTimer); ambTimer = null; } if (ambRetry205) { clearTimeout(ambRetry205); ambRetry205 = null; } if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } radioStatic = null; /* r250 إعادة فتح بعد إغلاق خارجي كانت تسرّب مؤقّتات وتقتل الوشوشة للأبد */ // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
       { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (!unlocked) { hornWant = false; pendingHorn = 0; stopHornInner(); stopTransients(); } else { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (pendingHorn) { const fresh = Date.now() - pendingHorn < 1500; pendingHorn = 0; if (fresh) api.horn(); } if (hornWant && !hornNode && !hornCapped) setHorn(true); } }); } catch {} } // r73 مقاطعة مكالمة تصفّر رغبة الكلاكس: صوبع اترفع أثناءها لا يزن بعد الرجوع، وفريم المضيف يعيد التأكيد لو لسه ممسوك
-      try { if (visHandler242) globalThis.document?.removeEventListener?.('visibilitychange', visHandler242); visHandler242 = () => { if (globalThis.document.hidden) { hornWant = false; stopHornInner(); stopTransients(); stopEngine(); stopAmbienceInner(); if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } } else if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); }; /* r300 إخفاء التبويب كان يسيب موتور وأجواء وراديو يرنوا للأبد */ globalThis.document?.addEventListener?.('visibilitychange', visHandler242); } catch {} /* r242 مستمع إخفاء عالمي كان مربوطًا بأول محرك للأبد فإعادة التركيب بلا حماية */ /* r219 أحداث عالقة في تبويب مخفي: مؤقتات مخنوقة وAudioContext شغال */ master = ctx.createGain();
+      try { if (visHandler242) globalThis.document?.removeEventListener?.('visibilitychange', visHandler242); visHandler242 = () => { if (globalThis.document.hidden) { hornWant = false; stopHornInner(); stopTransients(); stopEngine(); stopAmbienceInner(); if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } } else { if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); if (radioStation !== 'off' && !radioTimer && !radioPaused) { const st302 = radioStation; radioStation = 'off'; try { api.setRadio(st302); } catch {} } } }; /* r302 راديو كان يموت للأبد بعد إخفاء/إظهار التبويب: مؤقته يُقتل عند الإخفاء ولا يُبنى عند الإظهار فمحطة مختارة صامتة لحد تبديلها يدويًا */ /* r300 إخفاء التبويب كان يسيب موتور وأجواء وراديو يرنوا للأبد */ globalThis.document?.addEventListener?.('visibilitychange', visHandler242); } catch {} /* r242 مستمع إخفاء عالمي كان مربوطًا بأول محرك للأبد فإعادة التركيب بلا حماية */ /* r219 أحداث عالقة في تبويب مخفي: مؤقتات مخنوقة وAudioContext شغال */ master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       try { radioBus = ctx.createGain(); radioBus.gain.value = RADIO_BUS_GAIN; radioBus.connect(master); } catch { radioBus = null; } // r205 فشل الباص يرجع التوصيل المباشر بـmaster
       try { if (!ctx.createDynamicsCompressor) throw 0; // محدِّد: تكديس الأصوات لا يقصّ؛ رميه لا يقتل الصوت كله
@@ -224,7 +224,7 @@ export function createAudioEngine(opts = {}) {
     const tau291 = on269 ? 0.003 : 0.09; /* r291 هجوم 10ms كان يسيب أول 30ms من الكلاكس فوق ميكس شبه كامل وقمته في 8ms */
     try { if (radioBus && ctx) { radioBus.gain.cancelScheduledValues?.(ctx.currentTime); radioBus.gain.setTargetAtTime(on269 ? 0.35 : RADIO_BUS_GAIN, ctx.currentTime, tau291); } } catch {} /* r300 رجوع مجدول كان يلتقط داكينج قديم */
     try { if (engine?.g && ctx) { engine.g.gain.cancelScheduledValues?.(ctx.currentTime); engine.g.gain.setTargetAtTime((engine.baseGain269 ?? engine.g.gain.value) * (on269 ? 0.5 : 1), ctx.currentTime, tau291); } } catch {} /* r270 داكينج أعمق وأسرع: الكلاكس يصل قمته في 8ms */
-    try { const b291 = engine?.bases291; if (b291 && ctx) { const dk291 = on269 ? 0.5 : 1; /* r291 طبقات الموتور كانت تعتمد على نداء setEngine التالي، وعند كروز ثابت الخروج المبكر يخليها بلا داكينج للأبد طول الكلاكس ومخفّضة بعده */ engine.barkGain?.gain.setTargetAtTime(b291.bark * dk291 * (1 - cabin * 0.35) * b291.dist, ctx.currentTime, tau291); engine.intakeGain?.gain.setTargetAtTime(b291.intake * dk291 * (1 - cabin * 0.5) * b291.dist, ctx.currentTime, tau291); engine.noiseGain?.gain.setTargetAtTime(b291.noise * dk291 * (1 - cabin * 0.35) * b291.dist, ctx.currentTime, tau291); engine.roadGain?.gain.setTargetAtTime(b291.road * dk291 * (1 - cabin * 0.45) * b291.dist, ctx.currentTime, tau291); engine.depth?.gain.setTargetAtTime((engine.depthBase291 ?? 0) * dk291, ctx.currentTime, tau291); } } catch {}
+    try { const b291 = engine?.bases291; if (b291 && ctx) { const dk291 = on269 ? 0.5 : 1; /* r291 طبقات الموتور كانت تعتمد على نداء setEngine التالي، وعند كروز ثابت الخروج المبكر يخليها بلا داكينج للأبد طول الكلاكس ومخفّضة بعده */ engine.barkGain?.gain.cancelScheduledValues?.(ctx.currentTime); engine.intakeGain?.gain.cancelScheduledValues?.(ctx.currentTime); engine.noiseGain?.gain.cancelScheduledValues?.(ctx.currentTime); engine.roadGain?.gain.cancelScheduledValues?.(ctx.currentTime); engine.depth?.gain.cancelScheduledValues?.(ctx.currentTime); /* r302 رجوع سبايك نقلة مجدول كان يلغي داكينج الكلاكس بعد 140-160ms أو يعلّق الطبقات مخفضة عند كروز ثابت */ engine.barkGain?.gain.setTargetAtTime(b291.bark * dk291 * (1 - cabin * 0.35) * b291.dist, ctx.currentTime, tau291); engine.intakeGain?.gain.setTargetAtTime(b291.intake * dk291 * (1 - cabin * 0.5) * b291.dist, ctx.currentTime, tau291); engine.noiseGain?.gain.setTargetAtTime(b291.noise * dk291 * (1 - cabin * 0.35) * b291.dist, ctx.currentTime, tau291); engine.roadGain?.gain.setTargetAtTime(b291.road * dk291 * (1 - cabin * 0.45) * b291.dist, ctx.currentTime, tau291); engine.depth?.gain.setTargetAtTime((engine.depthBase291 ?? 0) * dk291, ctx.currentTime, tau291); } } catch {}
     try { if (outsideGain && ctx) { outsideGain.gain.cancelScheduledValues?.(ctx.currentTime); outsideGain.gain.setTargetAtTime((1 - cabin * 0.35) * (on269 ? 0.4 : 1), ctx.currentTime, tau291); } } catch {} } /* r270 أجواء الشارع كانت تنافس الكلاكس في نفس النطاق بلا داكينج */
   let hornPulseDuck270 = null; function duckForHorn270Pulse() { duckForHorn269(true); if (hornPulseDuck270) clearTimeout(hornPulseDuck270); hornPulseDuck270 = setTimeout(() => { hornPulseDuck270 = null; if (!hornNode && !hornWant) duckForHorn269(false); }, 500); hornPulseDuck270?.unref?.(); } /* r270 فك داكينج النبضة بعد 0.5ث ما لم يمسك كلاكس */
   function stopHornInner() {
@@ -375,7 +375,7 @@ export function createAudioEngine(opts = {}) {
         return false;
       }
     }
-  function priorityRoom(need, margin = 4) { if (active + fading + need <= maxVoices + margin) return true; if (ambience && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true);
+  function priorityRoom(need, margin = 4) { if (active + fading + need <= maxVoices + margin) return true; { const radioN302 = [...transients].filter(e => e.tag === 'radio').length; if (active + fading + need - radioN302 - (ambience ? 1 : 0) > maxVoices + margin) return false; } /* r302 كان يقتل كل نغمات الراديو ثم يفشل في إسماع الصوت: حفرة راديو بلا مقابل */ if (ambience && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true);
     for (const e of [...transients]) { if (active + fading + need <= maxVoices + margin) break; if (e.tag === 'radio') e.stop(); } // r85 راديو خلفي لا يتغلب على إشعار عرض/باب/نقود
     if (ambience && active + fading + need > maxVoices + margin && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true); /* lensFix148 طرد مشترك أجواء+راديو يكفي: إشعار عرض/نقود لا يضيع والأجواء تنجو */
     return active + fading + need <= maxVoices + margin; } // r69 طرد أجواء بلا فايدة ممنوع: الصوت يفشل والأجواء تموت معه // r66 طرد بس عند حاجة فعلية فوق هامش الأولوية نفسه // طرد الأجواء بس عند حاجة فعلية: نغمة أولوية لها سماح، وطرد بلا لزوم = هبطة شارع مسموعة عند رجوعها // crash/brake يطردان الأجواء ولا يصمتان عند امتلاء السقف
@@ -843,7 +843,7 @@ export function createAudioEngine(opts = {}) {
         muted, volume: level, busGain: radioBus ? radioBus.gain.value : 0 /* r270 busGain كان يكذب أثناء الداكينج */, notes: radioNotes, voices: active,
         audible: radioStation !== 'off' && !!radioTimer && !radioPaused && running && !muted && level > 0 /* r252 بلا مؤقّت لا صوت */ }; },
     setRadioPaused(v) { radioPaused = !!v; if (radioPaused) { for (const e of [...transients]) if (e.tag === 'radio') e.stop(); radioStatic = null; }
-      else if (radioStation !== 'off' && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); // فك بوز من ضغطة: استئناف لا صمت
+      else { if (radioStation !== 'off' && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); if (radioStation !== 'off' && !radioTimer) { const st302 = radioStation; radioStation = 'off'; try { api.setRadio(st302); } catch {} } } /* r302 فك بوز راديو مؤقته مقتول بالإخفاء كان صمتًا للأبد */ // فك بوز من ضغطة: استئناف لا صمت
       return radioPaused; },
     setAmbience: setAmbienceInner,
     stopAmbience() { ambienceLevel = 0; return stopAmbienceInner(); }, // إيقاف صريح لا يُبعث بعد كتم؛ الطرد/البوز داخليان يحتفظان بالمستوى
@@ -870,7 +870,7 @@ export function createAudioEngine(opts = {}) {
     passengerVoicePreview(id, kind = 'sample') {
       const plan = planPassengerVoice(id, kind);
       if (!plan) return false; // none/مجهول: صمت مقصود لا خطأ
-      if (!cool('passengerVoice', 0.9)) return false;
+      const planDur302 = plan[plan.length - 1].delay + plan[plan.length - 1].dur; if (!cool('passengerVoice', planDur302 + 0.05)) return false; /* r302 خنق 0.9ث أقصر من عينة الحاج 1.31ث فمعاينة تانية تركب فوق الأولى وتضاعف المستوى */
       if (ready()) priorityRoom(1, 2);
       if (active + fading >= maxVoices + 2) return false;
       const t0 = ctx.currentTime + 0.02;
@@ -893,9 +893,9 @@ export function createAudioEngine(opts = {}) {
           if (bp2) { bp2.frequency.setValueAtTime(s.formant2 ?? s.formant * 2.4, a);
             bp2.frequency.exponentialRampToValueAtTime((s.formant2 ?? s.formant * 2.4) * 1.08, b); }
           g.gain.setValueAtTime(0.0001, a);
-          g.gain.exponentialRampToValueAtTime(Math.max(0.0002, s.gain), a + Math.min(s.attack ?? 0.035, s.dur * 0.3));
-          g.gain.setValueAtTime(Math.max(0.0002, s.gain), Math.max(a + 0.04, b - 0.045));
-          g.gain.exponentialRampToValueAtTime(0.0001, b);
+          g.gain.linearRampToValueAtTime(Math.max(0.0002, s.gain), a + Math.min(s.attack ?? 0.035, s.dur * 0.3)); /* r302 هجوم أسي كان صامتًا عمليًا لحد 90% من زمنه ثم قفزة: خطي يوصل نص الذروة في نص الهجوم */
+          g.gain.setValueAtTime(Math.max(0.0002, s.gain), Math.max(a + 0.04, b - Math.min(0.06, s.dur * 0.35)));
+          g.gain.exponentialRampToValueAtTime(0.0001, b); /* r302 تحرر ثابت 45ms كان 42% من أقصر مقطع وقطعًا مفاجئًا في أطوله */
         }
         const end = t0 + plan[plan.length - 1].delay + plan[plan.length - 1].dur;
         osc.connect(bp); bp.connect(g); g.connect(master);

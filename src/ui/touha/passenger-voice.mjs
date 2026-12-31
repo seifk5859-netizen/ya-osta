@@ -43,7 +43,7 @@ export function planPassengerVoice(id, kind = "sample") {
   const opt = PASSENGER_VOICE_OPTIONS.find(o => o.id === id);
   if (!opt || opt.id === "none") return null;
   // hasOwn: kind='__proto__'/'constructor' كان يرجع كائن/دالة موروثة ويرمي على .map
-  const phrase = Object.hasOwn(PHRASES, kind) ? PHRASES[kind] : PHRASES.sample;
+  if (!Object.hasOwn(PHRASES, kind)) return null; /* r302 نوع عبارة مجهول كان يلعب sample صامتًا بينما id مجهول يرجع null: عقد واحد والمستدعي يعرف إن طلبه ما اتلعبش */ const phrase = PHRASES[kind];
   const syllable = 0.17 / opt.rate;
   let delay = 0;
   const plan = phrase.map(([mult, len], i) => {

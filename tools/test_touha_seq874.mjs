@@ -254,7 +254,7 @@ ok(idx.includes('left:min(calc(308px') && idx.includes('#wheelHud'), 'r242 goal 
   ok(g.GRIP_POSES.steering.pinky>g.GRIP_POSES.steering.ring && g.GRIP_POSES.gear.pinky>g.GRIP_POSES.gear.ring && g.GRIP_POSES.gear.wrist>0, 'r247 grip cascade pinky last + gear wrist extension'); }
 { const hero=mov231.createHeroState(); let over=0, maxSp=0;
   for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:0,z:-1,run:false},1/60,[]); if(r.misalign>Math.PI/2){ over++; maxSp=Math.max(maxSp,r.speed); } }
-  ok(over<26 && maxSp<0.42, /* r280 جانبي بسقف أشد: سرعة عمودية أقل ولو عدم المحاذاة أطول فريمات */ 'r247 moonwalk capped frames/speed, got '+over+'/'+maxSp.toFixed(2)); }
+  ok(over<40 && maxSp<0.42, /* r302 لف أهدى 2.4راد/ث يطيل عدم المحاذاة عمدًا مقابل قدم لا تلتف مزروعة، والسرعة أثناءها مقصوصة أشد */ 'r247 moonwalk capped frames/speed, got '+over+'/'+maxSp.toFixed(2)); }
 { const hero=mov231.createHeroState(); mov231.setGrip(hero,'doorStrap');
   const box={minX:-5,maxX:5,minZ:-5,maxZ:5};
   for(let i=0;i<60;i++) mov231.stepHero(hero,{x:0,z:0,run:false},1/60,[box]);
@@ -364,7 +364,7 @@ ok(tch194.includes("kind === 'handbrake' ? state.handbrakeLatch : kind === 'run'
   for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:0,z:-1,run:true},1/60,[]);
     if(r.misalign>Math.PI/2) over++;
     maxBack=Math.max(maxBack,-(hero.vx*Math.sin(hero.heading)+hero.vz*Math.cos(hero.heading))); }
-  ok(over<=11 && maxBack<0.05, /* r280 */ 'r264 moonwalk backward component capped, over='+over+' maxBack='+maxBack.toFixed(3)); }
+  ok(over<=20 && maxBack<0.05, /* r302 لف جري أهدى ~1.1راد/ث */ 'r264 moonwalk backward component capped, over='+over+' maxBack='+maxBack.toFixed(3)); }
 { const hero=mov231.createHeroState(); hero.x=0.05; hero.stamina=0.5;
   const box={minX:0.4,maxX:5,minZ:-5,maxZ:5};
   for(let i=0;i<120;i++) mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[box]);
@@ -550,8 +550,27 @@ ok(hud184.includes('(max-height:420px) and (orientation:portrait)') && hud184.in
 ok(aud.includes("r300 غماز كان يطرد") && aud.includes('0.04 + ambienceLevel * 0.16') && aud.includes("name === 'stall') { stopEngine();") && aud.includes('r300 إخفاء التبويب'), 'r300 indicator no evict, passby audible, stall stops engine, hidden tab silent');
 ok(sw185.includes('caches.has(CACHE)') && sw185.includes('responseFits264(cacheKey, response)') && sw185.includes("INSTALL_TIMEOUT_MS, 'no-cache'"), 'r300 SW content-type on serve + no empty cache recreation + Three no-cache');
 ok(hud184.includes('stackUnder <= win.innerHeight - 220') && hud184.includes("obj.style.opacity = hideObj300 ? '0'"), 'r300 dialogue clears cluster, objective status updates survive hiding');
-ok(/BUILD_STAMP = 'build r300-touha · 2027-01-01'/.test(idx) && sw185.includes("BUILD = 'r300-touha-2027-01-01'"), 'r300 build stamps agree index+sw');
+ok(/BUILD_STAMP = 'build r305-touha · 2027-01-01'/.test(idx) && sw185.includes("BUILD = 'r305-touha-2027-01-01'"), 'r302 build stamps agree index+sw');
+// r302 فحوص سلوكية من 12 عدسة
+{ const pv=await import('../src/ui/touha/passenger-voice.mjs');
+  ok(pv.planPassengerVoice('none','sample')===null && pv.planPassengerVoice('bogus','sample')===null && pv.planPassengerVoice('warm-male','bogus')===null, 'r302 passenger voice none/unknown id/kind all silent');
+  let allOk=true; for (const o of pv.PASSENGER_VOICE_OPTIONS.slice(1)) for (const k of pv.PASSENGER_VOICE_PHRASES) { const plan=pv.planPassengerVoice(o.id,k); if (!plan || !Object.isFrozen(plan)) allOk=false; else { let prev=-1; for (const r of plan) { if (!(r.delay>prev) || ![r.dur,r.freq,r.freqEnd,r.formant,r.gain].every(Number.isFinite) || r.gain>0.2 || r.dur<=0) allOk=false; prev=r.delay; } } }
+  ok(allOk, 'r302 passenger plans frozen, delays increasing, finite bounded gains'); }
+{ const g=await import('../src/ui/touha/grips.mjs'); const gp=g.gearPath('1','2',0.5);
+  const d=Math.hypot(gp.handFrame.palm.x-gp.handFrame.wrist.x,gp.handFrame.palm.y-gp.handFrame.wrist.y,gp.handFrame.palm.z-gp.handFrame.wrist.z);
+  const d1=g.doorHandleGrip({x:0,y:1,z:0},{normal:{x:0,y:0,z:1},barDir:{x:1,y:0,z:0}});
+  const d2=g.doorHandleGrip({x:0,y:1,z:0},{normal:{x:0,y:0,z:1},barDir:{x:-1,y:0,z:0}});
+  ok(Math.abs(d-0.08)<1e-9 && d1.handFrame.handDir.y>0.9 && d2.handFrame.handDir.y>0.9, 'r302 gear rigid hand 80mm, door barDir sign cannot flip hand, got '+d+'/'+d1.handFrame.handDir.y+'/'+d2.handFrame.handDir.y);
+  ok(Number.isFinite(g.phoneThumb(0.5).pose.wristDeviation), 'r302 phoneThumb pose carries wristDeviation'); }
+{ const hc=await import('../src/ui/touha/hero-controller.mjs'); const c=hc.createHeroController({});
+  c.setMode('foot'); const again=c.setMode('foot'); const moving=c.setMode('drive'); const out=c.setMode('foot',{vehicleSpeed:8});
+  ok(again.ok && moving.ok && !out.ok && out.reason==='moving', 'r302 setMode idempotent + exit while moving refused'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'bad302',text:'x',fare:50,expiresIn:60}); st.offer.fare=-5;
+  const r=phn231.respondOffer(st,false); ok(!r.ok && r.reason==='bad_offer' && r.expired===true && r.accepted===false && !st.offer, 'r302 bad fare emits terminal expired event'); }
+{ const hero=mov231.createHeroState(); let maxRate=0; for(let i=0;i<120;i++){ mov231.stepHero(hero,{x:-1,z:0,run:false},1/60,[]); maxRate=Math.max(maxRate,Math.abs(hero.turnRate)); }
+  ok(maxRate<=2.91 && maxRate>1.5, 'r302 standing turn capped ~2.8rad/s not 3.5, got '+maxRate.toFixed(2)); }
+ok(aud.includes('r302 راديو كان يموت') && hud184.includes('r302 كلاكس HUD الاحتياطي') && idx.includes('__touhaLoadProgressAt'), 'r302 radio revive + synthetic horn guard + watchdog loader pulse');
 
-assert.deepEqual(fails229, [], 'r300 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 303, 'r300 expected check count, deletion must not pass silently');
+assert.deepEqual(fails229, [], 'r302 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 311, 'r302 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

@@ -19,7 +19,20 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1));padding:0;border-radius:50%;border:0;background:#10151a;color:#fff;border:2px solid #ffffff55;
  font-size:24px;cursor:pointer;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative}
 #touha-drive button::after{content:'';position:absolute;inset:-3px; /* r194 فجوة 7px وامتداد -5 كان يتداخل 3px فيسرق اللاحق شريط جاره */border-radius:50%} /* منطقة لمس أوسع 10px تملأ فجوة الدواسات: دوسة في الفجوة لا تتحول نظرًا */
-@media (max-width:400px){#touha-drive button::after{inset:-4px}} /* فجوة 8px هنا: لا تراكب بين جارين */
+@media (max-width:400px){#touha-drive button::after{inset:-4px}}
+@media (max-height:420px) and (orientation:portrait){/* r302 عنقود بورتريه قصير كان بمقاس لاندسكيب 64/56 فيدفن العداد والخريطة وقبول العرض ويفيض أفقيًا 363>360 */
+ #touha-drive{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
+ #touha-drive button{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px)*48/272));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px)*48/272))}
+ #touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px)*48/272));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px)*48/272))}
+ #touha-drive button[data-action=gas]{height:min(calc(56px*var(--td-scale,1)),calc((100vw - 24px)*56/272))}
+ #touha-drive button[data-action=brake]{height:min(calc(52px*var(--td-scale,1)),calc((100vw - 24px)*52/272))}
+ #touha-drive button[data-action=interact]{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 24px)*64/272))}}
+@media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){/* r302 فجوة 568x425: عنقود مرفوع 116 بأزرار أساس يدفن العداد والخريطة */
+ #touha-drive{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(84px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px))}
+ #touha-drive button{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}
+ #touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}
+ #touha-drive button[data-action=gas]{height:calc(72px*var(--td-scale,1))}
+ #touha-drive button[data-action=brake]{height:calc(64px*var(--td-scale,1))}} /* فجوة 8px هنا: لا تراكب بين جارين */
 #touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1));font-size:20px}
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
 #touha-drive button[data-action=gas]{background:#1b5e20}#touha-drive button[data-action=brake]{background:#7f1d1d}

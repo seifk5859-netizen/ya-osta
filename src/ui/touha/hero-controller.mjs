@@ -96,9 +96,11 @@ export function createHeroController(opts = {}) {
     get phoneOpen() { return phoneOpen; },
     get grip() { return gripNow(); },
 
-    setMode(next) { // 'drive' | 'foot' | 'motorcycle' — النزول والركوب والجادون
+    setMode(next, opts = null) { // 'drive' | 'foot' | 'motorcycle' — النزول والركوب والجادون
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (next !== 'drive' && next !== 'foot' && next !== 'motorcycle') return { ok: false, reason: 'unknown_mode' };
+      if (next === mode) return { ok: true, mode, grip: gripNow() }; /* r302 مضيف يزامن الوضع كل فريم كان يقتل لاتش الجري ويفك الحزام بلا سبب */
+      { const vs302 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (next === 'foot' && Number.isFinite(vs302) && Math.abs(vs302) > 1) return { ok: false, reason: 'moving' }; } /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 ركوب أثناء جري 4.2 كان يصفر السرعة لحظيًا بلا باب */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت

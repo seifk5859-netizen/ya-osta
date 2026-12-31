@@ -470,6 +470,7 @@ export function createGripAnimator(initial = 'none') {
       spread: dv(from.spread, vel0.spread, b.spread, now.spread, 1, 0),
       wrist: dv(from.wrist, vel0.wrist, b.wrist, now.wrist, W, -W),
       opposition: dv(from.opposition, vel0.opposition, b.opposition, now.opposition, 1, 0),
+      wristDeviation: dv(from.wristDeviation ?? 0, vel0.wristDeviation ?? 0, b.wristDeviation ?? 0, now.wristDeviation ?? 0, JOINT_LIMITS.wristDeviationUlnar, JOINT_LIMITS.wristDeviationRadial), /* r302 سرعة انحراف الرسغ كانت تتصفر عند قطع انتقال فنترة رسغ */
     };
   };
   const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width', key: 'headThickness', motorcycle: 'gripDiameter', strap: 'strapWidth' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
@@ -749,14 +750,14 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
     ok: okFrom && okTo, from: okFrom ? from : 'N', to: okTo ? to : 'N',
     knob: knobAbs,
     // r83 يد صلبة: كف على المقبض ورسغ = كف − handDir×0.08 (كان رسغ فوق المقبض فانحراف كف 78مم عن الأساس)
-    hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y - GEAR_FD[1] * 0.08, z: knobAbs.z - GEAR_FD[2] * 0.08 },
-    wrist: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y - GEAR_FD[1] * 0.08, z: knobAbs.z - GEAR_FD[2] * 0.08 },
+    hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + 0.018 - GEAR_FD[1] * 0.08, z: knobAbs.z + 0.012 - GEAR_FD[2] * 0.08 }, /* r302 رسغ الفتيس كان مشتقًا من مركز المقبض لا الكف المزاح فالمسافة 64مم لا عقد 80مم */
+    wrist: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + 0.018 - GEAR_FD[1] * 0.08, z: knobAbs.z + 0.012 - GEAR_FD[2] * 0.08 },
     pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); for (const key of ['index','middle','ring','pinky','thumb']) gp[key] = Math.min(1, gp[key] + 0.05 * squeeze); gp.opposition = Math.min(1, gp.opposition + 0.05 * squeeze); return gp; })(), /* r247 شد النقلة كان يمزج نحو bag الأرخى فيرخي القبضة فعليًا */
     handFrame: (() => { // r83 إطار يد صلبة: palm=wrist+handDir×0.08 بالضبط زي الدركسيون، det=+1
       const F = { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] }; // أصابع منسدلة للأمام على المقبض
       const P = norm3({ x: 0, y: F.z, z: -F.y }); // كف لأسفل مائل، متعامد مع F
       const T = { x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }; // إبهام جانب المقبض
-      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y - F.y * 0.08, z: knobAbs.z - F.z * 0.08 }, palm: { x: knobAbs.x, y: knobAbs.y + 0.018, z: knobAbs.z + 0.012 }, /* r280 كف الفتيس كانت في مركز المقبض فخط الرسغ يخترقه من مركزه */
+      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y + 0.018 - F.y * 0.08, z: knobAbs.z + 0.012 - F.z * 0.08 }, palm: { x: knobAbs.x, y: knobAbs.y + 0.018, z: knobAbs.z + 0.012 }, /* r302 palm=wrist+handDir×0.08 بالضبط */ /* r280 كف الفتيس كانت في مركز المقبض فخط الرسغ يخترقه من مركزه */
         handDir: F, palmNormal: P, fingerDir: F, thumbDir: T }; })(),
     pathLength: totalLen,
     duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // متوسط سرعة يد نقلة 0.45م/ث (الذروة ~1.8× بسلاسة الطرفين)
@@ -785,7 +786,7 @@ export function phoneThumb(t, opts = {}) {
   const r = Math.max(0.05, Math.min(0.095, radStart + (radEnd - radStart) * k)); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
   const opposition = GRIP_POSES.phone.opposition + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r247 نهاية المسح تتبع وضعية phone لا رقمًا قديمًا */ - 0.0 * k; /* r242 نهاية مسح الإبهام كانت تقفز opposition 0.55 بدل وضعية phone ‏0.85 */ // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
-  const pose = { ...GRIP_POSES.phone, thumb: GRIP_POSES.phone.thumb + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r242 نهاية المسح = وضعية phone thumb 0.40 بلا قفزة */, opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
+  const pose = { ...GRIP_POSES.phone, wristDeviation: GRIP_POSES.phone.wristDeviation ?? 0, /* r302 وضعية إبهام الموبايل كانت بلا wristDeviation فحساب مضيف عليها NaN */ thumb: GRIP_POSES.phone.thumb + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r242 نهاية المسح = وضعية phone thumb 0.40 بلا قفزة */, opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
   const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9 && radStart >= 0.05 && radEnd >= 0.05; // البداية والنهاية: سقف الطول يقطع أيهما
   return { tip, cmc, opposition: pose.opposition, pose, angles: fingerAngles(pose), reached: reachedBoth && width >= 0.045, needsRegrip: !reachedBoth || width < 0.045 }; // r69 موبايل أصغر من 45مم يحتاج إعادة مسك معلنة // موبايل كبير: علم صريح لا توقف صامت
 }
@@ -801,8 +802,9 @@ export function doorHandleGrip(handle, opts = {}) {
   const up0 = UP3;
   let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null;
   let up;
-  if (barDir) up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
+  if (barDir) { up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
+    if (up.y < 0) { up = scale3(up, -1); barDir = scale3(barDir, -1); } } /* r302 إشارة barDir كانت تقلب اليد رأسًا على عقب لنفس القضيب فيزيائيًا */
   else { const d = up0.x * normal.x + up0.y * normal.y + up0.z * normal.z; // r72 up إسقاط عالمي بلا قلب إشارة: إطار لا ينقلب والباب بيفتح
     up = norm3({ x: up0.x - normal.x * d, y: up0.y - normal.y * d, z: up0.z - normal.z * d }, RIGHT3);
     barDir = norm3({ x: up.y * normal.z - up.z * normal.y, y: up.z * normal.x - up.x * normal.z, z: up.x * normal.y - up.y * normal.x }, RIGHT3); }

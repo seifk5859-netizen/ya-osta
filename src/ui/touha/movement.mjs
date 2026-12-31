@@ -263,7 +263,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   let target = analog * base < base * 0.04 ? 0 : analog * base; /* r250 عتبة مطلقة كانت منطقة ميتة 28% من العصاية مع مسكة بطيئة */
   let dx = len > 0.12 ? (ix / len) * target : 0;
   let dz = len > 0.12 ? (iz / len) * target : 0;
-  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = 0.35; /* r280 انعكاس/ستراف من الوقوف: جسم يمشي عموديًا على وشه 75-113 درجة انزلاق قدم صريح؛ جانبي بسقف لحد ما الوش يلحق */ const fwdOut264 = fwd264 < 0 ? Math.max(fwd264, backCap264) : Math.max(fwd264, Math.abs(side264) * 0.15); /* r291 انعكاس محوري دقيق كان ميتًا للأبد: max مع صفر قتل backCap فالهدف الخلفي صفر ولا لف ولا رجوع */ /* r285 خطوة لف قطرية: ستراف صرف كان عموديًا على الوش 86 درجة */ const sideOut264 = side264 * (sideMul264 + 0.65 * Math.max(0, Math.min(1, target > 0 ? fwd264 / target : 0))); /* r285 ستراف عمودي صرف كان بسرعة كاملة وعدم محاذاة 86 درجة */ dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
+  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = 0.25; /* r302 لف أهدى يعني عدم محاذاة أطول، فالجانبي أثناءه أبطأ لا انزلاق 0.45م/ث */ /* r280 انعكاس/ستراف من الوقوف: جسم يمشي عموديًا على وشه 75-113 درجة انزلاق قدم صريح؛ جانبي بسقف لحد ما الوش يلحق */ const fwdOut264 = fwd264 < 0 ? Math.max(fwd264, backCap264) : Math.max(fwd264, Math.abs(side264) * 0.15); /* r291 انعكاس محوري دقيق كان ميتًا للأبد: max مع صفر قتل backCap فالهدف الخلفي صفر ولا لف ولا رجوع */ /* r285 خطوة لف قطرية: ستراف صرف كان عموديًا على الوش 86 درجة */ const sideOut264 = side264 * (sideMul264 + 0.65 * Math.max(0, Math.min(1, target > 0 ? fwd264 / target : 0))); /* r285 ستراف عمودي صرف كان بسرعة كاملة وعدم محاذاة 86 درجة */ dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   const prevVx = state.vx, prevVz = state.vz; // للميلان من التسارع الفعلي بعد التصادم
   // قصور بجيرك محدود: التسارع نفسه يتصاعد/ينحسر تدريجيًا (55م/ث³) بدل قفز
@@ -536,9 +536,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   else if (state.moving && speed > 0.02) desiredHeading = Math.atan2(state.vx, state.vz); /* r296 لف في المكان بسرعة صفر كان atan2(0,0)=0 فيلف شمال بلا إدخال */
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
-    const maxRate = (speed <= 0.35 ? 3.5 : 3.8) /* r275 لف واقف 3.6 كان 206°/ث: بقى 3.4 بلا زيادة فريمات عدم محاذاة */ /* r270 لف واقف 275°/ث بهلواني بقى 160°/ث */ - 1.8 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
+    const maxRate = 2.8 /* r302 سقف موحد متناقص: واقف 160°/ث ومشي ~134°/ث وجري ~80°/ث، بلا قفزة سقف عند 0.35م/ث */ /* r302 لف واقف 201°/ث وماشيًا 183°/ث كان التواء قدم مزروعة: 60-94° بين ضربات القدم */ /* r275 لف واقف 3.6 كان 206°/ث: بقى 3.4 بلا زيادة فريمات عدم محاذاة */ /* r270 لف واقف 275°/ث بهلواني بقى 160°/ث */ - 1.4 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
     const desRate = Math.min(maxRate, Math.max(-maxRate, diff * 7));
-    const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 72 : 22) * step; /* r247 تسارع زاوي واقفًا */
+    const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 36 : 22) * step; /* r302 تسارع زاوي واقف 72راد/ث² كان يوصل السقف في 0.049ث */ /* r247 تسارع زاوي واقفًا */
     state.turnRate += Math.min(maxDRate, Math.max(-maxDRate, dRate));
     const dHeading = state.turnRate * step;
     if (Math.sign(dHeading) === Math.sign(diff) && Math.abs(dHeading) >= Math.abs(diff)) {
@@ -570,12 +570,12 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(Math.max(speed, target) * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen; /* r224 سقف طور كان ينقص إزاحة مساعدة الركن حتى 43% */
     state.strideLen224 = strideLen;
-    const turnPhase184 = Math.min(4.6, Math.abs(state.turnRate) / (Math.PI / 3)) * step; /* r250 خطوات لف صغيرة أسرع: 57°/خطوة بدل 148 */ state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
+    const turnPhase184 = Math.min(4.6, Math.abs(state.turnRate) / 0.6) * step; /* r302 خطوة لف كل ~34° بدل 60°: قدم لا تلتف مزروعة */ state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(4.6, Math.abs(state.turnRate) / (Math.PI / 3)) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
+  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(4.6, Math.abs(state.turnRate) / 0.6) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
   if (!state.moving && !turningInPlace) { state.phaseRate224 = 0; state.strideLen224 = strideLen; } /* r242 حقول طور قديمة بعد الوقوف كانت آخر قيم جري */
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
