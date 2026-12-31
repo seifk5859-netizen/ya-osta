@@ -71,7 +71,7 @@ export function notify(state, channel, text = null) {
   if (typeof text === 'string' && text.trim()) { state.inbox[channel] = clip(text, 140);
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
     state.history[channel] = [...state.history[channel].slice(-50).filter(x => typeof x === 'string'), clip(text, 140)].slice(-5); } // سجل فاسد مليون عنصر: آخر 50 بس تُفحص لا الكل كل إشعار
-  if (!(state.open && state.app === channel)) state.unread[channel] = Math.min(999, state.unread[channel] + 1);
+  if (!(state.open && state.app === channel && !dead)) state.unread[channel] = Math.min(999, state.unread[channel] + 1); // r69 ميت مفتوح على نفس التطبيق: الشارة تعيش لما يصحى
   return dead ? { ok: false, reason: 'battery_dead', recorded: true, unread: state.unread[channel] } : { ok: true, unread: state.unread[channel] };
 }
 
@@ -98,8 +98,8 @@ export function sendFamilyNeeds(state) {
 }
 
 export function drainBattery(state, seconds, opts = {}) { // opts بوليني مباشر لطريق wire: بلا كائن كل مزامنة
-  const screenOn = typeof opts === 'boolean' ? opts
-    : (opts && typeof opts === 'object' && 'screenOn' in opts) ? (opts.screenOn === undefined ? true : opts.screenOn) : true;
+  const screenOn = (opts && typeof opts === 'object' && 'screenOn' in opts)
+    ? (opts.screenOn === undefined ? true : opts.screenOn) : opts; // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'open', 'dead'])) return clamp01(state.battery); // مجمّدة/مقفولة: قراءة بس لا رمي
   const rate = (!screenOn || screenOn === 'false' || screenOn === '0') ? 0.00005 : 0.00035; // 'false' نصية truthy كانت تخصم بمعدل الشاشة المفتوحة
@@ -284,7 +284,7 @@ export function rolloverDay(state, need = 0, dayKey = null) {
   if (key !== null) { state.lastRolloverDay = key; state.rolloverDays = [...seen, key].slice(-31); }
   state.familySentToday = 0;
   const unpaid = Math.max(0, money(state.familyNeed)); // familyNeed الباقي نفسه (الإرسال يصفّره) // غير مدفوع امبارح يترحّل لا يتلغي: عدم الدفع مش استراتيجية مثلى
-  state.familyNeed = Math.min(1e9, (money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0) + Math.round(unpaid));
+  state.familyNeed = Math.min(1e9, (money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0) + (unpaid > 0 ? Math.max(1, Math.round(unpaid)) : 0)); // r69 متبقي 0.4 يترحّل جنيهًا لا يتبخر
   if (state.inbox) delete state.inbox.family;
   if (state.unread) state.unread.family = 0;
   return { ok: true, familyNeed: state.familyNeed };
@@ -362,6 +362,8 @@ export function restorePhoneState(saved) {
     if (typeof saved.inbox[ch] === 'string' && saved.inbox[ch].trim()) s.inbox[ch] = clip(saved.inbox[ch].trim(), 140); // r66 مسافات فقط لا رسالة فاضية
   if (plain(saved.history)) for (const ch of ['messages', 'delivery', 'family'])
     if (Array.isArray(saved.history[ch])) s.history[ch] = saved.history[ch].slice(-50).filter(x => typeof x === 'string' && x.trim()).slice(-5).map(x => clip(x.trim(), 140)); // r66
+  for (const ch of ['messages', 'delivery', 'family']) // r69 inbox بلا history: الرسالة القديمة تفضل في السجل لا تتمسح بأول جديدة
+    if (s.inbox[ch] && s.history[ch].length === 0) s.history[ch] = [s.inbox[ch]];
   if (plain(saved.job)) s.job = { kind: saved.job.kind === 'delivery' ? 'delivery' : 'taxi',
     text: clip(typeof saved.job.text === 'string' && saved.job.text.slice(0, 2000).trim() ? saved.job.text.slice(0, 2000) : 'راكب مستنيك', 140),
     fare: Math.min(1e6, Math.round(money(saved.job.fare))) };

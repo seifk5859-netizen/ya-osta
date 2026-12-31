@@ -1181,3 +1181,17 @@ console.log(`touha touch tests round67: ${n}/${n} passed`);
      'r68 energy tail compact');
 }
 console.log(`touha touch tests round68: ${n}/${n} passed`);
+
+// جولة 69 لمس: كابشن تفويل دين قصير كامل الأرقام
+{
+  ok(interactCaption('فوّل 10ل بالدين 180ج') === '10ل: 180ج دين',
+     'r69 fuel debt caption keeps liters and full debt');
+  ok(interactCaption('فوّل 10ل بـ90ج + 90ج دين') === '10ل: 90+90دين',
+     'r69 split fuel caption keeps cash and debt');
+  const TC69 = await import('node:fs');
+  const src69 = TC69.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src69.includes('getCoalescedEvents') && src69.includes('steerHintTotalMs')
+     && src69.includes("interactCtx === null) active = false"),
+     'r69 coalesced look, hint accumulation, no-ctx interact not lit');
+}
+console.log(`touha touch tests round69: ${n}/${n} passed`);

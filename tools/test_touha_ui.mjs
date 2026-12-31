@@ -3037,7 +3037,7 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
      Math.abs(hands58.leftFrame.thumbAngle - hands58.rightFrame.thumbAngle) < 1e-9,
     'r58 steering hand frames carry wrist offset and both thumbs up');
   const thumb58 = G58.phoneThumb(.5, { width: .04, height: .08 });
-  ok(thumb58.reached && !thumb58.needsRegrip, 'r58 small phone thumb sweep reaches without long rotation');
+  ok(!thumb58.reached && thumb58.needsRegrip, 'r69 small phone under 45mm needs regrip declared');
   ok(Math.abs(G58.fingerAngles({ spread: .8 }).spreadPerGap * 3 - G58.fingerAngles({ spread: .8 }).spread) < 1e-9, // 3 فجوات بين 4 أصابع
     'r58 finger spread exposes per-gap angle');
 
@@ -3112,7 +3112,7 @@ console.log(`touha ui tests round58: ${n}/${n} passed`);
     resume(){return Promise.resolve();} close(){this.state='closed';return Promise.resolve();} };
   const ae59 = createAudioEngine({ maxVoices: 5 });
   ae59.unlock(); ae59.setEngine(0, 0); ae59.setEngine(1, 1); // داخل نافذة الخنق
-  await new Promise(r => setTimeout(r, 70));
+  await new Promise(r => setTimeout(r, 120)); // r69 نافذة خنق 100ms
   ae59.setEngine(1, 1); // نفس القيمة المستقرة بعد النافذة: لازم تتطبق
   ok(freqs59.includes(220), 'r59 engine throttle does not swallow final steady rpm');
   ae59.close(); delete globalThis.AudioContext;
@@ -3166,14 +3166,14 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
   ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.10') &&
      !idx60.includes('P.at.distanceTo(P.to) * DATA.farePerMeter'),
      'r62 pickup fare cap road distance x1.10, no 25% detour farm');
-  ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('saveRev > saveBaseRev'),
+  ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('otherRev === saveRev'),
      'r60 same-rev tab race: first writer goes stale instead of clobbering');
   ok(idx60.includes('game.familyNeed = need + Math.max(0, game.familyNeed - game.familyPaid)'),
      'r62 fallback new day carries unpaid family need, duplicate day does not');
   ok(idx60.includes('const cleanData') && idx60.includes("cleanData(d.fuel?.['92']?.price_per_unit, DATA.fuelPrice92, .01") &&
      idx60.includes('DATA.farePerMeter = cleanData'),
      'r60 economy.json values validated (zero fuel price / NaN fare cannot enter)');
-  ok(idx60.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')") && idx60.includes("d.reason === 'roomfull' ? 'الجركن مليان'"),
+  ok(idx60.includes("التانك والجركن مليانين") && idx60.includes("d.reason === 'roomfull' ? 'الجركن مليان'"),
      'r60 fuel labels name the real blocker (full tank / full jerrycan / debt cap)');
   const wire60 = fs60.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire60.includes("reason: 'passenger_in_car'"), 'r60 wire documents dropoff-cancel decision');
@@ -3252,7 +3252,7 @@ console.log(`touha ui tests round60-player: ${n}/${n} passed`);
 {
   const fs60 = await import('node:fs');
   const idx60 = fs60.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx60.includes('lane + 7.8') && idx60.includes('Math.abs(s - rc) < 11'),
+  ok(idx60.includes('lane + side') && idx60.includes('Math.abs(s - rc) < 11'),
     'r60 passenger waits on sidewalk, not in lane/intersection');
   ok(idx60.includes('distanceTo(P.at) < 5.6') && idx60.includes('segClear(player.pos.x, player.pos.z, P.at.x, P.at.z)'),
     'r60 pickup from curb, never through building corner');
@@ -3757,9 +3757,9 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
     'r64 foot objective/beacon/nav share fuel-food-taxi target');
   ok(idx64.includes('effPrice') && idx64.includes('طلبات البيت خلصانة النهاردة ✅ مش هتحرق'),
     'r64 non-food buy capped at family remainder, refused when done');
-  ok(idx64.includes('ROAD / 2 + .6') && idx64.includes('activePassengerPos()') && idx64.includes('onRoad ? 2.6 : 1.0'),
+  ok(idx64.includes('ROAD / 2 + .6') && idx64.includes('activePassengerPos()') && idx64.includes('w.hold ? 2.6 : 4.6'),
     'r64 walker line 7.6m + active passenger + road-only hero corridor');
-  ok(idx64.includes('Math.max(15, spd * 1.9)') && idx64.includes('w.physT > 2.5'),
+  ok(idx64.includes('Math.max(15, spd * 1.9)') && idx64.includes('w.physT = (w.physT || 0) + dt'),
     'r64 crossing wait by speed + physical hold flips instead of freezing forever');
   ok(idx64.includes('dx * dx + dz * dz > 1600') && idx64.includes('collideOBB.axes'),
     'r64 traffic brake distance reject + collide axes scratch (local perf only)');
@@ -3936,7 +3936,7 @@ console.log(`touha ui tests round66: ${n}/${n} passed`);
 {
   const fs67 = await import('node:fs');
   const idx67 = fs67.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx67.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')"),
+  ok(idx67.includes("التانك والجركن مليانين"),
      'r67 full tank label before any price promise');
   ok(idx67.includes('fuelDecision') && idx67.includes('vehicle.fuelLiters < 1'),
      'r67 emergency liter only when tank truly empty and no cash');
@@ -3997,11 +3997,11 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
      'r68 debt-cap toast only at cap, no-money reason distinct');
   ok(idx68.includes('_capDesired') && idx68.includes('_frameSpeed') && idx68.includes('applyTrafficBrakes(true)'),
      'r68 traffic single decel budget per frame');
-  ok(idx68.includes('sideOff') && idx68.includes('carHold && w.physT > 2.5'),
+  ok(idx68.includes('sideOff') && idx68.includes('targetOff = sign * 1.6'),
      'r68 pedestrians sidestep people, flip only for cars');
   ok(idx68.includes('clipCar') && idx68.includes('camY < 1.9'),
      'r68 low camera clipped by car OBBs');
-  ok(idx68.includes('segCutsTaxi') && idx68.includes("stage: behind ? 'rear' : 'staging'"),
+  ok(idx68.includes('segCutsTaxi') && idx68.includes("stage: behind ? 'rear' : front ? 'front' : 'staging'"),
      'r68 boarding from behind walks around rear');
   ok(idx68.includes("setJobStage('dropoff', { sound: false })") && idx68.includes("slice?.event?.('passengerIn')"),
      'r68 passengerIn sound at actual seating');
@@ -4049,3 +4049,61 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
   ok(swallowed68.length === 0, 'r68 no code swallowed after r68 comments ' + swallowed68.join(','));
 }
 console.log(`touha ui tests round68: ${n}/${n} passed`);
+
+// جولة 69: 12 مراجعة — stale لا يكتب، slice.phone حي، قبول لا أعمى، أثاث شارع، مسكات/حركة/صوت
+{
+  const PS69 = await import('../src/ui/touha/phone-state.mjs');
+  const dead69 = PS69.createPhoneState({ battery: 0.04 }); dead69.open = true; dead69.app = 'messages';
+  PS69.notify(dead69, 'messages', 'رسالة وانت ميت');
+  ok(dead69.unread.messages === 1, 'r69 notify on dead phone open on same app keeps badge');
+  const dr69 = PS69.createPhoneState({ battery: 1 }); PS69.drainBattery(dr69, 100, 'false');
+  ok(Math.abs(dr69.battery - 0.995) < 1e-9, "r69 drainBattery primitive 'false' idle rate");
+  const roll69 = PS69.createPhoneState({ familyNeed: 0.4 });
+  ok(PS69.rolloverDay(roll69, 0, 'd69').familyNeed === 1, 'r69 fractional unpaid need carries as 1 pound');
+  const rest69 = PS69.restorePhoneState({ battery: 0.9, inbox: { messages: 'قديمة' } });
+  ok(rest69.history.messages[0] === 'قديمة', 'r69 inbox without history seeds history');
+  const HUD69 = await import('../src/ui/touha/hud.mjs');
+  const ph69 = PS69.createPhoneState({ battery: 0.9 }); ph69.unread.messages = Infinity; ph69.unread.wallet = 50; ph69.unread.settings = 50;
+  ok(HUD69.unreadTotal(ph69) === 999 && HUD69.appBadge(ph69, 'wallet') === '',
+     'r69 unread Infinity capped, foreign channels no badge');
+  const G69 = await import('../src/ui/touha/grips.mjs');
+  ok(G69.poseFor('bag', { handleDiameter: 0.06 }).index < G69.poseFor('bag', { handleDiameter: 0.015 }).index
+     && G69.poseFor('tray', { width: 0.45 }).spread > G69.poseFor('tray', { width: 0.2 }).spread,
+     'r69 bag/tray size reaches pose');
+  const anim69 = G69.createGripAnimator('none'); anim69.setGrip('steering', 0.28);
+  ok(anim69.update(Infinity).done === true, 'r69 animator Infinity completes');
+  const anim69b = G69.createGripAnimator('none'); anim69b.setGrip('steering', -5);
+  ok(anim69b.update(0).pose.index < G69.GRIP_POSES.steering.index, 'r69 negative duration defaults, no instant jump');
+  const sg69 = G69.createSteeringGrip({ radius: 0.19 });
+  sg69.setGeometry({ radius: 0.25, center: { x: 0.1, y: 1.2, z: -0.3 } });
+  ok(sg69.update(0, 1 / 60).radius === 0.25 && sg69.update(NaN, 1 / 60).onRim === false,
+     'r69 steering setGeometry live + NaN angle not onRim');
+  const nn69 = G69.gearPath('N', 'N', 0.5);
+  ok(Math.abs(nn69.pose.index - G69.poseFor('gear').index) < 1e-9 && nn69.handFrame.handDir,
+     'r69 N-to-N no squeeze, handDir present');
+  const th69 = G69.phoneThumb(1, { width: 0.075, height: 0.16 });
+  ok(Math.abs(th69.pose.thumb - G69.GRIP_POSES.phone.thumb) < 1e-9
+     && Math.abs(th69.pose.opposition - G69.GRIP_POSES.phone.opposition) < 1e-9,
+     'r69 phone thumb sweep ends at phone pose');
+  const lev0 = G69.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever', pull: 0 });
+  const lev1 = G69.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever', pull: 1 });
+  ok(lev1.wrist.y < lev0.wrist.y - 0.03 && G69.doorHandleGrip({ x: 1e308, y: 0, z: 0 }).ok === false,
+     'r69 lever pull moves wrist down, absurd coord not ok');
+  const MV69 = await import('../src/ui/touha/movement.mjs');
+  const h69 = MV69.createHeroState(); h69.x = 0.6; h69.z = 0.6;
+  MV69.stepHero(h69, { x: 0, z: 0 }, 1 / 60, [{ cx: 0, cz: 0, r: 0.35 }], []);
+  ok(Math.hypot(h69.x, h69.z) >= 0.69, 'r69 circle collider round, no square diagonal wall');
+  const fs69 = await import('node:fs');
+  const idx69 = fs69.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx69.includes('city.spillMat.emissiveIntensity') && idx69.includes('city.plan.palms')
+     && idx69.includes('lane + side') && idx69.includes('segCutsCar')
+     && idx69.includes('FAMILY_KINDS') && idx69.includes('shownShopOffer')
+     && idx69.includes('heroGaitBlend') && idx69.includes('slice?.phone'),
+     'r69 index: spill dusk, street furniture, both sidewalks, camera cars, family kinds, frozen offer, gait blend');
+  const mount69 = fs69.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  const wire69 = fs69.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(mount69.includes('get phone()') && mount69.includes('fbStale')
+     && wire69.includes("reason: 'stale'") && wire69.includes('boolVal(fRaw)'),
+     'r69 slice.phone exposed, stale gates in wire+fallback, nav foot bool');
+}
+console.log(`touha ui tests round69: ${n}/${n} passed`);

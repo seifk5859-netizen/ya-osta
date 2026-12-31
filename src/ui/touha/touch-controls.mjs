@@ -280,7 +280,10 @@ export function deriveHeroInput(state, cameraYaw = 0, out = null) { // out اخ�
 // ويحذف سعر الشراء كله. السعر (ذيل «بـ…ج») يُحفظ كاملًا ويُختصر الرأس
 // بعلامة حذف معلنة، وبلا سعر تُعلن العلامة أن النص مقصوص لا مكتمل.
 export function interactCaption(fullLabel) {
-  const chars = [...String(fullLabel ?? '').trim()];
+  const raw = String(fullLabel ?? '').trim();
+  const fuelDebt = raw.match(/^(?:فوّل|تفويل)\s*(\d+(?:\.\d+)?)ل\s*(?:بـ|بالدين\s*)(\d+(?:\.\d+)?)ج(?:\s*\+\s*(\d+(?:\.\d+)?)ج دين| دين)?/);
+  if (fuelDebt && (fuelDebt[3] || /دين/.test(raw))) return fuelDebt[3] ? `${fuelDebt[1]}ل: ${fuelDebt[2]}+${fuelDebt[3]}دين` : `${fuelDebt[1]}ل: ${fuelDebt[2]}ج دين`; // r69 لترات ونقدي ودين كاملون على الزر لا «فوّ…+180ج دين»
+  const chars = [...raw];
   if (chars.length <= 14) return chars.join('');
   const text = chars.join('');
   const price = text.match(/\+\s*\d+(?:\.\d+)?ج دين/) || text.match(/(?:بـ|بالدين\s*)\d+(?:\.\d+)?ج/); // r67 «لتر طوارئ بالدين 18ج» سعرها كان يختفي كله
@@ -350,7 +353,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // مطلق فوق عنقود التوجيه وارتفاعه محجوز بالرؤية لا التخطيط: لا قفزة ولا إزاحة دواسات،
   // ويصل للنسخة الحية بتحديث هذا الملف وحده (index يستورده أصلًا) بلا توصيل عند مختار.
   let steerBarEl = null, steerThumb = null, steerHintEl = null, steerHintTimer = null;
-  let steerHintDone = false, steerHintExpired = false;
+  let steerHintDone = false, steerHintExpired = false, steerHintTotalMs = 0, steerHintShows = 0, steerHintShownAt = 0; // r69 تراكم إظهار لا مؤقت يتصفر كل دوسة
   if (steerBar !== false) { steerBarEl = doc.createElement('div'); steerBarEl.id = 'touha-steerbar';
     steerBarEl.setAttribute?.('aria-hidden', 'true'); steerThumb = doc.createElement('i');
     steerThumb.style.left = '50%'; steerBarEl.appendChild(steerThumb); root.appendChild(steerBarEl);
@@ -359,7 +362,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (!steerHintSeen) { steerHintEl = doc.createElement('div'); steerHintEl.id = 'touha-steer-hint';
       steerHintEl.textContent = 'دوس ◀▶ للفة كاملة، واسحب عكسها عشان تخففها'; steerHintEl.hidden = true;
       steerHintEl.setAttribute?.('aria-hidden', 'true'); root.appendChild(steerHintEl); } }
-  const hideSteerHint = () => { if (steerHintEl) steerHintEl.hidden = true;
+  const hideSteerHint = () => { if (steerHintEl && !steerHintEl.hidden && steerHintShownAt) { steerHintTotalMs += Date.now() - steerHintShownAt; steerHintShownAt = 0;
+      if (steerHintTotalMs >= 6000 || steerHintShows >= 3) steerHintExpired = true; }
+    if (steerHintEl) steerHintEl.hidden = true;
     if (steerHintTimer) { clearTimeout(steerHintTimer); steerHintTimer = null; } };
   const completeSteerHint = () => { if (steerHintDone) return; steerHintDone = true; hideSteerHint();
     try { globalThis.localStorage?.setItem('touha-steer-hint-v1', '1'); } catch {} };
@@ -399,14 +404,15 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       let dlg45 = false;
       if (steering && steerHintEl.hidden) { try { const d = doc.getElementById?.('dialogue');
         dlg45 = !!(d && d.style?.display !== 'none' && (d.textContent || '').trim()); } catch {} } // تلميح فوق حوار جيران يغطي نصه أول 6ث: يتأجل ولا يحترق مؤقته
-      if (steering && steerHintEl.hidden && !dlg45) { steerHintEl.hidden = false;
-        if (!steerHintTimer) { steerHintTimer = setTimeout(() => { steerHintExpired = true; hideSteerHint(); }, 6000);
+      if (steering && steerHintEl.hidden && !dlg45) { steerHintEl.hidden = false; steerHintShows++; steerHintShownAt = Date.now();
+        if (!steerHintTimer) { steerHintTimer = setTimeout(() => { steerHintExpired = true; hideSteerHint(); }, Math.max(250, 6000 - steerHintTotalMs)); // r69 مجموع 6ث أو 3 إظهارات وينتهي
           steerHintTimer?.unref?.(); } } // المؤقت يخفيه هذه الجلسة فقط ولا يحرق علم أول سحبة ناجحة
       else if (!steering && !steerHintEl.hidden) hideSteerHint(); // مؤقت لا يحترق والتلميح مخفي
     }
     for (let bi = 0; bi < btnList.length; bi++) { const entry = btnList[bi], kind = entry[0], b = entry[1], isHold = entry[2];
       let active = (isHold ? state.held[kind].size > 0 : state.edge[kind].size > 0 || state.slideEdge[kind]?.size > 0) || (kind === 'run' && state.runLatch) || (kind === 'handbrake' && state.handbrakeLatch); // فرامل يد toggle منوّرة طول ما هي شغالة
-      if (kind === 'gas' && input.brake) active = false; // فرامل تغلب بنزين: لا زر منوّر وهو مغلوب
+      if (kind === 'gas' && input.brake) active = false;
+      if (kind === 'interact' && interactCtx === null) active = false; // r69 انزلاق لزر بلا سياق لا ينوّره كأنه شغال // فرامل تغلب بنزين: لا زر منوّر وهو مغلوب
       if (kind === 'left' || kind === 'right') active = (kind === 'left' ? input.steer < 0 : input.steer > 0); // التنوير يتبع إشارة steer لا صباع البداية، والحياد بلا تنوير
       // سلسلة الكلاس تُبنى فقط حين تتغير مدخلاتها (active/idle/flash): سحب توجيه كان يعيد بناء 9 سلاسل+trim كل pointermove
       const idle = kind === 'interact' && interactCtx === null;
@@ -450,10 +456,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       reduce(type, e.pointerId ?? 0, kind);
       emit(); // الإدخال يوصل المضيف أولًا: اهتزاز/تلميح بعده لا قبله
       if (type === 'down' && enabled) { buzz(8); if (isDriveKind) scheduleHint(); } // أول إدخال قيادة = بداية لعب: تلميح النظر يظهر دلوقتي لا في القائمة
+      if (type === 'up') { try { b.blur?.(); } catch {} } // r69 مسافة بعد نقر زر لا تكرره بدل فرامل اليد
       if (edgeWas && type === 'up') flash(kind); // دوسة خاطفة تترك أثرًا بعد الرفع، بلا إعادة إطلاق
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
-      if (destroyed || !enabled || !e.buttons) return;
+      if (destroyed || !enabled) return;
+      if (!e.buttons) { const pid0 = e.pointerId ?? 0; if (state.active.has(pid0)) { reduce('up', pid0, kind); emit(); } return; } // r69 إفلات ماوس ضائع: حركة بلا أزرار تحرر الدواسة المعلقة
       const pid = e.pointerId ?? 0;
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد
       const lastP = lastHit.get(pid);
@@ -526,6 +534,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (had) { reduce('up', 'kbd:' + e.key, 'gas'); emit(); } }; // up واحد يحرر كل الحاويات: شبكة أمان أي keyup في المستند
   const onPointerEnd = e => { if (destroyed || (e.type !== 'pointercancel' && e.button !== undefined && e.button !== 0)) return; // pointercancel زرّه -1: تجاهله يعلّق دواسة لو فشل الالتقاط ورفع الإصبع بره الزر
     const pid = e.pointerId ?? 0; startX.delete(pid); lastHit.delete(pid);
+    try { lookEv.type = 'up'; lookEv.pointerId = pid; lookEv.x = e.clientX; lookEv.y = e.clientY; lookEv.pointerType = e.pointerType ?? null;
+      const lr = reduceLookEvent(lookState, lookEv, lookSens); if (lr) dispatchLook(lr); } catch {} // r69 pointerup بره عنصر النظر ينهي السحبة لا يميتها للأبد
     if (anyPointer(state, pid)) { reduce('up', pid, 'gas'); emit(); } }; // شبكة أمان صامتة بلا تغيير
   globalThis.addEventListener?.('pointerup', onPointerEnd);
   globalThis.addEventListener?.('pointercancel', onPointerEnd);
@@ -567,6 +577,11 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (type === 'move' && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) { if (lookState.pointer !== null && lookState.pointerType !== 'touch') endLook('reset'); return; } // r68 مرور ماوس على جهاز هجين لا يقتل سحب نظر بالإصبع // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
       if (type === 'down' && ((e.button ?? 0) !== 0 || state.active.has(e.pointerId ?? 0))) return; // إصبع زر لا يتحول نظر
       if (type === 'down') { try { lookEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); } // لا أحداث ماوس توافقية شبحية بعد لمسة النظر
+      const coalesced = type === 'move' && e.getCoalescedEvents ? (() => { try { const c = e.getCoalescedEvents(); return c && c.length > 1 ? c : null; } catch { return null; } })() : null; // r69 سحبة سريعة لا تفقد دورانها لقص 160px
+      if (coalesced) { for (const ce of coalesced) { lookEv.type = type; lookEv.pointerId = e.pointerId ?? 0; lookEv.x = ce.clientX; lookEv.y = ce.clientY; lookEv.pointerType = e.pointerType ?? null;
+          const rc = reduceLookEvent(lookState, lookEv, lookSens); if (rc) dispatchLook(rc); }
+        if (lookState.dist > 24 && !hintDone) { hintDone = true; hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} }
+        return; }
       lookEv.type = type; lookEv.pointerId = e.pointerId ?? 0; lookEv.x = e.clientX; lookEv.y = e.clientY; lookEv.pointerType = e.pointerType ?? null;
       const r = reduceLookEvent(lookState, lookEv, lookSens);
       if (!r) return;

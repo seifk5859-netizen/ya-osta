@@ -84,6 +84,14 @@ function buildIndex(colliders) {
       for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
         const k = cellKey(cx, cz); let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(obbBox); }
       continue; }
+    if (b && saneCoord(b.cx) && saneCoord(b.cz) && Number.isFinite(b.r) && b.r > 0 && !b.obb) { // r69 دائرة مشاة/راكب: لا حائط قطري مربع
+      const r = Math.min(10, b.r);
+      const circ = { circle: true, cx: b.cx, cz: b.cz, r, minX: b.cx - r, maxX: b.cx + r, minZ: b.cz - r, maxZ: b.cz + r };
+      const x0 = Math.floor((circ.minX - HERO_RADIUS) / CELL), x1 = Math.floor((circ.maxX + HERO_RADIUS) / CELL);
+      const z0 = Math.floor((circ.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((circ.maxZ + HERO_RADIUS) / CELL);
+      for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+        const k = cellKey(cx, cz); let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(circ); }
+      continue; }
     if (!b || !saneCoord(b.minX) || !saneCoord(b.maxX) || !saneCoord(b.minZ) || !saneCoord(b.maxZ)) continue; // صندوق بإحداثي 1e308 كان بيعلّق بناء الفهرس
     const box = { minX: Math.min(b.minX, b.maxX), maxX: Math.max(b.minX, b.maxX),
                   minZ: Math.min(b.minZ, b.maxZ), maxZ: Math.max(b.minZ, b.maxZ) };
@@ -140,6 +148,7 @@ function boxDepth(b, x, z) {
   // (dot لحد 0.9 في normObb) عمقهما بمقياس مائل قد يوجب بره المحيط، فلا رفض لهما.
   if ((!b.obb || b.fx * b.sx + b.fz * b.sz === 0)
       && (x < b.minX - HERO_RADIUS || x > b.maxX + HERO_RADIUS || z < b.minZ - HERO_RADIUS || z > b.maxZ + HERO_RADIUS)) return 0;
+  if (b.circle) return Math.max(0, HERO_RADIUS + b.r - Math.hypot(x - b.cx, z - b.cz)); // r69
   if (b.obb) { const dx = x - b.cx, dz = z - b.cz;
     const along = dx * b.fx + dz * b.fz, side = dx * b.sx + dz * b.sz;
     const ca = Math.min(b.halfLen, Math.max(-b.halfLen, along));
@@ -296,14 +305,17 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (Number.isFinite(bcx) && Math.abs(bcx - state.x) > 40) continue;
       if (Number.isFinite(bcz) && Math.abs(bcz - state.z) > 40) continue;
       const obbBox = normObb(b, 10, obbScratch); // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
-      if (!obbBox && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
+      const circDyn = !obbBox && Number.isFinite(b.cx) && Number.isFinite(b.cz) && Number.isFinite(b.r) && b.r > 0;
+      if (!obbBox && !circDyn && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
           || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6)) continue;
       const p = dynPool[dynUsed] ?? (dynPool[dynUsed] = {}); dynUsed++; // صندوق مُعاد استعماله لا تخصيص كل فريم
       p.dynamic = true;
       p.vx = Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0; // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
       p.vz = Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0;
-      p.obb = !!obbBox;
-      if (obbBox) { p.cx = obbBox.cx + p.vx * dynT; p.cz = obbBox.cz + p.vz * dynT;
+      p.obb = !!obbBox; p.circle = !!circDyn;
+      if (circDyn) { p.r = Math.min(10, b.r); p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
+        p.minX = p.cx - p.r; p.maxX = p.cx + p.r; p.minZ = p.cz - p.r; p.maxZ = p.cz + p.r; }
+      else if (obbBox) { p.cx = obbBox.cx + p.vx * dynT; p.cz = obbBox.cz + p.vz * dynT;
         p.fx = obbBox.fx; p.fz = obbBox.fz; p.sx = obbBox.sx; p.sz = obbBox.sz;
         p.halfLen = obbBox.halfLen; p.halfWidth = obbBox.halfWidth;
         const hx = Math.abs(p.fx) * p.halfLen + Math.abs(p.sx) * p.halfWidth;
@@ -339,6 +351,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           exitsA = scratchExitsA, exitsC = scratchExitsC;
     exitsX.length = 0; exitsZ.length = 0; exitsD.length = 0; exitsA.length = 0; exitsC.length = 0;
     const pushExit = (ex, ez, corner) => {
+      for (let i = 0; i < exitsX.length; i++) if (Math.abs(exitsX[i] - ex) < 1e-6 && Math.abs(exitsZ[i] - ez) < 1e-6) return; // r69 مخارج متطابقة لا تُفحص مرتين
       if (exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return;
       { const dSeg = Math.hypot(ex - state.x, ez - state.z), nSeg = Math.min(40, Math.max(1, Math.ceil(dSeg / 0.1)));
         const mnx = Math.min(state.x, ex) - HERO_RADIUS, mxx = Math.max(state.x, ex) + HERO_RADIUS;
@@ -358,7 +371,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       // أركان قطرية مسجّلة دائمًا لا عند غياب مخرج محوري فقط: ركن محدب/ركن حدود
       // متداخل: المخرج القطري على 0.49م كان يُتجاهل لو وُجد مخرج محوري حر على
       // 6-8م عبر الصلب (ركن مدينة 184,184 يهرب جنوبًا خارجها). نفس الترتيب بلا مصفوفات.
-      if (bx.obb) { const dx = state.x - bx.cx, dz = state.z - bx.cz;
+      if (bx.circle) { const dx = state.x - bx.cx, dz = state.z - bx.cz, dl = Math.hypot(dx, dz) || 1, rr = bx.r + HERO_RADIUS;
+        pushExit(bx.cx + dx / dl * rr, bx.cz + dz / dl * rr, false);
+        pushExit(bx.cx - dz / dl * rr, bx.cz + dx / dl * rr, true);
+        pushExit(bx.cx + dz / dl * rr, bx.cz - dx / dl * rr, true);
+      } else if (bx.obb) { const dx = state.x - bx.cx, dz = state.z - bx.cz;
         const along = dx * bx.fx + dz * bx.fz, side = dx * bx.sx + dz * bx.sz;
         const la = bx.halfLen + HERO_RADIUS, wa = bx.halfWidth + HERO_RADIUS;
         pushExit(bx.cx + bx.fx * along + bx.sx * -wa, bx.cz + bx.fz * along + bx.sz * -wa, false);
@@ -399,7 +416,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     for (let i = 0; i < exitsD.length; i++) if (Math.abs(exitsA[i]) < 0.5 && exitsD[i] < 0.75) { sideNear = true; break; }
     for (let i = 0; i < exitsD.length; i++) {
       const align = exitsD[i]>0 && len>0.12 ? ((exitsX[i]-state.x)*ix/len + (exitsZ[i]-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
-      const score = exitsD[i] - Math.min(Math.max(0, align), dyn.length ? 1.5 : 0.15) + (sideNear ? Math.max(0, exitsA[i]) * 4 : 0); // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
+      const fastDyn = dynSp.some(v => v > 3); const score = exitsD[i] - Math.min(Math.max(0, align), dyn.length ? 1.5 : 0.15) + (sideNear || fastDyn ? Math.max(0, exitsA[i]) * (fastDyn ? 8 : 4) : 0); // r69 خبطة سريعة: مخرج جانبي لا ركوب 29م قدام العربية // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
       if (!best || score < best.score) best = { ex: exitsX[i], ez: exitsZ[i], d: exitsD[i], score, corner: exitsC[i] };
     }
     // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف
