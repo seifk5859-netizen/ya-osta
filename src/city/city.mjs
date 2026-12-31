@@ -5417,26 +5417,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
   }
 
-  // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo+br+bs) في trim
+  // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo+br+bs+bt) في trim
   // القائم: +0 draw calls. 5 صناديق/عمود × 100 = 500: قاعدة
-  // خرسانية .34×.18×.34 فوق بلاطة الرصيف (.18..36م، كانت
-  // قبل br عند 0...18م مدفونة بسطح البلاطة فلا تُقرأ)، عمود
-  // مجلفن 3.15م، ظهرا لوحتين زرقاوين متعامدتين 2.14×.44م
-  // (سمك .05م فوجها القراءة عند ±.035 داخل السمك لا
-  // يطفوان)، وقمة زرقاء .16×.10×.16 عند 3.15..3.25م.
-  // bs: استعادة القاعدة/القمة المحذوفتين في br مموّلة
-  // بحذف مدفون عند مواقف الميكروباص تحت (150 صندوقًا).
+  // خرسانية .52×.30×.52 فوق بلاطة الرصيف (.18..48م؛ bt
+  // كبّرتها من .34×.18 بعد مراجعة توحة seq1288 إنها بالكاد
+  // تُرى، بنفس عدد الصناديق فصفر مثلثات جديدة)، عمود مجلفن
+  // 3.15م، ظهرا لوحتين زرقاوين متعامدتين 2.14×.44م (سمك
+  // .05م فوجها القراءة عند ±.035 داخل السمك لا يطفوان)،
+  // وقمة زرقاء .24×.14×.24 عند 3.15..3.29م (bt: من .16×.10).
   // بلا مصدّمات (ركن رصيف بره الأسفلت).
   for (const sg of planStreetNameSigns()) {
     const galv = new THREE.Color(0x8a9299), blue = new THREE.Color(sg.color);
-    const conc = new THREE.Color(0x9a958c);
+    const conc = new THREE.Color(0x7d766b); // bt: أغمق لتباين أوضح على البلاطة
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
-    B(sg.x, .27, sg.z, .34, .18, .34, conc); // قاعدة خرسانية فوق البلاطة
+    B(sg.x, .33, sg.z, .52, .3, .52, conc); // قاعدة خرسانية فوق البلاطة
     B(sg.x, sg.poleH / 2, sg.z, .09, sg.poleH, .09, galv); // عمود
     B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, blue); // ظهر رأسي لا مركزي
     B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, blue); // ظهر أفقي لا مركزي
-    B(sg.x, sg.poleH + .05, sg.z, .16, .1, .16, blue); // قمة زرقاء
+    B(sg.x, sg.poleH + .07, sg.z, .24, .14, .24, blue); // قمة زرقاء
     streetNameSigns++;
   }
 
@@ -6272,6 +6271,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
+    streetNameBaseW: .52, streetNameBaseH: .3, streetNameCapW: .24, streetNameCapH: .14, // bt
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
