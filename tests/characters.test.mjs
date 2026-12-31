@@ -183,7 +183,7 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   const swing = poseWalk(rig(), Math.PI / 2); // شمال ورا، يمين قدام
   assert.ok(swing.shinL.rotation.x < 0.20, `ركبة الوقوف شبه مستقيمة ${swing.shinL.rotation.x}`);
   const mid = poseWalk(rig(), 0.2);
-  assert.ok(mid.shinL.rotation.x > 0.35, `ركبة التأرجح مثنية ${mid.shinL.rotation.x}`);
+  assert.ok(mid.shinL.rotation.x > 0.25, `ركبة تأرجح بلا مشية عسكرية: خلوص نعل كان 204مم (12:27 FK) ${mid.shinL.rotation.x}`);
   assert.ok(swing.forearmR.rotation.x < swing.forearmL.rotation.x,
     'كوع الدراع الأمامية أثنى من الراجعة');
 }
@@ -795,7 +795,7 @@ console.log('atlas deferral PASS');
   assert.ok(Math.abs(wb.thighL.rotation.x + 0.34984056122448975) < 1e-9, 'ذروة ثني فخذ أقصر بلا طيران عند ربع الدورة (11:42 FK)');
   poseWalk(wp, Math.PI / 6);
   assert.ok(wb.thighL.rotation.x < -0.12 && wb.thighL.rotation.x > -0.19, `موجة شبه خطية أسرع من الجيبية ${wb.thighL.rotation.x}`);
-  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.029) < 1e-9, 'رأس أثبت ببقايا دوران أقل (11:57)');
+  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y) < 0.06, 'صافي ياو رأس صغير رغم كتف/حوض أكبر (12:27)');
   console.log('round0742 fixes PASS');
 }
 
@@ -1338,4 +1338,45 @@ console.log('atlas deferral PASS');
   assert.ok(wp57.userData.bones.shinL.rotation.x > 0.5
     || wp57.userData.bones.shinR.rotation.x > 0.5, 'ركبة تأرجح مثنية فعلًا');
   console.log('round1157 fixes PASS');
+}
+
+/* جولة 12:27 (12 مراجعة حركة): أرجحة تُقرأ من الخلف، شخصية
+   مشية لكل فرد، وقفة بحدث، تلويح بغلاف — صفر مثلثات */
+{
+  const rigG = gait => ({ userData: { bones: makeBoneRig(), baseHipsY: 0.94,
+    seed: 3, gait } });
+  const plain = rigG(undefined);
+  let armMax = 0, chestYaw = 0;
+  for (let ph = 0; ph < Math.PI * 2; ph += 0.1) {
+    const bb = poseWalk(plain, ph, 1.12);
+    armMax = Math.max(armMax, Math.abs(bb.upperArmL.rotation.x));
+    chestYaw = Math.max(chestYaw, Math.abs(bb.chest.rotation.y));
+  }
+  assert.ok(armMax > 0.38, `أرجحة ذراع تقرأ من الخلف ${armMax}`);
+  assert.ok(chestYaw > 0.13, `كتف ضد حوض ${chestYaw}`);
+  const hagg = rigG({ arm: 0.55, stoop: 0.16, sway: 0.7, bob: 0.55, knee: 0.65,
+    spread: 1, toe: 1, stride: 0.82, speed: 0.72 });
+  const bro = rigG({ arm: 1.25, stoop: 0.02, sway: 0.8, bob: 1.3, knee: 1.25,
+    spread: 1, toe: 1, stride: 1.05, speed: 1.18 });
+  poseWalk(hagg, 1.2, 1.12); poseWalk(bro, 1.2, 1.12);
+  assert.ok(Math.abs(bro.userData.bones.upperArmL.rotation.x)
+    > Math.abs(hagg.userData.bones.upperArmL.rotation.x) + 0.1,
+    'شخصية مشية: أخ أرجح من حاج');
+  assert.ok(hagg.userData.bones.chest.rotation.x
+    > bro.userData.bones.chest.rotation.x + 0.08, 'انحناء حاج ظاهر');
+  const w0 = poseWave(rigG(undefined), 0.5, { amount: 0 });
+  const w1 = poseWave(rigG(undefined), 0.5, { amount: 1 });
+  assert.ok(w0.upperArmR.rotation.z < 0.3 && w1.upperArmR.rotation.z > 2.2,
+    'تلويح بغلاف رفع/إنزال');
+  let fidSeen = false, swayMax = 0;
+  const idl = rigG(undefined);
+  for (let t = 0; t < 30; t += 0.25) {
+    const bb = poseIdle(idl, t);
+    if (bb.forearmL.rotation.x < -0.45 || bb.forearmR.rotation.x < -0.5)
+      fidSeen = true;
+    swayMax = Math.max(swayMax, Math.abs(bb.hips.position.x));
+  }
+  assert.ok(fidSeen, 'فيدجت وقفة مجدول يحدث فعلًا');
+  assert.ok(swayMax > 0.03, `نقل وزن وقفة يقرأ ${swayMax}`);
+  console.log('round1227 fixes PASS');
 }

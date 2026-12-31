@@ -283,7 +283,7 @@ export function castPlacement(id, hour, home, suppressed = null) {
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
   walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 6.70, ctx?.amp ?? 1.12), // احتياطي يطابق مسار المسافة 1.4م/ث (11:57) // احتياطي بإيقاع ~120 لا 153 (10:42) // احتياطي زمني بسرعة مشي 1.4م/ث على الدورة المقاسة
-  wave: (m, t) => poseWave(m, t),
+  wave: (m, t) => poseWave(m, t, { amount: (t % 10) < 3 ? Math.min(1, (t % 10) / 0.4, (3 - t % 10) / 0.4) : 0 }), // تلويح نوبات 3ث/7ث لا ذراع مرفوعة 75ث (12:27)
   sit: (m, t) => poseSit(m, t, { seatHeight: 0.45 }),
   tea: (m, t) => poseTea(m, t),
   teaSeated: (m, t) => poseTea(m, t, { seated: true, seatHeight: 0.45 }),
@@ -448,7 +448,9 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
   }
   function update(hour, t, actorX = 0, actorZ = 0, suppressed = null) {
     const tt = Number.isFinite(t) ? t : 0;
-    const near = Math.hypot(ent.x - actorX, ent.z - actorZ) < 80; // شريحة أداء: الطاقم عند 80م+ بضعة بكسلات في الضباب
+    const entDist = Math.hypot(ent.x - actorX, ent.z - actorZ);
+    const near = entDist < (update._near ? 84 : 78); // هستيريسيس: لا وميض ظهور/اختفاء على قوس 80م (12:27)
+    update._near = near;
     visibleCount = 0; pendingVisible = 0;
     if (!near) { for (const m of members) hide(m); return 0; }
     const ps = members.map(m => castPlacement(m.id, hour, home, suppressed));
@@ -476,7 +478,7 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       let { x, z } = p;
       if (p.place === 'street' && !p.transit) {
         if (m.streetSince === undefined) m.streetSince = tt;
-        const st = (tt - m.streetSince) * 0.35 + m.phase;
+        const st = (tt - m.streetSince) * 0.35 * (m.mesh.userData.gait?.speed ?? 1) + m.phase; // سرعة شارع لكل شخصية: الحاج أبطأ من دعاء
         const swing = (Math.sin(st) - Math.sin(m.phase)) * 3;
         x += tan[0] * swing; z += tan[1] * swing;
         const heading = Math.cos(st) >= 0 ? 1 : -1;
@@ -504,7 +506,8 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
           ? Math.hypot(x - m.lastPos[0], z - m.lastPos[1]) : 0;
         const speed = dt > 0 ? dist / dt : 0;
         if (dt > 0) { // dt=0 لا يحرّك السعة وحدها (08:42)
-          const targetAmp = walkAmpForSpeed(speed);
+          const targetAmp = Math.min(1.45, walkAmpForSpeed(speed)
+            * (m.mesh.userData.gait?.stride ?? 1)); // خطوة شخصية: سعة وطور معًا فلا انزلاق
           m.walkAmp += (targetAmp - m.walkAmp) * Math.min(1, dt * (m.walkAmp < targetAmp * 0.5 ? 6 : 14)); // دخول مشي متدرج لا قفزة منتصف خطوة (11:42)
         }
         if (m.turnStep) { m.walkPhase += m.turnStep;
@@ -519,7 +522,7 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       m.mesh.userData.setDetailDistance?.(distActor); // تبديل far بعد 26م (11:42)
       if (m.mesh.userData.mesh) m.mesh.userData.mesh.castShadow = distActor < 35; // ظل بعيد لا يُرى (11:42)
       m.poseTick = (m.poseTick || 0) + 1;
-      if (!(distActor > 35 && m.poseTick % 3 !== 0)) // وضع كل 3 إطارات بعيدًا (11:42)
+      if (!(distActor > 35 && (m.poseTick + i) % 3 !== 0)) // وضع كل 3 إطارات بعيدًا مزاحًا بالفهرس فلا تكدس إطار واحد
         (POSES[p.pose] ?? POSES.idle)(m.mesh, tt + m.phase, walkCtx);
     }
     return visibleCount;
