@@ -123,6 +123,16 @@ test('بلكونات أمامية وركنية جانبية، ولا بلكون�
   }
   assert.deepEqual(validatePlacement(plan).filter(v => v.includes('balcony')), []);
 });
+test('حارس يافطة×فتحة هندسي: صفر تقاطع فعلي ويمسك شباكًا مزروعًا فوق يافطة', () => {
+  assert.deepEqual(validatePlacement(plan).filter(v => v.includes('sign-opening')), []);
+  const sg = plan.signs[0];
+  const fake = { ...plan, openings: [...plan.openings,
+    { building: sg.building, face: sg.face, faceKind: 'side', kind: 'window',
+      floor: 1, u: sg.offset, y: 4.8, w: 1.3, h: 1.5, depth: .30, protrusion: .16,
+      x: sg.x, z: sg.z, lit: false, shutter: false }] };
+  assert.ok(validatePlacement(fake).some(v => v.includes('sign-opening')),
+    'الحارس لم يمسك شباك دور أول على وجه اليافطة');
+});
 test('حتمية الفتحات/البلكونات مع البذرة', () => {
   assert.deepEqual(planCity(20261230).openings, plan.openings);
   assert.deepEqual(planCity(20261230).balconies, plan.balconies);
@@ -796,7 +806,7 @@ test('جولة 13:15: صفر تداخل بلكونة×عمود وخدمات مح
       const c = pil.get(bl.building);
       const ovU = Math.min(Math.abs(bl.u) + bl.width / 2, Math.abs(c.u) + c.w / 2)
         - Math.max(Math.abs(bl.u) - bl.width / 2, Math.abs(c.u) - c.w / 2);
-      const ovY = Math.min(bl.y + 1.04, c.h) - Math.max(bl.y + .11, 0);
+      const ovY = Math.min(bl.y + 1.11, c.h) - Math.max(bl.y + .11, 0);
       assert.ok(!(ovU > 1e-9 && ovY > 0),
         `seed ${seed} balcony ${bl.building} f${bl.floor} in pilaster ${ovU}`);
       if (ovY > 0) assert.ok(-ovU >= .099, `clearance ${-ovU}`);

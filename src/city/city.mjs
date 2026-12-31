@@ -469,6 +469,25 @@ export function validatePlacement(plan) {
   for (const sg of plan.signs || []) {
     if (!(sg.thickness > 0)) violations.push(`sign ${sg.name} flat`);
     if (sg.bottom < 3.5) violations.push(`sign ${sg.name} too low`);
+    // حارس هندسي يافطة×فتحة (توحة seq989: شباك قاطع يافطة): AABB
+    // ثلاثي بإطار اليافطة (قاع-.12 لقمة+.12، وجه +.28) وإطار الفتحة
+    // وبروز عتبتها +.30، على أي وجه — لا اكتفاء بشرط faceKind.
+    // القياس الحالي صفر تقاطع (70 يافطة × 12245 فتحة)؛ الحارس يمنع
+    // رجوعه لو ظهرت يافطة على وجه لا تعتبره المدينة أماميًا.
+    const sd = FACE_DIR[sg.face], st = [sd[1], -sd[0]];
+    const sHx = Math.abs(sd[0]) * (sg.thickness / 2 + .02) + Math.abs(st[0]) * (sg.w / 2 + .12);
+    const sHz = Math.abs(sd[1]) * (sg.thickness / 2 + .02) + Math.abs(st[1]) * (sg.w / 2 + .12);
+    for (const o of plan.openings || []) {
+      if (o.building !== sg.building) continue;
+      if (o.y + o.h / 2 + .12 <= sg.bottom - .12 ||
+          o.y - o.h / 2 - .12 >= sg.bottom + sg.h + .12) continue;
+      const od = FACE_DIR[o.face], ot = [od[1], -od[0]];
+      const oCx = o.x + od[0] * .14, oCz = o.z + od[1] * .14; // بروز -.02..+.30
+      const oHx = Math.abs(od[0]) * .16 + Math.abs(ot[0]) * (o.w / 2 + .12);
+      const oHz = Math.abs(od[1]) * .16 + Math.abs(ot[1]) * (o.w / 2 + .12);
+      if (Math.abs(oCx - sg.x) < sHx + oHx && Math.abs(oCz - sg.z) < sHz + oHz)
+        violations.push(`sign-opening overlap ${sg.building} ${sg.name} f${o.floor}`);
+    }
   }
   for (const o of plan.openings || []) { // تجويف حقيقي داخل واجهته ودوره، بروز محدود
     const b = plan.buildings[o.building];
@@ -1257,6 +1276,21 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
         const off = (Math.round((h - y) / rowH) % 2) * 2.3;
         for (let x = off; x < w; x += 4.6) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - rowH); g.stroke(); } }
     }
+    // حزم دهان لكل دور (توحة seq989: الواجهة لون واحد مسطح): إشارة
+    // منخفضة التردد (3.1م × عرض الواجهة) تنجو من mip الـLow بعكس
+    // النقط الصغيرة تحت. hash01 فقط بلا rnd فلا تتزحزح أي خلية أو
+    // مستهلك rnd بعدها؛ alpha <=.12 (محلات <=.10، طوب النصف) وبعض
+    // الأدوار بلا حزمة حتى لا يصير مخططًا منتظمًا. صفر مثلثات/draws.
+    for (let f = 0; f * 3.1 < WALL_H; f++) {
+      if (shop && f === 0) continue; // أرضي المحل: شريطه وواجهته 3D
+      const hb = hash01(variant * 100003 + f * 7919 + 17);
+      if (hb < .35) continue;
+      const bandC = ['255,240,214', '150,84,58', '110,125,135']
+        [Math.floor(hash01(variant * 31337 + f * 104729) * 3) % 3];
+      const alpha = (.05 + hb * .07) * (brick ? .5 : shop ? .83 : 1);
+      g.fillStyle = `rgba(${bandC},${alpha.toFixed(3)})`;
+      g.fillRect(0, h - (f + 1) * 3.1 * pxM, w, 3.1 * pxM);
+    }
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,45,30,${rnd() * .09})`;
       g.fillRect(rnd() * w, rnd() * h, 3, 3); }
     for (let i = 0; i < 26; i++) { // بقع محارة/ترقيع كبيرة بلا ارتباط بفتحات
@@ -1264,8 +1298,14 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
       g.fillRect(rnd() * w, rnd() * h, 14 + rnd() * 42, 10 + rnd() * 30); }
     for (let f = 1; f * 3.1 < WALL_H; f++) { // خط دور عند أسفل بلاطة البلكونة
       const y = h - f * 3.1 * pxM;
-      g.fillStyle = 'rgba(70,52,36,.28)'; g.fillRect(0, y - 1, w, 2);
-      g.fillStyle = 'rgba(255,250,238,.18)'; g.fillRect(0, y + 1, w, 1); }
+      g.fillStyle = 'rgba(255,250,238,.20)'; g.fillRect(0, y - 3, w, 1);
+      g.fillStyle = 'rgba(70,52,36,.34)'; g.fillRect(0, y - 2, w, 2);
+      // ظل متدرج تحت بروز البلاطة 0.45م: يُقرأ عمقًا من الشارع
+      // حتى لو ذاب الخط الرفيع في mip الـLow (seq989).
+      for (let k = 0; k < 3; k++) {
+        g.fillStyle = `rgba(70,52,36,${[.13, .08, .04][k]})`;
+        g.fillRect(0, y + k * .15 * pxM, w, .15 * pxM);
+      } }
     for (let i = 0; i < 18; i++) { // سيلان مطر رأسي
       g.fillStyle = `rgba(66,50,36,${.05 + rnd() * .08})`;
       const sx = rnd() * w, sy = rnd() * h * .8; g.fillRect(sx, sy, 2, 30 + rnd() * 90); }
@@ -1273,6 +1313,19 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
       const gy = h - 3.1 * pxM;
       g.fillStyle = '#c9a87e'; g.fillRect(0, gy, w, 3.1 * pxM);
       g.fillStyle = shop.signBg; g.globalAlpha = .5; g.fillRect(0, gy, w, 4); g.globalAlpha = 1;
+    }
+    // سيلان من خطوط الأدوار السفلى (hash، الثلثان الأوسطان حتى لا
+    // يُقصّ في المباني الضيقة) + رطوبة قاع متدرجة 0-2.2م فوق الوزرة.
+    for (let i = 0; i < 10; i++) {
+      const hs = hash01(variant * 65599 + i * 8191 + 3);
+      const f0 = 1 + Math.floor(hs * 4) % 4;
+      g.fillStyle = `rgba(66,50,36,${(.10 + hs * .06).toFixed(3)})`;
+      g.fillRect(w * (.25 + hash01(variant * 4099 + i * 131) * .5),
+        h - f0 * 3.1 * pxM, 3 + hs * 3, (.8 + hs * 1.2) * pxM);
+    }
+    for (let k = 0; k < 8; k++) {
+      g.fillStyle = `rgba(74,58,40,${(.20 * (1 - k / 8)).toFixed(3)})`;
+      g.fillRect(0, h - (k + 1) * .275 * pxM, w, .275 * pxM);
     }
     g.fillStyle = 'rgba(58,44,30,.35)'; g.fillRect(0, h - .6 * pxM, w, .6 * pxM); // وزرة متسخة
   g.restore();
@@ -2153,7 +2206,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const awningVariants = new Set(); // تنوع ميل/عمق/سمك المظلات لكل محل (سماح)
   const shopFacadeVariants = new Set(); // تنوع واجهة كل محل (سماح seq432)
   {
-    const conc = rgb(0xbfae94), concD = rgb(0x9a8a70), railC = rgb(0x37474f);
+    const conc = rgb(0xbfae94), concD = rgb(0x9a8a70), railC = rgb(0x1f2a30); // سور أغمق/أثخن (seq989)
     const Q = (x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, c, want) =>
       [[x1, y1, z1], [x2, y2, z2], [x3, y3, z3], [x4, y4, z4], c, want];
     const unit = quadGeo([
@@ -2167,8 +2220,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       Q(-1.5,.89,0, -1.38,.89,0, -1.38,.89,1.1, -1.5,.89,1.1, conc, [0,1,0]),
       Q(1.5,.29,0, 1.5,.29,1.1, 1.5,.89,1.1, 1.5,.89,0, conc, [1,0,0]),         // خد أيمن
       Q(1.38,.89,0, 1.5,.89,0, 1.5,.89,1.1, 1.38,.89,1.1, conc, [0,1,0]),
-      Q(-1.5,.98,1.08, 1.5,.98,1.08, 1.5,1.04,1.08, -1.5,1.04,1.08, railC, [0,0,1]), // درابزين
-      Q(-1.5,1.04,1.0, 1.5,1.04,1.0, 1.5,1.04,1.08, -1.5,1.04,1.08, railC, [0,1,0]),
+      Q(-1.5,.95,1.08, 1.5,.95,1.08, 1.5,1.11,1.08, -1.5,1.11,1.08, railC, [0,0,1]), // درابزين .16م (كان .06 خطًا متقطعًا seq989)
+      Q(-1.5,1.11,1.0, 1.5,1.11,1.0, 1.5,1.11,1.08, -1.5,1.11,1.08, railC, [0,1,0]),
     ]);
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     inst(unit, std({ roughness: .85, vertexColors: true }),
@@ -2213,14 +2266,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         }
         balconyLowQuads += 2;
         // سور بلكونة حقيقي في Low (توحة seq958: بلكونات بلا سور):
-        // شريط درابزين معدني غامق فوق الصدر .95-1.04م بنفس إزاحة
+        // شريط درابزين معدني غامق فوق الصدر .95-1.11م (.16م، كان
+        // .09 خطًا متقطعًا رفيعًا seq989) بنفس إزاحة
         // .012 أمام detail فلا z-fighting ولا تداخل مع الخدين
         // (قمتهما .95) ولا الصدر (قمته .95)؛ quad واحد/بلكونة
         // ملحوم في خلايا الفتحات، صفر draw calls.
         openingQuads.push(
           [P(-hw, bl.y + .95, bl.depth + .012), P(hw, bl.y + .95, bl.depth + .012),
-           P(hw, bl.y + 1.04, bl.depth + .012), P(-hw, bl.y + 1.04, bl.depth + .012),
-           rgb(0x37474f), [dir[0], 0, dir[1]]]);
+           P(hw, bl.y + 1.11, bl.depth + .012), P(-hw, bl.y + 1.11, bl.depth + .012),
+           rgb(0x1f2a30), [dir[0], 0, dir[1]]]);
         balconyLowQuads += 1;
       }
     }
