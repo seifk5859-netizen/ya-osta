@@ -2022,7 +2022,15 @@ function collideOBB(pos, heading, prevX, prevZ) {
       hit = true; pushed = true;
     }
     if (!pushed) break;
-    if (iter === 2 && stillOverlapping(pos) && Number.isFinite(prevX)) { pos.x = prevX; pos.z = prevZ; }
+    if (iter === 2 && stillOverlapping(pos) && Number.isFinite(prevX)) {
+      if (!stillOverlapping({ x: prevX, z: prevZ })) { pos.x = prevX; pos.z = prevZ; } // خبطة عادية: رجوع لموضع سليم
+      else { // الموضع السابق نفسه متداخل (حفظ مستعاد فوق جزيرة/عمود، لعب رفاعي seq548): الرجوع له كل فريم كان تجميد سرعة 0 للأبد — اهرب لأقرب موضع خالٍ
+        let freed = false;
+        for (const r of [.6, 1.2, 2, 3, 4.5, 6, 9]) { if (freed) break;
+          for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4;
+            const cand = { x: prevX + Math.cos(a) * r, z: prevZ + Math.sin(a) * r };
+            if (!stillOverlapping(cand)) { pos.x = cand.x; pos.z = cand.z; freed = true; break; } } }
+        if (!freed) { pos.x = prevX; pos.z = prevZ; } } }
   }
   const bx = clamp(pos.x, -CITY / 2 - 6, CITY / 2 + 6), bz = clamp(pos.z, -CITY / 2 - 10, CITY / 2 + 6);
   if (bx !== pos.x || bz !== pos.z) { pos.x = bx; pos.z = bz; hit = true;
