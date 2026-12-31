@@ -260,7 +260,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const wantRun = (input?.run === true || input?.run === 'true') && rule.canRun /* run:'false' النصية كانت تجري */ && !state.exhausted && state.stamina > 0.05;
   const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
   const base = (wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk)) * rule.speedMul;
-  let target = analog * base < 0.06 ? 0 : analog * base; if (target > 0 && len > 0.12) { const align247 = (ix * Math.sin(state.heading) + iz * Math.cos(state.heading)) / len; if (align247 < 0.5) target *= Math.max(0.25, (align247 + 1) / 1.5); } /* r247 moonwalk: سرعة كاملة وظهره لاتجاهها 0.47ث فوق 90 درجة */ // لا زحف صامت
+  let target = analog * base < base * 0.04 ? 0 : analog * base; /* r250 عتبة مطلقة كانت منطقة ميتة 28% من العصاية مع مسكة بطيئة */ if (target > 0 && len > 0.12) { const align247 = (ix * Math.sin(state.heading) + iz * Math.cos(state.heading)) / len; if (align247 < 0.5) target *= Math.max(0.16, (align247 + 1) / 1.9); /* r250 لف أبطأ واقعيًا يحتاج سقف moonwalk أشد فلا سرعة وظهره لاتجاهها */ } /* r247 moonwalk: سرعة كاملة وظهره لاتجاهها 0.47ث فوق 90 درجة */ // لا زحف صامت
   const dx = len > 0.12 ? (ix / len) * target : 0;
   const dz = len > 0.12 ? (iz / len) * target : 0;
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
@@ -535,9 +535,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   else if (state.moving) desiredHeading = Math.atan2(state.vx, state.vz);
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
-    const maxRate = (speed <= 0.35 ? 6.5 : 4.2) - 1.8 * Math.min(1, speed / SPEEDS.run); /* r247 لف أسرع واقفًا/بطيئًا: moonwalk فوق 90 درجة كان 0.45ث */
+    const maxRate = (speed <= 0.35 ? 4.8 : 4.2) - 1.8 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
     const desRate = Math.min(maxRate, Math.max(-maxRate, diff * 7));
-    const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 44 : 22) * step; /* r247 تسارع زاوي واقفًا */
+    const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 72 : 22) * step; /* r247 تسارع زاوي واقفًا */
     state.turnRate += Math.min(maxDRate, Math.max(-maxDRate, dRate));
     const dHeading = state.turnRate * step;
     if (Math.sign(dHeading) === Math.sign(diff) && Math.abs(dHeading) >= Math.abs(diff)) {
@@ -569,12 +569,12 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(Math.max(speed, target) * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen; /* r224 سقف طور كان ينقص إزاحة مساعدة الركن حتى 43% */
     state.strideLen224 = strideLen;
-    const turnPhase184 = Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) * step; state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
+    const turnPhase184 = Math.min(4.6, Math.abs(state.turnRate) / (Math.PI / 3)) * step; /* r250 خطوات لف صغيرة أسرع: 57°/خطوة بدل 148 */ state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
+  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(4.6, Math.abs(state.turnRate) / (Math.PI / 3)) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
   if (!state.moving && !turningInPlace) { state.phaseRate224 = 0; state.strideLen224 = strideLen; } /* r242 حقول طور قديمة بعد الوقوف كانت آخر قيم جري */
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
@@ -585,6 +585,6 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.walk) / (SPEEDS.run - SPEEDS.walk))) : 0; /* lensFix148 لا قفزة ستامينا عند سرعة المشي */ // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.03 * step * effort /* r202 جري كان ينهك في 13ث/127م والسرعة تنهار 4.2 ل0.92 */
-                             : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > SPEEDS.walk ? 0 : /* منهك/مسكة تمنع الجري: زر الجري لا يجمد الاسترجاع للأبد */ dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
+                             : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > SPEEDS.walk && dispRate > 0.05 ? 0 : /* r250 جري في حائط كان يجمّد الاسترجاع للأبد ولف منهك يسترجع كمعدل وقوف */ dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 && !turningInPlace ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
   return fillResult(out, state, speed, hit, footfalls);
 }

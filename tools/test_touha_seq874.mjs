@@ -31,7 +31,7 @@ ok(TOUCH_CONTROLS_CSS.includes('overflow:visible; /* r184'), 'r184 touch hit are
 ok(aud.includes('subGain.gain.value = 0.5'), 'r184 sub gain half, no clipping into saturator');
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
-ok(idx.includes('build r247') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
+ok(/BUILD_STAMP = 'build r\d+/.test(idx) && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
 ok(idx.includes('#handL{transform-origin:calc(50% + 33px) 50%}#handR{transform-origin:calc(50% - 33px) 50%}'), 'r187 wheel hands origin exact center for 84px');
 ok(idx.includes("font:700 14px 'YaOsta Arabic'"), 'r185 diag button arabic font no tofu');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]{color:#fff'), 'r185 open app name white');
@@ -39,7 +39,7 @@ ok(aud.includes('gain: on181 ? AUDIO_LEVELS.indicatorOn : AUDIO_LEVELS.indicator
 const hc185 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc185.includes("if (mode !== 'foot') { hero.vx = 0;"), 'r185 no ghost run speed on motorcycle');
 const sw185 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw185.includes('r247-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
+ok(/BUILD = 'r\d+-/.test(sw185) && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
 ok(hud184.includes("match(/(\\d{1,2}:\\d{2})\\s*$/)"), 'r187 hero phone clock from shift not device');
 ok(idx.includes('#phone .ya-choices button[aria-pressed="true"]{background:#3a2a10'), 'r187 phone choice pressed visible');
 ok(idx.includes('#gearKnob{left:19px;top:7px}'), 'r187 portrait gear knob centered');
@@ -80,7 +80,7 @@ ok(idx.includes('<div id="start" inert>') && idx.includes('id="phoneBtn" inert')
 ok(idx.includes('saveStale && game.started') && idx.includes('!gamePaused && !saveStale') && idx.includes('if (!game.started || saveStale) return'), 'r197 stale tab cannot drive or buy');
 ok(idx.includes('__chargeAt197') && idx.includes('wait197 > 0 && !dead197'), 'r197 charge cooldown 90s, dead phone exempt');
 const sw197 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw197.includes("BUILD = 'r247-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
+ok(/BUILD = 'r\d+-/.test(sw197) && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
 ok(hc195.includes('doorLeft = 0; /* r197'), 'r197 gear shift cancels door grip, hand reaches shifter');
 ok(mov184.includes('target === 0 || Math.abs(turnDiff) > 0.1'), 'r197 inertia turn keeps stepping');
 ok(tch194.includes('state.active instanceof Set'), 'r197 slid finger survives mode switch');
@@ -179,7 +179,7 @@ ok(hud220.includes('banner.scrollTop = 0') && hud220.includes('panel.scrollTop =
 ok(hud220.includes('Date.now() - confirmSend.at < 350') && hud220.includes('Date.now() - confirmCancel.at < 350'), 'r224 held Enter cannot arm+confirm in one press');
 ok(tch220.includes('greyInteractPids.clear()') && tch220.includes('box-shadow:0 0 0 5px #000'), 'r224 grey interact finger cleared + focus ring visible on bright scene');
 ok(sw185.includes('worker224') && sw185.includes("'build=' + BUILD"), 'r224 SW install concurrency 6 + build-pinned fetch');
-ok(phn224.length > 1000 && idx.includes('build r247'), 'r224 phone-state present + build stamp r224');
+ok(phn224.length > 1000 && /BUILD_STAMP = 'build r\d+/.test(idx), 'r224 phone-state present + build stamp r224');
 ok(idx.includes('body #start #startBtn{min-height:56px') && idx.includes('max-height:max(68px,calc(100dvh - 280px))'), 'r229 landscape start size + strip taller than its button');
 ok(aud.includes('instanceof GainNode') && aud.includes('radioBus: 0.9'), 'r229 transient fade on GainNode + radio audible');
 ok(!mov224.includes('mix229') && !mov224.includes('s > 0.05 ?'), 'r234 stride monotonic formula, no mix dip');
@@ -187,7 +187,7 @@ ok(idx.includes('stored229 <= Date.now()') && idx.includes('deadKey217.clear()')
 ok(idx.includes("e.repeat && (e.code === 'Enter'"), 'r229 held Enter cannot arm+confirm');
 const wire229 = readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
 ok(wire229.includes('audible() && !phone.dead'), 'r229 urgent warn not burned while battery dead');
-ok(idx.includes('build r247') && sw185.includes('r247-2026-12-31'), 'r233 build stamp index+sw agree');
+ok(/BUILD_STAMP = 'build r\d+/.test(idx) && /BUILD = 'r\d+-/.test(sw185), 'r233 build stamp index+sw agree');
 
 // r231 فحوص سلوكية: استيراد فعلي للوحدات وثوابت من الكائنات لا نص يمر على كود ميت
 const aud231 = await import('../src/ui/touha/audio-engine.mjs');
@@ -270,6 +270,30 @@ ok(idx.includes('left:calc(308px') && idx.includes('#wheelHud'), 'r242 goal pill
     execFileSync(process.execPath,['--check',new URL('../src/ui/touha/hero.mjs',import.meta.url).pathname]); } catch { syn=false; }
   const stamp=(idx.match(/BUILD_STAMP = 'build (r\d+) · ([0-9-]+)'/)||[]).slice(1).join('-');
   ok(syn && sw185.includes("BUILD = '"+stamp+"'"), 'r247 sw+hero syntax checked, build stamps equal by extraction'); }
-assert.deepEqual(fails229, [], 'r247 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 184, 'r247 expected check count, deletion must not pass silently');
+
+// r250 فحوص سلوكية من عدسات الجولة
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'z249',text:'x',fare:0,expiresIn:30});
+  for(let i=0;i<25;i++) phn231.tickOffer(st,1);
+  const r=phn231.setOffer(st,{kind:'job',id:'z249',text:'y',fare:99,expiresIn:30});
+  ok(r.duplicate===true && st.offer.fare===0 && st.offer.expiresIn<=6, 'r250 zero-fare offer not replaced under finger'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'a249',text:'x',fare:50,expiresIn:30});
+  st.nextOffer={id:'b249',kind:'job',text:'x',fare:-5,expiresIn:30,queuedAge:40};
+  const r=phn231.setOffer(st,{kind:'job',id:'b249',text:'y',fare:60,expiresIn:30});
+  ok(r.corrected===true && st.nextOffer.fare===60 && st.nextOffer.queuedAge===40, 'r250 corrupt queued fare corrected, age kept'); }
+{ const st=phn231.createPhoneState(); const r=phn231.setOffer(st,{kind:' Delivery ',id:'d249',text:'x',fare:50,expiresIn:30,pickupM:Infinity});
+  ok(r.ok && st.offer.kind==='delivery' && st.offer.pickupM===1e6, 'r250 kind normalized + Infinity distance saturated'); }
+{ const to=await import('../src/ui/touha/tab-owner.mjs');
+  ok(to.tabOwnership({selfId:'a',owner:{tabId:'b',at:100000},now:10000}).blocked===false, 'r250 future heartbeat does not block 180s'); }
+{ const hud249=await import('../src/ui/touha/hud.mjs');
+  const ph={battery:0.9,offer:{kind:'job',id:'1'},nextOffer:{kind:'delivery',id:'2'},unread:{}};
+  ok(hud249.unreadTotal(ph)===2 && hud249.appBadge(ph,'delivery')==='1' && hud249.appBadge(ph,'job')==='1', 'r250 queued offer counted in badges'); }
+{ const g=await import('../src/ui/touha/grips.mjs');
+  const L=g.keyGrip({x:0,y:1,z:0},{side:'left',turn:1}), R=g.keyGrip({x:0,y:1,z:0},{side:'right',turn:1});
+  ok(Math.sign(L.pose.wristDeviation)!==Math.sign(R.pose.wristDeviation) && Math.sign(L.forearmRotation)!==Math.sign(R.forearmRotation), 'r250 left key grip mirrored'); }
+{ const hero=mov231.createHeroState(); let steps=0;
+  for(let i=0;i<600;i++){ const r=mov231.stepHero(hero,{x:Math.sin(i/60*2.2),z:Math.cos(i/60*2.2),run:false},1/60,[]); steps+=r.steps||0; }
+  ok(steps>0, 'r250 turning still steps'); }
+ok(idx.includes('#resumeBtn{position:sticky') && !idx.includes('#pause .card button{position:sticky') && idx.includes('overscroll-behavior:contain'), 'r250 pause resume only sticky + no pull-refresh leak');
+assert.deepEqual(fails229, [], 'r250 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 192, 'r250 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

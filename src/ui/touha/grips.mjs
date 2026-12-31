@@ -864,9 +864,9 @@ export function keyGrip(pinchCenter, opts = {}) {
   const squeeze = 0.06 * Math.abs(turn) * seatK;
   for (const k of ['thumb', 'index', 'middle']) pose[k] = Math.min(0.55, pose[k] + squeeze);
   pose.wrist = 0.10 - 0.15 * turn * seatK;
-  pose.wristDeviation = Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, 0.18 + 0.22 * turn * seatK));
+  pose.wristDeviation = Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, side * (0.18 + 0.22 * turn * seatK))); /* r250 مفتاح اليد اليسرى كان بنفس انحراف/دوران اليمنى بلا عكس تشريحي */
   return { ok: [pinchCenter?.x, pinchCenter?.y, pinchCenter?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4),
-    pinchCenter: C, wrist, palm: C, theta, needsRegrip: Math.abs(turnRaw) > 1, forearmRotation: 0.75 * theta,
+    pinchCenter: C, wrist, palm: C, theta, needsRegrip: Math.abs(turnRaw) > 1, forearmRotation: side * 0.75 * theta,
     handFrame: { wrist, palm: C, handDir: F, palmNormal: P, fingerDir: F, thumbDir: T },
     contacts: { thumb: contact(-0.004, 0.25 * W, -side * (t / 2 + 0.004)),
       index: contact(0.005, -0.21 * W, side * (t / 2 + 0.004)),

@@ -32,7 +32,7 @@ export function tabOwnership({ selfId, owner, now = Date.now(), explicit = false
     return { state: 'own', claim: false, blocked: false, ownerId };
   // نبضة مستقبلية بعيدة = ساعة منحرفة/حفظ فاسد، لا مالك حي للأبد.
   const fresh = !!ownerId && Number.isFinite(at) && Number.isFinite(now)
-    && now - at < ttl && at - now < ttl;
+    && now - at < ttl && at - now <= 2000; /* r250 نبضة مستقبلية 90ث كانت تحبس التبويب التاني ~180ث */
   if (fresh && !explicit)
     return { state: 'blocked', claim: false, blocked: true, ownerId };
   return { state: fresh ? 'transfer' : 'claim', claim: true, blocked: false, ownerId };

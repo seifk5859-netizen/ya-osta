@@ -484,7 +484,7 @@ export function reduceTouchEvent(state, ev = {}) {
     if (state.deadUntilUp208?.has(pointerId) && !['gas','brake','left','right'].includes(control)) { clearPointer(state, pointerId); return state; } /* r208 إصبع وضع قديم لا يفعّل زر الوضع الجديد بالانزلاق */
     if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.size > 0) {
       if (!state.held.clutch.has(pointerId)) { clearPointer(state, pointerId); for (const k of EDGE) if (k !== control) state.slideEdge[k].delete(pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); } // إصبع النقلة يحرر دواسته، ودبرياش الإصبع التاني يفضل // r73 دبرياش بإصبع ونقلة بانزلاق إصبع تاني كانت ميتة // r72 نقلة بإصبع واحد: انزلاق دبرياش→غيار يطلق مرة والدبرياش يفضل ممسوكًا لحد الرفع، وإلا emit يوصل المضيف بدبرياش محرَّر فيُرفض
-      state.slideEdge[control === 'gearUp' ? 'gearDown' : 'gearUp'].delete(pointerId); // r73 ذهاب وإياب: زر واحد منوّر والرجوع يطلق كدخول جديد
+      /* r250 ذهاب وإياب انزلاق كان يطلق نقلتين بلمسة واحدة متصلة: عضوية المقابل تبقى فالرجوع لا يعيد الإطلاق */
       if (!state.slideEdge[control].has(pointerId)) { state.slideEdge[control].add(pointerId); // r75 صباع منزلق فوق زر غيار مضغوط مباشرة لا ينقّل مرة تانية
         if (![...state.edge[control]].some(p => p !== pointerId && !state.slideEdge[control].has(p))) { if (state.fired.length < 32) { state.fired.push(control); state.firedSeq = (state.firedSeq || 0) + 1; } else state.firedDropped = (state.firedDropped||0)+1; } }
       return state; }
@@ -1085,7 +1085,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
       if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة
-      mode = next; reduceModeSwitch(state); applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
+      mode = next; greyInteractPids.clear(); /* r250 إصبع تفاعل رمادي كان ينجو من تبديل الوضع فيطلق ركوبًا فوريًا غير مقصود */ reduceModeSwitch(state); applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
     get mode() { return mode; },
     setInteract(ctx) { if (destroyed) return false; // نداء كل فريم آمن مخنوق: لا كتابة DOM بلا تغيير
       if (ctx !== null && ctx === lastFrozenCtx) return false; // نفس المرجع المجمد = نفس السياق حتمًا

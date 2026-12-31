@@ -19,12 +19,12 @@ const unreadNum = v => { if (v === Infinity || (typeof v === 'string' && +v === 
 export function unreadTotal(phone) {
   if (batteryDead(phone)) return 0; // شارة على زر «اشحن الموبايل» بلا محتوى يُقرأ تضليل
   return ['messages','delivery','family'].reduce((s, a) => s + unreadNum(phone?.unread?.[a]), 0) // r69 قنوات wallet/settings الغريبة لا تصنع شارة // مفاتيح غريبة لا تصنع شارة شبح
-    + (phone?.offer ? 1 : 0); // العرض شارة مستقلة عن inbox
+    + (phone?.offer ? 1 : 0) + (phone?.nextOffer ? 1 : 0); // r250 المنتظر كان بلا شارة فالمجموع 1 لا 2 // العرض شارة مستقلة عن inbox
 }
 export function appBadge(phone, app) {
   if (batteryDead(phone)) return ''; // اتساق مع unreadTotal: ميت بلا شارات
   const base = ['messages','delivery','family'].includes(app) ? unreadNum(phone?.unread?.[app]) : 0; // r69
-  const offer = phone?.offer && ((phone.offer.kind === 'delivery') === (app === 'delivery')) && (app === 'job' || app === 'delivery') ? 1 : 0;
+  const offer = ((phone?.offer && ((phone.offer.kind === 'delivery') === (app === 'delivery'))) ? 1 : 0) + ((phone?.nextOffer && ((phone.nextOffer.kind === 'delivery') === (app === 'delivery'))) ? 1 : 0); /* r250 شارة تطبيق المنتظر كانت فاضية */ if (!(app === 'job' || app === 'delivery')) return base > 0 ? String(Math.min(99, base)) : '';
   return base + offer > 0 ? String(Math.min(99, base + offer)) : '';
 }
 
@@ -662,7 +662,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   let lastBannerOfferKey = null, lastStripBuiltKey = null; // نص مخفي يُبنى عند وصول عرض/طلب جديد، وعدّاده لا يُعاد بناؤه كل ثانية وهو مخفي
   let lastMeasureKey = null, announcedOfferKey = null, announcedStripKey = null, announcedNavKey109 = null, msgSeenText = '', msgSeenAt = 0;
   // كتابات DOM محروسة: قيمة زي ما هي لا تُكتب تاني (كان ~48 كتابة/رندر حتى لو اتغير متر واحد)
-  const setHidden = (el, v) => { v = !!v; if (el.hidden !== v) el.hidden = v; };
+  const setHidden = (el, v) => { v = !!v; if (v && !el.hidden) { try { const ae = doc.activeElement; if (ae && ae !== doc.body && el.contains?.(ae)) (btn && !btn.hidden ? btn : doc.body)?.focus?.({ preventScroll: true }); } catch {} } if (el.hidden !== v) el.hidden = v; }; /* r250 إخفاء العنصر المركّز كان يرمي التركيز لـbody وTab يبدأ من أول الصفحة */
   const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   const setClass = (el, v) => { if (el.className !== v) el.className = v; };
   const setAttr = (el, k, v) => { const c = el._attrCache ?? (el._attrCache = {}); if (c[k] !== v) { c[k] = v; el.setAttribute?.(k, v); } };
@@ -743,7 +743,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const navT = navText(); // مرة واحدة للرندر: خريطة/شريط/حبة بنفس النص
     if (phone.open) { // لوحة مقفولة: نص العرض/التطبيق لا يُبنى أصلًا ليُرمى
       const nextView = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
-        ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob /* r187 عدّاد مرئي واحد كبسولة البانر لا مكرر في اللوحة */ ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
+        ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob /* r187 عدّاد مرئي واحد كبسولة البانر لا مكرر في اللوحة */ ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ` — وفي عرض تاني مستني ⏳ ${phone.nextOffer.kind === 'delivery' ? '🛵' : '🚖'} ~${formatMoney(phone.nextOffer.fare)}${phone.nextOffer.dest ? ' لـ' + phone.nextOffer.dest : ''}` : ''}` /* r250 قرار الحالي كان أعمى عن نوع/أجرة/وجهة المنتظر */
         : (phone.offer && !dead ? `⏰ عرض شغال — افتح تطبيق ${phone.offer.kind === 'delivery' ? 'الدليفري 🛵' : 'الشغلانة 🚖'}\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
       if (nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } } // لوحة مخفية لا تُكتب كل ثانية
     setHidden(hero, phone.app !== 'delivery'); // r77 صورة الدليفري في تطبيقها بس
@@ -783,10 +783,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!navKey109) announcedNavKey109 = null;
     if (pillText && !navPill.hidden && pillText !== lastNavText) { lastNavText = pillText; navPill.textContent = pillText; }
     const offerKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
-    if (!banner.hidden && offerKey && offerKey !== announcedOfferKey) { setAttr(banner, 'aria-live', 'polite'); announcedOfferKey = offerKey; }
+    const urgentKey249 = phone.offer && hnum(phone.offer.expiresIn) <= 5 && hnum(phone.offer.expiresIn) > 0 ? offerKey + ':urgent' : null; if (!banner.hidden && urgentKey249 && urgentKey249 !== announcedOfferKey) { setAttr(banner, 'aria-live', 'assertive'); announcedOfferKey = urgentKey249; } /* r250 آخر 5 ثوانٍ كانت استعجالًا بصريًا فقط لقارئ الشاشة */ else if (!banner.hidden && offerKey && offerKey !== announcedOfferKey && !String(announcedOfferKey).startsWith(offerKey + ':')) { setAttr(banner, 'aria-live', 'polite'); announcedOfferKey = offerKey; }
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
-    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { if (offerKey !== lastBannerOfferKey) banner.scrollTop = 0; /* r224 تمرير بانر كان ينتقل لعرض جديد */ lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
+    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { if (offerKey !== lastBannerOfferKey) banner.scrollTop = 0; /* r224 تمرير بانر كان ينتقل لعرض جديد */ lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ` — وفي عرض تاني مستني ⏳ ${phone.nextOffer.kind === 'delivery' ? '🛵' : '🚖'} ~${formatMoney(phone.nextOffer.fare)}${phone.nextOffer.dest ? ' لـ' + phone.nextOffer.dest : ''}` : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
       if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); setText(bannerCountSr, `مهلة الرد فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
@@ -813,7 +813,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (!strip.hidden && !banner.hidden) { const bt = banner.offsetTop || 64;
         const sh = strip.offsetHeight || 64;
         const vw = win.innerWidth, vh = win.innerHeight; // win معرّف تحت قبل أول render فعلي
-        const manual = playerSettings.gearbox === 'manual'; const touchReserve = vh <= 420 ? (manual ? 200 : 172) : /* r208 حجز لاندسكيب كان 132 والعنقود الفعلي 172 فالبانر يركب كاميرا/كلاكس 18px */ (vw <= 640 ? (manual ? 304 : 246) : (manual ? 216 : 158)); // r72 حجز صف المانويل الثالث // r65: حجز شريط التوجيه فوق العنقود لا قمته بس // عنقود توجيه بورتريه: bottom116+ارتفاع112؛ landscape: 12+106 — البانر+الشريط يقفان فوقه لا فوق أزرار التوجيه
+        const manual = playerSettings.gearbox === 'manual'; const touchReserve = vh <= 420 ? (manual ? 200 : 172) : /* r208 حجز لاندسكيب كان 132 والعنقود الفعلي 172 فالبانر يركب كاميرا/كلاكس 18px */ (vw <= 640 ? (manual ? 304 : (vw <= 359 ? 137 : 163)) : (manual ? 216 : 158)) /* r250 حجز246 قديم كان يخنق بانر+شريط عند320 ل94/48 رغم أن العنقود ينتهي عند137/163 */; // r72 حجز صف المانويل الثالث // r65: حجز شريط التوجيه فوق العنقود لا قمته بس // عنقود توجيه بورتريه: bottom116+ارتفاع112؛ landscape: 12+106 — البانر+الشريط يقفان فوقه لا فوق أزرار التوجيه
         const scaleExtra = Math.max(0, (parseFloat(win.getComputedStyle?.(doc.documentElement)?.getPropertyValue?.('--td-scale')) || 1) - 1) * (manual ? (vh <= 420 ? 144 : vw <= 640 ? 152 : 176) : (vh <= 420 ? 96 : 112));
         const avail = Math.max(120, vh - bt - 8 - touchReserve - scaleExtra); // r66 توزيع مشترك: زر قبول لا يُقص لسقف 48 في landscape قصير
         const bannerCap = Math.max(94, Math.min(avail - 64, Math.round(avail * 0.62))); // r84 أرضيتا117+62 كانتا تكسرا حجز العنقود في landscape مانويل قصير (ركوب21px)؛ تتنازلان لـavail والزر اللاصق ظاهر
