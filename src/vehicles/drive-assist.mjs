@@ -46,6 +46,16 @@ export function sequentialShift(gear, dir, speed = 0, clutchHeld = false) {
  *  that vanishes). Energy 0 never blocks driving — it only warns, so a
  *  restored save at 0% energy cannot trap the car silently. */
 export function driveBlockReason(s = {}) {
+  // Stalled is a dead state, not a pedal state: Rafa'i's r120 live play
+  // (seq686) sat in gear 1 with «محرك مطفي» in the cluster and no start
+  // instruction anywhere, because this banner only spoke while gas was
+  // already held — the one moment the crank is already turning. Name
+  // the crank before the press, persistently, until it fires.
+  if (s.stalled && !s.gas) {
+    if (finite(s.fuelLiters, 1) <= 0)
+      return { blocked: true, text: '⛽ البنزين خلص والمحرك مطفي — انزل هات جركن من البنزينة (النقطة الحمرا على الخريطة)' };
+    return { blocked: true, text: '✋ العربية مبطّلة والمحرك مطفي — دوس بنزين (▲ أو W أو زر البنزين) وهتدور بالمارش، مفيش زر تشغيل لوحده' };
+  }
   if (!s.gas && !s.handbrake) return null;
   if (s.handbrake && s.gas)
     return { blocked: true, text: '🅿️ فرامل اليد شغالة — دوس زرها تاني عشان تفصلها والعربية تتحرك' };
