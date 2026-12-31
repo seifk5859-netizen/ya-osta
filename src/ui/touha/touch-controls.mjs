@@ -242,7 +242,7 @@ export function reduceTouchEvent(state, ev = {}) {
     for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = ![...bucket].some(p => p !== pointerId && !state.slideHeld[control]?.has(p) && !state.slideSuppressed[control]?.has(p)); // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
     if (control === 'run' && latchFree) { state.runLatch = !state.runLatch; if (!state.runLatch) { for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); } } // r72 دوسة فصل تفصل فورًا ولو صباع منزلق فوق الزر
     if (control === 'handbrake' && latchFree) { state.handbrakeLatch = !state.handbrakeLatch; if (!state.handbrakeLatch) { for (const p of state.slideHeld.handbrake) state.slideSuppressed.handbrake.add(p); state.slideHeld.handbrake.clear(); } } // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
-    if (state.edge[control] && ![...bucket].some(p => p !== pointerId && !state.slideEdge[control]?.has(p))) { if (state.fired.length < 32) { state.fired.push(control); state.firedSeq = (state.firedSeq || 0) + 1; } else state.firedDropped = (state.firedDropped||0)+1; } // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
+    if (state.edge[control] && ![...bucket].some(p => p !== pointerId && !state.slideEdge[control]?.has(p))) { if (state.fired.length < 32) { state.fired.push(control); state.firedSeq = (state.firedSeq || 0) + 1; } else state.firedDropped = (state.firedDropped||0)+1; } // غيار بلا دبرياش يصل المضيف فيعلن «دوس دبرياش الأول» — بوابة هنا كانت تقتل الإعلان // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId); state.slideEdge[control]?.delete(pointerId);
     if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
@@ -500,7 +500,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         let tgtS = null;
         if (farHit) { // لا تقدّم المرساة قبل قبول النقل: انزلاق بطيء مرفوض عند الحافة كان يجمّد الدواسة الغلط
           let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null;
+          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null; if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS) && tgtS !== 'handbrake' && tgtS !== 'run') tgtS = null; // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
@@ -521,7 +521,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         return; } // سحب توجيه لا يعدي على slide
       if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات؛ المرساة لا تتقدم عند رفض الاختراق فالحركة التالية ولو 1px تعيد الفحص
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-      const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
+      let target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
+      if (target && !HOLD.includes(target) && !EDGE.includes(target) && target !== 'handbrake' && target !== 'run') target = null; // r81
       let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
       if (!current) for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
       if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; } // r70 انزلاق من زر edge لفراغ يحرره لا تنوير أبدي
@@ -573,6 +574,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
+  globalThis.addEventListener?.('resize', onBlur); // r81 تدوير/تقسيم شاشة: إحداثيات ما قبل التدوير كانت تقلب التوجيه لفة كاملة وإصبعك ثابت
   doc.body.appendChild(root);
   const legacyTouch = doc.getElementById?.('touha-touch'); const legacyHidden = legacyTouch?.hidden; if (legacyTouch) legacyTouch.hidden = true; // لا زرّي كلاكس مهما ترتيب التركيب
   const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس، وتسميات على قد الوضع
@@ -696,6 +698,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       doc.removeEventListener?.('visibilitychange', onVis);
       doc.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onBlur);
+      globalThis.removeEventListener?.('resize', onBlur); // r81
       if (legacyTouch && legacyTouch.hidden) legacyTouch.hidden = !!legacyHidden; // رجّع ما أخفيناه
       createdStyle?.remove?.();
       if (appliedScale !== null) { try { root.style?.removeProperty?.('--td-scale'); doc.documentElement?.style?.removeProperty?.('--td-scale'); } catch {} }

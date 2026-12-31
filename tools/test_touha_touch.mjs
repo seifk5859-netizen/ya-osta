@@ -1331,3 +1331,19 @@ console.log(`touha touch tests round79: ${n}/${n} passed`);
      'r80 emit signature is string, gear release visible with gas held');
 }
 console.log(`touha touch tests round80: ${n}/${n} passed`);
+
+// جولة 81 لمس: غيار بلا دبرياش لا يطلق، وبدبرياش يطلق
+{
+  const st81 = createTouchInput();
+  reduceTouchEvent(st81, { type: 'down', pointerId: 1, control: 'gearUp' });
+  ok(drainActions(st81).join(',') === 'gearUp', 'r81 direct gear press reaches host for clutch toast');
+  reduceTouchEvent(st81, { type: 'up', pointerId: 1, control: 'gearUp' });
+  reduceTouchEvent(st81, { type: 'down', pointerId: 2, control: 'clutch' });
+  reduceTouchEvent(st81, { type: 'down', pointerId: 1, control: 'gearUp' });
+  ok(drainActions(st81).join(',') === 'gearUp', 'r81 gear press with clutch held fires');
+  const fs81 = await import('node:fs');
+  const src81 = fs81.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src81.includes("addEventListener?.('resize', onBlur)") && src81.includes("removeEventListener?.('resize', onBlur)"),
+     'r81 resize/rotation resets stale pointer coordinates');
+}
+console.log(`touha touch tests round81: ${n}/${n} passed`);

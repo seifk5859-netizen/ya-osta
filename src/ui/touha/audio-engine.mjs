@@ -315,6 +315,7 @@ export function createAudioEngine(opts = {}) {
       let made = null;
       try {
         if (!engine) {
+          if (active + fading + Math.min(2, maxVoices) > maxVoices && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices) stopAmbienceInner(true); // r81 موتور يطرد الأجواء زي الكلاكس: عابرون كانوا يصمّتون صوتًا أساسيًا والأجواء تفضل
           if (active + fading + Math.min(2, maxVoices) > maxVoices) return false;
           const osc = ctx.createOscillator(), sub = maxVoices >= 2 ? ctx.createOscillator() : null;
           const filter = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -407,12 +408,12 @@ export function createAudioEngine(opts = {}) {
     stopHorn() { hornWant = false; hornCapped = false; pendingHorn = 0; return stopHornInner(); }, // إيقاف صريح يمسح اللاتش: لا رجوع لوحده بعد 300ms
     get hornOn() { return !!hornNode && ctx?.state !== 'closed'; }, // قفل خارجي: لا كذب
     indicator() { if (!cool('indicator', 0.3)) return false; if (ready()) priorityRoom(1); // خنق أولًا: نداء مخنوق لا يطرد الأجواء بلا صوت
-      const ok = burst({ dur: 0.035, gain: 0.14, type: 'bandpass', freq: 2400, q: 2.5, priority: true })
-        || tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05, priority: true });
+      const ok = burst({ dur: 0.035, gain: 0.14, type: 'bandpass', freq: 2400, q: 2.5, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */
+        || tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
       if (ok) stamp('indicator'); return ok; },
     door() { if (!cool('door', 0.25)) return false; if (ready()) priorityRoom(2); // r72 صوتان أولوية لا نص صوت // r69 حاجة صوت واحد بهامش سلامة // باب يحتاج صوتين أولوية
-      const latch = burst({ dur: 0.04, gain: 0.16, type: 'bandpass', freq: 1800, q: 1.6, priority: true });
-      const thud = tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: true });
+      const latch = burst({ dur: 0.04, gain: 0.16, type: 'bandpass', freq: 1800, q: 1.6, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
+      const thud = tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
       burst({ dur: 0.16, gain: 0.035, type: 'bandpass', freq: 700, freqEnd: 420, q: 6, delay: 0.02 }); // صرير مفصلة
       const ok = latch || thud; if (ok) stamp('door'); return !!ok; },
     cash() { // نقود: رنة معدنية بتوافقيات غير متناغمة + حفيف ورق

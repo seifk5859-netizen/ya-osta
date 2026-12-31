@@ -733,11 +733,13 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
     hand: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, // رسغ فوق المقبض وكف عليه
     wrist: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 },
     pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); const bp = GRIP_POSES.bag, kk = 0.25 * squeeze; for (const key of POSE_KEYS) gp[key] = gp[key] + (bp[key] - gp[key]) * kk; return gp; })(),
-    handFrame: { wrist: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, palm: knobAbs,
-      handDir: (() => { const l = Math.hypot(0, -0.05, -0.02); return { x: 0, y: -0.05 / l, z: -0.02 / l }; })(), // r69 عقد موحد: handDir = norm(palm-wrist)
-      palmNormal: { x: 0, y: -1, z: 0 }, // كف فوق المقبض يضغط لأسفل
-      fingerDir: { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] },
-      thumbDir: { x: GEAR_TD[0], y: GEAR_TD[1], z: GEAR_TD[2] } }, // أصابع للأمام/لأسفل حول المقبض وإبهام على جانبه الأيسر
+    handFrame: (() => { // r81 إطار متعامد (كف لأسفل أساسي): كان handDir·palmNormal=0.93 فيشوّه مصفوفة دوران المضيف
+      const P = { x: 0, y: -1, z: 0 }; // كف فوق المقبض يضغط لأسفل
+      const l = Math.hypot(0, -0.05, -0.02), Fd = { x: 0, y: -0.05 / l, z: -0.02 / l }; // اتجاه رسغ→كف مرغوب
+      const T = norm3({ x: Fd.y * P.z - Fd.z * P.y, y: Fd.z * P.x - Fd.x * P.z, z: Fd.x * P.y - Fd.y * P.x }); // إبهام على جانب المقبض
+      const F = norm3({ x: P.y * T.z - P.z * T.y, y: P.z * T.x - P.x * T.z, z: P.x * T.y - P.y * T.x }); // أصابع للأمام حول المقبض، det=+1
+      return { wrist: { x: knobAbs.x, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, palm: knobAbs,
+        handDir: F, palmNormal: P, fingerDir: F, thumbDir: T }; })(),
     pathLength: totalLen,
     duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // متوسط سرعة يد نقلة 0.45م/ث (الذروة ~1.8× بسلاسة الطرفين)
     phase: clamp01(t) <= 0 ? 'start' : clamp01(t) >= 1 ? 'done' : 'shifting',
@@ -804,9 +806,12 @@ export function doorHandleGrip(handle, opts = {}) {
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب
   return {
     ok: [handle?.x, handle?.y, handle?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,
-    handFrame: { wrist, palm: palmPt, handDir: norm3({ x: palmPt.x - wrist.x, y: palmPt.y - wrist.y, z: palmPt.z - wrist.z }, scale3(normal, -1)), palmNormal: scale3(normal, -1), // r69 handDir موحد // كف يواجه الصاج
-      fingerDir: (() => { const base = norm3(add3(scale3(normal, -0.8), scale3(up, lever ? -0.6 : 0.35))); if (!lever) return base; const c = Math.cos(leverDrop), sn = Math.sin(leverDrop); const cr = { x: normal.y * base.z - normal.z * base.y, y: normal.z * base.x - normal.x * base.z, z: normal.x * base.y - normal.y * base.x }; const d = dot3(normal, base); return norm3(add3(add3(scale3(base, c), scale3(cr, sn)), scale3(normal, d * (1 - c)))); /* r75 مغزل عمودي على الصاج */ })(),
-      thumbDir: (() => { const base = norm3(add3(scale3(barDir, side), scale3(up, 0.35))); if (!lever) return base; const c = Math.cos(leverDrop), sn = Math.sin(leverDrop); const cr = { x: normal.y * base.z - normal.z * base.y, y: normal.z * base.x - normal.x * base.z, z: normal.x * base.y - normal.y * base.x }; const d = dot3(normal, base); return norm3(add3(add3(scale3(base, c), scale3(cr, sn)), scale3(normal, d * (1 - c)))); /* r75 مغزل عمودي على الصاج */ })() }, // إبهام على القضيب باتجاه مقدمة الباب
+    handFrame: (() => { // r81 إطار متعامد وchirality=side: كان dot=0.98 وdet معكوسًا عن الدركسيون لنفس اليد
+      const P = scale3(normal, -1); // كف يواجه الصاج
+      const Fd = norm3({ x: palmPt.x - wrist.x, y: palmPt.y - wrist.y, z: palmPt.z - wrist.z }, scale3(normal, -1));
+      const T0 = norm3({ x: Fd.y * P.z - Fd.z * P.y, y: Fd.z * P.x - Fd.x * P.z, z: Fd.x * P.y - Fd.y * P.x }, barDir);
+      const F = norm3({ x: P.y * T0.z - P.z * T0.y, y: P.z * T0.x - P.x * T0.z, z: P.x * T0.y - P.y * T0.x });
+      return { wrist, palm: palmPt, handDir: F, palmNormal: P, fingerDir: F, thumbDir: scale3(T0, side) }; })(),
     pose, angles: fingerAngles(pose),
   };
 }

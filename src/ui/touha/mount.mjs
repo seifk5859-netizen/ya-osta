@@ -80,7 +80,10 @@ export function mountTouhaSlice(opts = {}) {
 
   let destroyed = false, paused = false, hostPaused = false, lastRejectSig = ''; let applyPausedRef = null; // مصدر حقيقة واحد للبوز: نية المضيف × موبايل مقفول
   const adoptedTouch = !!(hostTouch && safe(() => hostTouch.ok));
-  const touch = adoptedTouch ? hostTouch
+  const dupEarly = !adoptedTouch && game && typeof game === 'object'
+    && ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina']
+      .some(id => safe(() => doc.getElementById?.(id))); // r81 فحص التكرار قبل تركيب لمس جديد: نسخة inert كان لمسها حيًا ويسوق المضيف
+  const touch = adoptedTouch ? hostTouch : dupEarly ? null
     : safe(() => mountTouchControls({ doc, onInput, onLook, steerBar, lookSensitivity, storage,
         settings: settings ?? undefined,
         onAction: a => safe(() => onAction?.(a, 'touch')) }));
@@ -159,9 +162,9 @@ export function mountTouhaSlice(opts = {}) {
     } catch { fbDirty = true; if (!fbWarned) { fbWarned = true; safe(() => toast?.('حفظ الإعدادات ما تمش ⚠️ مساحة المتصفح مليانة')); } } }; // r66
   const fallback = (reason, inert = false) => { if (!inert && touchOk) { if (!adoptedTouch) safe(() => touch.setSettings?.(fbSettings)); // r60: محفوظ يُطبق على لمسنا فعلًا لا جودة بس للمضيف وافتراضيات للمس؛ لمس مضيف متبنّى بإعداداته لا يُطمس
       safe(() => onSettings?.({ ...fbSettings }, { ...fbSettings })); } /* فشل كامل بلا لمس لا يفرض جودة */ return ({ // inert: نسخة مكررة لا تحرّك لمس النسخة الحية ولا تفك بوزها
-    ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning,
+    ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning, // r81 لمس جديد لا يُركّب أصلًا عند التكرار (dupEarly)
     get phoneOpen() { return false; }, get phone() { return null; }, get paused() { return paused; }, get hostPaused() { return paused; }, // r69 phone معلن null لا undefined يكسر فحص المضيف
-    get input() { return touchOk ? (safe(() => touch.input?.()) ?? null) : null; },
+    get input() { return !inert && touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, // r81 inert لا يعرض إدخال النسخة الحية
     frame(f = {}) { if (destroyed || inert) return false;
       const fr = (f && typeof f === 'object') ? f : {};
       const modeIn = safe(() => fr.mode);

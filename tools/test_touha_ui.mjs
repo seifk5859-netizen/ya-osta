@@ -3316,9 +3316,9 @@ console.log(`touha ui tests round60 hero/traffic: ${n}/${n} passed`);
   const door60 = G60.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, pull: 1 });
   const lever60 = G60.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever' });
   ok(door60.wrist.x > 0.08 && door60.pose.index < G60.GRIP_POSES.door.index /* r61: سحب أطول أصابع تستقيم ويد لا تتمدد */
-    && door60.handFrame.palmNormal.x === -1 && lever60.wrist.y > 1 && lever60.pose.wrist > 0,
+    && door60.handFrame.palmNormal.x < -0.9 /* r81 إطار متعامد: كف يواجه الصاج بلا shear */ && lever60.wrist.y > 1 && lever60.pose.wrist > 0,
     'r60 door pull hook and interior lever frames differ anatomically');
-  ok(Math.abs(G60.gearPath('2', '3', 0.5).handFrame.palmNormal.y + 1) < 1e-9,
+  ok(G60.gearPath('2', '3', 0.5).handFrame.palmNormal.y < -0.9, /* r81 */
     'r60 gear hand frame palm presses knob top');
   // يدان غير متماثلتين: شمال طارة في الفتيس والموبايل، وباب مؤقت على الرجلين
   const c60 = HC60.createHeroController({});
@@ -4563,3 +4563,36 @@ console.log(`touha ui tests round79: ${n}/${n} passed`);
      'r80 ambience revives after horn cap + release');
 }
 console.log(`touha ui tests round80: ${n}/${n} passed`);
+
+// جولة 81: إطارات مسكات متعامدة + تكرار بلا لمس حي + إصلاحات index
+{
+  const G81 = await import('../src/ui/touha/grips.mjs');
+  const dot81 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const det81 = f => dot81(f.handDir, { x: f.palmNormal.y * f.thumbDir.z - f.palmNormal.z * f.thumbDir.y,
+    y: f.palmNormal.z * f.thumbDir.x - f.palmNormal.x * f.thumbDir.z,
+    z: f.palmNormal.x * f.thumbDir.y - f.palmNormal.y * f.thumbDir.x });
+  const frames81 = [G81.gearPath('2', '3', 0.5).handFrame,
+    G81.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, pull: 1 }).handFrame,
+    G81.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever', pull: 1 }).handFrame];
+  ok(frames81.every(f => Math.abs(dot81(f.handDir, f.palmNormal)) < 1e-9
+    && Math.abs(dot81(f.handDir, f.thumbDir)) < 1e-9 && Math.abs(dot81(f.palmNormal, f.thumbDir)) < 1e-9
+    && Math.abs(det81(f) - 1) < 1e-9), 'r81 gear/door hand frames orthonormal det=+1 (no shear)');
+  const left81 = G81.doorHandleGrip({ x: 0, y: 1, z: 0 }, { side: 'left' }).handFrame;
+  ok(Math.abs(det81(left81) + 1) < 1e-9, 'r81 left door frame chirality det=-1 like steering');
+  const M81 = await import('../src/ui/touha/mount.mjs');
+  const doc81 = { getElementById: id => id === 'touha-phone' ? {} : null,
+    createElement: () => ({ style: {}, dataset: {}, children: [], append() {}, appendChild(c) { return c; }, setAttribute() {}, addEventListener() {} }),
+    head: { append() {} }, body: { append() {}, appendChild(c) { return c; } }, addEventListener() {}, removeEventListener() {} };
+  let inputs81 = 0;
+  const dup81 = M81.mountTouhaSlice({ game: {}, doc: doc81, storage: false, onInput: () => { inputs81 += 1; } });
+  ok(dup81.ok === false && dup81.touch === null && dup81.input === null && inputs81 === 0,
+     'r81 duplicate mount builds no live touch that drives host');
+  const fs81 = await import('node:fs');
+  const idx81 = fs81.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx81.includes('cand.fareQuote = Math.round(cand.fareBaseFrozen') && idx81.includes('#touha-drive,#touha-stamina')
+     && idx81.includes("heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81")
+     && idx81.includes('player.damage <= 1') && idx81.includes('sign * 0.80')
+     && idx81.includes('along < -(t.halfLen + alongRadius)') && idx81.includes('t.vehicle.s - penPed'),
+     'r81 partial fare repair + inert drive cluster + camera/damage/ped/traffic fixes present');
+}
+console.log(`touha ui tests round81: ${n}/${n} passed`);

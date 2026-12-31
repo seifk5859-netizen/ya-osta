@@ -93,7 +93,7 @@
     <div id="neighborReplies"></div></div>
   <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
   <div class="app" id="energyApp">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (انزل واقف عنده ودوس زر التفاعل)</div>
-  <div class="app" id="controlsApp">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة ومشي • F انزل/اركب التاكسي • Shift جري • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل (على المثبت وانت سايق) • H كلاكس • C كاميرا (منها المقصورة) • R راديو • مانويل: Shift دبرياش + Q/E غيار • Esc استراحة وملخص وردية • E تفاعل • حجم الخط والأزرار من إعدادات الموبايل • على اللمس: أزرار الشاشة للسواقة والمشي، سحب للنظر، وزر التفاعل عند القرب</div>
+  <div class="app" id="controlsApp">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة ومشي • F انزل/اركب التاكسي • Shift جري • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل (على المثبت وانت سايق) • H كلاكس • C كاميرا (المقصورة وانت سايق) • R راديو • مانويل سايق: Shift دبرياش + Q/E غيار (E وقتها غيار مش تفاعل) • Esc يقفل الموبايل لو مفتوح وغير كده استراحة • على رجليك: Shift جري وE تفاعل • حجم الخط والأزرار من إعدادات الموبايل • على اللمس: أزرار الشاشة للسواقة والمشي، سحب للنظر، وزر التفاعل عند القرب</div>
 </div>
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
@@ -451,8 +451,10 @@ const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b
 // خطة الإنشاء في traffic.mjs (planHostTraffic) قابلة للاختبار الآلي:
 // نفس 7 سحوبات rnd/عربية ونفس قيود 15م لاعب و12م نفس حافة و6.8م إقليدي،
 // والتباعد حتمي بصفر سحوبات فلا يتغير تسلسل الركاب
+let bootCarN = 0;
 for (const { vehicle, scale, color, taxi, type } of
     planHostTraffic(trafficGraph, 16, rnd, { playerPos: player.pos, colors: TRAFFIC_COLORS })) {
+  if (bootCarN && bootCarN % 4 === 0) await bootPhase('بنجهّز المرور والعربيات… 🚖 ٤٥٪'); bootCarN++; // r81 كتلة مرور متزامنة واحدة كانت تجميدًا رغم شاشة ٤٥٪
   // مقياس التنويع 1.22 للسيدان/الموتوسيكل بس: ميكروباص/نقل بمقاسهم الحقيقي أصلًا
   const bodyScale = (type === 'truck' || type === 'microbus') ? 1 : scale;
   const mesh = makeCar(color, taxi, bodyScale, 'low', type);
@@ -473,6 +475,7 @@ setTimeout(() => loadVehicleAtlas(THREE), 1200); // أطلس عربيات AI web
    (2834 مثلثًا) والراكب بتفاصيل كاملة (4736 مثلثًا). */
 const walkers = [];
 for (let i = 0; i < 26; i++) {
+  if (i && i % 8 === 0) await bootPhase('بنجهّز الناس… 🚶 ٥٥٪'); // r81 هندسة 26 ماشيًا في كتلة واحدة
   const vertical = rnd() < .5;
   const lane = pick(roadCenters.slice(1, -1)) + (rnd() < .5 ? -1 : 1) * (ROAD / 2 + .6); // 7.6م: حافة رصيف/زيبرا لا 9.4 خلال الواجهات والمداخل
   const hijabColor = rnd() < .4 ? pick([0x880e4f, 0x1565c0, 0x4a148c, 0x004d40, 0xeceff1]) : null;
@@ -560,10 +563,12 @@ for (let i = 0; i < 28; i++) trafficObstacles.push({ x: 0, z: 0, halfLength: .35
  * والمخفي منفصل عن المشهد تمامًا فلا رسم ولا تحديث عظام له؛
  * النشط وحده يُركَّب. التبديل في revealPassenger حسب idx. */
 await bootPhase('بنجهّز الناس والركاب… 🚶 ٦٥٪');
-const waitingPool = PASSENGER_LOOKS.map((look, i) => {
+const waitingPool = [];
+for (let i = 0; i < PASSENGER_LOOKS.length; i++) { const look = PASSENGER_LOOKS[i];
+  if (i && i % 3 === 0) await bootPhase('بنجهّز الناس والركاب… 🚶 ٦٥٪'); // r81 تجميعة ركاب كاملة التفاصيل بدفعات
   const m = makePerson(THREE, passengerLook(i));
-  m.visible = false; m.userData.passengerId = look.id; return m;
-});
+  m.visible = false; m.userData.passengerId = look.id; waitingPool.push(m);
+}
 const seatedPool = PASSENGER_LOOKS.map((look, i) => {
   const m = makePerson(THREE, passengerLook(i, { detail: 'low' }));
   m.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
@@ -890,7 +895,11 @@ function roadPoint() { // راكب على الرصيف (7.8م من المحور�
 let offerCandidate = null, offerTimer = 0, offerSeq = 0, offersLive = false, offerFlipDelivery = false; // r72 تناوب راكب/دليفري: تطبيق الدليفري كان بلا مصدر عروض
 const roadDist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z); // مسافة طريق على شبكة الشوارع: عرض مستقيم كان العداد يصدم سقفه في ثلثي المشاوير
 function freezeFare(cand, mult = 1) { // r80 شروط الأجرة تتجمد لحظة العرض: economy.json متأخر كان يعيد تسعير مشوار مقبول ويقفز بالعداد/السقف/البقشيش
-  if (Number.isFinite(cand.fareBaseFrozen) && Number.isFinite(cand.farePer)) return cand;
+  if (Number.isFinite(cand.fareBaseFrozen) && Number.isFinite(cand.farePer)) { // r81 حفظ جزئي/فاسد بلا quote/cap كان يطلع أجرة وبقشيش NaN وفلوس NaN وشراء مجاني
+    if (!Number.isFinite(cand.tipMaxPctFrozen)) cand.tipMaxPctFrozen = DATA.tipMaxPct;
+    cand.fareQuote = Math.round(cand.fareBaseFrozen + roadDist(cand.at, cand.to) * cand.farePer);
+    cand.fareCapFrozen = (cand.fareBaseFrozen + roadDist(cand.at, cand.to) * cand.farePer) * 1.10;
+    return cand; }
   cand.fareBaseFrozen = DATA.fareBase; cand.farePer = DATA.farePerMeter * mult;
   cand.tipMaxPctFrozen = DATA.tipMaxPct;
   cand.fareQuote = Math.round(cand.fareBaseFrozen + roadDist(cand.at, cand.to) * cand.farePer);
@@ -1288,7 +1297,7 @@ function refreshHUD() {
   hudSet('fuelBar', 'width', `${clamp(player.fuel, 0, 100).toFixed(1)}%`);
   hudSet('fuelHud', 'text', `${Math.round(clamp(player.fuel, 0, 100))}%${player.fuel <= 15 ? ' ⚠️' : ''}`);
   hudSet('damageBar', 'width', `${clamp(player.damage, 0, 100).toFixed(1)}%`);
-  hudSet('damageHud', 'text', player.damage <= 2 ? 'سليمة' : `ضرر ${Math.round(player.damage)}%`);
+  hudSet('damageHud', 'text', player.damage <= 1 ? 'سليمة' : `ضرر ${Math.round(player.damage)}%`); // r81 عتبة واحدة: «سليمة» في HUD وتصليح مدفوع عند الميكانيكي كانا يتناقضان بين 1-2%
   hudSet('familyBar', 'width', `${(game.familyNeed > 0 ? clamp(game.familyPaid / game.familyNeed * 100, 0, 100) : 100).toFixed(1)}%`);
   hudSet('familyNeed', 'text', `${Math.max(0, Math.round(game.familyNeed - game.familyPaid))} ج`); // الباقي لا الرقم الأصلي بعد الدفع/منتصف الليل
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`);
@@ -1368,7 +1377,7 @@ function togglePause() {
     $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`;
     $('pause').style.display = 'flex'; persist();
   } else $('pause').style.display = 'none';
-  for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = gamePaused; // r79 استراحة modal: Tab لا يهرب لأزرار تحت الطبقة
+  for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
   (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
 $('pauseBtn').addEventListener('click', togglePause);
@@ -1434,7 +1443,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
   onAction: a => { if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
                    else if (a === 'charge') { if (heroMode !== 'drive') toast('الشحن في العربية، ارجع اركب الأول 🔌'); else { const batt = slice?.charge?.(90); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}%` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن عربية: +18% يرجّعه فوق حد الموت، لا موت للأبد
-                   else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة','🎥 كاميرا المقصورة'][camMode]); }
+                   else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
   onSettings: applyQuality,
   onToggle: open => { if (open) renderNeighbor(); } });
@@ -1658,14 +1667,14 @@ $('payFamily').onclick = () => {
   toastSaved(savedPF, 'بعت طلبات البيت 🏠 ماما بتدعيلك'); // r69 نجاح لا يطمس فشل حفظ
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
-for (const el of document.querySelectorAll('.hud')) el.inert = true; // r69 Tab قبل البدء لا يمر على أزرار مخفية تحت شاشة البدء
+for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء
 await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر مرحلة كانت 65% وبعدها تجميع متزامن صامت
 try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 15000))]); } finally { clearInterval(hb79); } }
   else renderer.compile(scene, camera); } catch {} // r78 تسخين ورا شاشة البدء، r79 غير متزامن بنبضة وسقف لا يحبس البدء
 { const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus({ preventScroll: true }); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
 $('startBtn').onclick = () => {
-  for (const el of document.querySelectorAll('.hud')) el.inert = false;
+  for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
   $('start').style.display = 'none';
   game.started = true;
   heroMode = 'drive'; heroMesh.visible = false; // البطل ركب وبدأ الوردية
@@ -1693,7 +1702,7 @@ $('startBtn').onclick = () => {
   // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
   const needs = [];
   if (game.energy <= 25) needs.push(`طاقتك ${Math.round(game.energy)}% من حفظك اللي فات 🍲 انزل عند أقرب محل أكل وكل`);
-  if (player.damage > 2) needs.push(`العربية فيها ضرر ${Math.round(player.damage)}% من حفظك اللي فات 🔧 صلّحها عند الميكانيكي بـ${Math.ceil(player.damage * 2)}ج`);
+  if (player.damage > 1) needs.push(`العربية فيها ضرر ${Math.round(player.damage)}% من حفظك اللي فات 🔧 صلّحها عند الميكانيكي بـ${Math.ceil(player.damage * 2)}ج`); // r81
   if (player.fuel <= 15) needs.push(`بنزينك ${Math.round(player.fuel)}% ⛽ فوّل من البنزينة`);
   const needsTxt = needs.length ? ` — ${needs.join('، و')}` : '';
   toast((restored ? 'رجعنا للمشوار اللي كان شغال 🚖 كمّل من مكان ما وقفت'
@@ -1983,7 +1992,7 @@ function step(dt) {
       const along = dx * fx + dz * fz, lateral = Math.abs(dx * fz - dz * fx);
       if (lateral > t.halfWidth + sideRadius + .25) return;
       const gap = along - t.halfLen - alongRadius;
-      if (gap < -1 || gap > 30) return;
+      if (along < -(t.halfLen + alongRadius) || gap > 30) return; // r81 عائق داخل الجسم بعمق >1م كان يخرج من الفرملة فتزحف العربية خلاله
       const desired = Math.max(0, obsSpeed + (gap <= .8 ? 0 : Math.sqrt(12 * (gap - .8)))); // r69 سرعة مقابلة بإشارتها: تصفيرها كان صدمة 7.86م/ث
       if (desired < (t._capDesired ?? Infinity)) t._capDesired = desired;
       const floor = Math.max(t._capDesired, (t._frameSpeed ?? t.vehicle.speed) - 9 * dt);
@@ -2039,13 +2048,15 @@ function step(dt) {
     // تاكسي واقفًا أو بطلًا على رجليه، والضرر على قدر سرعة الاقتراب
     { // تلامس مرور↔ماشي/بطل/راكب منتظر: وقوف فوري لا دهس ومرور خلال الجسم
       const cfx = -Math.sin(t.heading), cfz = -Math.cos(t.heading), csc = t.scale || 1;
-      const contact = (ox, oz) => { const dx = ox - t.mesh.position.x, dz = oz - t.mesh.position.z;
-        return Math.abs(dx * cfx + dz * cfz) < 2.7 * csc && Math.abs(dx * cfz - dz * cfx) < 1.3 * csc; };
-      let touchPed = foot && contact(actorX0, actorZ0);
-      if (!touchPed) for (const w of walkers) if (contact(w.mesh.position.x, w.mesh.position.z)) { touchPed = true; break; }
+      const contactPen = (ox, oz) => { const dx = ox - t.mesh.position.x, dz = oz - t.mesh.position.z; // r81 صندوق بمقاس الجسم الحقيقي لا سيدان ثابت: نقل/ميكروباص كان يخترق قبل أي رد فعل
+        const al = Math.abs(dx * cfx + dz * cfz), la = Math.abs(dx * cfz - dz * cfx);
+        return al < t.halfLen + .35 && la < t.halfWidth + .35 ? (t.halfLen + .35) - al : 0; };
+      let penPed = foot ? contactPen(actorX0, actorZ0) : 0;
+      if (!penPed) for (const w of walkers) { penPed = contactPen(w.mesh.position.x, w.mesh.position.z); if (penPed) break; }
       { const ap = activePassengerPos();
-        if (!touchPed && ap) touchPed = contact(ap.x, ap.z); }
-      if (touchPed) t.vehicle.speed = 0;
+        if (!penPed && ap) penPed = contactPen(ap.x, ap.z); }
+      if (penPed) { t.vehicle.speed = 0; t.vehicle.s = Math.max(0, t.vehicle.s - penPed - .02); // إرجاع موضع لا تصفير بس: تصفير بعد خطوة IDM كان زحفًا A·dt خلال الجسم
+        const backP = vehiclePosition(trafficGraph, t.vehicle); t.mesh.position.set(backP.x, 0, backP.z); }
     }
     t.hitCd = Math.max(0, (t.hitCd || 0) - dt);
     { // OBB↔OBB SAT بمقياس كل عربية: فصل دائمًا، وضرر بسرعات قبل التخفيض وتهدئة
@@ -2128,9 +2139,10 @@ function step(dt) {
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
       if (personHold && !carHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص
         const sign = blockerLane !== null && (w.lane + (w.sideOff || 0)) < blockerLane ? -1 : 1;
-        const targetOff = sign * 0.45, cur = w.sideOff || 0;
-        w.sideOff = cur + clamp(targetOff - cur, -dt * 0.6, dt * 0.6);
-        if (Math.abs(w.sideOff) > 0.3) hold = false; // اتنحى كفاية: يكمل عدّي جنبه
+        const cur = w.sideOff || 0; // r81 هدف نسبي لموضع الحاجب وخلوص 0.80م (بطل .35+ماشي .35+هامش): هدف مطلق 0.45 كان زحفًا خلال البطل باختراق .26م
+        const targetOff = blockerLane !== null ? (blockerLane - w.lane) + sign * 0.80 : sign * 0.80;
+        w.sideOff = cur + clamp(targetOff - cur, -dt * 0.8, dt * 0.8);
+        if (blockerLane === null || Math.abs((w.lane + w.sideOff) - blockerLane) >= 0.75) hold = false; // اتنحى بخلوص حقيقي: يكمل عدّي جنبه
       } else if (carHold) { let nearestRc = roadCenters[0]; for (const rc of roadCenters) if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
         const sign = (w.sideOff || 0) !== 0 ? Math.sign(w.sideOff) : (Math.sign(w.lane - (w.vertical ? (w._carX ?? nearestRc) : (w._carZ ?? nearestRc))) || Math.sign(w.lane - nearestRc) || 1); // r76 تنحٍّ بعيدًا عن جسم العربية نفسها: إشارة الطريق كانت تمشّيه خلالها
         const ax75 = w.vertical ? 1 : 0, az75 = w.vertical ? 0 : 1; // r75 عربية بالعرض: الخلوص إسقاط نصف الطول على محور التنحي لا العرض بس، وإلا الماشي يعدي جوه جسمها
@@ -2481,7 +2493,7 @@ function animate() {
     if (player.fuel <= 15) { navT = { x: GAS.x + 16, z: GAS.z + 16 }; navLabel = 'البنزينة ⛽ فوّل'; }
     else if (game.energy <= 25) { const ft = footTarget(player.pos.x, player.pos.z); // r78 من التاكسي لا من البطل المخفي
       if (ft.kind === 'food') { navT = ft; navLabel = ft.label; } }
-    else if (player.damage > 2) { // seq492 بند5: ضرر مستعاد له وجهة تصليح معلنة لا رقم صامت في HUD
+    else if (player.damage > 1) { // r81 عتبة الميكانيكي نفسها // seq492 بند5: ضرر مستعاد له وجهة تصليح معلنة لا رقم صامت في HUD
       let mech = null, bd = Infinity;
       for (const sh of shopSpots) if (sh.kind === 'mechanic') {
         const d = dist2(player.pos.x, player.pos.z, sh.x, sh.z); if (d < bd) { bd = d; mech = sh; } }
