@@ -54,6 +54,8 @@
   #startBtn{position:sticky;bottom:0;box-shadow:0 -8px 24px #101c28} /* r77 زر البدء لاصق: لا تحت طية بطاقة طويلة في بورتريه قصير */
   #start button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
   #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
+  #driveWhy{top:calc(58px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:calc(15px*var(--tp-text,1));font-weight:700;max-width:min(520px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center;z-index:15} /* driveWhyStack116 سبب الوقوف كان inline عند top58 بعرض 92vw: زر اللوج z95 يغطي شماله على الموبايل وهو z15 يغطي البانر/الشريط/الحبة/التوست/ترويسة الموبايل ولوحة الفلوس؛ واسعًا حجز480 زي التوست، وموبايلًا عمود الشمال تحت اللوج، وhud يكدّسه مقاسًا تحت العمود */
+@media (max-width:640px){#driveWhy{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none}}
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
   #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#0009,#000c),url('assets/textures/pause-backdrop.webp') center/cover no-repeat #000a;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))} /* r77 seq466 خلفية استراحة AI webp قهوة ليلية، لون بديل لو ما حملتش */
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
@@ -612,7 +614,7 @@
 <div id="game" role="img" aria-label="مشهد مدينة بحر النور ثلاثي الأبعاد: التاكسي والشوارع والناس"></div> <!-- liveRegion101 كانفس اللعبة كان بلا اسم لقارئ الشاشة -->
 
 <div class="hud" id="objective" role="status" aria-live="polite" aria-atomic="true">🚖 روح للراكب اللي بيشاور لك</div>
-<div class="hud" id="driveWhy" role="status" aria-live="polite" style="opacity:0;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(92vw,520px);text-align:center;z-index:15"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
+<div class="hud" id="driveWhy" role="status" aria-live="polite" style="opacity:0;pointer-events:none"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
 
 <div class="hud" id="top">
@@ -672,7 +674,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r115 · 2026-12-31'; // توحة جولة 115 فوق رأس a3c38d006f92: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r116 · 2026-12-31'; // توحة جولة 116 فوق رأس c4a31362fc21: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
