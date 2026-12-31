@@ -534,9 +534,11 @@ export function createAudioEngine(opts = {}) {
         if (ok) crankUntil = (ctx?.currentTime ?? 0) + 0.55; // r72 مارش فاشل لا يقفل الموتور
         if (ok) { burst({ dur: 0.55, gain: 0.05, type: 'bandpass', freq: 600, q: 1.2, sustain: true });
           tone({ freq: 140, freqEnd: 210, type: 'sawtooth', dur: 0.25, gain: 0.08, delay: 0.55, priority: 'soft' }); }
-      } else if (name === 'gear') { // نقلة فتيس: خبطة ميكانيكية قصيرة
-        ok = burst({ dur: 0.07, gain: 0.14, type: 'bandpass', freq: 900, q: 1.4, priority: 'soft' })
+      } else if (name === 'gear') { // r172 نقلة فتيس تتسمع: طقة بوابة ثم خبطة تعشيق أعمق
+        ok = burst({ dur: 0.05, gain: 0.2, type: 'bandpass', freq: 1500, q: 1.6, priority: 'soft' })
           || tone({ freq: 220, freqEnd: 140, type: 'square', dur: 0.07, gain: 0.08, priority: 'soft' });
+        if (ok) { burst({ dur: 0.09, gain: 0.22, type: 'bandpass', freq: 620, q: 1.1, delay: 0.055, priority: 'soft' });
+          tone({ freq: 150, freqEnd: 82, type: 'triangle', dur: 0.13, gain: 0.16, delay: 0.055, priority: 'soft' }); }
       } else if (name === 'belt') { // حزام أمان: طقة قفل
         ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2, priority: 'soft' })
           || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' }); // r149 حزام بعد مفتاح لا يموت
