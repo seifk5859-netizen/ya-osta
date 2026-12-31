@@ -487,7 +487,9 @@ for (const name of ['sitIdle','driving']){
       prevHand = w.handR.pos;
     }
   }
-  assert.ok(kneeRMin > -0.01 && kneeRMax < 0.09,
+  // r248: مفصل ركبة ~0.072 لا صفر — سطح كبسولة الساق (نصف قطر
+  // ~0.07) هو الملامس؛ مفصل 0.026 كان يغوّص السطح -47مم (seq1184)
+  assert.ok(kneeRMin > 0.055 && kneeRMax < 0.09,
     `fixing kneeR contact ${kneeRMin}..${kneeRMax}`);
   assert.ok(Math.max(...hipsMid) < 0.62, `fixing hips kneel ${Math.max(...hipsMid)}`);
   assert.ok(shinRMax > 1.2, `fixing shinR flex ${shinRMax}`);
