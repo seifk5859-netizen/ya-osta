@@ -155,7 +155,7 @@ import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // �
 import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs'; // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, rearDoorPoint, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -2633,7 +2633,8 @@ function animate() {
     if (!gamePaused) castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
   renderer.render(scene, camera);
 }
-if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
+if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
+// متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 
 const onResize = () => {
   camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62;

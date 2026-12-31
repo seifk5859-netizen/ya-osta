@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
   poseSit, poseTea, posePhone, poseArmsCrossed,
-  PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS } from '../src/characters/person.mjs';
+  PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS,
+  loadPersonAtlas, schedulePersonAtlas } from '../src/characters/person.mjs';
 import { readFileSync, statSync } from 'node:fs';
 
 const g = buildPersonGeometry({ shirt: 0x1565c0, pants: 0x263238, skin: 0xc68863 });
@@ -453,3 +454,8 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
   }
   console.log(`atlas PASS webp=${buf.length}B ${w}x${h} tiles=${used.size}/8`);
 }
+
+/* تأجيل الأطلس (رفاعي seq501): بلا شخصية مبنية لا تحميل ولا استثناء */
+assert.equal(loadPersonAtlas({}), false, 'load قبل makePerson = false آمن');
+assert.equal(typeof schedulePersonAtlas, 'function', 'جدولة الأطلس مصدّرة');
+console.log('atlas deferral PASS');

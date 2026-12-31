@@ -12,9 +12,12 @@
  *
  * castPlacement دالة نقية قابلة للاختبار في Node بلا THREE:
  * id مجهول أو ساعة فاسدة = مخفي آمن، لا استثناء أبدًا.
- * mountCastScene يبني الـ11 مرة واحدة (detail low، رسم واحد لكل
- * شخصية) ويخفي/يظهر بتبديل visible فقط، فلا بناء عند الظهور
- * ولا تقطيع، ولا أوضاع تُحسب لمن هو مخفي أو بعيد عن اللاعب.
+ * mountCastScene لا يبني أحدًا عند التركيب (تأجيل رفاعي seq501):
+ * سجلات للـ11 بطور ثابت، والبناء كسول متدرج داخل update — ظاهر
+ * واحد في كل استدعاء قريب (الأرضي قبل البلكونة/السطح)، وتسخين
+ * مخفي واحد كل 30 استدعاء، ولا بناء أبدًا واللاعب بعيد ≥120م.
+ * أول بناء يُموضع ويُوضع في نفس الاستدعاء فلا وميض عند الأصل،
+ * والمقموع لا يُبنى عاجلًا. رسم واحد لكل شخصية كما كان.
  */
 import { CAST_IDS, makeCastMember } from './cast.mjs';
 import { poseIdle, poseWalk, poseWave, poseSit, poseTea,
@@ -291,16 +294,13 @@ const POSES = {
 export function mountCastScene(THREE, scene, plan, opts = {}) {
   const home = pickHomeBuilding(plan, opts.near);
   if (!home || !scene?.add) return null;
-  const members = [];
-  for (const id of CAST_IDS) {
-    const mesh = makeCastMember(THREE, id, { detail: 'low' });
-    if (!mesh) continue;
-    mesh.visible = false;
-    scene.add(mesh);
-    members.push({ id, mesh, phase: members.length * 1.7 });
-  }
+  const buildMember = typeof opts.buildMember === 'function'
+    ? opts.buildMember : makeCastMember;
+  const members = CAST_IDS.map((id, i) => ({ id, mesh: null,
+    phase: i * 1.7, streetSince: undefined, failed: false }));
   /* كرسيان خشب عند المدخل لقعدة البواب والحاج (صندوق واحد لكل
-   * كرسي، ارتفاعه 0.45م مطابق seatHeight في poseSit). */
+   * كرسي، ارتفاعه 0.45م مطابق seatHeight في poseSit). رخيصان
+   * فيبقيان عند التركيب علامة على المدخل قبل بناء البواب. */
   const ent = home.entrance;
   const dir = FACE_DIR[ent.face] ?? [0, 1];
   const tan = [dir[1], -dir[0]];
@@ -316,21 +316,51 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     stool.castShadow = true; stool.receiveShadow = true;
     scene.add(stool);
   }
-  let visibleCount = 0;
+  let visibleCount = 0, builtCount = 0, pendingVisible = 0, warmTick = 0;
+  const GROUND = new Set(['entrance', 'elevator', 'stairs', 'street']);
+  function tryBuild(m) {
+    try { m.mesh = buildMember(THREE, m.id, { detail: 'low' }); }
+    catch { m.mesh = null; }
+    if (!m.mesh) { m.failed = true; return; }
+    m.mesh.visible = false;
+    scene.add(m.mesh);
+    builtCount++;
+  }
+  function hide(m) {
+    m.streetSince = undefined;
+    if (!m.mesh) return;
+    m.mesh.visible = false;
+    if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false;
+  }
   function update(hour, t, actorX = 0, actorZ = 0, suppressed = null) {
     const tt = Number.isFinite(t) ? t : 0;
     const near = Math.hypot(ent.x - actorX, ent.z - actorZ) < 120;
-    visibleCount = 0;
-    for (const m of members) {
-      if (!near) { m.mesh.visible = false; if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false; continue; }
-      const p = castPlacement(m.id, hour, home, suppressed);
-      m.mesh.visible = p.visible;
-      if (!p.visible) { m.streetSince = undefined; if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false; continue; }
+    visibleCount = 0; pendingVisible = 0;
+    if (!near) { for (const m of members) hide(m); return 0; }
+    const ps = members.map(m => castPlacement(m.id, hour, home, suppressed));
+    let pick = -1;
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i];
+      if (m.mesh || m.failed || !ps[i].visible) continue;
+      pendingVisible++;
+      if (pick < 0 || (GROUND.has(ps[i].place)
+          && !GROUND.has(ps[pick].place))) pick = i;
+    }
+    if (pick >= 0) {
+      tryBuild(members[pick]);
+      if (members[pick].mesh) pendingVisible--;
+    } else if (++warmTick % 30 === 0) {
+      const m = members.find(m => !m.mesh && !m.failed);
+      if (m) tryBuild(m);
+    }
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i], p = ps[i];
+      if (!m.mesh) continue;
+      if (!p.visible) { hide(m); continue; }
+      m.mesh.visible = true;
       visibleCount++;
       let { x, z } = p;
       if (p.place === 'street' && !p.transit) {
-        /* مشي رايح جاي على الرصيف ±6م من خانته، يبدأ من الصفر عند
-         * دخوله الشارع حتى لا يقفز من موضع وصوله لموضع التأرجح */
         if (m.streetSince === undefined) m.streetSince = tt;
         const st = (tt - m.streetSince) * 0.35 + m.phase;
         const swing = (Math.sin(st) - Math.sin(m.phase)) * 3;
@@ -347,5 +377,7 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     return visibleCount;
   }
   return { home, members, update,
-    get visibleCount() { return visibleCount; } };
+    get visibleCount() { return visibleCount; },
+    get builtCount() { return builtCount; },
+    get pendingVisibleCount() { return pendingVisible; } };
 }

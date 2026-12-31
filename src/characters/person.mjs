@@ -1427,6 +1427,54 @@ export function poseArmsCrossed(person, t = 0, opts = {}) {
 }
 
 const materialCache = new WeakMap();
+const atlasState = new WeakMap(); // THREE -> {mat, placeholder, url, state}
+
+/* أطلس الشخصيات مؤجل عن الإقلاع (رفاعي seq501): makePerson يركّب
+   placeholder أبيض فقط، والتحميل يبدأ صراحة بعد أول فريم عبر
+   schedulePersonAtlas في index، أو بمؤقّت احتياطي 6ث لو نُسيت
+   الجدولة. حارس حالة: تحميل واحد فقط، وفشل = ألوان رؤوس بلا
+   إعادة محاولة. الـplaceholder يبقي USE_MAP في الشيدر من أول
+   فريم فلا إعادة تجميع عند وصول الأطلس. */
+export function loadPersonAtlas(THREE) {
+  const st = atlasState.get(THREE);
+  if (!st || st.state !== 'pending'
+      || typeof document === 'undefined' || !THREE.TextureLoader)
+    return false;
+  st.state = 'loading';
+  try {
+    new THREE.TextureLoader().load(st.url, tex => {
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      if (THREE.ClampToEdgeWrapping)
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.flipY = true;
+      tex.anisotropy = 2; // موبايل ضعيف: شخصيات عمودية لا تحتاج أكثر
+      const old = st.mat.map;
+      st.mat.map = tex;
+      st.state = 'loaded';
+      if (!st.placeholder) st.mat.needsUpdate = true;
+      if (old && old !== tex && old.dispose) old.dispose();
+    }, undefined, () => {
+      st.state = 'failed';
+      if (typeof console !== 'undefined')
+        console.warn('person atlas failed, vertex colors only');
+    });
+  } catch {
+    st.state = 'failed';
+    if (typeof console !== 'undefined')
+      console.warn('person atlas failed, vertex colors only');
+    return false;
+  }
+  return true;
+}
+export function schedulePersonAtlas(THREE, delayMs = 1200) {
+  if (typeof setTimeout === 'undefined') return;
+  const d = Number.isFinite(delayMs) ? Math.max(0, delayMs) : 1200;
+  setTimeout(() => {
+    if (typeof requestIdleCallback === 'function')
+      requestIdleCallback(() => loadPersonAtlas(THREE), { timeout: 1000 });
+    else loadPersonAtlas(THREE);
+  }, d);
+}
 
 export function makePerson(THREE, opts = {}) {
   const height = Number.isFinite(opts.height)
@@ -1460,18 +1508,14 @@ export function makePerson(THREE, opts = {}) {
       ...(placeholder ? { map: placeholder } : {}),
       roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
     materialCache.set(THREE, mat);
-    if (opts.texture !== false && typeof document !== 'undefined' && THREE.TextureLoader) {
-      const url = typeof opts.textureUrl === 'string' ? opts.textureUrl : PERSON_ATLAS.path;
-      new THREE.TextureLoader().load(url, tex => {
-        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-        if (THREE.ClampToEdgeWrapping) tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.flipY = true;
-        tex.anisotropy = 2; // موبايل ضعيف: شخصيات عمودية لا تحتاج أكثر
-        mat.map = tex;
-        mat.needsUpdate = true;
-      }, undefined, () => {
-        if (typeof console !== 'undefined') console.warn('person atlas failed, vertex colors only');
-      });
+    atlasState.set(THREE, { mat, placeholder,
+      url: typeof opts.textureUrl === 'string'
+        ? opts.textureUrl : PERSON_ATLAS.path,
+      state: opts.texture === false ? 'disabled' : 'pending' });
+    if (opts.texture !== false && typeof document !== 'undefined'
+        && typeof setTimeout !== 'undefined') {
+      const t = setTimeout(() => loadPersonAtlas(THREE), 6000);
+      if (t && t.unref) t.unref();
     }
   }
 

@@ -199,3 +199,46 @@ assert.equal(castPlacement('hagg_mahmoud', 9, home, ['umm_karim']).visible,
 assert.equal(castPlacement('umm_karim', 16, home, new Set(['umm_karim'])).visible,
   false, 'أم كريم مقموعة أثناء مشوارها');
 console.log('cast-scene suppression PASS');
+
+/* تأجيل بناء الطاقم (رفاعي seq501): صفر بناء عند التركيب/البعيد،
+ * ظاهر واحد في كل update قريب، مقموع لا يُبنى عاجلًا. */
+{
+  const { mountCastScene } = await import('../src/characters/cast-scene.mjs');
+  let builds = 0;
+  const { makeBoneRig } = await import('../src/characters/person.mjs');
+  const fakeMesh = () => ({ visible: true,
+    userData: { bones: makeBoneRig(), baseHipsY: 0.95 },
+    position: { set() {} }, rotation: { y: 0 } });
+  const THREE = { MeshStandardMaterial: class {},
+    Mesh: class { constructor() { this.position = { set() {} }; } },
+    BoxGeometry: class {} };
+  const added = [];
+  const scene = { add: o => added.push(o) };
+  const cs = mountCastScene(THREE, scene, plan,
+    { near: { x: -3.5, z: 26 },
+      buildMember: () => { builds++; return fakeMesh(); } });
+  assert.ok(cs, 'تركيب كسول ينجح');
+  assert.equal(builds, 0, 'صفر بناء شخصيات عند التركيب');
+  assert.equal(cs.members.length, 11, 'سجلات الـ11 موجودة');
+  assert.ok(cs.members.every((m, i) => m.mesh === null
+    && m.phase === i * 1.7), 'طور ثابت بترتيب CAST_IDS');
+  assert.equal(added.length, 2, 'الكرسيان فقط عند التركيب');
+  assert.equal(cs.update(8, 0, 500, 500), 0, 'بعيد = صفر ظاهر');
+  assert.equal(builds, 0, 'بعيد = صفر بناء');
+  const v1 = cs.update(8, 0, home.entrance.x, home.entrance.z);
+  assert.equal(builds, 1, 'قريب: بناء ظاهر واحد فقط في أول update');
+  assert.equal(v1, 1, 'الظاهر فعلًا واحد والباقي pending');
+  const first = cs.members.find(m => m.mesh);
+  cs.update(8, 0.1, home.entrance.x, home.entrance.z);
+  assert.equal(builds, 2, 'update ثانٍ = بناء ثانٍ واحد');
+  assert.equal(cs.members.find(m => m.mesh), first, 'لا إعادة بناء');
+  assert.equal(cs.builtCount, 2, 'builtCount يطابق');
+  const cs2 = mountCastScene(THREE, { add() {} }, plan,
+    { near: { x: -3.5, z: 26 },
+      buildMember: () => { builds++; return fakeMesh(); } });
+  const before = builds;
+  cs2.update(8, 0, home.entrance.x, home.entrance.z, new Set(CAST_IDS));
+  assert.equal(builds, before, 'الكل مقموع = صفر بناء عاجل');
+  assert.equal(mountCastScene(THREE, scene, null), null, 'خطة فاسدة = null');
+  console.log('cast-scene lazy-build PASS builds', builds);
+}
