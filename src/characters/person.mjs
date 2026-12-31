@@ -729,6 +729,232 @@ export function buildPersonGeometry(opts = {}) {
   };
 }
 
+/* ---- موبايل حقيقي في الإيد وعلى مثبت التابلوه (seq432) ----
+   كان posePhone قبضة حول فراغ: لا جسم موبايل في اللعبة كلها،
+   والبطل نفسه لم يستدعِ posePhone أصلًا. هنا جسم إجرائي واحد
+   مشترك الهندسة/الخامة بين كل الشخصيات (مخفي = صفر رسم):
+   - جسم 75×155×9مم بحواف مستديرة مشطوفة، أزرار جانبية بارزة،
+     كاميرا خلفية بعدسة، وسماعة أمامية.
+   - شاشة ملاحة مرسومة بهندسة مسطحة ملونة (خريطة وطريق ومسار
+     برتقالي وسهم ونقطة لاعب ووجهة وزرا قبول/رفض وشريط حالة)
+     بخامة Basic مضيئة بلا texture — تُقرأ من مسافة اللعب.
+   - الشاشة على وجه -Z (نحو صاحب الموبايل في وضع الربط)،
+     والظهر +Z. إطفاء الشاشة يخفي طبقتها فقط فيبقى الجسم.
+   موضع الإيد من FK فعلي لposePhone: الكفان عند z≈0.30 والأصابع
+   تلتف حتى z≈0.41 والإبهامان z≈0.40، فاللوح مائل 0.92 راد
+   ومركزه (0,1.098,0.378) يجعل أطراف الأصابع خلف ظهره والإبهام
+   على وجه شاشته. لا يُعلَّق على عظمة يد: مقياس المجموعة غير
+   المنتظم كان سيشوّهه، واليدان ثابتتان في الوضعية أصلًا. */
+export const PHONE = Object.freeze({
+  width: 0.075, height: 0.155, thickness: 0.009, corner: 0.012,
+  tilt: 0.92, center: Object.freeze([0, 1.098, 0.390]),
+});
+
+export function buildPhoneGeometry() {
+  const { width: W, height: H, thickness: T, corner: R } = PHONE;
+  const body = { pos: [], col: [], idx: [] };
+  const scr = { pos: [], col: [], idx: [] };
+  const push = (g, p, c) => { g.pos.push(p[0], p[1], p[2]); g.col.push(c[0], c[1], c[2]); return g.pos.length / 3 - 1; };
+  const tri = (g, a, b, c) => g.idx.push(a, b, c);
+  const quad = (g, p1, p2, p3, p4, c) => {
+    const a = push(g, p1, c), b = push(g, p2, c), d = push(g, p3, c), e = push(g, p4, c);
+    tri(g, a, b, d); tri(g, a, d, e);
+  };
+  /* محيط مستطيل مستدير الزوايا CCW من +Z، 4 نقاط لكل زاوية */
+  const outline = (w, h, r) => {
+    const pts = [], cx = w / 2 - r, cy = h / 2 - r;
+    for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, Math.PI / 2], [-1, -1, Math.PI], [1, -1, 3 * Math.PI / 2]])
+      for (let i = 0; i <= 3; i++) {
+        const a = a0 + i * Math.PI / 6;
+        pts.push([sx * cx + r * Math.cos(a), sy * cy + r * Math.sin(a)]);
+      }
+    return pts;
+  };
+  const graphite = hex(0x1b1e24), backCol = hex(0x272c36), edgeCol = hex(0x111318);
+  /* حلقات شطف: وجهان أصغر قليلًا وحافة كاملة بينهما */
+  const rings = [[-T / 2, 0.93], [-T / 2 + 0.0022, 1], [T / 2 - 0.0022, 1], [T / 2, 0.93]]
+    .map(([z, s]) => outline(W * s, H * s, R * s).map(([x, y]) => [x, y, z]));
+  for (let r = 0; r < rings.length - 1; r++) {
+    const A = rings[r], B = rings[r + 1];
+    for (let i = 0; i < A.length; i++) {
+      const j = (i + 1) % A.length;
+      quad(body, A[i], A[j], B[j], B[i], r === 1 ? edgeCol : graphite);
+    }
+  }
+  const fan = (ring, c, flip) => {
+    const ctr = push(body, [0, 0, ring[0][2]], c);
+    const ids = ring.map(p => push(body, p, c));
+    for (let i = 0; i < ids.length; i++) {
+      const j = (i + 1) % ids.length;
+      if (flip) tri(body, ctr, ids[j], ids[i]); else tri(body, ctr, ids[i], ids[j]);
+    }
+  };
+  fan(rings[0], graphite, true);   // وجه الشاشة -Z
+  fan(rings[3], backCol, false);   // الظهر +Z
+  /* كاميرا خلفية: قرص داكن وعدسة أفتح بلمعة صغيرة */
+  const disc = (g, cx, cy, z, r, c, flip, seg = 10) => {
+    const ctr = push(g, [cx, cy, z], c);
+    const ids = [];
+    for (let i = 0; i < seg; i++) {
+      const a = i / seg * Math.PI * 2;
+      ids.push(push(g, [cx + r * Math.cos(a), cy + r * Math.sin(a), z], c));
+    }
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      if (flip) tri(g, ctr, ids[j], ids[i]); else tri(g, ctr, ids[i], ids[j]);
+    }
+  };
+  disc(body, -W / 2 + 0.018, H / 2 - 0.020, T / 2 + 0.0012, 0.0095, hex(0x0c0e12), false);
+  disc(body, -W / 2 + 0.018, H / 2 - 0.020, T / 2 + 0.0018, 0.0058, hex(0x2c4a6e), false);
+  disc(body, -W / 2 + 0.0155, H / 2 - 0.0175, T / 2 + 0.0021, 0.0018, hex(0xbfe0ff), false, 6);
+  /* أزرار جانبية بارزة على حافة +X: صوت طويل وباور قصير */
+  const box = (g, cx, cy, cz, hx, hy, hz, c) => {
+    const v = [];
+    for (const [dx, dy, dz] of [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]])
+      v.push(push(g, [cx + dx * hx, cy + dy * hy, cz + dz * hz], c));
+    for (const [a, b, d, e] of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,4,7,3]])
+      { tri(g, v[a], v[b], v[d]); tri(g, v[a], v[d], v[e]); }
+  };
+  box(body, W / 2 + 0.0007, 0.032, 0, 0.0009, 0.016, 0.0022, edgeCol);
+  box(body, W / 2 + 0.0007, -0.002, 0, 0.0009, 0.009, 0.0022, edgeCol);
+  /* سماعة أمامية فوق الشاشة */
+  quad(body, [-0.011, H / 2 - 0.0075, -T / 2 - 0.0004], [-0.011, H / 2 - 0.0055, -T / 2 - 0.0004],
+    [0.011, H / 2 - 0.0055, -T / 2 - 0.0004], [0.011, H / 2 - 0.0075, -T / 2 - 0.0004], hex(0x05070a));
+
+  /* الشاشة: طبقات مسطحة على z أبعد من الوجه بـ0.8مم، وجهها -Z.
+     إحداثي المشاهد معكوس X (ينظر من -Z)، فزر القبول الأخضر
+     عند x سالب يظهر يمينه. */
+  const z = -T / 2 - 0.0008, sw = W / 2 - 0.004, sh = H / 2 - 0.011;
+  const rect = (x0, y0, x1, y1, c, dz = 0) =>
+    quad(scr, [x0, y0, z - dz], [x0, y1, z - dz], [x1, y1, z - dz], [x1, y0, z - dz], c);
+  rect(-sw, -sh, sw, sh, hex(0xdfe8d2));                       // خلفية خريطة
+  rect(-sw, sh - 0.009, sw, sh, hex(0x14202e), 0.0002);       // شريط حالة
+  for (let i = 0; i < 4; i++)                                  // أبراج إشارة
+    rect(sw - 0.016 + i * 0.0035, sh - 0.0075, sw - 0.0142 + i * 0.0035, sh - 0.0075 + 0.0016 * (i + 1), hex(0xe8f4ff), 0.0004);
+  rect(-sw + 0.003, sh - 0.0072, -sw + 0.014, sh - 0.0042, hex(0x9fd08a), 0.0004); // بطارية
+  rect(-0.006, -sh + 0.026, 0.004, sh - 0.009, hex(0xb9c0b4), 0.0002);  // طريق رأسي
+  rect(-sw, 0.004, sw, 0.013, hex(0xb9c0b4), 0.0002);                   // طريق أفقي
+  rect(-sw, -0.030, -0.012, -0.021, hex(0x9fd0e8), 0.0002);             // ترعة/نيل
+  rect(0.010, 0.020, sw, 0.038, hex(0xa8cc96), 0.0002);                 // جنينة
+  /* مسار الرحلة البرتقالي: قطع سميكة من نقطة اللاعب للوجهة */
+  const seg2 = (x0, y0, x1, y1, wdt, c) => {
+    const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
+    const nx = -dy / l * wdt / 2, ny = dx / l * wdt / 2;
+    quad(scr, [x0 + nx, y0 + ny, z - 0.0005], [x1 + nx, y1 + ny, z - 0.0005],
+      [x1 - nx, y1 - ny, z - 0.0005], [x0 - nx, y0 - ny, z - 0.0005], c);
+  };
+  seg2(-0.001, -0.038, -0.001, 0.0085, 0.0045, hex(0xf28c1e));
+  seg2(-0.001, 0.0085, -0.024, 0.0085, 0.0045, hex(0xf28c1e));
+  seg2(-0.024, 0.0085, -0.024, 0.034, 0.0045, hex(0xf28c1e));
+  disc(scr, -0.001, -0.038, z - 0.0007, 0.0052, hex(0xffffff), true);   // هالة لاعب
+  disc(scr, -0.001, -0.038, z - 0.0009, 0.0036, hex(0x1e6fd9), true);   // نقطة لاعب
+  disc(scr, -0.024, 0.038, z - 0.0007, 0.0055, hex(0xd92b2b), true);     // وجهة
+  disc(scr, -0.024, 0.038, z - 0.0009, 0.0022, hex(0xffffff), true);
+  /* سهم ملاحة كبير أعلى الخريطة */
+  quad(scr, [0.016, 0.030, z - 0.0006], [0.023, 0.046, z - 0.0006],
+    [0.030, 0.030, z - 0.0006], [0.023, 0.035, z - 0.0006], hex(0x1450a0));
+  /* بطاقة عرض أعلى الشاشة بسطرين تمثيليين */
+  rect(-sw + 0.003, sh - 0.026, sw - 0.003, sh - 0.011, hex(0xffffff), 0.0005);
+  rect(-sw + 0.006, sh - 0.017, sw - 0.012, sh - 0.0145, hex(0x3a4656), 0.0007);
+  rect(-sw + 0.006, sh - 0.023, sw - 0.020, sh - 0.0205, hex(0x8a96a6), 0.0007);
+  /* زرا قبول/رفض كبيران أسفل الشاشة بعلامتين */
+  rect(-sw + 0.002, -sh + 0.002, -0.002, -sh + 0.022, hex(0x1d9e4b), 0.0005); // قبول (يمين المشاهد)
+  rect(0.002, -sh + 0.002, sw - 0.002, -sh + 0.022, hex(0xd92b2b), 0.0005);   // رفض
+  seg2(-0.026, -sh + 0.011, -0.021, -sh + 0.007, 0.0028, hex(0xffffff));
+  seg2(-0.021, -sh + 0.007, -0.011, -sh + 0.017, 0.0028, hex(0xffffff));
+  seg2(0.013, -sh + 0.007, 0.023, -sh + 0.017, 0.0028, hex(0xffffff));
+  seg2(0.023, -sh + 0.007, 0.013, -sh + 0.017, 0.0028, hex(0xffffff));
+
+  const finish = g => {
+    const normals = new Float32Array(g.pos.length);
+    for (let t = 0; t < g.idx.length; t += 3) {
+      const [a, b, c] = [g.idx[t], g.idx[t + 1], g.idx[t + 2]];
+      const A = g.pos.slice(a * 3, a * 3 + 3), B = g.pos.slice(b * 3, b * 3 + 3), C = g.pos.slice(c * 3, c * 3 + 3);
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+      const vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const i of [a, b, c]) { normals[i * 3] += nx; normals[i * 3 + 1] += ny; normals[i * 3 + 2] += nz; }
+    }
+    for (let i = 0; i < normals.length; i += 3) {
+      const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
+      normals[i] /= l; normals[i + 1] /= l; normals[i + 2] /= l;
+    }
+    return { positions: new Float32Array(g.pos), normals, colors: new Float32Array(g.col),
+      indices: new Uint32Array(g.idx), triangles: g.idx.length / 3, vertices: g.pos.length / 3 };
+  };
+  return { body: finish(body), screen: finish(scr) };
+}
+
+const phoneCache = new WeakMap();
+function phoneParts(THREE) {
+  let parts = phoneCache.get(THREE);
+  if (parts) return parts;
+  const data = buildPhoneGeometry();
+  const geo = d => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(d.positions, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(d.normals, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(d.colors, 3));
+    g.setIndex(new THREE.BufferAttribute(d.indices, 1));
+    return g;
+  };
+  parts = {
+    bodyGeo: geo(data.body), screenGeo: geo(data.screen),
+    bodyMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 }),
+    screenMat: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    triangles: data.body.triangles + data.screen.triangles,
+  };
+  phoneCache.set(THREE, parts);
+  return parts;
+}
+
+/* جسم موبايل واحد: رسمان فقط وهو ظاهر (جسم + شاشة)، وصفر وهو
+   مخفي. userData.setScreen(false) يطفئ الشاشة ويبقي الجسم. */
+export function makePhoneProp(THREE) {
+  const parts = phoneParts(THREE);
+  const group = new THREE.Group();
+  group.name = 'phoneProp';
+  const body = new THREE.Mesh(parts.bodyGeo, parts.bodyMat);
+  body.castShadow = true;
+  const screen = new THREE.Mesh(parts.screenGeo, parts.screenMat);
+  group.add(body, screen);
+  group.userData.screen = screen;
+  group.userData.triangles = parts.triangles;
+  group.userData.setScreen = on => { screen.visible = !!on; };
+  return group;
+}
+
+/* مثبت تابلوه: قاعدة وذراع ومهد بمشابك جانبية وشفة سفلية،
+   والموبايل فيه شاشته للسائق مائلة لفوق وموجّهة ناحيته.
+   الأصل عند قاعدة المثبت على التابلوه، والموبايل فوقه بـ10سم.
+   userData.phone هو الموبايل نفسه ليُخفى لما يبقى في إيد البطل،
+   والمهد الفاضي يفضل باين في العربية. */
+export function makePhoneMount(THREE) {
+  const group = new THREE.Group();
+  group.name = 'phoneMount';
+  const dark = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 });
+  const addBox = (parent, w, h, d, x, y, z, rx = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), dark);
+    m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true;
+    parent.add(m); return m;
+  };
+  addBox(group, 0.055, 0.014, 0.045, 0, 0.007, 0);              // قاعدة لاصقة
+  addBox(group, 0.020, 0.095, 0.014, 0, 0.052, -0.012, 0.42);  // ذراع مائلة
+  const cradle = new THREE.Group();
+  cradle.position.set(0, 0.105, 0.018);
+  cradle.rotation.set(-0.28, Math.PI - 0.42, 0); // شاشة (-Z محلي) للسائق يسارًا ولأعلى
+  group.add(cradle);
+  addBox(cradle, 0.084, 0.100, 0.005, 0, -0.018, 0.009);       // ظهر المهد خلف الموبايل
+  addBox(cradle, 0.084, 0.012, 0.020, 0, -(PHONE.height / 2 + 0.004), -0.001); // شفة سفلية تسند الحافة
+  addBox(cradle, 0.008, 0.055, 0.018, -0.0415, -0.030, -0.001); // مشبك جانب
+  addBox(cradle, 0.008, 0.055, 0.018, 0.0415, -0.030, -0.001);
+  const phone = makePhoneProp(THREE);
+  cradle.add(phone);
+  group.userData.phone = phone;
+  group.userData.setScreen = on => phone.userData.setScreen(on);
+  return group;
+}
+
 /* هيكل عظام عادي (بلا THREE) للاختبار، ونفس الحقول على عظام THREE */
 export function makeBoneRig() {
   const bones = {};
@@ -741,6 +967,12 @@ export function makeBoneRig() {
 function resetPose(b) {
   for (const name in b) { b[name].rotation.x = 0; b[name].rotation.y = 0; b[name].rotation.z = 0; }
   if (b.hips?.position) b.hips.position.x = 0;
+}
+
+/* جسم الموبايل يظهر في posePhone فقط؛ كل وضعية أساسية تخفيه
+   فترثها wave/tea/armsCrossed. rig الاختبار بلا phone يُتخطى. */
+function hidePhone(person) {
+  if (person.userData.phone) person.userData.phone.visible = false;
 }
 
 /* ثني أصابع يد: الكف في مستوى YZ ووجها للداخل، فالثني دوران
@@ -769,6 +1001,7 @@ const RELAXED = [[0.18, 0.25, 0.10], [0.24, 0.32, 0.14], [0.29, 0.38, 0.18], [0.
    دوران حوض/صدر متعاكس واهتزاز عمودي — بدل أرجحة كبسولات ±0.55. */
 export function poseWalk(person, phase) {
   const b = person.userData.bones;
+  hidePhone(person);
   resetPose(b);
   const s = Math.sin(phase), c = Math.cos(phase);
   b.thighL.rotation.x = -0.34 * s;
@@ -808,6 +1041,7 @@ export function poseWalk(person, phase) {
 /* وقفة حية: تنفس خفيف ودراعات مرتاحة بجانب الجسم */
 export function poseIdle(person, t = 0) {
   const b = person.userData.bones;
+  hidePhone(person);
   resetPose(b);
   const breath = Math.sin(t * 1.4);
   b.chest.rotation.x = 0.03 + 0.012 * breath;
@@ -857,6 +1091,7 @@ const safeT = t => (Number.isFinite(t) ? t : 0);
    وopts.handsOnThighs افتراضيًا true. */
 export function poseSit(person, t = 0, opts = {}) {
   const b = person.userData.bones;
+  hidePhone(person);
   resetPose(b);
   t = safeT(t);
   const sy = Number.isFinite(person.userData.heightScale) && person.userData.heightScale > 0
@@ -929,24 +1164,30 @@ export function poseTea(person, t = 0, opts = {}) {
 }
 
 /* موبايل بإيدين قدام البطن/الصدر وراس نازلة عليه، مع رفعة راس
-   عرضية كل ~9 ثواني يبص على الشارع ويرجع. */
+   عرضية كل ~9 ثواني يبص على الشارع ويرجع. جسم الموبايل نفسه
+   يظهر هنا فقط بين الكفين (PHONE.center من FK)، وينزل مع
+   الحوض قاعدًا ويهتز معه ماشيًا. opts.walkPhase طور مشي:
+   الرجلان والحوض من poseWalk والدراعان والراس على الموبايل،
+   لأن البطل يمشي والموبايل مفتوح في يده (مسكة ×0.72). */
 export function posePhone(person, t = 0, opts = {}) {
-  const b = opts?.seated ? poseSit(person, safeT(t), opts) : poseIdle(person, safeT(t));
+  const b = opts?.seated ? poseSit(person, safeT(t), opts)
+    : Number.isFinite(opts?.walkPhase) ? poseWalk(person, opts.walkPhase)
+    : poseIdle(person, safeT(t));
   t = safeT(t);
   b.forearmL.rotation.y = 0; b.forearmR.rotation.y = 0;
   b.handL.rotation.x = 0; b.handR.rotation.x = 0;
   const cycle = ((t % 9) + 9) % 9;
   const glance = cycle > 7.6 ? Math.sin(((cycle - 7.6) / 1.4) * Math.PI) ** 2 : 0;
-  b.upperArmL.rotation.x = -0.20; // كوعان لاصقان بالجانبين لا مرفوعان
-  b.upperArmR.rotation.x = -0.24;
+  b.upperArmL.rotation.x = -0.22; // كوعان لاصقان بالجانبين لا مرفوعان
+  b.upperArmR.rotation.x = -0.22;
   b.upperArmL.rotation.z = 0.10; // كوعين داخلين لجوه
   b.upperArmR.rotation.z = -0.10;
-  b.forearmL.rotation.x = -1.32;
-  b.forearmR.rotation.x = -1.38;
-  b.handL.rotation.x = 0.42; // كفان لأعلى تحتضنان الموبايل
-  b.handR.rotation.x = 0.46;
-  b.forearmL.rotation.z = 0.38; // إيدين متقاربين على الموبايل
-  b.forearmR.rotation.z = -0.38;
+  b.forearmL.rotation.x = -1.35; // متماثلان: اليمين كانت أعلى 3سم
+  b.forearmR.rotation.x = -1.35; // من الشمال فالموبايل يميل بينهما
+  b.handL.rotation.x = 0.44; // كفان لأعلى تحتضنان الموبايل
+  b.handR.rotation.x = 0.44;
+  b.forearmL.rotation.z = 0.30; // إيدين على جانبي الموبايل: 0.38 كانت
+  b.forearmR.rotation.z = -0.30; // تعبر الأصابع لوسط ظهره وتغطيه (FK)
   const grip = [[0.62, 0.80, 0.32], [0.72, 0.90, 0.37], [0.82, 1.00, 0.42], [0.92, 1.10, 0.47]];
   curlHand(b, 'L', grip, [0.35, 0.35, 0.25]); // أصابع داعمة خلف الموبايل وإبهام على وجهه
   curlHand(b, 'R', grip, [0.35, 0.35 + 0.10 * Math.sin(t * 2.2), 0.25 + 0.13 * Math.sin(t * 2.2)]); // إبهام يمين بيقلّب بعظمته لا بهز الكف
@@ -954,6 +1195,13 @@ export function posePhone(person, t = 0, opts = {}) {
   b.neck.rotation.x = 0.16 * (1 - glance);
   b.head.rotation.x = 0.34 * (1 - glance) + 0.015 * Math.sin(t * 1.1);
   b.head.rotation.y = 0.05 * Math.sin(t * 0.3) + 0.18 * glance;
+  const phone = person.userData.phone;
+  if (phone) {
+    phone.visible = true;
+    if (phone.position?.set) phone.position.set(PHONE.center[0],
+      PHONE.center[1] + (b.hips.position.y - 0.94) - 0.010 * glance, PHONE.center[2]);
+    if (phone.rotation?.set) phone.rotation.set(PHONE.tilt - 0.12 * glance, 0, 0);
+  }
   return b;
 }
 
@@ -1023,6 +1271,12 @@ export function makePerson(THREE, opts = {}) {
 
   const group = new THREE.Group();
   group.add(mesh);
+  if (opts.phone !== false) { // موبايل مخفي حتى posePhone، هندسة مشتركة
+    const phone = makePhoneProp(THREE);
+    phone.visible = false;
+    group.add(phone);
+    group.userData.phone = phone;
+  }
   const sy = height / PERSON_HEIGHT;
   group.scale.set(sy * build, sy, sy * build);
   group.userData.bones = bones;

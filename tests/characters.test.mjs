@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
-  poseSit, poseTea, posePhone, poseArmsCrossed } from '../src/characters/person.mjs';
+  poseSit, poseTea, posePhone, poseArmsCrossed,
+  PHONE, buildPhoneGeometry } from '../src/characters/person.mjs';
 
 const g = buildPersonGeometry({ shirt: 0x1565c0, pants: 0x263238, skin: 0xc68863 });
 const low = buildPersonGeometry({ detail: 'low', hijab: 0x880e4f });
@@ -272,6 +273,52 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   const waveP = rig(); poseWave(waveP, 0.5);
   assert.ok(Math.abs(waveP.userData.bones.index2R.rotation.z) < 0.1, 'تلويح بأصابع ممدودة');
 }
+
+/* موبايل حقيقي seq432: جسم بأبعاد واقعية وشاشة ملاحة، يظهر في
+   posePhone فقط بين الكفين، وينزل قاعدًا، ويمشي بصاحبه */
+{
+  const pg = buildPhoneGeometry();
+  const pb = bounds(pg.body);
+  assert.ok(Math.abs((pb.max[0] - pb.min[0]) - PHONE.width) < 0.003, 'عرض موبايل واقعي');
+  assert.ok(Math.abs((pb.max[1] - pb.min[1]) - PHONE.height) < 0.002, 'طول موبايل واقعي');
+  assert.ok(pb.max[2] - pb.min[2] > 0.008 && pb.max[2] - pb.min[2] < 0.014, 'سمك موبايل لا لوح');
+  assert.ok(pg.body.triangles + pg.screen.triangles < 400, 'ميزانية مثلثات الموبايل');
+  const sb = bounds(pg.screen);
+  assert.ok(sb.max[0] < PHONE.width / 2 && sb.min[0] > -PHONE.width / 2, 'شاشة داخل الإطار');
+  assert.ok(sb.max[2] < -PHONE.thickness / 2, 'شاشة على وجه صاحبها -Z');
+  for (const geo of [pg.body, pg.screen]) {
+    for (const v of geo.positions) assert.ok(Number.isFinite(v));
+    for (const i of geo.indices) assert.ok(i < geo.vertices);
+  }
+  const fakePhone = () => ({ visible: false,
+    position: { v: null, set(x, y, z) { this.v = [x, y, z]; } },
+    rotation: { v: null, set(x, y, z) { this.v = [x, y, z]; } } });
+  const rigP = () => { const r = rig(); r.userData.phone = fakePhone(); return r; };
+  const p = rigP(); posePhone(p, 2);
+  assert.equal(p.userData.phone.visible, true, 'الموبايل ظاهر في وضعيته');
+  assert.ok(Math.abs(p.userData.phone.position.v[1] - PHONE.center[1]) < 0.02, 'مركز الموبايل بين الكفين');
+  assert.ok(p.userData.phone.position.v[2] > 0.30, 'الموبايل قدام الجسم لا داخله');
+  assert.ok(Math.abs(p.userData.phone.rotation.v[0] - PHONE.tilt) < 0.15, 'ميل الشاشة لعينيه');
+  for (const [name, fn] of [['idle', q => poseIdle(q, 1)], ['walk', q => poseWalk(q, 1)],
+      ['sit', q => poseSit(q, 1)], ['tea', q => poseTea(q, 3.5)],
+      ['wave', q => poseWave(q, 0.5)], ['arms', q => poseArmsCrossed(q, 1)]]) {
+    posePhone(p, 2); fn(p);
+    assert.equal(p.userData.phone.visible, false, `الموبايل مخفي في ${name}`);
+  }
+  const seated = rigP(); posePhone(seated, 2, { seated: true, seatHeight: 0.45 });
+  assert.equal(seated.userData.phone.visible, true, 'موبايل قاعدًا ظاهر');
+  assert.ok(seated.userData.phone.position.v[1] < PHONE.center[1] - 0.30, 'الموبايل نزل مع الحوض قاعدًا');
+  const walking = rigP(); const wb = posePhone(walking, 2, { walkPhase: Math.PI / 2 });
+  assert.equal(walking.userData.phone.visible, true, 'موبايل ماشيًا ظاهر');
+  assert.ok(Math.abs(wb.thighL.rotation.x) > 0.2, 'رجلان تمشيان والموبايل في الإيد');
+  assert.ok(wb.head.rotation.x > 0.25, 'راس نازلة على الموبايل ماشيًا');
+  /* قبضة الموبايل لا تتسرب: كل عقلات اليدين ترتخي في idle */
+  const grip = rigP(); posePhone(grip, 2); poseIdle(grip, 1);
+  for (const side of ['L', 'R']) for (const f of ['index', 'middle', 'ring', 'pinky'])
+    assert.ok(Math.abs(grip.userData.bones[`${f}2${side}`].rotation.z) < 0.55,
+      `عقلة ${f}2${side} ارتخت بعد الموبايل`);
+}
+
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);
 

@@ -128,7 +128,7 @@ import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 +
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, rearDoorPoint, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -503,6 +503,13 @@ seatedHero.rotation.set(0, Math.PI, 0);
 seatedHero.visible = false;
 const gearLever = makeGearLever(THREE);
 player.mesh.add(gearLever, seatedHero);
+/* مثبت موبايل على التابلوه يمين الطارة (شهد seq432): المهد باين
+   دايمًا في العربية، والموبايل نفسه فيه وهو سايق بس — على رجليه
+   الموبايل في إيده، فلا موبايلان في نفس اللحظة. شاشته للسائق
+   ومطفية وهو مقفول أو ميت بطارية. */
+const phoneMount = makePhoneMount(THREE);
+phoneMount.position.set(0.02, 0.93, -0.58);
+player.mesh.add(phoneMount);
 poseHeroDrive(seatedHero, 0, 0);
 let seatedGearT = 0, seatedLastGear = 1, seatedGearTimer = 0;
 let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البدء، ويختفي داخل العربية عند بدء الوردية
@@ -2479,7 +2486,17 @@ function animate() {
     const spd = Math.hypot(h.vx ?? 0, h.vz ?? 0);
     const gaitTarget = (spd > .12 || Math.abs(h.turnRate ?? 0) > 0.35) ? 1 : 0;
     heroGaitBlend += clamp(gaitTarget - heroGaitBlend, -dt * 5, dt * 5); // r69 مزج idle↔walk: قطع ثنائي كان قفزة مفصل 50°
-    if (heroGaitBlend > .02) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI; poseWalk(heroMesh, heroPosePhase);
+    /* الموبايل مفتوح على رجليه = في إيده بجسمه وراسه نازلة عليه،
+       ماشيًا أو واقفًا (seq432)؛ الجركن في الإيد يكسب فلا إيدان
+       على الموبايل وجركن معًا. الشاشة مطفية لو البطارية ميتة. */
+    const phoneInHand = !!slice?.phoneOpen && !(game.jerrycanLiters > 0.01);
+    if (phoneInHand) {
+      if (heroGaitBlend > .02) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI;
+        posePhone(heroMesh, heroPoseT, { walkPhase: heroPosePhase }); }
+      else posePhone(heroMesh, heroPoseT);
+      const ph = slice?.phone;
+      heroMesh.userData.phone?.userData.setScreen(!(ph?.dead || (Number.isFinite(ph?.battery) && ph.battery <= 0.05)));
+    } else if (heroGaitBlend > .02) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI; poseWalk(heroMesh, heroPosePhase);
       const amp = heroGaitBlend * clamp(spd / 1.4, .35, 1.85); // سعة على قد السرعة: خطوة جري هندسية تقرب خطوة الحركة
       const bones = heroMesh.userData.bones;
       if (bones) for (const name in bones) { const r = bones[name].rotation;
@@ -2499,6 +2516,12 @@ function animate() {
       poseSit(seatedPassenger, performance.now() / 1000, { seatHeight: BACK_SEAT.seatHeight });
   }
   seatedHero.visible = game.started && heroMode === 'drive';
+  { // موبايل المثبت: في المهد وهو سايق، شاشته منورة وهو مفتوح وحي بس
+    const docked = phoneMount.userData.phone;
+    docked.visible = game.started && heroMode === 'drive';
+    const ph = slice?.phone;
+    phoneMount.userData.setScreen(!!slice?.phoneOpen &&
+      !(ph?.dead || (Number.isFinite(ph?.battery) && ph.battery <= 0.05))); }
   if (seatedHero.visible) {
     if (vehicle.gear !== seatedLastGear) { seatedLastGear = vehicle.gear; seatedGearTimer = .55; }
     seatedGearTimer = Math.max(0, seatedGearTimer - dt);

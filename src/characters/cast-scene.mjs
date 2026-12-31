@@ -322,10 +322,10 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     const near = Math.hypot(ent.x - actorX, ent.z - actorZ) < 120;
     visibleCount = 0;
     for (const m of members) {
-      if (!near) { m.mesh.visible = false; continue; }
+      if (!near) { m.mesh.visible = false; if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false; continue; }
       const p = castPlacement(m.id, hour, home, suppressed);
       m.mesh.visible = p.visible;
-      if (!p.visible) { m.streetSince = undefined; continue; }
+      if (!p.visible) { m.streetSince = undefined; if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false; continue; }
       visibleCount++;
       let { x, z } = p;
       if (p.place === 'street' && !p.transit) {
