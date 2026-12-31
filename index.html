@@ -2149,12 +2149,12 @@ function step(dt) {
   // (نقطة عمياء لممرات الحارات) — داخل الحارة العائق أعلاه هو المسؤول
   { // فرملة ممر محلي: عائق قدام العربية وداخل حارتها بس، لا شعاع يوقفها لبطل وراها/جنبها/على رصيف
     const pfx = -Math.sin(player.heading), pfz = -Math.cos(player.heading);
-    const brakeFor = (t, fx, fz, ox, oz, alongRadius, sideRadius, obsSpeed = 0) => {
+    const brakeFor = (t, fx, fz, ox, oz, alongRadius, sideRadius, obsSpeed = 0, latMargin = .25) => {
       const sc = t.scale || 1;
       const dx = ox - t.mesh.position.x, dz = oz - t.mesh.position.z;
       if (dx * dx + dz * dz > 1600) return;
       const along = dx * fx + dz * fz, lateral = Math.abs(dx * fz - dz * fx);
-      if (lateral > t.halfWidth + sideRadius + .25) return;
+      if (lateral > t.halfWidth + sideRadius + latMargin) return;
       const gap = along - t.halfLen - alongRadius;
       if (along < -(t.halfLen + alongRadius) || gap > 30) return; // r81 عائق داخل الجسم بعمق >1م كان يخرج من الفرملة فتزحف العربية خلاله
       const desired = Math.max(0, obsSpeed + (gap <= .8 ? 0 : Math.sqrt(12 * (gap - .8)))); // r69 سرعة مقابلة بإشارتها: تصفيرها كان صدمة 7.86م/ث
@@ -2168,7 +2168,7 @@ function step(dt) {
       const taxiAlongR = 2.35 * Math.abs(pfx * fx + pfz * fz) + .95 * Math.abs(pfz * fx - pfx * fz);
       const taxiSideR = 2.35 * Math.abs(pfx * fz - pfz * fx) + .95 * Math.abs(pfz * fz + pfx * fx);
       brakeFor(t, fx, fz, player.pos.x, player.pos.z, taxiAlongR, taxiSideR,
-        player.speed * (pfx * fx + pfz * fz)); // سرعة التاكسي في اتجاه المرور: لا فرملة شبحية ورا تاكسي ماشي
+        player.speed * (pfx * fx + pfz * fz), .9); // هامش جانبي أوسع للتاكسي: نقل/ميكروباص في حارة مجاورة جزئيًا كان يزحف لركن المؤخرة بلا فرملة (لقطة حية 05:41)
       if (foot) { const onRoad = roadCenters.some(rc => Math.abs(actorX0 - rc) <= ROAD / 2 || Math.abs(actorZ0 - rc) <= ROAD / 2);
         const heroNowB = heroPos(); const latVel = Math.abs((heroNowB.vx ?? 0) * fz - (heroNowB.vz ?? 0) * fx);
         brakeFor(t, fx, fz, actorX0, actorZ0, .35, onRoad ? (latVel > .3 ? 4.6 : 2.6) : 1.0); } // r69 ممر تنبؤي للعابر المتحرك جانبيًا، الواقف على الرصيف لا يوقف المرور
@@ -2267,6 +2267,10 @@ function step(dt) {
           if (prePlayer > .35 || preTraffic > .35) {
             t.vehicle.speed *= .4; vehicle.speed *= .4; player.speed = vehicle.speed;
           }
+          // فصل من الطرفين: دفع التاكسي وحده كان يسيب النقل يزحف داخل المؤخرة كل فريم
+          t.vehicle.s = Math.max(0, t.vehicle.s - minOverlap * .6);
+          const backT = vehiclePosition(trafficGraph, t.vehicle);
+          t.mesh.position.set(backT.x, 0, backT.z);
         }
       }
     }
@@ -2508,8 +2512,9 @@ function step(dt) {
       }
       if (okSeg && t0 < camBack) camBack = Math.max(0.35, t0);
     }
+    let camLiftY = 0; // رفع فوق سقف عربية طويلة متداخلة أصلًا مع التاكسي
     if (camY < 3.2) { // كاميرا لا تدخل جسم عربية خلفية، وميكروباص/نقل طوال لحد 3م (لقطة لعب: الكاميرا جوه سقف اللي ورا)
-      const clipCar = (cx, cz, heading, hl, hw) => {
+      const clipCar = (cx, cz, heading, hl, hw, vehH = 0) => {
         const fx = -Math.sin(heading), fz = -Math.cos(heading);
         const dx = actorX - cx, dz = actorZ - cz;
         const oA = dx * fx + dz * fz, oS = dx * fz - dz * fx;
@@ -2521,14 +2526,15 @@ function step(dt) {
             if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
             t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return; } }
         if (t0 > 0.01 && t0 < camBack) camBack = Math.max(0.35, t0);
+        else if (t0 <= 0.01 && t1 > 0 && vehH > camY - .9) camLiftY = Math.max(camLiftY, vehH + .7); // أصل الشعاع جوه الصندوق: القص وحده لا ينفع، ارفع فوق السقف
       };
       if (foot && camY < 1.9) clipCar(player.pos.x, player.pos.z, player.heading, 2.35, .95);
       for (const t of traffic) {
-        if ((t.height ?? 1.45) <= camY - .35) continue; // سيدان واطي تحت الكاميرا لا يقصها
+        if ((t.height ?? 1.45) <= camY - .9) continue; // سيدان/موتوسيكل واطي تحت الكاميرا لا يقصها؛ ميكروباص 2.60 كان يفلت بعتبة .35 ويملى أسفل الكادر
         if (Math.abs(t.mesh.position.x - actorX) > back + 4 || Math.abs(t.mesh.position.z - actorZ) > back + 4) continue;
-        clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth); }
+        clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth, t.height ?? 1.45); }
     }
-    desiredCam.set(actorX + cdx * camBack, (!foot && camMode === 3) ? clamp(up + lookPitch * 3, 0.55, 1.45) : up + lookPitch * 3, actorZ + cdz * camBack);
+    desiredCam.set(actorX + cdx * camBack, (!foot && camMode === 3) ? clamp(up + lookPitch * 3, 0.55, 1.45) : Math.max(up + lookPitch * 3, camLiftY), actorZ + cdz * camBack);
     if (!foot && camMode !== 3 && camBack < 2.65 && desiredCam.y < 1.95) desiredCam.y = 1.95; // r70 قصّ عند حائط خلفي لا يدخل الكاميرا مقصورة التاكسي: فوق السقف (إلا كاميرا المقصورة قصدًا)
     // قص الشعاع وحده لا يكفي: مسار الليرب من موضع كاميرا قديم لهدف صافٍ كان يعبر مبنى (لفة ركن/تبديل وضع/بدء بعيد)
     const segCutsCar = (cx, cz, heading, hl, hw) => { // r69 مسار ليرب الكاميرا لا يعبر جسم عربية واطية
@@ -2546,11 +2552,11 @@ function step(dt) {
     const lerpBlocked = camBack >= back - .01
       && (!segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, camY)
         || ((camY < 1.9 && foot && segCutsCar(player.pos.x, player.pos.z, player.heading, 2.35, .95))
-          || traffic.some(t => (t.height ?? 1.45) > camY - .35
+          || traffic.some(t => (t.height ?? 1.45) > camY - .9
             && Math.abs(t.mesh.position.x - actorX) < back + 4
             && Math.abs(t.mesh.position.z - actorZ) < back + 4
             && segCutsCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth))));
-    if (camBack < back - .01 || lerpBlocked) camPos.copy(desiredCam); // أي قص/عبور: اتباع فوري لا ليرب عبر الحيطة
+    if (camBack < back - .01 || lerpBlocked || camLiftY > 0) camPos.copy(desiredCam); // أي قص/عبور/رفع: اتباع فوري لا ليرب عبر الحيطة أو السقف
     else camPos.lerp(desiredCam, Math.min(1, dt * (camMode === 2 ? 7 : 3.2)));
   }
   camera.position.copy(camPos);
