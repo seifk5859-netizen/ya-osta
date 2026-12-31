@@ -877,6 +877,15 @@ export const BRAKE_LIGHT = Object.freeze({
   // لكنه مسار رجوع الـcull أيضًا إذ parkBrakeLight تصفّر on).
   // -0.05/-0.03 ترييح دواسة حقيقي ولسه سالبة فلا ولعة عند تسارع.
   creepOn: -0.05, creepMotoOn: -0.03, creepOff: 0.20,
+  // r268 تأخير إطفاء الزحف: نبضة تسارع قصيرة >0.20 كانت تطفي
+  // فورًا (وحدة: نبضة 0.15ث عند 0.3 أطفأت من أول فريم، وأسطول
+  // 3 بذور×300ث: 21 إطفاء creep منها 8 فترات إطفاء <0.3ث).
+  // الإطفاء بعد تسارع مستمر 0.25ث (موتو 0.15: لمبة واحدة وزحف
+  // متقطع)، وفوري عند >=0.5 وهو حد تحرير لاتش hold نفسه فهو
+  // انطلاق فعلي لا نبضة. العدّاد يضمحل بنصف المعدل عند الهدوء
+  // بدل التصفير فالنبضات المتقطعة المتكررة تطفي في النهاية ولا
+  // يلصق النور، ويُلغى عند hold/free/parked فلا يتجمد عبر حالة.
+  creepOffDelay: 0.25, creepMotoOffDelay: 0.15, creepLaunch: 0.5,
 });
 /**
  * r263 (تامر، رد توحة seq1268/1279): حالة دواسة صريحة من IDM
@@ -929,13 +938,31 @@ export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
   if (hold === 'hold' && !(Number.isFinite(speed) && speed < 0.6)) hold = null;
   if (hold === 'creep' && !(Number.isFinite(speed) && speed < 1.5)) hold = null;
   const longStopped = hold === null && stoppedFor > BRAKE_LIGHT.parkedAfter;
+  // r268 عدّاد إطفاء الزحف: قيمة فاسدة/قديمة لا تسمم الحالة،
+  // وخارج creep يُلغى فلا يتجمد ويطفي بعد رجوع أو أثناء hold.
+  let creepOffFor = Number.isFinite(prev.creepOffFor)
+    ? clamp(prev.creepOffFor, 0, 1) : 0;
+  if (hold !== 'creep' || parked) creepOffFor = 0;
   if (parked) on = false;
   else if (hold === 'hold') on = true; // دايس فرامل: بلا حد 30ث
   else if (hold === 'creep') {
     // زاحف تحت قيد: توازن IDM حول الصفر، فهيستيريسيس أضيق من
     // الطريق الحر وإلا انطفأ بترييح -0.1 ولم يعد حتى الوقوف.
-    if (a < (moto ? BRAKE_LIGHT.creepMotoOn : BRAKE_LIGHT.creepOn)) on = true;
-    else if (a > BRAKE_LIGHT.creepOff && onFor >= BRAKE_LIGHT.minOn) on = false;
+    const delay = moto ? BRAKE_LIGHT.creepMotoOffDelay
+      : BRAKE_LIGHT.creepOffDelay;
+    if (a < (moto ? BRAKE_LIGHT.creepMotoOn : BRAKE_LIGHT.creepOn)) {
+      on = true; creepOffFor = 0;
+    } else if (a >= BRAKE_LIGHT.creepLaunch) {
+      // انطلاق فعلي بحد لاتش hold: إطفاء فوري بعد حد الإضاءة
+      // الأدنى، والعدّاد ممتلئ فينطفئ لحظته إن تأخر الحد.
+      creepOffFor = delay;
+      if (onFor >= BRAKE_LIGHT.minOn) { on = false; creepOffFor = 0; }
+    } else if (a > BRAKE_LIGHT.creepOff) {
+      creepOffFor += step;
+      if (creepOffFor >= delay - 1e-9 && onFor >= BRAKE_LIGHT.minOn) {
+        on = false; creepOffFor = 0;
+      }
+    } else creepOffFor = Math.max(0, creepOffFor - step * 0.5);
   }
   else if (a < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on)) on = true;
   else if (hold === null && v < BRAKE_LIGHT.stopped && !longStopped) on = true;
@@ -952,7 +979,7 @@ export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
   level = target > level
     ? Math.min(target, level + rate * step)
     : Math.max(target, level - rate * step);
-  return { level, on, onFor, stoppedFor };
+  return { level, on, onFor, stoppedFor, creepOffFor };
 }
 
 /**
@@ -967,7 +994,7 @@ export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
  */
 export function parkBrakeLight(state) {
   const prev = state && typeof state === 'object' ? state : {};
-  return { level: 0, on: false, onFor: 0,
+  return { level: 0, on: false, onFor: 0, creepOffFor: 0,
     stoppedFor: Number.isFinite(prev.stoppedFor) ? Math.max(0, prev.stoppedFor) : 0 };
 }
 export function brakeTailEmissive(level, dusk) {
