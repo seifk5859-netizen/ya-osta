@@ -1260,7 +1260,12 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
     // حد القطعة والبردورة، 0.6م بره الأسفلت وبره المنحدر.
     const ox = sg.x - sg.cx, oz = sg.z - sg.cz;
     const gasCorner = sg.cx === 60 && sg.cz === 60 && sg.corner === 'SW';
-    assert.ok(gasCorner ? (Math.abs(ox + 7.6) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
+    // bx: ركن NE عند (-120,0) مزاح شرقًا على الرصيف (12.1,8.5)
+    // حتى بصمة قاعدته .52 لا تدخل درجة مدخل العمارة الشمالية
+    // (كانت داخلة .12م عند 11.2)؛ cornerOff ثابت 8.5.
+    const stepClear = sg.cx === -120 && sg.cz === 0 && sg.corner === 'NE';
+    assert.ok(stepClear ? (Math.abs(ox - 12.1) < 1e-9 && Math.abs(oz - 8.5) < 1e-9)
+      : gasCorner ? (Math.abs(ox + 7.6) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
       : ((Math.abs(Math.abs(ox) - 11.2) < 1e-9 && Math.abs(Math.abs(oz) - 8.5) < 1e-9) ||
       (Math.abs(Math.abs(ox) - 8.5) < 1e-9 && Math.abs(Math.abs(oz) - 11.2) < 1e-9)),
       'موضع عمود غير مقاس');
@@ -1274,6 +1279,29 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
     for (const c of plan.colliders)
       assert.ok(!(sg.x > c.minX && sg.x < c.maxX && sg.z > c.minZ && sg.z < c.maxZ),
         'عمود داخل مصدّم');
+    // bx: بصمة القاعدة كلها (.52×.52، baseHalf=.26) لا نقطة
+    // العمود بس: صفر تداخل AABB مع أي مصدّم، ولا مع درجة أي
+    // مدخل (2.0م عرض × .72م بروز من الواجهة)، ولا مع أي واجهة
+    // مبنى. تدقيق bw لقى قاعدة (-108.8,8.5) داخلة .12م في
+    // درجة مدخل والفحص النقطي فوق عدّاها؛ ده بيقفل الثغرة
+    // للـ100 يافطة كلها.
+    assert.equal(sg.baseHalf, .26);
+    const foot = { minX: sg.x - sg.baseHalf, maxX: sg.x + sg.baseHalf,
+      minZ: sg.z - sg.baseHalf, maxZ: sg.z + sg.baseHalf };
+    const hits = r => Math.min(foot.maxX, r.maxX) - Math.max(foot.minX, r.minX) > 1e-9 &&
+      Math.min(foot.maxZ, r.maxZ) - Math.max(foot.minZ, r.minZ) > 1e-9;
+    for (const c of plan.colliders)
+      assert.ok(!hits(c), `بصمة قاعدة يافطة (${sg.x},${sg.z}) داخلة مصدّم ${c.kind}`);
+    for (const e of plan.entrances) {
+      const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[e.face];
+      const step = { minX: e.x - (dir[1] ? 1 : 0) + Math.min(0, dir[0] * e.stepDepth),
+        maxX: e.x + (dir[1] ? 1 : 0) + Math.max(0, dir[0] * e.stepDepth),
+        minZ: e.z - (dir[0] ? 1 : 0) + Math.min(0, dir[1] * e.stepDepth),
+        maxZ: e.z + (dir[0] ? 1 : 0) + Math.max(0, dir[1] * e.stepDepth) };
+      assert.ok(!hits(step), `بصمة قاعدة يافطة (${sg.x},${sg.z}) على عتبة مدخل`);
+    }
+    for (const b of plan.buildings)
+      assert.ok(!hits(b.rect), `بصمة قاعدة يافطة (${sg.x},${sg.z}) داخلة واجهة مبنى`);
     assert.equal(sg.color, 0x1450b4); // bp: مينا أزرق أفتح
     assert.equal(sg.plateW, 2.1); assert.equal(sg.plateH, .5); // bu
     assert.equal(sg.poleH, 2.97); // bw flush مع قمة الإطار 2.70+.27
