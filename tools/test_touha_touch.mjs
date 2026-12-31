@@ -1393,3 +1393,17 @@ console.log(`touha touch tests round84: ${n}/${n} passed`);
   ok(src85t.includes('greyInteractPids'), 'r85 grey interact press tracked until context appears');
 }
 console.log(`touha touch tests round85: ${n}/${n} passed`);
+
+// جولة 88 لمس: ازدحام HUD على ديسكتوب (seq548) — عنقود اللمس يخفت بماوس ولا يختفي
+{
+  const fs88t = await import('node:fs');
+  const src88t = fs88t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src88t.includes('@media (hover:hover) and (pointer:fine){#touha-drive button{opacity:.38'),
+     'r88 touch cluster fades only on fine-pointer hover devices');
+  ok(src88t.includes('#touha-drive:not(.td-disabled):hover button') && src88t.includes(':focus-within button')
+     && src88t.includes('#touha-drive button.td-on{opacity:1}'),
+     'r88 hover/keyboard-focus/pressed restore full opacity, disabled stays dim');
+  ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:.28}'),
+     'r88 cluster never display:none on desktop, idle interact dimmer than rest');
+}
+console.log(`touha touch tests round88: ${n}/${n} passed`);
