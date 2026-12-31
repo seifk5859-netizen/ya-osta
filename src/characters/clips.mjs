@@ -19,6 +19,11 @@ export const maskOf = names => names.reduce((m, n) => {
 export const MASK_TORSO_HEAD = maskOf(['spine', 'chest', 'neck', 'head']);
 export const MASK_UPPER = maskOf(['spine', 'chest', 'neck', 'head',
   'upperArmL', 'forearmL', 'handL', 'upperArmR', 'forearmR', 'handR']);
+/* قناع يسار علوي (14:57): مقطعا Interact/PickUp يعملان بالذراع
+   اليسرى أصلًا، فاليمين تبقى لجركن الحمل وقبضته، والساقان
+   والحوض للمشي/الوقوف الإجرائي. */
+export const MASK_LEFT_UPPER = maskOf(['spine', 'chest', 'neck', 'head',
+  'upperArmL', 'forearmL', 'handL']);
 const MASK_ARMS = maskOf(['upperArmL', 'upperArmR']);
 const AXES = ['x', 'y', 'z'], SIDES = ['L', 'R'];
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
@@ -103,5 +108,16 @@ export function talkEnvelope(t, seed = 0) {
   const ph = ((t + seed * 2.39) % cycle + cycle) % cycle;
   const sstep = (a, b, v) => { const k = clamp01((v - a) / (b - a)); return k * k * (3 - 2 * k); };
   return sstep(0, 0.5, ph) * (1 - sstep(talkLen - 0.5, talkLen, ph));
+}
+/* غلاف مقطع أحادي (14:57): Interact/PickUp لا يلوبان، فالمزج
+   يطلع وينزل smoothstep عند الطرفين بدل قفزة وضعية عند البدء
+   والانتهاء. صفر خارج [0,dur] ولأي مدخل غير منتهٍ، وقمة 1 في
+   الوسط؛ الحافة أقصر في المقاطع القصيرة فلا تأكل الحركة كلها. */
+export function oneShotEnvelope(t, dur) {
+  if (!Number.isFinite(t) || !Number.isFinite(dur) || dur <= 0) return 0;
+  if (t <= 0 || t >= dur) return 0;
+  const edge = Math.min(0.22, dur * 0.28);
+  const sstep = v => { const k = clamp01(v); return k * k * (3 - 2 * k); };
+  return Math.min(sstep(t / edge), sstep((dur - t) / edge));
 }
 export const clipDuration = name => CLIPS[name]?.dur ?? 0;

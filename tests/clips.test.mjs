@@ -1,7 +1,7 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_TORSO_HEAD, talkEnvelope } from '../src/characters/clips.mjs';
-import { BONES, makeBoneRig, poseWalk } from '../src/characters/person.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope } from '../src/characters/clips.mjs';
+import { BONES, makeBoneRig, poseWalk, poseIdle } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
 function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
@@ -113,5 +113,42 @@ for (const name of ['sitIdle','driving']){
   // بذور مختلفة لا تتزامن تمامًا
   let diff=0; for(let i=0;i<500;i++) diff+=Math.abs(talkEnvelope(i*0.05,1)-talkEnvelope(i*0.05,4));
   assert.ok(diff/500>0.1,'talk seeds decorrelated');
+}
+// 14:57 مقطعا تفاعل أحادييان للبطل: غلاف + قناع يسار + مسار يد FK
+{
+  for (const dur of [CLIPS.interact.dur, 1.05]) {
+    assert.deepEqual([NaN,-1,0,dur/2,dur,Infinity].map(t=>oneShotEnvelope(t,dur)),
+      [0,0,0,1,0,0], `oneShot ends dur=${dur}`);
+    let prev=0, maxJump=0;
+    for (let i=0;i<=1000;i++){ const v=oneShotEnvelope(dur*i/1000,dur);
+      assert.ok(v>=0&&v<=1,'oneShot range'); maxJump=Math.max(maxJump,Math.abs(v-prev)); prev=v; }
+    assert.ok(maxJump<0.02,`oneShot smooth per-sample ${maxJump}`); // خطوة عينة 1-2ms وحافة 0.22ث
+  }
+  assert.equal(oneShotEnvelope(0.5,0),0,'oneShot dur0');
+  assert.equal(oneShotEnvelope(0.5,NaN),0,'oneShot durNaN');
+  // قناع اليسار: ساقان ويمين وحوض لا تُمس، ويسار تتحرك
+  const q=person();
+  for (const bn of CLIP_BONES) Object.assign(q.userData.bones[bn].rotation,{x:0.09,y:0.03,z:-0.04});
+  const legB={...q.userData.bones.thighR.rotation}, armRB={...q.userData.bones.upperArmR.rotation};
+  poseClip(q,'interact',0.75,{loop:false,hips:false,boneMask:MASK_LEFT_UPPER,blend:0.92});
+  assert.deepEqual({...q.userData.bones.thighR.rotation},legB,'left mask legs untouched');
+  assert.deepEqual({...q.userData.bones.upperArmR.rotation},armRB,'left mask right arm (carry) untouched');
+  assert.ok(Math.abs(q.userData.bones.upperArmL.rotation.x-0.09)>0.1,'left arm reaches');
+  // مسار اليد اليسرى فوق poseIdle بالغلاف نفسه المستعمل في اللعبة
+  for (const [name,dur,minPath,minY] of [['interact',CLIPS.interact.dur,1.2,1.15],['pickUp',1.05,1.25,1.05]]) {
+    let path=0,prev=null,ymax=0,first=null,last=null;
+    for (let i=0;i<=240;i++){ const t=dur*i/240; const pp=person(); poseIdle(pp,0);
+      poseClip(pp,name,t*clipDuration(name)/dur,{loop:false,hips:false,
+        boneMask:MASK_LEFT_UPPER,blend:0.92*oneShotEnvelope(t,dur)});
+      const w=fk(pp.userData.bones,[pp.userData.bones.hips.position.x,
+        pp.userData.bones.hips.position.y,pp.userData.bones.hips.position.z]);
+      const h=w.handL.pos; if(prev)path+=Math.hypot(h[0]-prev[0],h[1]-prev[1],h[2]-prev[2]);
+      prev=h; ymax=Math.max(ymax,h[1]); if(!first)first=h; last=h; }
+    assert.ok(path>=minPath,`${name} hand path ${path}`);
+    assert.ok(ymax>=minY,`${name} hand ymax ${ymax}`);
+    assert.ok(Math.hypot(last[0]-first[0],last[1]-first[1],last[2]-first[2])<0.02,
+      `${name} hand returns to base`);
+    worst[name+'HandPath']=+path.toFixed(2);
+  }
 }
 console.log('clips PASS', JSON.stringify(worst));
