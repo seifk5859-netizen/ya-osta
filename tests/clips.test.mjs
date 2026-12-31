@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -643,6 +643,13 @@ for (const name of ['sitIdle','driving']){
   assert.ok(jawHi[0]-jawLo[0]<0.42 && jawHi[1]-jawLo[1]<0.15
     && jawHi[2]-jawLo[2]<0.30, 'fixing jaw spans');
   assert.ok(jawSpeedMax<3, `fixing jaw speed ${jawSpeedMax}`);
+  // r270/shahd-2127 (seq1313): تصحيح كتف من جدول عمق الفك
+  // يلغي اختراق وجه الصامولة (0.71م عند وقفة r267) ويضيّق
+  // مدى عمق الشغل من 220 إلى <180مم، بلا ادعاء تعشيق
+  assert.ok(FIXING_JAW_Z.length===CLIPS.fixing.frames.length
+    && FIXING_JAW_TARGET_Z===0.695, 'jaw depth table');
+  assert.ok(jawHi[2]<0.715 && jawHi[2]-jawLo[2]<0.18,
+    `jaw depth corrected ${jawLo[2]}..${jawHi[2]}`);
   worst.fixingJaw = jawLo.map((v,k)=>[+v.toFixed(3),+jawHi[k].toFixed(3)]);
   // هدف أقرب عجلة: أمامي/خلفي وجانب صحيح وبديل منتهٍ
   { const out={};

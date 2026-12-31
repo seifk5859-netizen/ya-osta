@@ -95,6 +95,16 @@ const FINGER_CURL = [0.22, 0.30, 0.20];
    بدل إبهام متروك من وضعية سابقة فوق يد شغالة. */
 const WRENCH_CURL = [[0.72, 1.38, 0.66], [0.78, 1.44, 0.70],
   [0.82, 1.48, 0.70], [0.92, 1.52, 0.64]];
+/* عمق فك مفتاح fixing لكل إطار (r270/shahd-2127، نقد توحة
+   seq1313: طفو 193 واختراق 27مم وبلا تعشيق). الجدول FK مقاس
+   من المقطع نفسه (64 إطارًا، z أمامي من أصل البطل) ويُستعمل
+   في poseClip لتصحيح كتف يمنى صغير upperArmR.z نحو عمق هدف
+   0.695م — 15مم قبل وجه أدنى صامولة عند وقفة r267 (0.71م) —
+   بمكسب 2.2 وقص ±0.12راد (~6.9°) ومغلّف شغل فقط، فلا يخترق
+   الفك وجه الصامولة ولا يطفو بعيدًا وسط الشغل، بلا ادعاء
+   تعشيق أو تلامس. صفر خارج fixing وdelta. */
+export const FIXING_JAW_Z = [0.1,0.108,0.13,0.17,0.273,0.373,0.436,0.475,0.504,0.532,0.565,0.6,0.647,0.675,0.683,0.653,0.629,0.639,0.663,0.689,0.706,0.714,0.718,0.722,0.726,0.73,0.733,0.737,0.735,0.734,0.731,0.72,0.692,0.657,0.628,0.612,0.611,0.619,0.609,0.604,0.634,0.628,0.623,0.618,0.607,0.571,0.517,0.462,0.377,0.298,0.236,0.214,0.238,0.261,0.289,0.289,0.28,0.258,0.229,0.194,0.163,0.131,0.113,0.1];
+export const FIXING_JAW_TARGET_Z = 0.695;
 const WRENCH_THUMB = [[-0.36, 0.804, 0.696], [-0.58, 0.37, 0],
   [-0.40, 0.16, 0]]; // [z,x,y] لكل عقلة إبهام يمنى
 const meanCache = new Map();
@@ -146,6 +156,20 @@ export function poseClip(person, name, t = 0, opts = {}) {
       fixS = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
     }
   }
+  /* r269: تصحيح عمق الفك (أعلاه) من جدول الإطارات بنفس
+     استيفاء المقطع، مغلّفه صفر في النزول/الصعود. */
+  let jawCorr = 0;
+  if (name === 'fixing' && !delta
+      && FIXING_JAW_Z.length === clip.frames.length) {
+    const jx = tt / clip.dur * (clip.frames.length - 1);
+    const ji = Math.min(clip.frames.length - 2, Math.floor(jx));
+    const jz = FIXING_JAW_Z[ji]
+      + (FIXING_JAW_Z[ji + 1] - FIXING_JAW_Z[ji]) * (jx - ji);
+    const ss = v => { const u = clamp01(v); return u * u * (3 - 2 * u); };
+    const env = ss((tt - 1.3) / 0.5) * (1 - ss((tt - 4.4) / 0.5));
+    jawCorr = Math.max(-0.12, Math.min(0.12,
+      (FIXING_JAW_TARGET_Z - jz) * 2.2)) * env;
+  }
   const x = tt / clip.dur * (clip.frames.length - 1);
   const i0 = Math.min(clip.frames.length - 2, Math.floor(x)), f = x - i0;
   const A = clip.frames[i0], B = clip.frames[i0 + 1];
@@ -154,6 +178,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
     const bone = b[CLIP_BONES[i]]; if (!bone) continue;
     for (let k = 0; k < 3; k++) {
       let target = A[i * 3 + k] + (B[i * 3 + k] - A[i * 3 + k]) * f;
+      if (jawCorr && k === 2 && CLIP_BONES[i] === 'upperArmR')
+        target += jawCorr; // r269: عمق فك نحو وجه الصامولة
       if (fixD > 0 && k === 0) { // r259: ساق ترفع الكمّ وقدم تعوّض
         if (CLIP_BONES[i] === 'shinR') target += 0.046 * fixD * fixS;
         else if (CLIP_BONES[i] === 'footR') target -= 0.129 * fixD * fixS;
