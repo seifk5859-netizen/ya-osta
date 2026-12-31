@@ -7,7 +7,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
-  pedEnteringCorridor,
+  pedEnteringCorridor, pedStopTime,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
@@ -609,5 +609,79 @@ test('ped entering corridor: early detection, no emergency freeze (r218)', () =>
     assert.ok(after.entryGap > 2.5, `dt ${dt}: entry gap ${after.entryGap.toFixed(2)} m`);
     assert.ok(after.minGap >= PED_STOP_MARGIN, `dt ${dt}: min gap ${after.minGap.toFixed(2)} m`);
     assert.ok(after.endGap > 1.1 && after.endGap < 1.25, `dt ${dt}: end gap ${after.endGap.toFixed(2)} m`);
+  }
+});
+
+test('ped entering corridor: along-axis walker velocity (r224)', () => {
+  const v0 = 30 / 3.6;
+  // Stop time of the profile: ~1.30 s from 30 km/h, monotone, 0 at rest.
+  assert.equal(pedStopTime(0), 0);
+  assert.ok(Math.abs(pedStopTime(v0) - 1.296) < 0.01, `stop time ${pedStopTime(v0)}`);
+  assert.ok(pedStopTime(20) > pedStopTime(10) && pedStopTime(10) > pedStopTime(v0));
+  // Default alongVel reproduces r218 exactly.
+  assert.equal(pedEnteringCorridor(9, -2.6, 1.4, 1, v0, { alongVel: 0 }),
+    pedEnteringCorridor(9, -2.6, 1.4, 1, v0), 'alongVel 0 = r218');
+  // Ghost: walker walking away along the axis faster than the car
+  // (3 vs 2 m/s) entering the corridor — old fixed-plane math braked,
+  // closing <= 0 means no arrival ever.
+  assert.equal(pedEnteringCorridor(3.5, 2.0, -1, 1, 2), true, 'old ghost brake');
+  assert.equal(pedEnteringCorridor(3.5, 2.0, -1, 1, 2, { alongVel: 3 }), false, 'away faster: no arrival');
+  assert.equal(pedEnteringCorridor(4, 2.0, -1, 1, 2, { alongVel: 2 }), false, 'closing exactly 0');
+  // Toward the car: detection reach grows by approach x stop time
+  // (9.58 + 1.4*1.30 = 11.40 m), so a walker at 11 m is seen; mirror
+  // in reverse with the sign flipped.
+  assert.equal(pedEnteringCorridor(11, 2.6, -1.4, 1, v0), false, 'outside r218 reach');
+  assert.equal(pedEnteringCorridor(11, 2.6, -1.4, 1, v0, { alongVel: -1.4 }), true, 'expanded reach');
+  assert.equal(pedEnteringCorridor(-11, 2.6, -1.4, -1, -v0, { alongVel: 1.4 }), true, 'reverse mirror');
+  assert.equal(pedEnteringCorridor(9, 2.6, -1.4, 1, v0, { alongVel: NaN }), false, 'junk alongVel');
+  // Host-order sim, gas held: diagonal walker 1.4 m/s (0.99 lateral +
+  // 0.99 toward the car) crossing 12.5 m ahead from side 2.7 m.
+  // Ignoring alongVel, detection waited for the unexpanded reach and
+  // entry happened inside the 1 m margin (gap ~0.85/0.79 m), firing
+  // the emergency freeze 8/6 frames. With it, detection is ~0.1 s
+  // earlier, entry gap ~1.30/1.27 m, no freeze, min gap above margin.
+  const comp = 1.4 / Math.SQRT2;
+  for (const dt of [1 / 30, 0.05]) {
+    const run = (withAlong) => {
+      const v = freshCar(20); v.speed = v0; v.gear = 2;
+      let ahead = 12.5, travel = 0, t = 0, scale = 1, held = false;
+      let detectT = null, entryGap = null, freeze = 0, flat = 0, minGap = Infinity;
+      for (let i = 0; i < 900; i++) {
+        const prevTravel = travel;
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+          handbrake: false, steer: 0, grade: 0 }, dt);
+        travel += v.speed * dt; ahead -= v.speed * dt; t += dt;
+        ahead -= comp * dt; // walker closes along the axis too
+        const side = 2.7 - comp * t;
+        if (entryGap === null && Math.abs(side) < 1.3) entryGap = ahead - 2.35;
+        const hit = pedBlocksDrive(ahead, side, 1, v.speed)
+          || pedEnteringCorridor(ahead, side, -comp, 1, v.speed,
+            withAlong ? { alongVel: -comp } : undefined);
+        if (hit && detectT === null) detectT = t;
+        if (hit && Math.abs(v.speed) > 0.02) {
+          const before = v.speed;
+          v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+          if (pedBrakeHoldPosition(before, ahead)) {
+            ahead += before * dt; travel -= before * dt;
+            if (before > 0.35) freeze++;
+          }
+        }
+        held = pedThrottleHeld(hit, Math.abs(side) < 1.3 ? ahead : Infinity, held);
+        scale = nextPedThrottleScale(scale, held, dt);
+        if (travel === prevTravel && Math.abs(v.speed) > 0.35) flat++;
+        minGap = Math.min(minGap, ahead - 2.35);
+        if (v.speed === 0 && t > 0.5) break;
+      }
+      return { detectT, entryGap, freeze, flat, minGap, endGap: ahead - 2.35 };
+    };
+    const before = run(false), after = run(true);
+    assert.ok(before.freeze >= 5, `dt ${dt}: before froze ${before.freeze} frames`);
+    assert.ok(before.entryGap < PED_STOP_MARGIN, `dt ${dt}: before entry inside margin`);
+    assert.ok(before.minGap < PED_STOP_MARGIN, `dt ${dt}: before min gap ${before.minGap.toFixed(2)} m`);
+    assert.equal(after.freeze, 0, `dt ${dt}: no emergency freeze`);
+    assert.equal(after.flat, 0, `dt ${dt}: travel never flat while rolling`);
+    assert.ok(after.detectT < before.detectT, `dt ${dt}: detected earlier`);
+    assert.ok(after.entryGap > 1.2, `dt ${dt}: entry gap ${after.entryGap.toFixed(2)} m`);
+    assert.ok(after.minGap >= PED_STOP_MARGIN, `dt ${dt}: min gap ${after.minGap.toFixed(2)} m`);
   }
 });
