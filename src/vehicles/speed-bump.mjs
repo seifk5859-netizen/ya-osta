@@ -42,6 +42,16 @@
 // combined surface, max not sum. No clunk sound yet: the sfx slice
 // is Touha's, declared open in the group.
 //
+// r252: Touha seq1215 asked for the crossing event contract (name,
+// speed, wheel side, cover/grate kind) plus a lane-change test
+// showing front-then-rear timing. bumpPoseAt now also returns
+// drainContacts/drainKinds per wheel, and stepDrainageCrossing is
+// the pure edge detector the host feeds for the PLAYER only; it
+// emits enter/exit events and touches no penalty/traffic/speed
+// state, so the iron stays sound-only. The host dispatches them as
+// window CustomEvent 'yaosta:drainage-crossing' for Touha's sfx /
+// Mokhtar's wiring; audibility vs speed is the sfx slice's call.
+//
 // Placement contract (must mirror the visual boxes in index.html):
 // for road index i (vertical road x = roadCenters[i]) and block j
 // (between roadCenters[j] and roadCenters[j+1]) a bump exists only
@@ -127,13 +137,13 @@ export function drainageRects() {
         const off = (i % 2 === 0 ? -1.75 : 1.75) * (v ? 1 : -1);
         const size = i % 2 === 0 ? 1.0 : 0.95, half = size / 2;
         const cx = v ? av.road + off : along, cz = v ? along : av.road + off;
-        rects.push([cx - half, cx + half, cz - half, cz + half, 0.02, v ? 'x' : 'z']);
+        rects.push([cx - half, cx + half, cz - half, cz + half, 0.02, v ? 'x' : 'z', 'cover']); // r252 kind
       });
     for (const along of [-138.75, -78.75, -18.75, 41.25, 101.25, 161.25])
       for (const side of [-1, 1]) {
         const off = side * 6.35;
-        if (v) rects.push([off - 0.35, off + 0.35, along - 0.8, along + 0.8, 0.02, 'x']);
-        else rects.push([along - 0.8, along + 0.8, av.road + off - 0.35, av.road + off + 0.35, 0.02, 'z']);
+        if (v) rects.push([off - 0.35, off + 0.35, along - 0.8, along + 0.8, 0.02, 'x', 'grate']); // r252 kind
+        else rects.push([along - 0.8, along + 0.8, av.road + off - 0.35, av.road + off + 0.35, 0.02, 'z', 'grate']); // r252 kind
       }
   }
   drainageCache = rects;
@@ -194,13 +204,16 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
   const bumpOnly = bumpRects(roadCenters, avenueX).filter(near);
   // r250 pose rides bumps + drainage iron; bumpOnly stays separate
   // so onBump/bumpMax (penalty + traffic semantics) never see a cover.
-  const rects = bumpOnly.concat(drainageRects().filter(near));
+  const drainOnly = drainageRects().filter(near);
+  const rects = bumpOnly.concat(drainOnly);
+  let hKind = null; // r252: kind of the rect that produced h()'s best
   const h = (along, side, list = rects) => {
+    hKind = null;
     if (!list.length) return 0;
     const cx = x + fx * along + rx * side;
     const cz = z + fz * along + rz * side;
     let best = 0;
-    for (const [x0, x1, z0, z1, rectH, axis] of list) {
+    for (const [x0, x1, z0, z1, rectH, axis, kind] of list) {
       let d0 = -R, d1 = R;
       // Slab intersection of p(d) = (cx+fx*d, cz+fz*d) with the rect.
       if (Math.abs(fx) < 1e-9) { if (cx <= x0 || cx >= x1) continue; }
@@ -234,13 +247,14 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
         if (ta > tb) [ta, tb] = [tb, ta];
         c0 = Math.max(c0, ta); c1 = Math.min(c1, tb);
       } else if (pc <= core0 || pc >= core1) { c0 = 1; c1 = -1; }
-      if (c0 <= c1) best = Math.max(best, liftAt(clamp(0, c0, c1)));
-      best = Math.max(best, liftAt(d0), liftAt(d1));
+      let rectBest = Math.max(liftAt(d0), liftAt(d1));
+      if (c0 <= c1) rectBest = Math.max(rectBest, liftAt(clamp(0, c0, c1)));
       // Feathered ends: dense samples only when the path crosses one.
       const p0 = pc + pf * d0, p1 = pc + pf * d1;
       if (Math.min(p0, p1) < core0 || Math.max(p0, p1) > core1)
         for (let k = 1; k < 32; k++)
-          best = Math.max(best, liftAt(d0 + (d1 - d0) * k / 32));
+          rectBest = Math.max(rectBest, liftAt(d0 + (d1 - d0) * k / 32));
+      if (rectBest > best) { best = rectBest; hKind = kind ?? null; } // r252
       if (best >= 0.14) break; // r240: city top is the highest surface
     }
     return best;
@@ -264,6 +278,16 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
   const brl = h(-halfBase, -halfTrack, bumpOnly), brr = h(-halfBase, halfTrack, bumpOnly);
   const bumpMean = (bfl + bfr + brl + brr) / 4;
   const drainMax = Math.max(fl - bfl, fr - bfr, rl - brl, rr - brr, 0);
+  // r252 per-wheel drainage contact + kind for the crossing event:
+  // same envelope over the drainage list alone, so a cover under a
+  // bump still reports its kind, and kind is null off the iron.
+  const drainContacts = [], drainKinds = [];
+  for (const [along, side] of [[halfBase, -halfTrack], [halfBase, halfTrack],
+      [-halfBase, -halfTrack], [-halfBase, halfTrack]]) {
+    const c = h(along, side, drainOnly);
+    drainContacts.push(c);
+    drainKinds.push(c > 0.002 ? hKind : null);
+  }
   return {
     grade,
     heave: mean * 0.9,
@@ -276,7 +300,64 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
     bumpFront: (bfl + bfr) / 2, bumpRear: (brl + brr) / 2,
     bumpMax: Math.max(bfl, bfr, brl, brr),
     onDrainage: drainMax > 0.002, drainMax,
+    drainContacts, drainKinds, // r252 FL,FR,RL,RR; kind 'cover'|'grate'|null
   };
+}
+
+// r252 drainage crossing detector (Touha seq1215 contract). Pure
+// edge detector over bumpPoseAt's drainContacts/drainKinds: enter
+// at >= 8 mm contact (a real clip, not a feather graze; ~3 ms after
+// first tyre touch at 30 km/h), exit/re-arm at <= 3 mm, so standing
+// or steering on the edge cannot machine-gun events. One latch per
+// wheel: front then rear are two events 2.70 m apart in travel
+// (324 ms at 30 km/h), left/right stay separate for stereo pan, and
+// reverse crossing fires too (rear leads, speedMps signed). The
+// first step only primes the latches, so spawning on a cover is
+// silent. Events are written into a reused array on the state —
+// consume them before the next step. Sound only: nothing here
+// reads or writes comfort/damage/speed/traffic state.
+export const DRAINAGE_CROSSING = Object.freeze({
+  eventName: 'yaosta:drainage-crossing',
+  enterM: 0.008, exitM: 0.003,
+});
+const DRAIN_WHEELS = [
+  { wheel: 'FL', axle: 'front', side: 'left' },
+  { wheel: 'FR', axle: 'front', side: 'right' },
+  { wheel: 'RL', axle: 'rear', side: 'left' },
+  { wheel: 'RR', axle: 'rear', side: 'right' },
+];
+export function createDrainageCrossingState() {
+  return { primed: false, inside: [false, false, false, false],
+    kinds: [null, null, null, null], events: [] };
+}
+export function stepDrainageCrossing(state, target, speedMps) {
+  const events = state.events;
+  events.length = 0;
+  const contacts = target?.drainContacts ?? [];
+  const kinds = target?.drainKinds ?? [];
+  for (let i = 0; i < 4; i++) {
+    const c = Number.isFinite(contacts[i]) ? contacts[i] : 0;
+    if (!state.primed) {
+      state.inside[i] = c >= DRAINAGE_CROSSING.enterM;
+      state.kinds[i] = state.inside[i] ? (kinds[i] ?? null) : null;
+      continue;
+    }
+    if (!state.inside[i] && c >= DRAINAGE_CROSSING.enterM) {
+      state.inside[i] = true;
+      state.kinds[i] = kinds[i] ?? null;
+      events.push({ type: DRAINAGE_CROSSING.eventName, phase: 'enter',
+        ...DRAIN_WHEELS[i], kind: state.kinds[i],
+        speedMps: Number.isFinite(speedMps) ? speedMps : 0, contactM: c });
+    } else if (state.inside[i] && c <= DRAINAGE_CROSSING.exitM) {
+      state.inside[i] = false;
+      events.push({ type: DRAINAGE_CROSSING.eventName, phase: 'exit',
+        ...DRAIN_WHEELS[i], kind: state.kinds[i],
+        speedMps: Number.isFinite(speedMps) ? speedMps : 0, contactM: c });
+      state.kinds[i] = null;
+    }
+  }
+  state.primed = true;
+  return events;
 }
 
 // Per-wheel suspension travel relative to the (sprung) body pose:
