@@ -155,7 +155,7 @@ export function planCity(seed = 20261230) {
           // فوق المظلة/البلكونة، سمك 0.26م، هوية سماح كما هي في أطلس يفط.
           const shopW = spanE - 3.4, shopOff = -1.2;
           signs.push({ building: buildings.length - 1, face, kind: shop.kind, name: shop.name,
-            offset: shopOff, shopW, w: Math.min(shop.signH * 9, shopW * 0.85), h: shop.signH, // نسبة 9:1 حتى لا تتمدد الحروف
+            offset: shopOff, shopW, w: Math.min(shop.signH * 8, shopW * 0.85), h: shop.signH, // نسبة 8:1 = خلية الأطلس 1024x128 فلا تتمدد الحروف (سماح seq893، فحص 12 وكيل)
             y: 3.58 + shop.signH / 2, bottom: 3.58, thickness: 0.26,
             x: x + dirE[0] * (frontE + 0.11) + tanE[0] * shopOff,
             z: z + dirE[1] * (frontE + 0.11) + tanE[1] * shopOff });
@@ -1767,7 +1767,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       put(b, u - 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم إطار أيسر بارز
       put(b, u + 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم أيمن
       put(b, u, 2.8, .15, 2.3, .3, .34, frameC);           // عتب علوي
-      put(b, u, 1.4, .03, 1.5, 2.45, .08, doorC);          // ضلفة حديد غائرة خلف وجه الإطار بـ0.25م
+      put(b, u, 1.4, .03, 1.68, 2.45, .08, doorC);         // ضلفة حديد 1.68م في فتحة صافية 1.70م: خلوص .01م/جانب لا شق .10م (سماح seq893)
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
       if (due()) yield prog;
@@ -2016,7 +2016,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const base = grade * (csS === 1 ? .3 : 1);
         // ×2 تعويض تدرج القرص تحت (متوسطه ثلث المركز) فلا يخفت
         // انسكاب المحل عن مستواه القديم رغم نعومة حوافه الجديدة.
-        put(b, u, .19, .45, sw - 1.6, .02, .18, spillC(.76 * base), spillMats, spillColors);
+        put(b, u, .19, .36, sw - 1.6, .02, .36, spillC(.76 * base), spillMats, spillColors); // يبدأ من وجه العتبة .18م لا .36م فلا شريط مظلم (سماح seq893)
         if (csS === 0)
           put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.4 * base), spillMats, spillColors);
       }
