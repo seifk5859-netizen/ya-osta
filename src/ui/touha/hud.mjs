@@ -287,7 +287,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.setAttribute?.('aria-label', aria);
     const hornPointers = new Set(); let suppressClickUntil = 0; // صباعين: رفع واحد لا يسكّت التاني
     if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
-      b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0); if (hudPaused) return; // مضغوط أثناء البوز وممسوك: يُسجل بلا صوت ويرن عند الفك
+      b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; if (hudStale) { refuseStale129('horn', 'تبويب قديم — حدّث الصفحة عشان تكلّكس'); return; } const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0); if (hudPaused) { refusePaused131('horn', 'اللعبة واقفة مؤقتًا — الكلاكس هيرن لما تكمّل الوردية لو فضلت دايس'); return; } // touchBtns132 كلاكس/تفاعل بره اللوحة كانا آخر ثغرة: في تبويب قديم بيشتغلوا فعلًا (تفاعل يشتري/يفوّل/يصلّح ويقول نجاح والحفظ مرفوض فوق الحي) وفي البوز صامتين؛ stale لا يسجل صباعًا فلا يرن عند فك البوز، وبوز يفسّر ويفضل ممسوكًا يرن عند الفك زي ما كان
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         let hornOk = false; try { audio?.unlock?.(); hornOk = !!audio?.setHorn?.(true); } catch {}
         if (!hornOk) { let tries = 0;
@@ -304,7 +304,9 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       hornRelease = releaseAll; hornHeldCount = () => hornPointers.size;
     }
     b.addEventListener('click', () => {
-      if (destroyed || hudPaused || hornPointers.size || Date.now() < suppressClickUntil) return; // نقر كيبورد بلا pointer يفضل شغال
+      if (destroyed || hornPointers.size || Date.now() < suppressClickUntil) return; // touchBtns132 مسار pointer اتعالج في pointerdown فلا توست مزدوج
+      if (hudStale) { refuseStale129(kind, kind === 'horn' ? 'تبويب قديم — حدّث الصفحة عشان تكلّكس' : 'تبويب قديم — حدّث الصفحة عشان تتفاعل'); return; } // touchBtns132 تفاعل تبويب قديم كان يوصل interact() في المضيف ويصرف فلوس بنجاح كاذب
+      if (hudPaused) { refusePaused131(kind, kind === 'horn' ? 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تكلّكس' : 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تتفاعل'); return; } // touchBtns132 نقر كيبورد/لمس في البوز كان صامتًا فيُحسب الزر بايظًا
       try { audio?.unlock?.(); if (kind === 'horn') audio?.horn?.(); } catch {}
       try { onAction?.(kind); } catch {}
     });
