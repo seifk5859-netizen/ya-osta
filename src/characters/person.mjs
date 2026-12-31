@@ -577,7 +577,7 @@ export function buildPersonGeometry(opts = {}) {
           ring(s * 0.0315, 1.604, 0.0770, 0.0118, 0.0040, eye)], // عين لوزية يقصها الجفن (07:42)
       lowDetail ? 8 : 12, (r, a) => mix(
         shade(hex(0xd2c8b4), 0.90 + 0.08 * Math.sin(a) - 0.10 * Math.abs(Math.cos(a)) ** 3),
-        shade(skin, 0.55), smooth(Math.sin(a), 0.45, 0.90)) // خط رمش علوي أغمق (دمج رأس جديد), // بياض متدرج وجفن علوي بلا خطوة (07:42)
+        shade(skin, 0.55), smooth(Math.sin(a), 0.45, 0.90)), // خط رمش علوي أغمق وبياض متدرج (07:42)
       faceWeight, false, true, true);
     tube([ring(s * 0.0315, 1.604, 0.0773, lowDetail ? 0.0072 : 0.0067, lowDetail ? 0.0054 : 0.0050, eye),
           ring(s * 0.0315, 1.604, 0.0785, lowDetail ? 0.0070 : 0.0065, lowDetail ? 0.0052 : 0.0048, eye)],
@@ -782,7 +782,7 @@ export function buildPersonGeometry(opts = {}) {
           fingerPrism.z = z;
           fingerPrism(sx * (0.232 - 0.002 * i), top, bot,
             0.0073 - 0.0006 * i, fw - 0.0006 * i,
-            shade(skin, [0.95, 0.99, 1.03][i]), // تدرج مفصل→طرف (دمج رأس جديد) [[`${fname}${i + 1}${side}`, 1]], i === 2, sx, i); // بلا خطوة لونية عند كل مفصل (07:27)
+            shade(skin, [0.95, 0.99, 1.03][i]), [[`${fname}${i + 1}${side}`, 1]], i === 2, sx, i); // تدرج مفصل→طرف (دمج رأس جديد)
           y -= len;
         });
       }
