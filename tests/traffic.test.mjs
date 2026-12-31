@@ -5,7 +5,7 @@ import {
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
-  pairLength, vehicleLength, turningZebraYieldGap, turnInfo,
+  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap,
 } from '../src/roads/traffic.mjs';
 import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE, pedestrianState } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
@@ -126,7 +126,9 @@ check('لا فرملة وهمية: عربية في الحارة المعاكسة
     v.nextEdge = straight0;
     const other = makeVehicle(otherEdge, { s: 2, speed: 9, cruise: 9 });
     for (let t = 0; t < 1; t += 1 / 30) stepTraffic(graph, [v, other], 1 / 30, () => 0);
-    assert.ok(v.speed > 8.5, 'سرعة بعد ثانية: ' + v.speed.toFixed(2));
+    // r246: مطب الرئيسي z=30 على بعد ~33م يهدئها شرعيًا ل~8.5،
+    // فالعتبة 8.2 تفرّق فرملة المطب عن فرملة وهمية للعربية التانية.
+    assert.ok(v.speed > 8.2, 'سرعة بعد ثانية: ' + v.speed.toFixed(2));
   }
   // والقائد على الخروج المختار نفسه لسه بيفرملك قبل اللفة
   const v = makeVehicle(edge, { s: 55, speed: 9, cruise: 9 });
@@ -294,7 +296,9 @@ check('أولوية تقاطع: المتقاطعان لا يخترقان، وا�
     stepTraffic(graph, [oppA, oppB], 1 / 60, () => 0);
     const pa = vehiclePosition(graph, oppA), pb = vehiclePosition(graph, oppB);
     minOpp = Math.min(minOpp, Math.hypot(pa.x - pb.x, pa.z - pb.z));
-    assert.ok(oppA.speed > 8.5 && oppB.speed > 8.5, 'فرملة وهمية للمعاكس');
+    // r246: بعد ~2.4ث oppA تهدئ لمطب الرئيسي z=30 شرعيًا،
+    // ففحص الفرملة الوهمية على نافذة التجاوز نفسها بس.
+    if (t < 2) assert.ok(oppA.speed > 8.5 && oppB.speed > 8.5, 'فرملة وهمية للمعاكس');
   }
   assert.ok(Math.abs(minOpp - 6.8) < 0.05, 'المعاكسان يمران على 6.8م: ' + minOpp.toFixed(2));
 });
@@ -1118,6 +1122,63 @@ check('az: فجوة الزبرا Infinity لمستقيم/بلا إشارة/أح�
   v.nextEdge = straight;
   assert.equal(turningZebraYieldGap(graph, v, turnInfo(graph, edge, straight),
     { t: 2, byKey: interiorPlan.byKey }), Infinity, 'مستقيم اتفرمل للزبرا');
+});
+
+// r246 تهدئة المطبات: اقتراب مستقيم على الرئيسي x=0 (مطب مدينة
+// z=30 ارتفاع .14 ومطب قديم منتصف بلوك) من بلوكين قبلها.
+const bumpApproach = (type, cruise) => {
+  const edge = graph.edges.find(e => e.vertical && e.lane === 0 && e.dir === 1
+    && graph.nodes[e.from].z === -60);
+  const v = makeVehicle(edge, { s: 0, speed: cruise, cruise, type });
+  v.nextEdge = graph.outgoing.get(edge.to)
+    .find(e => e.vertical && e.dir === 1 && e.lane === 0);
+  let atBump = null, minAccel = 0, stopped = false;
+  for (let i = 0; i < 60 * 40 && atBump === null; i++) {
+    stepTraffic(graph, [v], 1 / 60, () => 0);
+    minAccel = Math.min(minAccel, v.accel);
+    if (v.speed < 0.3) stopped = true;
+    const pos = positionOnEdge(graph, v.edge, v.s);
+    if (v.edge.lane === 0 && pos.z >= 30 - 0.35 * v.length) atBump = v.speed;
+  }
+  return { atBump, minAccel, stopped, v };
+};
+check('r246 مرور يهدئ قبل مطب الرئيسي بلا وقوف ولا فرملة ذعر', () => {
+  for (const [type, cruise, hi] of [['car', 11.5, 3.4], ['taxi', 12.5, 3.6],
+      ['microbus', 10.5, 2.9], ['truck', 9, 2.6], ['motorcycle', 12.5, 3.7]]) {
+    const r = bumpApproach(type, cruise);
+    assert.ok(r.atBump !== null && r.atBump <= hi,
+      `${type} عبر المطب بـ${r.atBump}م/ث`);
+    assert.ok(r.minAccel >= -2.7, `${type} فرملة ${r.minAccel}`);
+    assert.ok(!r.stopped, `${type} وقف قبل المطب`);
+    console.log(`   ${type} عند المطب ${r.atBump.toFixed(2)}م/ث أقصى فرملة ${r.minAccel.toFixed(2)}`);
+  }
+});
+check('r246 لا سقف مطب على حافة أفقية ولا أثناء لفة ولا بعد التحرير', () => {
+  const hEdge = graph.edges.find(e => !e.vertical && e.lane === 0 && e.dir === 1
+    && graph.nodes[e.from].x === -60);
+  const hv = makeVehicle(hEdge, { s: 30, speed: 9, cruise: 9, type: 'car' });
+  assert.equal(bumpCruiseCap(graph, hv), Infinity);
+  const edge = graph.edges.find(e => e.vertical && e.lane === 0 && e.dir === 1
+    && graph.nodes[e.from].z === 0);
+  const v = makeVehicle(edge, { s: 20, speed: 9, cruise: 9, type: 'car' });
+  assert.ok(bumpCruiseCap(graph, v) < 9, 'مفيش سقف قبل مطب z=30');
+  v.turn = { fromEdge: edge, toEdge: null };
+  assert.equal(bumpCruiseCap(graph, v), Infinity);
+  v.turn = null; v.s = 45; // مركز z=45: خلفي خرج من مطب 30 من زمان
+  assert.ok(bumpCruiseCap(graph, v) > 9, 'السقف ما اتحررش بعد المطب');
+});
+check('r246 تابع خلف قائد مهدئ لا يصدمه عند المطب', () => {
+  const edge = graph.edges.find(e => e.vertical && e.lane === 0 && e.dir === 1
+    && graph.nodes[e.from].z === -60);
+  const lead = makeVehicle(edge, { s: 20, speed: 10, cruise: 10.5, type: 'microbus' });
+  const fol = makeVehicle(edge, { s: 8, speed: 11.5, cruise: 11.5, type: 'car' });
+  let minGap = Infinity;
+  for (let i = 0; i < 60 * 30; i++) {
+    stepTraffic(graph, [lead, fol], 1 / 60, () => 0);
+    if (lead.edge === fol.edge) minGap = Math.min(minGap, lead.s - fol.s);
+  }
+  assert.ok(minGap > 3, `فجوة مركز لمركز ${minGap}`);
+  console.log(`   أصغر فجوة متابعة ${minGap.toFixed(2)}م`);
 });
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
