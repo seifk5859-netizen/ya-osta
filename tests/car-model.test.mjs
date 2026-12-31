@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
+import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows, STEERING_WHEEL_SIGN, GEAR_KNOB, GEAR_GATE, gearKnobPos } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, STEERING_MOUNT, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -65,8 +65,8 @@ check("low cylinders capped by radius",
 { const tris = rows => rows.reduce((n, r) => n + (r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4), 0);
   console.log("low sedan body tris", tris(partsForDetail("low", false)),
     "low taxi body tris", tris(lowTaxi));
-  check("low sedan body <= 7200 tris (was 8400)", tris(partsForDetail("low", false)) <= 7200);
-  check("low taxi body <= 7650 tris (was 8828)", tris(lowTaxi) <= 7650); }
+  check("low sedan body <= 7500 tris (r181 sculpt +296)", tris(partsForDetail("low", false)) <= 7500);
+  check("low taxi body <= 8150 tris (r181 sculpt +472)", tris(lowTaxi) <= 8150); }
 check("high taxi includes kit, non-taxi excludes it",
   partsForDetail("high", true).length > partsForDetail("high", false).length);
 
@@ -272,6 +272,20 @@ check("all 4 wheel pivots at ±trackHalfM",
     || PARTS.filter(r => mat(r) === "amberLens" && r[2] === 2 && r[4] > 1.5)
       .every(r => Math.abs(r[3]) <= 0.30));
 }
+// r181: steering sign contract + gear gate + sculpt presence.
+check("steering sign: left turn = +rotation.z", STEERING_WHEEL_SIGN === 1);
+check("gear knob on console centre", GEAR_KNOB.x === 0 && GEAR_KNOB.y > 0.75);
+check("gear gate slots distinct", new Set(Object.values(GEAR_GATE)
+  .map(v => v.join(","))).size === 7);
+check("gear knob pos follows gate",
+  gearKnobPos(1).z < gearKnobPos(2).z && gearKnobPos(5).x > gearKnobPos(1).x
+  && gearKnobPos(99).x === GEAR_KNOB.x);
+check("sculpt rows present, door split untouched",
+  PARTS.filter(r => r.sculpt).length > 100
+  && rearDoorRows(PARTS, -1).every(r => !r.sculpt)
+  && rearDoorRows(PARTS, 1).every(r => !r.sculpt));
+check("no baked gear cone at old spot",
+  !PARTS.some(r => r[1] === 1 && r[3] === 0 && Math.abs(r[4] - 0.735) < 0.01 && Math.abs(r[5] + 0.2) < 0.01));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

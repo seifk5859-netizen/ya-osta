@@ -145,6 +145,44 @@ export const TOUCH_CONTROLS_CSS = `
  #touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
 }
 
+/* r181: أزرار إبهام مصمتة تُقرأ في الشمس — لا زجاج شفاف باهت (حكم سيف: الحجم/الشكل
+   غلط). نفس الهندسة والسقوف القديمة حرفيًا (لا تداخل جديد بورتريه/لاندسكيب)،
+   لكن جسم مصمت بحد 3px وشفّة سفلية 6px تنضغط عند الدوس، وشكل بالوظيفة:
+   دواسات مضلّعة، مجاديف توجيه عريضة، وكلاكس/غماز كهرماني مصمت. الكابشن شريط
+   أسود بعرض الزر بخط أكبر بدل كبسولة صغيرة عائمة. */
+#touha-drive button{border:3px solid rgba(255,255,255,.85);border-radius:18px;opacity:1;
+ background:linear-gradient(180deg,#37474f,#10151a);color:#fff;font-size:27px;
+ box-shadow:0 6px 0 rgba(0,0,0,.8),0 12px 22px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.45)}
+#touha-drive button.td-small{font-size:23px;border-radius:16px}
+#touha-drive button small{width:calc(100% - 4px);max-width:calc(100% - 4px);margin-top:3px;padding:2px 1px;
+ background:rgba(0,0,0,.85);color:#fff;border-radius:8px;font-size:calc(12.5px*var(--tp-text,1));
+ font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#touha-drive button.td-small small{font-size:calc(11px*var(--tp-text,1))}
+#touha-drive button[data-action=interact] small,#touha-drive button[data-action=brake] small{white-space:normal} /* فرامل/رجوع سطرين كاملين على الدواسة الطويلة لا ellipsis */
+#touha-drive button[data-action=gas]{border-color:#a5d6a7;border-radius:16px 16px 24px 24px;
+ background:repeating-linear-gradient(0deg,transparent 0 10px,rgba(0,0,0,.28) 10px 13px),linear-gradient(180deg,#43a047,#1b5e20)}
+#touha-drive button[data-action=brake]{border-color:#ffcdd2;border-radius:16px 16px 24px 24px;
+ background:repeating-linear-gradient(0deg,transparent 0 10px,rgba(0,0,0,.28) 10px 13px),linear-gradient(180deg,#e53935,#7f1d1d)}
+#touha-drive button[data-action=left],#touha-drive button[data-action=right]{border-color:#bbdefb;border-radius:24px;
+ background:linear-gradient(180deg,#1e88e5,#0d47a1);font-size:30px}
+#touha-drive button[data-action=horn]{border-color:#fff8e1;background:linear-gradient(180deg,#ffd54f,#ff8f00);color:#26160a}
+#touha-drive button[data-action=signalLeft],#touha-drive button[data-action=signalRight]{border-color:#ffd54f;
+ background:linear-gradient(180deg,#8d6e00,#4e3800);color:#ffe082;font-size:26px}
+#touha-drive button[data-action=handbrake]{border-color:#e1bee7;background:linear-gradient(180deg,#8e24aa,#4a148c)}
+#touha-drive button[data-action=interact]{border-color:#b2ebf2;border-radius:28px;background:linear-gradient(180deg,#00acc1,#006064)}
+#touha-drive button[data-action=run]{border-color:#b2dfdb;background:linear-gradient(180deg,#00897b,#004d40)}
+#touha-drive button[data-action=camera],#touha-drive button[data-action=gearUp],
+#touha-drive button[data-action=gearDown],#touha-drive button[data-action=clutch]{border-color:#cfd8dc}
+#touha-drive button.td-idle{opacity:.92;border-style:solid;filter:saturate(.5)}
+#touha-drive button.td-on{transform:translateY(4px) scale(.96);
+ box-shadow:0 2px 0 rgba(0,0,0,.8),0 0 0 3px #ffd54f,0 0 20px rgba(255,179,0,.85)}
+#touha-drive button[data-action=gas].td-on{background:linear-gradient(180deg,#66bb6a,#2e7d32);color:#fff}
+#touha-drive button[data-action=brake].td-on{background:linear-gradient(180deg,#ef5350,#c62828);color:#fff}
+#touha-drive button[data-action=left].td-on,#touha-drive button[data-action=right].td-on{background:linear-gradient(180deg,#42a5f5,#1565c0);color:#fff}
+@keyframes td-signal-blink{50%{background:linear-gradient(180deg,#ffd54f,#ff8f00);color:#26160a;box-shadow:0 2px 0 rgba(0,0,0,.8),0 0 0 4px rgba(255,213,79,.7)}}
+#touha-steerbar{height:12px;border:2px solid rgba(255,255,255,.55)}
+#touha-steerbar i{width:22px;height:22px;border:3px solid #10151a}
+
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).

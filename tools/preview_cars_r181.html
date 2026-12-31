@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>preview cars r181</title>
+<!-- قبل/بعد بنفس الكاميرا: ?mode=before|after — يحتاج three.module.js
+     جنبه (curl -o tools/three.module.js
+     https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js)
+     ويتخدم من جذر الريبو. قبل = كود الأساس وعقد المضيف القديم
+     (-steer)، بعد = poseDriver + بوابة الفتيس + STEERING_WHEEL_SIGN. -->
+<style>
+  html,body{margin:0;background:#87a8c8;font-family:sans-serif}
+  #c{display:block}
+  .lab{position:absolute;top:8px;color:#fff;font-weight:700;font-size:22px;
+       text-shadow:0 1px 3px #000;direction:rtl}
+</style>
+<canvas id="c" width="1600" height="700"></canvas>
+<div class="lab" id="lab" style="right:16px"></div>
+<script type="importmap">
+{"imports":{"three":"./three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_WHEEL_SIGN } from '../src/vehicles/car_model.mjs';
+import { makeHero, poseHeroDrive, makeGearLever, updateGearLever, HERO }
+  from '../src/ui/touha/hero.mjs';
+
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || 'before';
+const STEER = 0.55; // + = لف شمال (ArrowLeft في المضيف)
+let poseDriver = null;
+if (mode === 'after') {
+  try { ({ poseDriver } = await import('../src/characters/drive-pose.mjs')); }
+  catch (e) { console.error(e); }
+}
+document.getElementById('lab').textContent =
+  (mode === 'after' ? 'بعد' : 'قبل') + ' — لف شمال steer=+' + STEER +
+  ' — النقطة الحمرا أعلى الطارة';
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'),
+  antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1600, 700, false);
+renderer.shadowMap.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87a8c8);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x555044, 1.15));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
+sun.position.set(-6, 9, -4); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -9; sun.shadow.camera.right = 26;
+sun.shadow.camera.top = 9; sun.shadow.camera.bottom = -9;
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 30),
+  new THREE.MeshStandardMaterial({ color: 0x4a4d52, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.x = 10;
+ground.receiveShadow = true; scene.add(ground);
+
+function makeRig(x, gearT, cutaway=false) {
+  const car = buildCar(THREE, { color: 0xf9a825, taxi: true, detail: 'high', cabinCutaway: cutaway });
+  if (cutaway) car.userData.setCabinView?.(true);
+  car.position.x = x; scene.add(car);
+  const hero = makeHero(THREE, { seatbelt: 1 });
+  hero.position.set(HERO.seat.x, HERO.seat.y, HERO.seat.z);
+  hero.rotation.set(0, Math.PI, 0);
+  car.add(hero);
+  const lever = (mode === 'after') ? buildGearLever(THREE) : makeGearLever(THREE);
+  car.add(lever);
+  (mode === 'after' ? updateGateLever : updateGearLever)(lever, 2);
+  // قبل: عقد المضيف الحالي rotation.z=-steer*2.4 (عكس اللفة)
+  // بعد: rotation.z=STEERING_WHEEL_SIGN*steer*2.4 (مع اللفة)
+  if (car.userData.steeringWheel)
+    car.userData.steeringWheel.rotation.z =
+      (mode === 'after' ? STEERING_WHEEL_SIGN : -1) * STEER * 2.4;
+  for (const p of car.userData.frontPivots) p.rotation.y = STEER * 0.42;
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+  dot.position.set(0, 0.19, 0.03);
+  car.userData.steeringWheel?.add(dot);
+  if (mode === 'after' && poseDriver) poseDriver(hero, STEER, gearT, { gear: 2 });
+  else poseHeroDrive(hero, STEER, gearT, {});
+  return car;
+}
+makeRig(0, 0);            // خارجي كامل
+makeRig(10, 0, true);     // كابينة مكشوفة: طارة بإيدين
+makeRig(20, 1, true);     // كابينة مكشوفة: إيد على الفتيس
+
+const panels = [
+  { x: 0,    w: 640, pos: [-5.3, 2.25, -5.5], look: [0, 0.60, 0.1] },
+  { x: 640,  w: 480, pos: [8.72, 1.88, 0.42], look: [9.66, 0.88, -0.45] },
+  { x: 1120, w: 480, pos: [20.82, 1.72, -1.05], look: [19.90, 0.70, -0.04] },
+];
+renderer.setScissorTest(true);
+for (const p of panels) {
+  const cam = new THREE.PerspectiveCamera(42, p.w / 700, 0.05, 100);
+  cam.position.set(...p.pos); cam.lookAt(...p.look);
+  renderer.setViewport(p.x, 0, p.w, 700);
+  renderer.setScissor(p.x, 0, p.w, 700);
+  renderer.render(scene, cam);
+}
+window.__done = { mode, calls: renderer.info.render.calls,
+  tris: renderer.info.render.triangles };
+document.title = 'DONE ' + JSON.stringify(window.__done);
+</script>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, districtAtWavy, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, districtAtWavy, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -187,8 +187,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
 
   // seq874: جامع/مستشفى/بوابات/كوبري ثانٍ/طاولات عرض محلات في trim
   // القائم (صفر draw calls) فوق r177.
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 66000,
-
+  // r181: يفط عمودية/بلاط هوية في خلايا الفتحات +~1.4k مثلثًا
+  // بصفر draw calls (سقوف 63/38 فوق هي الحكم) فالسقف 68k.
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 68000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -399,8 +400,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
     city.stats.sideStreetSegs +
     city.stats.cornerPaving + city.stats.hopscotchCourts * 8 +
-    city.stats.cornicheScallopSegs + 2 + city.stats.canalSegs * 3 + 1); // +حارة إسعاف/مهبط وقناة/ضفتان وخط ملعب
-
+    city.stats.cornicheScallopSegs + 2 + city.stats.canalSegs * 3 + 1 +
+    city.stats.identityFlatSegs); // r185: قناة/ملعب + بلاط هوية
   // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك
   // مضيئة/كرات لمبات ملحومة في خلايا الفتحات بدل Mesh مدينة
   // كاملة: openingGlowTris = مضاء×2 + لمبات×8، وخامة الفتحات
@@ -433,6 +434,23 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   }
   // انسكاب الضوء مخفي ابتدائيًا والمضيف يظهره عند الغسق.
   assert.equal(city.spillMesh.visible, false);
+  // r181: يافطة عمودية لكل محل وبوابات جسور/توتمات بمصدّماتها
+  assert.equal(city.stats.shopBladeSigns, plan.signs.length);
+  assert.equal(city.stats.bridgePortals, 4);
+  assert.ok(city.stats.districtCorners > 100,
+    `corners ${city.stats.districtCorners}`);
+  assert.equal(city.plan.colliders.filter(k => k.kind === 'bridge-portal').length, 8);
+  assert.equal(city.plan.colliders.filter(k => k.kind === 'service-totem').length, 3);
+  for (const k of city.plan.colliders.filter(k =>
+    k.kind === 'bridge-portal' || k.kind === 'service-totem')) {
+    for (const sp of plan.shopSpots)
+      assert.ok(!(sp.x > k.minX && sp.x < k.maxX && sp.z > k.minZ && sp.z < k.maxZ),
+        `${k.kind} over shop ${sp.name}`);
+    for (const c of plan.roadCenters) {
+      assert.ok(k.maxX <= c - 7 || k.minX >= c + 7, `${k.kind} on vertical road`);
+      assert.ok(k.maxZ <= c - 7 || k.minZ >= c + 7, `${k.kind} on horizontal road`);
+    }
+  }
 });
 
 test('واجهات شارع: أعمدة ركن/حزام/تاج متفاوتة داخل حدود واجهتها وبلا مساس بالخطة', () => {
@@ -713,4 +731,41 @@ test('حدود أحياء متموّجة seq874: الحد يتحرك مع الم
   assert.equal(ids.size, DISTRICTS.length);
   for (const g of GATES) assert.ok(g.name.startsWith('بوابة'));
 
+});
+
+test('هوية شارع r181: بلاط أركان بألوان أحياء متموّجة وبوابات جسور وساحات خدمات', () => {
+  const id = planStreetIdentity(plan);
+  assert.deepEqual(planStreetIdentity(plan).corners, id.corners); // حتمية
+  assert.ok(id.corners.length > 100, `corners ${id.corners.length}`);
+  // الأحياء الخمسة ممثلة واللون يتبع الحد المتموّج لا الشبكة
+  assert.equal(new Set(id.corners.map(c => c.district)).size, DISTRICTS.length);
+  assert.ok(new Set(id.corners.map(c => c.len.toFixed(2))).size > 40,
+    'أطوال بلاط منتظمة');
+  for (const cn of id.corners) {
+    assert.equal(cn.district, districtAtWavy(cn.x, cn.z).id);
+    for (const c of plan.roadCenters) // بره الأسفلت مركزًا وأطرافًا
+      assert.ok(Math.abs(cn.x - c) >= 7.9 && Math.abs(cn.z - c) >= 7.9);
+    const cs = Math.cos(cn.ry), sn = Math.sin(cn.ry);
+    for (const [lx, lz] of [[-cn.len / 2, -.675], [cn.len / 2, .675]])
+      for (const c of plan.roadCenters)
+        assert.ok(Math.abs(cn.x + lx * cs + lz * sn - c) >= 7.05 &&
+          Math.abs(cn.z - lx * sn + lz * cs - c) >= 7.05, 'طرف بلاط على الأسفلت');
+    for (const b of plan.buildings)
+      assert.ok(!(cn.x > b.rect.minX - 1 && cn.x < b.rect.maxX + 1 &&
+        cn.z > b.rect.minZ - 1 && cn.z < b.rect.maxZ + 1), 'بلاط داخل مبنى');
+    for (const sp of plan.shopSpots)
+      assert.ok(Math.hypot(sp.x - cn.x, sp.z - cn.z) >= 2.2, 'بلاط فوق محل');
+  }
+  // أربع بوابات (مدخلا كل كوبري) أعمدتها صافية وخلوصها فوق المشاة
+  assert.equal(id.portals.length, 4);
+  for (const pt of id.portals) {
+    assert.ok(pt.beamClearance >= 6, `خلوص بوابة ${pt.beamClearance}`);
+    for (const py of pt.pylons) assert.ok(py.clear, `عمود بوابة ${pt.id} مسدود`);
+  }
+  assert.ok(id.mosqueTiles.length >= 20 && id.hospitalChevrons.length === 5);
+  for (const tt of id.totems) assert.ok(tt.clear, `توتم ${tt.id} مسدود`);
+  // الخطة الأصلية لا تتزحزح: لا انتهاكات ولا مصدّمات هوية في الخطة النقية
+  assert.deepEqual(validatePlacement(plan), []);
+  assert.equal(plan.colliders.filter(k =>
+    k.kind === 'bridge-portal' || k.kind === 'service-totem').length, 0);
 });

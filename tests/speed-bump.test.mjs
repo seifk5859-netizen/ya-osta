@@ -65,7 +65,10 @@ for (const [label, speed] of [["crawl 5km/h", 5 / 3.6], ["30km/h", 30 / 3.6]]) {
   for (let i = 0; i < 180; i++) stepBumpPose(s, bumpPoseAt(30, -20, 0, rc, 0), 1 / 60);
   check(`${label}: body climbs`, peakHeave > 0.012);
   check(`${label}: pitch both ways`, pitchUp > 0.008 && pitchDown < -0.008);
-  check(`${label}: wheels travel in arch`, peakTravel > 0.05 && peakTravel <= 0.14);
+  // r181 damper feed-forward: at crawl the body now follows the wheel up
+  // (~6.3cm heave), so arch travel is honestly smaller there; at 30km/h
+  // the wheel still travels >5cm while the body heaves ~3.1cm.
+  check(`${label}: wheels travel in arch`, peakTravel > (speed < 2 ? 0.02 : 0.05) && peakTravel <= 0.14);
   check(`${label}: tyre never sinks through bump`, worstSink <= 0.005);
   check(`${label}: settles to road level`, Math.abs(s.heave) < 0.002 && Math.abs(s.pitch) < 0.002);
 }

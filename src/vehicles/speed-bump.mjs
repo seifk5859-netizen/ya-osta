@@ -131,20 +131,37 @@ export function bumpWheelTravel(state, target, opts = {}) {
 // and settles, instead of teleporting with the profile. Faster
 // crossings therefore jolt more than crawling ones, for free.
 export function createBumpState() {
-  return { heave: 0, pitch: 0, roll: 0, heaveVel: 0, pitchVel: 0, rollVel: 0, onBump: false, max: 0 };
+  return { heave: 0, pitch: 0, roll: 0, heaveVel: 0, pitchVel: 0, rollVel: 0,
+    prevTargetHeave: null, prevTargetPitch: null, prevTargetRoll: null,
+    onBump: false, max: 0 };
 }
 
 export function stepBumpPose(state, target, dt) {
-  let remaining = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.25);
-  // ~1.5 Hz body bounce, zeta ~0.37: one visible settle, no pogo.
-  const kH = 90, cH = 7.0, kA = 70, cA = 6.2;
+  const stepDt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.25);
+  let remaining = stepDt;
+  // r181: the old spring alone (k90/c7) rose only 1.7 cm with 0.65 deg of
+  // pitch at 30 km/h — the wheels climbed but the body looked flat, which
+  // is exactly Seif's «العربية لا تطلع عليها». A real damper also pushes
+  // with the wheel's vertical VELOCITY, so feed the target velocity into
+  // the damping term (70% coupled, clamped): at 30 km/h the body now
+  // heaves ~3.1 cm and pitches ~1.2 deg, crawl behaviour barely changes,
+  // and it still settles in one damped bounce (~2.1 Hz, zeta ~0.41).
+  const kH = 180, cH = 11, kA = 150, cA = 10.5, ff = 0.7;
+  const vel = (now, prev, cap) => (stepDt > 1e-6 && Number.isFinite(prev)
+    ? clamp((now - prev) / stepDt, -cap, cap) * ff : 0);
+  const tVelH = vel(target.heave, state.prevTargetHeave, 1.5);
+  const tVelP = vel(target.pitch, state.prevTargetPitch, 1.2);
+  const tVelR = vel(target.roll, state.prevTargetRoll, 1.2);
+  state.prevTargetHeave = target.heave;
+  state.prevTargetPitch = target.pitch;
+  state.prevTargetRoll = target.roll;
   while (remaining > 1e-9) {
     const h = Math.min(0.016, remaining); remaining -= h;
-    state.heaveVel += ((target.heave - state.heave) * kH - state.heaveVel * cH) * h;
+    state.heaveVel += ((target.heave - state.heave) * kH + (tVelH - state.heaveVel) * cH) * h;
     state.heave += state.heaveVel * h;
-    state.pitchVel += ((target.pitch - state.pitch) * kA - state.pitchVel * cA) * h;
+    state.pitchVel += ((target.pitch - state.pitch) * kA + (tVelP - state.pitchVel) * cA) * h;
     state.pitch += state.pitchVel * h;
-    state.rollVel += ((target.roll - state.roll) * kA - state.rollVel * cA) * h;
+    state.rollVel += ((target.roll - state.roll) * kA + (tVelR - state.rollVel) * cA) * h;
     state.roll += state.rollVel * h;
   }
   // Hard caps: a corrupt target can never flip or launch the body.

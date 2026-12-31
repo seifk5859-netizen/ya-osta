@@ -118,6 +118,34 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 @media (min-width:641px) and (max-width:899px){#touha-offer,#touha-jobstrip{width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#touha-nav{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#touha-jobstrip{flex-wrap:wrap}} /* حجز480 لا460 ولحد899: عند860 البانر420 كان يلامس/يركب #top فعليًا */
 @media (max-width:400px){#touha-nav{white-space:normal;border-radius:18px;text-align:center}} /* حبة 320: المسافة والتحذير لا يُقصّان */
 @media (min-width:641px){#touha-phone:not(.tp-mounted) .tp-head{padding-left:72px}} /* diagColumn115 بطارية الموبايل شمال الترويسة كانت تحت زر اللوج z95 في الشاشات الواسعة */
+
+/* r181: واجهة رئيسية تُتشاف من أول لقطة (حكم سيف: لا واجهة حلوة) — بطاقة غامقة
+   بحد كهرماني سميك وشطرنج أطول، عنوان وزر لعب أكبر بكتير، أزرار ثانوية زرقاء
+   مميزة عن زر اللعب، وبطاقات مودات بحدود واضحة. تجاوزات CSS فقط فوق #start
+   في index (ممنوع تعديله في الشريحة دي) وبنفس التخطيط/التمرير القديم. */
+#start{background:radial-gradient(120% 90% at 50% 0%,rgba(255,179,0,.22),rgba(0,0,0,.55) 60%),linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.82)),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622}
+#start .card{background:linear-gradient(170deg,rgba(13,43,63,.96),rgba(7,17,29,.98));border:3px solid #ffd54f;border-radius:28px;
+ box-shadow:0 28px 80px rgba(0,0,0,.85),0 0 0 6px rgba(255,179,0,.18);padding-top:42px}
+#start .card::before{height:26px;background:repeating-conic-gradient(#111 0% 25%,#ffd54f 0% 50%) 0 0/26px 26px}
+#start .ya-logo{width:72px;height:72px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.7))}
+#start h1{font-size:clamp(38px,10vw,58px);line-height:1.15;color:#ffe082;text-shadow:0 3px 0 #7a4a00,0 10px 28px rgba(0,0,0,.9)}
+#start .ya-temp{font-size:14px;padding:5px 16px;border-width:2px}
+#saveState{border-width:2px;font-weight:700;font-size:15px}
+#startBtn{min-height:76px;font-size:26px;font-weight:900;color:#26160a;border:3px solid #fff8e1;border-bottom:7px solid #b25f00;
+ border-radius:20px;background:linear-gradient(180deg,#ffe082,#ffb300 55%,#ff8f00);box-shadow:0 14px 34px rgba(255,143,0,.45),inset 0 2px 0 rgba(255,255,255,.8)}
+#startBtn:active{transform:translateY(4px);border-bottom-width:3px}
+#newGameBtn,#installBtn{min-height:56px;font-size:17px;font-weight:800;color:#e1f5fe;background:rgba(18,58,82,.92);
+ border:2px solid #4dd0e1;border-radius:16px}
+#start .ya-mode{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:2px solid rgba(255,255,255,.28);border-radius:18px}
+#start .ya-mode h2{color:#ffe082;font-size:17px}
+#start .ya-mode button{min-height:52px;font-size:16px;border-radius:14px}
+#start .ya-badge{padding:3px 8px;font-size:11.5px;white-space:normal;text-align:center;max-width:100%;line-height:1.35} /* شارة التحضير الطويلة تلتف جوه بطاقتها لا تفيض على جارتها */
+#start details{border-width:2px;border-radius:16px}
+#start details summary{min-height:56px;font-size:16px}
+#pause .card{border:3px solid #ffd54f;border-radius:26px;background:linear-gradient(170deg,rgba(13,43,63,.96),rgba(7,17,29,.98))}
+@media (max-height:420px) and (orientation:landscape){
+ #start .card{padding-top:36px}#start h1{font-size:27px}#startBtn{min-height:58px;font-size:20px}
+ #newGameBtn,#installBtn{min-height:48px;font-size:15px}}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)

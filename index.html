@@ -969,7 +969,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r185 · 2026-12-31'; // r182 داخلية ميكروباص من 26م + حذف راكب موتوسيكل مكرر فوق r181
+const BUILD_STAMP = 'build r186 · 2026-12-31'; // r182 داخلية ميكروباص من 26م + حذف راكب موتوسيكل مكرر فوق r181
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1024,7 +1024,7 @@ import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, step
 import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps } from './src/vehicles/drive-assist.mjs';
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
-import { buildCar } from './src/vehicles/car_model.mjs';
+import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_WHEEL_SIGN } from './src/vehicles/car_model.mjs';
 import { bumpPoseAt, createBumpState, stepBumpPose, bumpWheelTravel } from './src/vehicles/speed-bump.mjs'; // مطبات: ارتفاع عند العجل الأربع + سفر تعليق (تامر، رد seq874/891)
 import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466)
 import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, shouldPlanStop, stopApproachCap } from './src/vehicles/microbus-boarding.mjs'; // وقفة ميكروباص: ركاب يركبون/ينزلون بصريًا للقريب بس
@@ -1040,7 +1040,8 @@ import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseDoorS
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
-import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
+import { HERO, makeHero } from './src/ui/touha/hero.mjs';
+import { poseDriver as poseHeroDrive } from './src/characters/drive-pose.mjs'; // r185 مسكة/اتجاه طارة وفتيس مصححة ومُوصّلة باللعب
 import { buildCityAsync } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets، بناء دفعات (تدقيق D)
 let slice = null; // r159 لعب حي r158: slice كانت مستخدمة ومُسندة عند 75% بلا إعلان أصلًا فوقف التحميل ReferenceError ثلاث مرات؛ null قبل التركيب وكل الاستخدامات المبكرة اختيارية
 
@@ -1178,6 +1179,7 @@ const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, vertexColors:
    وزيبرا bucketين منفصلين بنفس الخامة/الهندسة، -1 draw call) */
 const lineMatsAll = []; // {matrix,color} دهان ممسوح بدرجات لكل قطعة
 let curbRampWedges = [];
+let markingCounts185 = { zebra: 0, stop: 0 }; // r185 عدّادات العلامات تعيش بره بلوك الرسم لحد إحصاء الطرق
 {
   const dummy = new THREE.Object3D();
   const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
@@ -1187,6 +1189,7 @@ let curbRampWedges = [];
   // وخطوط وقف ساطعة. التخطيط النقي في markings.mjs بلا rnd.
   const plan = planMainStreetMarkings(roadCenters, ROAD, BLOCK, medianPlan.segments);
   curbRampWedges = plan.wedges;
+  markingCounts185 = { zebra: plan.paint.filter(m => m.kind === 'zebra').length, stop: plan.paint.filter(m => m.kind === 'stop').length };
   for (const m of plan.paint) {
     dummy.position.set(m.x, 0.04, m.z);
     dummy.quaternion.copy(flat).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, m.ry || 0)));
@@ -1375,7 +1378,7 @@ let curbRampWedges = [];
   // رسم واحد مشترك (شريحة أداء+شبكة): كان المضيف يبني نسخة يدوية
   // هنا وbuildLaneGraph يبني تانية للمرور تحت بنفس العقد/الحواف.
   const laneGraph = buildLaneGraph(roadCenters, BLOCK);
-  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines - uTurnMarkings, stopLines, speedBumps: bumpCount, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, medianLamps: medianLamps.length, lampDrawCalls: 2, roadBoxDrawCalls: 1, roadBoxInstances: roadBoxMats.length, roadBoxTris: roadBoxMats.length * 10, laneNodes: laneGraph.nodes.length, laneEdges: laneGraph.edges.length };
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: markingCounts185.zebra, stopLines: markingCounts185.stop, speedBumps: bumpCount, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, medianLamps: medianLamps.length, lampDrawCalls: 2, roadBoxDrawCalls: 1, roadBoxInstances: roadBoxMats.length, roadBoxTris: roadBoxMats.length * 10, laneNodes: laneGraph.nodes.length, laneEdges: laneGraph.edges.length };
   window.__laneGraph = laneGraph;
 }
 
@@ -1736,7 +1739,7 @@ seatedHero.position.set(HERO.seat.x, HERO.seat.y, HERO.seat.z);
 seatedHero.rotation.set(0, Math.PI, 0);
 seatedHero.visible = false;
 seatedHero.userData.mesh.castShadow = false; // قاعد داخل مقصورة: لا ظل عبر السقف (12:57، أسوة بالراكب)
-const gearLever = makeGearLever(THREE);
+const gearLever = buildGearLever(THREE); // r185 عصا بوابة حقيقية على الكونسول
 player.mesh.add(gearLever, seatedHero);
 /* مثبت موبايل على التابلوه يمين الطارة (شهد seq432): المهد باين
    دايمًا في العربية، والموبايل نفسه فيه وهو سايق بس — على رجليه
@@ -4358,7 +4361,7 @@ function step(dt) {
     if (piv[1]) piv[1].rotation.y = ackOut.right; }
   if (!foot && Math.abs(vehicle.lateralAccel) > 6.0 && Math.abs(player.speed) > 7)
     slice?.sfx?.('tyreScrub'); // كاوتش يصرخ عند حد التماسك فعلًا، خنق المحرك يمنع التكرار
-  if (player.mesh.userData.steeringWheel) player.mesh.userData.steeringWheel.rotation.z = -player.steer * 2.4;
+  if (player.mesh.userData.steeringWheel) player.mesh.userData.steeringWheel.rotation.z = STEERING_WHEEL_SIGN * player.steer * 2.4; // r185 شمال = عكس عقارب الساعة
 
   /* المرور: خطوة IDM واحدة للكل، وبعدها الموضع والاتجاه من الحافة الحالية */
   // عوائق حقيقية لIDM: التاكسي دائمًا، البطل على رجليه فقط، والماشي داخل
@@ -5491,11 +5494,11 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
       brake: (keys.ArrowDown || keys.KeyS || touch.brake) ? 1 : 0,
       clutch: gearboxMode === 'manual' && (touch.clutch || clutchPulseS > 0) ? 1 : 0, // رجل الدبرياش على الزر الصريح/النبضة بس
       pitch: passengerMotion.pitch, roll: passengerMotion.roll,
-      gearboxMode, reverse: vehicle.gear < 0,
+      gearboxMode, reverse: vehicle.gear < 0, gear: vehicle.gear,
       gripLoad: seatedHero.userData.gripSm }); // قبضة تشد في الملف/الفرملة
     if (heroSettleT < 1) { heroSettleT = Math.min(1, heroSettleT + (gamePaused ? 0 : dt) / 0.45);
       applyDoorSettle(seatedHero, heroSettleT, heroSettleSide); } // استقرار فوق قبضة الطارة بلا كسرها
-    updateGearLever(gearLever, vehicle.gear);
+    updateGateLever(gearLever, vehicle.gear);
   }
   { const castActor = heroMode === 'foot' ? heroPos() : player.pos; // الطاقم يظهر قرب البطل ماشيًا لا قرب التاكسي المركون
     const suppressed = animate.suppressed ??= new Set(); suppressed.clear(); // r69 لا Set كل فريم

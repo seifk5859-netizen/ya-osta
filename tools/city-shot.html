@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>city shot</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#bfd9e8}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script>window.addEventListener('error',e=>{document.title='ERR '+(e.message||e.type);document.body.dataset.err=e.message||e.type;});</script>
+<script type="module">
+import * as THREE from 'three';
+import { buildCity } from '../src/city/city.mjs';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1100, 760);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfd9e8);
+scene.fog = new THREE.Fog(0xbfd9e8, 160, 420);
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
+sun.position.set(70, 110, 40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
+sun.target.position.set(45, 0, -30); scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xd6ecff, 0x8a7a5f, 1.15));
+const city = buildCity(THREE, { seed: 20261230 });
+city.setQuality('high');
+scene.add(city.group);
+// أسفلت الشوارع (المضيف يرسمه في index) حتى تقرأ اللقطة كشارع حقيقي
+const asphalt = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 1 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 560),
+  new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true;
+scene.add(ground);
+for (const c of city.plan.roadCenters) {
+  for (const [w, d, x, z] of [[14, 380, c, 0], [380, 14, 0, c]]) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(w, d), asphalt);
+    road.rotation.x = -Math.PI / 2; road.position.set(x, 0.01, z);
+    road.receiveShadow = true; scene.add(road);
+  }
+}
+const camera = new THREE.PerspectiveCamera(52, 1100 / 760, .1, 700);
+// كاميرا ثابتة: مدخل كوبري المستشفى الغربي + المستشفى + واجهات محلات
+camera.position.set(34, 20, -74);
+camera.lookAt(68, 2.5, -26);
+window.__cityStats = city.stats;
+renderer.render(scene, camera);
+setTimeout(() => renderer.render(scene, camera), 2500); // تكستشرات AI المؤجلة
+setTimeout(() => { renderer.render(scene, camera); window.__shotReady = true; }, 4500);
+</script>

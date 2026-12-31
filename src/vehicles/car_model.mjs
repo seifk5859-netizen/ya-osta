@@ -359,12 +359,195 @@ export const REAR_DOOR_SPEC = Object.freeze({
   hingeZ: 0.18, hingeX: 0.88, maxAngle: 1.05, // ~60 degrees
 });
 export function rearDoorRows(rows, side) {
-  return rows.filter((r) => r[3] * side >= 0.74
+  return rows.filter((r) => !r.sculpt && r[3] * side >= 0.74
     && r[5] >= 0.30 && r[5] <= 0.98
     && r[4] >= 0.28 && r[4] <= 1.38
     && MATERIALS[r[0]] !== "rubber"
     && Math.abs((r[1] === 0 ? r[9] : r[10]) || 0) <= 0.2
     && (r[1] !== 0 || r[8] <= 1.02));
+}
+
+
+// ---- r181 sculpt + cabin-control slice (Seif verdict: sterile car,
+// overlaps, gear lever unreadable) ----
+// Every row below merges into the existing material buckets, so the
+// car gains zero draw calls at any quality; Low culls the sub-10 cm
+// trim as before. Rows carry .sculpt so the rear-door split and the
+// cabin cutaway predicates never swallow a crease/checker square
+// that happens to cross the door span. Steering contract: steer>0
+// is a LEFT turn (driving.mjs), a left turn rotates the rim
+// counter-clockwise seen by the driver, i.e. rotation.z = +steer*2.4
+// in car space (forward -Z, driver at +Z side of the rim). The old
+// host line used -steer*2.4, so the rim turned right while the car
+// turned left; STEERING_WHEEL_SIGN is the single source for the fix.
+export const STEERING_WHEEL_SIGN = 1;
+export const STEERING_LOCK_RAD = 2.4;
+// Gear gate on the console centre (x=0). The old build had TWO gear
+// things: a rubber boot cone + knob baked into PARTS at (0,0.735,-0.2)
+// and the host lever at (-0.10,0.72,-0.02), off-console, so the hand
+// gripped air beside a cone. One gate, one knob, hand target = knob.
+export const GEAR_KNOB = Object.freeze({ x: 0, y: 0.80, z: -0.10 });
+export const GEAR_GATE = Object.freeze({ // knob offset [dx,dz] per gear
+  "-1": [0.05, 0.045], "0": [0, 0], "1": [-0.05, -0.045],
+  "2": [-0.05, 0.045], "3": [0, -0.045], "4": [0, 0.045],
+  "5": [0.05, -0.045],
+});
+export function gearKnobPos(gear = 0) {
+  const [dx, dz] = GEAR_GATE[String(Math.round(gear))] || GEAR_GATE["0"];
+  return { x: GEAR_KNOB.x + dx, y: GEAR_KNOB.y, z: GEAR_KNOB.z + dz };
+}
+{
+  const push = (row, keepLow = false) => { row.sculpt = 1; if (keepLow) row.keepLow = 1; PARTS.push(row); };
+  const B = (mat, grp, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, keepLow = false) =>
+    push([mat, 0, grp, x, y, z, sx, sy, sz, rx, ry, rz], keepLow);
+  const C = (mat, grp, x, y, z, r, h, seg = 16, rx = 0, ry = 0, rz = 0) =>
+    push([mat, 1, grp, x, y, z, r, r, h, seg, rx, ry, rz]);
+  // Old boot cone + baked knob: shrink into the gate boot ring /
+  // hide inside the console (predicate, not row indices).
+  for (const r of PARTS) {
+    if (r[1] === 1 && r[2] === 1 && r[3] === 0 && Math.abs(r[4] - 0.735) < 0.01
+        && Math.abs(r[5] + 0.2) < 0.01) // rubber cone
+      Object.assign(r, [5, 1, 1, 0, 0.705, -0.10, 0.034, 0.05, 0.03, 16, 0, 0, 0]);
+    if (r[1] === 1 && r[2] === 1 && r[3] === 0 && Math.abs(r[4] - 0.71) < 0.01
+        && Math.abs(r[5] + 0.2) < 0.01) // baked knob stub
+      Object.assign(r, [4, 1, 1, 0, 0.60, -0.10, 0.02, 0.02, 0.03, 10, 0, 0, 0]);
+  }
+  // Exterior sculpt: hood creases + power dome, lamp brows/DRL/fogs,
+  // grille slats proud of the face, lower intake, side crease +
+  // lower-door sculpt + rocker, fender-flare lips, trunk lip,
+  // shark fin. Silhouette rows are >=10 cm so Low keeps the shape.
+  for (const s of [-1, 1]) {
+    B(0, 0, s * 0.34, 0.905, -1.62, 0.035, 0.018, 1.05, -0.16, s * 0.03);
+    B(4, 0, s * 0.62, 0.862, -2.24, 0.42, 0.035, 0.06, 0.10);
+    B(11, 0, s * 0.62, 0.822, -2.268, 0.40, 0.018, 0.02, 0.06);
+    C(4, 0, s * 0.66, 0.34, -2.272, 0.062, 0.025, 14, 1.571);
+    C(11, 0, s * 0.66, 0.34, -2.282, 0.046, 0.03, 14, 1.571);
+    B(1, 0, s * 0.905, 0.78, 0.05, 0.012, 0.016, 1.78);
+    B(0, 0, s * 0.898, 0.42, 0.02, 0.02, 0.16, 1.70, 0, 0, s * 0.06);
+    B(4, 0, s * 0.89, 0.20, 0, 0.03, 0.09, 1.85);
+    B(3, 0, s * 0.63, 0.99, 2.29, 0.44, 0.018, 0.02);
+    B(3, 0, s * 0.97, 1.06, -0.85, 0.02, 0.02, 0.16);
+    for (const axle of [-1.35, 1.35])
+      for (const deg of [25, 55, 90, 125, 155]) {
+        const a = deg * Math.PI / 180;
+        B(0, 0, s * 0.905, 0.33 + 0.405 * Math.sin(a), axle + 0.405 * Math.cos(a),
+          0.035, 0.055, 0.17, -(a - Math.PI / 2));
+      }
+    // Taxi roundel: layered rings over the blank white door disc,
+    // checker band along the lower doors (sub-10 cm: Low culls it).
+    C(4, 2, s * 0.920, 0.88, -0.45, 0.125, 0.006, 24, 0, 0, s * 1.571);
+    C(10, 2, s * 0.925, 0.88, -0.45, 0.095, 0.006, 14, 0, 0, s * 1.571);
+    C(12, 2, s * 0.930, 0.88, -0.45, 0.055, 0.006, 12, 0, 0, s * 1.571);
+    for (let i = 0; i < 16; i++)
+      B(i % 2 ? 4 : 10, 2, s * 0.906, 0.50, -0.72 + i * 0.095, 0.01, 0.07, 0.09);
+    // Cabin: vents, door speaker, seat stitching.
+    B(4, 1, s * 0.62, 0.95, -0.63, 0.20, 0.05, 0.03);
+    B(3, 1, s * 0.62, 0.958, -0.612, 0.18, 0.008, 0.01);
+    B(3, 1, s * 0.62, 0.942, -0.612, 0.18, 0.008, 0.01);
+    C(4, 1, s * 0.805, 0.52, -0.55, 0.09, 0.02, 18, 0, 0, 1.571);
+    C(3, 1, s * 0.798, 0.52, -0.55, 0.095, 0.008, 18, 0, 0, 1.571);
+    for (const dx of [-0.11, 0.11]) {
+      B(7, 1, s * 0.38 + dx, 0.92, 0.358, 0.014, 0.44, 0.01, 0.22);
+      B(7, 1, s * 0.38 + dx, 0.675, 0.14, 0.014, 0.01, 0.40, 0.08);
+    }
+    B(7, 1, s * 0.145, 0.62, -0.05, 0.012, 0.014, 0.70);
+  }
+  B(0, 0, 0, 0.888, -1.62, 0.42, 0.02, 1.0, -0.16);
+  for (const y of [0.762, 0.80, 0.838]) B(3, 0, 0, y, -2.276, 0.68, 0.012, 0.015, 0.06);
+  B(4, 0, 0, 0.30, -2.27, 1.05, 0.13, 0.04);
+  for (let i = -2; i <= 2; i++) B(3, 0, i * 0.2, 0.30, -2.295, 0.018, 0.11, 0.012);
+  B(0, 0, 0, 1.045, 2.26, 1.25, 0.025, 0.09, -0.12);
+  // Two-tone roof + blacked-out pillars: glasshouse reads as one
+  // band instead of body-colour slabs floating over the cabin.
+  B(1, 0, 0, 1.462, 0.25, 1.28, 0.025, 1.55);
+  B(4, 0, 0, 0.90, 2.295, 0.85, 0.16, 0.02);
+  for (const s of [-1, 1]) {
+    B(1, 0, s * 0.80, 1.22, -0.62, 0.06, 0.42, 0.09, 0.50);
+    B(1, 0, s * 0.83, 1.18, 0.18, 0.04, 0.50, 0.07);
+    B(1, 0, s * 0.80, 1.22, 1.05, 0.06, 0.42, 0.12, -0.45);
+  }
+  // Dash top slab sat at gauge height and swallowed the rim from
+  // every front angle: drop it 25 mm and thin it (predicate).
+  for (const r of PARTS)
+    if (r[1] === 0 && r[2] === 1 && r[3] === 0 && Math.abs(r[4] - 0.975) < 0.01
+        && r[6] > 1.5) { r[4] = 0.95; r[7] = 0.06; }
+  B(0, 0, 0, 1.50, 0.95, 0.03, 0.07, 0.16, -0.30);
+  // Dash: stitch line, cluster hood, centre screen, glovebox seam.
+  B(7, 1, 0, 1.025, -0.72, 1.5, 0.012, 0.02);
+  B(4, 1, -0.38, 1.03, -0.62, 0.44, 0.05, 0.22, -0.15, 0, 0, true);
+  B(4, 1, 0.02, 0.98, -0.66, 0.30, 0.19, 0.03, -0.12, 0, 0, true);
+  B(2, 1, 0.02, 0.98, -0.643, 0.26, 0.15, 0.012, -0.12, 0, 0, true);
+  B(6, 1, 0.45, 0.80, -0.60, 0.55, 0.018, 0.02);
+  B(6, 1, 0.45, 0.66, -0.60, 0.55, 0.018, 0.02);
+  // Gear gate plate: chrome border, H slots, slot-end markers.
+  B(4, 1, 0, 0.692, -0.10, 0.17, 0.014, 0.24, 0.07, 0, 0, true);
+  for (const dx of [-0.082, 0.082]) B(3, 1, dx, 0.700, -0.10, 0.008, 0.008, 0.24, 0.07);
+  for (const dz of [-0.215, 0.015]) B(3, 1, 0, 0.700 + (dz + 0.10) * -0.07, dz, 0.17, 0.008, 0.008, 0.07);
+  for (const dx of [-0.05, 0, 0.05]) B(5, 1, dx, 0.701, -0.10, 0.018, 0.006, 0.17, 0.07, 0, 0, true);
+  B(5, 1, 0, 0.701, -0.10, 0.13, 0.006, 0.018, 0.07, 0, 0, true);
+  for (const [dx, dz] of Object.values(GEAR_GATE))
+    if (dx || dz) B(10, 1, dx, 0.702 - dz * 0.07, -0.10 + dz, 0.02, 0.006, 0.02, 0.07);
+  // Handbrake grip was a second cone rivalling the gear knob:
+  // slim it so the gate lever is the one readable control.
+  for (const r of PARTS) {
+    if (r[1] === 0 && r[2] === 1 && Math.abs(r[3] + 0.035) < 0.01
+        && Math.abs(r[4] - 0.705) < 0.01) { r[6] = 0.038; r[7] = 0.034; }
+    if (r[1] === 0 && r[2] === 1 && Math.abs(r[3] + 0.035) < 0.01
+        && Math.abs(r[4] - 0.73) < 0.01) { r[6] = 0.04; r[7] = 0.038; }
+  }
+  // Rim tube rounder/thicker in hand (same 30 rows, count pinned):
+  // tangential 62->66 mm closes segment gaps, radial 30->34 mm.
+  for (let i = 0; i < 20 && i < STEERING_PARTS.length; i++) {
+    STEERING_PARTS[i][6] = 0.066; STEERING_PARTS[i][7] = 0.034;
+    STEERING_PARTS[i][8] = 0.034;
+  }
+}
+// Gear lever that belongs to the gate above: thin stalk, knob with
+// chrome ring, tilts sideways+fore/aft into its gate slot so the
+// driver's hand (drive-pose gearKnobPos) stays on the knob.
+// One merged mesh, ~200 tris. Host: add to car, call per frame.
+export function buildGearLever(THREE) {
+  const lever = new THREE.Group(); lever.name = "gearLever";
+  lever.position.set(GEAR_KNOB.x, 0.695, GEAR_KNOB.z);
+  const parts = [
+    { geo: new THREE.CylinderGeometry(0.009, 0.012, 0.085, 10), y: 0.042,
+      color: [0.16, 0.17, 0.19] },
+    { geo: new THREE.SphereGeometry(0.031, 14, 10), y: 0.105,
+      color: [0.07, 0.07, 0.08] },
+    { geo: new THREE.CylinderGeometry(0.032, 0.032, 0.008, 14), y: 0.082,
+      color: [0.84, 0.87, 0.89] },
+  ];
+  const pos = [], nor = [], col = [], idx = [];
+  let base = 0;
+  for (const part of parts) {
+    const p = part.geo.attributes.position, n = part.geo.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i) + part.y, p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(...part.color);
+    }
+    const index = part.geo.index;
+    for (let i = 0; i < index.count; i++) idx.push(index.getX(i) + base);
+    base += p.count; part.geo.dispose?.();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
+  mesh.castShadow = true;
+  lever.add(mesh);
+  lever.userData.setGear = (gear = 0) => updateGearLever(lever, gear);
+  return lever;
+}
+export function updateGearLever(lever, gear = 0) {
+  if (!lever) return;
+  const [dx, dz] = GEAR_GATE[String(Math.round(gear))] || GEAR_GATE["0"];
+  // Knob centre lands on gearKnobPos: stalk length ~0.105 to knob.
+  lever.rotation.z = -Math.asin(Math.max(-1, Math.min(1, dx / 0.105)));
+  lever.rotation.x = Math.asin(Math.max(-1, Math.min(1, dz / 0.105)));
 }
 
 // Cabin cutaway (cockpit camera only): the roof/headliner/visors,
@@ -574,6 +757,7 @@ export function partsForDetail(detail, taxi = false) {
       return LOW_KEEP_MATERIALS.has(MATERIALS[row[0]]) && maxDim >= 0.1;
     }
     if (LOW_KEEP_MATERIALS.has(MATERIALS[row[0]])) return true;
+    if (row.sculpt && maxDim < 0.55) return false;
     return maxDim >= 0.1;
   });
   // Cap ALL cylinder segments on Low by radius (r131 slice): the
@@ -607,6 +791,10 @@ export function lowQualityRows(rows) {
     if (LOW_KEEP_MATERIALS.has(MATERIALS[row[0]])) return true;
     const maxDim = row[1] === 0
       ? Math.max(row[6], row[7], row[8]) : Math.max(row[6] * 2, row[8]);
+    // r181 sculpt under 55 cm drops on Low (traffic rule); only
+    // keepLow interior rows (gear gate, screen, cluster hood) stay
+    // for the cabin view, plus long silhouette rows.
+    if (row.sculpt && !row.keepLow && maxDim < 0.55) return false;
     return maxDim >= 0.055;
   }).map(capRowSegsByRadius);
 }
