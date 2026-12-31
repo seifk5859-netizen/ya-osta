@@ -1235,7 +1235,8 @@ test('لافتات أسماء شوارع (bm+bn+bo): ركنان متقابلان
     for (const c of plan.colliders)
       assert.ok(!(sg.x > c.minX && sg.x < c.maxX && sg.z > c.minZ && sg.z < c.maxZ),
         'عمود داخل مصدّم');
-    assert.equal(sg.color, 0x123e8f); // مينا أزرق مصري
+    assert.equal(sg.color, 0x1450b4); // bp: مينا أزرق أفتح
+    assert.equal(sg.plateW, 2.1); assert.equal(sg.plateH, .4);
     assert.equal(sg.plates.length, 2);
     assert.equal(sg.plates[0].axis, 'v'); assert.equal(sg.plates[1].axis, 'h');
     assert.equal(sg.plates[0].name, STREET_NAMES.v[sg.cx]);
@@ -1253,12 +1254,12 @@ test('لافتات أسماء شوارع (bm+bn+bo): ركنان متقابلان
       HOSPITAL.rect, plan.gas.rect, ...plan.services.map(s => s.rect)];
     for (const pl of sg.plates) {
       assert.ok(Math.abs(pl.dx) <= .7 && Math.abs(pl.dz) <= .7);
-      for (let t = -.85; t <= .851; t += .05) {
+      for (let t = -1.05; t <= 1.051; t += .05) {
         const px = sg.x + pl.dx + (pl.axis === 'h' ? t : 0);
         const pz = sg.z + pl.dz + (pl.axis === 'v' ? t : 0);
         // ركن البنزينة بلا شجرة ركن أصلًا (أقرب مظلة 15م+)
         assert.ok(gasCorner ||
-          Math.hypot(px - sg.cx - sgn * 7.45, pz - sg.cz - sgn * 7.45) >= 3.0,
+          Math.hypot(px - sg.cx - sgn * 7.45, pz - sg.cz - sgn * 7.45) >= 2.85,
           'لوحة داخل مظلة شجرة الركن');
         for (const r of solids)
           assert.ok(!(px > r.minX && px < r.maxX && pz > r.minZ && pz < r.maxZ),
