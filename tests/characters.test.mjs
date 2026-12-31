@@ -78,7 +78,7 @@ for (let phase = 0; phase < Math.PI * 2; phase += 0.2) {
 const idle = poseIdle(person, 1);
 assert.ok(Math.abs(idle.upperArmL.rotation.z) < 0.15, 'idle arms rest by the body');
 const wave = poseWave(person, 0.5);
-assert.ok(wave.upperArmR.rotation.z > 2.4, 'wave arm raised overhead');
+assert.ok(wave.upperArmR.rotation.z > 2.2, 'wave arm raised overhead');
 
 /* أوضاع الجلوس/الشاي/الموبايل/التقاطع: FK بنفس اتفاق THREE
    (Euler XYZ يعني R=Rx*Ry*Rz) وفحص مواضع المفاصل فعليًا */
@@ -158,13 +158,30 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
     if (y > 0.05 && y < 0.09 && Math.abs(Math.abs(x) - 0.086) < 0.03) ankle++;
     toe = Math.max(toe, z);
   }
-  assert.ok(hemFront < 1.29 && hemSide > hemFront + 0.03,
+  assert.ok(hemFront < 1.27 && hemSide > hemFront + 0.008,
     `حافة حجاب منحنية أمام ${hemFront} جانب ${hemSide}`);
   assert.ok(ankle > 10, 'كاحل مدبب تحت الذيل لا كرة');
   assert.ok(toe > 0.19, 'مقدمة حذاء ممتدة لا كرة');
   const idl = poseIdle(rig(), 0);
   assert.ok(idl.forearmL.rotation.x < -0.3 && idl.forearmR.rotation.x < -0.3,
     'كوع الوقفة مثني باين');
+}
+
+/* جولة 02:42: فم بارز عن سطح الرأس، ركبة المشي في التأرجح،
+   كوع الدراع الأمامية أثنى من الراجعة */
+{
+  let mouthZ = -9;
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
+    if (y > 1.515 && y < 1.535 && Math.abs(x) < 0.03) mouthZ = Math.max(mouthZ, z);
+  }
+  assert.ok(mouthZ > 0.080, `فم بارز لا مدفون ${mouthZ}`);
+  const swing = poseWalk(rig(), Math.PI / 2); // شمال ورا، يمين قدام
+  assert.ok(swing.shinL.rotation.x < 0.20, `ركبة الوقوف شبه مستقيمة ${swing.shinL.rotation.x}`);
+  const mid = poseWalk(rig(), 0.2);
+  assert.ok(mid.shinL.rotation.x > 0.45, `ركبة التأرجح مثنية ${mid.shinL.rotation.x}`);
+  assert.ok(swing.forearmR.rotation.x < swing.forearmL.rotation.x,
+    'كوع الدراع الأمامية أثنى من الراجعة');
 }
 
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +

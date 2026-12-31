@@ -9,12 +9,12 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 /* القعدة على الكنبة الحقيقية وتحت السقف: حوض poseSit عند
  * seatHeight+0.11 فوق أصل المجموعة، والتاج فوق الحوض بنحو
  * (1.72-0.94)م بمقياس طول الراكب 1.74/1.72. */
-assert.ok(BACK_SEAT.z > 0.78 && BACK_SEAT.z <= 0.92, 'القعدة على النصف الأمامي من الوسادة: الرأس لا يعبر الزجاج الخلفي');
+assert.ok(BACK_SEAT.z > 0.78 && BACK_SEAT.z <= 0.86 && BACK_SEAT.y <= 0.16, 'القعدة لقدام ولتحت: مؤخرة الرأس لا تعبر مستوى الزجاج الخلفي');
 assert.ok(Math.abs(BACK_SEAT.x) < 0.68, 'القعدة داخل عرض الكنبة');
 const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.11;
-assert.ok(Math.abs(hipsY - 0.60) < 0.01, 'حوض الراكب عند ارتفاع حوض السواق');
-const crownY = hipsY + (1.72 - 0.94) * (1.74 / 1.72);
-assert.ok(crownY < BACK_SEAT.roofY, 'تاج الراكب تحت السقف');
+assert.ok(Math.abs(hipsY - 0.58) < 0.01, 'حوض الراكب غائص 20مم زيادة مقابل خلوص الزجاج');
+const crownY = hipsY + (1.726 - 0.94) * (1.74 / 1.72);
+assert.ok(crownY < BACK_SEAT.roofY - 0.02, 'تاج أطول راكب تحت السقف بهامش');
 assert.ok(hipsY < BACK_SEAT.cushionTopY, 'الغوص المعلن: الحوض تحت سطح الوسادة');
 
 /* تحويل محلي→عالمي: أمام العربية المحلي -Z هو (-sin h,-cos h) */

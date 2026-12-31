@@ -28,7 +28,7 @@ export const PASSENGER_LOOKS = Object.freeze([
     opts: castOpts('umm_karim') },
   { id: 'mohandes_omar', name: 'مهندس عمر', castId: null,
     opts: { height: 1.74, build: 0.96, skin: 0xa9714b,
-      shirt: 0x5b7fa6, pants: 0x8a7a5c, shoe: 0x1a1512,
+      shirt: 0x935116, pants: 0x8a7a5c, shoe: 0x1a1512,
       hair: 0x17120f, glasses: 0x111418, longSleeve: true } },
   { id: 'teta_fatma', name: 'تيتة فاطمة', castId: null,
     opts: { height: 1.52, build: 1.20, skin: 0xb98a68,
