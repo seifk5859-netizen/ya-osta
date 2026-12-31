@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r246-2026-12-31';
+const BUILD = 'r247-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -153,7 +153,7 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
     /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
     return response;
   } catch (err) {
-    return fetchWithTimeout(request, FALLBACK_TIMEOUT_MS);
+    const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok) return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); return last247; /* r247 احتياطي كان يرجع 404/500 كما هو للموديول */
   }
 }
 
@@ -187,7 +187,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       // نمسح كاشات اللعبة القديمة فقط، لا كاشات مشاريع أخرى على نفس الأصل.
       .then((keys) => Promise.all(
-        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE)
+        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort().slice(0, -1) /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
           .map((k) => caches.delete(k))
       ))
       // r207 بلا clients.claim لنفس سبب خلط النسخ أعلاه
@@ -234,7 +234,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cached = await matchCurrent(request);
     if (cached) {
-      if (isStaleAsset(cached)) revalidateAsset(event, request);
+      /* r247 إعادة تحقق أصل داخل كاش بناء قديم كانت تخلط تكستشر جديدًا بكود قديم: لقطة البناء لا تكتب وقت التشغيل */
       return cached;
     }
     const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);

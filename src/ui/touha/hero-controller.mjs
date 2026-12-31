@@ -99,6 +99,7 @@ export function createHeroController(opts = {}) {
     setMode(next) { // 'drive' | 'foot' | 'motorcycle' — النزول والركوب والجادون
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (next !== 'drive' && next !== 'foot' && next !== 'motorcycle') return { ok: false, reason: 'unknown_mode' };
+      if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 ركوب أثناء جري 4.2 كان يصفر السرعة لحظيًا بلا باب */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
       mode = next; try { touch?.clearRunLatch?.(); } catch {} // r72 لاتش جري لا ينجو من القيادة ويبعث بعد النزول
@@ -134,6 +135,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (!CARRY.includes(next)) return { ok: false, reason: 'unknown_carry' };
       if (mode !== 'foot' && next !== 'none') return { ok: false, reason: 'driving' }; // لا شنطة تظهر في الإيد بعد النزول متجاوزة hands_full
+      if (next !== 'none' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 حمل أثناء الجري بلا بوابة كالباب */
       const prevCarry = carry;
       carry = next; if (next !== 'none') doorLeft = 0; // حمل جديد يلغي مسكة باب جارية في نفس اليد
       if (prevCarry !== next) { try { audio?.sfx?.(next === 'none' ? 'carrySet' : 'carryLift'); } catch {} } // رفع/حط الحمل يصوّت من الحدث نفسه
@@ -143,6 +145,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       const want = hostBool(on);
       if (want && mode !== 'foot') return { ok: false, reason: 'not_on_foot' };
+      if (want && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 حزام أثناء الجري */
       if (want === strap) return { ok: true, strap, grip: gripNow() };
       strap = want; swayPrev = { pitch: 0, roll: 0 };
       try { audio?.sfx?.('strapCreak'); } catch {} // شد الحزام/فكه يزيّق مرة

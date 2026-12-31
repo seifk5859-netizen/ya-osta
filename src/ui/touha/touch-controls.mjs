@@ -50,7 +50,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:640px){#dialogue{bottom:calc(256px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
 #touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#10151a;color:#fff;border:2px solid #ffffff55;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
-@media (max-width:640px){#touha-look-hint{top:calc(272px + env(safe-area-inset-top,0px))}} /* diagColumn115 تلميح النظر نزل 56px مع عمود العرض فلا يحجبه البانر بعد نزوله */
+@media (max-width:640px) and (min-height:421px){#touha-look-hint{top:calc(196px + env(safe-area-inset-top,0px));left:calc(166px + env(safe-area-inset-left,0px));transform:none;max-width:186px}body:has(#touha-offer:not([hidden])) #touha-look-hint{display:none}} /* r247 التلميح كان يغطي رقم السرعة 115x58 عند360 */ /* diagColumn115 تلميح النظر نزل 56px مع عمود العرض فلا يحجبه البانر بعد نزوله */
 @media (max-height:420px){#touha-drive{padding-right:calc(118px + env(safe-area-inset-right,0px))}} /* خريطة 96 تنتهي قبل 118: حافة العنقود لا تلامسها بفجوة صفر عند 640x360 */
 @media (min-width:641px){#touha-drive{padding-left:calc(126px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}
  #touha-steerbar{left:calc(126px + env(safe-area-inset-left,0px))}#touha-steer-hint{left:calc(126px + env(safe-area-inset-left,0px))}} /* فوق 640 العداد 104 والخريطة 132 كبار: حشو 110 كان يغطيهما في landscape والتابلت (844x390 بنزين فوق خريطة 36px) */
@@ -811,7 +811,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
     if (extra.onInput.size) for (const f of [...extra.onInput]) { try { f(deriveDriveInput(state)); } catch {} } // مستمع عطّل داخل emit: الباقي ياخد صفر لحظي لا بنزين شبحي
-    for (const a of actions) { if (destroyed) break; try { onAction?.(a); } catch {}
+    for (const a of actions) { if (destroyed || !enabled) break; /* r247 أكشن كان يسلَّم بعد بوز/تعطيل داخل onInput */ try { onAction?.(a); } catch {}
       if (extra.onAction.size) for (const f of [...extra.onAction]) { if (destroyed) break; try { f(a); } catch {} } }
   };
   BUTTONS.forEach(([kind, label, aria, small, cluster, row]) => {
@@ -828,7 +828,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (destroyed) return;
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
-      if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) && (kind === 'handbrake' || kind === 'run' || isEdge)) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
+      if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
       if (type === 'down' && kind === 'interact' && interactCtx === null) { e.preventDefault?.(); buzz(15); flash(kind, 'td-reject'); try { b.setPointerCapture?.(e.pointerId); } catch {} state.active.add(e.pointerId ?? 0); state.edgeOrigin.set(e.pointerId ?? 0, 'interact'); greyInteractPids.add(e.pointerId ?? 0); return; } // r85 أصل رمادي لم يطلق قط يُتتبع // r76 إصبع على تفاعل رمادي ينزلق لبنزين زي باقي الأزرار، بلا إطلاق // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق ولا فوكس
       if (type === 'down') lastHit.delete(e.pointerId ?? 0); // أول حركة تُفحص مرة، والثبات بعدها بلا hit-test
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
@@ -925,6 +925,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       const lr = reduceLookEvent(lookState, lookEv, lookSens); if (lr) dispatchLook(lr); } catch {} // r69 pointerup بره عنصر النظر ينهي السحبة لا يميتها للأبد
     if (state.wheel?.pointer != null && String(state.wheel.pointer) === String(pid)) { reduce('wheelUp', pid, null); startWheelReturn(); emit(); }
     if (anyPointer(state, pid)) { reduce('up', pid, 'gas'); emit(); } }; // شبكة أمان صامتة بلا تغيير
+  const onPointerMove247 = e => { if (destroyed || !e.isTrusted || (e.pointerType !== 'mouse' && e.pointerType !== 'pen') || e.buttons !== 0) return; const pid = e.pointerId ?? 0; if (anyPointer(state, pid) || (state.wheel?.pointer != null && String(state.wheel.pointer) === String(pid))) onPointerEnd({ type: 'pointerup', button: 0, pointerId: pid, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }); }; /* r247 رفع ماوس ضائع بعد فقدان الالتقاط كان يعلق البنزين/الطارة بره الزر نفسه */
+  globalThis.addEventListener?.('pointermove', onPointerMove247);
   globalThis.addEventListener?.('pointerup', onPointerEnd);
   globalThis.addEventListener?.('pointercancel', onPointerEnd);
   globalThis.addEventListener?.('lostpointercapture', onPointerEnd); // r167 up ضائع بره الزر لا يعلّق دواسة
@@ -987,7 +989,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     lookEl.addEventListener('pointerdown', lookHandler('down'));
     lookEl.addEventListener('pointermove', lookHandler('move'));
-    lookEl.addEventListener('pointerup', lookHandler('up'));
+    lookEl.addEventListener('pointerup', e => { if (e.button !== undefined && e.button !== 0) return; lookHandler('up')(e); }); /* r247 إفلات يمين كان يقتل سحب نظر بالشمال */
     lookEl.addEventListener('pointercancel', lookHandler('cancel'));
     lookEl.addEventListener('lostpointercapture', lookHandler('lostcapture'));
     lookEl.addEventListener('contextmenu', e => e.preventDefault?.()); // كليك يمين على فراغ لا يفتح قائمة متصفح فوق اللعبة
@@ -1043,7 +1045,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted) { reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); } return; } /* r241 سحب طارة ماوس بلا ضغط كان يفضل عالقًا في hover */
       e.preventDefault?.();
       reduce('wheelDrag', e.pointerId ?? 0, null, (e.clientX ?? 0) - state.wheel.startX, touchSettings.steerSensitivity); emit(); };
-    const wUp = e => { if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
+    const wUp = e => { if (e.type === 'pointerup' && e.button !== undefined && e.button !== 0) return; /* r247 إفلات يمين كان يقتل سحب طارة بالشمال */ if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
       reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); };
     for (const [t, f] of [['pointerdown', wDown], ['pointermove', wMove], ['pointerup', wUp], ['pointercancel', wUp], ['lostpointercapture', wUp], ['contextmenu', e => e.preventDefault?.()]]) { /* r231 قائمة سياق الطارة */
       wheelEl.addEventListener(t, f); wheelHandlers.push([t, f]); }

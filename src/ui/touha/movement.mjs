@@ -260,7 +260,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const wantRun = (input?.run === true || input?.run === 'true') && rule.canRun /* run:'false' النصية كانت تجري */ && !state.exhausted && state.stamina > 0.05;
   const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
   const base = (wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk)) * rule.speedMul;
-  const target = analog * base < 0.06 ? 0 : analog * base; // لا زحف صامت
+  let target = analog * base < 0.06 ? 0 : analog * base; if (target > 0 && len > 0.12) { const align247 = (ix * Math.sin(state.heading) + iz * Math.cos(state.heading)) / len; if (align247 < 0.5) target *= Math.max(0.25, (align247 + 1) / 1.5); } /* r247 moonwalk: سرعة كاملة وظهره لاتجاهها 0.47ث فوق 90 درجة */ // لا زحف صامت
   const dx = len > 0.12 ? (ix / len) * target : 0;
   const dz = len > 0.12 ? (iz / len) * target : 0;
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
@@ -481,7 +481,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       let closing = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; const rx = state.x - cx, rz = state.z - cz; const rl = Math.hypot(rx, rz) || 1; const cv = (rx * b.vx + rz * b.vz) / rl; /* r85 إشارة الاقتراب كانت معكوسة: عربية مبتعدة تقذف البطل بسرعتها */ if (cv > closing) closing = cv; }
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
       let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.min(4.0, Math.max(2.2, dynSpeed * 0.65))); } // r73 هروب جانبي بسقف 4م/ث لا 12-27، ودفع التلامس تحت يحمل البطل مع الصدام
-      const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : SPEEDS.walk * 1.5, best.d / 0.25))); // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4
+      const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, best.d / 0.25))); /* r247 هروب ساكن كان 2.1م/ث ستة أضعاف سقف باب+حزام */ // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       // r73 دفع تلامس عمودي على المخرج: صدام عربية جاية في الوش يحمل البطل
       // قدامها وهو بينزاح جانبيًا بسرعة بشرية، بدل قذفه جانبيًا 12-27م/ث أو
@@ -530,14 +530,14 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // جريًا) وتسارع زاوي محدود. كان الأسي بمعدل 10 يقفز 27.6° في فريم واحد عند
   // الانعكاس. عند سرعة منخفضة الجسم يبدأ اللف نحو الإدخال قبل بناء السرعة.
   let desiredHeading = null, turnDiff = 0;
-  if (target > 0 && speed <= 0.35) desiredHeading = Math.atan2(ix, iz);
+  if (target > 0 && speed <= 0.35 && !(hit && speed > 0.1)) desiredHeading = Math.atan2(ix, iz); /* r247 زحف ركن جانبي والجسم ثابت 45 درجة ثانية كاملة */
   else if (speed > 0.35) desiredHeading = Math.atan2(state.vx, state.vz);
   else if (state.moving) desiredHeading = Math.atan2(state.vx, state.vz);
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
-    const maxRate = 4.2 - 1.8 * Math.min(1, speed / SPEEDS.run);
+    const maxRate = (speed <= 0.35 ? 6.5 : 4.2) - 1.8 * Math.min(1, speed / SPEEDS.run); /* r247 لف أسرع واقفًا/بطيئًا: moonwalk فوق 90 درجة كان 0.45ث */
     const desRate = Math.min(maxRate, Math.max(-maxRate, diff * 7));
-    const dRate = desRate - state.turnRate, maxDRate = 22 * step;
+    const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 44 : 22) * step; /* r247 تسارع زاوي واقفًا */
     state.turnRate += Math.min(maxDRate, Math.max(-maxDRate, dRate));
     const dHeading = state.turnRate * step;
     if (Math.sign(dHeading) === Math.sign(diff) && Math.abs(dHeading) >= Math.abs(diff)) {
@@ -568,8 +568,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const turningInPlace = rule.canWalk && speed <= 0.35 && Math.abs(state.turnRate) > 0.2 && (target === 0 || Math.abs(turnDiff) > 0.1); /* r197 دوران قصور بعد إفلات الإدخال كان 25° بلا خطوات: تمثال يدور */
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(Math.max(speed, target) * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen; /* r224 سقف طور كان ينقص إزاحة مساعدة الركن حتى 43% */
-    state.strideLen224 = strideLen; state.phaseRate224 = step > 0 ? dispPhase184 / step : 0;
-    const turnPhase184 = Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) * step; /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
+    state.strideLen224 = strideLen;
+    const turnPhase184 = Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) * step; state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }

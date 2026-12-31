@@ -21,19 +21,19 @@ export const JOINT_LIMITS = Object.freeze({
 // (دوران قاعدة الإبهام ليواجه الأصابع؛ بلا معارضة يبدو الإبهام مثنيًا في
 // مستوى الأصابع نفسه وهو ما لا يفعله إبهام حقيقي في أي مسكة).
 export const GRIP_POSES = {
-  none:     { thumb: 0.20, index: 0.20, middle: 0.24, ring: 0.28, pinky: 0.32, spread: 0.20, wrist: 0.00, opposition: 0.15 }, /* r224 خنصر راحة 114 درجة: شلال راحة واقعي 70-90 */
-  phone:    { thumb: 0.40, index: 0.24, middle: 0.27, ring: 0.31, pinky: 0.45, spread: 0.10, wrist: 0.15, opposition: 0.85 }, /* r224 رسغ مثني 20 درجة وأصابع تحفر في ظهر مسطح وإبهام خطاف 39 درجة: رسغ بسط خفيف وأصابع أفرود */ // أصابع مفرودة خلف ظهر مسطح (انحناء .5 كان يلف 127° كقبضة ويخترق الظهر)؛ خنصر تحت القاعدة أكثر
-  door:     { thumb: 0.35, index: 0.70, middle: 0.75, ring: 0.80, pinky: 0.85, spread: 0.06, wrist: -0.10, opposition: 0.35 }, // خطاف أصابع خلف مقبض باب والإبهام فوقه، لا معارضة قبضة كاملة
-  steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.88, pinky: 0.82, spread: 0.05, wrist: 0.10, opposition: 0.55 },
-  gear:     { thumb: 0.45, index: 0.72, middle: 0.76, ring: 0.80, pinky: 0.78, spread: 0.08, wrist: -0.15, opposition: 0.60 },
-  bag:      { thumb: 0.35, index: 0.62, middle: 0.68, ring: 0.72, pinky: 0.78, spread: 0.02, wrist: -0.05, opposition: 0.35 }, /* r219 قبضة جركن كانت قبضة مغلقة 255 درجة لا خطاف حمل */
-  tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
-  key:      { thumb: 0.38, index: 0.35, middle: 0.38, ring: 0.55, pinky: 0.62, spread: 0.04, wrist: 0.10, opposition: 0.90 }, /* r224 بنصر/خنصر قرصة 199/217 درجة أطراف مغروسة في الكف */ // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
+  none:     { thumb: 0.15, index: 0.15, middle: 0.18, ring: 0.22, pinky: 0.26, spread: 0.08, wrist: 0.00, opposition: 0.12 } /* r247 شلال راحة وانتشار 9.2 درجة كان مروحة */, /* r224 خنصر راحة 114 درجة: شلال راحة واقعي 70-90 */
+  phone:    { thumb: 0.30, index: 0.18, middle: 0.20, ring: 0.24, pinky: 0.38, spread: 0.10, wrist: 0.00, opposition: 0.65 } /* r247 معارضة 48.7 درجة وIP 29 لا تلامس اللبة الشاشة */, /* r224 رسغ مثني 20 درجة وأصابع تحفر في ظهر مسطح وإبهام خطاف 39 درجة: رسغ بسط خفيف وأصابع أفرود */ // أصابع مفرودة خلف ظهر مسطح (انحناء .5 كان يلف 127° كقبضة ويخترق الظهر)؛ خنصر تحت القاعدة أكثر
+  door:     { thumb: 0.40, index: 0.58, middle: 0.62, ring: 0.66, pinky: 0.70, spread: 0.06, wrist: 0.05, opposition: 0.40 } /* r247 خطاف باب كان قبضة 217 درجة */, // خطاف أصابع خلف مقبض باب والإبهام فوقه، لا معارضة قبضة كاملة
+  steering: { thumb: 0.35, index: 0.68, middle: 0.72, ring: 0.75, pinky: 0.78, spread: 0.05, wrist: 0.00, opposition: 0.40 } /* r247 خنصر أقل من بنصر يكسر الشلال وإبهام 9-3 ممدود لا IP50 */,
+  gear:     { thumb: 0.38, index: 0.58, middle: 0.62, ring: 0.66, pinky: 0.68, spread: 0.08, wrist: 0.22, opposition: 0.50 } /* r247 كف فوق مقبض يحتاج بسط رسغ لا ثني */,
+  bag:      { thumb: 0.50, index: 0.50, middle: 0.55, ring: 0.60, pinky: 0.65, spread: 0.02, wrist: 0.08, opposition: 0.60 } /* r247 إبهام جركن غير مقفل والحلقة تنزلق */, /* r219 قبضة جركن كانت قبضة مغلقة 255 درجة لا خطاف حمل */
+  tray:     { thumb: 0.30, index: 0.12, middle: 0.08, ring: 0.12, pinky: 0.16, spread: 0.52, wrist: 0.38, opposition: 0.42 } /* r247 خنصر صينية يخترق وانتشار 9.9 درجة/فجوة تحت حمل */,
+  key:      { thumb: 0.30, index: 0.28, middle: 0.30, ring: 0.45, pinky: 0.52, spread: 0.04, wrist: 0.05, opposition: 0.78 }, /* r224 بنصر/خنصر قرصة 199/217 درجة أطراف مغروسة في الكف */ // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
   // r131: قبضة جادون موتوسيكل — أصابع ملفوفة على قبضة مطاطية
   // (~32مم) والإبهام تحتها، رسغ مبسوط قليلًا فوق الجادون؛
   // وحزام ميكروباص معلّق — خطاف أصابع داخل الحلقة وإبهام ساند.
-  motorcycle: { thumb: 0.62, index: 0.86, middle: 0.90, ring: 0.92, pinky: 0.88, spread: 0.03, wrist: 0.22, opposition: 0.48 },
-  strap:      { thumb: 0.30, index: 0.78, middle: 0.84, ring: 0.88, pinky: 0.90, spread: 0.08, wrist: -0.05, opposition: 0.25 },
+  motorcycle: { thumb: 0.45, index: 0.72, middle: 0.76, ring: 0.79, pinky: 0.82, spread: 0.03, wrist: 0.15, opposition: 0.42 },
+  strap:      { thumb: 0.50, index: 0.62, middle: 0.68, ring: 0.72, pinky: 0.76, spread: 0.08, wrist: 0.22, opposition: 0.55 } /* r247 خنصر حزام 230 درجة قبضة مغلقة لا خطاف */,
 };
 
 for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
@@ -475,7 +475,7 @@ export function createGripAnimator(initial = 'none') {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // r72 لا تمديد مدة بعد قص السرعة: كان يضخم تجاوز Hermite فوق الحد المعلن // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
     for (const k of POSE_KEYS) { // خفض أدنى فقط لبقاء Hermite داخل الحد: سقف المسافة كان يجمّد إصبعًا صادف الهدف بسرعة 1.69/ث
-      const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : 1, Math.max(f[k], target[k]) + 0.08), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : 0, Math.min(f[k], target[k]) - 0.08); // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
+      const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : 1, Math.max(f[k], target[k]) + 0.03), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : 0, Math.min(f[k], target[k]) - 0.03); /* r247 تجاوز 0.08 نحو 20 درجة داخل الشيء */ // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
       const inside = s => { for (let i = 0; i <= 32; i++) { const u = i / 32;
         const val = (2*u**3-3*u**2+1)*f[k] + (u**3-2*u**2+u)*d*v[k]*s + (-2*u**3+3*u**2)*target[k];
         if (val < lo - 1e-9 || val > hi + 1e-9) return false; } return true; };
@@ -749,7 +749,7 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
     // r83 يد صلبة: كف على المقبض ورسغ = كف − handDir×0.08 (كان رسغ فوق المقبض فانحراف كف 78مم عن الأساس)
     hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y - GEAR_FD[1] * 0.08, z: knobAbs.z - GEAR_FD[2] * 0.08 },
     wrist: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y - GEAR_FD[1] * 0.08, z: knobAbs.z - GEAR_FD[2] * 0.08 },
-    pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); const bp = GRIP_POSES.bag, kk = 0.25 * squeeze; for (const key of POSE_KEYS) gp[key] = gp[key] + (bp[key] - gp[key]) * kk; return gp; })(),
+    pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); for (const key of ['index','middle','ring','pinky','thumb']) gp[key] = Math.min(1, gp[key] + 0.05 * squeeze); gp.opposition = Math.min(1, gp.opposition + 0.05 * squeeze); return gp; })(), /* r247 شد النقلة كان يمزج نحو bag الأرخى فيرخي القبضة فعليًا */
     handFrame: (() => { // r83 إطار يد صلبة: palm=wrist+handDir×0.08 بالضبط زي الدركسيون، det=+1
       const F = { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] }; // أصابع منسدلة للأمام على المقبض
       const P = norm3({ x: 0, y: F.z, z: -F.y }); // كف لأسفل مائل، متعامد مع F
@@ -782,8 +782,8 @@ export function phoneThumb(t, opts = {}) {
   let dAng = angEnd - angStart; dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng)); const a = angStart + dAng * k; // لا دوران 302° لموبايل قصير
   const r = Math.max(0.05, Math.min(0.095, radStart + (radEnd - radStart) * k)); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
-  const opposition = 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) - 0.0 * k; /* r242 نهاية مسح الإبهام كانت تقفز opposition 0.55 بدل وضعية phone ‏0.85 */ // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
-  const pose = { ...GRIP_POSES.phone, thumb: 0.40 + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r242 نهاية المسح = وضعية phone thumb 0.40 بلا قفزة */, opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
+  const opposition = GRIP_POSES.phone.opposition + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r247 نهاية المسح تتبع وضعية phone لا رقمًا قديمًا */ - 0.0 * k; /* r242 نهاية مسح الإبهام كانت تقفز opposition 0.55 بدل وضعية phone ‏0.85 */ // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
+  const pose = { ...GRIP_POSES.phone, thumb: GRIP_POSES.phone.thumb + 0.10 * Math.sin(Math.PI * clamp01(t)) /* r242 نهاية المسح = وضعية phone thumb 0.40 بلا قفزة */, opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
   const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9 && radStart >= 0.05 && radEnd >= 0.05; // البداية والنهاية: سقف الطول يقطع أيهما
   return { tip, cmc, opposition: pose.opposition, pose, angles: fingerAngles(pose), reached: reachedBoth && width >= 0.045, needsRegrip: !reachedBoth || width < 0.045 }; // r69 موبايل أصغر من 45مم يحتاج إعادة مسك معلنة // موبايل كبير: علم صريح لا توقف صامت
 }
@@ -888,7 +888,7 @@ export function fingerAngles(pose) {
   }
   const opposition = pose && Object.hasOwn(pose, 'opposition') ? clamp01(pose.opposition) : GRIP_POSES.none.opposition;
   out.thumb.opposition = opposition * JOINT_LIMITS.thumbOpposition;
-  out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.8; /* r224 انتشار صينية 0.65 كان مروحة 13 درجة بس مقابل 35-50 واقعيًا */ out.spreadPerGap = out.spread / 3; // 4 أصابع بينها 3 فجوات لا 4: الربع كان ينقص المروحة الكلية 25% عند التطبيق فجوةً فجوة
+  const avgCurl247 = ['index','middle','ring','pinky'].reduce((a,k)=>a+(pose && Object.hasOwn(pose,k) ? clamp01(pose[k]) : GRIP_POSES.none[k]),0)/4; out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.8 * (1 - 0.75 * avgCurl247); /* r247 انتشار لا ينكمش مع الثني: قبضة+مروحة كاملة مستحيلة */ /* r224 انتشار صينية 0.65 كان مروحة 13 درجة بس مقابل 35-50 واقعيًا */ out.spreadPerGap = out.spread / 3; // 4 أصابع بينها 3 فجوات لا 4: الربع كان ينقص المروحة الكلية 25% عند التطبيق فجوةً فجوة
   out.wrist = Number.isFinite(pose?.wrist) ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, pose.wrist)) : 0;
   out.wristDeviation = Number.isFinite(pose?.wristDeviation) ? Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, pose.wristDeviation)) : 0; // r84
   return out;

@@ -87,7 +87,7 @@ function attachTouhaUiInner(opts = {}) {
   { const rs = restorePhoneState(savedLocal && typeof savedLocal === 'object' ? savedLocal : {}); // r65: أيام/رسائل/شارات تعيش إعادة التحميل، لا حاجة بيت تتضاعف
     phone.rolloverDays = rs.rolloverDays; phone.lastRolloverDay = rs.lastRolloverDay;
     phone.history = rs.history; phone.unread = rs.unread; phone.inbox = rs.inbox;
-    phone.ledger = cleanLedger(savedLocal?.ledger); }
+    phone.ledger = cleanLedger(savedLocal?.ledger); if (rs.offer) phone.offer = rs.offer; if (rs.nextOffer) phone.nextOffer = rs.nextOffer; if (rs.activeJob) phone.activeJob = rs.activeJob; } /* r247 عروض/طلب محفوظ كان يختفي عند أول sync */
   const ownAudio = !audio;
   const savedVol = saved01(game.volume) ?? NaN; // حجم Infinity ممتلئ لا افتراضي
   const snd = audio ?? createAudioEngine({ maxVoices: { low: 8, medium: 12, high: 20 }[playerSettings?.quality] ?? 12, volume: Number.isFinite(savedVol) ? savedVol : 0.8 });
@@ -107,7 +107,7 @@ function attachTouhaUiInner(opts = {}) {
   const battRound = () => { const r = Math.round(phone.battery * 100) / 100; return phone.battery > 0.05 && r <= 0.05 ? 0.051 : r; }; // تقريب لا يعبر لاتش الموت: حي 5.04% لا يموت عند reload
   const saveLocal = (force = false, adopt = true, changed = null) => { try { if (hostStale) changed = []; /* r69 تبويب stale يتبنّى بس ولا يكتب فوق الحي بأي فعل */ lastSavedAt = stamp(lastSavedAt);
       const sndVol = () => { try { return snd.volume; } catch { return undefined; } }, sndMut = () => { try { return !!snd.muted; } catch { return false; } };
-      const localBody = () => ({ battery: battRound(), phoneDead: !!phone.dead, volume: sndVol(), muted: sndMut(), settings: playerSettings, rolloverDays: phone.rolloverDays ?? [], lastRolloverDay: phone.lastRolloverDay ?? null, history: phone.history, unread: phone.unread, inbox: phone.inbox, ledger: phone.ledger ?? [] }); // r65
+      const localBody = () => ({ battery: battRound(), phoneDead: !!phone.dead, volume: sndVol(), muted: sndMut(), settings: playerSettings, rolloverDays: phone.rolloverDays ?? [], lastRolloverDay: phone.lastRolloverDay ?? null, history: phone.history, unread: phone.unread, inbox: phone.inbox, ledger: phone.ledger ?? [], offer: phone.offer ?? null, nextOffer: phone.nextOffer ?? null, activeJob: phone.activeJob ?? null }); /* r247 localBody كان يمحو العروض والطلب النشط من الحفظ */ // r65
       const battR = battRound(), deadB = !!phone.dead, volB = sndVol(), mutB = sndMut();
       if (!force && battR === chkBatt && deadB === chkDead && volB === chkVol && mutB === chkMuted
           && playerSettings === chkSettings && Date.now() - lastCheckedAt < 1000) return; // نفس الجسم المفحوص بحقوله: لا تسلسل/قراءة/تحليل كل مزامنة
@@ -124,7 +124,7 @@ function attachTouhaUiInner(opts = {}) {
         if (saved01(cur.battery) !== null) { const wasDeadA = phone.dead, wasOpenA = phone.open; phone.battery = saved01(cur.battery); phone.dead = phone.battery <= 0.05; if (phone.dead) phone.open = false; if (phone.dead && (!wasDeadA || wasOpenA)) deathPending = true; game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery; } // بطارية ≤٥٪ ميتة ولو الحفظ قال phoneDead:false
         if (saved01(cur.volume) !== null) { try { snd.setVolume?.(saved01(cur.volume)); } catch {} game.volume = snd.volume; }
         if (typeof cur.muted === 'boolean' || cur.muted === 'true' || cur.muted === 'false') { try { snd.setMuted?.(cur.muted === true || cur.muted === 'true'); } catch {} game.muted = !!snd.muted; }
-        { const rs2 = restorePhoneState(cur); if ('rolloverDays' in cur || 'lastRolloverDay' in cur) { phone.rolloverDays = rs2.rolloverDays; phone.lastRolloverDay = rs2.lastRolloverDay; } if ('history' in cur) phone.history = rs2.history; if ('unread' in cur) phone.unread = rs2.unread; if ('inbox' in cur) phone.inbox = rs2.inbox; if ('ledger' in cur) phone.ledger = cleanLedger(cur.ledger); } // r66 تبنّي تبويب بدفتر منظّف
+        { const rs2 = restorePhoneState(cur); if ('rolloverDays' in cur || 'lastRolloverDay' in cur) { phone.rolloverDays = rs2.rolloverDays; phone.lastRolloverDay = rs2.lastRolloverDay; } if ('history' in cur) phone.history = rs2.history; if ('unread' in cur) phone.unread = rs2.unread; if ('inbox' in cur) phone.inbox = rs2.inbox; if ('ledger' in cur) phone.ledger = cleanLedger(cur.ledger); if ('offer' in cur) phone.offer = rs2.offer; if ('nextOffer' in cur) phone.nextOffer = rs2.nextOffer; if ('activeJob' in cur) phone.activeJob = rs2.activeJob; } // r66 تبنّي تبويب بدفتر منظّف
         if (cur.settings) { const before = { ...playerSettings }; playerSettings = cleanSettings(cur.settings, playerSettings); hud?.setSettings?.(playerSettings); const diff = {}; for (const k of Object.keys(playerSettings)) if (before[k] !== playerSettings[k]) diff[k] = playerSettings[k]; if (Object.keys(diff).length) { safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); if (!destroyed) safe(() => onSettings?.(diff, { ...playerSettings })); } } // تبنّي تبويب: partial حقيقي لا فاضي يضيّع الجودة
         if (!changed || !changed.length) { const repaired = localBody();
           if (!hostStale && JSON.stringify(repaired) !== lastSavedJson) { const atR = Math.max(Date.now(), cur.at + 1); try { store?.setItem?.('touha-phone-v1', JSON.stringify({ ...repaired, at: atR })); lastSavedJson = JSON.stringify(repaired); lastSavedAt = atR; localWarned = false; pendingAlerts145.saveWarn = false /* actSuspend146 حفظ نجح بعد فشل مخفي: تحذير قديم لا يطلع كاذبًا عند الرجوع */; } catch { warnLocalSave(); } } // حفظ أحدث ناقص يُصلح بقائمة بيضاء: موبايل ميت لا يبعث عند الإغلاق
@@ -154,8 +154,8 @@ function attachTouhaUiInner(opts = {}) {
           && (cur.lastRolloverDay ?? null) === (body.lastRolloverDay ?? null)
           && JSON.stringify(cur.unread ?? null) === JSON.stringify(body.unread ?? null)
           && JSON.stringify(cur.inbox ?? null) === JSON.stringify(body.inbox ?? null)
-          && JSON.stringify(cur.ledger ?? null) === JSON.stringify(body.ledger ?? null) // r66 حذف خارجي لحقول r65 يُصلح لا يكذب dedupe
-          && Object.keys(cur).every(k => ['battery','phoneDead','volume','muted','settings','at','rolloverDays','lastRolloverDay','history','unread','inbox','ledger'].includes(k));
+          && JSON.stringify(cur.ledger ?? null) === JSON.stringify(body.ledger ?? null) && JSON.stringify(cur.offer ?? null) === JSON.stringify(body.offer ?? null) && JSON.stringify(cur.nextOffer ?? null) === JSON.stringify(body.nextOffer ?? null) && JSON.stringify(cur.activeJob ?? null) === JSON.stringify(body.activeJob ?? null) // r66 حذف خارجي لحقول r65 يُصلح لا يكذب dedupe
+          && Object.keys(cur).every(k => ['battery','phoneDead','volume','muted','settings','at','rolloverDays','lastRolloverDay','history','unread','inbox','ledger','offer','nextOffer','activeJob'].includes(k));
         if (curOk) return; /* حُذف/فُسد خارجيًا: أعد الكتابة لا كذبة dedupe */ }
       const urgent = body.phoneDead !== lastSavedDead || body.volume !== lastSavedVol || body.muted !== lastSavedMuted || settingsJson !== lastSavedSettings;
       if (!force && !urgent && Date.now() - lastSavedWriteAt < 5000) return; // أفعال صريحة تحفظ فورًا لا تضيع بالخنق // بطارية float تتغير كل sync: كتابة كل 5ث بس، والموت/الصوت فورًا
