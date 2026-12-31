@@ -278,7 +278,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // (70+28 عمودية+28 ذراعها)×8 تسقط بـdrawRange ووجه القراءة
   // يفضل. أعمدة/قوائم جوانب quad: 168×8 بدل 10 صندوق trim.
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
-  assert.equal(city.stats.signLowDropTris, 1040); // +4 يفط معالم (عيادة/نادٍ/كوبري×2) ×8
+  assert.equal(city.stats.signLowDropTris, 480); // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
   assert.equal(city.stats.poleQuadPoles, 169); // +عمود سلة النادي
   assert.equal(city.stats.poleQuadTris, 169 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
