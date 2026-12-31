@@ -9,11 +9,11 @@
 
 export const PALMS = Object.freeze({
   roadHalf: 7,        // نصف عرض الطريق (ROAD_W=14 في city.mjs)
-  zebraInner: 7.3,    // نطاق الزيبرا من مركز التقاطع: 7.3..9.9 (index)
-  zebraOuter: 9.9,
-  zebraHalfSpan: 5.9, // امتداد الزيبرا عرضيًا عن مركز الطريق العابر
+  zebraInner: 7.3,    // نطاق الزيبرا من مركز التقاطع: 7.3..10.7 (markings.mjs حزمة q)
+  zebraOuter: 10.7,   // كان 9.9 قبل تعميق النطاق لـ3.4م
+  zebraHalfSpan: 6.3, // امتداد الزيبرا عرضيًا: 11 خطًا × pitch1.2 + 0.6 = 12.6/2 (كان 5.9)
   zebraClear: 2.0,    // خلوص مركز النخلة عن مغلّف نطاق الزيبرا
-  stopAt: 10.6,       // خط التوقف من مركز التقاطع (index)
+  stopAt: 12.2,       // خط التوقف من مركز التقاطع (markings stopOffset، كان 10.6)
   stopClear: 1.0,     // خلوص عن خط التوقف
   cornerZ: 8.6,       // هدف الترحيل: |z-cz| عند ركن الرصيف
   medianHalf: 1.2,    // جزيرة x=0 بعرض 2.4 (median.mjs)
@@ -70,15 +70,23 @@ function crossingRects(centers) {
   const zebras = [], stops = [];
   const edge = Math.max(...centers.map(Math.abs));
   for (const cx of centers) for (const cz of centers) for (const side of [-1, 1]) {
-    if (!(cz === -edge && side === -1)) // شمال cz=-180 كورنيش: لا زيبرا
+    // لا عبور/خط توقف خارجي عند حواف المدينة الأربع (مرآة markings حزمة r):
+    // النطاق الخارجي بره نهاية الأسفلت ±187 (شمالًا كورنيش/بحر).
+    // min/max مطبّعة: side=-1 كان يقلب المستطيل فيفسد rectDist.
+    const lo = Math.min(side * PALMS.zebraInner, side * PALMS.zebraOuter);
+    const hi = Math.max(side * PALMS.zebraInner, side * PALMS.zebraOuter);
+    if (!(cz === -edge && side === -1) && !(cz === edge && side === 1)) {
       zebras.push({ minX: cx - PALMS.zebraHalfSpan, maxX: cx + PALMS.zebraHalfSpan,
-        minZ: cz + side * PALMS.zebraInner, maxZ: cz + side * PALMS.zebraOuter });
-    zebras.push({ minX: cx + side * PALMS.zebraInner, maxX: cx + side * PALMS.zebraOuter,
-      minZ: cz - PALMS.zebraHalfSpan, maxZ: cz + PALMS.zebraHalfSpan });
-    stops.push({ minX: cx + side * 3.1 - 2.8, maxX: cx + side * 3.1 + 2.8,
-      minZ: cz + side * PALMS.stopAt - 0.225, maxZ: cz + side * PALMS.stopAt + 0.225 });
-    stops.push({ minX: cx + side * PALMS.stopAt - 0.225, maxX: cx + side * PALMS.stopAt + 0.225,
-      minZ: cz - side * 3.1 - 2.8, maxZ: cz - side * 3.1 + 2.8 });
+        minZ: cz + lo, maxZ: cz + hi });
+      stops.push({ minX: cx + side * 3.1 - 2.8, maxX: cx + side * 3.1 + 2.8,
+        minZ: cz + side * PALMS.stopAt - 0.225, maxZ: cz + side * PALMS.stopAt + 0.225 });
+    }
+    if (!(cx === -edge && side === -1) && !(cx === edge && side === 1)) {
+      zebras.push({ minX: cx + lo, maxX: cx + hi,
+        minZ: cz - PALMS.zebraHalfSpan, maxZ: cz + PALMS.zebraHalfSpan });
+      stops.push({ minX: cx + side * PALMS.stopAt - 0.225, maxX: cx + side * PALMS.stopAt + 0.225,
+        minZ: cz - side * 3.1 - 2.8, maxZ: cz - side * 3.1 + 2.8 });
+    }
   }
   return { zebras, stops };
 }
@@ -136,7 +144,7 @@ export function guardPalms(palms, roadCenters) {
       : 0;
     const sign = p.z >= cz ? 1 : -1;
     const cands = [];
-    for (const d of [PALMS.cornerZ, 11, 14, 17])
+    for (const d of [PALMS.cornerZ, 12, 14, 17]) // 12 لا 11: عند 11 خلوص الزيبرا 1.92<2 فيفشل دائمًا
       cands.push({ x: p.x, z: cz + sign * d }, { x: p.x, z: cz - sign * d });
     if (p.z <= -188) // نخلة كورنيش: الترحيل على x بعيدًا عن محور الجسر
       cands.unshift({ x: PALMS.pierX + 8, z: p.z }, { x: PALMS.pierX - 8, z: p.z });
