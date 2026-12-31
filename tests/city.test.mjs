@@ -483,6 +483,19 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   }
   assert.equal(city.plan.colliders.filter(k =>
     ['side-alley', 'cart', 'towel'].includes(k.kind)).length, 0);
+  // by: بصمة قواعد الـ100 يافطة ضد المصدّمات المبنية كلها
+  // (874 = 404 plan + 470 أثناء البناء: قوائم بوابات/صناديق/
+  // أحواض/نخل/أشجار...) لا مصدّمات الـplan بس؛ اختبار bx كان
+  // أعمى عن الـ470 فعدّت 4 قواعد داخلة مصدّمات بناء.
+  assert.ok(city.colliders.length > plan.colliders.length + 400,
+    'مصدّمات البناء مش موجودة في الفحص');
+  for (const sg of planStreetNameSigns()) {
+    const foot = { minX: sg.x - sg.baseHalf, maxX: sg.x + sg.baseHalf,
+      minZ: sg.z - sg.baseHalf, maxZ: sg.z + sg.baseHalf };
+    for (const c of city.colliders)
+      assert.ok(!rectsOverlap(foot, c),
+        `بصمة قاعدة يافطة (${sg.x},${sg.z}) داخلة مصدّم بناء ${c.kind}`);
+  }
   // الحارات البينية سطح quad بمثلثين فالمجموع لم يعد مضاعف 10.
   assert.ok(city.stats.cityLifeTris > 1200 && city.stats.cityLifeTris < 3000,
     `cityLifeTris ${city.stats.cityLifeTris}`);
@@ -1263,8 +1276,12 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
     // bx: ركن NE عند (-120,0) مزاح شرقًا على الرصيف (12.1,8.5)
     // حتى بصمة قاعدته .52 لا تدخل درجة مدخل العمارة الشمالية
     // (كانت داخلة .12م عند 11.2)؛ cornerOff ثابت 8.5.
-    const stepClear = sg.cx === -120 && sg.cz === 0 && sg.corner === 'NE';
-    assert.ok(stepClear ? (Math.abs(ox - 12.1) < 1e-9 && Math.abs(oz - 8.5) < 1e-9)
+    // by: 4 أركان مزاحة على رصيفها بعيدًا عن مصدّمات بناء
+    // (قائم/صندوق/نخلة/قصيص) وcornerOff ثابت؛ انظر city.mjs.
+    const clearOff = { '-120,0,NE': [12.9, 8.5], '-60,60,NW': [-13.15, 8.5],
+      '-60,120,NE': [8.9, 11.2], '0,0,NW': [-12.25, 8.5] }
+      [sg.cx + ',' + sg.cz + ',' + sg.corner];
+    assert.ok(clearOff ? (Math.abs(ox - clearOff[0]) < 1e-9 && Math.abs(oz - clearOff[1]) < 1e-9)
       : gasCorner ? (Math.abs(ox + 7.6) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
       : ((Math.abs(Math.abs(ox) - 11.2) < 1e-9 && Math.abs(Math.abs(oz) - 8.5) < 1e-9) ||
       (Math.abs(Math.abs(ox) - 8.5) < 1e-9 && Math.abs(Math.abs(oz) - 11.2) < 1e-9)),
