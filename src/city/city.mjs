@@ -2536,14 +2536,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const x0 = wx - 52, x1 = wx + 52, y0 = -.7, y1 = .5;
     const z0 = -205, z1 = -204.4;
     const sc = new THREE.Color(0x9a8f7a), col = [sc.r, sc.g, sc.b]; // مكوّنات Color لا rgb خام حتى لا يتغير اللون المرئي
+    // ck: سطح الجدار منطبق على سطح بلاطة الكورنيش ووجهه
+    // الجنوبي داخلها (z=-204.4 داخل -205..-187، y0..5) فلا
+    // يُريان؛ يبقى وجه البحر تحت y=0 والطرفان بنفس الارتفاع:
+    // -4 مثلثات/قطعة = -20 chunk تموّل لوحات ck.
     openingQuads.push(
-      [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col, [0, 1, 0]],
-      [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, [0, 0, 1]],
-      [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, [0, 0, -1]]);
+      [[x1, y0, z0], [x0, y0, z0], [x0, 0, z0], [x1, 0, z0], col, [0, 0, -1]]);
     if (wi === 4) openingQuads.push(
-      [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, [1, 0, 0]]);
+      [[x1, y0, z1], [x1, y0, z0], [x1, 0, z0], [x1, 0, z1], col, [1, 0, 0]]);
     if (wi === 0) openingQuads.push(
-      [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, [-1, 0, 0]]);
+      [[x0, y0, z0], [x0, y0, z1], [x0, 0, z1], [x0, 0, z0], col, [-1, 0, 0]]);
   });
   // درابزين الكورنيش في خلايا trim (شريحة أداء): كان bucket دائم
   // الظهور؛ دلوقتي يُحجب بالمسافة/الـfrustum مع خليته، والقضبان
@@ -3447,8 +3449,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // (كان جذعًا مصغرًا؛ الوحدة المدمجة فيها قلب نخلة لا يناسب شمسية).
     const UMB_C = [0xc1272d, 0x2e7d8c, 0xf2c14e, 0x1565c0, 0xf3ead8];
     for (const um of beach.umbrellas) {
-      pushTrim(M(um.x, 1.05, um.z, .1, 2.1, .1, 0, um.tilt, um.tilt),
-        new THREE.Color(0xe8e0d0));
+      // ck: قمة العمود (y=2.1) داخل مخروط القبة (قاعدته 1.64
+      // وقمته 2.46) فوجها العلوي مدفون؛ جوانب quads مستقيمة
+      // بنفس الموضع/المقاس 8 بدل 10 = -36 chunk (18 شمسية).
+      pushSideQuads(um.x, 1.05, um.z, .1, 2.1, .1, 0xe8e0d0);
       // القبة تُدمج مع معالم الحجر تحت (نفس المقاس/الموضع) حتى يبقى
       // bucket السعف نخلًا فقط فيتبدل هندسته في Low (تحت) بلا تشويهها.
       umbrellaCanopies.push({ x: um.x, y: 2.05, z: um.z, tilt: um.tilt,
@@ -4064,7 +4068,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           put(b, u - W / 2 + .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a), trimMats, trimColors, false, 'faceSide1');
           put(b, u + W / 2 - .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a), trimMats, trimColors, false, 'faceSide0');
           put(b, u, botY + .06, .21, W - .02, .12, .09, C(0x3d454c), trimMats, trimColors, false, 'faceTop'); // قضيب قاع: وجه+سطح، بطن النصف عند 1.42م لا يُرى من عين الشارع
-          if (cs === 2) put(b, u, .29, .245, .16, .22, .06, C(0x2b2f33)); // قفل على قضيب القاع (.18-.30م) يلامس وجه الشرائح .215؛ كان مركز .58م عائمًا فوق القضيب بفجوة شرائح مكشوفة (سماح 17:45)
+          if (cs === 2) put(b, u, .29, .245, .16, .22, .06, C(0x2b2f33), trimMats, trimColors, 'noBack'); // ck: ظهر القفل منطبق على وجه الشرائح .215 فمحذوف، -2/قفل // قفل على قضيب القاع (.18-.30م) يلامس وجه الشرائح .215؛ كان مركز .58م عائمًا فوق القضيب بفجوة شرائح مكشوفة (سماح 17:45)
         } }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
@@ -6034,6 +6038,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
          P(.975, .84, 1.33), P(-1.175, .84, 1.33), bc, [0, 1, 0]],
         [P(-2.2, -.98, .022), P(2.2, -.98, .022),
          P(2.2, .98, .022), P(-2.2, .98, .022), shade, [0, 1, 0]]);
+      // ck: لوحة معدنية خلفية بيضاء .46x.17م على وجه المؤخرة
+      // (a=-2.11، y .38-.55) quad واحد = +2 مثلث/عربية،
+      // مموّلة بجدار بحري -20 وأقفال شيش -12 وأعمدة شماسي -36.
+      const pn = v ? [0, 0, -car.dir] : [-car.dir, 0, 0];
+      openingQuads.push(
+        [P(-2.11, -.23, .38), P(-2.11, .23, .38),
+         P(-2.11, .23, .55), P(-2.11, -.23, .55),
+         [.92, .93, .94], pn]);
       for (const a of [-1.35, 1.35]) for (const o of [-.885, .885]) {
         const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
         openingQuads.push(
@@ -6989,7 +7001,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 32, // ci: 10+10+2+8+2
+    parkedCars, parkedCarTris: parkedCars * 34, // ck: 32 + لوحة خلفية 2
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
