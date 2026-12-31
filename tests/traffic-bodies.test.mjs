@@ -4,7 +4,8 @@
 import { readFileSync, statSync } from "node:fs";
 import {
   TRAFFIC_BODY_SPECS, trafficBodySpec, normalizeTrafficType,
-  buildTrafficVehicle, _PARTS_FOR_TEST,
+  buildTrafficVehicle, loadVehicleAtlas, cancelVehicleAtlasLoad,
+  _PARTS_FOR_TEST,
 } from "../src/vehicles/traffic_bodies.mjs";
 const { PART_BUILDERS, WHEELS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
@@ -56,7 +57,10 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   const { lo, hi } = bounds(PART_BUILDERS[type]());
   console.log(type, "bounds x", lo[0].toFixed(2), hi[0].toFixed(2),
     "y", lo[1].toFixed(2), hi[1].toFixed(2), "z", lo[2].toFixed(2), hi[2].toFixed(2));
-  check(`${type} length within spec+0.35`, hi[2] - lo[2] <= spec.length + 0.35);
+  // Visual body must stay inside the collision box (halfLen), not
+  // merely near it: proud trim used to poke 6cm past the truck nose.
+  check(`${type} body inside halfLen`, lo[2] >= -spec.halfLen - 0.01 &&
+    hi[2] <= spec.halfLen + 0.01);
   check(`${type} height within spec+0.1`, hi[1] <= spec.height + 0.1);
   check(`${type} nothing below ground`, lo[1] > -0.02);
   check(`${type} wheels`, WHEELS[type].length === (type === "motorcycle" ? 2 : 4));
@@ -70,9 +74,11 @@ class Obj { constructor() { this.children = []; this.parent = null; this.positio
   add(...cs) { for (const c of cs) { c.parent = this; this.children.push(c); } } }
 class Geo { constructor() { const a = { count: 3, getX: () => 0, getY: () => 0, getZ: () => 0 };
     this.attributes = { position: a, normal: a, uv: a }; this.index = { count: 3, getX: i => i }; }
-  applyMatrix4() {} setAttribute() {} setIndex() {} dispose() {} }
+  applyMatrix4() {} setAttribute() {} setIndex() {}
+  dispose() { this.disposed = (this.disposed || 0) + 1; } }
 class Mat { constructor(o) { Object.assign(this, o); this.color = { hex: o?.color,
-  setHex(h) { this.hex = h; } }; } }
+  setHex(h) { this.hex = h; } }; }
+  dispose() { this.disposed = (this.disposed || 0) + 1; } }
 const THREE = { Group: Obj,
   Mesh: class extends Obj { constructor(g, m) { super(); this.geometry = g; this.material = m; } },
   BoxGeometry: Geo, CylinderGeometry: Geo, PlaneGeometry: Geo, BufferGeometry: Geo,
@@ -96,6 +102,46 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   check(`${type} shadow casters are silhouette only`,
     meshes.filter(m => m.castShadow).length <= 5);
   check(`${type} no material arrays`, meshes.every(m => !Array.isArray(m.material)));
+}
+// dispose(): per-vehicle head/tail materials freed exactly once and
+// unregistered from the atlas registries; shared cached geometry and
+// materials survive for the rest of the fleet; second call is a no-op.
+{
+  const before = _PARTS_FOR_TEST.atlasRegistrySize();
+  const v = buildTrafficVehicle(THREE, { type: "microbus", detail: "low" });
+  check("build registers head/tail with atlas",
+    _PARTS_FOR_TEST.atlasRegistrySize() > before);
+  const meshes = [];
+  (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(v);
+  const sharedMats = [...new Set(meshes.map(m => m.material))]
+    .filter(m => m !== v.userData.headMat && m !== v.userData.tailMat);
+  const first = v.userData.dispose();
+  check("dispose frees head/tail once",
+    v.userData.headMat.disposed === 1 && v.userData.tailMat.disposed === 1 &&
+    first.materials === 2);
+  check("dispose preserves shared geometry/materials",
+    meshes.every(m => !m.geometry.disposed) &&
+    sharedMats.every(m => !m.disposed));
+  check("dispose unregisters from atlas registries",
+    _PARTS_FOR_TEST.atlasRegistrySize() === before);
+  const second = v.userData.dispose();
+  check("dispose idempotent", second.materials === 0 &&
+    v.userData.headMat.disposed === 1);
+}
+// A synchronous throw from TextureLoader must not wedge the loader:
+// the next call can still start a load.
+{
+  globalThis.document = {};
+  const throwing = { TextureLoader: class { load() { throw new Error("boom"); } } };
+  check("atlas sync throw returns false, no wedge",
+    loadVehicleAtlas(throwing) === false);
+  let started = false;
+  const working = { TextureLoader: class { load() { started = true; } },
+    SRGBColorSpace: "srgb" };
+  check("atlas load retries after sync throw",
+    loadVehicleAtlas(working) === true && started);
+  cancelVehicleAtlasLoad();
+  delete globalThis.document;
 }
 const fallback = buildTrafficVehicle(THREE, { type: "hovercraft", detail: "low" });
 check("unknown builds sedan", fallback.userData.type === "car" &&
