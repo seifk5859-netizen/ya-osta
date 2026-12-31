@@ -340,6 +340,17 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     dummy.rotation.set(rx, ry, rz); dummy.updateMatrix(); return dummy.matrix.clone();
   };
   const std = o => new THREE.MeshStandardMaterial(o);
+  // تكستشرات AI WebP لتمارا (seq466/467، حزمة p): تحميل غير متزامن، والخامة
+  // الإجرائية/اللون السادة يفضلوا بديل لحد التحميل ولو فشل — لا أسطح سوداء.
+  const aiTex = (file, rx, ry, apply) => {
+    if (typeof document === 'undefined' || !THREE.TextureLoader) return;
+    const url = new URL('../../assets/textures/' + file, import.meta.url).href;
+    new THREE.TextureLoader().load(url, tex => {
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry);
+      apply(tex);
+    }, undefined, () => {});
+  };
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
@@ -399,12 +410,23 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(160,160,160,${rnd() * .16})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
   }, rnd);
   if (asphaltTex) { asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping; asphaltTex.repeat.set(2, 40); }
-  const roadMats = [];
+  // رأسي وأفقي في bucketين: نفس repeat كان هيمطّ الأفقي (بلاطة 187×0.35م).
+  // بلاطة الأسفلت ~7×9.35م في الاتجاهين؛ +1 draw call معلن لرفاعي.
+  const roadMatsV = [], roadMatsH = [];
   for (const c of plan.roadCenters) {
-    roadMats.push(M(c, 0.01, 0, ROAD_W, CITY_SIZE + ROAD_W, 1, 0, -Math.PI / 2));
-    roadMats.push(M(0, 0.012, c, CITY_SIZE + ROAD_W, ROAD_W, 1, 0, -Math.PI / 2));
+    roadMatsV.push(M(c, 0.01, 0, ROAD_W, CITY_SIZE + ROAD_W, 1, 0, -Math.PI / 2));
+    roadMatsH.push(M(0, 0.012, c, CITY_SIZE + ROAD_W, ROAD_W, 1, 0, -Math.PI / 2));
   }
-  inst(new THREE.PlaneGeometry(1, 1), std({ map: asphaltTex, roughness: .95 }), roadMats, { receive: true });
+  const roadMatV = std({ map: asphaltTex, roughness: .95 });
+  const roadMatH = std({ map: asphaltTex, roughness: .95 });
+  inst(new THREE.PlaneGeometry(1, 1), roadMatV, roadMatsV, { receive: true });
+  inst(new THREE.PlaneGeometry(1, 1), roadMatH, roadMatsH, { receive: true });
+  aiTex('road-asphalt.webp', 2, 40, tex => {
+    roadMatV.map = tex; roadMatV.needsUpdate = true;
+    const th = tex.clone(); th.repeat.set(40, 2); th.needsUpdate = true;
+    roadMatH.map = th; roadMatH.needsUpdate = true;
+    if (asphaltTex && asphaltTex.dispose) asphaltTex.dispose();
+  });
   // خطوط الطريق (داشات+حواف) عند تمارا في index — لا نكررها هنا
 
   // أرصفة بلوكات
@@ -412,8 +434,18 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
     for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
       walkMats.push(M(bx, .09, bz, BLOCK - ROAD_W, .18, BLOCK - ROAD_W)); // 46م: لا تتجاوز حافة الأسفلت
-  walkMats.push(M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)); // بلاطة الكورنيش
-  inst(new THREE.BoxGeometry(1, 1, 1), std({ color: 0xcbbfa5, roughness: 1 }), walkMats, { receive: true });
+  const walkMat = std({ color: 0xcbbfa5, roughness: 1 });
+  inst(new THREE.BoxGeometry(1, 1, 1), walkMat, walkMats, { receive: true });
+  // بلاطة الكورنيش bucket لوحدها بنفس الخامة وrepeat على مقاسها (520×18م)
+  // بدل مطّ بلاطة الرصيف عليها؛ +1 draw call معلن. بلاطة رصيف ~5.75×2.875م.
+  const cornicheMat = std({ color: 0xcbbfa5, roughness: 1 });
+  inst(new THREE.BoxGeometry(1, 1, 1), cornicheMat,
+    [M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)], { receive: true });
+  aiTex('sidewalk-paving.webp', 8, 16, tex => {
+    walkMat.map = tex; walkMat.color.set(0xffffff); walkMat.needsUpdate = true;
+    const tc = tex.clone(); tc.repeat.set(90, 6); tc.needsUpdate = true;
+    cornicheMat.map = tc; cornicheMat.color.set(0xffffff); cornicheMat.needsUpdate = true;
+  });
 
   // مباني: bucket لكل نمط واجهة + لون حي عبر instanceColor + بلاطة سطح + بلكونات/مداخل
   const byVariant = new Map();
@@ -615,6 +647,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // عواميد نور: أعمدة + لمبات (مادة واحدة يتحكم فيها الليل)
   const lampGlowMat = std({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
   const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
+  // أثاث شارع AI (معدن مطلي أخضر غامق): أعمدة النور + درابزين الكورنيش.
+  // المقاعد في buckets مشتركة مع التكييف/trim فمش هتتغطى هنا (عيب معلن).
+  aiTex('street-furniture.webp', 2, 2, tex => {
+    lampMat.map = tex; lampMat.color.set(0xdfe8ea); lampMat.needsUpdate = true;
+    railMatC.map = tex; railMatC.color.set(0xdfe8ea); railMatC.needsUpdate = true;
+  });
   const lampPoleMats = plan.lamps.map(p => M(p.x, 3.25, p.z));
   const lampGlobeMats = plan.lamps.map(p => M(p.x, 6.6, p.z));
   // عواميد كورنيش مقصودة كل 32م على حافة البلاطة الجنوبية + مقاعد تواجه البحر
@@ -1416,6 +1454,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     shopFacadeVariants: shopFacadeVariants.size,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     shopAwningTexture: 'assets/textures/shop-awning.webp',
+    roadTexture: 'assets/textures/road-asphalt.webp',
+    sidewalkTexture: 'assets/textures/sidewalk-paving.webp',
+    streetFurnitureTexture: 'assets/textures/street-furniture.webp',
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
