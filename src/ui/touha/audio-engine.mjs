@@ -375,7 +375,7 @@ export function createAudioEngine(opts = {}) {
           try { if (sub) sub.detune.value = -5; } catch {} // r127 سب منحرف 5 سنت: جسم موتور مش نسخة مطابقة
           filter.type = 'lowpass'; filter.Q.value = 2;
           g.gain.value = 0.0001;
-          osc.connect(filter); sub?.connect(filter);
+          osc.connect(filter); if (sub) { const subGain = ctx.createGain(); subGain.gain.value = 0.5; sub.connect(subGain); subGain.connect(filter); } /* r184 السب كان كامل السعة مع الرئيسي فيدخل المشبّع بـ~2.0 ويقص؛ نص سعة جسم بلا تشويه */
           // r127 تشبع عادم خفيف (كان موعودًا في ترويسة الملف وغير منفذ): منحنى tanh
           // ثابت يُبنى مرة عند إنشاء الموتور، وفشله يرجع للتوصيل المباشر بلا كسر.
           let shaper = null;

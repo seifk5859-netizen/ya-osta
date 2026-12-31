@@ -562,9 +562,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   let footfalls = 0;
   const turningInPlace = target > 0 && speed <= 0.35 && Math.abs(turnDiff) > 0.1 && Math.abs(state.turnRate) > 0.2;
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
-    state.gaitPhase += state.moving
-      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen // دفع أسرع من الجري: خطوات بسقف جري لا 15.8/ث // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة واحدة لا 14 خطوة/ث
-      : Math.abs(state.turnRate) * step / (Math.PI / 3); // r72 لف 180 بخطوات قدم لا خطوة واحدة
+    const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen;
+    const turnPhase184 = Math.abs(state.turnRate) * step / (Math.PI / 3);
+    state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم

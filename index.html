@@ -234,6 +234,10 @@
   #handL::after{right:-9px;transform:rotate(-24deg)}#handR::after{left:-9px;transform:rotate(24deg)} /* r180 إبهامين ناحية مركز الطارة */
   @media (max-width:400px) and (min-height:421px){#wheelHud{width:84px;height:84px;bottom:calc(176px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 34px) 50%}#handR{transform-origin:calc(50% - 34px) 50%}}
   @media (pointer:coarse) and (min-height:421px){body:has(#touha-drive.td-manual) #minimap{bottom:calc(324px + (var(--td-scale,1) - 1)*33px + env(safe-area-inset-bottom,0px))}} /* r180 مينيماب المانويل فوق صف الغيار لا مدفونة وراه */
+
+  /* r184 seq874/891/893: عداد لا يدفن تحت عنقود اللمس ولا يركب أزرار التوجيه، وبداية لاندسكيب مضغوطة فعلًا */
+  @media (max-width:640px) and (min-height:421px){#speed{top:calc(186px + env(safe-area-inset-top,0px));width:88px;min-height:88px;padding:5px 4px}#speedVal{font-size:30px}#needle{height:30px}#gearGate{width:50px;height:26px}#rpmWrap{height:11px}}
+  @media (max-height:420px) and (orientation:landscape){#speed{width:76px;min-height:76px;padding:4px 3px}#speedVal{font-size:23px}#needle{height:24px}#gearGate{width:46px;height:23px}#gearVal{font-size:17px!important}#rpmWrap{height:9px;margin-top:3px}#wheelHud{width:84px;height:84px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}#start .card{padding:12px 18px;gap:7px}#start h1{font-size:24px}#startBtn{min-height:56px;font-size:19px;padding:10px 30px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -965,7 +969,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r183 · 2026-12-31'; // r182 داخلية ميكروباص من 26م + حذف راكب موتوسيكل مكرر فوق r181
+const BUILD_STAMP = 'build r184 · 2026-12-31'; // r182 داخلية ميكروباص من 26م + حذف راكب موتوسيكل مكرر فوق r181
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');

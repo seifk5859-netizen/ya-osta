@@ -98,7 +98,7 @@ export const TOUCH_CONTROLS_CSS = `
    فوق سقوف الأمان القديمة مع بقائها في الملف لاختباراتها. */
 #touha-drive button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
  background:rgba(8,15,22,.52);border:2px solid rgba(255,255,255,.55);color:#fff;
- box-shadow:0 4px 14px rgba(0,0,0,.4);text-shadow:0 1px 2px #000;font-size:24px;line-height:1;overflow:hidden;
+ box-shadow:0 4px 14px rgba(0,0,0,.4);text-shadow:0 1px 2px #000;font-size:24px;line-height:1;overflow:visible; /* r184 overflow:hidden كان يقص منطقة اللمس الموسعة ::after كلها */
  transition:transform .08s ease,background .08s ease}
 #touha-drive button small{font-size:calc(11.5px*var(--tp-text,1));font-weight:700;line-height:1.15;white-space:normal;text-align:center;flex:none;margin-top:2px}
 #touha-drive button[data-action=gas]{background:rgba(27,94,32,.55);border-color:#66bb6a;border-radius:20px}
