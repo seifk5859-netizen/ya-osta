@@ -1210,6 +1210,28 @@ check('r255 نور فرملة: الواقف مولع والموتوسيكل أخ
   assert.ok(brakeLightStep({ level: 0, on: false }, -1, 8, 99, 'car').level <= 0.8 + 1e-9);
   assert.equal(BRAKE_LIGHT.stopped, 0.3);
 });
+check('r258 نور فرملة: المركون مطفي ووقوف >30ث يحرر النور والحركة تصفر', () => {
+  // مركون صريح: لا يولع أصلًا رغم speed=0، ولو كان مولعًا يطفئ
+  let s = brakeLightStep(null, 0, 0, 0.1, 'car', { parked: true });
+  assert.equal(s.on, false); assert.equal(s.level, 0);
+  s = brakeLightStep({ level: 1, on: true, onFor: 5 }, 0, 0, 0.1, 'car', { parked: true });
+  assert.equal(s.on, false); assert.ok(s.level < 1, 'ينزل لا يثبت مولعًا');
+  for (let i = 0; i < 30; i++) s = brakeLightStep(s, 0, 0, 1 / 60, 'car', { parked: true });
+  assert.equal(s.level, 0);
+  // وقوف إشارة عادي (<=30ث) يفضل مولعًا، وفوق 30ث يتحرر
+  s = null;
+  for (let i = 0; i < 60 * 29; i++) s = brakeLightStep(s, 0, 0, 1 / 60, 'car');
+  assert.equal(s.on, true, 'وقوف 29ث مولع');
+  for (let i = 0; i < 60 * 3; i++) s = brakeLightStep(s, 0, 0, 1 / 60, 'car');
+  assert.equal(s.on, false, 'وقوف فوق 30ث محرر');
+  assert.equal(s.level, 0);
+  // حركة فوق 0.3 تصفر العدّاد: وقوف جديد يولع تاني
+  s = brakeLightStep(s, 1.5, 2, 0.1, 'car');
+  assert.equal(s.stoppedFor, 0);
+  s = brakeLightStep(s, 0, 0, 0.1, 'car');
+  assert.equal(s.on, true);
+  assert.equal(BRAKE_LIGHT.parkedAfter, 30);
+});
 check('r255 أسطول: وميض قصير أقل والواقف مولع دائمًا بعد التنعيم', () => {
   const plan = planTrafficSignals(centers);
   for (const seed of [1, 7, 42]) {
