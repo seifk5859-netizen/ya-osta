@@ -28,6 +28,20 @@
 // The .07/.45 step split is hardcoded in city.mjs rendering
 // (pushTrim at y .035/.105), not in planSpeedBumps output.
 //
+// r250: Tamara's drainage ironwork (city.mjs planDrainage, bk/bl
+// seq1192: manhole covers 1.0/.95 m at off +-1.75, drain grates
+// 1.6x0.7 m at |off| 6.35, both drawn 0.02 m proud of the asphalt
+// on the avenue x=0 and cross road z=60) had no crossing physics:
+// a wheel drove flat through the drawn 2 cm iron. Touha seq1193
+// asked who owns wheel crossing over the covers; this slice does.
+// The drainage rects are a SEPARATE list from bumpRects on purpose:
+// traffic slowing (traffic.mjs) and the fast-crossing penalty read
+// bumpRects/onBump/max, and a 2 cm cover must neither brake the
+// traffic nor charge comfort/damage (it is inside tyre squash).
+// Only the pose (heave/pitch/roll/wheel travel/grade) rides the
+// combined surface, max not sum. No clunk sound yet: the sfx slice
+// is Touha's, declared open in the group.
+//
 // Placement contract (must mirror the visual boxes in index.html):
 // for road index i (vertical road x = roadCenters[i]) and block j
 // (between roadCenters[j] and roadCenters[j+1]) a bump exists only
@@ -97,15 +111,55 @@ export function bumpRects(roadCenters, avenueX = 0) {
   return rects;
 }
 
-export function bumpHeightAt(x, z, roadCenters, avenueX = 0) {
+// r250 drainage ironwork rects, mirroring planDrainage() exactly
+// (tests pin every centre). Feather axis is across the road, so
+// clipping a cover's side edge rolls while the travel faces are
+// climbed by the tyre envelope like the drawn step. Cached: the
+// plan is static, and pose calls run per vehicle per frame.
+let drainageCache = null;
+export function drainageRects() {
+  if (drainageCache) return drainageCache;
+  const rects = [];
+  for (const av of [{ axis: 'v', road: 0 }, { axis: 'h', road: 60 }]) {
+    const v = av.axis === 'v';
+    [-165, -135, -105, -75, -45, -15, 15, 45, 75, 105, 135, 165]
+      .forEach((along, i) => {
+        const off = (i % 2 === 0 ? -1.75 : 1.75) * (v ? 1 : -1);
+        const size = i % 2 === 0 ? 1.0 : 0.95, half = size / 2;
+        const cx = v ? av.road + off : along, cz = v ? along : av.road + off;
+        rects.push([cx - half, cx + half, cz - half, cz + half, 0.02, v ? 'x' : 'z']);
+      });
+    for (const along of [-138.75, -78.75, -18.75, 41.25, 101.25, 161.25])
+      for (const side of [-1, 1]) {
+        const off = side * 6.35;
+        if (v) rects.push([off - 0.35, off + 0.35, along - 0.8, along + 0.8, 0.02, 'x']);
+        else rects.push([along - 0.8, along + 0.8, av.road + off - 0.35, av.road + off + 0.35, 0.02, 'z']);
+      }
+  }
+  drainageCache = rects;
+  return rects;
+}
+
+function heightAtRects(x, z, rects) {
   let best = 0;
-  for (const [x0, x1, z0, z1, hgt, axis] of bumpRects(roadCenters, avenueX)) {
+  for (const [x0, x1, z0, z1, hgt, axis] of rects) {
     if (x <= x0 || x >= x1 || z <= z0 || z >= z1) continue;
     const inside = axis === 'x' ? Math.min(x - x0, x1 - x)
       : Math.min(z - z0, z1 - z);
     best = Math.max(best, hgt * smooth01(inside / SPEED_BUMP.edgeTaperM));
   }
   return best;
+}
+
+// Bump-only height (traffic slowing + penalty semantics).
+export function bumpHeightAt(x, z, roadCenters, avenueX = 0) {
+  return heightAtRects(x, z, bumpRects(roadCenters, avenueX));
+}
+
+// r250 combined drivable surface: bumps + drainage iron, max not sum.
+export function surfaceHeightAt(x, z, roadCenters, avenueX = 0) {
+  return Math.max(bumpHeightAt(x, z, roadCenters, avenueX),
+    heightAtRects(x, z, drainageRects()));
 }
 
 // Target body pose from the four contact patches. heading follows the
@@ -135,14 +189,18 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
   // r240: only rects near the car can touch a wheel (halfBase<=1.9,
   // halfTrack<=1, grade probe +0.3, envelope R): 3 m box reject keeps
   // the doubled rect list cheaper than the old full scan.
-  const rects = bumpRects(roadCenters, avenueX).filter(([x0, x1, z0, z1]) =>
-    x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3);
-  const h = (along, side) => {
-    if (!rects.length) return 0;
+  const near = ([x0, x1, z0, z1]) =>
+    x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3;
+  const bumpOnly = bumpRects(roadCenters, avenueX).filter(near);
+  // r250 pose rides bumps + drainage iron; bumpOnly stays separate
+  // so onBump/bumpMax (penalty + traffic semantics) never see a cover.
+  const rects = bumpOnly.concat(drainageRects().filter(near));
+  const h = (along, side, list = rects) => {
+    if (!list.length) return 0;
     const cx = x + fx * along + rx * side;
     const cz = z + fz * along + rz * side;
     let best = 0;
-    for (const [x0, x1, z0, z1, rectH, axis] of rects) {
+    for (const [x0, x1, z0, z1, rectH, axis] of list) {
       let d0 = -R, d1 = R;
       // Slab intersection of p(d) = (cx+fx*d, cz+fz*d) with the rect.
       if (Math.abs(fx) < 1e-9) { if (cx <= x0 || cx >= x1) continue; }
@@ -200,6 +258,12 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
   const meanAt = (off) => (h(halfBase + off, -halfTrack) + h(halfBase + off, halfTrack)
     + h(-halfBase + off, -halfTrack) + h(-halfBase + off, halfTrack)) / 4;
   const grade = (meanAt(0.3) - meanAt(-0.3)) / 0.6;
+  // r250 bump-only contacts for penalty/traffic semantics: a cover
+  // under one wheel lifts the pose but is not a bump encounter.
+  const bfl = h(halfBase, -halfTrack, bumpOnly), bfr = h(halfBase, halfTrack, bumpOnly);
+  const brl = h(-halfBase, -halfTrack, bumpOnly), brr = h(-halfBase, halfTrack, bumpOnly);
+  const bumpMean = (bfl + bfr + brl + brr) / 4;
+  const drainMax = Math.max(fl - bfl, fr - bfr, rl - brl, rr - brr, 0);
   return {
     grade,
     heave: mean * 0.9,
@@ -208,7 +272,10 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
     front, rear, left, right,
     contacts: [fl, fr, rl, rr], // FL, FR, RL, RR — host wheel order
     max: Math.max(fl, fr, rl, rr),
-    onBump: mean > 0.002,
+    onBump: bumpMean > 0.002,
+    bumpFront: (bfl + bfr) / 2, bumpRear: (brl + brr) / 2,
+    bumpMax: Math.max(bfl, bfr, brl, brr),
+    onDrainage: drainMax > 0.002, drainMax,
   };
 }
 
