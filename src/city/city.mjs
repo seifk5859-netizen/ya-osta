@@ -2429,8 +2429,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [0, bayC, centN, 1], [(1 + bayC) / 4, bayS, sideN, 2]];
         for (const [fc, fw, n, slice] of bays)
           glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
-            y: 1.59, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W), // قمة 2.93 تحت العتب فلا شق 6-10سم (سماح 14:00)
-            w: fw * W - .04, h: 2.68, d: .08, face: b.face, kind: shop.kind, slice, cs,
+            y: 1.605, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W), // قمة 2.96 خلف العتب (أعلى قاع عتب 2.95) فلا شق 2سم، والقاع ثابت .25 (سماح 14:45)
+            w: fw * W - .04, h: 2.71, d: .08, face: b.face, kind: shop.kind, slice, cs,
             flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
         for (const mu of [-bayC / 2 * W, bayC / 2 * W])
           put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620)); // كشف متراجع وجهه .13
@@ -2552,8 +2552,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const bg = C(shop.signBg), fg = C(shop.signFg);
       const lum = c => .3 * c.r + .59 * c.g + .11 * c.b;
       const frameC = (lum(bg) < lum(fg) ? bg : fg).multiplyScalar(.55);
-      put(b, u, sg.y + sg.h / 2 + .06, .13, sg.w + .24, .12, .3, frameC);
-      put(b, u, sg.y - sg.h / 2 - .06, .13, sg.w + .24, .12, .3, frameC);
+      // قضيبا الإطار الأفقيان: غطاءا طرفيهما مغطيان بقائمي الإطار بنفس اللون
+      // والمستوى (z-fighting) فبلا جوانب: -8 مثلثات/يافطة، Low كما هو (سماح 14:45)
+      put(b, u, sg.y + sg.h / 2 + .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'noSides');
+      put(b, u, sg.y - sg.h / 2 - .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'noSides');
       put(b, u - sg.w / 2 - .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
       put(b, u + sg.w / 2 + .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
       // يافطة عمودية بارزة عمودية على الواجهة (r181): تُقرأ من
