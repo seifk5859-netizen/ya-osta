@@ -1410,10 +1410,16 @@ export function planDistrictGateways(plan) {
       boxes.push({ x, y, z: gz, sx, sy, sz, color: c, rz, kind, cap });
     for (const p of pillars) {
       B(p.x, .25, 1.6, .5, 1.6, 0x9a8f7a); // قاعدة حجر
-      B(p.x, 4.05, 1.05, 7.1, 1.05, SAND); // جسم العمود
+      // 20:15: جسم العمود قمته 7.6م تحت التاج الأوسع
+      // (1.55م، قاعه 7.6) فسطحه مدفون كليًا، والتاج قمته
+      // 8.1م فوق مغلّف كاميرا اللعب (<=6.5م) فسطحه العلوي
+      // يُقصّ بالظهر من أي كاميرا شارع؛ الاثنان جوانب quads
+      // (+بطن التاج) في خلية الفتحات بدل صندوقي trim،
+      // -4 مثلثات/عمود تموّل خدّي دور2 (تحت في الرسم).
+      B(p.x, 4.05, 1.05, 7.1, 1.05, SAND, 0, 'pillar-body'); // جسم العمود
       B(p.x, 2.4, 1.25, .55, 1.25, color); // حزاما لون الحي
       B(p.x, 5.6, 1.25, .55, 1.25, color);
-      B(p.x, 7.85, 1.55, .5, 1.55, color); // تاج
+      B(p.x, 7.85, 1.55, .5, 1.55, color, 0, 'pillar-crown'); // تاج
     }
     const archY = dx => 8.15 + 2.3 * (1 - (dx / 8.6) ** 2);
     for (let i = 0; i < 7; i++) { // قوس مكافئ 7 شرائح
@@ -2043,6 +2049,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
     poleQuadPoles++;
   };
+  // 20:15: صندوق trim سطحه مدفون داخل ما فوقه (قائم حامل
+  // عجل داخل قضيبه، جسم كبينة تحت سقفها، جسم طلمبة تحت
+  // غطائها، عمود كوبري داخل سطحه) يصير 4 جوانب quad في
+  // خلية الفتحات القائمة (8 بدل 10 مثلثات) بنفس الأركان
+  // ولون مكوّنات Color كصندوق trim، فيموّل خدّي دور2
+  // بصفر draws. الثمن: خامة الفتحات وحجب Low عند حد
+  // خليتها بدل trim.
+  const pushSideQuads = (x, y, z, sx, sy, sz, hex) => {
+    const cc = new THREE.Color(hex);
+    const col = [cc.r, cc.g, cc.b];
+    const x0 = x - sx / 2, x1 = x + sx / 2;
+    const y0 = y - sy / 2, y1 = y + sy / 2;
+    const z0 = z - sz / 2, z1 = z + sz / 2;
+    openingQuads.push(
+      [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, [0, 0, 1]],
+      [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, [0, 0, -1]],
+      [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, [1, 0, 0]],
+      [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, [-1, 0, 0]]);
+  };
   // شجر الشوارع (planStreetTrees فوق): جذع موشور مدبّب + كرة
   // مظلة إيكوسا مفلطحة بلون النوع + حوض تراب، 30 مثلثًا للشجرة، كلها soup واحد بألوان رؤوس يُدمج في Mesh
   // المعالم الحجرية القائم تحت (صفر draw calls جديدة، وظل
@@ -2299,12 +2324,39 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // تتضخم كرة إحاطة خلية الفتحات المقصوصة إليها فتضعف حجبها.
     if (Math.abs(x) <= 180) pushPole(x, -203.4, .5, 1.2, .045, 0x546e7a);
     else pushTrim(M(x, .85, -203.4, .09, .7, .09), new THREE.Color(0x546e7a));
+  // 20:15 تمويل مدفون نظيف لخدّي دور2: قضبان الدرابزين
+  // كانت صناديق trim (10 مثلثات/قطعة: سطح+وجهان+طرفان،
+  // بلا قاع أصلًا) وأطراف القطع الداخلية منطبقة على أطراف
+  // جاراتها في مفصل مستمر فلا تُرى من أي كاميرا. دلوقتي
+  // سطح+وجهان quads في خلية الفتحات القائمة (6/قطعة)
+  // وغطاء الطرف عند طرفَي كل امتداد وحدهما (فتحة الجسر
+  // والطرفان الخارجيان)، فـ42 قطعة: 420 -> 268 مثلثًا
+  // (-152 chunk وLow، صفر draws). الثمن المعلن: خامة
+  // الفتحات بدل trim وحجب Low عند حد خلية الفتحات كقوائم
+  // الدرابزين نفسها أصلًا، والقاع مفتوح كما كان.
   for (const [cx, len] of [[-162, 196], [102, 316]]) {
     const n = Math.ceil(len / 26), piece = len / n;
+    const rc = new THREE.Color(0x546e7a);
+    const railCol = [rc.r, rc.g, rc.b]; // مكوّنات Color كصندوق trim السابق
     for (let i = 0; i < n; i++) {
-      const x = cx - len / 2 + piece * (i + .5);
-      pushTrim(M(x, 1.18, -203.4, piece, .08, .08), new THREE.Color(0x546e7a));
-      pushTrim(M(x, .88, -203.4, piece, .06, .06), new THREE.Color(0x546e7a));
+      const x0 = cx - len / 2 + piece * i, x1 = x0 + piece;
+      for (const [ry, rh] of [[1.18, .08], [.88, .06]]) {
+        const y0 = ry - rh / 2, y1 = ry + rh / 2;
+        const z0 = -203.4 - rh / 2, z1 = -203.4 + rh / 2;
+        openingQuads.push(
+          [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1],
+            railCol, [0, 1, 0]],
+          [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+            railCol, [0, 0, 1]],
+          [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0],
+            railCol, [0, 0, -1]]);
+        if (i === 0) openingQuads.push(
+          [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0],
+            railCol, [-1, 0, 0]]);
+        if (i === n - 1) openingQuads.push(
+          [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1],
+            railCol, [1, 0, 0]]);
+      }
     }
   }
   // شاطئ رملي منحني + رغوة تتبع الانحناء + أقواس بلاط على بلاطة
@@ -2366,11 +2418,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   }
   for (const [cx2, cabC] of [[-95, 0x2e7d8c], [-88, 0xc1272d],
       [70, 0xf2c14e], [77, 0x1565c0]]) {
-    pushTrim(M(cx2, 1.55, -205.65, 2.2, 2.2, 1.1), new THREE.Color(cabC)); // كبينة تغيير
+    // 20:15: سطح جسم الكبينة (2.65م) تحت سقفها الأوسع
+    // (قاعه 2.65) مدفون، وظهر بابها داخل حائطها؛ الجسم
+    // جوانب quads والباب وجه+جانبان+سطح، -4 مثلثات/كبينة
+    // تموّل خدّي دور2 بصفر تغيير مرئي.
+    pushSideQuads(cx2, 1.55, -205.65, 2.2, 2.2, 1.1, cabC); // كبينة تغيير
     pushTrim(M(cx2, 2.72, -205.65, 2.5, .14, 1.4),
       new THREE.Color(0xf3ead8)); // سقفها
-    pushTrim(M(cx2, 1.45, -206.22, .85, 1.9, .06),
-      new THREE.Color(0x37474f)); // بابها نحو البحر
+    {
+      const dc = new THREE.Color(0x37474f);
+      const dcol = [dc.r, dc.g, dc.b];
+      const dx0 = cx2 - .425, dx1 = cx2 + .425;
+      openingQuads.push(
+        [[dx0, .5, -206.25], [dx1, .5, -206.25], [dx1, 2.4, -206.25],
+          [dx0, 2.4, -206.25], dcol, [0, 0, -1]],
+        [[dx0, .5, -206.19], [dx0, .5, -206.25], [dx0, 2.4, -206.25],
+          [dx0, 2.4, -206.19], dcol, [-1, 0, 0]],
+        [[dx1, .5, -206.25], [dx1, .5, -206.19], [dx1, 2.4, -206.19],
+          [dx1, 2.4, -206.25], dcol, [1, 0, 0]],
+        [[dx0, 2.4, -206.19], [dx1, 2.4, -206.19], [dx1, 2.4, -206.25],
+          [dx0, 2.4, -206.25], dcol, [0, 1, 0]]);
+    } // بابها نحو البحر بلا ظهر مدفون
     beachCabins++;
   }
 
@@ -2714,7 +2782,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // لوحدة detail الأصغر (.29-.89) وخدّا2-3 يبقيان غائبين
         // في Low عيبًا مفتوحًا معلنًا. عمق الخد حتى depth+.012
         // فيلاقي الصدر عند الركن بصفر مثلثات.
-        if (bl.floor === 1 || bl.floor === 4) {
+        // 20:15 (نقد توحة seq1235: خد جانب واحد وغياب خدّي
+        // دور2-3 في Low): خدّا دور2 يرجعان في Low (58 بلكونة
+        // x خدّين = 116 quad/+232 مثلث chunk وLow) فلا صدر
+        // عائم من المائل على أقرب الأدوار للعين بعد الأرضي،
+        // مموّلة بوجوه مدينة مدفونة نظيفة تحت (قضبان درابزين
+        // كورنيش -152/أعمدة بوابات -40/لوحات festoon -24/
+        // حوامل عجل وكبائن وشبك وطلمبات وأعمدة كوبري -74)
+        // فالصافي سالب في العدّادين وصفر draws. خدّا دور3
+        // يبقيان غائبين في Low عيبًا مفتوحًا معلنًا، وفي
+        // medium/high خدّ دور2 نسخة دهان x.82 فوق خد وحدة
+        // detail بـ12مم كدورَي1/4 أصلًا.
+        if (bl.floor !== 3) {
           for (const sd of [-1, 1]) {
             openingQuads.push([P(sd * (hw + .012), bl.y + .095, 0),
               P(sd * (hw + .012), bl.y + .095, bl.depth + .012),
@@ -4811,7 +4890,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // طلمبات البنزينة صناديق trim في خليتها (شريحة أداء: بلا bucket
   // مستقل دائم الظهور لطلمبتين).
   for (const p of gas.pumps) {
-    pushTrim(M(p.x, .75, p.z, 1.1, 1.5, .6), new THREE.Color(0xf5f5f5));
+    // 20:15: سطح جسم الطلمبة (1.5م) داخل غطائها الأوسع
+    // (1.2-1.5م) مدفون؛ الجسم جوانب quads، -2/طلمبة.
+    pushSideQuads(p.x, .75, p.z, 1.1, 1.5, .6, 0xf5f5f5);
     pushTrim(M(p.x, 1.35, p.z, 1.16, .3, .66), new THREE.Color(0xc62828));
   }
   const kiosk = add(new THREE.Mesh(new THREE.BoxGeometry(gas.kiosk.w, 3.4, gas.kiosk.d),
@@ -4856,8 +4937,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // أداء: كان bucket أسطواني دائم الظهور لعشرة أعمدة، دلوقتي
   // تُحجب بالمسافة/frustum مع خليتها و-1 draw call؛ عمود مربع
   // كأعمدة النور، ومصدّمات bridge-column في الخطة كما هي).
+  // 20:15: قمة عمود الكوبري (5.6م) داخل صندوق سطحه
+  // (5.35-5.85م) مدفونة؛ العمود جوانب quads، -2/عمود.
   for (const px of [-11.5, 11.5])
-    pushTrim(M(px, 2.8, -90, .84, 5.6, .84), new THREE.Color(0x90a4ae));
+    pushSideQuads(px, 2.8, -90, .84, 5.6, .84, 0x90a4ae);
   for (const pz of [-206, -222, -238, -254]) for (const px of [-63, -57])
     pushTrim(M(px, 0, pz, .67, 2.2, .67), new THREE.Color(0x90a4ae));
   const railMats = [], stepMats = [];
@@ -5079,21 +5162,49 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // والعربيات، شبكتا كرة طائرة على الرمل بعيدًا عن الشماسي
   // والكبائن ومدخل الجسر، ونفاثات نافورة ميدان الحي.
   for (const rx2 of [-132, -84, -36, 12, 60, 108, 156]) {
+    // 20:15: قمة قائم حامل العجل (1.34م) داخل قضيبه
+    // (1.305-1.375م) وطرفا القضيب منطبقان على وجهي
+    // القائمين الخارجيين؛ القائمان جوانب quads والقضيب
+    // سطح+وجهان+بطن، -6 مثلثات/حامل تموّل خدّي دور2.
     for (const dx of [-.55, .55])
-      pushTrim(M(rx2 + dx, .92, -199.7, .07, .84, .07),
-        new THREE.Color(0x78909c)); // قائما حامل عجل على البلاطة
-    pushTrim(M(rx2, 1.34, -199.7, 1.17, .07, .07),
-      new THREE.Color(0x546e7a)); // قضيبه العلوي
+      pushSideQuads(rx2 + dx, .92, -199.7, .07, .84, .07, 0x78909c);
+    {
+      const bc = new THREE.Color(0x546e7a);
+      const bcol = [bc.r, bc.g, bc.b];
+      const bx0 = rx2 - .585, bx1 = rx2 + .585;
+      openingQuads.push(
+        [[bx0, 1.375, -199.735], [bx1, 1.375, -199.735],
+          [bx1, 1.375, -199.665], [bx0, 1.375, -199.665], bcol, [0, 1, 0]],
+        [[bx0, 1.305, -199.665], [bx1, 1.305, -199.665],
+          [bx1, 1.375, -199.665], [bx0, 1.375, -199.665], bcol, [0, 0, 1]],
+        [[bx1, 1.305, -199.735], [bx0, 1.305, -199.735],
+          [bx0, 1.375, -199.735], [bx1, 1.375, -199.735], bcol, [0, 0, -1]],
+        [[bx0, 1.305, -199.735], [bx0, 1.305, -199.665],
+          [bx1, 1.305, -199.665], [bx1, 1.305, -199.735], bcol, [0, -1, 0]]);
+    } // قضيبه العلوي بلا طرفين مدفونين
     bikeRacks++;
   }
   for (const nx of [42, -102]) {
     for (const dx of [-4.5, 4.5])
       pushTrim(M(nx + dx, 1.35, -207.8, .09, 2.3, .09),
         new THREE.Color(0xe8e0d0)); // عمودا شبكة على الرمل
-    pushTrim(M(nx, 2.5, -207.8, 9.0, .09, .05),
-      new THREE.Color(0xf3ead8)); // شريط علوي
-    pushTrim(M(nx, 1.5, -207.8, 9.0, .06, .05),
-      new THREE.Color(0x2e7d8c)); // شريط سفلي
+    // 20:15: طرفا شريطي الشبكة داخل عموديها عند +-4.5م
+    // مدفونان؛ الشريطان وجهان+سطح+بطن quads، -4/شبكة.
+    for (const [sy, sh, shex] of [[2.5, .09, 0xf3ead8], [1.5, .06, 0x2e7d8c]]) {
+      const sc = new THREE.Color(shex);
+      const scol = [sc.r, sc.g, sc.b];
+      const sx0 = nx - 4.5, sx1 = nx + 4.5;
+      const sy0 = sy - sh / 2, sy1 = sy + sh / 2;
+      openingQuads.push(
+        [[sx0, sy0, -207.775], [sx1, sy0, -207.775], [sx1, sy1, -207.775],
+          [sx0, sy1, -207.775], scol, [0, 0, 1]],
+        [[sx1, sy0, -207.825], [sx0, sy0, -207.825], [sx0, sy1, -207.825],
+          [sx1, sy1, -207.825], scol, [0, 0, -1]],
+        [[sx0, sy1, -207.825], [sx1, sy1, -207.825], [sx1, sy1, -207.775],
+          [sx0, sy1, -207.775], scol, [0, 1, 0]],
+        [[sx0, sy0, -207.825], [sx0, sy0, -207.775], [sx1, sy0, -207.775],
+          [sx1, sy0, -207.825], scol, [0, -1, 0]]);
+    } // شريطا الشبكة بلا طرفين مدفونين
     for (const dx of [-3, -1.5, 0, 1.5, 3])
       pushTrim(M(nx + dx, 2.0, -207.8, .05, 1.0, .04),
         new THREE.Color(0xdfe9ee)); // خيوط رأسية
@@ -5129,8 +5240,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       if (Math.abs(x + 60) < 10) continue; // فتحة مدخل الجسر
       pushTrim(M(x, 1.32, -203.4, 1.6, .28, .34),
         new THREE.Color(0xa85b3a)); // حوض فخاري على الدرابزين
+      // 20:15: بطن الورد عند 1.46م منطبق على سطح الحوض
+      // (قمته 1.46) وبصمته 1.5x.28 داخل بصمة الحوض
+      // 1.6x.34 فهو مدفون/مصدر وميض لا يُرى؛ حذفه
+      // -2 مثلث/حوض (10 أحواض = -20 chunk وLow) يموّل
+      // خدّي دور2 بصفر تغيير مرئي.
       pushTrim(M(x, 1.55, -203.4, 1.5, .18, .28),
-        new THREE.Color(FLOWER_C[fi++ % 4])); // ورد
+        new THREE.Color(FLOWER_C[fi++ % 4]), true); // ورد بلا بطن مدفون
       railingPlanters++;
     }
   }
@@ -5485,10 +5601,36 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [bx + px, by + py, seg.z], [ax + px, ay + py, seg.z], col];
       openingQuads.push([...quad, [0, 0, 1]], [...quad, [0, 0, -1]]);
     }
-    pushTrim(M(st.x0 + .06, st.attachY, st.z, .12, .5, .5),
-      new THREE.Color(0x455a64)); // لوحة تثبيت غربية على الواجهة
-    pushTrim(M(st.x1 - .06, st.attachY, st.z, .12, .5, .5),
-      new THREE.Color(0x455a64)); // وشرقية
+    // 20:15 تمويل مدفون لخدّي دور2: لوحتا التثبيت كانتا
+    // صندوقي trim ظهر كل منهما منطبق على واجهته (وجه
+    // خلفي مدفون لا يُرى إلا من داخل المبنى) + بطن quad.
+    // دلوقتي وجه خارجي+سطح+جانبان+بطن quads في خلية
+    // الفتحات القائمة (10 مثلثات بدل 12/لوحة، 12 لوحة
+    // = -24 chunk وLow، صفر draws) بنفس الأركان واللون.
+    // الثمن: خامة الفتحات وحجب Low عند حد خليتها كحبل
+    // الزينة وأعلامه أصلًا.
+    for (const [px, sgn] of [[st.x0 + .06, 1], [st.x1 - .06, -1]]) {
+      const pc = new THREE.Color(0x455a64);
+      const plateCol = [pc.r, pc.g, pc.b]; // مكوّنات Color كصندوق trim السابق
+      const xa = px - .06, xb = px + .06;
+      const y0 = st.attachY - .25, y1 = st.attachY + .25;
+      const z0 = st.z - .25, z1 = st.z + .25;
+      const xf = sgn > 0 ? xb : xa;
+      openingQuads.push(
+        [[xf, y0, z0], [xf, y0, z1], [xf, y1, z1], [xf, y1, z0],
+          plateCol, [sgn, 0, 0]],
+        [[xa, y1, z0], [xb, y1, z0], [xb, y1, z1], [xa, y1, z1],
+          plateCol, [0, 1, 0]],
+        [[xa, y0, z0], [xb, y0, z0], [xb, y1, z0], [xa, y1, z0],
+          plateCol, [0, 0, -1]],
+        [[xb, y0, z1], [xa, y0, z1], [xa, y1, z1], [xb, y1, z1],
+          plateCol, [0, 0, 1]],
+        [[xa, y0, z0], [xa, y0, z1], [xb, y0, z1], [xb, y0, z0],
+          plateCol, [0, -1, 0]]);
+      // بطن اللوحة الرفيعة العالية كان lowDrop في Low وحده
+      // كبطون trim الرفيعة العالية أصلًا، فيبقى كذلك.
+      openingQuads[openingQuads.length - 1].lowDrop = true;
+    }
     for (const pn of st.pennants) {
       const col = rgb(pn.color);
       const quad = [[pn.x - .275, pn.topY, pn.z], [pn.x + .275, pn.topY, pn.z],
@@ -5696,6 +5838,33 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (const bx of gw.boxes) {
         if (bx.kind === 'solid') {
           T(bx.x, bx.y, bx.z, bx.sx, bx.sy, bx.sz, bx.color, 0, bx.rz);
+          continue;
+        }
+        if (bx.kind === 'pillar-body' || bx.kind === 'pillar-crown') {
+          // 20:15 تمويل مدفون لخدّي دور2: جسم العمود بلا
+          // سطح (مدفون تحت التاج) 8 مثلثات بدل 10، والتاج
+          // بلا سطح علوي (فوق مغلّف الكاميرا) جوانب+بطن
+          // 10 بدل صندوق trim وبطن 12؛ 10 أعمدة = -40
+          // chunk وLow، صفر draws، والثمن خامة الفتحات
+          // وحجب Low عند حد خليتها كلافتة البوابة أصلًا.
+          const cc = new THREE.Color(bx.color);
+          const pcol = [cc.r, cc.g, cc.b];
+          const x0 = bx.x - bx.sx / 2, x1 = bx.x + bx.sx / 2;
+          const y0 = bx.y - bx.sy / 2, y1 = bx.y + bx.sy / 2;
+          const z0 = bx.z - bx.sz / 2, z1 = bx.z + bx.sz / 2;
+          openingQuads.push(
+            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+              pcol, [0, 0, 1]],
+            [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0],
+              pcol, [0, 0, -1]],
+            [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1],
+              pcol, [1, 0, 0]],
+            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0],
+              pcol, [-1, 0, 0]]);
+          if (bx.kind === 'pillar-crown') openingQuads.push(
+            [[x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0],
+              pcol, [0, -1, 0]]);
+          landmarkQuads += bx.kind === 'pillar-crown' ? 5 : 4;
           continue;
         }
         // وجهان متقابلان على بعد sz (لافتة/علم/حبل) ملحومان في
@@ -6052,7 +6221,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     trimLifeTris: (cornicheFlags + seaBoats * 4 + lifeguardTowers * 7 +
       beachCabins * 3 + laundryCloths + shopLanterns * 2 +
       cornicheBenches + bikeRacks * 3 + volleyNets * 9 + fountainJets +
-      fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 +
+      fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 -
+      beachCabins * 4 - bikeRacks * 6 - volleyNets * 4 + // 20:15 وجوه مدفونة محذوفة
       cornerPaving * 2 + curbPaintSegs * 4, // منحدرات مدفونة بلا هندسة (16:45)
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
@@ -6096,6 +6266,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const bb = plan.buildings[bl.building];
       return bl.faceKind === 'front' && bl.floor === 4 &&
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
+    // 20:15 عدّ صريح من الخطة: خدّا دور2 الأمامي في Low
+    balconyFloor2CheeksLow: plan.balconies.filter(bl => {
+      const bb = plan.buildings[bl.building];
+      return bl.faceKind === 'front' && bl.floor === 2 &&
+        Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
     glassPatternQuads, windowAtlasPx: '256x256',
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
@@ -6139,7 +6314,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     gatewayDistricts: districtGateways.map(g => g.district),
     gatewayBoxes: districtGateways.reduce((a, g) => a + g.boxes.length, 0),
     gatewayTris: districtGateways.reduce((a, g) => a + g.boxes.reduce(
-      (n, b) => n + (b.kind === 'solid' ? 10 : b.kind === 'arch' ?
+      (n, b) => n + (b.kind === 'solid' || b.kind === 'pillar-crown' ? 10
+        : b.kind === 'pillar-body' ? 8 : b.kind === 'arch' ?
         (b.cap ? 8 : 6) : b.kind === 'cross' ? 8 : 4), 0), 0),
     gatewayArchSegs: districtGateways.reduce((a, g) =>
       a + g.boxes.filter(b => b.kind === 'arch').length, 0),
