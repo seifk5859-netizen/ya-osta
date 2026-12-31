@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -466,6 +466,7 @@ for (const name of ['sitIdle','driving']){
   let wrenchTipYMin = 9; // طرف فك المفتاح لا يغوص في الأرض (r245)
   const jawLo=[9,9,9], jawHi=[-9,-9,-9]; let jawPrev=null, jawSpeedMax=0; // r262 مدى فك الشغل
   let jawCoreLo=9, jawCoreHi=-9, jawDipLo=9; // r273 نواة شغل/هبوط منفصلان عن الانسحاب
+  const mouthCoreX=[]; // r275 مركز فتحة الفك أفقيًا في النواة
   // r256/shahd-1957 (seq1233): أدنى رأس في الشبكة المجلّدة الفعلية
   // أسفل الجسم — نقطة الأصابع التحليلية مركز حلقة الطرف لا قاعها
   // (فرق 10.5مم) فكانت تخفي غوص الحذاء وكمّ البنطلون. الرؤوس من
@@ -512,7 +513,10 @@ for (const name of ['sitIdle','driving']){
           Math.hypot(...jaw.map((a,k)=>a-jawPrev[k])) / (CLIPS.fixing.dur/630));
         jawPrev = jaw;
         if (t >= 1.8 && t <= 4.4) { jawCoreLo=Math.min(jawCoreLo,jaw[2]);
-          jawCoreHi=Math.max(jawCoreHi,jaw[2]); }
+          jawCoreHi=Math.max(jawCoreHi,jaw[2]);
+          let mv=[WRENCH_GRIP[0],WRENCH_GRIP[1],WRENCH_GRIP[2]+0.1275];
+          for (const e of [...w.handR.chain].reverse()) mv=rot(e,mv);
+          mouthCoreX.push(w.handR.pos[0]+mv[0]); }
         if (t >= 3.6 && t <= 3.9) jawDipLo=Math.min(jawDipLo,jaw[2]); }
     }
     if (t >= 1.6 && t <= 4.6) {
@@ -651,7 +655,7 @@ for (const name of ['sitIdle','driving']){
   // يلغي اختراق وجه الصامولة (0.71م عند وقفة r267) ويضيّق
   // مدى عمق الشغل من 220 إلى <180مم، بلا ادعاء تعشيق
   assert.ok(FIXING_JAW_Z.length===CLIPS.fixing.frames.length
-    && FIXING_JAW_TARGET_Z===0.695, 'jaw depth table');
+    && FIXING_JAW_TARGET_Z===0.692, 'jaw depth table'); // r275 هدف أبعد 3مم لتفاعل محاذاة x
   assert.ok(jawHi[2]<0.715 && jawHi[2]-jawLo[2]<0.18,
     `jaw depth corrected ${jawLo[2]}..${jawHi[2]}`);
   // r273/shahd-2142 (seq1326): نواة الشغل وحدها بلا خلط
@@ -660,6 +664,18 @@ for (const name of ['sitIdle','driving']){
   assert.ok(jawCoreLo>=0.678 && jawCoreHi<=0.712
     && jawCoreHi-jawCoreLo<=0.032 && jawDipLo>=0.678,
     `jaw core depth ${jawCoreLo}..${jawCoreHi} dip ${jawDipLo}`);
+  // r275: وسيط انحياز مركز الفك عن الصامولة كان +103مم، صار
+  // ~+60 بلا اختراق وجه (أقصى عمق نواة <=0.710) وبلا تعشيق
+  assert.equal(FIXING_MOUTH_X.length, CLIPS.fixing.frames.length);
+  const mouthSorted=[...mouthCoreX].sort((a,b)=>a-b);
+  const mouthMed=mouthSorted[Math.floor(mouthSorted.length/2)];
+  assert.ok(mouthMed-FIXING_MOUTH_TARGET_X>0.03
+    && mouthMed-FIXING_MOUTH_TARGET_X<=0.065
+    && mouthSorted[0]>-0.04 && mouthSorted[mouthSorted.length-1]<0.14
+    && jawCoreHi<=0.710,
+    `mouth core x med ${mouthMed} range ${mouthSorted[0]}..${mouthSorted[mouthSorted.length-1]}`);
+  worst.fixingMouthCoreX=[+mouthSorted[0].toFixed(3),+mouthMed.toFixed(3),
+    +mouthSorted[mouthSorted.length-1].toFixed(3)];
   worst.fixingJawCore = [+jawCoreLo.toFixed(3), +jawCoreHi.toFixed(3),
     +jawDipLo.toFixed(3)];
   worst.fixingJaw = jawLo.map((v,k)=>[+v.toFixed(3),+jawHi[k].toFixed(3)]);
