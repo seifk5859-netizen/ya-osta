@@ -217,6 +217,7 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   state.nextOffer = thaw(state.nextOffer); // منتظر مجمّد/مقفول الخصائص يُستنسخ قبل تطبيع مهلته
   state.nextOffer.expiresIn = Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer لحظة الترقية لا تعيش للأبد
   if (state.nextOffer.expiresIn <= 0) return null; // r77 لا تبخير صامت: يفضل مكانه عشان takeStaleQueued يبلّغ المضيف بانتهائه
+  state.nextOffer.expiresIn = Math.max(3, state.nextOffer.expiresIn); /* r296 ترقية بمهلة شبه صفرية كانت تموت قبل ما اللاعب يلحق يقبل: أرضية 3ث في الترقية نفسها لا الإحياء بس */
   state.offer = state.nextOffer; state.nextOffer = null; state.offer.queuedAge = 0; /* r291 عمر الانتظار كان يفضل بعد الترقية فيقتل العرض بعد تنزيله منتظرًا */ // بلا طمس inbox
   return state.offer;
 }

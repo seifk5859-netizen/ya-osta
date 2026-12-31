@@ -506,12 +506,29 @@ ok(aud.includes('duckState280 = null') && aud.includes('bases291'), 'r285 duck n
   ok(Math.abs(dl-0.08)<1e-9, 'r291 steering wrist is 80mm from palm not palm itself dl='+dl.toFixed(3)); }
 ok(aud.includes('bases291') && aud.includes('tau291 = on269 ? 0.003') && aud.includes('gain: 0.13, priority'), 'r291 horn duck layers at steady cruise + fast attack + fare audible');
 ok(idx.includes('e.isTrusted === false) return; /* r291 مفتاح اصطناعي') && idx.includes('slice.closePhone?.()') && idx.includes('clearForwarded291'), 'r291 synthetic keydown rejected, phone closes direct, rescue map cleared');
-ok(sw185.includes("request.mode === 'navigate' ? request.url") && sw185.includes("BUILD = 'r291-touha-2026-12-31'") && idx.includes('build r291-touha'), 'r291 SW navigate no-cache online + build stamps agree');
+ok(sw185.includes("request.mode === 'navigate' ? request.url") && /BUILD = 'r\d+-/.test(sw185) && /BUILD_STAMP = 'build r\d+-/.test(idx), 'r291 SW navigate no-cache online + build stamps present (not literal round)');
 ok(hud184.includes('orientation:portrait') && tch194.includes('orientation:portrait') && tch194.includes('(var(--td-scale,1) - 1)*170px'), 'r291 portrait rules not on landscape, minimap follows button scale');
 { const wire291=readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url),'utf8');
   ok(wire291.includes('ترقية منتظر بعد إلغاء طلب') && wire291.includes('expiresIn: 3'), 'r291 cancel promotion guarded+alerted, revive deadline floor 3s'); }
 ok(aud.includes('formant291') && aud.includes('Math.max(0.022') && !aud.includes('priorityRoom(2, 2); /* r247 غماز'), 'r291 traffic horn formant gradient, indicator no eviction');
 
-assert.deepEqual(fails229, [], 'r291 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 285, 'r280 expected check count, deletion must not pass silently');
+
+// r296 فحوص عدسات الجولة الـ12
+ok(!idx.includes('#touha-jobbar') && idx.includes('body #touha-offer,body #touha-jobstrip,body #touha-nav{top:84px!important}'), 'r296 tablet jobstrip selector fixed, not buried under radio');
+ok((hud184.match(/r296 نقرة اصطناعية/g) || []).length >= 8 && idx.includes('r296 نقرة اصطناعية كانت تقبل عرض fallback') && idx.includes('r296 keyup اصطناعي'), 'r296 synthetic clicks/keyup rejected in phone panel, fallback and driving keys');
+{ const st=phn231.createPhoneState({battery:0.9}); st.offer={id:'a296',kind:'job',text:'x',fare:50,expiresIn:0.1,queuedAge:0};
+  st.nextOffer={id:'q296',kind:'job',text:'y',fare:60,expiresIn:0.2,queuedAge:0};
+  const r=phn231.tickOffer(st,0.1);
+  ok(st.offer?.id==='q296' && st.offer.expiresIn>=3, 'r296 promoted offer gets at least 3s to accept, got '+(st.offer?.expiresIn)); }
+{ const hero=mov231.createHeroState(); hero.heading=1.2; hero.moving=true; hero.vx=0; hero.vz=0;
+  for(let i=0;i<30;i++) mov231.stepHero(hero,{x:0,z:0,run:false},1/60,[]);
+  ok(Math.abs(hero.heading-1.2)<0.05, 'r296 zero-speed turn-in-place does not rotate north via atan2(0,0), heading='+hero.heading.toFixed(3)); }
+ok(idx.includes("localStorage.setItem('ya-charge-at220', String(Date.now()))") && idx.includes('r296 شحنة بدء الوردية'), 'r296 start-of-shift charge stamps cooldown');
+ok(aud.includes('r296 سبايك نقلة كان يخترق داكينج الكلاكس') && aud.includes('gain: 0.19, type: \'bandpass\', freq: 2800') && aud.includes('gain: 0.20, type: \'bandpass\', freq: 2600'), 'r296 shift spike ducked, gear grind and tyre scrub audible');
+{ const wire296=readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url),'utf8');
+  ok(wire296.includes("saveLocal(true, true, ['offer', 'nextOffer', 'activeJob']); /* r296 destroy"), 'r296 destroy persists cleared offers/job it announced expired'); }
+ok(/BUILD_STAMP = 'build r297-touha · 2027-01-01'/.test(idx) && sw185.includes("BUILD = 'r297-touha-2027-01-01'"), 'r297 build stamps agree index+sw');
+
+assert.deepEqual(fails229, [], 'r296 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 293, 'r296 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

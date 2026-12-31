@@ -533,7 +533,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   let desiredHeading = null, turnDiff = 0;
   if (len > 0.12 && speed <= 0.35) desiredHeading = Math.atan2(ix, iz); /* r291 اللف نحو الإدخال كان مشروطًا بهدف موجب فيموت الانعكاس، وضغط في حائط لا يلف */ /* r247 زحف ركن جانبي والجسم ثابت 45 درجة ثانية كاملة */
   else if (speed > 0.35) desiredHeading = Math.atan2(state.vx, state.vz);
-  else if (state.moving) desiredHeading = Math.atan2(state.vx, state.vz);
+  else if (state.moving && speed > 0.02) desiredHeading = Math.atan2(state.vx, state.vz); /* r296 لف في المكان بسرعة صفر كان atan2(0,0)=0 فيلف شمال بلا إدخال */
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
     const maxRate = (speed <= 0.35 ? 3.5 : 3.8) /* r275 لف واقف 3.6 كان 206°/ث: بقى 3.4 بلا زيادة فريمات عدم محاذاة */ /* r270 لف واقف 275°/ث بهلواني بقى 160°/ث */ - 1.8 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */

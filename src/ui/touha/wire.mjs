@@ -506,7 +506,7 @@ function attachTouhaUiInner(opts = {}) {
       phone.open = openD; phone.offer = offerD; phone.nextOffer = nextD; // تبنّي حفظ أحدث لا يبلع إعلان القفل/العروض عند التدمير
       unlisten(); // teardown قبل الإعلانات: إعادة تركيب داخل onOffer لا تصطدم ببقايا HUD
       const openX = phone.open, offerX = phone.offer, nextX = phone.nextOffer, jobX = phone.activeJob;
-      phone.open = false; phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.nav = null;
+      phone.open = false; phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.nav = null; if (!hostStale) saveLocal(true, true, ['offer', 'nextOffer', 'activeJob']); /* r296 destroy كان يعلن انتهاء العروض ويحفظها حية فتُبعث بعد reload */
       try { hud.destroy(); } catch {} // رمي teardown لا يبلع إعلانات القفل/العروض
       try { snd.stopEngine?.(); snd.setHorn?.(false); snd.setAmbience?.(0); snd.stopTransients?.(); snd.setCabin?.(0); snd.setRadio?.('off'); snd.setRadioPaused?.(false); } catch {} // r72 صوت محقون لا يورث لاتش بوز راديو // راديو لا يعيش بعد destroy ولو الصوت محقون
       if (ownAudio) { try { snd.close?.(); } catch {} }

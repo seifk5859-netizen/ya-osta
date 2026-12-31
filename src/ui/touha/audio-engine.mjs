@@ -547,11 +547,11 @@ export function createAudioEngine(opts = {}) {
         if (engine.gear != null && gear != null && gear !== engine.gear && engine.gear !== 0 && gear !== 0
             && nowMs - (engine.shiftAt ?? 0) > 350) {
           engine.shiftAt = nowMs;
-          try { engine.barkGain?.gain.setTargetAtTime(Math.max(gear === -1 ? 0.075 : 0.06, barkBase256 * 1.7) * (1 - cabin * 0.35) * distGain, t, 0.015); /* r256 خبطة نقلة من خط الأساس الحالي لا هبطة */ /* r231 خبطة نقلة كانت هبطة -1.5dB عند دعسة كاملة بره الكابينة */
+          try { engine.barkGain?.gain.setTargetAtTime(Math.max(gear === -1 ? 0.075 : 0.06, barkBase256 * 1.7) * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t, 0.015); /* r296 سبايك نقلة كان يخترق داكينج الكلاكس */ /* r256 خبطة نقلة من خط الأساس الحالي لا هبطة */ /* r231 خبطة نقلة كانت هبطة -1.5dB عند دعسة كاملة بره الكابينة */
             engine.intakeGain?.gain.setTargetAtTime(0.002 * distGain, t, 0.015);
-            engine.noiseGain?.gain.setTargetAtTime(Math.max(0.045, noiseBase256 * 1.6) * (1 - cabin * 0.35) * distGain, t, 0.015); /* r256 ضجيج نقلة من خط الأساس الحالي شامل حد الريفرس */ /* r231 سبايك ضجيج النقلة نسبي وبعامل كابينة */
-            engine.barkGain?.gain.setTargetAtTime(barkBase256 * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r252 رجوع نباح = خط الأساس */ /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
-            engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (1 - cabin * 0.5) * distGain, t + 0.16, 0.05);
+            engine.noiseGain?.gain.setTargetAtTime(Math.max(0.045, noiseBase256 * 1.6) * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t, 0.015); /* r296 ضجيج نقلة كان يخترق الداكينج */ /* r256 ضجيج نقلة من خط الأساس الحالي شامل حد الريفرس */ /* r231 سبايك ضجيج النقلة نسبي وبعامل كابينة */
+            engine.barkGain?.gain.setTargetAtTime(barkBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r296 رجوع مجدول كان يلغي الداكينج أو يعلّق الموتور مخفّضًا */ /* r252 رجوع نباح = خط الأساس */ /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
+            engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.5) * distGain, t + 0.16, 0.05); /* r296 رجوع سحب مجدول بلا عامل داكينج */
             engine.noiseGain?.gain.setTargetAtTime(noiseBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r252 رجوع ضجيج = خط الأساس شامل حد الريفرس */ } catch {}
         }
         if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.moto = moto; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
@@ -678,12 +678,12 @@ export function createAudioEngine(opts = {}) {
       } else if (name === 'fuelStart') { // مسدس بنزين: طقة ثم سائل يجري
         ok = burst({ dur: 0.05, gain: 0.13, type: 'bandpass', freq: 2100, q: 2, priority: 'soft' })
           || tone({ freq: 1400, freqEnd: 900, type: 'square', dur: 0.12, gain: 0.05, priority: 'soft' });
-        burst({ dur: 0.7, gain: 0.045, type: 'lowpass', freq: 900, freqEnd: 620, delay: 0.06, priority: 'soft' });
+        burst({ dur: 0.7, gain: 0.075, type: 'lowpass', freq: 900, freqEnd: 620, delay: 0.06, priority: 'soft' });
       } else if (name === 'fuelDone') { // مسدس فصل: طقة إغلاق وخبط غطا
         const latch2 = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 2400, q: 2, priority: 'soft' });
         ok = latch2 || tone({ freq: 180, freqEnd: 90, type: 'triangle', dur: 0.14, gain: 0.12, delay: 0.08, priority: 'soft' }); if (latch2) tone({ freq: 180, freqEnd: 90, type: 'triangle', dur: 0.14, gain: 0.12, delay: 0.08, priority: 'soft' });
       } else if (name === 'slidingDoor') { // باب ميكروباص منزلق: جري على السكة ثم خبطة قفل
-        ok = burst({ dur: 0.42, gain: 0.07, type: 'bandpass', freq: 700, freqEnd: 1500, q: 2.5, sustain: true, priority: 'soft' })
+        ok = burst({ dur: 0.42, gain: 0.11, type: 'bandpass', freq: 700, freqEnd: 1500, q: 2.5, sustain: true, priority: 'soft' })
           || tone({ freq: 320, freqEnd: 520, type: 'triangle', dur: 0.4, gain: 0.05, priority: 'soft' });
         if (ok) burst({ dur: 0.06, gain: 0.14, type: 'bandpass', freq: 1100, q: 1.2, delay: 0.44 }); // المزلاج
       } else if (name === 'reverseBeep') { // بيب رجوع نقل/ميكروباص: نغمة مربعة قصيرة مزدوجة
@@ -709,7 +709,7 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.14, gain: 0.09, type: 'bandpass', freq: 640, freqEnd: 420, q: 1.4 }) /* r264 سائل جركن كان RMS-55.9dB */
           || tone({ freq: 300, freqEnd: 220, type: 'sine', dur: 0.1, gain: 0.02 });
       } else if (name === 'tyreScrub') { // كاوتش يصرخ في ملف جامد: ضجيج ضيق عالٍ يهبط مع فك اللفة، صوت واحد بس في السقف وخنق 0.9ث
-        ok = burst({ dur: 0.5, gain: 0.14, type: 'bandpass', freq: 2600, freqEnd: 1900, q: 3.5, sustain: true, priority: 'soft' }) /* r264 كاوتش ملف Q11 كان RMS-54.2dB */
+        ok = burst({ dur: 0.5, gain: 0.20, type: 'bandpass', freq: 2600, freqEnd: 1900, q: 3.5, sustain: true, priority: 'soft' }) /* r264 كاوتش ملف Q11 كان RMS-54.2dB */
           || tone({ freq: 2400, freqEnd: 1850, type: 'sine', dur: 0.45, gain: 0.028, priority: 'soft' });
       } else if (name === 'strapCreak') { // حزام/جلد يزيّق تحت شد فرملة أو ملف
         ok = burst({ dur: 0.18, gain: 0.09, type: 'bandpass', freq: 1500, freqEnd: 2100, q: 2 }) /* r264 زيق حزام كان RMS-56.1dB */
@@ -720,7 +720,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) for (let i = 0; i < 3; i++)
           burst({ dur: 0.06, gain: 0.07 - i * 0.018, type: 'lowpass', freq: 620 - i * 150, delay: 0.10 + i * 0.14 });
       } else if (name === 'gearGrind') { // ريفرس والعربية ماشية: طحن تروس
-        ok = burst({ dur: 0.28, gain: 0.13, type: 'bandpass', freq: 2800, freqEnd: 1850, q: 2.5, priority: 'soft' }) /* r264 طحن غيار كان RMS-48dB */
+        ok = burst({ dur: 0.28, gain: 0.19, type: 'bandpass', freq: 2800, freqEnd: 1850, q: 2.5, priority: 'soft' }) /* r264 طحن غيار كان RMS-48dB */
           || tone({ freq: 1450, freqEnd: 920, type: 'square', dur: 0.22, gain: 0.035, priority: 'soft' });
         if (ok) burst({ dur: 0.16, gain: 0.08, type: 'bandpass', freq: 3300, freqEnd: 2400, q: 3, delay: 0.07 });
       } else if (name === 'drainCover') { /* r264 غطاء/شبكة دريناج: حدث المضيف كان يتبعت ولا مستمع له فالعبور صامت؛ معدن قصير + ثد، كسب مع السرعة وبان جهة العجلة */
@@ -729,7 +729,7 @@ export function createAudioEngine(opts = {}) {
           || tone({ freq: 140, freqEnd: 80, type: 'triangle', dur: 0.09, gain: 0.05 + 0.05 * k264, pan: pan264, priority: 'soft' });
         if (ok) tone({ freq: 140, freqEnd: 80, type: 'triangle', dur: 0.09, gain: 0.05 + 0.05 * k264, pan: pan264, priority: 'soft' });
       } else if (name === 'repair') { // ميكانيكي: سقاطة مفتاح ثم خبطة صاج
-        ok = burst({ dur: 0.03, gain: 0.10, type: 'bandpass', freq: 1850, q: 2.5, priority: 'soft' })
+        ok = burst({ dur: 0.03, gain: 0.15, type: 'bandpass', freq: 1850, q: 2.5, priority: 'soft' })
           || tone({ freq: 1250, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' });
         if (ok) { for (let i = 1; i <= 4; i++)
             burst({ dur: 0.025, gain: 0.085, type: 'bandpass', freq: 1850 + i * 140, q: 2.5, delay: i * 0.07 });
@@ -740,7 +740,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) { burst({ dur: 0.11, gain: 0.045, type: 'lowpass', freq: 660, freqEnd: 400, delay: 0.19 });
           tone({ freq: 300, freqEnd: 175, type: 'sine', dur: 0.16, gain: 0.035, delay: 0.36 }); }
       } else if (name === 'chargePlug') { // فيشة شحن موبايل: طقة توصيل ونغمة تأكيد
-        ok = burst({ dur: 0.04, gain: 0.10, type: 'bandpass', freq: 2470, q: 2, priority: 'soft' })
+        ok = burst({ dur: 0.04, gain: 0.15, type: 'bandpass', freq: 2470, q: 2, priority: 'soft' })
           || tone({ freq: 1500, type: 'square', dur: 0.04, gain: 0.045, priority: 'soft' });
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
