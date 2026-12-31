@@ -394,6 +394,16 @@ export function planCity(seed = 20261230) {
     { id: 'hay-bridge', kind: 'bridge', name: 'كوبري الحي', x: 11.5, z: -29.85,
       spot: { x: -33.5, z: -29.85, face: 'E' } },
   ];
+  // مصدّمات العربيات المركونة (ci): بصمة الجسم 4.2x1.75م
+  // داخل الباي فلا تسد حارة ولا مدخلًا.
+  for (const car of planParkedCars()) {
+    const hl = car.len / 2, hw = car.width / 2;
+    colliders.push(car.axis === 'v'
+      ? { minX: car.x - hw, maxX: car.x + hw, minZ: car.z - hl,
+          maxZ: car.z + hl, kind: 'parked-car' }
+      : { minX: car.x - hl, maxX: car.x + hl, minZ: car.z - hw,
+          maxZ: car.z + hw, kind: 'parked-car' });
+  }
   return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, bridgeStairs, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies, services, gates, pois, canal, landmarkSigns, landmarks: planLandmarks() };
 
 }
@@ -648,6 +658,29 @@ const PARKING_SEGMENTS = [
   ...[-120, -60, 0, 120].flatMap(road =>
     [-106.5, -46.5, 13.5, 73.5, 133.5].map(from =>
       ({ axis: 'h', road, from })))];
+// عربيات مركونة (ci): دهان البايات وحده كان العيب المعلن
+// (seq1461/1471)، ف32 عربية حقيقية في بايات planParkingBays
+// موزعة بخطوة ثابتة على المدينة كلها (كل ~15 بايًا عربية)
+// بألوان مصرية متنوعة حتمية بلا rnd. العربية 4.2x1.75م داخل
+// الباي 5.5x2.2 (off +-5.9 فيمتد جسمها 5.03..6.78 داخل
+// 4.8..7.0) فصافي السير 9.6م كما هو ولا سد مدخل/تقاطع:
+// البايات نفسها بخلوص 13.5م وقص البنزينة. اتجاه المقدمة
+// يتعاكس بين الجهتين كركن حقيقي. نقية، ومصدّماتها في
+// planCity بنوع parked-car.
+export const PARKED_CAR_COLORS = [0xf2f2f2, 0xb8bcc2, 0x1c1e22,
+  0xb71c1c, 0x1565c0, 0xc9a86a, 0x2e7d32, 0xe8e0cc,
+  0x6a1b9a, 0x00838f, 0xef6c00, 0x455a64];
+export function planParkedCars() {
+  const bays = planParkingBays(), cars = [], n = 32;
+  const step = Math.floor(bays.length / n);
+  for (let k = 0; k < n; k++) {
+    const b = bays[k * step + 5];
+    cars.push({ ...b, len: 4.2, width: 1.75,
+      color: PARKED_CAR_COLORS[(k * 5 + 2) % PARKED_CAR_COLORS.length],
+      dir: b.side > 0 ? 1 : -1 });
+  }
+  return cars;
+}
 export function planParkingBays() {
   const bays = [];
   for (const seg of PARKING_SEGMENTS)
@@ -2075,6 +2108,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let bumpSigns = 0, bumpSignBoxes = 0, bumpSignQuadBoxes = 0; // لافتات مطب (bj/ce)
   let manholes = 0, drainGrates = 0, drainageBoxes = 0, drainagePitQuads = 0; // ch: حفر شبكات سطحية // بالوعات/تصريف (bk)
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
+  let parkedCars = 0; // عربيات مركونة (ci)
   let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0; // لافتات أسماء (bm)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
@@ -5795,10 +5829,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const { manholes: mhs, grates } = planDrainage();
     for (const mh of mhs) {
       const v = mh.axis === 'v';
+      // ci تمويل مثبت: كل صناديق الصرف المسطحة المتبقية
+      // (سمك 1.6سم على أسفلت غامق، كحفرة ch تمامًا) تصير
+      // quad سطحيًا بنفس الأركان واللون وارتفاع السطح في
+      // openingQuads القائم: 2 بدل 10 مثلثات. أغطية
+      // بالوعات 84 صندوقًا + قضبان شبكات 48 = 132x8 =
+      // -1056 مثلثًا يموّل العربيات المركونة (تحت) بصفر
+      // draw calls وقراءة flush مستوية. الثمن المعلن:
+      // خامة الفتحات وحجب Low عند حد خليتها بدل trim.
       const B = (y, sa, sy, so, color) => {
-        pushTrim(v ? M(mh.x, y, mh.z, so, sy, sa)
-          : M(mh.x, y, mh.z, sa, sy, so), color);
-        drainageBoxes++;
+        const top = y + sy / 2, ha = sa / 2, ho = so / 2;
+        const P = (da, doff) => v
+          ? [mh.x + doff, top, mh.z + da]
+          : [mh.x + da, top, mh.z + doff];
+        openingQuads.push([P(-ha, -ho), P(ha, -ho), P(ha, ho),
+          P(-ha, ho), [color.r, color.g, color.b], [0, 1, 0]]);
+        drainageBoxes++; drainagePitQuads++;
       };
       if (mh.shape === 'round') {
         B(.008, .98, .016, .58, iron); B(.008, .58, .016, .98, iron);
@@ -5814,9 +5860,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const gr of grates) {
       const v = gr.axis === 'v';
       const B = (da, y, sa, sy, so, color) => {
-        pushTrim(v ? M(gr.x, y, gr.z + da, so, sy, sa)
-          : M(gr.x + da, y, gr.z, sa, sy, so), color);
-        drainageBoxes++;
+        // ci: قضيبا الشبكة سطحيان كالحفرة (تمويل فوق)
+        const top = y + sy / 2, ha = sa / 2, ho = so / 2;
+        const P = (a, o) => v
+          ? [gr.x + o, top, gr.z + da + a]
+          : [gr.x + da + a, top, gr.z + o];
+        openingQuads.push([P(-ha, -ho), P(ha, -ho), P(ha, ho),
+          P(-ha, ho), [color.r, color.g, color.b], [0, 1, 0]]);
+        drainageBoxes++; drainagePitQuads++;
       };
       // ch تمويل مثبت: حفرة الشبكة صندوق أسود سمكه 1.6سم
       // سطحه .016م في مجرى الأسفلت وقضيباها فوقه (.02م)؛
@@ -5873,6 +5924,48 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
     }
     parkingBays = planParkingBays().length;
+  }
+
+  // عربيات مركونة (ci) في trim/openingQuads القائمين بصفر
+  // draw calls جديدة، 32 مثلثًا/عربية: هيكل trim 4.2x.55x1.75
+  // قمته .83م (10)، كابينة زجاج غامق 2.0x.5x1.58 قمتها 1.32م
+  // بلا بطن لأنه مدفون في سطح الهيكل (10)، سقف quad بلون
+  // الجسم عند 1.33م يُقرأ من فوق (2)، 4 عجلات quad سوداء
+  // .62م على وجهي الجسم الخارجيين (8)، وظل أرضي quad عند
+  // .022م فوق دهان الباي يثبّتها على الأسفلت (2). التمويل:
+  // تسطيح صناديق الصرف -1056 (فوق) + هامش ch ‏40، فالصافي
+  // chunkTris 120960-1056+1024=120928 بهامش 72 تحت سقف
+  // 121000 الثابت بلا رفعه.
+  {
+    const glass = new THREE.Color(0x14202b);
+    const tyre = [0.05, 0.05, 0.06], shade = [0.08, 0.08, 0.09];
+    for (const car of planParkedCars()) {
+      const v = car.axis === 'v';
+      const body = new THREE.Color(car.color);
+      const bc = [body.r, body.g, body.b];
+      // P(along, across, y): نقطة محلية على العربية، المقدمة
+      // عند +dir على المحور
+      const P = (a, o, y) => v
+        ? [car.x + o, y, car.z + a * car.dir]
+        : [car.x + a * car.dir, y, car.z + o];
+      pushTrim(v ? M(car.x, .55, car.z, 1.75, .55, 4.2)
+        : M(car.x, .55, car.z, 4.2, .55, 1.75), body);
+      const cab = P(-.1, 0, 1.07);
+      pushTrim(v ? M(cab[0], 1.07, cab[2], 1.58, .5, 2.0)
+        : M(cab[0], 1.07, cab[2], 2.0, .5, 1.58), glass, true);
+      openingQuads.push(
+        [P(-1.175, -.84, 1.33), P(.975, -.84, 1.33),
+         P(.975, .84, 1.33), P(-1.175, .84, 1.33), bc, [0, 1, 0]],
+        [P(-2.2, -.98, .022), P(2.2, -.98, .022),
+         P(2.2, .98, .022), P(-2.2, .98, .022), shade, [0, 1, 0]]);
+      for (const a of [-1.35, 1.35]) for (const o of [-.885, .885]) {
+        const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
+        openingQuads.push(
+          [P(a - .31, o, 0), P(a + .31, o, 0),
+           P(a + .31, o, .62), P(a - .31, o, .62), tyre, n]);
+      }
+      parkedCars++;
+    }
   }
 
   // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo+br+bs+bt) في trim
@@ -6819,6 +6912,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
+    parkedCars, parkedCarTris: parkedCars * 32, // ci: 10+10+2+8+2
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
