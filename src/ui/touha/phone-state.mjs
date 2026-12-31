@@ -422,13 +422,13 @@ export function restorePhoneState(saved, ageSec270 = 0) { /* r270 مهلة عر�
   }
   s.offer = cleanSavedOffer(saved.offer);
   s.nextOffer = cleanSavedOffer(saved.nextOffer);
-  { const age270 = Number.isFinite(ageSec270) ? Math.min(86400, Math.max(0, ageSec270)) : 0; if (age270 > 0) { if (s.offer) s.offer.expiresIn -= age270; if (s.nextOffer) { s.nextOffer.expiresIn -= age270; s.nextOffer.queuedAge += age270; } } } /* r270 عمر الحفظ يخصم من المهلة ويزود عمر الانتظار */
+  let age275 = 0; { const age270 = Number.isFinite(ageSec270) ? Math.min(86400, Math.max(0, ageSec270)) : 0; age275 = age270; if (age270 > 0) { if (s.offer && s.battery > 0.05 && !s.activeJob) s.offer.expiresIn -= age270; if (s.nextOffer) s.nextOffer.queuedAge += age270; } } /* r275 عرض مجمّد بموت بطارية كان يموت بصمت عند reload، ومنتظر يتحرق مرتين مهلة+انتظار، وعرض فوق طلب شغال يتحرق قبل تنزيله */ /* r270 عمر الحفظ يخصم من المهلة ويزود عمر الانتظار */
   if (s.offer && s.offer.expiresIn <= 0) s.offer = null; // منتهي يسقط أولًا: منتظر صالح بنفس id يترقّى لا يموت معاه
   if (s.nextOffer && (s.nextOffer.queuedAge > 90 || s.nextOffer.expiresIn <= 0)) s.nextOffer = null;
   const same = (a, b) => a && b && a.id === b.id && a.kind === b.kind;
   if (same(s.offer, s.activeJob)) s.offer = null; // إعادة إرسال نفس الطلب الشغال لا عرض شبحي
   if (same(s.nextOffer, s.offer) || same(s.nextOffer, s.activeJob)) s.nextOffer = null;
-  if (s.activeJob && s.offer) { s.nextOffer = { ...s.offer, queuedAge: Number.isFinite(num(s.offer.queuedAge)) ? Math.max(0, num(s.offer.queuedAge)) : 0 }; s.offer = null; } /* r270 طلب شغال+عرض+منتظر: العرض الأقدم ياخد الانتظار بدل ما يتحرق وهو مستحيل القبول */ /* r264 حفظ فيه طلب شغال وعرض حالي: العرض ينتظر بدل ما يموت وهو مستحيل القبول */
+  if (s.activeJob && s.offer) { if (!s.nextOffer) s.nextOffer = { ...s.offer, queuedAge: (Number.isFinite(num(s.offer.queuedAge)) ? Math.max(0, num(s.offer.queuedAge)) : 0) + age275 }; s.offer = null; } /* r275 تنزيل العرض كان يكتب فوق منتظر أصلي فيتبخر بلا إبلاغ: الأقدم في الانتظار يفضل */ /* r270 طلب شغال+عرض+منتظر: العرض الأقدم ياخد الانتظار بدل ما يتحرق وهو مستحيل القبول */ /* r264 حفظ فيه طلب شغال وعرض حالي: العرض ينتظر بدل ما يموت وهو مستحيل القبول */
   if (!s.offer && s.nextOffer) promoteNextOffer(s); // منتظر صالح يترقّى فورًا لا عالق بلا بانر
   return s;
 }

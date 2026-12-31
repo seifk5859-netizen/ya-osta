@@ -55,6 +55,7 @@ export function poseFor(name, object = {}) {
   if (name === 'motorcycle' && Number.isFinite(o.gripDiameter)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.032 / Math.min(0.06, Math.max(0.016, o.gripDiameter)))))); // قبضة 32مم مرجع زي أنبوب الطارة
   if (name === 'strap' && Number.isFinite(o.strapWidth)) scaleFingers(Math.min(1.1, Math.max(0.8, Math.sqrt(0.025 / Math.min(0.05, Math.max(0.012, o.strapWidth)))))); // حزام أعرض = خطاف أفتح
   if (name === 'phone' && Number.isFinite(o.thickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.008 / Math.min(0.03, Math.max(0.004, o.thickness)))))); // سقف 1.3: موبايل سميك لا يحوّل الأصابع لقبضة
+  if (!Number.isFinite(base.wristDeviation)) base.wristDeviation = 0; /* r275 عقد وضعية موحّد: غياب المفتاح كان NaN في الباب وقفزة انحراف في الانتقالات */
   return base;
 }
 const clamp01 = (v) => v === Infinity ? 1 : v === -Infinity ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); // blendGrip(Infinity) نهاية لا بداية
@@ -819,7 +820,7 @@ export function doorHandleGrip(handle, opts = {}) {
   const wrist = add3(palmPt, scale3(handDir83, -0.08));
   const doorK = 0.90 + 0.10 * pull; /* r242 أصابع مقبض الباب كانت 75% معلّقة عند pull=0 ولا تقفل أبدًا */ // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });
-  const pose = {}; for (const key of POSE_KEYS) pose[key] = GRIP_POSES.none[key] + (doorBase[key] - GRIP_POSES.none[key]) * doorK;
+  const pose = {}; for (const key of POSE_KEYS) pose[key] = (GRIP_POSES.none[key] ?? 0) + ((doorBase[key] ?? 0) - (GRIP_POSES.none[key] ?? 0)) * doorK; /* r275 wristDeviation غائب من none والباب فكان NaN لعظمة الرسغ */
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب
   return {
     ok: [handle?.x, handle?.y, handle?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,

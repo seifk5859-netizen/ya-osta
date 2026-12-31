@@ -828,7 +828,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed) return;
-      if (type === 'down' && e.isTrusted === false) return; /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
+      if (type === 'down' && e.isTrusted === false && e.__yaRescue275 !== true) return; /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge

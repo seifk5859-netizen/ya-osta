@@ -155,7 +155,7 @@ export function mountTouhaSlice(opts = {}) {
       const st = storage === false ? null : (storage ?? globalThis.localStorage); if (!st) return;
       let cur = null; try { cur = JSON.parse(st.getItem?.('touha-phone-v1') ?? 'null'); } catch {}
       const base = {}; if (cur && typeof cur === 'object' && !Array.isArray(cur)) { // r68 حقول فاسدة ضخمة تُنظَّف لا تُنسخ خامًا فتفشل كل كتابة كوتا
-        const rsFb = restorePhoneState(cur);
+        const rsFb = restorePhoneState(cur, Number.isFinite(cur.at) ? Math.max(0, (Date.now() - cur.at) / 1000) : 0); /* r275 fallback كان يبعث مهلة منتهية من ساعات ويختمها بوقت جديد */
         const numFb2 = x => Number.isFinite(x) ? x : (typeof x === 'string' && x.trim() !== '' && Number.isFinite(+x) ? +x : NaN);
         base.battery = Number.isFinite(numFb2(cur.battery)) ? Math.min(1, Math.max(0, numFb2(cur.battery))) : (cur.phoneDead === true ? 0 : 0.82); // r149 fallback: ميت محفوظ بلا بطارية لا يُبعث // r69 بطارية نصية '0.04' لا تتبعث 0.82
         base.phoneDead = base.battery <= 0.05; base.volume = Number.isFinite(numFb2(cur.volume)) ? Math.min(1, Math.max(0, numFb2(cur.volume))) : 0.8; // r69 ميت يشتق من البطارية لا علم 'false'
