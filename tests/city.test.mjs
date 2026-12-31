@@ -218,6 +218,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.manholes, 24);
   assert.equal(city.stats.drainGrates, 24);
   assert.equal(city.stats.drainageBoxes, 156);
+  assert.equal(city.stats.drainagePitQuads, 24); // ch: حفر الشبكات سطحية
+  assert.equal(city.stats.drainageTris, 156 * 10 - 24 * 8);
   // bm+bo: 50 عمود لافتة اسم شارع (ركنان متقابلان × 25
   // تقاطعًا) ×5 صناديق trim + 200 وجه قراءة في signsMesh
   // القائم +0 draw calls، أطلس 2048x2560 بلا نمو. chunkTris
@@ -633,9 +635,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // cg: 15 مقطعًا عرضيًا جديدًا (z=-120/-60/0 كاملة)
   // +180 بايًا/+480 مثلثًا مموّلة بوجوه نهايات مطبات
   // داخلية مدفونة -416 (208 وجوه بين وحدات متلاصقة).
-  assert.equal(city.stats.parkingBays, 417);
-  assert.equal(city.stats.parkingBayQuads, 557);
-  assert.equal(city.stats.parkingBayTris, 1114);
+  // ch: z=120 كامل +60 بايًا/+160 مثلثًا مموّلة بحفر
+  // شبكات تصريف سطحية -192 (24x8) فالصافي -32.
+  assert.equal(city.stats.parkingBays, 477);
+  assert.equal(city.stats.parkingBayQuads, 637);
+  assert.equal(city.stats.parkingBayTris, 1274);
   assert.equal(city.stats.speedBumpBuriedEnds, 208);
   assert.equal(city.stats.speedBumpTris, 66 * 20 - 416);
   assert.equal(city.stats.bumpSignQuadBoxes, 60);
@@ -653,8 +657,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // كليًا بوجوه مدفونة -1128 فchunkTris ثابت 120928.
   // cg فوق cf: -416 تمويل مطبات +480 بايات عرضية
   // فchunkTris 120992 بهامش 8 تحت سقف 121000 الثابت.
-  assert.ok(city.stats.chunkTris <= 120992,
-    `chunkTris ${city.stats.chunkTris} فوق 120992 بعد بايات cg العرضية`);
+  // ch فوق cg: -192 تمويل حفر شبكات +160 بايات z=120
+  // فchunkTris 120960 بهامش 40 تحت سقف 121000 الثابت.
+  assert.ok(city.stats.chunkTris <= 120960,
+    `chunkTris ${city.stats.chunkTris} فوق 120960 بعد بايات ch على z=120`);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -1490,9 +1496,9 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
 
-test('بايات ركن cg: 417 بايًا رأسيًا وعرضيًا وقصّ مدخل البنزينة', () => {
+test('بايات ركن ch: 477 بايًا رأسيًا وعرضيًا وقصّ مدخل البنزينة', () => {
   const bays = planParkingBays();
-  assert.equal(bays.length, 417);
+  assert.equal(bays.length, 477);
   const crossAxes = [-120, -60, 0, 60, 120];
   for (const b of bays) {
     assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
@@ -1508,20 +1514,20 @@ test('بايات ركن cg: 417 بايًا رأسيًا وعرضيًا وقصّ 
       assert.ok([-120, -60, 60, 120].includes(b.road), 'لا بايات على الرئيسي x=0');
       assert.equal(b.x, b.road + b.off); assert.equal(b.z, b.along);
     } else {
-      assert.ok([-120, -60, 0].includes(b.road), 'لا بايات على العرضي الرئيسي z=60 ولا z=120 بعد');
+      assert.ok([-120, -60, 0, 120].includes(b.road), 'لا بايات على العرضي الرئيسي z=60');
       assert.equal(b.z, b.road + b.off); assert.equal(b.x, b.along);
     }
   }
   assert.equal(bays.filter(b => b.axis === 'v').length, 237);
-  assert.equal(bays.filter(b => b.axis === 'h').length, 180);
+  assert.equal(bays.filter(b => b.axis === 'h').length, 240); // ch: +60 على z=120
   // كل المقاطع الرأسية الجانبية مغطاة: 4 شوارع x 5 بلوكات
   for (const r of [-120, -60, 60, 120])
     for (const f of [-106.5, -46.5, 13.5, 73.5, 133.5])
       assert.ok(bays.some(b => b.axis === 'v' && b.road === r &&
         b.along - b.len / 2 >= f - 1e-9 &&
         b.along + b.len / 2 <= f + 33 + 1e-9), `مقطع رأسي ناقص x=${r} من ${f}`);
-  // cg: الشوارع العرضية z=-120/-60/0 كاملة 5 بلوكات/شارع
-  for (const r of [-120, -60, 0])
+  // cg+ch: الشوارع العرضية z=-120/-60/0/120 كاملة 5 بلوكات/شارع
+  for (const r of [-120, -60, 0, 120])
     for (const f of [-106.5, -46.5, 13.5, 73.5, 133.5])
       assert.equal(bays.filter(b => b.axis === 'h' && b.road === r &&
         b.along - b.len / 2 >= f - 1e-9 &&
