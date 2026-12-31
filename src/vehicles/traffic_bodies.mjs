@@ -990,7 +990,9 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     vehicle.add(nearMesh);
   }
   const NEAR = type === "motorcycle" ? [32, 38]
-    : type === "truck" ? [20, 24] : [18, 22]; // [show<=, hide>=]
+    : type === "truck" ? [20, 24]
+    : type === "microbus" ? [26, 30] // داخلية الميكروباص تبان من مسافة متابعة عادية لا 18م بس
+    : [18, 22]; // [show<=, hide>=]
   // r131 far tier: past ~52 m trim groups hide (lens/metal/fabric
   // curtains/leather seat are sub-pixel; head/tail/paint/glass/
   // accent/dark silhouette stay) and wheels swap 20/12 -> 12/8 seg
@@ -1068,7 +1070,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   // past ~52 m; detailed buckets, near detail and damage hide.
   const farRows = [...rows,
     ...(type === "microbus" ? microbusDoorParts(accent) : []),
-    ...(type === "motorcycle" ? riderParts(accent) : []),
+    // motorcycle rider is already merged into `rows` above; adding
+    // riderParts again duplicated the exact geometry (z-fighting).
     ...WHEELS[type].flatMap(([wx, wz]) => [
       C("tyre", wx, spec.wheelRadius, wz, spec.wheelRadius, wheelWidth, 12, 0, 0, Math.PI / 2, 0x3a3d40),
       C("metal", wx, spec.wheelRadius, wz, spec.wheelRadius * 0.55, wheelWidth + 0.01, 8, 0, 0, Math.PI / 2, 0xffffff),
