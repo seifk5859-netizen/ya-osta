@@ -31,7 +31,7 @@ ok(TOUCH_CONTROLS_CSS.includes('overflow:visible; /* r184'), 'r184 touch hit are
 ok(aud.includes('subGain.gain.value = 0.5'), 'r184 sub gain half, no clipping into saturator');
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
-ok(idx.includes('build r201') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
+ok(idx.includes('build r204') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
 ok(idx.includes('#handL{transform-origin:calc(50% + 33px) 50%}#handR{transform-origin:calc(50% - 33px) 50%}'), 'r187 wheel hands origin exact center for 84px');
 ok(idx.includes("font:700 14px 'YaOsta Arabic'"), 'r185 diag button arabic font no tofu');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]{color:#fff'), 'r185 open app name white');
@@ -39,7 +39,7 @@ ok(aud.includes('gain: on181 ? 0.045 : 0.04'), 'r185 indicator tack audible');
 const hc185 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc185.includes("if (mode !== 'foot') { hero.vx = 0;"), 'r185 no ghost run speed on motorcycle');
 const sw185 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw185.includes('r201-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
+ok(sw185.includes('r204-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
 ok(hud184.includes("match(/(\\d{1,2}:\\d{2})\\s*$/)"), 'r187 hero phone clock from shift not device');
 ok(idx.includes('#phone .ya-choices button[aria-pressed="true"]{background:#3a2a10'), 'r187 phone choice pressed visible');
 ok(idx.includes('#gearKnob{left:19px;top:7px}'), 'r187 portrait gear knob centered');
@@ -80,7 +80,7 @@ ok(idx.includes('<div id="start" inert>') && idx.includes('id="phoneBtn" inert')
 ok(idx.includes('saveStale && game.started') && idx.includes('!gamePaused && !saveStale') && idx.includes('if (!game.started || saveStale) return'), 'r197 stale tab cannot drive or buy');
 ok(idx.includes('__chargeAt197') && idx.includes('wait197 > 0 && !dead197'), 'r197 charge cooldown 90s, dead phone exempt');
 const sw197 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw197.includes("BUILD = 'r201-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
+ok(sw197.includes("BUILD = 'r204-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
 ok(hc195.includes('doorLeft = 0; /* r197'), 'r197 gear shift cancels door grip, hand reaches shifter');
 ok(mov184.includes('target === 0 || Math.abs(turnDiff) > 0.1'), 'r197 inertia turn keeps stepping');
 ok(tch194.includes('state.active instanceof Set'), 'r197 slid finger survives mode switch');
@@ -92,4 +92,16 @@ ok(hud184.includes('mountedCache) setTop(banner') && hud184.includes('- 383px'),
 ok(mnt191.includes('phoneOfferId(off.id) ?? String(off.id)'), 'r201 offer signature normalized like forgetOffer');
 ok(hc195.includes("mode === 'motorcycle') { gearLeft = 0; doorLeft = 0; }"), 'r201 ghost grip timers cleared on motorcycle');
 ok(sw197.includes('ignoreSearch:true,ignoreVary:true'), 'r201 SW match ignores search/vary');
+
+ok(!hud184.includes('#gearState{white-space:nowrap}'), 'r204 hud layer must not re-impose nowrap over r201 wrap');
+ok(sw197.includes('./src/characters/clips.mjs') && sw197.includes('phone-wallpaper.webp'), 'r204 clips+phone textures precached');
+ok(idx.includes('#start .card>p:not(#saveState,#modesNextStep,#installHint){order:12}'), 'r204 save/next-step not buried');
+ok(hud184.includes('top:calc(32px + 104px*var(--tp-text,1)'), 'r204 portrait pill below top panel');
+ok(aud.includes('comp.knee.value = 6') && aud.includes('Math.min(1.4, 0.8 + load * 0.5'), 'r204 compressor ceiling + Q cap');
+ok(aud.includes('priorityRoom(3, 2)') && aud.includes('Math.min(0.09, 1.2 / d)'), 'r204 gear/indicator 3 voices, traffic horn slope');
+ok(mov184.includes('-0.03 * step * effort'), 'r204 run stamina');
+ok(tch194.includes('if (!state.held.left?.size && !state.held.right?.size)'), 'r204 analog steer survives mode switch');
+ok(idx.includes('const score = d < 35 ? 70 - d : d;') && idx.includes('if (r?.queued) return;'), 'r204 delivery no farm, expiredQueued keeps accepted');
+ok(idx.includes('seatedGearTimer = 0; seatedLastGear = vehicle.gear;'), 'r204 ghost gear hand cleared');
+ok(hud184.includes('panel.scrollTop = 0') && hud184.includes('Number.isFinite(hnum(x.delta))'), 'r204 phone scroll + ledger delta');
 console.log(`seq874 tests: ${n}/${n} passed`);

@@ -514,7 +514,7 @@ export function reduceModeSwitch(state) {
   state.slideHeld?.handbrake?.clear(); state.slideHeld?.run?.clear();
   state.slideSuppressed?.handbrake?.clear(); state.slideSuppressed?.run?.clear();
   state.runLatch = false; state.fired = [];
-  state.steerDrag = {}; state.steerStash = {}; state.steerPointer = null;
+  /* r202 سحب توجيه تناظري كان يموت عند تبديل drive/foot فيقفز -0.5 ل-1 وإصبع نازل لا يسحب بعدها */ if (!state.held.left?.size && !state.held.right?.size) { state.steerDrag = {}; state.steerStash = {}; state.steerPointer = null; }
   state.edgeOrigin?.clear();
   // r197 إصبع نازل فعليًا على زر خاص بالوضع القديم يفضل حيًا للانزلاق:
   // إعادة بناء active من المشتركة بس كانت تموّته حتى الرفع وإعادة الدوس

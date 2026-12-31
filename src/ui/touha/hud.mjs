@@ -217,7 +217,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 @media (max-width:640px) and (min-height:421px){
  #touha-phone-btn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));min-height:48px;min-width:48px;padding:8px 10px;font-size:14px;border-radius:12px}
  #touha-phone{top:calc(62px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:10px;border-radius:16px}
- #touha-offer,#touha-jobstrip,#touha-nav{top:calc(118px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none;padding:10px;border-radius:14px}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(32px + 104px*var(--tp-text,1) + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none;padding:10px;border-radius:14px}
  #touha-offer .to-text{font-size:calc(14.5px*var(--tp-text,1));line-height:1.55}
  #touha-offer button{min-height:48px;font-size:calc(15px*var(--tp-text,1))}
  #touha-jobstrip.td-below-offer{top:calc(118px + env(safe-area-inset-top,0px))}
@@ -246,7 +246,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #speedVal{position:relative;z-index:2}
 #needle{z-index:1;opacity:.85}
 #needle::after{width:11px;height:11px;margin-left:-5.5px;bottom:-5px;border-width:2px}
-#gearState{white-space:nowrap}
+#gearState{white-space:normal;overflow-wrap:break-word;max-width:94%} /* r202 nowrap هنا كان يلغي إصلاح r201 في index بالكاسكيد فالسطر يفيض بره العداد */
 #gearGate{background:#1a0f04 repeating-linear-gradient(90deg,transparent 0 calc(33.333% - 2px),rgba(255,213,79,.55) calc(33.333% - 2px) 33.333%)}
 #speed #gearGate b{font-size:12px;color:#fff8e1;text-shadow:0 1px 2px #000}
 #gearKnob{left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;border:3px solid #fff8e1;box-shadow:0 0 0 3px rgba(255,143,0,.55),0 4px 10px rgba(0,0,0,.8)}
@@ -359,7 +359,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const b = doc.createElement('button');
     b.type = 'button'; b.dataset.app = app;
     b.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('app', 'تبويب قديم — حدّث الصفحة عشان تبدّل تطبيق الموبايل'); return; } if (hudPaused) { refusePaused131('app', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تبدّل تطبيق الموبايل'); return; } // pausedBtns131 بوز/stale: لا تبديل ولا مسح unread، وبسبب مكتوب بدل زر ميت (القفل من زر الموبايل/Escape)
-      disarmConfirms134(); const was = phone.open; openApp(phone, app); /* confirmAppSwitch139 تبديل التطبيق كان يفك تأكيد الإرسال بس ويسيب تأكيد إلغاء مسلّحًا: تسليح في تطبيق الشغل ولفة في البيت ورجوع جوه 4ث ودوسة واحدة تلغي بلا تأكيد جديد، ولافتة متأكد عايشة على الشريط وانت في تطبيق تاني */ msg.textContent = '';
+      disarmConfirms134(); const was = phone.open; openApp(phone, app); panel.scrollTop = 0; /* r204 تمرير اللوحة لا ينتقل بين التطبيقات */ /* confirmAppSwitch139 تبديل التطبيق كان يفك تأكيد الإرسال بس ويسيب تأكيد إلغاء مسلّحًا: تسليح في تطبيق الشغل ولفة في البيت ورجوع جوه 4ث ودوسة واحدة تلغي بلا تأكيد جديد، ولافتة متأكد عايشة على الشريط وانت في تطبيق تاني */ msg.textContent = '';
       if (!was && phone.open) try { onToggle?.(true); } catch {}
       else if (was && !phone.open) try { onToggle?.(false); } catch {} // بطارية ماتت والموبايل مفتوح: قفل مُبلَّغ للمضيف لا صامت
       render(true); }); // فتح من زر تطبيق يبلّغ المضيف زي زر الموبايل
@@ -578,7 +578,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         const said = h.length ? h.slice(-4).map(x => `💬 ${x}`).join('\n') /* r188 سجل بسطور */ // سجل بيت مخزّن يُعرض، لا يموت بعد إرسال الطلبات
           : (phone.inbox?.family ? `💬 ${phone.inbox.family}` : '');
         return `🏠 ${said ? `${said} — ` : ''}${basket} — المحفظة ${formatMoney(phone.wallet)}`; }
-      case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج${x.cash === false ? ' (غير مدفوع)' : ''}`) /* r149 دين لا يبان حركة محفظة */.join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
+      case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(hnum(x.delta)) /* r202 حركات محفظة بدلتا نصية كانت تختفي */).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج${x.cash === false ? ' (غير مدفوع)' : ''}`) /* r149 دين لا يبان حركة محفظة */.join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
       case 'map': return navT ? `🗺️ ${navT}` : '🗺️ مفيش هدف محدد دلوقتي'; // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
       case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join('\n') /* r188 سجل بسطور */ : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
       case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText(navT) : null) ?? (h.length ? h.slice(-8).map(x => `🛵 ${x}`).join('\n') /* r188 سجل بسطور */ : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 لسه مفيش طلب دليفري — العروض بتتناوب راكب تاكسي وطلب دليفري على الموبايل')); } // r84 سجل دليفري ذيل 8 زي الرسائل، لا جدار نص كامل
@@ -768,7 +768,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const refusePhone122 = (key, text) => { disarmConfirms134(); /* رفض فتح الموبايل (ميت/بوز/stale) كان يفك تأكيد الإرسال بس ويسيب تسليح إلغاء الشريط حيًا ورا سبب الرفض */ msg.textContent = text; const now122 = Date.now(); if (key !== refusalKey122 || now122 - refusalAt122 >= 2000) { refusalKey122 = key; refusalAt122 = now122; try { onToast?.(text); } catch {} } render(true); }; // phoneRefusal122 سبب الرفض بتوست مرئي بره اللوحة، وخنق ثانيتين لنفس السبب فدوس P المتكرر لا يعيد إعلان aria-live كل مرة
   const togglePhone = () => {
     if (destroyed) return;
-    if (!phone.open && typeof canOpenPhone === 'function') { let allowed159 = false; try { allowed159 = !!canOpenPhone(); } catch {} if (!allowed159) { refusePhone122('loading', 'اللعبة لسه بتحمّل — الموبايل يفتح بعد بدء الوردية'); return; } } // r159 P/زر الموبايل لا يفتحان خلف لودر قبل الجاهزية، والقفل لو مفتوح يفضل مسموحًا
+    if (!phone.open && !hudStale && !hudPaused && typeof canOpenPhone === 'function') /* r202 P في بوز/stale كان يقول لسه بيحمل لأن canOpenPhone يشملهما ويفحص أولا */ { let allowed159 = false; try { allowed159 = !!canOpenPhone(); } catch {} if (!allowed159) { refusePhone122('loading', 'اللعبة لسه بتحمّل — الموبايل يفتح بعد بدء الوردية'); return; } } // r159 P/زر الموبايل لا يفتحان خلف لودر قبل الجاهزية، والقفل لو مفتوح يفضل مسموحًا
     if (hudStale && !phone.open) { refusePhone122('stale', 'تبويب قديم — حدّث الصفحة عشان تفتح الموبايل ⚠️'); return; } /* r85 تبويب قديم لا يفتح من زر الموبايل، وphoneRefusal122 يقول ليه بدل الصمت */
     if (hudStale) { disarmConfirms134(); closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); return; } // staleClose133 موبايل مفتوح وبقى stale: زر الموبايل/P كانا يرفضان بـ«حدّث عشان تفتح» وهو مفتوح أصلًا فلا قفل منهما (البوز يسمح بالقفل، والقفل المحلي لا يكتب فوق الحي ولا يبعت شحن)؛ القفل بس مسموح والفتح لسه مرفوض
     if (hudPaused && !phone.open) { refusePhone122('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تفتح الموبايل ⏸️'); return; } // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، وسبب مكتوب بدل زر ميت

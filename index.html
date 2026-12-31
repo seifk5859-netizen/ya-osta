@@ -150,7 +150,7 @@
   #newGameBtn,#installBtn{width:100%;min-height:52px}
   #modesNextStep{order:9}.ya-modes{order:10}
   #yaStoryDetails{order:11}#yaControlsDetails{order:12}
-  #start .card>p{order:12}
+  #start .card>p:not(#saveState,#modesNextStep,#installHint){order:12} /* r202 خصوصية كانت تدفن الحفظ والخطوة الجاية تحت المودات */
   #start .build-stamp{order:13}
   #start details{background:#ffffff0d;border:1px solid #fff3;border-radius:14px;padding:0 14px;text-align:right}
   #start details summary{min-height:52px;display:flex;align-items:center;cursor:pointer;font-weight:800;font-size:15px}
@@ -1129,7 +1129,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r203 · 2026-12-31'; // r203 فوق r202 تامر: عمق واجهات/هيكل تاكسي منحني/قبضة وتنويع حشد/شبكة تقاطع ومطب كاوتش/هروب حبس وجودة تلقائية (seq994)
+const BUILD_STAMP = 'build r204 · 2026-12-31'; // r203 فوق r202 تامر: عمق واجهات/هيكل تاكسي منحني/قبضة وتنويع حشد/شبكة تقاطع ومطب كاوتش/هروب حبس وجودة تلقائية (seq994)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2676,7 +2676,7 @@ function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب م�
   if (!shops.length) return makePassengerCandidate();
   let shop = shops[0], bestScore = Infinity;
   for (const sh of shops) { const d = roadDist(player.pos, sh);
-    const score = d < 35 ? 35 - d : d; // r77 أقرب محل فوق 35م لا أول محل في النطاق (متوسط استلام كان 135م والأقرب 33م)
+    const score = d < 35 ? 70 - d : d; /* r202 نقاط كانت تكافئ الوقوف عند المحل: 34م نقطة1 و36م نقطة36 فاستلام صفر وفارمنج */ // r77 أقرب محل فوق 35م لا أول محل في النطاق (متوسط استلام كان 135م والأقرب 33م)
     if (score < bestScore) { bestScore = score; shop = sh; } }
   const at = new THREE.Vector3(shop.x, 0, shop.z);
   let to = roadPoint(), bestToScore = -Infinity;
@@ -2961,6 +2961,7 @@ function handleOfferResult(r) {
   if (saveStale) return; // r75 نتيجة عرض من تبويب قديم لا تكشف راكبًا فوق الحي
   const id = r?.offer?.id;
   const sameId84 = raw => raw === id || (typeof raw === 'string' && 'r:' + raw === id); // r84 هوية قانونية r: في الشريحة وخام عند المضيف: إلغاء مستعاد بصورة الهاش يطابق راكبه
+  if (r?.queued) return; /* r202 انتهاء عرض منتظر كان يمسح المرشح المقبول في نفس الدوسة فلا راكب يظهر */
   if (r?.cancelled) {
     if (sameId84(game.passenger?.offerId)) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
       const boardingMesh = rideAnim?.kind === 'board';
@@ -4124,6 +4125,7 @@ function exitSpot() { // كل المرشحين يُقيَّمون: باب الس
   return chooseExitSpot(cands);
 }
 function toggleHeroMode() {
+  seatedGearTimer = 0; seatedLastGear = vehicle.gear; /* r202 مؤقت فتيس جسم شبحي عبر النزول: انزل بعد نقلة وارجع بعد دقائق فاليد للفتيس بلا نقلة */
   if (!game.started || slice?.phoneOpen) return;
   if (!slice?.heroCtl) return toast('البطل لسه مش جاهز في النسخة دي');
   const now = performance.now();
