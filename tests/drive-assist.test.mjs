@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
-  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN } from '../src/vehicles/drive-assist.mjs';
+  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
@@ -393,4 +393,54 @@ test('ped brake: gentle-early profile, 1 m margin, large dt (seq983/999)', () =>
   while (v > 0.35 && steps < 600) { dist += v * 0.25; v = pedBrakeSpeed(v, 0.25); steps++; }
   assert.ok(reach - 2.35 - dist > 0, `dt 0.25: residual ${(reach - 2.35 - dist).toFixed(2)} m`);
   assert.ok(pedBrakeSpeed(v0, 0.25) > 0, 'large dt substepped, not instant zero');
+});
+
+test('ped brake travel: position freezes only near stop / at margin (r206)', () => {
+  // Hold decision boundaries (ahead = centre distance along travel).
+  assert.equal(pedBrakeHoldPosition(0.35, 9), true, 'near standstill holds');
+  assert.equal(pedBrakeHoldPosition(0.351, 9), false, 'rolling travels');
+  assert.equal(pedBrakeHoldPosition(-0.35, 9), true, 'reverse symmetric');
+  assert.equal(pedBrakeHoldPosition(-0.351, 9), false);
+  assert.equal(pedBrakeHoldPosition(2, 2.35 + PED_STOP_MARGIN), true, 'at margin holds');
+  assert.equal(pedBrakeHoldPosition(2, 2.35 + PED_STOP_MARGIN + 0.001), false);
+  assert.equal(pedBrakeHoldPosition(NaN, 9), true, 'junk speed fails safe');
+  assert.equal(pedBrakeHoldPosition(2, NaN), true, 'unknown ahead fails safe');
+  assert.equal(pedBrakeHoldPosition(2, Infinity), true, 'no finite ahead fails safe');
+  // Rolling at <=0.35 keeps formula reach; standstill box unchanged.
+  assert.equal(pedDetectionReach(0), 2.7);
+  assert.ok(pedDetectionReach(0.24) > 3.4, `rolling reach ${pedDetectionReach(0.24)}`);
+  assert.equal(pedBlocksDrive(3.4, 0, 1, 0.24), true, 'no creep past stop point');
+  assert.equal(pedBlocksDrive(3.4, 0, 1, 0), false, 'standstill pull-away unchanged');
+  // Host-order sim incl. the hold decision: move, test, brake, hold.
+  // Before r206 every hit froze position (travel only in free steps);
+  // now the car travels the profile distance and stops at the margin.
+  for (const step of [1 / 30, 0.05]) {
+    const v0 = 30 / 3.6;
+    let v = v0, ahead = pedDetectionReach(v0) - 0.01, travel = 0, steps = 0;
+    while (steps < 600) {
+      const before = v;
+      ahead -= v * step; travel += v * step; steps++;
+      if (pedBlocksDrive(ahead, 0, 1, v)) {
+        v = Math.abs(v) <= 0.35 ? 0 : pedBrakeSpeed(v, step);
+        if (pedBrakeHoldPosition(before, ahead)) { ahead += before * step; travel -= before * step; }
+      }
+      if (v <= 0.02) break;
+    }
+    const gap = ahead - 2.35;
+    assert.ok(travel > 5.5, `dt ${step}: travelled ${travel.toFixed(2)} m, not frozen`);
+    assert.ok(gap >= PED_STOP_MARGIN && gap < 1.6, `dt ${step}: residual gap ${gap.toFixed(2)} m`);
+    assert.equal(v, 0, `dt ${step}: full stop`);
+  }
+  // Late cut-in inside the margin: no travel, speed decays in place.
+  let v = 30 / 3.6, ahead = 2.5, travel = 0;
+  for (let i = 0; i < 600 && v > 0; i++) {
+    const before = v, step = 1 / 30;
+    ahead -= v * step; travel += v * step;
+    if (pedBlocksDrive(ahead, 0, 1, v)) {
+      v = Math.abs(v) <= 0.35 ? 0 : pedBrakeSpeed(v, step);
+      if (pedBrakeHoldPosition(before, ahead)) { ahead += before * step; travel -= before * step; }
+    }
+  }
+  assert.equal(travel, 0, 'cut-in: position held from first step');
+  assert.equal(v, 0);
 });
