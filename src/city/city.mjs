@@ -3519,8 +3519,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const px = b.x + dir[0] * (front + .42) + tan[0] * uP;
           const pz = b.z + dir[1] * (front + .42) + tan[1] * uP;
           const potC = [0xa85f46, 0x8a6f52, 0x6d4c41][(ph >>> 4) % 3];
-          pushTrim(M(px, .43, pz, 1.1, .5, .45, ryP), C(potC));
-          pushTrim(M(px, .76, pz, 1.0, .18, .38, ryP),
+          // نسبة القصيص/الخضرة (سماح 18:15): القصيص كان .50م من .67م فوق الرصيف
+          // والخضرة باينة .17م بس فبيقرأ دكّة بغطاء أخضر؛ قصيص .34م (.18-.52)
+          // وخضرة .36م (.49-.85، تداخل .03م في القصيص) فالباين .33م، نفس الغلاف
+          // والقمة .85م والمصدّم، وبطن الخضرة المخفي داخل القصيص (قاعها .67>.55)
+          // يزول بقاع .49 فيوفر مثلثين/حوض في كل الجودات، صفر draw calls جديدة.
+          // الخضرة أوسع قليلًا 1.04x.40 (حافة قصيص باينة .03/.025م) فلا تقرأ طوبة.
+          pushTrim(M(px, .35, pz, 1.1, .34, .45, ryP), C(potC));
+          pushTrim(M(px, .67, pz, 1.04, .36, .40, ryP),
             C([0x2e7d32, 0x558b2f, 0x33691e][(ph >>> 6) % 3]));
           const hx = dir[1] ? .6 : .28, hz = dir[1] ? .28 : .6;
           plan.colliders.push({ minX: px - hx, maxX: px + hx,
@@ -5499,7 +5505,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     acTris: acMats.length * 10,
     tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
-    cornicheScallopSegs, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, // 18:00 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
+    cornicheScallopSegs, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, planterPotHeight: .34, planterGreeneryVisible: .33, // 18:00/18:15 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه
     // حارسها، عربيات كورنيش (4 صناديق/عربية)، فوط+آيس بوكس،
     // وأحواض رصيف (صندوقان/حوض) — الحارات سطح quad بمثلثين
