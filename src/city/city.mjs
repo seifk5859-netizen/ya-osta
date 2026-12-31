@@ -548,7 +548,20 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   }
   const detailBoxMats = [...acMats]; // تُدمج مع مقاعد الكورنيش تحت
   const detailBoxColors = acMats.map(() => new THREE.Color(0xe8e8e8));
-  inst(boxGeo, std({ roughness: .7 }), awningMats, { colors: awningColors, shadow: true });
+  // قماش المظلات تكستشر AI محايد WebP (seq466، سماح): نسيج وخياطة
+  // تُضرب في لون كل شريحة (instanceColor) فتفضل ألوان المحلات كما هي.
+  // 512x512 جودة 76 (~27KB). لحد ما يحمل، ولو فشل، اللون السادة هو
+  // البديل بلا كسر. نفس الـInstancedMesh: صفر draw calls إضافية.
+  const awningMat = std({ roughness: .85 });
+  if (typeof document !== 'undefined' && THREE.TextureLoader) {
+    const url = new URL('../../assets/textures/shop-awning.webp', import.meta.url).href;
+    new THREE.TextureLoader().load(url, tex => {
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      awningMat.map = tex; awningMat.needsUpdate = true;
+    }, undefined, () => {});
+  }
+  inst(boxGeo, awningMat, awningMats, { colors: awningColors, shadow: true });
   inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
@@ -1402,6 +1415,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     shopFacadeVariants: shopFacadeVariants.size,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
+    shopAwningTexture: 'assets/textures/shop-awning.webp',
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
