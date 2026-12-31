@@ -526,7 +526,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
-      if (!e.buttons) { const pid0 = e.pointerId ?? 0; if (state.active.has(pid0)) { reduce('up', pid0, kind); emit(); } return; } // r69 إفلات ماوس ضائع: حركة بلا أزرار تحرر الدواسة المعلقة
+      // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد
       const lastP = lastHit.get(pid);

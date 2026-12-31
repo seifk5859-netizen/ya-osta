@@ -97,3 +97,6 @@ assert.ok(hud.includes('setHidden(banner, hudPaused || !(phone.offer && !dead));
   assert.equal(s.activeJob.id, 'p3');
 }
 console.log('live-r157-fixes: OK');
+
+// r158 seq789: holding gas/forward with mouse must survive pointermove buttons=0
+assert.ok(!readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8').includes("if (!e.buttons)"), 'pointermove without buttons must not release a held pedal/forward button');
