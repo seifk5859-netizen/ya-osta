@@ -1235,7 +1235,7 @@ check('r258 نور فرملة: المركون مطفي ووقوف >30ث يحرر
 check('r260 نور فرملة: تصفير لحظة الإخفاء وحفظ stoppedFor وقاعدة ذيل واحدة', () => {
   // عربية مولعة تتخفي: تصفير فوري لا تناقص (خطوة parked واحدة تسيب 0.5)
   const lit = { level: 1, on: true, onFor: 0.5, stoppedFor: 0 };
-  assert.deepEqual(parkBrakeLight(lit), { level: 0, on: false, onFor: 0, stoppedFor: 0 });
+  assert.deepEqual(parkBrakeLight(lit), { level: 0, on: false, onFor: 0, creepOffFor: 0, stoppedFor: 0 });
   assert.deepEqual(parkBrakeLight(parkBrakeLight(lit)), parkBrakeLight(lit), 'idempotent');
   // وقوف طويل محفوظ: لا يرجع مولعًا بعد الإخفاء، والحركة تصفره
   let s = parkBrakeLight({ level: 0, on: false, onFor: 0, stoppedFor: 40 });
@@ -1254,7 +1254,7 @@ check('r260 نور فرملة: تصفير لحظة الإخفاء وحفظ stopp
   assert.ok(Math.abs(brakeTailEmissive(1, 0) - 2.4) < 1e-9);
   assert.ok(Math.abs(brakeTailEmissive(1, 1) - 2.4) < 1e-9);
   assert.equal(brakeTailEmissive(NaN, NaN), 0.35);
-  assert.deepEqual(parkBrakeLight(null), { level: 0, on: false, onFor: 0, stoppedFor: 0 });
+  assert.deepEqual(parkBrakeLight(null), { level: 0, on: false, onFor: 0, creepOffFor: 0, stoppedFor: 0 });
 });
 check('r263 نور فرملة: hold صريح بلا حد 30ث وcreep يفرق عن الدواسة', () => {
   // تصنيف من قيد IDM: توازن وقوف hold، قائد بعيد free، زحف مقيد creep
@@ -1314,6 +1314,43 @@ check('r266 زحف أسرع 0.55-1.5: إعادة إضاءة بترييح وحد�
   const far = makeVehicle(edge, { s: 40, speed: 0.8, cruise: 9 });
   stepTraffic(dead, [far], 1 / 60, () => 0);
   assert.equal(far.brakeHold, 'free', 'بعيد عن النهاية');
+});
+check('r268 تأخير إطفاء زحف: نبضة قصيرة لا تطفي ومستمر يطفي وانطلاق فوري', () => {
+  const lit = () => ({ level: 1, on: true, onFor: 5, stoppedFor: 0 });
+  // نبضة 0.15ث عند 0.3 ثم ترييح: كان يطفي من أول فريم
+  let s = lit();
+  for (let i = 0; i < 9; i++) s = brakeLightStep(s, 0.3, 1.0, 1 / 60, 'car', { hold: 'creep' });
+  assert.equal(s.on, true, 'نبضة زحف قصيرة');
+  for (let i = 0; i < 21; i++) s = brakeLightStep(s, -0.1, 1.0, 1 / 60, 'car', { hold: 'creep' });
+  assert.equal(s.on, true); assert.equal(s.creepOffFor, 0, 'ترييح يصفّر العدّاد');
+  // حد 0.25ث: 14 فريم مولع، 15 يطفي
+  s = lit();
+  for (let i = 0; i < 14; i++) s = brakeLightStep(s, 0.3, 1.0, 1 / 60, 'car', { hold: 'creep' });
+  assert.equal(s.on, true, '14 فريم < 0.25ث');
+  s = brakeLightStep(s, 0.3, 1.0, 1 / 60, 'car', { hold: 'creep' });
+  assert.equal(s.on, false, '15 فريم = 0.25ث');
+  // موتو أسرع: 9 فريمات = 0.15ث
+  s = lit();
+  for (let i = 0; i < 8; i++) s = brakeLightStep(s, 0.3, 1.0, 1 / 60, 'motorcycle', { hold: 'creep' });
+  assert.equal(s.on, true, 'موتو 8 فريمات');
+  s = brakeLightStep(s, 0.3, 1.0, 1 / 60, 'motorcycle', { hold: 'creep' });
+  assert.equal(s.on, false, 'موتو 9 فريمات');
+  // انطلاق >=0.5 فوري، ونبضات متقطعة تطفي بالاضمحلال لا تلصق
+  assert.equal(brakeLightStep(lit(), 0.5, 1.0, 1 / 60, 'car', { hold: 'creep' }).on, false, 'انطلاق 0.5');
+  s = lit(); let offAt = -1;
+  for (let c = 0; c < 6 && offAt < 0; c++) {
+    for (let i = 0; i < 9; i++) s = brakeLightStep(s, 0.3, 1.0, 1 / 60, 'car', { hold: 'creep' });
+    for (let i = 0; i < 3; i++) s = brakeLightStep(s, 0, 1.0, 1 / 60, 'car', { hold: 'creep' });
+    if (!s.on) offAt = c;
+  }
+  assert.ok(offAt >= 0 && offAt < 6, 'نبضات متقطعة تطفي أخيرًا');
+  // العدّاد يُلغى عند hold/free/park وNaN لا يسممه
+  s = brakeLightStep(lit(), 0.3, 1.0, 0.1, 'car', { hold: 'creep' });
+  assert.ok(s.creepOffFor > 0);
+  assert.equal(brakeLightStep(s, 0, 0, 0.1, 'car', { hold: 'hold' }).creepOffFor, 0, 'hold يلغي');
+  assert.equal(brakeLightStep(s, 0.3, 3, 0.1, 'car', { hold: 'free' }).creepOffFor, 0, 'free يلغي');
+  assert.equal(parkBrakeLight(s).creepOffFor, 0, 'park يلغي');
+  assert.equal(brakeLightStep({ ...lit(), creepOffFor: NaN }, 0.3, 1.0, 0.1, 'car', { hold: 'creep' }).on, true, 'NaN عدّاد');
 });
 check('r263 طرف لطرف: واقف خلف عائق 45ث hold مولع بعد 30ث', () => {
   const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0
