@@ -482,6 +482,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // وبابها الغائر في هندسة الفتحات تحت. تكييفات على الحائط جنب الشبابيك.
   const acMats = [], tankMats = [], dishMats = [], awningMats = [], awningColors = [];
   const awningVariants = new Set(); // تنوع ميل/عمق/سمك المظلات لكل محل (سماح)
+  const shopFacadeVariants = new Set(); // تنوع واجهة كل محل (سماح seq432)
   {
     const conc = rgb(0xbfae94), concD = rgb(0x9a8a70), railC = rgb(0x37474f);
     const Q = (x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, c, want) =>
@@ -666,12 +667,45 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     }
     for (const sg of plan.signs) {
       const b = plan.buildings[sg.building], shop = b.shop, u = sg.offset, sw = sg.shopW;
-      const pilC = C(shop.signBg).multiplyScalar(.8);
-      put(b, u - sw / 2 + .28, 1.7, .15, .55, 3.05, .36, pilC);  // عمود واجهة أيسر
-      put(b, u + sw / 2 - .28, 1.7, .15, .55, 3.05, .36, pilC);  // عمود أيمن
-      put(b, u, 3.08, .13, sw, .32, .3, pilC);                   // عتب واجهة تحت اليافطة
-      for (const mu of [-sw / 6, sw / 6])
-        put(b, u + mu, 1.57, .1, .12, 2.65, .12, C(0x37474f));   // قوائم زجاج
+      // كسر قالب قشرة الواجهة الواحد (سماح، seq432 مدينة مش منتظمة،
+      // فحص 12 وكيل): كانت كل المحلات أعمدة .55م وعتب .32م وبايات
+      // .3/.4/.3 وقوائم عند +-sw/6 وقاعدة .36م. دلوقتي بهاش موضع
+      // مستقل (ملح 0x6A09E667 + مبنى/وجه/إزاحة، بلا rnd فلا تتزحزح
+      // المدينة ولا حالة الإغلاق): عمود .465-.675م حافته الداخلية
+      // ثابتة عند sw/2-.555 فلا يدفن سكة الشيش ولا يزحم باي المدخل،
+      // عمقه .32-.36م ووجهه <=.33م تحت مظلة مايلة خلوصها 2.4مم،
+      // عتب قاعه 2.91-2.95م وقمته 3.24م ثابتة وعرضه مع الأعمدة،
+      // باية وسطى .37/.40/.43 من W والجانبيتان الباقي، قوائم وكشف
+      // على فواصل البايات نفسها (الكشف متراجع وجهه .13م فلا z-fight
+      // مع القائم .16م)، قاعدة سفلية .28-.36م وقاع الشيش المقفول
+      // يتبعها ناقص .02م فلا شريط زجاج مكشوف تحتها ولا بضاعة مدفونة
+      // (قاعها >=.36م)، وعمق زجاج جانبي n=.08-.10 ووسطي -.01..01
+      // فتبقى البضاعة أمامه بـ>=1سم. نفس الصناديق والمثلثات وdraw
+      // calls؛ التغيير مقاسات ومواضع فقط في trim bucket نفسه.
+      let fh = Math.imul(Math.round(b.x * 100) + sg.building * 31337, 0x27D4EB2F) ^
+        Math.imul(Math.round(b.z * 100) - sg.building * 17, 0x165667B1) ^
+        Math.imul(b.face.charCodeAt(0) * 131 + Math.round(u * 100), 0x9E3779B1) ^ 0x6A09E667;
+      fh ^= fh >>> 13; fh = Math.imul(fh, 0xC2B2AE35); fh ^= fh >>> 16;
+      const pilW = .465 + ((fh >>> 0) % 8) * .03;        // .465..675
+      const pilD = .32 + ((fh >>> 3) % 3) * .02;         // .32..36 وجهه .29..33
+      const lintelBot = 2.91 + ((fh >>> 5) % 3) * .02;   // 2.91..95
+      const bayC = .37 + ((fh >>> 7) % 3) * .03;         // .37/.40/.43
+      const mullW = .10 + ((fh >>> 9) % 4) * .02;        // .10..16
+      const stallH = .28 + ((fh >>> 11) % 5) * .02;      // .28..36
+      const sideN = .08 + ((fh >>> 14) % 3) * .01;       // .08..10
+      const centN = -.01 + ((fh >>> 16) % 3) * .01;      // -.01..01
+      const lintelD = .26 + ((fh >>> 18) % 3) * .02;     // .26..30 وجهه .24..28
+      shopFacadeVariants.add([pilW, pilD, lintelBot, bayC, stallH]
+        .map(v => v.toFixed(3)).join('/'));
+      const pilC = C(shop.signBg).multiplyScalar(.72 + ((fh >>> 20) % 5) * .04);
+      const pilOff = sw / 2 - .555 + pilW / 2; // حافة داخلية ثابتة
+      put(b, u - pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC); // عمود أيسر
+      put(b, u + pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC); // عمود أيمن
+      put(b, u, (3.24 + lintelBot) / 2, lintelD / 2 - .02,
+        sw + 2 * (pilW - .555), 3.24 - lintelBot, lintelD, pilC);      // عتب تحت اليافطة
+      const W0 = sw - .9;
+      for (const mu of [-bayC / 2 * W0, bayC / 2 * W0])
+        put(b, u + mu, 1.57, .1, mullW, 2.65, .12, C(0x37474f));        // قوائم على فواصل البايات
       // لوح زجاج/داخلية: نفس موضع/مقاس الزجاج القديم، لكن وجهه أطلس داخليات
       // لكل نوع (رفوف/كاونتر/بضاعة) بدل لون مصمت — يُبنى مدمجًا تحت.
       { const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
@@ -687,14 +721,16 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         // العمق بين الوسطى والجانبيتين.
         const W = sw - .9;
         const cs = closedState(b, shop.kind); // قبل البايات: يُخزَّن فيها لإطفاء توهج ليل المقفول
-        const bays = [[-.35, .3, .10, 0], [0, .4, .01, 1], [.35, .3, .10, 2]];
+        const bayS = (1 - bayC) / 2;
+        const bays = [[-(1 + bayC) / 4, bayS, sideN, 0],
+          [0, bayC, centN, 1], [(1 + bayC) / 4, bayS, sideN, 2]];
         for (const [fc, fw, n, slice] of bays)
           glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
             y: 1.55, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W),
             w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice, cs });
-        for (const s of [-1, 1])
-          put(b, u + s * .2 * W, 1.55, .075, .06, 2.6, .17, C(0x2c2620));
-        put(b, u, .18, .13, W, .36, .1, pilC);
+        for (const mu of [-bayC / 2 * W, bayC / 2 * W])
+          put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620)); // كشف متراجع وجهه .13
+        put(b, u, stallH / 2, .13, W, stallH, .1, pilC);
         // ظلال بضاعة أمامية (سماح): 3 صناديق trim لكل نوع محل أمام الباية
         // الوسطى فقط، فيتحرك المنظور فوق أطلس الداخلية بدل صورة مسطحة.
         // الغلاف الآمن (فحص agent01/12): n=.095 d=.07 فوجهها .13م — أمام
@@ -740,7 +776,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
             const jx = ((hh >>> 0) % 25 - 12) / 100;
             const sc = .94 + ((hh >>> 5) % 13) / 100;
             const bot = gy - gh / 2, h2 = gh * sc;
-            put(b, u + fx * W + jx, bot + h2 / 2, .095, gw * sc, h2, .07, sil(gc));
+            put(b, u + fx * W * bayC / .4 + jx, bot + h2 / 2, .095, gw * sc, h2, .07, sil(gc)); // fx مع عرض الباية الوسطى
           });
           // بضاعة البايتين الجانبيتين (سماح): عنصر قائم يسارًا وكومة منخفضة
           // يمينًا لكل نوع (فحص agent04)، فلا تبقى الجانبيتان صورة مسطحة
@@ -781,7 +817,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
             const jx = ((hh >>> 0) % 17 - 8) / 100;
             const sc = .94 + ((hh >>> 8) % 13) / 100, h2 = sh2 * sc;
             if (cs === 1 && .37 + h2 > 1.40) return; // قمة فعلية فوق حافة الشيش النصف
-            put(b, u + (si ? .35 : -.35) * W + jx, .37 + h2 / 2, .17,
+            put(b, u + (si ? 1 : -1) * (1 + bayC) / 4 * W + jx, .37 + h2 / 2, .17,
               sw2 * sc, h2, .04, sil(sc2, .03));
           });
         }
@@ -790,7 +826,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         // .33م) بلا أطلس ولا draw calls. الشريحة 0.17م بخطوة 0.185م،
         // ألوان مجلفنة/مدهونة متناوبة خفيفة، سكتا جانب وقضيب قاع وقفل.
         if (cs) {
-          const topY = 2.95, botY = cs === 2 ? .34 : 1.42;
+          const topY = 2.95, botY = cs === 2 ? stallH - .02 : 1.42; // قاع المقفول يتبع القاعدة
           const shutC = [C(0x8d99a3), C(0x7e8b94), C(0x6f7d84)];
           // خطوة مضبوطة على الارتفاع فتنتهي آخر شريحة عند botY تمامًا،
           // لا تتجاوزه .165م وتترك القضيب عائمًا فوق الحافة (فحص agent03/10)
@@ -1350,6 +1386,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     palmDrawCalls: 3, lamps: plan.lamps.length,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
+    shopFacadeVariants: shopFacadeVariants.size,
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
