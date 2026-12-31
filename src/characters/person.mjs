@@ -1865,7 +1865,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
      (خطوة 0.52م/162 خطوة-دقيقة كانت قصيرة سريعة الإيقاع،
      قياس FK 09:27) بصيغة ناعمة f(g)=0.38g+0.08g|g| */
   const kFly = Math.max(0, Math.min(1, (A - 0.4) / 0.7)); // طيران 25% كان جريًا متنكرًا عند سرعة المشي (10:42 FK)
-  const flex = g => (0.405 - 0.052 * kFly) * g + 0.052 * g * g / Math.max(0.35, A); // طفو نعل +34→+20مم وغوص دفع أقل (11:42 FK)
+  const flex = g => (0.365 - 0.052 * kFly) * g + 0.052 * g * g / Math.max(0.35, A); // طفو نعل +34→+20مم وغوص دفع أقل (11:42 FK)
   b.thighL.rotation.x = -flex(gait);
   b.thighR.rotation.x = -flex(-gait);
   // الركبة تنثني في التأرجح لا في الوقوف: ذروة الثني منتصف التأرجح

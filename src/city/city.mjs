@@ -912,6 +912,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const add = (mesh, tris) => { mesh.geometry?.computeBoundingSphere?.();
     group.add(mesh); drawCalls++; triangles += tris; return mesh; };
   const rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+  // عمود مربع قائم قمته داخل كرة/كانوبي/قضيب وقاعه على الأرض/
+  // البلاطة (أعمدة نور وبنزينة وقوائم درابزين كورنيش): وجهاه
+  // العلوي والسفلي لا يُريان أبدًا، فبدل صندوق trim بـ10 مثلثات
+  // 4 جوانب quad بـ8 بنفس الأركان واللون تُلحم في خلية الفتحات
+  // القائمة (صفر draw calls جديدة). الثمن: خامة الفتحات بدل
+  // trim وحجب مسافة Low عند 185م بدل 210م — وهو حد كرة اللمبة
+  // نفسها فلا عمود بلا كرة ولا كرة بلا عمود في أي مسافة.
+  let poleQuadPoles = 0;
+  const pushPole = (x, z, y0, y1, half, hex) => {
+    const col = rgb(hex);
+    const c = [[x - half, z - half], [x + half, z - half],
+      [x + half, z + half], [x - half, z + half]];
+    for (let i = 0; i < 4; i++) {
+      const a = c[i], b = c[(i + 1) % 4];
+      const nx = (a[0] + b[0]) / 2 - x, nz = (a[1] + b[1]) / 2 - z;
+      const nl = Math.hypot(nx, nz) || 1;
+      openingQuads.push([[a[0], y0, a[1]], [b[0], y0, b[1]],
+        [b[0], y1, b[1]], [a[0], y1, a[1]], col, [nx / nl, 0, nz / nl]]);
+    }
+    poleQuadPoles++;
+  };
   // هندسة quads مدمجة بألوان vertex: كل quad =
   // [p1,p2,p3,p4,color,desiredNormal,night?] وnight (aNight)
   // عامل توهج الليل: 1 للشباك المضاء و0 لغيره (شريحة أداء+مدينة:
@@ -1058,7 +1079,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // الطويلة مقسمة 26م حتى لا تختفي قطعة ممتدة لحجب خليتها.
   // الثمن: لون مسطح بدل معدن/تكستشر أثاث الشارع على الدرابزين.
   for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4)
-    pushTrim(M(x, .85, -203.4, .09, .7, .09), new THREE.Color(0x546e7a));
+    // قائمة داخل شبكة الخلايا: جوانب quad (قمتها داخل القضيب
+    // العلوي وقاعها على البلاطة)؛ بره |x|>180 تفضل trim حتى لا
+    // تتضخم كرة إحاطة خلية الفتحات المقصوصة إليها فتضعف حجبها.
+    if (Math.abs(x) <= 180) pushPole(x, -203.4, .5, 1.2, .045, 0x546e7a);
+    else pushTrim(M(x, .85, -203.4, .09, .7, .09), new THREE.Color(0x546e7a));
   for (const [cx, len] of [[-162, 196], [102, 316]]) {
     const n = Math.ceil(len / 26), piece = len / n;
     for (let i = 0; i < n; i++) {
@@ -1619,9 +1644,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     ...cornicheLampX.map(x => [x, 7.1, -190.5]),
   ];
   for (const p of plan.lamps)
-    pushTrim(M(p.x, 3.25, p.z, .18, 6.5, .18), new THREE.Color(0x455a64));
+    pushPole(p.x, p.z, 0, 6.5, .09, 0x455a64); // قمته داخل كرة اللمبة
   for (const x of cornicheLampX) {
-    pushTrim(M(x, 3.75, -190.5, .18, 6.5, .18), new THREE.Color(0x455a64));
+    pushPole(x, -190.5, .5, 7, .09, 0x455a64); // قاعه بلاطة وقمته داخل الكرة
     // علم مايل على عمود الكورنيش (حياة بلا draw call): فوق الراس
     // بكتير، وميل/لون حتميان من موضعه فلا صف أعلام متطابق.
     let fh = Math.imul(Math.round(x * 100), 0x27D4EB2F) ^ 0x165667B1;
@@ -1632,8 +1657,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     cornicheFlags++;
   }
   for (const [a, b] of [[-7, -5], [7, -5], [-7, 5], [7, 5]])
-    pushTrim(M(plan.gas.x + a, 2.7, plan.gas.z + b, .5, 5.4, .5),
-      new THREE.Color(0x455a64));
+    pushPole(plan.gas.x + a, plan.gas.z + b, 0, 5.4, .25, 0x455a64); // قمته داخل الكانوبي
   const cornicheBenchMats = [];
   for (let x = -168; x <= 168; x += 24) if (Math.abs(x + 60) > 8) {
     cornicheBenchMats.push(M(x, .95, -201.5, 2.2, .14, .6));
@@ -2441,12 +2465,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
             }
           }
-          // لوحة عمودية: وجهَا القراءة +-z (4/5) يبقيان وحواف
-          // سمكها تسقط في Low؛ ذراع التثبيت يبقى كاملًا.
+          // لوحة عمودية وذراعها: وجهَا القراءة +-z (4/5) يبقيان
+          // وحواف السمك تسقط في Low (الذراع قضيب .05م فوق اللوحة:
+          // وجهاه الجانبيان بنفس ظلّه من الرصيف، وحوافه لا تُقرأ).
           for (let i = 0; i < bi.count; i++) {
             const face = Math.floor(i / 6);
-            (bx.blade && face < 4 ? idxDrop : idxKeep)
-              .push(bi.getX(i) + vBase);
+            (face < 4 ? idxDrop : idxKeep).push(bi.getX(i) + vBase);
           }
           vBase += bp.count;
         }
@@ -3066,6 +3090,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // تسقط بـdrawRange (أرقام كاملة ترجع في medium/high).
     facadeLowDropQuads, facadeLowDropTris: facadeLowDropQuads * 2,
     signLowDropTris,
+    // أعمدة/قوائم جوانب quad (pushPole فوق): 8 بدل 10/عمود في
+    // كل الجودات، وحواف ذراع اليافطة العمودية داخل signLowDrop.
+    poleQuadPoles, poleQuadTris: poleQuadPoles * 8,
     shopFacadeVariants: shopFacadeVariants.size,
     // حياة trim الإضافية (صفر draw calls؛ 10/صندوق بلا قاع،
     // وبلاط الركن/دهان الرصيف سطح quad بمثلثين، وقعدة القهوة
@@ -3104,8 +3131,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     districts: [...new Set(plan.buildings.map(b => b.district))],
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
   };
+  // تكستشرات المدينة الفريدة مرتبة بالأكبر: المضيف يرفعها للـGPU
+  // واحدة واحدة بين رسمات اللودر (initTexture) بدل ما تتراكم كلها
+  // في أول render عند 95% (تجميد حي 10.9-12.7ث على موبايل سيف).
+  // المؤجلة (داخليات/مظلات AI) ليست هنا عمدًا: تصل بعد البدء.
+  const warmupTextures = [];
+  { const seenTex = new Set();
+    group.traverse?.(o => {
+      for (const m of [o.material].flat())
+        for (const t of [m?.map, m?.emissiveMap])
+          if (t && !seenTex.has(t)) { seenTex.add(t); warmupTextures.push(t); }
+    });
+    warmupTextures.sort((a, b) =>
+      ((b.image?.width || 0) * (b.image?.height || 0)) -
+      ((a.image?.width || 0) * (a.image?.height || 0))); }
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
     GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, openingMat: group.userData.openingMat, spillMat, spillMesh, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
+    warmupTextures,
     updateCulling,
     setQuality(q) { quality = q; detail.visible = q !== 'low';
       if (frondMesh) frondMesh.geometry = q === 'low' ? frondCrossGeo : frondConeGeo;

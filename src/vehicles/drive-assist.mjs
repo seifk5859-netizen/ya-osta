@@ -108,6 +108,10 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '⛽ البنزين خلص والمحرك مطفي — انزل هات جركن من البنزينة (النقطة الحمرا على الخريطة)' };
   if (!s.gas && s.handbrake && Math.abs(finite(s.speed)) < 0.35)
     return { blocked: true, text: '🅿️ فرامل اليد شغالة — دوس زرها تاني عشان تفصلها والعربية تتحرك' };
+  if (s.atEdge && s.gas && Math.abs(finite(s.speed)) < 0.35)
+    return { blocked: true, text: '🧱 وصلت آخر الخريطة والعربية لازقة في الحد — سيّب البنزين ودوس فرامل/رجوع (▼ أو S أو زر الفرامل) عشان ترجع، أو لف الدركسيون واطلع على طول الطريق' };
+  if (s.atEdge && s.brake && !s.gas && s.gearbox === 'manual' && s.gear !== -1 && Math.abs(finite(s.speed)) < 0.35)
+    return { blocked: true, text: '🧱 آخر الخريطة، والفرامل لوحدها مش هترجعك والفتيس مش على R — دوس Q أو زر − لحد ما يظهر R وبعدين دوس فرامل/رجوع' };
   // Manual standstill steps, before any pedal (r156 live: gear 1, fuel
   // 12.1, 11.4 s of gas, speed 0, clutch suspected — the player could
   // not tell whether the engine was on, whether a hidden clutch was
@@ -118,6 +122,10 @@ export function driveBlockReason(s = {}) {
   if (!s.gas && s.gearbox === 'manual' && Math.abs(finite(s.speed)) < 0.35) {
     if (s.clutch)
       return { blocked: true, text: '🦶 المحرك داير بس الدبرياش مدوس من زر 🦶 — سيّب زر الدبرياش وبعدين دوس بنزين (Shift للجري بس، مش دبرياش)' };
+    if (s.brake && s.gear >= 0)
+      return { blocked: true, text: s.gear === 0
+        ? '🕹️ الفرامل ماسكة العربية على المور N ومش هترجعك — دوس Q أو زر − عشان تجيب R وبعدين خليك على فرامل/رجوع'
+        : `🕹️ الفرامل ماسكة العربية على الغيار ${s.gear} ومش هترجعك — دوس Q أو زر − لحد ما يظهر R وبعدين خليك على فرامل/رجوع` };
     if (s.gear === 0)
       return { blocked: false, text: '🕹️ المحرك داير والفتيس على المور N — دوس + أو E عشان تجيب الأول، وبعدين دوس بنزين (مفيش دبرياش لازم)' };
     if (s.gear >= 1)
@@ -135,6 +143,8 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '✋ العربية مبطّلة — دوس بنزين وهتدور بالمارش' };
   if (s.gearbox === 'manual' && s.gear === 0)
     return { blocked: true, text: '🕹️ الفتيس على المور N — دوس + عشان تجيب الأول' };
+  if (s.gearbox === 'manual' && s.gear === -1)
+    return { blocked: true, text: '↩️ الفتيس على الريفرس R فالبنزين مش هيمشيك قدام — دوس فرامل/رجوع (▼ أو S) عشان ترجع، أو دوس + مرتين عشان تجيب الأول' };
   if (s.brake)
     return { blocked: true, text: '🛑 الفرامل مدوسة مع البنزين فالعربية واقفة — سيّب الفرامل (▼ أو S أو زر الفرامل) وخليك على البنزين بس' };
   if (s.gearbox === 'manual' && s.clutch)
@@ -191,21 +201,30 @@ export function obbOverlaps(x, z, heading, colliders, halfLen = 2.35, halfWidth 
 
 /** Is a point on a road strip? roadCenters are the street axes; a point
  *  is asphalt when it lies within roadHalf of any axis (either
- *  orientation — the union of vertical and horizontal strips). */
-export function onAsphalt(x, z, roadCenters, roadHalf = 7) {
+ *  orientation — the union of vertical and horizontal strips).
+ *  roadExtent bounds each strip along its length: the drawn road
+ *  planes end at cityHalf+roadHalf (187 m), so without it a restore
+ *  at (-3,186) counted as "on asphalt" on an infinite strip and the
+ *  shift opened facing empty ground outside the city (live r168/r169:
+ *  no buildings in view, minimap full of city behind the camera). */
+export function onAsphalt(x, z, roadCenters, roadHalf = 7,
+                          roadExtent = Infinity) {
   return (roadCenters ?? []).some(c =>
-    Math.abs(x - c) <= roadHalf || Math.abs(z - c) <= roadHalf);
+    (Math.abs(x - c) <= roadHalf && Math.abs(z) <= roadExtent) ||
+    (Math.abs(z - c) <= roadHalf && Math.abs(x) <= roadExtent));
 }
 
 /** Whole taxi OBB on asphalt: all four corners on a road strip, so a
  *  restore half on the sidewalk (centre on asphalt, flank over the
  *  kerb) does not count as a safe start. */
 export function obbOnAsphalt(x, z, heading, roadCenters, roadHalf = 7,
-                             halfLen = 2.35, halfWidth = 0.95) {
+                             halfLen = 2.35, halfWidth = 0.95,
+                             roadExtent = Infinity) {
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
   const sx = -fz, sz = fx;
   for (const a of [-halfLen, halfLen]) for (const b of [-halfWidth, halfWidth])
-    if (!onAsphalt(x + fx * a + sx * b, z + fz * a + sz * b, roadCenters, roadHalf))
+    if (!onAsphalt(x + fx * a + sx * b, z + fz * a + sz * b,
+                   roadCenters, roadHalf, roadExtent))
       return false;
   return true;
 }
@@ -231,15 +250,44 @@ export function findSafeSpot(x, z, heading, colliders, bounds = null, opts = {})
   const centers = Array.isArray(opts.roadCenters) && opts.roadCenters.length
     ? opts.roadCenters : null;
   const roadHalf = finite(opts.roadHalf, 7);
+  const roadExtent = Number.isFinite(opts.roadExtent) && opts.roadExtent > 0
+    ? opts.roadExtent : Infinity;
+  // Restore at the city edge facing OUT (live r168/r169 spawn
+  // -3,186 heading south): the world ahead is empty ground and the
+  // whole city is behind the chase camera, so the shift opens on a
+  // void that reads as a broken world. Turn the taxi 180° to face
+  // the city — same OBB footprint, so a safe spot stays safe — and
+  // report moved/turned so the host adopts and announces it.
+  const finish = (r, h = heading) => {
+    if (!bounds) return r;
+    const fx = -Math.sin(h), fz = -Math.cos(h);
+    const outward = (r.z > bounds.maxZ - 6 && fz > .7) ||
+      (r.z < bounds.minZ + 6 && fz < -.7) ||
+      (r.x > bounds.maxX - 6 && fx > .7) ||
+      (r.x < bounds.minX + 6 && fx < -.7);
+    if (!outward) return r;
+    return { ...r, heading: Math.atan2(Math.sin(h + Math.PI),
+      Math.cos(h + Math.PI)), moved: true, turned: true };
+  };
   // خلوص جانبي 0.55م فوق نصف عرض التاكسي: استعادة ملاصقة لحافة
   // جزيرة/رصيف بلا تداخل كانت تُقبل فتبدأ الوردية محشورة بصريًا
   // (لعب حي r149-r153)؛ المقبول لازم يسيب مسافة باب حقيقية.
-  const acceptable = (cx, cz, h = heading) =>
-    !(bounds && (cx < bounds.minX || cx > bounds.maxX ||
-                 cz < bounds.minZ || cz > bounds.maxZ)) &&
-    !obbOverlaps(cx, cz, h, colliders, 2.35, 1.5) &&
-    (!centers || obbOnAsphalt(cx, cz, h, centers, roadHalf));
-  if (acceptable(x, z)) return { x, z, moved: false };
+  const acceptable = (cx, cz, h = heading) => {
+    // Whole OBB inside bounds: centre-inside/nose-outside edge restore
+    // (-3,186) trapped the taxi facing void (live r168/r169).
+    if (bounds) {
+      const fx2 = -Math.sin(h), fz2 = -Math.cos(h), sx2 = -fz2, sz2 = fx2;
+      for (const a of [-2.35, 2.35]) for (const b of [-0.95, 0.95]) {
+        const px = cx + fx2 * a + sx2 * b, pz = cz + fz2 * a + sz2 * b;
+        if (px < bounds.minX || px > bounds.maxX ||
+            pz < bounds.minZ || pz > bounds.maxZ) return false;
+      }
+    }
+    return !obbOverlaps(cx, cz, h, colliders, 2.35, 1.5) &&
+      (!centers || obbOnAsphalt(cx, cz, h, centers, roadHalf, 2.35, .95,
+                                roadExtent));
+  };
+  if (acceptable(x, z)) return finish({ x, z, moved: false });
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
   const sx = -fz, sz = fx; // car-local side axis
   const dirs = [[sx, sz], [-sx, -sz], [fx, fz], [-fx, -fz],
@@ -253,7 +301,7 @@ export function findSafeSpot(x, z, heading, colliders, bounds = null, opts = {})
     return null;
   };
   const near = search([0.8, 1.6, 2.4, 3.4, 4.6, 6, 8, 10.5, 13], dirs);
-  if (near) return near;
+  if (near) return finish(near);
   // Wider, finer sweep: a block interior is ~23 m from the nearest
   // asphalt edge, past the old 13 m cap.
   const dirs16 = [];
@@ -262,24 +310,29 @@ export function findSafeSpot(x, z, heading, colliders, bounds = null, opts = {})
     dirs16.push([sx * ca + fx * sa, sz * ca + fz * sa]);
   }
   const far = search([16, 20, 25, 30, 38, 46, 55, 65], dirs16);
-  if (far) return far;
+  if (far) return finish(far);
   const fb = opts.fallback;
   if (fb && Number.isFinite(fb.x) && Number.isFinite(fb.z)) {
     const fh = Number.isFinite(fb.heading) ? fb.heading : heading;
     if (acceptable(fb.x, fb.z, fh))
-      return { x: fb.x, z: fb.z, heading: fh, moved: true, fallback: true };
+      return finish({ x: fb.x, z: fb.z, heading: fh, moved: true,
+                      fallback: true }, fh);
   }
-  return { x, z, moved: false };
+  return finish({ x, z, moved: false });
 }
 
 /** Driver-eye offset from the taxi centre for the cockpit camera.
- *  Local eye (-0.38, 1.22, 0.02): left seat, above/behind the steering
- *  wheel (-0.38, 0.92, -0.48) so the wheel rim stays in the lower frame,
- *  mirror (0, 1.32, -0.42) pushed ~40° off-axis instead of dead centre. */
+ *  Local eye (-0.38, 1.24, 0.16): left seat, 0.64 m behind the steering
+ *  wheel centre (-0.38, 0.92, -0.48) — a real sedan chest-to-wheel
+ *  distance — so the 0.37 m wheel subtends ~29° instead of the ~40°
+ *  it filled at the old 0.50 m eye (live r162/r165: huge wheel, narrow
+ *  view). Rim top sits ~13° below the eye line: road and dash top
+ *  clear it, gauges show through the wheel, mirror (0, 1.32, -0.42)
+ *  stays ~33° off-axis instead of dead centre. Zero tri/draw change. */
 export function cockpitEye(heading) {
   const c = Math.cos(heading), s = Math.sin(heading);
   // local +x (right) -> (c, -s); local +z (rear) -> (s, c)
-  return { dx: -0.38 * c + 0.02 * s, dz: 0.38 * s + 0.02 * c, y: 1.17 }; // r165 عين أبعد 18سم عن الطارة (كانت 32سم فملأت الكادر): طارة أصغر ورؤية أوسع، مراية لسه بره المحور
+  return { dx: -0.38 * c + 0.16 * s, dz: 0.38 * s + 0.16 * c, y: 1.24 }; // r170 عين أبعد 14سم وأعلى 7سم: طارة بمقاسها الطبيعي في أسفل الكادر والطريق مفتوح فوقها
 }
 
 /** Camera height so the sight line camera->taxi clears a blocker.

@@ -13,8 +13,8 @@ assert.equal(buildPersonGeometry({ detail: 'low', seatbelt: 'yes' }).triangles,
 
 const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-assert.match(idx, /build r169 ·/);
-assert.match(sw, /const BUILD = 'r169-/);
+assert.match(idx, /build r170 ·/);
+assert.match(sw, /const BUILD = 'r170-/);
 assert.ok(idx.includes("makeHero(THREE, { seatbelt: 1 })"),
   'seated hero wears the belt; walking hero is built without it');
 assert.ok(idx.includes("e.code === 'KeyZ'") && idx.includes("e.code === 'KeyX'"),
@@ -33,8 +33,8 @@ assert.ok(!idx.includes("sessionStorage.setItem('ya-load-peak162'"),
   'previous-session peak must not fake 99% for the whole reload');
 assert.ok(idx.includes("sessionStorage.removeItem('ya-load-peak162')"),
   'stale peak key is cleaned');
-assert.ok(idx.includes("new Promise(r => setTimeout(() => r('timeout'), 4000))"),
-  'shader warmup cannot hold the loader for 15s on desktop');
+assert.ok(idx.includes('const compileCap170 = coarsePointer ? 12000 : 6000'),
+  'shader warmup bounded async behind loader (r170: 4s cap froze first frame at 95%)');
 assert.ok(idx.includes("compileAsync ' + compileResult163") && idx.includes('first rendered frame'),
   'loader log separates compile time from first frame');
 assert.ok(idx.includes('keyGas:') && idx.includes('touchGas:') && idx.includes('driveWhy:'),

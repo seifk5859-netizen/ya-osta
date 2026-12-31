@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-assert.match(idx, /build r169 ·/);
-assert.match(sw, /const BUILD = 'r169-/);
+assert.match(idx, /build r170 ·/);
+assert.match(sw, /const BUILD = 'r170-/);
 
 // Declarations must exist as code (not inside a // comment) and before
 // animate() first runs, so no TDZ/ReferenceError on first frame.

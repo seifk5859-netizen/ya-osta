@@ -2,6 +2,7 @@
 // Pure simulation only — no DOM, no THREE, no claim of live play.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
@@ -110,15 +111,21 @@ test('cockpit eye: driver seat, mirror off-axis, wheel in lower frame', () => {
   // Heading pi (south): driver sits on the east side, eye above seat.
   const eye = cockpitEye(Math.PI);
   assert.ok(Math.abs(eye.dx - 0.38) < 0.01, `dx ${eye.dx}`);
-  assert.ok(Math.abs(eye.dz - -0.02) < 0.01, `dz ${eye.dz}`); // r165 عين أبعد عن الطارة
-  assert.equal(eye.y, 1.17);
-  // Local frame: eye (-0.38,1.17,0.02), mirror (0,1.32,-0.42),
-  // steering wheel centre (-0.38,0.92,-0.48) radius 0.19.
-  const mirrorAngle = Math.atan2(0 - -0.38, 0.02 - -0.42) * 180 / Math.PI;
-  assert.ok(mirrorAngle > 35, `mirror ${mirrorAngle}deg off-axis, not centre`);
-  const wheelDrop = Math.atan2(1.17 - (0.92 + 0.19), 0.02 - -0.48) * 180 / Math.PI;
-  assert.ok(wheelDrop > 5 && wheelDrop < 31,
-    `wheel rim top ${wheelDrop}deg below eye line: visible, not blocking`);
+  assert.ok(Math.abs(eye.dz - -0.16) < 0.01, `dz ${eye.dz}`); // r170 عين 0.64م خلف مركز الطارة
+  assert.equal(eye.y, 1.24);
+  // Local frame: eye (-0.38,1.24,0.16), mirror (0,1.32,-0.42),
+  // steering wheel centre (-0.38,0.92,-0.48) outer radius 0.186.
+  const mirrorAngle = Math.atan2(0 - -0.38, 0.16 - -0.42) * 180 / Math.PI;
+  assert.ok(mirrorAngle > 30, `mirror ${mirrorAngle}deg off-axis, not centre`);
+  const rimTopY = 0.92 + 0.186 * Math.cos(0.42), rimTopZ = -0.48 - 0.186 * Math.sin(0.42);
+  const wheelDrop = Math.atan2(1.24 - rimTopY, 0.16 - rimTopZ) * 180 / Math.PI;
+  assert.ok(wheelDrop > 9 && wheelDrop < 20,
+    `wheel rim top ${wheelDrop}deg below eye line: road clears it, gauges through it`);
+  // Angular size: 0.371 m wheel at 0.72 m eye distance ~29deg, not the
+  // ~40deg bus wheel that filled the r162 cockpit frame.
+  const eyeDist = Math.hypot(0.16 - -0.48, 1.24 - 0.92);
+  const wheelDeg = 2 * Math.atan(0.186 / eyeDist) * 180 / Math.PI;
+  assert.ok(wheelDeg > 24 && wheelDeg < 34, `wheel subtends ${wheelDeg}deg`);
 });
 
 test('camera: lift over truck/low body instead of shortening to its face', () => {
@@ -161,7 +168,7 @@ function realCity() {
 }
 const BOUNDS = { minX: -186, maxX: 186, minZ: -190, maxZ: 186 };
 const safeOpts = plan => ({ roadCenters: plan.roadCenters, roadHalf: 7,
-  fallback: { x: -3.5, z: 26, heading: Math.PI } });
+  roadExtent: 187, fallback: { x: -3.5, z: 26, heading: Math.PI } });
 
 test('safe start: default/median/pole/sidewalk/forecourt/block all end free on asphalt', () => {
   const { plan, colliders, medianLamps } = realCity();
@@ -179,8 +186,39 @@ test('safe start: default/median/pole/sidewalk/forecourt/block all end free on a
     const s = findSafeSpot(x, z, h, colliders, BOUNDS, safeOpts(plan));
     assert.equal(s.moved, moved, label);
     assert.equal(obbOverlaps(s.x, s.z, h, colliders), false, `${label}: no overlap at ${s.x},${s.z}`);
-    assert.equal(obbOnAsphalt(s.x, s.z, h, plan.roadCenters, 7), true, `${label}: whole OBB on asphalt`);
+    assert.equal(obbOnAsphalt(s.x, s.z, h, plan.roadCenters, 7, 2.35, .95, 187), true, `${label}: whole OBB on asphalt`);
   }
+});
+
+test('safe start: edge restore facing out of the city turns inward (live r168/r169)', () => {
+  const { plan, colliders } = realCity();
+  // Live spawn -3,186 heading south: road planes end at z=187 and
+  // buildings at z<=171, so the chase camera saw empty ground with
+  // the whole city behind it (draw 38 / 49,390 tris, no buildings).
+  const south = findSafeSpot(-3, 186, Math.PI, colliders, BOUNDS, safeOpts(plan));
+  assert.equal(south.moved, true);
+  assert.equal(south.turned, true);
+  assert.ok(Math.abs(south.heading) < 1e-9, `heading ${south.heading} faces north`);
+  assert.ok(south.z <= 184.4 + 1e-9, `z ${south.z} back on drawn asphalt`);
+  assert.equal(obbOnAsphalt(south.x, south.z, south.heading,
+    plan.roadCenters, 7, 2.35, .95, 187), true);
+  assert.equal(obbOverlaps(south.x, south.z, south.heading, colliders), false);
+  // East edge heading east (-pi/2) and north edge heading north (0)
+  // turn inward the same way; an inward edge restore is untouched.
+  const east = findSafeSpot(186, -3, -Math.PI / 2, colliders, BOUNDS, safeOpts(plan));
+  assert.equal(east.turned, true);
+  assert.ok(Math.abs(east.heading - Math.PI / 2) < 1e-9, `east heading ${east.heading}`);
+  const north = findSafeSpot(-3, -186, 0, colliders, BOUNDS, safeOpts(plan));
+  assert.equal(north.turned, true);
+  assert.ok(Math.abs(Math.abs(north.heading) - Math.PI) < 1e-9,
+    `north heading ${north.heading}`);
+  // Inward edge restore keeps heading; whole-OBB bounds (r170 input
+  // slice) pull the tail (184+2.35>186) 0.8 m inside instead of
+  // accepting a centre-inside/tail-outside trap.
+  const inward = findSafeSpot(-3.45, 184, 0, colliders, BOUNDS, safeOpts(plan));
+  assert.equal(inward.x, -3.45);
+  assert.ok(inward.z + 2.35 <= 186, `tail inside edge z=${inward.z}`);
+  assert.ok(!inward.turned, 'inward heading not turned');
 });
 
 test('safe start: swept restores across the real city never end trapped/off-asphalt', () => {
@@ -193,7 +231,7 @@ test('safe start: swept restores across the real city never end trapped/off-asph
         const heading = Number.isFinite(s.heading) ? s.heading : h;
         assert.equal(obbOverlaps(s.x, s.z, heading, colliders), false,
           `restore ${x},${z} h${h} ended overlapping at ${s.x},${s.z}`);
-        assert.equal(obbOnAsphalt(s.x, s.z, heading, plan.roadCenters, 7), true,
+        assert.equal(obbOnAsphalt(s.x, s.z, heading, plan.roadCenters, 7, 2.35, .95, 187), true,
           `restore ${x},${z} h${h} ended off asphalt at ${s.x},${s.z}`);
         checked++;
       }
@@ -237,4 +275,18 @@ test('block reasons: collided is named as a blocker, not silence', () => {
     gearbox: 'auto', gear: 1, energy: 80, collided: true });
   assert.equal(why.blocked, true);
   assert.match(why.text, /لازقة/);
+});
+
+test('host wiring: edge extent, camera snap at start, split texture warmup', () => {
+  const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  // Restore uses the drawn-road extent, not infinite asphalt strips.
+  assert.match(idx, /roadExtent: CITY \/ 2 \+ ROAD \/ 2/);
+  // Chase camera starts behind the restored taxi and snaps on start,
+  // instead of lerping ~140 m from the default-spawn camera point.
+  assert.match(idx, /const camPos = new THREE\.Vector3\(player\.pos\.x \+ Math\.sin\(player\.heading\) \* 7\.4, 3, player\.pos\.z \+ Math\.cos\(player\.heading\) \* 7\.4\)/);
+  assert.match(idx, /camSnap = true; \/\/ أول فريم لعب/);
+  // City textures upload one per loader paint before the 95% first
+  // frame, instead of all inside that single render (live freeze).
+  assert.match(idx, /renderer\.initTexture\?\.\(warmTex170\[i\]\)/);
+  assert.match(idx, /city textures warmup n=/);
 });

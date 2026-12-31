@@ -30,7 +30,7 @@ export const HERO = Object.freeze({
      في هيكل شهد. y=-0.36 يغرس الحوض في الكرسي حتى لا يخترق السقف
      (عيب معلن: قعدة أوطى من الطبيعي بقليل). */
   seat: Object.freeze({ x: -0.38, y: -0.36, z: 0.02 }),
-  wheel: Object.freeze({ x: -0.38, y: 0.92, z: -0.48, radius: 0.19 }),
+  wheel: Object.freeze({ x: -0.38, y: 0.92, z: -0.48, radius: 0.171 }), // r170 = 0.19×0.9 مقياس حامل الطارة في car_model: الرسغ على الإطار الفعلي لا برّاه بـ19مم
   gearKnob: Object.freeze({ x: -0.10, y: 0.72, z: -0.02 }),
   walkSpeed: 1.6, runSpeed: 4.2,
 });

@@ -513,13 +513,13 @@ export function createGripAnimator(initial = 'none') {
 }
 
 // يدين على طارة الدركسيون: وضع 9 و3 (واقعي) بيلف مع زاوية الطارة،
-// نصف قطر طارة عربية حقيقي ~0.19م. اليد الشمال تفضل شمال طول ما اللفة
+// نصف قطر طارة سيدان حقيقي ~0.17م (قطر 0.34-0.38). اليد الشمال تفضل شمال طول ما اللفة
 // أقل من نص لفة؛ فوق كده المضيف يقرر يعيد مسك (hand-over-hand) فبنعلّم.
 // النقطتان في مستوى الطارة؛ للذراعين كاملين استخدم createSteeringGrip.
-export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
+export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
   const cx = Number.isFinite(center?.x) ? Math.min(1e4, Math.max(-1e4, center.x)) : 0;
   const cy = Number.isFinite(center?.y) ? Math.min(1e4, Math.max(-1e4, center.y)) : 0;
-  const r = Number.isFinite(radius) ? Math.min(0.30, Math.max(0.10, radius)) : 0.19;
+  const r = Number.isFinite(radius) ? Math.min(0.30, Math.max(0.10, radius)) : 0.171;
   const a = Number.isFinite(wheelAngle) ? Math.atan2(Math.sin(wheelAngle), Math.cos(wheelAngle)) : 0; // زاوية ضخمة فاسدة لا تكدس اليدين في نقطة
   const left = { x: cx + r * Math.cos(Math.PI + a), y: cy + r * Math.sin(Math.PI + a) };
   const right = { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
@@ -548,7 +548,7 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
 export function createSteeringGrip(opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
   let center = v3(o.center ?? { x: 0, y: 1.33, z: -0.40 });
-  let radius = Number.isFinite(o.radius) ? Math.min(0.30, Math.max(0.10, o.radius)) : 0.19;
+  let radius = Number.isFinite(o.radius) ? Math.min(0.30, Math.max(0.10, o.radius)) : 0.171;
   let tilt = Number.isFinite(o.tilt) ? Math.min(1, Math.max(-1, o.tilt)) : 0.30;
   let rimThickness = Number.isFinite(o.rimThickness) ? o.rimThickness : undefined;
   const shoulders = {

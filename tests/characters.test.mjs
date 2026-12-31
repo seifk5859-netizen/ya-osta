@@ -792,7 +792,7 @@ console.log('atlas deferral PASS');
   }
   const wp = rig(); poseWalk(wp, Math.PI / 2);
   const wb = wp.userData.bones;
-  assert.ok(Math.abs(wb.thighL.rotation.x + 0.3876977040816327) < 1e-9, 'ذروة ثني فخذ أقصر بلا طيران عند ربع الدورة (11:42 FK)');
+  assert.ok(Math.abs(wb.thighL.rotation.x + 0.34984056122448975) < 1e-9, 'ذروة ثني فخذ أقصر بلا طيران عند ربع الدورة (11:42 FK)');
   poseWalk(wp, Math.PI / 6);
   assert.ok(wb.thighL.rotation.x < -0.12 && wb.thighL.rotation.x > -0.19, `موجة شبه خطية أسرع من الجيبية ${wb.thighL.rotation.x}`);
   assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.029) < 1e-9, 'رأس أثبت ببقايا دوران أقل (11:57)');
@@ -941,7 +941,7 @@ console.log('atlas deferral PASS');
   const wp = rig(); poseWalk(wp, Math.PI / 2);
   const wb = wp.userData.bones;
   poseWalk(wp, 3 * Math.PI / 2);
-  assert.ok(wb.thighL.rotation.x > 0.26 && wb.thighL.rotation.x < 0.32, // بسط 0.288 بلا طيران (10:42)
+  assert.ok(wb.thighL.rotation.x > 0.24 && wb.thighL.rotation.x < 0.32, // بسط 0.288 بلا طيران (10:42)
     `بسط خلفي أقصر من الثني الأمامي ${wb.thighL.rotation.x}`);
   // أنف أعرض وفم أوسع من الهندسة نفسها
   let noseW = 0, mouthW = 0;

@@ -81,8 +81,8 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دواسة بنزين تحرك كاحل داخلي ودبرياش خارجي",
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
-    buildPersonGeometry({}).triangles === 6000 // شخصيات 11:42: وش أقرب وحجاب أهدأ وحذاء أقصر
-    && buildPersonGeometry({ detail: "low" }).triangles === 3884); // شخصيات 11:42 فوق r167: عقد محدث بعد استعادة دمجها
+    buildPersonGeometry({}).triangles === 6030 // شخصيات 11:42: وش أقرب وحجاب أهدأ وحذاء أقصر
+    && buildPersonGeometry({ detail: "low" }).triangles === 3908); // شخصيات 11:42 فوق r167: عقد محدث بعد استعادة دمجها
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */

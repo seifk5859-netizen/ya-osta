@@ -711,8 +711,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (root.inert || root.closest?.('[inert]')) return;
     const t = e.target;
     if (t && root.contains?.(t)) return; // مسار الزر الطبيعي
-    const passiveTarget = !t || t === doc.body || t === doc.documentElement
-      || t === lookEl || t.tagName === 'CANVAS';
+    // r170 أي طبقة غير تفاعلية فوق الزر (HUD/حوار/شريط) لا تخطف الدوسة؛
+    // الحوارات والموبايل والأزرار الحقيقية تحتفظ بدوستها.
+    const interactive170 = t?.closest?.('button,input,select,textarea,a,[role="button"],[role="dialog"],[role="alertdialog"],#touha-phone,#yaLoader,#pause,#start,#yaDiag,#fallbackOffer,#touha-offer');
+    const passiveTarget = !interactive170;
     if (!passiveTarget) return;
     const kind = geometricAction163(e.clientX ?? -9999, e.clientY ?? -9999);
     if (!kind || !HOLD.includes(kind) || btns[kind]?.hidden) return;

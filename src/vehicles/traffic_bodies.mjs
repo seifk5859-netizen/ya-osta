@@ -383,7 +383,7 @@ function seatedPerson(o) {
     } else {
       p.push(B("fabric", x + s * 0.24, seatY + 0.34, z - 0.07, 0.11, 0.34, 0.11, 0.45, 0, s * 0.08, shirt)); // upper arm
       if (driver) // forearms forward onto the wheel
-        p.push(B("fabric", x + s * 0.20, seatY + 0.24, z - 0.33, 0.09, 0.09, 0.38, 0, 0, 0, skin));
+        p.push(B("fabric", x + s * 0.185, seatY + 0.24, z - 0.33, 0.09, 0.09, 0.38, 0, 0, 0, skin)); // r170 ساعدان على إطار 0.167 لا برّاه
       else // forearms resting on the lap
         p.push(B("fabric", x + s * 0.17, seatY + 0.13, z - 0.24, 0.09, 0.08, 0.30, 0.12, 0, 0, skin));
     }
@@ -521,8 +521,8 @@ function sedanNearParts(taxi = false, seed = 0) {
     C("dark", -0.38, 0.86, -0.52, 0.028, 0.24, 6, 1.05, 0, 0, 0x2e2c2a),
     ...[0, 1, 2, 3, 4, 5].map(i => {
       const a = i / 6 * Math.PI * 2;
-      return B("dark", -0.38 + Math.cos(a) * 0.185, 0.92 + Math.sin(a) * 0.18,
-        -0.44 - Math.sin(a) * 0.06, 0.125, 0.032, 0.032, 0.35, 0, a, 0x2e2c2a);
+      return B("dark", -0.38 + Math.cos(a) * 0.167, 0.92 + Math.sin(a) * 0.162,
+        -0.44 - Math.sin(a) * 0.054, 0.115, 0.032, 0.032, 0.35, 0, a, 0x2e2c2a); // r170 قطر ~0.37م زي طارة اللاعب، نفس الصفوف
     }),
     C("dark", -0.38, 0.92, -0.44, 0.055, 0.05, 8, Math.PI / 2 - 0.35, 0, 0, 0x35322e),
   ];

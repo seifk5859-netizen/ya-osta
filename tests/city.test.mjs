@@ -258,9 +258,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // (24 بدل 32/خزان، خزان لكل مبنى) بلا draw calls جديدة.
   assert.equal(city.stats.awningTris, city.stats.awningSegs * 10);
   // LOD Low: مظلة بلا جوانب/ظهر 6/شريحة، وحواف سمك اليفط
-  // (70+28 عمودية)×8 تسقط بـdrawRange ووجه القراءة يفضل.
+  // (70+28 عمودية+28 ذراعها)×8 تسقط بـdrawRange ووجه القراءة
+  // يفضل. أعمدة/قوائم جوانب quad: 168×8 بدل 10 صندوق trim.
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
-  assert.equal(city.stats.signLowDropTris, 784);
+  assert.equal(city.stats.signLowDropTris, 1008);
+  assert.equal(city.stats.poleQuadPoles, 168);
+  assert.equal(city.stats.poleQuadTris, 168 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
     `acTris ${city.stats.acTris}`);
   assert.equal(city.stats.tankTris, plan.buildings.length * 24);

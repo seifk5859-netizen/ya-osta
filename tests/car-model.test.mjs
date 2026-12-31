@@ -1,6 +1,6 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
 import { CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
-const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, MATERIALS } = _PARTS_FOR_TEST;
+const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, STEERING_MOUNT, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
 
@@ -94,6 +94,11 @@ check("front calipers on steer pivots", u.calipers[0].parent === u.frontPivots[0
 check("rear calipers on body", u.calipers[2].parent === car && u.calipers[3].parent === car);
 check("calipers never in spin groups", u.calipers.every(c => !u.wheels.includes(c.parent)));
 check("steering wheel present", !!u.steeringWheel);
+{ // r170: rim rows peak at 0.19 + half tube 0.016, mount scale 0.9
+  const outerD = 2 * (Math.max(...STEERING_PARTS.slice(0, 20)
+    .map(r => Math.hypot(r[3], r[4]))) + 0.016) * STEERING_MOUNT.scale;
+  console.log("steering outer diameter m", outerD.toFixed(3));
+  check("steering diameter sedan-real 0.36-0.38m", outerD > 0.36 && outerD < 0.38); }
 const traffic = buildCar(THREE, { detail: "low" });
 check("low car: no steering/caliper, wheels still 4",
   traffic.userData.steeringWheel === null && traffic.userData.calipers.length === 0 && traffic.userData.wheels.length === 4);
