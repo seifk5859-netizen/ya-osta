@@ -2,7 +2,7 @@
 // تدقيق البولاردز على الأسفلت بالمتر (seq963)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planTrafficSignals, SIGNAL } from '../src/roads/signals.mjs';
+import { planTrafficSignals, SIGNAL, MAST } from '../src/roads/signals.mjs';
 import { planCornerBollards, planCurbRamps, ZEBRA } from '../src/roads/markings.mjs';
 
 const CENTERS = [-180, -120, -60, 0, 60, 120, 180];
@@ -53,5 +53,19 @@ test('corner bollards: 336, none on asphalt, >=0.32m edge clearance', () => {
     assert.ok(Math.min(clearX, clearZ) - 0.13 >= 0.32 - 1e-9,
       `bollard edge clearance ${b.x},${b.z}`);
     assert.ok(!diag.some(w => inWedge(b, w)), `bollard on ramp ${b.x},${b.z}`);
+  }
+});
+
+test('mast arm: hanging head over approach-lane centre, truck clearance', () => {
+  assert.ok(Math.abs(MAST.armReach - (SIGNAL.poleOffset - 3.4)) < 1e-9);
+  assert.ok(MAST.hangClearance >= 4.3, 'clearance ' + MAST.hangClearance);
+  assert.ok(SIGNAL.poleHeight > MAST.armY, 'pole must top the arm');
+  const { heads } = planTrafficSignals(CENTERS);
+  for (const h of heads) {
+    // local -x in world = (-cos heading, sin heading); hanging head there
+    const hx = h.poleX - Math.cos(h.headingY) * MAST.armReach;
+    const hz = h.poleZ + Math.sin(h.headingY) * MAST.armReach;
+    const lat = h.axis === 'ns' ? Math.abs(hx - h.cx) : Math.abs(hz - h.cz);
+    assert.ok(Math.abs(lat - 3.4) < 1e-9, `hanging head lateral ${lat} ${h.junction} ${h.approach}`);
   }
 });
