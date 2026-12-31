@@ -628,9 +628,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ce: تمويل مدفون -120 (ظهور صفراء لافتات المطب داخل
   // الحمراء، 60 شريحة) و5 مقاطع بايات جديدة +160
   // فchunkTris 120930+40=120970، هامش 30 تحت سقف 121000.
-  assert.equal(city.stats.parkingBays, 132);
-  assert.equal(city.stats.parkingBayQuads, 176);
-  assert.equal(city.stats.parkingBayTris, 352);
+  // cf: إكمال المقاطع الرأسية الـ20 (9 جديدة +288) وقصّ
+  // 3 بايات جهة البنزينة الغربية (-6) فالصافي +282.
+  assert.equal(city.stats.parkingBays, 237);
+  assert.equal(city.stats.parkingBayQuads, 317);
+  assert.equal(city.stats.parkingBayTris, 634);
   assert.equal(city.stats.bumpSignQuadBoxes, 60);
   assert.equal(city.stats.bumpSignTris, 180 * 10 - 120);
   // 00:00 كوبنج سور +376 مموّلًا بظهر إطارات زجاج مواقف
@@ -640,8 +642,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // +276 مثلثًا، مموّلة 216 سكك/قضيب قاع الشيش و280 سطح
   // قضيب إطار اليافطة السفلي فصافي -220 وchunkTris 120646،
   // هامش 354 تحت سقف 121000 الثابت بلا رفعه.
-  assert.ok(city.stats.chunkTris <= 120646,
-    `chunkTris ${city.stats.chunkTris} فوق 120646 بعد شيش 23:45`);
+  // cf فوق رأس سماح 120646: +282 صافي بايات فالسقف
+  // الداخلي 120928 (هامش 72 تحت 121000 الثابت بلا رفعه).
+  assert.ok(city.stats.chunkTris <= 120928,
+    `chunkTris ${city.stats.chunkTris} فوق 120928 بعد بايات cf`);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -1462,9 +1466,9 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
 
-test('بايات ركن ce: 132 باي 11 مقطعًا جانبيًا بره الزبرا والرئيسي ممنوع الوقوف', () => {
+test('بايات ركن cf: 237 باي 20 مقطعًا رأسيًا كاملًا وقصّ مدخل البنزينة', () => {
   const bays = planParkingBays();
-  assert.equal(bays.length, 132);
+  assert.equal(bays.length, 237);
   for (const b of bays) {
     assert.ok([-120, -60, 60, 120].includes(b.road)); assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
     assert.ok(Math.abs(b.off) + b.width / 2 <= 7, 'داخل الأسفلت لحد البردورة');
@@ -1476,8 +1480,16 @@ test('بايات ركن ce: 132 باي 11 مقطعًا جانبيًا بره ا�
         b.z - b.len / 2 >= cz + 13.5 - 1e-9, `باي عند z=${b.z} قريب من تقاطع ${cz}`);
     assert.ok(b.road !== 0, 'لا بايات على الرئيسي أصفر/أسود');
   }
-  assert.equal(bays.filter(b => b.side < 0).length, 66);
-  assert.equal(bays.filter(b => b.side > 0).length, 66);
+  assert.equal(bays.filter(b => b.side < 0).length, 117);
+  assert.equal(bays.filter(b => b.side > 0).length, 120);
+  // كل المقاطع الرأسية الجانبية مغطاة: 4 شوارع x 5 بلوكات
+  for (const r of [-120, -60, 60, 120])
+    for (const f of [-106.5, -46.5, 13.5, 73.5, 133.5])
+      assert.ok(bays.some(b => b.road === r && b.z - b.len / 2 >= f - 1e-9 &&
+        b.z + b.len / 2 <= f + 33 + 1e-9), `مقطع ناقص x=${r} من ${f}`);
+  // قصّ البنزينة: لا باي غربي على x=60 قدام واجهتها z30..52
+  assert.ok(!bays.some(b => b.road === 60 && b.side < 0 &&
+    b.z + b.len / 2 > 30 && b.z - b.len / 2 < 52), 'باي يسد مدخل البنزينة');
   for (const r of [-120, -60, 60, 120])
     assert.ok(bays.some(b => b.road === r), `لا بايات على x=${r}`);
 });
