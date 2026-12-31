@@ -348,7 +348,7 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
     const [x, y] = [shortSleeve.positions[i], shortSleeve.positions[i + 1]];
     if (y > 1.26 && y < 1.29) sleeveX = Math.max(sleeveX, Math.abs(x));
   }
-  assert.ok(sleeveX > 0.235, `حافة كم قصير قماش بارز عن الجلد ${sleeveX}`);
+  assert.ok(sleeveX > 0.230 && sleeveX < 0.238, `حافة كم قصير بارزة بلا جرس أعرض من الدالية ${sleeveX}`); // seq487
 }
 
 /* أطلس تكستشرات AI WebP (أمر سيف seq466): UV لكل رأس داخل بلاطته،
@@ -388,5 +388,19 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
   else if (chunk === 'VP8X') { w = buf.readUIntLE(24, 3) + 1; h = buf.readUIntLE(27, 3) + 1; }
   assert.equal(w, PERSON_ATLAS.width, `عرض الأطلس ${w}`);
   assert.equal(h, PERSON_ATLAS.height, `ارتفاع الأطلس ${h}`);
+  for (const geo of [g, robeHijab]) { // seq487: مثلث واحد = بلاطة واحدة
+    let mixed = 0;
+    for (let t = 0; t < geo.indices.length; t += 3)
+      if (new Set([0, 1, 2].map(k => geo.materialIds[geo.indices[t + k]])).size > 1) mixed++;
+    assert.equal(mixed, 0, `مثلثات تعبر بلاطتين: ${mixed}`);
+  }
+  { // seq487: أزرار دائرية مثمنة لا مربعات — رؤوس على محيط لا زوايا صندوق
+    let n = 0;
+    for (let i = 0; i < g.vertices; i++) {
+      const [x, y, z] = [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]];
+      if (Math.abs(y - 1.28) < 0.007 && z > 0.112 && Math.abs(x) > 0.003 && Math.abs(x) < 0.0065) n++;
+    }
+    assert.ok(n >= 4, `رؤوس محيط زر مثمن عند 1.28: ${n}`);
+  }
   console.log(`atlas PASS webp=${buf.length}B ${w}x${h} tiles=${used.size}/8`);
 }
