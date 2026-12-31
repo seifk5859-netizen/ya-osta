@@ -578,6 +578,24 @@ export function planDrainage() {
 }
 
 
+// بايات ركن مرسومة (cb): شارع جانبي x=-60 بين تقاطعي z=0
+// وz=60، 6 بايات متوازية/جهة (5.5م طول × 2.2م عرض، الحافة
+// الخارجية عند |off|=4.8 والداخلية على البردورة 7.0) فتُقرأ
+// صف ركن مصري منظم بدل أسفلت فاضي جنب البردورة البيضاء/
+// السوداء. الشارعان الرئيسيان أصفر/أسود ممنوع الوقوف فلا
+// بايات عليهما. z من 13.5 لـ46.5: بعيد عن الزبرا وصناديق
+// التقاطعات (>=13.5م). نقية بلا rnd وبلا مصدّمات.
+export function planParkingBays() {
+  const bays = [];
+  for (const side of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const along = 13.5 + 5.5 * (i + .5), off = side * 5.9;
+      bays.push({ axis: 'v', road: -60, side, along, off,
+        len: 5.5, width: 2.2, x: -60 + off, z: along });
+    }
+  return bays;
+}
+
 // لافتات أسماء شوارع (bm+bn+bo): لوحات مينا زرقاء مصرية
 // باسم الشارع بالعربي عند التقاطعات الـ25 ذات الإشارات
 // (محاور -120..120 خطوة 60). عمودان/تقاطع على ركنين
@@ -1987,6 +2005,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
   let bumpSigns = 0, bumpSignBoxes = 0; // لافتات مطب (bj)
   let manholes = 0, drainGrates = 0, drainageBoxes = 0; // بالوعات/تصريف (bk)
+  let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
   let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0; // لافتات أسماء (bm)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
@@ -5539,6 +5558,31 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
   }
 
+  // بايات الركن في openingQuads القائم: خط خارجي متصل/
+  // جهة + 7 شرطات تقسيم = 16 quad سطح (32 مثلثًا) بصفر
+  // draw calls جديدة، دهان أبيض مستهلك على الأسفلت y=.021
+  // فوق سطحه وتحت أي غطاء بالوعة (.02) فلا وميض مع البردورة
+  // (تبدأ عند 7.0 والباي ينتهي عندها بالضبط).
+  {
+    const paint = [0.93, 0.92, 0.88];
+    for (const side of [-1, 1]) {
+      const xo = -60 + side * 4.8, xc = -60 + side * 7;
+      const xa = Math.min(xo, xc), xb = Math.max(xo, xc);
+      openingQuads.push(
+        [[xo - .075, .021, 13.5], [xo + .075, .021, 13.5],
+         [xo + .075, .021, 46.5], [xo - .075, .021, 46.5], paint, [0, 1, 0]]);
+      parkingBayQuads++;
+      for (let i = 0; i <= 6; i++) {
+        const z = 13.5 + i * 5.5;
+        openingQuads.push(
+          [[xa, .021, z - .075], [xb, .021, z - .075],
+           [xb, .021, z + .075], [xa, .021, z + .075], paint, [0, 1, 0]]);
+        parkingBayQuads++;
+      }
+    }
+    parkingBays = planParkingBays().length;
+  }
+
   // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo+br+bs+bt) في trim
   // القائم: +0 draw calls. 5 صناديق/عمود × 100 = 500: قاعدة
   // خرسانية .52×.30×.52 فوق بلاطة الرصيف (.18..48م؛ bt
@@ -6433,6 +6477,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
     bumpSigns, bumpSignBoxes, bumpSignTris: bumpSignBoxes * 10,
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
+    parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
