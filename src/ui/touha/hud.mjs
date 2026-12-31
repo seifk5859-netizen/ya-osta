@@ -117,14 +117,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   const btn = doc.createElement('button');
   btn.id = 'touha-phone-btn'; btn.type = 'button';
-  btn.setAttribute?.('aria-label', 'افتح موبايل الأسطى');
+  btn.setAttribute?.('aria-label', 'افتح موبايل الأسطى'); btn.setAttribute?.('aria-controls', 'touha-phone'); // phoneDialog102 زر بيعلن فتح/قفل من غير ما يقول بيتحكم في إيه
   const panel = doc.createElement('section');
   panel.id = 'touha-phone'; panel.hidden = true;
-  panel.setAttribute?.('aria-label', 'موبايل الأسطى');
+  panel.setAttribute?.('role', 'dialog'); panel.setAttribute?.('aria-label', 'موبايل الأسطى'); // phoneDialog102 لوحة موبايل بلا role: قارئ الشاشة لا يعرف إن ده حوار اتفتح
 
   const head = doc.createElement('div'); head.className = 'tp-head';
-  const title = doc.createElement('div'); title.className = 'tp-title'; title.textContent = '📱 موبايل الأسطى';
-  const batt = doc.createElement('div'); batt.className = 'tp-batt';
+  const title = doc.createElement('div'); title.className = 'tp-title'; title.innerHTML = '<span aria-hidden="true">📱</span> موبايل الأسطى'; // phoneDialog102 إيموجي العنوان لا يتقري بصوت عالي
+  const batt = doc.createElement('div'); batt.className = 'tp-batt'; batt.setAttribute?.('role', 'img'); // phoneDialog102 aria-label على div بلا role تُتجاهل: نسبة البطارية لا تصل قارئ الشاشة
   const closeBtn = doc.createElement('button'); closeBtn.type='button'; closeBtn.textContent='✖ اقفل'; closeBtn.dataset.close='1'; closeBtn.setAttribute?.('aria-label','اقفل الموبايل');
   closeBtn.addEventListener('click', () => { if (destroyed) return; confirmSend = null; closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} }); // r66 مجمّدة مفتوحة: لا إبلاغ قفل كاذب // إغلاق باللمس جوه اللوحة، لا Escape بس
   head.append(title, batt, closeBtn);
