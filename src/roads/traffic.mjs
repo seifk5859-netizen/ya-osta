@@ -764,7 +764,7 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
             * (v.turn.dist / v.turn.arcLength);
         } else {
           travel = v.turn.dist - v.turn.arcLength;
-          v.prevEdge = v.edge; v.edge = v.turn.toEdge; v.s = v.turn.exitS;
+          v.prevEdge = v.edge; v.edge = v.turn.toEdge; v.s = v.turn.exitS; v.prevTurnExitS151 = v.turn.exitS; /* lensFix151 exitS للمضيف حتى لا يحسبه تقدمًا في حد الفرملة */
           v.turn = null; v.nextEdge = chooseNextEdge(graph, v.edge, rng);
         }
         continue;
@@ -779,7 +779,7 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
       if (v.s + travel < v.edge.length) { v.s += travel; travel = 0; break; }
       travel = v.s + travel - v.edge.length;
       if (!v.nextEdge) { v.s = v.edge.length; v.speed = 0; break; }
-      v.prevEdge = v.edge; v.edge = v.nextEdge; v.s = 0;
+      v.prevEdge = v.edge; v.edge = v.nextEdge; v.s = 0; v.prevTurnExitS151 = 0; /* lensFix151 عبور مستقيم لا يورّث exitS لفة قديمة */
       v.nextEdge = chooseNextEdge(graph, v.edge, rng);
     }
     if (!v.turn && v.s > v.edge.length) v.s = v.edge.length;

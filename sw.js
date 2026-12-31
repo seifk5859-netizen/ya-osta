@@ -7,7 +7,7 @@
      دائمًا: صفحة جديدة لا تشتغل أبدًا مع موديولات قديمة (نسخ مختلطة).
    - الصور/الأيقونات cache-first داخل كاش البناء الحالي فقط.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r151-2026-12-31';
+const BUILD = 'r152-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -16,15 +16,55 @@ const CORE = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
-];
+  './icons/apple-touch-icon.png',
+  './src/characters/cast-scene.mjs',
+  './src/characters/cast.mjs',
+  './src/characters/passenger-looks.mjs',
+  './src/characters/passenger-ride.mjs',
+  './src/characters/person.mjs',
+  './src/city/city.mjs',
+  './src/dispose.mjs',
+  './src/home/dialogue.mjs',
+  './src/home/economy.mjs',
+  './src/home/elevator.mjs',
+  './src/home/family.mjs',
+  './src/home/index.mjs',
+  './src/home/interactions.mjs',
+  './src/home/neighbors.mjs',
+  './src/home/phone-host.mjs',
+  './src/modes/modes-story.mjs',
+  './src/perf/low-budget.mjs',
+  './src/roads/lamps.mjs',
+  './src/roads/markings.mjs',
+  './src/roads/median.mjs',
+  './src/roads/minimap-view.mjs',
+  './src/roads/palms.mjs',
+  './src/roads/traffic.mjs',
+  './src/ui/touha/audio-engine.mjs',
+  './src/ui/touha/grips.mjs',
+  './src/ui/touha/hero-controller.mjs',
+  './src/ui/touha/hero.mjs',
+  './src/ui/touha/hud.mjs',
+  './src/ui/touha/mount.mjs',
+  './src/ui/touha/movement.mjs',
+  './src/ui/touha/passenger-voice.mjs',
+  './src/ui/touha/phone-state.mjs',
+  './src/ui/touha/touch-controls.mjs',
+  './src/ui/touha/wire.mjs',
+  './src/vehicles/car_model.mjs',
+  './src/vehicles/damage-overlay.mjs',
+  './src/vehicles/drive-assist.mjs',
+  './src/vehicles/driving.mjs',
+  './src/vehicles/microbus-boarding.mjs',
+  './src/vehicles/traffic_bodies.mjs'
+]; /* lensFix151 precache الموديولات: أول زيارة أوفلاين كانت لعبة ميتة وتحديث يمسح كاش كامل قبل ما الجديد يتملى */
 const NAV_TIMEOUT_MS = 3000;
 const CODE_RE = /\.(?:html?|m?js|json|webmanifest)$/i;
 
 function fetchWithTimeout(request, ms) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
-  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+  return fetch(request, { signal: ctrl.signal, cache: 'no-cache' }).finally(() => clearTimeout(timer)); /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
 }
 
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
@@ -101,7 +141,7 @@ self.addEventListener('fetch', (event) => {
   if (CODE_RE.test(url.pathname)) {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetchWithTimeout(request, 4000); /* lensFix151 شبكة معلّقة كانت أسوأ من أوفلاين: مهلة ثم كاش سليم */
         if (response.ok) {
           cacheOk(event, request, response);
           return response;
@@ -110,7 +150,7 @@ self.addEventListener('fetch', (event) => {
       } catch (err) {
         const cached = await caches.match(request);
         if (cached) return cached;
-        throw err;
+        return fetch(request, { cache: 'no-cache' }); /* lensFix151 بلا كاش: إكمال بلا مهلة بدل صفحة خطأ */
       }
     })());
     return;

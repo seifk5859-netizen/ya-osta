@@ -758,7 +758,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r151 · 2026-12-31'; // lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 فوق وردية ليل r149 وتوحة r148: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r152 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -767,12 +767,12 @@ try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = B
       const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 10) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
-        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false })); } catch {} // r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب
+        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} // r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب
         location.reload(); };
     }  } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false; let armed91 = false;
       ng.onclick = () => { if (!armed91) { armed91 = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         ng.disabled = true;
-        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false })); } catch {} /* r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب */ location.reload(); }; } }
+        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} /* r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب */ location.reload(); }; } }
 }
 const touhaWatchdog = () => { const b = document.getElementById('startBtn');
   if (!b || !b.disabled) return;
@@ -848,7 +848,7 @@ let savedQuality = null;
 try { savedQuality = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings?.quality || null; } catch {}
 /* r100: الموبايل يبدأ Low فعليًا من أول فريم؛ Medium المحفوظة كانت افتراضية
    قديمة لا اختيارًا واعيًا، أما High الصريحة فتُحترم. */
-const initialQuality = coarsePointer ? (savedQuality === 'high' ? 'high' : 'low') : (savedQuality || 'medium');
+const initialQuality = coarsePointer ? (['high','medium'].includes(savedQuality) ? savedQuality : 'low') : (savedQuality || 'medium'); /* lensFix151 جودة متوسطة مختارة واعيًا كانت مستحيلة الحفظ على اللمس وتُمسح low */
 window.__yaQuality = initialQuality;
 const renderer = new THREE.WebGLRenderer({ antialias: initialQuality !== 'low', powerPreference: 'high-performance' });
 renderer.localClippingEnabled = true; // قص جسم السائق خلف الطارة في المقصورة فتبان إيديه بس
@@ -2097,7 +2097,7 @@ function applyRestoredTrip() {
     offerCandidate = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
       at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
       to: new THREE.Vector3(restoredTrip.to.x, 0, restoredTrip.to.z),
-      lineIdx: restoredTrip.lineIdx, offerId: restoredTrip.offerId || `passenger-restored-${++offerSeq}`, offered: true,
+      lineIdx: restoredTrip.lineIdx, offerId: restoredTrip.offerId || `passenger-restored-${++offerSeq}`, offered: false, /* lensFix151 عرض معلّق مستعاد كان offered:true بلا بانر فيجف 35ث: يُعاد تقديمه فورًا */
       fareBaseFrozen: restoredTrip.fareBaseFrozen, farePer: restoredTrip.farePer,
       tipMaxPctFrozen: restoredTrip.tipMaxPctFrozen, fareQuote: restoredTrip.fareQuote, fareCapFrozen: restoredTrip.fareCapFrozen };
     const seq85 = /-(\d+)$/.exec(offerCandidate.offerId); if (seq85) offerSeq = Math.max(offerSeq, +seq85[1]); // لا تصادم id بعد reload
@@ -2818,7 +2818,7 @@ document.addEventListener('keydown', e => { // pauseTab97 توحة: الاستر
   if (!gamePaused || e.code !== 'Tab') return;
   const diag97 = document.getElementById('yaDiag');
   if (diag97 && !diag97.hidden) return; // لوحة التشخيص مفتوحة قصدًا فوق الاستراحة: Tab لها وEscape يقفلها الأول
-  const items97 = [$('resumeBtn'), ...(!$('pauseInstallBtn').hidden ? [$('pauseInstallBtn')] : []), $('pauseBtn'), document.getElementById('yaDiagBtn')].filter(Boolean);
+  const items97 = [$('resumeBtn'), ...(!$('pauseInstallBtn').hidden ? [$('pauseInstallBtn')] : []), document.getElementById('journalPauseBtn'), $('pauseBtn'), document.getElementById('yaDiagBtn')].filter(Boolean); /* lensFix151 دفتر الوردية كان بره مصيدة Tab فلا يصل بالكيبورد */
   const i97 = items97.indexOf(document.activeElement);
   e.preventDefault();
   const next97 = i97 < 0 ? (e.shiftKey ? items97.length - 1 : 0) : (i97 + (e.shiftKey ? -1 : 1) + items97.length) % items97.length;
@@ -2827,12 +2827,13 @@ document.addEventListener('keydown', e => { // pauseTab97 توحة: الاستر
 $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; /* lensFix151 اختصارات متصفح كانت تنزّل البطل/تشد فرامل يد من ورا Ctrl+F/Space */
   if (!e.repeat) keys[e.code] = true; // repeat بعد نزول/ركوب لا يحيي مفتاحًا صُفّر في الانتقال
-  if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && (e.code !== 'Space' || heroMode === 'drive')) e.preventDefault(); /* lensFix148 Space على الرجلين تفعّل الزر المركّز، لا تُبلع بلا فعل */ // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
+  if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && (e.code !== 'Space' || (heroMode === 'drive' && !(e.target?.closest?.('button,input,select,textarea,[contenteditable]'))))) e.preventDefault(); /* lensFix151 */ /* lensFix148 Space على الرجلين تفعّل الزر المركّز، لا تُبلع بلا فعل */ // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
   if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
   if (gamePaused) return; // استراحة: لا قيادة ولا أفعال ورا الملخص
   if (slice?.phoneOpen && !(heroMode === 'drive' && ['Space','KeyH','KeyC','KeyQ','KeyE','KeyR'].includes(e.code))) return; // r82 موبايل على المثبت: أفعال قيادة حية زي البنزين/التوجيه، لا غيار ميت صامت
-  if (e.code === 'Space' && !e.repeat && game.started && heroMode === 'drive') {
+  if (e.code === 'Space' && !e.repeat && game.started && heroMode === 'drive' && !(e.target?.closest?.('button,input,select,textarea,[contenteditable]'))) { /* lensFix151 مسافة على زر HUD مركّز كانت فرامل يد والزر ميت */
     const on = slice?.touch?.setHandbrakeLatch ? slice.touch.setHandbrakeLatch(!touch.handbrake) : !touch.handbrake; handbrakeOn = !!on; refreshHUD();
     toast(on ? '🅿️ فرامل اليد شغالة' : 'فرامل اليد اتفصلت');
   }
@@ -3576,9 +3577,9 @@ function step(dt) {
   for (const t of traffic) { // r83 قص سرعة بس كان يسيب تقدم IDM: واقفة قدام ماشي تزحف 2.2dt² كل فريم وتخبطه دوريًا
     if (!Number.isFinite(t._capDesired)) continue;
     const allowed = Math.max(t._capDesired, (t._frameSpeed ?? 0) - 9 * dt) * dt;
-    const travel = t.vehicle.edge === t._edge0 ? t.vehicle.s - t._s0 : (t._edge0.length - t._s0) + t.vehicle.s;
+    const travel = t.vehicle.edge === t._edge0 ? t.vehicle.s - t._s0 : (t._edge0.length - t._s0) + Math.max(0, t.vehicle.s - (t.vehicle.prevTurnExitS151 ?? 0)); /* lensFix151 إكمال لفة يبدأ من exitS لا صفر: حسابه تقدمًا كان يقفز العربية للخلف ويعيد اللفة */
     const excess = travel - allowed;
-    if (excess > 0) { if (t.vehicle.s >= excess) t.vehicle.s -= excess;
+    if (excess > 0) { if (t.vehicle.turn) { t.vehicle.turn.dist = Math.max(0, t.vehicle.turn.dist - excess); t.vehicle.s = Math.max(0, t.vehicle.s - excess); } /* lensFix151 زحف اللفة: إرجاع s وحده لا يرجع موضع القوس فتزحف خلال ماشي */ else if (t.vehicle.s >= excess) t.vehicle.s -= excess;
       else { t.vehicle.edge = t._edge0; t.vehicle.nextEdge = t._next0; t.vehicle.s = t._s0 + allowed; } } }
   for (const t of traffic) {
     const pos = vehiclePosition(trafficGraph, t.vehicle); // قوس لفة حقيقي في traffic.mjs: لا قفزة ولا مطاردة جسم
@@ -3853,7 +3854,7 @@ function step(dt) {
       if (pt.training) { // تدريب وردية: زمن وقوف منضبط + فرملة عنيفة تأذي الحمولة
         const decel = dt > 0 ? ((step.trainPrevSpeed ?? player.speed) - player.speed) / dt : 0;
         const res = stepTraining(game.prep, player.pos, player.speed, dt,
-          { clear: clearPrep, harsh: decel > 6 && Math.abs(player.speed) > 2 });
+          { clear: clearPrep, harsh: (() => { const now151 = performance.now() / 1000; const h151 = decel > 8.5 && Math.abs(player.speed) > 2 && now151 - (step.harshAt151 ?? -9) > 1.2; if (h151) step.harshAt151 = now151; return h151; })() }); /* lensFix151 فرملة عادية 6م/ث² كانت عنيفة كل فريم فتدمر الحمولة في 0.13ث: عتبة فوق الفرملة العادية وحدث واحد كل 1.2ث */
         game.prep = res.state;
         if (nearPrep && Math.abs(player.speed) < 0.35 && !res.event) {
           const why = `🎓 اثبت واقف… وقوف التدريب ${res.dwellPct}% 🛑`;
