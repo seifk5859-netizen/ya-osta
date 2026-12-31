@@ -3263,7 +3263,7 @@ console.log(`touha ui tests round60-player: ${n}/${n} passed`);
     'r60 exit spot blocked for approaching traffic corridor');
   ok(idx60.includes('vehiclePosition(trafficGraph, t.vehicle)'),
     'r62 traffic turn arc from traffic.mjs, no teleport chase');
-  ok(idx60.includes('lerpBlocked') && idx60.includes('segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, camY)'),
+  ok(idx60.includes('lerpBlocked') && idx60.includes('segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, Math.max(camY, camLiftY))'),
     'r60 camera lerp path cannot cross building');
   ok(idx60.includes('collideOBB(player.pos, player.heading, prePushX, prePushZ)'),
     'r60 taxi-traffic squeeze falls back to pre-push position');
@@ -3875,7 +3875,7 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
     'r65 debt repayment ledger positive non-cash, no double count');
   ok(idx65.includes("sliceFrame.carry = heroMode === 'foot' && game.jerrycanLiters > 0.01 ? 'bag' : 'none'"),
     'r65 jerrycan carried as bag grip on foot');
-  ok(idx65.includes('rideAnim.t > 20') && idx65.includes("game.phase === 'pickup' ? '#ffd54f' : '#69f0ae'"),
+  ok(idx65.includes('rideAnim.t > 20') && idx65.includes("game.phase === 'dropoff' ? '#69f0ae' : '#ffd54f'"),
     'r65 alighting timeout by distance + minimap phase colors');
   const wire65 = fs65.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire65.includes('restorePhoneState') && wire65.includes('rolloverDays'),
@@ -4501,7 +4501,7 @@ console.log(`touha ui tests round77: ${n}/${n} passed`);
      'r78 chunked boot phases + watchdog heartbeat (seq501)');
   ok(idx78.indexOf('await bootPhase') < idx78.indexOf('mountTouhaSlice({') && idx78.includes('loadJsonGated') && idx78.includes('dataReady = true'),
      'r78 yields before slice mount + fetch TDZ gate');
-  ok(idx78.includes('renderer.compile(scene, camera)') && idx78.includes("sb.focus({ preventScroll: true })"),
+  ok(idx78.includes('renderer.compile(scene, camera)') && idx78.includes("startBtn.focus({ preventScroll: true })") && idx78.includes('animate.firstFrame'),
      'r78 shader warmup behind start screen + focus no scroll');
   ok(idx78.includes('footTarget(player.pos.x, player.pos.z)'),
      'r78 driving food guidance from taxi pos, not hidden hero');
@@ -4763,7 +4763,7 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
   ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
      'r84 tarab oud ends before next tick, no swallowed notes on low');
   const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx84.includes("build r88") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
+  ok(idx84.includes("build r90") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
      && idx84.includes('touha/hero.mjs') && (idx84.match(/fetchpriority="low"/g) || []).length === 9,
      'r85 build stamp + hero preload + slice fetchpriority low (seq501)');
   ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
@@ -4817,7 +4817,7 @@ console.log(`touha ui tests round84: ${n}/${n} passed`);
   const hud85 = fs85.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const aud85 = fs85.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
   const mov85 = fs85.readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url), 'utf8');
-  ok(idx85.includes('yaInstallBtn') && idx85.includes('pauseInstallBtn') && idx85.includes("['installBtn', 'yaInstallBtn', 'pauseInstallBtn']"),
+  ok(idx85.includes('yaLoadInstall') && idx85.includes('pauseInstallBtn') && idx85.includes("['installBtn', 'yaLoadInstall', 'pauseInstallBtn']"),
      'r85 install button reachable in loader and pause, not buried under loader');
   ok(idx85.includes(".hud,#start,#touha-phone-btn") && idx85.includes('if (game.started) return;'),
      'r85 start card inert behind loader, double start guarded');
@@ -4853,8 +4853,8 @@ console.log(`touha ui tests round85: ${n}/${n} passed`);
 {
   const fs86 = await import('node:fs');
   const idx86 = fs86.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx86.includes('build r88') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
-     && idx86.includes('if (nextPct > pct) lastProgressAt = Date.now();'),
+  ok(idx86.includes('build r90') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
+     && idx86.includes('if (pct > before) lastProgressAt = Date.now();'),
      'r86 loader stall watchdog any pct + slow hint without killing progress');
   ok(!idx86.includes('pct < 20) fail') || idx86.includes('idleS >= 45'),
      'r86 loader no longer only fails below 20 percent');
@@ -4875,7 +4875,7 @@ console.log(`touha ui tests round86: ${n}/${n} passed`);
      'r87 gearbox/manualGear/engineStalled declared outside any comment');
   ok(!/\/\/[^\n]*\b(let|var|const)\s+[A-Za-z_$][\w$]*\s*=/.test(idx87),
      'r87 no declaration swallowed by a line comment anywhere in index');
-  ok(idx87.includes('build r88'), 'r87 build stamp');
+  ok(idx87.includes('build r90'), 'r87 build stamp');
   const uses87 = (code87.match(/\bgearboxMode\b/g) || []).length;
   ok(uses87 >= 10, 'r87 gearboxMode actually read across drive/HUD/settings');
 }
@@ -4886,8 +4886,32 @@ console.log(`touha ui tests round87: ${n}/${n} passed`);
   const fs88 = await import('node:fs');
   const idx88 = fs88.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const tch88 = fs88.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(idx88.includes('build r88'), 'r88 build stamp');
+  ok(idx88.includes('build r90'), 'r88 build stamp');
   ok(tch88.includes('(pointer:fine)') && !tch88.includes('(pointer:coarse){#touha-drive button{opacity'),
      'r88 fade scoped to fine pointer, coarse touch untouched');
 }
 console.log(`touha ui tests round88: ${n}/${n} passed`);
+
+// جولة 90: مستمع WebGL مرة واحدة بره مؤقت الركود + برومبت تثبيت واحد + بانر سبب وقوف مسموع
+{
+  const fs90 = await import('node:fs');
+  const idx90 = fs90.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw90 = fs90.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const stall90 = idx90.slice(idx90.indexOf('var stallTimer = setInterval'), idx90.indexOf('}, 5000);', idx90.indexOf('var stallTimer = setInterval')));
+  ok(idx90.includes('build r90') && sw90.includes("const BUILD = 'r90-2026-12-31'"),
+     'r90 build stamp index and sw cache move together');
+  ok((idx90.match(/addEventListener\('webglcontextlost'/g) || []).length === 1
+     && (idx90.match(/addEventListener\('webglcontextrestored'/g) || []).length === 1
+     && idx90.indexOf("addEventListener('webglcontextlost'") < idx90.indexOf('var stallTimer = setInterval'),
+     'r90 webgl context listeners registered once immediately, not every stall tick');
+  ok(!stall90.includes('addEventListener'),
+     'r90 stall interval registers no listeners');
+  ok(!idx90.includes('origInstall.click()') && idx90.includes("['installBtn', 'yaLoadInstall', 'pauseInstallBtn']")
+     && !idx90.includes('yaInstallBtn') && !idx90.includes('yaInstallHint'),
+     'r90 install prompt single path, no dead install ids');
+  ok(idx90.includes("['installHint', 'yaLoadInstallHint', 'pauseInstallHint']"),
+     'r90 iOS install hint reaches loader hint element');
+  ok(idx90.includes('id="driveWhy" role="status" aria-live="polite"'),
+     'r90 drive-block banner announced to assistive tech');
+}
+console.log(`touha ui tests round90: ${n}/${n} passed`);

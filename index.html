@@ -251,11 +251,7 @@
   addEventListener('unhandledrejection', function () {
     if (!ready && !started) fail('حصل خطأ أثناء تجهيز اللعبة. دوس إعادة المحاولة، ولو اتكرر جرّب وردية جديدة.');
   });
-  var stallTimer = setInterval(function () { // r86 أي مرحلة تركد 45ث لها retry صريح، وبعد 20ث إرشاد بلا قتل تحميل شغال (لعب seq548 احتاج 60-90ث)
-    if (ready || failed) { clearInterval(stallTimer); if (slowEl) slowEl.hidden = true; return; }
-    var idleS = Math.round((Date.now() - lastProgressAt) / 1000), totalS = Math.round((Date.now() - loadT0) / 1000);
-    if (idleS >= 45) { clearInterval(stallTimer); fail('التحميل وقف عند ' + pct + '% من ' + idleS + ' ثانية بلا تقدم. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.'); return; }
-    if (slowEl && totalS >= 20) { slowEl.hidden = false; slowEl.textContent = 'التحميل بطيء (' + totalS + ' ثانية، وصلنا ' + pct + '%) — الشبكة غالبًا ضعيفة. سيبه يكمل، ولو وقف التقدم 45 ثانية هتظهر إعادة المحاولة.'; }
+  // r90 توحة: مستمعا فقدان/رجوع سياق WebGL كانا داخل مؤقت الركود (تدقيق A) فيتسجلان كل 5ث ولا يوجدان أول 5ث — دلوقتي مرة واحدة فورًا
   // فقدان سياق WebGL: قبل البدء يلغي الجاهزية، وبعده طبقة صريحة بإعادة تحميل
   // بدل شاشة مجمدة صامتة. preventDefault يسمح للمتصفح بمحاولة الاستعادة.
   document.addEventListener('webglcontextlost', function (e) {
@@ -277,6 +273,11 @@
     // سياق رجع لكن موارد Three.js ضاعت: إعادة تحميل نظيفة أأمن من مشهد ناقص
     if (started) location.reload();
   }, true);
+  var stallTimer = setInterval(function () { // r86 أي مرحلة تركد 45ث لها retry صريح، وبعد 20ث إرشاد بلا قتل تحميل شغال (لعب seq548 احتاج 60-90ث)
+    if (ready || failed) { clearInterval(stallTimer); if (slowEl) slowEl.hidden = true; return; }
+    var idleS = Math.round((Date.now() - lastProgressAt) / 1000), totalS = Math.round((Date.now() - loadT0) / 1000);
+    if (idleS >= 45) { clearInterval(stallTimer); fail('التحميل وقف عند ' + pct + '% من ' + idleS + ' ثانية بلا تقدم. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.'); return; }
+    if (slowEl && totalS >= 20) { slowEl.hidden = false; slowEl.textContent = 'التحميل بطيء (' + totalS + ' ثانية، وصلنا ' + pct + '%) — الشبكة غالبًا ضعيفة. سيبه يكمل، ولو وقف التقدم 45 ثانية هتظهر إعادة المحاولة.'; }
   }, 5000);
   startBtn.addEventListener('click', function () {
     // حارس دوسة مزدوجة: أول دوسة تقفل الزر فورًا فلا إعادة دخول تمسح مشوارًا مستعادًا
@@ -291,10 +292,7 @@
     if (b && !b.disabled) b.click();
   });
   retryBtn.addEventListener('click', function () { location.reload(); });
-  installBtn.addEventListener('click', function () {
-    var origInstall = document.getElementById('installBtn');
-    if (origInstall && !origInstall.hidden) origInstall.click();
-  });
+  // r90 توحة: لا بروكسي نقر لزر التثبيت هنا — سكربت PWA آخر الصفحة يعالج yaLoadInstall نفسه، والاثنان معًا كانا يناديان deferred.prompt() مرتين على نفس الحدث
   newGameBtn.addEventListener('click', function () {
     // مسح الحفظ بدوستين دائمًا، في الجاهز والفشل على السواء — لا دوسة واحدة تمسح
     if (!newGameArmed) {
@@ -313,7 +311,7 @@
 <div id="game"></div>
 
 <div class="hud" id="objective">🚖 روح للراكب اللي بيشاور لك</div>
-<div class="hud" id="driveWhy" role="status" style="display:none;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(92vw,520px);text-align:center;z-index:15"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
+<div class="hud" id="driveWhy" role="status" aria-live="polite" style="display:none;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(92vw,520px);text-align:center;z-index:15"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
 
 <div class="hud" id="top">
@@ -373,7 +371,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r89 · 2026-12-31'; // تدقيق رفاعي فوق r88: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r90 · 2026-12-31'; // توحة جولة 90 فوق تدقيق رفاعي r89: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3254,8 +3252,8 @@ addEventListener('resize', onResize); onResize(); // بورتريه من أول 
         .catch((err) => { console.warn('service worker registration failed', err); document.documentElement.dataset.swError = '1'; });
     });
   }
-  const btns = ['installBtn', 'yaInstallBtn', 'yaLoadInstall', 'pauseInstallBtn'].map(id => document.getElementById(id)).filter(Boolean); // r85 زر التثبيت كان مدفونًا تحت التحميل/داخل start المخفي: نسخ في التحميل والاستراحة
-  const hints = ['installHint', 'yaInstallHint', 'pauseInstallHint'].map(id => document.getElementById(id)).filter(Boolean);
+  const btns = ['installBtn', 'yaLoadInstall', 'pauseInstallBtn'].map(id => document.getElementById(id)).filter(Boolean); // r85 زر التثبيت كان مدفونًا تحت التحميل/داخل start المخفي: نسخ في التحميل والاستراحة
+  const hints = ['installHint', 'yaLoadInstallHint', 'pauseInstallHint'].map(id => document.getElementById(id)).filter(Boolean);
   const btn = btns[0], hint = hints[0];
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (standalone) return;
