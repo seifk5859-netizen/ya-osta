@@ -46,6 +46,7 @@
   #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
   #toast{top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
+  @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 380px))}}
   @media (max-width:640px){#top{min-width:160px;max-width:160px;padding:8px 10px}#top h1{font-size:15px} /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
   @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:13px;line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
 </style>
@@ -64,7 +65,8 @@
   <div class="row"><span>💰 المحفظة</span><b id="money">240 ج</b></div>
   <div class="row"><span>⭐ السمعة</span><b id="rating">4.8</b></div>
   <div class="row"><span>🕐 الوقت</span><b id="clock">08:00</b></div>
-  <div>⛽ البنزين</div><div class="bar"><i id="fuelBar" style="width:80%"></i></div>
+  <div>⛽ البنزين <b id="fuelHud">80%</b></div><div class="bar"><i id="fuelBar" style="width:80%"></i></div>
+  <div>🔧 حالة العربية <b id="damageHud">سليمة</b></div><div class="bar"><i id="damageBar" style="width:0%"></i></div>
   <div>🏠 طلبات البيت</div><div class="bar"><i id="familyBar" style="width:35%"></i></div>
   <div>🍲 الطاقة <b id="energyHud">100%</b></div><div class="bar"><i id="energyBar" style="width:100%"></i></div>
 </div>
@@ -414,6 +416,15 @@ for (let i = 0; i < 16; i++) {
     if (!clash) break;
     vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
   }
+  { const q0 = positionOnEdge(trafficGraph, edge, vehicle.s);
+    const clash0 = traffic.some(t => t.vehicle.edge.id === edge.id && Math.abs(t.vehicle.s - vehicle.s) < 12)
+      || Math.hypot(q0.x - player.pos.x, q0.z - player.pos.z) < 15;
+    if (clash0) { let bestS = vehicle.s, bestScore = -1;
+      for (let cand = 10; cand < 50; cand += 3.7) { const q = positionOnEdge(trafficGraph, edge, cand);
+        let score = Math.hypot(q.x - player.pos.x, q.z - player.pos.z);
+        for (const t of traffic) if (t.vehicle.edge.id === edge.id) score = Math.min(score, Math.abs(t.vehicle.s - cand));
+        if (score > bestScore) { bestScore = score; bestS = cand; } }
+      vehicle.s = bestS; } }
   const pos = vehiclePosition(trafficGraph, vehicle);
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
@@ -691,7 +702,7 @@ loadJson('data/home.json').then(d => {
 function refreshHomeText() {
   const el = document.getElementById('homeText'); if (!el) return;
   const debts = (game.rentDebt || 0) + (game.installmentDebt || 0) + (game.fuelDebt || 0);
-  el.textContent = `إيجار ${DATA.rentWeekly} ج/أسبوع • قسط ${DATA.installmentWeekly} ج من يوم ${DATA.installmentDay}` + (debts > 0 ? ` • متأخرات ${Math.round(debts)} ج` : '') +
+  el.textContent = `إيجار ${DATA.rentWeekly} ج/أسبوع (الجاي يوم ${((game.lastRentDay ?? 0) + 7)}) • قسط ${DATA.installmentWeekly} ج من يوم ${DATA.installmentDay}` + (debts > 0 ? ` • متأخرات ${Math.round(debts)} ج` : '') +
     ` • بواب ${DATA.bawabMonthly} ج/شهر` + (DATA.rooms ? ` • الشقة ${DATA.rooms} أوض` : '');
 }
 const SHOP_KIND_TO_TYPE = { food: 'koshary', market: 'supermarket', pharmacy: 'pharmacy',
@@ -1090,12 +1101,15 @@ function refreshHUD() {
   const hh = Math.floor(game.hour) % 24, mm = Math.floor((game.hour % 1) * 60);
   hudSet('clock', 'text', `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
   hudSet('fuelBar', 'width', `${clamp(player.fuel, 0, 100).toFixed(1)}%`);
+  hudSet('fuelHud', 'text', `${Math.round(clamp(player.fuel, 0, 100))}%${player.fuel <= 15 ? ' ⚠️' : ''}`);
+  hudSet('damageBar', 'width', `${clamp(player.damage, 0, 100).toFixed(1)}%`);
+  hudSet('damageHud', 'text', player.damage <= 2 ? 'سليمة' : `ضرر ${Math.round(player.damage)}%`);
   hudSet('familyBar', 'width', `${(game.familyNeed > 0 ? clamp(game.familyPaid / game.familyNeed * 100, 0, 100) : 100).toFixed(1)}%`);
   hudSet('familyNeed', 'text', `${Math.max(0, Math.round(game.familyNeed - game.familyPaid))} ج`); // الباقي لا الرقم الأصلي بعد الدفع/منتصف الليل
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`);
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
-  const kmh = Math.round(Math.abs(player.speed) * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); }
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); }
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
@@ -1225,13 +1239,13 @@ function fuelContext() {
   if (taxiNear) {
     if (game.jerrycanLiters > 0.01 && needL > 0.01) return pricedCtx('fuel', '⛽', `صب الجركن ${Math.min(game.jerrycanLiters, needL).toFixed(1)}ل`);
     const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
-    const buyL = Math.min(needL, 10, Math.max((game.money + debtRoom) / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0)); // 10ل بالدوسة لا تفريغ محفظة، ولتر طوارئ خارج سقف الدين لا قفل نهائي
-    return pricedCtx('fuel', '⛽', buyL > 0.01 ? `فوّل ${buyL.toFixed(1)}ل بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج` : needL <= tank * 0.02 ? 'التانك مليان' : 'سدد دين البنزين الأول'); // r60: تانك مليان لا يتهم الدين
+    const buyL = Math.min(needL, 10, Math.max(game.money / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0)); // 10ل بالدوسة لا تفريغ محفظة، ولتر طوارئ خارج سقف الدين لا قفل نهائي
+    return pricedCtx('fuel', '⛽', buyL > 0.01 ? (game.money < DATA.fuelPrice92 ? `لتر طوارئ بالدين ${Math.ceil(DATA.fuelPrice92)}ج` : `فوّل ${buyL.toFixed(1)}ل نقدًا بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج`) : needL <= tank * 0.02 ? 'التانك مليان' : 'مفيش فلوس للتفويل'); // r60: تانك مليان لا يتهم الدين
   }
   const room = Math.max(0, 5 - game.jerrycanLiters);
   const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
-  const buyL = room > 0 ? Math.min(room, Math.max((game.money + debtRoom) / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.jerrycanLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0)) : 0; // لتر طوارئ جركن خارج السقف
-  return pricedCtx('fuel', '⛽', buyL > 0.01 ? `جركن ${buyL.toFixed(1)}ل بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج` : room <= 0.01 ? 'الجركن مليان' : 'سدد دين البنزين الأول'); // r60: سقف دين لا يعني جركن مليان
+  const buyL = room > 0 ? Math.min(room, Math.max(game.money / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.jerrycanLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0)) : 0; // لتر طوارئ جركن خارج السقف
+  return pricedCtx('fuel', '⛽', buyL > 0.01 ? (game.money < DATA.fuelPrice92 ? `لتر طوارئ بالدين ${Math.ceil(DATA.fuelPrice92)}ج` : `جركن ${buyL.toFixed(1)}ل نقدًا بـ${Math.ceil(buyL * DATA.fuelPrice92)}ج`) : room <= 0.01 ? 'الجركن مليان' : 'مفيش فلوس للجركن'); // r60: سقف دين لا يعني جركن مليان
 }
 const CTX_EXIT = Object.freeze({ label: 'انزل', icon: '🚶' });
 const CTX_ENTER = Object.freeze({ label: 'اركب', icon: '🚖' });
@@ -1274,7 +1288,9 @@ function nearTaxiDoor(x, z) { // إسقاط محلي + قطعة للباب: لا
   const sign = sideSigned < 0 ? -1 : 1;
   const doorX = player.pos.x + fwd * .25 + fwdZ * sign * 1.15;
   const doorZ = player.pos.z + fwdZ * .25 - fwd * sign * 1.15;
+  const segMinX = Math.min(x, doorX) - .25, segMaxX = Math.max(x, doorX) + .25, segMinZ = Math.min(z, doorZ) - .25, segMaxZ = Math.max(z, doorZ) + .25;
   for (const c of colliders) {
+    if (c.maxX < segMinX || c.minX > segMaxX || c.maxZ < segMinZ || c.minZ > segMaxZ) continue;
     if (doorX > c.minX - .42 && doorX < c.maxX + .42 && doorZ > c.minZ - .42 && doorZ < c.maxZ + .42) return false;
     let t0 = 0, t1 = 1, okSeg = true;
     const segDx = doorX - x, segDz = doorZ - z;
@@ -1429,7 +1445,7 @@ function interact() {
       const room = Math.max(0, 5 - game.jerrycanLiters);
       if (room <= 0.01) return toast('الجركن مليان ⛽ ارجع صبّه في التاكسي');
       const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
-      const buyL = Math.min(room, Math.max((game.money + debtRoom) / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.jerrycanLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0));
+      const buyL = Math.min(room, Math.max(game.money / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.jerrycanLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0));
       if (buyL <= 0.01) return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
       const cost = Math.ceil(buyL * DATA.fuelPrice92), paid = Math.min(game.money, cost);
       if (paid > 0) slice?.ledger?.('جركن بنزين', -paid);
@@ -1446,7 +1462,7 @@ function interact() {
     }
     if (needL <= tank * 0.02) return toast('التانك مليان ⛽');
     const debtRoom = Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt);
-    const buyL = Math.min(needL, 10, Math.max((game.money + debtRoom) / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0)); // 10ل بالدوسة + لتر طوارئ خارج سقف الدين: لا تفريغ محفظة ولا قفل نهائي
+    const buyL = Math.min(needL, 10, Math.max(game.money / DATA.fuelPrice92, vehicle.fuelLiters < 1 && game.money < DATA.fuelPrice92 ? 1 : 0)); // 10ل بالدوسة + لتر طوارئ خارج سقف الدين: لا تفريغ محفظة ولا قفل نهائي
     if (buyL <= 0.01) return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
     const cost = Math.ceil(buyL * DATA.fuelPrice92), paid = Math.min(game.money, cost);
     if (paid > 0) slice?.ledger?.('بنزين', -paid);
@@ -1843,6 +1859,9 @@ function step(dt) {
   if (P && game.phase === 'pickup') {
     poseWave(passengerMesh, performance.now() / 1000);  // بيشاور حتى لو البطل نزل يتمشى
     passengerMesh.lookAt(actorX0, passengerMesh.position.y, actorZ0);
+    if (!foot && player.pos.distanceTo(P.at) < 7 && !(player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35 && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z))) {
+      const why = Math.abs(player.speed) >= 0.35 ? 'اقف خالص جنبه عشان يركب 🛑' : player.pos.distanceTo(P.at) >= 5.6 ? 'قرّب أكتر من الراكب واقف جنبه' : 'في حاجز بينك وبين الراكب — لف من الشارع';
+      if ($('objective').textContent !== why) $('objective').textContent = why; }
     if (!foot && player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35
         && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z)) { // راكب رصيف: نطاق أوسع، وبلا ركوب عبر ركن مبنى
       game.comfort = clamp(100 - player.damage * .3, 55, 100); // راحة تبدأ عند الركوب، وضرر العربية المتراكم يبان في راحة الراكب فالتصليح له مقابل
@@ -2068,11 +2087,13 @@ function animate() {
     }
     if (heroMode === 'foot') fillCarBox(heroFrame.dynamicColliders[0], player.pos.x, player.pos.z, player.heading, 0, 1);
     if (heroMode === 'foot') {
-      for (let i = 0; i < traffic.length; i++) { const t = traffic[i];
+      for (let i = 0; i < traffic.length; i++) { const t = traffic[i]; const box = heroFrame.dynamicColliders[i + 1];
+        if (dist2(h0.x, h0.z, t.mesh.position.x, t.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
         const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
-        fillCarBox(heroFrame.dynamicColliders[i + 1], t.mesh.position.x - fx * t.vehicle.speed * dt,
+        fillCarBox(box, t.mesh.position.x - fx * t.vehicle.speed * dt,
           t.mesh.position.z - fz * t.vehicle.speed * dt, t.heading, t.vehicle.speed, t.scale || 1); } // موضع بداية الفريم: movement يستقرئ مرة واحدة
       for (let i = 0; i < walkers.length; i++) { const w = walkers[i], box = heroFrame.dynamicColliders[17 + i];
+        if (dist2(h0.x, h0.z, w.mesh.position.x, w.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
         const spd = w.hold ? 0 : w.speed;
         fillCarBox(box, w.mesh.position.x - (w.vertical ? 0 : w.dir * spd * dt),
           w.mesh.position.z - (w.vertical ? w.dir * spd * dt : 0), w.mesh.rotation.y + Math.PI, spd, 1);
@@ -2109,7 +2130,7 @@ function animate() {
     sliceFrame.brake = drive && ((phoneOpen && player.speed > 0.35) || (!phoneOpen && (keys.ArrowDown || keys.KeyS || touch.brake))) ? (phoneOpen ? 0.6 : 1) : 0;
     sliceFrame.engineOn = game.started && vehicle.fuelLiters > 0;
     sliceFrame.engineDist = heroMode === 'foot' ? Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) : 0; // سلانسيه يخفت بالبعد ويسكت بعد 25م، بلا مارش عند الرجوع // إشعال لا وضع: الركوب على موتور داير بلا مارش، والمارش عند أول تشغيل/بعد تفويل من صفر
-    sliceFrame.hornHeld = drive && !phoneOpen && keys.KeyH ? true : undefined; // كلاكس كيبورد مستمر طول الضغط؛ undefined لا false حتى لا يقتل كلاكس اللمس
+    sliceFrame.hornHeld = drive && !phoneOpen && (keys.KeyH || touch.hornHeld) ? true : undefined; // كلاكس كيبورد مستمر طول الضغط؛ undefined لا false حتى لا يقتل كلاكس اللمس
   }
   const heroResult = slice?.frame(sliceFrame);
   if (heroResult?.ok === false && slice?.heroCtl) { // رفض الشريحة لا يفك مزامنة الوضع/الجسم

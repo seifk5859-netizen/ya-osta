@@ -260,7 +260,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (target > 0 && curSpeed < 0.92 * target) {
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
     if (align < 0 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
-    else if (align < 1) { const f = Math.min(1, 0.3 + 0.35 * (align + 1)); aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
+    else if (align < 1) { const q = (align + 1) / 2; const f = 0.1 + 0.9 * q * q; aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
   }
   // انعكاس على قوس: إدخال عكس السرعة يضيف تسارعًا جانبيًا يدوّر متجه السرعة
   // مع الجسم (لفة زرع قدم) بدل فرملة مستقيمة ثم انطلاق والظهر للاتجاه —
@@ -441,11 +441,12 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       // عربية ماشية بعيد عنه أو جنبه كانت تقذفه بسرعتها 12م/ث وينزلق بعد الخروج بلا إدخال
       let dynSpeed = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i];
         if ((state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0 && dynSp[i] > dynSpeed) dynSpeed = dynSp[i]; }
-      dynSpeed = Math.min(12, dynSpeed);
+      let closing = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; const rx = state.x - cx, rz = state.z - cz; const rl = Math.hypot(rx, rz) || 1; const cv = -(rx * b.vx + rz * b.vz) / rl; if (cv > closing) closing = cv; }
+      dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
       const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS), Math.min(6, best.d / 0.25))); // عمق التداخل يسرّع الخروج تناسبيًا بسقف 6م/ث: لا زحف دقيقة جوه عربية ولا قفزة تخترق عربية/حائط/حد مدينة في فريم
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       escapeDist = move; escapeInstant = false; state.x += ux * move; state.z += uz * move;
-      const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : SPEEDS.walk * rule.speedMul); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
+      const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : 0.3); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
       state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;

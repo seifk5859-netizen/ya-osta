@@ -1114,3 +1114,26 @@ console.log(`touha touch tests round63: ${n}/${n} passed`);
   ok(tc65.includes('interactCaption') || tc65.includes('بـ'), 'r65 interact caption price token preserved in source');
 }
 console.log(`touha touch tests round65: ${n}/${n} passed`);
+
+// جولة 66 لمس
+{
+  const st66 = createTouchInput();
+  reduceTouchEvent(st66, { type: 'down', pointerId: 1, control: 'right' });
+  reduceTouchEvent(st66, { type: 'steerDrag', pointerId: 1, dx: -64 });
+  const v66 = deriveDriveInput(st66).steer;
+  reduceTouchEvent(st66, { type: 'slide', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st66, { type: 'slide', pointerId: 1, control: 'right' });
+  reduceTouchEvent(st66, { type: 'steerDrag', pointerId: 1, dx: 0 });
+  ok(Math.abs(deriveDriveInput(st66).steer - v66) < 0.03, 'r66 steer value restored after slide to pedal and back');
+  const st66b = createTouchInput();
+  reduceTouchEvent(st66b, { type: 'down', pointerId: 1, control: 'horn' });
+  reduceTouchEvent(st66b, { type: 'slide', pointerId: 1, control: 'handbrake' });
+  ok(deriveDriveInput(st66b).handbrake === true && st66b.handbrakeLatch === false, 'r66 slide horn->handbrake momentary no latch toggle');
+  const st66c = createTouchInput();
+  reduceTouchEvent(st66c, { type: 'down', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st66c, { type: 'slide', pointerId: 1, control: 'interact' });
+  ok(st66c.fired.length === 0 && st66c.slideEdge.interact.has(1), 'r66 slide to interact highlights without firing');
+  reduceTouchEvent(st66c, { type: 'down', pointerId: 2, control: 'interact' });
+  ok(st66c.fired.includes('interact'), 'r66 direct tap over slide member fires');
+}
+console.log(`touha touch tests round66: ${n}/${n} passed`);

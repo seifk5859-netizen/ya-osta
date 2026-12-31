@@ -65,7 +65,7 @@ export function notify(state, channel, text = null) {
   if (!['messages','delivery','family'].includes(channel)) return { ok: false, reason: 'unknown_channel' }; // قائمة بيضاء: مفتاح ملوث في unread لا يخلق قناة
   const dead = batteryDead(state); // ميت: الرسالة تتسجل في السجل وتظهر بعد الشحن، الشارة/الصوت بس مكبوتين
   sanitize(state); box(state, 'history', {});
-  state.unread[channel] = Number.isFinite(num(state.unread[channel])) ? Math.min(999, Math.max(0, Math.floor(num(state.unread[channel])))) : 0; // شارة نصية '7' تُحلَّل، و1e308 تُقص 999 لا شارة لا نهائية
+  state.unread[channel] = state.unread[channel] === Infinity ? 999 : Number.isFinite(num(state.unread[channel])) ? Math.min(999, Math.max(0, Math.floor(num(state.unread[channel])))) : 0; // r66 Infinity سقف 999 لا تصفير
   if (text !== null && text !== undefined && (typeof text !== 'string' || !text.trim())) return { ok: false, reason: 'bad_text' }; // نص فارغ: شارة بلا محتوى يُقرأ
   if (typeof text === 'string' && text.trim()) { state.inbox[channel] = clip(text, 140);
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
@@ -354,11 +354,11 @@ export function restorePhoneState(saved) {
   s.app = PHONE_APPS.includes(saved.app) ? saved.app : 'job';
   s.open = false; s.dead = s.battery <= 0.05;
   if (plain(saved.unread)) for (const ch of ['messages', 'delivery', 'family'])
-    s.unread[ch] = Number.isFinite(num(saved.unread[ch])) ? Math.min(999, Math.max(0, Math.floor(num(saved.unread[ch])))) : 0;
+    s.unread[ch] = saved.unread[ch] === Infinity ? 999 : Number.isFinite(num(saved.unread[ch])) ? Math.min(999, Math.max(0, Math.floor(num(saved.unread[ch])))) : 0; // r66
   if (plain(saved.inbox)) for (const ch of ['messages', 'delivery', 'family'])
-    if (typeof saved.inbox[ch] === 'string' && saved.inbox[ch]) s.inbox[ch] = clip(saved.inbox[ch], 140);
+    if (typeof saved.inbox[ch] === 'string' && saved.inbox[ch].trim()) s.inbox[ch] = clip(saved.inbox[ch].trim(), 140); // r66 مسافات فقط لا رسالة فاضية
   if (plain(saved.history)) for (const ch of ['messages', 'delivery', 'family'])
-    if (Array.isArray(saved.history[ch])) s.history[ch] = saved.history[ch].slice(-50).filter(x => typeof x === 'string').slice(-5).map(x => clip(x, 140));
+    if (Array.isArray(saved.history[ch])) s.history[ch] = saved.history[ch].slice(-50).filter(x => typeof x === 'string' && x.trim()).slice(-5).map(x => clip(x.trim(), 140)); // r66
   if (plain(saved.job)) s.job = { kind: saved.job.kind === 'delivery' ? 'delivery' : 'taxi',
     text: clip(typeof saved.job.text === 'string' && saved.job.text.slice(0, 2000).trim() ? saved.job.text.slice(0, 2000) : 'راكب مستنيك', 140),
     fare: Math.min(1e6, Math.round(money(saved.job.fare))) };

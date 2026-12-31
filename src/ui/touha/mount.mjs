@@ -85,7 +85,7 @@ export function mountTouhaSlice(opts = {}) {
         settings: settings ?? undefined,
         onAction: a => safe(() => onAction?.(a, 'touch')) }));
   const touchOk = !!(touch && safe(() => touch.ok));
-  let touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : null; // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
+  let touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : (!touchOk && touch?.reason) ? 'touch_mount_failed' : null; // r66 فشل بناء لمس لا نجاح صامت بلا لمس // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
   // لمس متبنّى: callbacks الشريحة تُسلسل فوق أصليي المضيف لا تُبتلع بصمت،
   // وdestroy يلغي اشتراك الشريحة وحده. مقبض قديم بلا addCallbacks = تحذير معلن.
   let unsubTouch = null, touchSubscribed = false, ownsSubscription = false;
@@ -136,21 +136,22 @@ export function mountTouhaSlice(opts = {}) {
       steerSensitivity: clampFb(o.steerSensitivity, 0.3, 3, pv.steerSensitivity ?? 1),
       quality: ['low', 'medium', 'high'].includes(o.quality) ? o.quality : (pv.quality ?? 'medium') }; }; // fallback زي wire: محفوظ فاسد لا يوصل المضيف buttonScale=99
   let fbSettings = cleanFb({ ...pickSettings(savedFb), ...pickSettings(settings) }); // fallback لا يطمس جودة محفوظة بـmedium ولا يرمي من getter إعدادات
-  let fbWarned = false;
+  let fbWarned = false, fbDirty = false; // r66 كوتا fallback تُعاد ولو القيمة لم تتغير
   const persistFbSettings = partial => { try { // r60: إعدادات fallback كانت تضيع عند إعادة التحميل — تُحفظ مع بطارية/حجم/كتم الحفظ الحالي بلا طمسها
       const st = storage === false ? null : (storage ?? globalThis.localStorage); if (!st) return;
       let cur = null; try { cur = JSON.parse(st.getItem?.('touha-phone-v1') ?? 'null'); } catch {}
       const base = {}; if (cur && typeof cur === 'object' && !Array.isArray(cur))
-        for (const k of ['battery', 'phoneDead', 'volume', 'muted']) if (k in cur) base[k] = cur[k];
+        for (const k of ['battery', 'phoneDead', 'volume', 'muted', 'rolloverDays', 'lastRolloverDay', 'history', 'unread', 'inbox', 'ledger']) if (k in cur) base[k] = cur[k]; // r66 fallback لا يطمس أيام/رسائل/دفتر حفظ سليم
+      if (Array.isArray(base.ledger)) base.ledger = base.ledger.slice(-8).filter(x => x && typeof x.label === 'string' && Number.isFinite(+x.delta)).map(x => ({ label: [...x.label].slice(0, 60).join(''), delta: Math.max(-1e9, Math.min(1e9, Math.round(+x.delta))) }));
       const merged = cleanFb({ ...(cur?.settings && typeof cur.settings === 'object' ? cur.settings : {}), ...partial }, fbSettings); // مفتاح متغير بس يكسب: تبويب تاني غيّر مفتاحًا آخر لا يُطمس
       fbSettings = merged;
       const at = Math.max(Date.now(), Number.isFinite(cur?.at) && cur.at <= Date.now() + 600000 ? cur.at + 1 : 0);
-      st.setItem?.('touha-phone-v1', JSON.stringify({ ...base, settings: { ...merged }, at })); fbWarned = false;
-    } catch { if (!fbWarned) { fbWarned = true; safe(() => toast?.('حفظ الإعدادات ما تمش ⚠️ مساحة المتصفح مليانة')); } } };
+      st.setItem?.('touha-phone-v1', JSON.stringify({ ...base, settings: { ...merged }, at })); fbWarned = false; fbDirty = false;
+    } catch { fbDirty = true; if (!fbWarned) { fbWarned = true; safe(() => toast?.('حفظ الإعدادات ما تمش ⚠️ مساحة المتصفح مليانة')); } } }; // r66
   const fallback = (reason, inert = false) => { if (!inert && touchOk) { if (!adoptedTouch) safe(() => touch.setSettings?.(fbSettings)); // r60: محفوظ يُطبق على لمسنا فعلًا لا جودة بس للمضيف وافتراضيات للمس؛ لمس مضيف متبنّى بإعداداته لا يُطمس
       safe(() => onSettings?.({ ...fbSettings }, { ...fbSettings })); } /* فشل كامل بلا لمس لا يفرض جودة */ return ({ // inert: نسخة مكررة لا تحرّك لمس النسخة الحية ولا تفك بوزها
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning,
-    get phoneOpen() { return false; }, get paused() { return paused; },
+    get phoneOpen() { return false; }, get paused() { return paused; }, get hostPaused() { return paused; }, // r66 شكل fallback زي النجاح
     get input() { return touchOk ? (safe(() => touch.input?.()) ?? null) : null; },
     frame(f = {}) { if (destroyed || inert) return false;
       const fr = (f && typeof f === 'object') ? f : {};
@@ -167,7 +168,7 @@ export function mountTouhaSlice(opts = {}) {
       fbSettings = cleanFb({ ...fbSettings, ...picked }, fbSettings);
       const cleanPartial = {}; for (const k of Object.keys(picked)) if (beforeS[k] !== fbSettings[k]) cleanPartial[k] = fbSettings[k];
       if (touchOk) safe(() => touch.setSettings(cleanPartial));
-      if (Object.keys(cleanPartial).length) { persistFbSettings(cleanPartial); safe(() => onSettings?.(cleanPartial, { ...fbSettings })); } // بلا تغيير لا إشعار: echo المضيف لا يدور للأبد
+      if (Object.keys(cleanPartial).length) { persistFbSettings(cleanPartial); safe(() => onSettings?.(cleanPartial, { ...fbSettings })); } else if (fbDirty) persistFbSettings({}); // r66 إعادة كوتا بنفس القيمة
       return { ...fbSettings }; }, // partial معقّم زي wire: المضيف لا يطبق قيمة مختلفة عن الشريحة
     setMode: m => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; if (!touchOk) return { ok: false, reason: 'no_touch' };
       if (m !== 'foot' && m !== 'drive') return { ok: false, reason: 'unknown_mode' }; fallbackTouched = true;
@@ -176,17 +177,19 @@ export function mountTouhaSlice(opts = {}) {
     refreshHost: () => false, ledger: () => false, sfx: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setStamina: () => false,
     charge: () => 0, chargeTo: () => 0, cancelJob: () => ({ ok: false, reason }),
     setJobStage: () => ({ ok: false, reason }), restoreJob: () => ({ ok: false, reason }), reset: () => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; fallbackTouched = true; paused = false; // destroy يسترجع لمس المضيف بعد reset
+      try { const st = storage === false ? null : (storage ?? globalThis.localStorage); st?.setItem?.('touha-phone-v1', JSON.stringify({ battery: 0.82, phoneDead: false, volume: 0.8, muted: false, settings: { ...fbSettings }, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })); fbDirty = false; } catch { fbDirty = true; } // r66 reset fallback يمسح حالة الموبايل فعلًا لا يرجع ميتًا/أيامًا مدفوعة
       lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => touch?.setMode?.('drive')); safe(() => touch?.clearLatches?.()); safe(() => touch?.setEnabled?.(true)); return { ok: touchOk, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
     rolloverDay: () => ({ ok: false, reason }),
     setPaused(v) { if (inert) return paused; if (destroyed) return false; const bv = boolVal(v); if (bv === undefined) return paused; paused = bv; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} return paused; }, // فاسد/undefined تجاهل لا فك بوز
-    destroy() { if (destroyed) return; destroyed = true; paused = false; if (!inert) { lastInteractKey = null; safe(() => touch?.setInteract?.(null)); } doUnsub();
+    destroy() { if (destroyed) return; destroyed = true; paused = false; if (!inert && lastInteractKey) { lastInteractKey = null; safe(() => touch?.setInteract?.(null)); } doUnsub(); // r66 كابشن لم نضعه لا نمسحه
       if (adoptedOrig && fallbackTouched) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
   }); };
 
   if (!game || typeof game !== 'object') { subscribeTouch();
     return fallback(touchOk ? 'touch_only_no_game' : 'no_game_no_touch'); }
 
-  const heroCtl = createHeroController({ touch: touchOk ? touch : null });
+  const dupDoc = ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina'].some(id => safe(() => doc.getElementById?.(id)));
+  const heroCtl = createHeroController({ touch: touchOk && !dupDoc ? touch : null });
   const initialSettings = { ...pickSettings(settings),
     ...(lookSensitivity !== undefined ? { lookSensitivity } : {}) }; // حساسية صريحة من المضيف لا تطمسها افتراضيات
   const touha = safe(() => attachTouhaUi({ game, doc, toast, persist, refreshHUD, hostSlot, hideLegacy: hideLegacyEff, storage, phoneKey,
@@ -337,6 +340,7 @@ export function mountTouhaSlice(opts = {}) {
         audioFrame.ambience = hostPaused ? 0 : fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
         audioFrame.stamina = heroCtl.hero?.stamina;
         try { touha.syncAudio(audioFrame); } catch {} } // كائن صوت واحد معاد استعماله؛ هوا سرعة فوق شارع أساسي، وصريح المضيف يكسب
+      if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // r66 callback بعد sync لا يخطو بالبطل مرتين
       let heroResult = null;
       if (fr.hero && typeof fr.hero === 'object') {
         for (const k of HERO_KEYS) try { heroIn[k] = fr.hero[k]; } catch { heroIn[k] = undefined; } // getter رامٍ في hero لا يبتلع خطوة البطل كلها
@@ -382,7 +386,7 @@ export function mountTouhaSlice(opts = {}) {
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
     sfx: name => touha.sfx(name), setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setCabin: v => touha.setCabin(v), stopTransients: () => touha.stopTransients(), event: name => touha.event(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: (need, dayKey) => { seenOfferEvents.clear(); return touha.rolloverDay(need, dayKey); }, // مفتاح اليوم يوصل: تكرار لا يحيي مدفوع // يوم جديد: id الأمس لا يحجب عرض النهارده
-    reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; resetGen++; seenOfferEvents.clear(); lastRejectSig = ''; paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = 'drive'; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); safe(() => touch?.setEnabled?.(true)); return touha.reset(o2); }, // r65 reset أثناء البوز لا يسيب اللمس معطّلًا // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
+    reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; resetGen++; lastPausedKey = null; seenOfferEvents.clear(); lastRejectSig = ''; paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = 'drive'; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); safe(() => touch?.setEnabled?.(true)); return touha.reset(o2); }, // r65 reset أثناء البوز لا يسيب اللمس معطّلًا // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
     setPaused(v) { if (destroyed) return false; const bv = boolVal(v); if (bv === undefined) return paused; hostPaused = bv; applyPausedRef(); return paused; },
     destroy() { if (destroyed) return; destroyed = true; paused = false; hostPaused = false;
       if (onInput) safe(() => onInput({ gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false })); // إدخال صفري قبل فك الاشتراك: بنزين ممسوك لا يعيش عند المضيف

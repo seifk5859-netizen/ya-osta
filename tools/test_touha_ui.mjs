@@ -1259,7 +1259,7 @@ console.log(`touha ui tests round34: ${n}/${n} passed`);
 const doc35 = fakeDoc();
 const ui35 = attachTouhaUi({ game: { money: 300, familyNeed: 0, familyPaid: 0, battery: 0.9 }, doc: doc35, storage: false });
 const nav35 = doc35.getElementById('touha-nav');
-ok(nav35 && nav35.hidden === true, 'r35 nav pill hidden without nav (no break for unwired host)');
+ok(nav35 && nav35.hidden === false && nav35.textContent.includes('مستني عرض راكب'), 'r66 waiting pill instead of silence without nav');
 ui35.setNav({ label: 'محطة بنزين', distM: 850, relativeBearingDeg: 90 }); ui35.hud.render(true);
 ok(nav35.hidden === false && nav35.textContent.includes('محطة بنزين') && nav35.textContent.includes('850م') && nav35.textContent.includes('➡️'), 'r35 nav pill shows arrow/label/distance outside phone');
 ui35.phone.open = true; ui35.hud.render(true);
@@ -1272,7 +1272,7 @@ ok(nav35.hidden === true && doc35.getElementById('touha-jobstrip').hidden === fa
 ui35.setJobStage('done'); ui35.setNav({ label: 'البيت', distM: 2400, relativeBearingDeg: -90 }); ui35.hud.render(true);
 ok(nav35.hidden === false && nav35.textContent.includes('البيت') && nav35.textContent.includes('2.4كم') && nav35.textContent.includes('⬅️'), 'r35 nav pill returns after job done with km distance');
 ui35.setNav(null); ui35.hud.render(true);
-ok(nav35.hidden === true, 'r35 clearing nav hides pill');
+ok(nav35.hidden === false && nav35.textContent.includes('مستني عرض راكب'), 'r66 clearing nav returns to waiting pill');
 ui35.destroy();
 ok(nav35.removed === true, 'r35 destroy removes nav pill');
 console.log(`touha ui tests round35: ${n}/${n} passed`);
@@ -3119,7 +3119,7 @@ console.log(`touha ui tests round58: ${n}/${n} passed`);
 
   const fs59 = await import('node:fs');
   const idx59 = fs59.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx59.includes('slice.touha?.ok') && idx59.includes('hornHeld = drive && !phoneOpen && keys.KeyH ? true : undefined'),
+  ok(idx59.includes('slice.touha?.ok') && idx59.includes('hornHeld = drive && !phoneOpen && (keys.KeyH || touch.hornHeld) ? true : undefined'),
     'r59 offersLive needs real slice + keyboard horn held');
   ok(idx59.includes('const roadDist') && idx59.includes('roadDist(offerCandidate.at, offerCandidate.to)'),
     'r59 fare quoted on road distance, not straight line');
@@ -3239,7 +3239,7 @@ console.log(`touha ui tests round60-phone: ${n}/${n} passed`);
 {
   const fs60pl = await import('node:fs');
   const hud60pl = fs60pl.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(hud60pl.includes("eta < 0.75 ? 'أقل من دقيقة'"),
+  ok(hud60pl.includes("eta < 0.75 ? 'استلام أقل من دقيقة'"),
     'r60p sub-minute pickup ETA not rounded up to a minute');
   ok(hud60pl.includes('مفيش طلبات دليفري دلوقتي') && !hud60pl.includes('أول ما تيجي'),
     'r60p empty delivery app makes no promise host never keeps');
@@ -3378,10 +3378,10 @@ console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
   strip60h.offsetTop = 280; strip60h.offsetHeight = 131;
   globalThis.innerWidth = 360; globalThis.innerHeight = 640;
   ui60h.hud.render(true);
-  ok(banner60h.style.maxHeight.includes('100dvh - 449px'),
-    'r65 banner cap reserves strip+touch cluster+steer bar (64+131+8+246)');
-  ok(strip60h.style.maxHeight.includes('100dvh - 429px'),
-    'r60hud strip cap reserves banner floor+touch cluster');
+  ok(banner60h.style.maxHeight === '200px',
+    'r66 banner/strip shared allocation keeps accept button visible');
+  ok(strip60h.style.maxHeight === '114px',
+    'r66 strip cap from same shared allocation');
   delete globalThis.innerWidth; delete globalThis.innerHeight;
   ui60h.destroy();
 }
@@ -3889,3 +3889,45 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
   ok(!threw65, 'r65 frozen hero setMode/reset/destroy do not throw');
 }
 console.log(`touha ui tests round65: ${n}/${n} passed`);
+
+// جولة 66: 12 مراجعة — دين بنزين قسري، توليد مرور، موبايل ميت، مسكات، عقود
+{
+  const fs66 = await import('node:fs');
+  const idx66 = fs66.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(!idx66.includes('(game.money + debtRoom)'), 'r66 fuel buy cash only, no forced debt');
+  ok(idx66.includes('لتر طوارئ بالدين') && idx66.includes('نقدًا'), 'r66 fuel label splits cash/emergency debt');
+  ok(idx66.includes('bestScore') && idx66.includes('cand += 3.7'), 'r66 traffic spawn final recheck picks farthest candidate');
+  ok(idx66.includes('damageHud') && idx66.includes('fuelHud') && idx66.includes("'R '"), 'r66 damage/fuel number/reverse badge in HUD');
+  ok(idx66.includes('في حاجز بينك وبين الراكب'), 'r66 boarding failure reason explained');
+  ok(idx66.includes('> 1600'), 'r66 dynamic boxes only within 40m');
+  const G66 = await import('../src/ui/touha/grips.mjs');
+  const thin66 = G66.poseFor('phone', { thickness: 0.004 }), thick66 = G66.poseFor('phone', { thickness: 0.03 });
+  ok(thick66.index < thin66.index && thick66.thumb !== thin66.thumb, 'r66 thicker phone curls less, thumb moves');
+  const anim66 = G66.createGripAnimator('none');
+  anim66.setGrip('bag', 0.28, { thickness: 0.008 }); anim66.update(0.1);
+  const before66 = anim66.pose().index;
+  anim66.setGrip('bag', 0.28, { thickness: 0.0081 });
+  ok(Math.abs(anim66.pose().index - before66) < 1e-9, 'r66 animator rounded size key no restart');
+  anim66.reset('none'); ok(anim66.pose().index === G66.GRIP_POSES.none.index, 'r66 animator reset stable pose');
+  const H66 = await import('../src/ui/touha/hero-controller.mjs');
+  const touch66 = { mode: 'foot', enabled: true, setEnabled(v) { this.enabled = !!v; }, setMode(m) { this.mode = m; },
+    heroInput: () => { throw new Error('getter'); } };
+  const ctl66 = H66.createHeroController({ touch: touch66 });
+  ctl66.setMode('foot'); ctl66.setCarry('bag'); ctl66.phoneToggled(true);
+  let threw66 = false; try { for (let i = 0; i < 40; i++) ctl66.step(1 / 60, {}); } catch { threw66 = true; }
+  ok(ctl66.poses.left.index > 0.8, 'r66 carry moves to left hand while phone in right');
+  ok(!threw66, 'r66 hero step survives throwing heroInput');
+  ctl66.destroy();
+  const M66 = await import('../src/ui/touha/movement.mjs');
+  const h66 = M66.createHeroState(); h66.x = 0; h66.z = 0;
+  for (let i = 0; i < 30; i++) M66.stepHero(h66, { x: 0, z: 0 }, 1 / 60, [{ minX: -1, maxX: 1, minZ: -1, maxZ: 1 }], []);
+  ok(Math.hypot(h66.vx, h66.vz) <= 0.31, 'r66 escape no-input ghost velocity capped');
+  // حارس كود بعد تعليق في ملفات الشريحة
+  let swallowed66 = [];
+  for (const f of ['wire.mjs','mount.mjs','hud.mjs','audio-engine.mjs','touch-controls.mjs','movement.mjs','grips.mjs','hero-controller.mjs','phone-state.mjs']) {
+    const src = fs66.readFileSync(new URL('../src/ui/touha/' + f, import.meta.url), 'utf8');
+    for (const line of src.split('\n')) { const m = line.match(/\/\/ r66[^']*?\b(render\(true\)|return state|return true|const overCluster)\b/); if (m) swallowed66.push(f + ':' + line.slice(0, 60)); }
+  }
+  ok(swallowed66.length === 0, 'r66 no code swallowed after r66 comments ' + swallowed66.join(','));
+}
+console.log(`touha ui tests round66: ${n}/${n} passed`);

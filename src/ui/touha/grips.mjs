@@ -22,8 +22,8 @@ export const GRIP_POSES = {
   none:     { thumb: 0.25, index: 0.30, middle: 0.35, ring: 0.40, pinky: 0.45, spread: 0.20, wrist: 0.00, opposition: 0.15 },
   phone:    { thumb: 0.55, index: 0.38, middle: 0.42, ring: 0.46, pinky: 0.60, spread: 0.10, wrist: -0.35, opposition: 0.85 }, // أصابع مفرودة خلف ظهر مسطح (انحناء .5 كان يلف 127° كقبضة ويخترق الظهر)؛ خنصر تحت القاعدة أكثر
   door:     { thumb: 0.35, index: 0.70, middle: 0.75, ring: 0.80, pinky: 0.85, spread: 0.06, wrist: -0.10, opposition: 0.35 }, // خطاف أصابع خلف مقبض باب والإبهام فوقه، لا معارضة قبضة كاملة
-  steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.90, pinky: 0.90, spread: 0.05, wrist: 0.10, opposition: 0.55 },
-  gear:     { thumb: 0.45, index: 0.75, middle: 0.80, ring: 0.85, pinky: 0.85, spread: 0.08, wrist: -0.15, opposition: 0.60 },
+  steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.88, pinky: 0.82, spread: 0.05, wrist: 0.10, opposition: 0.55 },
+  gear:     { thumb: 0.45, index: 0.72, middle: 0.76, ring: 0.80, pinky: 0.78, spread: 0.08, wrist: -0.15, opposition: 0.60 },
   bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05, opposition: 0.70 },
   tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
 };
@@ -35,11 +35,11 @@ for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_
 export function poseFor(name, object = {}) {
   const base = { ...(Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none) };
   const o = (object && typeof object === 'object') ? object : {};
-  const scaleFingers = f => { for (const k of FINGER_KEYS) base[k] = Math.min(1, Math.max(0, base[k] * f)); if (name !== 'phone') { base.thumb = Math.min(1, Math.max(0, base.thumb * Math.sqrt(f))); base.opposition = Math.min(1, Math.max(0, base.opposition / Math.sqrt(f))); } }; // إبهام/معارضة يتحركان مع حجم الشيء لا فجوة 95°
+  const scaleFingers = f => { for (const k of FINGER_KEYS) base[k] = Math.min(1, Math.max(0, base[k] * f)); base.thumb = Math.min(1, Math.max(0, base.thumb * Math.sqrt(f))); base.opposition = Math.min(1, Math.max(0, base.opposition / Math.sqrt(f))); }; // إبهام/معارضة يتحركان مع حجم الشيء لا فجوة 95°
   if (name === 'steering' && Number.isFinite(o.rimThickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.032 / Math.min(0.06, Math.max(0.016, o.rimThickness)))))); // أنبوب 32مم مرجع؛ radius وحده لا يغير لف الأصابع
   if (name === 'door' && Number.isFinite(o.handleDiameter)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.028 / Math.min(0.06, Math.max(0.014, o.handleDiameter))))));
   if (name === 'gear' && Number.isFinite(o.knobDiameter)) scaleFingers(Math.min(1.2, Math.max(0.7, 0.045 / Math.min(0.09, Math.max(0.02, o.knobDiameter)))));
-  if (name === 'phone' && Number.isFinite(o.thickness)) scaleFingers(Math.min(1.3, Math.max(0.8, Math.min(0.03, Math.max(0.004, o.thickness)) / 0.008 * 0.35 + 0.65))); // سقف 1.3: موبايل سميك لا يحوّل الأصابع لقبضة
+  if (name === 'phone' && Number.isFinite(o.thickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.008 / Math.min(0.03, Math.max(0.004, o.thickness)))))); // سقف 1.3: موبايل سميك لا يحوّل الأصابع لقبضة
   return base;
 }
 const clamp01 = (v) => v === Infinity ? 1 : v === -Infinity ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); // blendGrip(Infinity) نهاية لا بداية
@@ -443,6 +443,7 @@ export function createGripAnimator(initial = 'none') {
       opposition: dv(from.opposition, vel0.opposition, b.opposition, now.opposition, 1, 0),
     };
   };
+  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
   const begin = (name, d, object = null) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
@@ -454,7 +455,7 @@ export function createGripAnimator(initial = 'none') {
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
       vel0[k] = v[k] * s; }
     from = f;
-    toName = name; toPose = { ...target }; lastObjectKey = object ? JSON.stringify(object) : null;
+    toName = name; toPose = { ...target }; if (object) lastObjectKey = objectKeyOf(name, object);
     duration = d;
     elapsed = 0;
     if (d === 0) { from = { ...target }; vel0 = zeroPose(); }
@@ -464,11 +465,12 @@ export function createGripAnimator(initial = 'none') {
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
       let d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
       if (d > 0 && d < 0.1) d = 0.1; // مدة ضئيلة = سرعة مفصل مستحيلة عند القطع
-      if (name === toName && (!object || JSON.stringify(object) === lastObjectKey)) { // r65: مزامنة بنفس مقاس الشيء كل فريم لا تعيد الانتقال للأبد
+      if (name === toName && (!object || objectKeyOf(name, object) === lastObjectKey)) {
         if (dur !== undefined && d === 0) begin(name, 0); // قطع فوري صريح
         else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d); // إعادة توقيت بسرعة محفوظة
         return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
       }
+      if (d > 0) { const cur = current(), tgt = object ? poseFor(name, object) : poseOf(name); let mx = 0; for (const k of POSE_KEYS) mx = Math.max(mx, Math.abs(tgt[k] - cur[k])); d = Math.max(d, Math.min(0.6, mx * 0.45)); }
       begin(name, d, object);
       return { ok: true, grip: name };
     },
@@ -478,6 +480,7 @@ export function createGripAnimator(initial = 'none') {
       return { pose: current(), grip: toName, done: elapsed >= duration };
     },
     pose: current,
+    reset(name = toName) { const n = Object.hasOwn(GRIP_POSES, name) ? name : 'none'; from = { ...poseOf(n) }; toPose = { ...poseOf(n) }; toName = n; vel0 = zeroPose(); elapsed = duration; lastObjectKey = null; return { ok: true, grip: n }; },
     get grip() { return toName; },
   };
 }
