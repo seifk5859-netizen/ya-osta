@@ -21,14 +21,14 @@ export const PASSENGER_LOOKS = Object.freeze([
       shirt: 0xa86670, pants: 0x5a4632, shoe: 0x3a2a20,
       hijab: 0x2e4a6b, glasses: 0x7a3b2e, longSleeve: true } },
   { id: 'captain_sameh', name: 'كابتن سامح', castId: null,
-    opts: { height: 1.74, build: 1.18, skin: 0x9c6b43, // كابتن رياضي ممتلئ عضلًا (08:42)
+    opts: { height: 1.74, build: 1.18, skin: 0x8a5a36, // مميز عن البواب (09:27)
       shirt: 0x2f7350, pants: 0x3a4149, shoe: 0x8a3a30,
       hair: 0x2b1d13, moustache: 0x241a12, shorts: true, longSleeve: false } }, // سامح لا نسخة شعر عمر
   { id: 'umm_karim', name: 'أم كريم', castId: 'umm_karim',
     opts: castOpts('umm_karim') },
   { id: 'mohandes_omar', name: 'مهندس عمر', castId: null,
     opts: { height: 1.68, build: 0.96, skin: 0xd2a679,
-      shirt: 0x8a6238, pants: 0x8a7a5c, shoe: 0x1a1512,
+      shirt: 0xd8d3c8, pants: 0x33506e, // قميص فاتح وجينز لا كتلة بنية واحدة (09:27) shoe: 0x1a1512,
       hair: 0x17120f, longSleeve: true } }, // عمر أقصر وأفتح وبلا نضارة (08:42)
   { id: 'teta_fatma', name: 'تيتة فاطمة', castId: null,
     opts: { height: 1.52, build: 1.20, skin: 0xb98a68,
