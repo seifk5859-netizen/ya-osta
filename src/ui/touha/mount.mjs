@@ -160,7 +160,8 @@ export function mountTouhaSlice(opts = {}) {
       const at = Math.max(Date.now(), Number.isFinite(cur?.at) ? Math.min(cur.at, Date.now() + 600000) + 1 : 0); // r72 ختم مستقبلي لا يرجع بالحفظ للوراء
       st.setItem?.('touha-phone-v1', JSON.stringify({ ...base, settings: { ...merged }, at })); fbWarned = false; fbDirty = false;
     } catch { fbDirty = true; if (!fbWarned) { fbWarned = true; safe(() => toast?.('حفظ الإعدادات ما تمش ⚠️ مساحة المتصفح مليانة')); } } }; // r66
-  const fallback = (reason, inert = false) => { if (!inert && touchOk) { if (!adoptedTouch) safe(() => touch.setSettings?.(fbSettings)); // r60: محفوظ يُطبق على لمسنا فعلًا لا جودة بس للمضيف وافتراضيات للمس؛ لمس مضيف متبنّى بإعداداته لا يُطمس
+  const fallback = (reason, inert = false) => { inert = inert || (adoptedTouch && !ownsSubscription && subscribedTouch.has(touch)); // r84 مكرر على لمس متبنّى بلا game كان يسوق لمس الحية ويفك بوزها
+    if (!inert && touchOk) { if (!adoptedTouch) safe(() => touch.setSettings?.(fbSettings)); // r60: محفوظ يُطبق على لمسنا فعلًا لا جودة بس للمضيف وافتراضيات للمس؛ لمس مضيف متبنّى بإعداداته لا يُطمس
       safe(() => onSettings?.({ ...fbSettings }, { ...fbSettings })); } /* فشل كامل بلا لمس لا يفرض جودة */ return ({ // inert: نسخة مكررة لا تحرّك لمس النسخة الحية ولا تفك بوزها
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning, // r81 لمس جديد لا يُركّب أصلًا عند التكرار (dupEarly)
     get phoneOpen() { return false; }, get phone() { return null; }, get paused() { return paused; }, get hostPaused() { return paused; }, // r69 phone معلن null لا undefined يكسر فحص المضيف

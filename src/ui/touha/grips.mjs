@@ -12,6 +12,8 @@ export const JOINT_LIMITS = Object.freeze({
   elbowFlexionMin: 10 * Math.PI / 180,  // لا فرط امتداد: الكوع لا يستقيم كليًا تحت حمل
   elbowFlexionMax: 145 * Math.PI / 180, // أقصى ثني كوع واقعي
   wrist: 0.8,                           // ثني/بسط رسغ محافظ (~46°)
+  wristDeviationUlnar: 0.61,            // r84 انحراف زناري ~35°
+  wristDeviationRadial: -0.35,          // r84 انحراف كعبري ~-20°
   thumbOpposition: 1.0,                 // معارضة إبهام CMC (~57°)
 });
 
@@ -619,6 +621,9 @@ export function createSteeringGrip(opts = {}) {
     const crX = ik.foreDir.y * hdZ - ik.foreDir.z * hdY, crY = ik.foreDir.z * hdX - ik.foreDir.x * hdZ, crZ = ik.foreDir.x * hdY - ik.foreDir.y * hdX;
     gripPose.wrist = Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist,
       Math.atan2((crX * thX + crY * thY + crZ * thZ) * tSign, Math.min(1, Math.max(-1, ik.foreDir.x * hdX + ik.foreDir.y * hdY + ik.foreDir.z * hdZ)))));
+    gripPose.wristDeviation = Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, // r84 انحراف جانبي موقّع (+زناري للجهتين): كان ضائعًا فكف المضيف بعيد 33.7مم عند طارة مستقيمة
+      Math.atan2((crX * palmNormal.x + crY * palmNormal.y + crZ * palmNormal.z) * tSign, Math.min(1, Math.max(-1, ik.foreDir.x * hdX + ik.foreDir.y * hdY + ik.foreDir.z * hdZ)))));
+    // عقد r84: إما توجيه اليد بـhandFrame أو تطبيق wrist+wristDeviation على عظمة الرسغ، لا الاثنين (مضاعفة ثني)
     ik.pose = gripPose; ik.angles = fingerAngles(gripPose);
     return ik; // rimError = خطأ الرسغ عن هدفه = خطأ الكف عن الطارة بنفس المقدار
   };
@@ -831,5 +836,6 @@ export function fingerAngles(pose) {
   out.thumb.opposition = opposition * JOINT_LIMITS.thumbOpposition;
   out.spread = (pose && Object.hasOwn(pose, 'spread') ? clamp01(pose.spread) : GRIP_POSES.none.spread) * 0.35; out.spreadPerGap = out.spread / 3; // 4 أصابع بينها 3 فجوات لا 4: الربع كان ينقص المروحة الكلية 25% عند التطبيق فجوةً فجوة
   out.wrist = Number.isFinite(pose?.wrist) ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, pose.wrist)) : 0;
+  out.wristDeviation = Number.isFinite(pose?.wristDeviation) ? Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, pose.wristDeviation)) : 0; // r84
   return out;
 }

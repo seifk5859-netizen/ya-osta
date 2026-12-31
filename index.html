@@ -7,6 +7,8 @@
 <meta name="description" content="لعبة حياة مصرية واقعية في المتصفح: مدينة كبيرة، تاكسي ودليفري وشغلانات وأسرة وموبايل البطل."> <!-- r79 وصف تعريفي: SEO كان 90 في PageSpeed seq501 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin> <!-- r83 seq501: اتصال CDN بدري لا بعد تحليل الصفحة -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
+<!-- r84 seq501: شلال اكتشاف الشريحة كان 3 جولات قبل أول bootPhase؛ preload يلغي جولتين بلا بايت زيادة -->
+<link rel="modulepreload" href="./src/ui/touha/mount.mjs"><link rel="modulepreload" href="./src/ui/touha/touch-controls.mjs"><link rel="modulepreload" href="./src/ui/touha/wire.mjs"><link rel="modulepreload" href="./src/ui/touha/hero-controller.mjs"><link rel="modulepreload" href="./src/ui/touha/phone-state.mjs"><link rel="modulepreload" href="./src/ui/touha/hud.mjs"><link rel="modulepreload" href="./src/ui/touha/audio-engine.mjs"><link rel="modulepreload" href="./src/ui/touha/movement.mjs"><link rel="modulepreload" href="./src/ui/touha/grips.mjs">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1622">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1242,14 +1244,15 @@ function maybeOfferPassenger(dt) {
 function handleOfferResult(r) {
   if (saveStale) return; // r75 نتيجة عرض من تبويب قديم لا تكشف راكبًا فوق الحي
   const id = r?.offer?.id;
+  const sameId84 = raw => raw === id || (typeof raw === 'string' && 'r:' + raw === id); // r84 هوية قانونية r: في الشريحة وخام عند المضيف: إلغاء مستعاد بصورة الهاش يطابق راكبه
   if (r?.cancelled) {
-    if (game.passenger?.offerId === id) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
+    if (sameId84(game.passenger?.offerId)) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
       clearPassenger(); if (wasDropoff && !wasDelivery) startAlighting(alightAt); // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
       const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
-    else if (offerCandidate?.offerId === id) { offerCandidate = null; schedulePassengerOffer(3); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد
+    else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; schedulePassengerOffer(3); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد
     return;
   }
-  if (!offerCandidate || offerCandidate.offerId !== id) { if (r?.accepted) { slice?.setJobStage?.('cancelled'); schedulePassengerOffer(3); } return; } // r82 قبول بلا مرشح لا يبتلع صامتًا ويزرع يتيمًا
+  if (!offerCandidate || !sameId84(offerCandidate.offerId)) { if (r?.accepted) { slice?.setJobStage?.('cancelled'); schedulePassengerOffer(3); } return; } // r82 قبول بلا مرشح لا يبتلع صامتًا ويزرع يتيمًا
   if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; revealPassenger(passenger); toastSaved(persist(), passenger.kind === 'delivery' ? `قبلت طلب ${passenger.shopName} 📦 روح استلمه` : `قبلت ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه`); } // r67 توست نجاح لا يطمس تحذير حفظ مرة واحدة
   else { offerCandidate = null; schedulePassengerOffer(r?.expired ? 4 : 4); } // رفض/انتهاء: عرض تالي بعد مهلة قصيرة
 }
@@ -1537,7 +1540,7 @@ $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
   if (!e.repeat) keys[e.code] = true; // repeat بعد نزول/ركوب لا يحيي مفتاحًا صُفّر في الانتقال
-  if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault(); // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
   if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
   if (gamePaused) return; // استراحة: لا قيادة ولا أفعال ورا الملخص
   if (slice?.phoneOpen && !(heroMode === 'drive' && ['Space','KeyH','KeyC','KeyQ','KeyE','KeyR'].includes(e.code))) return; // r82 موبايل على المثبت: أفعال قيادة حية زي البنزين/التوجيه، لا غيار ميت صامت
@@ -1602,6 +1605,10 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
   onSettings: applyQuality,
   onToggle: open => { if (open) { renderNeighbor(); refreshHomeText(); } } }); // r83 فتح موبايل على البيت بأرقام حية
+if (saveStale) slice?.setHostStale?.(true); // r84 stale وصل قبل التركيب (slice=null) لا يضيع: موبايل قديم لا يكتب فوق الحي
+else try { const cur84 = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
+  const unchanged84 = saveRev === saveBaseRev && cleanRev(cur84?.rev) === saveBaseRev && cur84?.tabId === save.tabId && JSON.stringify(cur84) === JSON.stringify(save);
+  if (cur84 && typeof cur84 === 'object' && !Array.isArray(cur84) && cur84.tabId !== TAB_ID && !unchanged84) markSaveStale(); } catch {} // r84 حذف/كتابة أثناء البوت قبل مستمع storage: إعادة تحقق عند التركيب بلا stale كاذب
 offersLive = !!(slice.touha?.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function'); // fallback لمس فقط ok:true وtouha:null: عروضه ترفض للأبد فلا نعطّل راكب fallback
 { const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
 if (!slice.ok || slice.touchWarning || slice.legacyWarning)
@@ -2176,6 +2183,7 @@ function step(dt) {
         const oSideR = o.halfLen * Math.abs(ofx * fz - ofz * fx) + o.halfWidth * Math.abs(ofz * fz + ofx * fx);
         const det = fx * ofz - fz * ofx; // r70 أولوية تقاطع حقيقية: الأقرب لنقطة التعارض يكمل والأبعد يفرمل بدري، لا فرملة متماثلة بعد فوات الأوان
         if (Math.abs(det) > .01) { const u = (odx * ofz - odz * ofx) / det, v = (odx * fz - odz * fx) / det;
+          if (v <= -(o.halfLen + t.halfWidth + .25)) continue; // r84 عدّت وخلّصت: فرملة شبحية/deadlock على عربية سابت المسار (بوابة 17.55م) لا تعيش
           if (u > -t.halfLen && v > -o.halfLen && (u < v - 1 || (Math.abs(u - v) <= 1 && t.mesh.id < o.mesh.id))) continue; }
         brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR + 14, // r76 ممر عبور واسع: بوابة جانبية ضيقة كانت تسمح باختراق متعامد 32-42 فريمًا
           o.vehicle.speed * (ofx * fx + ofz * fz)); }
@@ -2311,7 +2319,12 @@ function step(dt) {
         const ax75 = w.vertical ? 1 : 0, az75 = w.vertical ? 0 : 1; // r75 عربية بالعرض: الخلوص إسقاط نصف الطول على محور التنحي لا العرض بس، وإلا الماشي يعدي جوه جسمها
         const needOff = (w._carHalfLen ?? 2.35) * Math.abs((w._carFx || 0) * ax75 + (w._carFz || 0) * az75) + (w._carHalfWidth ?? .95) * Math.abs((w._carFz || 0) * ax75 - (w._carFx || 0) * az75) + .45;
         const laneC = w.vertical ? (w._carX ?? w.lane) : (w._carZ ?? w.lane), cur = w.sideOff || 0;
-        const targetOff = (laneC - w.lane) + sign * (needOff + .25);
+        const candFree84 = sg => { const cand = laneC + sg * (needOff + .25); // r84 هدف تنحٍّ داخل مبنى مرفوض: ماشي كان يمشي 7.5م جوّه واجهة
+          if (Math.abs(cand - nearestRc) > 8.9) return false;
+          const px = w.vertical ? cand : w.s, pz = w.vertical ? w.s : cand;
+          return !colliders.some(c => px > c.minX - .35 && px < c.maxX + .35 && pz > c.minZ - .35 && pz < c.maxZ + .35); };
+        const sign84 = candFree84(sign) ? sign : (candFree84(-sign) ? -sign : sign);
+        const targetOff = (laneC - w.lane) + sign84 * (needOff + .25);
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.8, dt * 0.8);
         if (Math.abs((w.lane + w.sideOff) - laneC) > needOff) hold = false; }
     } else { w.physT = 0;

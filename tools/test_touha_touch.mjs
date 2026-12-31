@@ -1362,3 +1362,18 @@ console.log(`touha touch tests round81: ${n}/${n} passed`);
      'r83 manual button 48px from 344 width, touch target >=48 at 320');
 }
 console.log(`touha touch tests round83: ${n}/${n} passed`);
+
+// جولة 84 لمس: مانويل بورتريه >640 مكبّر سقف وحوار
+{
+  const fs84t = await import('node:fs');
+  const src84t = fs84t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src84t.includes('@media (min-width:641px) and (min-height:421px){#touha-drive.td-manual button')
+     && src84t.includes('(100vw - 318px') && src84t.includes('*64/296') && src84t.includes('*56/296')
+     && src84t.includes('body:has(#touha-drive.td-manual) #dialogue{bottom:calc(214px'),
+     'r84 manual portrait >640 cap + dialogue lift present');
+  const big84 = w => Math.min(64 * 1.3, (w - 318) * 64 / 296);
+  const small84 = w => Math.min(56 * 1.3, (w - 318) * 56 / 296);
+  ok(Math.abs((641 - 280 - (2 * big84(641) + 3 * small84(641) + 30)) - 8) < 0.01 && small84(641) > 48,
+     'r84 manual 641 scaled: middle exactly 8, small button above 48');
+}
+console.log(`touha touch tests round84: ${n}/${n} passed`);

@@ -339,7 +339,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج`).join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
       case 'map': return navT ? `🗺️ ${navT}` : '🗺️ مفيش هدف محدد دلوقتي'; // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
       case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
-      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText(navT) : null) ?? (h.length ? h.map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 لسه مفيش طلب دليفري — العروض بتتناوب راكب تاكسي وطلب دليفري على الموبايل')); } // سجل مخزّن يُعرض لا يموت
+      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText(navT) : null) ?? (h.length ? h.slice(-8).map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 لسه مفيش طلب دليفري — العروض بتتناوب راكب تاكسي وطلب دليفري على الموبايل')); } // r84 سجل دليفري ذيل 8 زي الرسائل، لا جدار نص كامل
       case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'} — المستوى ${Math.round((Number.isFinite(hnum(audio.volume)) ? hnum(audio.volume) : 0.8) * 100)}%` : '⚙️ الإعدادات'; // NaN لا يتعرض حرفيًا
       default: return '';
     }
@@ -359,9 +359,9 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     : typeof v === 'number' ? '#' + v + '\x1f'
     : typeof v === 'boolean' ? (v ? 'T\x1f' : 'F\x1f')
     : '$' + String(v).length + ':' + v + '\x1f';
-  const encHistV = h => { if (!Array.isArray(h)) return '~\x1f';
-    let c = 0; for (const x of h) if (typeof x === 'string') c++;
-    let out = c + '['; for (const x of h) if (typeof x === 'string') out += x.length + ':' + x + '\x1e';
+  const encHistV = (h, tail = 8) => { if (!Array.isArray(h)) return '~\x1f'; // r84 مفتاح رندر من الذيل المعروض+الطول بس، لا تسلسل سجل كامل كل رندر
+    const strs = h.filter(x => typeof x === 'string');
+    let out = strs.length + '['; for (const x of strs.slice(-tail)) out += x.length + ':' + x + '\x1e';
     return out + ']\x1f'; };
   const distKey = d => !Number.isFinite(d) ? -1 : d >= 999.5 ? (d / 1000).toFixed(1) : Math.round(d); // بدقة العرض حرفيًا: 1م تحت كم، 0.1كم فوقها (حدود toFixed لا تقريب حسابي)
   const etaKey = v => Number.isFinite(v) && v > 0 ? (v < 0.75 ? 0 : Math.round(v)) : -1; // حد «أقل من دقيقة» في المفتاح: 0.76→0.74 يعيد بناء النص
@@ -382,7 +382,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     for (const a of PHONE_APPS) key += encV(Math.min(99, unreadNum(phone.unread?.[a])));
     key += encV(phone.job?.text); key += encV(Math.floor(hnum(phone.job?.fare) || 0));
     key += encV(phone.inbox?.messages); key += encV(phone.inbox?.delivery); key += encV(phone.inbox?.family);
-    if (phone.open) { key += encHistV(phone.history?.messages); key += encHistV(phone.history?.delivery); key += encHistV(phone.history?.family); } // r69 سجل مقفول لا يُبنى نصه 6/ث
+    if (phone.open) { key += encHistV(phone.history?.messages); key += encHistV(phone.history?.delivery); key += encHistV(phone.history?.family, 4); } // r69 سجل مقفول لا يُبنى نصه 6/ث
     key += encV(phone.nav?.label); key += encV(!!phone.nav?.foot); key += encV(phone.activeJob?.since); // r69 قلب foot/طلب جديد يعيد الرسم ويمسح تأكيد إلغاء قديم
     key += encV(phone.nav && distKey(hnum(phone.nav.distM)));
     key += encV(phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2));
@@ -390,7 +390,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     key += encV(confirmSend && nowMs - confirmSend.at <= 4000 ? confirmSend.amount : null);
     key += encV(phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1));
     if (phone.open && Array.isArray(phone.ledger)) { key += phone.ledger.length + '['; // r69 دفتر مقفول لا يُسلسل
-      for (const x of phone.ledger) { key += encV(x?.label ?? ''); key += encV(x?.delta ?? ''); } key += ']\x1f'; }
+      for (const x of phone.ledger.slice(-4)) { key += encV(x?.label ?? ''); key += encV(x?.delta ?? ''); } key += ']\x1f'; } // r84 ذيل الدفتر المعروض بس
     else key += '~\x1f';
     key += encV(audio?.muted); key += encV(audio && Math.round((audio.volume ?? 0.8) * 100));
     { let vi = -1; if (audio) { const av = audio.volume ?? -1;
@@ -496,11 +496,11 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         const manual = playerSettings.gearbox === 'manual'; const touchReserve = vh <= 420 ? (manual ? 184 : 132) : (vw <= 640 ? (manual ? 304 : 246) : (manual ? 216 : 158)); // r72 حجز صف المانويل الثالث // r65: حجز شريط التوجيه فوق العنقود لا قمته بس // عنقود توجيه بورتريه: bottom116+ارتفاع112؛ landscape: 12+106 — البانر+الشريط يقفان فوقه لا فوق أزرار التوجيه
         const scaleExtra = Math.max(0, (parseFloat(win.getComputedStyle?.(doc.documentElement)?.getPropertyValue?.('--td-scale')) || 1) - 1) * (manual ? (vh <= 420 ? 144 : vw <= 640 ? 152 : 176) : (vh <= 420 ? 96 : 112));
         const avail = Math.max(120, vh - bt - 8 - touchReserve - scaleExtra); // r66 توزيع مشترك: زر قبول لا يُقص لسقف 48 في landscape قصير
-        const bannerCap = Math.max(117, Math.min(avail - 68, Math.round(avail * 0.62))); // r72 أرضية117: كروم94+سطر نص لا يختفي خلف صف القبول
+        const bannerCap = Math.max(94, Math.min(avail - 64, Math.round(avail * 0.62))); // r84 أرضيتا117+62 كانتا تكسرا حجز العنقود في landscape مانويل قصير (ركوب21px)؛ تتنازلان لـavail والزر اللاصق ظاهر
         const mh = bannerCap + 'px';
         if (banner.style.maxHeight !== mh) banner.style.maxHeight = mh;
         const bh = banner.offsetHeight;
-        const stripCap = Math.max(62, avail - (bh || bannerCap) - 8); // r69 زر إلغاء لا يُقص داخل شريط 52px // r68 سقف الشريط من ارتفاع البانر الفعلي لا سقفه: فراغ لا يضيع وزر الإلغاء لا يدفن
+        const stripCap = Math.max(48, avail - (bh || bannerCap) - 8); // r84 // r69 زر إلغاء لا يُقص داخل شريط 52px // r68 سقف الشريط من ارتفاع البانر الفعلي لا سقفه: فراغ لا يضيع وزر الإلغاء لا يدفن
         const smh = stripCap + 'px';
         if (strip.style.maxHeight !== smh) strip.style.maxHeight = smh;
         setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); }

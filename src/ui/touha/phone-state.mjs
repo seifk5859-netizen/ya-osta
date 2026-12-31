@@ -12,7 +12,7 @@ const plain = v => !!v && typeof v === 'object' && !Array.isArray(v); // مصف�
 const isState = s => plain(s);
 const hashKey = t => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ (c + i), 0x85ebca6b); } return `h${t.length}#${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`; }; // هوية طويلة تُهشّم قصيرة: لا تضخيم حفظ ولا قص يصادم هويتين
 const safeKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // r73 مفتاح يوم/مخزن: هاش بصورة h# يفضل نفسه (idempotent) فلا يضيع duplicate؛ تهريب العروض في escapeId
-const escapeId = v => typeof v === 'string' && v.length <= 128 && /^h\d+#[0-9a-z]+-[0-9a-z]+$/.test(v) ? 'r:' + v : safeKey(v); // الخام القصير بصورة الهاش بس؛ الطويل يُهشّم بلا تهريب // تهريب هوية عرض خام بصورة الهاش بس، لا مفاتيح اليوم
+const escapeId = v => typeof v === 'string' && v.length <= 128 && /^(r:)*h\d+#[0-9a-z]+-[0-9a-z]+$/.test(v) ? 'r:' + v : safeKey(v); // الخام القصير بصورة الهاش بس؛ الطويل يُهشّم بلا تهريب // تهريب هوية عرض خام بصورة الهاش بس، لا مفاتيح اليوم
 const storedKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // هوية مخزنة أصلًا لا تُهرَّب تاني عند الاسترجاع // null-prototype/كائن بلا toString كان يرمي في String()
 export const phoneSafeKey = safeKey; // مفتاح يوم: هاش مخزن يفضل نفسه عند إعادة التطبيع فلا يضيع duplicate
 export const phoneOfferId = escapeId; // r73 هوية عرض قانونية: خام بصورة الهاش r: زي setOffer، فمقارنات mount تطابق المخزن
@@ -320,7 +320,7 @@ export function restoreJob(state, job = {}) {
   if (safeKey(job.id) === null) return { ok: false, reason: 'bad_job' }; // بلا هوية صريحة: طلب شبحي يحبس قبول الحقيقي
   const fareR = num(job.fare);
   if (!Number.isFinite(fareR) || fareR < 0 || fareR > 1e6 || (fareR > 0 && Math.round(fareR) === 0)) return { ok: false, reason: 'bad_job' }; // أجرة مفقودة/سالبة لا تتغسل صفرًا
-  const j = cleanSavedOffer(job); if (!j) return { ok: false, reason: 'bad_job' };
+  const j = cleanSavedOffer(job); if (!j) return { ok: false, reason: 'bad_job' }; j.id = escapeId(job.id) ?? j.id; // r84 مدخل restoreJob خام زي setOffer لا مخزن: هوية قانونية واحدة فلا عرض شبحي/job_active
   if (plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') {
     if (state.activeJob.id === j.id && (state.activeJob.kind === 'delivery' ? 'delivery' : 'job') === j.kind)
       return { ok: true, duplicate: true, job: state.activeJob }; // retry نفس الطلب: لا ترجيع مرحلة ولا طمس

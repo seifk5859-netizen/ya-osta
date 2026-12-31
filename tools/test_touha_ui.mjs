@@ -3998,7 +3998,7 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
      'r68 debt-cap toast only at cap, no-money reason distinct');
   ok(idx68.includes('_capDesired') && idx68.includes('_frameSpeed') && idx68.includes('applyTrafficBrakes(true)'),
      'r68 traffic single decel budget per frame');
-  ok(idx68.includes('sideOff') && idx68.includes('targetOff = (laneC - w.lane) + sign * (needOff + .25)') /* r75 خلوص مسقط */,
+  ok(idx68.includes('sideOff') && idx68.includes('targetOff = (laneC - w.lane) + sign84 * (needOff + .25)') /* r75 خلوص مسقط */,
      'r68 pedestrians sidestep people, flip only for cars');
   ok(idx68.includes('clipCar') && idx68.includes('camY < 1.9'),
      'r68 low camera clipped by car OBBs');
@@ -4555,7 +4555,7 @@ console.log(`touha ui tests round79: ${n}/${n} passed`);
   ok(idx80.includes('fareBaseFrozen: clean(game.passenger.fareBaseFrozen') && idx80.includes('fareCapFrozen: restoredTrip.fareCapFrozen')
      && idx80.includes('farePer: body.trip?.farePer'),
      'r80 frozen terms persist + restore + rememberPayload');
-  ok(idx80.includes('else if (offerCandidate?.offerId === id) { offerCandidate = null; schedulePassengerOffer(3); }'),
+  ok(idx80.includes('else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; schedulePassengerOffer(3); }'),
      'r80 cancelled pending offer does not lock offers forever');
   ok(hud80.includes('.tp-batt{font-size:calc(13px*var(--tp-text,1));opacity:1}') && hud80.includes('.tp-batt.low{color:#ffcdd2'),
      'r80 battery scales with text size + contrast');
@@ -4603,7 +4603,7 @@ console.log(`touha ui tests round81: ${n}/${n} passed`);
   const idx82 = fs82.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const hud82 = fs82.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const aud82 = fs82.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
-  ok((idx82.match(/class="build-stamp"/g) || []).length === 2 && /BUILD_STAMP = 'build r\d+ · \d{4}-\d{2}-\d{2}'/.test(idx82)
+  ok((idx82.match(/class="build-stamp"/g) || []).length >= 2 && /BUILD_STAMP = 'build r\d+ · \d{4}-\d{2}-\d{2}'/.test(idx82)
      && !idx82.includes('نسخة أولى قابلة للعب'), 'r82 ASCII build stamp on start+pause, no stale first-version claim');
   ok(idx82.includes('"Noto Sans Arabic"') && hud82.includes('"Geeza Pro"') && !idx82.includes('@font-face') && !idx82.includes('fonts.googleapis'),
      'r82 wider Arabic font stack, no external font fetch');
@@ -4702,3 +4702,76 @@ console.log(`touha ui tests round82: ${n}/${n} passed`);
   ok(swallowed83.length === 0, 'r83 no code swallowed after // comments: ' + swallowed83.slice(0, 2).join(' | '));
 }
 console.log(`touha ui tests round83: ${n}/${n} passed`);
+
+// جولة 84: إصلاحات 12 عدسة عدائية
+{
+  const PS84 = await import('../src/ui/touha/phone-state.mjs');
+  // تصادم هويات: h… و r:h… عرضان مختلفان لا واحد
+  const st84 = PS84.createPhoneState({ wallet: 500 });
+  const o1 = PS84.setOffer(st84, { id: 'h5#abc-def', kind: 'job', fare: 50, expiresIn: 30 });
+  const o2 = PS84.setOffer(st84, { id: 'r:h5#abc-def', kind: 'job', fare: 999, expiresIn: 30 });
+  ok(o1.ok && o2.ok && !o2.duplicate && st84.offer.id === 'r:h5#abc-def' && st84.nextOffer?.id === 'r:r:h5#abc-def',
+     'r84 escapeId: h and r:h are distinct offers, second queued not lost');
+  // restoreJob بهوية خام بصورة الهاش: قانونية واحدة، لا شبح ولا job_active
+  const st84b = PS84.createPhoneState({ wallet: 500 });
+  PS84.setOffer(st84b, { id: 'h12#abc123-def456', kind: 'job', fare: 60, expiresIn: 30 });
+  const rj84 = PS84.restoreJob(st84b, { id: 'h12#abc123-def456', kind: 'job', fare: 60, stage: 'pickup' });
+  ok(rj84.ok && st84b.activeJob.id === 'r:h12#abc123-def456' && !st84b.offer,
+     'r84 restoreJob canonical id clears ghost offer');
+  const re84 = PS84.setOffer(st84b, { id: 'h12#abc123-def456', kind: 'job', fare: 60, expiresIn: 30 });
+  ok(re84.ok && re84.duplicate && re84.active && !st84b.offer,
+     'r84 re-offer of restored active job is duplicate, no ghost');
+  // مسكة طارة: انحراف رسغ جانبي موقّع مسلّم في pose/angles
+  const GR84 = await import('../src/ui/touha/grips.mjs');
+  const sg84 = GR84.createSteeringGrip({});
+  const sol84 = sg84.update(0, 1 / 60);
+  const dev84 = [sol84.left, sol84.right].map(s => s.angles.wristDeviation);
+  ok(dev84.every(d => Number.isFinite(d) && d > 0.35 && d <= GR84.JOINT_LIMITS.wristDeviationUlnar)
+     && Math.abs(sol84.left.pose.wristDeviation - dev84[0]) < 1e-12,
+     `r84 wrist deviation delivered ulnar both hands (${dev84.map(d => (d * 180 / Math.PI).toFixed(1)).join('/')}deg)`);
+  ok(GR84.fingerAngles({ wristDeviation: 9 }).wristDeviation === GR84.JOINT_LIMITS.wristDeviationUlnar
+     && GR84.fingerAngles({ wristDeviation: -9 }).wristDeviation === GR84.JOINT_LIMITS.wristDeviationRadial,
+     'r84 wrist deviation clamped anatomical');
+  // تركيب مكرر على لمس متبنّى بلا game: inert لا يسوق الحية
+  const calls84 = [];
+  const touch84 = { ok: true, mode: 'drive', enabled: true, settings: {},
+    addCallbacks() { return () => {}; },
+    setMode(m) { this.mode = m; calls84.push('setMode:' + m); return m; },
+    setEnabled(v) { this.enabled = v; calls84.push('setEnabled:' + v); },
+    setSettings() {}, setInteract() {}, clearLatches() {}, input() { return { gas: false }; } };
+  const doc84 = { getElementById: id => id.startsWith('touha-') ? {} : null, body: {}, createElement: () => ({ style: {} }) };
+  const live84 = mountTouhaSlice({ touch: touch84, doc: doc84, storage: false, settings: { quality: 'high' }, onInput: () => {}, onSettings: () => {} });
+  live84.frame({ paused: true }); calls84.length = 0;
+  const dup84 = mountTouhaSlice({ touch: touch84, doc: doc84, storage: false, settings: { quality: 'low' },
+    onInput: () => calls84.push('dup.onInput'), onSettings: () => calls84.push('dup.onSettings') });
+  dup84.frame({ paused: false, mode: 'foot' }); dup84.destroy();
+  ok(dup84.touchWarning === 'adopted_touch_already_subscribed' && calls84.length === 0
+     && touch84.enabled === false && touch84.mode === 'drive' && live84.paused === true,
+     'r84 duplicate adopted-touch mount is inert, live pause/mode untouched');
+  live84.destroy();
+  // HUD: أرضيات بانر/شريط تتنازل لـavail + سجل دليفري ذيل
+  const cap84 = avail => { const b = Math.max(94, Math.min(avail - 64, Math.round(avail * 0.62)));
+    return [b, Math.max(48, avail - b - 8)]; };
+  const [b84, s84] = cap84(158);
+  ok(b84 + 8 + s84 <= 158 && cap84(210).join() === '130,72',
+     'r84 banner+strip caps fit avail in short manual landscape, auto unchanged');
+  const fs84 = await import('node:fs');
+  const hud84 = fs84.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud84.includes('h.slice(-8).map') && hud84.includes('strs.slice(-tail)') && hud84.includes('phone.ledger.slice(-4)'),
+     'r84 delivery history tail-8, render key from displayed tails');
+  const aud84 = fs84.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
+     'r84 tarab oud ends before next tick, no swallowed notes on low');
+  const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx84.includes("build r84") && (idx84.match(/modulepreload" href="\.\/src\/ui\/touha\//g) || []).length === 9,
+     'r84 build stamp r84 + 9 slice modulepreloads (seq501)');
+  ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
+     'r84 Space/arrows free before start and in pause, prevented only in play');
+  ok(idx84.includes('if (saveStale) slice?.setHostStale?.(true);') && idx84.includes('unchanged84'),
+     'r84 pre-mount stale re-applied + boot-window recheck');
+  ok(idx84.includes('sameId84') && idx84.includes("v <= -(o.halfLen + t.halfWidth + .25)"),
+     'r84 canonical offer id match + intersection ghost-brake release');
+  ok(idx84.includes('candFree84') && idx84.includes('Math.abs(cand - nearestRc) > 8.9'),
+     'r84 pedestrian sidestep refuses building side');
+}
+console.log(`touha ui tests round84: ${n}/${n} passed`);

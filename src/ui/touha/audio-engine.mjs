@@ -521,7 +521,7 @@ export function createAudioEngine(opts = {}) {
           if (s % 2 === 1) tone({ freq: lead, type: 'square', dur: .14, gain: .018, formant: 1400 });
         } else if (st === 'tarab') { // طرب: عود مقطوع + رق
           const oud = [293.7,311.1,370,440,370,311.1,293.7,261.6,293.7,370,440,523.3,440,370,311.1,293.7][s % 16];
-          tone({ freq: oud, type: 'triangle', dur: .42, gain: .045, formant: 900 });
+          tone({ freq: oud, type: 'triangle', dur: .32, gain: .045, formant: 900 }); // r84 عود .42 كان يرن فوق التكة الجاية فيبلع نغمتين/16 على low
           if (s % 4 === 2) burst({ dur: .04, gain: .02, type: 'highpass', freq: 7000 });
           if (s % 8 === 0) tone({ freq: 146.8, type: 'sine', dur: .8, gain: .04 });
         } else { // أخبار وطريق: همهمة مذيع مكتومة + تنبيه مرور
