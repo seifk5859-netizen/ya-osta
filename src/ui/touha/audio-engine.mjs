@@ -322,7 +322,7 @@ export function createAudioEngine(opts = {}) {
           b.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.06);
           b.frequency.exponentialRampToValueAtTime(490, ctx.currentTime + 1.0); }
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.008); /* r181 كلاكس حاضر من أول 8ms */
+        g.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + 0.008); /* r208 كلاكس ممسوك 0.16 مشتركة كان أهدى من نبضته بـ8dB وأهدى من موتور دعسة كاملة؛ دلوقتي حاضر فوقه */
         // فورمانت بوق: باندباس حوالين 950Hz يخلي المربعين صوت كلاكس عربية
         // حقيقي بدل بيب إلكتروني. اختياري: فشله يرجع للتوصيل المباشر.
         let hornOut = g, bp2 = null, g2 = null;
@@ -505,7 +505,9 @@ export function createAudioEngine(opts = {}) {
           // رفع لحظي لكسب نباح/سحب موجودين أصلًا: صفر أصوات محسوبة
           // زيادة (نبضة burst كانت هتكسر سقف الأصوات واختبار الموتور).
           try { engine.barkGain?.gain.setTargetAtTime(0.055 * distGain, t, 0.02);
-            engine.intakeGain?.gain.setTargetAtTime(0.030 * distGain, t, 0.02); } catch {}
+            engine.intakeGain?.gain.setTargetAtTime(0.030 * distGain, t, 0.02);
+            engine.barkGain?.gain.setTargetAtTime((0.014 + load * 0.022 + rpm * 0.008) * (1 - cabin * 0.35) * distGain, t + 0.14, 0.05); /* r208 سبايك كان هدفًا نهائيًا يفضل دائم لو القيم ثبتت والنداء الجاي early-return */
+            engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t + 0.14, 0.05); } catch {}
         }
         if (engine.load > 0.55 && load < engine.load - 0.38 && rpm > 0.32
             && nowMs - (engine.burbleAt ?? 0) > 900) {
@@ -522,7 +524,10 @@ export function createAudioEngine(opts = {}) {
           engine.shiftAt = nowMs;
           try { engine.barkGain?.gain.setTargetAtTime((gear === -1 ? 0.075 : 0.06) * distGain, t, 0.015);
             engine.intakeGain?.gain.setTargetAtTime(0.002 * distGain, t, 0.015);
-            engine.noiseGain?.gain.setTargetAtTime(0.045 * distGain, t, 0.015); } catch {}
+            engine.noiseGain?.gain.setTargetAtTime(0.045 * distGain, t, 0.015);
+            engine.barkGain?.gain.setTargetAtTime((0.014 + load * 0.022 + rpm * 0.008) * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
+            engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t + 0.16, 0.05);
+            engine.noiseGain?.gain.setTargetAtTime((0.017 + load * (gear === 0 ? 0.01 : 0.014) + rpm * 0.008) * (1 - cabin * 0.55) * distGain, t + 0.16, 0.05); } catch {}
         }
         if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.moto = moto; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {

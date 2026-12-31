@@ -276,7 +276,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const curSpeed = Math.hypot(state.vx, state.vz);
   if (target > 0 && curSpeed < 0.35 * target) { // r67 بوابة 0.92 كانت تخنق انعطاف الجري ذاتيًا (1.52ث) رغم تعليقها
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
-    if (align < 0 && curSpeed < 0.35) { const dot148 = curSpeed > 1e-6 ? (aDesX * state.vx + aDesZ * state.vz) / curSpeed : 0; if (dot148 < 0 && curSpeed > 1e-6) { aDesX = state.vx / curSpeed * dot148; aDesZ = state.vz / curSpeed * dot148; } else { aDesX = 0; aDesZ = 0; } } /* lensFix148 انعكاس بطيء يفرمل لا ينزلق أماميًا بلا فرملة */
+    if (align < 0 && curSpeed < 0.35) { const dot148 = curSpeed > 1e-6 ? (aDesX * state.vx + aDesZ * state.vz) / curSpeed : 0; if (dot148 < 0 && curSpeed > 1e-6) { aDesX = state.vx / curSpeed * dot148; aDesZ = state.vz / curSpeed * dot148; } else { aDesX *= 0.3; aDesZ *= 0.3; } } /* r208 إدخال للخلف كان ميت 0.4ث صفر إزاحة؛ خطوة تراجع أثناء اللف */
     else if (align < 1) { const q = (align + 1) / 2; const f = 0.3 + 0.7 * q; aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
   }
   // انعكاس على قوس: إدخال عكس السرعة يضيف تسارعًا جانبيًا يدوّر متجه السرعة
@@ -516,7 +516,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       const gl = Math.hypot(gx, gz);
       if (gl > 1e-9) { const nx = gx / gl, nz = gz / gl, dn = dx * nx + dz * nz;
         const tx = dx - dn * nx, tz = dz - dn * nz;
-        if (Math.hypot(tx, tz) > 0.05 && totalDepth(boxes, state.x + tx * step, state.z + tz * step, 1e-4) <= 1e-4) {
+        const tMag208 = Math.hypot(tx, tz); const useTx208 = tMag208 > 0.05 ? tx : -nz * 0.3 * target * (state.turnRate < 0 ? -1 : 1); const useTz208 = tMag208 > 0.05 ? tz : nx * 0.3 * target * (state.turnRate < 0 ? -1 : 1); /* r208 قطر 45° على ركن محدب: مماسية صفر فتعلّق أبدي؛ كسر تعادل مماسي */
+        if (totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { const tx = useTx208, tz = useTz208;
           const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * step; // r72 لا قفزة سرعة لحظية من مساعدة الركن
           const k = dvm > cap ? cap / dvm : 1; state.vx += dvx * k; state.vz += dvz * k;
           state.x += state.vx * step * 0.75; state.z += state.vz * step * 0.75; } } }

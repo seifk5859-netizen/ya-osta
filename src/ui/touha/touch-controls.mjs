@@ -431,6 +431,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
   if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
+    if (state.deadUntilUp208?.has(pointerId) && !['gas','brake','left','right'].includes(control)) { clearPointer(state, pointerId); return state; } /* r208 إصبع وضع قديم لا يفعّل زر الوضع الجديد بالانزلاق */
     if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.size > 0) {
       if (!state.held.clutch.has(pointerId)) { clearPointer(state, pointerId); for (const k of EDGE) if (k !== control) state.slideEdge[k].delete(pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); } // إصبع النقلة يحرر دواسته، ودبرياش الإصبع التاني يفضل // r73 دبرياش بإصبع ونقلة بانزلاق إصبع تاني كانت ميتة // r72 نقلة بإصبع واحد: انزلاق دبرياش→غيار يطلق مرة والدبرياش يفضل ممسوكًا لحد الرفع، وإلا emit يوصل المضيف بدبرياش محرَّر فيُرفض
       state.slideEdge[control === 'gearUp' ? 'gearDown' : 'gearUp'].delete(pointerId); // r73 ذهاب وإياب: زر واحد منوّر والرجوع يطلق كدخول جديد
@@ -488,7 +489,7 @@ export function reduceTouchEvent(state, ev = {}) {
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; state.steerPointer = pointerId; state.lastSteer = base; }
   } else if (type === 'up' || type === 'cancel' || type === 'lostcapture') {
-    clearPointer(state, pointerId); state.active.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
+    clearPointer(state, pointerId); state.active.delete(pointerId); state.deadUntilUp208?.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
     if (state.steerStash) delete state.steerStash[pointerId]; // رفع الصباع ينهي ذاكرة الانزلاق
     state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
@@ -508,6 +509,9 @@ export function reduceTouchEvent(state, ev = {}) {
 // the handbrake latch (parking state) is preserved as before.
 export function reduceModeSwitch(state) {
   if (!state?.held || !state?.edge) return state;
+  /* r208 إصبع على جري يركب فيصير فوق خانة فرامل يد: حركة صغيرة كانت تشدها بلا دوسة؛ ميت حتى الرفع */
+  if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set();
+  for (const k of ['clutch', 'run', 'handbrake']) for (const pid of state.held[k] ?? []) state.deadUntilUp208.add(pid);
   for (const k of ['clutch', 'run', 'handbrake']) state.held[k]?.clear();
   for (const k of EDGE) state.edge[k]?.clear();
   for (const k of EDGE) state.slideEdge?.[k]?.clear();
