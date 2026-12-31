@@ -2188,8 +2188,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             const jx = ((hh >>> 0) % 17 - 8) / 100;
             const sc = .94 + ((hh >>> 8) % 13) / 100, h2 = sh2 * sc;
             if (cs === 1 && .37 + h2 > 1.40) return; // قمة فعلية فوق حافة الشيش النصف
-            put(b, u + (si ? 1 : -1) * (1 + bayC) / 4 * W + jx, .37 + h2 / 2, .17,
-              sw2 * sc, h2, .04, sil(sc2, .68));
+            put(b, u + (si ? 1 : -1) * (1 + bayC) / 4 * W + jx, .37 + h2 / 2, .15,
+              sw2 * sc, h2, .08, sil(sc2, .68)); // سمك 8سم: ظهر .11 داخل اللوح ووجه .19 خلف الشيش
           });
         }
         // شيش صاج لمحل مقفول/نصف مقفول (سماح): شرائح أفقية حقيقية في
@@ -2376,9 +2376,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       // قائما مظلة حقيقيان عند طرفي قطاع المحل (المظلة لم تعد لوحًا
       // عائمًا): قاعهما على الرصيف وقمتهما تحت حافة المظلة المائلة.
-      if (csS < 2 && shop.awning !== 'none')
+      if (csS < 2 && shop.awning !== 'none' && shop.awning !== 'roller_shutter_half')
         for (const pu of [u - sw / 2 + .45, u + sw / 2 - .45])
-          put(b, pu, 1.48, 1.02, .07, 2.96, .07, C(0x37474f));
+          put(b, pu, 1.48, .92, .07, 2.96, .07, C(0x37474f)); // n=.92: ممر حر >=1.05م
       if (due()) yield prog;
     }
     yield (prog = 0.76); // مداخل وواجهات محلات خلصت
@@ -2412,8 +2412,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const shelf = (x, y, w, rows, cols) => { // رفوف بضاعة ملونة
           for (let r = 0; r < rows; r++) {
             const sy = y + r * 26;
-            for (let cxi = 0; cxi < Math.floor(w / 18); cxi++)
-              R(x + cxi * 18 + 2, sy + 4 + ((cxi + r) % 3) * 2, 13, 18 - ((cxi + r) % 3) * 2,
+            const sn = Math.floor(w / 18), gx = x + (w - ((sn - 1) * 18 + 13)) / 2;
+            for (let cxi = 0; cxi < sn; cxi++)
+              R(gx + cxi * 18, sy + 4 + ((cxi + r) % 3) * 2, 13, 18 - ((cxi + r) % 3) * 2,
                 cols[(cxi + r * 2) % cols.length]);
             R(x - 3, sy + 23, w + 6, 4, '#3a2c20');
           }
@@ -2702,7 +2703,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         nor.push(n.x, n.y, n.z);
         night.push(nightF); // الجوانب والظهر مع الوجه: لا توهج حواف لمقفول
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
-          uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 16);
+          uv.push(u0 + (.01 + bu.getX(i) * .98) / 2, vTop - (.01 + (1 - bu.getY(i)) * .98) / 16); // هامش UV ضد تسرب الصف المجاور
           col.push(tint[0], tint[1], tint[2]);
         } else { // جوانب/ظهر: لون خلفية الخلية مخفوتًا لا حافة مشبعة
           uv.push(u0 + .004, vTop - .004); col.push(.55, .53, .51);
@@ -2745,7 +2746,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             night.push(nightF);
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
               const uu = bn.getZ(i) > .5 ? bu.getX(i) : 1 - bu.getX(i); // قلب U خلفيًا ضد المرآة
-              uv.push(bu0 + uu / 8, bvTop - (1 - bu.getY(i)) / 8);
+              uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 8);
               col.push(tint[0], tint[1], tint[2]);
             } else {
               uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
