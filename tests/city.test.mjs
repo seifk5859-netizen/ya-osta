@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -614,8 +614,14 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
       Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2);
   assert.equal(city.stats.balconyCheekInnerLow,
     city.stats.balconyCheekCapsLow); // وجه داخلي لكل غطاء
-  assert.ok(city.stats.chunkTris <= 120918,
-    `chunkTris ${city.stats.chunkTris} فوق 120918 بعد باب البلكونة`);
+  // cb: بايات ركن x=-60 ‏16 quad/+32 مثلثًا في openingQuads
+  // القائم (+0 draws) فchunkTris 120918<-120950، هامش 50
+  // تحت سقف 121000 الثابت بلا رفعه.
+  assert.ok(city.stats.chunkTris <= 120950,
+    `chunkTris ${city.stats.chunkTris} فوق 120950 بعد بايات الركن cb`);
+  assert.equal(city.stats.parkingBays, 12);
+  assert.equal(city.stats.parkingBayQuads, 16);
+  assert.equal(city.stats.parkingBayTris, 32);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -1425,4 +1431,16 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
     }
   }
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
+});
+
+test('بايات ركن cb: 12 باي على x=-60 بره الزبرا والرئيسي ممنوع الوقوف', () => {
+  const bays = planParkingBays();
+  assert.equal(bays.length, 12);
+  for (const b of bays) {
+    assert.equal(b.road, -60); assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
+    assert.ok(Math.abs(b.off) + b.width / 2 <= 7, 'داخل الأسفلت لحد البردورة');
+    assert.ok(b.z - b.len / 2 >= 13.5 && b.z + b.len / 2 <= 46.5, 'بعيد عن التقاطعات');
+  }
+  assert.equal(bays.filter(b => b.side < 0).length, 6);
+  assert.equal(bays.filter(b => b.side > 0).length, 6);
 });
