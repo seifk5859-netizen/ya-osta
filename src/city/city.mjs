@@ -1783,6 +1783,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const landmarkParts = []; // قبة/مئذنة/تيجان كوبري: تُدمج مع معالم الحجر تحت
   let landmarkTrimBoxes = 0, landmarkQuads = 0, balconyLowQuads = 0;
+  let balconyRailOpenQuads = 0, balconyRailOpenCount = 0; // 18:30 سور دور4 مفتوح
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
   const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
   const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
@@ -2538,7 +2539,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const P = (u, y, n) => [bl.x + dir[0] * n + tan[0] * u, y,
         bl.z + dir[1] * n + tan[1] * u];
       const hw = bl.width / 2;
-      const paint = rgb(balconyColorOf(bl.building));
+      // 18:30 كسر تكرار الواجهة بصفر مثلثات (توحة seq1156): درجة
+      // دهان حتمية لكل بلكونة (عمارة+دور+موضع) فلا نسخ متطابقة
+      // في عمود الواجهة، بلا rnd فلا تتزحزح المدينة.
+      const paintShade = .90 + .18 * hash01(bl.building * 40503 +
+        bl.floor * 7919 + Math.round((bl.x + 200) * 10) * 131 +
+        Math.round((bl.z + 200) * 10));
+      const paint = rgb(balconyColorOf(bl.building))
+        .map(v => Math.min(1, v * paintShade));
       const frontQ = [P(-hw, bl.y + .29, bl.depth + .012),
         P(hw, bl.y + .29, bl.depth + .012),
         P(hw, bl.y + .95, bl.depth + .012), P(-hw, bl.y + .95, bl.depth + .012),
@@ -2574,11 +2582,38 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // .012 أمام detail فلا z-fighting ولا تداخل مع الخدين
         // (قمتهما .95) ولا الصدر (قمته .95)؛ quad واحد/بلكونة
         // ملحوم في خلايا الفتحات، صفر draw calls.
-        openingQuads.push( // 17:00: سور .16->.31م لأسفل بقمة ثابتة وبروز 8مم عن الصدر فلا z-fight (صفر مثلثات)
-          [P(-hw, bl.y + .80, bl.depth + .020), P(hw, bl.y + .80, bl.depth + .020),
-           P(hw, bl.y + 1.11, bl.depth + .020), P(-hw, bl.y + 1.11, bl.depth + .020),
-           rgb(0x1f3a3a), [dir[0], 0, dir[1]]]);
-        balconyLowQuads += 1;
+        if (bl.floor === 4) {
+          // 18:30 نقد توحة seq1156: السور المصمت .31م كان يتقرأ
+          // عتبة خضراء. دور4 الأمامي (58) سور مفتوح حقيقي في
+          // Low: قضيب علوي + 4 قوائم بعرض .06م وفتحات ~1.02م
+          // بينها تُظهر باب/واجهة البلكونة خلفها، قمة 1.25م
+          // (.96م فوق سطح البلاطة .29، ارتفاع واقعي بدل .82)
+          // وقوائم من قمة الصدر .95. لون معدني يتنوع حتميًا
+          // بين 3 درجات غامقة لكسر النسخ. 5 quads بدل 1
+          // (+464 مثلث chunk/Low) مموّلة بنقل عتبة شباك دور3
+          // detail تحت (-524) فالصافي سالب، صفر draws.
+          const railC = rgb([0x1f3a3a, 0x24333d, 0x2e2a24][
+            Math.floor(hash01(bl.building * 31337 + bl.floor * 104729 +
+              Math.round((bl.z + 200) * 10)) * 3) % 3]);
+          const rn = bl.depth + .020;
+          openingQuads.push(
+            [P(-hw, bl.y + 1.18, rn), P(hw, bl.y + 1.18, rn),
+             P(hw, bl.y + 1.25, rn), P(-hw, bl.y + 1.25, rn),
+             railC, [dir[0], 0, dir[1]]]); // قضيب علوي .07م
+          for (const pu of [-1.62, -.54, .54, 1.62])
+            openingQuads.push(
+              [P(pu - .03, bl.y + .95, rn), P(pu + .03, bl.y + .95, rn),
+               P(pu + .03, bl.y + 1.25, rn), P(pu - .03, bl.y + 1.25, rn),
+               railC, [dir[0], 0, dir[1]]]); // قائمة .06م
+          balconyLowQuads += 5;
+          balconyRailOpenQuads += 5; balconyRailOpenCount++;
+        } else {
+          openingQuads.push( // 17:00: سور .16->.31م لأسفل بقمة ثابتة وبروز 8مم عن الصدر فلا z-fight (صفر مثلثات)
+            [P(-hw, bl.y + .80, bl.depth + .020), P(hw, bl.y + .80, bl.depth + .020),
+             P(hw, bl.y + 1.11, bl.depth + .020), P(-hw, bl.y + 1.11, bl.depth + .020),
+             rgb(0x1f3a3a), [dir[0], 0, dir[1]]]);
+          balconyLowQuads += 1;
+        }
       }
     }
   }
@@ -4339,7 +4374,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // تحتها (شريط رعي شبه معدوم عند أبعد كاميرا)؛ نقل
         // الاثنتين detail يموّل المدخل في chunk وLow معًا
         // وmedium/high مطابق حرفيًا. عتبات شبابيك 1-3 تبقى.
-        const sillArr = (o.faceKind === 'front' && o.kind !== 'door' && o.floor >= 1 && o.floor <= 3) ? glassQ : revealQ;
+        // 18:30 تمويل السور المفتوح: عتبة شباك أمامي دور3
+        // (262 quad) تنتقل detail كأختها دور4 (17:30): وجهها
+        // العلوي شريط رعي شبه معدوم من كاميرا شارع تحتها
+        // (معدوم عند عين 1.7م عبر الشارع، ~3px عند كاميرا
+        // 6.5م) وmedium/high مطابق حرفيًا؛ عتبتا دور1-2
+        // الأقرب للعين تبقيان في Low. -524 chunk/Low.
+        const sillArr = (o.faceKind === 'front' && o.kind !== 'door' && o.floor >= 1 && o.floor <= 2) ? glassQ : revealQ;
         if (sillArr === glassQ) lowSillQuads++;
         sillArr.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
           P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
@@ -5624,6 +5665,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const bb = plan.buildings[bl.building];
       return bl.faceKind === 'front' && bl.floor === 4 &&
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
+    balconyRailOpenQuads, balconyRailOpenCount,
+    balconyRailTopM: 1.25, balconyRailPosts: 4,
     glassPatternQuads, windowAtlasPx: '256x256',
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',

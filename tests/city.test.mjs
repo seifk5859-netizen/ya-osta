@@ -404,8 +404,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
   assert.equal(city.stats.facadeLowDropQuads, 2868); // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
   assert.equal(city.stats.facadeLowDropTris, 5736);
-  assert.equal(city.stats.lowSillQuads, 646); // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
-  assert.equal(city.stats.balconyLowQuads, 899); // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
+  assert.equal(city.stats.lowSillQuads, 384); // 18:30: عتبة دور3 انتقلت detail تمويلًا للسور المفتوح (كانت 646) // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
+  assert.equal(city.stats.balconyLowQuads, 1131); // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 394); // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 1056); // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
   assert.equal(city.stats.hiddenFaceTrisSaved, 11682); // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
@@ -476,6 +476,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     const bb = plan.buildings[bl.building];
     return bl.faceKind === 'front' && bl.floor === 4 &&
       Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length);
+  // 18:30 سور دور4 مفتوح: 58 بلكونة x5 quads (قضيب+4 قوائم)
+  // وقمة 1.25م، بعدّ صريح من الخطة لا دلتا.
+  assert.equal(city.stats.balconyRailOpenCount, 58);
+  assert.equal(city.stats.balconyRailOpenQuads, 58 * 5);
+  assert.equal(city.stats.balconyRailTopM, 1.25);
+  assert.equal(city.stats.balconyRailPosts, 4);
   assert.equal(city.stats.glassPatternQuads, 12245); // كل فتحة بخلية نمط
   assert.equal(city.stats.windowAtlasPx, '256x256');
   assert.equal(city.stats.openingFrameLow, 3826); // 16:00: +393 جانبي دور3؛ 16:15: +375 دور4؛ 16:30: +327 دور5 كاملًا في Low (توحة seq1043/1008)
