@@ -24,6 +24,7 @@ export const LOW_LOD = Object.freeze({
   trafficFarOffM: 39,
   castHideM: 80,
   cityChunkHideM: 210,
+  cityOpeningHideM: 185,
 });
 
 function composeMatrix(p, e, s) {

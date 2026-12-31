@@ -3,6 +3,7 @@
 // قدم، قعود يتحرك مع العربية، وأصوات إجرائية أغنى تُقاس بالعقد
 // والكسب في محاكاة AudioContext — لا ادعاء سماع بشري هنا.
 import assert from "node:assert";
+import { readFileSync } from "node:fs";
 import { BONES, makeBoneRig, poseWalk, poseSit, buildJointX,
   WALK_STRIDE, walkCycleFor, walkAmpForSpeed,
   buildPersonGeometry } from "../src/characters/person.mjs";
@@ -235,6 +236,14 @@ check("خطة راكب بفورمانت ثانٍ وهجوم مقطع",
   plan.every(s => s.formant2 > s.formant && s.attack > 0));
 check("معاينة راكب تشتغل عند الطلب بس",
   eng.passengerVoicePreview("warm-male", "greeting") === true);
+
+
+/* r146 توصيل أصوات كانت موجودة بلا حدث: مفتاح/رفع جركن/حطه */
+{
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  for (const name of ["key", "carryLift", "carrySet"])
+    check(`صوت ${name} موصل بحدث لعب في index`, html.includes(`sfx?.('${name}')`));
+}
 
 eng.stopAmbience(); eng.stopEngine(); eng.stopTransients(); eng.close();
 delete globalThis.AudioContext;

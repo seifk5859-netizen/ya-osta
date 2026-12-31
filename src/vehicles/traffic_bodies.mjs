@@ -116,7 +116,8 @@ function microbusParts() {
     B("paint", 0, 2.35, 2.60, 1.92, 0.12, 0.06),        // rear panel above glass
     ...pair(s => B("paint", s * 0.86, 1.98, 2.60, 0.20, 0.62, 0.06)),
     B("paint", 0, 1.18, -2.635, 1.90, 0.38, 0.05),
-    B("paint", 1.01, 0.90, -0.35, 0.03, 0.88, 1.28),    // sliding door (right)
+    // sliding door panel lives in microbusDoorParts(): a separate
+    // animated mesh (r146), not baked into the body bucket.
     ...pair(s => B("paint", s * 1.005, 0.91, -1.72, 0.025, 0.88, 1.12)),
     // accent stripe wrapping the body (Egyptian microbus line colour)
     ...pair(s => B("accent", s * 1.015, 1.00, 0, 0.03, 0.22, 5.18)),
@@ -136,7 +137,7 @@ function microbusParts() {
     B("dark", 0, 0.47, 2.63, 1.86, 0.30, 0.14),
     B("dark", 0, 0.92, -2.655, 1.05, 0.24, 0.04),
     B("dark", 0, 0.70, -2.64, 1.30, 0.14, 0.04),
-    B("dark", 0.995, 0.90, -0.35, 0.02, 0.96, 1.36), // door seam shadow
+    B("dark", 0.985, 0.90, -0.35, 0.02, 0.96, 1.36), // doorway shadow behind sliding door
     B("dark", 1.0, 1.50, 1.225, 0.025, 0.045, 1.85), // sliding rail
     ...pair(s => B("dark", s * 1.02, 1.88, -2.26, 0.18, 0.04, 0.04)),
     ...pair(s => B("dark", s * 1.13, 1.74, -2.26, 0.07, 0.30, 0.18)),
@@ -158,6 +159,21 @@ function microbusParts() {
     ...pair(s => B("metal", s * 1.015, 1.16, 0, 0.02, 0.03, 5.18)),
   ];
   return p;
+}
+
+// Sliding-door panel (right side, closed pose baked at x~1.01,
+// z=-0.35). One merged mesh per microbus; the host slides it +Z
+// along the rail when the bus dwells at a stop. Accent stripe and
+// window ride with the panel, like the real Hiace-style door.
+function microbusDoorParts(accent) {
+  return [
+    B("paint", 1.01, 0.90, -0.35, 0.035, 0.88, 1.28, 0, 0, 0, 0xeef0ec),
+    B("accent", 1.032, 1.00, -0.35, 0.02, 0.22, 1.28, 0, 0, 0, accent),
+    B("glass", 1.015, 1.98, -0.35, 0.03, 0.62, 1.10, 0, 0, 0, 0x16242c),
+    B("paint", 1.01, 1.60, -0.35, 0.035, 0.14, 1.28, 0, 0, 0, 0xeef0ec),
+    B("dark", 1.035, 1.28, -0.92, 0.03, 0.05, 0.22, 0, 0, 0, 0x2b2d2f), // handle
+    B("dark", 1.02, 0.48, -0.35, 0.04, 0.05, 1.28, 0, 0, 0, 0x2b2d2f),  // lower edge
+  ];
 }
 
 function truckParts() {
@@ -959,10 +975,39 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     }
     return nearOn;
   };
+  // Sliding door (microbus only): ONE extra draw, cached geometry
+  // per accent colour, shared near-detail material. Closed pose is
+  // baked into the geometry; setSlidingDoor(0..1) slides it +Z
+  // along the rail with a slight outward bow mid-travel.
+  let doorMesh = null, doorOpen = 0;
+  if (type === "microbus") {
+    let doorMat = matCache.get("nearDetail");
+    if (!doorMat) {
+      doorMat = new THREE.MeshStandardMaterial(
+        { vertexColors: true, roughness: 0.55, metalness: 0.05 });
+      matCache.set("nearDetail", doorMat);
+    }
+    doorMesh = new THREE.Mesh(
+      cachedGeo(THREE, `microbus|door|${accent}`, () =>
+        mergeRows(THREE, microbusDoorParts(accent),
+          row => (row[1] === 0 ? row[11] : row[12]) ?? 0xffffff)),
+      doorMat);
+    doorMesh.name = "microbusSlidingDoor";
+    doorMesh.castShadow = false; doorMesh.receiveShadow = true; // ظل الجسم يغطيه
+    vehicle.add(doorMesh);
+  }
+  const setSlidingDoor = open01 => {
+    if (!doorMesh) return 0;
+    doorOpen = Math.min(1, Math.max(0, Number(open01) || 0));
+    doorMesh.position.z = doorOpen * 1.18;
+    doorMesh.position.x = Math.sin(doorOpen * Math.PI) * 0.045;
+    return doorOpen;
+  };
   // Far LOD (perf slice): body + static wheels (+ motorcycle rider,
   // whose silhouette must not vanish) merged into ONE mesh shown
   // past ~52 m; detailed buckets, near detail and damage hide.
   const farRows = [...rows,
+    ...(type === "microbus" ? microbusDoorParts(accent) : []),
     ...(type === "motorcycle" ? riderParts(accent) : []),
     ...WHEELS[type].flatMap(([wx, wz]) => [
       C("tyre", wx, spec.wheelRadius, wz, spec.wheelRadius, wheelWidth, 12, 0, 0, Math.PI / 2, 0x3a3d40),
@@ -1015,6 +1060,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     glassMat: registry.glassMat ?? null,
     nearDetail: nearMesh, setNearDetail,
     get nearDetailOn() { return nearOn; },
+    slidingDoor: doorMesh, setSlidingDoor,
+    get slidingDoorOpen() { return doorOpen; },
     farMesh, setFarDetail,
     get farDetailOn() { return farOn || trimFarOn; },
     damageOverlay: damageOverlay.mesh,
@@ -1037,6 +1084,6 @@ export function buildTrafficVehicle(THREE, opts = {}) {
 }
 
 export const _PARTS_FOR_TEST = { PART_BUILDERS, WHEELS, GROUPS, TILE,
-  microbusInteriorParts, microbusPeopleParts, riderParts,
+  microbusInteriorParts, microbusPeopleParts, microbusDoorParts, riderParts,
   motorcycleDetailParts, sedanNearParts, truckNearParts, seatedPerson,
   atlasRegistrySize: () => atlasMats.size + atlasWaiters.length };

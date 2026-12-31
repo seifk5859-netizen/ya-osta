@@ -100,7 +100,7 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   console.log(type, "meshes", meshes.length, "visible far", visible.length);
   // Bucket-merged body + one mesh per wheel: microbus 11, truck 10,
   // moto 8. Near-detail, far proxy and damage overlay hidden here.
-  check(`${type} draw-call proxy <= 11`, visible.length <= 11);
+  check(`${type} draw-call proxy <= 12`, visible.length <= 12); // r146 microbus +1 sliding door
   check(`${type} shadow casters are silhouette only`,
     meshes.filter(m => m.castShadow).length <= 5);
   check(`${type} no material arrays`, meshes.every(m => !Array.isArray(m.material)));
@@ -187,6 +187,24 @@ check("atlas wired lazy with flat fallback",
         Math.abs(b.wheelbase_m - (Math.max(...zs) - Math.min(...zs))) < 1e-9);
     }
   }
+}
+
+
+// r146 sliding door: separate animated mesh, slides +Z along rail,
+// far LOD keeps the panel, other types have no door.
+{
+  const { microbusDoorParts } = _PARTS_FOR_TEST;
+  check("door parts exist", microbusDoorParts(0x1763a6).length >= 5);
+  const bus = buildTrafficVehicle(THREE, { type: "microbus", detail: "low" });
+  check("microbus has sliding door mesh",
+    !!bus.userData.slidingDoor && bus.userData.slidingDoorOpen === 0);
+  bus.userData.setSlidingDoor(1);
+  check("door slides back along rail",
+    bus.userData.slidingDoor.position.z > 1 && bus.userData.slidingDoorOpen === 1);
+  bus.userData.setSlidingDoor(0);
+  check("door closes flush", bus.userData.slidingDoor.position.z === 0);
+  const bike = buildTrafficVehicle(THREE, { type: "motorcycle", detail: "low" });
+  check("motorcycle has no sliding door", !bike.userData.slidingDoor);
 }
 
 console.log(`\n${pass} pass, ${fail} fail`);

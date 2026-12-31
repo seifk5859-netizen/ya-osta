@@ -149,7 +149,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     multiplyScalar(k){this.r*=k;this.g*=k;this.b*=k;return this;} }
   const THREE = { Group:Obj, Object3D:class extends Obj{constructor(){super();this.matrix={clone:()=>({})};}},
     Mesh, InstancedMesh:Inst, BoxGeometry:Geo, PlaneGeometry:Geo, CylinderGeometry:Geo,
-    SphereGeometry:Geo, ConeGeometry:Geo, BufferGeometry:Geo, Float32BufferAttribute:Attr,
+    SphereGeometry:Geo, ConeGeometry:Geo, CircleGeometry:Geo, BufferGeometry:Geo, Float32BufferAttribute:Attr,
     Vector3:V3, Color, Matrix4:class{compose(){}}, Quaternion:class{setFromAxisAngle(){return this;}},
     MeshStandardMaterial:class{constructor(o){Object.assign(this,o);}},
     MeshBasicMaterial:class{constructor(o){Object.assign(this,o);}},
@@ -168,11 +168,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // وجنوب 46/83075 ← 38/78268. لا ادعاء FPS.
   // شريحة أداء Low الكلي: دمج معالم/أعمدة/درابزين/نخل/لمبات
   // خفض المدينة 71/49 ← 65/41 mesh (عدّ stub، قبل frustum).
-  city.setQuality('high'); assert.ok(count(city.group) <= 66, `high ${count(city.group)}`);
-  city.setQuality('low'); assert.ok(count(city.group) <= 42, `low ${count(city.group)}`);
+  // شريحة أداء+مدينة: دمج أرض/أعمدة كوبري/كرة نصب/ماء نافورة
+  // خفض الكلي 65/41 ← 61/37 mesh، وإطارات فتحات فوق الدور
+  // الثاني لـdetail خفضت مثلثات Low الكلية ~10k رغم حياة trim
+  // الإضافية تحت (مقاعد/أعلام/مراكب/غسيل/فوانيس/بلاط قطري).
+  city.setQuality('high'); assert.ok(count(city.group) <= 63, `high ${count(city.group)}`);
+  city.setQuality('low'); assert.ok(count(city.group) <= 38, `low ${count(city.group)}`);
   assert.equal(city.stats.cellSize, 120);
   assert.ok(city.stats.chunks >= 40, `chunks ${city.stats.chunks}`);
-  assert.ok(city.stats.chunkTris > 60000, `chunkTris ${city.stats.chunkTris}`);
+  assert.ok(city.stats.chunkTris > 68000 && city.stats.chunkTris < 76000,
+    `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
   assert.ok(center.visibleTris > center.chunkTris * .95,
@@ -181,7 +186,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   const south = city.updateCulling(0, 170);
   assert.ok(south.visibleTris < south.chunkTris * .7,
     `south ${south.visibleTris}/${south.chunkTris}`);
-  assert.ok(count(city.group) <= 31, `low south visible ${count(city.group)}`);
+  assert.ok(count(city.group) <= 27, `low south visible ${count(city.group)}`);
   // الرجوع لـhigh يعيد كل الخلايا (لا إخفاء مسافة خارج Low)
   city.setQuality('high');
   const highSouth = city.updateCulling(0, 170);
@@ -279,6 +284,28 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     ['side-alley', 'cart', 'towel'].includes(k.kind)).length, 0);
   assert.ok(city.stats.cityLifeTris > 3000 && city.stats.cityLifeTris % 12 === 0,
     `cityLifeTris ${city.stats.cityLifeTris}`);
+  // حياة trim الإضافية: كلها صناديق في خلايا قائمة بصفر draw
+  // calls (سقوف 63/38 فوق هي الحكم) وبلا مصدّمات من أنواعها؛
+  // مقاعد الكورنيش صارت ظاهرة في Low لا detail.
+  assert.equal(city.stats.cornicheFlags, 12);
+  assert.equal(city.stats.seaBoats, 5);
+  assert.equal(city.stats.lifeguardTowers, 3);
+  assert.equal(city.stats.beachCabins, 4);
+  assert.ok(city.stats.cornicheBenches >= 26,
+    `benches ${city.stats.cornicheBenches}`);
+  assert.ok(city.stats.laundryCloths > 50, `laundry ${city.stats.laundryCloths}`);
+  assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
+  assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
+  assert.ok(city.stats.trimLifeTris > 2500 && city.stats.trimLifeTris % 12 === 0,
+    `trimLifeTris ${city.stats.trimLifeTris}`);
+  assert.equal(city.plan.colliders.filter(k =>
+    ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
+  // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
+  // detail، فلا واجهة عارية عند مستوى العين في Low.
+  assert.ok(city.stats.openingFrameLow > 1500,
+    `frameLow ${city.stats.openingFrameLow}`);
+  assert.ok(city.stats.openingFrameDetail > 5000,
+    `frameDetail ${city.stats.openingFrameDetail}`);
 });
 
 test('واجهات شارع: أعمدة ركن/حزام/تاج متفاوتة داخل حدود واجهتها وبلا مساس بالخطة', () => {

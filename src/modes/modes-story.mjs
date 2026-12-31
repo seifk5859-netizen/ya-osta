@@ -21,6 +21,7 @@ export const ROAD_CENTERS = [-180, -120, -60, 0, 60, 120, 180];
 export const SIDEWALK_OFFSET = 7.8; // حافة الرصيف: الأسفلت لحد 7م من المحور
 export const PREP_RADIUS = 9; // نطاق تسجيل الوقوف عند محطة/نقطة معاينة
 export const PREP_STOP_SPEED = 0.35; // نفس عتبة الوقوف لاستلام راكب/طلب
+export const SURVEY_DWELL_SEC = 1.2; // وقوف ثابت قبل تسجيل محطة معاينة: لمسة فرامل لحظية لا تسجل
 
 // نقطة على الشبكة الفعلية؟ إحداثي على رصيف طريق (مركز±7.8) والآخر بعيد
 // عن كل تقاطع عرضي، وداخل حدود المدينة القابلة للسواقة.
@@ -184,6 +185,7 @@ export function sanitizePrep(raw) {
     busTrainDone: cleanDone(src.busTrainDone, BUS_LINES.map(l => l.id)),
     truckTrainDone: cleanDone(src.truckTrainDone, TRUCK_LOADS.map(l => l.id)),
     trainEarned: Math.floor(num(src.trainEarned, 0, 0, 1e9)),
+    surveyDwell: num(src.surveyDwell, 0, 0, SURVEY_DWELL_SEC),
   };
 }
 
@@ -417,15 +419,22 @@ export function prepGoalText(state) {
 
 // تسجيل وقوف عند الهدف: قرب + وقوف فعلي + خط نظر مفتوح (المضيف يحسب
 // الحاجز). الإتمام أول مرة بس له بدل؛ الإعادة تقدم بلا فلوس فلا زراعة.
-export function checkPrepArrival(state, pos, speed, { clear = true } = {}) {
+export function checkPrepArrival(state, pos, speed, { clear = true, dt } = {}) {
   const s = sanitizePrep(state);
   const t = prepTarget(s);
-  const none = { state: s, advanced: false, completed: false, rewardEgp: 0, target: t, message: '' };
-  if (!t || !clear || t.training) return none; // أثناء التدريب الوقوف للتدريب بس، لا تسجيل معاينة مزدوج
+  const none = { state: s, advanced: false, completed: false, rewardEgp: 0, target: t, message: '', dwellPct: 0 };
+  if (!t || t.training) return none; // أثناء التدريب الوقوف للتدريب بس، لا تسجيل معاينة مزدوج
   const dx = num(pos?.x, NaN) - t.x, dz = num(pos?.z, NaN) - t.z;
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return none;
-  if (Math.hypot(dx, dz) > PREP_RADIUS || Math.abs(num(speed, Infinity)) >= PREP_STOP_SPEED)
-    return none;
+  if (!clear || Math.hypot(dx, dz) > PREP_RADIUS || Math.abs(num(speed, Infinity)) >= PREP_STOP_SPEED)
+    return { ...none, state: { ...s, surveyDwell: 0 } }; // حركة/ابتعاد/حاجز يصفر عداد الوقوف
+  if (dt !== undefined) { // المضيف يمرر dt: تسجيل بعد وقوف ثابت، لا لمسة فرامل
+    const dwell = Math.min(SURVEY_DWELL_SEC, s.surveyDwell + Math.max(0, num(dt, 0, 0, 1)));
+    if (dwell < SURVEY_DWELL_SEC)
+      return { ...none, state: { ...s, surveyDwell: dwell },
+        dwellPct: Math.round(dwell / SURVEY_DWELL_SEC * 100) };
+    s.surveyDwell = 0;
+  }
   if (t.kind === 'bus') {
     const line = busLineById(t.id);
     if (s.busStopIdx < line.stops.length - 1) {
@@ -490,9 +499,13 @@ export function prepProgress(modeId, stats = {}) {
     return { ...t, current, done: current >= t.target,
       pct: Math.min(100, Math.round(current / t.target * 100)) };
   });
+  const firstOpen = items.find(i => !i.done);
   return { items, doneCount: items.filter(i => i.done).length, total: items.length,
     pct: Math.round(items.reduce((s, i) => s + i.pct, 0) / items.length),
-    ready: items.every(i => i.done) };
+    ready: items.every(i => i.done),
+    nextText: firstOpen
+      ? `الخطوة الجاية: ${firstOpen.label} ${firstOpen.decimals ? firstOpen.current.toFixed(1) : Math.floor(firstOpen.current)}/${firstOpen.target}`
+      : 'التحضير اكتمل ✅' };
 }
 
 /* ================= القصة التقدمية =================
@@ -517,6 +530,15 @@ export const STORY_CHAPTERS = [
     body: 'من سواق بيجري ورا أول راكب لصاحب وردية له اسمه وسمعته وخطوط عارفها محطة محطة. البيت مستور، والعربية ماشية، وبحر النور لسه فيها حكايات على قد ما تسوق.' },
   { id: 'training-shift', title: 'وردية التدريب', trips: 60, day: 14, prep: 2, train: 1,
     body: 'وقفت عند كل محطة بزمنها، لمّيت التذاكر، ومشيت على الجدول — أو حمّلت الحمولة ووصلتها سليمة. ده كان تدريب بالتاكسي، ولسه ما سقتش أتوبيس ولا نقل، بس يوم ما المركبة تجهز هتلاقي سواقها جاهز.' },
+  { id: 'line-and-load', title: 'الخط والحمولة', trips: 85, day: 20, prep: 4, train: 2,
+    bus: 2, truck: 2, busTrain: 1, truckTrain: 1,
+    body: 'بقيت تعرف الخطين والحمولتين محطة محطة ونقطة نقطة، ودرّبت وردية كل نوع بالتاكسي. اللي بيجهزوا الأتوبيس والنقل بقوا يسألوا عنك بالاسم — وسواقة المركبتين نفسها لسه بتتبني.' },
+  { id: 'name-on-line', title: 'اسم على الخط', trips: 110, day: 27, prep: 6, train: 4,
+    bus: 2, truck: 2, busTrain: 2, truckTrain: 2,
+    body: 'اسمك بقى على الخط وفي السوق: ركاب بيستنوك، ومحلات بتندهك لحمولاتها. الوردية ما بقتش نجاة يوم بيوم، بقت مهنة بتتبني — ولسه قدامك كل الخطوط والحمولات تعرفها.' },
+  { id: 'bahr-driver', title: 'سواق بحر النور', trips: 150, day: 35, prep: 8, train: 8,
+    bus: 3, truck: 5, busTrain: 3, truckTrain: 5,
+    body: 'عاينت كل خطوط الأتوبيس وكل حمولات النقل ودرّبت وردياتها كلها بالتاكسي، وحفظت بحر النور شارع شارع. سواقة الأتوبيس والنقل نفسها لسه بتتبني، بس يوم ما تجهز، أول سواق جاهز هو انت.' },
 ];
 
 export function storyState(stats = {}, savedChapter = 0) {
@@ -524,23 +546,29 @@ export function storyState(stats = {}, savedChapter = 0) {
   const day = Math.max(1, Math.floor(num(stats.day, 1, 1, 1e6)));
   const prep = Math.floor(num(stats.prepDone, 0, 0, 1e6));
   const train = Math.floor(num(stats.trainDone, 0, 0, 1e6));
+  const per = { bus: Math.floor(num(stats.busLinesDone, 0, 0, 1e6)),
+    truck: Math.floor(num(stats.truckLoadsDone, 0, 0, 1e6)),
+    busTrain: Math.floor(num(stats.busTrainDone, 0, 0, 1e6)),
+    truckTrain: Math.floor(num(stats.truckTrainDone, 0, 0, 1e6)) };
+  const gates = c => [['trips', trips, c.trips, 'مشوار'], ['day', day, c.day, 'يوم وردية'],
+    ['prep', prep, c.prep || 0, 'معاينة خط/حمولة'], ['train', train, c.train || 0, 'تدريب وردية'],
+    ['bus', per.bus, c.bus || 0, 'خط أتوبيس معاين'], ['truck', per.truck, c.truck || 0, 'حمولة معاينة'],
+    ['busTrain', per.busTrain, c.busTrain || 0, 'تدريب خط'], ['truckTrain', per.truckTrain, c.truckTrain || 0, 'تدريب حمولة']]
+    .map(([key, current, target, label]) => ({ key, current, target, label,
+      done: current >= target, pct: target ? Math.min(100, Math.round(current / target * 100)) : 100 }));
   let idx = 0;
-  STORY_CHAPTERS.forEach((c, i) => {
-    if (trips >= c.trips && day >= c.day && prep >= (c.prep || 0) && train >= (c.train || 0)) idx = i;
-  });
+  STORY_CHAPTERS.forEach((c, i) => { if (gates(c).every(g => g.done)) idx = i; });
   idx = Math.max(idx, Math.min(STORY_CHAPTERS.length - 1,
     Math.floor(num(savedChapter, 0, 0, STORY_CHAPTERS.length - 1))));
   const chapter = STORY_CHAPTERS[idx];
   const next = STORY_CHAPTERS[idx + 1] || null;
+  const requirements = next ? gates(next).filter(g => g.target > 0) : [];
+  const progressPct = next && requirements.length
+    ? Math.round(requirements.reduce((sum, g) => sum + g.pct, 0) / requirements.length) : 100;
   const goal = next
-    ? `الفصل الجاي «${next.title}»: ${[
-        trips < next.trips ? `لسه ${next.trips - trips} مشوار` : null,
-        day < next.day ? `ويوم ${next.day} من الوردية (انت في يوم ${day})` : null,
-        prep < (next.prep || 0)
-          ? `وعاين ${next.prep - prep} خط/حمولة من المودات (عاينت ${prep})` : null,
-        train < (next.train || 0)
-          ? `وخلّص تدريب وردية واحد من المودات بعد معاينة خطه/حمولته (خلصت ${train})` : null,
-      ].filter(Boolean).join(' ') || 'قربت جدًا'}`
+    ? `الفصل الجاي «${next.title}» (${progressPct}%): ${requirements.filter(g => !g.done)
+        .map(g => `لسه ${g.target - g.current} ${g.label} (${g.current}/${g.target})`)
+        .join('، و') || 'قربت جدًا'}`
     : 'وصلت لآخر فصل مكتوب — الوردية مكملة وحكايتك بتتكتب بالمشاوير.';
   const familyNeed = num(stats.familyNeed, 0, 0);
   const familyPaid = num(stats.familyPaid, 0, 0);
@@ -553,7 +581,7 @@ export function storyState(stats = {}, savedChapter = 0) {
       : familyNeed > 0
         ? `النهاردة (يوم ${day}): فاضل ${Math.max(0, Math.ceil(familyNeed - familyPaid))}ج على طلبات البيت${hour >= 20 ? ' والليل قرب يقفل الوردية' : ''}.`
         : `النهاردة (يوم ${day}): وردية جديدة على شوارع بحر النور.`;
-  return { index: idx, total: STORY_CHAPTERS.length, chapter, next, goal, dayLine,
+  return { index: idx, total: STORY_CHAPTERS.length, chapter, next, goal, dayLine, requirements, progressPct,
     returning: idx > 0 || trips > 0 || day > 1,
     headline: idx === 0 && trips === 0 && day === 1
       ? '🌅 حكاية الوردية'

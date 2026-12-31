@@ -731,13 +731,13 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r146 · 2026-12-31'; // actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 146 فوق رأس 5f93fdc47ab8: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r147 · 2026-12-31'; // وردية ليل r147 فوق توحة r146: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
     if (sv && typeof sv === 'object' && Object.keys(sv).length) { // r78 أي حفظ (مشوار/موضع بس) له مخرج وردية جديدة
       const el = document.getElementById('saveState'), ng = document.getElementById('newGameBtn');
-      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 7) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
+      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 10) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {}
@@ -1714,7 +1714,7 @@ const game = {
   rentDebt: snum(save.rentDebt, 0, 0, 1e9), installmentDebt: snum(save.installmentDebt, 0, 0, 1e9), // r70 سقف حفظ/تهيئة كسقف الاستحقاق وإلا دين فوق مليون يتبخر عند reload
   lastRentDay: Math.floor(snum(save.lastRentDay, 0, 0, 5e7)), // r60: سقف يغطي يوم totalHours=1e9 (41.6M) — قص 1e6 كان يبعث دين الإيجار/القسط بعد سداده وإعادة التحميل
   lastInstallmentDay: Math.floor(snum(save.lastInstallmentDay, 0, 0, 5e7)),
-  storyChapter: Math.floor(snum(save.storyChapter, 0, 0, 7)), // فصل القصة لا يتراجع للراجع
+  storyChapter: Math.floor(snum(save.storyChapter, 0, 0, 10)), // فصل القصة لا يتراجع للراجع
   prep: sanitizePrep(save.prep), // اختيار خط/حمولة وتقدم معاينتهما محفوظان ومنقيان
   storyFamilyDays: Math.floor(snum(save.storyFamilyDays, 0, 0, 1e6)),
   storyFamilyDay: Math.floor(snum(save.storyFamilyDay, 0, 0, 5e7)),
@@ -2083,7 +2083,7 @@ function payloadBody() {
     installmentDebt: clean(game.installmentDebt, 'installmentDebt', 0, 0, 1e9),
     lastRentDay: Math.floor(clean(game.lastRentDay, 'lastRentDay', 0, 0, 5e7)),
     lastInstallmentDay: Math.floor(clean(game.lastInstallmentDay, 'lastInstallmentDay', 0, 0, 5e7)),
-    storyChapter: Math.floor(clean(game.storyChapter, 'storyChapter', 0, 0, 7)),
+    storyChapter: Math.floor(clean(game.storyChapter, 'storyChapter', 0, 0, 10)),
     prep: sanitizePrep(game.prep), // اختيار/تقدم/إتمام المعاينة يسافر مع الحفظ منقى
     storyFamilyDays: Math.floor(clean(game.storyFamilyDays, 'storyFamilyDays', 0, 0, 1e6)),
     storyFamilyDay: Math.floor(clean(game.storyFamilyDay, 'storyFamilyDay', 0, 0, 5e7)),
@@ -2805,7 +2805,7 @@ function toggleHeroMode() {
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
     else { showPrepObjectiveIfIdle(); schedulePassengerOffer(Math.min(offerTimer, 1)); }
-    slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️' : ''));
+    slice?.sfx?.('key'); if (poured > 0.01) slice?.sfx?.('carrySet'); slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️' : ''));
   }
 }
 $('phoneBtn').onclick = () => { // phoneAria99 حالة الفتح تتزامن مع العرض لا تكذب على قارئ الشاشة
@@ -2858,7 +2858,7 @@ $('startBtn').onclick = () => {
   let startCharged = false;
   if (offersLive && (game.phoneDead || (Number.isFinite(slice?.phone?.battery) && slice.phone.battery <= 0.05))) { const b0 = slice?.charge?.(90); // game.phoneDead من مزامنة الشريحة الواقفة قبل البدء قد لا يكون معروفًا بعد: بطارية الموبايل نفسها هي الحكم
     startCharged = Number.isFinite(b0) && b0 > 0.05; if (startCharged) game.phoneDead = false; }
-  if (heroMode === 'drive') slice?.sfx?.('belt');
+  if (heroMode === 'drive') { slice?.sfx?.('key'); slice?.sfx?.('belt'); } // مفتاح/ريموت عند بدء الوردية ثم حزام
   refreshHUD();
   { const exitHint = matchMedia('(pointer:coarse)').matches ? 'وزر انزل على الشاشة في أي وقفة' : 'ودوس F في أي وقفة عشان تنزل'; // r69 تعليمات لمس بلا مفاتيح كيبورد
   // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
@@ -2893,13 +2893,13 @@ function interact() {
       if (d.paid > 0) slice?.ledger?.('جركن بنزين', -d.paid);
       if (d.debt > 0) slice?.ledger?.('دين جركن بنزين', -d.debt, { cash: false });
       game.money -= d.paid; game.fuelDebt += d.debt;
-      game.jerrycanLiters += d.buyL; const savedJ = persist(); refreshHUD(); slice?.event?.('fuelStart');
+      game.jerrycanLiters += d.buyL; const savedJ = persist(); refreshHUD(); slice?.event?.('fuelStart'); slice?.sfx?.('carryLift'); // رفع الجركن المليان في الإيد
       return toastSaved(savedJ, d.debt > 0 ? `خدت جركن ${fmtL(d.buyL)} لتر: ${d.paid}ج نقدًا + ${d.debt}ج دين ⛽ هيتخصم من أول أجرة` : `مليت جركن ${fmtL(d.buyL)} لتر بـ ${d.cost} ج ⛽ ارجع للتاكسي`);
     }
     if (game.jerrycanLiters > 0.01 && needL > 0.01) {
       const poured = Math.min(game.jerrycanLiters, needL);
       vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
-      player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); const savedP = persist(); refreshHUD();
+      player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); slice?.sfx?.('carrySet'); const savedP = persist(); refreshHUD(); // حط الجركن بعد الصب
       return toastSaved(savedP, `صبّيت ${fmtL(poured)} لتر من الجركن ⛽`);
     }
     if (needL <= tank * 0.02) { // r69 نفس قرار الكابشن: جركن بدل رفض
@@ -2908,7 +2908,7 @@ function interact() {
       if (jd.paid > 0) slice?.ledger?.('جركن بنزين', -jd.paid);
       if (jd.debt > 0) slice?.ledger?.('دين جركن بنزين', -jd.debt, { cash: false });
       game.money -= jd.paid; game.fuelDebt += jd.debt; game.jerrycanLiters += jd.buyL;
-      const savedJ2 = persist(); refreshHUD(); slice?.event?.('fuelStart');
+      const savedJ2 = persist(); refreshHUD(); slice?.event?.('fuelStart'); slice?.sfx?.('carryLift');
       return toastSaved(savedJ2, jd.debt > 0 ? `مليت جركن ${fmtL(jd.buyL)} لتر: ${jd.paid}ج نقدًا + ${jd.debt}ج دين ⛽` : `مليت جركن ${fmtL(jd.buyL)} لتر بـ ${jd.cost} ج ⛽`); }
     const d = fuelDecision(true);
     if (d.reason === 'debtcap') return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
@@ -3264,6 +3264,22 @@ function step(dt) {
     const tAccel = t.vehicle.accel ?? (t.vehicle.speed - (t.prevSpeed ?? t.vehicle.speed)) / Math.max(dt, 1e-3);
     t.prevSpeed = t.vehicle.speed;
     if (t.mesh.userData.tailMat) t.mesh.userData.tailMat.emissiveIntensity = tAccel < -.6 ? 2.4 : .35;
+    { // باب ميكروباص منزلق: يقف وقفة ركاب حقيقية فيفتح على السكة بصوته، ويقفل قبل ما يتحرك
+      if (t.type === 'microbus' && t.mesh.userData.setSlidingDoor) {
+        const dwell = t.vehicle.speed < 0.3;
+        t._doorWait = dwell ? (t._doorWait || 0) + dt : 0;
+        const want = t._doorWait > 1.2 ? 1 : 0;
+        const cur = t._doorOpen || 0;
+        if (cur !== want) {
+          const nxt = clamp(cur + (want ? dt / 0.9 : -dt / 0.7), 0, 1);
+          if ((cur === 0 && nxt > 0) || (cur === 1 && nxt < 1)) {
+            const pd = Math.hypot(t.mesh.position.x - actorX0, t.mesh.position.z - actorZ0);
+            if (pd < 30) slice?.sfx?.('slidingDoor'); // صوت الباب للقريب بس
+          }
+          t._doorOpen = nxt;
+          t.mesh.userData.setSlidingDoor(nxt);
+        }
+      } }
     // خبطة مرور: تهدئة 0.8ث لكل عربية فلا ضرر كل إطار، وتشمل مرورًا صدم
     // تاكسي واقفًا أو بطلًا على رجليه، والضرر على قدر سرعة الاقتراب
     { // تلامس مرور↔ماشي/بطل/راكب منتظر: وقوف فوري لا دهس ومرور خلال الجسم
@@ -3526,7 +3542,12 @@ function step(dt) {
           const why = 'اقف خالص عند نقطة المعاينة عشان تتسجل 🛑';
           if ($('objective').textContent !== why) $('objective').textContent = why;
         }
-        const res = checkPrepArrival(game.prep, player.pos, player.speed, { clear: clearPrep });
+        const res = checkPrepArrival(game.prep, player.pos, player.speed, { clear: clearPrep, dt });
+        if (!res.advanced && res.dwellPct > 0) { // وقوف ثابت بيتسجل: نسبة ظاهرة لا تسجيل صامت
+          game.prep = res.state;
+          const why = `اثبت واقف عند نقطة المعاينة… ${res.dwellPct}% 🛑`;
+          if ($('objective').textContent !== why) $('objective').textContent = why;
+        } else if (game.prep.surveyDwell) game.prep = res.state;
         if (res.advanced) {
           game.prep = res.state;
           if (res.rewardEgp > 0) { game.money += res.rewardEgp;

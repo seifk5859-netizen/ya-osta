@@ -138,7 +138,7 @@ check("veteran returning sees late chapter, not day-1 intro",
   veteran.dayLine.includes("طلبات البيت خلصانة"));
 check("survey chapter needs a real surveyed line/load, goal names it",
   storyState({ trips: 40, day: 9, prepDone: 0 }).index === 4 &&
-  /عاين 1 خط\/حمولة/.test(storyState({ trips: 40, day: 9, prepDone: 0 }).goal) &&
+  /1 معاينة خط\/حمولة/.test(storyState({ trips: 40, day: 9, prepDone: 0 }).goal) &&
   storyState({ trips: 40, day: 9, prepDone: 1 }).index === 5);
 check("chapter never regresses below saved chapter",
   storyState({ trips: 0, day: 1 }, 3).index === 3);
@@ -146,9 +146,27 @@ check("debts lead the day line", storyState({ trips: 10, day: 3, debts: 700 }).d
 check("both gates required: trips alone do not skip days",
   storyState({ trips: 100, day: 1 }).index === 1 &&
   storyState({ trips: 0, day: 30 }).index === 0);
-const end = storyState({ trips: 500, day: 60, prepDone: 3, trainDone: 1 });
+const end = storyState({ trips: 500, day: 60, prepDone: 8, trainDone: 8,
+  busLinesDone: 3, truckLoadsDone: 5, busTrainDone: 3, truckTrainDone: 5 });
 check("final chapter has no fake next goal",
   end.index === STORY_CHAPTERS.length - 1 && end.next === null && /آخر فصل/.test(end.goal));
+check("chapters 9-11 gated per type, progress reported",
+  STORY_CHAPTERS.length === 11 &&
+  storyState({ trips: 500, day: 60, prepDone: 3, trainDone: 1 }).index === 7 &&
+  storyState({ trips: 90, day: 21, prepDone: 4, trainDone: 2,
+    busLinesDone: 2, truckLoadsDone: 2, busTrainDone: 1, truckTrainDone: 1 }).index === 8 &&
+  storyState({ trips: 90, day: 21, prepDone: 4, trainDone: 2,
+    busLinesDone: 2, truckLoadsDone: 2, busTrainDone: 1 }).index === 7);
+{
+  const mid = storyState({ trips: 70, day: 16, prepDone: 2, trainDone: 1 });
+  check("next chapter requirements + progressPct",
+    mid.requirements.length > 0 && mid.progressPct > 0 && mid.progressPct < 100 &&
+    mid.goal.includes(mid.progressPct + "%"));
+}
+check("prepProgress nextText names one next step",
+  /الخطوة الجاية/.test(prepProgress("bus", {}).nextText) &&
+  prepProgress("truck", { trips: 99, money: 9999, familyDays: 9,
+    truckLoadsDone: 2, truckTrainDone: 1 }).nextText.includes("اكتمل"));
 check("finale also gated on surveys and a finished training shift",
   storyState({ trips: 500, day: 60, prepDone: 1 }).index === 5 &&
   storyState({ trips: 500, day: 60, prepDone: 3, trainDone: 0 }).index === 6 &&
@@ -268,6 +286,21 @@ check("charge from zero near taxi, P opens after successful charge",
   index.includes("nearTaxi") && index.includes("دوس P يفتح"));
 check("prep bars are labelled progressbars",
   index.includes('aria-label="تقدم تحضير الأتوبيس"') && index.includes('aria-label="تقدم تحضير النقل"'));
+
+
+// r146 survey dwell: host dt requires a fixed stop, movement resets
+{
+  let dp = chooseBusLine(sanitizePrep(null), "corniche");
+  const stop = BUS_LINES[0].stops[0];
+  let dr = checkPrepArrival(dp, stop, 0, { dt: 0.5 });
+  check("survey dwell accumulates, no instant register",
+    !dr.advanced && dr.dwellPct > 0 && dr.state.surveyDwell === 0.5);
+  dr = checkPrepArrival(dr.state, stop, 3, { dt: 0.5 });
+  check("moving resets survey dwell", !dr.advanced && dr.state.surveyDwell === 0);
+  dr = checkPrepArrival(dr.state, stop, 0, { dt: 0.6 });
+  dr = checkPrepArrival(dr.state, stop, 0, { dt: 0.6 });
+  check("fixed stop 1.2s registers the survey stop", dr.advanced);
+}
 
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);
