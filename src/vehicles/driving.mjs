@@ -24,6 +24,13 @@ const clampOr = (v, lo, hi, fallback) =>
 // Heading stays in [-PI, PI] forever: circling a block for an hour must not
 // grow it to thousands of radians in state, saves, or the render transform.
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Automatic-gear rpm from road speed: rpm is proportional to speed
+// within a gear and each gear tops out at the same 4100, so an
+// upshift lands at 4100*k/(k+1) (2050/2733/3075/3280), not at idle.
+// The old band sawtooth (900 + band*3200) collapsed 4097 -> 997 at
+// every 32 km/h boundary on the taxi and cruised 97 km/h at 993 rpm.
+// One helper for step and restore so the two cannot drift apart.
+const autoSpeedRpm = (frac, gear) => gear > 0 ? 4100 * frac / (gear / 5) : 0;
 
 export function tankLiters(v) {
   return Math.max(1, finite(v.spec.physics.tank_liters, 45));
@@ -114,14 +121,17 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   v.overheated = v.engineTempC > 115;
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
   v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
-  // At exactly top speed the band wraps to 0 and rpm fell to near idle;
-  // the top of the last gear is full band, not the start of a sixth.
-  const band = frac >= 1 ? 1 : (frac * 5) % 1;
+  // Restored rpm is the step formula at zero throttle: at a shift
+  // boundary (32/64/96/128 km/h on the taxi) it reads the new gear's
+  // landing rpm (2050/2733/3075/3280), not the old idle 900, and at
+  // top speed the last gear reads its 4100 top, not a wrapped band.
   // A restored reversing car is in gear too: rpm follows reverse speed
   // (same floor the step applies), not idle at -15 km/h.
   const revBand = clamp01(-v.speed / 4.2);
   v.rpm = v.fuelLiters > 0
-    ? Math.round(900 + Math.max(band * 3200, revBand * 1400)) : 0;
+    ? Math.round(Math.max(900,
+        v.speed > 0 ? autoSpeedRpm(frac, v.gear) : 0,
+        900 + revBand * 1400)) : 0;
   return v;
 }
 
@@ -375,13 +385,28 @@ function substep(v, input, dt) {
   v.wear = clamp01(v.wear + Math.max(throttle, reverse * 0.5) *
     clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
 
-  // Automatic gears from speed fraction; rpm follows within the gear band.
+  // Automatic gears from speed fraction; rpm is proportional to road
+  // speed within the gear (autoSpeedRpm), so upshifts land at
+  // 2050/2733/3075/3280 instead of collapsing to idle, and cruise
+  // rpm follows the gear the car is actually in. Throttle adds
+  // torque-converter slip that is large at launch (full throttle
+  // from rest reads the 2200 stall floor, ~2230 at 10 km/h) and
+  // fades to 350 at speed, so tip-in is audible in a jam without
+  // cruise sounding strained. The reverse floor is unchanged for
+  // speed <= 0 (manual full reverse 2300, auto settle ~1790); the
+  // speed term is gated on forward motion so it can never stack
+  // onto reverse. Gear boundaries are still equal fifths of top
+  // speed with no hysteresis or economy shift map — declared open:
+  // light-throttle cruise still holds a lower gear than a real
+  // automatic would (90 km/h in 3rd at ~3850) and hovering on a
+  // boundary flips gear/rpm per crossing.
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
   v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
-  const band = frac >= 1 ? 1 : (frac * 5) % 1; // top of last gear, see restore
+  const speedRpm = v.speed > 0 ? autoSpeedRpm(frac, v.gear) : 0;
+  const slip = throttle * Math.max(350, 1400 - 45 * Math.max(v.speed, 0) * 3.6);
   v.rpm = v.fuelLiters > 0
-    ? Math.round(900 + Math.max(throttle * 900, reverse * 1400,
-        revBand * 1400) + band * 3200)
+    ? Math.round(Math.max(900 + throttle * 1300, speedRpm + slip,
+        900 + Math.max(reverse, revBand) * 1400))
     : 0; // empty tank: engine off, audio and dashboard must say so
   return v;
 }
