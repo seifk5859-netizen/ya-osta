@@ -225,6 +225,13 @@
   #gearState.warn{background:#ffd54f;color:#7f0000}
   #rpmWrap{width:88%;height:14px;margin-top:5px;border-radius:7px;background:#26160a;overflow:hidden;border:2px solid #ffb300}
   #rpmFill{height:100%;width:15%;background:linear-gradient(90deg,#2e7d32,#f9a825 62%,#c62828);transition:width .14s linear}
+
+  /* r180 seq874/891/893: إيدين طارة بصوابع مرسومة لا كتل صامتة، وطارة أصغر على 360 لا تركب زرارين، ومينيماب فوق صف غيار المانويل */
+  .wheelHand{background:repeating-linear-gradient(180deg,#e0ac82 0 7px,#8a5a33 7px 9px),linear-gradient(180deg,#e0ac82,#b97a4e);box-shadow:inset -4px 0 6px #6d452566}
+  .wheelHand::after{content:'';position:absolute;top:16px;width:12px;height:22px;border-radius:8px;background:#e0ac82;border:2px solid #6d4525}
+  #handL::after{right:-9px;transform:rotate(-24deg)}#handR::after{left:-9px;transform:rotate(24deg)} /* r180 إبهامين ناحية مركز الطارة */
+  @media (max-width:400px) and (min-height:421px){#wheelHud{width:84px;height:84px;bottom:calc(176px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 34px) 50%}#handR{transform-origin:calc(50% - 34px) 50%}}
+  @media (pointer:coarse) and (min-height:421px){body:has(#touha-drive.td-manual) #minimap{bottom:calc(312px + env(safe-area-inset-bottom,0px))}} /* r180 مينيماب المانويل فوق صف الغيار لا مدفونة وراه */
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -956,7 +963,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r179 · 2026-12-31'; // r179 حركة بزمن حقيقي/تبويب/صوت + جامع/مستشفى/كوبري فوق r178
+const BUILD_STAMP = 'build r180 · 2026-12-31'; // r179 حركة بزمن حقيقي/تبويب/صوت + جامع/مستشفى/كوبري فوق r178
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
