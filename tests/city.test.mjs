@@ -364,6 +364,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
   assert.equal(city.stats.shopBladePanelTopY, 3.15); // 17:00 يافطة عمودية خُفضت 10سم فلا تقصها العارضة (قاعها 3.22)
   assert.ok(city.stats.shopBladeArmTopY <= 3.195);
+  // 17:15 قُصّرت اللوحة 8سم: قاعها 2.43م = خلوص 2.25م فوق رصيف .18م،
+  // فوق معيار المشاة 2.2م (كانت 2.17م، نقد توحة seq1109)
+  assert.equal(city.stats.shopBladePanelBottomY, 2.43);
+  assert.ok(city.stats.shopBladePanelBottomY - .18 >= 2.2,
+    `blade clearance ${city.stats.shopBladePanelBottomY - .18}`);
+  assert.ok(Math.abs(city.stats.shopBladePanelTopY -
+    city.stats.shopBladePanelBottomY - .72) < 1e-9);
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
   assert.equal(city.stats.facadeLowDropQuads, 3130); // 16:30: -393 سطح عمود ركن/تاج محذوف أصلًا لا ساقط في Low (كان 3523)
   assert.equal(city.stats.facadeLowDropTris, 6260);
