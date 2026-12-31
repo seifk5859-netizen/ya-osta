@@ -481,6 +481,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // (بلاطة/صدر/خدود/درابزين = 12 quad) تُستنسخ لكل بلكونة في detail،
   // وبابها الغائر في هندسة الفتحات تحت. تكييفات على الحائط جنب الشبابيك.
   const acMats = [], tankMats = [], dishMats = [], awningMats = [], awningColors = [];
+  const awningVariants = new Set(); // تنوع ميل/عمق/سمك المظلات لكل محل (سماح)
   {
     const conc = rgb(0xbfae94), concD = rgb(0x9a8a70), railC = rgb(0x37474f);
     const Q = (x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, c, want) =>
@@ -512,19 +513,32 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       if (rnd() < .4) { const uu = u + 1.05; // تكييف على الحائط جنب شباك داخلي
         acMats.push(M(b.x + dir[0] * (front + .3) + tan[0] * uu, f * 3.1 + .62,
           b.z + dir[1] * (front + .3) + tan[1] * uu, dir[1] ? .9 : .5, .7, dir[1] ? .5 : .9)); }
-    if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)،
+    if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)
       const aw = Math.min((span - 3.4) * .92, 11);
-      // مظلات مخططة حقيقية (سوبر ماركت/عصير/جزارة): 9 شرائح قماش
-      // متناوبة لون اليافطة/أبيض مكسور في نفس bucket المظلات، بلا
-      // draw call جديد وبلا rnd؛ المركز -1.2 والارتفاع 3.38 والعمق
-      // 1.6م كما هي فلا مساس بباي المدخل ولا قاع اليافطة. باقي
-      // الأنواع شريحة واحدة بلونها كما كانت.
+      // مظلات مايلة غير منتظمة لكل محل (سماح، seq432 مدينة مش
+      // مربعات): كانت كلها صندوقًا مسطحًا واحدًا y=3.38 عمق1.6
+      // سمك.14. دلوقتي بهاش موضع حتمي بلا rnd (لا تتزحزح المدينة):
+      // ميل 9-16 درجة نازل لبره، عمق 1.30-1.80م، سمك .09-.15م،
+      // وحافة الحائط 3.40-3.45م تحت إطار اليافطة (قاعه 3.46) مع
+      // سقف هبوط .42م فالحافة الخارجية >=2.98م فوق الراس. نفس
+      // bucket ونفس عدد الشرائح والمثلثات وبلا draw call جديد؛
+      // المخططة 9 شرائح متناوبة كما هي وباقي الأنواع شريحة واحدة.
+      let ah = Math.imul(Math.round(b.x * 100), 0x9E3779B1) ^
+        Math.imul(Math.round(b.z * 100), 0x85EBCA6B) ^ 0xA24B5EED;
+      ah ^= ah >>> 13; ah = Math.imul(ah, 0xC2B2AE35); ah ^= ah >>> 16;
+      const slope = (9 + ((ah >>> 0) % 8)) * Math.PI / 180; // 9..16deg
+      const depth = Math.min(1.3 + ((ah >>> 3) % 6) * .1, .42 / Math.sin(slope));
+      const thick = .09 + ((ah >>> 6) % 4) * .02; // .09..15
+      const wallY = 3.4 + ((ah >>> 8) % 6) * .01; // 3.40..3.45
+      awningVariants.add(`${Math.round(slope * 180 / Math.PI)}/${depth.toFixed(2)}/${thick.toFixed(2)}`);
+      const cn = depth / 2 * Math.cos(slope), cy = wallY - depth / 2 * Math.sin(slope);
       const seg = b.shop.awning.startsWith('striped_') ? 9 : 1;
       for (let i = 0; i < seg; i++) {
         const u = -1.2 - aw / 2 + aw * (i + .5) / seg;
-        awningMats.push(M(b.x + dir[0] * (front + .8) + tan[0] * u, 3.38,
-          b.z + dir[1] * (front + .8) + tan[1] * u,
-          dir[1] ? aw / seg : 1.6, .14, dir[1] ? 1.6 : aw / seg));
+        awningMats.push(M(b.x + dir[0] * (front + cn) + tan[0] * u, cy,
+          b.z + dir[1] * (front + cn) + tan[1] * u,
+          dir[1] ? aw / seg : depth, thick, dir[1] ? depth : aw / seg,
+          0, dir[1] * slope, -dir[0] * slope));
         awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.signBg));
       }
     }
@@ -1315,13 +1329,18 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // .3 لا .09، فحص agent04/07) فيتوهج كل محل بكلفنه ودرجته وتدرج
   // قريب/بعيد 1.9. الشدة صفر افتراضيًا حتى يحرّكها المضيف بالغسق،
   // فالنهار مطابق لما قبل النقل. يستقبل ظلًا ولا يلقي (بركة ضوء).
-  const spillMat = std({ roughness: .85, emissive: 0xffffff, emissiveIntensity: 0 });
+  // color أسود + discard عند توهج صفري (فحص agent01): الأسود وحده
+  // يترك شريطًا أسود معتمًا نهارًا، والـdiscard يلغي الفراجمنت
+  // فيبان الرصيف؛ العتبة .0001 تتحقق عند dusk~.001 فلا pop-in،
+  // وتوهج الليل 1.35*dusk*vColor كما هو بلا diffuse ملوّن.
+  const spillMat = std({ color: 0x000000, roughness: .85, emissive: 0xffffff, emissiveIntensity: 0 });
   spillMat.onBeforeCompile = sh => {
     if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
       console.warn('shop spill: shader chunk missing, night tint skipped');
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor;');
+      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor;' +
+      '\n\tif (max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b) < 0.0001) discard;');
   };
   spillMat.customProgramCacheKey = () => 'shop-spill-emissive-instancecolor';
   inst(boxGeo, spillMat, spillMats, { colors: spillColors, receive: true });
@@ -1330,7 +1349,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
     palmDrawCalls: 3, lamps: plan.lamps.length,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
-    spillStrips: spillMats.length, awningSegs: awningMats.length,
+    spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
