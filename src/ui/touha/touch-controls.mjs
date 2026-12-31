@@ -516,8 +516,9 @@ export function reduceModeSwitch(state) {
   state.runLatch = false; state.fired = [];
   state.steerDrag = {}; state.steerStash = {}; state.steerPointer = null;
   state.edgeOrigin?.clear();
-  // active = exactly the pointers still held on shared buttons
-  state.active = new Set();
+  // r197 إصبع نازل فعليًا على زر خاص بالوضع القديم يفضل حيًا للانزلاق:
+  // إعادة بناء active من المشتركة بس كانت تموّته حتى الرفع وإعادة الدوس
+  if (!(state.active instanceof Set)) state.active = new Set();
   for (const k of ['gas', 'brake', 'left', 'right'])
     for (const pid of state.held[k] ?? []) state.active.add(pid);
   state.lastSteer = state.held.left?.size && state.held.right?.size ? state.lastSteer

@@ -117,7 +117,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode !== 'drive') return { ok: false, reason: 'not_driving' };
       if (phoneOpen) return { ok: false, reason: 'phone_open' }; // إيد على الموبايل: لا نقلة تظهر متأخرة بعد قفله
-      const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7;
+      const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7; doorLeft = 0; /* r197 مسكة فتيس كانت تموت مختفية ورا مسكة باب الركوب 0.8ث: اليد تنتقل للفتيس */
       return { ok: true, grip: apply() };
     },
     doorPull(seconds = 0.8) { // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها

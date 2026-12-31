@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r198-2026-12-31';
+const BUILD = 'r199-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -135,16 +135,16 @@ function revalidateAsset(event, request) {
 // محدودة عند غياب الكاش. رد خطأ من الشبكة لا يُحفظ ولا يحل محل نسخة
 // سليمة مخزنة، وغياب الكاش والشبكة معًا يفشل صراحة بدل تعليق أبدي.
 async function networkFirst(event, request, timeoutMs, cacheKey) {
+  // r197 لقطة بناء واحدة: الكود المخزن في كاش البناء الحالي متسق بتعريفه
+  // (precache ذرّي)، وnetwork-first لكل ملف بمهلته كان يخلط صفحة جديدة
+  // بموديولات قديمة على شبكة بطيئة ويكتب الجديد فوق كاش القديم نهائيًا.
+  const cached = await matchCurrent(cacheKey);
+  if (cached) return cached;
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
-    if (response.ok) {
-      cacheOk(event, cacheKey, response);
-      return response;
-    }
-    return (await matchCurrent(cacheKey)) || response;
+    if (response.ok) cacheOk(event, cacheKey, response);
+    return response;
   } catch (err) {
-    const cached = await matchCurrent(cacheKey);
-    if (cached) return cached;
     return fetchWithTimeout(request, FALLBACK_TIMEOUT_MS);
   }
 }

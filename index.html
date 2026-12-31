@@ -254,7 +254,7 @@
     #top .stat{font-size:calc(12px*var(--tp-text,1));line-height:1.4}
     #phoneBtn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));min-height:48px;padding:8px 10px;font-size:14px;border-radius:12px}
     #pauseBtn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(118px + env(safe-area-inset-left,0px));min-width:48px;min-height:48px;border-radius:12px}
-    #objective{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(150px,44vw);padding:6px 10px;font-size:calc(13px*var(--tp-text,1));line-height:1.4;border-radius:12px}
+    #objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(150px,44vw) /* r197 زر اللوج 64-112 كان يغطي حبة الهدف كلها */;padding:6px 10px;font-size:calc(13px*var(--tp-text,1));line-height:1.4;border-radius:12px}
     #speed{top:auto;bottom:calc(186px + env(safe-area-inset-bottom,0px));left:calc(8px + env(safe-area-inset-left,0px));width:66px;min-height:66px;padding:4px 3px;border-radius:20px}
     #speedVal{font-size:24px}#needle{height:22px;top:5px}#speedArc{height:38px;left:5px;right:5px}
     #gearVal{font-size:16px!important;padding:0 7px}#gearState{font-size:10px}
@@ -264,7 +264,7 @@
     body:has(#touha-drive.td-manual) #minimap{bottom:calc(190px + env(safe-area-inset-bottom,0px))}
     #wheelHud{display:none}
     #dialogue{bottom:calc(262px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));padding:8px 12px;font-size:15px;border-radius:12px}
-    #phone{top:calc(62px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:10px;border-radius:16px}
+    #phone{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:min(300px /* r197 زر اللوج كان يغطي ترويسة الموبايل */,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:10px;border-radius:16px}
     #phone .app{padding:8px 10px;margin:6px 0;font-size:13px;line-height:1.6}
     #start .card{padding:34px 12px 12px;gap:8px;border-radius:18px} /* r194 شريط الشطرنج 22px كان يركب اللوجو بحشو 12 */
     #start .ya-logo{width:44px;height:44px}
@@ -296,6 +296,7 @@
     #start .card{padding:10px 14px;gap:6px;border-radius:18px}
     #start h1{font-size:22px}
     #startBtn{min-height:50px;font-size:18px;padding:10px 24px;border-radius:14px}
+    #phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))} /* r197 لاندسكيب واسع: الموبايل تحت زر اللوج لا تحته */
   }
 
 /* r194 واجهة رئيسية/موبايل/فتيس — حكم سيف: لا واجهة رئيسية، أزرار موبايل
@@ -1025,8 +1026,8 @@
   <div class="stat"><span aria-hidden="true">🍲</span><div class="bar" id="energyBarWrap" role="progressbar" aria-label="الطاقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="energyBar" style="width:100%"></i></div><b id="energyHud">100%</b></div>
 </div>
 
-<button type="button" class="hud" id="phoneBtn" aria-expanded="false" aria-controls="phone" aria-label="فتح موبايل الأسطى">📱 موبايلي</button> <!-- phoneAria99 زر الموبايل كان بلا حالة فتح/قفل لقارئ الشاشة -->
-<button type="button" class="hud" id="pauseBtn" aria-pressed="false" aria-controls="pause" aria-label="إيقاف مؤقت وملخص الوردية">⏸️</button>
+<button type="button" class="hud" id="phoneBtn" inert aria-expanded="false" aria-controls="phone" aria-label="فتح موبايل الأسطى">📱 موبايلي</button> <!-- phoneAria99 زر الموبايل كان بلا حالة فتح/قفل لقارئ الشاشة -->
+<button type="button" class="hud" id="pauseBtn" inert aria-pressed="false" aria-controls="pause" aria-label="إيقاف مؤقت وملخص الوردية">⏸️</button>
 <div class="hud" id="phone" role="dialog" aria-label="موبايل الأسطى">
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
@@ -1072,7 +1073,7 @@
   <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65">build ?</p>
 </div></div>
 
-<div id="start"><div class="card">
+<div id="start" inert> <!-- r197 تركيز أعمى خلف اللودر قبل 85% كان يوصل لزر مسح الحفظ --><div class="card">
   <svg class="ya-logo" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>
   <h1>وردية بحر النور</h1>
   <span class="ya-temp">اسم مؤقت — لسه بنفحص الأسماء</span>
@@ -1115,7 +1116,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r198 · 2026-12-31'; // r191 جسم تاكسي بأسطح واحدة وزجاج أوضح وكراسي باينة فوق r190 واجهة موبايل
+const BUILD_STAMP = 'build r199 · 2026-12-31'; // r199 توحة فوق r198
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3872,7 +3873,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
                  lookReturning = r.phase === 'end'; },
   onAction: a => { if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
-                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else { const batt = slice?.charge?.(90); if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
+                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; const wait197 = Math.ceil(((window.__chargeAt197 || 0) + 90000 - Date.now()) / 1000); const dead197 = !(Number(slice?.phone?.battery) > 0.05); if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else if (wait197 > 0 && !dead197) toast(`الشاحن لسه موصّل 🔌 الشحنة الجاية بعد ${wait197} ثانية`); else { window.__chargeAt197 = Date.now(); const batt = slice?.charge?.(90); /* r197 شحن +18% كان سبام لحد 100% في ثانيتين: كولداون 90ث بنفس المعدل، والميت معفى ضد الحبس */ if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'signalLeft') toggleTurnSignal163(-1); else if (a === 'signalRight') toggleTurnSignal163(1); // غماز لمس بنفس منطق Z/X والفصل الذاتي
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
@@ -4327,7 +4328,7 @@ $('startBtn').onclick = () => {
 };
 
 function interact() {
-  if (!game.started) return;
+  if (!game.started || saveStale) return; /* r197 شراء/تفويل شبحي في تبويب stale */
   if (slice?.phoneOpen) return toast('اقفل الموبايل الأول عشان تتفاعل 📱');
   const ctx = interactContext();
   if (ctx === CTX_ENTER || ctx === CTX_EXIT) return toggleHeroMode();
@@ -5613,7 +5614,7 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; const wd2 = dx*dx + dz*dz; w.mesh.visible = wd2 < walkR*walkR;
       if (w.mesh.visible) w.mesh.userData.setDetailDistance?.(Math.sqrt(wd2)); } // LOD مشاة قريب/بعيد
   }
-  if (game.started && !gamePaused) { try { for (let s175 = 0; s175 < simPlan175.steps; s175++) step(simPlan175.stepDt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت // r175 خطوات فرعية بزمن حقيقي
+  if (game.started && !gamePaused && !saveStale) { try { for (let s175 = 0; s175 < simPlan175.steps; s175++) step(simPlan175.stepDt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت // r175 خطوات فرعية بزمن حقيقي
   else if (!game.started) { // كاميرا سينمائية قبل البدء بس، لا في الاستراحة حوالين التاكسي والبطل الواقف جنبه
     const t = performance.now() / 9000;
     player.mesh.position.copy(player.pos); player.mesh.rotation.y = player.heading; // قبل البدء الجسم عند موضعه المنطقي لا عند الأصل

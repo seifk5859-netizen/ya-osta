@@ -689,10 +689,10 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.30 : 0.23, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.10 : 0.08 /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
         if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: 0.055, priority: 'soft' }); /* r187 جسم ريليه أعمق تحت التيك */
-          burst({ dur: 0.018, gain: 0.04, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
+          burst({ dur: 0.018, gain: 0.015, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, priority: 'soft' });

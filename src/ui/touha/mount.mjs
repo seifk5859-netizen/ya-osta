@@ -80,6 +80,7 @@ export function mountTouhaSlice(opts = {}) {
       if (seenOfferEvents.size > 64) seenOfferEvents.delete(seenOfferEvents.values().next().value);
     }
     safe(() => onOffer?.(r));
+    if (r?.promoted) forgetOffer(r.promoted); /* r197 عرض مترقٍّ بنفس id: رفضه كان يبتلع بتوقيع سابقه فلا يصل المضيف */
     return true;
   };
   const forgetOffer = off => { if (!off) return; const nid = phoneOfferId(off.id); if (nid === null) return; // r68 id كائن بلا toString لا يرمي // id طويل مهشّم في phone-state: مقارنة بالخام كانت تبتلع حدث إعادة الاستعمال

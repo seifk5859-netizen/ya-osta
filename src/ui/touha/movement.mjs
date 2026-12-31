@@ -562,10 +562,10 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const dispRate = step > 0 ? Math.hypot(state.x - startX, state.z - startZ) / step : speed; // دفع عربية: إزاحة فعلية لا سرعة مخزنة مقصوصة
   const gaitSpeed = Math.min(Math.max(speed, dispRate), SPEEDS.run); const strideLen = strideLengthFor(gaitSpeed); // مدفوع: طول خطوة جري لا مشي
   let footfalls = 0;
-  const turningInPlace = target > 0 && speed <= 0.35 && Math.abs(turnDiff) > 0.1 && Math.abs(state.turnRate) > 0.2;
+  const turningInPlace = rule.canWalk && speed <= 0.35 && Math.abs(state.turnRate) > 0.2 && (target === 0 || Math.abs(turnDiff) > 0.1); /* r197 دوران قصور بعد إفلات الإدخال كان 25° بلا خطوات: تمثال يدور */
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen;
-    const turnPhase184 = Math.abs(state.turnRate) * step / (Math.PI / 3);
+    const turnPhase184 = Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) * step; /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
