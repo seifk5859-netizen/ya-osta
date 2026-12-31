@@ -96,9 +96,11 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
     u.frontPivots.length === (type === "motorcycle" ? 1 : 2));
   const meshes = [];
   (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(v);
-  console.log(type, "meshes", meshes.length);
+  const visible = meshes.filter(m => m.visible !== false);
+  console.log(type, "meshes", meshes.length, "visible far", visible.length);
   // One merged mesh per wheel (tyre+hub): microbus 13, truck 12, moto 10.
-  check(`${type} draw-call proxy <= 13`, meshes.length <= 13);
+  // Near-detail (interior/rider) and damage overlay are hidden far/clean.
+  check(`${type} draw-call proxy <= 13`, visible.length <= 13);
   check(`${type} shadow casters are silhouette only`,
     meshes.filter(m => m.castShadow).length <= 5);
   check(`${type} no material arrays`, meshes.every(m => !Array.isArray(m.material)));
@@ -114,13 +116,14 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   const meshes = [];
   (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(v);
   const sharedMats = [...new Set(meshes.map(m => m.material))]
-    .filter(m => m !== v.userData.headMat && m !== v.userData.tailMat);
+    .filter(m => ![v.userData.headMat, v.userData.tailMat, v.userData.glassMat].includes(m));
   const first = v.userData.dispose();
-  check("dispose frees head/tail once",
+  check("dispose frees head/tail/glass once",
     v.userData.headMat.disposed === 1 && v.userData.tailMat.disposed === 1 &&
-    first.materials === 2);
+    v.userData.glassMat.disposed === 1 && first.materials === 3);
   check("dispose preserves shared geometry/materials",
-    meshes.every(m => !m.geometry.disposed) &&
+    meshes.filter(m => m !== v.userData.nearDetail && m !== v.userData.damageOverlay)
+      .every(m => !m.geometry.disposed) &&
     sharedMats.every(m => !m.disposed));
   check("dispose unregisters from atlas registries",
     _PARTS_FOR_TEST.atlasRegistrySize() === before);

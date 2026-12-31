@@ -83,9 +83,10 @@ check("low car: no steering/caliper, wheels still 4",
   traffic.userData.steeringWheel === null && traffic.userData.calipers.length === 0 && traffic.userData.wheels.length === 4);
 const lowMeshes = [];
 (function walk(o) { if (o.geometry) lowMeshes.push(o); o.children.forEach(walk); })(traffic);
-console.log("low sedan meshes", lowMeshes.length,
+const lowVisible = lowMeshes.filter(m => m.visible !== false);
+console.log("low sedan meshes", lowMeshes.length, "visible clean", lowVisible.length,
   "casters", lowMeshes.filter(m => m.castShadow).length);
-check("low car: one merged mesh per wheel, draw proxy <= 12", lowMeshes.length <= 12);
+check("low car: one merged mesh per wheel, draw proxy <= 12", lowVisible.length <= 12);
 check("low car: shadow casters are silhouette only",
   lowMeshes.filter(m => m.castShadow).length <= 3);
 

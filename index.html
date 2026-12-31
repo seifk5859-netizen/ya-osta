@@ -24,7 +24,7 @@
   canvas{display:block}
   .hud{position:fixed;z-index:5;text-shadow:0 1px 3px #0009;pointer-events:none} /* HUD معلومات لا يبلع لمس نظر/قيادة */
   #phoneBtn,#phone{pointer-events:auto}
-  #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#10151ad9; /* r76 تباين فوق مشهد فاتح */border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;max-width:210px} /* سقف عرض فعلي: حجز البانر مبني على210 لا محتوى يتمدد بفلوس كبيرة فيركب البانر */
+  #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#10151ad9; /* r76 تباين فوق مشهد فاتح */border:1px solid #fff3;border-radius:14px;padding:9px 12px;min-width:196px;max-width:196px} /* hudSmall124 سقف196 (كان210): حجز البانر480 أوسع منه فلا ركوب، ومحتوى يتمدد بفلوس كبيرة لا يركب البانر */
   #top h1{font-size:19px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #top .row{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--tp-text,1));line-height:1.7}
   #top .row span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .row b{flex:0 0 auto;white-space:nowrap} /* r73 رقم المحفظة لا يُقص بـellipsis من 10 آلاف: الليبل ينكمش والرقم كامل */
@@ -38,10 +38,10 @@
   #dialogue{z-index:11;bottom:calc(154px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
     font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;opacity:0;border:1px solid #fff3} /* liveRegion101 منطقة إعلان حية بـdisplay:none تخرج من شجرة الوصول فإعلانها غير مضمون */
   #dialogue b{color:#ffd54f}
-  #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#10151ad9; /* r76 تباين عداد فوق مشهد فاتح */border-radius:50%;width:104px;min-height:104px;height:auto;padding:8px 6px;display:flex;flex-direction:column; /* gearFit119 العداد كان دايرة ثابتة 104/82: أطول سطر غيار (كم/ساعة · 1 · محرك مطفي · فرامل يد) عند خط 1.3 يفيض فوقها وتحتتها؛ الارتفاع يتمدد بيضاويًا لفوق بدل قص النص، والعرض ثابت فلا يركب عنقود اللمس في landscape */
+  #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#10151ad9; /* r76 تباين عداد فوق مشهد فاتح */border-radius:50%;width:92px;min-height:92px;height:auto;padding:7px 5px;display:flex;flex-direction:column; /* gearFit119 العداد كان دايرة ثابتة 104/82: أطول سطر غيار (كم/ساعة · 1 · محرك مطفي · فرامل يد) عند خط 1.3 يفيض فوقها وتحتتها؛ الارتفاع يتمدد بيضاويًا لفوق بدل قص النص، والعرض ثابت فلا يركب عنقود اللمس في landscape */
     align-items:center;justify-content:center;border:2px solid #fff4}
-  #speed b{font-size:calc(34px*min(var(--tp-text,1),1.15));line-height:1}#speed span{font-size:calc(12px*min(var(--tp-text,1),1.15));opacity:.85;max-width:94%;text-align:center;line-height:1.2} /* gearFit119 خط العداد يقف عند 1.15 لا 1.3: رقم44+سطر15.6×1.3×3 أسطر=105 فوق دايرة104 قبل الحدود؛ بسقف1.15: ‏39+13.8×1.2×3=89 جوه 104، وباقي الواجهة تكبر 1.3 عادي */ /* gearState117 سطر الغيار بقى أطول (غيار+محرك مطفي+فرامل يد): يلتف متمركزًا جوه دايرة العداد لا يخرج عنها يمين وشمال */
-  #minimap{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:calc(14px + env(safe-area-inset-right,0px));width:132px;height:132px;border-radius:14px;border:2px solid #fff4;background:#10222e}
+  #speed b{font-size:calc(30px*min(var(--tp-text,1),1.15));line-height:1}#speed span{font-size:calc(12px*min(var(--tp-text,1),1.15));opacity:.85;max-width:94%;text-align:center;line-height:1.2} /* gearFit119 خط العداد يقف عند 1.15 لا 1.3: رقم44+سطر15.6×1.3×3 أسطر=105 فوق دايرة104 قبل الحدود؛ بسقف1.15: ‏39+13.8×1.2×3=89 جوه 104، وباقي الواجهة تكبر 1.3 عادي */ /* gearState117 سطر الغيار بقى أطول (غيار+محرك مطفي+فرامل يد): يلتف متمركزًا جوه دايرة العداد لا يخرج عنها يمين وشمال */
+  #minimap{bottom:calc(12px + env(safe-area-inset-bottom,0px));right:calc(12px + env(safe-area-inset-right,0px));width:116px;height:116px;border-radius:14px;border:2px solid #fff4;background:#10222e}
   #phoneBtn{min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));background:#1565c0;border:0;color:#fff;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
   #phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(320px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px));max-height:calc(100dvh - 74px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;background:#10151add;border:1px solid #fff3;border-radius:22px;padding:16px;display:none;backdrop-filter:blur(8px)}
   #phone h2{margin:0 0 8px;font-size:18px}
@@ -68,13 +68,15 @@
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
-  @media (max-width:640px){#top{min-width:160px;max-width:160px;padding:8px 10px}#top h1{display:none}#top .rating{display:none} /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */ /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:96px;height:96px}#speed{width:82px;min-height:82px}#speed b{font-size:26px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */}
+  @media (max-width:640px){#top{min-width:152px;max-width:152px;padding:7px 9px}#top h1{display:none}#top .rating{display:none} /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */ /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:84px;height:84px}#speed{width:76px;min-height:76px}#speed b{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
-  @media (max-height:420px){#top h1{display:none}#top .row{line-height:1.35}#top .stat{line-height:1.3} /* r85 لوحة علوي بخط كبير كانت تركب المينيماب 26px في landscape قصير */#minimap{width:96px;height:96px}#speed{width:82px;min-height:82px}#speed b{font-size:26px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
+  @media (max-height:420px){#top h1{display:none}#top .row{line-height:1.35}#top .stat{line-height:1.3} /* r85 لوحة علوي بخط كبير كانت تركب المينيماب 26px في landscape قصير */#minimap{width:84px;height:84px}#speed{width:76px;min-height:76px}#speed b{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
   @media (max-width:640px){#objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;text-align:center;font-size:calc(14px*min(var(--tp-text,1),1.15));padding:7px 12px;max-width:calc(100vw - 196px /* objStack120 موبايل: خط الهدف يقف عند 1.15 في عمود 164px (360) فلا يبتلع العمود، وباقي الواجهة 1.3 عادي */ - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}#phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 130px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* diagColumn115 عمود الهدف/الموبايل القديم نزل تحت زر اللوج 48px عند top64-112 بفجوة 8px لا تحته */ /* r86 حبة الهدف كانت تركب لوحة الفلوس وزر الموبايل في 360px: عمود أيسر تحت الصف العلوي */
   @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}#objective{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
-  @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;min-height:82px}#speed b{font-size:26px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
+  @media (max-height:420px){#minimap{width:84px;height:84px}#speed{width:76px;min-height:76px}#speed b{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
   @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
+  /* hudSmall124 موبايل landscape قصير (800×360 ونحوه): اللوحة كانت210 والخريطة96 والعداد82 ياكلوا ربع الشاشة؛ أصغر بلا لمس أزرار توحة (48px) ولا تجاوزاتها !important للضيق/المانويل */
+  @media (max-height:420px) and (orientation:landscape){#top{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));min-width:156px;max-width:156px;padding:6px 9px}#top .rating{display:none}#top .row{font-size:calc(12.5px*var(--tp-text,1));line-height:1.35}#top .stat{font-size:calc(12px*var(--tp-text,1));line-height:1.3}#minimap{width:80px;height:80px;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px));border-radius:12px}#speed{width:72px;min-height:72px;bottom:calc(8px + env(safe-area-inset-bottom,0px));left:calc(8px + env(safe-area-inset-left,0px));padding:5px 4px}#speed b{font-size:24px}#objective{padding:6px 12px;font-size:calc(14px*min(var(--tp-text,1),1.15))}}
   /* تدقيق A: اتجاه محسوم — اللعب بالعرض أوسع رؤية والطول مدعوم؛ لا قفل قسري يكسر بورتريه،
      لكن زر بدء اللودر لاصق دائمًا وبطاقة مضغوطة في landscape قصير فلا يقع تحت الطية */
   #yaLoadStart,#yaLoadRetry{position:sticky;bottom:0;z-index:1;box-shadow:0 -10px 24px #101c28}
@@ -644,7 +646,7 @@
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
 <div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
-<canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة للحي وموضع التاكسي والهدف"></canvas>
+<canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة تتبع موضعك وخط المسار للهدف"></canvas>
 
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
   <h1 id="pauseTitle">⏸️ استراحة</h1>
@@ -674,7 +676,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r124 · 2026-12-31'; // offerRefusal124 توحة جولة 124 فوق رأس 684a206fc503: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r125 · 2026-12-31'; // offerRefusal124 توحة جولة 124 فوق رأس 684a206fc503: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -710,6 +712,7 @@ import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEd
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs'; // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
+import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
@@ -1029,12 +1032,16 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? '
 
 await bootPhase('بنجهّز التاكسي… 🚖 ٤٠٪'); // r83 عربية لاعب كاملة التفاصيل في مهمتها وحدها
 /* استعادة آمنة (شريحة B): حفظ فوق جزيرة/داخل مصدّم كان يحبس التاكسي
-   سرعة 0 (نصه فوق الجزيرة). ننقله لأقرب موضع خالٍ قبل ما المرور
-   والبطل يتولدوا حواليه، ونعلن النقل عند بدء الوردية لا صمتًا. */
+   سرعة 0 (نصه فوق الجزيرة). ننقله لأقرب أسفلت خالٍ (لا رصيف/زقاق،
+   وبحث أوسع من 13م لقلب البلوك) قبل ما المرور والبطل يتولدوا حواليه،
+   وآخر حل موضع البداية نفسه، ونعلن النقل عند بدء الوردية لا صمتًا. */
 let restoredRelocated = false;
 { const safe = findSafeSpot(restoredTaxiPos.x, restoredTaxiPos.z, restoredTaxiPos.heading, colliders,
-    { minX: -CITY / 2 - 6, maxX: CITY / 2 + 6, minZ: -CITY / 2 - 10, maxZ: CITY / 2 + 6 });
-  if (safe.moved) { restoredTaxiPos.x = safe.x; restoredTaxiPos.z = safe.z; restoredRelocated = true; } }
+    { minX: -CITY / 2 - 6, maxX: CITY / 2 + 6, minZ: -CITY / 2 - 10, maxZ: CITY / 2 + 6 },
+    { roadCenters, roadHalf: ROAD / 2, fallback: { x: -3.5, z: 26, heading: Math.PI } });
+  if (safe.moved) { restoredTaxiPos.x = safe.x; restoredTaxiPos.z = safe.z;
+    if (Number.isFinite(safe.heading)) restoredTaxiPos.heading = safe.heading;
+    restoredRelocated = true; } }
 const player = {
   mesh: makeCar(0xf9a825, true, 1, 'high'),
   pos: new THREE.Vector3(restoredTaxiPos.x, 0, restoredTaxiPos.z), heading: restoredTaxiPos.heading, speed: 0, steer: 0, // بداية في حارة اليمين (جنوبًا: الجانب الغربي)
@@ -1064,7 +1071,9 @@ for (const { vehicle, scale, color, taxi, type } of
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
   const bodySpec = trafficBodySpec(type);
-  traffic.push({ mesh, vehicle, heading: pos.headingY, scale: bodyScale, type, hitCd: 0,
+  const wearSeed = bootCarN % 4 === 3 ? 38 : bootCarN % 4 === 1 ? 16 : 0; // وسخ/خبطات سابقة حتمية بلا سحوبات rnd جديدة
+  mesh.userData.setDamageVisual?.(wearSeed, initialQuality);
+  traffic.push({ mesh, vehicle, heading: pos.headingY, scale: bodyScale, type, hitCd: 0, damageVisual: wearSeed,
     halfLen: bodySpec.halfLen * bodyScale, halfWidth: bodySpec.halfWidth * bodyScale,
     height: bodySpec.height * bodyScale }); // تصادم بمقاس الجسم الحقيقي لا سيدان ثابت
 }
@@ -2275,6 +2284,30 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
   onSettings: applyQuality,
   onToggle: open => { if (open) { renderNeighbor(); refreshHomeText(); } } }); // r83 فتح موبايل على البيت بأرقام حية
+{ // عينات صوت راكب: أزرار سماع في إعدادات الموبايل بس، لا تفعيل ولا فرض
+  const host = document.getElementById('controlsApp');
+  const opts = (slice?.passengerVoiceOptions || []).filter(o => o.id !== 'none');
+  if (host && opts.length) {
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+    const lab = document.createElement('span');
+    lab.textContent = '🎙️ عينات صوت راكب (سماع بس، مش مفعّلة):';
+    box.appendChild(lab);
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = '▶ ' + o.label;
+      b.style.cssText = 'min-height:48px;border-radius:10px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer';
+      b.addEventListener('click', () => {
+        const ok = slice?.passengerVoicePreview?.(o.id, 'sample');
+        toast(ok ? '🎙️ عينة ' + o.label + ' — ' + o.desc : 'الصوت لسه بيفتح، دوس تاني 🎙️');
+      });
+      box.appendChild(b);
+    }
+    host.appendChild(box);
+  }
+  window.__yaPassengerVoice = { options: slice?.passengerVoiceOptions || [],
+    preview: id => slice?.passengerVoicePreview?.(id, 'sample') ?? false };
+}
 if (saveStale) slice?.setHostStale?.(true); // r84 stale وصل قبل التركيب (slice=null) لا يضيع: موبايل قديم لا يكتب فوق الحي
 else try { const cur84 = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
   const unchanged84 = saveRev === saveBaseRev && cleanRev(cur84?.rev) === saveBaseRev && cur84?.tabId === save.tabId && JSON.stringify(cur84) === JSON.stringify(save);
@@ -2544,7 +2577,7 @@ $('startBtn').onclick = () => {
   { const exitHint = matchMedia('(pointer:coarse)').matches ? 'وزر انزل على الشاشة في أي وقفة' : 'ودوس F في أي وقفة عشان تنزل'; // r69 تعليمات لمس بلا مفاتيح كيبورد
   // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
   const needs = [];
-  if (restoredRelocated) needs.push('التاكسي كان مركون فوق جزيرة/مصدّم من حفظك فنقلناه لأقرب مكان فاضي 🚖');
+  if (restoredRelocated) needs.push('التاكسي كان مركون فوق جزيرة/مصدّم أو بره الأسفلت من حفظك فنقلناه لأقرب أسفلت فاضي 🚖');
   if (game.energy <= 0) needs.push('طاقتك صفر 🍲 بس العربية هتمشي عادي — كل عند أقرب محل أكل');
   else if (game.energy <= 25) needs.push(`طاقتك ${Math.round(game.energy)}% من حفظك اللي فات 🍲 انزل عند أقرب محل أكل وكل`);
   if (player.damage > 1) needs.push(`العربية فيها ضرر ${Math.round(player.damage)}% من حفظك اللي فات 🔧 صلّحها عند الميكانيكي بـ${Math.ceil(player.damage * 2)}ج`); // r81
@@ -2979,6 +3012,7 @@ function step(dt) {
           if (t.hitCd <= 0 && (prePlayer > 3 || preTraffic > 3)) {
             t.hitCd = .8;
             player.damage = clamp(player.damage + clamp(2 + prePlayer + preTraffic * .5, 3, 12), 0, 100);
+            t.damageVisual = clamp((t.damageVisual || 0) + clamp(4 + prePlayer + preTraffic, 5, 18), 0, 100); // الخبطة تبان على عربية المرور نفسها
             game.comfort = clamp(game.comfort - 10, 0, 100);
             slice?.sfx?.('crash'); toast('حاسب! خبطت عربية تانية 🚗💥');
           }
@@ -3318,16 +3352,19 @@ function step(dt) {
   if (saveTimer <= 0) { persist(); saveTimer = 10; } // حفظ دوري: totalHours ما يضيعش بقفل مفاجئ
 }
 
-/* المينيماب كل 0.18ث: الخلفية والبحر والشوارع طبقة ثابتة تُرسم مرة واحدة في
-   كانفس خارجي، وكل رسمة بعدها drawImage + النقط المتحركة فقط (نفس البكسلات). */
-let minimapCtx = null, minimapStatic = null;
+/* المينيماب كل 0.18ث (hudSmall124): نافذة بتتبع اللاعب (~190م سايق/130م
+   ماشي) مقصوصة من الطبقة الثابتة المرسومة مرة واحدة بدقة 4×، وخط مسار
+   على الشوارع للهدف الحالي وعلامة حافة لو الهدف بره النافذة — بدل مدينة
+   كاملة مضغوطة في 96px ونقطة هدف بلا طريق. الشمال فوق دائمًا. */
+let minimapCtx = null, minimapStatic = null, minimapViewM = MINIMAP_VIEW_DRIVE;
 function drawMinimap() {
-  const S = 264, k = S / (CITY + 40);
+  const S = 264, SS = 4; // دقة الطبقة الثابتة: قص نافذة 190م من 264 كان يبكسل
   if (!minimapCtx) {
     minimapCtx = $('minimap').getContext('2d');
     minimapStatic = document.createElement('canvas');
-    minimapStatic.width = minimapStatic.height = S;
+    minimapStatic.width = minimapStatic.height = S * SS;
     const c = minimapStatic.getContext('2d');
+    c.scale(SS, SS);
     // حزمة q: شوارع بعرضها الحقيقي + بلاطات بلوكات + مباني بالأحياء + واجهات
     // محلات + معالم (ميادين/جنينة/بنزينة/كباري/جزيرة/كورنيش) بدل شبكة فاضية.
     // التخطيط النقي في markings.mjs ويترسم مرة واحدة هنا؛ النقط المتحركة فوقه.
@@ -3343,30 +3380,57 @@ function drawMinimap() {
         c.setLineDash(o.dash || []); c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(o.x2, o.y2); c.stroke(); c.setLineDash([]); }
     }
   }
-  const c = minimapCtx;
-  c.drawImage(minimapStatic, 0, 0);
-  const dot = (x, z, color, r) => {
-    c.fillStyle = color; c.beginPath();
-    c.arc((x + CITY / 2 + 20) * k, (z + CITY / 2 + 20) * k, r, 0, 7); c.fill();
-  };
-  dot(GAS.x + 16, GAS.z + 16, '#ef5350', 6);
-  if (heroMode === 'foot' && game.started) { const ft = footTarget();
-    if (ft.kind === 'food') dot(ft.x, ft.z, '#69f0ae', 7); } // أقرب أكل علامة خضراء وقت الجوع
-  if (game.passenger) {
-    const t = game.phase === 'dropoff' ? game.passenger.to : game.passenger.at;
-    dot(t.x, t.z, game.phase === 'dropoff' ? '#69f0ae' : '#ffd54f', 8); // r65: أصفر استلام وأخضر وجهة زي الشعاع
+  const foot = heroMode === 'foot';
+  const actor = foot ? heroPos() : player.pos;
+  // زوم ناعم بين السواق والمشي بدل قفزة مقاس عند النزلة/الركبة
+  minimapViewM += ((foot ? MINIMAP_VIEW_FOOT : MINIMAP_VIEW_DRIVE) - minimapViewM) * .25;
+  const view = minimapView(actor, minimapViewM);
+  const c = minimapCtx, kStatic = S / (CITY + 40); // عالم -> بكسل الطبقة الثابتة
+  c.drawImage(minimapStatic,
+    (view.minX + CITY / 2 + 20) * kStatic * SS, (view.minZ + CITY / 2 + 20) * kStatic * SS,
+    view.view * kStatic * SS, view.view * kStatic * SS, 0, 0, S, S);
+  const px = p => worldToMinimap(p, view, S);
+  // الهدف الحالي بنفس أولوية التوجيه: ماشيًا هدف الرجلين، سايقًا الراكب،
+  // وبنزين قليل بلا راكب = البنزينة (نفس ما التوست بيقوله)
+  let target = null, targetColor = '#ffd54f';
+  if (foot && game.started) { const ft = footTarget();
+    target = ft; targetColor = ft.kind === 'fuel' ? '#ef5350' : ft.kind === 'food' ? '#69f0ae' : '#42a5f5'; }
+  else if (game.passenger) {
+    target = game.phase === 'dropoff' ? game.passenger.to : game.passenger.at;
+    targetColor = game.phase === 'dropoff' ? '#69f0ae' : '#ffd54f'; } // أصفر استلام وأخضر وجهة زي الشعاع
+  else if (!foot && game.started && player.fuel <= 15) {
+    target = { x: GAS.x + 16, z: GAS.z + 16 }; targetColor = '#ef5350'; }
+  if (target) { // خط المسار على الشوارع: غلاف غامق + لون الهدف، مقصوص بحواف الكانفس طبيعيًا
+    const pts = planRoutePoints(actor, target, roadCenters).map(px);
+    if (pts.length > 1) for (const [w, col] of [[11, 'rgba(10,18,24,.75)'], [6, targetColor]]) {
+      c.strokeStyle = col; c.lineWidth = w; c.lineJoin = c.lineCap = 'round';
+      c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+      c.stroke(); }
   }
-  if (heroMode === 'foot') { const h = heroPos();
-    c.fillStyle = '#42a5f5'; c.fillRect((player.pos.x + CITY / 2 + 20) * k - 7, (player.pos.z + CITY / 2 + 20) * k - 7, 14, 14); // التاكسي مربع أزرق لا يتلخبط مع راكب أصفر
-    dot(h.x, h.z, '#fff', 7); dot(h.x, h.z, '#00897b', 5);
-    c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath();
-    c.moveTo((h.x + CITY / 2 + 20) * k, (h.z + CITY / 2 + 20) * k);
-    c.lineTo((h.x + Math.sin(h.heading ?? 0) * 9 + CITY / 2 + 20) * k, (h.z + Math.cos(h.heading ?? 0) * 9 + CITY / 2 + 20) * k); c.stroke(); } // شرطة اتجاه البطل
-  else { dot(player.pos.x, player.pos.z, '#fff', 7); dot(player.pos.x, player.pos.z, '#f9a825', 5);
-    c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); // شرطة اتجاه التاكسي زي البطل: نقطة بلا اتجاه على خريطة شبكية تضلّل عند التقاطع
-    c.moveTo((player.pos.x + CITY / 2 + 20) * k, (player.pos.z + CITY / 2 + 20) * k);
-    c.lineTo((player.pos.x - Math.sin(player.heading) * 9 + CITY / 2 + 20) * k,
-             (player.pos.z - Math.cos(player.heading) * 9 + CITY / 2 + 20) * k); c.stroke(); }
+  const dot = (p, color, r, edge = false) => {
+    let q = px(p);
+    if (edge) q = minimapEdgePoint(q, S, r + 3);
+    else if (q.x < -r || q.y < -r || q.x > S + r || q.y > S + r) return q;
+    c.fillStyle = color; c.beginPath(); c.arc(q.x, q.y, r, 0, 7); c.fill();
+    return q;
+  };
+  dot({ x: GAS.x + 16, z: GAS.z + 16 }, '#ef5350', 8, player.fuel <= 15); // على الحافة وقت الحاجة بس، لا نقطة حمرا دائمة تنافس الهدف
+  if (target) { const q = dot(target, targetColor, 11, true);
+    c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(q.x, q.y, 11, 0, 7); c.stroke(); }
+  if (foot) { const q = px(player.pos);
+    if (q.x > -14 && q.y > -14 && q.x < S + 14 && q.y < S + 14) {
+      c.fillStyle = '#42a5f5'; c.fillRect(q.x - 9, q.y - 9, 18, 18); } } // التاكسي مربع أزرق لا يتلخبط مع راكب أصفر
+  const aq = px(actor), headLen = 11 * S / view.view;
+  const hx = foot ? Math.sin(actor.heading ?? 0) : -Math.sin(player.heading);
+  const hz = foot ? Math.cos(actor.heading ?? 0) : -Math.cos(player.heading);
+  c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath();
+  c.moveTo(aq.x, aq.y); c.lineTo(aq.x + hx * headLen, aq.y + hz * headLen); c.stroke(); // شرطة اتجاه
+  dot(actor, '#fff', 10); dot(actor, foot ? '#00897b' : '#f9a825', 7);
+  // شمال ثابت فوق يمين: الخريطة لا تدور، فالاتجاه لا يتلخبط عند اللفات
+  c.fillStyle = 'rgba(10,18,24,.72)'; c.beginPath(); c.arc(S - 22, 22, 15, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.font = '700 17px system-ui,sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ش', S - 22, 23);
 }
 
 const sliceNavTarget = { label: '', x: 0, z: 0, foot: false };
@@ -3424,7 +3488,11 @@ function animate() {
     const carR = q100 === 'low' ? 92 : 190, walkR = q100 === 'low' ? 52 : 105;
     const ax = heroMode === 'foot' ? heroMesh.position.x : player.pos.x;
     const az = heroMode === 'foot' ? heroMesh.position.z : player.pos.z;
-    for (const t of traffic) { const dx = t.mesh.position.x - ax, dz = t.mesh.position.z - az; t.mesh.visible = dx*dx + dz*dz < carR*carR; }
+    player.mesh.userData.setDamageVisual?.(player.damage, q100); // وسخ/خبطات التاكسي حسب ضرره، خفيف على Low
+    for (const t of traffic) { const dx = t.mesh.position.x - ax, dz = t.mesh.position.z - az; t.mesh.visible = dx*dx + dz*dz < carR*carR;
+      if (t.mesh.visible) { const cx = t.mesh.position.x - camera.position.x, cz = t.mesh.position.z - camera.position.z;
+        t.mesh.userData.setNearDetail?.(Math.sqrt(cx*cx + cz*cz)); // داخلية ميكروباص/راكب موتوسيكل للقريب بس
+        t.mesh.userData.setDamageVisual?.(t.damageVisual || 0, q100); } }
     for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; w.mesh.visible = dx*dx + dz*dz < walkR*walkR; }
   }
   if (game.started && !gamePaused) { try { step(dt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت

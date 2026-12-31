@@ -17,6 +17,7 @@
 // map in when it loads, so first paint never waits on it (Rafai seq501).
 import { buildCar } from "./car_model.mjs";
 import { disposeObject3D } from "../dispose.mjs";
+import { buildDamageOverlay, makeDamageMaterial } from "./damage-overlay.mjs";
 
 // Shared geometry/material cache (audit D), keyed by THREE instance.
 // Geometry bakes paint/accent vertex colours, so those are in the key only
@@ -95,9 +96,17 @@ function microbusParts() {
     B("paint", 0, 0.51, -2.45, 1.98, 0.46, 0.34),
     B("paint", 0, 0.51, -0.05, 1.98, 0.46, 2.68),
     B("paint", 0, 0.51, 2.40, 1.98, 0.46, 0.44),
-    B("paint", 0, 1.89, 0.225, 1.92, 1.04, 4.79),
+    // Upper shell is panels around the window band, NOT a solid box:
+    // near detail shows a real interior through the glass, so the
+    // cabin must be hollow. Far away the opaque glass reads the same.
+    ...pair(s => B("paint", s * 0.93, 1.535, 0.225, 0.06, 0.27, 4.79)), // below windows
+    ...pair(s => B("paint", s * 0.93, 2.35, 0.225, 0.06, 0.12, 4.79)),  // above windows
     B("paint", 0, 2.44, 0.15, 1.96, 0.12, 4.95),
-    B("paint", 0, 1.89, -2.39, 1.92, 1.24, 0.06, 0.47), // windscreen frame
+    B("paint", 0, 2.34, -2.26, 1.92, 0.22, 0.06, 0.47), // windscreen header
+    ...pair(s => B("paint", s * 0.90, 1.95, -2.42, 0.12, 1.05, 0.06, 0.47)), // A-pillars
+    B("paint", 0, 1.535, 2.60, 1.92, 0.27, 0.06),       // rear panel below glass
+    B("paint", 0, 2.35, 2.60, 1.92, 0.12, 0.06),        // rear panel above glass
+    ...pair(s => B("paint", s * 0.86, 1.98, 2.60, 0.20, 0.62, 0.06)),
     B("paint", 0, 1.18, -2.635, 1.90, 0.38, 0.05),
     B("paint", 1.01, 0.90, -0.35, 0.03, 0.88, 1.28),    // sliding door (right)
     ...pair(s => B("paint", s * 1.005, 0.91, -1.72, 0.025, 0.88, 1.12)),
@@ -196,11 +205,63 @@ function motorcycleParts() {
     B("paint", 0, 0.70, 0.78, 0.16, 0.04, 0.48, -0.30),
     // delivery box (accent) — Egyptian street read
     B("accent", 0, 1.12, 0.74, 0.42, 0.38, 0.42),
-    // rider: torso, helmet, arms, legs (a moving bike needs a rider)
-    B("fabric", 0, 1.22, 0.26, 0.36, 0.56, 0.24, -0.31, 0, 0, 0x8a94a6),
-    C("accent", 0, 1.56, 0.06, 0.145, 0.24, 14, 0.2),                 // helmet
-    ...pair(s => C("fabric", s * 0.25, 1.21, -0.14, 0.055, 0.66, 8, 1.05, 0, s * 0.15, 0x8a94a6)),
-    ...pair(s => C("dark", s * 0.20, 0.78, 0.16, 0.07, 0.62, 8, 0.85, 0, s * 0.12)),
+    // Rider lives in riderParts(): near-detail only, one extra draw
+    // when close, zero when far (see setNearDetail).
+  ];
+}
+
+
+// Near-detail rows, merged into ONE vertex-coloured mesh each and
+// hidden until the camera/hero is close (setNearDetail). Explicit
+// colours on every row; groups only pick the atlas tile if the
+// shared material ever gains a map (today it is flat on purpose).
+const SEAT = 0x51606e, SEAT_WORN = 0x6b7a86, TRIM = 0x2e2c2a;
+function microbusInteriorParts() {
+  const p = [
+    B("dark", 0, 1.42, 0.25, 1.78, 0.05, 4.65, 0, 0, 0, 0x3a3733), // cabin floor
+    B("dark", 0, 1.50, -2.28, 1.72, 0.26, 0.42, 0, 0, 0, TRIM),    // dashboard
+    B("dark", 0, 1.65, -2.24, 1.72, 0.05, 0.36, 0, 0, 0, 0x45413c),// dash top pad
+    B("dark", 0, 2.30, -2.05, 0.34, 0.11, 0.03, 0, 0, 0, 0x1c1e20),// rear-view mirror
+    B("fabric", 0, 2.36, 0.45, 0.30, 0.03, 2.60, 0, 0, 0, 0xd8d2c2),// ceiling light strip
+    ...pair(s => C("metal", s * 0.72, 2.28, 0.55, 0.022, 3.30, 8, Math.PI / 2, 0, 0, 0x9aa0a6)), // grab rails
+    C("dark", -0.48, 1.56, -2.08, 0.03, 0.34, 8, 1.05, 0, 0, TRIM), // steering column
+    C("dark", -0.48, 1.64, -1.94, 0.055, 0.05, 10, Math.PI / 2 - 0.35, 0, 0, TRIM), // hub
+    ...[0, 1, 2, 3, 4, 5].map(i => {
+      const a = i / 6 * Math.PI * 2;
+      return B("dark", -0.48 + Math.cos(a) * 0.19, 1.64 + Math.sin(a) * 0.185,
+        -1.94 - Math.sin(a) * 0.065, 0.13, 0.035, 0.035, 0.35, 0, a, TRIM);
+    }),
+    C("dark", -0.10, 1.52, -1.78, 0.018, 0.34, 8, 0.25, 0, 0, TRIM), // gear lever
+    B("dark", -0.10, 1.70, -1.82, 0.055, 0.055, 0.055, 0, 0, 0, 0x17181a),
+  ];
+  for (const x of [-0.48, 0.48]) { // driver + front passenger
+    p.push(B("fabric", x, 1.40, -1.62, 0.56, 0.13, 0.52, 0, 0, 0, SEAT));
+    p.push(B("fabric", x, 1.76, -1.34, 0.56, 0.66, 0.13, -0.10, 0, 0, SEAT));
+    p.push(B("fabric", x, 2.16, -1.30, 0.30, 0.16, 0.09, -0.10, 0, 0, SEAT_WORN));
+  }
+  for (const z of [-0.55, 0.45, 1.45, 2.22]) { // passenger benches
+    p.push(B("fabric", -0.06, 1.40, z, 1.62, 0.13, 0.50, 0, 0, 0, SEAT));
+    p.push(B("fabric", -0.06, 1.76, z + 0.28, 1.62, 0.66, 0.13, -0.08, 0, 0, SEAT));
+    p.push(B("fabric", -0.06, 1.82, z + 0.205, 0.34, 0.52, 0.02, -0.08, 0, 0, SEAT_WORN));
+    for (const x of [-0.55, 0.43])
+      p.push(B("fabric", x, 2.16, z + 0.32, 0.30, 0.15, 0.09, -0.08, 0, 0, SEAT_WORN));
+  }
+  return p;
+}
+function riderParts(accent = 0xe86a17) {
+  const jacket = 0x3e5c50, pants = 0x2c3138, skin = 0xa9714b;
+  return [
+    B("fabric", 0, 1.24, 0.24, 0.37, 0.57, 0.25, -0.31, 0, 0, jacket),
+    B("fabric", 0, 1.30, 0.115, 0.38, 0.10, 0.03, -0.31, 0, 0, 0xd8d2c2),
+    C("fabric", 0, 1.50, 0.10, 0.055, 0.12, 8, 0.25, 0, 0, skin),
+    C("accent", 0, 1.62, 0.05, 0.15, 0.25, 14, 0.20, 0, 0, accent),     // helmet
+    B("dark", 0, 1.63, -0.085, 0.24, 0.09, 0.05, 0.20, 0, 0, 0x14181c), // visor
+    ...pair(s => C("fabric", s * 0.25, 1.30, -0.01, 0.058, 0.34, 8, 0.74, 0, s * 0.18, jacket)),
+    ...pair(s => C("fabric", s * 0.30, 1.11, -0.27, 0.05, 0.34, 8, 1.14, 0, 0, jacket)),
+    ...pair(s => B("dark", s * 0.30, 1.04, -0.42, 0.09, 0.07, 0.13, 0, 0, 0, 0x1c1c1e)), // gloves on grips
+    ...pair(s => C("dark", s * 0.19, 0.77, 0.16, 0.072, 0.50, 8, 0.88, 0, s * 0.14, pants)),
+    ...pair(s => C("dark", s * 0.24, 0.49, 0.015, 0.058, 0.30, 8, -0.26, 0, 0, pants)),
+    ...pair(s => B("dark", s * 0.24, 0.36, -0.01, 0.09, 0.07, 0.24, 0, 0, 0, 0x22201e)), // boots
   ];
 }
 
@@ -337,7 +398,7 @@ function mergeRows(THREE, rows, colorFor) {
   return out;
 }
 
-function groupMaterial(THREE, group, registry) {
+function groupMaterial(THREE, group, registry, perVehicle = false) {
   const style = GROUPS[group];
   const make = () => {
     const mat = new THREE.MeshStandardMaterial({
@@ -350,10 +411,11 @@ function groupMaterial(THREE, group, registry) {
     return mat;
   };
   const { mat: cache } = bodyCache(THREE);
-  let mat = (group === "head" || group === "tail") ? make() : cache.get(group);
+  let mat = (perVehicle || group === "head" || group === "tail") ? make() : cache.get(group);
   if (!mat) { mat = make(); cache.set(group, mat); }
   if (group === "head") registry.headMat = mat;
   if (group === "tail") registry.tailMat = mat;
+  if (group === "glass" && perVehicle) registry.glassMat = mat;
   return mat;
 }
 
@@ -366,6 +428,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   const type = normalizeTrafficType(opts.type ?? (opts.taxi ? "taxi" : "car"));
   if (type === "car" || type === "taxi") {
     const car = buildCar(THREE, { ...opts, taxi: type === "taxi" || !!opts.taxi });
+    car.userData.nearDetail = null; // sedan interior is detail-based already
+    car.userData.setNearDetail = () => false;
     car.userData.type = type;
     car.userData.spec = TRAFFIC_BODY_SPECS[type];
     return car;
@@ -393,7 +457,10 @@ export function buildTrafficVehicle(THREE, opts = {}) {
       () => mergeRows(THREE, groupRows, row =>
         (row[1] === 0 ? row[11] : row[12]) ?? (group === "paint" ? paint
           : group === "accent" ? accent : GROUPS[group].color ?? 0xffffff)));
-    const mesh = new THREE.Mesh(geo, groupMaterial(THREE, group, registry));
+    // Microbus glass is per-vehicle: near detail makes THIS bus's
+    // glass transparent to show the interior, neighbours stay opaque.
+    const mesh = new THREE.Mesh(geo,
+      groupMaterial(THREE, group, registry, type === "microbus" && group === "glass"));
     // Only silhouette groups cast shadows (second draw per caster);
     // glass/lights/lens/metal trim sit inside it. The motorcycle
     // rider (fabric/leather) is silhouette, so those cast too.
@@ -432,10 +499,62 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     wheels.push(spin);
     if (front) frontPivots.push(pivot);
   }
+  // Near detail: microbus interior / motorcycle rider, ONE merged
+  // mesh, hidden (zero draws) until close. Hysteresis stops flicker
+  // at the boundary; a boolean forces the state (close camera).
+  let nearMesh = null, nearOn = false;
+  const nearRows = type === "microbus" ? microbusInteriorParts()
+    : type === "motorcycle" ? riderParts(accent) : null;
+  if (nearRows) {
+    let nearMat = matCache.get("nearDetail");
+    if (!nearMat) {
+      nearMat = new THREE.MeshStandardMaterial(
+        { vertexColors: true, roughness: 0.9, metalness: 0 });
+      matCache.set("nearDetail", nearMat);
+    }
+    nearMesh = new THREE.Mesh(
+      mergeRows(THREE, nearRows, row => (row[1] === 0 ? row[11] : row[12]) ?? 0xffffff),
+      nearMat);
+    nearMesh.name = type === "microbus" ? "microbusInterior" : "motorcycleRider";
+    nearMesh.visible = false;
+    nearMesh.castShadow = false;
+    nearMesh.receiveShadow = true;
+    vehicle.add(nearMesh);
+  }
+  const NEAR = type === "motorcycle" ? [32, 38] : [18, 22]; // [show<=, hide>=]
+  const setNearDetail = distOrBool => {
+    if (!nearMesh) return false;
+    const want = typeof distOrBool === "boolean" ? distOrBool
+      : Number.isFinite(distOrBool)
+        ? (nearOn ? distOrBool < NEAR[1] : distOrBool <= NEAR[0])
+        : nearOn;
+    if (want !== nearOn) {
+      nearOn = want;
+      nearMesh.visible = want;
+      const gm = registry.glassMat;
+      if (gm) { // this bus only: glass opens onto the interior
+        gm.transparent = want;
+        gm.opacity = want ? 0.38 : 1;
+        gm.needsUpdate = true;
+      }
+    }
+    return nearOn;
+  };
+  // Dirt/dents/scratches by damage % (shared material, hidden clean).
+  let damageMat = matCache.get("damageOverlay");
+  if (!damageMat) { damageMat = makeDamageMaterial(THREE); matCache.set("damageOverlay", damageMat); }
+  const damageOverlay = buildDamageOverlay(THREE, type, damageMat);
+  vehicle.add(damageOverlay.mesh);
+  damageOverlay.setDamage(opts.damage ?? 0, opts.quality ?? "low");
   let disposed = false;
   vehicle.userData = {
     wheels, frontPivots, calipers: [], steeringWheel: null,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
+    glassMat: registry.glassMat ?? null,
+    nearDetail: nearMesh, setNearDetail,
+    get nearDetailOn() { return nearOn; },
+    damageOverlay: damageOverlay.mesh,
+    setDamageVisual: (damage, quality) => damageOverlay.setDamage(damage, quality),
     spec, type,
     // Detach + free per-vehicle head/tail materials only; cached shared
     // geometry/materials and the atlas survive for the rest of the fleet.
@@ -454,4 +573,5 @@ export function buildTrafficVehicle(THREE, opts = {}) {
 }
 
 export const _PARTS_FOR_TEST = { PART_BUILDERS, WHEELS, GROUPS, TILE,
+  microbusInteriorParts, riderParts,
   atlasRegistrySize: () => atlasMats.size + atlasWaiters.length };

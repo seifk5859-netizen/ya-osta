@@ -5,6 +5,7 @@
 // كلاكسات مرور بعيدة، خطوات بسطح، باب بمزلاج، نقود معدنية، فرامل ومارش وفتيس.
 // كل عقدة إضافية كشف ميزة: متصفح/محاكاة بلا buffer/panner/shaper يرجع لمسار
 // المذبذب القديم بلا كسر عقد. يبدأ فقط بعد إيماءة. سقف أصوات موسيقية حسب الجودة (low:8/medium:12/high:20؛ LFO/ضجيج مساعد خارج العدّ).
+import { PASSENGER_VOICE_OPTIONS, planPassengerVoice } from './passenger-voice.mjs';
 const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== '' && +v === Infinity) ? 1 : v === -Infinity || (typeof v === 'string' && v.trim() !== '' && +v === -Infinity) ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0))); // r60: Infinity ممتلئ زي clamp01 الموبايل، لا حجم يصمت/أجواء تقف/كابينة تفتح
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
@@ -555,6 +556,48 @@ export function createAudioEngine(opts = {}) {
       burst({ dur: 0.3, gain: gain * 0.35, type: 'lowpass', freq: lp, pan, outside: true, sustain: true }); // هواء/جسم البوق
       if (a || b) stamp('traffic');
       return !!(a && b);
+    },
+    // عينات صوت راكب للاختيار بس (passenger-voice.mjs): الافتراضي
+    // none ولا تشغيل تلقائي في اللعب. صوت واحد في السقف: مذبذب
+    // واحد ترددُه وفورمانتُه وكسبُه مجدولة مقطعًا مقطعًا.
+    get passengerVoiceOptions() { return PASSENGER_VOICE_OPTIONS; },
+    passengerVoicePreview(id, kind = 'sample') {
+      const plan = planPassengerVoice(id, kind);
+      if (!plan) return false; // none/مجهول: صمت مقصود لا خطأ
+      if (!cool('passengerVoice', 0.9)) return false;
+      if (ready()) priorityRoom(1, 2);
+      if (active + fading >= maxVoices + 2) return false;
+      const t0 = ctx.currentTime + 0.02;
+      let osc = null, bp = null, g = null, entry = null;
+      try {
+        osc = ctx.createOscillator(); osc.type = 'sawtooth';
+        bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
+        g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0);
+        for (const s of plan) {
+          const a = t0 + s.delay, b = a + s.dur;
+          osc.frequency.setValueAtTime(Math.max(40, s.freq), a);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, s.freqEnd), b);
+          if (s.wobble) for (let k = 1; k <= 2; k++) // رعشة الحاج: تذبذب تردد خفيف
+            osc.frequency.setValueAtTime(Math.max(40, s.freq * (1 + (k % 2 ? s.wobble : -s.wobble))), a + s.dur * k / 3);
+          bp.frequency.setValueAtTime(s.formant, a);
+          bp.frequency.exponentialRampToValueAtTime(s.formant * 1.12, b);
+          g.gain.setValueAtTime(0.0001, a);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.0002, s.gain), a + Math.min(0.035, s.dur * 0.3));
+          g.gain.setValueAtTime(Math.max(0.0002, s.gain), Math.max(a + 0.04, b - 0.045));
+          g.gain.exponentialRampToValueAtTime(0.0001, b);
+        }
+        const end = t0 + plan[plan.length - 1].delay + plan[plan.length - 1].dur;
+        osc.connect(bp); bp.connect(g); g.connect(master);
+        entry = registerTransient(osc, [osc, bp, g]);
+        osc.onended = () => entry.finish();
+        osc.start(t0); osc.stop(end + 0.03);
+        stamp('passengerVoice');
+        return true;
+      } catch {
+        if (entry) entry.finish(false);
+        try { osc?.disconnect?.(); bp?.disconnect?.(); g?.disconnect?.(); } catch {}
+        return false;
+      }
     },
     // موتور: نغمة واحدة مستمرة يعيدها المتصل كل فريم بسعر رخيص عبر setTargetAtTime عند الدمج؛
     // هنا نبضة قصيرة للاختبار والاستعمال الخفيف فقط.

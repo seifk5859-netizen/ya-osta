@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -157,8 +157,26 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   const city = buildCity(THREE, { seed: 20261230 });
   const count = o => { let n = 0; const walk = x => { if (x.visible === false) return;
     if (x.isMesh) n++; (x.children || []).forEach(walk); }; walk(o); return n; };
-  city.setQuality('high'); assert.ok(count(city.group) <= 43, `high ${count(city.group)}`);
-  city.setQuality('low'); assert.ok(count(city.group) <= 38, `low ${count(city.group)}`);
+  // وردية ليل: الشاطئ/الشماسي/الأقواس/الصناديق في buckets قائمة
+  // وخط الرغوة المستقيم اتشال، فالسقف نزل واحدًا عن 43/38 القديمين
+  city.setQuality('high'); assert.ok(count(city.group) <= 42, `high ${count(city.group)}`);
+  city.setQuality('low'); assert.ok(count(city.group) <= 36, `low ${count(city.group)}`);
+  assert.equal(city.stats.beachSegs, 39);
+  assert.equal(city.stats.umbrellas, 19);
+  assert.equal(city.stats.cornicheScallopSegs, 63);
+  assert.ok(city.stats.sidewalkCrates > 0, `crates ${city.stats.sidewalkCrates}`);
+  const crates = city.plan.colliders.filter(k => k.kind === 'crate');
+  assert.equal(crates.length, city.stats.sidewalkCrates);
+  for (const k of crates) {
+    assert.equal(k.top, 1.0);
+    for (const s of plan.shopSpots) // لا تغطي نقطة تفاعل أي محل
+      assert.ok(!(s.x > k.minX && s.x < k.maxX && s.z > k.minZ && s.z < k.maxZ),
+        `crate over shop ${s.name}`);
+    for (const c of plan.roadCenters) // ولا تنزل على الأسفلت
+      assert.ok(k.maxX <= c - 7 || k.minX >= c + 7, 'crate on vertical road');
+    for (const c of plan.roadCenters)
+      assert.ok(k.maxZ <= c - 7 || k.minZ >= c + 7, 'crate on horizontal road');
+  }
   assert.equal(city.stats.openings, plan.openings.length);
   // حزمة t: عدّاد الأعمدة يشمل صف الكورنيش المرسوم (12) لا خطة الشوارع فقط؛
   // المضيف يضيف أعمدة الجزيرة الـ12 في index فيصير المجموع المرسوم 88.
@@ -190,6 +208,23 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   // قماش المظلات تكستشر AI WebP محايد (seq466) مع بديل لون سادة.
   assert.equal(city.stats.shopAwningTexture,
     'assets/textures/shop-awning.webp');
+});
+
+test('شاطئ منحني حتمي: خط شاطئ متموّج وشماسي بره مدخل الجسر', () => {
+  const beach = planBeach();
+  assert.deepEqual(planBeach().segments, beach.segments);
+  assert.equal(beach.segments.length, 39);
+  const shores = beach.segments.map(s => s.shore);
+  assert.ok(Math.max(...shores) - Math.min(...shores) > 4,
+    `تموّج الشاطئ ${Math.max(...shores) - Math.min(...shores)}م`);
+  for (const s of beach.segments) assert.ok(s.depth > 3 && s.shore < -206);
+  assert.equal(beach.umbrellas.length, 19);
+  for (const um of beach.umbrellas) {
+    assert.ok(Math.abs(um.x + 60) >= 14, 'شمسية عند مدخل الجسر');
+    assert.ok(um.z > beach.shoreZ(um.x) && um.z < -203.9, 'شمسية بره الرمل');
+  }
+  // الخطة النقية لا تتزحزح: لا مصدّمات صناديق قبل البناء
+  assert.equal(plan.colliders.filter(k => k.kind === 'crate').length, 0);
 });
 
 test('نقاط المحلات على الرصيف لا الأسفلت، ولكل عمود مصدّم (seq551)', () => {

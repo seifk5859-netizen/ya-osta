@@ -281,6 +281,30 @@ export function validatePlacement(plan) {
   return violations;
 }
 
+// شاطئ منحني حتمي (وردية ليل، seq432 مدينة مش مربعات): خط الشاطئ
+// موجة جيبية مزدوجة بدل حافة مستقيمة، شرائح رمل/رغوة تتبع ميلها،
+// وشماسي على الرمل بره الجدار البحري (منطقة بصرية: مصدّم الكورنيش
+// القائم يمنع العربية/البطل أصلًا فلا مصدّمات جديدة). نقية بلا rnd
+// فخريطة المدينة وبذرتها لا تتزحزح، وقابلة للاختبار في Node.
+export function planBeach() {
+  const shoreZ = x => -211 + 2.6 * Math.sin(x / 58) + 1.1 * Math.sin(x / 23 + 1.7);
+  const slope = x => 2.6 / 58 * Math.cos(x / 58) + 1.1 / 23 * Math.cos(x / 23 + 1.7);
+  const segments = [];
+  for (let x = -247; x <= 247; x += 13) {
+    const shore = shoreZ(x);
+    segments.push({ x, shore, depth: -203.9 - shore + .8,
+      z: (-203.9 + shore) / 2 - .2, ry: -Math.atan(slope(x)) });
+  }
+  const umbrellas = [];
+  for (let x = -228; x <= 228; x += 24) {
+    if (Math.abs(x + 60) < 14) continue; // مدخل جسر الكورنيش يفضل فاضيًا
+    const ux = x + 6;
+    umbrellas.push({ x: ux, z: shoreZ(ux) + 2.4,
+      tilt: Math.sin(ux * 12.9898) * .07, color: umbrellas.length % 5 });
+  }
+  return { segments, umbrellas, shoreZ };
+}
+
 /* ===== بناء المشهد ===== */
 function makeCanvas(w, h) {
   if (typeof document === 'undefined') return null;
@@ -436,6 +460,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   };
   const deferredShopTex = []; // تسجيل مؤجلات المحلات يُرحَّل لذيل البناء (تحت)
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
+  const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
+  let sidewalkCrates = 0; // صناديق حياة رصيف أمام محلات مفتوحة (تحت)
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
   const add = (mesh, tris) => { mesh.geometry?.computeBoundingSphere?.();
@@ -492,9 +518,32 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   inst(new THREE.BoxGeometry(1, 1, 1), railMatC, // أعمدة+قضبان bucket واحد، دايمًا ظاهر
     [...postMats, ...railSegs.flatMap(([cx, len]) =>
       [M(cx, 1.18, -203.4, len, .08, .08), M(cx, .88, -203.4, len, .06, .06)])]);
-  const foam = add(new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 160, 1.4),
-    new THREE.MeshBasicMaterial({ color: 0xeaf6fb, transparent: true, opacity: .55 })), 2);
-  foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.3, -205.8);
+  // شاطئ رملي منحني + رغوة تتبع الانحناء + أقواس بلاط على بلاطة
+  // الكورنيش (وردية ليل): كلها صناديق trim قائمة فصفر draw calls
+  // جديدة، وخط الرغوة المستقيم القديم (Mesh شفاف مستقل) اتشال
+  // فالمدينة -1 draw call. الرمل مايل من قمة .38م خلف الجدار
+  // (قمته .5م) لحافة -.12م فوق البحر (-.4م)، والرغوة شريط معتم
+  // رفيع عند خط الشاطئ نفسه لا خط مستقيم يقطع الخلجان.
+  const SAND_C = [0xe3c98f, 0xdbbd7f, 0xe9d29c];
+  beach.segments.forEach((sg, i) => {
+    pushTrim(M(sg.x, -0.145, sg.z, 13.6, .55, sg.depth, sg.ry,
+      -Math.atan(.5 / sg.depth)), new THREE.Color(SAND_C[i % 3]));
+    pushTrim(M(sg.x, -0.30, sg.shore - .2, 13.6, .07, 1.0, sg.ry),
+      new THREE.Color(0xeaf6fb)); // رغوة منحنية في trim
+  });
+  // أقواس بلاط ملوّنة على البلاطة تكسر استقامتها من الشارع: 9 أقواس
+  // نصف قطر 6.5م، أقصاها شمالًا z=-200.3 فلا تلمس المقاعد (-200.95)
+  // ولا النخل (-198 عند مضاعفات 24 بره الأقواس)، وسمكها .06م فوق
+  // البلاطة (.5م) بلا مصدّم لأن البلاطة محجوبة أصلًا بمصدّمها.
+  let cornicheScallopSegs = 0;
+  for (let cx = -192; cx <= 192; cx += 48)
+    for (let ai = -3; ai <= 3; ai++) {
+      const a = ai * Math.PI / 9; // -60..60 درجة بخطوة 20
+      pushTrim(M(cx + Math.sin(a) * 6.5, .53, -193.5 - Math.cos(a) * 6.5,
+        2.4, .06, .55, -a),
+        new THREE.Color((ai + cx / 48) % 2 ? 0x2e7d8c : 0xd9b878));
+      cornicheScallopSegs++;
+    }
 
   yield (prog = 0.08); // أرض/بحر/كورنيش خلصت
   // طرق (instanced) + داشات (instanced) بدل Mesh لكل شارع وداش
@@ -762,6 +811,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         crownColors.push(mix(0xd98a1f, 0xd98a1f, 0, 0.9 + palmHash01(p.x, p.z, 200 + s) * 0.2));
       }
       if (due()) yield prog;
+    }
+    // شماسي شاطئ خفيفة في buckets النخل نفسها (وردية ليل): عمود =
+    // جذع مصغّر (قطر ~.1م، طول 2.1م)، وقبة = مخروط سعفة مسطّح
+    // (قطر 3.4م، ارتفاع .82م، قاعدته 1.64م) بميل حتمي صغير وألوان
+    // شاطئ متناوبة. صفر draw calls جديدة و19 شمسية بره الجدار،
+    // ظاهرة في Low لأن buckets النخل أساسية لا detail.
+    const UMB_C = [0xc1272d, 0x2e7d8c, 0xf2c14e, 0x1565c0, 0xf3ead8];
+    for (const um of beach.umbrellas) {
+      trunkMats.push(M(um.x, 1.05, um.z, .32, .35, .32, 0, um.tilt, um.tilt));
+      trunkColors.push(new THREE.Color(0xe8e0d0));
+      frondMats.push(M(um.x, 2.05, um.z, 3.4, .24, 3.4, 0, um.tilt, um.tilt));
+      frondColors.push(new THREE.Color(UMB_C[um.color]));
     }
     inst(new THREE.CylinderGeometry(.16, .24, 6, 7), std({ roughness: 1 }),
       trunkMats, { shadow: true, colors: trunkColors });
@@ -1058,6 +1119,39 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         put(b, u, .19, .45, sw - 1.6, .02, .18, spillC(.38 * base), spillMats, spillColors);
         if (csS === 0)
           put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.2 * base), spillMats, spillColors);
+      }
+      // حياة رصيف (وردية ليل): كوم صناديق/شوال أمام محلات أكل/بيع
+      // مفتوحة فقط، ملاصق للواجهة عند طرفها البعيد عن باي المدخل
+      // (المدخل عند u موجب، الكوم عند u سالب قرب العمود)، طرفه
+      // الخارجي .65م من الواجهة فيبقى >=1.36م ممرًا في أضيق رصيف
+      // (2.01م)، وظهره .19م فلا يلمس زجاج الباية (.14م). هاش موضع
+      // مستقل بلا rnd، 3 صناديق trim لكل كوم وصفر draw calls،
+      // ومصدّم AABB بقمة 1.0م فالبطل/الكاميرا لا يمران خلاله ولا
+      // يغطي نقطة تفاعل المحل (عند مركز المبنى، الكوم بعيد عنها).
+      if (csS === 0 && ['food', 'market', 'greengrocer', 'bakery',
+          'kiosk', 'juice'].includes(shop.kind)) {
+        let ch = Math.imul(Math.round(b.x * 100), 0x165667B1) ^
+          Math.imul(Math.round(b.z * 100), 0x27D4EB2F) ^ 0x9FB21C65;
+        ch ^= ch >>> 13; ch = Math.imul(ch, 0xC2B2AE35); ch ^= ch >>> 16;
+        if ((ch >>> 0) / 4294967296 < .8) {
+          const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+          const tan = [dir[1], -dir[0]];
+          const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+          const uC = u - (sw / 2 - .9), ryB = dir[0] ? Math.PI / 2 : 0;
+          const at = (uu, n) => [b.x + dir[0] * (front + n) + tan[0] * uu,
+            b.z + dir[1] * (front + n) + tan[1] * uu];
+          const crateC = [0x8a6f52, 0xa9714b, 0x6d8a4a, 0xb3540e][(ch >>> 4) % 4];
+          const [x1, z1] = at(uC, .42), [x2, z2] = at(uC + .78, .40);
+          pushTrim(M(x1, .39, z1, .62, .42, .46, ryB), C(crateC));
+          pushTrim(M(x1, .78, z1, .5, .36, .4, ryB + .18), C(crateC).multiplyScalar(1.12));
+          pushTrim(M(x2, .38, z2, .42, .4, .42, ryB - .12),
+            C(shop.kind === 'greengrocer' ? 0x558b2f : 0xc9b18a)); // شوال/خضرة
+          const [mx, mz] = at(uC + .39, .42);
+          const hx = dir[1] ? .95 : .38, hz = dir[1] ? .38 : .95;
+          plan.colliders.push({ minX: mx - hx, maxX: mx + hx,
+            minZ: mz - hz, maxZ: mz + hz, kind: 'crate', top: 1.0 });
+          sidewalkCrates++;
+        }
       }
       if (due()) yield prog;
     }
@@ -1614,6 +1708,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     generation, // جيل البناء الذي يلغي التحميلات المؤجلة الأقدم
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
+    beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
+    cornicheScallopSegs, sidewalkCrates,
     shopFacadeVariants: shopFacadeVariants.size,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     shopAwningTexture: 'assets/textures/shop-awning.webp',

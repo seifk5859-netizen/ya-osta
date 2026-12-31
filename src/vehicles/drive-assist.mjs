@@ -87,25 +87,82 @@ export function obbOverlaps(x, z, heading, colliders, halfLen = 2.35, halfWidth 
   return false;
 }
 
+/** Is a point on a road strip? roadCenters are the street axes; a point
+ *  is asphalt when it lies within roadHalf of any axis (either
+ *  orientation — the union of vertical and horizontal strips). */
+export function onAsphalt(x, z, roadCenters, roadHalf = 7) {
+  return (roadCenters ?? []).some(c =>
+    Math.abs(x - c) <= roadHalf || Math.abs(z - c) <= roadHalf);
+}
+
+/** Whole taxi OBB on asphalt: all four corners on a road strip, so a
+ *  restore half on the sidewalk (centre on asphalt, flank over the
+ *  kerb) does not count as a safe start. */
+export function obbOnAsphalt(x, z, heading, roadCenters, roadHalf = 7,
+                             halfLen = 2.35, halfWidth = 0.95) {
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  const sx = -fz, sz = fx;
+  for (const a of [-halfLen, halfLen]) for (const b of [-halfWidth, halfWidth])
+    if (!onAsphalt(x + fx * a + sx * b, z + fz * a + sz * b, roadCenters, roadHalf))
+      return false;
+  return true;
+}
+
 /** Nearest spot where the taxi OBB overlaps nothing, searching rings
  *  outward (lateral first at each radius: escaping a median sideways
  *  into a lane beats teleporting along it). Returns {x,z,moved} — the
- *  original spot with moved:false when it was already safe, and also
- *  when nothing free is found (caller keeps the old escape behaviour). */
-export function findSafeSpot(x, z, heading, colliders, bounds = null) {
-  if (!obbOverlaps(x, z, heading, colliders)) return { x, z, moved: false };
+ *  original spot with moved:false when it was already safe.
+ *
+ *  opts.roadCenters (+ roadHalf): the start must also be ON asphalt —
+ *  a free sidewalk/alley/forecourt restore relocates to the nearest
+ *  free asphalt instead of starting the shift off-road. Without it the
+ *  old free-spot-only behaviour is kept.
+ *  opts.fallback {x,z,heading}: last resort when every ring candidate
+ *  is blocked/off-asphalt (deep inside a building block, the old
+ *  13 m/8-direction search returned the overlapping spot itself with
+ *  moved:false and no announcement — 25 of 18910 swept restores in the
+ *  real city). The fallback is used only when it is itself free (and
+ *  on asphalt when roadCenters are given); its heading is returned so
+ *  the caller can adopt it. Only when even the fallback is blocked
+ *  does this return the original spot unmoved. */
+export function findSafeSpot(x, z, heading, colliders, bounds = null, opts = {}) {
+  const centers = Array.isArray(opts.roadCenters) && opts.roadCenters.length
+    ? opts.roadCenters : null;
+  const roadHalf = finite(opts.roadHalf, 7);
+  const acceptable = (cx, cz, h = heading) =>
+    !(bounds && (cx < bounds.minX || cx > bounds.maxX ||
+                 cz < bounds.minZ || cz > bounds.maxZ)) &&
+    !obbOverlaps(cx, cz, h, colliders) &&
+    (!centers || obbOnAsphalt(cx, cz, h, centers, roadHalf));
+  if (acceptable(x, z)) return { x, z, moved: false };
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
   const sx = -fz, sz = fx; // car-local side axis
   const dirs = [[sx, sz], [-sx, -sz], [fx, fz], [-fx, -fz],
     [sx + fx, sz + fz], [-sx + fx, -sz + fz], [sx - fx, sz - fz], [-sx - fx, -sz - fz]];
-  for (const r of [0.8, 1.6, 2.4, 3.4, 4.6, 6, 8, 10.5, 13]) {
-    for (const [dx, dz] of dirs) {
+  const search = (radii, dirList) => {
+    for (const r of radii) for (const [dx, dz] of dirList) {
       const len = Math.hypot(dx, dz) || 1;
       const cx = x + (dx / len) * r, cz = z + (dz / len) * r;
-      if (bounds && (cx < bounds.minX || cx > bounds.maxX ||
-                     cz < bounds.minZ || cz > bounds.maxZ)) continue;
-      if (!obbOverlaps(cx, cz, heading, colliders)) return { x: cx, z: cz, moved: true };
+      if (acceptable(cx, cz)) return { x: cx, z: cz, moved: true };
     }
+    return null;
+  };
+  const near = search([0.8, 1.6, 2.4, 3.4, 4.6, 6, 8, 10.5, 13], dirs);
+  if (near) return near;
+  // Wider, finer sweep: a block interior is ~23 m from the nearest
+  // asphalt edge, past the old 13 m cap.
+  const dirs16 = [];
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8, ca = Math.cos(a), sa = Math.sin(a);
+    dirs16.push([sx * ca + fx * sa, sz * ca + fz * sa]);
+  }
+  const far = search([16, 20, 25, 30, 38, 46, 55, 65], dirs16);
+  if (far) return far;
+  const fb = opts.fallback;
+  if (fb && Number.isFinite(fb.x) && Number.isFinite(fb.z)) {
+    const fh = Number.isFinite(fb.heading) ? fb.heading : heading;
+    if (acceptable(fb.x, fb.z, fh))
+      return { x: fb.x, z: fb.z, heading: fh, moved: true, fallback: true };
   }
   return { x, z, moved: false };
 }

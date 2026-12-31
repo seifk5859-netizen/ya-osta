@@ -17,6 +17,7 @@
 // agent specs were converted at generation time).
 
 import { disposeObject3D } from "../dispose.mjs";
+import { buildDamageOverlay, makeDamageMaterial } from "./damage-overlay.mjs";
 
 // Shared geometry/material cache (audit D): traffic sedans used to merge
 // ~1200 parts and create fresh materials for every car and every rebuild.
@@ -329,6 +330,12 @@ export function buildCar(THREE, opts = {}) {
     staticRows = rows.filter((r) => !doorRowSet.has(r));
   }
   for (const mesh of groupMeshes(THREE, staticRows, color, detail, registry, `static-${detail}-${opts.taxi ? "taxi" : "car"}`)) car.add(mesh);
+  // Dirt/dents/scratches by damage %: one decal mesh, hidden (zero
+  // draws) while clean, capped at 8 quads/16 tris on Low.
+  const damageOverlay = buildDamageOverlay(THREE, opts.taxi ? "taxi" : "car",
+    cachedMat(THREE, "damageOverlay", () => makeDamageMaterial(THREE)));
+  car.add(damageOverlay.mesh);
+  damageOverlay.setDamage(opts.damage ?? 0, opts.quality ?? "low");
   // side: +1 right / -1 left; open01 clamped 0..1. The rear edge
   // swings outward: rotation.y sign follows the side.
   const setRearDoor = (side, open01) => {
@@ -423,6 +430,8 @@ export function buildCar(THREE, opts = {}) {
   let disposed = false;
   car.userData = {
     wheels, frontPivots, calipers, steeringWheel, rearDoors, setRearDoor,
+    damageOverlay: damageOverlay.mesh,
+    setDamageVisual: (damage, quality) => damageOverlay.setDamage(damage, quality),
     interiorMeshes: car.children.filter(m => m.userData?.partGroup === 'interior'),
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     spec: CAR_SPEC,

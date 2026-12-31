@@ -138,24 +138,28 @@ test('stale city generation: late textures ignored and disposed', () => {
 test('traffic shares geometry/materials; dispose keeps the fleet alive', () => {
   const a = buildTrafficVehicle(THREE, { type: 'microbus', color: 0x1565c0, detail: 'low' });
   const b = buildTrafficVehicle(THREE, { type: 'microbus', color: 0x1565c0, detail: 'low' });
-  const geoA = meshes(a).map(m => m.geometry);
-  const geoB = meshes(b).map(m => m.geometry);
-  assert.deepEqual(geoA, geoB); // identical shared geometry objects
+  const own = v => new Set([v.userData.nearDetail, v.userData.damageOverlay]);
+  const geoA = meshes(a).filter(m => !own(a).has(m)).map(m => m.geometry);
+  const geoB = meshes(b).filter(m => !own(b).has(m)).map(m => m.geometry);
+  assert.deepEqual(geoA, geoB); // shared body geometry; near/damage geo is per-bus
   const matA = new Set(meshes(a).map(m => m.material));
   const shared = meshes(b).filter(m => matA.has(m.material)).length;
-  assert.ok(shared >= meshes(b).length - 2, 'all but head/tail shared');
+  assert.ok(shared >= meshes(b).length - 3, 'all but head/tail/glass shared');
   assert.notEqual(a.userData.headMat, b.userData.headMat); // per-car emissive
   const sedanA = buildTrafficVehicle(THREE, { type: 'car', color: 0xc62828, detail: 'low' });
   const sedanB = buildTrafficVehicle(THREE, { type: 'car', color: 0xc62828, detail: 'low' });
-  assert.deepEqual(meshes(sedanA).map(m => m.geometry),
-    meshes(sedanB).map(m => m.geometry));
+  assert.deepEqual(
+    meshes(sedanA).filter(m => m !== sedanA.userData.damageOverlay).map(m => m.geometry),
+    meshes(sedanB).filter(m => m !== sedanB.userData.damageOverlay).map(m => m.geometry));
   const before = { ...counts };
   a.userData.dispose();
   sedanA.userData.dispose();
-  assert.equal(counts.geoDispose, before.geoDispose); // shared geo survives
-  assert.equal(counts.matDispose - before.matDispose, 4); // 2 head + 2 tail
+  // Shared body geo survives; only per-vehicle near/damage geo frees
+  // (microbus interior + overlay, sedan overlay).
+  assert.equal(counts.geoDispose - before.geoDispose, 3);
+  assert.equal(counts.matDispose - before.matDispose, 5); // bus head/tail/glass + sedan head/tail
   a.userData.dispose(); // idempotent
-  assert.equal(counts.matDispose - before.matDispose, 4);
+  assert.equal(counts.matDispose - before.matDispose, 5);
   b.userData.dispose();
   sedanB.userData.dispose();
 });

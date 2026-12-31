@@ -3,8 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
-  cockpitEye, requiredCameraY } from '../src/vehicles/drive-assist.mjs';
+  obbOnAsphalt, cockpitEye, requiredCameraY } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
+import { planCity } from '../src/city/city.mjs';
+import { planMedian } from '../src/roads/median.mjs';
+import { planMedianLamps } from '../src/roads/lamps.mjs';
+import { guardPalms, PALMS } from '../src/roads/palms.mjs';
 
 const TAXI = { body: { wheelbase_m: 2.7 }, physics: { brake_mps2: 7.5,
   grip: 0.85, mass_kg: 1250, power_hp: 110, tank_liters: 45,
@@ -125,4 +129,101 @@ test('camera: lift over truck/low body instead of shortening to its face', () =>
   // Nothing blocking / degenerate input: unchanged.
   assert.deepEqual(requiredCameraY({ camY: 3, hitT: 9, back: 7.4, top: 3 }),
     { y: 3, side: false });
+});
+
+// --- Night shift: safe start on asphalt + automatic actually moves ---
+// Real city colliders assembled exactly as index.html does (planCity +
+// palm trunks + median segments + median lamp poles), so the regression
+// covers the shipped geometry, not a synthetic stand-in.
+function realCity() {
+  const plan = planCity(20261230);
+  const colliders = [...plan.colliders];
+  for (const p of guardPalms(plan.palms, plan.roadCenters).palms)
+    if (p.z > -188) colliders.push({ minX: p.x - PALMS.trunkR, maxX: p.x + PALMS.trunkR,
+      minZ: p.z - PALMS.trunkR, maxZ: p.z + PALMS.trunkR, kind: 'palm' });
+  const median = planMedian(plan.roadCenters);
+  for (const s of median.segments)
+    colliders.push({ minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ, kind: 'median' });
+  for (const l of planMedianLamps(median))
+    colliders.push({ minX: l.x - .16, maxX: l.x + .16, minZ: l.z - .16, maxZ: l.z + .16, kind: 'lamp' });
+  return { plan, colliders, medianLamps: planMedianLamps(median) };
+}
+const BOUNDS = { minX: -186, maxX: 186, minZ: -190, maxZ: 186 };
+const safeOpts = plan => ({ roadCenters: plan.roadCenters, roadHalf: 7,
+  fallback: { x: -3.5, z: 26, heading: Math.PI } });
+
+test('safe start: default/median/pole/sidewalk/forecourt/block all end free on asphalt', () => {
+  const { plan, colliders, medianLamps } = realCity();
+  const pole = medianLamps[0];
+  const cases = [
+    [-3.5, 26, Math.PI, false, 'default spawn kept exactly'],
+    [0, 30, Math.PI, true, 'on the median'],
+    [pole.x, pole.z, Math.PI, true, 'on a median lamp pole'],
+    [8.2, 26, Math.PI, true, 'free but on the sidewalk'],
+    [41, 47, Math.PI, true, 'free but on the gas forecourt'],
+    [-90, 90, Math.PI / 4, true, 'diagonal deep in a block (old search gave up overlapping)'],
+    [0, 0, Math.PI, true, 'on the monument'],
+  ];
+  for (const [x, z, h, moved, label] of cases) {
+    const s = findSafeSpot(x, z, h, colliders, BOUNDS, safeOpts(plan));
+    assert.equal(s.moved, moved, label);
+    assert.equal(obbOverlaps(s.x, s.z, h, colliders), false, `${label}: no overlap at ${s.x},${s.z}`);
+    assert.equal(obbOnAsphalt(s.x, s.z, h, plan.roadCenters, 7), true, `${label}: whole OBB on asphalt`);
+  }
+});
+
+test('safe start: swept restores across the real city never end trapped/off-asphalt', () => {
+  const { plan, colliders } = realCity();
+  let checked = 0;
+  for (const h of [0, Math.PI / 2, Math.PI, Math.PI / 4])
+    for (let x = -180; x <= 180; x += 12)
+      for (let z = -186; z <= 180; z += 12) {
+        const s = findSafeSpot(x, z, h, colliders, BOUNDS, safeOpts(plan));
+        const heading = Number.isFinite(s.heading) ? s.heading : h;
+        assert.equal(obbOverlaps(s.x, s.z, heading, colliders), false,
+          `restore ${x},${z} h${h} ended overlapping at ${s.x},${s.z}`);
+        assert.equal(obbOnAsphalt(s.x, s.z, heading, plan.roadCenters, 7), true,
+          `restore ${x},${z} h${h} ended off asphalt at ${s.x},${s.z}`);
+        checked++;
+      }
+  assert.ok(checked > 3000, `swept ${checked} restores`);
+});
+
+test('safe start: fallback spawn when every ring is blocked; blocked fallback keeps original', () => {
+  const wall = [{ minX: -100, maxX: 100, minZ: -100, maxZ: 100, kind: 'building' }];
+  const s = findSafeSpot(0, 0, Math.PI, wall, null,
+    { roadCenters: [0], roadHalf: 7, fallback: { x: -3.5, z: 500, heading: Math.PI } });
+  assert.deepEqual([s.x, s.z, s.heading, s.moved, s.fallback], [-3.5, 500, Math.PI, true, true]);
+  const stuck = findSafeSpot(0, 0, Math.PI, wall, null,
+    { roadCenters: [0], roadHalf: 7, fallback: { x: 0, z: 0, heading: Math.PI } });
+  assert.deepEqual(stuck, { x: 0, z: 0, moved: false }, 'documented last resort, never a silent teleport into a wall');
+});
+
+test('simulation: automatic from the real default spawn and a relocated median start exceeds 10 km/h', () => {
+  const { plan, colliders } = realCity();
+  for (const [x, z, h] of [[-3.5, 26, Math.PI], [0, 30, Math.PI]]) {
+    const s = findSafeSpot(x, z, h, colliders, BOUNDS, safeOpts(plan));
+    // Host contract: vehicle heading = player heading + PI, gas = throttle 1,
+    // automatic never gates throttle on gear/clutch/stall/energy.
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { x: s.x, z: s.z, heading: h + Math.PI, fuelLiters: 36 });
+    for (let i = 0; i < 180; i++) {
+      stepVehicle(v, { throttle: 1, steer: 0 }, 1 / 60);
+      assert.equal(obbOverlaps(v.x, v.z, h, colliders), false,
+        `auto path from ${s.x},${s.z} clipped a collider at ${v.x},${v.z}`);
+    }
+    assert.ok(v.speed * 3.6 > 10, `auto speed ${v.speed * 3.6} km/h after 3 s of gas`);
+    assert.ok(Math.hypot(v.x - s.x, v.z - s.z) > 5, 'travelled metres, not frozen');
+  }
+  // Energy 0 is a warning, never a blocker (host passes no energy gate).
+  const hungry = driveBlockReason({ gas: true, handbrake: false, fuelLiters: 36,
+    gearbox: 'auto', gear: 1, energy: 0 });
+  assert.equal(hungry.blocked, false);
+});
+
+test('block reasons: collided is named as a blocker, not silence', () => {
+  const why = driveBlockReason({ gas: true, handbrake: false, fuelLiters: 36,
+    gearbox: 'auto', gear: 1, energy: 80, collided: true });
+  assert.equal(why.blocked, true);
+  assert.match(why.text, /لازقة/);
 });
