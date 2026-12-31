@@ -454,6 +454,37 @@ export function planAllStreetCurbs() {
   return blocks;
 }
 
+// عواكس طريق بارزة cat's eyes (bh): على خطوط حارات الشارع
+// الرئيسي x=0 والعرضي z=60 كل 7.5م، بره صناديق التقاطعات
+// والزبرا (|along-مركز|>=10م). خمسة خطوط بعرض الطريق 14م:
+// حافة حمراء ±6.6، فاصل حارات أبيض ±3.5، وسط كهرماني 0 —
+// ترتيب ألوان العواكس الحقيقي. كل عاكس صندوق trim معيني
+// بارز 7سم فوق الأسفلت في bucket القائم (+0 draw calls)،
+// بلا مصدّم (يُداس كالعاكس الحقيقي). لا مطبات في city.mjs
+// فلا شيفرون مطبات في هذه الحزمة. نقية بلا rnd.
+export function planRoadStuds() {
+  const studs = [];
+  const lines = [
+    { off: -6.6, kind: 'edge', color: 0xd32f2f },
+    { off: -3.5, kind: 'lane', color: 0xf5f5f0 },
+    { off: 0, kind: 'center', color: 0xffb300 },
+    { off: 3.5, kind: 'lane', color: 0xf5f5f0 },
+    { off: 6.6, kind: 'edge', color: 0xd32f2f }];
+  for (const av of [{ axis: 'v', road: 0 }, { axis: 'h', road: 60 }])
+    for (let along = -172.5; along <= 172.5; along += 7.5) {
+      let inJunction = false;
+      for (let c = -180; c <= 180; c += BLOCK)
+        if (Math.abs(along - c) < 10) inJunction = true;
+      if (inJunction) continue;
+      for (const ln of lines) studs.push({
+        axis: av.axis, road: av.road, along, off: ln.off,
+        kind: ln.kind, color: ln.color, size: .26, height: .07,
+        x: av.axis === 'v' ? av.road + ln.off : along,
+        z: av.axis === 'v' ? along : av.road + ln.off });
+    }
+  return studs;
+}
+
 
 // مواقف ميكروباص مظللة (bb+bc): 30 موقفًا — الرئيسي x=0
 // (12)، العرضي z=60 (12)، ورصيف الكورنيش الجنوبي z=-170.4
@@ -1742,6 +1773,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
   let busStops = 0, busStopBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
+  let roadStuds = 0; // عواكس طريق (bh)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -4801,6 +4833,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks++;
   }
 
+
+  // عواكس الطريق في trim القائم: صندوق معيني بارز لكل عاكس
+  // بلون خطه، صفر draw calls جديدة و10 مثلثات/عاكس.
+  for (const st of planRoadStuds()) {
+    pushTrim(M(st.x, st.height / 2, st.z, st.size, st.height, st.size,
+      Math.PI / 4), new THREE.Color(st.color));
+    roadStuds++;
+  }
+
   // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
   // 15 صندوقًا/موقف × 30 = 450 صندوقًا، بلا مصدّمات (الرصيف
   // نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر). إحداثيات
@@ -5516,6 +5557,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
+    roadStuds, roadStudTris: roadStuds * 10,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
