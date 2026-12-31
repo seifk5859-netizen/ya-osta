@@ -1239,6 +1239,7 @@ const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, vertexColors:
    وزيبرا bucketين منفصلين بنفس الخامة/الهندسة، -1 draw call) */
 const lineMatsAll = []; // {matrix,color} دهان ممسوح بدرجات لكل قطعة
 let curbRampWedges = [];
+let cornerBollards = []; // أعمدة منع وقوف أركان (حزمة ar)
 let markingCounts185 = { zebra: 0, stop: 0 }; // r185 عدّادات العلامات تعيش بره بلوك الرسم لحد إحصاء الطرق
 {
   const dummy = new THREE.Object3D();
@@ -1249,6 +1250,7 @@ let markingCounts185 = { zebra: 0, stop: 0 }; // r185 عدّادات العلا�
   // وخطوط وقف ساطعة. التخطيط النقي في markings.mjs بلا rnd.
   const plan = planMainStreetMarkings(roadCenters, ROAD, BLOCK, medianPlan.segments);
   curbRampWedges = plan.wedges;
+  cornerBollards = plan.bollards;
   markingCounts185 = { zebra: plan.paint.filter(m => m.kind === 'zebra').length, stop: plan.paint.filter(m => m.kind === 'stop').length };
   for (const m of plan.paint) {
     dummy.position.set(m.x, 0.04, m.z);
@@ -1260,7 +1262,7 @@ let markingCounts185 = { zebra: 0, stop: 0 }; // r185 عدّادات العلا�
       color: new THREE.Color(base[0] * m.shade, base[1] * m.shade, base[2] * m.shade) });
   }
   window.__tamaraRoadLines = lineMatsAll.length;
-  window.__tamaraMarkings = { paint: plan.paint.length, ramps: plan.wedges.length };
+  window.__tamaraMarkings = { paint: plan.paint.length, ramps: plan.wedges.length, bollards: plan.bollards.length };
 }
 
 /* تفاصيل شارع تمارا: عبور مشاة + مطبات معلّمة — InstancedMesh (draw call واحد لكل نوع)
@@ -1325,6 +1327,29 @@ let markingCounts185 = { zebra: 0, stop: 0 }; // r185 عدّادات العلا�
     });
     ramps.instanceMatrix.needsUpdate = true;
     ramps.receiveShadow = true; scene.add(ramps);
+  }
+  // أعمدة منع وقوف سودا/بيضا عند أركان الأرصفة حول الزيبرا (حزمة ar):
+  // InstancedMesh واحدة (+1 draw call) بألوان رؤوس (أسود/أبيض عاكس/أسود)،
+  // ومصدّم AABB لكل عمود فالتاكسي والبطل يقفوا عندها فعلًا.
+  {
+    const geo = new THREE.CylinderGeometry(0.09, 0.11, 0.85, 10, 3);
+    const pos = geo.getAttribute('position'), cols = [];
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i), white = y > -0.14 && y < 0.15;
+      cols.push(...(white ? [0.92, 0.92, 0.9] : [0.08, 0.08, 0.09]));
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const mesh = new THREE.InstancedMesh(geo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }),
+      cornerBollards.length);
+    cornerBollards.forEach((b, i) => {
+      dummy.position.set(b.x, 0.15 + 0.425, b.z);
+      dummy.quaternion.identity(); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      colliders.push({ minX: b.x - .13, maxX: b.x + .13, minZ: b.z - .13, maxZ: b.z + .13, kind: 'bollard', top: 0.85 });
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.receiveShadow = true; scene.add(mesh);
   }
   // صناديق الطريق كلها bucket واحد بألوان instance (شريحة أداء):
   // مطبات + جزيرة وسطى + أعمدة إنارة الجزيرة كانت 3 رسومات دائمة.
