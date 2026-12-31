@@ -4,6 +4,8 @@
 // الهدف: عربيات تلف في التقاطعات على الرسم بدل المشي المستقيم واللف حوالين المدينة،
 // وفرملة IDM حقيقية خلف اللي قدامها حتى بعد اللفة.
 
+import { signalGapFor, signalPhaseAt } from './signals.mjs'; // ساعة طور واحدة: رؤوس الإشارة وطاعة الترافيك
+
 export const LANE_OFFSET = 3.4;
 // Legacy uniform length, kept only as a named fallback for old
 // tests/hosts. Gap math no longer uses it (audit 2026-12-31,
@@ -430,6 +432,11 @@ export function signalFor(graph, v) {
 export const signalBlink = t =>
   Number.isFinite(t) && ((t * 1.5) % 1 + 1) % 1 < 0.55;
 
+// r187: عربية محتجزة عند أحمر/أصفر قبل خط الوقوف — لا أولوية ولا
+// اندماج يتعامل معها كأنها هتقطع الصندوق بسرعتها الحالية.
+const heldBySignal = (graph, v, signalState) => !!signalState
+  && Number.isFinite(signalGapFor(graph, v, signalState.t, signalState.byKey));
+
 // موضع العربية على مسارها بالمتر الحقيقي (القوس محسوب بطوله لا بإسقاطه)
 const routePos = v => (v.turn ? v.turn.entryS + v.turn.dist : v.s);
 const routeLength = (edge, info) => (info && !info.straight
@@ -448,7 +455,7 @@ const routeLength = (edge, info) => (info && !info.straight
  * الحارة يفرمل خلفه؛ واللي لسه قبل القوس يستنى بره الصندوق لو حارة
  * الخروج مشغولة عند الاندماج، خصوصًا لو واقفة (طابور راجع).
  */
-function leaderGap(graph, vehicles, v, info) {
+function leaderGap(graph, vehicles, v, info, signalState = null) {
   let gap = Infinity, leaderSpeed = 0;
   const own = routePos(v), base = routeLength(v.edge, info);
   const exitS = info ? info.exitS : 0;
@@ -498,6 +505,10 @@ function leaderGap(graph, vehicles, v, info) {
     }
     if (o.nextEdge && v.nextEdge && o.nextEdge.id === v.nextEdge.id
         && info && info.straight) {
+      // r187: لافّ يمين محتجَز عند أحمره لا يندمج قدام مستقيم أخضر،
+      // وإلا وقف الأخضر طوره كله خلف عربية مش هتتحرك (جمود مزدوج).
+      if (!o.turn && heldBySignal(graph, o, signalState)
+          && !heldBySignal(graph, v, signalState)) continue;
       const infoO = turnInfo(graph, o.edge, o.nextEdge);
       if (infoO && !infoO.straight) {
         const remO = o.turn ? infoO.arcLength - o.turn.dist
@@ -636,7 +647,7 @@ function segCross(a, b) {
  * فلا يقف الاتنين، ووقوف 4ث يكسر أي جمود دائري. الملتزم فعلًا (قريب و سريع)
  * لا يقف في قلب التقاطع إلا لو التاني جوّه نقطة القطع.
  */
-function yieldGap(graph, vehicles, v) {
+function yieldGap(graph, vehicles, v, signalState = null) {
   // النصف الثاني من القوس ملتزم يكمل فلا يقف في قلب الصندوق؛ النصف الأول
   // يخضع للأولوية لأن نقطة التعارض ما زالت أمامه (إعفاء القوس كله كان يلغي
   // أي فرملة أولوية من لحظة بدء اللفة فتندمج العربيات في المخرج بلا انتظار).
@@ -648,6 +659,21 @@ function yieldGap(graph, vehicles, v) {
   let gap = Infinity;
   for (const o of vehicles) {
     if (o === v || !o.edge) continue;
+    // r187: محوري أخضر والعرضي أحمر عند نفس التقاطع المُشار والعربية
+    // العرضية لسه بره الصندوق: الإشارة حسمت الأولوية، فلا فرملة وهمية
+    // قدام عربية هتقف عند خطها. اللي جوه الصندوق فعلًا (o.turn) يفضل مانعًا،
+    // والشمال قدام مستقيم مقابل على نفس المحور يفضل خاضعًا للأولوية.
+    if (signalState && !o.turn && o.edge.to === v.edge.to
+        && o.edge.vertical !== v.edge.vertical) {
+      const node = graph.nodes[v.edge.to];
+      const junction = node && signalState.byKey?.get(`${node.x},${node.z}`);
+      if (junction) {
+        const phase = signalPhaseAt(signalState.t, junction.offset);
+        const myAxis = v.edge.vertical ? 'ns' : 'ew';
+        const otherAxis = v.edge.vertical ? 'ew' : 'ns';
+        if (phase[myAxis] === 'green' && phase[otherAxis] === 'red') continue;
+      }
+    }
     // ترشيح رخيص: تقاطع مختلف تمامًا لا يهمنا
     const nearNode = o.edge.to === v.edge.to || o.edge.from === v.edge.to
       || (v.nextEdge && o.edge.to === v.nextEdge.to);
@@ -730,7 +756,7 @@ function yieldGap(graph, vehicles, v) {
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
  * اللفة قوس دائري بمسافة طريق حقيقية (لا قفزة 4.81م)، وأولوية التقاطع أعلاه.
  */
-export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = null) {
+export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = null, signalState = null) {
   const step = clamp(dt, 0, 0.1);
   const list = (Array.isArray(vehicles) ? vehicles : []).filter(v => v && v.edge);
   const infos = new Map();
@@ -746,16 +772,30 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
   }
   const accels = list.map(v => {
     const info = infos.get(v);
-    const lead = leaderGap(graph, list, v, info);
+    const lead = leaderGap(graph, list, v, info, signalState);
     const obs = obstacleGap(graph, v, obstacles, info);
-    const yld = yieldGap(graph, list, v);
+    const yld = yieldGap(graph, list, v, signalState);
     // عدّاد جمود الأولوية: يقف منتظرًا فيتراكم، ويتحرك فيتصفّر
-    v.yieldWait = Number.isFinite(yld) && v.speed < 0.3
-      ? (v.yieldWait || 0) + step
-      : Math.max(0, (v.yieldWait || 0) - step * 0.25); // تناقص بطيء: زحف كسر الجمود يكمل
+    // r187: الوقوف عند الأحمر مش انتظار أولوية — عدّاد كسر الجمود لا
+    // يتراكم أثناءه ولا يتسرّب للأخضر فيلغي أولوية الشمال قدام المقابل.
+    v.yieldWait = heldBySignal(graph, v, signalState) ? 0
+      : Number.isFinite(yld) && v.speed < 0.3
+        ? (v.yieldWait || 0) + step
+        : Math.max(0, (v.yieldWait || 0) - step * 0.25); // تناقص بطيء: زحف كسر الجمود يكمل
     let gap = lead.gap, leaderSpeed = lead.leaderSpeed;
     if (obs.gap < gap) { gap = obs.gap; leaderSpeed = obs.leaderSpeed; }
     if (yld < gap) { gap = yld; leaderSpeed = 0; } // خط وقوف التقاطع ثابت
+    // إشارة التقاطع (تامر): نفس ساعة الطور اللي بترسم العدسات في
+    // signals.mjs — أحمر يقف قبل خط الوقوف (12.2م من المركز، قبل
+    // الزيبرا)، أصفر يقف لو الوقوف المريح ممكن، أخضر يعدي. بلا
+    // signalState (اختبارات/مضيف قديم) السلوك زي ما كان بالضبط.
+    if (signalState) {
+      const sig = signalGapFor(graph, v, signalState.t, signalState.byKey);
+      // توازن IDM عند gap=s0، فمن غير الإزاحة الأنف يقف 1.8-3م قبل
+      // الخط ويبان مش واقف عليه؛ الإزاحة تخلي الوقوف على بعد 0.5م.
+      const sigGap = Number.isFinite(sig) ? sig + vehicleType(v.type).s0 - 0.5 : sig;
+      if (sigGap < gap) { gap = sigGap; leaderSpeed = 0; }
+    }
     // تهدئة لفة: سرعة القوس حسب نصف قطره (يمين 3.4م أضيق من شمال 6.8م)،
     // والاقتراب منها بفرملة مريحة 2.2 م/ث² بدل دخول الصندوق بسرعة الطريق.
     // فرملة تهدئة أقوى من تسارع IDM العادي، وإلا سرعة دخول القوس تفضل
