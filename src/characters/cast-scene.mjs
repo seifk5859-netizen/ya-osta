@@ -480,7 +480,16 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
         const swing = (Math.sin(st) - Math.sin(m.phase)) * 3;
         x += tan[0] * swing; z += tan[1] * swing;
         const heading = Math.cos(st) >= 0 ? 1 : -1;
-        m.mesh.rotation.y = Math.atan2(tan[0] * heading, tan[1] * heading);
+        const targetYaw = Math.atan2(tan[0] * heading, tan[1] * heading);
+        if (m.headingY === undefined) m.headingY = targetYaw;
+        else { // لف تدريجي عند طرف الرصيف لا قلب 180° في إطار (08:42)
+          let dyaw = targetYaw - m.headingY;
+          dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+          const hdt = m.lastT === null ? 0.016
+            : Math.max(0, Math.min(0.1, tt - m.lastT));
+          m.headingY += Math.max(-2.8 * hdt, Math.min(2.8 * hdt, dyaw));
+        }
+        m.mesh.rotation.y = m.headingY;
       } else {
         if (p.place !== 'street') m.streetSince = undefined;
         m.mesh.rotation.y = p.facing;
@@ -492,9 +501,14 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
         const dist = m.lastPos && dt > 0 && dt < 2
           ? Math.hypot(x - m.lastPos[0], z - m.lastPos[1]) : 0;
         const speed = dt > 0 ? dist / dt : 0;
-        m.walkAmp += (walkAmpForSpeed(speed) - m.walkAmp) * Math.min(1, dt * 6 + 0.05);
+        if (dt > 0) { // dt=0 لا يحرّك السعة وحدها (08:42)
+          const targetAmp = walkAmpForSpeed(speed);
+          if (!m.walkAmp && targetAmp > 0) m.walkAmp = targetAmp; // أول إطار بلا انزلاق بداية
+          else m.walkAmp += (targetAmp - m.walkAmp) * Math.min(1, dt * 6);
+        }
         m.walkPhase += Math.min(dist, 0.35) * Math.PI * 2
-          / walkCycleFor(Math.max(0.35, m.walkAmp)); // طور بالمسافة على دورة السعة: لا انزلاق
+          / (walkCycleFor(Math.max(0.35, m.walkAmp))
+            * (m.mesh.userData.heightScale || 1)); // دورة بمقياس الطول: لا انزلاق قصير/طويل (08:42)
         walkCtx = { phase: m.walkPhase, amp: m.walkAmp };
       } else m.walkAmp = 0;
       m.lastPos = [x, z]; m.lastT = tt;

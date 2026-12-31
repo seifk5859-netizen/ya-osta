@@ -80,7 +80,7 @@ assert.strictEqual(passengerLook(0, { detail: 'low' }).detail, 'low');
   let checked = 0;
   for (let i = 0; i < g.vertices; i++) {
     const y = g.positions[i * 3 + 1], z = g.positions[i * 3 + 2];
-    if (y > 0.09 && y < 0.115 && z < -0.13) { // ذيل أطول seq585: الحلقة الأخيرة 0.112
+    if (y > 0.09 && y < 0.115 && z < -0.11) { // ذيل خلفي (بنية الحاج 0.82 تضيّق العمق 08:42)
       let tw = 0;
       for (let k = 0; k < 4; k++)
         if (thighIdx.has(g.skinIndices[i * 4 + k])) tw += g.skinWeights[i * 4 + k];

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
+import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave, walkAmpForSpeed, FINGERS,
   poseSit, poseTea, posePhone, poseArmsCrossed, WALK_STRIDE,
   PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS,
   loadPersonAtlas, schedulePersonAtlas } from '../src/characters/person.mjs';
@@ -830,4 +830,37 @@ console.log('atlas deferral PASS');
   const sp2 = rig(); poseSit(sp2, 0, { seatHeight: 0.45, lean: 0.65, duck: 1 });
   assert.ok(sp2.userData.bones.thighL.rotation.x < -1.5, 'ميل/وطي الجلوس يعوض الفخذ');
   console.log('round0812 fixes PASS');
+}
+
+/* جولة 08:42 (12 مراجعة): عين/نظارة/حجاب/يد/جلابية/حذاء/مشي/جلوس */
+{
+  assert.equal(walkAmpForSpeed(0), 0, 'سرعة صفر = وقوف لا مشي في المكان');
+  assert.ok(walkAmpForSpeed(1.4) > 0.99, 'سرعة مشي كاملة سعة كاملة');
+  const mid = FINGERS[1][2].reduce((a, b) => a + b, 0);
+  assert.ok(mid >= 0.078, `وسطى بطول تشريحي ${mid}`);
+  const wp = rig(); poseWalk(wp, 0.4); const wb = wp.userData.bones;
+  assert.ok(wb.thighL.rotation.z !== 0, 'نقل وزن معوّض بالفخذ لا زحلقة قدم');
+  const half = rig(); poseSit(half, 0, { seatHeight: 0.18, amount: 0.5 });
+  const full = rig(); poseSit(full, 0, { seatHeight: 0.18 });
+  assert.ok(Math.abs(half.userData.bones.thighL.rotation.x)
+    < Math.abs(full.userData.bones.thighL.rotation.x) * 0.6,
+    'انتقال ركوب amount يمزج الوقوف بالجلوس');
+  assert.ok(half.userData.bones.hips.position.y
+    > full.userData.bones.hips.position.y, 'حوض نصف انتقال أعلى من الجالس');
+  for (const opts of [{ glasses: 0x222222 }, { hijab: 0x880e4f, glasses: 0x222222 },
+      { detail: 'far', hijab: 0x880e4f, robe: 0x175050, glasses: 0x222222 },
+      { beard: 0xd8d2c4, cap: 0xeeeeee, robe: 0xbfb298 }]) {
+    const geo = buildPersonGeometry(opts);
+    for (const v of geo.positions) assert.ok(Number.isFinite(v), 'لا NaN');
+    let wsumBad = 0;
+    for (let v = 0; v < geo.vertices; v++) {
+      let sum = 0; for (let k = 0; k < 4; k++) sum += geo.skinWeights[v * 4 + k];
+      if (Math.abs(sum - 1) > 0.01) wsumBad++;
+    }
+    assert.equal(wsumBad, 0, 'مجموع أوزان الجلد 1 لكل رأس');
+  }
+  const far = buildPersonGeometry({ detail: 'far', hijab: 0x880e4f, robe: 0x175050 });
+  const low2 = buildPersonGeometry({ detail: 'low', hijab: 0x880e4f, robe: 0x175050 });
+  assert.ok(far.triangles < low2.triangles, `بعيد أخف من منخفض ${far.triangles}/${low2.triangles}`);
+  console.log('round0842 fixes PASS');
 }

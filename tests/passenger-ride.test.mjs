@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { BACK_SEAT, DOOR_TIMING, REAR_DOOR, RIDE_WALK_SPEED,
   seatLeanForHeight, smooth01, taxiLocalToWorld,
-  rearDoorSide, rearDoorPoint, walkStep }
+  rearDoorSide, rearDoorPoint, walkStep, backSeatForSide, doorWaitPoint }
   from '../src/characters/passenger-ride.mjs';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -73,4 +73,11 @@ assert.ok(walkStep({ x: 1, z: 1 }, null, 1).done, 'هدف فاسد = وصول ف
 const mid = walkStep({ x: 0, z: 0 }, { x: 10, z: 0 }, 1);
 assert.ok(near(mid.x, RIDE_WALK_SPEED) && !mid.done, 'خطوة ثانية واحدة = السرعة بالمتر');
 
+
+assert.equal(backSeatForSide(-1).x, -BACK_SEAT.x, 'قعدة شمال لباب شمال');
+assert.equal(backSeatForSide(1).x, BACK_SEAT.x, 'قعدة يمين لباب يمين');
+assert.ok(Math.hypot(doorWaitPoint(1).x - 0.90, doorWaitPoint(1).z - 1.00) > 0.82,
+  'نقطة انتظار خارج قوس تأرجح الباب');
+assert.ok(seatLeanForHeight(1.74) > seatLeanForHeight(1.52),
+  'الأطول يميل أكثر تحت السقف');
 console.log('passenger-ride tests PASS');

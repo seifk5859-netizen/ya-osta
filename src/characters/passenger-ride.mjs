@@ -40,10 +40,10 @@ export const BACK_SEAT = Object.freeze({
 export function seatLeanForHeight(height) {
   const h = Number.isFinite(height) && height > 0.8 && height < 2.2
     ? height : 1.74;
-  const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.11;
+  const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.12; // نفس إزاحة poseSit (08:42)
   const crownAboveHips = 0.786 * (h / 1.72);
   const cos = (BACK_SEAT.roofY - 0.02 - hipsY) / crownAboveHips;
-  return Math.acos(Math.min(1, Math.max(0.55, cos)));
+  return Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) + 0.08); // تعويض توزيع الميلان وتعويض الرقبة: هامش سقف حقيقي (08:42)
 }
 
 /* نقطة الوقوف عند الباب الخلفي: خارج جسم العربية (نصف العرض
@@ -51,6 +51,15 @@ export function seatLeanForHeight(height) {
  * 0.18 لـ1.00 في car_model، فالوقوف عند 0.72 قدام الفتحة لا
  * عند حافتها الخلفية). */
 export const REAR_DOOR = Object.freeze({ x: 1.12, z: 0.72 });
+
+/* قعدة على نفس جانب الباب: راكب الشمال لا يعبر الكنبة (08:42) */
+export const backSeatForSide = side => Object.freeze({
+  ...BACK_SEAT, x: (side === -1 ? -1 : 1) * BACK_SEAT.x });
+
+/* نقطة انتظار خارج قوس تأرجح ضلفة الباب (نصف قطر 0.82م من
+   المفصلة) حتى يكتمل الفتح، ثم خطوة أخيرة لنقطة الباب (08:42) */
+export const doorWaitPoint = side => Object.freeze({
+  x: (side === -1 ? -1 : 1) * 1.70, z: 1.45 });
 
 export const RIDE_WALK_SPEED = 1.45; // م/ث: مشي ركوب مستعجل خفيف
 

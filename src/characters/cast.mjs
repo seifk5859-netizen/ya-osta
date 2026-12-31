@@ -15,36 +15,36 @@ export const CAST = Object.freeze({
   mother: { name: 'الأم', opts: { height: 1.58, build: 1.22, skin: 0xb07d5f,
     shirt: 0x175050, pants: 0x3b332e, shoe: 0x5a3a28, hijab: 0xa84357,
     robe: 0x175050, longSleeve: true } }, // فصل قيمة حجاب/عباية Δ12 لا صبغة فقط (seq627)
-  father: { name: 'الأب', opts: { height: 1.70, build: 1.14, skin: 0xa9764f,
+  father: { name: 'الأب', opts: { height: 1.70, build: 1.20, skin: 0xa9764f,
     shirt: 0xbaa37e, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a,
     beard: 0x9a9a94, longSleeve: true } },
-  sister: { name: 'الأخت', opts: { height: 1.62, build: 0.90, skin: 0xb87a52,
+  sister: { name: 'الأخت', opts: { height: 1.68, build: 0.90, // أطول: لا كل النساء قصيرات (08:42) skin: 0xb87a52,
     shirt: 0x2c4a7c, pants: 0x7a99c2, shoe: 0x20242b, hijab: 0xcfc6b4,
     backpack: 0xd64570, longSleeve: true } },
-  brother: { name: 'الأخ', opts: { height: 1.55, build: 0.90, skin: 0xb07a4f,
+  brother: { name: 'الأخ', opts: { height: 1.55, build: 0.82, skin: 0xb07a4f,
     shirt: 0xc1272d, pants: 0x1e2a44, shoe: 0xc9c9c7, hair: 0x1a120b,
     shorts: true, longSleeve: false } },
-  bawab: { name: 'البواب', opts: { height: 1.65, build: 1.12, skin: 0x8a5a3b,
+  bawab: { name: 'البواب', opts: { height: 1.65, build: 1.12, skin: 0x9c6a44, // ليس الأغمق وحده (08:42)
     shirt: 0x9a8f7a, pants: 0x6b6257, shoe: 0x4a3220, hair: 0xb0aca0,
     robe: 0x7d6e54, cap: 0x7c5a36, beard: 0xa39a88, longSleeve: true } },
-  hagg_mahmoud: { name: 'الحاج محمود', opts: { height: 1.69, build: 0.88,
+  hagg_mahmoud: { name: 'الحاج محمود', opts: { height: 1.69, build: 0.82, // نحافة شيخوخة (08:42)
     skin: 0xa9714b, shirt: 0xbfb298, pants: 0xc2bba9, shoe: 0x5c3a21,
     hair: 0x9d988e, robe: 0xbfb298, cap: 0xe9e3d3, beard: 0xd8d2c4, // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { height: 1.65, build: 1.08,
     skin: 0xc68863, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
     hijab: 0x9c4a62, robe: 0x5d3a68, longSleeve: true } },
-  ostaz_samy: { name: 'الأستاذ سامي', opts: { height: 1.74, build: 0.92,
-    skin: 0xb97a56, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
+  ostaz_samy: { name: 'الأستاذ سامي', opts: { height: 1.63, build: 0.92, // رجل قصير (08:42)
+    skin: 0xcfa07a, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
-  doaa_nurse: { name: 'دعاء', opts: { height: 1.64, build: 1.02,
-    skin: 0xb87a56, shirt: 0x8fbfb0, pants: 0x2a7f7f, shoe: 0xcac4b6,
-    hijab: 0xb28a8a, glasses: 0x2b2b2b, longSleeve: true } },
-  karim_student: { name: 'كريم', opts: { height: 1.76, build: 0.92,
-    skin: 0xa9714b, shirt: 0xd97706, pants: 0x23262b, shoe: 0xc4bfb2,
+  doaa_nurse: { name: 'دعاء', opts: { height: 1.70, build: 1.02,
+    skin: 0x96613e, shirt: 0x8fbfb0, pants: 0x2a7f7f, shoe: 0xcac4b6,
+    hijab: 0xb28a8a, longSleeve: true } }, // أطول وأغمق وبلا نضارة مكررة (08:42)
+  karim_student: { name: 'كريم', opts: { height: 1.76, build: 0.84, // طويل نحيف (08:42)
+    skin: 0x7c4a2d, shirt: 0xd97706, pants: 0x23262b, shoe: 0xc4bfb2,
     hair: 0x17120f, backpack: 0x24344d, longSleeve: true } },
-  abu_fady: { name: 'أبو فادي', opts: { height: 1.78, build: 1.18,
-    skin: 0xa9744f, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
+  abu_fady: { name: 'أبو فادي', opts: { height: 1.78, build: 1.30, // ممتلئ فعلًا (08:42)
+    skin: 0x8f5b38, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
     hair: 0x2a2320, moustache: 0x4a403a, apron: 0x4f3b2a,
     longSleeve: true } },
 });
