@@ -575,6 +575,24 @@ export function pedBrakeHoldPosition(speed, ahead) {
   return ahead - 2.35 <= PED_STOP_MARGIN;
 }
 
+/** Genuine near miss, for the comfort/crash/toast penalty only (r209).
+ *  The host used to fire that penalty from the moment of DETECTION:
+ *  at 30 km/h detection is a ~7.2 m bumper gap, so a clean graded
+ *  stop that ends 1.17 m short still ate comfort -18 + crash sfx
+ *  twice (gap 6.95 m and again 1.25 m), three times from 60 km/h.
+ *  Braking itself is unchanged; the scare is only charged when the
+ *  car is actually close AND still closing fast: bumper gap within
+ *  the 1 m stop margin and SIGNED closing speed (intended * speed,
+ *  so braking forward with a walker behind never counts, and creep
+ *  at <=1 m/s toward a held ped is not a near miss). Unknown ahead
+ *  (clearance-only block beside the body) fails silent here, unlike
+ *  the braking hold above which fails safe. The host latches this
+ *  once per encounter. ahead = centre distance along travel. */
+export function pedNearMiss(ahead, closingSpeed) {
+  if (!Number.isFinite(ahead) || !Number.isFinite(closingSpeed)) return false;
+  return ahead - 2.35 <= PED_STOP_MARGIN && closingSpeed > 1;
+}
+
 /** Which way to rotate the nose to escape a wall/traffic car the taxi
  *  is pressed against (r199 seq994: straight gas into an overlapping
  *  collider/traffic car held speed ~0 for 17.6 s; the old escape needed
