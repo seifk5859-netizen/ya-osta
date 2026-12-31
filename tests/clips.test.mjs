@@ -1,7 +1,7 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
-import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL } from '../src/characters/clips.mjs';
+import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
 function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
@@ -658,7 +658,7 @@ for (const name of ['sitIdle','driving']){
   // يلغي اختراق وجه الصامولة (0.71م عند وقفة r267) ويضيّق
   // مدى عمق الشغل من 220 إلى <180مم، بلا ادعاء تعشيق
   assert.ok(FIXING_JAW_Z.length===CLIPS.fixing.frames.length
-    && FIXING_JAW_TARGET_Z===0.692, 'jaw depth table'); // r280 هدف أخفض مع تعويض الاقتران
+    && FIXING_JAW_TARGET_Z===0.696, 'jaw depth table'); // r282 هدف معوّض عن نقل القبضة -6مم
   assert.ok(jawHi[2]<0.715 && jawHi[2]-jawLo[2]<0.18,
     `jaw depth corrected ${jawLo[2]}..${jawHi[2]}`);
   // r273/shahd-2142 (seq1326): نواة الشغل وحدها بلا خلط
@@ -801,5 +801,41 @@ for (const name of ['sitIdle','driving']){
     `wrench thumb opposition ${bw.thumb1R.rotation.x}`);
   assert.ok(Math.abs(bw.index1L.rotation.z) < 0.35,
     'left hand stays relaxed support');
+  // r283: فجوة أطراف الأصابع عن عمود المفتاح في إطار handR
+  // المحلي (مراكز عظام لصندوق 9x24مم عند WRENCH_GRIP)
+  {
+    const shaft = { x: [WRENCH_GRIP[0] - 0.0045, WRENCH_GRIP[0] + 0.0045],
+      y: [WRENCH_GRIP[1] - 0.012, WRENCH_GRIP[1] + 0.012],
+      z: [WRENCH_GRIP[2] - 0.065, WRENCH_GRIP[2] + 0.095] };
+    const boxD = q => Math.hypot(
+      Math.max(shaft.x[0] - q[0], 0, q[0] - shaft.x[1]),
+      Math.max(shaft.y[0] - q[1], 0, q[1] - shaft.y[1]),
+      Math.max(shaft.z[0] - q[2], 0, q[2] - shaft.z[1]));
+    const segD = (a, b) => { let m = 9;
+      for (let i = 0; i <= 40; i++) { const t = i / 40;
+        m = Math.min(m, boxD(a.map((v, k) => v + (b[k] - v) * t))); }
+      return m; };
+    const hand = rest.handR.pos, tips = [], proxs = [];
+    FINGERS.forEach(([name, z, lens], fi) => {
+      const curl = WRENCH_CURL[fi];
+      assert.ok(curl[0] <= 0.95 && curl[1] <= 1.65 && curl[2] <= 0.85,
+        `wrench curl anatomy ${name} ${curl}`);
+      let q = [rest[name + '1R'].pos[0] - hand[0],
+        rest[name + '1R'].pos[1] - hand[1], z];
+      const pts = [[...q]]; let ang = 0;
+      for (let j = 0; j < 3; j++) { ang -= curl[j];
+        const dx = -0.002, dy = -lens[j];
+        const c = Math.cos(ang), sn = Math.sin(ang);
+        q = [q[0] + dx * c - dy * sn, q[1] + dx * sn + dy * c, z];
+        pts.push([...q]); }
+      tips.push(boxD(pts[3])); proxs.push(segD(pts[0], pts[1]));
+      assert.ok(boxD(pts[3]) < 0.012,
+        `wrench fingertip gap ${name} ${boxD(pts[3])}`);
+      assert.ok(segD(pts[0], pts[1]) > 0.0075,
+        `wrench proximal penetration ${name} ${segD(pts[0], pts[1])}`);
+    });
+    worst.wrenchGrip = { tipMm: tips.map(v => +(v * 1000).toFixed(1)),
+      proxMm: proxs.map(v => +(v * 1000).toFixed(1)) };
+  }
 }
 console.log('clips PASS', JSON.stringify(worst));

@@ -1834,7 +1834,10 @@ export function makeJerrycanProp(THREE) {
    (210مم/فك 40مم) ليقرأ من 3-5م، وسماكة 9مم. 8 صناديق
    مدمجة = 96 مثلثًا ورسم واحد، هندسة وخامة مشتركتان
    WeakMap كالموبايل، وبلا ظل (ظل رفيع لا يُرى ويضاعف الرسم). */
-export const WRENCH_GRIP = Object.freeze([0.008, -0.095, 0.014]);
+/* r283/shahd-2242: x من 0.008 إلى 0.002 (العمود -6مم داخل
+   الكف) حتى تصل وسادات أطراف الأصابع إليه بالتفاف تشريحي؛
+   الفك يتحرك معه وقياساته معوّضة في clips.mjs. */
+export const WRENCH_GRIP = Object.freeze([0.002, -0.095, 0.014]);
 export function buildWrenchGeometry() {
   return buildMergedBoxesGeometry([
     { w: 0.009, h: 0.024, d: 0.160, x: 0, y: 0, z: 0.015 },       // عمود
