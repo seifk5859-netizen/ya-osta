@@ -919,3 +919,72 @@ test('ped predictive clamp: late predict keeps full margin, honest speed (r234)'
   assert.match(idx, /if \(predict218\) pedPredictAhead234 = Math\.min\(pedPredictAhead234, along162 \* intended162\)/);
   assert.match(idx, /pedEmergencyStep\(intended162 \* vehicle\.speed, pedPredictAhead234 \+ travel230, travel230, dt, PED_PREDICT_FLOOR_M\)/);
 });
+
+test('ped drive reach: along-axis approach extends detection (r236)', () => {
+  const v0 = 30 / 3.6, dt = 1 / 30;
+  const base = pedDetectionReach(v0, dt);
+  const extended = base + 1.4 * pedStopTime(v0);
+  // Unit: formula pinned at the boundary, mirror, away, junk, cap.
+  assert.equal(pedBlocksDrive(extended - 0.01, 0.5, 1, v0, dt, -1.4), true, 'approach extends');
+  assert.equal(pedBlocksDrive(extended + 0.01, 0.5, 1, v0, dt, -1.4), false, 'boundary exact');
+  assert.equal(pedBlocksDrive(extended - 0.01, 0.5, 1, v0, dt, 0), false, 'static = old reach');
+  assert.equal(pedBlocksDrive(base - 0.01, 0.5, 1, v0, dt, 1.4), true, 'away never shrinks');
+  assert.equal(pedBlocksDrive(base + 0.01, 0.5, 1, v0, dt, 1.4), false, 'away no extension');
+  assert.equal(pedBlocksDrive(-(extended - 0.01), 0.5, -1, -v0, dt, 1.4), true, 'reverse mirror');
+  assert.equal(pedBlocksDrive(-(extended - 0.01), 0.5, -1, -v0, dt, -1.4), false, 'reverse away');
+  assert.equal(pedBlocksDrive(2.5, 0, 1, 0, dt, NaN), true, 'junk keeps base block');
+  assert.equal(pedBlocksDrive(base - 0.01, 0.5, 1, v0, dt, NaN), true, 'junk = base reach');
+  assert.equal(pedBlocksDrive(extended - 0.01, 0.5, 1, v0, dt, Infinity), false, 'junk no extension');
+  const capped = base + WALKER_VEL_CAP_MS * pedStopTime(v0);
+  assert.equal(pedBlocksDrive(capped - 0.01, 0.5, 1, v0, dt, -10), true, 'cap allows to 2.5');
+  assert.equal(pedBlocksDrive(capped + 0.01, 0.5, 1, v0, dt, -10), false, 'cap stops junk');
+  assert.equal(pedBlocksDrive(2.69, 0, 1, 0, dt, -1.4), true, 'standstill box kept');
+  assert.equal(pedBlocksDrive(2.71, 0, 1, 0, dt, -1.4), false, 'standstill no extension');
+  assert.equal(pedBlocksDrive(11, 1.4, 1, v0, dt, -1.4), false, 'corridor not widened');
+  assert.equal(pedBlocksDrive(base + 0.05, 0.5, 1, v0, dt, -0.05), false, 'deadband noise');
+  // Host-order sim, gas held 30 km/h, walker inside corridor walking
+  // toward the car at 1.4 m/s until the host box-hold gap 0.45 m.
+  // Before: margin eaten during braking, stop at 0.45 m with
+  // emergency-clamp chunks and a near miss. After: clean 1.16 m.
+  const run = (after) => {
+    const v = freshCar(20); v.speed = v0; v.gear = 2;
+    let ahead = 2.35 + 16, travel = 0, t = 0, scale = 1, held = false;
+    let cappedFrames = 0, flatRolling = 0, nearMiss = false, gapAtStop = null;
+    for (let i = 0; i < 900; i++) {
+      const prevTravel = travel;
+      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+        handbrake: false, steer: 0, grade: 0 }, dt);
+      const proposed = v.speed * dt;
+      travel += proposed; ahead -= proposed; t += dt;
+      if (ahead > 2.8) ahead -= 1.4 * dt; // walker toward, box-hold at 2.8
+      const hit = pedBlocksDrive(ahead, 0.5, 1, v.speed, dt, after ? -1.4 : 0);
+      if (hit && Math.abs(v.speed) > 0.02) {
+        const before = v.speed;
+        v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+        if (before > 0.35) {
+          const step = pedEmergencyStep(v.speed, ahead + proposed, proposed, dt);
+          if (step.capped) { cappedFrames++; const back = proposed - step.travel;
+            ahead += back; travel -= back; v.speed = step.speed; }
+        } else if (pedBrakeHoldPosition(before, ahead)) { ahead += proposed; travel -= proposed; }
+        if (pedNearMiss(ahead, before)) nearMiss = true;
+      }
+      held = pedThrottleHeld(hit, ahead, held);
+      scale = nextPedThrottleScale(scale, held, dt);
+      if (travel === prevTravel && Math.abs(v.speed) > 0.35) flatRolling++;
+      if (v.speed === 0 && t > 0.5) { gapAtStop = ahead - 2.35; break; }
+      if (t > 8) break;
+    }
+    return { cappedFrames, flatRolling, nearMiss, gapAtStop };
+  };
+  const before = run(false), after = run(true);
+  assert.ok(before.gapAtStop < 0.6, `before margin eaten ${before.gapAtStop.toFixed(3)}`);
+  assert.ok(before.cappedFrames >= 1 && before.nearMiss, 'before clamp + near miss');
+  assert.ok(after.gapAtStop >= PED_STOP_MARGIN, `after margin kept ${after.gapAtStop.toFixed(3)}`);
+  assert.equal(after.cappedFrames, 0, 'after no clamp');
+  assert.equal(after.nearMiss, false, 'after no near miss');
+  assert.equal(after.flatRolling, 0, 'after no flat travel');
+  // Host wiring: measured along-axis velocity feeds the drive hit.
+  const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(idx, /const alongVel236 = velX218 \* fx \+ velZ218 \* fz/);
+  assert.match(idx, /pedBlocksDrive\(along162, side162, intended162, player\.speed, dt, alongVel236\)/);
+});
