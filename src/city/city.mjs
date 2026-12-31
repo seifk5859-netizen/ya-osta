@@ -562,11 +562,19 @@ export function planDrainage() {
 }
 
 
-// لافتات أسماء شوارع (bm+bn): لوحات مينا زرقاء مصرية
+// لافتات أسماء شوارع (bm+bn+bo): لوحات مينا زرقاء مصرية
 // باسم الشارع بالعربي عند التقاطعات الـ25 ذات الإشارات
-// (محاور -120..120 خطوة 60). عمود واحد/تقاطع على رصيف
-// الركن ماشيًا على أحد الشارعين بالتناوب (+11.2,+8.5)
-// أو (+8.5,+11.2) من المركز (bn: كان +8.9,+8.9 على بعد
+// (محاور -120..120 خطوة 60). عمودان/تقاطع على ركنين
+// متقابلين قطريًا (bo: كان ركنًا واحدًا): الشمالي الشرقي
+// ماشيًا على أحد الشارعين بالتناوب (+11.2,+8.5) أو
+// (+8.5,+11.2) من المركز، والجنوبي الغربي بنفي الإزاحتين
+// وعكس اللامركزية، إلا تقاطع (60,60) فجنوبيه الغربي قطعة
+// البنزينة (30..52) فالعمود في شريط الرصيف (-7.6,-11.2)
+// ولوحته الأفقية لا مركزية +.7 بره حد القطعة. قياس bo على
+// الـ50 كلهم (seed 20261230): صفر نقاط لوحة داخل مبانٍ/
+// جامع/مستشفى/بنزينة/خدمات، صفر عمود في مدخل/مصدّم،
+// أقرب مدخل 1.01م، خلوص مظلة شجرة +0.41م على الأقل.
+// (bn: كان +8.9,+8.9 على بعد
 // 0.92م من شجرة الركن +8.25,+8.25 في 12/25 تقاطعًا
 // ومظلتها تزحم اللوحات؛ دلوقتي العمود 2.96م من الجذع
 // وأقرب نقطة لوحة بره المظلة بـ0.43م على الأقل، وبره
@@ -591,17 +599,22 @@ export function planStreetNameSigns() {
   const axes = [-120, -60, 0, 60, 120], signs = [];
   axes.forEach((cx, vi) => axes.forEach((cz, hi) => {
     const swap = (vi + hi) % 2 === 1; // تناوب جهة المشي
-    signs.push({ cx, cz,
-      x: cx + (swap ? 8.5 : 11.2), z: cz + (swap ? 11.2 : 8.5),
-      cornerOff: 8.5, plateW: 1.7, plateH: .32, plateY: 2.62,
-      poleH: 3.05, color: 0x123e8f,
-      plates: [
-        { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
-          nameIdx: vi, faces: ['E', 'W'],
-          dx: 0, dz: swap ? 0 : -.55 },
-        { axis: 'h', road: cz, name: STREET_NAMES.h[cz],
-          nameIdx: 5 + hi, faces: ['S', 'N'],
-          dx: swap ? -.55 : 0, dz: 0 }] });
+    for (const sgn of [1, -1]) { // bo: ركنان متقابلان قطريًا
+      const gasCorner = sgn < 0 && cx === 60 && cz === 60;
+      signs.push({ cx, cz, corner: sgn > 0 ? 'NE' : 'SW',
+        x: cx + (gasCorner ? -7.6 : sgn * (swap ? 8.5 : 11.2)),
+        z: cz + (gasCorner ? -11.2 : sgn * (swap ? 11.2 : 8.5)),
+        cornerOff: gasCorner ? 7.6 : 8.5,
+        plateW: 1.7, plateH: .32, plateY: 2.62,
+        poleH: 3.05, color: 0x123e8f,
+        plates: [
+          { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
+            nameIdx: vi, faces: ['E', 'W'],
+            dx: 0, dz: gasCorner || swap ? 0 : -.55 * sgn },
+          { axis: 'h', road: cz, name: STREET_NAMES.h[cz],
+            nameIdx: 5 + hi, faces: ['S', 'N'],
+            dx: gasCorner ? .7 : swap ? -.55 * sgn : 0, dz: 0 }] });
+    }
   }));
   return signs;
 }
@@ -4410,8 +4423,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
     });
-    // وجوه قراءة لافتات أسماء الشوارع (bm): 4 وجوه/تقاطع
-    // (لوحتان متعامدتان × وجهين متقابلين، كل وجه من خليته
+    // وجوه قراءة لافتات أسماء الشوارع (bm+bo): 4 وجوه/عمود
+    // × 50 عمودًا (لوحتان متعامدتان × وجهين، كل وجه من خليته
     // 512x96 في شريط y2048) في signsMesh نفسه: +0 draw
     // calls و+8 مثلثات/تقاطع. اللوحة الرأسية وجها E/W على
     // x=العمود±.035 والأفقية S/N على z=العمود±.035، ملاصقة
@@ -4470,7 +4483,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
-    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 16 + 4 + bladeCount * 24 + 60 + 200); // +60 محطات bf +200 وجوه أسماء شوارع bm (100 وجه×2)
+    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 16 + 4 + bladeCount * 24 + 60 + 400); // +60 محطات bf +400 وجوه أسماء شوارع bm+bo (200 وجه×2)
     lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
@@ -5233,8 +5246,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
   }
 
-  // أعمدة وظهرا لافتات أسماء الشوارع (bm) في trim القائم:
-  // +0 draw calls. 5 صناديق/تقاطع × 25 = 125: قاعدة، عمود
+  // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo) في trim القائم:
+  // +0 draw calls. 5 صناديق/عمود × 50 = 250: قاعدة، عمود
   // مجلفن 3.05م، ظهرا لوحتين زرقاوين متعامدتين (سمك .05م
   // فوجها القراءة عند ±.035 داخل السمك لا يطفوان)، وكرة
   // قمة. بلا مصدّمات (ركن رصيف بره الأسفلت).
