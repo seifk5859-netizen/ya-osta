@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -565,7 +565,7 @@ for (const name of ['sitIdle','driving']){
   // بهندسة build وFK عند 1 أوهم غوص نحيف -2.3مم وقلّل الممتلئ).
   // 127 عينة/build تكفي: القيعان هضاب عند t=3.40/4.20/6.30.
   worst.fixingMeshByBuild = {}; worst.fixingJawByBuild = {}; // r296
-  for (const build of [0.7, 1.04, 1.22, 1.35]) {
+  for (const build of [0.7, 1.0, 1.04, 1.22, 1.35]) { // r310 build=1.0 كانت مهملة وهي أسوأ ذروة كثيفة 0.7072
     const geoB = buildPersonGeometry({ build });
     const vertsB = [];
     for (let v = 0; v < geoB.vertices; v++) {
@@ -627,7 +627,7 @@ for (const name of ['sitIdle','driving']){
       && FIXING_JAW_AFFINE_B === 0.0085, 'jaw affine constants'); // r307 pivot
     // r304: سحب نافذة ذروة t~2.25 استعاد هامش الأسوأ 0.4->3.1مم
     assert.ok(FIXING_JAW_PEAK_PULL === 0.006, 'jaw peak pull constant');
-    assert.ok(jawHiB <= 0.7075 && jawMedB >= 0.698 && jawMedB <= 0.704,
+    assert.ok(jawHiB <= 0.7073 && jawMedB >= 0.698 && jawMedB <= 0.704, // r310 هامش مستعاد
       `fixing jaw build=${build} med ${jawMedB} hi ${jawHiB}`);
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,
@@ -739,7 +739,10 @@ for (const name of ['sitIdle','driving']){
     // من كثيف 1260 (مشروط البطل فيه 0.7038 بتغطية 12.3%).
     assert.ok(FIXING_JAW_ALIGN_BOOST===0.0024
       && FIXING_JAW_ALIGN_GATE===0.055
-      && FIXING_JAW_ALIGN_WIDTH===0.04, 'jaw align boost constants');
+      && FIXING_JAW_ALIGN_WIDTH===0.04
+      && FIXING_JAW_ALIGN_BUILD_HERO===1.04
+      && FIXING_JAW_ALIGN_BUILD_ZERO===1.35,
+      'jaw align boost constants'); // r310 دفعة صفر عند 1.35
     const condZ=zs.filter((z,i)=>Math.hypot(
       mouthCoreX[i]-FIXING_MOUTH_TARGET_X,
       mouthCoreY[i]-FIXING_MOUTH_TARGET_Y)<=0.02);

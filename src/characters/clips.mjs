@@ -223,6 +223,16 @@ export const FIXING_JAW_PEAK_PULL = 0.006;
    0.710 (أسوأها 1.35 صعدت 0.7062->0.7074 معلن). لسه بلا
    تعشيق ولا تلامس وy بلا تغذية راجعة. */
 export const FIXING_JAW_ALIGN_BOOST = 0.0024;
+/* r310/shahd-0127 (نقد توحة seq1514): دفعة r309 رفعت ذروة
+   build=1.35 من 0.7062 إلى 0.7074 (هامش 2.6مم قبل وجه
+   0.710) رغم أن fixing للبطل 1.04 أصلًا. الدفعة تتناقص
+   خطيًا فوق البطل حتى صفر عند 1.35: البطل بلا أي تغيير
+   (وسيط مشروط 0.7038 وتغطية 12.3% وذروة 0.7071)، وذروة
+   1.35 تعود 0.7062 بهامش 3.8مم، و1.22 ذروتها 0.7066
+   ووسيطها المشروط 0.7044، كثيف 1260. أسوأ ذروة عمومًا
+   build=1 عند 0.7072. لسه بلا تعشيق ولا تلامس. */
+export const FIXING_JAW_ALIGN_BUILD_HERO = 1.04;
+export const FIXING_JAW_ALIGN_BUILD_ZERO = 1.35;
 export const FIXING_JAW_ALIGN_GATE = 0.055;
 export const FIXING_JAW_ALIGN_WIDTH = 0.04;
 /* r280/shahd-2227 (نقد توحة seq1358: عمق الفك أغلبه 0.67-0.69
@@ -353,7 +363,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
         / FIXING_JAW_ALIGN_WIDTH);
     }
     const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
-      + FIXING_JAW_ALIGN_BOOST * alignW * env
+      + FIXING_JAW_ALIGN_BOOST * alignW * env * Math.max(0, Math.min(1, (FIXING_JAW_ALIGN_BUILD_ZERO - buildC)
+        / (FIXING_JAW_ALIGN_BUILD_ZERO - FIXING_JAW_ALIGN_BUILD_HERO)))
       * (1 - ss((tt - 3.2) / 0.25)) // r309 تتلاشى قبل ذروة 3.5ث
       - FIXING_JAW_BUILD_COMP_HI * Math.max(0, buildC - 1)
       - FIXING_JAW_BUILD_COMP_LO * Math.max(0, 1 - buildC)
