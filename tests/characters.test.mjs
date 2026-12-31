@@ -471,9 +471,9 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
     let n = 0;
     for (let i = 0; i < g.vertices; i++) {
       const [x, y, z] = [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]];
-      if (Math.abs(y - 1.28) < 0.007 && z > 0.112 && Math.abs(x) > 0.003 && Math.abs(x) < 0.0065) n++;
+      if (Math.abs(y - 1.27) < 0.007 && z > 0.112 && Math.abs(x) > 0.003 && Math.abs(x) < 0.0065) n++;
     }
-    assert.ok(n >= 4, `رؤوس محيط زر مثمن عند 1.28: ${n}`);
+    assert.ok(n >= 4, `رؤوس محيط زر مثمن عند 1.27: ${n}`);
   }
   console.log(`atlas PASS webp=${buf.length}B ${w}x${h} tiles=${used.size}/8`);
 }
@@ -755,7 +755,7 @@ console.log('atlas deferral PASS');
       collarMaxX = Math.max(collarMaxX, x);
   }
   assert.ok(toeMaxX > 0 && toeMaxX < 0.12, `طرف حذاء أضيق مرفوع ${toeMaxX}`);
-  assert.ok(collarMaxX > 0.079, `ياقة بارزة عن مخروط الجذع ${collarMaxX}`);
+  assert.ok(collarMaxX > 0.070 && collarMaxX < 0.090, `ياقة شريط ضيق بارز لا طوق ${collarMaxX}`); // 07:42
   const mother = buildPersonGeometry({ build: 1.22, hijab: 0xa84357,
     robe: 0x175050, shirt: 0x175050, longSleeve: true });
   const shinIdx = new Set(BONES.map(([n], i) => [n, i])
@@ -770,7 +770,25 @@ console.log('atlas deferral PASS');
     if (z < -0.12) backShin = Math.max(backShin, w);
     if (z > 0.12) frontShin = Math.max(frontShin, w);
   }
-  assert.ok(backShin < 0.40, `ظهر ذيل الجلابية لا يتبع الساق ${backShin}`);
+  assert.ok(backShin > 0.55, `ظهر ذيل الجلابية يتبع الساق قاعدًا فلا بنطلون مكشوف ${backShin}`); // 07:42
   assert.ok(frontShin > 0.5, `أمام الذيل يتبع الساق قاعدًا ${frontShin}`);
   console.log('round0727 fixes PASS');
+}
+
+/* جولة 07:42 (12 مراجعة): ياقة بطرفين، شعر بحجم، لحية خصلات، مشي شبه خطي */
+{
+  for (const opts of [{}, { robe: 0xdddddd, beard: 0xd8d2c4 },
+      { hijab: 0xa84357, robe: 0x175050, shirt: 0x175050, longSleeve: true, build: 1.22 },
+      { detail: 'low', beard: 0xd8d2c4, cap: 0xeeeeee }]) {
+    const geo = buildPersonGeometry(opts);
+    for (const v of geo.positions) assert.ok(Number.isFinite(v), 'لا NaN في أي variant');
+    assert.ok(geo.triangles < 6500, `ميزانية مثلثات ${geo.triangles}`);
+  }
+  const wp = rig(); poseWalk(wp, Math.PI / 2);
+  const wb = wp.userData.bones;
+  assert.ok(Math.abs(wb.thighL.rotation.x + 0.34) < 1e-9, 'ذروة فخذ المشي عند ربع الدورة');
+  poseWalk(wp, Math.PI / 6);
+  assert.ok(wb.thighL.rotation.x < -0.11 && wb.thighL.rotation.x > -0.16, `موجة شبه خطية أسرع من الجيبية ${wb.thighL.rotation.x}`);
+  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y) < 1e-9, 'رأس مستقر عالميًا');
+  console.log('round0742 fixes PASS');
 }
