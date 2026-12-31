@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r177-2026-12-31';
+const BUILD = 'r178-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -45,6 +45,7 @@ const CORE = [
   './src/roads/median.mjs',
   './src/roads/minimap-view.mjs',
   './src/roads/palms.mjs',
+  './src/roads/signals.mjs',
   './src/roads/traffic.mjs',
   './src/ui/touha/audio-engine.mjs',
   './src/ui/touha/grips.mjs',
