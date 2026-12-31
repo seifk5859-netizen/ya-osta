@@ -97,7 +97,7 @@ function microbusParts() {
     B("paint", 0, 0.51, 2.40, 1.98, 0.46, 0.44),
     B("paint", 0, 1.89, 0.225, 1.92, 1.04, 4.79),
     B("paint", 0, 2.44, 0.15, 1.96, 0.12, 4.95),
-    B("paint", 0, 1.89, -2.40, 1.92, 1.24, 0.06, 0.47), // windscreen frame
+    B("paint", 0, 1.89, -2.39, 1.92, 1.24, 0.06, 0.47), // windscreen frame
     B("paint", 0, 1.18, -2.635, 1.90, 0.38, 0.05),
     B("paint", 1.01, 0.90, -0.35, 0.03, 0.88, 1.28),    // sliding door (right)
     ...pair(s => B("paint", s * 1.005, 0.91, -1.72, 0.025, 0.88, 1.12)),
@@ -131,7 +131,7 @@ function microbusParts() {
     ...pair(s => B("head", s * 0.70, 0.98, -2.66, 0.42, 0.20, 0.04)),
     ...pair(s => B("lens", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
     ...pair(s => B("tail", s * 0.84, 1.05, 2.66, 0.16, 0.52, 0.04)),
-    B("lens", 0, 0.47, -2.695, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
+    B("lens", 0, 0.47, -2.69, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
     B("lens", 0, 0.74, 2.635, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
     B("lens", 0.45, 2.215, -2.31, 0.55, 0.18, 0.02, 0.47, 0, 0, 0xf2f2f2), // route sign
     B("lens", 0, 2.55, 0.55, 1.08, 0.10, 1.85, 0, 0, 0, 0xe3e5df),        // roof A/C
@@ -154,22 +154,22 @@ function truckParts() {
     // cab (paint)
     B("paint", 0, 1.45, -2.40, 2.18, 1.80, 1.70),
     B("paint", 0, 0.62, -2.55, 2.18, 0.55, 1.40),
-    B("glass", 0, 1.92, -3.16, 1.92, 0.78, 0.04, 0.32),              // windscreen
+    B("glass", 0, 1.92, -3.105, 1.92, 0.78, 0.04, 0.32),             // windscreen
     ...pair(s => B("glass", s * 1.10, 1.92, -2.55, 0.03, 0.62, 1.05)),
     // dark trim: grille, bumper, mirrors, steps, chassis, tank
-    B("dark", 0, 1.02, -3.26, 1.30, 0.34, 0.05),
-    B("dark", 0, 0.55, -3.24, 2.24, 0.34, 0.10),
+    B("dark", 0, 1.02, -3.225, 1.30, 0.34, 0.05),
+    B("dark", 0, 0.55, -3.20, 2.24, 0.34, 0.10),
     ...pair(s => B("dark", s * 1.20, 2.02, -2.92, 0.22, 0.04, 0.04)),
     ...pair(s => B("dark", s * 1.30, 1.92, -2.92, 0.06, 0.42, 0.20)),
     ...pair(s => B("dark", s * 1.05, 0.42, -2.45, 0.30, 0.07, 0.80)),
     ...pair(s => B("dark", s * 0.42, 0.78, 0.10, 0.14, 0.24, 5.60)),
     C("metal", 0.85, 0.62, -0.90, 0.30, 1.10, 14, Math.PI / 2),      // fuel tank
     // lights and plates
-    ...pair(s => B("head", s * 0.82, 1.08, -3.27, 0.42, 0.22, 0.05)),
-    ...pair(s => B("lens", s * 0.82, 0.90, -3.26, 0.42, 0.08, 0.04, 0, 0, 0, 0xe08a00)),
-    ...pair(s => B("tail", s * 1.02, 0.82, 3.26, 0.34, 0.18, 0.05)),
-    B("lens", 0, 0.55, -3.30, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
-    B("lens", 0, 0.82, 3.26, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
+    ...pair(s => B("head", s * 0.82, 1.08, -3.225, 0.42, 0.22, 0.05)),
+    ...pair(s => B("lens", s * 0.82, 0.90, -3.23, 0.42, 0.08, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("tail", s * 1.02, 0.82, 3.225, 0.34, 0.18, 0.05)),
+    B("lens", 0, 0.55, -3.24, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
+    B("lens", 0, 0.82, 3.24, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
   ];
 }
 
@@ -233,13 +233,26 @@ function registerAtlas(mat, loadedColor, flatColor = null) {
   if (atlasTexture) applyAtlas(mat, loadedColor);
   else atlasWaiters.push({ mat, loadedColor, flatColor });
 }
+// Per-vehicle head/tail materials must leave both registries on
+// dispose(), or atlasMats/atlasWaiters retain every disposed material
+// for the whole session (traffic spawns/despawns continuously).
+function unregisterAtlas(mat) {
+  if (!mat) return;
+  atlasMats.delete(mat);
+  for (let i = atlasWaiters.length - 1; i >= 0; i--)
+    if (atlasWaiters[i].mat === mat) atlasWaiters.splice(i, 1);
+}
 /** Load the AI WebP atlas once, off the boot path. Safe to call repeatedly. */
 export function loadVehicleAtlas(THREE) {
   if (atlasTexture || atlasLoading || typeof document === "undefined" ||
       !THREE?.TextureLoader) return false;
   const generation = ++atlasGeneration;
   atlasLoading = true;
-  const url = new URL("../../assets/textures/vehicle-atlas.webp", import.meta.url).href;
+  let url;
+  try {
+    url = new URL("../../assets/textures/vehicle-atlas.webp", import.meta.url).href;
+  } catch { atlasLoading = false; return false; }
+  try {
   new THREE.TextureLoader().load(url, tex => {
     if (generation !== atlasGeneration) { tex.dispose?.(); return; } // stale
     atlasLoading = false;
@@ -250,6 +263,10 @@ export function loadVehicleAtlas(THREE) {
   }, undefined, () => { // failure keeps flat colours, game unaffected
     if (generation === atlasGeneration) atlasLoading = false;
   });
+  } catch { // a synchronous throw must not wedge atlasLoading forever
+    if (generation === atlasGeneration) atlasLoading = false;
+    return false;
+  }
   return true;
 }
 /** Ignore any in-flight atlas load; waiters stay queued for a later load. */
@@ -425,6 +442,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     dispose() {
       if (disposed) return { geometries: 0, materials: 0, textures: 0, instanced: 0 };
       disposed = true;
+      unregisterAtlas(registry.headMat);
+      unregisterAtlas(registry.tailMat);
       const { geo, mat } = bodyCache(THREE);
       return disposeObject3D(vehicle,
         { preserve: new Set([...geo.values(), ...mat.values(),
@@ -434,4 +453,5 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   return vehicle;
 }
 
-export const _PARTS_FOR_TEST = { PART_BUILDERS, WHEELS, GROUPS, TILE };
+export const _PARTS_FOR_TEST = { PART_BUILDERS, WHEELS, GROUPS, TILE,
+  atlasRegistrySize: () => atlasMats.size + atlasWaiters.length };
