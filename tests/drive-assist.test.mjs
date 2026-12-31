@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
-  obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive } from '../src/vehicles/drive-assist.mjs';
+  obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
+  pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
@@ -326,4 +327,41 @@ test('ped safety: beside-door clearance and cut-in stop margin (seq981)', () => 
   // entering the corridor already beside the front wing (along<=2.35)
   // has no such margin: instant stop, possible visual overlap.
   assert.ok((30 / 3.6) * (1 / 30) < 2.7 - 2.35);
+});
+
+test('ped clearance: pull-away held until safe side, no wall at speed (seq983)', () => {
+  assert.equal(PED_SAFE_SIDE, 1.45);
+  // Beside the door at side=1.1 (15 cm flank clearance): held at
+  // standstill in both directions until the walker steps aside.
+  assert.equal(pedClearanceBlock(0, 1.1, 1, 0), true);
+  assert.equal(pedClearanceBlock(0, -1.1, -1, 0), true);
+  assert.equal(pedClearanceBlock(2.0, 1.44, 1, 0.2), true);
+  // Safe side, beyond the body ends, no intent, or already moving:
+  // no hold (passing at speed is a near miss, not an invisible wall).
+  assert.equal(pedClearanceBlock(0, 1.45, 1, 0), false);
+  assert.equal(pedClearanceBlock(0, 1.6, 1, 0), false);
+  assert.equal(pedClearanceBlock(2.6, 1.1, 1, 0), false);
+  assert.equal(pedClearanceBlock(0, 1.1, 0, 0), false);
+  assert.equal(pedClearanceBlock(0, 1.1, 1, 30 / 3.6), false);
+  assert.equal(pedClearanceBlock(NaN, 1.1, 1, 0), false);
+});
+
+test('ped brake: graded stop from 30 km/h inside detection margin (seq983)', () => {
+  const v0 = 30 / 3.6, dt = 1 / 30;
+  // Detection reach at 30 km/h extends past the old 2.7 m box.
+  assert.equal(pedBlocksDrive(3.5, 0, 1, 0), false, 'standstill reach unchanged');
+  assert.equal(pedBlocksDrive(7.5, 0, 1, v0), true, 'speed-aware reach');
+  assert.equal(pedBlocksDrive(7.8, 0, 1, v0), false);
+  // First step is graded, not an instant zero.
+  const v1 = pedBrakeSpeed(v0, dt);
+  assert.ok(v1 > 0 && v1 < v0, `graded first step ${v1}`);
+  assert.equal(pedBrakeSpeed(-v0, dt), -v1, 'reverse symmetric');
+  assert.equal(pedBrakeSpeed(0.1, dt), 0, 'never flips sign');
+  // Simulate: distance travelled while braking from detection at the
+  // reach edge (gap = reach - bumper 2.35) stays inside that gap.
+  const reach = 2.7 + (v0 * v0) / (2 * 7), gap = reach - 2.35;
+  let v = v0, dist = 0, steps = 0;
+  while (v > 0 && steps < 300) { dist += v * dt; v = pedBrakeSpeed(v, dt); steps++; }
+  assert.ok(dist < gap, `stopping ${dist.toFixed(2)} m inside gap ${gap.toFixed(2)} m`);
+  assert.ok(steps > 10, `graded over ${steps} steps, not one`);
 });
