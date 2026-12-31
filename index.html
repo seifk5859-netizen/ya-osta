@@ -67,6 +67,10 @@
   .ya-prepbar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#ffd54f);border-radius:99px}
   .ya-mode button{width:100%;min-height:48px;margin-top:8px;font-size:15px}
   .ya-mode button:disabled{opacity:.65;cursor:not-allowed}
+  .ya-choices{display:grid;gap:8px;margin-top:8px}
+  .ya-choices button{width:100%;min-height:48px;text-align:right;background:#ffffff14;color:#fff;border:1px solid #fff3;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;cursor:pointer;font-family:inherit;overflow-wrap:anywhere}
+  .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800}
+  #phone .ya-choices button{background:#ffffff14;color:#fff}
   #phone .ya-line{border-top:1px solid #fff2;padding:6px 0;overflow-wrap:anywhere}
   #phone .ya-line:first-of-type{border-top:0}
   @media (min-width:900px){#start .card{max-width:min(780px,100%)}#pause .card{max-width:min(560px,100%)}#phone{width:min(360px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px))}}
@@ -661,7 +665,7 @@
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
   <div class="app" id="storyApp">📖 <b id="storyPhoneTitle">حكاية الوردية:</b> <span id="storyPhoneText">بنحمّل فصلك…</span><br><span id="storyPhoneGoal"></span></div>
-  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — الأتوبيس والنقل تحت التحضير ومش قابلين للعب لسه.</span><div id="modesPhoneLines"></div></div>
+  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل بالتاكسي شغالة، وسواقتهما نفسها لسه بتتبني.</span><div id="prepPhoneGoal"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها بالتاكسي"></div><div id="modesPhoneLines"></div></div>
   <div class="app" id="familyApp">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
     <button type="button" id="payFamily">ابعت طلبات البيت</button></div>
   <div class="app" id="neighborApp">🏢 <b>جيران العمارة:</b> <span id="neighborText">بنبص مين في المدخل…</span>
@@ -703,13 +707,13 @@
     <section class="ya-mode"><h2>📦 دليفري <span class="ya-badge ok">قابل للعب</span></h2>
       <p>طلبات من محلات المدينة بالتناوب مع التاكسي في نفس الوردية: استلم ووصّل واقبض.</p></section>
     <section class="ya-mode"><h2>🚌 أتوبيس <span class="ya-badge prep">تحضير — مش قابل للعب لسه</span></h2>
-      <p id="busPrepText">خطوط ومحطات مجدولة بتتجهز كبيانات، ومفيش اختيار ولا سواقة أتوبيس دلوقتي.</p>
+      <p id="busPrepText">اختار خطًا وعاين محطاته بالتاكسي محطة محطة — سواقة الأتوبيس نفسها لسه بيتبني ومش قابلة للعب.</p>
       <div class="ya-prepbar" role="progressbar" aria-label="تقدم تحضير الأتوبيس" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="busPrepBarWrap"><i id="busPrepBar" style="width:0%"></i></div>
-      <button type="button" disabled aria-disabled="true">🚌 الأتوبيس لسه بيتبني</button></section>
+      <div class="ya-choices" id="busChoices" aria-label="اختيار خط أتوبيس لمعاينته بالتاكسي"></div></section>
     <section class="ya-mode"><h2>🚚 نقل <span class="ya-badge prep">تحضير — مش قابل للعب لسه</span></h2>
-      <p id="truckPrepText">حمولات ومخازن بتتجهز كبيانات، ومفيش اختيار ولا سواقة نقل دلوقتي.</p>
+      <p id="truckPrepText">اختار حمولة وعاين مسارها بالتاكسي من التحميل للتسليم — سواقة النقل نفسها لسه بيتبني ومش قابلة للعب.</p>
       <div class="ya-prepbar" role="progressbar" aria-label="تقدم تحضير النقل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="truckPrepBarWrap"><i id="truckPrepBar" style="width:0%"></i></div>
-      <button type="button" disabled aria-disabled="true">🚚 النقل لسه بيتبني</button></section>
+      <div class="ya-choices" id="truckChoices" aria-label="اختيار حمولة نقل لمعاينة مسارها بالتاكسي"></div></section>
   </div>
   <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
@@ -723,13 +727,13 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r136 · 2026-12-31'; // confirmDead136 توحة جولة 136 فوق رأس d050b402ca39: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r137 · 2026-12-31'; // وردية ليل فوق رأس توحة r136: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
     if (sv && typeof sv === 'object' && Object.keys(sv).length) { // r78 أي حفظ (مشوار/موضع بس) له مخرج وردية جديدة
       const el = document.getElementById('saveState'), ng = document.getElementById('newGameBtn');
-      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 5) + 1}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
+      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 6) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {}
@@ -751,7 +755,7 @@ setTimeout(touhaWatchdog, 60000); // r73 زر بدء ميت بلا تفسير ل
 <script type="module">
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
-import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState } from './src/modes/modes-story.mjs'; // مودات صادقة (أتوبيس/نقل تحضير) + قصة تقدمية
+import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward } from './src/modes/modes-story.mjs'; // مودات صادقة: معاينة خط/حمولة بالتاكسي قابلة للعب، سواقة أتوبيس/نقل تحضير + قصة تقدمية
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { sequentialShift, driveBlockReason, findSafeSpot, cockpitEye, requiredCameraY } from './src/vehicles/drive-assist.mjs'; // شريحة B: تعشيق بمؤشر واحد/سبب وقوف/استعادة آمنة/عين سواق/رفع كاميرا فوق الشاحنة
 import { buildCar } from './src/vehicles/car_model.mjs';
@@ -920,7 +924,7 @@ const lineMatsAll = [];
 /* تفاصيل شارع تمارا: عبور مشاة + مطبات معلّمة — InstancedMesh (draw call واحد لكل نوع)
    حتمية بالكامل من roadCenters، بلا استهلاك rnd حتى لا يتغير توليد باقي المدينة. */
 {
-  const stripeMats = [], bumpMats = [];
+  const stripeMats = [];
   const dummy = new THREE.Object3D();
   const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   const pushFlat = (x, z, sx, sz) => {
@@ -960,6 +964,12 @@ const lineMatsAll = [];
   const stripes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lineMat, allLines.length);
   allLines.forEach((m, i) => stripes.setMatrixAt(i, m));
   stripes.instanceMatrix.needsUpdate = true; scene.add(stripes);
+  // صناديق الطريق كلها bucket واحد بألوان instance (شريحة أداء):
+  // مطبات + جزيرة وسطى + أعمدة إنارة الجزيرة كانت 3 رسومات دائمة.
+  const roadBoxMats = [], roadBoxColors = [];
+  const pushRoadBox = (mtx, color) => {
+    roadBoxMats.push(mtx); roadBoxColors.push(new THREE.Color(color));
+  };
   // مطبات صفراء معلّمة في منتصف بلوكات متناوبة (لا تسد الطريق، ارتفاع 0.12م)
   for (let i = 0; i < roadCenters.length; i++)
     for (let j = 0; j < roadCenters.length - 1; j++) {
@@ -970,28 +980,26 @@ const lineMatsAll = [];
         // مطب x=0 مقسوم حوالين الجزيرة: نصف لكل اتجاه (1.2..6م من المنتصف)
         for (const side of [-1, 1]) {
           dummy.position.set(side * 3.6, 0.06, mid);
-          dummy.scale.set(4.8, 0.12, 0.9); dummy.updateMatrix(); bumpMats.push(dummy.matrix.clone());
+          dummy.scale.set(4.8, 0.12, 0.9); dummy.updateMatrix();
+          pushRoadBox(dummy.matrix.clone(), 0xf2c230);
         }
       } else {
         dummy.position.set(roadCenters[i], 0.06, mid);
-        dummy.scale.set(ROAD - 2, 0.12, 0.9); dummy.updateMatrix(); bumpMats.push(dummy.matrix.clone());
+        dummy.scale.set(ROAD - 2, 0.12, 0.9); dummy.updateMatrix();
+        pushRoadBox(dummy.matrix.clone(), 0xf2c230);
       }
     }
-  const bumps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: .8 }), bumpMats.length);
-  bumpMats.forEach((m, i) => bumps.setMatrixAt(i, m));
-  bumps.instanceMatrix.needsUpdate = true; bumps.receiveShadow = true; scene.add(bumps);
+  const bumpCount = roadBoxMats.length;
   // جزيرة وسطى مرتفعة على x=0 (بايلوت تمارا): جسم خرساني بلون الرصيف
   // وأغطية أنف صفراء، InstancedMesh واحدة بألوان instance (+1 draw call)،
   // وتصادم AABB لكل قطعة في colliders نفسها (لاعب وبطل على رجليه).
   // فجوات 12م عند كل تقاطع (زيبرا/خط توقف/نصب سليمين) وفتحتا يوتيرن
   // 10م عند z=-30/+90 للاعب؛ مرور الذكاء لا يستخدمها بعد.
   {
-    const mats = [], colors = [];
     const pushBox = (z, len, color) => {
       dummy.position.set(MEDIAN.avenueX, MEDIAN.height / 2, z);
       dummy.quaternion.identity(); dummy.scale.set(MEDIAN.width, MEDIAN.height, len);
-      dummy.updateMatrix(); mats.push(dummy.matrix.clone()); colors.push(new THREE.Color(color));
+      dummy.updateMatrix(); pushRoadBox(dummy.matrix.clone(), color);
     };
     for (const seg of medianPlan.segments) {
       pushBox((seg.z0 + seg.z1) / 2, seg.length, 0xcbbfa5);
@@ -999,30 +1007,21 @@ const lineMatsAll = [];
       pushBox(seg.z1 - 0.3, 0.6, 0xf2c230);
       colliders.push({ minX: seg.minX, maxX: seg.maxX, minZ: seg.minZ, maxZ: seg.maxZ, kind: 'median' });
     }
-    const medianMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), mats.length);
-    mats.forEach((m, i) => { medianMesh.setMatrixAt(i, m); medianMesh.setColorAt(i, colors[i]); });
-    medianMesh.instanceMatrix.needsUpdate = true;
-    if (medianMesh.instanceColor) medianMesh.instanceColor.needsUpdate = true;
-    medianMesh.receiveShadow = true; scene.add(medianMesh);
   }
-  // أعمدة إنارة جزيرة x=0 (كانت بلا أي عمود؛ الأفقية أصلًا InstancedMesh
-  // في city.mjs): عمود+ذراعان في bucket صناديق واحد بنفس lampMat
-  // + كرتان + بقعتا نور = 3 InstancedMesh (شريحة أداء: كانت 4).
-  // العمود صندوق .2م بدل أسطوانة 6 أضلاع (12 بدل 24 مثلثًا)،
-  // والكرة 6x5 بدل 8x6 وبقعة النور 12 ضلعًا بدل 20. بلا
-  // PointLight لكل عمود، والكرة بنفس lampGlowMat فتتوهج مع
-  // باقي أعمدة المدينة بعامل غسق واحد.
+  // أعمدة إنارة جزيرة x=0: العمود+الذراعان في bucket صناديق الطريق
+  // فوق، والكرتان وبقعتا النور bucketان (بقعة النور تُخفى نهارًا
+  // من تحديث الغسق فلا رسم لشفافية صفر). الكرة بنفس lampGlowMat.
   {
-    const armMats = [], globeMats = [], poolMats = [];
+    const globeMats = [], poolMats = [];
     const flatQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
     for (const l of medianLamps) {
       dummy.quaternion.identity(); dummy.scale.set(.2, LAMPS.poleHeight, .2);
       dummy.position.set(l.x, MEDIAN.height + LAMPS.poleHeight / 2, l.z);
-      dummy.updateMatrix(); armMats.push(dummy.matrix.clone());
+      dummy.updateMatrix(); pushRoadBox(dummy.matrix.clone(), 0x455a64);
       for (const arm of l.arms) {
         dummy.position.set(l.x + arm / 2, MEDIAN.height + LAMPS.poleHeight + .05, l.z);
-        dummy.scale.set(Math.abs(arm), .08, .08); dummy.updateMatrix(); armMats.push(dummy.matrix.clone());
+        dummy.scale.set(Math.abs(arm), .08, .08); dummy.updateMatrix();
+        pushRoadBox(dummy.matrix.clone(), 0x455a64);
         dummy.scale.set(1, 1, 1);
         dummy.position.set(l.x + arm, MEDIAN.height + LAMPS.poleHeight + .1, l.z);
         dummy.updateMatrix(); globeMats.push(dummy.matrix.clone());
@@ -1032,17 +1031,22 @@ const lineMatsAll = [];
         dummy.quaternion.identity();
       }
     }
-    const lampMat = new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: .6, metalness: .5 });
+    const roadBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), roadBoxMats.length);
+    roadBoxMats.forEach((m, i) => { roadBoxes.setMatrixAt(i, m); roadBoxes.setColorAt(i, roadBoxColors[i]); });
+    roadBoxes.instanceMatrix.needsUpdate = true;
+    if (roadBoxes.instanceColor) roadBoxes.instanceColor.needsUpdate = true;
+    roadBoxes.receiveShadow = true; scene.add(roadBoxes);
     const buckets = [
-      new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lampMat, armMats.length),
-      new THREE.InstancedMesh(new THREE.SphereGeometry(LAMPS.globeRadius, 6, 5), lampGlowMat, globeMats.length),
+      new THREE.InstancedMesh(new THREE.SphereGeometry(LAMPS.globeRadius, 5, 4), lampGlowMat, globeMats.length),
       new THREE.InstancedMesh(new THREE.CircleGeometry(LAMPS.poolRadius, 12), lampPoolMat, poolMats.length),
     ];
-    [armMats, globeMats, poolMats].forEach((mats, b) => {
+    [globeMats, poolMats].forEach((mats, b) => {
       mats.forEach((m, i) => buckets[b].setMatrixAt(i, m));
       buckets[b].instanceMatrix.needsUpdate = true;
       buckets[b].frustumCulled = false; scene.add(buckets[b]);
     });
+    window.__yaLampPools = buckets[1]; // إخفاء نهاري من تحديث الغسق
   }
   // Lane graph صريح (خطوة تمارا الجاية المعلنة seq36): عقد تقاطعات + حواف موجهة لكل اتجاه سير،
   // إزاحة حارة 3.4م بنفس اتفاق المرور الحالي. بيانات نقية جاهزة للنقل لوحدة TypeScript/Web Worker
@@ -1059,14 +1063,14 @@ const lineMatsAll = [];
       laneEdges.push({ from: nodeId(j, i), to: nodeId(j + 1, i), vertical: false, lane: roadCenters[i], dir: 1, offset: 3.4, length: BLOCK });
       laneEdges.push({ from: nodeId(j + 1, i), to: nodeId(j, i), vertical: false, lane: roadCenters[i], dir: -1, offset: -3.4, length: BLOCK });
     }
-  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines - uTurnMarkings, stopLines, speedBumps: bumpMats.length, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, medianLamps: medianLamps.length, lampDrawCalls: 3, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
+  window.__tamaraRoads = { intersections: roadCenters.length ** 2, crosswalkStripes: stripeMats.length - stopLines - uTurnMarkings, stopLines, speedBumps: bumpCount, medianSegments: medianPlan.segments.length, uTurnOpenings: medianPlan.openings.length, uTurnMarkings, medianLamps: medianLamps.length, lampDrawCalls: 2, roadBoxDrawCalls: 1, laneNodes: laneNodes.length, laneEdges: laneEdges.length };
   window.__laneGraph = { nodes: laneNodes, edges: laneEdges };
 }
 
 /* ============ العربيات: موديل تامر المفصّل 4.60×1.80×1.45م ============
    جسم وكابينة وداخلية كاملة (تابلوه ودركسيون بيلف وكراسي) مدمجة حسب
    الخامة في src/vehicles/car_model.mjs؛ المرور detail:'low' بلا داخلية. */
-function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? 'taxi' : 'car') {
+function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? 'taxi' : 'car', quality = initialQuality) {
   let signTexture;
   if (taxi && detail === 'high') {
     signTexture = canvasTex(256, 96, (c, w, h) => {
@@ -1077,7 +1081,7 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? '
       c.font = 'bold 28px system-ui, sans-serif'; c.fillText('T A X I', w / 2, 72);
     });
   }
-  const g = buildTrafficVehicle(THREE, { color, taxi, detail, type, signTexture,
+  const g = buildTrafficVehicle(THREE, { color, taxi, detail, type, signTexture, quality,
     cabinCutaway: taxi && detail === 'high' }); // النوع يرسم جسمه: ميكروباص/نقل/موتوسيكل مش سيدان (تامر) // قص مقصورة لتاكسي اللاعب بس: سقف/قائم/مراية/معين يختفوا في كاميرا المقصورة
   g.scale.setScalar(scale);
   return g;
@@ -1150,7 +1154,7 @@ for (let i = 0; i < (initialQuality === 'low' ? 14 : 26); i++) {
     hijab: hijabColor,
     height: hijabColor ? 1.60 + rnd() * .12 : 1.66 + rnd() * .14,
     build: .92 + rnd() * .18,
-    detail: 'low',
+    detail: 'low', farLod: true, // r131: هندسة بعيدة أرخص بعد 26م
   });
   scene.add(p);
   const w0 = { mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
@@ -1538,12 +1542,22 @@ function updateRideAnim(dt, now) {
     }
   }
 }
-const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 26, 20, 1, true),
+const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 26, 12, 1, true),
   new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false }));
 beacon.position.y = 13; scene.add(beacon);
-const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, .12, 8, 32),
+const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, .12, 6, 24),
   new THREE.MeshBasicMaterial({ color: 0xffd54f }));
 beaconRing.rotation.x = Math.PI / 2; beaconRing.position.y = .15; scene.add(beaconRing);
+/* علامات محطات/نقط معاينة الخط أو الحمولة المختارة: InstancedMesh واحد
+   للأعمدة وواحد لليفط (2 draw calls) مهما كان عدد المحطات، وتتحدث بس
+   عند تغير الاختيار/التقدم من refreshStoryModes. */
+const prepPoleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.06, .06, 2.6, 6),
+  new THREE.MeshBasicMaterial({ color: 0x37474f }), 8);
+const prepSignMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.25, .72, .08),
+  new THREE.MeshBasicMaterial({ color: 0xffffff }), 8);
+prepPoleMesh.count = 0; prepSignMesh.count = 0;
+prepPoleMesh.frustumCulled = false; prepSignMesh.frustumCulled = false;
+scene.add(prepPoleMesh, prepSignMesh);
 
 /* بارامترات العربيات من data/vehicles.json (شريحة تامر الجيار) — دمج مختار */
 const vehicleParams = { topSpeedMs: 34, brake: 20, grip: .85, powerHp: 110 };
@@ -1685,7 +1699,8 @@ const game = {
   rentDebt: snum(save.rentDebt, 0, 0, 1e9), installmentDebt: snum(save.installmentDebt, 0, 0, 1e9), // r70 سقف حفظ/تهيئة كسقف الاستحقاق وإلا دين فوق مليون يتبخر عند reload
   lastRentDay: Math.floor(snum(save.lastRentDay, 0, 0, 5e7)), // r60: سقف يغطي يوم totalHours=1e9 (41.6M) — قص 1e6 كان يبعث دين الإيجار/القسط بعد سداده وإعادة التحميل
   lastInstallmentDay: Math.floor(snum(save.lastInstallmentDay, 0, 0, 5e7)),
-  storyChapter: Math.floor(snum(save.storyChapter, 0, 0, 5)), // فصل القصة لا يتراجع للراجع
+  storyChapter: Math.floor(snum(save.storyChapter, 0, 0, 6)), // فصل القصة لا يتراجع للراجع
+  prep: sanitizePrep(save.prep), // اختيار خط/حمولة وتقدم معاينتهما محفوظان ومنقيان
   storyFamilyDays: Math.floor(snum(save.storyFamilyDays, 0, 0, 1e6)),
   storyFamilyDay: Math.floor(snum(save.storyFamilyDay, 0, 0, 5e7)),
 };
@@ -1883,8 +1898,10 @@ function clearPassenger() {
   if (rideAnim?.kind === 'board') abortBoarding(); // إلغاء أثناء الركوب: يرجع ماشيًا لا يختفي
   if (rideAnim?.mesh !== passengerMesh) passengerMesh.visible = false;
   if (heroMode === 'foot' && game.started) { setBeacon(player.pos, 0x42a5f5); $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; }
-  else { hideBeacon(); $('objective').textContent = game.started ? '🚖 مستني عرض راكب أو دليفري على الموبايل…' : '🚖 ابدأ الوردية عشان يجيلك راكب'; }
-  $('jobText').textContent = wasDelivery ? 'مفيش طلب دلوقتي — العرض الجاي على موبايل البطل' : 'مفيش راكب دلوقتي — العرض الجاي على موبايل البطل';
+  else if (game.started) showPrepObjectiveIfIdle(); // بلا راكب: هدف المعاينة المختارة هو الهدف الظاهر، لا انتظار فارغ
+  else { hideBeacon(); $('objective').textContent = '🚖 ابدأ الوردية عشان يجيلك راكب'; }
+  if (!game.started || heroMode === 'foot' || !prepTarget(game.prep))
+    $('jobText').textContent = wasDelivery ? 'مفيش طلب دلوقتي — العرض الجاي على موبايل البطل' : 'مفيش راكب دلوقتي — العرض الجاي على موبايل البطل';
 }
 function newPassenger() { revealPassenger(makePassengerCandidate()); } // fallback بس لو شريحة العروض وقعت: اللعبة ما تقفلش
 function schedulePassengerOffer(delay = 3) {
@@ -2051,7 +2068,8 @@ function payloadBody() {
     installmentDebt: clean(game.installmentDebt, 'installmentDebt', 0, 0, 1e9),
     lastRentDay: Math.floor(clean(game.lastRentDay, 'lastRentDay', 0, 0, 5e7)),
     lastInstallmentDay: Math.floor(clean(game.lastInstallmentDay, 'lastInstallmentDay', 0, 0, 5e7)),
-    storyChapter: Math.floor(clean(game.storyChapter, 'storyChapter', 0, 0, 5)),
+    storyChapter: Math.floor(clean(game.storyChapter, 'storyChapter', 0, 0, 6)),
+    prep: sanitizePrep(game.prep), // اختيار/تقدم/إتمام المعاينة يسافر مع الحفظ منقى
     storyFamilyDays: Math.floor(clean(game.storyFamilyDays, 'storyFamilyDays', 0, 0, 1e6)),
     storyFamilyDay: Math.floor(clean(game.storyFamilyDay, 'storyFamilyDay', 0, 0, 5e7)),
     trip,
@@ -2174,15 +2192,93 @@ let handbrakeOn = false, clutchPulseS = 0, stallTimerS = 0, driveWhyTxt = ''; //
    يوم بيت مكتمل يتحسب مرة واحدة في اليوم، وفصل جديد يعلن مرة واحدة
    أثناء اللعب ويتحفظ فلا يرجع الراجع لمقدمة اليوم الأول. */
 let storySig = '';
+/* هدف المعاينة ظاهر بس بلا راكب/طلب: المشوار المدفوع له الأولوية دائمًا
+   في الهدف والشعاع والمينيماب والسهم، والمعاينة تكمّل بين المشاوير. */
+function showPrepObjectiveIfIdle() {
+  if (!game.started || game.passenger || heroMode !== 'drive') return false;
+  const t = prepTarget(game.prep);
+  if (!t) { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب أو دليفري على الموبايل…'; return false; }
+  setBeacon(t, t.kind === 'bus' ? 0xffb300 : 0x4dd0e1);
+  $('objective').textContent = t.objective + ' — أو اقبل عرض راكب من الموبايل';
+  $('jobText').textContent = prepGoalText(game.prep);
+  return true;
+}
+function choosePrep(kind, id) {
+  const next = kind === 'bus' ? chooseBusLine(game.prep, id) : chooseTruckLoad(game.prep, id);
+  if (!next) return;
+  game.prep = next;
+  const saved = persist();
+  storySig = ''; refreshStoryModes();
+  showPrepObjectiveIfIdle();
+  const t = prepTarget(game.prep);
+  toastSaved(saved, `اخترت معاينة ${t ? t.label : ''} ${kind === 'bus' ? '🚌' : '🚚'}${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`);
+}
+const prepDummy = new THREE.Object3D(), prepColor = new THREE.Color();
+function refreshPrepMarkers() {
+  const pts = [];
+  const line = BUS_LINES.find(l => l.id === game.prep.busLineId);
+  if (line) line.stops.forEach((stop, i) => pts.push({ ...stop,
+    color: i < game.prep.busStopIdx ? 0x66bb6a : i === game.prep.busStopIdx ? 0xffb300 : 0x90a4ae }));
+  const load = TRUCK_LOADS.find(l => l.id === game.prep.truckLoadId);
+  if (load) pts.push({ ...load.fromPoint, color: game.prep.truckStage === 'dropoff' ? 0x66bb6a : 0x4dd0e1 },
+    { ...load.toPoint, color: game.prep.truckStage === 'dropoff' ? 0x4dd0e1 : 0x90a4ae });
+  const n = Math.min(pts.length, 8);
+  for (let i = 0; i < n; i++) {
+    prepDummy.rotation.set(0, 0, 0);
+    prepDummy.position.set(pts[i].x, groundYAt(pts[i].x, pts[i].z, roadCenters) + 1.3, pts[i].z);
+    prepDummy.updateMatrix(); prepPoleMesh.setMatrixAt(i, prepDummy.matrix);
+    prepDummy.position.y += 1.15; prepDummy.updateMatrix();
+    prepSignMesh.setMatrixAt(i, prepDummy.matrix);
+    prepSignMesh.setColorAt(i, prepColor.set(pts[i].color));
+  }
+  prepPoleMesh.count = n; prepSignMesh.count = n;
+  prepPoleMesh.instanceMatrix.needsUpdate = true;
+  prepSignMesh.instanceMatrix.needsUpdate = true;
+  if (prepSignMesh.instanceColor) prepSignMesh.instanceColor.needsUpdate = true;
+}
+function buildPrepChoices(boxId, kind) {
+  const box = $(boxId); if (!box) return;
+  const items = kind === 'bus' ? BUS_LINES : TRUCK_LOADS;
+  if (box.childElementCount !== items.length) {
+    box.replaceChildren();
+    for (const item of items) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.prepId = item.id;
+      b.onclick = () => choosePrep(kind, item.id);
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const id = b.dataset.prepId;
+    let label, pressed;
+    if (kind === 'bus') {
+      const line = BUS_LINES.find(l => l.id === id);
+      pressed = game.prep.busLineId === id;
+      label = `🚌 عاين ${line.name} — ${line.stops.length} محطات • ${busRouteMeters(line)}م على الشوارع • بدل أول إتمام 120ج`
+        + (game.prep.busDone[id] ? ' • اتعاين ✅' : '')
+        + (pressed ? ` • جارٍ: محطة ${game.prep.busStopIdx + 1}/${line.stops.length}` : '');
+    } else {
+      const load = TRUCK_LOADS.find(l => l.id === id);
+      pressed = game.prep.truckLoadId === id;
+      label = `🚚 عاين ${load.name} — ${load.from} ← ${load.to} • ${truckRouteMeters(load)}م • بدل أول إتمام ${truckSurveyReward(load)}ج`
+        + (game.prep.truckDone[id] ? ' • اتعاين ✅' : '')
+        + (pressed ? ` • جارٍ: ${game.prep.truckStage === 'dropoff' ? 'رايح التسليم' : 'رايح التحميل'}` : '');
+    }
+    if (b.textContent !== label) b.textContent = label;
+    b.setAttribute('aria-pressed', String(pressed));
+  }
+}
 function refreshStoryModes() {
   const day = Math.floor(snum(game.totalHours, 8, 0, 1e9) / 24) + 1;
   if (game.familyNeed > 0 && game.familyPaid >= game.familyNeed && game.storyFamilyDay !== day) {
     game.storyFamilyDay = day; game.storyFamilyDays++;
     if (game.started) persist();
   }
+  const doneCounts = prepDoneCounts(game.prep);
   const stats = { trips: game.trips, day, money: game.money, rating: game.rating,
     familyDays: game.storyFamilyDays, familyNeed: game.familyNeed,
-    familyPaid: game.familyPaid, hour: game.hour,
+    familyPaid: game.familyPaid, hour: game.hour, prepDone: doneCounts.total,
+    busLinesDone: doneCounts.busLinesDone, truckLoadsDone: doneCounts.truckLoadsDone,
     debts: game.fuelDebt + game.rentDebt + game.installmentDebt };
   const st = storyState(stats, game.storyChapter);
   if (st.index > game.storyChapter) {
@@ -2190,42 +2286,46 @@ function refreshStoryModes() {
     if (game.started) { persist(); toast(`📖 فصل جديد في حكاية الوردية: «${st.chapter.title}»`); }
   }
   const bus = prepProgress('bus', stats), truck = prepProgress('truck', stats);
-  const sig = [st.index, st.dayLine, st.goal, bus.pct, truck.pct, game.trips, Math.floor(game.money), game.rating.toFixed(1), game.storyFamilyDays].join('|'); // أرقام التحضير نفسها في التوقيع لا النسبة بس: محفظة بتزيد داخل نفس النسبة كانت تفضل قديمة في النص
+  const sig = [st.index, st.dayLine, st.goal, bus.pct, truck.pct, game.trips, Math.floor(game.money), game.rating.toFixed(1), game.storyFamilyDays, JSON.stringify(game.prep)].join('|'); // أرقام التحضير واختيار/تقدم المعاينة في التوقيع: اختيار جديد كان يفضل قديمًا في الأزرار والعلامات
   if (sig === storySig) return;
   storySig = sig;
   const set = (id, txt) => { const el = $(id); if (el && el.textContent !== txt) el.textContent = txt; };
   set('storyTitle', st.headline + ':');
   set('storyBody', st.chapter.body + ' ' + st.dayLine);
-  set('storyGoal', '🎯 ' + st.goal);
+  set('storyGoal', '🎯 ' + st.goal + ' ' + prepGoalText(game.prep));
   set('storyPhoneTitle', `حكاية الوردية — فصل ${st.index + 1}/${st.total} «${st.chapter.title}»: `);
   set('storyPhoneText', st.dayLine);
   set('storyPhoneGoal', '🎯 ' + st.goal);
+  set('prepPhoneGoal', prepGoalText(game.prep));
   const prepText = (prep, noun) => prep.ready
-    ? `تحضيرك اكتمل (${prep.doneCount}/${prep.total}) ✅ بس ${noun} نفسه لسه بيتبني ومش قابل للعب — أول ما يجهز هيظهر هنا.`
-    : `تقدم تحضيرك ${prep.pct}% (${prep.items.map(i => `${i.label} ${i.decimals ? i.current.toFixed(1) : Math.floor(i.current)}/${i.target}${i.done ? ' ✅' : ''}`).join(' • ')}) — وإتمامه لا يفتح اللعب، ${noun} لسه بيتبني.`;
-  set('busPrepText', `خطوط مخططة: ${BUS_LINES.map(l => `${l.name} (${l.stops.length} محطات، تذكرة ${l.fareEgp}ج)`).join(' • ')}. ` + prepText(bus, 'الأتوبيس'));
-  set('truckPrepText', `حمولات مخططة: ${TRUCK_LOADS.map(l => `${l.name} ${l.kg}كجم`).join(' • ')}. ` + prepText(truck, 'النقل'));
+    ? `تحضيرك اكتمل (${prep.doneCount}/${prep.total}) ✅ بس سواقة ${noun} نفسها لسه بتتبني ومش قابلة للعب — أول ما تجهز هتظهر هنا.`
+    : `تقدم تحضيرك ${prep.pct}% (${prep.items.map(i => `${i.label} ${i.decimals ? i.current.toFixed(1) : Math.floor(i.current)}/${i.target}${i.done ? ' ✅' : ''}`).join(' • ')}) — وإتمامه لا يفتح سواقة ${noun}، لسه بتتبني.`;
+  set('busPrepText', `خطوط على شوارع المدينة فعلًا: ${BUS_LINES.map(l => `${l.name} (${l.stops.length} محطات، ${busRouteMeters(l)}م، تذكرة مخططة ${l.fareEgp}ج)`).join(' • ')}. اختار خطًا وعاينه بالتاكسي محطة محطة. ` + prepText(bus, 'الأتوبيس'));
+  set('truckPrepText', `حمولات بنقط تحميل/تسليم على شوارع المدينة فعلًا: ${TRUCK_LOADS.map(l => `${l.name} ${l.kg}كجم/${truckRouteMeters(l)}م`).join(' • ')}. اختار حمولة وعاين مسارها بالتاكسي. ` + prepText(truck, 'النقل'));
   for (const [barId, wrapId, prep] of [['busPrepBar', 'busPrepBarWrap', bus], ['truckPrepBar', 'truckPrepBarWrap', truck]]) {
     const bar = $(barId), wrap = $(wrapId);
     if (bar) bar.style.width = prep.pct + '%';
     if (wrap) wrap.setAttribute('aria-valuenow', String(prep.pct));
   }
-  set('modesPhoneText', MODES.map(m => `${m.icon} ${m.name}: ${m.status === 'playable' ? 'قابل للعب' : `تحضير ${m.id === 'bus' ? bus.pct : truck.pct}% — مش قابل للعب لسه`}`).join(' • '));
+  buildPrepChoices('busChoices', 'bus'); buildPrepChoices('truckChoices', 'truck');
+  buildPrepChoices('busChoicesPhone', 'bus'); buildPrepChoices('truckChoicesPhone', 'truck');
+  refreshPrepMarkers();
+  set('modesPhoneText', MODES.map(m => `${m.icon} ${m.name}: ${m.status === 'playable' ? 'قابل للعب' : `معاينة بالتاكسي شغالة، تحضير ${m.id === 'bus' ? bus.pct : truck.pct}% — سواقته مش قابلة للعب لسه`}`).join(' • '));
   const linesBox = $('modesPhoneLines');
   if (linesBox && !linesBox.childElementCount) { // بيانات ثابتة: تبنى مرة واحدة
     for (const line of BUS_LINES) {
       const d = document.createElement('div'); d.className = 'ya-line';
-      d.textContent = `🚌 ${line.name} — تذكرة ${line.fareEgp}ج، كل ${line.headwayMin} دقيقة مخططًا: ${line.stops.map(x => x.name).join(' ← ')}`;
+      d.textContent = `🚌 ${line.name} — تذكرة مخططة ${line.fareEgp}ج، كل ${line.headwayMin} دقيقة مخططًا، ${busRouteMeters(line)}م: ${line.stops.map(x => x.name).join(' ← ')}`;
       linesBox.appendChild(d);
     }
     for (const load of TRUCK_LOADS) {
       const d = document.createElement('div'); d.className = 'ya-line';
-      d.textContent = `🚚 ${load.name}: ${load.kg}كجم/${load.m3}م³${load.fragile ? ' قابل للكسر' : ''} — من ${load.from} إلى ${load.to}، أجر مخطط ${load.payEgp}ج`;
+      d.textContent = `🚚 ${load.name}: ${load.kg}كجم/${load.m3}م³${load.fragile ? ' قابل للكسر' : ''} — من ${load.from} إلى ${load.to} (${truckRouteMeters(load)}م)، أجر مخطط ${load.payEgp}ج وبدل معاينة أول مرة ${truckSurveyReward(load)}ج`;
       linesBox.appendChild(d);
     }
   }
   const pauseStory = $('pauseStory');
-  if (pauseStory) pauseStory.textContent = `📖 ${st.headline} — ${st.dayLine} 🎯 ${st.goal}`;
+  if (pauseStory) pauseStory.textContent = `📖 ${st.headline} — ${st.dayLine} 🎯 ${st.goal} ${prepGoalText(game.prep)}`;
 }
 
 function refreshHUD() {
@@ -2382,6 +2482,7 @@ function applyQuality(partial, all) { // جودة/فتيس إعدادات توح
   if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; city.setQuality('low'); }
   else if (q === 'high') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); sun.castShadow = true; city.setQuality('high'); }
   else { renderer.setPixelRatio(Math.min(devicePixelRatio, coarsePointer ? 1 : 1.25)); sun.castShadow = true; city.setQuality('medium'); }
+  player.mesh.userData.setQuality?.(q); // عربية اللاعب: buckets مدمجة على Low
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
 }
 let hostStash = null;
@@ -2645,7 +2746,7 @@ function toggleHeroMode() {
         : game.phase === 'pickup'
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
-    else { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب أو دليفري على الموبايل…'; schedulePassengerOffer(Math.min(offerTimer, 1)); }
+    else { showPrepObjectiveIfIdle(); schedulePassengerOffer(Math.min(offerTimer, 1)); }
     slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️' : ''));
   }
 }
@@ -3326,6 +3427,25 @@ function step(dt) {
       toastSaved(persist(), fareToast); // بعد مسح المشوار: إعادة تحميل لا تبعث راكبًا دفع خلاص، وفشل الحفظ معلن
     }
   }
+  if (!foot && game.started && !game.passenger) { // معاينة خط/حمولة بين المشاوير: وقوف فعلي عند الهدف بلا حاجز
+    const pt = prepTarget(game.prep);
+    if (pt) {
+      const nearPrep = Math.hypot(player.pos.x - pt.x, player.pos.z - pt.z) <= 9;
+      if (nearPrep && Math.abs(player.speed) >= 0.35) {
+        const why = 'اقف خالص عند نقطة المعاينة عشان تتسجل 🛑';
+        if ($('objective').textContent !== why) $('objective').textContent = why;
+      }
+      const res = checkPrepArrival(game.prep, player.pos, player.speed,
+        { clear: !nearPrep || segClear(player.pos.x, player.pos.z, pt.x, pt.z) });
+      if (res.advanced) {
+        game.prep = res.state;
+        if (res.rewardEgp > 0) { game.money += res.rewardEgp;
+          slice?.ledger?.('بدل معاينة خط/حمولة', res.rewardEgp); slice?.event?.('fare'); }
+        const savedPrep = persist(); refreshHUD(); showPrepObjectiveIfIdle();
+        toastSaved(savedPrep, res.message);
+      }
+    }
+  }
   if (foot) updateFootObjective(); // شعاع/هدف حسب بنزين/أكل/تاكسي لا تاكسي دائمًا
   beaconRing.scale.setScalar(1 + Math.sin(performance.now() / 300) * .12);
 
@@ -3345,6 +3465,8 @@ function step(dt) {
   window.__tamaraDusk = dusk;
   lampGlowMat.emissiveIntensity = LAMPS.glowMax * dusk;
   lampPoolMat.opacity = .30 * dusk;
+  if (window.__yaLampPools) window.__yaLampPools.visible = dusk > .01; // لا رسم لشفافية صفر نهارًا
+  if (city.spillMesh) city.spillMesh.visible = dusk > .01;
   if (city.glassMat) city.glassMat.emissiveIntensity = .32 + clamp(.3 - day, 0, .3) / .3 * 1.1; // توهج محلات سماح يزيد ليلًا تدريجيًا (تامر)
   if (city.signMat) city.signMat.emissiveIntensity = .18 + clamp(.3 - day, 0, .3) / .3 * .87; // يفط سماح تتوهج ليلًا بنفس التدرج (تامر، seq312)
   if (city.spillMat) city.spillMat.emissiveIntensity = 1.35 * dusk; // r69 انسكاب ضوء محلات سماح على الرصيف يتوهج ليلًا (طلبها seq402)
@@ -3526,6 +3648,8 @@ function drawMinimap() {
     targetColor = game.phase === 'dropoff' ? '#69f0ae' : '#ffd54f'; } // أصفر استلام وأخضر وجهة زي الشعاع
   else if (!foot && game.started && player.fuel <= 15) {
     target = { x: GAS.x + 16, z: GAS.z + 16 }; targetColor = '#ef5350'; }
+  else if (!foot && game.started) { const pt = prepTarget(game.prep); // بلا راكب وبنزين كافٍ: هدف المعاينة على الخريطة
+    if (pt) { target = pt; targetColor = pt.kind === 'bus' ? '#ffb300' : '#4dd0e1'; } }
   if (target) { // خط المسار على الشوارع: غلاف غامق + لون الهدف، مقصوص بحواف الكانفس طبيعيًا
     // سايقًا المسار يحترم وش العربية وسرعتها الفعليين: لا لف عكسي فوري وهي
     // ماشية، يكمل للأمام ويلف عند تقاطع/فتحة يوتيرن الجزيرة؛ ماشيًا بلا قيد
@@ -3624,9 +3748,12 @@ function animate() {
     player.mesh.userData.setDamageVisual?.(player.damage, q100); // وسخ/خبطات التاكسي حسب ضرره، خفيف على Low
     for (const t of traffic) { const dx = t.mesh.position.x - ax, dz = t.mesh.position.z - az; t.mesh.visible = dx*dx + dz*dz < carR*carR;
       if (t.mesh.visible) { const cx = t.mesh.position.x - camera.position.x, cz = t.mesh.position.z - camera.position.z;
-        t.mesh.userData.setNearDetail?.(Math.sqrt(cx*cx + cz*cz)); // داخلية ميكروباص/راكب موتوسيكل للقريب بس
-        t.mesh.userData.setDamageVisual?.(t.damageVisual || 0, q100); } }
-    for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; w.mesh.visible = dx*dx + dz*dz < walkR*walkR; }
+        const camDist = Math.sqrt(cx*cx + cz*cz);
+        const far = t.mesh.userData.setFarDetail?.(camDist); // بعد 52م: Mesh مدمج واحد بدل 8-11
+        if (!far) { t.mesh.userData.setNearDetail?.(camDist); // داخلية ميكروباص/راكب موتوسيكل للقريب بس
+          t.mesh.userData.setDamageVisual?.(t.damageVisual || 0, q100); } } }
+    for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; const wd2 = dx*dx + dz*dz; w.mesh.visible = wd2 < walkR*walkR;
+      if (w.mesh.visible) w.mesh.userData.setDetailDistance?.(Math.sqrt(wd2)); } // LOD مشاة قريب/بعيد
   }
   if (game.started && !gamePaused) { try { step(dt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت
   else if (!game.started) { // كاميرا سينمائية قبل البدء بس، لا في الاستراحة حوالين التاكسي والبطل الواقف جنبه
@@ -3651,7 +3778,9 @@ function animate() {
       let mech = null, bd = Infinity;
       for (const sh of shopSpots) if (sh.kind === 'mechanic') {
         const d = dist2(player.pos.x, player.pos.z, sh.x, sh.z); if (d < bd) { bd = d; mech = sh; } }
-      if (mech) { navT = mech; navLabel = `🔧 ${mech.name} صلّح ضرر ${Math.round(player.damage)}%`; } } }
+      if (mech) { navT = mech; navLabel = `🔧 ${mech.name} صلّح ضرر ${Math.round(player.damage)}%`; } }
+    if (!navT) { const pt = prepTarget(game.prep); // بلا حاجة ملحة: سهم المعاينة المختارة
+      if (pt) { navT = pt; navLabel = pt.label; } } }
   // كائن فريم واحد يُعاد استعماله (mount يقرأ الحقول متزامنًا ولا يحتفظ بالمرجع):
   // كان 3 كائنات جديدة كل فريم (frame + navTarget + player).
   sliceFrame.dt = gamePaused ? 0 : rawDt; heroFrame.dt = gamePaused ? 0 : dt; // r72 بطارية/عروض/حركة واقفة في الاستراحة
@@ -3818,7 +3947,7 @@ function animate() {
     const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
     if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
 }
-window.__yaState = () => ({ speedKmh: Math.round(Math.abs(player.speed) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode }); // r92 حالة عربية حقيقية للوج التشخيص
+window.__yaState = () => ({ speedKmh: Math.round(Math.abs(player.speed) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }); // r92 حالة عربية حقيقية للوج التشخيص
 if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 

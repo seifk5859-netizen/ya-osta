@@ -198,9 +198,13 @@ export function buildPersonGeometry(opts = {}) {
   if (glasses) glasses.tile = TILE.leather;
   if (backpack) backpack.tile = TILE.knit;
   if (apron) apron.tile = TILE.denim;
-  const segScale = opts.detail === 'low' ? 0.55 : 1;
-  const lowDetail = opts.detail === 'low';
-  const seg = n => Math.max(8, Math.round(n * segScale));
+  // r131 far tier for distant walkers (host culls walkers at 52 m
+  // on Low): same body/bones/poses, coarser tubes. Measured tris
+  // in tests/characters.test.mjs; 'low' and high unchanged.
+  const farDetail = opts.detail === 'far';
+  const segScale = farDetail ? 0.38 : opts.detail === 'low' ? 0.55 : 1;
+  const lowDetail = opts.detail === 'low' || farDetail;
+  const seg = n => Math.max(farDetail ? 6 : 8, Math.round(n * segScale));
 
   const pos = [], col = [], uv = [], matIds = [], skinIdx = [], skinW = [], idx = [];
   const rigidVerts = new Map(); // رأس -> [tx,tz,محورZ,مقياسZ]: يتنقل مع البنية ولا يكبر
@@ -375,7 +379,7 @@ export function buildPersonGeometry(opts = {}) {
 
   const ring = (x, y, z, rx, rz, extra = {}) => ({ c: [x, y, z], rx, rz, ...extra });
 
-  const seg4 = n => Math.max(12, Math.round(seg(n) / 4) * 4); // رأس أمامي دقيق لخط الأزرار
+  const seg4 = n => Math.max(farDetail ? 8 : 12, Math.round(seg(n) / 4) * 4); // رأس أمامي دقيق لخط الأزرار
   const clothF = (a, y, n = 6, amp = 0.028) =>
     1 + amp * Math.cos(n * a + 1.1 * Math.sin(7 * y)); // طيات قماش خفيفة
 
@@ -1400,25 +1404,63 @@ export const PHONE_MOUNT = Object.freeze({
   position: Object.freeze([0.02, 1.049, -0.565]),
   cradle: Object.freeze([0, 0.075, 0.018]),
 });
+// صناديق مدمجة في هندسة واحدة (شريحة أداء): كل صندوق
+// {w,h,d,x,y,z,rx?} بنفس مواضع/مقاسات الصناديق المنفصلة حرفيًا،
+// فالمثبت كله رسمان (قاعدة+ذراع، مهد) بدل ستة.
+export function buildMergedBoxesGeometry(boxes) {
+  const pos = [], nor = [], idx = [];
+  const FACES = [
+    [[1, 0, 0], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]]],
+    [[-1, 0, 0], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]],
+    [[0, 1, 0], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]],
+    [[0, -1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]],
+    [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]],
+    [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]],
+  ];
+  for (const b of boxes) {
+    const cx = Math.cos(b.rx || 0), sx = Math.sin(b.rx || 0);
+    const rot = ([x, y, z]) => [x, y * cx - z * sx, y * sx + z * cx];
+    for (const [n, corners] of FACES) {
+      const base = pos.length / 3, rn = rot(n);
+      for (const [dx, dy, dz] of corners) {
+        const p = rot([dx * b.w / 2, dy * b.h / 2, dz * b.d / 2]);
+        pos.push(p[0] + b.x, p[1] + b.y, p[2] + b.z);
+        nor.push(rn[0], rn[1], rn[2]);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  return { positions: new Float32Array(pos), normals: new Float32Array(nor),
+    indices: new Uint32Array(idx), triangles: idx.length / 3 };
+}
+function mergedBoxesMesh(THREE, boxes, mat) {
+  const data = buildMergedBoxesGeometry(boxes);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  return mesh;
+}
 export function makePhoneMount(THREE) {
   const group = new THREE.Group();
   group.name = 'phoneMount';
   const dark = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 });
-  const addBox = (parent, w, h, d, x, y, z, rx = 0) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), dark);
-    m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true;
-    parent.add(m); return m;
-  };
-  addBox(group, 0.055, 0.014, 0.045, 0, 0.007, 0);              // قاعدة لاصقة
-  addBox(group, 0.020, 0.068, 0.014, 0, 0.044, -0.004, 0.18);  // ذراع قصيرة للمهد المنخفض
+  group.add(mergedBoxesMesh(THREE, [
+    { w: 0.055, h: 0.014, d: 0.045, x: 0, y: 0.007, z: 0 },              // قاعدة لاصقة
+    { w: 0.020, h: 0.068, d: 0.014, x: 0, y: 0.044, z: -0.004, rx: 0.18 }, // ذراع قصيرة
+  ], dark));
   const cradle = new THREE.Group();
   cradle.position.set(...PHONE_MOUNT.cradle);
   cradle.rotation.set(-0.28, Math.PI - 0.42, 0); // شاشة (-Z محلي) للسائق يسارًا ولأعلى
   group.add(cradle);
-  addBox(cradle, 0.084, 0.100, 0.005, 0, -0.018, 0.009);       // ظهر المهد خلف الموبايل
-  addBox(cradle, 0.084, 0.012, 0.020, 0, -(PHONE.height / 2 + 0.004), -0.001); // شفة سفلية تسند الحافة
-  addBox(cradle, 0.008, 0.055, 0.018, -0.0415, -0.030, -0.001); // مشبك جانب
-  addBox(cradle, 0.008, 0.055, 0.018, 0.0415, -0.030, -0.001);
+  cradle.add(mergedBoxesMesh(THREE, [
+    { w: 0.084, h: 0.100, d: 0.005, x: 0, y: -0.018, z: 0.009 },       // ظهر المهد
+    { w: 0.084, h: 0.012, d: 0.020, x: 0, y: -(PHONE.height / 2 + 0.004), z: -0.001 }, // شفة سفلية
+    { w: 0.008, h: 0.055, d: 0.018, x: -0.0415, y: -0.030, z: -0.001 }, // مشبك جانب
+    { w: 0.008, h: 0.055, d: 0.018, x: 0.0415, y: -0.030, z: -0.001 },
+  ], dark));
   const phone = makePhoneProp(THREE);
   cradle.add(phone);
   group.userData.phone = phone;
@@ -1474,7 +1516,7 @@ const RELAXED = [[0.22, 0.28, 0.12], [0.26, 0.34, 0.15], [0.30, 0.40, 0.18], [0.
 
 /* مشية: فخذ ±0.38، كتف معاكس ±0.30، ركبة تنثني في طور التأرجح،
    دوران حوض/صدر متعاكس واهتزاز عمودي — بدل أرجحة كبسولات ±0.55. */
-export const WALK_STRIDE = 1.148; // دورة خطوتين مقاسة FK عند amp=1: مدى قدم 0.574م×2 (كانت 1.082 بلا قياس فتنزلق 6%)
+export const WALK_STRIDE = 1.148; // دورة خطوتين من سرعة ارتكاز FK عند amp=1 (مدى إصبع 0.686م بدحرجة قدم 07:57)
 /* دورة المشي الفعلية مع السعة (FK: amp .8→0.932م، 1→1.148،
    1.2→1.342، 1.4→1.538): phase += dist*2π/walkCycleFor(amp)
    فلا انزلاق قدم مهما كانت السرعة، والسعة من السرعة نفسها. */
@@ -1482,7 +1524,10 @@ export const walkCycleFor = amp => WALK_STRIDE
   * Math.pow(Math.max(0.2, Math.min(1.45, Number.isFinite(amp) ? amp : 1)), 0.9);
 export const walkAmpForSpeed = speed => Math.max(0.7, Math.min(1.4,
   (Number.isFinite(speed) ? Math.abs(speed) : 1.4) / 1.4));
-export function poseWalk(person, phase, amp = 1) {
+// opts.carry: 'bag'|'phone' (r131) — right arm holds the load
+// (swing damped, elbow bent, fingers curled on the grip) and the
+// left arm swings wider to compensate; default walk unchanged.
+export function poseWalk(person, phase, amp = 1, opts = {}) {
   const b = person.userData.bones;
   hidePhone(person);
   resetPose(b);
@@ -1502,15 +1547,16 @@ export function poseWalk(person, phase, amp = 1) {
      تحت الأرض في التأرجح (فحص FK) */
   b.footL.rotation.x = -0.75 * b.thighL.rotation.x - 0.80 * b.shinL.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase - 3.80)), 3) - 0.06 * A * Math.pow(Math.max(0, Math.sin(phase - 5.60)), 2); // دحرجة قدم: دفع وكعب أولًا (07:57)
   b.footR.rotation.x = -0.75 * b.thighR.rotation.x - 0.80 * b.shinR.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 3.80)), 3) - 0.06 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 5.60)), 2);
-  b.upperArmL.rotation.x = 0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, -Math.sin(phase - 0.15)); // ذراع تتأخر وتتقدم أكثر (07:57) // أرجحة ذراع أهدأ (07:42)
-  b.upperArmR.rotation.x = -0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, Math.sin(phase - 0.15));
+  const carry = opts?.carry === 'bag' || opts?.carry === 'phone' ? opts.carry : null;
+  b.upperArmL.rotation.x = carry ? 0.30 * s : 0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, -Math.sin(phase - 0.15));
+  b.upperArmR.rotation.x = carry === 'bag' ? -0.04 * s - 0.06 : carry === 'phone' ? -0.05 * s - 0.38 : -0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, Math.sin(phase - 0.15));
   b.upperArmL.rotation.z = -0.12;
   b.footL.rotation.y = -0.08;
   b.footR.rotation.y = 0.08;
   b.upperArmR.rotation.z = 0.12;
   // الكوع يثني أكثر والدراع رايحة لقدام لا وهي راجعة
   b.forearmL.rotation.x = -0.38 * (0.4 + 0.6 * A) - 0.16 * Math.max(0, -s);
-  b.forearmR.rotation.x = -0.38 * (0.4 + 0.6 * A) - 0.16 * Math.max(0, s);
+  b.forearmR.rotation.x = carry === 'bag' ? -0.18 - 0.03 * Math.max(0, s) : carry === 'phone' ? -1.05 : -0.38 * (0.4 + 0.6 * A) - 0.16 * Math.max(0, s);
   b.hips.rotation.y = 0.10 * s;
   b.hips.rotation.z = 0.065 * A * Math.cos(phase + 0.45); // ذروة ميل قبل منتصف الارتكاز (07:42)
   b.hips.position.x = 0.026 * c; // نقل وزن جانبي
@@ -1522,8 +1568,12 @@ export function poseWalk(person, phase, amp = 1) {
   /* اهتزاز بطور صحيح: الحوض أعلى في منتصف الارتكاز لا أدنى */
   const sway = 0.05 * s;
   curlHand(b, 'L', RELAXED.map(c => c.map(v => v + sway)), [0.18, 0.22, 0.12], null, 1);
-  curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12], null, 1);
-  b.hips.position.y = person.userData.baseHipsY - 0.010 * A + 0.004 * A * Math.cos(2 * phase); // هبوط أقل فلا غوص نعل منتصف الارتكاز (FK)
+  if (carry === 'bag') // قبضة مقبض شنطة/جركن مقفولة
+    curlHand(b, 'R', [[0.95,1.0,0.8],[1.0,1.05,0.85],[1.0,1.05,0.85],[0.95,1.0,0.8]], [0.45,0.5,0.35], null, 0.2);
+  else if (carry === 'phone') // أصابع خلف ظهر الموبايل وخنصر تحت قاعدته
+    curlHand(b, 'R', [[0.38,0.3,0.2],[0.42,0.34,0.22],[0.46,0.38,0.24],[0.6,0.5,0.35]], [0.4,0.45,0.3], null, 0.4);
+  else curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12], null, 1);
+  b.hips.position.y = person.userData.baseHipsY - 0.005 * A + 0.004 * A * Math.cos(2 * phase); // هبوط أقل فلا غوص نعل منتصف الارتكاز (FK)
   return b;
 }
 
@@ -1889,5 +1939,37 @@ export function makePerson(THREE, opts = {}) {
     legL: bones.thighL, legR: bones.thighR,
   };
   poseIdle(group, 0);
+  // r131 far LOD swap (opt-in opts.farLod, walkers): far geometry
+  // is built NOW (boot, chunked by host) not lazily on first
+  // crossing — a 13 ms build mid-frame would hitch. Same bones/
+  // material/poses, only the tube resolution drops (low 3782 ->
+  // far 2970 tris). Hysteresis 26/20 m; 1 draw either way.
+  let farOn = false, farGeo = null;
+  if (opts.farLod && opts.detail === 'low') {
+    const fd = buildPersonGeometry({ ...opts, detail: 'far' });
+    farGeo = new THREE.BufferGeometry();
+    farGeo.setAttribute('position', new THREE.BufferAttribute(fd.positions, 3));
+    farGeo.setAttribute('normal', new THREE.BufferAttribute(fd.normals, 3));
+    farGeo.setAttribute('color', new THREE.BufferAttribute(fd.colors, 3));
+    farGeo.setAttribute('uv', new THREE.BufferAttribute(fd.uvs, 2));
+    farGeo.setAttribute('skinIndex', new THREE.BufferAttribute(fd.skinIndices, 4));
+    farGeo.setAttribute('skinWeight', new THREE.BufferAttribute(fd.skinWeights, 4));
+    farGeo.setIndex(new THREE.BufferAttribute(fd.indices, 1));
+    farGeo.boundingSphere = geo.boundingSphere;
+    group.userData.farTriangles = fd.triangles;
+  }
+  group.userData.setDetailDistance = dist => {
+    if (!farGeo || !Number.isFinite(dist)) return farOn;
+    const want = farOn ? dist > 20 : dist > 26;
+    if (want !== farOn) {
+      farOn = want;
+      mesh.geometry = want ? farGeo : geo;
+      group.userData.triangles = want
+        ? group.userData.farTriangles : data.triangles;
+    }
+    return farOn;
+  };
+  Object.defineProperty(group.userData, 'farDetailOn',
+    { get: () => farOn });
   return group;
 }

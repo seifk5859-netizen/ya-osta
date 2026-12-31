@@ -252,13 +252,36 @@ export function poseHeroIdle(hero, t = 0) { return poseIdle(hero, t); }
 export function makeGearLever(THREE) {
   const lever = new THREE.Group(); lever.name = 'gearLever';
   lever.position.set(HERO.gearKnob.x, HERO.gearKnob.y - 0.16, HERO.gearKnob.z);
-  const dark = new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: .85 });
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.17, 8), dark);
-  stick.position.y = 0.085;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .5 }));
-  knob.position.y = 0.17;
-  lever.add(stick, knob);
+  // عصا+مقبض Mesh مدمج واحد بألوان رؤوس (شريحة أداء: كانا رسمين
+  // و272 مثلثًا لكرة 12x10؛ دلوقتي رسم واحد وكرة 10x7).
+  const parts = [
+    { geo: new THREE.CylinderGeometry(0.012, 0.014, 0.17, 8), y: 0.085,
+      color: [0x23 / 255, 0x27 / 255, 0x2c / 255] },
+    { geo: new THREE.SphereGeometry(0.032, 10, 7), y: 0.17,
+      color: [0x11 / 255, 0x11 / 255, 0x11 / 255] },
+  ];
+  const pos = [], nor = [], col = [], idx = [];
+  let base = 0;
+  for (const part of parts) {
+    const p = part.geo.attributes.position, n = part.geo.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i) + part.y, p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(part.color[0], part.color[1], part.color[2]);
+    }
+    const index = part.geo.index;
+    for (let i = 0; i < index.count; i++) idx.push(index.getX(i) + base);
+    base += p.count;
+    part.geo.dispose?.();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }));
+  lever.add(mesh);
   return lever;
 }
 

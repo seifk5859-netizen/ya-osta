@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -166,8 +166,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // trim) — الصافي عدّاد كود: Low ‏57 mesh/108745 مثلثًا ←
   // 49/106146 قبل frustum، ومركز 55/108265 ← 47/105666،
   // وجنوب 46/83075 ← 38/78268. لا ادعاء FPS.
-  city.setQuality('high'); assert.ok(count(city.group) <= 71, `high ${count(city.group)}`);
-  city.setQuality('low'); assert.ok(count(city.group) <= 49, `low ${count(city.group)}`);
+  // شريحة أداء Low الكلي: دمج معالم/أعمدة/درابزين/نخل/لمبات
+  // خفض المدينة 71/49 ← 65/41 mesh (عدّ stub، قبل frustum).
+  city.setQuality('high'); assert.ok(count(city.group) <= 66, `high ${count(city.group)}`);
+  city.setQuality('low'); assert.ok(count(city.group) <= 42, `low ${count(city.group)}`);
   assert.equal(city.stats.cellSize, 120);
   assert.ok(city.stats.chunks >= 40, `chunks ${city.stats.chunks}`);
   assert.ok(city.stats.chunkTris > 60000, `chunkTris ${city.stats.chunkTris}`);
@@ -179,7 +181,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   const south = city.updateCulling(0, 170);
   assert.ok(south.visibleTris < south.chunkTris * .7,
     `south ${south.visibleTris}/${south.chunkTris}`);
-  assert.ok(count(city.group) <= 40, `low south visible ${count(city.group)}`);
+  assert.ok(count(city.group) <= 31, `low south visible ${count(city.group)}`);
   // الرجوع لـhigh يعيد كل الخلايا (لا إخفاء مسافة خارج Low)
   city.setQuality('high');
   const highSouth = city.updateCulling(0, 170);
@@ -250,6 +252,33 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.frontageTris, city.stats.frontageBoxes * 12);
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
+  // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
+  // draw calls جديدة (سقوف 71/49 فوق) ومثلثاتها 12/صندوق بالضبط،
+  // ومصدّمات جديدة للأحواض فقط (الحارات ممر مفتوح والكورنيش/الشاطئ
+  // محجوبان أصلًا).
+  assert.ok(city.stats.sideStreets >= 55, `sideStreets ${city.stats.sideStreets}`);
+  assert.equal(city.stats.sideStreetSegs, city.stats.sideStreets * 3);
+  assert.equal(city.stats.sideStreetDropped, 0);
+  assert.equal(city.stats.cornicheCarts, 13);
+  assert.equal(city.stats.beachTowels, city.stats.umbrellas);
+  assert.ok(city.stats.sidewalkPlanters > 10,
+    `planters ${city.stats.sidewalkPlanters}`);
+  const planters = city.plan.colliders.filter(k => k.kind === 'planter');
+  assert.equal(planters.length, city.stats.sidewalkPlanters);
+  for (const k of planters) {
+    assert.equal(k.top, .85);
+    for (const s of plan.shopSpots)
+      assert.ok(!(s.x > k.minX && s.x < k.maxX && s.z > k.minZ && s.z < k.maxZ),
+        `planter over shop ${s.name}`);
+    for (const c of plan.roadCenters) {
+      assert.ok(k.maxX <= c - 7 || k.minX >= c + 7, 'planter on vertical road');
+      assert.ok(k.maxZ <= c - 7 || k.minZ >= c + 7, 'planter on horizontal road');
+    }
+  }
+  assert.equal(city.plan.colliders.filter(k =>
+    ['side-alley', 'cart', 'towel'].includes(k.kind)).length, 0);
+  assert.ok(city.stats.cityLifeTris > 3000 && city.stats.cityLifeTris % 12 === 0,
+    `cityLifeTris ${city.stats.cityLifeTris}`);
 });
 
 test('واجهات شارع: أعمدة ركن/حزام/تاج متفاوتة داخل حدود واجهتها وبلا مساس بالخطة', () => {
@@ -363,4 +392,71 @@ test('نقاط المحلات على الرصيف لا الأسفلت، ولكل
   const bad = structuredClone(plan);
   bad.shopSpots[0].x = 0; bad.shopSpots[0].z = 30;
   assert.ok(validatePlacement(bad).some(v => v.includes('on asphalt')));
+});
+
+test('حارات بينية فعلية للمشاة: في فجوات البلوكات، بره الأسفلت والمباني والمحلات', () => {
+  const life = planCityLife(plan);
+  assert.deepEqual(planCityLife(plan).alleys, life.alleys); // حتمية
+  assert.ok(life.corridors >= 55, `corridors ${life.corridors}`);
+  assert.equal(life.alleys.length, life.corridors * 3);
+  assert.equal(life.dropped, 0, 'حارس الحارات أسقط شريحة');
+  const obbHitsRect = (seg, r) => {
+    const axes = [[1, 0], [0, 1],
+      [Math.cos(seg.ry), -Math.sin(seg.ry)], [Math.sin(seg.ry), Math.cos(seg.ry)]];
+    const rc = [{ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.minZ },
+      { x: r.maxX, z: r.maxZ }, { x: r.minX, z: r.maxZ }];
+    return axes.every(([ax, az]) => {
+      const proj = pts => pts.map(p => p.x * ax + p.z * az);
+      const a = proj(seg.corners), b2 = proj(rc);
+      return Math.max(...a) > Math.min(...b2) && Math.max(...b2) > Math.min(...a);
+    });
+  };
+  let devMax = 0;
+  for (const seg of life.alleys) {
+    assert.ok(seg.d >= 1.4 && seg.d <= 3.0, `عرض حارة ${seg.d}`);
+    // انحراف عن محور الشبكة: رأسية ry≈±90° وأفقية ry≈0، والفرق هو التعرّج
+    const dev = seg.kind === 'side-v'
+      ? Math.abs(Math.abs(seg.ry) - Math.PI / 2) : Math.abs(seg.ry);
+    devMax = Math.max(devMax, dev);
+    for (const c of seg.corners) for (const rc of plan.roadCenters)
+      assert.ok(Math.abs(c.x - rc) >= 7 && Math.abs(c.z - rc) >= 7,
+        `ركن حارة على الأسفلت ${c.x},${c.z}`);
+    for (const b of plan.buildings)
+      assert.ok(!obbHitsRect(seg, b.rect), 'حارة تخترق مبنى');
+    assert.ok(!obbHitsRect(seg, plan.gas.rect), 'حارة عبر البنزينة');
+    for (const s of plan.shopSpots)
+      assert.ok(!obbHitsRect(seg, { minX: s.x - .5, maxX: s.x + .5,
+        minZ: s.z - .5, maxZ: s.z + .5 }), `حارة فوق محل ${s.name}`);
+  }
+  assert.ok(devMax > .03, `تعرّج الحارات ${devMax} راديان`);
+  assert.ok(new Set(life.alleys.map(a => a.d.toFixed(2))).size > 20,
+    'عروض حارات منتظمة');
+  // بذور أخرى: الحارس لا يسقط شيئًا والخطة الأصلية لا تتزحزح
+  for (const seed of [7, 1, 42]) {
+    const p = planCity(seed), l = planCityLife(p);
+    assert.equal(l.dropped, 0, `seed ${seed} dropped ${l.dropped}`);
+    assert.ok(l.corridors >= 55, `seed ${seed} corridors ${l.corridors}`);
+    assert.deepEqual(validatePlacement(p), []);
+  }
+});
+
+test('عربيات كورنيش وفوط شاطئ: بين المقاعد وبره مدخل الجسر وعلى الرمل', () => {
+  const life = planCityLife(plan);
+  assert.equal(life.carts.length, 13);
+  for (const cart of life.carts) {
+    assert.ok(Math.abs(cart.x + 60) >= 10, 'عربية عند مدخل الجسر');
+    assert.ok(cart.z - .8 > -203.4 && cart.z + .8 < -200.95,
+      'عربية تلمس الدرابزين أو ظهر مقعد');
+    for (let bx = -168; bx <= 168; bx += 24) // لا تصطدم بمقعد كورنيش
+      assert.ok(Math.abs(cart.x - bx) > 2.5, `عربية فوق مقعد ${bx}`);
+  }
+  const beach = planBeach();
+  assert.equal(life.towels.length, beach.umbrellas.length);
+  life.towels.forEach((tw, i) => {
+    const um = beach.umbrellas[i];
+    assert.ok(Math.hypot(tw.x - um.x, tw.z - um.z) < 2.5, 'فوطة بعيدة عن شمسيتها');
+    assert.ok(tw.y > -.1 && tw.y < .55, `ارتفاع فوطة ${tw.y}`); // رمل ضيق منحدر عند انتفاخ الشاطئ
+    assert.ok(tw.z > beach.shoreZ(tw.x) && tw.z < -203.9, 'فوطة بره الرمل');
+  });
+  assert.ok(life.towels.filter(t => t.cooler).length >= 8);
 });

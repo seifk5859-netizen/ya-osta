@@ -257,12 +257,24 @@ function mergeParts(THREE, rows, colorFor) {
   return out;
 }
 
-function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "static") {
+// Low bucket merge (perf slice): paint/dark/metal/interior/lens share
+// one vertex-coloured standard material ("body"); only glass
+// (transparent/opaque by detail) and head/tail (per-car emissive at
+// dusk) stay separate. Colours are baked per part already, so the
+// only visual trade is a roughness/metalness compromise and no
+// clearcoat — invisible at traffic distance, and on the player car
+// it applies only while quality is Low (setQuality below).
+const MERGED_GROUPS = new Set(["paint", "dark", "metal", "interior", "lens"]);
+export const bucketOf = (group, merge) =>
+  merge && MERGED_GROUPS.has(group) ? "body" : group;
+function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "static",
+    merge = false) {
   const byGroup = new Map();
   for (const row of rows) {
     const style = MAT_STYLE[MATERIALS[row[0]]] || MAT_STYLE.blackPlastic;
-    if (!byGroup.has(style.group)) byGroup.set(style.group, []);
-    byGroup.get(style.group).push(row);
+    const bucket = bucketOf(style.group, merge);
+    if (!byGroup.has(bucket)) byGroup.set(bucket, []);
+    byGroup.get(bucket).push(row);
   }
   const meshes = [];
   for (const [group, groupRows] of byGroup) {
@@ -284,6 +296,8 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xd32f2f, emissiveIntensity: 0.35, roughness: 0.3 });
     } else if (group === "lens") {
       m = new THREE.MeshBasicMaterial({ vertexColors: true });
+    } else if (group === "body") {
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
     } else if (group === "paint") {
       // Clearcoat over the colour coat, like real car paint.
       m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 });
@@ -304,7 +318,7 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     // Shadow pass is a second draw per caster: only the silhouette
     // groups cast (paint/dark/interior); glass, lights, lens and thin
     // metal trim sit inside that silhouette and add nothing to it.
-    mesh.castShadow = group === "paint" || group === "dark" || group === "interior";
+    mesh.castShadow = group === "paint" || group === "dark" || group === "interior" || group === "body";
     mesh.receiveShadow = true;
     meshes.push(mesh);
   }
@@ -337,10 +351,17 @@ export function partsForDetail(detail, taxi = false) {
     if (LOW_KEEP_MATERIALS.has(MATERIALS[row[0]])) return true;
     return maxDim >= 0.1;
   });
-  // Cap taxi-kit cylinder segments on Low (door roundels are 28-seg
-  // in the generated list; 12 reads the same at traffic distance).
-  return taxi ? rows.map((row) => row[2] === 2 && row[1] === 1 && row[9] > 12
-    ? [...row.slice(0, 9), 12, ...row.slice(10)] : row) : rows;
+  // Cap ALL cylinder segments on Low by radius (r131 slice): the
+  // generated list carries 24-28-seg knobs/badges/exhaust tips that
+  // read identical at traffic distance. Measured: sedan low body
+  // 8400 -> 7168 tris (-14.7%), taxi low 8828 -> 7612, same rows,
+  // same silhouette, zero draw change. High detail untouched.
+  return rows.map((row) => {
+    if (row[1] !== 1) return row;
+    const rad = Math.max(row[6], row[7]);
+    const cap = rad < 0.035 ? 8 : rad < 0.08 ? 10 : rad < 0.16 ? 12 : 16;
+    return row[9] > cap ? [...row.slice(0, 9), cap, ...row.slice(10)] : row;
+  });
 }
 
 export function buildCar(THREE, opts = {}) {
@@ -354,6 +375,7 @@ export function buildCar(THREE, opts = {}) {
   // hinge pivots (see REAR_DOOR_SPEC). Low detail (traffic)
   // keeps every row merged and closed, zero extra draw calls.
   const rearDoors = { left: null, right: null };
+  const doorParts = []; // { pivot, offsetRows, side, detailed, merged }
   let staticRows = rows;
   if (detail === "high") {
     const doorRowSet = new Set();
@@ -368,7 +390,10 @@ export function buildCar(THREE, opts = {}) {
         c[5] -= REAR_DOOR_SPEC.hingeZ;
         return c;
       });
-      for (const mesh of groupMeshes(THREE, offsetRows, color, detail, registry, `door-${side}`)) pivot.add(mesh);
+      const detailed = new THREE.Group();
+      for (const mesh of groupMeshes(THREE, offsetRows, color, detail, registry, `door-${side}`)) detailed.add(mesh);
+      pivot.add(detailed);
+      doorParts.push({ pivot, offsetRows, side, detailed, merged: null });
       car.add(pivot);
       rearDoors[side > 0 ? "right" : "left"] = pivot;
     }
@@ -384,9 +409,15 @@ export function buildCar(THREE, opts = {}) {
   const orderedRows = cabinCutaway
     ? [...blockerRows, ...staticRows.filter((r) => !blockerSet.has(r))]
     : staticRows;
+  const staticKind = `static-${detail}-${opts.taxi ? "taxi" : "car"}${cabinCutaway ? "-cutaway" : ""}`;
+  // Traffic (detail low) is bucket-merged from the start; the player
+  // car (high) keeps detailed buckets and gains a merged twin set
+  // lazily on the first Low quality switch (buildMerged below).
   const staticMeshes = groupMeshes(THREE, orderedRows, color, detail, registry,
-    `static-${detail}-${opts.taxi ? "taxi" : "car"}${cabinCutaway ? "-cutaway" : ""}`);
-  for (const mesh of staticMeshes) car.add(mesh);
+    staticKind, detail === "low");
+  const staticDetailed = new THREE.Group();
+  for (const mesh of staticMeshes) staticDetailed.add(mesh);
+  car.add(staticDetailed);
   const blockerTrisByGroup = {};
   for (const r of blockerRows) {
     const group = (MAT_STYLE[MATERIALS[r[0]]] || MAT_STYLE.blackPlastic).group;
@@ -396,6 +427,9 @@ export function buildCar(THREE, opts = {}) {
     .map((mesh) => ({ geometry: mesh.geometry,
       skip: (blockerTrisByGroup[mesh.userData?.partGroup] || 0) * 3 }))
     .filter((range) => range.skip > 0);
+  const capSegs = (list, cap) => list.map((row) =>
+    row[1] === 1 && row[9] > cap
+      ? [...row.slice(0, 9), cap, ...row.slice(10)] : row);
   // A rebuilt cutaway car may inherit cached geometry mid-skip.
   for (const range of cabinRanges) range.geometry.setDrawRange?.(0, Infinity);
   // Dirt/dents/scratches by damage %: one decal mesh, hidden (zero
@@ -419,7 +453,7 @@ export function buildCar(THREE, opts = {}) {
   // Traffic (detail low) gets a one-mesh wheel (tyre+hub merged with
   // vertex colours) and no calipers: 4 wheel draws per car, not 8 —
   // at 16 traffic cars that is ~64 fewer draws in the main pass.
-  const wheels = [], frontPivots = [], calipers = [];
+  const wheels = [], frontPivots = [], calipers = [], wheelGroups = [];
   let wheelMeshes, caliperMeshes = [];
   if (detail === "high") {
     wheelMeshes = groupMeshes(THREE, WHEEL_PARTS, color, detail, {}, "wheel");
@@ -435,6 +469,7 @@ export function buildCar(THREE, opts = {}) {
     wheel.rotation.z = Math.PI / 2;
     wheelMeshes = [wheel];
   }
+  const lowWheelClones = [];
   const cloneMeshes = (meshes) => meshes.map((m) => {
     const c = new THREE.Mesh(m.geometry, m.material);
     c.rotation.copy(m.rotation); c.position.copy(m.position);
@@ -448,7 +483,10 @@ export function buildCar(THREE, opts = {}) {
     const spin = new THREE.Group();
     const wheelGroup = new THREE.Group();
     if (sx < 0 && detail === "high") wheelGroup.rotation.y = Math.PI; // outer face outward
-    for (const mesh of cloneMeshes(wheelMeshes)) wheelGroup.add(mesh);
+    const wheelDetailed = new THREE.Group();
+    for (const mesh of cloneMeshes(wheelMeshes)) { wheelDetailed.add(mesh); if (detail === "low") lowWheelClones.push(mesh); }
+    wheelGroup.add(wheelDetailed);
+    wheelGroups.push({ group: wheelGroup, detailed: wheelDetailed, merged: null });
     spin.add(wheelGroup);
     pivot.add(spin);
     car.add(pivot);
@@ -468,13 +506,15 @@ export function buildCar(THREE, opts = {}) {
   }
 
   // Steering wheel: tilted mount, spinning child (rotation.z = -steer).
-  let steeringWheel = null;
+  let steeringWheel = null, steeringDetailed = null, steeringMerged = null;
   if (detail === "high") {
     const mount = new THREE.Group();
     mount.position.set(STEERING_MOUNT.x, STEERING_MOUNT.y, STEERING_MOUNT.z);
     mount.rotation.x = STEERING_MOUNT.tiltX;
     steeringWheel = new THREE.Group();
-    for (const mesh of groupMeshes(THREE, STEERING_PARTS, color, detail, {}, "steering")) steeringWheel.add(mesh);
+    steeringDetailed = new THREE.Group();
+    for (const mesh of groupMeshes(THREE, STEERING_PARTS, color, detail, {}, "steering")) steeringDetailed.add(mesh);
+    steeringWheel.add(steeringDetailed);
     mount.add(steeringWheel);
     car.add(mount);
   }
@@ -503,7 +543,7 @@ export function buildCar(THREE, opts = {}) {
   // Low, where the host otherwise culls the interior by camera.
   // Off: restore the full exterior exactly. No-op without cutaway.
   let cabinViewOn = false;
-  const interiorMeshes = car.children.filter(m => m.userData?.partGroup === 'interior');
+  const interiorMeshes = staticMeshes.filter(m => m.userData?.partGroup === 'interior');
   const setCabinView = (on) => {
     if (!cabinCutaway) return false;
     const next = !!on;
@@ -520,10 +560,112 @@ export function buildCar(THREE, opts = {}) {
     return cabinViewOn;
   };
 
+  // Quality LOD (perf slice): on Low the player car swaps its
+  // detailed bucket sets for merged twins — static 8->4 draws
+  // (body/glass/head/tail, cylinder segments capped at 12), each
+  // rear door 6->2 (body/glass, hinge pivot unchanged), each wheel
+  // 2->1 (segments capped at 16), steering 3->1. Same rows and
+  // baked colours; only material compromise + segment caps differ.
+  // Built lazily on the first Low switch so Medium/High boot pays
+  // nothing; toggling back restores the exact detailed meshes.
+  let quality = "high", staticMerged = null;
+  const buildMerged = () => {
+    if (staticMerged || detail !== "high") return;
+    staticMerged = new THREE.Group();
+    const mergedMeshes = groupMeshes(THREE, capSegs(orderedRows, 12), color,
+      detail, {}, `${staticKind}-merged`, true);
+    for (const mesh of mergedMeshes) staticMerged.add(mesh);
+    car.add(staticMerged);
+    // Cabin blockers are still a prefix of every merged bucket
+    // (orderedRows sorts them first), with bucket-merged tris.
+    const blockerTrisByBucket = {};
+    for (const r of capSegs(blockerRows, 12)) {
+      const bucket = bucketOf(
+        (MAT_STYLE[MATERIALS[r[0]]] || MAT_STYLE.blackPlastic).group, true);
+      blockerTrisByBucket[bucket] =
+        (blockerTrisByBucket[bucket] || 0) + rowTriangles(r);
+    }
+    for (const mesh of mergedMeshes) {
+      const skip = (blockerTrisByBucket[mesh.userData?.partGroup] || 0) * 3;
+      if (skip > 0) {
+        cabinRanges.push({ geometry: mesh.geometry, skip });
+        mesh.geometry.setDrawRange?.(cabinViewOn ? skip : 0, Infinity);
+      }
+    }
+    for (const part of doorParts) {
+      part.merged = new THREE.Group();
+      for (const mesh of groupMeshes(THREE, part.offsetRows, color, detail,
+        {}, `door-${part.side}-merged`, true)) part.merged.add(mesh);
+      part.pivot.add(part.merged);
+    }
+    const mergedWheel = groupMeshes(THREE, capSegs(WHEEL_PARTS, 16), color,
+      detail, {}, "wheel-merged", true);
+    for (const w of wheelGroups) {
+      w.merged = new THREE.Group();
+      for (const mesh of cloneMeshes(mergedWheel)) w.merged.add(mesh);
+      w.group.add(w.merged);
+    }
+    if (steeringWheel) {
+      steeringMerged = new THREE.Group();
+      for (const mesh of groupMeshes(THREE, STEERING_PARTS, color, detail,
+        {}, "steering-merged", true)) steeringMerged.add(mesh);
+      steeringWheel.add(steeringMerged);
+    }
+  };
+  const setQuality = (q) => {
+    if (detail !== "high") return false; // traffic is merged already
+    const low = q === "low";
+    quality = low ? "low" : (q === "medium" ? "medium" : "high");
+    if (low) buildMerged();
+    staticDetailed.visible = !low;
+    if (staticMerged) staticMerged.visible = low;
+    for (const part of doorParts) {
+      part.detailed.visible = !low;
+      if (part.merged) part.merged.visible = low;
+    }
+    for (const w of wheelGroups) {
+      w.detailed.visible = !low;
+      if (w.merged) w.merged.visible = low;
+    }
+    if (steeringDetailed) steeringDetailed.visible = !low;
+    if (steeringMerged) steeringMerged.visible = low;
+    for (const c of calipers) c.visible = !low; // host re-applies per camera
+    return low;
+  };
+  // Far LOD tier (r131 slice, low/traffic only): past ~52 m the
+  // lens/metal trim groups hide (plates/amber/chrome are sub-pixel
+  // there; head/tail stay for night readability) and wheels swap
+  // to a 12/8-seg geometry (128 -> 80 tris/wheel). Draws 12 -> 10,
+  // hysteresis 52/44 stops flicker. Host already calls
+  // setNearDetail(dist) on traffic; traffic_bodies forwards the
+  // same distance here, so no host change is needed. High/player
+  // car: no-op, always full detail.
+  let farOn = false;
+  const farTrimMeshes = detail === "low"
+    ? staticMeshes.filter((m) => m.name === "lens" || m.name === "metal") : [];
+  const setDetailDistance = (dist) => {
+    if (detail !== "low" || !Number.isFinite(dist)) return farOn;
+    const want = farOn ? dist > 44 : dist > 52;
+    if (want !== farOn) {
+      farOn = want;
+      for (const m of farTrimMeshes) m.visible = !want;
+      const geo = cachedGeo(THREE, want ? "lowWheelFar" : "lowWheel", () =>
+        mergeParts(THREE, [
+          [5, 1, 0, 0, 0, 0, 0.33, 0.33, 0.22, want ? 12 : 20, 0, 0, 0],
+          [13, 1, 0, 0, 0, 0, 0.19, 0.19, 0.23, want ? 8 : 12, 0, 0, 0],
+        ], (row) => MAT_STYLE[MATERIALS[row[0]]].color));
+      for (const m of lowWheelClones) m.geometry = geo;
+    }
+    return farOn;
+  };
+
   let disposed = false;
   car.userData = {
+    setDetailDistance,
+    get farDetailOn() { return farOn; },
     wheels, frontPivots, calipers, steeringWheel, rearDoors, setRearDoor,
-    setCabinView,
+    setCabinView, setQuality,
+    get quality() { return quality; },
     get cabinView() { return cabinViewOn; },
     cabinBlockers: Object.freeze({
       rows: blockerRows.length,
@@ -545,5 +687,34 @@ export function buildCar(THREE, opts = {}) {
       return disposeObject3D(car, { preserve: new Set([...geo.values(), ...mat.values()]) });
     },
   };
+  if (opts.quality) setQuality(opts.quality);
   return car;
+}
+
+// Far LOD proxy for traffic (perf slice): the whole sedan/taxi —
+// body, glass, lights, plates and static wheels — merged into ONE
+// vertex-coloured mesh. The host shows it past ~52 m (wheels stop
+// spinning and head/tail emissive is lost at that distance; colours
+// and silhouette are the low-detail car's own rows).
+export function buildFarCarMesh(THREE, opts = {}) {
+  const color = opts.color ?? 0xf9a825;
+  const wheelRows = [];
+  for (const sx of [-1, 1]) for (const z of [CAR_SPEC.frontAxleZ, CAR_SPEC.rearAxleZ]) {
+    wheelRows.push([5, 1, 0, sx * CAR_SPEC.trackHalfM, CAR_SPEC.wheelRadiusM, z,
+      0.33, 0.33, 0.22, 16, 0, 0, Math.PI / 2]); // tyre (rubber)
+    wheelRows.push([13, 1, 0, sx * CAR_SPEC.trackHalfM, CAR_SPEC.wheelRadiusM, z,
+      0.19, 0.19, 0.23, 10, 0, 0, Math.PI / 2]); // hub (metal)
+  }
+  const geo = cachedGeo(THREE, `far|${opts.taxi ? "taxi" : "car"}|${color}`,
+    () => mergeParts(THREE,
+      [...partsForDetail("low", opts.taxi), ...wheelRows],
+      (row) => {
+        const style = MAT_STYLE[MATERIALS[row[0]]];
+        return style.color === null ? color : style.color;
+      }));
+  const mesh = new THREE.Mesh(geo, cachedMat(THREE, "farBody", () =>
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 })));
+  mesh.name = "farCar";
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
 }

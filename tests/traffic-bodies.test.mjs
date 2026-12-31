@@ -98,9 +98,9 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(v);
   const visible = meshes.filter(m => m.visible !== false);
   console.log(type, "meshes", meshes.length, "visible far", visible.length);
-  // One merged mesh per wheel (tyre+hub): microbus 13, truck 12, moto 10.
-  // Near-detail (interior/rider) and damage overlay are hidden far/clean.
-  check(`${type} draw-call proxy <= 13`, visible.length <= 13);
+  // Bucket-merged body + one mesh per wheel: microbus 11, truck 10,
+  // moto 8. Near-detail, far proxy and damage overlay hidden here.
+  check(`${type} draw-call proxy <= 11`, visible.length <= 11);
   check(`${type} shadow casters are silhouette only`,
     meshes.filter(m => m.castShadow).length <= 5);
   check(`${type} no material arrays`, meshes.every(m => !Array.isArray(m.material)));

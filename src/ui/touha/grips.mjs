@@ -29,6 +29,11 @@ export const GRIP_POSES = {
   bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05, opposition: 0.70 },
   tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
   key:      { thumb: 0.38, index: 0.35, middle: 0.38, ring: 0.78, pinky: 0.85, spread: 0.04, wrist: 0.10, opposition: 0.90 }, // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
+  // r131: قبضة جادون موتوسيكل — أصابع ملفوفة على قبضة مطاطية
+  // (~32مم) والإبهام تحتها، رسغ مبسوط قليلًا فوق الجادون؛
+  // وحزام ميكروباص معلّق — خطاف أصابع داخل الحلقة وإبهام ساند.
+  motorcycle: { thumb: 0.62, index: 0.86, middle: 0.90, ring: 0.92, pinky: 0.88, spread: 0.03, wrist: 0.22, opposition: 0.48 },
+  strap:      { thumb: 0.30, index: 0.78, middle: 0.84, ring: 0.88, pinky: 0.90, spread: 0.08, wrist: -0.05, opposition: 0.25 },
 };
 
 for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
@@ -47,6 +52,8 @@ export function poseFor(name, object = {}) {
   if (name === 'key' && Number.isFinite(o.headThickness)) { const f = Math.min(1.18, Math.max(0.78, Math.sqrt(0.006 / Math.min(0.018, Math.max(0.002, o.headThickness)))));
     base.index = Math.min(1, base.index * f); base.middle = Math.min(1, base.middle * f);
     base.thumb = Math.min(1, base.thumb * Math.sqrt(f)); base.opposition = Math.min(0.97, base.opposition * Math.sqrt(f)); } // r85 بنصر/خنصر إخلاء لا التفاف: لا يتحجمان بسمك الرأس
+  if (name === 'motorcycle' && Number.isFinite(o.gripDiameter)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.032 / Math.min(0.06, Math.max(0.016, o.gripDiameter)))))); // قبضة 32مم مرجع زي أنبوب الطارة
+  if (name === 'strap' && Number.isFinite(o.strapWidth)) scaleFingers(Math.min(1.1, Math.max(0.8, Math.sqrt(0.025 / Math.min(0.05, Math.max(0.012, o.strapWidth)))))); // حزام أعرض = خطاف أفتح
   if (name === 'phone' && Number.isFinite(o.thickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.008 / Math.min(0.03, Math.max(0.004, o.thickness)))))); // سقف 1.3: موبايل سميك لا يحوّل الأصابع لقبضة
   return base;
 }

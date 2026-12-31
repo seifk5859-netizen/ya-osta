@@ -211,7 +211,9 @@ console.log('cast-scene suppression PASS');
     position: { set() {} }, rotation: { y: 0 } });
   const THREE = { MeshStandardMaterial: class {},
     Mesh: class { constructor() { this.position = { set() {} }; } },
-    BoxGeometry: class {} };
+    BoxGeometry: class {},
+    BufferGeometry: class { setAttribute() {} setIndex() {} },
+    Float32BufferAttribute: class {} };
   const added = [];
   const scene = { add: o => added.push(o) };
   const cs = mountCastScene(THREE, scene, plan,
@@ -222,7 +224,7 @@ console.log('cast-scene suppression PASS');
   assert.equal(cs.members.length, 11, 'سجلات الـ11 موجودة');
   assert.ok(cs.members.every((m, i) => m.mesh === null
     && m.phase === i * 1.7), 'طور ثابت بترتيب CAST_IDS');
-  assert.equal(added.length, 2, 'الكرسيان فقط عند التركيب');
+  assert.equal(added.length, 1, 'الكرسيان مدمجان Mesh واحد عند التركيب');
   assert.equal(cs.update(8, 0, 500, 500), 0, 'بعيد = صفر ظاهر');
   assert.equal(builds, 0, 'بعيد = صفر بناء');
   const v1 = cs.update(8, 0, home.entrance.x, home.entrance.z);

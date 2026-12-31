@@ -15,7 +15,7 @@
  * mountCastScene لا يبني أحدًا عند التركيب (تأجيل رفاعي seq501):
  * سجلات للـ11 بطور ثابت، والبناء كسول متدرج داخل update — ظاهر
  * واحد في كل استدعاء قريب (الأرضي قبل البلكونة/السطح)، وتسخين
- * مخفي واحد كل 30 استدعاء، ولا بناء أبدًا واللاعب بعيد ≥120م.
+ * مخفي واحد كل 30 استدعاء، ولا بناء أبدًا واللاعب بعيد ≥80م.
  * أول بناء يُموضع ويُوضع في نفس الاستدعاء فلا وميض عند الأصل،
  * والمقموع لا يُبنى عاجلًا. رسم واحد لكل شخصية كما كان.
  */
@@ -307,15 +307,48 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
   const tan = [dir[1], -dir[0]];
   const stoolMat = new THREE.MeshStandardMaterial(
     { color: 0x8a6a42, roughness: 0.9 });
-  for (const slot of [SLOT.bawab, SLOT.hagg_mahmoud]) {
-    const stool = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.45, 0.44), stoolMat);
-    stool.position.set(
-      ent.x + dir[0] * 1.7 + tan[0] * slot,
-      SURFACE_Y.sidewalk + 0.225,
-      ent.z + dir[1] * 1.7 + tan[1] * slot);
-    stool.castShadow = true; stool.receiveShadow = true;
-    scene.add(stool);
+  // الكرسيان Mesh مدمج واحد (شريحة أداء) بنفس المواضع والمقاس.
+  if (THREE.BufferGeometry && THREE.Float32BufferAttribute) {
+    const pos = [], nor = [], idx = [];
+    for (const slot of [SLOT.bawab, SLOT.hagg_mahmoud]) {
+      const cx = ent.x + dir[0] * 1.7 + tan[0] * slot;
+      const cy = SURFACE_Y.sidewalk + 0.225;
+      const cz = ent.z + dir[1] * 1.7 + tan[1] * slot;
+      const FACES = [
+        [[1, 0, 0], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]]],
+        [[-1, 0, 0], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]],
+        [[0, 1, 0], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]],
+        [[0, -1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]],
+        [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]],
+        [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]],
+      ];
+      for (const [n, corners] of FACES) {
+        const base = pos.length / 3;
+        for (const [dx, dy, dz] of corners) {
+          pos.push(cx + dx * 0.22, cy + dy * 0.225, cz + dz * 0.22);
+          nor.push(n[0], n[1], n[2]);
+        }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setIndex(idx);
+    const stools = new THREE.Mesh(geo, stoolMat);
+    stools.castShadow = true; stools.receiveShadow = true;
+    scene.add(stools);
+  } else {
+    for (const slot of [SLOT.bawab, SLOT.hagg_mahmoud]) {
+      const stool = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.45, 0.44), stoolMat);
+      stool.position.set(
+        ent.x + dir[0] * 1.7 + tan[0] * slot,
+        SURFACE_Y.sidewalk + 0.225,
+        ent.z + dir[1] * 1.7 + tan[1] * slot);
+      stool.castShadow = true; stool.receiveShadow = true;
+      scene.add(stool);
+    }
   }
   let visibleCount = 0, builtCount = 0, pendingVisible = 0, warmTick = 0;
   const GROUND = new Set(['entrance', 'elevator', 'stairs', 'street']);
@@ -335,7 +368,7 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
   }
   function update(hour, t, actorX = 0, actorZ = 0, suppressed = null) {
     const tt = Number.isFinite(t) ? t : 0;
-    const near = Math.hypot(ent.x - actorX, ent.z - actorZ) < 120;
+    const near = Math.hypot(ent.x - actorX, ent.z - actorZ) < 80; // شريحة أداء: الطاقم عند 80م+ بضعة بكسلات في الضباب
     visibleCount = 0; pendingVisible = 0;
     if (!near) { for (const m of members) hide(m); return 0; }
     const ps = members.map(m => castPlacement(m.id, hour, home, suppressed));

@@ -512,15 +512,15 @@ export function createAudioEngine(opts = {}) {
       if (a || b) stamp(nk);
       return a && b;
     },
-    sfx(name) { // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key/passengerIn/fare/fuelStart/fuelDone
+    sfx(name) { // أحداث: crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/gear/belt/key/passengerIn/fare/fuelStart/fuelDone + r131 slidingDoor/reverseBeep/handbrake/wiper/passBy
       const table = { crash: [180, 45, 'sawtooth', 0.35, 0.3], success: [784, 1175, 'sine', 0.25, 0.14],
         lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
         expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
-      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
+      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'wiper', 'passBy'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
-      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, wiper: 0.9, passBy: 1.2 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
+      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear','slidingDoor','handbrake'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
       else if (['lowFuel','lowBattery','expire'].includes(name) && ready()) priorityRoom(1, 2); // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
@@ -557,6 +557,26 @@ export function createAudioEngine(opts = {}) {
       } else if (name === 'fuelDone') { // مسدس فصل: طقة إغلاق وخبط غطا
         const latch2 = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 2400, q: 2, priority: 'soft' });
         ok = latch2 || tone({ freq: 180, freqEnd: 90, type: 'triangle', dur: 0.14, gain: 0.12, delay: 0.08, priority: 'soft' }); if (latch2) tone({ freq: 180, freqEnd: 90, type: 'triangle', dur: 0.14, gain: 0.12, delay: 0.08, priority: 'soft' });
+      } else if (name === 'slidingDoor') { // باب ميكروباص منزلق: جري على السكة ثم خبطة قفل
+        ok = burst({ dur: 0.42, gain: 0.07, type: 'bandpass', freq: 700, freqEnd: 1500, q: 2.5, sustain: true, priority: 'soft' })
+          || tone({ freq: 320, freqEnd: 520, type: 'triangle', dur: 0.4, gain: 0.05, priority: 'soft' });
+        if (ok) burst({ dur: 0.06, gain: 0.14, type: 'bandpass', freq: 1100, q: 1.2, delay: 0.44 }); // المزلاج
+      } else if (name === 'reverseBeep') { // بيب رجوع نقل/ميكروباص: نغمة مربعة قصيرة مزدوجة
+        ok = tone({ freq: 1046, type: 'square', dur: 0.13, gain: 0.045, priority: 'soft' });
+        if (ok) tone({ freq: 1046, type: 'square', dur: 0.13, gain: 0.045, delay: 0.2, priority: 'soft' });
+      } else if (name === 'handbrake') { // فرامل يد: تكات سقاطة صاعدة
+        ok = burst({ dur: 0.03, gain: 0.11, type: 'bandpass', freq: 2400, q: 2, priority: 'soft' })
+          || tone({ freq: 1500, type: 'square', dur: 0.03, gain: 0.05, priority: 'soft' });
+        if (ok) for (let i = 1; i <= 3; i++)
+          burst({ dur: 0.025, gain: 0.09, type: 'bandpass', freq: 2400 + i * 250, q: 2, delay: i * 0.055 });
+      } else if (name === 'wiper') { // مسّاحة: مسحة مطاط على إزاز رايح جاي
+        ok = burst({ dur: 0.34, gain: 0.035, type: 'bandpass', freq: 900, freqEnd: 1500, q: 1.4, sustain: true })
+          || tone({ freq: 700, freqEnd: 1100, type: 'sine', dur: 0.3, gain: 0.02 });
+        if (ok) burst({ dur: 0.3, gain: 0.028, type: 'bandpass', freq: 1400, freqEnd: 850, q: 1.4, delay: 0.38, sustain: true });
+      } else if (name === 'passBy') { // عربية تعدي جنبك: هواء وكاوتش يعلو ويهبط (خارجي، تكتمه الكابينة)
+        ok = burst({ dur: 0.9, gain: 0.09, type: 'lowpass', freq: 500, freqEnd: 1400, sustain: true, outside: true })
+          || tone({ freq: 180, freqEnd: 120, type: 'sawtooth', dur: 0.8, gain: 0.04, outside: true });
+        if (ok) burst({ dur: 0.7, gain: 0.05, type: 'lowpass', freq: 1300, freqEnd: 420, delay: 0.55, sustain: true, outside: true });
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices) return false; // r66 نصف صوت بلا ختم خنق ممنوع
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05 });

@@ -423,6 +423,127 @@ export function planStreetFrontage(plan) {
   return { items, variants: variants.size };
 }
 
+// حياة مدينة أعمق (وردية ليل، شريحة مدينة+شبكة): حارات بينية فعلية
+// للمشاة في الفجوة القائمة أصلًا بين عمارات البلوك (بلاطة مسطحة
+// متعرجة قليلًا تكسر استقامة الشبكة، بلا مصدّم فالممر كان مفتوحًا
+// ويبقى مفتوحًا، وشبكة مرور العربيات/المسار لا تُمس)، وعربيات
+// كورنيش بين المقاعد، وفوط/آيس بوكس على رمل الشماسي. كلها صناديق
+// trim قائمة (صفر draw calls جديدة). نقية بهاش حتمي بلا rnd.
+// حارس ذاتي: كل شريحة حارة تُفحص SAT ضد المباني/البنزينة/نقاط
+// المحلات وأركانها ضد الأسفلت، وما يلمس يُسقَط ويُعدّ (dropped).
+export function planCityLife(plan) {
+  const corners = (x, z, w, d, ry) => {
+    const c = Math.cos(ry), s = Math.sin(ry);
+    return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
+      .map(([lx, lz]) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c }));
+  };
+  const obbHitsRect = (pts, ry, r) => {
+    const axes = [[1, 0], [0, 1], [Math.cos(ry), -Math.sin(ry)],
+      [Math.sin(ry), Math.cos(ry)]];
+    const rc = [{ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.minZ },
+      { x: r.maxX, z: r.maxZ }, { x: r.minX, z: r.maxZ }];
+    return axes.every(([ax, az]) => {
+      const proj = ps => ps.map(p => p.x * ax + p.z * az);
+      const a = proj(pts), b = proj(rc);
+      return Math.max(...a) > Math.min(...b) && Math.max(...b) > Math.min(...a);
+    });
+  };
+  const ALLEY_C = [0xa85f46, 0x7d8b74, 0xcbbfa5, 0x9a6a4a];
+  const alleys = [];
+  let corridors = 0, dropped = 0;
+  const reservedBlock = (bx, bz) => (plan.reserved || [])
+    .some(r => Math.abs(r.x - bx) === 11 && Math.abs(r.z - bz) === 11);
+  const addCorridor = (pts, width, y, kind, seedN) => {
+    corridors++;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+      const len = Math.hypot(x2 - x1, z2 - z1) + .3; // تداخل مفصل بلا فجوة
+      const ry = Math.atan2(-(z2 - z1), x2 - x1);
+      const x = (x1 + x2) / 2, z = (z1 + z2) / 2;
+      const cs = corners(x, z, len, width, ry);
+      const bad = cs.some(c => plan.roadCenters.some(rc =>
+          Math.abs(c.x - rc) < ROAD_W / 2 || Math.abs(c.z - rc) < ROAD_W / 2)) ||
+        plan.buildings.some(b => obbHitsRect(cs, ry, b.rect)) ||
+        obbHitsRect(cs, ry, plan.gas.rect) ||
+        plan.shopSpots.some(s => obbHitsRect(cs, ry,
+          { minX: s.x - .5, maxX: s.x + .5, minZ: s.z - .5, maxZ: s.z + .5 }));
+      if (bad) { dropped++; continue; }
+      alleys.push({ x, z, y, w: len, h: .07, d: width, ry, kind,
+        color: ALLEY_C[Math.floor(hash01(seedN * 2654435761 + i * 40503) *
+          ALLEY_C.length) % ALLEY_C.length], corners: cs });
+    }
+  };
+  let blockN = 0;
+  for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
+    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK) {
+      blockN++;
+      if (reservedBlock(bx, bz)) continue; // بنزينة/ميدان/جنينة: لا حارة عبرها
+      const bs = plan.buildings.filter(b =>
+        Math.abs(b.x - bx) === 11 && Math.abs(b.z - bz) === 11);
+      // فجوة رأسية بين عمارات الغرب والشرق، وأفقية بين الشمال والجنوب:
+      // العرض يترك هامش تعرّج محسوبًا فأركان الشرائح داخل الفجوة
+      // (امتداد الركن = bow + نصف العرض تقريبًا، انظر الاختبار).
+      const gapOf = (neg, pos, loKey, hiKey) => {
+        if (!neg.length || !pos.length) return null;
+        const lo = Math.max(...neg.map(b => b.rect[loKey]));
+        const hi = Math.min(...pos.map(b => b.rect[hiKey]));
+        return hi - lo >= 2.4 ? { lo, hi, gap: hi - lo } : null;
+      };
+      const vg = gapOf(bs.filter(b => b.ox < 0), bs.filter(b => b.ox > 0),
+        'maxX', 'minX');
+      if (vg) {
+        const width = Math.min(3.0, vg.gap - .9);
+        const bow = Math.min(.8, (vg.gap - width) / 2 - .08) *
+          (hash01(blockN * 22695477 + 3) < .5 ? -1 : 1);
+        const cx = (vg.lo + vg.hi) / 2;
+        addCorridor([-20.5, -6.83, 6.83, 20.5].map((dz, i) =>
+          [cx + [0, bow, -bow, 0][i], bz + dz]), width, .193, 'side-v', blockN);
+      }
+      const hg = gapOf(bs.filter(b => b.oz < 0), bs.filter(b => b.oz > 0),
+        'maxZ', 'minZ');
+      if (hg) {
+        const width = Math.min(3.0, hg.gap - .9);
+        const bow = Math.min(.8, (hg.gap - width) / 2 - .08) *
+          (hash01(blockN * 1103515245 + 5) < .5 ? -1 : 1);
+        const cz = (hg.lo + hg.hi) / 2;
+        // مستوى أعلى 8مم من الرأسية فتقاطعهما بلا z-fighting،
+        // وكلتاهما فوق حارات القطع الفاضية (.185) لنفس السبب.
+        addCorridor([-20.5, -6.83, 6.83, 20.5].map((dx, i) =>
+          [bx + dx, cz + [0, bow, -bow, 0][i]]), width, .201, 'side-h', blockN + 500);
+      }
+    }
+  // عربيات كورنيش (ذرة/ترمس) بين المقاعد على حافة البلاطة الجنوبية:
+  // المقاعد عند x مضاعفات 24 من -168 وz=-201.5، فالعربيات بإزاحة
+  // 12م وz=-202.35 (بين ظهر المقعد -200.95 والدرابزين -203.4)،
+  // وفتحة مدخل الجسر x=-60 تفضل فاضية. البلاطة محجوبة بمصدّم
+  // الكورنيش أصلًا فلا مصدّمات جديدة (كالمقاعد والشماسي).
+  const CART_C = [0xc1272d, 0xe86a00, 0x2e7d8c, 0xf2c14e, 0x1565c0];
+  const carts = [];
+  for (let x = -156; x <= 168; x += 24) {
+    if (Math.abs(x + 60) < 10) continue;
+    carts.push({ x, z: -202.35, tilt: (hash01(x * 40503 + 11) - .5) * .1,
+      color: CART_C[carts.length % CART_C.length] });
+  }
+  // فوط شاطئ + آيس بوكس جنب الشماسي: ارتفاع الرمل محسوب من ميل
+  // شريحة الشاطئ نفسها (قمة .305م عند مركزها وميل .85/عمقها
+  // جنوبًا) فالفوطة على الرمل لا عائمة ولا مدفونة بأكثر من سمّات.
+  const beach = planBeach();
+  const TOWEL_C = [0xc1272d, 0x35c4ff, 0xf2c14e, 0xad1457, 0xf3ead8, 0x2e7d32];
+  const towels = beach.umbrellas.map((um, i) => {
+    const shore = beach.shoreZ(um.x);
+    const depth = -203.9 - shore + .8;
+    const segCz = (-203.9 + shore) / 2 - .2;
+    const sandTop = z => .305 + (z - segCz) * (.85 / depth);
+    const tx = um.x + 1.9, tz = um.z + .3;
+    return { x: tx, z: tz, y: sandTop(tz) + .02,
+      ry: (hash01(i * 22695477 + 19) - .5) * 1.0,
+      color: TOWEL_C[i % TOWEL_C.length], cooler: i % 2 === 0,
+      coolerX: um.x - 1.6, coolerZ: um.z + .2,
+      coolerY: sandTop(um.z + .2) + .22 };
+  });
+  return { alleys, corridors, dropped, carts, towels };
+}
+
 /* ===== بناء المشهد ===== */
 function makeCanvas(w, h) {
   if (typeof document === 'undefined') return null;
@@ -644,6 +765,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
   let irregularAnnexes = 0; // ما وُضع فعلًا بعد تجنّب الخزان/الطبق (تحت)
   let sidewalkCrates = 0; // صناديق حياة رصيف أمام محلات مفتوحة (تحت)
+  let sidewalkPlanters = 0; // أحواض زرع أمام محلات مفتوحة بلا صناديق (تحت)
+  const cityLife = planCityLife(plan); // حارات بينية + عربيات كورنيش + فوط شاطئ (trim)
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
   const add = (mesh, tris) => { mesh.geometry?.computeBoundingSphere?.();
@@ -683,7 +806,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // THREE stub في الاختبارات. الأجزاء {geo,x,y,z,ry?,rx?,sx?,sy?,sz?}
   // والمثلثات تُعدّ من فهرس كل جزء فلا رقم مختلق في stats.
   const mergeParts = parts => {
-    const pos = [], nor = [], uvA = [], idx = [];
+    const pos = [], nor = [], uvA = [], colA = [], idx = [];
     let vBase = 0, tris = 0;
     for (const p of parts) {
       const bp = p.geo.attributes.position, bn = p.geo.attributes.normal;
@@ -702,6 +825,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const nl = Math.hypot(nx, ny, nz) || 1;
         nor.push(nx / nl, ny / nl, nz / nl);
         uvA.push(bu ? bu.getX(i) : 0, bu ? bu.getY(i) : 0);
+        const pc = p.color || [1, 1, 1];
+        colA.push(pc[0], pc[1], pc[2]);
       }
       const nIdx = bi ? bi.count : bp.count;
       for (let i = 0; i < nIdx; i++) idx.push((bi ? bi.getX(i) : i) + vBase);
@@ -712,6 +837,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3));
     geo.setIndex(idx);
     return { geo, tris };
   };
@@ -743,13 +869,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // واحدة كانت ستختفي من طرف الكورنيش عند إخفاء خلية مركزها.
   for (const wx of [-208, -104, 0, 104, 208])
     pushTrim(M(wx, -0.1, -204.7, 104, 1.2, .6), new THREE.Color(0x9a8f7a));
-  const railMatC = std({ color: 0x546e7a, roughness: .45, metalness: .55 });
-  const postMats = [];
-  for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4) postMats.push(M(x, .85, -203.4, .09, .7, .09));
-  const railSegs = [[-162, 196], [102, 316]]; // [مركز, طول] على جانبي فتحة الجسر (-64..-56)
-  inst(new THREE.BoxGeometry(1, 1, 1), railMatC, // أعمدة+قضبان bucket واحد، دايمًا ظاهر
-    [...postMats, ...railSegs.flatMap(([cx, len]) =>
-      [M(cx, 1.18, -203.4, len, .08, .08), M(cx, .88, -203.4, len, .06, .06)])]);
+  // درابزين الكورنيش في خلايا trim (شريحة أداء): كان bucket دائم
+  // الظهور؛ دلوقتي يُحجب بالمسافة/الـfrustum مع خليته، والقضبان
+  // الطويلة مقسمة 26م حتى لا تختفي قطعة ممتدة لحجب خليتها.
+  // الثمن: لون مسطح بدل معدن/تكستشر أثاث الشارع على الدرابزين.
+  for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4)
+    pushTrim(M(x, .85, -203.4, .09, .7, .09), new THREE.Color(0x546e7a));
+  for (const [cx, len] of [[-162, 196], [102, 316]]) {
+    const n = Math.ceil(len / 26), piece = len / n;
+    for (let i = 0; i < n; i++) {
+      const x = cx - len / 2 + piece * (i + .5);
+      pushTrim(M(x, 1.18, -203.4, piece, .08, .08), new THREE.Color(0x546e7a));
+      pushTrim(M(x, .88, -203.4, piece, .06, .06), new THREE.Color(0x546e7a));
+    }
+  }
   // شاطئ رملي منحني + رغوة تتبع الانحناء + أقواس بلاط على بلاطة
   // الكورنيش (وردية ليل): كلها صناديق trim قائمة فصفر draw calls
   // جديدة، وخط الرغوة المستقيم القديم (Mesh شفاف مستقل) اتشال
@@ -1061,104 +1194,104 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
   yield (prog = 0.54); // بلكونات/مظلات/أسطح خلصت
-  // نخل متنوع حتميًا (تمارا): جذوع + سعف + قلب/تمر = 3 draw calls لكل
-  // النخل مهما كان عددها. خامات بيضاء واللون instanceColor حتى لا
-  // يُضرب لون في لون. الميلان يحرك التاج مع الجذع فلا ينفصل السعف.
+  // نخل متنوع حتميًا (تمارا) — شريحة أداء Low: جذع+قلب وحدة
+  // مدمجة واحدة مستنسخة لكل نخلة (لون الرأس للجذع/القلب وinstance
+  // tint للتنوع)، سعف أساسي 5/نخلة والسعف الزائد (6-9) في detail
+  // يختفي في Low، وعناقيد التمر في detail أيضًا. Low = رسمان
+  // للنخل كله (وحدة+سعف) بدل 3، وبمثلثات أقل بكثير.
   {
     const trunkMats = [], trunkColors = [], frondMats = [], frondColors = [];
-    const crownMats = [], crownColors = [];
-    // مزج لوني يدوي برقم hex (لا clone/lerp: اختبار المدينة بـTHREE stub)
+    const extraFrondMats = [], extraFrondColors = [];
+    const dateMats = [], dateColors = [];
     const mix = (a, b, t, k = 1) => new THREE.Color([16, 8, 0].reduce((acc, sh) =>
       acc | (Math.min(255, Math.round((((a >> sh) & 255) +
         (((b >> sh) & 255) - ((a >> sh) & 255)) * t) * k)) << sh), 0));
     for (const p of plan.palms) {
       const v = palmVariation(p.x, p.z);
-      const baseY = p.z <= -188 ? .5 : 0; // نخل الكورنيش على البلاطة لا غائص فيها
+      const baseY = p.z <= -188 ? .5 : 0;
       const topY = baseY + 6 * v.heightScale;
       const leanX = Math.cos(v.leanDir) * v.lean * 6 * v.heightScale;
       const leanZ = Math.sin(v.leanDir) * v.lean * 6 * v.heightScale;
       trunkMats.push(M(p.x + leanX / 2, baseY + 3 * v.heightScale, p.z + leanZ / 2,
         v.trunkScale, v.heightScale, v.trunkScale,
         0, Math.sin(v.leanDir) * v.lean, -Math.cos(v.leanDir) * v.lean));
-      trunkColors.push(mix(0x6d4c33, 0x8a6a48, v.trunkTint));
+      const tint = .82 + v.trunkTint * .36;
+      trunkColors.push(new THREE.Color(
+        (Math.round(255 * tint) << 16) | (Math.round(255 * tint) << 8) |
+        Math.round(255 * tint)));
       const cx = p.x + leanX, cz = p.z + leanZ;
       for (let i = 0; i < v.fronds; i++) {
         const a = v.crownYaw + i / v.fronds * Math.PI * 2;
         const jit = palmHash01(p.x, p.z, 100 + i);
         const len = v.frondScale * (0.92 + jit * 0.16);
         const droop = v.droop + (jit - .5) * 0.22;
-        frondMats.push(M(cx + Math.cos(a) * 1.3 * len, topY + .4 * v.heightScale,
+        const mats = i < 5 ? frondMats : extraFrondMats;
+        const colors = i < 5 ? frondColors : extraFrondColors;
+        mats.push(M(cx + Math.cos(a) * 1.3 * len, topY + .4 * v.heightScale,
           cz + Math.sin(a) * 1.3 * len, len, len, len,
           0, Math.sin(a) * droop, -Math.cos(a) * droop));
-        frondColors.push(v.dry ? mix(0x7a7a2e, 0x7a7a2e, 0, 0.9 + jit * 0.2)
+        colors.push(v.dry ? mix(0x7a7a2e, 0x7a7a2e, 0, 0.9 + jit * 0.2)
           : mix(0x1b5e20, 0x558b2f, v.frondTint, 0.9 + jit * 0.2));
       }
-      crownMats.push(M(cx, topY + .25, cz, 1.7, 1.1, 1.7));
-      crownColors.push(new THREE.Color(0x5d6b2f));
-      if (v.dates) for (const s of [-1, 1]) {
-        const a = v.crownYaw + s * 1.1;
-        crownMats.push(M(cx + Math.cos(a) * .55, topY - .35, cz + Math.sin(a) * .55, 1, 1.5, 1));
-        crownColors.push(mix(0xd98a1f, 0xd98a1f, 0, 0.9 + palmHash01(p.x, p.z, 200 + s) * 0.2));
+      if (v.dates) for (const sd of [-1, 1]) {
+        const a = v.crownYaw + sd * 1.1;
+        dateMats.push(M(cx + Math.cos(a) * .55, topY - .35, cz + Math.sin(a) * .55, 1, 1.5, 1));
+        dateColors.push(mix(0xd98a1f, 0xd98a1f, 0, 0.9 + palmHash01(p.x, p.z, 200 + sd) * 0.2));
       }
       if (due()) yield prog;
     }
-    // شماسي شاطئ خفيفة في buckets النخل نفسها (وردية ليل): عمود =
-    // جذع مصغّر (قطر ~.1م، طول 2.1م)، وقبة = مخروط سعفة مسطّح
-    // (قطر 3.4م، ارتفاع .82م، قاعدته 1.64م) بميل حتمي صغير وألوان
-    // شاطئ متناوبة. صفر draw calls جديدة و19 شمسية بره الجدار،
-    // ظاهرة في Low لأن buckets النخل أساسية لا detail.
+    // شماسي الشاطئ: القبة في bucket السعف، والعمود صندوق trim
+    // (كان جذعًا مصغرًا؛ الوحدة المدمجة فيها قلب نخلة لا يناسب شمسية).
     const UMB_C = [0xc1272d, 0x2e7d8c, 0xf2c14e, 0x1565c0, 0xf3ead8];
     for (const um of beach.umbrellas) {
-      trunkMats.push(M(um.x, 1.05, um.z, .32, .35, .32, 0, um.tilt, um.tilt));
-      trunkColors.push(new THREE.Color(0xe8e0d0));
+      pushTrim(M(um.x, 1.05, um.z, .1, 2.1, .1, 0, um.tilt, um.tilt),
+        new THREE.Color(0xe8e0d0));
       frondMats.push(M(um.x, 2.05, um.z, 3.4, .24, 3.4, 0, um.tilt, um.tilt));
       frondColors.push(new THREE.Color(UMB_C[um.color]));
     }
-    // أغطية مخفية محذوفة (شريحة أداء): قمة الجذع داخل القلب وقاعدته
-    // في الأرض/الرمل، وقاعدة مخروط السعفة داخل القلب؛ الشماسي في
-    // نفس bucket فخامة السعف DoubleSide حتى يبان بطن الشمسية
-    // المفتوح بدل أن يُحجب وجهه الخلفي. -14 مثلثًا/جذع و-5/سعفة.
-    inst(new THREE.CylinderGeometry(.16, .24, 6, 7, 1, true), std({ roughness: 1 }),
+    const palmUnit = mergeParts([
+      { geo: new THREE.CylinderGeometry(.16, .24, 6, 7, 1, true),
+        x: 0, y: 0, z: 0, color: rgb(0x7a5a3c) },
+      { geo: new THREE.SphereGeometry(.32, 4, 3),
+        x: 0, y: 3.25, z: 0, sx: 1.7, sy: 1.1, sz: 1.7, color: rgb(0x5d6b2f) },
+    ]).geo;
+    inst(palmUnit, std({ roughness: .95, vertexColors: true }),
       trunkMats, { shadow: true, colors: trunkColors });
-    inst(new THREE.ConeGeometry(.5, 3.4, 5, 1, true),
-      std({ roughness: .9, flatShading: true, side: THREE.DoubleSide }),
+    const frondMat = std({ roughness: .9, flatShading: true, side: THREE.DoubleSide });
+    inst(new THREE.ConeGeometry(.5, 3.4, 5, 1, true), frondMat,
       frondMats, { colors: frondColors });
-    // قلب النخلة كرة ~1م تحت السعف: 5x4 بدل 6x5 (-18 مثلثًا/نخلة)
-    inst(new THREE.SphereGeometry(.32, 5, 4), std({ roughness: .85 }),
-      crownMats, { colors: crownColors });
+    if (extraFrondMats.length)
+      inst(new THREE.ConeGeometry(.5, 3.4, 5, 1, true), frondMat,
+        extraFrondMats, { parent: detail, colors: extraFrondColors });
+    if (dateMats.length)
+      inst(new THREE.SphereGeometry(.32, 4, 3), std({ roughness: .85 }),
+        dateMats, { parent: detail, colors: dateColors });
   }
   yield (prog = 0.62); // نخل خلص
-  // عواميد نور: أعمدة + لمبات (مادة واحدة يتحكم فيها الليل)
+  // عواميد نور — شريحة أداء: الأعمدة صناديق trim مربعة في خلاياها
+  // (تُحجب بالمسافة/frustum) بدل bucket أسطواني دائم الظهور،
+  // وكرات اللمبات تُدمج مع الشبابيك المضيئة تحت بنفس lampGlowMat
+  // فلا bucket مستقل لها. الثمن: عمود مربع بلا تكستشر أثاث شارع.
   const lampGlowMat = std({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
-  const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
-  // أثاث شارع AI (معدن مطلي أخضر غامق): أعمدة النور + درابزين الكورنيش.
-  // المقاعد في buckets مشتركة مع التكييف/trim فمش هتتغطى هنا (عيب معلن).
-  aiTex('street-furniture.webp', 2, 2, tex => {
-    lampMat.map = tex; lampMat.color.set(0xdfe8ea); lampMat.needsUpdate = true;
-    railMatC.map = tex; railMatC.color.set(0xdfe8ea); railMatC.needsUpdate = true;
-  });
-  const lampPoleMats = plan.lamps.map(p => M(p.x, 3.25, p.z));
-  const lampGlobeMats = plan.lamps.map(p => M(p.x, 6.6, p.z));
-  // عواميد كورنيش مقصودة كل 32م على حافة البلاطة الجنوبية + مقاعد تواجه البحر
-  // بين النخل (نخل الكورنيش كل 24م عند z=-198)، بنفس خامة التوهج الليلي
   const cornicheLampX = [];
   for (let x = -176; x <= 176; x += 32) cornicheLampX.push(x);
-  // أعمدة بلا أغطية (القمة تحت الكرة والقاعدة في الرصيف) وأعمدة
-  // كانوبي البنزينة الأربعة بنفس الخامة/الهندسة بمقياس أكبر بدل
-  // InstancedMesh مستقلة تحت: -1 draw call. كرة اللمبة .48م
-  // 5x4 بدل 6x5 (-18 مثلثًا/عمود) وهي متوهجة ليلًا فلا يبان فرق.
-  inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6, 1, true), lampMat,
-    [...lampPoleMats, ...cornicheLampX.map(x => M(x, 3.25 + .5, -190.5)),
-     ...[[-7, -5], [7, -5], [-7, 5], [7, 5]].map(([a, b]) =>
-       M(plan.gas.x + a, 2.7, plan.gas.z + b, 2.6, 5.4 / 6.5, 2.6))]);
-  inst(new THREE.SphereGeometry(.24, 5, 4), lampGlowMat,
-    [...lampGlobeMats, ...cornicheLampX.map(x => M(x, 7.1, -190.5))]);
+  const lampGlobePos = [
+    ...plan.lamps.map(p => [p.x, 6.6, p.z]),
+    ...cornicheLampX.map(x => [x, 7.1, -190.5]),
+  ];
+  for (const p of plan.lamps)
+    pushTrim(M(p.x, 3.25, p.z, .18, 6.5, .18), new THREE.Color(0x455a64));
+  for (const x of cornicheLampX)
+    pushTrim(M(x, 3.75, -190.5, .18, 6.5, .18), new THREE.Color(0x455a64));
+  for (const [a, b] of [[-7, -5], [7, -5], [-7, 5], [7, 5]])
+    pushTrim(M(plan.gas.x + a, 2.7, plan.gas.z + b, .5, 5.4, .5),
+      new THREE.Color(0x455a64));
   const cornicheBenchMats = [];
   for (let x = -168; x <= 168; x += 24) if (Math.abs(x + 60) > 8) {
-    cornicheBenchMats.push(M(x, .95, -201.5, 2.2, .14, .6));      // قاعدة على البلاطة y=.5
-    cornicheBenchMats.push(M(x, 1.35, -200.95, 2.2, .7, .12));    // ظهر جنوبي: القاعد يواجه البحر شمالًا
+    cornicheBenchMats.push(M(x, .95, -201.5, 2.2, .14, .6));
+    cornicheBenchMats.push(M(x, 1.35, -200.95, 2.2, .7, .12));
   }
-  inst(boxGeo, std({ roughness: .9 }), // تكييف+مقاعد كورنيش: bucket تفاصيل واحد
+  inst(boxGeo, std({ roughness: .9 }),
     [...detailBoxMats, ...cornicheBenchMats],
     { parent: detail, colors: [...detailBoxColors,
       ...cornicheBenchMats.map(() => new THREE.Color(0x6d4c41))] });
@@ -1460,6 +1593,31 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           plan.colliders.push({ minX: mx - hx, maxX: mx + hx,
             minZ: mz - hz, maxZ: mz + hz, kind: 'crate', top: 1.0 });
           sidewalkCrates++;
+        }
+      } else if (csS === 0) {
+        // حوض زرع أمام محل مفتوح بلا صناديق (ملابس/موبايلات/حلاق...):
+        // نفس موضع/غلاف كوم الصناديق (طرف خارجي .645م من الواجهة
+        // فيبقى >=1.36م ممرًا، وبعيد عن باي المدخل ونقطة التفاعل)،
+        // صندوقان trim (حوض + خضرة) ومصدّم بقمة .85م. هاش مستقل
+        // بملح آخر بلا rnd فلا تتزحزح المدينة ولا حالة الإغلاق.
+        let ph = Math.imul(Math.round(b.x * 100), 0x27D4EB2F) ^
+          Math.imul(Math.round(b.z * 100), 0x165667B1) ^ 0x85EBCA6B;
+        ph ^= ph >>> 13; ph = Math.imul(ph, 0xC2B2AE35); ph ^= ph >>> 16;
+        if ((ph >>> 0) / 4294967296 < .75) {
+          const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+          const tan = [dir[1], -dir[0]];
+          const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+          const uP = u - (sw / 2 - .9), ryP = dir[0] ? Math.PI / 2 : 0;
+          const px = b.x + dir[0] * (front + .42) + tan[0] * uP;
+          const pz = b.z + dir[1] * (front + .42) + tan[1] * uP;
+          const potC = [0xa85f46, 0x8a6f52, 0x6d4c41][(ph >>> 4) % 3];
+          pushTrim(M(px, .43, pz, 1.1, .5, .45, ryP), C(potC));
+          pushTrim(M(px, .76, pz, 1.0, .18, .38, ryP),
+            C([0x2e7d32, 0x558b2f, 0x33691e][(ph >>> 6) % 3]));
+          const hx = dir[1] ? .6 : .28, hz = dir[1] ? .28 : .6;
+          plan.colliders.push({ minX: px - hx, maxX: px + hx,
+            minZ: pz - hz, maxZ: pz + hz, kind: 'planter', top: .85 });
+          sidewalkPlanters++;
         }
       }
       if (due()) yield prog;
@@ -1915,8 +2073,36 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     yield* quadChunks(glassQ,
       std({ roughness: .35, metalness: .1, vertexColors: true }), 'opening', group);
-    // المضاء صغير (~3k) فتقسيمه يكلف draw calls أكثر مما يوفر
-    add(new THREE.Mesh(yield* quadGeoSteps(litQ), lampGlowMat), litQ.length * 2);
+    // المضاء + كرات لمبات الأعمدة Mesh مدمج واحد بنفس lampGlowMat
+    // (شريحة أداء: كانا رسمين دائمي الظهور). الكرة 4x3 بدل 5x4.
+    {
+      const litGeo = yield* quadGeoSteps(litQ);
+      const globe = mergeParts(lampGlobePos.map(([x, y, z]) => ({
+        geo: new THREE.SphereGeometry(.24, 4, 3), x, y, z })));
+      const lp = litGeo.attributes.position, ln = litGeo.attributes.normal;
+      const lc = litGeo.attributes.color, li = litGeo.index;
+      const gp = globe.geo.attributes.position, gn = globe.geo.attributes.normal;
+      const gc = globe.geo.attributes.color, gi = globe.geo.index;
+      const pos = [], nor = [], col = [], idx = [];
+      for (let i = 0; i < lp.count; i++) {
+        pos.push(lp.getX(i), lp.getY(i), lp.getZ(i));
+        nor.push(ln.getX(i), ln.getY(i), ln.getZ(i));
+        col.push(lc.getX(i), lc.getY(i), lc.getZ(i));
+      }
+      for (let i = 0; i < li.count; i++) idx.push(li.getX(i));
+      for (let i = 0; i < gp.count; i++) {
+        pos.push(gp.getX(i), gp.getY(i), gp.getZ(i));
+        nor.push(gn.getX(i), gn.getY(i), gn.getZ(i));
+        col.push(gc.getX(i), gc.getY(i), gc.getZ(i));
+      }
+      for (let i = 0; i < gi.count; i++) idx.push(gi.getX(i) + lp.count);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx);
+      add(new THREE.Mesh(geo, lampGlowMat), litQ.length * 2 + globe.tris);
+    }
     yield* quadChunks(revealQ,
       std({ roughness: .85, vertexColors: true }), 'reveal', detail);
   }
@@ -1925,12 +2111,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // بنزينة على قطعتها المحجوزة: كانوبي/أعمدة/طلمبات/كشك/يافطة/برج سعر
   const gas = plan.gas;
   // كانوبي البنزينة يُدمج مع سقف برجولة الجسر الأحمر تحت (نفس اللون)
-  // أعمدة الكانوبي في bucket أعمدة النور فوق (نفس lampMat)
-  inst(boxGeo, std({ roughness: .5 }),
-    [...gas.pumps.map(p => M(p.x, .75, p.z, 1.1, 1.5, .6)),
-     ...gas.pumps.map(p => M(p.x, 1.35, p.z, 1.16, .3, .66))],
-    { colors: [...gas.pumps.map(() => new THREE.Color(0xf5f5f5)),
-               ...gas.pumps.map(() => new THREE.Color(0xc62828))] });
+  // أعمدة الكانوبي صناديق trim فوق مع أعمدة النور
+  // طلمبات البنزينة صناديق trim في خليتها (شريحة أداء: بلا bucket
+  // مستقل دائم الظهور لطلمبتين).
+  for (const p of gas.pumps) {
+    pushTrim(M(p.x, .75, p.z, 1.1, 1.5, .6), new THREE.Color(0xf5f5f5));
+    pushTrim(M(p.x, 1.35, p.z, 1.16, .3, .66), new THREE.Color(0xc62828));
+  }
   const kiosk = add(new THREE.Mesh(new THREE.BoxGeometry(gas.kiosk.w, 3.4, gas.kiosk.d),
     std({ map: canvasTex(THREE, 512, 256, (g, w, h) => {
       g.fillStyle = '#eceff1'; g.fillRect(0, 0, w, h); g.fillStyle = '#c62828'; g.fillRect(0, 0, w, 64);
@@ -1948,17 +2135,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   totem.position.set(50.5, 3.2, 50.5);
 
   // ميادين: نصب الميدان الرئيسي + نافورة ميدان الحي + جنينة
-  const stone = std({ color: 0xd8cfbc, roughness: .9 });
   // أجسام الحجر الثابتة (قاعدة نصب/مسلة/حوض/عمود نافورة/لسان جسر)
   // تُدمج في Mesh واحد تحت بدل خمسة: -4 draw calls بنفس الهندسات.
-  const orb = add(new THREE.Mesh(new THREE.SphereGeometry(.62, 14, 10),
-    std({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: .35, roughness: .35 })), 280);
+  const orb = add(new THREE.Mesh(new THREE.SphereGeometry(.62, 10, 7),
+    std({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: .35, roughness: .35 })), 140);
   orb.position.set(0, 8.6, 0);
-  inst(new THREE.CylinderGeometry(10.5, 10.5, .22, 28), std({ roughness: 1 }),
-    [M(-41, .11, -41), M(101, .1, 101)],
-    { receive: true, colors: [new THREE.Color(0xd6c9ae), new THREE.Color(0x558b2f)] });
-  const water = add(new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, .15, 20),
-    std({ color: 0x29b6f6, roughness: .15, transparent: true, opacity: .85 })), 80);
+  const water = add(new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, .15, 14),
+    std({ color: 0x29b6f6, roughness: .15, transparent: true, opacity: .85 })), 56);
   water.position.set(-41, .92, -41);
   const benchMats = [];
   for (const [cx, cz] of [[-41, -41], [101, 101]]) for (let i = 0; i < 6; i++) {
@@ -1969,11 +2152,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
 
   // كوبري مشاة فوق الشارع الرئيسي عند z=-90 + جسر/لسان الكورنيش فوق البحر
   const bridgeMat = std({ color: 0x90a4ae, roughness: .55, metalness: .35 });
-  const deck = add(new THREE.Mesh(new THREE.BoxGeometry(27, .5, 3.4), bridgeMat), 12);
-  deck.position.set(0, 5.6, -90); deck.castShadow = true;
+  // سطح الكوبري صندوق trim في خليته بدل Mesh مستقل (شريحة أداء).
+  pushTrim(M(0, 5.6, -90, 27, .5, 3.4), new THREE.Color(0x90a4ae));
   // أعمدة الكوبري وأوتاد اللسان bucket واحد بلا أغطية (قممها داخل
   // السطح/تحت الدرابزين وقواعدها في الأرض/اللسان): -1 draw call.
-  inst(new THREE.CylinderGeometry(.42, .5, 5.6, 10, 1, true), bridgeMat,
+  inst(new THREE.CylinderGeometry(.42, .5, 5.6, 8, 1, true), bridgeMat,
     [M(-11.5, 2.8, -90), M(11.5, 2.8, -90),
      ...[-206, -222, -238, -254].flatMap(z =>
        [M(-63, 0, z, .8, 2.2 / 5.6, .8), M(-57, 0, z, .8, 2.2 / 5.6, .8)])],
@@ -1984,15 +2167,24 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (const side of [-1, 1]) for (let i = 0; i < 9; i++)
     stepMats.push(M(side * (14.2 + i * .85), 5.25 - i * .62, -90, .9, .28, 3.2));
   for (const sm of stepMats) pushTrim(sm, new THREE.Color(0xd8cfbc)); // درجات كوبري في trim
-  { // حجر ثابت مدمج: قاعدة نصب + مسلة + حوض + عمود نافورة + لسان
+  { // معالم ثابتة مدمجة بألوان رؤوس (شريحة أداء): حجر النصب/
+    // النافورة/اللسان + قرصا الميدان والجنينة + أحمر كانوبي
+    // البنزينة وسقف البرجولة في Mesh واحد بدل ثلاثة. كرة إحاطتها
+    // واسعة أصلًا في كلٍّ منها فلا خسارة حجب تُذكر.
+    const stoneC2 = rgb(0xd8cfbc), redC = rgb(0xc62828);
     const { geo, tris } = mergeParts([
-      { geo: new THREE.CylinderGeometry(1.9, 2.1, .7, 18), x: 0, y: .35, z: 0 },
-      { geo: new THREE.CylinderGeometry(.32, .85, 7.5, 4), x: 0, y: 4.4, z: 0, ry: Math.PI / 4 },
-      { geo: new THREE.CylinderGeometry(3.2, 3.5, .9, 20), x: -41, y: .45, z: -41 },
-      { geo: new THREE.CylinderGeometry(.22, .4, 2.2, 10), x: -41, y: 1.6, z: -41 },
-      { geo: new THREE.BoxGeometry(7, .7, 66), x: -60, y: 1.1, z: -226 },
+      { geo: new THREE.CylinderGeometry(1.9, 2.1, .7, 14), x: 0, y: .35, z: 0, color: stoneC2 },
+      { geo: new THREE.CylinderGeometry(.32, .85, 7.5, 4), x: 0, y: 4.4, z: 0, ry: Math.PI / 4, color: stoneC2 },
+      { geo: new THREE.CylinderGeometry(3.2, 3.5, .9, 16), x: -41, y: .45, z: -41, color: stoneC2 },
+      { geo: new THREE.CylinderGeometry(.22, .4, 2.2, 8), x: -41, y: 1.6, z: -41, color: stoneC2 },
+      { geo: new THREE.BoxGeometry(7, .7, 66), x: -60, y: 1.1, z: -226, color: stoneC2 },
+      { geo: new THREE.CylinderGeometry(10.5, 10.5, .22, 20), x: -41, y: .11, z: -41, color: rgb(0xd6c9ae) },
+      { geo: new THREE.CylinderGeometry(10.5, 10.5, .22, 20), x: 101, y: .1, z: 101, color: rgb(0x558b2f) },
+      { geo: new THREE.BoxGeometry(18, .6, 14), x: gas.x, y: 5.4, z: gas.z, color: redC },
+      { geo: new THREE.ConeGeometry(4.6, 2.6, 8), x: -60, y: 5.4, z: -256, color: redC },
     ]);
-    const stoneMesh = add(new THREE.Mesh(geo, stone), tris);
+    const stoneMesh = add(new THREE.Mesh(geo,
+      std({ roughness: .8, vertexColors: true })), tris);
     stoneMesh.castShadow = true; stoneMesh.receiveShadow = true;
     stoneMesh.matrixAutoUpdate = false;
   }
@@ -2000,15 +2192,6 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (let z = -198; z >= -258; z -= 4) for (const dx of [-3.3, 3.3]) pierRail.push(M(-60 + dx, 2.0, z, .09, 1.1, .09));
   for (const dx of [-3.3, 3.3]) pierRail.push(M(-60 + dx, 2.56, -228, .1, .1, 64));
   inst(boxGeo, bridgeMat, [...railMats, ...pierRail], { parent: detail }); // درابزينان في bucket
-  { // أحمر ثابت مدمج: كانوبي بنزينة + سقف برجولة (خشونة وسط .6)
-    const { geo, tris } = mergeParts([
-      { geo: new THREE.BoxGeometry(18, .6, 14), x: gas.x, y: 5.4, z: gas.z },
-      { geo: new THREE.ConeGeometry(4.6, 2.6, 8), x: -60, y: 5.4, z: -256 },
-    ]);
-    const redMesh = add(new THREE.Mesh(geo,
-      std({ color: 0xc62828, roughness: .6 })), tris);
-    redMesh.castShadow = true; redMesh.matrixAutoUpdate = false;
-  }
 
   // حارات قطرية منحنية (قطع فاضية + ميدان/جنينة) في trim نفسه:
   // بلاطات مسطحة بلا مصدّم فلا تكسر مسارًا ولا تصادمًا، وصفر
@@ -2016,6 +2199,28 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (const seg of irregular.alleys)
     pushTrim(M(seg.x, seg.y, seg.z, seg.w, seg.h, seg.d, seg.ry),
       new THREE.Color(seg.color));
+  // حياة المدينة (planCityLife) في trim نفسه: حارات بينية مسطحة،
+  // عربية كورنيش = جسم + مظلة مائلة + عمودان، فوطة + آيس بوكس.
+  // صفر draw calls جديدة (شرائح في خلايا trim القائمة).
+  for (const seg of cityLife.alleys)
+    pushTrim(M(seg.x, seg.y, seg.z, seg.w, seg.h, seg.d, seg.ry),
+      new THREE.Color(seg.color));
+  for (const cart of cityLife.carts) {
+    const cc = new THREE.Color(cart.color);
+    pushTrim(M(cart.x, 1.01, cart.z, 2.2, 1.02, 1.05), cc); // جسم على بلاطة .5م
+    pushTrim(M(cart.x, 2.32, cart.z, 2.7, .07, 1.6, 0, 0, cart.tilt),
+      cc.clone ? cc.clone().multiplyScalar(1.25) : cc); // مظلة
+    for (const dx of [-1.05, 1.05])
+      pushTrim(M(cart.x + dx, 1.92, cart.z, .07, .8, .07),
+        new THREE.Color(0x6d4c41)); // عمودا المظلة
+  }
+  for (const tw of cityLife.towels) {
+    pushTrim(M(tw.x, tw.y, tw.z, 1.7, .06, .85, tw.ry),
+      new THREE.Color(tw.color)); // فوطة على الرمل المحسوب
+    if (tw.cooler)
+      pushTrim(M(tw.coolerX, tw.coolerY, tw.coolerZ, .45, .44, .45, tw.ry),
+        new THREE.Color(0xe8f0f2)); // آيس بوكس
+  }
   inst(boxGeo, std({ roughness: .85 }), trimMats,
     { colors: trimColors, receive: true, chunkKind: 'trim', chunkLimit: 210 });
   // خامة انسكاب ضوء المحلات (سماح): emissive أبيض يضربه لون كل
@@ -2041,7 +2246,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // مستوى أفقي بدل صندوق، 2 بدل 12 مثلثًا/شريط بنفس المصفوفات.
   const spillGeo = new THREE.PlaneGeometry(1, 1);
   spillGeo.rotateX?.(-Math.PI / 2); // stub الاختبار بلا rotateX
-  inst(spillGeo, spillMat, spillMats, { colors: spillColors, receive: true });
+  const spillMesh = inst(spillGeo, spillMat, spillMats,
+    { colors: spillColors, receive: true });
   yield (prog = 0.99); // بنزينة/ميادين/جسور/trim خلصت
   // تسجيل مؤجلات المحلات هنا بعد آخر yield: أثناء الدفعات لا مستمع
   // pointerdown/keydown ولا خمول يطلق تحميلها منافسًا لبقية الإقلاع
@@ -2051,7 +2257,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
-    palmDrawCalls: 3, // أعمدة مرسومة فعلًا: شوارع الخطة + صف الكورنيش المرسوم
+    palmDrawCalls: 2, // وحدة جذع+قلب + سعف أساسي في Low (زائد/تمر detail)
     // في نفس InstancedMesh (حزمة t)؛ المضيف يضيف أعمدة الجزيرة في index
     // فيصير lamps = 64+12+12 = 88. التفصيل للتحقق، medianLamps يملؤه المضيف.
     lamps: plan.lamps.length + cornicheLampX.length,
@@ -2060,7 +2266,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     generation, // جيل البناء الذي يلغي التحميلات المؤجلة الأقدم
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
-    cornicheScallopSegs, sidewalkCrates,
+    cornicheScallopSegs, sidewalkCrates, sidewalkPlanters,
+    // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه
+    // حارسها، عربيات كورنيش (4 صناديق/عربية)، فوط+آيس بوكس،
+    // وأحواض رصيف (صندوقان/حوض) — مثلثاتها 12/صندوق trim وصفر
+    // draw calls جديدة (سقوف الاختبار هي الحكم).
+    sideStreets: cityLife.corridors, sideStreetSegs: cityLife.alleys.length,
+    sideStreetDropped: cityLife.dropped,
+    cornicheCarts: cityLife.carts.length, beachTowels: cityLife.towels.length,
+    cityLifeTris: (cityLife.alleys.length + cityLife.carts.length * 4 +
+      cityLife.towels.length + cityLife.towels.filter(t => t.cooler).length +
+      sidewalkPlanters * 2) * 12,
     // كسر المربعات: كتل سطح مائلة موضوعة فعلًا/مخططة + شرائح حارات
     // قطرية؛ مثلثاتهما 12 لكل صندوق trim وصفر draw calls إضافية.
     irregularAnnexes, irregularAnnexPlanned: irregular.annexes.length,
@@ -2089,7 +2305,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
   };
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
-    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, spillMat, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
+    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, spillMat, spillMesh, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
     updateCulling,
     setQuality(q) { quality = q; detail.visible = q !== 'low';
       if (q !== 'low') for (const c of chunks) c.mesh.visible = true;

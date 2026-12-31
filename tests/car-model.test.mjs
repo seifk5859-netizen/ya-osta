@@ -58,8 +58,15 @@ check("low taxi keeps roof sign", lowTaxi.some(r => r[2] === 2 && r[4] > 1.55));
 check("low taxi keeps plate faces", lowTaxi.some(r => r[2] === 2 &&
   MATERIALS[r[0]] === "whitePlate" && Math.abs(r[5]) > 2.2));
 check("low taxi has no interior rows", lowTaxi.every(r => r[2] !== 1));
-check("low taxi kit cylinders capped at 12 seg",
-  lowTaxi.every(r => r[2] !== 2 || r[1] !== 1 || r[9] <= 12));
+// r131: ALL low cylinders capped by radius (small <=10, any <=16)
+check("low cylinders capped by radius",
+  lowTaxi.every(r => r[1] !== 1 || r[9] <= 16) &&
+  lowTaxi.every(r => r[1] !== 1 || Math.max(r[6], r[7]) >= 0.08 || r[9] <= 10));
+{ const tris = rows => rows.reduce((n, r) => n + (r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4), 0);
+  console.log("low sedan body tris", tris(partsForDetail("low", false)),
+    "low taxi body tris", tris(lowTaxi));
+  check("low sedan body <= 7200 tris (was 8400)", tris(partsForDetail("low", false)) <= 7200);
+  check("low taxi body <= 7650 tris (was 8828)", tris(lowTaxi) <= 7650); }
 check("high taxi includes kit, non-taxi excludes it",
   partsForDetail("high", true).length > partsForDetail("high", false).length);
 
@@ -95,7 +102,7 @@ const lowMeshes = [];
 const lowVisible = lowMeshes.filter(m => m.visible !== false);
 console.log("low sedan meshes", lowMeshes.length, "visible clean", lowVisible.length,
   "casters", lowMeshes.filter(m => m.castShadow).length);
-check("low car: one merged mesh per wheel, draw proxy <= 12", lowVisible.length <= 12);
+check("low car: bucket-merged body/glass/head/tail + one mesh per wheel, draw proxy <= 8", lowVisible.length <= 8);
 check("low car: shadow casters are silhouette only",
   lowMeshes.filter(m => m.castShadow).length <= 3);
 

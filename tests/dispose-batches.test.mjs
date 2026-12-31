@@ -85,7 +85,7 @@ test('city builds in batches with monotonic progress, same draw calls', async ()
     assert.ok(progress[i] > progress[i - 1], `progress ${progress}`);
   // 71 = meshes بعد تقسيم خلايا 120م ودمج الثوابت (شريحة مدينة+أداء)؛
   // المرسوم فعليًا أقل مثلثات بالـfrustum/مسافة Low (city.test).
-  assert.ok(city.stats.drawCalls <= 71, `drawCalls ${city.stats.drawCalls}`);
+  assert.ok(city.stats.drawCalls <= 66, `drawCalls ${city.stats.drawCalls}`);
   city.dispose();
 });
 
@@ -95,7 +95,8 @@ test('city dispose frees geometry/materials/instances once, detaches', () => {
   parent.add(city.group);
   const before = { ...counts };
   const freed = city.dispose();
-  assert.ok(freed.geometries > 30 && freed.materials > 30 && freed.instanced > 10,
+  // Bucket merges (perf slice) cut owned materials 30+ -> 26.
+  assert.ok(freed.geometries > 30 && freed.materials > 20 && freed.instanced > 10,
     JSON.stringify(freed));
   assert.equal(counts.geoDispose - before.geoDispose, freed.geometries);
   assert.equal(counts.matDispose - before.matDispose, freed.materials);
@@ -117,7 +118,7 @@ test('stale city generation: late textures ignored and disposed', () => {
     textureLoads.length = 0;
     const a = buildCity(THREE, { seed: 20261230 });
     const aLoads = textureLoads.splice(0);
-    assert.ok(aLoads.length >= 3, `aiTex loads ${aLoads.length}`);
+    assert.ok(aLoads.length >= 2, `aiTex loads ${aLoads.length}`); // road+sidewalk; street-furniture load removed (perf slice)
     const b = buildCity(THREE, { seed: 20261230 }); // new generation
     const bLoads = textureLoads.splice(0);
     for (const load of aLoads) { // A finishes late: must not apply

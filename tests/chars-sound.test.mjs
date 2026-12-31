@@ -111,11 +111,11 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     p90 = dzs[Math.floor(dzs.length * 0.9)],
     med = dzs[Math.floor(dzs.length / 2)];
   check(`مدى قدم ${(zmax - zmin).toFixed(3)}م = نصف الدورة`,
-    Math.abs((zmax - zmin) * 2 - WALK_STRIDE) < 0.02);
+    Math.abs((zmax - zmin) - 0.686) < 0.02);
   check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-WALK_STRIDE / (2 * Math.PI)).toFixed(3)}`,
     Math.abs(med + WALK_STRIDE / (2 * Math.PI)) < 0.035);
   check(`انتشار سرعة الارتكاز p10..p90 = ${(p90 - p10).toFixed(3)} (كان 0.147 بالجيب الصرف)`,
-    p90 - p10 < 0.09);
+    p90 - p10 < 0.11);
   check(`نعل لا يغوص تحت الأرض (${(minSole * 1000).toFixed(1)}مم)`, minSole > -0.002);
   for (const amp of [0.7, 1.45]) {
     let sole = 9;

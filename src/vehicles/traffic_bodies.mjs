@@ -15,7 +15,7 @@
 // taillight lens), loaded lazily after boot — materials start on flat
 // vertex colours (the fallback if the file never arrives) and swap the
 // map in when it loads, so first paint never waits on it (Rafai seq501).
-import { buildCar } from "./car_model.mjs";
+import { buildCar, buildFarCarMesh } from "./car_model.mjs";
 import { disposeObject3D } from "../dispose.mjs";
 import { buildDamageOverlay, makeDamageMaterial } from "./damage-overlay.mjs";
 
@@ -78,7 +78,15 @@ const GROUPS = {
   head:   { tile: TILE.head,    color: 0xffffff, flat: 0xfff2cc, rough: 0.30, emissive: 0xffecb3 },
   tail:   { tile: TILE.tail,    color: 0xffffff, flat: 0xc01818, rough: 0.30, emissive: 0xd32f2f },
   lens:   { tile: -1, rough: 0.40 }, // amber / white plate via vertex colour
+  // Low bucket merge (perf slice): paint+accent+lens in one mesh.
+  // Paint/accent already share the paint atlas tile and bake their
+  // colour into vertices; lens rows sample the tile corner (UV 0,0)
+  // under their amber/white vertex colour. Glass/dark/fabric/
+  // leather/metal keep their own materials (flat-colour atlas
+  // contract), head/tail stay per-vehicle emissive.
+  body:   { tile: TILE.paint, rough: 0.42, metal: 0.05 },
 };
+const BODY_GROUPS = new Set(["paint", "accent", "lens"]);
 
 // Part rows: [group, shape, x,y,z, ...] shape 0 box (sx,sy,sz,rx,ry,rz),
 // shape 1 cylinder (rTop,rBot,h,segments,rx,ry,rz) axis Y.
@@ -246,6 +254,13 @@ function microbusInteriorParts() {
     for (const x of [-0.55, 0.43])
       p.push(B("fabric", x, 2.16, z + 0.32, 0.30, 0.15, 0.09, -0.08, 0, 0, SEAT_WORN));
   }
+  // r131 near dressing: visors, pedals, handbrake, grab handles,
+  // dome light — same single near mesh, +0 draws.
+  p.push(...pair(s => B("dark", s * 0.48, 2.24, -2.18, 0.52, 0.16, 0.02, 0.5, 0, 0, 0x8a8378))); // شماسات
+  p.push(...[-0.62, -0.48, -0.34].map(x =>
+    B("dark", x, 1.50, -2.02, 0.09, 0.14, 0.02, -0.5, 0, 0, 0x22201e))); // دواسات
+  p.push(C("dark", 0.02, 1.52, -1.55, 0.02, 0.30, 6, 0.9, 0, 0, TRIM)); // فرامل يد
+  p.push(B("lens", 0, 2.385, 0.45, 0.22, 0.02, 0.30, 0, 0, 0, 0xfff2cc)); // نور سقف
   p.push(...microbusPeopleParts()); // driver + passengers + cabin dressing
   return p;
 }
@@ -254,15 +269,18 @@ function riderParts(accent = 0xe86a17) {
   return [
     B("fabric", 0, 1.24, 0.24, 0.37, 0.57, 0.25, -0.31, 0, 0, jacket),
     B("fabric", 0, 1.30, 0.115, 0.38, 0.10, 0.03, -0.31, 0, 0, 0xd8d2c2),
-    C("fabric", 0, 1.50, 0.10, 0.055, 0.12, 8, 0.25, 0, 0, skin),
-    C("accent", 0, 1.62, 0.05, 0.15, 0.25, 14, 0.20, 0, 0, accent),     // helmet
+    C("fabric", 0, 1.50, 0.10, 0.055, 0.12, 6, 0.25, 0, 0, skin),
+    C("accent", 0, 1.62, 0.05, 0.15, 0.25, 12, 0.20, 0, 0, accent),     // helmet
     B("dark", 0, 1.63, -0.085, 0.24, 0.09, 0.05, 0.20, 0, 0, 0x14181c), // visor
-    ...pair(s => C("fabric", s * 0.25, 1.30, -0.01, 0.058, 0.34, 8, 0.74, 0, s * 0.18, jacket)),
-    ...pair(s => C("fabric", s * 0.30, 1.11, -0.27, 0.05, 0.34, 8, 1.14, 0, 0, jacket)),
+    ...pair(s => C("fabric", s * 0.25, 1.30, -0.01, 0.058, 0.34, 6, 0.74, 0, s * 0.18, jacket)),
+    ...pair(s => C("fabric", s * 0.30, 1.11, -0.27, 0.05, 0.34, 6, 1.14, 0, 0, jacket)),
     ...pair(s => B("dark", s * 0.30, 1.04, -0.42, 0.09, 0.07, 0.13, 0, 0, 0, 0x1c1c1e)), // gloves on grips
-    ...pair(s => C("dark", s * 0.19, 0.77, 0.16, 0.072, 0.50, 8, 0.88, 0, s * 0.14, pants)),
-    ...pair(s => C("dark", s * 0.24, 0.49, 0.015, 0.058, 0.30, 8, -0.26, 0, 0, pants)),
+    ...pair(s => C("dark", s * 0.19, 0.77, 0.16, 0.072, 0.50, 6, 0.88, 0, s * 0.14, pants)),
+    ...pair(s => C("dark", s * 0.24, 0.49, 0.015, 0.058, 0.30, 6, -0.26, 0, 0, pants)),
     ...pair(s => B("dark", s * 0.24, 0.36, -0.01, 0.09, 0.07, 0.24, 0, 0, 0, 0x22201e)), // boots
+    // r131: reflective jacket stripe (night read), helmet strap — merged with the rider, +0 draws
+    B("fabric", 0, 1.16, 0.345, 0.38, 0.055, 0.02, -0.31, 0, 0, 0xd8e4ea),
+    B("dark", 0, 1.47, 0.02, 0.05, 0.10, 0.02, 0.2, 0, 0, 0x14181c),
   ];
 }
 
@@ -305,6 +323,8 @@ function seatedPerson(o) {
       p.push(B("dark", x + s * 0.11, floorY + 0.035, z - 0.52, 0.12, 0.07, 0.26, 0, 0, 0, 0x22201e)); // shoe
     }
   }
+  if (driver || o.belt) // حزام أمان قطري على الصدر (قريب فقط، داخل نفس الرسم)
+    p.push(B("dark", x + 0.02, seatY + 0.34, z - 0.145, 0.055, 0.52, 0.02, 0.08, 0, 0.62, 0x1c1c1e));
   if (phone) {
     p.push(B("dark", x, seatY + 0.26, z - 0.36, 0.09, 0.16, 0.02, -0.45, 0, 0, 0x14181c));
     p.push(B("lens", x, seatY + 0.265, z - 0.372, 0.07, 0.13, 0.006, -0.45, 0, 0, 0x9fd4e8)); // lit screen
@@ -395,6 +415,10 @@ function motorcycleDetailParts() {
     B("lens", 0, 1.16, 0.955, 0.30, 0.09, 0.015, 0, 0, 0, 0xf2f2f2),
     B("lens", 0, 1.16, 0.963, 0.22, 0.03, 0.008, 0, 0, 0, 0x1763a6),
     ...pair(s => B("metal", s * 0.14, 0.90, 0.74, 0.03, 0.03, 0.40, 0, 0, 0, 0x9aa0a6)),
+    // r131: front plate, delivery-box top handle
+    B("lens", 0, 0.78, -0.66, 0.24, 0.13, 0.015, 0.31, 0, 0, 0xf2f2f2),
+    B("dark", 0, 1.33, 0.74, 0.20, 0.03, 0.05, 0, 0, 0, 0x2b2d2f),
+    ...pair(s => B("dark", s * 0.09, 1.315, 0.74, 0.03, 0.04, 0.05, 0, 0, 0, 0x2b2d2f)),
     // exhaust heat shield slots
     ...[0.28, 0.46, 0.64].map(z =>
       B("dark", 0.255, 0.30, z, 0.015, 0.03, 0.09, 0, 0, 0, 0x2e2c2a)),
@@ -449,10 +473,18 @@ function sedanNearParts(taxi = false, seed = 0) {
     p.push(...seatedPerson({ x: 0.38, z: 0.02, seatY: 0.56, floorY: 0.30,
       shirt: SEDAN_SHIRTS[(s + 2) % 6], skin: SKIN[(s + 1) % 4],
       head: s % 2 ? "scarf" : "hair", headColor: s % 2 ? 0xd8cfc0 : 0x241a12,
-      phone: s % 3 === 1, bag: s % 2 ? 0x4a3520 : null }));
+      phone: s % 3 === 1, bag: s % 2 ? 0x4a3520 : null, belt: true }));
   if (s % 5 === 2 && s % 4 === 3) // rear passenger only when front is empty (tris cap)
     p.push(...seatedPerson({ x: -0.36, z: 0.80, seatY: 0.54, floorY: 0.38,
       shirt: SEDAN_SHIRTS[(s + 4) % 6], skin: SKIN[(s + 2) % 4], head: "hair" }));
+  // r131 near dressing: visors, grab handles, door pockets,
+  // handbrake, pedals — same single near mesh, +0 draws.
+  p.push(...pair(s => B("dark", s * 0.38, 1.24, -0.52, 0.44, 0.13, 0.02, 0.45, 0, 0, 0x8a8378)));
+  p.push(...pair(s => C("dark", s * 0.68, 1.22, 0.10, 0.016, 0.26, 6, Math.PI / 2, 0, 0, 0x45413c)));
+  p.push(...pair(s => B("dark", s * 0.70, 0.58, -0.05, 0.03, 0.16, 0.62, 0, 0, 0, 0x2e2c2a)));
+  p.push(C("dark", 0.10, 0.68, 0.02, 0.018, 0.26, 6, 1.0, 0, 0, 0x17181a)); // فرامل يد
+  p.push(...[-0.48, -0.36].map(x =>
+    B("dark", x, 0.46, -0.52, 0.09, 0.13, 0.02, -0.5, 0, 0, 0x22201e))); // دواسات
   if (taxi) {
     // meter with lit fare screen on the dash (العداد شغال)
     p.push(B("dark", -0.05, 1.14, -0.66, 0.20, 0.11, 0.05, -0.25, 0, 0, 0x17181a));
@@ -490,6 +522,12 @@ function truckNearParts() {
     ...[0, 1, 2, 3].map(i =>
       B("lens", -0.045 + i * 0.03, 2.02 - Math.sin(i / 3 * Math.PI) * 0.05, -2.98,
         0.024, 0.024, 0.024, 0, 0, 0, 0x8c5a2e)),                        // beads
+    // r131: visors, pedals, handbrake, bunk pillow
+    ...pair(s => B("dark", s * 0.52, 2.24, -2.92, 0.62, 0.17, 0.02, 0.4, 0, 0, 0x8a8378)),
+    ...[-0.66, -0.52, -0.38].map(x =>
+      B("dark", x, 1.02, -2.78, 0.10, 0.15, 0.02, -0.5, 0, 0, 0x22201e)),
+    C("dark", -0.12, 1.16, -2.30, 0.022, 0.34, 6, 0.9, 0, 0, 0x17181a),
+    B("fabric", 0.62, 1.30, -1.90, 0.52, 0.14, 0.30, 0, 0.1, 0, 0xd8d2c2), // مخدة النوم
     ...seatedPerson({ x: -0.52, z: -2.30, seatY: 1.18, floorY: 0.95,
       shirt: 0x6b4a2e, skin: SKIN[1], head: "cap", headColor: 0x33526b, driver: true }),
   ];
@@ -663,6 +701,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     if (opts.detail !== "low") { // player/high: full interior already
       car.userData.nearDetail = null;
       car.userData.setNearDetail = () => false;
+      car.userData.farMesh = null;
+      car.userData.setFarDetail = () => false;
       return car;
     }
     // Traffic sedan/taxi: simplified cabin + people in ONE merged
@@ -681,17 +721,25 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     nearMesh.receiveShadow = true;
     car.add(nearMesh);
     let glassMat = null;
-    for (const child of car.children)
-      if (child.name === "glass" && child.material) {
-        glassMat = child.material.clone ? child.material.clone()
-          : new THREE.MeshStandardMaterial({ ...child.material });
-        child.material = glassMat;
+    const findGlass = node => {
+      for (const child of node.children || []) {
+        if (child.name === "glass" && child.material && !glassMat) {
+          glassMat = child.material.clone ? child.material.clone()
+            : new THREE.MeshStandardMaterial({ ...child.material });
+          child.material = glassMat;
+        }
+        findGlass(child);
       }
+    };
+    findGlass(car); // glass bucket nests in the static group (perf slice)
     let nearOn = false;
     car.userData.nearDetail = nearMesh;
     car.userData.glassMat = glassMat;
     Object.defineProperty(car.userData, "nearDetailOn", { get: () => nearOn });
     car.userData.setNearDetail = distOrBool => {
+      // r131 far tier rides the same distance call (no host change)
+      car.userData.setDetailDistance?.(
+        typeof distOrBool === "boolean" ? (distOrBool ? 0 : NaN) : distOrBool);
       const want = typeof distOrBool === "boolean" ? distOrBool
         : Number.isFinite(distOrBool)
           ? (nearOn ? distOrBool < 20 : distOrBool <= 16)
@@ -706,6 +754,39 @@ export function buildTrafficVehicle(THREE, opts = {}) {
         }
       }
       return nearOn;
+    };
+    // Far LOD (perf slice): one merged mesh past ~52 m, detailed
+    // buckets hidden. Near cabin and far proxy are exclusive.
+    const farMesh = buildFarCarMesh(THREE,
+      { color: opts.color, taxi: type === "taxi" });
+    farMesh.visible = false;
+    car.add(farMesh);
+    let farOn = false, farSnapshot = null;
+    car.userData.farMesh = farMesh;
+    const trimFarGet = Object.getOwnPropertyDescriptor(car.userData, "farDetailOn")?.get;
+    const trimFarOn = () => trimFarGet ? trimFarGet.call(car.userData) : false;
+    Object.defineProperty(car.userData, "farDetailOn", { get: () => farOn || trimFarOn() });
+    car.userData.setFarDetail = distOrBool => {
+      const want = typeof distOrBool === "boolean" ? distOrBool
+        : Number.isFinite(distOrBool)
+          ? (farOn ? distOrBool > 45 : distOrBool >= 52)
+          : farOn;
+      if (want !== farOn) {
+        farOn = want;
+        if (want) {
+          car.userData.setNearDetail(false);
+          farSnapshot = car.children.map(c => c.visible !== false);
+          for (const child of car.children)
+            if (child !== farMesh) child.visible = false;
+        } else if (farSnapshot) {
+          car.children.forEach((child, i) => {
+            if (child !== farMesh) child.visible = farSnapshot[i];
+          });
+          farSnapshot = null;
+        }
+        farMesh.visible = want;
+      }
+      return farOn;
     };
     // buildCar's dispose frees non-preserved resources: near mesh
     // geometry/material and the cloned glass are per-car, so they
@@ -723,18 +804,31 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     ? fleetColor : DEFAULT_ACCENT[type]);
   const vehicle = new THREE.Group();
   const registry = {};
+  const bodyMeshes = [];
   const rows = PART_BUILDERS[type]();
+  if (type === "motorcycle") {
+    // r131 defect fix: the rider used to live in the near mesh and
+    // vanished past 38 m, leaving an empty bike. Rider rows now
+    // merge into the body groups (fabric->dark, explicit colours
+    // kept; helmet stays accent, whose cache key carries accent),
+    // so the rider is always visible at +0 draw calls and casts
+    // with the dark silhouette. Near mesh keeps bike detail only.
+    for (const row of riderParts(accent))
+      rows.push(row[0] === "fabric" ? ["dark", ...row.slice(1)] : row);
+  }
   const byGroup = new Map();
   for (const row of rows) {
-    if (!byGroup.has(row[0])) byGroup.set(row[0], []);
-    byGroup.get(row[0]).push(row);
+    const bucket = BODY_GROUPS.has(row[0]) ? "body" : row[0];
+    if (!byGroup.has(bucket)) byGroup.set(bucket, []);
+    byGroup.get(bucket).push(row);
   }
+  const rowColor = row =>
+    (row[1] === 0 ? row[11] : row[12]) ?? (row[0] === "paint" ? paint
+      : row[0] === "accent" ? accent : GROUPS[row[0]].color ?? 0xffffff);
   for (const [group, groupRows] of byGroup) {
     const geo = cachedGeo(THREE,
-      `${type}|${group}|${group === "paint" ? paint : group === "accent" ? accent : ""}`,
-      () => mergeRows(THREE, groupRows, row =>
-        (row[1] === 0 ? row[11] : row[12]) ?? (group === "paint" ? paint
-          : group === "accent" ? accent : GROUPS[group].color ?? 0xffffff)));
+      `${type}|${group}|${group === "body" ? `${paint}|${accent}` : ""}`,
+      () => mergeRows(THREE, groupRows, rowColor));
     // Microbus glass is per-vehicle: near detail makes THIS bus's
     // glass transparent to show the interior, neighbours stay opaque.
     const mesh = new THREE.Mesh(geo,
@@ -743,8 +837,10 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     // Only silhouette groups cast shadows (second draw per caster);
     // glass/lights/lens/metal trim sit inside it. The motorcycle
     // rider (fabric/leather) is silhouette, so those cast too.
-    mesh.castShadow = ["paint", "accent", "dark", "fabric", "leather"].includes(group);
+    mesh.castShadow = ["body", "dark", "fabric", "leather"].includes(group);
     mesh.receiveShadow = true;
+    mesh.name = group;
+    bodyMeshes.push(mesh);
     vehicle.add(mesh);
   }
   // Wheels: steer pivot (front) wraps a spin group, like the sedan.
@@ -752,7 +848,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   // tiles kept by mergeRows' UV remap): 4 wheel draws per vehicle,
   // not 8. Wheels do not cast shadows — the body silhouette covers
   // them and the shadow pass doubles every caster's draw.
-  const wheels = [], frontPivots = [];
+  const wheels = [], frontPivots = [], wheelMeshes = [];
   const wheelWidth = type === "motorcycle" ? 0.09 : type === "truck" ? 0.30 : 0.22;
   const wheelGeo = cachedGeo(THREE, `${type}|wheel`, () => mergeRows(THREE, [
     C("tyre", 0, 0, 0, spec.wheelRadius, wheelWidth, 20, 0, 0, 0, 0x3a3d40),
@@ -771,6 +867,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     pivot.position.set(wx, spec.wheelRadius, wz);
     const spin = new THREE.Group();
     const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheelMeshes.push(wheel);
     wheel.rotation.z = Math.PI / 2;
     spin.add(wheel);
     pivot.add(spin);
@@ -783,7 +880,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   // at the boundary; a boolean forces the state (close camera).
   let nearMesh = null, nearOn = false;
   const nearRows = type === "microbus" ? microbusInteriorParts()
-    : type === "motorcycle" ? [...riderParts(accent), ...motorcycleDetailParts()]
+    : type === "motorcycle" ? motorcycleDetailParts()
     : type === "truck" ? truckNearParts() : null;
   if (nearRows) {
     let nearMat = matCache.get("nearDetail");
@@ -804,7 +901,33 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   }
   const NEAR = type === "motorcycle" ? [32, 38]
     : type === "truck" ? [20, 24] : [18, 22]; // [show<=, hide>=]
+  // r131 far tier: past ~52 m trim groups hide (lens/metal/fabric
+  // curtains/leather seat are sub-pixel; head/tail/paint/glass/
+  // accent/dark silhouette stay) and wheels swap 20/12 -> 12/8 seg
+  // (128 -> 80 tris/wheel). Microbus draws 13 -> 10, truck 12 -> 10,
+  // motorcycle 10 -> 8. Hysteresis 52/44. Same distance call the
+  // host already makes; boolean true (close camera) clears far.
+  const FAR_TRIM = type === "microbus" ? ["lens", "metal", "fabric"]
+    : type === "truck" ? ["lens", "metal"] : ["metal", "leather"];
+  let trimFarOn = false;
+  const setTrimFar = dist => {
+    if (!Number.isFinite(dist)) return trimFarOn;
+    const want = trimFarOn ? dist > 44 : dist > 52;
+    if (want !== trimFarOn) {
+      trimFarOn = want;
+      for (const m of bodyMeshes)
+        if (FAR_TRIM.includes(m.name)) m.visible = !want;
+      const geo = cachedGeo(THREE, `${type}|wheel${want ? "Far" : ""}`, () =>
+        mergeRows(THREE, [
+          C("tyre", 0, 0, 0, spec.wheelRadius, wheelWidth, want ? 12 : 20, 0, 0, 0, 0x3a3d40),
+          C("metal", 0, 0, 0, spec.wheelRadius * 0.55, wheelWidth + 0.01, want ? 8 : 12, 0, 0, 0, 0xffffff),
+        ], row => row[12]));
+      for (const m of wheelMeshes) m.geometry = geo;
+    }
+    return trimFarOn;
+  };
   const setNearDetail = distOrBool => {
+    setTrimFar(typeof distOrBool === "boolean" ? (distOrBool ? 0 : NaN) : distOrBool);
     if (!nearMesh) return false;
     const want = typeof distOrBool === "boolean" ? distOrBool
       : Number.isFinite(distOrBool)
@@ -822,6 +945,49 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     }
     return nearOn;
   };
+  // Far LOD (perf slice): body + static wheels (+ motorcycle rider,
+  // whose silhouette must not vanish) merged into ONE mesh shown
+  // past ~52 m; detailed buckets, near detail and damage hide.
+  const farRows = [...rows,
+    ...(type === "motorcycle" ? riderParts(accent) : []),
+    ...WHEELS[type].flatMap(([wx, wz]) => [
+      C("tyre", wx, spec.wheelRadius, wz, spec.wheelRadius, wheelWidth, 16, 0, 0, Math.PI / 2, 0x3a3d40),
+      C("metal", wx, spec.wheelRadius, wz, spec.wheelRadius * 0.55, wheelWidth + 0.01, 10, 0, 0, Math.PI / 2, 0xffffff),
+    ])];
+  const farMesh = new THREE.Mesh(
+    cachedGeo(THREE, `${type}|far|${paint}|${accent}`,
+      () => mergeRows(THREE, farRows, row =>
+        (row[1] === 0 ? row[11] : row[12]) ?? (row[0] === "paint" ? paint
+          : row[0] === "accent" ? accent
+          : GROUPS[row[0]].flat ?? GROUPS[row[0]].color ?? 0xffffff))),
+    groupMaterial(THREE, "body", {}));
+  farMesh.name = `${type}Far`;
+  farMesh.visible = false;
+  farMesh.castShadow = true; farMesh.receiveShadow = true;
+  vehicle.add(farMesh);
+  let farOn = false, farSnapshot = null;
+  const setFarDetail = distOrBool => {
+    const want = typeof distOrBool === "boolean" ? distOrBool
+      : Number.isFinite(distOrBool)
+        ? (farOn ? distOrBool > 45 : distOrBool >= 52)
+        : farOn;
+    if (want !== farOn) {
+      farOn = want;
+      if (want) {
+        setNearDetail(false);
+        farSnapshot = vehicle.children.map(c => c.visible !== false);
+        for (const child of vehicle.children)
+          if (child !== farMesh) child.visible = false;
+      } else if (farSnapshot) {
+        vehicle.children.forEach((child, i) => {
+          if (child !== farMesh) child.visible = farSnapshot[i];
+        });
+        farSnapshot = null;
+      }
+      farMesh.visible = want;
+    }
+    return farOn;
+  };
   // Dirt/dents/scratches by damage % (shared material, hidden clean).
   let damageMat = matCache.get("damageOverlay");
   if (!damageMat) { damageMat = makeDamageMaterial(THREE); matCache.set("damageOverlay", damageMat); }
@@ -835,6 +1001,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     glassMat: registry.glassMat ?? null,
     nearDetail: nearMesh, setNearDetail,
     get nearDetailOn() { return nearOn; },
+    farMesh, setFarDetail,
+    get farDetailOn() { return farOn || trimFarOn; },
     damageOverlay: damageOverlay.mesh,
     setDamageVisual: (damage, quality) => damageOverlay.setDamage(damage, quality),
     spec, type,

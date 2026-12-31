@@ -200,8 +200,9 @@ check("phrase kinds differ", JSON.stringify(planPassengerVoice("warm-male", "hur
 }
 // --- host wiring present, preview-only (no autoplay in gameplay)
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-check("index drives near detail + damage from camera/quality",
-  index.includes("setNearDetail?.(Math.sqrt") &&
+check("index drives near/far detail + damage from camera/quality",
+  index.includes("setFarDetail?.(camDist)") &&
+  index.includes("setNearDetail?.(camDist)") &&
   index.includes("setDamageVisual?.(player.damage, q100)"));
 check("voice samples are opt-in buttons, labelled not enabled",
   index.includes("عينات صوت راكب (سماع بس، مش مفعّلة)") &&
