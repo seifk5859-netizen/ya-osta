@@ -198,7 +198,8 @@ for (const to of [1, -1]) {
     const pv = d[1] * Math.cos(0.42) - d[2] * Math.sin(0.42);
     const rad = Math.hypot(d[0], pv) - DRIVE_WHEEL.radius;
     const dep = d[1] * Math.sin(0.42) + d[2] * Math.cos(0.42);
-    return Math.hypot(rad, dep) * 1000;
+    return { rad: rad * 1000, dep: dep * 1000,
+      d: Math.hypot(rad, dep) * 1000 }; // r236 rad/dep بإشارة
   };
   let lo = 1e9, hi = 0, lo0 = 1e9, hi0 = 0;
   for (const steer of [-1, -0.55, 0, 0.55, 1]) {
@@ -209,7 +210,7 @@ for (const to of [1, -1]) {
         { t: i / 60 });
     for (const sd of ["L", "R"])
       for (const f of ["index", "middle", "ring", "pinky"]) {
-        const d = tipDist(person.userData.bones, f + "3" + sd);
+        const d = tipDist(person.userData.bones, f + "3" + sd).d;
         lo = Math.min(lo, d); hi = Math.max(hi, d);
         if (steer === 0) { lo0 = Math.min(lo0, d);
           hi0 = Math.max(hi0, d); }
@@ -219,6 +220,47 @@ for (const to of [1, -1]) {
     + `${hi.toFixed(0)}mm)`, lo >= 15 && hi <= 36);
   check(`finger tips wrap tube straight (${lo0.toFixed(0)}-`
     + `${hi0.toFixed(0)}mm)`, lo0 >= 17 && hi0 <= 30);
+  // r236 thumb opposition: tip must press the FRONT face, so
+  // signed rad/dep are guarded, not distance alone (before:
+  // rad+28/dep+11 straight, rad up to +42 at full lock, d30
+  // nearly passed a distance band while floating outboard).
+  let tRadLo = 1e9, tRadHi = -1e9, tDepLo = 1e9, tDepHi = -1e9;
+  let tDLo = 1e9, tDHi = 0, sRad = [], sDep = [];
+  for (const steer of [-1, -0.55, 0, 0.55, 1]) {
+    const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, height: 1.76 } };
+    for (let i = 0; i <= 240; i++)
+      poseDriver(person, steer * Math.min(1, i / 120), 0,
+        { t: i / 60 });
+    for (const sd of ["L", "R"]) {
+      const m = tipDist(person.userData.bones, "thumb3" + sd);
+      tRadLo = Math.min(tRadLo, m.rad); tRadHi = Math.max(tRadHi, m.rad);
+      tDepLo = Math.min(tDepLo, m.dep); tDepHi = Math.max(tDepHi, m.dep);
+      tDLo = Math.min(tDLo, m.d); tDHi = Math.max(tDHi, m.d);
+      if (steer === 0) { sRad.push(m.rad); sDep.push(m.dep); }
+    }
+  }
+  check(`thumb tip on front face steer -1..1 (rad ${tRadLo.toFixed(0)}`
+    + `..${tRadHi.toFixed(0)} dep ${tDepLo.toFixed(0)}..${tDepHi.toFixed(0)}`
+    + ` d ${tDLo.toFixed(0)}..${tDHi.toFixed(0)}mm)`,
+    tRadLo >= -6 && tRadHi <= 22 && tDepLo >= 10 && tDepHi <= 24
+    && tDLo >= 15 && tDHi <= 28);
+  check(`thumb tip front face straight (rad ${sRad.map(x => x.toFixed(0))}`
+    + ` dep ${sDep.map(x => x.toFixed(0))}mm)`,
+    sRad.every(x => x >= -2 && x <= 10)
+    && sDep.every(x => x >= 14 && x <= 20));
+  // Gear hand thumb untouched by the wheel opposition offsets:
+  // left thumb stays far from the rim, right thumb keeps contact.
+  const gp = { userData: { bones: makeBoneRig(),
+    baseHipsY: 0.94, height: 1.76 } };
+  for (let i = 0; i <= 120; i++)
+    poseDriver(gp, 0, Math.min(1, i / 60), { t: i / 60, gear: 2 });
+  const gL = tipDist(gp.userData.bones, "thumb3L");
+  const gR = tipDist(gp.userData.bones, "thumb3R");
+  check(`gear thumb off rim, wheel thumb on face (L d${gL.d.toFixed(0)}`
+    + ` R rad${gR.rad.toFixed(0)}/dep${gR.dep.toFixed(0)}mm)`,
+    gL.d >= 250 && gR.rad >= -2 && gR.rad <= 10
+    && gR.dep >= 14 && gR.dep <= 20);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

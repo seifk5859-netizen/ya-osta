@@ -271,7 +271,7 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
   return {
     wheel: s * 2.4, // rotation.z الطارة في المضيف بنفس الإشارة
     handWheel: (travelL + travelR) / 2, reverse01: rev,
-    travelL, travelR, openL, openR,
+    travelL, travelR, openL, openR, gearGate, // r236 بوابة إبهام الطارة
     thighX: -1.42, shinX: 1.34,
     footLX: 0.10 - thr * 0.22 - brk * 0.10, shinLX: 1.34 - brk * 0.06,
     footRX: 0.10 - clu * 0.30, shinRX: 1.34 - clu * 0.14,
@@ -470,5 +470,30 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   }
   curlHand(b, "R", wheelGrip, thumbScratch, wheelFan);
   curlHand(b, "L", gearGrip, gearThumbScratch, gearFan);
+  /* r236 مقابلة إبهام الطارة (12 مراجعة): طرف الإبهام كان
+     rad+28/dep+11مم مستقيمًا وrad حتى +42 عند آخر لفة — برّه
+     محيط الطارة لا ضاغط على وجهها، ومسح THUMB_GRIP أثبت إن
+     القيم وحدها ما تنزلش rad تحت ~25 لأن المشط مربوط بثلاثة
+     محاور في curlHand. إزاحات بعد curlHand هنا فقط (سابقة
+     bagGrip) مقاسة FK: الطرف rad 0..19/dep 12..22 عبر
+     steer -1..1 بالإيدين (d 17..24، نصف سمك الأنبوب 18.9).
+     x بنفس الإشارة وy/z بعكسها بين اليدين (مرآة). الإزاحة
+     تتلاشى بدري مع فتح إعادة الإمساك (keep يموت عند
+     open=0.35 قبل بدء السفر) فالإبهام يفك القفل أولًا ولا
+     ينجرّ على الوجه، وتموت لليد الشمال بـgearGate لا
+     gearBlend البطيء فلا تقاتل قبضة الفتيس. بلا إغلاق:
+     الشكل الحي واختراق السطح لسه محتاجين close-up. */
+  const keepR = 1 - sstep01(a.openR / 0.35);
+  const keepL = (1 - sstep01(a.openL / 0.35)) * a.gearGate;
+  if (b.thumb1R) { b.thumb1R.rotation.x += 0.34 * keepR;
+    b.thumb1R.rotation.y -= 0.29 * keepR;
+    b.thumb1R.rotation.z -= 0.22 * keepR; }
+  if (b.thumb2R) { b.thumb2R.rotation.x -= 0.24 * keepR;
+    b.thumb2R.rotation.z += 0.05 * keepR; }
+  if (b.thumb1L) { b.thumb1L.rotation.x += 0.34 * keepL;
+    b.thumb1L.rotation.y += 0.29 * keepL;
+    b.thumb1L.rotation.z += 0.22 * keepL; }
+  if (b.thumb2L) { b.thumb2L.rotation.x -= 0.24 * keepL;
+    b.thumb2L.rotation.z -= 0.05 * keepL; }
   return a;
 }
