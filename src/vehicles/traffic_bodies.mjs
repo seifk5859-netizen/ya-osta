@@ -937,7 +937,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   // tiles kept by mergeRows' UV remap): 4 wheel draws per vehicle,
   // not 8. Wheels do not cast shadows — the body silhouette covers
   // them and the shadow pass doubles every caster's draw.
-  const wheels = [], frontPivots = [], wheelMeshes = [];
+  const wheels = [], frontPivots = [], wheelMeshes = [], wheelPivots = [];
   const wheelWidth = type === "motorcycle" ? 0.09 : type === "truck" ? 0.30 : 0.22;
   const wheelGeo = cachedGeo(THREE, `${type}|wheel`, () => mergeRows(THREE, [
     C("tyre", 0, 0, 0, spec.wheelRadius, wheelWidth, 20, 0, 0, 0, 0x3a3d40),
@@ -962,6 +962,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     pivot.add(spin);
     vehicle.add(pivot);
     wheels.push(spin);
+    wheelPivots.push(pivot);
     if (front) frontPivots.push(pivot);
   }
   // Near detail: microbus interior / motorcycle rider, ONE merged
@@ -1115,6 +1116,12 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   let disposed = false;
   vehicle.userData = {
     wheels, frontPivots, calipers: [], steeringWheel: null,
+    // Suspension travel per wheel (speed bumps), same contract as
+    // buildCar; motorcycle has 2 wheels: [front, rear] from the host.
+    setWheelTravel: (travel) => {
+      for (let i = 0; i < wheelPivots.length; i++)
+        wheelPivots[i].position.y = spec.wheelRadius + (travel?.[i] ?? 0);
+    },
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     indMat: registry.indMat ?? null,
     setIndicator: (side, on) => setIndicator(registry.indMat, side, on),
