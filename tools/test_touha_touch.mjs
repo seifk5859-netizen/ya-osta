@@ -707,7 +707,7 @@ console.log(`touha touch tests round44: ${n}/${n} passed`);
 {
   ok(TOUCH_CONTROLS_CSS.includes('@media (min-width:641px){#touha-drive{padding-left:calc(126px'), 'r45 wide screens clear big speedo/minimap');
   ok(TOUCH_CONTROLS_CSS.includes('@media (max-height:420px){#touha-drive{padding-right:calc(118px'), 'r45 landscape cluster clears minimap with gap');
-  ok(TOUCH_CONTROLS_CSS.includes('#objective{top:calc(112px'), 'r45 objective not buried between phone btn and top panel');
+  ok(TOUCH_CONTROLS_CSS.includes('#objective{top:calc(120px'), 'r45 objective not buried between phone btn and top panel');
   ok(TOUCH_CONTROLS_CSS.includes('#touha-drive .td-row{gap:10px}'), 'r45 landscape pedal gap 10px');
   const prevStorage45 = globalThis.localStorage;
   globalThis.localStorage = { getItem: () => null, setItem: () => {} };

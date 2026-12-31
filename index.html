@@ -85,7 +85,7 @@
 <body>
 <!-- r92 لوحة تشخيص/لوج (سيف 2026-12-31): قياسات حية وأحداث قابلة للنسخ من موبايله نفسه،
      تشتغل من أول لحظة قبل شاشة التحميل فتمسك فشل 18% وتجميد الأزرار بسببهم الحقيقي -->
-<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:40px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation">🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
+<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:48px;min-width:48px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation"><!-- diagTouch114 زر اللوج كان 40px وحده تحت معيار 48px لباقي أزرار اللعبة والتشخيص -->🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
 <div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:flex;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
     <b style="color:#ffd54f;font-size:16px">🧾 لوحة التشخيص</b>
@@ -672,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r113 · 2026-12-31'; // توحة جولة 113 فوق رأس 6524d8f1970a: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r114 · 2026-12-31'; // توحة جولة 114 فوق رأس 0b420353ae89: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
