@@ -71,6 +71,140 @@
 </script>
 </head>
 <body>
+<!-- r84 شاشة تحميل حقيقية (سيف 2026-12-31): تقدم مربوط بمراحل bootPhase الفعلية وموارد الشبكة، زر بدء مقفول لحد الجاهزية، خطأ صريح وإعادة محاولة بدل شاشة سودا -->
+<div id="yaLoader" dir="rtl" role="dialog" aria-modal="true" aria-label="شاشة تحميل اللعبة" style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#07111dcc,#07111df2),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#fff">
+  <div style="background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
+    <div style="font-size:44px;line-height:1">🚖🌊</div>
+    <h1 style="margin:8px 0 4px;font-size:30px;color:#ffd54f">وردية بحر النور</h1>
+    <p style="margin:0 0 16px;opacity:.85;line-height:1.8">بنجهّز المدينة والتاكسي والناس… استنى لما الشريط يكمّل عشان الوردية تبدأ سليمة.</p>
+    <div style="height:16px;background:#0009;border:1px solid #fff3;border-radius:99px;overflow:hidden" role="progressbar" aria-label="تقدم التحميل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="yaLoadBarWrap">
+      <div id="yaLoadBar" style="height:100%;width:2%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .35s ease"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px">
+      <b id="yaLoadStage" style="text-align:right">بنحمّل ملفات اللعبة… 📦</b>
+      <b id="yaLoadPct" dir="ltr" style="color:#ffd54f;font-size:20px">2%</b>
+    </div>
+    <ul id="yaLoadSteps" style="list-style:none;margin:14px 0 4px;padding:0;text-align:right;line-height:2;font-size:15px;opacity:.95">
+      <li data-at="8">⏳ ملفات اللعبة</li>
+      <li data-at="18">⏳ التكستشرات</li>
+      <li data-at="28">⏳ بناء المدينة والشوارع</li>
+      <li data-at="45">⏳ التاكسي والمرور</li>
+      <li data-at="65">⏳ الشخصيات والركاب</li>
+      <li data-at="75">⏳ الموبايل والتحكم</li>
+      <li data-at="92">⏳ الرسوميات والصوت</li>
+    </ul>
+    <p id="yaLoadError" hidden style="background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:12px;padding:12px;line-height:1.8"></p>
+    <button id="yaLoadStart" disabled style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;min-height:52px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200;opacity:.45">بنحمّل… ⏳</button>
+    <button id="yaLoadRetry" hidden style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة المحاولة 🔄</button>
+    <button id="yaLoadNewGame" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">🗑️ وردية جديدة (مسح الحفظ)</button>
+    <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65;margin:12px 0 0">build ?</p>
+  </div>
+</div>
+<script>
+(function () {
+  var loader = document.getElementById('yaLoader');
+  var bar = document.getElementById('yaLoadBar');
+  var wrap = document.getElementById('yaLoadBarWrap');
+  var pctEl = document.getElementById('yaLoadPct');
+  var stageEl = document.getElementById('yaLoadStage');
+  var errEl = document.getElementById('yaLoadError');
+  var startBtn = document.getElementById('yaLoadStart');
+  var retryBtn = document.getElementById('yaLoadRetry');
+  var newGameBtn = document.getElementById('yaLoadNewGame');
+  var steps = Array.prototype.slice.call(document.querySelectorAll('#yaLoadSteps li'));
+  var pct = 2, ready = false, failed = false, resources = 0, textures = 0;
+  var arabicDigits = {'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9};
+  function setPct(next, stage) {
+    if (failed) return;
+    pct = Math.max(pct, Math.min(100, Math.round(next)));
+    bar.style.width = pct + '%';
+    wrap.setAttribute('aria-valuenow', String(pct));
+    pctEl.textContent = pct + '%';
+    if (stage) stageEl.textContent = stage;
+    steps.forEach(function (li) {
+      var at = +li.getAttribute('data-at');
+      li.textContent = (pct >= at ? '✅ ' : '⏳ ') + li.textContent.replace(/^[✅⏳]\s*/, '');
+      li.style.opacity = pct >= at ? '1' : '.55';
+    });
+  }
+  function fail(message) {
+    if (ready || failed) return;
+    failed = true;
+    stageEl.textContent = 'التحميل وقف ⚠️';
+    errEl.hidden = false;
+    errEl.textContent = message || 'حصلت مشكلة أثناء التحميل. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.';
+    startBtn.hidden = true;
+    retryBtn.hidden = false;
+    newGameBtn.hidden = false;
+  }
+  function makeReady() {
+    if (ready || failed) return;
+    ready = true;
+    setPct(100, 'جاهز ✅ المدينة والتاكسي والناس في مكانهم');
+    startBtn.disabled = false;
+    startBtn.style.opacity = '1';
+    startBtn.textContent = 'ابدأ الوردية ▶';
+    startBtn.focus({ preventScroll: true });
+  }
+  // تقدم الموارد الفعلي قبل ما وحدة اللعبة تبدأ مراحل البناء
+  try {
+    var po = new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (e) {
+        resources++;
+        if (/\.webp(\?|$)/.test(e.name)) textures++;
+      });
+      if (pct < 18) setPct(Math.min(18, 2 + resources * 0.5), textures ? 'بنحمّل التكستشرات… 🎨' : 'بنحمّل ملفات اللعبة… 📦');
+    });
+    po.observe({ type: 'resource', buffered: true });
+  } catch (e) {}
+  // مراحل البناء الحقيقية: bootPhase بتكتب اسم المرحلة ونسبتها على زر البدء الأصلي
+  function watchGameButton() {
+    var b = document.getElementById('startBtn');
+    if (!b) { setTimeout(watchGameButton, 100); return; }
+    function sync() {
+      var label = (b.textContent || '').trim();
+      if (!b.disabled && /ابدأ الوردية/.test(label)) { makeReady(); return; }
+      if (/إعادة المحاولة/.test(label)) { fail('التحميل طول عن اللازم، غالبًا الشبكة بطيئة أو ملف ما وصلش. دوس إعادة المحاولة.'); return; }
+      var m = label.match(/([٠-٩0-9]+)\s*[٪%]/);
+      if (m) {
+        var n = m[1].split('').map(function (c) { return arabicDigits[c] != null ? arabicDigits[c] : c; }).join('');
+        setPct(Math.max(18, +n), label.replace(/\s*[٠-٩0-9]+\s*[٪%]\s*$/, ''));
+      }
+    }
+    new MutationObserver(sync).observe(b, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    sync();
+  }
+  watchGameButton();
+  addEventListener('error', function (e) {
+    if (ready) return;
+    var target = e && e.target;
+    if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+      fail('ملف من ملفات اللعبة ما اتحمّلش. اتأكد من النت ودوس إعادة المحاولة.');
+    }
+  }, true);
+  addEventListener('unhandledrejection', function () {
+    if (!ready && pct < 20) fail('وحدة اللعبة ما بدأتش. اتأكد من النت ودوس إعادة المحاولة.');
+  });
+  setTimeout(function () {
+    if (!ready && !failed && pct < 20) fail('التحميل طول عن اللازم، غالبًا الشبكة بطيئة أو ملف ما وصلش. دوس إعادة المحاولة.');
+  }, 60000);
+  startBtn.addEventListener('click', function () {
+    if (!ready) return;
+    var b = document.getElementById('startBtn');
+    loader.style.transition = 'opacity .35s ease';
+    loader.style.opacity = '0';
+    setTimeout(function () { loader.remove(); }, 380);
+    if (b && !b.disabled) b.click();
+  });
+  retryBtn.addEventListener('click', function () { location.reload(); });
+  newGameBtn.addEventListener('click', function () {
+    try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch (e) {}
+    location.reload();
+  });
+  setPct(2, 'بنحمّل ملفات اللعبة… 📦');
+})();
+</script>
+
 <div id="game"></div>
 
 <div class="hud" id="objective">🚖 روح للراكب اللي بيشاور لك</div>
@@ -131,7 +265,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r83 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
+const BUILD_STAMP = 'build r84 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
