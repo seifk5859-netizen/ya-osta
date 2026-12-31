@@ -1116,7 +1116,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r199 · 2026-12-31'; // r199 توحة فوق r198
+const BUILD_STAMP = 'build r200 · 2026-12-31'; // r200 تامر فوق r199: خلوص ماشي آمن + فرملة متدرجة
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1168,7 +1168,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedClearanceBlock, pedBrakeSpeed } from './src/vehicles/drive-assist.mjs';
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_WHEEL_SIGN } from './src/vehicles/car_model.mjs';
@@ -4629,13 +4629,14 @@ function step(dt) {
       let pedHit = false;
       const intended162 = gas ? 1 : brake ? -1 : Math.sign(player.speed);
       const testPed = (x, z) => { const dx = x - player.pos.x, dz = z - player.pos.z;
-        const along162 = dx * fx + dz * fz;
-        return pedBlocksDrive(along162, dx * fz - dz * fx, intended162); }; // r197 ماشي جنب العربية (along≈0) كان يحبس البنزين والرجوع معًا للأبد (لعب r193/r194 سرعة0)؛ الحبس للي قدام اتجاه الحركة فعلًا بس والهروب دايمًا موجود
+        const along162 = dx * fx + dz * fz, side162 = dx * fz - dz * fx;
+        return pedBlocksDrive(along162, side162, intended162, player.speed)
+          || pedClearanceBlock(along162, side162, intended162, player.speed); }; // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
       for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlocker197 = w; break; }
       // r198 بنزين مطوّل سرعة0: الماشي الواقف قدام التاكسي يوسّع جانبيًا
       // بعد ثانية دعس بدل حبس أبدي، وبإعلان مرة واحدة (فوق pedBlocksDrive r197).
-      if (pedBlocker197 && gas && Math.abs(player.speed) < 0.35) {
+      if (pedBlocker197 && (gas || brake) && Math.abs(player.speed) < 0.35) {
         step.pedAside197 = (step.pedAside197 || 0) + dt;
         if (step.pedAside197 > 1) {
           const side197 = ((pedBlocker197.mesh.position.x - player.pos.x) * fz
@@ -4652,7 +4653,10 @@ function step(dt) {
       if (pedHit) step.lastPedBlockAt = performance.now(); // سبب معلن في بانر الوقوف لا سرعة0 صامتة
       lastDriveDiag1149 = { throttle: throttle1149, pedBlock: pedHit, collideBlock: collideHit1149 };
       if (pedHit && Math.abs(player.speed) > .02) {
-        vehicle.speed = 0; // r76 وقوف كامل لا زحف خلال جسم ماشي بدوسة مستمرة تحت عتبة 0.35
+        // r200 فرملة متدرجة قوية 8م/ث² من السرعة بدل تصفير لحظي (حيطة
+        // خفية seq983)؛ الكشف المبكر حسب السرعة يديها مسافة الوقوف.
+        // عند الوقوف تقريبًا تثبيت صلب حتى لا تزحف العربية خلال الماشي.
+        vehicle.speed = Math.abs(player.speed) <= 0.35 ? 0 : pedBrakeSpeed(player.speed, dt);
         player.speed = vehicle.speed;
         if (pedHitCd <= 0) { pedHitCd = 1.2; game.comfort = clamp(game.comfort - 18, 0, 100);
           slice?.sfx?.('crash'); toast('حاسب! كنت هتخبط حد ماشي 🚶'); }
