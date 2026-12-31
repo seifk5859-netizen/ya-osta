@@ -847,6 +847,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
+      if (e.isTrusted === false && e.__yaRescue275 !== true) return; /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
+      if (e.isTrusted === false && e.__yaRescue275 !== true) return; /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted && state.active.has(e.pointerId ?? 0)) { reduce('up', e.pointerId ?? 0, kind); emit(); } return; } /* r241 رفع ماوس ضائع بره النافذة كان يعلّق البنزين؛ حدث حقيقي بلا ضغط = تحرير، والاصطناعي متجاهَل */ /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
@@ -918,10 +920,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   let destroyed = false;
   const onBlur = () => { startX.clear(); lastHit.clear(); greyInteractPids.clear(); /* r224 إصبع تفاعل رمادي قديم كان يطلق تفاعلًا ثانيًا */ endLook('blur'); reduce('blur', 0, null); emit(); };
   const onVis = () => { if (doc.hidden) { startX.clear(); lastHit.clear(); greyInteractPids.clear(); /* r231 إصبع رمادي نجا من إخفاء/بوز فأطلق تفاعلًا ثانيًا بلا دوسة */ endLook('hidden'); reduce('hidden', 0, null); emit(); } };
-  const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
+  const onKeyUp = e => { if (e.isTrusted === false) return; if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     const had = anyPointer(state, 'kbd:' + e.key);
     if (had) { reduce('up', 'kbd:' + e.key, 'gas'); emit(); } }; // up واحد يحرر كل الحاويات: شبكة أمان أي keyup في المستند
-  const onPointerEnd = e => { if (destroyed || (e.type === 'lostpointercapture' && (e.buttons ?? 0) > 0)) return; // r167 التقاط ضاع والضغط حي: لا تحرير
+  const onPointerEnd = e => { if (e.isTrusted === false) return; /* r285 رفع اصطناعي كان يحرر بنزينًا حقيقيًا */ if (destroyed || (e.type === 'lostpointercapture' && (e.buttons ?? 0) > 0)) return; // r167 التقاط ضاع والضغط حي: لا تحرير
     if (e.type !== 'pointercancel' && e.type !== 'lostpointercapture' && e.button !== undefined && e.button !== 0) return; // pointercancel زرّه -1: تجاهله يعلّق دواسة لو فشل الالتقاط ورفع الإصبع بره الزر
     const pid = e.pointerId ?? 0; startX.delete(pid); lastHit.delete(pid); greyInteractPids.delete(pid); /* r231 رفع إصبع رمادي (ماوس pid=1 دائمًا) كان يسيبه مسجلًا للأبد فيطلق تفاعلًا مكررًا عند تغير السياق */
     try { lookEv.type = 'up'; lookEv.pointerId = pid; lookEv.x = e.clientX; lookEv.y = e.clientY; lookEv.pointerType = e.pointerType ?? null;
@@ -935,7 +937,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   globalThis.addEventListener?.('lostpointercapture', onPointerEnd); // r167 up ضائع بره الزر لا يعلّق دواسة
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);
-  globalThis.addEventListener?.('blur', onBlur);
+  globalThis.addEventListener?.('blur', onBlur); globalThis.addEventListener?.('pagehide', onBlur); /* r285 bfcache بلا visibilitychange كان يرجع بحالة ممسوكة */
   let lastVW = globalThis.innerWidth ?? 0, lastVH = globalThis.innerHeight ?? 0;
   const onResize85 = () => { const w = globalThis.innerWidth ?? 0, h = globalThis.innerHeight ?? 0;
     const flipped = (lastVW > lastVH) !== (w > h) && lastVW && lastVH; lastVW = w; lastVH = h;
@@ -975,7 +977,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     lookEl = doc.createElement('div'); lookEl.id = 'touha-look';
     lookEl.setAttribute?.('aria-hidden', 'true');
     const lookHandler = type => e => {
-      if (destroyed || !enabled) return;
+      if (destroyed || !enabled || e.isTrusted === false) return; /* r285 نظر اصطناعي كان يدير الكاميرا ويقتل سحبًا حقيقيًا */
       if (type === 'move' && e.isTrusted !== false && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) /* r242 حركة نظر اصطناعية كانت تقتل سحبًا حقيقيًا */ { if (lookState.pointer !== null && lookState.pointerType !== 'touch') endLook('reset'); return; } // r68 مرور ماوس على جهاز هجين لا يقتل سحب نظر بالإصبع // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60)) return; /* r252 راحة يد كانت تصبح مؤشر النظر وتدير الكاميرا */
       if (type === 'down' && ((e.button ?? 0) !== 0 || state.active.has(e.pointerId ?? 0))) return; // إصبع زر لا يتحول نظر
@@ -1045,12 +1047,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       try { wheelEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.();
       evScratch.type = 'wheelDown'; evScratch.pointerId = e.pointerId ?? 0; evScratch.control = null; evScratch.dx = 0; evScratch.sens = 1;
       evScratch.x = e.clientX ?? 0; reduceTouchEvent(state, evScratch); emit(); };
-    const wMove = e => { if (destroyed || !enabled) return;
+    const wMove = e => { if (destroyed || !enabled || e.isTrusted === false) return; /* r285 حركة طارة اصطناعية كانت توجه */
       if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted) { reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); } return; } /* r241 سحب طارة ماوس بلا ضغط كان يفضل عالقًا في hover */
       e.preventDefault?.();
       reduce('wheelDrag', e.pointerId ?? 0, null, (e.clientX ?? 0) - state.wheel.startX, touchSettings.steerSensitivity); emit(); };
-    const wUp = e => { if (e.type === 'pointerup' && e.button !== undefined && e.button !== 0) return; /* r247 إفلات يمين كان يقتل سحب طارة بالشمال */ if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
+    const wUp = e => { if (e.isTrusted === false) return; if (e.type === 'pointerup' && e.button !== undefined && e.button !== 0) return; /* r247 إفلات يمين كان يقتل سحب طارة بالشمال */ if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
       reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); };
     for (const [t, f] of [['pointerdown', wDown], ['pointermove', wMove], ['pointerup', wUp], ['pointercancel', wUp], ['lostpointercapture', wUp], ['contextmenu', e => e.preventDefault?.()]]) { /* r231 قائمة سياق الطارة */
       wheelEl.addEventListener(t, f); wheelHandlers.push([t, f]); }
@@ -1066,7 +1068,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       for (const [k2, b2] of Object.entries(btns))
         b2.setAttribute?.('aria-disabled', String(!enabled || (k2 === 'interact' && interactCtx === null)));
       if (lookEl) lookEl.style.pointerEvents = enabled ? '' : 'none'; // طبقة نظر معطّلة لا تبلع لمس المضيف
-      if (!enabled) { greyInteractPids.clear(); startX.clear(); lastHit.clear(); hideHint(); hideSteerHint(); endLook('reset'); reduce('reset', 0, null); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
+      if (!enabled) { for (const b3 of Object.values(btns)) try { b3.blur?.(); } catch {} /* r285 تركيز عالق عبر البوز: مسافة الاستئناف كانت تدوس البنزين */ greyInteractPids.clear(); startX.clear(); lastHit.clear(); hideHint(); hideSteerHint(); endLook('reset'); reduce('reset', 0, null); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
       else scheduleHint();
       return enabled; },
     addCallbacks(cbs = {}) { if (destroyed || !cbs || typeof cbs !== 'object') return () => false;

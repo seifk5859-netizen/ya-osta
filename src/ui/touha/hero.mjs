@@ -35,7 +35,7 @@ export const HERO = Object.freeze({
   walkSpeed: 1.6, runSpeed: 4.2,
 });
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : 0));
+const clamp = (v, a, b) => Number.isNaN(+v) ? 0 : Math.max(a, Math.min(b, +v)); /* r285 Infinity كانت صفرًا لا تشبعًا لطرف النطاق */
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /* زوايا السواقة بـIK عظمتين حقيقي (قياس FK قبلها: الرسغان كانا

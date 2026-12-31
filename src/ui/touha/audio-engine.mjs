@@ -502,7 +502,7 @@ export function createAudioEngine(opts = {}) {
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime((Math.max(950, 760 + rpm * (moto ? 2400 : 1250)) + load * 450) * (1 - cabin * 0.15), t, 0.08); /* r185 دمج: لو-باس واسع + عامل كابينة أخف */
         try { engine.filter.Q.setTargetAtTime(Math.min(1.4, 0.8 + load * 0.5 + (gear === -1 ? 0.1 : 0)), t, 0.1) /* r204 Q رنين +15dB */; } catch {} // r127 رنين عادم يفتح مع الدعسة لا فلتر ثابت
-        const baseGain187 = (AUDIO_LEVELS.engineIdle + load * (gear === 0 ? 0.046 : AUDIO_LEVELS.engineLoad) + rpm * AUDIO_LEVELS.engineRpm) /* r188 سلانسيه مسموع على سماعة موبايل لا مدفون تحت الأجواء، والسقف الأقصى أقل */ * (1 - cabin * 0.18) * distGain; engine.baseGain269 = baseGain187; engine.g.gain.setTargetAtTime(baseGain187 * (hornNode ? 0.5 : 1) /* r270 أتمتة موتور بنفس داكينج الكلاكس الأعمق */, t, 0.045); /* r269 أتمتة موتور لا تلغي داكينج الكلاكس */ /* r247 دعسة كانت تتأخر سمعيًا 270ms ل95% */ // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
+        const baseGain187 = (AUDIO_LEVELS.engineIdle + load * (gear === 0 ? 0.046 : AUDIO_LEVELS.engineLoad) + rpm * AUDIO_LEVELS.engineRpm) /* r188 سلانسيه مسموع على سماعة موبايل لا مدفون تحت الأجواء، والسقف الأقصى أقل */ * (1 - cabin * 0.18) * distGain; engine.baseGain269 = baseGain187; engine.g.gain.setTargetAtTime(baseGain187 * (duckState280 ? 0.5 : 1) /* r285 نبضة كلاكس كانت تفقد داكينج الموتور بعد 100ms */ /* r270 أتمتة موتور بنفس داكينج الكلاكس الأعمق */, t, 0.045); /* r269 أتمتة موتور لا تلغي داكينج الكلاكس */ /* r247 دعسة كانت تتأخر سمعيًا 270ms ل95% */ // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(16, f), t, 0.05); // AM بتردد الإشعال نفسه لا نصفه
@@ -510,14 +510,14 @@ export function createAudioEngine(opts = {}) {
         try { engine.rdepth?.gain.setTargetAtTime((1 - rpm) * (1 - load * 0.7) * 16, t, 0.12); engine.rough?.frequency.setTargetAtTime(6.5 + rpm * 9, t, 0.15); } catch {} // r217 صيد سلانسيه بطيء 6.5Hz يسرع مع اللفات بدل 11 ثابتة، والخشونة تموت مع الحمل — نفس LFO الموجود، صفر أصوات جديدة
         const barkBase256 = 0.09 + load * 0.06 + rpm * 0.02, intakeBase256 = load * load * (0.012 + rpm * 0.02), noiseBase256 = 0.06 + load * (gear === 0 ? 0.024 : 0.034) + rpm * 0.02 + (gear === -1 ? 0.02 * Math.max(speed01, rpm * 0.7) : 0); /* r256 خط أساس واحد للأساس والسبايك والرجوع: سبايك محسوب من أساس قديم كان هبطة -4.1dB لحظة الدعسة */
         try { engine.intakeFilter?.frequency.setTargetAtTime(900 + rpm * 900 + load * 300, t, 0.1);
-          engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (1 - cabin * 0.5) * distGain, t, 0.1); /* r252 سحب مدفون */ } catch {}
+          engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.5) * distGain, t, 0.1); /* r252 سحب مدفون */ } catch {}
         try { engine.barkFilter?.frequency.setTargetAtTime(300 + rpm * 520 + load * 160, t, 0.08);
-          engine.barkGain?.gain.setTargetAtTime(barkBase256 * (1 - cabin * 0.35) * distGain, t, 0.08); /* r252 نباح عادم كان -21dB تحت جسم الموتور فالموتور عقيم */ } catch {} /* r181 نباح يعلو مع الحمل */
+          engine.barkGain?.gain.setTargetAtTime(barkBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t, 0.08); /* r252 نباح عادم كان -21dB تحت جسم الموتور فالموتور عقيم */ } catch {} /* r181 نباح يعلو مع الحمل */
         try { engine.noiseSrc?.playbackRate.setTargetAtTime(0.65 + rpm * 1.05, t, 0.1); } catch {} // r127 نفخ العادم يسرع مع اللفات لا ضجيج بسرعة ثابتة
         try { engine.noiseFilter?.frequency.setTargetAtTime((430 + rpm * 650 /* r175 نفخ عادم سلانسيه في نطاق سماعة الموبايل */ + load * 340 + (gear === -1 ? 650 * Math.max(speed01, rpm * 0.7) : 0)) * (1 - cabin * 0.4), t, 0.08); // ريفرس: صفارة تروس فوق العادم
           engine.noiseGain?.gain.setTargetAtTime(noiseBase256 /* r252 نفخ عادم مدفون */ /* r188 ريفرس واقف لا يصفّر: إزاحة التروس تتناسب مع الحركة */ * (1 - cabin * 0.35) * distGain, t, 0.09); } catch {}
         try { engine.roadFilter?.frequency.setTargetAtTime(450 + speed01 * 650, t, 0.15); /* r188 وشوشة سرعة أقل: طريق/سحب كانا ينافسان جسم الموتور */
-          engine.roadGain?.gain.setTargetAtTime(speed01 * speed01 * 0.075 * (1 - cabin * 0.45) * distGain, t, 0.15); /* r252 طريق/سحب كان -31dB تحت الموتور */ } catch {}
+          engine.roadGain?.gain.setTargetAtTime(speed01 * speed01 * 0.075 * (duckState280 ? 0.5 : 1) /* r285 طبقات ضجيج الموتور كانت بره الداكينج فالكلاكس -1.5dB بس */ * (duckState280 ? 0.5 : 1) /* r285 طبقات ضجيج الموتور كانت بره الداكينج فالكلاكس -1.5dB بس */ * (1 - cabin * 0.45) * distGain, t, 0.15); /* r252 طريق/سحب كان -31dB تحت الموتور */ } catch {}
         /* رفع رجل فجأة من دعسة: فرقعة عادم قصيرة (burble) مرة
            واحدة مخنوقة، لا كل رفع صغير */
         /* r187 دعسة مفاجئة (tip-in): نباح سحب قصير مرة مخنوقة،
@@ -529,8 +529,8 @@ export function createAudioEngine(opts = {}) {
           // زيادة (نبضة burst كانت هتكسر سقف الأصوات واختبار الموتور).
           try { engine.barkGain?.gain.setTargetAtTime(Math.max(0.055, barkBase256 * 1.5) * (1 - cabin * 0.35) * distGain, t, 0.02); /* r256 سبايك من خط الأساس الحالي */ /* r231 سبايك tip-in بلا عامل كابينة كان يقفز +11.8dB سحب جوه الكابينة */
             engine.intakeGain?.gain.setTargetAtTime(Math.max(0.030, intakeBase256 * 1.5) * (1 - cabin * 0.5) * distGain, t, 0.02);
-            engine.barkGain?.gain.setTargetAtTime(barkBase256 * (1 - cabin * 0.35) * distGain, t + 0.14, 0.05); /* r252 رجوع نباح = خط الأساس */ /* r208 سبايك كان هدفًا نهائيًا يفضل دائم لو القيم ثبتت والنداء الجاي early-return */
-            engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (1 - cabin * 0.5) * distGain, t + 0.14, 0.05); } catch {}
+            engine.barkGain?.gain.setTargetAtTime(barkBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t + 0.14, 0.05); /* r252 رجوع نباح = خط الأساس */ /* r208 سبايك كان هدفًا نهائيًا يفضل دائم لو القيم ثبتت والنداء الجاي early-return */
+            engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.5) * distGain, t + 0.14, 0.05); } catch {}
         }
         if (engine.load > 0.55 && load < engine.load - 0.38 && rpm > 0.32
             && nowMs - (engine.burbleAt ?? 0) > 900) {
@@ -550,7 +550,7 @@ export function createAudioEngine(opts = {}) {
             engine.noiseGain?.gain.setTargetAtTime(Math.max(0.045, noiseBase256 * 1.6) * (1 - cabin * 0.35) * distGain, t, 0.015); /* r256 ضجيج نقلة من خط الأساس الحالي شامل حد الريفرس */ /* r231 سبايك ضجيج النقلة نسبي وبعامل كابينة */
             engine.barkGain?.gain.setTargetAtTime(barkBase256 * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r252 رجوع نباح = خط الأساس */ /* r208 رجوع مجدول: نقلة ثم سرعة ثابتة كانت تسيب bark عالي وintake ميت للأبد */
             engine.intakeGain?.gain.setTargetAtTime(intakeBase256 * (1 - cabin * 0.5) * distGain, t + 0.16, 0.05);
-            engine.noiseGain?.gain.setTargetAtTime(noiseBase256 * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r252 رجوع ضجيج = خط الأساس شامل حد الريفرس */ } catch {}
+            engine.noiseGain?.gain.setTargetAtTime(noiseBase256 * (duckState280 ? 0.5 : 1) * (1 - cabin * 0.35) * distGain, t + 0.16, 0.05); /* r252 رجوع ضجيج = خط الأساس شامل حد الريفرس */ } catch {}
         }
         if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.moto = moto; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {
@@ -574,10 +574,10 @@ export function createAudioEngine(opts = {}) {
       if (Math.abs(next - cabin) < 0.01) return cabin; cabin = next; // r66 عتبة كالأجواء
       if (engine) { engine.rpm = -1; engine.cabinDirty = true; } // r66 تطبيق كابينة مرة واحدة بلا تصفير autoAt كل تذبذب
       if (outside && ctx) { try { outside.frequency.setTargetAtTime(18000 * Math.pow(0.12, cabin) /* r275 لو-باس خارجي 900Hz مع كسب مخنوق دفن الشارع */, ctx.currentTime, 0.12); /* r247 إغلاق باب كان يتمطط 750ms */
-        outsideGain?.gain.setTargetAtTime((1 - cabin * 0.35) * ((hornNode || hornWant) ? 0.4 : 1), ctx.currentTime, 0.12) /* r275 تغيير كابينة أثناء الكلاكس كان يلغي داكينج الخارجي بقفزة +8dB */; } catch {} }
+        outsideGain?.gain.setTargetAtTime((1 - cabin * 0.35) * (duckState280 ? 0.4 : 1) /* r285 كابينة أثناء نبضة كانت تفك داكينج الخارجي */, ctx.currentTime, 0.12) /* r275 تغيير كابينة أثناء الكلاكس كان يلغي داكينج الخارجي بقفزة +8dB */; } catch {} }
       return cabin; }, // جوه العربية: الشارع مكتوم والموتور أعمق، بره يرجع مفتوح
     get engineOn() { return !!engine && ctx?.state !== 'closed'; },
-    close() { if (ambRetry205) { clearTimeout(ambRetry205); ambRetry205 = null; } try { if (visHandler242) globalThis.document?.removeEventListener?.('visibilitychange', visHandler242); visHandler242 = null; } catch {} if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } if (ambTimer) { clearTimeout(ambTimer); ambTimer = null; } radioStatic = null; radioStation = 'off'; radioPaused = false; ambienceLevel = 0; resumePending = false; const og = outsideGain, oc = outside, mc = master, cp = compNode, rb205 = radioBus; outsideGain = null; outside = null; compNode = null; radioBus = null; radioTuneUntil = 0; unlocked = false; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; generation += 1; engine = null; hornNode = null; noiseBuf = null; ambience = null; cabin = 0; transients.clear(); transients.clear(); hornCapped = false; hornWant = false; pendingHorn = 0; hornHeldSince = 0; /* lensFix151 إغلاق طويل لا يورّث سقف كلاكس منتهيًا */ if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; }
+    close() { duckState280 = null; if (hornPulseDuck270) { clearTimeout(hornPulseDuck270); hornPulseDuck270 = null; } /* r285 حالة داكينج عبرت الإغلاق فقتلت داكينج أول كلاكس بعد إعادة الفتح */ if (ambRetry205) { clearTimeout(ambRetry205); ambRetry205 = null; } try { if (visHandler242) globalThis.document?.removeEventListener?.('visibilitychange', visHandler242); visHandler242 = null; } catch {} if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } if (ambTimer) { clearTimeout(ambTimer); ambTimer = null; } radioStatic = null; radioStation = 'off'; radioPaused = false; ambienceLevel = 0; resumePending = false; const og = outsideGain, oc = outside, mc = master, cp = compNode, rb205 = radioBus; outsideGain = null; outside = null; compNode = null; radioBus = null; radioTuneUntil = 0; unlocked = false; active = 0; fading = 0; hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; generation += 1; engine = null; hornNode = null; noiseBuf = null; ambience = null; cabin = 0; transients.clear(); transients.clear(); hornCapped = false; hornWant = false; pendingHorn = 0; hornHeldSince = 0; /* lensFix151 إغلاق طويل لا يورّث سقف كلاكس منتهيًا */ if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; }
       if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       try { oc?.disconnect?.(); og?.disconnect?.(); mc?.disconnect?.(); cp?.disconnect?.(); rb205?.disconnect?.(); } catch {} // r66 فصل السلسلة كلها
       try { ctx?.close?.()?.catch?.(() => {}); } catch {}
@@ -782,7 +782,7 @@ export function createAudioEngine(opts = {}) {
     // تسقط عند السقف لا المحطة، تشويش تنقّل قصير ثم محطة واضحة،
     // واستئناف سياق معلّق عند التبديل/فك البوز (الضغطة في index تستدعي
     // unlock أولًا فالاستئناف داخل إيماءة المستخدم). كله مولّد محليًا.
-    setRadio(station) { const stopRadio = () => { for (const e of [...transients]) if (e.tag === 'radio') e.stop(); radioStatic = null; }; const st = ['off','shaabi','tarab','news'].includes(station) ? station : 'off';
+    setRadio(station) { const stopRadio = () => { for (const e of [...transients]) if (e.tag === 'radio') e.stop(); radioStatic = null; }; if (!['off','shaabi','tarab','news'].includes(station)) return radioStation; const st = station; /* r285 محطة مجهولة كانت تطفي الراديو */
       if (st === radioStation && (st === 'off' || radioTimer)) { if (st !== 'off' && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); return radioStation; }
       stopRadio(); radioStation = st; radioStep = 0; radioTuneUntil = 0; // r72 نغمة المحطة القديمة لا تكمل فوق الجديدة/بعد القفل
       if (radioTimer) { clearInterval(radioTimer); radioTimer = null; }
@@ -803,7 +803,7 @@ export function createAudioEngine(opts = {}) {
             const entry = registerTransient(src, [src, bp, g]);
             entry.tag = 'radio'; radioStatic = entry;
             src.onended = () => { if (radioStatic === entry) radioStatic = null; entry.finish(); };
-            src.start(); }
+            try { try { src.start(); } catch { if (radioStatic === entry) radioStatic = null; entry.finish?.(false); } } /* r285 فشل start وشوشة كان يسرّب صوتًا من السقف للأبد */ catch { if (radioStatic === entry) radioStatic = null; entry.finish?.(false); } } /* r285 فشل start وشوشة كان يسرّب صوتًا من السقف للأبد */
         } catch {} }
         if (ctx.currentTime < radioTuneUntil) return; // لسه بنتنقّل: الوشوشة بس، النغمة تبدأ واضحة
         const s = radioStep++;

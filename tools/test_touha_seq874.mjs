@@ -390,7 +390,7 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stance=hero269.gaitAngles(-Math.PI/2,0).shinLX, swing=hero269.gaitAngles(Math.PI/2-0.55,0).shinLX;
   const stanceRun=hero269.gaitAngles(-Math.PI/2,1).shinLX, swingRun=hero269.gaitAngles(Math.PI/2-0.55,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
-ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('hornNode ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
+ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('duckState280 ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
 ok(tch194.includes("e.isTrusted === false && e.__yaRescue275 !== true") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
@@ -467,6 +467,25 @@ ok(tch194.includes("['gearDown', '−', 'غيار أقل', 1, 1, 0], ['clutch'")
     try { new Function(stripped); } catch(e) { if (!/await|return/.test(String(e))) syntaxOk=false; } }
   ok(syntaxOk, 'r280 index inline scripts parse (syntax error no longer passes green)'); }
 
+
+// r285 فحوص عدسات الجولة الـ12
+ok(idx.indexOf('type="importmap"') < idx.indexOf('rel="modulepreload"') && idx.includes('__touhaWatchdog285'), 'r285 importmap before modulepreload (Firefox boots), watchdog recoverable');
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'delivery',id:'7',text:'d',fare:50,expiresIn:30});
+  st.nextOffer={kind:'job',id:'7',text:'j',fare:40,expiresIn:30,queuedAge:0};
+  const r=phn231.restoreJob(st,{id:'99',kind:'job',text:'x',fare:50,stage:'pickup'});
+  ok(r.expiredQueued?.kind==='job', 'r285 restoreJob reports displaced queued same id different kind'); }
+{ const st=phn231.restorePhoneState({battery:0.9,wallet:1,offer:{id:'o285',kind:'job',text:'x',fare:50,expiresIn:30}},'3600');
+  ok(st.offer===null, 'r285 string save age expires offer'); }
+{ const st=phn231.createPhoneState(); st.activeJob={id:'a',kind:'job',stage:'pickup',fare:50};
+  st.nextOffer={id:'q',kind:'job',text:'x',fare:50,expiresIn:0,queuedAge:0};
+  const r=phn231.tickOffer(st,10);
+  ok(r.expiredQueued?.id==='q' && st.nextOffer===null, 'r285 tick during job clears stale queued'); }
+{ const hero=mov231.createHeroState(); let maxMis=0;
+  for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[]); maxMis=Math.max(maxMis,r.misalign); }
+  ok(maxMis<1.2, 'r285 pure strafe misalignment capped maxMis='+maxMis.toFixed(2)); }
+ok(tch194.includes('pagehide') && tch194.includes('انزلاق اصطناعي كان يقلب'), 'r285 synthetic slide guard + pagehide');
+ok(aud.includes('duckState280 = null') && aud.includes('طبقات ضجيج الموتور كانت بره الداكينج'), 'r285 duck noise layers + close reset');
+
 assert.deepEqual(fails229, [], 'r280 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 267, 'r280 expected check count, deletion must not pass silently');
+assert.equal(n, 274, 'r280 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);
