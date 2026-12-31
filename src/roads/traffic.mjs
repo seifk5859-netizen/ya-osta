@@ -652,8 +652,11 @@ function yieldGap(graph, vehicles, v) {
         }
       }
       if ((o.turn || approachingTurner) && o.edge.to === v.edge.to && !sameExit) {
-        const committed = info && !info.straight
-          ? stopDist <= 0.3 : stopDist <= vehicleLength(v) / 2 + 0.6;
+        // الواقف أصلًا مش ملتزم: تاكسي seed2 وقف خلف قائد عند s=50.92
+        // (stopDist=2.28) فأعفاه القرب من إشغال الصندوق، ولما القائد مشي
+        // دخل في ميكروباص بيلف شمال (OBB -0.834). الملتزم لازم يكون ماشي.
+        const committed = v.speed > 0.5 && (info && !info.straight
+          ? stopDist <= 0.3 : stopDist <= vehicleLength(v) / 2 + 0.6);
         if (!committed) {
           const stopAt = Math.min(stopDist, dMe - 1.2);
           gap = Math.min(gap, Math.max(stopAt - vehicleLength(v) / 2 - 3.0, 0.05)); // حزمة x: +1.2م فوق حزمة u (1.8->3.0) — منتظر الشمال كان يقف مركزه 3.426-4.093م من حارة العبور (seed1/16/29)؛ حزمة u: خط وقوف أبكر 1.2م من 0.6 — المنتظر بأنفه داخل حارة العبور كان يقفل دورة أولوية seed6 ويكسر بوابة 16 بعد الفجوات الزوجية
