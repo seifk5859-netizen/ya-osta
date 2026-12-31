@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -1016,4 +1016,27 @@ test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30
   assert.ok(new Set(pax.map(p => p.shirt)).size >= 6);
   assert.ok(new Set(pax.map(p => p.skin)).size >= 4);
   assert.deepEqual(planBusStops(), stops); // حتمي بلا rnd
+});
+
+test('عواكس طريق (bh): 300 عاكس رئيسي/عرضي بره التقاطعات بألوان خطوطها', () => {
+  const studs = planRoadStuds();
+  assert.equal(studs.length, 300);
+  assert.equal(studs.filter(s => s.axis === 'v' && s.road === 0).length, 150);
+  assert.equal(studs.filter(s => s.axis === 'h' && s.road === 60).length, 150);
+  const byKind = k => studs.filter(s => s.kind === k);
+  assert.equal(byKind('center').length, 60);
+  assert.equal(byKind('lane').length, 120);
+  assert.equal(byKind('edge').length, 120);
+  assert.ok(byKind('center').every(s => s.off === 0 && s.color === 0xffb300));
+  assert.ok(byKind('lane').every(s => Math.abs(s.off) === 3.5 && s.color === 0xf5f5f0));
+  assert.ok(byKind('edge').every(s => Math.abs(s.off) === 6.6 && s.color === 0xd32f2f));
+  for (const s of studs) {
+    assert.ok(Math.abs(s.off) < 7, 'عاكس بره الأسفلت');
+    assert.ok(s.height >= .05 && s.height <= .1, 'بروز العاكس');
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(s.along - c) >= 10, 'عاكس في صندوق تقاطع/زبرا');
+    if (s.axis === 'v') assert.equal(s.x, s.off);
+    else assert.equal(s.z, 60 + s.off);
+  }
+  assert.deepEqual(planRoadStuds(), studs); // حتمي بلا rnd
 });
