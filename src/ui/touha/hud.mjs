@@ -521,13 +521,17 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     return true;
   }
 
+  let refusalAt122 = 0, refusalKey122 = ''; // phoneRefusal122 رفض فتح الموبايل كان صامتًا: stale/بوز بلا أي إشارة، ورسالة البطارية/فشل التطبيق جوه لوحة مقفولة (msg ابن panel) فلا تُرى — لعب رفاعي seq638: P والنقر والمزدوج وEnter بلا فتح وبلا سبب مكتوب
+  const refusePhone122 = (key, text) => { confirmSend = null; msg.textContent = text; const now122 = Date.now(); if (key !== refusalKey122 || now122 - refusalAt122 >= 2000) { refusalKey122 = key; refusalAt122 = now122; try { onToast?.(text); } catch {} } render(true); }; // phoneRefusal122 سبب الرفض بتوست مرئي بره اللوحة، وخنق ثانيتين لنفس السبب فدوس P المتكرر لا يعيد إعلان aria-live كل مرة
   const togglePhone = () => {
-    if (destroyed || hudStale) return; confirmSend = null; /* r85 تبويب قديم لا يفتح من زر الموبايل */
-    if (hudPaused && !phone.open) return; // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، فلا وضع نصفي ميت بلا تفسير
-    if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} msg.textContent = 'الموبايل فصل شحن 🪫 اشحنه في العربية'; render(true); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا
+    if (destroyed) return;
+    if (hudStale) { refusePhone122('stale', 'تبويب قديم — حدّث الصفحة عشان تفتح الموبايل ⚠️'); return; } /* r85 تبويب قديم لا يفتح من زر الموبايل، وphoneRefusal122 يقول ليه بدل الصمت */
+    if (hudPaused && !phone.open) { refusePhone122('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تفتح الموبايل ⏸️'); return; } // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، وسبب مكتوب بدل زر ميت
+    if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} refusePhone122('battery', 'الموبايل فصل شحن 🪫 اشحنه في العربية'); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا، والسبب بتوست لا جوه لوحة مقفولة
+    confirmSend = null; refusalKey122 = '';
     if (phone.open) closePhone(phone);
     else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
-      msg.textContent = r.ok ? '' : (r.message ?? 'الموبايل مش بيفتح دلوقتي'); }
+      if (r.ok) msg.textContent = ''; else { refusePhone122('app', r.message ?? 'الموبايل مش بيفتح دلوقتي'); return; } } // phoneRefusal122 فشل فتح تطبيق كان رسالة جوه لوحة ما فتحتش أصلًا
     try { audio?.unlock?.(); } catch {}
     try { onToggle?.(phone.open); } catch {}
     render(true);
