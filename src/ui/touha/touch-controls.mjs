@@ -86,6 +86,13 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:640px){body:has(#touha-drive.td-signal) #dialogue{bottom:calc(314px + (var(--td-scale,1) - 1)*170px + env(safe-area-inset-bottom,0px))}} /* عنقود أيسر 3 صفوف في السواقة: حوار فوقه زي المانويل بالظبط */
 @media (max-height:420px){body:has(#touha-drive.td-signal) #dialogue{bottom:calc(198px + (var(--td-scale,1) - 1)*154px + env(safe-area-inset-bottom,0px))!important}}
 @media (min-width:641px){body:has(#touha-drive.td-signal) #dialogue{bottom:calc(234px + (var(--td-scale,1) - 1)*170px + env(safe-area-inset-bottom,0px))}} /* +20 عن المانويل: شريط التوجيه صار فوق العنقود لا في فراغه */
+/* r170 seq874: أزرار موبايل أكبر وأوضح — دواسات ملونة بإطار أبيض وكابشن مقروء */
+#touha-drive button{border:3px solid #ffffffcc;box-shadow:0 8px 20px #000a,inset 0 2px 0 #fff6;font-weight:800}
+#touha-drive button[data-action=gas]{background:linear-gradient(180deg,#43a047,#1b5e20)}
+#touha-drive button[data-action=brake]{background:linear-gradient(180deg,#e53935,#7f1d1d)}
+#touha-drive button small{font-size:calc(12px*var(--tp-text,1));font-weight:800}
+@media (max-width:640px) and (min-height:421px){#touha-drive button{width:calc(68px*var(--td-scale,1));height:calc(68px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}}
+@media (min-width:641px) and (min-height:421px){#touha-drive button{width:calc(76px*var(--td-scale,1));height:calc(76px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1))}}
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
