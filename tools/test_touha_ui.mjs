@@ -2712,7 +2712,7 @@ console.log(`touha ui tests round47: ${n}/${n} passed`);
     createBuffer(c,len){ return { getChannelData: () => new Float32Array(len) }; }
     resume(){ this.state='running'; return Promise.resolve(); } close(){ this.state='closed'; return Promise.resolve(); } };
   const ae51 = createAudioEngine({ maxVoices: 2 }); ae51.unlock(); ae51.notify();
-  ok(ae51.activeVoices >= 2 && ae51.sfx('crash') === true && ae51.sfx('brake') === true, 'r51 crash/brake priority beyond ambience');
+  ok(ae51.activeVoices >= 2 && ae51.sfx('crash') === true, 'r82 crash safety priority; brake soft no longer steals horn/crash margin');
   ok(ae51.setMaxVoices(null) === 2 && ae51.setMaxVoices('') === 2, 'r51 invalid maxVoices keeps cap');
   ae51.setMuted('false'); ok(ae51.muted === false, 'r51 muted false string does not mute');
   ae51.setAmbience(0.6); ae51.stopAmbience(); ae51.setMuted(true); ae51.setMuted(false);
@@ -4596,3 +4596,27 @@ console.log(`touha ui tests round80: ${n}/${n} passed`);
      'r81 partial fare repair + inert drive cluster + camera/damage/ped/traffic fixes present');
 }
 console.log(`touha ui tests round81: ${n}/${n} passed`);
+
+// --- جولة 82: علامة نسخة/فونت عربي/طاقة/HUD مضغوط/يتيم طلب (رفاعي seq526) ---
+{
+  const fs82 = await import('node:fs');
+  const idx82 = fs82.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud82 = fs82.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const aud82 = fs82.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok((idx82.match(/class="build-stamp"/g) || []).length === 2 && /BUILD_STAMP = 'build r\d+ · \d{4}-\d{2}-\d{2}'/.test(idx82)
+     && !idx82.includes('نسخة أولى قابلة للعب'), 'r82 ASCII build stamp on start+pause, no stale first-version claim');
+  ok(idx82.includes('"Noto Sans Arabic"') && hud82.includes('"Geeza Pro"') && !idx82.includes('@font-face') && !idx82.includes('fonts.googleapis'),
+     'r82 wider Arabic font stack, no external font fetch');
+  const rate82 = Number(idx82.match(/game\.energy = clamp\(game\.energy - dt \* ([\d.]+)/)?.[1]);
+  ok(rate82 > 0 && 100 / rate82 / 60 >= 25 && 100 / rate82 / 60 <= 30 && 23 / rate82 >= 360,
+     'r82 energy drain: full shift ~28min, 23% lasts 6min+ (Rafai seq526)');
+  ok((idx82.match(/game\.energy = clamp\(game\.energy - dt/g) || []).length === 1, 'r82 single energy drain site, no double drain');
+  ok(idx82.includes('class="stat"') && idx82.includes('id="familyHud"') && idx82.includes('#damageBar{background') && idx82.includes('#top h1{display:none}'),
+     'r82 compact top HUD stat rows + family number + semantic bars');
+  ok(idx82.includes("slice?.touha?.phone?.activeJob") && idx82.includes("setJobStage?.('cancelled')"),
+     'r82 orphan activeJob reconciliation present');
+  ok(!/brake[\s\S]{0,200}priority: true/.test(aud82.slice(aud82.indexOf("name === 'brake'"), aud82.indexOf("name === 'brake'") + 300))
+     && aud82.includes("priorityRoom(1, 2); // r82"), 'r82 brake/indicator soft, safety margin horn/crash only');
+  ok(idx82.includes("await bootPhase('بنجهّز الموبايل والتحكم"), 'r82 boot yield before slice mount (seq501)');
+}
+console.log(`touha ui tests round82: ${n}/${n} passed`);

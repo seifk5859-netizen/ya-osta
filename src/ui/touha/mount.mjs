@@ -368,7 +368,7 @@ export function mountTouhaSlice(opts = {}) {
       return heroResult ?? true;
       };
   return {
-    ok: true, touch: touchOk ? touch : null, touha, heroCtl, touchWarning, legacyWarning,
+    ok: true, reason: null, touch: touchOk ? touch : null, touha, heroCtl, touchWarning, legacyWarning, // r82 تكافؤ شكل نجاح/fallback
     get phoneOpen() { return !!touha.phone?.open; }, get phone() { return touha.phone ?? null; }, get paused() { return paused; }, get hostPaused() { return hostPaused; }, // r69 المضيف يقرأ slice.phone فعلًا: why/fareCap/comfort كانت ميتة
     get input() { return touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, // استطلاع بدل callbacks: المضيف يبوّب كيبورده من حلقته
     // نداء فريم واحد عند المضيف. mode/carry: نزول/ركوب وحمل (رفض hands_full يرجع

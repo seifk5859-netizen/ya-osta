@@ -245,8 +245,9 @@ function attachTouhaUiInner(opts = {}) {
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
       if (sent <= 0) return;
-      game.money -= sent; pushLedger('طلبات البيت', -sent); lastMoney = game.money; // دلتا لا كتابة مطلقة: لا طمس رصيد أُضيف أثناء callback
-      game.familyPaid += sent;
+      game.money -= sent;
+      try { game.familyPaid += sent; } catch { try { game.money += sent; } catch {} safe(() => toast?.('الإرسال ما تمش ⚠️ حاول تاني')); return; } // r82 setter رامٍ: لا خصم بلا دفع ودفتر كاذب
+      pushLedger('طلبات البيت', -sent); lastMoney = game.money; // دلتا لا كتابة مطلقة
       phone.wallet = game.money; phone.familySentToday = game.familyPaid;
       phone.familyNeed = game.familyNeed - game.familyPaid;
       let savedOk = true; try { savedOk = persist?.() !== false; } catch { savedOk = false; } safe(refreshHUD); // r65: فشل حفظ لا يُعلن نجاحًا فيتضاعف الخصم بعد reload
