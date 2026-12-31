@@ -1120,12 +1120,11 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   const restoredFwd = restoreVehicle(TAXI, { power_factor: 1 },
     { fuelLiters: 30, speed: 0 });
   assert.equal(restoredFwd.rpm, 900, 'restored standstill idle unchanged');
-  // r295: automatic upshifts no longer collapse rpm to idle. The old
-  // band sawtooth read 4097 -> 997 at 33 km/h and 993 cruising at
-  // 97 km/h; rpm is now proportional to speed within the gear, each
-  // gear topping at 4100, so landings are 2050/2733/3075/3280.
-  for (const [kmh, gear, rpm] of [[32, 2, 2050], [64, 3, 2733],
-      [96, 4, 3075], [128, 5, 3280], [160, 5, 4100]]) {
+  // r295+r298: rpm proportional to speed within the gear, each gear
+  // topping at 4100, and restore reads the zero-throttle economy map
+  // (gear 2/2050 at 32, 4/2050 at 64, 5/2460 at 96, 3280 at 128).
+  for (const [kmh, gear, rpm] of [[32, 2, 2050], [64, 4, 2050],
+      [96, 5, 2460], [128, 5, 3280], [160, 5, 4100]]) {
     const r295 = restoreVehicle(TAXI, { power_factor: 1 },
       { fuelLiters: 30, speed: kmh / 3.6 });
     assert.equal(r295.gear, gear, `restored gear at ${kmh}`);
@@ -1137,10 +1136,33 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     stepVehicle(v295, {}, 1 / 60);
     assert.ok(v295.rpm > 1900, `upshift landing rpm at ${kmh}: ${v295.rpm}`);
   }
-  const cruise295 = freshCar(30); cruise295.speed = 90 / 3.6;
-  stepVehicle(cruise295, { throttle: 0.3 }, 1 / 60);
-  assert.ok(cruise295.rpm > 3800 && cruise295.rpm < 4100,
-    `90 km/h light-throttle cruise rpm ${cruise295.rpm}`);
+  // r298 economy map + hysteresis: 90 km/h light cruise is 5th at
+  // ~2411 (was 3rd ~3950); full throttle holds gears to the old
+  // fifths; flooring it kickdowns (90: 5->4, 50: down to 2); and a
+  // speed inside the hysteresis gap keeps whichever gear it had.
+  const cruise298 = freshCar(30); cruise298.speed = 90 / 3.6;
+  stepVehicle(cruise298, { throttle: 0.3 }, 1 / 60);
+  assert.equal(cruise298.gear, 5, '90 km/h light cruise gear');
+  assert.ok(cruise298.rpm > 2300 && cruise298.rpm < 2550,
+    `90 km/h light-throttle cruise rpm ${cruise298.rpm}`);
+  const hold298 = freshCar(30); hold298.speed = 90 / 3.6; hold298.gear = 3;
+  stepVehicle(hold298, { throttle: 1 }, 1 / 60);
+  assert.equal(hold298.gear, 3, 'full throttle holds 3rd at 90');
+  const kick90 = freshCar(30); kick90.speed = 90 / 3.6; kick90.gear = 5;
+  stepVehicle(kick90, { throttle: 1 }, 1 / 60);
+  assert.equal(kick90.gear, 4, 'kickdown 5->4 at 90 full throttle');
+  const kick50 = freshCar(30); kick50.speed = 50 / 3.6; kick50.gear = 5;
+  stepVehicle(kick50, { throttle: 1 }, 1 / 60);
+  assert.equal(kick50.gear, 2, 'kickdown to 2nd at 50 full throttle');
+  for (const startGear of [3, 4]) {
+    const hyst = freshCar(30); hyst.speed = 67.2 / 3.6; hyst.gear = startGear;
+    stepVehicle(hyst, { throttle: 0.5 }, 1 / 60);
+    assert.equal(hyst.gear, startGear,
+      `hysteresis gap keeps gear ${startGear} at 67.2 km/h`);
+  }
+  const corrupt = freshCar(30); corrupt.speed = 90 / 3.6; corrupt.gear = 2.5;
+  stepVehicle(corrupt, { throttle: 0.3 }, 1 / 60);
+  assert.equal(corrupt.gear, 5, 'corrupt prevGear sanitized, map settles');
   // Launch slip: full throttle from rest reads the 2200 stall floor
   // and stays eager at 10 km/h, instead of the old flat 1800.
   const launch295 = freshCar(30);
