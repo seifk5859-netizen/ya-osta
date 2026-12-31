@@ -120,7 +120,7 @@ export function spawnVehicles(graph, count, rng = Math.random,
   const edges = graph && Array.isArray(graph.edges) ? graph.edges : [];
   const draw = typeof rng === 'function' ? rng : Math.random;
   const n = Math.max(0, Math.floor(finite(count, 0)));
-  const gap = clamp(minGap, 0, 100);
+  const gap = clamp(finite(minGap, SPAWN_MIN_GAP), 0, 100); // NaN/غير منتهٍ = الافتراضي لا صفر
   const tries = Math.max(1, Math.floor(finite(maxAttempts, 32)));
   const avoidPts = (Array.isArray(avoid) ? avoid : [])
     .filter(a => a && Number.isFinite(a.x) && Number.isFinite(a.z))
@@ -131,7 +131,7 @@ export function spawnVehicles(graph, count, rng = Math.random,
     for (let a = 0; a < tries; a++) {
       const edge = edges[Math.min(edges.length - 1,
         Math.floor(clamp(draw(), 0, 0.999999) * edges.length))];
-      const s = 10 + clamp(draw(), 0, 0.999999) * 40;
+      const s = 10 + clamp(draw(), 0, 1) * 40; // لا قصّ عند 0.999999: ذيل السحبة كان يكسر هوية البذرة النظيفة
       const p = positionOnEdge(graph, edge, s);
       // الهامش: أضيق فائض فوق المطلوب، من الموضوعات ومن نقاط avoid
       let margin = Infinity;
@@ -147,6 +147,78 @@ export function spawnVehicles(graph, count, rng = Math.random,
       speed: 5 + clamp(draw(), 0, 1) * 5, cruise: 7 + clamp(draw(), 0, 1) * 6 }));
   }
   return vehicles;
+}
+
+/**
+ * خطة أسطول المضيف (index.html) كما كانت inline حرفيًا، مستخرجة لتكون
+ * قابلة للاختبار الآلي: 7 سحوبات rng لكل عربية بنفس الترتيب (حافة،
+ * مقاس، لون، تاكسي، s، سرعة، cruise) والتباعد حتمي بصفر سحوبات، فلا
+ * يتغير تيار rnd ولا تسلسل الركاب. القيود: 15م من اللاعب، 12م |Δs|
+ * على نفس الحافة، 6.8م إقليدي من أي موضوعة؛ إزاحة +13 modulo 40 حتى
+ * 8 مرات ثم مسح maximin خشن (خطوة 3.7م) على نفس الحافة.
+ * الإنقاذ (حزمة n): المسح الخشن كان يقبل درجة سالبة بصمت في بذور
+ * واقعية نادرة (زوجي 6.18م بذرة 377 عند 16، و3.70م بذرة 1782 عند 40،
+ * ومخالفات 12م/15م بنحو 1% عند 16 و9% عند 40). فقط عندما تكون نتيجة
+ * المسح الخشن مخالفة فعلًا (درجة < 0) نبحث أنعم على نفس الحافة
+ * (0.1م) ثم على كل الحواف (0.5م) عن أول موضع سليم؛ الأسطول الذي كان
+ * سليمًا بالمنطق القديم يبقى مطابقًا بتًا ببت، والبذرة الفعلية لا تدخل
+ * الاحتياطي أصلًا. عند تشبّع الشبكة كلها نأخذ أفضل maximin متاح.
+ */
+export function planHostTraffic(graph, count, rng = Math.random,
+  { playerPos = null, colors = [] } = {}) {
+  const edges = graph && Array.isArray(graph.edges) ? graph.edges : [];
+  const draw = typeof rng === 'function' ? rng : Math.random;
+  const n = Math.max(0, Math.floor(finite(count, 0)));
+  const palette = Array.isArray(colors) && colors.length ? colors : [null];
+  const px = playerPos && Number.isFinite(playerPos.x) ? playerPos.x : null;
+  const pz = playerPos && Number.isFinite(playerPos.z) ? playerPos.z : null;
+  const fleet = [], placed = [];
+  const scoreAt = (edge, cand) => {
+    const q = positionOnEdge(graph, edge, cand);
+    let score = px === null ? Infinity : Math.hypot(q.x - px, q.z - pz) - 15;
+    for (const t of placed) {
+      const p = vehiclePosition(graph, t);
+      score = Math.min(score, Math.hypot(q.x - p.x, q.z - p.z) - SPAWN_MIN_GAP);
+      if (t.edge.id === edge.id)
+        score = Math.min(score, Math.abs(t.s - cand) - 12);
+    }
+    return score;
+  };
+  for (let i = 0; i < n && edges.length; i++) {
+    const edge = edges[Math.min(edges.length - 1, Math.floor(draw() * edges.length))];
+    const scale = draw() < .15 ? 1.22 : 1;
+    const color = palette[Math.min(palette.length - 1, Math.floor(draw() * palette.length))];
+    const taxi = draw() < .18;
+    const vehicle = makeVehicle(edge,
+      { s: 10 + draw() * 40, speed: 5 + draw() * 5, cruise: 7 + draw() * 6 });
+    for (let k = 0; k < 8 && scoreAt(vehicle.edge, vehicle.s) < 0; k++)
+      vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
+    if (scoreAt(vehicle.edge, vehicle.s) < 0) {
+      let bestEdge = vehicle.edge, bestS = vehicle.s, bestScore = -Infinity;
+      for (let cand = 10; cand < 50; cand += 3.7) {
+        const score = scoreAt(vehicle.edge, cand);
+        if (score > bestScore) { bestScore = score; bestS = cand; }
+      }
+      if (bestScore < 0) { // إنقاذ: أنعم على نفس الحافة، ثم كل الحواف
+        for (let cand = 10; cand < 50 && bestScore < 0; cand += 0.1) {
+          const score = scoreAt(vehicle.edge, cand);
+          if (score > bestScore) { bestScore = score; bestS = cand; }
+        }
+        for (const e of edges) {
+          if (bestScore >= 0) break;
+          for (let cand = 10; cand < 50; cand += 0.5) {
+            const score = scoreAt(e, cand);
+            if (score > bestScore) { bestScore = score; bestEdge = e; bestS = cand; }
+            if (bestScore >= 0) break;
+          }
+        }
+      }
+      vehicle.edge = bestEdge; vehicle.s = bestS;
+    }
+    placed.push(vehicle);
+    fleet.push({ vehicle, scale, color, taxi });
+  }
+  return fleet;
 }
 
 const edgeDir = e => (e.vertical ? { x: 0, z: e.dir } : { x: e.dir, z: 0 });
