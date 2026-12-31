@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows, STEERING_WHEEL_SIGN, GEAR_KNOB, GEAR_GATE, gearKnobPos } from "../src/vehicles/car_model.mjs";
+import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows, STEERING_WHEEL_SIGN, GEAR_KNOB, GEAR_GATE, gearKnobPos, rowTriangles, LOFT_TRIS } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, STEERING_MOUNT, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -43,7 +43,7 @@ check("taxi kit present", PARTS.filter(r => r[2] === 2).length > 50);
 check("glass present", PARTS.some(r => MATERIALS[r[0]] === "glass"));
 
 // Low detail (traffic): small trim culled, lights/plates/glass kept.
-const tris = (rows) => rows.reduce((n, r) => n + (r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4), 0);
+const tris = (rows) => rows.reduce((n, r) => n + rowTriangles(r), 0);
 const low = partsForDetail("low"), ext = PARTS.filter(r => r[2] === 0);
 console.log("low tris", tris(low), "exterior tris", tris(ext));
 check("low detail culls >=25% tris", tris(low) < tris(ext) * 0.75);
@@ -62,11 +62,11 @@ check("low taxi has no interior rows", lowTaxi.every(r => r[2] !== 1));
 check("low cylinders capped by radius",
   lowTaxi.every(r => r[1] !== 1 || r[9] <= 16) &&
   lowTaxi.every(r => r[1] !== 1 || Math.max(r[6], r[7]) >= 0.08 || r[9] <= 10));
-{ const tris = rows => rows.reduce((n, r) => n + (r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4), 0);
+{ const tris = rows => rows.reduce((n, r) => n + rowTriangles(r), 0);
   console.log("low sedan body tris", tris(partsForDetail("low", false)),
     "low taxi body tris", tris(lowTaxi));
-  check("low sedan body <= 7500 tris (r181 sculpt +296)", tris(partsForDetail("low", false)) <= 7500);
-  check("low taxi body <= 8150 tris (r181 sculpt +472)", tris(lowTaxi) <= 8150); }
+  check("low sedan body <= 7500 tris (r189 lofts exact)", tris(partsForDetail("low", false)) <= 7500);
+  check("low taxi body <= 8150 tris (r189 lofts exact)", tris(lowTaxi) <= 8150); }
 check("high taxi includes kit, non-taxi excludes it",
   partsForDetail("high", true).length > partsForDetail("high", false).length);
 
@@ -224,18 +224,17 @@ check("all 4 wheel pivots at ±trackHalfM",
   const headers = PARTS.filter(r => mat(r) === "paint" && r[3] === 0 && r[4] > 1.40 && r[8] < 0.2 && r[6] > 1);
   const shield = PARTS.filter(r => mat(r) === "glass" && r[3] === 0 && r[5] < 0 && r[6] > 1.3)
     .sort((a, b) => a[4] - b[4]);
-  check("cabin taper: headers 1.44m, windshield slices 1.46->1.37",
+  check("cabin taper: headers 1.44m, one lofted windshield pane",
     headers.length === 2 && headers.every(r => r[6] <= CABIN_SPEC.headerWidthM)
-    && shield.length === 4 && shield[0][6] <= 1.46 && shield[3][6] <= 1.37
-    && shield[0][6] - shield[3][6] >= 0.08);
+    && shield.length === 1 && shield[0].loft === "shield" && shield[0][6] <= 1.46);
   check("cabin taper: 4 side panes, top |x|<=0.72, tumblehome>=0.07, base<=0.86",
     sideGlass.length === 4 && sideGlass.every(r => topX(r) <= 0.72
       && botX(r) - topX(r) >= 0.07 && botX(r) <= 0.86
       && Math.abs(r[3]) - r[6] / 2 >= 0.68));
   const rearGlass = PARTS.filter(r => mat(r) === "glass" && r[3] === 0 && r[5] > 0.5 && r[6] > 1.2);
   const headrests = PARTS.filter(r => r[2] === 1 && mat(r) === "seatFabric" && r[4] > 1.05 && r[5] > 1.1);
-  check("roof over bench: rear glass base z>=1.6, headrests inside its plane",
-    rearGlass.length === 4 && Math.max(...rearGlass.map(r => r[5])) > 1.55
+  check("roof over bench: one lofted rear pane, headrests inside its plane",
+    rearGlass.length === 1 && rearGlass[0].loft === "rearGlass"
     && headrests.length >= 2 && headrests.every(r => r[5] < 1.42 + (1.2 - r[4]) * 1.05));
   check("headliner present", PARTS.filter(r => mat(r) === "interiorLight" && r[2] === 1
     && r[4] > 1.34 && r[4] < 1.43 && r[8] > 1.3).length >= 5);
@@ -287,5 +286,22 @@ check("sculpt rows present, door split untouched",
 check("no baked gear cone at old spot",
   !PARTS.some(r => r[1] === 1 && r[3] === 0 && Math.abs(r[4] - 0.735) < 0.01 && Math.abs(r[5] + 0.2) < 0.01));
 
+// r189 body shell: one lofted panel per surface, rounded thick
+// paint/seat rows in detailed meshes only, plain in Low/merged.
+{
+  const lofts = PARTS.filter(r => r.loft);
+  check("loft panels: hood/trunk/roof/shield/rearGlass",
+    lofts.length === 5 && ["hood", "trunk", "roof", "shield", "rearGlass"]
+      .every(name => lofts.some(r => r.loft === name && LOFT_TRIS[name] === rowTriangles(r))));
+  check("no hood/trunk/roof/glass slices left",
+    !PARTS.some(r => MATERIALS[r[0]] === "paint" && r[7] === 0.05 && r[8] >= 0.36 && Math.abs(r[5]) > 0.65 && r[4] > 0.7)
+    && !PARTS.some(r => MATERIALS[r[0]] === "glass" && r[3] === 0 && r[6] > 1.2 && !r.loft));
+  const seat = PARTS.find(r => MATERIALS[r[0]] === "seatFabric" && Math.min(r[6], r[7], r[8]) >= 0.09);
+  check("rounded seats detailed, plain merged",
+    rowTriangles(seat, true) === 92 && rowTriangles(seat, false) === 12);
+  const highTris = partsForDetail("high", true).reduce((n, r) => n + rowTriangles(r, true), 0);
+  console.log("high taxi detailed tris", highTris);
+  check("high taxi detailed tris <= 38000", highTris <= 38000);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
