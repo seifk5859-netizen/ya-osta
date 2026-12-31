@@ -844,7 +844,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
-      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) return; /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
+      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted && state.active.has(e.pointerId ?? 0)) { reduce('up', e.pointerId ?? 0, kind); emit(); } return; } /* r241 رفع ماوس ضائع بره النافذة كان يعلّق البنزين؛ حدث حقيقي بلا ضغط = تحرير، والاصطناعي متجاهَل */ /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد
@@ -1040,6 +1040,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       evScratch.x = e.clientX ?? 0; reduceTouchEvent(state, evScratch); emit(); };
     const wMove = e => { if (destroyed || !enabled) return;
       if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
+      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted) { reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); } return; } /* r241 سحب طارة ماوس بلا ضغط كان يفضل عالقًا في hover */
       e.preventDefault?.();
       reduce('wheelDrag', e.pointerId ?? 0, null, (e.clientX ?? 0) - state.wheel.startX, touchSettings.steerSensitivity); emit(); };
     const wUp = e => { if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;

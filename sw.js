@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r240-2026-12-31';
+const BUILD = 'r241-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -208,7 +208,7 @@ self.addEventListener('fetch', (event) => {
   // يتغير: كاش أولًا بعد أول تحميل ناجح (ok فقط)، والجلب نفسه بمهلة.
   // أي cross-origin آخر يعدي للشبكة بلا تخزين.
   if (url.origin !== self.location.origin) {
-    if (url.hostname !== 'cdn.jsdelivr.net') return;
+    if (url.href !== 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js') return; /* r241 أي مسار jsdelivr كان يتخزن للأبد في كاش البناء */
     event.respondWith((async () => {
       const cached = await matchCurrent(request);
       if (cached) return cached;

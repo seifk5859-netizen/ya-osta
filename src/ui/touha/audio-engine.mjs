@@ -29,8 +29,8 @@ export async function playMediaSafely(el, onError = null) {
 }
 const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== '' && +v === Infinity) ? 1 : v === -Infinity || (typeof v === 'string' && v.trim() !== '' && +v === -Infinity) ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0))); // r60: Infinity ممتلئ زي clamp01 الموبايل، لا حجم يصمت/أجواء تقف/كابينة تفتح
 /* r222 مستويات معلنة (كسب خطي قبل الماستر/الليمتر): موتور سلانسيه
-   .090 ودعسة كاملة ~.178، كلاكس نبضة .185×بوقين وممسوك .36،
-   غماز تيك .045/تاك .036 وجسم ريليه .050، راديو باص 0.9 ونغمات
+   .090 ودعسة كاملة ~.178، كلاكس نبضة .185×بوقين وممسوك .17،
+   غماز تيك .14/تاك .11 وجسم ريليه .050، راديو باص 0.9 ونغمات
    .07-.16. صفر ملفات، وكلها مولّدة. القياس هارنس عقد/كسب،
    لا ادعاء سماع على سماعة حقيقية. */
 export const AUDIO_LEVELS = Object.freeze({
@@ -804,13 +804,13 @@ export function createAudioEngine(opts = {}) {
           if (!crowded && step8 === 6) burst({ dur: .05, gain: .05, type: 'highpass', freq: 6500, radio: true }); // صاجات
         } else if (st === 'tarab') { // طرب: جملة عود بسكتات تنفس + رق + قرار منخفض
           const oud = [293.7,311.1,370,440,0,370,311.1,293.7,261.6,293.7,370,440,523.3,0,440,293.7][s % 16];
-          if (oud && tone({ freq: oud, type: 'triangle', dur: .32, gain: .095, formant: 900, detune: -4, radio: true, priority: corePrio })) radioNotes++;
+          if (oud && tone({ freq: oud, type: 'triangle', dur: .32, gain: .15, formant: 900, detune: -4, radio: true, priority: corePrio })) radioNotes++;
           if (!crowded && s % 8 === 0) tone({ freq: 146.8, type: 'sine', dur: .8, gain: .06, radio: true });
           if (!crowded && s % 4 === 2) burst({ dur: .04, gain: .04, type: 'highpass', freq: 7000, radio: true });
         } else { // أخبار وطريق: كلام مذيع تركيبي بجمل وسكتات + تنبيه مرور، بلا أي صوت حقيقي
           const phrase = s % 12;
           if (phrase < 8 && s % 2 === 0) { const f0 = 145 + ((s * 7) % 5) * 16;
-            if (tone({ freq: f0, freqEnd: f0 * 0.92, type: 'sawtooth', dur: .34, gain: .065, formant: 560, detune: -8, radio: true, priority: corePrio })) radioNotes++; }
+            if (tone({ freq: f0, freqEnd: f0 * 0.92, type: 'sawtooth', dur: .34, gain: .14, formant: 560, detune: -8, radio: true, priority: corePrio })) radioNotes++; }
           if (!crowded && phrase === 9) burst({ dur: .3, gain: .02, type: 'bandpass', freq: 2400, q: 0.5, radio: true }); // وشوشة بين الجمل
           if (s % 32 === 31) { tone({ freq: 880, type: 'sine', dur: .12, gain: .05, radio: true, priority: 'soft' }); tone({ freq: 880, type: 'sine', dur: .12, gain: .05, delay: .18, radio: true }); }
         } } finally { curTag = null; } };

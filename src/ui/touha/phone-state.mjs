@@ -111,7 +111,7 @@ export function sendFamilyNeeds(state) {
 }
 
 export function drainBattery(state, seconds, opts = {}) { // opts بوليني مباشر لطريق wire: بلا كائن كل مزامنة
-  const screenOn = (opts && typeof opts === 'object' && 'screenOn' in opts && opts.screenOn !== undefined)
+  const screenOn = (opts && typeof opts === 'object' && 'screenOn' in opts && opts.screenOn !== undefined && opts.screenOn !== null)
     ? opts.screenOn
     : (opts == null || typeof opts === 'object' ? get(state, 'open') : opts); /* r234 opts=null كانت تُقرأ شاشة مقفولة والموبايل مفتوح، وscreenOn=undefined مفتوحة وهو مقفول: المعدل من حالة الفتح ما لم تصريح */ // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة // r85 بلا opts: معدل الشاشة من حالة الفتح نفسها لا مفتوحة دائمًا (7 أضعاف والموبايل مقفول)
   if (!isState(state)) return 0;
@@ -171,7 +171,7 @@ export function setOffer(state, offer = {}) {
     return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob, expiredQueued: staleDup231 }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
   if (state.offer && num(state.offer.expiresIn, 0) > 0 && incoming.id === String(state.offer.id) && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, offer: state.offer, expiredQueued: staleDup231 }; /* r231 */ // منتهي بلا tick لا يُرد duplicate ثم يضيع: يكمل لمسار الانتهاء تحت // id لكل نظام لوحده
-  const staleFirst = takeStaleQueued(state); // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
+  const staleFirst = staleDup231 ?? takeStaleQueued(state); /* r241 منتظر منتهي كان يضيع بلا إبلاغ في مسارات غير المكررة */ // منتظر ميت >90ث يموت قبل فحص التكرار: إعادة إرساله لا تُرد duplicate ثم تضيع في أول tick
   if (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === state.nextOffer.kind) {
     if (state.offer && !(num(state.offer.expiresIn) > 0)) { const expiredCur = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: true, duplicate: true, offer: state.offer, nextOffer: state.nextOffer, expired: expiredCur, promoted: p, expiredQueued: staleFirst }; } // retry منتظر وحالي منتهي: ترقية فورية لا بانر صفر ثانية
     return { ok: true, duplicate: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expiredQueued: staleFirst }; }
@@ -216,8 +216,8 @@ export function tickOffer(state, seconds) {
     if (state.offer) state.offer = thaw(state.offer); if (state.nextOffer) state.nextOffer = thaw(state.nextOffer); } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض مجمّد يُستنسخ قبل التعديل فلا يرمي
   if (batteryDead(state) && state.offer) { // r85 عرض حالي لا يموت والموبايل ميت وهو غير قابل للرد أصلًا: عدّاده يقف وعمر المنتظر بس يمشي
     if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
-      if (num(state.nextOffer.queuedAge, 0) > 90) { const q = state.nextOffer; state.nextOffer = null; return { ok: true, remaining: state.offer.expiresIn, expiredQueued: q }; } }
-    return { ok: true, remaining: state.offer.expiresIn, expiredQueued: null }; }
+      if (num(state.nextOffer.queuedAge, 0) > 90) { const q = state.nextOffer; state.nextOffer = null; return { ok: true, remaining: Math.min(120, Math.max(0, num(state.offer.expiresIn) || 0)), expiredQueued: q }; } }
+    return { ok: true, remaining: Math.min(120, Math.max(0, num(state.offer.expiresIn) || 0)), expiredQueued: takeStaleQueued(state) }; } /* r241 عدّاد ميت مطبّع ومنتظر منتهي يموت ويُبلَّغ */
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
   // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة
   // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.
@@ -279,6 +279,7 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
   const fareNum = num(state.offer.fare);
   if (!Number.isFinite(fareNum) || fareNum < 0 || fareNum > 1e6 || (fareNum > 0 && Math.round(fareNum) === 0)) { const bad = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: false, reason: 'bad_offer', offer: bad, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; } // أجرة سالبة من حفظ مسترجع لا تولّد طلبًا بأجرة -500
   state.offer.fare = Math.round(fareNum);
+  if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; /* r241 فحص الانتهاء قبل الموت كان يمسح العرض المجمّد */
   if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; // r85 رفض كمان لا يتحسم من موبايل ميت: العرض مجمّد لحد الشحن
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس القبول هنا كما في setOffer
