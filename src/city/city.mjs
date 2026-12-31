@@ -466,12 +466,42 @@ export function planAllStreetCurbs() {
 export function planBusStops() {
   const stops = [], adColors = [0xc1272d, 0x1565c0, 0x2e7d6b,
     0xf2c14e, 0x8e44ad, 0xe67e22];
+  // ركاب منتظرون + لوحة اسم محطة (bd): تنويع حتمي من رقم
+  // الموقف وحده بلا rnd. 2-3 ركاب/موقف: واقف عند حافة الرصيف
+  // (v=-.45) يواجه الطريق، جالس على المقعد (v=.35)، وثالث
+  // بحقيبة عند نصف المواقف. كلهم داخل بصمة المظلة
+  // (|u|<=2.4, -.55<=v<=.5) فلا أسفلت ولا زبرا.
+  const shirts = [0xc1272d, 0x1565c0, 0xf2c14e, 0x2e7d6b,
+    0xe67e22, 0x8e44ad, 0xecf0f1, 0x16a085];
+  const pants = [0x2c3e50, 0x5d4037, 0x37474f, 0x1a237e, 0x4e342e];
+  const skins = [0x8d5524, 0xa9714b, 0xc68642, 0xe0ac69, 0x6b4423];
+  const routeOf = (axis, road) => axis === 'v' ? 'main'
+    : road === -180 ? 'corniche' : 'cross';
+  const boardColors = { main: 0xc1272d, cross: 0x1565c0,
+    corniche: 0x2e7d6b };
   let i = 0;
-  const add = (axis, road, along, side) => stops.push({
-    axis, road, side, len: 6, depth: 1.6, roofY: 2.62,
-    x: axis === 'v' ? road + side * 9.6 : along,
-    z: axis === 'v' ? along : road + side * 9.6,
-    adColor: adColors[i++ % adColors.length] });
+  const add = (axis, road, along, side) => {
+    const idx = i++, route = routeOf(axis, road);
+    const x = axis === 'v' ? road + side * 9.6 : along;
+    const z = axis === 'v' ? along : road + side * 9.6;
+    const mk = (k, pose, u, v) => ({
+      pose, u, v, bag: pose === 'bag',
+      height: 1.58 + ((idx * 7 + k * 3) % 5) * .06,
+      shirt: shirts[(idx * 3 + k) % shirts.length],
+      pants: pants[(idx + k * 2) % pants.length],
+      skin: skins[(idx * 2 + k) % skins.length],
+      x: axis === 'v' ? x + side * v : x + u,
+      z: axis === 'v' ? z + u : z + side * v });
+    const passengers = [
+      mk(0, 'stand', -1.7 + (idx % 3) * .5, -.45),
+      mk(1, 'sit', .4 - (idx % 2) * .9, .35)];
+    if (idx % 2 === 0) passengers.push(mk(2, 'bag', 1.9, -.3));
+    stops.push({
+      axis, road, side, len: 6, depth: 1.6, roofY: 2.62, x, z,
+      route, boardColor: boardColors[route],
+      nameBoard: { u: 0, v: -.9, w: 2.8, h: .3, color: boardColors[route] },
+      passengers, adColor: adColors[idx % adColors.length] });
+  };
   for (const z of [-150, -90, -30, 30, 90, 150])
     for (const side of [-1, 1]) add('v', 0, z, side);
   for (const x of [-150, -90, -30, 30, 90, 150])
@@ -1687,7 +1717,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
-  let busStops = 0, busStopBoxes = 0; // مواقف ميكروباص (bb)
+  let busStops = 0, busStopBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
@@ -4557,6 +4587,48 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     B(1.9, .68, 1.5, 1.5, 1.5, .04, new THREE.Color(st.adColor)); // إعلان
     B(-3.6, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة
     B(-3.6, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
+    // لوحة اسم المحطة (bd) على حافة السقف الأمامية: بيضاء
+    // بشريط بلون الخط (رئيسي أحمر/عرضي أزرق/كورنيش أخضر)
+    // وشرطات داكنة كحروف، تُقرأ من الطريق.
+    B(st.nameBoard.u, st.nameBoard.v, st.roofY - .16, 2.8, .3, .07,
+      new THREE.Color(0xffffff));
+    B(0, -.945, st.roofY - .27, 2.8, .08, .02,
+      new THREE.Color(st.boardColor));
+    for (let t = 0; t < 6; t++)
+      B(-1.05 + t * .42, -.945, st.roofY - .1, .24, .1, .02,
+        new THREE.Color(0x263238));
+    busNameBoards++;
+    // ركاب منتظرون (bd): صناديق trim بسيطة (رجلان/جذع/ذراعان/
+    // رأس) بأطوال وألوان وبشرات متنوعة حتميًا، +0 draw calls.
+    for (const ps of st.passengers) {
+      const h = ps.height, shirt = new THREE.Color(ps.shirt);
+      const pant = new THREE.Color(ps.pants), skin = new THREE.Color(ps.skin);
+      if (ps.pose === 'sit') { // جالس على المقعد (قمته .66)
+        for (const du of [-.11, .11]) {
+          B(ps.u + du, .12, .33, .13, .66, .13, pant); // ساقان نازلتان
+          B(ps.u + du, .28, .7, .14, .1, .42, pant); // فخذان على المقعد
+        }
+        B(ps.u, .38, 1.02, .42, .58, .24, shirt); // جذع
+        for (const du of [-.28, .28])
+          B(ps.u + du, .3, .95, .1, .5, .1, shirt); // ذراعان
+        B(ps.u, .38, 1.46, .26, .28, .26, skin); // رأس
+      } else { // واقف/بحقيبة عند حافة الرصيف يواجه الطريق
+        const legH = h * .46, torsoH = h * .34;
+        for (const du of [-.11, .11])
+          B(ps.u + du, ps.v, legH / 2, .14, legH, .15, pant);
+        B(ps.u, ps.v, legH + torsoH / 2, .44, torsoH, .25, shirt);
+        for (const du of [-.29, .29])
+          B(ps.u + du, ps.v, legH + torsoH * .45, .1, torsoH * .95, .1, shirt);
+        B(ps.u, ps.v, legH + torsoH + .15, .27, .3, .27, skin);
+        if (ps.bag) { // شنطة سفر بجانبه على الرصيف + يدها
+          B(ps.u + .48, ps.v + .05, .3, .34, .6, .2,
+            new THREE.Color(0x6d4c41));
+          B(ps.u + .48, ps.v + .05, .66, .05, .14, .05,
+            new THREE.Color(0x37474f));
+        }
+      }
+      busPassengers++;
+    }
     busStops++;
   }
   // حجلة مرسومة على بلاطة الكورنيش (حياة مدينة، شريحة أداء+مدينة):
@@ -5125,7 +5197,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
-    busStops, busStopBoxes, busStopTris: busStopBoxes * 10,
+    busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
