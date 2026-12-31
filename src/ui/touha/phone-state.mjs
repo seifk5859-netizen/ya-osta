@@ -151,7 +151,7 @@ export function setOffer(state, offer = {}) {
   if (!plain(offer)) return { ok: false, reason: 'bad_offer' };
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kindRaw = get(offer, 'kind'), fareIn = get(offer, 'fare'), expIn = get(offer, 'expiresIn'), idIn = get(offer, 'id'), textIn = get(offer, 'text'), destIn = get(offer, 'dest'), dirIn = get(offer, 'dirArrow'); // r73 لقطة واحدة: getter متغير كان يتحقق بقيمة ويتخزن بغيرها (أجرة 50 تبقى 0)
-  if (expIn !== undefined && expIn !== null && Number.isFinite(num(expIn)) && num(expIn) <= 0) return { ok: false, reason: 'offer_expired' }; /* r247 عرض منتهي كان يبعث حيًا 5 ثوانٍ بـMath.max */
+  if (expIn === -Infinity || (typeof expIn === 'string' && expIn.trim() !== '' && +expIn === -Infinity)) return { ok: false, reason: 'offer_expired' }; /* r280 عرض منتهٍ بـ-Infinity كان يبعث حيًا 30 ثانية */ if (expIn !== undefined && expIn !== null && Number.isFinite(num(expIn)) && num(expIn) <= 0) return { ok: false, reason: 'offer_expired' }; /* r247 عرض منتهي كان يبعث حيًا 5 ثوانٍ بـMath.max */
   const kind = normalizeKind(kindRaw); /* r250 'Delivery' كانت تتحول صامتًا لعرض تاكسي */
   const fareRaw = typeof fareIn === 'string' && fareIn.trim() !== '' ? +fareIn : fareIn;
   if (fareIn === undefined || !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
@@ -365,9 +365,9 @@ export function restoreJob(state, job = {}) {
     ...(j.dest ? { dest: j.dest } : {}), ...(j.etaMin !== undefined ? { etaMin: j.etaMin } : {}), ...(j.dirArrow ? { dirArrow: j.dirArrow } : {}) };
   if (state.offer && state.offer.id === j.id && state.offer.kind === j.kind) state.offer = null;
   if (state.nextOffer && state.nextOffer.id === j.id && state.nextOffer.kind === j.kind) state.nextOffer = null;
-  if (state.offer) { state.nextOffer = { ...state.offer, queuedAge: Number.isFinite(num(state.offer.queuedAge)) ? Math.max(0, num(state.offer.queuedAge)) : 0 }; state.offer = null; } /* r270 restoreJob نفس ثغرة العرض+المنتظر */ /* r264 عرض حالي فوق طلب مستعاد كان عدّاده يمشي وقبوله مستحيل job_active؛ ينتظر بلا حرق مهلته */
+  let droppedQueued280 = null; if (state.offer) { if (state.nextOffer && state.nextOffer.id !== state.offer.id) droppedQueued280 = state.nextOffer; state.nextOffer = { ...state.offer, queuedAge: Number.isFinite(num(state.offer.queuedAge)) ? Math.max(0, num(state.offer.queuedAge)) : 0 }; state.offer = null; } /* r280 منتظر كان يتبخر صامتًا عند زرع طلب فوق عرض+منتظر */ /* r270 restoreJob نفس ثغرة العرض+المنتظر */ /* r264 عرض حالي فوق طلب مستعاد كان عدّاده يمشي وقبوله مستحيل job_active؛ ينتظر بلا حرق مهلته */
   const promoted = !state.offer ? promoteNextOffer(state) : null; // مسح الحالي الشبحي يرقّي المنتظر فورًا لا عالق بلا بانر لحد tick
-  return { ok: true, job: state.activeJob, promoted, expiredQueued: promoted ? null : takeStaleQueued(state) };
+  return { ok: true, job: state.activeJob, promoted, expiredQueued: droppedQueued280 ?? (promoted ? null : takeStaleQueued(state)) };
 }
 
 // استعادة حالة محفوظة (JSON بعد إعادة تحميل) بلا فقدان ولا قيم فاسدة: كل حقل يُتحقق منه،

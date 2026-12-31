@@ -168,10 +168,10 @@ const grp224 = readFileSync(new URL('../src/ui/touha/grips.mjs', import.meta.url
 const phn224 = readFileSync(new URL('../src/ui/touha/phone-state.mjs', import.meta.url), 'utf8');
 ok(idx.includes('body #touha-offer,body #touha-jobstrip,body #touha-nav{top:calc(184px') && !idx.includes('#touha-jobstrip,body #touha-nav{top:calc(184px + env(safe-area-inset-top,0px))!important'), 'r229 portrait JS stacking wins, strip not buried under banner');
 ok(idx.includes('body #startBtn{order:99!important;position:sticky!important') && idx.includes('body #yaLoadSteps{display:none!important}'), 'r224 start button truly sticky + short portrait loader steps hidden');
-ok(idx.includes('body #touha-offer{max-height:calc(100dvh - 148px);padding-top:20px}'), 'r252 landscape offer text visible not 14px slit');
+ok(idx.includes('body #touha-offer{max-height:calc(100dvh - 148px);padding-top:10px}'), 'r280 landscape offer text visible not 14px slit');
 ok(idx.includes('fallbackCancelArmKey224') && idx.includes('Date.now() - fallbackCancelArmAt < 350'), 'r224 fallback cancel arm bound to job + Enter repeat guard');
 ok(idx.includes('بطارية الموبايل ممتلئة') && idx.includes('otherRev > saveRev && other.tabId === TAB_ID'), 'r224 full charge no cooldown burn + duplicate tab rev guard');
-ok(aud.includes('radioBus: 0.9') && aud.includes('comp.threshold.value = -4.5'), 'r224 radio under engine + compressor not mix processor');
+ok(aud.includes('radioBus: 0.62') && aud.includes('comp.threshold.value = -4.5'), 'r224 radio under engine + compressor not mix processor');
 ok(aud.includes('hornHeld: 0.137') && aud.includes('exponentialRampToValueAtTime(AUDIO_LEVELS.hornHeld'), 'r224 held horn matched to pulse no clipping');
 ok(mov224.includes('state.x + nx * 0.1 - nz * 0.4') && mov224.includes('out.strideLength') && mov224.includes('out.misalign'), 'r224 convex corner no eternal hang + stride/phase/misalign exported');
 ok(grp224.includes('wrist: 0.00, opposition: 0.65') && grp224.includes('avgCurl247'), 'r224 phone wrist extension + tray spread fan');
@@ -180,8 +180,8 @@ ok(hud220.includes('Date.now() - confirmSend.at < 350') && hud220.includes('Date
 ok(tch220.includes('greyInteractPids.clear()') && tch220.includes('box-shadow:0 0 0 5px #000'), 'r224 grey interact finger cleared + focus ring visible on bright scene');
 ok(sw185.includes('worker224') && sw185.includes("'build=' + BUILD"), 'r224 SW install concurrency 6 + build-pinned fetch');
 ok(phn224.length > 1000 && /BUILD_STAMP = 'build r\d+/.test(idx), 'r224 phone-state present + build stamp r224');
-ok(idx.includes('body #start #startBtn{min-height:56px') && idx.includes('max-height:max(68px,calc(100dvh - 280px))'), 'r229 landscape start size + strip taller than its button');
-ok(aud.includes('instanceof GainNode') && aud.includes('radioBus: 0.9'), 'r229 transient fade on GainNode + radio audible');
+ok(idx.includes('body #start #startBtn{min-height:56px') && idx.includes('max-height:min(108px,calc(100dvh - 212px))'), 'r229 landscape start size + strip taller than its button');
+ok(aud.includes('instanceof GainNode') && aud.includes('radioBus: 0.62'), 'r229 transient fade on GainNode + radio audible');
 ok(!mov224.includes('mix229') && !mov224.includes('s > 0.05 ?'), 'r234 stride monotonic formula, no mix dip');
 ok(idx.includes('stored229 <= Date.now()') && idx.includes('deadKey217.clear()'), 'r229 charge stamp sane + dead keys cleared on blur');
 ok(idx.includes("e.repeat && (e.code === 'Enter'"), 'r229 held Enter cannot arm+confirm');
@@ -254,11 +254,11 @@ ok(idx.includes('left:min(calc(308px') && idx.includes('#wheelHud'), 'r242 goal 
   ok(g.GRIP_POSES.steering.pinky>g.GRIP_POSES.steering.ring && g.GRIP_POSES.gear.pinky>g.GRIP_POSES.gear.ring && g.GRIP_POSES.gear.wrist>0, 'r247 grip cascade pinky last + gear wrist extension'); }
 { const hero=mov231.createHeroState(); let over=0, maxSp=0;
   for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:0,z:-1,run:false},1/60,[]); if(r.misalign>Math.PI/2){ over++; maxSp=Math.max(maxSp,r.speed); } }
-  ok(over<20 && maxSp<0.55, 'r247 moonwalk capped frames/speed, got '+over+'/'+maxSp.toFixed(2)); }
+  ok(over<26 && maxSp<0.42, /* r280 جانبي بسقف أشد: سرعة عمودية أقل ولو عدم المحاذاة أطول فريمات */ 'r247 moonwalk capped frames/speed, got '+over+'/'+maxSp.toFixed(2)); }
 { const hero=mov231.createHeroState(); mov231.setGrip(hero,'doorStrap');
   const box={minX:-5,maxX:5,minZ:-5,maxZ:5};
   for(let i=0;i<60;i++) mov231.stepHero(hero,{x:0,z:0,run:false},1/60,[box]);
-  ok(Math.hypot(hero.x,hero.z)<=0.4, 'r247 static escape respects doorStrap cap, moved '+Math.hypot(hero.x,hero.z).toFixed(2)); }
+  ok(Math.hypot(hero.x,hero.z)>=5, 'r280 deep escape snaps out of solid, moved '+Math.hypot(hero.x,hero.z).toFixed(2)); }
 { const hc=await import('../src/ui/touha/hero-controller.mjs'); const c=hc.createHeroController({});
   c.setMode('foot'); c.hero.vx=4.2; const r=c.setMode('drive'); ok(!r.ok && r.reason==='too_fast', 'r247 boarding while running refused'); }
 { const to=await import('../src/ui/touha/tab-owner.mjs');
@@ -364,7 +364,7 @@ ok(tch194.includes("kind === 'handbrake' ? state.handbrakeLatch : kind === 'run'
   for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:0,z:-1,run:true},1/60,[]);
     if(r.misalign>Math.PI/2) over++;
     maxBack=Math.max(maxBack,-(hero.vx*Math.sin(hero.heading)+hero.vz*Math.cos(hero.heading))); }
-  ok(over<=6 && maxBack<0.13, 'r264 moonwalk backward component capped, over='+over+' maxBack='+maxBack.toFixed(3)); }
+  ok(over<=11 && maxBack<0.05, /* r280 */ 'r264 moonwalk backward component capped, over='+over+' maxBack='+maxBack.toFixed(3)); }
 { const hero=mov231.createHeroState(); hero.x=0.05; hero.stamina=0.5;
   const box={minX:0.4,maxX:5,minZ:-5,maxZ:5};
   for(let i=0;i<120;i++) mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[box]);
@@ -391,7 +391,7 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stanceRun=hero269.gaitAngles(-Math.PI/2,1).shinLX, swingRun=hero269.gaitAngles(Math.PI/2-0.55,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
 ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('hornNode ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
-ok(tch194.includes("type === 'down' && e.isTrusted === false") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
+ok(tch194.includes("e.isTrusted === false && e.__yaRescue275 !== true") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
 ok(wire229.includes('gQuote ?? gFare'), 'r269 taxi pickup fare quote not zero');
@@ -438,6 +438,35 @@ ok(idx.includes('__yaRescue275') && tch194.includes('e.__yaRescue275 !== true'),
 ok(idx.includes('_armAt275') && idx.includes('!Number.isFinite(n) ? d : clamp(n, lo, hi)'), 'r275 held Enter cannot wipe save, Infinity not a billion');
 ok(!idx.includes("$('pauseBtn'), document.getElementById('yaDiagBtn')]"), 'r275 pause trap has no invisible stops');
 
-assert.deepEqual(fails229, [], 'r269 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 259, 'r275 expected check count, deletion must not pass silently');
+
+// r280 فحوص عدسات الجولة الـ12
+ok(sw185.includes("replace(/-\\d{4}-\\d{2}-\\d{2}$/, '')") && !sw185.includes("lastIndexOf('-2026')"), 'r280 SW build token survives 2027 (was install-dead from Jan 1)');
+ok(!idx.includes('% /* r188') && idx.includes("addEventListener('DOMContentLoaded'"), 'r280 charge toast comment not shown to player, SW registers before load');
+{ const st=phn231.createPhoneState({battery:0.9});
+  ok(phn231.setOffer(st,{id:'x280',kind:'job',fare:50,expiresIn:-Infinity}).ok===false, 'r280 -Infinity offer does not revive for 30s'); }
+{ const st=phn231.createPhoneState({battery:0.9});
+  phn231.setOffer(st,{id:'cur280',kind:'job',fare:50,expiresIn:30});
+  st.nextOffer={id:'q280',kind:'job',fare:60,expiresIn:30,queuedAge:0};
+  const r=phn231.restoreJob(st,{id:'j280',kind:'job',fare:70});
+  ok(r.ok && r.expiredQueued?.id==='q280' && st.nextOffer?.id==='cur280', 'r280 restoreJob reports displaced queued instead of silent vanish'); }
+{ const g=await import('../src/ui/touha/grips.mjs');
+  const lever=g.doorHandleGrip({x:0,y:1,z:0},{kind:'lever',pull:0});
+  const d=Math.hypot(lever.palm.x,lever.palm.y-1,lever.palm.z);
+  const moto=g.motorcycleHands({x:0,y:1.04,z:-0.42},0.65,0);
+  ok(d>0.07 && moto.right.wrist.x>moto.right.palm.x, 'r280 door lever palm on arm end not spindle, motorcycle right wrist not mirrored'); }
+{ const mv=await import('../src/ui/touha/movement.mjs');
+  const st=mv.createHeroState(); st.x=0; st.z=0;
+  const box={minX:-10,maxX:10,minZ:-10,maxZ:10};
+  mv.stepHero(st,{x:0,z:0},1/60,[box],[]);
+  ok(Math.abs(st.x)>9 || Math.abs(st.z)>9, 'r280 deep building escape snaps out instead of 7.4s walk through solid'); }
+ok(tch194.includes("['gearDown', '−', 'غيار أقل', 1, 1, 0], ['clutch'") && aud.includes('radioBus: 0.62') && aud.includes('duckState280'), 'r280 clutch between gear buttons, radio under horn, duck idempotent');
+{ // سكربتات index الداخلية تُحلَّل نحويًا: قوس ناقص كان يمر أخضر واللعبة ميتة
+  const blocks=[...idx.matchAll(/<script(?![^>]*importmap)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+  let syntaxOk=blocks.length>=4;
+  for (const b of blocks) { const stripped=b.replace(/^\s*import[\s\S]*?;$/gm,'').replace(/^\s*export\s+/gm,'');
+    try { new Function(stripped); } catch(e) { if (!/await|return/.test(String(e))) syntaxOk=false; } }
+  ok(syntaxOk, 'r280 index inline scripts parse (syntax error no longer passes green)'); }
+
+assert.deepEqual(fails229, [], 'r280 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 267, 'r280 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

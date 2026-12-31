@@ -756,7 +756,7 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
       const F = { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] }; // أصابع منسدلة للأمام على المقبض
       const P = norm3({ x: 0, y: F.z, z: -F.y }); // كف لأسفل مائل، متعامد مع F
       const T = { x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }; // إبهام جانب المقبض
-      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y - F.y * 0.08, z: knobAbs.z - F.z * 0.08 }, palm: knobAbs,
+      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y - F.y * 0.08, z: knobAbs.z - F.z * 0.08 }, palm: { x: knobAbs.x, y: knobAbs.y + 0.018, z: knobAbs.z + 0.012 }, /* r280 كف الفتيس كانت في مركز المقبض فخط الرسغ يخترقه من مركزه */
         handDir: F, palmNormal: P, fingerDir: F, thumbDir: T }; })(),
     pathLength: totalLen,
     duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // متوسط سرعة يد نقلة 0.45م/ث (الذروة ~1.8× بسلاسة الطرفين)
@@ -812,8 +812,8 @@ export function doorHandleGrip(handle, opts = {}) {
   const leverDrop = lever ? pull * 0.7 : 0; // r69 ذراع داخلي يدور لأسفل مع السحب واليد معه
   // r83 يد صلبة: كف أولًا ثم رسغ = كف − handDir×0.08 (كان انحراف 65-96مم عن الأساس)
   const palmPt = lever // r76 كف الذراع تسافر قوسه فعلًا (نصف قطر 70مم) + إزاحة كف عن الذراع
-    ? add3(h, add3(add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(barDir, -0.07 * (1 - Math.cos(leverDrop)))), scale3(normal, 0.03))) /* lensFix148 ذراع باب يدور حول مغزله العمودي على الصاج: إحداثي normal ثابت والقوس في مستوى الباب */
-    : add3(h, add3(scale3(normal, 0.065 + 0.018 * pull), scale3(up, -0.01))); // خطاف: كف أمام القضيب وأصابع لأعلى خلفه
+    ? add3(h, add3(add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(barDir, 0.07 * Math.cos(leverDrop))), scale3(normal, 0.03))) /* r280 كف ذراع الباب كانت على مغزل الذراع نفسه وطرفه حر: إزاحة ابتدائية 70مم كانت ناقصة */ /* lensFix148 ذراع باب يدور حول مغزله العمودي على الصاج: إحداثي normal ثابت والقوس في مستوى الباب */
+    : add3(h, add3(scale3(normal, 0.035 - 0.005 * pull), scale3(up, -0.01))); /* r280 أصابع سحب الباب ما كانتش تخطف خلف القضيب أبدًا وتبعد أكثر مع السحب */ // خطاف: كف أمام القضيب وأصابع لأعلى خلفه
   const handDir83 = lever
     ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(barDir, -Math.sin(leverDrop))), scale3(up, -1)) // lensFix148 أصابع تنزل مع الذراع في مستوى الباب
     : up;
@@ -911,7 +911,7 @@ export function motorcycleHands(center = { x: 0, y: 1.04, z: -0.42 }, steer = 0,
     // نقطة القبضة: توجيه حول محور عمودي ثم ميلان حول محور أمامي
     const gx = s * hw * cs, gz = -s * hw * sn;
     const palm = { x: cx + gx * cl, y: cy - gx * sl, z: cz + gz };
-    const wx270 = -s * 0.08 * sn * cl, wy270 = -0.02 - 0.08 * Math.abs(sn) * 0.3, wz270 = 0.08 * cs; return { palm, wrist: { x: palm.x + wx270, y: palm.y + wy270, z: palm.z + wz270 }, handFrame: { side: s, steer: st, lean: ln }, /* r270 رسغ جادون ثابت المحاور كان ينحرف 36° عند اللف وطوله 72مم لا 80 */
+    const wx270 = 0.08 * sn * cl, wy270 = -0.02 - 0.08 * sn * sl, wz270 = 0.08 * cs; /* r280 إشارة رسغ جادون يمين كانت معكوسة: خطأ 97مم عند اللف وlean لا يدير الإزاحة */ return { palm, wrist: { x: palm.x + wx270, y: palm.y + wy270, z: palm.z + wz270 }, handFrame: { side: s, steer: st, lean: ln }, /* r270 رسغ جادون ثابت المحاور كان ينحرف 36° عند اللف وطوله 72مم لا 80 */
       gripDiameter: 0.032, side: s };
   };
   return { left: side(-1), right: side(1), steer: st, lean: ln,

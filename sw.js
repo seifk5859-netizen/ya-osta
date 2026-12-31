@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r281-tamer-2234-2026-12-31';
+const BUILD = 'r282-touha-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -173,9 +173,9 @@ self.addEventListener('install', (event) => {
   // بموديولات قديمة. نجلب الكل أولًا، ولو أي ملف فشل/اتأخر لا يدخل الكاش
   // شيء ويبقى الـSW القديم شغالًا بنسخته المتسقة.
   event.waitUntil((async () => {
-    const OPTIONAL217 = /\.(?:webp|png|jpg|jpeg|svg|ico|woff2?|ttf)$/i; // r219 ملف اختياري واحد بطيء/مفقود كان يقفل التحديث للأبد بصمت ويعيد تحميل 64 ملفًا كل فتح
+    const OPTIONAL217 = /(?:\.(?:webp|png|jpg|jpeg|svg|ico|woff2?|ttf)|manifest\.webmanifest|data\/[^/]+\.json)$/i; /* r280 مانيفست وبيانات إلزامية رغم افتراضيات مرآة: 404 واحد كان يعلق المستخدم على بناء قديم للأبد */ // r219 ملف اختياري واحد بطيء/مفقود كان يقفل التحديث للأبد بصمت ويعيد تحميل 64 ملفًا كل فتح
     const fetched224 = []; { let ix224 = 0; const worker224 = async () => { while (ix224 < CORE.length) { const url = CORE[ix224++]; try { const response = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + 'build=' + BUILD, INSTALL_TIMEOUT_MS); /* r224 جلب مثبت بالبناء وحد تزامن 6: 64 fetch متوازية بلا نسخة كانت تخلط لقطة النشر وتسحق شبكة ضعيفة */ if (!responseFits264(url, response)) throw new Error('precache failed: ' + url + ' ' + response.status + ' ' + (response.headers?.get?.('content-type') || '')); fetched224.push([url, response]); /* r264 precache يرفض HTML مكان أصل */ } catch (err) { if (!OPTIONAL217.test(url)) throw err; } } }; await Promise.all(Array.from({ length: 6 }, worker224)); } const fetched = fetched224; /* r264 كتلة if(false) ميتة اتشالت */
-    { const idx269 = fetched.find(([u]) => u === './index.html'); const txt269 = idx269 ? await idx269[1].clone().text().catch(() => '') : ''; if (!txt269.includes(BUILD.slice(0, BUILD.lastIndexOf('-2026')))) throw new Error('precache build mismatch: ' + BUILD); } /* r269 لقطة مخلوطة لا تتختم: index لازم يحمل رقم البناء نفسه */
+    { const idx269 = fetched.find(([u]) => u === './index.html'); const txt269 = idx269 ? await idx269[1].clone().text().catch(() => '') : ''; if (!txt269.includes(BUILD.replace(/-\d{4}-\d{2}-\d{2}$/, '') /* r280 قنبلة 2027: بحث سنة ثابتة يرجع -1 في أول بناء 2027 فيفشل كل install بصمت وتتوقف التحديثات */)) throw new Error('precache build mismatch: ' + BUILD); } /* r269 لقطة مخلوطة لا تتختم: index لازم يحمل رقم البناء نفسه */
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));

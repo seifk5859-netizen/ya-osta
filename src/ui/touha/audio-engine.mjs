@@ -37,7 +37,7 @@ export const AUDIO_LEVELS = Object.freeze({
   engineIdle: 0.090, engineLoad: 0.070, engineRpm: 0.018,
   hornPulse: 0.185, hornHeld: 0.137, /* r247 بوقان في فلتر مشترك ذروتهما 2.42x الكسب: 0.17 ذروة0.528 أعلى من النبضة0.426 */ /* r231 ممسوك بوقين في كسب واحد: 0.22 ذروته 0.499 أعلى من النبضة +3.6dB ويضخ الكمبريسور مع راديو وموتور */ /* r229 ممسوك كان +1.6dB بس فوق دعسة كاملة */
   indicatorOn: 0.30, indicatorOff: 0.26, /* r275 غماز مدفون 7-10dB تحت دعسة كاملة */ indicatorBody: 0.070, /* r256 غماز كان ذروة -23dB وRMS -35dB فمدفون تحت الموتور */ /* r229 طقة الغماز كانت تحت الموتور 13dB بغلاف أسي وباندباس ضيق */
-  radioBus: 0.9, /* r229 باص 0.5 دفن الراديو 10-19dB تحت الموتور */
+  radioBus: 0.62, /* r280 راديو كان يساوي الكلاكس RMS ويعلو على السلانسيه 5.6dB وأخبار ذروتها 0.322 تضخ الكمبريسور */ /* r229 باص 0.5 دفن الراديو 10-19dB تحت الموتور */
 });
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
@@ -168,7 +168,7 @@ export function createAudioEngine(opts = {}) {
     } catch { noiseFailAt = Date.now(); return null; }
   }
   // دفقة ضجيج مفلترة بصوت واحد محسوب في السقف. false لو مفيش buffer/سقف مليان.
-  function burst({ dur = 0.15, gain = 0.15, type = 'lowpass', freq = 800, freqEnd = null, q = 0.7, delay = 0, pan = null, outside: isOutside = false, sustain = false, priority = false, radio = false } = {}) {
+  function burst({ dur = 0.15, gain = 0.15, type = 'lowpass', freq = 800, freqEnd = null, q = 0.7, delay = 0, pan = null, outside: isOutside = false, sustain = false, priority = false, radio = false, decayTo = 0 } = {}) { /* r280 غلاف أسي لصفر كان يقتل RMS بعامل0.26 فأصوات مدفونة 14-35dB */
     if (!ready() || active + fading >= maxVoices + (priority === true ? 6 : priority === 'soft' ? 2 : 0)) return false;
     const buf = noise(); if (!buf) return false;
     const t0 = ctx.currentTime + delay;
@@ -182,7 +182,7 @@ export function createAudioEngine(opts = {}) {
       g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(0.012, dur * 0.3));
-      if (sustain && dur > 0.08) g.gain.setValueAtTime(Math.max(0.0002, gain), t0 + dur - 0.04);
+      if (sustain && dur > 0.08) g.gain.setValueAtTime(Math.max(0.0002, gain), t0 + dur - 0.04); else if (decayTo > 0 && dur > 0.08) g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * decayTo), t0 + dur * 0.7);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       src.connect(f); f.connect(g);
       let out = g;
@@ -220,13 +220,13 @@ export function createAudioEngine(opts = {}) {
     return true;
   }
 
-  function duckForHorn269(on269) { // r269 داكينج: الكلاكس كان +1.3dB بس فوق دعسة كاملة ومساوي للميكس مع راديو
+  let duckState280 = null; function duckForHorn269(on269) { if (duckState280 === on269) return; duckState280 = on269; /* r280 داكينج idempotent فعلًا لا 3 setTargetAtTime كل فريم */ // r269 داكينج: الكلاكس كان +1.3dB بس فوق دعسة كاملة ومساوي للميكس مع راديو
     try { if (radioBus && ctx) radioBus.gain.setTargetAtTime(on269 ? 0.35 : RADIO_BUS_GAIN, ctx.currentTime, on269 ? 0.01 : 0.09 /* r275 ثابت راديو بطيء: عند قمة الكلاكس نزل 1.3dB بس من 8.2 وفكه يتمدد ثانية */); } catch {}
     try { if (engine?.g && ctx) engine.g.gain.setTargetAtTime((engine.baseGain269 ?? engine.g.gain.value) * (on269 ? 0.5 : 1), ctx.currentTime, on269 ? 0.01 : 0.09); } catch {} /* r270 داكينج أعمق وأسرع: الكلاكس يصل قمته في 8ms */
     try { if (outsideGain && ctx) outsideGain.gain.setTargetAtTime((1 - cabin * 0.35) * (on269 ? 0.4 : 1), ctx.currentTime, on269 ? 0.01 : 0.09); } catch {} } /* r270 أجواء الشارع كانت تنافس الكلاكس في نفس النطاق بلا داكينج */
   let hornPulseDuck270 = null; function duckForHorn270Pulse() { duckForHorn269(true); if (hornPulseDuck270) clearTimeout(hornPulseDuck270); hornPulseDuck270 = setTimeout(() => { hornPulseDuck270 = null; if (!hornNode && !hornWant) duckForHorn269(false); }, 500); hornPulseDuck270?.unref?.(); } /* r270 فك داكينج النبضة بعد 0.5ث ما لم يمسك كلاكس */
   function stopHornInner() {
-    duckForHorn269(false);
+    if (!hornPulseDuck270) duckForHorn269(false); /* r280 نبضة كلاكس: setHorn(false) كل فريم كان يفك الداكينج فورًا فترن النبضة بلا داكينج و180 حدث أتمتة/فريم */
     if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; }
     if (!hornNode) { if (!hornWant && ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); return false; } // r80 سقف 10ث أوقف الكلاكس والأجواء مطرودة، ورفع الصوبع بعدها كان يرجع هنا فلا ترجع الأجواء للأبد
     const h = hornNode; hornNode = null;

@@ -263,7 +263,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   let target = analog * base < base * 0.04 ? 0 : analog * base; /* r250 عتبة مطلقة كانت منطقة ميتة 28% من العصاية مع مسكة بطيئة */
   let dx = len > 0.12 ? (ix / len) * target : 0;
   let dz = len > 0.12 ? (iz / len) * target : 0;
-  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = Math.min(1, Math.max(0.35, target / Math.max(0.001, base))); const fwdOut264 = Math.max(fwd264, backCap264); const sideOut264 = side264 * (fwd264 < 0 ? sideMul264 : 1); dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
+  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = 0.35; /* r280 انعكاس/ستراف من الوقوف: جسم يمشي عموديًا على وشه 75-113 درجة انزلاق قدم صريح؛ جانبي بسقف لحد ما الوش يلحق */ const fwdOut264 = Math.max(fwd264, backCap264); const sideOut264 = side264 * (fwd264 < 0 ? sideMul264 : 1); dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   const prevVx = state.vx, prevVz = state.vz; // للميلان من التسارع الفعلي بعد التصادم
   // قصور بجيرك محدود: التسارع نفسه يتصاعد/ينحسر تدريجيًا (55م/ث³) بدل قفز
@@ -483,7 +483,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
       let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.min(4.0, Math.max(2.2, dynSpeed * 0.65))); } // r73 هروب جانبي بسقف 4م/ث لا 12-27، ودفع التلامس تحت يحمل البطل مع الصدام
       const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, best.d / 0.25))); /* r247 هروب ساكن كان 2.1م/ث ستة أضعاف سقف باب+حزام */ // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4
-      const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
+      const move = best.d > 1.0 && !overlap.some(b => b.dynamic) ? best.d : Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; /* r280 هروب من جوه مبنى كان مشيًا تلقائيًا 10.35م خلال الصلب في 7.4ث بلا إدخال: عمق كبير = نقلة واحدة */
       // r73 دفع تلامس عمودي على المخرج: صدام عربية جاية في الوش يحمل البطل
       // قدامها وهو بينزاح جانبيًا بسرعة بشرية، بدل قذفه جانبيًا 12-27م/ث أو
       // اختراق مركز جسمها. مركبة السرعة على اتجاه المخرج محسوبة أصلًا في esc.
@@ -500,7 +500,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           for (const b of boxes) if (!b.dynamic && boxDepth(b, sx, sz) > boxDepth(b, nx, nz) + 1e-4) { pushOk = false; break; } }
         if (pushOk) { nx = cx2; nz = cz2; } }
       escapeDist = Math.hypot(nx - state.x, nz - state.z); escapeInstant = false; state.x = nx; state.z = nz;
-      const evCap149 = len > 0.12 ? Math.max(SPEEDS.walk * rule.speedMul, target * Math.max(0, target > 0 ? (ux * dx + uz * dz) / target : 0)) : 0.3; const ev = Math.min(step > 0 ? move / step : 0, evCap149); // r149 دفع جانبي/خلفي لا يبقى جريًا مخزنًا // منهك/ماسك موبايل لا يرث سرعة جري من هروب
+      const evCap149 = len > 0.12 ? target * Math.max(0, target > 0 ? (ux * dx + uz * dz) / target : 0) : 0.3; /* r280 سرعة هروب مخزنة بأرضية مشي كاملة كانت تزحلق البطل جنبًا بعد الخروج عكس إدخاله */ const ev = Math.min(step > 0 ? move / step : 0, evCap149); // r149 دفع جانبي/خلفي لا يبقى جريًا مخزنًا // منهك/ماسك موبايل لا يرث سرعة جري من هروب
       state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;

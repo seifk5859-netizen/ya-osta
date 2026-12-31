@@ -532,9 +532,9 @@ export function reduceTouchEvent(state, ev = {}) {
     clearPointer(state, pointerId, bucket); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
       if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); }
-    for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = ![...bucket].some(p => p !== pointerId && !state.slideHeld[control]?.has(p) && !state.slideSuppressed[control]?.has(p)); // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
-    if (control === 'run' && latchFree) { state.runLatch = !state.runLatch; if (!state.runLatch) { for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); } } // r72 دوسة فصل تفصل فورًا ولو صباع منزلق فوق الزر
-    if (control === 'handbrake' && latchFree) { state.handbrakeLatch = !state.handbrakeLatch; if (!state.handbrakeLatch) { for (const p of state.slideHeld.handbrake) state.slideSuppressed.handbrake.add(p); state.slideHeld.handbrake.clear(); } } // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
+    for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = (control !== 'run' && control !== 'handbrake') || Date.now() - (state.latchAt280?.[control] ?? -1e9) > 300; /* r280 إصبع مستريح على فرامل يد/جري كان يمنع أي تبديل لاحق حتى يرفع: ختم زمني بدل خلو الزر */ // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
+    if (control === 'run' && latchFree) { (state.latchAt280 ??= {}).run = Date.now(); state.runLatch = !state.runLatch; if (!state.runLatch) { for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); } } // r72 دوسة فصل تفصل فورًا ولو صباع منزلق فوق الزر
+    if (control === 'handbrake' && latchFree) { (state.latchAt280 ??= {}).handbrake = Date.now(); state.handbrakeLatch = !state.handbrakeLatch; if (!state.handbrakeLatch) { for (const p of state.slideHeld.handbrake) state.slideSuppressed.handbrake.add(p); state.slideHeld.handbrake.clear(); } } // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && ![...bucket].some(p => p !== pointerId && !state.slideEdge[control]?.has(p)) && !((control === 'gearUp' || control === 'gearDown') && ([...state.edge[control === 'gearUp' ? 'gearDown' : 'gearUp']].some(p => p !== pointerId) || [...(state.slideEdge[control === 'gearUp' ? 'gearDown' : 'gearUp'] ?? [])].some(p => p !== pointerId)))) { if (control === 'gearUp' || control === 'gearDown') (state.gearFired252 ??= new Set()).add(pointerId); /* r256 قفل غيارين متعاكسين للدوسة المباشرة كمان */ if (state.fired.length < 32) { state.fired.push(control); state.firedSeq = (state.firedSeq || 0) + 1; } else state.firedDropped = (state.firedDropped||0)+1; } // غيار بلا دبرياش يصل المضيف فيعلن «دوس دبرياش الأول» — بوابة هنا كانت تقتل الإعلان // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId); state.slideEdge[control]?.delete(pointerId);
     if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
@@ -663,7 +663,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
   ['camera', '🎥', 'كاميرا', 1, 0, 0], ['horn', '📯', 'كلاكس', 1, 0, 0],
   ['signalLeft', '⇦', 'غماز شمال', 1, 0, 1], ['signalRight', '⇨', 'غماز يمين', 1, 0, 1], // صف صغير بعرض صف الكاميرا نفسه: عرض العنقود لا يزيد
   ['left', '◀', 'يسار', 0, 0, 2], ['right', '▶', 'يمين', 0, 0, 2],
-  ['gearDown', '−', 'غيار أقل', 1, 1, 0], ['gearUp', '+', 'غيار أعلى', 1, 1, 0], ['clutch', '🦶', 'دبرياش', 1, 1, 0], // r71 مانويل: صف مستقل فوق، لا فيض عرض (مراجعة HUD)
+  ['gearDown', '−', 'غيار أقل', 1, 1, 0], ['clutch', '🦶', 'دبرياش', 1, 1, 0], ['gearUp', '+', 'غيار أعلى', 1, 1, 0], /* r280 دبرياش في النص: انزلاقه لتنزيل الغيار كان يمر فوق gearUp فينقّل عكس المقصود ويقفل الثانية */ // r71 مانويل: صف مستقل فوق، لا فيض عرض (مراجعة HUD)
   ['handbrake', '🅿️', 'فرامل يد', 1, 1, 1], ['run', '🏃', 'جري', 1, 1, 1], ['interact', '✋', 'تفاعل', 1, 1, 1],
   ['brake', '▼', 'فرامل ورجوع', 0, 1, 2], ['gas', '▲', 'بنزين', 0, 1, 2],
 ];
@@ -828,7 +828,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed) return;
-      if (type === 'down' && e.isTrusted === false && e.__yaRescue275 !== true) return; /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
+      if (e.isTrusted === false && e.__yaRescue275 !== true) return; /* r280 اصطناعي كان محجوبًا عند down بس: رفع/حركة اصطناعية تحرر بنزينًا حقيقيًا ومسافة اصطناعية تشغله */ /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
