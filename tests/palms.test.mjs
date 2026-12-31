@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PALMS, guardPalms, palmVariation, palmViolations, validatePalms } from '../src/roads/palms.mjs';
+import { ZEBRA, zebraSpan } from '../src/roads/markings.mjs';
 import { planCity } from '../src/city/city.mjs';
 
 const centers = [-180, -120, -60, 0, 60, 120, 180];
@@ -31,7 +32,9 @@ test('نخلة مصنوعة في نطاق زيبرا تُرحَّل لركن ر�
   assert.equal(g.moved, 1);
   assert.equal(g.dropped, 0);
   assert.deepEqual(validatePalms(g.palms, centers), []);
-  assert.ok(Math.abs(Math.abs(g.palms[0].z - 60) - PALMS.cornerZ) < 1e-9);
+  // ركن 8.6 لم يعد يجتاز خلوص الزيبرا 2م بعد اتساع الامتداد لـ6.3
+  // (dx=1.9) فالترحيل يقع عند 12م من مركز التقاطع (حزمة s)
+  assert.ok(Math.abs(Math.abs(g.palms[0].z - 60) - 12) < 1e-9);
 });
 
 test('المدقق يمسك نخلة على الجزيرة وأخرى في فتحة يوتيرن وثالثة في زيبرا', () => {
@@ -62,4 +65,15 @@ test('مدخلات منحلة لا تكسر الحارس ولا المدقق', (
   assert.deepEqual(guardPalms(null, centers), { palms: [], moved: 0, dropped: 0 });
   assert.equal(guardPalms([{ x: NaN, z: 0 }], centers).dropped, 1);
   assert.deepEqual(validatePalms(null, centers), ['خطة نخل ناقصة']);
+});
+
+test('ثوابت الحارس مطابقة لهندسة الزيبرا المرسومة (حزمة s)', () => {
+  assert.equal(PALMS.zebraInner, ZEBRA.bandInner);
+  assert.equal(PALMS.zebraOuter, ZEBRA.bandInner + ZEBRA.bandDepth); // 10.7
+  assert.equal(PALMS.zebraHalfSpan, zebraSpan() / 2); // 6.3
+  assert.equal(PALMS.stopAt, ZEBRA.stopOffset); // 12.2
+  // نخلة في الجزء العميق الجديد من النطاق (10.2) مخالفة، وعند الحافة
+  // الخارجية للمدينة لا عبور مرسوم فلا مخالفة زيبرا هناك
+  assert.ok(palmViolations({ x: 0, z: 70.2 }, centers).some(v => v.includes('زيبرا')));
+  assert.ok(!palmViolations({ x: 8.2, z: 190.2 }, centers).some(v => v.includes('زيبرا')));
 });
