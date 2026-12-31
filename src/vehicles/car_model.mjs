@@ -501,6 +501,32 @@ export function gearKnobPos(gear = 0) {
     STEERING_PARTS[i][6] = 0.066; STEERING_PARTS[i][7] = 0.034;
     STEERING_PARTS[i][8] = 0.034;
   }
+  // ---- r187 detail (Seif: cars worst, no overlaps, direction readable) ----
+  // 12 o'clock chrome marker: recolour the top rim segment (chrome
+  // bucket already on the wheel, +0 draws/tris) so a right turn is
+  // visibly right and lock/centre read at a glance in cockpit view.
+  for (const r of STEERING_PARTS)
+    if (r[3] === 0 && Math.abs(r[4] - 0.19) < 0.001) r[0] = 3;
+  for (const s of [-1, 1]) {
+    // Fender side repeater + mirror indicator strip: exterior amber
+    // rows join the blinking indicator mesh automatically (rowGroup),
+    // side picked by x sign, +0 draws. Proud of the flank/mirror face
+    // by ~8mm so nothing z-fights or intersects trim.
+    B(10, 0, s * 0.908, 0.80, -1.02, 0.016, 0.035, 0.14);
+    B(10, 0, s * 0.935, 1.02, -0.912, 0.12, 0.025, 0.012);
+  }
+  // Fuel flap (right rear quarter, clear of arch top y0.735 and the
+  // chrome beltline y0.905): dark seam ring + paint disc + hinge notch.
+  C(1, 0, 0.906, 0.80, 1.70, 0.078, 0.008, 20, 0, 0, 1.571);
+  C(0, 0, 0.912, 0.80, 1.70, 0.068, 0.008, 20, 0, 0, 1.571);
+  B(4, 0, 0.914, 0.80, 1.625, 0.008, 0.03, 0.014);
+  // Rear fog lamp (left only, below the tail cluster, clear of the
+  // reflector at x0.735/y0.36 and chrome strip y0.47).
+  B(9, 0, -0.62, 0.38, 2.298, 0.14, 0.04, 0.015);
+  // Hazard button under the centre screen: red cap + white mark,
+  // proud of the dash face toward the driver, keepLow for cabin view.
+  B(9, 1, 0.02, 0.84, -0.598, 0.055, 0.032, 0.014, 0, 0, 0, true);
+  B(12, 1, 0.02, 0.84, -0.589, 0.018, 0.016, 0.006, 0, 0, 0, true);
 }
 // Gear lever that belongs to the gate above: thin stalk, knob with
 // chrome ring, tilts sideways+fore/aft into its gate slot so the
@@ -516,13 +542,21 @@ export function buildGearLever(THREE) {
       color: [0.07, 0.07, 0.08] },
     { geo: new THREE.CylinderGeometry(0.032, 0.032, 0.008, 14), y: 0.082,
       color: [0.84, 0.87, 0.89] },
+    // r187 H-pattern dots on the knob cap (same merged mesh): white
+    // gate positions scaled from GEAR_GATE, amber centre = neutral,
+    // so the selected gear reads from the driver's seat.
+    ...Object.entries(GEAR_GATE).map(([gear, [dx, dz]]) => ({
+      geo: new THREE.BoxGeometry(0.007, 0.005, 0.007),
+      x: dx * 0.42, y: 0.134, z: dz * 0.42,
+      color: gear === "0" ? [0.95, 0.55, 0.05] : [0.92, 0.92, 0.90],
+    })),
   ];
   const pos = [], nor = [], col = [], idx = [];
   let base = 0;
   for (const part of parts) {
     const p = part.geo.attributes.position, n = part.geo.attributes.normal;
     for (let i = 0; i < p.count; i++) {
-      pos.push(p.getX(i), p.getY(i) + part.y, p.getZ(i));
+      pos.push(p.getX(i) + (part.x || 0), p.getY(i) + part.y, p.getZ(i) + (part.z || 0));
       nor.push(n.getX(i), n.getY(i), n.getZ(i));
       col.push(...part.color);
     }

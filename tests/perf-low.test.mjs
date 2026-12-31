@@ -352,7 +352,7 @@ test('city Low frustum worst poses stay in share', () => {
   const highAll = countScene(city.group);
   console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
   assert.equal(highAll.drawCalls, 59);
-  assert.equal(highAll.triangles, 224636); // r181 street identity +1,954, draws still 59
+  assert.equal(highAll.triangles, 226156); // r187 district gateways +1,520, draws still 59
   assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
   city.setQuality('low');
   const lowAgain = countScene(city.group);
@@ -370,7 +370,7 @@ test('city Low frustum worst poses stay in share', () => {
     // Low LOD slice measured poses: center N 33,834 /
     // corniche S 42,156 / south N 35,882 / start S 27,532
     // (was 40,080 / 50,772 / 44,762 / 34,042), draws unchanged.
-    assert.ok(c.triangles <= 49_000, `city ${name} tris ${c.triangles}`); // r181 measured worst corniche S 48,392
+    assert.ok(c.triangles <= 49_500, `city ${name} tris ${c.triangles}`); // r187 measured worst corniche S 49,298 (district gateway in view)
   }
 });
 
@@ -452,5 +452,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r186/);
+  assert.match(idx, /BUILD_STAMP = 'build r188/);
 });

@@ -300,7 +300,7 @@ const tick = () => new Promise((r) => setImmediate(r));
 }
 
 // Build stamp untouched (parent bumps on merge).
-assert.match(html, /build r186 ·/);
-assert.match(swSrc, /const BUILD = 'r186-/);
+assert.match(html, /build r188 ·/);
+assert.match(swSrc, /const BUILD = 'r188-/);
 
 console.log('sw-cache-install-resize PASS');

@@ -147,6 +147,69 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 @media (max-height:420px) and (orientation:landscape){
  #start .card{padding-top:36px}#start h1{font-size:27px}#startBtn{min-height:58px;font-size:20px}
  #newGameBtn,#installBtn{min-height:48px;font-size:15px}}
+
+/* r187: هوية «بحر النور» واحدة تُقرأ من أول لقطة، وواجهتا موبايل/ديسكتوب
+   منفصلتان فعلًا (حكم سيف: لا واجهة رئيسية حلوة). موبايل بورتريه = ورقة سفلية
+   بعرض الشاشة وزر لعب إبهام 84px وبطاقات مود ملوّنة من فوق؛ ديسكتوب = بطاقة
+   عريضة 920 وثلاثة أعمدة وhover. CSS فقط فوق #start/#speed في index (ممنوع
+   تعديله هنا)، بلا تغيير أي هندسة لمس أو موضع عنقود. */
+#start .card{background:
+ radial-gradient(90% 46% at 50% -6%,rgba(77,208,225,.30),transparent 62%),
+ radial-gradient(70% 34% at 50% 108%,rgba(255,143,0,.26),transparent 65%),
+ linear-gradient(170deg,rgba(10,47,66,.97),rgba(5,18,30,.99));
+ border:3px solid #ffd54f;border-radius:30px}
+#start .card::after{content:'';order:99;flex:none;position:sticky;bottom:-4px;z-index:2;height:16px;margin:2px -6px -4px;border-radius:99px;
+ background:repeating-radial-gradient(circle at 14px -6px,transparent 0 13px,rgba(77,208,225,.85) 14px 17px,transparent 18px 28px);
+ background-size:28px 16px;background-color:rgba(5,18,30,.92)} /* موج بحر أسفل البطاقة: توقيع الاسم لا زخرفة عشوائية */
+#start h1{color:#fff3e0;text-shadow:0 3px 0 #b25f00,0 0 26px rgba(255,179,0,.55),0 12px 30px rgba(0,0,0,.9)}
+#start .ya-logo{width:84px;height:84px}
+#startBtn{min-height:84px;font-size:29px;border-radius:24px;letter-spacing:.2px}
+#start .ya-mode{border-top:7px solid #ffd54f;padding:14px 14px 12px}
+#start .ya-mode:nth-child(1){border-top-color:#ffb300;background:linear-gradient(165deg,rgba(255,179,0,.20),rgba(255,255,255,.04))}
+#start .ya-mode:nth-child(2){border-top-color:#ab47bc;background:linear-gradient(165deg,rgba(171,71,188,.20),rgba(255,255,255,.04))}
+#start .ya-mode:nth-child(3){border-top-color:#42a5f5;background:linear-gradient(165deg,rgba(66,165,245,.18),rgba(255,255,255,.04))}
+#start .ya-mode:nth-child(4){border-top-color:#66bb6a;background:linear-gradient(165deg,rgba(102,187,106,.18),rgba(255,255,255,.04))}
+#start .ya-mode:nth-child(5){border-top-color:#ef5350;background:linear-gradient(165deg,rgba(239,83,80,.18),rgba(255,255,255,.04))}
+#start .ya-mode h2{font-size:19px;color:#fff}
+#start .ya-badge.ok{background:#1b5e20;color:#c8e6c9;border:1.5px solid #66bb6a}
+#start .ya-badge.prep{background:#3a2a10;color:#ffe082;border:1.5px solid #ffb300}
+#pause .card::after{content:'';display:block;height:14px;margin-top:10px;border-radius:99px;
+ background:repeating-radial-gradient(circle at 14px -6px,transparent 0 13px,rgba(77,208,225,.8) 14px 17px,transparent 18px 28px);background-size:28px 16px}
+/* فتيس باين: لوحة غيار كبيرة وبوابة بإطار كهرماني وأرقام 11px ومقبض بحلقة
+   بيضا. هندسة البوابة/إزاحة المقبض ±16/±6 من index كما هي حرفيًا في كل مقاس،
+   فالمقبض لا يخرج من بوابته عند أي غيار. */
+#gearVal{font-size:30px!important;min-width:56px;padding:2px 16px;border:3px solid #b71c1c;border-radius:14px;
+ background:linear-gradient(180deg,#fff,#ffe0b2);box-shadow:0 4px 0 #7f0000,0 8px 18px rgba(0,0,0,.45)}
+#gearGate{border:2px solid #ffd54f;box-shadow:inset 0 2px 8px rgba(0,0,0,.8),0 4px 12px rgba(0,0,0,.5)}
+#speed #gearGate b{font-size:11px;color:#fff8e1;text-shadow:0 1px 2px #000}
+#gearKnob{width:14px;height:14px;left:25px;top:10px;border:3px solid #fff3e0;box-shadow:0 3px 8px rgba(0,0,0,.75)}
+#gearState{font-size:12.5px;background:rgba(255,255,255,.55)}
+@media (max-width:640px) and (min-height:421px){
+ #start{align-items:flex-end;padding:0}
+ #start .card{width:100%;max-width:100%;max-height:97dvh;border-radius:32px 32px 0 0;border-bottom:0;
+  padding:46px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+ #start .ya-logo{width:68px;height:68px}
+ #start h1{font-size:42px}
+ #startBtn{min-height:84px;font-size:28px}
+ #start .ya-mode{padding:14px}
+ #speed{width:104px;min-height:104px;padding:8px 6px}
+ #gearVal{font-size:26px!important;min-width:50px;padding:1px 12px}
+ #gearGate{width:64px;height:34px}
+ #gearKnob{width:14px;height:14px;left:25px;top:10px}} /* بورتريه: بوابة كاملة 64 لا مضغوطة 50، والعداد أعرض لها */
+@media (max-height:420px) and (orientation:landscape){
+ #gearVal{font-size:19px!important;min-width:42px;padding:0 10px}
+ #gearGate{width:46px;height:23px}
+ #gearKnob{width:10px;height:10px;left:18px;top:6.5px;border-width:2px}
+ #start .card::after{display:none}} /* لاندسكيب قصير: لا موج ياكل ارتفاع، والبوابة بمقاس index */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+ #start .card{width:min(920px,100%);max-width:min(920px,100%);padding:48px 36px 26px}
+ #start .ya-modes{grid-template-columns:repeat(3,1fr);gap:14px}
+ #start .ya-mode{transition:transform .16s ease,border-color .16s ease}
+ #start .ya-mode:hover{transform:translateY(-4px);border-color:#ffd54f}
+ #startBtn{width:min(560px,100%);align-self:center}
+ #startBtn:hover{filter:brightness(1.07)}
+ #newGameBtn,#installBtn{width:min(560px,100%);align-self:center}}
+@media (prefers-reduced-motion:reduce){#start .ya-mode{transition:none}#start .ya-mode:hover{transform:none}}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)

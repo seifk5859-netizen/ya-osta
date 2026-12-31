@@ -201,6 +201,35 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-steerbar{height:12px;border:2px solid rgba(255,255,255,.55)}
 #touha-steerbar i{width:22px;height:22px;border:3px solid #10151a}
 
+/* r187: أزرار إبهام بشكل الوظيفة لا مربعات متشابهة (حكم سيف: الحجم/الشكل غلط).
+   صفر تغيير في أي عرض/ارتفاع/سقف أمان فوق — الشكل واللون والكابشن بس، فمناطق
+   اللمس والتداخلات المحسوبة قبل كده ثابتة حرفيًا. العنقودان لوحتان زجاجيتان
+   بهامش سالب يعوّض الحشو فمواضع الأزرار نفسها لا تتحرك مللي. */
+@media (pointer:coarse) and (min-height:421px){#touha-drive .td-cluster{background:rgba(6,20,32,.55);
+ border:2px solid rgba(255,213,79,.45);border-radius:28px;padding:9px;margin:-9px;
+ box-shadow:0 14px 34px rgba(0,0,0,.5)}} /* بورتريه لمس بس: لاندسكيب/ديسكتوب اللوحة كانت هتغطي حافة العداد وبوابة الفتيس */
+#touha-drive button{border-width:3px}
+#touha-drive button small{font-size:calc(13px*var(--tp-text,1));border-radius:9px;padding:3px 1px}
+#touha-drive button.td-small small{font-size:calc(11.5px*var(--tp-text,1))}
+#touha-drive button[data-action=gas]{border-radius:20px 20px 32px 32px;font-size:31px;
+ box-shadow:0 7px 0 rgba(0,0,0,.8),0 14px 26px rgba(0,0,0,.55),inset 0 0 0 3px rgba(255,255,255,.28)}
+#touha-drive button[data-action=brake]{border-radius:20px 20px 32px 32px;font-size:29px;
+ box-shadow:0 7px 0 rgba(0,0,0,.8),0 14px 26px rgba(0,0,0,.55),inset 0 0 0 3px rgba(255,255,255,.28)}
+#touha-drive button[data-action=left]{border-radius:38px 16px 16px 38px;font-size:32px}
+#touha-drive button[data-action=right]{border-radius:16px 38px 38px 16px;font-size:32px}
+#touha-drive button[data-action=horn]{border-radius:50%;font-size:25px}
+#touha-drive button[data-action=signalLeft]{border-radius:26px 12px 12px 26px}
+#touha-drive button[data-action=signalRight]{border-radius:12px 26px 26px 12px}
+#touha-drive button[data-action=gearUp],#touha-drive button[data-action=gearDown]{
+ border-color:#ffd54f;border-radius:16px;font-size:31px;color:#ffe082;
+ background:linear-gradient(180deg,#4e3800,#26160a)}
+#touha-drive button[data-action=gearUp] small,#touha-drive button[data-action=gearDown] small{
+ background:#ffb300;color:#26160a}
+#touha-drive button[data-action=handbrake]{border-radius:24px 24px 14px 14px}
+#touha-drive button[data-action=interact]{border-radius:34px;font-size:27px}
+#touha-drive button.td-on{transform:translateY(5px) scale(.95);
+ box-shadow:0 2px 0 rgba(0,0,0,.8),0 0 0 4px #fff,0 0 24px rgba(255,179,0,.95)}
+
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).

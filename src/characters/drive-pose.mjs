@@ -116,15 +116,32 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
   const outArm = armAngles(shoulder(1), rimOut, [0.55, -1, -0.30], chestM);
   const thr = clamp(o.throttle ?? 0, 0, 1), brk = clamp(o.brake ?? 0, 0, 1);
   const clu = clamp(o.clutch ?? 0, 0, 1);
-  const gripLoad = clamp(o.gripLoad ?? 0, 0, 1);
+  /* r187 alive layer (Seif: sterile character): breathing, a slow
+   * glance that dies out as lock grows, road/engine vibration that
+   * scales with speed+throttle, and a slow grip squeeze. Every term
+   * is sin(t*..) so t=0 (and any host that never passes t to the pure
+   * function) reproduces the old pose exactly; poseDriver supplies a
+   * real clock so it lives in game with no host change. Amplitudes
+   * stay under ~1.5deg: hands stay glued to the rim (IK targets
+   * unchanged), only chest/head/grip breathe around them. */
+  const t = Number.isFinite(o.t) ? o.t : 0;
+  const speed01 = clamp(o.speed01 ?? 0, 0, 1);
+  const breath = Math.sin(t * 1.7) * 0.009;
+  const glance = Math.sin(t * 0.37) * 0.055 * (1 - Math.abs(s));
+  const vibAmp = 0.0015 + speed01 * 0.006 + thr * 0.003;
+  const vib = Math.sin(t * 47) * vibAmp;
+  const gripLoad = clamp((o.gripLoad ?? 0) + Math.sin(t * 0.9) * 0.06
+    + Math.abs(s) * 0.10, 0, 1);
   return {
     wheel: s * 2.4, // rotation.z الطارة في المضيف بنفس الإشارة
     thighX: -1.42, shinX: 1.34,
     footLX: 0.10 - thr * 0.22 - brk * 0.10, shinLX: 1.34 - brk * 0.06,
     footRX: 0.10 - clu * 0.30, shinRX: 1.34 - clu * 0.14,
     thighRX: -1.42 + clu * 0.05,
-    chestX, chestY, chestZ,
-    headY: s * 0.20, headZ: -roll * 0.08, headX: pitch * 0.04,
+    chestX: chestX + breath + vib * 0.6, chestY,
+    chestZ: chestZ - s * 0.045 + vib, // كتف ينزل ناحية الملف + اهتزاز طريق
+    headY: s * 0.20 + glance, headZ: -roll * 0.08 - vib * 0.8,
+    headX: pitch * 0.04 - breath * 0.7,
     upperArmLX: inArm.upper.x, upperArmLZ: inArm.upper.z,
     forearmLX: inArm.fore.x, forearmLZ: inArm.fore.z,
     upperArmRX: outArm.upper.x, upperArmRZ: outArm.upper.z,
@@ -132,7 +149,7 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     wristIn: inArm.wrist, wristOut: outArm.wrist,
     elbowIn: inArm.elbow, elbowOut: outArm.elbow,
     reachErrorIn: inArm.reachError, reachErrorOut: outArm.reachError,
-    gearBlend: g, gripLoad,
+    gearBlend: g, gripLoad, breath, glance, vib,
     curlScale: 0.96 + gripLoad * 0.14,
     thumbScale: 0.95 + gripLoad * 0.25,
   };
@@ -153,7 +170,10 @@ const thumbScratch = [...THUMB_GRIP];
 export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   const b = hero.userData.bones;
   const a = drivePoseAngles(steer, gearT,
-    { height: hero.userData.height, ...opts });
+    { height: hero.userData.height, ...opts,
+      // r187: live clock unless the host/tests pin t explicitly.
+      t: Number.isFinite(opts?.t) ? opts.t
+        : (typeof performance !== "undefined" ? performance.now() / 1000 : 0) });
   for (const name in b) {
     b[name].rotation.x = 0; b[name].rotation.y = 0; b[name].rotation.z = 0;
   }

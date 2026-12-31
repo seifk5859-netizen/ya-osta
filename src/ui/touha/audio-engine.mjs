@@ -189,13 +189,13 @@ export function createAudioEngine(opts = {}) {
     if (!hornNode) { if (!hornWant && ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); return false; } // r80 سقف 10ث أوقف الكلاكس والأجواء مطرودة، ورفع الصوبع بعدها كان يرجع هنا فلا ترجع الأجواء للأبد
     const h = hornNode; hornNode = null;
     if (ctx && ctx.state && ctx.state !== 'running') { try { h.a.stop(); h.b?.stop(); } catch {}
-      try { h.a.disconnect(); h.b?.disconnect(); h.bp?.disconnect(); h.g.disconnect(); } catch {}
+      try { h.a.disconnect(); h.b?.disconnect(); h.bp?.disconnect(); h.bp2?.disconnect(); h.g2?.disconnect(); h.g.disconnect(); } catch {}
       if (h.gen === generation) active = Math.max(0, active - h.voices); return true; }
     try { h.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03); } catch {}
     try { h.a.stop(ctx.currentTime + 0.15); h.b?.stop(ctx.currentTime + 0.15); } catch {}
     if (h.gen === generation) { active = Math.max(0, active - h.voices); fading += h.voices;
       let done = false; const gen = generation; const fin = () => { if (!done) { done = true; if (gen === generation) { fading = Math.max(0, fading - h.voices); if (hornWant && !hornNode && !hornCapped) setHorn(true); if (!hornWant && ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); } } }; // تلاشي الكلاكس كان يحجز رجوع الأجواء فتموت للأبد عند مضيف change-only
-      h.a.onended = () => { fin(); try { h.a.disconnect(); h.b?.disconnect(); h.bp?.disconnect(); h.g.disconnect(); } catch {} };
+      h.a.onended = () => { fin(); try { h.a.disconnect(); h.b?.disconnect(); h.bp?.disconnect(); h.bp2?.disconnect(); h.g2?.disconnect(); h.g.disconnect(); } catch {} };
       fadeTimer(fin, 200, ctx.currentTime + 0.15); } if (!hornWant && ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); // كلاكس طرد الأجواء: ترجع بعد رفعه
     return true;
   }
@@ -302,11 +302,18 @@ export function createAudioEngine(opts = {}) {
         g.gain.exponentialRampToValueAtTime(0.20, ctx.currentTime + 0.008); /* r181 كلاكس حاضر من أول 8ms */
         // فورمانت بوق: باندباس حوالين 950Hz يخلي المربعين صوت كلاكس عربية
         // حقيقي بدل بيب إلكتروني. اختياري: فشله يرجع للتوصيل المباشر.
-        let hornOut = g;
+        let hornOut = g, bp2 = null, g2 = null;
         try { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 0.34; // r181 فورمانت بوق أعرض: جسم البوقين يعدي لا نغمة ضيقة
-          a.connect(bp); b?.connect(bp); bp.connect(g); hornOut = bp; } catch { a.connect(g); b?.connect(g); }
+          a.connect(bp); b?.connect(bp); bp.connect(g); hornOut = bp;
+          /* r187 فورمانت تاني موازٍ ~1900Hz بكسب 0.35: بوق حقيقي له
+             رنين جسم+فوهة، وفورمانت واحد كان بيخلي الكلاكس رفيع/إلكتروني
+             على سماعة موبايل. عقد فلتر بس، صفر أصوات محسوبة زيادة. */
+          try { bp2 = ctx.createBiquadFilter(); bp2.type = 'bandpass'; bp2.frequency.value = 1900; bp2.Q.value = 0.9;
+            g2 = ctx.createGain(); g2.gain.value = 0.35;
+            a.connect(bp2); b?.connect(bp2); bp2.connect(g2); g2.connect(g); } catch { bp2 = null; g2 = null; }
+        } catch { a.connect(g); b?.connect(g); }
         g.connect(master);
-        made = { a, b, g, bp: hornOut !== g ? hornOut : null, gen: generation, voices: b ? 2 : 1 };
+        made = { a, b, g, bp: hornOut !== g ? hornOut : null, bp2, g2, gen: generation, voices: b ? 2 : 1 };
         a.start(); b?.start();
         burst({ dur: 0.05, gain: 0.035, type: 'bandpass', freq: 1250, q: 0.8, priority: 'soft' }); /* r181 طقة هوا/غشاء أول ما البوق يفتح */
         hornNode = made; active += made.voices;
@@ -317,7 +324,7 @@ export function createAudioEngine(opts = {}) {
       } catch {
         if (made) { if (hornNode===made) active = Math.max(0, active - made.voices); hornNode = null;
           try { made.a.stop(); made.b?.stop(); } catch {}
-          try { made.a.disconnect(); made.b?.disconnect(); made.g.disconnect(); } catch {} }
+          try { made.a.disconnect(); made.b?.disconnect(); made.bp?.disconnect(); made.bp2?.disconnect(); made.g2?.disconnect(); made.g.disconnect(); } catch {} }
         return false;
       }
     }
@@ -466,6 +473,16 @@ export function createAudioEngine(opts = {}) {
           engine.roadGain?.gain.setTargetAtTime(speed01 * speed01 * 0.055 * (1 - cabin * 0.45) * distGain, t, 0.15); } catch {}
         /* رفع رجل فجأة من دعسة: فرقعة عادم قصيرة (burble) مرة
            واحدة مخنوقة، لا كل رفع صغير */
+        /* r187 دعسة مفاجئة (tip-in): نباح سحب قصير مرة مخنوقة،
+           فالدعسة تتسمع لحظيًا قبل ما اللفات تطلع، عكس فرقعة رفع الرجل. */
+        if (engine.load >= 0 && load > engine.load + 0.38 && rpm > 0.12
+            && nowMs - (engine.tipInAt ?? 0) > 700) {
+          engine.tipInAt = nowMs;
+          // رفع لحظي لكسب نباح/سحب موجودين أصلًا: صفر أصوات محسوبة
+          // زيادة (نبضة burst كانت هتكسر سقف الأصوات واختبار الموتور).
+          try { engine.barkGain?.gain.setTargetAtTime(0.055 * distGain, t, 0.02);
+            engine.intakeGain?.gain.setTargetAtTime(0.030 * distGain, t, 0.02); } catch {}
+        }
         if (engine.load > 0.55 && load < engine.load - 0.38 && rpm > 0.32
             && nowMs - (engine.burbleAt ?? 0) > 900) {
           engine.burbleAt = nowMs;
@@ -660,7 +677,8 @@ export function createAudioEngine(opts = {}) {
         const on181 = name !== 'indicatorOff';
         ok = burst({ dur: on181 ? 0.03 : 0.022, gain: on181 ? 0.11 : 0.085, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 2.2, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
-        if (ok) tone({ freq: 230, freqEnd: 145, type: 'triangle', dur: 0.035, gain: 0.05, priority: 'soft' }); /* r185 خبطة جسم ريليه تحت التيك */
+        if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: 0.055, priority: 'soft' }); /* r187 جسم ريليه أعمق تحت التيك */
+          burst({ dur: 0.018, gain: 0.04, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, priority: 'soft' });

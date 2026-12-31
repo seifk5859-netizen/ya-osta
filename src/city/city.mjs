@@ -854,6 +854,88 @@ export function planStreetIdentity(plan) {
   return { corners, portals, mosqueTiles, hospitalChevrons, totems };
 }
 
+// بوابات أحياء قوسية r187 (حكم سيف: هوية أحياء تُقرأ من العربية
+// وتغيير مرئي كبير كل ربع ساعة): ست بوابات فوق شوارع رأسية عند
+// مداخل الأحياء الخمسة، لونها من DISTRICT_PAVING وحيّها من
+// districtAtWavy فالحد المتموّج نفسه يتلوّن، بعمودي رصيف
+// (±8.6م من محور الطريق، بره الأسفلت 7م وبره واجهات المباني)
+// وقوس مكافئ قمته 10.45م ولافتة معلّقة قاعها 8.15م وحبال أعلام
+// وفوانيس قاعها فوق 6.9م، فخلوص أي عربية/شاحنة محفوظ ولا مساس
+// بمسار أو نقطة محل. نقية بلا rnd، وأي موضع يصطدم عموده بمبنى/
+// محل/مصدّم قائم يُسقط بدل ما يزحم، وكل صناديقها trim قائم
+// (40 قطعة للبوابة: 17 صندوقًا و19 وجهًا مزدوجًا و4 فوانيس
+// متقاطعة = 278 مثلثًا، صفر draw calls جديدة).
+export function planDistrictGateways(plan) {
+  const SPOTS = [[0, -150], [0, 30], [-120, 30],
+    [120, 30], [0, 150]]; // بوابة لكل حي: كورنيش/سوق/شعبية/راقي/سكني
+  const SAND = 0xe8dcc0, WHITE = 0xf5f1e6, GOLD = 0xf2c14e,
+    DARK = 0x37474f;
+  const FLAGS = [0xc1272d, 0x2e7d8c, 0xf2c14e, 0xf28bb4, 0x2e7d32];
+  const gateways = [];
+  for (const [gx, gz] of SPOTS) {
+    const district = districtAtWavy(gx, gz);
+    const color = DISTRICT_PAVING[district.id];
+    const pillars = [-8.6, 8.6].map(dx => ({ x: gx + dx, z: gz }));
+    const blocked = pillars.some(p =>
+      plan.buildings.some(b => p.x + .8 > b.rect.minX &&
+        p.x - .8 < b.rect.maxX && p.z + .8 > b.rect.minZ &&
+        p.z - .8 < b.rect.maxZ) ||
+      plan.shopSpots.some(s => Math.hypot(s.x - p.x, s.z - p.z) < 3) ||
+      [MOSQUE.rect, HOSPITAL.rect, plan.gas.rect].some(rc =>
+        p.x + .8 > rc.minX && p.x - .8 < rc.maxX &&
+        p.z + .8 > rc.minZ && p.z - .8 < rc.maxZ) ||
+      plan.colliders.some(c => p.x + .8 > c.minX &&
+        p.x - .8 < c.maxX && p.z + .8 > c.minZ && p.z - .8 < c.maxZ));
+    if (blocked) continue;
+    const boxes = [];
+    // kind: solid صندوق trim (10) / quad وجهان (4) / cross وجهان
+    // متقاطعان (8) — الرفيع المعلّق لا يدفع ثمن صندوق كامل.
+    const B = (x, y, sx, sy, sz, c, rz = 0, kind = 'solid') =>
+      boxes.push({ x, y, z: gz, sx, sy, sz, color: c, rz, kind });
+    for (const p of pillars) {
+      B(p.x, .25, 1.6, .5, 1.6, 0x9a8f7a); // قاعدة حجر
+      B(p.x, 4.05, 1.05, 7.1, 1.05, SAND); // جسم العمود
+      B(p.x, 2.4, 1.25, .55, 1.25, color); // حزاما لون الحي
+      B(p.x, 5.6, 1.25, .55, 1.25, color);
+      B(p.x, 7.85, 1.55, .5, 1.55, color); // تاج
+    }
+    const archY = dx => 8.15 + 2.3 * (1 - (dx / 8.6) ** 2);
+    for (let i = 0; i < 7; i++) { // قوس مكافئ 7 شرائح
+      const dx0 = -8.6 + i * 17.2 / 7, dx1 = dx0 + 17.2 / 7;
+      B(gx + (dx0 + dx1) / 2, (archY(dx0) + archY(dx1)) / 2,
+        Math.hypot(dx1 - dx0, archY(dx1) - archY(dx0)) + .14,
+        .7, .9, color, Math.atan2(archY(dx1) - archY(dx0), dx1 - dx0));
+    }
+    B(gx, 10.78, .8, .8, .3, GOLD, Math.PI / 4, 'quad'); // ميدالية القمة
+    B(gx, 8.95, 5.2, 1.6, .18, color, 0, 'quad'); // لافتة معلّقة (قاع 8.15م)
+    B(gx, 8.95, 5.26, .5, .26, WHITE, 0, 'quad'); // شريطها الأبيض أمام وجهيها
+    for (const s of [-1, 1]) B(gx + s * 1.9, 9.98, .07, .72, .07, DARK, 0, 'quad');
+    for (const s of [-1, 1]) { // حبل أعلام من العمود لطرف اللافتة
+      const p0 = { x: gx + s * 8.0, y: 7.9 }, p1 = { x: gx + s * 2.6, y: 8.4 };
+      const pt = t => ({ x: p0.x + (p1.x - p0.x) * t,
+        y: p0.y + (p1.y - p0.y) * t - .25 * 4 * t * (1 - t) });
+      for (let i = 0; i < 3; i++) {
+        const a = pt(i / 3), b = pt((i + 1) / 3);
+        B((a.x + b.x) / 2, (a.y + b.y) / 2,
+          Math.hypot(b.x - a.x, b.y - a.y) + .04, .05, .05, DARK,
+          Math.atan2(b.y - a.y, b.x - a.x), 'quad');
+      }
+      for (let i = 0; i < 4; i++) {
+        const p = pt(.14 + i * .24);
+        B(p.x, p.y - .42, .6, .75, .06,
+          FLAGS[(i + (s > 0 ? 2 : 0) + gateways.length) % FLAGS.length],
+          0, 'quad');
+      }
+    }
+    for (const dx of [-5.2, -2.6, 2.6, 5.2]) // فوانيس تحت القوس
+      B(gx + dx, archY(dx) - .58, .36, .5, .36, GOLD, 0, 'cross');
+    gateways.push({ id: `gateway-${gx}-${gz}`, name: `بوابة ${district.name}`,
+      district: district.id, x: gx, z: gz, color, pillars, boxes,
+      clearance: 6.9, bannerBottom: 8.15, archTop: 10.45 });
+  }
+  return gateways;
+}
+
 /* ===== بناء المشهد ===== */
 function makeCanvas(w, h) {
   if (typeof document === 'undefined') return null;
@@ -1145,6 +1227,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let frondMesh = null, frondConeGeo = null, frondCrossGeo = null;
   const cityLife = planCityLife(plan); // حارات بينية + عربيات كورنيش + فوط شاطئ (trim)
   const streetIdentity = planStreetIdentity(plan); // هوية أحياء/بوابات جسور/ساحات خدمات r181
+  const districtGateways = planDistrictGateways(plan); // بوابات أحياء قوسية r187
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => {
     trimMats.push(mtx); trimColors.push(color);
@@ -3607,6 +3690,38 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       plan.colliders.push({ minX: tt.x - .36, maxX: tt.x + .36,
         minZ: tt.z - .36, maxZ: tt.z + .36, kind: 'service-totem', top: tt.h });
     }
+    // بوابات أحياء قوسية r187 في trim نفسه (صفر draw calls):
+    // عمودا رصيف بمصدّميهما وقوس ولافتة وأعلام وفوانيس فوق
+    // خلوص 6.9م، فلا مسار عربية ولا نقطة محل تُمس.
+    for (const gw of districtGateways) {
+      for (const bx of gw.boxes) {
+        if (bx.kind === 'solid') {
+          T(bx.x, bx.y, bx.z, bx.sx, bx.sy, bx.sz, bx.color, 0, bx.rz);
+          continue;
+        }
+        // وجهان متقابلان على بعد sz (لافتة/علم/حبل) ملحومان في
+        // خلايا الفتحات كأعلام الزينة؛ الفانوس cross يضيف وجهين
+        // عموديين فيُقرأ جسمًا من أي زاوية شارع.
+        const cs = Math.cos(bx.rz), sn = Math.sin(bx.rz);
+        const corner = (lx, ly, z) => [bx.x + lx * cs - ly * sn,
+          bx.y + lx * sn + ly * cs, z];
+        const col = rgb(bx.color), hw = bx.sx / 2, hh = bx.sy / 2;
+        for (const s of [-1, 1])
+          openingQuads.push([corner(-hw, -hh, bx.z + s * bx.sz / 2),
+            corner(hw, -hh, bx.z + s * bx.sz / 2),
+            corner(hw, hh, bx.z + s * bx.sz / 2),
+            corner(-hw, hh, bx.z + s * bx.sz / 2), col, [0, 0, s]]);
+        if (bx.kind === 'cross') for (const s of [-1, 1])
+          openingQuads.push([[bx.x + s * bx.sx / 2, bx.y - hh, bx.z - hw],
+            [bx.x + s * bx.sx / 2, bx.y - hh, bx.z + hw],
+            [bx.x + s * bx.sx / 2, bx.y + hh, bx.z + hw],
+            [bx.x + s * bx.sx / 2, bx.y + hh, bx.z - hw], col, [s, 0, 0]]);
+        landmarkQuads += bx.kind === 'cross' ? 4 : 2;
+      }
+      for (const p of gw.pillars)
+        plan.colliders.push({ minX: p.x - .8, maxX: p.x + .8,
+          minZ: p.z - .8, maxZ: p.z + .8, kind: 'district-gateway', top: 8.1 });
+    }
   }
   { // معالم ثابتة مدمجة بألوان رؤوس (شريحة أداء): حجر النصب/
     // النافورة/اللسان + قرصا الميدان والجنينة + أحمر كانوبي
@@ -3875,6 +3990,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     shopBladeSigns, identityFlatSegs,
     districtCorners: streetIdentity.corners.length,
     bridgePortals: streetIdentity.portals.length,
+    districtGateways: districtGateways.length,
+    gatewayDistricts: districtGateways.map(g => g.district),
+    gatewayBoxes: districtGateways.reduce((a, g) => a + g.boxes.length, 0),
+    gatewayTris: districtGateways.reduce((a, g) => a + g.boxes.reduce(
+      (n, b) => n + (b.kind === 'solid' ? 10 : b.kind === 'cross' ? 8 : 4), 0), 0),
   };
   // تكستشرات المدينة الفريدة مرتبة بالأكبر: المضيف يرفعها للـGPU
   // واحدة واحدة بين رسمات اللودر (initTexture) بدل ما تتراكم كلها
