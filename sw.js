@@ -2,17 +2,15 @@
    إصلاح تدقيق 2026-12-31 (شريحة A):
    - الكاش مرقّم برقم البناء نفسه في BUILD_STAMP داخل index.html؛
      أي جولة جديدة ترفع الرقمين معًا فيتولد كاش نظيف ويتمسح القديم.
-   - التنقّل network-first بمهلة 3 ثوانٍ ثم الكاش، ولا يُحفظ إلا رد ok.
-   - ملفات الكود/البيانات (html/js/mjs/json/webmanifest) network-first
-     دائمًا: صفحة جديدة لا تشتغل أبدًا مع موديولات قديمة (نسخ مختلطة).
-   - الصور/الأيقونات cache-first داخل كاش البناء الحالي فقط، مع إعادة
-     تحقق خلفية (stale-while-revalidate) لو عمرها فات ساعة: أصل اتغيّر
-     على السيرفر بلا رفع BUILD لا يفضل قديمًا للأبد، بل يتجدد للتحميل
-     اللي بعده. والمطابقة داخل كاش البناء الحالي حصرًا لا كل الكاشات.
+   - لقطة بناء واحدة: المطابقة داخل كاش البناء الحالي أولًا للتنقّل
+     والكود والأصول، والشبكة عند الغياب بس بمهلات محدودة، فلا صفحة
+     جديدة بموديولات قديمة ولا كتابة وقت تشغيل تخلط اللقطة.
+   - رد HTML لا يدخل مكان موديول/JSON/تكستشر: captive portal كان يسمم
+     الكاش برد200 غلط ويتقدم cache-first للأبد حتى BUILD جديد.
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r264-shahd-2057-2026-12-31';
+const BUILD = 'r265-touha-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -112,8 +110,16 @@ function matchCurrent(key) {
 
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
 // ورد غير ok لا يدخل الكاش أبدًا.
+function responseFits264(key, response) { /* r264 قبول ok بس كان يخزن HTML مكان JS/JSON/صورة */
+  if (!response || !response.ok) return false;
+  const ct264 = (response.headers?.get?.('content-type') || '').toLowerCase();
+  if (!ct264) return true;
+  const url264 = typeof key === 'string' ? key : (key?.url || '');
+  if (/\.html?(?:\?|$)/i.test(url264) || url264.endsWith('/index.html')) return ct264.includes('text/html');
+  return !ct264.includes('text/html');
+}
 function cacheOk(event, key, response) {
-  if (!response || !response.ok) return;
+  if (!responseFits264(key, response)) return;
   const copy = response.clone();
   event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {}));
 }
@@ -131,7 +137,7 @@ function revalidateAsset(event, request) {
   event.waitUntil(
     fetchWithTimeout(request, ASSET_TIMEOUT_MS)
       .then((response) => {
-        if (!response.ok) return undefined;
+        if (!responseFits264(request, response)) return undefined;
         return caches.open(CACHE).then((cache) => cache.put(request, response));
       })
       .catch(() => {})
@@ -164,19 +170,14 @@ self.addEventListener('install', (event) => {
   // شيء ويبقى الـSW القديم شغالًا بنسخته المتسقة.
   event.waitUntil((async () => {
     const OPTIONAL217 = /\.(?:webp|png|jpg|jpeg|svg|ico|woff2?|ttf)$/i; // r219 ملف اختياري واحد بطيء/مفقود كان يقفل التحديث للأبد بصمت ويعيد تحميل 64 ملفًا كل فتح
-    const fetched224 = []; { let ix224 = 0; const worker224 = async () => { while (ix224 < CORE.length) { const url = CORE[ix224++]; try { const response = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + 'build=' + BUILD, INSTALL_TIMEOUT_MS); /* r224 جلب مثبت بالبناء وحد تزامن 6: 64 fetch متوازية بلا نسخة كانت تخلط لقطة النشر وتسحق شبكة ضعيفة */ if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status); fetched224.push([url, response]); } catch (err) { if (!OPTIONAL217.test(url)) throw err; } } }; await Promise.all(Array.from({ length: 6 }, worker224)); } const fetched = fetched224; if (false) { const _old224 = (await Promise.all(CORE.map(async (url) => {
-      try { const response = await fetchWithTimeout(url, INSTALL_TIMEOUT_MS);
-        if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status);
-        return [url, response];
-      } catch (err) { if (OPTIONAL217.test(url)) return null; throw err; }
-    }))).filter(Boolean); }
+    const fetched224 = []; { let ix224 = 0; const worker224 = async () => { while (ix224 < CORE.length) { const url = CORE[ix224++]; try { const response = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + 'build=' + BUILD, INSTALL_TIMEOUT_MS); /* r224 جلب مثبت بالبناء وحد تزامن 6: 64 fetch متوازية بلا نسخة كانت تخلط لقطة النشر وتسحق شبكة ضعيفة */ if (!responseFits264(url, response)) throw new Error('precache failed: ' + url + ' ' + response.status + ' ' + (response.headers?.get?.('content-type') || '')); fetched224.push([url, response]); /* r264 precache يرفض HTML مكان أصل */ } catch (err) { if (!OPTIONAL217.test(url)) throw err; } } }; await Promise.all(Array.from({ length: 6 }, worker224)); } const fetched = fetched224; /* r264 كتلة if(false) ميتة اتشالت */
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));
     } catch (err) {
       throw err; /* r219 فشل put كان يمسح الكاش الحي كله فيموت الأوفلاين */
     }
-    try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'default'); if (three.ok) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
+    try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'default'); if (responseFits264('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three)) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); /* r264 HTML من CDN لا يتخزن مكان Three */ } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
     // r207 بلا skipWaiting: الاستلام الفوري وسط تحميل يخلط كود ذاكرة قديم بكاش بناء جديد؛ الجديد ينتظر إغلاق التبويبات
   })());
 });

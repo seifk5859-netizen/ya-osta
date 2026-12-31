@@ -157,7 +157,7 @@ ok(idx.includes('heroMode !== \'drive\' && (offersLive || !offerCandidate?.offer
 ok(idx.includes('ya-charge-at220'), 'r220 charge cooldown survives reload');
 ok(idx.includes('controllerchange') && idx.includes("iw220.state === 'installed'"), 'r220 update button on installed, reload on controllerchange');
 ok(tch220.includes('const dead220 = [...(state.held.clutch') && tch220.includes('for (const k of EDGE) for (const pid of state.edge[k]'), 'r220 dead fingers captured before clear + edge fingers dead on mode switch');
-ok(tch220.includes('w.value = deriveDriveInput(state).steer') && tch220.includes('if (false && tgtS'), 'r220 wheel seeded from current steer, steer finger never slides to brake');
+ok(tch220.includes('const start264 = deriveDriveInput(state).steer') && tch220.includes('if (false && tgtS'), 'r220 wheel seeded from current steer, steer finger never slides to brake');
 ok(hud220.includes('win.innerHeight <= 420 ? 141 : 8') && hud220.includes('body:has(#touha-phone:not([hidden])) #speed{visibility:hidden}') && hud220.includes('calc(100vw - 502px)'), 'r220 landscape banner reserves cluster, portrait phone hides speedo');
 ok(aud.includes('if (!hpOk220) master.connect(comp)'), 'r220 master single connect, no +6dB double feed');
 ok(hc185.includes('animator.setGrip(g, undefined, {') && hc185.includes('animatorLeft.setGrip(gripPair().left, undefined, {'), 'r220 grip object sizes actually reach poseFor');
@@ -268,8 +268,8 @@ ok(idx.includes('left:calc(308px') && idx.includes('#wheelHud'), 'r242 goal pill
 { const { execFileSync } = await import('node:child_process');
   let syn=true; try { execFileSync(process.execPath,['--check',new URL('../sw.js',import.meta.url).pathname]);
     execFileSync(process.execPath,['--check',new URL('../src/ui/touha/hero.mjs',import.meta.url).pathname]); } catch { syn=false; }
-  const stamp=(idx.match(/BUILD_STAMP = 'build (r\d+) · ([0-9-]+)'/)||[]).slice(1).join('-');
-  ok(syn && sw185.includes("BUILD = '"+stamp+"'"), 'r247 sw+hero syntax checked, build stamps equal by extraction'); }
+  const stamp=(idx.match(/BUILD_STAMP = 'build ([^']+)'/)?.[1]||'').replace(' · ','-'); /* r264 لاحقة مؤلف في الختم كانت تكسر regex فالبوابة حمرا بلا اختلاف فعلي */
+  ok(syn && stamp && sw185.includes("BUILD = '"+stamp+"'"), 'r264 sw+hero syntax checked, full build stamps equal by extraction'); }
 
 // r250 فحوص سلوكية من عدسات الجولة
 { const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'z249',text:'x',fare:0,expiresIn:30});
@@ -311,7 +311,7 @@ ok(idx.includes('offer: null, nextOffer: null, activeJob: null') && idx.includes
 
 // r256 فحوص من عدسات الجولة الـ12
 ok(!hud184.includes('repeat(5,1fr)') && hud184.includes('.ya-modes{grid-template-columns:repeat(3,1fr)') && hud184.includes('-webkit-line-clamp:2'), 'r256 landscape modes truly 3col in hud, description clamped not hidden');
-ok(idx.includes('body:has(#touha-offer:not([hidden])) #touha-phone:not(.tp-mounted){visibility:hidden}') && idx.includes('body #touha-offer{max-height:calc(100dvh - 345px)') && idx.includes('#touha-nav:not([hidden])) #minimap') && idx.includes('max-height:min(262px,calc(100dvh - 320px))'), 'r256 short portrait accept button not buried, nav hides minimap');
+ok(idx.includes('max-height:667px){body:has(#touha-offer:not([hidden])) #touha-phone:not(.tp-mounted){display:none!important}') && idx.includes('#touha-jobstrip.td-below-offer{top:calc(128px') && idx.includes('#touha-nav:not([hidden])) #minimap') && idx.includes('max-height:min(262px,calc(100dvh - 320px))'), 'r264 short portrait panel truly hidden, jobstrip above banner, nav hides minimap');
 ok(idx.includes('pc256.scrollTop = 0') && idx.includes("scrollIntoView?.({ block: 'nearest' })") && idx.includes("closest?.('button,summary") && idx.includes("document.getElementById('yaContextLost'))) return; /* r256"), 'r256 pause opens at top, Tab focus visible, summary repeat guard, no pause behind stale/context');
 ok(idx.includes('gas && !brake && !hand && manualDrive') && idx.includes("gearboxMode === 'manual' || gas || player.speed > 0.35") && idx.includes('backKey ? -0.55 : fwdKey') && idx.includes('(rightKey - leftKey) * 0.8'), 'r256 handbrake cuts throttle, gas+brake holds, keyboard walk = touch factors');
 { const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'}); tch231.reduceTouchEvent(s,{type:'down',pointerId:2,control:'gas'});
@@ -347,6 +347,43 @@ ok(aud.includes('gain: .17,') && aud.includes('gain: .21,') && aud.includes('gai
 ok(wire229.includes('Math.floor(phone.battery * 1000) / 1000') && wire229.includes("el.id === 'objective'") && wire229.includes('clipPath') && wire229.includes("saveLocal(true, true, ['offer', 'nextOffer', 'activeJob'])"), 'r256 battery save floors, objective visually hidden, offer transitions saved at once');
 ok(sw185.includes('.slice(0, -2)') && sw185.includes("hd213.delete('vary')") && sw185.includes("request.mode === 'navigate'"), 'r256 sw keeps two previous caches, drops Vary, navigate 404 offline page');
 
-assert.deepEqual(fails229, [], 'r256 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 218, 'r256 expected check count, deletion must not pass silently');
+// r264 فحوص عدسات الجولة الـ12: سلوك فعلي حيث أمكن، ونصي للـCSS/SW بس
+ok(idx.includes('max-width:min(272px') && idx.includes('calc(100vw - 480px - env(safe-area-inset-left') && idx.includes('body #pause .card{padding-bottom:76px!important') && idx.includes('body #yaLoader .ya-card{width:min(640px,100%)!important}') && idx.includes('body #top .bar{display:block;min-width:20px}'), 'r264 landscape dialogue/objective/pause/loader/top bars');
+ok(hud184.includes('shortPortrait264') && hud184.includes("win.innerHeight <= 560 ? 76 : 170") && hud184.includes('acceptBtns.find') && hud184.split('body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}').length===2, 'r264 hud short-portrait stacking/focus, duplicate mounted rule removed');
+ok(hud184.includes('.tp-apps button[aria-pressed="true"]:focus-visible{outline:3px solid #4dd0e1') && hud184.includes('font-size:calc(12px*var(--tp-text,1))'), 'r264 selected app focus distinct + badge scales with text');
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'left'});
+  tch231.reduceTouchEvent(s,{type:'wheelDown',pointerId:2,x:0}); const atDown=tch231.deriveDriveInput(s).steer;
+  tch231.reduceTouchEvent(s,{type:'wheelDrag',pointerId:2,dx:54}); const dragged=tch231.deriveDriveInput(s).steer;
+  tch231.reduceTouchEvent(s,{type:'wheelUp',pointerId:2}); const released=tch231.deriveDriveInput(s).steer;
+  ok(atDown===-1 && dragged===-0.4 && released===-1, 'r264 wheel touch keeps held steer, drag offsets from it, release returns'); }
+{ const s=tch231.createTouchInput(); s.deadUntilUp208=new Set([7]); s.gearFired252=new Set([7]);
+  tch231.reduceTouchEvent(s,{type:'down',pointerId:7,control:'clutch'});
+  ok(!s.deadUntilUp208.has(7) && !s.gearFired252.has(7), 'r264 explicit new down clears lost-up dead/gear locks'); }
+ok(tch194.includes("kind === 'handbrake' ? state.handbrakeLatch : kind === 'run' ? state.runLatch") && tch194.includes('prefers-reduced-motion: reduce'), 'r264 slide does not light latch buttons, reduced motion stops buzz/flash');
+{ const hero=mov231.createHeroState(); let over=0, maxBack=0;
+  for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:0,z:-1,run:true},1/60,[]);
+    if(r.misalign>Math.PI/2) over++;
+    maxBack=Math.max(maxBack,-(hero.vx*Math.sin(hero.heading)+hero.vz*Math.cos(hero.heading))); }
+  ok(over<=6 && maxBack<0.13, 'r264 moonwalk backward component capped, over='+over+' maxBack='+maxBack.toFixed(3)); }
+{ const hero=mov231.createHeroState(); hero.x=0.05; hero.stamina=0.5;
+  const box={minX:0.4,maxX:5,minZ:-5,maxZ:5};
+  for(let i=0;i<120;i++) mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[box]);
+  ok(hero.stamina<=0.501, 'r264 pushing into wall does not recover stamina as standing, stamina='+hero.stamina.toFixed(3)); }
+{ const st=phn231.restorePhoneState({battery:0.9,wallet:100,familyNeed:0,activeJob:{id:'a264',kind:'job',text:'x',fare:50,stage:'pickup'},offer:{id:'b264',kind:'job',text:'y',fare:60,expiresIn:30}});
+  phn231.tickOffer(st,10);
+  ok(st.offer===null && st.nextOffer?.id==='b264' && st.nextOffer.queuedAge===10 && st.nextOffer.expiresIn===30, 'r264 restored active+current offer queues current without burning expiry'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'b264',text:'y',fare:60,expiresIn:30});
+  const r=phn231.restoreJob(st,{id:'a264',kind:'job',text:'x',fare:50,stage:'pickup'});
+  ok(r.ok && st.offer===null && st.nextOffer?.id==='b264', 'r264 restoreJob queues current offer'); }
+{ const st=phn231.createPhoneState(); st.battery=0.2; st.open=true;
+  ok(phn231.drainBattery(st,100000,true)===0.05 && st.dead===true, 'r264 drainBattery stops at 5% latch'); }
+ok(wire229.includes("setJobStage(phone, 'cancelled')") && wire229.includes('promoted264') && wire229.includes('expiredQueued264') && wire229.includes('_staleAt264') && wire229.includes('sfx(name, opts)'), 'r264 cancel promotes/reports queued, stale sync throttled, sfx opts pass');
+ok(aud.includes("'drainCover'") && aud.includes('drainCover: 0.09') && aud.includes('gain: 0.20') && aud.includes('gain: 0.14') && aud.includes('q: 3.5') && aud.includes('gain: 0.09, type: \'bandpass\', freq: 1500') && aud.includes('gain: 0.13'), 'r264 drain cover sound + buried sfx raised');
+ok(mnt191.includes("addEventListener?.('yaosta:drainage-crossing', onDrain264)") && mnt191.includes("removeEventListener?.('yaosta:drainage-crossing', onDrain264)") && mnt191.includes('sfx: (name, opts) => touha.sfx(name, opts)'), 'r264 drainage event wired and removed on destroy');
+{ const hc=await import('../src/ui/touha/hero-controller.mjs'); const c=hc.createHeroController({});
+  ok(c.grip==='steering' && c.poses.right.index>0.6 && c.poses.left.index>0.6, 'r264 drive grip animators start closed on wheel'); }
+ok(sw185.includes('function responseFits264') && sw185.includes("!ct264.includes('text/html')") && !sw185.includes('if (false)') && sw185.includes('لقطة بناء واحدة'), 'r264 sw rejects HTML for assets, dead block removed, header matches snapshot');
+
+assert.deepEqual(fails229, [], 'r264 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 234, 'r264 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

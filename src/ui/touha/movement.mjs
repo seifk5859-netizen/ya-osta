@@ -260,9 +260,10 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const wantRun = (input?.run === true || input?.run === 'true') && rule.canRun /* run:'false' النصية كانت تجري */ && !state.exhausted && state.stamina > 0.05;
   const analog = len <= 0.12 ? 0 : Math.min(1, (len - 0.12) / 0.88); // تناسبي مع deadzone
   const base = (wantRun ? SPEEDS.run : (state.exhausted ? SPEEDS.tired : SPEEDS.walk)) * rule.speedMul;
-  let target = analog * base < base * 0.04 ? 0 : analog * base; /* r250 عتبة مطلقة كانت منطقة ميتة 28% من العصاية مع مسكة بطيئة */ if (target > 0 && len > 0.12) { const align247 = (ix * Math.sin(state.heading) + iz * Math.cos(state.heading)) / len; if (align247 < 0.5) target *= Math.max(0.16, (align247 + 1) / 1.9); /* r250 لف أبطأ واقعيًا يحتاج سقف moonwalk أشد فلا سرعة وظهره لاتجاهها */ } /* r247 moonwalk: سرعة كاملة وظهره لاتجاهها 0.47ث فوق 90 درجة */ // لا زحف صامت
-  const dx = len > 0.12 ? (ix / len) * target : 0;
-  const dz = len > 0.12 ? (iz / len) * target : 0;
+  let target = analog * base < base * 0.04 ? 0 : analog * base; /* r250 عتبة مطلقة كانت منطقة ميتة 28% من العصاية مع مسكة بطيئة */
+  let dx = len > 0.12 ? (ix / len) * target : 0;
+  let dz = len > 0.12 ? (iz / len) * target : 0;
+  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = Math.min(1, Math.max(0.35, target / Math.max(0.001, base))); const fwdOut264 = Math.max(fwd264, backCap264); const sideOut264 = side264 * (fwd264 < 0 ? sideMul264 : 1); dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   const prevVx = state.vx, prevVz = state.vz; // للميلان من التسارع الفعلي بعد التصادم
   // قصور بجيرك محدود: التسارع نفسه يتصاعد/ينحسر تدريجيًا (55م/ث³) بدل قفز
@@ -585,6 +586,6 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.walk) / (SPEEDS.run - SPEEDS.walk))) : 0; /* lensFix148 لا قفزة ستامينا عند سرعة المشي */ // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.03 * step * effort /* r202 جري كان ينهك في 13ث/127م والسرعة تنهار 4.2 ل0.92 */
-                             : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > SPEEDS.walk && dispRate > 0.05 ? 0 : /* r250 جري في حائط كان يجمّد الاسترجاع للأبد ولف منهك يسترجع كمعدل وقوف */ dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 && !turningInPlace ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
+                             : ((len > 0.12 && target > 0.05 && dispRate <= 0.05) ? 0 : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > SPEEDS.walk && dispRate > 0.05 ? 0 : /* r264 دفع إدخال في حائط بإزاحة≤0.05 كان يسترجع كوقوف تام؛ r250 جري في حائط كان يجمّد الاسترجاع للأبد ولف منهك يسترجع كمعدل وقوف */ dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 && !turningInPlace ? 0.045 : 0.02))) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
   return fillResult(out, state, speed, hit, footfalls);
 }

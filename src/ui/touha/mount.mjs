@@ -229,6 +229,8 @@ export function mountTouhaSlice(opts = {}) {
     return fallback(touchOk ? `touch_only_${touha.reason ?? 'ui_failed'}` : (touha.reason ?? 'ui_failed'), touha.reason === 'already_mounted');
   }
   subscribeTouch();
+  const onDrain264 = e => { if (destroyed || paused || hostPaused) return; const d264 = e?.detail ?? {}; if (d264.phase && d264.phase !== 'enter') return; safe(() => touha.sfx('drainCover', d264)); }; /* r264 حدث yaosta:drainage-crossing من المضيف كان بلا مستمع فغطاء الحديد صامت؛ دخول بس، والخلفي حدثه لوحده */
+  try { globalThis.addEventListener?.('yaosta:drainage-crossing', onDrain264); } catch {}
   let lastPausedKey = null; applyPausedRef = () => { paused = hostPaused && !touha.phone?.open; const key = (hostPaused ? 2 : 0) + (paused ? 1 : 0); if (key === lastPausedKey) return; lastPausedKey = key; safe(() => touha.setPaused(paused)); safe(() => heroCtl.setHostEnabled(!hostPaused)); }; // r65: بوز ثابت كل فريم لا يعيد تطبيق مسكات // بوز مضيف + موبايل مفتوح: بطارية/عروض حية وبطل/لمس واقفين، لا مشي ورا القائمة
   safe(() => heroCtl.setAudio({ step: (...a) => touha.step(...a), sfx: n => touha.sfx(n) })); // خطوات/خبطة ببوابة بوز/تعليق لا كائن خام
   if (!adoptedTouch) safe(() => touch?.setInteract?.(null)); // زر تفاعل بلا سياق باهت من أول فريم، لا دوسة في الهوا
@@ -417,13 +419,14 @@ export function mountTouhaSlice(opts = {}) {
     setSettings: p2 => touha.setSettings(p2),
     setStrap: v => heroCtl.setStrap(v), setMode: m => { const r = heroCtl.setMode(m); if (r?.ok) lastRejectSig = ''; return r; }, setCarry: c => { const r = heroCtl.setCarry(c); if (r?.ok) lastRejectSig = ''; return r; }, // إصلاح مباشر لا يحجب رفضًا جديدًا
     gearShift: sec => heroCtl.gearShift(sec), refreshHost: () => touha.hud?.refreshHost?.() ?? false,
-    sfx: name => touha.sfx(name), passengerVoicePreview: (id, kind) => touha.passengerVoicePreview?.(id, kind) ?? false, get passengerVoiceOptions() { return touha.passengerVoiceOptions ?? []; }, setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setCabin: v => touha.setCabin(v), stopTransients: () => touha.stopTransients(), event: name => touha.event(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
+    sfx: (name, opts) => touha.sfx(name, opts), /* r264 تفاصيل دريناج تعدي */ passengerVoicePreview: (id, kind) => touha.passengerVoicePreview?.(id, kind) ?? false, get passengerVoiceOptions() { return touha.passengerVoiceOptions ?? []; }, setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setCabin: v => touha.setCabin(v), stopTransients: () => touha.stopTransients(), event: name => touha.event(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: (need, dayKey) => { const r = touha.rolloverDay(need, dayKey); if (r?.ok && !r.duplicate) seenOfferEvents.clear(); return r; } /* lensFix151 rollover فاشل/مكرر لا ينسى تواقيع اليوم */, // مفتاح اليوم يوصل: تكرار لا يحيي مدفوع // يوم جديد: id الأمس لا يحجب عرض النهارده
     reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; if (touha.hostStale) return { ok: false, reason: 'stale' }; resetGen++; lastPausedKey = null; seenOfferEvents.clear(); lastRejectSig = ''; paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = null; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); safe(() => touch?.setEnabled?.(true)); return touha.reset(o2); }, // r65 reset أثناء البوز لا يسيب اللمس معطّلًا // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
     setPaused(v) { if (destroyed) return false; const bv = boolVal(v); if (bv === undefined) return paused; hostPaused = bv; applyPausedRef(); return paused; },
     destroy() { if (destroyed) return; destroyed = true; paused = false; hostPaused = false;
       if (onInput) safe(() => onInput({ gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false })); // إدخال صفري قبل فك الاشتراك: بنزين ممسوك لا يعيش عند المضيف
       if (lastInteractKey) safe(() => touch?.setInteract?.(null)); // كابشن ما حطيناهوش لا نمسحه // teardown لمس/بطل قبل إعلانات touha: إعادة تركيب داخل onOffer تنجح
+      try { globalThis.removeEventListener?.('yaosta:drainage-crossing', onDrain264); } catch {} /* r264 مستمع دريناج لا يعيش بعد destroy فيزدوج الصوت */
       doUnsub(); safe(() => heroCtl.destroy());
       if (adoptedOrig) { if (adoptedOrig.mode !== undefined) safe(() => touch.setMode?.(adoptedOrig.mode)); if (adoptedOrig.enabled !== undefined) safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); // r70 مقبض بلا mode/enabled لا يسترجع undefined
       safe(() => touha.destroy()); },

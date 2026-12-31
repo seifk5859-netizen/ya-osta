@@ -118,7 +118,7 @@ export function drainBattery(state, seconds, opts = {}) { // opts بوليني �
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'open', 'dead'])) return clamp01(get(state, 'battery')); // مجمّدة/مقفولة: قراءة بس لا رمي
   const so247 = typeof screenOn === 'string' ? screenOn.trim().toLowerCase() : screenOn; const rate = (!screenOn || so247 === 'false' || so247 === '0') ? BATTERY_DRAIN_CLOSED : BATTERY_DRAIN_OPEN; /* r247 FALSE كانت شاشة مفتوحة خصم 6 أضعاف */ // 'false' نصية truthy كانت تخصم بمعدل الشاشة المفتوحة
-  const nb = clamp01(clamp01(get(state, 'battery')) - secs(seconds) * rate); state.battery = nb;
+  const cur264 = clamp01(get(state, 'battery')); const nb = Math.max(Math.min(cur264, 0.05), clamp01(cur264 - secs(seconds) * rate)); state.battery = nb; /* r264 خصم مباشر كان يتجاوز لاتش5% لصفر فيكسر عقد الشحن/الموت */
   if (nb <= 0.05) { state.open = false; state.dead = true; } // لاتش 5%: الشاشة تقفل، والشحن فوق 5% يرجعها
   return nb;
 }
@@ -365,6 +365,7 @@ export function restoreJob(state, job = {}) {
     ...(j.dest ? { dest: j.dest } : {}), ...(j.etaMin !== undefined ? { etaMin: j.etaMin } : {}), ...(j.dirArrow ? { dirArrow: j.dirArrow } : {}) };
   if (state.offer && state.offer.id === j.id && state.offer.kind === j.kind) state.offer = null;
   if (state.nextOffer && state.nextOffer.id === j.id && state.nextOffer.kind === j.kind) state.nextOffer = null;
+  if (state.offer && !state.nextOffer) { state.nextOffer = { ...state.offer, queuedAge: Number.isFinite(num(state.offer.queuedAge)) ? Math.max(0, num(state.offer.queuedAge)) : 0 }; state.offer = null; } /* r264 عرض حالي فوق طلب مستعاد كان عدّاده يمشي وقبوله مستحيل job_active؛ ينتظر بلا حرق مهلته */
   const promoted = !state.offer ? promoteNextOffer(state) : null; // مسح الحالي الشبحي يرقّي المنتظر فورًا لا عالق بلا بانر لحد tick
   return { ok: true, job: state.activeJob, promoted, expiredQueued: promoted ? null : takeStaleQueued(state) };
 }
@@ -426,6 +427,7 @@ export function restorePhoneState(saved) {
   const same = (a, b) => a && b && a.id === b.id && a.kind === b.kind;
   if (same(s.offer, s.activeJob)) s.offer = null; // إعادة إرسال نفس الطلب الشغال لا عرض شبحي
   if (same(s.nextOffer, s.offer) || same(s.nextOffer, s.activeJob)) s.nextOffer = null;
+  if (s.activeJob && s.offer && !s.nextOffer) { s.nextOffer = { ...s.offer, queuedAge: Number.isFinite(num(s.offer.queuedAge)) ? Math.max(0, num(s.offer.queuedAge)) : 0 }; s.offer = null; } /* r264 حفظ فيه طلب شغال وعرض حالي: العرض ينتظر بدل ما يموت وهو مستحيل القبول */
   if (!s.offer && s.nextOffer) promoteNextOffer(s); // منتظر صالح يترقّى فورًا لا عالق بلا بانر
   return s;
 }

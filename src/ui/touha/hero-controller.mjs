@@ -30,9 +30,9 @@ export function createHeroController(opts = {}) {
       return d && (('writable' in d && !d.writable) || ('set' in d && !d.set)); });
     if (readonly) { const base = createHeroState(); hero = { ...base };
       for (const k of Object.keys(heroIn)) { try { hero[k] = heroIn[k]; } catch {} } } } // sealed/getter رامٍ: نسخة قابلة للكتابة بقيم آمنة لكل حقل
-  const animator = createGripAnimator('none'); // اليمين (فتيس/موبايل/حمل/باب)؛ pose التوافقية هي وضعيتها
-  const animatorLeft = createGripAnimator('none'); // الشمال تبقى على الطارة أثناء الفتيس/الموبايل بدل ما تلبس وضعية اليمين
   let mode = safe(() => touch?.mode) === 'foot' ? 'foot' : 'drive'; const origTouchMode = mode; // احترام وضع اللمس القائم: المنشئ لا يبدّل وضع مضيف، والتدمير يرجع له
+  const animator = createGripAnimator(mode === 'drive' ? 'steering' : 'none'); // r264 بداية drive بأصابع none كانت تحتاج0.28ث إغلاق على الطارة؛ اليمين (فتيس/موبايل/حمل/باب)
+  const animatorLeft = createGripAnimator(mode === 'drive' ? 'steering' : 'none'); // الشمال تبقى على الطارة أثناء الفتيس/الموبايل بدل ما تلبس وضعية اليمين
   let carry = 'none';
   let strap = false; // يد شمال على حزام ميكروباص معلّق، واليمين للحمل/الموبايل
   let swayPrev = { pitch: 0, roll: 0 };

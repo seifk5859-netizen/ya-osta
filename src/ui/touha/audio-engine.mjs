@@ -628,15 +628,15 @@ export function createAudioEngine(opts = {}) {
       if (a || b) stamp(nk);
       return a && b;
     },
-    sfx(name) { // أحداث موصلة كلها بلعب فعلي (حارس يتامى في chars-sound): crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/stall/gear/gearGrind/belt/key/passengerIn/fare/fuelStart/fuelDone/slidingDoor/reverseBeep/handbrake/passBy/repair/eat/chargePlug
+    sfx(name, opts = null) { /* r264 opts لحدث الدريناج: سرعة/جهة/محور/نوع */ // أحداث موصلة كلها بلعب فعلي (حارس يتامى في chars-sound): crash/success/lowFuel/buy/expire/click/lowBattery/brake/starter/stall/gear/gearGrind/belt/key/passengerIn/fare/fuelStart/fuelDone/slidingDoor/reverseBeep/handbrake/passBy/repair/eat/chargePlug
       const table = { crash: [180, 45, 'sawtooth', 0.35, 0.2] /* r219 أسوأ تكديس كان 1.155 فيقص في أول 1ms */, success: [784, 1175, 'sine', 0.25, 0.14],
         lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
         expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
-      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'passBy', 'carryLift', 'carrySet', 'carrySlosh', 'strapCreak', 'stall', 'gearGrind', 'repair', 'eat', 'chargePlug', 'tyreScrub', 'indicator', 'indicatorOn', 'indicatorOff'].includes(name)) return false;
+      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'passBy', 'carryLift', 'carrySet', 'carrySlosh', 'strapCreak', 'stall', 'gearGrind', 'repair', 'eat', 'chargePlug', 'tyreScrub', 'indicator', 'indicatorOn', 'indicatorOff', 'drainCover'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4, stall: 0.8, gearGrind: 0.5, repair: 0.6, eat: 0.5, chargePlug: 0.4, tyreScrub: 0.9, indicator: 0.3, indicatorOn: 0.15, indicatorOff: 0.15 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
-      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (name === 'gear' && ready()) priorityRoom(3, 2); else if (['indicator','indicatorOn','indicatorOff'].includes(name) && ready()) priorityRoom(2, 2); /* r247 غماز كان يطرد الأجواء على Low فترفرف مع كل دورة */ /* r204 غماز/فتيس 3 طبقات */ else if (['brake','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','repair','eat','chargePlug','tyreScrub','indicator','indicatorOn','indicatorOff'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4, stall: 0.8, gearGrind: 0.5, repair: 0.6, eat: 0.5, chargePlug: 0.4, tyreScrub: 0.9, indicator: 0.3, indicatorOn: 0.15, indicatorOff: 0.15, drainCover: 0.09 }[name] ?? 0.12)) return false; /* r264 خنق دريناج90ms: أمامي وخلفي ضربتين لا ضربة واحدة مبلوعة */ // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
+      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (name === 'gear' && ready()) priorityRoom(3, 2); else if (['indicator','indicatorOn','indicatorOff'].includes(name) && ready()) priorityRoom(2, 2); /* r247 غماز كان يطرد الأجواء على Low فترفرف مع كل دورة */ /* r204 غماز/فتيس 3 طبقات */ else if (['brake','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','repair','eat','chargePlug','tyreScrub','indicator','indicatorOn','indicatorOff','drainCover'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
       else if (['lowFuel','lowBattery','expire','success','buy','reject','belt'].includes(name) && ready()) priorityRoom(1, 2); else if (name === 'key' && ready()) priorityRoom(2, 2); /* r150 حدث مرة واحدة لا يموت صامتًا */ // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
@@ -687,9 +687,9 @@ export function createAudioEngine(opts = {}) {
         if (ok) for (let i = 1; i <= 3; i++)
           burst({ dur: 0.025, gain: 0.09, type: 'bandpass', freq: 2400 + i * 250, q: 2, delay: i * 0.055 });
       } else if (name === 'passBy') { // عربية تعدي جنبك: هواء وكاوتش يعلو ويهبط (خارجي، تكتمه الكابينة)
-        ok = burst({ dur: 0.9, gain: 0.09, type: 'lowpass', freq: 500, freqEnd: 1400, sustain: true, outside: true })
+        ok = burst({ dur: 0.9, gain: 0.20, type: 'lowpass', freq: 500, freqEnd: 1400, sustain: true, outside: true }) /* r264 passBy كان مدفونًا RMS كابينة-46dB */
           || tone({ freq: 180, freqEnd: 120, type: 'sawtooth', dur: 0.8, gain: 0.04, outside: true });
-        if (ok) burst({ dur: 0.7, gain: 0.05, type: 'lowpass', freq: 1300, freqEnd: 420, delay: 0.55, sustain: true, outside: true });
+        if (ok) burst({ dur: 0.7, gain: 0.11, type: 'lowpass', freq: 1300, freqEnd: 420, delay: 0.55, sustain: true, outside: true });
       } else if (name === 'carryLift') { // رفع جركن/شنطة: مقبض يشد وخبط سائل خفيف
         ok = burst({ dur: 0.05, gain: 0.09, type: 'bandpass', freq: 900, freqEnd: 600, q: 1.6, priority: 'soft' })
           || tone({ freq: 240, freqEnd: 170, type: 'triangle', dur: 0.09, gain: 0.06, priority: 'soft' });
@@ -698,13 +698,13 @@ export function createAudioEngine(opts = {}) {
         ok = tone({ freq: 120, freqEnd: 62, type: 'triangle', dur: 0.14, gain: 0.13, priority: 'soft' });
         if (ok) burst({ dur: 0.08, gain: 0.05, type: 'lowpass', freq: 500, freqEnd: 260, delay: 0.01 });
       } else if (name === 'carrySlosh') { // سائل يخبط في جركن ماشي: وشوشة منخفضة قصيرة
-        ok = burst({ dur: 0.14, gain: 0.028, type: 'bandpass', freq: 640, freqEnd: 420, q: 2.6 })
+        ok = burst({ dur: 0.14, gain: 0.09, type: 'bandpass', freq: 640, freqEnd: 420, q: 1.4 }) /* r264 سائل جركن كان RMS-55.9dB */
           || tone({ freq: 300, freqEnd: 220, type: 'sine', dur: 0.1, gain: 0.02 });
       } else if (name === 'tyreScrub') { // كاوتش يصرخ في ملف جامد: ضجيج ضيق عالٍ يهبط مع فك اللفة، صوت واحد بس في السقف وخنق 0.9ث
-        ok = burst({ dur: 0.5, gain: 0.045, type: 'bandpass', freq: 2600, freqEnd: 1900, q: 11, sustain: true, priority: 'soft' })
+        ok = burst({ dur: 0.5, gain: 0.14, type: 'bandpass', freq: 2600, freqEnd: 1900, q: 3.5, sustain: true, priority: 'soft' }) /* r264 كاوتش ملف Q11 كان RMS-54.2dB */
           || tone({ freq: 2400, freqEnd: 1850, type: 'sine', dur: 0.45, gain: 0.028, priority: 'soft' });
       } else if (name === 'strapCreak') { // حزام/جلد يزيّق تحت شد فرملة أو ملف
-        ok = burst({ dur: 0.18, gain: 0.03, type: 'bandpass', freq: 1500, freqEnd: 2100, q: 7 })
+        ok = burst({ dur: 0.18, gain: 0.09, type: 'bandpass', freq: 1500, freqEnd: 2100, q: 2 }) /* r264 زيق حزام كان RMS-56.1dB */
           || tone({ freq: 1250, freqEnd: 1650, type: 'sine', dur: 0.14, gain: 0.018 });
       } else if (name === 'stall') { // موتور بطّل: فرقعات نازلة ثم سكوت
         ok = tone({ freq: 115, freqEnd: 38, type: 'sawtooth', dur: 0.5, gain: 0.11, priority: 'soft' })
@@ -712,9 +712,14 @@ export function createAudioEngine(opts = {}) {
         if (ok) for (let i = 0; i < 3; i++)
           burst({ dur: 0.06, gain: 0.07 - i * 0.018, type: 'lowpass', freq: 620 - i * 150, delay: 0.10 + i * 0.14 });
       } else if (name === 'gearGrind') { // ريفرس والعربية ماشية: طحن تروس
-        ok = burst({ dur: 0.28, gain: 0.07, type: 'bandpass', freq: 2800, freqEnd: 1850, q: 6, priority: 'soft' })
+        ok = burst({ dur: 0.28, gain: 0.13, type: 'bandpass', freq: 2800, freqEnd: 1850, q: 2.5, priority: 'soft' }) /* r264 طحن غيار كان RMS-48dB */
           || tone({ freq: 1450, freqEnd: 920, type: 'square', dur: 0.22, gain: 0.035, priority: 'soft' });
-        if (ok) burst({ dur: 0.16, gain: 0.045, type: 'bandpass', freq: 3300, freqEnd: 2400, q: 7, delay: 0.07 });
+        if (ok) burst({ dur: 0.16, gain: 0.08, type: 'bandpass', freq: 3300, freqEnd: 2400, q: 3, delay: 0.07 });
+      } else if (name === 'drainCover') { /* r264 غطاء/شبكة دريناج: حدث المضيف كان يتبعت ولا مستمع له فالعبور صامت؛ معدن قصير + ثد، كسب مع السرعة وبان جهة العجلة */
+        const d264 = (opts && typeof opts === 'object') ? opts : {}; const spd264 = Number.isFinite(+d264.speedMps) ? Math.abs(+d264.speedMps) : 5; const k264 = Math.min(1, Math.max(0.25, spd264 / 12)); const pan264 = d264.side === 'left' ? -0.45 : d264.side === 'right' ? 0.45 : 0; const grate264 = d264.kind === 'grate';
+        ok = burst({ dur: grate264 ? 0.09 : 0.07, gain: 0.06 + 0.10 * k264, type: 'bandpass', freq: grate264 ? 2600 : 2100, freqEnd: grate264 ? 1900 : 1500, q: 3, pan: pan264, priority: 'soft' })
+          || tone({ freq: 140, freqEnd: 80, type: 'triangle', dur: 0.09, gain: 0.05 + 0.05 * k264, pan: pan264, priority: 'soft' });
+        if (ok) tone({ freq: 140, freqEnd: 80, type: 'triangle', dur: 0.09, gain: 0.05 + 0.05 * k264, pan: pan264, priority: 'soft' });
       } else if (name === 'repair') { // ميكانيكي: سقاطة مفتاح ثم خبطة صاج
         ok = burst({ dur: 0.03, gain: 0.10, type: 'bandpass', freq: 1850, q: 2.5, priority: 'soft' })
           || tone({ freq: 1250, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' });

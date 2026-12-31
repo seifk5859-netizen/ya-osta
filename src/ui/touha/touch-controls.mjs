@@ -469,7 +469,7 @@ export function reduceTouchEvent(state, ev = {}) {
     return state; } // دوسة عادية كاملة، سحب 64px للنص صفر و128 للعكس
   if (type === 'wheelDown') { const w = state.wheel;
     if (w.pointer !== null && !samePid(w.pointer, pointerId)) return state; // إصبع طارة واحد، والدواسات بإصبع تاني شغالة
-    w.pointer = pointerId; w.startX = Number.isFinite(ev.x) ? ev.x : 0; w.value = deriveDriveInput(state).steer; w.startValue = w.value; return state; } // r220 سحب طارة كان يبدأ من قيمة قديمة فيقفز التوجيه من -1 إلى +0.09 بسحب 8px
+    const start264 = deriveDriveInput(state).steer; w.pointer = pointerId; w.startX = Number.isFinite(ev.x) ? ev.x : 0; w.value = start264; w.startValue = start264; return state; } /* r264 إسناد w.pointer قبل الاشتقاق كان يصفّر توجيه زر ممسوك لحظيًا ثم يقفز عند رفع الطارة */ // r220 سحب طارة كان يبدأ من قيمة قديمة فيقفز التوجيه من -1 إلى +0.09 بسحب 8px
   if (type === 'wheelDrag') { const w = state.wheel;
     if (w.pointer === null || !samePid(w.pointer, pointerId) || !Number.isFinite(ev.dx)) return state;
     const sens = Number.isFinite(ev.sens) ? Math.min(3, Math.max(0.3, ev.sens)) : 1;
@@ -527,6 +527,7 @@ export function reduceTouchEvent(state, ev = {}) {
     : Object.hasOwn(state.edge, control) ? state.edge[control] : null; // 'toString' لا يرمي
   if (!bucket) return state;
   if (type === 'down') {
+    state.deadUntilUp208?.delete(pointerId); state.gearFired252?.delete(pointerId); /* r264 دوسة صريحة جديدة بعد رفع ضائع كانت تورث موت/قفل غيار الإصبع القديم فتموت أو لا تنقّل */
     state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId);
     clearPointer(state, pointerId, bucket); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
@@ -700,13 +701,13 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set(); for (const pid of dead220) state.deadUntilUp208.add(pid); applyMode(); emit(); } /* r219 تبديل فتيس بلا emit كان يعلق دبرياش المضيف، وإصبع غيار قديم يفعل الجديد بالانزلاق */ // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
     if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
     return { ...touchSettings }; };
-  const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
+  const reducedMotion264 = () => { try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches; } catch { return false; } }; const buzz = ms => { if (touchSettings.vibration && !reducedMotion264()) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } }; /* r264 تقليل حركة النظام كان يوقف الأنيميشن ويترك اهتزازًا ووميضًا */
   // مستمعون إضافيون: لمس مضيف متبنّى في mount لا يبتلع callbacks الشريحة بصمت،
   // والأصليون يبقون. نفس مرجع الدالة لا يُسجَّل مرتين فلا ازدواج أكشن.
   const extra = { onInput: new Set(), onAction: new Set(), onLook: new Set() };
   const dispatchLook = r => { try { onLook?.(r); } catch {} if (extra.onLook.size) for (const f of [...extra.onLook]) { try { f(r); } catch {} } };
   const flashTimers = {}; const flashState = {}; // وميض حي 240ms: emit التالي لا يمسحه قبل ما العين تشوفه
-  const flash = (kind, cls = 'td-flash', tag = null) => { const b = btns[kind]; if (!b || destroyed) return;
+  const flash = (kind, cls = 'td-flash', tag = null) => { const b = btns[kind]; if (!b || destroyed || reducedMotion264()) return; /* r264 وميض تأكيد يقف مع تقليل الحركة */
     flashState[kind] = { cls, tag };
     for (const c of ['td-flash','td-reject','td-pulse']) b.className = b.className.replace(new RegExp('\\b'+c+'\\b','g'),'').trim();
     b.className = `${b.className} ${cls}`.trim(); if (btnView[kind]) { btnView[kind].cls = b.className; btnView[kind].flashCls = cls; }
@@ -790,7 +791,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       else if (!steering && !steerHintEl.hidden) hideSteerHint(); // مؤقت لا يحترق والتلميح مخفي
     }
     for (let bi = 0; bi < btnList.length; bi++) { const entry = btnList[bi], kind = entry[0], b = entry[1], isHold = entry[2];
-      let active = (isHold ? [...state.held[kind]].some(p => !state.slideSuppressed[kind]?.has(p)) : state.edge[kind].size > 0 || state.slideEdge[kind]?.size > 0) || (kind === 'run' && state.runLatch) || (kind === 'handbrake' && state.handbrakeLatch); // فرامل يد toggle منوّرة طول ما هي شغالة
+      let active = kind === 'handbrake' ? state.handbrakeLatch : kind === 'run' ? state.runLatch : (isHold ? [...state.held[kind]].some(p => !state.slideSuppressed[kind]?.has(p)) : state.edge[kind].size > 0 || state.slideEdge[kind]?.size > 0); /* r264 انزلاق فوق فرامل يد/جري كان ينوّرهما وaria-pressed=true وهما غير مشدودين؛ التنوير من اللاتش بس */ // فرامل يد toggle منوّرة طول ما هي شغالة
       if (kind === 'gas' && input.brake) active = false;
       if (kind === 'interact' && interactCtx === null) active = false; // r69 انزلاق لزر بلا سياق لا ينوّره كأنه شغال // فرامل تغلب بنزين: لا زر منوّر وهو مغلوب
       if (kind === 'left' || kind === 'right') active = (kind === 'left' ? input.steer < 0 : input.steer > 0);
