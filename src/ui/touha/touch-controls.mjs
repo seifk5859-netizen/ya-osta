@@ -93,6 +93,58 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button small{font-size:calc(12px*var(--tp-text,1));font-weight:800}
 @media (max-width:640px) and (min-height:421px){#touha-drive button{width:min(calc(68px*var(--td-scale,1)),calc((100vw - 32px)*68/292));height:min(calc(68px*var(--td-scale,1)),calc((100vw - 32px)*68/292))}#touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px)*56/292));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px)*56/292))}} /* r175 سقف عرض: مقاس r170 الثابت كان يفيض أفقيًا في الشاشات الضيقة والمكبّرة */
 @media (min-width:641px) and (min-height:421px){#touha-drive button{width:min(calc(76px*var(--td-scale,1)),calc((100vw - 288px)*76/328));height:min(calc(76px*var(--td-scale,1)),calc((100vw - 288px)*76/328))}#touha-drive button.td-small{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px)*64/328));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px)*64/328))}} /* r175 */
+/* seq874 أزرار إبهام: أساسية 68 وثانوية 56، زجاجي شفاف ملوّن بالوظيفة لا دوائر معتمة
+   واحدة الشكل، كابشن عربي مقروء 11.5px، ومضغوط مصمت منكمش بحلقة. تجاوزات لاحقة
+   فوق سقوف الأمان القديمة مع بقائها في الملف لاختباراتها. */
+#touha-drive button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ background:rgba(8,15,22,.52);border:2px solid rgba(255,255,255,.55);color:#fff;
+ box-shadow:0 4px 14px rgba(0,0,0,.4);text-shadow:0 1px 2px #000;font-size:24px;line-height:1;overflow:hidden;
+ transition:transform .08s ease,background .08s ease}
+#touha-drive button small{font-size:calc(11.5px*var(--tp-text,1));font-weight:700;line-height:1.15;white-space:normal;text-align:center;flex:none;margin-top:2px}
+#touha-drive button[data-action=gas]{background:rgba(27,94,32,.55);border-color:#66bb6a;border-radius:20px}
+#touha-drive button[data-action=brake]{background:rgba(127,29,29,.55);border-color:#ef5350;border-radius:20px}
+#touha-drive button[data-action=left],#touha-drive button[data-action=right]{background:rgba(21,101,192,.45);border-color:#64b5f6}
+#touha-drive button[data-action=horn]{background:rgba(255,179,0,.38);border-color:#ffd54f;color:#ffe082}
+#touha-drive button[data-action=signalLeft],#touha-drive button[data-action=signalRight]{background:rgba(255,179,0,.30);border-color:#ffb300;color:#ffe082}
+#touha-drive button[data-action=handbrake]{background:rgba(106,27,154,.45);border-color:#ba68c8}
+#touha-drive button[data-action=interact]{background:rgba(0,131,143,.5);border-color:#4dd0e1;border-radius:28px}
+#touha-drive button[data-action=run]{background:rgba(0,105,92,.5);border-color:#4db6ac}
+#touha-drive button.td-idle{opacity:.45;border-style:dashed}
+#touha-drive button.td-on{transform:scale(.94);background:#ffb300;color:#1a1200;text-shadow:none;box-shadow:0 0 0 3px #ffd54f,0 0 18px rgba(255,179,0,.8)}
+#touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff;box-shadow:0 0 0 3px #a5d6a7,0 0 18px rgba(46,125,50,.9)}
+#touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff;box-shadow:0 0 0 3px #ffcdd2,0 0 18px rgba(198,40,40,.9)}
+#touha-drive button[data-action=left].td-on,#touha-drive button[data-action=right].td-on{background:#1565c0;color:#fff;box-shadow:0 0 0 3px #ffd54f,0 0 18px rgba(21,101,192,.9)}
+@keyframes td-signal-blink{50%{background:rgba(255,179,0,.25);color:#ffd54f;box-shadow:0 0 0 5px rgba(255,179,0,.35)}}
+/* أحجام: أساسية 68×68 (دواسات أطول)، ثانوية 56×56، تفاعل حبة 84×56 */
+#touha-drive button{width:calc(68px*var(--td-scale,1));height:calc(68px*var(--td-scale,1))}
+#touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1));font-size:22px}
+#touha-drive button[data-action=gas]{height:calc(88px*var(--td-scale,1))}
+#touha-drive button[data-action=brake]{height:calc(76px*var(--td-scale,1))}
+#touha-drive button[data-action=interact]{width:calc(84px*var(--td-scale,1))}
+@media (max-width:640px) and (min-height:421px){
+ #touha-drive{bottom:calc(104px + env(safe-area-inset-bottom,0px));padding-left:calc(10px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px))}
+ #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
+ #touha-drive button{width:min(calc(68px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*68/288));height:min(calc(68px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*68/288))}
+ #touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/288));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 40px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/288))}
+ #touha-drive button[data-action=gas]{height:min(calc(88px*var(--td-scale,1)),calc((100vw - 40px)*88/288))}
+ #touha-drive button[data-action=brake]{height:min(calc(76px*var(--td-scale,1)),calc((100vw - 40px)*76/288))}
+ #touha-drive button[data-action=interact]{width:min(calc(84px*var(--td-scale,1)),calc((100vw - 40px)*84/288))}
+ #minimap{bottom:calc(264px + env(safe-area-inset-bottom,0px))} /* seq874 خريطة فوق عنقود الإبهام الجديد لا تحت حبة التفاعل */
+ body:has(#touha-drive) #dialogue{bottom:calc(330px + (var(--td-scale,1) - 1)*140px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-height:420px){
+ #touha-drive{bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:calc(76px + env(safe-area-inset-left,0px));padding-right:calc(76px + env(safe-area-inset-right,0px))}
+ #touha-drive .td-cluster{gap:8px}#touha-drive .td-row{gap:8px}
+ #touha-drive button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 24px)*64/272));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 24px)*64/272))}
+ #touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 24px)*56/272));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 24px)*56/272))}
+ #touha-drive button[data-action=gas]{height:min(calc(80px*var(--td-scale,1)),calc((100vw - 24px)*80/272))}
+ #touha-drive button[data-action=brake]{height:min(calc(70px*var(--td-scale,1)),calc((100vw - 24px)*70/272))}
+ #touha-drive button[data-action=interact]{width:min(calc(84px*var(--td-scale,1)),calc((100vw - 24px)*84/272))}
+}
+@media (max-height:420px) and (max-width:560px){
+ #touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
+}
+
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
@@ -530,8 +582,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const iconNode = doc.createTextNode ? doc.createTextNode(label) : { textContent: label };
     b.appendChild?.(iconNode); icons[kind] = iconNode;
     const cap = doc.createElement('small'); cap.textContent = kind === 'brake' ? 'فرامل/رجوع' : kind === 'signalLeft' ? 'شمال' : kind === 'signalRight' ? 'يمين' : aria;
-    if (kind === 'brake') cap.style.fontSize = 'calc(9px*var(--tp-text,1))';
-    b.appendChild?.(cap); caps[kind] = cap; /* r173 كابشن كان مبلوعًا في تعليق فالأزرار أيقونات بلا كلمات؛ الاسم الكامل في aria-label */
+    if (kind === 'brake') cap.style.fontSize = 'calc(11px*var(--tp-text,1))'; /* seq874 كابشن فرامل مقروء على دواسة 68px */ b.appendChild?.(cap); caps[kind] = cap; // مرجع caption/أيقونة: setInteract يبدل بلا مسح الزر، و«فرامل ورجوع» كاملة في aria-label
     if (small) { b.dataset.small = '1'; b.className = 'td-small'; }
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
@@ -656,7 +707,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     root.className = [mode === 'drive' && touchSettings.gearbox === 'manual' ? 'td-manual' : '', mode === 'drive' ? 'td-signal' : '', enabled ? '' : 'td-disabled'].filter(Boolean).join(' '); // r73 applyMode كان يمسح td-disabled واللمس معطّل فيبتلع لمس المضيف // r72 تخطيط المانويل بسقوفه وحوارُه لا سقوف الأوتوماتيك
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
-    if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : (customBrakeLabel ?? 'فرامل/رجوع'); /* r85 كابشن مضيف لا يتمسح */ caps.brake.style.fontSize = foot ? 'calc(10px*var(--tp-text,1))' : 'calc(8px*var(--tp-text,1))'; } // r83 كابشن فرامل يكبر مع خط الوصول؛ الرجوع معلن بصريًا لا في aria بس
+    if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : (customBrakeLabel ?? 'فرامل/رجوع'); /* r85 كابشن مضيف لا يتمسح */ caps.brake.style.fontSize = 'calc(11px*var(--tp-text,1))'; /* seq874 */ } // r83 كابشن فرامل يكبر مع خط الوصول؛ الرجوع معلن بصريًا لا في aria بس
     btns.gas?.setAttribute?.('aria-label', foot ? 'قدام' : 'بنزين');
     btns.brake?.setAttribute?.('aria-label', foot ? 'ورا' : 'فرامل ورجوع');
   };
@@ -780,7 +831,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (interactCtx && interactCtx.fullLabel === fullLabel && interactCtx.icon === icon) return false; // dedupe بالاسم الكامل: تغيير بعد حرف 14 كان يُبتلع وaria يفضل قديمًا
       interactCtx = { label, fullLabel, icon };
       if (caps.interact) { caps.interact.textContent = label;
-        const n = [...label].length; caps.interact.style.fontSize = `calc(${n <= 6 ? 10 : n <= 9 ? 9 : n <= 12 ? 8 : 7}px*var(--tp-text,1))`; } // r83 أخطر كابشن بسعر كان 7px ولا يكبر مع خط كبير قوي
+        const n = [...label].length; caps.interact.style.fontSize = `calc(${n <= 6 ? 12 : n <= 9 ? 11 : n <= 12 ? 10 : 9.5}px*var(--tp-text,1))`; /* seq874 حبة تفاعل أعرض فكابشن أكبر */ } // r83 أخطر كابشن بسعر كان 7px ولا يكبر مع خط كبير قوي
       if (icons.interact) icons.interact.textContent = icon;
       btns.interact?.setAttribute?.('aria-label', fullLabel); btns.interact?.setAttribute?.('aria-disabled', String(!enabled));
       if (btns.interact) { const cls = `${btns.interact.className.replace(/\btd-idle\b/g, '').trim()}${flashState.interact && !btns.interact.className.includes(flashState.interact.cls) ? ' ' + flashState.interact.cls : ''}`.trim();

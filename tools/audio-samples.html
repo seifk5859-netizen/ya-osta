@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عينات أصوات توحة — محرك/كلاكس/إشارة (seq874)</title>
+<style>body{font-family:system-ui,Tahoma,Arial,sans-serif;background:#0b1622;color:#fff;padding:20px;max-width:640px;margin:auto}
+button{display:block;width:100%;min-height:56px;margin:10px 0;border:0;border-radius:14px;background:#ffb300;color:#1a1200;font-size:18px;font-weight:800;cursor:pointer}
+p{line-height:1.9;opacity:.9}</style></head><body>
+<h1>🔊 عينات الأصوات قبل ما تتثبت</h1>
+<p>دي نفس وحدة الصوت اللي في اللعبة (<code>src/ui/touha/audio-engine.mjs</code>) شغالة هنا لوحدها:
+محرك ٤ سلندر بتردد إشعال حقيقي (سلانسيه ٨٠٠ لفة = ٢٧ هرتز)، كلاكس مزدوج ٤٠٠/٥٠٠ هرتز،
+وتيك-تاك ريليه الإشارة. دوس واسمع وقارن باللي في اللعبة.</p>
+<button id="idle">🚖 محرك سلانسيه (واقف)</button>
+<button id="rev">🏎️ دعسة بنزين: لفات طالعة ونازلة مع الحمل</button>
+<button id="drive">🛣️ سواقة: غيارات وسرعة طريق</button>
+<button id="horn">📯 كلاكس (دوسة)</button>
+<button id="hornHold">📯 كلاكس ممسوك ثانيتين</button>
+<button id="ind">⇦ إشارة: تيك-تاك ×٤</button>
+<button id="stop">⏹️ وقّف الكل</button>
+<script type="module">
+import { createAudioEngine } from '../src/ui/touha/audio-engine.mjs';
+const a = createAudioEngine({ volume: 0.9, maxVoices: 12 });
+let timers = [];
+const clear = () => { timers.forEach(clearTimeout); timers = []; a.setHorn(false); a.stopEngine(); };
+const every = (fn, ms, n) => { for (let i = 0; i < n; i++) timers.push(setTimeout(fn, i * ms)); };
+document.getElementById('idle').onclick = () => { clear(); a.unlock();
+  every(() => a.setEngine(0.02, 0.08, { gear: 0, speed: 0 }), 120, 40); };
+document.getElementById('rev').onclick = () => { clear(); a.unlock();
+  every(() => { const t = performance.now() / 1000 % 4, k = t < 2 ? t / 2 : 1 - (t - 2) / 2;
+    a.setEngine(0.05 + k * 0.85, 0.15 + k * 0.8, { gear: 0, speed: 0 }); }, 90, 90); };
+document.getElementById('drive').onclick = () => { clear(); a.unlock();
+  every(() => { const t = (performance.now() / 1000 % 8) / 8, gear = 1 + Math.floor(t * 4);
+    a.setEngine(0.25 + (t * 4 % 1) * 0.55, 0.55, { gear, speed: t }); }, 90, 110); };
+document.getElementById('horn').onclick = () => { a.unlock(); a.horn(); };
+document.getElementById('hornHold').onclick = () => { clear(); a.unlock(); a.setHorn(true);
+  timers.push(setTimeout(() => a.setHorn(false), 2000)); };
+document.getElementById('ind').onclick = () => { clear(); a.unlock();
+  every(() => a.sfx('indicator'), 667, 4); };
+document.getElementById('stop').onclick = clear;
+</script></body></html>

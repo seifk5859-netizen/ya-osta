@@ -128,6 +128,64 @@
   /* تدقيق A: اتجاه محسوم — اللعب بالعرض أوسع رؤية والطول مدعوم؛ لا قفل قسري يكسر بورتريه،
      لكن زر بدء اللودر لاصق دائمًا وبطاقة مضغوطة في landscape قصير فلا يقع تحت الطية */
   #yaLoadStart,#yaLoadRetry{position:sticky;bottom:0;z-index:1;box-shadow:0 -10px 24px #101c28}
+
+  /* seq874: اللودر تحميل/فشل فقط؛ عند الجاهزية ينسحب وتظهر واجهة رئيسية حقيقية (#start) */
+  #yaLoader{transition:opacity .25s ease}
+  #yaLoader.ya-ready{opacity:0;pointer-events:none;visibility:hidden}
+  #start .card{display:flex;flex-direction:column;gap:10px;width:min(560px,100%)}
+  #start .card>*{margin-top:0;margin-bottom:0;flex:none} /* seq874 بلا flex:none البطاقة الطويلة تضغط اللوجو والشارات */
+  #start .ya-logo{order:1}#start h1{order:2}#start .ya-temp{order:3;align-self:center}
+  #saveState{order:4;background:#123a52;border:1px solid #4dd0e166;border-radius:14px;padding:10px 14px;line-height:1.75;text-align:right}
+  #saveState:empty{display:none}
+  #startBtn{order:5;position:static;width:100%;min-height:64px;font-size:22px;border-radius:18px;background:linear-gradient(180deg,#ffc107,#ff8f00);box-shadow:0 8px 26px #ff8f0055}
+  #startBtn:disabled{opacity:.55;box-shadow:none}
+  #newGameBtn{order:6}#installBtn{order:7}#installHint{order:8}
+  #newGameBtn,#installBtn{width:100%;min-height:52px}
+  #modesNextStep{order:9}.ya-modes{order:10}
+  #yaStoryDetails{order:11}#yaControlsDetails{order:12}
+  #start .card>p{order:12}
+  #start .build-stamp{order:13}
+  #start details{background:#ffffff0d;border:1px solid #fff3;border-radius:14px;padding:0 14px;text-align:right}
+  #start details summary{min-height:52px;display:flex;align-items:center;cursor:pointer;font-weight:800;font-size:15px}
+  #start details p{font-size:14.5px;line-height:1.85}
+  /* موبايل بورتريه: عمود واحد، لعب وحفظ ومودات فوق الطية، أزرار إبهام كبيرة */
+  @media (max-width:640px){
+    #start{padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+    #start .card{height:100%;padding:16px 14px;border-radius:22px}
+    #start .ya-logo{width:56px;height:56px}
+    #start h1{font-size:30px;line-height:1.15}
+    .ya-modes{grid-template-columns:1fr 1fr;gap:8px}
+    .ya-mode{padding:10px}
+    .ya-mode h2{font-size:15px}
+    .ya-mode p{font-size:12.5px;line-height:1.6}
+    .ya-badge{font-size:11px;padding:2px 7px;white-space:normal;text-align:center}
+    #startBtn{min-height:68px;font-size:23px}
+  }
+  /* ديسكتوب/واسع: بطاقة أعرض، مودات في صفوف، عنوان أكبر — واجهة منفصلة عن الموبايل */
+  @media (min-width:900px){
+    #start .card{width:min(860px,100%);padding:30px 34px}
+    #start .ya-logo{width:76px;height:76px}
+    #start h1{font-size:42px}
+    #startBtn{min-height:60px;font-size:21px;max-width:460px;align-self:center}
+    #newGameBtn,#installBtn{max-width:460px;align-self:center}
+    .ya-modes{grid-template-columns:repeat(3,1fr)}
+  }
+  /* seq874: طارة/عداد/خريطة HUD لا تظهر فوق القائمة قبل البدء */
+  body:not([data-game-started="1"]) #wheelHud,body:not([data-game-started="1"]) #speed,body:not([data-game-started="1"]) #minimap{display:none!important}
+  @media (max-width:640px) and (min-height:421px){
+    /* عداد السرعة في الوسط الفارغ بين العنقودين لا تحت أزرار التوجيه */
+    #wheelHud{width:92px;height:92px;bottom:calc(138px + env(safe-area-inset-bottom,0px))}
+    #speed{left:calc(10px + env(safe-area-inset-left,0px));right:auto;top:calc(252px + env(safe-area-inset-top,0px));bottom:auto;width:88px;min-height:88px}
+  }
+  /* لاندسكيب قصير: ترويسة مضغوطة ولعب ظاهر بلا تمرير */
+  @media (max-height:420px) and (orientation:landscape){
+    #start .card{width:min(720px,100%);padding:12px 18px;gap:7px}
+    #start .ya-logo{display:none}
+    #start h1{font-size:24px}
+    #startBtn{min-height:56px;font-size:19px}
+    .ya-modes{grid-template-columns:repeat(3,1fr);gap:7px}
+    .ya-mode p{display:none}
+  }
   @media (max-height:420px) and (orientation:landscape){#yaLoader .ya-card{padding:12px 18px!important}#yaLoader h1{font-size:22px!important;margin:2px 0!important}#yaLoader .ya-icon{font-size:24px!important}#yaLoader .ya-intro{display:none}#yaLoadSteps{display:none!important}#yaLoadHelp{margin:6px 0!important}}
   @media (pointer:coarse) and (min-height:421px){#minimap{bottom:calc(196px + env(safe-area-inset-bottom,0px))}} /* r128 الخريطة كانت فوق عنقود البنزين/الفرامل أسفل يمين فتحجب الأزرار بصريًا؛ على اللمس ترتفع فوق العنقود (قواعد landscape القصير فوق تفضل للشاشات القصيرة) */
 
@@ -578,6 +636,12 @@
   function fail(message, force) {
     if (started || (ready && !force)) return;
     if (force) ready = false; // فقدان سياق WebGL بعد الجاهزية يلغيها فعلًا
+    // seq874: فشل بعد كشف القائمة يرجّع اللودر ظاهرًا والقائمة inert، وإلا الفشل غير مرئي
+    loader.classList.remove('ya-ready');
+    loader.inert = false;
+    loader.removeAttribute('aria-hidden');
+    var menuFail874 = document.getElementById('start');
+    if (menuFail874 && !started) menuFail874.inert = true;
     var wasFailed92 = failed; // توحة: فشل متكرر لا يسرق التركيز كل مرة من زر الوردية الجديدة
     failed = true;
     stageEl.textContent = 'التحميل وقف ⚠️';
@@ -603,13 +667,22 @@
     startBtn.disabled = false;
     startBtn.style.opacity = '1';
     startBtn.textContent = 'ابدأ الوردية ▶';
-    startBtn.focus({ preventScroll: true });
+    // seq874: التحميل خلص — اللودر ينسحب والواجهة الرئيسية (#start) تظهر بزر لعبها الأصلي،
+    // لا شاشة تحميل متنكرة كقائمة. اللودر يفضل في DOM لمسار فشل ما بعد الجاهزية.
+    var menu874 = document.getElementById('start');
+    var play874 = document.getElementById('startBtn');
+    loader.classList.add('ya-ready');
+    loader.inert = true;
+    loader.setAttribute('aria-hidden', 'true');
+    if (menu874) menu874.inert = false;
+    if (play874) play874.focus({ preventScroll: true });
+    var card874 = menu874 && menu874.querySelector('.card'); if (card874) card874.scrollTop = 0; // seq874 القائمة تفتح من أولها: لوجو وعنوان لا منتصف البطاقة
     try { window.__yaDiag && window.__yaDiag.log('LOAD', 'ready elapsed=' + ((Date.now() - loadT0) / 1000).toFixed(3) + 's'); } catch (e) {}
     // r163 استعادة تبويب بحفظ أحدث أعادت التحميل بعد دوسة بدء صريحة:
     // نية اللاعب محفوظة لجلسة التبويب فلا يحتاج تحديثًا/دوسة ثانية.
     var autoStart163 = false;
     try { autoStart163 = sessionStorage.getItem('ya-autostart163') === '1'; sessionStorage.removeItem('ya-autostart163'); } catch (e) {}
-    if (autoStart163) setTimeout(function () { if (ready && !started) startBtn.click(); }, 0);
+    if (autoStart163) setTimeout(function () { var b874 = document.getElementById('startBtn'); if (ready && !started && b874 && !b874.disabled) b874.click(); }, 0); // seq874 بدء تلقائي من زر القائمة الأصلي
   }
   // تقدم الموارد الفعلي قبل ما وحدة اللعبة تبدأ مراحل البناء
   try {
@@ -841,14 +914,14 @@
   <svg class="ya-logo" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>
   <h1>وردية بحر النور</h1>
   <span class="ya-temp">اسم مؤقت — لسه بنفحص الأسماء</span>
-  <p class="ya-story"><b id="storyTitle">🌅 حكاية الوردية:</b> <span id="storyBody">الفجر طلع على بحر النور، والتاكسي واقف تحت العمارة مستنيك.
+  <details id="yaStoryDetails"><summary>🌅 حكاية الوردية وهدف النهاردة</summary><p class="ya-story"><b id="storyTitle">🌅 حكاية الوردية:</b> <span id="storyBody">الفجر طلع على بحر النور، والتاكسي واقف تحت العمارة مستنيك.
      البيت محتاج طلباته، والبنزين مش هيستنى، وأول راكب هيشاور لك من على الكورنيش.
      هدفك النهاردة بسيط وصعب: لمّ أجرة تكفي البيت والعربية ونفسك — قبل ما الليل يقفل الوردية.</span>
      <span class="ya-goal" id="storyGoal"></span>
-     <span class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyBarWrap"><i id="storyBar" style="width:0%"></i></span></p>
-  <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
+     <span class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyBarWrap"><i id="storyBar" style="width:0%"></i></span></p></details>
+  <details id="yaControlsDetails"><summary>🎛️ التحكم — كيبورد ولمس وموبايل</summary><p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية ولا ملفات صوت.</p>
-  <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p>
+  <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p></details>
   <p class="ya-nextstep" id="modesNextStep"></p>
   <div class="ya-modes" id="modesGrid" aria-label="مودات اللعب وحالة كل مود">
     <section class="ya-mode"><h2>🚖 تاكسي <span class="ya-badge ok">قابل للعب</span></h2>
@@ -868,8 +941,8 @@
       <div class="ya-prepbar" role="progressbar" aria-label="تقدم تحضير الموتوسيكل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="motoPrepBarWrap"><i id="motoPrepBar" style="width:0%"></i></div>
       <div class="ya-choices" id="motoChoices" aria-label="اختيار مسار موتوسيكل لمعاينته أو تدريب ورديته بالتاكسي"></div></section>
   </div>
-  <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • Z/X غماز شمال/يمين • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي، Shift مش دبرياش)</p>
-  <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
+  <details id="yaControlsDetails2" style="order:12"><summary>🎥 كاميرا وراديو وغماز ولمس</summary><p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • Z/X غماز شمال/يمين • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي، Shift مش دبرياش)</p>
+  <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p></details>
   <p id="saveState" style="font-size:14px;opacity:.9"></p>
   <button id="startBtn" disabled type="button">بنحمّل المدينة… ⏳</button>
   <button type="button" id="newGameBtn" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer">🗑️ وردية جديدة (مسح الحفظ)</button>
@@ -880,7 +953,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r175 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r176 · 2026-12-31'; // seq874/r174 واجهة رئيسية بعد التحميل + أزرار إبهام شفافة + محرك إشعال حقيقي وتيك-تاك، فوق r173
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
