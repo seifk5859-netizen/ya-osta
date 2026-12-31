@@ -3,6 +3,7 @@
 // planCity() نقية وقابلة للاختبار في Node بلا THREE؛ buildCity() تبني المشهد
 // بـ InstancedMesh buckets بدل Mesh لكل مبنى/نخلة/عمود (draw calls كانت ~594+).
 import { PALMS, guardPalms, palmHash01, palmVariation } from '../roads/palms.mjs'; // حارس مواضع النخل وتنويعه (تمارا)
+import { guardStreetLamps } from '../roads/lamps.mjs'; // حارس أعمدة الشوارع عن الزيبرا/الأسفلت (تمارا حزمة r)
 export const CITY_SIZE = 360, BLOCK = 60, ROAD_W = 14;
 export const SHOPS = [
   { name: 'كشري البحر', color: '#b71c1c', kind: 'food' , signBg: '#c1272d', signFg: '#ffd23f', signH: 1.0, kelvin: 2700, awning: 'canvas_awning_red', fixtures: 4 },
@@ -199,7 +200,11 @@ export function planCity(seed = 20261230) {
     palms.push({ x: -41 + Math.cos(a) * 8.6, z: -41 + Math.sin(a) * 8.6 });
     palms.push({ x: 101 + Math.cos(a) * 8.6, z: 101 + Math.sin(a) * 8.6 }); }
   const { openings, balconies } = planOpenings(buildings);
-  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps, reserved, entrances, signs, openings, balconies };
+  // حارس أعمدة تمارا (حزمة r): ترحيل ما وقع في زيبرا/أسفلت رأسي لركن
+  // رصيف صافٍ قبل ما الخطة توصل لأي مستهلك (رسم/مصدّمات بطل)، بلا rnd
+  // فخريطة المدينة ثابتة، وقطعة البنزينة مستطيل تجنّب لهدف الترحيل.
+  const guardedLamps = guardStreetLamps(lamps, roadCenters, [gas.rect]).lamps;
+  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies };
 }
 
 export function validatePlacement(plan) {
