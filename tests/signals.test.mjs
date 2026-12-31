@@ -2,7 +2,7 @@
 // تدقيق البولاردز على الأسفلت بالمتر (seq963)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planTrafficSignals, signalGapFor, SIGNAL, MAST } from '../src/roads/signals.mjs';
+import { planTrafficSignals, signalGapFor, SIGNAL, MAST, countdownSeconds, SEGMENTS, signalPhaseAt } from '../src/roads/signals.mjs';
 import { planCornerBollards, planCurbRamps, ZEBRA } from '../src/roads/markings.mjs';
 
 const CENTERS = [-180, -120, -60, 0, 60, 120, 180];
@@ -85,4 +85,27 @@ test('interior mode: signals at all 25 interior junctions, traffic obeys side st
   const off = byKey.get('60,60').offset;
   assert.ok(Number.isFinite(signalGapFor(graph, v, 25 - off, byKey)), 'red on side street must stop');
   assert.equal(signalGapFor(graph, v, 5 - off, byKey), Infinity, 'green must pass');
+});
+
+// حزمة (av) تمارا: عدّاد ثواني جنب كل رأس إشارة بنفس ساعة الطور
+test('countdown counts current state and never disagrees with phase', () => {
+  // NS green at t=0 -> 16 left; amber at 16 -> 3; red at 19 -> 23 to green
+  assert.equal(countdownSeconds(0, 'ns'), 16);
+  assert.equal(countdownSeconds(15.2, 'ns'), 1);
+  assert.equal(countdownSeconds(16, 'ns'), 3);
+  assert.equal(countdownSeconds(19, 'ns'), 23);
+  assert.equal(countdownSeconds(41.5, 'ns'), 1);
+  // EW green starts at 21
+  assert.equal(countdownSeconds(0, 'ew'), 21);
+  assert.equal(countdownSeconds(21, 'ew'), 16);
+  assert.equal(countdownSeconds(40, 'ew'), 23);
+  for (let t = 0; t < 200; t += 0.37) for (const axis of ['ns', 'ew']) {
+    const v = countdownSeconds(t, axis, 7);
+    assert.ok(v >= 1 && v <= 23, `countdown ${v} at ${t} ${axis}`);
+    assert.ok(['green','amber','red'].includes(signalPhaseAt(t, 7)[axis]));
+  }
+  // كل رقم له نمط قطاعات مختلف وعدد قطاعات منطقي
+  assert.equal(new Set(SEGMENTS.map(r => r.join(''))).size, 10);
+  assert.equal(SEGMENTS[8].reduce((a,b)=>a+b,0), 7);
+  assert.equal(SEGMENTS[1].reduce((a,b)=>a+b,0), 2);
 });
