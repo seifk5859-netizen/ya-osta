@@ -1185,7 +1185,7 @@ test('بالوعات وتصريف (bk+bl): 24 غطاءً مستويًا و24 ش�
   assert.deepEqual(planDrainage(), { manholes, grates }); // حتمي بلا rnd
 });
 
-test('لافتات أسماء شوارع (bm): 25 تقاطعًا بلوحتين زرقاوين متعامدتين بره الزبرا/المنحدر', () => {
+test('لافتات أسماء شوارع (bm+bn): 25 تقاطعًا بلوحتين متعامدتين بعيد عن شجرة الركن والواجهات', () => {
   const signs = planStreetNameSigns();
   assert.equal(signs.length, 25);
   assert.equal(new Set(signs.map(s => s.cx + ',' + s.cz)).size, 25);
@@ -1193,10 +1193,15 @@ test('لافتات أسماء شوارع (bm): 25 تقاطعًا بلوحتين 
   assert.equal(names.length, 10);
   assert.equal(new Set(names).size, 10);
   for (const sg of signs) {
-    // ركن رصيف: 1.9م بره الأسفلت (7) وبعيد عن منحدر الركن
-    // عند البردورة (7..7.3) وعن الزبرا (|إزاحة|<=6.3)
-    assert.ok(Math.abs(sg.x - sg.cx - 8.9) < 1e-9); assert.ok(Math.abs(sg.z - sg.cz - 8.9) < 1e-9);
-    assert.ok(sg.cornerOff - 7.3 >= 1.5, 'عمود على منحدر/بردورة');
+    // bn: عمود ماشي على رصيف أحد الشارعين بالتناوب
+    // (+11.2,+8.5)/(+8.5,+11.2): 1.5م بره الأسفلت (7)
+    // وبعيد عن منحدر الركن (7..7.3) والزبرا (<=6.3)،
+    // و2.9م+ من جذع شجرة الركن (+8.25,+8.25) بدل 0.92م
+    const ox = sg.x - sg.cx, oz = sg.z - sg.cz;
+    assert.ok((Math.abs(ox - 11.2) < 1e-9 && Math.abs(oz - 8.5) < 1e-9) ||
+      (Math.abs(ox - 8.5) < 1e-9 && Math.abs(oz - 11.2) < 1e-9), 'موضع عمود غير مقاس');
+    assert.ok(sg.cornerOff - 7.3 >= 1.2, 'عمود على منحدر/بردورة');
+    assert.ok(Math.hypot(ox - 8.25, oz - 8.25) >= 2.9, 'عمود لازق في شجرة الركن');
     assert.equal(sg.color, 0x123e8f); // مينا أزرق مصري
     assert.equal(sg.plates.length, 2);
     assert.equal(sg.plates[0].axis, 'v'); assert.equal(sg.plates[1].axis, 'h');
@@ -1204,9 +1209,24 @@ test('لافتات أسماء شوارع (bm): 25 تقاطعًا بلوحتين 
     assert.equal(sg.plates[1].name, STREET_NAMES.h[sg.cz]);
     assert.deepEqual(sg.plates[0].faces, ['E', 'W']);
     assert.deepEqual(sg.plates[1].faces, ['S', 'N']);
-    // قاع اللوحة فوق راس المشاة وطرفها لا يدخل صندوق التقاطع
+    // قاع اللوحة فوق راس المشاة؛ اللوحة لا مركزية
+    // (dx/dz) فمداها على محورها 7.10..8.80 أو حول العمود،
+    // وأقرب نقطة فيها 3م+ من مركز مظلة شجرة الركن
+    // (+7.45,+7.45، نصف قطرها <=2.66) فبره المظلة،
+    // ولا نقطة عيّنة منها داخل أي مبنى (seed 20261230)
     assert.ok(sg.plateY - sg.plateH / 2 >= 2.3, 'لوحة واطية');
-    assert.ok(sg.cornerOff - sg.plateW / 2 > 7.3, 'طرف لوحة فوق منحدر');
+    for (const pl of sg.plates) {
+      assert.ok(Math.abs(pl.dx) <= .55 && Math.abs(pl.dz) <= .55);
+      for (let t = -.85; t <= .851; t += .05) {
+        const px = sg.x + pl.dx + (pl.axis === 'h' ? t : 0);
+        const pz = sg.z + pl.dz + (pl.axis === 'v' ? t : 0);
+        assert.ok(Math.hypot(px - sg.cx - 7.45, pz - sg.cz - 7.45) >= 3.0,
+          'لوحة داخل مظلة شجرة الركن');
+        for (const b of plan.buildings)
+          assert.ok(!(px > b.rect.minX && px < b.rect.maxX &&
+            pz > b.rect.minZ && pz < b.rect.maxZ), 'لوحة داخل واجهة مبنى');
+      }
+    }
   }
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
