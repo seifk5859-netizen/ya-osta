@@ -536,7 +536,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const refusePhone122 = (key, text) => { confirmSend = null; msg.textContent = text; const now122 = Date.now(); if (key !== refusalKey122 || now122 - refusalAt122 >= 2000) { refusalKey122 = key; refusalAt122 = now122; try { onToast?.(text); } catch {} } render(true); }; // phoneRefusal122 سبب الرفض بتوست مرئي بره اللوحة، وخنق ثانيتين لنفس السبب فدوس P المتكرر لا يعيد إعلان aria-live كل مرة
   const togglePhone = () => {
     if (destroyed) return;
-    if (hudStale) { refusePhone122('stale', 'تبويب قديم — حدّث الصفحة عشان تفتح الموبايل ⚠️'); return; } /* r85 تبويب قديم لا يفتح من زر الموبايل، وphoneRefusal122 يقول ليه بدل الصمت */
+    if (hudStale && !phone.open) { refusePhone122('stale', 'تبويب قديم — حدّث الصفحة عشان تفتح الموبايل ⚠️'); return; } /* r85 تبويب قديم لا يفتح من زر الموبايل، وphoneRefusal122 يقول ليه بدل الصمت */
+    if (hudStale) { confirmSend = null; closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); return; } // staleClose133 موبايل مفتوح وبقى stale: زر الموبايل/P كانا يرفضان بـ«حدّث عشان تفتح» وهو مفتوح أصلًا فلا قفل منهما (البوز يسمح بالقفل، والقفل المحلي لا يكتب فوق الحي ولا يبعت شحن)؛ القفل بس مسموح والفتح لسه مرفوض
     if (hudPaused && !phone.open) { refusePhone122('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تفتح الموبايل ⏸️'); return; } // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، وسبب مكتوب بدل زر ميت
     if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} refusePhone122('battery', 'الموبايل فصل شحن 🪫 اشحنه في العربية'); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا، والسبب بتوست لا جوه لوحة مقفولة
     confirmSend = null; refusalKey122 = '';
