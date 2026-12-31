@@ -234,7 +234,14 @@ function leaderGap(graph, vehicles, v, info) {
         const remO = (o.edge.length - o.s) + exitS;
         const tO = remO / Math.max(o.speed, 0.8);
         const tMe = myRemaining / Math.max(v.speed, 0.8);
-        if (remO < 28 && tO < tMe + 0.9)
+        // ملتزم لو مش هيقدر يقف قبل المدخل بفرملة ثابتة 4.5: الشرط ده كان
+        // بيتحقق متأخر (الفجوة صفر أو سالبة أصلًا) فالعربية تفرمل -14 وتقف
+        // على نقطة التعارض نفسها (قياس 40 عربية: مركزها 1.9م من حارة
+        // المستقيم المعاكس). اللي فات نقطة الوقوف يكمل ويخلّي الصندوق،
+        // والمستقيم اللي جاي على خروجه بيفرمل بالقائد/الأولوية.
+        if (remO < 28 && tO < tMe + 0.9
+            && (info.entryS - v.s) > VEHICLE_LENGTH / 2 + 1.8
+              + v.speed * v.speed / (2 * 4.5))
           consider((info.entryS - v.s) - VEHICLE_LENGTH / 2 - 1.8, 0);
       }
     }
