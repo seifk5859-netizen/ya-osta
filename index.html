@@ -61,6 +61,7 @@
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
   #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية */
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}} /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
@@ -370,7 +371,7 @@
       <li data-at="92">⏳ الرسوميات والصوت</li>
     </ul>
     <p id="yaLoadSlow" hidden role="status" style="background:#2a2110;border:1px solid #ffb300;color:#ffe082;border-radius:12px;padding:10px;line-height:1.8;font-size:14px"></p>
-    <p id="yaLoadError" hidden style="background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:12px;padding:12px;line-height:1.8"></p>
+    <p id="yaLoadError" hidden role="alert" style="background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:12px;padding:12px;line-height:1.8"></p>
     <!-- تدقيق A: حالة الحفظ والتعليمات والتثبيت والوردية الجديدة داخل حالة «جاهز» نفسها،
          فلا تبتلع شاشة التحميل شاشة البداية ولا تضيع اختياراتها في المسار الناجح -->
     <p id="yaLoadSave" hidden style="font-size:14px;opacity:.92;line-height:1.8;margin:10px 0 0"></p>
@@ -439,6 +440,7 @@
   function fail(message, force) {
     if (started || (ready && !force)) return;
     if (force) ready = false; // فقدان سياق WebGL بعد الجاهزية يلغيها فعلًا
+    var wasFailed92 = failed; // توحة: فشل متكرر لا يسرق التركيز كل مرة من زر الوردية الجديدة
     failed = true;
     stageEl.textContent = 'التحميل وقف ⚠️';
     errEl.hidden = false;
@@ -447,6 +449,7 @@
     retryBtn.hidden = false;
     helpEl.hidden = true;
     syncStartExtras();
+    if (!wasFailed92) retryBtn.focus({ preventScroll: true }); // توحة: مسار الجاهزية يركّز زر البدء ومسار الفشل كان يسيب التركيز على زر مخفي/معطّل
   }
   function makeReady() {
     if (ready || started) return;
@@ -537,10 +540,13 @@
     var box = document.createElement('div');
     box.id = 'yaContextLost';
     box.dir = 'rtl';
+    box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', 'الرسوميات وقفت، حفظك محفوظ'); // توحة: طبقة قاطعة بلا دور ولا تركيز
     box.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#0b1622e6;color:#fff;padding:20px;text-align:center;font-family:inherit';
     box.innerHTML = '<div><p style="line-height:2;font-size:18px">⚠️ الرسوميات وقفت (WebGL context lost).<br>حفظك محفوظ — حدّث الصفحة وكمل الوردية.</p><button style="background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button></div>';
-    box.querySelector('button').addEventListener('click', function () { location.reload(); });
+    var reloadBtn92 = box.querySelector('button');
+    reloadBtn92.addEventListener('click', function () { location.reload(); });
     document.body.appendChild(box);
+    reloadBtn92.focus({ preventScroll: true });
   }, true);
   document.addEventListener('webglcontextrestored', function () {
     // سياق رجع لكن موارد Three.js ضاعت: إعادة تحميل نظيفة أأمن من مشهد ناقص
@@ -590,7 +596,7 @@
 
 <div id="game"></div>
 
-<div class="hud" id="objective">🚖 روح للراكب اللي بيشاور لك</div>
+<div class="hud" id="objective" role="status" aria-live="polite" aria-atomic="true">🚖 روح للراكب اللي بيشاور لك</div>
 <div class="hud" id="driveWhy" role="status" aria-live="polite" style="display:none;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(92vw,520px);text-align:center;z-index:15"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
 
@@ -651,7 +657,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r94 · 2026-12-31'; // رفاعي r91 إصلاح فشل 18% الكاذب وتجميد الأزرار فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r95 · 2026-12-31'; // توحة جولة 95 فوق رأس 318ae34b9bb5: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');

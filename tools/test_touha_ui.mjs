@@ -4763,7 +4763,7 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
   ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
      'r84 tarab oud ends before next tick, no swallowed notes on low');
   const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx84.includes("build r94") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
+  ok(idx84.includes("build r95") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
      && idx84.includes('touha/hero.mjs') && (idx84.match(/fetchpriority="low"/g) || []).length === 9,
      'r85 build stamp + hero preload + slice fetchpriority low (seq501)');
   ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
@@ -4853,7 +4853,7 @@ console.log(`touha ui tests round85: ${n}/${n} passed`);
 {
   const fs86 = await import('node:fs');
   const idx86 = fs86.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx86.includes('build r94') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
+  ok(idx86.includes('build r95') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
      && idx86.includes('if (pct > before) lastProgressAt = Date.now();'),
      'r86 loader stall watchdog any pct + slow hint without killing progress');
   ok(!idx86.includes('pct < 20) fail') || idx86.includes('idleS >= 45'),
@@ -4875,7 +4875,7 @@ console.log(`touha ui tests round86: ${n}/${n} passed`);
      'r87 gearbox/manualGear/engineStalled declared outside any comment');
   ok(!/\/\/[^\n]*\b(let|var|const)\s+[A-Za-z_$][\w$]*\s*=/.test(idx87),
      'r87 no declaration swallowed by a line comment anywhere in index');
-  ok(idx87.includes('build r94'), 'r87 build stamp');
+  ok(idx87.includes('build r95'), 'r87 build stamp');
   const uses87 = (code87.match(/\bgearboxMode\b/g) || []).length;
   ok(uses87 >= 10, 'r87 gearboxMode actually read across drive/HUD/settings');
 }
@@ -4886,7 +4886,7 @@ console.log(`touha ui tests round87: ${n}/${n} passed`);
   const fs88 = await import('node:fs');
   const idx88 = fs88.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const tch88 = fs88.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(idx88.includes('build r94'), 'r88 build stamp');
+  ok(idx88.includes('build r95'), 'r88 build stamp');
   ok(tch88.includes('(pointer:fine)') && !tch88.includes('(pointer:coarse){#touha-drive button{opacity'),
      'r88 fade scoped to fine pointer, coarse touch untouched');
 }
@@ -4898,7 +4898,7 @@ console.log(`touha ui tests round88: ${n}/${n} passed`);
   const idx90 = fs90.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw90 = fs90.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const stall90 = idx90.slice(idx90.indexOf('var stallTimer = setInterval'), idx90.indexOf('}, 5000);', idx90.indexOf('var stallTimer = setInterval')));
-  ok(idx90.includes('build r94') && sw90.includes("const BUILD = 'r94-2026-12-31'"),
+  ok(idx90.includes('build r95') && sw90.includes("const BUILD = 'r95-2026-12-31'"),
      'r90 build stamp index and sw cache move together');
   ok((idx90.match(/addEventListener\('webglcontextlost'/g) || []).length === 2
      && (idx90.match(/addEventListener\('webglcontextrestored'/g) || []).length === 2
@@ -4915,3 +4915,33 @@ console.log(`touha ui tests round88: ${n}/${n} passed`);
      'r90 drive-block banner announced to assistive tech');
 }
 console.log(`touha ui tests round90: ${n}/${n} passed`);
+
+// جولة 91 (محفوظة): مسح حفظ فاسد بدوستين + حوار بلا حقن HTML + مينيماب له اسم مسموع
+{
+  const fs91 = await import('node:fs');
+  const idx91 = fs91.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw91 = fs91.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  ok(idx91.includes('build r95') && sw91.includes("const BUILD = 'r95-2026-12-31'"), 'r91 build stamp');
+  const corrupt91 = idx91.slice(idx91.indexOf('let armed91'), idx91.indexOf('let armed91') + 600);
+  ok(corrupt91.includes('if (!armed91)') && corrupt91.includes('ng.disabled = true'), 'r91 corrupt-save two taps');
+  const say91 = idx91.slice(idx91.indexOf('function say('), idx91.indexOf('function say(') + 500);
+  ok(!say91.includes('innerHTML') && say91.includes('replaceChildren'), 'r91 dialogue text nodes');
+  ok(idx91.includes('id="minimap" width="264" height="264" role="img" aria-label='), 'r91 minimap name');
+}
+console.log(`touha ui tests round91: ${n}/${n} passed`);
+
+// جولة 95 توحة: فشل تحميل/سياق مسموع ومركّز + هدف معلن + تقليل حركة محترم
+{
+  const fs95 = await import('node:fs');
+  const idx95 = fs95.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw95 = fs95.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  ok(idx95.includes('build r95') && sw95.includes("const BUILD = 'r95-2026-12-31'"), 'r95 build stamp index and sw together');
+  ok(idx95.includes('id="yaLoadError" hidden role="alert"'), 'r95 loader error alert');
+  const fail95 = idx95.slice(idx95.indexOf('function fail('), idx95.indexOf('function makeReady('));
+  ok(fail95.includes('var wasFailed92 = failed') && fail95.includes('if (!wasFailed92) retryBtn.focus'), 'r95 first failure focuses retry once');
+  ok(idx95.includes("box.setAttribute('role', 'alertdialog')") && idx95.includes('reloadBtn92.focus'), 'r95 context-lost alertdialog focused');
+  ok(idx95.includes('id="objective" role="status" aria-live="polite" aria-atomic="true"'), 'r95 objective announced');
+  ok(idx95.includes('@media (prefers-reduced-motion:reduce)'), 'r95 reduced motion');
+  ok((idx95.match(/addEventListener\('webglcontextlost'/g) || []).length === 2, 'r95 webgl listeners preserved');
+}
+console.log(`touha ui tests round95: ${n}/${n} passed`);
