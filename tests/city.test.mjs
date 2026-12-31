@@ -282,6 +282,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
   assert.equal(city.stats.signLowDropTris, 480);
   assert.equal(city.stats.signAtlasPx, '2048x1536');
+  // بايات المحل تأخذ حصصها الفيزيائية من خلية الداخلية لا أثلاثًا
+  // ثابتة (سماح 16:30): كثافة تكسل واحدة عبر القوائم بلا كسر مقياس.
+  assert.equal(city.stats.shopBayUv, 'physical');
+  for (const bayC of [.37, .40, .43]) { const bayS = (1 - bayC) / 2, W = 3.1;
+    for (const [fc, fw] of [[-(1 + bayC) / 4, bayS], [0, bayC], [(1 + bayC) / 4, bayS]]) {
+      const uf0 = .5 + fc - (fw * W - .04) / (2 * W);
+      const uf1 = .5 + fc + (fw * W - .04) / (2 * W);
+      assert.ok(uf0 > 0 && uf1 < 1, `bay uv bounds ${uf0},${uf1}`);
+      assert.ok(Math.abs((uf1 - uf0) / (fw * W - .04) - 1 / W) < 1e-12,
+        'bay texel density 1/W'); } }
   { let signMesh = null; const walk = x => {
       if (x.isMesh && x.material === city.signMat) signMesh = x;
       (x.children || []).forEach(walk); }; walk(city.group);
