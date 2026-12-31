@@ -510,10 +510,14 @@ export function pedStopDistance(speed) {
  *  ROLLING at <=0.35 m/s keeps the formula reach (~3.5 m): dropping
  *  to the 2.7 m box the moment braking crosses 0.35 let it creep
  *  ~0.2 m past the stop point toward the ped (r206 sim). */
-export function pedDetectionReach(speed) {
+export function pedDetectionReach(speed, chunkDt = 1 / 30) {
   const v = Math.abs(finite(speed));
   if (v <= 0.02) return 2.7;
-  return 2.35 + PED_STOP_MARGIN + v / 30 + 0.15 + pedStopDistance(v);
+  // r222: one late step is v*chunkDt, not always v/30 — low/emergency
+  // sim chunks are 1/15-1/10 (simChunkFor), and detection must start
+  // that much earlier or the bigger chunk eats the 1 m stop margin.
+  const late = v * clamp(finite(chunkDt, 1 / 30), 0, 0.1);
+  return 2.35 + PED_STOP_MARGIN + late + 0.15 + pedStopDistance(v);
 }
 /** Exact stopping TIME of the brake profile above: integral of
  *  dv/pedBrakeDecel(v). At 30 km/h ~1.30 s. A walker approaching
@@ -526,12 +530,12 @@ export function pedStopTime(speed) {
   if (v <= 10) return Math.max(0, -Math.log((8 - 0.35 * v) / 8) / 0.35);
   return (v - 10) / 4.5 + pedStopTime(10);
 }
-export function pedBlocksDrive(along, side, intended, speed = 0) {
+export function pedBlocksDrive(along, side, intended, speed = 0, chunkDt = 1 / 30) {
   const a = finite(along, NaN), s = finite(side, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
   if (!dir || !Number.isFinite(a) || !Number.isFinite(s)) return false;
   const ahead = a * dir;
-  return ahead > 0.9 && ahead < pedDetectionReach(speed) && Math.abs(s) < 1.3;
+  return ahead > 0.9 && ahead < pedDetectionReach(speed, chunkDt) && Math.abs(s) < 1.3;
 }
 
 /** Early detection of a walker ABOUT to enter the corridor (r218,
@@ -570,6 +574,7 @@ export function pedBlocksDrive(along, side, intended, speed = 0) {
  *  sideOff aside-stepping velocity is not in it — declared limit. */
 export const PED_CORRIDOR_HALF_M = 1.3;
 export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0, options) {
+  const chunkDt = typeof options === 'number' ? options : options?.chunkDt;
   const a = finite(along, NaN), s = finite(side, NaN), sv = finite(sideVel, NaN);
   const av = finite(options?.alongVel ?? 0, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
@@ -578,7 +583,7 @@ export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0, o
   const closing = v - dir * av;
   if (closing <= 0) return false; // walking away at/above car speed: no arrival
   const ahead = a * dir;
-  const reach = pedDetectionReach(speed)
+  const reach = pedDetectionReach(speed, chunkDt)
     + Math.max(0, -dir * av) * pedStopTime(speed);
   if (ahead <= 0.9 || ahead >= reach) return false;
   if (Math.abs(s) < PED_CORRIDOR_HALF_M) return false; // already in: pedBlocksDrive

@@ -354,7 +354,7 @@ test('city Low frustum worst poses stay in share', () => {
   const highAll = countScene(city.group);
   console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
   assert.equal(highAll.drawCalls, 60); // r196 metal awning bucket
-  assert.equal(highAll.triangles, 241520); // r221 recount after city 16:45 buried-face funding, draws still 60
+  assert.equal(highAll.triangles, 243204); // r224 merged recount over team r223 head: sail struts/signs funded in slice, team city commits since slice base added the rest, draws still 60
   assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
   city.setQuality('low');
   const lowAgain = countScene(city.group);
@@ -454,5 +454,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r221/);
+  assert.match(idx, /BUILD_STAMP = 'build r225/);
 });

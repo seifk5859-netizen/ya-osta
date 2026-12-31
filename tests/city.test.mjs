@@ -481,7 +481,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     `festoon ${city.stats.festoonStrings}`);
   assert.equal(city.stats.festoonPennants, city.stats.festoonStrings * 9);
   assert.equal(city.stats.festoonTris,
-    city.stats.festoonStrings * 70 + city.stats.festoonPennants * 4);
+    city.stats.festoonStrings * 40 + city.stats.festoonPennants * 4);
   assert.equal(city.plan.colliders.filter(k => k.kind === 'festoon').length, 0);
   assert.ok(city.stats.ahwaSets > 0, `ahwa ${city.stats.ahwaSets}`);
   const ahwa = city.plan.colliders.filter(k => k.kind === 'ahwa');

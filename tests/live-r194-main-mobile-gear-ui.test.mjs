@@ -53,6 +53,6 @@ assert.ok(html.includes('#startBtn{position:sticky;bottom:0'), 'play not sticky'
 assert.ok(html.includes('#start h1::after'), 'menu subtitle missing');
 assert.ok(html.includes('-webkit-line-clamp:2'), 'mode text not clamped');
 // BUILD_STAMP untouched by this slice
-assert.ok(html.includes("const BUILD_STAMP = 'build r221"), 'BUILD_STAMP changed');
+assert.ok(html.includes("const BUILD_STAMP = 'build r225"), 'BUILD_STAMP changed');
 console.log('live-r194-main-mobile-gear-ui: OK portrait L=' + pLeft + ' R=' + pRight +
   ' centre360=' + (360 - pLeft - pRight - 16) + ' landscape L=' + lLeft + ' R=' + lRight);

@@ -322,6 +322,25 @@ export const TOUCH_CONTROLS_CSS = `
 #wheelHud{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 #wheelHud:active{cursor:grabbing}
 @media (max-width:640px) and (min-height:421px){#wheelHud{display:block;width:76px;height:76px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 29px) 50%}#handR{transform-origin:calc(50% - 29px) 50%}}
+/* r222 أزرار إبهام أكبر بحساب تداخل معلن (حكم سيف: حجم/شكل خطأ):
+   بورتريه أساسي60->64 وبنزين78->84 وفرامل68->74 وصغير52 ثابت.
+   عند360: شمال135 ويمين صف صغير170 وحشو16 =321 ووسط39 فاضي،
+   وارتفاع يمين153 فالمينيماب161 بفجوة8 والعداد202 فوق شمال192
+   بفجوة10، وطارة68 بين العنقودين بفجوة3/11. لاندسكيب أساسي
+   54->56 وبنزين68->72. سقف العرض نفسه يمنع الفيض عند التكبير. */
+@media (max-width:640px) and (min-height:421px){
+ #touha-drive{--td-main:min(calc(64px*var(--td-scale,1)),calc((100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/344))}
+ #touha-drive button[data-action=gas]{height:calc(var(--td-main)*84/64)}
+ #touha-drive button[data-action=brake]{height:calc(var(--td-main)*74/64)}
+ #touha-drive button.td-small{width:calc(var(--td-main)*52/64);height:calc(var(--td-main)*52/64)}
+ #wheelHud{width:68px;height:68px}#handL{transform-origin:calc(50% + 25px) 50%}#handR{transform-origin:calc(50% - 25px) 50%}
+}
+@media (max-height:420px) and (orientation:landscape){
+ #touha-drive{--td-main:min(calc(56px*var(--td-scale,1)),calc((100vw - 180px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/304))}
+ #touha-drive button[data-action=gas]{height:calc(var(--td-main)*72/56)}
+ #touha-drive button[data-action=brake]{height:calc(var(--td-main)*64/56)}
+ #touha-drive button.td-small{width:calc(var(--td-main)*48/56);height:calc(var(--td-main)*48/56)}
+}
 /* r217 أزرار لمس حاضرة لا شبه معطّلة: الخامل كان saturate(.5) فيبدو مطفيًا
    في الشمس، والكابشن 10.5-11px. ألوان مشبعة وحدود أفتح وكابشن أكبر بنفس
    المقاسات والمواضع حرفيًا، فمناطق اللمس والتداخل ثابتان. */

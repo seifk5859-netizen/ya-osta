@@ -52,7 +52,7 @@ export function rimWristCar(baseAngle, steer) {
      46-87مم من محور الأنبوب مستقيمًا و80-144مم عند آخر اللفة،
      ومراجعة توحة seq992 «إيده مرفوعة بعيد عن الطارة»). الآن
      34مم ويقترب عند اللفة بدل أن يبعد، فتصل اليد فعلًا. */
-  const behind = 0.034 - 0.008 * Math.max(0, Math.abs(s) - 0.7) / 0.3;
+  const behind = 0.027 - 0.005 * Math.max(0, Math.abs(s) - 0.7) / 0.3; /* r222 رسغ أقرب: خنصر كان 50مم من مركز الأنبوب FK */
   return [DRIVE_WHEEL.x + lx,
     DRIVE_WHEEL.y + ly * Math.cos(0.42),
     DRIVE_WHEEL.z - ly * Math.sin(0.42) + behind];
@@ -63,7 +63,7 @@ export const gearWristCar = (gear = 0) => {
   // قياس FK قبل الإصلاح أطراف الأصابع 113-169مم من المقبض عند
   // gearT=1 (يد تحوم مفتوحة عند الورك)، لأن اتجاه الأصابع كان
   // يمتد +x بعيدًا عنه. الآن الأصابع لقدام/لتحت وتلف حوله.
-  return [k.x - 0.012, k.y + 0.060, k.z + 0.077];
+  return [k.x - 0.006, k.y + 0.052, k.z + 0.068]; /* r222 كف فوق المقبض فعلًا: سبابة/إبهام كانا 53/61مم من مركزه (نصف قطره31) */
 };
 
 const ARM_L1 = 0.29, ARM_L2 = 0.26; // عضد/ساعد person.mjs
@@ -157,7 +157,7 @@ function gripHandEuler(side, steer, chestM, arm) {
 function gearHandEuler(chestM, arm) {
   const F = norm3([0.06, -0.40, -0.91]); // اتجاه الأصابع: قدام/تحت
   const Y = F.map(v => -v);
-  let Z = [-0.92, 0.18, -0.30]; // جانب الإبهام ناحية السواق/أعلى
+  let Z = [-0.60, -0.35, -0.72]; // جانب الإبهام ناحية السواق/أعلى
   const d = Z[0] * Y[0] + Z[1] * Y[1] + Z[2] * Y[2];
   Z = norm3(Z.map((v, i) => v - Y[i] * d));
   const X = cross3(Y, Z);
@@ -256,14 +256,16 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
 /* قبضة أنبوب 34مم: عقلات وسطى/بعيدة تلف حوالينه والخنصر أثنى،
  * إبهام يقابل على وجه الطارة. قبضة مقبض: كف من فوق وأصابع تنزل
  * حوالين كرة 62مم. */
-const WHEEL_GRIP = [[0.72, 1.02, 0.62], [0.80, 1.10, 0.68],
-  [0.88, 1.16, 0.72], [0.98, 1.24, 0.78]];
-const GEAR_GRIP = [[0.78, 0.95, 0.60], [0.86, 1.02, 0.66],
-  [0.94, 1.08, 0.70], [1.02, 1.14, 0.74]];
-const THUMB_GRIP = [0.50, 0.52, 0.34];
+const WHEEL_GRIP = [[0.84, 1.14, 0.70], [0.90, 1.20, 0.75],
+  [0.97, 1.26, 0.79], [1.10, 1.36, 0.86]]; /* r222 لف أعمق حول الأنبوب */
+const GEAR_GRIP = [[0.98, 1.12, 0.72], [0.98, 1.10, 0.72],
+  [1.02, 1.14, 0.75], [1.08, 1.20, 0.79]];
+const THUMB_GRIP = [0.38, 0.40, 0.26]; /* r222 إبهام يقابل فعلًا لا يحوم */
 const wheelGrip = WHEEL_GRIP.map(f => [...f]);
 const gearGrip = GEAR_GRIP.map(f => [...f]);
+const GEAR_THUMB = [0.30, 0.65, 0.40]; /* r222 إبهام فتيس بلف مختلف عن الطارة */
 const thumbScratch = [...THUMB_GRIP];
+const gearThumbScratch = [...GEAR_THUMB];
 
 export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   const b = hero.userData.bones;
@@ -321,8 +323,10 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
     const open = 1 - 0.38 * Math.sin(a.gearBlend * Math.PI);
     gearGrip[i][j] = (w + (GEAR_GRIP[i][j] * a.curlScale - w) * a.gearBlend) * open;
   }
-  for (let j = 0; j < 3; j++) thumbScratch[j] = THUMB_GRIP[j] * a.thumbScale;
+  for (let j = 0; j < 3; j++) { thumbScratch[j] = THUMB_GRIP[j] * a.thumbScale;
+    gearThumbScratch[j] = (THUMB_GRIP[j] + (GEAR_THUMB[j] - THUMB_GRIP[j])
+      * a.gearBlend) * a.thumbScale; }
   curlHand(b, "R", wheelGrip, thumbScratch);
-  curlHand(b, "L", gearGrip, thumbScratch);
+  curlHand(b, "L", gearGrip, gearThumbScratch);
   return a;
 }

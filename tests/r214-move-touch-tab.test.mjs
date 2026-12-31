@@ -21,7 +21,7 @@ assert.match(html, /if \(!staleToastShown\) \{ staleToastShown = true/);
 assert.match(html, /age214 <= 6000\) return; \/\/ مالك حي نابض/);
 assert.match(html, /reclaimStaleTab214/);
 // Low-FPS forward motion: host cap 0.5 s, chunks still <=1/30 s.
-assert.match(html, /planSimSteps\(rawDt, 0\.5\)/);
+assert.match(html, /planSimSteps\(rawDt, 0\.5, simChunk222\)/); // r222 chunk by quality, cap unchanged
 assert.equal(planSimSteps(1, 0.5).total, 0.5, 'FPS1 simulates half real time, not a quarter');
 assert.equal(planSimSteps(1 / 3, 0.5).total, 1 / 3, 'FPS3 full real time');
 assert.ok(planSimSteps(1, 0.5).stepDt <= 1 / 30 + 1e-9, 'chunk size unchanged');

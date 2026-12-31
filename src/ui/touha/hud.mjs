@@ -345,6 +345,22 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #touha-phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 }
 
+/* r222 واجهة رئيسية مقنعة (حكم سيف: غير مقنعة): هوية تاكسي كحلي/
+   كهرماني أجرأ، بطاقات مودات بشريط جانبي، وزر لعب أكبر. هندسة
+   HUD اللعب بلا لمس فحساب التداخل ثابت. نفس القيم index وhud. */
+#start .card{background:linear-gradient(170deg,rgba(10,38,58,.97),rgba(5,14,24,.98));border:3px solid #ffd54f;box-shadow:0 28px 80px rgba(0,0,0,.75),0 0 0 6px rgba(255,179,0,.16)}
+#start h1{color:#ffe082;text-shadow:0 3px 0 #7a4a00,0 10px 28px rgba(0,0,0,.9)}
+#start .ya-mode{background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.04));border:2px solid rgba(255,213,79,.45);border-inline-start:6px solid #ffb300;border-radius:18px}
+#start .ya-mode h2{color:#fff8e1}
+#startBtn{min-height:72px;font-size:25px;font-weight:900;border:3px solid #fff8e1;border-bottom:7px solid #b25f00;border-radius:20px}
+#startBtn:active{transform:translateY(4px);border-bottom-width:3px}
+@media (max-width:640px) and (min-height:421px){
+ #start .ya-logo{width:60px;height:60px}
+ #start h1{font-size:34px}
+ #start .ya-mode h2{font-size:17px}
+ #startBtn{min-height:72px;font-size:25px}
+}
+@media (min-width:901px) and (min-height:421px){#start h1{font-size:52px}}
 /* r217 واجهة قيادة تُقرأ في الشمس والليل: لوحة فلوس بشريط شطرنج تاكسي
    وأرقام tabular وشريط مقسّم، هدف كحلي مصمت، وعداد تابلوه غامق برقم أبيض
    متوهج وغيار كهرماني بدل الكريمي الباهت. صفر تغيير في أي عرض/موضع/سقف

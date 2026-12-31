@@ -181,7 +181,7 @@ test('person far geometry at 20m saves triangles, 1 draw', () => {
 });
 
 test('host wiring: caps first frame, fast drop, forced cull, copy confirm', () => {
-  assert.match(idx, /import \{ QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality \}/);
+  assert.match(idx, /import \{ QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality, simChunkFor, activeActorIndices \}/); // r222
   assert.match(idx, /const initialQuality = initialQualityFor\(/);
   assert.match(idx, /bootCaps205\.pixelRatio/);
   assert.match(idx, /renderer\.shadowMap\.enabled = bootCaps205\.shadow/);
@@ -192,7 +192,7 @@ test('host wiring: caps first frame, fast drop, forced cull, copy confirm', () =
   assert.match(idx, /const aq199 = fastAutoQuality\(autoQuality199, rawDt \* 1000\)/);
   assert.doesNotMatch(idx, /nextAutoQuality\(/);
   assert.match(idx, /let forceCull205 = true/);
-  assert.match(idx, /if \(forceCull205 \|\| \(animate\.cullN/);
+  assert.match(idx, /if \(forceCull205 \|\| performance\.now\(\) - \(animate\.cullAt222/); // r222 time-based cull
   assert.match(idx, /const carR = capsCull205\.trafficHideM, walkR = capsCull205\.walkerHideM/);
   assert.match(idx, /caps205\.pixelRatio/);
   assert.match(idx, /copyBtn\.textContent = '⏳ بنسخ اللوج…'/);
@@ -209,5 +209,5 @@ test('host wiring: caps first frame, fast drop, forced cull, copy confirm', () =
   assert.match(idx, /EMERGENCY_CAPS\.pixelRatio/);
   assert.match(idx, /window\.__yaEmergency \? EMERGENCY_CAPS/);
   assert.match(idx, /Math\.min\(98, baseFov165 \+ 22\)/); // seq1036 cockpit wheel
-  assert.match(idx, /BUILD_STAMP = 'build r221/);
+  assert.match(idx, /BUILD_STAMP = 'build r225/);
 });

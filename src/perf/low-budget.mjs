@@ -70,7 +70,47 @@ export function initialQualityFor({ coarse = false, saved = null } = {}) {
 export const EMERGENCY_CAPS = Object.freeze({
   pixelRatio: 0.75, shadow: false, fogNearM: 65, fogFarM: 200,
   cameraFarM: 260, trafficHideM: 55, walkerHideM: 32,
+  // r222: actor counts were boot-only, so a medium boot (13 traffic /
+  // 20 walkers) kept simulating and submitting all of them after an
+  // auto-drop to low/emergency; only hide radii shrank. Emergency now
+  // caps ACTIVE actors too (host freezes+hides the farthest, nearest
+  // and anything inside the keep radius always stay live).
+  trafficCount: 7, walkerCount: 10,
 });
+
+// r222 sim-step budget. Live FPS1-4 with planSimSteps(rawDt, 0.5)
+// ran the WHOLE world (traffic brakes O(T*(W+T)), walker holds,
+// collisions) 8-15 times per rendered frame: the slower the frame,
+// the more sim work it bought — a death spiral that also starved
+// input/render. Total simulated time is unchanged (gas distance per
+// real second preserved); only the chunk grows on low/emergency.
+// The player vehicle substeps at 1/60 inside driving.mjs either way,
+// and ped detection reach takes the chunk so braking margin holds.
+// stepTraffic clamps dt to 0.1, so 1/10 is its documented ceiling.
+export function simChunkFor({ quality = 'medium', emergency = false,
+                              frameMs = 0 } = {}) {
+  if (emergency) return 1 / 10;
+  if (quality === 'low') return 1 / 15;
+  if (Number.isFinite(frameMs) && frameMs >= 250) return 1 / 20;
+  return 1 / 30;
+}
+
+// Which actors stay live under a count cap: the nearest `cap`, plus
+// EVERY actor inside keepM (a blocker beside the taxi must never be
+// frozen/hidden by a budget, even over cap). Deterministic: distance
+// then index. Returns a Set of indices into `distances`.
+export function activeActorIndices(distances, cap, keepM = 0) {
+  const list = Array.isArray(distances) ? distances : [];
+  const limit = Math.max(0, Math.floor(Number.isFinite(cap) ? cap : list.length));
+  const keep = Number.isFinite(keepM) ? keepM : 0;
+  const order = list.map((d, i) => [Number.isFinite(d) ? d : Infinity, i])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const active = new Set();
+  order.forEach(([d, i], rank) => {
+    if (rank < limit || d <= keep) active.add(i);
+  });
+  return active;
+}
 
 // r205 fast auto-quality, frame-counted not wall-clock: the r203
 // rule needed 3-4s of accumulated slow time plus a 4s cooldown

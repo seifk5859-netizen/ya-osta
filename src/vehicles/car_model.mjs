@@ -550,10 +550,10 @@ const LOFTS = {
   // [z, topY, halfWidth, edgeDrop] front -> rear, from the old
   // slice tops (centre) and fender line (edges).
   hood: { grid: crownGrid([
-    [-2.28, 0.715, 0.70, 0.10], [-2.08, 0.78, 0.82, 0.055],
-    [-1.68, 0.865, 0.845, 0.06], [-1.28, 0.935, 0.85, 0.055],
+    [-2.28, 0.70, 0.69, 0.105], [-2.08, 0.768, 0.815, 0.062],
+    [-1.68, 0.858, 0.845, 0.062], [-1.28, 0.932, 0.85, 0.055],
     [-0.92, 0.985, 0.85, 0.05], [-0.72, 1.0, 0.83, 0.05],
-  ]), under: [0, -0.04, 0] },
+  ], 2.2), under: [0, -0.04, 0] },
   trunk: { grid: crownGrid([
     [1.45, 1.02, 0.78, 0.04], [1.58, 1.0, 0.845, 0.04],
     [1.85, 0.975, 0.85, 0.06], [2.10, 0.945, 0.83, 0.07],
@@ -615,7 +615,7 @@ export const LOFT_TRIS = Object.fromEntries(Object.entries(LOFTS).map(([name, lo
 // join the door pivot via rearDoorRows instead of floating over the
 // opening, and the front grid stops before the B-pillar hinge line.
 export const TAXI_CHECKER = Object.freeze({
-  y: 0.72, size: 0.085, x: 0.909, // r213: seated on the one-piece flank (outer 0.905 at y0.72)
+  y: 0.72, size: 0.068, x: 0.909, // r222: slimmer squares, band thins to match
   frontZ: Object.freeze([-1.00, -0.82, -0.64, -0.46, -0.28, -0.10, 0.08]),
   rearZ: Object.freeze([0.37, 0.55, 0.73, 0.91]),
 });
@@ -1056,8 +1056,10 @@ export const BODY_SHELL_R213 = Object.freeze({
 // bucket, rounded like seatFabric) so the cabin reads two-tone
 // through clearer glass instead of one cream mass.
 export const BODY_SHELL_R217 = Object.freeze({
-  archSegments: 9, archInnerRadiusM: 0.39, archOuterRadiusM: 0.455,
-  archOuterXM: 0.912, archThicknessM: 0.052,
+  // r222: slimmer ring (56 mm) with its face flush to the flank
+  // bulge (0.908) instead of a 65 mm slab standing 4 mm proud.
+  archSegments: 9, archInnerRadiusM: 0.386, archOuterRadiusM: 0.442,
+  archOuterXM: 0.908, archThicknessM: 0.040,
   doorSign: Object.freeze({ y: 0.90, z: 0.55, frameH: 0.24, frameW: 0.40 }),
 });
 {
@@ -1116,6 +1118,94 @@ export const BODY_SHELL_R217 = Object.freeze({
         && near(r[4], 0.66) && near(r[5], 1.235))
       || (r[3] === 0 && near(r[4], 0.495) && near(r[5], 1.03)); // side cushions stay seatFabric (bench pin)
     if (frontInsert || rearInsert) r[0] = MATERIALS.indexOf("seatInsert");
+  }
+}
+
+// ---- r222 one-piece read (Seif: slab-sided taxi, hood step, arch
+// trim, door sign; cabin must read from gameplay cameras) ----
+// The flank carried FIVE stacked horizontal strips (chrome belt,
+// checker band, paintDark strip, black rubbing strip, sculpt
+// line) over the one-piece panel, so it still read as layered
+// slabs. The three redundant strips go; checker band + chrome
+// belt stay as the taxi identity. The hood's raised centre dome
+// and crease bars (the visible step) go, the fender rails drop
+// to the hood edge and the cowl shelf thins, so nose->windshield
+// is one slope. The 32 cm door roundel shrinks to an 17 cm
+// emblem and the rear-door sign loses its dice-like glyph bars.
+// Cabin: light dash pad + uniform dark wheel rim so wheel, dash
+// and seats separate through the glass. All rows merge into the
+// buckets the car already has: -51 rows, Low tris down, +0 draws.
+export const BODY_SHELL_R222 = Object.freeze({
+  roundelRadiusM: 0.085, signFrameH: 0.19, signFrameW: 0.34,
+});
+{
+  const mat = (r) => MATERIALS[r[0]];
+  const near = (a, b, e = 0.01) => Math.abs(a - b) < e;
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const r = PARTS[i];
+    const flankStrip = r[1] === 0 && Math.abs(r[3]) > 0.85 && r[8] > 0.3 &&
+      ((mat(r) === "paintDark" && near(r[4], 0.62)) ||
+       (mat(r) === "blackPlastic" && near(r[4], 0.58) && r[8] > 1.5) ||
+       (r.sculpt && mat(r) === "paintDark" && near(r[4], 0.78)));
+    const hoodStep = r.sculpt && mat(r) === "paint" && r[5] < -1.0 &&
+      r[4] > 0.8 && r[4] < 0.95 && r[8] > 0.9; // dome + crease bars
+    const signGlyph = mat(r) === "blackPlastic" && r[2] === 2 &&
+      near(Math.abs(r[3]), 0.904) && near(r[4], 0.875) && near(r[8], 0.09);
+    // Second amber/black dash row under the checker band: the
+    // flank read as stacked stripes, not one body side.
+    const dashRow = r.sculpt && r[2] === 2 && near(r[4], 0.5) &&
+      near(Math.abs(r[3]), 0.906) && near(r[8], 0.09);
+    if (flankStrip || hoodStep || signGlyph || dashRow) PARTS.splice(i, 1);
+  }
+  for (const r of PARTS) {
+    const s = Math.sign(r[3]) || 1;
+    // Fender rail: top was 0.97, a wall beside the hood edge.
+    if (mat(r) === "paint" && near(Math.abs(r[3]), 0.845) &&
+        near(r[4], 0.88) && near(r[7], 0.18) && near(r[8], 1.3))
+      { r[4] = 0.845; r[7] = 0.11; }
+    // Cowl shelf at the windshield base thins to a seal line.
+    else if (mat(r) === "blackPlastic" && r[3] === 0 &&
+        near(r[4], 0.99) && near(r[5], -0.8) && near(r[6], 1.2))
+      { r[4] = 0.982; r[7] = 0.014; }
+    // Roundel: 32 cm target -> 17 cm emblem, fewer segments.
+    else if (r[1] === 1 && r[2] === 2 && near(Math.abs(r[3]), 0.888, 0.02) &&
+        near(r[4], 0.88) && near(r[5], -0.45)) {
+      const k = BODY_SHELL_R222.roundelRadiusM / 0.16;
+      r[6] *= k; r[7] *= k; r[9] = Math.max(10, Math.round(r[9] * 0.72));
+    }
+    // Door sign: smaller framed plate, amber stripe stays put.
+    else if (r.r217Panel?.kind === "sign" && mat(r) === "blackPlastic")
+      { r[7] = BODY_SHELL_R222.signFrameH; r[8] = BODY_SHELL_R222.signFrameW; }
+    else if (r.r217Panel?.kind === "sign" && mat(r) === "whitePlate")
+      { r[4] = 0.895; r[7] = 0.155; r[8] = 0.285; }
+    // Light dash pad: wheel + cluster silhouette against it.
+    else if (mat(r) === "interiorDark" && r[2] === 1 && r[3] === 0 &&
+        near(r[4], 0.975) && near(r[6], 1.5))
+      r[0] = MATERIALS.indexOf("interiorLight");
+  }
+  // Rim tube thickens 34 -> 42 mm so the wheel circle reads
+  // through the glass (r194 two-tone wrap + chrome marker kept).
+  for (let i = 0; i < 20 && i < STEERING_PARTS.length; i++) {
+    STEERING_PARTS[i][7] = 0.042; STEERING_PARTS[i][8] = 0.042;
+  }
+  // Slimmer A/C pillars + blackout overlays, dark headrests, and a
+  // thinner cluster hood so the wheel top is not buried.
+  for (const r of PARTS) {
+    // Checker band thins with its squares (was a 105 mm black slab).
+    if (mat(r) === "paintDark" && r[2] === 2 && near(r[4], 0.72) &&
+        near(r[7], 0.105)) r[7] = 0.084;
+    else if (mat(r) === "paint" && r[2] === 0 && near(r[4], 1.195) &&
+        near(Math.abs(r[5]), 0.6) && r[6] >= 0.08) r[6] = 0.055;
+    else if (mat(r) === "paint" && r[2] === 0 && near(r[4], 1.2) &&
+        near(r[5], 1.42) && near(r[6], 0.09)) r[6] = 0.06;
+    else if (r.sculpt && mat(r) === "paintDark" && r[4] > 1.1 &&
+        Math.abs(r[3]) > 0.74 && r[6] >= 0.04) r[6] = 0.035;
+    else if (mat(r) === "blackPlastic" && near(r[4], 1.19) &&
+        near(r[5], 0.22) && near(r[8], 0.09)) r[8] = 0.07;
+    else if (mat(r) === "seatFabric" && r[2] === 1 && r[4] > 1.15 && r[5] < 1.1)
+      r[0] = MATERIALS.indexOf("seatInsert");
+    else if (r.sculpt && mat(r) === "blackPlastic" && near(r[3], -0.38) &&
+        near(r[4], 1.03) && near(r[6], 0.44)) { r[7] = 0.03; r[5] = -0.66; }
   }
 }
 
@@ -1245,14 +1335,14 @@ export const _PARTS_FOR_TEST = { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERIN
 const MAT_STYLE = {
   paint:        { group: "paint",    color: null }, // opts.color
   paintDark:    { group: "dark",     color: 0x1a1a1a },
-  glass:        { group: "glass",    color: 0x87b4c4 }, // r217 clearer blue-grey: seats/dash read through it
+  glass:        { group: "glass",    color: 0x6f9db3 }, // r217 clearer blue-grey: seats/dash read through it
   chrome:       { group: "metal",    color: 0xd7dde2 },
   blackPlastic: { group: "dark",     color: 0x2b2d2f },
   rubber:       { group: "dark",     color: 0x1e2022 },
   interiorDark: { group: "interior", color: 0x3f464d }, // r217 أغمق: تباين مع الكراسي الكريمي والتابلوه
   interiorLight:{ group: "interior", color: 0xcabfa5 },
-  seatFabric:   { group: "interior", color: 0xe3d3ae }, // r213 كريمي فاتح: الكراسي تبان من ورا الزجاج ضد جسم أصفر
-  seatInsert:   { group: "interior", color: 0x9a6a3f }, // r217 قلب كرسي بني: كرسي بلونين لا كتلة كريمي
+  seatFabric:   { group: "interior", color: 0xdcc49c }, // r213 كريمي فاتح: الكراسي تبان من ورا الزجاج ضد جسم أصفر
+  seatInsert:   { group: "interior", color: 0x7c4a26 }, // r217 قلب كرسي بني: كرسي بلونين لا كتلة كريمي
   redLens:      { group: "tail",     color: 0xc01818 },
   amberLens:    { group: "lens",     color: 0xe08a00 },
   headLens:     { group: "head",     color: 0xfff2cc },
@@ -1426,6 +1516,31 @@ function wellGeometry(THREE, { side, axle }) {
 // centre and the panel follows). Winding is normalised to the
 // polygon's signed area and the mapping determinant, so front
 // faces point outward on both sides of the car.
+// Ear-clipping triangulation for a simple CCW polygon (caps of the
+// panel/prism extrusions). Returns index triples, n-2 of them.
+export function earClip(poly) {
+  const idx = poly.map((_, i) => i), out = [];
+  const cross = (a, b, c) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const inTri = (p, a, b, c) =>
+    cross(a, b, p) > 1e-12 && cross(b, c, p) > 1e-12 && cross(c, a, p) > 1e-12;
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 4096) {
+    let clipped = false;
+    for (let i = 0; i < idx.length; i++) {
+      const a = idx[(i + idx.length - 1) % idx.length], b = idx[i],
+        c = idx[(i + 1) % idx.length];
+      if (cross(poly[a], poly[b], poly[c]) <= 1e-12) continue;
+      if (idx.some(j => j !== a && j !== b && j !== c &&
+          inTri(poly[j], poly[a], poly[b], poly[c]))) continue;
+      out.push([a, b, c]); idx.splice(i, 1); clipped = true; break;
+    }
+    if (!clipped) break;
+  }
+  if (idx.length === 3) out.push([...idx]);
+  else for (let i = 1; i + 1 < poly.length; i++) out.push([0, i, i + 1]);
+  return out;
+}
 function panelGeometry(THREE, row) {
   const { kind, side } = row.panel || row.r217Panel;
   let poly, layerPt, det;
@@ -1486,9 +1601,14 @@ function panelGeometry(THREE, row) {
     const j = (i + 1) % n;
     tri(i, j, n + j); tri(i, n + j, n + i);            // walls
   }
-  for (let i = 1; i + 1 < n; i++) {
-    tri(capBase[0], capBase[0] + i, capBase[0] + i + 1); // +layer cap
-    tri(capBase[1], capBase[1] + i + 1, capBase[1] + i); // -layer cap
+  // r222: ear-clip the caps, never fan them. The arch outline is a
+  // concave annulus (outer arc + inner arc); a fan from vertex 0
+  // filled the hole and every wheel sat behind a solid body-colour
+  // disc (Seif: huge arches, thin yellow lip). Ear clipping keeps
+  // the same n-2 cap triangles and leaves the ring open.
+  for (const [a, b, c] of earClip(poly)) {
+    tri(capBase[0] + a, capBase[0] + b, capBase[0] + c); // +layer cap
+    tri(capBase[1] + a, capBase[1] + c, capBase[1] + b); // -layer cap
   }
   const nor = new Array(pos.length).fill(0);
   for (let i = 0; i < idx.length; i += 3) {

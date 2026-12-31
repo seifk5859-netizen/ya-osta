@@ -414,6 +414,22 @@
   #wheelHud{pointer-events:auto;touch-action:none;cursor:grab}
   @media (max-width:640px) and (min-height:421px){#wheelHud{display:block;width:76px;height:76px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 29px) 50%}#handR{transform-origin:calc(50% - 29px) 50%}}
 
+/* r222 واجهة رئيسية مقنعة (حكم سيف: غير مقنعة): هوية تاكسي كحلي/
+   كهرماني أجرأ، بطاقات مودات بشريط جانبي، وزر لعب أكبر. هندسة
+   HUD اللعب بلا لمس فحساب التداخل ثابت. نفس القيم index وhud. */
+#start .card{background:linear-gradient(170deg,rgba(10,38,58,.97),rgba(5,14,24,.98));border:3px solid #ffd54f;box-shadow:0 28px 80px rgba(0,0,0,.75),0 0 0 6px rgba(255,179,0,.16)}
+#start h1{color:#ffe082;text-shadow:0 3px 0 #7a4a00,0 10px 28px rgba(0,0,0,.9)}
+#start .ya-mode{background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.04));border:2px solid rgba(255,213,79,.45);border-inline-start:6px solid #ffb300;border-radius:18px}
+#start .ya-mode h2{color:#fff8e1}
+#startBtn{min-height:72px;font-size:25px;font-weight:900;border:3px solid #fff8e1;border-bottom:7px solid #b25f00;border-radius:20px}
+#startBtn:active{transform:translateY(4px);border-bottom-width:3px}
+@media (max-width:640px) and (min-height:421px){
+ #start .ya-logo{width:60px;height:60px}
+ #start h1{font-size:34px}
+ #start .ya-mode h2{font-size:17px}
+ #startBtn{min-height:72px;font-size:25px}
+}
+@media (min-width:901px) and (min-height:421px){#start h1{font-size:52px}}
 /* r217 واجهة قيادة تُقرأ في الشمس والليل: لوحة فلوس بشريط شطرنج تاكسي
    وأرقام tabular وشريط مقسّم، هدف كحلي مصمت، وعداد تابلوه غامق برقم أبيض
    متوهج وغيار كهرماني بدل الكريمي الباهت. صفر تغيير في أي عرض/موضع/سقف
@@ -547,7 +563,7 @@
     try { st = window.__yaState ? window.__yaState() : null; } catch (e) {}
     if (st) {
       m.speedKmh = st.speedKmh; m.gear = st.gear; m.handbrake = st.handbrake;
-      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.stale = st.stale; m.quality = st.quality; m.grade = st.grade; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn; m.throttle = st.throttle; m.accel = st.accel; m.pedBlock = st.pedBlock; m.collideBlock = st.collideBlock; m.trafficBlock = st.trafficBlock; m.escape205 = st.escape205; m.stuck205 = st.stuck205;
+      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.stale = st.stale; m.quality = st.quality; m.grade = st.grade; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn; m.throttle = st.throttle; m.accel = st.accel; m.pedBlock = st.pedBlock; m.collideBlock = st.collideBlock; m.trafficBlock = st.trafficBlock; m.escape205 = st.escape205; m.stuck205 = st.stuck205; m.blocker222 = st.blocker222; m.simSteps222 = st.simSteps222; m.simChunkMs222 = st.simChunkMs222; m.activeTraffic222 = st.activeTraffic222; m.activeWalkers222 = st.activeWalkers222;
       m.pos = st.pos; m.started = st.started; m.phase = st.phase; m.mode = st.mode;
     } else {
       var sv = document.getElementById('speedVal'), gv = document.getElementById('gearVal');
@@ -562,7 +578,7 @@
       ' geometries=' + m.geometries + ' textures=' + m.textures + ' programs=' + m.programs +
       ' jsHeapMB=' + m.jsHeapMB + ' load=' + m.load + ' t=' + m.loadSec + 's screen=' + m.screen +
       ' speedKmh=' + m.speedKmh + ' gear=' + m.gear + ' handbrake=' + m.handbrake +
-      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' stale=' + m.stale + ' quality=' + m.quality + ' qualityReason=' + m.qualityReason + ' shadow=' + m.shadow + ' pixelRatio=' + m.pixelRatio + ' emergency=' + m.emergency + ' grade=' + m.grade + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' throttle=' + m.throttle + ' accel=' + m.accel + ' pedBlock=' + m.pedBlock + ' collideBlock=' + m.collideBlock + ' trafficBlock=' + m.trafficBlock + ' escape205=' + m.escape205 + ' stuck205=' + m.stuck205 + ' driveWhy=' + m.driveWhy +
+      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' stale=' + m.stale + ' quality=' + m.quality + ' qualityReason=' + m.qualityReason + ' shadow=' + m.shadow + ' pixelRatio=' + m.pixelRatio + ' emergency=' + m.emergency + ' grade=' + m.grade + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' throttle=' + m.throttle + ' accel=' + m.accel + ' pedBlock=' + m.pedBlock + ' collideBlock=' + m.collideBlock + ' trafficBlock=' + m.trafficBlock + ' escape205=' + m.escape205 + ' stuck205=' + m.stuck205 + ' blocker222=' + m.blocker222 + ' simSteps222=' + m.simSteps222 + ' simChunkMs222=' + m.simChunkMs222 + ' activeTraffic222=' + m.activeTraffic222 + ' activeWalkers222=' + m.activeWalkers222 + ' driveWhy=' + m.driveWhy +
       ' pos=' + m.pos + ' started=' + m.started + ' phase=' + m.phase + ' mode=' + m.mode;
   }
   var cells = [['FPS', 'fps'], ['FPS avg', 'fpsAvg'], ['FPS min', 'fpsMin'], ['Frame ms', 'frameMs'],
@@ -1222,7 +1238,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r224 · 2026-12-31'; // r224 فوق r223: تنبؤ دخول الممر يحسب سرعة الماشي على محور العربية (مدى موسّع للقادم، لا شبح للمبتعد) فوق r223 عبور إبهام الجركن 9مم // r223 فوق r222: عبور إبهام الجركن 9مم بدل 3مم بلا مسّ أصابع، فوق r222 (r220/r221 اتاخدتا أثناء الجولة واتدمجت ثلاثيًا بلا مسح): حارس لمس بلا تكرار لا نهائي، إلغاء راكب راكب مرفوض، مهلة عرض تمشي على الرجلين، كولداون شحن يعيش reload، هوية تبويب مكرر بعد البدء، زر تحديث عند installed (seq948)
+const BUILD_STAMP = 'build r225 · 2026-12-31'; // r225 فوق r224 تنبؤ ممر المشاة: نفس اتجاه r221 البصري بقوة بعد حكم سيف «جامدة اوي بجد» — قوس عجل مفتوح ear-clip وجنب أنضف، دعامات شراع وبلكونات/محلات ملونة ويافطات خدمات، قبضة طارة/فتيس أقرب وأزرار موبايل أكبر وأصوات أوضح، كسر دوامة محاكاة وسقف فاعلين Low/طوارئ وتشخيص blocker222 (بلا إغلاق قبل لعب حي ولوج موبايل وحكم سيف النهائي)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1275,7 +1291,7 @@ import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, 
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
 import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
-import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality } from './src/perf/low-budget.mjs'; // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
+import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality, simChunkFor, activeActorIndices } from './src/perf/low-budget.mjs'; // r222 chunk/actor budget // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { lowBudgetGuard } from './src/perf/low-budget.mjs'; // r217 حارس ميزانية Low من renderer.info
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
@@ -1807,10 +1823,10 @@ function microbusDoorClear(t, actorX, actorZ) {
       if (q.x > c.minX - .35 && q.x < c.maxX + .35 &&
           q.z > c.minZ - .35 && q.z < c.maxZ + .35) return false;
     for (const o of traffic)
-      if (o !== t && Math.hypot(q.x - o.mesh.position.x, q.z - o.mesh.position.z) < 4.2)
+      if (!o._off222 && o !== t && Math.hypot(q.x - o.mesh.position.x, q.z - o.mesh.position.z) < 4.2) // r222 مخفي مجمد لا يحجز نقطة
         return false;
     for (const w of walkers)
-      if (Math.hypot(q.x - w.mesh.position.x, q.z - w.mesh.position.z) < 0.9)
+      if (!w._off222 && Math.hypot(q.x - w.mesh.position.x, q.z - w.mesh.position.z) < 0.9)
         return false;
   }
   return true;
@@ -3467,6 +3483,8 @@ let qualityExplicit199 = false, suppressExplicit199 = false, autoQuality199 = { 
 let budgetGuard217 = { over: 0, latched: false }; // r217 حارس ميزانية Low من renderer.info الفريم السابق
 let forceCull205 = true; // r205 إخفاء مسافة من أول فريم وبعد كل تبديل جودة فورًا لا بعد ٦ فريمات
 let escape205 = { stuckS: 0, sign: 0, flipT: 0, anchorX: 0, anchorZ: 0 }; // r205 حالة هروب الحبس (drive-assist nextEscape)
+let activeTraffic222 = traffic, activeWalkers222 = walkers, activeVehicles222 = trafficVehicles; // r222 نشطون بس يتحاكوا/يترسموا تحت سقف الجودة
+let simChunk222 = 1 / 30, simSteps222 = 1, blocker222 = 'none'; // r222 تشخيص: الحابس بقيمه + خطة الخطوات في اللوج
 let prepGoalHoldUntil162 = Math.max(0, Math.min(finiteNum(save.prepHoldUntil) || 0, Date.now() + 20000)); let turnSignal163 = 0, turnSignalUntil163 = 0, turnSignalSteered163 = false; // r167 مهلة محفوظة تستعاد بسقف 20ث // r163 غماز يدوي Z/X
 function toggleTurnSignal163(side) { // مصدر واحد للكيبورد واللمس: دوسة نفس الجهة تقفل، والعكس تبدّل
   if ((side !== -1 && side !== 1) || !game.started || heroMode !== 'drive') return false;
@@ -4363,7 +4381,7 @@ function exitSpot() { // كل المرشحين يُقيَّمون: باب الس
     for (const c of colliders)
       if (x > c.minX - .42 && x < c.maxX + .42 && z > c.minZ - .42 && z < c.maxZ + .42) { blocked = true; break; }
     if (blocked) continue;
-    for (const t of traffic) { // لا نزول جوه جسم عربية مرور مكبرة: مستطيل موجه موسع بنصف قطر البطل
+    for (const t of traffic) { if (t._off222) continue; // r222 مخفية مجمدة لا ترفض نزولًا // لا نزول جوه جسم عربية مرور مكبرة: مستطيل موجه موسع بنصف قطر البطل
       const dx = x - t.mesh.position.x, dz = z - t.mesh.position.z;
       const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
       const along = Math.abs(dx * fx + dz * fz), side = Math.abs(dx * fz - dz * fx), sc = t.scale || 1;
@@ -4373,7 +4391,7 @@ function exitSpot() { // كل المرشحين يُقيَّمون: باب الس
       if (t.vehicle.speed > 2 && ahead > 0 && side < t.halfWidth + .6
           && ahead - t.halfLen < Math.max(8, t.vehicle.speed * 1.4)) { blocked = true; break; } }
     if (blocked) continue;
-    for (const w of walkers) if (dist2(x, z, w.mesh.position.x, w.mesh.position.z) < .64) { blocked = true; break; }
+    for (const w of walkers) if (!w._off222 && dist2(x, z, w.mesh.position.x, w.mesh.position.z) < .64) { blocked = true; break; }
     { const ap = activePassengerPos();
       if (!blocked && ap && dist2(x, z, ap.x, ap.z) < .64) blocked = true; }
     if (blocked) continue;
@@ -4963,13 +4981,13 @@ function step(dt) {
       let pedNearestAhead213 = Infinity; // r213 أقرب ماشي في اتجاه القصد داخل الممر، لحبس رجوع البنزين قرب الوقوف // r209 أقرب حابس لعقوبة القرب الفعلي، بلا الراكب النشط اللي بيقرب للركوب أصلًا
       const testPed = (x, z, countNear209 = true, velX218 = 0, velZ218 = 0) => { const dx = x - player.pos.x, dz = z - player.pos.z;
         const along162 = dx * fx + dz * fz, side162 = dx * fz - dz * fx;
-        const driveHit206 = pedBlocksDrive(along162, side162, intended162, player.speed);
+        const driveHit206 = pedBlocksDrive(along162, side162, intended162, player.speed, dt); // r222 dt=chunk: مدى كشف يعوض خطوة متأخرة أكبر على Low
         // r218 كشف بدري للي داخل الممر (seq1066): يفرمل من مدى الكشف الكامل
         // قبل ما يدخل جوه هامش 1م فيشتغل تجميد الطوارئ. تنبؤي بس: لا عقوبة
         // قرب ولا تنحي، ولو وقف عند الرصيف السرعة صفر فيتحرر الفريم الجاي.
         const predict218 = !driveHit206 && pedEnteringCorridor(along162, side162,
           velX218 * fz - velZ218 * fx, intended162, player.speed,
-          { alongVel: velX218 * fx + velZ218 * fz }); // r224 مركبة سرعة الماشي على محور العربية: القادم نحوها يوسّع مدى الكشف بزمن الفرملة، والمبتعد بسرعتها أو أسرع لا فرملة شبحية له
+          { alongVel: velX218 * fx + velZ218 * fz, chunkDt: dt }); // r224+r225: مركبة سرعة الماشي على المحور وchunk المحاكاة معًا في مدى الكشف
         const hit206 = driveHit206 || predict218
           || pedClearanceBlock(along162, side162, intended162, player.speed);
         if (intended162 !== 0 && Math.abs(side162) < 1.3) pedNearestAhead213 = Math.min(pedNearestAhead213, along162 * intended162); // r213 حتى لو خارج مدى الكشف المتقلص قرب الوقوف
@@ -4979,7 +4997,7 @@ function step(dt) {
         return predict218 ? 1 : hit206 ? 2 : 0; }; // r218: 1 تنبؤي، 2 حبس فعلي/خلوص // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
       const pedBlockers205 = []; // r205 كل الحابسين يوسّعوا، لا أول واحد بس
-      for (const w of walkers) { const wSpd218 = (w.hold || w._dwellT > 0) ? 0 : w.dir * (w._speedCur ?? w.speed);
+      for (const w of activeWalkers222) { const wSpd218 = (w.hold || w._dwellT > 0) ? 0 : w.dir * (w._speedCur ?? w.speed);
         const hit218 = testPed(w.mesh.position.x, w.mesh.position.z, true,
           w.vertical ? 0 : wSpd218, w.vertical ? wSpd218 : 0);
         if (hit218) { pedHit = true; if (hit218 === 2) pedBlockers205.push(w); } } // r218 التنبؤي لا يتنحى: التنحي للي حابس فعليًا أو خلوص
@@ -5016,6 +5034,12 @@ function step(dt) {
         }
       } else { step.pedAside197 = 0; step.pedAsideToast197 = false; }
       if (pedHit) step.lastPedBlockAt = performance.now();
+      // r222 الحابس باسمه وقيمه للوج: لا speed0 صامتة تاني
+      blocker222 = pedHit ? 'ped ahead=' + (Number.isFinite(pedAhead206) ? pedAhead206.toFixed(2) : 'clearance') + 'm nearest=' + (Number.isFinite(pedNearestAhead213) ? pedNearestAhead213.toFixed(2) : '-') + 'm throttleScale=' + (step.pedThrottleScale213 ?? 1).toFixed(2)
+        : collideHit1149 ? 'collide normal=' + (collideOBB.normalX || 0).toFixed(2) + ',' + (collideOBB.normalZ || 0).toFixed(2) + ' escapeSign=' + escape205.sign + ' stuckS=' + escape205.stuckS.toFixed(2)
+        : performance.now() - lastTrafficBlockAt199 < 250 ? 'traffic normal=' + trafficNormal199.x.toFixed(2) + ',' + trafficNormal199.z.toFixed(2) + ' escapeSign=' + escape205.sign + ' stuckS=' + escape205.stuckS.toFixed(2)
+        : grade199 > 0.08 && Math.abs(player.speed) < 0.05 ? 'grade=' + grade199.toFixed(3) + ' tempC=' + Math.round(vehicle.engineTempC) + ' wear=' + vehicle.wear.toFixed(2)
+        : hand ? 'handbrake=on' : vehicle.fuelLiters <= 0 ? 'fuel=0' : 'none';
       { const held213 = pedThrottleHeld(pedHit, pedNearestAhead213, step.pedThrottleHeld213); step.pedThrottleHeld213 = held213; if (held213 && intended162 !== 0) step.pedThrottleDir213 = intended162; step.pedThrottleScale213 = nextPedThrottleScale(step.pedThrottleScale213, held213, dt); if (step.pedThrottleScale213 >= 1) step.pedThrottleDir213 = 0; } // r213 يطبق من الفريم الجاي: الكشف بعد stepVehicle، وفريم الكشف داخل slack المدى // سبب معلن في بانر الوقوف لا سرعة0 صامتة
       lastDriveDiag1149 = { throttle: throttle1149, pedBlock: pedHit, collideBlock: collideHit1149 };
       if (!Number.isFinite(pedNearAhead209) || pedNearAhead209 - 2.35 > 2) step.pedNearLatch209 = false; // r209 اللقاء خلص: اللاتش يتصفر حتى لو العربية واقفة
@@ -5110,7 +5134,7 @@ function step(dt) {
       const floor = Math.max(t._capDesired, (t._frameSpeed ?? t.vehicle.speed) - 9 * dt);
       if (t.vehicle.speed > floor) t.vehicle.speed = floor; // ميزانية تباطؤ واحدة للفريم مهما تكرر التطبيق
     };
-    var applyTrafficBrakes = (resetBudget) => { for (const t of traffic) {
+    var applyTrafficBrakes = (resetBudget) => { for (const t of activeTraffic222) { // r222
       if (resetBudget) { t._frameSpeed = t.vehicle.speed; t._capDesired = Infinity; }
       const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
       const taxiAlongR = 2.35 * Math.abs(pfx * fx + pfz * fz) + .95 * Math.abs(pfz * fx - pfx * fz);
@@ -5120,14 +5144,14 @@ function step(dt) {
       if (foot) { const onRoad = roadCenters.some(rc => Math.abs(actorX0 - rc) <= ROAD / 2 || Math.abs(actorZ0 - rc) <= ROAD / 2);
         const heroNowB = heroPos(); const latVel = Math.abs((heroNowB.vx ?? 0) * fz - (heroNowB.vz ?? 0) * fx);
         brakeFor(t, fx, fz, actorX0, actorZ0, .35, onRoad ? (latVel > .3 ? 4.6 : 2.6) : 1.0, (heroNowB.vx ?? 0) * fx + (heroNowB.vz ?? 0) * fz); } // r85 سرعة بطل طولية: جري وجهًا لوجه كان يصل تلامسًا بـ2.23م/ث // r69 ممر تنبؤي للعابر المتحرك جانبيًا، الواقف على الرصيف لا يوقف المرور
-      for (const w of walkers) { const wOnRoad = roadCenters.some(rc => Math.abs(w.mesh.position.x - rc) <= ROAD / 2 || Math.abs(w.mesh.position.z - rc) <= ROAD / 2);
+      for (const w of activeWalkers222) { const wOnRoad = roadCenters.some(rc => Math.abs(w.mesh.position.x - rc) <= ROAD / 2 || Math.abs(w.mesh.position.z - rc) <= ROAD / 2);
         brakeFor(t, fx, fz, w.mesh.position.x, w.mesh.position.z, .35, wOnRoad ? (w.hold ? 2.6 : 4.6) : 1.0,
           (w.hold ? 0 : w.dir * w.speed) * (w.vertical ? fz : fx)); } // r85 سرعة ماشي على اتجاه العربية // r73 ماشي رصيف بممر 4.6 كان فرملة شبحية للأبد؛ داخل الطريق بس الممر الواسع
       { const ap = activePassengerPos();
         if (ap) brakeFor(t, fx, fz, ap.x, ap.z, .35, 2.6); }
       for (const m of microbusPool) // ناس الوقفة في الطريق/على الرصيف: فرملة ممر
         if (m.visible && m.userData.outside) brakeFor(t, fx, fz, m.position.x, m.position.z, .35, 2.6);
-      for (const o of traffic) { if (o === t) continue; // r69 مرور×مرور في التقاطع: ممر أمامي لأقرب عربية عابرة، الأقرب للعقدة يكمل فلا deadlock
+      for (const o of activeTraffic222) { if (o === t) continue; // r69 مرور×مرور في التقاطع: ممر أمامي لأقرب عربية عابرة، الأقرب للعقدة يكمل فلا deadlock
         const odx = o.mesh.position.x - t.mesh.position.x, odz = o.mesh.position.z - t.mesh.position.z;
         if (odx * odx + odz * odz > 900) continue;
         const ofx = -Math.sin(o.heading), ofz = -Math.cos(o.heading);
@@ -5143,10 +5167,10 @@ function step(dt) {
     } };
     applyTrafficBrakes(true);
   }
-  for (const t of traffic) { t._edge0 = t.vehicle.edge; t._s0 = t.vehicle.s; t._next0 = t.vehicle.nextEdge; } // r83 لقطة قبل خطوة IDM لحدّ التقدم
-  stepTraffic(trafficGraph, trafficVehicles, dt, rnd, null, { t: signalSimTime, byKey: trafficSignals.plan.byKey }); // r187 IDM + طاعة إشارة بنفس ساعة العدسات، وعوائق العالم بفرملة الممر فوق
+  for (const t of activeTraffic222) { t._edge0 = t.vehicle.edge; t._s0 = t.vehicle.s; t._next0 = t.vehicle.nextEdge; } // r83 لقطة قبل خطوة IDM لحدّ التقدم
+  stepTraffic(trafficGraph, activeVehicles222, dt, rnd, null, { t: signalSimTime, byKey: trafficSignals.plan.byKey }); // r187 IDM + طاعة إشارة بنفس ساعة العدسات، وعوائق العالم بفرملة الممر فوق
   applyTrafficBrakes(false); // IDM كان يعيد التسارع بعد قص الفرملة فيمحو أثرها: إعادة تطبيق بعد خطوته
-  for (const t of traffic) { // r83 قص سرعة بس كان يسيب تقدم IDM: واقفة قدام ماشي تزحف 2.2dt² كل فريم وتخبطه دوريًا
+  for (const t of activeTraffic222) { // r83 قص سرعة بس كان يسيب تقدم IDM: واقفة قدام ماشي تزحف 2.2dt² كل فريم وتخبطه دوريًا
     if (!Number.isFinite(t._capDesired)) continue;
     const allowed = Math.max(t._capDesired, (t._frameSpeed ?? 0) - 9 * dt) * dt;
     const travel = t.vehicle.edge === t._edge0 ? t.vehicle.s - t._s0 : (t._edge0.length - t._s0) + Math.max(0, t.vehicle.s - (t.vehicle.prevTurnExitS151 ?? 0)); /* lensFix151 إكمال لفة يبدأ من exitS لا صفر: حسابه تقدمًا كان يقفز العربية للخلف ويعيد اللفة */
@@ -5154,7 +5178,7 @@ function step(dt) {
     if (excess > 0) { if (t.vehicle.turn) { t.vehicle.turn.dist = Math.max(0, t.vehicle.turn.dist - excess); t.vehicle.s = Math.max(0, t.vehicle.s - excess); } /* lensFix151 زحف اللفة: إرجاع s وحده لا يرجع موضع القوس فتزحف خلال ماشي */ else if (t.vehicle.s >= excess) t.vehicle.s -= excess;
       else { t.vehicle.edge = t._edge0; t.vehicle.nextEdge = t._next0; t.vehicle.s = t._s0 + allowed; } } }
   lastTrafficBlock1149 = false;
-  for (const t of traffic) {
+  for (const t of activeTraffic222) { // r222
     const pos = vehiclePosition(trafficGraph, t.vehicle); // قوس لفة حقيقي في traffic.mjs: لا قفزة ولا مطاردة جسم
     t.mesh.position.set(pos.x, 0, pos.z);
     // لفّة ناعمة عند التقاطع بدل قفزة اتجاه فورية
@@ -5217,7 +5241,7 @@ function step(dt) {
         if (along85 <= 0) return 0.001; // r85 ماشي خلف/جانب المؤخرة: وقوف بس، إرجاع كان يقذف العربية 2.70م لخدش 0.01م ويرجع عبر جسم خلفها
         return Math.min((t.halfLen + .35) - al, (t.halfWidth + .35) - la + .35); }; // r85 عمق أصغر المحورين لا الطولي دائمًا
       let penPed = foot ? contactPen(actorX0, actorZ0) : 0;
-      if (!penPed) for (const w of walkers) { penPed = contactPen(w.mesh.position.x, w.mesh.position.z); if (penPed) break; }
+      if (!penPed) for (const w of activeWalkers222) { penPed = contactPen(w.mesh.position.x, w.mesh.position.z); if (penPed) break; }
       { const ap = activePassengerPos();
         if (!penPed && ap) penPed = contactPen(ap.x, ap.z); }
       if (penPed) { t.vehicle.speed = 0; t.vehicle.s = Math.max(0, t.vehicle.s - penPed - .02); // إرجاع موضع لا تصفير بس: تصفير بعد خطوة IDM كان زحفًا A·dt خلال الجسم
@@ -5275,9 +5299,9 @@ function step(dt) {
   /* المشاة: انتظار عند حافة الرصيف قبل دخول عبور فيه عربية قادمة (حزمة تمارا ب) */
   let pedWaiting = 0, pedSignalWaiting = 0, hornReacting = 0, hornStepping = 0;
   const hornOn = !foot && !!(keys.KeyH || touch.hornHeld); // كلاكس فعلي كيبورد/لمس: المشاة القريبون يلتفتون للتاكسي
-  const trafficFx = traffic.map(t => -Math.sin(t.heading));
-  const trafficFz = traffic.map(t => -Math.cos(t.heading));
-  for (const w of walkers) {
+  const trafficFx = activeTraffic222.map(t => -Math.sin(t.heading));
+  const trafficFz = activeTraffic222.map(t => -Math.cos(t.heading));
+  for (const w of activeWalkers222) { // r222
     /* كلاكس قبل الحركة (موضع/وش الفريم اللي فات): الالتفات
        والتنحّي الجانبي يدخلان إزاحة الفريم نفسه فالطور والوش
        يتبعان الخطوة فعلًا. هدف بقرب التاكسي (كامل ≤7م ويتلاشى
@@ -5316,7 +5340,7 @@ function step(dt) {
         const near = (vx, vz, spd, vfx, vfz) => { const r = Math.max(15, spd * 1.9);
           return Math.abs((w.vertical ? vz : vx) - rc) < 7.5 && dist2(vx, vz, px, pz) < r * r
             && (vx - px) * vfx + (vz - pz) * vfz < 2; }; // r85 عربية عدّت ومبتعدة كانت تُبقي الماشي 6-12ث: اقتراب بس
-        for (let ti85 = 0; ti85 < traffic.length; ti85++) { const t = traffic[ti85];
+        for (let ti85 = 0; ti85 < activeTraffic222.length; ti85++) { const t = activeTraffic222[ti85];
           if (t.vehicle.speed > 0.8 && near(t.mesh.position.x, t.mesh.position.z, t.vehicle.speed, trafficFx[ti85], trafficFz[ti85])) { hold = true; crossHold = true; break; } }
         if (!hold && !foot && Math.abs(player.speed) > 0.8 && near(player.pos.x, player.pos.z, Math.abs(player.speed),
           -Math.sin(player.heading) * Math.sign(player.speed), -Math.cos(player.heading) * Math.sign(player.speed))) { hold = true; crossHold = true; }
@@ -5331,7 +5355,7 @@ function step(dt) {
       if (foot && enters(actorX0, actorZ0, .64)) { physicalHold = true; personHold = true; blockerLane = w.vertical ? actorX0 : actorZ0; }
       { const ap = activePassengerPos();
         if (ap && enters(ap.x, ap.z, .64)) { physicalHold = true; personHold = true; blockerLane = w.vertical ? ap.x : ap.z; } }
-      for (const o of walkers) if (o !== w && enters(o.mesh.position.x, o.mesh.position.z, .49)) {
+      for (const o of activeWalkers222) if (o !== w && enters(o.mesh.position.x, o.mesh.position.z, .49)) {
         physicalHold = true; personHold = true; blockerLane = w.vertical ? o.mesh.position.x : o.mesh.position.z; break; }
       const boxHold = (bx, bz, fx, fz, hl, hw) => { // نصفا طول/عرض الجسم الحقيقي + هامش
         if (Math.abs(nx - bx) > hl + hw + .6 || Math.abs(nz - bz) > hl + hw + .6) return false;
@@ -5339,7 +5363,7 @@ function step(dt) {
           return Math.abs(dx * fx + dz * fz) < hl && Math.abs(dx * fz - dz * fx) < hw; };
         return inside(nx, nz); }; // r69 من بدأ داخل صندوق عربية يُحجز ويتنحى لا يمشي خلالها
       if (boxHold(player.pos.x, player.pos.z, -Math.sin(player.heading), -Math.cos(player.heading), 2.8, 1.4)) { physicalHold = true; carHold = true; w._carHalfLen = 2.35; w._carHalfWidth = .95; w._carFx = -Math.sin(player.heading); w._carFz = -Math.cos(player.heading); w._carX = player.pos.x; w._carZ = player.pos.z; } // r75 هندسة الحاجب محفوظة لحساب خلوص مسقط
-      if (!carHold) for (let ti = 0; ti < traffic.length; ti++) { const t = traffic[ti];
+      if (!carHold) for (let ti = 0; ti < activeTraffic222.length; ti++) { const t = activeTraffic222[ti];
         if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.halfLen + .45, t.halfWidth + .45)) { physicalHold = true; carHold = true; w._carHalfLen = t.halfLen; w._carHalfWidth = t.halfWidth; w._carFx = trafficFx[ti]; w._carFz = trafficFz[ti]; w._carX = t.mesh.position.x; w._carZ = t.mesh.position.z; break; } }
     }
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
@@ -5431,7 +5455,7 @@ function step(dt) {
         const candX = w.vertical ? candLat : w.s, candZ = w.vertical ? w.s : candLat;
         const blocked = colliders.some(c => candX > c.minX - .35 && candX < c.maxX + .35
             && candZ > c.minZ - .35 && candZ < c.maxZ + .35)
-          || walkers.some(o => o !== w
+          || activeWalkers222.some(o => o !== w
             && dist2(candX, candZ, o.mesh.position.x, o.mesh.position.z) < .30)
           || dist2(candX, candZ, player.pos.x, player.pos.z) < 1.44;
         if (blocked) nextHornOff = curHornOff;
@@ -5496,7 +5520,7 @@ function step(dt) {
   trafficHornTimer -= dt;
   if (trafficHornTimer <= 0) { trafficHornTimer = 6 + Math.random() * 10; /* r214 كلاكس مرور مترونوم كل 9.0ث بالضبط: نمط آلي مسموع */
     let nearest = null, nearestD2 = 80 * 80;
-    for (const t of traffic) { if (t.vehicle.speed < 2) continue;
+    for (const t of activeTraffic222) { if (t.vehicle.speed < 2) continue; // r222 لا كلاكس من عربية مخفية مجمدة
       const d2 = dist2(t.mesh.position.x, t.mesh.position.z, actorX0, actorZ0);
       if (d2 > 18 * 18 && d2 < nearestD2) { nearestD2 = d2; nearest = t; } }
     if (nearest) { const actorHeading = foot ? heroCamYaw + Math.PI : player.heading;
@@ -5818,7 +5842,7 @@ function step(dt) {
           if (!camSideX && !camSideZ) { camSideX = px * sign * (hw + 1.2); camSideZ = pz * sign * (hw + 1.2); } }
       };
       if (foot && camY < 1.9) clipCar(player.pos.x, player.pos.z, player.heading, 2.35, .95);
-      for (const t of traffic) {
+      for (const t of traffic) { if (t._off222) continue; // r222 كاميرا لا تقص على عربية مخفية
         if (Math.abs(t.mesh.position.x - actorX) > back + 4 || Math.abs(t.mesh.position.z - actorZ) > back + 4) continue;
         clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth, t.height ?? 1.45); }
     }
@@ -6013,7 +6037,8 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
   // (بنزين 19.8ث=4.75ث محاكاة) وعند FPS2 النصف؛ 0.5 يجعل FPS2-4 زمنًا
   // حقيقيًا كاملًا وFPS1 النصف، بخطوات ≤1/30 كما هي (15 خطوة/فريم عند
   // FPS1 = 15/ث، أقل من 30/ث عند الزمن الحقيقي فلا دوّامة موت).
-  const simPlan175 = planSimSteps(rawDt, 0.5); const dt = simPlan175.total;
+  simChunk222 = simChunkFor({ quality: window.__yaQuality || initialQuality, emergency: !!window.__yaEmergency, frameMs: rawDt * 1000 }); // r222 نفس زمن المحاكاة، خطوات أقل على Low/طوارئ
+  const simPlan175 = planSimSteps(rawDt, 0.5, simChunk222); const dt = simPlan175.total; simSteps222 = simPlan175.steps;
   { // r217 حارس ميزانية: Low فوق 80 رسم/200k مثلث فريمين متتاليين = سقوف طوارئ، بلا رفع رسم/مثلثات
     if (game.started && !gamePaused && !document.hidden && !window.__yaEmergency) {
       const bg217 = lowBudgetGuard(budgetGuard217, { drawCalls: renderer.info.render.calls,
@@ -6060,22 +6085,33 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
       }
     }
   }
-  if (forceCull205 || (animate.cullN = (animate.cullN || 0) + 1) % 6 === 1) { // r205 أول فريم وبعد تبديل جودة فورًا، ثم كل ٦ فريمات
-    forceCull205 = false;
+  // r222 cull بالزمن لا بعدد الفريمات: كل ٦ فريمات عند FPS1 = ٦ث رؤية
+  // قديمة وحابس مجمد؛ 0.25ث حقيقية (عند 60FPS أرخص من قبل، عند FPS1 كل فريم)
+  if (forceCull205 || performance.now() - (animate.cullAt222 || 0) >= 250) {
+    forceCull205 = false; animate.cullAt222 = performance.now();
     const q100 = window.__yaQuality || initialQuality;
     const capsCull205 = window.__yaEmergency ? EMERGENCY_CAPS : (QUALITY_CAPS[q100] || QUALITY_CAPS.medium); // seq1036 طوارئ: مرور55م/مشاة32م
     const carR = capsCull205.trafficHideM, walkR = capsCull205.walkerHideM; // r205 Low: مرور72م/مشاة42م (كانا 92/52)
     const ax = heroMode === 'foot' ? heroMesh.position.x : player.pos.x;
     const az = heroMode === 'foot' ? heroMesh.position.z : player.pos.z;
     player.mesh.userData.setDamageVisual?.(player.damage, q100); // وسخ/خبطات التاكسي حسب ضرره، خفيف على Low
-    for (const t of traffic) { const dx = t.mesh.position.x - ax, dz = t.mesh.position.z - az; t.mesh.visible = dx*dx + dz*dz < carR*carR;
+    // r222 سقف نشط فعلي عند الهبوط: الأقرب بس يتحاكى/يترسم، وقريب
+    // الحابس (مرور<=20م/ماشي<=14م) نشط دايمًا حتى فوق السقف
+    const tDist222 = traffic.map(t => Math.hypot(t.mesh.position.x - ax, t.mesh.position.z - az));
+    const wDist222 = walkers.map(w => Math.hypot(w.mesh.position.x - ax, w.mesh.position.z - az));
+    const tAct222 = activeActorIndices(tDist222, capsCull205.trafficCount ?? traffic.length, 20);
+    const wAct222 = activeActorIndices(wDist222, capsCull205.walkerCount ?? walkers.length, 14);
+    activeTraffic222 = traffic.filter((t, i) => tAct222.has(i));
+    activeWalkers222 = walkers.filter((w, i) => wAct222.has(i));
+    activeVehicles222 = activeTraffic222.map(t => t.vehicle);
+    traffic.forEach((t, i) => { t._off222 = !tAct222.has(i); t.mesh.visible = tAct222.has(i) && tDist222[i] < carR;
       if (t.mesh.visible) { const cx = t.mesh.position.x - camera.position.x, cz = t.mesh.position.z - camera.position.z;
         const camDist = Math.sqrt(cx*cx + cz*cz);
         const far = t.mesh.userData.setFarDetail?.(camDist); // r205 بعد 30م: Mesh مدمج واحد بدل 8-11 (LOW_LOD.trafficFarOnM=30)
         if (!far) { t.mesh.userData.setNearDetail?.(camDist); // داخلية ميكروباص/راكب موتوسيكل للقريب بس
-          t.mesh.userData.setDamageVisual?.(t.damageVisual || 0, q100); } } }
-    for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; const wd2 = dx*dx + dz*dz; w.mesh.visible = wd2 < walkR*walkR;
-      if (w.mesh.visible) w.mesh.userData.setDetailDistance?.(Math.sqrt(wd2)); } // LOD مشاة قريب/بعيد
+          t.mesh.userData.setDamageVisual?.(t.damageVisual || 0, q100); } } });
+    walkers.forEach((w, i) => { w._off222 = !wAct222.has(i); w.mesh.visible = wAct222.has(i) && wDist222[i] < walkR;
+      if (w.mesh.visible) w.mesh.userData.setDetailDistance?.(wDist222[i]); }); // LOD مشاة قريب/بعيد
   }
   if (game.started && !gamePaused && !saveStale) { try { for (let s175 = 0; s175 < simPlan175.steps; s175++) step(simPlan175.stepDt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت // r175 خطوات فرعية بزمن حقيقي
   else if (!game.started) { // كاميرا سينمائية قبل البدء بس، لا في الاستراحة حوالين التاكسي والبطل الواقف جنبه
@@ -6147,12 +6183,12 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     if (heroMode === 'foot') fillCarBox(heroFrame.dynamicColliders[0], player.pos.x, player.pos.z, player.heading, 0);
     if (heroMode === 'foot') {
       for (let i = 0; i < traffic.length; i++) { const t = traffic[i]; const box = heroFrame.dynamicColliders[i + 1];
-        if (dist2(h0.x, h0.z, t.mesh.position.x, t.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
+        if (t._off222 || dist2(h0.x, h0.z, t.mesh.position.x, t.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; } // r222 مخفي لا يصدم البطل
         const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
         fillCarBox(box, t.mesh.position.x - fx * t.vehicle.speed * dt,
           t.mesh.position.z - fz * t.vehicle.speed * dt, t.heading, t.vehicle.speed, t.halfLen, t.halfWidth); } // موضع بداية الفريم: movement يستقرئ مرة واحدة
       for (let i = 0; i < walkers.length; i++) { const w = walkers[i], box = heroFrame.dynamicColliders[17 + i];
-        if (dist2(h0.x, h0.z, w.mesh.position.x, w.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
+        if (w._off222 || dist2(h0.x, h0.z, w.mesh.position.x, w.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
         const spd = w.hold ? 0 : w.speed;
         fillCarBox(box, w.mesh.position.x - (w.vertical ? 0 : w.dir * spd * dt),
           w.mesh.position.z - (w.vertical ? w.dir * spd * dt : 0), w.mesh.rotation.y + Math.PI, spd);
@@ -6485,7 +6521,7 @@ function animate() { try { animateInner170(); } catch (e) { frameFault('animate'
         window.__yaDiag?.log('LOAD', 'first rendered frame (after animate fault)');
         const sb170 = $('startBtn'); if (sb170 && sb170.disabled) { sb170.disabled = false; sb170.textContent = 'ابدأ الوردية ▶'; } }
     } catch (e2) { frameFault('render', e2, true); } } } // r170 خطأ قسم واحد لا يمنع رسم المدينة/الجاهزية كل فريم
-window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, stale: saveStale, quality: window.__yaQuality || initialQuality, qualityExplicit: qualityExplicit199, grade: Math.round(grade199 * 1000) / 1000, reverseIntent: reverseIntent170, heroPos: Math.round(h156.x) + ',' + Math.round(h156.z), walkInput: (() => { try { const w170 = slice?.touch?.heroInput?.(heroCamYaw, { x: 0, z: 0, run: false }); return w170 ? Math.round(Math.hypot(w170.x, w170.z) * 100) / 100 : null; } catch { return null; } })(), touchEnabled: slice?.touch?.enabled ?? null, touchInert: !!document.getElementById('touha-drive')?.inert, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', throttle: lastDriveDiag1149.throttle, accel: Math.round((vehicle.accel || 0) * 100) / 100, pedBlock: lastDriveDiag1149.pedBlock, collideBlock: lastDriveDiag1149.collideBlock, trafficBlock: lastTrafficBlock1149, escape205: escape205.sign, stuck205: Math.round(escape205.stuckS * 100) / 100, gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
+window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, stale: saveStale, quality: window.__yaQuality || initialQuality, qualityExplicit: qualityExplicit199, grade: Math.round(grade199 * 1000) / 1000, reverseIntent: reverseIntent170, heroPos: Math.round(h156.x) + ',' + Math.round(h156.z), walkInput: (() => { try { const w170 = slice?.touch?.heroInput?.(heroCamYaw, { x: 0, z: 0, run: false }); return w170 ? Math.round(Math.hypot(w170.x, w170.z) * 100) / 100 : null; } catch { return null; } })(), touchEnabled: slice?.touch?.enabled ?? null, touchInert: !!document.getElementById('touha-drive')?.inert, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', throttle: lastDriveDiag1149.throttle, accel: Math.round((vehicle.accel || 0) * 100) / 100, pedBlock: lastDriveDiag1149.pedBlock, collideBlock: lastDriveDiag1149.collideBlock, trafficBlock: lastTrafficBlock1149, escape205: escape205.sign, stuck205: Math.round(escape205.stuckS * 100) / 100, blocker222, simSteps222, simChunkMs222: Math.round(simChunk222 * 1000), activeTraffic222: activeTraffic222.length + '/' + traffic.length, activeWalkers222: activeWalkers222.length + '/' + walkers.length, gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
 clearPassenger(); refreshHomeText(); refreshHUD(); drawMinimap();
 await bootPhase('بنرسم أول فريم… 🎨 ٩٥٪'); // r167 yield أخير يرسم مرحلة الرسوميات قبل render أول فريم الحاجب فلا نسبة واقفة بلا تفسير ولا قفز 85←100
 animate(); schedulePersonAtlas(THREE); // قبل البدء لا راكب مكشوف: أول عرض بعد البدء ببانر قبول/رفض

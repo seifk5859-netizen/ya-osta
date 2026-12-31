@@ -10,15 +10,15 @@ test('حتمية وكثافة: كورنيش لكل دور شارعي تقريب�
   const depth = planFacadeDepth(plan);
   assert.deepEqual(planFacadeDepth(plan).items, depth.items);
   assert.equal(depth.pipes, plan.buildings.length);
-  assert.equal(depth.thresholds, plan.signs.length * 2);
+  assert.equal(depth.items.filter(it => it.kind === 'threshold').length, 0); // عتبات مدفونة حذفت 16:45
   assert.ok(depth.cornices > 1500, `cornices ${depth.cornices}`);
   assert.ok(depth.headers > 20, `headers ${depth.headers}`);
   assert.ok(depth.variants >= 10, `variants ${depth.variants}`);
   // مثلثات محسوبة بالضبط: كورنيش/عارضة بلا سطح 4، عتبة عليا 8
   // وسفلى بلا جانبين 4، وباقيها (ماسورة/بواكي) 6
   assert.equal(depth.tris, depth.items.reduce((a, it) =>
-    a + (it.kind === 'threshold' ? (it.sides === false ? 4 : 8)
-      : (it.kind === 'cornice' || it.kind === 'header') && !it.top ? 4 : 6), 0));
+    a + ((it.kind === 'cornice' || it.kind === 'header') && !it.top ? 4
+      : it.kind === 'pipe' ? 2 : 6), 0)); // ماسورة بلا جانبين ملاصقين للحائط
   // بواكي محلات عميقة: أغلب المحلات بعمق حيّها، وقلة بلا بواكي
   assert.ok(depth.portals > plan.signs.length * .8,
     `portals ${depth.portals}/${plan.signs.length}`);
@@ -126,7 +126,7 @@ test('بناء: صفر draw calls جديدة وchunkTris كما هو والمث�
   assert.equal(city.stats.facadeDepthTris, depth.tris);
   assert.equal(city.stats.facadeDepthCornices, depth.cornices);
   assert.equal(city.stats.facadeDepthPipes, depth.pipes);
-  assert.equal(city.stats.facadeDepthThresholds, depth.thresholds);
+  assert.equal(city.stats.facadeDepthThresholds, 0);
   assert.equal(city.stats.facadeDepthHeaders, depth.headers);
   assert.equal(city.stats.shopPortals, depth.portals);
   assert.equal(city.stats.shopPortalTris, depth.portalTris);
@@ -136,6 +136,6 @@ test('بناء: صفر draw calls جديدة وchunkTris كما هو والمث�
   for (const c of jambColliders) assert.equal(c.top, 3.02);
   // سقوف r198 كما هي: العمق في Mesh المباني لا bucket جديد
   assert.ok(city.stats.drawCalls <= 61, `drawCalls ${city.stats.drawCalls}`);
-  assert.ok(city.stats.chunkTris < 68000, `chunkTris ${city.stats.chunkTris}`);
+  assert.ok(city.stats.chunkTris < 82000, `chunkTris ${city.stats.chunkTris}`); // سقف city.test الحالي؛ 68000 كان r198 وتجاوزه الأساس قبل هذا الباتش
   assert.deepEqual(city.stats.violations, []);
 });

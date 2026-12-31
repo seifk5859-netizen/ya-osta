@@ -109,7 +109,9 @@ const P = (g, x, y, z, width, profile, col) =>
 const CT = (g, x, y, z, rTop, rBot, h, seg = 12, rx = 0, ry = 0, rz = 0, col) =>
   [g, 1, x, y, z, rTop, rBot, h, seg, rx, ry, rz, col]; // tapered cylinder
 export const TRAFFIC_R217 = Object.freeze({
-  microbusArchSegments: 6, microbusArchInnerM: 0.345, microbusArchOuterM: 0.46,
+  // r222: body-colour arch ring, 70 mm wide (was a 115 mm black
+  // band); 5 segments pay for the restored chrome waist strip.
+  microbusArchSegments: 5, microbusArchInnerM: 0.375, microbusArchOuterM: 0.445,
   motorcycleMudguardSegments: 10,
 });
 const PROFILES = {
@@ -184,7 +186,7 @@ function microbusParts() {
     ...pair(s => B("dark", s * 1.0, 0.30, -1.72, 0.22, 0.06, 0.95)),
     B("dark", 1.02, 0.30, -0.35, 0.26, 0.07, 1.15),  // boarding step
     B("dark", 0.86, 0.45, -0.35, 0.20, 0.06, 1.10),  // inner threshold step
-    C("metal", -0.62, 0.22, 2.45, 0.035, 0.46, 8, Math.PI / 2), // exhaust tailpipe
+    C("metal", -0.62, 0.22, 2.45, 0.035, 0.46, 6, Math.PI / 2), // exhaust tailpipe
     // lights and plates
     ...pair(s => B("head", s * 0.70, 0.98, -2.66, 0.42, 0.20, 0.04)),
     ...pair(s => B("ind", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
@@ -198,14 +200,21 @@ function microbusParts() {
     // curtains over the rear windows (right one behind the doorway)
     B("fabric", -0.99, 1.98, 0.72, 0.015, 0.20, 3.50, 0, 0, 0, 0xcfc3a5),
     B("fabric", 0.99, 1.98, 1.395, 0.015, 0.20, 2.21, 0, 0, 0, 0xcfc3a5),
-    // r217: chrome strip/roof rails/mudflaps removed to pay for arches
-    // r217 wheel arches: ONE continuous dark arch panel per wheel
-    // (gap + trim in a single prism) instead of the tyre meeting a
-    // flat white wall. Paid for by the trim rows removed above, so
-    // the microbus body stays inside its Low triangle cap.
+    // r222: chrome waist strip under the glass restored (r217 cut
+    // it to pay for arches; the bus read as a plain white slab).
+    // Segmented on the right so it never crosses the doorway; the
+    // sliding panel carries the accent stripe through the gap.
+    B("metal", -1.0, 1.26, 0, 0.025, 0.035, 5.18),
+    B("metal", 1.0, 1.26, -1.805, 0.025, 0.035, 1.63),
+    B("metal", 1.0, 1.26, 1.455, 0.025, 0.035, 2.33),
+    // r222 wheel arches: ONE accent-colour ring per wheel (accent
+    // bucket, merges into body on Low) over the dark chassis, so
+    // the tyre sits in a wheel well instead of meeting a flat
+    // white wall or a black half-disc. Arch segment + exhaust
+    // trims pay for the waist strip: body tris stay under r221.
     ...[-1, 1].flatMap(s => [-1.85, 1.75].map(z =>
-      A("dark", s * 0.985, 0.35, z, TRAFFIC_R217.microbusArchInnerM,
-        TRAFFIC_R217.microbusArchOuterM, 0.060, TRAFFIC_R217.microbusArchSegments))),
+      A("accent", s * 0.99, 0.35, z, TRAFFIC_R217.microbusArchInnerM,
+        TRAFFIC_R217.microbusArchOuterM, 0.050, TRAFFIC_R217.microbusArchSegments))),
     // Windscreen wiper blades parked on the glass.
     ...pair(s => B("dark", s * 0.42, 1.34, -2.565, 0.035, 0.52, 0.018, 0.47, 0, s * 0.42)),
   ];
@@ -292,9 +301,9 @@ function motorcycleParts() {
     CT("metal", 0.20, 0.28, 0.46, 0.068, 0.042, 0.72, 12, Math.PI / 2 - 0.03), // r217 tapered muffler
     ...pair(s => B("dark", s * 0.24, 0.34, 0.05, 0.16, 0.03, 0.09)), // pegs
     // r217 mudguards: continuous arcs over the tyres, not flat boxes
-    A("paint", 0, 0.33, -0.70, 0.345, 0.38, 0.17,
+    A("paint", 0, 0.33, -0.70, 0.36, 0.40, 0.19,
       TRAFFIC_R217.motorcycleMudguardSegments, Math.PI * 0.18, Math.PI * 0.88),
-    A("paint", 0, 0.33, 0.70, 0.345, 0.38, 0.17,
+    A("paint", 0, 0.33, 0.70, 0.36, 0.40, 0.19,
       TRAFFIC_R217.motorcycleMudguardSegments, Math.PI * 0.12, Math.PI * 0.82),
     // frame down-tubes, swingarm and engine cooling fins
     ...pair(s => C("dark", s * 0.10, 0.62, -0.28, 0.024, 0.62, 6, 0.62)),
@@ -747,6 +756,31 @@ function tileRect(tile) {
 }
 // r217 prism geometry for shape 2 (arch arc) and shape 3 (profile):
 // polygon in the z-y plane extruded across x, smooth wall normals.
+// Ear-clipping triangulation for a simple CCW polygon (caps of the
+// panel/prism extrusions). Returns index triples, n-2 of them.
+function earClip(poly) {
+  const idx = poly.map((_, i) => i), out = [];
+  const cross = (a, b, c) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const inTri = (p, a, b, c) =>
+    cross(a, b, p) > 1e-12 && cross(b, c, p) > 1e-12 && cross(c, a, p) > 1e-12;
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 4096) {
+    let clipped = false;
+    for (let i = 0; i < idx.length; i++) {
+      const a = idx[(i + idx.length - 1) % idx.length], b = idx[i],
+        c = idx[(i + 1) % idx.length];
+      if (cross(poly[a], poly[b], poly[c]) <= 1e-12) continue;
+      if (idx.some(j => j !== a && j !== b && j !== c &&
+          inTri(poly[j], poly[a], poly[b], poly[c]))) continue;
+      out.push([a, b, c]); idx.splice(i, 1); clipped = true; break;
+    }
+    if (!clipped) break;
+  }
+  if (idx.length === 3) out.push([...idx]);
+  else for (let i = 1; i + 1 < poly.length; i++) out.push([0, i, i + 1]);
+  return out;
+}
 function prismGeometry(THREE, poly, width) {
   let area = 0;
   for (let i = 0; i < poly.length; i++) {
@@ -766,9 +800,13 @@ function prismGeometry(THREE, poly, width) {
     const j = (i + 1) % n;
     tri(i, j, n + j); tri(i, n + j, n + i);
   }
-  for (let i = 1; i + 1 < n; i++) {
-    tri(capBase[0], capBase[0] + i, capBase[0] + i + 1);
-    tri(capBase[1], capBase[1] + i + 1, capBase[1] + i);
+  // r222: ear-clip, never fan — the arch/mudguard outline is a
+  // concave annulus and the fan filled it into a solid disc over
+  // the wheel (microbus black half-disc, moto red disc). Same
+  // n-2 cap triangles, ring left open.
+  for (const [a, b, c] of earClip(pts)) {
+    tri(capBase[0] + a, capBase[0] + b, capBase[0] + c);
+    tri(capBase[1] + a, capBase[1] + c, capBase[1] + b);
   }
   const nor = new Array(pos.length).fill(0);
   for (let i = 0; i < idx.length; i += 3) {
