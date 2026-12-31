@@ -672,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r111 · 2026-12-31'; // توحة جولة 111 فوق رأس 6b7c4c16bbba: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r112 · 2026-12-31'; // توحة جولة 112 فوق رأس 90bdfb94ce41: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1915,7 +1915,7 @@ function toast(text) {
   const t = $('toast'); const seq108 = ++toastSeq108; t.style.opacity = '1'; // liveRegion101
   if (t.textContent === text) { t.textContent = ''; requestAnimationFrame(() => { if (seq108 === toastSeq108 && t.style.opacity === '1') t.textContent = text; }); }
   else t.textContent = text; // liveClear108 نفس التوست مرتين كان بلا طفرة نص فلا يُعلن لقارئ الشاشة، وتوست أحدث في نفس الفريم لا يطمسه المكرر
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.opacity = '0'; t.textContent = ''; }, 3400); /* liveClear108 الاختفاء بـopacity بس كان يسيب نصًا قديمًا في منطقة الإعلان الحية يقرأ كأنه الحالي */
+  clearTimeout(toastTimer); const toastTick112 = () => { if (gamePaused || document.hidden) { toastTimer = setTimeout(toastTick112, 500); return; } t.style.opacity = '0'; t.textContent = ''; }; toastTimer = setTimeout(toastTick112, 3400); // toastPause112 التوست كان ينتهي بمؤقت حقيقي ورا الاستراحة/صفحة مخفية فيضيع تحذير الحفظ وفرامل اليد قبل رؤيته، بعكس الحوار الواقف مع البوز /* liveClear108 الاختفاء بـopacity بس كان يسيب نصًا قديمًا في منطقة الإعلان الحية يقرأ كأنه الحالي */
 }
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
