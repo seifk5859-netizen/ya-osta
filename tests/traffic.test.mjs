@@ -875,4 +875,35 @@ check('حزمة w: كسر جمود الأولوية حيّ في فرع التو�
     '| محرّرة عدّت، أقل مسافة', freed.md.toFixed(3));
 });
 
+
+check('حزمة x: منتظر الشمال لا يقف داخل بوابة 4.2 (seed1/16/29)', () => {
+  // قياس حزمة w/x: الحالات الثلاث منتظر شمال واقف تمامًا قبل الدخول،
+  // مركزه 3.426/4.068/4.093م من حارة العبور المستقيم. تقديم خط وقوف
+  // الأولوية 1.2م إضافية (صندوق 1.8->3.0، توقيت 3.0->4.2 فوق نصف
+  // الطول) نظّفها إلى 6.674/6.035/6.668م، والبوابة الأوسع بذور0-47
+  // dt1/60+1/30 من 2/96 تحت 4.2 إلى 0/96 (الأسوأ 4.273).
+  const run = (seed, dt) => {
+    const rng = mulberry32(seed), vs = spawnVehicles(graph, 16, rng);
+    let min = Infinity, maxRun = 0; const runs = vs.map(() => 0);
+    for (let f = 0; f < Math.round(300 / dt); f++) {
+      stepTraffic(graph, vs, dt, rng);
+      if (f < Math.round(30 / dt)) continue;
+      const pos = vs.map(v => vehiclePosition(graph, v));
+      vs.forEach((v, i) => {
+        if (v.speed < 0.3) { runs[i] += dt; maxRun = Math.max(maxRun, runs[i]); }
+        else runs[i] = 0;
+        for (let j = i + 1; j < vs.length; j++)
+          min = Math.min(min, Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z));
+      });
+    }
+    return { min, maxRun };
+  };
+  for (const [seed, dt] of [[1, 1 / 120], [16, 1 / 60], [29, 1 / 30]]) {
+    const r = run(seed, dt);
+    assert.ok(r.min > 4.2, 'seed' + seed + ' أقل مسافة: ' + r.min.toFixed(3));
+    assert.ok(r.maxRun <= 20, 'seed' + seed + ' أطول وقوف: ' + r.maxRun.toFixed(1) + 'ث');
+    console.log('   seed' + seed, 'أقل مسافة', r.min.toFixed(3), 'أطول وقوف', r.maxRun.toFixed(1) + 'ث');
+  }
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
