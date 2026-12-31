@@ -6,6 +6,27 @@
 // كل عقدة إضافية كشف ميزة: متصفح/محاكاة بلا buffer/panner/shaper يرجع لمسار
 // المذبذب القديم بلا كسر عقد. يبدأ فقط بعد إيماءة. سقف أصوات موسيقية حسب الجودة (low:8/medium:12/high:20؛ LFO/ضجيج مساعد خارج العدّ).
 import { PASSENGER_VOICE_OPTIONS, planPassengerVoice } from './passenger-voice.mjs';
+/** Guarded HTMLMediaElement.play (r199 seq994 log: «play() interrupted
+ *  by pause()» + «element has no supported sources»). Never call play
+ *  on an element with no src/currentSrc and no <source> child — that
+ *  rejection is guaranteed noise. AbortError (a pause()/load() raced
+ *  the play request) is swallowed: it is the expected outcome of
+ *  stopping, not a failure. Every other rejection is reported through
+ *  onError so real failures still reach the log. Returns a promise of
+ *  true only when playback actually started. */
+export async function playMediaSafely(el, onError = null) {
+  if (!el || typeof el.play !== 'function') return false;
+  const src = el.currentSrc || el.src || '';
+  let hasSourceChild = false;
+  try { hasSourceChild = !!(el.querySelector && el.querySelector('source[src]')); } catch {}
+  if (!src && !hasSourceChild) return false; // no supported sources: do not even ask
+  try { await el.play(); return true; }
+  catch (e) {
+    if (e && e.name === 'AbortError') return false; // interrupted by pause: expected
+    try { onError?.(e); } catch {}
+    return false;
+  }
+}
 const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== '' && +v === Infinity) ? 1 : v === -Infinity || (typeof v === 'string' && v.trim() !== '' && +v === -Infinity) ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : 0))); // r60: Infinity ممتلئ زي clamp01 الموبايل، لا حجم يصمت/أجواء تقف/كابينة تفتح
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};

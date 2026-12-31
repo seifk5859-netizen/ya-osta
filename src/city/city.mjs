@@ -712,6 +712,80 @@ export function planStreetFrontage(plan) {
   return { items, variants: variants.size };
 }
 
+// عمق واجهة حقيقي r199 (حكم سيف/توحة: صناديق مسطحة ومحلات صور):
+// كرانيش خرسانية بارزة عند كل بلاطة دور على الواجهة الأمامية وجانب
+// الشارع الجانبي (الجانب الذي يراه السائق على الطريق العرضي)،
+// وماسورة صرف رأسية عند الركن الخلفي لجانب الشارع، وعتبة محل
+// حجرية بدرجتين أمام كل محل. كلها تُلحم في Mesh المباني المدمج
+// القائم نفسه (صفر draw calls جديدة) فتظهر في Low كما في High،
+// وبلا مصدّمات: بروز الكورنيش <=0.36م فوق مستوى الراس، والماسورة
+// 0.14م ملاصقة للحائط، والعتبة درجتان واطيتان (قمة 0.18م) طرفهما
+// الخارجي 0.86م من الواجهة فيبقى >=1.15م ممرًا في أضيق رصيف
+// (2.01م) ولا تصل لنقطة تفاعل المحل (>=1.4م من الواجهة) ولا لباي
+// مدخل العمارة. نقية بهاش حتمي بلا rnd فخريطة المدينة ثابتة.
+export function planFacadeDepth(plan) {
+  const CORN_C = { corniche: 0xe6d7b8, market: 0xc9a06a, popular: 0xa9714b,
+    upscale: 0xb8bcc0, residential: 0xd9c3a5 };
+  const PIPE_C = [0x5a4632, 0x4a535a, 0x6d4c41, 0x37474f];
+  const STEP_C = [0xb8a888, 0x9a8f7a, 0xcbbfa5];
+  const signByBuilding = new Map(plan.signs.map(sg => [sg.building, sg]));
+  const items = [], variants = new Set();
+  let cornices = 0, pipes = 0, thresholds = 0, headers = 0;
+  plan.buildings.forEach((b, i) => {
+    const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
+    const sideSpan = (b.face === 'S' || b.face === 'N') ? b.d : b.w;
+    const streetSide = b.ox > 0 ? 'E' : 'W';
+    // بروز كورنيش واحد للمبنى كله (عمارة حقيقية لا قالب لكل دور)
+    const protrusion = .26 + Math.floor(hash01(i * 2654435761 + 977) * 3) * .05;
+    const corniceC = CORN_C[b.district] || 0xd9c3a5;
+    for (let f = 1; f < b.floors; f++) {
+      for (const [face, fspan] of [[b.face, span], [streetSide, sideSpan]]) {
+        if (f === 1 && face === b.face) continue; // حزام/يافطة/مظلة الأرضي قائمة
+        items.push({ building: i, kind: 'cornice', face, floor: f, u: 0,
+          y: f * 3.1 - .04, n: (protrusion - .06) / 2, w: fspan - .12,
+          h: .24, d: protrusion + .06, color: corniceC, top: f < 4,
+          shade: .76 + hash01(i * 40503 + f * 131) * .2, protrusion });
+        cornices++;
+      }
+    }
+    const dirS = FACE_DIR[streetSide];
+    const uBack = dirS[0] * (b.face === 'S' ? 1 : -1) * (sideSpan / 2 - 1.0);
+    items.push({ building: i, kind: 'pipe', face: streetSide, u: uBack,
+      y: b.h / 2, n: .04, w: .17, h: b.h - .5, d: .2,
+      color: PIPE_C[Math.floor(hash01(i * 22695477 + 31) * PIPE_C.length) % PIPE_C.length],
+      shade: .85 + hash01(i * 1103515245 + 7) * .25, protrusion: .14 });
+    pipes++;
+    const sg = signByBuilding.get(i);
+    if (sg) {
+      const stepC = STEP_C[Math.floor(hash01(i * 69069 + 13) * STEP_C.length) % STEP_C.length];
+      const shade = .88 + hash01(i * 40503 + 61) * .18;
+      items.push({ building: i, kind: 'threshold', face: b.face, u: sg.offset,
+        y: .09, n: .24, w: sg.shopW - 1.2, h: .18, d: .72, color: stepC,
+        shade, protrusion: .6 });
+      items.push({ building: i, kind: 'threshold', face: b.face, u: sg.offset,
+        y: .045, n: .37, w: sg.shopW - 1.8, h: .09, d: .98, color: stepC,
+        shade: shade * .92, protrusion: .86 });
+      thresholds += 2;
+      // محل بلا مظلة قماش: عارضة واجهة عميقة تحت اليافطة بدل فراغ
+      // مسطح بين العتب واليافطة (المظلة تقوم مقامها بصريًا عند غيره،
+      // ولو وُضعت تحتها لاخترقت ميلها). بين العمودين فلا أطراف لها.
+      if (b.shop && (b.shop.awning === 'none' ||
+          b.shop.awning === 'roller_shutter_half')) {
+        items.push({ building: i, kind: 'header', face: b.face, u: sg.offset,
+          y: 3.36, n: .23, w: sg.shopW - .9, h: .28, d: .58,
+          color: corniceC, shade: .82, protrusion: .52 });
+        headers++;
+      }
+    }
+    variants.add(`${protrusion.toFixed(2)}/${corniceC.toString(16)}`);
+  });
+  // سطح كورنيش دور >=4 لا تراه كاميرا شارع/مطاردة (<=6.5م) فيُحذف
+  // كسطح بلاطة السطح قبله: وجه وبطن فقط (4 بدل 6 مثلثات).
+  const tris = items.reduce((a, it) => a +
+    (it.kind === 'threshold' ? 8 : it.kind === 'cornice' && !it.top ? 4 : 6), 0);
+  return { items, variants: variants.size, cornices, pipes, thresholds, headers, tris };
+}
+
 // حياة مدينة أعمق (وردية ليل، شريحة مدينة+شبكة): حارات بينية فعلية
 // للمشاة في الفجوة القائمة أصلًا بين عمارات البلوك (بلاطة مسطحة
 // متعرجة قليلًا تكسر استقامة الشبكة، بلا مصدّم فالممر كان مفتوحًا
@@ -1678,6 +1752,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     return { geo, tris };
   };
   const frontage = planStreetFrontage(plan); // واجهات أغنى في trim تحت
+  const facadeDepth = planFacadeDepth(plan); // كرانيش/مواسير/عتبات r199 في Mesh المباني
+  const depthByBuilding = new Map();
+  for (const it of facadeDepth.items) {
+    if (!depthByBuilding.has(it.building)) depthByBuilding.set(it.building, []);
+    depthByBuilding.get(it.building).push(it);
+  }
   // صندوق بلا وجه واحد (10 بدل 12 مثلثًا). ترتيب وجوه
   // BoxGeometry: ‏+x,-x,+y,-y,+z,-z فالسفلي 3 والخلفي -z هو 5.
   // بلا سفلي للأرصفة (قاعها على الأرض/تحتها) ولـtrim (بطونه
@@ -2007,6 +2087,50 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         if (f2 === 2 || f2 === 3) continue; // top + bottom faces
         idx.push(bi.getX(i) + slabOff);
       }
+      // عمق واجهة r199 ملحوم هنا: كرانيش أدوار/ماسورة صرف/عتبة محل
+      // بنفس خامة المباني (نقطة UV بلاطة السطح ولون رأس مقسوم على
+      // لون خلية المحارة فالناتج لون العنصر نفسه تقريبًا). صفر draw
+      // calls جديدة ويظهر في Low؛ وجوه مخفية محذوفة (ظهر داخل
+      // الحائط، أطراف كورنيش داخل الركن، قاع عتبة على الأرض).
+      for (const it of depthByBuilding.get(bi2) || []) {
+        const dir = FACE_DIR[it.face], tan = [dir[1], -dir[0]];
+        const front = (it.face === 'S' || it.face === 'N') ? b.d / 2 : b.w / 2;
+        const P = (u, y, n) => [b.x + dir[0] * (front + n) + tan[0] * u, y,
+          b.z + dir[1] * (front + n) + tan[1] * u];
+        const cc = [((it.color >> 16) & 255) / 255, ((it.color >> 8) & 255) / 255,
+          (it.color & 255) / 255];
+        const vc = [Math.min(1.15, cc[0] * it.shade / .85),
+          Math.min(1.15, cc[1] * it.shade / .765),
+          Math.min(1.15, cc[2] * it.shade / .647)];
+        const u0 = it.u - it.w / 2, u1 = it.u + it.w / 2;
+        const y0 = it.y - it.h / 2, y1 = it.y + it.h / 2;
+        const n0 = it.n - it.d / 2, n1 = it.n + it.d / 2;
+        const quad = (pts, normal) => {
+          const [a, bq, cq] = pts;
+          const ux = bq[0] - a[0], uy = bq[1] - a[1], uz = bq[2] - a[2];
+          const vx = cq[0] - a[0], vy = cq[1] - a[1], vz = cq[2] - a[2];
+          const dot = (uy * vz - uz * vy) * normal[0] +
+            (uz * vx - ux * vz) * normal[1] + (ux * vy - uy * vx) * normal[2];
+          const ordered = dot < 0 ? [pts[0], pts[3], pts[2], pts[1]] : pts;
+          const off = pos.length / 3;
+          for (const p of ordered) {
+            pos.push(p[0], p[1], p[2]); nor.push(normal[0], normal[1], normal[2]);
+            uv.push(slabU, slabV); col.push(vc[0], vc[1], vc[2]);
+          }
+          idx.push(off, off + 1, off + 2, off, off + 2, off + 3);
+        };
+        quad([P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1)],
+          [dir[0], 0, dir[1]]); // وجه نحو الشارع
+        if (it.kind !== 'pipe' && it.top !== false) quad([P(u0, y1, n0), P(u1, y1, n0),
+          P(u1, y1, n1), P(u0, y1, n1)], [0, 1, 0]); // سطح
+        if (it.kind === 'cornice' || it.kind === 'header') quad([P(u0, y0, n0), P(u1, y0, n0),
+          P(u1, y0, n1), P(u0, y0, n1)], [0, -1, 0]); // بطن ظل
+        if (it.kind !== 'cornice' && it.kind !== 'header') for (const sd of [-1, 1]) {
+          const uu = sd < 0 ? u0 : u1;
+          quad([P(uu, y0, n0), P(uu, y0, n1), P(uu, y1, n1), P(uu, y1, n0)],
+            [sd * tan[0], 0, sd * tan[1]]); // طرف/جانب
+        }
+      }
     }
     base.dispose?.(); // هندسة قالب مؤقتة لا تصل GPU أصلًا
     const geo = new THREE.BufferGeometry();
@@ -2016,7 +2140,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     const buildingsMesh = add(new THREE.Mesh(geo,
-      std({ map: atlas, roughness: .92, vertexColors: true })), plan.buildings.length * 16);
+      std({ map: atlas, roughness: .92, vertexColors: true })),
+      plan.buildings.length * 16 + facadeDepth.tris);
     buildingsMesh.castShadow = true; buildingsMesh.receiveShadow = true;
     buildingsMesh.matrixAutoUpdate = false;
   }
@@ -4511,6 +4636,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
     shopBladeSigns, identityFlatSegs,
+    // عمق واجهة r199 في Mesh المباني القائم (صفر draws، يظهر Low)
+    facadeDepthItems: facadeDepth.items.length,
+    facadeDepthCornices: facadeDepth.cornices,
+    facadeDepthPipes: facadeDepth.pipes,
+    facadeDepthThresholds: facadeDepth.thresholds,
+    facadeDepthHeaders: facadeDepth.headers,
+    facadeDepthTris: facadeDepth.tris,
     districtCorners: streetIdentity.corners.length,
     bridgePortals: streetIdentity.portals.length,
     districtGateways: districtGateways.length,

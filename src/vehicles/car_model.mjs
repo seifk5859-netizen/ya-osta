@@ -550,27 +550,27 @@ const LOFTS = {
   // [z, topY, halfWidth, edgeDrop] front -> rear, from the old
   // slice tops (centre) and fender line (edges).
   hood: { grid: crownGrid([
-    [-2.28, 0.755, 0.78, 0.075], [-2.08, 0.805, 0.86, 0.03],
-    [-1.68, 0.88, 0.86, 0.028], [-1.28, 0.945, 0.86, 0.028],
-    [-0.92, 0.99, 0.86, 0.028], [-0.72, 1.005, 0.84, 0.03],
+    [-2.28, 0.715, 0.70, 0.10], [-2.08, 0.78, 0.82, 0.055],
+    [-1.68, 0.865, 0.845, 0.06], [-1.28, 0.935, 0.85, 0.055],
+    [-0.92, 0.985, 0.85, 0.05], [-0.72, 1.0, 0.83, 0.05],
   ]), under: [0, -0.04, 0] },
   trunk: { grid: crownGrid([
-    [1.45, 1.03, 0.80, 0.03], [1.58, 1.01, 0.86, 0.025],
-    [1.85, 0.99, 0.86, 0.025], [2.10, 0.965, 0.85, 0.03],
-    [2.26, 0.94, 0.80, 0.045],
+    [1.45, 1.02, 0.78, 0.04], [1.58, 1.0, 0.845, 0.04],
+    [1.85, 0.975, 0.85, 0.06], [2.10, 0.945, 0.83, 0.07],
+    [2.26, 0.905, 0.76, 0.07],
   ]), under: [0, -0.04, 0] },
   roof: { grid: crownGrid([
-    [-0.36, 1.445, 0.68, 0.055], [0.0, 1.455, 0.72, 0.06],
-    [0.6, 1.455, 0.72, 0.06], [1.24, 1.44, 0.68, 0.055],
+    [-0.34, 1.435, 0.63, 0.085], [0.0, 1.455, 0.69, 0.095],
+    [0.6, 1.455, 0.69, 0.095], [1.20, 1.43, 0.63, 0.085],
   ]), under: [0, -0.035, 0] },
   // [z, y, halfWidth, crown] bottom -> top; crown bulges outward.
   shield: { grid: glassGrid([
-    [-0.82, 1.01, 0.72, 0.028], [-0.68, 1.14, 0.715, 0.03],
-    [-0.53, 1.27, 0.70, 0.03], [-0.37, 1.415, 0.66, 0.026],
+    [-0.82, 1.01, 0.70, 0.04], [-0.68, 1.14, 0.685, 0.042],
+    [-0.53, 1.27, 0.66, 0.04], [-0.37, 1.415, 0.62, 0.036],
   ], -1), under: [0, 0, 0.014] },
   rearGlass: { grid: glassGrid([
-    [1.58, 1.07, 0.70, 0.026], [1.45, 1.18, 0.695, 0.028],
-    [1.33, 1.29, 0.68, 0.028], [1.21, 1.405, 0.65, 0.024],
+    [1.58, 1.07, 0.68, 0.038], [1.45, 1.18, 0.67, 0.04],
+    [1.33, 1.29, 0.65, 0.038], [1.21, 1.405, 0.61, 0.034],
   ], 1), under: [0, 0, -0.014] },
 };
 export const LOFT_TRIS = Object.fromEntries(Object.entries(LOFTS).map(([name, loft]) => {
@@ -701,6 +701,203 @@ export const WELL_TRIS = WHEEL_WELL_SPEC.segments * 3; // fan + shell
     PARTS.push(row);
   }
 }
+// ---- r199 anti-boxy shell (Seif + Touha seq992: boxy taxi, flat
+// flanks, upright cabin, flat fascias) ----
+// The silhouette itself is reshaped, not decorated: every flat outer
+// flank skin (one vertical slab per segment) becomes three butt-joined
+// bands — shoulder tucked in at the top, a mid bulge at the checker
+// band, a lower tuck to the rocker — so the flank shades as a curved
+// surface and the nose/tail segments also wrap inward (ry). The
+// glasshouse gains real tumblehome (side glass/frames rz 0.22 -> 0.36,
+// centres shifted along the new slope so frames stay seated, roof
+// rails in to the narrower crowned roof loft), the A/C sculpt pillars
+// rake onto the windshield/rear-glass planes, and both fascias slope:
+// every exterior row above bumper height shifts back with height and
+// tilts to match, lamps/grille/plate furniture included, so nothing
+// floats off the new face. The blank black rear slab becomes the red
+// light bar between the tail lamps; the trunk lip drops onto the
+// lowered trunk edge as a ducktail; hood creases/dome and the shark
+// fin re-seat on the lowered lofts. Duplicate plain chrome door bars
+// (a second handle over the detailed one) and the flat door inset
+// rectangles are deleted, which also keeps rear-door rows at 40.
+// Bands are plain paint rows in the existing buckets (no sculpt flag,
+// so rear-door bands ride the hinge pivot and Low keeps the shape):
+// +16 band rows, -8 deleted rows, net +144 Low tris, +0 draw calls.
+export const BODY_SHELL_R199 = Object.freeze({
+  flankBands: Object.freeze([ // [centreY, height, centreX, rzPerSide]
+    Object.freeze([0.825, 0.19, 0.876, 0.20]),   // shoulder, top tucked
+    Object.freeze([0.615, 0.23, 0.893, 0.0]),    // mid bulge (checker seat)
+    Object.freeze([0.405, 0.19, 0.880, -0.22]),  // lower tuck to rocker
+  ]),
+  flankThicknessM: 0.03, noseWrapRad: 0.08,
+  glassTumblehomeRad: 0.36, roofHalfM: 0.69,
+  frontSlopePerM: 0.20, rearSlopePerM: 0.20,
+});
+{
+  const mat = (r) => MATERIALS[r[0]];
+  const sgn = (r) => Math.sign(r[3]) || 1;
+  // Delete duplicate handle bars + flat door insets.
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const r = PARTS[i];
+    if (mat(r) === "chrome" && r[2] === 0 && Math.abs(Math.abs(r[3]) - 0.89) < 0.005
+        && Math.abs(r[4] - 0.87) < 0.005 && Math.abs(r[8] - 0.18) < 0.005) PARTS.splice(i, 1);
+    else if (mat(r) === "paint" && r[2] === 0 && Math.abs(Math.abs(r[3]) - 0.888) < 0.005
+        && Math.abs(r[4] - 0.56) < 0.005 && Math.abs(r[7] - 0.34) < 0.005) PARTS.splice(i, 1);
+  }
+  // Flat flank skins -> three curved bands per segment.
+  const skins = PARTS.filter((r) => mat(r) === "paint" && r[2] === 0 && !r.sculpt
+    && Math.abs(Math.abs(r[3]) - 0.88) < 0.005 && Math.abs(r[4] - 0.61) < 0.005
+    && Math.abs(r[7] - 0.62) < 0.005 && r[8] >= 0.5);
+  for (const skin of skins) {
+    const s = sgn(skin), z = skin[5], sz = skin[8];
+    const wrap = Math.abs(z) > 1.9 ? -s * Math.sign(z) * BODY_SHELL_R199.noseWrapRad : 0;
+    const inset = Math.abs(z) > 1.9 ? 0.04 : 0; // corner bands end behind the fascia
+    const bands = BODY_SHELL_R199.flankBands.map(([y, sy, x, rz]) =>
+      [0, 0, 0, s * x, y, z - Math.sign(z) * inset / 2,
+       BODY_SHELL_R199.flankThicknessM, sy, sz - inset, 0, wrap, s * rz]);
+    PARTS.splice(PARTS.indexOf(skin), 1, ...bands);
+  }
+  // Shoulder rows over the arches join the shoulder band plane;
+  // inner arch brow tucks behind it; door shut-lines come out to the
+  // band surface; rub strip proud of the mid bulge by 3 mm.
+  for (const r of PARTS) {
+    if (r[1] !== 0) continue;
+    const s = sgn(r);
+    if (mat(r) === "paint" && !r.sculpt && Math.abs(Math.abs(r[3]) - 0.88) < 0.005
+        && Math.abs(r[4] - 0.84) < 0.005 && Math.abs(r[7] - 0.16) < 0.005)
+      Object.assign(r, [0, 0, 0, s * 0.876, 0.845, r[5], 0.03, 0.15, r[8], 0, 0, s * 0.20]);
+    else if (mat(r) === "paint" && !r.sculpt && Math.abs(Math.abs(r[3]) - 0.865) < 0.005
+        && r[4] > 0.85 && Math.abs(Math.abs(r[5]) - 1.35) < 0.01 && r[8] > 1.2)
+      r[3] = s * 0.845;
+    else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.855) < 0.005
+        && Math.abs(r[4] - 0.61) < 0.005 && Math.abs(r[7] - 0.64) < 0.005)
+      { r[3] = s * 0.904; r[6] = 0.012; }
+    else if (mat(r) === "paintDark" && Math.abs(Math.abs(r[3]) - 0.895) < 0.005
+        && Math.abs(r[4] - 0.62) < 0.005 && r[8] > 0.7)
+      r[3] = s * 0.906;
+    else if (mat(r) === "chrome" && Math.abs(Math.abs(r[3]) - 0.895) < 0.005
+        && Math.abs(r[4] - 0.905) < 0.005 && r[8] > 0.7)
+      r[3] = s * 0.882; // beltline chrome seated on the shoulder band
+    else if (r.sculpt && mat(r) === "paint" && Math.abs(Math.abs(r[3]) - 0.898) < 0.005
+        && Math.abs(r[4] - 0.42) < 0.005)
+      r[3] = s * 0.892; // lower-door sculpt strip on the tuck band
+    else if (r.sculpt && mat(r) === "amberLens" && Math.abs(Math.abs(r[3]) - 0.908) < 0.005
+        && Math.abs(r[4] - 0.80) < 0.005)
+      r[3] = s * 0.902; // side repeater seated on the shoulder band
+    else if (Math.abs(r[3]) >= 0.89 && r[4] > 0.83 && r[4] < 0.87 && r[8] <= 0.21
+        && r[5] > -0.25 && r[5] < 1.0 && mat(r) !== "paint")
+      r[3] -= s * 0.006; // door handle assembly seated on the shoulder band
+    else if (mat(r) === "paint" && Math.abs(Math.abs(r[3]) - 0.84) < 0.005
+        && Math.abs(r[4] - 0.24) < 0.005 && r[8] > 1.8)
+      { r[3] = s * 0.825; r[7] = 0.14; } // rocker tucked under the lower band
+    else if (mat(r) === "paintDark" && Math.abs(Math.abs(r[3]) - 0.86) < 0.005
+        && Math.abs(r[4] - 0.23) < 0.005 && r[8] > 1.8)
+      r[3] = s * 0.845;
+    else if (mat(r) === "paintDark" && Math.abs(Math.abs(r[3]) - 0.885) < 0.005
+        && Math.abs(r[4] - 0.36) < 0.005 && r[8] > 1.6)
+      { r[3] = s * 0.88; r[4] = 0.34; r[7] = 0.09; } // sill strip, not a slab
+    else if (mat(r) === "paint" && r[2] === 0 && !r.sculpt
+        && Math.abs(Math.abs(r[3]) - 0.88) < 0.005 && Math.abs(r[4] - 0.61) < 0.005
+        && Math.abs(r[7] - 0.62) < 0.005 && r[8] < 0.2)
+      { r[3] = s * 0.888; r[11] = s * 0.08; } // door-edge pillar blends into the bands
+    else if (mat(r) === "paintDark" && r[2] === 2 && Math.abs(r[4] - 0.72) < 0.005
+        && Math.abs(r[7] - 0.14) < 0.005)
+      r[7] = 0.105; // taxi band narrowed: curved paint shows above/below
+  }
+  // Taxi roundel + fuel flap: in onto the shoulder band, tilted to it
+  // (they floated 17 mm / 10 mm off the old flat skin).
+  for (const r of PARTS) {
+    if (r[1] !== 1) continue;
+    const s = sgn(r);
+    if (r[2] === 2 && Math.abs(r[4] - 0.88) < 0.005 && Math.abs(r[5] + 0.45) < 0.005
+        && Math.abs(r[3]) > 0.9) {
+      r[3] -= s * 0.037; r[12] = s * (1.571 - 0.20);
+    } else if (r[2] === 0 && Math.abs(r[4] - 0.80) < 0.005 && Math.abs(r[5] - 1.70) < 0.005
+        && Math.abs(r[3]) > 0.9) {
+      r[12] = s * (1.571 - 0.20); // x stays proud of the flank (r187 pin)
+    }
+  }
+  // Glasshouse tumblehome: side glass/frames/B-pillar/quarter glass
+  // rz 0.22 -> 0.36 with centres shifted along the slope; roof rails
+  // in to the crowned roof edge; headers/headliner ends narrowed.
+  for (const r of PARTS) {
+    if (r[1] !== 0) continue;
+    const s = sgn(r);
+    if (r[2] === 0 && Math.abs(Math.abs(r[3]) - 0.745) < 0.02 && r[4] > 0.94
+        && Math.abs(Math.abs(r[11]) - 0.22) < 0.005
+        && (mat(r) === "glass" || mat(r) === "blackPlastic")) {
+      r[3] -= s * (r[4] - 1.16) * 0.15;
+      r[11] = s * BODY_SHELL_R199.glassTumblehomeRad;
+    } else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.725) < 0.005
+        && Math.abs(r[4] - 1.39) < 0.005 && r[8] > 1.4)
+      { r[3] = s * 0.699; r[5] = 0.43; r[8] = 1.38; } // rail on the crowned roof edge
+    else if (mat(r) === "paint" && r[3] === 0 && Math.abs(r[4] - 1.425) < 0.005 && r[6] > 1.4)
+      r[6] = 1.30; // headers inside the narrower roof
+    else if (mat(r) === "interiorLight" && r[2] === 1 && r[3] === 0
+        && Math.abs(r[4] - 1.398) < 0.005 && r[6] > 1.3)
+      r[6] = 1.28;
+    else if (r.sculpt && mat(r) === "paintDark" && Math.abs(r[4] - 1.22) < 0.005
+        && Math.abs(Math.abs(r[5]) - 0.62) < 0.4 && Math.abs(r[3]) > 0.75) {
+      // A/C sculpt pillars rake onto the glass planes, tops tucked.
+      const front = r[5] < 0;
+      r[3] = s * 0.765; r[4] = 1.20; r[7] = front ? 0.52 : 0.50;
+      r[9] = front ? 0.74 : -0.66; r[11] = s * 0.33;
+      if (!front) r[5] = 1.08;
+    } else if (r.sculpt && mat(r) === "paintDark" && Math.abs(Math.abs(r[3]) - 0.83) < 0.005
+        && Math.abs(r[4] - 1.18) < 0.005)
+      { r[3] = s * 0.80; r[11] = s * 0.36; } // B-pillar blackout follows glass
+    else if (mat(r) === "paint" && Math.abs(Math.abs(r[3]) - 0.785) < 0.005
+        && Math.abs(r[5] - 1.36) < 0.005)
+      r[11] = s * 0.30; // C-sail follows the tumblehome
+    else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.755) < 0.01
+        && Math.abs(r[4] - 1.16) < 0.005 && Math.abs(r[5] + 0.795) < 0.005)
+      { r[5] = -0.72; r[9] = 0.55; } // front glass frame raked with the A-pillar
+    else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.755) < 0.01
+        && Math.abs(r[4] - 1.16) < 0.005 && Math.abs(r[5] - 0.925) < 0.005)
+      { r[5] = 0.90; r[9] = -0.35; } // rear glass frame raked with the C-pillar
+    else if (Math.abs(Math.abs(r[3]) - 0.935) < 0.005 && r[4] > 0.95 && r[4] < 1.1
+        && r[5] > -0.95 && r[5] < -0.75)
+      r[3] -= s * 0.015; // mirror assembly in toward the raked A-pillar
+  }
+  // Fascia slope: exterior rows above bumper height lean back with
+  // height, furniture included; boxes tilt to the new face plane.
+  for (const r of PARTS) {
+    if (r[2] !== 0 || r[4] <= 0.62) continue;
+    if (r[5] < -2.08) {
+      r[5] += (r[4] - 0.62) * BODY_SHELL_R199.frontSlopePerM;
+      if (r[1] === 0 && Math.abs(r[9]) < 0.4) r[9] += 0.16;
+    } else if (r[5] > 2.08) {
+      r[5] -= (r[4] - 0.62) * BODY_SHELL_R199.rearSlopePerM;
+      if (r[1] === 0 && Math.abs(r[9]) < 0.4) r[9] -= 0.16;
+    }
+  }
+  // Nose panel lower/flatter onto the dropped hood edge; rear fascia
+  // top down to the dropped trunk; blank rear slab -> red light bar;
+  // trunk lip -> ducktail on the trunk edge; badge seated under it.
+  for (const r of PARTS) {
+    if (mat(r) === "paint" && r[2] === 0 && Math.abs(r[4] - 0.66) < 0.005
+        && r[5] < -2.1 && Math.abs(r[7] - 0.24) < 0.005)
+      { r[4] = 0.63; r[7] = 0.22; }
+    else if (mat(r) === "paint" && r[2] === 0 && r[3] === 0 && r[5] > 2.1
+        && r[4] > 0.95 && r[6] > 1.4)
+      { r[4] -= 0.05; r[6] *= 0.94; }
+    else if (r.sculpt && mat(r) === "blackPlastic" && r[3] === 0
+        && Math.abs(r[4] - 0.90) < 0.005 && r[5] > 2.2)
+      { r[0] = 9; r[4] = 0.895; r[7] = 0.09; } // redLens light bar
+    else if (r.sculpt && mat(r) === "paint" && r[3] === 0
+        && Math.abs(r[4] - 1.045) < 0.005 && r[5] > 2.1)
+      r[4] = 0.955; // ducktail lip on the trunk edge
+    else if (mat(r) === "chrome" && r[1] === 1 && r[3] === 0
+        && r[4] > 1.0 && r[5] > 2.1)
+      { r[4] = 0.99; r[5] = 2.26; } // rear badge under the ducktail, proud of the sloped face
+    else if (r.sculpt && mat(r) === "paint" && Math.abs(r[5] + 1.62) < 0.005 && r[4] > 0.88)
+      r[4] -= r[6] > 0.2 ? 0.012 : 0.028; // power dome / hood creases re-seated
+    else if (r.sculpt && mat(r) === "paint" && r[3] === 0
+        && Math.abs(r[4] - 1.50) < 0.005 && Math.abs(r[5] - 0.95) < 0.005)
+      r[4] = 1.475; // shark fin seated on the crowned roof
+  }
+}
+
 // Gear lever that belongs to the gate above: thin stalk, knob with
 // chrome ring, tilts sideways+fore/aft into its gate slot so the
 // driver's hand (drive-pose gearKnobPos) stays on the knob.
@@ -1165,7 +1362,7 @@ export function partsForDetail(detail, taxi = false) {
 export function capRowSegsByRadius(row) {
   if (row[1] !== 1) return row;
   const rad = Math.max(row[6], row[7]);
-  const cap = rad < 0.035 ? 7 : rad < 0.08 ? 9 : rad < 0.16 ? 11 : 16;
+  const cap = rad < 0.035 ? 7 : rad < 0.08 ? 8 : rad < 0.16 ? 10 : 16; // r199: pays for flank bands
   return row[9] > cap ? [...row.slice(0, 9), cap, ...row.slice(10)] : row;
 }
 

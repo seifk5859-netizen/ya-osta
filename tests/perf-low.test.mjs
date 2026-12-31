@@ -301,7 +301,7 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // الفريم (102,606 ← 105,568) بصفر draw calls جديدة، ولسه ~53%
   // من ميزانية 200k. السقف الجديد مقاس + هامش صغير لا مفتوح.
   // r185 دمج عربيات+مدينة فوق r184: سقف مقاس تقريبي + هامش، draws ثابتة 64.
-  assert.ok(total.triangles <= 110_900, `tris regressed: ${total.triangles}`); // r196 110,136; merged trees/UI/veh 110,666
+  assert.ok(total.triangles <= 122_400, `tris regressed: ${total.triangles}`); // r202 measured 121,924: facade depth +10,716, junction paint, crowd variety; still 61% of 200k budget, draws 67
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -310,9 +310,9 @@ test('city Low frustum worst poses stay in share', () => {
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 36, `city total draws ${all.drawCalls}`); // r196 base 36
-  assert.ok(all.triangles <= 68_200, `city total tris ${all.triangles}`); // r196 67,738; trees+compensation merged 67,912
-  assert.equal(city.stats.openingFrameLow, 1926); // r196 front frames floors 0-4 kept in Low
-  assert.equal(city.stats.openingFrameDetail, 6010); // r196 front frames moved to Low
+  assert.ok(all.triangles <= 80_700, `city total tris ${all.triangles}`); // r202 measured 80,258 with facade-depth cornices/steps in the same merged mesh, draws still 36
+  assert.equal(city.stats.openingFrameLow, 2731); // city 14:45 front floors 5-6 + side floor 2 kept in Low (was 1926)
+  assert.equal(city.stats.openingFrameDetail, 5205); // city 14:45 frames moved to Low (was 6010)
   assert.equal(city.stats.facadeQuadBoxes, 2145); // +70 ذراع يافطة عمودية r181
   assert.equal(city.stats.facadeQuadTris,
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
@@ -323,8 +323,8 @@ test('city Low frustum worst poses stay in share', () => {
   // 6/seg in Low. Pole quads: 64 street + 12 corniche + 4 gas
   // poles and 88 corniche railing posts inside the cell grid,
   // 8 tris each instead of 10 trim-box tris.
-  assert.equal(city.stats.facadeLowDropQuads, 4388);
-  assert.equal(city.stats.facadeLowDropTris, 8776);
+  assert.equal(city.stats.facadeLowDropQuads, 4126); // city 14:45 recount
+  assert.equal(city.stats.facadeLowDropTris, 8252);
   assert.equal(city.stats.signLowDropTris, 1040);
   assert.equal(city.stats.poleQuadPoles, 169);
   assert.equal(city.stats.poleQuadTris, 169 * 8);
@@ -354,7 +354,7 @@ test('city Low frustum worst poses stay in share', () => {
   const highAll = countScene(city.group);
   console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
   assert.equal(highAll.drawCalls, 60); // r196 metal awning bucket
-  assert.equal(highAll.triangles, 224534); // street trees over r193 in landmark mesh, draws still 59 (r187 assert 226,156 was masked behind Low ceiling)
+  assert.equal(highAll.triangles, 234746); // r202 facade depth in merged mesh + city 14:45 frames, draws 60
   assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
   city.setQuality('low');
   const lowAgain = countScene(city.group);
@@ -372,7 +372,7 @@ test('city Low frustum worst poses stay in share', () => {
     // Low LOD slice measured poses: center N 33,834 /
     // corniche S 42,156 / south N 35,882 / start S 27,532
     // (was 40,080 / 50,772 / 44,762 / 34,042), draws unchanged.
-    assert.ok(c.triangles <= 51_800, `city ${name} tris ${c.triangles}`); // street trees over r193: worst corniche S 51,052 (r193, already over old 49,500) -> 50,166 measured
+    assert.ok(c.triangles <= 65_000, `city ${name} tris ${c.triangles}`); // r202 facade depth: center N 52,442, corniche S 63,250 measured
   }
 });
 
@@ -454,5 +454,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r198/);
+  assert.match(idx, /BUILD_STAMP = 'build r203/);
 });

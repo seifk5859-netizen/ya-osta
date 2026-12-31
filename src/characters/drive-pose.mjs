@@ -47,7 +47,12 @@ export function rimWristCar(baseAngle, steer) {
   const s = clamp(steer, -1, 1);
   const th = baseAngle + handSteerAngle(s), r = DRIVE_WHEEL.radius;
   const lx = r * Math.cos(th), ly = r * Math.sin(th);
-  const behind = 0.055 + 0.035 * Math.max(0, Math.abs(s) - 0.7) / 0.3;
+  /* r199: الرسغ كان 55مم خلف الأنبوب ويبعد 90مم عند آخر اللفة
+     فالأصابع تلف في الهواء بعيدًا عن الطارة (قياس FK: أطراف
+     46-87مم من محور الأنبوب مستقيمًا و80-144مم عند آخر اللفة،
+     ومراجعة توحة seq992 «إيده مرفوعة بعيد عن الطارة»). الآن
+     34مم ويقترب عند اللفة بدل أن يبعد، فتصل اليد فعلًا. */
+  const behind = 0.034 - 0.008 * Math.max(0, Math.abs(s) - 0.7) / 0.3;
   return [DRIVE_WHEEL.x + lx,
     DRIVE_WHEEL.y + ly * Math.cos(0.42),
     DRIVE_WHEEL.z - ly * Math.sin(0.42) + behind];
@@ -100,6 +105,47 @@ function armAngles(shoulder, target, pole, chestM) {
     reachError: ik.reachError };
 }
 
+/* r199 قبضة على الأنبوب فعلًا: إطار كف محسوب من نقطة المسك على
+ * الإطار بدل زوايا رسغ ثابتة كانت تلف الأصابع في الهواء. اتجاه
+ * الأصابع قطري للداخل/الأمام من الرسغ نحو الأنبوب، وجانب
+ * الإبهام لأعلى على طول المماس، فتلف العقلات حول الأنبوب
+ * والإبهام يقابل على وجهه. يُحوَّل الإطار لإحداثيات الشخصية
+ * (مرآة x/z) ثم يُفك عن دوران الساعد الكلي لأويلر رسغ. المعاملات
+ * مضبوطة بقياس FK لمسافة قاعدة/وسط/طرف كل إصبع من محور
+ * الأنبوب عبر steer -1..1 (اختبار r199 يثبت السقف). */
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm3 = v => { const l = Math.hypot(...v) || 1;
+  return v.map(x => x / l); };
+function gripHandEuler(side, steer, chestM, arm) {
+  const sx = side < 0 ? -1 : 1;
+  const th = (side < 0 ? 0 : Math.PI) + handSteerAngle(steer);
+  const u = [Math.cos(th), Math.sin(th) * Math.cos(0.42),
+    -Math.sin(th) * Math.sin(0.42)]; // شعاعي للخارج على الإطار
+  const tg = [-Math.sin(th), Math.cos(th) * Math.cos(0.42),
+    -Math.cos(th) * Math.sin(0.42)]; // مماس الإطار
+  const n = [0, Math.sin(0.42), Math.cos(0.42)]; // نحو السائق
+  const F = norm3(u.map((v, i) => -0.30 * v - 0.30 * n[i]
+    - 0.55 * sx * tg[i])); // اتجاه الأصابع: للداخل/الأمام/لأعلى قطريًا (FK r199)
+  const Y = F.map(v => -v);
+  let Z = tg.map(v => -sx * v); // جانب الإبهام لأعلى
+  const d = Z[0] * Y[0] + Z[1] * Y[1] + Z[2] * Y[2];
+  Z = norm3(Z.map((v, i) => v - Y[i] * d));
+  const X = cross3(Y, Z);
+  const Rc = [[X[0], Y[0], Z[0]], [X[1], Y[1], Z[1]], [X[2], Y[2], Z[2]]];
+  const M = [[-1, 0, 0], [0, 1, 0], [0, 0, -1]];
+  const mulM = (A, B) => A.map(r => B[0].map((_, j) =>
+    r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const Rl = mulM(M, Rc); // محاور الكف من إحداثيات العربية للشخصية
+  const Rfore = mulM(chestM, mulM(chestMatrix(arm.upper.x, 0, arm.upper.z),
+    chestMatrix(arm.fore.x, 0, arm.fore.z)));
+  const Rt = Rfore[0].map((_, j) => Rfore.map(r => r[j]));
+  const R = mulM(Rt, Rl);
+  return { x: Math.atan2(-R[1][2], R[2][2]),
+    y: Math.asin(clamp(R[0][2], -1, 1)),
+    z: Math.atan2(-R[0][1], R[0][0]) };
+}
+
 export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
   const s = clamp(steer, -1, 1), g0 = clamp(gearT, 0, 1);
   const g = g0 * g0 * (3 - 2 * g0);
@@ -116,8 +162,8 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
    * dies; reverse01 lets poseDriver smooth the twist. */
   const rev = clamp(o.reverse01 ?? (o.reverse ? 1 : 0), 0, 1);
   // صدر وراس ناحية الملف (شمال موجب)، وميل لقدام عند آخر اللفة
-  const chestX = 0.10 + pitch * 0.07 + s * s * 0.10 + rev * 0.06;
-  const chestY = s * 0.30 * (1 - rev) - rev * 0.42, chestZ = roll * 0.06;
+  const chestX = 0.10 + pitch * 0.07 + s * s * 0.17 + rev * 0.06; // r199 ميل أعمق عند آخر اللفة فتصل اليد للإطار لا تحوم فوقه
+  const chestY = s * 0.34 * (1 - rev) - rev * 0.42, chestZ = roll * 0.06;
   const chestM = chestMatrix(chestX, chestY, chestZ);
   const shoulder = side => {
     const off = matVec(chestM, [side * 0.192, 0.20, 0]);
@@ -165,12 +211,14 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     forearmLX: inArm.fore.x, forearmLZ: inArm.fore.z,
     upperArmRX: outArm.upper.x, upperArmRZ: outArm.upper.z,
     forearmRX: outArm.fore.x, forearmRZ: outArm.fore.z,
+    handL: gripHandEuler(-1, s, chestM, inArm),
+    handR: gripHandEuler(1, s, chestM, outArm),
     wristIn: inArm.wrist, wristOut: outArm.wrist,
     elbowIn: inArm.elbow, elbowOut: outArm.elbow,
     reachErrorIn: inArm.reachError, reachErrorOut: outArm.reachError,
     gearBlend: g, gripLoad, breath, glance: glance * (1 - rev), vib,
-    curlScale: 0.96 + gripLoad * 0.14,
-    thumbScale: 0.95 + gripLoad * 0.25,
+    curlScale: 0.88 + gripLoad * 0.14, // r199 لف حول أنبوب لا قبضة هواء
+    thumbScale: 0.82 + gripLoad * 0.20,
   };
 }
 
@@ -220,13 +268,21 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   b.forearmL.rotation.x = a.forearmLX; b.forearmL.rotation.z = a.forearmLZ;
   b.upperArmR.rotation.x = a.upperArmRX; b.upperArmR.rotation.z = a.upperArmRZ;
   b.forearmR.rotation.x = a.forearmRX; b.forearmR.rotation.z = a.forearmRZ;
-  /* رسغ يلف مع الطارة: كف على الأنبوب لا على حافته؛ وعلى الفتيس
-   * كف من فوق المقبض. دوران الرسغ يتبع زاوية الطارة جزئيًا. */
-  b.handL.rotation.x = -0.35 + a.gearBlend * 0.22;
-  b.handL.rotation.z = (0.30 - a.handWheel * 0.23) * (1 - a.gearBlend);
-  b.handL.rotation.y = -1.15 * a.gearBlend; // كف فوق المقبض لا ممتدة جانبيًا
-  b.handR.rotation.x = -0.35;
-  b.handR.rotation.z = -0.30 - a.handWheel * 0.23;
+  /* r199: رسغ بإطار قبضة محسوب من نقطة المسك (gripHandEuler)
+   * فالأصابع تلف حول الأنبوب فعلًا؛ اليد الداخلية تمزج لقبضة
+   * الفتيس (كف من فوق المقبض) بأقصر قوس زاوي بلا قفزة لف. */
+  const arcLerp = (from, to, k) => {
+    let d = (to - from) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return from + d * k;
+  };
+  b.handL.rotation.x = arcLerp(a.handL.x, -0.13, a.gearBlend);
+  b.handL.rotation.y = arcLerp(a.handL.y, -1.15, a.gearBlend);
+  b.handL.rotation.z = arcLerp(a.handL.z, 0, a.gearBlend);
+  b.handR.rotation.x = a.handR.x;
+  b.handR.rotation.y = a.handR.y;
+  b.handR.rotation.z = a.handR.z;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
     const w = WHEEL_GRIP[i][j] * a.curlScale;
     wheelGrip[i][j] = w;

@@ -123,7 +123,10 @@ function microbusParts() {
     B("paint", 0, 0.79, 2.60, 1.92, 1.02, 0.06),
     // above-window bands + roof
     ...pair(s => B("paint", s * 0.96, 2.24, 0.225, 0.06, 0.24, 4.79)),
-    B("paint", 0, 2.44, 0.15, 1.96, 0.12, 4.95),
+    // r199 crowned roof: narrower slab + angled edge strips down to
+    // the walls, so the bus roof is not a flat lid on a box.
+    B("paint", 0, 2.46, 0.15, 1.80, 0.10, 4.95),
+    ...pair(s => B("paint", s * 0.93, 2.40, 0.15, 0.16, 0.05, 4.95, 0, 0, -s * 0.5)),
     B("paint", 0, 2.34, -2.26, 1.92, 0.22, 0.06, 0.47), // windscreen header
     ...pair(s => B("paint", s * 0.90, 1.71, -2.42, 0.12, 1.05, 0.06, 0.47)), // A-pillars
     B("paint", 0, 2.24, 2.60, 1.92, 0.24, 0.06),       // rear panel above glass
@@ -211,11 +214,15 @@ function truckParts() {
       pair(s => B("accent", s * 1.19, 1.98, 0.90 + dz, 0.03, 1.96, 0.07))),
     ...pair(s => B("dark", s * 0.59, 1.98, 3.215, 0.05, 1.96, 0.03)), // rear door seam
     B("dark", 0, 0.82, 3.22, 2.20, 0.18, 0.06),                      // rear bumper
-    // cab (paint)
-    B("paint", 0, 1.45, -2.40, 2.18, 1.80, 1.70),
+    // cab (paint) r199: not one box — wide lower cab, narrower
+    // upper cab under a roof cap, air deflector up to the cargo box.
+    B("paint", 0, 1.02, -2.42, 2.18, 0.95, 1.66),
     B("paint", 0, 0.62, -2.55, 2.18, 0.55, 1.40),
+    B("paint", 0, 1.92, -2.38, 2.02, 0.86, 1.58),
+    B("paint", 0, 2.38, -2.38, 1.92, 0.08, 1.50),
+    B("paint", 0, 2.52, -2.05, 1.90, 0.05, 0.85, -0.42),             // air deflector
     B("glass", 0, 1.92, -3.105, 1.92, 0.78, 0.04, 0.32),             // windscreen
-    ...pair(s => B("glass", s * 1.10, 1.92, -2.55, 0.03, 0.62, 1.05)),
+    ...pair(s => B("glass", s * 1.02, 1.92, -2.55, 0.03, 0.62, 1.05)),
     // dark trim: grille, bumper, mirrors, steps, chassis, tank
     B("dark", 0, 1.02, -3.225, 1.30, 0.34, 0.05),
     B("dark", 0, 0.55, -3.20, 2.24, 0.34, 0.10),

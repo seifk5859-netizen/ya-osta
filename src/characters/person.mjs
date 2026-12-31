@@ -204,20 +204,62 @@ export function buildPersonGeometry(opts = {}) {
   const pants = safeHex(opts.pants, 0x263238);
   const skin = safeHex(opts.skin, 0xc68863);
   const hijab = Number.isFinite(opts.hijab) ? hex(opts.hijab & 0xffffff) : null;
-  const hair = safeHex(opts.hair, 0x201612);
-  const shoe = safeHex(opts.shoe, 0x2b2118);
+  /* r199 تنويع مظهر من البذرة: المشاة في المضيف يمررون seed ولا
+     يمررون شعرًا/لحية/طاقية/نضارة/شنطة، فكان الحشد كله نفس الشعر
+     والوجه والقميص السادة بألوان مختلفة بس (حكم سيف: شكل سيئ).
+     البذرة تملأ ما لم يُصرَّح به فقط — البطل والطاقم والراكب بلا
+     seed فيبقون حرفيًا، وأي خيار صريح يغلب البذرة دائمًا. نفس
+     الشبكة الواحدة ونفس رسم واحد؛ إضافات قليلة المثلثات تُقاس في
+     اختبار r199. */
+  const seeded = Number.isFinite(opts.seed) && !Number.isFinite(opts.robe)
+    && !Number.isFinite(opts.apron);
+  const sh = n => { if (!seeded) return 0.5;
+    const x = Math.sin(opts.seed * 12.9898 + n * 78.233) * 43758.5453;
+    return x - Math.floor(x); };
+  const pickSeed = (n, pal) => pal[Math.min(pal.length - 1,
+    Math.floor(sh(n) * pal.length))];
+  const hair = safeHex(opts.hair, seeded
+    ? pickSeed(1, [0x14100c, 0x201612, 0x2e1d12, 0x3a2a1a, 0x0d0d0f, 0x55483c])
+    : 0x201612);
+  const shoe = safeHex(opts.shoe, seeded
+    ? pickSeed(9, [0x2b2118, 0x1c1c1e, 0x4a3220, 0xe8e4da, 0x37474f])
+    : 0x2b2118);
   /* إضافات الطاقم (cast.mjs): جلابية/عباية، لحية، شنب، طاقية،
      نضارة، شنطة ظهر، مريلة، شورت كورة — كلها في نفس الشبكة الواحدة */
   const robe = Number.isFinite(opts.robe) ? hex(opts.robe & 0xffffff) : null;
-  const beard = Number.isFinite(opts.beard) ? hex(opts.beard & 0xffffff) : null;
-  const moustache = Number.isFinite(opts.moustache) ? hex(opts.moustache & 0xffffff) : null;
-  const cap = Number.isFinite(opts.cap) ? hex(opts.cap & 0xffffff) : null;
-  const glasses = Number.isFinite(opts.glasses) ? hex(opts.glasses & 0xffffff) : null;
-  const backpack = Number.isFinite(opts.backpack) ? hex(opts.backpack & 0xffffff) : null;
+  const beard = Number.isFinite(opts.beard) ? hex(opts.beard & 0xffffff)
+    : seeded && !hijab && sh(2) < 0.38
+      ? hex(pickSeed(3, [0x1c1410, 0x2a1c12, 0x3d332a, 0x6e6257])) : null;
+  const moustache = Number.isFinite(opts.moustache)
+    ? hex(opts.moustache & 0xffffff)
+    : seeded && !hijab && !beard && sh(2) < 0.62
+      ? hex(pickSeed(3, [0x1c1410, 0x2a1c12, 0x3d332a])) : null;
+  const cap = Number.isFinite(opts.cap) ? hex(opts.cap & 0xffffff)
+    : seeded && !hijab && sh(4) < 0.30
+      ? hex(pickSeed(10, [0xe9e3d3, 0x4a3826, 0x263238, 0x5d4037, 0x37474f]))
+      : null;
+  const glasses = Number.isFinite(opts.glasses) ? hex(opts.glasses & 0xffffff)
+    : seeded && sh(5) < 0.22 ? hex(0x1a1a1e) : null;
+  const backpack = Number.isFinite(opts.backpack)
+    ? hex(opts.backpack & 0xffffff)
+    : seeded && sh(6) < 0.28
+      ? hex(pickSeed(11, [0x37474f, 0x6d4c2f, 0x2e4a3a, 0x5a2e35, 0x263238]))
+      : null;
   const apron = Number.isFinite(opts.apron) ? hex(opts.apron & 0xffffff) : null;
   const shorts = !!opts.shorts;
   const seatbelt = opts.seatbelt === -1 || opts.seatbelt === 1 ? opts.seatbelt : 0; // r163 حزام أمان مرئي للقاعد بس، جهة الكتف صريحة
-  const longSleeve = !!opts.longSleeve || !!hijab;
+  const longSleeve = !!opts.longSleeve || !!hijab
+    || (seeded && sh(7) < 0.35);
+  /* نقشة قميص من البذرة (صفر مثلثات، ألوان رؤوس بس): سادة/خطوط
+     أفقية/خطوط رأسية/كاروهات — داخل بلاطة القطن نفسها في الأطلس */
+  const shirtPattern = seeded && !robe ? Math.floor(sh(8) * 4) : 0;
+  const patternF = (a, y) => shirtPattern === 1
+    ? ((y > 1.04 && y < 1.10) || (y > 1.20 && y < 1.27)
+      || (y > 1.36 && y < 1.42) ? 0.56 : 1.10)
+    : shirtPattern === 2 ? (Math.cos(6 * a) > 0.25 ? 0.60 : 1.08)
+    : shirtPattern === 3
+      ? ((Math.cos(6 * a) > 0.25) !== (y > 1.14 && y < 1.30) ? 0.62 : 1.08)
+      : 1;
   /* وسم بلاطة الأطلس على لون كل قطعة من منشئها (seq466) */
   shirt.tile = TILE.cotton; pants.tile = TILE.denim; skin.tile = TILE.skin;
   hair.tile = TILE.hair; shoe.tile = TILE.leather;
@@ -238,10 +280,15 @@ export function buildPersonGeometry(opts = {}) {
   const seg = n => Math.max(farDetail ? 6 : 8, Math.round(n * segScale));
   /* ملامح لكل شخصية (09:57): مضاعِفات وجه من cast.mjs، الافتراضي 1
      فكل مستدعٍ قديم يبقى حرفيًا، والقيم الفاسدة ترجع 1 */
-  const fmul = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 1;
-  const faceW = fmul(opts.faceW, 0.88, 1.10), jawW = fmul(opts.jawW, 0.80, 1.14); // حدود لا تمحو قصد الطاقم: أخت 0.84 وسامي 0.90 كانا يُقصان صامتًا (10:42)
-  const noseW = fmul(opts.noseW, 0.85, 1.20), browT = fmul(opts.browT, 0.70, 1.40) ; // حد لا يمحو سلم حواجب الطاقم 1.28-1.35 (11:42)
-  const eyeGap = fmul(opts.eyeGap, 0.92, 1.08);
+  const fmul = (v, lo, hi, dflt = 1) => Number.isFinite(v)
+    ? Math.max(lo, Math.min(hi, v)) : dflt;
+  /* r199: وجه لكل ماشٍ من بذرته إن لم يُصرَّح — عرض وجه/فك/أنف/
+     حاجب/تباعد عينين بنسب صغيرة لا تشوّه */
+  const faceW = fmul(opts.faceW, 0.88, 1.10, seeded ? 0.94 + sh(12) * 0.12 : 1),
+    jawW = fmul(opts.jawW, 0.80, 1.14, seeded ? 0.92 + sh(13) * 0.16 : 1); // حدود لا تمحو قصد الطاقم: أخت 0.84 وسامي 0.90 كانا يُقصان صامتًا (10:42)
+  const noseW = fmul(opts.noseW, 0.85, 1.20, seeded ? 0.92 + sh(14) * 0.20 : 1),
+    browT = fmul(opts.browT, 0.70, 1.40, seeded ? 0.85 + sh(15) * 0.40 : 1); // حد لا يمحو سلم حواجب الطاقم 1.28-1.35 (11:42)
+  const eyeGap = fmul(opts.eyeGap, 0.92, 1.08, seeded ? 0.96 + sh(16) * 0.08 : 1);
 
   const pos = [], col = [], uv = [], matIds = [], skinIdx = [], skinW = [], idx = [];
   const rigidVerts = new Map(); // رأس -> [tx,tz,محورZ,مقياسZ]: يتنقل مع البنية ولا يكبر
@@ -432,6 +479,7 @@ export function buildPersonGeometry(opts = {}) {
       if (hijab && s > 0 && y > 1.20 && y < 1.25) base = shade(base, 0.80 + 0.12 * c * c); // ظل تماس ثنية الحجاب
       if (y < 1.34 && Math.abs(c) > 0.80 && Math.abs(c) < 0.86) base = shade(base, 0.93); // خياطة جانبية تنتهي قبل الكتف
       if (y < 1.03) base = shade(base, 0.92); // حافة القميص
+      if (shirtPattern && !robe && !apron) base = shade(base, patternF(a, y)); // نقشة r199
       return ao(base, a);
     },
     r => {
@@ -796,6 +844,7 @@ export function buildPersonGeometry(opts = {}) {
             * (hijab && y > 1.34 ? 0.72 : 1)
             * (1 - (robe ? 0.30 : 0.16) * Math.max(0, -sx * Math.cos(a)) ** 2
                 * (robe ? 1 : smooth(y, 1.02, 1.18)) * (1 - smooth(y, robe ? 1.38 : 1.34, robe ? 1.45 : 1.44))) // شق ضوئي بطول الكم
+            * (robe ? 1 : patternF(a, y))
             * (1 - 0.10 * Math.exp(-(((y - 1.13) / 0.022) ** 2)) * Math.max(0, -Math.sin(a)))), a); // ثنية كوع
           return ao(shade(sleeve, robe ? (y > 0.894 ? 0.94 : 0.58) : (y > 0.898 ? 0.88 : 0.85)), a); // شفة أسورة مضيئة وبطنها غامق (11:27)
         }
@@ -803,7 +852,7 @@ export function buildPersonGeometry(opts = {}) {
           const foldEnv = clamp01((1.365 - y) / 0.085);
           const crease = y > 1.31 && y < 1.40 && Math.abs(Math.sin(a)) > 0.8
             && sx * Math.cos(a) < 0 ? 0.85 : 1;
-          return ao(shade(shirt, crease * (1 + 0.055 * foldEnv * Math.cos(3 * (a - sx * 0.55))) // تباين ينجو من البعد وبطور الهندسة (07:27)
+          return ao(shade(shirt, crease * patternF(a, y) * (1 + 0.055 * foldEnv * Math.cos(3 * (a - sx * 0.55))) // تباين ينجو من البعد وبطور الهندسة (07:27)
             * (1 - 0.22 * Math.max(0, -sx * Math.cos(a)) ** 2 * (1 - smooth(y, 1.36, 1.45))) // ظل إبط يرسم خط الكم
             * (y >= 1.40 ? 0.99 : 1)), a); // لا شريط خط استواء يقسم القبة (07:42)
         }
@@ -1188,9 +1237,24 @@ export function buildPersonGeometry(opts = {}) {
       R(1.708, 0.0520, 0.0670, -0.0065, 5, dyT(0.002, 0.0012, 0.0006), crownMod),
       R(1.721, 0.0385, 0.0520, -0.0055, 6, dyT(0.001, 0.0006, 0.0003), crownMod),
       R(1.731, 0.0190, 0.0280, -0.0045, 7, dyT(0, 0, 0), crownMod),
-    ], lowDetail ? 6 : 20, (r, a) => ao(shade(cap, // طاقية 18=6 أخاديد×3 (11:57) // طاقية منخفضة/بعيدة 6 قطاعات (11:42)
-       [0.78, 0.83, 0.72, 0.87, 0.89, 0.90, 0.91, 0.91][r.k] // لا قص أبيض (11:57)
-       * (r.k >= 2 ? 1 - 0.13 * Math.max(0, Math.cos(6 * a + 0.4)) ** 8 : 1)), a, 0.7),
+    ], lowDetail ? 6 : 20, (r, a) => {
+       /* r199 (توحة seq992: «السائق أشقر»): طاقية صفراء صارخة
+          بسطح واحد كانت تقرأ شعرًا أشقر. الآن طاقية قماش بلونين:
+          شريط سفلي منسوج غامق (حلقتا k0/k1) وأخدود فاصل أغمق،
+          وألواح تاج بخياطة أقوى، والأصفر الصارخ يُعمَّق لعنبري
+          قماشي بمزج بني — الطاقية البيضاء/الغامقة تبقى كما هي.
+          صفر مثلثات: ألوان رؤوس بس، داخل بلاطة التريكو نفسها. */
+       const loud = cap[0] > 0.80 && cap[1] > 0.40 && cap[1] < 0.78
+         && cap[2] < 0.38;
+       const crown = loud ? mix(cap, hex(0x5d3f24), 0.58) : cap;
+       const band = mix(cap, hex(0x2e2015), loud ? 0.72 : 0.45);
+       band.tile = TILE.knit; crown.tile = TILE.knit;
+       const base = r.k <= 2 ? band : crown; // شريط+أخدود غامقان يفصلان الطاقية عن الشعر
+       return ao(shade(base, // طاقية 18=6 أخاديد×3 (11:57) // طاقية منخفضة/بعيدة 6 قطاعات (11:42)
+         [0.92, 1.0, 0.58, 0.90, 0.94, 0.96, 0.97, 0.97][r.k] // شريط وأخدود يقرآن من بعيد
+         * (r.k >= 2 ? 1 - 0.26 * Math.max(0, Math.cos(6 * a + 0.4)) ** 8 : 1)
+         * (r.k <= 1 ? 1 - 0.18 * Math.max(0, Math.cos(12 * a)) ** 4 : 1)), a, 0.7);
+     },
      faceWeight, false, true); // بلا قرص رف: الحافة تلاصق الشعر
   }
   if (glasses) { // إطار يتبع مركز العين لا faceW وحده (10:42)

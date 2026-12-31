@@ -103,9 +103,17 @@ export function gearboxTransition({ to, speed = 0, vehicleGear = 1, fuelLiters =
  *  that vanishes). Energy 0 never blocks driving — it only warns, so a
  *  restored save at 0% energy cannot trap the car silently. */
 export function driveBlockReason(s = {}) {
+  // r199 seq994: every gate that can hold speed at 0 must name itself.
+  // Stale/paused zero the pedals in the host before this is even asked,
+  // so they speak first — a stale tab used to fall through to the
+  // cheerful «دوس بنزين» guide while gas was being thrown away.
+  if (s.stale)
+    return { blocked: true, text: '⚠️ في تبويب تاني شغال وهو اللي سايق — اقفله أو انقل التحكم هنا، البنزين مش هيحرّك العربية من التبويب ده' };
+  if (s.paused)
+    return { blocked: true, text: '⏸️ اللعبة في استراحة — كمّل الوردية الأول وبعدين دوس بنزين' };
   // An automatic cannot stall: a stall latched in manual must never
   // speak (or block) once auto is selected (live r154/r155).
-  if (s.gearbox !== 'manual') s = { ...s, stalled: false, clutch: false };
+  if (s.gearbox !== 'manual') s = { ...s, stalled: false, clutch: false, clutchPulse: false };
   // Stalled is a dead state, not a pedal state: Rafa'i's r120 live play
   // (seq686) sat in gear 1 with «محرك مطفي» in the cluster and no start
   // instruction anywhere, because this banner only spoke while gas was
@@ -167,9 +175,19 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '🛑 الفرامل مدوسة مع البنزين فالعربية واقفة — سيّب الفرامل (▼ أو S أو زر الفرامل) وخليك على البنزين بس' };
   if (s.gearbox === 'manual' && s.clutch)
     return { blocked: true, text: '🦶 الدبرياش مدوس من زر 🦶 — سيّب زر الدبرياش عشان العربية تمشي (Shift للجري بس، مش دبرياش)' };
+  if (s.gearbox === 'manual' && s.clutchPulse)
+    return { blocked: true, text: '🦶 الدبرياش اللحظي بتاع النقلة لسه ماسك لحظة — خليك على البنزين وهيعشّق لوحده' };
   if (s.pedBlocked)
     return { blocked: true, text: '🚶 في حد قريب من العربية (قدامها أو جنبها بخلوص ضيّق) فهي واقفة عشانه — خليك دايس وهيوسّع، أو كلّكس H' };
   if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها' };
+  // ahead pushed the taxi back to the separation surface every chunk —
+  // speed equilibrated ~0.34 m/s, distance fixed, and driveWhy was
+  // silent because trafficBlock never reached this function.
+  if (s.trafficBlocked)
+    return { blocked: true, text: '🚗 عربية مرور واقفة/لازقة قدامك فالعربية مش هتعدي من خلالها — ارجع سنة أو لف الدركسيون واطلع من جنبها، ولو فضلت دايس هنلفها سنة لوحدها' };
+  if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها، ولو فضلت دايس بنزين هنلفها سنة لوحدها' };
+  if (s.gradeBlocked)
+    return { blocked: true, text: '⛰️ العربية واقفة على مطب/طلعة والمحرك تعبان (سخونية/استهلاك) فمش قادر يطلعها من الوقوف — ارجع سنة وخد عزم، أو صلّح/برّد المحرك' };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
   return null;
@@ -535,4 +553,57 @@ export function pedBrakeSpeed(speed, dt) {
     left -= h;
   }
   return Math.sign(v) * mag;
+}
+
+/** Which way to rotate the nose to escape a wall/traffic car the taxi
+ *  is pressed against (r199 seq994: straight gas into an overlapping
+ *  collider/traffic car held speed ~0 for 17.6 s; the old escape needed
+ *  the player to also steer >0.3, so a straight hold never escaped).
+ *  fx,fz = taxi forward, nx,nz = push-out normal (away from blocker).
+ *  Returns the sign to ADD to heading (host convention: heading +=
+ *  sign * dt * rate turns the nose toward the nearer tangent), or 0
+ *  when already tangent / inputs are junk. Head-on ties break to +1
+ *  deterministically so the car always picks a side and leaves. */
+export function collideEscapeSteer(fx, fz, nx, nz) {
+  const f = [finite(fx, NaN), finite(fz, NaN)], n = [finite(nx, NaN), finite(nz, NaN)];
+  if (![...f, ...n].every(Number.isFinite)) return 0;
+  const fl = Math.hypot(f[0], f[1]), nl = Math.hypot(n[0], n[1]);
+  if (fl < 1e-6 || nl < 1e-6) return 0;
+  const ux = f[0] / fl, uz = f[1] / fl, vx = n[0] / nl, vz = n[1] / nl;
+  if (ux * vx + uz * vz > -0.25) return 0; // not pressed into it: drive out normally
+  // Tangents to the blocker face; pick the one nearer the nose.
+  const t1 = [-vz, vx], t2 = [vz, -vx];
+  const t = (ux * t1[0] + uz * t1[1]) >= (ux * t2[0] + uz * t2[1]) ? t1 : t2;
+  const cross = ux * t[1] - uz * t[0];
+  return cross === 0 ? 1 : -Math.sign(cross);
+}
+
+/** Frame-measured auto quality degradation (r199 seq994: quality=high
+ *  at fps 4, frame 247.6 ms — nothing ever stepped it down). Pure state
+ *  machine the host feeds one rendered frame at a time:
+ *  state { quality, explicit, slowMs, cooldownMs } + frameMs ->
+ *  { quality, explicit, slowMs, cooldownMs, changed, reason }.
+ *  A frame slower than 50 ms (<20 fps) accumulates its real duration;
+ *  3 s of sustained slow frames steps high->medium, another 4 s steps
+ *  medium->low, with a 4 s cooldown after each step to measure the
+ *  effect before stepping again. Fast frames decay the accumulator so
+ *  a single hitch never degrades. An explicit in-session user choice
+ *  (explicit:true) and already-low (mobile boot) never degrade. */
+export function nextAutoQuality(state = {}, frameMs = 0) {
+  const quality = ['low', 'medium', 'high'].includes(state.quality) ? state.quality : 'medium';
+  const explicit = !!state.explicit;
+  let slowMs = Math.max(0, finite(state.slowMs));
+  let cooldownMs = Math.max(0, finite(state.cooldownMs));
+  const ms = Number.isFinite(frameMs) ? Math.min(1000, Math.max(0, frameMs)) : 0;
+  const out = (q, changed, reason) => ({ quality: q, explicit, slowMs, cooldownMs, changed, reason });
+  if (explicit || quality === 'low' || ms <= 0) return out(quality, false, explicit ? 'explicit' : quality === 'low' ? 'already-low' : 'no-frame');
+  if (cooldownMs > 0) { cooldownMs = Math.max(0, cooldownMs - ms); slowMs = 0; return out(quality, false, 'cooldown'); }
+  if (ms > 50) slowMs += ms; else slowMs = Math.max(0, slowMs - ms * 2);
+  const need = quality === 'high' ? 3000 : 4000;
+  if (slowMs >= need) {
+    const next = quality === 'high' ? 'medium' : 'low';
+    slowMs = 0; cooldownMs = 4000;
+    return out(next, true, `sustained-slow-frames>${need}ms`);
+  }
+  return out(quality, false, slowMs > 0 ? 'accumulating' : 'fast');
 }

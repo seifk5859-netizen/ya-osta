@@ -14,7 +14,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const rc = [-90, -60, -30, 0, 30, 60, 90];
 check("crown height is the box height", near(bumpHeightAt(30, -15, rc, 0), SPEED_BUMP.heightM));
 check("faces are road level", near(bumpHeightAt(30, -15.45, rc, 0), 0) && near(bumpHeightAt(30, -14.55, rc, 0), 0));
-check("quarter depth is half height", near(bumpHeightAt(30, -15.225, rc, 0), SPEED_BUMP.heightM / 2, 1e-6));
+check("quarter depth is box top (surface = visual box, tyre envelope does the climb)", near(bumpHeightAt(30, -15.225, rc, 0), SPEED_BUMP.heightM, 1e-6));
 check("alternating block has no bump", bumpHeightAt(30, 15, rc, 0) === 0);
 check("outside lane span is road level", bumpHeightAt(30 + 5.3, -15, rc, 0) === 0);
 check("median avenue: gap over the median", bumpHeightAt(0, 15, rc, 0) === 0);

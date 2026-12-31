@@ -61,7 +61,7 @@ test('citywide markings: worn paint, arrows, yellow curb, curb ramps on every st
   const by = k => p.paint.filter(q => q.kind === k).length;
   assert.equal(by('zebra'), 1848); assert.equal(by('stop'), 168);
   assert.equal(by('arrow-shaft'), 168); assert.equal(by('arrow-head'), 336);
-  assert.equal(by('curb-yellow'), 216);
+  assert.equal(by('curb-yellow'), 659); // r202: 216 curb + 275 junction-box hatch + 168 bump warnings, same paint bucket
   // حزمة ar: منحدر قطري واحد لكل ركن داخلي بدل وتدين متقاطعين
   assert.equal(by('ramp-tactile'), 576); assert.equal(p.wedges.length, 192);
   assert.equal(p.wedges.filter(w => w.kind === 'curb-ramp-diagonal').length, 144);

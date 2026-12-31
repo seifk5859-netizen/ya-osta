@@ -29,28 +29,32 @@
 // line and still 4.8 m to the driver's side of the lane centre
 // (~11.6 deg off-axis from the stop line, head facing the approach). One head per pole, facing
 // its approach. Egyptian street furniture: dark pole with yellow/black
-// warning bands at the base, black 3-section head (300 mm lenses) with
-// visor hoods and a yellow-edged backplate, head centre ~3.25 m.
+// warning bands at the base, black 3-section head (400 mm lenses, r199) with
+// visor hoods, yellow backplate + white border, head centre ~3.3 m.
 
 export const SIGNAL = Object.freeze({
   poleOffset: 8.2,      // cross-axis corner offset from junction centre
   poleFarOffset: 11.2,  // travel-axis offset: clears the diagonal ramp
-  poleHeight: 5.6, // raised for mast arm over lane (packet at)
+  poleHeight: 5.75, // raised for mast arm over lane (packet at); r199 +0.15 for bigger head
   poleRadius: 0.09,
-  headCentreY: 3.25,
-  headW: 0.36, headH: 0.96, headD: 0.28,
-  lensRadius: 0.15,     // 300 mm lens
-  lensPitch: 0.32,      // red/amber/green centres at +pitch/0/-pitch
+  headCentreY: 3.3,
+  // r199: 400 mm lenses + bigger housing — 300 mm heads read as tiny
+  // dots from the stop line (~23 m) against buildings/sky (Seif:
+  // «لا إشارات مقنعة»). Egyptian main-road signals use 400 mm.
+  headW: 0.42, headH: 1.08, headD: 0.30,
+  lensRadius: 0.17,     // ~340-400 mm lens class
+  lensPitch: 0.36,      // red/amber/green centres at +pitch/0/-pitch
+  borderPlate: 0.11,    // r199 white reflective border half-extra around yellow backplate
   stopOffset: 12.2,     // = markings.mjs ZEBRA.stopOffset
   // phase timing (s): NS green, NS amber, all-red, EW green, EW amber, all-red
   green: 16, amber: 3, allRed: 2, // r187 تامر: إخلاء 5ث (أصفر+أحمر كلي) بدل 4 — ذيل آخر عربية أصفر كان يفضل في الصندوق 0.5-1.1ث على أخضر العرضي
 });
 // Mast arm (packet at): from the corner pole over the approach lane
 // (lateral 8.2 -> lane centre 3.4 = 4.8 m reach), second head hanging
-// over the lane centre, bottom at 4.32 m — clears trucks/microbuses.
+// over the lane centre, bottom at 4.36 m — clears trucks/microbuses.
 export const MAST = Object.freeze({
-  armReach: 4.8, armY: 5.4, hangHeadCentreY: 4.8,
-  hangClearance: 4.8 - 0.96 / 2,
+  armReach: 4.8, armY: 5.5, hangHeadCentreY: 4.9,
+  hangClearance: 4.9 - 1.08 / 2, // 4.36 m under hanging head (r199 bigger head, raised arm)
 });
 export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.amber + SIGNAL.allRed); // 42
 
@@ -227,6 +231,7 @@ export function signalGapFor(graph, v, t, byKey) {
 const LIT = { red: 0xff2a1a, amber: 0xffb300, green: 0x22e06c };
 const UNLIT = { red: 0x3a0f0c, amber: 0x3a2a08, green: 0x0c2e1a };
 const POLE = 0x2e3438, BAND = 0xf2c230, HOUSING = 0x14181a, BACKPLATE = 0xf2c230;
+const BORDER = 0xf0f0eb; // r199 white reflective border plate behind yellow backplate
 
 export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues', colliders = null } = {}) {
   const plan = planTrafficSignals(roadCenters, { mode });
@@ -266,11 +271,11 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   poles.computeBoundingSphere?.();
   group.add(poles);
 
-  // --- bucket 2: backplate+housing+visors, mast arm+hanger, hanging
-  // head backplate+housing+visors (12 instances per head, +0 draw calls) ---
+  // --- bucket 2: border+backplate+housing+visors, mast arm+hanger,
+  // hanging head border+backplate+housing+visors + countdown (29/head, +0 draws) ---
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }),
-    heads.length * 27);
+    heads.length * 29);
   heads.forEach((h, i) => {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
     const put = (slot, lx, ly, lz, sx, sy, sz, hex, tiltX = 0) => {
@@ -281,32 +286,37 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
         new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, 0)));
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
-      boxes.setMatrixAt(i * 27 + slot, dummy.matrix);
-      boxes.setColorAt(i * 27 + slot, color.setHex(hex));
+      boxes.setMatrixAt(i * 29 + slot, dummy.matrix);
+      boxes.setColorAt(i * 29 + slot, color.setHex(hex));
     };
-    put(0, 0, 0, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
-    put(1, 0, 0, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
+    // r199 white border plate (contrast vs sky/buildings) + yellow
+    // backplate + housing, side head then hanging head
+    put(0, 0, 0, -SIGNAL.headD / 2 - .045, SIGNAL.headW + 2 * SIGNAL.borderPlate, SIGNAL.headH + 2 * SIGNAL.borderPlate, .03, BORDER);
+    put(1, 0, 0, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
+    put(2, 0, 0, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
     // visor hoods: thin slabs over each lens, tilted down toward driver
     [SIGNAL.lensPitch, 0, -SIGNAL.lensPitch].forEach((dy, k) =>
-      put(2 + k, 0, dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .07,
-        SIGNAL.lensRadius * 2 + .04, .03, .2, HOUSING, -.5));
+      put(3 + k, 0, dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .09,
+        SIGNAL.lensRadius * 2 + .06, .03, .26, HOUSING, -.5));
     // mast arm: local -x points from pole toward the approach-lane
-    // centre for every approach (verified SB/EB/NB/WB); arm at 5.4 m
+    // centre for every approach (verified SB/EB/NB/WB); arm at 5.5 m
     const armDy = MAST.armY - SIGNAL.headCentreY;
     const hangDy = MAST.hangHeadCentreY - SIGNAL.headCentreY;
-    put(5, -MAST.armReach / 2, armDy, 0, MAST.armReach + .1, .14, .14, POLE);
-    put(6, -MAST.armReach, (armDy + hangDy) / 2 + .24, 0, .06, .5, .06, POLE); // hanger
-    put(7, -MAST.armReach, hangDy, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
-    put(8, -MAST.armReach, hangDy, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
+    put(6, -MAST.armReach / 2, armDy, 0, MAST.armReach + .1, .14, .14, POLE);
+    put(7, -MAST.armReach, (armDy + hangDy) / 2 + .24, 0, .06, .5, .06, POLE); // hanger
+    put(8, -MAST.armReach, hangDy, -SIGNAL.headD / 2 - .045, SIGNAL.headW + 2 * SIGNAL.borderPlate, SIGNAL.headH + 2 * SIGNAL.borderPlate, .03, BORDER);
+    put(9, -MAST.armReach, hangDy, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
+    put(10, -MAST.armReach, hangDy, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
     [SIGNAL.lensPitch, 0, -SIGNAL.lensPitch].forEach((dy, k) =>
-      put(9 + k, -MAST.armReach, hangDy + dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .07,
-        SIGNAL.lensRadius * 2 + .04, .03, .2, HOUSING, -.5));
+      put(11 + k, -MAST.armReach, hangDy + dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .09,
+        SIGNAL.lensRadius * 2 + .06, .03, .26, HOUSING, -.5));
     // countdown panel (packet av): housing + 14 seven-seg boxes, colours
-    // repainted by update() when the displayed second changes
-    put(12, COUNTDOWN.panelX, .1, -.02, COUNTDOWN.panelW, COUNTDOWN.panelH, .1, HOUSING);
+    // repainted by update() when the displayed second changes; slots
+    // remapped after the r199 shell (14 shell slots/head) to 14..28
+    put(14, COUNTDOWN.panelX, .1, -.02, COUNTDOWN.panelW, COUNTDOWN.panelH, .1, HOUSING);
     const segPos = [[0,.16,1],[.085,.08,0],[.085,-.08,0],[0,-.16,1],[-.085,-.08,0],[-.085,.08,0],[0,0,1]];
     for (let dgt = 0; dgt < 2; dgt++) segPos.forEach(([sx, sy, horiz], k) =>
-      put(13 + dgt * 7 + k, COUNTDOWN.panelX + (dgt ? COUNTDOWN.digitDx : -COUNTDOWN.digitDx) + sx,
+      put(15 + dgt * 7 + k, COUNTDOWN.panelX + (dgt ? COUNTDOWN.digitDx : -COUNTDOWN.digitDx) + sx,
         .1 + sy, .045,
         horiz ? COUNTDOWN.segLen : COUNTDOWN.segThick,
         horiz ? COUNTDOWN.segThick : COUNTDOWN.segHalfH * .875, .02, 0x1a0d08));
@@ -365,7 +375,7 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
         const val = cd[h.axis];
         [Math.floor(val / 10), val % 10].forEach((digit, dgt) =>
           SEGMENTS[digit].forEach((on, k) =>
-            boxes.setColorAt(i * 27 + 13 + dgt * 7 + k,
+            boxes.setColorAt(i * 29 + 15 + dgt * 7 + k,
               color.setHex(on ? LIT[state] : 0x1a0d08))));
       });
       dirty = true;
@@ -378,10 +388,10 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   const stats = {
     mode, junctions: plan.junctions.length, heads: heads.length,
     drawCalls: 3,
-    instances: { poles: heads.length * 3, boxes: heads.length * 27, lenses: heads.length * 6 },
+    instances: { poles: heads.length * 3, boxes: heads.length * 29, lenses: heads.length * 6 },
     countdownPanels: heads.length,
     // approx tris: pole cyl 8seg open = 16, box = 12, lens disc 12seg = 12
-    tris: heads.length * (3 * 16 + 27 * 12 + 6 * 12),
+    tris: heads.length * (3 * 16 + 29 * 12 + 6 * 12),
   };
   return { group, plan, update, stats };
 }

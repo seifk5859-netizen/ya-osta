@@ -165,14 +165,18 @@ export function planDirectionArrows(roadCenters) {
   const arrowV = (x, z, dir) => { // dir=+1 سفر +z، -1 سفر -z
     out.push({ x, z, sx: 0.42, sz: 3.4, ry: 0, shade: 0.92, kind: 'arrow-shaft' });
     for (const sd of [-1, 1])
+      // r199: ry sign flipped — host flat-plane rotation maps local
+      // +y to world (-sin ry, -cos ry), so the old sign drew the
+      // chevron apex toward the approaching driver (arrow pointing
+      // backward). Verified by rotation-matrix derivation + harness.
       out.push({ x: x + sd * 0.62, z: z + dir * 1.95, sx: 0.4, sz: 1.9,
-        ry: sd * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
+        ry: -sd * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
   };
   const arrowH = (x, z, dir) => { // dir=+1 سفر +x (شرق)، -1 سفر -x (غرب)
     out.push({ x, z, sx: 3.4, sz: 0.42, ry: 0, shade: 0.92, kind: 'arrow-shaft' });
     for (const sd of [-1, 1])
       out.push({ x: x + dir * 1.95, z: z + sd * 0.62, sx: 1.9, sz: 0.4,
-        ry: -sd * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
+        ry: sd * dir * 0.72, shade: 0.92, kind: 'arrow-head' }); // r199 sign, see arrowV
   };
   // كل شارع رأسي: حارة +z عند c-3.4 وحارة -z عند c+3.4 (سير يمين)
   for (const c of roadCenters) for (const cz of roadCenters) {
@@ -255,6 +259,65 @@ export function planCornerBollards(roadCenters, roadW = 14) {
   return out;
 }
 
+// شبكة صفراء (box junction) داخل التقاطعات الإشارية الداخلية الـ25
+// (r199): إطار + هاتش قطري أصفر «ممنوع الوقوف داخل التقاطع» — كانت
+// قلوب التقاطعات أسفلت فاضي فالتقاطع مش مقروء من عين السواق.
+// الإطار عند ±6.6م: جوه حافة الزيبرا الداخلية 7.3 بفجوة 0.5م، ولا
+// يلمس خط وقف (12.2) ولا داشات (بتقف على 10.5 من المركز). دهان فقط
+// في نفس bucket الخطوط (صفر draw calls)، وkind='curb-yellow' لأن
+// المضيف يلوّن الأصفر بهذا الاسم فقط. على الرئيسي x=0 الشبكة فوق
+// فجوة الجزيرة عند التقاطع (12م) فلا دهان فوق خرسانة الجزيرة.
+export function planJunctionBoxes(roadCenters) {
+  const out = [], edge = Math.max(...roadCenters.map(Math.abs));
+  const H = 6.6, bw = 0.35, inner = H - bw;
+  for (const cx of roadCenters) for (const cz of roadCenters) {
+    if (Math.abs(cx) === edge || Math.abs(cz) === edge) continue;
+    const shade = 0.82 + 0.18 * hash01(cx + 31, cz - 17);
+    for (const s of [-1, 1]) {
+      out.push({ x: cx, z: cz + s * (H - bw / 2), sx: 2 * H, sz: bw, ry: 0, shade, kind: 'curb-yellow' });
+      out.push({ x: cx + s * (H - bw / 2), z: cz, sx: bw, sz: 2 * inner, ry: 0, shade, kind: 'curb-yellow' });
+    }
+    // هاتش قطري 45°: وتر المربع الداخلي عند إزاحة عمودية t
+    for (let t = -7.2; t <= 7.21; t += 2.4) {
+      const len = 2 * (Math.SQRT2 * inner - Math.abs(t)) - 0.3;
+      if (len < 1) continue;
+      out.push({ x: cx + t / Math.SQRT2, z: cz + t / Math.SQRT2,
+        sx: len, sz: 0.32, ry: Math.PI / 4, shade: shade * 0.94, kind: 'curb-yellow' });
+    }
+  }
+  return out;
+}
+
+// خطوط تحذير عرضية صفراء قبل كل مطب (r199): قضيبان على كل جهة
+// اقتراب (2.6م و3.9م من مركز المطب) بعرض شريط المطب نفسه، فالسواق
+// يشوف التحذير قبل ما العجلة توصل — المطبات كانت بتظهر فجأة في
+// منتصف البلوك. أماكن المطبات مرآة عقد speed-bump.mjs/index.html:
+// طريق رأسي i وبلوك j و(i+j) زوجي، والرئيسي x=0 شريطان حوالين
+// الجزيرة. القضيب منقسم عند داش المنتصف (فجوة 0.7م) فلا دهان فوق
+// دهان بنفس الارتفاع (z-fighting)، ونهاياته قبل خط الحافة 5.85.
+export function planBumpWarnings(roadCenters, avenueX = 0) {
+  const out = [];
+  for (let i = 0; i < roadCenters.length; i++)
+    for (let j = 0; j < roadCenters.length - 1; j++) {
+      if ((i + j) % 2) continue;
+      const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
+      const strips = roadCenters[i] === avenueX
+        ? [[-3.55, 1.95], [3.55, 1.95]] : [[0, 5.2]];
+      for (const [off, half] of strips)
+        for (const side of [-1, 1]) for (const dist of [2.6, 3.9]) {
+          const z = mid + side * dist, shade = 0.88 + 0.12 * hash01(i * 7 + j, dist * 10);
+          if (roadCenters[i] === avenueX) {
+            out.push({ x: off, z, sx: (half - 0.3) * 2, sz: 0.42, ry: 0, shade, kind: 'curb-yellow' });
+          } else {
+            for (const s of [-1, 1])
+              out.push({ x: roadCenters[i] + s * (0.35 + (half - 0.3 - 0.35) / 2), z,
+                sx: half - 0.65, sz: 0.42, ry: 0, shade, kind: 'curb-yellow' });
+          }
+        }
+    }
+  return out;
+}
+
 // تجميعة الرئيسي الجاهزة للمضيف: دهان (داشات+حواف+أسهم+تحذير منحدر)
 // + أوتاد منحدرات + زيبرا/وقف الحاليين بدرجة ممسوحة خفيفة.
 export function planMainStreetMarkings(roadCenters, roadW = 14, block = 60, medianSegments = []) {
@@ -265,6 +328,7 @@ export function planMainStreetMarkings(roadCenters, roadW = 14, block = 60, medi
     bollards: planCornerBollards(roadCenters, roadW),
     paint: [...planWornLaneDashes(roadCenters, 360, medianSegments),
       ...planEdgeLines(roadCenters, roadW), ...planDirectionArrows(roadCenters),
+      ...planJunctionBoxes(roadCenters), ...planBumpWarnings(roadCenters),
       ...ramps.paint, ...zebra],
     wedges: ramps.wedges,
   };
