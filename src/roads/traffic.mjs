@@ -100,6 +100,55 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise = 9 } = {}) {
   };
 }
 
+export const SPAWN_MIN_GAP = LANE_OFFSET * 2; // 6.8م: فصل الحارتين المتعاكستين بالضبط
+
+/**
+ * إنشاء أسطول مرور بلا تداخل عند t=0: السحب العشوائي الحر كان يضع مراكز
+ * أقرب من طول العربية (4.2م) في 13.6% من بذور 16 عربية و65% عند 40،
+ * وأسوأها 0.52م — تداخل بصري وفرملة IDM فورية من أول إطار. هنا نعيد
+ * سحب (الحافة، s) فقط حتى تبتعد العربية 6.8م إقليديًا عن كل موضوعة
+ * (فصل الحارة المعاكسة نفسه، فلا نرفض جوارًا مشروعًا، وفجوة الصدام
+ * 2.6م فوق s0=2.0)، والسرعة وcruise تُسحبان بعد القبول: بذرة كان
+ * إنشاؤها نظيفًا أصلًا تطلع بنفس الأسطول ونفس تيار rng بتًا ببت،
+ * فلا تتغير خطوط الأساس إلا للبذور المتداخلة فعلًا. المحاولات محدودة
+ * (32) وعند استنفادها على شبكة مشبعة نأخذ أفضل مرشح (maximin) بدل
+ * حلقة لا نهائية. avoid نقاط {x,z,gap} يجب احترامها أيضًا (بدء اللاعب
+ * مثلًا بفجوة 15م) وتدخل في هامش القبول والاختيار الاحتياطي معًا.
+ */
+export function spawnVehicles(graph, count, rng = Math.random,
+  { minGap = SPAWN_MIN_GAP, maxAttempts = 32, avoid = [] } = {}) {
+  const edges = graph && Array.isArray(graph.edges) ? graph.edges : [];
+  const draw = typeof rng === 'function' ? rng : Math.random;
+  const n = Math.max(0, Math.floor(finite(count, 0)));
+  const gap = clamp(minGap, 0, 100);
+  const tries = Math.max(1, Math.floor(finite(maxAttempts, 32)));
+  const avoidPts = (Array.isArray(avoid) ? avoid : [])
+    .filter(a => a && Number.isFinite(a.x) && Number.isFinite(a.z))
+    .map(a => ({ x: a.x, z: a.z, gap: clamp(finite(a.gap, gap), 0, 100) }));
+  const vehicles = [], placed = [];
+  for (let i = 0; i < n && edges.length; i++) {
+    let best = null;
+    for (let a = 0; a < tries; a++) {
+      const edge = edges[Math.min(edges.length - 1,
+        Math.floor(clamp(draw(), 0, 0.999999) * edges.length))];
+      const s = 10 + clamp(draw(), 0, 0.999999) * 40;
+      const p = positionOnEdge(graph, edge, s);
+      // الهامش: أضيق فائض فوق المطلوب، من الموضوعات ومن نقاط avoid
+      let margin = Infinity;
+      for (const q of placed)
+        margin = Math.min(margin, Math.hypot(p.x - q.x, p.z - q.z) - gap);
+      for (const q of avoidPts)
+        margin = Math.min(margin, Math.hypot(p.x - q.x, p.z - q.z) - q.gap);
+      if (!best || margin > best.margin) best = { edge, s, p, margin };
+      if (margin >= -1e-9) break;
+    }
+    placed.push(best.p);
+    vehicles.push(makeVehicle(best.edge, { s: best.s,
+      speed: 5 + clamp(draw(), 0, 1) * 5, cruise: 7 + clamp(draw(), 0, 1) * 6 }));
+  }
+  return vehicles;
+}
+
 const edgeDir = e => (e.vertical ? { x: 0, z: e.dir } : { x: e.dir, z: 0 });
 const rightOf = f => ({ x: -f.z, z: f.x }); // جنوبًا (0,1) يمينه غرب (-1,0) زي مصر
 
