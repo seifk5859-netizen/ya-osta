@@ -1,7 +1,7 @@
 // اختبارات أعمدة جزيرة x=0 وعامل الغسق (تمارا) — node --test tests/lamps.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LAMPS, STREET_LAMP_CLEAR, duskFactor, guardStreetLamps, lampGlowIntensity, planMedianLamps, validateLamps } from '../src/roads/lamps.mjs';
+import { CORNICHE_SLAB_Z, LAMPS, NORTH_ROW_Z, STREET_LAMP_CLEAR, duskFactor, guardStreetLamps, lampGlowIntensity, planMedianLamps, validateLamps } from '../src/roads/lamps.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 
@@ -100,4 +100,15 @@ test('خطة المدينة: لا عمود في زيبرا/أسفلت/بنزين
       assert.ok(Math.abs(l.x - cx) >= STREET_LAMP_CLEAR - 1e-9, `عمود ${l.x},${l.z} قرب طريق رأسي ${cx}`);
     assert.ok(!(l.x > 30 && l.x < 52 && l.z > 30 && l.z < 52), 'عمود داخل قطعة البنزينة');
   }
+});
+
+test('صف الكورنيش الشمالي: لا عمود غائص في البلاطة ولا مكرر لصفها (حزمة s)', () => {
+  const plan = planCity(20261230);
+  assert.equal(plan.lamps.length, 64); // العدد محفوظ: نقل لا حذف
+  assert.ok(plan.lamps.every(l => l.z > CORNICHE_SLAB_Z), 'عمود على بلاطة الكورنيش z<=-188');
+  assert.equal(plan.lamps.filter(l => l.z === NORTH_ROW_Z).length, 9); // رصيف c=-180 الجنوبي
+  const r = guardStreetLamps([{ x: 23.5, z: -188.4 }], centers);
+  assert.deepEqual(r.lamps, [{ x: 23.5, z: NORTH_ROW_Z }]);
+  assert.equal(r.moved, 1);
+  assert.equal(guardStreetLamps(r.lamps, centers).moved, 0); // قائم بذاته
 });
