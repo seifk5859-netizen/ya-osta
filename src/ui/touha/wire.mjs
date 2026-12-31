@@ -210,7 +210,7 @@ function attachTouhaUiInner(opts = {}) {
   let suspended = false, gestured = false, hiddenAccum = 0, suspendedSince = null, lastStaminaPct = null, lastNavObj = null, lastNavRaw = null; // إخفاء/بلور/مكالمة: إسكات فوري وبوابة على syncAudio/sfx
   const gesture = () => { if (destroyed) return; gestured = true; const wasS = suspended; suspended = false;
     if (snd.unlocked !== true) safe(() => snd.unlock?.());
-    if (wasS && !paused && !doc.hidden) { safe(() => snd.setRadioPaused?.(false)); safe(() => snd.setCabin?.(lastCabin)); // r72 إيماءة قبل focus لا تقتل الراديو للأبد if (lastAmbience > 0.01) safe(() => snd.setAmbience?.(lastAmbience));
+    if (wasS && !paused && !doc.hidden) { safe(() => snd.setRadioPaused?.(false)); safe(() => snd.setCabin?.(lastCabin)); /* commentSwallow142 r72 إيماءة قبل focus لا تقتل الراديو للأبد، والتعليق السطري كان يبلع استعادة الأجواء فإيماءة تفك التعليق قبل focus تسيب الشارع ساكتًا لو المضيف change-only */ if (lastAmbience > 0.01) safe(() => snd.setAmbience?.(lastAmbience));
       safe(() => { if (hud?.hornHeld?.() > 0) snd.setHorn?.(true); }); } }; // r60: إيماءة سبقت focus لا تبلع استعادة الأجواء/الكابينة/الكلاكس الممسوك // المستمع يفضل: سياق اتقطع يرجع بأول إيماءة
   const onSuspend = () => { if (destroyed || suspended) return; suspended = true; suspendedSince = Date.now();
     try { snd.stopEngine?.(); snd.setHorn?.(false); snd.stopAmbience?.(); snd.stopTransients?.(); snd.setRadioPaused?.(true); } catch {}
@@ -299,7 +299,7 @@ function attachTouhaUiInner(opts = {}) {
         : chargeAboveLatch <= hiddenLeft * 0.00005 ? chargeAboveLatch / 0.00005
         : hiddenLeft + (chargeAboveLatch - hiddenLeft * 0.00005) / openRate;
       const first = Math.min(elapsed, deathIn);
-      announceTick(tickOffer(phone, first)); if (destroyed || gen0 !== resetGen) return false; // reset من onOffer: زمن اللعبة القديمة لا يخصم من الجديدة /* destroy من onOffer: لا خصم بطارية بعد التدمير */ { const o = phone.offer; const k = o ? o.kind + ':' + o.id : null; if (o && o.expiresIn <= 5 && o.expiresIn > 0 && urgentWarnedKey !== k) { urgentWarnedKey = k; if (audible()) safe(() => snd.sfx?.('lowBattery')); buzz(60); } if (!o) urgentWarnedKey = null; } // إنذار أخير صوت+اهتزاز مرة، لا نبض بصري بس في دوشة الشارع
+      announceTick(tickOffer(phone, first)); if (destroyed || gen0 !== resetGen) return false; /* commentSwallow142 reset من onOffer: زمن اللعبة القديمة لا يخصم من الجديدة، وdestroy من onOffer: لا خصم بطارية بعد التدمير، والتعليق السطري كان يبلع إنذار آخر 5 ثوانٍ كله فلا صوت ولا اهتزاز والعرض بيخلص */ { const o = phone.offer; const k = o ? o.kind + ':' + o.id : null; if (o && o.expiresIn <= 5 && o.expiresIn > 0 && urgentWarnedKey !== k) { urgentWarnedKey = k; if (audible()) safe(() => snd.sfx?.('lowBattery')); buzz(60); } if (!o) urgentWarnedKey = null; } // إنذار أخير صوت+اهتزاز مرة، لا نبض بصري بس في دوشة الشارع
       const openBefore = openPre, deadBefore = deadPre; // تحول خارجي (بطارية صفر من المضيف) يُلقط كتحول
       drainFor(first); if (first === deathIn && elapsed >= deathIn) { phone.battery = 0.05; phone.dead = true; phone.open = false; } // battLatch118 فاصلة عائمة عند اللاتش من الناحيتين: الموت يثبت عند 5% بالضبط لا 4.9999999% ولا فوقها
       if (elapsed > first) drainFor(elapsed - first); // خطوة كبيرة تساوي تقسيمها، والعروض تنتهي بزمنها الحقيقي
