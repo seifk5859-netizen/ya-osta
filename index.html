@@ -238,7 +238,7 @@
     try { st = window.__yaState ? window.__yaState() : null; } catch (e) {}
     if (st) {
       m.speedKmh = st.speedKmh; m.gear = st.gear; m.handbrake = st.handbrake;
-      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn;
+      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn; m.throttle = st.throttle; m.accel = st.accel; m.pedBlock = st.pedBlock; m.collideBlock = st.collideBlock;
       m.pos = st.pos; m.started = st.started; m.phase = st.phase; m.mode = st.mode;
     } else {
       var sv = document.getElementById('speedVal'), gv = document.getElementById('gearVal');
@@ -253,7 +253,7 @@
       ' geometries=' + m.geometries + ' textures=' + m.textures + ' programs=' + m.programs +
       ' jsHeapMB=' + m.jsHeapMB + ' load=' + m.load + ' t=' + m.loadSec + 's screen=' + m.screen +
       ' speedKmh=' + m.speedKmh + ' gear=' + m.gear + ' handbrake=' + m.handbrake +
-      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' driveWhy=' + m.driveWhy +
+      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' throttle=' + m.throttle + ' accel=' + m.accel + ' pedBlock=' + m.pedBlock + ' collideBlock=' + m.collideBlock + ' driveWhy=' + m.driveWhy +
       ' pos=' + m.pos + ' started=' + m.started + ' phase=' + m.phase + ' mode=' + m.mode;
   }
   var cells = [['FPS', 'fps'], ['FPS avg', 'fpsAvg'], ['FPS min', 'fpsMin'], ['Frame ms', 'frameMs'],
@@ -2715,7 +2715,7 @@ function hudSet(id, prop, value) {
 }
 let lastSpeedKmh = -1, lastGearTxt = '', lastSpeedAria105 = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت
 let gearboxMode = save.gearbox === 'manual' ? 'manual' : 'auto', manualGear = Math.min(5, Math.max(-1, Math.round(+save.manualGear || (save.gearbox === 'manual' ? 0 : 1)))), engineStalled = false; // r162 الفتيس من الحفظ الرئيسي لا افتراضي D // r71 seq432 فتيس، معلن قبل HUD — r87 كان مبلوعًا في تعليق r86 فغير معلن: ReferenceError في السواقة/HUD = تجميد سرعة 0
-let handbrakeOn = false, clutchPulseS = 0, stallTimerS = 0, driveWhyTxt = ''; let prepGoalHoldUntil162 = 0; let turnSignal163 = 0, turnSignalUntil163 = 0, turnSignalSteered163 = false; // r163 غماز يدوي Z/X يفصل بعد اللفة أو مهلة
+let handbrakeOn = false, clutchPulseS = 0, stallTimerS = 0, driveWhyTxt = ''; let lastDriveDiag1149 = { throttle: 0, pedBlock: false, collideBlock: false }; // تشخيص تامر seq835: الدعسة الواصلة للمحرك فعلًا وحابسا المشاة/التصادم، لا نية الدوس بس let prepGoalHoldUntil162 = 0; let turnSignal163 = 0, turnSignalUntil163 = 0, turnSignalSteered163 = false; // r163 غماز يدوي Z/X يفصل بعد اللفة أو مهلة
 function toggleTurnSignal163(side) { // مصدر واحد للكيبورد واللمس: دوسة نفس الجهة تقفل، والعكس تبدّل
   if ((side !== -1 && side !== 1) || !game.started || heroMode !== 'drive') return false;
   turnSignal163 = turnSignal163 === side ? 0 : side;
@@ -3847,7 +3847,8 @@ function step(dt) {
         if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; const guide156 = why && !why.blocked; el.style.background = guide156 ? '#123a2ae6' : ''; el.style.borderColor = guide156 ? '#66bb6a' : ''; el.style.color = guide156 ? '#c8e6c9' : ''; } } } // liveRegion101: قوسا الإغلاق قبل التعليق، كانا مبتلعين فيه فكسرا syntax من r101
     const manualDrive = gearboxMode !== 'manual' || (!clutchIn && manualGear !== 0 && !engineStalled);
     const fuelBefore156 = vehicle.fuelLiters;
-    stepVehicle(vehicle, { throttle: gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0, // أوتوماتيك لا يموت بغيار مانويل قديم
+    const throttle1149 = gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0;
+    stepVehicle(vehicle, { throttle: throttle1149, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: brake && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
       brake: brake && (player.speed > 0.35 || player.speed < -0.35 || (gearboxMode === 'manual' && manualGear !== -1)) ? 0.8 : 0, // فرامل تمسك في المور/الأول وتوقف الريفرس السريع، والرجوع بس في R/أوتوماتيك من وقوف
       handbrake: hand, steer: steerTarget }, dt);
@@ -3864,7 +3865,8 @@ function step(dt) {
     player.heading = vehicle.heading - Math.PI;
     player.speed = vehicle.speed; player.steer = vehicle.steer;
     buildingHitCd = Math.max(0, buildingHitCd - dt); pedHitCd = Math.max(0, pedHitCd - dt);
-    if (collideOBB(player.pos, player.heading, prevX, prevZ)) { step.lastCollideAt = performance.now();
+    const collideHit1149 = collideOBB(player.pos, player.heading, prevX, prevZ);
+    if (collideHit1149) { step.lastCollideAt = performance.now();
       vehicle.x = player.pos.x; vehicle.z = player.pos.z;
       if (Math.abs(player.speed) > 4 && buildingHitCd <= 0) {
         buildingHitCd = .8;
@@ -3887,6 +3889,7 @@ function step(dt) {
       { const ap = activePassengerPos();
         if (!pedHit && ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z)) pedHit = true; }
       if (pedHit) step.lastPedBlockAt = performance.now(); // سبب معلن في بانر الوقوف لا سرعة0 صامتة
+      lastDriveDiag1149 = { throttle: throttle1149, pedBlock: pedHit, collideBlock: collideHit1149 };
       if (pedHit && Math.abs(player.speed) > .02) {
         vehicle.speed = 0; // r76 وقوف كامل لا زحف خلال جسم ماشي بدوسة مستمرة تحت عتبة 0.35
         player.speed = vehicle.speed;
@@ -5007,7 +5010,7 @@ function animate() {
     const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
     if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
 }
-window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
+window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', throttle: lastDriveDiag1149.throttle, accel: Math.round((vehicle.accel || 0) * 100) / 100, pedBlock: lastDriveDiag1149.pedBlock, collideBlock: lastDriveDiag1149.collideBlock, gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
 clearPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // قبل البدء لا راكب مكشوف: أول عرض بعد البدء ببانر قبول/رفض // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 
