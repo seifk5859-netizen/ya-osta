@@ -335,10 +335,34 @@ function substep(v, input, dt) {
   // than the drive force holds the car at exactly 0 instead of
   // creeping one substep of drive accel per frame, and it brakes
   // all the way to a stop, never pushing the car backwards.
+  // r303: engine braking reads the gear actually engaged (the one
+  // from the end of last substep; the map below may shift later in
+  // this one, a 1/60 s lag no driver can feel). It used to be one
+  // speed-only rate, so lifting off at 60 km/h in manual 2nd and
+  // 5th both reached 35.1 km/h after 10 s — downshifting for a
+  // descent did nothing. Lower gear = more engine rpm per road
+  // speed = stronger braking; neutral (manual 0) disconnects the
+  // engine and coasts on drag/rolling alone, reverse sits near
+  // 1st but gentler for its low speeds. A corrupt gear (2.5/NaN)
+  // brakes as neutral rather than guessing a gear, and a forward
+  // gear while rolling backward (or reverse while rolling
+  // forward) contributes nothing. The 1.4 cap binds only above
+  // ~97 km/h in 1st (base there is 0.79), so 1st/2nd stay
+  // distinct at town speeds: at 60 the rates are 1.05/0.88/0.67/
+  // 0.50/0.35 before the mass ratio. Still open: no rpm term
+  // inside a gear, no per-class (diesel/motorcycle) factors, no
+  // clutch input, and the economy auto still upshifts on lift-off
+  // so the strong end shows mainly in manual/downshift use.
+  const ENGINE_BRAKE_GEAR = [0, 1.8, 1.5, 1.15, 0.85, 0.6];
+  const gearFactor = startSpeed > 0 &&
+      Number.isInteger(v.gear) && v.gear >= 1 && v.gear <= 5
+    ? ENGINE_BRAKE_GEAR[v.gear]
+    : startSpeed < 0 && v.gear === -1 ? 1.2 : 0;
   const engineBrake = v.fuelLiters > 0 && speedAbs > 0.5 &&
     ((startSpeed > 0 && rawThrottle === 0) ||
      (startSpeed < 0 && rawReverse === 0))
-    ? Math.min(0.9, 0.25 + speedAbs * 0.02) * (p.mass_kg / effMass) : 0;
+    ? Math.min(1.4, Math.min(0.9, 0.25 + speedAbs * 0.02) *
+        gearFactor * (p.mass_kg / effMass)) : 0;
   const brakePedal = Math.max(brake,
     rawReverse > 0 && startSpeed > 0 ? rawReverse : 0,
     rawThrottle > 0 && startSpeed < 0 ? rawThrottle : 0,
@@ -448,8 +472,8 @@ function substep(v, input, dt) {
   // open: no rpm slew (each shift still steps the needle), no
   // longer anti-reversal lock beyond the dwell, one map and
   // 4100 ceiling for every class (diesel truck/microbus maps
-  // differ), engine braking does not depend on gear, and fuel
-  // burn does not read gear/rpm yet.
+  // differ), and fuel burn does not read gear/rpm yet.
+  // Engine braking by gear landed in r303 (above).
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
   if (input.manual || v.speed < -0.1) {
     if (v.speed < -0.1 && !input.manual) v.gear = -1;
