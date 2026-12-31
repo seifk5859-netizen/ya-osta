@@ -421,11 +421,14 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.shopShutterTopY, 2.95);
   assert.ok(Math.abs(city.stats.shopShutterTopY -
     city.stats.shopShutterClosedBottomY - 2.77) < 1e-9);
-  assert.equal(city.stats.shopShutterClosedSlats, 15);
-  assert.equal(city.stats.shopShutterHalfSlats, 9);
+  assert.equal(city.stats.shopShutterClosedSlats, 30); // 23:45 خطوة .0923م حقيقية بأمر سيف seq1418
+  assert.equal(city.stats.shopShutterHalfSlats, 17);
   assert.ok((city.stats.shopShutterTopY -
     city.stats.shopShutterClosedBottomY) /
-    city.stats.shopShutterClosedSlats <= .185, 'closed slat pitch');
+    city.stats.shopShutterClosedSlats <= .10, 'closed slat pitch');
+  assert.ok((city.stats.shopShutterTopY -
+    city.stats.shopShutterHalfBottomY) /
+    city.stats.shopShutterHalfSlats <= .10, 'half slat pitch');
   assert.ok(city.stats.shopShutterLockY - .11 <= .30 &&
     city.stats.shopShutterLockY + .11 > .30, 'lock on bottom bar');
   assert.ok(city.stats.shopShuttersClosed > 0 &&
@@ -446,13 +449,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopInteriorFridgeMaxW <= 1.66,
     `fridge width ${city.stats.shopInteriorFridgeMaxW}`);
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
-  assert.equal(city.stats.facadeLowDropQuads, 2737); // 18:45: -131 سطح حزام محذوف أصلًا تمويلًا // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
-  assert.equal(city.stats.facadeLowDropTris, 5474);
+  assert.equal(city.stats.facadeLowDropQuads, 2667); // 23:45: -70 سطح قضيب إطار يافطة سفلي محذوف أصلًا تمويلًا للشيش // 18:45: -131 سطح حزام محذوف أصلًا تمويلًا // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
+  assert.equal(city.stats.facadeLowDropTris, 5334);
   assert.equal(city.stats.lowSillQuads, 122); // 19:45: عتبة شباك دور>=2 وجه علوي فوق مغلّف كاميرا 6.5م حُذفت تمويلًا (أمامي دور2 -524 chunk/Low) وعتبة دور1 وحدها في Low // 18:30: عتبة دور3 انتقلت detail تمويلًا للسور المفتوح (كانت 646) // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
   assert.equal(city.stats.balconyLowQuads, 2603); // 00:00: +188 كوبنج سور // 22:30: +376 وجه خد داخلي (188x2) من هامش السقف 838->86 // 21:30: +376 غطاء قمة خد (188x2) ممولة بأحذية ركاب مدفونة -1500 مثلث // 20:45: خدّا دور3 في Low +116 quad ممولة بعارضة مقعد مواقف مدفونة داخل بلاطة الرصيف -300 مثلث // 20:15: خدّا دور2 في Low +116 quad ممولة بوجوه مدينة مدفونة  // 19:45: قوائم سور أدوار1-3 من 2 إلى 4 (+260 quad) // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 0); // 18:45: خدّا دور4 رجعا Low وخدّا2-3/صدر5 حُذفا تمويلًا فلا lowDrop بلكونة // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
-  assert.equal(city.stats.hiddenFaceBoxes, 1056); // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
-  assert.equal(city.stats.hiddenFaceTrisSaved, 11682); // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
+  assert.equal(city.stats.hiddenFaceBoxes, 1230); // 23:45: +138 شريحة شيش +36 سكة/قضيب قاع وجه+جانب/سطح // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
+  assert.equal(city.stats.hiddenFaceTrisSaved, 13282); // 23:45: +1104 شرائح +216 سكك/قضيب +280 سطح إطار يافطة // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -633,8 +636,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // 00:00 كوبنج سور +376 مموّلًا بظهر إطارات زجاج مواقف
   // مدفون -480 فوق رأس ce ‏120970 فالصافي 120866، هامش
   // 134 تحت سقف 121000 الثابت بلا رفعه.
-  assert.ok(city.stats.chunkTris <= 120866,
-    `chunkTris ${city.stats.chunkTris} فوق 120866 بعد كوبنج السور`);
+  // 23:45 شيش سماح بأمر سيف seq1418: شرائح 15/9->30/17
+  // +276 مثلثًا، مموّلة 216 سكك/قضيب قاع الشيش و280 سطح
+  // قضيب إطار اليافطة السفلي فصافي -220 وchunkTris 120646،
+  // هامش 354 تحت سقف 121000 الثابت بلا رفعه.
+  assert.ok(city.stats.chunkTris <= 120646,
+    `chunkTris ${city.stats.chunkTris} فوق 120646 بعد شيش 23:45`);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة

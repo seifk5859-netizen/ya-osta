@@ -3400,6 +3400,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         if (faceOnly === 'faceTop') { openingQuads.push(
           [P(u0, y1, n - d / 2), P(u1, y1, n - d / 2), P(u1, y1, n + d / 2),
            P(u0, y1, n + d / 2), col, [0, 1, 0]]); tris = 4; }
+        // 23:45 سكة شيش: وجه + جانبها الداخلي فقط (الخارجي ملاصق
+        // لعمود الواجهة والسطح تحت العتب والقاع على الرصيف/قضيب
+        // القاع): 4 مثلثات بدل صندوق trim بـ10، تموّل شرائح الشيش
+        // الأدق تحت. faceSide1 جانب u1 وfaceSide0 جانب u0.
+        if (faceOnly === 'faceSide1') { openingQuads.push(
+          [P(u1, y0, n + d / 2), P(u1, y0, n - d / 2),
+           P(u1, y1, n - d / 2), P(u1, y1, n + d / 2),
+           col, [tan[0], 0, tan[1]]]); tris = 4; }
+        if (faceOnly === 'faceSide0') { openingQuads.push(
+          [P(u0, y0, n - d / 2), P(u0, y0, n + d / 2),
+           P(u0, y1, n + d / 2), P(u0, y1, n - d / 2),
+           col, [-tan[0], 0, -tan[1]]]); tris = 4; }
         // 18:00 مقبض زعنفة T: وجه أمامي عند n+d/2 وزعنفة عمودية
         // على الواجهة في منتصفه من n-d/2 (مدفونة خلف الحشوة) إلى
         // ظهر الوجه، وجهان متعاكسان لأن خامة الفتحات أحادية الوجه
@@ -3848,7 +3860,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         }
         // شيش صاج لمحل مقفول/نصف مقفول (سماح): شرائح أفقية حقيقية في
         // نفس trim bucket المدمج أمام البايات (وجهها .20م، خلف الأعمدة
-        // .33م) بلا أطلس ولا draw calls. الشريحة 0.17م بخطوة 0.185م،
+        // .33م) بلا أطلس ولا draw calls. الشريحة بخطوة حقيقية ~0.09م (سماح 23:45 بأمر سيف seq1418: كانت 0.185م أخشن من الحقيقي 0.075-0.10م بمرتين)،
         // ألوان مجلفنة/مدهونة متناوبة خفيفة، سكتا جانب وقضيب قاع وقفل.
         if (cs) {
           const topY = 2.95, botY = cs === 2 ? .18 : 1.42; // قاع المقفول على وش الرصيف .18م (كان stallH-.02=.26-.34م ففجوة .08-.16م فوق الرصيف تبيّن القاعدة؛ سماح 17:45) والنصف ثابت 1.42م فوق سقف البضاعة 1.40م
@@ -3856,13 +3868,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const shutC = [C(0x8d99a3), C(0x7e8b94), C(0x6f7d84)];
           // خطوة مضبوطة على الارتفاع فتنتهي آخر شريحة عند botY تمامًا،
           // لا تتجاوزه .165م وتترك القضيب عائمًا فوق الحافة (فحص agent03/10)
-          const nSlat = Math.ceil((topY - botY) / .185), pitch = (topY - botY) / nSlat;
+          const nSlat = Math.ceil((topY - botY) / .0925), pitch = (topY - botY) / nSlat; // مقفول 30 شريحة بخطوة .0923م ونصف 17 بخطوة .090م
           for (let si = 0; si < nSlat; si++)
             put(b, u, topY - pitch * (si + .5), .19, W - .06, pitch, .05, shutC[si % 3], trimMats, trimColors, false, true); // وجه فقط: ظهر الشريحة نحو الزجاج وطرفاها خلف السكتين
           // سكتا جانب داخل الفتحة ملاصقتان لوجه العمود الداخلي، لا مدفونتين فيه
-          put(b, u - W / 2 + .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
-          put(b, u + W / 2 - .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
-          put(b, u, botY + .06, .21, W - .02, .12, .09, C(0x3d454c)); // قضيب قاع على الحافة
+          put(b, u - W / 2 + .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a), trimMats, trimColors, false, 'faceSide1');
+          put(b, u + W / 2 - .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a), trimMats, trimColors, false, 'faceSide0');
+          put(b, u, botY + .06, .21, W - .02, .12, .09, C(0x3d454c), trimMats, trimColors, false, 'faceTop'); // قضيب قاع: وجه+سطح، بطن النصف عند 1.42م لا يُرى من عين الشارع
           if (cs === 2) put(b, u, .29, .245, .16, .22, .06, C(0x2b2f33)); // قفل على قضيب القاع (.18-.30م) يلامس وجه الشرائح .215؛ كان مركز .58م عائمًا فوق القضيب بفجوة شرائح مكشوفة (سماح 17:45)
         } }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
@@ -3872,7 +3884,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // قضيبا الإطار الأفقيان: غطاءا طرفيهما مغطيان بقائمي الإطار بنفس اللون
       // والمستوى (z-fighting) فبلا جوانب: -8 مثلثات/يافطة، Low كما هو (سماح 14:45)
       put(b, u, sg.y + sg.h / 2 + .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'noSides');
-      put(b, u, sg.y - sg.h / 2 - .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'noSides');
+      put(b, u, sg.y - sg.h / 2 - .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'frontOnly'); // 23:45 سطحه عند قاع اليافطة فوق عين الشارع لا يُرى منها، حذفه يموّل شرائح الشيش (عيب معلن: شق من كاميرا عالية قريبة)
       // قائما الإطار: سطحهما وبطنهما منطبقان تمامًا على سطح القضيب
       // العلوي وبطن السفلي وبنفس اللون والعمق، فحذفهما يزيل
       // z-fighting ولا يغير بكسلًا: -8 مثلثات/يافطة، و-4 في Low
@@ -6649,7 +6661,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     landmarkBoxes, landmarkTris: landmarkBoxes * 10,
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
-    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, shopShuttersClosed, shopShuttersHalf, shopShutterClosedBottomY: .18, shopShutterHalfBottomY: 1.42, shopShutterTopY: 2.95, shopShutterClosedSlats: 15, shopShutterHalfSlats: 9, shopShutterLockY: .29, shopInteriorStretchAfterMax: +shopInteriorStretchAfterMax.toFixed(3), shopInteriorRepeatMax: +shopInteriorRepeatMax.toFixed(3), shopInteriorFridgeMaxW: 1.66, // 17:45 قاع الشيش المقفول على الرصيف وقفله على قضيب القاع // 17:00 تحت قاع العارضة 3.22
+    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, shopShuttersClosed, shopShuttersHalf, shopShutterClosedBottomY: .18, shopShutterHalfBottomY: 1.42, shopShutterTopY: 2.95, shopShutterClosedSlats: 30, shopShutterHalfSlats: 17, shopShutterLockY: .29, shopInteriorStretchAfterMax: +shopInteriorStretchAfterMax.toFixed(3), shopInteriorRepeatMax: +shopInteriorRepeatMax.toFixed(3), shopInteriorFridgeMaxW: 1.66, // 17:45 قاع الشيش المقفول على الرصيف وقفله على قضيب القاع // 17:00 تحت قاع العارضة 3.22
     // عمق واجهة r199 في Mesh المباني القائم (صفر draws، يظهر Low)
     facadeDepthItems: facadeDepth.items.length,
     facadeDepthCornices: facadeDepth.cornices,
