@@ -381,6 +381,26 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     `blade clearance ${city.stats.shopBladePanelBottomY - .18}`);
   assert.ok(Math.abs(city.stats.shopBladePanelTopY -
     city.stats.shopBladePanelBottomY - .72) < 1e-9);
+  // 17:45 الشيش المقفول كليًا ينزل لوش الرصيف .18م بلا فجوة (كان
+  // قاعه stallH-.02 = .26-.34م)، والنصف ثابت 1.42م، والقفل على
+  // قضيب القاع .18-.30م لا عائمًا عند .58م. الشرائح 15 كما هي.
+  assert.equal(city.stats.shopShutterClosedBottomY, .18);
+  assert.equal(city.stats.shopShutterHalfBottomY, 1.42);
+  assert.equal(city.stats.shopShutterTopY, 2.95);
+  assert.ok(Math.abs(city.stats.shopShutterTopY -
+    city.stats.shopShutterClosedBottomY - 2.77) < 1e-9);
+  assert.equal(city.stats.shopShutterClosedSlats, 15);
+  assert.equal(city.stats.shopShutterHalfSlats, 9);
+  assert.ok((city.stats.shopShutterTopY -
+    city.stats.shopShutterClosedBottomY) /
+    city.stats.shopShutterClosedSlats <= .185, 'closed slat pitch');
+  assert.ok(city.stats.shopShutterLockY - .11 <= .30 &&
+    city.stats.shopShutterLockY + .11 > .30, 'lock on bottom bar');
+  assert.ok(city.stats.shopShuttersClosed > 0 &&
+    city.stats.shopShuttersHalf > 0,
+    `shutters closed ${city.stats.shopShuttersClosed} half ${city.stats.shopShuttersHalf}`);
+  assert.ok(city.stats.shopShuttersClosed +
+    city.stats.shopShuttersHalf <= plan.signs.length);
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
   assert.equal(city.stats.facadeLowDropQuads, 3130); // 16:30: -393 سطح عمود ركن/تاج محذوف أصلًا لا ساقط في Low (كان 3523)
   assert.equal(city.stats.facadeLowDropTris, 6260);
