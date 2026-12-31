@@ -674,7 +674,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r117 · 2026-12-31'; // توحة جولة 117 فوق رأس 3e067e332039: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r118 · 2026-12-31'; // توحة جولة 118 فوق رأس 97fbe36ff686: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2269,7 +2269,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
                  lookReturning = r.phase === 'end'; },
   onAction: a => { if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
-                   else if (a === 'charge') { if (heroMode !== 'drive') toast('الشحن في العربية، ارجع اركب الأول 🔌'); else { const batt = slice?.charge?.(90); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}%` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن عربية: +18% يرجّعه فوق حد الموت، لا موت للأبد
+                   else if (a === 'charge') { if (heroMode !== 'drive') toast('الشحن في العربية، ارجع اركب الأول 🔌'); else { const batt = slice?.charge?.(90); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}%` : 'الموبايل بيشحن في العربية 🔌'); } } // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
   onSettings: applyQuality,

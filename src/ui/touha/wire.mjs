@@ -292,8 +292,8 @@ function attachTouhaUiInner(opts = {}) {
       let hiddenLeft = Math.min(elapsed, hiddenAvail);
       const consumeHidden = sec => { if (sec <= hiddenAccum) hiddenAccum -= sec;
         else { const rest = hiddenAvail - sec; hiddenAccum = 0; suspendedSince = suspendedSince !== null ? Date.now() - Math.max(0, rest) * 1000 : null; } };
-      const drainFor = sec => { const h = Math.min(sec, hiddenLeft); if (h > 0) { drainBattery(phone, h, false); consumeHidden(h); hiddenLeft -= h; }
-        if (sec > h) drainBattery(phone, sec - h, !!phone.open); }; // الجزء المخفي بمعدل مقفول ولو اللوحة كانت مفتوحة قبل الإخفاء
+      const drainFor = sec => { const h = Math.min(sec, hiddenLeft); if (batteryDead(phone)) { if (h > 0) { consumeHidden(h); hiddenLeft -= h; } return; } /* battLatch118 موبايل ميت عند لاتش 5% ما يكملش تفريغ لصفر: رفاعي seq616 شاف 24%→0 في دقائق ثم شحنة +18% نزلت 15% حسب مدة الموت؛ دلوقتي يقف عند 5% والشحنة تنزل 23% دايمًا، والزمن المخفي يستهلك عشان ما يخصمش بعد الإحياء */ if (h > 0) { drainBattery(phone, h, false); consumeHidden(h); hiddenLeft -= h; }
+        if (sec > h && !batteryDead(phone)) drainBattery(phone, sec - h, !!phone.open); }; // الجزء المخفي بمعدل مقفول ولو اللوحة كانت مفتوحة قبل الإخفاء
       const chargeAboveLatch = phone.battery - 0.05;
       const deathIn = batteryDead(phone) || chargeAboveLatch <= 0 ? Infinity
         : chargeAboveLatch <= hiddenLeft * 0.00005 ? chargeAboveLatch / 0.00005
@@ -301,7 +301,7 @@ function attachTouhaUiInner(opts = {}) {
       const first = Math.min(elapsed, deathIn);
       announceTick(tickOffer(phone, first)); if (destroyed || gen0 !== resetGen) return false; // reset من onOffer: زمن اللعبة القديمة لا يخصم من الجديدة /* destroy من onOffer: لا خصم بطارية بعد التدمير */ { const o = phone.offer; const k = o ? o.kind + ':' + o.id : null; if (o && o.expiresIn <= 5 && o.expiresIn > 0 && urgentWarnedKey !== k) { urgentWarnedKey = k; if (audible()) safe(() => snd.sfx?.('lowBattery')); buzz(60); } if (!o) urgentWarnedKey = null; } // إنذار أخير صوت+اهتزاز مرة، لا نبض بصري بس في دوشة الشارع
       const openBefore = openPre, deadBefore = deadPre; // تحول خارجي (بطارية صفر من المضيف) يُلقط كتحول
-      drainFor(first); if (first === deathIn && elapsed >= deathIn && phone.battery > 0.05) { phone.battery = 0.05; phone.dead = true; phone.open = false; } // فاصلة عائمة عند اللاتش: خطوة كبيرة تساوي تقسيمها لا تفضّي لصفر
+      drainFor(first); if (first === deathIn && elapsed >= deathIn) { phone.battery = 0.05; phone.dead = true; phone.open = false; } // battLatch118 فاصلة عائمة عند اللاتش من الناحيتين: الموت يثبت عند 5% بالضبط لا 4.9999999% ولا فوقها
       if (elapsed > first) drainFor(elapsed - first); // خطوة كبيرة تساوي تقسيمها، والعروض تنتهي بزمنها الحقيقي
       if (phone.battery <= 0.2 && phone.battery > 0.05 && !batteryDead(phone) && !lowWarned) { lowWarned = true; if (audible()) safe(() => snd.sfx?.('lowBattery')); safe(() => toast?.('بطارية الموبايل قربت تخلص 🪫 اشحنه في العربية')); } // تحذير قبل الموت لا بعده
       if (phone.battery > 0.21) lowWarned = false; // شحنة قصيرة فوق حد التحذير تعيد تسليحه // بطارية الخلفية لا تموت من غياب طويل واحد
