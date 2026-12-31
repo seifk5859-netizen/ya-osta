@@ -377,28 +377,39 @@ export function buildTrafficVehicle(THREE, opts = {}) {
         (row[1] === 0 ? row[11] : row[12]) ?? (group === "paint" ? paint
           : group === "accent" ? accent : GROUPS[group].color ?? 0xffffff)));
     const mesh = new THREE.Mesh(geo, groupMaterial(THREE, group, registry));
-    mesh.castShadow = group !== "glass";
+    // Only silhouette groups cast shadows (second draw per caster);
+    // glass/lights/lens/metal trim sit inside it. The motorcycle
+    // rider (fabric/leather) is silhouette, so those cast too.
+    mesh.castShadow = ["paint", "accent", "dark", "fabric", "leather"].includes(group);
     mesh.receiveShadow = true;
     vehicle.add(mesh);
   }
   // Wheels: steer pivot (front) wraps a spin group, like the sedan.
+  // Tyre+hub merge into ONE mesh (vertex colours, atlas tread/chrome
+  // tiles kept by mergeRows' UV remap): 4 wheel draws per vehicle,
+  // not 8. Wheels do not cast shadows — the body silhouette covers
+  // them and the shadow pass doubles every caster's draw.
   const wheels = [], frontPivots = [];
-  const tyreMat = groupMaterial(THREE, "tyre", {});
-  const hubMat = groupMaterial(THREE, "metal", {});
   const wheelWidth = type === "motorcycle" ? 0.09 : type === "truck" ? 0.30 : 0.22;
+  const wheelGeo = cachedGeo(THREE, `${type}|wheel`, () => mergeRows(THREE, [
+    C("tyre", 0, 0, 0, spec.wheelRadius, wheelWidth, 20, 0, 0, 0, 0x3a3d40),
+    C("metal", 0, 0, 0, spec.wheelRadius * 0.55, wheelWidth + 0.01, 12, 0, 0, 0, 0xffffff),
+  ], row => row[12]));
+  const { mat: matCache } = bodyCache(THREE);
+  let wheelMat = matCache.get("wheel");
+  if (!wheelMat) {
+    wheelMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.8, metalness: 0.3, color: 0x9aa0a6 });
+    registerAtlas(wheelMat, 0xffffff, 0x9aa0a6); // flat grey until atlas lands
+    matCache.set("wheel", wheelMat);
+  }
   for (const [wx, wz, front] of WHEELS[type]) {
     const pivot = new THREE.Group();
     pivot.position.set(wx, spec.wheelRadius, wz);
     const spin = new THREE.Group();
-    const tyre = new THREE.Mesh(
-      cachedGeo(THREE, `${type}|tyre`, () =>
-        new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, wheelWidth, 20)), tyreMat);
-    tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
-    const hub = new THREE.Mesh(
-      cachedGeo(THREE, `${type}|hub`, () =>
-        new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, wheelWidth + 0.01, 12)), hubMat);
-    hub.rotation.z = Math.PI / 2;
-    spin.add(tyre, hub);
+    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.rotation.z = Math.PI / 2;
+    spin.add(wheel);
     pivot.add(spin);
     vehicle.add(pivot);
     wheels.push(spin);
