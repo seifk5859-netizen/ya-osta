@@ -604,6 +604,58 @@ export const LOFT_TRIS = Object.fromEntries(Object.entries(LOFTS).map(([name, lo
   loftRow(2, 0, 1.21, -0.6, 1.44, 0.44, 0.46, 0.8552, "shield");
   loftRow(2, 0, 1.24, 1.4, 1.4, 0.36, 0.4, -0.85, "rearGlass");
 }
+// ---- r194 taxi identity + cabin kit (Seif: cars sterile) ----
+// Bold checker squares inside the existing black flank band, amber
+// seat-cover stripes and a fringed passenger dash mat (Egyptian taxi
+// cabin), a two-tone steering wrap, and the C-pillar sail shrunk
+// from a fin poking over the trunk to a panel under the rear glass.
+// Every row merges into buckets the car already has (lens/interior/
+// dark; body on Low), so draw calls do not move at any quality.
+// Checker rows are deliberately NOT sculpt: rear-door squares must
+// join the door pivot via rearDoorRows instead of floating over the
+// opening, and the front grid stops before the B-pillar hinge line.
+export const TAXI_CHECKER = Object.freeze({
+  y: 0.72, size: 0.085, x: 0.914,
+  frontZ: Object.freeze([-1.00, -0.82, -0.64, -0.46, -0.28, -0.10, 0.08]),
+  rearZ: Object.freeze([0.37, 0.55, 0.73, 0.91]),
+});
+{
+  for (const s of [-1, 1]) {
+    for (const z of [...TAXI_CHECKER.frontZ, ...TAXI_CHECKER.rearZ])
+      PARTS.push([12, 0, 2, s * TAXI_CHECKER.x, TAXI_CHECKER.y, z,
+        0.008, TAXI_CHECKER.size, TAXI_CHECKER.size, 0, 0, 0]);
+    // Seat-cover stripes proud of the backrest insert face
+    // (z follows its 0.22 rad rake) + one cushion stripe.
+    for (const [y, z] of [[0.78, 0.302], [0.94, 0.337], [1.10, 0.372]]) {
+      const row = [10, 0, 2, s * 0.38, y, z, 0.32, 0.05, 0.012, 0.22, 0, 0];
+      row.sculpt = 1; row.keepLow = 1; PARTS.push(row);
+    }
+    const cushion = [10, 0, 2, s * 0.38, 0.692, 0.02, 0.34, 0.01, 0.07, 0.08, 0, 0];
+    cushion.sculpt = 1; cushion.keepLow = 1; PARTS.push(cushion);
+    // C-sail fin -> C panel: top stays below the rear-glass base.
+    for (const r of PARTS)
+      if (r[0] === 0 && r[2] === 0 && Math.abs(r[3] - s * 0.80) < 0.01
+          && Math.abs(r[4] - 1.10) < 0.01 && Math.abs(r[5] - 1.38) < 0.01
+          && Math.abs(r[8] - 0.72) < 0.01)
+        Object.assign(r, [0, 0, 0, s * 0.785, 1.09, 1.36,
+          0.05, 0.26, 0.44, -0.40, 0, s * 0.16]);
+  }
+  // Passenger dash mat + amber fringe, clear of meter (x0.20),
+  // screen (x0.02) and the glovebox seam (top y0.972).
+  const mat194 = [4, 0, 2, 0.48, 1.028, -0.69, 0.52, 0.018, 0.17, -0.07, 0, 0];
+  mat194.sculpt = 1; mat194.keepLow = 1; PARTS.push(mat194);
+  for (let i = 0; i < 5; i++) {
+    const fringe = [10, 0, 2, 0.30 + i * 0.09, 1.00, -0.595,
+      0.045, 0.05, 0.008, -0.07, 0, 0];
+    fringe.sculpt = 1; fringe.keepLow = 1; PARTS.push(fringe);
+  }
+  // Two-tone steering wrap: alternate rim segments interiorDark
+  // (bucket already on the wheel), chrome 12 o'clock marker kept.
+  for (let i = 0; i < 20 && i < STEERING_PARTS.length; i++)
+    if (i % 2 === 1 && MATERIALS[STEERING_PARTS[i][0]] !== "chrome")
+      STEERING_PARTS[i][0] = 6;
+}
+
 
 // ---- Wheel wells (تامر, quarter after r194) ----
 // Above every tyre (top y=0.66) the arch opening (inner lip
@@ -657,19 +709,21 @@ export function buildGearLever(THREE) {
   const lever = new THREE.Group(); lever.name = "gearLever";
   lever.position.set(GEAR_KNOB.x, 0.695, GEAR_KNOB.z);
   const parts = [
-    { geo: new THREE.CylinderGeometry(0.009, 0.012, 0.085, 10), y: 0.042,
-      color: [0.16, 0.17, 0.19] },
+    { geo: new THREE.CylinderGeometry(0.010, 0.013, 0.085, 10), y: 0.042,
+      color: [0.38, 0.39, 0.41] },
+    // r194 amber knob: the one control the hand hunts for reads at
+    // a glance against the dark console (same sphere, same grip).
     { geo: new THREE.SphereGeometry(0.031, 14, 10), y: 0.105,
-      color: [0.07, 0.07, 0.08] },
+      color: [0.88, 0.46, 0.07] },
     { geo: new THREE.CylinderGeometry(0.032, 0.032, 0.008, 14), y: 0.082,
       color: [0.84, 0.87, 0.89] },
-    // r187 H-pattern dots on the knob cap (same merged mesh): white
-    // gate positions scaled from GEAR_GATE, amber centre = neutral,
-    // so the selected gear reads from the driver's seat.
+    // r187 H-pattern dots on the knob cap (same merged mesh), gate
+    // positions scaled from GEAR_GATE; r194 black dots + white
+    // neutral centre read on the amber knob.
     ...Object.entries(GEAR_GATE).map(([gear, [dx, dz]]) => ({
       geo: new THREE.BoxGeometry(0.007, 0.005, 0.007),
       x: dx * 0.42, y: 0.134, z: dz * 0.42,
-      color: gear === "0" ? [0.95, 0.55, 0.05] : [0.92, 0.92, 0.90],
+      color: gear === "0" ? [0.95, 0.95, 0.92] : [0.06, 0.06, 0.06],
     })),
   ];
   const pos = [], nor = [], col = [], idx = [];
@@ -1105,10 +1159,13 @@ export function partsForDetail(detail, taxi = false) {
 }
 
 // Cap one cylinder row's segments by radius (shared Low rule).
+// r194: one segment tighter under 16 cm radius pays for the taxi
+// checker/cabin kit (+432 player-Low tris) with change, so Low
+// triangles drop net while draws stay put; tyres keep 16.
 export function capRowSegsByRadius(row) {
   if (row[1] !== 1) return row;
   const rad = Math.max(row[6], row[7]);
-  const cap = rad < 0.035 ? 8 : rad < 0.08 ? 10 : rad < 0.16 ? 12 : 16;
+  const cap = rad < 0.035 ? 7 : rad < 0.08 ? 9 : rad < 0.16 ? 11 : 16;
   return row[9] > cap ? [...row.slice(0, 9), cap, ...row.slice(10)] : row;
 }
 

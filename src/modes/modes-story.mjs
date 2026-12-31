@@ -710,17 +710,23 @@ export function chooseGoal(input = {}, prevKey = '') {
   if (!input.started)
     return g('start', 'ابدأ الوردية', '🚖 ابدأ الوردية عشان يجيلك راكب',
       'الوردية لسه ما بدأتش', null, '#42a5f5');
+  const p = input.passenger;
   if (input.foot) {
     const f = input.footGoal;
+    // r197 النزول على رجليك لا يخفي هدف الراكب: يفضل معلنًا في النص
+    const passengerNote197 = p
+      ? (input.phase === 'dropoff'
+        ? ` — وبعدها كمّل توصيل ${p.kind === 'delivery' ? 'الطلب' : p.name} لـ ${p.dest}`
+        : ` — و${p.kind === 'delivery' ? 'الطلب' : p.name} لسه مستنيك تستلمه`)
+      : '';
     if (f) return g('foot-' + (f.kind || 'taxi'), f.label || 'ارجع للتاكسي',
-      f.objective || '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار',
+      (f.objective || '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار') + passengerNote197,
       'انت على رجليك بره التاكسي', f,
       f.kind === 'fuel' ? '#ef5350' : f.kind === 'food' ? '#69f0ae' : '#42a5f5');
     return g('foot-taxi', 'ارجع للتاكسي',
-      '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار',
+      '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار' + passengerNote197,
       'انت على رجليك بره التاكسي', input.taxiPoint, '#42a5f5');
   }
-  const p = input.passenger;
   if (p) {
     if (input.phase === 'dropoff')
       return g('dropoff', p.dest || 'الوجهة',

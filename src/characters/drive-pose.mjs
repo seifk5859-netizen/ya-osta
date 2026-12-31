@@ -31,9 +31,21 @@ const clamp = (v, a, b) =>
  * 3 o'clock (ناحية الكونسول)، π = 9 o'clock (ناحية الباب).
  * steer موجب (شمال) يزوّد الزاوية: نقطة 3 تطلع لفوق = عكس
  * عقارب الساعة في عين السواق. الرسغ خلف الأنبوب ناحية السواق. */
+/* r194 hand-over-hand shuffle: hands ride the rim, then re-grip
+ * instead of crossing to swapped top/bottom at full lock (138
+ * degrees held 9-3 read as broken arms, and a hand parked at
+ * 12 o'clock hides behind the dash). Hand travel caps at ~49
+ * degrees so both grips stay readable on the rim sides; the
+ * rim marker still shows full lock. Direction never flips. */
+export function handSteerAngle(steer) {
+  const s = clamp(steer, -1, 1), a = Math.abs(s);
+  if (a <= 0.5) return s * 1.4;
+  const u = (a - 0.5) / 0.5, smooth = u * u * (3 - 2 * u);
+  return Math.sign(s) * (0.7 + 0.15 * smooth);
+}
 export function rimWristCar(baseAngle, steer) {
   const s = clamp(steer, -1, 1);
-  const th = baseAngle + s * 2.4, r = DRIVE_WHEEL.radius;
+  const th = baseAngle + handSteerAngle(s), r = DRIVE_WHEEL.radius;
   const lx = r * Math.cos(th), ly = r * Math.sin(th);
   const behind = 0.055 + 0.035 * Math.max(0, Math.abs(s) - 0.7) / 0.3;
   return [DRIVE_WHEEL.x + lx,
@@ -98,9 +110,14 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
   const carToLocal = ([x, y, z]) => [
     -(x - DRIVE_SEAT.x) / SY, (y - DRIVE_SEAT.y) / SY,
     -(z - DRIVE_SEAT.z) / SY];
+  /* r194 reverse look-back: the host already passes reverse, the
+   * pose ignored it, so the driver reversed staring forward.
+   * Chest twists and head turns over the right shoulder, glance
+   * dies; reverse01 lets poseDriver smooth the twist. */
+  const rev = clamp(o.reverse01 ?? (o.reverse ? 1 : 0), 0, 1);
   // صدر وراس ناحية الملف (شمال موجب)، وميل لقدام عند آخر اللفة
-  const chestX = 0.10 + pitch * 0.07 + s * s * 0.10;
-  const chestY = s * 0.24, chestZ = roll * 0.06;
+  const chestX = 0.10 + pitch * 0.07 + s * s * 0.10 + rev * 0.06;
+  const chestY = s * 0.30 * (1 - rev) - rev * 0.42, chestZ = roll * 0.06;
   const chestM = chestMatrix(chestX, chestY, chestZ);
   const shoulder = side => {
     const off = matVec(chestM, [side * 0.192, 0.20, 0]);
@@ -134,13 +151,15 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     + Math.abs(s) * 0.10, 0, 1);
   return {
     wheel: s * 2.4, // rotation.z الطارة في المضيف بنفس الإشارة
+    handWheel: handSteerAngle(s), reverse01: rev,
     thighX: -1.42, shinX: 1.34,
     footLX: 0.10 - thr * 0.22 - brk * 0.10, shinLX: 1.34 - brk * 0.06,
     footRX: 0.10 - clu * 0.30, shinRX: 1.34 - clu * 0.14,
     thighRX: -1.42 + clu * 0.05,
     chestX: chestX + breath + vib * 0.6, chestY,
     chestZ: chestZ - s * 0.045 + vib, // كتف ينزل ناحية الملف + اهتزاز طريق
-    headY: s * 0.20 + glance, headZ: -roll * 0.08 - vib * 0.8,
+    headY: s * 0.34 * (1 - rev) + glance * (1 - rev) - rev * 0.78,
+    headZ: -roll * 0.08 - vib * 0.8,
     headX: pitch * 0.04 - breath * 0.7,
     upperArmLX: inArm.upper.x, upperArmLZ: inArm.upper.z,
     forearmLX: inArm.fore.x, forearmLZ: inArm.fore.z,
@@ -149,7 +168,7 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     wristIn: inArm.wrist, wristOut: outArm.wrist,
     elbowIn: inArm.elbow, elbowOut: outArm.elbow,
     reachErrorIn: inArm.reachError, reachErrorOut: outArm.reachError,
-    gearBlend: g, gripLoad, breath, glance, vib,
+    gearBlend: g, gripLoad, breath, glance: glance * (1 - rev), vib,
     curlScale: 0.96 + gripLoad * 0.14,
     thumbScale: 0.95 + gripLoad * 0.25,
   };
@@ -169,11 +188,22 @@ const thumbScratch = [...THUMB_GRIP];
 
 export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   const b = hero.userData.bones;
+  const tNow = Number.isFinite(opts?.t) ? opts.t
+    : (typeof performance !== "undefined" ? performance.now() / 1000 : 0);
+  // r194 smooth the reverse twist over ~0.3 s; first call snaps so
+  // a hero seated already in reverse does not swing on spawn.
+  const revTarget = clamp(opts?.reverse01 ?? (opts?.reverse ? 1 : 0), 0, 1);
+  const ud = hero.userData;
+  if (!Number.isFinite(ud._revBlend)) ud._revBlend = revTarget;
+  else {
+    const dt = clamp(tNow - (ud._revAt ?? tNow), 0, 0.1);
+    ud._revBlend += clamp(revTarget - ud._revBlend, -dt * 3.5, dt * 3.5);
+  }
+  ud._revAt = tNow;
   const a = drivePoseAngles(steer, gearT,
-    { height: hero.userData.height, ...opts,
+    { height: hero.userData.height, ...opts, reverse01: ud._revBlend,
       // r187: live clock unless the host/tests pin t explicitly.
-      t: Number.isFinite(opts?.t) ? opts.t
-        : (typeof performance !== "undefined" ? performance.now() / 1000 : 0) });
+      t: tNow });
   for (const name in b) {
     b[name].rotation.x = 0; b[name].rotation.y = 0; b[name].rotation.z = 0;
   }
@@ -192,12 +222,11 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   b.forearmR.rotation.x = a.forearmRX; b.forearmR.rotation.z = a.forearmRZ;
   /* رسغ يلف مع الطارة: كف على الأنبوب لا على حافته؛ وعلى الفتيس
    * كف من فوق المقبض. دوران الرسغ يتبع زاوية الطارة جزئيًا. */
-  const s = clamp(steer, -1, 1);
   b.handL.rotation.x = -0.35 + a.gearBlend * 0.22;
-  b.handL.rotation.z = (0.30 - s * 0.55) * (1 - a.gearBlend);
+  b.handL.rotation.z = (0.30 - a.handWheel * 0.23) * (1 - a.gearBlend);
   b.handL.rotation.y = -1.15 * a.gearBlend; // كف فوق المقبض لا ممتدة جانبيًا
   b.handR.rotation.x = -0.35;
-  b.handR.rotation.z = -0.30 - s * 0.55;
+  b.handR.rotation.z = -0.30 - a.handWheel * 0.23;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
     const w = WHEEL_GRIP[i][j] * a.curlScale;
     wheelGrip[i][j] = w;

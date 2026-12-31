@@ -270,6 +270,51 @@ export const TOUCH_CONTROLS_CSS = `
  body:has(#touha-drive) #dialogue{bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
 }
 
+/* r194 أزرار موبايل بحجم وشكل الوظيفة — حكم سيف: الحجم/الشكل غير مناسب
+   والكابشنات مقصوصة («غماز شمال» تظهر «…از شمال»). بورتريه: أساسي60/صغير52/
+   بنزين78/فرامل68/تفاعل68 — شمال127+يمين186+حشو16=329 ووسط31 فاضي عند360
+   (61 عند390)، وكل زر فوق حد لمس48. لاندسكيب: أساسي54/صغير48/بنزين68 —
+   حشو84+شمال115+يمين178+حشو80=457 من640. الكابشن أعرض من الزر بـ4px
+   (داخل فجوة7) فلا قص ولا تراكب. لوحة زجاجية خلف عنقودي البورتريه بهامش
+   سالب يعوّض الحشو فمواضع الأزرار ثابتة، والعداد/الخريطة مرفوعان فوقها. */
+#touha-drive button small{width:calc(100% + 4px);max-width:none;margin-inline:-2px}
+#touha-drive button[data-action=signalLeft] small,#touha-drive button[data-action=signalRight] small{white-space:normal;line-height:1.1}
+@media (max-width:640px) and (min-height:421px){
+ #touha-drive{bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));--td-main:min(calc(60px*var(--td-scale,1)),calc((100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*60/344))}
+ #touha-drive .td-cluster{gap:7px;padding:9px;margin:-9px;background:rgba(6,20,32,.52);border:2px solid rgba(255,213,79,.40);border-radius:28px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+ #touha-drive .td-row{gap:7px}
+ #touha-drive button{width:var(--td-main);height:var(--td-main);font-size:26px;border-radius:18px}
+ #touha-drive button.td-small{width:calc(var(--td-main)*52/60);height:calc(var(--td-main)*52/60);font-size:22px;border-radius:16px}
+ #touha-drive button[data-action=gas]{height:calc(var(--td-main)*78/60);font-size:29px;border-radius:20px 20px 30px 30px}
+ #touha-drive button[data-action=brake]{height:calc(var(--td-main)*68/60);font-size:26px;border-radius:20px 20px 30px 30px}
+ #touha-drive button[data-action=interact]{width:calc(var(--td-main)*68/60);font-size:25px}
+ #touha-drive button[data-action=left]{border-radius:34px 16px 16px 34px;font-size:28px}
+ #touha-drive button[data-action=right]{border-radius:16px 34px 34px 16px;font-size:28px}
+ #touha-drive button[data-action=gearUp],#touha-drive button[data-action=gearDown]{font-size:30px}
+ #touha-drive button small{font-size:calc(11px*var(--tp-text,1));padding:2px 1px}
+ #touha-drive button.td-small small{font-size:calc(10.5px*var(--tp-text,1))}
+ #touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(var(--td-main)*2 + 7px)}
+ body:has(#touha-drive) #dialogue{left:calc(148px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));transform:none;max-width:none;bottom:calc(270px + env(safe-area-inset-bottom,0px))}
+ body:has(#touha-drive) #minimap{bottom:calc(161px + env(safe-area-inset-bottom,0px))}
+ body:has(#touha-drive.td-manual) #minimap{bottom:calc(220px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-height:420px) and (orientation:landscape){
+ #touha-drive{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(84px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px));--td-main:min(calc(54px*var(--td-scale,1)),calc((100vw - 180px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*54/293))}
+ #touha-drive .td-cluster{gap:7px}
+ #touha-drive .td-row{gap:7px}
+ #touha-drive button{width:var(--td-main);height:var(--td-main);font-size:24px;border-radius:17px}
+ #touha-drive button.td-small{width:calc(var(--td-main)*48/54);height:calc(var(--td-main)*48/54);font-size:21px;border-radius:15px}
+ #touha-drive button[data-action=gas]{height:calc(var(--td-main)*68/54);font-size:27px;border-radius:19px 19px 28px 28px}
+ #touha-drive button[data-action=brake]{height:calc(var(--td-main)*60/54);font-size:24px;border-radius:19px 19px 28px 28px}
+ #touha-drive button[data-action=interact]{width:calc(var(--td-main)*68/54);font-size:23px}
+ #touha-drive button[data-action=left]{border-radius:30px 15px 15px 30px;font-size:26px}
+ #touha-drive button[data-action=right]{border-radius:15px 30px 30px 15px;font-size:26px}
+ #touha-drive button[data-action=gearUp],#touha-drive button[data-action=gearDown]{font-size:28px}
+ #touha-drive button small{font-size:calc(10.5px*var(--tp-text,1));padding:1px 1px}
+ #touha-drive button.td-small small{font-size:calc(10px*var(--tp-text,1))}
+ #touha-steerbar{left:calc(84px + env(safe-area-inset-left,0px));width:calc(var(--td-main)*2 + 7px)}
+}
+
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).

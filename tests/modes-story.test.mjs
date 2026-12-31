@@ -460,7 +460,7 @@ check("prep bars are labelled progressbars",
   check("host refreshes objective/beacon on goal signature, toasts on key change only",
     index.includes("goalSigShown164") &&
     index.includes("[currentGoal.key, currentGoal.label, currentGoal.objective, currentGoal.x, currentGoal.z]") &&
-    index.includes("keyChanged164 && performance.now() - goalToastAt > 3000") &&
+    index.includes("keyChanged164 && (['pickup','dropoff','offer'].includes(currentGoal.key)") && index.includes("performance.now() - goalToastAt > 3000") &&
     !index.includes("if (currentGoal.key !== goalKeyShown) {"));
 }
 

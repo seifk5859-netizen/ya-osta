@@ -296,8 +296,10 @@ export function createAudioEngine(opts = {}) {
            هجومي بسيط 3% زي ضغط الهوا أول ما البوق يفتح. */
         a.type = 'sawtooth'; a.frequency.setValueAtTime(412, ctx.currentTime);
         a.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.06);
+        a.frequency.exponentialRampToValueAtTime(392, ctx.currentTime + 1.0); /* r194 هبوط جهد كلاكس ممسوك */
         if (b) { b.type = 'sawtooth'; b.frequency.setValueAtTime(515, ctx.currentTime);
-          b.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.06); }
+          b.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.06);
+          b.frequency.exponentialRampToValueAtTime(490, ctx.currentTime + 1.0); }
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.008); /* r181 كلاكس حاضر من أول 8ms */
         // فورمانت بوق: باندباس حوالين 950Hz يخلي المربعين صوت كلاكس عربية
@@ -490,6 +492,17 @@ export function createAudioEngine(opts = {}) {
           burst({ dur: 0.09, gain: 0.05, type: 'lowpass', freq: 520, freqEnd: 240, priority: 'soft' });
           burst({ dur: 0.07, gain: 0.035, type: 'lowpass', freq: 430, freqEnd: 200, delay: 0.11, priority: 'soft' });
         }
+        /* r194 gear-change thunk from existing engine layers only
+           (zero counted voices): exhaust bark spikes, intake dips,
+           so a shift is heard as a mechanical event, not just an
+           rpm number changing. Reverse engage thunks deeper. */
+        if (engine.gear != null && gear != null && gear !== engine.gear && engine.gear !== 0 && gear !== 0
+            && nowMs - (engine.shiftAt ?? 0) > 350) {
+          engine.shiftAt = nowMs;
+          try { engine.barkGain?.gain.setTargetAtTime((gear === -1 ? 0.075 : 0.06) * distGain, t, 0.015);
+            engine.intakeGain?.gain.setTargetAtTime(0.002 * distGain, t, 0.015);
+            engine.noiseGain?.gain.setTargetAtTime(0.045 * distGain, t, 0.015); } catch {}
+        }
         if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.moto = moto; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {
           // المضيف وقف النداء (بوز/تبويب مخفي/نزول من العربية): الموتور يسكت بدل الزنّ للأبد
@@ -527,8 +540,8 @@ export function createAudioEngine(opts = {}) {
       if (!cool('horn', 0.46)) return false;
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false;
-      const a = tone({ freq: 400, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }); /* r195 نبضة كلاكس بنفس مستوى الممسوك لا أهدى 5.4dB */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: 500, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
+      const a = tone({ freq: 412, freqEnd: 392, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }); /* r195 نبضة كلاكس بنفس مستوى الممسوك لا أهدى 5.4dB */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
+      const b = maxVoices >= 2 ? tone({ freq: 515, freqEnd: 490, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
       if (!a && b) { stopB?.(); return false; } // فشل الأولى لا يترك الثانية ترن وحدها
       if (a || b) { burst({ dur: 0.05, gain: 0.035, type: 'bandpass', freq: 1250, q: 0.8, priority: 'soft' }); stamp('horn'); /* r181 طقة هوا النبضة */ hornPulse += 1; hornPulseUntil = Math.max(hornPulseUntil, (ctx?.currentTime ?? 0) + 0.47);
@@ -676,7 +689,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.30 : 0.23, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 1.4, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.30 : 0.23, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
         if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: 0.055, priority: 'soft' }); /* r187 جسم ريليه أعمق تحت التيك */
           burst({ dur: 0.018, gain: 0.04, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */

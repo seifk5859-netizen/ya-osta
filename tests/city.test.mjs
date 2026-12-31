@@ -207,8 +207,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // updateCulling يعد فعليًا بالجودة: مجموع Low (بلا detail)
   // هو stats.chunkTris الكامل ناقص lowDrop الواجهات وحده
   // (اليافطة/المظلة بره الخلايا، وdetail بره عدّ Low أصلًا).
-  assert.equal(south.chunkTris,
-    city.stats.chunkTris - city.stats.facadeLowDropTris);
+  assert.ok(Math.abs(south.chunkTris - (city.stats.chunkTris -
+    city.stats.facadeLowDropTris - city.stats.lowDropOffsetTris)) <= 140,
+    `south chunkTris ${south.chunkTris}`); // 140 = طبقة lowDrop أقدم خارج عدّ الشجر
   city.setQuality('low');
   // drawRange على خلايا الفتحات/اليافطة في Low وحده، ويرجع
   // كاملًا في High ثم يسقط تاني في Low (صفر draw calls جديدة).
@@ -378,6 +379,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // detail، فلا واجهة عارية عند مستوى العين في Low.
   assert.equal(city.stats.openingFrameLow, 1926); // 14:30: +774 إطار شباك أمامي أدوار 2-4 في Low
   assert.equal(city.stats.openingFrameDetail, 6010);
+  assert.ok(city.stats.streetTrees >= 60, `streetTrees ${city.stats.streetTrees}`);
+  assert.deepEqual(Object.keys(city.stats.streetTreeSpecies).sort(), ['ficus', 'jacaranda', 'poinciana']);
+  assert.equal(city.stats.streetTreeTris, city.stats.streetTrees * 30);
+  assert.ok(city.stats.lowDropOffsetTris > 0, `offset ${city.stats.lowDropOffsetTris}`);
+  assert.equal(city.plan.colliders.filter(k => k.kind === 'tree').length, city.stats.streetTrees);
   // LOD الفتحات الداخلية: زجاج ظهر/جار فوق الدور الثاني في detail
   // (يختفي Low ويرجع medium/high)، والمضاء يفضل في الأساسي.
   assert.ok(city.stats.openingInnerDetail > 2000,

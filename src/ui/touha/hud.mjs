@@ -235,6 +235,87 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #touha-touch button{width:48px;height:48px;font-size:19px}
 }
 
+/* r194 واجهة رئيسية/موبايل/فتيس — حكم سيف: لا واجهة رئيسية، أزرار موبايل
+   حجم/شكل غير مناسب، ولا فتيس واضح. طبقة أخيرة في الكاسكيد (نفس القيم في
+   index وhud فترتيب الحقن لا يفرق): قائمة لعب حقيقية كل موداتها وزر لعبها
+   اللاصق يتشافوا بلا تمرير طويل، فتيس بلوحة وبوابة كبيرة أرقامها مقروءة
+   ومقبضها محسوب على أعمدة البوابة، وعداد لا تخفي إبرته رقمه. */
+#start h1::after{content:'🚖 وردية تاكسي في مدينة بحر النور';display:block;margin-top:6px;font-size:14px;font-weight:700;color:#b3e5fc;text-shadow:none;letter-spacing:0}
+#start .ya-mode p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#startBtn{position:sticky;bottom:0;z-index:3}
+#speedVal{position:relative;z-index:2}
+#needle{z-index:1;opacity:.85}
+#needle::after{width:11px;height:11px;margin-left:-5.5px;bottom:-5px;border-width:2px}
+#gearState{white-space:nowrap}
+#gearGate{background:#1a0f04 repeating-linear-gradient(90deg,transparent 0 calc(33.333% - 2px),rgba(255,213,79,.55) calc(33.333% - 2px) 33.333%)}
+#speed #gearGate b{font-size:12px;color:#fff8e1;text-shadow:0 1px 2px #000}
+#gearKnob{left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;border:3px solid #fff8e1;box-shadow:0 0 0 3px rgba(255,143,0,.55),0 4px 10px rgba(0,0,0,.8)}
+@media (max-width:640px) and (min-height:421px){
+ #start{align-items:stretch;padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+ #start .card{width:100%;max-width:100%;height:100%;max-height:100%;border-radius:28px;border-bottom:3px solid #ffd54f;padding:38px 14px 14px;gap:8px}
+ #start .card::before{height:20px;background-size:20px 20px}
+ #start .ya-logo{width:52px;height:52px}
+ #start h1{font-size:32px;line-height:1.15}
+ #start h1::after{font-size:12.5px;margin-top:4px}
+ #start .ya-temp{font-size:12px;padding:3px 12px}
+ #saveState{font-size:13px;line-height:1.6;padding:8px 12px}
+ #startBtn{min-height:68px;font-size:24px;border-radius:20px}
+ #newGameBtn,#installBtn{min-height:52px;font-size:15px}
+ .ya-modes{grid-template-columns:1fr 1fr;gap:8px}
+ #start .ya-mode{padding:10px 10px 8px;border-radius:16px}
+ #start .ya-mode:nth-child(5){grid-column:span 2}
+ #start .ya-mode:nth-child(5) p{-webkit-line-clamp:1}
+ #start .ya-mode h2{font-size:16px;margin:0 0 4px}
+ #start .ya-mode p{font-size:12px;line-height:1.55;margin:4px 0 0}
+ #start .ya-badge{font-size:11px;padding:2px 8px}
+ #start details summary{min-height:48px;font-size:14px}
+ #speed{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(202px + env(safe-area-inset-bottom,0px));top:auto;width:132px;min-height:0;padding:8px 8px 9px;border-radius:24px}
+ #speedVal{font-size:30px;line-height:1.05}
+ #speedArc{height:42px;left:10px;right:10px;top:5px}
+ #needle{height:19px;top:6px}
+ #gearVal{font-size:24px!important;min-width:58px;padding:1px 10px;border-radius:13px}
+ #gearState{font-size:11.5px;padding:2px 6px}
+ #rpmWrap{height:10px;margin-top:5px}
+ #gearGate{width:92px;height:38px;--gate-x:34.5px;margin-top:6px;border-radius:12px}
+ #minimap{width:72px;height:72px;bottom:calc(161px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px));border-radius:16px}
+ body:has(#touha-drive.td-manual) #minimap{bottom:calc(220px + env(safe-area-inset-bottom,0px))}
+ #dialogue{left:calc(148px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));transform:none;max-width:none;bottom:calc(270px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-height:420px) and (orientation:landscape){
+ #start .card{width:min(880px,100%);padding:34px 20px 14px;gap:7px;border-radius:24px}
+ #start .card::before{height:16px;background-size:16px 16px}
+ #start .ya-logo{display:none}
+ #start h1{font-size:26px;line-height:1.15}
+ #start h1::after{font-size:12px;margin-top:2px}
+ #start .ya-temp{font-size:11.5px;padding:2px 10px}
+ #saveState{font-size:12.5px;line-height:1.5;padding:6px 12px}
+ #startBtn{min-height:56px;font-size:21px;border-radius:16px}
+ #newGameBtn,#installBtn{min-height:48px;font-size:14px}
+ .ya-modes{grid-template-columns:repeat(5,1fr);gap:8px}
+ #start .ya-mode{padding:9px 8px 7px;border-radius:14px}
+ #start .ya-mode h2{font-size:14.5px;margin:0 0 3px}
+ #start .ya-mode p{display:none}
+ #start .ya-badge{font-size:10.5px;padding:2px 6px}
+ #start details summary{min-height:48px;font-size:13.5px}
+ #speed{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;width:72px;min-height:0;padding:6px 5px 7px;border-radius:20px}
+ #speedVal{font-size:25px;line-height:1.05}
+ #speedArc{height:36px;left:7px;right:7px;top:4px}
+ #needle{height:16px;top:5px}
+ #gearVal{font-size:20px!important;min-width:48px;padding:0 8px;border-radius:11px}
+ #gearState{font-size:10.5px;padding:1px 4px}
+ #rpmWrap{height:8px;margin-top:4px}
+ #gearGate{width:56px;height:30px;--gate-x:21px;margin-top:5px;border-radius:10px}
+ #speed #gearGate b{font-size:11px}
+ #gearKnob{left:calc(50% - 7px);top:calc(50% - 7px);width:14px;height:14px}
+ #minimap{width:68px;height:68px;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px));border-radius:14px}
+}
+@media (min-width:901px){
+ #start h1{font-size:48px}
+ #startBtn{min-height:72px;font-size:26px}
+ #speed{width:148px}
+ #gearGate{width:104px;height:42px;--gate-x:39px;margin-left:auto;margin-right:auto}
+}
+
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)

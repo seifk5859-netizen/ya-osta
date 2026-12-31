@@ -1031,6 +1031,122 @@ export function planDistrictGateways(plan) {
   return gateways;
 }
 
+// تشجير شوارع مصري (شريحة مدينة+أداء فوق r193): الشوارع كانت
+// عريانة بلا ضل ولا لون غير النخل، فشجر فيكس وبونسيانا حمراء
+// وجاكرندا بنفسجية على أركان تقاطعات مختارة بهاش حتمي (لا كل
+// ركن: كسر انتظام) وشجرتين كبيرتين في كل قطعة فاضية جنب حارتها
+// القطرية. النوع من الحي المتموّج (بونسيانا كورنيش/سوق،
+// جاكرندا راقي/سكني، فيكس شعبي) والارتفاع/الميل/نصف القطر
+// متفاوتة. الجذع على رصيف الركن (8.25م من محور الطريق، بره
+// الأسفلت 7م) والمظلة مائلة نحو التقاطع كشجر الشوارع الحقيقي،
+// قاعها >=3.65م فخلوص العربية/الشاحنة محفوظ، ونصف قطرها
+// مسقوف ببعدها عن أقرب واجهة/عمود نور فلا تخترق بلكونة ولا
+// تبتلع كرة لمبة. حارس صريح ضد المباني/نقاط المحلات/المداخل/
+// الأعمدة/النخل/المصدّمات القائمة/البنزينة/الخدمات/الجامع/
+// المستشفى/الميادين، فلا مسار ولا نقطة تفاعل تُمس. نقية بلا
+// rnd فخريطة المدينة/المحلات ثابتة حرفيًا.
+export function planStreetTrees(plan) {
+  const PALETTE = {
+    ficus: { top: [0x1f5c2e, 0x276b34, 0x1d5238, 0x2f7a3a],
+      under: [0x1a4524, 0x1f5c2e, 0x173d26] },
+    poinciana: { top: [0xb02a18, 0xc23a1e, 0x9c2415, 0xcc4a24],
+      under: [0x2f6b30, 0x276b34, 0x1f5c2e] },
+    jacaranda: { top: [0x64479e, 0x7355ad, 0x573d8f],
+      under: [0x2a6b40, 0x1f5c2e, 0x2f6b30] },
+  };
+  const MIX = { // [نوع, وزن تراكمي] لكل حي
+    corniche: [['poinciana', .55], ['ficus', 1]],
+    market: [['ficus', .6], ['poinciana', 1]],
+    popular: [['ficus', .85], ['poinciana', 1]],
+    upscale: [['jacaranda', .55], ['ficus', 1]],
+    residential: [['ficus', .7], ['jacaranda', 1]],
+  };
+  const distRect = (x, z, r) => Math.hypot(
+    Math.max(r.minX - x, 0, x - r.maxX),
+    Math.max(r.minZ - z, 0, z - r.maxZ));
+  const keepOut = [plan.gas.rect, MOSQUE.rect, HOSPITAL.rect,
+    ...(plan.services || []).map(sv => sv.rect)];
+  const clear = (x, z, minBuilding) =>
+    plan.buildings.every(b => distRect(x, z, b.rect) >= minBuilding) &&
+    plan.shopSpots.every(s => Math.hypot(s.x - x, s.z - z) >= 3) &&
+    plan.entrances.every(e => Math.hypot(e.x - x, e.z - z) >= 2.4) &&
+    plan.lamps.every(l => Math.hypot(l.x - x, l.z - z) >= 2.6) &&
+    plan.palms.every(p => Math.hypot(p.x - x, p.z - z) >= 3) &&
+    keepOut.every(r => distRect(x, z, r) >= .45) &&
+    plan.squares.every(q => q.r <= 3 ||
+      Math.hypot(q.x - x, q.z - z) >= 9.8) &&
+    !plan.colliders.some(c => x + .32 > c.minX && x - .32 < c.maxX &&
+      z + .32 > c.minZ && z - .32 < c.maxZ);
+  const trees = [];
+  const addTree = (x, z, kind, seedN, leanX, leanZ) => {
+    const big = kind === 'lot';
+    const cx = x + leanX, cz = z + leanZ; // مركز المظلة مائل عن الجذع
+    const district = districtAtWavy(x, z).id;
+    const pick = hash01(seedN * 2654435761 + 1013904223);
+    const species = (MIX[district] || MIX.residential)
+      .find(([, w]) => pick < w)[0];
+    const pal = PALETTE[species];
+    let r = big ? 2.75 + hash01(seedN * 40503 + 7) * .55
+      : 2.15 + hash01(seedN * 40503 + 7) * .6;
+    const dFacade = Math.min(...plan.buildings.map(b =>
+      distRect(cx, cz, b.rect)));
+    const dLamp = Math.min(...plan.lamps.map(l =>
+      Math.hypot(l.x - cx, l.z - cz)));
+    r = Math.max(1.6, Math.min(r, dFacade + 1.0, dLamp - .3));
+    let h = big ? 5.3 + hash01(seedN * 22695477 + 13) * 1.0
+      : 4.7 + hash01(seedN * 22695477 + 13) * 1.0;
+    h = Math.max(h, 3.65 + r * .51); // قاع كرة المظلة فوق أي مركبة
+    trees.push({ x, z, cx, cz, kind, district, species, h, r,
+      ry: hash01(seedN * 1103515245 + 29) * Math.PI,
+      color: pal.top[Math.floor(hash01(seedN * 134775813 + 43) *
+        pal.top.length) % pal.top.length],
+      underColor: pal.under[Math.floor(hash01(seedN * 69069 + 59) *
+        pal.under.length) % pal.under.length],
+      bottom: h - r * .51 });
+  };
+  for (const rx of plan.roadCenters) for (const rz of plan.roadCenters)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = rx + sx * 8.25, z = rz + sz * 8.25;
+      if (Math.abs(x) > 176 || Math.abs(z) > 176) continue;
+      // أركان المحاور المركزية أكثف (شارع رئيسي/سوق) والأطراف
+      // أخف: نمط غير منتظم لا شبكة شجر جديدة فوق شبكة الطرق.
+      const p = (Math.abs(rx) <= 60 || Math.abs(rz) <= 60) ? .58 : .38;
+      const seedN = (rx + 200) * 1009 + (rz + 200) * 37 + sx * 7 + sz * 13;
+      if (hash01(seedN * 1664525 + 71) >= p) continue;
+      if (!clear(x, z, .95)) continue;
+      addTree(x, z, 'corner', seedN, -sx * .8, -sz * .8);
+    }
+  const occupied = new Set([...plan.buildings.map(b => `${b.x},${b.z}`),
+    ...(plan.services || []).map(sv => `${sv.x},${sv.z}`)]);
+  const reservedAt = new Set((plan.reserved || [])
+    .map(r => `${r.x},${r.z}`));
+  let lotN = 0;
+  for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
+    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
+      for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
+        const x = bx + ox, z = bz + oz;
+        if (occupied.has(`${x},${z}`) || reservedAt.has(`${x},${z}`) ||
+          (x === -41 && z === 41) || (x === 79 && z === -19)) continue;
+        lotN++;
+        const sx = Math.sign(ox), sz = Math.sign(oz);
+        // شجرتان على جانبي الحارة القطرية (عمودي عليها ±4.4م
+        // وإزاحة طولية متعاكسة) فالقطعة تبقى ممرًا مظلّلًا لا سدًا.
+        for (const side of [-1, 1]) {
+          const tx = x + sz * side * 3.1 - sx * side * 1.6;
+          const tz = z - sx * side * 3.1 - sz * side * 1.6;
+          if (!clear(tx, tz, 1.1)) continue;
+          addTree(tx, tz, 'lot', lotN * 101 + side * 17,
+            (hash01(lotN * 40503 + side) - .5) * .9,
+            (hash01(lotN * 22695477 + side) - .5) * .9);
+        }
+      }
+  const species = {};
+  for (const t of trees) species[t.species] = (species[t.species] || 0) + 1;
+  return { trees, species,
+    corner: trees.filter(t => t.kind === 'corner').length,
+    lot: trees.filter(t => t.kind === 'lot').length, lots: lotN };
+}
+
 /* ===== بناء المشهد ===== */
 function makeCanvas(w, h) {
   if (typeof document === 'undefined') return null;
@@ -1295,6 +1411,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let cornicheFlags = 0, seaBoats = 0, lifeguardTowers = 0, beachCabins = 0;
   let laundryCloths = 0, shopLanterns = 0, cornerPaving = 0, cornicheBenches = 0;
   let openingFrameLow = 0, openingFrameDetail = 0, openingInnerDetail = 0;
+  let openingFrameLowDrop = 0, balconyLowDropQuads = 0; // تعويض مثلثات الشجر في Low
+  let trimUndersideLowDrop = 0, facadeUndersideLowDrop = 0, lanternLowDropQuads = 0;
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
@@ -1350,7 +1468,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       down.map(v => v / dl)];
     if (mtx._pz < -180 || Math.abs(mtx._px) > 180)
       cornicheUndersides.push(quad);
-    else trimUndersides.push(quad);
+    else {
+      // بطن صندوق رفيع عالٍ (غسيل/حبل زينة/ذراع) يسقط في Low
+      // وحده تعويضًا لشجر الشوارع؛ بطون الأقواس/الأسطح العريضة
+      // والمنخفضة عند العين تفضل كما هي.
+      if (mtx._py - mtx._sy / 2 > 3.6 &&
+          Math.min(mtx._sx, mtx._sz) < .4) {
+        quad.lowDrop = true; trimUndersideLowDrop++;
+      }
+      trimUndersides.push(quad);
+    }
   };
   // بلاطات مسطحة (حارات/دهان رصيف/بلاط ركن، سمكها 5-7سم):
   // كانت صناديق trim بـ10 مثلثات 8 منها جوانب لا تُقرأ من
@@ -1395,6 +1522,83 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
     poleQuadPoles++;
   };
+  // شجر الشوارع (planStreetTrees فوق): جذع موشور مدبّب + كرة
+  // مظلة إيكوسا مفلطحة بلون النوع + حوض تراب، 30 مثلثًا للشجرة، كلها soup واحد بألوان رؤوس يُدمج في Mesh
+  // المعالم الحجرية القائم تحت (صفر draw calls جديدة، وظل
+  // المظلة حقيقي في High لأن Mesh المعالم يلقي ظلًا أصلًا).
+  // مصدّم جذع لكل شجرة بقمتها، والمواضع محروسة في الخطة ضد
+  // المسار/المحلات/المداخل فلا شجرة تسد شيئًا.
+  const streetTreePlan = planStreetTrees(plan);
+  const streetTrees = streetTreePlan.trees;
+  let streetTreeGeo = null;
+  {
+    const pos = [], nor = [], col = [];
+    const tri = (a, b, c, hex) => {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const cc = rgb(hex);
+      for (const p of [a, b, c]) { pos.push(p[0], p[1], p[2]);
+        nor.push(nx, ny, nz); col.push(cc[0], cc[1], cc[2]); }
+    };
+    const quad = (a, b, c, d, hex) => { tri(a, b, c, hex); tri(a, c, d, hex); };
+    // كرة مظلة إيكوسا مفلطحة (20 مثلثًا): صورة ورق شجر مقروءة
+    // من الشارع ومن فوق، بدل معيّن أوكتا كان يقرأ شمسية.
+    const ICO_T = (1 + Math.sqrt(5)) / 2;
+    const ICO_V = [[-1, ICO_T, 0], [1, ICO_T, 0], [-1, -ICO_T, 0],
+      [1, -ICO_T, 0], [0, -1, ICO_T], [0, 1, ICO_T], [0, -1, -ICO_T],
+      [0, 1, -ICO_T], [ICO_T, 0, -1], [ICO_T, 0, 1], [-ICO_T, 0, -1],
+      [-ICO_T, 0, 1]];
+    const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10],
+      [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6],
+      [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8],
+      [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7],
+      [9, 8, 1]];
+    const canopy = (cx, cy, cz, r, ry, hex, underHex) => {
+      const cs = Math.cos(ry), sn = Math.sin(ry), inv = r / 1.902;
+      const v = ICO_V.map(([vx, vy, vz]) => {
+        const lx = vx * inv, lz = vz * inv * .88;
+        return [cx + lx * cs + lz * sn, cy + vy * inv * .6,
+          cz - lx * sn + lz * cs];
+      });
+      // وش سفلي أخضر وعلوي بلون النوع (بونسيانا/جاكرندا مزهرة
+      // فوق ورقها) بنفس الـ20 مثلثًا.
+      for (const [a, b, c] of ICO_F)
+        tri(v[a], v[b], v[c],
+          (ICO_V[a][1] + ICO_V[b][1] + ICO_V[c][1]) < -.2 ? underHex : hex);
+    };
+    for (const t of streetTrees) {
+      const cs = Math.cos(t.ry / 2), sn = Math.sin(t.ry / 2);
+      const pit = [[-.8, -.8], [-.8, .8], [.8, .8], [.8, -.8]]
+        .map(([lx, lz]) => [t.x + lx * cs + lz * sn, .235,
+          t.z - lx * sn + lz * cs]);
+      quad(pit[0], pit[1], pit[2], pit[3], 0x4a3826); // حوض تراب
+      const leanX = (t.cx - t.x) * .55, leanZ = (t.cz - t.z) * .55;
+      const bark = Math.abs(Math.round(t.x * 7 + t.z * 13)) % 2
+        ? 0x5d4632 : 0x6d4c41;
+      const botC = [[-.28, -.28], [.28, -.28], [.28, .28], [-.28, .28]]
+        .map(([lx, lz]) => [t.x + lx, .18, t.z + lz]);
+      const topC = [[-.17, -.17], [.17, -.17], [.17, .17], [-.17, .17]]
+        .map(([lx, lz]) => [t.x + leanX + lx, t.h - .35, t.z + leanZ + lz]);
+      for (let i = 0; i < 4; i++)
+        quad(botC[(i + 1) % 4], botC[i], topC[i], topC[(i + 1) % 4], bark);
+      canopy(t.cx, t.h, t.cz, t.r, t.ry, t.color, t.underColor);
+      plan.colliders.push({ minX: t.x - .3, maxX: t.x + .3,
+        minZ: t.z - .3, maxZ: t.z + .3, kind: 'tree', top: t.h });
+    }
+    if (streetTrees.length) {
+      streetTreeGeo = new THREE.BufferGeometry();
+      streetTreeGeo.setAttribute('position',
+        new THREE.Float32BufferAttribute(pos, 3));
+      streetTreeGeo.setAttribute('normal',
+        new THREE.Float32BufferAttribute(nor, 3));
+      streetTreeGeo.setAttribute('color',
+        new THREE.Float32BufferAttribute(col, 3));
+    }
+  }
   // هندسة quads مدمجة بألوان vertex: كل quad =
   // [p1,p2,p3,p4,color,desiredNormal,night?] وnight (aNight)
   // عامل توهج الليل: 1 للشباك المضاء و0 لغيره (شريحة أداء+مدينة:
@@ -1859,21 +2063,29 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const P = (u, y, n) => [bl.x + dir[0] * n + tan[0] * u, y,
         bl.z + dir[1] * n + tan[1] * u];
       const hw = bl.width / 2;
-      openingQuads.push(
-        [P(-hw, bl.y + .29, bl.depth + .012), P(hw, bl.y + .29, bl.depth + .012),
-         P(hw, bl.y + .95, bl.depth + .012), P(-hw, bl.y + .95, bl.depth + .012),
-         rgb(0xbfae94), [dir[0], 0, dir[1]]], // صدر البلكونة
-        [P(-hw, bl.y + .095, 0), P(hw, bl.y + .095, 0),
-         P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
-         rgb(0x9a8a70), [0, -1, 0]]); // بطن البلاطة
+      const frontQ = [P(-hw, bl.y + .29, bl.depth + .012),
+        P(hw, bl.y + .29, bl.depth + .012),
+        P(hw, bl.y + .95, bl.depth + .012), P(-hw, bl.y + .95, bl.depth + .012),
+        rgb(0xbfae94), [dir[0], 0, dir[1]]]; // صدر البلكونة
+      const underQ = [P(-hw, bl.y + .095, 0), P(hw, bl.y + .095, 0),
+        P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
+        rgb(0x9a8a70), [0, -1, 0]]; // بطن البلاطة
+      if (bl.floor >= 4) { frontQ.lowDrop = true; balconyLowDropQuads++; }
+      if (bl.floor >= 2) { underQ.lowDrop = true; balconyLowDropQuads++; }
+      openingQuads.push(frontQ, underQ);
       balconyLowQuads += 2;
       if (bl.faceKind === 'front' && bl.floor <= 4) {
         // خدّان يغلقان حجم البلكونة في Low بدل صدر عائم من زاوية
         // مائلة؛ إزاحة .012 للخارج تمنع z-fighting مع detail.
-        for (const sd of [-1, 1]) openingQuads.push(
-          [P(sd * (hw + .012), bl.y + .095, 0), P(sd * (hw + .012), bl.y + .095, bl.depth),
-           P(sd * (hw + .012), bl.y + .95, bl.depth), P(sd * (hw + .012), bl.y + .95, 0),
-           rgb(0xbfae94), [sd * tan[0], 0, sd * tan[1]]]);
+        for (const sd of [-1, 1]) {
+          const cheekQ = [P(sd * (hw + .012), bl.y + .095, 0),
+            P(sd * (hw + .012), bl.y + .095, bl.depth),
+            P(sd * (hw + .012), bl.y + .95, bl.depth),
+            P(sd * (hw + .012), bl.y + .95, 0),
+            rgb(0xbfae94), [sd * tan[0], 0, sd * tan[1]]];
+          if (bl.floor >= 2) { cheekQ.lowDrop = true; balconyLowDropQuads++; }
+          openingQuads.push(cheekQ);
+        }
         balconyLowQuads += 2;
         // سور بلكونة حقيقي في Low (توحة seq958: بلكونات بلا سور):
         // شريط درابزين معدني غامق فوق الصدر .95-1.04م بنفس إزاحة
@@ -2282,8 +2494,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           topQ, side0Q, side1Q);
         facadeQuadBoxes++;
         if (y0 > .55 && Math.min(w, d) >= .09) {
-          openingQuads.push([P(u0, y0, n0), P(u1, y0, n0),
-            P(u1, y0, n1), P(u0, y0, n1), col, [0, -1, 0]]); // بطن ظاهر
+          const underQ = [P(u0, y0, n0), P(u1, y0, n0),
+            P(u1, y0, n1), P(u0, y0, n1), col, [0, -1, 0]]; // بطن ظاهر
+          if (y0 > 4.0) { underQ.lowDrop = true; facadeUndersideLowDrop++; }
+          openingQuads.push(underQ);
           facadeQuadUndersides++;
           return keepSides === 'noSides' ? 6 : 10;
         }
@@ -2648,13 +2862,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         openingQuads.push(
           [PL(uL - .13, 2.44, .732), PL(uL + .13, 2.44, .732),
            PL(uL + .13, 2.80, .732), PL(uL - .13, 2.80, .732),
-           lc, [dirL[0], 0, dirL[1]], 1],
-          [PL(uL - .152, 2.44, .45), PL(uL - .152, 2.44, .71),
-           PL(uL - .152, 2.80, .71), PL(uL - .152, 2.80, .45),
-           lc, [-tanL[0], 0, -tanL[1]], 1],
-          [PL(uL + .152, 2.44, .45), PL(uL + .152, 2.44, .71),
-           PL(uL + .152, 2.80, .71), PL(uL + .152, 2.80, .45),
-           lc, [tanL[0], 0, tanL[1]], 1]);
+           lc, [dirL[0], 0, dirL[1]], 1]);
+        // جانبا التوهج يسقطان في Low وحده (الوجه الأمامي يفضل
+        // ليلًا) تعويضًا لشجر الشوارع؛ medium/high كاملان.
+        for (const sd of [-1, 1]) {
+          const sideQ = [PL(uL + sd * .152, 2.44, .45),
+            PL(uL + sd * .152, 2.44, .71), PL(uL + sd * .152, 2.80, .71),
+            PL(uL + sd * .152, 2.80, .45), lc,
+            [sd * tanL[0], 0, sd * tanL[1]], 1];
+          if (sd < 0) { // ترتيب أركان الجانب الأيسر كما كان حرفيًا
+            [sideQ[0], sideQ[1]] = [sideQ[1], sideQ[0]];
+            [sideQ[2], sideQ[3]] = [sideQ[3], sideQ[2]];
+          }
+          sideQ.lowDrop = true; lanternLowDropQuads++;
+          openingQuads.push(sideQ);
+        }
         shopLanterns++;
       }
       // حياة رصيف (وردية ليل): كوم صناديق/شوال أمام محلات أكل/بيع
@@ -3266,7 +3488,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // الجار أصلًا، وmedium/high يريانه كاملًا. المضاء يفضل في
       // الأساسي حتى لا ينطفئ نمط الليل من الحارات البينية.
       const innerHigh = (o.faceKind === 'back' || o.faceKind === 'party') &&
-        !(o.lit && !o.shutter); // ظهر/جار detail في Low (حارة بينية لا شارع)، والمضاء يفضل؛ يموّل مثلثات الجامع/الكوبري
+        (!(o.lit && !o.shutter) || o.floor >= 4); // ظهر/جار detail في Low (حارة بينية لا شارع)؛ مضاء الأدوار القريبة يفضل لنمط الليل، ومضاء الرابع فأعلى يموّل شجر الشوارع
       if (innerHigh) openingInnerDetail++;
       const glassArr = innerHigh ? revealQ : glassQ;
       if (o.lit && !o.shutter) { rect(glassQ, o.w, o.h, .025, rgb(0xfff2cc));
@@ -4025,6 +4247,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         x: u.x, y: u.y, z: u.z, rx: u.tilt, color: rgb(u.color) })),
       // بطون trim الكورنيش الظاهرة (لا خلايا فتحات عند z<-180)
       // مدمجة هنا بألوان رؤوسها: صفر draw calls جديدة.
+      // شجر الشوارع soup واحد في نفس الـMesh (صفر draws، ظل حقيقي)
+      ...(streetTreeGeo ? [{ geo: streetTreeGeo, x: 0, y: 0, z: 0 }] : []),
       ...landmarkStone, // قبة/مئذنة الجامع وخزان المستشفى
       ...(cornicheUndersides.length
         ? [{ geo: quadGeo(cornicheUndersides), x: 0, y: 0, z: 0 }] : []),
@@ -4224,6 +4448,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     festoonPennants: festoon.pennants,
     festoonTris: festoon.strings.length * 7 * 10 + festoon.pennants * 4,
     openingFrameLow, openingFrameDetail, openingInnerDetail,
+    openingFrameLowDrop, balconyLowDropQuads,
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 6 + curbRampBlocks * 10,
@@ -4262,6 +4487,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     gatewayBoxes: districtGateways.reduce((a, g) => a + g.boxes.length, 0),
     gatewayTris: districtGateways.reduce((a, g) => a + g.boxes.reduce(
       (n, b) => n + (b.kind === 'solid' ? 10 : b.kind === 'cross' ? 8 : 4), 0), 0),
+    // شجر شوارع فوق r193: 30 مثلثًا للشجرة في Mesh المعالم
+    // القائم (صفر draws)، وتعويض Low فوق (إطارات/عتبات دور أول
+    // وبلكونات عالية lowDrop) يغطيها أو يزيد في Low وحده.
+    streetTrees: streetTrees.length,
+    streetTreeCorner: streetTreePlan.corner,
+    streetTreeLot: streetTreePlan.lot,
+    streetTreeSpecies: streetTreePlan.species,
+    streetTreeTris: streetTrees.length * 30,
+    lowDropOffsetTris: (openingFrameLowDrop +
+      balconyLowDropQuads + trimUndersideLowDrop +
+      facadeUndersideLowDrop + lanternLowDropQuads) * 2,
   };
   // تكستشرات المدينة الفريدة مرتبة بالأكبر: المضيف يرفعها للـGPU
   // واحدة واحدة بين رسمات اللودر (initTexture) بدل ما تتراكم كلها
