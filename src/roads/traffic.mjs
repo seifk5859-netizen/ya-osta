@@ -167,6 +167,28 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise, type = 'car' } = {
 
 export const SPAWN_MIN_GAP = LANE_OFFSET * 2; // 6.8م: فصل الحارتين المتعاكستين بالضبط
 
+/** Bumper gap kept between spawned bodies (packet v): the flat
+ * 6.8 m centre floor left a truck-truck pair only ~0.3-0.5 m of
+ * bumper (measured worst 0.49 m host / 0.96 m spawn, 22/500 seeds
+ * at 16 under 2.2 m). 2.2 m is exactly the car-car status quo
+ * (6.8 - 4.6), so only pairs involving longer bodies move. */
+export const SPAWN_BUMPER_GAP = 2.2;
+/** Pair-aware spawn centre distance: never below the flat floor
+ * (opposite-lane separation / caller's minGap), and enough that
+ * the two real bodies keep SPAWN_BUMPER_GAP between bumpers. */
+export const spawnMinGap = (a, b, floor = SPAWN_MIN_GAP) =>
+  Math.max(floor, pairLength(a, b) + SPAWN_BUMPER_GAP);
+/** Requirement between a candidate on `edge` and a placed vehicle.
+ * Opposite lanes of the same road segment are capped at the floor:
+ * measurement (packet v, 500 seeds x 16/40, both paths) showed every
+ * host-path pair under the pair rule is opposite-lane abreast, where
+ * Euclidean-pairLength is not a bumper gap (bodies pass side by side
+ * with the full 6.8 m lane separation laterally); same-edge pairs in
+ * spawnVehicles are the real longitudinal case the rule fixes. */
+const spawnRequirement = (edge, self, placed, floor = SPAWN_MIN_GAP) =>
+  (edge && placed.edge && isReverse(edge, placed.edge))
+    ? floor : spawnMinGap(self, placed, floor);
+
 /**
  * إنشاء أسطول مرور بلا تداخل عند t=0: السحب العشوائي الحر كان يضع مراكز
  * أقرب من طول العربية (4.2م) في 13.6% من بذور 16 عربية و65% عند 40،
@@ -193,27 +215,52 @@ export function spawnVehicles(graph, count, rng = Math.random,
   const vehicles = [], placed = [];
   for (let i = 0; i < n && edges.length; i++) {
     let best = null;
-    for (let a = 0; a < tries; a++) {
+    const attempt = () => {
       const edge = edges[Math.min(edges.length - 1,
         Math.floor(clamp(draw(), 0, 0.999999) * edges.length))];
       const s = 10 + clamp(draw(), 0, 1) * 40; // لا قصّ عند 0.999999: ذيل السحبة كان يكسر هوية البذرة النظيفة
-      const p = positionOnEdge(graph, edge, s);
+      return { edge, s, p: positionOnEdge(graph, edge, s) };
+    };
+    for (let a = 0; a < tries; a++) {
+      const cand = attempt();
       // الهامش: أضيق فائض فوق المطلوب، من الموضوعات ومن نقاط avoid
       let margin = Infinity;
       for (const q of placed)
-        margin = Math.min(margin, Math.hypot(p.x - q.x, p.z - q.z) - gap);
+        margin = Math.min(margin, Math.hypot(cand.p.x - q.x, cand.p.z - q.z) - gap);
       for (const q of avoidPts)
-        margin = Math.min(margin, Math.hypot(p.x - q.x, p.z - q.z) - q.gap);
-      if (!best || margin > best.margin) best = { edge, s, p, margin };
+        margin = Math.min(margin, Math.hypot(cand.p.x - q.x, cand.p.z - q.z) - q.gap);
+      if (!best || margin > best.margin) best = { ...cand, margin };
       if (margin >= -1e-9) break;
     }
-    placed.push(best.p);
     // سحبة cruise الأخيرة نفسها تحمل النوع (فاصل الحصة) وكسره داخل
     // النطاق: صفر سحوبات إضافية، والمواضع/السرعة/تيار rng لا تتغير
     const speed = 5 + clamp(draw(), 0, 1) * 5;
     const { type, frac } = typeFromDraw(clamp(draw(), 0, 0.999999));
-    vehicles.push(makeVehicle(best.edge, { s: best.s, speed, type,
-      cruise: cruiseFor(type, frac) }));
+    // حزمة v: النوع معروف الآن فقط، ففحص الفجوة الزوجية بعد سحبته.
+    // موضع سليم زوجيًا يبقى مطابقًا بتًا ببت (لا سحوبات إضافية)؛
+    // المخالف وحده يعيد سحب الموضع حتى tries مرة بلا إعادة سحب
+    // السرعة/النوع، وعند التشبع نأخذ أفضل هامش زوجي (maximin).
+    const self = { type, length: VEHICLE_TYPES[type].length };
+    const pairMargin = cand => {
+      let margin = Infinity;
+      for (const q of placed)
+        margin = Math.min(margin,
+          Math.hypot(cand.p.x - q.x, cand.p.z - q.z)
+            - spawnRequirement(cand.edge, self, q.vehicle, gap));
+      for (const q of avoidPts)
+        margin = Math.min(margin, Math.hypot(cand.p.x - q.x, cand.p.z - q.z) - q.gap);
+      return margin;
+    };
+    let chosen = { ...best, margin: pairMargin(best) };
+    for (let a = 0; a < tries && chosen.margin < -1e-9; a++) {
+      const cand = attempt();
+      cand.margin = pairMargin(cand);
+      if (cand.margin > chosen.margin) chosen = cand;
+    }
+    const vehicle = makeVehicle(chosen.edge, { s: chosen.s, speed, type,
+      cruise: cruiseFor(type, frac) });
+    placed.push({ ...chosen.p, vehicle });
+    vehicles.push(vehicle);
   }
   return vehicles;
 }
@@ -242,12 +289,17 @@ export function planHostTraffic(graph, count, rng = Math.random,
   const px = playerPos && Number.isFinite(playerPos.x) ? playerPos.x : null;
   const pz = playerPos && Number.isFinite(playerPos.z) ? playerPos.z : null;
   const fleet = [], placed = [];
-  const scoreAt = (edge, cand) => {
+  // حزمة v: درجة زوجية — المطلوب من كل موضوعة max(6.8، نصفا
+  // الطولين الحقيقيين + 2.2م صدام) بدل 6.8 مسطحة تركت شاحنة-شاحنة
+  // على ~0.5م صدام. النوع/المقاس معروفان قبل التموضع هنا فلا سحبة
+  // إضافية، والأسطول السليم زوجيًا يبقى مطابقًا بتًا ببت.
+  const scoreAt = (edge, cand, candVehicle) => {
     const q = positionOnEdge(graph, edge, cand);
     let score = px === null ? Infinity : Math.hypot(q.x - px, q.z - pz) - 15;
     for (const t of placed) {
       const p = vehiclePosition(graph, t);
-      score = Math.min(score, Math.hypot(q.x - p.x, q.z - p.z) - SPAWN_MIN_GAP);
+      score = Math.min(score,
+        Math.hypot(q.x - p.x, q.z - p.z) - spawnRequirement(edge, candVehicle, t));
       if (t.edge.id === edge.id)
         score = Math.min(score, Math.abs(t.s - cand) - 12);
     }
@@ -265,23 +317,29 @@ export function planHostTraffic(graph, count, rng = Math.random,
     const s0 = 10 + draw() * 40, speed = 5 + draw() * 5;
     const vehicle = makeVehicle(edge,
       { s: s0, speed, type, cruise: cruiseFor(type, draw()) });
-    for (let k = 0; k < 8 && scoreAt(vehicle.edge, vehicle.s) < 0; k++)
+    // Effective length includes the host body scale (sedan/
+    // motorcycle x1.22, truck/microbus unscaled in index.html),
+    // so pairwise gaps measure the body actually drawn. Set before
+    // placement (packet v) so scoreAt can require pair-aware room.
+    vehicle.length = VEHICLE_TYPES[type].length
+      * ((type === 'truck' || type === 'microbus') ? 1 : scale);
+    for (let k = 0; k < 8 && scoreAt(vehicle.edge, vehicle.s, vehicle) < 0; k++)
       vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
-    if (scoreAt(vehicle.edge, vehicle.s) < 0) {
+    if (scoreAt(vehicle.edge, vehicle.s, vehicle) < 0) {
       let bestEdge = vehicle.edge, bestS = vehicle.s, bestScore = -Infinity;
       for (let cand = 10; cand < 50; cand += 3.7) {
-        const score = scoreAt(vehicle.edge, cand);
+        const score = scoreAt(vehicle.edge, cand, vehicle);
         if (score > bestScore) { bestScore = score; bestS = cand; }
       }
       if (bestScore < 0) { // إنقاذ: أنعم على نفس الحافة، ثم كل الحواف
         for (let cand = 10; cand < 50 && bestScore < 0; cand += 0.1) {
-          const score = scoreAt(vehicle.edge, cand);
+          const score = scoreAt(vehicle.edge, cand, vehicle);
           if (score > bestScore) { bestScore = score; bestS = cand; }
         }
         for (const e of edges) {
           if (bestScore >= 0) break;
           for (let cand = 10; cand < 50; cand += 0.5) {
-            const score = scoreAt(e, cand);
+            const score = scoreAt(e, cand, vehicle);
             if (score > bestScore) { bestScore = score; bestEdge = e; bestS = cand; }
             if (bestScore >= 0) break;
           }
@@ -289,11 +347,6 @@ export function planHostTraffic(graph, count, rng = Math.random,
       }
       vehicle.edge = bestEdge; vehicle.s = bestS;
     }
-    // Effective length includes the host body scale (sedan/
-    // motorcycle x1.22, truck/microbus unscaled in index.html),
-    // so pairwise gaps measure the body actually drawn.
-    vehicle.length = VEHICLE_TYPES[type].length
-      * ((type === 'truck' || type === 'microbus') ? 1 : scale);
     placed.push(vehicle);
     fleet.push({ vehicle, scale, color, taxi, type }); // type للمجسّم (تامر)؛ المضيف يتجاهله بعد
   }
