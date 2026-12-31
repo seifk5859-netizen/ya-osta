@@ -44,7 +44,7 @@ check("honesty unchanged: driving bus/truck/motorcycle still building",
   index.includes("سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني</summary>") &&
   !/اختار الأتوبيس|العب بالأتو|سواقة أتوبيس دلوقتي|سواقة موتوسيكل دلوقتي/.test(index));
 check("build stamp untouched by this slice",
-  index.includes("const BUILD_STAMP = 'build r162 · 2026-12-31'"));
+  index.includes("const BUILD_STAMP = 'build r163 · 2026-12-31'"));
 
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

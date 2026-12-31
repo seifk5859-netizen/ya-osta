@@ -13,7 +13,8 @@ import { makeHero, makeGearLever } from '../src/ui/touha/hero.mjs';
 import { mountCastScene } from '../src/characters/cast-scene.mjs';
 import { planCrosswalkMarkings } from '../src/roads/markings.mjs';
 import { planMedian } from '../src/roads/median.mjs';
-import { planMedianLamps } from '../src/roads/lamps.mjs';
+import { planMedianLamps, LAMPS } from '../src/roads/lamps.mjs';
+import { readFileSync } from 'node:fs';
 
 // Accurate-ish THREE stub: real triangle counts and bounding
 // spheres for every geometry the builders emit.
@@ -179,16 +180,26 @@ function buildLowScene() {
       radius: 135 };
     scene.add(stripes);
   }
-  let bumps = 0;
+  // Host bump = 5 striped segments per lane side (10 across the
+  // median avenue, 5 elsewhere). The old mirror counted one box
+  // per bump group (24), undercounting the real 120 segments.
+  let bumpSegs = 0;
   for (let i = 0; i < roadCenters.length; i++)
     for (let j = 0; j < roadCenters.length - 1; j++) {
       if ((i + j) % 2) continue;
-      bumps += roadCenters[i] === 0 ? 2 : 1;
+      bumpSegs += roadCenters[i] === 0 ? 10 : 5;
     }
   const medianLamps = planMedianLamps(medianPlan);
-  const roadBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+  // Host roadBoxes geometry drops the bottom face (10 tris/box):
+  // bump/median bottoms sit on the ground, pole bottoms on the
+  // median top, and lamp arms are rotated so the missing face is
+  // the end cap inside the opaque globe, never the visible belly.
+  const roadBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+  roadBoxGeo.setIndex(Array.from(roadBoxGeo.index.array)
+    .filter((_, i) => Math.floor(i / 6) !== 3));
+  const roadBoxes = new THREE.InstancedMesh(roadBoxGeo,
     new THREE.MeshStandardMaterial({}),
-    bumps + medianPlan.segments.length * 3 + medianLamps.length * 3);
+    bumpSegs + medianPlan.segments.length * 3 + medianLamps.length * 3);
   roadBoxes.boundingSphere = { center: new V3(0, 0, 0), radius: 280 };
   scene.add(roadBoxes);
   const globes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 5, 4),
@@ -255,6 +266,12 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // Hidden-face slice over r160: awning wall-side back face removed
   // (146 segs x 2 tris, same corners/slope via Mface encoding),
   // 111,350 -> 111,058 measured; ceiling keeps small headroom.
+  // roadBoxes open-bottom slice over r162: real host count is 180
+  // instances (120 bump segs + 24 median/nose + 12 poles + 24 arms)
+  // at 10 tris = 1,800, down from 2,160 full boxes (-360, same 1
+  // draw). This mirror previously counted 84 boxes/1,008 tris, so
+  // the frame counter rises 109,794 -> 110,586 while the actual
+  // submitted roadBoxes tris fall; ceiling unchanged.
   assert.ok(total.triangles <= 111_200, `tris regressed: ${total.triangles}`);
 });
 
@@ -337,4 +354,39 @@ test('people and props: one draw per person, merged mount/lever/stools', () => {
   assert.equal(countScene(makeHero(THREE)).drawCalls, 1);
   assert.equal(countScene(makePhoneMount(THREE)).drawCalls, 3); // base+arm+cradle merged, phone+screen separate
   assert.equal(countScene(makeGearLever(THREE)).drawCalls, 1);
+});
+
+test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () => {
+  const city = buildCity(THREE, { seed: 20261230 });
+  const roadCenters = city.plan.roadCenters;
+  const medianPlan = planMedian(roadCenters);
+  const lamps = planMedianLamps(medianPlan);
+  let bumpSegs = 0;
+  for (let i = 0; i < roadCenters.length; i++)
+    for (let j = 0; j < roadCenters.length - 1; j++) {
+      if ((i + j) % 2) continue;
+      bumpSegs += roadCenters[i] === 0 ? 10 : 5;
+    }
+  const instances = bumpSegs + medianPlan.segments.length * 3 +
+    lamps.length * 3; // pole + 2 arms per lamp
+  assert.equal(bumpSegs, 120);
+  assert.equal(instances, 180);
+  assert.equal(instances * 10, 1800); // was 180 x 12 = 2160 full boxes
+  // Missing arm end cap (.08 x .08, centre .05 below globe centre)
+  // lies wholly inside the opaque globe: farthest corner distance
+  // from globe centre is well under its radius, even allowing for
+  // the faceted 5x4 sphere chords.
+  const capCorner = Math.hypot(.09, .04);
+  assert.ok(capCorner < LAMPS.globeRadius * .6,
+    `cap corner ${capCorner} vs globe ${LAMPS.globeRadius}`);
+  // Host wiring pins: exactly one roadBoxes draw, bottom face (3)
+  // dropped, arms rotated so -y local points at the globe, and the
+  // build stamp is untouched by this slice.
+  const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.equal(idx.match(/new THREE\.InstancedMesh\(roadBoxGeo,/g).length, 1);
+  assert.match(idx, /Math\.floor\(i \/ 6\) !== 3/);
+  assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
+  assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
+  assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
+  assert.match(idx, /BUILD_STAMP = 'build r163/);
 });

@@ -186,6 +186,7 @@ export function buildPersonGeometry(opts = {}) {
   const backpack = Number.isFinite(opts.backpack) ? hex(opts.backpack & 0xffffff) : null;
   const apron = Number.isFinite(opts.apron) ? hex(opts.apron & 0xffffff) : null;
   const shorts = !!opts.shorts;
+  const seatbelt = opts.seatbelt === -1 || opts.seatbelt === 1 ? opts.seatbelt : 0; // r163 حزام أمان مرئي للقاعد بس، جهة الكتف صريحة
   const longSleeve = !!opts.longSleeve || !!hijab;
   /* وسم بلاطة الأطلس على لون كل قطعة من منشئها (seq466) */
   shirt.tile = TILE.cotton; pants.tile = TILE.denim; skin.tile = TILE.skin;
@@ -1172,6 +1173,19 @@ export function buildPersonGeometry(opts = {}) {
   if (!robe && !apron) { // إبزيم صغير بإطار وفراغ غامق لا لوح فاتح
     box(0, 0.985, 0.104, 0.017, 0.012, 0.003, hex(0x8a7648), [['spine', 0.5], ['hips', 0.5]]);
     box(0, 0.985, 0.106, 0.011, 0.007, 0.002, shade(pants, 0.55), [['spine', 0.5], ['hips', 0.5]]);
+  }
+  if (seatbelt) { // r163 حزام قطري + حزام حوض + قفل، في نفس الشبكة: صفر رسم جديد
+    const belt = hex(0x20242a); belt.tile = TILE.denim;
+    const buckle = hex(0xb3261e); buckle.tile = TILE.leather;
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4, y = 1.405 - t * 0.405;
+      const x = seatbelt * (0.118 - t * 0.226);
+      const z = 0.096 + Math.sin(t * Math.PI) * 0.018;
+      const bone = y > 1.22 ? 'chest' : y > 1.08 ? 'spine' : 'hips';
+      box(x, y, z, 0.027, 0.058, 0.007, belt, [[bone, 1]]);
+    }
+    box(0, 0.972, 0.116, 0.142, 0.023, 0.007, belt, [['hips', 1]]);
+    box(-seatbelt * 0.118, 0.985, 0.126, 0.020, 0.026, 0.010, buckle, [['hips', 1]]);
   }
   if (!robe && !apron) { // أزرار قميص منفصلة لا شريط مدهون
     for (const [y, z] of [[1.42, 0.094], [1.345, 0.106], [1.27, 0.113], [1.195, 0.110], [1.12, 0.099]]) { // بروز أزرار موحد (09:57) // زر علوي بين طرفي الياقة (07:42)

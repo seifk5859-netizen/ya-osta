@@ -67,4 +67,4 @@ assert.ok(idx.includes("...(save.gearbox === 'manual' || save.gearbox === 'auto'
 assert.ok(idx.includes('refreshHUD(); persist(); // العداد يبقى'));
 assert.ok(idx.includes('energyMatch162'), 'loading HUD energy mirrors saved energy, not default 100');
 
-console.log('live-r162-fixes: OK');
+console.log('live-r163-fixes: OK');

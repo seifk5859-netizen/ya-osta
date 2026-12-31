@@ -197,8 +197,8 @@ function resetBones(b) {
   for (const name in b) { b[name].rotation.x = 0; b[name].rotation.y = 0; b[name].rotation.z = 0; }
 }
 
-export function makeHero(THREE) {
-  const hero = makePerson(THREE, { ...HERO, jerrycan: true }); // جركن يظهر في إيده وهو شايل
+export function makeHero(THREE, opts = {}) {
+  const hero = makePerson(THREE, { ...HERO, jerrycan: true, ...(opts && typeof opts === 'object' ? opts : {}) }); // جركن يظهر في إيده وهو شايل؛ القاعد بس يمرر seatbelt
   hero.name = 'hero';
   hero.userData.isHero = true;
   return hero;
