@@ -181,7 +181,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // night10: صندوق trim بلا قاع (10 بدل 12) وبطونه الظاهرة
   // quads في خلايا الفتحات/الحجر، فchunkTris نزلت لـ61024
   // بعدّ stub المدينة (بلا بطون: لا elements في مصفوفاته)
-  // رغم صنارات/أحواض درابزين/دهان رصيف تحت.
+  // رغم صنارات/أحواض درابزين/دهان رصيف تحت. أقواس بلاط
+  // الكورنيش سطح quad بدل صندوق trim: -504 فصارت 60520.
   assert.ok(city.stats.chunkTris > 58000 && city.stats.chunkTris < 64000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
@@ -245,6 +246,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
     `acTris ${city.stats.acTris}`);
   assert.equal(city.stats.tankTris, plan.buildings.length * 24);
+  // طبق سطح قرص مزدوج الوجه: 10 بدل 40 مثلثًا/مبنى (detail).
+  assert.equal(city.stats.dishTris, plan.buildings.length * 10);
   // انسكاب نهارًا غير مرئي: diffuse أسود والتوهج وحده من الغسق،
   // ومظلات مايلة غير منتظمة فعلًا لا قالب مسطح واحد (seq432).
   assert.equal(city.spillMat.color, 0x000000);
@@ -354,7 +357,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // وقعدات قهوة بمصدّماتها وحدها.
   assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
     city.stats.sideStreetSegs + city.stats.curbPaintSegs +
-    city.stats.cornerPaving + city.stats.hopscotchCourts * 8);
+    city.stats.cornerPaving + city.stats.hopscotchCourts * 8 +
+    city.stats.cornicheScallopSegs); // أقواس بلاط الكورنيش سطح quad
   // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك
   // مضيئة/كرات لمبات ملحومة في خلايا الفتحات بدل Mesh مدينة
   // كاملة: openingGlowTris = مضاء×2 + لمبات×8، وخامة الفتحات

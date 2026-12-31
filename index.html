@@ -831,7 +831,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r164 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r165 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -4593,6 +4593,11 @@ function step(dt) {
     else camPos.lerp(desiredCam, Math.min(1, dt * (camMode === 2 ? 7 : 3.2)));
   }
   camera.position.copy(camPos);
+  { // r165 مقصورة أضيق من اللازم وطارة ضخمة (لعب r162): FOV أوسع
+    // في المقصورة بس ويرجع لقاعدة onResize في أي كاميرا تانية.
+    const baseFov165 = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62;
+    const wantFov165 = cockpit ? Math.min(85, baseFov165 + 10) : baseFov165;
+    if (Math.abs(camera.fov - wantFov165) > 0.1) { camera.fov = wantFov165; camera.updateProjectionMatrix(); } }
   const lookAhead = foot ? 3.5 : camMode === 3 ? 12 : 5; // نظر أقرب يرفع العربية في الكادر (seq492/6)
   if (cockpit) camera.lookAt(camPos.x - Math.sin(camAngle) * lookAhead,
     clamp(camPos.y - 0.42 + lookPitch * 7, -0.2, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر أخف ميلًا: الطريق والطارة والعداد في كادر واحد لا تابلوه يملأ الشاشة

@@ -279,7 +279,7 @@ export function findSafeSpot(x, z, heading, colliders, bounds = null, opts = {})
 export function cockpitEye(heading) {
   const c = Math.cos(heading), s = Math.sin(heading);
   // local +x (right) -> (c, -s); local +z (rear) -> (s, c)
-  return { dx: -0.38 * c - 0.16 * s, dz: 0.38 * s - 0.16 * c, y: 1.17 }; // عين أقدّم/أوطى: سقف وقائم أقل حجبًا
+  return { dx: -0.38 * c + 0.02 * s, dz: 0.38 * s + 0.02 * c, y: 1.17 }; // r165 عين أبعد 18سم عن الطارة (كانت 32سم فملأت الكادر): طارة أصغر ورؤية أوسع، مراية لسه بره المحور
 }
 
 /** Camera height so the sight line camera->taxi clears a blocker.

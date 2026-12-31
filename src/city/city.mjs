@@ -1060,13 +1060,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   });
   // أقواس بلاط ملوّنة على البلاطة تكسر استقامتها من الشارع: 9 أقواس
   // نصف قطر 6.5م، أقصاها شمالًا z=-200.3 فلا تلمس المقاعد (-200.95)
-  // ولا النخل (-198 عند مضاعفات 24 بره الأقواس)، وسمكها .06م فوق
-  // البلاطة (.5م) بلا مصدّم لأن البلاطة محجوبة أصلًا بمصدّمها.
+  // ولا النخل (-198 عند مضاعفات 24 بره الأقواس)، بلا مصدّم لأن
+  // البلاطة محجوبة أصلًا بمصدّمها. سطحها العلوي وحده quad ملحوم
+  // في خلية الفتحات (pushFlat كالحجلة/دهان الرصيف): نفس الموضع/
+  // المقاس/اللون وسطح .56م فوق البلاطة (.5م)، 2 بدل 10 مثلثات
+  // للشريحة (-504 إجمالًا) وصفر draw calls؛ الثمن جوانب 6سم لا
+  // تُقرأ من الشارع وحجب خلية الفتحات 185م بدل trim ‏210م في Low.
   let cornicheScallopSegs = 0;
   for (let cx = -192; cx <= 192; cx += 48)
     for (let ai = -3; ai <= 3; ai++) {
       const a = ai * Math.PI / 9; // -60..60 درجة بخطوة 20
-      pushTrim(M(cx + Math.sin(a) * 6.5, .53, -193.5 - Math.cos(a) * 6.5,
+      pushFlat(M(cx + Math.sin(a) * 6.5, .53, -193.5 - Math.cos(a) * 6.5,
         2.4, .06, .55, -a),
         new THREE.Color((ai + cx / 48) % 2 ? 0x2e7d8c : 0xd9b878));
       cornicheScallopSegs++;
@@ -1456,7 +1460,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       x: 0, y: .7, z: 0, rx: -Math.PI / 2, color: rgb(0x222222) },
   ]).geo;
   inst(tankUnit, std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
-  inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
+  // طبق سطح قرص رفيع مزدوج الوجه بدل أسطوانة مقفولة: نفس نصف
+  // القطر/المواضع/الميل (rx=.7 في المصفوفات)، 10 بدل 40 مثلثًا
+  // للطبق في detail (medium/high) وصفر draw calls؛ الثمن سمك
+  // 8سم لا يُقرأ من الشارع وحافة حادة عند النظر الجانبي تمامًا.
+  const dishGeo = new THREE.CircleGeometry(.55, 10);
+  dishGeo.rotateX?.(-Math.PI / 2); // وجه القرص لأعلى كغطاء الأسطوانة
+  inst(dishGeo, std({ color: 0xe8e8e8, roughness: .8, side: THREE.DoubleSide }),
+    dishMats, { parent: detail });
 
   yield (prog = 0.54); // بلكونات/مظلات/أسطح خلصت
   // نخل متنوع حتميًا (تمارا) — شريحة أداء Low: جذع+قلب وحدة
@@ -2910,7 +2921,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // وجوه مخفية محذوفة (شريحة أداء): مظلة/تكييف بلا ظهر حائط
     // (10/وحدة) وخزان سطح بلا قاع (24/خزان) — عدّاد كود لا FPS.
     awningTris: awningMats.length * 10, acTris: acMats.length * 10,
-    tankTris: tankMats.length * 24,
+    tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
     cornicheScallopSegs, sidewalkCrates, sidewalkPlanters,
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه

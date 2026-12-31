@@ -711,7 +711,11 @@ export function chooseGoal(input = {}, prevKey = '') {
       input.mechanic, '#ffb300');
   const prep = input.prepTarget;
   if (prep && !input.suppressPrep) // r162 بعد إلغاء طلب: انتظار عرض أولًا، لا قفز فوري لهدف محطة أتوبيس
-    return g(prep.training ? 'training' : 'prep', prep.label, prep.objective,
+    return g(prep.training ? 'training' : 'prep', prep.label,
+      // r165 لاحقة قبول العرض كانت تضيع لما هدف المعاينة يدهس النص:
+      // المعاينة شغلانة بين المشاوير، والعرض المدفوع يقطعها دائمًا.
+      prep.training || /اقبل عرض/.test(prep.objective || '') ? prep.objective
+        : `${prep.objective} — أو اقبل عرض راكب من الموبايل`,
       prep.training ? 'تدريب الوردية اللي اخترته هو شغلانتك بين المشاوير'
         : 'المعاينة اللي اخترتها هي شغلانتك بين المشاوير',
       prep, prep.kind === 'bus' ? '#ffb300' : prep.kind === 'motorcycle' ? '#ff7043' : '#4dd0e1');

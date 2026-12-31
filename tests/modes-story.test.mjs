@@ -454,6 +454,9 @@ check("prep bars are labelled progressbars",
   check("next survey stop keeps prep key but changes label/objective/coords",
     prepA.key === "prep" && prepB.key === "prep" &&
     prepA.label !== prepB.label && prepA.objective !== prepB.objective && prepA.x !== prepB.x);
+  check("r165 prep objective keeps accept-offer suffix, training does not duplicate it",
+    /أو اقبل عرض راكب من الموبايل$/.test(prepA.objective) &&
+    (prepA.objective.match(/اقبل عرض/g) || []).length === 1);
   check("host refreshes objective/beacon on goal signature, toasts on key change only",
     index.includes("goalSigShown164") &&
     index.includes("[currentGoal.key, currentGoal.label, currentGoal.objective, currentGoal.x, currentGoal.z]") &&

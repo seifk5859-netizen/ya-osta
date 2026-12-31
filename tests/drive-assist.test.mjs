@@ -110,13 +110,13 @@ test('cockpit eye: driver seat, mirror off-axis, wheel in lower frame', () => {
   // Heading pi (south): driver sits on the east side, eye above seat.
   const eye = cockpitEye(Math.PI);
   assert.ok(Math.abs(eye.dx - 0.38) < 0.01, `dx ${eye.dx}`);
-  assert.ok(Math.abs(eye.dz - 0.16) < 0.01, `dz ${eye.dz}`);
+  assert.ok(Math.abs(eye.dz - -0.02) < 0.01, `dz ${eye.dz}`); // r165 عين أبعد عن الطارة
   assert.equal(eye.y, 1.17);
-  // Local frame: eye (-0.38,1.17,-0.16), mirror (0,1.32,-0.42),
+  // Local frame: eye (-0.38,1.17,0.02), mirror (0,1.32,-0.42),
   // steering wheel centre (-0.38,0.92,-0.48) radius 0.19.
-  const mirrorAngle = Math.atan2(0 - -0.38, -0.16 - -0.42) * 180 / Math.PI;
+  const mirrorAngle = Math.atan2(0 - -0.38, 0.02 - -0.42) * 180 / Math.PI;
   assert.ok(mirrorAngle > 35, `mirror ${mirrorAngle}deg off-axis, not centre`);
-  const wheelDrop = Math.atan2(1.17 - (0.92 + 0.19), -0.16 - -0.48) * 180 / Math.PI;
+  const wheelDrop = Math.atan2(1.17 - (0.92 + 0.19), 0.02 - -0.48) * 180 / Math.PI;
   assert.ok(wheelDrop > 5 && wheelDrop < 31,
     `wheel rim top ${wheelDrop}deg below eye line: visible, not blocking`);
 });
