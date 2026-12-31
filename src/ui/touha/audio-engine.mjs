@@ -35,9 +35,9 @@ const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== ''
    لا ادعاء سماع على سماعة حقيقية. */
 export const AUDIO_LEVELS = Object.freeze({
   engineIdle: 0.090, engineLoad: 0.070, engineRpm: 0.018,
-  hornPulse: 0.185, hornHeld: 0.15,
-  indicatorOn: 0.045, indicatorOff: 0.036, indicatorBody: 0.050,
-  radioBus: 0.5,
+  hornPulse: 0.185, hornHeld: 0.22, /* r229 ممسوك كان +1.6dB بس فوق دعسة كاملة */
+  indicatorOn: 0.14, indicatorOff: 0.11, indicatorBody: 0.050, /* r229 طقة الغماز كانت تحت الموتور 13dB بغلاف أسي وباندباس ضيق */
+  radioBus: 0.9, /* r229 باص 0.5 دفن الراديو 10-19dB تحت الموتور */
 });
 export function createAudioEngine(opts = {}) {
   const { volume = 0.8 } = (opts && typeof opts === 'object') ? opts : {};
@@ -72,7 +72,7 @@ export function createAudioEngine(opts = {}) {
         if (keepNodes) { const tm = setTimeout(disc, 12); tm?.unref?.(); } else disc();
         return true; },
       stop() { if (e.done) return false;
-        if (ctx?.state === 'running') { const gNode = nodes.find(n => n?.gain?.setTargetAtTime);
+        if (ctx?.state === 'running') { const gNode = nodes.find(n => typeof GainNode !== 'undefined' && n instanceof GainNode) || nodes.filter(n => n?.gain?.setTargetAtTime).at(-1); /* r229 find كان يلتقط gain الفلتر فالتلاشي ميت وطقة قطع عند البوز */
           if (gNode) { try { gNode.gain.cancelScheduledValues?.(ctx.currentTime); gNode.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.002); src.stop(ctx.currentTime + 0.008);
             return e.finish(true, true); /* r79 إيقاف راديو: كلاكس مستني يعيد المحاولة */ } catch {} } }
         try { src.stop(ctx?.currentTime ?? 0); } catch { try { src.stop(); } catch {} }

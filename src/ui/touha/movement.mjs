@@ -15,7 +15,7 @@ export function createHeroState() {
 // جري 1.25م/3.4 خطوة/ث — أرقام بشرية، والمضيف يستعملها لثني الركبة/الصوت.
 export function strideLengthFor(speed) {
   const s = Number.isFinite(speed) ? Math.max(0, speed) : 0;
-  const base217 = Math.min(1.3, Math.max(0.45, 0.45 + 0.19 * s)); return s > 0.05 ? Math.min(base217, Math.max(0.12, s / 0.9)) : base217; /* r219 مشية تناظرية بطيئة: خطوات عملاقة بالتصوير البطيء، إيقاع أدنى 0.9 خطوة/ث */
+  const base217 = Math.min(1.3, Math.max(0.45, 0.45 + 0.19 * s)); const slow229 = Math.min(base217, Math.max(0.12, s / 0.9)); const mix229 = Math.min(1, Math.max(0, s / 0.1)); return base217 + (slow229 - base217) * mix229; /* r229 عتبة 0.05 كانت تنهار بالخطوة 0.46->0.12م عند التباطؤ */ /* r219 مشية تناظرية بطيئة: خطوات عملاقة بالتصوير البطيء، إيقاع أدنى 0.9 خطوة/ث */
 }
 // المسكة ليست زينة: موبايل في اليد يبطّئ ويمنع الجري، شنطة/صينية تمنع الجري،
 // ودركسيون/فتيس يعني البطل قاعد في العربية فلا مشي أصلًا.
