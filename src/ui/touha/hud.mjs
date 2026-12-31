@@ -211,6 +211,29 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #startBtn:hover{filter:brightness(1.07)}
  #newGameBtn,#installBtn{width:min(560px,100%);align-self:center}}
 @media (prefers-reduced-motion:reduce){#start .ya-mode{transition:none}#start .ya-mode:hover{transform:none}}
+/* r190 seq938: موبايل البطل والعروض مضغوطة — زر موبايل أصغر، لوحة300 بدل340،
+   عرض/شريط مهمة تحت صف الهدف لا فوقه، وأزرار لمس48 بدل56. ديسكتوب بلا تغيير. */
+@media (max-width:640px) and (min-height:421px){
+ #touha-phone-btn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));min-height:48px;min-width:48px;padding:8px 10px;font-size:14px;border-radius:12px}
+ #touha-phone{top:calc(62px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:10px;border-radius:16px}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(118px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none;padding:10px;border-radius:14px}
+ #touha-offer .to-text{font-size:calc(14.5px*var(--tp-text,1));line-height:1.55}
+ #touha-offer button{min-height:48px;font-size:calc(15px*var(--tp-text,1))}
+ #touha-jobstrip.td-below-offer{top:calc(118px + env(safe-area-inset-top,0px))}
+ #touha-stamina{bottom:calc(190px + env(safe-area-inset-bottom,0px));width:min(100px,28vw);height:8px}
+ #touha-touch{gap:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+ #touha-touch button{width:48px;height:48px;font-size:19px}
+}
+@media (max-height:420px) and (orientation:landscape){
+ #touha-phone-btn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));min-height:48px;min-width:48px;padding:8px 10px;font-size:14px;border-radius:12px}
+ #touha-phone{top:calc(62px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:min(320px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:10px;border-radius:16px}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(62px + env(safe-area-inset-top,0px));padding:10px;border-radius:14px}
+ #touha-offer .to-text{font-size:calc(14.5px*var(--tp-text,1));line-height:1.5}
+ #touha-offer button{min-height:48px;font-size:calc(15px*var(--tp-text,1))}
+ #touha-stamina{bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(100px,28vw);height:8px}
+ #touha-touch button{width:48px;height:48px;font-size:19px}
+}
+
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)

@@ -231,6 +231,45 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-on{transform:translateY(5px) scale(.95);
  box-shadow:0 2px 0 rgba(0,0,0,.8),0 0 0 4px #fff,0 0 24px rgba(255,179,0,.95)}
 
+/* r190 seq938: أزرار لمس مضغوطة — قبل بورتريه: أساسي68/صغير56/بنزين88/تفاعل84
+   وعنقود يمين212 + شمال144 + حشو20 = 376 > عرض360 (تداخل حرفي) والعنقودان
+   مرفوعان104 من تحت فالطارة والعداد والخريطة فوقهم. بعد: أساسي56/صغير48
+   (حد لمس48 محفوظ عند360/390)/بنزين70/فرامل62/تفاعل64، شمال119+يمين174+
+   حشو16=309 ووسط51 فاضي عند360، والعنقودان لاصقان تحت (10) فالوسط يفضى.
+   لاندسكيب: أساسي50/صغير48/بنزين62 بدل64/56/80. تكبير اللاعب --td-scale
+   يفضل بسقف عرض يمنع الفيض. ديسكتوب بلا تغيير. */
+@media (max-width:640px) and (min-height:421px){
+ #touha-drive{bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));--td-main:min(calc(56px*var(--td-scale,1)),calc((100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/320))}
+ #touha-drive .td-cluster{gap:7px}#touha-drive .td-row{gap:7px}
+ #touha-drive button{width:var(--td-main);height:var(--td-main);font-size:22px;border-radius:16px}
+ #touha-drive button.td-small{width:calc(var(--td-main)*48/56);height:calc(var(--td-main)*48/56);font-size:19px;border-radius:14px}
+ #touha-drive button[data-action=gas]{height:calc(var(--td-main)*70/56);font-size:25px}
+ #touha-drive button[data-action=brake]{height:calc(var(--td-main)*62/56);font-size:23px}
+ #touha-drive button[data-action=interact]{width:calc(var(--td-main)*64/56);font-size:22px}
+ #touha-drive button[data-action=left],#touha-drive button[data-action=right]{font-size:24px}
+ #touha-drive button small{font-size:calc(10.5px*var(--tp-text,1));padding:1px 1px;margin-top:1px}
+ #touha-drive button.td-small small{font-size:calc(10px*var(--tp-text,1))}
+ #touha-drive .td-cluster{padding:0;margin:0;background:none;border:0;box-shadow:none}
+ #touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(var(--td-main)*2 + 7px)}
+ #touha-steer-hint{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 22px);font-size:13px;padding:5px 10px}
+ body:has(#touha-drive) #dialogue{bottom:calc(262px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-height:420px) and (orientation:landscape){
+ #touha-drive{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(84px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px));--td-main:min(calc(50px*var(--td-scale,1)),calc((100vw - 180px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*50/320))}
+ #touha-drive .td-cluster{gap:7px}#touha-drive .td-row{gap:7px}
+ #touha-drive button{width:var(--td-main);height:var(--td-main);font-size:21px;border-radius:15px}
+ #touha-drive button.td-small{width:calc(var(--td-main)*48/50);height:calc(var(--td-main)*48/50);font-size:19px;border-radius:14px}
+ #touha-drive button[data-action=gas]{height:calc(var(--td-main)*62/50);font-size:24px}
+ #touha-drive button[data-action=brake]{height:calc(var(--td-main)*56/50);font-size:22px}
+ #touha-drive button[data-action=interact]{width:calc(var(--td-main)*64/50);font-size:21px}
+ #touha-drive button[data-action=left],#touha-drive button[data-action=right]{font-size:23px}
+ #touha-drive button small{font-size:calc(10.5px*var(--tp-text,1));padding:1px 1px;margin-top:1px}
+ #touha-drive button.td-small small{font-size:calc(10px*var(--tp-text,1))}
+ #touha-steerbar{left:calc(84px + env(safe-area-inset-left,0px));width:calc(var(--td-main)*2 + 7px)}
+ #touha-steer-hint{left:calc(84px + env(safe-area-inset-left,0px));font-size:13px;padding:5px 10px}
+ body:has(#touha-drive) #dialogue{bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
+}
+
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
