@@ -262,6 +262,50 @@ function substep(v, input, dt) {
     accel -= Math.min(driveReverse * 2.2 * taper * (p.mass_kg / effMass) * powerFactors,
       gripAccel * 0.4);
   }
+  // r308: idle creep, automatic only. r306 faded engine braking to
+  // zero at the 900 idle but left no torque there, so an automatic
+  // in D with every pedal released sat at exactly 0 forever (and
+  // rolled back on a 2% grade) — a torque converter at idle pulls.
+  // Creep targets the 1st-gear idle speed implied by the same
+  // autoSpeedRpm the dashboard uses (900 rpm = frac 900/20500 of
+  // top speed: taxi ~7.0 km/h, microbus ~5.7) and fades linearly
+  // to zero there, capped at 0.38 m/s2 before the mass ratio, so
+  // breakaway past static rolling resistance (0.12, r281) is a
+  // gentle ~0.26 net and equilibrium against rolling resistance
+  // sits just under idle speed. Any raw pedal cancels it — brake
+  // and handbrake hold the car outright, throttle/reverse are the
+  // driver's own drive — and manual, neutral/corrupt gear and an
+  // empty tank never creep (a manual at idle is the clutch's
+  // business, declared open with stall). Gear 1 only: lifting off
+  // in a higher gear coasts down through the r306 fade and creep
+  // takes over only once the box is back in 1st. Rolling backward
+  // the box reads -1 (below), so creep never fights a reverse
+  // roll; from rest it holds a grade up to ~5% together with
+  // static rolling capture (0.38+0.12 against slope accel), and
+  // a steeper grade still rolls back. The flat settle-to-stop
+  // below must not zero creep's first substeps (net ~0.26 m/s2
+  // reaches only 0.004 m/s in 1/60 s, under its 0.08 band). A corrupt
+  // top speed fails closed to no creep, like r306's fade. Still
+  // open: no reverse creep (the host's brake pedal is reverse
+  // intent in auto, so R-at-idle has no pedal state to read), no
+  // per-class idle/converter factors, no stall/clutch model.
+  // input.creepHold is the host's pedestrian hold: the ped
+  // throttle cut (r213) reads here as a released pedal, so
+  // without the flag creep would push the car at the walker the
+  // cut is protecting — the host passes creepHold while its ped
+  // scale is under 1, and the ped sims in the tests mirror that.
+  const creepTopMs = (p.top_speed_kmh / 3.6) *
+    clamp(v.fuelSpec.power_factor, 0.5, 1.05);
+  const creepTargetMs = Number.isFinite(creepTopMs) && creepTopMs > 0
+    ? creepTopMs * (900 / 20500) : 0;
+  const creepActive = !input.manual && !input.creepHold &&
+    v.gear === 1 && v.fuelLiters > 0 &&
+    rawThrottle === 0 && rawReverse === 0 && brake === 0 && !handbrake &&
+    v.speed < creepTargetMs;
+  if (creepActive) {
+    accel += Math.min(0.38, 0.45 * (creepTargetMs - v.speed)) *
+      (p.mass_kg / effMass);
+  }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
   // before pulling away. That braking is applied once, below, together
@@ -278,8 +322,11 @@ function substep(v, input, dt) {
   const holdCap = brake * brakeMps2 + (handbrake ? 0.7 * brakeMps2 : 0) +
     (bothPedals ? brakeMps2 : 0);
   const holding = driveThrottle === 0 && driveReverse === 0 && speedAbs < 0.15 && holdCap > 0;
+  // holdCap > 0 matters: on the flat slopeAccel is 0, so a zero
+  // holdCap "held" and zeroed accel below — which silently killed
+  // r308 idle creep at rest (and any other no-pedal force).
   const brakeHolds = driveThrottle === 0 && driveReverse === 0 && speedAbs < 0.15 &&
-    holdCap >= Math.abs(slopeAccel);
+    holdCap > 0 && holdCap >= Math.abs(slopeAccel);
   if (holding) {
     // One holding force, counted once: the brake/handbrake decel below is
     // suppressed this substep so an insufficient brake still creeps.
@@ -368,8 +415,9 @@ function substep(v, input, dt) {
   // the 900 idle, where the idle governor holds net torque ~0.
   // No floor under the fade: any positive floor drags the car
   // below idle again, which is the defect. Rolling resistance
-  // (0.12) and drag still stop the car; there is no creep torque
-  // or stall model yet, declared open. Reverse has no gear top in
+  // (0.12) and drag still stop a manual car; idle creep for the
+  // automatic landed in r308 (above), stall is still open.
+  // Reverse has no gear top in
   // the table, so its implied rpm uses 1st's rpm-per-speed scaled
   // by its 1.2 factor (taxi: 2306 at the -15 km/h cap, fade from
   // ~10.4 down to ~5.9 km/h). A corrupt top speed fails closed to
@@ -406,7 +454,8 @@ function substep(v, input, dt) {
   v.speed = clamp(v.speed, -4.2, topMs); // reverse capped ~15 km/h
   // Settle to a stop on the flat (or under a held brake) — never on a slope,
   // where settling would cancel the rollback the player should feel.
-  if (driveThrottle === 0 && driveReverse === 0 && Math.abs(v.speed) < 0.08 &&
+  if (driveThrottle === 0 && driveReverse === 0 && !creepActive &&
+      Math.abs(v.speed) < 0.08 &&
       (Math.abs(grade) < 0.01 || brakeHolds)) v.speed = 0;
 
   // Bicycle model yaw, with lateral grip limit -> skid + speed scrub.
