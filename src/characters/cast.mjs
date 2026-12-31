@@ -13,8 +13,8 @@ import { makePerson } from './person.mjs';
 
 export const CAST = Object.freeze({
   mother: { name: 'الأم', opts: { height: 1.58, build: 1.22, skin: 0xb07d5f,
-    shirt: 0x1f6464, pants: 0x3b332e, shoe: 0x5a3a28, hijab: 0x8a3542,
-    robe: 0x1f6464, longSleeve: true } },
+    shirt: 0x175050, pants: 0x3b332e, shoe: 0x5a3a28, hijab: 0xa84357,
+    robe: 0x175050, longSleeve: true } }, // فصل قيمة حجاب/عباية Δ12 لا صبغة فقط (seq627)
   father: { name: 'الأب', opts: { height: 1.70, build: 1.14, skin: 0xa9764f,
     shirt: 0xbaa37e, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a,
     beard: 0x9a9a94, longSleeve: true } },
@@ -29,7 +29,7 @@ export const CAST = Object.freeze({
     robe: 0x7d6e54, cap: 0x7c5a36, beard: 0xa39a88, longSleeve: true } },
   hagg_mahmoud: { name: 'الحاج محمود', opts: { height: 1.69, build: 0.88,
     skin: 0xa9714b, shirt: 0xbfb298, pants: 0xc2bba9, shoe: 0x5c3a21,
-    hair: 0x9d988e, robe: 0xbfb298, cap: 0xe9e3d3, beard: 0x8a857a,
+    hair: 0x9d988e, robe: 0xbfb298, cap: 0xe9e3d3, beard: 0xd8d2c4, // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { height: 1.65, build: 1.08,
     skin: 0xc68863, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,

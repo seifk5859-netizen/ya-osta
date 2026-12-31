@@ -552,23 +552,24 @@ console.log('atlas deferral PASS');
     'قبضة الموبايل تعوّض تباعد الكتفين مع البنية');
   const mother = buildPersonGeometry({ build: 1.22, hijab: 0x8a3542, robe: 0x1f6464,
     shirt: 0x1f6464, longSleeve: true });
-  let drapeZ = 9, robeZ = -9;
+  let drapeZ = 9, drapeCrest = -9, robeZ = -9;
   for (let v = 0; v < mother.vertices; v++) {
     const x = mother.positions[v * 3], y = mother.positions[v * 3 + 1], z = mother.positions[v * 3 + 2];
     const r = mother.colors[v * 3], g = mother.colors[v * 3 + 1], b = mother.colors[v * 3 + 2];
     if (y > 1.22 && y < 1.30 && Math.abs(x) < 0.035 && z > 0.05) {
-      if (r > 0.3 && g < 0.28 && r > b) drapeZ = Math.min(drapeZ, z);
+      if (r > 0.3 && g < 0.28 && r > b) { drapeZ = Math.min(drapeZ, z); drapeCrest = Math.max(drapeCrest, z); }
       if (g > 0.2 && r < 0.15) robeZ = Math.max(robeZ, z);
     }
   }
-  assert.ok(drapeZ > robeZ + 0.003, `ثنية الحجاب خارج العباية أماميًا ${drapeZ} vs ${robeZ}`);
+  assert.ok(drapeCrest > robeZ + 0.003 && drapeZ > robeZ - 0.006,
+    `ثنية: قمم خارج العباية وقيعان تلامسها لا لوح طافٍ ولا غوص ${drapeZ}/${drapeCrest} vs ${robeZ}`); // seq627
   console.log('seq546 critique fixes PASS');
 }
 
 /* مراجعة 12 (2026-12-31): ياقة مفتوحة، ثنية فوق الكم، خصر جلابية،
    حافة بنطلون، عمق قبضة موبايل — بلا مثلثات جديدة */
 {
-  assert.equal(g.triangles, 5852, '5804 + 48 خط تماس فم seq585 فقط');
+  assert.equal(g.triangles, 5988, '5852 + 136 حذاء بمقطع مسطح وحلقة نعل seq627 فقط');
   const spanAt = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
     for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
       if (y > y0 && y < y1 && Math.abs(geo.positions[v * 3]) < 0.19) { mn = Math.min(mn, geo.positions[v * 3]);
@@ -630,7 +631,7 @@ console.log('atlas deferral PASS');
       if (y > y0 && y < y1 && x > 0.15) mx = Math.max(mx, x); } return mx; };
   assert.ok(outerX(0.900, 0.905) - outerX(0.873, 0.877) >= 0.004,
     `درجة أسورة كم حقيقية ${outerX(0.900, 0.905)} vs رسغ ${outerX(0.873, 0.877)}`);
-  assert.equal(ls.triangles, 5756, 'كم طويل: 5708 قبل + 48 خط فم فقط، الأسورة صفر صافي');
+  assert.equal(ls.triangles, 5892, 'كم طويل: 5756 + 136 حذاء seq627 فقط');
   console.log('seq585 critique fixes PASS');
 }
 
@@ -670,4 +671,37 @@ console.log('atlas deferral PASS');
     && Math.abs(full.thighL.rotation.x) > 0.3,
     'سعة المشي بالسرعة: صفر عند الانعكاف');
   console.log('round0627 fixes PASS');
+}
+
+/* نقد توحة seq627: حجاب/كم/لحية/حذاء/جلوس/قبضة/ظهر — قياسات */
+{
+  let toeMin = 9, toeMax = -9, minY = 9;
+  for (let v = 0; v < g.vertices; v++) {
+    const [x, y, z] = [g.positions[v * 3], g.positions[v * 3 + 1], g.positions[v * 3 + 2]];
+    minY = Math.min(minY, y);
+    if (g.materialIds[v] === 6 && z > 0.19 && x > 0) {
+      toeMin = Math.min(toeMin, x); toeMax = Math.max(toeMax, x);
+    }
+  }
+  assert.ok(toeMax - toeMin > 0.08 && minY >= -0.001,
+    `مقدمة حذاء عريضة على الأرض ${toeMax - toeMin}/${minY}`);
+  const gripP = rig(); posePhone(gripP, 0);
+  assert.ok(Math.abs(gripP.userData.bones.index2R.rotation.z) < 0.15
+    && Math.abs(gripP.userData.bones.pinky2R.rotation.z) > 0.4,
+    'قبضة: سبابة/وسطى مسطحتان وخنصر وحده يخطّف');
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0xa84357,
+    robe: 0x175050, shirt: 0x175050, longSleeve: true });
+  const hipsIdx = BONES.findIndex(b => b[0] === 'hips');
+  let hemHips = 0, hemChecked = 0;
+  for (let v = 0; v < mother.vertices; v++) {
+    const y = mother.positions[v * 3 + 1], z = mother.positions[v * 3 + 2];
+    if (y > 0.09 && y < 0.115 && z < -0.13) { hemChecked++;
+      for (let k = 0; k < 4; k++)
+        if (mother.skinIndices[v * 4 + k] === hipsIdx)
+          hemHips = Math.max(hemHips, mother.skinWeights[v * 4 + k]);
+    }
+  }
+  assert.ok(hemChecked > 0 && hemHips < 0.05,
+    `ذيل عباية لا يتبع الحوض قاعدًا ${hemHips}`);
+  console.log('seq627 critique fixes PASS');
 }

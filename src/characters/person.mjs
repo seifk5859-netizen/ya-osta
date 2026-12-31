@@ -217,7 +217,9 @@ export function buildPersonGeometry(opts = {}) {
       const u = r.u || [1, 0, 0], v = r.v || [0, 0, 1];
       for (let i = 0; i < radial; i++) {
         const a = (i / radial) * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
+        const shp = r.shape ?? 1; // مقطع حذاء شبه مستطيل: قاع/جوانب مسطحة (seq627)
+        const ca = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** shp;
+        const sa = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** shp;
         const m = r.mod ? r.mod(a) : 1; // طيات قماش/فك/خد: نصف قطر حسب الزاوية
         pos.push(
           r.c[0] + (u[0] * ca * r.rx + v[0] * sa * r.rz) * m,
@@ -337,7 +339,7 @@ export function buildPersonGeometry(opts = {}) {
     for (const [y, kx, kz] of rings)
       for (const [dx, dz] of FINGER_PTS) {
         pos.push(cx + sx * dx * hx * kx, y, dz * hz * kz + (fingerPrism.z || 0));
-        col.push(...shade(color, 0.92 + 0.10 * Math.max(0, dx)));
+        col.push(...shade(color, (y === top ? 1.05 : 0.97) * (0.84 + 0.18 * Math.max(0, dx) - 0.06 * Math.abs(dz) * (1 - Math.abs(dx))))); // جدار فجوة أغمق فتنفصل الأصابع (seq627)
         matIds.push(TILE.skin);
         uv.push(...tileUV(TILE.skin, (cx + dz * hz) / TILE_SCALE[TILE.skin], y / TILE_SCALE[TILE.skin]));
         const [b0, w0] = weight[0];
@@ -391,11 +393,11 @@ export function buildPersonGeometry(opts = {}) {
   const shelf = { 1.28: 0.001, 1.34: 0.002, 1.40: 0.003, 1.44: 0.002, 1.455: 0.002, 1.47: 0.001 }; // رف أقل: كان يصنع قبعة كتف مربعة (seq585) // نصف الرف: كان يملأ وادي الرقبة-الكتف فيقرأ مربعًا
   tube(torsoProfile.map(([y, rx, rz, z]) => ring(0, y, z,
       rx + (hijab ? 0 : (shelf[y] || 0)),
-      rz * (robe && y > 1.05 && y < 1.22 ? 0.85 : 1), { // جذع مخفي أنحف عمقًا عند الخصر فلا يخترق خصر الجلابية الجانبي
+      rz * (robe && y > 1.05 && y < 1.26 ? 0.85 : 1), { // جذع مخفي أنحف: حلقة 1.22 كانت تخترق ظهر الجلابية (seq627)
       // انحدار كتف: الجانبان ينزلان عن خط الرقبة بدل رف أفقي مربع
       dy: a => (y > 1.40 && y < 1.50)
         ? -0.020 * Math.sin(((y - 1.40) / 0.10) * Math.PI) * Math.abs(Math.cos(a)) ** 2 : 0,
-    })), robe ? seg4(12) : seg4(24), // جذع تحت الجلابية مخفي: قطاعات أقل بلا أثر بصري (مراجعة أداء 06:27)
+    })), robe ? (lowDetail ? 8 : seg4(12)) : seg4(24), // جذع مخفي تحت الجلابية؛ منخفض 8 يموّل حلقات جلابية/حذاء (seq627)
     (r, a) => {
       const y = r.c[1], s = Math.sin(a), c = Math.cos(a);
       if (y > (hijab ? 1.472 : 1.481)) return ao(shade(skin, 0.94), a, 0.7); // رقبة ظاهرة فوق ياقة أخفض (seq585) // بلا حجاب الياقة الحقيقية تؤطر الرقبة، لا مريلة جلد عارية
@@ -458,9 +460,10 @@ export function buildPersonGeometry(opts = {}) {
   tube((hijab ? headProfile : [...headProfile.slice(0, 11), [1.674, 0.069, 0.082, -0.008], ...headProfile.slice(11)])
     .map(([y, rx, rz, z]) => ring(0, y, z, rx, rz, {
     // تضييق الفك من الأمام وتوسيع الخد قليلًا
-    mod: a => 1 - 0.05 * Math.max(0, Math.sin(a)) * Math.max(0, 1.545 - y) * 6
-      - 1.1 * Math.max(0, 1.545 - y) * Math.abs(Math.cos(a)) ** 2 // فك يضيق جانبيًا فعلًا
-      + 0.03 * Math.abs(Math.cos(a)) * Math.exp(-(((y - 1.58) / 0.03) ** 2)),
+    mod: a => 1 - 0.09 * Math.max(0, Math.sin(a)) * Math.max(0, 1.545 - y) * 6
+      - 2.0 * Math.max(0, 1.545 - y) * Math.abs(Math.cos(a)) ** 2 // فك يضيق جانبيًا فعلًا لا عمود (seq627)
+      + 0.055 * Math.exp(-(((Math.abs(Math.cos(a)) - 0.62) / 0.28) ** 2))
+        * Math.max(0, Math.sin(a)) * Math.exp(-(((y - 1.582) / 0.024) ** 2)), // عظمة خد قطرية
   })), seg4(24),
     (r, a) => {
       const y = r.c[1], s = Math.sin(a), c = Math.cos(a);
@@ -469,12 +472,14 @@ export function buildPersonGeometry(opts = {}) {
       const g = (v, m, w) => Math.exp(-(((v - m) / w) ** 2));
       const f = 1
         - 0.070 * g(y, 1.611, 0.014) * g(Math.abs(c), 0.44, 0.28) * smooth(s, 0.25, 0.65)
-        - 0.050 * smooth(1.535 - y, 0, 0.035) * (0.35 + 0.65 * smooth(Math.abs(c), 0.35, 0.85))
-        - 0.060 * smooth(1.520 - y, 0, 0.040) * smooth(s, 0.20, 0.90)
-        + 0.018 * g(y, 1.585, 0.022) * g(Math.abs(c), 0.55, 0.30) * smooth(s, 0.10, 0.50)
+        - 0.100 * smooth(1.540 - y, 0, 0.025) * (0.35 + 0.65 * smooth(Math.abs(c), 0.35, 0.85))
+        - 0.100 * smooth(1.520 - y, 0, 0.040) * smooth(s, 0.20, 0.90)
+        + 0.045 * g(y, 1.585, 0.022) * g(Math.abs(c), 0.55, 0.30) * smooth(s, 0.10, 0.50)
+        - 0.050 * g(y, 1.555, 0.016) * g(Math.abs(c), 0.60, 0.25) * smooth(s, 0.20, 0.60) // جوف تحت الخد
+        - 0.040 * g(y, 1.545, 0.020) * g(Math.abs(c), 0.30, 0.15) * smooth(s, 0.70, 0.95) // خط أنفي شفوي
         + 0.012 * g(y, 1.606, 0.030) * (1 - smooth(Math.abs(c), 0, 0.35)) * smooth(s, 0.70, 0.95);
       const faceSkin = shade(skin, f *
-        (1 - 0.55 * (0.15 * c * c + 0.11 * Math.max(0, -s) ** 2)));
+        (1 - 0.55 * (0.22 * c * c + 0.11 * Math.max(0, -s) ** 2))); // وجه مسطح كان بلا مستوى خد/فك (seq627)
       if (hijab) {
         // فتحة وجه بيضاوية أوسع عند العين/الحاجب، وحافة قماش مظللة
         const w = 0.059 - 0.13 * Math.abs(y - 1.588);
@@ -487,13 +492,18 @@ export function buildPersonGeometry(opts = {}) {
         return mix(faceSkin, cloth, smooth(e, 0.90, 1.10));
       }
       const hairline = 1.640 + 0.030 * s - 0.012 * Math.abs(c)
-        + 0.015 * smooth(s, 0.25, 0.65); // أمام 1.685: أثلاث الوجه، جانب/خلف ثابتان
+        + 0.015 * smooth(s, 0.25, 0.65)
+        + (cap ? 0.010 * Math.abs(c) + 0.018 * Math.max(0, -s) : 0); // تحت الطاقية ظل تماس لا شريط (seq627)
       const hairC = ao(shade(hair, 0.98), a, 0.6); // بلاطة الشعر AI تحمل الخصلات لا تذبذب رؤوس
       if (y > hairline - 0.008)
         return mix(faceSkin, hairC, smooth(y - hairline, -0.008, 0.008));
       const sb = smooth(s, 0.02, 0.28) * smooth(Math.abs(c), 0.86, 0.97)
-        * smooth(y, 1.578, 1.598) * (1 - smooth(y, 1.632, 1.652))
-        * (cap ? 1 - smooth(y, 1.615, 1.635) : 1); // سالف أمام الأذن، وينقطع تحت الطاقية فلا عمود رمادي متصل (seq585)
+        * smooth(y, beard ? 1.545 : 1.578, beard ? 1.570 : 1.598)
+        * (1 - smooth(y, 1.632, 1.652))
+        * (cap ? 1 - smooth(y, 1.630, 1.645) : 1); // سالف يصل اللحية/الطاقية بلا فجوة جلد (seq627)
+      const soul = beard ? smooth(s, 0.80, 0.95) * (1 - smooth(Math.abs(c), 0.28, 0.45))
+        * smooth(y, 1.512, 1.524) * (1 - smooth(y, 1.540, 1.550)) : 0; // جسر شنب-لحية بلا هندسة
+      if (soul > 0) return mix(faceSkin, ao(shade(beard, 0.82), a, 0.45), soul * 0.9);
       return sb > 0 ? mix(faceSkin, hairC, sb) : faceSkin;
     },
     r => jointWeight(r.c[1], 1.50, 0.045, 'head', 'neck'));
@@ -580,39 +590,39 @@ export function buildPersonGeometry(opts = {}) {
 
   /* ثنية الحجاب: تتسع فوق الكتف ثم تسقط شبه عمودية، بحافة مفتوحة */
   if (hijab) {
-    const hemDy = k => a => k * (-0.034 * Math.max(0, Math.sin(a)) ** 6 // مركز أمامي أخفض من القطرين لا خط أفقي (مراجعة 06:27)
-      - 0.034 * Math.max(0, -Math.sin(a)) ** 2 - 0.003 * Math.abs(Math.cos(a)) ** 2
-      + 0.006 * Math.sin(a) * Math.cos(a)
-      - 0.008 * (0.5 + 0.5 * Math.cos(5 * (a - Math.PI / 2) + 0.35)) ** 1.5 *
+    const hemDy = k => a => k * (-0.030 * Math.max(0, Math.sin(a)) ** 2.5 // قوس متصل بلا رف أفقي قطري (seq627)
+      - 0.028 * Math.max(0, -Math.sin(a)) ** 2 - 0.010 * Math.abs(Math.cos(a)) ** 2
+      + 0.003 * Math.sin(a) * Math.cos(a)
+      - 0.011 * (0.5 + 0.5 * Math.cos(5 * (a - Math.PI / 2) + 0.35)) ** 1.5 *
         Math.sin(a) ** 2); // حافة مموّجة تتبع قمم الطيات لا خط مستقيم يقطعها (seq585)
     /* ثنية تلاصق الصدر بفجوة ثابتة ~12مم بدل إسفين طافٍ 32مم
        عند الحافة كان يقرأ لوحًا مسطحًا عريضًا (نقد seq411) */
     const drape = [ // آخر عنصر تظليل الحلقة: حافة ملفوفة بعودة داخلية لا شطفة 45° (seq487)
       [1.545, 0.072, 0.082, 0.002, 0, 0.88], [1.470, 0.118, 0.098, -0.004, 0, 1],
-      [1.440, 0.164, 0.122, -0.006, 0, 1], [1.390, 0.178, 0.127, 0, 0, 1],
-      [1.355, 0.180, 0.132, 0.001, 0.25, 1], [1.300, 0.178, 0.132, 0.002, 0.65, 1], // تضييق نزولي يتبع الصدر: فجوة ~10مم ثابتة لا لوح طافٍ 19-25مم (مراجعة 06:27)
-      [1.262, 0.170, 0.126, 0.002, 1, 0.95], [1.256, 0.167, 0.123, 0.001, 1, 0.90],
-      [1.264, 0.163, 0.121, 0, 1, 0.80], // حافة أبعد عن الصدر/العباية فلا تخترقها القيعان (بقع خضراء seq546)
+      [1.440, 0.158, 0.120, -0.006, 0, 1], [1.390, 0.172, 0.124, 0, 0, 1],
+      [1.355, 0.174, 0.128, 0.001, 0.25, 1], [1.300, 0.172, 0.127, 0.002, 0.65, 1], // تلاصق العباية: فجوة جانبية كانت 19مم ونافذة خضراء (seq627)
+      [1.262, 0.164, 0.123, 0.002, 1, 1.02], [1.256, 0.160, 0.120, 0.001, 1, 0.98],
+      [1.264, 0.156, 0.117, 0, 1, 0.80], // حافة خارجية تلتقط ضوءًا والعودة الداخلية مظللة
     ];
     /* 36 قطاعًا بدل 28: حافة الثنية كانت مسننة شراشيب لأن 5 طيات
        على 28 قطاعًا تعني 5.6 عيّنة للطية وشرائط ظل تنتهي فجأة */
     tube(drape.map(([y, rx, rz, z, k, sh]) => ring(0, y,
-      z, rx * (1 + 0.12 * Math.max(0, clampBuild(opts.build) - 1)), rz, { // كتف/ذراع الممتلئة كانا يسبقان الثنية ويخترقانها حتى الحافة
+      z, rx * (1 + 0.05 * Math.max(0, clampBuild(opts.build) - 1)), rz, { // تعويض بنية أخف: 0.12 كانت توسع فجوة الكتف (seq627)
       // أمام الثنية ينزل تحت الفم/الذقن لا يغطيهما (إثبات بصري)
       dy: a => hemDy(k)(a) - (y > 1.44 ? (y - 1.44) * 0.35 * Math.max(0, Math.sin(a)) ** 3 : 0), sh,
       // قيعان مقصوصة عند -0.15: تلاصق الصدر ولا تغوص فيه فتظهر العباية رقعًا
       mod: a => 1 + 0.04 * Math.abs(Math.cos(a)) ** 4 *
           Math.max(0, Math.min(1, (1.34 - y) / 0.08)) // ركن جانبي مدوّر فوق الكم لا نقطة مدببة (seq585)
-        + 0.058 * Math.max(0, Math.min(1, (1.50 - y) / 0.14)) *
-        ((f) => f > 0 ? f ** 0.8 : 0.20 * f)(Math.cos(5 * (a - Math.PI / 2) + 2.2 * (1.42 - y))) * // طيات تُقرأ: قمة +8مم وقاع -3مم فلا يخترق (مراجعة 06:27)
-        (0.30 + 0.25 * Math.cos(a) ** 2 + 0.70 * Math.max(0, Math.sin(a)) ** 2),
+        + 0.068 * Math.max(0, Math.min(1, (1.50 - y) / 0.14)) *
+        ((f) => f > 0 ? f ** 1.6 : 0.55 * f)(Math.cos(5 * (a - Math.PI / 2) + 2.2 * (1.42 - y))) * // قيعان تلامس العباية وقمم ضيقة: لا لوح طافٍ (seq627)
+        (0.35 + 0.30 * Math.cos(a) ** 2 + 0.55 * Math.max(0, Math.sin(a)) ** 2),
     })), lowDetail ? 20 : 40, // 8 عينات/طية ورأس أمامي: 25 كانت أسنانًا متعرجة
       (r, a) => {
         const y = r.c[1], t = Math.max(0, Math.min(1, (1.50 - y) / 0.14));
-        const env = 0.30 + 0.25 * Math.cos(a) ** 2 + 0.70 * Math.max(0, Math.sin(a)) ** 2;
+        const env = 0.35 + 0.30 * Math.cos(a) ** 2 + 0.55 * Math.max(0, Math.sin(a)) ** 2;
         const ph = 5 * (a - Math.PI / 2) + 2.2 * (1.42 - y);
         const f = Math.cos(ph) * env;
-        const fold = 1 + t * ((f > 0 ? 0.07 : 0.18) * f + 0.03 * Math.sin(ph) * env); // تباين طية ينجو على مقياس اللعب
+        const fold = 1 + t * ((f > 0 ? 0.05 : 0.13) * f + 0.03 * Math.sin(ph) * env); // الهندسة تحمل الطية لا دهان على أسطوانة (seq627)
         return ao(shade(hijab, (r.sh ?? 1) * fold), a, 0.8); // ظل حضيض + جنب طية مضيء
       },
       r => (r.c[1] > 1.47 ? jointWeight(r.c[1], 1.50, 0.03, 'head', 'neck')
@@ -628,47 +638,73 @@ export function buildPersonGeometry(opts = {}) {
          مركز يبتعد تدريجيًا فتفتح فجوة ضوئية أسفل الدالية،
          وعضد أتخن من الساعد، وكف ينتهي عند المفاصل والأصابع
          صناديق منفصلة أسفله */
-      [1.448, 0.148, 0.012, 0.018], [1.434, 0.159, 0.023, 0.032],
-      [1.418, 0.168, 0.030, 0.040], [1.400, 0.175, 0.035, 0.041], // انحناء كتف موزع على 98مم لا ركن أخرم عند 1.404 (seq585)
-      [1.378, 0.181, 0.037, 0.040], [1.350, 0.186, 0.034, 0.038],
-      [1.310, 0.190, 0.034, 0.038], [1.282, 0.193, 0.032, 0.035],
-      [1.268, 0.194, 0.031, 0.034], [1.256, 0.195, 0.0295, 0.033], // تدرج رتيب: لا شفة منتفخة فوق أخدود ولا إعادة انتفاخ عضد (مراجعة 06:27)
-      [1.20, 0.198, 0.031, 0.035], [1.160, 0.201, 0.031, 0.035],
-      [1.13, 0.203, 0.027, 0.030], [1.105, 0.206, 0.028, 0.030],
-      [1.09, 0.210, 0.029, 0.031], [1.04, 0.215, 0.0305, 0.0325],
-      [0.97, 0.220, 0.0285, 0.0285], [0.91, 0.225, 0.024, 0.023],
-      [0.875, 0.228, 0.019, 0.018], [0.845, 0.230, 0.015, 0.034],
-      [0.79, 0.232, 0.014, 0.042], [0.775, 0.232, 0.013, 0.041],
+      [1.448, 0.148, 0.012, 0.018], [1.434, 0.156, 0.026, 0.030],
+      [1.418, 0.165, 0.033, 0.036], [1.400, 0.174, 0.036, 0.037], // قبة مسطحة بنقطة كتف لا كرة 74x80 (seq627)
+      [1.378, 0.182, 0.036, 0.037], [1.350, 0.187, 0.033, 0.035],
+      [1.310, 0.190, 0.032, 0.034], [1.282, 0.193, 0.031, 0.033],
+      [1.268, 0.194, 0.0305, 0.0325], [1.256, 0.195, 0.0285, 0.0315], // جلد أنحف من حافة الكم
+      [1.20, 0.198, 0.0295, 0.0325], [1.160, 0.201, 0.0285, 0.0305],
+      [1.13, 0.203, 0.0255, 0.028], [1.105, 0.206, 0.0265, 0.0285],
+      [1.09, 0.210, 0.0285, 0.0305], [1.04, 0.215, 0.0305, 0.0325], // ساعد ممتلئ مقاس seq585 لا يُنحف
+      [0.97, 0.220, 0.0275, 0.0275], [0.91, 0.225, 0.0225, 0.022],
+      [0.875, 0.228, 0.0175, 0.0165], [0.848, 0.230, 0.016, 0.030],
+      [0.795, 0.232, 0.012, 0.039], [0.775, 0.232, 0.011, 0.038], // كف أرق/أضيق لا مجداف (seq627)
     ];
     /* تجويف كتف أصغر يبقى مع الصدر حتى لا تنفصل الدراع عند رفعها */
     tube([ring(sx * 0.150, 1.378, 0.002, 0.030, 0.036), ring(sx * 0.152, 1.402, 0.002, 0.028, 0.034),
           ring(sx * 0.150, 1.420, 0.002, 0.028, 0.034), ring(sx * 0.146, 1.434, 0.002, 0.020, 0.028)], seg(8), // تجويف مدسوس تحت قبة الدالية لا ركن ثانٍ
-      (r, a) => ao(shade(robe || shirt, clothF(a, r.c[1], 6, 0.016)), a),
+      (r, a) => ao(shade(robe || shirt, clothF(a, r.c[1], 6, 0.016) * (hijab ? 0.82 : 1)), a), // مثلث كتف في ظل الثنية (seq627)
       r => [['chest', r.c[1] > 1.41 ? 0.85 : 0.70], [`upperArm${side}`, r.c[1] > 1.41 ? 0.15 : 0.30]],
       false, true);
     const armRings = (robe || longSleeve)
       ? [...armProfile.filter(([y]) => y !== 1.282 && y !== 1.256 && y !== 1.20),
-         [0.902, 0.226, 0.0235, 0.0225]].sort((p, q) => q[0] - p[0]) : armProfile;
+         [0.902, 0.226, 0.0205, 0.0200]].sort((p, q) => q[0] - p[0]) : armProfile; // أسورة جلابية أضيق
     // حلقة شفة أسورة بدل حلقة عضد مستقيمة: صفر مثلثات صافي (seq585)
     /* بدل قماش حقيقي صغير: القصير 2.5مم لا جرس، والطويل/جلابية
        فوق بروفايل أنحف فلا بالون ساعد (مراجعة 12) */
-    const sleeveOff = y => robe ? (y >= 0.902 ? 0.0035 : 0)
+    const sleeveOff = y => robe ? (y >= 0.902 ? 0.0015 + 0.0050 * clamp01((y - 0.902) / 0.40) : 0) // كم جلابية واسع عند العضد يضيق للأسورة (seq627)
       : longSleeve ? (y >= 0.902 ? 0.003 : 0)
-      : y > 1.26 ? 0.002 : 0; // هضبة حتى شفة الأسورة ثم درجة حادة للرسغ، لا تلاشٍ لصفر (seq585)
+      : y >= 1.282 ? 0.0015 : y === 1.268 ? 0.0045 : 0; // شفة حافة كم قصير حقيقية فوق الجلد (seq627)
+    const shortSleeve = !robe && !longSleeve;
     tube(armRings.map(([y, lx, rx, rz]) => ring(sx * lx, y,
         0.006 - 0.014 * Math.exp(-(((y - 1.13) / 0.05) ** 2)) // كوع لورا
         + 0.008 * Math.max(0, Math.min(1, (0.95 - y) / 0.10)),
-        rx + sleeveOff(y), rz + sleeveOff(y))), seg(12), // 12 لا 14: ثمن مثلثات عقلات الأصابع
+        rx + sleeveOff(y), rz + sleeveOff(y), {
+        mod: a => 1 // طيات هندسية وباطن مسطح وعضد/ثلاثية: لا أنبوب دائري (seq627)
+          + (shortSleeve && y > 1.26 ? (lowDetail ? 0.025 : 0.05) * clamp01((1.40 - y) / 0.13)
+              * Math.cos(3 * (a - sx * 0.55)) : 0)
+          + (robe && y > 0.885 ? 0.05 * clamp01((1.34 - y) / 0.25) * (y < 0.94 ? 0.4 : 1)
+              * Math.cos(3 * a + 2.2 * (1.30 - y) + (sx > 0 ? 0 : 1.1)) : 0)
+          - 0.07 * Math.max(0, -sx * Math.cos(a)) ** 2 * (y > 1.13 ? 1 : 0.4)
+          + (y < 1.27 && y > 1.14 ? 0.045 * Math.max(0, Math.sin(a)) ** 2 : 0)
+          + (y < 1.25 && y > 1.12 ? 0.040 * Math.max(0, -Math.sin(a)) ** 2 : 0),
+        dy: a => shortSleeve && y <= 1.282 && y >= 1.268 // حافة مائلة أطول خارجيًا
+          ? -(y === 1.268 ? 0.011 : 0.006) * Math.max(0, sx * Math.cos(a)) ** 1.5 : 0,
+        })), seg(12), // 12 لا 14: ثمن مثلثات عقلات الأصابع
       (r, a) => {
         const y = r.c[1];
         const sleeve = robe || shirt; // الجلابية كمّها من لونها حتى الرسغ
-        if (y < 0.885) return ao(skin, a, 0.7); // رسغ/كف حتى المفاصل
-        if (robe || longSleeve) {
-          if (y > 0.94) return ao(shade(sleeve, clothF(a, y, 6, y > 1.34 ? 0.016 : 0.04)), a);
-          return ao(shade(sleeve, y > 0.906 ? 0.86 : 0.70), a); // أسورة وأخدود شفتها
+        if (y < 0.885) { // ظهر يد أفتح وراحة أغمق وشريط مفاصل (seq627)
+          const dorsal = Math.max(0, sx * Math.cos(a));
+          return ao(shade(skin, 0.90 + 0.10 * dorsal
+            - 0.07 * Math.exp(-(((y - 0.788) / 0.014) ** 2)) * dorsal), a, 0.5);
         }
-        if (y > 1.275) return ao(shade(shirt, clothF(a, y, 6, y > 1.34 ? 0.016 : 0.04)), a);
-        if (y > 1.262) return ao(shade(shirt, 0.80), a); // حافة كم قصير لمنتصف العضد
+        if (robe || longSleeve) {
+          if (y > 0.94) return ao(shade(sleeve, clothF(a, y, 6, y > 1.34 ? 0.016 : 0.04)
+            * (robe ? 0.92 : 1) * (hijab && y > 1.34 ? 0.85 : 1) // كم ينفصل عن خاصرة/ثنية بنفس اللون
+            * (1 - 0.16 * Math.max(0, -sx * Math.cos(a)) ** 2 * smooth(y, 1.02, 1.18)
+                * (1 - smooth(y, 1.34, 1.44))) // ظل إبط
+            * (1 - 0.10 * Math.exp(-(((y - 1.13) / 0.022) ** 2)) * Math.max(0, -Math.sin(a)))), a); // ثنية كوع
+          return ao(shade(sleeve, y > 0.906 ? 0.90 : 0.80), a); // أسورة لا تقرأ جلدًا على جلابية فاتحة
+        }
+        if (y > 1.275) { // لون طية بنفس طور الهندسة + تجعيدة فتحة كم (seq627)
+          const foldEnv = clamp01((1.40 - y) / 0.13);
+          const crease = y > 1.31 && y < 1.40 && Math.abs(Math.sin(a)) > 0.8
+            && sx * Math.cos(a) < 0 ? 0.85 : 1;
+          return ao(shade(shirt, crease
+            * (1 + 0.09 * foldEnv * Math.cos(3 * (a - sx * 0.55) + 0.5))), a);
+        }
+        if (y > 1.262) return ao(shade(shirt, 0.60), a); // مخروط حافة مظلل لا تدرج لوني
         return ao(skin, a, 0.7);
       },
       r => {
@@ -682,10 +718,10 @@ export function buildPersonGeometry(opts = {}) {
        لكل إصبع في العالي وقطعة في المنخفض، أطراف متدرجة
        ووسطى أطول، وثنية خفيفة للداخل */
     for (const [fname, z, lens] of FINGERS) {
-      const fw = fname === 'pinky' ? 0.007 : 0.0088; // خنصر أنحف لا نسخة من الوسطى
+      const fw = fname === 'pinky' ? 0.0062 : 0.0076; // فجوة أصابع تقرأ لا مخالب ملتصقة (seq627)
       if (lowDetail) {
         const tip = KNUCKLE_Y - lens[0] - lens[1] - lens[2];
-        box(sx * 0.231, (KNUCKLE_Y + tip) / 2, z, 0.008, (KNUCKLE_Y - tip) / 2, 0.0085,
+        box(sx * 0.231, (KNUCKLE_Y + tip) / 2, z, 0.0075, (KNUCKLE_Y - tip) / 2, 0.0078,
           skin, [[`${fname}1${side}`, 1]]); // منخفض: ينثني من المفصل فقط
       } else {
         let y = KNUCKLE_Y;
@@ -696,8 +732,8 @@ export function buildPersonGeometry(opts = {}) {
           const bot = y - len - (i < 2 ? 0.0025 : -0.0015); // تعويض قبة الطرف
           fingerPrism.z = z;
           fingerPrism(sx * (0.232 - 0.002 * i), top, bot,
-            0.0085 - 0.0007 * i, fw - 0.0008 * i,
-            i ? shade(skin, 0.985) : skin, [[`${fname}${i + 1}${side}`, 1]], i === 2, sx);
+            0.0078 - 0.0006 * i, fw - 0.0006 * i,
+            i ? shade(skin, 0.96) : skin, [[`${fname}${i + 1}${side}`, 1]], i === 2, sx);
           y -= len;
         });
       }
@@ -721,8 +757,8 @@ export function buildPersonGeometry(opts = {}) {
       [0.78, 0.090, 0.074, 0.083, 0.004], [0.68, 0.090, 0.067, 0.075, 0.005],
       [0.612, 0.090, 0.063, 0.070, 0.006], [0.606, 0.090, 0.063, 0.070, 0.006],
       [0.588, 0.089, 0.062, 0.069, 0.006], [0.582, 0.089, 0.061, 0.068, 0.006],
-      [0.58, 0.089, 0.061, 0.068, 0.006], [0.505, 0.089, 0.057, 0.060, 0.008],
-      [0.478, 0.089, 0.052, 0.056, 0.010], [0.435, 0.088, 0.056, 0.060, 0.002],
+      [0.58, 0.089, 0.061, 0.068, 0.006], [0.505, 0.089, 0.057, 0.058, 0.008],
+      [0.478, 0.089, 0.049, 0.062, 0.016], [0.435, 0.088, 0.056, 0.057, -0.002], // رضفة بارزة بجوفين (seq627)
       [0.38, 0.088, 0.057, 0.062, -0.010], [0.31, 0.087, 0.056, 0.059, -0.008],
       [0.23, 0.086, 0.052, 0.054, -0.004], [0.178, 0.086, 0.050, 0.053, -0.006],
       [0.165, 0.086, 0.050, 0.053, -0.008], [0.130, 0.086, 0.052, 0.054, -0.010],
@@ -735,7 +771,7 @@ export function buildPersonGeometry(opts = {}) {
     const robeK = y => robe ? 0.88 + 0.12 * clamp01((0.84 - y) / 0.16) : 1; // فخذ مخفي تحت الجلابية كان يخترقها قطريًا عند الورك (مثلثات سودا)
     tube(legRings.map(([y, lx, rx, rz, z]) => ring(sx * lx, y, z,
         rx * robeK(y) + (shorts && y > 0.582 ? 0.007 : 0), // شورت قماش أوسع من الرجل
-        rz * robeK(y) + (shorts && y > 0.582 ? 0.007 : 0))), robe ? seg4(12) : seg4(16), // رجلان تحت الجلابية مخفيتان غالبًا
+        rz * robeK(y) + (shorts && y > 0.582 ? 0.007 : 0))), robe ? (lowDetail ? 8 : seg4(12)) : seg4(16), // رجلان مخفيتان؛ منخفض يموّل (seq627)
       (r, a) => {
         const y = r.c[1], s = Math.sin(a), c = Math.cos(a);
         if (shorts) { // شورت كورة: حلقات متقاربة عند الحافة فلا شريط رمادي مسنن
@@ -760,27 +796,34 @@ export function buildPersonGeometry(opts = {}) {
       });
     /* قدم وحذاء: نعل فاتح ومقدمة أغمق وأربطة */
     const footProfile = [
-      /* z, y المركز, rx (نصف العرض), ry (نصف الارتفاع) — حذاء
-         أعرض وأعلى ياقة وأطول قليلًا: المسطح الصغير كان يقرأ
-         صغيرًا بالنسبة للجسم (نقد seq411)، والمقدمة +6مم فقط
-         حتى لا ينكسر سقف عمق الجسم */
-      [-0.068, 0.040, 0.034, 0.040], [-0.02, 0.050, 0.044, 0.050], // كعب أضيق وقوس 6مم يفصل الكعب عن المشط (مراجعة 06:27)
-      [0.03, 0.050, 0.044, 0.044], [0.06, 0.044, 0.048, 0.038],
-      [0.09, 0.034, 0.055, 0.034], [0.115, 0.030, 0.058, 0.030],
-      [0.165, 0.023, 0.051, 0.019], [0.19, 0.020, 0.040, 0.016],
-      [0.206, 0.018, 0.027, 0.014], // مقدمة أعرض وأقصر 8مم لا سن مدبب
+      /* z, y, rx, ry, shape — مقطع شبه مستطيل بقاع مسطح وشريط
+         نعل أفقي وكعب بواجهة ومقدمة عريضة: الإهليج كان كتلة
+         مدببة عائمة 4مم من الأمام (seq627). +136 مثلثًا معلنة */
+      [-0.074, 0.0112, 0.034, 0.011, 0.65], // واجهة نعل الكعب
+      [-0.068, 0.0361, 0.037, 0.036, 0.80], // ظهر الكعب
+      [-0.028, 0.0462, 0.042, 0.046, 0.82],
+      [0.008, 0.052, 0.044, 0.048, 0.78], // ياقة وبداية قوس
+      [0.048, 0.049, 0.047, 0.039, 0.70], // قوس +10مم
+      [0.082, 0.040, 0.053, 0.037, 0.66],
+      [0.112, 0.0331, 0.058, 0.033, 0.62], // مشط يلامس الأرض
+      [0.160, 0.024, 0.054, 0.020, 0.60], // صندوق أصابع
+      [0.196, 0.0215, 0.046, 0.0175, 0.60], // مقدمة 92مم لا 54
+      [0.208, 0.0102, 0.041, 0.010, 0.60], // شفة نعل أمامية على الأرض
     ];
-    tube(footProfile.map(([z, y, rx, ry]) =>
-      ring(sx * 0.086, y, z, rx, ry, { u: [1, 0, 0], v: [0, 1, 0] })), seg(14),
+    tube(footProfile.map(([z, y, rx, ry, shape]) =>
+      ring(sx * 0.086, y, z, rx, ry, { u: [1, 0, 0], v: [0, 1, 0], shape })),
+      lowDetail ? 10 : 16, // رأس سفلي فعلي عند القاع
       (r, a) => {
         const dark = shoe[0] + shoe[1] + shoe[2] < 0.75;
-        if (Math.sin(a) < -0.35) // نعل يقرأ شريطًا جانبيًا: كريمي للرياضي، بني مطاطي للرسمي
+        const vy = r.c[1] + Math.sign(Math.sin(a))
+          * Math.abs(Math.sin(a)) ** (r.shape ?? 1) * r.ry;
+        if (vy < 0.015) // شريط نعل أفقي ثابت 15مم لا حد منحني (seq627)
           return Object.assign(dark ? hex(0x8a6f4d) : hex(0xbfb7a6), { tile: TILE.leather });
-        if (r.c[2] <= -0.02) return shade(shoe, 0.68); // كعب خلفي أغمق
-        if (r.c[2] >= 0.165) return shade(shoe, 0.74); // مقدمة مفصولة
-        if (Math.abs(r.c[2] - 0.115) < 0.005 && Math.sin(a) > 0) return shade(shoe, 0.58); // خط خياطة
+        if (r.c[2] <= -0.028) return shade(shoe, 0.68); // كعب خلفي أغمق
+        if (r.c[2] >= 0.160) return shade(shoe, 0.74); // مقدمة مفصولة
+        if (Math.abs(r.c[2] - 0.112) < 0.005 && Math.sin(a) > 0) return shade(shoe, 0.58); // خط خياطة
         if (Math.sin(a) > 0.45 && Math.abs(Math.cos(a)) < 0.75 &&
-            [0.03, 0.06, 0.09].some(z => Math.abs(r.c[2] - z) < 0.005))
+            [0.008, 0.048, 0.082].some(z => Math.abs(r.c[2] - z) < 0.005))
           return dark ? hex(0x8a7a68) : shade(shoe, 0.5); // أربطة تقرأ على الغامق
         return shoe;
       },
@@ -794,9 +837,14 @@ export function buildPersonGeometry(opts = {}) {
       [1.425, 0.170, 0.116], [1.40, 0.177, 0.123],
       [1.30, 0.172, 0.118, 0.004], [1.22, 0.156, 0.102, 0.002], [1.11, 0.142, 0.093, -0.001], // خصر جانبي أيضًا: أمام صدر +0.122 وخصر +0.092 وحوض +0.114 (مراجعة 06:27)
       [0.96, 0.174, 0.120, -0.006], [0.88, 0.190, 0.132], [0.70, 0.200, 0.136], // ورك أوسع من الفخذ المخفي حتى عند قاع الطية
-      [0.48, 0.209, 0.141], [0.32, 0.218, 0.146], [0.20, 0.226, 0.151],
-      [0.112, 0.234, 0.155], // ذيل أطول يغطي فجوة البنطلون فوق الحذاء (seq585)
+      [0.60, 0.205, 0.139], [0.48, 0.209, 0.141], [0.40, 0.214, 0.144], // حلقتا انثناء حجر/ركبة قاعدًا، +96 مثلثًا (seq627)
+      [0.32, 0.218, 0.146], [0.20, 0.232, 0.157],
+      [0.112, 0.242, 0.161], // ذيل أطول وأعرض يعوض تضييق خبز البنية بأوزان الساق
     ];
+    const backRelief = (y, c) => ({ // لوحا كتف وأخدود عمود: ظهر لا عمود واحد (seq627)
+      spine: Math.exp(-((c / 0.30) ** 2)) * smooth(y, 0.92, 1.08) * (1 - smooth(y, 1.38, 1.46)),
+      scap: Math.exp(-(((Math.abs(c) - 0.52) / 0.24) ** 2)) * Math.exp(-(((y - 1.295) / 0.085) ** 2)),
+    });
     tube(robeRings.map(([y, rx, rz, zc = 0]) => ring(0, y, zc,
       rx * (hijab && y > 1.33 ? 0.94 : 1), rz * (hijab && y > 1.33 ? 0.94 : 1), { // 0.88 كانت تجعل صدر العباية أضيق من خصرها ويخترقها الجذع
       /* 8 طيات رأسية تظهر من الأمام أيضًا: القمع الأمامي 85%
@@ -804,17 +852,25 @@ export function buildPersonGeometry(opts = {}) {
          وتجويف عند فتحة الرقبة حتى لا تقرأ لوحًا محدبًا */
       dy: a => y < 0.15 ? -0.008 * Math.max(0, Math.sin(a)) ** 3
         - 0.012 * Math.max(0, -Math.sin(a)) ** 3 + 0.005 * Math.abs(Math.cos(a)) ** 3 : 0,
-      mod: a => { const f = Math.cos(6 * a + 0.30 * (1.30 - y));
-        return (1 + (0.018 + 0.045 * Math.max(0, Math.min(1, (1.30 - y) / 1.15))) *
+      mod: a => { const f = Math.cos(6 * a + 0.35 + 0.30 * (1.30 - y)); // لا قاع عند مركز الظهر
+        const amp = Math.min(0.078, (0.018 + 0.045 * Math.max(0, Math.min(1, (1.30 - y) / 1.15)))
+          * (1 + 0.85 * Math.max(0, -Math.sin(a)) ** 2)); // طيات ظهر أعمق
+        const { spine, scap } = backRelief(y, Math.cos(a));
+        const kneeBand = Math.exp(-(((y - 0.50) / 0.14) ** 2));
+        const kneeLobe = 1 + kneeBand * Math.max(0, Math.sin(a)) ** 2 *
+          (0.055 * Math.exp(-(((Math.abs(Math.cos(a)) - 0.45) / 0.16) ** 2))
+           - 0.045 * Math.exp(-((Math.cos(a) / 0.18) ** 2))); // فصا ركبة وغور وسط (seq627)
+        return (1 + amp *
         (1 - 0.45 * Math.exp(-(((y - 1.11) / 0.07) ** 2))) * // طيات مهدأة عند الخصر فلا تنفخه جانبيًا
-        Math.sign(f) * Math.abs(f) ** 0.65) // قمم عريضة وقيعان ضيقة، 6 طيات×24 قطاعًا
+        Math.sign(f) * Math.abs(f) ** 0.65
+        + (0.016 * scap - 0.014 * spine) * Math.max(0, -Math.sin(a)) ** 2) * kneeLobe // قمم عريضة وقيعان ضيقة
         * (y > 1.40 ? 1 - 0.16 * Math.exp(-(((a - Math.PI / 2) / 0.20) ** 2)) *
             Math.max(0, Math.min(1, (y - 1.40) / 0.09)) *
             (y > 1.478 ? Math.max(0, 1 - (y - 1.478) / 0.012) : 1) : 1); }, // التجويف يختفي عند القمة فلا يخترق الجلد الجلابية
     })), seg4(24),
       (r, a) => {
         const y = r.c[1], s = Math.sin(a), c = Math.cos(a);
-        const rf = Math.cos(6 * a + 0.30 * (1.30 - y));
+        const rf = Math.cos(6 * a + 0.35 + 0.30 * (1.30 - y));
         let base = shade(robe, 1 + (0.45 + 0.55 *
           Math.max(0, Math.min(1, (1.30 - y) / 1.15))) * (rf > 0 ? 0.06 * rf : 0.18 * rf)); // قاع غالب يقرأ من بعيد
         /* فتحة رقبة ضيقة قصيرة معتمة يؤطرها شريط ياقة: الرقعة
@@ -823,6 +879,17 @@ export function buildPersonGeometry(opts = {}) {
           return ao(shade(robe, 0.78), a, 0.9); // ياقة جلابية لا رقعة جلد على الصدر
         if (!hijab && y > 1.43 && s > 0.55 && Math.abs(c) < 0.30)
           return ao(shade(robe, 0.82), a, 0.9); // ياقة
+        if (hijab && y > 1.16 && y < 1.46) // ظل تماس ثنية على العباية نفسها لا القميص المخفي (seq627)
+          base = shade(base, 0.78 + 0.22 * clamp01((1.30 - y) / 0.12));
+        if (s < -0.25) { const { spine, scap } = backRelief(y, c);
+          const lat = smooth(y, 1.02, 1.12) * (1 - smooth(y, 1.24, 1.34))
+            * Math.exp(-(((Math.abs(c) - 0.78) / 0.20) ** 2));
+          const trap = Math.exp(-(((y - 1.425) / 0.035) ** 2)) * (1 - Math.abs(c));
+          const vent = Math.exp(-((c / 0.18) ** 2)) * (1 - smooth(y, 0.55, 0.75));
+          base = shade(base, 1 + smooth(-s, 0.25, 0.85)
+            * (-0.065 * spine + 0.075 * scap - 0.05 * lat - 0.045 * trap - 0.10 * vent)); }
+        base = shade(base, 1 - 0.08 * smooth(Math.abs(c), 0.82, 0.98)
+          * smooth(y, 1.00, 1.12) * (1 - smooth(y, 1.30, 1.40))); // ظل تماس ذراع على الخاصرة
         if (s > 0.88 && Math.abs(c) < 0.13 && y > 0.98)
           base = shade(base, 0.90); // مرد مضاعِف لا يمحو الطيات؛ الأزرار جيومتري منفصلة
         if (y < 0.15) base = shade(base, 0.86); // حافة ذيل مضاعِفة
@@ -837,33 +904,44 @@ export function buildPersonGeometry(opts = {}) {
            الساق عند الذيل، والظهر يتشد مع فخذ جهته — فعند الجلوس
            تغطي الفخذين والركب بدل أن تخترقها الرجلان أو يغوص
            الذيل تحت الأرض مع نزول الحوض. */
+        /* تجميع على الحجر ثم سقوط على الساق، موزع على الرجلين:
+           وزن حوض غالب كان ينزل بالذيل ككتلة عبر صندوق المقعد
+           وتحت الأرض (seq627). تقسيم الرجلين يمنع انشقاق المشي */
         const side = Math.cos(a) < 0 ? 'L' : 'R';
-        const front = Math.max(0, Math.sin(a));
-        const down = Math.min(1, (0.92 - y) / 0.8);
-        /* وزن الفخذ عالٍ حتى في الظهر: بوزن حوض غالب كان ذيل
-           الجلابية الخلفي يغوص تحت أرضية العربية قاعدًا في الكنبة
-           (فحص FK: -0.09م)؛ المنتصف أقل قليلًا حتى لا ينشق. */
-        const thighW = Math.min(0.88, (0.48 + 0.37 * front) * down ** 0.8)
-          * (0.72 + 0.28 * Math.abs(Math.cos(a)));
-        const shinW = front * Math.min(1, Math.max(0, (0.52 - y) / 0.42)) * 0.55;
-        const hipsW = Math.max(0, 1 - thighW - shinW);
-        const tot = thighW + shinW + hipsW;
-        return [[`thigh${side}`, thighW / tot], [`shin${side}`, shinW / tot],
-          ['hips', hipsW / tot]];
+        const other = side === 'L' ? 'R' : 'L';
+        const f = Math.max(0, Math.sin(a));
+        const gather = clamp01((0.90 - y) / 0.20);
+        let hipsW = 0.85 * (1 - gather) + 0.02 * gather;
+        const shinT = clamp01(((0.46 + 0.08 * f) - y) / 0.30);
+        const shinW = (1 - hipsW) * shinT * 0.95;
+        let thighW = 1 - hipsW - shinW;
+        const own = 0.5 + 0.5 * Math.abs(Math.cos(a)) * f;
+        if (shinW < 0.01) { thighW += shinW; return [[`thigh${side}`, thighW * own],
+          [`thigh${other}`, thighW * (1 - own)], ['hips', hipsW]]; }
+        thighW += hipsW; // حد 4 تأثيرات
+        return [[`thigh${side}`, thighW * own], [`thigh${other}`, thighW * (1 - own)],
+          [`shin${side}`, shinW * own], [`shin${other}`, shinW * (1 - own)]];
       }, false, false);
-    const pearl = hex(0xc9bfa5); pearl.tile = TILE.cotton;
+    const pearl = hex(0x9a8a68); pearl.tile = TILE.cotton; // زر يقرأ على جلابية فاتحة وعباية غامقة (seq627)
     for (const [y, z] of [[1.38, 0.121], [1.30, 0.124], [1.22, 0.106], [1.12, 0.094]]) // أزرار تتبع صدر/خصر أضيق بمراكز z الجديدة
       button(0, y, z, 0.007, 0.003, pearl,
         [[y > 1.16 ? 'chest' : 'spine', 1]]); // أزرار صدفية دائرية منفصلة
   }
   if (beard) { // لحية تتبع الفك وتنزل مدببة، لا قناع على الفم
-    tube([ring(0, 1.540, 0.008, 0.071, 0.075, { dy: a => -0.025 * Math.max(0, Math.sin(a)) ** 2 }),
-          ring(0, 1.512, 0.010, 0.069, 0.073, { dy: a => -0.007 * Math.max(0, Math.sin(a)) ** 2 }),
-          ring(0, 1.482, 0.018, 0.061, 0.067), ring(0, 1.466, 0.030, 0.024, 0.034)], // طرف مدبب فوق الياقة لا مدفون في الجلابية كطوق
-      /* 24 قطاعًا كالرأس: بـ10 كانت أوتار الحافة تغوص في الجلد
-         وتطلع مثلثات غامقة متناثرة حوالين الفم (تنقيط seq397) */
-      seg(20), (r, a) => ao(shade(beard, (r.c[1] > 1.53 ? 0.78 : 0.86) + 0.03 * Math.abs(Math.sin(a * 6))), a, 0.45), // فصل عن طاقية/جلابية فاتحتين
-      faceWeight, false, true);
+    const beardMod = a => 1 - 0.55 * smooth(-Math.sin(a), 0.05, 0.65); // لا نصف خلفي: طوق حول الرقبة كان (seq627)
+    tube([ring(0, 1.542, 0.004, 0.075, 0.079, { mod: beardMod,
+            dy: a => -0.016 * Math.max(0, Math.sin(a)) ** 2 + 0.028 * Math.abs(Math.cos(a)) ** 2 }),
+          ring(0, 1.508, 0.008, 0.064, 0.074, { mod: beardMod,
+            dy: a => -0.004 * Math.max(0, Math.sin(a)) ** 2 + 0.012 * Math.abs(Math.cos(a)) ** 2 }),
+          ring(0, 1.480, 0.016, 0.052, 0.060, { mod: beardMod,
+            dy: a => 0.004 * Math.abs(Math.cos(a)) ** 2 }),
+          ring(0, 1.466, 0.034, 0.018, 0.026, { mod: beardMod })], // جذر ملاصق للفك وتدرج تناقصي وطرف مدبب
+      seg(20), (r, a) => ao(shade(beard,
+        (r.c[1] > 1.53 ? 0.82 : r.c[1] > 1.49 ? 0.90 : 0.98) // ظل جذر إلى طرف مضيء
+        + 0.05 * Math.abs(Math.sin(a * 6))), a, 0.45),
+      r => r.c[1] > 1.49 ? [['head', 1]]
+        : r.c[1] > 1.475 ? [['head', 0.85], ['neck', 0.15]]
+        : [['head', 0.65], ['neck', 0.35]], false, true);
   }
   if (moustache) { // فصّان مدببان يتبعان انحناء الوجه
     for (const s of [-1, 1]) {
@@ -874,10 +952,18 @@ export function buildPersonGeometry(opts = {}) {
     }
   }
   if (cap) { // طاقية قبة تتبع الجمجمة وحافة سفلية أغمق
-    tube([ring(0, 1.640, -0.007, 0.078, 0.095), ring(0, 1.652, -0.007, 0.081, 0.098), ring(0, 1.664, -0.007, 0.080, 0.097), // حافة تنزل فوق شريط الشعر الجانبي فلا يقرأ امتدادًا لها
-          ring(0, 1.688, -0.006, 0.073, 0.089), ring(0, 1.708, -0.005, 0.059, 0.075),
-          ring(0, 1.724, -0.004, 0.037, 0.051), ring(0, 1.733, -0.004, 0.015, 0.025)],
-      seg(14), (r, a) => ao(r.c[1] < 1.660 ? shade(cap, 0.56) : cap, a, 0.7), faceWeight, false, true); // شريط حافة صريح أغمق
+    tube([ring(0, 1.642, -0.007, 0.077, 0.093,
+            { dy: a => 0.014 * Math.max(0, Math.sin(a)) ** 2
+                     - 0.010 * Math.abs(Math.cos(a)) ** 2
+                     - 0.024 * Math.max(0, -Math.sin(a)) ** 2 }), // حافة تتبع سرج خط الشعر (seq627)
+          ring(0, 1.660, -0.007, 0.078, 0.094,
+            { dy: a => 0.007 * Math.max(0, Math.sin(a)) ** 2
+                     - 0.005 * Math.abs(Math.cos(a)) ** 2
+                     - 0.012 * Math.max(0, -Math.sin(a)) ** 2 }),
+          ring(0, 1.676, -0.007, 0.074, 0.089), ring(0, 1.694, -0.006, 0.063, 0.078),
+          ring(0, 1.710, -0.005, 0.050, 0.065), ring(0, 1.722, -0.004, 0.032, 0.045),
+          ring(0, 1.730, -0.004, 0.013, 0.023)], // قشرة 2-6مم بلا انتفاخ حافة ملفوفة
+      seg(14), (r, a) => ao(r.c[1] < 1.655 ? shade(cap, 0.72) : cap, a, 0.7), faceWeight, false, true);
   }
   if (glasses) { // إطار أنحف ومنحنٍ مع الوجه وذراعان للأذنين
     for (const s of [-1, 1]) {
@@ -1043,7 +1129,7 @@ export function buildPersonGeometry(opts = {}) {
    المنتظم كان سيشوّهه، واليدان ثابتتان في الوضعية أصلًا. */
 export const PHONE = Object.freeze({
   width: 0.075, height: 0.155, thickness: 0.009, corner: 0.012,
-  tilt: 0.92, center: Object.freeze([0, 1.185, 0.406]), // مرفوع للصدر لا البطن (نقد توحة seq472، FK)
+  tilt: 0.68, center: Object.freeze([0, 1.176, 0.406]), // ظهر يوازي مستوى الكفين ومسكة نصف سفلي (seq627 FK)
 });
 
 export function buildPhoneGeometry() {
@@ -1287,12 +1373,16 @@ function hidePhone(person) {
    حول Z بإشارة معاكسة بين اليدين (rotation.z = -sx*curl،
    تحقق FK). curls مصفوفة [MCP,PIP,DIP] لكل إصبع سبابة..خنصر،
    وthumb [مشط,قريبة,بعيدة] بمقابلة مركبة. عظام غائبة تُتخطى. */
-export function curlHand(b, side, curls, thumb = [0.2, 0.25, 0.15]) {
+export function curlHand(b, side, curls, thumb = [0.2, 0.25, 0.15], fan = null, spread = 0) {
   const sx = side === 'L' ? -1 : 1;
   FINGERS.forEach(([name], f) => {
     for (let i = 0; i < 3; i++) {
       const bone = b[`${name}${i + 1}${side}`];
-      if (bone) bone.rotation.z = -sx * (curls[f]?.[i] ?? 0);
+      if (bone) {
+        bone.rotation.z = -sx * (curls[f]?.[i] ?? 0);
+        if (i === 0 && fan) bone.rotation.y = sx * (fan[f] ?? 0); // تباعد قبضة موبايل (seq627)
+        if (i === 0 && spread) bone.rotation.x = spread * [-0.07, -0.02, 0.04, 0.10][f]; // تباعد راحة
+      }
     }
   });
   const [t1, t2, t3] = [b[`thumb1${side}`], b[`thumb2${side}`], b[`thumb3${side}`]];
@@ -1341,8 +1431,8 @@ export function poseWalk(person, phase, amp = 1) {
   b.head.rotation.z = -0.02 * c;
   /* اهتزاز بطور صحيح: الحوض أعلى في منتصف الارتكاز لا أدنى */
   const sway = 0.05 * s;
-  curlHand(b, 'L', RELAXED.map(c => c.map(v => v + sway)), [0.18, 0.22, 0.12]);
-  curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12]);
+  curlHand(b, 'L', RELAXED.map(c => c.map(v => v + sway)), [0.18, 0.22, 0.12], null, 1);
+  curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12], null, 1);
   b.hips.position.y = person.userData.baseHipsY - 0.018 * A + 0.007 * A * Math.cos(2 * phase); // كعب كان يطير 8مم عند الضربة
   return b;
 }
@@ -1371,8 +1461,8 @@ export function poseIdle(person, t = 0) {
   b.footR.rotation.y = 0.10;
   b.hips.rotation.z = 0.025; // نقل وزن
   b.chest.rotation.z = -0.02;
-  curlHand(b, 'L', RELAXED, [0.16, 0.20, 0.10]);
-  curlHand(b, 'R', RELAXED, [0.16, 0.20, 0.10]);
+  curlHand(b, 'L', RELAXED, [0.16, 0.20, 0.10], null, 1);
+  curlHand(b, 'R', RELAXED, [0.16, 0.20, 0.10], null, 1);
   b.hips.position.y = person.userData.baseHipsY;
   return b;
 }
@@ -1384,7 +1474,7 @@ export function poseWave(person, t = 0) {
   b.upperArmR.rotation.x = -0.10;
   b.forearmR.rotation.x = -0.12;
   b.forearmR.rotation.z = 0.65 + 0.35 * Math.sin(t * 7.0);
-  curlHand(b, 'R', [[0.04, 0.05, 0.02], [0.04, 0.05, 0.02], [0.05, 0.06, 0.03], [0.06, 0.08, 0.04]], [0.10, 0.12, 0.06]);
+  curlHand(b, 'R', [[0.04, 0.05, 0.02], [0.04, 0.05, 0.02], [0.05, 0.06, 0.03], [0.06, 0.08, 0.04]], [0.10, 0.12, 0.06], null, 1);
   b.head.rotation.z = 0.06;
   return b;
 }
@@ -1419,8 +1509,8 @@ export function poseSit(person, t = 0, opts = {}) {
   const breath = Math.sin(t * 1.4);
   b.thighL.rotation.x = -thighA;
   b.thighR.rotation.x = -thighA + 0.03; // رجل أريح من التانية
-  b.thighL.rotation.z = -0.02; // ركب متقاربة تناسب الجلابية
-  b.thighR.rotation.z = 0.04;
+  b.thighL.rotation.z = -0.09; // ركب متباعدة تقرأ فصين تحت الجلابية (seq627)
+  b.thighR.rotation.z = 0.11;
   b.shinL.rotation.x = thighA + 0.10; // ساق عمودية وكاحل تحت الركبة بقليل
   b.shinR.rotation.x = thighA + 0.04;
   b.footL.rotation.x = -0.10;
@@ -1497,18 +1587,22 @@ export function posePhone(person, t = 0, opts = {}) {
   b.upperArmR.rotation.x = -0.30;
   b.upperArmL.rotation.z = 0.10; // كوعين داخلين لجوه
   b.upperArmR.rotation.z = -0.10;
-  b.forearmL.rotation.x = -1.52; // متماثلان، والموبايل عند الصدر لا البطن
-  b.forearmR.rotation.x = -1.52; // (نقد توحة seq472: كان نازلًا عند الوسط)
-  b.handL.rotation.x = 0.44; // كفان لأعلى تحتضنان الموبايل
-  b.handR.rotation.x = 0.44;
+  b.forearmL.rotation.x = -1.55;
+  b.forearmR.rotation.x = -1.55; // مستوى كف يوازي ظهر الموبايل (seq627 FK)
+  b.handL.rotation.set ? b.handL.rotation.set(0.55, -0.30, 0.11)
+    : Object.assign(b.handL.rotation, { x: 0.55, y: -0.30, z: 0.11 });
+  b.handR.rotation.set ? b.handR.rotation.set(0.49, 0.30, -0.11)
+    : Object.assign(b.handR.rotation, { x: 0.49, y: 0.30, z: -0.11 }); // إزاحة رأسية بين صفي الأصابع
   // تعويض بنية: كتفا الممتلئ أبعد 33مم فكانت قبضته حول فراغ
-  // وإبهاماه خارج حافتي الموبايل؛ زاوية الساعد وحدها تعيد اليدين
-  const fz = 0.34 + 0.28 * (clampBuild(person.userData?.build) - 1);
-  b.forearmL.rotation.z = fz; // إبهام يمين على حافة الشاشة بـFK (x=0.034)
-  b.forearmR.rotation.z = -fz; // و0.38 كانت تعبر الأصابع لوسط ظهره
-  const grip = [[0.95, 0.35, 0.12], [1.02, 0.40, 0.14], [1.08, 0.45, 0.16], [1.15, 0.50, 0.18]]; // ثني أساسي يلف الحافة وباقي الإصبع مفروود على الظهر (مراجعة 06:27)
-  curlHand(b, 'L', grip, [0.32, 0.35, 0.35]); // أصابع داعمة خلف الموبايل وإبهام على وجهه
-  curlHand(b, 'R', grip, [0.32, 0.35 + 0.10 * Math.sin(t * 2.2), 0.35 + 0.13 * Math.sin(t * 2.2)]); // إبهام يمين بيقلّب بعظمته لا بهز الكف
+  const fz = 0.38 + 0.28 * (clampBuild(person.userData?.build) - 1);
+  b.forearmL.rotation.z = fz;
+  b.forearmR.rotation.z = -fz;
+  const grip = [[1.00, 0.06, 0.02], [1.00, 0.08, 0.03],
+    [0.97, 0.10, 0.04], [1.16, 0.58, 0.28]]; // أدوار: سبابة قطرية، وسطى/بنصر مسطحان، خنصر يخطّف أسفل (seq627)
+  const fan = [0.20, 0.07, -0.07, -0.30];
+  curlHand(b, 'L', grip, [0.12, 0.55, 0.45], fan); // إبهام على وجه الشاشة بـFK
+  curlHand(b, 'R', grip, [0.12, 0.55 + 0.04 * Math.sin(t * 2.2),
+    0.45 + 0.05 * Math.sin(t * 2.2)], fan); // تقليب أهدأ بعظمة الإبهام
   b.chest.rotation.x = 0.13 - 0.05 * glance; // انحناء موزع صدر/رقبة/رأس
   b.neck.rotation.x = 0.20 * (1 - glance); // مجموعه 0.71 راد على الموبايل
   b.head.rotation.x = 0.38 * (1 - glance) + 0.015 * Math.sin(t * 1.1);

@@ -72,11 +72,11 @@ assert.strictEqual(PASSENGER_LOOKS[3].castId, 'umm_karim');
 for (const i of [1, 2, 4, 5])
   assert.strictEqual(PASSENGER_LOOKS[i].castId, null);
 assert.strictEqual(passengerLook(0, { detail: 'low' }).detail, 'low');
-/* ذيل الجلابية الخلفي مربوط بالفخذ بما يكفي حتى لا يغوص تحت
-   أرضية العربية قاعدًا في الكنبة (كان وزن الحوض غالبًا) */
+/* ذيل الجلابية مربوط بالفخذ/الساق لا الحوض حتى لا يغوص عبر
+   المقعد قاعدًا (تجميع حجر seq627) */
 {
   const g = buildPersonGeometry(passengerLook(0));
-  const thighIdx = new Set([11, 14]); // thighL/thighR في BONES
+  const thighIdx = new Set([11, 12, 14, 15]); // thigh+shin: تجميع حجر وسقوط ساق seq627
   let checked = 0;
   for (let i = 0; i < g.vertices; i++) {
     const y = g.positions[i * 3 + 1], z = g.positions[i * 3 + 2];
@@ -84,7 +84,7 @@ assert.strictEqual(passengerLook(0, { detail: 'low' }).detail, 'low');
       let tw = 0;
       for (let k = 0; k < 4; k++)
         if (thighIdx.has(g.skinIndices[i * 4 + k])) tw += g.skinWeights[i * 4 + k];
-      assert.ok(tw >= 0.30, `ذيل خلفي وزن فخذه ${tw.toFixed(2)} يغوص قاعدًا`);
+      assert.ok(tw >= 0.90, `ذيل خلفي وزن فخذ+ساق ${tw.toFixed(2)} يغوص قاعدًا`);
       checked++;
     }
   }
