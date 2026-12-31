@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -1042,4 +1042,31 @@ test('عواكس طريق (bh): 300 عاكس رئيسي/عرضي بره التق
     else assert.equal(s.z, 60 + s.off);
   }
   assert.deepEqual(planRoadStuds(), studs); // حتمي بلا rnd
+});
+
+test('مطبات صناعية (bi): 10 مطبات شيفرون رئيسي/عرضي بره التقاطعات واليوتيرن', () => {
+  const bumps = planSpeedBumps();
+  assert.equal(bumps.length, 10);
+  assert.equal(bumps.filter(b => b.axis === 'v').length, 4);
+  assert.equal(bumps.filter(b => b.axis === 'h').length, 6);
+  assert.equal(bumps.reduce((n, b) => n + b.modules.length, 0), 66);
+  for (const b of bumps) {
+    assert.equal(b.height, .14); assert.equal(b.depth, 1.0);
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(b.along - c) >= 25, 'مطب قريب من تقاطع');
+    if (b.axis === 'v') {
+      assert.ok(![-30, 90].includes(b.along), 'مطب على فتحة يوتيرن');
+      // فجوة الجزيرة الوسطى: لا وحدة تعبر |off|<1.4
+      for (const m of b.modules)
+        assert.ok(Math.abs(m.off) - m.width / 2 >= 1.39, 'وحدة فوق الجزيرة');
+    }
+    for (const m of b.modules) {
+      assert.ok(Math.abs(m.off) + m.width / 2 <= 6.41, 'وحدة بره الأسفلت/على الرصيف');
+      assert.ok([0xf7b500, 0x1a1a1a].includes(m.color));
+    }
+    // شيفرون متناوب فعلًا
+    for (let i = 1; i < b.modules.length; i++)
+      assert.notEqual(b.modules[i].color, b.modules[i - 1].color);
+  }
+  assert.deepEqual(planSpeedBumps(), bumps); // حتمي بلا rnd
 });
