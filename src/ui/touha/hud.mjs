@@ -268,6 +268,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   // حبة هدف دائمة بره الموبايل: نفس setNav اللي المضيف بيبعته أصلًا، بلا توصيل جديد.
   // تختفي مع لوحة/بانر عرض/شريط طلب (منع ازدواج) وبلا nav تفضل مخفية فلا كسر للنسخة.
   const navPill = doc.createElement('div'); navPill.id = 'touha-nav'; navPill.hidden = true;
+  navPill.setAttribute?.('aria-atomic', 'true'); // navLive109 إعلان الوجهة يقرأ الحبة كلها لا الجزء المتغير بس
   // أزرار لمس كلاكس/تفاعل ≥64px: المضيف يستقبل onAction('horn'|'interact')، والكلاكس يصوّت هنا
   const touch = doc.createElement('div'); touch.id = 'touha-touch'; if (!touchButtons) touch.hidden = true;
   for (const [kind, label, aria] of [['horn', '📯', 'كلاكس'], ['interact', '✋', 'تفاعل']]) {
@@ -349,7 +350,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   let lastKey = '', lastHostKey = null, hostGen = 0, driveEl = null, toastElCache = null, coarseMql = null; try { coarseMql = globalThis.matchMedia?.('(pointer:coarse)') ?? null; } catch {} // كاش: لا MQL جديد كل رندر // hostSlot لا يُنادى 6/ثانية: إعادة بناء أزرار المضيف كل مزامنة تضيّع نقرات
   let lastBtnHtml = null, lastViewText = null, lastBannerText = null, lastStripText = null, lastNavText = null;
   let lastBannerOfferKey = null, lastStripBuiltKey = null; // نص مخفي يُبنى عند وصول عرض/طلب جديد، وعدّاده لا يُعاد بناؤه كل ثانية وهو مخفي
-  let lastMeasureKey = null, announcedOfferKey = null, announcedStripKey = null, msgSeenText = '', msgSeenAt = 0;
+  let lastMeasureKey = null, announcedOfferKey = null, announcedStripKey = null, announcedNavKey109 = null, msgSeenText = '', msgSeenAt = 0;
   // كتابات DOM محروسة: قيمة زي ما هي لا تُكتب تاني (كان ~48 كتابة/رندر حتى لو اتغير متر واحد)
   const setHidden = (el, v) => { v = !!v; if (el.hidden !== v) el.hidden = v; };
   const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -465,6 +466,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const waitText = !navT && !phone.offer && !phone.activeJob && !phone.open && !hudPaused ? (dead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب' : '🚖 مستني عرض راكب أو دليفري على الموبايل…') : null; // r66 انتظار/موت معلن لا صمت
     setHidden(navPill, hudPaused || !(navT || waitText) || phone.open || !!phone.offer || !!phone.activeJob); // ملاحة مضيف لا تموت بموت بطارية الموبايل // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     const pillText = navT ?? waitText;
+    const navKey109 = navT ? 'nav:' + (phone.nav?.foot ? 'foot:' : 'drive:') + navLabelCapped.replace(/[0-9\u0660-\u0669%\u066a]/g, '#') : waitText ? 'wait:' + (dead ? 'dead' : 'offer') : null; // navLive109 مفتاح وجهة بلا أرقام: ضرر الميكانيكي 42%->43% مش وجهة جديدة
+    if (!navPill.hidden && navKey109 && navKey109 !== announcedNavKey109) { setAttr(navPill, 'aria-live', 'polite'); announcedNavKey109 = navKey109; }
+    else setAttr(navPill, 'aria-live', 'off'); // navLive109 قبل كتابة النص: مسافة/اتجاه/عداد/قرب كل تحديث لا تُقرأ، الوجهة بس تُعلن مرة، وتغيرها والحبة مخفية يُعلن عند ظهورها
+    if (!navKey109) announcedNavKey109 = null;
     if (pillText && !navPill.hidden && pillText !== lastNavText) { lastNavText = pillText; navPill.textContent = pillText; }
     const offerKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
     if (!banner.hidden && offerKey && offerKey !== announcedOfferKey) { setAttr(banner, 'aria-live', 'polite'); announcedOfferKey = offerKey; }
