@@ -1575,12 +1575,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const streetIdentity = planStreetIdentity(plan); // هوية أحياء/بوابات جسور/ساحات خدمات r181
   const districtGateways = planDistrictGateways(plan); // بوابات أحياء قوسية r187
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
-  const pushTrim = (mtx, color) => {
+  const pushTrim = (mtx, color, noUnderside = false) => {
     trimMats.push(mtx); trimColors.push(color);
     // بطن ظاهر لصندوق مرتفع: quad بمصفوفة الصندوق نفسها ولونه،
     // في خلية الفتحات القائمة (أو Mesh بطون الكورنيش). بلا
     // elements (stub اختبار المدينة) يُتخطى البطن فقط.
-    if (!mtx.elements || mtx._py - mtx._sy / 2 <= .55 ||
+    if (noUnderside || !mtx.elements || mtx._py - mtx._sy / 2 <= .55 ||
         Math.min(mtx._sx, mtx._sz) < .09) return;
     const e = mtx.elements;
     const corner = (lx, lz) => [
@@ -2351,8 +2351,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const cx = b.x + ox, cz = b.z + oz;
           if (!clearOf(cx, cz, aw, ad, tankX, tankZ, .8) ||
               !clearOf(cx, cz, aw, ad, dishX, dishZ, .55)) continue;
+          // بطن الكتلة جالس على قمة بلاطة السطح وبصمته داخلها
+          // بهامش >=.80م (فحص 01 جولة 16:15): بطن مدفون يُحذف
+          // صفر تغيير مرئي في مغلّف كاميرات اللعب، -2 مثلث/كتلة.
           pushTrim(M(cx, annex.y, cz, aw, annex.h, ad, annex.ry),
-            new THREE.Color(annex.color).multiplyScalar(annex.shade));
+            new THREE.Color(annex.color).multiplyScalar(annex.shade), true);
           irregularAnnexes++; placed = true;
           break;
         }
@@ -2596,9 +2599,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   {
     const glassPanels = []; // لوحات داخليات مدمجة (سماح) — trim معرّف أعلى buildCity
     const C = h => new THREE.Color(h);
-    const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x3e2f22), canopyC = C(0xbfae94);
+    const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x241a12);
     // صندوق على واجهة مبنى: u إزاحة على الواجهة، n بروز من سطحها، w عرض، d عمق
-    const put = (b, u, y, n, w, h, d, color, mats = trimMats, colors = trimColors, keepSides = false, faceOnly = false) => {
+    const put = (b, u, y, n, w, h, d, color, mats = trimMats, colors = trimColors, keepSides = false, faceOnly = false, noUnderside = false) => {
       const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
       const tan = [dir[1], -dir[0]];
       const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
@@ -2700,7 +2703,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         b.z + dir[1] * (front + n) + tan[1] * u,
         dir[1] ? w : d, h, dir[1] ? d : w);
       // trim عبر pushTrim حتى يأخذ بطنه الظاهر quad؛ spill لا.
-      if (mats === trimMats) pushTrim(mtx, color);
+      if (mats === trimMats) pushTrim(mtx, color, noUnderside);
       else { mats.push(mtx); colors.push(color); }
       return 10;
     };
@@ -2739,7 +2742,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC, trimMats, trimColors, false, 'faceOnly'); // ضلفة وجه فقط، جوانبها/سطحها مدفونان
 
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
-      put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
+      // كابولي بلون الإطار لا الخرسانة الفاتحة (نقد توحة seq1043
+      // مدخل مش باين؛ فحص 06: تباينه 1.03 ذائب لونيًا فيصير
+      // 2.10 وسيلويت بوابة واحد مع الإطار، صفر مثلثات جديدة،
+      // والضلفة أغمق درجة لنفس السبب).
+      put(b, u, 3.02, .38, 2.7, .12, .8, frameC);         // مظلة كابولي فوق المدخل
       if (due()) yield prog;
     }
     // واجهات أغنى (planStreetFrontage): أعمدة ركن/حزام دور/تاج سطح
@@ -3195,9 +3202,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const dc = C(DISP_C[shop.kind] || 0xc9a06a);
         put(b, 2.35, .82, .55, 2.4, .08, .75, C(0x8a6f52)); // سطح الطاولة
         put(b, 2.35, .42, .88, 2.4, .72, .08, dc); // واجهة ملوّنة نحو الشارع
-        put(b, 1.8, 1.02, .55, 1.0, .32, .6, dc); // بضاعة مكدّسة
+        // قاعا البضاعتين .86 = قمة سطح الطاولة وبصمتاهما داخلها
+        // (فحص 02 جولة 16:15): بطون مدفونة تُحذف صفر تغيير مرئي.
+        put(b, 1.8, 1.02, .55, 1.0, .32, .6, dc,
+          trimMats, trimColors, false, false, true); // بضاعة مكدّسة
         put(b, 2.95, .98, .55, .85, .24, .55,
-          dc.clone ? dc.clone().multiplyScalar(1.3) : dc);
+          dc.clone ? dc.clone().multiplyScalar(1.3) : dc,
+          trimMats, trimColors, false, false, true);
         const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
         const tan = [dir[1], -dir[0]];
         const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
@@ -3231,9 +3242,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           pThick / 2 / Math.cos(pSlope) + .02; // غرس 2سم في الباطن
         const pOff = Math.min(sw * .92, 11) / 2 - .45;
         for (const pu of [u - pOff, u + pOff]) {
-          put(b, pu, pTop / 2, .92, .07, pTop, .07, C(0x37474f)); // n=.92: ممر حر >=1.05م
           const px = b.x + dirP[0] * (frontP + .92) + tanP[0] * pu;
           const pz = b.z + dirP[1] * (frontP + .92) + tanP[1] * pu;
+          // قائمة جوانب فقط (فحص 03 جولة 16:15): قمتها مغروسة
+          // 2سم في باطن المظلة وقاعها مغروس تحت الرصيف، فسطحها
+          // وقاعها مدفونان؛ 8 بدل 10 مثلثات. اللون خطّي مكافئ
+          // لـ0x37474f لأن quads الفتحات لا تحوّل مساحة لونية.
+          // الثمن: حجب خلية الفتحات 170م بدل trim 190م في Low.
+          pushPole(px, pz, 0, pTop, .035, 0x0a1014); // n=.92: ممر حر >=1.05م
           plan.colliders.push({ minX: px - .035, maxX: px + .035,
             minZ: pz - .035, maxZ: pz + .035, kind: 'awning-post', top: pTop }); // مصدّم ببصمة القائم فلا مرور خلاله (سماح 13:45)
         }
@@ -3713,6 +3729,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // draw calls. العتبة لم تُمَدّ عمدًا: وجهها العلوي
         // أحادي يُقصّ من كاميرا الشارع تحتها فلا تُرى أصلًا
         // (مراجعة 08/10)؛ نقلها كان سيُحسب عمقًا وهميًا.
+        // جولة 16:15 (نقد توحة seq1043): إطار جانبي دور 4 كاملًا
+        // في Low (+375 إطارًا/750 مثلثًا نقل لا نسخ)، مموّلًا
+        // بحذف بطون مدفونة (كتل سطح 99 + بضاعة عرض 108 =
+        // -414 مرسومة فعلًا في Low) وقوائم مظلة جوانب فقط
+        // (-152)، فصافي Low المرسوم +184 وبسقف chunkTris
+        // بعدّ stub: -304 قوائم +750 إطارات. أبواب البلكونة
+        // تفضل detail كما هي.
         // جولة 16:00 (نقد توحة seq1008 شبابيك طرفية بلا إطار):
         // إطار شبابيك الوجه الجانبي يمتد لدور 3 كاملًا في Low
         // (+393 إطارًا/786 مثلثًا، نقل detail لا نسخ فصفر
@@ -3722,7 +3745,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // لسقف 68k. أبواب البلكونة تفضل detail كما هي.
         if (o.floor < 2 || (o.kind !== 'door' &&
             ((o.faceKind === 'front' && o.floor <= 6) ||
-             (o.faceKind === 'side' && o.floor <= 3)))) {
+             (o.faceKind === 'side' && o.floor <= 4)))) {
           rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
         else { rect(revealQ, o.w + .24, o.h + .24, .012, frameC); openingFrameDetail++; }
       }

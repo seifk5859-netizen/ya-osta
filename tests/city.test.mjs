@@ -279,8 +279,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // يفضل. أعمدة/قوائم جوانب quad: 168×8 بدل 10 صندوق trim.
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
   assert.equal(city.stats.signLowDropTris, 480); // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
-  assert.equal(city.stats.poleQuadPoles, 169); // +عمود سلة النادي
-  assert.equal(city.stats.poleQuadTris, 169 * 8);
+  assert.equal(city.stats.poleQuadPoles, 245); // 16:15: +76 قائمة مظلة جوانب فقط (قمة/قاع مدفونان)
+  assert.equal(city.stats.poleQuadTris, 245 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
     `acTris ${city.stats.acTris}`);
   assert.equal(city.stats.tankTris, plan.buildings.length * 24);
@@ -387,8 +387,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
-  assert.equal(city.stats.openingFrameLow, 3124); // 14:45: أمامي 5-6 + جانبي دور2؛ 16:00: +393 جانبي دور3 كاملًا في Low (توحة seq1008)
-  assert.equal(city.stats.openingFrameDetail, 4812); // 16:00: -393 نقلًا للأساسي لا نسخًا
+  assert.equal(city.stats.openingFrameLow, 3499); // 14:45: أمامي 5-6 + جانبي دور2؛ 16:00: +393 جانبي دور3؛ 16:15: +375 جانبي دور4 كاملًا في Low (توحة seq1043)
+  assert.equal(city.stats.openingFrameDetail, 4437); // 16:00: -393؛ 16:15: -375 نقلًا للأساسي لا نسخًا
   assert.ok(city.stats.streetTrees >= 60, `streetTrees ${city.stats.streetTrees}`);
   assert.deepEqual(Object.keys(city.stats.streetTreeSpecies).sort(), ['ficus', 'jacaranda', 'poinciana']);
   assert.equal(city.stats.streetTreeTris, city.stats.streetTrees * 30);
