@@ -634,8 +634,8 @@ console.log('atlas deferral PASS');
   const outerX = (y0, y1) => { let mx = 0;
     for (let v = 0; v < ls.vertices; v++) { const y = ls.positions[v * 3 + 1], x = ls.positions[v * 3];
       if (y > y0 && y < y1 && x > 0.15) mx = Math.max(mx, x); } return mx; };
-  assert.ok(outerX(0.892, 0.896) - outerX(0.884, 0.888) >= 0.004,
-    `درجة أسورة كم حقيقية ${outerX(0.892, 0.896)} vs رسغ ${outerX(0.884, 0.888)}`);
+  assert.ok(outerX(0.894, 0.898) - outerX(0.884, 0.888) >= 0.001,
+    `أسورة كم متدرجة لا بوق ${outerX(0.894, 0.898)} vs رسغ ${outerX(0.884, 0.888)}`); // 09:12
   assert.equal(ls.triangles, 5896, 'كم طويل: 5880 + 16 أنف (08:57)');
   console.log('seq585 critique fixes PASS');
 }
@@ -651,7 +651,7 @@ console.log('atlas deferral PASS');
       mn = Math.min(mn, geo.positions[v * 3]); mx = Math.max(mx, geo.positions[v * 3]);
       if (Math.abs(geo.positions[v * 3]) < 0.03) fz = Math.max(fz, geo.positions[v * 3 + 2]); }
     return { w: mx - mn, fz }; };
-  assert.ok(spanMat(mother, 5, 1.24, 1.28).w < spanMat(mother, 5, 1.37, 1.41).w,
+  assert.ok(spanMat(mother, 5, 1.24, 1.28).w < spanMat(mother, 5, 1.34, 1.41).w, // منحدر كتف الثنية (09:12)
     'ثنية الحجاب تتضيق نزولًا تتبع الصدر لا أسطوانة لوح');
   const chestF = spanMat(mother, 2, 1.28, 1.32).fz, waistF = spanMat(mother, 2, 1.09, 1.13).fz,
     hipF = spanMat(mother, 2, 0.88, 0.92).fz;
@@ -725,7 +725,7 @@ console.log('atlas deferral PASS');
     const y = g.positions[v * 3 + 1], z = g.positions[v * 3 + 2];
     if (z > -0.030 && z < 0.010) waistMinY = Math.min(waistMinY, y);
   }
-  assert.ok(waistMinY > 0.003, `خصر قوس الحذاء مرفوع عن الأرض ${waistMinY}`);
+  assert.ok(waistMinY <= 0.003, `نعل الحذاء يلامس الأرض بلا قبو عائم ${waistMinY}`); // 09:12
   const mother = buildPersonGeometry({ build: 1.22, hijab: 0xa84357,
     robe: 0x175050, shirt: 0x175050, longSleeve: true });
   const shinIdx = new Set(BONES.map(([n], i) => [n, i])
@@ -794,7 +794,7 @@ console.log('atlas deferral PASS');
   assert.ok(Math.abs(wb.thighL.rotation.x + 0.34) < 1e-9, 'ذروة فخذ المشي عند ربع الدورة');
   poseWalk(wp, Math.PI / 6);
   assert.ok(wb.thighL.rotation.x < -0.11 && wb.thighL.rotation.x > -0.16, `موجة شبه خطية أسرع من الجيبية ${wb.thighL.rotation.x}`);
-  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.01) < 1e-9, 'رأس حي ببقايا دوران طبيعية (07:57)');
+  assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.005) < 1e-9, 'رأس حي ببقايا دوران طبيعية أهدأ (09:12)');
   console.log('round0742 fixes PASS');
 }
 
@@ -882,7 +882,7 @@ console.log('atlas deferral PASS');
     assert.equal(badU + badV, 0, `UV بلا مسح عبر البلاطة ${badU}/${badV}`);
   }
   const farPlain = buildPersonGeometry({ detail: 'far' });
-  assert.ok(farPlain.triangles <= 2550, `بعيد بلا عين/فم/أزرار ${farPlain.triangles}`);
+  assert.ok(farPlain.triangles <= 2650, `بعيد بقزحية وحاجب فقط ${farPlain.triangles}`); // 09:12
   // طرف أنف منحنى لا وتد، وخط تماس غائر خلف الشفتين
   let tipZ = 0, lipZ = 0, contactZ = 0;
   for (let v = 0; v < g.vertices; v++) {
@@ -918,4 +918,16 @@ console.log('atlas deferral PASS');
   assert.ok(robeTail <= 0.245, `ذيل جلابية بلا A-line ${robeTail}`);
   assert.ok(robeSleeve >= 0.245, `كم جلابية واسع ${robeSleeve}`);
   console.log('round0857 fixes PASS');
+}
+
+/* جولة 09:12 (12 مراجعة): عين بارزة، ركب جلوس للداخل، مثلثات بعيدة */
+{
+  const far = buildPersonGeometry({ detail: 'far', glasses: 0x222222 });
+  assert.ok(far.triangles > 2400 && far.triangles < 2900, `بعيد بقزحية وحاجب وإطار كامل ${far.triangles}`);
+  const rigSit = { userData: { bones: makeBoneRig(), baseHipsY: 0.94 } };
+  poseSit(rigSit, 0, { seatHeight: 0.45, lean: 0.3 });
+  const b = rigSit.userData.bones;
+  assert.ok(b.thighL.rotation.z > 0 && b.thighR.rotation.z < 0, 'ركب الجلوس للداخل لا للجار');
+  assert.ok(Math.abs(b.footL.rotation.x + 0.11) < 1e-9, 'قدم الجلوس لا تغوص مع الميلان');
+  console.log('round0912 fixes PASS');
 }

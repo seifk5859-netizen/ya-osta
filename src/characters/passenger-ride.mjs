@@ -43,7 +43,7 @@ export function seatLeanForHeight(height) {
   const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.135; // نفس إزاحة poseSit (08:57)
   const crownAboveHips = 0.786 * (h / 1.72);
   const cos = (BACK_SEAT.roofY - 0.02 - hipsY) / crownAboveHips;
-  return Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) + 0.11); // تعويض رقبة أقوى (08:57) // تعويض توزيع الميلان وتعويض الرقبة: هامش سقف حقيقي (08:42)
+  return Math.max(0, Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) - 0.03)); // ميل بقدر السقف لا زيادة (09:12) // تعويض رقبة أقوى (08:57) // تعويض توزيع الميلان وتعويض الرقبة: هامش سقف حقيقي (08:42)
 }
 
 /* نقطة الوقوف عند الباب الخلفي: خارج جسم العربية (نصف العرض

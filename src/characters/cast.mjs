@@ -26,27 +26,28 @@ export const CAST = Object.freeze({
     shorts: true, longSleeve: false } },
   bawab: { name: 'البواب', opts: { height: 1.65, build: 1.12, skin: 0x9c6a44, // ليس الأغمق وحده (08:42)
     shirt: 0x9a8f7a, pants: 0x6b6257, shoe: 0x4a3220, hair: 0xb0aca0,
-    robe: 0x7d6e54, cap: 0x4a3826, beard: 0xa39a88, longSleeve: true } }, // طاقية أغمق من الجلابية (08:57)
+    robe: 0x5a6570, cap: 0x4a3826, beard: // جلد/جلابية لا يندمجان (09:12)
+     0xa39a88, longSleeve: true } }, // طاقية أغمق من الجلابية (08:57)
   hagg_mahmoud: { name: 'الحاج محمود', opts: { height: 1.69, build: 0.82, // نحافة شيخوخة (08:42)
-    skin: 0xa9714b, shirt: 0xbfb298, pants: 0xc2bba9, shoe: 0x5c3a21,
-    hair: 0x9d988e, robe: 0xbfb298, cap: 0xe9e3d3, beard: 0xd8d2c4, // لحية بيضاء فعلًا فوق الجلابية (seq627)
+    skin: 0xa9714b, shirt: 0xa89a7c, pants: 0xc2bba9, shoe: 0x5c3a21,
+    hair: 0x9d988e, robe: 0xa89a7c, cap: 0xe9e3d3, beard: 0xf4f1e8, // لحية بيضاء فوق جلابية أغمق (09:12) // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { height: 1.65, build: 1.08,
     skin: 0xc68863, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
     hijab: 0xd9a441, robe: 0x5d3a68, longSleeve: true } }, // خردلي لا عنابي مكرر (08:57)
   ostaz_samy: { name: 'الأستاذ سامي', opts: { height: 1.63, build: 0.92, // رجل قصير (08:42)
-    skin: 0xcfa07a, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
+    skin: 0xb07a52, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
   doaa_nurse: { name: 'دعاء', opts: { height: 1.70, build: 1.02,
-    skin: 0x96613e, shirt: 0x8fbfb0, pants: 0x2a7f7f, shoe: 0xcac4b6,
-    hijab: 0xb28a8a, longSleeve: true } }, // أطول وأغمق وبلا نضارة مكررة (08:42)
+    skin: 0x96613e, shirt: 0x2f6f8f, pants: 0x265a75, shoe: 0xf0eee8,
+    hijab: 0xf2efe9, longSleeve: true } }, // سكراب أزرق وحجاب أبيض يقرأ تمريضًا (09:12) // أطول وأغمق وبلا نضارة مكررة (08:42)
   karim_student: { name: 'كريم', opts: { height: 1.76, build: 0.84, // طويل نحيف (08:42)
-    skin: 0x7c4a2d, shirt: 0xd97706, pants: 0x23262b, shoe: 0xc4bfb2,
-    hair: 0x17120f, backpack: 0x24344d, longSleeve: true } },
+    skin: 0x8a5a36, shirt: 0xd97706, pants: 0x23262b, shoe: 0xc4bfb2,
+    hair: 0x17120f, backpack: 0x24344d, longSleeve: false } }, // كم قصير في حر مصر (09:12)
   abu_fady: { name: 'أبو فادي', opts: { height: 1.78, build: 1.30, // ممتلئ فعلًا (08:42)
     skin: 0x8f5b38, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
     hair: 0x2a2320, moustache: 0x4a403a, apron: 0x4f3b2a,
-    longSleeve: true } },
+    longSleeve: false } }, // مريلة وكم قصير (09:12)
 });
 
 export const CAST_IDS = Object.freeze(Object.keys(CAST));
