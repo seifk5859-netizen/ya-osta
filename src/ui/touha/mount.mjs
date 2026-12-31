@@ -148,13 +148,13 @@ export function mountTouhaSlice(opts = {}) {
       const base = {}; if (cur && typeof cur === 'object' && !Array.isArray(cur)) { // r68 حقول فاسدة ضخمة تُنظَّف لا تُنسخ خامًا فتفشل كل كتابة كوتا
         const rsFb = restorePhoneState(cur);
         const numFb2 = x => Number.isFinite(x) ? x : (typeof x === 'string' && x.trim() !== '' && Number.isFinite(+x) ? +x : NaN);
-        base.battery = Number.isFinite(numFb2(cur.battery)) ? Math.min(1, Math.max(0, numFb2(cur.battery))) : 0.82; // r69 بطارية نصية '0.04' لا تتبعث 0.82
+        base.battery = Number.isFinite(numFb2(cur.battery)) ? Math.min(1, Math.max(0, numFb2(cur.battery))) : (cur.phoneDead === true ? 0 : 0.82); // r149 fallback: ميت محفوظ بلا بطارية لا يُبعث // r69 بطارية نصية '0.04' لا تتبعث 0.82
         base.phoneDead = base.battery <= 0.05; base.volume = Number.isFinite(numFb2(cur.volume)) ? Math.min(1, Math.max(0, numFb2(cur.volume))) : 0.8; // r69 ميت يشتق من البطارية لا علم 'false'
         base.muted = cur.muted === true || cur.muted === 'true';
         base.rolloverDays = rsFb.rolloverDays; base.lastRolloverDay = rsFb.lastRolloverDay;
         base.history = rsFb.history; base.unread = rsFb.unread; base.inbox = rsFb.inbox;
         if (Array.isArray(cur.ledger)) base.ledger = cur.ledger; }
-      if (Array.isArray(base.ledger)) base.ledger = base.ledger.slice(-512).filter(x => x && typeof x.label === 'string' && Number.isFinite(+x.delta)).map(x => ({ label: [...x.label].slice(0, 60).join(''), delta: Math.max(-1e9, Math.min(1e9, Math.round(+x.delta))) })).filter(x => x.delta).slice(-8);
+      if (Array.isArray(base.ledger)) base.ledger = base.ledger.slice(-512).filter(x => x && typeof x.label === 'string' && Number.isFinite(+x.delta)).map(x => ({ label: [...x.label].slice(0, 60).join(''), delta: Math.max(-1e9, Math.min(1e9, Math.round(+x.delta))), ...(x.cash === false ? { cash: false } : {}) })) /* r149 علم غير النقدي يعيش fallback */.filter(x => x.delta).slice(-8);
       const merged = cleanFb({ ...(cur?.settings && typeof cur.settings === 'object' ? cur.settings : {}), ...(fbDirty ? fbSettings : {}), ...partial }, fbSettings); // r72 إعادة كوتا: المحلي المتسخ يكسب لا القديم المخزن // مفتاح متغير بس يكسب: تبويب تاني غيّر مفتاحًا آخر لا يُطمس
       fbSettings = merged;
       const at = Math.max(Date.now(), Number.isFinite(cur?.at) ? Math.min(cur.at, Date.now() + 600000) + 1 : 0); // r72 ختم مستقبلي لا يرجع بالحفظ للوراء

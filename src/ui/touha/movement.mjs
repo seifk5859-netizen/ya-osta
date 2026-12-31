@@ -495,7 +495,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           for (const b of boxes) if (!b.dynamic && boxDepth(b, sx, sz) > boxDepth(b, nx, nz) + 1e-4) { pushOk = false; break; } }
         if (pushOk) { nx = cx2; nz = cz2; } }
       escapeDist = Math.hypot(nx - state.x, nz - state.z); escapeInstant = false; state.x = nx; state.z = nz;
-      const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : 0.3); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
+      const evCap149 = len > 0.12 ? Math.max(SPEEDS.walk * rule.speedMul, target * Math.max(0, target > 0 ? (ux * dx + uz * dz) / target : 0)) : 0.3; const ev = Math.min(step > 0 ? move / step : 0, evCap149); // r149 دفع جانبي/خلفي لا يبقى جريًا مخزنًا // منهك/ماسك موبايل لا يرث سرعة جري من هروب
       state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;

@@ -183,11 +183,14 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const refuseStale129 = (key, text) => { msg.textContent = text; const now129 = Date.now(); if (key !== staleBtnKey129 || now129 - staleBtnAt129 >= 2000) { staleBtnKey129 = key; staleBtnAt129 = now129; try { onToast?.(text); } catch {} } render(true); }; // staleBtns129 سبب الرفض بتوست مرئي وخنق ثانيتين لنفس الزر فالدوس المتكرر لا يعيد إعلان aria-live، وبلا إيموجي جديد (توفو عربي مفتوح)
   let pausedBtnAt131 = 0, pausedBtnKey131 = ''; // pausedBtns131 أزرار لوحة الموبايل في البوز كانت آخر صمت (فتح P r122 ورد Y/N r124 وstale r129 بيتكلموا): تبديل تطبيق/إرسال بيت/كتم/شحن/حجم/إعدادات/إلغاء return صامت، وتبديل تطبيق في تبويب قديم بلا حارس stale أصلًا فكان يمسح شارة unread محليًا كأنها اتقرت والحي لسه ما قراهاش
   const refusePaused131 = (key, text) => { msg.textContent = text; const now131 = Date.now(); if (key !== pausedBtnKey131 || now131 - pausedBtnAt131 >= 2000) { pausedBtnKey131 = key; pausedBtnAt131 = now131; try { onToast?.(text); } catch {} } render(true); }; // pausedBtns131 سبب بتوست وخنق ثانيتين لنفس الزر، بلا إيموجي جديد (توفو عربي مفتوح)
-  const respondUi = (accept, viaKeyboard = false) => { // r67 حارس 350ms يسري على الكيبورد أيضًا: N مزدوجة كانت ترفض عرضًا مترقّيًا لم يُقرأ
+  const respondUi = (accept, viaKeyboard = false, viaBanner = false) => { // r67 حارس 350ms يسري على الكيبورد أيضًا: N مزدوجة كانت ترفض عرضًا مترقّيًا لم يُقرأ
     if (destroyed) return; disarmConfirms134(); /* confirmIntervening140 رد العرض فعل وسيط حاسم كان يسيب تأكيد إلغاء/إرسال مسلّحًا: تسليح إلغاء على الشريط ورفض عرض من البانر أو Y/N ودوسة واحدة على الشريط تلغي الطلب بلا تأكيد جديد، ورفض الرد نفسه (بوز/stale/حارس) لا يسيب تسليحًا حيًا ورا سببه */
     if (hudStale) { refuseOffer124('stale', 'تبويب قديم — حدّث الصفحة عشان ترد على العرض'); return; } // offerRefusal124 بانر stale ظاهر ومكتوب عليه Y/N وكان الرد صامتًا
     if (hudPaused) { refuseOffer124('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان ترد على العرض'); return; } // offerRefusal124 بوز لا يبتلع الرد بصمت
-    if (Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__')) { refuseOffer124('guard', 'عرض جديد لسه واصل — اقراه الأول وبعدين رد عليه'); return; } // offerRefusal124 حارس350 كان صامتًا فيُحسب Y/N بايظًا
+    if (Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__')) { refuseOffer124('guard', 'عرض جديد لسه واصل — اقراه الأول وبعدين رد عليه'); return; }
+    if (accept && phone.offer && phone.activeJob) { refuseOffer124('busy149', 'عندك طلب شغال — خلّصه الأول أو ارفض العرض الجديد'); return; } // r149 Y لا تتجاوز زر قبول معطّل
+    if (accept && phone.offer && !(Number.isFinite(hnum(phone.offer.fare)) && hnum(phone.offer.fare) >= 0 && hnum(phone.offer.fare) <= 1e6 && !(hnum(phone.offer.fare) > 0 && Math.round(hnum(phone.offer.fare)) === 0))) { refuseOffer124('bad149', 'العرض ده تالف — ارفضه بـN'); return; }
+    if (accept && !viaBanner && phone.offer && phone.open && !((phone.offer.kind === 'delivery' && phone.app === 'delivery') || (phone.offer.kind !== 'delivery' && phone.app === 'job'))) { phone.app = phone.offer.kind === 'delivery' ? 'delivery' : 'job'; refuseOffer124('read149', 'اقرا العرض الأول وبعدين اقبل'); return; } // r149 لا قبول أعمى من تطبيق تاني // offerRefusal124 حارس350 كان صامتًا فيُحسب Y/N بايظًا
     const seenKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; // هوية العرض اللي اللاعب شافه وداس عليه
     const seenTerms = phone.offer ? [phone.offer.fare, phone.offer.text, phone.offer.dest, phone.offer.pickupM, phone.offer.tripM, phone.offer.etaMin].join('|') : null; // r69 شروط مقروءة
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
@@ -260,7 +263,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.className = cls; b.dataset.offer = accept ? 'accept' : 'decline';
-    b.addEventListener('click', () => respondUi(accept)); if (accept) acceptBtns.push(b);
+    b.addEventListener('click', () => respondUi(accept, false, true)); /* r149 بانر فيه التفاصيل فقبوله مش أعمى */ if (accept) acceptBtns.push(b);
     bannerRow.appendChild(b);
   }
   banner.append(bannerText, bannerRow);
@@ -350,7 +353,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         const said = h.length ? h.slice(-4).map(x => `💬 ${x}`).join(' — ') // سجل بيت مخزّن يُعرض، لا يموت بعد إرسال الطلبات
           : (phone.inbox?.family ? `💬 ${phone.inbox.family}` : '');
         return `🏠 ${said ? `${said} — ` : ''}${basket} — المحفظة ${formatMoney(phone.wallet)}`; }
-      case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج`).join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
+      case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج${x.cash === false ? ' (غير مدفوع)' : ''}`) /* r149 دين لا يبان حركة محفظة */.join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
       case 'map': return navT ? `🗺️ ${navT}` : '🗺️ مفيش هدف محدد دلوقتي'; // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
       case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
       case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText(navT) : null) ?? (h.length ? h.slice(-8).map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 لسه مفيش طلب دليفري — العروض بتتناوب راكب تاكسي وطلب دليفري على الموبايل')); } // r84 سجل دليفري ذيل 8 زي الرسائل، لا جدار نص كامل
@@ -404,7 +407,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     key += encV(confirmSend && nowMs - confirmSend.at <= 4000 ? confirmSend.amount : null);
     key += encV(phone.nav && (Number.isFinite(hnum(phone.nav.bearingDeg)) ? Math.round(((hnum(phone.nav.bearingDeg) % 360) + 360) % 360 / 45) % 8 : -1));
     if (phone.open && Array.isArray(phone.ledger)) { key += phone.ledger.length + '['; // r69 دفتر مقفول لا يُسلسل
-      for (const x of phone.ledger.slice(-4)) { key += encV(x?.label ?? ''); key += encV(x?.delta ?? ''); } key += ']\x1f'; } // r84 ذيل الدفتر المعروض بس
+      for (const x of phone.ledger.slice(-4)) { key += encV(x?.label ?? ''); key += encV(x?.delta ?? ''); key += encV(x?.cash === false ? 'nc' : ''); } key += ']\x1f'; } /* r149 علم غير النقدي في مفتاح الرندر */ // r84 ذيل الدفتر المعروض بس
     else key += '~\x1f';
     key += encV(audio?.muted); key += encV(audio && Math.round((audio.volume ?? 0.8) * 100));
     { let vi = -1; if (audio) { const av = audio.volume ?? -1;

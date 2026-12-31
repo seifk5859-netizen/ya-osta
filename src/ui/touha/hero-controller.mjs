@@ -5,7 +5,7 @@
 //   heroCtl.setAudio(touha.audio);
 //   // كل فريم: const r = heroCtl.step(dt, { keyboard, gameHeading: player.heading, colliders, phone: touha.phone });
 //   // gameHeading يتحول داخليًا (قدام العربية -Z عكس قدام البطل +Z)؛ أو cameraYaw باصطلاح البطل مباشرة.
-// فتح الموبايل يضبط مسكة phone ويعطل اللمس بنفسه، وغلقه/موته يرجع مسكة الحمل
+// فتح الموبايل يضبط مسكة phone واللمس يفضل حيًا (مثبت عربية r72/مشي)، وغلقه/موته يرجع مسكة الحمل
 // (شنطة/صينية/فاضي) أو الدركسيون، واللمس يرجع بوضعه. لا يلمس index.html ولا game.
 import { createHeroState, setGrip, stepHero } from './movement.mjs';
 import { createGripAnimator, steeringHands, motorcycleHands, strapHand } from './grips.mjs';
@@ -148,7 +148,7 @@ export function createHeroController(opts = {}) {
       try { audio?.sfx?.('strapCreak'); } catch {} // شد الحزام/فكه يزيّق مرة
       return { ok: true, strap, grip: apply() };
     },
-    phoneToggled(open) { // من onToggle في wire: فتح يعطل اللمس ويبدل المسكة فورًا
+    phoneToggled(open) { // من onToggle في wire: فتح يبدل المسكة فورًا واللمس حي على المثبت/المشي r72
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (open === undefined) return { ok: true, phoneOpen, grip: gripNow() }; // undefined لا يقفل مسكة موبايل مفتوح ويحرر اللمس
       phoneOpen = hostBool(open); // phoneToggled(1) فتح لا قفل يحرّر اللمس والموبايل مفتوح

@@ -519,7 +519,7 @@ export function createAudioEngine(opts = {}) {
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
       if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4, stall: 0.8, gearGrind: 0.5, repair: 0.6, eat: 0.5, chargePlug: 0.4 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
       if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','repair','eat','chargePlug'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
-      else if (['lowFuel','lowBattery','expire'].includes(name) && ready()) priorityRoom(1, 2); // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
+      else if (['lowFuel','lowBattery','expire','success','buy','reject','belt'].includes(name) && ready()) priorityRoom(1, 2); else if (name === 'key' && ready()) priorityRoom(2, 2); /* r150 حدث مرة واحدة لا يموت صامتًا */ // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
         ok = burst({ dur: 0.4, gain: 0.32, type: 'lowpass', freq: 900, freqEnd: 160, priority: true })
@@ -538,8 +538,8 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.07, gain: 0.14, type: 'bandpass', freq: 900, q: 1.4, priority: 'soft' })
           || tone({ freq: 220, freqEnd: 140, type: 'square', dur: 0.07, gain: 0.08, priority: 'soft' });
       } else if (name === 'belt') { // حزام أمان: طقة قفل
-        ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2 })
-          || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05 });
+        ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2, priority: 'soft' })
+          || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' }); // r149 حزام بعد مفتاح لا يموت
       } else if (name === 'passengerIn') { // راكب ركب: باب يقفل ثم حزام
         const latch = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 1700, q: 1.5, priority: 'soft' });
         ok = latch || tone({ freq: 125, freqEnd: 60, type: 'triangle', dur: 0.18, gain: 0.24, delay: 0.03, priority: 'soft' }); if (latch) tone({ freq: 125, freqEnd: 60, type: 'triangle', dur: 0.18, gain: 0.24, delay: 0.03, priority: 'soft' });
@@ -609,12 +609,12 @@ export function createAudioEngine(opts = {}) {
           || tone({ freq: 1500, type: 'square', dur: 0.04, gain: 0.045, priority: 'soft' });
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
-        if (maxVoices >= 2 && active + fading + 2 > maxVoices) return false; // r66 نصف صوت بلا ختم خنق ممنوع
-        ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05 });
-        if (ok) tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, delay: 0.13 });
+        if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع
+        ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, priority: 'soft' });
+        if (ok) tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, delay: 0.13, priority: 'soft' });
       } else {
         const t = table[name];
-        ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4], priority: ['lowFuel','lowBattery','expire'].includes(name) ? 'soft' : undefined }); // r67 تحذير بأولوية فعلية لا طرد أجواء ثم صمت
+        ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4], priority: ['lowFuel','lowBattery','expire','success','buy','reject'].includes(name) ? 'soft' : undefined }); /* r149 click وحده أدنى عمدًا */ // r67 تحذير بأولوية فعلية لا طرد أجواء ثم صمت
       }
       if (ok) stamp('sfx:' + name); return !!ok; },
     step(speed = 1.4, delay = 0, surface = 'asphalt', opts = null) { const carryW = opts?.carry === 'bag' ? 1 : opts?.carry === 'tray' ? 0.5 : 0; // شايل جركن: خطوة أتقل وأعمق

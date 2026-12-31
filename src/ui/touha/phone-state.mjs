@@ -371,7 +371,7 @@ function cleanSavedOffer(o) {
 export function restorePhoneState(saved) {
   const s = createPhoneState(plain(saved) ? saved : {});
   if (!plain(saved)) return s;
-  if (!('wallet' in saved)) s.wallet = 0; if (!('familyNeed' in saved)) s.familyNeed = 0; if (!('battery' in saved)) { s.battery = 0; s.dead = true; } // r67 استرجاع ناقص لا يخترع مالًا/حاجة/بطارية لعبة جديدة
+  if (saved.wallet === undefined) s.wallet = 0; if (saved.familyNeed === undefined) s.familyNeed = 0; if (saved.battery === undefined) { s.battery = 0; s.dead = true; } // r149 undefined غياب لا افتراضي إنشاء // r67 استرجاع ناقص لا يخترع مالًا/حاجة/بطارية لعبة جديدة
   if (Array.isArray(saved.ledger)) { const out76 = []; for (let i = saved.ledger.length - 1, scanned = 0; i >= 0 && scanned < 8192 && out76.length < 8; i--, scanned++) { const x = saved.ledger[i]; if (plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))) { const d76 = Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))); if (d76) out76.push({ label: clip(x.label.trim(), 60), delta: d76, ...(x.cash === false ? { cash: false } : {}) }); /* r85 علم غير النقدي يعيش الاسترجاع */ } } s.ledger = out76.reverse(); } // r76 فلترة قبل القص بمسح خلفي محدود: خردة ذيل لا تطرد قيدًا صالحًا // r70 قيد صفر بعد التقريب لا يحجز المحفظة // دفتر يعيش الاسترجاع زي ما HUD يعرضه
   s.familySentToday = Math.floor(sentMoney(saved.familySentToday));
   if (storedKey(saved.lastRolloverDay) !== null) s.lastRolloverDay = storedKey(saved.lastRolloverDay); // ضخم يُهشّم زي rolloverDay: خام 100k كان يضخّم كل حفظ بعده

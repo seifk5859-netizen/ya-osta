@@ -924,8 +924,8 @@ export function strapHand(anchor = { x: -0.55, y: 2.02, z: -0.10 }, sway = {}) {
   const pitch = Number.isFinite(sway?.pitch) ? Math.min(1, Math.max(-1, sway.pitch)) : 0;
   const roll = Number.isFinite(sway?.roll) ? Math.min(1, Math.max(-1, sway.roll)) : 0;
   const swing = 0.16; // طول الحزام الحر تحت السكة
-  const palm = { x: ax + roll * swing * 0.55, y: ay - swing * (1 - 0.18 * Math.abs(roll)),
-    z: az - pitch * swing * 0.55 };
+  const dx149 = roll * swing * 0.55, dz149 = -pitch * swing * 0.55; // r149 بندول صلب: هبوط من طول الحزام لا تمدد 22.6مم
+  const palm = { x: ax + dx149, y: ay - Math.sqrt(Math.max(0, swing * swing - dx149 * dx149 - dz149 * dz149)), z: az + dz149 };
   return { palm, wrist: { x: palm.x, y: palm.y - 0.09, z: palm.z + 0.03 },
     strapWidth: 0.025, sway: { pitch, roll },
     pose: poseFor('strap', { strapWidth: 0.025 }) };

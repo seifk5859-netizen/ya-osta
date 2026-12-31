@@ -754,7 +754,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r149 · 2026-12-31'; // وردية ليل r149 فوق توحة r148: إصلاح best + lensFix148 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 148 فوق رأس 5a9d8c656bf5: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r150 · 2026-12-31'; // lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 فوق وردية ليل r149 وتوحة r148: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -763,12 +763,12 @@ try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = B
       const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 10) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
-        try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {}
+        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false })); } catch {} // r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب
         location.reload(); };
     }  } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false; let armed91 = false;
       ng.onclick = () => { if (!armed91) { armed91 = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         ng.disabled = true;
-        try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {} location.reload(); }; } }
+        try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false })); } catch {} /* r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب */ location.reload(); }; } }
 }
 const touhaWatchdog = () => { const b = document.getElementById('startBtn');
   if (!b || !b.disabled) return;
@@ -2408,6 +2408,7 @@ addEventListener('pagehide', persistOnHide);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persistOnHide(); });
 addEventListener('storage', e => {
   if (e.key === null) { markSaveStale(); return; } // r73 localStorage.clear() من تبويب تاني: key:null كان يعدي فيُبعث الحفظ من القديم
+  if (e.key === 'touha-phone-v1') { if (e.newValue !== e.oldValue) markSaveStale(); return; } // r149 شحن/إعدادات تبويب تاني تعلّم ده stale قبل طمسها
   if (e.key !== 'bahr-el-noor-save') return;
   if (!e.newValue) { if (e.oldValue) markSaveStale(); return; } // r69 حذف/ريسيت من تبويب تاني لا يُبعث من قديم
   try {
@@ -3141,7 +3142,7 @@ $('startBtn').onclick = () => {
      يتشحن على طول لحد ٢٣٪ (شحنة العربية المعلنة) فيفتح P والعروض
      والإعدادات من أول لحظة، وينعلن في توست البدء تحت. */
   let startCharged = false;
-  if (offersLive && (game.phoneDead || (Number.isFinite(slice?.phone?.battery) && slice.phone.battery <= 0.05))) { const b0 = slice?.charge?.(90); // game.phoneDead من مزامنة الشريحة الواقفة قبل البدء قد لا يكون معروفًا بعد: بطارية الموبايل نفسها هي الحكم
+  if (typeof slice?.charge === 'function' && (game.phoneDead || (slice.phone && !(slice.phone.battery === Infinity || (Number.isFinite(+slice.phone.battery) && slice.phone.battery !== null && slice.phone.battery !== '' && +slice.phone.battery > 0.05))))) { const b0 = slice.charge(90); // r149 إحياء البدء لا مربوط بالعروض وبطارية فاسدة ميتة زي phone-state // game.phoneDead من مزامنة الشريحة الواقفة قبل البدء قد لا يكون معروفًا بعد: بطارية الموبايل نفسها هي الحكم
     startCharged = Number.isFinite(b0) && b0 > 0.05; if (startCharged) game.phoneDead = false; }
   if (heroMode === 'drive') { slice?.sfx?.('key'); slice?.sfx?.('belt'); } // مفتاح/ريموت عند بدء الوردية ثم حزام
   refreshHUD();
