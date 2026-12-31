@@ -264,13 +264,21 @@ export function validatePlacement(plan) {
 }
 
 /* ===== بناء المشهد ===== */
-function canvasTex(THREE, w, h, draw, rnd) {
+function makeCanvas(w, h) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h, rnd);
+  return { c, g: c.getContext('2d') };
+}
+function finishCanvas(THREE, c) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
+}
+function canvasTex(THREE, w, h, draw, rnd) {
+  const cv = makeCanvas(w, h);
+  if (!cv) return null;
+  draw(cv.g, w, h, rnd);
+  return finishCanvas(THREE, cv.c);
 }
 // أطلس حائط فقط (جولة 0015): النوافذ/البلكونات هندسة حقيقية، فلا رسم مسطح
 // فوق الأرضي. الخلية تمثل 20م عرضًا × 43.4م ارتفاعًا (14 دورًا) وقصّ UV
@@ -323,6 +331,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let disposed = false;
   const deferredCancels = new Set();
   const alive = () => !disposed && generation === cityGeneration;
+  // تقطيع أدق داخل الأقسام (ناصر، فوق دفعات رفاعي القسمية): الكتل الذرية
+  // الباقية كانت أطالس الكانفس وحلقة واجهات المحلات وquadGeo الفتحات.
+  // due() بميزانية 24ms عملًا ثم yield بنفس prog الحالي (لا رجوع في
+  // التقدم)، وكل yield حد عنصر كامل بنفس ترتيب التنفيذ حرفيًا: لا توازي
+  // ولا إعادة ترتيب، فـrnd وtrim/spill وترتيب الأبناء والعدّادات ثابتة.
+  // في البناء المتزامن تُفرَّغ الـyields فورًا فلا يتغير العقد ولا الناتج.
+  let prog = 0;
+  const nowMs = () => (typeof performance !== 'undefined' && performance.now)
+    ? performance.now() : Date.now();
+  let sliceAt = nowMs();
+  const due = () => {
+    const t = nowMs();
+    if (t - sliceAt < 24) return false;
+    sliceAt = t; return true;
+  };
   const plan = planCity(seed);
   // حارس نخل تمارا: ترحيل ما وقع في زيبرا/أسفلت تقاطع/مدخل جسر قبل
   // البناء، ومصدّم جذع ±0.3م لكل نخلة بره بلاطة الكورنيش (المحجوبة
@@ -393,6 +416,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     mat.customProgramCacheKey = () => 'tamara-world-uv';
     return mat;
   };
+  const deferredShopTex = []; // تسجيل مؤجلات المحلات يُرحَّل لذيل البناء (تحت)
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
@@ -400,9 +424,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     group.add(mesh); drawCalls++; triangles += tris; return mesh; };
   const rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
   // هندسة quads مدمجة بألوان vertex: كل quad = [p1,p2,p3,p4,color,desiredNormal]
-  const quadGeo = quads => {
+  const quadGeoSteps = function* (quads) {
     const pos = [], nor = [], col = [], idx = [];
-    quads.forEach(([p1, p2, p3, p4, color, want], qi) => {
+    for (let qi = 0; qi < quads.length; qi++) {
+      const [p1, p2, p3, p4, color, want] = quads[qi];
       let pts = [p1, p2, p3, p4];
       const ax = p2[0] - p1[0], ay = p2[1] - p1[1], az = p2[2] - p1[2];
       const bx = p4[0] - p1[0], by = p4[1] - p1[1], bz = p4[2] - p1[2];
@@ -413,13 +438,19 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (const p of pts) { pos.push(p[0], p[1], p[2]);
         nor.push(nx / len, ny / len, nz / len); col.push(color[0], color[1], color[2]); }
       idx.push(qi * 4, qi * 4 + 1, qi * 4 + 2, qi * 4, qi * 4 + 2, qi * 4 + 3);
-    });
+      if ((qi & 1023) === 1023 && due()) yield prog;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     return geo;
+  };
+  const quadGeo = quads => { // تفريغ متزامن للوحدات الصغيرة (بلكونة)
+    const it = quadGeoSteps(quads); let r = it.next();
+    while (!r.done) r = it.next();
+    return r.value;
   };
 
   // أرض + بحر + كورنيش (إصلاح تمارا: الأرض كانت بتمتد لـz=-300 فوق البحر
@@ -447,7 +478,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     new THREE.MeshBasicMaterial({ color: 0xeaf6fb, transparent: true, opacity: .55 })), 2);
   foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.3, -205.8);
 
-  yield 0.08; // أرض/بحر/كورنيش خلصت
+  yield (prog = 0.08); // أرض/بحر/كورنيش خلصت
   // طرق (instanced) + داشات (instanced) بدل Mesh لكل شارع وداش
   const asphaltTex = canvasTex(THREE, 256, 256, (g, w, h) => {
     g.fillStyle = '#33373c'; g.fillRect(0, 0, w, h);
@@ -467,7 +498,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   });
   // خطوط الطريق (داشات+حواف) عند تمارا في index — لا نكررها هنا
 
-  yield 0.16; // طرق خلصت
+  yield (prog = 0.16); // طرق خلصت
   // أرصفة بلوكات
   const walkMats = [];
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
@@ -480,7 +511,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     walkMat.map = tex; walkMat.color.set(0xffffff); walkMat.needsUpdate = true;
   });
 
-  yield 0.24; // أرصفة خلصت
+  yield (prog = 0.24); // أرصفة خلصت
   // مباني: bucket لكل نمط واجهة + لون حي عبر instanceColor + بلاطة سطح + بلكونات/مداخل
   const byVariant = new Map();
   for (const b of plan.buildings) {
@@ -490,16 +521,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   { // كل المباني في Mesh واحد: أطلس حائط 5×4 + قصّ UV بالمتر + لون حي vertex color
     const COLS = 5, ROWS = 4, CW = 204, CH = 512;
-    const atlas = canvasTex(THREE, COLS * CW, ROWS * CH, g => {
-      for (let v = 0; v < SHOPS.length + PLAIN_VARIANTS; v++)
-        drawWall(g, (v % COLS) * CW, Math.floor(v / COLS) * CH, CW, CH, v, rnd);
-    }, rnd);
+    // أطلس الحائط خليةً خلية بينها تنفس: نفس ترتيب drawWall واستهلاك rnd
+    // حرفيًا، والتكستشر يُنشأ بعد آخر خلية فلا رفع جزئي ولا خلايا شفافة.
+    const atlasCv = makeCanvas(COLS * CW, ROWS * CH);
+    let atlas = null;
+    if (atlasCv) {
+      for (let v = 0; v < SHOPS.length + PLAIN_VARIANTS; v++) {
+        drawWall(atlasCv.g, (v % COLS) * CW, Math.floor(v / COLS) * CH, CW, CH, v, rnd);
+        if (due()) yield prog;
+      }
+      atlas = finishCanvas(THREE, atlasCv.c);
+    }
     const base = new THREE.BoxGeometry(1, 1, 1);
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
     const pos = [], nor = [], uv = [], col = [], idx = [];
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3();
     for (let bi2 = 0; bi2 < plan.buildings.length; bi2++) { const b = plan.buildings[bi2];
-      if (bi2 && bi2 % 32 === 0) yield 0.24 + 0.18 * bi2 / plan.buildings.length;
+      if (bi2 && bi2 % 32 === 0) yield (prog = 0.24 + 0.18 * bi2 / plan.buildings.length);
       mtx.compose(new THREE.Vector3(b.x, b.h / 2, b.z), q,
         new THREE.Vector3(b.w, b.h, b.d));
       // عائلة حائط واحدة للمبنى من بذرته؛ واجهة المحل على جهة الشارع فقط،
@@ -543,7 +581,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     buildingsMesh.castShadow = true; buildingsMesh.receiveShadow = true;
     buildingsMesh.matrixAutoUpdate = false;
   }
-  yield 0.46; // مباني وأطلس حائط خلصت
+  yield (prog = 0.46); // مباني وأطلس حائط خلصت
   inst(boxGeo, std({ color: 0x8d7d68, roughness: 1 }),
     plan.buildings.map(b => M(b.x, b.h + .18, b.z, b.w + .5, .36, b.d + .5)), { shadow: true });
   // بلكونات حقيقية (أمامية + ركنية جانبية E/W): وحدة هندسية واحدة مدمجة
@@ -614,6 +652,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
     tankMats.push(M(b.x + (b.seed - .5) * b.w * .5, b.h + 1.05, b.z + (rnd() - .5) * b.d * .5, 1, 1, 1));
     dishMats.push(M(b.x + (rnd() - .5) * b.w * .6, b.h + .8, b.z + (rnd() - .5) * b.d * .6, 1, 1, 1, rnd() * 3, .7));
+    if (due()) yield prog;
   }
   const detailBoxMats = [...acMats]; // تُدمج مع مقاعد الكورنيش تحت
   const detailBoxColors = acMats.map(() => new THREE.Color(0xe8e8e8));
@@ -650,7 +689,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       addEventListener('keydown', go, { once: true });
     }
   };
-  deferShopTex(() => {
+  deferredShopTex.push(() => {
     const url = new URL('../../assets/textures/shop-awning.webp', import.meta.url).href;
     new THREE.TextureLoader().load(url, tex => {
       if (!alive()) { tex.dispose?.(); return; }
@@ -664,7 +703,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
-  yield 0.54; // بلكونات/مظلات/أسطح خلصت
+  yield (prog = 0.54); // بلكونات/مظلات/أسطح خلصت
   // نخل متنوع حتميًا (تمارا): جذوع + سعف + قلب/تمر = 3 draw calls لكل
   // النخل مهما كان عددها. خامات بيضاء واللون instanceColor حتى لا
   // يُضرب لون في لون. الميلان يحرك التاج مع الجذع فلا ينفصل السعف.
@@ -704,6 +743,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         crownMats.push(M(cx + Math.cos(a) * .55, topY - .35, cz + Math.sin(a) * .55, 1, 1.5, 1));
         crownColors.push(mix(0xd98a1f, 0xd98a1f, 0, 0.9 + palmHash01(p.x, p.z, 200 + s) * 0.2));
       }
+      if (due()) yield prog;
     }
     inst(new THREE.CylinderGeometry(.16, .24, 6, 7), std({ roughness: 1 }),
       trunkMats, { shadow: true, colors: trunkColors });
@@ -712,7 +752,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     inst(new THREE.SphereGeometry(.32, 6, 5), std({ roughness: .85 }),
       crownMats, { colors: crownColors });
   }
-  yield 0.62; // نخل خلص
+  yield (prog = 0.62); // نخل خلص
   // عواميد نور: أعمدة + لمبات (مادة واحدة يتحكم فيها الليل)
   const lampGlowMat = std({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
   const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
@@ -742,7 +782,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     { parent: detail, colors: [...detailBoxColors,
       ...cornicheBenchMats.map(() => new THREE.Color(0x6d4c41))] });
 
-  yield 0.68; // عواميد ومقاعد خلصت
+  yield (prog = 0.68); // عواميد ومقاعد خلصت
   // مداخل عمارات بارزة/غائرة + واجهات محلات بإطار + يفط بارزة بسمك وإطار.
   // كل الصناديق الصلبة في bucket واحد ملوّن (trim)، الزجاج bucket، واليفط
   // Mesh مدمج واحد بأطلس يفط من بيانات سماح — الأساسي ظاهر حتى في Low.
@@ -785,6 +825,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       put(b, u, 1.4, .03, 1.5, 2.45, .08, doorC);          // ضلفة حديد غائرة خلف وجه الإطار بـ0.25م
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
+      if (due()) yield prog;
     }
     for (const sg of plan.signs) {
       const b = plan.buildings[sg.building], shop = b.shop, u = sg.offset, sw = sg.shopW;
@@ -1000,17 +1041,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         if (csS === 0)
           put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.2 * base), spillMats, spillColors);
       }
+      if (due()) yield prog;
     }
-    yield 0.76; // مداخل وواجهات محلات خلصت
+    yield (prog = 0.76); // مداخل وواجهات محلات خلصت
     // أطلس داخليات 2x8 (خلية 512x144 ≈ نسبة اللوح): كل نوع محل داخلية مرسومة
     // بظلال بضاعته وإضاءة كلفنه، بدل زجاج مصمت. Mesh مدمج واحد = نفس draw
     // call الزجاج القديم ونفس مثلثاته (12/لوح)، بلا أنوار إضافية.
-    const interiorAtlas = canvasTex(THREE, 1024, 1152, g => {
+    const interiorCv = makeCanvas(1024, 1152);
+    let interiorAtlas = null;
+    if (interiorCv) { const g = interiorCv.g;
       const wall = k => k <= 3000 ? '#926439' : k <= 4000 ? '#927762'
         : k <= 5000 ? '#928376' : '#928c86';
       const lamp = k => k <= 3000 ? '#ffd7b3' : k <= 4000 ? '#ffe9d7'
         : k <= 5000 ? '#fff3e9' : '#fffbf7';
-      SHOPS.forEach((shop, i) => {
+      for (let i = 0; i < SHOPS.length; i++) { const shop = SHOPS[i];
         const x0 = (i % 2) * 512, y0 = Math.floor(i / 2) * 144, W = 512, H = 144;
         g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip(); g.translate(x0, y0);
         const grad = g.createLinearGradient(0, 0, 0, H);
@@ -1145,15 +1189,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.fillStyle = 'rgba(255,255,255,.10)';
         g.beginPath(); g.moveTo(90, 144); g.lineTo(210, 0); g.lineTo(290, 0); g.lineTo(170, 144); g.fill();
         g.restore();
-      });
-    }, rnd);
+        if (due()) yield prog;
+      }
+      interiorAtlas = finishCanvas(THREE, interiorCv.c);
+    }
     { // لوحات الداخلية مدمجة بنفس نمط اليُفط (وجه +z المحلي نحو الشارع)
       const base = new THREE.BoxGeometry(1, 1, 1);
       const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
       const pos = [], nor = [], uv = [], idx = [], col = [], night = []; // تلوين + عامل توهج ليل لكل لوح
       const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
       const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
-      glassPanels.forEach((pn, pi) => {
+      for (let pi = 0; pi < glassPanels.length; pi++) { const pn = glassPanels[pi];
         const shopIdx = Math.max(0, SHOPS.findIndex(x => x.kind === pn.kind));
         const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[pn.face]);
         mtx.compose(new THREE.Vector3(pn.x, pn.y, pn.z), q, new THREE.Vector3(pn.w, pn.h, pn.d));
@@ -1192,7 +1238,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           }
         }
         for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + pi * bp.count);
-      });
+        if (due()) yield prog;
+      }
       base.dispose?.();
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1224,7 +1271,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // (~248KB). الـcanvas الإجرائي يفضل ظاهرًا كبديل لحد ما الـWebP
       // يحمل، ولو فشل التحميل يفضل البديل بلا كسر. نفس الـMesh والمادة:
       // صفر draw calls ومثلثات إضافية، وذاكرة GPU نفس أبعاد الـcanvas.
-      deferShopTex(() => {
+      deferredShopTex.push(() => {
         const url = new URL('../../assets/textures/shop-interiors.webp', import.meta.url).href;
         new THREE.TextureLoader().load(url, tex => {
           if (!alive()) { tex.dispose?.(); return; }
@@ -1240,13 +1287,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
     }
-    yield 0.84; // داخليات محلات خلصت
+    yield (prog = 0.84); // داخليات محلات خلصت
     // أطلس يفط 2x8: كل خلية اسم محل بألوان سماح؛ جوانب الصندوق من ركن الخلية
     // أطلس 2048x1536: الثلثان العلويان يفط أفقية (خلية 1024x128)، والثلث
     // السفلي خلايا مربعة 256x256 ليفط عمودية (blade) باسم مكدّس الأسطر —
     // فرض خلية 8:1 على وجه عمودي يشوّه الحروف ~14 مرة (فحص agent02).
-    const signAtlas = canvasTex(THREE, 2048, 1536, g => {
-      SHOPS.forEach((shop, i) => {
+    const signCv = makeCanvas(2048, 1536);
+    let signAtlas = null;
+    if (signCv) { const g = signCv.g;
+      for (let i = 0; i < SHOPS.length; i++) { const shop = SHOPS[i];
         const x0 = (i % 2) * 1024, y0 = Math.floor(i / 2) * 128;
         g.fillStyle = shop.signBg; g.fillRect(x0, y0, 1024, 128);
         g.fillStyle = shop.signFg; g.font = 'bold 84px system-ui';
@@ -1260,8 +1309,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const words = shop.name.split(' ');
         words.forEach((wd, wi) =>
           g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
-      });
-    }, rnd);
+        if (due()) yield prog;
+      }
+      signAtlas = finishCanvas(THREE, signCv.c);
+    }
     const base = new THREE.BoxGeometry(1, 1, 1);
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
     const pos = [], nor = [], uv = [], idx = [], col = [], night = []; // تلوين + عامل توهج ليل لكل يافطة
@@ -1269,7 +1320,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     let vBase = 0, bladeCount = 0;
     const BLADE_KINDS = new Set(['pharmacy', 'mobile', 'barber', 'clothes', 'stationery', 'laundry']);
-    plan.signs.forEach((sg, si) => {
+    for (let si = 0; si < plan.signs.length; si++) { const sg = plan.signs[si];
       // تباين اليُفط لكل محل (سماح): هاش ثابت من موضع اليافطة بالسنتيمتر
       // يختار إضاءة .80/.87/.94/1.0 ولمحة دافئة أو باردة خفيفة، فلا تتوهج
       // كل اليُفط بنفس الدرجة ليلًا ولا تبدو جديدة كلها نهارًا. الحد الأدنى
@@ -1343,7 +1394,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           vBase += bp.count;
         }
       }
-    });
+      if (due()) yield prog;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -1374,7 +1426,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   }
 
 
-  yield 0.90; // يفط خلصت
+  yield (prog = 0.90); // يفط خلصت
   // فتحات حقيقية على الواجهات الأربع (جولة 0015): إطار/تجويف غائر 0.14م
   // (detail، يختفي في Low) + زجاج/شيش/مضاء في الأساسي حتى تبقى الواجهة
   // مقروءة في Low بلا رسم أطلس. المضاء يستخدم lampGlowMat نفسها فيتوهج
@@ -1389,7 +1441,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const sillC = rgb(0xd8cfbc), glassC = rgb(0x22384a), curtainC = rgb(0x8a7a5e);
     let oi = 0;
     for (const o of plan.openings) {
-      if (oi && oi % 2000 === 0) yield 0.90 + 0.05 * oi / plan.openings.length;
+      if (oi && oi % 2000 === 0) yield (prog = 0.90 + 0.05 * oi / plan.openings.length);
       oi++;
       const b = plan.buildings[o.building], dir = FACE_DIR[o.face], tan = [dir[1], -dir[0]];
       const front = (o.face === 'S' || o.face === 'N') ? b.d / 2 : b.w / 2;
@@ -1420,17 +1472,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         if (o.kind === 'door') rect(revealQ, .07, o.h, .04, dark); // قائم باب البلكونة
       }
     }
-    add(new THREE.Mesh(quadGeo(glassQ),
+    add(new THREE.Mesh(yield* quadGeoSteps(glassQ),
       std({ roughness: .35, metalness: .1, vertexColors: true })), glassQ.length * 2)
       .receiveShadow = true;
-    add(new THREE.Mesh(quadGeo(litQ), lampGlowMat), litQ.length * 2);
-    const revealMesh = new THREE.Mesh(quadGeo(revealQ),
+    add(new THREE.Mesh(yield* quadGeoSteps(litQ), lampGlowMat), litQ.length * 2);
+    const revealMesh = new THREE.Mesh(yield* quadGeoSteps(revealQ),
       std({ roughness: .85, vertexColors: true }));
     revealMesh.receiveShadow = true; revealMesh.matrixAutoUpdate = false;
     detail.add(revealMesh); drawCalls++; triangles += revealQ.length * 2;
   }
 
-  yield 0.96; // فتحات خلصت
+  yield (prog = 0.96); // فتحات خلصت
   // بنزينة على قطعتها المحجوزة: كانوبي/أعمدة/طلمبات/كشك/يافطة/برج سعر
   const gas = plan.gas;
   const canopy = add(new THREE.Mesh(new THREE.BoxGeometry(18, .6, 14), std({ color: 0xc62828, roughness: .5 })), 12);
@@ -1527,7 +1579,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   };
   spillMat.customProgramCacheKey = () => 'shop-spill-emissive-instancecolor';
   inst(boxGeo, spillMat, spillMats, { colors: spillColors, receive: true });
-  yield 0.99; // بنزينة/ميادين/جسور/trim خلصت
+  yield (prog = 0.99); // بنزينة/ميادين/جسور/trim خلصت
+  // تسجيل مؤجلات المحلات هنا بعد آخر yield: أثناء الدفعات لا مستمع
+  // pointerdown/keydown ولا خمول يطلق تحميلها منافسًا لبقية الإقلاع
+  // (قصد seq501)، والبديل الإجرائي ظاهر حتى وصولها كما كان، وإلغاء
+  // الجيل/dispose عند رفاعي يبقى كما هو لأنه داخل deferShopTex نفسها.
+  for (const load of deferredShopTex) deferShopTex(load);
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
