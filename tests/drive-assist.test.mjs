@@ -10,7 +10,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
   pedEmergencyStep, PED_EMERGENCY_FLOOR_M, PED_PREDICT_FLOOR_M,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
-import { createVehicle, stepVehicle, restoreVehicle, engineAudio } from '../src/vehicles/driving.mjs';
+import { createVehicle, stepVehicle, restoreVehicle, engineAudio, nextAutoHold } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 import { planMedianLamps } from '../src/roads/lamps.mjs';
@@ -1331,4 +1331,77 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.equal(bus295.gear, 2, 'microbus restored gear at 32');
   assert.ok(Math.abs(bus295.rpm - 2523) <= 3,
     `microbus restored rpm ${bus295.rpm}`);
+  // r313 auto-hold + creep ramp. Host gate mirrored: S is brake
+  // above 0.35 m/s and reverse at/below it, unless the latch
+  // holds. Braking from 30 to a stop and releasing must stay at
+  // exactly 0 (flat and 6% grade, loaded too) instead of backing
+  // up or creeping away; gas pulls away, a fresh S press after
+  // release reverses, and S from rest still reverses untouched.
+  const host310 = (script, secs = 14, opts = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, ...opts });
+    v.speed = opts.speed0 ?? 30 / 3.6; v.gear = v.speed > 0 ? 2 : 1;
+    let hold = { hold: false, armed: false, brakeWas: false };
+    for (let i = 0; i < secs * 60; i++) {
+      const { gas = false, brake = false, hand = false,
+        manual = false } = script(i / 60);
+      hold = nextAutoHold(hold,
+        { brake, gas, handbrake: hand, manual, speed: v.speed });
+      const taper = (() => { const x = Math.min(1,
+        Math.max(0, (-v.speed - 1.9) / 0.9));
+        return 1 - x * x * (3 - 2 * x); })();
+      stepVehicle(v, { throttle: gas && !brake && !hand ? 1 : 0, manual,
+        reverse: !manual && brake && !gas && !hold.hold &&
+          v.speed <= 0.35 ? taper : 0,
+        brake: hold.hold ? 0.8 : !brake ? 0
+          : (manual || gas || v.speed > 0.35) ? 0.8 : 0,
+        handbrake: hand, steer: 0, grade: opts.grade ?? 0 }, 1 / 60);
+    }
+    return { kmh: v.speed * 3.6, hold };
+  };
+  const stop310 = host310(t => ({ brake: t < 4 }));
+  assert.equal(stop310.kmh, 0, 'auto-hold stays stopped after release');
+  assert.equal(stop310.hold.hold, true, 'auto-hold latched');
+  assert.equal(host310(t => ({ brake: t < 4 }), 14, { grade: 0.06 }).kmh, 0,
+    'auto-hold holds 6% grade');
+  assert.equal(host310(t => ({ brake: t < 4 }), 14,
+    { grade: 0.06, loadKg: 500 }).kmh, 0, 'loaded auto-hold holds 6%');
+  assert.equal(host310(() => ({ brake: true })).kmh, 0,
+    'keeping S held no longer backs the car up');
+  assert.ok(host310(t => ({ brake: t < 4, gas: t >= 6 }), 10).kmh > 20,
+    'gas pulls away from auto-hold');
+  assert.ok(host310(t => ({ brake: t < 4 || t >= 6 }), 10).kmh < -8,
+    'fresh S press after release reverses');
+  const rest310 = host310(() => ({ brake: true }), 5, { speed0: 0 });
+  assert.ok(rest310.kmh < -8 && !rest310.hold.hold,
+    'S from rest still reverses, no hold');
+  // Latch transitions: manual/handbrake/corrupt cancel, gas+brake
+  // keeps, speed alone never cancels an engaged hold (shunted:
+  // the host keeps braking at 1.0).
+  const held310 = { hold: true, armed: false, brakeWas: false };
+  assert.equal(nextAutoHold(held310, { manual: true, speed: 0 }).hold, false);
+  assert.equal(nextAutoHold(held310, { handbrake: true, speed: 0 }).hold, false);
+  assert.equal(nextAutoHold(held310, { speed: NaN }).hold, false);
+  assert.equal(nextAutoHold(held310, { gas: true, brake: true, speed: 0 }).hold, true);
+  assert.equal(nextAutoHold(held310, { speed: 2 }).hold, true);
+  // Fresh S while held and rolling (shunted) is a brake press, not
+  // reverse; at rest it is reverse intent.
+  assert.equal(nextAutoHold(held310, { brake: true, speed: 2 }).hold, true);
+  assert.equal(nextAutoHold(held310, { brake: true, speed: -2 }).hold, true);
+  assert.equal(nextAutoHold(held310, { brake: true, speed: 0 }).hold, false);
+  // S held under manual/handbrake inhibits reverse until released.
+  assert.equal(nextAutoHold({}, { brake: true, manual: true, speed: 0 }).inhibit, true);
+  assert.equal(nextAutoHold({}, { brake: true, handbrake: true, speed: 0 }).inhibit, true);
+  // Creep ramp: first frames at rest stay at exactly 0 on the
+  // flat (ped detection window), grade hold from rest unchanged.
+  const ramp310 = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  for (let i = 0; i < 3; i++) stepVehicle(ramp310, {}, 1 / 60);
+  assert.equal(ramp310.speed, 0, 'creep ramp: no first-frame leak');
+  assert.equal(creep308({ grade: 0.05 }), 0, 'ramp still holds 5% from rest');
+  // Ramp resets on any interruption, not decays: one ped-hold frame
+  // after full engagement leaves the next release at frame zero.
+  const flicker310 = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  flicker310.creepRamp = 1;
+  stepVehicle(flicker310, { creepHold: true }, 1 / 60);
+  assert.equal(flicker310.creepRamp, 0, 'creep ramp resets on interruption');
 });
