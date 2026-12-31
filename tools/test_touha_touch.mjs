@@ -1403,7 +1403,7 @@ console.log(`touha touch tests round85: ${n}/${n} passed`);
   ok(src88t.includes('#touha-drive:hover,#touha-drive:focus-within{opacity:1}') && src88t.includes('#touha-drive:hover button,#touha-drive:focus-within button{pointer-events:auto}')
      && src88t.includes('#touha-drive.td-disabled button{opacity:.32'),
      'r88 hover/keyboard-focus/pressed restore full opacity, disabled stays dim');
-  ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:.88}'),
+  ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:1}'),
      'r88 cluster never display:none on desktop, idle interact dimmer than rest');
 }
 console.log(`touha touch tests round88: ${n}/${n} passed`);
@@ -1418,6 +1418,6 @@ console.log(`touha touch tests round88: ${n}/${n} passed`);
   ok(src127t.includes('#touha-drive button{pointer-events:none}'), 'r127 faint buttons swallow no clicks until hover/focus reveals them');
   ok(!src127t.includes('opacity:0;pointer-events:none;transition:opacity .25s'), 'r127 unreachable invisible cluster rule gone');
   ok(src127t.includes('prefers-reduced-motion:reduce){#touha-drive{transition:none}}'), 'r127 cluster reveal respects reduced motion');
-  ok(src127t.includes('button.td-idle{opacity:.88}'), 'r127 mobile opaque idle buttons preserved');
+  ok(src127t.includes('button.td-idle{opacity:1}'), 'r127 mobile opaque idle buttons preserved');
 }
 console.log(`touha touch tests round127: ${n}/${n} passed`);

@@ -179,6 +179,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   let lastOfferResolveAt = -1e9, guardedOfferKey = null, lastResolvedKey = null; // الحارس لأي عرض جديد بعد حسم: مترقّي أو مضيف عرضه في callback الرفض
   let offerRefusalAt124 = 0, offerRefusalKey124 = ''; // offerRefusal124 رد العرض كان صامتًا في stale/بوز/حارس350 وبطارية ميتة من الكيبورد، والبانر مكتوب عليه Y/N فاللاعب يحسب المفتاح بايظ (بند طلب بلا Y/N المفتوح)
   const refuseOffer124 = (key, text) => { msg.textContent = text; const now124 = Date.now(); if (key !== offerRefusalKey124 || now124 - offerRefusalAt124 >= 2000) { offerRefusalKey124 = key; offerRefusalAt124 = now124; try { onToast?.(text); } catch {} } render(true); }; // offerRefusal124 سبب الرفض بتوست مرئي بلا إيموجي جديد (توفو عربي مفتوح)، وخنق ثانيتين لنفس السبب فدوس Y المتكرر لا يعيد إعلان aria-live
+  let staleBtnAt129 = 0, staleBtnKey129 = ''; // staleBtns129 أزرار الموبايل في تبويب قديم كانت آخر صمت/نجاح كاذب: شحن صامت، وإعدادات/حجم صوت يطبقان محليًا ويقولان «اتظبط» ثم wire يرفض، وإلغاء طلب بعد دوستين يختفي بلا سبب (فتح الموبايل r122 ورد العرض r124 وإرسال البيت r77 بيتكلموا أصلًا)
+  const refuseStale129 = (key, text) => { msg.textContent = text; const now129 = Date.now(); if (key !== staleBtnKey129 || now129 - staleBtnAt129 >= 2000) { staleBtnKey129 = key; staleBtnAt129 = now129; try { onToast?.(text); } catch {} } render(true); }; // staleBtns129 سبب الرفض بتوست مرئي وخنق ثانيتين لنفس الزر فالدوس المتكرر لا يعيد إعلان aria-live، وبلا إيموجي جديد (توفو عربي مفتوح)
   const respondUi = (accept, viaKeyboard = false) => { // r67 حارس 350ms يسري على الكيبورد أيضًا: N مزدوجة كانت ترفض عرضًا مترقّيًا لم يُقرأ
     if (destroyed) return;
     if (hudStale) { refuseOffer124('stale', 'تبويب قديم — حدّث الصفحة عشان ترد على العرض'); return; } // offerRefusal124 بانر stale ظاهر ومكتوب عليه Y/N وكان الرد صامتًا
@@ -214,13 +216,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const jobCancel = doc.createElement('button'); jobCancel.type = 'button'; jobCancel.textContent = 'إلغاء الطلب الشغال'; jobCancel.className = 'tp-decline'; jobCancel.dataset.cancelJob = '1'; jobRow.appendChild(jobCancel);
   const chargeRow = doc.createElement('div'); chargeRow.className = 'tp-offer'; chargeRow.hidden = true;
   const chargeBtn = doc.createElement('button'); chargeBtn.type = 'button'; chargeBtn.textContent = '🔌 اشحن الموبايل في العربية'; chargeBtn.dataset.charge = '1';
-  chargeBtn.addEventListener('click', () => { if (destroyed || hudPaused || hudStale) return; /* r85 تبويب قديم لا يشحن فوق الحي */ try { onAction?.('charge'); } catch {} render(true); }); // شحن استباقي قبل الموت، لا انتظار فقد العرض
+  chargeBtn.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('charge', 'تبويب قديم — حدّث الصفحة عشان تشحن الموبايل'); return; } if (hudPaused) return; /* r85 تبويب قديم لا يشحن فوق الحي، وstaleBtns129 يقول ليه بدل زر ميت صامت */ try { onAction?.('charge'); } catch {} render(true); }); // شحن استباقي قبل الموت، لا انتظار فقد العرض
   chargeRow.appendChild(chargeBtn);
   const volRow = doc.createElement('div'); volRow.className = 'tp-offer'; volRow.hidden = true;
   for (const [v, label] of [[0.35, '🔉 واطي'], [0.8, '🔊 وسط'], [1, '📢 عالي']]) { // الافتراضي 0.8 يظهر مضغوطًا أول فتح
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.volume = String(v);
-    b.addEventListener('click', () => { if (destroyed || hudPaused || !audio) return; // بوز: لا تغيير حجم ورا القائمة
+    b.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('volume', 'تبويب قديم — حدّث الصفحة عشان تغيّر مستوى الصوت'); return; } if (hudPaused || !audio) return; // staleBtns129 حجم صوت تبويب قديم كان يطبق محليًا ويقول نجاح وwire يرفض الحفظ // بوز: لا تغيير حجم ورا القائمة
       try { audio.setVolume?.(v); audio.unlock?.(); audio.notify?.(); } catch {}
       msg.textContent = `مستوى الصوت: ${label}`; try { onVolume?.(audio.volume ?? v); } catch {} render(true); });
     volRow.appendChild(b);
@@ -235,7 +237,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (title) { const t = doc.createElement('div'); t.className = 'tp-set-title'; t.textContent = title; row.appendChild(t); } // عنوان صف: اللاعب يعرف ده بتاع إيه بلا قراءة كل زر
     for (const [v, label] of options) { const b = doc.createElement('button'); b.type = 'button'; b.textContent = label;
       b.dataset.setting = key; b.dataset.value = String(v);
-      b.addEventListener('click', () => { if (destroyed || hudPaused) return; playerSettings[key] = v; if (key === 'textScale') applyTextScale(); // بوز: لا تغيير إعدادات/جودة ورا القائمة
+      b.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('settings', 'تبويب قديم — حدّث الصفحة عشان تغيّر الإعدادات'); return; } if (hudPaused) return; playerSettings[key] = v; // staleBtns129 إعداد تبويب قديم كان يطبق محليًا و«الإعداد اتظبط» ثم wire يرجّعه بتوست متناقض if (key === 'textScale') applyTextScale(); // بوز: لا تغيير إعدادات/جودة ورا القائمة
         msg.textContent = `الإعداد اتظبط: ${label}`; try { onSettings?.({ [key]: v }, { ...playerSettings }); } catch {} render(true); });
       row.appendChild(b); }
     setRows.push(row); return row; };
@@ -265,7 +267,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const stripText = doc.createElement('div'); stripText.className = 'tj-text';
   const stripCancel = doc.createElement('button'); stripCancel.type = 'button'; stripCancel.textContent = 'إلغاء الطلب'; stripCancel.dataset.cancelJob = '1';
   let confirmCancel = null; // {key,at}: تأكيد مربوط بهوية الطلب زي تأكيد إرسال البيت بالمبلغ
-  const cancelUi = btn => { if (destroyed || hudPaused || !phone.activeJob) return;
+  const cancelUi = btn => { if (destroyed) return; if (hudStale) { confirmCancel = null; refuseStale129('cancel', 'تبويب قديم — حدّث الصفحة عشان تلغي الطلب'); return; } if (hudPaused || !phone.activeJob) return; // staleBtns129 إلغاء تبويب قديم بعد دوستي تأكيد كان يرجع stale من wire بصمت والشريط باقي فيُحسب الزر بايظًا
     const key = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? ''); // بصمة نسخة: طلب جديد بنفس id لا يرث تأكيد مسلّح
     if (!confirmCancel || confirmCancel.key !== key || Date.now() - confirmCancel.at > 4000) { confirmCancel = { key, at: Date.now() }; stripCancel.textContent = 'متأكد؟ دوس تاني'; jobCancel.textContent = 'متأكد؟ دوس تاني للإلغاء'; return; } // زرا الإلغاء متزامنان: تسليح واحد لا يلغي بضغطة على زر يبدو عاديًا
     confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; jobCancel.textContent = 'إلغاء الطلب الشغال'; try { onCancelJob?.(); } catch {} render(true); };
