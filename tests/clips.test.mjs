@@ -623,8 +623,8 @@ for (const name of ['sitIdle','driving']){
     assert.ok(FIXING_JAW_EARLY_BOOST === 0.007
       && FIXING_JAW_LATE_PULL === 0.003, 'jaw time target constants');
     // r302: ضغط أفيني رفع الوسيط والأدنى، والذروة بهامش أضيق معلن
-    assert.ok(FIXING_JAW_AFFINE_A === 0.93
-      && FIXING_JAW_AFFINE_B === 0.009, 'jaw affine constants');
+    assert.ok(FIXING_JAW_AFFINE_A === 0.96
+      && FIXING_JAW_AFFINE_B === 0.0085, 'jaw affine constants'); // r307 pivot
     // r304: سحب نافذة ذروة t~2.25 استعاد هامش الأسوأ 0.4->3.1مم
     assert.ok(FIXING_JAW_PEAK_PULL === 0.006, 'jaw peak pull constant');
     assert.ok(jawHiB <= 0.7075 && jawMedB >= 0.698 && jawMedB <= 0.704,
