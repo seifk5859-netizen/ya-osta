@@ -852,6 +852,50 @@ export function bumpCruiseCap(graph, v) {
 }
 
 /**
+ * r255 نور فرملة المرور (تامر): كان ثنائيًا في المضيف
+ * (accel<-0.6 ? 2.4 : .35) فبيومض عند تذبذب التسارع حول
+ * العتبة (أسطول 16×120ث: ~195 حلقة، 4-11 منها <0.3ث)،
+ * والواقف عند إشارة accel≈0 فنوره مطفي 99-100% من زمن
+ * وقوفه (قياس 3 بذور) رغم إن السائق ماسك فرامل. الحالة
+ * {level,on}: on وحدها تحفظ الهيستيريسيس داخل النطاق،
+ * والمستوى يتحرك خطيًا (صعود 8/ث = 0.125ث، نزول 5/ث =
+ * 0.2ث فينطفئ قبل الحركة المرئية عند الأخضر بقليل).
+ * الموتوسيكل عتباته أخف (-0.4/-0.15): نور خلفي واحد
+ * وتهدئة محرك حول -0.5 كانت تعدي من غير تحذير. الوقوف
+ * speed<0.3 يولّع (زحف زحام ماسك فرامل). dt مقصوص
+ * [0,0.1] كخطوة المرور، وNaN لا يسمم الحالة. بلا منطق
+ * قيادة جديد: إشارة بصرية بس، والحكم لسيف في لعب حي.
+ */
+export const BRAKE_LIGHT = Object.freeze({
+  on: -0.6, off: -0.25, motoOn: -0.4, motoOff: -0.15,
+  stopped: 0.3, rise: 8, fall: 5, minOn: 0.3,
+});
+export function brakeLightStep(state, accel, speed, dt, type) {
+  const prev = state && typeof state === 'object' ? state : {};
+  let level = Number.isFinite(prev.level) ? clamp(prev.level, 0, 1) : 0;
+  let on = prev.on === true;
+  let onFor = Number.isFinite(prev.onFor) ? Math.max(0, prev.onFor) : 0;
+  const a = Number.isFinite(accel) ? accel : 0;
+  const v = Number.isFinite(speed) ? speed : 0;
+  const step = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0;
+  const moto = type === 'motorcycle';
+  if (v < BRAKE_LIGHT.stopped || a < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on)) on = true;
+  // حد أدنى لزمن الإضاءة: فرملة قصيرة تعبر العتبتين في
+  // <0.3ث كانت تومض رغم الهيستيريسيس (بذرة 7: 5 حلقات،
+  // موجات وقوف/انطلاق accel حتى +1.9). لا كسر للانطلاق:
+  // الواقف عند أحمر onFor طويل أصلًا فينطفئ فور الأخضر.
+  else if (a > (moto ? BRAKE_LIGHT.motoOff : BRAKE_LIGHT.off)
+      && onFor >= BRAKE_LIGHT.minOn) on = false;
+  onFor = on ? onFor + step : 0;
+  const target = on ? 1 : 0;
+  const rate = target > level ? BRAKE_LIGHT.rise : BRAKE_LIGHT.fall;
+  level = target > level
+    ? Math.min(target, level + rate * step)
+    : Math.max(target, level - rate * step);
+  return { level, on, onFor };
+}
+
+/**
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
  * اللفة قوس دائري بمسافة طريق حقيقية (لا قفزة 4.81م)، وأولوية التقاطع أعلاه.
  */
