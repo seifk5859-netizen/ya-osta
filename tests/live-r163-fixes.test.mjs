@@ -13,8 +13,8 @@ assert.equal(buildPersonGeometry({ detail: 'low', seatbelt: 'yes' }).triangles,
 
 const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-assert.match(idx, /build r165 ·/);
-assert.match(sw, /const BUILD = 'r165-/);
+assert.match(idx, /build r166 ·/);
+assert.match(sw, /const BUILD = 'r166-/);
 assert.ok(idx.includes("makeHero(THREE, { seatbelt: 1 })"),
   'seated hero wears the belt; walking hero is built without it');
 assert.ok(idx.includes("e.code === 'KeyZ'") && idx.includes("e.code === 'KeyX'"),

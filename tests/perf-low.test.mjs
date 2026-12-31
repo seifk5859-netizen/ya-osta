@@ -272,7 +272,19 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // draw). This mirror previously counted 84 boxes/1,008 tris, so
   // the frame counter rises 109,794 -> 110,586 while the actual
   // submitted roadBoxes tris fall; ceiling unchanged.
-  assert.ok(total.triangles <= 111_200, `tris regressed: ${total.triangles}`);
+  // Facade-quad slice over r165 (110,698 measured): 2,103 facade
+  // boxes whose back face sits in/against the wall (entrances,
+  // street frontage, shop pilasters/lintels/mullions/reveals,
+  // sign frames) became backless quads welded into the existing
+  // opening cells: -2 tris/box, zero new draws, same corners/
+  // colors/underside rule. Frame 110,698 -> 108,720, city Low
+  // total 73,954 -> 69,748 at the same 35 draws. Cost: opening
+  // material (roughness .35/metalness .1) instead of trim
+  // (.85/0) on those boxes, and Low distance hide at the
+  // opening-cell 185m instead of trim 210m.
+  // Characters 11:27 over r165 add 1,208 frame tris (low body 3,674->3,820);
+  // facade slice saves 1,978, so net frame is 110,698 -> 109,928.
+  assert.ok(total.triangles <= 110_200, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -281,6 +293,10 @@ test('city Low frustum worst poses stay in share', () => {
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 35, `city total draws ${all.drawCalls}`);
+  assert.ok(all.triangles <= 70_200, `city total tris ${all.triangles}`);
+  assert.equal(city.stats.facadeQuadBoxes, 2103);
+  assert.equal(city.stats.facadeQuadTris,
+    city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
   assert.equal(LOW_LOD.cityOpeningHideM, 185);
   // Awning instances (Mface): local +z points cardinally outward
   // and slopes down, width axis horizontal, axes orthogonal — so
@@ -306,7 +322,10 @@ test('city Low frustum worst poses stay in share', () => {
       { x, y: 3, z, heading, fov: 62, aspect: 19.5 / 9, far: 430 });
     console.log(`city ${name}: ${c.drawCalls} draws, ${c.triangles} tris`);
     assert.ok(c.drawCalls <= 24, `city ${name} draws ${c.drawCalls}`);
-    assert.ok(c.triangles <= 55_000, `city ${name} tris ${c.triangles}`);
+    // Facade-quad slice measured poses: center N 40,080 /
+    // corniche S 50,772 / south N 44,762 / start S 34,042
+    // (was 41,966 / 53,562 / 47,644 / 36,020), draws unchanged.
+    assert.ok(c.triangles <= 52_000, `city ${name} tris ${c.triangles}`);
   }
 });
 
@@ -388,5 +407,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r165/);
+  assert.match(idx, /BUILD_STAMP = 'build r166/);
 });

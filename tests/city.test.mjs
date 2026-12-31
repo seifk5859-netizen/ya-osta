@@ -274,12 +274,22 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     city.stats.irregularAnnexes * 10 + city.stats.diagonalAlleySegs * 2);
   assert.equal(city.plan.colliders.filter(k =>
     k.kind === 'annex' || k.kind === 'alley').length, 0);
-  // واجهات أغنى في trim: 4 صناديق/مبنى بلا draw calls جديدة
-  // (سقوف 71/49 فوق) وبلا مصدّمات من أنواعها.
+  // واجهات أغنى: 4 صناديق/مبنى quads بلا وجه خلفي (ظهرها
+  // داخل الحائط) ملحومة في خلايا الفتحات، بلا draw calls
+  // جديدة وبلا مصدّمات من أنواعها. مثلثاتها 36/مبنى بالضبط:
+  // عمودا ركن 8+8 وحزام/تاج 10+10 ببطنيهما الظاهرين، بدل
+  // 40/مبنى صناديق trim (والبطون كانت quads إضافية فوقها).
   assert.equal(city.stats.frontageBoxes, plan.buildings.length * 4);
   assert.ok(city.stats.frontageVariants > 100,
     `frontageVariants ${city.stats.frontageVariants}`);
-  assert.equal(city.stats.frontageTris, city.stats.frontageBoxes * 10);
+  assert.equal(city.stats.frontageTris, plan.buildings.length * 36);
+  // كل صناديق الواجهة الملاصقة للحائط (مداخل/واجهات/محلات/
+  // إطارات يفط) quads بلا ظهر: عدّها ومثلثاتها متسقان،
+  // والتوفير مثلثان/صندوق عن صندوق trim وبطنه.
+  assert.ok(city.stats.facadeQuadBoxes > 2000,
+    `facadeQuadBoxes ${city.stats.facadeQuadBoxes}`);
+  assert.equal(city.stats.facadeQuadTris,
+    city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا

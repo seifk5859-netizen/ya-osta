@@ -81,8 +81,8 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دواسة بنزين تحرك كاحل داخلي ودبرياش خارجي",
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
-    buildPersonGeometry({}).triangles === 5692 // شخصيات 10:42 فوق r162: نقد توحة seq806 و12 مراجعة، صافي −60 عن 5752
-    && buildPersonGeometry({ detail: "low" }).triangles === 3674); // r163 تحديث عقد بعد دمج شخصيات 10:42، الحزام الاختياري وحده +84
+    buildPersonGeometry({}).triangles === 6060 // شخصيات 11:27 فوق r165: نقد توحة seq822، +368 أنابيب أصابع وحذاء وحاجب
+    && buildPersonGeometry({ detail: "low" }).triangles === 3820); // r163 تحديث عقد بعد دمج شخصيات 10:42، الحزام الاختياري وحده +84
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */

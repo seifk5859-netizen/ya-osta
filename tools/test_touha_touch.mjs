@@ -167,8 +167,8 @@ let emits13 = 0;
 const doc13 = { head: new El7(), body: new El7(), createElement: () => new El7(),
   getElementById: () => null, addEventListener(){}, removeEventListener(){} };
 const tc13 = mountTouchControls({ doc: doc13, onInput: () => emits13++ });
-const left13 = doc13.body.children[0].children[0].children[1].children[0];
-const right13 = doc13.body.children[0].children[0].children[1].children[1];
+const left13 = doc13.body.children[0].children[0].children[2].children[0]; // صف الغماز صار بين الكاميرا والتوجيه
+const right13 = doc13.body.children[0].children[0].children[2].children[1];
 left13.l.pointerdown({ pointerId: 1, button: 0, preventDefault(){} });
 right13.l.pointerdown({ pointerId: 2, button: 0, preventDefault(){} });
 left13.l.pointerup({ pointerId: 1 });
@@ -305,7 +305,7 @@ ok(acts31.length === 2, 'r85 grey press still down fires once when context appea
 interact31.l.pointerup({ pointerId: 2, button: 0 });
 interact31.l.pointerdown({ pointerId: 3, button: 0, preventDefault(){} });
 ok(acts31.length === 3, 'r31 interact fires again with context');
-const right31 = doc31.body.children[0].children[0].children[1].children[1];
+const right31 = doc31.body.children[0].children[0].children[2].children[1]; // توجيه صف ثالث بعد الغماز
 right31.l.pointerdown({ pointerId: 4, button: 0, clientX: 100, preventDefault(){} });
 right31.l.pointermove({ pointerId: 4, buttons: 1, clientX: 68, clientY: 0 });
 ok(tc31.input().steer === 0.5, 'r31 DOM drag on steer button analog');
@@ -404,7 +404,7 @@ const tc36 = mountTouchControls({ doc: doc36, onInput: () => {} });
 const root36 = doc36.body.children[0];
 const bar36 = root36.children.find(c => c.id === 'touha-steerbar');
 ok(!!bar36 && bar36.style.visibility !== 'visible', 'r36 steer bar built, hidden until steering');
-const left36 = root36.children[0].children[1].children[0];
+const left36 = root36.children[0].children[2].children[0];
 left36.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
 ok(bar36.style.visibility === 'visible' && bar36.children[0].style.transform === 'translate(calc(-50% + -60.0px),-50%)', 'r36 steer bar shows thumb at full left');
 left36.l.pointermove({ pointerId: 1, clientX: 164, clientY: 0, buttons: 1 });
@@ -438,7 +438,7 @@ const tc37 = mountTouchControls({ doc: doc37, onInput: () => {} });
 const root37 = doc37.body.children[0];
 const hint37 = root37.children.find(c => c.id === 'touha-steer-hint');
 ok(!!hint37 && hint37.hidden === true, 'r37 steer-drag hint built hidden until first steering hold');
-const left37 = root37.children[0].children[1].children[0];
+const left37 = root37.children[0].children[2].children[0];
 const brake37 = root37.children[1].children[2].children[0];
 ok(brake37.children.at(-1).textContent === 'فرامل/رجوع' && brake37.attrs['aria-label'] === 'فرامل ورجوع',
   'r42 brake caption says reverse too, full name in aria-label');
@@ -472,7 +472,7 @@ const doc37b = { head: new El7(), body: new El7(), createElement: () => new El7(
 const tc37b = mountTouchControls({ doc: doc37b, onInput: () => {} });
 const root37b = doc37b.body.children[0];
 const hint37b = root37b.children.find(c => c.id === 'touha-steer-hint');
-const left37b = root37b.children[0].children[1].children[0];
+const left37b = root37b.children[0].children[2].children[0];
 left37b.l.pointerdown({ pointerId: 1, clientX: 100, clientY: 0, button: 0, preventDefault(){} });
 ok(hint37b.hidden === false && typeof hintTimerCb37 === 'function', 'r37 hint timer starts on first show, not mount');
 hintTimerCb37();

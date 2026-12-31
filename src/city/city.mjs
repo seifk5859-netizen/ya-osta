@@ -835,6 +835,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let ahwaSets = 0, flatQuadSegs = 0;
   let hopscotchCourts = 0, openingGlowTris = 0;
+  // صناديق واجهة ظهرها داخل الحائط/ملاصق له (put تحت): quads
+  // بلا وجه خلفي ملحومة في خلايا الفتحات بدل صناديق trim.
+  let facadeQuadBoxes = 0, facadeQuadUndersides = 0, frontageQuadTris = 0;
   const festoon = planFestoon(plan); // حبال زينة الشارع الرئيسي (تحت)
   // بطون صناديق trim المرتفعة (شريحة أداء night10): صندوق trim
   // بلا وجه سفلي (10 بدل 12 مثلثًا)، والبطن الظاهر فعلًا (قاع
@@ -1634,12 +1637,51 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
       const tan = [dir[1], -dir[0]];
       const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+      // شريحة أداء/مدينة: صندوق ظهره داخل الحائط أو على بعد
+      // <=5سم منه (مداخل/واجهات شارع/أعمدة وعتب محلات/قوائم
+      // وكشف/إطارات يفط) وجهه الخلفي لا يُرى من الشارع أبدًا —
+      // رؤيته تتطلب كاميرا خلف مستوى الواجهة أي داخل المبنى —
+      // فبدل صندوق trim بـ10 مثلثات يُبنى 4 quads (وجه/سطح/
+      // جانبان = 8) بنفس الأركان واللون تمامًا، وبطنه الظاهر
+      // بنفس قاعدة pushTrim (قاع >0.55م وأصغر بعد >=9سم)
+      // quad خامسًا، وكلها تُلحم في خلية الفتحات القائمة
+      // (openingQuads كالبطون/البلاطات المسطحة): صفر draw
+      // calls جديدة و-2 مثلث/صندوق. الثمن: خامة الفتحات
+      // (roughness .35/metalness .1) بدل trim (.85/0) على هذه
+      // الصناديق، وحجب مسافة Low عند 185م بدل 210م كفتحات
+      // مبناها نفسه. ما ظهره أبعد من 5سم (شيش/بضاعة/فانوس/
+      // قعدة قهوة/غسيل) يفضل صندوق trim كما هو حرفيًا.
+      if (mats === trimMats && n - d / 2 <= .05) {
+        const P = (uu, yy, nn) => [b.x + dir[0] * (front + nn) + tan[0] * uu,
+          yy, b.z + dir[1] * (front + nn) + tan[1] * uu];
+        const col = [color.r ?? 1, color.g ?? 1, color.b ?? 1];
+        const u0 = u - w / 2, u1 = u + w / 2;
+        const y0 = y - h / 2, y1 = y + h / 2, n0 = n - d / 2, n1 = n + d / 2;
+        openingQuads.push(
+          [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
+            col, [dir[0], 0, dir[1]]], // وجه نحو الشارع
+          [P(u0, y1, n0), P(u1, y1, n0), P(u1, y1, n1), P(u0, y1, n1),
+            col, [0, 1, 0]], // سطح
+          [P(u0, y0, n0), P(u0, y0, n1), P(u0, y1, n1), P(u0, y1, n0),
+            col, [-tan[0], 0, -tan[1]]], // جانب u0
+          [P(u1, y0, n1), P(u1, y0, n0), P(u1, y1, n0), P(u1, y1, n1),
+            col, [tan[0], 0, tan[1]]]); // جانب u1
+        facadeQuadBoxes++;
+        if (y0 > .55 && Math.min(w, d) >= .09) {
+          openingQuads.push([P(u0, y0, n0), P(u1, y0, n0),
+            P(u1, y0, n1), P(u0, y0, n1), col, [0, -1, 0]]); // بطن ظاهر
+          facadeQuadUndersides++;
+          return 10;
+        }
+        return 8;
+      }
       const mtx = M(b.x + dir[0] * (front + n) + tan[0] * u, y,
         b.z + dir[1] * (front + n) + tan[1] * u,
         dir[1] ? w : d, h, dir[1] ? d : w);
       // trim عبر pushTrim حتى يأخذ بطنه الظاهر quad؛ spill لا.
       if (mats === trimMats) pushTrim(mtx, color);
       else { mats.push(mtx); colors.push(color); }
+      return 10;
     };
     // حالة إغلاق حتمية لكل محل (سماح): هاش موضع المبنى+النوع، بلا rnd
     // حتى لا تتزحزح المدينة. صيدلية وكشك لا يقفلان أبدًا (خدمة ليلية)،
@@ -1672,7 +1714,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // في trim نفسه فصفر draw calls جديدة، وألوانها بلون حيّها.
     for (const it of frontage.items) {
       const b = plan.buildings[it.building];
-      put(b, it.u, it.y, it.n, it.w, it.h, it.d,
+      frontageQuadTris += put(b, it.u, it.y, it.n, it.w, it.h, it.d,
         C(it.color).multiplyScalar(it.shade));
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
@@ -2827,7 +2869,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const chunk = chunks.find(c => c.kind === 'opening' &&
         c.cx === cx && c.cz === cz);
       if (!chunk) { orphanUndersides.push(...qs); continue; }
-      const extra = quadGeo(qs), old = chunk.mesh.geometry;
+      // تنفس بين الخلايا: اللحام صار يشمل quads صناديق الواجهة
+      // (~8.5k quad) فلا يُبنى كله دفعة متزامنة عند ذيل التحميل.
+      const extra = yield* quadGeoSteps(qs), old = chunk.mesh.geometry;
       const geo = new THREE.BufferGeometry();
       for (const name of ['position', 'normal', 'color', 'aNight']) {
         const a = old.attributes[name], b = extra.attributes[name];
@@ -2843,6 +2887,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       chunk.mesh.geometry = geo;
       old.dispose?.(); extra.dispose?.();
       chunk.tris += qs.length * 2; triangles += qs.length * 2;
+      if (due()) yield prog;
     }
     // احتياطي فقط لو خلية فتحات مفقودة (لا يحدث في شبكة 3x3):
     if (orphanUndersides.length) {
@@ -2942,10 +2987,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     diagonalAlleySegs: irregular.alleys.length,
     diagonalAlleyLots: irregular.lots,
     irregularTris: irregularAnnexes * 10 + irregular.alleys.length * 2,
-    // واجهات أغنى في trim: 4 صناديق/مبنى وصفر draw calls جديدة
+    // واجهات أغنى: 4 صناديق/مبنى quads بلا ظهر (put فوق)
+    // وصفر draw calls جديدة؛ مثلثاتها الفعلية بعدّ put نفسه
+    // (عمودا ركن 8+8 وحزام/تاج 10+10 ببطنيهما = 36/مبنى).
     frontageBoxes: frontage.items.length,
     frontageVariants: frontage.variants,
-    frontageTris: frontage.items.length * 10,
+    frontageTris: frontageQuadTris,
+    facadeQuadBoxes, facadeQuadUndersides,
+    facadeQuadTris: facadeQuadBoxes * 8 + facadeQuadUndersides * 2,
     shopFacadeVariants: shopFacadeVariants.size,
     // حياة trim الإضافية (صفر draw calls؛ 10/صندوق بلا قاع،
     // وبلاط الركن/دهان الرصيف سطح quad بمثلثين، وقعدة القهوة

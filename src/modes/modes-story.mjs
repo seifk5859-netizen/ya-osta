@@ -661,9 +661,40 @@ export function storyJournal(stats = {}, savedChapter = 0) {
    بنزين يدخل ≤15 ويخرج >25، جوع يدخل ≤15 ويخرج >40، ضرر يدخل ≥60
    ويخرج <20. الراكب/الطلب المدفوع دائمًا قبل الحاجات، والمعاينة/التدريب
    بعدها، والانتظار آخر حاجة. */
+// لاتش الحاجات المحفوظ (r166): عتبات الدخول/الخروج كانت عايشة في
+// prevKey بتاع الفريم اللي فات بس، فهدف «ثابت لحد ما تعدي 25%» كان
+// يقع بعد reload (currentGoal يبدأ null) وبعد مشوار راكب/نزول على
+// رجليك يخفيه مؤقتًا، رغم إن القيم ما اتغيرتش. اللاتش لكل حاجة
+// لوحدها (بنزين/أكل/ضرر ممكن يتلاتشوا معًا) ويتسافر مع الحفظ،
+// ويتنقّى بعتبات الخروج نفسها فحفظ فاسد/قديم ما يبعثش حاجة خلصت.
+export function sanitizeGoalLatch(raw, stats = {}) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    fuel: src.fuel === true && num(stats.fuel, 100, 0, 100) <= 25,
+    food: src.food === true && num(stats.energy, 100, 0, 100) <= 40,
+    mechanic: src.mechanic === true && num(stats.damage, 0, 0, 100) >= 20,
+  };
+}
+export function updateGoalLatch(prev, stats = {}) {
+  const fuel = num(stats.fuel, 100, 0, 100);
+  const energy = num(stats.energy, 100, 0, 100);
+  const damage = num(stats.damage, 0, 0, 100);
+  const next = {
+    fuel: fuel <= 15 || (prev?.fuel === true && fuel <= 25),
+    food: energy <= 15 || (prev?.food === true && energy <= 40),
+    mechanic: damage >= 60 || (prev?.mechanic === true && damage >= 20),
+  };
+  // المضيف ينادي كل فريم: بلا تغيير يرجع نفس الكائن، لا تخصيص فريمات.
+  return prev && prev.fuel === next.fuel && prev.food === next.food
+    && prev.mechanic === next.mechanic ? prev : next;
+}
+
 export function chooseGoal(input = {}, prevKey = '') {
   const g = (key, label, objective, reason, p = null, color = '#ffd54f') =>
     ({ key, label, objective, reason, x: p?.x ?? null, z: p?.z ?? null, color });
+  // prevKey نص (نداءات قديمة) أو لاتش محفوظ {fuel,food,mechanic}.
+  const held = key => prevKey === key
+    || (!!prevKey && typeof prevKey === 'object' && prevKey[key] === true);
   if (!input.started)
     return g('start', 'ابدأ الوردية', '🚖 ابدأ الوردية عشان يجيلك راكب',
       'الوردية لسه ما بدأتش', null, '#42a5f5');
@@ -692,19 +723,19 @@ export function chooseGoal(input = {}, prevKey = '') {
       p.at, '#ffd54f');
   }
   const fuel = num(input.fuel, 100, 0, 100);
-  if (fuel <= 15 || (prevKey === 'fuel' && fuel <= 25))
+  if (fuel <= 15 || (held('fuel') && fuel <= 25))
     return g('fuel', 'البنزينة ⛽ فوّل',
       `⛽ البنزين ${Math.round(fuel)}% — روح فوّل قبل ما تقف`,
       fuel <= 15 ? 'البنزين نزل لحد الخطر' : 'لسه ما فوّلتش كفاية، الهدف ثابت لحد ما تعدي 25%',
       input.gasPoint, '#ef5350');
   const energy = num(input.energy, 100, 0, 100);
-  if ((energy <= 15 || (prevKey === 'food' && energy <= 40)) && input.foodGoal)
+  if ((energy <= 15 || (held('food') && energy <= 40)) && input.foodGoal)
     return g('food', input.foodGoal.label || 'كل حاجة 🍲',
       input.foodGoal.objective || '🍲 طاقتك خلصت — كل عند أقرب محل أكل',
       energy <= 15 ? 'طاقتك خلصت ولازم تاكل' : 'لسه ما كلتش كفاية، الهدف ثابت لحد ما تعدي 40%',
       input.foodGoal, '#69f0ae');
   const damage = num(input.damage, 0, 0, 100);
-  if ((damage >= 60 || (prevKey === 'mechanic' && damage >= 20)) && input.mechanic)
+  if ((damage >= 60 || (held('mechanic') && damage >= 20)) && input.mechanic)
     return g('mechanic', `🔧 ${input.mechanic.name} صلّح ضرر ${Math.round(damage)}%`,
       `🔧 ضرر العربية ${Math.round(damage)}% — روح ${input.mechanic.name} صلّح قبل ما تعطل`,
       damage >= 60 ? 'ضرر العربية بقى خطر' : 'التصليح لسه ما خلصش، الهدف ثابت لحد ما الضرر ينزل تحت 20%',

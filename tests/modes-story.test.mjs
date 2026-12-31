@@ -9,7 +9,7 @@ import { MODES, BUS_LINES, TRUCK_LOADS, TRUCK_CAPACITY, ROAD_CENTERS,
   chooseTruckLoad, prepTarget, prepGoalText, prepDoneCounts,
   checkPrepArrival, STORY_CHAPTERS, storyState, storyJournal, startTraining,
   cancelTraining, stepTraining, trainingUnlocked, busStopExchange,
-  truckDwellSec, chooseGoal, prepStatusText }
+  truckDwellSec, chooseGoal, prepStatusText, sanitizeGoalLatch, updateGoalLatch }
   from "../src/modes/modes-story.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -462,6 +462,52 @@ check("prep bars are labelled progressbars",
     index.includes("[currentGoal.key, currentGoal.label, currentGoal.objective, currentGoal.x, currentGoal.z]") &&
     index.includes("keyChanged164 && performance.now() - goalToastAt > 3000") &&
     !index.includes("if (currentGoal.key !== goalKeyShown) {"));
+}
+
+// --- r166: goal hysteresis latch survives reload / passenger masking ---
+{
+  const band = { fuel: 20, energy: 30, damage: 30 };
+  let latch = updateGoalLatch(null, { fuel: 10, energy: 10, damage: 70 });
+  check("latch enters all three needs at entry thresholds",
+    latch.fuel && latch.food && latch.mechanic);
+  latch = updateGoalLatch(latch, band);
+  check("latch holds all three inside the exit bands",
+    latch.fuel && latch.food && latch.mechanic);
+  const restored = sanitizeGoalLatch(JSON.parse(JSON.stringify(latch)), band);
+  check("saved latch round-trips sanitize inside the bands (reload)",
+    restored.fuel && restored.food && restored.mechanic);
+  check("after reload each band value keeps its announced goal",
+    chooseGoal({ ...goalBase, fuel: 20, energy: 100, damage: 0 }, restored).key === "fuel" &&
+    chooseGoal({ ...goalBase, fuel: 80, energy: 30, damage: 0 }, restored).key === "food" &&
+    chooseGoal({ ...goalBase, fuel: 80, energy: 100, damage: 30 }, restored).key === "mechanic");
+  check("passenger masks the latched need, goal resumes after dropoff",
+    chooseGoal({ ...goalBase, fuel: 20, phase: "dropoff",
+      passenger: { name: "سعاد", dest: "السوق", to: { x: 4, z: 4 } } }, restored).key === "dropoff" &&
+    chooseGoal({ ...goalBase, fuel: 20 }, restored).key === "fuel");
+  const cleared = updateGoalLatch(restored, { fuel: 26, energy: 30, damage: 30 });
+  check("needs latch independently: refuelling past 25 clears fuel only",
+    !cleared.fuel && cleared.food && cleared.mechanic &&
+    chooseGoal({ ...goalBase, fuel: 26, energy: 30, damage: 0 }, cleared).key === "food");
+  check("exit thresholds clear every latch, entry values re-latch",
+    (() => { const off = updateGoalLatch(restored, { fuel: 26, energy: 41, damage: 19 });
+      const on = updateGoalLatch(off, { fuel: 15, energy: 15, damage: 60 });
+      return !off.fuel && !off.food && !off.mechanic && on.fuel && on.food && on.mechanic; })());
+  check("corrupt/resolved saved latch never resurrects a finished need",
+    (() => { const g = sanitizeGoalLatch({ fuel: "true", food: 1, mechanic: true },
+        { fuel: 20, energy: 30, damage: 10 });
+      const r = sanitizeGoalLatch(restored, { fuel: 90, energy: 90, damage: 0 });
+      return !g.fuel && !g.food && !g.mechanic && !r.fuel && !r.food && !r.mechanic &&
+        !sanitizeGoalLatch(null, band).fuel; })());
+  check("unchanged latch returns same object (host calls it every frame)",
+    updateGoalLatch(restored, band) === restored);
+  check("old string prevKey still honoured for existing callers",
+    chooseGoal({ ...goalBase, fuel: 20 }, "fuel").key === "fuel");
+  check("host restores, persists and feeds the latch (not last-frame key)",
+    index.includes("let goalLatch166 = sanitizeGoalLatch(save.goalLatch") &&
+    index.includes("goalLatch: sanitizeGoalLatch(goalLatch166") &&
+    index.includes("goalLatch166 = updateGoalLatch(goalLatch166") &&
+    index.includes("goalLatch166); // r166") &&
+    !index.includes("currentGoal?.key || ''"));
 }
 
 console.log(`\n${pass} pass, ${fail} fail`);

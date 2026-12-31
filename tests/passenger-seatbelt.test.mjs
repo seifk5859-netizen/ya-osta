@@ -19,7 +19,7 @@ assert.equal(seatbeltSideForSeatX(NaN), 0);
 assert.equal(seatbeltSideForSeatX('right'), 0);
 
 /* كل مظهر: القاعد low +84 مثلثًا بالضبط (7 صناديق في نفس
- * الشبكة، صفر رسم جديد) وتحت سقف low المعلن 4250. */
+ * الشبكة، صفر رسم جديد) وتحت سقف low المعلن 4400. */
 let poolDelta = 0;
 for (let i = 0; i < PASSENGER_LOOKS.length; i++) {
   const plain = buildPersonGeometry(passengerLook(i, { detail: 'low' }));
@@ -27,8 +27,8 @@ for (let i = 0; i < PASSENGER_LOOKS.length; i++) {
     { detail: 'low', seatbelt: seatbeltSideForSeatX(BACK_SEAT.x) }));
   assert.equal(belted.triangles - plain.triangles, 84,
     `${PASSENGER_LOOKS[i].name}: حزام 7 صناديق في نفس الشبكة`);
-  assert.ok(belted.triangles <= 4250,
-    `${PASSENGER_LOOKS[i].name}/low محزّم ${belted.triangles} فوق سقف 4250`);
+  assert.ok(belted.triangles <= 4400,
+    `${PASSENGER_LOOKS[i].name}/low محزّم ${belted.triangles} فوق سقف 4400`);
   poolDelta += belted.triangles - plain.triangles;
 }
 assert.equal(poolDelta, 504, 'تجميعة القاعدين الستة +504، والظاهر واحد +84');
