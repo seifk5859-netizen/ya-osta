@@ -332,12 +332,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // في Low وحده؛ الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره.
   // جوانب عمود الركن/الحزام تبقى في Low (لا وجه عائم): الساقط
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
-  assert.equal(city.stats.facadeLowDropQuads, 3986); // 15:30 سماح: أسطح قائمي إطار اليافطة محذوفة أصلًا -140
-  assert.equal(city.stats.facadeLowDropTris, 7972);
+  assert.equal(city.stats.facadeLowDropQuads, 3392); // 16:00: ضلفة مدخل faceOnly (-393) وسطحا عتبي مدخل/محل محذوفان أصلًا (-131-70)
+  assert.equal(city.stats.facadeLowDropTris, 6784);
   assert.equal(city.stats.lowSillQuads, 1018); // 14:30: عتبات أمامية دور1 + شبابيك 2-4 في Low (كانت 244)
   assert.equal(city.stats.balconyLowQuads, 1148); // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
-  assert.equal(city.stats.hiddenFaceBoxes, 401); // وجوه مدفونة محذوفة موّلت العمق
-  assert.equal(city.stats.hiddenFaceTrisSaved, 5254); // 15:30: +560 سطحا وبطنا قائمي إطار اليافطة المكرران (سماح)
+  assert.equal(city.stats.hiddenFaceBoxes, 532); // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
+  assert.equal(city.stats.hiddenFaceTrisSaved, 6704); // 16:00: +1048 ضلفة (عدّاد من أساس 10) +262 عتب مدخل +140 عتب محل
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -387,8 +387,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
-  assert.equal(city.stats.openingFrameLow, 2731); // 14:30: +774 أمامي 2-4؛ 14:45: +412 أمامي 5-6 +393 جانبي دور2 في Low
-  assert.equal(city.stats.openingFrameDetail, 5205);
+  assert.equal(city.stats.openingFrameLow, 3124); // 14:45: أمامي 5-6 + جانبي دور2؛ 16:00: +393 جانبي دور3 كاملًا في Low (توحة seq1008)
+  assert.equal(city.stats.openingFrameDetail, 4812); // 16:00: -393 نقلًا للأساسي لا نسخًا
   assert.ok(city.stats.streetTrees >= 60, `streetTrees ${city.stats.streetTrees}`);
   assert.deepEqual(Object.keys(city.stats.streetTreeSpecies).sort(), ['ficus', 'jacaranda', 'poinciana']);
   assert.equal(city.stats.streetTreeTris, city.stats.streetTrees * 30);

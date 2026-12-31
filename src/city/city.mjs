@@ -2729,8 +2729,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // يموّل إطار شبابيك Low جولة 14:45 بلا تغيير مرئي.
       put(b, u - 1.0, 1.55, .18, .3, 2.75, .4, frameC, trimMats, trimColors, 'noTop');
       put(b, u + 1.0, 1.55, .18, .3, 2.75, .4, frameC, trimMats, trimColors, 'noTop');
-      put(b, u, 2.8, .18, 2.3, .3, .4, frameC);            // عتب علوي
-      put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC);       // ضلفة سماح على الدرجة غائرة خلف الإطار
+      // جولة 16:00 (فحص 01): سطح العتب العلوي 2.95 تحت كابولي
+      // المدخل (قاعه 2.96، أعرض وأعمق) بفاصل 1سم مغطى بالكامل،
+      // وجانبا ضلفة الباب عند u=+-0.84 خلف قائمي الإطار
+      // (+-0.85 بعمق أكبر) وسطحها 2.625 تحت العتب الأعمق
+      // وقاعها على الدرجة: وجوه مدفونة هندسيًا، حذفها
+      // (noTop/faceOnly) صفر تغيير مرئي ويموّل إطارات Low.
+      put(b, u, 2.8, .18, 2.3, .3, .4, frameC, trimMats, trimColors, 'noTop'); // عتب علوي بلا سطح مدفون
+      put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC, trimMats, trimColors, false, 'faceOnly'); // ضلفة وجه فقط، جوانبها/سطحها مدفونان
 
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
@@ -2815,8 +2821,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const pilOff = sw / 2 - .555 + pilW / 2; // حافة داخلية ثابتة
       put(b, u - pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC); // عمود أيسر
       put(b, u + pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC); // عمود أيمن
+      // سطحه 3.24 تحت حزام الدور (قاعه 3.25 وأعرض منه بكتير):
+      // مدفون تمامًا، حذفه noTop يموّل إطارات Low (جولة 16:00).
       put(b, u, (3.24 + lintelBot) / 2, lintelD / 2 - .02,
-        sw + 2 * (pilW - .555), 3.24 - lintelBot, lintelD, pilC);      // عتب تحت اليافطة
+        sw + 2 * (pilW - .555), 3.24 - lintelBot, lintelD, pilC,
+        trimMats, trimColors, 'noTop');      // عتب تحت اليافطة بلا سطح مدفون
       const W0 = sw - .9;
       for (const mu of [-bayC / 2 * W0, bayC / 2 * W0])
         put(b, u + mu, 1.57, .1, mullW, 2.65, .12, C(0x37474f));        // قوائم على فواصل البايات
@@ -3698,9 +3707,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // draw calls. العتبة لم تُمَدّ عمدًا: وجهها العلوي
         // أحادي يُقصّ من كاميرا الشارع تحتها فلا تُرى أصلًا
         // (مراجعة 08/10)؛ نقلها كان سيُحسب عمقًا وهميًا.
+        // جولة 16:00 (نقد توحة seq1008 شبابيك طرفية بلا إطار):
+        // إطار شبابيك الوجه الجانبي يمتد لدور 3 كاملًا في Low
+        // (+393 إطارًا/786 مثلثًا، نقل detail لا نسخ فصفر
+        // z-fighting وصفر draw calls)، مموّلًا بحذف وجوه مدفونة
+        // مثبتة بالقياس (ضلفة مدخل faceOnly + سطحا عتبي المدخل
+        // والمحل noTop = -1188) فصافي chunkTris ينقص ولا رفع
+        // لسقف 68k. أبواب البلكونة تفضل detail كما هي.
         if (o.floor < 2 || (o.kind !== 'door' &&
             ((o.faceKind === 'front' && o.floor <= 6) ||
-             (o.faceKind === 'side' && o.floor <= 2)))) {
+             (o.faceKind === 'side' && o.floor <= 3)))) {
           rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
         else { rect(revealQ, o.w + .24, o.h + .24, .012, frameC); openingFrameDetail++; }
       }
