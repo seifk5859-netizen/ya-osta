@@ -1276,3 +1276,14 @@ console.log(`touha touch tests round72: ${n}/${n} passed`);
   ok(drainActions(st73b).join(',') === 'gearDown,gearUp', 'r73 gear slide back-and-forth refires each entry');
 }
 console.log(`touha touch tests round73: ${n}/${n} passed`);
+// جولة 75 لمس: انزلاق غيار فوق زر مضغوط مباشرة لا ينقّل مرتين
+{
+  const st75 = createTouchInput();
+  reduceTouchEvent(st75, { type: 'down', pointerId: 1, control: 'clutch' });
+  reduceTouchEvent(st75, { type: 'down', pointerId: 2, control: 'gearUp' });
+  ok(drainActions(st75).join(',') === 'gearUp', 'r75 direct gear press fires once');
+  reduceTouchEvent(st75, { type: 'down', pointerId: 3, control: 'gas' });
+  reduceTouchEvent(st75, { type: 'slide', pointerId: 3, control: 'gearUp' });
+  ok(drainActions(st75).length === 0, 'r75 slide onto directly-held gear button does not double-shift');
+}
+console.log(`touha touch tests round75: ${n}/${n} passed`);

@@ -21,7 +21,7 @@
   #phoneBtn,#phone{pointer-events:auto}
   #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;max-width:210px} /* سقف عرض فعلي: حجز البانر مبني على210 لا محتوى يتمدد بفلوس كبيرة فيركب البانر */
   #top h1{font-size:19px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #top .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:1.7}
+  #top .row{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--tp-text,1));line-height:1.7}
   #top .row span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .row b{flex:0 0 auto;white-space:nowrap} /* r73 رقم المحفظة لا يُقص بـellipsis من 10 آلاف: الليبل ينكمش والرقم كامل */
   .bar{height:8px;background:#fff2;border-radius:99px;overflow:hidden;margin:3px 0 6px}
   .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .3s}
@@ -32,7 +32,7 @@
   #dialogue b{color:#ffd54f}
   #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#0008;border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
     align-items:center;justify-content:center;border:2px solid #fff4}
-  #speed b{font-size:34px;line-height:1}#speed span{font-size:12px;opacity:.85}
+  #speed b{font-size:calc(34px*var(--tp-text,1));line-height:1}#speed span{font-size:calc(12px*var(--tp-text,1));opacity:.85}
   #minimap{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:calc(14px + env(safe-area-inset-right,0px));width:132px;height:132px;border-radius:14px;border:2px solid #fff4;background:#10222e}
   #phoneBtn{min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));background:#1565c0;border:0;color:#fff;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer}
   #phone{top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:min(320px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px));max-height:calc(100dvh - 74px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;background:#10151add;border:1px solid #fff3;border-radius:22px;padding:16px;display:none;backdrop-filter:blur(8px)}
@@ -44,7 +44,7 @@
   #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
   #start p{line-height:1.9;font-size:16px}
   #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
-  #toast{top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
+  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
   #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
@@ -56,7 +56,7 @@
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
   @media (max-width:640px){#top{min-width:160px;max-width:160px;padding:8px 10px}#top h1{font-size:15px} /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
-  @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:13px;line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
+  @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
   @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
 </style>
 <script type="importmap">
@@ -1039,6 +1039,7 @@ function maybeOfferPassenger(dt) {
   if (r?.ok) offerCandidate.offered = true; else offerTimer = 2;
 }
 function handleOfferResult(r) {
+  if (saveStale) return; // r75 نتيجة عرض من تبويب قديم لا تكشف راكبًا فوق الحي
   const id = r?.offer?.id;
   if (r?.cancelled) {
     if (game.passenger?.offerId === id) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
@@ -1305,6 +1306,7 @@ let slice = null; // فرامل اليد toggle بلاتش لمس واحد (سي
 let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
 function togglePause() {
   if (!game.started) return;
+  if (!gamePaused && slice?.phoneOpen) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); // r75 بوز والموبايل مفتوح كان يسيب قبول عرض غير مرئي وصوت شغال ورا الملخص
   gamePaused = !gamePaused;
   for (const k in keys) keys[k] = false; // مفاتيح ممسوكة لا تكمل قيادة بعد الاستراحة
   if (gamePaused) {
@@ -2054,9 +2056,9 @@ function step(dt) {
         const inside = (vx, vz) => { const dx = vx - bx, dz = vz - bz;
           return Math.abs(dx * fx + dz * fz) < 2.8 * sc && Math.abs(dx * fz - dz * fx) < 1.4 * sc; };
         return inside(nx, nz); }; // r69 من بدأ داخل صندوق عربية يُحجز ويتنحى لا يمشي خلالها
-      if (boxHold(player.pos.x, player.pos.z, -Math.sin(player.heading), -Math.cos(player.heading), 1)) { physicalHold = true; carHold = true; }
+      if (boxHold(player.pos.x, player.pos.z, -Math.sin(player.heading), -Math.cos(player.heading), 1)) { physicalHold = true; carHold = true; w._carSc = 1; w._carFx = -Math.sin(player.heading); w._carFz = -Math.cos(player.heading); w._carX = player.pos.x; w._carZ = player.pos.z; } // r75 هندسة الحاجب محفوظة لحساب خلوص مسقط
       if (!carHold) for (let ti = 0; ti < traffic.length; ti++) { const t = traffic[ti];
-        if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.scale || 1)) { physicalHold = true; carHold = true; w._carSc = t.scale || 1; break; } }
+        if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.scale || 1)) { physicalHold = true; carHold = true; w._carSc = t.scale || 1; w._carFx = trafficFx[ti]; w._carFz = trafficFz[ti]; w._carX = t.mesh.position.x; w._carZ = t.mesh.position.z; break; } }
     }
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
       if (personHold && !carHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص
@@ -2066,10 +2068,12 @@ function step(dt) {
         if (Math.abs(w.sideOff) > 0.3) hold = false; // اتنحى كفاية: يكمل عدّي جنبه
       } else if (carHold) { let nearestRc = roadCenters[0]; for (const rc of roadCenters) if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
         const sign = (w.sideOff || 0) !== 0 ? Math.sign(w.sideOff) : (Math.sign(w.lane - nearestRc) || 1); // r70 تنحٍّ بعيدًا عن الطريق لا داخله لنصف الحارات
-        const needOff = .95 * (w._carSc || 1) + .45; // إطلاق بمقياس العربية المكبرة لا ثابت يدخل جسمها
-        const targetOff = sign * (needOff + .25), cur = w.sideOff || 0;
+        const sc75 = w._carSc || 1, ax75 = w.vertical ? 1 : 0, az75 = w.vertical ? 0 : 1; // r75 عربية بالعرض: الخلوص إسقاط نصف الطول على محور التنحي لا العرض بس، وإلا الماشي يعدي جوه جسمها
+        const needOff = (2.35 * Math.abs((w._carFx || 0) * ax75 + (w._carFz || 0) * az75) + .95 * Math.abs((w._carFz || 0) * ax75 - (w._carFx || 0) * az75)) * sc75 + .45;
+        const laneC = w.vertical ? (w._carX ?? w.lane) : (w._carZ ?? w.lane), cur = w.sideOff || 0;
+        const targetOff = (laneC - w.lane) + sign * (needOff + .25);
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.8, dt * 0.8);
-        if (Math.abs(w.sideOff) > needOff) hold = false; }
+        if (Math.abs((w.lane + w.sideOff) - laneC) > needOff) hold = false; }
     } else { w.physT = 0;
       if (w.sideOff) w.sideOff -= clamp(w.sideOff, -dt * 0.3, dt * 0.3); }
     if (hold) w.waitT = (w.waitT || 0) + dt; else w.waitT = 0; // لا إلغاء انتظار بعد 5ث قدام عربية قادمة: العبور يبدأ لما الطريق يفضى فعلًا

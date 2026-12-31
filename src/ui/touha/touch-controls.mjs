@@ -194,8 +194,8 @@ export function reduceTouchEvent(state, ev = {}) {
     if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.size > 0) {
       if (!state.held.clutch.has(pointerId)) { clearPointer(state, pointerId); for (const k of EDGE) if (k !== control) state.slideEdge[k].delete(pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); } // إصبع النقلة يحرر دواسته، ودبرياش الإصبع التاني يفضل // r73 دبرياش بإصبع ونقلة بانزلاق إصبع تاني كانت ميتة // r72 نقلة بإصبع واحد: انزلاق دبرياش→غيار يطلق مرة والدبرياش يفضل ممسوكًا لحد الرفع، وإلا emit يوصل المضيف بدبرياش محرَّر فيُرفض
       state.slideEdge[control === 'gearUp' ? 'gearDown' : 'gearUp'].delete(pointerId); // r73 ذهاب وإياب: زر واحد منوّر والرجوع يطلق كدخول جديد
-      if (!state.slideEdge[control].has(pointerId)) { state.slideEdge[control].add(pointerId);
-        if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; }
+      if (!state.slideEdge[control].has(pointerId)) { state.slideEdge[control].add(pointerId); // r75 صباع منزلق فوق زر غيار مضغوط مباشرة لا ينقّل مرة تانية
+        if (![...state.edge[control]].some(p => p !== pointerId && !state.slideEdge[control].has(p))) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } }
       return state; }
     if (state.edgeOrigin.has(pointerId) && !['gas','brake','left','right','handbrake','run','clutch'].includes(control)) { // r72 دبرياش HOLD زي الدواسات: انزلاق غيار→دبرياش كان ميتًا // r65: انزلاق من كلاكس/كاميرا لفرامل كان ميتًا؛ دواسة/توجيه يشتغلان، لاتش لا يتبدل بالانزلاق
       clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId);

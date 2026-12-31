@@ -3353,7 +3353,7 @@ console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
     'r60hud tablet banner reserve 480 to 899 (860 no longer touches #top)');
   ok(hud60h.includes('100dvh - 200px - (var(--td-scale,1) - 1)*96px'),
     'r60hud landscape panel stops above steerbar');
-  ok(hud60h.includes('#touha-offer .to-text{font-size:15px') && hud60h.includes('#touha-jobstrip .tj-text{font-size:14px'),
+  ok(hud60h.includes('#touha-offer .to-text{font-size:calc(15px*var(--tp-text,1))') && hud60h.includes('#touha-jobstrip .tj-text{font-size:calc(14px*var(--tp-text,1))') /* r75 عمود ضيق × حجم خط */,
     'r60hud narrow column compact banner/strip text');
   ok(idx60h.includes('min-width:210px;max-width:210px') && idx60h.includes('min-width:160px;max-width:160px'),
     'r60hud #top width capped at reserve basis 210/160');
@@ -3998,7 +3998,7 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
      'r68 debt-cap toast only at cap, no-money reason distinct');
   ok(idx68.includes('_capDesired') && idx68.includes('_frameSpeed') && idx68.includes('applyTrafficBrakes(true)'),
      'r68 traffic single decel budget per frame');
-  ok(idx68.includes('sideOff') && idx68.includes('targetOff = sign * (needOff + .25)'),
+  ok(idx68.includes('sideOff') && idx68.includes('targetOff = (laneC - w.lane) + sign * (needOff + .25)') /* r75 خلوص مسقط */,
      'r68 pedestrians sidestep people, flip only for cars');
   ok(idx68.includes('clipCar') && idx68.includes('camY < 1.9'),
      'r68 low camera clipped by car OBBs');
@@ -4344,3 +4344,33 @@ console.log(`touha ui tests round73: ${n}/${n} passed`);
      'r74 textScale in mount fallback + wire pick lists (no silent drop)');
 }
 console.log(`touha ui tests round74: ${n}/${n} passed`);
+// ===== جولة 75: قفل عيوب مراجعات 12 وكيلًا =====
+{
+  const fs75 = await import('node:fs');
+  const hud75 = fs75.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const idx75 = fs75.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const wire75 = fs75.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  const aud75 = fs75.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  const mov75 = await import('../src/ui/touha/movement.mjs');
+  ok(hud75.includes('#touha-offer .to-text{font-size:calc(15px*var(--tp-text,1))')
+     && hud75.includes('#touha-jobstrip .tj-text{font-size:calc(14px*var(--tp-text,1))'),
+     'r75 mobile media no longer overrides text scale on offer/strip');
+  ok(idx75.includes('#top .row{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--tp-text,1))')
+     && idx75.includes('#speed b{font-size:calc(34px*var(--tp-text,1))'),
+     'r75 text scale reaches host money panel + speedometer');
+  ok(idx75.includes("dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))"),
+     'r75 pause with phone open closes phone first (no invisible accept)');
+  ok(idx75.includes('if (saveStale) return; // r75 نتيجة عرض') && hud75.includes('hudStale'),
+     'r75 stale tab offer result blocked in hud + host');
+  ok(wire75.includes('cur75') && aud75.includes('maxVoices - 2'),
+     'r75 stale charge adopts first + radio reserves two voices');
+  ok(idx75.includes('needOff = (2.35 * Math.abs') && idx75.includes('w._carFx'),
+     'r75 ped sidestep clearance projects car half-length (sideways car)');
+  const h75 = mov75.createHeroState();
+  for (let i = 0; i < 120; i++) mov75.stepHero(h75, { x: 0, z: 0.2 }, 1/60, []);
+  ok(h75.moving && h75.cadence > 0, `r75 tiny tilt creep gait alive (cadence ${h75.cadence.toFixed(2)})`);
+  const grips75 = await import('../src/ui/touha/grips.mjs');
+  const door75 = grips75.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, kind: 'lever', pull: 1 });
+  ok(door75.ok && Math.abs(door75.handFrame.fingerDir.y) > 0.1, 'r75 door lever rotates about spindle normal');
+}
+console.log(`touha ui tests round75: ${n}/${n} passed`);

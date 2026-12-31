@@ -509,7 +509,7 @@ export function createAudioEngine(opts = {}) {
       if (st === 'off') return radioStation;
       const bpm = st === 'shaabi' ? 132 : st === 'tarab' ? 84 : 60;
       const tick = () => { if (radioPaused || !ready()) return; const s = radioStep++; curTag = 'radio'; try {
-        if (active + fading >= maxVoices - 1) return; // الراديو يفسح للكلاكس/الموتور: لا يزاحم سقف الأصوات
+        if (active + fading >= maxVoices - 2) return; // r75 التكة صوتان: حجز مقعدين للموتور/الكلاكس لا مقعد: لا يزاحم سقف الأصوات
         if (st === 'shaabi') { // شعبي: طبلة + صاجات + باص حجاز
           if (s % 4 === 0) tone({ freq: 120, freqEnd: 55, type: 'sine', dur: .16, gain: .11 });
           if (s % 4 === 2) burst({ dur: .05, gain: .035, type: 'highpass', freq: 6000 });

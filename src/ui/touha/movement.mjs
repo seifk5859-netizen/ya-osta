@@ -508,7 +508,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           state.x += state.vx * step * 0.75; state.z += state.vz * step * 0.75; } } }
   }
   const speed = Math.hypot(state.vx, state.vz);
-  state.moving = speed > 0.05;
+  state.moving = speed > 0.02; // r75 إمالة خفيفة زحف حقيقي: مشية لا تتجمد والجسم يتحرك
   // دوران جسم لا قفز: سرعة زاوية قصوى تنقص مع السرعة (4.2راد/ث واقفًا → 2.4
   // جريًا) وتسارع زاوي محدود. كان الأسي بمعدل 10 يقفز 27.6° في فريم واحد عند
   // الانعكاس. عند سرعة منخفضة الجسم يبدأ اللف نحو الإدخال قبل بناء السرعة.
@@ -556,7 +556,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = state.moving ? Math.min(dispRate, SPEEDS.run) / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) : 0;
+  const cadenceTarget = state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) : 0;
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
   // تعب: الجري يستهلك، والاسترجاع واقفًا أسرع من ماشيًا (كانا متساويين)
