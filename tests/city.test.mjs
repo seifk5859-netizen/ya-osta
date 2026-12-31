@@ -183,7 +183,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // بعدّ stub المدينة (بلا بطون: لا elements في مصفوفاته)
   // رغم صنارات/أحواض درابزين/دهان رصيف تحت. أقواس بلاط
   // الكورنيش سطح quad بدل صندوق trim: -504 فصارت 60520.
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 59000,
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 61500,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -381,7 +381,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ودهان حافة رصيف الشارع الرئيسي، بلا مصدّمات جديدة.
   assert.equal(city.stats.fishingRods, 7);
   assert.equal(city.stats.railingPlanters, 10);
-  assert.equal(city.stats.curbPaintSegs, 84);
+  assert.equal(city.stats.curbPaintSegs, 252); // بلوكات مدهونة
+  assert.equal(city.stats.curbBlocks, 276); // +24 منحدر تقاطع
+  assert.equal(city.stats.curbRampBlocks, 24);
+  assert.equal(city.stats.curbTris, 2760);
   assert.equal(city.plan.colliders.filter(k =>
     ['fishing', 'railing-planter', 'curb-paint'].includes(k.kind)).length, 0);
   // شريحة أداء+مدينة: بلاطات مسطحة سطح quad ملحوم في خلايا
@@ -389,7 +392,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // draw calls (سقوف 63/38 فوق هي الحكم)، وزينة شارع رئيسي
   // وقعدات قهوة بمصدّماتها وحدها.
   assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
-    city.stats.sideStreetSegs + city.stats.curbPaintSegs +
+    city.stats.sideStreetSegs +
     city.stats.cornerPaving + city.stats.hopscotchCourts * 8 +
     city.stats.cornicheScallopSegs); // أقواس بلاط الكورنيش سطح quad
   // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك
