@@ -14,6 +14,20 @@
 // allocation in the step (state object reused), unit-tested in
 // tests/speed-bump.test.mjs.
 //
+// r240: Tamara's city bumps (city.mjs planSpeedBumps, seq1164) are
+// visual only — she declared no physics — so cars drove flat through
+// the cross-road bumps at z=60 and the avenue bump at z=-150, while
+// z=-90/30/150 stack her two-step boxes (.07 base depth 1.0, .14 top
+// depth .45, spans x [-6.4,-1.4]&[1.4,6.4]) over the older index
+// boxes (.12). The height field below is the MAX of both systems,
+// never the sum: a wheel rides the highest visible surface. The
+// visual stacking itself is Tamara's to clean up; if either layer is
+// removed visually its rects here must go in the same change, or a
+// ghost bump remains. tests/speed-bump.test.mjs pins these rects to
+// planSpeedBumps() so drift fails a test instead of going silent.
+// The .07/.45 step split is hardcoded in city.mjs rendering
+// (pushTrim at y .035/.105), not in planSpeedBumps output.
+//
 // Placement contract (must mirror the visual boxes in index.html):
 // for road index i (vertical road x = roadCenters[i]) and block j
 // (between roadCenters[j] and roadCenters[j+1]) a bump exists only
@@ -45,33 +59,53 @@ const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 // the round-tyre envelope over it, so each wheel arcs up the box
 // corner, runs flat across the top and arcs down — exactly the
 // geometry the player sees, with zero tyre/box interpenetration.
-export function bumpHeightAt(x, z, roadCenters, avenueX = 0) {
-  if (!Array.isArray(roadCenters) || roadCenters.length < 2) return 0;
-  const halfDepth = SPEED_BUMP.depthM / 2;
-  for (let i = 0; i < roadCenters.length; i++) {
-    const rc = roadCenters[i];
-    // x factor: 1 inside the strip, feathered at its ends, 0 outside.
-    let xFactor = 0;
-    if (rc === avenueX) {
-      for (const side of [-1, 1]) {
-        const c = rc + side * SPEED_BUMP.avenueOffsetM;
-        const inside = SPEED_BUMP.avenueHalfSpanM - Math.abs(x - c);
-        if (inside > 0) xFactor = Math.max(xFactor, smooth01(inside / SPEED_BUMP.edgeTaperM));
+// One rect per visible box: [x0,x1,z0,z1,height,featherAxis].
+// featherAxis is the SPAN axis ('x' legacy/avenue, 'z' cross road):
+// the .2 m feather lives inside the span ends only, never on the
+// travel faces, so the tyre envelope still climbs the drawn face
+// with zero interpenetration (r199 invariant).
+export function bumpRects(roadCenters, avenueX = 0) {
+  const rects = [];
+  if (Array.isArray(roadCenters) && roadCenters.length >= 2) {
+    const halfDepth = SPEED_BUMP.depthM / 2;
+    for (let i = 0; i < roadCenters.length; i++) {
+      const rc = roadCenters[i];
+      const strips = rc === avenueX
+        ? [[rc - SPEED_BUMP.avenueOffsetM, SPEED_BUMP.avenueHalfSpanM],
+           [rc + SPEED_BUMP.avenueOffsetM, SPEED_BUMP.avenueHalfSpanM]]
+        : [[rc, SPEED_BUMP.halfSpanM]];
+      for (let j = 0; j < roadCenters.length - 1; j++) {
+        if ((i + j) % 2) continue;
+        const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
+        for (const [c, half] of strips)
+          rects.push([c - half, c + half, mid - halfDepth, mid + halfDepth,
+            SPEED_BUMP.heightM, 'x']);
       }
-    } else {
-      const inside = SPEED_BUMP.halfSpanM - Math.abs(x - rc);
-      if (inside > 0) xFactor = smooth01(inside / SPEED_BUMP.edgeTaperM);
-    }
-    if (xFactor <= 0) continue;
-    for (let j = 0; j < roadCenters.length - 1; j++) {
-      if ((i + j) % 2) continue; // alternating blocks, as drawn
-      const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
-      const dz = Math.abs(z - mid);
-      if (dz >= halfDepth - 1e-9) continue; // face plane = road level
-      return SPEED_BUMP.heightM * xFactor; // flat top, as drawn
     }
   }
-  return 0;
+  // r240 city bumps (see header): avenue two strips, cross road one
+  // span; base .07 over depth 1.0, top .14 over depth .45.
+  for (const along of [-150, -90, 30, 150])
+    for (const [a, b] of [[-6.4, -1.4], [1.4, 6.4]]) {
+      rects.push([a, b, along - 0.5, along + 0.5, 0.07, 'x']);
+      rects.push([a, b, along - 0.225, along + 0.225, 0.14, 'x']);
+    }
+  for (const along of [-150, -90, -30, 30, 90, 150]) {
+    rects.push([along - 0.5, along + 0.5, 53.6, 66.4, 0.07, 'z']);
+    rects.push([along - 0.225, along + 0.225, 53.6, 66.4, 0.14, 'z']);
+  }
+  return rects;
+}
+
+export function bumpHeightAt(x, z, roadCenters, avenueX = 0) {
+  let best = 0;
+  for (const [x0, x1, z0, z1, hgt, axis] of bumpRects(roadCenters, avenueX)) {
+    if (x <= x0 || x >= x1 || z <= z0 || z >= z1) continue;
+    const inside = axis === 'x' ? Math.min(x - x0, x1 - x)
+      : Math.min(z - z0, z1 - z);
+    best = Math.max(best, hgt * smooth01(inside / SPEED_BUMP.edgeTaperM));
+  }
+  return best;
 }
 
 // Target body pose from the four contact patches. heading follows the
@@ -98,29 +132,17 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
   // intersection bound the error under a millimetre. No allocation
   // beyond the small rectangle list, rebuilt per pose.
   const R = SPEED_BUMP.tyreRadiusM;
-  const rects = [];
-  if (Array.isArray(roadCenters) && roadCenters.length >= 2) {
-    const halfDepth = SPEED_BUMP.depthM / 2;
-    for (let i = 0; i < roadCenters.length; i++) {
-      const rc = roadCenters[i];
-      const strips = rc === avenueX
-        ? [[rc - SPEED_BUMP.avenueOffsetM, SPEED_BUMP.avenueHalfSpanM],
-           [rc + SPEED_BUMP.avenueOffsetM, SPEED_BUMP.avenueHalfSpanM]]
-        : [[rc, SPEED_BUMP.halfSpanM]];
-      for (let j = 0; j < roadCenters.length - 1; j++) {
-        if ((i + j) % 2) continue;
-        const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
-        for (const [c, half] of strips)
-          rects.push([c - half, c + half, mid - halfDepth, mid + halfDepth]);
-      }
-    }
-  }
+  // r240: only rects near the car can touch a wheel (halfBase<=1.9,
+  // halfTrack<=1, grade probe +0.3, envelope R): 3 m box reject keeps
+  // the doubled rect list cheaper than the old full scan.
+  const rects = bumpRects(roadCenters, avenueX).filter(([x0, x1, z0, z1]) =>
+    x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3);
   const h = (along, side) => {
     if (!rects.length) return 0;
     const cx = x + fx * along + rx * side;
     const cz = z + fz * along + rz * side;
     let best = 0;
-    for (const [x0, x1, z0, z1] of rects) {
+    for (const [x0, x1, z0, z1, rectH, axis] of rects) {
       let d0 = -R, d1 = R;
       // Slab intersection of p(d) = (cx+fx*d, cz+fz*d) with the rect.
       if (Math.abs(fx) < 1e-9) { if (cx <= x0 || cx >= x1) continue; }
@@ -137,28 +159,31 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
       }
       if (d0 > d1) continue;
       const liftAt = (d) => {
-        const px = cx + fx * d;
-        const inside = Math.min(px - x0, x1 - px);
+        const p = axis === 'x' ? cx + fx * d : cz + fz * d;
+        const inside = axis === 'x' ? Math.min(p - x0, x1 - p)
+          : Math.min(p - z0, z1 - p);
         if (inside <= 0) return 0;
-        const surf = SPEED_BUMP.heightM * smooth01(inside / SPEED_BUMP.edgeTaperM);
+        const surf = rectH * smooth01(inside / SPEED_BUMP.edgeTaperM);
         return Math.max(0, surf + Math.sqrt(Math.max(0, R * R - d * d)) - R);
       };
       // Exact candidate on the full-height core + endpoints.
-      const core0 = x0 + SPEED_BUMP.edgeTaperM, core1 = x1 - SPEED_BUMP.edgeTaperM;
+      const lo = axis === 'x' ? x0 : z0, hi = axis === 'x' ? x1 : z1;
+      const pc = axis === 'x' ? cx : cz, pf = axis === 'x' ? fx : fz;
+      const core0 = lo + SPEED_BUMP.edgeTaperM, core1 = hi - SPEED_BUMP.edgeTaperM;
       let c0 = d0, c1 = d1;
-      if (Math.abs(fx) >= 1e-9) {
-        let ta = (core0 - cx) / fx, tb = (core1 - cx) / fx;
+      if (Math.abs(pf) >= 1e-9) {
+        let ta = (core0 - pc) / pf, tb = (core1 - pc) / pf;
         if (ta > tb) [ta, tb] = [tb, ta];
         c0 = Math.max(c0, ta); c1 = Math.min(c1, tb);
-      } else if (cx <= core0 || cx >= core1) { c0 = 1; c1 = -1; }
+      } else if (pc <= core0 || pc >= core1) { c0 = 1; c1 = -1; }
       if (c0 <= c1) best = Math.max(best, liftAt(clamp(0, c0, c1)));
       best = Math.max(best, liftAt(d0), liftAt(d1));
       // Feathered ends: dense samples only when the path crosses one.
-      const px0 = cx + fx * d0, px1 = cx + fx * d1;
-      if (Math.min(px0, px1) < core0 || Math.max(px0, px1) > core1)
+      const p0 = pc + pf * d0, p1 = pc + pf * d1;
+      if (Math.min(p0, p1) < core0 || Math.max(p0, p1) > core1)
         for (let k = 1; k < 32; k++)
           best = Math.max(best, liftAt(d0 + (d1 - d0) * k / 32));
-      if (best >= SPEED_BUMP.heightM) break; // cannot climb higher
+      if (best >= 0.14) break; // r240: city top is the highest surface
     }
     return best;
   };
