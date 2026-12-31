@@ -465,6 +465,7 @@ for (const name of ['sitIdle','driving']){
   let toeRAllMin = 9; // r251: أصابع اليمنى على المدة كاملة لا الركوع فقط
   let wrenchTipYMin = 9; // طرف فك المفتاح لا يغوص في الأرض (r245)
   const jawLo=[9,9,9], jawHi=[-9,-9,-9]; let jawPrev=null, jawSpeedMax=0; // r262 مدى فك الشغل
+  let jawCoreLo=9, jawCoreHi=-9, jawDipLo=9; // r273 نواة شغل/هبوط منفصلان عن الانسحاب
   // r256/shahd-1957 (seq1233): أدنى رأس في الشبكة المجلّدة الفعلية
   // أسفل الجسم — نقطة الأصابع التحليلية مركز حلقة الطرف لا قاعها
   // (فرق 10.5مم) فكانت تخفي غوص الحذاء وكمّ البنطلون. الرؤوس من
@@ -509,7 +510,10 @@ for (const name of ['sitIdle','driving']){
         for (let k=0;k<3;k++){ jawLo[k]=Math.min(jawLo[k],jaw[k]); jawHi[k]=Math.max(jawHi[k],jaw[k]); }
         if (jawPrev) jawSpeedMax = Math.max(jawSpeedMax,
           Math.hypot(...jaw.map((a,k)=>a-jawPrev[k])) / (CLIPS.fixing.dur/630));
-        jawPrev = jaw; }
+        jawPrev = jaw;
+        if (t >= 1.8 && t <= 4.4) { jawCoreLo=Math.min(jawCoreLo,jaw[2]);
+          jawCoreHi=Math.max(jawCoreHi,jaw[2]); }
+        if (t >= 3.6 && t <= 3.9) jawDipLo=Math.min(jawDipLo,jaw[2]); }
     }
     if (t >= 1.6 && t <= 4.6) {
       toeRMin = Math.min(toeRMin, spR.toe[1]);
@@ -650,6 +654,14 @@ for (const name of ['sitIdle','driving']){
     && FIXING_JAW_TARGET_Z===0.695, 'jaw depth table');
   assert.ok(jawHi[2]<0.715 && jawHi[2]-jawLo[2]<0.18,
     `jaw depth corrected ${jawLo[2]}..${jawHi[2]}`);
+  // r273/shahd-2142 (seq1326): نواة الشغل وحدها بلا خلط
+  // الانسحاب — عمق مستقر قرب وجه الصامولة وهبوط 3.6-3.9ث
+  // مرفوع، بلا ادعاء تعشيق أو تلامس
+  assert.ok(jawCoreLo>=0.678 && jawCoreHi<=0.712
+    && jawCoreHi-jawCoreLo<=0.032 && jawDipLo>=0.678,
+    `jaw core depth ${jawCoreLo}..${jawCoreHi} dip ${jawDipLo}`);
+  worst.fixingJawCore = [+jawCoreLo.toFixed(3), +jawCoreHi.toFixed(3),
+    +jawDipLo.toFixed(3)];
   worst.fixingJaw = jawLo.map((v,k)=>[+v.toFixed(3),+jawHi[k].toFixed(3)]);
   // هدف أقرب عجلة: أمامي/خلفي وجانب صحيح وبديل منتهٍ
   { const out={};
