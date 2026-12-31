@@ -507,10 +507,13 @@ export function pedStopDistance(speed) {
  *  also covers a whole 0.05 s unbraked frame at 30 km/h) + the
  *  profile's own stopping distance. At 30 km/h: 9.59 m (r200: 7.66).
  *  At standstill the old 2.7 m box is kept exactly, so pull-away and
- *  the walker-steps-aside escape behave as before. */
+ *  the walker-steps-aside escape behave as before. But a car still
+ *  ROLLING at <=0.35 m/s keeps the formula reach (~3.5 m): dropping
+ *  to the 2.7 m box the moment braking crosses 0.35 let it creep
+ *  ~0.2 m past the stop point toward the ped (r206 sim). */
 export function pedDetectionReach(speed) {
   const v = Math.abs(finite(speed));
-  if (v <= 0.35) return 2.7;
+  if (v <= 0.02) return 2.7;
   return 2.35 + PED_STOP_MARGIN + v / 30 + 0.15 + pedStopDistance(v);
 }
 export function pedBlocksDrive(along, side, intended, speed = 0) {
@@ -553,6 +556,23 @@ export function pedBrakeSpeed(speed, dt) {
     left -= h;
   }
   return Math.sign(v) * mag;
+}
+
+/** Whether the host must freeze the car's POSITION while ped-braking.
+ *  r199 froze it every step (reset to the pre-step position), which
+ *  silently cancelled the r202 profile: speed decayed on the HUD but
+ *  the car never travelled, an invisible wall at detection reach
+ *  (~9.6 m at 30 km/h). Travel is the point of graded braking, so
+ *  freeze only when the remaining travel no longer matters or safety
+ *  does: near standstill (<=0.35 m/s, where r199's anti-creep hold
+ *  belongs), or bumper gap already at the 1 m stop margin (a ped who
+ *  stepped in late / walks toward the car: emergency hold, speed
+ *  still decays in place). Unknown ahead fails safe to the old hold.
+ *  ahead = blocker distance from car centre along travel direction. */
+export function pedBrakeHoldPosition(speed, ahead) {
+  if (!Number.isFinite(ahead)) return true;
+  if (Math.abs(finite(speed)) <= 0.35) return true;
+  return ahead - 2.35 <= PED_STOP_MARGIN;
 }
 
 /** Which way to rotate the nose to escape a wall/traffic car the taxi
