@@ -421,6 +421,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.cornicheCarts, 13);
   assert.equal(city.stats.beachTowels, city.stats.umbrellas);
   assert.equal(city.stats.planterJambClearance, .09); // 18:00 حافة القصيص 9سم عن وجه قائم البوابة (المصدّم 4سم)
+  assert.equal(city.stats.planterPotHeight, .34); // 18:15 قصيص .34م لا .50م
+  assert.equal(city.stats.planterGreeneryVisible, .33); // 18:15 خضرة باينة .33م لا .17م، والقمة .85م ثابتة
   assert.ok(city.stats.sidewalkPlanters > 10,
     `planters ${city.stats.sidewalkPlanters}`);
   const planters = city.plan.colliders.filter(k => k.kind === 'planter');
