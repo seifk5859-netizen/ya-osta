@@ -1,0 +1,57 @@
+// حزمة (as) تمارا: أعمدة الإشارات بره المنحدر القطري (seq961) +
+// تدقيق البولاردز على الأسفلت بالمتر (seq963)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { planTrafficSignals, SIGNAL } from '../src/roads/signals.mjs';
+import { planCornerBollards, planCurbRamps, ZEBRA } from '../src/roads/markings.mjs';
+
+const CENTERS = [-180, -120, -60, 0, 60, 120, 180];
+const HALF_ROAD = 7;
+
+// نقطة داخل بصمة وتد منحدر (مستطيل مدوّر بـ ry، نفس اتفاقية الرسم)
+const inWedge = (p, w, margin = 0) => {
+  const dx = p.x - w.x, dz = p.z - w.z;
+  const c = Math.cos(w.ry), s = Math.sin(w.ry);
+  const lx = dx * c - dz * s, lz = dx * s + dz * c;
+  return Math.abs(lx) <= w.sx / 2 + margin && Math.abs(lz) <= w.sz / 2 + margin;
+};
+
+test('signal poles clear the diagonal curb ramps and zebras', () => {
+  const { junctions, heads } = planTrafficSignals(CENTERS);
+  assert.equal(junctions.length, 9);
+  assert.equal(heads.length, 36);
+  const diag = planCurbRamps(CENTERS).wedges.filter(w => w.kind === 'curb-ramp-diagonal');
+  assert.ok(diag.length > 0);
+  for (const h of heads) {
+    const p = { x: h.poleX, z: h.poleZ };
+    // لا عمود على بصمة منحدر قطري (كان 36/36 عند 8.2/8.2)
+    assert.ok(!diag.some(w => inWedge(p, w, 0.16)),
+      `pole ${h.junction} ${h.approach} on ramp at ${p.x},${p.z}`);
+    // بره الأسفلت في المحورين وبره نطاق الزيبرا
+    const dx = Math.abs(p.x - h.cx), dz = Math.abs(p.z - h.cz);
+    assert.ok(dx > HALF_ROAD && dz > HALF_ROAD, `pole on asphalt ${p.x},${p.z}`);
+    const inZebra = (dx <= 6.3 && dz >= ZEBRA.bandInner && dz <= ZEBRA.bandInner + ZEBRA.bandDepth)
+      || (dz <= 6.3 && dx >= ZEBRA.bandInner && dx <= ZEBRA.bandInner + ZEBRA.bandDepth);
+    assert.ok(!inZebra, `pole in zebra ${p.x},${p.z}`);
+    // إزاحة بعيدة على محور السير، عرضية على الآخر
+    const far = h.axis === 'ns' ? dz : dx, cross = h.axis === 'ns' ? dx : dz;
+    assert.ok(Math.abs(far - SIGNAL.poleFarOffset) < 1e-9, 'far ' + far);
+    assert.ok(Math.abs(cross - SIGNAL.poleOffset) < 1e-9, 'cross ' + cross);
+  }
+});
+
+test('corner bollards: 336, none on asphalt, >=0.32m edge clearance', () => {
+  const bollards = planCornerBollards(CENTERS);
+  assert.equal(bollards.length, 336);
+  const diag = planCurbRamps(CENTERS).wedges.filter(w => w.kind === 'curb-ramp-diagonal');
+  for (const b of bollards) {
+    // الأسفلت = شريط رأسي |x-c|<7 أو أفقي |z-c|<7 لأي مركز طريق
+    const clearX = Math.min(...CENTERS.map(c => Math.abs(b.x - c))) - HALF_ROAD;
+    const clearZ = Math.min(...CENTERS.map(c => Math.abs(b.z - c))) - HALF_ROAD;
+    assert.ok(clearX > 0 && clearZ > 0, `bollard on asphalt ${b.x},${b.z}`);
+    // نصف قطر العمود 0.13م: حافته تفضل بره الأسفلت بـ 0.32م على الأقل
+    assert.ok(Math.min(clearX, clearZ) - 0.13 >= 0.32 - 1e-9,
+      `bollard edge clearance ${b.x},${b.z}`);
+    assert.ok(!diag.some(w => inWedge(b, w)), `bollard on ramp ${b.x},${b.z}`);
+  }
+});
