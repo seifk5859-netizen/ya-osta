@@ -165,10 +165,10 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
 
 /* زوايا المشي/الجري: phase طور الخطوة، run 0..1. طول الخطوة بيكبر
    مع الجري والركبة بتنثني أكتر في التأرجح، والدراعات عكس الرجلين. */
-export function gaitAngles(phase = 0, run = 0) {
+export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.isFinite(amp) ? Math.min(1, Math.max(0, amp)) : 1; /* r310 سعة مشية من طول الخطوة الفعلي */
   const r = clamp(run, 0, 1), p = Number.isFinite(phase) ? phase : 0;
   const s = Math.sin(p), c = Math.cos(p);
-  const thighAmp = lerp(0.42, 0.78, r), armAmp = lerp(0.34, 0.62, r);
+  const thighAmp = lerp(0.42, 0.78, r) * amp310, armAmp = lerp(0.34, 0.62, r) * amp310;
   // r269 طور الركبة كان معكوسًا: ثني كبير في الوقوف وقدم تجر في التأرجح.
   // دلوقتي الوقوف شبه مفرود (0.08..0.18) وذروة الثني في منتصف التأرجح.
   const knee = ph => 0.06 + lerp(0.62, 1.18, r) *
@@ -183,7 +183,7 @@ export function gaitAngles(phase = 0, run = 0) {
     forearmLX: lerp(-0.32, -0.95, r) - 0.14 * Math.max(0, s),
     forearmRX: lerp(-0.32, -0.95, r) - 0.14 * Math.max(0, -s),
     hipsY: 0.94 - lerp(0.018, 0.045, r) + lerp(0.016, 0.05, r) * Math.abs(c),
-    hipsRotY: 0.10 * s, hipsRotZ: 0.055 * c,
+    hipsRotY: 0.10 * amp310 * s, hipsRotZ: 0.055 * amp310 * c,
     chestX: lerp(0.07, 0.24, r), chestRotY: -0.085 * s, headY: 0.03 * s,
   };
 }
@@ -247,8 +247,8 @@ export function poseHeroDrive(hero, steer = 0, gearT = 0, opts = {}) {
   return a;
 }
 
-export function poseHeroGait(hero, phase = 0, run = 0) {
-  const b = hero.userData.bones, a = gaitAngles(phase, run);
+export function poseHeroGait(hero, phase = 0, run = 0, amp = 1) {
+  const b = hero.userData.bones, a = gaitAngles(phase, run, amp); /* r310 المضيف يمرر gaitAmp */
   resetBones(b);
   b.hips.position.y = a.hipsY;
   b.hips.rotation.y = a.hipsRotY; b.hips.rotation.z = a.hipsRotZ;

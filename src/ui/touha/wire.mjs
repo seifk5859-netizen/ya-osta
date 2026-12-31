@@ -514,9 +514,9 @@ function attachTouhaUiInner(opts = {}) {
       if (ownAudio) { try { snd.close?.(); } catch {} }
       legacy.forEach((el, i) => { try { if (el.style) el.style.cssText = legacyDisplay[i]; } catch {} }); /* r256 استعادة cssText كاملة فالهدف المخفي بصريًا يرجع زي ما كان */ // استعادة قبل callbacks: إعادة تركيب داخل onOffer تخفيها تاني لا تُطمس
       if (openX) safe(() => onToggle?.(false));
-      if (offerX) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: offerX }));
-      if (nextX) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: nextX }));
-      if (jobX) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: jobX }));
+      if (offerX && !hostStale) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: offerX })); /* r310 destroy تبويب stale كان يلغي شغل التبويب الحي بإعلانات انتهاء */
+      if (nextX && !hostStale) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: nextX }));
+      if (jobX && !hostStale) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: jobX }));
     },
   };
   return api;

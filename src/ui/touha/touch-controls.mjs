@@ -490,9 +490,9 @@ export function reduceTouchEvent(state, ev = {}) {
     const q = Math.round(raw * 100) / 100; w.value = Math.abs(q) < 0.04 ? 0 : q;
     state.lastSteer = Math.sign(w.value) || state.lastSteer; return state; }
   if (type === 'wheelUp') { const w = state.wheel;
-    if (w.pointer !== null && samePid(w.pointer, pointerId)) w.pointer = null; return state; } // القيمة تفضل وترجع تدريجيًا بـstepWheelReturn
+    if (w.pointer !== null && samePid(w.pointer, pointerId)) { w.pointer = null; w.returning310 = true; } return state; } /* r310 رجوع طارة نحو زر توجيه ممسوك لا قفزة عكسية */
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
-  if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
+  if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); /* r310 مسح كبت الجري عند الانزلاق كان يحييه بهزّة لفراغ والعودة والزر مطفي */ // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
     if (state.deadUntilUp208?.has(pointerId)) /* r270 إصبع وضع قديم كان ينزلق للبنزين/الفرامل فيسوق بلا دوسة جديدة */ { clearPointer(state, pointerId); return state; } /* r208 إصبع وضع قديم لا يفعّل زر الوضع الجديد بالانزلاق */
     if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.size > 0 && !state.held.clutch.has(pointerId)) { clearPointer(state, pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); return state; } /* r256 انزلاق أي إصبع (بنزين/كلاكس) لزر الغيار كان ينقّل ويحرر دواسته: النقلة بالانزلاق من إصبع الدبرياش بس، والدوسة المباشرة زي ما هي */
@@ -526,7 +526,7 @@ export function reduceTouchEvent(state, ev = {}) {
     state.edgeOrigin.delete(pointerId); /* lensFix148 انزلاق لأي HOLD يبطل أصل edge/رمادي */
     // انزلاق داخلًا لا يبدّل latch: زحلقة إبهام من فرامل لفرامل يد جارتها كانت تركن العربية بالغلط؛ التبديل لدوسة مباشرة بس، والعضوية لحظية طول الصباع فوقه
     state.held[control].add(pointerId);
-    if (state.slideHeld[control]) state.slideHeld[control].add(pointerId);
+    if (state.slideHeld[control] && !state.slideSuppressed[control]?.has(pointerId)) state.slideHeld[control].add(pointerId); /* r310 منزلق مكبوت لا يرجع لحظيًا بالانزلاق */
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       if (prevDrag && prevDrag.base === base) { prevDrag.seq = ++state.steerSeq; prevDrag.off = Number.isFinite(prevDrag.dxLast) ? Math.max(-128, Math.min(128, prevDrag.dxLast)) : (prevDrag.value - base) * 64; prevDrag.anchorDx = 0; state.steerDrag[pointerId] = prevDrag; } // r76 سفر ميت مقصوص: غير المقصوص كان يجمّد اللفة كاملة // رجوع بعد انزلاق: أصل DOM جديد + off يحفظ القيمة بلا قفزة
       else state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; if (state.wheel.pointer === null) state.wheel.value = 0; /* r231 انزلاق لتوجيه يلغي رجوع الطارة */
@@ -580,6 +580,7 @@ export function reduceModeSwitch(state) {
   for (const k of EDGE) for (const pid of state.edge[k] ?? []) state.deadUntilUp208.add(pid); // r220 إصبع غيار/كلاكس نازل كان يتحول لجري بعد النزول من العربية بالانزلاق
   for (const k of EDGE) for (const pid of state.slideEdge?.[k] ?? []) state.deadUntilUp208.add(pid); /* r300 إصبع slideEdge كان يسوق بلا دوسة جديدة بعد تبديل الوضع */
   for (const pid of state.greyInteractPids300 ?? []) state.deadUntilUp208.add(pid);
+  { const shared310 = new Set(); for (const k of ['gas','brake','left','right']) for (const pid of state.held[k] ?? []) shared310.add(pid); for (const pid of state.active ?? []) if (!shared310.has(pid)) state.deadUntilUp208.add(pid); } /* r310 إصبع active-only كان ينجو من تبديل الوضع ويفعّل زر الوضع الجديد بالانزلاق */
   for (const k of ['clutch', 'run', 'handbrake']) state.held[k]?.clear();
   for (const k of EDGE) state.edge[k]?.clear();
   for (const k of EDGE) state.slideEdge?.[k]?.clear();
@@ -597,10 +598,12 @@ export function reduceModeSwitch(state) {
     : state.held.right?.size ? 1 : state.held.left?.size ? -1 : 0;
   return state;
 }
-export function stepWheelReturn(state, dt) { // r205 إفلات الطارة: رجوع خطي 2.2/ث للصفر، لا قفزة ولا تعليق
-  const w = state?.wheel; if (!w || w.pointer !== null || !Number.isFinite(w.value) || w.value === 0) return w?.value ?? 0;
+export function stepWheelReturn(state, dt) { const w = state?.wheel; if (!w || w.pointer !== null || !Number.isFinite(w.value)) return w?.value ?? 0;
+  const target310 = state.held?.left?.size && !state.held?.right?.size ? -1 : state.held?.right?.size && !state.held?.left?.size ? 1 : 0; /* r310 رجوع نحو قيمة زر التوجيه الحالي */
+  if (w.value === target310) { w.returning310 = false; return w.value; }
   const step = 2.2 * (Number.isFinite(dt) ? Math.min(0.1, Math.max(0, dt)) : 0);
-  w.value = Math.abs(w.value) <= step ? 0 : Math.round((w.value - Math.sign(w.value) * step) * 1000) / 1000;
+  const d310 = target310 - w.value; w.value = Math.abs(d310) <= step ? target310 : Math.round((w.value + Math.sign(d310) * step) * 1000) / 1000;
+  if (w.value === target310) w.returning310 = false;
   return w.value; }
 export function deriveDriveInput(state) {
   if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false, clutch: false };
@@ -609,7 +612,7 @@ export function deriveDriveInput(state) {
   const ls = Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0;
   const drag = dragOf(state); // الأحدث بـseq، بلا تخصيص كل فريم
   const wheelV = state.wheel && Number.isFinite(state.wheel.value) ? Math.min(1, Math.max(-1, state.wheel.value)) : 0;
-  const steer = ((state.wheel?.pointer !== null && state.wheel?.pointer !== undefined)) || (wheelV !== 0 && !leftOn && !rightOn) ? wheelV /* r242 طارة ممسوكة في المنتصف كانت تسلّم لزر توجيه بقفزة كاملة */ /* r219 طارة في المنتصف/راجعة كانت تلغي أزرار التوجيه ثم قفزة */ // r205 طارة مسحوبة/راجعة تغلب أزرار التوجيه، والبنزين/الفرامل مستقلان
+  const steer = ((state.wheel?.pointer !== null && state.wheel?.pointer !== undefined) || state.wheel?.returning310) || (wheelV !== 0 && !leftOn && !rightOn) ? wheelV /* r310 أثناء رجوع الطارة تغلب زر التوجيه فلا قفزة */ /* r242 طارة ممسوكة في المنتصف كانت تسلّم لزر توجيه بقفزة كاملة */ /* r219 طارة في المنتصف/راجعة كانت تلغي أزرار التوجيه ثم قفزة */ // r205 طارة مسحوبة/راجعة تغلب أزرار التوجيه، والبنزين/الفرامل مستقلان
     : drag && Number.isFinite(drag.value) && (leftOn || rightOn) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
   return { gas: (h.gas?.size ?? 0) > 0, brake, /* r219 كبت البنزين عند الفرامل كان يحوّل بنزين+فرامل لمس لريفرس أوتوماتيك: المضيف يبوّب throttle/reverse بنفسه */ handbrake: !!state.handbrakeLatch, /* r256 انزلاق إبهام الفرامل فوق فرامل اليد كان يشدها لحظيًا بصمت بلا لاتش ولا تحذير: دوسة مباشرة toggle بس (seq227) */ // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل

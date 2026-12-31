@@ -202,7 +202,7 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
       else { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; } }
   } else if (hasPole) { ex = PERP_A.x; ey = PERP_A.y; ez = PERP_A.z; }
   else if (hasPrev) { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; }
-  else { const d = Math.abs(ay) < 0.9 ? UP3 : BACK3; perpInto(d.x, d.y, d.z, ax, ay, az, PERP_A);
+  else { const k310 = Math.min(1, Math.max(0, (Math.abs(ay) - 0.8) / 0.15)), sm310 = k310 * k310 * (3 - 2 * k310); const d = { x: 0, y: 1 - sm310, z: sm310 }; perpInto(d.x, d.y, d.z, ax, ay, az, PERP_A); /* r310 أساس كوع احتياطي كان يبدّل حادًا عند |axis.y|=0.9 فيقفز 298مم */
     ex = PERP_A.x; ey = PERP_A.y; ez = PERP_A.z; }
   o.elbowDirX = ex; o.elbowDirY = ey; o.elbowDirZ = ez;
   o.elbowX = sx + ax * a + ex * h; o.elbowY = sy + ay * a + ey * h; o.elbowZ = sz + az * a + ez * h;
@@ -240,7 +240,7 @@ function buildIkResult(o) {
 export function solveArmIK3D(shoulder, target, poleDir = DOWN3, arm = ARM, opts = {}) {
   const sx = sane(shoulder?.x), sy = sane(shoulder?.y), sz = sane(shoulder?.z);
   ikCore(sx, sy, sz, sane(target?.x, sx), sane(target?.y, sy), sane(target?.z, sz),
-    sane(poleDir?.x, 0), sane(poleDir?.y, -1), sane(poleDir?.z, 0), arm, opts?.prevElbowDir, IK_TMP);
+    sane(poleDir?.x, 0), sane(poleDir?.y, poleDir && typeof poleDir === 'object' && 'y' in poleDir ? -1 : 0), sane(poleDir?.z, 0), arm, opts?.prevElbowDir, IK_TMP); /* r310 poleDir جزئي {z:1} كان يملأ y=-1 خفية فيبعد الكوع 162مم */
   return buildIkResult(IK_TMP);
 }
 
@@ -804,7 +804,7 @@ export function doorHandleGrip(handle, opts = {}) {
   let up;
   if (barDir) { up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
-    if (up.y < 0) { up = scale3(up, -1); barDir = scale3(barDir, -1); } } /* r302 إشارة barDir كانت تقلب اليد رأسًا على عقب لنفس القضيب فيزيائيًا */
+    if (o.kind === 'lever') { if (up.y < 0) up = scale3(up, -1); } else { const d310 = normal.y; up = norm3({ x: -normal.x * d310, y: 1 - normal.y * d310, z: -normal.z * d310 }, up); } } /* r310 ذراع باب موجّهة لا تُقلب (كف عند جهة الذراع)، وسحب up من الأعلى العالمي فلا قفزة رسغ عند عبور القضيب للعمودي */
   else { const d = up0.x * normal.x + up0.y * normal.y + up0.z * normal.z; // r72 up إسقاط عالمي بلا قلب إشارة: إطار لا ينقلب والباب بيفتح
     up = norm3({ x: up0.x - normal.x * d, y: up0.y - normal.y * d, z: up0.z - normal.z * d }, RIGHT3);
     barDir = norm3({ x: up.y * normal.z - up.z * normal.y, y: up.z * normal.x - up.x * normal.z, z: up.x * normal.y - up.y * normal.x }, RIGHT3); }

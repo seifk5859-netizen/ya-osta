@@ -73,7 +73,7 @@ export function createHeroController(opts = {}) {
       try { touch.setEnabled?.(hostEnabled && !destroyed); } catch {} }
     return g;
   };
-  const ownerToken = {};
+  const ownerToken = {}; const prevOwner310 = (touch && (typeof touch === 'object' || typeof touch === 'function')) ? touchOwners.get(touch) : undefined; /* r310 مكدّس مالكي لمس */
   if (touch && (typeof touch === 'object' || typeof touch === 'function')) touchOwners.set(touch, ownerToken);
   const ownsTouch = () => !touch || touchOwners.get(touch) === ownerToken;
   apply();
@@ -100,7 +100,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (next !== 'drive' && next !== 'foot' && next !== 'motorcycle') return { ok: false, reason: 'unknown_mode' };
       if (next === mode) return { ok: true, mode, grip: gripNow() }; /* r302 مضيف يزامن الوضع كل فريم كان يقتل لاتش الجري ويفك الحزام بلا سبب */
-      { const vs302 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (next === 'foot' && Number.isFinite(vs302) && Math.abs(vs302) > 1) return { ok: false, reason: 'moving' }; } /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
+      { const vs302 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if ((next === 'foot' || (mode !== 'foot' && next !== mode)) && Number.isFinite(vs302) && Math.abs(vs302) > 1) return { ok: false, reason: 'moving' }; } /* r310 انتقال drive↔motorcycle بلا بوابة سرعة */ /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 ركوب أثناء جري 4.2 كان يصفر السرعة لحظيًا بلا باب */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
@@ -123,7 +123,7 @@ export function createHeroController(opts = {}) {
       const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7; doorLeft = 0; /* r197 مسكة فتيس كانت تموت مختفية ورا مسكة باب الركوب 0.8ث: اليد تنتقل للفتيس */
       return { ok: true, grip: apply() };
     },
-    doorPull(seconds = 0.8) { // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
+    doorPull(seconds = 0.8, opts = null) { { const vs310 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (mode === 'drive' && Number.isFinite(vs310) && Math.abs(vs310) > 1) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }; /* r195 الركوب: قفل باب من جوه مسكة حقيقية لا مرفوضة */
       if (phoneOpen) return { ok: false, reason: 'phone_open' };
@@ -143,8 +143,7 @@ export function createHeroController(opts = {}) {
       if (prevCarry !== next) { try { audio?.sfx?.(next === 'none' ? 'carrySet' : 'carryLift'); } catch {} } // رفع/حط الحمل يصوّت من الحدث نفسه
       return { ok: true, carry, grip: apply() };
     },
-    setStrap(on) { // مسك/فك حزام ميكروباص باليد الشمال وانت واقف
-      if (destroyed) return { ok: false, reason: 'destroyed' };
+    setStrap(on) { if (destroyed) return { ok: false, reason: 'destroyed' }; if (on === undefined) return { ok: true, strap, grip: gripNow() }; /* r310 setStrap(undefined) كان يفك الحزام صامتًا */
       const want = hostBool(on);
       if (want && mode !== 'foot') return { ok: false, reason: 'not_on_foot' };
       if (want && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 حزام أثناء الجري */
@@ -256,7 +255,7 @@ export function createHeroController(opts = {}) {
       hero.lean = 0; hero.turnLean = 0; hero.moving = false; } catch {} // بطل مجمّد لا يمنع استرجاع اللمس // بطل مجمّد لا يمنع استرجاع اللمس
       try { setGrip(hero, mode === 'drive' ? 'steering' : mode === 'motorcycle' ? 'motorcycle' : carry);
         animator.setGrip(hero.grip, 0); animatorLeft.setGrip(mode === 'drive' ? 'steering' : mode === 'motorcycle' ? 'motorcycle' : 'none', 0); /* r242 تدمير موتوسيكل كان وضعيتين none */
-      } catch {} finally { if (touch && ownsTouch()) { touchOwners.delete(touch); safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } } // r65: grip setter رامٍ لا يمنع استرجاع اللمس // بوابة مضيف قائمة لا تُفتح بالتدمير؛ mount يرجّع لمسًا متبنّى لأصله بعده // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
+      } catch {} finally { if (touch && ownsTouch()) { if (prevOwner310) touchOwners.set(touch, prevOwner310); else touchOwners.delete(touch); /* r310 تدمير سارق لمس كان يقتل مالكه الأصلي للأبد */ safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled && origTouchEnabled)); /* r310 تدمير أثناء بوز كان يترك اللمس معطّلًا للأبد */ } } // r65: grip setter رامٍ لا يمنع استرجاع اللمس // بوابة مضيف قائمة لا تُفتح بالتدمير؛ mount يرجّع لمسًا متبنّى لأصله بعده // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
     },
   };
 }

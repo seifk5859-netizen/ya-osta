@@ -8,7 +8,7 @@ export function createHeroState() {
   // 0.5=القدم التانية — لثني الركبة)، cadence: خطوات/ثانية.
   return { x: 0, z: 0, vx: 0, vz: 0, ax: 0, az: 0, heading: 0, turnRate: 0,
            lean: 0, turnLean: 0, gaitPhase: 0, cadence: 0, stepCount: 0, // عدّاد خطوات تراكمي: المضيف يبني طور poseWalk (دورة=خطوتان) بلا انزلاق
-           stamina: 1, exhausted: false, grip: 'none', moving: false, stride: 0 };
+           stamina: 1, exhausted: false, grip: 'none', moving: false, stride: 0, gaitAmp: 0 }; /* r310 سعة مشية تتناسب مع طول الخطوة */
 }
 // طول الخطوة متصل مع السرعة: كان يقفز 0.72→1.05م عند تجاوز سرعة المشي بشعرة
 // فالإيقاع ينهار 1.9→1.3 خطوة/ث رغم إن السرعة زادت. دلوقتي: مشي 0.72م/1.95،
@@ -203,7 +203,7 @@ function fillResult(out, state, speed, hit, footfalls) {
   out.lean = state.lean; out.turnLean = state.turnLean; out.turnRate = state.turnRate;
   out.gaitPhase = state.gaitPhase; out.cadence = state.cadence; out.stepCount = Number.isFinite(state.stepCount) ? state.stepCount : 0;
   out.stepInterval = (state.phaseRate224 || 0) > 0.2 ? 1 / state.phaseRate224 : (state.cadence > 0.2 ? 1 / state.cadence : 0); /* r285 فاصل خطوة من إيقاع منعّم كان يكذب +97% أثناء التسارع */
-  out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = speed > 0.02 ? Math.atan2(state.vx, state.vz) : state.heading; out.misalign = speed > 0.02 ? Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))) : 0; /* r242 واقف كان misalign حتى 180 درجة من atan2(0,0) */ /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
+  out.gaitAmp = Number.isFinite(state.gaitAmp) ? state.gaitAmp : 0; out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = speed > 0.02 ? Math.atan2(state.vx, state.vz) : state.heading; out.misalign = speed > 0.02 ? Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))) : 0; /* r242 واقف كان misalign حتى 180 درجة من atan2(0,0) */ /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
   return out;
 }
 
@@ -244,7 +244,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     const st = fin(state.stride); state.gaitPhase = st > 0 && st <= 1.05 ? (st / 0.72) % 1 : 0; } // حفظ قديم: الطور من stride
   const startX = state.x, startZ = state.z;
   const step = dt === Infinity ? 0.1 : Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // Infinity كأي قفزة ضخمة: سقف لا تجميد
-  if (step === 0) { state.moving = false; if (!Object.hasOwn(GRIP_RULES, state.grip)) state.grip = 'none'; // بحث جدول بدل includes كل خطوة (hasOwn: toString لا ترث قاعدة)
+  if (step === 0) { /* r310 dt=0 كان يكتب moving=false فيومض وضع الوقوف والسرعة باقية */ if (!Object.hasOwn(GRIP_RULES, state.grip)) state.grip = 'none'; // بحث جدول بدل includes كل خطوة (hasOwn: toString لا ترث قاعدة)
     if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     return fillResult(out, state, 0, false, 0); } // dt=0: لا كتابة سرعة شبحية
   let ix = fin(input?.x), iz = fin(input?.z);
@@ -574,7 +574,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
-  state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
+  state.gaitAmp = turningInPlace && speed <= 0.35 ? 0.45 : Math.min(1, Math.max(0, strideLen / (speed > SPEEDS.walk ? 1.25 : 0.72))); /* r310 تأرجح رجل ثابت كان انزلاق قدم ضعفين لخمسة في الزحف */ state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
   const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(4.6, Math.abs(state.turnRate) / 0.6) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
   if (!state.moving && !turningInPlace) { state.phaseRate224 = 0; state.strideLen224 = strideLen; } /* r242 حقول طور قديمة بعد الوقوف كانت آخر قيم جري */
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
