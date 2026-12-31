@@ -389,6 +389,8 @@ const roadCenters = city.plan.roadCenters;
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحاتها، حتمية بلا rnd
 const medianLamps = planMedianLamps(medianPlan); // 12 عمودًا بذراعين على الجزيرة
+city.stats.medianLamps = medianLamps.length; // حزمة t: stats.lamps يعكس المرسوم كله
+city.stats.lamps += medianLamps.length; // 76 مدينة (64 شارع + 12 كورنيش) + 12 جزيرة = 88
 const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }); // بقعة نور أرضية، شدتها من عامل الغسق
 
 /* خطوط طريق تمارا (8a465c1): منتصف + حواف InstancedMesh واحدة، بلا تقاطعات */
