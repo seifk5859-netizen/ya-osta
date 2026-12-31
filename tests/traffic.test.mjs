@@ -906,4 +906,28 @@ check('حزمة x: منتظر الشمال لا يقف داخل بوابة 4.2 (
   }
 });
 
+
+check('حزمة y: واقف قرب خط الوقوف لا يُعفى من إشغال الصندوق (seed2)', () => {
+  // هندسة زوج seed2 dt1/30: تاكسي مستقيم واقف s=50.92 على حافة 9
+  // وميكروباص بيلف شمال من حافة 4 لمخرج 50 قاطعًا حارته. قبل الإصلاح
+  // قرب التاكسي من خط الوقوف (stopDist=2.28) عفاه من إشغال الصندوق
+  // فعدّى أثناء اللفة وانتهى التداخل OBB -0.834 في الأسطول الكامل.
+  const taxi = makeVehicle(graph.edges[9], { s: 50.92, speed: 0, cruise: 10.4, type: 'taxi' });
+  taxi.nextEdge = graph.edges[5];
+  const micro = makeVehicle(graph.edges[4], { s: 56.4, speed: 1.8, cruise: 7.3, type: 'microbus' });
+  micro.nextEdge = graph.edges[50];
+  let min = Infinity, maxTaxiS = 0;
+  for (let f = 0; f < 30 * 8; f++) {
+    stepTraffic(graph, [taxi, micro], 1 / 30, () => 0);
+    const pa = vehiclePosition(graph, taxi), pb = vehiclePosition(graph, micro);
+    min = Math.min(min, Math.hypot(pa.x - pb.x, pa.z - pb.z));
+    if (micro.edge.id === 4)
+      maxTaxiS = Math.max(maxTaxiS, taxi.edge.id === 9 ? taxi.s : 60);
+  }
+  assert.ok(maxTaxiS <= 51.2, 'التاكسي اتحرك أثناء اللفة لحد s=' + maxTaxiS.toFixed(2));
+  assert.ok(min > 4.2, 'أقل مسافة مراكز: ' + min.toFixed(3));
+  assert.equal(taxi.edge.id, 5, 'التاكسي لازم يعدي بعد خروج الميكروباص، لا جمود');
+  console.log('   واقف عند s=' + maxTaxiS.toFixed(2) + ' أثناء اللفة، أقل مسافة', min.toFixed(3));
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
