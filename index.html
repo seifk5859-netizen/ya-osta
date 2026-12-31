@@ -1222,7 +1222,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r223 · 2026-12-31'; // r223 فوق r222: عبور إبهام الجركن 9مم بدل 3مم بلا مسّ أصابع، فوق r222 (r220/r221 اتاخدتا أثناء الجولة واتدمجت ثلاثيًا بلا مسح): حارس لمس بلا تكرار لا نهائي، إلغاء راكب راكب مرفوض، مهلة عرض تمشي على الرجلين، كولداون شحن يعيش reload، هوية تبويب مكرر بعد البدء، زر تحديث عند installed (seq948)
+const BUILD_STAMP = 'build r224 · 2026-12-31'; // r224 فوق r223: تنبؤ دخول الممر يحسب سرعة الماشي على محور العربية (مدى موسّع للقادم، لا شبح للمبتعد) فوق r223 عبور إبهام الجركن 9مم // r223 فوق r222: عبور إبهام الجركن 9مم بدل 3مم بلا مسّ أصابع، فوق r222 (r220/r221 اتاخدتا أثناء الجولة واتدمجت ثلاثيًا بلا مسح): حارس لمس بلا تكرار لا نهائي، إلغاء راكب راكب مرفوض، مهلة عرض تمشي على الرجلين، كولداون شحن يعيش reload، هوية تبويب مكرر بعد البدء، زر تحديث عند installed (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -4968,7 +4968,8 @@ function step(dt) {
         // قبل ما يدخل جوه هامش 1م فيشتغل تجميد الطوارئ. تنبؤي بس: لا عقوبة
         // قرب ولا تنحي، ولو وقف عند الرصيف السرعة صفر فيتحرر الفريم الجاي.
         const predict218 = !driveHit206 && pedEnteringCorridor(along162, side162,
-          velX218 * fz - velZ218 * fx, intended162, player.speed);
+          velX218 * fz - velZ218 * fx, intended162, player.speed,
+          { alongVel: velX218 * fx + velZ218 * fz }); // r224 مركبة سرعة الماشي على محور العربية: القادم نحوها يوسّع مدى الكشف بزمن الفرملة، والمبتعد بسرعتها أو أسرع لا فرملة شبحية له
         const hit206 = driveHit206 || predict218
           || pedClearanceBlock(along162, side162, intended162, player.speed);
         if (intended162 !== 0 && Math.abs(side162) < 1.3) pedNearestAhead213 = Math.min(pedNearestAhead213, along162 * intended162); // r213 حتى لو خارج مدى الكشف المتقلص قرب الوقوف
