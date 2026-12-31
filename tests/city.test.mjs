@@ -309,7 +309,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.frontageBoxes, plan.buildings.length * 4);
   assert.ok(city.stats.frontageVariants > 100,
     `frontageVariants ${city.stats.frontageVariants}`);
-  assert.equal(city.stats.frontageTris, plan.buildings.length * 36);
+  assert.equal(city.stats.frontageTris, plan.buildings.length * 32); // 14:30: جانبا الحزام المدفونان في عمودي الركن حُذفا (-4/مبنى)
   // كل صناديق الواجهة الملاصقة للحائط (مداخل/واجهات/محلات/
   // إطارات يفط) quads بلا ظهر: عدّها ومثلثاتها متسقان،
   // والتوفير مثلثان/صندوق عن صندوق trim وبطنه.
@@ -323,7 +323,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
   assert.equal(city.stats.facadeLowDropQuads, 4668);
   assert.equal(city.stats.facadeLowDropTris, 9336);
-  assert.ok(city.stats.lowSillQuads > 0, 'عتبات شبابيك دورَي الشارع في Low');
+  assert.equal(city.stats.lowSillQuads, 1018); // 14:30: عتبات أمامية دور1 + شبابيك 2-4 في Low (كانت 244)
+  assert.equal(city.stats.balconyLowQuads, 1148); // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
+  assert.equal(city.stats.hiddenFaceBoxes, 401); // وجوه مدفونة محذوفة موّلت العمق
+  assert.equal(city.stats.hiddenFaceTrisSaved, 3610);
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -373,8 +376,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
-  assert.equal(city.stats.openingFrameLow, 1152);
-  assert.equal(city.stats.openingFrameDetail, 6784);
+  assert.equal(city.stats.openingFrameLow, 1926); // 14:30: +774 إطار شباك أمامي أدوار 2-4 في Low
+  assert.equal(city.stats.openingFrameDetail, 6010);
   // LOD الفتحات الداخلية: زجاج ظهر/جار فوق الدور الثاني في detail
   // (يختفي Low ويرجع medium/high)، والمضاء يفضل في الأساسي.
   assert.ok(city.stats.openingInnerDetail > 2000,
