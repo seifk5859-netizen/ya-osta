@@ -1458,10 +1458,10 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
     for (let f = 0; f * 3.1 < WALL_H; f++) {
       if (shop && f === 0) continue; // أرضي المحل: شريطه وواجهته 3D
       const hb = hash01(variant * 100003 + f * 7919 + 17);
-      if (hb < .35) continue;
-      const bandC = ['255,240,214', '150,84,58', '46,125,140']
+      if (hb < .18) continue; // 17:00: أدوار سادة 35%->18% (فحص 03)
+      const bandC = ['255,240,214', '128,72,48', '46,125,140']
         [Math.floor(hash01(variant * 31337 + f * 104729) * 3) % 3];
-      const alpha = (.05 + hb * .07) * (brick ? .5 : shop ? .83 : 1);
+      const alpha = (.10 + hb * .12) /*17:00 سقف .22*/ * (brick ? .5 : shop ? .83 : 1);
       g.fillStyle = `rgba(${bandC},${alpha.toFixed(3)})`;
       g.fillRect(0, h - (f + 1) * 3.1 * pxM, w, 3.1 * pxM);
     }
@@ -1477,7 +1477,7 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
       // ظل متدرج تحت بروز البلاطة 0.45م: يُقرأ عمقًا من الشارع
       // حتى لو ذاب الخط الرفيع في mip الـLow (seq989).
       for (let k = 0; k < 3; k++) {
-        g.fillStyle = `rgba(70,52,36,${[.13, .08, .04][k]})`;
+        g.fillStyle = `rgba(70,52,36,${[.20, .12, .06][k]})`;
         g.fillRect(0, y + k * .15 * pxM, w, .15 * pxM);
       } }
     for (let i = 0; i < 18; i++) { // سيلان مطر رأسي
@@ -2174,15 +2174,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // هوية أرضية لكل حي بحدود متموّجة (districtAtWavy): لون بلاطة
   // البلوك يتبدل عند حد غير منتظم لا خط مستقيم، بصفر مثلثات/draw
   // calls (instanceColor قائم أصلًا) وبلا مساس بخطة المباني/المحلات.
-  const DISTRICT_GROUND = { corniche: 0xd8e4e2, market: 0xe8c9a0,
-    popular: 0xd9a583, upscale: 0xcdd8c4, residential: 0xe6d7b8 };
+  const DISTRICT_GROUND = { corniche: 0x9fd4c4, market: 0xe8c9a0,
+    popular: 0xd9a583, upscale: 0xb5d0a0, residential: 0xe6d7b8 };
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
     for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK) {
       walkMats.push(M(bx, .09, bz, BLOCK - ROAD_W, .18, BLOCK - ROAD_W)); // 46م: لا تتجاوز حافة الأسفلت
       walkColors.push(new THREE.Color(DISTRICT_GROUND[districtAtWavy(bx, bz).id]));
     }
   walkMats.push(M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)); // بلاطة الكورنيش
-  walkColors.push(new THREE.Color(0xffffff));
+  walkColors.push(new THREE.Color(0xf0dcb4)); // 17:00 بلاطة الكورنيش رمل دافئ لا أبيض (فحص 05)
   walkMats.push(M(0, -.1, 48, CITY_SIZE + 240, .1, CITY_SIZE + 144)); // أرض المدينة وهوامشها
   walkColors.push(new THREE.Color(0x9a8a6e));
   const walkMat = worldUV(std({ color: 0xcbbfa5, roughness: 1 }), 5.75, 2.875); // بلاطة رصيف
@@ -2451,7 +2451,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const underQ = [P(-hw, bl.y + .095, 0), P(hw, bl.y + .095, 0),
         P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
         paint.map(v => v * .52), [0, -1, 0]]; // بطن بلاطة بظل دافئ من لونها
-      if (bl.floor >= 4) { frontQ.lowDrop = true; balconyLowDropQuads++; }
+      if (bl.floor >= 5) { frontQ.lowDrop = true; balconyLowDropQuads++; } // 17:00: صدر دور4 يبقى في Low فيرسّخ سوره العائم (58 صدرًا، +116 مثلث Low، صفر chunk/draws، فحص 04)
       if (bl.floor >= 2) { underQ.lowDrop = true; balconyLowDropQuads++; }
       openingQuads.push(frontQ, underQ);
       balconyLowQuads += 2;
@@ -2474,9 +2474,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // .012 أمام detail فلا z-fighting ولا تداخل مع الخدين
         // (قمتهما .95) ولا الصدر (قمته .95)؛ quad واحد/بلكونة
         // ملحوم في خلايا الفتحات، صفر draw calls.
-        openingQuads.push(
-          [P(-hw, bl.y + .95, bl.depth + .012), P(hw, bl.y + .95, bl.depth + .012),
-           P(hw, bl.y + 1.11, bl.depth + .012), P(-hw, bl.y + 1.11, bl.depth + .012),
+        openingQuads.push( // 17:00: سور .16->.31م لأسفل بقمة ثابتة وبروز 8مم عن الصدر فلا z-fight (صفر مثلثات)
+          [P(-hw, bl.y + .80, bl.depth + .020), P(hw, bl.y + .80, bl.depth + .020),
+           P(hw, bl.y + 1.11, bl.depth + .020), P(-hw, bl.y + 1.11, bl.depth + .020),
            rgb(0x1f3a3a), [dir[0], 0, dir[1]]]);
         balconyLowQuads += 1;
       }

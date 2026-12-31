@@ -368,7 +368,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.facadeLowDropQuads, 3130); // 16:30: -393 سطح عمود ركن/تاج محذوف أصلًا لا ساقط في Low (كان 3523)
   assert.equal(city.stats.facadeLowDropTris, 6260);
   assert.equal(city.stats.lowSillQuads, 1018); // 14:30: عتبات أمامية دور1 + شبابيك 2-4 في Low (كانت 244)
-  assert.equal(city.stats.balconyLowQuads, 1148); // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
+  assert.equal(city.stats.balconyLowQuads, 1148);
+  assert.equal(city.stats.balconyLowDropQuads, 643); // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 532); // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
   assert.equal(city.stats.hiddenFaceTrisSaved, 7490); // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
   assert.equal(city.plan.colliders.filter(k =>
