@@ -69,6 +69,12 @@
   @media (max-height:420px){#top h1{display:none}#top .row{line-height:1.35}#top .stat{line-height:1.3} /* r85 لوحة علوي بخط كبير كانت تركب المينيماب 26px في landscape قصير */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
   @media (max-width:640px){#objective{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;text-align:center;font-size:14px;padding:7px 12px;max-width:calc(100vw - 196px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r86 حبة الهدف كانت تركب لوحة الفلوس وزر الموبايل في 360px: عمود أيسر تحت الصف العلوي */
   @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}#objective{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
+  @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
+  @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
+  /* تدقيق A: اتجاه محسوم — اللعب بالعرض أوسع رؤية والطول مدعوم؛ لا قفل قسري يكسر بورتريه،
+     لكن زر بدء اللودر لاصق دائمًا وبطاقة مضغوطة في landscape قصير فلا يقع تحت الطية */
+  #yaLoadStart,#yaLoadRetry{position:sticky;bottom:0;z-index:1;box-shadow:0 -10px 24px #101c28}
+  @media (max-height:420px) and (orientation:landscape){#yaLoader .ya-card{padding:12px 18px!important}#yaLoader h1{font-size:22px!important;margin:2px 0!important}#yaLoader .ya-icon{font-size:24px!important}#yaLoader .ya-intro{display:none}#yaLoadSteps{display:none!important}#yaLoadHelp{margin:6px 0!important}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -77,10 +83,10 @@
 <body>
 <!-- r84 شاشة تحميل حقيقية (سيف 2026-12-31): تقدم مربوط بمراحل bootPhase الفعلية وموارد الشبكة، زر بدء مقفول لحد الجاهزية، خطأ صريح وإعادة محاولة بدل شاشة سودا -->
 <div id="yaLoader" dir="rtl" role="dialog" aria-modal="true" aria-label="شاشة تحميل اللعبة" style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#07111dcc,#07111df2),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#fff">
-  <div style="background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
-    <div style="font-size:44px;line-height:1">🚖🌊</div>
+  <div class="ya-card" style="background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
+    <div class="ya-icon" style="font-size:44px;line-height:1">🚖🌊</div>
     <h1 style="margin:8px 0 4px;font-size:30px;color:#ffd54f">وردية بحر النور</h1>
-    <p style="margin:0 0 16px;opacity:.85;line-height:1.8">بنجهّز المدينة والتاكسي والناس… استنى لما الشريط يكمّل عشان الوردية تبدأ سليمة.</p>
+    <p class="ya-intro" style="margin:0 0 16px;opacity:.85;line-height:1.8">بنجهّز المدينة والتاكسي والناس… استنى لما الشريط يكمّل عشان الوردية تبدأ سليمة.</p>
     <div style="height:16px;background:#0009;border:1px solid #fff3;border-radius:99px;overflow:hidden" role="progressbar" aria-label="تقدم التحميل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="yaLoadBarWrap">
       <div id="yaLoadBar" style="height:100%;width:2%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .35s ease"></div>
     </div>
@@ -99,14 +105,21 @@
     </ul>
     <p id="yaLoadSlow" hidden role="status" style="background:#2a2110;border:1px solid #ffb300;color:#ffe082;border-radius:12px;padding:10px;line-height:1.8;font-size:14px"></p>
     <p id="yaLoadError" hidden style="background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:12px;padding:12px;line-height:1.8"></p>
+    <!-- تدقيق A: حالة الحفظ والتعليمات والتثبيت والوردية الجديدة داخل حالة «جاهز» نفسها،
+         فلا تبتلع شاشة التحميل شاشة البداية ولا تضيع اختياراتها في المسار الناجح -->
+    <p id="yaLoadSave" hidden style="font-size:14px;opacity:.92;line-height:1.8;margin:10px 0 0"></p>
+    <p id="yaLoadHelp" hidden style="font-size:14px;opacity:.88;line-height:1.9;margin:8px 0 0">🚖 الأسهم/WASD أو أزرار الشاشة للسواقة • F انزل/اركب • P موبايل • H كلاكس • C كاميرا • Esc استراحة<br>📱 اللعب بالعرض أوسع رؤية، والطول شغال برضه — لف الموبايل زي ما يريحك</p>
     <button id="yaLoadStart" disabled style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;min-height:52px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200;opacity:.45">بنحمّل… ⏳</button>
     <button id="yaLoadRetry" hidden style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة المحاولة 🔄</button>
-    <button id="yaInstallBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
-    <p id="yaInstallHint" hidden style="font-size:13px;opacity:.85;margin:10px 0 0"></p>
+    <div>
     <button id="yaLoadNewGame" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">🗑️ وردية جديدة (مسح الحفظ)</button>
+    <button id="yaLoadInstall" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
+    </div>
+    <p id="yaLoadInstallHint" hidden style="font-size:13px;opacity:.85;margin:10px 0 0;line-height:1.8"></p>
     <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65;margin:12px 0 0">build ?</p>
   </div>
 </div>
+<noscript><div dir="rtl" style="position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:#0b1622;color:#fff;font-family:system-ui,Tahoma,Arial,sans-serif;padding:20px;text-align:center"><p style="line-height:2;font-size:18px">🚖 وردية بحر النور محتاجة JavaScript عشان تشتغل.<br>فعّل JavaScript في المتصفح وحدّث الصفحة.</p></div></noscript>
 <script>
 (function () {
   var loader = document.getElementById('yaLoader');
@@ -119,36 +132,67 @@
   var startBtn = document.getElementById('yaLoadStart');
   var retryBtn = document.getElementById('yaLoadRetry');
   var newGameBtn = document.getElementById('yaLoadNewGame');
+  var installBtn = document.getElementById('yaLoadInstall');
+  var installHint = document.getElementById('yaLoadInstallHint');
+  var saveEl = document.getElementById('yaLoadSave');
+  var helpEl = document.getElementById('yaLoadHelp');
   var steps = Array.prototype.slice.call(document.querySelectorAll('#yaLoadSteps li'));
-  var pct = 2, ready = false, failed = false, resources = 0, textures = 0;
+  var pct = 2, ready = false, failed = false, started = false, resources = 0, textures = 0;
+  var newGameArmed = false;
   var arabicDigits = {'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9};
   function setPct(next, stage) {
-    if (failed) return;
-    var nextPct = Math.max(pct, Math.min(100, Math.round(next))); if (nextPct > pct) lastProgressAt = Date.now(); pct = nextPct; // r86 التقدم الفعلي بس يصفّر مؤقت الركود
+    // لا قفل عند الفشل: التقدم بعد فشل سابق يفضل يتحسب، والجاهزية تتجاوزه
+    var before = pct;
+    pct = Math.max(pct, Math.min(100, Math.round(next)));
+    if (pct > before) lastProgressAt = Date.now();
     bar.style.width = pct + '%';
     wrap.setAttribute('aria-valuenow', String(pct));
     pctEl.textContent = pct + '%';
-    if (stage) stageEl.textContent = stage;
+    if (stage && !failed) stageEl.textContent = stage;
     steps.forEach(function (li) {
       var at = +li.getAttribute('data-at');
       li.textContent = (pct >= at ? '✅ ' : '⏳ ') + li.textContent.replace(/^[✅⏳]\s*/, '');
       li.style.opacity = pct >= at ? '1' : '.55';
     });
   }
-  function fail(message) {
-    if (ready || failed) return;
+  // دمج شاشة البداية في حالة جاهز: ملخص الحفظ من #saveState الأصلي،
+  // وزرا الوردية الجديدة/التثبيت مرآة لأزرار #start المخفية ورا اللودر.
+  function syncStartExtras() {
+    var saveState = document.getElementById('saveState');
+    var hasSave = !!(saveState && saveState.textContent.trim());
+    saveEl.hidden = !hasSave;
+    if (hasSave) saveEl.textContent = saveState.textContent.trim();
+    newGameBtn.hidden = !(ready || failed) || (!hasSave && !failed);
+    var origInstall = document.getElementById('installBtn');
+    installBtn.hidden = !(origInstall && !origInstall.hidden);
+    var origHint = document.getElementById('installHint');
+    var hintText = origHint && !origHint.hidden ? origHint.textContent.trim() : '';
+    installHint.hidden = !hintText;
+    if (hintText) installHint.textContent = hintText;
+  }
+  function fail(message, force) {
+    if (started || (ready && !force)) return;
+    if (force) ready = false; // فقدان سياق WebGL بعد الجاهزية يلغيها فعلًا
     failed = true;
     stageEl.textContent = 'التحميل وقف ⚠️';
     errEl.hidden = false;
     errEl.textContent = message || 'حصلت مشكلة أثناء التحميل. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.';
     startBtn.hidden = true;
     retryBtn.hidden = false;
-    newGameBtn.hidden = false;
+    helpEl.hidden = true;
+    syncStartExtras();
   }
   function makeReady() {
-    if (ready || failed) return;
+    if (ready || started) return;
+    // الجاهزية تتجاوز أي فشل سابق: فشل كاذب/مؤقت لا يحبس لعبة اكتملت
     ready = true;
+    failed = false;
+    errEl.hidden = true;
+    retryBtn.hidden = true;
+    startBtn.hidden = false;
     setPct(100, 'جاهز ✅ المدينة والتاكسي والناس في مكانهم');
+    helpEl.hidden = false;
+    syncStartExtras();
     startBtn.disabled = false;
     startBtn.style.opacity = '1';
     startBtn.textContent = 'ابدأ الوردية ▶';
@@ -159,6 +203,7 @@
     var po = new PerformanceObserver(function (list) {
       list.getEntries().forEach(function (e) {
         resources++;
+        lastProgressAt = Date.now(); // أي مورد وصل = تحميل حي، لا مهلة عمياء
         if (/\.webp(\?|$)/.test(e.name)) textures++;
       });
       if (pct < 18) setPct(Math.min(18, 2 + resources * 0.5), textures ? 'بنحمّل التكستشرات… 🎨' : 'بنحمّل ملفات اللعبة… 📦');
@@ -183,24 +228,62 @@
     sync();
   }
   watchGameButton();
+  // زر التثبيت/تلميح آيفون بيظهروا من سكربت PWA آخر الصفحة: راقبهم واعكسهم هنا
+  (function watchInstall() {
+    var origInstall = document.getElementById('installBtn');
+    var origHint = document.getElementById('installHint');
+    if (!origInstall || !origHint) { setTimeout(watchInstall, 200); return; }
+    new MutationObserver(syncStartExtras).observe(origInstall, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(syncStartExtras).observe(origHint, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+    syncStartExtras();
+  })();
+  // كشف خطأ في أي مرحلة، مش بس قبل 20%: رمي وحدة/إنشاء WebGL بعدها كان تعليقًا صامتًا.
+  // الفشل قابل للرجوع: لو الجاهزية وصلت بعده makeReady تتجاوزه.
   addEventListener('error', function (e) {
-    if (ready) return;
+    if (ready || started) return;
     var target = e && e.target;
     if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
       fail('ملف من ملفات اللعبة ما اتحمّلش. اتأكد من النت ودوس إعادة المحاولة.');
+    } else if (e && e.message) {
+      fail('حصل خطأ أثناء تجهيز اللعبة. دوس إعادة المحاولة، ولو اتكرر جرّب وردية جديدة.');
     }
   }, true);
   addEventListener('unhandledrejection', function () {
-    if (!ready && pct < 20) fail('وحدة اللعبة ما بدأتش. اتأكد من النت ودوس إعادة المحاولة.');
+    if (!ready && !started) fail('حصل خطأ أثناء تجهيز اللعبة. دوس إعادة المحاولة، ولو اتكرر جرّب وردية جديدة.');
   });
   var stallTimer = setInterval(function () { // r86 أي مرحلة تركد 45ث لها retry صريح، وبعد 20ث إرشاد بلا قتل تحميل شغال (لعب seq548 احتاج 60-90ث)
     if (ready || failed) { clearInterval(stallTimer); if (slowEl) slowEl.hidden = true; return; }
     var idleS = Math.round((Date.now() - lastProgressAt) / 1000), totalS = Math.round((Date.now() - loadT0) / 1000);
     if (idleS >= 45) { clearInterval(stallTimer); fail('التحميل وقف عند ' + pct + '% من ' + idleS + ' ثانية بلا تقدم. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.'); return; }
     if (slowEl && totalS >= 20) { slowEl.hidden = false; slowEl.textContent = 'التحميل بطيء (' + totalS + ' ثانية، وصلنا ' + pct + '%) — الشبكة غالبًا ضعيفة. سيبه يكمل، ولو وقف التقدم 45 ثانية هتظهر إعادة المحاولة.'; }
+  // فقدان سياق WebGL: قبل البدء يلغي الجاهزية، وبعده طبقة صريحة بإعادة تحميل
+  // بدل شاشة مجمدة صامتة. preventDefault يسمح للمتصفح بمحاولة الاستعادة.
+  document.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    if (!started) {
+      fail('الرسوميات وقفت (WebGL context lost) — غالبًا ذاكرة الجهاز مضغوطة. اقفل تبويبات تانية ودوس إعادة المحاولة.', true);
+      return;
+    }
+    if (document.getElementById('yaContextLost')) return;
+    var box = document.createElement('div');
+    box.id = 'yaContextLost';
+    box.dir = 'rtl';
+    box.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#0b1622e6;color:#fff;padding:20px;text-align:center;font-family:inherit';
+    box.innerHTML = '<div><p style="line-height:2;font-size:18px">⚠️ الرسوميات وقفت (WebGL context lost).<br>حفظك محفوظ — حدّث الصفحة وكمل الوردية.</p><button style="background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button></div>';
+    box.querySelector('button').addEventListener('click', function () { location.reload(); });
+    document.body.appendChild(box);
+  }, true);
+  document.addEventListener('webglcontextrestored', function () {
+    // سياق رجع لكن موارد Three.js ضاعت: إعادة تحميل نظيفة أأمن من مشهد ناقص
+    if (started) location.reload();
+  }, true);
   }, 5000);
   startBtn.addEventListener('click', function () {
-    if (!ready) return;
+    // حارس دوسة مزدوجة: أول دوسة تقفل الزر فورًا فلا إعادة دخول تمسح مشوارًا مستعادًا
+    if (!ready || started) return;
+    started = true;
+    startBtn.disabled = true;
+    startBtn.textContent = 'بنبدأ الوردية… 🚖';
     var b = document.getElementById('startBtn');
     loader.style.transition = 'opacity .35s ease';
     loader.style.opacity = '0';
@@ -208,7 +291,18 @@
     if (b && !b.disabled) b.click();
   });
   retryBtn.addEventListener('click', function () { location.reload(); });
+  installBtn.addEventListener('click', function () {
+    var origInstall = document.getElementById('installBtn');
+    if (origInstall && !origInstall.hidden) origInstall.click();
+  });
   newGameBtn.addEventListener('click', function () {
+    // مسح الحفظ بدوستين دائمًا، في الجاهز والفشل على السواء — لا دوسة واحدة تمسح
+    if (!newGameArmed) {
+      newGameArmed = true;
+      newGameBtn.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح';
+      return;
+    }
+    newGameBtn.disabled = true;
     try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch (e) {}
     location.reload();
   });
@@ -278,7 +372,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r88 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
+const BUILD_STAMP = 'build r89 · 2026-12-31'; // تدقيق رفاعي فوق r88: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -294,10 +388,12 @@ try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = B
 }
 const touhaWatchdog = () => { const b = document.getElementById('startBtn');
   if (!b || !b.disabled) return;
-  if (window.__touhaBootAt && Date.now() - window.__touhaBootAt < 20000) { setTimeout(touhaWatchdog, 15000); return; } // r78 بناء دفعات بنبضة تقدم: تحميل سليم بطيء لا يُقتل بزر إعادة محاولة
+  // تدقيق A: مهلة لا-تقدم 60ث (كانت 15/20ث تقتل تحميلًا سليمًا بطيئًا مع TBT واقعي)؛
+  // نبضة bootPhase/تجميع الشيدرز تجدد المهلة، والفشل في اللودر قابل للتجاوز بالجاهزية
+  if (window.__touhaBootAt && Date.now() - window.__touhaBootAt < 60000) { setTimeout(touhaWatchdog, 15000); return; }
   b.disabled = false; b.textContent = 'التحميل طول ⚠️ دوس إعادة المحاولة';
   b.onclick = () => location.reload(); };
-setTimeout(touhaWatchdog, 15000); // r73 زر بدء ميت بلا تفسير لو CDN/الوحدة فشلت: إعادة محاولة صريحة
+setTimeout(touhaWatchdog, 60000); // r73 زر بدء ميت بلا تفسير لو CDN/الوحدة فشلت: إعادة محاولة صريحة
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -1865,8 +1961,10 @@ await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر
 try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 15000))]); } finally { clearInterval(hb79); } }
   else renderer.compile(scene, camera); } catch {} // r78 تسخين ورا شاشة البدء، r79 غير متزامن بنبضة وسقف لا يحبس البدء
-{ const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus({ preventScroll: true }); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
-$('startBtn').onclick = () => { if (game.started) return; document.getElementById('yaLoader')?.remove(); $('start').inert = false; // r85 بدء مزدوج/كيبورد خلف التحميل: حارس + نزع التحميل في معالج البدء نفسه
+{ const sb = $('startBtn'); sb.textContent = 'بنرسم أول فريم… 🎨 ٩٥٪'; window.__touhaBootAt = Date.now(); } // تدقيق A: لا «جاهز» قبل أول فريم مرسوم فعلًا — التفعيل في animate بعد أول renderer.render ناجح، ولو تجميع الشيدرز طول عن سقفه فأول فريم هو الحكم
+$('startBtn').onclick = () => {
+  if (game.started) return; // تدقيق A حارس إعادة دخول: دوسة مزدوجة لا تعيد تطبيق المشوار المستعاد ولا تمسحه
+  $('startBtn').disabled = true; document.getElementById('yaLoader')?.remove(); $('start').inert = false;
   for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
   $('start').style.display = 'none';
   game.started = true;
@@ -2879,6 +2977,9 @@ function animate() {
       suppressed.add(rideAnim.castId);
     if (!gamePaused) castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
   renderer.render(scene, camera);
+  if (!animate.firstFrame) { animate.firstFrame = true; window.__touhaBootAt = Date.now();
+    const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
+    if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
 }
 if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
@@ -2894,9 +2995,26 @@ addEventListener('resize', onResize); onResize(); // بورتريه من أول 
 /* PWA: تسجيل service worker وزر التثبيت — منفصل عن منطق اللعبة */
 (function () {
   if ('serviceWorker' in navigator) {
-    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    // تدقيق A تحديث نظيف: sw.js نفسه لا يأتي من كاش HTTP، وفحص تحديث عند كل فتح؛
+    // لو نسخة جديدة سيطرت قبل بدء الوردية نعيد التحميل مرة واحدة فلا نسخ مختلطة،
+    // وأثناء الوردية لا إعادة تحميل تقطع اللعب (الكود network-first أصلًا).
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloadingForUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const startEl = document.getElementById('start');
+      const notStarted = !startEl || startEl.style.display !== 'none';
+      if (hadController && notStarted && !reloadingForUpdate) {
+        reloadingForUpdate = true;
+        location.reload();
+      }
+    });
+    addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update())
+        .catch((err) => { console.warn('service worker registration failed', err); document.documentElement.dataset.swError = '1'; });
+    });
   }
-  const btns = ['installBtn', 'yaInstallBtn', 'pauseInstallBtn'].map(id => document.getElementById(id)).filter(Boolean); // r85 زر التثبيت كان مدفونًا تحت التحميل/داخل start المخفي: نسخ في التحميل والاستراحة
+  const btns = ['installBtn', 'yaInstallBtn', 'yaLoadInstall', 'pauseInstallBtn'].map(id => document.getElementById(id)).filter(Boolean); // r85 زر التثبيت كان مدفونًا تحت التحميل/داخل start المخفي: نسخ في التحميل والاستراحة
   const hints = ['installHint', 'yaInstallHint', 'pauseInstallHint'].map(id => document.getElementById(id)).filter(Boolean);
   const btn = btns[0], hint = hints[0];
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

@@ -1,7 +1,14 @@
 /* وردية بحر النور — PWA service worker.
-   الصفحة network-first عشان التحديثات توصل فورًا وما تتحبسش نسخة قديمة،
-   وباقي ملفات اللعبة stale-while-revalidate للتشغيل بعد التثبيت. */
-const CACHE = 'ya-osta-v1';
+   إصلاح تدقيق 2026-12-31 (شريحة A):
+   - الكاش مرقّم برقم البناء نفسه في BUILD_STAMP داخل index.html؛
+     أي جولة جديدة ترفع الرقمين معًا فيتولد كاش نظيف ويتمسح القديم.
+   - التنقّل network-first بمهلة 3 ثوانٍ ثم الكاش، ولا يُحفظ إلا رد ok.
+   - ملفات الكود/البيانات (html/js/mjs/json/webmanifest) network-first
+     دائمًا: صفحة جديدة لا تشتغل أبدًا مع موديولات قديمة (نسخ مختلطة).
+   - الصور/الأيقونات cache-first داخل كاش البناء الحالي فقط.
+   - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
+const BUILD = 'r89-2026-12-31'; // يطابق BUILD_STAMP في index.html — ارفعهما معًا
+const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
   './index.html',
@@ -11,8 +18,26 @@ const CORE = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png'
 ];
+const NAV_TIMEOUT_MS = 3000;
+const CODE_RE = /\.(?:html?|m?js|json|webmanifest)$/i;
+
+function fetchWithTimeout(request, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
+// الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
+// ورد غير ok لا يدخل الكاش أبدًا.
+function cacheOk(event, key, response) {
+  if (!response || !response.ok) return;
+  const copy = response.clone();
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {}));
+}
 
 self.addEventListener('install', (event) => {
+  // addAll ذرّية: لو ملف أساسي فشل، التثبيت كله يفشل ويبقى الـSW القديم
+  // شغالًا بنسخته المتسقة بدل كاش نصف جديد.
   event.waitUntil(
     caches.open(CACHE)
       .then((cache) => cache.addAll(CORE))
@@ -23,58 +48,81 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // نمسح كاشات اللعبة القديمة فقط، لا كاشات مشاريع أخرى على نفس الأصل.
+      .then((keys) => Promise.all(
+        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE)
+          .map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
 
-  // التنقّل والصفحة: الشبكة أولًا، والكاش بديل عند انقطاع النت.
+  // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش؛ رد خطأ من الشبكة لا يُحفظ
+  // ولا يحل محل نسخة سليمة مخزنة.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+    event.respondWith((async () => {
+      try {
+        const response = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
+        if (response.ok) {
+          cacheOk(event, './index.html', response);
           return response;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
+        }
+        return (await caches.match('./index.html')) || response;
+      } catch (err) {
+        const cached = await caches.match('./index.html');
+        if (cached) return cached;
+        throw err;
+      }
+    })());
     return;
   }
 
-  // مكتبة Three.js من CDN: كاش أولًا بعد أول تحميل ناجح.
+  // مكتبة Three.js من CDN فقط: كاش أولًا بعد أول تحميل ناجح (ok فقط).
+  // أي cross-origin آخر يعدي للشبكة بلا تخزين.
   if (url.origin !== self.location.origin) {
-    event.respondWith(
-      caches.match(request).then((cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-          return response;
-        })
-      )
-    );
+    if (url.hostname !== 'cdn.jsdelivr.net') return;
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      cacheOk(event, request, response);
+      return response;
+    })());
     return;
   }
 
-  // ملفات اللعبة: اعرض المخزّن بسرعة وحدّثه في الخلفية.
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
+  // كود وبيانات اللعبة: network-first بلا مهلة قصيرة حتى لا نرجع لموديول
+  // قديم مع صفحة جديدة؛ الكاش بديل عند انقطاع الشبكة أو رد خطأ فقط.
+  if (CODE_RE.test(url.pathname)) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          cacheOk(event, request, response);
           return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+        }
+        return (await caches.match(request)) || response;
+      } catch (err) {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        throw err;
+      }
+    })());
+    return;
+  }
+
+  // باقي أصول نفس الأصل (تكستشرات/أيقونات): كاش بناء الحالي أولًا،
+  // وعند الغياب شبكة مع حفظ ok فقط. التحديث يصل مع كاش البناء الجديد.
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    cacheOk(event, request, response);
+    return response;
+  })());
 });
