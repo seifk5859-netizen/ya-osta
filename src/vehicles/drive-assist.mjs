@@ -455,3 +455,22 @@ export function cockpitClipPlane(heading, pos, cutZ = -0.30) {
   const px = finite(pos?.x) - fx * cutZ, pz = finite(pos?.z) - fz * cutZ;
   return { nx: fx, nz: fz, constant: -(fx * px + fz * pz), cutZ };
 }
+
+/** Pedestrian drive-block predicate (live r193/r194, seq978: gear 1,
+ *  gas held 15 s, speed 0, handbrake off — cause not in the log excerpt).
+ *  The old host box blocked when |along| < 2.7, |side| < 1.3 and
+ *  along*intended > -0.4, so a walker standing BESIDE the taxi
+ *  (along ~ 0, e.g. at the door or on the kerb edge) blocked BOTH
+ *  gas and reverse forever: speed was zeroed every step and neither
+ *  direction could escape. A person only blocks the direction they
+ *  are actually in front of: ahead of the car's centre by > 0.9 m
+ *  (front half / bumper zone) and within 2.7 m, inside the 1.3 m
+ *  lateral corridor. Beside or behind the centre never blocks that
+ *  direction, so the escape direction always exists. */
+export function pedBlocksDrive(along, side, intended) {
+  const a = finite(along, NaN), s = finite(side, NaN);
+  const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
+  if (!dir || !Number.isFinite(a) || !Number.isFinite(s)) return false;
+  const ahead = a * dir;
+  return ahead > 0.9 && ahead < 2.7 && Math.abs(s) < 1.3;
+}
