@@ -1837,7 +1837,7 @@ export function makeJerrycanProp(THREE) {
 /* r283/shahd-2242: x من 0.008 إلى 0.002 (العمود -6مم داخل
    الكف) حتى تصل وسادات أطراف الأصابع إليه بالتفاف تشريحي؛
    الفك يتحرك معه وقياساته معوّضة في clips.mjs. */
-export const WRENCH_GRIP = Object.freeze([0.001, -0.097, 0.014]); // r288 ‏-1/-2مم سطح شبكة
+export const WRENCH_GRIP = Object.freeze([0.002, -0.097, 0.014]); // r290 +1مم x: مثلثات بطل 1.04 بلا عينة داخل العمود
 export function buildWrenchGeometry() {
   return buildMergedBoxesGeometry([
     { w: 0.009, h: 0.024, d: 0.160, x: 0, y: 0, z: 0.015 },       // عمود

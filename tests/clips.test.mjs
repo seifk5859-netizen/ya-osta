@@ -857,9 +857,11 @@ for (const name of ['sitIdle','driving']){
       const [tz, tx, ty] = WRENCH_THUMB[j]; R = mul(R, rot([tx, ty, tz])); }
     tpts.push(q.map((v, k) => v + mv(R, [-0.0033, -0.0245, 0.0073])[k]));
     const tsegs = [0, 1, 2].map(j => segD(tpts[j], tpts[j + 1]));
-    assert.ok(tsegs[1] > 0.0075 && tsegs[1] < 0.012,
+    // r290: مركز القريبة 7.38مم بعد قبضة +1مم x، وسطح مثلثات
+    // البطل أدناه (إبهام 0.93مم بلا داخل) هو حارس الاختراق
+    assert.ok(tsegs[1] > 0.007 && tsegs[1] < 0.012,
       `wrench thumb proximal crosses/floats shaft ${tsegs[1]}`);
-    assert.ok(tsegs[2] > 0.0065 && tsegs[2] < 0.012, // r288 مركز 7.2 والسطح أدناه الحارس
+    assert.ok(tsegs[2] > 0.006 && tsegs[2] < 0.012, // r290 مركز 6.46 بعد قبضة +1مم x ومثلثات البطل أدناه الحارس
       `wrench thumb distal crosses/floats shaft ${tsegs[2]}`);
     worst.wrenchThumb = { segMm: tsegs.map(v => +(v * 1000).toFixed(1)),
       tipMm: +(boxD(tpts[3]) * 1000).toFixed(1) };
@@ -904,11 +906,84 @@ for (const name of ['sitIdle','driving']){
         surfInside++;
     }
     assert.equal(surfInside, 0, `wrench surface inside shaft ${surfInside}`);
-    for (const [f, cap] of [['index', 0.0055], ['middle', 0.0068],
-      ['ring', 0.0049], ['pinky', 0.0019], ['thumb', 0.0032]])
+    // r290: رؤوس build=1 وكيل ثانوي أعيدت معايرته بعد نقل
+    // القبضة +1مم x؛ حارس المثلثات عند البطل أدناه هو الحقيقة
+    for (const [f, cap] of [['index', 0.0055], ['middle', 0.0072],
+      ['ring', 0.0054], ['pinky', 0.0027], ['thumb', 0.0032]])
       assert.ok(surf[f] < cap, `wrench surface gap ${f} ${surf[f]}`);
     worst.wrenchSurfaceMm = Object.fromEntries(Object.entries(surf)
       .map(([f, d]) => [f, +(d * 1000).toFixed(1)]));
+    // r290/shahd-2327 (نقد توحة seq1402): سطح مثلثات البطل
+    // build=1.04 نفسه — هندسة 1.04 وراحة/FK مزاحة buildJointX
+    // (هندسة 1.04 مع راحة 1 توهم انزياحًا ~3مم). عينات مراكز
+    // وجوه ومنتصفات حواف لمثلثات إصبع واحد ضد صندوق العمود
+    // 3D: كانت سبابة 2.76 وخنصر صفر بعينة داخل العمود، فصارت
+    // 1.19/1.09/1.09/0.64 وإبهام 0.93 بلا عينة داخل. فجوات
+    // موجبة فلا ادعاء تلامس، وبنى غير البطل خارج هذا الحارس.
+    {
+      const rotV = (e, v) => { let [x, y, z] = v; const [ex, ey, ez] = e;
+        let c = Math.cos(ez), sn = Math.sin(ez);
+        [x, y] = [x * c - y * sn, x * sn + y * c];
+        c = Math.cos(ey); sn = Math.sin(ey);
+        [x, z] = [x * c + z * sn, -x * sn + z * c];
+        c = Math.cos(ex); sn = Math.sin(ex);
+        [y, z] = [y * c - z * sn, y * sn + z * c]; return [x, y, z]; };
+      const geoH = buildPersonGeometry({ build: 1.04 });
+      const restH = {}; for (const [n, par, pos] of BONES)
+        restH[n] = { p: par, pos: [buildJointX(n, 1.04), pos[1], pos[2]] };
+      const worldH = {};
+      for (const [n, par] of BONES) {
+        const e = [ps.userData.bones[n].rotation.x,
+          ps.userData.bones[n].rotation.y, ps.userData.bones[n].rotation.z];
+        if (!par) { worldH[n] = { pos: restH.hips.pos, chain: [e] }; continue; }
+        const pp = restH[par].pos, pos = restH[n].pos;
+        let v = [pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]];
+        for (const ce of [...worldH[par].chain].reverse()) v = rotV(ce, v);
+        worldH[n] = { pos: worldH[par].pos.map((a, k) => a + v[k]),
+          chain: [...worldH[par].chain, e] };
+      }
+      const handH = restH.handR.pos, skinH = [], mainH = [];
+      for (let v = 0; v < geoH.vertices; v++) {
+        const inf = [];
+        for (let k = 0; k < 4; k++) { const wt = geoH.skinWeights[v * 4 + k];
+          if (wt > 0) inf.push([BONES[geoH.skinIndices[v * 4 + k]][0], wt]); }
+        mainH.push(inf.reduce((a, b) => b[1] > a[1] ? b : a)[0]);
+        const vx = geoH.positions[v * 3], vy = geoH.positions[v * 3 + 1],
+          vz = geoH.positions[v * 3 + 2], q = [0, 0, 0];
+        for (const [bn, wt] of inf) {
+          let d = [vx - restH[bn].pos[0], vy - restH[bn].pos[1],
+            vz - restH[bn].pos[2]];
+          for (const e of [...worldH[bn].chain].reverse()) d = rotV(e, d);
+          for (let k = 0; k < 3; k++)
+            q[k] += wt * (worldH[bn].pos[k] + d[k] - handH[k]);
+        }
+        skinH.push(q);
+      }
+      const tri = {}; let triInside = 0;
+      for (let t = 0; t < geoH.indices.length; t += 3) {
+        const idx = [geoH.indices[t], geoH.indices[t + 1], geoH.indices[t + 2]];
+        const mains = idx.map(i => mainH[i]);
+        if (!mains.every(m => /^(index|middle|ring|pinky|thumb)\dR$/.test(m)))
+          continue;
+        const f = mains[0].replace(/\dR$/, '');
+        if (!mains.every(m => m.replace(/\dR$/, '') === f)) continue;
+        const qs = idx.map(i => skinH[i]);
+        const samples = [qs[0].map((a, k) => (a + qs[1][k] + qs[2][k]) / 3),
+          ...[0, 1, 2].map(j => qs[j].map((a, k) => (a + qs[(j + 1) % 3][k]) / 2))];
+        for (const q of samples) {
+          tri[f] = Math.min(tri[f] ?? 9, boxD(q));
+          if (q[0] > shaft.x[0] && q[0] < shaft.x[1] && q[1] > shaft.y[0]
+            && q[1] < shaft.y[1] && q[2] > shaft.z[0] && q[2] < shaft.z[1])
+            triInside++;
+        }
+      }
+      assert.equal(triInside, 0, `hero wrench triangle inside shaft ${triInside}`);
+      for (const [f, cap] of [['index', 0.0016], ['middle', 0.0015],
+        ['ring', 0.0015], ['pinky', 0.0010], ['thumb', 0.0013]])
+        assert.ok(tri[f] < cap, `hero wrench triangle gap ${f} ${tri[f]}`);
+      worst.wrenchHeroTriMm = Object.fromEntries(Object.entries(tri)
+        .map(([f, d]) => [f, +(d * 1000).toFixed(2)]));
+    }
   }
 }
 console.log('clips PASS', JSON.stringify(worst));
