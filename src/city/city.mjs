@@ -475,6 +475,19 @@ export function planBusStops() {
     0xe67e22, 0x8e44ad, 0xecf0f1, 0x16a085];
   const pants = [0x2c3e50, 0x5d4037, 0x37474f, 0x1a237e, 0x4e342e];
   const skins = [0x8d5524, 0xa9714b, 0xc68642, 0xe0ac69, 0x6b4423];
+  // أسماء محطات عربية حقيقية (be): 30 اسمًا مصريًا واقعيًا،
+  // واحد لكل موقف في البيانات (اللوحة ثلاثية الأبعاد أكبر
+  // ومؤطرة بشريط الخط؛ نص عربي مرسوم يحتاج توسيع أطلس اليفط
+  // الممتلئ وتحويل UV كل اليفط، فلم يُدّعَ هنا).
+  const stationNames = ['حدائق حلوان','المعصرة','طرة البلد',
+    'كورنيش المعادي','دار السلام','الملك الصالح','المنيل',
+    'القصر العيني','التحرير','عبد المنعم رياض','ماسبيرو',
+    'وكالة البلح','روض الفرج','الخلفاوي','المظلات',
+    'كلية الزراعة','شبرا الخيمة','المؤسسة','المنيب',
+    'ساقية مكي','محطة الجيزة','جامعة القاهرة','بين السرايات',
+    'الدقي','العجوزة','ميت عقبة','الكيت كات','إمبابة',
+    'الوراق','جزيرة محمد'];
+  const hairs = [0x1a120b, 0x2b1d12, 0x3d2b1a, 0x111111, 0x5a4632];
   const routeOf = (axis, road) => axis === 'v' ? 'main'
     : road === -180 ? 'corniche' : 'cross';
   const boardColors = { main: 0xc1272d, cross: 0x1565c0,
@@ -490,6 +503,7 @@ export function planBusStops() {
       shirt: shirts[(idx * 3 + k) % shirts.length],
       pants: pants[(idx + k * 2) % pants.length],
       skin: skins[(idx * 2 + k) % skins.length],
+      hair: hairs[(idx + k * 2) % hairs.length],
       x: axis === 'v' ? x + side * v : x + u,
       z: axis === 'v' ? z + u : z + side * v });
     const passengers = [
@@ -499,7 +513,8 @@ export function planBusStops() {
     stops.push({
       axis, road, side, len: 6, depth: 1.6, roofY: 2.62, x, z,
       route, boardColor: boardColors[route],
-      nameBoard: { u: 0, v: -.9, w: 2.8, h: .3, color: boardColors[route] },
+      stationName: stationNames[idx],
+      nameBoard: { u: 0, v: -.92, w: 3.4, h: .42, color: boardColors[route] },
       passengers, adColor: adColors[idx % adColors.length] });
   };
   for (const z of [-150, -90, -30, 30, 90, 150])
@@ -4585,49 +4600,95 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     B(0, .74, 1.45, 5.6, 1.9, .05, new THREE.Color(0x7fb3b0)); // ظهر زجاجي
     for (const u of [-2.8, 2.8])
       B(u, 0, 1.45, .05, 1.9, 1.5, new THREE.Color(0x9fc6c2)); // جانبان
+    // إطارات زجاج (be): قوائم رأسية وأفقية معدنية تقسّم الظهر
+    // لثماني خانات + لمعات انعكاس فاتحة مائلة القراءة على الوجه
+    // الأمامي، فلا يعود سطحًا تركوازيًا مسطحًا واحدًا.
+    for (const u of [-2.8, -1.4, 0, 1.4, 2.8])
+      B(u, .72, 1.45, .07, 1.94, .07, steel);
+    for (const y of [.52, 1.45, 2.38])
+      B(0, .72, y, 5.67, .07, .07, steel);
+    for (const u of [-2.8, 2.8]) for (const y of [.52, 2.38])
+      B(u, 0, y, .07, .07, 1.5, steel);
+    const glint = new THREE.Color(0xe8f4f2);
+    for (const [u, y] of [[-2.05, 1.95], [-.65, 1.0], [.75, 1.95], [2.1, 1.0]])
+      B(u, .695, y, .16, .62, .015, glint);
     B(0, .35, .62, 4.6, .08, .55, new THREE.Color(0x8d6e63)); // مقعد خشبي
     B(0, .62, .95, 4.6, .55, .06, new THREE.Color(0x6d4c41)); // ظهر المقعد
+    // قوائم مقعد معدنية ومساند (be): المقعد يقف على الأرض
+    // بأربع قوائم + عارضة سفلية، ومسند ذراع عند كل طرف،
+    // وشريحتا ظهر أماميتان، فلا لوحان عائمان.
+    for (const u of [-2.05, 2.05]) for (const v of [.16, .54])
+      B(u, v, .31, .08, .62, .08, steel);
+    B(0, .16, .14, 4.18, .06, .06, steel);
+    for (const u of [-2.28, 2.28]) {
+      B(u, .35, .86, .07, .06, .62, steel); // مسند ذراع
+      B(u, .14, .72, .06, .34, .06, steel);
+    }
+    for (const y of [.82, 1.08])
+      B(0, .575, y, 4.6, .1, .03, new THREE.Color(0x8d6e63));
     B(1.9, .68, 1.5, 1.5, 1.5, .04, new THREE.Color(st.adColor)); // إعلان
     B(-3.6, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة
     B(-3.6, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
     // لوحة اسم المحطة (bd) على حافة السقف الأمامية: بيضاء
     // بشريط بلون الخط (رئيسي أحمر/عرضي أزرق/كورنيش أخضر)
     // وشرطات داكنة كحروف، تُقرأ من الطريق.
-    B(st.nameBoard.u, st.nameBoard.v, st.roofY - .16, 2.8, .3, .07,
+    B(0, -.9, st.roofY - .14, 3.56, .56, .05, steel); // إطار اللوحة
+    B(st.nameBoard.u, st.nameBoard.v, st.roofY - .14, 3.4, .42, .07,
       new THREE.Color(0xffffff));
-    B(0, -.945, st.roofY - .27, 2.8, .08, .02,
-      new THREE.Color(st.boardColor));
-    for (let t = 0; t < 6; t++)
-      B(-1.05 + t * .42, -.945, st.roofY - .1, .24, .1, .02,
-        new THREE.Color(0x263238));
+    B(0, -.965, st.roofY - .3, 3.4, .1, .02,
+      new THREE.Color(st.boardColor)); // شريط الخط
+    B(-1.42, -.965, st.roofY - .08, .34, .24, .02,
+      new THREE.Color(st.boardColor)); // مربع هوية الخط
     busNameBoards++;
     // ركاب منتظرون (bd): صناديق trim بسيطة (رجلان/جذع/ذراعان/
     // رأس) بأطوال وألوان وبشرات متنوعة حتميًا، +0 draw calls.
     for (const ps of st.passengers) {
       const h = ps.height, shirt = new THREE.Color(ps.shirt);
       const pant = new THREE.Color(ps.pants), skin = new THREE.Color(ps.skin);
-      if (ps.pose === 'sit') { // جالس على المقعد (قمته .66)
-        for (const du of [-.11, .11]) {
-          B(ps.u + du, .12, .33, .13, .66, .13, pant); // ساقان نازلتان
-          B(ps.u + du, .28, .7, .14, .1, .42, pant); // فخذان على المقعد
+      const hair = new THREE.Color(ps.hair), shoe = new THREE.Color(0x212121);
+      const head = (u, v, y) => { // رقبة + رأس + شعر + عينان للطريق
+        B(u, v, y - .2, .11, .14, .11, skin);
+        B(u, v, y, .25, .3, .24, skin);
+        B(u, v + .015, y + .16, .27, .09, .26, hair); // شعر علوي
+        B(u, v + .11, y + .02, .27, .24, .05, hair); // شعر خلفي
+        for (const du of [-.06, .06])
+          B(u + du, v - .125, y + .02, .035, .045, .015, shoe);
+      };
+      if (ps.pose === 'sit') { // قاعد حقيقي: وركه على المقعد (.66)
+        for (const du of [-.12, .12]) {
+          B(ps.u + du, .22, .71, .15, .13, .52, pant); // فخذ أفقي للأمام
+          B(ps.u + du, -.02, .36, .13, .6, .13, pant); // ساق نازلة
+          B(ps.u + du, -.1, .045, .13, .09, .3, shoe); // حذاء للأمام
         }
-        B(ps.u, .38, 1.02, .42, .58, .24, shirt); // جذع
-        for (const du of [-.28, .28])
-          B(ps.u + du, .3, .95, .1, .5, .1, shirt); // ذراعان
-        B(ps.u, .38, 1.46, .26, .28, .26, skin); // رأس
-      } else { // واقف/بحقيبة عند حافة الرصيف يواجه الطريق
-        const legH = h * .46, torsoH = h * .34;
-        for (const du of [-.11, .11])
-          B(ps.u + du, ps.v, legH / 2, .14, legH, .15, pant);
-        B(ps.u, ps.v, legH + torsoH / 2, .44, torsoH, .25, shirt);
-        for (const du of [-.29, .29])
-          B(ps.u + du, ps.v, legH + torsoH * .45, .1, torsoH * .95, .1, shirt);
-        B(ps.u, ps.v, legH + torsoH + .15, .27, .3, .27, skin);
-        if (ps.bag) { // شنطة سفر بجانبه على الرصيف + يدها
-          B(ps.u + .48, ps.v + .05, .3, .34, .6, .2,
-            new THREE.Color(0x6d4c41));
-          B(ps.u + .48, ps.v + .05, .66, .05, .14, .05,
-            new THREE.Color(0x37474f));
+        B(ps.u, .44, 1.06, .44, .6, .26, shirt); // جذع فوق المقعد
+        for (const du of [-.29, .29]) {
+          B(ps.u + du, .42, 1.08, .1, .44, .11, shirt); // عضد
+          B(ps.u + du, .2, .84, .09, .09, .42, skin); // ساعد على الفخذ
+          B(ps.u + du, -.03, .8, .1, .07, .14, skin); // يد عند الركبة
+        }
+        head(ps.u, .44, 1.58);
+      } else { // واقف يواجه الطريق: ذراعان ويدان وحذاء وشعر
+        const legH = h * .46, torsoH = h * .34, top = legH + torsoH;
+        for (const du of [-.12, .12]) {
+          B(ps.u + du, ps.v, legH / 2 + .04, .15, legH - .08, .16, pant);
+          B(ps.u + du, ps.v - .06, .045, .14, .09, .3, shoe);
+        }
+        B(ps.u, ps.v, legH + torsoH / 2, .45, torsoH, .26, shirt);
+        for (const du of [-.3, .3]) {
+          B(ps.u + du, ps.v, legH + torsoH * .52, .1, torsoH * .82, .11, shirt);
+          B(ps.u + du, ps.v - .01, legH + torsoH * .06, .09, .16, .1, skin); // يد
+        }
+        head(ps.u, ps.v, top + .24);
+        if (ps.bag) { // شنطة بعجل وسحّاب ويد تلسكوبية
+          const bagC = new THREE.Color(0x7a4a2b);
+          B(ps.u + .5, ps.v + .06, .34, .36, .58, .22, bagC);
+          B(ps.u + .5, ps.v - .06, .36, .3, .05, .02, shoe); // سحّاب أمامي
+          B(ps.u + .5, ps.v - .06, .58, .3, .04, .02, glint);
+          for (const du of [.38, .62])
+            B(ps.u + du, ps.v + .06, .05, .09, .1, .09, shoe); // عجلتان
+          for (const du of [.42, .58])
+            B(ps.u + du, ps.v + .14, .82, .035, .42, .035, steel);
+          B(ps.u + .5, ps.v + .14, 1.05, .24, .05, .06, shoe); // مقبض
         }
       }
       busPassengers++;
