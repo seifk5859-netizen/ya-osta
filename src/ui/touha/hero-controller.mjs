@@ -87,7 +87,7 @@ export function createHeroController(opts = {}) {
       if (next !== 'drive' && next !== 'foot') return { ok: false, reason: 'unknown_mode' };
       if (next === 'drive' && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
-      mode = next; hero._hitLatch = false; if (mode === 'drive') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
+      mode = next; try { hero._hitLatch = false; if (mode === 'drive') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
       if (mode === 'foot') gearLeft = 0; else doorLeft = 0; // ركوب ينهي مسكة الباب، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },
@@ -130,9 +130,9 @@ export function createHeroController(opts = {}) {
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
       mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; doorLeft = 0; hostEnabled = true; // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
-      hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.heading = 0;
-      hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false; // طور مشية اللعبة الجديدة على نفس القدم
-      hero.moving = false; hero.stamina = 1; hero.exhausted = false;
+      try { hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.heading = 0;
+      hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false;
+      hero.moving = false; hero.stamina = 1; hero.exhausted = false; } catch {} // r65: بطل مجمّد لا يمنع reset اللمس/الوضع
       return { ok: true, mode, carry, grip: apply() }; }, // لعبة جديدة: لا وضع/حمل/تعب/موضع موروث يرفض الركوب hands_full
     syncPhone: syncPhoneInner,
     step(dtIn, frame = {}) {
@@ -198,10 +198,9 @@ export function createHeroController(opts = {}) {
       doorLeft = 0;
       try { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.turnRate = 0; hero.cadence = 0;
       hero.lean = 0; hero.turnLean = 0; hero.moving = false; } catch {} // بطل مجمّد لا يمنع استرجاع اللمس // بطل مجمّد لا يمنع استرجاع اللمس
-      setGrip(hero, mode === 'drive' ? 'steering' : carry);
-      animator.setGrip(hero.grip, 0); // وضعية نهائية لا أصابع مجمدة في نص انتقال
-      animatorLeft.setGrip(mode === 'drive' ? 'steering' : 'none', 0);
-      if (touch) { safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } // بوابة مضيف قائمة لا تُفتح بالتدمير؛ mount يرجّع لمسًا متبنّى لأصله بعده // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
+      try { setGrip(hero, mode === 'drive' ? 'steering' : carry);
+        animator.setGrip(hero.grip, 0); animatorLeft.setGrip(mode === 'drive' ? 'steering' : 'none', 0);
+      } catch {} finally { if (touch) { safe(() => touch.setMode?.(origTouchMode)); safe(() => touch.setEnabled?.(hostEnabled)); } } // r65: grip setter رامٍ لا يمنع استرجاع اللمس // بوابة مضيف قائمة لا تُفتح بالتدمير؛ mount يرجّع لمسًا متبنّى لأصله بعده // لمس متبنّى يرجع لوضعه الأصلي: تدمير لا يقلب foot لdrive والبطل بره العربية
     },
   };
 }

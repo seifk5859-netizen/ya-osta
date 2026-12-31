@@ -736,7 +736,7 @@ console.log(`touha touch tests round45: ${n}/${n} passed`);
   reduceTouchEvent(st46, { type: 'up', control: 'run', pointerId: 2 });
   ok(deriveHeroInput(st46).run === false, 'r46 slide into run again toggles off');
   ok(TOUCH_CONTROLS_CSS.includes('#phone{max-height:calc(100dvh') && TOUCH_CONTROLS_CSS.includes('overflow:auto'), 'r46 legacy phone panel scrolls');
-  ok(TOUCH_CONTROLS_CSS.includes('#dialogue{bottom:calc(238px'), 'r46 dialogue clear of touch clusters');
+  ok(TOUCH_CONTROLS_CSS.includes('#dialogue{bottom:calc(256px'), 'r65 dialogue clear of touch clusters + steer bar');
 }
 console.log(`touha touch tests round46: ${n}/${n} passed`);
 
@@ -909,8 +909,8 @@ console.log(`touha touch tests round55: ${n}/${n} passed`);
   const s56 = createTouchInput();
   reduceTouchEvent(s56, { type: 'down', pointerId: 1, control: 'horn' });
   reduceTouchEvent(s56, { type: 'slide', pointerId: 1, control: 'gas' });
-  ok(deriveDriveInput(s56).gas === false && deriveDriveInput(s56).hornHeld === false,
-    'r56 edge-origin slide does not engage pedal');
+  ok(deriveDriveInput(s56).gas === true && deriveDriveInput(s56).hornHeld === false,
+    'r65 edge-origin slide engages pedal, horn released'); // r65: انزلاق من كلاكس لدواسة كان ميتًا
   reduceTouchEvent(s56, { type: 'up', pointerId: 1, control: 'gas' });
   reduceTouchEvent(s56, { type: 'down', pointerId: 1, control: 'gas' });
   ok(deriveDriveInput(s56).gas === true, 'r56 direct pedal press after edge slide works');
@@ -943,8 +943,8 @@ console.log(`touha touch tests round57: ${n}/${n} passed`);
   reduceTouchEvent(s58, { type: 'down', pointerId: 9, control: 'horn' });
   ok(deriveDriveInput(s58).hornHeld === true, 'r58 horn press held');
   reduceTouchEvent(s58, { type: 'slide', pointerId: 9, control: 'gas' });
-  ok(deriveDriveInput(s58).hornHeld === false && deriveDriveInput(s58).gas === false,
-    'r58 horn slide-off releases horn without engaging pedal');
+  ok(deriveDriveInput(s58).hornHeld === false && deriveDriveInput(s58).gas === true,
+    'r65 horn slide-off releases horn and engages pedal');
   reduceTouchEvent(s58, { type: 'slide', pointerId: 9, control: 'horn' });
   ok(deriveDriveInput(s58).hornHeld === true && s58.fired.filter(x => x === 'horn').length === 1,
     'r58 horn slide-back re-holds without a second fired event');
@@ -1087,4 +1087,30 @@ console.log(`touha touch tests round63: ${n}/${n} passed`);
   ok(tc64.includes('372') && tc64.includes('447'), 'r64 narrow landscape system extended to 372-447');
   ok(tc64.includes('bottom:calc(120px'), 'r64 tiny landscape speed/map above clusters');
 }
-console.log(`touha touch tests round64: ${n}/${n} passed`);
+// جولة 65: لاتش صباعين، انزلاق edge لدواسة/كلاكس، كابشن سعر، حوار فوق شريط التوجيه
+{
+  const st65 = createTouchInput();
+  reduceTouchEvent(st65, { type: 'down', pointerId: 1, control: 'run' });
+  reduceTouchEvent(st65, { type: 'down', pointerId: 2, control: 'run' });
+  ok(st65.runLatch === true, 'r65 second direct finger does not toggle run latch off');
+  const st65b = createTouchInput();
+  reduceTouchEvent(st65b, { type: 'down', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st65b, { type: 'slide', pointerId: 1, control: 'run' });
+  reduceTouchEvent(st65b, { type: 'down', pointerId: 2, control: 'run' });
+  ok(st65b.runLatch === true, 'r65 direct tap over slide-held run toggles latch');
+  const st65c = createTouchInput();
+  reduceTouchEvent(st65c, { type: 'down', pointerId: 1, control: 'horn' });
+  reduceTouchEvent(st65c, { type: 'slide', pointerId: 1, control: 'brake' });
+  ok(deriveDriveInput(st65c).brake === true && deriveDriveInput(st65c).hornHeld === false,
+    'r65 slide horn->brake engages brake, horn released');
+  const st65d = createTouchInput();
+  reduceTouchEvent(st65d, { type: 'down', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st65d, { type: 'slide', pointerId: 1, control: 'horn' });
+  ok(deriveDriveInput(st65d).hornHeld === true && st65d.fired.filter(x => x === 'horn').length === 0,
+    'r65 slide into horn holds without fired event');
+  const fs65t = await import('node:fs');
+  const tc65 = fs65t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(tc65.includes('#dialogue{bottom:calc(256px'), 'r65 portrait dialogue reserves steer bar');
+  ok(tc65.includes('interactCaption') || tc65.includes('بـ'), 'r65 interact caption price token preserved in source');
+}
+console.log(`touha touch tests round65: ${n}/${n} passed`);

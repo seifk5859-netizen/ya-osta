@@ -343,6 +343,7 @@ export function createArmSolver(opts = {}) {
       ikCore(s.x, s.y, s.z, sane(wrist.x, s.x), sane(wrist.y, s.y), sane(wrist.z, s.z),
         sane(poleDir?.x, 0), sane(poleDir?.y, -1), sane(poleDir?.z, 0), arm, null, IK_TMP);
       const ik = buildIkResult(IK_TMP);
+      wrist = { ...ik.hand }; // r65: كتف اتحرك فجأة لا يمدد الساعد حسابيًا؛ طول العظم يكسب حد السرعة
       if (elbowDir) {
         // حد سرعة جهة الكوع داخل مستواها العمودي على المحور: أطوال العظم
         // تبقى دقيقة، والكوع يدور تدريجيًا بدل الجلدة عند تفرد pole
@@ -385,7 +386,7 @@ export function createArmSolver(opts = {}) {
         ul = Math.hypot(ux, uy, uz);
         ik.foreDir = ul > 1e-9 ? { x: ux * (1 / ul), y: uy * (1 / ul), z: uz * (1 / ul) } : ik.axis;
       }
-      elbowDir = ik.elbowDir; prevShoulder = s; prevTarget = { x: tx, y: ty, z: tz };
+      elbowDir = { ...ik.elbowDir }; prevShoulder = s; prevTarget = { x: tx, y: ty, z: tz }; // r65: نسخة، تعديل المضيف للنتيجة لا يقلب الكوع الجاي
       ik.hand = wrist; ik.wrist = wrist;
       ik.targetError = Math.hypot(wrist.x - tx, wrist.y - ty, wrist.z - tz);
       ik.reachError = ik.targetError; ik.reached = ik.targetError <= 0.002; // reached من الهدف الحقيقي لا من الرسغ نفسه: هدف مستحيل لا يرجع reached=true بخطأ صفر
@@ -405,7 +406,7 @@ export function createGripAnimator(initial = 'none') {
   let from = { ...poseOf(initial) };
   let vel0 = zeroPose(); // سرعة بداية الانتقال (وضعية/ث)
   let toName = Object.hasOwn(GRIP_POSES, initial) ? initial : 'none'; let toPose = { ...poseOf(toName) };
-  let elapsed = 1, duration = 0.28; // مدة انتقال واقعية لليد: ~ربع ثانية
+  let elapsed = 1, duration = 0.28, lastObjectKey = null; // مدة انتقال واقعية لليد: ~ربع ثانية
   const current = () => { // مفكوكة المفاتيح: لا بحث نصي/نداء قصّ لكل مفتاح كل فريم
     const u = duration > 0 ? Math.min(1, Math.max(0, elapsed / duration)) : 1;
     const b = toPose;
@@ -453,7 +454,7 @@ export function createGripAnimator(initial = 'none') {
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
       vel0[k] = v[k] * s; }
     from = f;
-    toName = name; toPose = { ...target };
+    toName = name; toPose = { ...target }; lastObjectKey = object ? JSON.stringify(object) : null;
     duration = d;
     elapsed = 0;
     if (d === 0) { from = { ...target }; vel0 = zeroPose(); }
@@ -463,7 +464,7 @@ export function createGripAnimator(initial = 'none') {
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
       let d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
       if (d > 0 && d < 0.1) d = 0.1; // مدة ضئيلة = سرعة مفصل مستحيلة عند القطع
-      if (name === toName && !object) {
+      if (name === toName && (!object || JSON.stringify(object) === lastObjectKey)) { // r65: مزامنة بنفس مقاس الشيء كل فريم لا تعيد الانتقال للأبد
         if (dur !== undefined && d === 0) begin(name, 0); // قطع فوري صريح
         else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d); // إعادة توقيت بسرعة محفوظة
         return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
@@ -513,7 +514,7 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.19) {
 // في rimError ويُعلَّم needsRegrip بدل إخفائه.
 // إحداثيات: x يمين السائق، y أعلى، z نحو السائق (أمام العربية -z).
 // الافتراضي: مركز طارة على بعد 0.40م من مستوى الكتفين وأسفلهما 9سم،
-// ميل طارة 0.30 راديان (أعلاها أقرب للسائق)، كتفان ±0.20م.
+// ميل طارة 0.30 راديان (أعلاها أبعد عن السائق)، كتفان ±0.20م.
 export function createSteeringGrip(opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
   const center = v3(o.center ?? { x: 0, y: 1.33, z: -0.40 });
@@ -531,8 +532,8 @@ export function createSteeringGrip(opts = {}) {
     left: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8, maxElbowFlexionSpeed: 11 }), // هندسة الطارة تفرض ثنيًا حتى 10.3راد/ث عند لف 360°/ث: سقف 3.5 كان يفصل اليد 85مم؛ نقطة الطارة عند لف سريع ~1.8م/ث
     right: createArmSolver({ arm: o.arm ?? ARM, maxWristSpeed: 2.4, maxAxisSpeed: 6, maxElbowDirSpeed: 8, maxElbowFlexionSpeed: 11 }),
   };
-  const up = { x: 0, y: Math.cos(tilt), z: Math.sin(tilt) };
-  const wheelNormal = { x: 0, y: -Math.sin(tilt), z: Math.cos(tilt) }; // نحو السائق
+  const up = { x: 0, y: Math.cos(tilt), z: -Math.sin(tilt) }; // r65: أعلى الطارة أبعد عن السائق وأسفلها أقرب، الميل كان معكوسًا 112مم
+  const wheelNormal = { x: 0, y: Math.sin(tilt), z: Math.cos(tilt) }; // نحو السائق وأعلى
   const POLE_L = Object.freeze({ x: -0.55, y: -1, z: 0.35 }), POLE_R = Object.freeze({ x: 0.55, y: -1, z: 0.35 });
   const solveSide = (side, theta, dt) => {
     const rc = radius * Math.cos(theta), rs = radius * Math.sin(theta);
@@ -589,7 +590,7 @@ export function createSteeringGrip(opts = {}) {
     ik.rimPoint = rim; ik.wristTarget = wristTarget;
     ik.rimError = Math.hypot(ik.hand.x - wtX, ik.hand.y - wtY, ik.hand.z - wtZ);
     ik.shoulder = { ...shoulder }; ik.protraction = protraction; // نسخة: تعديل المضيف لا يفسد كتف الحلّال الداخلي
-    ik.handFrame = { wrist: ik.hand, palm: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristDeviation,
+    ik.handFrame = { wrist: ik.hand, palm: { x: ik.hand.x + hdX * 0.08, y: ik.hand.y + hdY * 0.08, z: ik.hand.z + hdZ * 0.08 }, rimPoint: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristDeviation, // r65: كف من الرسغ الفعلية لا ملتصقة كذبًا والرسغ بعيد
       wristOffsetDir: { x: offX, y: offY, z: offZ },
       palmNormal: ortho(rdX * -0.85 + wheelNormal.x * -0.5, rdY * -0.85 + wheelNormal.y * -0.5,
         rdZ * -0.85 + wheelNormal.z * -0.5, wheelNormal.x * -1, wheelNormal.y * -1, wheelNormal.z * -1),

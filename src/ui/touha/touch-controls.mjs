@@ -46,7 +46,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
 #phoneBtn,#phone{z-index:9}
 #phone{max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain} /* لوحة index بلا max-height/overflow وbody مقفول: محتوى الجيران/السكن مقصوص ≥91px في landscape وغير قابل للوصول */
-@media (max-width:640px){#dialogue{bottom:calc(238px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
+@media (max-width:640px){#dialogue{bottom:calc(256px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
 #touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#000a;color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
 @media (max-width:640px){#touha-look-hint{top:calc(216px + env(safe-area-inset-top,0px))}} /* تحت بانر عرض بورتريه لا محجوبًا به */
@@ -65,34 +65,37 @@ export const TOUCH_CONTROLS_CSS = `
 @media (min-width:401px) and (max-width:640px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 236px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 236px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 236px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* 480 landscape يركب 48 كاملة بوسط 8: سقف الزر التالت الوهمي كان يصغّر بلا لزوم */
 @media (min-width:372px) and (max-width:447px) and (max-height:420px){#touha-drive{padding-left:calc(72px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px))}#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{left:calc(72px + env(safe-area-inset-left,0px));width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}#touha-steer-hint{left:calc(72px + env(safe-area-inset-left,0px))}#speed{width:56px!important;height:56px!important}#speed b{font-size:18px!important}#minimap{width:64px!important;height:64px!important}} /* تقسيم شاشة 422x390: زر 42 وفجوة 5.5 كانا يكسرا حد 48 ووسط 8؛ عداد/خريطة أصغر والزر كامل */
 @media (min-width:641px) and (min-height:421px){#touha-drive button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276))}#touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/276));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/276))}#touha-steerbar{width:calc(min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276))*2 + 10px)}}
-@media (min-width:641px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* نوتش landscape safe 47+47 كان يفيض 75px عند 641 مكبّرًا */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */@media (max-width:371px) and (max-height:420px){#speed{width:56px!important;height:56px!important;bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}#speed b{font-size:18px!important}#minimap{width:64px!important;height:64px!important;bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}} /* عنقودان كانا يدفنان العداد والخريطة بالكامل عند 400 فأقل */
+@media (min-width:641px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* نوتش landscape safe 47+47 كان يفيض 75px عند 641 مكبّرًا */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */@media (max-width:371px) and (max-height:420px){#speed{width:56px!important;height:56px!important;bottom:calc(120px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}#speed b{font-size:18px!important}#minimap{width:64px!important;height:64px!important;bottom:calc(120px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}} /* عنقودان كانا يدفنان العداد والخريطة بالكامل عند 400 فأقل */
 @media (min-width:448px) and (max-width:469px) and (max-height:420px){#touha-drive button::after{inset:-4px}}
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
-export function createLookState() { return { pointer: null, lastX: 0, lastY: 0, accX: 0, accY: 0, live: false, dist: 0, spare: null }; } // إصبع احتياطي يتسلّم عند رفع الأول
+export function createLookState() { return { pointer: null, lastX: 0, lastY: 0, accX: 0, accY: 0, live: false, dist: 0, spare: null, spares: [] }; } // r65: طابور احتياطيين، ثالث لا يطمس الثاني // إصبع احتياطي يتسلّم عند رفع الأول
 export function reduceLookEvent(state, ev = {}, sens = 1) {
   if (!state || typeof state !== 'object' || !ev || typeof ev !== 'object') return null;
   const s = Number.isFinite(sens) ? Math.min(3, Math.max(0.3, sens)) : 1;
   const pid = ev.pointerId ?? 0;
   if (ev.type === 'blur' || ev.type === 'hidden' || ev.type === 'reset') {
     if (state.pointer === null) return null;
-    state.pointer = null; state.spare = null; state.live = false; state.accX = state.accY = 0;
+    state.pointer = null; state.spare = null; state.spares = []; state.live = false; state.accX = state.accY = 0;
     return { dyaw: 0, dpitch: 0, phase: 'end' }; // لا كاميرا معلّقة بعد blur/إخفاء
   }
   if (ev.type === 'down') {
-    if (state.pointer !== null) { if (Number.isFinite(ev.x) && Number.isFinite(ev.y)) state.spare = { pid, x: ev.x, y: ev.y }; return null; } // تاني احتياطي لا ميت
+    if (state.pointer !== null) { if (Number.isFinite(ev.x) && Number.isFinite(ev.y)) { if (!Array.isArray(state.spares)) state.spares = state.spare ? [state.spare] : []; const ex = state.spares.find(s2 => s2.pid === pid); if (ex) { ex.x = ev.x; ex.y = ev.y; } else state.spares.push({ pid, x: ev.x, y: ev.y }); state.spare = state.spares[0]; } return null; } // تاني احتياطي لا ميت
     if (!Number.isFinite(ev.x) || !Number.isFinite(ev.y)) return null;
     state.pointer = pid; state.lastX = ev.x; state.lastY = ev.y; state.accX = state.accY = 0; state.live = false; state.dist = 0;
     return { dyaw: 0, dpitch: 0, phase: 'start' };
   }
-  if (state.spare && pid === state.spare.pid && (ev.type === 'move' || ev.type === 'up' || ev.type === 'cancel')) {
-    if (ev.type === 'move' && Number.isFinite(ev.x)) { state.spare.x = ev.x; state.spare.y = ev.y; } else state.spare = null;
-    if (state.pointer !== null) return null; }
+  { const sp = Array.isArray(state.spares) ? state.spares.find(s2 => s2.pid === pid) : (state.spare?.pid === pid ? state.spare : null);
+    if (sp && (ev.type === 'move' || ev.type === 'up' || ev.type === 'cancel')) {
+      if (ev.type === 'move' && Number.isFinite(ev.x)) { sp.x = ev.x; sp.y = ev.y; }
+      else if (Array.isArray(state.spares)) state.spares = state.spares.filter(s2 => s2.pid !== pid);
+      state.spare = Array.isArray(state.spares) ? (state.spares[0] ?? null) : (sp === state.spare && ev.type !== 'move' ? null : state.spare);
+      if (state.pointer !== null) return null; } }
   if (state.pointer === null || pid !== state.pointer) return null;
   if (ev.type === 'up' || ev.type === 'cancel' || ev.type === 'lostcapture') {
-    if (state.spare) { state.pointer = state.spare.pid; state.lastX = state.spare.x; state.lastY = state.spare.y; state.spare = null; state.live = false; state.accX = state.accY = 0; state.dist = 0;
+    if (state.spare) { state.pointer = state.spare.pid; state.lastX = state.spare.x; state.lastY = state.spare.y; if (Array.isArray(state.spares)) state.spares = state.spares.filter(s2 => s2.pid !== state.pointer); state.spare = Array.isArray(state.spares) ? (state.spares[0] ?? null) : null; state.live = false; state.accX = state.accY = 0; state.dist = 0;
       return { dyaw: 0, dpitch: 0, phase: 'start' }; } // تسليم للاحتياطي النازل فعلًا
     state.pointer = null; state.live = false; state.accX = state.accY = 0;
     return { dyaw: 0, dpitch: 0, phase: 'end' };
@@ -166,13 +169,14 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
   if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
-    if (state.edgeOrigin.has(pointerId)) { // بدأ على زر edge: انزلاقه لدواسة لا يشغّلها بلا دوسة مباشرة
+    if (state.edgeOrigin.has(pointerId) && !['gas','brake','left','right'].includes(control)) { // r65: انزلاق من كلاكس/كاميرا لفرامل كان ميتًا؛ دواسة/توجيه يشتغلان، لاتش لا يتبدل بالانزلاق
       clearPointer(state, pointerId);
       if (control === state.edgeOrigin.get(pointerId)) state.edge[control].add(pointerId); // رجع لنفس الكلاكس: يرن تاني بلا fired جديد
       delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state);
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; }
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
       if (Object.hasOwn(state.edge, control)) { clearPointer(state, pointerId);
+        if (control === 'horn') { state.edge.horn.add(pointerId); state.edgeOrigin.set(pointerId, 'horn'); return state; } // r65: انزلاق للكلاكس يرن ممسوكًا بلا fired جديد
         if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; // فوق كلاكس زي الفراغ: رجوع يستعيد التناظري لا قفزة لفة كاملة
         delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق من كلاكس لزر edge جار يحرر الكلاكس بلا إطلاق الجديد
       clearPointer(state, pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
@@ -203,8 +207,7 @@ export function reduceTouchEvent(state, ev = {}) {
     clearPointer(state, pointerId, bucket); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
       if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); }
-    let latchFree = bucket.size === 0; // محتل بالانزلاق بس لا يبتلع دوسة مباشرة
-    if (!latchFree) { latchFree = true; for (const p of bucket) if (!state.slideHeld[control]?.has(p)) { latchFree = false; break; } }
+    const latchFree = ![...bucket].some(p => !state.slideHeld[control]?.has(p)); // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
     if (control === 'run' && latchFree) state.runLatch = !state.runLatch;
     if (control === 'handbrake' && latchFree) state.handbrakeLatch = !state.handbrakeLatch; // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && bucket.size === 0) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // ضياع معلن لا صامت
@@ -265,15 +268,12 @@ export function interactCaption(fullLabel) {
   const chars = [...String(fullLabel ?? '').trim()];
   if (chars.length <= 14) return chars.join('');
   const text = chars.join('');
-  const priceAt = text.lastIndexOf('بـ');
-  if (priceAt > 0) {
-    const suffix = [...text.slice(priceAt)];
-    if (suffix.length > 10 && suffix.length <= 14) return suffix.join(''); // سعر طويل وحده أصدق من حذفه كله
-    if (suffix.length > 14) return '…' + suffix.slice(-13).join(''); // سعر ضخم: آخره ظاهر بعلامة قص معلنة
-    if (suffix.length <= 10) {
-      const head = [...text.slice(0, priceAt).trimEnd()];
-      return head.slice(0, Math.max(1, 13 - suffix.length)).join('') + '…' + suffix.join('');
-    }
+  const price = text.match(/بـ\d+(?:\.\d+)?ج/); // r65: ذيل (+طاقة)/من طلبات البيت كان يأكل أرقام السعر في القص
+  if (price && price.index > 0) {
+    const suffix = [...price[0]];
+    const head = [...text.slice(0, price.index).trimEnd()];
+    if (suffix.length >= 13) return '…' + suffix.slice(-13).join('');
+    return head.slice(0, Math.max(1, 13 - suffix.length)).join('') + '…' + suffix.join('');
   }
   return chars.slice(0, 13).join('') + '…';
 }

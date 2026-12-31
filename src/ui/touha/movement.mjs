@@ -339,7 +339,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return;
       { const dSeg = Math.hypot(ex - state.x, ez - state.z), nSeg = Math.min(40, Math.max(1, Math.ceil(dSeg / 0.1)));
         for (let i = 1; i < nSeg; i++) { const sx = state.x + (ex - state.x) * i / nSeg, sz = state.z + (ez - state.z) * i / nSeg;
-          for (const b of boxes) if (!overlap.includes(b) && boxDepth(b, sx, sz) > 1e-4) return; } } // مخرج خلف سور لا يعبره: القطعة تُفحص لا النقطة بس
+          for (const b of boxes) { const oi = overlap.indexOf(b);
+            if (oi < 0) { if (boxDepth(b, sx, sz) > 1e-4) return; }
+            else if (boxDepth(b, sx, sz) > overlapDepth[oi] + 0.02) return; } } } // r65: مخرج عبر جسم عربية من فجوة ضيقة مرفوض، العمق لا يزيد عن الحالي // مخرج خلف سور لا يعبره
       const d = Math.hypot(ex - state.x, ez - state.z);
       let velAlign = 0;
       if (dyn.length && d > 0) { const ux = (ex - state.x) / d, uz = (ez - state.z) / d;

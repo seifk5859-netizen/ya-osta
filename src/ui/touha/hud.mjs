@@ -466,10 +466,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (!strip.hidden && !banner.hidden) { const bt = banner.offsetTop || 64;
         const sh = strip.offsetHeight || 64;
         const vw = win.innerWidth, vh = win.innerHeight; // win معرّف تحت قبل أول render فعلي
-        const touchReserve = vw <= 640 ? (vh <= 420 ? 114 : 228) : 0; // عنقود توجيه بورتريه: bottom116+ارتفاع112؛ landscape: 12+106 — البانر+الشريط يقفان فوقه لا فوق أزرار التوجيه
-        const mh = `max(111px,calc(100dvh - ${bt + sh + 8 + touchReserve}px - (var(--td-scale,1) - 1)*${vh <= 420 ? 96 : 112}px - env(safe-area-inset-bottom,0px)))`;
+        const touchReserve = vw <= 640 ? (vh <= 420 ? 132 : 246) : 0; // r65: حجز شريط التوجيه فوق العنقود لا قمته بس // عنقود توجيه بورتريه: bottom116+ارتفاع112؛ landscape: 12+106 — البانر+الشريط يقفان فوقه لا فوق أزرار التوجيه
+        const mh = `max(48px,calc(100dvh - ${bt + sh + 8 + touchReserve}px - (var(--td-scale,1) - 1)*${vh <= 420 ? 96 : 112}px - env(safe-area-inset-bottom,0px)))`; // r65: أرضية 111 كانت تقتل أزرار شاشة قصيرة، التمرير أصدق
         if (banner.style.maxHeight !== mh) banner.style.maxHeight = mh; // بانر بسقفه لا يدفع إلغاء الشريط فوق العنقود/بره الشاشة
-        const smh = `max(120px,calc(100dvh - ${bt + 111 + 8 + touchReserve}px - (var(--td-scale,1) - 1)*${vh <= 420 ? 96 : 112}px - env(safe-area-inset-bottom,0px)))`;
+        const smh = `max(48px,calc(100dvh - ${bt + 111 + 8 + touchReserve}px - (var(--td-scale,1) - 1)*${vh <= 420 ? 96 : 112}px - env(safe-area-inset-bottom,0px)))`;
         if (strip.style.maxHeight !== smh) strip.style.maxHeight = smh; // شريط بنص متطرف لا يبتلع العنقود حتى لو البانر عند أرضيته111
         const bh = banner.offsetHeight;
         setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); }

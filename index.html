@@ -591,7 +591,7 @@ function updateRideAnim(dt, now) {
   rideAnim.t += dt;
   if (rideAnim.kind === 'board') {
     const moved = Math.hypot(player.pos.x - rideAnim.anchorX, player.pos.z - rideAnim.anchorZ);
-    if (Math.abs(player.speed) > 1.2 || moved > 1.5 || rideAnim.t > 4) {
+    if (Math.abs(player.speed) > 1.2 || moved > 1.5 || rideAnim.t > 14) { // r65: مهلة حسب أبعد مشي للباب لا 4ث تقطع راكبًا بعيدًا
       rideAnim.mesh.visible = false; rideAnim = null; return; // قعد خلاص: لا مطاردة
     }
     const target = rideAnim.stage === 'staging'
@@ -618,7 +618,7 @@ function updateRideAnim(dt, now) {
       rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
       rideAnim.mesh.rotation.y = step.heading;
       poseWalk(rideAnim.mesh, rideAnim.phase);
-      if (step.done || rideAnim.t > 4) { rideAnim.stage = 'wave'; rideAnim.t = 0; }
+      if (step.done || rideAnim.t > 20) { rideAnim.stage = 'wave'; rideAnim.t = 0; } // r65: نزول لوجهة بعيدة لا يتلوّح من نص الطريق بعد 4ث
     } else {
       rideAnim.mesh.lookAt(player.pos.x, cur.y, player.pos.z);
       poseWave(rideAnim.mesh, now);
@@ -1150,13 +1150,9 @@ function renderNeighbor() {
 }
 
 /* الصوت كله من شريحة توحة (audio-engine عبر slice.frame): الصوت القديم inline
-   كان AudioContext ثانيًا بمذبذب موتور شغال للأبد على gain صفر يُصفَّر كل فريم،
-   وكلاكسه نفس نغمتي الشريحة (370/466) — حُذف، والكلاكس هنا نبضة الشريحة نفسها
-   (تُخنق 0.46ث ولا تتكدس فوق كلاكس لمس ممسوك). قبل بدء الوردية صامت كما كان. */
-function horn() {
-  if (!game.started || heroMode !== 'drive' || slice?.paused) return; // على الرجلين لا كلاكس عربية عن بُعد، ولا نبضة ورا قائمة الإيقاف تتجاوز بوابة wire
-  if (slice?.touha?.audio?.horn?.()) say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2);
-}
+   كان AudioContext ثانيًا بمذبذب موتور شغال للأبد على gain صفر يُصفَّر كل فريم — حُذف.
+   r65: كلاكس الكيبورد مستمر عبر hornHeld بس؛ نبضة keydown فوقه كانت هجومًا مزدوجًا
+   ونقرة قصيرة لا تقف عند رفع الصباع. */
 
 /* ============ التحكم ============ */
 const keys = {};
@@ -1169,7 +1165,7 @@ addEventListener('keydown', e => {
     const on = slice?.touch?.setHandbrakeLatch ? slice.touch.setHandbrakeLatch(!touch.handbrake) : !touch.handbrake;
     toast(on ? '🅿️ فرامل اليد شغالة' : 'فرامل اليد اتفصلت');
   }
-  if (e.code === 'KeyH' && !e.repeat) horn();
+  if (e.code === 'KeyH' && !e.repeat && game.started && heroMode === 'drive' && !slice?.paused) say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); // الصوت من hornHeld المستمر، لا نبضة تانية
   if (e.code === 'KeyC' && !e.repeat) camMode = (camMode + 1) % 3;
   if (e.code === 'KeyF' && !e.repeat) toggleHeroMode();
   if (e.code === 'KeyE' && !e.repeat) interact();
@@ -1874,7 +1870,7 @@ function step(dt) {
       let debtPaid = 0;
       for (const k of ['fuelDebt', 'rentDebt', 'installmentDebt']) { const pay = Math.min(game[k], payout - debtPaid); game[k] -= pay; debtPaid += pay; }
       if (payout - debtPaid > 0) slice?.ledger?.('أجرة مشوار', payout - debtPaid); // صافي نقدي يطابق حركة المحفظة، والسداد قيد غير نقدي منفصل لا ازدواج
-      if (debtPaid > 0) slice?.ledger?.('سداد متأخرات من الأجرة', -debtPaid, { cash: false });
+      if (debtPaid > 0) slice?.ledger?.('سداد متأخرات من الأجرة (الدين نقص)', debtPaid, { cash: false }); // r65: الاستحقاق اتسجل سالبًا، السداد موجب غير نقدي وإلا الدين يتحسب مرتين
       if (offersLive) slice.setJobStage('done'); else slice?.event?.('fare'); // setJobStage يصوّت fare: لا ازدواج
       game.money += payout - debtPaid; game.trips++;
       game.rating = clamp((game.rating * 9 + stars) / 10, 1, 5);
@@ -1979,12 +1975,12 @@ function drawMinimap() {
     minimapStatic.width = minimapStatic.height = S;
     const c = minimapStatic.getContext('2d');
     c.fillStyle = '#17303f'; c.fillRect(0, 0, S, S);
-    c.fillStyle = '#1478a8'; c.fillRect(0, 0, S, 16);           // البحر
     c.strokeStyle = '#546e7a'; c.lineWidth = 5;
     for (const r of roadCenters) {
       c.beginPath(); c.moveTo((r + CITY / 2 + 20) * k, 0); c.lineTo((r + CITY / 2 + 20) * k, S); c.stroke();
       c.beginPath(); c.moveTo(0, (r + CITY / 2 + 20) * k); c.lineTo(S, (r + CITY / 2 + 20) * k); c.stroke();
     }
+    c.fillStyle = '#1478a8'; c.fillRect(0, 0, S, 20 * k); // r65: البحر فوق الشوارع لحد حافة المدينة z=-CITY/2، الكورنيش لا يترسم في المية
   }
   const c = minimapCtx;
   c.drawImage(minimapStatic, 0, 0);
@@ -1997,7 +1993,7 @@ function drawMinimap() {
     if (ft.kind === 'food') dot(ft.x, ft.z, '#69f0ae', 7); } // أقرب أكل علامة خضراء وقت الجوع
   if (game.passenger) {
     const t = game.phase === 'pickup' ? game.passenger.at : game.passenger.to;
-    dot(t.x, t.z, '#ffd54f', 8);
+    dot(t.x, t.z, game.phase === 'pickup' ? '#ffd54f' : '#69f0ae', 8); // r65: أصفر استلام وأخضر وجهة زي الشعاع
   }
   if (heroMode === 'foot') { const h = heroPos();
     c.fillStyle = '#42a5f5'; c.fillRect((player.pos.x + CITY / 2 + 20) * k - 7, (player.pos.z + CITY / 2 + 20) * k - 7, 14, 14); // التاكسي مربع أزرق لا يتلخبط مع راكب أصفر
@@ -2030,7 +2026,7 @@ function fillCarBox(box, x, z, heading, speed, scale = 1) { // OBB حقيقي: �
   box.halfLen = 2.35 * scale; box.halfWidth = .95 * scale;
   box.vx = box.fx * speed; box.vz = box.fz * speed;
 }
-const sliceFrame = { dt: 0, mode: 'drive', paused: true, interact: null, hero: heroFrame,
+const sliceFrame = { dt: 0, mode: 'drive', carry: 'none', paused: true, interact: null, hero: heroFrame,
   navTarget: null, player: { x: 0, z: 0, heading: 0 }, speedMs: 0,
   rpm: 0, gear: 1, load: 0, throttle: 0, brake: 0, engineOn: false };
 function animate() {
@@ -2054,6 +2050,7 @@ function animate() {
   // كان 3 كائنات جديدة كل فريم (frame + navTarget + player).
   sliceFrame.dt = rawDt; heroFrame.dt = dt;
   sliceFrame.mode = heroMode;
+  sliceFrame.carry = heroMode === 'foot' && game.jerrycanLiters > 0.01 ? 'bag' : 'none'; // r65: جركن في الإيد مسكة حمل ومشي أبطأ، لا جركن غير مرئي بلا أثر
   sliceFrame.paused = !game.started; // لا phoneOpen: بوز الشريحة يقفل أزرار الموبايل نفسه ويجمّد عرضه وبطاريته
   sliceFrame.interact = game.started ? interactContext() : null;
   { // إدخال مشي كيبورد بمتجه عالم من اتجاه الكاميرا (hero-controller يستقبل عالمًا لا محليًا)

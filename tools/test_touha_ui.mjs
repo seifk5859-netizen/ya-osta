@@ -1990,7 +1990,7 @@ console.log(`touha ui tests round46: ${n}/${n} passed`);
   ok(wireSrc47.includes("if (paused) return { ok: false, reason: 'paused' };"), 'r47 paused gates offer/notify');
   const mountSrc47 = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8'));
   ok(mountSrc47.includes('hostPaused && !touha.phone?.open'), 'r47 phoneOpen passed as paused does not freeze battery/offers');
-  ok(mountSrc47.includes('hideLegacy === undefined ? !!hostSlot'), 'r47 hostSlot defaults hideLegacy');
+  ok(mountSrc47.includes("boolVal(hideLegacy) ?? (typeof hostSlot === 'function')"), 'r47 hostSlot defaults hideLegacy'); // r65: 'false' لا تخفي وhostSlot غير دالة لا يخفي
 }
 console.log(`touha ui tests round47: ${n}/${n} passed`);
 
@@ -2653,7 +2653,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   const ui47 = attachTouhaUi({ game: { money: 500, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: false, audio: fakeAudio47 });
   ui47.setPaused(true); sounds47.length = 0;
   ui47.notify('messages', 'hi'); ui47.offer({ id: 'r47p', fare: 10, expiresIn: 30 });
-  ok(sounds47.length === 0 && !ui47.phone.offer && !ui47.phone.unread.messages, 'r47 paused notify/offer silent and rejected (head semantics)');
+  ok(sounds47.length === 0 && !ui47.phone.offer && ui47.phone.unread.messages === 1, 'r65 paused notify recorded silent, offer rejected'); // r65: رسالة البوز تتسجل وتظهر بعد الفك، لا تضيع
   ok(ui47.sfx('crash') === false && sounds47.length === 0, 'r47 paused sfx silent');
   ui47.setPaused(false);
   ok(ui47.sfx('crash') === true, 'r47 sfx sounds after unpause');
@@ -3378,9 +3378,9 @@ console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
   strip60h.offsetTop = 280; strip60h.offsetHeight = 131;
   globalThis.innerWidth = 360; globalThis.innerHeight = 640;
   ui60h.hud.render(true);
-  ok(banner60h.style.maxHeight.includes('100dvh - 431px'),
-    'r60hud banner cap reserves strip+touch cluster (64+131+8+228)');
-  ok(strip60h.style.maxHeight.includes('100dvh - 411px'),
+  ok(banner60h.style.maxHeight.includes('100dvh - 449px'),
+    'r65 banner cap reserves strip+touch cluster+steer bar (64+131+8+246)');
+  ok(strip60h.style.maxHeight.includes('100dvh - 429px'),
     'r60hud strip cap reserves banner floor+touch cluster');
   delete globalThis.innerWidth; delete globalThis.innerHeight;
   ui60h.destroy();
@@ -3646,8 +3646,8 @@ console.log(`touha ui tests round60-contracts: ${n}/${n} passed`);
 
   const fs60au = await import('node:fs');
   const idx60au = fs60au.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx60au.includes("heroMode !== 'drive' || slice?.paused"),
-     'r60au index horn pulse gated by slice pause');
+  ok(idx60au.includes("heroMode === 'drive' && !slice?.paused") && !idx60au.includes('function horn()'),
+     'r65 keyboard horn continuous only, no keydown pulse');
   if (prevAC60au) globalThis.AudioContext = prevAC60au; else delete globalThis.AudioContext;
 }
 console.log(`touha ui tests round60-audio: ${n}/${n} passed`);
@@ -3849,4 +3849,43 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
   let navThrew = false; try { navFromWorld(evil64); navFromWorld(null); } catch { navThrew = true; }
   ok(!navThrew, 'r64 navFromWorld survives null/throwing getter');
 }
-console.log(`touha ui tests round64: ${n}/${n} passed`);
+// جولة 65: ميل طارة، هروب خلال عربية، دفتر دين، كلاكس كيبورد، جركن، حفظ موبايل
+{
+  const G65 = await import('../src/ui/touha/grips.mjs');
+  const sg65 = G65.createSteeringGrip(); const sw65 = sg65.update(Math.PI / 2, 1 / 60);
+  ok(sw65.right.rimPoint.z < -0.44 && sw65.left.rimPoint.z > -0.36,
+    `r65 wheel tilt top farther from driver (top z=${sw65.right.rimPoint.z.toFixed(3)} bottom z=${sw65.left.rimPoint.z.toFixed(3)})`);
+  const sol65 = G65.createArmSolver({ maxWristSpeed: 2.4 }); let rig65 = null;
+  for (let i = 0; i <= 10; i++) rig65 = sol65.update(
+    { x: i * 10 / 60, y: 1.42, z: 0 }, { x: i * 10 / 60 - 0.19, y: 1.33, z: -0.40 }, 1 / 60);
+  ok(rig65.targetError < 0.01 && Math.abs(Math.hypot(rig65.hand.x - rig65.elbow.x,
+    rig65.hand.y - rig65.elbow.y, rig65.hand.z - rig65.elbow.z) - G65.ARM.fore) < 1e-9,
+    'r65 rigid translation prevTarget alive, forearm exact');
+  const M65 = await import('../src/ui/touha/movement.mjs');
+  const gap65 = M65.createHeroState(); gap65.x = 1.2; gap65.z = 0;
+  const boxes65 = [{ minX: -1, maxX: 1, minZ: -1, maxZ: 1 }, { minX: 1.4, maxX: 1.7, minZ: -3, maxZ: 3 }];
+  for (let i = 0; i < 120; i++) M65.stepHero(gap65, { x: 1, z: 0 }, 1 / 60, boxes65, []);
+  ok(gap65.x < 1.4, `r65 hero in narrow gap does not cross car/wall (x=${gap65.x.toFixed(2)})`);
+  const fs65 = await import('node:fs');
+  const idx65 = fs65.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(!idx65.includes('function horn()') && idx65.includes('sliceFrame.hornHeld'),
+    'r65 keyboard horn continuous only, no double attack pulse');
+  ok(idx65.includes("slice?.ledger?.('سداد متأخرات من الأجرة (الدين نقص)', debtPaid"),
+    'r65 debt repayment ledger positive non-cash, no double count');
+  ok(idx65.includes("sliceFrame.carry = heroMode === 'foot' && game.jerrycanLiters > 0.01 ? 'bag' : 'none'"),
+    'r65 jerrycan carried as bag grip on foot');
+  ok(idx65.includes('rideAnim.t > 20') && idx65.includes("game.phase === 'pickup' ? '#ffd54f' : '#69f0ae'"),
+    'r65 alighting timeout by distance + minimap phase colors');
+  const wire65 = fs65.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire65.includes('restorePhoneState') && wire65.includes('rolloverDays'),
+    'r65 wire restores phone history/ledger/rollover from local save');
+  const mount65 = fs65.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mount65.includes("boolVal(hideLegacy) ?? (typeof hostSlot === 'function')"),
+    'r65 hideLegacy string false does not hide, hostSlot function defaults hide');
+  const H65 = await import('../src/ui/touha/hero-controller.mjs');
+  const ctl65 = H65.createHeroController({}); Object.freeze(ctl65.hero);
+  let threw65 = false;
+  try { ctl65.setMode('foot'); ctl65.reset(); ctl65.destroy(); } catch { threw65 = true; }
+  ok(!threw65, 'r65 frozen hero setMode/reset/destroy do not throw');
+}
+console.log(`touha ui tests round65: ${n}/${n} passed`);
