@@ -351,6 +351,30 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       apply(tex);
     }, undefined, () => {});
   };
+  // UV من إحداثيات العالم XZ بالمتر: كثافة ثابتة مهما كان مقاس/اتجاه الـinstance،
+  // فالطرق الرأسية والأفقية وبلاطة الكورنيش يفضلوا في buckets واحدة بلا
+  // draw calls إضافية (سقف المدينة 43 في tests/city.test.mjs).
+  const worldUV = (mat, tileX, tileZ) => {
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uTamaraTile = { value: new THREE.Vector2(tileX, tileZ) };
+      sh.vertexShader = 'varying vec2 vTamaraXZ;\n' + sh.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+         vec4 tamaraWP = modelMatrix *
+         #ifdef USE_INSTANCING
+           instanceMatrix *
+         #endif
+           vec4(transformed, 1.0);
+         vTamaraXZ = tamaraWP.xz;`);
+      sh.fragmentShader = 'varying vec2 vTamaraXZ;\nuniform vec2 uTamaraTile;\n' +
+        sh.fragmentShader.replace('#include <map_fragment>',
+        `#ifdef USE_MAP
+           diffuseColor *= texture2D(map, vTamaraXZ / uTamaraTile);
+         #endif`);
+    };
+    mat.customProgramCacheKey = () => 'tamara-world-uv';
+    return mat;
+  };
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
@@ -410,21 +434,15 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(160,160,160,${rnd() * .16})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
   }, rnd);
   if (asphaltTex) { asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping; asphaltTex.repeat.set(2, 40); }
-  // رأسي وأفقي في bucketين: نفس repeat كان هيمطّ الأفقي (بلاطة 187×0.35م).
-  // بلاطة الأسفلت ~7×9.35م في الاتجاهين؛ +1 draw call معلن لرفاعي.
-  const roadMatsV = [], roadMatsH = [];
+  const roadMats = [];
   for (const c of plan.roadCenters) {
-    roadMatsV.push(M(c, 0.01, 0, ROAD_W, CITY_SIZE + ROAD_W, 1, 0, -Math.PI / 2));
-    roadMatsH.push(M(0, 0.012, c, CITY_SIZE + ROAD_W, ROAD_W, 1, 0, -Math.PI / 2));
+    roadMats.push(M(c, 0.01, 0, ROAD_W, CITY_SIZE + ROAD_W, 1, 0, -Math.PI / 2));
+    roadMats.push(M(0, 0.012, c, CITY_SIZE + ROAD_W, ROAD_W, 1, 0, -Math.PI / 2));
   }
-  const roadMatV = std({ map: asphaltTex, roughness: .95 });
-  const roadMatH = std({ map: asphaltTex, roughness: .95 });
-  inst(new THREE.PlaneGeometry(1, 1), roadMatV, roadMatsV, { receive: true });
-  inst(new THREE.PlaneGeometry(1, 1), roadMatH, roadMatsH, { receive: true });
-  aiTex('road-asphalt.webp', 2, 40, tex => {
-    roadMatV.map = tex; roadMatV.needsUpdate = true;
-    const th = tex.clone(); th.repeat.set(40, 2); th.needsUpdate = true;
-    roadMatH.map = th; roadMatH.needsUpdate = true;
+  const roadMat = worldUV(std({ map: asphaltTex, roughness: .95 }), 7, 7); // بلاطة أسفلت 7م
+  inst(new THREE.PlaneGeometry(1, 1), roadMat, roadMats, { receive: true });
+  aiTex('road-asphalt.webp', 1, 1, tex => {
+    roadMat.map = tex; roadMat.needsUpdate = true;
     if (asphaltTex && asphaltTex.dispose) asphaltTex.dispose();
   });
   // خطوط الطريق (داشات+حواف) عند تمارا في index — لا نكررها هنا
@@ -434,17 +452,11 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
     for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
       walkMats.push(M(bx, .09, bz, BLOCK - ROAD_W, .18, BLOCK - ROAD_W)); // 46م: لا تتجاوز حافة الأسفلت
-  const walkMat = std({ color: 0xcbbfa5, roughness: 1 });
+  walkMats.push(M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)); // بلاطة الكورنيش
+  const walkMat = worldUV(std({ color: 0xcbbfa5, roughness: 1 }), 5.75, 2.875); // بلاطة رصيف
   inst(new THREE.BoxGeometry(1, 1, 1), walkMat, walkMats, { receive: true });
-  // بلاطة الكورنيش bucket لوحدها بنفس الخامة وrepeat على مقاسها (520×18م)
-  // بدل مطّ بلاطة الرصيف عليها؛ +1 draw call معلن. بلاطة رصيف ~5.75×2.875م.
-  const cornicheMat = std({ color: 0xcbbfa5, roughness: 1 });
-  inst(new THREE.BoxGeometry(1, 1, 1), cornicheMat,
-    [M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)], { receive: true });
-  aiTex('sidewalk-paving.webp', 8, 16, tex => {
+  aiTex('sidewalk-paving.webp', 1, 1, tex => {
     walkMat.map = tex; walkMat.color.set(0xffffff); walkMat.needsUpdate = true;
-    const tc = tex.clone(); tc.repeat.set(90, 6); tc.needsUpdate = true;
-    cornicheMat.map = tc; cornicheMat.color.set(0xffffff); cornicheMat.needsUpdate = true;
   });
 
   // مباني: bucket لكل نمط واجهة + لون حي عبر instanceColor + بلاطة سطح + بلكونات/مداخل
