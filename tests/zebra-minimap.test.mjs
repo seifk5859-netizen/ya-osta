@@ -17,14 +17,16 @@ test('zebra stripes are real-world scale, not slabs', () => {
   assert.ok(gap >= 1.2, 'stop gap ' + gap);
 });
 
-test('crosswalk markings: 189 crossings, walker lane inside band, no north zebra', () => {
+test('crosswalk markings: 168 crossings, walker lane inside band, none beyond road end', () => {
   const m = planCrosswalkMarkings(CENTERS);
   const zebra = m.filter(q => q.kind === 'zebra'), stop = m.filter(q => q.kind === 'stop');
-  assert.equal(zebra.length, 189 * ZEBRA.count);
+  assert.equal(zebra.length, 168 * ZEBRA.count); // 21 عبورًا خارجيًا محذوفًا (حزمة r)
   assert.equal(stop.length, 168);
   // ممر المشاة عند 7.6م من مركز الطريق العمودي يفضل داخل نطاق الزيبرا
   assert.ok(ZEBRA.bandInner < 7.6 && 7.6 < ZEBRA.bandInner + ZEBRA.bandDepth);
-  assert.ok(!zebra.some(q => q.z < -187), 'no zebra buried in corniche/sea');
+  // لا خط زيبرا بره نهاية الأسفلت ±187 في أي جهة (كورنيش/أرض فاضية)
+  assert.ok(!zebra.some(q => Math.abs(q.x) + q.sx / 2 > 187.001 || Math.abs(q.z) + q.sz / 2 > 187.001),
+    'no zebra beyond road end');
   assert.ok(zebra.every(q => Math.abs(q.sx) <= ZEBRA.bandDepth && Math.abs(q.sz) <= ZEBRA.bandDepth));
 });
 
