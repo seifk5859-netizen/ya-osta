@@ -524,3 +524,40 @@ console.log('atlas deferral PASS');
   assert.equal(buildJointX('head', 1.35), 0, 'الرأس على المحور دائمًا');
   console.log(`build/head separation PASS head=${headS.toFixed(3)} chest=${chestS.toFixed(3)}->${chestH.toFixed(3)}`);
 }
+
+/* نقد توحة seq546: أكتاف مربعة، ياقة غائبة، ذراعا ممتلئ رفيعان،
+   بقع عباية تخترق ثنية الحجاب، عباية أسطوانية، شنطة تكبر، قبضة موبايل */
+{
+  const spanX = (geo, pred) => { let mn = 1e9, mx = -1e9;
+    for (let v = 0; v < geo.vertices; v++) if (pred(v, geo)) {
+      mn = Math.min(mn, geo.positions[v * 3]); mx = Math.max(mx, geo.positions[v * 3]); }
+    return mx - mn; };
+  const bi = BONES.findIndex(([n]) => n === 'forearmR');
+  const foreDiam = build => { const geo = buildPersonGeometry({ build });
+    return spanX(geo, (v, g) => { let w = 0;
+      for (let k = 0; k < 4; k++) if (g.skinIndices[v * 4 + k] === bi) w = g.skinWeights[v * 4 + k];
+      return w > 0.9 && g.positions[v * 3 + 1] > 1.02 && g.positions[v * 3 + 1] < 1.06; }); };
+  assert.ok(foreDiam(1.22) > 0.067, `ساعد الممتلئ أتخن ${foreDiam(1.22)}`);
+  assert.ok(Math.abs(foreDiam(0.88) - 0.0545) < 0.002, 'ساعد النحيف لم يتغير');
+  const packW = build => spanX(buildPersonGeometry({ build, backpack: 0xd64570 }),
+    (v, g) => g.positions[v * 3 + 2] < -0.20 && g.positions[v * 3 + 1] > 0.95
+      && g.positions[v * 3 + 1] < 1.25);
+  assert.ok(Math.abs(packW(1.35) - packW(0.7)) < 0.002, 'الشنطة تتنقل ولا تكبر مع البنية');
+  const phoneZ = build => posePhone(
+    { userData: { bones: makeBoneRig(), baseHipsY: 0.94, build } }, 0).forearmL.rotation.z;
+  assert.ok(phoneZ(1.22) > phoneZ(1) + 0.05 && phoneZ(0.88) < phoneZ(1) - 0.02,
+    'قبضة الموبايل تعوّض تباعد الكتفين مع البنية');
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0x8a3542, robe: 0x1f6464,
+    shirt: 0x1f6464, longSleeve: true });
+  let drapeZ = 9, robeZ = -9;
+  for (let v = 0; v < mother.vertices; v++) {
+    const x = mother.positions[v * 3], y = mother.positions[v * 3 + 1], z = mother.positions[v * 3 + 2];
+    const r = mother.colors[v * 3], g = mother.colors[v * 3 + 1], b = mother.colors[v * 3 + 2];
+    if (y > 1.22 && y < 1.30 && Math.abs(x) < 0.035 && z > 0.05) {
+      if (r > 0.3 && g < 0.28 && r > b) drapeZ = Math.min(drapeZ, z);
+      if (g > 0.2 && r < 0.15) robeZ = Math.max(robeZ, z);
+    }
+  }
+  assert.ok(drapeZ > robeZ + 0.003, `ثنية الحجاب خارج العباية أماميًا ${drapeZ} vs ${robeZ}`);
+  console.log('seq546 critique fixes PASS');
+}
