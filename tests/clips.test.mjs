@@ -968,7 +968,10 @@ for (const name of ['sitIdle','driving']){
         const f = mains[0].replace(/\dR$/, '');
         if (!mains.every(m => m.replace(/\dR$/, '') === f)) continue;
         const qs = idx.map(i => skinH[i]);
-        const samples = [qs[0].map((a, k) => (a + qs[1][k] + qs[2][k]) / 3),
+        // r293: الرؤوس نفسها في العينات (مراكز/منتصفات وحدها
+        // قد تفوّت اختراق رأس، إبهام رؤوسه 0.58مم لا 0.93)
+        const samples = [...qs,
+          qs[0].map((a, k) => (a + qs[1][k] + qs[2][k]) / 3),
           ...[0, 1, 2].map(j => qs[j].map((a, k) => (a + qs[(j + 1) % 3][k]) / 2))];
         for (const q of samples) {
           tri[f] = Math.min(tri[f] ?? 9, boxD(q));
@@ -978,11 +981,37 @@ for (const name of ['sitIdle','driving']){
         }
       }
       assert.equal(triInside, 0, `hero wrench triangle inside shaft ${triInside}`);
-      for (const [f, cap] of [['index', 0.0016], ['middle', 0.0015],
-        ['ring', 0.0015], ['pinky', 0.0010], ['thumb', 0.0013]])
-        assert.ok(tri[f] < cap, `hero wrench triangle gap ${f} ${tri[f]}`);
+      // r293/shahd-2342: وسطى لسقف MCP فمثلثاتها 0.92مم،
+      // والعتبات أضيق (+~0.2مم فوق المقاس) مع حد أدنى
+      // >0.15مم حتى لا يمر اقتراب شبه مخترق صامتًا
+      for (const [f, cap] of [['index', 0.0014], ['middle', 0.00115],
+        ['ring', 0.0013], ['pinky', 0.00085], ['thumb', 0.0008]])
+        assert.ok(tri[f] < cap && tri[f] > 0.00015,
+          `hero wrench triangle gap ${f} ${tri[f]}`);
       worst.wrenchHeroTriMm = Object.fromEntries(Object.entries(tri)
         .map(([f, d]) => [f, +(d * 1000).toFixed(2)]));
+      // r293 (نقد توحة seq1416): انفصال الأصابع الحقيقي
+      // رؤوس شبكة لا حدود محدبة — مقاس سبابة-وسطى 6.29
+      // ووسطى-بنصر 6.39 وبنصر-خنصر 7.59 وسبابة-إبهام
+      // 2.14مم، والعتبات ~65% من المقاس
+      const ptsH = {};
+      for (let v = 0; v < geoH.vertices; v++) {
+        if (!/^(index|middle|ring|pinky|thumb)\dR$/.test(mainH[v])) continue;
+        (ptsH[mainH[v].replace(/\dR$/, '')] ??= []).push(skinH[v]);
+      }
+      const sep = {};
+      for (const [a, b, floor] of [['index', 'middle', 0.004],
+        ['middle', 'ring', 0.004], ['ring', 'pinky', 0.005],
+        ['index', 'thumb', 0.0014]]) {
+        let best = 9;
+        for (const qa of ptsH[a]) for (const qb of ptsH[b]) {
+          const d = Math.hypot(qa[0] - qb[0], qa[1] - qb[1], qa[2] - qb[2]);
+          if (d < best) best = d;
+        }
+        sep[a + '-' + b] = +(best * 1000).toFixed(2);
+        assert.ok(best > floor, `hero finger separation ${a}-${b} ${best}`);
+      }
+      worst.wrenchSepMm = sep;
     }
   }
 }
