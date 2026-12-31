@@ -380,7 +380,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const distKey = d => !Number.isFinite(d) ? -1 : d >= 999.5 ? (d / 1000).toFixed(1) : Math.round(d); // بدقة العرض حرفيًا: 1م تحت كم، 0.1كم فوقها (حدود toFixed لا تقريب حسابي)
   const etaKey = v => Number.isFinite(v) && v > 0 ? (v < 0.75 ? 0 : Math.round(v)) : -1; // حد «أقل من دقيقة» في المفتاح: 0.76→0.74 يعيد بناء النص
   const lastAppBadge = {}; // كاش DOM: تحديث مسافة لا يعيد بناء زر الموبايل وأزرار التطبيقات كل رندر
-  let deadNotified=false; const reconcileDead = () => { if (batteryDead(phone) && phone.open) { closePhone(phone);
+  let deadNotified=false, wasDead136=false; const reconcileDead = () => { const dead136 = batteryDead(phone); if (dead136 && !wasDead136) disarmConfirms134(); wasDead136 = dead136; /* confirmDead136 موت البطارية كان يقفل اللوحة ويسيب تأكيد إلغاء مسلّحًا ينتقل لشريط القيادة فدوسة واحدة وانت سايق تلغي الطلب، وتسليح الشريط نفسه يعيش عبر الموت؛ انتقال الموت يفك التأكيدين زي البوز/stale/القفل */ if (dead136 && phone.open) { closePhone(phone);
     if (!phone.open && !deadNotified) { deadNotified=true; try { onToggle?.(false); } catch {} } return true; } if (!batteryDead(phone)) deadNotified=false; return false; }; // مجمّدة مفتوحة وميتة: إبلاغ مرة لا 6/ث // موت أثناء الفتح: قفل وإبلاغ مرة واحدة، لا لوحة ترجع بعد الشحن لوحدها
   function render(force = false) {
     if (destroyed) return false;
