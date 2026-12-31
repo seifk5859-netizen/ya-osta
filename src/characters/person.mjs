@@ -7,7 +7,9 @@
  * بعض)، هنا الشخصية كلها SkinnedMesh واحد:
  *  - شبكة واحدة مدموجة (positions/normals/colors/skinIndex/skinWeight)
  *    برسم واحد (draw call واحد) لكل شخصية.
- *  - هيكل عظام واحد من 17 عظمة بمفاصل تشريحية داخل حجم الجسم:
+ *  - هيكل عظام واحد من 47 عظمة بمفاصل تشريحية داخل حجم الجسم:
+ *    17 للجسم + 15 لكل يد (3 عقلات لكل إصبع، ومشط وعقلتان
+ *    للإبهام) بأمر سيف seq432 «حتى عقلة الصباع ليها عظمة».
  *    الكتف عند ±0.20م والجذع نصف عرضه 0.166م، فالعضلة الدالية
  *    (نصف قطرها 0.065م) تتداخل مع الجذع ولا تترك فجوة.
  *  - مقاسات بالغ واقعية لطول 1.72م: الرأس 0.23م (1/7.5 من الطول)،
@@ -28,6 +30,18 @@ export const PERSON_HEIGHT = 1.72;
 
 /* العظام: الاسم، الأب، وموضع المفصل العالمي في وضع الربط (متر).
    +Y لأعلى، +Z للأمام، اليسار عند -X مثل كود index الحالي. */
+/* أصابع اليد: z على الكف (سبابة أمامية +Z حتى خنصر)، وأطوال
+   العقلات الثلاث بالمتر (قريبة/وسطى/بعيدة) بنسب تشريحية
+   ~47/31/22 من طول الإصبع، ومفصل MCP عند نهاية الكف y=0.775.
+   الإبهام مشط + عقلتان على مسار أنبوبه المائل للأمام. */
+export const FINGERS = [
+  ['index', 0.0455, [0.032, 0.022, 0.016]],
+  ['middle', 0.0245, [0.041, 0.026, 0.018]],
+  ['ring', 0.0035, [0.035, 0.023, 0.017]],
+  ['pinky', -0.0175, [0.029, 0.018, 0.013]],
+];
+export const KNUCKLE_Y = 0.775;
+
 export const BONES = [
   ['hips', null, [0, 0.94, 0]],
   ['spine', 'hips', [0, 1.06, 0]],
@@ -46,7 +60,26 @@ export const BONES = [
   ['thighR', 'hips', [0.095, 0.90, 0]],
   ['shinR', 'thighR', [0.09, 0.47, 0.005]],
   ['footR', 'shinR', [0.085, 0.08, -0.02]],
+  ...fingerBones(),
 ];
+
+function fingerBones() {
+  const out = [];
+  for (const side of ['L', 'R']) {
+    const sx = side === 'L' ? -1 : 1;
+    for (const [name, z, lens] of FINGERS) {
+      let y = KNUCKLE_Y, parent = `hand${side}`;
+      lens.forEach((len, i) => {
+        out.push([`${name}${i + 1}${side}`, parent, [sx * (0.232 - 0.002 * i), y, z]]);
+        parent = `${name}${i + 1}${side}`; y -= len;
+      });
+    }
+    out.push([`thumb1${side}`, `hand${side}`, [sx * 0.226, 0.828, 0.042]]);
+    out.push([`thumb2${side}`, `thumb1${side}`, [sx * 0.220, 0.799, 0.054]]);
+    out.push([`thumb3${side}`, `thumb2${side}`, [sx * 0.216, 0.773, 0.063]]);
+  }
+  return out;
+}
 const BONE_INDEX = Object.fromEntries(BONES.map(([n], i) => [n, i]));
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -405,7 +438,7 @@ export function buildPersonGeometry(opts = {}) {
     tube(armRings.map(([y, lx, rx, rz]) => ring(sx * lx, y,
         0.006 - 0.014 * Math.exp(-(((y - 1.13) / 0.05) ** 2)) // كوع لورا
         + 0.008 * Math.max(0, Math.min(1, (0.95 - y) / 0.10)),
-        rx + sleeveOff(y), rz + sleeveOff(y))), seg(14),
+        rx + sleeveOff(y), rz + sleeveOff(y))), seg(12), // 12 لا 14: ثمن مثلثات عقلات الأصابع
       (r, a) => {
         const y = r.c[1];
         const sleeve = robe || shirt; // الجلابية كمّها من لونها حتى الرسغ
@@ -428,24 +461,32 @@ export function buildPersonGeometry(opts = {}) {
        المسطح المدهون بخطوط كان بلا أصابع (نقد seq411). قطعتان
        لكل إصبع في العالي وقطعة في المنخفض، أطراف متدرجة
        ووسطى أطول، وثنية خفيفة للداخل */
-    const fingerZ = [0.0455, 0.0245, 0.0035, -0.0175]; // سبابة..خنصر
-    const fingerTip = [0.705, 0.690, 0.700, 0.715]; // خنصر كان مقلوبًا (طرف أعلى من مفصله)
-    for (let f = 0; f < 4; f++) {
-      const z = fingerZ[f], tip = fingerTip[f];
+    for (const [fname, z, lens] of FINGERS) {
+      const fw = fname === 'pinky' ? 0.007 : 0.0088; // خنصر أنحف لا نسخة من الوسطى
       if (lowDetail) {
-        box(sx * 0.231, (0.775 + tip) / 2, z, 0.008, (0.775 - tip) / 2, 0.0085,
-          skin, [[`hand${side}`, 1]]);
+        const tip = KNUCKLE_Y - lens[0] - lens[1] - lens[2];
+        box(sx * 0.231, (KNUCKLE_Y + tip) / 2, z, 0.008, (KNUCKLE_Y - tip) / 2, 0.0085,
+          skin, [[`${fname}1${side}`, 1]]); // منخفض: ينثني من المفصل فقط
       } else {
-        const fw = f === 3 ? 0.007 : 0.0088; // خنصر أنحف لا نسخة من الوسطى
-        box(sx * 0.232, 0.749, z, 0.0085, 0.026, fw, skin, [[`hand${side}`, 1]]);
-        box(sx * 0.228, (0.723 + tip) / 2, z, 0.0075, (0.723 - tip) / 2, fw - 0.0008,
-          shade(skin, 0.97), [[`hand${side}`, 1]]);
+        let y = KNUCKLE_Y;
+        lens.forEach((len, i) => {
+          /* تداخل 2.5مم في الجارة حتى لا يفتح الثني وتدًا ضوئيًا،
+             والطرف النهائي ثابت عند طول الإصبع التشريحي */
+          const top = y + (i ? 0.0025 : 0.004), bot = y - len - (i < 2 ? 0.0025 : 0);
+          box(sx * (0.232 - 0.002 * i), (top + bot) / 2, z,
+            0.0085 - 0.0007 * i, (top - bot) / 2, fw - 0.0008 * i,
+            i ? shade(skin, 0.97) : skin, [[`${fname}${i + 1}${side}`, 1]]);
+          y -= len;
+        });
       }
     }
-    /* إبهام أنحف يبرز أمام حافة الكف فعليًا لا مدفونًا فيها */
-    tube([ring(sx * 0.226, 0.828, 0.042, 0.008, 0.009), ring(sx * 0.218, 0.790, 0.058, 0.0085, 0.0095),
-          ring(sx * 0.214, 0.756, 0.068, 0.007, 0.008)], 6, // إبهام مائل لقدام بعيد عن السبابة لا إصبع خامس موازٍ
-      (r, a) => ao(skin, a, 0.7), () => [[`hand${side}`, 1]], false, true);
+    /* إبهام أنحف يبرز أمام حافة الكف فعليًا لا مدفونًا فيها،
+       وكل حلقة على عظمتها (مشط/قريبة/بعيدة) */
+    tube([ring(sx * 0.226, 0.828, 0.042, 0.008, 0.009), ring(sx * 0.220, 0.799, 0.054, 0.0085, 0.0095),
+          ring(sx * 0.216, 0.773, 0.063, 0.0075, 0.0085), ring(sx * 0.213, 0.752, 0.070, 0.0065, 0.0075)], 6,
+      (r, a) => ao(skin, a, 0.7),
+      r => [[r.c[1] > 0.81 ? `thumb1${side}` : r.c[1] > 0.785 ? `thumb2${side}` : `thumb3${side}`, 1]],
+      false, true);
   }
 
   /* ---- الرجلان والقدمان ---- */
@@ -702,6 +743,28 @@ function resetPose(b) {
   if (b.hips?.position) b.hips.position.x = 0;
 }
 
+/* ثني أصابع يد: الكف في مستوى YZ ووجها للداخل، فالثني دوران
+   حول Z بإشارة معاكسة بين اليدين (rotation.z = -sx*curl،
+   تحقق FK). curls مصفوفة [MCP,PIP,DIP] لكل إصبع سبابة..خنصر،
+   وthumb [مشط,قريبة,بعيدة] بمقابلة مركبة. عظام غائبة تُتخطى. */
+export function curlHand(b, side, curls, thumb = [0.2, 0.25, 0.15]) {
+  const sx = side === 'L' ? -1 : 1;
+  FINGERS.forEach(([name], f) => {
+    for (let i = 0; i < 3; i++) {
+      const bone = b[`${name}${i + 1}${side}`];
+      if (bone) bone.rotation.z = -sx * (curls[f]?.[i] ?? 0);
+    }
+  });
+  const [t1, t2, t3] = [b[`thumb1${side}`], b[`thumb2${side}`], b[`thumb3${side}`]];
+  /* مقابلة الإبهام: مسح عبر الكف نحو الخنصر rotation.x موجب،
+     وتقريب كفي z، ولف اللب ليواجه الأصابع y — لا ثني فقط */
+  if (t1) { t1.rotation.z = -sx * thumb[0] * 0.6; t1.rotation.x = 1.3 * thumb[0]; t1.rotation.y = sx * 1.8 * thumb[0]; }
+  if (t2) { t2.rotation.z = -sx * thumb[1]; t2.rotation.x = 0.5 * thumb[1]; }
+  if (t3) { t3.rotation.z = -sx * thumb[2]; t3.rotation.x = 0.4 * thumb[2]; }
+}
+/* شلال استرخاء طبيعي: الخنصر أثنى من السبابة دائمًا */
+const RELAXED = [[0.18, 0.25, 0.10], [0.24, 0.32, 0.14], [0.29, 0.38, 0.18], [0.35, 0.45, 0.25]];
+
 /* مشية: فخذ ±0.38، كتف معاكس ±0.30، ركبة تنثني في طور التأرجح،
    دوران حوض/صدر متعاكس واهتزاز عمودي — بدل أرجحة كبسولات ±0.55. */
 export function poseWalk(person, phase) {
@@ -735,6 +798,9 @@ export function poseWalk(person, phase) {
   b.head.rotation.y = 0.06 * s; // رأس مستقر: حوض+صدر+رأس≈0
   b.head.rotation.z = -0.02 * c;
   /* اهتزاز بطور صحيح: الحوض أعلى في منتصف الارتكاز لا أدنى */
+  const sway = 0.05 * s;
+  curlHand(b, 'L', RELAXED.map(c => c.map(v => v + sway)), [0.18, 0.22, 0.12]);
+  curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12]);
   b.hips.position.y = person.userData.baseHipsY - 0.018 + 0.007 * Math.cos(2 * phase); // كعب كان يطير 8مم عند الضربة
   return b;
 }
@@ -762,6 +828,8 @@ export function poseIdle(person, t = 0) {
   b.footR.rotation.y = 0.10;
   b.hips.rotation.z = 0.025; // نقل وزن
   b.chest.rotation.z = -0.02;
+  curlHand(b, 'L', RELAXED, [0.16, 0.20, 0.10]);
+  curlHand(b, 'R', RELAXED, [0.16, 0.20, 0.10]);
   b.hips.position.y = person.userData.baseHipsY;
   return b;
 }
@@ -773,6 +841,7 @@ export function poseWave(person, t = 0) {
   b.upperArmR.rotation.x = -0.10;
   b.forearmR.rotation.x = -0.12;
   b.forearmR.rotation.z = 0.65 + 0.35 * Math.sin(t * 7.0);
+  curlHand(b, 'R', [[0.04, 0.05, 0.02], [0.04, 0.05, 0.02], [0.05, 0.06, 0.03], [0.06, 0.08, 0.04]], [0.10, 0.12, 0.06]);
   b.head.rotation.z = 0.06;
   return b;
 }
@@ -830,6 +899,9 @@ export function poseSit(person, t = 0, opts = {}) {
     b.forearmR.rotation.y = -1.25;
     b.handL.rotation.x = -0.45;
     b.handR.rotation.x = -0.45;
+    const drape = [[0.10, 0.14, 0.06], [0.12, 0.16, 0.08], [0.14, 0.18, 0.09], [0.16, 0.20, 0.10]];
+    curlHand(b, 'L', drape, [0.12, 0.16, 0.08]);
+    curlHand(b, 'R', drape, [0.12, 0.16, 0.08]);
   }
   b.hips.position.y = hipY;
   return b;
@@ -849,6 +921,7 @@ export function poseTea(person, t = 0, opts = {}) {
   b.upperArmR.rotation.z = 0.20;
   b.forearmR.rotation.x = -1.90 - 0.45 * sip;
   b.handR.rotation.x = 0.25 + 0.30 * sip; // معصم يعوّض حتى لا يميل الكوب
+  curlHand(b, 'R', [[0.90, 1.00, 0.40], [0.98, 1.08, 0.45], [1.06, 1.16, 0.50], [1.14, 1.24, 0.55]], [0.45, 0.45, 0.30]); // قبضة كوباية زجاج بلا يد
   b.head.rotation.x = 0.06 + 0.14 * sip;
   b.head.rotation.y = 0.10 * Math.sin(t * 0.4);
   if (!opts?.seated) b.forearmL.rotation.x = -0.42; // الشمال مرتاحة على جنبه/فخذه
@@ -874,7 +947,9 @@ export function posePhone(person, t = 0, opts = {}) {
   b.handR.rotation.x = 0.46;
   b.forearmL.rotation.z = 0.38; // إيدين متقاربين على الموبايل
   b.forearmR.rotation.z = -0.38;
-  b.handR.rotation.z = 0.05 * Math.sin(t * 2.2); // إبهام بيقلّب
+  const grip = [[0.62, 0.80, 0.32], [0.72, 0.90, 0.37], [0.82, 1.00, 0.42], [0.92, 1.10, 0.47]];
+  curlHand(b, 'L', grip, [0.35, 0.35, 0.25]); // أصابع داعمة خلف الموبايل وإبهام على وجهه
+  curlHand(b, 'R', grip, [0.35, 0.35 + 0.10 * Math.sin(t * 2.2), 0.25 + 0.13 * Math.sin(t * 2.2)]); // إبهام يمين بيقلّب بعظمته لا بهز الكف
   b.chest.rotation.x = 0.10 - 0.05 * glance;
   b.neck.rotation.x = 0.16 * (1 - glance);
   b.head.rotation.x = 0.34 * (1 - glance) + 0.015 * Math.sin(t * 1.1);

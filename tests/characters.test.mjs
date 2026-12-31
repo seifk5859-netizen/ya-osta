@@ -51,7 +51,7 @@ assert.ok(Math.abs(joint.thighL[0]) <= 0.10, 'hip joint inside pelvis');
 assert.ok(Math.abs(joint.upperArmL[1] - joint.forearmL[1] - 0.29) < 0.01, 'upper arm 0.29m');
 assert.ok(Math.abs(joint.forearmL[1] - joint.handL[1] - 0.26) < 0.01, 'forearm 0.26m');
 assert.ok(Math.abs(joint.thighL[1] - joint.shinL[1] - 0.43) < 0.01, 'thigh 0.43m');
-assert.ok(BONES.length <= 24, `bones ${BONES.length}`);
+assert.equal(BONES.length, 47, `bones ${BONES.length}`); // 17 جسم + 15/يد عقلات seq432
 
 /* ألوان: قميص وبنطلون وبشرة وحجاب موجودة فعلًا في الشبكة */
 function hasColor(geo, hex) {
@@ -233,6 +233,45 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
     `دالية مندمجة داخل ${deltoidInner} خارج ${deltoidOuter}`);
 }
 
+
+/* عقلات الأصابع seq432: بنية وجلد وثني FK فعلي */
+{
+  const names = BONES.map(([n]) => n);
+  assert.equal(new Set(names).size, names.length, 'أسماء عظام فريدة');
+  const seen = new Set();
+  for (const [name, parent] of BONES) {
+    if (parent) assert.ok(seen.has(parent), `الأب قبل الابن: ${name}`);
+    seen.add(name);
+  }
+  for (const side of ['L', 'R']) {
+    for (const f of ['index', 'middle', 'ring', 'pinky']) {
+      assert.equal(joint[`${f}1${side}`][1], 0.775, `${f} MCP عند نهاية الكف لا الرسغ`);
+      const lens = [1, 2, 3].map(i => joint[`${f}${i}${side}`][1] -
+        (i < 3 ? joint[`${f}${i + 1}${side}`][1] : 0));
+      assert.ok(joint[`${f}1${side}`][1] > joint[`${f}2${side}`][1] &&
+        joint[`${f}2${side}`][1] > joint[`${f}3${side}`][1], `${f} عقلات نازلة`);
+    }
+    assert.ok(joint[`thumb1${side}`] && joint[`thumb2${side}`] && joint[`thumb3${side}`], 'إبهام مشط+عقلتان');
+  }
+  /* كل عظمة عقلة مستخدمة في الجلد فعلًا في العالي */
+  const used = new Set(g.skinIndices);
+  for (let i = 17; i < BONES.length; i++) assert.ok(used.has(i), `عظمة ${BONES[i][0]} بلا جلد`);
+  /* ثني FK: طرف السبابة يتحرك نحو الكف (داخلًا) ولأعلى عند القبضة */
+  const tipOf = bones => { // موضع عظمة العقلة البعيدة + اتجاهها
+    const w = fk(bones); return w.index3R.t; };
+  const relaxed = tipOf(poseIdle(rig(), 0));
+  const gripP = rig(); posePhone(gripP, 2);
+  const gripped = fk(gripP.userData.bones).index3R.t;
+  assert.ok(Math.abs(gripP.userData.bones.index2R.rotation.z) > 0.7, 'قبضة موبايل تثني PIP');
+  assert.ok(Math.abs(gripP.userData.bones.thumb3R.rotation.z) > 0.1, 'إبهام الموبايل بعظمته');
+  const teaP = rig(); poseTea(teaP, 3.5);
+  assert.ok(Math.abs(teaP.userData.bones.middle2R.rotation.z) > 1.0, 'قبضة الشاي أقوى من الموبايل');
+  /* لا تسرّب: بعد قبضة ثم وقفة تعود الأصابع للاسترخاء */
+  poseIdle(gripP, 0);
+  assert.ok(Math.abs(gripP.userData.bones.index2R.rotation.z) < 0.35, 'لا بقاء قبضة بعد الوقفة');
+  const waveP = rig(); poseWave(waveP, 0.5);
+  assert.ok(Math.abs(waveP.userData.bones.index2R.rotation.z) < 0.1, 'تلويح بأصابع ممدودة');
+}
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);
 
