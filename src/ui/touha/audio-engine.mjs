@@ -465,8 +465,8 @@ export function createAudioEngine(opts = {}) {
       if (!cool('horn', 0.46)) return false;
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false;
-      const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }); /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }) : a; const stopB = lastToneStop;
+      const a = tone({ freq: 392, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }); /* r174 نقرة الكلاكس نفس نغمة الممسوك 392/494 لا كلاكسين مختلفين */ /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
+      const b = maxVoices >= 2 ? tone({ freq: 494, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
       if (!a && b) { stopB?.(); return false; } // فشل الأولى لا يترك الثانية ترن وحدها
       if (a || b) { stamp('horn'); hornPulse += 1; hornPulseUntil = Math.max(hornPulseUntil, (ctx?.currentTime ?? 0) + 0.47);

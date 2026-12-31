@@ -43,6 +43,17 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-batt{font-size:calc(13px*var(--tp-text,1));opacity:1} /* r80 بطارية تكبر مع خط الوصول لا أصغر نص في الترويسة */
 #touha-phone .tp-batt.low{color:#ffcdd2;font-weight:700} /* r80 تباين أسوأ حالة 6.97:1 فوق منطقة فاتحة لا 3.79 */
 #touha-phone .tp-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+/* r174 seq874/891/893: أيقونات تطبيقات ملونة كشاشة تليفون حقيقية، كل تطبيق بلونه */
+#touha-phone .tp-apps button{min-height:66px;border-radius:18px;font-size:calc(13px*var(--tp-text,1));line-height:1.5;text-shadow:0 1px 3px #0009;box-shadow:inset 0 2px 0 #fff6,0 6px 14px #0007}
+#touha-phone .tp-apps button[data-app="job"]{background:linear-gradient(160deg,#ffb300,#e65100)}
+#touha-phone .tp-apps button[data-app="family"]{background:linear-gradient(160deg,#ec407a,#880e4f)}
+#touha-phone .tp-apps button[data-app="wallet"]{background:linear-gradient(160deg,#66bb6a,#1b5e20)}
+#touha-phone .tp-apps button[data-app="map"]{background:linear-gradient(160deg,#42a5f5,#0d47a1)}
+#touha-phone .tp-apps button[data-app="messages"]{background:linear-gradient(160deg,#26c6da,#006064)}
+#touha-phone .tp-apps button[data-app="delivery"]{background:linear-gradient(160deg,#ab47bc,#4a148c)}
+#touha-phone .tp-apps button[data-app="settings"]{background:linear-gradient(160deg,#78909c,#263238)}
+#touha-phone .tp-apps button[aria-pressed="true"]{background:inherit;outline:3px solid #fff;outline-offset:-3px;transform:scale(1.04)}
+#touha-offer{border-top:14px solid #ffd54f;background-image:repeating-conic-gradient(#111 0% 25%,#ffd54f 0% 50%);background-size:14px 14px;background-repeat:repeat-x;background-position:top left} /* r174 بانر عرض تذكرة قرار بشريط شطرنج تاكسي */
 #touha-phone button{min-height:48px;min-width:48px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;
  background:#10151ab8;color:#fff;font-size:calc(14px*var(--tp-text,1));font-weight:700;padding:8px 6px;position:relative} /* r76 زر تطبيق داكن فوق خلفية الصورة لا أبيض شفاف يضيع على سما فاتحة */
 #touha-phone button[aria-pressed="true"]{background:#ffb300;color:#1a1200}
