@@ -617,11 +617,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // cb: بايات ركن x=-60 ‏16 quad/+32 مثلثًا في openingQuads
   // القائم (+0 draws) فchunkTris 120918<-120950، هامش 50
   // تحت سقف 121000 الثابت بلا رفعه.
-  assert.ok(city.stats.chunkTris <= 120950,
-    `chunkTris ${city.stats.chunkTris} فوق 120950 بعد بايات الركن cb`);
-  assert.equal(city.stats.parkingBays, 12);
-  assert.equal(city.stats.parkingBayQuads, 16);
-  assert.equal(city.stats.parkingBayTris, 32);
+  // cc: مقطع ثانٍ x=-60 z73.5..106.5 (+16 quad/+32 مثلثًا)
+  // فchunkTris 120950<-120982، هامش 18 تحت سقف 121000 الثابت.
+  assert.ok(city.stats.chunkTris <= 120982,
+    `chunkTris ${city.stats.chunkTris} فوق 120982 بعد بايات الركن cc`);
+  assert.equal(city.stats.parkingBays, 24);
+  assert.equal(city.stats.parkingBayQuads, 32);
+  assert.equal(city.stats.parkingBayTris, 64);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -1433,14 +1435,22 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
 
-test('بايات ركن cb: 12 باي على x=-60 بره الزبرا والرئيسي ممنوع الوقوف', () => {
+test('بايات ركن cc: 24 باي مقطعين على x=-60 بره الزبرا والرئيسي ممنوع الوقوف', () => {
   const bays = planParkingBays();
-  assert.equal(bays.length, 12);
+  assert.equal(bays.length, 24);
   for (const b of bays) {
     assert.equal(b.road, -60); assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
     assert.ok(Math.abs(b.off) + b.width / 2 <= 7, 'داخل الأسفلت لحد البردورة');
-    assert.ok(b.z - b.len / 2 >= 13.5 && b.z + b.len / 2 <= 46.5, 'بعيد عن التقاطعات');
+    assert.ok(Math.abs(b.off) - b.width / 2 >= 4.8 - 1e-9, 'صافي سير 9.6م بين خطي البايات');
+    // خلوص >=13.5م من أي محور متقاطع: بره الزبرا (<=10.7)
+    // وخط الوقوف (12.425) وصندوق التقاطع في المقطعين معًا
+    for (const cz of [0, 60, 120])
+      assert.ok(b.z + b.len / 2 <= cz - 13.5 + 1e-9 ||
+        b.z - b.len / 2 >= cz + 13.5 - 1e-9, `باي عند z=${b.z} قريب من تقاطع ${cz}`);
+    assert.ok(b.road !== 0, 'لا بايات على الرئيسي أصفر/أسود');
   }
-  assert.equal(bays.filter(b => b.side < 0).length, 6);
-  assert.equal(bays.filter(b => b.side > 0).length, 6);
+  assert.equal(bays.filter(b => b.side < 0).length, 12);
+  assert.equal(bays.filter(b => b.side > 0).length, 12);
+  assert.equal(bays.filter(b => b.z < 60).length, 12);
+  assert.equal(bays.filter(b => b.z > 60).length, 12);
 });
