@@ -168,7 +168,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         try { onSendFamily?.(r); } catch {} // اللعبة أولًا: صوت يرمي لا يمنع انعكاس الخصم
         try { if (r.ok) audio?.cash?.(); else audio?.notify?.(); } catch {}
       } finally { sending = false; }
-    } else if (phone.app === 'settings' && audio) {
+    } else if (phone.app === 'settings' && audio) { disarmConfirms134(); /* دوسة الكتم فعل وسيط زي حجم الصوت: تسليح إلغاء لا يعيش وراها */
       try { audio.setMuted(!audio.muted); } catch {}
       msg.textContent = audio.muted ? 'الصوت اتكتم 🔇' : 'الصوت اشتغل 🔊';
       try { onMuted?.(audio.muted); } catch {}
@@ -224,7 +224,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   for (const [v, label] of [[0.35, '🔉 واطي'], [0.8, '🔊 وسط'], [1, '📢 عالي']]) { // الافتراضي 0.8 يظهر مضغوطًا أول فتح
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.dataset.volume = String(v);
-    b.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('volume', 'تبويب قديم — حدّث الصفحة عشان تغيّر مستوى الصوت'); return; } if (hudPaused) { refusePaused131('volume', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تغيّر مستوى الصوت'); return; } if (!audio) return; // staleBtns129 حجم صوت تبويب قديم كان يطبق محليًا ويقول نجاح وwire يرفض الحفظ // بوز: لا تغيير حجم ورا القائمة
+    b.addEventListener('click', () => { if (destroyed) return; disarmConfirms134(); /* confirmSettingsTouch141 حجم الصوت/الإعدادات/الكتم والكلاكس/التفاعل آخر أفعال وسيطة كانت تسيب تأكيد إلغاء/إرسال مسلّحًا: تسليح على الشريط وفتح موبايل على الإعدادات (الفتح يسيب التسليح r135) ودوسة حجم أو إعداد أو كتم ودوسة واحدة على الشريط تلغي بلا تأكيد جديد، وتسليح إرسال البيت وكلاكس أو تفاعل ودوسة إرسال تخصم */ if (hudStale) { refuseStale129('volume', 'تبويب قديم — حدّث الصفحة عشان تغيّر مستوى الصوت'); return; } if (hudPaused) { refusePaused131('volume', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تغيّر مستوى الصوت'); return; } if (!audio) return; // staleBtns129 حجم صوت تبويب قديم كان يطبق محليًا ويقول نجاح وwire يرفض الحفظ // بوز: لا تغيير حجم ورا القائمة
       try { audio.setVolume?.(v); audio.unlock?.(); audio.notify?.(); } catch {}
       msg.textContent = `مستوى الصوت: ${label}`; try { onVolume?.(audio.volume ?? v); } catch {} render(true); });
     volRow.appendChild(b);
@@ -239,7 +239,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (title) { const t = doc.createElement('div'); t.className = 'tp-set-title'; t.textContent = title; row.appendChild(t); } // عنوان صف: اللاعب يعرف ده بتاع إيه بلا قراءة كل زر
     for (const [v, label] of options) { const b = doc.createElement('button'); b.type = 'button'; b.textContent = label;
       b.dataset.setting = key; b.dataset.value = String(v);
-      b.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('settings', 'تبويب قديم — حدّث الصفحة عشان تغيّر الإعدادات'); return; } if (hudPaused) { refusePaused131('settings', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تغيّر الإعدادات'); return; } playerSettings[key] = v; // staleBtns129 إعداد تبويب قديم كان يطبق محليًا و«الإعداد اتظبط» ثم wire يرجّعه بتوست متناقض if (key === 'textScale') applyTextScale(); // بوز: لا تغيير إعدادات/جودة ورا القائمة
+      b.addEventListener('click', () => { if (destroyed) return; disarmConfirms134(); if (hudStale) { refuseStale129('settings', 'تبويب قديم — حدّث الصفحة عشان تغيّر الإعدادات'); return; } if (hudPaused) { refusePaused131('settings', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تغيّر الإعدادات'); return; } playerSettings[key] = v; // staleBtns129 إعداد تبويب قديم كان يطبق محليًا و«الإعداد اتظبط» ثم wire يرجّعه بتوست متناقض if (key === 'textScale') applyTextScale(); // بوز: لا تغيير إعدادات/جودة ورا القائمة
         msg.textContent = `الإعداد اتظبط: ${label}`; try { onSettings?.({ [key]: v }, { ...playerSettings }); } catch {} render(true); });
       row.appendChild(b); }
     setRows.push(row); return row; };
@@ -287,7 +287,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.setAttribute?.('aria-label', aria);
     const hornPointers = new Set(); let suppressClickUntil = 0; // صباعين: رفع واحد لا يسكّت التاني
     if (kind === 'horn') { // كلاكس مستمر طول الضغط، لا نفخة click واحدة
-      b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; if (hudStale) { refuseStale129('horn', 'تبويب قديم — حدّث الصفحة عشان تكلّكس'); return; } const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0); if (hudPaused) { refusePaused131('horn', 'اللعبة واقفة مؤقتًا — الكلاكس هيرن لما تكمّل الوردية لو فضلت دايس'); return; } // touchBtns132 كلاكس/تفاعل بره اللوحة كانا آخر ثغرة: في تبويب قديم بيشتغلوا فعلًا (تفاعل يشتري/يفوّل/يصلّح ويقول نجاح والحفظ مرفوض فوق الحي) وفي البوز صامتين؛ stale لا يسجل صباعًا فلا يرن عند فك البوز، وبوز يفسّر ويفضل ممسوكًا يرن عند الفك زي ما كان
+      b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; disarmConfirms134(); /* ضغطة كلاكس فعل وسيط وانت سايق: تسليح إلغاء/إرسال لا يعيش وراها فدوسة واحدة بعدها تنفذ بلا تأكيد جديد */ if (hudStale) { refuseStale129('horn', 'تبويب قديم — حدّث الصفحة عشان تكلّكس'); return; } const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0); if (hudPaused) { refusePaused131('horn', 'اللعبة واقفة مؤقتًا — الكلاكس هيرن لما تكمّل الوردية لو فضلت دايس'); return; } // touchBtns132 كلاكس/تفاعل بره اللوحة كانا آخر ثغرة: في تبويب قديم بيشتغلوا فعلًا (تفاعل يشتري/يفوّل/يصلّح ويقول نجاح والحفظ مرفوض فوق الحي) وفي البوز صامتين؛ stale لا يسجل صباعًا فلا يرن عند فك البوز، وبوز يفسّر ويفضل ممسوكًا يرن عند الفك زي ما كان
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         let hornOk = false; try { audio?.unlock?.(); hornOk = !!audio?.setHorn?.(true); } catch {}
         if (!hornOk) { let tries = 0;
@@ -304,7 +304,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       hornRelease = releaseAll; hornHeldCount = () => hornPointers.size;
     }
     b.addEventListener('click', () => {
-      if (destroyed || hornPointers.size || Date.now() < suppressClickUntil) return; // touchBtns132 مسار pointer اتعالج في pointerdown فلا توست مزدوج
+      if (destroyed || hornPointers.size || Date.now() < suppressClickUntil) return; disarmConfirms134(); /* نقر كلاكس/تفاعل بالكيبورد أو اللمس فعل وسيط زي ضغطة الكلاكس */ // touchBtns132 مسار pointer اتعالج في pointerdown فلا توست مزدوج
       if (hudStale) { refuseStale129(kind, kind === 'horn' ? 'تبويب قديم — حدّث الصفحة عشان تكلّكس' : 'تبويب قديم — حدّث الصفحة عشان تتفاعل'); return; } // touchBtns132 تفاعل تبويب قديم كان يوصل interact() في المضيف ويصرف فلوس بنجاح كاذب
       if (hudPaused) { refusePaused131(kind, kind === 'horn' ? 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تكلّكس' : 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تتفاعل'); return; } // touchBtns132 نقر كيبورد/لمس في البوز كان صامتًا فيُحسب الزر بايظًا
       try { audio?.unlock?.(); if (kind === 'horn') audio?.horn?.(); } catch {}
@@ -557,7 +557,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (phone.offer && (e.code === 'KeyY' || e.code === 'KeyN')) { // r77 Y/N لا يخترق بوز/stale ويفتح تطبيقًا ورا القائمة // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل // offerRefusal124 الشرط القديم كان يستبعد dead/paused/stale قبل الرد فالدوسة تختفي بصمت
       if (hudStale) { refuseOffer124('stale', 'تبويب قديم — حدّث الصفحة عشان ترد على العرض'); return; }
       if (hudPaused) { refuseOffer124('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان ترد على العرض'); return; }
-      if (batteryDead(phone)) { refuseOffer124('battery', 'الموبايل فصل شحن — اشحنه في العربية عشان ترد على العرض'); return; } // offerRefusal124 بانر مخفي على ميت، ودوسة Y/N تستحق سببًا مكتوبًا لا صمتًا
+      if (batteryDead(phone)) { disarmConfirms134(); refuseOffer124('battery', /* رفض Y/N على بطارية ميتة كان يسيب تسليح إلغاء الشريط حيًا ورا سبب الرفض زي رفض فتح الموبايل */ 'الموبايل فصل شحن — اشحنه في العربية عشان ترد على العرض'); return; } // offerRefusal124 بانر مخفي على ميت، ودوسة Y/N تستحق سببًا مكتوبًا لا صمتًا
       const offerApp = phone.offer.kind === 'delivery' ? 'delivery' : 'job';
       if (phone.open && phone.app !== offerApp) { disarmConfirms134(); openApp(phone, offerApp); /* فتح تطبيق العرض بـY/N تغيير سياق زي تبديل التطبيق: تأكيد إلغاء مسلّح لا يعيش وراه */ msg.textContent = 'فتحتلك تطبيق العرض — شوفه ودوس Y قبول أو N رفض 🚖'; try { onToggle?.(true); } catch {} render(true); return; } // r72 Y لا يرفض بصمت: يفتح تطبيق العرض
       respondUi(e.code === 'KeyY', true); } // ديسكتوب: قبول/رفض بلا ماوس وانت سايق WASD
