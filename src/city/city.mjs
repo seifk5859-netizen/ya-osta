@@ -3504,7 +3504,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         }
       } else if (csS === 0) {
         // حوض زرع أمام محل مفتوح بلا صناديق (ملابس/موبايلات/حلاق...):
-        // نفس موضع/غلاف كوم الصناديق (طرف خارجي .645م من الواجهة
+        // نفس غلاف كوم الصناديق وحافته اليسرى، ومركزه مزاح +0.24م (طرف خارجي .645م من الواجهة
         // فيبقى >=1.36م ممرًا، وبعيد عن باي المدخل ونقطة التفاعل)،
         // صندوقان trim (حوض + خضرة) ومصدّم بقمة .85م. هاش مستقل
         // بملح آخر بلا rnd فلا تتزحزح المدينة ولا حالة الإغلاق.
@@ -3515,7 +3515,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
           const tan = [dir[1], -dir[0]];
           const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
-          const uP = u - (sw / 2 - .9), ryP = dir[0] ? Math.PI / 2 : 0;
+          const uP = u - (sw / 2 - 1.14), ryP = dir[0] ? Math.PI / 2 : 0; // +0.24م عن مركز الصناديق: القصيص 1.1م كان يخترق قائم البوابة 0.15م (مصدّمه 0.20م)؛ حافته اليسرى rel+0.59 كالصناديق، خلوص 0.09م بصري/0.04م مصدّم من وجه القائم +0.50 (سماح 18:00)
           const px = b.x + dir[0] * (front + .42) + tan[0] * uP;
           const pz = b.z + dir[1] * (front + .42) + tan[1] * uP;
           const potC = [0xa85f46, 0x8a6f52, 0x6d4c41][(ph >>> 4) % 3];
@@ -5499,7 +5499,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     acTris: acMats.length * 10,
     tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
-    cornicheScallopSegs, sidewalkCrates, sidewalkPlanters,
+    cornicheScallopSegs, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, // 18:00 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه
     // حارسها، عربيات كورنيش (4 صناديق/عربية)، فوط+آيس بوكس،
     // وأحواض رصيف (صندوقان/حوض) — الحارات سطح quad بمثلثين
