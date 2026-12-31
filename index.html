@@ -614,10 +614,10 @@
   <div class="row"><span>💰 المحفظة</span><b id="money">240 ج</b></div>
   <div class="row rating"><span>⭐ السمعة</span><b id="rating">4.8</b></div>
   <div class="row"><span>🕐 الوقت</span><b id="clock">08:00</b></div>
-  <div class="stat"><span>⛽</span><div class="bar"><i id="fuelBar" style="width:80%"></i></div><b id="fuelHud">80%</b></div>
-  <div class="stat"><span>🔧</span><div class="bar"><i id="damageBar" style="width:0%"></i></div><b id="damageHud">سليمة</b></div>
-  <div class="stat"><span>🏠</span><div class="bar"><i id="familyBar" style="width:35%"></i></div><b id="familyHud">180ج</b></div>
-  <div class="stat"><span>🍲</span><div class="bar"><i id="energyBar" style="width:100%"></i></div><b id="energyHud">100%</b></div>
+  <div class="stat"><span aria-hidden="true">⛽</span><div class="bar" id="fuelBarWrap" role="progressbar" aria-label="البنزين" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><i id="fuelBar" style="width:80%"></i></div><b id="fuelHud">80%</b></div>
+  <div class="stat"><span aria-hidden="true">🔧</span><div class="bar" id="damageBarWrap" role="progressbar" aria-label="ضرر العربية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="damageBar" style="width:0%"></i></div><b id="damageHud">سليمة</b></div>
+  <div class="stat"><span aria-hidden="true">🏠</span><div class="bar" id="familyBarWrap" role="progressbar" aria-label="طلبات البيت المدفوعة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"><i id="familyBar" style="width:35%"></i></div><b id="familyHud">180ج</b></div>
+  <div class="stat"><span aria-hidden="true">🍲</span><div class="bar" id="energyBarWrap" role="progressbar" aria-label="الطاقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="energyBar" style="width:100%"></i></div><b id="energyHud">100%</b></div>
 </div>
 
 <button class="hud" id="phoneBtn">📱 موبايلي</button>
@@ -666,7 +666,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r96 · 2026-12-31'; // توحة جولة 96 فوق رأس 96245ea2ee7f: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r97 · 2026-12-31'; // توحة جولة 97 فوق رأس c7d07c2c6e76: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2070,7 +2070,7 @@ function hudSet(id, prop, value) {
   if (hudLast[key] === value) return;
   hudLast[key] = value;
   const el = hudEls[id] ??= $(id);
-  if (prop === 'text') el.textContent = value; else el.style.width = value;
+  if (prop === 'text') el.textContent = value; else if (prop === 'aria') el.setAttribute('aria-valuenow', value); else el.style.width = value; // توحة: قيمة الشريط المسموعة تتحدث عند التغير بس زي العرض
 }
 let lastSpeedKmh = -1, lastGearTxt = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت
 let gearboxMode = 'auto', manualGear = 1, engineStalled = false; // r71 seq432 فتيس، معلن قبل HUD — r87 كان مبلوعًا في تعليق r86 فغير معلن: ReferenceError في السواقة/HUD = تجميد سرعة 0
@@ -2080,13 +2080,13 @@ function refreshHUD() {
   hudSet('rating', 'text', game.rating.toFixed(1));
   const hh = Math.floor(game.hour) % 24, mm = Math.floor((game.hour % 1) * 60);
   hudSet('clock', 'text', `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
-  hudSet('fuelBar', 'width', `${clamp(player.fuel, 0, 100).toFixed(1)}%`);
+  hudSet('fuelBar', 'width', `${clamp(player.fuel, 0, 100).toFixed(1)}%`); hudSet('fuelBarWrap', 'aria', String(Math.round(clamp(player.fuel, 0, 100))));
   hudSet('fuelHud', 'text', `${Math.round(clamp(player.fuel, 0, 100))}%${player.fuel <= 15 ? ' ⚠️' : ''}`);
-  hudSet('damageBar', 'width', `${clamp(player.damage, 0, 100).toFixed(1)}%`);
+  hudSet('damageBar', 'width', `${clamp(player.damage, 0, 100).toFixed(1)}%`); hudSet('damageBarWrap', 'aria', String(Math.round(clamp(player.damage, 0, 100))));
   hudSet('damageHud', 'text', player.damage <= 1 ? 'سليمة' : `ضرر ${Math.round(player.damage)}%`); // r81 عتبة واحدة: «سليمة» في HUD وتصليح مدفوع عند الميكانيكي كانا يتناقضان بين 1-2%
-  hudSet('familyBar', 'width', `${(game.familyNeed > 0 ? clamp(game.familyPaid / game.familyNeed * 100, 0, 100) : 100).toFixed(1)}%`);
+  hudSet('familyBar', 'width', `${(game.familyNeed > 0 ? clamp(game.familyPaid / game.familyNeed * 100, 0, 100) : 100).toFixed(1)}%`); hudSet('familyBarWrap', 'aria', String(Math.round(game.familyNeed > 0 ? clamp(game.familyPaid / game.familyNeed * 100, 0, 100) : 100)));
   hudSet('familyNeed', 'text', `${Math.max(0, Math.round(game.familyNeed - game.familyPaid))} ج`); hudSet('familyHud', 'text', `${Math.max(0, Math.round(game.familyNeed - game.familyPaid))}ج`); // r82 رقم البيت ظاهر في اللوحة لا في موبايل مخفي // الباقي لا الرقم الأصلي بعد الدفع/منتصف الليل
-  hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`);
+  hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`); hudSet('energyBarWrap', 'aria', String(Math.round(clamp(game.energy, 0, 100))));
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
   const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } // مؤشر غيار دايمًا جنب العداد
@@ -2167,6 +2167,16 @@ function togglePause() {
   $('pauseBtn').textContent = gamePaused ? '▶️' : '⏸️'; $('pauseBtn').setAttribute('aria-label', gamePaused ? 'كمّل الوردية' : 'إيقاف مؤقت وملخص الوردية'); $('pauseBtn').setAttribute('aria-pressed', String(gamePaused)); // r85 زر البوز كان يكذب أثناء الاستراحة
   (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
+document.addEventListener('keydown', e => { // pauseTab97 توحة: الاستراحة aria-modal لكن Tab كان يهرب لتركيز أعمى بره الحوار
+  if (!gamePaused || e.code !== 'Tab') return;
+  const diag97 = document.getElementById('yaDiag');
+  if (diag97 && !diag97.hidden) return; // لوحة التشخيص مفتوحة قصدًا فوق الاستراحة: Tab لها وEscape يقفلها الأول
+  const items97 = [$('resumeBtn'), ...(!$('pauseInstallBtn').hidden ? [$('pauseInstallBtn')] : []), $('pauseBtn'), document.getElementById('yaDiagBtn')].filter(Boolean);
+  const i97 = items97.indexOf(document.activeElement);
+  e.preventDefault();
+  const next97 = i97 < 0 ? (e.shiftKey ? items97.length - 1 : 0) : (i97 + (e.shiftKey ? -1 : 1) + items97.length) % items97.length;
+  items97[next97].focus({ preventScroll: true });
+}, true);
 $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
