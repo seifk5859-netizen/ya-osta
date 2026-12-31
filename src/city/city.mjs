@@ -341,6 +341,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   };
   const std = o => new THREE.MeshStandardMaterial(o);
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
+  const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
   const add = (mesh, tris) => { group.add(mesh); drawCalls++; triangles += tris; return mesh; };
   const rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
@@ -795,10 +796,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       // وتارك ممرًا حرًا >=1.28م في أضيق رصيف 2.0م، وعرضه sw-1.6م
       // داخل الأعمدة لا يمتد لباي المدخل. مقفول كليًا: لا شريط
       // (agent04)؛ نصف مقفول: الشريط القريب فقط بشدة .3 وعمق
-      // النصف، تسريب تحت حافة الشيش لا بركة كاملة. trim بلا
-      // emissive: صفر draw calls و+24 مثلثًا/محل مفتوح (agent02/12)،
-      // وبصراحة يقرأ نهارًا كبلاط عتبة ملوّن لا توهجًا ليليًا —
-      // ربطه بعامل غسق المضيف (agent10) خطوة لاحقة خارج city.mjs.
+      // النصف، تسريب تحت حافة الشيش لا بركة كاملة. من جولة 03:00
+      // الشريطان في bucket مستقل spillMat متوهج (لا trim): +1 draw
+      // call صريحًا (سقف الاختبار 43->44) ونفس المثلثات، وemissive
+      // خطي بلون الـinstance نفسه فيبقى كلفن/درجة/نصف-مقفول ليلًا.
+      // emissiveIntensity يبدأ صفرًا (نهار مطابق حرفيًا) والمضيف
+      // يرفعه بعامل الغسق: city.spillMat.emissiveIntensity=1.35*dusk.
       const csS = closedState(b, shop.kind);
       if (csS < 2) {
         let hh = Math.imul(Math.round(b.x * 100), 0x9E3779B1) ^
@@ -811,9 +814,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         const spillC = k => { const c = C(0x000000);
           c.r = warm[0] * k; c.g = warm[1] * k; c.b = warm[2] * k; return c; };
         const base = grade * (csS === 1 ? .3 : 1);
-        put(b, u, .19, .45, sw - 1.6, .02, .18, spillC(.38 * base));
+        put(b, u, .19, .45, sw - 1.6, .02, .18, spillC(.38 * base), spillMats, spillColors);
         if (csS === 0)
-          put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.2 * base));
+          put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.2 * base), spillMats, spillColors);
       }
     }
     // أطلس داخليات 2x8 (خلية 512x144 ≈ نسبة اللوح): كل نوع محل داخلية مرسومة
@@ -1296,6 +1299,21 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   pavilion.position.set(-60, 5.4, -256);
 
   inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
+  // خامة انسكاب ضوء المحلات (سماح): emissive أبيض يضربه لون كل
+  // instance خطيًا (لا تربيع اليافطة/الزجاج: نصف المقفول .3 يبقى
+  // .3 لا .09، فحص agent04/07) فيتوهج كل محل بكلفنه ودرجته وتدرج
+  // قريب/بعيد 1.9. الشدة صفر افتراضيًا حتى يحرّكها المضيف بالغسق،
+  // فالنهار مطابق لما قبل النقل. يستقبل ظلًا ولا يلقي (بركة ضوء).
+  const spillMat = std({ roughness: .85, emissive: 0xffffff, emissiveIntensity: 0 });
+  spillMat.onBeforeCompile = sh => {
+    if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
+      console.warn('shop spill: shader chunk missing, night tint skipped');
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor;');
+  };
+  spillMat.customProgramCacheKey = () => 'shop-spill-emissive-instancecolor';
+  inst(boxGeo, spillMat, spillMats, { colors: spillColors, receive: true });
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
@@ -1309,6 +1327,6 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
   };
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
-    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
+    GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, spillMat, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
     setQuality(q) { detail.visible = q !== 'low'; } };
 }
