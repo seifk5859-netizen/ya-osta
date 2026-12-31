@@ -4,6 +4,7 @@
 // بـ InstancedMesh buckets بدل Mesh لكل مبنى/نخلة/عمود (draw calls كانت ~594+).
 import { PALMS, guardPalms, palmHash01, palmVariation } from '../roads/palms.mjs'; // حارس مواضع النخل وتنويعه (تمارا)
 import { guardStreetLamps } from '../roads/lamps.mjs'; // حارس أعمدة الشوارع عن الزيبرا/الأسفلت (تمارا حزمة r)
+import { disposeObject3D } from '../dispose.mjs'; // تحرير GPU عند إعادة البناء (تدقيق D)
 export const CITY_SIZE = 360, BLOCK = 60, ROAD_W = 14;
 export const SHOPS = [
   { name: 'كشري البحر', color: '#b71c1c', kind: 'food' , signBg: '#c1272d', signFg: '#ffd23f', signH: 1.0, kelvin: 2700, awning: 'canvas_awning_red', fixtures: 4 },
@@ -311,7 +312,17 @@ function drawWall(g, x0, y0, w, h, variant, rnd) {
   g.restore();
 }
 
-export function buildCity(THREE, { seed = 20261230 } = {}) {
+// جيل البناء: كل بناء جديد يلغي تحميلات البناء الأقدم المؤجلة، وdispose()
+// يلغي تحميلات هذا البناء نفسه، فلا يصل تكستشر متأخر لمدينة ميتة/مستبدلة.
+let cityGeneration = 0;
+// البناء مولّد دفعات: كل yield حدّ قسم حقيقي (طرق/مباني/محلات/فتحات...)
+// بقيمة تقدم 0..1. buildCity يفرّغه متزامنًا (عقد قديم)، وbuildCityAsync
+// يتنفس بين الدفعات فلا كتلة متزامنة واحدة تجمّد اللودر.
+function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
+  const generation = ++cityGeneration;
+  let disposed = false;
+  const deferredCancels = new Set();
+  const alive = () => !disposed && generation === cityGeneration;
   const plan = planCity(seed);
   // حارس نخل تمارا: ترحيل ما وقع في زيبرا/أسفلت تقاطع/مدخل جسر قبل
   // البناء، ومصدّم جذع ±0.3م لكل نخلة بره بلاطة الكورنيش (المحجوبة
@@ -333,6 +344,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     mats.forEach((mtx, i) => { m.setMatrixAt(i, mtx); if (colors) m.setColorAt(i, colors[i]); });
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere?.(); // frustum صحيح لباكت على مستوى المدينة كلها
     m.castShadow = shadow; m.receiveShadow = receive;
     m.matrixAutoUpdate = false;
     parent.add(m); drawCalls++;
@@ -351,6 +363,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     if (typeof document === 'undefined' || !THREE.TextureLoader) return;
     const url = new URL('../../assets/textures/' + file, import.meta.url).href;
     new THREE.TextureLoader().load(url, tex => {
+      if (!alive()) { tex.dispose?.(); return; } // تحميل جيل قديم/مدينة ميتة
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry);
       apply(tex);
@@ -383,7 +396,8 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
-  const add = (mesh, tris) => { group.add(mesh); drawCalls++; triangles += tris; return mesh; };
+  const add = (mesh, tris) => { mesh.geometry?.computeBoundingSphere?.();
+    group.add(mesh); drawCalls++; triangles += tris; return mesh; };
   const rgb = hex => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
   // هندسة quads مدمجة بألوان vertex: كل quad = [p1,p2,p3,p4,color,desiredNormal]
   const quadGeo = quads => {
@@ -433,6 +447,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     new THREE.MeshBasicMaterial({ color: 0xeaf6fb, transparent: true, opacity: .55 })), 2);
   foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.3, -205.8);
 
+  yield 0.08; // أرض/بحر/كورنيش خلصت
   // طرق (instanced) + داشات (instanced) بدل Mesh لكل شارع وداش
   const asphaltTex = canvasTex(THREE, 256, 256, (g, w, h) => {
     g.fillStyle = '#33373c'; g.fillRect(0, 0, w, h);
@@ -452,6 +467,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   });
   // خطوط الطريق (داشات+حواف) عند تمارا في index — لا نكررها هنا
 
+  yield 0.16; // طرق خلصت
   // أرصفة بلوكات
   const walkMats = [];
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
@@ -464,6 +480,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     walkMat.map = tex; walkMat.color.set(0xffffff); walkMat.needsUpdate = true;
   });
 
+  yield 0.24; // أرصفة خلصت
   // مباني: bucket لكل نمط واجهة + لون حي عبر instanceColor + بلاطة سطح + بلكونات/مداخل
   const byVariant = new Map();
   for (const b of plan.buildings) {
@@ -481,7 +498,8 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
     const pos = [], nor = [], uv = [], col = [], idx = [];
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3();
-    plan.buildings.forEach((b, bi2) => {
+    for (let bi2 = 0; bi2 < plan.buildings.length; bi2++) { const b = plan.buildings[bi2];
+      if (bi2 && bi2 % 32 === 0) yield 0.24 + 0.18 * bi2 / plan.buildings.length;
       mtx.compose(new THREE.Vector3(b.x, b.h / 2, b.z), q,
         new THREE.Vector3(b.w, b.h, b.d));
       // عائلة حائط واحدة للمبنى من بذرته؛ واجهة المحل على جهة الشارع فقط،
@@ -512,7 +530,8 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         col.push(b.tint[0] * shade, b.tint[1] * shade, b.tint[2] * shade);
       }
       for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + bi2 * bp.count);
-    });
+    }
+    base.dispose?.(); // هندسة قالب مؤقتة لا تصل GPU أصلًا
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -524,6 +543,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     buildingsMesh.castShadow = true; buildingsMesh.receiveShadow = true;
     buildingsMesh.matrixAutoUpdate = false;
   }
+  yield 0.46; // مباني وأطلس حائط خلصت
   inst(boxGeo, std({ color: 0x8d7d68, roughness: 1 }),
     plan.buildings.map(b => M(b.x, b.h + .18, b.z, b.w + .5, .36, b.d + .5)), { shadow: true });
   // بلكونات حقيقية (أمامية + ركنية جانبية E/W): وحدة هندسية واحدة مدمجة
@@ -608,11 +628,23 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // ظاهر لحد وصولها ولو فشلت. لا حبس للخيط الرئيسي ولا شاشة سوداء.
   const deferShopTex = load => {
     if (typeof document === 'undefined' || !THREE.TextureLoader) return;
-    let done = false;
-    const go = () => { if (!done) { done = true; load(); } };
+    let done = false, idleId = null, timerId = null;
+    const cleanup = () => {
+      deferredCancels.delete(cancel);
+      if (idleId !== null && typeof cancelIdleCallback === 'function')
+        cancelIdleCallback(idleId);
+      if (timerId !== null) clearTimeout(timerId);
+      if (typeof removeEventListener === 'function') {
+        removeEventListener('pointerdown', go);
+        removeEventListener('keydown', go);
+      }
+    };
+    const cancel = () => { if (!done) { done = true; cleanup(); } };
+    const go = () => { if (!done) { done = true; cleanup(); if (alive()) load(); } };
+    deferredCancels.add(cancel); // dispose() يلغي المؤجل قبل ما يبدأ أصلًا
     if (typeof requestIdleCallback === 'function')
-      requestIdleCallback(go, { timeout: 4000 });
-    else setTimeout(go, 1500);
+      idleId = requestIdleCallback(go, { timeout: 4000 });
+    else timerId = setTimeout(go, 1500);
     if (typeof addEventListener === 'function') {
       addEventListener('pointerdown', go, { once: true, passive: true });
       addEventListener('keydown', go, { once: true });
@@ -621,6 +653,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   deferShopTex(() => {
     const url = new URL('../../assets/textures/shop-awning.webp', import.meta.url).href;
     new THREE.TextureLoader().load(url, tex => {
+      if (!alive()) { tex.dispose?.(); return; }
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       awningMat.map = tex; awningMat.needsUpdate = true;
@@ -631,6 +664,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
+  yield 0.54; // بلكونات/مظلات/أسطح خلصت
   // نخل متنوع حتميًا (تمارا): جذوع + سعف + قلب/تمر = 3 draw calls لكل
   // النخل مهما كان عددها. خامات بيضاء واللون instanceColor حتى لا
   // يُضرب لون في لون. الميلان يحرك التاج مع الجذع فلا ينفصل السعف.
@@ -678,6 +712,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     inst(new THREE.SphereGeometry(.32, 6, 5), std({ roughness: .85 }),
       crownMats, { colors: crownColors });
   }
+  yield 0.62; // نخل خلص
   // عواميد نور: أعمدة + لمبات (مادة واحدة يتحكم فيها الليل)
   const lampGlowMat = std({ color: 0xfff8e1, emissive: 0xffca28, emissiveIntensity: 0 });
   const lampMat = std({ color: 0x455a64, roughness: .6, metalness: .5 });
@@ -707,6 +742,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     { parent: detail, colors: [...detailBoxColors,
       ...cornicheBenchMats.map(() => new THREE.Color(0x6d4c41))] });
 
+  yield 0.68; // عواميد ومقاعد خلصت
   // مداخل عمارات بارزة/غائرة + واجهات محلات بإطار + يفط بارزة بسمك وإطار.
   // كل الصناديق الصلبة في bucket واحد ملوّن (trim)، الزجاج bucket، واليفط
   // Mesh مدمج واحد بأطلس يفط من بيانات سماح — الأساسي ظاهر حتى في Low.
@@ -965,6 +1001,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.2 * base), spillMats, spillColors);
       }
     }
+    yield 0.76; // مداخل وواجهات محلات خلصت
     // أطلس داخليات 2x8 (خلية 512x144 ≈ نسبة اللوح): كل نوع محل داخلية مرسومة
     // بظلال بضاعته وإضاءة كلفنه، بدل زجاج مصمت. Mesh مدمج واحد = نفس draw
     // call الزجاج القديم ونفس مثلثاته (12/لوح)، بلا أنوار إضافية.
@@ -1156,6 +1193,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         }
         for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + pi * bp.count);
       });
+      base.dispose?.();
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -1189,9 +1227,12 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       deferShopTex(() => {
         const url = new URL('../../assets/textures/shop-interiors.webp', import.meta.url).href;
         new THREE.TextureLoader().load(url, tex => {
+          if (!alive()) { tex.dispose?.(); return; }
           tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+          const oldAtlas = glassMat.map; // أطلس canvas الإجرائي المستبدل
           glassMat.map = tex; glassMat.emissiveMap = tex;
           glassMat.needsUpdate = true;
+          if (oldAtlas && oldAtlas !== tex) oldAtlas.dispose?.();
           group.userData.shopInteriorTex = 'webp';
         }, undefined, () => { group.userData.shopInteriorTex = 'canvas-fallback'; });
       });
@@ -1199,6 +1240,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
     }
+    yield 0.84; // داخليات محلات خلصت
     // أطلس يفط 2x8: كل خلية اسم محل بألوان سماح؛ جوانب الصندوق من ركن الخلية
     // أطلس 2048x1536: الثلثان العلويان يفط أفقية (خلية 1024x128)، والثلث
     // السفلي خلايا مربعة 256x256 ليفط عمودية (blade) باسم مكدّس الأسطر —
@@ -1324,6 +1366,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
         '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vColor * 1.3 * vNight;');
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
+    base.dispose?.();
     const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 12 + bladeCount * 24);
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
@@ -1331,6 +1374,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   }
 
 
+  yield 0.90; // يفط خلصت
   // فتحات حقيقية على الواجهات الأربع (جولة 0015): إطار/تجويف غائر 0.14م
   // (detail، يختفي في Low) + زجاج/شيش/مضاء في الأساسي حتى تبقى الواجهة
   // مقروءة في Low بلا رسم أطلس. المضاء يستخدم lampGlowMat نفسها فيتوهج
@@ -1343,7 +1387,10 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       popular: [0x4a7a72, 0x5a7a9a, 0xb98a3a], upscale: [0x1f4a3a, 0x333a40],
       residential: [0x3f6b4f, 0x6b4a2f] };
     const sillC = rgb(0xd8cfbc), glassC = rgb(0x22384a), curtainC = rgb(0x8a7a5e);
+    let oi = 0;
     for (const o of plan.openings) {
+      if (oi && oi % 2000 === 0) yield 0.90 + 0.05 * oi / plan.openings.length;
+      oi++;
       const b = plan.buildings[o.building], dir = FACE_DIR[o.face], tan = [dir[1], -dir[0]];
       const front = (o.face === 'S' || o.face === 'N') ? b.d / 2 : b.w / 2;
       const P = (u, y, n) => [b.x + dir[0] * (front + n) + tan[0] * u, y,
@@ -1383,6 +1430,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     detail.add(revealMesh); drawCalls++; triangles += revealQ.length * 2;
   }
 
+  yield 0.96; // فتحات خلصت
   // بنزينة على قطعتها المحجوزة: كانوبي/أعمدة/طلمبات/كشك/يافطة/برج سعر
   const gas = plan.gas;
   const canopy = add(new THREE.Mesh(new THREE.BoxGeometry(18, .6, 14), std({ color: 0xc62828, roughness: .5 })), 12);
@@ -1479,6 +1527,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   };
   spillMat.customProgramCacheKey = () => 'shop-spill-emissive-instancecolor';
   inst(boxGeo, spillMat, spillMats, { colors: spillColors, receive: true });
+  yield 0.99; // بنزينة/ميادين/جسور/trim خلصت
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
@@ -1488,6 +1537,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     lamps: plan.lamps.length + cornicheLampX.length,
     streetLamps: plan.lamps.length, cornicheLamps: cornicheLampX.length, medianLamps: 0,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
+    generation, // جيل البناء الذي يلغي التحميلات المؤجلة الأقدم
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     shopFacadeVariants: shopFacadeVariants.size,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
@@ -1504,5 +1554,47 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   };
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
     GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, spillMat, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
-    setQuality(q) { detail.visible = q !== 'low'; } };
+    setQuality(q) { detail.visible = q !== 'low'; },
+    // إعادة بناء بلا تسريب GPU: إلغاء المؤجل، إبطال الجيل، ثم dispose
+    // لكل geometry/material/texture/instance buffers مرة واحدة (مكرر
+    // آمن). بعدها مراجع المضيف (lampGlowMat/spillMat/sign/glass) ميتة
+    // ولازم تتربط ببناء جديد، لا تُستعمل.
+    dispose() {
+      if (disposed) return { geometries: 0, materials: 0, textures: 0, instanced: 0 };
+      disposed = true;
+      if (generation === cityGeneration) cityGeneration++;
+      for (const cancel of [...deferredCancels]) cancel();
+      deferredCancels.clear();
+      return disposeObject3D(group);
+    } };
+}
+
+// عقد قديم متزامن: نفس النتيجة، بلا تنفس بين الدفعات.
+export function buildCity(THREE, opts = {}) {
+  const steps = buildCitySteps(THREE, opts);
+  let r;
+  do { r = steps.next(); } while (!r.done);
+  return r.value;
+}
+
+// بناء دفعات للودر: onProgress(0..1) عند كل حد قسم حقيقي، وyieldFn
+// اختياري للتنفس (افتراضيًا rAF مع مهلة setTimeout حتى لا يجمّد تبويب
+// خلفي). التقدم حصص أقسام لا قياس زمن، لكنه لا يتقدم إلا بشغل خلص فعلًا.
+export async function buildCityAsync(THREE, { seed = 20261230, onProgress, yieldFn } = {}) {
+  const breathe = yieldFn || (() => new Promise(res => {
+    let done = false;
+    const go = () => { if (!done) { done = true; res(); } };
+    if (typeof requestAnimationFrame === 'function')
+      requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 60);
+  }));
+  const steps = buildCitySteps(THREE, { seed });
+  let r = steps.next();
+  while (!r.done) {
+    if (onProgress) await onProgress(r.value);
+    await breathe(r.value);
+    r = steps.next();
+  }
+  if (onProgress) await onProgress(1);
+  return r.value;
 }

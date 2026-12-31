@@ -16,6 +16,32 @@
 // vertex colours (the fallback if the file never arrives) and swap the
 // map in when it loads, so first paint never waits on it (Rafai seq501).
 import { buildCar } from "./car_model.mjs";
+import { disposeObject3D } from "../dispose.mjs";
+
+// Shared geometry/material cache (audit D), keyed by THREE instance.
+// Geometry bakes paint/accent vertex colours, so those are in the key only
+// for the groups that use them. Head/tail materials stay per-vehicle: the
+// host mutates their emissiveIntensity per car at dusk.
+const bodyCaches = new WeakMap(); // THREE -> { geo: Map, mat: Map }
+function bodyCache(THREE) {
+  let c = bodyCaches.get(THREE);
+  if (!c) { c = { geo: new Map(), mat: new Map() }; bodyCaches.set(THREE, c); }
+  return c;
+}
+function cachedGeo(THREE, key, make) {
+  const { geo } = bodyCache(THREE);
+  let g = geo.get(key);
+  if (!g) {
+    g = make();
+    geo.set(key, g);
+    if (geo.size > 128) { // bounded; evicted geometry re-uploads if rendered
+      const [oldKey, oldGeo] = geo.entries().next().value;
+      geo.delete(oldKey);
+      oldGeo.dispose?.();
+    }
+  }
+  return g;
+}
 
 export const TRAFFIC_BODY_SPECS = Object.freeze({
   // halfLen/halfWidth are collision half-extents. car/taxi keep the
@@ -189,24 +215,63 @@ const DEFAULT_PAINT = { microbus: 0xeef0ec, truck: 0x2563a8, motorcycle: 0xb4232
 const DEFAULT_ACCENT = { microbus: 0x1763a6, truck: 0xe8e6df, motorcycle: 0xe86a17 };
 
 // ---- lazy atlas -------------------------------------------------------
-let atlasTexture = null;
-const atlasWaiters = []; // { mat, loadedColor }
-function registerAtlas(mat, loadedColor) {
-  if (atlasTexture) { mat.map = atlasTexture; if (loadedColor != null) mat.color?.setHex?.(loadedColor); }
-  else atlasWaiters.push({ mat, loadedColor });
+// Generation token (audit D): cancelling/disposing bumps the generation,
+// so a load already in flight is ignored and its texture disposed instead
+// of being applied to materials after teardown. Waiters survive a cancel
+// so a later load still reaches shared materials created meanwhile.
+let atlasTexture = null, atlasLoading = false, atlasGeneration = 0;
+const atlasWaiters = []; // { mat, loadedColor, flatColor }
+const atlasMats = new Map(); // mat -> { loadedColor, flatColor }
+function applyAtlas(mat, loadedColor) {
+  mat.map = atlasTexture;
+  if (loadedColor != null) mat.color?.setHex?.(loadedColor);
+  mat.needsUpdate = true;
+}
+function registerAtlas(mat, loadedColor, flatColor = null) {
+  if (atlasMats.has(mat)) return; // shared material registers once
+  atlasMats.set(mat, { loadedColor, flatColor });
+  if (atlasTexture) applyAtlas(mat, loadedColor);
+  else atlasWaiters.push({ mat, loadedColor, flatColor });
 }
 /** Load the AI WebP atlas once, off the boot path. Safe to call repeatedly. */
 export function loadVehicleAtlas(THREE) {
-  if (atlasTexture || typeof document === "undefined" || !THREE?.TextureLoader) return;
+  if (atlasTexture || atlasLoading || typeof document === "undefined" ||
+      !THREE?.TextureLoader) return false;
+  const generation = ++atlasGeneration;
+  atlasLoading = true;
   const url = new URL("../../assets/textures/vehicle-atlas.webp", import.meta.url).href;
   new THREE.TextureLoader().load(url, tex => {
+    if (generation !== atlasGeneration) { tex.dispose?.(); return; } // stale
+    atlasLoading = false;
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     atlasTexture = tex;
-    for (const { mat, loadedColor } of atlasWaiters.splice(0)) {
-      mat.map = tex; if (loadedColor != null) mat.color?.setHex?.(loadedColor);
-      mat.needsUpdate = true;
-    }
-  }, undefined, () => {}); // failure keeps flat colours, game unaffected
+    for (const { mat, loadedColor } of atlasWaiters.splice(0))
+      applyAtlas(mat, loadedColor);
+  }, undefined, () => { // failure keeps flat colours, game unaffected
+    if (generation === atlasGeneration) atlasLoading = false;
+  });
+  return true;
+}
+/** Ignore any in-flight atlas load; waiters stay queued for a later load. */
+export function cancelVehicleAtlasLoad() {
+  atlasGeneration++;
+  atlasLoading = false;
+}
+/** Free the atlas texture and restore flat colours on registered materials. */
+export function disposeVehicleAtlas() {
+  cancelVehicleAtlasLoad();
+  if (!atlasTexture) return;
+  const tex = atlasTexture;
+  atlasTexture = null;
+  for (const [mat, { loadedColor, flatColor }] of atlasMats) {
+    if (mat.map !== tex) continue;
+    mat.map = null;
+    if (flatColor != null) mat.color?.setHex?.(flatColor);
+    mat.needsUpdate = true;
+    if (!atlasWaiters.some(w => w.mat === mat))
+      atlasWaiters.push({ mat, loadedColor, flatColor });
+  }
+  tex.dispose?.();
 }
 
 // ---- merged geometry --------------------------------------------------
@@ -257,12 +322,19 @@ function mergeRows(THREE, rows, colorFor) {
 
 function groupMaterial(THREE, group, registry) {
   const style = GROUPS[group];
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: style.rough ?? 0.8, metalness: style.metal ?? 0,
-    ...(style.flat != null ? { color: style.flat } : {}),
-    ...(style.emissive ? { emissive: style.emissive, emissiveIntensity: 0.35 } : {}),
-  });
-  if (style.tile >= 0) registerAtlas(mat, style.flat != null ? 0xffffff : null);
+  const make = () => {
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: style.rough ?? 0.8, metalness: style.metal ?? 0,
+      ...(style.flat != null ? { color: style.flat } : {}),
+      ...(style.emissive ? { emissive: style.emissive, emissiveIntensity: 0.35 } : {}),
+    });
+    if (style.tile >= 0)
+      registerAtlas(mat, style.flat != null ? 0xffffff : null, style.flat ?? null);
+    return mat;
+  };
+  const { mat: cache } = bodyCache(THREE);
+  let mat = (group === "head" || group === "tail") ? make() : cache.get(group);
+  if (!mat) { mat = make(); cache.set(group, mat); }
   if (group === "head") registry.headMat = mat;
   if (group === "tail") registry.tailMat = mat;
   return mat;
@@ -299,9 +371,11 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     byGroup.get(row[0]).push(row);
   }
   for (const [group, groupRows] of byGroup) {
-    const geo = mergeRows(THREE, groupRows, row =>
-      (row[1] === 0 ? row[11] : row[12]) ?? (group === "paint" ? paint
-        : group === "accent" ? accent : GROUPS[group].color ?? 0xffffff));
+    const geo = cachedGeo(THREE,
+      `${type}|${group}|${group === "paint" ? paint : group === "accent" ? accent : ""}`,
+      () => mergeRows(THREE, groupRows, row =>
+        (row[1] === 0 ? row[11] : row[12]) ?? (group === "paint" ? paint
+          : group === "accent" ? accent : GROUPS[group].color ?? 0xffffff)));
     const mesh = new THREE.Mesh(geo, groupMaterial(THREE, group, registry));
     mesh.castShadow = group !== "glass";
     mesh.receiveShadow = true;
@@ -317,10 +391,12 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     pivot.position.set(wx, spec.wheelRadius, wz);
     const spin = new THREE.Group();
     const tyre = new THREE.Mesh(
-      new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, wheelWidth, 20), tyreMat);
+      cachedGeo(THREE, `${type}|tyre`, () =>
+        new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, wheelWidth, 20)), tyreMat);
     tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, wheelWidth + 0.01, 12), hubMat);
+      cachedGeo(THREE, `${type}|hub`, () =>
+        new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, wheelWidth + 0.01, 12)), hubMat);
     hub.rotation.z = Math.PI / 2;
     spin.add(tyre, hub);
     pivot.add(spin);
@@ -328,10 +404,21 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     wheels.push(spin);
     if (front) frontPivots.push(pivot);
   }
+  let disposed = false;
   vehicle.userData = {
     wheels, frontPivots, calipers: [], steeringWheel: null,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     spec, type,
+    // Detach + free per-vehicle head/tail materials only; cached shared
+    // geometry/materials and the atlas survive for the rest of the fleet.
+    dispose() {
+      if (disposed) return { geometries: 0, materials: 0, textures: 0, instanced: 0 };
+      disposed = true;
+      const { geo, mat } = bodyCache(THREE);
+      return disposeObject3D(vehicle,
+        { preserve: new Set([...geo.values(), ...mat.values(),
+            ...(atlasTexture ? [atlasTexture] : [])]) });
+    },
   };
   return vehicle;
 }

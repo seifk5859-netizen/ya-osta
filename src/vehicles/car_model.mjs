@@ -16,6 +16,42 @@
 // without a separate merge step. Angles below are radians (the degree-based
 // agent specs were converted at generation time).
 
+import { disposeObject3D } from "../dispose.mjs";
+
+// Shared geometry/material cache (audit D): traffic sedans used to merge
+// ~1200 parts and create fresh materials for every car and every rebuild.
+// Geometry is keyed by part-set + material group + paint colour (only the
+// paint group bakes colour into vertices); materials by group (+glass
+// detail). Keyed by THREE instance so tests/other renderers never share
+// across contexts. Bounded: oldest geometry evicted+disposed past the cap
+// (a still-rendered evicted geometry simply re-uploads in Three.js).
+const carCaches = new WeakMap(); // THREE -> { geo: Map, mat: Map }
+function carCache(THREE) {
+  let c = carCaches.get(THREE);
+  if (!c) { c = { geo: new Map(), mat: new Map() }; carCaches.set(THREE, c); }
+  return c;
+}
+function cachedGeo(THREE, key, make) {
+  const { geo } = carCache(THREE);
+  let g = geo.get(key);
+  if (!g) {
+    g = make();
+    geo.set(key, g);
+    if (geo.size > 128) {
+      const [oldKey, oldGeo] = geo.entries().next().value;
+      geo.delete(oldKey);
+      oldGeo.dispose?.();
+    }
+  }
+  return g;
+}
+function cachedMat(THREE, key, make) {
+  const { mat } = carCache(THREE);
+  let m = mat.get(key);
+  if (!m) { m = make(); mat.set(key, m); }
+  return m;
+}
+
 export const CAR_SPEC = {
   lengthM: 4.6, widthM: 1.8, heightM: 1.45, wheelbaseM: 2.7,
   wheelRadiusM: 0.33, wheelWidthM: 0.22,
@@ -148,7 +184,7 @@ function mergeParts(THREE, rows, colorFor) {
   return out;
 }
 
-function groupMeshes(THREE, rows, paintColor, detail, registry = {}) {
+function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "static") {
   const byGroup = new Map();
   for (const row of rows) {
     const style = MAT_STYLE[MATERIALS[row[0]]] || MAT_STYLE.blackPlastic;
@@ -157,34 +193,40 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}) {
   }
   const meshes = [];
   for (const [group, groupRows] of byGroup) {
-    const geo = mergeParts(THREE, groupRows, (row) => {
-      const style = MAT_STYLE[MATERIALS[row[0]]];
-      return style.color === null ? paintColor : style.color;
-    });
-    let mat;
+    const geo = cachedGeo(THREE,
+      `${kind}|${group}|${group === "paint" ? paintColor : ""}`,
+      () => mergeParts(THREE, groupRows, (row) => {
+        const style = MAT_STYLE[MATERIALS[row[0]]];
+        return style.color === null ? paintColor : style.color;
+      }));
+    const makeMat = () => { let m;
     if (group === "glass") {
-      mat = new THREE.MeshStandardMaterial({
+      m = new THREE.MeshStandardMaterial({
         vertexColors: true, roughness: 0.08, metalness: 0.1, envMapIntensity: 1.2,
         transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.45,
       });
     } else if (group === "head") {
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffecb3, emissiveIntensity: 0.25, roughness: 0.3 });
-      registry.headMat = mat;
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffecb3, emissiveIntensity: 0.25, roughness: 0.3 });
     } else if (group === "tail") {
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xd32f2f, emissiveIntensity: 0.35, roughness: 0.3 });
-      registry.tailMat = mat;
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xd32f2f, emissiveIntensity: 0.35, roughness: 0.3 });
     } else if (group === "lens") {
-      mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+      m = new THREE.MeshBasicMaterial({ vertexColors: true });
     } else if (group === "paint") {
       // Clearcoat over the colour coat, like real car paint.
-      mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+      m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 });
     } else if (group === "metal") {
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.75 });
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.75 });
     } else if (group === "interior") {
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
     } else {
-      mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     }
+      return m;
+    };
+    const mat = (group === "head" || group === "tail") ? makeMat()
+      : cachedMat(THREE, `${group}|${group === "glass" ? detail : ""}`, makeMat);
+    if (group === "head") registry.headMat = mat;
+    if (group === "tail") registry.tailMat = mat;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = group !== "glass";
     mesh.receiveShadow = true;
@@ -218,7 +260,8 @@ export function buildCar(THREE, opts = {}) {
 
   const rows = partsForDetail(detail, opts.taxi);
   const registry = {};
-  for (const mesh of groupMeshes(THREE, rows, color, detail, registry)) car.add(mesh);
+  for (const mesh of groupMeshes(THREE, rows, color, detail, registry,
+      `static-${detail}-${opts.taxi ? "taxi" : "car"}`)) car.add(mesh);
 
   // Wheels: steer pivot (rotation.y, front) wraps a spin group
   // (rotation.x) so steering and rolling never fight in one Euler.
@@ -228,16 +271,18 @@ export function buildCar(THREE, opts = {}) {
   const wheels = [], frontPivots = [], calipers = [];
   let wheelMeshes, caliperMeshes = [];
   if (detail === "high") {
-    wheelMeshes = groupMeshes(THREE, WHEEL_PARTS, color, detail);
-    caliperMeshes = groupMeshes(THREE, WHEEL_STATIC_PARTS, color, detail);
+    wheelMeshes = groupMeshes(THREE, WHEEL_PARTS, color, detail, {}, "wheel");
+    caliperMeshes = groupMeshes(THREE, WHEEL_STATIC_PARTS, color, detail, {}, "wheelStatic");
   } else {
     const tyre = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.33, 0.33, 0.22, 20),
-      new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.95 }));
+      cachedGeo(THREE, "lowTyre", () => new THREE.CylinderGeometry(0.33, 0.33, 0.22, 20)),
+      cachedMat(THREE, "lowTyre", () =>
+        new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.95 })));
     tyre.rotation.z = Math.PI / 2;
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.19, 0.23, 12),
-      new THREE.MeshStandardMaterial({ color: 0xa9b2b9, roughness: 0.35, metalness: 0.7 }));
+      cachedGeo(THREE, "lowHub", () => new THREE.CylinderGeometry(0.19, 0.19, 0.23, 12)),
+      cachedMat(THREE, "lowHub", () =>
+        new THREE.MeshStandardMaterial({ color: 0xa9b2b9, roughness: 0.35, metalness: 0.7 })));
     hub.rotation.z = Math.PI / 2;
     wheelMeshes = [tyre, hub];
   }
@@ -280,7 +325,7 @@ export function buildCar(THREE, opts = {}) {
     mount.position.set(STEERING_MOUNT.x, STEERING_MOUNT.y, STEERING_MOUNT.z);
     mount.rotation.x = STEERING_MOUNT.tiltX;
     steeringWheel = new THREE.Group();
-    for (const mesh of groupMeshes(THREE, STEERING_PARTS, color, detail)) steeringWheel.add(mesh);
+    for (const mesh of groupMeshes(THREE, STEERING_PARTS, color, detail, {}, "steering")) steeringWheel.add(mesh);
     mount.add(steeringWheel);
     car.add(mount);
   }
@@ -293,17 +338,28 @@ export function buildCar(THREE, opts = {}) {
     // Lens boxes span z 0.103..0.121 and 0.279..0.297, so the textured
     // faces sit 3 mm clear of them and point outward (front face -Z).
     for (const dz of [-0.100, 0.100]) {
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.17), signMat);
+      const face = new THREE.Mesh(
+        cachedGeo(THREE, "signFace", () => new THREE.PlaneGeometry(0.58, 0.17)), signMat);
       face.position.set(0, 1.63, 0.2 + dz);
       if (dz < 0) face.rotation.y = Math.PI;
       car.add(face);
     }
   }
 
+  let disposed = false;
   car.userData = {
     wheels, frontPivots, calipers, steeringWheel,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     spec: CAR_SPEC,
+    // Detach + free only what this car owns (taxi sign material/texture).
+    // Cached shared geometry/materials survive for the next car/rebuild;
+    // disposing one traffic sedan must not blank the rest of the fleet.
+    dispose() {
+      if (disposed) return { geometries: 0, materials: 0, textures: 0, instanced: 0 };
+      disposed = true;
+      const { geo, mat } = carCache(THREE);
+      return disposeObject3D(car, { preserve: new Set([...geo.values(), ...mat.values()]) });
+    },
   };
   return car;
 }

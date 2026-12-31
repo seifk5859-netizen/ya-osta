@@ -316,7 +316,7 @@ import { BACK_SEAT, rearDoorPoint, taxiLocalToWorld, walkStep } from './src/char
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
-import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
+import { buildCityAsync } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets، بناء دفعات (تدقيق D)
 
 /* r78 seq501 رفاعي: بناء العالم دفعات وشاشة بداية حية — كل مرحلة تتنفس
    (yield للمتصفح) فلا تجميد طويل واحد (TBT) وزر البدء يعلن التقدم.
@@ -387,7 +387,11 @@ function canvasTex(w, h, draw) {
    مباني/أحياء/محلات/بنزينة/ميادين/جسور إجرائية بالكامل، buckets مدمجة
    بدل Mesh لكل مبنى ونخلة. العقود القديمة محفوظة: colliders/shopSpots/GAS. */
 await bootPhase('بنبني المدينة… 🏙️ ٢٠٪');
-const city = buildCity(THREE, { seed: SEED });
+// دفعات حقيقية داخل buildCity: التقدم ٢٠←٢٨٪ لا يتحرك إلا بقسم خلص،
+// وbootPhase نفسه هو التنفس بين الدفعات فلا yield مزدوج.
+const city = await buildCityAsync(THREE, { seed: SEED,
+  yieldFn: async () => {},
+  onProgress: p => bootPhase(`بنبني المدينة… 🏙️ ${String(Math.round(20 + p * 8)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}٪`) });
 scene.add(city.group);
 await bootPhase('بنرسم الشوارع والعلامات… 🛣️ ٢٨٪'); // r83 seq501 كتلة مدينة+علامات+عربية لاعب كانت مهمة واحدة 20←45٪
 window.__naserCity = city.stats;
