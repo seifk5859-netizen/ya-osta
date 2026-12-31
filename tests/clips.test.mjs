@@ -1,7 +1,7 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
 import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
-import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry } from '../src/characters/person.mjs';
+import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
 function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
@@ -543,6 +543,57 @@ for (const name of ['sitIdle','driving']){
   // يمين طلوعًا و-4.1مم كمّ ساق نزولًا؛ الوقوف عند الطرفين صفر)
   assert.ok(meshMinY > -0.0005,
     `fixing mesh lowest vertex ${meshMinY} at ${meshArg}`);
+  // r259/shahd-2012: نفس حارس الشبكة عبر البنى بالجلد الصحيح —
+  // مواضع راحة مزاحة بـbuildJointX كما makePerson (القياس الساذج
+  // بهندسة build وFK عند 1 أوهم غوص نحيف -2.3مم وقلّل الممتلئ).
+  // 127 عينة/build تكفي: القيعان هضاب عند t=3.40/4.20/6.30.
+  worst.fixingMeshByBuild = {};
+  for (const build of [0.7, 1.04, 1.22, 1.35]) {
+    const geoB = buildPersonGeometry({ build });
+    const vertsB = [];
+    for (let v = 0; v < geoB.vertices; v++) {
+      const inf = [];
+      for (let k = 0; k < 4; k++) { const wt = geoB.skinWeights[v * 4 + k];
+        if (wt > 0) inf.push([BONES[geoB.skinIndices[v * 4 + k]][0], wt]); }
+      if (inf.some(([bn]) => /^(hips|thigh|shin|foot|skirt)/.test(bn)))
+        vertsB.push([geoB.positions[v * 3], geoB.positions[v * 3 + 1],
+          geoB.positions[v * 3 + 2], inf]);
+    }
+    const restB = {}; for (const [n, par, pos] of BONES)
+      restB[n] = { p: par, pos: [buildJointX(n, build), pos[1], pos[2]] };
+    let minB = 9, argB = '';
+    for (let sIdx = 0; sIdx <= 126; sIdx++) {
+      const t = CLIPS.fixing.dur * sIdx / 126;
+      const p = person(); p.userData.build = build;
+      poseClip(p, 'fixing', t, { loop: false });
+      const bones = p.userData.bones, world = {};
+      for (const [n, par] of BONES) {
+        const e = [bones[n].rotation.x, bones[n].rotation.y,
+          bones[n].rotation.z];
+        if (!par) { world[n] = { pos: [bones.hips.position.x,
+          bones.hips.position.y, bones.hips.position.z], chain: [e] };
+          continue; }
+        const pp = restB[par].pos, pos = restB[n].pos;
+        let v = [pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]];
+        for (const ce of [...world[par].chain].reverse()) v = rot(ce, v);
+        world[n] = { pos: world[par].pos.map((a, k) => a + v[k]),
+          chain: [...world[par].chain, e] };
+      }
+      const yRow = {};
+      for (const [n] of BONES) { const R = v => { let d = v;
+          for (const e of [...world[n].chain].reverse()) d = rot(e, d);
+          return d; };
+        yRow[n] = [R([1,0,0])[1], R([0,1,0])[1], R([0,0,1])[1]]; }
+      for (const [vx, vy, vz, inf] of vertsB) { let y = 0;
+        for (const [bn, wt] of inf) { const r = yRow[bn], rp = restB[bn].pos;
+          y += wt * (world[bn].pos[1] + r[0] * (vx - rp[0])
+            + r[1] * (vy - rp[1]) + r[2] * (vz - rp[2])); }
+        if (y < minB) { minB = y; argB = `t=${t.toFixed(2)} ${inf[0][0]}`; } }
+    }
+    worst.fixingMeshByBuild[build] = +minB.toFixed(4);
+    assert.ok(minB > -0.0005,
+      `fixing mesh build=${build} lowest ${minB} at ${argB}`);
+  }
   // r249: ذروة سرعة الحوض الرأسية من إطارات الحوض نفسها —
   // النزول كان -0.83 والطلوع +1.19م/ث (سقوط/انقضاض لا ركوع)
   assert.ok(Math.abs(CLIPS.fixing.dur - 6.3) < 0.01,

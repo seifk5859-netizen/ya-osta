@@ -44,6 +44,16 @@
    و1.8مم عند t~5.3، كلها بتدرج يتلاشى عند الوقوف. أدنى رأس شبكة بعدها
    0.0مم (وقوف الطرفين) بمسح 630 عينة، وحارس جديد في الاختبار
    يقيس الشبكة نفسها لا نقاطًا تحليلية. صفر كلفة تشغيل.
+   r259/shahd-2012: قياس r256 عند build≠1 كان بمواضع راحة غير
+   مزاحة فأوهم أن النحيف 0.7 يغوص -2.3مم؛ بالجلد الصحيح
+   (buildJointX في bind وFK كما makePerson) النحيف +1.1مم سليم
+   والممتلئ يغوص أكثر: كمّ shinR ‏-0.8مم عند بطل 1.04 و-8.3مم
+   عند حد clamp ‏1.35، خطيًا ~24مم/وحدة فوق 1 فقط. تصحيح
+   runtime في poseClip للممتلئ فقط: حوض +5.5مم/وحدة ثابتًا
+   (نعل وقوف أعرض) و+3مم/وحدة ركوعًا، shinR.x ‏+0.046/وحدة
+   وfootR.x ‏-0.129/وحدة ثنيًا أخمصيًا يعيد ظهر الأصابع، بغلاف
+   ناعم صفر عند الطرفين ومضروب في blend عبر الهدف. أدنى رأس
+   شبكة ≥0.0مم عند builds ‏0.7/1/1.04/1.2/1.35 بمسح 630.
    KayKit Adventurers (CC0) نُزّلت أيضًا لكن أسلوبها مبالغ (ركبة مشي
    134° وكوع ثابت ~85°) فلم تُخبز؛ التفاصيل في assets/third-party/ASSETS.md. */
 export const CLIP_BONES = ["hips","spine","chest","neck","head","upperArmL","forearmL","handL","upperArmR","forearmR","handR","thighL","shinL","footL","thighR","shinR","footR"];
@@ -109,6 +119,21 @@ export function poseClip(person, name, t = 0, opts = {}) {
   let tt = Number.isFinite(t) ? t : 0;
   if (opts.loop !== false) tt = ((tt % clip.dur) + clip.dur) % clip.dur;
   else tt = Math.max(0, Math.min(clip.dur, tt));
+  /* r259/shahd-2012: تعويض بنية ممتلئة في fixing فقط (أعلاه).
+     clamp محلي يطابق clampBuild في person.mjs (0.7..1.35، غير
+     المنتهي=1) حتى لا يستورد clips وحدة الشخصية كلها؛ rig بلا
+     build يأخذ صفرًا فيبقى سلوك r256 بتًّا ببت. الغلاف من tt
+     المطبّع لا t الخام، وصفر عند طرفي الوقوف. */
+  let fixD = 0, fixS = 0;
+  if (name === 'fixing' && !delta) {
+    const bv = person.userData?.build;
+    const bc = Number.isFinite(bv) ? Math.max(0.7, Math.min(1.35, bv)) : 1;
+    if (bc > 1) {
+      fixD = bc - 1;
+      const u = Math.min(tt / 0.7, (clip.dur - tt) / 1.1);
+      fixS = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    }
+  }
   const x = tt / clip.dur * (clip.frames.length - 1);
   const i0 = Math.min(clip.frames.length - 2, Math.floor(x)), f = x - i0;
   const A = clip.frames[i0], B = clip.frames[i0 + 1];
@@ -116,7 +141,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
     if (mask !== -1 && !(mask & (1 << i))) continue;
     const bone = b[CLIP_BONES[i]]; if (!bone) continue;
     for (let k = 0; k < 3; k++) {
-      const target = A[i * 3 + k] + (B[i * 3 + k] - A[i * 3 + k]) * f;
+      let target = A[i * 3 + k] + (B[i * 3 + k] - A[i * 3 + k]) * f;
+      if (fixD > 0 && k === 0) { // r259: ساق ترفع الكمّ وقدم تعوّض
+        if (CLIP_BONES[i] === 'shinR') target += 0.046 * fixD * fixS;
+        else if (CLIP_BONES[i] === 'footR') target -= 0.129 * fixD * fixS;
+      }
       const axis = AXES[k];
       if (delta) bone.rotation[axis] += (target - mean[i * 3 + k]) * blend;
       else bone.rotation[axis] += (target - bone.rotation[axis]) * blend;
@@ -126,7 +155,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
     const ha = clip.hips[i0], hb = clip.hips[i0 + 1];
     const baseY = person.userData.baseHipsY ?? 0.94;
     const dx = ha[0] + (hb[0] - ha[0]) * f;
-    const dy = ha[1] + (hb[1] - ha[1]) * f;
+    const dy = ha[1] + (hb[1] - ha[1]) * f
+      + fixD * (0.0055 + 0.003 * fixS); // r257 رفع حوض الممتلئ
     const dz = ha[2] + (hb[2] - ha[2]) * f;
     b.hips.position.x += (dx - b.hips.position.x) * blend;
     b.hips.position.y += ((baseY + dy) - b.hips.position.y) * blend;
