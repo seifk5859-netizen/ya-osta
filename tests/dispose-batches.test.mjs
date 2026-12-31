@@ -147,7 +147,7 @@ test('traffic shares geometry/materials; dispose keeps the fleet alive', () => {
   assert.deepEqual(geoA, geoB); // shared body geometry; near/damage geo is per-bus
   const matA = new Set(meshes(a).map(m => m.material));
   const shared = meshes(b).filter(m => matA.has(m.material)).length;
-  assert.ok(shared >= meshes(b).length - 3, 'all but head/tail/glass shared');
+  assert.ok(shared >= meshes(b).length - 4, 'all but head/tail/glass/ind shared');
   assert.notEqual(a.userData.headMat, b.userData.headMat); // per-car emissive
   const sedanA = buildTrafficVehicle(THREE, { type: 'car', color: 0xc62828, detail: 'low' });
   const sedanB = buildTrafficVehicle(THREE, { type: 'car', color: 0xc62828, detail: 'low' });
@@ -162,10 +162,10 @@ test('traffic shares geometry/materials; dispose keeps the fleet alive', () => {
   // Shared body geo survives; only per-vehicle near/damage geo frees
   // (microbus interior + overlay, sedan cabin + overlay).
   assert.equal(counts.geoDispose - before.geoDispose, 4);
-  // bus head/tail/glass + sedan head/tail/glass-clone/cabin material
-  assert.equal(counts.matDispose - before.matDispose, 7);
+  // bus head/tail/glass/ind + sedan head/tail/glass-clone/ind/cabin material
+  assert.equal(counts.matDispose - before.matDispose, 9);
   a.userData.dispose(); // idempotent
-  assert.equal(counts.matDispose - before.matDispose, 7);
+  assert.equal(counts.matDispose - before.matDispose, 9);
   b.userData.dispose();
   sedanB.userData.dispose();
 });

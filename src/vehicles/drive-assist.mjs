@@ -48,11 +48,46 @@ export function sequentialShift(gear, dir, speed = 0, clutchHeld = false) {
   return { gear: next, clutchPulseS: clutchHeld ? 0 : 0.35, rejected: null };
 }
 
+/** Gearbox switch as one atomic transition (live r154/r155: manual
+ *  stalled in gear 1, choosing automatic left the cluster on «1 ·
+ *  محرك مطفي» and the car dead — the switch was swallowed whenever
+ *  the settings layer thought auto was already selected, and a latched
+ *  stall survived into auto). Selecting a mode ALWAYS re-applies:
+ *  auto clears stall/clutch and displays D (R only while reversing),
+ *  manual at standstill starts in N with the engine idling and the
+ *  steps named, manual rolling keeps a forward gear. Engine-on is
+ *  derived from fuel only; an empty tank is named, never a silent D. */
+export function gearboxTransition({ to, speed = 0, vehicleGear = 1, fuelLiters = 1 } = {}) {
+  const mode = to === 'manual' ? 'manual' : 'auto';
+  const spd = finite(speed);
+  const fuel = finite(fuelLiters, 1);
+  if (mode === 'auto') return {
+    gearbox: 'auto', manualGear: 1, displayGear: spd < -0.1 ? 'R' : 'D',
+    engineStalled: false, clutchPulseS: 0, stallTimerS: 0,
+    engineOn: fuel > 0,
+    toast: fuel > 0 ? '⚙️ فتيس أوتوماتيك D — المحرك داير، دوس بنزين وهتمشي'
+      : '⚙️ فتيس أوتوماتيك D — بس البنزين خلص ⛽ انزل هات جركن من البنزينة',
+  };
+  const gear = Math.abs(spd) > 0.5 ? Math.max(1, Math.min(5, Math.round(finite(vehicleGear, 1)) || 1)) : 0;
+  return {
+    gearbox: 'manual', manualGear: gear,
+    displayGear: gear === -1 ? 'R' : gear === 0 ? 'N' : String(gear),
+    engineStalled: false, clutchPulseS: 0, stallTimerS: 0,
+    engineOn: fuel > 0,
+    toast: gear === 0
+      ? '🕹️ فتيس مانويل على المور N — دوس + أو E عشان تجيب الأول، وبعدين بنزين على طول (الدبرياش لحظي تلقائي)'
+      : `🕹️ فتيس مانويل على الغيار ${gear} — Q/E أو −/+ للغيار، ولو بطّلت دوس بنزين وهتدور`,
+  };
+}
+
 /** Why is the throttle dead right now? Returns null when nothing blocks,
  *  else { blocked, text } for a persistent on-screen reason (not a toast
  *  that vanishes). Energy 0 never blocks driving — it only warns, so a
  *  restored save at 0% energy cannot trap the car silently. */
 export function driveBlockReason(s = {}) {
+  // An automatic cannot stall: a stall latched in manual must never
+  // speak (or block) once auto is selected (live r154/r155).
+  if (s.gearbox !== 'manual') s = { ...s, stalled: false, clutch: false };
   // Stalled is a dead state, not a pedal state: Rafa'i's r120 live play
   // (seq686) sat in gear 1 with «محرك مطفي» in the cluster and no start
   // instruction anywhere, because this banner only spoke while gas was
@@ -73,6 +108,23 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '⛽ البنزين خلص والمحرك مطفي — انزل هات جركن من البنزينة (النقطة الحمرا على الخريطة)' };
   if (!s.gas && s.handbrake && Math.abs(finite(s.speed)) < 0.35)
     return { blocked: true, text: '🅿️ فرامل اليد شغالة — دوس زرها تاني عشان تفصلها والعربية تتحرك' };
+  // Manual standstill steps, before any pedal (r156 live: gear 1, fuel
+  // 12.1, 11.4 s of gas, speed 0, clutch suspected — the player could
+  // not tell whether the engine was on, whether a hidden clutch was
+  // held, or what the next step was). The engine idles in gear: waiting
+  // in 1st never stalls it, Shift is run-only (never a hidden clutch),
+  // and the only clutch is the explicit 🦶 button / the brief shift
+  // pulse. Say all of that where the player is looking.
+  if (!s.gas && s.gearbox === 'manual' && Math.abs(finite(s.speed)) < 0.35) {
+    if (s.clutch)
+      return { blocked: true, text: '🦶 المحرك داير بس الدبرياش مدوس من زر 🦶 — سيّب زر الدبرياش وبعدين دوس بنزين (Shift للجري بس، مش دبرياش)' };
+    if (s.gear === 0)
+      return { blocked: false, text: '🕹️ المحرك داير والفتيس على المور N — دوس + أو E عشان تجيب الأول، وبعدين دوس بنزين (مفيش دبرياش لازم)' };
+    if (s.gear >= 1)
+      return { blocked: false, text: `🚖 المحرك داير على الغيار ${s.gear} — دوس بنزين (▲ أو W أو زر البنزين) عشان تتحرك، مفيش دبرياش لازم وShift مش دبرياش` };
+    if (s.gear === -1)
+      return { blocked: false, text: '🚖 المحرك داير على الريفرس R — دوس فرامل/رجوع (▼ أو S) عشان ترجع، مفيش دبرياش لازم' };
+  }
   if (!s.gas && !s.handbrake) return null;
   if (s.handbrake && s.gas)
     return { blocked: true, text: '🅿️ فرامل اليد شغالة — دوس زرها تاني عشان تفصلها والعربية تتحرك' };
@@ -83,12 +135,35 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '✋ العربية مبطّلة — دوس بنزين وهتدور بالمارش' };
   if (s.gearbox === 'manual' && s.gear === 0)
     return { blocked: true, text: '🕹️ الفتيس على المور N — دوس + عشان تجيب الأول' };
+  if (s.brake)
+    return { blocked: true, text: '🛑 الفرامل مدوسة مع البنزين فالعربية واقفة — سيّب الفرامل (▼ أو S أو زر الفرامل) وخليك على البنزين بس' };
   if (s.gearbox === 'manual' && s.clutch)
-    return { blocked: true, text: '🦶 الدبرياش مدوس — سيّبه عشان العربية تمشي' };
+    return { blocked: true, text: '🦶 الدبرياش مدوس من زر 🦶 — سيّب زر الدبرياش عشان العربية تمشي (Shift للجري بس، مش دبرياش)' };
+  if (s.pedBlocked)
+    return { blocked: true, text: '🚶 في حد واقف قدام العربية فهي واقفة عشانه — كلّكس H أو استنى يعدي، وبعدين دوس بنزين' };
   if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها' };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
   return null;
+}
+
+/** Hunger drain per game second, by actual activity (r156 live:
+ *  energy fell 97% -> 68% while standing/waiting). The old flat
+ *  0.06%/s drained ~3.6%/min even parked with no passenger, so a
+ *  quarter-hour of checks/waiting ate a third of the bar for no
+ *  reason the player could see or avoid. Waiting is free now:
+ *  parked, standing on foot, or sitting for an offer drains 0.
+ *  Work drains: driving 0.015%/s (0.9%/min), walking 0.02%/s
+ *  (1.2%/min), running 0.06%/s (3.6%/min). A meal (+25..100)
+ *  still matters over a shift, but idling never starves you. */
+export function energyDrainPerSecond(s = {}) {
+  const speed = Math.abs(finite(s.speed));
+  if (s.mode === 'foot') {
+    if (speed <= 0.12) return 0; // standing / waiting on foot
+    return speed > 2 || s.running ? 0.06 : 0.02;
+  }
+  if (speed <= 0.35) return 0; // parked / waiting for a passenger
+  return 0.015;
 }
 
 /** SAT overlap of the taxi OBB (halfLen x halfWidth) against AABB

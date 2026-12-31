@@ -18,6 +18,7 @@
 
 import { disposeObject3D } from "../dispose.mjs";
 import { buildDamageOverlay, makeDamageMaterial } from "./damage-overlay.mjs";
+import { makeIndicatorMaterial, setIndicator, indicatorColorForX } from "./indicator.mjs";
 
 // Shared geometry/material cache (audit D): traffic sedans used to merge
 // ~1200 parts and create fresh materials for every car and every rebuild.
@@ -273,12 +274,18 @@ function mergeParts(THREE, rows, colorFor) {
 const MERGED_GROUPS = new Set(["paint", "dark", "metal", "interior", "lens"]);
 export const bucketOf = (group, merge) =>
   merge && MERGED_GROUPS.has(group) ? "body" : group;
+// Exterior amber rows are the turn indicators (front/rear/side/
+// mirror repeaters); interior amber is dash lamps and taxi-kit
+// amber is the roof sign/door signs — only the exterior set blinks,
+// in its own per-car mesh (+1 draw near, far proxy stays static).
+export const rowGroup = (row) =>
+  MATERIALS[row[0]] === "amberLens" && row[2] === 0 ? "ind"
+    : (MAT_STYLE[MATERIALS[row[0]]] || MAT_STYLE.blackPlastic).group;
 function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "static",
     merge = false) {
   const byGroup = new Map();
   for (const row of rows) {
-    const style = MAT_STYLE[MATERIALS[row[0]]] || MAT_STYLE.blackPlastic;
-    const bucket = bucketOf(style.group, merge);
+    const bucket = bucketOf(rowGroup(row), merge);
     if (!byGroup.has(bucket)) byGroup.set(bucket, []);
     byGroup.get(bucket).push(row);
   }
@@ -287,6 +294,7 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     const geo = cachedGeo(THREE,
       `${kind}|${group}|${group === "paint" ? paintColor : ""}`,
       () => mergeParts(THREE, groupRows, (row) => {
+        if (group === "ind") return indicatorColorForX(row[3]);
         const style = MAT_STYLE[MATERIALS[row[0]]];
         return style.color === null ? paintColor : style.color;
       }));
@@ -300,6 +308,8 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffecb3, emissiveIntensity: 0.25, roughness: 0.3 });
     } else if (group === "tail") {
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xd32f2f, emissiveIntensity: 0.35, roughness: 0.3 });
+    } else if (group === "ind") {
+      m = makeIndicatorMaterial(THREE);
     } else if (group === "lens") {
       m = new THREE.MeshBasicMaterial({ vertexColors: true });
     } else if (group === "body") {
@@ -317,10 +327,12 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     }
       return m;
     };
-    const mat = (group === "head" || group === "tail") ? makeMat()
+    const mat = (group === "head" || group === "tail" || group === "ind")
+      ? makeMat()
       : cachedMat(THREE, `${group}|${group === "glass" ? detail : ""}`, makeMat);
     if (group === "head") registry.headMat = mat;
     if (group === "tail") registry.tailMat = mat;
+    if (group === "ind") registry.indMat = mat;
     const mesh = new THREE.Mesh(geo, mat); mesh.name = group; (mesh.userData ??= {}).partGroup = group;
     // Shadow pass is a second draw per caster: only the silhouette
     // groups cast (paint/dark/interior); glass, lights, lens and thin
@@ -449,7 +461,7 @@ export function buildCar(THREE, opts = {}) {
   car.add(staticDetailed);
   const blockerTrisByGroup = {};
   for (const r of blockerRows) {
-    const group = (MAT_STYLE[MATERIALS[r[0]]] || MAT_STYLE.blackPlastic).group;
+    const group = rowGroup(r);
     blockerTrisByGroup[group] = (blockerTrisByGroup[group] || 0) + rowTriangles(r);
   }
   const cabinRanges = staticMeshes
@@ -632,20 +644,21 @@ export function buildCar(THREE, opts = {}) {
   // baked colours; only material compromise + segment caps differ.
   // Built lazily on the first Low switch so Medium/High boot pays
   // nothing; toggling back restores the exact detailed meshes.
-  let quality = "high", staticMerged = null;
+  let quality = "high", staticMerged = null, mergedIndMat = null;
   const buildMerged = () => {
     if (staticMerged || detail !== "high") return;
     staticMerged = new THREE.Group();
+    const mergedRegistry = {};
     const mergedMeshes = groupMeshes(THREE, lowQualityRows(orderedRows), color,
-      detail, {}, `${staticKind}-merged`, true);
+      detail, mergedRegistry, `${staticKind}-merged`, true);
+    mergedIndMat = mergedRegistry.indMat ?? null; // غماز التوأم المدمج يتبع نفس الإشارة
     for (const mesh of mergedMeshes) staticMerged.add(mesh);
     car.add(staticMerged);
     // Cabin blockers are still a prefix of every merged bucket
     // (orderedRows sorts them first), with bucket-merged tris.
     const blockerTrisByBucket = {};
     for (const r of lowQualityRows(blockerRows)) {
-      const bucket = bucketOf(
-        (MAT_STYLE[MATERIALS[r[0]]] || MAT_STYLE.blackPlastic).group, true);
+      const bucket = bucketOf(rowGroup(r), true);
       blockerTrisByBucket[bucket] =
         (blockerTrisByBucket[bucket] || 0) + rowTriangles(r);
     }
@@ -741,6 +754,14 @@ export function buildCar(THREE, opts = {}) {
     setDamageVisual: (damage, quality) => damageOverlay.setDamage(damage, quality),
     interiorMeshes,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
+    indMat: registry.indMat ?? null,
+    // غماز: -1 شمال / +1 يمين / 2 انتظار / 0 مطفي، والطور من المضيف.
+    // المفصّل والمدمج (Low) معًا فلا تموت الإشارة عند تبديل الجودة.
+    setIndicator: (side, on) => {
+      const a = setIndicator(registry.indMat, side, on);
+      const b = mergedIndMat ? setIndicator(mergedIndMat, side, on) : false;
+      return a || b;
+    },
     spec: CAR_SPEC,
     // Detach + free only what this car owns (taxi sign material/texture).
     // Cached shared geometry/materials survive for the next car/rebuild;

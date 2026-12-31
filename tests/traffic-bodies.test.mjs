@@ -100,7 +100,7 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   console.log(type, "meshes", meshes.length, "visible far", visible.length);
   // Bucket-merged body + one mesh per wheel: microbus 11, truck 10,
   // moto 8. Near-detail, far proxy and damage overlay hidden here.
-  check(`${type} draw-call proxy <= 12`, visible.length <= 12); // r146 microbus +1 sliding door
+  check(`${type} draw-call proxy <= 13`, visible.length <= 13); // r146 microbus +1 sliding door، و+1 غماز وامض لكل نوع
   check(`${type} shadow casters are silhouette only`,
     meshes.filter(m => m.castShadow).length <= 5);
   check(`${type} no material arrays`, meshes.every(m => !Array.isArray(m.material)));
@@ -116,11 +116,12 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   const meshes = [];
   (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(v);
   const sharedMats = [...new Set(meshes.map(m => m.material))]
-    .filter(m => ![v.userData.headMat, v.userData.tailMat, v.userData.glassMat].includes(m));
+    .filter(m => ![v.userData.headMat, v.userData.tailMat, v.userData.glassMat, v.userData.indMat].includes(m));
   const first = v.userData.dispose();
-  check("dispose frees head/tail/glass once",
+  check("dispose frees head/tail/glass/ind once",
     v.userData.headMat.disposed === 1 && v.userData.tailMat.disposed === 1 &&
-    v.userData.glassMat.disposed === 1 && first.materials === 3);
+    v.userData.glassMat.disposed === 1 && v.userData.indMat.disposed === 1 &&
+    first.materials === 4);
   check("dispose preserves shared geometry/materials",
     meshes.filter(m => m !== v.userData.nearDetail && m !== v.userData.damageOverlay)
       .every(m => !m.geometry.disposed) &&

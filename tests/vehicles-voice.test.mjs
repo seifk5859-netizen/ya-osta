@@ -88,8 +88,8 @@ const visibleOf = v => meshesOf(v).filter(m => m.visible !== false);
   check("repair hides overlay again", u.setDamageVisual(0, "low").visible === false &&
     u.damageOverlay.visible === false);
   const before = u.dispose();
-  check("microbus dispose frees head/tail/glass + own geometry",
-    before.materials === 3 && before.geometries >= 2 && u.dispose().materials === 0);
+  check("microbus dispose frees head/tail/glass/ind + own geometry",
+    before.materials === 4 && before.geometries >= 2 && u.dispose().materials === 0);
 }
 // --- motorcycle: rider near-only with a wider radius
 {
@@ -130,8 +130,8 @@ for (const [type, show, hide, name] of [
   check("neighbour taxi glass stays opaque",
     a.userData.glassMat !== b.userData.glassMat && !b.userData.glassMat.transparent);
   const before = a.userData.dispose();
-  check("taxi dispose frees head/tail/glass-clone/near material+geometry",
-    before.materials === 4 && before.geometries >= 2 && a.userData.dispose().materials === 0);
+  check("taxi dispose frees head/tail/glass-clone/ind/near material+geometry",
+    before.materials === 5 && before.geometries >= 2 && a.userData.dispose().materials === 0);
   b.userData.dispose();
 }
 // player/high sedan: no near mesh (full interior already), safe no-op

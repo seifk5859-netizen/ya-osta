@@ -456,7 +456,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     { const fareBad = !!phone.offer && !(Number.isFinite(hnum(phone.offer.fare)) && hnum(phone.offer.fare) >= 0 && hnum(phone.offer.fare) <= 1e6 && !(hnum(phone.offer.fare) > 0 && Math.round(hnum(phone.offer.fare)) === 0));
       const busyKey = (!!phone.activeJob ? 'busy' : '') + (fareBad ? 'bad' : '');
       if (lastBusy !== busyKey) { lastBusy = busyKey; for (const b of acceptBtns) { b.disabled = !!busyKey; b.textContent = fareBad ? '⚠️ عرض تالف، ارفضه' : phone.activeJob ? '⏳ عندك طلب شغال' : '✅ اقبل'; } } } // عرض فاسد من حفظ لا يتعرض كحقيقي ثم يتبخر عند القبول
-    setHidden(banner, hudPaused || !(phone.offer && !dead && !phone.open)); // لوحة مفتوحة: العرض جوه/شارة، بانر تحتها كان يغطي أزرار المشي // بوز: بانر مخفي فلا قبول ورا القائمة // لوحة مفتوحة على تطبيق تاني: البانر تحتها لا فوق قفلها // عدّاد العرض باين دايمًا في حتة واحدة
+    setHidden(banner, hudPaused || !(phone.offer && !dead)); /* عرض لازم يتشاف بتفاصيله وأزراره حتى والموبايل مفتوح على الإعدادات/تطبيق تاني (لعب حي r154/r155: عرض ما ظهرش)؛ القياس تحت اللوحة موجود أصلًا في كتلة التكديس، والبوز بس يخفيه فلا قبول ورا القائمة */
     setHidden(volRow, !(phone.app === 'settings' && audio));
     for (const row of setRows) setHidden(row, phone.app !== 'settings');
     if (phone.app === 'settings') { // aria الإعدادات لا يُفحص كل رندر بره تطبيقها؛ دخولها يغيّر مفتاح الرندر فيُحدَّث
@@ -466,7 +466,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (touchButtons) setHidden(touch, !!driveEl); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
     if (!phone.activeJob) confirmCancel = null; setText(jobCancel, confirmCancel ? 'متأكد؟ إلغاء بلا خصم — دوس تاني' : 'إلغاء الطلب الشغال'); /* زرا إلغاء متزامنان */
     setHidden(strip, hudPaused || !phone.activeJob || phone.open); setHidden(stripCancel, phone.activeJob?.stage === 'dropoff' && phone.activeJob?.kind !== 'delivery'); // راكب راكب: لا زر إلغاء يعد بما يرفضه wire بعد دوستين أثناء القيادة // عرض معلّق لا يخفي إلغاء الطلب الشغال: الشريط ينزل تحت البانر ويبقى قابلًا للدوس
-    setClass(strip, phone.offer && !dead && !phone.open ? 'td-below-offer' : '');
+    setClass(strip, phone.offer && !dead ? 'td-below-offer' : ''); /* بانر ظاهر والموبايل مفتوح كمان: الشريط ينزل تحته لا يركبه */
     const stripKey = phone.activeJob ? phone.activeJob.kind + ':' + phone.activeJob.id + ':' + phone.activeJob.stage : null;
     if (!strip.hidden && stripKey && stripKey !== announcedStripKey) { setAttr(strip, 'aria-live', 'polite'); announcedStripKey = stripKey; }
     else setAttr(strip, 'aria-live', 'off'); // قبل تغيير النص: مسافة كل تحديث لا تُقرأ، المرحلة بس تُعلن مرة

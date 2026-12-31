@@ -290,6 +290,14 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
   const p = promoteNextOffer(state); return { ok: true, accepted: !!accept, offer, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) };
 }
 
+// مصير مشوار مستعاد من الحفظ (لعب حي r154/r155: هدف أم كريم ظهر
+// مقبولًا بلا بانر قبول/رفض). الراكب لسه ما ركبش (offer/pickup) =
+// عرض لازم يتشاف ويتقبل أو يترفض صراحة؛ الراكب راكب فعلًا (dropoff)
+// بس هو اللي يفضل طلبًا نشطًا، لأنه اتقبل وركب قبل الحفظ.
+export function restoredTripDisposition(phase) {
+  return phase === 'dropoff' ? 'active' : 'offer';
+}
+
 // يوم جديد: تصفير المبعوت وضبط حاجة اليوم (المضيف يقرر الرقم من الاقتصاد).
 export function rolloverDay(state, need = 0, dayKey = null) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };

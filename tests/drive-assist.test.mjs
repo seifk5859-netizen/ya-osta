@@ -68,7 +68,9 @@ test('block reasons: fuel / stalled / N / clutch named; energy 0 never blocks', 
     gearbox: 'auto', gear: 1, energy: 80 };
   assert.equal(driveBlockReason(base), null);
   assert.match(driveBlockReason({ ...base, fuelLiters: 0 }).text, /البنزين/);
-  assert.match(driveBlockReason({ ...base, stalled: true }).text, /مبطّلة/);
+  assert.equal(driveBlockReason({ ...base, stalled: true }), null,
+    'r157: automatic cannot stall; a manual stall latch never blocks D');
+  assert.match(driveBlockReason({ ...base, gearbox: 'manual', stalled: true }).text, /مبطّلة/);
   assert.match(driveBlockReason({ ...base, gearbox: 'manual', gear: 0 }).text, /المور N/);
   assert.match(driveBlockReason({ ...base, gearbox: 'manual', clutch: true }).text, /الدبرياش/);
   const hungry = driveBlockReason({ ...base, energy: 0 });

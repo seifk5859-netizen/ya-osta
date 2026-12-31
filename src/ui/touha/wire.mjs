@@ -249,7 +249,7 @@ function attachTouhaUiInner(opts = {}) {
     onMuted() { if (hostStale) { saveLocal(true, true, []); safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } game.muted = !!snd.muted; saveLocal(true, true, ['muted']); announceDeath(); safe(persist); }, // تبنّي بطارية ميتة من تبويب آخر يُعلن فورًا
     onVolume(v) { if (hostStale) { saveLocal(true, true, []); safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } game.volume = v; saveLocal(true, true, ['volume']); announceDeath(); safe(persist); },
     settings: playerSettings,
-    onSettings(partial) { if (hostStale) { saveLocal(true, true, []); try { hud?.setSettings?.(playerSettings); } catch {} safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } const beforeS2 = { ...playerSettings }; playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); const cleanPartial = {}; for (const k of Object.keys(partial ?? {})) if (k in playerSettings && beforeS2[k] !== playerSettings[k]) cleanPartial[k] = playerSettings[k]; saveLocal(true, true, [{ settings: Object.keys(cleanPartial) }]); announceDeath(); safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); safe(() => onSettings?.(cleanPartial, { ...playerSettings })); }, // جودة = سقف أصوات فعلي // partial معقّم زي all: المضيف لا يطبق قيمة مختلفة عن الشريحة
+    onSettings(partial) { if (hostStale) { saveLocal(true, true, []); try { hud?.setSettings?.(playerSettings); } catch {} safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } const beforeS2 = { ...playerSettings }; playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); const cleanPartial = {}; for (const k of Object.keys(partial ?? {})) if (k in playerSettings && (beforeS2[k] !== playerSettings[k] || k === 'gearbox')) cleanPartial[k] = playerSettings[k]; /* اختيار فتيس صريح يوصل المضيف حتى لو الشريحة شايفاه مختارًا أصلًا: اختلاف مضيف/شريحة كان يبلع التبديل لأوتوماتيك فيفضل مانويل مبطّل (لعب حي r154/r155) */ saveLocal(true, true, [{ settings: Object.keys(cleanPartial) }]); announceDeath(); safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); safe(() => onSettings?.(cleanPartial, { ...playerSettings })); }, // جودة = سقف أصوات فعلي // partial معقّم زي all: المضيف لا يطبق قيمة مختلفة عن الشريحة
     onSendFamily(r) {
       if (hostStale) { saveLocal(true, true, []); announceDeath(); safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } // r73 stale كان يخصم طلبات البيت فعليًا
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
@@ -402,7 +402,8 @@ function attachTouhaUiInner(opts = {}) {
       if (r.expired) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: r.expired })); // حالي منتهي بلا tick انتهى فورًا ويُبلَّغ
       if (r.promoted) hud?.guardPromoted?.(r.promoted.kind + ':' + r.promoted.id);
       if (r.ok) { const shownNow = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
-        if (shownNow && shownNow !== shownBefore) offerAlert145(shownNow); // عرض ظهر بالترقية يصوّت أيًا كان المسار، لا ورا البوز
+        if (shownNow && shownNow !== shownBefore) { hud?.guardPromoted?.(shownNow); offerAlert145(shownNow); // مراجعة r156: أول ظهور كمان محروس 350ms زي المترقّي، فدوسة كانت رايحة لزر تحت البانر لا تقبله أعمى
+          if (audible() && !batteryDead(phone)) safe(() => toast?.(`📱 عرض جديد: ${phone.offer.text} — اقبله أو ارفضه من البانر`)); } // لعب حي: صوت/اهتزاز وحدهما فاتوا فبدا القبول تلقائيًا؛ توست صريح قبل أي قبول
         hud.notifyChanged(); }
       return r;
     },
@@ -442,7 +443,7 @@ function attachTouhaUiInner(opts = {}) {
     setSettings(partial){ if (destroyed || hostStale || !partial || typeof partial !== 'object') return false; // r69 إعدادات stale لا تكتب فوق الحي
       const picked = pickSettings(partial); const beforeS = { ...playerSettings };
       playerSettings = cleanSettings({ ...playerSettings, ...picked }, playerSettings); hud.setSettings?.(playerSettings);
-      const cleanPartial = {}; for (const k of Object.keys(picked)) if (beforeS[k] !== playerSettings[k]) cleanPartial[k] = playerSettings[k];
+      const cleanPartial = {}; for (const k of Object.keys(picked)) if (beforeS[k] !== playerSettings[k] || k === 'gearbox') cleanPartial[k] = playerSettings[k]; /* فتيس صريح لا يُبتلع كـ«بلا تغيير» */
       saveLocal(true, true, [{ settings: Object.keys(cleanPartial) }]); announceDeath(); if (destroyed) return false; // حفظ فاشل يتعاد بنفس الجسم، وتبنّي حفظ قاتل يُعلن فورًا
       safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12));
       if (Object.keys(cleanPartial).length) safe(() => onSettings?.(cleanPartial, { ...playerSettings })); // بلا تغيير لا إشعار: echo المضيف لا يدور للأبد

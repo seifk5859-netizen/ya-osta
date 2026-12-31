@@ -64,8 +64,8 @@ const sumTris = rows => rows.reduce((n, r) => n + rowTris(r), 0);
 
 /* ---- far LOD tier per traffic type (draws before -> far) ---- */
 for (const [type, midDraws, farDraws, midDist] of
-    [["microbus", 13, 10, 30], ["truck", 12, 10, 30],
-     ["motorcycle", 9, 7, 35], ["car", 12, 10, 30], ["taxi", 12, 10, 30]]) {
+    [["microbus", 14, 10, 30], ["truck", 13, 10, 30],
+     ["motorcycle", 10, 7, 35], ["car", 13, 10, 30], ["taxi", 13, 10, 30]]) { // mid +1 غماز، far بلا تغيير (trim/proxy يخفيانه)
   const v = buildTrafficVehicle(THREE, { type, detail: "low", color: 0x1565c0 });
   v.userData.setNearDetail(midDist); // mid: near off, far off
   const mid = visibleMeshes(v).length;

@@ -179,7 +179,7 @@ export function mountTouhaSlice(opts = {}) {
     setSettings: p2 => { if (destroyed || inert || fbStale || !p2 || typeof p2 !== 'object') return false; // r69
       const picked = pickSettings(p2), beforeS = { ...fbSettings };
       fbSettings = cleanFb({ ...fbSettings, ...picked }, fbSettings);
-      const cleanPartial = {}; for (const k of Object.keys(picked)) if (beforeS[k] !== fbSettings[k]) cleanPartial[k] = fbSettings[k];
+      const cleanPartial = {}; for (const k of Object.keys(picked)) if (beforeS[k] !== fbSettings[k] || k === 'gearbox') cleanPartial[k] = fbSettings[k]; /* فتيس صريح لا يُبتلع كـ«بلا تغيير» */
       if (touchOk) safe(() => touch.setSettings(cleanPartial));
       if (Object.keys(cleanPartial).length) { persistFbSettings(cleanPartial); safe(() => onSettings?.(cleanPartial, { ...fbSettings })); } else if (fbDirty) persistFbSettings({}); // r66 إعادة كوتا بنفس القيمة
       return { ...fbSettings }; }, // partial معقّم زي wire: المضيف لا يطبق قيمة مختلفة عن الشريحة

@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r156-2026-12-31';
+const BUILD = 'r157-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -55,12 +55,14 @@ const CORE = [
   './src/ui/touha/movement.mjs',
   './src/ui/touha/passenger-voice.mjs',
   './src/ui/touha/phone-state.mjs',
+  './src/ui/touha/tab-owner.mjs',
   './src/ui/touha/touch-controls.mjs',
   './src/ui/touha/wire.mjs',
   './src/vehicles/car_model.mjs',
   './src/vehicles/damage-overlay.mjs',
   './src/vehicles/drive-assist.mjs',
   './src/vehicles/driving.mjs',
+  './src/vehicles/indicator.mjs',
   './src/vehicles/microbus-boarding.mjs',
   './src/vehicles/traffic_bodies.mjs'
 ]; /* lensFix151 precache الموديولات: أول زيارة أوفلاين كانت لعبة ميتة وتحديث يمسح كاش كامل قبل ما الجديد يتملى */

@@ -347,7 +347,18 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // وقعدات قهوة بمصدّماتها وحدها.
   assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
     city.stats.sideStreetSegs + city.stats.curbPaintSegs +
-    city.stats.cornerPaving);
+    city.stats.cornerPaving + city.stats.hopscotchCourts * 8);
+  // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك
+  // مضيئة/كرات لمبات ملحومة في خلايا الفتحات بدل Mesh مدينة
+  // كاملة: openingGlowTris = مضاء×2 + لمبات×8، وخامة الفتحات
+  // تتوهج بـaNight وحده والمضيف يرفعها مع lampGlowMat.
+  assert.equal(city.stats.hopscotchCourts, 6);
+  assert.equal(city.plan.colliders.filter(k => k.kind === 'hopscotch').length, 0);
+  assert.equal(city.stats.openingGlowTris,
+    city.stats.litWindows * 2 + city.stats.lamps * 8);
+  assert.ok(city.openingMat, 'openingMat exported');
+  assert.equal(city.openingMat.emissiveIntensity, 0);
+  assert.equal(city.openingMat.emissive, 0xffca28);
   assert.ok(city.stats.festoonStrings >= 5,
     `festoon ${city.stats.festoonStrings}`);
   assert.equal(city.stats.festoonPennants, city.stats.festoonStrings * 9);

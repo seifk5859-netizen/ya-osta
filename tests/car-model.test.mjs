@@ -102,7 +102,7 @@ const lowMeshes = [];
 const lowVisible = lowMeshes.filter(m => m.visible !== false);
 console.log("low sedan meshes", lowMeshes.length, "visible clean", lowVisible.length,
   "casters", lowMeshes.filter(m => m.castShadow).length);
-check("low car: bucket-merged body/glass/head/tail + one mesh per wheel, draw proxy <= 8", lowVisible.length <= 8);
+check("low car: bucket-merged body/glass/head/tail/ind + one mesh per wheel, draw proxy <= 9", lowVisible.length <= 9); // +1 غماز وامض بجهة اللفة
 check("low car: shadow casters are silhouette only",
   lowMeshes.filter(m => m.castShadow).length <= 3);
 

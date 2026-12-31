@@ -138,7 +138,7 @@ check("veteran returning sees late chapter, not day-1 intro",
   veteran.dayLine.includes("طلبات البيت خلصانة"));
 check("survey chapter needs a real surveyed line/load, goal names it",
   storyState({ trips: 40, day: 9, prepDone: 0 }).index === 4 &&
-  /1 معاينة خط\/حمولة/.test(storyState({ trips: 40, day: 9, prepDone: 0 }).goal) &&
+  /1 معاينة خط\/حمولة\/مسار موتوسيكل/.test(storyState({ trips: 40, day: 9, prepDone: 0 }).goal) &&
   storyState({ trips: 40, day: 9, prepDone: 1 }).index === 5);
 check("chapter never regresses below saved chapter",
   storyState({ trips: 0, day: 1 }, 3).index === 3);
@@ -364,6 +364,42 @@ check("prep bars are labelled progressbars",
     index.includes('id="prepStatusPhone"') && index.includes('id="prepNextPhone"') &&
     index.includes("دوس للإيقاف المؤقت") && index.includes("دوس للاستئناف") &&
     index.includes("prepStatusText(game.prep)") && index.includes("bus.nextText"));
+}
+
+// --- r157: motorcycle surveys/trainings count in the story general total ---
+{
+  check("moto route survey alone opens first-survey chapter",
+    storyState({ trips: 40, day: 9, motoRoutesDone: 1 }).index === 5);
+  check("moto routes+training alone reach training-shift chapter",
+    storyState({ trips: 60, day: 14, motoRoutesDone: 2, motoTrainDone: 1 }).index === 7);
+  const motoOnly = storyState({ trips: 500, day: 60, motoRoutesDone: 4, motoTrainDone: 4 });
+  check("moto alone stops at training-shift: bus/truck type gates unchanged",
+    motoOnly.index === 7 && motoOnly.chapter.title === "وردية التدريب" &&
+    /2 خط أتوبيس معاين/.test(motoOnly.goal) && /2 حمولة معاينة/.test(motoOnly.goal) &&
+    /1 تدريب خط/.test(motoOnly.goal) && /1 تدريب حمولة/.test(motoOnly.goal));
+  check("moto counts add to general prep/train, garbage counts ignored",
+    storyState({ trips: 500, day: 60, prepDone: 4, trainDone: 4, motoRoutesDone: 4, motoTrainDone: 4,
+      busLinesDone: 2, truckLoadsDone: 2, busTrainDone: 2, truckTrainDone: 2 }).index === 9 &&
+    storyState({ trips: 40, day: 9, motoRoutesDone: "x", motoTrainDone: NaN }).index === 4);
+  check("chapter texts mention moto route and honest not-driven-yet",
+    STORY_CHAPTERS[4].body.includes("مسار موتوسيكل") &&
+    STORY_CHAPTERS[5].body.includes("مسار موتوسيكل") &&
+    STORY_CHAPTERS[5].body.includes("لسه ما سقتش أي مركبة منهم") &&
+    STORY_CHAPTERS[7].body.includes("مسار موتوسيكل") &&
+    STORY_CHAPTERS[7].body.includes("لسه ما سقتش أي مركبة منهم"));
+  check("host passes moto counts from save, moto goal on start+pause story cards",
+    index.includes("const motoRoutesDone = motorcycleDoneCount(game.motoPrep)") &&
+    index.includes("const motoTrainDone = motorcycleTrainDoneCount(game.motoPrep)") &&
+    index.includes("motoRoutesDone, motoTrainDone") &&
+    index.includes("motorcycleTarget(game.motoPrep) || game.motoPrep.active === 'none'") &&
+    index.includes("prepGoalText(game.prep) + motoGoal") &&
+    index.includes("${prepGoalText(game.prep)}${motoGoal}"));
+  check("journal signature includes moto counts, save summary shows trainings",
+    index.includes("motoRoutesDone, motoTrainDone].join('|')") &&
+    index.includes("تدريبات محفوظة") &&
+    index.includes("Object.keys(sv.motoPrep?.trainDone || {})") &&
+    index.includes("Object.keys(sv.prep?.busTrainDone || {})") &&
+    index.includes("Object.keys(sv.prep?.truckTrainDone || {})"));
 }
 
 console.log(`\n${pass} pass, ${fail} fail`);

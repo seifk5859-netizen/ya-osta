@@ -240,14 +240,20 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
     `draws ${total.drawCalls} > ${LOW_BUDGET.drawCalls}`);
   assert.ok(total.triangles <= LOW_BUDGET.triangles,
     `tris ${total.triangles} > ${LOW_BUDGET.triangles}`);
-  // Regression ceilings with headroom over the measured 63 / 112,882
+  // Regression ceilings with headroom over the measured 65 / 113,044
+  // (indicator slice over r156: +2 draws in this scene — player taxi
+  // and the one near traffic car each gain ONE merged blinking-
+  // indicator mesh; far vehicles keep static amber in the proxy.
+  // Was 63 / 112,882 before it:
   // (perf-city slice over r151 c9eb761: was 63 / 113,920; flat
   // slabs became top quads welded into opening cells, palm heart
   // octahedron -> tetrahedron, buried stone caps dropped, offset
   // by main-street festoon strings and cafe sidewalk sets in
   // existing trim/opening cells, zero new draw calls).
-  assert.ok(total.drawCalls <= 63, `draws regressed: ${total.drawCalls}`);
-  assert.ok(total.triangles <= 113_500, `tris regressed: ${total.triangles}`);
+  // r157 merge ceiling: perf-city 62 + indicators 2
+  assert.ok(total.drawCalls <= 64, `draws regressed: ${total.drawCalls}`);
+  // r157 merge ceiling: 110,974 + indicator tris
+  assert.ok(total.triangles <= 111_500, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -255,7 +261,7 @@ test('city Low frustum worst poses stay in share', () => {
   city.setQuality('low');
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
-  assert.ok(all.drawCalls <= 36, `city total draws ${all.drawCalls}`);
+  assert.ok(all.drawCalls <= 35, `city total draws ${all.drawCalls}`);
   assert.equal(LOW_LOD.cityOpeningHideM, 185);
   for (const [name, x, z, heading] of [
       ['center N', 0, 7.4, 0], ['corniche S', 0, -197, Math.PI],
@@ -264,13 +270,13 @@ test('city Low frustum worst poses stay in share', () => {
     const c = countScene(city.group,
       { x, y: 3, z, heading, fov: 62, aspect: 19.5 / 9, far: 430 });
     console.log(`city ${name}: ${c.drawCalls} draws, ${c.triangles} tris`);
-    assert.ok(c.drawCalls <= 25, `city ${name} draws ${c.drawCalls}`);
-    assert.ok(c.triangles <= 58_000, `city ${name} tris ${c.triangles}`);
+    assert.ok(c.drawCalls <= 24, `city ${name} draws ${c.drawCalls}`);
+    assert.ok(c.triangles <= 55_000, `city ${name} tris ${c.triangles}`);
   }
 });
 
 test('vehicle draw ceilings: traffic merged, far proxy 1, player Low merged', () => {
-  const ceilings = { car: 8, taxi: 8, microbus: 12, truck: 10, motorcycle: 8 }; // r146 microbus +1 باب منزلق متحرك
+  const ceilings = { car: 9, taxi: 9, microbus: 13, truck: 11, motorcycle: 9 }; // r146 microbus +1 باب منزلق، و+1 غماز وامض لكل نوع (far proxy يفضل 1)
   for (const [type, ceiling] of Object.entries(ceilings)) {
     const v = buildTrafficVehicle(THREE,
       { type, color: 0x1565c0, detail: 'low', taxi: type === 'taxi' });
@@ -291,7 +297,7 @@ test('vehicle draw ceilings: traffic merged, far proxy 1, player Low merged', ()
   for (const m of player.userData.calipers || []) m.visible = false;
   const low = countScene(player);
   console.log(`player Low chase: ${low.drawCalls} draws, ${low.triangles} tris`);
-  assert.ok(low.drawCalls <= 16, `player Low draws ${low.drawCalls}`);
+  assert.ok(low.drawCalls <= 17, `player Low draws ${low.drawCalls}`); // +1 غماز انتظار وامض
   player.userData.setQuality('high');
   for (const m of player.userData.interiorMeshes || []) m.visible = false;
   for (const m of player.userData.calipers || []) m.visible = false;

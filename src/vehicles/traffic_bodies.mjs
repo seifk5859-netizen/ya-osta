@@ -18,6 +18,7 @@
 import { buildCar, buildFarCarMesh } from "./car_model.mjs";
 import { disposeObject3D } from "../dispose.mjs";
 import { buildDamageOverlay, makeDamageMaterial } from "./damage-overlay.mjs";
+import { makeIndicatorMaterial, setIndicator, indicatorColorForX } from "./indicator.mjs";
 
 // Shared geometry/material cache (audit D), keyed by THREE instance.
 // Geometry bakes paint/accent vertex colours, so those are in the key only
@@ -78,6 +79,7 @@ const GROUPS = {
   head:   { tile: TILE.head,    color: 0xffffff, flat: 0xfff2cc, rough: 0.30, emissive: 0xffecb3 },
   tail:   { tile: TILE.tail,    color: 0xffffff, flat: 0xc01818, rough: 0.30, emissive: 0xd32f2f },
   lens:   { tile: -1, rough: 0.40 }, // amber / white plate via vertex colour
+  ind:    { tile: -1, rough: 0.35 }, // turn indicators, per-vehicle blink (indicator.mjs)
   // Low bucket merge (perf slice): paint+accent+lens in one mesh.
   // Paint/accent already share the paint atlas tile and bake their
   // colour into vertices; lens rows sample the tile corner (UV 0,0)
@@ -164,9 +166,10 @@ function microbusParts() {
     B("dark", 0.30, 1.62, 2.66, 0.035, 0.55, 0.02, 0, 0, 0.5),  // rear wiper
     // lights and plates
     ...pair(s => B("head", s * 0.70, 0.98, -2.66, 0.42, 0.20, 0.04)),
-    ...pair(s => B("lens", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
-    ...pair(s => B("lens", s * 1.02, 0.98, -1.22, 0.03, 0.07, 0.16, 0, 0, 0, 0xe08a00)), // side repeaters
+    ...pair(s => B("ind", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("ind", s * 1.02, 0.98, -1.22, 0.03, 0.07, 0.16, 0, 0, 0, 0xe08a00)), // side repeaters
     ...pair(s => B("tail", s * 0.84, 1.05, 2.66, 0.16, 0.52, 0.04)),
+    ...pair(s => B("ind", s * 0.84, 0.72, 2.66, 0.16, 0.10, 0.04, 0, 0, 0, 0xe08a00)), // rear indicators: اللي وراه يشوف الغماز
     B("lens", 0, 0.47, -2.69, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
     B("lens", 0, 0.74, 2.635, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
     B("lens", 0.45, 2.02, -2.36, 0.55, 0.18, 0.02, 0.47, 0, 0, 0xf2f2f2), // route sign
@@ -223,8 +226,9 @@ function truckParts() {
     C("metal", 0.85, 0.62, -0.90, 0.30, 1.10, 14, Math.PI / 2),      // fuel tank
     // lights and plates
     ...pair(s => B("head", s * 0.82, 1.08, -3.225, 0.42, 0.22, 0.05)),
-    ...pair(s => B("lens", s * 0.82, 0.90, -3.23, 0.42, 0.08, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("ind", s * 0.82, 0.90, -3.23, 0.42, 0.08, 0.04, 0, 0, 0, 0xe08a00)),
     ...pair(s => B("tail", s * 1.02, 0.82, 3.225, 0.34, 0.18, 0.05)),
+    ...pair(s => B("ind", s * 0.78, 0.82, 3.225, 0.14, 0.18, 0.05, 0, 0, 0, 0xe08a00)), // rear indicators جنب الذيل
     B("lens", 0, 0.55, -3.24, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
     B("lens", 0, 0.82, 3.24, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
   ];
@@ -240,6 +244,9 @@ function motorcycleParts() {
     B("dark", 0, 0.92, -0.57, 0.22, 0.24, 0.12),                     // headlamp shell
     C("head", 0, 0.92, -0.64, 0.095, 0.03, 14, Math.PI / 2),
     B("tail", 0, 0.86, 0.94, 0.14, 0.07, 0.04),
+    // غمازات على سيقان: الموتوسيكل كان بلا إشارة خالص (+4 صناديق/48 مثلث)
+    ...pair(s => B("ind", s * 0.22, 0.92, -0.60, 0.07, 0.05, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("ind", s * 0.20, 0.86, 0.94, 0.07, 0.05, 0.04, 0, 0, 0, 0xe08a00)),
     // forks, handlebar, mirrors, exhaust (metal)
     ...pair(s => C("metal", s * 0.07, 0.68, -0.59, 0.028, 0.78, 8, 0.31)),
     ...pair(s => C("metal", s * 0.09, 0.56, 0.59, 0.03, 0.52, 8, -0.42)),
@@ -744,6 +751,11 @@ function mergeRows(THREE, rows, colorFor) {
 }
 
 function groupMaterial(THREE, group, registry, perVehicle = false) {
+  if (group === "ind") { // خامة غماز لكل عربية: وميضها مستقل
+    const mat = makeIndicatorMaterial(THREE);
+    registry.indMat = mat;
+    return mat;
+  }
   const style = GROUPS[group];
   const make = () => {
     const mat = new THREE.MeshStandardMaterial({
@@ -899,8 +911,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     if (!byGroup.has(bucket)) byGroup.set(bucket, []);
     byGroup.get(bucket).push(row);
   }
-  const rowColor = row =>
-    (row[1] === 0 ? row[11] : row[12]) ?? (row[0] === "paint" ? paint
+  const rowColor = row => row[0] === "ind" ? indicatorColorForX(row[2])
+    : (row[1] === 0 ? row[11] : row[12]) ?? (row[0] === "paint" ? paint
       : row[0] === "accent" ? accent : GROUPS[row[0]].color ?? 0xffffff);
   for (const [group, groupRows] of byGroup) {
     const geo = cachedGeo(THREE,
@@ -984,8 +996,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   // (128 -> 80 tris/wheel). Microbus draws 13 -> 10, truck 12 -> 10,
   // motorcycle 10 -> 8. Hysteresis 52/44. Same distance call the
   // host already makes; boolean true (close camera) clears far.
-  const FAR_TRIM = type === "microbus" ? ["lens", "metal", "fabric"]
-    : type === "truck" ? ["lens", "metal"] : ["metal", "leather"];
+  const FAR_TRIM = type === "microbus" ? ["lens", "metal", "fabric", "ind"]
+    : type === "truck" ? ["lens", "metal", "ind"] : ["metal", "leather", "ind"];
   let trimFarOn = false;
   const setTrimFar = dist => {
     if (!Number.isFinite(dist)) return trimFarOn;
@@ -1062,8 +1074,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     ])];
   const farMesh = new THREE.Mesh(
     cachedGeo(THREE, `${type}|far|${paint}|${accent}`,
-      () => mergeRows(THREE, farRows, row =>
-        (row[1] === 0 ? row[11] : row[12]) ?? (row[0] === "paint" ? paint
+      () => mergeRows(THREE, farRows, row => row[0] === "ind" ? 0xe08a00
+        : (row[1] === 0 ? row[11] : row[12]) ?? (row[0] === "paint" ? paint
           : row[0] === "accent" ? accent
           : GROUPS[row[0]].flat ?? GROUPS[row[0]].color ?? 0xffffff))),
     groupMaterial(THREE, "body", {}));
@@ -1104,6 +1116,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   vehicle.userData = {
     wheels, frontPivots, calipers: [], steeringWheel: null,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
+    indMat: registry.indMat ?? null,
+    setIndicator: (side, on) => setIndicator(registry.indMat, side, on),
     glassMat: registry.glassMat ?? null,
     nearDetail: nearMesh, setNearDetail,
     get nearDetailOn() { return nearOn; },

@@ -406,6 +406,30 @@ export function vehiclePosition(graph, v) {
   return positionOnEdge(graph, v.edge, v.s);
 }
 
+/**
+ * غماز العربية: جهة اللفة المختارة مسبقًا (nextEdge) قبل التقاطع
+ * بمسافة قيادة حقيقية (~2.4ث، بحد أدنى 11م للواقف في طابور وبسقف
+ * 26م فلا يغمز من أول الشارع)، ويكمل طول قوس اللفة، وينطفئ على
+ * المستقيم. اليوتيرن عند طرف الشبكة غمازه شمال. قبل كده العربيات
+ * كانت تلف فجأة بلا أي إشارة رغم إن الخروج مختار من بدري، فاللاعب
+ * ما يقدرش يتوقع مين هيلف عليه. يرجع -1 شمال / +1 يمين / 0 مطفي.
+ */
+export function signalFor(graph, v) {
+  if (!v || !v.edge) return 0;
+  const next = v.turn?.toEdge ?? v.nextEdge;
+  if (!next || next.from !== v.edge.to) return 0;
+  const info = v.turn ?? turnInfo(graph, v.edge, next);
+  if (!info || info.straight) return 0;
+  if (v.turn) return info.side;
+  const dist = info.entryS - v.s;
+  const lead = Math.min(26, Math.max(11, clamp(v.speed, 0, 60) * 2.4));
+  return dist <= lead && dist >= -1 ? info.side : 0;
+}
+
+/** طور وميض الغماز: ~90 ومضة/دقيقة (1.5Hz) بدورة تشغيل 55%. */
+export const signalBlink = t =>
+  Number.isFinite(t) && ((t * 1.5) % 1 + 1) % 1 < 0.55;
+
 // موضع العربية على مسارها بالمتر الحقيقي (القوس محسوب بطوله لا بإسقاطه)
 const routePos = v => (v.turn ? v.turn.entryS + v.turn.dist : v.s);
 const routeLength = (edge, info) => (info && !info.straight

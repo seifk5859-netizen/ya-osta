@@ -593,7 +593,10 @@
     // مراجعة r151: TypeError من undefined/null أثناء الإقلاع (Cannot read
     // properties of undefined) كان «غير قاتل» فيعلّق اللودر 45ث ثم رسالة
     // شبكة مضللة؛ إعلان فوري صريح، وmakeReady تتجاوزه لو الإقلاع اكتمل.
-    return /is not defined|SyntaxError|Unexpected token|Unexpected end|Cannot read propert|Cannot set propert|is not a function/.test(String(msg || ''));
+    // مراجعة r156: TDZ (Cannot access قبل التهيئة، صنف عطل dataReady r78)
+    // وفيض الستاك وis not iterable/constructor كانت «غير قاتلة» فتعلّق
+    // اللودر 45ث ثم تلوم الشبكة، وهي أخطاء كود ميتة من أول فريم.
+    return /is not defined|SyntaxError|Unexpected token|Unexpected end|Unexpected identifier|Invalid or unexpected token|Cannot read propert|Cannot set propert|is not a function|is not a constructor|is not iterable|before initialization|Assignment to constant variable|Maximum call stack|RangeError|ReferenceError/.test(String(msg || ''));
   }
   addEventListener('error', function (e) {
     if (ready || started) return;
@@ -687,6 +690,14 @@
 <div class="hud" id="objective" role="status" aria-live="polite" aria-atomic="true">🚖 روح للراكب اللي بيشاور لك</div>
 <div class="hud" id="driveWhy" role="status" aria-live="polite" style="opacity:0;pointer-events:none"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
+<div class="hud" id="fallbackOffer" hidden role="alertdialog" aria-label="عرض شغلانة" style="top:calc(120px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:12;pointer-events:auto;background:#10151ae8;border:1px solid #ffb300;border-radius:18px;padding:12px;width:min(420px,calc(100vw - 24px));text-align:center;box-shadow:0 12px 40px #000a">
+  <div id="fallbackOfferText" style="font-weight:800;line-height:1.7;overflow-wrap:anywhere"></div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button type="button" id="fallbackAccept" style="flex:1;min-height:52px;border:0;border-radius:14px;background:#2e7d32;color:#fff;font:inherit;font-weight:800;cursor:pointer">✅ اقبل (Y)</button>
+    <button type="button" id="fallbackDecline" style="flex:1;min-height:52px;border:0;border-radius:14px;background:#c62828;color:#fff;font:inherit;font-weight:800;cursor:pointer">❌ ارفض (N)</button>
+    <button type="button" id="fallbackCancel" hidden style="flex:1;min-height:52px;border:0;border-radius:14px;background:#c62828;color:#fff;font:inherit;font-weight:800;cursor:pointer">إلغاء الطلب</button>
+  </div>
+</div> <!-- بانر قبول/رفض مضيف لو شريحة الموبايل وقعت: لا راكب مقبول تلقائيًا أبدًا -->
 
 <div class="hud" id="top">
   <h1><svg class="ya-logo" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>وردية بحر النور <sup>اسم مؤقت</sup></h1>
@@ -712,7 +723,7 @@
     <div id="neighborReplies"></div></div>
   <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
   <div class="app" id="energyApp">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (انزل واقف عنده ودوس زر التفاعل)</div>
-  <div class="app" id="controlsApp">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة ومشي • F انزل/اركب التاكسي • Shift جري • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل (على المثبت وانت سايق) • H كلاكس • C كاميرا (المقصورة وانت سايق) • R راديو • مانويل سايق: Q/E أو أزرار −/+ للغيار على طول بمؤشر واحد (دبرياش لحظي تلقائي، وShift/زر الدبرياش اختياري للإمساك) • Esc يقفل الموبايل لو مفتوح وغير كده استراحة • على رجليك: Shift جري وE تفاعل • حجم الخط والأزرار من إعدادات الموبايل • على اللمس: أزرار الشاشة للسواقة والمشي، سحب للنظر، وزر التفاعل عند القرب</div>
+  <div class="app" id="controlsApp">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة ومشي • F انزل/اركب التاكسي • Shift جري • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل (على المثبت وانت سايق) • H كلاكس • C كاميرا (المقصورة وانت سايق) • R راديو • مانويل سايق: Q/E أو أزرار −/+ للغيار على طول بمؤشر واحد (دبرياش لحظي تلقائي، وزر 🦶 اختياري للإمساك — Shift للجري بس ومش دبرياش، والمحرك يفضل داير وانت واقف على الأول) • Esc يقفل الموبايل لو مفتوح وغير كده استراحة • على رجليك: Shift جري وE تفاعل • حجم الخط والأزرار من إعدادات الموبايل • على اللمس: أزرار الشاشة للسواقة والمشي، سحب للنظر، وزر التفاعل عند القرب</div>
 </div>
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
@@ -766,7 +777,7 @@
       <div class="ya-prepbar" role="progressbar" aria-label="تقدم تحضير الموتوسيكل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="motoPrepBarWrap"><i id="motoPrepBar" style="width:0%"></i></div>
       <div class="ya-choices" id="motoChoices" aria-label="اختيار مسار موتوسيكل لمعاينته أو تدريب ورديته بالتاكسي"></div></section>
   </div>
-  <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي)</p>
+  <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي، Shift مش دبرياش)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
   <p id="saveState" style="font-size:14px;opacity:.9"></p>
   <button id="startBtn" disabled type="button">بنحمّل المدينة… ⏳</button>
@@ -778,13 +789,13 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r156 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r157 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
     if (sv && typeof sv === 'object' && Object.keys(sv).length) { // r78 أي حفظ (مشوار/موضع بس) له مخرج وردية جديدة
       const el = document.getElementById('saveState'), ng = document.getElementById('newGameBtn');
-      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 10) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length + Object.keys(sv.motoPrep?.done || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
+      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)} — يوم ${Math.floor(cl(sv.totalHours, 0, 1e9) / 24) + 1} — فصل القصة ${cl(sv.storyChapter, 0, 10) + 1} — معاينات محفوظة ${cl(Object.keys(sv.prep?.busDone || {}).length + Object.keys(sv.prep?.truckDone || {}).length + Object.keys(sv.motoPrep?.done || {}).length, 0, 99)} — تدريبات محفوظة ${cl(Object.keys(sv.prep?.busTrainDone || {}).length + Object.keys(sv.prep?.truckTrainDone || {}).length + Object.keys(sv.motoPrep?.trainDone || {}).length, 0, 99)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         try { const keep149 = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null')?.settings; localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); if (keep149 && typeof keep149 === 'object') localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keep149, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() })) /* lensFix151 وردية جديدة بلا at كانت تُبعث من تبويب قديم فوق الريسيت */; } catch {} // r149 وردية جديدة تمسح الحفظ لا إعدادات اللاعب
@@ -809,11 +820,13 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane } from './src/vehicles/drive-assist.mjs';
+import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
+import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar } from './src/vehicles/car_model.mjs';
 import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466)
 import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, shouldPlanStop, stopApproachCap } from './src/vehicles/microbus-boarding.mjs'; // وقفة ميكروباص: ركاب يركبون/ينزلون بصريًا للقريب بس
-import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
+import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition, signalFor, signalBlink } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor, duskStep, poolVertexColors } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs'; // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
@@ -1291,6 +1304,7 @@ function endMicrobusStop(hidePeople = true) {
   if (!microbusStop) return;
   microbusStop.t._boardCd = 45;
   microbusStop.t.mesh.userData.setSlidingDoor?.(0);
+  microbusStop.t._doorOpen = 0; // انتظار الغماز يطفي مع انتهاء الوقفة
   microbusStop = null;
   if (hidePeople) for (const m of microbusPool) {
     m.visible = false; m.userData.outside = false;
@@ -1646,6 +1660,7 @@ function startBoarding(at) {
 /* إلغاء/هروب قبل الدخول: يرجع ماشيًا لنقطة انتظاره، لا يختفي. */
 function abortBoarding() {
   if (!rideAnim || rideAnim.kind !== 'board') return;
+  if (rideAnim.stage === 'returnStaging' || rideAnim.stage === 'return') return; // راجع أصلًا: إلغاء متأخر لا يعيد مرحلته من الأول
   if (rideAnim.stage === 'enter' || rideAnim.stage === 'close') {
     rideAnim.cancelled = true; return; // جسمه في الفتحة/قعد: يكمل ثم يخرج ماشيًا
   }
@@ -1718,8 +1733,9 @@ function updateRideAnim(dt, now) {
         : rideAnim.returnTo;
       if (walkRideMesh(target, dt, 1.35)) {
         if (rideAnim.stage === 'returnStaging') setStage('return');
-        else { poseIdle(mesh, now); mesh.lookAt(player.pos.x, cur.y, player.pos.z);
-          rideAnim = null; } // واقف يستنى باين، لا اختفاء
+        else { if (rideAnim.hideAfterReturn) mesh.visible = false; // ملغي: مشي راجع واختفى، لا شبح واقف
+          else { poseIdle(mesh, now); mesh.lookAt(player.pos.x, cur.y, player.pos.z); } // هروب بس: واقف يستنى باين
+          rideAnim = null; }
       }
     } else if (rideAnim.stage === 'doorOpen') {
       poseIdle(mesh, now);
@@ -2140,14 +2156,15 @@ const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'objec
     fareQuote: Number.isFinite(finiteNum(t.fareQuote)) ? snum(t.fareQuote, NaN, 0, 1e6) : undefined,
     fareCapFrozen: Number.isFinite(finiteNum(t.fareCapFrozen)) ? snum(t.fareCapFrozen, NaN, 0, 1e6) : undefined,
     lineIdx: isDel ? 0 : Math.floor(snum(t.lineIdx, 0, 0, PASSENGERS[t.idx].lines.length - 1)) }; })(); // r80 شروط مجمدة محفوظة بحدود cleanData نفسها // idx من جدولنا لا اسم/نص من الحفظ: say يكتب innerHTML
-let restoredTripPending = !!restoredTrip;
+let restoredTripPending = !!restoredTrip, restoredOfferPending = false; // عرض مستعاد لسه مستني قبول/رفض صريح
 function applyRestoredTrip() {
   if (!restoredTripPending || game.passenger) return false;
   restoredTripPending = false;
   const base = restoredTrip.kind === 'delivery'
     ? { name: `طلب من ${restoredTrip.shopName}`, shopName: restoredTrip.shopName, kind: 'delivery' }
     : PASSENGERS[restoredTrip.idx]; // r80 لا إعادة اشتقاق ×1.35 من DATA الحالي
-  if (restoredTrip.phase === 'offer') { // r85 مرشح العرض المستعاد يرجع مرشحًا لا راكبًا مكشوفًا: قبوله يكشفه ورفضه يجدول التالي
+  if (restoredTripDisposition(restoredTrip.phase) === 'offer') { // r157 لعب حي: مشوار pickup مستعاد كان يظهر مقبولًا بلا بانر؛ اللي لسه ما ركبش يرجع عرضًا بقبول/رفض ومهلة، وdropoff بس (راكب راكب فعلًا) يفضل نشطًا
+    restoredOfferPending = true;
     offerCandidate = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
       at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
       to: new THREE.Vector3(restoredTrip.to.x, 0, restoredTrip.to.z),
@@ -2155,6 +2172,7 @@ function applyRestoredTrip() {
       fareBaseFrozen: restoredTrip.fareBaseFrozen, farePer: restoredTrip.farePer,
       tipMaxPctFrozen: restoredTrip.tipMaxPctFrozen, fareQuote: restoredTrip.fareQuote, fareCapFrozen: restoredTrip.fareCapFrozen };
     const seq85 = /-(\d+)$/.exec(offerCandidate.offerId); if (seq85) offerSeq = Math.max(offerSeq, +seq85[1]); // لا تصادم id بعد reload
+    freezeFare(offerCandidate, offerCandidate.kind === 'delivery' ? 1.35 : 1); // حفظ قديم بلا أجرة مجمدة لا يطلع عرضًا تالفًا يترفض صامتًا
     return false; }
   const passenger = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
     at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
@@ -2207,10 +2225,11 @@ function finishBoarding() {
   say(P.name, P.lines[0], 5); lineTimer = 9;
 }
 function clearPassenger() {
+  hideFallbackOffer();
   const wasDelivery = game.passenger?.kind === 'delivery';
   if (rideAnim?.kind !== 'alight') setLoad(vehicle, 0); // إلغاء/تسليم: الحمل نزل؛ النازل بجسمه يفرّغ عند خروجه
   game.passenger = null; game.phase = 'pickup'; game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
-  if (rideAnim?.kind === 'board') abortBoarding(); // إلغاء أثناء الركوب: يرجع ماشيًا لا يختفي
+  if (rideAnim?.kind === 'board') { rideAnim.hideAfterReturn = true; abortBoarding(); } // إلغاء أثناء الركوب: يرجع ماشيًا ثم يختفي — كان يفضل واقفًا شبحًا بلا شغلانة للأبد (هروب بلا إلغاء يسيبه يستنى)
   if (rideAnim?.mesh !== passengerMesh) passengerMesh.visible = false;
   if (heroMode === 'foot' && game.started) { setBeacon(player.pos, 0x42a5f5); $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; }
   else if (game.started) showPrepObjectiveIfIdle(); // بلا راكب: هدف المعاينة المختارة هو الهدف الظاهر، لا انتظار فارغ
@@ -2218,10 +2237,57 @@ function clearPassenger() {
   if (!game.started || heroMode === 'foot' || !prepTarget(game.prep))
     $('jobText').textContent = wasDelivery ? 'مفيش طلب دلوقتي — العرض الجاي على موبايل البطل' : 'مفيش راكب دلوقتي — العرض الجاي على موبايل البطل';
 }
-function newPassenger() { revealPassenger(makePassengerCandidate()); } // fallback بس لو شريحة العروض وقعت: اللعبة ما تقفلش
+/* fallback العروض لو شريحة الموبايل وقعت (r157): بانر مضيف بقبول/رفض
+   ومهلة 30ث وY/N، لا راكب مقبول تلقائيًا أبدًا — القبول وحده يكشف
+   الراكب/الهدف، والرفض/الانتهاء يجدول عرضًا تانيًا فعلًا. */
+let fallbackOfferSecsShown = -1, fallbackCancelArmAt = 0;
+function hideFallbackOffer() { const el = $('fallbackOffer'); if (el) el.hidden = true; fallbackOfferSecsShown = -1; }
+function showFallbackOffer() {
+  const c = offerCandidate, el = $('fallbackOffer'); if (!c || !el) return;
+  const secs = Math.max(0, Math.ceil(30 - offerAge));
+  if (secs !== fallbackOfferSecsShown || el.hidden) { fallbackOfferSecsShown = secs;
+    $('fallbackOfferText').textContent = c.kind === 'delivery'
+      ? `📦 طلب من ${c.shopName} يتوصل لـ ${c.dest} — استلام على بعد ${Math.round(roadDist(player.pos, c.at))}م، مشوار ~${Math.round(roadDist(c.at, c.to))}م، أجرة تقريبية ${c.fareQuote}ج — فاضل ${secs} ثانية`
+      : `🚖 ${c.name} عايز يروح ${c.dest} — استلام على بعد ${Math.round(roadDist(player.pos, c.at))}م، مشوار ~${Math.round(roadDist(c.at, c.to))}م، أجرة تقريبية ${c.fareQuote}ج — فاضل ${secs} ثانية`; }
+  $('fallbackAccept').hidden = false; $('fallbackDecline').hidden = false; $('fallbackCancel').hidden = true;
+  el.hidden = false;
+  $('objective').textContent = '🚖 عندك عرض شغلانة — اقبله أو ارفضه من البانر أو Y/N';
+}
+function showFallbackJobStrip() {
+  const el = $('fallbackOffer'); if (!el || !game.passenger) return hideFallbackOffer();
+  if (game.phase === 'dropoff' && game.passenger.kind !== 'delivery') return hideFallbackOffer(); // راكب راكب: لا زر إلغاء يعد بما يُرفض
+  $('fallbackOfferText').textContent = game.passenger.kind === 'delivery'
+    ? `📦 طلب شغال من ${game.passenger.shopName} لـ ${game.passenger.dest}` : `🚖 طلب شغال: ${game.passenger.name} رايح ${game.passenger.dest}`;
+  $('fallbackAccept').hidden = true; $('fallbackDecline').hidden = true;
+  const cb = $('fallbackCancel'); cb.hidden = false; cb.textContent = 'إلغاء الطلب';
+  el.hidden = false;
+}
+function respondFallbackOffer(accept) {
+  if (offersLive || !offerCandidate?.offered || game.passenger) return;
+  if (saveStale) { toast('في تبويب تاني شغال فعلًا ⚠️ اقفله وارجع هنا وهتستعيد التحكم لوحدك خلال ثوانٍ'); return; }
+  const c = offerCandidate; offerCandidate = null; offerAge = 0; restoredOfferPending = false; hideFallbackOffer();
+  if (accept) { revealPassenger(c); showFallbackJobStrip();
+    toastSaved(persist(), c.kind === 'delivery' ? `قبلت طلب ${c.shopName} 📦 روح استلمه` : `قبلت ${c.name} رايح ${c.dest} 🚖 روح استلمه`); }
+  else { schedulePassengerOffer(4); toast('رفضت العرض ❌ مستني عرض تاني'); }
+}
+function cancelFallbackJob() {
+  if (offersLive || !game.passenger) return;
+  if (saveStale) { toast('في تبويب تاني شغال فعلًا ⚠️ اقفله وارجع هنا وهتستعيد التحكم لوحدك خلال ثوانٍ'); return; }
+  if (Date.now() - fallbackCancelArmAt > 12000) { fallbackCancelArmAt = Date.now();
+    $('fallbackCancel').textContent = 'متأكد؟ دوس تاني للإلغاء'; toast('دوس «متأكد؟» تاني عشان تلغي الطلب — بلا خصم'); return; }
+  fallbackCancelArmAt = 0;
+  const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery';
+  const alightAt = { x: player.pos.x, z: player.pos.z }, boardingMesh = rideAnim?.kind === 'board';
+  clearPassenger(); hideFallbackOffer();
+  if (wasDropoff && !wasDelivery && !boardingMesh) startAlighting(alightAt);
+  const svC = persist(); schedulePassengerOffer(3);
+  toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖');
+}
+$('fallbackAccept').addEventListener('click', () => respondFallbackOffer(true));
+$('fallbackDecline').addEventListener('click', () => respondFallbackOffer(false));
+$('fallbackCancel').addEventListener('click', cancelFallbackJob);
 function schedulePassengerOffer(delay = 3) {
-  if (!offersLive) { if (game.started && !game.passenger && !restoredTripPending) newPassenger(); return; } // fallback لا يولّد عشوائيًا فوق مشوار مستعاد
-  offerTimer = Math.max(0, Number.isFinite(delay) ? delay : 3);
+  offerTimer = Math.max(0, Number.isFinite(delay) ? delay : 3); // fallback كمان بمهلة وبانر، لا قبول تلقائي
 }
 const FOOD_KINDS = ['food', 'bakery', 'juice', 'cafe', 'kiosk'];
 const FAMILY_KINDS = ['market', 'pharmacy', 'greengrocer', 'butcher', 'bakery', 'kiosk']; // r69 طلبات بيت من محلات بيت فعلًا
@@ -2259,7 +2325,16 @@ function updateFootObjective() {
 }
 function maybeOfferPassenger(dt) {
   if (game.started && offersLive && !game.passenger && slice?.touha?.phone?.activeJob) { slice.setJobStage?.('cancelled'); schedulePassengerOffer(3); toast('طلب قديم بلا راكب اتلغى — مستني عرض جديد 🚖'); } // r82 يتيم activeJob بلا راكب مضيف كان يحبس job_active للأبد
-  if (!game.started || game.passenger || !offersLive || heroMode !== 'drive') return;
+  if (!game.started || game.passenger || heroMode !== 'drive') return;
+  if (!offersLive) { // بانر مضيف بمهلة حقيقية: انتهاء = رفض فعلي وجدولة تالي، لا قبول صامت
+    if (offerCandidate?.offered) { offerAge += dt;
+      if (offerAge >= 30) { offerCandidate = null; offerAge = 0; restoredOfferPending = false; hideFallbackOffer(); schedulePassengerOffer(4); toast('العرض راح عليك ⏰ مستني عرض تاني'); }
+      else showFallbackOffer();
+      return; }
+    offerTimer -= dt; if (offerTimer > 0) return;
+    if (!offerCandidate) { offerCandidate = offerFlipDelivery ? makeDeliveryCandidate() : makePassengerCandidate(); offerFlipDelivery = !offerFlipDelivery; }
+    freezeFare(offerCandidate, offerCandidate.kind === 'delivery' ? 1.35 : 1);
+    offerCandidate.offered = true; offerAge = 0; showFallbackOffer(); return; }
   offerTimer -= dt; if (offerTimer > 0) return;
   const phone = slice?.touha?.phone;
   if (phone?.dead || (Number.isFinite(phone?.battery) && phone.battery <= 0.05)) { offerTimer = 2; return; } // موبايل ميت: لا عروض تنتهي صامتًا، اشحن في العربية
@@ -2301,8 +2376,8 @@ function handleOfferResult(r) {
     if (r?.accepted) slice?.setJobStage?.('cancelled'); // r82 قبول بلا مرشح لا يزرع يتيمًا
     schedulePassengerOffer(3);
     return; }
-  if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; revealPassenger(passenger); toastSaved(persist(), passenger.kind === 'delivery' ? `قبلت طلب ${passenger.shopName} 📦 روح استلمه` : `قبلت ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه`); } // r67 توست نجاح لا يطمس تحذير حفظ مرة واحدة
-  else { offerCandidate = null; offerAge = 0; schedulePassengerOffer(4); } // رفض/انتهاء/نتيجة مجهولة الشكل: تصفير واسترداد
+  if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; restoredOfferPending = false; revealPassenger(passenger); toastSaved(persist(), passenger.kind === 'delivery' ? `قبلت طلب ${passenger.shopName} 📦 روح استلمه` : `قبلت ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه`); } // r67 توست نجاح لا يطمس تحذير حفظ مرة واحدة
+  else { offerCandidate = null; offerAge = 0; restoredOfferPending = false; schedulePassengerOffer(4); toast('رفضت العرض ❌ مستني عرض تاني'); } // رفض فعلي: لا راكب مكشوف ولا هدف، والعرض التالي مجدول
 }
 function setBeacon(pos, color) {
   beacon.visible = true; beaconRing.visible = true;
@@ -2329,13 +2404,13 @@ function toast(text) {
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
 let saveRev = cleanRev(save.rev);
-const saveBaseRev = saveRev; // r60: rev عند التحميل — سباق تبويبين كتبا نفس rev: الأول يروح stale بدل طمس كتابة التاني، وإعادة تحميل عادية (rev=الأساس) تكتب عادي
+let saveBaseRev = saveRev; // r60: rev عند التحميل؛ r157 يتعاد تأسيسه عند استعادة ملكية تبويب ميت بدل لاتش stale للأبد
 let saveStale = false, saveDirty = false, staleToastShown = false, lastPayloadBody = null, saveWarned = false, saveWarnAt = 0, revRebasePending = saveRev >= Number.MAX_SAFE_INTEGER - 2;
 function payloadBody() {
   const last = payloadBody.lastGood || {};
   const clean = (v, key, d, lo, hi) => snum(v, Number.isFinite(last[key]) ? last[key] : d, lo, hi);
   const h = heroPos();
-  const tripSrc85 = game.passenger || (offerCandidate?.offered ? offerCandidate : null); // r85 مرشح عرض معلّق يسافر مع الحفظ وإلا قبوله بعد reload يُلغى صامتًا
+  const tripSrc85 = game.passenger || offerCandidate; // r157 مرشح عرض لسه ما اتعرضش (موبايل ميت/مهلة) يسافر كمان، وإلا reload قبل البانر يضيّع العرض المستعاد
   const trip = tripSrc85 && ((Number.isInteger(tripSrc85.idx)
       && tripSrc85.idx >= 0 && tripSrc85.idx < PASSENGERS.length) || tripSrc85.kind === 'delivery') ? {
     idx: tripSrc85.kind === 'delivery' ? -1 : tripSrc85.idx,
@@ -2409,12 +2484,43 @@ function rememberPayload(body) {
     tipMaxPctFrozen: body.trip?.tipMaxPctFrozen, fareQuote: body.trip?.fareQuote, fareCapFrozen: body.trip?.fareCapFrozen,
     posX: body.pos.x, posZ: body.pos.z, heroX: body.hero.x, heroZ: body.hero.z, heroStamina: body.hero.stamina }; // r73 تعب NaN كان يتحفظ طاقة كاملة لغياب heroStamina من الذاكرة
 }
+/* ملكية التبويب (r157، لعب حي r154/r155): مالك حي بنبضة قلب حديثة بس
+   يمنع غيره. reload نفس التبويب يحرر الملكية عند pagehide فيستعيدها
+   التحميل الجديد فورًا، وتبويب وحيد/مالك ماتت نبضته يستعيدها وحده
+   خلال ثوانٍ، ودوسة بدء صريحة تنقلها لهذا التبويب. المنع له مخرج
+   معلن دايمًا، لا «حدّث الصفحة» اللي ما كانش بيصلح حاجة. */
+const setSliceStale157 = v => { try { slice?.setHostStale?.(v); } catch {} }; // slice لسه TDZ أثناء البوت
+const readTabOwner157 = () => { try { const o = JSON.parse(localStorage.getItem(TAB_OWNER_KEY) || 'null');
+  return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; } };
+const writeTabOwner157 = () => { try { localStorage.setItem(TAB_OWNER_KEY, JSON.stringify({ tabId: TAB_ID, at: Date.now() })); } catch {} };
+const releaseTabOwner157 = () => { try { if (readTabOwner157()?.tabId === TAB_ID) localStorage.removeItem(TAB_OWNER_KEY); } catch {} };
 function markSaveStale() {
-  saveStale = true;
-  slice?.setHostStale?.(true); // تبويب قديم لا يكتب موبايل/دفتر/يوم فوق الحي
-  if (!staleToastShown || Date.now() - saveWarnAt > 60000) { staleToastShown = true; saveWarnAt = Date.now();
-    toast('في تبويب تاني أحدث للعبة — حدّث الصفحة هنا عشان ما يطمسش تقدمك ⚠️'); }
+  const wasStale157 = saveStale; saveStale = true; setSliceStale157(true);
+  if (!wasStale157 || !staleToastShown || Date.now() - saveWarnAt > 60000) { staleToastShown = true; saveWarnAt = Date.now();
+    toast('في تبويب تاني شغال فعلًا دلوقتي ⚠️ كمّل من هناك، أو اقفله وارجع هنا وهتستعيد التحكم لوحدك، أو دوس بدء هنا عشان تنقل اللعب للتبويب ده'); }
 }
+function clearSaveStale157() { saveStale = false; staleToastShown = false; setSliceStale157(false); }
+function refreshTabOwnership157(explicit = false) {
+  const d = tabOwnership({ selfId: TAB_ID, owner: readTabOwner157(), explicit });
+  if (d.blocked) { markSaveStale(); return false; }
+  writeTabOwner157(); // claim/transfer/heartbeat: نبضة المالك الحي
+  if (!saveStale) return true;
+  // استعادة بعد منع: لو الحفظ المخزن تقدم عن اللي حمّلناه، reload يقرأ
+  // الأحدث بدل كتابة حالة قديمة فوقه؛ غير كده فك المنع فورًا في نفس
+  // التبويب فالإلغاء والموبايل والإعدادات يرجعوا يشتغلوا بلا تحديث.
+  let stored157 = null; try { stored157 = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null'); } catch {}
+  const diverged157 = saveDivergedFromLoaded(save, stored157, TAB_ID)
+    || (!stored157 && Object.keys(save).length > 0);
+  if (diverged157) { toast('رجع التحكم للتبويب ده — بنحدّث الصفحة عشان نقرأ أحدث حفظ 🚖');
+    setTimeout(() => location.reload(), 350); return false; }
+  saveRev = Math.max(saveRev, cleanRev(stored157?.rev)); saveBaseRev = saveRev;
+  clearSaveStale157(); toast('رجع التحكم للتبويب ده ✅ كمّل لعبك');
+  return true;
+}
+refreshTabOwnership157(false); // أول مطالبة: تبويب وحيد/reload يستعيد، ومالك حي يمنع بأمان
+setInterval(() => refreshTabOwnership157(false), TAB_OWNER_HEARTBEAT_MS); // نبضة مالك + استعادة تلقائية لو المالك قفل
+addEventListener('focus', () => refreshTabOwnership157(false));
+addEventListener('pageshow', () => refreshTabOwnership157(false)); // رجوع من BFCache يستعيد ملكيته
 function persist() {
   if (saveStale) return false;
   let other = null, otherOk = false;
@@ -2424,8 +2530,9 @@ function persist() {
     const unchangedLoaded = saveRev === saveBaseRev && otherRev === saveBaseRev
       && other?.tabId === save.tabId && JSON.stringify(other) === JSON.stringify(save); // r70 أول حفظ بعد تحميل: tabId المخزن دائمًا جلسة سابقة فلا stale ما لم يتغير المخزن عما حُمّل
     if (other && typeof other === 'object' && !Array.isArray(other) && other.tabId !== TAB_ID
-        && !unchangedLoaded) { // كاتب غريب غيّر المخزن (rev أعلى/أقل/نفسه بجسم آخر) stale لا طمس
-      markSaveStale(); return false; // rev راجع (حذف/ريسيت في تبويب تاني) لا يطمسه تبويب قديم // آخر كاتب يكسب، وتشبع rev لا يطمس تبويبًا أحدث
+        && !unchangedLoaded) { // كاتب غريب غيّر المخزن: مالك حي بنبضة حديثة بس يمنع الحفظ
+      if (!refreshTabOwnership157(false)) return false;
+      saveRev = Math.max(saveRev, otherRev); saveBaseRev = saveRev; // كاتب ميت/قديم: نستعيد الملكية ونعيد التأسيس بدل حبس الإلغاء والموبايل للأبد
     }
     if (other?.tabId === TAB_ID) { // r69 دمج زمن من كتابتنا بس: جسم غريب بنفس rev كان يقفز بالساعة
       game.totalHours = Math.max(snum(game.totalHours, 8, 0, 1e9), snum(other?.totalHours, 0, 0, 1e9));
@@ -2468,13 +2575,14 @@ function persist() {
     return false; }
 }
 const persistOnHide = () => { if (game.started || saveDirty) persist(); };
-addEventListener('pagehide', persistOnHide);
-document.addEventListener('visibilitychange', () => { if (document.hidden) persistOnHide(); });
+addEventListener('pagehide', () => { persistOnHide(); releaseTabOwner157(); }); // reload نفس التبويب يستعيد الملكية فورًا لا يستنى انتهاء نبضة
+document.addEventListener('visibilitychange', () => { if (document.hidden) persistOnHide(); else refreshTabOwnership157(false); });
 addEventListener('storage', e => {
-  if (e.key === null) { markSaveStale(); return; } // r73 localStorage.clear() من تبويب تاني: key:null كان يعدي فيُبعث الحفظ من القديم
-  if (e.key === 'touha-phone-v1') { if (e.newValue !== e.oldValue) markSaveStale(); return; } // r149 شحن/إعدادات تبويب تاني تعلّم ده stale قبل طمسها
+  if (e.key === TAB_OWNER_KEY) { refreshTabOwnership157(false); return; } // مالك جديد حي يمنعنا، وتحرير/موت مالك يرجعنا
+  if (e.key === null) { refreshTabOwnership157(false); return; } // clear من مالك حي يمنع، ومن كاتب ميت لا يحبسنا
+  if (e.key === 'touha-phone-v1') { if (e.newValue !== e.oldValue) refreshTabOwnership157(false); return; } // كتابة موبايل غريبة وحدها لا تلاتش: نبضة مالك حي بس
   if (e.key !== 'bahr-el-noor-save') return;
-  if (!e.newValue) { if (e.oldValue) markSaveStale(); return; } // r69 حذف/ريسيت من تبويب تاني لا يُبعث من قديم
+  if (!e.newValue) { if (e.oldValue) refreshTabOwnership157(false); return; } // حذف/ريسيت مالك حي يمنع، وغيره لا يحبس
   try {
     const other = JSON.parse(e.newValue);
     if (!other || typeof other !== 'object' || Array.isArray(other)) return;
@@ -2487,7 +2595,7 @@ addEventListener('storage', e => {
     if (other.tabId !== TAB_ID) { // r83 حدث متجاوَز: كسبان سباق أول حفظ كان يتلاتش stale من حدث خاسر وصل متأخرًا وحفظه هو الحي
       let cur = null; try { cur = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null'); } catch {}
       const superseded = cur && cur.tabId === TAB_ID && cleanRev(cur.rev) >= otherRev;
-      if (!superseded && otherRev >= saveRev) markSaveStale(); } // r69 كاتب غريب حي فعلًا أحدث من تحميلنا
+      if (!superseded && otherRev >= saveRev) refreshTabOwnership157(false); } // كاتب غريب: مالك حي بس يعلّمنا stale
   } catch { /* تجاهل */ }
 });
 /* HUD كل 0.18ث: مراجع عناصر مخزنة مرة واحدة وكتابة DOM عند التغير فقط
@@ -2780,11 +2888,14 @@ function refreshStoryModes() {
     if (game.started) persist();
   }
   const doneCounts = prepDoneCounts(game.prep);
+  const motoRoutesDone = motorcycleDoneCount(game.motoPrep);
+  const motoTrainDone = motorcycleTrainDoneCount(game.motoPrep);
   const stats = { trips: game.trips, day, money: game.money, rating: game.rating,
     familyDays: game.storyFamilyDays, familyNeed: game.familyNeed,
     familyPaid: game.familyPaid, hour: game.hour, prepDone: doneCounts.total,
     busLinesDone: doneCounts.busLinesDone, truckLoadsDone: doneCounts.truckLoadsDone,
     busTrainDone: doneCounts.busTrainDone, truckTrainDone: doneCounts.truckTrainDone, trainDone: doneCounts.trainTotal,
+    motoRoutesDone, motoTrainDone, // القصة تعدّهما في العام بس، بوابات أتوبيس/نقل النوعية كما هي
     debts: game.fuelDebt + game.rentDebt + game.installmentDebt };
   const st = storyState(stats, game.storyChapter);
   if (st.index > game.storyChapter) {
@@ -2792,14 +2903,18 @@ function refreshStoryModes() {
     if (game.started) { persist(); toast(`📖 فصل جديد في حكاية الوردية: «${st.chapter.title}»`); }
   }
   const bus = prepProgress('bus', stats), truck = prepProgress('truck', stats);
-  const moto = motorcyclePrepProgress({ ...stats, routesDone: motorcycleDoneCount(game.motoPrep), trainDone: motorcycleTrainDoneCount(game.motoPrep) });
+  const moto = motorcyclePrepProgress({ ...stats, routesDone: motoRoutesDone, trainDone: motoTrainDone });
   const sig = [st.index, st.dayLine, st.goal, bus.pct, truck.pct, game.trips, Math.floor(game.money), game.rating.toFixed(1), game.storyFamilyDays, JSON.stringify(game.prep), JSON.stringify(game.motoPrep)].join('|'); // أرقام التحضير واختيار/تقدم المعاينة في التوقيع: اختيار جديد كان يفضل قديمًا في الأزرار والعلامات
   if (sig === storySig) return;
   storySig = sig;
   const set = (id, txt) => { const el = $(id); if (el && el.textContent !== txt) el.textContent = txt; };
+  // هدف موتوسيكل جارٍ/موقوف يظهر في بطاقة قصة البداية والاستراحة:
+  // كان هدف المعاينة/التدريب هناك أتوبيس/نقل بس فالموتوسيكل يختفي.
+  const motoGoal = (motorcycleTarget(game.motoPrep) || game.motoPrep.active === 'none')
+    ? ' ' + motorcycleGoalText(game.motoPrep) : '';
   set('storyTitle', st.headline + ':');
   set('storyBody', st.chapter.body + ' ' + st.dayLine);
-  set('storyGoal', '🎯 ' + st.goal + ' ' + prepGoalText(game.prep));
+  set('storyGoal', '🎯 ' + st.goal + ' ' + prepGoalText(game.prep) + motoGoal);
   set('storyPhoneTitle', `حكاية الوردية — فصل ${st.index + 1}/${st.total} «${st.chapter.title}»: `);
   set('storyPhoneText', st.dayLine);
   set('storyPhoneGoal', '🎯 ' + st.goal);
@@ -2842,7 +2957,7 @@ function refreshStoryModes() {
     }
   }
   const pauseStory = $('pauseStory');
-  if (pauseStory) pauseStory.textContent = `📖 ${st.headline} — ${st.dayLine} 🎯 ${st.goal} ${prepGoalText(game.prep)}`;
+  if (pauseStory) pauseStory.textContent = `📖 ${st.headline} — ${st.dayLine} 🎯 ${st.goal} ${prepGoalText(game.prep)}${motoGoal}`;
   for (const [barId, wrapId] of [['storyBar', 'storyBarWrap'], ['storyPhoneBar', 'storyPhoneBarWrap'], ['storyPauseBar', 'storyPauseBarWrap']]) {
     const bar = $(barId), wrap = $(wrapId);
     if (bar) bar.style.width = st.progressPct + '%';
@@ -2852,7 +2967,8 @@ function refreshStoryModes() {
   set('prepNextPhone', `🚌 تحضير الأتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير النقل ${truck.pct}%: ${truck.nextText} • 🏍️ تحضير الموتوسيكل ${moto.pct}%: ${moto.nextText}`);
   set('pauseModes', `🎮 تاكسي ودليفري قابلين للعب • 🚌 تحضير أتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير نقل ${truck.pct}%: ${truck.nextText} • 🏍️ تحضير موتوسيكل ${moto.pct}%: ${moto.nextText} • ${prepStatusText(game.prep)} • ${motorcycleStatusText(game.motoPrep)} — سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني.`);
   const jSig = [st.index, game.trips, day, doneCounts.total, doneCounts.trainTotal,
-    doneCounts.busLinesDone, doneCounts.truckLoadsDone, doneCounts.busTrainDone, doneCounts.truckTrainDone].join('|');
+    doneCounts.busLinesDone, doneCounts.truckLoadsDone, doneCounts.busTrainDone, doneCounts.truckTrainDone,
+    motoRoutesDone, motoTrainDone].join('|'); // عدا موتوسيكل في توقيع الدفتر: إتمام مسار/تدريب يحدّث المتبقي
   if (jSig !== journalSig) { journalSig = jSig; buildJournal('journalPhone', stats); buildJournal('journalPause', stats); }
 }
 
@@ -2870,7 +2986,7 @@ function refreshHUD() {
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`); hudSet('energyBarWrap', 'aria', String(Math.round(clamp(game.energy, 0, 100))));
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
-  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (heroMode !== 'foot' && spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } /* footSpeed106 refreshHUD كان يكتب سرعة العربية المركونة فوق سرعة المشي كل 0.18ث فيتصارع العداد */ const gearTxt = heroMode === 'foot' ? '🚶' : (gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (engineStalled ? ' · محرك مطفي' : '') + (handbrakeOn ? ' · فرامل يد' : ''); /* gearState117 لعب رفاعي seq616: «✋ مطفي» كانت تخفي الغيار وتتقرأ فرامل يد مطفية وزرها منوّر أصفر، و🅿️ وحدها توفو محتمل؛ الغيار ظاهر دايمًا وكل حالة باسمها نصًا في العداد وaria واللوج */ if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); const gv117 = $('gearVal'); if (gv117) gv117.style.color = heroMode !== 'foot' && (engineStalled || handbrakeOn) ? '#ffd54f' : ''; } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (heroMode !== 'foot' && spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } /* footSpeed106 اسم عداد العربية كان يمسح اسم سرعة المشي وهو على رجليه */ } refreshStoryModes(); // speedAria105 اسم العداد كان يتكتب كل refreshHUD بلا حارس تغيّر عكس hudSet، كتابة DOM وقارئ شاشة على الفاضي اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (heroMode !== 'foot' && spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } /* footSpeed106 refreshHUD كان يكتب سرعة العربية المركونة فوق سرعة المشي كل 0.18ث فيتصارع العداد */ const gearTxt = heroMode === 'foot' ? '🚶' : (gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (engineStalled || vehicle.fuelLiters <= 0 ? ' · محرك مطفي' : ' · محرك داير') + (gearboxMode === 'manual' && touch.clutch ? ' · دبرياش مدوس' : gearboxMode === 'manual' && clutchPulseS > 0 ? ' · دبرياش لحظي' : '') + (handbrakeOn ? ' · فرامل يد' : ''); /* r156 حالة المحرك/الدبرياش معلنة دايمًا: «داير» صريحة لا غياب «مطفي» */ /* gearState117 لعب رفاعي seq616: «✋ مطفي» كانت تخفي الغيار وتتقرأ فرامل يد مطفية وزرها منوّر أصفر، و🅿️ وحدها توفو محتمل؛ الغيار ظاهر دايمًا وكل حالة باسمها نصًا في العداد وaria واللوج */ if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); const gv117 = $('gearVal'); if (gv117) gv117.style.color = heroMode !== 'foot' && (engineStalled || handbrakeOn) ? '#ffd54f' : ''; } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (heroMode !== 'foot' && spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } /* footSpeed106 اسم عداد العربية كان يمسح اسم سرعة المشي وهو على رجليه */ } refreshStoryModes(); // speedAria105 اسم العداد كان يتكتب كل refreshHUD بلا حارس تغيّر عكس hudSet، كتابة DOM وقارئ شاشة على الفاضي اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
@@ -2931,7 +3047,7 @@ function renderNeighbor() {
 
 /* ============ التحكم ============ */
 const keys = {};
-let slice = null; // فرامل اليد toggle بلاتش لمس واحد (سيف seq227): مسافة وزر اللمس نفس الحالة
+// slice معلن فوق عند saveStale (TDZ أثناء البوت) — فرامل اليد toggle بلاتش لمس واحد (سيف seq227)
 let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
 function togglePause() {
   if (!game.started) return;
@@ -2944,7 +3060,7 @@ function togglePause() {
     $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — بنزين ${Math.round(player.fuel)}% ⛽ — طاقة ${Math.round(game.energy)}% 🍲 — ضرر ${Math.round(player.damage)}% 🔧 — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`; // r85 ملخص قرار بلا بنزين/طاقة/ضرر كان ناقصًا وHUD مخفي تحته
     $('pause').style.display = 'flex'; persist();
   } else $('pause').style.display = 'none';
-  for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
+  for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
   $('pauseBtn').textContent = gamePaused ? '▶️' : '⏸️'; $('pauseBtn').setAttribute('aria-label', gamePaused ? 'كمّل الوردية' : 'إيقاف مؤقت وملخص الوردية'); $('pauseBtn').setAttribute('aria-pressed', String(gamePaused)); // r85 زر البوز كان يكذب أثناء الاستراحة
   (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
@@ -2962,10 +3078,11 @@ $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; /* lensFix151 اختصارات متصفح كانت تنزّل البطل/تشد فرامل يد من ورا Ctrl+F/Space */
-  if (!e.repeat) keys[e.code] = true; // repeat بعد نزول/ركوب لا يحيي مفتاحًا صُفّر في الانتقال
+  keys[e.code] = true; // r156 repeat دليل إن الصباع لسه نازل: تصفير المفاتيح عند نزول/ركوب/استراحة كان يقتل بنزين/مشي ممسوكًا للأبد لأن repeat كان يُتجاهل (سرعة0 رغم الضغط) — الأفعال الحافية لسه !e.repeat تحت
   if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && (e.code !== 'Space' || (heroMode === 'drive' && !(e.target?.closest?.('button,input,select,textarea,[contenteditable]'))))) e.preventDefault(); /* lensFix151 */ /* lensFix148 Space على الرجلين تفعّل الزر المركّز، لا تُبلع بلا فعل */ // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
   if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
   if (gamePaused) return; // استراحة: لا قيادة ولا أفعال ورا الملخص
+  if (!offersLive && offerCandidate?.offered && !e.repeat && (e.code === 'KeyY' || e.code === 'KeyN')) { respondFallbackOffer(e.code === 'KeyY'); return; } // Y/N لبانر fallback زي بانر الموبايل بالظبط
   if (slice?.phoneOpen && !(heroMode === 'drive' && ['Space','KeyH','KeyC','KeyQ','KeyE','KeyR'].includes(e.code))) return; // r82 موبايل على المثبت: أفعال قيادة حية زي البنزين/التوجيه، لا غيار ميت صامت
   if (e.code === 'Space' && !e.repeat && game.started && heroMode === 'drive' && !(e.target?.closest?.('button,input,select,textarea,[contenteditable]'))) { /* lensFix151 مسافة على زر HUD مركّز كانت فرامل يد والزر ميت */
     const on = slice?.touch?.setHandbrakeLatch ? slice.touch.setHandbrakeLatch(!touch.handbrake) : !touch.handbrake; handbrakeOn = !!on; refreshHUD();
@@ -2990,18 +3107,28 @@ function shiftGear(dir) { if (gearboxMode !== 'manual' || heroMode !== 'drive') 
      دبرياش لحظية 0.35ث ثم يرجع الدفع وحده — قبل كده كان لازم تمسك
      دبرياش وتدوس غيار في نفس اللحظة ففضل المانويل على N. إمساك
      الدبرياش الحقيقي لسه شغال وبلا نبضة. */
-  const clutch = keys.ShiftLeft || keys.ShiftRight || touch.clutch;
+  const clutch = touch.clutch; // r156 Shift جري بس، مش دبرياش خفي
   const res = sequentialShift(manualGear, dir, player.speed, !!clutch);
   if (res.rejected === 'reverse-moving') { slice?.sfx?.('gearGrind'); toast('اقف خالص قبل الريفرس ⛔'); return; }
-  if (res.rejected) return;
+  if (res.rejected) { toast(manualGear >= 5 ? 'ده آخر غيار (5) 🕹️' : manualGear <= -1 ? 'ده الريفرس R، مفيش غيار تحته 🕹️' : 'الغيار ما اتنقلش 🕹️ جرّب تاني'); return; } // رفض غيار بلا سبب كان يتحسب زر بايظ
   manualGear = res.gear; clutchPulseS = Math.max(clutchPulseS, res.clutchPulseS);
+  if (engineStalled && vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; slice?.sfx?.('starter'); } // نقلة غيار تدوّر مبطّلة
   stallTimerS = 0; slice?.sfx?.('gear'); refreshHUD();
   toast(manualGear === -1 ? 'الغيار: ريفرس R' : manualGear === 0 ? 'الغيار: مور N' : `الغيار: ${manualGear}`); }
 /* توصيل مختار 22:15 لشريحة توحة الحيّة: توجيه تناظري (input.steer) + نظر بالسحب
    (onLook) + زر تفاعل مفسّر (setInteract) — كانت في touch-controls.mjs بلا مضيف. */
 let lookYaw = 0, lookPitch = 0, lookReturning = false;
 function applyQuality(partial, all) { // جودة/فتيس إعدادات توحة توصل فعليًا
-  if (partial && 'gearbox' in partial) { const nextGb = partial.gearbox === 'manual' ? 'manual' : 'auto'; if (nextGb !== gearboxMode || !applyQuality.gbInit) { const firstGb = !applyQuality.gbInit; applyQuality.gbInit = true; gearboxMode = nextGb; engineStalled = false; clutchPulseS = 0; stallTimerS = 0; if (gearboxMode === 'manual') { manualGear = Math.abs(player.speed) > 0.5 ? Math.max(1, vehicle.gear || 1) : 0; if (!firstGb) toast(matchMedia('(pointer:coarse)').matches ? '🕹️ فتيس مانويل: دوس + عشان تجيب الأول وبعدين بنزين — الغيار بمؤشر واحد' : '🕹️ فتيس مانويل: E/Q للغيار على طول، وبعدين بنزين'); } else { manualGear = 1; if (!firstGb) toast('⚙️ فتيس أوتوماتيك'); } } } // أول تطبيق عند التحميل صامت، التوست عند التبديل الفعلي بس
+  if (partial && 'gearbox' in partial) { // r157 كل اختيار فتيس يطبق فورًا حتى لو نفس الوضع: إعادة اختيار أوتوماتيك بعد تبطيل مانويل كانت تُبتلع فيفضل غيار1 ومحرك مطفي (لعب حي r154/r155)
+    const firstGb = !applyQuality.gbInit; applyQuality.gbInit = true;
+    const tr157 = gearboxTransition({ to: partial.gearbox, speed: player.speed, vehicleGear: vehicle.gear, fuelLiters: vehicle.fuelLiters });
+    gearboxMode = tr157.gearbox; manualGear = tr157.manualGear;
+    engineStalled = tr157.engineStalled; clutchPulseS = tr157.clutchPulseS; stallTimerS = tr157.stallTimerS;
+    vehicle.gear = gearboxMode === 'manual' ? manualGear : (player.speed < -0.1 ? -1 : Math.max(1, vehicle.gear || 1));
+    if (tr157.engineOn && vehicle.rpm < 900) vehicle.rpm = 900; // محرك داير سلانسيه فورًا، لا D صامتة
+    refreshHUD(); // العداد يبقى D/الغيار الجديد في نفس اللحظة لا بعد فريمات
+    if (!firstGb) { slice?.sfx?.('gear'); toast(tr157.toast); } // أول تطبيق عند التحميل صامت، وكل اختيار صريح بعده معلن بخطواته
+  }
   if (partial && typeof partial === 'object' && !('quality' in partial)) return; // تغيير اهتزاز/حجم لا يعيد pixelRatio/ظل/مدينة
   const q = partial?.quality ?? all?.quality;
   window.__yaQuality = q;
@@ -3065,10 +3192,8 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
   window.__yaPassengerVoice = { options: slice?.passengerVoiceOptions || [],
     preview: id => slice?.passengerVoicePreview?.(id, 'sample') ?? false };
 }
-if (saveStale) slice?.setHostStale?.(true); // r84 stale وصل قبل التركيب (slice=null) لا يضيع: موبايل قديم لا يكتب فوق الحي
-else try { const cur84 = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}');
-  const unchanged84 = saveRev === saveBaseRev && cleanRev(cur84?.rev) === saveBaseRev && cur84?.tabId === save.tabId && JSON.stringify(cur84) === JSON.stringify(save);
-  if (cur84 && typeof cur84 === 'object' && !Array.isArray(cur84) && cur84.tabId !== TAB_ID && !unchanged84) markSaveStale(); } catch {} // r84 حذف/كتابة أثناء البوت قبل مستمع storage: إعادة تحقق عند التركيب بلا stale كاذب
+refreshTabOwnership157(false); // إعادة تحقق عند التركيب بنبضة الملكية: مالك حي بس يمنع، وكتابة كاتب ميت أثناء البوت لا تحبس الموبايل
+slice?.setHostStale?.(saveStale);
 window.__yaDiag?.log('PERF', 'quality=' + initialQuality + ' coarse=' + coarsePointer + ' savedQuality=' + savedQuality + ' traffic=' + traffic.length + ' walkers=' + walkers.length);
 offersLive = !!(slice.touha?.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function'); // fallback لمس فقط ok:true وtouha:null: عروضه ترفض للأبد فلا نعطّل راكب fallback
 { const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
@@ -3258,6 +3383,7 @@ function toggleHeroMode() {
     vehicle.speed = 0; player.speed = 0; player.steer = 0; vehicle.steer = 0;
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     heroMode = 'foot'; heroMesh.visible = true; camSnap = true; footObjectiveShown = ''; updateFootObjective(); // هدف رجلين حسب الحاجة لا يناقض السهم
+    slice?.setMode?.('foot'); slice?.setCarry?.(game.jerrycanLiters > 0.01 ? 'bag' : 'none'); // r156 وضع البطل يتزامن فورًا لا فريم جاي: محلي foot وheroCtl drive كان مشيًا ميتًا سرعة0 ومسافة ثابتة
     heroMesh.position.set(spot.x, groundYAt(spot.x, spot.z, roadCenters), spot.z); heroMesh.rotation.set(0, spot.heading, 0);
     persist(); toast(matchMedia('(pointer:coarse)').matches ? 'نزلت من التاكسي 🚶 عصاية المشي على الشاشة، وزر التفاعل جنب الباب للركوب' : 'نزلت من التاكسي 🚶 WASD/الأسهم للمشي، Shift للجري، F جنب العربية للركوب');
   } else {
@@ -3266,10 +3392,12 @@ function toggleHeroMode() {
     if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖 (ابعد خطوة عن الصاج)');
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     heroMode = 'drive'; heroMesh.visible = false; lookYaw = 0; lookPitch = 0; camSnap = true;
+    slice?.setCarry?.('none'); slice?.setMode?.('drive'); // ركوب فوري التزامن، والجركن يتصب تحت فلا hands_full يحبس الوضع
+    if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; clutchPulseS = 0; } // ركوب = محرك داير معلن، لا مبطّلة عالقة من قبل النزول
     let poured = 0;
     if (game.jerrycanLiters > 0.01) { const tank = tankLiters(vehicle);
       poured = Math.min(game.jerrycanLiters, Math.max(0, tank - vehicle.fuelLiters));
-      if (poured > 0.01) { vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
+      if (poured > 0.01) { vehicle.fuelLiters += poured; game.jerrycanLiters -= poured; engineStalled = false;
         player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); persist(); refreshHUD(); } }
     if (game.passenger) { setBeacon(game.phase === 'dropoff' ? game.passenger.to : game.passenger.at, game.phase === 'dropoff' ? 0x69f0ae : 0xffd54f);
       $('objective').textContent = game.passenger.kind === 'delivery'
@@ -3280,7 +3408,7 @@ function toggleHeroMode() {
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
     else { showPrepObjectiveIfIdle(); schedulePassengerOffer(Math.min(offerTimer, 1)); }
-    slice?.sfx?.('key'); if (poured > 0.01) slice?.sfx?.('carrySet'); slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️' : ''));
+    slice?.sfx?.('key'); if (poured > 0.01) slice?.sfx?.('carrySet'); slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (vehicle.fuelLiters > 0 ? ' — المحرك داير، دوس بنزين' : ' — مفيش بنزين ⛽') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️ دوس زرها/مسافة لفكها' : ''));
   }
 }
 $('phoneBtn').onclick = () => { // phoneAria99 حالة الفتح تتزامن مع العرض لا تكذب على قارئ الشاشة
@@ -3299,7 +3427,7 @@ $('payFamily').onclick = () => {
   toastSaved(savedPF, 'بعت طلبات البيت 🏠 ماما بتدعيلك'); // r69 نجاح لا يطمس فشل حفظ
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
-for (const el of document.querySelectorAll('.hud,#start,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء // r85 بطاقة البدء نفسها كانت قابلة Tab خلف التحميل فيبدأ لعب غير مرئي
+for (const el of document.querySelectorAll('.hud,#start,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء // r85 بطاقة البدء نفسها كانت قابلة Tab خلف التحميل فيبدأ لعب غير مرئي
 await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر مرحلة كانت 65% وبعدها تجميع متزامن صامت
 try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, coarsePointer ? 4000 : 15000))]); } finally { clearInterval(hb79); } }
@@ -3307,15 +3435,16 @@ try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__tou
 { const sb = $('startBtn'); sb.textContent = 'بنرسم أول فريم… 🎨 ٩٥٪'; window.__touhaBootAt = Date.now(); } // تدقيق A: لا «جاهز» قبل أول فريم مرسوم فعلًا — التفعيل في animate بعد أول renderer.render ناجح، ولو تجميع الشيدرز طول عن سقفه فأول فريم هو الحكم
 $('startBtn').onclick = () => {
   if (game.started) return; // تدقيق A حارس إعادة دخول: دوسة مزدوجة لا تعيد تطبيق المشوار المستعاد ولا تمسحه
+  if (!refreshTabOwnership157(true)) return; // دوسة بدء صريحة تنقل ملكية اللعب لهذا التبويب (أو reload يقرأ أحدث حفظ ثم دوس بدء تاني)
   $('startBtn').disabled = true; document.getElementById('yaLoader')?.remove(); $('start').inert = false;
-  for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
+  for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
   $('start').style.display = 'none';
   game.started = true;
   document.body.dataset.gameStarted = '1'; // r91 اللودر يتحقق من بدء فعلي قبل ما يتشال
   try { slice?.setPaused?.(false); } catch {} // r91 لمس مفعّل فورًا: كان يفضل معطّلًا شفافًا لو فريم الشريحة ما وصلش
-  heroMode = 'drive'; heroMesh.visible = false; // البطل ركب وبدأ الوردية
+  heroMode = 'drive'; heroMesh.visible = false; if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; clutchPulseS = 0; } // البطل ركب وبدأ الوردية والمحرك داير معلن
   let restored = false; try { restored = applyRestoredTrip(); } catch (e) { console.error('[start] restored trip failed', e); toast('المشوار المحفوظ ما اتطبقش ⚠️ كمّل وردية عادية'); } // r91 حفظ سيئ لا يجمّد البدء كله
-  if (!restored) { if (offersLive) { clearPassenger(); schedulePassengerOffer(0.5); } else newPassenger(); }
+  if (!restored) { clearPassenger(); schedulePassengerOffer(0.5); } // عرض مستعاد/جديد يظهر ببانر قبول/رفض، لا راكب مقبول تلقائيًا
   /* r128/r134 بداية الوردية داخل التاكسي على أسفلت دايمًا: استعادة
      «على رجليك» كانت تفتح اللعب بطلًا واقفًا جنب تاكسي نصه فوق جزيرة
      وأتوبيس ملاصق، وبطارية موبايل صفر فلا P ولا شحن (الشحن كان
@@ -3339,6 +3468,7 @@ $('startBtn').onclick = () => {
   // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
   const needs = [];
   if (restoredRelocated) needs.push('التاكسي كان مركون فوق جزيرة/مصدّم أو بره الأسفلت من حفظك فنقلناه لأقرب أسفلت فاضي 🚖');
+  if (gearboxMode === 'manual') needs.push(manualGear === 0 ? 'الفتيس مانويل على المور N 🕹️ دوس + أو E عشان تجيب الأول وبعدين بنزين' : `الفتيس مانويل على الغيار ${manualGear} 🕹️ Q/E أو −/+ للغيار، ولو بطّلت دوس بنزين وهتدور`);
   if (game.energy <= 0) needs.push('طاقتك صفر 🍲 بس العربية هتمشي عادي — كل عند أقرب محل أكل');
   else if (game.energy <= 25) needs.push(`طاقتك ${Math.round(game.energy)}% من حفظك اللي فات 🍲 انزل عند أقرب محل أكل وكل`);
   if (player.damage > 1) needs.push(`العربية فيها ضرر ${Math.round(player.damage)}% من حفظك اللي فات 🔧 صلّحها عند الميكانيكي بـ${Math.ceil(player.damage * 2)}ج`); // r81
@@ -3346,8 +3476,8 @@ $('startBtn').onclick = () => {
   else if (player.fuel <= 15) needs.push(`بنزينك ${Math.round(player.fuel)}% ⛽ فوّل من البنزينة`);
   const needsTxt = needs.length ? ` — ${needs.join('، و')}` : '';
   window.__yaDiag?.log('STATE', 'start restored=' + !!restored + ' mode=' + heroMode + ' energy=' + Math.round(game.energy) + ' damage=' + Math.round(player.damage) + ' fuel=' + Math.round(player.fuel));
-  toast((restored ? 'رجعنا للمشوار اللي كان شغال 🚖 كمّل من مكان ما وقفت'
-    : startCharged ? `الوردية بدأت! موبايلك كان ميت فشحّناه في العربية 🔌 دوس P وهيفتح، ${exitHint}` : offersLive && game.phoneDead ? `الوردية بدأت! بس موبايلك ميت 📱 اشحنه من زرار الموبايل عشان يجيلك ركاب، ${exitHint}` : offersLive ? `الوردية بدأت! عرض أول راكب جاي على موبايلك 📱 ${exitHint}` : `الوردية بدأت! أول راكب مستنيك 🚖 ${exitHint}`) + needsTxt); }
+  toast((restoredOfferPending ? 'عندك عرض محفوظ 🚖 هيظهر لك دلوقتي — اقبله أو ارفضه، مفيش قبول تلقائي' : restored ? 'رجعنا للمشوار اللي كان شغال 🚖 كمّل من مكان ما وقفت'
+    : startCharged ? `الوردية بدأت! موبايلك كان ميت فشحّناه في العربية 🔌 دوس P وهيفتح، ${exitHint}` : offersLive && game.phoneDead ? `الوردية بدأت! بس موبايلك ميت 📱 اشحنه من زرار الموبايل عشان يجيلك ركاب، ${exitHint}` : offersLive ? `الوردية بدأت! عرض أول راكب جاي على موبايلك 📱 ${exitHint}` : `الوردية بدأت! عرض أول راكب جاي دلوقتي 🚖 اقبله أو ارفضه، ${exitHint}`) + needsTxt); }
 };
 
 function interact() {
@@ -3373,7 +3503,7 @@ function interact() {
     }
     if (game.jerrycanLiters > 0.01 && needL > 0.01) {
       const poured = Math.min(game.jerrycanLiters, needL);
-      vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
+      vehicle.fuelLiters += poured; game.jerrycanLiters -= poured; engineStalled = false;
       player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); slice?.sfx?.('carrySet'); const savedP = persist(); refreshHUD(); // حط الجركن بعد الصب
       return toastSaved(savedP, `صبّيت ${fmtL(poured)} لتر من الجركن ⛽`);
     }
@@ -3391,7 +3521,7 @@ function interact() {
     if (d.paid > 0) slice?.ledger?.('بنزين', -d.paid);
     if (d.debt > 0) slice?.ledger?.('دين بنزين', -d.debt, { cash: false });
     game.money -= d.paid; game.fuelDebt += d.debt;
-    vehicle.fuelLiters += d.buyL;
+    vehicle.fuelLiters += d.buyL; engineStalled = false;
     player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); const savedF = persist(); refreshHUD();
     slice?.event?.('fuelStart');
     return toastSaved(savedF, d.debt > 0 ? `فوّلت ${fmtL(d.buyL)} لتر: ${d.paid}ج نقدًا + ${d.debt}ج دين ⛽ هيتخصم من أول أجرة` : `فوّلت ${fmtL(d.buyL)} لتر بـ ${d.cost} ج ⛽ يلا بينا`);
@@ -3560,32 +3690,30 @@ function step(dt) {
       : Number.isFinite(touch.steer) ? -clamp(touch.steer, -1, 1) : 0;
     // نموذج تامر: بنزين/رجوع (الرجوع يفرمل الأول وهو ماشي) وفرامل يد، بلا تراكم أنظمة فرملة
     clutchPulseS = Math.max(0, clutchPulseS - dt); // نبضة تعشيق متسلسل تنتهي وحدها ويرجع الدفع
-    const clutchIn = gearboxMode === 'manual' && (keys.ShiftLeft || keys.ShiftRight || touch.clutch || clutchPulseS > 0);
+    if (gearboxMode !== 'manual') { engineStalled = false; stallTimerS = 0; } // أوتوماتيك لا يبطّل: لاتش مانويل قديم لا يموت الـD
+    const clutchIn = gearboxMode === 'manual' && (touch.clutch || clutchPulseS > 0); // r156 دبرياش صريح بس — Shift جري
     /* مبطلة + بنزين = مارش على طول (شريحة B): قبل كده الإحياء كان
        دبرياش+بنزين معًا = مستحيل بمؤشر واحد فالعربية ميتة بصمت. */
-    if (gearboxMode === 'manual' && engineStalled && gas) { if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; slice?.sfx?.('starter'); toast('دارت ✅'); } }
+    if (engineStalled && gas) { if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; slice?.sfx?.('starter'); toast('دارت ✅ المحرك داير — خليك على البنزين'); } } // مارش بالبنزين في أي فتيس
     handbrakeOn = hand;
     { /* سبب وقوف دائم على الشاشة طول ما البنزين مدوس والعربية واقفة
          لسبب معروف — لا D وسرعة صفر بلا تفسير (جلسة حية seq548) */
-      const why = game.started ? driveBlockReason({ gas, handbrake: hand, fuelLiters: vehicle.fuelLiters,
+      const why = game.started ? driveBlockReason({ gas, brake, handbrake: hand, fuelLiters: vehicle.fuelLiters,
         stalled: engineStalled, gearbox: gearboxMode, gear: manualGear,
-        clutch: clutchIn && clutchPulseS <= 0, energy: game.energy, speed: player.speed, collided: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastCollideAt || -9999) < 2500 }) : null;
+        clutch: clutchIn && clutchPulseS <= 0, energy: game.energy, speed: player.speed, pedBlocked: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastPedBlockAt || -9999) < 2500, collided: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastCollideAt || -9999) < 2500 }) : null;
       const txt = why?.text ?? '';
       if (txt !== driveWhyTxt) { driveWhyTxt = txt; const el = $('driveWhy');
-        if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; } } } // liveRegion101: قوسا الإغلاق قبل التعليق، كانا مبتلعين فيه فكسرا syntax من r101
+        if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; const guide156 = why && !why.blocked; el.style.background = guide156 ? '#123a2ae6' : ''; el.style.borderColor = guide156 ? '#66bb6a' : ''; el.style.color = guide156 ? '#c8e6c9' : ''; } } } // liveRegion101: قوسا الإغلاق قبل التعليق، كانا مبتلعين فيه فكسرا syntax من r101
     const manualDrive = gearboxMode !== 'manual' || (!clutchIn && manualGear !== 0 && !engineStalled);
+    const fuelBefore156 = vehicle.fuelLiters;
     stepVehicle(vehicle, { throttle: gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: brake && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
       brake: brake && (player.speed > 0.35 || player.speed < -0.35 || (gearboxMode === 'manual' && manualGear !== -1)) ? 0.8 : 0, // فرامل تمسك في المور/الأول وتوقف الريفرس السريع، والرجوع بس في R/أوتوماتيك من وقوف
       handbrake: hand, steer: steerTarget }, dt);
-    if (gearboxMode === 'manual') { // سقف كل غيار + لفاته + تبطيل بلا دبرياش عند الوقوف
+    if (fuelBefore156 > 0 && vehicle.fuelLiters <= 0 && !engineStalled) { engineStalled = true; slice?.sfx?.('stall'); toast('البنزين خلص والمحرك بطّل ⛽ انزل هات جركن من البنزينة'); } // التبطيل الوحيد: تانك فضي فعلًا
+    if (gearboxMode === 'manual') { // سقف كل غيار + لفاته؛ المحرك يفضل داير واقفًا على الأول
       if (manualGear >= 1 && vehicle.speed > GEAR_CAPS[manualGear - 1]) vehicle.speed = Math.max(GEAR_CAPS[manualGear - 1], vehicle.speed - dt * 7); // فرملة موتور تدريجية لا قص سرعة لحظي عند تنزيل غيار
-      { /* مهلة تبطيل 1.2ث: تعشيق الأول ثم رفع الصباع للبنزين لا يبطّل
-         العربية في نفس الفريم (كان فخ المؤشر الواحد التاني) */
-        if (manualGear >= 1 && Math.abs(vehicle.speed) < 0.4 && !clutchIn && !gas && game.started && !engineStalled) {
-          stallTimerS += dt;
-          if (stallTimerS > 1.2) { engineStalled = true; slice?.sfx?.('stall'); toast('العربية بطّلت! دوس بنزين وهتدور ✋'); }
-        } else stallTimerS = 0; }
+      stallTimerS = 0; // r156 لا تبطيل بالانتظار على الأول: كان فخًا خفيًا
       vehicle.gear = manualGear;
       const cap = manualGear >= 1 ? GEAR_CAPS[manualGear - 1] : 4.2;
       vehicle.rpm = engineStalled || vehicle.fuelLiters <= 0 ? 0 : Math.round(900 + (clutchIn || manualGear === 0 ? (gas ? 2600 : 0) : Math.min(1, Math.abs(vehicle.speed) / cap) * 3400 + (gas ? 500 : 0)));
@@ -3615,6 +3743,7 @@ function step(dt) {
         if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; break; }
       { const ap = activePassengerPos();
         if (!pedHit && ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z)) pedHit = true; }
+      if (pedHit) step.lastPedBlockAt = performance.now(); // سبب معلن في بانر الوقوف لا سرعة0 صامتة
       if (pedHit && Math.abs(player.speed) > .02) {
         vehicle.speed = 0; // r76 وقوف كامل لا زحف خلال جسم ماشي بدوسة مستمرة تحت عتبة 0.35
         player.speed = vehicle.speed;
@@ -3630,10 +3759,10 @@ function step(dt) {
     { const wantMove86 = game.started && !gamePaused && (gas || brake) && Math.abs(player.speed) < 0.05; // r86 دوسة بلا حركة 3.5ث = تلميح بالسبب الأرجح مرة كل 12ث
       stuck86 = wantMove86 ? stuck86 + dt : 0; stuckHint86 = Math.max(0, stuckHint86 - dt);
       if (stuck86 >= 3.5 && stuckHint86 <= 0) { stuckHint86 = 12; stuck86 = 0;
-        toast(hand ? 'العربية واقفة: فرامل اليد لسه شغالة 🅿️ دوس مسافة/زرها لفكها' : vehicle.fuelLiters <= 0 ? 'العربية واقفة: مفيش بنزين ⛽ انزل هات جركن أو فوّل' : engineStalled ? 'العربية مبطّلة ✋ دوس بنزين بس وهتدور بالمارش' : gearboxMode === 'manual' && manualGear === 0 ? 'العربية في المور 🕹️ دوس + أو E عشان تجيب الأول وبعدين بنزين' : gearboxMode === 'manual' && clutchIn ? 'الدبرياش مدوس 🦶 سيّبه بالراحة مع البنزين عشان تتحرك' : 'العربية مش بتتحرك 🚖 جرّب ترجع سنة أو لف الدركسيون، يمكن لازقة في حاجة'); } }
+        toast(hand ? 'العربية واقفة: فرامل اليد لسه شغالة 🅿️ دوس مسافة/زرها لفكها' : vehicle.fuelLiters <= 0 ? 'العربية واقفة: مفيش بنزين ⛽ انزل هات جركن أو فوّل' : engineStalled ? 'العربية مبطّلة ✋ دوس بنزين بس وهتدور بالمارش' : gearboxMode === 'manual' && manualGear === 0 ? 'العربية في المور 🕹️ دوس + أو E عشان تجيب الأول وبعدين بنزين' : gas && brake ? 'الفرامل مدوسة مع البنزين 🛑 سيّب الفرامل وخليك على البنزين بس' : gearboxMode === 'manual' && touch.clutch ? 'الدبرياش مدوس من زر 🦶 سيّب الزر عشان تتحرك (Shift مش دبرياش)' : performance.now() - (step.lastPedBlockAt || -9999) < 2500 ? 'في حد قدام العربية 🚶 كلّكس H أو استنى يعدي' : 'العربية مش بتتحرك 🚖 جرّب ترجع سنة أو لف الدركسيون، يمكن لازقة في حاجة'); } }
   } else { vehicle.speed = 0; player.speed = 0; player.steer = 0;
     if (driveWhyTxt) { driveWhyTxt = ''; const el = $('driveWhy'); if (el) { el.style.opacity = '0'; el.textContent = ''; } } } // driveWhyClear111 النزول من التاكسي كان يخفي البانر بصريًا ويسيب نصه في منطقة الإعلان الحية فيقرأ كسبب حالي على رجليه، ورجوع نفس السبب لا يُعلن لأن النص لم يتغير
-  game.energy = clamp(game.energy - dt * .06, 0, 100); // r82 رفاعي seq526: 0.22 كانت 100→0 في 7.6د بلا مجهود؛ 0.06 = 27.8د ووجبة تشتري ربع ساعة (توازن معلن لحكم سيف)
+  game.energy = clamp(game.energy - dt * energyDrainPerSecond({ mode: heroMode, speed: foot ? Math.hypot(heroNow0.vx ?? 0, heroNow0.vz ?? 0) : player.speed }), 0, 100); // r156 طاقة بالمجهود الفعلي: وقوف/انتظار=0 (كانت تنزف 97→68 واقفًا)، سواقة/مشي/جري بمعدلات معلنة في drive-assist
   { var prevHour85 = game.hour; const prevHour = prevHour85; game.hour = (game.hour + dt / 150) % 24; // اليوم الكامل ~ ساعة لعب
     if (game.hour < prevHour) { const fr = Array.isArray(DATA.familyRange) && DATA.familyRange.length >= 2 ? DATA.familyRange : [100, 400];
       const need = Math.round(fr[0] + rnd() * Math.max(0, fr[1] - fr[0])); // نطاق economy.json لا أرقام صلبة تناقض البيانات
@@ -3762,6 +3891,14 @@ function step(dt) {
     const tAccel = t.vehicle.accel ?? (t.vehicle.speed - (t.prevSpeed ?? t.vehicle.speed)) / Math.max(dt, 1e-3);
     t.prevSpeed = t.vehicle.speed;
     if (t.mesh.userData.tailMat) t.mesh.userData.tailMat.emissiveIntensity = tAccel < -.6 ? 2.4 : .35;
+    { // غماز المرور: جهة اللفة المختارة قبل التقاطع وطول القوس،
+      // ميكروباص بيهدي لوقفة يغمز يمين وبابه مفتوح انتظار (hazard).
+      // طور لكل عربية من رقمها فلا يومض الأسطول كله معًا.
+      const sig = t.type === 'microbus' && (t._doorOpen > .02) ? 2
+        : t.type === 'microbus' && t._stopSoon ? 1
+        : signalFor(trafficGraph, t.vehicle);
+      t.mesh.userData.setIndicator?.(sig,
+        signalBlink(performance.now() / 1000 + (t.mesh.id % 7) * .37)); }
     // وقفة ركاب ميكروباص: باب منزلق + ناس تركب/تنزل للقريب بس
     // (microbus-boarding.mjs) — زحمة/تقاطع بلا باب مفتوح على الفاضي
     if (t.type === 'microbus') updateMicrobusStop(t, dt, actorX0, actorZ0);
@@ -4028,7 +4165,7 @@ function step(dt) {
       if (debtPaid > 0) slice?.ledger?.('سداد متأخرات من أجرة الدليفري (الدين نقص)', debtPaid, { cash: false });
       if (offersLive) slice.setJobStage('done', { sound: payout - debtPaid > 0 }); else if (payout - debtPaid > 0) slice?.event?.('fare');
       game.money += payout - debtPaid; game.trips++;
-      if (offersLive) { clearPassenger(); schedulePassengerOffer(3); } else newPassenger();
+      clearPassenger(); schedulePassengerOffer(3); // العرض التالي ببانر قبول/رفض دايمًا
       toastSaved(persist(), `اتسلّم الطلب! 📦 أجرة ${fare} ج${debtPaid > 0 ? ` — اتخصم ${debtPaid} ج متأخرات` : ''}`);
     }
   } else if (P && game.phase === 'pickup') {
@@ -4071,7 +4208,7 @@ function step(dt) {
       say(P.name, tip > 8 ? 'خد الباقي يا أسطى، تستاهل' : 'شكرًا يا أسطى، مع السلامة', 5);
       const alightTo = { x: P.to.x, z: P.to.z };
       startAlighting(alightTo); // r69 النزول بجسم الراكب الحالي قبل توليد/مسح التالي، لا جسم الجديد
-      if (offersLive) { clearPassenger(); schedulePassengerOffer(3); } else newPassenger();
+      clearPassenger(); schedulePassengerOffer(3); // العرض التالي ببانر قبول/رفض دايمًا
       toastSaved(persist(), fareToast); // بعد مسح المشوار: إعادة تحميل لا تبعث راكبًا دفع خلاص، وفشل الحفظ معلن
     }
   }
@@ -4187,6 +4324,7 @@ function step(dt) {
   const nKey = duskStep(dusk) * 4 + (foot ? 2 : 0) + (brake ? 1 : 0);
   if (nKey !== nightKey) { nightKey = nKey;
     lampGlowMat.emissiveIntensity = LAMPS.glowMax * dusk;
+    if (city.openingMat) city.openingMat.emissiveIntensity = LAMPS.glowMax * dusk; // شبابيك مضيئة/كرات لمبات ملحومة في خلايا الفتحات (aNight) بنفس شدة lampGlowMat القديمة
     lampPoolMat.opacity = LAMPS.poolOpacity * dusk; // مركز .52 يذوب للحافة السوداء بدل قرص .30 مقصوص
     if (window.__yaLampPools) window.__yaLampPools.visible = dusk > .01; // لا رسم لشفافية صفر نهارًا
     if (city.spillMesh) city.spillMesh.visible = dusk > .01;
@@ -4198,6 +4336,14 @@ function step(dt) {
     if (player.mesh.userData.tailMat) player.mesh.userData.tailMat.emissiveIntensity = brake ? 2.4 : foot ? .35 : .35 + .45 * dusk; // نور فرامل تامر: يولع مع الدوسة
     headlight.intensity = foot ? 0 : 160 * dusk; // مركون: النور مطفي
   }
+  { // انتظار التاكسي طول ركوب/نزول الراكب والباب بيتحرك، وتكة
+    // الريليه مع كل ومضة صاعدة بس (خنق المحرك يمنع التكديس)
+    const hazard = !!rideAnim && !foot;
+    const blink = hazard && signalBlink(performance.now() / 1000);
+    player.mesh.userData.setIndicator?.(hazard ? 2 : 0, blink);
+    if (blink && !window.__indBlinkPrev && !gamePaused && game.started)
+      slice?.sfx?.('indicator');
+    window.__indBlinkPrev = blink; }
   headlight.position.set(player.pos.x, 0.68, player.pos.z); // ارتفاع فانوس سيدان حقيقي
   headlight.target.position.set(
     player.pos.x - Math.sin(player.heading) * 34, 0,
@@ -4598,6 +4744,9 @@ function animate() {
     if (ph?.offer && offerCandidate?.offered) { const pm = Math.round(roadDist(player.pos, offerCandidate.at)); ph.offer.pickupM = pm; ph.offer.etaMin = pm / 480; const rb = player.heading - Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)); ph.offer.dirArrow = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((rb % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) / (Math.PI/4)) % 8]; } // r76 سهم حي مع المسافة لا مجمد لحظة العرض
     if (ph?.activeJob?.stage === 'pickup' && game.passenger) { const pm = Math.round(roadDist(player.pos, game.passenger.at)); ph.activeJob.pickupM = pm; ph.activeJob.etaMin = pm / 480; }
   }
+  if (game.started && slice?.heroCtl && slice.heroCtl.mode !== heroMode) { // r156 شفاء ذاتي قبل الخطوة: وضع محلي foot وheroCtl drive = مشي ميت سرعة0 ومسافة تاكسي ثابتة
+    if (heroMode === 'drive') slice.setCarry?.('none');
+    slice.setMode?.(heroMode); }
   let heroResult = null; try { heroResult = slice?.frame(sliceFrame); } catch (e) { frameFault('slice', e); }
   if (heroResult?.ok === false && slice?.heroCtl) { // رفض الشريحة لا يفك مزامنة الوضع/الجسم
     heroMode = slice.heroCtl.mode; heroMesh.visible = game.started && heroMode === 'foot'; }
@@ -4679,7 +4828,7 @@ function animate() {
     poseHeroDrive(seatedHero, player.steer, seatedGearT, {
       throttle: (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0,
       brake: (keys.ArrowDown || keys.KeyS || touch.brake) ? 1 : 0,
-      clutch: gearboxMode === 'manual' && (keys.ShiftLeft || keys.ShiftRight || touch.clutch || clutchPulseS > 0) ? 1 : 0,
+      clutch: gearboxMode === 'manual' && (touch.clutch || clutchPulseS > 0) ? 1 : 0, // رجل الدبرياش على الزر الصريح/النبضة بس
       pitch: passengerMotion.pitch, roll: passengerMotion.roll,
       gripLoad: clamp(Math.abs(vehicle.lateralAccel ?? 0) / 7
         + Math.max(0, -(vehicle.accel ?? 0)) / 14, 0, 1) }); // قبضة تشد في الملف/الفرملة
@@ -4692,13 +4841,17 @@ function animate() {
     if (rideAnim?.kind === 'alight' && rideAnim.castId)
       suppressed.add(rideAnim.castId);
     if (!gamePaused) castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
-  try { renderer.render(scene, camera); } catch (e) { frameFault('render', e, true); }
-  if (!animate.firstFrame) { animate.firstFrame = true; window.__touhaBootAt = Date.now();
+  let rendered = false;
+  try { renderer.render(scene, camera); rendered = true; } catch (e) { frameFault('render', e, true); }
+  // مراجعة r156: render رامٍ كان يفعّل زر البدء واللودر «جاهز» فوق
+  // لعبة غير مرئية تحفظ تقدمًا أعمى؛ الجاهزية لفريم مرسوم فعلًا،
+  // وفشل عابر ينجح في فريم بعده يفعّلها وقتها.
+  if (rendered && !animate.firstFrame) { animate.firstFrame = true; window.__touhaBootAt = Date.now();
     const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
     if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
 }
-window.__yaState = () => ({ speedKmh: Math.round(Math.abs(player.speed) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }); // r92 حالة عربية حقيقية للوج التشخيص
-if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
+window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, gearbox: gearboxMode, manualGear, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
+clearPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // قبل البدء لا راكب مكشوف: أول عرض بعد البدء ببانر قبول/رفض // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 
 const onResize = () => {

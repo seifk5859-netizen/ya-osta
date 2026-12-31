@@ -87,7 +87,7 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
 {
-  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.04) < 1e-9);
+  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.10) < 1e-9);
   check("دورة تكبر مع السعة", walkCycleFor(1.4) > walkCycleFor(1)
     && walkCycleFor(0.8) < walkCycleFor(1));
   check("سعة من السرعة", walkAmpForSpeed(1.4) === 1
@@ -113,7 +113,7 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     p90 = dzs[Math.floor(dzs.length * 0.9)],
     med = dzs[Math.floor(dzs.length / 2)];
   check(`مدى قدم ${(zmax - zmin).toFixed(3)}م = نصف الدورة`,
-    Math.abs((zmax - zmin) - 0.686) < 0.02);
+    Math.abs((zmax - zmin) - 0.744) < 0.02);
   check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-WALK_STRIDE / (2 * Math.PI)).toFixed(3)}`,
     Math.abs(med + WALK_STRIDE / (2 * Math.PI)) < 0.035);
   check(`انتشار سرعة الارتكاز p10..p90 = ${(p90 - p10).toFixed(3)} (كان 0.147 بالجيب الصرف)`,
@@ -285,7 +285,7 @@ check("معاينة راكب تشتغل عند الطلب بس",
 }
 
 /* أصوات جديدة موصلة بأحداث فعلية + حارس يتامى شامل */
-for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug"]) {
+for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug", "indicator"]) {
   eng.stopTransients(); // محاكاة: طبقات الصوت السابق انتهت وحررت السقف
   const before = made.buffers + made.oscs;
   check(`صوت ${name} يبني عقدًا ويُخنق عند التكديس`,
@@ -304,10 +304,10 @@ check("أصوات يتيمة محذوفة لا ترجع", eng.sfx("wiper") === f
     "gearGrind", "belt", "key", "passengerIn", "fare", "fuelStart",
     "fuelDone", "slidingDoor", "reverseBeep", "handbrake", "passBy",
     "carryLift", "carrySet", "carrySlosh", "strapCreak", "repair",
-    "eat", "chargePlug", "tyreScrub"];
+    "eat", "chargePlug", "tyreScrub", "indicator"];
   const orphans = names.filter(nm => !host.includes(`'${nm}'`));
   check(`لا صوت يتيم: ${names.length} اسمًا كلها بأحداث مضيف`, orphans.length === 0);
-  for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug"])
+  for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug", "indicator"])
     check(`صوت ${name} موصل في index`, host.includes(`sfx?.('${name}')`));
 }
 

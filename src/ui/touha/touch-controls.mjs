@@ -259,6 +259,34 @@ export function reduceTouchEvent(state, ev = {}) {
   }
   return state;
 }
+// Mode switch (drive <-> foot) must not kill a finger that is still
+// physically down on a shared pedal/direction button (r156 live: walk
+// speed 0, taxi distance stuck at 2 m after exiting — a full reset on
+// setMode erased the held forward/gas pointer and no new pointerdown
+// ever arrives for a finger that never lifted, so walking/driving
+// stayed dead until lift + re-press). The same four buttons mean
+// gas/brake/steer driving and forward/back/strafe on foot, so their
+// held pointers carry over. Mode-only state does not: clutch (hidden
+// on foot), run latch, edge buttons and steer drag are cleared, and
+// the handbrake latch (parking state) is preserved as before.
+export function reduceModeSwitch(state) {
+  if (!state?.held || !state?.edge) return state;
+  for (const k of ['clutch', 'run', 'handbrake']) state.held[k]?.clear();
+  for (const k of EDGE) state.edge[k]?.clear();
+  for (const k of EDGE) state.slideEdge?.[k]?.clear();
+  state.slideHeld?.handbrake?.clear(); state.slideHeld?.run?.clear();
+  state.slideSuppressed?.handbrake?.clear(); state.slideSuppressed?.run?.clear();
+  state.runLatch = false; state.fired = [];
+  state.steerDrag = {}; state.steerStash = {}; state.steerPointer = null;
+  state.edgeOrigin?.clear();
+  // active = exactly the pointers still held on shared buttons
+  state.active = new Set();
+  for (const k of ['gas', 'brake', 'left', 'right'])
+    for (const pid of state.held[k] ?? []) state.active.add(pid);
+  state.lastSteer = state.held.left?.size && state.held.right?.size ? state.lastSteer
+    : state.held.right?.size ? 1 : state.held.left?.size ? -1 : 0;
+  return state;
+}
 export function deriveDriveInput(state) {
   if (!state?.held) return { gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false, clutch: false };
   const h = state.held;
@@ -679,7 +707,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
       if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة
-      mode = next; reduce('reset', 0, null); applyMode(); emit(); return mode; },
+      mode = next; reduceModeSwitch(state); applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
     get mode() { return mode; },
     setInteract(ctx) { if (destroyed) return false; // نداء كل فريم آمن مخنوق: لا كتابة DOM بلا تغيير
       if (ctx !== null && ctx === lastFrozenCtx) return false; // نفس المرجع المجمد = نفس السياق حتمًا
