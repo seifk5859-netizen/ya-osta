@@ -909,6 +909,27 @@ export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
 }
 
 /**
+ * r260 (تامر): تصفير نور الفرملة لحظة إخفاء العربية بالـcull.
+ * حلقة المضيف بتلف على النشطين بس، فحالة مولعة بتتجمد وهي
+ * مخفية وترجع مرئية بمستوى قديم (مقاس: أول فريم راجع وهي
+ * بتتسارع level=0.917، وخطوة parked واحدة بتسيب 0.5 لأن dt
+ * مقصوص 0.1). التصفير فوري لأن المخفي لا يُرى، وstoppedFor
+ * يتحفظ فلا يرجع وقوف >30ث مولعًا من جديد، والواقف عند إشارة
+ * يولع تاني بصعود طبيعي 8/ث عند رجوعه. قاعدة الذيل مصدرها
+ * واحد هنا فلا تختلف قيمة الـcull عن حلقة النشطين.
+ */
+export function parkBrakeLight(state) {
+  const prev = state && typeof state === 'object' ? state : {};
+  return { level: 0, on: false, onFor: 0,
+    stoppedFor: Number.isFinite(prev.stoppedFor) ? Math.max(0, prev.stoppedFor) : 0 };
+}
+export function brakeTailEmissive(level, dusk) {
+  const l = Number.isFinite(level) ? clamp(level, 0, 1) : 0;
+  const dk = Number.isFinite(dusk) ? clamp(dusk, 0, 1) : 0;
+  return (.35 + .45 * dk) + (2.05 - .45 * dk) * l;
+}
+
+/**
  * خطوة محاكاة واحدة لكل العربيات من لقطة واحدة (لا ترتيب يفرق).
  * اللفة قوس دائري بمسافة طريق حقيقية (لا قفزة 4.81م)، وأولوية التقاطع أعلاه.
  */
