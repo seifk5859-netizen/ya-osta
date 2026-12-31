@@ -136,7 +136,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const b = doc.createElement('button');
     b.type = 'button'; b.dataset.app = app;
     b.addEventListener('click', () => { if (destroyed) return; if (hudStale) { refuseStale129('app', 'تبويب قديم — حدّث الصفحة عشان تبدّل تطبيق الموبايل'); return; } if (hudPaused) { refusePaused131('app', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تبدّل تطبيق الموبايل'); return; } // pausedBtns131 بوز/stale: لا تبديل ولا مسح unread، وبسبب مكتوب بدل زر ميت (القفل من زر الموبايل/Escape)
-      confirmSend = null; const was = phone.open; openApp(phone, app); msg.textContent = '';
+      disarmConfirms134(); const was = phone.open; openApp(phone, app); /* confirmAppSwitch139 تبديل التطبيق كان يفك تأكيد الإرسال بس ويسيب تأكيد إلغاء مسلّحًا: تسليح في تطبيق الشغل ولفة في البيت ورجوع جوه 4ث ودوسة واحدة تلغي بلا تأكيد جديد، ولافتة متأكد عايشة على الشريط وانت في تطبيق تاني */ msg.textContent = '';
       if (!was && phone.open) try { onToggle?.(true); } catch {}
       else if (was && !phone.open) try { onToggle?.(false); } catch {} // بطارية ماتت والموبايل مفتوح: قفل مُبلَّغ للمضيف لا صامت
       render(true); }); // فتح من زر تطبيق يبلّغ المضيف زي زر الموبايل
@@ -533,7 +533,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   }
 
   let refusalAt122 = 0, refusalKey122 = ''; // phoneRefusal122 رفض فتح الموبايل كان صامتًا: stale/بوز بلا أي إشارة، ورسالة البطارية/فشل التطبيق جوه لوحة مقفولة (msg ابن panel) فلا تُرى — لعب رفاعي seq638: P والنقر والمزدوج وEnter بلا فتح وبلا سبب مكتوب
-  const refusePhone122 = (key, text) => { confirmSend = null; msg.textContent = text; const now122 = Date.now(); if (key !== refusalKey122 || now122 - refusalAt122 >= 2000) { refusalKey122 = key; refusalAt122 = now122; try { onToast?.(text); } catch {} } render(true); }; // phoneRefusal122 سبب الرفض بتوست مرئي بره اللوحة، وخنق ثانيتين لنفس السبب فدوس P المتكرر لا يعيد إعلان aria-live كل مرة
+  const refusePhone122 = (key, text) => { disarmConfirms134(); /* رفض فتح الموبايل (ميت/بوز/stale) كان يفك تأكيد الإرسال بس ويسيب تسليح إلغاء الشريط حيًا ورا سبب الرفض */ msg.textContent = text; const now122 = Date.now(); if (key !== refusalKey122 || now122 - refusalAt122 >= 2000) { refusalKey122 = key; refusalAt122 = now122; try { onToast?.(text); } catch {} } render(true); }; // phoneRefusal122 سبب الرفض بتوست مرئي بره اللوحة، وخنق ثانيتين لنفس السبب فدوس P المتكرر لا يعيد إعلان aria-live كل مرة
   const togglePhone = () => {
     if (destroyed) return;
     if (hudStale && !phone.open) { refusePhone122('stale', 'تبويب قديم — حدّث الصفحة عشان تفتح الموبايل ⚠️'); return; } /* r85 تبويب قديم لا يفتح من زر الموبايل، وphoneRefusal122 يقول ليه بدل الصمت */
@@ -559,7 +559,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (hudPaused) { refuseOffer124('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان ترد على العرض'); return; }
       if (batteryDead(phone)) { refuseOffer124('battery', 'الموبايل فصل شحن — اشحنه في العربية عشان ترد على العرض'); return; } // offerRefusal124 بانر مخفي على ميت، ودوسة Y/N تستحق سببًا مكتوبًا لا صمتًا
       const offerApp = phone.offer.kind === 'delivery' ? 'delivery' : 'job';
-      if (phone.open && phone.app !== offerApp) { openApp(phone, offerApp); msg.textContent = 'فتحتلك تطبيق العرض — شوفه ودوس Y قبول أو N رفض 🚖'; try { onToggle?.(true); } catch {} render(true); return; } // r72 Y لا يرفض بصمت: يفتح تطبيق العرض
+      if (phone.open && phone.app !== offerApp) { disarmConfirms134(); openApp(phone, offerApp); /* فتح تطبيق العرض بـY/N تغيير سياق زي تبديل التطبيق: تأكيد إلغاء مسلّح لا يعيش وراه */ msg.textContent = 'فتحتلك تطبيق العرض — شوفه ودوس Y قبول أو N رفض 🚖'; try { onToggle?.(true); } catch {} render(true); return; } // r72 Y لا يرفض بصمت: يفتح تطبيق العرض
       respondUi(e.code === 'KeyY', true); } // ديسكتوب: قبول/رفض بلا ماوس وانت سايق WASD
   };
   doc.addEventListener?.('keydown', onKey);
