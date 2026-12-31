@@ -1260,6 +1260,38 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   };
   assert.ok(hill303(2) < 30, `6% descent gear2 holds ${hill303(2).toFixed(1)}`);
   assert.ok(hill303(5) > 30, `6% descent gear5 gains ${hill303(5).toFixed(1)}`);
+  // r306 idle fade: engine braking smoothsteps out between 1600
+  // and the 900 idle (implied rpm from speed+gear), so it no
+  // longer drags the car far below idle speed in gear. Manual 1st
+  // lifted off at 30 reached 3.5 km/h after 10 s in r303; idle
+  // speed in 1st is ~7, in 2nd ~14. The curve never rises, the
+  // car still stops on rolling resistance alone, and reverse
+  // settles near its ~5.9 km/h idle speed instead of braking to
+  // a halt. 5th at 60 (1538 rpm) is already inside the fade, so
+  // it coasts closer to neutral than r303's 41.7 — downshift for
+  // engine braking — but still separates from neutral.
+  const coast306 = (kmh, gear, secs = 10) => {
+    const v = freshCar(30); v.speed = kmh / 3.6; v.gear = gear;
+    let prev = v.speed, rose = false;
+    for (let i = 0; i < secs * 60; i++) {
+      stepVehicle(v, { manual: true }, 1 / 60);
+      if (Math.abs(v.speed) > Math.abs(prev) + 1e-9) rose = true;
+      prev = v.speed;
+    }
+    return { kmh: v.speed * 3.6, rose };
+  };
+  const g1_30 = coast306(30, 1), g2_30 = coast306(30, 2);
+  assert.ok(g1_30.kmh > 6 && g1_30.kmh < 9 && !g1_30.rose,
+    `gear1 30 lift-off 10 s settles near idle speed ${g1_30.kmh.toFixed(1)}`);
+  assert.ok(g2_30.kmh > 13 && g2_30.kmh < 17,
+    `gear2 30 lift-off 10 s settles near idle speed ${g2_30.kmh.toFixed(1)}`);
+  assert.equal(coast306(30, 1, 30).kmh, 0,
+    'gear1 lift-off still stops on rolling resistance');
+  const rev306 = coast306(-15, -1);
+  assert.ok(rev306.kmh < -3.5 && rev306.kmh > -6 && !rev306.rose,
+    `reverse lift-off settles near idle speed ${rev306.kmh.toFixed(1)}`);
+  assert.ok(g5 > 43 && g5 < coast303(0) - 5,
+    `gear5 60 inside fade, still under neutral: ${g5.toFixed(1)}`);
   // Class top speed drives frac: a 130 km/h microbus restored at
   // 32 km/h is in 2nd at ~2523, not the taxi's 2050.
   const bus295 = restoreVehicle(
