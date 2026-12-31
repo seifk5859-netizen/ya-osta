@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -211,7 +211,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // calls، chunkTris مقاسة 116884 فالسقف 118k لقياس رفاعي.
   assert.equal(city.stats.bumpSigns, 20);
   assert.equal(city.stats.bumpSignBoxes, 200);
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 118000,
+  // bk: 24 غطاء بالوعة + 24 شبكة تصريف في trim القائم +0 draw
+  // calls، chunkTris مقاسة 119102 فالسقف 121k لقياس رفاعي.
+  assert.equal(city.stats.manholes, 24);
+  assert.equal(city.stats.drainGrates, 24);
+  assert.equal(city.stats.drainageBoxes, 240);
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 121000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -1123,4 +1128,34 @@ test('لافتات تحذير مطب (bj): 20 لافتة، اتجاهان لكل
     }
   }
   assert.deepEqual(planBumpSigns(), signs); // حتمي بلا rnd
+});
+
+test('بالوعات وتصريف (bk): 24 غطاءً دائريًا/مربعًا و24 شبكة مجرى بره التقاطعات', () => {
+  const { manholes, grates } = planDrainage();
+  assert.equal(manholes.length, 24);
+  assert.equal(grates.length, 24);
+  assert.equal(manholes.filter(m => m.shape === 'round').length, 12);
+  assert.equal(manholes.filter(m => m.shape === 'square').length, 12);
+  for (const m of manholes) {
+    assert.equal(Math.abs(m.off), 1.75); // منتصف حارة
+    assert.ok(m.size >= .95 && m.height === .09);
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(m.along - c) >= 15, 'غطاء في صندوق تقاطع/زبرا');
+    if (m.axis === 'v') { assert.equal(m.x, m.off); assert.equal(m.z, m.along); }
+    else { assert.equal(m.z, 60 + m.off); assert.equal(m.x, m.along); }
+  }
+  for (const g of grates) {
+    assert.equal(Math.abs(g.off), 6.15); // مجرى جنب البردورة
+    assert.ok(Math.abs(g.off) + g.width / 2 < 7, 'شبكة بره الأسفلت');
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(g.along - c) - g.len / 2 >= 12, 'شبكة في صندوق تقاطع/زبرا');
+    if (g.axis === 'v') { assert.equal(g.x, g.off); assert.equal(g.z, g.along); }
+    else { assert.equal(g.z, 60 + g.off); assert.equal(g.x, g.along); }
+  }
+  // لا غطاء فوق شبكة ولا فوق مطب (bi)
+  for (const m of manholes) for (const g of grates)
+    assert.ok(Math.hypot(m.x - g.x, m.z - g.z) > 2);
+  for (const m of manholes) for (const b of planSpeedBumps())
+    assert.ok(m.axis !== b.axis || Math.abs(m.along - b.along) > 2);
+  assert.deepEqual(planDrainage(), { manholes, grates }); // حتمي بلا rnd
 });
