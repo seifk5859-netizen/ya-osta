@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, districtAtWavy, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -319,8 +319,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
   // الرفيع (عمق <=0.4م) 1,818 من 2,103: سطحه وجانباه lowDrop
   // في Low وحده؛ الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره.
-  assert.equal(city.stats.facadeLowDropQuads, 5454);
-  assert.equal(city.stats.facadeLowDropTris, 10908);
+  // جوانب عمود الركن/الحزام تبقى في Low (لا وجه عائم): الساقط
+  // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
+  assert.equal(city.stats.facadeLowDropQuads, 4668);
+  assert.equal(city.stats.facadeLowDropTris, 9336);
+  assert.ok(city.stats.lowSillQuads > 0, 'عتبات شبابيك دورَي الشارع في Low');
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -390,7 +393,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.curbPaintSegs, 252); // بلوكات مدهونة
   assert.equal(city.stats.curbBlocks, 276); // +24 منحدر تقاطع
   assert.equal(city.stats.curbRampBlocks, 24);
-  assert.equal(city.stats.curbTris, 2760);
+  assert.equal(city.stats.curbTris, 1752); // بلوك مدهون 3 أوجه بدل صندوق
   assert.equal(city.plan.colliders.filter(k =>
     ['fishing', 'railing-planter', 'curb-paint'].includes(k.kind)).length, 0);
   // شريحة أداء+مدينة: بلاطات مسطحة سطح quad ملحوم في خلايا
@@ -401,7 +404,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     city.stats.sideStreetSegs +
     city.stats.cornerPaving + city.stats.hopscotchCourts * 8 +
     city.stats.cornicheScallopSegs + 2 + city.stats.canalSegs * 3 + 1 +
-    city.stats.identityFlatSegs); // r185: قناة/ملعب + بلاط هوية
+    city.stats.identityFlatSegs + city.stats.alleyDashes +
+    city.stats.towelQuads + city.stats.foamQuads); // + داشات حارة قطرية/فوط/رغوة سطح quad
   // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك
   // مضيئة/كرات لمبات ملحومة في خلايا الفتحات بدل Mesh مدينة
   // كاملة: openingGlowTris = مضاء×2 + لمبات×8، وخامة الفتحات
@@ -679,7 +683,9 @@ test('عيادة ونادٍ وترعة وكوبري حي فوق معالم main 
     seg.z1 <= 8 || seg.z0 >= 52)); // لا ماء في ساحة البنزينة
   assert.ok(plan.canal.segments.length >= 5);
   const bridge = plan.bridges.find(b => b.id === 'hay-bridge');
-  assert.ok(bridge && bridge.height >= 6 && bridge.span >= 60);
+  assert.ok(bridge && bridge.height >= 6 && bridge.span >= 55);
+  assert.equal(bridge.deck.top, 6.5); assert.equal(bridge.deck.bottom, 5.4);
+  assert.equal(plan.bridgeStairs.length, 36); // 18 درجة/طرف بقائمة هادئة
   assert.equal(plan.landmarkSigns.length, 4); // عيادة + نادٍ + كوبري×وجهان
   assert.deepEqual(validatePlacement(plan), []);
   for (const seed of [7, 1, 42, 2026]) {
@@ -769,4 +775,55 @@ test('هوية شارع r181: بلاط أركان بألوان أحياء متم
   assert.deepEqual(validatePlacement(plan), []);
   assert.equal(plan.colliders.filter(k =>
     k.kind === 'bridge-portal' || k.kind === 'service-totem').length, 0);
+});
+
+test('جولة 13:15: صفر تداخل بلكونة×عمود وخدمات محجوزة وسلالم هادئة وبوابات بره الأسفلت', () => {
+  for (const seed of [20261230, 7, 1, 42, 2026]) {
+    const p = planCity(seed);
+    const pil = new Map();
+    for (const it of planStreetFrontage(p).items)
+      if (it.kind === 'pilaster') pil.set(it.building, it);
+    for (const bl of p.balconies.filter(b => b.faceKind === 'front')) {
+      const c = pil.get(bl.building);
+      const ovU = Math.min(Math.abs(bl.u) + bl.width / 2, Math.abs(c.u) + c.w / 2)
+        - Math.max(Math.abs(bl.u) - bl.width / 2, Math.abs(c.u) - c.w / 2);
+      const ovY = Math.min(bl.y + 1.04, c.h) - Math.max(bl.y + .11, 0);
+      assert.ok(!(ovU > 1e-9 && ovY > 0),
+        `seed ${seed} balcony ${bl.building} f${bl.floor} in pilaster ${ovU}`);
+      if (ovY > 0) assert.ok(-ovU >= .099, `clearance ${-ovU}`);
+    }
+    assert.deepEqual(validatePlacement(p), [], `seed ${seed}`);
+  }
+  // خدمات/جامع/مستشفى على قطع محجوزة ثابتة في كل بذرة مفحوصة
+  for (let seed = 0; seed < 200; seed++) {
+    const p = planCity(seed);
+    assert.deepEqual(p.services.map(sv => [sv.x, sv.z]), [[-79, 41], [101, 41]]);
+    for (const [x, z] of [[-79, 41], [101, 41], [-41, 41], [79, -19]])
+      assert.ok(!p.buildings.some(b => b.x === x && b.z === z),
+        `seed ${seed} مبنى فوق قطعة محجوزة ${x},${z}`);
+    assert.deepEqual(validatePlacement(p), [], `seed ${seed}`);
+  }
+  // سلالم كوبري الحي: قائمة <=.36م من الأرض للسطح، وgroundHeightAt
+  const tops = [...new Set(plan.bridgeStairs.map(st => st.top))].sort((a, b) => a - b);
+  assert.equal(tops.length, 18);
+  assert.ok(tops[0] - .18 <= .36 && 6.5 - tops[17] <= .36);
+  for (let i = 1; i < 18; i++) assert.ok(tops[i] - tops[i - 1] <= .36);
+  assert.equal(groundHeightAt(plan, 0, -29.85), 6.5); // فوق الشارع الرئيسي
+  assert.ok(groundHeightAt(plan, -31.7, -29.85) < 1); // أدنى درجة غربًا
+  assert.equal(groundHeightAt(plan, 0, 0), null);
+  assert.ok(!plan.colliders.some(c => c.kind === 'bridge-stair'));
+  assert.equal(plan.colliders.filter(c => c.kind === 'bridge-step').length, 36);
+  // أعمدة البوابات بره الأسفلت والمباني، وPOI بنقاط تفاعل بره الأسفلت
+  assert.equal(plan.gates.length, 3);
+  for (const c of plan.colliders.filter(k => k.kind === 'gate-pillar'))
+    for (const rc of plan.roadCenters)
+      assert.ok(c.maxX <= rc - 7 || c.minX >= rc + 7 ||
+        c.maxZ <= rc - 7 || c.minZ >= rc + 7, 'عمود بوابة على أسفلت');
+  assert.ok(plan.pois.length >= 12);
+  for (const poi of plan.pois) {
+    assert.ok(poi.spot && Number.isFinite(poi.spot.x), poi.id);
+    for (const rc of plan.roadCenters)
+      assert.ok(Math.abs(poi.spot.x - rc) >= 7 || Math.abs(poi.spot.z - rc) >= 7,
+        `spot ${poi.id} على أسفلت`);
+  }
 });

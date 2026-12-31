@@ -70,8 +70,11 @@ export const HOSPITAL = { name: 'مستشفى النور', x: 77.75, z: -18,
   rect: { minX: 69.5, maxX: 86, minZ: -27, maxZ: -9 }, h: 12.4 };
 export const GATES = [
   { id: 'popular', name: 'بوابة الحتة الشعبية', x: -60, z: -30, axis: 'x', color: 0xa85f46 },
-  { id: 'upscale', name: 'بوابة الحي الراقي', x: 60, z: 90, axis: 'x', color: 0x7d8b74 },
-  { id: 'residential', name: 'بوابة الحي السكني', x: 0, z: 90, axis: 'z', color: 0xc9a06a },
+  // أعمدة البوابات في الحارات البينية لا على الأسفلت: الراقي فوق
+  // x=60 عند حارة z=150 (كانت عند تقاطع z=90 فعموداها على الأسفلت)،
+  // والسكني فوق z=90 عند حارة x=-30 (كانت عند تقاطع x=0).
+  { id: 'upscale', name: 'بوابة الحي الراقي', x: 60, z: 150, axis: 'x', color: 0x7d8b74 },
+  { id: 'residential', name: 'بوابة الحي السكني', x: -30, z: 90, axis: 'z', color: 0xc9a06a },
 ];
 export function planLandmarks() {
   return { mosque: MOSQUE, hospital: HOSPITAL, gates: GATES,
@@ -125,9 +128,14 @@ function planOpenings(buildings) {
           : kind === 'side' && f < 7 ? [cornerSign * 3 * span / 8] : [];
         for (const u of bays) {
           if (balconyUs.includes(u)) {
-            balconies.push({ building: bi, face, faceKind: kind, u, floor: f, y: f * 3.1,
-              width: 3.4, depth: 1.35, ...at(u) });
-            push({ kind: 'door', floor: f, u, y: f * 3.1 + 1.33, w: 1.15, h: 2.25,
+            // مركز البلكونة الأمامية لا يقترب من عمود الركن: حافة
+            // العمود الداخلية عند span/2-.53، فالسقف span/2-2.33
+            // يترك خلوص .10م (كان 366 بلكونة تخترق العمود حتى .35م).
+            const bu = kind === 'front'
+              ? Math.sign(u) * Math.min(Math.abs(u), span / 2 - 2.33) : u;
+            balconies.push({ building: bi, face, faceKind: kind, u: bu, floor: f, y: f * 3.1,
+              width: 3.4, depth: 1.35, ...at(bu) });
+            push({ kind: 'door', floor: f, u: bu, y: f * 3.1 + 1.33, w: 1.15, h: 2.25,
               lit: lit(f, u), shutter: false });
           } else push({ kind: 'window', floor: f, u, y: f * 3.1 + 1.7, w: 1.3, h: 1.5,
             lit: lit(f, u), shutter: shut(f, u) });
@@ -148,15 +156,24 @@ export function planCity(seed = 20261230) {
   // قطع محجوزة بلا مباني: بنزينة (ربع بلوك 30,30)، ميدان حي (-41,-41)، حديقة صغيرة (101,101)
   const reserved = [
     { x: 41, z: 41, kind: 'gas' }, { x: -41, z: -41, kind: 'square' }, { x: 101, z: 101, kind: 'garden' },
+    // قطع الخدمات/المعالم محجوزة قبل المباني فلا تُزرع فوق مبنى في
+    // أي بذرة (كانت الخدمتان تتجولان والجامع/المستشفى فوق مبنى في
+    // ~99.6% من البذور). كل قطعة جديدة تستهلك سحبة فراغ واحدة كما
+    // كانت تفعل في البذرة الافتراضية فخريطتها ثابتة حرفيًا.
+    { x: -79, z: 41, kind: 'clinic' }, { x: 101, z: 41, kind: 'club' },
+    { x: -41, z: 41, kind: 'mosque' }, { x: 79, z: -19, kind: 'hospital' },
   ];
   const isReserved = (x, z) => reserved.some(r => r.x === x && r.z === z);
+  const isLegacyReserved = (x, z) => reserved.some(r => r.x === x && r.z === z &&
+    (r.kind === 'gas' || r.kind === 'square' || r.kind === 'garden'));
   let shopCursor = Math.floor(rnd() * SHOPS.length);
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
     for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
       for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
         const x = bx + ox, z = bz + oz;
-        if (isReserved(x, z)) continue;
-        if (rnd() < .06) continue; // أرض فاضية
+        if (isLegacyReserved(x, z)) continue;
+        const emptyRoll = rnd(); // سحبة واحدة لكل قطعة غير قديمة الحجز
+        if (isReserved(x, z) || emptyRoll < .06) continue; // محجوزة/أرض فاضية
         const dist = districtAt(x, z);
         const floors = dist.minFloors + Math.floor(rnd() * (dist.maxFloors - dist.minFloors + 1));
         const w = 15 + rnd() * 5, d = 15 + rnd() * 5, h = floors * 3.1;
@@ -243,8 +260,8 @@ export function planCity(seed = 20261230) {
     minZ: MOSQUE.minaret.z - 1.4, maxZ: MOSQUE.minaret.z + 1.4, kind: 'minaret' });
   colliders.push({ ...HOSPITAL.rect, kind: 'hospital' });
   for (const g of GATES) for (const side of [-1, 1]) {
-    const px = g.axis === 'x' ? g.x + side * 8.6 : g.x + side * 8.6;
-    const pz = g.axis === 'x' ? g.z : g.z;
+    const px = g.axis === 'x' ? g.x + side * 8.6 : g.x;
+    const pz = g.axis === 'x' ? g.z : g.z + side * 8.6;
     colliders.push({ minX: px - .8, maxX: px + .8, minZ: pz - .8, maxZ: pz + .8, kind: 'gate-pillar' });
   }
   // بلاطة الكورنيش نفسها (تمارا): العربية ما تغوصش فيها ولا توصل لحافة البحر؛
@@ -272,26 +289,8 @@ export function planCity(seed = 20261230) {
   // خدمات وجامع وبوابات أحياء وقناة وكوبري (جولة 12:45، رد seq874):
   // إضافات حتمية على قطع فاضية فعلًا بلا استهلاك rnd، فخريطة
   // المباني/المحلات/المرور ثابتة حرفيًا ولا شريحة زميل تُمس.
-  const occupiedSlots = new Set(buildings.map(b => `${b.x},${b.z}`));
-  const emptySlots = [];
-  for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
-    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
-      for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
-        const x = bx + ox, z = bz + oz;
-        if (!occupiedSlots.has(`${x},${z}`) && !isReserved(x, z) &&
-            !(x === -41 && z === 41) && !(x === 79 && z === -19)) emptySlots.push({ x, z }); // لا خدمة فوق جامع/مستشفى main
-      }
-  const usedSlots = new Set();
-  const takeSlot = (px, pz, face) => {
-    // قطعة شرقية (x≡41 mod 60) واجهتها شارع شرقي وغربية (19) غربي:
-    // نفضّل مطابقة الوجه للشارع على القرب حتى لا تفتح خدمة على حارة.
-    const streetFace = q => (((q.x % 60) + 60) % 60 === 41 ? 'E' : 'W');
-    const slot = emptySlots.filter(q => !usedSlots.has(`${q.x},${q.z}`))
-      .sort((a, b) => (Math.hypot(a.x - px, a.z - pz) + (streetFace(a) === face ? 0 : 45)) -
-        (Math.hypot(b.x - px, b.z - pz) + (streetFace(b) === face ? 0 : 45)))[0];
-    if (slot) usedSlots.add(`${slot.x},${slot.z}`);
-    return slot || { x: px, z: pz };
-  };
+  // الخدمتان على قطعتيهما المحجوزتين مباشرة: موضع ثابت في كل بذرة
+  // ووجه شرقي على شارع فعلي، بلا تجوال ولا زرع فوق مبنى.
   const SERVICE_DEFS = [
     { kind: 'clinic', name: 'الوحدة الصحية', pref: [-79, 41], face: 'E', w: 16, d: 13, h: 6.2,
       color: 0xe8f4f8, roof: 0x2e7d8c, signBg: '#ffffff', signFg: '#0a6e8c' },
@@ -300,7 +299,7 @@ export function planCity(seed = 20261230) {
   ];
   const services = [], landmarkSigns = [];
   SERVICE_DEFS.forEach((def, i) => {
-    const slot = takeSlot(def.pref[0], def.pref[1], def.face);
+    const slot = { x: def.pref[0], z: def.pref[1] };
     const svc = { ...def, x: slot.x, z: slot.z,
       rect: { minX: slot.x - def.w / 2, maxX: slot.x + def.w / 2,
         minZ: slot.z - def.d / 2, maxZ: slot.z + def.d / 2 } };
@@ -314,7 +313,7 @@ export function planCity(seed = 20261230) {
       y: svc.h + .85, bottom: svc.h + .3, // فوق خط السطح فلا تغطي شباكًا
       x: svc.x + dir[0] * (front + .18), z: svc.z + dir[1] * (front + .18) });
   });
-  const gates = []; // بوابات الأحياء من معالم main (GATES) لا تُكرر
+  const gates = GATES; // بوابات الأحياء: تُصدَّر في الخطة فالفحص/المينيماب يريانها
   // ترعة الحي: قناة ماء بعرض 2م في حارة x=30 بين عمودي مبانٍ
   // (أضيق نصف فجوة مقاسة 1.05م فلا تلمس واجهة)، مقطوعة عند
   // الطرق العرضية (مصرف تحت الأسفلت) فمرور تمارا لا يُمس.
@@ -342,8 +341,22 @@ export function planCity(seed = 20261230) {
       if (Math.min(b, seg.z1) - Math.max(a, seg.z0) > 1)
         colliders.push({ kind: 'canal', minX: canal.x - .55, maxX: canal.x + .55,
           minZ: Math.max(a, seg.z0), maxZ: Math.min(b, seg.z1) });
-  bridges.push({ id: 'hay-bridge', name: 'كوبري الحي', x: 15, z: -29.85, span: 62,
-    height: 6.2, over: 'main-street+canal', from: 'السوق', to: 'شرق الترعة' });
+  // سطح أقصر شرقًا (ينتهي x=39) حتى يتسع سلم شرقي هادئ قبل أسفلت
+  // x=60، وسلالم 18 درجة بقائمة .351م بدل 7 بقائمة .86م (ميل
+  // 51°): غربي خطوة .9م حتى x=-32.2 وشرقي .75م حتى x=52.5.
+  const bridgeDeck = { minX: -16, maxX: 39, minZ: -31.45, maxZ: -28.25,
+    top: 6.5, bottom: 5.4 };
+  const bridgeStairs = [];
+  for (let i = 0; i < 18; i++) {
+    const top = .18 + (i + 1) * (6.5 - .18) / 18;
+    bridgeStairs.push({ side: 'west', minX: -32.2 + i * .9, maxX: -32.2 + (i + 1) * .9,
+      minZ: -31.45, maxZ: -28.25, top, bottom: top - .32 });
+    bridgeStairs.push({ side: 'east', minX: 52.5 - (i + 1) * .75, maxX: 52.5 - i * .75,
+      minZ: -31.45, maxZ: -28.25, top, bottom: top - .32 });
+  }
+  bridges.push({ id: 'hay-bridge', name: 'كوبري الحي', x: 11.5, z: -29.85, span: 55,
+    height: 6.2, over: 'main-street+canal', from: 'السوق', to: 'شرق الترعة',
+    deck: bridgeDeck, stairs: bridgeStairs });
   for (const cx of [-13, 13, 24, 36]) for (const cz of [-31.0, -28.7])
     colliders.push({ minX: cx - .55, maxX: cx + .55, minZ: cz - .55, maxZ: cz + .55,
       kind: 'bridge-column' });
@@ -352,13 +365,49 @@ export function planCity(seed = 20261230) {
       kind: 'bridge-tower' });
   for (const [ax0, ax1] of [[22.0, 23.4], [36.6, 38.0]]) // طرفا قوس القناة
     colliders.push({ minX: ax0, maxX: ax1, minZ: -31.45, maxZ: -28.25, kind: 'bridge-arch' });
-  for (const [sx0, sx1] of [[-20.9, -16], [46, 50.9]])
-    colliders.push({ minX: sx0, maxX: sx1, minZ: -31.45, maxZ: -28.25, kind: 'bridge-stair' });
+  // مصدّم لكل درجة بقمتها وقاعها: المضيف الذي يعامل top كأرضية
+  // داعمة يصعد، ومن يعاملها كتلة يبقى محجوبًا في الحارة كما كان.
+  // لا مصدّم سطح في colliders عمدًا: بلا عقد bottom عند المضيف
+  // سيغلق الشارع الرئيسي تحت الكوبري؛ السطح في bridge.deck و
+  // groundHeightAt تحت للمضيف يفعّله للبطل وحده.
+  for (const st of bridgeStairs)
+    colliders.push({ minX: st.minX, maxX: st.maxX, minZ: st.minZ, maxZ: st.maxZ,
+      kind: 'bridge-step', top: st.top, bottom: st.bottom });
   for (const face of ['S', 'N']) landmarkSigns.push({ building: -1, face,
     kind: 'bridge', name: 'كوبري الحي', atlasIdx: 22, offset: 0, w: 9, h: 1.05,
     thickness: .3, y: 7.05, bottom: 6.52, x: 0, z: -29.85 + (face === 'S' ? 1.85 : -1.85) });
-  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies, services, canal, landmarkSigns, landmarks: planLandmarks() };
+  const pois = [
+    ...services.map(sv => ({ id: sv.kind, kind: sv.kind, name: sv.name, x: sv.x, z: sv.z,
+      rect: sv.rect, spot: { x: sv.rect.maxX + 1.2, z: sv.z, face: 'E' } })),
+    { id: 'mosque', kind: 'mosque', name: MOSQUE.name, x: MOSQUE.x, z: MOSQUE.z,
+      rect: MOSQUE.rect, spot: { x: MOSQUE.x, z: 51.5, face: 'S' } },
+    { id: 'hospital', kind: 'hospital', name: HOSPITAL.name, x: HOSPITAL.x, z: HOSPITAL.z,
+      rect: HOSPITAL.rect, spot: { x: 68.6, z: HOSPITAL.z, face: 'W' } },
+    ...gates.map(g => ({ id: g.id, kind: 'gate', name: g.name, x: g.x, z: g.z,
+      spot: g.axis === 'x' ? { x: g.x + 10.5, z: g.z, face: 'W' }
+        : { x: g.x, z: g.z + 10.5, face: 'N' } })),
+    ...squares.map(q => ({ id: q.id || q.name, kind: 'square', name: q.name, x: q.x, z: q.z,
+      spot: q.id === 'main' ? { x: 9.5, z: 9.5, face: 'NW' }
+        : { x: q.x, z: q.z, face: 'S' } })),
+    { id: 'gas', kind: 'gas', name: 'بنزينة الحي', x: gas.x, z: gas.z, rect: gas.rect,
+      spot: { x: gas.x, z: gas.z, face: 'S' } },
+    { id: 'hay-bridge', kind: 'bridge', name: 'كوبري الحي', x: 11.5, z: -29.85,
+      spot: { x: -33.5, z: -29.85, face: 'E' } },
+  ];
+  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, bridgeStairs, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies, services, gates, pois, canal, landmarkSigns, landmarks: planLandmarks() };
 
+}
+
+// ارتفاع أرضية كوبري الحي عند نقطة: قمة الدرجة أو السطح، أو null
+// بره بصمته. عقد للمضيف: البطل يقف على top ويمشي تحت bottom،
+// والعربيات لا تستعملها فلا يُغلق الشارع تحت الكوبري.
+export function groundHeightAt(plan, x, z) {
+  const bridge = (plan.bridges || []).find(b => b.id === 'hay-bridge');
+  if (!bridge) return null;
+  const inside = r => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+  if (bridge.deck && inside(bridge.deck)) return bridge.deck.top;
+  const step = (plan.bridgeStairs || []).find(inside);
+  return step ? step.top : null;
 }
 
 // بردورة الشارع الرئيسي (x=0): بلوكات حجر مدهونة أبيض/أسود
@@ -437,6 +486,11 @@ export function validatePlacement(plan) {
     if (bl.depth > 1.45) violations.push(`balcony ${bl.building} too deep`);
     if (bl.faceKind === 'party' || bl.faceKind === 'back') violations.push(`balcony ${bl.building} inner`);
     if (bl.faceKind === 'front' && b.shop && bl.floor < 2) violations.push(`balcony ${bl.building} over sign`);
+    if (bl.faceKind === 'front') { // طرف البلكونة لا يخترق عمود الركن
+      const span = (bl.face === 'S' || bl.face === 'N') ? b.w : b.d;
+      if (Math.abs(bl.u) + bl.width / 2 > span / 2 - .53)
+        violations.push(`balcony-pilaster ${bl.building}`);
+    }
     const tipX = bl.x + dir[0] * bl.depth, tipZ = bl.z + dir[1] * bl.depth;
     for (const c of plan.roadCenters) {
       if (Math.abs(tipX - c) < ROAD_W / 2 && Math.abs(bl.x - c) >= ROAD_W / 2)
@@ -455,10 +509,18 @@ export function validatePlacement(plan) {
         violations.push(`service ${svc.kind} on horizontal road`);
     }
   }
+  for (const [rect, name] of [[MOSQUE.rect, 'mosque'], [HOSPITAL.rect, 'hospital']])
+    solids.forEach((r, i) => { if (overlaps(rect, r))
+      violations.push(`${name} overlaps building ${i}`); });
   for (const gate of plan.gates || []) for (const side of [-1, 1]) {
-    const cx = gate.x + side * 8.2; // عمود بوابة على رصيف لا أسفلت ولا مبنى
-    if (Math.abs(cx - gate.x) < ROAD_W / 2 + .7) violations.push(`gate ${gate.id} column on road`);
-    solids.forEach((r, i) => { if (cx > r.minX && cx < r.maxX && gate.z > r.minZ && gate.z < r.maxZ)
+    const px = gate.axis === 'x' ? gate.x + side * 8.6 : gate.x;
+    const pz = gate.axis === 'x' ? gate.z : gate.z + side * 8.6;
+    const pr = { minX: px - .8, maxX: px + .8, minZ: pz - .8, maxZ: pz + .8 };
+    for (const c of plan.roadCenters)
+      if ((pr.minX < c + ROAD_W / 2 && pr.maxX > c - ROAD_W / 2) ||
+          (pr.minZ < c + ROAD_W / 2 && pr.maxZ > c - ROAD_W / 2))
+        violations.push(`gate ${gate.id} column on road`);
+    solids.forEach((r, i) => { if (overlaps(pr, r))
       violations.push(`gate ${gate.id} column inside building ${i}`); });
   }
   if (plan.canal) for (const seg of plan.canal.segments) {
@@ -536,14 +598,14 @@ export function planIrregularMassing(plan) {
   // للقطعة الفاضية، شريحتان لكل ذراع ميدان) بدل خط مستقيم موازٍ للشبكة.
   const alleys = [];
   const ALLEY_C = [0xa85f46, 0xcbbfa5];
-  const curve = (pts, width, y, kind) => {
+  const curve = (pts, width, y, kind, color = null) => {
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
       const len = Math.hypot(x2 - x1, z2 - z1) + .35; // تداخل مفصل بلا فجوة
       const ry = Math.atan2(-(z2 - z1), x2 - x1);
       const x = (x1 + x2) / 2, z = (z1 + z2) / 2;
       alleys.push({ x, z, y, w: len, h: .07, d: width, ry, kind,
-        color: ALLEY_C[(alleys.length + (kind === 'square' ? 1 : 0)) % 2],
+        color: color ?? ALLEY_C[(alleys.length + (kind === 'square' ? 1 : 0)) % 2],
         corners: corners(x, z, len, width, ry) });
     }
   };
@@ -565,7 +627,39 @@ export function planIrregularMassing(plan) {
           const bend = Math.sin(t * Math.PI) * bow / Math.SQRT2;
           return [px + sz * bend, pz - sx * bend];
         });
-        curve(pts, 3.0, .185, 'lot'); // فوق بلاطة الرصيف (.18) بـ5سم
+        // حارة قطرية داكنة بعرض شارع جانبي (4.4م) تكسر الشبكة
+        // بصريًا بلا مساس بمحاور المرور: تُقبل فقط إن بقيت أركانها
+        // بره الأسفلت وجسمها بره المباني/الخدمات/المحلات (SAT)،
+        // وإلا ترجع لعرض المشاة 3م كما كانت.
+        const segBad = width => {
+          for (let i = 0; i + 1 < pts.length; i++) {
+            const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+            const len = Math.hypot(x2 - x1, z2 - z1) + .35;
+            const ry = Math.atan2(-(z2 - z1), x2 - x1);
+            const cs = corners((x1 + x2) / 2, (z1 + z2) / 2, len, width, ry);
+            if (cs.some(c => plan.roadCenters.some(rc =>
+              Math.abs(c.x - rc) < ROAD_W / 2 || Math.abs(c.z - rc) < ROAD_W / 2)))
+              return true;
+            const axes = [[1, 0], [0, 1], [Math.cos(ry), -Math.sin(ry)],
+              [Math.sin(ry), Math.cos(ry)]];
+            const hits = r => axes.every(([ax, az]) => {
+              const proj = ps => ps.map(q => q.x * ax + q.z * az);
+              const a = proj(cs), b2 = proj([{ x: r.minX, z: r.minZ },
+                { x: r.maxX, z: r.minZ }, { x: r.maxX, z: r.maxZ },
+                { x: r.minX, z: r.maxZ }]);
+              return Math.max(...a) > Math.min(...b2) &&
+                Math.max(...b2) > Math.min(...a);
+            });
+            if (plan.buildings.some(b => hits(b.rect)) ||
+              (plan.services || []).some(sv => hits(sv.rect)) ||
+              hits(plan.gas.rect) ||
+              plan.shopSpots.some(sp => hits({ minX: sp.x - .5, maxX: sp.x + .5,
+                minZ: sp.z - .5, maxZ: sp.z + .5 }))) return true;
+          }
+          return false;
+        };
+        if (!segBad(4.4)) curve(pts, 4.4, .185, 'lot', 0x3a3f44);
+        else curve(pts, 3.0, .185, 'lot');
       }
   for (const [cx, cz] of [[-41, -41], [101, 101]]) { // ميدان الحي/الجنينة
     const a = Math.PI / 6, dir = [Math.cos(a), Math.sin(a)], perp = [-Math.sin(a), Math.cos(a)];
@@ -647,7 +741,8 @@ export function planCityLife(plan) {
   const alleys = [];
   let corridors = 0, dropped = 0;
   const reservedBlock = (bx, bz) => (plan.reserved || [])
-    .some(r => Math.abs(r.x - bx) === 11 && Math.abs(r.z - bz) === 11);
+    .some(r => (r.kind === 'gas' || r.kind === 'square' || r.kind === 'garden') &&
+      Math.abs(r.x - bx) === 11 && Math.abs(r.z - bz) === 11);
   const addCorridor = (pts, width, y, kind, seedN) => {
     corridors++;
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -1204,6 +1299,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
   let ahwaSets = 0, flatQuadSegs = 0;
+  let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
   let shopBladeSigns = 0, identityFlatSegs = 0; // يفط عمودية + بلاط هوية r181
   let hopscotchCourts = 0, openingGlowTris = 0;
@@ -1463,8 +1559,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   beach.segments.forEach((sg, i) => {
     pushTrim(M(sg.x, 0.03, sg.z, 13.6, .55, sg.depth, sg.ry,
       -Math.atan(.85 / sg.depth)), new THREE.Color(SAND_C[i % 3]));
-    pushTrim(M(sg.x, -0.30, sg.shore - .2, 13.6, .07, 1.0, sg.ry),
-      new THREE.Color(0xeaf6fb)); // رغوة منحنية في trim
+    pushFlat(M(sg.x, -0.30, sg.shore - .2, 13.6, .07, 1.0, sg.ry),
+      new THREE.Color(0xeaf6fb)); // رغوة منحنية سطح quad
+    foamQuads++;
   });
   // أقواس بلاط ملوّنة على البلاطة تكسر استقامتها من الشارع: 9 أقواس
   // نصف قطر 6.5م، أقصاها شمالًا z=-200.3 فلا تلمس المقاعد (-200.95)
@@ -1748,7 +1845,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // سيف): quadان/بلكونة ملحومان في خلايا الفتحات، صفر draws.
     for (const bl of plan.balconies) {
       const bb = plan.buildings[bl.building];
-      if (bl.faceKind !== 'front' || bl.floor >= 6 ||
+      // أمامية حتى دور 5 كما كانت، وجانبية ركنية حتى دور 3 ترجع
+      // في Low (كانت تختفي فالركن نصف مكسور على موبايل سيف).
+      if (!((bl.faceKind === 'front' && bl.floor < 6) ||
+            (bl.faceKind === 'side' && bl.floor <= 2)) ||
           Math.abs(bb.x) > 41 || Math.abs(bb.z) > 101) continue;
       const dir = FACE_DIR[bl.face], tan = [dir[1], -dir[0]];
       const P = (u, y, n) => [bl.x + dir[0] * n + tan[0] * u, y,
@@ -1762,6 +1862,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
          P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
          rgb(0x9a8a70), [0, -1, 0]]); // بطن البلاطة
       balconyLowQuads += 2;
+      if (bl.faceKind === 'front' && bl.floor <= 4) {
+        // خدّان يغلقان حجم البلكونة في Low بدل صدر عائم من زاوية
+        // مائلة؛ إزاحة .012 للخارج تمنع z-fighting مع detail.
+        for (const sd of [-1, 1]) openingQuads.push(
+          [P(sd * (hw + .012), bl.y + .095, 0), P(sd * (hw + .012), bl.y + .095, bl.depth),
+           P(sd * (hw + .012), bl.y + .95, bl.depth), P(sd * (hw + .012), bl.y + .95, 0),
+           rgb(0xbfae94), [sd * tan[0], 0, sd * tan[1]]]);
+        balconyLowQuads += 2;
+      }
     }
   }
   for (let bi = 0; bi < plan.buildings.length; bi++) { const b = plan.buildings[bi];
@@ -2075,7 +2184,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const C = h => new THREE.Color(h);
     const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x3e2f22), canopyC = C(0xbfae94);
     // صندوق على واجهة مبنى: u إزاحة على الواجهة، n بروز من سطحها، w عرض، d عمق
-    const put = (b, u, y, n, w, h, d, color, mats = trimMats, colors = trimColors) => {
+    const put = (b, u, y, n, w, h, d, color, mats = trimMats, colors = trimColors, keepSides = false) => {
       const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
       const tan = [dir[1], -dir[0]];
       const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
@@ -2113,8 +2222,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const side1Q = [P(u1, y0, n1), P(u1, y0, n0), P(u1, y1, n0),
           P(u1, y1, n1), col, [tan[0], 0, tan[1]]]; // جانب u1
         if (lowDrop) {
-          topQ.lowDrop = side0Q.lowDrop = side1Q.lowDrop = true;
-          facadeLowDropQuads += 3;
+          // أعمدة/حزام الواجهة: جانبان يبقيان في Low فلا وجه عائم
+          // بلا سمك، والسطح وحده يسقط (لا يُقرأ من الشارع).
+          topQ.lowDrop = true;
+          if (!keepSides) side0Q.lowDrop = side1Q.lowDrop = true;
+          facadeLowDropQuads += keepSides ? 1 : 3;
         }
         openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
@@ -2170,7 +2282,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const it of frontage.items) {
       const b = plan.buildings[it.building];
       frontageQuadTris += put(b, it.u, it.y, it.n, it.w, it.h, it.d,
-        C(it.color).multiplyScalar(it.shade));
+        C(it.color).multiplyScalar(it.shade), trimMats, trimColors,
+        it.kind === 'pilaster' || it.kind === 'band');
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
     // البلكونات detail مخفية): قطعة أو قطعتان لثلث المباني بهاش
@@ -2186,10 +2299,24 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (let k = 0; k < nCloth; k++) {
         const u = (k - (nCloth - 1) / 2) * span2 / 3.4 +
           (((lh >>> (7 + k * 3)) % 9) - 4) * .12;
-        put(b, u, (b.floors - 1) * 3.1 - .55, .16,
-          .82 + ((lh >>> (10 + k * 2)) % 3) * .07,
-          1.0 + ((lh >>> (12 + k * 2)) % 3) * .08, .04,
-          C(LAUNDRY_C[(lh >>> (14 + k * 3)) % LAUNDRY_C.length]));
+        // وجهان quad بدل صندوق واجهة 8 مثلثات: سمك 4سم عند دور
+        // أخير لا يُقرأ، ونفس المقاس/اللون/الموضع.
+        const lw = .82 + ((lh >>> (10 + k * 2)) % 3) * .07;
+        const lhgt = 1.0 + ((lh >>> (12 + k * 2)) % 3) * .08;
+        const ly = (b.floors - 1) * 3.1 - .55;
+        const ldir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+        const ltan = [ldir[1], -ldir[0]];
+        const lfront = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+        const LP = (uu, yy, nn) => [b.x + ldir[0] * (lfront + nn) + ltan[0] * uu,
+          yy, b.z + ldir[1] * (lfront + nn) + ltan[1] * uu];
+        const lcol = rgb(LAUNDRY_C[(lh >>> (14 + k * 3)) % LAUNDRY_C.length]);
+        openingQuads.push(
+          [LP(u - lw / 2, ly - lhgt / 2, .18), LP(u + lw / 2, ly - lhgt / 2, .18),
+           LP(u + lw / 2, ly + lhgt / 2, .18), LP(u - lw / 2, ly + lhgt / 2, .18),
+           lcol, [ldir[0], 0, ldir[1]]],
+          [LP(u + lw / 2, ly - lhgt / 2, .14), LP(u - lw / 2, ly - lhgt / 2, .14),
+           LP(u - lw / 2, ly + lhgt / 2, .14), LP(u + lw / 2, ly + lhgt / 2, .14),
+           lcol, [-ldir[0], 0, -ldir[1]]]);
         laundryCloths++;
       }
     }
@@ -3078,7 +3205,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       else rect(glassArr, o.w, o.h, .025, pick < .2 ? curtainC : glassC);
       if (o.floor < 8 && o.faceKind !== 'party') { // تجويف غائر 0.30م: جوانب + عتبة (جانب الجار بلا تجويف: لا يُرى)
         const ow = o.w + .24, oh = o.h + .24, dark = frameC.map(v => v * .72);
-        revealQ.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
+        // عتبة الواجهة الأمامية دورَي الشارع في الأساسي فتظهر في
+        // Low (أقوى إشارة عمق عند مستوى العين) بدل detail؛ نقل
+        // لا نسخ فلا z-fighting في medium/high.
+        const sillArr = (o.faceKind === 'front' && o.floor === 1) ? glassQ : revealQ; // دور الشارع الأول وحده داخل سقف chunk
+        if (sillArr === glassQ) lowSillQuads++;
+        sillArr.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
           P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
         revealQ.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u - ow/2, o.y + oh/2, o.depth),
           P(o.u - o.w/2, o.y + o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), frameC,
@@ -3344,14 +3476,6 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           new THREE.Color(0xffffff));
       }
     }
-    for (const gate of plan.gates || []) {
-      for (const side of [-1, 1]) {
-        T(gate.x + side * 8.2, 4.5, gate.z, 1.4, 9, 1.4, gate.color); // عمود بوابة
-        T(gate.x + side * 8.2, 9.35, gate.z, 2.0, .7, 2.0, 0x2e7d6b); // تاج
-      }
-      T(gate.x, 9.0, gate.z, 18.4, 1.1, 1.3, gate.color); // عارضة فوق الطريق
-      T(gate.x, 9.85, gate.z, 12, .6, 1.0, 0x2e7d6b); // شريط علوي
-    }
     // قناة: ماء مسطح أزرق + ضفتان حجر + كباري مشاة صغيرة
     if (plan.canal) {
       for (const seg of plan.canal.segments) {
@@ -3371,12 +3495,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // كوبري الحي فوق الشارع الرئيسي والقناة (z=-30)
     {
       const deckY = 6.2, bz = -29.85;
-      T(15, deckY, bz, 62, .6, 3.2, 0xd8cfbc); // سطح الكوبري بعرض الحارة الفعلي
-      T(15, deckY - .55, bz, 62, .5, 2.6, 0xb8a888); // بطن/عارضة (خلوص 5.4م فوق الأسفلت)
+      T(11.5, deckY, bz, 55, .6, 3.2, 0xd8cfbc); // سطح أقصر شرقًا ليتسع السلم الهادئ
+      T(11.5, deckY - .55, bz, 55, .5, 2.6, 0xb8a888); // بطن/عارضة (خلوص 5.4م فوق الأسفلت)
       for (const side of [-1, 1]) {
-        T(15, deckY + 1.32, bz + side * 1.52, 62, .1, .1, 0x2e7d6b); // درابزين علوي
-        T(15, deckY + .75, bz + side * 1.52, 62, .07, .07, 0x546e7a);
-        for (let px = -14; px <= 44; px += 5.8)
+        T(11.5, deckY + 1.32, bz + side * 1.52, 55, .1, .1, 0x2e7d6b); // درابزين علوي
+        T(11.5, deckY + .75, bz + side * 1.52, 55, .07, .07, 0x546e7a);
+        for (let px = -14; px <= 38; px += 5.8)
           Q(px, deckY + .72, bz + side * 1.52, .14, 1.35, side > 0 ? 'S' : 'N', 0x37474f);
       }
       for (const cx of [-13, 13, 24, 36]) for (const side of [-1, 1])
@@ -3404,19 +3528,40 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         T(30 + Math.cos(a) * 7.5, 1.2 + Math.sin(a) * 4.1, bz,
           3.6, .65, 3.2, 0xb8a888, 0, a - Math.PI / 2);
       }
-      for (const [x0, sgn] of [[-16, -1], [46, 1]]) // سلالم الطرفين في الحارة
-        for (let i = 0; i < 7; i++)
-          T(x0 + sgn * (i * .7 + .35), deckY - .45 - i * .86, bz,
-            .72, .32, 3.2, 0xd8cfbc);
+      // سلالم هادئة من بيانات الخطة نفسها (18 درجة/طرف، قائمة
+      // .351م) فالصورة والمصدّمات لا ينحرفان، مع كمرة جانبية
+      // ودرابزين مائل لكل سلم بدل درجات عائمة.
+      for (const st of plan.bridgeStairs || [])
+        T((st.minX + st.maxX) / 2, st.top - .16, bz,
+          st.maxX - st.minX + .04, .32, 3.2, 0xd8cfbc);
+      for (const [cx2, run, sgn] of [[-24.1, 16.2, 1], [45.75, 13.5, -1]]) {
+        const rise = 6.5 - .18, len = Math.hypot(run, rise);
+        const ang = sgn * Math.atan2(rise, run);
+        for (const side of [-1, 1]) {
+          T(cx2, (6.5 + .18) / 2 - .42, bz + side * 1.55, len, .5, .12,
+            0x9a8f7a, 0, ang); // كمرة جانبية
+          T(cx2, (6.5 + .18) / 2 + .62, bz + side * 1.55, len, .08, .08,
+            0x2e7d6b, 0, ang); // درابزين مائل
+        }
+      }
     }
   }
 
   // حارات قطرية منحنية (قطع فاضية + ميدان/جنينة) سطح quad
   // ملحوم في خلايا الفتحات: بلا مصدّم فلا تكسر مسارًا ولا
   // تصادمًا، وصفر draw calls جديدة (pushFlat فوق).
-  for (const seg of irregular.alleys)
+  for (const seg of irregular.alleys) {
     pushFlat(M(seg.x, seg.y, seg.z, seg.w, seg.h, seg.d, seg.ry),
       new THREE.Color(seg.color));
+    if (seg.kind === 'lot' && seg.d > 4) { // داشات خط وسط الحارة القطرية
+      const dx = Math.cos(seg.ry), dz = -Math.sin(seg.ry);
+      for (let t = -seg.w / 2 + 1.2; t < seg.w / 2 - .6; t += 2.2) {
+        pushFlat(M(seg.x + dx * t, seg.y + .012, seg.z + dz * t,
+          1.1, .02, .18, seg.ry), new THREE.Color(0xf3ead8));
+        alleyDashes++;
+      }
+    }
+  }
   // حياة المدينة (planCityLife): حارات بينية سطح quad ملحوم،
   // وعربية كورنيش/فوطة/آيس بوكس صناديق trim. صفر draw calls
   // جديدة (خلايا قائمة).
@@ -3433,8 +3578,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         new THREE.Color(0x6d4c41)); // عمودا المظلة
   }
   for (const tw of cityLife.towels) {
-    pushTrim(M(tw.x, tw.y, tw.z, 1.7, .06, .85, tw.ry),
-      new THREE.Color(tw.color)); // فوطة على الرمل المحسوب
+    pushFlat(M(tw.x, tw.y, tw.z, 1.7, .06, .85, tw.ry),
+      new THREE.Color(tw.color)); // فوطة سطح quad على الرمل المحسوب
+    towelQuads++;
     if (tw.cooler)
       pushTrim(M(tw.coolerX, tw.coolerY, tw.coolerZ, .45, .44, .45, tw.ry),
         new THREE.Color(0xe8f0f2)); // آيس بوكس
@@ -3507,10 +3653,28 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (const b of planMainStreetCurbs()) {
     const base = b.kind === 'ramp' ? 0xb8ab90
       : b.paint === 'white' ? 0xf4efe2 : 0x23262a;
-    pushTrim(M(b.x, b.top / 2, b.z, b.width, b.top, b.len),
-      new THREE.Color(base).multiplyScalar(.92 + hash01(b.z * 10 + b.side) * .08));
+    const col = new THREE.Color(base)
+      .multiplyScalar(.92 + hash01(b.z * 10 + b.side) * .08);
+    if (b.kind === 'ramp') { // منحدرات التقاطع صناديق كما هي
+      pushTrim(M(b.x, b.top / 2, b.z, b.width, b.top, b.len), col);
+      curbRampBlocks++;
+    } else {
+      // بلوك مدهون 3 أوجه (سطح+وجه أسفلت+وجه رصيف) بدل صندوق
+      // 10 مثلثات: وجها الطرفين داخل فاصل مونة 4سم لا يُقرآن.
+      const cc = [col.r ?? 1, col.g ?? 1, col.b ?? 1];
+      const x0 = b.x - b.width / 2, x1 = b.x + b.width / 2;
+      const z0 = b.z - b.len / 2, z1 = b.z + b.len / 2;
+      openingQuads.push(
+        [[x0, b.top, z0], [x1, b.top, z0], [x1, b.top, z1], [x0, b.top, z1], cc, [0, 1, 0]],
+        [[b.x - b.side * b.width / 2, 0, z0], [b.x - b.side * b.width / 2, 0, z1],
+         [b.x - b.side * b.width / 2, b.top, z1], [b.x - b.side * b.width / 2, b.top, z0],
+         cc, [-b.side, 0, 0]],
+        [[b.x + b.side * b.width / 2, 0, z1], [b.x + b.side * b.width / 2, 0, z0],
+         [b.x + b.side * b.width / 2, b.top, z0], [b.x + b.side * b.width / 2, b.top, z1],
+         cc, [b.side, 0, 0]]);
+      curbPaintSegs++;
+    }
     curbBlocks++;
-    if (b.kind === 'ramp') curbRampBlocks++; else curbPaintSegs++;
   }
   // حجلة مرسومة على بلاطة الكورنيش (حياة مدينة، شريحة أداء+مدينة):
   // 6 ملاعب طباشير ملوّنة بين المقاعد (كل 24م) وصف أعمدة النور
@@ -3588,9 +3752,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const [tx, tz] of [[-8.2, -6.2], [8.2, -6.2], [-8.2, 6.2], [8.2, 6.2]])
       T(mq.x + tx, mq.hallH + 1.1, mq.z + tz, 1.1, 1.5, 1.1, sandD); // أبراج ركن
     // سور صحن جنوبي/غربي بفتحة بوابة (بلا مصدّم: منخفض يُقرأ حدًا)
-    T(mq.x - 5.6, .65, 51.6, 9.2, 1.3, .35, sandD);
+    T(-48.95, .65, 51.6, 6.5, 1.3, .35, sandD); // سور جنوبي لا يمتد فوق أسفلت x=-60
     T(mq.x + 5.6, .65, 51.6, 9.2, 1.3, .35, sandD);
-    T(-53.6, .65, mq.z + 2, .35, 1.3, 17, sandD);
+    T(-52.2, .65, mq.z + 2, .35, 1.3, 17, sandD); // سور غربي على الرصيف لا الأسفلت
     landmarkStone.push(
       { geo: new THREE.CylinderGeometry(5.1, 5.4, 1.5, 14, 1, true),
         x: mq.x, y: mq.hallH + 1.4, z: mq.z, color: rgb(sandD) }, // طبلة القبة
@@ -3639,13 +3803,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // بوابات أحياء: عمودان + عتبة + شريط لون الحي + قبيبات ركن،
     // خلوص 7.2م فوق الأسفلت والأعمدة على رصيف/حارة بمصدّماتها.
     for (const g of GATES) {
+      const alongX = g.axis === 'x';
       for (const side of [-1, 1]) {
-        T(g.x + side * 8.6, 3.6, g.z, 1.6, 7.2, 1.6, sand);
-        T(g.x + side * 8.6, 7.55, g.z, 2.1, .7, 2.1, g.color);
-        T(g.x + side * 8.6, 8.45, g.z, 1.15, 1.15, 1.15, teal, 0, Math.PI / 4);
+        const px = alongX ? g.x + side * 8.6 : g.x;
+        const pz = alongX ? g.z : g.z + side * 8.6;
+        T(px, 3.6, pz, 1.6, 7.2, 1.6, sand);
+        T(px, 7.55, pz, 2.1, .7, 2.1, g.color);
+        T(px, 8.45, pz, 1.15, 1.15, 1.15, teal, 0, Math.PI / 4);
       }
-      T(g.x, 7.55, g.z, 18.8, .9, 1.3, sand);
-      T(g.x, 6.95, g.z, 18.8, .35, 1.42, g.color);
+      T(g.x, 7.55, g.z, alongX ? 18.8 : 1.3, .9, alongX ? 1.3 : 18.8, sand);
+      T(g.x, 6.95, g.z, alongX ? 18.8 : 1.42, .35, alongX ? 1.42 : 18.8, g.color);
     }
     // كوبري المستشفى (السوق ↔ الراقي) فوق x=60: سطح + درابزين +
     // أعمدة على الرصيفين + سلالم تنزل في الحارة البينية z=-30.
@@ -3977,7 +4144,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       beachCabins * 3 + laundryCloths + shopLanterns * 2 +
       cornicheBenches + bikeRacks * 3 + volleyNets * 9 + fountainJets +
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 +
-      cornerPaving * 2 + curbBlocks * 10,
+      cornerPaving * 2 + curbPaintSegs * 6 + curbRampBlocks * 10,
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -3988,7 +4155,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     openingFrameLow, openingFrameDetail, openingInnerDetail,
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
-    curbBlocks, curbRampBlocks, curbTris: curbBlocks * 10,
+    curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 6 + curbRampBlocks * 10,
+    alleyDashes, towelQuads, foamQuads, lowSillQuads,
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     shopAwningTexture: 'assets/textures/shop-awning.webp',
@@ -4039,6 +4207,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       ((b.image?.width || 0) * (b.image?.height || 0)) -
       ((a.image?.width || 0) * (a.image?.height || 0))); }
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
+    pois: plan.pois, services: plan.services, bridges: plan.bridges,
+    groundHeightAt: (x, z) => groundHeightAt(plan, x, z),
     GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, openingMat: group.userData.openingMat, spillMat, spillMesh, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
     warmupTextures,
     updateCulling,
