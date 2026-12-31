@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -257,5 +257,48 @@ for (const name of ['sitIdle','driving']){
     assert.ok(r>=prevRel-1e-12 && r<=1,'release monotonic'); prevRel=r; }
   worst.groundGrabWristY=+wrist[1].toFixed(3);
   worst.groundGrabWristZ=+wrist[2].toFixed(3);
+}
+
+// 15:57 شمال موازنة لا عبور بطن (توحة seq1040/1051): محاكاة
+// توصيل index كاملة عبر الرفع، اليسرى تبقى جنب الجسم واليمنى
+// أطراف أصابعها على المقبض لحظة القبض، والراس تلف ناحية الجركن
+{
+  const dur=1.05; let minLX=9, maxLX=-9, grabTip=null, headYawPeak=0;
+  for(let i=0;i<=60;i++){
+    const t=dur*i/60, pp=person(); poseIdle(pp,0,{carry:'bag'});
+    const snap=snapshotLeftArm(pp,{});
+    const w=oneShotEnvelope(t,dur);
+    if(w>0.01){
+      poseClip(pp,'pickUp',t*clipDuration('pickUp')/dur,
+        {loop:false,hips:false,boneMask:MASK_LEFT_UPPER,blend:0.92*w});
+      const crouch=interactCrouch('pickUp',t,dur)*w;
+      applyInteractCrouch(pp,crouch,1);
+      const bb=pp.userData.bones;
+      bb.upperArmR.rotation.x-=0.90*crouch;
+      bb.forearmR.rotation.x+=0.16*crouch;
+      bb.spine.rotation.y*=1-crouch; bb.chest.rotation.y*=1-crouch;
+      blendLeftArm(pp,snap,0.85*Math.max(crouch,groundGrab('pickUp',t,dur)*w));
+      if(bb.neck)bb.neck.rotation.y=bb.neck.rotation.y*(1-crouch)+0.18*crouch;
+      bb.head.rotation.y=bb.head.rotation.y*(1-crouch)+0.52*crouch;
+      headYawPeak=Math.max(headYawPeak,bb.head.rotation.y);
+    }
+    const bb=pp.userData.bones;
+    const ww=fk(bb,[bb.hips.position.x,bb.hips.position.y,bb.hips.position.z]);
+    if(w>0.5){ minLX=Math.min(minLX,ww.handL.pos[0]);
+      maxLX=Math.max(maxLX,ww.handL.pos[0]); }
+    if(Math.abs(t/dur-0.28)<0.01) grabTip=ww.middle3R.pos;
+  }
+  assert.ok(maxLX<-0.20,`left wrist never crosses belly maxX=${maxLX}`);
+  assert.ok(minLX>-0.48,`left wrist not flung out minX=${minLX}`);
+  assert.ok(grabTip && Math.abs(grabTip[1]-0.4225)<0.03
+    && grabTip[0]>0.18 && grabTip[0]<0.34
+    && Math.abs(grabTip[2]-0.13)<0.04,
+    `fingertip on handle at grab ${grabTip}`);
+  assert.ok(headYawPeak>0.4,`head turns to can ${headYawPeak}`);
+  assert.equal(blendLeftArm(person(),null,0.7),0,'blend null snap=0');
+  assert.equal(blendLeftArm(person(),{},NaN),0,'blend NaN k=0');
+  assert.equal(snapshotLeftArm(null),null,'snapshot null person');
+  worst.leftWristMaxX=+maxLX.toFixed(3);
+  worst.leftWristMinX=+minLX.toFixed(3);
 }
 console.log('clips PASS', JSON.stringify(worst));

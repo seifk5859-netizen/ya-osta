@@ -214,6 +214,35 @@ export function groundAnchorBlend(dist) {
   const u = clamp01((dist - 0.12) / 0.25);
   return u * u * (3 - 2 * u);
 }
+/* ذراع شمال موازنة في المسك الأرضي (15:57 توحة seq1040/1051):
+   مقطع pickUp مصمم وصولًا بالشمال، لكن عندنا اليمين تمسك الجركن،
+   فالشمال من المقطع تتفلت x=-0.58 عند القبض ثم تعبر قدام البطن
+   x=-0.09,z=0.34 عند f=0.65 (قياس FK). الحل: لقطة ذراع الشمال
+   من الوضع الأساسي قبل المقطع ومزجها بعده بوزن الغلاف، فتبقى
+   موازنة جنب الجسم x≈-0.28..-0.41 ولا تعبر. out يُعاد استعماله
+   فلا تخصيص كل فريم، ومدخل فاسد = لا تغيير. */
+const LEFT_ARM = ['upperArmL', 'forearmL', 'handL'];
+export function snapshotLeftArm(person, out = {}) {
+  const b = person?.userData?.bones; if (!b) return null;
+  for (const n of LEFT_ARM) {
+    const r = b[n]?.rotation; if (!r) return null;
+    const o = out[n] || (out[n] = {});
+    o.x = r.x; o.y = r.y; o.z = r.z;
+  }
+  return out;
+}
+export function blendLeftArm(person, snap, k) {
+  const b = person?.userData?.bones;
+  if (!b || !snap || !Number.isFinite(k)) return 0;
+  const kk = clamp01(k);
+  for (const n of LEFT_ARM) {
+    const r = b[n]?.rotation, o = snap[n];
+    if (!r || !o) continue;
+    for (const ax of AXES) if (Number.isFinite(o[ax]))
+      r[ax] += (o[ax] - r[ax]) * kk;
+  }
+  return kk;
+}
 export function faceYaw(heading, dx, dz, w) {
   if (!Number.isFinite(heading)) return 0;
   if (![dx, dz, w].every(Number.isFinite)) return heading;
