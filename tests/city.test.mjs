@@ -223,7 +223,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // القائم +0 draw calls، أطلس 2048x2560 بلا نمو. chunkTris
   // مقاسة قبل bo ‏119206 وبعدها تحت سقف 121k الثابت.
   assert.equal(city.stats.streetNameSigns, 100); // br: 4 أركان
-  assert.equal(city.stats.streetNameBoxes, 300); // br: 3/عمود بلا قاعدة/قمة
+  assert.equal(city.stats.streetNameBoxes, 500); // bs: 5/عمود بقاعدة خرسانية فوق البلاطة وقمة زرقاء، مموّلة بحذف 150 صندوقًا مدفونًا عند مواقف الميكروباص فالسقف 121k ثابت
   assert.equal(city.stats.streetNameFaces, 400);
   assert.equal(city.stats.signAtlasPx, '2048x2560');
   assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 121000,
