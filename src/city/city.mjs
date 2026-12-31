@@ -2822,9 +2822,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               P(sd * (hw + .012), bl.y + .095, bl.depth + .012),
               P(sd * (hw + .012), bl.y + 1.25, bl.depth + .012),
               P(sd * (hw + .012), bl.y + 1.25, 0),
-              paint.map(v => v * .70), [sd * tan[0], 0, sd * tan[1]]]);
+              paint.map(v => v * .58), [sd * tan[0], 0, sd * tan[1]]]);
+            // 21:30 (عيب توحة seq1282 المعلن): غطاء قمة الخد
+            // كتف أفقي .12م للداخل عند 1.25 (حتى +-1.592) بنفس
+            // درجة الدهان .58 (21:45: .70 بالكاد فارقة عن الحائط
+            // فنزلت لـ.58 قيمًا فقط صفر مثلثات) وناظم لأعلى، فالخد له سمك مقروء
+            // من فوق/المائل بدل حافة سكين. 188x2 quad = +752
+            // مثلث chunk/Low، ممولة بأحذية ركاب مواقف مدفونة
+            // كليًا داخل بلاطة الرصيف تحت (-1500) فالصافي سالب
+            // في العدّادين وصفر draws. وجه الخد الداخلي ما زال
+            // غائبًا (الغطاء أحادي لأعلى) عيبًا معلنًا، وفي
+            // medium/high الغطاء فوق غطاء وحدة detail الأوطى
+            // (.89) بلا تطابق سطح فلا z-fighting.
+            openingQuads.push([P(sd * (hw + .012), bl.y + 1.25, 0),
+              P(sd * (hw + .012), bl.y + 1.25, bl.depth + .012),
+              P(sd * (hw - .108), bl.y + 1.25, bl.depth + .012),
+              P(sd * (hw - .108), bl.y + 1.25, 0),
+              paint.map(v => v * .58), [0, 1, 0]]);
           }
-          balconyLowQuads += 2;
+          balconyLowQuads += 4;
         }
         // 18:45 نقد توحة seq1156/1166: أسوار أدوار1-3 الأمامية
         // (130 بلكونة) كانت شريطًا مصمتًا .31م بقمة 1.11 يتقرأ
@@ -5577,7 +5593,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           B(ps.u + du, .2, .71, .17, .14, .56, pant); // فخذ أفقي للأمام بره حافة المقعد
           B(ps.u + du, -.08, .72, .16, .15, .1, pant); // ركبة بارزة
           B(ps.u + du, -.06, .36, .15, .62, .15, pant); // ساق نازلة للأرض
-          B(ps.u + du, -.15, .045, .15, .09, .36, shoe); // حذاء للأمام على الأرض
+          // 21:30 تمويل مدفون: حذاء الجالس كان y0...09 داخل
+          // بلاطة رصيف البلوك (سطحها .18) فلا يُرى أبدًا؛ حذف
+          // 60 صندوقًا هنا و90 عند الواقف/الحقيبة = -1500
+          // مثلث chunk/Low بصفر تغيير مرئي (تحقق عددي: بصمات
+          // الأحذية الـ150 كلها داخل بلاطاتها، كورنيش ضمنًا).
         }
         B(ps.u, .44, 1.06, .44, .6, .26, shirt); // جذع فوق المقعد
         for (const du of [-.29, .29]) {
@@ -5590,7 +5610,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const legH = h * .46, torsoH = h * .34, top = legH + torsoH;
         for (const du of [-.12, .12]) {
           B(ps.u + du, ps.v, legH / 2 + .04, .15, legH - .08, .16, pant);
-          B(ps.u + du, ps.v - .06, .045, .14, .09, .3, shoe);
+          // حذاء الواقف/الحقيبة مدفون كالجالس فوق، حُذف 21:30.
         }
         B(ps.u, ps.v, legH + torsoH / 2, .45, torsoH, .26, shirt);
         for (const du of [-.3, .3]) {
@@ -6304,7 +6324,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
     balconyRailOpenQuads, balconyRailOpenCount,
     balconyRailTopM: 1.25, balconyRailPosts: 4, balconyRailOpeningM: .624, balconyRailPostW: .07,
-    balconyCheekTopM: 1.25, balconyCheekShade: .70, balconyRailHalfSpanM: 1.712, // 21:15 توحة seq1282
+    balconyCheekTopM: 1.25, balconyCheekShade: .58, balconyRailHalfSpanM: 1.712, // 21:15 توحة seq1282
+    // 21:30 غطاء قمة الخد .12م للداخل (188 بلكونة x خدّين)
+    balconyCheekCapW: .12,
+    balconyCheekCapsLow: plan.balconies.filter(bl => {
+      const bb = plan.buildings[bl.building];
+      return bl.faceKind === 'front' && bl.floor >= 1 && bl.floor <= 4 &&
+        Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
     // 18:45 عدّ صريح من الخطة: خدّا وبطن دور4 الأمامي في Low
     balconyFloor4CheeksLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
