@@ -2657,11 +2657,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // أعمدة/حزام الواجهة: جانبان يبقيان في Low فلا وجه عائم
           // بلا سمك، والسطح وحده يسقط (لا يُقرأ من الشارع).
           topQ.lowDrop = true;
-          if (!keepSides || keepSides === 'noTop')
+          if (!keepSides || keepSides === 'noTop' ||
+              keepSides === 'noTopBottom')
             side0Q.lowDrop = side1Q.lowDrop = true;
-          // noSides: سطحه وحده يسقط كالحزام قبلًا؛ noTop: جانباه
-          // وحدهما يسقطان وسطحه محذوف أصلًا (قائما المدخل تحت).
-          facadeLowDropQuads += keepSides === 'noTop' ? 2 : keepSides ? 1 : 3;
+          // noSides: سطحه وحده يسقط كالحزام قبلًا؛ noTop/noTopBottom:
+          // جانباه وحدهما يسقطان وسطحه محذوف أصلًا.
+          facadeLowDropQuads += keepSides === 'noTop' ||
+            keepSides === 'noTopBottom' ? 2 : keepSides ? 1 : 3;
         }
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
@@ -2674,11 +2676,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], side0Q, side1Q);
           hiddenFaceTrisSaved += 2; } // سطح مدفون داخل جسم فوقه (قائما المدخل)
+        else if (keepSides === 'noTopBottom') { openingQuads.push(
+          [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
+            col, [dir[0], 0, dir[1]]], side0Q, side1Q);
+          hiddenFaceTrisSaved += 4; } // سطحه وبطنه نسختان متطابقتان من قضيبي الإطار
         else openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], // وجه نحو الشارع
           topQ, side0Q, side1Q);
         facadeQuadBoxes++;
+        if (keepSides === 'noTopBottom') return 6; // وجه وجانبان فقط
         if (y0 > .55 && Math.min(w, d) >= .09) {
           const underQ = [P(u0, y0, n0), P(u1, y0, n0),
             P(u1, y0, n1), P(u0, y0, n1), col, [0, -1, 0]]; // بطن ظاهر
@@ -2960,8 +2967,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // والمستوى (z-fighting) فبلا جوانب: -8 مثلثات/يافطة، Low كما هو (سماح 14:45)
       put(b, u, sg.y + sg.h / 2 + .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'noSides');
       put(b, u, sg.y - sg.h / 2 - .06, .13, sg.w + .24, .12, .3, frameC, trimMats, trimColors, 'noSides');
-      put(b, u - sg.w / 2 - .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
-      put(b, u + sg.w / 2 + .06, sg.y, .13, .12, sg.h + .24, .3, frameC);
+      // قائما الإطار: سطحهما وبطنهما منطبقان تمامًا على سطح القضيب
+      // العلوي وبطن السفلي وبنفس اللون والعمق، فحذفهما يزيل
+      // z-fighting ولا يغير بكسلًا: -8 مثلثات/يافطة، و-4 في Low
+      // لأن السطح كان يسقط أصلًا (سماح 15:30).
+      put(b, u - sg.w / 2 - .06, sg.y, .13, .12, sg.h + .24, .3, frameC, trimMats, trimColors, 'noTopBottom');
+      put(b, u + sg.w / 2 + .06, sg.y, .13, .12, sg.h + .24, .3, frameC, trimMats, trimColors, 'noTopBottom');
       // يافطة عمودية بارزة عمودية على الواجهة (r181): تُقرأ من
       // بعيد على امتداد الرصيف لا من أمام المحل فقط، عند طرف
       // المبنى البعيد عن باي المدخل وخارج قطاع المظلة فلا تخترقها،
