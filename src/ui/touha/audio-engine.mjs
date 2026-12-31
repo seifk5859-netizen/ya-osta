@@ -15,7 +15,7 @@ export function createAudioEngine(opts = {}) {
   const transients = new Set(); // كل نغمة/دفقة قصيرة مسجلة: بوز/تدمير يوقفها لا ترن ورا القائمة
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
-  let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false; // r71 راديو عربية إجرائي seq432
+  let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, curTag = null; // r72 وسم نغمات الراديو لإيقافها عند القفل/التبديل // r71 راديو عربية إجرائي seq432
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
   let level = (!(typeof volume === 'number' || (typeof volume === 'string' && volume.trim() !== '')) || Number.isNaN(+volume)) ? 0.8 : clamp01(volume); // true/null/نص فارغ فاسد لا يصمّت اللعبة
 
@@ -29,7 +29,7 @@ export function createAudioEngine(opts = {}) {
     return stopped;
   }
   function registerTransient(src, nodes) {
-    const e = { gen: generation, done: false,
+    const e = { gen: generation, done: false, tag: curTag,
       finish(retryHorn = true, keepNodes = false) { if (e.done) return false; e.done = true; transients.delete(e);
         if (e.gen === generation) { active = Math.max(0, active - 1);
           if (retryHorn && hornWant && !hornNode && !hornCapped) setHorn(true); if (retryHorn && ambienceLevel > 0.01 && !ambience && !hornNode) setAmbienceInner(ambienceLevel); }
@@ -409,7 +409,7 @@ export function createAudioEngine(opts = {}) {
       const ok = burst({ dur: 0.035, gain: 0.14, type: 'bandpass', freq: 2400, q: 2.5, priority: true })
         || tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05, priority: true });
       if (ok) stamp('indicator'); return ok; },
-    door() { if (!cool('door', 0.25)) return false; if (ready()) priorityRoom(1); // r69 حاجة صوت واحد بهامش سلامة // باب يحتاج صوتين أولوية
+    door() { if (!cool('door', 0.25)) return false; if (ready()) priorityRoom(2); // r72 صوتان أولوية لا نص صوت // r69 حاجة صوت واحد بهامش سلامة // باب يحتاج صوتين أولوية
       const latch = burst({ dur: 0.04, gain: 0.16, type: 'bandpass', freq: 1800, q: 1.6, priority: true });
       const thud = tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: true });
       burst({ dur: 0.16, gain: 0.035, type: 'bandpass', freq: 700, freqEnd: 420, q: 6, delay: 0.02 }); // صرير مفصلة
@@ -442,8 +442,8 @@ export function createAudioEngine(opts = {}) {
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.6, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
-      if (['crash','brake','starter','gear','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(1); else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); // r69 حاجة/هامش على قد الطبقات فعلًا
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
+      if (['crash','starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2); else if (['brake','gear'].includes(name) && ready()) priorityRoom(1); else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); // r69 حاجة/هامش على قد الطبقات فعلًا
       else if (['lowFuel','lowBattery','expire'].includes(name) && ready()) priorityRoom(1, 2); // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
@@ -456,7 +456,7 @@ export function createAudioEngine(opts = {}) {
           || tone({ freq: 3200, freqEnd: 2400, type: 'sine', dur: 0.4, gain: 0.04, priority: true });
       } else if (name === 'starter') { // مارش: نبضات كرنك ثم يلقط
         ok = tone({ freq: 95, freqEnd: 70, type: 'sawtooth', dur: 0.55, gain: 0.1, sustain: true, priority: true });
-        crankUntil = (ctx?.currentTime ?? 0) + 0.55; // r69 فشل أول نغمة: قفل كرنك وبلا طبقات ترن وحدها
+        if (ok) crankUntil = (ctx?.currentTime ?? 0) + 0.55; // r72 مارش فاشل لا يقفل الموتور
         if (ok) { burst({ dur: 0.55, gain: 0.05, type: 'bandpass', freq: 600, q: 1.2, sustain: true });
           tone({ freq: 140, freqEnd: 210, type: 'sawtooth', dur: 0.25, gain: 0.08, delay: 0.55, priority: true }); }
       } else if (name === 'gear') { // نقلة فتيس: خبطة ميكانيكية قصيرة
@@ -502,13 +502,13 @@ export function createAudioEngine(opts = {}) {
     // أجواء شارع مصري: همهمة مدينة منخفضة من ضجيج مفلتر بموجة بطيئة.
     // المضيف ينادي setAmbience(level01) عند تغير الزحمة/المكان؛ عقدة واحدة
     // بصوت واحد في السقف، و0 يطفيها. بلا buffer ترجع false بأمان.
-    setRadio(station) { const st = ['off','shaabi','tarab','news'].includes(station) ? station : 'off';
+    setRadio(station) { const stopRadio = () => { for (const e of [...transients]) if (e.tag === 'radio') e.stop(); }; const st = ['off','shaabi','tarab','news'].includes(station) ? station : 'off';
       if (st === radioStation && (st === 'off' || radioTimer)) return radioStation;
-      radioStation = st; radioStep = 0;
+      stopRadio(); radioStation = st; radioStep = 0; // r72 نغمة المحطة القديمة لا تكمل فوق الجديدة/بعد القفل
       if (radioTimer) { clearInterval(radioTimer); radioTimer = null; }
       if (st === 'off') return radioStation;
       const bpm = st === 'shaabi' ? 132 : st === 'tarab' ? 84 : 60;
-      const tick = () => { if (radioPaused || !ready()) return; const s = radioStep++;
+      const tick = () => { if (radioPaused || !ready()) return; const s = radioStep++; curTag = 'radio'; try {
         if (active + fading >= maxVoices - 1) return; // الراديو يفسح للكلاكس/الموتور: لا يزاحم سقف الأصوات
         if (st === 'shaabi') { // شعبي: طبلة + صاجات + باص حجاز
           if (s % 4 === 0) tone({ freq: 120, freqEnd: 55, type: 'sine', dur: .16, gain: .11 });
@@ -525,11 +525,11 @@ export function createAudioEngine(opts = {}) {
         } else { // أخبار وطريق: همهمة مذيع مكتومة + تنبيه مرور
           if (s % 2 === 0) tone({ freq: 150 + (s % 5) * 18, type: 'sawtooth', dur: .34, gain: .016, formant: 520 });
           if (s % 16 === 15) { tone({ freq: 880, type: 'sine', dur: .12, gain: .03 }); tone({ freq: 880, type: 'sine', dur: .12, gain: .03, delay: .18 }); }
-        } };
+        } } finally { curTag = null; } };
       radioTimer = setInterval(tick, 60000 / bpm / 2); radioTimer?.unref?.(); tick();
       return radioStation; },
     get radio() { return radioStation; },
-    setRadioPaused(v) { radioPaused = !!v; return radioPaused; },
+    setRadioPaused(v) { radioPaused = !!v; if (radioPaused) for (const e of [...transients]) if (e.tag === 'radio') e.stop(); return radioPaused; },
     setAmbience: setAmbienceInner,
     stopAmbience() { ambienceLevel = 0; return stopAmbienceInner(); }, // إيقاف صريح لا يُبعث بعد كتم؛ الطرد/البوز داخليان يحتفظان بالمستوى
     get ambienceOn() { return !!ambience && ctx?.state !== 'closed'; },

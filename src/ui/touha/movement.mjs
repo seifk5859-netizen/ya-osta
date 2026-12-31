@@ -64,8 +64,8 @@ function normObb(b, maxHalf, out = {}) { // out خدش للمستدعي الدي
   const fl = Math.hypot(b.fx, b.fz); if (fl < 1e-6) return null;
   const fx = b.fx / fl, fz = b.fz / fl;
   let sx = -fz, sz = fx; if (b.sx * sx + b.sz * sz < 0) { sx = -sx; sz = -sz; }
-  const halfLen = Math.min(maxHalf, Math.max(0.05, Math.abs(b.halfLen)));
-  const halfWidth = Math.min(maxHalf, Math.max(0.05, Math.abs(b.halfWidth)));
+  const halfLen = Math.min(maxHalf, Math.max(0.005, Math.abs(b.halfLen)));
+  const halfWidth = Math.min(maxHalf, Math.max(0.005, Math.abs(b.halfWidth)));
   const hx = Math.abs(fx) * halfLen + Math.abs(sx) * halfWidth;
   const hz = Math.abs(fz) * halfLen + Math.abs(sz) * halfWidth;
   out.obb = true; out.cx = b.cx; out.cz = b.cz; out.fx = fx; out.fz = fz; out.sx = sx; out.sz = sz;
@@ -86,11 +86,11 @@ function buildIndex(colliders) {
         const k = cellKey(cx, cz); let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(obbBox); }
       continue; }
     if (b && saneCoord(b.cx) && saneCoord(b.cz) && Number.isFinite(b.r) && b.r > 0 && !b.obb) { // r69 دائرة مشاة/راكب: لا حائط قطري مربع
-      const r = Math.min(10, b.r);
+      const r = b.r; // r72 قص صامت كان اختراق جسم كبير
       const circ = { circle: true, cx: b.cx, cz: b.cz, r, minX: b.cx - r, maxX: b.cx + r, minZ: b.cz - r, maxZ: b.cz + r };
       const x0 = Math.floor((circ.minX - HERO_RADIUS) / CELL), x1 = Math.floor((circ.maxX + HERO_RADIUS) / CELL);
       const z0 = Math.floor((circ.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((circ.maxZ + HERO_RADIUS) / CELL);
-      for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4096) big.push(circ); else for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
         const k = cellKey(cx, cz); let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(circ); }
       continue; }
     if (!b || !saneCoord(b.minX) || !saneCoord(b.maxX) || !saneCoord(b.minZ) || !saneCoord(b.maxZ)) continue; // صندوق بإحداثي 1e308 كان بيعلّق بناء الفهرس
@@ -306,7 +306,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           : (Number.isFinite(b.minX) && Number.isFinite(b.maxX)) ? Math.max(Math.abs(b.maxX - b.minX), Math.abs((b.maxZ ?? 0) - (b.minZ ?? 0))) / 2 : 0;
         if (Number.isFinite(bcx) && Math.abs(bcx - state.x) - ext > 40) continue;
         if (Number.isFinite(bcz) && Math.abs(bcz - state.z) - ext > 40) continue; }
-      const obbBox = normObb(b, 20, obbScratch); // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
+      const obbBox = normObb(b, 500, obbScratch); // r72 لا قص صامت لأبعاد ديناميكية // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
       const circDyn = !obbBox && Number.isFinite(b.cx) && Number.isFinite(b.cz) && Number.isFinite(b.r) && b.r > 0;
       if (!obbBox && !circDyn && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
           || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6)) continue;
@@ -315,7 +315,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       p.vx = Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0; // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
       p.vz = Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0;
       p.obb = !!obbBox; p.circle = !!circDyn;
-      if (circDyn) { p.r = Math.min(20, Math.abs(b.r)); p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
+      if (circDyn) { p.r = Math.abs(b.r); p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
         p.minX = p.cx - p.r; p.maxX = p.cx + p.r; p.minZ = p.cz - p.r; p.maxZ = p.cz + p.r; }
       else if (obbBox) { p.cx = obbBox.cx + p.vx * dynT; p.cz = obbBox.cz + p.vz * dynT;
         p.fx = obbBox.fx; p.fz = obbBox.fz; p.sx = obbBox.sx; p.sz = obbBox.sz;
@@ -418,7 +418,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     for (let i = 0; i < exitsD.length; i++) if (Math.abs(exitsA[i]) < 0.5 && exitsD[i] < 0.75) { sideNear = true; break; }
     for (let i = 0; i < exitsD.length; i++) {
       const align = exitsD[i]>0 && len>0.12 ? ((exitsX[i]-state.x)*ix/len + (exitsZ[i]-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
-      const fastDyn = dynSp.some(v => v > 3); const score = exitsD[i] - Math.min(Math.max(0, align), dyn.length ? 1.5 : 0.15) + (sideNear || fastDyn ? Math.max(0, exitsA[i]) * (fastDyn ? 8 : 4) : 0); // r69 خبطة سريعة: مخرج جانبي لا ركوب 29م قدام العربية // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
+      const fastW = Math.min(1, Math.max(0, (Math.max(0, ...dynSp) - 2) / 4)); const score = exitsD[i] - Math.min(Math.max(0, align), dyn.length ? 1.5 : 0.15) + (sideNear || fastW > 0 ? Math.max(0, exitsA[i]) * (4 + 4 * fastW) : 0); // r72 تفضيل جانبي متصل لا عتبة 3 حادة // r69 خبطة سريعة: مخرج جانبي لا ركوب 29م قدام العربية // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
       if (!best || score < best.score) best = { ex: exitsX[i], ez: exitsZ[i], d: exitsD[i], score, corner: exitsC[i] };
     }
     // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف
@@ -469,7 +469,8 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         if ((state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0 && dynSp[i] > dynSpeed) dynSpeed = dynSp[i]; }
       let closing = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; const rx = state.x - cx, rz = state.z - cz; const rl = Math.hypot(rx, rz) || 1; const cv = -(rx * b.vx + rz * b.vz) / rl; if (cv > closing) closing = cv; }
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
-      const esc = Math.min(30, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS), Math.min(6, best.d / 0.25))); // عمق التداخل يسرّع الخروج تناسبيًا بسقف 6م/ث: لا زحف دقيقة جوه عربية ولا قفزة تخترق عربية/حائط/حد مدينة في فريم
+      let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.max(12, dynSpeed * 2.25)); } // r72 هروب جانبي بسقف12، دفع أمامي بسرعة العربية
+      const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS), Math.min(6, best.d / 0.25))); // عمق التداخل يسرّع الخروج تناسبيًا بسقف 6م/ث: لا زحف دقيقة جوه عربية ولا قفزة تخترق عربية/حائط/حد مدينة في فريم
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
       escapeDist = move; escapeInstant = false; state.x += ux * move; state.z += uz * move;
       const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : 0.3); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
@@ -492,7 +493,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (gl > 1e-9) { const nx = gx / gl, nz = gz / gl, dn = dx * nx + dz * nz;
         const tx = dx - dn * nx, tz = dz - dn * nz;
         if (Math.hypot(tx, tz) > 0.05 && totalDepth(boxes, state.x + tx * step, state.z + tz * step, 1e-4) <= 1e-4) {
-          state.x += tx * step; state.z += tz * step; state.vx = tx; state.vz = tz; } } }
+          const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * step; // r72 لا قفزة سرعة لحظية من مساعدة الركن
+          const k = dvm > cap ? cap / dvm : 1; state.vx += dvx * k; state.vz += dvz * k;
+          state.x += state.vx * step * 0.75; state.z += state.vz * step * 0.75; } } }
   }
   const speed = Math.hypot(state.vx, state.vz);
   state.moving = speed > 0.05;
@@ -539,11 +542,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     state.gaitPhase += state.moving
       ? Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen // دفع أسرع من الجري: خطوات بسقف جري لا 15.8/ث // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة واحدة لا 14 خطوة/ث
-      : Math.abs(state.turnRate) * step / Math.PI;
+      : Math.abs(state.turnRate) * step / (Math.PI / 3); // r72 لف 180 بخطوات قدم لا خطوة واحدة
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = state.moving ? Math.min(dispRate, SPEEDS.run) / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / Math.PI) : 0;
+  const cadenceTarget = state.moving ? Math.min(dispRate, SPEEDS.run) / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / (Math.PI / 3)) : 0;
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
   // تعب: الجري يستهلك، والاسترجاع واقفًا أسرع من ماشيًا (كانا متساويين)

@@ -45,6 +45,12 @@
   #start p{line-height:1.9;font-size:16px}
   #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
   #toast{top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
+  #pauseBtn{pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
+  #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}
+  #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
+  #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
+  #pause p{line-height:1.9;font-size:16px;margin:6px 0}
+  #pause button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
@@ -74,6 +80,7 @@
 </div>
 
 <button class="hud" id="phoneBtn">📱 موبايلي</button>
+<button class="hud" id="pauseBtn" aria-label="إيقاف مؤقت وملخص الوردية">⏸️</button>
 <div class="hud" id="phone">
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
@@ -83,18 +90,27 @@
     <div id="neighborReplies"></div></div>
   <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
   <div class="app" id="energyApp">🍲 <b>طاقتك:</b> <span id="energyText">تمام</span> — كل عند الكشري لما تجوع (انزل واقف عنده ودوس زر التفاعل)</div>
-  <div class="app" id="controlsApp">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة ومشي • F انزل/اركب التاكسي • Shift جري • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل (على المثبت وانت سايق) • H كلاكس • C كاميرا (منها المقصورة) • R راديو • مانويل: Shift دبرياش + Q/E غيار • E تفاعل • على اللمس: أزرار الشاشة للسواقة والمشي، سحب للنظر، وزر التفاعل عند القرب</div>
+  <div class="app" id="controlsApp">🎛️ <b>تحكم:</b> الأسهم/WASD سواقة ومشي • F انزل/اركب التاكسي • Shift جري • مسافة فرامل يد (دوسة تشغّل ودوسة تفصل) • P موبايل (على المثبت وانت سايق) • H كلاكس • C كاميرا (منها المقصورة) • R راديو • مانويل: Shift دبرياش + Q/E غيار • Esc استراحة وملخص وردية • E تفاعل • على اللمس: أزرار الشاشة للسواقة والمشي، سحب للنظر، وزر التفاعل عند القرب</div>
 </div>
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
 <div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
 <canvas class="hud" id="minimap" width="264" height="264"></canvas>
 
+<div id="pause"><div class="card">
+  <h1>⏸️ استراحة</h1>
+  <p id="pauseSummary">ملخص الوردية…</p>
+  <button id="resumeBtn">كمّل الوردية ▶</button>
+  <p style="font-size:13px;opacity:.75">Esc أو زر ⏸️ للرجوع — الوقت والعروض واقفين طول الاستراحة</p>
+</div></div>
+
 <div id="start"><div class="card">
   <h1>وردية بحر النور</h1>
   <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية.</p>
-  <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه</p>
+  <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p>
+  <p>📦 العروض بتتناوب: راكب تاكسي وطلب دليفري من محل — استلم الطلب ووصّله واقبض أجرته</p>
+  <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Shift دبرياش وQ/E غيار (وE وقتها غيار مش تفاعل)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
   <button id="startBtn">ابدأ الوردية ▶</button>
   <button id="installBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:16px;font-weight:700;cursor:pointer">📲 ثبّت اللعبة على الموبايل</button>
@@ -724,8 +740,13 @@ function refreshHomeText() {
   const dayNow = Math.floor(snum(game.totalHours, 8, 0, 1e9) / 24) + 1; // r69 استحقاق محسوب للعرض قبل البدء لا موعد ماضٍ ومتأخرات صفر كاذبة
   const rentWeeksDue = Math.max(0, Math.floor((dayNow - (game.lastRentDay ?? 0)) / 7));
   const nextRent = (game.lastRentDay ?? 0) + (rentWeeksDue + 1) * 7;
-  const instWeeksDue = Math.max(0, Math.floor((dayNow - (game.lastInstallmentDay ?? 0)) / 7)); // r70 عرض المتأخرات كان يتجاهل أقساطًا مستحقة
-  const nextInst = (game.lastInstallmentDay ?? 0) + (instWeeksDue + 1) * 7;
+  const lastInst = game.lastInstallmentDay ?? 0;
+  const instWeeksDue = lastInst < DATA.installmentDay
+    ? (dayNow < DATA.installmentDay ? 0 : 1 + Math.floor((dayNow - DATA.installmentDay) / 7))
+    : Math.floor((dayNow - lastInst) / 7);
+  const nextInst = lastInst < DATA.installmentDay
+    ? DATA.installmentDay + instWeeksDue * 7
+    : lastInst + (instWeeksDue + 1) * 7;
   const debts = (game.rentDebt || 0) + rentWeeksDue * DATA.rentWeekly + (game.installmentDebt || 0) + instWeeksDue * DATA.installmentWeekly + (game.fuelDebt || 0);
   el.textContent = `إيجار ${DATA.rentWeekly} ج/أسبوع (الجاي يوم ${nextRent}) • قسط ${DATA.installmentWeekly} ج/أسبوع (الجاي يوم ${nextInst})` + (debts > 0 ? ` • متأخرات ${Math.round(debts)} ج` : '') +
     ` • بواب ${DATA.bawabMonthly} ج/شهر` + (DATA.rooms ? ` • الشقة ${DATA.rooms} أوض` : '');
@@ -821,7 +842,7 @@ function roadPoint() { // راكب على الرصيف (7.8م من المحور�
   const side = rnd() < .5 ? 7.8 : -7.8; // r69 رصيفا الشارع لا الشرقي/الجنوبي فقط
   return vertical ? new THREE.Vector3(lane + side, 0, s) : new THREE.Vector3(s, 0, lane + side);
 }
-let offerCandidate = null, offerTimer = 0, offerSeq = 0, offersLive = false;
+let offerCandidate = null, offerTimer = 0, offerSeq = 0, offersLive = false, offerFlipDelivery = false; // r72 تناوب راكب/دليفري: تطبيق الدليفري كان بلا مصدر عروض
 const roadDist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z); // مسافة طريق على شبكة الشوارع: عرض مستقيم كان العداد يصدم سقفه في ثلثي المشاوير
 function makePassengerCandidate() {
   const base = pick(PASSENGERS);
@@ -840,8 +861,35 @@ function makePassengerCandidate() {
   const matched = zoneOk(base.zone, to) && at.distanceTo(to) >= 120;
   return { ...base, dest: matched ? base.dest : 'عنوان على الخريطة', idx: PASSENGERS.indexOf(base), at, to, lineIdx: 0, offerId: `passenger-${++offerSeq}`, offered: false };
 }
+const DELIVERY_KINDS = ['food', 'bakery', 'juice', 'cafe', 'kiosk', 'market', 'pharmacy', 'greengrocer', 'butcher'];
+function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب من محل حقيقي لوجهة رصيف، أجرة أعلى للمتر وبلا بقشيش/راحة راكب
+  const shops = shopSpots.filter(sh => DELIVERY_KINDS.includes(sh.kind));
+  if (!shops.length) return makePassengerCandidate();
+  let shop = shops[0], bestScore = Infinity;
+  for (const sh of shops) { const d = roadDist(player.pos, sh);
+    const score = d < 35 ? 35 - d : d > 170 ? d - 170 : 0;
+    if (score < bestScore) { bestScore = score; shop = sh; } if (!score) break; }
+  const at = new THREE.Vector3(shop.x, 0, shop.z);
+  let to = roadPoint(), bestToScore = -Infinity;
+  for (let i = 0; i < 64; i++) { const c = i ? roadPoint() : to, d = roadDist(at, c);
+    const score = Math.min(d, 400) - (d < 120 ? (120 - d) * 10 : 0);
+    if (score > bestToScore) { bestToScore = score; to = c; } if (d >= 120) break; }
+  const farePer = DATA.farePerMeter * 1.2;
+  return { kind: 'delivery', name: `طلب من ${shop.name}`, shopName: shop.name, dest: zoneDest(to), idx: -1,
+    at, to, lineIdx: 0, offerId: `delivery-${++offerSeq}`, offered: false,
+    farePer, fareQuote: Math.round(DATA.fareBase + roadDist(at, to) * farePer) };
+}
 function revealPassenger(passenger) { // القبول وحده يظهر الراكب والهدف، لا راكب تلقائي ورا بانر
   if (rideAnim?.kind === 'board') rideAnim = null; // مشي ركوب سابق لا يقاتل الكشف الجديد
+  if (passenger.kind === 'delivery') { // r72 طلب بلا جسم راكب: شعاع على المحل وهدف استلام صريح
+    game.passenger = passenger; game.phase = 'pickup'; game.comfort = 100;
+    game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
+    passengerMesh.visible = false;
+    if (heroMode === 'foot') setBeacon(player.pos, 0x42a5f5); else setBeacon(passenger.at, 0xffd54f);
+    $('objective').textContent = heroMode === 'foot' ? '🚖 ارجع اركب التاكسي الأول عشان تستلم الطلب' : `📦 استلم الطلب من ${passenger.shopName} — اقف جنبه`;
+    $('jobText').textContent = `دليفري: من ${passenger.shopName} لـ ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${passenger.fareQuote}ج`;
+    return;
+  }
   setPassengerLook(passenger.idx); // مظهر هذا الراكب قبل أي إظهار
   game.passenger = passenger; game.phase = 'pickup'; game.comfort = 100;
   game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
@@ -851,7 +899,8 @@ function revealPassenger(passenger) { // القبول وحده يظهر الرا
   $('jobText').textContent = `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)}ج`;
 }
 const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'object' && !Array.isArray(save.trip) ? save.trip : null;
-  if (!t || !Number.isInteger(t.idx) || t.idx < 0 || t.idx >= PASSENGERS.length) return null;
+  const isDel = t?.kind === 'delivery';
+  if (!t || (!isDel && (!Number.isInteger(t.idx) || t.idx < 0 || t.idx >= PASSENGERS.length))) return null;
   const pt = q => { const x = finiteNum(q?.x), z = finiteNum(q?.z);
     return Number.isFinite(x) && Number.isFinite(z)
       ? { x: clamp(x, -CITY / 2 - 6, CITY / 2 + 6), z: clamp(z, -CITY / 2 - 10, CITY / 2 + 6) } : null; };
@@ -863,15 +912,21 @@ const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'objec
       if (d < bd) { bd = d; best = cand; } } return best; };
   if (inCollider(at)) at = snapRoad(at); if (inCollider(to)) to = snapRoad(to);
   if (!at || !to) return null; // هدف مستعاد داخل مبنى/كورنيش = قفل نزول دائم، ينقل لأقرب رصيف
-  return { idx: t.idx, phase: t.phase === 'dropoff' ? 'dropoff' : 'pickup', at, to,
+  return { idx: isDel ? -1 : t.idx, kind: isDel ? 'delivery' : 'job',
+    shopName: isDel ? (typeof t.shopName === 'string' && t.shopName.trim() ? t.shopName.slice(0, 60) : 'محل') : undefined,
+    phase: t.phase === 'dropoff' ? 'dropoff' : 'pickup', at, to,
     offerId: typeof t.offerId === 'string' && t.offerId ? t.offerId.slice(0, 64) : null,
     tripDist: snum(t.tripDist, 0, 0, 2000), comfort: snum(t.comfort, 100, 0, 100),
-    lineIdx: Math.floor(snum(t.lineIdx, 0, 0, PASSENGERS[t.idx].lines.length - 1)) }; })(); // idx من جدولنا لا اسم/نص من الحفظ: say يكتب innerHTML
+    lineIdx: isDel ? 0 : Math.floor(snum(t.lineIdx, 0, 0, PASSENGERS[t.idx].lines.length - 1)) }; })(); // idx من جدولنا لا اسم/نص من الحفظ: say يكتب innerHTML
 let restoredTripPending = !!restoredTrip;
 function applyRestoredTrip() {
   if (!restoredTripPending || game.passenger) return false;
   restoredTripPending = false;
-  const base = PASSENGERS[restoredTrip.idx];
+  const base = restoredTrip.kind === 'delivery'
+    ? { name: `طلب من ${restoredTrip.shopName}`, shopName: restoredTrip.shopName, kind: 'delivery',
+        farePer: DATA.farePerMeter * 1.2,
+        fareQuote: Math.round(DATA.fareBase + roadDist(restoredTrip.at, restoredTrip.to) * DATA.farePerMeter * 1.2) }
+    : PASSENGERS[restoredTrip.idx];
   const passenger = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
     at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
     to: new THREE.Vector3(restoredTrip.to.x, 0, restoredTrip.to.z),
@@ -879,20 +934,22 @@ function applyRestoredTrip() {
   revealPassenger(passenger);
   game.phase = restoredTrip.phase; game.comfort = restoredTrip.comfort; game.tripDist = restoredTrip.tripDist;
   game.fareCap = game.phase === 'dropoff'
-    ? (DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter) * 1.10 : Infinity;
+    ? (DATA.fareBase + roadDist(passenger.at, passenger.to) * (passenger.farePer ?? DATA.farePerMeter)) * 1.10 : Infinity;
   game.fare = game.phase === 'dropoff'
-    ? Math.min(game.fareCap, DATA.fareBase + game.tripDist * DATA.farePerMeter) : 0;
-  passengerMesh.visible = game.phase === 'pickup';
+    ? Math.min(game.fareCap, DATA.fareBase + game.tripDist * (passenger.farePer ?? DATA.farePerMeter)) : 0;
+  passengerMesh.visible = game.phase === 'pickup' && passenger.kind !== 'delivery';
   if (heroMode === 'foot') { setBeacon(player.pos, 0x42a5f5);
     $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; }
   else if (game.phase === 'dropoff') { setBeacon(passenger.to, 0x69f0ae);
-    $('objective').textContent = `🧭 ودّي ${passenger.name} لـ ${passenger.dest} — العداد شغال`; }
-  $('jobText').textContent = game.phase === 'dropoff'
+    $('objective').textContent = passenger.kind === 'delivery' ? `📦 وصّل الطلب لـ ${passenger.dest} — العداد شغال` : `🧭 ودّي ${passenger.name} لـ ${passenger.dest} — العداد شغال`; }
+  $('jobText').textContent = passenger.kind === 'delivery'
+    ? (game.phase === 'dropoff' ? `دليفري في الطريق: ${passenger.shopName} ← ${passenger.dest}` : `دليفري: من ${passenger.shopName} لـ ${passenger.dest} — أجرة تقريبية ${passenger.fareQuote}ج`)
+    : game.phase === 'dropoff'
     ? `في المشوار: ${passenger.name} ← ${passenger.dest}`
     : `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)}ج`;
-  if (offersLive) slice.restoreJob?.({ id: passenger.offerId, kind: 'job',
-    text: `${passenger.name} عايز يروح ${passenger.dest}`, stage: game.phase,
-    fare: Math.round(game.phase === 'dropoff' ? game.fare : DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter),
+  if (offersLive) slice.restoreJob?.({ id: passenger.offerId, kind: passenger.kind === 'delivery' ? 'delivery' : 'job',
+    text: passenger.kind === 'delivery' ? `📦 طلب من ${passenger.shopName} يتوصل لـ ${passenger.dest}` : `${passenger.name} عايز يروح ${passenger.dest}`, stage: game.phase,
+    fare: Math.round(game.phase === 'dropoff' ? game.fare : (passenger.fareQuote ?? DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)),
     pickupM: Math.round(roadDist(player.pos, passenger.at)),
     tripM: Math.round(roadDist(passenger.at, passenger.to)), dest: passenger.dest }); // بطاقة/إلغاء/أصوات مراحل للمشوار المستعاد
   return true;
@@ -903,12 +960,13 @@ function activePassengerPos() { // جسم الراكب الظاهر فعلًا: 
   return game.passenger && game.phase === 'pickup' ? game.passenger.at : null;
 }
 function clearPassenger() {
+  const wasDelivery = game.passenger?.kind === 'delivery';
   game.passenger = null; game.phase = 'pickup'; game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
   if (rideAnim?.kind === 'board') rideAnim = null; // إلغاء أثناء مشي الركوب يوقفه
   passengerMesh.visible = false;
   if (heroMode === 'foot' && game.started) { setBeacon(player.pos, 0x42a5f5); $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; }
-  else { hideBeacon(); $('objective').textContent = game.started ? '🚖 مستني عرض راكب على الموبايل…' : '🚖 ابدأ الوردية عشان يجيلك راكب'; }
-  $('jobText').textContent = 'مفيش راكب دلوقتي — العرض الجاي على موبايل البطل';
+  else { hideBeacon(); $('objective').textContent = game.started ? '🚖 مستني عرض راكب أو دليفري على الموبايل…' : '🚖 ابدأ الوردية عشان يجيلك راكب'; }
+  $('jobText').textContent = wasDelivery ? 'مفيش طلب دلوقتي — العرض الجاي على موبايل البطل' : 'مفيش راكب دلوقتي — العرض الجاي على موبايل البطل';
 }
 function newPassenger() { revealPassenger(makePassengerCandidate()); } // fallback بس لو شريحة العروض وقعت: اللعبة ما تقفلش
 function schedulePassengerOffer(delay = 3) {
@@ -954,29 +1012,29 @@ function maybeOfferPassenger(dt) {
   offerTimer -= dt; if (offerTimer > 0) return;
   const phone = slice?.touha?.phone;
   if (phone?.dead || (Number.isFinite(phone?.battery) && phone.battery <= 0.05)) { offerTimer = 2; return; } // موبايل ميت: لا عروض تنتهي صامتًا، اشحن في العربية
-  if (!offerCandidate) offerCandidate = makePassengerCandidate();
+  if (!offerCandidate) { offerCandidate = offerFlipDelivery ? makeDeliveryCandidate() : makePassengerCandidate(); offerFlipDelivery = !offerFlipDelivery; } // r72 تناوب فعلي لا دليفري بالصدفة
   if (offerCandidate.offered) { offerTimer = 2; return; }
   const pickupM = Math.round(roadDist(player.pos, offerCandidate.at));
   const tripM = Math.round(roadDist(offerCandidate.at, offerCandidate.to));
-  const fare = Math.round(DATA.fareBase + tripM * DATA.farePerMeter);
+  const fare = offerCandidate.fareQuote ?? Math.round(DATA.fareBase + roadDist(offerCandidate.at, offerCandidate.to) * DATA.farePerMeter);
   const etaMin = pickupM / 480; // كسر دقيقة: 35م مش «حوالي دقيقة»
   const relBearing = Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)) - player.heading;
   const dirArrow = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][Math.round(((relBearing % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8]; // r70 اتجاه الراكب قبل القبول لا مسافة عمياء
-  const r = slice.offer({ id: offerCandidate.offerId, kind: 'job',
-    text: `${offerCandidate.name} عايز يروح ${offerCandidate.dest}`, fare, expiresIn: 30,
+  const r = slice.offer({ id: offerCandidate.offerId, kind: offerCandidate.kind === 'delivery' ? 'delivery' : 'job',
+    text: offerCandidate.kind === 'delivery' ? `📦 طلب من ${offerCandidate.shopName} يتوصل لـ ${offerCandidate.dest}` : `${offerCandidate.name} عايز يروح ${offerCandidate.dest}`, fare, expiresIn: 30,
     pickupM, tripM, dest: offerCandidate.dest, etaMin, dirArrow });
   if (r?.ok) offerCandidate.offered = true; else offerTimer = 2;
 }
 function handleOfferResult(r) {
   const id = r?.offer?.id;
   if (r?.cancelled) {
-    if (game.passenger?.offerId === id) { const wasDropoff = game.phase === 'dropoff', alightAt = { x: player.pos.x, z: player.pos.z };
-      clearPassenger(); if (wasDropoff) startAlighting(alightAt); // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر
-      const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, 'اتلغى الطلب — مستني راكب تاني 🚖'); }
+    if (game.passenger?.offerId === id) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
+      clearPassenger(); if (wasDropoff && !wasDelivery) startAlighting(alightAt); // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
+      const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
     return;
   }
   if (!offerCandidate || offerCandidate.offerId !== id) return;
-  if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; revealPassenger(passenger); toastSaved(persist(), `قبلت ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه`); } // r67 توست نجاح لا يطمس تحذير حفظ مرة واحدة
+  if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; revealPassenger(passenger); toastSaved(persist(), passenger.kind === 'delivery' ? `قبلت طلب ${passenger.shopName} 📦 روح استلمه` : `قبلت ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه`); } // r67 توست نجاح لا يطمس تحذير حفظ مرة واحدة
   else { offerCandidate = null; schedulePassengerOffer(r?.expired ? 4 : 4); } // رفض/انتهاء: عرض تالي بعد مهلة قصيرة
 }
 function setBeacon(pos, color) {
@@ -1007,9 +1065,11 @@ function payloadBody() {
   const last = payloadBody.lastGood || {};
   const clean = (v, key, d, lo, hi) => snum(v, Number.isFinite(last[key]) ? last[key] : d, lo, hi);
   const h = heroPos();
-  const trip = game.passenger && Number.isInteger(game.passenger.idx)
-      && game.passenger.idx >= 0 && game.passenger.idx < PASSENGERS.length ? {
-    idx: game.passenger.idx,
+  const trip = game.passenger && ((Number.isInteger(game.passenger.idx)
+      && game.passenger.idx >= 0 && game.passenger.idx < PASSENGERS.length) || game.passenger.kind === 'delivery') ? {
+    idx: game.passenger.kind === 'delivery' ? -1 : game.passenger.idx,
+    kind: game.passenger.kind === 'delivery' ? 'delivery' : 'job',
+    shopName: game.passenger.kind === 'delivery' ? String(game.passenger.shopName || 'محل').slice(0, 60) : undefined,
     offerId: String(game.passenger.offerId || '').slice(0, 64),
     phase: game.phase === 'dropoff' ? 'dropoff' : 'pickup',
     at: { x: clean(game.passenger.at?.x, 'tripAtX', player.pos.x, -CITY / 2 - 6, CITY / 2 + 6),
@@ -1020,7 +1080,7 @@ function payloadBody() {
     comfort: clean(game.comfort, 'comfort', 100, 0, 100),
     lineIdx: Math.floor(clean(game.passenger.lineIdx, 'lineIdx', 0, 0, 2)),
   } : (!game.started && restoredTripPending && restoredTrip ? { // r60: حفظ قبل بدء الوردية (حجم/كتم/شحن من الموبايل) لا يمسح مشوارًا مستعادًا لسه ما اتطبقش
-    idx: restoredTrip.idx, offerId: restoredTrip.offerId ?? '', phase: restoredTrip.phase,
+    idx: restoredTrip.idx, kind: restoredTrip.kind, shopName: restoredTrip.shopName, offerId: restoredTrip.offerId ?? '', phase: restoredTrip.phase,
     at: { ...restoredTrip.at }, to: { ...restoredTrip.to },
     tripDist: restoredTrip.tripDist, comfort: restoredTrip.comfort, lineIdx: restoredTrip.lineIdx,
   } : null);
@@ -1228,19 +1288,35 @@ function renderNeighbor() {
 /* ============ التحكم ============ */
 const keys = {};
 let slice = null; // فرامل اليد toggle بلاتش لمس واحد (سيف seq227): مسافة وزر اللمس نفس الحالة
+let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
+function togglePause() {
+  if (!game.started) return;
+  gamePaused = !gamePaused;
+  for (const k in keys) keys[k] = false; // مفاتيح ممسوكة لا تكمل قيادة بعد الاستراحة
+  if (gamePaused) {
+    const hh = String(Math.floor(game.hour)).padStart(2, '0'), mm = String(Math.floor((game.hour % 1) * 60)).padStart(2, '0');
+    const debts = Math.round(game.fuelDebt + game.rentDebt + game.installmentDebt);
+    $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`;
+    $('pause').style.display = 'flex'; persist();
+  } else $('pause').style.display = 'none';
+}
+$('pauseBtn').addEventListener('click', togglePause);
+$('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
   if (!e.repeat) keys[e.code] = true; // repeat بعد نزول/ركوب لا يحيي مفتاحًا صُفّر في الانتقال
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
+  if (gamePaused) return; // استراحة: لا قيادة ولا أفعال ورا الملخص
   if (slice?.phoneOpen) return; // الموبايل مفتوح: لا قيادة ولا أفعال ورا القائمة
   if (e.code === 'Space' && !e.repeat && game.started && heroMode === 'drive') {
     const on = slice?.touch?.setHandbrakeLatch ? slice.touch.setHandbrakeLatch(!touch.handbrake) : !touch.handbrake;
     toast(on ? '🅿️ فرامل اليد شغالة' : 'فرامل اليد اتفصلت');
   }
   if (e.code === 'KeyH' && !e.repeat && game.started && heroMode === 'drive' && !slice?.paused) say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); // الصوت من hornHeld المستمر، لا نبضة تانية
-  if (e.code === 'KeyC' && !e.repeat) { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة','🎥 كاميرا المقصورة'][camMode]); }
-  if (e.code === 'KeyE' && !e.repeat && heroMode === 'drive' && gearboxMode === 'manual') shiftGear(1);
-  if (e.code === 'KeyQ' && !e.repeat && heroMode === 'drive' && gearboxMode === 'manual') shiftGear(-1);
-  if (e.code === 'KeyR' && !e.repeat && heroMode === 'drive') { const order = ['off','shaabi','tarab','news']; const cur = slice?.settings?.radio ?? 'off'; const next = order[(order.indexOf(cur) + 1) % 4]; slice?.setSettings?.({ radio: next }); toast({ off: '📻 الراديو اتقفل', shaabi: '📻 راديو شعبي', tarab: '📻 راديو طرب', news: '📻 أخبار وطريق' }[next]); } // r71 راديو العربية
+  if (e.code === 'KeyC' && !e.repeat && game.started) { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); }
+  if (e.code === 'KeyE' && !e.repeat && game.started && heroMode === 'drive' && gearboxMode === 'manual') shiftGear(1);
+  if (e.code === 'KeyQ' && !e.repeat && game.started && heroMode === 'drive' && gearboxMode === 'manual') shiftGear(-1);
+  if (e.code === 'KeyR' && !e.repeat && game.started) { if (heroMode !== 'drive') toast('📻 الراديو بيشتغل وانت راكب العربية'); else { const order = ['off','shaabi','tarab','news']; const cur = slice?.settings?.radio ?? 'off'; const next = order[(order.indexOf(cur) + 1) % 4]; const rr = slice?.setSettings?.({ radio: next }); if (rr !== false) toast({ off: '📻 الراديو اتقفل', shaabi: '📻 راديو شعبي', tarab: '📻 راديو طرب', news: '📻 أخبار وطريق' }[next]); } } // r71 راديو العربية
   if (e.code === 'KeyF' && !e.repeat) toggleHeroMode();
   if (e.code === 'KeyE' && !e.repeat && !(heroMode === 'drive' && gearboxMode === 'manual')) interact();
 });
@@ -1254,13 +1330,13 @@ function shiftGear(dir) { if (gearboxMode !== 'manual' || heroMode !== 'drive') 
   const next = Math.min(5, Math.max(-1, manualGear + dir));
   if (next === manualGear) return;
   if (next === -1 && Math.abs(player.speed) > 0.5) { toast('اقف خالص قبل الريفرس ⛔'); return; }
-  manualGear = next; engineStalled = false; slice?.sfx?.('gear');
+  manualGear = next; slice?.sfx?.('gear');
   toast(manualGear === -1 ? 'الغيار: ريفرس R' : manualGear === 0 ? 'الغيار: مور N' : `الغيار: ${manualGear}`); }
 /* توصيل مختار 22:15 لشريحة توحة الحيّة: توجيه تناظري (input.steer) + نظر بالسحب
    (onLook) + زر تفاعل مفسّر (setInteract) — كانت في touch-controls.mjs بلا مضيف. */
 let lookYaw = 0, lookPitch = 0, lookReturning = false;
 function applyQuality(partial, all) { // جودة/فتيس إعدادات توحة توصل فعليًا
-  if (partial && 'gearbox' in partial) { const nextGb = partial.gearbox === 'manual' ? 'manual' : 'auto'; if (nextGb !== gearboxMode || !applyQuality.gbInit) { const firstGb = !applyQuality.gbInit; applyQuality.gbInit = true; gearboxMode = nextGb; engineStalled = false; if (gearboxMode === 'manual') { manualGear = Math.max(1, vehicle.gear || 1); if (!firstGb) toast('🕹️ فتيس مانويل: دبرياش Shift + Q/E للغيار'); } else { manualGear = 1; if (!firstGb) toast('⚙️ فتيس أوتوماتيك'); } } } // أول تطبيق عند التحميل صامت، التوست عند التبديل الفعلي بس
+  if (partial && 'gearbox' in partial) { const nextGb = partial.gearbox === 'manual' ? 'manual' : 'auto'; if (nextGb !== gearboxMode || !applyQuality.gbInit) { const firstGb = !applyQuality.gbInit; applyQuality.gbInit = true; gearboxMode = nextGb; engineStalled = false; if (gearboxMode === 'manual') { manualGear = Math.abs(player.speed) > 0.5 ? Math.max(1, vehicle.gear || 1) : 0; if (!firstGb) toast('🕹️ فتيس مانويل: دبرياش Shift + Q/E للغيار'); } else { manualGear = 1; if (!firstGb) toast('⚙️ فتيس أوتوماتيك'); } } } // أول تطبيق عند التحميل صامت، التوست عند التبديل الفعلي بس
   if (partial && typeof partial === 'object' && !('quality' in partial)) return; // تغيير اهتزاز/حجم لا يعيد pixelRatio/ظل/مدينة
   const q = partial?.quality ?? all?.quality;
   if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; city.setQuality('low'); }
@@ -1389,7 +1465,7 @@ function nearTaxiDoor(x, z) { // إسقاط محلي + قطعة للباب: لا
   const dx = x - player.pos.x, dz = z - player.pos.z;
   const fwd = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
   const along = dx * fwd + dz * fwdZ, sideSigned = dx * fwdZ - dz * fwd, side = Math.abs(sideSigned);
-  if (!(side > 1.15 && side <= 1.9 && Math.abs(along - 0.25) < 1.1)) return false; // r69 ركوب من جنب الباب لا من 1.65م عن الصاج
+  if (!(side >= 0.95 && side <= 1.9 && Math.abs(along - 0.25) < 1.1)) return false; // r69 ركوب من جنب الباب لا من 1.65م عن الصاج
   const sign = sideSigned < 0 ? -1 : 1;
   const doorX = player.pos.x + fwd * .25 + fwdZ * sign * 1.15;
   const doorZ = player.pos.z + fwdZ * .25 - fwd * sign * 1.15;
@@ -1431,7 +1507,7 @@ function exitSpot() { // كل المرشحين يُقيَّمون: باب الس
   const fwdX = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
   const leftX = -Math.cos(player.heading), leftZ = Math.sin(player.heading); // يسار العربية محليًا -X (باب السواق في مصر)
   let best = null;
-  for (const side of [1, -1]) for (const d of [1.55, 2.1]) {
+  for (const side of [1, -1]) for (const d of [1.55, 1.85]) {
     const x = player.pos.x + leftX * side * d + fwdX * .25;
     const z = player.pos.z + leftZ * side * d + fwdZ * .25;
     if (Math.abs(x) > CITY / 2 + 4 || z < -CITY / 2 - 8 || z > CITY / 2 + 4) continue; // حد النزول = حد قص البطل شمالًا وجنوبًا
@@ -1480,7 +1556,7 @@ function toggleHeroMode() {
   } else {
     const h = heroPos();
     if (Math.hypot(h.vx ?? 0, h.vz ?? 0) > 2.5) return toast('هدّي الأول وبعدين اركب 🚖'); // r69 لا اختفاء لحظي من الجري
-    if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖');
+    if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖 (ابعد خطوة عن الصاج)');
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     heroMode = 'drive'; heroMesh.visible = false; lookYaw = 0; lookPitch = 0;
     let poured = 0;
@@ -1489,10 +1565,12 @@ function toggleHeroMode() {
       if (poured > 0.01) { vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
         player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); persist(); refreshHUD(); } }
     if (game.passenger) { setBeacon(game.phase === 'pickup' ? game.passenger.at : game.passenger.to, game.phase === 'pickup' ? 0xffd54f : 0x69f0ae);
-      $('objective').textContent = game.phase === 'pickup'
+      $('objective').textContent = game.passenger.kind === 'delivery'
+        ? (game.phase === 'pickup' ? `📦 استلم الطلب من ${game.passenger.shopName} — اقف جنبه` : `📦 وصّل الطلب لـ ${game.passenger.dest} — العداد شغال`)
+        : game.phase === 'pickup'
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
-    else { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب على الموبايل…'; schedulePassengerOffer(Math.min(offerTimer, 1)); }
+    else { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب أو دليفري على الموبايل…'; schedulePassengerOffer(Math.min(offerTimer, 1)); }
     slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️' : ''));
   }
 }
@@ -1658,7 +1736,17 @@ function collideOBB(pos, heading, prevX, prevZ) {
   const fx = -Math.sin(heading), fz = -Math.cos(heading), sx = -fz, sz = fx;
   const hl = 2.35, hw = .95;
   let hit = false; const axes = collideOBB.axes ??= [[1,0],[0,1],[0,0],[0,0]];
-  axes[2][0] = fx; axes[2][1] = fz; axes[3][0] = sx; axes[3][1] = sz; // خدش محاور لا 5 مصفوفات كل نداء
+  axes[2][0] = fx; axes[2][1] = fz; axes[3][0] = sx; axes[3][1] = sz;
+  const stillOverlapping = p => { for (const c of colliders) {
+      if (p.x < c.minX - 2.6 || p.x > c.maxX + 2.6 || p.z < c.minZ - 2.6 || p.z > c.maxZ + 2.6) continue;
+      const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
+      const hx = (c.maxX - c.minX) / 2, hz = (c.maxZ - c.minZ) / 2;
+      const dx = p.x - cx, dz = p.z - cz; let sep = false;
+      for (const [ax, az] of axes) {
+        const rBox = hx * Math.abs(ax) + hz * Math.abs(az);
+        const rCar = hl * Math.abs(fx * ax + fz * az) + hw * Math.abs(sx * ax + sz * az);
+        if (rBox + rCar - Math.abs(dx * ax + dz * az) <= 0.001) { sep = true; break; } }
+      if (!sep) return true; } return false; }; // خدش محاور لا 5 مصفوفات كل نداء
   for (let iter = 0; iter < 3; iter++) {
     let pushed = false;
     for (const c of colliders) {
@@ -1680,19 +1768,11 @@ function collideOBB(pos, heading, prevX, prevZ) {
       hit = true; pushed = true;
     }
     if (!pushed) break;
-    if (iter === 2) { // ركن محاصَر: رجوع لموضع الفريم السابق بدل اختراق صندوق تاني
-      let still = false; // مركز بره AABB موسع وركن مائل جوه المبنى كان يعدي: افحص الأركان الأربعة
-      for (const c of colliders) {
-        if (pos.x < c.minX - 2.6 || pos.x > c.maxX + 2.6 || pos.z < c.minZ - 2.6 || pos.z > c.maxZ + 2.6) continue;
-        for (const [a, b] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [0, 0]]) {
-          const px = pos.x + fx * a + sx * b, pz = pos.z + fz * a + sz * b;
-          if (px > c.minX && px < c.maxX && pz > c.minZ && pz < c.maxZ) { still = true; break; } }
-        if (still) break; }
-      if (still && Number.isFinite(prevX)) { pos.x = prevX; pos.z = prevZ; }
-    }
+    if (iter === 2 && stillOverlapping(pos) && Number.isFinite(prevX)) { pos.x = prevX; pos.z = prevZ; }
   }
   const bx = clamp(pos.x, -CITY / 2 - 6, CITY / 2 + 6), bz = clamp(pos.z, -CITY / 2 - 10, CITY / 2 + 6);
-  if (bx !== pos.x || bz !== pos.z) { pos.x = bx; pos.z = bz; hit = true; } // حد مدينة: hit فيزامن المستدعي vehicle.x/z، وإلا الموضع الداخلي يهرب والمعروض مثبت دقائق
+  if (bx !== pos.x || bz !== pos.z) { pos.x = bx; pos.z = bz; hit = true;
+    if (stillOverlapping(pos) && Number.isFinite(prevX)) { pos.x = prevX; pos.z = prevZ; } } // حد مدينة: hit فيزامن المستدعي vehicle.x/z، وإلا الموضع الداخلي يهرب والمعروض مثبت دقائق
   return hit; // r62: بلا return كان التاكسي يخترق العمارة ويظهر الناحية التانية بلا ضرر ولا سرعة تنقص
 }
 
@@ -1740,7 +1820,7 @@ function step(dt) {
       : Number.isFinite(touch.steer) ? -clamp(touch.steer, -1, 1) : 0;
     // نموذج تامر: بنزين/رجوع (الرجوع يفرمل الأول وهو ماشي) وفرامل يد، بلا تراكم أنظمة فرملة
     const clutchIn = gearboxMode === 'manual' && (keys.ShiftLeft || keys.ShiftRight || touch.clutch);
-    if (gearboxMode === 'manual' && engineStalled && clutchIn && gas) { engineStalled = false; slice?.sfx?.('starter'); toast('دارت ✅'); } // إحياء بدبرياش وبنزين ومارش، لا دوسة دبرياش سحرية
+    if (gearboxMode === 'manual' && engineStalled && clutchIn && gas) { if (vehicle.fuelLiters > 0) { engineStalled = false; slice?.sfx?.('starter'); toast('دارت ✅'); } else toast('مفيش بنزين ⛽ انزل هات جركن'); } // إحياء بدبرياش وبنزين ومارش، لا دوسة دبرياش سحرية
     const manualDrive = gearboxMode !== 'manual' || (!clutchIn && manualGear !== 0 && !engineStalled);
     stepVehicle(vehicle, { throttle: gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: brake && player.speed <= 0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // رجوع بعد الوقوف بس، وقبلها فرملة
@@ -1784,7 +1864,7 @@ function step(dt) {
       }
     }
     const moved = Math.hypot(player.pos.x - prevX, player.pos.z - prevZ);
-    if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = Math.min(game.fareCap, DATA.fareBase + game.tripDist * DATA.farePerMeter);
+    if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = Math.min(game.fareCap, DATA.fareBase + game.tripDist * (game.passenger?.farePer ?? DATA.farePerMeter)); // r72 عداد الدليفري بسعره المعلن لا سعر الراكب
       if (!fareCapWarned && Number.isFinite(game.fareCap) && game.fare >= game.fareCap - .01) {
         fareCapWarned = true; toast(`العداد وصل آخره للمشوار ده (${Math.round(game.fareCap)} ج) 🧭 كمّل للوجهة على طول`); } } // سقف معلن مرة لا وقوف صامت
     player.fuel = clamp(vehicle.fuelLiters / tankLiters(vehicle) * 100, 0, 100); // البنزين من خزان النموذج
@@ -1850,7 +1930,7 @@ function step(dt) {
         const oSideR = 2.35 * (o.scale || 1) * Math.abs(ofx * fz - ofz * fx) + .95 * (o.scale || 1) * Math.abs(ofz * fz + ofx * fx);
         const det = fx * ofz - fz * ofx; // r70 أولوية تقاطع حقيقية: الأقرب لنقطة التعارض يكمل والأبعد يفرمل بدري، لا فرملة متماثلة بعد فوات الأوان
         if (Math.abs(det) > .01) { const u = (odx * ofz - odz * ofx) / det, v = (odx * fz - odz * fx) / det;
-          if (u > -2.35 * (t.scale || 1) && v > -2.35 * (o.scale || 1) && u <= v + 1) continue; }
+          if (u > -2.35 * (t.scale || 1) && v > -2.35 * (o.scale || 1) && (u < v - 1 || (Math.abs(u - v) <= 1 && t.mesh.id < o.mesh.id))) continue; }
         brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR + 2.2,
           o.vehicle.speed * (ofx * fx + ofz * fz)); }
     } };
@@ -1948,7 +2028,7 @@ function step(dt) {
     { const off0 = w.sideOff || 0;
       const nx = w.vertical ? w.lane + off0 : nextS, nz = w.vertical ? nextS : w.lane + off0;
       const cx0 = w.mesh.position.x, cz0 = w.mesh.position.z;
-      const enters = (ox, oz, r2) => dist2(nx, nz, ox, oz) < r2 && dist2(cx0, cz0, ox, oz) >= r2; // حجز عند الدخول بس: اللي جوه يكمل خروجه لا تجميد أبدي
+      const enters = (ox, oz, r2) => dist2(nx, nz, ox, oz) < r2 && dist2(nx, nz, ox, oz) < dist2(cx0, cz0, ox, oz); // حجز عند الدخول بس: اللي جوه يكمل خروجه لا تجميد أبدي
       if (foot && enters(actorX0, actorZ0, .64)) { physicalHold = true; personHold = true; blockerLane = w.vertical ? actorX0 : actorZ0; }
       { const ap = activePassengerPos();
         if (ap && enters(ap.x, ap.z, .64)) { physicalHold = true; personHold = true; blockerLane = w.vertical ? ap.x : ap.z; } }
@@ -2015,7 +2095,33 @@ function step(dt) {
 
   /* الراكب: بيشاور، يركب، يتكلم، يدفع */
   const P = game.passenger;
-  if (P && game.phase === 'pickup') {
+  if (P?.kind === 'delivery' && game.phase === 'pickup') { // r72 استلام طلب: وقوف جنب المحل بلا جسم راكب ولا حاجز رصيف
+    if (!foot && player.pos.distanceTo(P.at) < 8 && Math.abs(player.speed) >= 0.35)
+      { const why = 'اقف خالص جنب المحل عشان تستلم الطلب 🛑'; if ($('objective').textContent !== why) $('objective').textContent = why; }
+    if (!foot && player.pos.distanceTo(P.at) < 8 && Math.abs(player.speed) < 0.35) {
+      game.phase = 'dropoff'; game.tripDist = 0; game.fare = DATA.fareBase;
+      game.fareCap = (DATA.fareBase + roadDist(P.at, P.to) * P.farePer) * 1.10; fareCapWarned = false;
+      setBeacon(P.to, 0x69f0ae);
+      $('objective').textContent = `📦 وصّل الطلب لـ ${P.dest} — العداد شغال`;
+      $('jobText').textContent = `دليفري في الطريق: ${P.shopName} ← ${P.dest} — سقف العداد ${Math.round(game.fareCap)} ج`;
+      if (offersLive) slice.setJobStage('dropoff'); // صوت باب+حزام من الشريحة زي الاستلام
+      persist(); slice?.notify?.('delivery', `استلمت طلب ${P.shopName} 📦 وصّله لـ ${P.dest}`);
+      toast(`استلمت الطلب من ${P.shopName} 📦 وصّله لـ ${P.dest}`);
+    }
+  } else if (P?.kind === 'delivery' && !foot && game.phase === 'dropoff') { // r72 تسليم: أجرة بلا بقشيش ولا نجوم راحة
+    if (player.pos.distanceTo(P.to) < 5.6 && Math.abs(player.speed) < 0.35
+        && segClear(player.pos.x, player.pos.z, P.to.x, P.to.z)) {
+      const fare = Math.round(game.fare); const payout = fare;
+      let debtPaid = 0;
+      for (const k of ['fuelDebt', 'rentDebt', 'installmentDebt']) { const pay = Math.min(game[k], payout - debtPaid); game[k] -= pay; debtPaid += pay; }
+      if (payout - debtPaid > 0) slice?.ledger?.('أجرة دليفري', payout - debtPaid);
+      if (debtPaid > 0) slice?.ledger?.('سداد متأخرات من أجرة الدليفري (الدين نقص)', debtPaid, { cash: false });
+      if (offersLive) slice.setJobStage('done', { sound: payout - debtPaid > 0 }); else if (payout - debtPaid > 0) slice?.event?.('fare');
+      game.money += payout - debtPaid; game.trips++;
+      if (offersLive) { clearPassenger(); schedulePassengerOffer(3); } else newPassenger();
+      toastSaved(persist(), `اتسلّم الطلب! 📦 أجرة ${fare} ج${debtPaid > 0 ? ` — اتخصم ${debtPaid} ج متأخرات` : ''}`);
+    }
+  } else if (P && game.phase === 'pickup') {
     poseWave(passengerMesh, performance.now() / 1000);  // بيشاور حتى لو البطل نزل يتمشى
     passengerMesh.lookAt(actorX0, passengerMesh.position.y, actorZ0);
     if (!foot && player.pos.distanceTo(P.at) < 7 && !(player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35 && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z))) {
@@ -2142,7 +2248,7 @@ function step(dt) {
         if (Math.abs(t.mesh.position.x - actorX) > back + 4 || Math.abs(t.mesh.position.z - actorZ) > back + 4) continue;
         clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.scale || 1); }
     }
-    desiredCam.set(actorX + cdx * camBack, up + lookPitch * 3, actorZ + cdz * camBack);
+    desiredCam.set(actorX + cdx * camBack, (!foot && camMode === 3) ? clamp(up + lookPitch * 3, 0.55, 1.45) : up + lookPitch * 3, actorZ + cdz * camBack);
     if (!foot && camMode !== 3 && camBack < 2.65 && desiredCam.y < 1.95) desiredCam.y = 1.95; // r70 قصّ عند حائط خلفي لا يدخل الكاميرا مقصورة التاكسي: فوق السقف (إلا كاميرا المقصورة قصدًا)
     // قص الشعاع وحده لا يكفي: مسار الليرب من موضع كاميرا قديم لهدف صافٍ كان يعبر مبنى (لفة ركن/تبديل وضع/بدء بعيد)
     const segCutsCar = (cx, cz, heading, sc) => { // r69 مسار ليرب الكاميرا لا يعبر جسم عربية واطية
@@ -2168,7 +2274,7 @@ function step(dt) {
   }
   camera.position.copy(camPos);
   camera.lookAt(actorX - Math.sin(camAngle) * (foot ? 3.5 : 7),
-    (foot ? 1.45 : 1.3) + lookPitch * 7,
+    (!foot && camMode === 3) ? clamp(1.3 + lookPitch * 7, 0.4, 1.6) : (foot ? 1.45 : 1.3) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * (foot ? 3.5 : 7));
 
   if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
@@ -2259,8 +2365,8 @@ const sliceFrame = { dt: 0, mode: 'drive', carry: 'none', paused: true, interact
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05); /* بطارية/عروض بزمن حقيقي لا مقصوص */
-  if (game.started) step(dt);
-  else { // كاميرا سينمائية قبل البدء حوالين التاكسي والبطل الواقف جنبه
+  if (game.started && !gamePaused) step(dt);
+  else if (!game.started) { // كاميرا سينمائية قبل البدء بس، لا في الاستراحة حوالين التاكسي والبطل الواقف جنبه
     const t = performance.now() / 9000;
     player.mesh.position.copy(player.pos); player.mesh.rotation.y = player.heading; // قبل البدء الجسم عند موضعه المنطقي لا عند الأصل
     let camR = 16; // كاميرا سينمائية لا تعبر عمارة: قصّ شعاع زي كاميرا اللعب
@@ -2280,10 +2386,10 @@ function animate() {
       if (ft.kind === 'food') { navT = ft; navLabel = ft.label; } } }
   // كائن فريم واحد يُعاد استعماله (mount يقرأ الحقول متزامنًا ولا يحتفظ بالمرجع):
   // كان 3 كائنات جديدة كل فريم (frame + navTarget + player).
-  sliceFrame.dt = rawDt; heroFrame.dt = dt;
+  sliceFrame.dt = gamePaused ? 0 : rawDt; heroFrame.dt = gamePaused ? 0 : dt; // r72 بطارية/عروض/حركة واقفة في الاستراحة
   sliceFrame.mode = heroMode;
   sliceFrame.carry = heroMode === 'foot' && game.jerrycanLiters > 0.01 ? 'bag' : 'none'; // r65: جركن في الإيد مسكة حمل ومشي أبطأ، لا جركن غير مرئي بلا أثر
-  sliceFrame.paused = !game.started; // لا phoneOpen: بوز الشريحة يقفل أزرار الموبايل نفسه ويجمّد عرضه وبطاريته
+  sliceFrame.paused = !game.started || gamePaused; // لا phoneOpen: بوز الشريحة يقفل أزرار الموبايل نفسه ويجمّد عرضه وبطاريته
   sliceFrame.interact = game.started ? interactContext() : null;
   { // إدخال مشي كيبورد بمتجه عالم من اتجاه الكاميرا (hero-controller يستقبل عالمًا لا محليًا)
     const fwdKey = (keys.ArrowUp || keys.KeyW) ? 1 : 0, backKey = (keys.ArrowDown || keys.KeyS) ? 1 : 0;
@@ -2340,8 +2446,8 @@ function animate() {
     sliceFrame.rpm = drive ? vehicle.rpm : 0;
     sliceFrame.gear = vehicle.gear; // r67 نزول زاحف ريفرس: غيار 1 وهمي كان يصوّت نقلة على الرجلين
     sliceFrame.load = drive ? vehicle.engineLoad : 0;
-    sliceFrame.throttle = drive && !phoneOpen && (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0;
-    sliceFrame.brake = drive && ((phoneOpen && player.speed > 0.35) || (!phoneOpen && (keys.ArrowDown || keys.KeyS || touch.brake || touch.handbrake))) ? (phoneOpen ? 0.6 : 1) : 0; // فرامل يد تصرّ كمان
+    sliceFrame.throttle = drive && (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0; sliceFrame.gearbox = gearboxMode;
+    sliceFrame.brake = drive && (keys.ArrowDown || keys.KeyS || touch.brake || touch.handbrake) ? 1 : 0; // فرامل يد تصرّ كمان
     sliceFrame.engineOn = game.started && vehicle.fuelLiters > 0 && !engineStalled; // مبطلة لا تزن سلانسيه
     sliceFrame.engineDist = heroMode === 'foot' ? Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) : 0; // سلانسيه يخفت بالبعد ويسكت بعد 25م، بلا مارش عند الرجوع // إشعال لا وضع: الركوب على موتور داير بلا مارش، والمارش عند أول تشغيل/بعد تفويل من صفر
     sliceFrame.hornHeld = drive && !phoneOpen && (keys.KeyH || touch.hornHeld) ? true : undefined; // كلاكس كيبورد مستمر طول الضغط؛ undefined لا false حتى لا يقتل كلاكس اللمس
@@ -2351,9 +2457,10 @@ function animate() {
     if (ph?.job) { ph.job.fareCap = game.phase === 'dropoff' ? game.fareCap : undefined; ph.job.comfort = game.phase === 'dropoff' ? game.comfort : undefined;
       let why = '';
       if (game.passenger && heroMode === 'drive') { const P = game.passenger, tgt = game.phase === 'pickup' ? P.at : P.to;
-        if (player.pos.distanceTo(tgt) < 7 && !(player.pos.distanceTo(tgt) < 5.6 && Math.abs(player.speed) < 0.35 && segClear(player.pos.x, player.pos.z, tgt.x, tgt.z)))
-          why = Math.abs(player.speed) >= 0.35 ? 'اقف خالص جنبه 🛑' : player.pos.distanceTo(tgt) >= 5.6 ? 'قرّب أكتر واقف جنبه' : 'في حاجز — لف من الشارع'; }
-      if (!why && game.phase === 'dropoff' && player.fuel <= 0.5) why = 'البنزين خلص ⛽ انزل هات جركن'; // r69 سبب دائم لدواسة ميتة لا توست يختفي
+        const isDel = P.kind === 'delivery' && game.phase === 'pickup';
+        if (player.pos.distanceTo(tgt) < (isDel ? 8 : 7) && !(player.pos.distanceTo(tgt) < (isDel ? 8 : 5.6) && Math.abs(player.speed) < 0.35 && (isDel || segClear(player.pos.x, player.pos.z, tgt.x, tgt.z))))
+          why = Math.abs(player.speed) >= 0.35 ? 'اقف خالص جنبه 🛑' : player.pos.distanceTo(tgt) >= (isDel ? 8 : 5.6) ? 'قرّب أكتر واقف جنبه' : 'في حاجز — لف من الشارع'; }
+      if (!why && (game.phase === 'dropoff' || game.phase === 'pickup') && player.fuel <= 0.5) why = 'البنزين خلص ⛽ انزل هات جركن'; // r69 سبب دائم لدواسة ميتة لا توست يختفي
       ph.job.why = why; }
     if (ph?.offer && offerCandidate?.offered) { const pm = Math.round(roadDist(player.pos, offerCandidate.at)); ph.offer.pickupM = pm; ph.offer.etaMin = pm / 480; }
     if (ph?.activeJob?.stage === 'pickup' && game.passenger) { const pm = Math.round(roadDist(player.pos, game.passenger.at)); ph.activeJob.pickupM = pm; ph.activeJob.etaMin = pm / 480; }
@@ -2381,7 +2488,7 @@ function animate() {
     } else poseIdle(heroMesh, heroPoseT);
     const kmh = Math.round(spd * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); } // عداد سرعة المشي لا العربية المركونة
   }
-  updateRideAnim(dt, performance.now() / 1000);
+  updateRideAnim(gamePaused ? 0 : dt, performance.now() / 1000);
   /* القاعد ظاهر طول المشوار حتى لو البطل نزل يتمشى (شخص تانٍ في
    * العربية) وبعد استعادة مشوار dropoff؛ مخفي قبل الوردية وأثناء
    * مشي الركوب للباب، وجسمه نفسه مشغول بمشي النزول بعد الوصول. */
@@ -2405,7 +2512,7 @@ function animate() {
       suppressed.add(PASSENGER_LOOKS[passengerIdx].castId);
     if (rideAnim?.kind === 'alight' && rideAnim.castId)
       suppressed.add(rideAnim.castId);
-    castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
+    if (!gamePaused) castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
   renderer.render(scene, camera);
 }
 if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات

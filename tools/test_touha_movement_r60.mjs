@@ -123,7 +123,7 @@ for (const [input, name] of [[{ x: 0, z: -1 }, 'backward'], [{ x: 1, z: 0 }, 'st
   ok(near(h.z / r.steps, 1.25, 0.1) && near(h.cadence, 3.36, 0.15), `r60 run steps=${r.steps} cadence=${h.cadence.toFixed(2)}`); }
 { const h = createHeroState(); h.x = -0.36;
   const r = run(h, { x: 1, z: 0, run: true }, 3, 1 / 60, [{ minX: 0, maxX: 2, minZ: -50, maxZ: 50 }]);
-  ok(r.steps === 0 && h.cadence === 0 && h.stamina === 1, 'r60 pushing wall: no steps/cadence/drain'); }
+  ok(r.steps <= 1 && h.cadence === 0 && h.stamina === 1, 'r72 pushing wall: turn step only, no cadence/drain'); }
 
 // 10) hero-controller: لمس كامل يغلب قطري كيبورد، موبايل يبطئ، شنطة تمنع ركوب
 { const touch = { mode: 'foot', enabled: true, setMode() {}, setEnabled() {},

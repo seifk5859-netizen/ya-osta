@@ -68,6 +68,13 @@ export const TOUCH_CONTROLS_CSS = `
 @media (min-width:641px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* نوتش landscape safe 47+47 كان يفيض 75px عند 641 مكبّرًا */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */@media (max-width:371px) and (max-height:420px){#speed{width:56px!important;height:56px!important;bottom:calc(120px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}#speed b{font-size:18px!important}#minimap{width:64px!important;height:64px!important;bottom:calc(120px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}} /* عنقودان كانا يدفنان العداد والخريطة بالكامل عند 400 فأقل */
 @media (min-width:401px) and (max-width:469px) and (max-height:420px){#touha-drive button::after{inset:-4px}} /* r70 تقسيم 401-447 نوتش/تكبير لا ينزل هدف اللمس تحت 48 */
 @media (min-width:372px) and (max-width:400px) and (max-height:420px){#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 18px)}} /* شريط توجيه لا يقص المؤشر عند الطرف */
+#touha-drive:not(.td-manual) .td-manual-row{display:none} /* r72 صف مانويل فارغ في أوتوماتيك/رجلين كان يزحزح شريط التوجيه 8px فجوة زائدة */
+#touha-drive.td-manual #touha-steerbar{bottom:calc(100% - 58px*var(--td-scale,1))} /* r72 الشريط فوق عنقود التوجيه (صفان) لا فوق جذر صار 3 صفوف بالمانويل: كان يطفو 66px */
+#touha-drive.td-manual #touha-steer-hint{bottom:calc(100% - 40px*var(--td-scale,1))}
+@media (max-width:640px){body:has(#touha-drive.td-manual) #dialogue{bottom:calc(314px + (var(--td-scale,1) - 1)*170px + env(safe-area-inset-bottom,0px))}} /* r72 حوار لا يبتلع صف الغيار في المانويل بورتريه */
+@media (max-height:420px){body:has(#touha-drive.td-manual) #dialogue{bottom:calc(198px + (var(--td-scale,1) - 1)*154px + env(safe-area-inset-bottom,0px))!important}} /* r72 ولا في landscape: كان يغطي 36 من 48px */
+@media (max-height:420px) and (max-width:640px){#touha-drive.td-manual{padding-left:calc(72px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px))}body:has(#touha-drive.td-manual) #speed{width:56px!important;height:56px!important}body:has(#touha-drive.td-manual) #speed b{font-size:18px!important}body:has(#touha-drive.td-manual) #minimap{width:64px!important;height:64px!important}#touha-drive.td-manual button,#touha-drive.td-manual button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/278));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/278))}#touha-drive.td-manual #touha-steerbar{left:calc(72px + env(safe-area-inset-left,0px))}} /* r72 مانويل landscape ضيق: عنقود أيمن 3 أزرار (164) + أيسر 106 + وسط 8 = 278، حشو العداد/الخريطة الكامل كان يراكب الفرامل فوق يمين 18-22px؛ تحت 430 الزر ينزل عن 48 قسرًا بدل التراكب (معلن) */
+@media (max-width:640px) and (min-height:421px){#touha-drive.td-manual button{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/310));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/310))}#touha-drive.td-manual button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/310));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/310))}} /* r72 بورتريه مانويل مكبّر 320/360 كان يراكب العنقودين: سقف بعرض أيمن 3 صغار لا زرين */
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
@@ -178,7 +185,11 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
   if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
-    if (state.edgeOrigin.has(pointerId) && !['gas','brake','left','right','handbrake','run'].includes(control)) { // r65: انزلاق من كلاكس/كاميرا لفرامل كان ميتًا؛ دواسة/توجيه يشتغلان، لاتش لا يتبدل بالانزلاق
+    if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.has(pointerId)) { // r72 نقلة بإصبع واحد: انزلاق دبرياش→غيار يطلق مرة والدبرياش يفضل ممسوكًا لحد الرفع، وإلا emit يوصل المضيف بدبرياش محرَّر فيُرفض
+      if (!state.slideEdge[control].has(pointerId)) { state.slideEdge[control].add(pointerId);
+        if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; }
+      return state; }
+    if (state.edgeOrigin.has(pointerId) && !['gas','brake','left','right','handbrake','run','clutch'].includes(control)) { // r72 دبرياش HOLD زي الدواسات: انزلاق غيار→دبرياش كان ميتًا // r65: انزلاق من كلاكس/كاميرا لفرامل كان ميتًا؛ دواسة/توجيه يشتغلان، لاتش لا يتبدل بالانزلاق
       clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId);
       if (Object.hasOwn(state.edge, control) && control !== state.edgeOrigin.get(pointerId)) { state.slideEdge[control].add(pointerId); // r68 زر تحت الإصبع منوّر بلا إطلاق، زي انزلاق الدواسة
         if (control === 'horn') state.edge.horn.add(pointerId); } // وانزلاق للكلاكس يرن من أي مصدر بلا fired جديد
@@ -221,8 +232,8 @@ export function reduceTouchEvent(state, ev = {}) {
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
       if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); }
     for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = ![...bucket].some(p => p !== pointerId && !state.slideHeld[control]?.has(p)); // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
-    if (control === 'run' && latchFree) state.runLatch = !state.runLatch;
-    if (control === 'handbrake' && latchFree) state.handbrakeLatch = !state.handbrakeLatch; // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
+    if (control === 'run' && latchFree) { state.runLatch = !state.runLatch; if (!state.runLatch) state.slideHeld.run.clear(); } // r72 دوسة فصل تفصل فورًا ولو صباع منزلق فوق الزر
+    if (control === 'handbrake' && latchFree) { state.handbrakeLatch = !state.handbrakeLatch; if (!state.handbrakeLatch) state.slideHeld.handbrake.clear(); } // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && ![...bucket].some(p => p !== pointerId && !state.slideEdge[control]?.has(p))) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId); state.slideEdge[control]?.delete(pointerId);
     if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
@@ -326,7 +337,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const clusters = [doc.createElement('div'), doc.createElement('div')];
   const rows = clusters.map((c, ci) => { c.className = `td-cluster${ci ? ' td-right' : ''}`;
     const r = Array.from({length: ci ? 3 : 2}, () => doc.createElement('div')); // يمين 3 صفوف: مانويل/صغار/دواسات
-    r.forEach(x => { x.className = 'td-row'; c.appendChild(x); }); root.appendChild(c); return r; });
+    r.forEach((x, ri) => { x.className = ci && ri === 0 ? 'td-row td-manual-row' : 'td-row'; c.appendChild(x); }); root.appendChild(c); return r; }); // r72 صف مانويل معروف للتخطيط لا صف فارغ يزحزح الشريط
   let enabled = true, mode = 'drive';
   // إعدادات لاعب: حجم أزرار/اهتزاز/حساسية توجيه ونظر — تُضبط من موبايل البطل عبر mount
   const clampSens = v => Number.isFinite(v) ? Math.min(3, Math.max(0.3, v)) : null;
@@ -555,6 +566,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';
     if (btns.horn) btns.horn.hidden = mode !== 'drive'; // كلاكس على الرجلين = تكلّكس العربية عن بُعد
     for (const k of ['clutch','gearUp','gearDown']) if (btns[k]) btns[k].hidden = mode !== 'drive' || touchSettings.gearbox !== 'manual'; // r71
+    root.className = mode === 'drive' && touchSettings.gearbox === 'manual' ? 'td-manual' : ''; // r72 تخطيط المانويل بسقوفه وحوارُه لا سقوف الأوتوماتيك
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
     if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? '10px' : '8px'; } // الرجوع معلن بصريًا لا في aria بس

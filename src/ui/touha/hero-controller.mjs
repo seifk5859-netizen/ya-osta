@@ -62,7 +62,7 @@ export function createHeroController(opts = {}) {
     animator.setGrip(g);
     animatorLeft.setGrip(gripPair().left);
     if (touch && ownsTouch()) { try { touch.setMode?.(mode); } catch {}
-      try { touch.setEnabled?.(hostEnabled && !destroyed && (mode === 'foot' || !phoneOpen)); } catch {} }
+      try { touch.setEnabled?.(hostEnabled && !destroyed); } catch {} }
     return g;
   };
   const ownerToken = {};
@@ -92,7 +92,8 @@ export function createHeroController(opts = {}) {
       if (next !== 'drive' && next !== 'foot') return { ok: false, reason: 'unknown_mode' };
       if (next === 'drive' && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
-      mode = next; try { hero._hitLatch = false; if (mode === 'drive') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
+      mode = next; try { touch?.clearRunLatch?.(); } catch {} // r72 لاتش جري لا ينجو من القيادة ويبعث بعد النزول
+      try { hero._hitLatch = false; if (mode === 'drive') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
       if (mode === 'foot') gearLeft = 0; else doorLeft = 0; // ركوب ينهي مسكة الباب، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },
@@ -115,6 +116,7 @@ export function createHeroController(opts = {}) {
       if (mode !== 'foot') return { ok: false, reason: 'not_on_foot' };
       if (phoneOpen) return { ok: false, reason: 'phone_open' };
       if (carry !== 'none') return { ok: false, reason: 'hands_full' }; // شنطة/صينية في نفس اليد: لا باب فوقها
+      if (Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; // r72 لا شد باب وانت بتعدو
       const sec = numStr(seconds); doorLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.2, sec)) : 0.8;
       return { ok: true, grip: apply() };
     },

@@ -1226,3 +1226,29 @@ console.log(`touha touch tests round70: ${n}/${n} passed`);
   ok(drainActions(st71).join(',') === 'gearUp,gearDown', 'r71 gear shift edge actions fire once each');
 }
 console.log(`touha touch tests round71: ${n}/${n} passed`);
+
+// جولة 72 لمس: انزلاق دبرياش/غيار بإصبع واحد + فصل لاتش فوري + تخطيط مانويل
+{
+  const st72 = createTouchInput();
+  reduceTouchEvent(st72, { type: 'down', pointerId: 1, control: 'gearUp' });
+  drainActions(st72);
+  reduceTouchEvent(st72, { type: 'slide', pointerId: 1, control: 'clutch' });
+  ok(deriveDriveInput(st72).clutch === true, 'r72 slide gearUp->clutch holds clutch');
+  const st72b = createTouchInput();
+  reduceTouchEvent(st72b, { type: 'down', pointerId: 1, control: 'clutch' });
+  reduceTouchEvent(st72b, { type: 'slide', pointerId: 1, control: 'gearUp' });
+  ok(drainActions(st72b).join(',') === 'gearUp' && deriveDriveInput(st72b).clutch === true,
+     'r72 one-finger clutch slide shifts once, clutch stays held for host check');
+  reduceTouchEvent(st72b, { type: 'slide', pointerId: 1, control: 'gearUp' });
+  ok(drainActions(st72b).length === 0, 'r72 staying on gear button does not refire');
+  const st72c = createTouchInput();
+  reduceTouchEvent(st72c, { type: 'down', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st72c, { type: 'up', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st72c, { type: 'down', pointerId: 2, control: 'brake' });
+  reduceTouchEvent(st72c, { type: 'slide', pointerId: 2, control: 'handbrake' });
+  reduceTouchEvent(st72c, { type: 'down', pointerId: 3, control: 'handbrake' });
+  ok(deriveDriveInput(st72c).handbrake === false, 'r72 latch-off press releases despite slid finger');
+  ok(TOUCH_CONTROLS_CSS.includes('.td-manual') && TOUCH_CONTROLS_CSS.includes('td-manual-row'),
+     'r72 manual layout class + row in CSS');
+}
+console.log(`touha touch tests round72: ${n}/${n} passed`);

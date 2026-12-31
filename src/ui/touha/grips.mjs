@@ -178,7 +178,9 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
   const hasPrev = prevElbowDir ? perpInto(sane(prevElbowDir.x), sane(prevElbowDir.y), sane(prevElbowDir.z), ax, ay, az, PERP_B) : false;
   let ex, ey, ez;
   if (hasPole && hasPrev) {
-    if (PERP_A.x * PERP_B.x + PERP_A.y * PERP_B.y + PERP_A.z * PERP_B.z < 0) { const mx = PERP_B.x + PERP_A.x * 0.08, my = PERP_B.y + PERP_A.y * 0.08, mz = PERP_B.z + PERP_A.z * 0.08; const ml = Math.hypot(mx, my, mz) || 1; ex = mx / ml; ey = my / ml; ez = mz / ml; } // r67 سابق عكس القطب كان يجمّد الكوع فوق الكتف للأبد؛ دوران مقيد نحو القطب بلا قفزة
+    const dotAB = PERP_A.x * PERP_B.x + PERP_A.y * PERP_B.y + PERP_A.z * PERP_B.z;
+    if (dotAB < -0.999) { let tx = ay * PERP_B.z - az * PERP_B.y, ty = az * PERP_B.x - ax * PERP_B.z, tz = ax * PERP_B.y - ay * PERP_B.x; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl; if (tx * PERP_A.x + ty * PERP_A.y + tz * PERP_A.z < 0) { tx = -tx; ty = -ty; tz = -tz; } const c = Math.cos(0.02), sn = Math.sin(0.02); ex = PERP_B.x * c + tx * sn; ey = PERP_B.y * c + ty * sn; ez = PERP_B.z * c + tz * sn; } // r72 تعاكس تام: دوران حول المحور لا مزج خطي متجمد
+    else if (dotAB < 0) { const mx = PERP_B.x + PERP_A.x * 0.08, my = PERP_B.y + PERP_A.y * 0.08, mz = PERP_B.z + PERP_A.z * 0.08; const ml = Math.hypot(mx, my, mz) || 1; ex = mx / ml; ey = my / ml; ez = mz / ml; } // r67 سابق عكس القطب كان يجمّد الكوع فوق الكتف للأبد؛ دوران مقيد نحو القطب بلا قفزة
     else { const mx = PERP_A.x + PERP_B.x * 0.65, my = PERP_A.y + PERP_B.y * 0.65, mz = PERP_A.z + PERP_B.z * 0.65;
       const ml = Math.hypot(mx, my, mz);
       if (ml > 1e-9) { const inv = 1 / ml; ex = mx * inv; ey = my * inv; ez = mz * inv; }
@@ -457,7 +459,7 @@ export function createGripAnimator(initial = 'none') {
   const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
   const begin = (name, d, object = null) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
-    const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
+    const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // r72 لا تمديد مدة بعد قص السرعة: كان يضخم تجاوز Hermite فوق الحد المعلن // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
     for (const k of POSE_KEYS) { // خفض أدنى فقط لبقاء Hermite داخل الحد: سقف المسافة كان يجمّد إصبعًا صادف الهدف بسرعة 1.69/ث
       const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : 1, Math.max(f[k], target[k]) + 0.08), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : 0, Math.min(f[k], target[k]) - 0.08); // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
       const inside = s => { for (let i = 0; i <= 32; i++) { const u = i / 32;
@@ -466,7 +468,6 @@ export function createGripAnimator(initial = 'none') {
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
       vel0[k] = v[k] * s; }
     from = f;
-    if (d > 0) { let mv = 0; for (const k of POSE_KEYS) mv = Math.max(mv, Math.abs(v[k])); d = Math.max(d, Math.min(0.9, mv / 3)); }
     toName = name; toPose = { ...target }; if (object) { lastObjectKey = objectKeyOf(name, object); lastObject = object; } else { lastObjectKey = null; lastObject = null; }
     duration = d;
     elapsed = 0;
@@ -480,11 +481,11 @@ export function createGripAnimator(initial = 'none') {
       if (name === toName && (!object || objectKeyOf(name, object) === lastObjectKey)) {
         if (dur !== undefined && d === 0) begin(name, 0, object ?? lastObject); // قطع فوري صريح
         else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d, object ?? lastObject); // إعادة توقيت بسرعة محفوظة ووضعية مقاس محفوظة
-        return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
+        return { ok: true, grip: name, already: true, duration }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
       }
       if (d > 0) { const cur = current(), tgt = object ? poseFor(name, object) : poseOf(name); let mx = 0; for (const k of POSE_KEYS) mx = Math.max(mx, Math.abs(tgt[k] - cur[k])); d = Math.max(d, Math.min(0.6, mx * 0.45)); }
       begin(name, d, object);
-      return { ok: true, grip: name };
+      return { ok: true, grip: name, duration }; // مدة فعلية معلنة لا تمديد صامت
     },
     update(dt) {
       const step = dt === Infinity ? Math.max(0.5, duration) : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0; // r69 Infinity يكمل الانتقال فعلًا لا نص ثانية // فريم بطيء يكمل انتقاله الحقيقي، وقفزة تبويب أطول تتقص عند نص ثانية
@@ -778,11 +779,12 @@ export function doorHandleGrip(handle, opts = {}) {
   const normal = norm3(v3(o.normal, FWD3), FWD3);
   const up0 = UP3;
   let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null;
-  if (!barDir) barDir = norm3({ x: up0.y * normal.z - up0.z * normal.y,
-    y: up0.z * normal.x - up0.x * normal.z, z: up0.x * normal.y - up0.y * normal.x }, RIGHT3);
-  if (barDir.y < 0 || (barDir.y === 0 && barDir.x < 0)) barDir = scale3(barDir, -1);
-  const up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
+  let up;
+  if (barDir) up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
+  else { const d = up0.x * normal.x + up0.y * normal.y + up0.z * normal.z; // r72 up إسقاط عالمي بلا قلب إشارة: إطار لا ينقلب والباب بيفتح
+    up = norm3({ x: up0.x - normal.x * d, y: up0.y - normal.y * d, z: up0.z - normal.z * d }, RIGHT3);
+    barDir = norm3({ x: up.y * normal.z - up.z * normal.y, y: up.z * normal.x - up.x * normal.z, z: up.x * normal.y - up.y * normal.x }, RIGHT3); }
   const pull = clamp01(o.pull ?? 0);
   const lever = o.kind === 'lever';
   const side = o.side === 'left' ? -1 : 1;

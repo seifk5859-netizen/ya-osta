@@ -219,7 +219,7 @@ console.log(`touha ui tests round4: ${n}/${n} passed`);
 
 // --- جولة 5: مسكات مؤثرة/خطوات/موتور مستمر/عروض بمهلة/خنق صوت ---
 import { GRIP_RULES } from '../src/ui/touha/movement.mjs';
-import { setOffer, tickOffer, respondOffer } from '../src/ui/touha/phone-state.mjs';
+import { setOffer, tickOffer, respondOffer, phoneSafeKey } from '../src/ui/touha/phone-state.mjs';
 const hPhone = createHeroState(); setGrip(hPhone, 'phone');
 for (let i = 0; i < 240; i++) stepHero(hPhone, { x: 0, z: 1, run: true }, 1 / 60);
 ok(Math.hypot(hPhone.vx, hPhone.vz) <= SPEEDS.walk * GRIP_RULES.phone.speedMul + 0.05, 'phone grip: no run, slower walk');
@@ -746,7 +746,7 @@ c19.syncPhone({ open: true, dead: true });
 ok(c19.phoneOpen === false && c19.grip === 'bag' && t19.enabled === true, 'battery death: grip back to bag, touch restored');
 ok(!c19.setMode('drive').ok && c19.mode === 'foot', 'hands full: cannot drive holding bag');
 c19.setCarry('none'); c19.setMode('drive'); c19.phoneToggled(true);
-ok(c19.grip === 'phone' && t19.enabled === false, 'phone in car: phone grip, touch disabled');
+ok(c19.grip === 'phone' && t19.enabled === true, 'r72 phone mounted in car: driving touch stays alive');
 { const h19 = c19.step(1 / 60, { wheel: { center: { x: 0, y: 0 }, angle: 0 } }).hands;
   ok(h19.left && h19.right === null, 'r60 phone grip: left hand stays on wheel, right on phone'); }
 c19.phoneToggled(false);
@@ -850,7 +850,7 @@ const t22={enabled:true,input:{x:0,z:1},setEnabled(v){this.enabled=v;},setMode()
 const c22=createHeroController({touch:t22}); c22.setMode('foot'); c22.phoneToggled(true);
 for(let i=0;i<180;i++) c22.step(1/60,{});
 ok(c22.hero.z>1 && Math.hypot(c22.hero.vx,c22.hero.vz)<=SPEEDS.walk*0.72+0.02,'r22 phone foot touch walks at grip speed');
-c22.setMode('drive'); ok(t22.enabled===false,'r22 phone in car disables drive touch');
+c22.setMode('drive'); ok(t22.enabled===true,'r72 phone mounted: drive touch alive');
 console.log(`touha ui tests round22: ${n}/${n} passed`);
 // جولة 22ب: كيبورد مع لمس خامل
 const t22b={enabled:true,input:{x:0,z:0,run:false},setEnabled(v){this.enabled=v;},setMode(){},heroInput(){return this.input;}};
@@ -3241,8 +3241,8 @@ console.log(`touha ui tests round60-phone: ${n}/${n} passed`);
   const hud60pl = fs60pl.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud60pl.includes("eta < 0.75 ? 'استلام أقل من دقيقة'"),
     'r60p sub-minute pickup ETA not rounded up to a minute');
-  ok(hud60pl.includes('الدليفري لسه ما فتحش') && !hud60pl.includes('أول ما تيجي'),
-    'r60p empty delivery app makes no promise host never keeps');
+  ok(hud60pl.includes('العروض بتتناوب راكب تاكسي وطلب دليفري') && !hud60pl.includes('الدليفري لسه ما فتحش'),
+    'r72 delivery app honest: offers alternate taxi/delivery now');
   ok(hud60pl.includes('العرض الجاي هيظهر في بانر فوق الشاشة'),
     'r60p empty job app tells new player where offers appear');
 }
@@ -3298,8 +3298,8 @@ console.log(`touha ui tests round60 hero/traffic: ${n}/${n} passed`);
   const sh60 = { x: 0, y: 1.42, z: 0 }, tg60 = { x: 0, y: 1.33, z: -0.4 };
   const a60 = G60.solveArmIK3D(sh60, tg60, { x: 0, y: -1, z: 0 });
   const b60 = G60.solveArmIK3D(sh60, tg60, { x: 0, y: 1, z: 0 }, G60.ARM, { prevElbowDir: a60.elbowDir });
-  ok(Math.hypot(a60.elbow.x - b60.elbow.x, a60.elbow.y - b60.elbow.y, a60.elbow.z - b60.elbow.z) < 1e-9,
-    'r60 pole flip with prev elbow does not jump 36.6cm');
+  ok(Math.hypot(a60.elbow.x - b60.elbow.x, a60.elbow.y - b60.elbow.y, a60.elbow.z - b60.elbow.z) < 0.01,
+    'r72 pole flip with prev elbow rotates gradually, no 36.6cm jump, no freeze');
   const sol60 = G60.createArmSolver(); sol60.update(sh60, tg60, 1 / 60, { x: 0, y: -1, z: 0 });
   let r60; for (let i = 0; i < 120; i++) r60 = sol60.update(sh60, tg60, 1 / 60, { x: 0, y: 1, z: 0 });
   ok(r60.elbowDir.y > 0.9, 'r60 arm solver rotates elbow to flipped pole instead of freezing opposite');
@@ -3896,7 +3896,7 @@ console.log(`touha ui tests round65: ${n}/${n} passed`);
   const idx66 = fs66.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(!idx66.includes('(game.money + debtRoom)'), 'r66 fuel buy cash only, no forced debt');
   ok(idx66.includes('ج دين') && idx66.includes('نقدًا'), 'r66 fuel label splits cash/emergency debt');
-  ok(idx66.includes('bestScore') && idx66.includes('cand += 3.7'), 'r66 traffic spawn final recheck picks farthest candidate');
+  ok(idx66.includes('planHostTraffic(trafficGraph, 16, rnd'), 'r72 traffic spawn plan in traffic.mjs (Tamara)');
   ok(idx66.includes('damageHud') && idx66.includes('fuelHud') && idx66.includes("'R '"), 'r66 damage/fuel number/reverse badge in HUD');
   ok(idx66.includes('في حاجز بينك وبين الراكب'), 'r66 boarding failure reason explained');
   ok(idx66.includes('> 1600'), 'r66 dynamic boxes only within 40m');
@@ -4010,7 +4010,7 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
   ok(idx68.includes('revRebasePending') && idx68.includes('preserved.v = other.v'),
      'r68 saturated rev rebases once, newer fields preserved');
   ok(idx68.includes('toastSaved(persist(), fareToast)'), 'r68 fare toast carries save failure');
-  ok(idx68.includes('touch.handbrake)))') && idx68.includes('sliceNavTarget.foot'),
+  ok(idx68.includes('touch.handbrake) ? 1 : 0') && idx68.includes('sliceNavTarget.foot'),
      'r68 handbrake squeal input + nav foot flag');
   ok(idx68.includes('player.fuel <= 15') && idx68.includes('البنزينة ⛽ فوّل'),
      'r68 drive nav to fuel/food when low and no passenger');
@@ -4035,8 +4035,7 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
   const wire68 = fs68.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire68.includes('setHostStale') && wire68.includes('hostStale'), 'r68 wire hostStale gate present');
   const hud68 = fs68.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(hud68.includes('افتح تطبيق الشغلانة عشان تشوف العرض قبل القبول'),
-     'r68 no blind Y/N accept over another app');
+  ok(hud68.includes('فتحتلك تطبيق العرض'), 'r72 Y over another app opens offer app, no blind accept');
   // لا كود مبلوع بعد تعليقات r68
   const swallowed68 = [];
   for (const f of ['hud.mjs','mount.mjs','movement.mjs','wire.mjs','grips.mjs','touch-controls.mjs','hero-controller.mjs']) {
@@ -4178,3 +4177,78 @@ console.log(`touha ui tests round70: ${n}/${n} passed`);
      'r71 settings rows + mounted phone plumbing');
 }
 console.log(`touha ui tests round71: ${n}/${n} passed`);
+
+// جولة 72 (seq432): مصدر عروض دليفري + إيقاف مؤقت حقيقي وملخص وردية
+{
+  const PS72 = await import('../src/ui/touha/phone-state.mjs');
+  const ph72 = PS72.createPhoneState({ battery: 0.9 });
+  const r72 = PS72.setOffer(ph72, { id: 'delivery-1', kind: 'delivery', text: '📦 طلب من كشري التحرير يتوصل لـ عنوان عند السوق', fare: 85, expiresIn: 30, pickupM: 60, tripM: 300, dest: 'عنوان عند السوق' });
+  ok(r72.ok && ph72.offer.kind === 'delivery', 'r72 delivery offer lands in phone');
+  const acc72 = PS72.respondOffer(ph72, true);
+  ok(acc72.accepted && ph72.activeJob.kind === 'delivery' && ph72.activeJob.stage === 'pickup', 'r72 delivery accept -> activeJob pickup');
+  PS72.setJobStage(ph72, 'dropoff');
+  ok(ph72.activeJob.stage === 'dropoff', 'r72 delivery stage dropoff');
+  const fs72 = await import('node:fs');
+  const idx72 = fs72.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx72.includes('makeDeliveryCandidate') && idx72.includes('offerFlipDelivery')
+     && idx72.includes("kind: offerCandidate.kind === 'delivery' ? 'delivery' : 'job'")
+     && idx72.includes('أجرة دليفري') && idx72.includes('استلمت الطلب من'),
+     'r72 index: delivery source alternates with passenger offers, pickup+dropoff+payout wired');
+  ok(idx72.includes('togglePause') && idx72.includes('gamePaused ? 0 : rawDt')
+     && idx72.includes('pauseSummary') && idx72.includes("e.code === 'Escape'"),
+     'r72 index: real pause freezes step/battery/offers + shift summary overlay');
+}
+console.log(`touha ui tests round72: ${n}/${n} passed`);
+// ===== جولة 72: إصلاحات مراجعة موبايل البطل =====
+{
+  const s = createPhoneState();
+  notify(s, 'family', ' '.repeat(2000) + 'ماما: هات عيش');
+  ok(s.inbox.family === 'ماما: هات عيش', 'r72 مسافات بادئة 2000 لا تبتلع الرسالة');
+  const s2 = createPhoneState();
+  Object.defineProperty(s2, 'battery', { get() { throw new Error('boom'); }, set() {} });
+  let threw = false; try { openApp(s2, 'job'); notify(s2, 'messages', 'hi'); drainBattery(s2, 1); chargeBattery(s2, 1); setOffer(s2, { id: 'a', fare: 1 }); } catch { threw = true; }
+  ok(!threw, 'r72 جيتر بطارية رامٍ لا يرمي من مداخل الموبايل');
+  const s3 = createPhoneState({ wallet: 500, familyNeed: 180 });
+  Object.defineProperty(s3.unread, 'family', { get: () => 3, set() { throw new Error('boom'); } });
+  const r3 = sendFamilyNeeds(s3);
+  ok(r3.ok && s3.wallet === 320, 'r72 مسح شارة رامٍ بعد الخصم لا يضيّع نجاح الإرسال');
+  const s4 = createPhoneState();
+  setOffer(s4, { id: 'd1', fare: 50, dirArrow: '↗' }); respondOffer(s4, true);
+  ok(s4.activeJob.dirArrow === '↗', 'r72 dirArrow يعيش القبول في الطلب النشط');
+  const long = 'y'.repeat(150), h = phoneSafeKey(long);
+  const s5 = createPhoneState();
+  setOffer(s5, { id: long, fare: 50 });
+  const r5 = setOffer(s5, { id: h, fare: 99 });
+  ok(!r5.duplicate && s5.nextOffer && s5.nextOffer.fare === 99, 'r72 خام بصورة الهاش لا يصادم هوية مهشّمة');
+}
+console.log(`touha ui tests round72b: ${n}/${n} passed`);
+// ===== جولة 72ب: إصلاحات مراجعات الـ12 =====
+{
+  const fs72 = await import('node:fs');
+  const idx72 = fs72.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud72 = fs72.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(idx72.includes('else if (!game.started)') && idx72.includes('updateRideAnim(gamePaused ? 0 : dt'), 'r72 pause: no cinematic, ride anim frozen');
+  ok(idx72.includes('DATA.installmentDay + instWeeksDue * 7'), 'r72 installment display: first due day 11 not phantom 900');
+  ok(idx72.includes('t.mesh.id < o.mesh.id'), 'r72 traffic intersection tie-break asymmetric');
+  ok(idx72.includes('stillOverlapping(pos)'), 'r72 collideOBB full SAT still-check');
+  ok(hud72.includes('bottom:calc(184px') && hud72.includes('body:has(#touha-phone.tp-mounted'), 'r72 mounted phone above manual cluster, top hidden');
+  const MV72 = await import('../src/ui/touha/movement.mjs');
+  const h72 = MV72.createHeroState();
+  for (let i = 0; i < 360; i++) MV72.stepHero(h72, { x: 1, z: 0, run: true }, 1 / 60, [{ cx: 20, cz: 0, r: 15 }]);
+  ok(h72.x < 5.2, `r72 big circle not silently clipped (x=${h72.x.toFixed(2)})`);
+  const HC72 = await import('../src/ui/touha/hero-controller.mjs');
+  let latch72 = 0;
+  const ctl72 = HC72.createHeroController({ touch: { mode: 'foot', enabled: true, setMode() {}, setEnabled() {}, clearRunLatch() { latch72++; }, heroInput: () => ({ x: 0, z: 0, run: false }) } });
+  ctl72.setMode('drive'); ctl72.setMode('foot');
+  ok(latch72 >= 2, 'r72 run latch cleared on mode switch');
+  ok(ctl72.doorPull(0.8).ok, 'r72 doorPull standing ok');
+  ctl72.hero.vx = 4.2;
+  ok(!ctl72.doorPull(0.8).ok, 'r72 doorPull while running rejected');
+  const G72 = await import('../src/ui/touha/grips.mjs');
+  const anim72 = G72.createGripAnimator('none'); anim72.setGrip('phone');
+  for (let i = 0; i < 20; i++) anim72.update(1 / 240);
+  const r72g = anim72.setGrip('door', 0.1);
+  let peak72 = 0; for (let i = 0; i < 240; i++) peak72 = Math.max(peak72, anim72.update(1 / 240).pose.opposition);
+  ok(peak72 <= 0.98 && r72g.duration !== undefined, `r72 grip overshoot bounded, duration declared (peak=${peak72.toFixed(2)})`);
+}
+console.log(`touha ui tests round72c: ${n}/${n} passed`);
