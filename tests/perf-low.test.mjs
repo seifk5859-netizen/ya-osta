@@ -301,7 +301,7 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // الفريم (102,606 ← 105,568) بصفر draw calls جديدة، ولسه ~53%
   // من ميزانية 200k. السقف الجديد مقاس + هامش صغير لا مفتوح.
   // r185 دمج عربيات+مدينة فوق r184: سقف مقاس تقريبي + هامش، draws ثابتة 64.
-  assert.ok(total.triangles <= 122_000, `tris regressed: ${total.triangles}`); // r205 measured 121,732 (was 121,924): proxy silhouette keeps its tris, win is draws/pixels/quality-drop speed, not tris here
+  assert.ok(total.triangles <= 128_000, `tris regressed: ${total.triangles}`); // r220 measured 126,956 after Tamara curbs + shop sails, draws 59/80 and tris <200k; ceiling measured + small headroom
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -310,9 +310,9 @@ test('city Low frustum worst poses stay in share', () => {
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 36, `city total draws ${all.drawCalls}`); // r196 base 36
-  assert.ok(all.triangles <= 80_700, `city total tris ${all.triangles}`); // r202 measured 80,258 with facade-depth cornices/steps in the same merged mesh, draws still 36
-  assert.equal(city.stats.openingFrameLow, 3499); // city 16:15 side floor-4 frames +375 in Low (assert was stale at 3124 on main)
-  assert.equal(city.stats.openingFrameDetail, 4437); // city 16:15 floor-4 frames moved detail->Low -375 (assert stale at 4812 on main)
+  assert.ok(all.triangles <= 94_500, `city total tris ${all.triangles}`); // r220 measured 93,496 after curbs/sails in same merged mesh, draws still 36
+  assert.equal(city.stats.openingFrameLow, 3826); // city 16:45 floor-5 frames +327 in Low
+  assert.equal(city.stats.openingFrameDetail, 4110); // city 16:45 floor-5 frames detail->Low -327
   assert.equal(city.stats.facadeQuadBoxes, 2014); // city 16:00 entrance door faceOnly recount (assert was stale at 2145)
   assert.equal(city.stats.facadeQuadTris,
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
@@ -323,8 +323,8 @@ test('city Low frustum worst poses stay in share', () => {
   // 6/seg in Low. Pole quads: 64 street + 12 corniche + 4 gas
   // poles and 88 corniche railing posts inside the cell grid,
   // 8 tris each instead of 10 trim-box tris.
-  assert.equal(city.stats.facadeLowDropQuads, 3523); // بواكي محلات: +131 بطن حزام دور في Low (كان العدّاد قديمًا 3986)
-  assert.equal(city.stats.facadeLowDropTris, 7046);
+  assert.equal(city.stats.facadeLowDropQuads, 3130); // recount r221 after floor-5 frames moved to Low
+  assert.equal(city.stats.facadeLowDropTris, 6260);
   assert.equal(city.stats.signLowDropTris, 480); // recount on merged head (assert stale at 1040 on main)
   assert.equal(city.stats.poleQuadPoles, 245); // recount on merged head (assert stale at 169 on main)
   assert.equal(city.stats.poleQuadTris, 245 * 8);
@@ -354,7 +354,7 @@ test('city Low frustum worst poses stay in share', () => {
   const highAll = countScene(city.group);
   console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
   assert.equal(highAll.drawCalls, 60); // r196 metal awning bucket
-  assert.equal(highAll.triangles, 231782); // recount on merged head incl. city 16:15 (assert stale at 232908)
+  assert.equal(highAll.triangles, 241520); // r221 recount after city 16:45 buried-face funding, draws still 60
   assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
   city.setQuality('low');
   const lowAgain = countScene(city.group);
@@ -372,7 +372,7 @@ test('city Low frustum worst poses stay in share', () => {
     // Low LOD slice measured poses: center N 33,834 /
     // corniche S 42,156 / south N 35,882 / start S 27,532
     // (was 40,080 / 50,772 / 44,762 / 34,042), draws unchanged.
-    assert.ok(c.triangles <= 64_000, `city ${name} tris ${c.triangles}`); // r205 chunk hide 190/170: center N 52,442->50,282 tris, 22->20 draws; corniche S 63,250 worst
+    assert.ok(c.triangles <= 74_000, `city ${name} tris ${c.triangles}`); // r220 corniche S measured 72,258 after curbs/bus stops/sails, draws <=25
   }
 });
 
@@ -454,5 +454,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r216/);
+  assert.match(idx, /BUILD_STAMP = 'build r221/);
 });

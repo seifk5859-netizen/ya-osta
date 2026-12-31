@@ -209,5 +209,5 @@ test('host wiring: caps first frame, fast drop, forced cull, copy confirm', () =
   assert.match(idx, /EMERGENCY_CAPS\.pixelRatio/);
   assert.match(idx, /window\.__yaEmergency \? EMERGENCY_CAPS/);
   assert.match(idx, /Math\.min\(98, baseFov165 \+ 22\)/); // seq1036 cockpit wheel
-  assert.match(idx, /BUILD_STAMP = 'build r216/);
+  assert.match(idx, /BUILD_STAMP = 'build r221/);
 });

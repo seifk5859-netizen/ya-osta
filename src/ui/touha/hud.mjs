@@ -341,6 +341,28 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #touha-offer,#touha-jobstrip,#touha-nav{top:calc(88px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);width:min(280px,calc(100vw - 360px));max-width:min(280px,calc(100vw - 360px))}
  #touha-phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 }
+
+/* r217 واجهة قيادة تُقرأ في الشمس والليل: لوحة فلوس بشريط شطرنج تاكسي
+   وأرقام tabular وشريط مقسّم، هدف كحلي مصمت، وعداد تابلوه غامق برقم أبيض
+   متوهج وغيار كهرماني بدل الكريمي الباهت. صفر تغيير في أي عرض/موضع/سقف
+   (حشو علوي للشطرنج بس)، فالتداخلات المحسوبة قبل كده ثابتة. نفس القيم
+   في index وhud فترتيب الحقن لا يفرق. */
+#top{background:repeating-conic-gradient(#111 0 25%,#ffd54f 0 50%) top left/14px 14px repeat-x,linear-gradient(165deg,rgba(13,43,63,.96),rgba(7,18,29,.97));border:2px solid #ffd54f;padding-top:18px}
+#top .row b,#top .stat b{font-variant-numeric:tabular-nums}
+#money{color:#ffd54f;font-size:1.18em}
+.bar{background:repeating-linear-gradient(90deg,rgba(0,0,0,.72) 0 10px,rgba(255,255,255,.28) 10px 11px);box-shadow:inset 0 1px 3px #000}
+.bar i{box-shadow:0 0 6px rgba(255,179,0,.75)}
+#objective{background:linear-gradient(180deg,#0d2b3f,#07121d);color:#fff;border:2px solid #ffd54f}
+#speed{background:radial-gradient(120% 90% at 50% 0%,#1d4258,#07121d 72%);color:#fff;border:3px solid #ffd54f;box-shadow:0 14px 34px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.35)}
+#speedVal{color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,179,0,.85),0 2px 3px #000}
+#speed span{color:#ffe082;opacity:1}
+#speedArc{border-top:9px solid #69f0ae;border-left:9px solid #ffd54f;border-right:9px solid #ff5252;opacity:1}
+#gearVal{background:linear-gradient(180deg,#ffe082,#ff8f00);color:#26160a;border-color:#fff8e1;box-shadow:0 4px 0 #7a4a00,0 8px 18px rgba(0,0,0,.5)}
+#gearState{background:#0d47a1;color:#e1f5fe}
+#rpmWrap{background:#000;border-color:#ffd54f}
+#minimap{border:3px solid #ffd54f}
+#phoneBtn{border:2px solid #b3e5fc}
+#pauseBtn{background:linear-gradient(180deg,#ffe082,#ffb300);color:#26160a;border:2px solid #fff8e1}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)

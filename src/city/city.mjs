@@ -1219,6 +1219,37 @@ export function planDistrictGateways(plan) {
   return gateways;
 }
 
+// أشرعة ظل محلات مائلة r217 (حكم سيف: محلات تفاصيل 3D لا صور
+// مسطحة ومدينة أقل مربعات): شراع قماشي شبه منحرف فوق يافطة كل
+// محل، حافته الخارجية مزاحة قطريًا بالتناوب فتكسر استقامة
+// الواجهات، ولونه لون رصف حيّه المتموّج فيُقرأ الحي من الشارع.
+// ملتصق بالواجهة بلا أعمدة فلا يزحم رصيفًا ولا مدخلًا، قاعه
+// 4.94م فوق اليافطة والمشاة، وبروزه مسقوف ببعد اليافطة عن
+// الأسفلت ناقص .28م فلا يعلو فوق طريق أبدًا. نقية بهاش حتمي
+// بلا rnd فخريطة المدينة/المحلات ثابتة، وتُرسم وجهين (سطح
+// وبطن) في خلايا الفتحات القائمة: 4 مثلثات/محل وصفر draws.
+export function planShopSails(plan) {
+  const sails = [];
+  for (const sg of plan.signs) {
+    const b = plan.buildings[sg.building];
+    if (!b) continue;
+    const dir = FACE_DIR[sg.face];
+    const coord = (sg.face === 'N' || sg.face === 'S') ? sg.z : sg.x;
+    const toAsphalt = Math.min(...plan.roadCenters.map(c =>
+      Math.abs(coord - c))) - ROAD_W / 2;
+    const protrude = Math.min(2.25, toAsphalt - .28);
+    if (protrude < 1.2) continue; // رصيف أضيق من شراع آمن: بلا شراع
+    sails.push({ building: sg.building, name: sg.name, face: sg.face,
+      district: b.district, color: DISTRICT_PAVING[b.district],
+      x: sg.x - dir[0] * .06, z: sg.z - dir[1] * .06,
+      width: Math.min(sg.shopW * .88, 11.5), protrude, toAsphalt,
+      skew: (hash01(sg.building * 7919 + 13) < .5 ? -1 : 1) * .85,
+      attachY: 5.58, outerY: 4.94, bottom: 4.94,
+      signTop: sg.bottom + sg.h });
+  }
+  return sails;
+}
+
 // تشجير شوارع مصري (شريحة مدينة+أداء فوق r193): الشوارع كانت
 // عريانة بلا ضل ولا لون غير النخل، فشجر فيكس وبونسيانا حمراء
 // وجاكرندا بنفسجية على أركان تقاطعات مختارة بهاش حتمي (لا كل
@@ -1670,6 +1701,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const cityLife = planCityLife(plan); // حارات بينية + عربيات كورنيش + فوط شاطئ (trim)
   const streetIdentity = planStreetIdentity(plan); // هوية أحياء/بوابات جسور/ساحات خدمات r181
   const districtGateways = planDistrictGateways(plan); // بوابات أحياء قوسية r187
+  const shopSails = planShopSails(plan); // أشرعة ظل محلات مائلة r217
+  let gatewayFins = 0, bridgeStripes = 0, landmarkTextSigns = 0;
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color, noUnderside = false) => {
     trimMats.push(mtx); trimColors.push(color);
@@ -3683,6 +3716,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(sg.name, x0 + 512, y0 + 68, 940);
       }
+      // يافطتا جامع/مستشفى r217 في خليتين فاضيتين أصلًا من نفس
+      // الأطلس (أفقية 19 جنب الكوبري، ومربعة 6 في شريط blade):
+      // كان الجامع والمستشفى بلا اسم مقروء، صفر بكسلات جديدة.
+      g.fillStyle = '#14594f'; g.fillRect(1024, 1152, 1024, 128);
+      g.strokeStyle = '#ffe9a8'; g.lineWidth = 6;
+      g.strokeRect(1034, 1162, 1004, 108);
+      g.fillStyle = '#ffe9a8';
+      g.font = 'bold 76px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(MOSQUE.name, 1536, 1220, 940);
+      g.fillStyle = '#1565c0'; g.fillRect(1536, 1280, 256, 256);
+      g.strokeStyle = '#c1272d'; g.lineWidth = 12;
+      g.strokeRect(1546, 1290, 236, 236);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 52px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+      g.fillText('مستشفى', 1664, 1380, 224);
+      g.fillText('النور', 1664, 1448, 224);
       signAtlas = finishCanvas(THREE, signCv.c);
     }
     const base = new THREE.BoxGeometry(1, 1, 1);
@@ -3695,7 +3745,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     let vBase = 0, bladeCount = 0;
-    const allSigns = [...plan.signs, ...(plan.landmarkSigns || [])];
+    // يافطة الجامع على واجهته الجنوبية فوق بوابته (إطارها trim
+    // تحت فحواف سمكها محجوبة كيُفط المحلات) في نفس Mesh اليُفط.
+    const allSigns = [...plan.signs, ...(plan.landmarkSigns || []),
+      { building: -1, framed: true, face: 'S', kind: 'mosque',
+        name: MOSQUE.name, atlasIdx: 19, w: 8.6, h: 1.0, thickness: .24,
+        y: 6.88, bottom: 6.38, x: MOSQUE.x, z: MOSQUE.z + 6.72 }];
+    landmarkTextSigns = 2; // جامع فوق + لوحة مستشفى مربعة تحت
     for (let si = 0; si < allSigns.length; si++) { const sg = allSigns[si];
       // تباين اليُفط لكل محل (سماح): هاش ثابت من موضع اليافطة بالسنتيمتر
       // يختار إضاءة .80/.87/.94/1.0 ولمحة دافئة أو باردة خفيفة، فلا تتوهج
@@ -3742,7 +3798,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (let i = 0; i < bi.count; i++) {
         const face = Math.floor(i / 6);
         if (face === 5) continue;
-        if (face < 4 && sg.building >= 0) continue;
+        if (face < 4 && (sg.building >= 0 || sg.framed)) continue;
         (face === 4 ? idxKeep : idxDrop).push(bi.getX(i) + vBase);
       }
       vBase += bp.count;
@@ -3792,6 +3848,33 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       if (due()) yield prog;
     }
+    // لوحة مستشفى النور المربعة r217 على الواجهة الغربية فوق
+    // مظلة الطوارئ وتحت الصليب: وجه قراءة واحد من خلية blade
+    // الفاضية 6، وإطارها trim تحت فبلا حواف سمك (مثلثان فقط).
+    {
+      const qb = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0), ryOf.W);
+      mtx.compose(new THREE.Vector3(HOSPITAL.x - 8.62, 5.55, HOSPITAL.z),
+        qb, new THREE.Vector3(2.7, 2.7, .18));
+      for (let i = 0; i < bp.count; i++) {
+        v3.fromBufferAttribute(bp, i).applyMatrix4(mtx);
+        pos.push(v3.x, v3.y, v3.z);
+        const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i))
+          .applyQuaternion(qb);
+        nor.push(n.x, n.y, n.z);
+        night.push(bn.getZ(i) > .5 ? 1 : 0);
+        if (bn.getZ(i) > .5) {
+          uv.push(6 / 8 + (.01 + bu.getX(i) * .98) / 8,
+            1 / 6 - (.01 + (1 - bu.getY(i)) * .98) / 6);
+          col.push(1, 1, 1);
+        } else { uv.push(.754, .162); col.push(.4, .38, .36); }
+      }
+      for (let i = 0; i < bi.count; i++) {
+        if (Math.floor(i / 6) !== 4) continue;
+        idxKeep.push(bi.getX(i) + vBase);
+      }
+      vBase += bp.count;
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -3816,7 +3899,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
-    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 + bladeCount * 24); // -8/محل: حواف سمك محجوبة بالإطار محذوفة
+    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 8 + 2 + bladeCount * 24); // -8/محل ويافطة جامع مؤطرة، +2 لوحة مستشفى
     lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
@@ -4684,6 +4767,52 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (const p of gw.pillars)
         plan.colliders.push({ minX: p.x - .8, maxX: p.x + .8,
           minZ: p.z - .8, maxZ: p.z + .8, kind: 'district-gateway', top: 8.1 });
+      // زعنفة هوية عمودية على وجه كل عمود الداخلي بلون الحي
+      // (وجهان في خلايا الفتحات، 4 مثلثات) فتُقرأ البوابة من
+      // امتداد الشارع لا من تحتها فقط، وبلا مصدّم جديد لأنها
+      // داخل بصمة العمود المحسوبة أصلًا.
+      for (const p of gw.pillars) {
+        const fx = p.x - Math.sign(p.x - gw.x) * .56;
+        const col = rgb(gw.color);
+        for (const s of [-1, 1])
+          openingQuads.push([[fx, 2.9, p.z - .85], [fx, 2.9, p.z + .85],
+            [fx, 7.5, p.z + .85], [fx, 7.5, p.z - .85], col, [s, 0, 0]]);
+        gatewayFins++;
+      }
+    }
+    // أشرعة ظل المحلات r217: سطح بلون الحي وبطن أغمق منه في
+    // خلايا الفتحات القائمة (4 مثلثات/محل، صفر draws)، حافة
+    // خارجية مزاحة قطريًا فوق الرصيف وحده وقاع فوق اليافطة.
+    for (const sl of shopSails) {
+      const dir = FACE_DIR[sl.face], tan = [dir[1], -dir[0]];
+      const P = (u, n, y) => [sl.x + tan[0] * u + dir[0] * n, y,
+        sl.z + tan[1] * u + dir[1] * n];
+      const hw = sl.width / 2;
+      const a = P(-hw, 0, sl.attachY), b = P(hw, 0, sl.attachY);
+      const c = P(hw + sl.skew, sl.protrude, sl.outerY);
+      const d = P(-hw + sl.skew, sl.protrude, sl.outerY);
+      const top = rgb(sl.color).map(v => v * .62);
+      const under = top.map(v => v * .66);
+      const nTop = [dir[0] * .34, .94, dir[1] * .34];
+      openingQuads.push([a, b, c, d, top, nTop]);
+      openingQuads.push([b, a, d, c, under,
+        [-nTop[0], -nTop[1], -nTop[2]]]);
+    }
+    // إطارا يافطتي الجامع والمستشفى (trim قائم) يحجبان حواف
+    // سمكهما فلا تُرسم، وشرائط لون على جانبي سطحي كوبري
+    // المستشفى (أحمر) وكوبري مشاة السوق/الكورنيش (تركوازي)
+    // تربط المعالم بلون خدمتها من بعيد.
+    T(MOSQUE.x, 7.44, MOSQUE.z + 6.72, 8.9, .16, .34, 0x0e3d36);
+    T(MOSQUE.x, 6.32, MOSQUE.z + 6.72, 8.9, .16, .34, 0x0e3d36);
+    T(MOSQUE.x - 4.42, 6.88, MOSQUE.z + 6.72, .16, 1.28, .34, 0x0e3d36);
+    T(MOSQUE.x + 4.42, 6.88, MOSQUE.z + 6.72, .16, 1.28, .34, 0x0e3d36);
+    T(HOSPITAL.x - 8.62, 6.98, HOSPITAL.z, .34, .16, 3.0, 0x0d47a1);
+    T(HOSPITAL.x - 8.62, 4.12, HOSPITAL.z, .34, .16, 3.0, 0x0d47a1);
+    T(HOSPITAL.x - 8.62, 5.55, HOSPITAL.z - 1.42, .34, 3.0, .16, 0x0d47a1);
+    T(HOSPITAL.x - 8.62, 5.55, HOSPITAL.z + 1.42, .34, 3.0, .16, 0x0d47a1);
+    for (const dz of [-1.72, 1.72]) {
+      T(60, 5.62, -30 + dz, 27, .3, .12, 0xc1272d); bridgeStripes++;
+      T(0, 5.62, -90 + dz, 27, .3, .12, 0x2e7d8c); bridgeStripes++;
     }
   }
   { // معالم ثابتة مدمجة بألوان رؤوس (شريحة أداء): حجر النصب/
@@ -4980,6 +5109,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     streetTreeLot: streetTreePlan.lot,
     streetTreeSpecies: streetTreePlan.species,
     streetTreeTris: streetTrees.length * 30,
+    // r217: أشرعة محلات (4/محل) + زعانف بوابات (4/عمود) +
+    // شرائط كوبري trim (10/شريط) + يافطتا جامع/مستشفى نصيتان،
+    // كلها في buckets قائمة بصفر draw calls جديدة.
+    shopSails: shopSails.length, shopSailTris: shopSails.length * 4,
+    shopSailDistricts: [...new Set(shopSails.map(s => s.district))],
+    gatewayFins, gatewayFinTris: gatewayFins * 4,
+    bridgeStripes, bridgeStripeTris: bridgeStripes * 10,
+    landmarkTextSigns,
     lowDropOffsetTris: (openingFrameLowDrop +
       balconyLowDropQuads + trimUndersideLowDrop +
       facadeUndersideLowDrop + lanternLowDropQuads) * 2,

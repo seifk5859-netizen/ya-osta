@@ -98,6 +98,27 @@ const B = (g, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, col) =>
 const C = (g, x, y, z, r, h, seg = 14, rx = 0, ry = 0, rz = 0, col) =>
   [g, 1, x, y, z, r, r, h, seg, rx, ry, rz, col];
 const pair = fn => [fn(-1), fn(1)]; // mirrored ±x parts
+// r217 shape 2 = annular arch/mudguard prism (z-y arc extruded in x):
+// [group,2,x,y,z,innerR,outerR,width,segments,0,0,0,color,startRad,endRad]
+// shape 3 = side-profile prism (tank/seat): [group,3,x,y,z,width,
+// profileName,0,0,0,0,0,color]. Both merge into existing buckets.
+const A = (g, x, y, z, innerR, outerR, width, seg = 8, a0 = 0, a1 = Math.PI, col) =>
+  [g, 2, x, y, z, innerR, outerR, width, seg, 0, 0, 0, col, a0, a1];
+const P = (g, x, y, z, width, profile, col) =>
+  [g, 3, x, y, z, width, profile, 0, 0, 0, 0, 0, col];
+const CT = (g, x, y, z, rTop, rBot, h, seg = 12, rx = 0, ry = 0, rz = 0, col) =>
+  [g, 1, x, y, z, rTop, rBot, h, seg, rx, ry, rz, col]; // tapered cylinder
+export const TRAFFIC_R217 = Object.freeze({
+  microbusArchSegments: 6, microbusArchInnerM: 0.345, microbusArchOuterM: 0.46,
+  motorcycleMudguardSegments: 10,
+});
+const PROFILES = {
+  // [z,y] relative to row centre, ordered around the outline.
+  motoTank: [[-0.38, -0.02], [-0.31, 0.13], [-0.08, 0.20], [0.24, 0.15],
+    [0.38, 0.01], [0.27, -0.14], [-0.18, -0.17]],
+  motoSeat: [[-0.36, 0.015], [-0.22, 0.075], [0.24, 0.065], [0.37, 0.01],
+    [0.30, -0.055], [-0.28, -0.055]],
+};
 
 function microbusParts() {
   // Shell panels around a REAL doorway (right side, z -0.99..0.29)
@@ -163,10 +184,7 @@ function microbusParts() {
     ...pair(s => B("dark", s * 1.0, 0.30, -1.72, 0.22, 0.06, 0.95)),
     B("dark", 1.02, 0.30, -0.35, 0.26, 0.07, 1.15),  // boarding step
     B("dark", 0.86, 0.45, -0.35, 0.20, 0.06, 1.10),  // inner threshold step
-    ...pair(s => B("dark", s * 0.84, 0.24, 2.24, 0.26, 0.34, 0.03)), // mudflaps
-    ...pair(s => B("dark", s * 0.78, 2.535, 0.35, 0.04, 0.05, 3.60)), // roof rails
     C("metal", -0.62, 0.22, 2.45, 0.035, 0.46, 8, Math.PI / 2), // exhaust tailpipe
-    B("dark", 0.30, 1.62, 2.66, 0.035, 0.55, 0.02, 0, 0, 0.5),  // rear wiper
     // lights and plates
     ...pair(s => B("head", s * 0.70, 0.98, -2.66, 0.42, 0.20, 0.04)),
     ...pair(s => B("ind", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
@@ -180,10 +198,16 @@ function microbusParts() {
     // curtains over the rear windows (right one behind the doorway)
     B("fabric", -0.99, 1.98, 0.72, 0.015, 0.20, 3.50, 0, 0, 0, 0xcfc3a5),
     B("fabric", 0.99, 1.98, 1.395, 0.015, 0.20, 2.21, 0, 0, 0, 0xcfc3a5),
-    // chrome strip above the accent line, segmented at the doorway
-    B("metal", -1.015, 1.08, 0, 0.02, 0.03, 5.18),
-    B("metal", 1.015, 1.08, -1.805, 0.02, 0.03, 1.63),
-    B("metal", 1.015, 1.08, 1.455, 0.02, 0.03, 2.33),
+    // r217: chrome strip/roof rails/mudflaps removed to pay for arches
+    // r217 wheel arches: ONE continuous dark arch panel per wheel
+    // (gap + trim in a single prism) instead of the tyre meeting a
+    // flat white wall. Paid for by the trim rows removed above, so
+    // the microbus body stays inside its Low triangle cap.
+    ...[-1, 1].flatMap(s => [-1.85, 1.75].map(z =>
+      A("dark", s * 0.985, 0.35, z, TRAFFIC_R217.microbusArchInnerM,
+        TRAFFIC_R217.microbusArchOuterM, 0.060, TRAFFIC_R217.microbusArchSegments))),
+    // Windscreen wiper blades parked on the glass.
+    ...pair(s => B("dark", s * 0.42, 1.34, -2.565, 0.035, 0.52, 0.018, 0.47, 0, s * 0.42)),
   ];
   return p;
 }
@@ -202,6 +226,11 @@ function microbusDoorParts(accent) {
     B("fabric", 0.985, 0.85, -0.35, 0.015, 0.80, 1.10, 0, 0, 0, 0x8a8378), // inner card
     B("dark", 1.035, 1.18, -0.92, 0.03, 0.05, 0.22, 0, 0, 0, 0x2b2d2f), // handle
     B("dark", 1.02, 0.36, -0.35, 0.04, 0.05, 1.28, 0, 0, 0, 0x2b2d2f),  // lower edge
+    // r217 window seal frame riding with the sliding panel
+    B("dark", 1.035, 2.13, -0.35, 0.02, 0.045, 1.16, 0, 0, 0, 0x2b2d2f),
+    B("dark", 1.035, 1.29, -0.35, 0.02, 0.045, 1.16, 0, 0, 0, 0x2b2d2f),
+    B("dark", 1.035, 1.71, -0.92, 0.02, 0.86, 0.045, 0, 0, 0, 0x2b2d2f),
+    B("dark", 1.035, 1.71, 0.22, 0.02, 0.86, 0.045, 0, 0, 0, 0x2b2d2f),
   ];
 }
 
@@ -246,8 +275,8 @@ function motorcycleParts() {
     // frame / engine / tank / seat
     B("dark", 0, 0.42, 0.05, 0.34, 0.32, 0.62),
     B("paint", 0, 0.62, 0.18, 0.30, 0.22, 0.55, -0.07),
-    B("paint", 0, 0.84, -0.18, 0.36, 0.30, 0.72, 0.10),              // tank
-    B("leather", 0, 0.87, 0.38, 0.30, 0.11, 0.72, -0.05),            // seat
+    P("paint", 0, 0.84, -0.18, 0.34, "motoTank"),                    // r217 teardrop tank profile
+    P("leather", 0, 0.87, 0.38, 0.30, "motoSeat"),                   // r217 stepped seat profile
     B("dark", 0, 0.92, -0.57, 0.22, 0.24, 0.12),                     // headlamp shell
     C("head", 0, 0.92, -0.64, 0.095, 0.03, 14, Math.PI / 2),
     B("tail", 0, 0.86, 0.94, 0.14, 0.07, 0.04),
@@ -260,11 +289,17 @@ function motorcycleParts() {
     C("metal", 0, 1.04, -0.42, 0.02, 0.72, 8, 0, 0, Math.PI / 2),    // handlebar
     ...pair(s => B("dark", s * 0.35, 1.17, -0.40, 0.14, 0.09, 0.02, 0, -s * 0.26)),
     ...pair(s => C("dark", s * 0.30, 1.04, -0.42, 0.032, 0.15, 8, 0, 0, Math.PI / 2)),
-    C("metal", 0.20, 0.28, 0.46, 0.055, 0.72, 12, Math.PI / 2 - 0.03), // exhaust
+    CT("metal", 0.20, 0.28, 0.46, 0.068, 0.042, 0.72, 12, Math.PI / 2 - 0.03), // r217 tapered muffler
     ...pair(s => B("dark", s * 0.24, 0.34, 0.05, 0.16, 0.03, 0.09)), // pegs
-    // mudguards
-    B("paint", 0, 0.68, -0.72, 0.16, 0.04, 0.52, 0.35),
-    B("paint", 0, 0.70, 0.78, 0.16, 0.04, 0.48, -0.30),
+    // r217 mudguards: continuous arcs over the tyres, not flat boxes
+    A("paint", 0, 0.33, -0.70, 0.345, 0.38, 0.17,
+      TRAFFIC_R217.motorcycleMudguardSegments, Math.PI * 0.18, Math.PI * 0.88),
+    A("paint", 0, 0.33, 0.70, 0.345, 0.38, 0.17,
+      TRAFFIC_R217.motorcycleMudguardSegments, Math.PI * 0.12, Math.PI * 0.82),
+    // frame down-tubes, swingarm and engine cooling fins
+    ...pair(s => C("dark", s * 0.10, 0.62, -0.28, 0.024, 0.62, 6, 0.62)),
+    ...pair(s => B("dark", s * 0.11, 0.36, 0.42, 0.035, 0.07, 0.58, 0.05)),
+    ...[0, 1, 2, 3].map(i => B("dark", 0, 0.34 + i * 0.075, -0.02, 0.40, 0.018, 0.42)),
     // delivery box (accent) — Egyptian street read
     B("accent", 0, 1.12, 0.74, 0.42, 0.38, 0.42),
     // Rider lives in riderParts(): near-detail only, one extra draw
@@ -277,7 +312,7 @@ function motorcycleParts() {
 // hidden until the camera/hero is close (setNearDetail). Explicit
 // colours on every row; groups only pick the atlas tile if the
 // shared material ever gains a map (today it is flat on purpose).
-const SEAT = 0x51606e, SEAT_WORN = 0x6b7a86, TRIM = 0x2e2c2a;
+const SEAT = 0x31556b, SEAT_WORN = 0x9a6a3f, TRIM = 0x2e2c2a; // r217 blue benches, tan inserts
 function microbusInteriorParts() {
   // Real floor height (0.60 m): r147 sat everyone on a 1.44 m
   // platform with no legs, which read as a high-floor bus and made
@@ -512,7 +547,7 @@ function motorcycleDetailParts() {
 const SEDAN_SHIRTS = [0x33526b, 0x6b4a2e, 0x4a6741, 0x7a4a63, 0xb8b0a0, 0x8c3b2e];
 function sedanNearParts(taxi = false, seed = 0) {
   const s = Math.abs(Math.floor(seed)) % 997;
-  const cover = [0x51606e, 0x6e514f, 0x4f6e5a][s % 3];
+  const cover = [0x31556b, 0x7a3040, 0x3f6b4f][s % 3]; // r217 saturated seat covers
   const p = [
     B("dark", 0, 0.40, 0.15, 1.50, 0.05, 2.10, 0, 0, 0, 0x33302c),      // cabin floor
     B("dark", 0, 0.92, -0.72, 1.52, 0.24, 0.34, 0, 0, 0, 0x35322e),     // dashboard
@@ -536,7 +571,7 @@ function sedanNearParts(taxi = false, seed = 0) {
   for (const x of [-0.38, 0.38]) { // front seats with covers
     p.push(B("fabric", x, 0.52, 0.02, 0.54, 0.13, 0.52, 0, 0, 0, cover));
     p.push(B("fabric", x, 0.86, 0.30, 0.54, 0.62, 0.13, 0.10, 0, 0, cover));
-    p.push(B("fabric", x, 0.86, 0.225, 0.30, 0.50, 0.02, 0.10, 0, 0, 0xd8d2c2)); // cover stripe
+    p.push(B("fabric", x, 0.86, 0.225, 0.30, 0.50, 0.02, 0.10, 0, 0, 0xe8a33d)); // r217 amber cover stripe
     p.push(B("fabric", x, 1.24, 0.34, 0.28, 0.15, 0.09, 0.10, 0, 0, cover));
   }
   // rear bench + shelf tissue box (علبة المناديل ورا)
@@ -710,6 +745,53 @@ function tileRect(tile) {
   const v1 = 1 - row / 2 - inset, v0 = v1 - 0.5 + inset * 2;
   return [u0, v0, u1, v1];
 }
+// r217 prism geometry for shape 2 (arch arc) and shape 3 (profile):
+// polygon in the z-y plane extruded across x, smooth wall normals.
+function prismGeometry(THREE, poly, width) {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length];
+    area += x1 * y2 - x2 * y1;
+  }
+  const pts = area < 0 ? [...poly].reverse() : poly;
+  const n = pts.length, pos = [], uv = [], idx = [];
+  for (const w of [-width / 2, width / 2])
+    for (const [z, y] of pts) { pos.push(w, y, z); uv.push((z + 0.5) % 1, (y + 0.5) % 1); }
+  const capBase = [pos.length / 3, 0];
+  for (const [z, y] of pts) { pos.push(width / 2, y, z); uv.push(0, 0); }
+  capBase[1] = pos.length / 3;
+  for (const [z, y] of pts) { pos.push(-width / 2, y, z); uv.push(0, 0); }
+  const tri = (a, b, c) => idx.push(a, c, b); // z-y-x mapping flips winding
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tri(i, j, n + j); tri(i, n + j, n + i);
+  }
+  for (let i = 1; i + 1 < n; i++) {
+    tri(capBase[0], capBase[0] + i, capBase[0] + i + 1);
+    tri(capBase[1], capBase[1] + i + 1, capBase[1] + i);
+  }
+  const nor = new Array(pos.length).fill(0);
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
+    const p = pos.slice(a * 3, a * 3 + 3), q = pos.slice(b * 3, b * 3 + 3),
+      t = pos.slice(c * 3, c * 3 + 3);
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const v = [t[0] - p[0], t[1] - p[1], t[2] - p[2]];
+    const fn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+      u[0] * v[1] - u[1] * v[0]];
+    for (const vtx of [a, b, c]) for (let k = 0; k < 3; k++) nor[vtx * 3 + k] += fn[k];
+  }
+  for (let i = 0; i < nor.length; i += 3) {
+    const len = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1;
+    nor[i] /= len; nor[i + 1] /= len; nor[i + 2] /= len;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return geo;
+}
 function mergeRows(THREE, rows, colorFor) {
   const pos = [], nor = [], col = [], uv = [], idx = [];
   let offset = 0;
@@ -717,7 +799,26 @@ function mergeRows(THREE, rows, colorFor) {
   for (const row of rows) {
     const [group, shape, x, y, z, a, b, c, d, e, f, g] = row;
     let geo, rx, ry, rz;
-    if (shape === 0) { geo = new THREE.BoxGeometry(a, b, c); rx = d; ry = e; rz = f; }
+    if (shape === 2 || shape === 3) {
+      let poly;
+      if (shape === 2) {
+        poly = [];
+        const seg = Math.max(3, Math.round(d));
+        const a0 = row[13] ?? 0, a1 = row[14] ?? Math.PI;
+        for (let i = 0; i <= seg; i++) {
+          const ang = a0 + (a1 - a0) * i / seg;
+          poly.push([Math.cos(ang) * b, Math.sin(ang) * b]);
+        }
+        for (let i = seg; i >= 0; i--) {
+          const ang = a0 + (a1 - a0) * i / seg;
+          poly.push([Math.cos(ang) * a, Math.sin(ang) * a]);
+        }
+        geo = prismGeometry(THREE, poly, c);
+      } else {
+        geo = prismGeometry(THREE, PROFILES[b] || PROFILES.motoTank, a);
+      }
+      rx = ry = rz = 0;
+    } else if (shape === 0) { geo = new THREE.BoxGeometry(a, b, c); rx = d; ry = e; rz = f; }
     else {
       // Segment cap by radius (perf slice): C() defaults to 14 seg
       // even for 2cm knobs; same rule as car_model Low. Silhouette
@@ -845,7 +946,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
         nearMesh.visible = want;
         if (glassMat) {
           glassMat.transparent = want;
-          glassMat.opacity = want ? 0.45 : 1;
+          glassMat.opacity = want ? 0.34 : 1; // r217 cabin/people read through
           glassMat.needsUpdate = true;
         }
       }
@@ -947,9 +1048,15 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   const wheels = [], frontPivots = [], wheelMeshes = [], wheelPivots = [];
   const wheelWidth = type === "motorcycle" ? 0.09 : type === "truck" ? 0.30 : 0.22;
   const wheelGeo = cachedGeo(THREE, `${type}|wheel`, () => mergeRows(THREE, [
-    C("tyre", 0, 0, 0, spec.wheelRadius, wheelWidth, 20, 0, 0, 0, 0x3a3d40),
-    C("metal", 0, 0, 0, spec.wheelRadius * 0.55, wheelWidth + 0.01, 12, 0, 0, 0, 0xffffff),
-  ], row => row[12]));
+    C("tyre", 0, 0, 0, spec.wheelRadius, wheelWidth, 16, 0, 0, 0, 0x3a3d40),
+    C("dark", 0, 0, 0, spec.wheelRadius * 0.58, wheelWidth + 0.005, 10, 0, 0, 0, 0x222528),
+    // r217 six-spoke bars over the dark rim well (+12 tris/wheel net
+    // after the tyre/hub segment trim), same merged wheel mesh.
+    ...[0, 1, 2].map(i => B("metal", 0, 0, 0,
+      spec.wheelRadius * 1.08, wheelWidth + 0.015, spec.wheelRadius * 0.17,
+      0, i * Math.PI / 3, 0, 0xd7dde2)),
+    C("metal", 0, 0, 0, spec.wheelRadius * 0.19, wheelWidth + 0.02, 8, 0, 0, 0, 0xffffff),
+  ], row => (row[1] === 0 ? row[11] : row[12])));
   const { mat: matCache } = bodyCache(THREE);
   let wheelMat = matCache.get("wheel");
   if (!wheelMat) {

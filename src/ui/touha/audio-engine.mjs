@@ -317,7 +317,7 @@ export function createAudioEngine(opts = {}) {
         /* seq874 كلاكس مزدوج حقيقي: بوقان 400/500Hz (النسبة الشائعة في كلاكس
            العربية) بموجة منشارية غنية بالهارمونيات لا مربع إلكتروني، وهبوط تردد
            هجومي بسيط 3% زي ضغط الهوا أول ما البوق يفتح. */
-        a.type = 'sawtooth'; a.frequency.setValueAtTime(412, ctx.currentTime);
+        a.type = 'sawtooth'; try { a.detune.value = -4; if (b) b.detune.value = 4; } catch {} /* r217 نفس خفقان النبضة في الممسوك */ a.frequency.setValueAtTime(412, ctx.currentTime);
         a.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.06);
         a.frequency.exponentialRampToValueAtTime(392, ctx.currentTime + 1.0); /* r194 هبوط جهد كلاكس ممسوك */
         if (b) { b.type = 'sawtooth'; b.frequency.setValueAtTime(515, ctx.currentTime);
@@ -487,7 +487,7 @@ export function createAudioEngine(opts = {}) {
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(16, f), t, 0.05); // AM بتردد الإشعال نفسه لا نصفه
           engine.depth?.gain.setTargetAtTime(Math.min((0.016 + load * (gear === 0 ? 0.014 : 0.026) + (1 - rpm) * 0.014) * (moto ? 1.7 : 1) * distGain, baseGain187 * 0.45), t, 0.08); /* r187 نبض موتوسيكل كان يقارب/يتجاوز 100% في الكابينة فيعكس قطبية الصوت؛ سقف 45% من الأساسي */ } catch {} // seq874 نبض أعمق: سلانسيه يطقطق ودعسة تزمجر
-        try { engine.rdepth?.gain.setTargetAtTime((1 - rpm) * (1 - load * 0.7) * 16, t, 0.12); } catch {} // خشونة تموت مع اللفات/الحمل
+        try { engine.rdepth?.gain.setTargetAtTime((1 - rpm) * (1 - load * 0.7) * 16, t, 0.12); engine.rough?.frequency.setTargetAtTime(6.5 + rpm * 9, t, 0.15); } catch {} // r217 صيد سلانسيه بطيء 6.5Hz يسرع مع اللفات بدل 11 ثابتة، والخشونة تموت مع الحمل — نفس LFO الموجود، صفر أصوات جديدة
         try { engine.intakeFilter?.frequency.setTargetAtTime(900 + rpm * 900 + load * 300, t, 0.1);
           engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.008) * (1 - cabin * 0.5) * distGain, t, 0.1); } catch {}
         try { engine.barkFilter?.frequency.setTargetAtTime(300 + rpm * 520 + load * 160, t, 0.08);
@@ -568,8 +568,8 @@ export function createAudioEngine(opts = {}) {
       if (!cool('horn', 0.46)) return false;
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false;
-      const a = tone({ freq: 412, freqEnd: 392, type: 'sawtooth', dur: 0.45, gain: 0.16, sustain: true, formant: 950, priority: true }); /* r214 نبضة بوقين 0.21+0.21 كانت أعلى من الممسوك المشترك 0.32 بـ2.4dB: الطقة أعلى من الضغطة الطويلة */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: 515, freqEnd: 490, type: 'sawtooth', dur: 0.45, gain: 0.16, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
+      const a = tone({ freq: 412, freqEnd: 392, type: 'sawtooth', dur: 0.45, gain: 0.16, sustain: true, formant: 950, priority: true, detune: -4 }); /* r217 انحراف سنتات بين البوقين: خفقان بوق حقيقي لا مذبذبان ملزوقان */ /* r214 نبضة بوقين 0.21+0.21 كانت أعلى من الممسوك المشترك 0.32 بـ2.4dB: الطقة أعلى من الضغطة الطويلة */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
+      const b = maxVoices >= 2 ? tone({ freq: 515, freqEnd: 490, type: 'sawtooth', dur: 0.45, gain: 0.16, sustain: true, formant: 950, priority: true, detune: 4 }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
       if (!a && b) { stopB?.(); return false; } // فشل الأولى لا يترك الثانية ترن وحدها
       if (a || b) { burst({ dur: 0.05, gain: 0.035, type: 'bandpass', freq: 1250, q: 0.8, priority: 'soft' }); stamp('horn'); /* r181 طقة هوا النبضة */ hornPulse += 1; hornPulseUntil = Math.max(hornPulseUntil, (ctx?.currentTime ?? 0) + 0.47);
@@ -717,9 +717,9 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.028 : 0.022 /* r214 ريليه الغماز كان يبتلع سلانسيه الكابينة كله كل ومضة */ /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.035 : 0.03, gain: on181 ? 0.03 : 0.024 /* r217 طقة ريليه أقصر وأحدّ لا نفخة 50ms */ /* r214 ريليه الغماز كان يبتلع سلانسيه الكابينة كله كل ومضة */ /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 2.2, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
-        if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: on181 ? 0.034 : 0.026, priority: 'soft' }); /* r214 جسم التاك أهدى من التيك زي الحقيقي */ /* r187 جسم ريليه أعمق تحت التيك */
+        if (ok) { tone({ freq: 165, freqEnd: 105, type: 'triangle', dur: 0.045, gain: on181 ? 0.036 : 0.028, priority: 'soft' }); /* r217 جسم ريليه أعمق تحت الطقة */ /* r214 جسم التاك أهدى من التيك زي الحقيقي */ /* r187 جسم ريليه أعمق تحت التيك */
           burst({ dur: 0.018, gain: on181 ? 0.009 : 0.007, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع

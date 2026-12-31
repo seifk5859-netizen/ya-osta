@@ -41,7 +41,7 @@ export function handSteerAngle(steer) {
   const s = clamp(steer, -1, 1), a = Math.abs(s);
   if (a <= 0.5) return s * 1.4;
   const u = (a - 0.5) / 0.5, smooth = u * u * (3 - 2 * u);
-  return Math.sign(s) * (0.7 + 0.15 * smooth);
+  return Math.sign(s) * (0.7 + 0.25 * smooth); // r217: يد تتبع الطارة أكثر (54° لا 49°) فلا انزلاق ظاهر، والقبضة مقاسة FK
 }
 export function rimWristCar(baseAngle, steer) {
   const s = clamp(steer, -1, 1);
@@ -59,7 +59,11 @@ export function rimWristCar(baseAngle, steer) {
 }
 export const gearWristCar = (gear = 0) => {
   const k = gearKnobPos(gear);
-  return [k.x - 0.050, k.y + 0.060, k.z + 0.015]; // قياس FK: الأصابع تمتد +x ‏12سم من الرسغ، فالرسغ شمال المقبض والكف فوقه
+  // r217: الرسغ خلف المقبض وفوقه (ناحية السواق +z) لا شماله:
+  // قياس FK قبل الإصلاح أطراف الأصابع 113-169مم من المقبض عند
+  // gearT=1 (يد تحوم مفتوحة عند الورك)، لأن اتجاه الأصابع كان
+  // يمتد +x بعيدًا عنه. الآن الأصابع لقدام/لتحت وتلف حوله.
+  return [k.x - 0.012, k.y + 0.060, k.z + 0.077];
 };
 
 const ARM_L1 = 0.29, ARM_L2 = 0.26; // عضد/ساعد person.mjs
@@ -146,6 +150,31 @@ function gripHandEuler(side, steer, chestM, arm) {
     z: Math.atan2(-R[0][1], R[0][0]) };
 }
 
+/* r217 قبضة مقبض فتيس حقيقية: إطار كف محسوب (نفس تحويل
+ * gripHandEuler) — كف من فوق المقبض، أصابع لقدام/لتحت تلف حول
+ * وجهه الأمامي، وإبهام ناحية السواق. الزوايا الثابتة القديمة
+ * (-0.13/-1.15) كانت تترك الأصابع 113-169مم من المقبض (FK). */
+function gearHandEuler(chestM, arm) {
+  const F = norm3([0.06, -0.40, -0.91]); // اتجاه الأصابع: قدام/تحت
+  const Y = F.map(v => -v);
+  let Z = [-0.92, 0.18, -0.30]; // جانب الإبهام ناحية السواق/أعلى
+  const d = Z[0] * Y[0] + Z[1] * Y[1] + Z[2] * Y[2];
+  Z = norm3(Z.map((v, i) => v - Y[i] * d));
+  const X = cross3(Y, Z);
+  const Rc = [[X[0], Y[0], Z[0]], [X[1], Y[1], Z[1]], [X[2], Y[2], Z[2]]];
+  const M = [[-1, 0, 0], [0, 1, 0], [0, 0, -1]];
+  const mulM = (A, B) => A.map(r => B[0].map((_, j) =>
+    r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const Rl = mulM(M, Rc);
+  const Rfore = mulM(chestM, mulM(chestMatrix(arm.upper.x, 0, arm.upper.z),
+    chestMatrix(arm.fore.x, 0, arm.fore.z)));
+  const Rt = Rfore[0].map((_, j) => Rfore.map(r => r[j]));
+  const R = mulM(Rt, Rl);
+  return { x: Math.atan2(-R[1][2], R[2][2]),
+    y: Math.asin(clamp(R[0][2], -1, 1)),
+    z: Math.atan2(-R[0][1], R[0][0]) };
+}
+
 export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
   const s = clamp(steer, -1, 1), g0 = clamp(gearT, 0, 1);
   const g = g0 * g0 * (3 - 2 * g0);
@@ -212,6 +241,8 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     upperArmRX: outArm.upper.x, upperArmRZ: outArm.upper.z,
     forearmRX: outArm.fore.x, forearmRZ: outArm.fore.z,
     handL: gripHandEuler(-1, s, chestM, inArm),
+    handGear: gearHandEuler(chestM,
+      armAngles(shoulder(-1), gearW, [-0.35, -1, -0.30], chestM)),
     handR: gripHandEuler(1, s, chestM, outArm),
     wristIn: inArm.wrist, wristOut: outArm.wrist,
     elbowIn: inArm.elbow, elbowOut: outArm.elbow,
@@ -277,16 +308,18 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
     if (d < -Math.PI) d += Math.PI * 2;
     return from + d * k;
   };
-  b.handL.rotation.x = arcLerp(a.handL.x, -0.13, a.gearBlend);
-  b.handL.rotation.y = arcLerp(a.handL.y, -1.15, a.gearBlend);
-  b.handL.rotation.z = arcLerp(a.handL.z, 0, a.gearBlend);
+  b.handL.rotation.x = arcLerp(a.handL.x, a.handGear.x, a.gearBlend);
+  b.handL.rotation.y = arcLerp(a.handL.y, a.handGear.y, a.gearBlend);
+  b.handL.rotation.z = arcLerp(a.handL.z, a.handGear.z, a.gearBlend);
   b.handR.rotation.x = a.handR.x;
   b.handR.rotation.y = a.handR.y;
   b.handR.rotation.z = a.handR.z;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
     const w = WHEEL_GRIP[i][j] * a.curlScale;
     wheelGrip[i][j] = w;
-    gearGrip[i][j] = w + (GEAR_GRIP[i][j] * a.curlScale - w) * a.gearBlend;
+    // r217: الأصابع تفتح في منتصف العبور وتقفل على المقبض/الطارة
+    const open = 1 - 0.38 * Math.sin(a.gearBlend * Math.PI);
+    gearGrip[i][j] = (w + (GEAR_GRIP[i][j] * a.curlScale - w) * a.gearBlend) * open;
   }
   for (let j = 0; j < 3; j++) thumbScratch[j] = THUMB_GRIP[j] * a.thumbScale;
   curlHand(b, "R", wheelGrip, thumbScratch);

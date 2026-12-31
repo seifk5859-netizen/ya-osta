@@ -264,3 +264,31 @@ export function countScene(root, camera = null) {
   walk(root);
   return { drawCalls, triangles: Math.round(triangles), meshes };
 }
+
+// r217 budget guard: frame time alone can look fine on a fast GPU
+// while Low still submits over budget (seq1036: 123 draws/207k
+// tris). Two consecutive over-budget frames IN low latch the
+// emergency caps; one spike (compile hitch, tab return) never
+// does, an in-budget frame resets the streak, and non-low quality
+// is the player's explicit choice so the guard stays out. Pure:
+// the host feeds renderer.info of the previous frame and applies
+// EMERGENCY_CAPS itself. Adds no draws/triangles.
+export function lowBudgetGuard(state = {}, counts = {}) {
+  const latched = !!state.latched;
+  let over = Math.max(0, Number.isFinite(state.over) ? state.over : 0);
+  const out = (changed, reason) => ({ over, latched, changed, reason });
+  if (latched) return out(false, 'already-latched');
+  if (counts.quality !== 'low') { over = 0; return out(false, 'not-low'); }
+  const draws = Number.isFinite(counts.drawCalls) ? counts.drawCalls : 0;
+  const tris = Number.isFinite(counts.triangles) ? counts.triangles : 0;
+  if (draws <= LOW_BUDGET.drawCalls && tris <= LOW_BUDGET.triangles) {
+    over = 0; return out(false, 'in-budget');
+  }
+  over += 1;
+  if (over >= 2) return { over, latched: true, changed: true,
+    reason: draws > LOW_BUDGET.drawCalls && tris > LOW_BUDGET.triangles
+      ? 'draws+tris-over-budget-x2'
+      : draws > LOW_BUDGET.drawCalls ? 'draws-over-budget-x2'
+      : 'tris-over-budget-x2' };
+  return out(false, 'over-budget-1');
+}

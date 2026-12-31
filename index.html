@@ -413,6 +413,28 @@
   #top .row b{margin-inline-start:auto}
   #wheelHud{pointer-events:auto;touch-action:none;cursor:grab}
   @media (max-width:640px) and (min-height:421px){#wheelHud{display:block;width:76px;height:76px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 29px) 50%}#handR{transform-origin:calc(50% - 29px) 50%}}
+
+/* r217 واجهة قيادة تُقرأ في الشمس والليل: لوحة فلوس بشريط شطرنج تاكسي
+   وأرقام tabular وشريط مقسّم، هدف كحلي مصمت، وعداد تابلوه غامق برقم أبيض
+   متوهج وغيار كهرماني بدل الكريمي الباهت. صفر تغيير في أي عرض/موضع/سقف
+   (حشو علوي للشطرنج بس)، فالتداخلات المحسوبة قبل كده ثابتة. نفس القيم
+   في index وhud فترتيب الحقن لا يفرق. */
+#top{background:repeating-conic-gradient(#111 0 25%,#ffd54f 0 50%) top left/14px 14px repeat-x,linear-gradient(165deg,rgba(13,43,63,.96),rgba(7,18,29,.97));border:2px solid #ffd54f;padding-top:18px}
+#top .row b,#top .stat b{font-variant-numeric:tabular-nums}
+#money{color:#ffd54f;font-size:1.18em}
+.bar{background:repeating-linear-gradient(90deg,rgba(0,0,0,.72) 0 10px,rgba(255,255,255,.28) 10px 11px);box-shadow:inset 0 1px 3px #000}
+.bar i{box-shadow:0 0 6px rgba(255,179,0,.75)}
+#objective{background:linear-gradient(180deg,#0d2b3f,#07121d);color:#fff;border:2px solid #ffd54f}
+#speed{background:radial-gradient(120% 90% at 50% 0%,#1d4258,#07121d 72%);color:#fff;border:3px solid #ffd54f;box-shadow:0 14px 34px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.35)}
+#speedVal{color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,179,0,.85),0 2px 3px #000}
+#speed span{color:#ffe082;opacity:1}
+#speedArc{border-top:9px solid #69f0ae;border-left:9px solid #ffd54f;border-right:9px solid #ff5252;opacity:1}
+#gearVal{background:linear-gradient(180deg,#ffe082,#ff8f00);color:#26160a;border-color:#fff8e1;box-shadow:0 4px 0 #7a4a00,0 8px 18px rgba(0,0,0,.5)}
+#gearState{background:#0d47a1;color:#e1f5fe}
+#rpmWrap{background:#000;border-color:#ffd54f}
+#minimap{border:3px solid #ffd54f}
+#phoneBtn{border:2px solid #b3e5fc}
+#pauseBtn{background:linear-gradient(180deg,#ffe082,#ffb300);color:#26160a;border:2px solid #fff8e1}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -1200,7 +1222,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r220 · 2026-12-31'; // r220 إبهام يلف فوق مقبض الجركن وطرفه عابر وجهه الداخلي بين السبابة والوسطى، وفوق r219 فوق r218 (r217/r218 اتاخدتا أثناء الجولة): بنزين+فرامل لمس لا يرجع، مفتاح ورا بوز ميت لحد الرفع، بانر تحت لوحة الموبايل بموضعها الحقيقي، سلانسيه مسموع على سماعة موبايل، عرض مجمد عند موت البطارية زي الاستعادة، حائط مسطح بلا انجراف جانبي (seq948)
+const BUILD_STAMP = 'build r221 · 2026-12-31'; // r221 فوق r220: واجهة كحلي/كهرماني وأزرار حاضرة وأصوات كلاكس/غماز/سلانسيه وحارس ميزانية Low، شخصيات أذرع أملأ ويد فتيس للمقبض، شراع محلات ويافطتا جامع/مستشفى، أقواس عجل وكراسي أوضح ومطب بغلاف إطار دقيق (seq938/948/1077/1081)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1254,6 +1276,7 @@ import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motor
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
 import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
 import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality } from './src/perf/low-budget.mjs'; // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
+import { lowBudgetGuard } from './src/perf/low-budget.mjs'; // r217 حارس ميزانية Low من renderer.info
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_WHEEL_SIGN } from './src/vehicles/car_model.mjs';
@@ -3439,6 +3462,7 @@ let gearboxMode = save.gearbox === 'manual' ? 'manual' : 'auto', manualGear = Ma
 let handbrakeOn = false, clutchPulseS = 0, stallTimerS = 0, driveWhyTxt = '', reverseIntent170 = false; let lastDriveDiag1149 = { throttle: 0, pedBlock: false, collideBlock: false }; let lastTrafficBlock1149 = false; // تشخيص تامر seq835: الدعسة الواصلة للمحرك فعلًا وحابسا المشاة/التصادم
 let lastTrafficBlockAt199 = -9999, trafficNormal199 = { x: 0, z: 0 }, grade199 = 0; // r199 حابس المرور بوقته وناظمه + زمن الحبس المستمر للهروب + ميل المطب للوج
 let qualityExplicit199 = false, suppressExplicit199 = false, autoQuality199 = { quality: initialQuality, explicit: false, slowMs: 0, cooldownMs: 0, severeScore: 0 }; // r205 هبوط سريع بالفريمات (fastAutoQuality)، اختيار صريح في الجلسة يوقفه
+let budgetGuard217 = { over: 0, latched: false }; // r217 حارس ميزانية Low من renderer.info الفريم السابق
 let forceCull205 = true; // r205 إخفاء مسافة من أول فريم وبعد كل تبديل جودة فورًا لا بعد ٦ فريمات
 let escape205 = { stuckS: 0, sign: 0, flipT: 0, anchorX: 0, anchorZ: 0 }; // r205 حالة هروب الحبس (drive-assist nextEscape)
 let prepGoalHoldUntil162 = Math.max(0, Math.min(finiteNum(save.prepHoldUntil) || 0, Date.now() + 20000)); let turnSignal163 = 0, turnSignalUntil163 = 0, turnSignalSteered163 = false; // r167 مهلة محفوظة تستعاد بسقف 20ث // r163 غماز يدوي Z/X
@@ -5987,6 +6011,23 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
   // حقيقيًا كاملًا وFPS1 النصف، بخطوات ≤1/30 كما هي (15 خطوة/فريم عند
   // FPS1 = 15/ث، أقل من 30/ث عند الزمن الحقيقي فلا دوّامة موت).
   const simPlan175 = planSimSteps(rawDt, 0.5); const dt = simPlan175.total;
+  { // r217 حارس ميزانية: Low فوق 80 رسم/200k مثلث فريمين متتاليين = سقوف طوارئ، بلا رفع رسم/مثلثات
+    if (game.started && !gamePaused && !document.hidden && !window.__yaEmergency) {
+      const bg217 = lowBudgetGuard(budgetGuard217, { drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles, quality: window.__yaQuality || initialQuality });
+      budgetGuard217 = bg217;
+      if (bg217.changed) {
+        window.__yaEmergency = true; forceCull205 = true;
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, EMERGENCY_CAPS.pixelRatio));
+        renderer.shadowMap.enabled = false; sun.castShadow = false;
+        scene.fog.near = EMERGENCY_CAPS.fogNearM; scene.fog.far = EMERGENCY_CAPS.fogFarM;
+        camera.far = EMERGENCY_CAPS.cameraFarM; camera.updateProjectionMatrix();
+        window.__yaDiag?.log('PERF', 'lowBudgetGuard draws=' + renderer.info.render.calls +
+          ' tris=' + renderer.info.render.triangles + ' reason=' + bg217.reason);
+        toast('🎨 وضع توفير أقصى اشتغل عشان اللعبة تمشي — تقدر ترفع الجودة من إعدادات الموبايل');
+      }
+    }
+  }
   { // r199 جودة تلقائية مقاسة بالفريمات: high عند FPS4 (seq994) تنزل
     // متوسطة ثم منخفضة بثواني بطء مستمر، معلنة لوج+توست. اختيار صريح
     // في الجلسة وبداية موبايل Low لا يُمسّا (nextAutoQuality).

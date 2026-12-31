@@ -201,7 +201,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // بصفر draw calls (سقوف 63/38 فوق هي الحكم) فالسقف 68k.
   // ba: بردورة كل الشوارع +~10.7k مثلثًا بصفر draw calls جديدة
   // (63/38 ثابتان) فالسقف 79k لقياس رفاعي، لا ادعاء FPS.
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 79000,
+  // r220 شراع محلات/يافطتا جامع ومستشفى في mesh قائم: chunkTris مقاسة 80438 فالسقف 82k، draws ثابتة.
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 82000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -296,13 +297,15 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
       if (x.isMesh && x.material === city.signMat) signMesh = x;
       (x.children || []).forEach(walk); }; walk(city.group);
     assert.ok(signMesh, 'sign mesh');
-    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false;
+    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false, mosqueCorner = false, hospitalCorner = false;
     for (let i = 0; i < uvA.count; i++) { const u = uvA.getX(i), v = uvA.getY(i);
       assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `sign uv ${u},${v}`);
-      assert.ok(!(u > .5 && v > 1 / 6 && v < .25), `spare cell19 uv ${u},${v}`);
-      assert.ok(!(u >= .75 && v <= 1 / 6), `spare blade uv ${u},${v}`);
+      if (Math.abs(u - .504) < 1e-9 && Math.abs(v - .246) < 1e-9) mosqueCorner = true; // خلية 19 بقت يافطة جامع r220
+      if (u > .75 && u < .875 && v > 0 && v < 1 / 6) hospitalCorner = true; // خلية blade 6 بقت لوحة مستشفى r220
       if (Math.abs(u - .004) < 1e-9 && Math.abs(v - .246) < 1e-9) bridgeCorner = true; }
-    assert.ok(bridgeCorner, 'bridge compacted corner uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
+    assert.ok(bridgeCorner, 'bridge compacted corner uv');
+    assert.ok(mosqueCorner, 'mosque sign cell19 uv');
+    assert.ok(hospitalCorner, 'hospital sign blade cell6 uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
   assert.equal(city.stats.poleQuadPoles, 245); // 16:15: +76 قائمة مظلة جوانب فقط (قمة/قاع مدفونان)
   assert.equal(city.stats.poleQuadTris, 245 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,

@@ -87,35 +87,78 @@ export function bumpPoseAt(x, z, heading, roadCenters, avenueX = 0, opts = {}) {
   const halfTrack = opts.halfTrackM ?? 0.80; // taxi track/2
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
   const rx = Math.cos(heading), rz = -Math.sin(heading);
-  // r199 tyre envelope: a round wheel (r=0.33) does not sample the
-  // surface only under its centre — it rides the highest surface point
-  // touching the tyre, lift = max_d [ h(c+d) + sqrt(r^2-d^2) - r ].
-  // Point sampling let the tyre sink into the visual box corner/top
-  // mid-climb and started the climb late; the envelope starts lifting
-  // as the tyre meets the ramp, keeps the contact patch on the box,
-  // and lengthens the time each axle is up (contact >6 cm: 0.45 m ->
-  // 1.28 m of travel), so the body visibly climbs instead of nodding.
-  // Two-tier sampling along travel (lateral fixed, rolling): 5 coarse
-  // probes detect a bump within tyre reach — the common case, most
-  // vehicles most frames — and only then 33 fine probes resolve the
-  // corner arc (coarse-only sampling let the tyre penetrate the box
-  // corner by up to 3.1 cm between probes; fine probes cap it ~1 cm).
+  // r217 analytic tyre envelope. The old 33-probe sampling missed
+  // the exact corner arc by up to 8.2 mm, so the tyre visibly sank
+  // into the drawn box at first contact. Each bump is an axis-aligned
+  // rectangle; a wheel path is a ray segment d in [-R, R]. Intersect
+  // the segment with every rectangle (slab method), then maximise
+  // lift(d) = h(x(d)) + sqrt(R^2-d^2) - R over the intersection.
+  // On the full-height core the maximum is exact at d clamped to 0;
+  // in the feathered strip ends 33 samples over the (<=0.66 m)
+  // intersection bound the error under a millimetre. No allocation
+  // beyond the small rectangle list, rebuilt per pose.
   const R = SPEED_BUMP.tyreRadiusM;
-  const surfAt = (along, side, d) => bumpHeightAt(
-    x + fx * (along + d) + rx * side, z + fz * (along + d) + rz * side,
-    roadCenters, avenueX);
+  const rects = [];
+  if (Array.isArray(roadCenters) && roadCenters.length >= 2) {
+    const halfDepth = SPEED_BUMP.depthM / 2;
+    for (let i = 0; i < roadCenters.length; i++) {
+      const rc = roadCenters[i];
+      const strips = rc === avenueX
+        ? [[rc - SPEED_BUMP.avenueOffsetM, SPEED_BUMP.avenueHalfSpanM],
+           [rc + SPEED_BUMP.avenueOffsetM, SPEED_BUMP.avenueHalfSpanM]]
+        : [[rc, SPEED_BUMP.halfSpanM]];
+      for (let j = 0; j < roadCenters.length - 1; j++) {
+        if ((i + j) % 2) continue;
+        const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
+        for (const [c, half] of strips)
+          rects.push([c - half, c + half, mid - halfDepth, mid + halfDepth]);
+      }
+    }
+  }
   const h = (along, side) => {
-    let near = false;
-    for (let k = -2; k <= 2 && !near; k++)
-      if (surfAt(along, side, k * R / 2) > 0) near = true;
-    if (!near) return 0;
+    if (!rects.length) return 0;
+    const cx = x + fx * along + rx * side;
+    const cz = z + fz * along + rz * side;
     let best = 0;
-    for (let k = -16; k <= 16; k++) {
-      const d = k * R / 16;
-      const surf = surfAt(along, side, d);
-      if (surf <= 0) continue;
-      const lift = surf + Math.sqrt(R * R - d * d) - R;
-      if (lift > best) best = lift;
+    for (const [x0, x1, z0, z1] of rects) {
+      let d0 = -R, d1 = R;
+      // Slab intersection of p(d) = (cx+fx*d, cz+fz*d) with the rect.
+      if (Math.abs(fx) < 1e-9) { if (cx <= x0 || cx >= x1) continue; }
+      else {
+        let ta = (x0 - cx) / fx, tb = (x1 - cx) / fx;
+        if (ta > tb) [ta, tb] = [tb, ta];
+        d0 = Math.max(d0, ta); d1 = Math.min(d1, tb);
+      }
+      if (Math.abs(fz) < 1e-9) { if (cz <= z0 || cz >= z1) continue; }
+      else {
+        let ta = (z0 - cz) / fz, tb = (z1 - cz) / fz;
+        if (ta > tb) [ta, tb] = [tb, ta];
+        d0 = Math.max(d0, ta); d1 = Math.min(d1, tb);
+      }
+      if (d0 > d1) continue;
+      const liftAt = (d) => {
+        const px = cx + fx * d;
+        const inside = Math.min(px - x0, x1 - px);
+        if (inside <= 0) return 0;
+        const surf = SPEED_BUMP.heightM * smooth01(inside / SPEED_BUMP.edgeTaperM);
+        return Math.max(0, surf + Math.sqrt(Math.max(0, R * R - d * d)) - R);
+      };
+      // Exact candidate on the full-height core + endpoints.
+      const core0 = x0 + SPEED_BUMP.edgeTaperM, core1 = x1 - SPEED_BUMP.edgeTaperM;
+      let c0 = d0, c1 = d1;
+      if (Math.abs(fx) >= 1e-9) {
+        let ta = (core0 - cx) / fx, tb = (core1 - cx) / fx;
+        if (ta > tb) [ta, tb] = [tb, ta];
+        c0 = Math.max(c0, ta); c1 = Math.min(c1, tb);
+      } else if (cx <= core0 || cx >= core1) { c0 = 1; c1 = -1; }
+      if (c0 <= c1) best = Math.max(best, liftAt(clamp(0, c0, c1)));
+      best = Math.max(best, liftAt(d0), liftAt(d1));
+      // Feathered ends: dense samples only when the path crosses one.
+      const px0 = cx + fx * d0, px1 = cx + fx * d1;
+      if (Math.min(px0, px1) < core0 || Math.max(px0, px1) > core1)
+        for (let k = 1; k < 32; k++)
+          best = Math.max(best, liftAt(d0 + (d1 - d0) * k / 32));
+      if (best >= SPEED_BUMP.heightM) break; // cannot climb higher
     }
     return best;
   };
@@ -173,19 +216,17 @@ export function createBumpState() {
 }
 
 export function stepBumpPose(state, target, dt) {
-  const stepDt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.25);
+  const stepDt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.05); // r217: tab-resume dt cannot teleport the body
   let remaining = stepDt;
   // r181: the old spring alone (k90/c7) rose only 1.7 cm with 0.65 deg of
   // pitch at 30 km/h — the wheels climbed but the body looked flat, which
   // is exactly Seif's «العربية لا تطلع عليها». A real damper also pushes
   // with the wheel's vertical VELOCITY, so feed the target velocity into
-  // the damping term (70% coupled, clamped): at 30 km/h the body now
-  // heaves ~3.1 cm and pitches ~1.2 deg, crawl behaviour barely changes,
-  // and it still settles in one damped bounce (~2.1 Hz, zeta ~0.41).
-  // r199: trapezoid+envelope contacts are higher for longer, so
-  // damping up a touch (cH 11->13, cA 10.5->12): post-bump dip at
-  // 15 km/h -1.7 cm -> -1.3 cm, peak climb essentially unchanged.
-  const kH = 180, cH = 13, kA = 150, cA = 12, ff = 0.7;
+  // the damping term. r217 retune (k240/c22, k200/c20, 65% coupled):
+  // the body still climbs ~5.9 cm at 15 km/h and ~5.5 cm at 30 km/h
+  // and pitches both ways, but the post-bump dip falls from ~1.3 cm
+  // to under 5 mm and no frame-to-frame jump survives the caps below.
+  const kH = 240, cH = 22, kA = 200, cA = 20, ff = 0.65;
   const vel = (now, prev, cap) => (stepDt > 1e-6 && Number.isFinite(prev)
     ? clamp((now - prev) / stepDt, -cap, cap) * ff : 0);
   const tVelH = vel(target.heave, state.prevTargetHeave, 1.5);
@@ -195,12 +236,15 @@ export function stepBumpPose(state, target, dt) {
   state.prevTargetPitch = target.pitch;
   state.prevTargetRoll = target.roll;
   while (remaining > 1e-9) {
-    const h = Math.min(0.016, remaining); remaining -= h;
-    state.heaveVel += ((target.heave - state.heave) * kH + (tVelH - state.heaveVel) * cH) * h;
+    const h = Math.min(0.008, remaining); remaining -= h;
+    state.heaveVel = clamp(state.heaveVel
+      + ((target.heave - state.heave) * kH + (tVelH - state.heaveVel) * cH) * h, -1.2, 1.2);
     state.heave += state.heaveVel * h;
-    state.pitchVel += ((target.pitch - state.pitch) * kA + (tVelP - state.pitchVel) * cA) * h;
+    state.pitchVel = clamp(state.pitchVel
+      + ((target.pitch - state.pitch) * kA + (tVelP - state.pitchVel) * cA) * h, -0.9, 0.9);
     state.pitch += state.pitchVel * h;
-    state.rollVel += ((target.roll - state.roll) * kA + (tVelR - state.rollVel) * cA) * h;
+    state.rollVel = clamp(state.rollVel
+      + ((target.roll - state.roll) * kA + (tVelR - state.rollVel) * cA) * h, -0.9, 0.9);
     state.roll += state.rollVel * h;
   }
   // Hard caps: a corrupt target can never flip or launch the body.

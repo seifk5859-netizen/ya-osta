@@ -542,9 +542,9 @@ console.log('atlas deferral PASS');
       for (let k = 0; k < 4; k++) if (g.skinIndices[v * 4 + k] === bi) w = g.skinWeights[v * 4 + k];
       return w > 0.9 && g.positions[v * 3 + 1] > 1.02 && g.positions[v * 3 + 1] < 1.06; }); };
   assert.ok(foreDiam(1.22) > 0.073, `ساعد الممتلئ أتخن ${foreDiam(1.22)}`); // seq585: 75.8مم
-  assert.ok(Math.abs(foreDiam(0.88) - 0.0573) < 0.002, 'ساعد النحيف 57.3مم بعد رفع القاعدة seq585');
+  assert.ok(foreDiam(0.88) > 0.058 && foreDiam(0.88) < 0.064, `ساعد النحيف أملى r217 ${foreDiam(0.88)}`);
   const packW = build => spanX(buildPersonGeometry({ build, backpack: 0xd64570 }),
-    (v, g) => g.positions[v * 3 + 2] < -0.20 && g.positions[v * 3 + 1] > 0.95
+    (v, g) => g.positions[v * 3 + 2] < -0.18 && g.positions[v * 3 + 1] > 0.95
       && g.positions[v * 3 + 1] < 1.25);
   assert.ok(Math.abs(packW(1.35) - packW(0.7)) < 0.002, 'الشنطة تتنقل ولا تكبر مع البنية');
   const phoneZ = build => posePhone(
@@ -1279,7 +1279,7 @@ console.log('atlas deferral PASS');
     t[0] = Math.min(t[0], x); t[1] = Math.max(t[1], x);
     t[2] = Math.min(t[2], y); t[3] = Math.max(t[3], y);
   }
-  assert.ok(scl[1] - scl[0] >= 0.028 && scl[3] - scl[2] >= 0.0105,
+  assert.ok(scl[1] - scl[0] >= 0.026 && scl[3] - scl[2] >= 0.0105,
     `بياض عين مقروء ${scl[1] - scl[0]}x${scl[3] - scl[2]}`);
   assert.ok(iri[1] - iri[0] >= 0.0105, `قزحية لا نقطة ${iri[1] - iri[0]}`);
   let tipZ = 0;

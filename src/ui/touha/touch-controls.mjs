@@ -322,6 +322,17 @@ export const TOUCH_CONTROLS_CSS = `
 #wheelHud{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 #wheelHud:active{cursor:grabbing}
 @media (max-width:640px) and (min-height:421px){#wheelHud{display:block;width:76px;height:76px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 29px) 50%}#handR{transform-origin:calc(50% - 29px) 50%}}
+/* r217 أزرار لمس حاضرة لا شبه معطّلة: الخامل كان saturate(.5) فيبدو مطفيًا
+   في الشمس، والكابشن 10.5-11px. ألوان مشبعة وحدود أفتح وكابشن أكبر بنفس
+   المقاسات والمواضع حرفيًا، فمناطق اللمس والتداخل ثابتان. */
+#touha-drive button.td-idle{opacity:1;filter:saturate(.85)}
+#touha-drive button{border-color:rgba(255,255,255,.95)}
+#touha-drive button small{font-size:calc(13.5px*var(--tp-text,1))}
+#touha-drive button.td-small small{font-size:calc(12px*var(--tp-text,1))}
+@media (max-width:640px) and (min-height:421px){
+ #touha-drive .td-cluster{background:rgba(6,20,32,.68);border-color:rgba(255,213,79,.65)}
+ #touha-drive button small{font-size:calc(12px*var(--tp-text,1))}
+ #touha-drive button.td-small small{font-size:calc(11.5px*var(--tp-text,1))}}
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
