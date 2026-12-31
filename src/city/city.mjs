@@ -585,14 +585,26 @@ export function planDrainage() {
 // السوداء. الشارعان الرئيسيان أصفر/أسود ممنوع الوقوف فلا
 // بايات عليهما. z من 13.5 لـ46.5: بعيد عن الزبرا وصناديق
 // التقاطعات (>=13.5م). نقية بلا rnd وبلا مصدّمات.
+// cc: مقطع ثانٍ على نفس الشارع الجانبي شمال الرئيسي z=60
+// (z 73.5..106.5، نفس خلوص 13.5م من محوري z=60 وz=120
+// فبعيد عن الزبرا [7.3..10.7] وخط الوقوف 12.425). التمديد
+// الأوسع لكل الشوارع الجانبية يحتاج تمويل مثلثات مدفونة
+// مثبتًا: كل مقطع +32 مثلثًا والهامش كان 50 فقط، فمقطع
+// واحد إضافي أكبر subset مثبت تحت سقف 121000 بلا رفعه
+// (120950+32=120982، هامش 18). الصافي للسير 9.6م
+// (14 - 2x2.2) = حارة 4.8م/اتجاه.
+const PARKING_SEGMENTS = [
+  { axis: 'v', road: -60, from: 13.5 },
+  { axis: 'v', road: -60, from: 73.5 }];
 export function planParkingBays() {
   const bays = [];
-  for (const side of [-1, 1])
-    for (let i = 0; i < 6; i++) {
-      const along = 13.5 + 5.5 * (i + .5), off = side * 5.9;
-      bays.push({ axis: 'v', road: -60, side, along, off,
-        len: 5.5, width: 2.2, x: -60 + off, z: along });
-    }
+  for (const seg of PARKING_SEGMENTS)
+    for (const side of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        const along = seg.from + 5.5 * (i + .5), off = side * 5.9;
+        bays.push({ axis: seg.axis, road: seg.road, side, along, off,
+          len: 5.5, width: 2.2, x: seg.road + off, z: along });
+      }
   return bays;
 }
 
@@ -5559,21 +5571,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   }
 
   // بايات الركن في openingQuads القائم: خط خارجي متصل/
-  // جهة + 7 شرطات تقسيم = 16 quad سطح (32 مثلثًا) بصفر
+  // جهة + 7 شرطات تقسيم = 16 quad/مقطع (cc: مقطعان = 32 quad/64 مثلثًا) بصفر
   // draw calls جديدة، دهان أبيض مستهلك على الأسفلت y=.021
   // فوق سطحه وتحت أي غطاء بالوعة (.02) فلا وميض مع البردورة
   // (تبدأ عند 7.0 والباي ينتهي عندها بالضبط).
   {
     const paint = [0.93, 0.92, 0.88];
+    for (const seg of PARKING_SEGMENTS)
     for (const side of [-1, 1]) {
-      const xo = -60 + side * 4.8, xc = -60 + side * 7;
+      const xo = seg.road + side * 4.8, xc = seg.road + side * 7;
       const xa = Math.min(xo, xc), xb = Math.max(xo, xc);
       openingQuads.push(
-        [[xo - .075, .021, 13.5], [xo + .075, .021, 13.5],
-         [xo + .075, .021, 46.5], [xo - .075, .021, 46.5], paint, [0, 1, 0]]);
+        [[xo - .075, .021, seg.from], [xo + .075, .021, seg.from],
+         [xo + .075, .021, seg.from + 33], [xo - .075, .021, seg.from + 33], paint, [0, 1, 0]]);
       parkingBayQuads++;
       for (let i = 0; i <= 6; i++) {
-        const z = 13.5 + i * 5.5;
+        const z = seg.from + i * 5.5;
         openingQuads.push(
           [[xa, .021, z - .075], [xb, .021, z - .075],
            [xb, .021, z + .075], [xa, .021, z + .075], paint, [0, 1, 0]]);
