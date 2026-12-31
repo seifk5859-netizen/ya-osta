@@ -198,7 +198,12 @@ const blockAt = (id, h) => FAMILY.has(id) ? whereAt(id, h)
   : neighborAt(id, h);
 const smooth = p => p * p * (3 - 2 * p);
 
-export function castPlacement(id, hour, home) {
+export function castPlacement(id, hour, home, suppressed = null) {
+  /* مقموع: نفس الشخص راكب تاكسي حاليًا (الحاج/أم كريم) فلا توأم
+     في العمارة والمشوار معًا. suppressed مجموعة/مصفوفة ids أو null. */
+  if (suppressed && (typeof suppressed.has === 'function'
+      ? suppressed.has(id) : Array.isArray(suppressed) && suppressed.includes(id)))
+    return { ...HIDDEN };
   const cur = basePlacement(id, hour, home);
   if (!CAST_IDS.includes(id) || !home?.entrance || !Number.isFinite(hour))
     return cur;
@@ -312,13 +317,13 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     scene.add(stool);
   }
   let visibleCount = 0;
-  function update(hour, t, actorX = 0, actorZ = 0) {
+  function update(hour, t, actorX = 0, actorZ = 0, suppressed = null) {
     const tt = Number.isFinite(t) ? t : 0;
     const near = Math.hypot(ent.x - actorX, ent.z - actorZ) < 120;
     visibleCount = 0;
     for (const m of members) {
       if (!near) { m.mesh.visible = false; continue; }
-      const p = castPlacement(m.id, hour, home);
+      const p = castPlacement(m.id, hour, home, suppressed);
       m.mesh.visible = p.visible;
       if (!p.visible) { m.streetSince = undefined; continue; }
       visibleCount++;

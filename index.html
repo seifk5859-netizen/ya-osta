@@ -109,6 +109,7 @@ import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جي
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, rearDoorPoint, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد)
+import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
 import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
@@ -498,39 +499,78 @@ const trafficVehicles = traffic.map(t => t.vehicle); // مرة واحدة: لا 
 const trafficObstacles = []; // عوائق IDM معاد استعمالها: تاكسي + بطل + مشاة داخل الطريق
 for (let i = 0; i < 28; i++) trafficObstacles.push({ x: 0, z: 0, halfLength: .35, corridor: 1.55, vx: 0, vz: 0 });
 
-/* الراكب وعلامة الهدف */
-const PASSENGER_LOOK = { shirt: 0xff7043, pants: 0x263238, skin: 0xc68863, height: 1.74 };
-const passengerMesh = makePerson(THREE, PASSENGER_LOOK);
+/* الراكب وعلامة الهدف: تجميعة مظاهر الستة (كانوا نفس الرجل).
+ * جسمان لكل راكب (منتظر كامل التفاصيل + قاعد low في الكنبة)،
+ * والمخفي منفصل عن المشهد تمامًا فلا رسم ولا تحديث عظام له؛
+ * النشط وحده يُركَّب. التبديل في revealPassenger حسب idx. */
+const waitingPool = PASSENGER_LOOKS.map((look, i) => {
+  const m = makePerson(THREE, passengerLook(i));
+  m.visible = false; m.userData.passengerId = look.id; return m;
+});
+const seatedPool = PASSENGER_LOOKS.map((look, i) => {
+  const m = makePerson(THREE, passengerLook(i, { detail: 'low' }));
+  m.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
+  m.rotation.set(0, Math.PI, 0); // يواجه أمام العربية -Z
+  m.visible = false;
+  m.userData.mesh.castShadow = false; // ظل داخل الكابينة لا يُرى
+  m.userData.passengerId = look.id;
+  poseSit(m, 0, { seatHeight: BACK_SEAT.seatHeight });
+  return m;
+});
+let passengerIdx = 0;
+let passengerMesh = waitingPool[0];
+let seatedPassenger = seatedPool[0];
 scene.add(passengerMesh);
-/* نفس الراكب قاعدًا في الكنبة الخلفية طول المشوار (كان بيختفي):
- * جسم ثانٍ منخفض التفاصيل خلف الزجاج، ابن العربية فيرث حركتها،
- * ونفس الجسم يفكّ للنزول ماشيًا للوجهة ثم يرجع مكانه. عيب معلن:
- * مظهر واحد لكل الركاب الستة رغم اختلاف أسمائهم (منى/أم كريم/
- * تيتة فاطمة يظهرن بنفس الرجل) — تجميعة مظاهر لكل راكب جولة تالية. */
-const seatedPassenger = makePerson(THREE, { ...PASSENGER_LOOK, detail: 'low' });
-seatedPassenger.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
-seatedPassenger.rotation.set(0, Math.PI, 0); // يواجه أمام العربية -Z
-seatedPassenger.visible = false;
-seatedPassenger.userData.mesh.castShadow = false; // ظل داخل الكابينة لا يُرى
 player.mesh.add(seatedPassenger);
-poseSit(seatedPassenger, 0, { seatHeight: BACK_SEAT.seatHeight });
+function setPassengerLook(idx) {
+  const entry = passengerEntry(idx);
+  const i = entry ? idx : 0; // idx فاسد لا يوقع الكشف: أول مظهر
+  if (i === passengerIdx) return;
+  /* نزول جارٍ بجسم القاعد نفسه المطلوب الآن (نفس الراكب تاني):
+     إنهاؤه فورًا بدل جسم واحد في مكانين */
+  if (rideAnim?.kind === 'alight' && rideAnim.mesh === seatedPool[i])
+    endAlight(rideAnim.mesh);
+  passengerMesh.visible = false;
+  passengerMesh.removeFromParent();
+  if (rideAnim?.mesh !== seatedPassenger) { // النازل القديم يكمل مشيه
+    seatedPassenger.visible = false;
+    seatedPassenger.removeFromParent();
+  }
+  passengerIdx = i;
+  passengerMesh = waitingPool[i];
+  seatedPassenger = seatedPool[i];
+  poseIdle(passengerMesh, 0);
+  passengerMesh.rotation.set(0, 0, 0);
+  scene.add(passengerMesh);
+  if (seatedPassenger.parent !== player.mesh) player.mesh.add(seatedPassenger);
+  seatedPassenger.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
+  seatedPassenger.rotation.set(0, Math.PI, 0);
+  seatedPassenger.visible = false;
+  seatedPassenger.userData.mesh.castShadow = false;
+  poseSit(seatedPassenger, 0, { seatHeight: BACK_SEAT.seatHeight });
+}
 /* حالة بصرية منفصلة عن game.phase: مشي ركوب للباب أو نزول للوجهة.
  * الركوب: نقطة تجمّع 1.55م جانبًا ثم الباب، حتى لا يقطع جسم العربية
  * لو وقفت قدامه/وراه. لو السواق اتحرك بجد أثناء الركوب يقعد فورًا
  * (snap) بدل مطاردة باب ماشي، والعداد شغال أصلًا من لحظة الركوب. */
 let rideAnim = null;
 const taxiPose = () => ({ x: player.pos.x, z: player.pos.z, heading: player.heading });
-function endAlight() { // إعادة الجالس للكنبة وإخفاؤه حتى مشوار تالٍ
-  if (seatedPassenger.parent !== player.mesh) player.mesh.add(seatedPassenger);
-  seatedPassenger.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
-  seatedPassenger.rotation.set(0, Math.PI, 0);
-  seatedPassenger.visible = false;
-  if (rideAnim?.kind === 'alight') rideAnim = null;
+function endAlight(mesh = seatedPassenger) { // إعادة النازل الملتقط للكنبة وإخفاؤه
+  mesh.visible = false;
+  mesh.userData.mesh.castShadow = false;
+  if (mesh === seatedPassenger) {
+    if (mesh.parent !== player.mesh) player.mesh.add(mesh);
+    mesh.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
+    mesh.rotation.set(0, Math.PI, 0);
+    poseSit(mesh, 0, { seatHeight: BACK_SEAT.seatHeight });
+  } else mesh.removeFromParent(); // راكب سابق: يرجع التجميعة منفصلًا
+  if (rideAnim?.kind === 'alight' && rideAnim.mesh === mesh) rideAnim = null;
 }
 function startBoarding(at) {
   if (rideAnim?.kind === 'alight') endAlight(); // جسم الجالس مطلوب للمشوار الجديد
   const door = rearDoorPoint(taxiPose(), at);
-  rideAnim = { kind: 'board', side: door.side, stage: 'staging', t: 0, phase: 0,
+  rideAnim = { kind: 'board', mesh: passengerMesh, side: door.side,
+    stage: 'staging', t: 0, phase: 0,
     anchorX: player.pos.x, anchorZ: player.pos.z };
 }
 function startAlighting(to) {
@@ -539,7 +579,9 @@ function startAlighting(to) {
   seatedPassenger.position.set(door.x, groundYAt(door.x, door.z, roadCenters), door.z);
   seatedPassenger.rotation.set(0, Math.atan2(to.x - door.x, to.z - door.z), 0);
   seatedPassenger.visible = true;
-  rideAnim = { kind: 'alight', stage: 'walk', t: 0, phase: 0,
+  seatedPassenger.userData.mesh.castShadow = true; // نازل على الرصيف له ظل
+  rideAnim = { kind: 'alight', mesh: seatedPassenger, stage: 'walk',
+    t: 0, phase: 0, castId: PASSENGER_LOOKS[passengerIdx].castId,
     target: { x: to.x, z: to.z } };
 }
 function updateRideAnim(dt, now) {
@@ -548,37 +590,37 @@ function updateRideAnim(dt, now) {
   if (rideAnim.kind === 'board') {
     const moved = Math.hypot(player.pos.x - rideAnim.anchorX, player.pos.z - rideAnim.anchorZ);
     if (Math.abs(player.speed) > 1.2 || moved > 1.5 || rideAnim.t > 4) {
-      passengerMesh.visible = false; rideAnim = null; return; // قعد خلاص: لا مطاردة
+      rideAnim.mesh.visible = false; rideAnim = null; return; // قعد خلاص: لا مطاردة
     }
     const target = rideAnim.stage === 'staging'
       ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, 0.95)
       : rearDoorPoint(taxiPose(), rideAnim.side);
-    const cur = passengerMesh.position;
+    const cur = rideAnim.mesh.position;
     const hurry = Math.abs(player.speed) > 0.35 ? 1.6 : 1;
-    const step = walkStep({ x: cur.x, z: cur.z, heading: passengerMesh.rotation.y },
+    const step = walkStep({ x: cur.x, z: cur.z, heading: rideAnim.mesh.rotation.y },
       target, dt, 1.45 * hurry);
     rideAnim.phase += Math.hypot(step.x - cur.x, step.z - cur.z) * 4.2;
-    passengerMesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
-    passengerMesh.rotation.y = step.heading;
-    poseWalk(passengerMesh, rideAnim.phase);
+    rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
+    rideAnim.mesh.rotation.y = step.heading;
+    poseWalk(rideAnim.mesh, rideAnim.phase);
     if (step.done) {
       if (rideAnim.stage === 'staging') rideAnim.stage = 'door';
-      else { passengerMesh.visible = false; rideAnim = null; } // وصل الباب: القاعد يظهر
+      else { rideAnim.mesh.visible = false; rideAnim = null; } // وصل الباب: القاعد يظهر
     }
   } else { // نزول: مشي للوجهة ثم تلويح للتاكسي ثم اختفاء
-    const cur = seatedPassenger.position;
+    const cur = rideAnim.mesh.position;
     if (rideAnim.stage === 'walk') {
-      const step = walkStep({ x: cur.x, z: cur.z, heading: seatedPassenger.rotation.y },
+      const step = walkStep({ x: cur.x, z: cur.z, heading: rideAnim.mesh.rotation.y },
         rideAnim.target, dt, 1.25);
       rideAnim.phase += Math.hypot(step.x - cur.x, step.z - cur.z) * 4.2;
-      seatedPassenger.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
-      seatedPassenger.rotation.y = step.heading;
-      poseWalk(seatedPassenger, rideAnim.phase);
+      rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
+      rideAnim.mesh.rotation.y = step.heading;
+      poseWalk(rideAnim.mesh, rideAnim.phase);
       if (step.done || rideAnim.t > 4) { rideAnim.stage = 'wave'; rideAnim.t = 0; }
     } else {
-      seatedPassenger.lookAt(player.pos.x, cur.y, player.pos.z);
-      poseWave(seatedPassenger, now);
-      if (rideAnim.t > 1.1) endAlight();
+      rideAnim.mesh.lookAt(player.pos.x, cur.y, player.pos.z);
+      poseWave(rideAnim.mesh, now);
+      if (rideAnim.t > 1.1) endAlight(rideAnim.mesh);
     }
   }
 }
@@ -718,12 +760,12 @@ const game = {
 player.fuel = snum(save.fuel, 80, 0, 100); player.damage = snum(save.damage, 0, 0, 100);
 vehicle.fuelLiters = player.fuel / 100 * tankLiters(vehicle); // إعادة تحميل لا بنزين/تصليح/أكل ببلاش
 const PASSENGERS = [
-  { name: 'الحاج محمود', dest: 'عنوان على الكورنيش', lines: ['على البحر يا أسطى، عايز أشم هوا', 'العداد ده بيجري ليه يا أسطى؟', 'على مهلك، أنا مش مستعجل'] },
-  { name: 'أستاذة منى', dest: 'عنوان جنب المدرسة', lines: ['المدرسة بسرعة لو سمحت، الحصة الأولى هتبدأ', 'معلش مفيش فكة؟ معايا مية', 'شكرًا، سواقتك هادية'] },
-  { name: 'كابتن سامح', dest: 'عنوان ناحية الاستاد', lines: ['الاستاد يا كابتن، الماتش هيبدأ', 'خش من الشارع ده، مختصر', 'يا رب نكسب النهاردة'] },
-  { name: 'أم كريم', dest: 'عنوان عند السوق', lines: ['السوق يا ابني، هجيب طلبات البيت', 'خلي بالك من المطبات، ضهري واجعني', 'ربنا يخليك، وصلنا بسرعة'] },
-  { name: 'مهندس عمر', dest: 'عنوان في منطقة الشركات', lines: ['الشركة، عندي اجتماع تسعة', 'الموبايل هيفصل، عندك شاحن؟', 'تمام، دي أجرة زيادة عشان السرعة'] },
-  { name: 'تيتة فاطمة', dest: 'عنوان جنب الصيدلية', lines: ['الصيدلية يا حبيبي، أجيب الدوا', 'على مهلك عليا يا ابني', 'دعيتلك والله، ربنا يستر طريقك'] },
+  { id: 'hagg_mahmoud', name: 'الحاج محمود', dest: 'عنوان على الكورنيش', lines: ['على البحر يا أسطى، عايز أشم هوا', 'العداد ده بيجري ليه يا أسطى؟', 'على مهلك، أنا مش مستعجل'] },
+  { id: 'ostaza_mona', name: 'أستاذة منى', dest: 'عنوان جنب المدرسة', lines: ['المدرسة بسرعة لو سمحت، الحصة الأولى هتبدأ', 'معلش مفيش فكة؟ معايا مية', 'شكرًا، سواقتك هادية'] },
+  { id: 'captain_sameh', name: 'كابتن سامح', dest: 'عنوان ناحية الاستاد', lines: ['الاستاد يا كابتن، الماتش هيبدأ', 'خش من الشارع ده، مختصر', 'يا رب نكسب النهاردة'] },
+  { id: 'umm_karim', name: 'أم كريم', dest: 'عنوان عند السوق', lines: ['السوق يا ابني، هجيب طلبات البيت', 'خلي بالك من المطبات، ضهري واجعني', 'ربنا يخليك، وصلنا بسرعة'] },
+  { id: 'mohandes_omar', name: 'مهندس عمر', dest: 'عنوان في منطقة الشركات', lines: ['الشركة، عندي اجتماع تسعة', 'الموبايل هيفصل، عندك شاحن؟', 'تمام، دي أجرة زيادة عشان السرعة'] },
+  { id: 'teta_fatma', name: 'تيتة فاطمة', dest: 'عنوان جنب الصيدلية', lines: ['الصيدلية يا حبيبي، أجيب الدوا', 'على مهلك عليا يا ابني', 'دعيتلك والله، ربنا يستر طريقك'] },
 ];
 function roadPoint() { // راكب على الرصيف (7.8م من المحور، الأسفلت لحد 7) لا واقف في الحارة، ولا في قلب تقاطع/زيبرا
   const vertical = rnd() < .5;
@@ -744,6 +786,7 @@ function makePassengerCandidate() {
 }
 function revealPassenger(passenger) { // القبول وحده يظهر الراكب والهدف، لا راكب تلقائي ورا بانر
   if (rideAnim?.kind === 'board') rideAnim = null; // مشي ركوب سابق لا يقاتل الكشف الجديد
+  setPassengerLook(passenger.idx); // مظهر هذا الراكب قبل أي إظهار
   game.passenger = passenger; game.phase = 'pickup'; game.comfort = 100;
   game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
   passengerMesh.visible = true; passengerMesh.position.set(passenger.at.x, groundYAt(passenger.at.x, passenger.at.z, roadCenters), passenger.at.z); // على سطح الرصيف لا غائصًا فيه
@@ -2014,7 +2057,12 @@ function animate() {
     updateGearLever(gearLever, vehicle.gear);
   }
   { const castActor = heroMode === 'foot' ? heroPos() : player.pos; // الطاقم يظهر قرب البطل ماشيًا لا قرب التاكسي المركون
-    castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z); }
+    const suppressed = new Set(); // توأم العمارة مقموع طول المشوار والنزول
+    if (game.passenger && PASSENGER_LOOKS[passengerIdx].castId)
+      suppressed.add(PASSENGER_LOOKS[passengerIdx].castId);
+    if (rideAnim?.kind === 'alight' && rideAnim.castId)
+      suppressed.add(rideAnim.castId);
+    castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
   renderer.render(scene, camera);
 }
 if (offersLive) clearPassenger(); else newPassenger(); refreshHUD(); drawMinimap(); animate();

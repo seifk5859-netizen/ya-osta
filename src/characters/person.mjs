@@ -432,8 +432,11 @@ export function buildPersonGeometry(opts = {}) {
         const side = Math.cos(a) < 0 ? 'L' : 'R';
         const front = Math.max(0, Math.sin(a));
         const down = Math.min(1, (0.92 - y) / 0.8);
-        const thighW = Math.min(0.85, (0.30 + 0.55 * front) * down ** 0.8)
-          * (0.55 + 0.45 * Math.abs(Math.cos(a))); // المنتصف لا ينشق بين الفخذين
+        /* وزن الفخذ عالٍ حتى في الظهر: بوزن حوض غالب كان ذيل
+           الجلابية الخلفي يغوص تحت أرضية العربية قاعدًا في الكنبة
+           (فحص FK: -0.09م)؛ المنتصف أقل قليلًا حتى لا ينشق. */
+        const thighW = Math.min(0.88, (0.48 + 0.37 * front) * down ** 0.8)
+          * (0.72 + 0.28 * Math.abs(Math.cos(a)));
         const shinW = front * Math.min(1, Math.max(0, (0.52 - y) / 0.42)) * 0.55;
         const hipsW = Math.max(0, 1 - thighW - shinW);
         const tot = thighW + shinW + hipsW;

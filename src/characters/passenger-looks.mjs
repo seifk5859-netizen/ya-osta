@@ -1,0 +1,54 @@
+/* مظاهر ركاب التاكسي الستة — شريحة شهد (شخصيات، seq249/275).
+ *
+ * العيب المعلن في الجولة اللي فاتت: الركاب الستة بأسماء مختلفة
+ * (منى/أم كريم/تيتة فاطمة) كانوا بيظهروا بنفس الرجل بقميص برتقالي.
+ * هنا مظهر ثابت لكل راكب بنفس ترتيب جدول PASSENGERS في index.html،
+ * وكل مدخل فيه id ثابت مطابق لحقل id في الجدول وcastId لو هو نفس
+ * شخصية طاقم العمارة (الحاج محمود وأم كريم: مظهرهما من cast.mjs
+ * مباشرة لا نسخة تنحرف، وتوأمهما في مشهد العمارة يُقمع أثناء
+ * المشوار حتى لا يظهر الشخص مرتين).
+ *
+ * كل مظهر يُبنى بنفس makePerson (جسم واحد، رسم واحد). الأطوال
+ * ≤1.74م: تاج القاعد في الكنبة (BACK_SEAT.y=0.18) تحت باطن السقف
+ * 1.404م، والشنطة ممنوعة على الكل (تخبط مسند ظهر الكنبة قاعدًا). */
+import { castOpts } from './cast.mjs';
+
+export const PASSENGER_LOOKS = Object.freeze([
+  { id: 'hagg_mahmoud', name: 'الحاج محمود', castId: 'hagg_mahmoud',
+    opts: castOpts('hagg_mahmoud') },
+  { id: 'ostaza_mona', name: 'أستاذة منى', castId: null,
+    opts: { height: 1.66, build: 1.02, skin: 0xc08a5e,
+      shirt: 0xe9e2d0, pants: 0x5a4632, shoe: 0x3a2a20,
+      hijab: 0x243b53, glasses: 0x7a3b2e, longSleeve: true } },
+  { id: 'captain_sameh', name: 'كابتن سامح', castId: null,
+    opts: { height: 1.74, build: 1.10, skin: 0x9c6b43,
+      shirt: 0x0f7a3d, pants: 0x10151f, shoe: 0xd23b2e,
+      hair: 0x17120f, shorts: true, longSleeve: false } },
+  { id: 'umm_karim', name: 'أم كريم', castId: 'umm_karim',
+    opts: castOpts('umm_karim') },
+  { id: 'mohandes_omar', name: 'مهندس عمر', castId: null,
+    opts: { height: 1.74, build: 0.96, skin: 0xa9714b,
+      shirt: 0xf2f3f5, pants: 0x1f2d4d, shoe: 0x1a1512,
+      hair: 0x17120f, glasses: 0x111418, longSleeve: true } },
+  { id: 'teta_fatma', name: 'تيتة فاطمة', castId: null,
+    opts: { height: 1.52, build: 1.20, skin: 0xb98a68,
+      shirt: 0x2e2a26, pants: 0x2a2724, shoe: 0x3a2c22,
+      hijab: 0xf1e6d0, robe: 0x2e2a26, glasses: 0x3a2a1c,
+      longSleeve: true } },
+]);
+
+/* مدخل راكب بالـidx أو null لغير الصالح (حفظ فاسد لا يوقع المشهد:
+   المستدعي يقع على أول مظهر بدل جسم مفقود). */
+export function passengerEntry(idx) {
+  return Number.isInteger(idx) && idx >= 0 && idx < PASSENGER_LOOKS.length
+    ? PASSENGER_LOOKS[idx] : null;
+}
+
+/* خيارات مظهر راكب بالـidx (نسخة جديدة كل مرة)، أو null.
+   extra يضيف detail:'low' لجسم الكنبة. */
+export function passengerLook(idx, extra = {}) {
+  const entry = passengerEntry(idx);
+  if (!entry) return null;
+  return { ...entry.opts,
+    ...(extra && typeof extra === 'object' ? extra : {}) };
+}

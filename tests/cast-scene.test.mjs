@@ -190,3 +190,12 @@ assert.equal(groundYAt(30, 300, RC), 0, 'خارج الشبكة = صفر لا ط�
 
 console.log('cast-scene PASS maxVisible', maxVisible,
   'home entrance', home.entrance.x, home.entrance.z);
+
+/* قمع التوأم: الحاج راكب تاكسي فلا يظهر في العمارة في نفس الوقت */
+assert.equal(castPlacement('hagg_mahmoud', 9, home, new Set(['hagg_mahmoud'])).visible,
+  false, 'الحاج مقموع أثناء مشواره');
+assert.equal(castPlacement('hagg_mahmoud', 9, home, ['umm_karim']).visible,
+  true, 'قمع غيره لا يخفيه');
+assert.equal(castPlacement('umm_karim', 16, home, new Set(['umm_karim'])).visible,
+  false, 'أم كريم مقموعة أثناء مشوارها');
+console.log('cast-scene suppression PASS');
