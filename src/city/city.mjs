@@ -2711,7 +2711,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   {
     const glassPanels = []; // لوحات داخليات مدمجة (سماح) — trim معرّف أعلى buildCity
     const C = h => new THREE.Color(h);
-    const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x241a12);
+    const stoneC = C(0xd8cfbc), stepC = C(0x9a8f7a), doorC = C(0x4a3421);
     // صندوق على واجهة مبنى: u إزاحة على الواجهة، n بروز من سطحها، w عرض، d عمق
     const put = (b, u, y, n, w, h, d, color, mats = trimMats, colors = trimColors, keepSides = false, faceOnly = false, noUnderside = false) => {
       const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
@@ -2775,10 +2775,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           if (!keepSides || keepSides === 'noTop' ||
               keepSides === 'noTopBottom')
             side0Q.lowDrop = side1Q.lowDrop = true;
+          // noTopKeepSides (16:30): سطحه محذوف وجانباه يبقيان في
+          // Low كعمود الركن قبلًا، فلا وجه عائم ولا تغيير Low.
           // noSides: سطحه وحده يسقط كالحزام قبلًا؛ noTop/noTopBottom:
           // جانباه وحدهما يسقطان وسطحه محذوف أصلًا.
           facadeLowDropQuads += keepSides === 'noTop' ||
-            keepSides === 'noTopBottom' ? 2 : keepSides ? 1 : 3;
+            keepSides === 'noTopBottom' ? 2 :
+            keepSides === 'noTopKeepSides' ? 0 : keepSides ? 1 : 3;
         }
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
@@ -2788,10 +2791,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], topQ);
           hiddenFaceTrisSaved += 4; }
-        else if (keepSides === 'noTop') { openingQuads.push(
+        else if (keepSides === 'noTop' || keepSides === 'noTopKeepSides') { openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], side0Q, side1Q);
-          hiddenFaceTrisSaved += 2; } // سطح مدفون داخل جسم فوقه (قائما المدخل)
+          hiddenFaceTrisSaved += 2; } // سطح مدفون/فوق مغلّف الكاميرا (قائما المدخل، عمود ركن/تاج 16:30)
         else if (keepSides === 'noTopBottom') { openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], side0Q, side1Q);
@@ -2814,10 +2817,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           openingQuads.push(underQ);
           facadeQuadUndersides++;
           return keepSides === 'noSides' ||
-            keepSides === 'noSidesUnderDrop' ? 6 : keepSides === 'noTop' ? 8 : 10;
+            keepSides === 'noSidesUnderDrop' ? 6 :
+            keepSides === 'noTop' || keepSides === 'noTopKeepSides' ? 8 : 10;
         }
         return keepSides === 'noSides' ||
-          keepSides === 'noSidesUnderDrop' ? 4 : keepSides === 'noTop' ? 6 : 8;
+          keepSides === 'noSidesUnderDrop' ? 4 :
+          keepSides === 'noTop' || keepSides === 'noTopKeepSides' ? 6 : 8;
       }
       const mtx = M(b.x + dir[0] * (front + n) + tan[0] * u, y,
         b.z + dir[1] * (front + n) + tan[1] * u,
@@ -2865,7 +2870,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // كابولي بلون الإطار لا الخرسانة الفاتحة (نقد توحة seq1043
       // مدخل مش باين؛ فحص 06: تباينه 1.03 ذائب لونيًا فيصير
       // 2.10 وسيلويت بوابة واحد مع الإطار، صفر مثلثات جديدة،
-      // والضلفة أغمق درجة لنفس السبب).
+      // وضلفة الباب فُتّحت 16:30 من 0x241a12 إلى 0x4a3421 بعد نقد توحة باب غامق، صفر مثلثات).
       put(b, u, 3.02, .38, 2.7, .12, .8, frameC);         // مظلة كابولي فوق المدخل
       if (due()) yield prog;
     }
@@ -2875,8 +2880,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const b = plan.buildings[it.building];
       frontageQuadTris += put(b, it.u, it.y, it.n, it.w, it.h, it.d,
         C(it.color).multiplyScalar(it.shade), trimMats, trimColors,
-        it.kind === 'pilaster' ? true
-          : it.kind === 'band' ? 'noSidesUnderDrop' : false);
+        // 16:30 (فحص 02): سطحا عمودي الركن (قمتاهما 9.3-15.5م)
+        // وسطح التاج (>=13.15م) فوق مغلّف كاميرات المضيف
+        // <=6.5م الموثّق في الكود، كسطح بلاطة السطح المحذوف
+        // أصلًا، وكانت lowDrop فحذفها صفر تغيير في Low المرسوم
+        // ويموّل إطارات جانبي دور5 في عدّ chunk. بطن التاج
+        // يبقى سوفيتًا مرئيًا، وجانبا العمود يبقيان في Low.
+        it.kind === 'pilaster' ? 'noTopKeepSides'
+          : it.kind === 'band' ? 'noSidesUnderDrop' : 'noTop');
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
     // البلكونات detail مخفية): قطعة أو قطعتان لثلث المباني بهاش
@@ -3869,6 +3880,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // draw calls. العتبة لم تُمَدّ عمدًا: وجهها العلوي
         // أحادي يُقصّ من كاميرا الشارع تحتها فلا تُرى أصلًا
         // (مراجعة 08/10)؛ نقلها كان سيُحسب عمقًا وهميًا.
+        // جولة 16:30 (نقد توحة seq1043/1008): إطار جانبي دور 5
+        // كاملًا في Low (+327 إطارًا/654 مثلثًا نقل لا نسخ)،
+        // مموّلًا في عدّ chunk بحذف أسطح أعمدة الركن والتاج
+        // (-786، كانت lowDrop فصافي Low المرسوم +654 بصراحة).
+        // أبواب البلكونة تفضل detail، وخط القطع ينتقل لدور 6.
         // جولة 16:15 (نقد توحة seq1043): إطار جانبي دور 4 كاملًا
         // في Low (+375 إطارًا/750 مثلثًا نقل لا نسخ)، مموّلًا
         // بحذف بطون مدفونة (كتل سطح 99 + بضاعة عرض 108 =
@@ -3885,7 +3901,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // لسقف 68k. أبواب البلكونة تفضل detail كما هي.
         if (o.floor < 2 || (o.kind !== 'door' &&
             ((o.faceKind === 'front' && o.floor <= 6) ||
-             (o.faceKind === 'side' && o.floor <= 4)))) {
+             (o.faceKind === 'side' && o.floor <= 5)))) {
           rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
         else { rect(revealQ, o.w + .24, o.h + .24, .012, frameC); openingFrameDetail++; }
       }
@@ -4359,10 +4375,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const col = new THREE.Color(base);
     if (b.kind !== 'ramp')
       col.multiplyScalar(.92 + hash01((b.axis === 'h' ? b.x : b.z) * 10 + b.side + (b.center || 0)) * .08);
-    if (b.kind === 'ramp') { // منحدرات التقاطع صناديق كما هي
-      pushTrim(b.axis === 'h'
-        ? M(b.x, b.top / 2, b.z, b.len, b.top, b.width)
-        : M(b.x, b.top / 2, b.z, b.width, b.top, b.len), col);
+    if (b.kind === 'ramp') { // منحدر تقاطع: عدّ مخطط فقط، بلا هندسة
+      // 16:45: صندوق المنحدر (قمته .12م) بصمته كاملة فوق بلاطة
+      // الرصيف (46x46م، سطحها .18م) في الـ240 كلهم، فهو مدفون
+      // كليًا داخل البلاطة ووجهه نحو الأسفلت منطبق على جانبها
+      // (مصدر وميض)؛ حذفه -2400 مثلث مرسوم فعلًا في Low بصفر
+      // تغيير مرئي، ويموّل إطارات جانبي دور5 (+654) ويعيد
+      // chunkTris تحت سقف 79k بعد مواقف bb. الخطة والعدّ باقيان
+      // حتى يقرر صاحب البردورة منحدرًا ظاهرًا فوق البلاطة.
       curbRampBlocks++;
     } else if (b.axis === 'h') {
       // نفس البلوك المدهون 3 أوجه مدوّرًا للشوارع الأفقية:
@@ -4894,7 +4914,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       beachCabins * 3 + laundryCloths + shopLanterns * 2 +
       cornicheBenches + bikeRacks * 3 + volleyNets * 9 + fountainJets +
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 +
-      cornerPaving * 2 + curbPaintSegs * 4 + curbRampBlocks * 10,
+      cornerPaving * 2 + curbPaintSegs * 4, // منحدرات مدفونة بلا هندسة (16:45)
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -4906,7 +4926,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     openingFrameLowDrop, balconyLowDropQuads,
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
-    curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4 + curbRampBlocks * 10,
+    curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopTris: busStopBoxes * 10,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
