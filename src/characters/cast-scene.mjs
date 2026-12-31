@@ -166,10 +166,13 @@ function basePlacement(id, hour, home) {
       const bd = FACE_DIR[bl.face] ?? dir;
       const bt = [bd[1], -bd[0]];
       const off = Math.max(-1, Math.min(1, slot * 0.22));
+      // 0.58m من الواجهة = منتصف بلاطة البلكونة (عمقها 1.1م):
+      // 0.35 كانت تلزق ظهر الشخصية في الحائط فتقرأ واقفة على
+      // الواجهة نفسها (لعب حي r128/r134: شخصيتان على واجهة).
       return { visible: true, pose,
-        x: bl.x + bd[0] * 0.35 + bt[0] * off,
+        x: bl.x + bd[0] * 0.58 + bt[0] * off,
         y: bl.y + SURFACE_Y.balconySlab,
-        z: bl.z + bd[1] * 0.35 + bt[1] * off,
+        z: bl.z + bd[1] * 0.58 + bt[1] * off,
         facing: Math.atan2(bd[0], bd[1]), place, activity };
     }
     case 'rooftop': {
@@ -350,6 +353,83 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       scene.add(stool);
     }
   }
+  /* بلكونات عمارة البطل على Low (لعب حي r128/r134): بلكونات
+   * المدينة في مجموعة detail المخفية على Low، فشخصية البلكونة
+   * كانت تقف على واجهة عارية بلا بلاطة/صدر تحتها. هنا نسخة
+   * مدمجة واحدة (بلاطة+صدر+خدان) لبلكونات الطاقم المستعملة
+   * فعلًا فقط، تظهر على Low وحده حتى لا تتضاعف مع بلكونات
+   * المدينة على Medium/High (z-fighting). نفس مقاسات وحدة
+   * city.mjs: بلاطة سطحها bl.y+.29 وعمق 1.1م وعرض 3م. */
+  let balconyMesh = null;
+  function buildHomeBalconies() {
+    if (balconyMesh || !THREE.BufferGeometry
+        || !THREE.Float32BufferAttribute) return balconyMesh;
+    const used = new Map();
+    for (const id of CAST_IDS) {
+      const floor = floorOf(id);
+      let bl = null, blKey = null;
+      for (const c of home.balconies || []) {
+        const key = [Math.abs(c.floor - floor), c.face === ent.face ? 0 : 1];
+        if (!bl || key[0] < blKey[0]
+            || (key[0] === blKey[0] && key[1] < blKey[1])) { bl = c; blKey = key; }
+      }
+      if (bl) used.set(`${bl.x},${bl.y},${bl.z},${bl.face}`, bl);
+    }
+    if (!used.size) return null;
+    const pos = [], nor = [], idx = [];
+    const FACES = [
+      [[1, 0, 0], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]]],
+      [[-1, 0, 0], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]],
+      [[0, 1, 0], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]],
+      [[0, -1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]],
+      [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]],
+      [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]],
+    ];
+    const pushBox = (cx, cy, cz, sx, sy, sz) => {
+      for (const [n, corners] of FACES) {
+        const base = pos.length / 3;
+        for (const [dx, dy, dz] of corners) {
+          pos.push(cx + dx * sx / 2, cy + dy * sy / 2, cz + dz * sz / 2);
+          nor.push(n[0], n[1], n[2]);
+        }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    };
+    for (const bl of used.values()) {
+      const bd = FACE_DIR[bl.face] ?? dir, bt = [bd[1], -bd[0]];
+      const at = (out, along) => [bl.x + bd[0] * out + bt[0] * along,
+        bl.z + bd[1] * out + bt[1] * along];
+      const horiz = bd[1] !== 0; // واجهة S/N: العرض على x
+      const box = (out, along, y, w, h, d) => {
+        const [cx, cz] = at(out, along);
+        pushBox(cx, y, cz, horiz ? w : d, h, horiz ? d : w);
+      };
+      box(0.55, 0, bl.y + 0.20, 3.0, 0.18, 1.1);        // بلاطة
+      box(1.04, 0, bl.y + 0.59, 3.0, 0.60, 0.12);       // صدر أمامي
+      box(0.55, -1.44, bl.y + 0.59, 0.12, 0.60, 1.1);   // خد أيسر
+      box(0.55, 1.44, bl.y + 0.59, 0.12, 0.60, 1.1);    // خد أيمن
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setIndex(idx);
+    balconyMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(
+      { color: 0xbfae94, roughness: 0.85 }));
+    balconyMesh.name = 'homeBalconiesLow';
+    balconyMesh.receiveShadow = true;
+    scene.add(balconyMesh);
+    return balconyMesh;
+  }
+  function setQuality(q) {
+    if (q === 'low') {
+      const mesh = buildHomeBalconies();
+      if (mesh) mesh.visible = true;
+      return !!mesh;
+    }
+    if (balconyMesh) balconyMesh.visible = false;
+    return false;
+  }
+  if (opts.quality === 'low') setQuality('low');
   let visibleCount = 0, builtCount = 0, pendingVisible = 0, warmTick = 0;
   const GROUND = new Set(['entrance', 'elevator', 'stairs', 'street']);
   function tryBuild(m) {
@@ -422,7 +502,8 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     }
     return visibleCount;
   }
-  return { home, members, update,
+  return { home, members, update, setQuality,
+    get balconyMesh() { return balconyMesh; },
     get visibleCount() { return visibleCount; },
     get builtCount() { return builtCount; },
     get pendingVisibleCount() { return pendingVisible; } };

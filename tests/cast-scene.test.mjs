@@ -244,3 +244,36 @@ console.log('cast-scene suppression PASS');
   assert.equal(mountCastScene(THREE, scene, null), null, 'خطة فاسدة = null');
   console.log('cast-scene lazy-build PASS builds', builds);
 }
+
+/* بلكونة لا تلزق في الواجهة + نسخة بلكونات Low (لعب حي r128/r134) */
+{
+  const p = castPlacement('umm_karim', 16, home);
+  // واجهة شمالية z=10.7 والخارج -z: منتصف البلاطة على بعد 0.58
+  assert.ok(Math.abs((10.7 - p.z) - 0.58) < 0.01,
+    `شخصية البلكونة في منتصف البلاطة لا ملزوقة z=${p.z}`);
+}
+{
+  const { mountCastScene } = await import('../src/characters/cast-scene.mjs');
+  class Attr { constructor(a, n) { this.array = a; this.itemSize = n; } }
+  class Geo { setAttribute() {} setIndex(i) { this.index = i; } }
+  class Mesh { constructor(g, m) { this.geometry = g; this.material = m; this.visible = true; } }
+  const THREE = { BufferGeometry: Geo, Float32BufferAttribute: Attr, Mesh,
+    MeshStandardMaterial: class { constructor(o) { Object.assign(this, o); } },
+    BoxGeometry: class {}, };
+  const added = [];
+  const scene = { add: o => added.push(o) };
+  const cs = mountCastScene(THREE, scene, plan,
+    { near: { x: -3.5, z: 26 }, quality: 'low',
+      buildMember: () => ({ visible: false, position: { set() {} },
+        rotation: {}, userData: {} }) });
+  assert.ok(cs.balconyMesh, 'نسخة بلكونات Low اتبنت عند تركيب Low');
+  assert.equal(cs.balconyMesh.visible, true, 'ظاهرة على Low');
+  assert.equal(cs.balconyMesh.name, 'homeBalconiesLow');
+  const tris = cs.balconyMesh.geometry.index.length / 3;
+  assert.ok(tris > 0 && tris <= 400, `بلكونات الطاقم بس مثلثات=${tris}`);
+  cs.setQuality('medium');
+  assert.equal(cs.balconyMesh.visible, false, 'مخفية على Medium لا تضاعف');
+  cs.setQuality('low');
+  assert.equal(cs.balconyMesh.visible, true, 'ترجع على Low');
+  console.log('cast-scene balcony-low PASS tris', tris);
+}

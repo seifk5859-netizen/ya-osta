@@ -1,5 +1,13 @@
 // حالة موبايل البطل — منطق نقي قابل للاختبار، بلا DOM وبلا أصول خارجية.
 export const PHONE_APPS = ['job', 'family', 'wallet', 'map', 'messages', 'delivery', 'settings'];
+/* Battery rates, single source for phone-state + wire (they were
+   duplicated literals and could drift). r120/r128 live play: the
+   phone died mid-shift and P/charge could not revive it. Open-panel
+   drain 0.72%/min (82%->5% latch in ~107 min of open panel, was
+   2.1%/min ~37 min); closed 0.12%/min; car charge +12%/min. */
+export const BATTERY_DRAIN_OPEN = 0.00012;
+export const BATTERY_DRAIN_CLOSED = 0.00002;
+export const BATTERY_CHARGE = 0.002;
 
 const num = v => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); // حفظ نصي يُحلَّل لا ينهار
 const money = v => v===Infinity||(typeof v==='string'&&+v===Infinity) ? 1e9 : Number.isFinite(num(v)) ? Math.min(1e9, Math.max(0, num(v))) : 0;
@@ -108,7 +116,7 @@ export function drainBattery(state, seconds, opts = {}) { // opts بوليني �
     : (opts && typeof opts === 'object' ? get(state, 'open') : opts); // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة // r85 بلا opts: معدل الشاشة من حالة الفتح نفسها لا مفتوحة دائمًا (7 أضعاف والموبايل مقفول)
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'open', 'dead'])) return clamp01(get(state, 'battery')); // مجمّدة/مقفولة: قراءة بس لا رمي
-  const rate = (!screenOn || screenOn === 'false' || screenOn === '0') ? 0.00005 : 0.00035; // 'false' نصية truthy كانت تخصم بمعدل الشاشة المفتوحة
+  const rate = (!screenOn || screenOn === 'false' || screenOn === '0') ? BATTERY_DRAIN_CLOSED : BATTERY_DRAIN_OPEN; // 'false' نصية truthy كانت تخصم بمعدل الشاشة المفتوحة
   const nb = clamp01(clamp01(get(state, 'battery')) - secs(seconds) * rate); state.battery = nb;
   if (nb <= 0.05) { state.open = false; state.dead = true; } // لاتش 5%: الشاشة تقفل، والشحن فوق 5% يرجعها
   return nb;
@@ -117,7 +125,7 @@ export function drainBattery(state, seconds, opts = {}) { // opts بوليني �
 export function chargeBattery(state, seconds) {
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'dead'])) return clamp01(get(state, 'battery'));
-  const nb = clamp01(clamp01(get(state, 'battery')) + secs(seconds) * 0.002); state.battery = nb;
+  const nb = clamp01(clamp01(get(state, 'battery')) + secs(seconds) * BATTERY_CHARGE); state.battery = nb;
   if (nb > 0.05) { state.dead = false; if (!stateLocked(state, ['offer', 'nextOffer'])) { if (state.offer && !(num(state.offer.expiresIn)>0)) state.offer=null; if (!state.offer) promoteNextOffer(state); } } // عرض مقفول لا يمنع الشحن ولا يرمي في الترقية // شحن يصفّي حاليًا منتهيًا ويرقّي منتظرًا عالقًا بلا بانر
   return nb;
 }

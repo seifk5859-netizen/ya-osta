@@ -345,10 +345,11 @@ export function createAudioEngine(opts = {}) {
       const distGain = Number.isFinite(gainRaw) ? clamp01(gainRaw) : 1; // بعد البطل عن التاكسي يخفت السلانسيه
       const speedRaw = (opts && typeof opts === 'object' && (typeof opts.speed === 'number' || (typeof opts.speed === 'string' && opts.speed.trim() !== ''))) ? Number(opts.speed) : NaN;
       const speed01 = Number.isFinite(speedRaw) ? clamp01(speedRaw) : (engine?.speed01 ?? 0); // سرعة طريق لضجيج كاوتش/هوا، غيابها يبقي آخر قيمة
+      const moto = (opts && typeof opts === 'object' && opts.type === 'motorcycle'); // سلندر واحد: لفات أعلى ونبض أخشن من موتور عربية
       // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
       lastEngineCall = nowMs; // النداء نفسه دليل حياة: ثبات rpm لا يقتل الموتور
-      if (engine && Math.abs(rpm - engine.rpm) < 0.012 && Math.abs(load - engine.load) < 0.012 && gear === (engine.gear ?? null) && Math.abs(distGain - (engine.distGain ?? 1)) < 0.02 && Math.abs(speed01 - (engine.speed01 ?? 0)) < 0.03) return true;
-      if (engine && !engine.cabinDirty && nowMs - (engine.autoAt ?? 0) < 100 && !(gear !== (engine.gear ?? null) && nowMs - (engine.gearAutoAt ?? 0) >= 100)) return true; // r69 نقلة حقيقية فورية مرة، اهتزاز حول الريفرس مخنوق // r69 اهتزاز حول الريفرس لا يهزم الخنق، أتمتة 10/ث بتنعيم // r66 اهتزاز داخل نفس اتجاه الغيار لا يهزم الخنق، وريفرس/مور فوري // لا تخزين قيمة غير مطبقة: عتبة الثبات كانت تبتلع آخر دعسة مستقرة للأبد // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
+      if (engine && Math.abs(rpm - engine.rpm) < 0.012 && Math.abs(load - engine.load) < 0.012 && gear === (engine.gear ?? null) && moto === !!engine.moto && Math.abs(distGain - (engine.distGain ?? 1)) < 0.02 && Math.abs(speed01 - (engine.speed01 ?? 0)) < 0.03) return true;
+      if (engine && !engine.cabinDirty && moto === !!engine.moto && nowMs - (engine.autoAt ?? 0) < 100 && !(gear !== (engine.gear ?? null) && nowMs - (engine.gearAutoAt ?? 0) >= 100)) return true; // تبديل عربية/موتوسيكل فوري لا يبتلعه الخنق // r69 نقلة حقيقية فورية مرة، اهتزاز حول الريفرس مخنوق // r69 اهتزاز حول الريفرس لا يهزم الخنق، أتمتة 10/ث بتنعيم // r66 اهتزاز داخل نفس اتجاه الغيار لا يهزم الخنق، وريفرس/مور فوري // لا تخزين قيمة غير مطبقة: عتبة الثبات كانت تبتلع آخر دعسة مستقرة للأبد // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
       let made = null;
       try {
         if (!engine) {
@@ -403,16 +404,16 @@ export function createAudioEngine(opts = {}) {
           } catch {}
           engine = made; active += made.voices;
         }
-        const f = 48 + rpm * 172; // 48Hz سلانسيه لحد ~220Hz عند الخط الأحمر
+        const f = moto ? 62 + rpm * 300 : 48 + rpm * 172; // موتوسيكل: سلانسيه أعلى وخط أحمر ~362Hz، عربية 48..220
         engine.osc.frequency.setTargetAtTime(f, t, 0.05);
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
-        engine.filter.frequency.setTargetAtTime((320 + rpm * 1500 + load * 700) * (1 - cabin * 0.35), t, 0.08);
+        engine.filter.frequency.setTargetAtTime((320 + rpm * (moto ? 2300 : 1500) + load * 700) * (1 - cabin * 0.35), t, 0.08);
         try { engine.filter.Q.setTargetAtTime(1.4 + load * 2.2 + (gear === -1 ? 1 : 0), t, 0.1); } catch {} // r127 رنين عادم يفتح مع الدعسة لا فلتر ثابت
         engine.g.gain.setTargetAtTime((0.042 + load * (gear === 0 ? 0.03 : 0.058) + rpm * 0.024) * (1 - cabin * 0.18) * distGain, t, 0.09); // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(18, f * 0.5), t, 0.05);
-          engine.depth?.gain.setTargetAtTime((0.008 + load * (gear === 0 ? 0.012 : 0.02) + (1 - rpm) * 0.008) * distGain, t, 0.08); } catch {}
+          engine.depth?.gain.setTargetAtTime((0.008 + load * (gear === 0 ? 0.012 : 0.02) + (1 - rpm) * 0.008) * (moto ? 1.9 : 1) * distGain, t, 0.08); } catch {} // نبضة سلندر واحد أعمق
         try { engine.noiseSrc?.playbackRate.setTargetAtTime(0.65 + rpm * 1.05, t, 0.1); } catch {} // r127 نفخ العادم يسرع مع اللفات لا ضجيج بسرعة ثابتة
         try { engine.noiseFilter?.frequency.setTargetAtTime((300 + rpm * 900 + load * 500 + (gear === -1 ? 650 : 0)) * (1 - cabin * 0.4), t, 0.08); // ريفرس: صفارة تروس فوق العادم
           engine.noiseGain?.gain.setTargetAtTime((0.006 + load * (gear === 0 ? 0.01 : 0.02) + rpm * 0.012 + (gear === -1 ? 0.008 : 0)) * (1 - cabin * 0.55) * distGain, t, 0.09); } catch {}
@@ -426,7 +427,7 @@ export function createAudioEngine(opts = {}) {
           burst({ dur: 0.09, gain: 0.05, type: 'lowpass', freq: 520, freqEnd: 240, priority: 'soft' });
           burst({ dur: 0.07, gain: 0.035, type: 'lowpass', freq: 430, freqEnd: 200, delay: 0.11, priority: 'soft' });
         }
-        if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
+        if (engine.gear != null && gear !== engine.gear) engine.gearAutoAt = nowMs; engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.moto = moto; engine.cabinDirty = false; engine.distGain = distGain; engine.speed01 = speed01; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {
           // المضيف وقف النداء (بوز/تبويب مخفي/نزول من العربية): الموتور يسكت بدل الزنّ للأبد
           engineWatch = setInterval(() => { if (engine && Date.now() - lastEngineCall > 1500) stopEngine(); }, 250);
@@ -517,10 +518,10 @@ export function createAudioEngine(opts = {}) {
         lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
         expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
-      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'wiper', 'passBy'].includes(name)) return false;
+      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'wiper', 'passBy', 'carryLift', 'carrySet', 'carrySlosh', 'strapCreak'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, wiper: 0.9, passBy: 1.2 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
-      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear','slidingDoor','handbrake'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, wiper: 0.9, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
+      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear','slidingDoor','handbrake','carryLift','carrySet'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
       else if (['lowFuel','lowBattery','expire'].includes(name) && ready()) priorityRoom(1, 2); // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
@@ -577,6 +578,19 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.9, gain: 0.09, type: 'lowpass', freq: 500, freqEnd: 1400, sustain: true, outside: true })
           || tone({ freq: 180, freqEnd: 120, type: 'sawtooth', dur: 0.8, gain: 0.04, outside: true });
         if (ok) burst({ dur: 0.7, gain: 0.05, type: 'lowpass', freq: 1300, freqEnd: 420, delay: 0.55, sustain: true, outside: true });
+      } else if (name === 'carryLift') { // رفع جركن/شنطة: مقبض يشد وخبط سائل خفيف
+        ok = burst({ dur: 0.05, gain: 0.09, type: 'bandpass', freq: 900, freqEnd: 600, q: 1.6, priority: 'soft' })
+          || tone({ freq: 240, freqEnd: 170, type: 'triangle', dur: 0.09, gain: 0.06, priority: 'soft' });
+        if (ok) burst({ dur: 0.16, gain: 0.035, type: 'bandpass', freq: 520, freqEnd: 380, q: 2.2, delay: 0.07 });
+      } else if (name === 'carrySet') { // حط الحمل على الأرض: خبطة قاعدة مكتومة
+        ok = tone({ freq: 120, freqEnd: 62, type: 'triangle', dur: 0.14, gain: 0.13, priority: 'soft' });
+        if (ok) burst({ dur: 0.08, gain: 0.05, type: 'lowpass', freq: 500, freqEnd: 260, delay: 0.01 });
+      } else if (name === 'carrySlosh') { // سائل يخبط في جركن ماشي: وشوشة منخفضة قصيرة
+        ok = burst({ dur: 0.14, gain: 0.028, type: 'bandpass', freq: 640, freqEnd: 420, q: 2.6 })
+          || tone({ freq: 300, freqEnd: 220, type: 'sine', dur: 0.1, gain: 0.02 });
+      } else if (name === 'strapCreak') { // حزام/جلد يزيّق تحت شد فرملة أو ملف
+        ok = burst({ dur: 0.18, gain: 0.03, type: 'bandpass', freq: 1500, freqEnd: 2100, q: 7 })
+          || tone({ freq: 1250, freqEnd: 1650, type: 'sine', dur: 0.14, gain: 0.018 });
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices) return false; // r66 نصف صوت بلا ختم خنق ممنوع
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05 });
@@ -586,7 +600,8 @@ export function createAudioEngine(opts = {}) {
         ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4], priority: ['lowFuel','lowBattery','expire'].includes(name) ? 'soft' : undefined }); // r67 تحذير بأولوية فعلية لا طرد أجواء ثم صمت
       }
       if (ok) stamp('sfx:' + name); return !!ok; },
-    step(speed = 1.4, delay = 0, surface = 'asphalt') { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4;
+    step(speed = 1.4, delay = 0, surface = 'asphalt', opts = null) { const carryW = opts?.carry === 'bag' ? 1 : opts?.carry === 'tray' ? 0.5 : 0; // شايل جركن: خطوة أتقل وأعمق
+      const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4;
       const d = Number.isFinite(delay) ? Math.min(1, Math.max(0, delay)) : 0; const gap = v > 2 ? 0.12 : 0.18;
       if (!ready() || (ctx.currentTime + d) - (lastAt.step ?? -9) < gap) return false; // خطوة مجدولة بعد فريم بطيء: الخنق على زمن سماعها لا زمن النداء
       if (maxVoices >= 2 && active + fading + 2 > maxVoices) return false; // r66 خطوة صوتين أو لا شيء بلا ختم
@@ -595,7 +610,7 @@ export function createAudioEngine(opts = {}) {
       footSide = -footSide; // قدم يمين/شمال بالتبادل: بان خفيف لا خطوة في النص دايمًا
       const pan = footSide * 0.16;
       const scuff = burst({ dur: surf[1], gain: 0.05 + v * 0.014, type: 'bandpass', freq: surf[0] * (0.9 + Math.random() * 0.25), q: 0.9, delay: d, pan });
-      const thump = tone({ freq: 90 + v * 14, freqEnd: 55 + v * 8, type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: 0.05 + v * 0.01, delay: d, pan });
+      const thump = tone({ freq: (90 + v * 14) * (1 - carryW * 0.18), freqEnd: (55 + v * 8) * (1 - carryW * 0.15), type: 'triangle', dur: v > 2 ? 0.055 : 0.07, gain: (0.05 + v * 0.01) * (1 + carryW * 0.45), delay: d, pan });
       burst({ dur: 0.035, gain: 0.022 + v * 0.006, type: 'bandpass', freq: surf[0] * 1.5, q: 1.1, delay: d + Math.min(0.09, 0.16 / v), pan }); // صباع القدم بعد الكعب بفاصل يقصر مع السرعة
       const ok = scuff || thump;
       if (ok) lastAt.step = ctx.currentTime + d; return !!ok; },

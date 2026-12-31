@@ -111,7 +111,7 @@ const SENTINEL = { sentinel: true };
 const signed = buildCar(THREE, { taxi: true, detail: "high", signTexture: SENTINEL });
 const faces = signed.children.filter(m => m.material?.map === SENTINEL)
   .sort((a, b) => a.position.z - b.position.z);
-const signLenses = PARTS.filter(r => r[2] === 2 && MATERIALS[r[0]] === "headLens" && r[4] === 1.63)
+const signLenses = PARTS.filter(r => r[2] === 2 && MATERIALS[r[0]] === "headLens" && r[4] === 1.615)
   .sort((a, b) => a[5] - b[5]);
 check("roof sign: exactly 2 textured faces", faces.length === 2 && signLenses.length === 2);
 check("roof sign faces outside lens boxes",

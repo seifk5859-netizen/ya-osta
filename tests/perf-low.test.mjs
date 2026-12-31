@@ -154,22 +154,31 @@ function buildLowScene() {
   scene.add(city.group);
   const roadCenters = city.plan.roadCenters;
   const medianPlan = planMedian(roadCenters);
-  let lines = 0;
+  // Host splits stripes into 4 quadrant buckets (perf slice) so
+  // the quadrant behind the camera frustum-culls; mirror counts
+  // per quadrant from dash positions, extras spread evenly.
+  const quadLines = [0, 0, 0, 0];
+  const quadOf = (x, z) => (x >= 0 ? 1 : 0) + (z >= 0 ? 2 : 0);
   for (const c of roadCenters) for (const vertical of [true, false]) {
     for (let s = -176; s < 178; s += 8) {
       if (roadCenters.some(rc => Math.abs(s - rc) < 10.5)) continue;
       if (vertical && c === 0 &&
           medianPlan.segments.some(seg => s + 1.6 > seg.z0 && s - 1.6 < seg.z1)) continue;
-      lines++;
+      quadLines[quadOf(vertical ? c : s, vertical ? s : c)]++;
     }
-    lines += (roadCenters.length - 1) * 2;
+    quadLines[quadOf(c, 0)] += (roadCenters.length - 1);
+    quadLines[quadOf(c, -1)] += (roadCenters.length - 1);
   }
-  lines += planCrosswalkMarkings(roadCenters, 14, 60).length +
+  const extraLines = planCrosswalkMarkings(roadCenters, 14, 60).length +
     medianPlan.openings.length * 10;
-  const stripes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({}), lines);
-  stripes.boundingSphere = { center: new V3(0, 0, 0), radius: 280 };
-  scene.add(stripes);
+  for (let q = 0; q < 4; q++) quadLines[q] += Math.round(extraLines / 4);
+  for (let q = 0; q < 4; q++) {
+    const stripes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({}), quadLines[q]);
+    stripes.boundingSphere = { center: new V3(q & 1 ? 90 : -90, 0, q & 2 ? 90 : -90),
+      radius: 135 };
+    scene.add(stripes);
+  }
   let bumps = 0;
   for (let i = 0; i < roadCenters.length; i++)
     for (let j = 0; j < roadCenters.length - 1; j++) {
@@ -184,8 +193,8 @@ function buildLowScene() {
   scene.add(roadBoxes);
   const globes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 5, 4),
     city.lampGlowMat, medianLamps.length * 2);
-  globes.frustumCulled = false;
-  scene.add(globes);
+  globes.boundingSphere = { center: new V3(0, 6, 0), radius: 210 };
+  scene.add(globes); // host: computeBoundingSphere, frustum-culled
   const player = buildTrafficVehicle(THREE, { type: 'taxi', color: 0xf9a825,
     detail: 'high', taxi: true, cabinCutaway: true, quality: 'low' });
   player.position.set(-3.5, 0, 26); player.rotation.y = Math.PI;
@@ -209,7 +218,7 @@ function buildLowScene() {
     const p = makePerson(THREE, { detail: 'low' });
     p.position.set(x, 0.18, z); scene.add(p);
   }
-  const cast = mountCastScene(THREE, scene, city.plan, { near: { x: -3.5, z: 26 } });
+  const cast = mountCastScene(THREE, scene, city.plan, { near: { x: -3.5, z: 26 }, quality: 'low' });
   for (let i = 0; i < 60; i++) cast.update(18, i * 0.5, -3.5, 26, null);
   const beacon = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 26, 12, 1, true),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: .28 }));
@@ -231,9 +240,12 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
     `draws ${total.drawCalls} > ${LOW_BUDGET.drawCalls}`);
   assert.ok(total.triangles <= LOW_BUDGET.triangles,
     `tris ${total.triangles} > ${LOW_BUDGET.triangles}`);
-  // Regression ceilings with headroom over the measured 68 / 140,794.
-  assert.ok(total.drawCalls <= 72, `draws regressed: ${total.drawCalls}`);
-  assert.ok(total.triangles <= 150_000, `tris regressed: ${total.triangles}`);
+  // Regression ceilings with headroom over the measured 63 / 128,824
+  // (perf-city slice: was 68 / 141,438 before player-Low row trim,
+  // far proxy at 46m, quadrant stripes, merged phone mount; the
+  // Low home-balcony mesh adds 1 draw back on purpose).
+  assert.ok(total.drawCalls <= 66, `draws regressed: ${total.drawCalls}`);
+  assert.ok(total.triangles <= 135_000, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -296,6 +308,6 @@ test('vehicle draw ceilings: traffic merged, far proxy 1, player Low merged', ()
 test('people and props: one draw per person, merged mount/lever/stools', () => {
   assert.equal(countScene(makePerson(THREE, { detail: 'low' })).drawCalls, 1);
   assert.equal(countScene(makeHero(THREE)).drawCalls, 1);
-  assert.equal(countScene(makePhoneMount(THREE)).drawCalls, 4);
+  assert.equal(countScene(makePhoneMount(THREE)).drawCalls, 3); // base+arm+cradle merged, phone+screen separate
   assert.equal(countScene(makeGearLever(THREE)).drawCalls, 1);
 });

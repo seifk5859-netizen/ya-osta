@@ -1,9 +1,12 @@
 // مودات + قصة «وردية بحر النور» — بيانات ومنطق نقي بلا DOM/THREE.
 // صدق الحالة: التاكسي والدليفري قابلان للعب فعلًا في نفس الوردية؛
 // الأتوبيس والنقل نفسهما «تحضير» (لا سواقة أتوبيس/نقل لسه)، لكن التحضير
-// بقى لعبًا تقدميًا حقيقيًا بالتاكسي: تختار خطًا فتعاين محطاته بالترتيب
-// واقفًا عند كل محطة، أو تختار حمولة فتعاين مسارها من نقطة التحميل لنقطة
-// التسليم. الاختيار والتقدم والإتمام محفوظة، وبدل المعاينة أول مرة بس.
+// بقى لعبًا تقدميًا حقيقيًا بالتاكسي على مرحلتين: (1) تعاين خطًا محطة
+// محطة أو مسار حمولة من التحميل للتسليم، (2) بعد المعاينة يفتح «تدريب
+// وردية» بالتاكسي نفسه: وقوف منضبط بزمن ركوب/نزول وتذاكر وجدول للخط،
+// أو زمن تحميل وحالة حمولة تتأذى من الفرملة العنيفة للنقل. التدريب مش
+// سواقة أتوبيس/نقل والواجهة تقول كده؛ الاختيار والتقدم والإتمام محفوظة،
+// والبدل أول إتمام بس في كل مرحلة فلا زراعة فلوس.
 // المحطات ونقاط الحمولات على شبكة الطرق الفعلية: مراكز الطرق من خطة المدينة
 // (CITY_SIZE=360, BLOCK=60 في src/city/city.mjs) ونقطة الوقوف على الرصيف
 // 7.8م من محور الطريق (نفس إزاحة roadPoint في index) وبعيدة ≥14م عن أي
@@ -38,9 +41,9 @@ export const MODES = [
   { id: 'delivery', icon: '📦', name: 'دليفري', status: 'playable',
     blurb: 'طلبات من محلات حقيقية في المدينة لوجهات على الرصيف، بالتناوب مع التاكسي.' },
   { id: 'bus', icon: '🚌', name: 'أتوبيس', status: 'prep',
-    blurb: 'معاينة الخطوط ومحطاتها بالتاكسي قابلة للعب دلوقتي، وسواقة الأتوبيس نفسها مش قابلة للعب لسه.' },
+    blurb: 'معاينة الخطوط وتدريب ورديتها بالتاكسي قابلة للعب دلوقتي، وسواقة الأتوبيس نفسها مش قابلة للعب لسه.' },
   { id: 'truck', icon: '🚚', name: 'نقل', status: 'prep',
-    blurb: 'معاينة مسارات الحمولات بالتاكسي قابلة للعب دلوقتي، وسواقة النقل نفسها مش قابلة للعب لسه.' },
+    blurb: 'معاينة مسارات الحمولات وتدريب ورديتها بالتاكسي قابلة للعب دلوقتي، وسواقة النقل نفسها مش قابلة للعب لسه.' },
 ];
 
 // خطوط الأتوبيس: محطات مرتبة على أرصفة طرق فعلية، بجهة الرصيف الموافقة
@@ -177,8 +180,173 @@ export function sanitizePrep(raw) {
     truckStage: load ? (src.truckStage === 'dropoff' ? 'dropoff' : 'pickup') : null,
     truckDone: cleanDone(src.truckDone, TRUCK_LOADS.map(l => l.id)),
     prepEarned: Math.floor(num(src.prepEarned, 0, 0, 1e9)),
+    train: cleanTrain(src.train, src),
+    busTrainDone: cleanDone(src.busTrainDone, BUS_LINES.map(l => l.id)),
+    truckTrainDone: cleanDone(src.truckTrainDone, TRUCK_LOADS.map(l => l.id)),
+    trainEarned: Math.floor(num(src.trainEarned, 0, 0, 1e9)),
   };
 }
+
+/* ================= تدريب الوردية (مرحلة تانية بعد المعاينة) =================
+   بالتاكسي نفسه وبإعلان صريح: انضباط وقوف وركوب/تذاكر/جدول للخط، وزمن
+   تحميل وحالة حمولة للنقل. يفتح بس لخط/حمولة عاينتها فعلًا مرة، وبدله
+   أول إتمام بس. لا جسم أتوبيس/نقل ولا سواقتهما هنا — دي خطوة تجهيز
+   قابلة للعب والقياس قبل ما تتبني المركبة نفسها. */
+const cleanTrain = (raw, src) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const kind = raw.kind === 'bus' || raw.kind === 'truck' ? raw.kind : null;
+  const item = kind === 'bus' ? busLineById(raw.id)
+    : kind === 'truck' ? truckLoadById(raw.id) : null;
+  if (!item) return null;
+  // تدريب محفوظ بلا معاينة سابقة لنفس الخط/الحمولة = حفظ فاسد، يترفض.
+  const doneMap = kind === 'bus' ? src.busDone : src.truckDone;
+  if (!(doneMap && num(doneMap[item.id], 0, 0) >= 1)) return null;
+  const maxIdx = kind === 'bus' ? item.stops.length - 1 : 1;
+  return { kind, id: item.id,
+    idx: Math.min(maxIdx, Math.floor(num(raw.idx, 0, 0, 99))),
+    dwell: num(raw.dwell, 0, 0, 120),
+    aboard: kind === 'bus' ? Math.min(item.capacity, Math.floor(num(raw.aboard, 0, 0, 999))) : 0,
+    collected: Math.floor(num(raw.collected, 0, 0, 1e6)),
+    condition: kind === 'truck' ? num(raw.condition, 100, 40, 100) : 100,
+    harsh: Math.floor(num(raw.harsh, 0, 0, 999)),
+    elapsed: num(raw.elapsed, 0, 0, 1e6) };
+};
+
+export const trainingUnlocked = (state, kind, id) => {
+  const s = sanitizePrep(state);
+  return kind === 'bus' ? !!s.busDone[id] && !!busLineById(id)
+    : kind === 'truck' ? !!s.truckDone[id] && !!truckLoadById(id) : false;
+};
+
+export function startTraining(state, kind, id) {
+  if (!trainingUnlocked(state, kind, id)) return null;
+  const s = sanitizePrep(state);
+  return { ...s, train: { kind, id, idx: 0, dwell: 0, aboard: 0,
+    collected: 0, condition: 100, harsh: 0, elapsed: 0 } };
+}
+export const cancelTraining = state => ({ ...sanitizePrep(state), train: null });
+
+// ركوب/نزول حتمي لكل محطة (نفس الخط = نفس الأرقام، لا سحوبات عشوائية
+// تكسر إعادة اللعب/الاختبار): نزول لا يتجاوز اللي راكبين، وآخر محطة
+// الكل ينزل ولا ركوب بعدها، والسعة سقف صلب.
+const stopHash = (lineId, idx) => {
+  let h = idx * 7 + 3;
+  for (const c of lineId) h = (h * 31 + c.charCodeAt(0)) % 997;
+  return h;
+};
+export function busStopExchange(line, idx, aboard) {
+  const last = idx >= line.stops.length - 1;
+  const alight = last ? aboard : Math.min(aboard, stopHash(line.id, idx) % 5);
+  const want = last ? 0 : 3 + (stopHash(line.id, idx + 11) % 8);
+  const board = Math.min(want, Math.max(0, line.capacity - (aboard - alight)));
+  return { alight, board, leftBehind: want - board,
+    dwellSec: Math.round((3 + (alight + board) * 0.4) * 10) / 10 };
+}
+export const truckDwellSec = (load, stage) =>
+  Math.round((stage === 'pickup' ? 4 + load.kg / 500 : 3 + load.kg / 700) * 10) / 10;
+// ميزانية جدول التدريب: سرعة متوسطة 8م/ث على الشوارع + أزمنة الوقوف.
+export const busTrainBudgetSec = line => Math.round(busRouteMeters(line) / 8
+  + line.stops.reduce((sum, _s, i) => sum + busStopExchange(line, i, line.capacity / 2).dwellSec, 0));
+
+function trainingTarget(s) {
+  const tr = s.train;
+  if (!tr) return null;
+  if (tr.kind === 'bus') {
+    const line = busLineById(tr.id), stop = line.stops[tr.idx];
+    const ex = busStopExchange(line, tr.idx, tr.aboard);
+    return { kind: 'bus', training: true, id: line.id, x: stop.x, z: stop.z,
+      index: tr.idx, total: line.stops.length,
+      label: `تدريب وردية ${line.name}: محطة ${stop.name} (${tr.idx + 1}/${line.stops.length})`,
+      objective: `🎓 تدريب وردية ${line.name} بالتاكسي (مش سواقة أتوبيس): اقف عند «${stop.name}» (${tr.idx + 1}/${line.stops.length}) واثبت ${ex.dwellSec}ث للركوب/النزول — راكب معاك ${tr.aboard}/${line.capacity}` };
+  }
+  const load = truckLoadById(tr.id), pickup = tr.idx === 0;
+  const p = pickup ? load.fromPoint : load.toPoint;
+  return { kind: 'truck', training: true, id: load.id, x: p.x, z: p.z,
+    index: tr.idx, total: 2,
+    label: `تدريب وردية نقل ${load.name}: ${pickup ? 'تحميل' : 'تسليم'}`,
+    objective: pickup
+      ? `🎓 تدريب وردية نقل بالتاكسي (مش سواقة نقل): اقف عند تحميل ${load.name} «${load.from}» واثبت ${truckDwellSec(load, 'pickup')}ث للتحميل`
+      : `🎓 تدريب وردية نقل بالتاكسي: وصّل ${load.name} لـ«${load.to}» بهدوء (حالة الحمولة ${Math.round(tr.condition)}%) واثبت ${truckDwellSec(load, 'dropoff')}ث للتفريغ` };
+}
+
+// خطوة تدريب واحدة: المضيف يمرر الموضع/السرعة/dt وحدث فرملة عنيفة.
+// الوقوف المنضبط: قرب + ثبات + خط نظر مفتوح طول زمن الركوب/التحميل،
+// وأي حركة/ابتعاد تصفّر عداد الوقوف. الإتمام أول مرة بس له بدل.
+export function stepTraining(state, pos, speed, dt, { clear = true, harsh = false } = {}) {
+  const s = sanitizePrep(state);
+  const none = { state: s, event: '', completed: false, rewardEgp: 0,
+    target: prepTarget(s), message: '', dwellPct: 0 };
+  if (!s.train) return none;
+  const tr = { ...s.train, elapsed: s.train.elapsed + num(dt, 0, 0, 5) };
+  const t = trainingTarget({ ...s, train: tr });
+  const dx = num(pos?.x, NaN) - t.x, dz = num(pos?.z, NaN) - t.z;
+  const near = Number.isFinite(dx) && Math.hypot(dx, dz) <= PREP_RADIUS;
+  const stopped = Math.abs(num(speed, Infinity)) < PREP_STOP_SPEED;
+  // فرملة عنيفة والحمولة محمّلة (بعد التحميل) تأذي حالتها، القابل للكسر أكتر.
+  if (harsh && tr.kind === 'truck' && tr.idx === 1 && !stopped) {
+    const load = truckLoadById(tr.id);
+    tr.harsh++;
+    tr.condition = Math.max(40, tr.condition - (load.fragile ? 8 : 2));
+    const next = { ...s, train: tr };
+    return { state: next, event: 'harsh', completed: false, rewardEgp: 0,
+      target: prepTarget(next), dwellPct: 0,
+      message: `⚠️ فرملة عنيفة! حالة حمولة ${load.name} بقت ${Math.round(tr.condition)}%${load.fragile ? ' (قابلة للكسر)' : ''} — سوّق بهدوء` };
+  }
+  if (!near || !stopped || !clear) {
+    if (tr.dwell > 0) tr.dwell = 0; // اتحركت/بعدت قبل ما الوقوف يكمل: من الأول
+    return { ...none, state: { ...s, train: tr }, target: t };
+  }
+  tr.dwell += num(dt, 0, 0, 5);
+  if (tr.kind === 'bus') {
+    const line = busLineById(tr.id);
+    const ex = busStopExchange(line, tr.idx, tr.aboard);
+    if (tr.dwell < ex.dwellSec)
+      return { ...none, state: { ...s, train: tr }, target: t,
+        dwellPct: Math.min(99, Math.round(tr.dwell / ex.dwellSec * 100)) };
+    tr.aboard = tr.aboard - ex.alight + ex.board;
+    tr.collected += ex.board * line.fareEgp;
+    const stopName = line.stops[tr.idx].name;
+    if (tr.idx < line.stops.length - 1) {
+      tr.idx++; tr.dwell = 0;
+      const next = { ...s, train: tr };
+      return { state: next, event: 'stop', completed: false, rewardEgp: 0,
+        target: prepTarget(next), dwellPct: 100,
+        message: `🎓 «${stopName}»: نزل ${ex.alight} وركب ${ex.board}${ex.leftBehind ? ` وفضل ${ex.leftBehind} على الرصيف (الأتوبيس التدريبي مليان)` : ''} — تذاكر لحد دلوقتي ${tr.collected}ج، راكب ${tr.aboard}/${line.capacity}. اللي بعدها «${line.stops[tr.idx].name}»` };
+    }
+    const first = !s.busTrainDone[line.id];
+    const budget = busTrainBudgetSec(line);
+    const onTime = tr.elapsed <= budget * 1.25;
+    const rewardEgp = first ? tr.collected : 0;
+    const next = { ...s, train: null,
+      busTrainDone: { ...s.busTrainDone, [line.id]: (s.busTrainDone[line.id] || 0) + 1 },
+      trainEarned: s.trainEarned + rewardEgp };
+    return { state: next, event: 'complete', completed: true, rewardEgp,
+      target: prepTarget(next), dwellPct: 100,
+      message: `🎓 خلصت تدريب وردية ${line.name} بالتاكسي ✅ تذاكر ${tr.collected}ج في ${Math.round(tr.elapsed)}ث (ميزانية الجدول ${budget}ث — ${onTime ? 'في المعاد ⏰' : 'متأخر عن الجدول'})${rewardEgp ? ` بدل تدريب ${rewardEgp}ج` : ' (تدريب مكرر، بلا بدل تاني)'} — سواقة الأتوبيس نفسها لسه بتتبني.` };
+  }
+  const load = truckLoadById(tr.id);
+  const stage = tr.idx === 0 ? 'pickup' : 'dropoff';
+  const need = truckDwellSec(load, stage);
+  if (tr.dwell < need)
+    return { ...none, state: { ...s, train: tr }, target: t,
+      dwellPct: Math.min(99, Math.round(tr.dwell / need * 100)) };
+  if (stage === 'pickup') {
+    tr.idx = 1; tr.dwell = 0;
+    const next = { ...s, train: tr };
+    return { state: next, event: 'loaded', completed: false, rewardEgp: 0,
+      target: prepTarget(next), dwellPct: 100,
+      message: `🎓 اتحمّلت ${load.name} (${load.kg}كجم) عند «${load.from}» — وصّلها لـ«${load.to}» بهدوء، الفرملة العنيفة تأذي حالتها` };
+  }
+  const first = !s.truckTrainDone[load.id];
+  const rewardEgp = first ? Math.round(load.payEgp * 0.5 * tr.condition / 100) : 0;
+  const next = { ...s, train: null,
+    truckTrainDone: { ...s.truckTrainDone, [load.id]: (s.truckTrainDone[load.id] || 0) + 1 },
+    trainEarned: s.trainEarned + rewardEgp };
+  return { state: next, event: 'complete', completed: true, rewardEgp,
+    target: prepTarget(next), dwellPct: 100,
+    message: `🎓 خلصت تدريب وردية نقل ${load.name} بالتاكسي ✅ حالة الحمولة ${Math.round(tr.condition)}%${tr.harsh ? ` بعد ${tr.harsh} فرملة عنيفة` : ' من غير فرملة عنيفة'}${rewardEgp ? ` بدل تدريب ${rewardEgp}ج (نص الأجر المخطط × الحالة)` : ' (تدريب مكرر، بلا بدل تاني)'} — سواقة النقل نفسها لسه بتتبني.` };
+}
+
 
 export function chooseBusLine(state, lineId) {
   const line = busLineById(lineId);
@@ -200,6 +368,8 @@ export function chooseTruckLoad(state, loadId) {
 // الهدف الحالي للمعاينة: النشط أولًا، ولو خلص/مش مختار فالتاني الجاري.
 export function prepTarget(state) {
   const s = sanitizePrep(state);
+  const train = trainingTarget(s);
+  if (train) return train; // التدريب الجاري هو الهدف، المعاينة تستنى
   const bus = () => {
     const line = busLineById(s.busLineId);
     if (!line) return null;
@@ -226,8 +396,11 @@ export function prepTarget(state) {
 
 export const prepDoneCounts = state => {
   const s = sanitizePrep(state);
+  const busTrainDone = Object.keys(s.busTrainDone).length;
+  const truckTrainDone = Object.keys(s.truckTrainDone).length;
   return { busLinesDone: Object.keys(s.busDone).length,
     truckLoadsDone: Object.keys(s.truckDone).length,
+    busTrainDone, truckTrainDone, trainTotal: busTrainDone + truckTrainDone,
     total: Object.keys(s.busDone).length + Object.keys(s.truckDone).length };
 };
 
@@ -235,6 +408,7 @@ export function prepGoalText(state) {
   const s = sanitizePrep(state);
   const t = prepTarget(s);
   const done = prepDoneCounts(s);
+  if (t?.training) return `🎯 ${t.objective} — خلصت ${done.trainTotal} تدريب وردية لحد دلوقتي.`;
   if (t) return `🎯 هدف التحضير: ${t.objective.replace(/^[🚌🚚] /, '')} — عاينت ${done.total} خط/حمولة لحد دلوقتي.`;
   return done.total
     ? `🎯 عاينت ${done.total} خط/حمولة ✅ اختار خطًا أو حمولة تانية من المودات عشان تكمل تحضيرك.`
@@ -247,7 +421,7 @@ export function checkPrepArrival(state, pos, speed, { clear = true } = {}) {
   const s = sanitizePrep(state);
   const t = prepTarget(s);
   const none = { state: s, advanced: false, completed: false, rewardEgp: 0, target: t, message: '' };
-  if (!t || !clear) return none;
+  if (!t || !clear || t.training) return none; // أثناء التدريب الوقوف للتدريب بس، لا تسجيل معاينة مزدوج
   const dx = num(pos?.x, NaN) - t.x, dz = num(pos?.z, NaN) - t.z;
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return none;
   if (Math.hypot(dx, dz) > PREP_RADIUS || Math.abs(num(speed, Infinity)) >= PREP_STOP_SPEED)
@@ -297,12 +471,14 @@ const PREP_TASKS = {
     { key: 'rating', label: 'سمعة', target: 4.6, decimals: 1 },
     { key: 'familyDays', label: 'أيام طلبات بيت مكتملة', target: 3 },
     { key: 'busLinesDone', label: 'خطوط عاينتها محطة محطة', target: 2 },
+    { key: 'busTrainDone', label: 'تدريبات وردية خط خلصتها', target: 1 },
   ],
   truck: [
     { key: 'trips', label: 'مشاوير تاكسي/دليفري', target: 40 },
     { key: 'money', label: 'محفظة (ج)', target: 1500 },
     { key: 'familyDays', label: 'أيام طلبات بيت مكتملة', target: 5 },
     { key: 'truckLoadsDone', label: 'حمولات عاينت مسارها', target: 2 },
+    { key: 'truckTrainDone', label: 'تدريبات وردية نقل خلصتها', target: 1 },
   ],
 };
 
@@ -339,15 +515,18 @@ export const STORY_CHAPTERS = [
     body: 'مشيت الخط محطة محطة أو عاينت مسار حمولة من التحميل للتسليم، وبقى اسمك مكتوب عند اللي بيجهزوا الأتوبيس والنقل. لسه ما سقتش أتوبيس، بس الطريق بقى طريقك.' },
   { id: 'shift-owner', title: 'صاحب وردية', trips: 60, day: 14, prep: 2,
     body: 'من سواق بيجري ورا أول راكب لصاحب وردية له اسمه وسمعته وخطوط عارفها محطة محطة. البيت مستور، والعربية ماشية، وبحر النور لسه فيها حكايات على قد ما تسوق.' },
+  { id: 'training-shift', title: 'وردية التدريب', trips: 60, day: 14, prep: 2, train: 1,
+    body: 'وقفت عند كل محطة بزمنها، لمّيت التذاكر، ومشيت على الجدول — أو حمّلت الحمولة ووصلتها سليمة. ده كان تدريب بالتاكسي، ولسه ما سقتش أتوبيس ولا نقل، بس يوم ما المركبة تجهز هتلاقي سواقها جاهز.' },
 ];
 
 export function storyState(stats = {}, savedChapter = 0) {
   const trips = Math.floor(num(stats.trips, 0, 0, 1e6));
   const day = Math.max(1, Math.floor(num(stats.day, 1, 1, 1e6)));
   const prep = Math.floor(num(stats.prepDone, 0, 0, 1e6));
+  const train = Math.floor(num(stats.trainDone, 0, 0, 1e6));
   let idx = 0;
   STORY_CHAPTERS.forEach((c, i) => {
-    if (trips >= c.trips && day >= c.day && prep >= (c.prep || 0)) idx = i;
+    if (trips >= c.trips && day >= c.day && prep >= (c.prep || 0) && train >= (c.train || 0)) idx = i;
   });
   idx = Math.max(idx, Math.min(STORY_CHAPTERS.length - 1,
     Math.floor(num(savedChapter, 0, 0, STORY_CHAPTERS.length - 1))));
@@ -359,6 +538,8 @@ export function storyState(stats = {}, savedChapter = 0) {
         day < next.day ? `ويوم ${next.day} من الوردية (انت في يوم ${day})` : null,
         prep < (next.prep || 0)
           ? `وعاين ${next.prep - prep} خط/حمولة من المودات (عاينت ${prep})` : null,
+        train < (next.train || 0)
+          ? `وخلّص تدريب وردية واحد من المودات بعد معاينة خطه/حمولته (خلصت ${train})` : null,
       ].filter(Boolean).join(' ') || 'قربت جدًا'}`
     : 'وصلت لآخر فصل مكتوب — الوردية مكملة وحكايتك بتتكتب بالمشاوير.';
   const familyNeed = num(stats.familyNeed, 0, 0);
@@ -377,4 +558,73 @@ export function storyState(stats = {}, savedChapter = 0) {
     headline: idx === 0 && trips === 0 && day === 1
       ? '🌅 حكاية الوردية'
       : `📖 حكاية الوردية — الفصل ${idx + 1} من ${STORY_CHAPTERS.length}: ${chapter.title}` };
+}
+
+/* ================= هدف واحد ثابت معلن =================
+   لعب حي r128/r134: الهدف كان يتبدل بلا تفسير لأن حبة الملاحة والخريطة
+   ونص الهدف كل واحد بأولوية مختلفة، وعتبات بلا تثبيت (ضرر >1% يخطف
+   الهدف للميكانيكي، طاقة ≤25 للأكل) فالهدف يقفز رايح جاي. هنا حكم واحد
+   نقي يغذي الثلاثة، بعتبات دخول/خروج (hysteresis) وسبب معلن لكل تبديل:
+   بنزين يدخل ≤15 ويخرج >25، جوع يدخل ≤15 ويخرج >40، ضرر يدخل ≥60
+   ويخرج <20. الراكب/الطلب المدفوع دائمًا قبل الحاجات، والمعاينة/التدريب
+   بعدها، والانتظار آخر حاجة. */
+export function chooseGoal(input = {}, prevKey = '') {
+  const g = (key, label, objective, reason, p = null, color = '#ffd54f') =>
+    ({ key, label, objective, reason, x: p?.x ?? null, z: p?.z ?? null, color });
+  if (!input.started)
+    return g('start', 'ابدأ الوردية', '🚖 ابدأ الوردية عشان يجيلك راكب',
+      'الوردية لسه ما بدأتش', null, '#42a5f5');
+  if (input.foot) {
+    const f = input.footGoal;
+    if (f) return g('foot-' + (f.kind || 'taxi'), f.label || 'ارجع للتاكسي',
+      f.objective || '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار',
+      'انت على رجليك بره التاكسي', f,
+      f.kind === 'fuel' ? '#ef5350' : f.kind === 'food' ? '#69f0ae' : '#42a5f5');
+    return g('foot-taxi', 'ارجع للتاكسي',
+      '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار',
+      'انت على رجليك بره التاكسي', input.taxiPoint, '#42a5f5');
+  }
+  const p = input.passenger;
+  if (p) {
+    if (input.phase === 'dropoff')
+      return g('dropoff', p.dest || 'الوجهة',
+        p.kind === 'delivery' ? `📦 وصّل الطلب لـ ${p.dest} — العداد شغال`
+          : `🧭 ودّي ${p.name} لـ ${p.dest} — العداد شغال`,
+        p.kind === 'delivery' ? 'استلمت الطلب وبقى عليك توصيله' : 'الراكب ركب وبقى عليك توصيله',
+        p.to, '#69f0ae');
+    return g('pickup', p.kind === 'delivery' ? (p.shopName || 'المحل') : `${p.name} رايح ${p.dest}`,
+      p.kind === 'delivery' ? `📦 استلم الطلب من ${p.shopName} — اقف جنبه`
+        : `🚖 ${p.name} مستنيك — روح له واقف جنبه`,
+      p.kind === 'delivery' ? 'قبلت طلب دليفري ولازم تستلمه الأول' : 'قبلت عرض راكب وهو مستنيك',
+      p.at, '#ffd54f');
+  }
+  const fuel = num(input.fuel, 100, 0, 100);
+  if (fuel <= 15 || (prevKey === 'fuel' && fuel <= 25))
+    return g('fuel', 'البنزينة ⛽ فوّل',
+      `⛽ البنزين ${Math.round(fuel)}% — روح فوّل قبل ما تقف`,
+      fuel <= 15 ? 'البنزين نزل لحد الخطر' : 'لسه ما فوّلتش كفاية، الهدف ثابت لحد ما تعدي 25%',
+      input.gasPoint, '#ef5350');
+  const energy = num(input.energy, 100, 0, 100);
+  if ((energy <= 15 || (prevKey === 'food' && energy <= 40)) && input.foodGoal)
+    return g('food', input.foodGoal.label || 'كل حاجة 🍲',
+      input.foodGoal.objective || '🍲 طاقتك خلصت — كل عند أقرب محل أكل',
+      energy <= 15 ? 'طاقتك خلصت ولازم تاكل' : 'لسه ما كلتش كفاية، الهدف ثابت لحد ما تعدي 40%',
+      input.foodGoal, '#69f0ae');
+  const damage = num(input.damage, 0, 0, 100);
+  if ((damage >= 60 || (prevKey === 'mechanic' && damage >= 20)) && input.mechanic)
+    return g('mechanic', `🔧 ${input.mechanic.name} صلّح ضرر ${Math.round(damage)}%`,
+      `🔧 ضرر العربية ${Math.round(damage)}% — روح ${input.mechanic.name} صلّح قبل ما تعطل`,
+      damage >= 60 ? 'ضرر العربية بقى خطر' : 'التصليح لسه ما خلصش، الهدف ثابت لحد ما الضرر ينزل تحت 20%',
+      input.mechanic, '#ffb300');
+  const prep = input.prepTarget;
+  if (prep)
+    return g(prep.training ? 'training' : 'prep', prep.label, prep.objective,
+      prep.training ? 'تدريب الوردية اللي اخترته هو شغلانتك بين المشاوير'
+        : 'المعاينة اللي اخترتها هي شغلانتك بين المشاوير',
+      prep, prep.kind === 'bus' ? '#ffb300' : '#4dd0e1');
+  return g('waiting', 'مستني عرض',
+    input.phoneDead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب'
+      : '🚖 مستني عرض راكب أو دليفري على الموبايل…',
+    input.phoneDead ? 'الموبايل ميت فمفيش عروض هتيجي' : 'مفيش مشوار ولا معاينة مختارة دلوقتي',
+    null, '#42a5f5');
 }

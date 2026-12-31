@@ -192,7 +192,7 @@ function resetBones(b) {
 }
 
 export function makeHero(THREE) {
-  const hero = makePerson(THREE, { ...HERO });
+  const hero = makePerson(THREE, { ...HERO, jerrycan: true }); // جركن يظهر في إيده وهو شايل
   hero.name = 'hero';
   hero.userData.isHero = true;
   return hero;

@@ -7,7 +7,9 @@ import { MODES, BUS_LINES, TRUCK_LOADS, TRUCK_CAPACITY, ROAD_CENTERS,
   onRoadNetwork, busRouteMeters, truckRouteMeters, truckSurveyReward,
   validateModesData, prepProgress, sanitizePrep, chooseBusLine,
   chooseTruckLoad, prepTarget, prepGoalText, prepDoneCounts,
-  checkPrepArrival, STORY_CHAPTERS, storyState }
+  checkPrepArrival, STORY_CHAPTERS, storyState, startTraining,
+  cancelTraining, stepTraining, trainingUnlocked, busStopExchange,
+  truckDwellSec, chooseGoal }
   from "../src/modes/modes-story.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -114,9 +116,9 @@ check("saved prep round-trips through sanitize (choice+progress+done)",
 const fresh = prepProgress("bus", {});
 check("fresh prep is 0% and not ready", fresh.pct === 0 && !fresh.ready);
 const halfway = prepProgress("bus", { trips: 25, rating: 4.6, familyDays: 0, busLinesDone: 2 });
-check("prep counts done tasks incl. surveyed lines",
-  halfway.doneCount === 3 && halfway.total === 4 && !halfway.ready);
-const ready = prepProgress("truck", { trips: 99, money: 9999, familyDays: 9, truckLoadsDone: 2 });
+check("prep counts done tasks incl. surveyed lines, training still owed",
+  halfway.doneCount === 3 && halfway.total === 5 && !halfway.ready);
+const ready = prepProgress("truck", { trips: 99, money: 9999, familyDays: 9, truckLoadsDone: 2, truckTrainDone: 1 });
 check("prep can complete without claiming driving playable", ready.ready && ready.pct === 100);
 check("playable/unknown modes have no fake prep bar",
   prepProgress("taxi", {}) === null && prepProgress("nope", {}) === null);
@@ -144,13 +146,81 @@ check("debts lead the day line", storyState({ trips: 10, day: 3, debts: 700 }).d
 check("both gates required: trips alone do not skip days",
   storyState({ trips: 100, day: 1 }).index === 1 &&
   storyState({ trips: 0, day: 30 }).index === 0);
-const end = storyState({ trips: 500, day: 60, prepDone: 3 });
+const end = storyState({ trips: 500, day: 60, prepDone: 3, trainDone: 1 });
 check("final chapter has no fake next goal",
   end.index === STORY_CHAPTERS.length - 1 && end.next === null && /آخر فصل/.test(end.goal));
-check("finale also gated on surveys",
-  storyState({ trips: 500, day: 60, prepDone: 1 }).index === 5);
+check("finale also gated on surveys and a finished training shift",
+  storyState({ trips: 500, day: 60, prepDone: 1 }).index === 5 &&
+  storyState({ trips: 500, day: 60, prepDone: 3, trainDone: 0 }).index === 6 &&
+  /تدريب وردية/.test(storyState({ trips: 500, day: 60, prepDone: 3 }).goal));
 check("garbage stats fall back to chapter 1",
   storyState({ trips: "x", day: NaN, familyNeed: "y" }).index === 0);
+
+// --- training shift: stage 2 after survey, in the taxi, honest ---
+let tr = sanitizePrep({ busDone: { corniche: 1 }, truckDone: { drinks: 1 } });
+check("training locked before survey, unlocked after",
+  !trainingUnlocked(sanitizePrep(null), "bus", "corniche") &&
+  startTraining(sanitizePrep(null), "bus", "corniche") === null &&
+  trainingUnlocked(tr, "bus", "corniche") && trainingUnlocked(tr, "truck", "drinks"));
+check("saved training without prior survey is rejected as corrupt",
+  sanitizePrep({ train: { kind: "bus", id: "corniche", idx: 2 } }).train === null);
+tr = startTraining(tr, "bus", "corniche");
+check("training target is the line first stop, labelled not-bus-driving",
+  prepTarget(tr).training && prepTarget(tr).index === 0 &&
+  /مش سواقة أتوبيس/.test(prepTarget(tr).objective));
+check("survey arrival does not double-register during training",
+  !checkPrepArrival(tr, BUS_LINES[0].stops[0], 0).advanced);
+let step = stepTraining(tr, BUS_LINES[0].stops[0], 0, 0.5);
+check("dwell accumulates only while stopped at the stop",
+  !step.event && step.dwellPct > 0 && step.state.train.dwell === 0.5);
+step = stepTraining(step.state, BUS_LINES[0].stops[0], 3, 0.5);
+check("moving mid-dwell resets the dwell clock", step.state.train.dwell === 0);
+tr = step.state;
+for (const stop of BUS_LINES[0].stops) {
+  let r; do { r = stepTraining(tr, stop, 0, 0.5); tr = r.state; } while (!r.event);
+  step = r;
+}
+check("bus training completes stop by stop with fares + first-time reward",
+  step.completed && step.rewardEgp > 0 && tr.busTrainDone.corniche === 1 &&
+  tr.train === null && /سواقة الأتوبيس نفسها لسه/.test(step.message));
+check("capacity is a hard cap in stop exchange",
+  busStopExchange(BUS_LINES[0], 1, BUS_LINES[0].capacity).board <=
+  busStopExchange(BUS_LINES[0], 1, BUS_LINES[0].capacity).alight);
+tr = startTraining(tr, "truck", "drinks");
+const drinks = TRUCK_LOADS.find(l => l.id === "drinks");
+let r2; do { r2 = stepTraining(tr, drinks.fromPoint, 0, 0.5); tr = r2.state; } while (!r2.event);
+check("truck training loads after dwell proportional to weight",
+  r2.event === "loaded" && truckDwellSec(drinks, "pickup") > truckDwellSec(drinks, "dropoff"));
+r2 = stepTraining(tr, { x: 0, z: 0 }, 10, 0.1, { harsh: true }); tr = r2.state;
+check("harsh braking damages fragile cargo condition",
+  r2.event === "harsh" && tr.train.condition === 92);
+do { r2 = stepTraining(tr, drinks.toPoint, 0, 0.5); tr = r2.state; } while (!r2.event);
+check("truck training pays half planned fare x condition, first time only",
+  r2.completed && r2.rewardEgp === Math.round(drinks.payEgp * 0.5 * 0.92) &&
+  tr.truckTrainDone.drinks === 1 && prepDoneCounts(tr).trainTotal === 2);
+check("cancel training keeps survey progress",
+  cancelTraining(startTraining(tr, "bus", "corniche")).busDone.corniche === 1);
+
+// --- one stable announced goal (live r128/r134) ---
+const goalBase = { started: true, fuel: 80, energy: 100, damage: 0,
+  gasPoint: { x: 1, z: 1 }, mechanic: { name: "ورشة", x: 2, z: 2 },
+  foodGoal: { kind: "food", label: "كشري", x: 3, z: 3 } };
+check("minor damage/energy no longer steal the goal",
+  chooseGoal({ ...goalBase, damage: 30, energy: 25 }).key === "waiting");
+check("fuel goal enters at 15 and holds until above 25 (hysteresis)",
+  chooseGoal({ ...goalBase, fuel: 15 }).key === "fuel" &&
+  chooseGoal({ ...goalBase, fuel: 20 }, "fuel").key === "fuel" &&
+  chooseGoal({ ...goalBase, fuel: 26 }, "fuel").key === "waiting" &&
+  chooseGoal({ ...goalBase, fuel: 20 }).key === "waiting");
+check("damage goal enters at 60 and holds until below 20",
+  chooseGoal({ ...goalBase, damage: 60 }).key === "mechanic" &&
+  chooseGoal({ ...goalBase, damage: 30 }, "mechanic").key === "mechanic" &&
+  chooseGoal({ ...goalBase, damage: 10 }, "mechanic").key === "waiting");
+check("passenger outranks needs, every goal carries a reason",
+  chooseGoal({ ...goalBase, fuel: 5, phase: "pickup",
+    passenger: { name: "سعاد", dest: "السوق", at: { x: 4, z: 4 } } }).key === "pickup" &&
+  [chooseGoal(goalBase), chooseGoal({ ...goalBase, fuel: 5 })]
+    .every(g => g.reason.length > 5 && g.objective.length > 5));
 
 // --- UI wiring / honesty / responsive hooks in index.html ---
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -185,6 +255,17 @@ check("modes grid + choices responsive: auto-fit desktop, 1 column mobile, 48px 
   index.includes("@media (max-width:640px){.ya-modes{grid-template-columns:1fr}") &&
   index.includes(".ya-mode{background:#ffffff10") && index.includes("overflow-wrap:anywhere") &&
   index.includes(".ya-choices button{width:100%;min-height:48px"));
+check("training buttons + loop wired, locked reason announced",
+  index.includes("trainPrep(kind, item.id)") && index.includes("stepTraining(game.prep") &&
+  index.includes("تدريب الوردية يفتح بعد ما تعاين") &&
+  index.includes("مش سواقة ${kind === 'bus' ? 'أتوبيس' : 'نقل'}"));
+check("one goal arbiter feeds pill, minimap and objective with switch reason",
+  index.includes("chooseGoal({ started: game.started") &&
+  index.includes("الهدف اتبدل:") && index.includes("currentGoal.color"));
+check("minimap never blocks buttons (pointer-events none, below touch cluster)",
+  /#minimap\{[^}]*pointer-events:none;z-index:4/.test(index));
+check("charge from zero near taxi, P opens after successful charge",
+  index.includes("nearTaxi") && index.includes("دوس P يفتح"));
 check("prep bars are labelled progressbars",
   index.includes('aria-label="تقدم تحضير الأتوبيس"') && index.includes('aria-label="تقدم تحضير النقل"'));
 

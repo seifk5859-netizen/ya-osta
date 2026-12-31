@@ -20,8 +20,8 @@ export const LOW_BUDGET = Object.freeze({
 export const LOW_LOD = Object.freeze({
   trafficHideM: 92,
   walkerHideM: 52,
-  trafficFarOnM: 52,
-  trafficFarOffM: 45,
+  trafficFarOnM: 46,
+  trafficFarOffM: 39,
   castHideM: 80,
   cityChunkHideM: 210,
 });

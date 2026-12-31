@@ -470,7 +470,7 @@ export function createGripAnimator(initial = 'none') {
       opposition: dv(from.opposition, vel0.opposition, b.opposition, now.opposition, 1, 0),
     };
   };
-  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width', key: 'headThickness' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
+  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width', key: 'headThickness', motorcycle: 'gripDiameter', strap: 'strapWidth' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
   const begin = (name, d, object = null) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // r72 لا تمديد مدة بعد قص السرعة: كان يضخم تجاوز Hermite فوق الحد المعلن // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
@@ -892,4 +892,41 @@ export function fingerAngles(pose) {
   out.wrist = Number.isFinite(pose?.wrist) ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, pose.wrist)) : 0;
   out.wristDeviation = Number.isFinite(pose?.wristDeviation) ? Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, pose.wristDeviation)) : 0; // r84
   return out;
+}
+
+// يدا الجادون: قبضتان على طرفي جادون عرضه ~0.60م، بتلفا مع زاوية
+// التوجيه وبتميلا مع ميلان الموتوسيكل في الملف (lean راديان، موجب
+// يمين). الرسغ خلف القبضة 7سم ناحية السائق وأوطى منها بسنتيمترين:
+// كف فوق القبضة المطاطية لا رسغ مكسور لفوق. حساب نقي للمضيف يركّبه
+// على هيكله؛ الإحداثيات محلية: x يمين، y أعلى، z ناحية السائق.
+export function motorcycleHands(center = { x: 0, y: 1.04, z: -0.42 }, steer = 0, lean = 0, halfWidth = 0.30) {
+  const cx = sane(center?.x), cy = sane(center?.y, 1.04), cz = sane(center?.z, -0.42);
+  const st = Number.isFinite(steer) ? Math.min(0.65, Math.max(-0.65, steer)) : 0;
+  const ln = Number.isFinite(lean) ? Math.min(0.7, Math.max(-0.7, lean)) : 0;
+  const hw = Number.isFinite(halfWidth) ? Math.min(0.38, Math.max(0.22, halfWidth)) : 0.30;
+  const cs = Math.cos(st), sn = Math.sin(st), cl = Math.cos(ln), sl = Math.sin(ln);
+  const side = (s) => {
+    // نقطة القبضة: توجيه حول محور عمودي ثم ميلان حول محور أمامي
+    const gx = s * hw * cs, gz = -s * hw * sn;
+    const palm = { x: cx + gx * cl, y: cy - gx * sl, z: cz + gz };
+    return { palm, wrist: { x: palm.x, y: palm.y - 0.02, z: palm.z + 0.07 },
+      gripDiameter: 0.032, side: s };
+  };
+  return { left: side(-1), right: side(1), steer: st, lean: ln,
+    pose: poseFor('motorcycle', { gripDiameter: 0.032 }) };
+}
+
+// يد الحزام المعلّق: خطاف أصابع داخل حلقة على ارتفاع ~2.0م، والحلقة
+// بتتأرجح مع اهتزاز العربية (sway pitch/roll -1..1) فاليد تتبعها
+// بتأخير بندولي بسيط بدل ما تلزق في نقطة ثابتة والجسم يميل تحتها.
+export function strapHand(anchor = { x: -0.55, y: 2.02, z: -0.10 }, sway = {}) {
+  const ax = sane(anchor?.x, -0.55), ay = sane(anchor?.y, 2.02), az = sane(anchor?.z, -0.10);
+  const pitch = Number.isFinite(sway?.pitch) ? Math.min(1, Math.max(-1, sway.pitch)) : 0;
+  const roll = Number.isFinite(sway?.roll) ? Math.min(1, Math.max(-1, sway.roll)) : 0;
+  const swing = 0.16; // طول الحزام الحر تحت السكة
+  const palm = { x: ax + roll * swing * 0.55, y: ay - swing * (1 - 0.18 * Math.abs(roll)),
+    z: az - pitch * swing * 0.55 };
+  return { palm, wrist: { x: palm.x, y: palm.y - 0.09, z: palm.z + 0.03 },
+    strapWidth: 0.025, sway: { pitch, roll },
+    pose: poseFor('strap', { strapWidth: 0.025 }) };
 }

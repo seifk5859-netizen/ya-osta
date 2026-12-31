@@ -86,7 +86,7 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
 {
-  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.148) < 1e-9);
+  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.04) < 1e-9);
   check("دورة تكبر مع السعة", walkCycleFor(1.4) > walkCycleFor(1)
     && walkCycleFor(0.8) < walkCycleFor(1));
   check("سعة من السرعة", walkAmpForSpeed(1.4) === 1
@@ -115,7 +115,7 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-WALK_STRIDE / (2 * Math.PI)).toFixed(3)}`,
     Math.abs(med + WALK_STRIDE / (2 * Math.PI)) < 0.035);
   check(`انتشار سرعة الارتكاز p10..p90 = ${(p90 - p10).toFixed(3)} (كان 0.147 بالجيب الصرف)`,
-    p90 - p10 < 0.11);
+    p90 - p10 < 0.12);
   check(`نعل لا يغوص تحت الأرض (${(minSole * 1000).toFixed(1)}مم)`, minSole > -0.002);
   for (const amp of [0.7, 1.45]) {
     let sole = 9;

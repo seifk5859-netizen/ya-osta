@@ -483,7 +483,7 @@ const hostRnd = seed => {
 const HOST_PLAYER = { x: -3.5, z: 26 }; // بدء اللاعب الافتراضي في index
 const HOST_COLORS = [0, 1, 2, 3, 4, 5, 6, 7]; // 8 ألوان زي TRAFFIC_COLORS
 
-check('مسار إنشاء المضيف نفسه: 6.8م زوجي و12م نفس حافة و15م لاعب، بذور 1-50 عند 16 و40', () => {
+check('مسار إنشاء المضيف نفسه: 6.8م زوجي و12م نفس حافة و20م لاعب ولا ملاصق موازٍ، بذور 1-50 عند 16 و40', () => {
   // planHostTraffic هي ما يستدعيه index.html فعلًا (لا محاكاة منسوخة)
   for (const count of [16, 40]) for (let seed = 1; seed <= 50; seed++) {
     let draws = 0;
@@ -495,7 +495,16 @@ check('مسار إنشاء المضيف نفسه: 6.8م زوجي و12م نفس �
     const pos = fleet.map(f => positionOnEdge(graph, f.vehicle.edge, f.vehicle.s));
     for (let i = 0; i < count; i++) {
       const dp = Math.hypot(pos[i].x - HOST_PLAYER.x, pos[i].z - HOST_PLAYER.z);
-      assert.ok(dp >= 15 - 1e-9, `${count} بذرة ${seed}: عربية على ${dp.toFixed(3)}م من اللاعب`);
+      const clear = (fleet[i].type === 'microbus' || fleet[i].type === 'truck') ? 28 : 20;
+      assert.ok(dp >= clear - 1e-9, `${count} بذرة ${seed}: ${fleet[i].type} على ${dp.toFixed(3)}م من اللاعب (لازم ${clear})`);
+      { // لا أتوبيس/شاحنة ملاصق في حارة مجاورة عند البدء
+        const e = fleet[i].vehicle.edge;
+        const dx = Math.abs(pos[i].x - HOST_PLAYER.x), dz = Math.abs(pos[i].z - HOST_PLAYER.z);
+        const lateral = e.vertical ? dx : dz, longitudinal = e.vertical ? dz : dx;
+        const needLong = fleet[i].vehicle.length / 2 + 4;
+        assert.ok(!(lateral >= 4 && lateral <= 9.5 && longitudinal < needLong - 1e-9),
+          `${count} بذرة ${seed}: مركبة ملاصقة جانبي ${lateral.toFixed(2)} طولي ${longitudinal.toFixed(2)}`);
+      }
       for (let j = i + 1; j < count; j++) {
         const d = Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z);
         assert.ok(d >= SPAWN_MIN_GAP - 1e-9,
@@ -594,7 +603,13 @@ check('هوية المضيف: الأسطول السليم مطابق بتًا ب
   const valid = (fleet, bodies) => {
     const pos = fleet.map(f => positionOnEdge(graph, f.vehicle.edge, f.vehicle.s));
     for (let i = 0; i < fleet.length; i++) {
-      if (Math.hypot(pos[i].x - HOST_PLAYER.x, pos[i].z - HOST_PLAYER.z) < 15 - 1e-9) return false;
+      const clearI = (bodies[i].type === 'microbus' || bodies[i].type === 'truck') ? 28 : 20; // مسافة بداية جديدة: أسطول قديم أقرب منها لم يعد سليمًا فيتحرك بحق
+      if (Math.hypot(pos[i].x - HOST_PLAYER.x, pos[i].z - HOST_PLAYER.z) < clearI - 1e-9) return false;
+      { const e = fleet[i].vehicle.edge;
+        const dx = Math.abs(pos[i].x - HOST_PLAYER.x), dz = Math.abs(pos[i].z - HOST_PLAYER.z);
+        const lateral = e.vertical ? dx : dz, longitudinal = e.vertical ? dz : dx;
+        if (lateral >= 4 && lateral <= 9.5
+            && longitudinal < bodies[i].length / 2 + 4 - 1e-9) return false; }
       for (let j = i + 1; j < fleet.length; j++) {
         const reverse = fleet[i].vehicle.edge.from === fleet[j].vehicle.edge.to
           && fleet[i].vehicle.edge.to === fleet[j].vehicle.edge.from;
@@ -622,12 +637,17 @@ check('هوية المضيف: الأسطول السليم مطابق بتًا ب
       else rescued++;
     }
   assert.ok(rescued > 0, 'لا بذرة مخالفة في النطاق لفحص الإنقاذ');
-  // بذرة اللعبة الفعلية: مطابقة تمامًا (الاحتياطي لا يُدخل أصلًا)
-  assert.deepEqual(
-    sig(planHostTraffic(graph, 16, hostRnd(20261230),
-      { playerPos: HOST_PLAYER, colors: HOST_COLORS })),
-    sig(legacy(20261230, 16)));
+  // بذرة اللعبة الفعلية: الأسطول القديم كان فيه مركبة داخل 20م
+  // من اللاعب (قاعدة سباون آمن الجديدة) فتتحرك هي وحدها بالإنقاذ؛
+  // الجديد سليم بالقاعدة الجديدة ونفس الأنواع/الألوان/السرعات.
+  const actualFleet = planHostTraffic(graph, 16, hostRnd(20261230),
+    { playerPos: HOST_PLAYER, colors: HOST_COLORS });
+  assert.ok(valid(actualFleet, actualFleet.map(f => f.vehicle)),
+    'بذرة اللعبة: أسطول مخالف لقاعدة 20م/لا ملاصق');
+  assert.deepEqual(actualFleet.map(f => [f.scale, f.color, f.taxi, f.vehicle.speed]),
+    legacy(20261230, 16).map(f => [f.scale, f.color, f.taxi, f.vehicle.speed]));
 });
+
 
 check('minGap غير صالح يرجع للافتراضي 6.8 لا صفر، والصفر الصريح يبقى صفرًا', () => {
   const sig = vs => vs.map(v => [v.edge.id, v.s, v.speed, v.cruise]);

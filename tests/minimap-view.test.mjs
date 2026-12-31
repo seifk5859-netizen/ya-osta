@@ -176,3 +176,43 @@ test('stopped car may u-turn in place, except across the median mid-block', () =
   assert.ok(has(median, 0, 0), 'crosses at junction, not through median');
   assert.ok(routeLength(median) > 50);
 });
+
+test('lane-offset route runs in the right-hand lane, not over the median', () => {
+  // جنوبًا على محور الجزيرة x=0: حارة السير x=-3.4 لا فوق الجزيرة
+  const south = planRoutePoints({ x: -3.4, z: 26 }, { x: -3.4, z: 150 }, CENTERS,
+    { forward: { x: 0, z: 1 }, speed: 8, laneOffset: 3.4 });
+  assert.ok(south.length >= 2);
+  for (const p of south) {
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z));
+    assert.ok(Math.abs(p.x + 3.4) < 0.01, `southbound lane x=${p.x}`);
+  }
+  // شمالًا ثم شرقًا: شمالي x=+3.4 وشرقي z=center+3.4، زاوية واحدة نظيفة
+  const ne = planRoutePoints({ x: 3.4, z: 90 }, { x: 90, z: 3.4 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: 8, laneOffset: 3.4 });
+  assert.ok(ne.some(p => Math.abs(p.x - 3.4) < 0.01 && p.z < 60),
+    'northbound leg in x=+3.4 lane');
+  assert.ok(ne.some(p => Math.abs(p.z - 3.4) < 0.01 && p.x > 30),
+    'eastbound leg in z=+3.4 lane');
+  for (let i = 1; i < ne.length; i++)
+    assert.ok(Math.hypot(ne[i].x - ne[i - 1].x, ne[i].z - ne[i - 1].z) < 130,
+      'no jump at the corner join');
+  // بلا laneOffset المسار القديم على المنتصف حرفيًا (مشاة/توافق)
+  const plain = planRoutePoints({ x: -3.4, z: 26 }, { x: -3.4, z: 150 }, CENTERS,
+    { forward: { x: 0, z: 1 }, speed: 8 });
+  assert.ok(plain.some(p => Math.abs(p.x) < 0.01), 'centreline default unchanged');
+});
+
+test('host wiring: minimap never blocks buttons, one shared lane graph', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /#minimap\{[^}]*pointer-events:none;z-index:4\}/,
+    'minimap pointer-events none under touch cluster z8');
+  assert.match(html, /#minimap\{width:72px;height:72px/,
+    'short-landscape minimap shrunk inside button reserve');
+  assert.match(html, /laneOffset: 3\.4/, 'driving route in right lane');
+  assert.match(html, /const trafficGraph = window\.__laneGraph;/,
+    'traffic uses the shared lane graph');
+  assert.ok(!html.includes('const laneNodes = [], laneEdges = [];'),
+    'manual duplicate lane graph removed');
+  assert.match(html, /castScene\?\.setQuality\?\.\(q\)/,
+    'cast balconies follow quality');
+});

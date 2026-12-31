@@ -22,6 +22,13 @@
 //    of sight to the taxi clears the blocker's roof, or asks for a side
 //    offset when the blocker is too close to the camera to lift over.
 
+/** Default spawn: right-hand lane west of the x=0 median (median spans
+ *  x[-1.2,1.2], taxi half-width 0.95, so the flank clears the median
+ *  face by 1.35 m), heading south. Single source: host default,
+ *  findSafeSpot fallback and persist defaults must never drift apart —
+ *  r128/r134 live play started half over the median beside a bus. */
+export const SPAWN = Object.freeze({ x: -3.5, z: 26, heading: Math.PI });
+
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
 
@@ -54,8 +61,18 @@ export function driveBlockReason(s = {}) {
   if (s.stalled && !s.gas) {
     if (finite(s.fuelLiters, 1) <= 0)
       return { blocked: true, text: '⛽ البنزين خلص والمحرك مطفي — انزل هات جركن من البنزينة (النقطة الحمرا على الخريطة)' };
+    if (s.handbrake)
+      return { blocked: true, text: '✋ العربية مبطّلة وفرامل اليد شغالة — دوس بنزين (▲ أو W أو زر البنزين) وهتدور بالمارش، وبعدين فك فرامل اليد عشان تتحرك' };
     return { blocked: true, text: '✋ العربية مبطّلة والمحرك مطفي — دوس بنزين (▲ أو W أو زر البنزين) وهتدور بالمارش، مفيش زر تشغيل لوحده' };
   }
+  // Dead states speak before any pedal (r128/r134: auto D, handbrake
+  // released, long gas, speed 0, no reason on screen). Empty tank in
+  // an automatic never stalls, so the stalled branch above never
+  // fired; a latched handbrake at standstill is the same silent trap.
+  if (!s.gas && finite(s.fuelLiters, 1) <= 0)
+    return { blocked: true, text: '⛽ البنزين خلص والمحرك مطفي — انزل هات جركن من البنزينة (النقطة الحمرا على الخريطة)' };
+  if (!s.gas && s.handbrake && Math.abs(finite(s.speed)) < 0.35)
+    return { blocked: true, text: '🅿️ فرامل اليد شغالة — دوس زرها تاني عشان تفصلها والعربية تتحرك' };
   if (!s.gas && !s.handbrake) return null;
   if (s.handbrake && s.gas)
     return { blocked: true, text: '🅿️ فرامل اليد شغالة — دوس زرها تاني عشان تفصلها والعربية تتحرك' };
@@ -206,4 +223,86 @@ export function requiredCameraY({ camY, targetY = 1.0, hitT, back, top,
   const needed = targetY + (roof + clearance - targetY) / Math.max(f, 0.05);
   if (needed > maxY) return { y: Math.min(maxY, Math.max(y0, roof + 0.9)), side: true };
   return { y: Math.max(y0, needed), side: false };
+}
+
+/** Stable idle objective (r128/r134: the target flipped between fuel /
+ *  food / mechanic / prep with no explanation as values crossed one
+ *  threshold back and forth). Hysteresis: a need switches ON at the
+ *  urgent line and stays the objective until clearly resolved, and
+ *  fuel (the only one that strands the car) always pre-empts.
+ *  needs: { fuelPct, energy, damage }; prev: previous key or null.
+ *  Returns 'fuel' | 'food' | 'mechanic' | 'prep'. */
+export function pickNavNeed(prev, needs = {}) {
+  const fuel = finite(needs.fuelPct, 100), energy = finite(needs.energy, 100),
+    damage = finite(needs.damage, 0);
+  if (fuel <= 15 || (prev === 'fuel' && fuel <= 22)) return 'fuel';
+  if (prev === 'food' && energy <= 40) return 'food';
+  if (prev === 'mechanic' && damage > 1 && energy > 25) return 'mechanic';
+  if (energy <= 25) return 'food';
+  if (damage > 1) return 'mechanic';
+  return 'prep';
+}
+
+/** Exit-spot choice (live r134: exiting teleported across the
+ *  street). Candidates: { side:+1 driver|-1 passenger, d, blocked,
+ *  roadOut } where roadOut>0 means off the asphalt strip. The
+ *  driver door wins whenever it is merely safe — even standing in
+ *  the lane beside his own door beats materialising on the far
+ *  sidewalk; the passenger side is only for a blocked driver side
+ *  (wall, traffic body, oncoming car that cannot stop). Within a
+ *  side, the nearer doorstep wins unless it is deep in the road
+ *  and the farther step reaches the sidewalk. */
+export function chooseExitSpot(candidates) {
+  const list = (Array.isArray(candidates) ? candidates : [])
+    .filter(c => c && !c.blocked && Number.isFinite(c.x) && Number.isFinite(c.z));
+  if (!list.length) return null;
+  const bySide = side => list.filter(c => c.side === side)
+    .sort((a, b) => {
+      const aSide = (a.roadOut ?? -9) >= 0, bSide = (b.roadOut ?? -9) >= 0;
+      if (aSide !== bSide) return aSide ? -1 : 1;
+      return (a.d ?? 9) - (b.d ?? 9);
+    })[0] ?? null;
+  return bySide(1) ?? bySide(-1) ?? list[0];
+}
+
+/** Keep the camera point itself out of facades (live r134: camera
+ *  inside a shop front after exiting). The host ray clip can still
+ *  land inside a box via side offsets/lifts, or hug a wall closer
+ *  than its minimum back-off. Pull the point toward the actor
+ *  until it is outside every collider (height-aware: a point above
+ *  a finite top is fine); if the actor himself hugs the wall,
+ *  rise above the blocker instead of entering it. */
+export function resolveCameraPoint(actor, desired, colliders, pad = 0.3) {
+  const ax = finite(actor?.x), az = finite(actor?.z);
+  let x = finite(desired?.x, ax), y = finite(desired?.y, 2), z = finite(desired?.z, az);
+  const list = Array.isArray(colliders) ? colliders : [];
+  const inside = (px, py, pz) => list.find(c => c
+    && px > c.minX - pad && px < c.maxX + pad
+    && pz > c.minZ - pad && pz < c.maxZ + pad
+    && !(Number.isFinite(c.top) && py > c.top + pad)) ?? null;
+  let hit = inside(x, y, z);
+  if (!hit) return { x, y, z, adjusted: false };
+  for (let t = 0.9; t >= 0.05; t -= 0.05) {
+    const px = ax + (x - ax) * t, pz = az + (z - az) * t;
+    if (!inside(px, y, pz)) return { x: px, y, z: pz, adjusted: true };
+  }
+  // Actor against the facade: go up, not in.
+  const top = Number.isFinite(hit.top) ? hit.top + 0.65 : y + 1.6;
+  y = Math.max(y, Math.min(top, 6.5));
+  if (!inside(x, y, z)) return { x, y, z, adjusted: true };
+  return { x: ax, y: Math.max(y, 2.3), z: az, adjusted: true };
+}
+
+/** Cockpit hands clip plane (live r134: empty cockpit, no hands).
+ *  The seated hero stays visible in cockpit view but everything
+ *  behind the wheel plane (head/torso at the eye) is clipped, so
+ *  only forearms/hands on the rim and gear lever show. Returns a
+ *  world-space plane { nx, nz, constant } keeping the half-space
+ *  nx*x + nz*z + constant >= 0 (THREE.Plane convention), cut at
+ *  local z = cutZ (default -0.30, just behind the rim). */
+export function cockpitClipPlane(heading, pos, cutZ = -0.30) {
+  const h = finite(heading);
+  const fx = -Math.sin(h), fz = -Math.cos(h); // car forward
+  const px = finite(pos?.x) - fx * cutZ, pz = finite(pos?.z) - fz * cutZ;
+  return { nx: fx, nz: fz, constant: -(fx * px + fz * pz), cutZ };
 }

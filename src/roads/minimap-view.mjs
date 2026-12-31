@@ -223,8 +223,47 @@ export function planRoutePoints(from, to, roadCenters, opts = {}) {
   for (let u = best; u >= 0; u = prev[u]) path.push(nodes[Math.floor(u / 5)]);
   path.reverse();
   const pts = [{ x: from.x, z: from.z }, ...path, { x: to.x, z: to.z }];
-  return pts.filter((p, i) => i === 0 ||
+  const clean = pts.filter((p, i) => i === 0 ||
     Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) > 0.01);
+  // خط الحارة (شريحة مدينة/حارات): opts.laneOffset>0 يزيح مقاطع
+  // الشارع لحارة السير اليمين (مصر: جنوبي على x-3.4، شمالي +3.4،
+  // شرقي z+3.4) بدل رسم الخط فوق منتصف الشارع/الجزيرة. نقطتا
+  // البداية والهدف الحقيقيتان ثابتتان، والزوايا بنقطة وصل واحدة
+  // (تقاطع خطي الإزاحة)، واليوتيرن بنقطتين عبر الفتحة.
+  const laneOff = fin(o.laneOffset) ? o.laneOffset : 0;
+  if (!(laneOff > 0) || path.length < 2) return clean;
+  const segs = [];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const p = path[i], q = path[i + 1];
+    const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz);
+    if (len < 0.01) continue;
+    const ux = dx / len, uz = dz / len;
+    const rx = -uz * laneOff, rz = ux * laneOff; // يمين اتجاه السير
+    segs.push({ ux, uz, ax: p.x + rx, az: p.z + rz,
+      bx: q.x + rx, bz: q.z + rz });
+  }
+  if (!segs.length) return clean;
+  const out = [{ x: from.x, z: from.z }, { x: segs[0].ax, z: segs[0].az }];
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i], next = segs[i + 1];
+    if (!next) { out.push({ x: s.bx, z: s.bz }); break; }
+    const cross = s.ux * next.uz - s.uz * next.ux;
+    if (Math.abs(cross) < 0.01) {
+      if (s.ux * next.ux + s.uz * next.uz > 0) continue; // مستقيم: لا نقطة زائدة
+      // يوتيرن: نهاية حارة الذهاب، قوس عبر الفتحة، بداية حارة العودة
+      out.push({ x: s.bx, z: s.bz },
+        { x: (s.bx + next.ax) / 2 + s.ux * laneOff,
+          z: (s.bz + next.az) / 2 + s.uz * laneOff },
+        { x: next.ax, z: next.az });
+    } else {
+      // نقطة تقاطع خطي الإزاحة (زاوية قائمة: miter داخل التقاطع)
+      const t = ((next.ax - s.ax) * next.uz - (next.az - s.az) * next.ux) / cross;
+      out.push({ x: s.ax + s.ux * t, z: s.az + s.uz * t });
+    }
+  }
+  out.push({ x: to.x, z: to.z });
+  return out.filter((p, i) => i === 0 ||
+    Math.hypot(p.x - out[i - 1].x, p.z - out[i - 1].z) > 0.01);
 }
 
 export const routeLength = pts => (pts || []).reduce((s, p, i) =>

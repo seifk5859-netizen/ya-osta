@@ -65,7 +65,7 @@ const sumTris = rows => rows.reduce((n, r) => n + rowTris(r), 0);
 /* ---- far LOD tier per traffic type (draws before -> far) ---- */
 for (const [type, midDraws, farDraws, midDist] of
     [["microbus", 13, 10, 30], ["truck", 12, 10, 30],
-     ["motorcycle", 9, 7, 40], ["car", 12, 10, 30], ["taxi", 12, 10, 30]]) {
+     ["motorcycle", 9, 7, 35], ["car", 12, 10, 30], ["taxi", 12, 10, 30]]) {
   const v = buildTrafficVehicle(THREE, { type, detail: "low", color: 0x1565c0 });
   v.userData.setNearDetail(midDist); // mid: near off, far off
   const mid = visibleMeshes(v).length;
@@ -74,7 +74,7 @@ for (const [type, midDraws, farDraws, midDist] of
   const far = visibleMeshes(v).length;
   check(`${type} far draws ${far} <= ${farDraws} (was ${mid})`,
     far <= farDraws && far <= mid && v.userData.farDetailOn === true);
-  v.userData.setNearDetail(48); // hysteresis: still far above 44
+  v.userData.setNearDetail(48); // hysteresis: still far above 38
   check(`${type} far hysteresis holds at 48m`, v.userData.farDetailOn === true);
   v.userData.setNearDetail(midDist);
   check(`${type} far clears at mid, draws back to ${mid}`,

@@ -990,7 +990,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // وبلاطة السطح نفسها مدمجة هنا بنقطة UV من خلية سادة ولون
       // vertex يعادل خامة البلاطة القديمة 0x8d7d68، فتختفي
       // InstancedMesh الأسطح كلها: -1 draw call و-4 مثلثات/مبنى
-      // (جدران 8 + بلاطة 12 بدل 12+12) بلا تغيير بصري مقصود.
+      // (جدران 8 + بلاطة 10 بلا قاع بدل 12+12) بلا تغيير بصري مقصود.
       const remap = new Map(), vOff = pos.length / 3;
       for (let i = 0; i < bp.count; i++) {
         const f = Math.floor(i / 4), name = ['E', 'W', 'T', 'B', 'S', 'N'][f];
@@ -1001,9 +1001,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const cellU = (variant % COLS) / COLS, cellV = 1 - (Math.floor(variant / COLS) + 1) / ROWS;
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         nor.push(bn.getX(i), bn.getY(i), bn.getZ(i));
-        uv.push( // قصّ بالمتر: أفقي متمركز، رأسي مثبّت من الأرض
-          cellU + ((WALL_W - span) / 2 + bu.getX(i) * span) / WALL_W / COLS,
-          cellV + bu.getY(i) * b.h / WALL_H / ROWS);
+        // قصّ بالمتر: أفقي متمركز، رأسي مثبّت من الأرض. إزاحة نصف
+        // بكسل داخل الخلية (تشوه مبانٍ لعب حي): وجه بعرض 20م كان
+        // يلمس حافة الخلية بالضبط فيسرّب mip لون الخلية المجاورة
+        // على حواف المبنى، وقمة وجه طويل تسرّب شريط محل الخلية فوقها.
+        const insetU = 0.5 / (COLS * CW), insetV = 0.5 / (ROWS * CH);
+        uv.push(
+          cellU + insetU + ((WALL_W - span) / 2 + bu.getX(i) * span) / WALL_W *
+            (1 / COLS - 2 * insetU),
+          cellV + insetV + bu.getY(i) * b.h / WALL_H *
+            (1 / ROWS - 2 * insetV));
         col.push(b.tint[0], b.tint[1], b.tint[2]);
       }
       for (let i = 0; i < bi.count; i++) {
@@ -1021,7 +1028,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         uv.push(slabU, slabV);
         col.push(b.tint[0] * .65, b.tint[1] * .64, b.tint[2] * .63);
       }
-      for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + slabOff);
+      // Slab bottom face sits inside the building top: never seen,
+      // skip its 2 tris per building (perf slice, zero visual change).
+      for (let i = 0; i < bi.count; i++) {
+        if (Math.floor(i / 6) === 3) continue; // bottom (ny) face
+        idx.push(bi.getX(i) + slabOff);
+      }
     }
     base.dispose?.(); // هندسة قالب مؤقتة لا تصل GPU أصلًا
     const geo = new THREE.BufferGeometry();
@@ -1031,7 +1043,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     const buildingsMesh = add(new THREE.Mesh(geo,
-      std({ map: atlas, roughness: .92, vertexColors: true })), plan.buildings.length * 20);
+      std({ map: atlas, roughness: .92, vertexColors: true })), plan.buildings.length * 18);
     buildingsMesh.castShadow = true; buildingsMesh.receiveShadow = true;
     buildingsMesh.matrixAutoUpdate = false;
   }
@@ -1877,14 +1889,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (let i = 0; i < SHOPS.length; i++) { const shop = SHOPS[i];
         const x0 = (i % 2) * 1024, y0 = Math.floor(i / 2) * 128;
         g.fillStyle = shop.signBg; g.fillRect(x0, y0, 1024, 128);
-        g.fillStyle = shop.signFg; g.font = 'bold 84px system-ui';
+        g.fillStyle = shop.signFg; g.font = 'bold 84px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(shop.name, x0 + 512, y0 + 68, 960);
         const bx = (i % 8) * 256, by = 1024 + Math.floor(i / 8) * 256;
         g.fillStyle = shop.signBg; g.fillRect(bx, by, 256, 256);
         g.strokeStyle = shop.signFg; g.lineWidth = 10;
         g.strokeRect(bx + 8, by + 8, 240, 240);
-        g.fillStyle = shop.signFg; g.font = 'bold 46px system-ui';
+        g.fillStyle = shop.signFg; g.font = 'bold 46px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         const words = shop.name.split(' ');
         words.forEach((wd, wi) =>
           g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
@@ -2121,7 +2133,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const kiosk = add(new THREE.Mesh(new THREE.BoxGeometry(gas.kiosk.w, 3.4, gas.kiosk.d),
     std({ map: canvasTex(THREE, 512, 256, (g, w, h) => {
       g.fillStyle = '#eceff1'; g.fillRect(0, 0, w, h); g.fillStyle = '#c62828'; g.fillRect(0, 0, w, 64);
-      g.fillStyle = '#fff'; g.font = 'bold 44px system-ui'; g.textAlign = 'center';
+      g.fillStyle = '#fff'; g.font = 'bold 44px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif'; g.textAlign = 'center';
       g.fillText('بنزينة النور ⛽', w / 2, 48);
       g.fillStyle = '#14202acc'; g.fillRect(30, 90, w - 60, 130);
     }, rnd), roughness: .6 })), 12);
@@ -2129,8 +2141,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const totem = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 6.4, .5),
     std({ map: canvasTex(THREE, 256, 512, (g, w, h) => {
       g.fillStyle = '#c62828'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff';
-      g.font = 'bold 64px system-ui'; g.textAlign = 'center'; g.fillText('بنزين', w / 2, 110);
-      g.font = 'bold 88px system-ui'; g.fillText('92', w / 2, 230); g.fillText('95', w / 2, 360);
+      g.font = 'bold 64px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif'; g.textAlign = 'center'; g.fillText('بنزين', w / 2, 110);
+      g.font = 'bold 88px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif'; g.fillText('92', w / 2, 230); g.fillText('95', w / 2, 360);
     }, rnd), roughness: .5 })), 12);
   totem.position.set(50.5, 3.2, 50.5);
 

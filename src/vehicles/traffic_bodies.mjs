@@ -311,11 +311,16 @@ function seatedPerson(o) {
     p.push(B("fabric", x, seatY + 0.70, z - 0.17, 0.20, 0.025, 0.15, 0, 0, 0, headColor)); // brim
   }
   for (const s of [-1, 1]) {
-    p.push(B("fabric", x + s * 0.24, seatY + 0.34, z - 0.07, 0.11, 0.34, 0.11, 0.45, 0, s * 0.08, shirt)); // upper arm
-    if (driver) // forearms forward onto the wheel
-      p.push(B("fabric", x + s * 0.20, seatY + 0.24, z - 0.33, 0.09, 0.09, 0.38, 0, 0, 0, skin));
-    else // forearms resting on the lap
-      p.push(B("fabric", x + s * 0.17, seatY + 0.13, z - 0.24, 0.09, 0.08, 0.30, 0.12, 0, 0, skin));
+    if (o.strapArm && s > 0) { // يمين مرفوعة ماسكة الحزام المعلّق: نفس الصفين، صفر مثلثات زيادة
+      p.push(B("fabric", x + 0.27, seatY + 0.48, z + 0.02, 0.11, 0.55, 0.11, 0, 0, -0.35, shirt));
+      p.push(B("fabric", x + 0.24, seatY + 0.68, z + 0.05, 0.09, 0.14, 0.09, 0, 0, 0, skin)); // قبضة على الحلقة
+    } else {
+      p.push(B("fabric", x + s * 0.24, seatY + 0.34, z - 0.07, 0.11, 0.34, 0.11, 0.45, 0, s * 0.08, shirt)); // upper arm
+      if (driver) // forearms forward onto the wheel
+        p.push(B("fabric", x + s * 0.20, seatY + 0.24, z - 0.33, 0.09, 0.09, 0.38, 0, 0, 0, skin));
+      else // forearms resting on the lap
+        p.push(B("fabric", x + s * 0.17, seatY + 0.13, z - 0.24, 0.09, 0.08, 0.30, 0.12, 0, 0, skin));
+    }
     p.push(B("fabric", x + s * 0.11, seatY + 0.01, z - 0.25, 0.15, 0.13, 0.44, -0.05, 0, 0, pants)); // thigh
     if (shins) {
       const drop = Math.max(0.18, seatY - floorY);
@@ -348,7 +353,7 @@ function microbusPeopleParts() {
     ...seatedPerson({ x: -0.52, z: -0.50, seatY: 1.40, shirt: 0x4a6741,
       skin: SKIN[0], head: "hair", phone: true, shins: false }),
     ...seatedPerson({ x: 0.48, z: 0.50, seatY: 1.40, shirt: 0xb8b0a0,
-      skin: SKIN[3], head: "bald", shins: false }),
+      skin: SKIN[3], head: "bald", shins: false, strapArm: true }), // ماسك حزام السكة اللي فوقه (x .72, z .55)
     ...seatedPerson({ x: -0.18, z: 1.50, seatY: 1.40, shirt: 0x8c3b2e,
       skin: SKIN[1], head: "scarf", headColor: 0x33526b, bag: 0x22201e, shins: false }),
     // fare tray + coins beside the driver (الأجرة على التابلوه)
@@ -636,7 +641,16 @@ function mergeRows(THREE, rows, colorFor) {
     const [group, shape, x, y, z, a, b, c, d, e, f, g] = row;
     let geo, rx, ry, rz;
     if (shape === 0) { geo = new THREE.BoxGeometry(a, b, c); rx = d; ry = e; rz = f; }
-    else { geo = new THREE.CylinderGeometry(a, b, c, Math.max(5, Math.round(d))); rx = e; ry = f; rz = g; }
+    else {
+      // Segment cap by radius (perf slice): C() defaults to 14 seg
+      // even for 2cm knobs; same rule as car_model Low. Silhouette
+      // parts (tyres r>=.33) cap at 16, small trim at 8-12.
+      const rad = Math.max(a, b);
+      const cap = rad < 0.035 ? 8 : rad < 0.08 ? 10 : rad < 0.16 ? 12 : 16;
+      geo = new THREE.CylinderGeometry(a, b, c,
+        Math.max(5, Math.min(cap, Math.round(d))));
+      rx = e; ry = f; rz = g;
+    }
     const m = new THREE.Matrix4()
       .makeRotationFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0))
       .setPosition(x, y, z);
@@ -769,7 +783,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     car.userData.setFarDetail = distOrBool => {
       const want = typeof distOrBool === "boolean" ? distOrBool
         : Number.isFinite(distOrBool)
-          ? (farOn ? distOrBool > 45 : distOrBool >= 52)
+          ? (farOn ? distOrBool > 39 : distOrBool >= 46)
           : farOn;
       if (want !== farOn) {
         farOn = want;
@@ -912,7 +926,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   let trimFarOn = false;
   const setTrimFar = dist => {
     if (!Number.isFinite(dist)) return trimFarOn;
-    const want = trimFarOn ? dist > 44 : dist > 52;
+    const want = trimFarOn ? dist > 38 : dist > 46;
     if (want !== trimFarOn) {
       trimFarOn = want;
       for (const m of bodyMeshes)
@@ -951,8 +965,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   const farRows = [...rows,
     ...(type === "motorcycle" ? riderParts(accent) : []),
     ...WHEELS[type].flatMap(([wx, wz]) => [
-      C("tyre", wx, spec.wheelRadius, wz, spec.wheelRadius, wheelWidth, 16, 0, 0, Math.PI / 2, 0x3a3d40),
-      C("metal", wx, spec.wheelRadius, wz, spec.wheelRadius * 0.55, wheelWidth + 0.01, 10, 0, 0, Math.PI / 2, 0xffffff),
+      C("tyre", wx, spec.wheelRadius, wz, spec.wheelRadius, wheelWidth, 12, 0, 0, Math.PI / 2, 0x3a3d40),
+      C("metal", wx, spec.wheelRadius, wz, spec.wheelRadius * 0.55, wheelWidth + 0.01, 8, 0, 0, Math.PI / 2, 0xffffff),
     ])];
   const farMesh = new THREE.Mesh(
     cachedGeo(THREE, `${type}|far|${paint}|${accent}`,
@@ -969,7 +983,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   const setFarDetail = distOrBool => {
     const want = typeof distOrBool === "boolean" ? distOrBool
       : Number.isFinite(distOrBool)
-        ? (farOn ? distOrBool > 45 : distOrBool >= 52)
+        ? (farOn ? distOrBool > 39 : distOrBool >= 46)
         : farOn;
     if (want !== farOn) {
       farOn = want;

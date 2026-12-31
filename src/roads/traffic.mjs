@@ -295,7 +295,16 @@ export function planHostTraffic(graph, count, rng = Math.random,
   // إضافية، والأسطول السليم زوجيًا يبقى مطابقًا بتًا ببت.
   const scoreAt = (edge, cand, candVehicle) => {
     const q = positionOnEdge(graph, edge, cand);
-    let score = px === null ? Infinity : Math.hypot(q.x - px, q.z - pz) - 15;
+    const playerClear = (candVehicle.type === 'microbus' || candVehicle.type === 'truck') ? 28 : 20;
+    let score = px === null ? Infinity : Math.hypot(q.x - px, q.z - pz) - playerClear;
+    if (px !== null) {
+      const dx = Math.abs(q.x - px), dz = Math.abs(q.z - pz);
+      const lateral = edge.vertical ? dx : dz;
+      const longitudinal = edge.vertical ? dz : dx;
+      const needLong = (candVehicle?.length || 4.6) / 2 + 4;
+      if (lateral >= 4 && lateral <= 9.5 && longitudinal < needLong)
+        score = Math.min(score, longitudinal - needLong);
+    }
     for (const t of placed) {
       const p = vehiclePosition(graph, t);
       score = Math.min(score,

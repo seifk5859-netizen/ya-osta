@@ -1430,7 +1430,12 @@ export function buildMergedBoxesGeometry(boxes) {
   ];
   for (const b of boxes) {
     const cx = Math.cos(b.rx || 0), sx = Math.sin(b.rx || 0);
-    const rot = ([x, y, z]) => [x, y * cx - z * sx, y * sx + z * cx];
+    const cy = Math.cos(b.ry || 0), sy = Math.sin(b.ry || 0);
+    // Euler XYZ as THREE applies it: Ry first, then Rx (rz unused).
+    const rot = ([x, y, z]) => {
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+      return [x1, y * cx - z1 * sx, y * sx + z1 * cx];
+    };
     for (const [n, corners] of FACES) {
       const base = pos.length / 3, rn = rot(n);
       for (const [dx, dy, dz] of corners) {
@@ -1458,20 +1463,33 @@ export function makePhoneMount(THREE) {
   const group = new THREE.Group();
   group.name = 'phoneMount';
   const dark = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 });
+  // Base + arm + cradle in ONE merged mesh (perf slice: mount was
+  // 4 draws, now 3 with phone body+screen). Cradle boxes are baked
+  // through the cradle transform (Euler XYZ: Ry then Rx, as THREE)
+  // so every box keeps its exact place/orientation; the cradle
+  // group itself now only carries the phone.
+  const cradleRx = -0.28, cradleRy = Math.PI - 0.42;
+  const [ccx, ccy, ccz] = PHONE_MOUNT.cradle;
+  const cosX = Math.cos(cradleRx), sinX = Math.sin(cradleRx);
+  const cosY = Math.cos(cradleRy), sinY = Math.sin(cradleRy);
+  const inCradle = b => {
+    const x1 = b.x * cosY + b.z * sinY, z1 = -b.x * sinY + b.z * cosY;
+    return { ...b, rx: cradleRx, ry: cradleRy,
+      x: ccx + x1, y: ccy + b.y * cosX - z1 * sinX,
+      z: ccz + b.y * sinX + z1 * cosX };
+  };
   group.add(mergedBoxesMesh(THREE, [
     { w: 0.055, h: 0.014, d: 0.045, x: 0, y: 0.007, z: 0 },              // قاعدة لاصقة
     { w: 0.020, h: 0.068, d: 0.014, x: 0, y: 0.044, z: -0.004, rx: 0.18 }, // ذراع قصيرة
+    inCradle({ w: 0.084, h: 0.100, d: 0.005, x: 0, y: -0.018, z: 0.009 }),       // ظهر المهد
+    inCradle({ w: 0.084, h: 0.012, d: 0.020, x: 0, y: -(PHONE.height / 2 + 0.004), z: -0.001 }), // شفة سفلية
+    inCradle({ w: 0.008, h: 0.055, d: 0.018, x: -0.0415, y: -0.030, z: -0.001 }), // مشبك جانب
+    inCradle({ w: 0.008, h: 0.055, d: 0.018, x: 0.0415, y: -0.030, z: -0.001 }),
   ], dark));
   const cradle = new THREE.Group();
   cradle.position.set(...PHONE_MOUNT.cradle);
-  cradle.rotation.set(-0.28, Math.PI - 0.42, 0); // شاشة (-Z محلي) للسائق يسارًا ولأعلى
+  cradle.rotation.set(cradleRx, cradleRy, 0); // شاشة (-Z محلي) للسائق يسارًا ولأعلى
   group.add(cradle);
-  cradle.add(mergedBoxesMesh(THREE, [
-    { w: 0.084, h: 0.100, d: 0.005, x: 0, y: -0.018, z: 0.009 },       // ظهر المهد
-    { w: 0.084, h: 0.012, d: 0.020, x: 0, y: -(PHONE.height / 2 + 0.004), z: -0.001 }, // شفة سفلية
-    { w: 0.008, h: 0.055, d: 0.018, x: -0.0415, y: -0.030, z: -0.001 }, // مشبك جانب
-    { w: 0.008, h: 0.055, d: 0.018, x: 0.0415, y: -0.030, z: -0.001 },
-  ], dark));
   const phone = makePhoneProp(THREE);
   cradle.add(phone);
   group.userData.phone = phone;
@@ -1497,7 +1515,41 @@ function resetPose(b) {
    فترثها wave/tea/armsCrossed. rig الاختبار بلا phone يُتخطى. */
 function hidePhone(person) {
   if (person.userData.phone) person.userData.phone.visible = false;
+  if (person.userData.jerrycan) person.userData.jerrycan.visible = false;
 }
+
+/* جركن بنزين أحمر في اليد اليمين: 6 صناديق مدمجة (72 مثلثًا، رسم
+   واحد) يظهر بس وانت شايل، ويتأرجح بندوليًا مع خطوة المشي بدل ما
+   يلزق في الجسم. المقبض فوق والغطا على جنب زي جركن مصري حقيقي. */
+export function buildJerrycanGeometry() {
+  return buildMergedBoxesGeometry([
+    { w: 0.30, h: 0.32, d: 0.16, x: 0, y: 0, z: 0 },              // جسم
+    { w: 0.26, h: 0.05, d: 0.13, x: 0, y: 0.185, z: 0 },          // كتف علوي
+    { w: 0.20, h: 0.035, d: 0.045, x: -0.02, y: 0.245, z: 0 },    // مقبض
+    { w: 0.035, h: 0.06, d: 0.045, x: -0.11, y: 0.215, z: 0 },    // رجل مقبض
+    { w: 0.035, h: 0.06, d: 0.045, x: 0.07, y: 0.215, z: 0 },
+    { w: 0.07, h: 0.07, d: 0.07, x: 0.13, y: 0.20, z: 0 },        // غطا/بوز
+  ]);
+}
+export function makeJerrycanProp(THREE) {
+  const data = buildJerrycanGeometry();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  const mesh = new THREE.Mesh(geo,
+    new THREE.MeshStandardMaterial({ color: 0xb4232a, roughness: 0.55 }));
+  mesh.name = 'jerrycanProp'; mesh.castShadow = true;
+  mesh.userData.triangles = data.triangles;
+  return mesh;
+}
+const showJerrycan = (person, phase = 0) => {
+  const j = person.userData.jerrycan; if (!j) return;
+  j.visible = true;
+  const sw = Math.sin(phase);
+  if (j.position?.set) j.position.set(0.33, 0.50 + 0.012 * Math.cos(2 * phase), 0.04 + 0.035 * sw);
+  if (j.rotation?.set) j.rotation.set(0.10 * sw, 0, 0.04 * Math.cos(phase));
+};
 
 /* ثني أصابع يد: الكف في مستوى YZ ووجها للداخل، فالثني دوران
    حول Z بإشارة معاكسة بين اليدين (rotation.z = -sx*curl،
@@ -1535,9 +1587,11 @@ export const walkCycleFor = amp => WALK_STRIDE
   * Math.pow(Math.max(0.2, Math.min(1.45, Number.isFinite(amp) ? amp : 1)), 0.9);
 export const walkAmpForSpeed = speed => Math.max(0.7, Math.min(1.4,
   (Number.isFinite(speed) ? Math.abs(speed) : 1.4) / 1.4));
-// opts.carry: 'bag'|'phone' (r131) — right arm holds the load
+// opts.carry: 'bag'|'phone'|'tray' — right arm holds the load
 // (swing damped, elbow bent, fingers curled on the grip) and the
-// left arm swings wider to compensate; default walk unchanged.
+// left arm swings wider to compensate; opts.strap: left arm up in
+// a hanging grab strap; opts.sway {pitch,roll} vehicle motion the
+// body rides. Default walk unchanged.
 export function poseWalk(person, phase, amp = 1, opts = {}) {
   const b = person.userData.bones;
   hidePhone(person);
@@ -1556,18 +1610,19 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   b.shinR.rotation.x = 0.04 + 0.80 * shinA * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 4.10)), 2.0) + 0.14 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 0.61)), 8);
   /* معامل ساق أكبر بلا حد دفع: القدم كانت تجرّ إصبعها 34مم
      تحت الأرض في التأرجح (فحص FK) */
-  b.footL.rotation.x = -0.75 * b.thighL.rotation.x - 0.80 * b.shinL.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase - 3.80)), 3) - 0.14 * A * Math.pow(Math.max(0, Math.sin(phase - 5.60)), 2); // دحرجة قدم: دفع وكعب أولًا (07:57)
-  b.footR.rotation.x = -0.75 * b.thighR.rotation.x - 0.80 * b.shinR.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 3.80)), 3) - 0.14 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 5.60)), 2);
-  const carry = opts?.carry === 'bag' || opts?.carry === 'phone' ? opts.carry : null;
+  b.footL.rotation.x = -0.75 * b.thighL.rotation.x - 0.80 * b.shinL.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase - 3.80)), 3) - 0.06 * A * Math.pow(Math.max(0, Math.sin(phase - 5.60)), 2); // دحرجة قدم: دفع وكعب أولًا (07:57)
+  b.footR.rotation.x = -0.75 * b.thighR.rotation.x - 0.80 * b.shinR.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 3.80)), 3) - 0.06 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 5.60)), 2);
+  const carry = ['bag', 'phone', 'tray'].includes(opts?.carry) ? opts.carry : null;
+  const strap = opts?.strap === true;
   b.upperArmL.rotation.x = carry ? 0.30 * s : 0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, -Math.sin(phase - 0.15));
-  b.upperArmR.rotation.x = carry === 'bag' ? -0.04 * s - 0.06 : carry === 'phone' ? -0.05 * s - 0.38 : -0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, Math.sin(phase - 0.15));
+  b.upperArmR.rotation.x = carry === 'bag' ? -0.04 * s - 0.06 : carry === 'phone' ? -0.05 * s - 0.38 : carry === 'tray' ? -0.28 : -0.20 * Math.sin(phase - 0.15) * A - 0.10 * A * Math.max(0, Math.sin(phase - 0.15));
   b.upperArmL.rotation.z = -0.12;
   b.footL.rotation.y = -0.08;
   b.footR.rotation.y = 0.08;
   b.upperArmR.rotation.z = 0.12;
   // الكوع يثني أكثر والدراع رايحة لقدام لا وهي راجعة
   b.forearmL.rotation.x = -0.38 * (0.4 + 0.6 * A) - 0.16 * Math.max(0, -s);
-  b.forearmR.rotation.x = carry === 'bag' ? -0.18 - 0.03 * Math.max(0, s) : carry === 'phone' ? -1.05 : -0.38 * (0.4 + 0.6 * A) - 0.16 * Math.max(0, s);
+  b.forearmR.rotation.x = carry === 'bag' ? -0.18 - 0.03 * Math.max(0, s) : carry === 'phone' ? -1.05 : carry === 'tray' ? -1.42 : -0.38 * (0.4 + 0.6 * A) - 0.16 * Math.max(0, s); // صينية: ساعد أفقي وكف مسطحة تحتها
   b.hips.rotation.y = 0.10 * s;
   b.hips.rotation.z = -0.04 * A * Math.cos(phase + 0.45); // جانب التأرجح يرتفع لا يغوص (08:12) // ذروة ميل قبل منتصف الارتكاز (07:42)
   b.hips.position.x = 0.026 * c; // نقل وزن جانبي
@@ -1583,13 +1638,25 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
     curlHand(b, 'R', [[0.95,1.0,0.8],[1.0,1.05,0.85],[1.0,1.05,0.85],[0.95,1.0,0.8]], [0.45,0.5,0.35], null, 0.2);
   else if (carry === 'phone') // أصابع خلف ظهر الموبايل وخنصر تحت قاعدته
     curlHand(b, 'R', [[0.38,0.3,0.2],[0.42,0.34,0.22],[0.46,0.38,0.24],[0.6,0.5,0.35]], [0.4,0.45,0.3], null, 0.4);
+  else if (carry === 'tray') // أصابع مفرودة تحت الصينية لا قبضة
+    curlHand(b, 'R', [[0.15,0.10,0.05],[0.10,0.08,0.04],[0.15,0.10,0.05],[0.25,0.18,0.08]], [0.35,0.30,0.15], null, 0.9);
   else curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12], null, 1);
-  b.hips.position.y = person.userData.baseHipsY - 0.006 * A + 0.010 * A * Math.cos(2 * phase); // دعم مزدوج لا نط (08:12) // هبوط أقل فلا غوص نعل منتصف الارتكاز (FK)
+  if (strap) { // شمال مرفوعة خطاف في الحزام، والجسم يركب اهتزاز العربية تحتها
+    b.upperArmL.rotation.x = -2.62; b.upperArmL.rotation.z = -0.28;
+    b.forearmL.rotation.x = -0.28;
+    curlHand(b, 'L', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
+  }
+  const swP = Number.isFinite(opts?.sway?.pitch) ? Math.min(1, Math.max(-1, opts.sway.pitch)) : 0;
+  const swR = Number.isFinite(opts?.sway?.roll) ? Math.min(1, Math.max(-1, opts.sway.roll)) : 0;
+  if (swP || swR) { b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
+    b.hips.rotation.z += swR * 0.05; b.head.rotation.z -= swR * 0.08; }
+  if (carry === 'bag') showJerrycan(person, phase);
+    b.hips.position.y = person.userData.baseHipsY - 0.006 * A + 0.010 * A * Math.cos(2 * phase); // دعم مزدوج لا نط (08:12) // هبوط أقل فلا غوص نعل منتصف الارتكاز (FK)
   return b;
 }
 
 /* وقفة حية: تنفس خفيف ودراعات مرتاحة بجانب الجسم */
-export function poseIdle(person, t = 0) {
+export function poseIdle(person, t = 0, opts = {}) {
   const b = person.userData.bones;
   hidePhone(person);
   resetPose(b);
@@ -1614,7 +1681,55 @@ export function poseIdle(person, t = 0) {
   b.chest.rotation.z = -0.02;
   curlHand(b, 'L', RELAXED, [0.16, 0.20, 0.10], null, 1);
   curlHand(b, 'R', RELAXED, [0.16, 0.20, 0.10], null, 1);
+  if (opts?.carry === 'bag') { // واقف شايل: دراع يمين نازلة بقبضة مقبض وميل خفيف ناحية الحمل
+    b.upperArmR.rotation.x = -0.06; b.forearmR.rotation.x = -0.18;
+    b.chest.rotation.z = 0.045;
+    curlHand(b, 'R', [[0.95,1.0,0.8],[1.0,1.05,0.85],[1.0,1.05,0.85],[0.95,1.0,0.8]], [0.45,0.5,0.35], null, 0.2);
+    showJerrycan(person, t * 1.4);
+  } else if (opts?.carry === 'tray') {
+    b.upperArmR.rotation.x = -0.28; b.forearmR.rotation.x = -1.42;
+    curlHand(b, 'R', [[0.15,0.10,0.05],[0.10,0.08,0.04],[0.15,0.10,0.05],[0.25,0.18,0.08]], [0.35,0.30,0.15], null, 0.9);
+  }
+  if (opts?.strap === true) { // واقف في ميكروباص ماسك الحزام وبيتمايل مع العربية
+    b.upperArmL.rotation.x = -2.62; b.upperArmL.rotation.z = -0.28;
+    b.forearmL.rotation.x = -0.28;
+    curlHand(b, 'L', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
+    const swP = Number.isFinite(opts?.sway?.pitch) ? Math.min(1, Math.max(-1, opts.sway.pitch)) : 0;
+    const swR = Number.isFinite(opts?.sway?.roll) ? Math.min(1, Math.max(-1, opts.sway.roll)) : 0;
+    b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
+    b.head.rotation.z -= swR * 0.08;
+  }
   b.hips.position.y = person.userData.baseHipsY;
+  return b;
+}
+
+/* راكب موتوسيكل: رجلين مفرودتين حوالين التانك وقدمين على الدواسات،
+   دراعين لقدام على الجادون بقبضة ملفوفة، وجسم يميل مع الملف وراس
+   تثبّت أفقها عكسه. opts: steer/lean راديان، throttle/brake 0..1
+   لثني الرسغ اليمين مع البنزين. صفر مثلثات: وضعية عظام بس. */
+export function poseMotorcycle(person, t = 0, opts = {}) {
+  const b = person.userData.bones;
+  hidePhone(person); resetPose(b); t = safeT(t);
+  const steer = Number.isFinite(opts?.steer) ? Math.min(0.65, Math.max(-0.65, opts.steer)) : 0;
+  const lean = Number.isFinite(opts?.lean) ? Math.min(0.7, Math.max(-0.7, opts.lean)) : 0;
+  const thr = Number.isFinite(opts?.throttle) ? Math.min(1, Math.max(0, opts.throttle)) : 0;
+  b.hips.position.y = person.userData.baseHipsY - 0.34; // قاعد على كرسي الموتوسيكل
+  b.hips.rotation.x = 0.18; b.hips.rotation.z = lean * 0.55;
+  b.thighL.rotation.x = -1.12; b.thighR.rotation.x = -1.12;
+  b.thighL.rotation.z = -0.40; b.thighR.rotation.z = 0.40; // ركب حاضنة التانك
+  b.shinL.rotation.x = 1.52; b.shinR.rotation.x = 1.52;
+  b.footL.rotation.x = -0.35; b.footR.rotation.x = -0.35 - thr * 0.12; // قدم بنزين/فرامل خلفية
+  b.chest.rotation.x = 0.30 + 0.02 * Math.sin(t * 9) * (0.4 + thr); // اهتزاز موتور خفيف
+  b.chest.rotation.y = steer * 0.35; b.chest.rotation.z = lean * 0.75;
+  b.head.rotation.z = -lean * 0.62; b.head.rotation.y = steer * 0.55;
+  b.head.rotation.x = -0.12;
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    b[`upperArm${side}`].rotation.x = -0.88 - steer * s * 0.18;
+    b[`upperArm${side}`].rotation.z = s * 0.38;
+    b[`forearm${side}`].rotation.x = -0.52;
+    b[`hand${side}`].rotation.x = side === 'R' ? 0.22 + thr * 0.38 : 0.22; // رسغ بنزين يلف مع الدعسة
+    curlHand(b, side, [[0.86,0.95,0.7],[0.90,1.0,0.75],[0.92,1.02,0.78],[0.88,0.98,0.72]], [0.55,0.5,0.35], null, 0.15);
+  }
   return b;
 }
 
@@ -1712,6 +1827,12 @@ export function poseSit(person, t = 0, opts = {}) {
     const drape = [[0.10, 0.14, 0.06], [0.12, 0.16, 0.08], [0.14, 0.18, 0.09], [0.16, 0.20, 0.10]];
     curlHand(b, 'L', drape, [0.12, 0.16, 0.08]);
     curlHand(b, 'R', drape, [0.12, 0.16, 0.08]);
+  }
+  if (opts?.strap === true) { // يمين مرفوعة لمقبض السقف وقت فرملة/ملف جامد بدل ما يتخبط
+    b.upperArmR.rotation.x = -2.45; b.upperArmR.rotation.z = 0.34;
+    b.forearmR.rotation.x = -0.30; b.forearmR.rotation.y = 0;
+    b.handR.rotation.x = 0; b.handR.rotation.y = 0; b.handR.rotation.z = 0;
+    curlHand(b, 'R', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
   }
   b.hips.position.y = hipY - duck * 0.045; // يوطّي بجسمه كله تحت سقف الباب
   return b;
@@ -1938,6 +2059,12 @@ export function makePerson(THREE, opts = {}) {
     phone.visible = false;
     group.add(phone);
     group.userData.phone = phone;
+  }
+  if (opts.jerrycan) { // جركن مخفي حتى وضعية حمل bag
+    const jerrycan = makeJerrycanProp(THREE);
+    jerrycan.visible = false;
+    group.add(jerrycan);
+    group.userData.jerrycan = jerrycan;
   }
   const sy = height / PERSON_HEIGHT;
   group.scale.set(sy, sy, sy); // البنية مخبوزة في الهندسة، لا قصّ
