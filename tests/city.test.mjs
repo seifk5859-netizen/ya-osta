@@ -420,6 +420,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.sideStreetDropped, 0);
   assert.equal(city.stats.cornicheCarts, 13);
   assert.equal(city.stats.beachTowels, city.stats.umbrellas);
+  assert.equal(city.stats.planterJambClearance, .09); // 18:00 حافة القصيص 9سم عن وجه قائم البوابة (المصدّم 4سم)
   assert.ok(city.stats.sidewalkPlanters > 10,
     `planters ${city.stats.sidewalkPlanters}`);
   const planters = city.plan.colliders.filter(k => k.kind === 'planter');
