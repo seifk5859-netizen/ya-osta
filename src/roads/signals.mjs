@@ -18,16 +18,23 @@
 // CITY_SIZE 360 / BLOCK 60), ROAD_W 14 (half 7), zebra band 7.3..10.7 m
 // from junction centre spanning +/-6.3 m (markings.mjs ZEBRA), stop line
 // 12.2 m from centre on the approach lane only (right-hand traffic,
-// LANE_OFFSET 3.4). Pole at the far-side right corner (+/-8.2, +/-8.2):
-// on the sidewalk corner, outside the zebra span (|8.2| > 6.3) and outside
-// the asphalt (|8.2| > 7), ~20.4 m ahead of the stop line, 4.8 m to the
-// driver's right of the approach lane centre. One head per pole, facing
+// LANE_OFFSET 3.4). Pole on the far-side corner sidewalk but pushed
+// 11.2 m along the travel axis (8.2 m across it): the old (+/-8.2,+/-8.2)
+// spot sits ON the diagonal curb ramp (markings.mjs planCurbRamps:
+// centre 8.6/8.6, footprint reaches the corner diagonal), blocking the
+// wheelchair/pedestrian path (seq961). At 11.2/8.2 the pole is clear of
+// the ramp footprint (lateral 2.12 m off its centreline, past its top
+// edge), outside both zebra spans (cross offset 8.2 > 6.3, far offset
+// 11.2 > 10.7 band end) and off the asphalt, ~23.4 m ahead of the stop
+// line and still 4.8 m to the driver's side of the lane centre
+// (~11.6 deg off-axis from the stop line, head facing the approach). One head per pole, facing
 // its approach. Egyptian street furniture: dark pole with yellow/black
 // warning bands at the base, black 3-section head (300 mm lenses) with
 // visor hoods and a yellow-edged backplate, head centre ~3.25 m.
 
 export const SIGNAL = Object.freeze({
-  poleOffset: 8.2,      // corner offset from junction centre, both axes
+  poleOffset: 8.2,      // cross-axis corner offset from junction centre
+  poleFarOffset: 11.2,  // travel-axis offset: clears the diagonal ramp
   poleHeight: 3.8,
   poleRadius: 0.09,
   headCentreY: 3.25,
@@ -116,8 +123,10 @@ export function planTrafficSignals(roadCenters, { mode = 'main-avenues' } = {}) 
       heads.push({
         junction: junction.key, cx, cz, offset,
         approach: a.id, axis: a.axis,
-        poleX: cx + a.corner.x * SIGNAL.poleOffset,
-        poleZ: cz + a.corner.z * SIGNAL.poleOffset,
+        // far offset on the travel axis, cross offset on the other:
+        // NS approaches push z out, EW approaches push x out
+        poleX: cx + a.corner.x * (a.axis === 'ew' ? SIGNAL.poleFarOffset : SIGNAL.poleOffset),
+        poleZ: cz + a.corner.z * (a.axis === 'ns' ? SIGNAL.poleFarOffset : SIGNAL.poleOffset),
         faceX: a.face.x, faceZ: a.face.z,
         headingY: Math.atan2(a.face.x, a.face.z),
         // stop-line centre for this approach (matches markings.mjs:
