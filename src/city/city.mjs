@@ -640,7 +640,12 @@ const PARKING_SEGMENTS = [
   // وجوه نهايات وحدات المطبات الداخلية المدفونة -416
   // (تحت) + هامش cf ‏72 = 488 >= 480، فchunkTris
   // 120928-416+480=120992 بهامش 8 تحت سقف 121000.
-  ...[-120, -60, 0].flatMap(road =>
+  // ch: إكمال z=120 (شارع الهرم) 5 مقاطع/+60 بايًا/+160
+  // مثلثًا، مموّلة بحفر شبكات التصريف المسطحة -192 (تحت):
+  // chunkTris 120992-192+160=120960 بهامش 40 تحت سقف
+  // 121000 الثابت بلا رفعه. بكده كل الشوارع الجانبية
+  // الرأسية والعرضية مغطاة، والرئيسيان x=0/z=60 بلا بايات.
+  ...[-120, -60, 0, 120].flatMap(road =>
     [-106.5, -46.5, 13.5, 73.5, 133.5].map(from =>
       ({ axis: 'h', road, from })))];
 export function planParkingBays() {
@@ -2067,7 +2072,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0, speedBumpBuriedEnds = 0; // مطبات (bi) + وجوه نهايات مدفونة محذوفة (cg)
   let bumpSigns = 0, bumpSignBoxes = 0, bumpSignQuadBoxes = 0; // لافتات مطب (bj/ce)
-  let manholes = 0, drainGrates = 0, drainageBoxes = 0; // بالوعات/تصريف (bk)
+  let manholes = 0, drainGrates = 0, drainageBoxes = 0, drainagePitQuads = 0; // ch: حفر شبكات سطحية // بالوعات/تصريف (bk)
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
   let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0; // لافتات أسماء (bm)
   let ahwaSets = 0, flatQuadSegs = 0;
@@ -5772,7 +5777,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           : M(gr.x + da, y, gr.z, sa, sy, so), color);
         drainageBoxes++;
       };
-      B(0, .008, gr.len, .016, gr.width, pit);
+      // ch تمويل مثبت: حفرة الشبكة صندوق أسود سمكه 1.6سم
+      // سطحه .016م في مجرى الأسفلت وقضيباها فوقه (.02م)؛
+      // جوانبه الـ1.6سم السوداء على أسفلت غامق لا تُقرأ من
+      // أي كاميرا لعب (كسوابق pushFlat لبلاطات 5-7سم)،
+      // فتصير quad سطحيًا بنفس الأركان واللون وارتفاع
+      // السطح في openingQuads القائم: 2 بدل 10 مثلثات،
+      // 24 شبكة = -192 مثلثًا يموّل بايات z=120 (+160).
+      // الثمن المعلن: خامة الفتحات وحجب Low عند حد خليتها
+      // بدل trim، وقراءة الشبكة مستوية flush كما طلبت
+      // مراجعة bl. صفر draw calls جديدة.
+      {
+        const hl = gr.len / 2, hw = gr.width / 2;
+        const P = (da, doff) => v
+          ? [gr.x + doff, .016, gr.z + da]
+          : [gr.x + da, .016, gr.z + doff];
+        openingQuads.push([P(-hl, -hw), P(hl, -hw), P(hl, hw),
+          P(-hl, hw), [pit.r, pit.g, pit.b], [0, 1, 0]]);
+        drainageBoxes++; drainagePitQuads++;
+      }
       for (const da of [-.4, .4])
         B(da, .012, .18, .016, .62, bar);
       drainGrates++;
@@ -6732,7 +6755,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
     bumpSigns, bumpSignBoxes, bumpSignQuadBoxes,
     bumpSignTris: bumpSignBoxes * 10 - bumpSignQuadBoxes * 2, // ce: -120 ظهر مدفون
-    manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
+    manholes, drainGrates, drainageBoxes, drainagePitQuads,
+    drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
