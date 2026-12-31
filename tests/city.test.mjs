@@ -538,6 +538,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyFloor3CheeksLow, 116); // 20:45: 58 بلكونة دور3 أمامية x خدّين في Low، ممولة بعارضة مدفونة -300
   assert.equal(city.stats.balconyFloor4UnderLow, 58);
   assert.equal(city.stats.balconyRailTopM, 1.25);
+  // 21:15 (توحة seq1282): قمة الخد = قمة السور 1.25 فلا فراغ
+  // جانبي .30م، ودرجة دهانه .70 لفصله عن الحائط، ونصف امتداد
+  // القضيب 1.712 = مستوي الخد فلا قصر 12مم ولا تجاوز.
+  assert.equal(city.stats.balconyCheekTopM, 1.25);
+  assert.equal(city.stats.balconyCheekShade, .70);
+  assert.equal(city.stats.balconyRailHalfSpanM, 1.712);
   assert.equal(city.stats.balconyRailPosts, 4);
   assert.equal(city.stats.glassPatternQuads, 12245); // كل فتحة بخلية نمط
   assert.equal(city.stats.windowAtlasPx, '256x256');

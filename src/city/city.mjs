@@ -2808,12 +2808,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // عيبًا مفتوحًا معلنًا، وفي medium/high خدّ دور3
         // نسخة دهان x.82 فوق خد وحدة detail بـ12مم كأخواته.
         {
+          // 21:15 (نقد توحة seq1282): قمة الخد كانت .95 وقمة
+          // السور 1.25 فبينهما فراغ جانبي مفتوح .30م على عمق
+          // 1.362م والسور معلّق فوق ركن فارغ. قمة الخد ترتفع
+          // لقمة السور 1.25 (.96م فوق البلاطة) بنفس الـquad
+          // فصفر مثلثات، ودرجة دهانه .82<-.70 لفصله عن الحائط
+          // والصدر البيج بدل الاندماج فيه. الخد يبقى quad
+          // أحاديًا بلا سمك/كتف علوي عيبًا مفتوحًا معلنًا، وفي
+          // medium/high نسخة الدهان الأطول فوق خد وحدة detail
+          // كأخواتها قبلًا.
           for (const sd of [-1, 1]) {
             openingQuads.push([P(sd * (hw + .012), bl.y + .095, 0),
               P(sd * (hw + .012), bl.y + .095, bl.depth + .012),
-              P(sd * (hw + .012), bl.y + .95, bl.depth + .012),
-              P(sd * (hw + .012), bl.y + .95, 0),
-              paint.map(v => v * .82), [sd * tan[0], 0, sd * tan[1]]]);
+              P(sd * (hw + .012), bl.y + 1.25, bl.depth + .012),
+              P(sd * (hw + .012), bl.y + 1.25, 0),
+              paint.map(v => v * .70), [sd * tan[0], 0, sd * tan[1]]]);
           }
           balconyLowQuads += 2;
         }
@@ -2838,12 +2847,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           Math.floor(hash01(bl.building * 31337 + bl.floor * 104729 +
             Math.round((bl.x + 200) * 10) * 131 +
             Math.round((bl.z + 200) * 10)) * 3) % 3]);
-        const rn = bl.depth + .020;
+        // 21:15 (توحة seq1282): القضيب كان +-1.700 فيقصر
+        // 12مم عن كل خد (+-1.712) ويطفو 8مم قدام الصدر
+        // (rn=depth+.020) فيتقرأ معلّقًا/متجاوزًا بالمنظور.
+        // دلوقتي يمتد ل+-1.712 منطبقًا على مستويي الخدين بلا
+        // تجاوز، ومستواه depth+.012 = وجه الصدر وحافة الخد
+        // الأمامية، بصفر مثلثات.
+        const rn = bl.depth + .012;
         const topY = bl.floor === 4 ? 1.18 : 1.17;
         openingQuads.push(
-          [P(-hw, bl.y + topY, rn), P(hw, bl.y + topY, rn),
-           P(hw, bl.y + 1.25, rn), P(-hw, bl.y + 1.25, rn),
-           railC, [dir[0], 0, dir[1]]]); // قضيب علوي
+          [P(-(hw + .012), bl.y + topY, rn), P(hw + .012, bl.y + topY, rn),
+           P(hw + .012, bl.y + 1.25, rn), P(-(hw + .012), bl.y + 1.25, rn),
+           railC, [dir[0], 0, dir[1]]]); // قضيب علوي واصل للخدين
         // 19:45 (مراجعة توحة): 4 قوائم .07م موحدة أدوار1-4
         // عند ±.347/±1.041 فخمس فتحات .624م متساوية
         // ((3.4-4x.07)/5) تقرأ فراغًا قدام داخل غامق، بدل
@@ -6286,6 +6301,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
     balconyRailOpenQuads, balconyRailOpenCount,
     balconyRailTopM: 1.25, balconyRailPosts: 4, balconyRailOpeningM: .624, balconyRailPostW: .07,
+    balconyCheekTopM: 1.25, balconyCheekShade: .70, balconyRailHalfSpanM: 1.712, // 21:15 توحة seq1282
     // 18:45 عدّ صريح من الخطة: خدّا وبطن دور4 الأمامي في Low
     balconyFloor4CheeksLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
