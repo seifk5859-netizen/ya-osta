@@ -520,7 +520,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         if (totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { const tx = useTx208, tz = useTz208;
           const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * step; // r72 لا قفزة سرعة لحظية من مساعدة الركن
           const k = dvm > cap ? cap / dvm : 1; state.vx += dvx * k; state.vz += dvz * k;
-          state.x += state.vx * step * 0.75; state.z += state.vz * step * 0.75; } } }
+          { const swept213 = Math.hypot(state.vx, state.vz) * step; const k213 = Math.max(0, Math.min(0.75, 1 - swept213 / Math.max(1e-6, target * step))); state.x += state.vx * step * k213; state.z += state.vz * step * k213; } /* r214 انزلاق حائط بسرعة 1.75×: sweepAxis حرّك مماسيًا والمساعدة أضافت 0.75 فوقها فخطوة قدم واحدة على 2.5م */ } } }
   }
   const speed = Math.hypot(state.vx, state.vz);
   state.moving = speed > 0.02; // r75 إمالة خفيفة زحف حقيقي: مشية لا تتجمد والجسم يتحرك

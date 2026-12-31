@@ -19,7 +19,7 @@ ok(TOUCH_CONTROLS_CSS.includes('rgba(27,94,32,.55)') && TOUCH_CONTROLS_CSS.inclu
 ok(TOUCH_CONTROLS_CSS.includes('font-size:calc(11.5px*var(--tp-text,1))'), 'caption 11.5px');
 ok(TOUCH_CONTROLS_CSS.includes('transform:scale(.94)'), 'pressed shrink');
 // أصوات: إشعال حقيقي، موجة دورية، كلاكس 400/500، تيك-تاك
-ok(aud.includes('27 + rpm * 173'), 'firing freq idle 27Hz');
+ok(aud.includes('30 + rpm * 136.7'), 'r214 firing freq idle 30Hz true 4-cyl scale');
 ok(aud.includes('createPeriodicWave'), 'engine periodic wave');
 ok(aud.includes('exponentialRampToValueAtTime(400') && aud.includes('exponentialRampToValueAtTime(500'), 'dual horn 400/500');
 ok(aud.includes('indicatorOn') && aud.includes('indicatorOff') && idx.includes("blink ? 'indicatorOn' : 'indicatorOff'"), 'r181 indicator tick on rise tack on fall');
@@ -31,15 +31,15 @@ ok(TOUCH_CONTROLS_CSS.includes('overflow:visible; /* r184'), 'r184 touch hit are
 ok(aud.includes('subGain.gain.value = 0.5'), 'r184 sub gain half, no clipping into saturator');
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
-ok(idx.includes('build r211') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
+ok(idx.includes('build r214') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
 ok(idx.includes('#handL{transform-origin:calc(50% + 33px) 50%}#handR{transform-origin:calc(50% - 33px) 50%}'), 'r187 wheel hands origin exact center for 84px');
 ok(idx.includes("font:700 14px 'YaOsta Arabic'"), 'r185 diag button arabic font no tofu');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]{color:#fff'), 'r185 open app name white');
-ok(aud.includes('gain: on181 ? 0.045 : 0.04'), 'r185 indicator tack audible');
+ok(aud.includes('gain: on181 ? 0.028 : 0.022'), 'r214 indicator relay under idle, tack softer than tick');
 const hc185 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc185.includes("if (mode !== 'foot') { hero.vx = 0;"), 'r185 no ghost run speed on motorcycle');
 const sw185 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw185.includes('r211-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
+ok(sw185.includes('r214-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
 ok(hud184.includes("match(/(\\d{1,2}:\\d{2})\\s*$/)"), 'r187 hero phone clock from shift not device');
 ok(idx.includes('#phone .ya-choices button[aria-pressed="true"]{background:#3a2a10'), 'r187 phone choice pressed visible');
 ok(idx.includes('#gearKnob{left:19px;top:7px}'), 'r187 portrait gear knob centered');
@@ -70,7 +70,7 @@ ok(aud194.includes('gain: 0.07') && aud194.includes('gain: 0.08'), 'r195 gear cl
 ok(tch194.includes('#minimap{bottom:calc(145px') && tch194.includes('td-manual) #minimap{bottom:calc(206px'), 'r195 minimap not buried under phone mount/dialogue');
 ok(tch194.includes('@media (max-width:640px) and (min-height:421px){#objective'), 'r195 landscape objective not trapped at top120');
 ok(idx.includes('Math.min(2.37,'), 'r195 run gait amplitude cap matches step, no 35.7% foot slide');
-ok(aud194.includes('gain: 0.21') && aud194.includes('gain: on181 ? 0.045 : 0.04'), 'r195 horn pulse=held level, indicator tick audible');
+ok(aud194.includes('gain: 0.16') && aud194.includes('gain: on181 ? 0.028 : 0.022'), 'r214 horn pulse sums to held 0.32, relay under idle');
 const hc195 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc195.includes("doorLeft > 0 ? 'door' : gearLeft") && hc195.includes("mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }"), 'r195 door grip works on car entry too');
 ok(hud184.includes('- 383px'), 'r195 offer banner cap reserves speedometer portrait');
@@ -80,7 +80,7 @@ ok(idx.includes('<div id="start" inert>') && idx.includes('id="phoneBtn" inert')
 ok(idx.includes('saveStale && game.started') && idx.includes('!gamePaused && !saveStale') && idx.includes('if (!game.started || saveStale) return'), 'r197 stale tab cannot drive or buy');
 ok(idx.includes('__chargeAt197') && idx.includes('wait197 > 0 && !dead197'), 'r197 charge cooldown 90s, dead phone exempt');
 const sw197 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw197.includes("BUILD = 'r211-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
+ok(sw197.includes("BUILD = 'r214-2026-12-31'") && sw197.includes('لقطة بناء واحدة'), 'r197 SW cache-first code snapshot, no mixed versions');
 ok(hc195.includes('doorLeft = 0; /* r197'), 'r197 gear shift cancels door grip, hand reaches shifter');
 ok(mov184.includes('target === 0 || Math.abs(turnDiff) > 0.1'), 'r197 inertia turn keeps stepping');
 ok(tch194.includes('state.active instanceof Set'), 'r197 slid finger survives mode switch');
@@ -109,7 +109,7 @@ ok(idx.includes('نتيجة مجهولة/مكررة: تجاهل كامل'), 'r20
 ok(idx.includes('gas && !brake && manualDrive'), 'r208 gas+brake brake wins');
 ok(!sw197.includes('await self.skipWaiting()') && !sw197.includes('self.clients.claim()'), 'r207 SW no mid-load takeover');
 ok(sw197.includes('res.arrayBuffer()'), 'r207 SW timeout covers body');
-ok(idx.includes('#driveRadioBtn{left:calc(174px') && idx.includes('td-below-offer{top:calc(100dvh - 128px)'), 'r207 radio/jobstrip placement');
+ok(idx.includes('#driveRadioBtn{left:calc(174px') && !idx.includes('td-below-offer{top:calc(100dvh - 128px)'), 'r214 dead jobstrip/dialogue cascade rules removed');
 ok(aud.includes('ambRetry205'), 'r207 ambience retry after evict');
 ok(tch194.includes('bestD205'), 'r207 geometric nearest edge');
 ok(idx.includes('body #touha-phone{padding-top:56px') && idx.includes('body #touha-steer-hint{left:148px;max-width:124px'), 'r208 portrait cascade specificity');
@@ -123,4 +123,13 @@ ok(hud184.includes('manual ? 200 : 172'), 'r208 landscape banner reserve');
 ok(tch194.includes('deadUntilUp208'), 'r208 mode-switch finger dead until up');
 const mov208 = readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url), 'utf8');
 ok(mov208.includes('useTx208') && mov208.includes('aDesX *= 0.3'), 'r208 corner tie-break + backward step');
+
+ok(idx.includes('slice?.heroCtl?.grip'), 'r214 ghost hand hide actually wired');
+ok(idx.includes('* 137.5'), 'r214 HUD wheel angle matches 3D wheel');
+ok(idx.includes("player.speed >= -2.8"), 'r214 auto reverse latch to 10kmh');
+ok(idx.includes('DATA.fareBase * mult') && idx.includes('pickupM / 300'), 'r214 delivery base x mult, honest ETA');
+ok(idx.includes('max(190px,calc(100dvh - 453px))') && idx.includes('body #start .card{padding-bottom:90px'), 'r214 phone panel floor + start card padding alive');
+ok(aud.includes('comp.threshold.value = -10') && aud.includes('gain: 0.16, sustain: true'), 'r214 compressor + horn pulse levels');
+ok(mov208.includes('k213'), 'r214 wall slide no double displacement');
+ok(sw197.includes("hd213.delete('content-encoding')"), 'r214 SW strips gzip headers off decoded body');
 console.log(`seq874 tests: ${n}/${n} passed`);

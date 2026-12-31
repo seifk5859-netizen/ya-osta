@@ -574,7 +574,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (Number.isFinite(tm) && tm >= 0) parts.push(`مشوار ${tm >= 999.5 ? (tm/1000).toFixed(1)+'كم' : Math.round(tm)+'م'}`);
     // r66 لا ج/كم: فتحة العداد تضخم المشوار القصير وتضلل المقارنة
     if (typeof o.dirArrow === 'string' && o.dirArrow) parts.push(`اتجاهه ${o.dirArrow}`); if (o.dest) parts.push(`لـ${o.dest}`);
-    if (Number.isFinite(eta) && eta > 0) parts.push(eta < 0.75 ? 'استلام أقل من دقيقة' : `استلام حوالي ${Math.round(eta)} دقيقة`); // r66 مرجع ETA صريح // جولة 60: استلام 115م كان يتعرض «دقيقة» وهو ربعها
+    if (Number.isFinite(eta) && eta > 0) parts.push(eta < 0.75 ? `استلام حوالي ${Math.max(5, Math.round(eta * 60 / 5) * 5)} ثانية` : `استلام حوالي ${Math.round(eta)} دقيقة`) /* r214 كل استلام كان «أقل من دقيقة» بلا قيمة قرار: ثوانٍ حقيقية تحت الدقيقة */; // r66 مرجع ETA صريح // جولة 60: استلام 115م كان يتعرض «دقيقة» وهو ربعها
     return parts.length ? ' — ' + parts.join(' • ') : ''; }; // بيانات قرار قبل القبول وانت سايق
   const NAV_ARROWS = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'];
   let navLabelRaw = null, navLabelCapped = 'الهدف'; // قص التسمية بالحروف لا يتكرر لنفس النص كل رندر

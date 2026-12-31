@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r213-2026-12-31';
+const BUILD = 'r214-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -96,7 +96,7 @@ function fetchWithTimeout(request, ms, cacheMode) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   return fetch(request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' })
-    .then(async (res) => { const body = await res.arrayBuffer(); clearTimeout(timer); return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers }); })
+    .then(async (res) => { const body = await res.arrayBuffer(); clearTimeout(timer); const hd213 = new Headers(res.headers); hd213.delete('content-encoding'); hd213.delete('content-length'); return new Response(body, { status: res.status, statusText: res.statusText, headers: hd213 }); }) /* r214 هيدرز مضغوطة على جسم مفكوك كانت تُخزَّن في الكاش: مخاطرة فشل فك ترميز صامت للخطوط والتكستشرات */
     .catch((err) => { clearTimeout(timer); throw err; }); // r207 المهلة تشمل الجسم لا الـheaders بس، فجسم معلق لا يعلق التثبيت للأبد /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
 }
 

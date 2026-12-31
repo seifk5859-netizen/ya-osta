@@ -43,7 +43,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}
 #touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#10151a;color:#fff;border:2px solid #ffffff55;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
 #touha-steer-hint[hidden]{display:none}
-#touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
+#touha-look{position:fixed;inset:0;z-index:7;touch-action:pinch-zoom} /* r214 زوم القرص كان محجوبًا على كامل الشاشة فلا تكبير فوق خط وصول 1.3 */
 #phoneBtn,#phone{z-index:9}
 #phone{max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain} /* لوحة index بلا max-height/overflow وbody مقفول: محتوى الجيران/السكن مقصوص ≥91px في landscape وغير قابل للوصول */
 @media (max-width:640px){#dialogue{bottom:calc(256px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
@@ -771,7 +771,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         if (view.cls !== cls) { view.cls = cls; b.className = cls; }
         view.active = active; view.idle = idle; view.flashCls = flashCls;
       }
-      if (view.pressed !== active) { view.pressed = active; b.setAttribute?.('aria-pressed', String(active)); }
+      if (view.pressed !== active) { view.pressed = active; if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', String(active)); } /* r214 aria-pressed على 11 زرًا لحظيًا: قارئ الشاشة يسمع مضغوط مع كل دوسة بنزين */
     }
     if (!state.handbrakeLatch) handbrakeWarned = false;
     else if (mode === 'drive' && input.gas && !handbrakeWarned) /* تحذير لا يتحرق على الرجلين */ { handbrakeWarned = true; flash('handbrake', 'td-reject', 'warn'); buzz(25); } // toggle منسية: العربية تزحف واللاعب لا يعرف ليه؛ وميض+اهتزاز مرة لكل تشغيلة بلا تغيير قيادة
@@ -790,7 +790,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const cap = doc.createElement('small'); cap.textContent = kind === 'brake' ? 'فرامل/رجوع' : kind === 'signalLeft' ? 'شمال' : kind === 'signalRight' ? 'يمين' : aria;
     if (kind === 'brake') cap.style.fontSize = 'calc(11px*var(--tp-text,1))'; /* seq874 كابشن فرامل مقروء على دواسة 68px */ b.appendChild?.(cap); caps[kind] = cap; // مرجع caption/أيقونة: setInteract يبدل بلا مسح الزر، و«فرامل ورجوع» كاملة في aria-label
     if (small) { b.dataset.small = '1'; b.className = 'td-small'; }
-    b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
+    b.setAttribute?.('aria-label', aria); if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed) return;
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل

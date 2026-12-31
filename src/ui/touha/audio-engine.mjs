@@ -88,7 +88,7 @@ export function createAudioEngine(opts = {}) {
       try { radioBus = ctx.createGain(); radioBus.gain.value = RADIO_BUS_GAIN; radioBus.connect(master); } catch { radioBus = null; } // r205 فشل الباص يرجع التوصيل المباشر بـmaster
       try { if (!ctx.createDynamicsCompressor) throw 0; // محدِّد: تكديس الأصوات لا يقصّ؛ رميه لا يقتل الصوت كله
         const comp = ctx.createDynamicsCompressor(); compNode = comp; // r66 يُفصل عند close
-        comp.threshold.value = -16; comp.ratio.value = 12; comp.knee.value = 6; comp.attack.value = 0.001; comp.release.value = 0.12; /* r204 سقف قص حقيقي */
+        comp.threshold.value = -10; comp.ratio.value = 8; /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 6; comp.attack.value = 0.001; comp.release.value = 0.12; /* r204 سقف قص حقيقي */
         master.connect(comp); comp.connect(ctx.destination);
       } catch { master.connect(ctx.destination); }
       try { outside = ctx.createBiquadFilter(); outside.type = 'lowpass'; outside.Q.value = 0.4;
@@ -420,7 +420,7 @@ export function createAudioEngine(opts = {}) {
           } catch { shaper = null; filter.connect(g); }
           g.connect(master);
           made = { osc, sub, filter, shaper, g, gen: generation, rpm: -1, load: -1, gear: null, voices: sub ? 2 : 1 }; // قبل start: فشل التاني لا يسرّب الأول
-          try { const f0 = moto ? 55 + rpm * 260 : 27 + rpm * 173; osc.frequency.value = f0; if (sub) sub.frequency.value = f0 / 2; filter.frequency.value = Math.max(950, 760 + rpm * (moto ? 2400 : 1250)); } catch {} /* r188 المذبذب كان يبدأ 440Hz الافتراضية فيزحلق نازلًا ~150ms فوق المارش عند كل تشغيل؛ التردد مضبوط قبل start */
+          try { const f0 = moto ? 55 + rpm * 260 : 30 + rpm * 136.7; /* r214 سلّم نغمة الموتور كان مفترض 810-6000 لفة واللعبة 900-4800: أعلى 3 أنصاف تون عند الأقصى */ osc.frequency.value = f0; if (sub) sub.frequency.value = f0 / 2; filter.frequency.value = Math.max(950, 760 + rpm * (moto ? 2400 : 1250)); } catch {} /* r188 المذبذب كان يبدأ 440Hz الافتراضية فيزحلق نازلًا ~150ms فوق المارش عند كل تشغيل؛ التردد مضبوط قبل start */
           osc.start(); sub?.start();
           // جولة 48: نبض احتراق (AM على الكسب بتردد الإشعال) + ضجيج عادم
           // مفلتر + تشبع خفيف. كلها اختيارية: فشلها لا يقتل الموتور الأساسي،
@@ -477,7 +477,7 @@ export function createAudioEngine(opts = {}) {
         }
         /* seq874 تردد إشعال حقيقي: 4 سلندر 4 أشواط = نبضتان/لفة؛ سلانسيه 800rpm
            = 27Hz إشعال وخط أحمر 6000 = 200Hz. القديم 48Hz سلانسيه كان صوت 1800rpm زنّان. */
-        const f = moto ? 55 + rpm * 260 : 27 + rpm * 173;
+        const f = moto ? 55 + rpm * 260 : 30 + rpm * 136.7;
         engine.osc.frequency.setTargetAtTime(f, t, 0.05);
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime((Math.max(950, 760 + rpm * (moto ? 2400 : 1250)) + load * 450) * (1 - cabin * 0.15), t, 0.08); /* r185 دمج: لو-باس واسع + عامل كابينة أخف */
@@ -568,8 +568,8 @@ export function createAudioEngine(opts = {}) {
       if (!cool('horn', 0.46)) return false;
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false;
-      const a = tone({ freq: 412, freqEnd: 392, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }); /* r195 نبضة كلاكس بنفس مستوى الممسوك لا أهدى 5.4dB */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: 515, freqEnd: 490, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
+      const a = tone({ freq: 412, freqEnd: 392, type: 'sawtooth', dur: 0.45, gain: 0.16, sustain: true, formant: 950, priority: true }); /* r214 نبضة بوقين 0.21+0.21 كانت أعلى من الممسوك المشترك 0.32 بـ2.4dB: الطقة أعلى من الضغطة الطويلة */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
+      const b = maxVoices >= 2 ? tone({ freq: 515, freqEnd: 490, type: 'sawtooth', dur: 0.45, gain: 0.16, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
       if (!a && b) { stopB?.(); return false; } // فشل الأولى لا يترك الثانية ترن وحدها
       if (a || b) { burst({ dur: 0.05, gain: 0.035, type: 'bandpass', freq: 1250, q: 0.8, priority: 'soft' }); stamp('horn'); /* r181 طقة هوا النبضة */ hornPulse += 1; hornPulseUntil = Math.max(hornPulseUntil, (ctx?.currentTime ?? 0) + 0.47);
@@ -717,10 +717,10 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.045 : 0.04 /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.028 : 0.022 /* r214 ريليه الغماز كان يبتلع سلانسيه الكابينة كله كل ومضة */ /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
-        if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: 0.055, priority: 'soft' }); /* r187 جسم ريليه أعمق تحت التيك */
-          burst({ dur: 0.018, gain: 0.015, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
+        if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: on181 ? 0.034 : 0.026, priority: 'soft' }); /* r214 جسم التاك أهدى من التيك زي الحقيقي */ /* r187 جسم ريليه أعمق تحت التيك */
+          burst({ dur: 0.018, gain: on181 ? 0.009 : 0.007, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, priority: 'soft' });
