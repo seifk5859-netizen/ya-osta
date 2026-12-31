@@ -1546,7 +1546,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
-  let shopBladeSigns = 0, identityFlatSegs = 0; // يفط عمودية + بلاط هوية r181
+  let shopBladeSigns = 0, shopBladeGlowTris = 0, identityFlatSegs = 0; // يفط عمودية + بلاط هوية r181
   // أنواع خدمية لها يافطة عمودية نصية من الأطلس (تحت)؛ تعريف واحد
   // مشترك حتى لا يحصل المحل على يافطتين عموديتين (سماح 14:30:
   // كانت 28 محلًا من 70 بيافطة لون بلا نص + يافطة نص معًا).
@@ -2994,20 +2994,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           b.z + dirB[1] * (frontB + nn) + tanB[1] * (uB + off)];
         const csB = closedState(b, shop.kind);
         const dimB = csB === 2 ? .82 : csB === 1 ? .92 : 1;
-        const nightB = csB === 2 ? 0 : csB === 1 ? .12 : .35; // توهج كهرماني مخفف لا 1
+        const nightB = csB === 2 ? 0 : csB === 1 ? .12 : .35; // توهج بلون اليافطة مخفف لا 1 (سماح 15:45)
         const bgC = C(shop.signBg), fgC = C(shop.signFg);
         const bgRgb = [bgC.r * dimB, bgC.g * dimB, bgC.b * dimB];
         const fgRgb = [fgC.r * dimB, fgC.g * dimB, fgC.b * dimB];
         for (const side of [-1, 1]) {
           openingQuads.push(
-            [P(.3, 2.6, side * .04), P(1.45, 2.6, side * .04),
-             P(1.45, 3.95, side * .04), P(.3, 3.95, side * .04),
+            [P(.3, 2.6, side * .015), P(1.45, 2.6, side * .015),
+             P(1.45, 3.95, side * .015), P(.3, 3.95, side * .015),
              bgRgb, [tanB[0] * side, 0, tanB[1] * side], nightB],
-            [P(.5, 3.05, side * .055), P(1.25, 3.05, side * .055),
-             P(1.25, 3.5, side * .055), P(.5, 3.5, side * .055),
+            [P(.5, 3.05, side * .03), P(1.25, 3.05, side * .03),
+             P(1.25, 3.5, side * .03), P(.5, 3.5, side * .03),
              fgRgb, [tanB[0] * side, 0, tanB[1] * side], nightB]);
         }
-        put(b, uB, 4.05, .72, .07, .07, 1.44, frameC); // ذراع تعليق للواجهة
+        put(b, uB, 3.97, .70, .04, .07, 1.48, frameC); // ذراع: بطنه 3.935 داخل قمة اللوح 3.95 بـ15مم (كان عائمًا 65مم)، عرضه 40مم يغطي شق اللوح 30مم وجذره مغروس 40مم في الواجهة وطرفه 1.44 كما هو (سماح 15:45)
+        if (nightB > 0) shopBladeGlowTris += 8; // 4 quads متوهجة كانت خارج عدّاد openingGlowTris
         shopBladeSigns++;
       }
       // انسكاب ضوء المحل على عتبة الرصيف (سماح): شريطان trim متدرجان
@@ -3579,7 +3580,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
         const boxes = [
           { x: cx, y: 2.85, z: cz, sx: .8, sy: .8, sz: .09, blade: true },
-          { x: cx, y: 3.29, z: cz, sx: .84, sy: .05, sz: .05, blade: false }, // ذراع
+          { x: cx, y: 3.27, z: cz, sx: .84, sy: .05, sz: .05, blade: false }, // ذراع: بطنه 3.245 داخل قمة اللوحة 3.25 بـ5مم، كان عائمًا 15مم (سماح 15:45)
         ];
         for (const bx of boxes) {
           mtx.compose(new THREE.Vector3(bx.x, bx.y, bx.z), qb,
@@ -3649,7 +3650,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // واحدًا (3562 مثلثًا) يُرسَم كل فريم مهما كان اتجاه الكاميرا،
   // دلوقتي يُحجبان بالـfrustum ومسافة Low مع خليتهما و-1 draw
   // call، بنفس المواضع والألوان. التوهج بخامة الفتحات نفسها:
-  // emissive كهرماني 0xffca28 يقنّعه aNight (1 للمضاء/الكرة و0
+  // emissive أبيض × vColor يقنّعه aNight (1 للمضاء/الكرة و0
   // لزجاج/شيش/إطار) والمضيف يرفع openingMat بنفس صيغة
   // lampGlowMat (glowMax*dusk) فشدة الليل حرفيًا كما كانت.
   // كرات الكورنيش (z=-190.5، خلية cz=-1 بلا فتحات) تُلحق بأقرب
@@ -3805,9 +3806,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         for (const i of faces) soup.index.push(i + off);
       }
     }
-    openingGlowTris = litCount * 2 + lampGlobePos.length * 4 + shopLanterns * 6; // +ألواح فوانيس المحلات (سماح 13:45)
+    openingGlowTris = litCount * 2 + lampGlobePos.length * 4 + shopLanterns * 6 + shopBladeGlowTris; // +فوانيس (13:45) +يفط لون عمودية (15:45)
     const openingMat = std({ roughness: .35, metalness: .1, vertexColors: true,
-      emissive: 0xffca28, emissiveIntensity: 0 });
+      emissive: 0xffffff, emissiveIntensity: 0 });
     openingMat.onBeforeCompile = sh => {
       if (!sh.fragmentShader.includes('#include <emissivemap_fragment>') ||
           !sh.vertexShader.includes('#include <begin_vertex>'))
@@ -3817,9 +3818,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           '#include <begin_vertex>\n\tvNight = aNight;');
       sh.fragmentShader = 'varying float vNight;\n' + sh.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vNight;');
+        '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor * vNight;'); // كل quad بلونه: يافطة بلونها وفانوس بكلفنه (سماح 15:45)
     };
-    openingMat.customProgramCacheKey = () => 'opening-glow-anight';
+    openingMat.customProgramCacheKey = () => 'opening-glow-vcolor-anight';
     group.userData.openingMat = openingMat; // المضيف يرفعه مع lampGlowMat
     // حد إخفاء الفتحات 185م (أقصر من trim 210م): فتحة 1.2م عند
     // 185م في ضباب Low (~38%) أصغر من بكسلين، فإطفاء خليتها لا
@@ -4664,7 +4665,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
-    ahwaSets, flatQuadSegs, hopscotchCourts, openingGlowTris,
+    ahwaSets, flatQuadSegs, hopscotchCourts, openingGlowTris, shopBladeGlowTris,
     festoonStrings: festoon.strings.length,
     festoonPennants: festoon.pennants,
     festoonTris: festoon.strings.length * 7 * 10 + festoon.pennants * 4,
