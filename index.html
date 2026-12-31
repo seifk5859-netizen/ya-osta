@@ -672,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r105 · 2026-12-31'; // توحة جولة 105 فوق رأس ee8f158de0ac: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r106 · 2026-12-31'; // توحة جولة 106 فوق رأس 7ff8bb9f20a7: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2102,7 +2102,7 @@ function refreshHUD() {
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`); hudSet('energyBarWrap', 'aria', String(Math.round(clamp(game.energy, 0, 100))));
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
-  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } } // speedAria105 اسم العداد كان يتكتب كل refreshHUD بلا حارس تغيّر عكس hudSet، كتابة DOM وقارئ شاشة على الفاضي اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (heroMode !== 'foot' && spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } /* footSpeed106 refreshHUD كان يكتب سرعة العربية المركونة فوق سرعة المشي كل 0.18ث فيتصارع العداد */ const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (heroMode !== 'foot' && spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } /* footSpeed106 اسم عداد العربية كان يمسح اسم سرعة المشي وهو على رجليه */ } // speedAria105 اسم العداد كان يتكتب كل refreshHUD بلا حارس تغيّر عكس hudSet، كتابة DOM وقارئ شاشة على الفاضي اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
@@ -3557,7 +3557,7 @@ function animate() {
         const k = (name.startsWith('thigh') || name.startsWith('shin') || name.startsWith('foot')) ? amp : heroGaitBlend;
         r.x *= k; r.y *= heroGaitBlend; r.z *= heroGaitBlend; }
     } else poseIdle(heroMesh, heroPoseT);
-    const kmh = Math.round(spd * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); $('speed').setAttribute('aria-label', `سرعة المشي ${kmh} كم/ساعة، على رجليك`); } // عداد سرعة المشي لا العربية المركونة
+    const kmhTxt106 = String(Math.round(spd * 3.6)); if (kmhTxt106 !== lastSpeedKmh) { lastSpeedKmh = kmhTxt106; hudSet('speedVal', 'text', kmhTxt106); lastSpeedAria105 = `سرعة المشي ${kmhTxt106} كم/ساعة، على رجليك`; $('speed').setAttribute('aria-label', lastSpeedAria105); } // footSpeed106 كاش السرعة كان يقلب نص/رقم فحارس التغيّر ميت بين السواقة والمشي، واسم المشي ماكانش يحدّث كاش r105 فممكن يفضل معلنًا وانت سايق
   }
   updateRideAnim(gamePaused ? 0 : dt, performance.now() / 1000);
   /* القاعد ظاهر طول المشوار حتى لو البطل نزل يتمشى (شخص تانٍ في
