@@ -332,12 +332,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // في Low وحده؛ الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره.
   // جوانب عمود الركن/الحزام تبقى في Low (لا وجه عائم): الساقط
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
-  assert.equal(city.stats.facadeLowDropQuads, 4126); // 14:45 سماح: قضيبا اليافطة -280؛ و14:45 مدينة: سطحا قائمَي المدخل محذوفان أصلًا -262
-  assert.equal(city.stats.facadeLowDropTris, 8252);
+  assert.equal(city.stats.facadeLowDropQuads, 3986); // 15:30 سماح: أسطح قائمي إطار اليافطة محذوفة أصلًا -140
+  assert.equal(city.stats.facadeLowDropTris, 7972);
   assert.equal(city.stats.lowSillQuads, 1018); // 14:30: عتبات أمامية دور1 + شبابيك 2-4 في Low (كانت 244)
   assert.equal(city.stats.balconyLowQuads, 1148); // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 401); // وجوه مدفونة محذوفة موّلت العمق
-  assert.equal(city.stats.hiddenFaceTrisSaved, 4694); // 14:45: +560 جوانب إطار اليافطة (سماح) +524 سطحا قائمَي المدخل المدفونان في العتب (مدينة)
+  assert.equal(city.stats.hiddenFaceTrisSaved, 5254); // 15:30: +560 سطحا وبطنا قائمي إطار اليافطة المكرران (سماح)
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
