@@ -3,9 +3,9 @@
 // height field mirrors the visual boxes, each axle rises in turn,
 // wheels keep contact via suspension travel, grade resists the
 // climb but never traps a stopped car, and the body settles after.
-import { SPEED_BUMP, BUMP_IMPACT, bumpHeightAt, bumpPoseAt, bumpRects, bumpImpactRate, createBumpState, stepBumpPose, bumpWheelTravel }
+import { SPEED_BUMP, BUMP_IMPACT, bumpHeightAt, surfaceHeightAt, drainageRects, bumpPoseAt, bumpRects, bumpImpactRate, createBumpState, stepBumpPose, bumpWheelTravel }
   from "../src/vehicles/speed-bump.mjs";
-import { planSpeedBumps } from "../src/city/city.mjs"; // r240 contract: physics rects mirror Tamara's visual plan
+import { planSpeedBumps, planDrainage } from "../src/city/city.mjs"; // r240 contract: physics rects mirror Tamara's visual plan
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
@@ -200,6 +200,42 @@ for (const [label, poseAt, from, to, stepSign] of [
     Math.abs(c50lo.comfort - c50hi.comfort) < 0.6
     && Math.abs(c50lo.damage - c50hi.damage) < 0.25);
   check("r243 crawl crossing free", crossing(10, 60).comfort === 0);
+}
+
+// r250 drainage ironwork: covers/grates lift a wheel 2 cm in the
+// pose, but are not bumps — no traffic slowing rect, no penalty gate.
+{
+  const plan = planDrainage();
+  check("r250 drainage plan 24 covers + 24 grates",
+    plan.manholes.length === 24 && plan.grates.length === 24);
+  check("r250 drainage rects mirror plan count", drainageRects().length === 48);
+  let centres = 0, bumpFree = 0;
+  for (const item of [...plan.manholes, ...plan.grates]) {
+    if (near(surfaceHeightAt(item.x, item.z, rcReal, 0), 0.02, 1e-9)) centres++;
+    if (bumpHeightAt(item.x, item.z, rcReal, 0) === 0) bumpFree++;
+  }
+  check("r250 every cover/grate centre surface is .02", centres === 48);
+  check("r250 no cover/grate is a bump rect (traffic never brakes for iron)", bumpFree === 48);
+  // Avenue cover at along=-15, off=-1.75 (i=5 odd -> +1.75? plan: i=5 odd, v axis off=+1.75)
+  const mh = plan.manholes.find(m => m.axis === 'v' && m.along === -15);
+  // Drive the left wheels over the cover centre heading north (heading 0 = -z travel... host forward -sin/-cos)
+  let peakTravel = 0, sawDrain = false, sawBump = false, peakHeave = 0;
+  const st = createBumpState();
+  for (let z = mh.z + 6; z >= mh.z - 6; z -= (30 / 3.6) / 60) {
+    const t = bumpPoseAt(mh.x + 0.8, z, 0, rcReal, 0); // left wheels (side -0.8) on cover centre line
+    sawDrain ||= t.onDrainage; sawBump ||= t.onBump;
+    stepBumpPose(st, t, 1 / 60);
+    peakTravel = Math.max(peakTravel, ...bumpWheelTravel(st, t));
+    peakHeave = Math.max(peakHeave, st.heave);
+  }
+  check("r250 cover crossing registers drainage, never bump", sawDrain && !sawBump);
+  check("r250 wheel climbs the 2cm iron (travel peak > 1.2cm)", peakTravel > 0.012);
+  check("r250 body answer is a thump not a launch (heave < 1.5cm)", peakHeave > 0.001 && peakHeave < 0.015);
+  check("r250 settles flat after cover", Math.abs(st.heave) < 0.004);
+  // Grate at avenue |off| 6.35: surface .02, pose sees it at lane edge.
+  const gr = plan.grates.find(g => g.axis === 'v' && g.side === 1);
+  const gt = bumpPoseAt(gr.x - 0.8, gr.z + 1.35, 0, rcReal, 0); // front axle over grate centre
+  check("r250 grate under right wheels lifts pose, not bump", gt.onDrainage && !gt.onBump && gt.drainMax > 0.01);
 }
 
 console.log(`${pass} passed, ${fail} failed`);
