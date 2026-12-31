@@ -215,6 +215,30 @@ export function planCity(seed = 20261230) {
   return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies };
 }
 
+// بردورة الشارع الرئيسي (x=0): بلوكات حجر مدهونة أبيض/أسود
+// بالتناوب على حافة كل بلاطة رصيف (46م بين تقاطعين)، بدل دهان
+// مسطح على سطح البلاطة. البلوك 1.96م بفاصل مونة 4سم، عرضه
+// 30سم من حافة الأسفلت (x=±7) وقمته .24م: 6سم فوق سطح الرصيف
+// (.18م) و24سم فوق الأسفلت فتُقرأ حافة مرتفعة من العربية.
+// بلوك الطرف عند كل تقاطع خرساني واطي (قمته .12م، منحدر عبور)
+// بلا دهان. طور التناوب ينعكس كل مقطع فيستمر عبر فجوة التقاطع
+// والجهتان بنفس اللون عند نفس z كالبردورة الحقيقية. نقية بلا
+// rnd فخريطة المدينة ثابتة، وبلا مصدّمات (شفّة 6سم تُخطى).
+export function planMainStreetCurbs() {
+  const blocks = [], half = (BLOCK - ROAD_W) / 2; // 23م: نصف بلاطة
+  for (const side of [-1, 1]) {
+    let run = 0;
+    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK, run++)
+      for (let i = 0; i < half; i++) { // 23 بلوكًا × 2م = 46م
+        const z = bz - half + 1 + i * 2, ramp = i === 0 || i === half - 1;
+        blocks.push({ x: side * (ROAD_W / 2 + .15), z, side, len: 1.96,
+          width: .3, top: ramp ? .12 : .24, kind: ramp ? 'ramp' : 'paint',
+          paint: ramp ? null : (i + run) % 2 ? 'white' : 'black' });
+      }
+  }
+  return blocks;
+}
+
 export function validatePlacement(plan) {
   const violations = [];
   const solids = plan.buildings.map(b => b.rect);
@@ -846,6 +870,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let openingFrameLow = 0, openingFrameDetail = 0, openingInnerDetail = 0;
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
+  let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
   let ahwaSets = 0, flatQuadSegs = 0;
   let hopscotchCourts = 0, openingGlowTris = 0;
   // صناديق واجهة ظهرها داخل الحائط/ملاصق له (put تحت): quads
@@ -2812,8 +2837,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // calls جديدة وبلا مصدّمات: صنارات صيد مسنودة على الدرابزين
   // بخيط نازل للبحر وجردل على البلاطة المحجوبة أصلًا بمصدّمها،
   // أحواض ورد على الدرابزين بعيدًا عن فتحة الجسر (x=-60)،
-  // ودهان حافة رصيف أصفر/أسود مسطح على الشارع الرئيسي يُداس
-  // كالبلاط القطري ولا ينزل على الأسفلت ولا عند تقاطع.
+  // وبردورة الشارع الرئيسي بلوكات مرتفعة أبيض/أسود (تحت).
   for (const fx of [-156, -108, -36, 12, 84, 132, 156]) {
     // في فجوات المقاعد (كل 24م) ومسنودة على قضيب الدرابزين
     // العلوي (y1.22 عند z=-203.4) وطرفها فوق الماء.
@@ -2838,14 +2862,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       railingPlanters++;
     }
   }
-  for (const side of [-1, 1]) {
-    let ci = side > 0 ? 0 : 1;
-    for (let z = -174; z <= 174; z += 6) {
-      if (plan.roadCenters.some(c => Math.abs(z - c) < 9)) continue; // حافتها بره أسفلت التقاطع
-      pushFlat(M(side * 7.35, .205, z, .7, .05, 3.2),
-        new THREE.Color(ci++ % 2 ? 0x263238 : 0xf2c14e));
-      curbPaintSegs++;
-    }
+  // بردورة مرتفعة في trim القائم نفسه (instanced مقسّم خلايا):
+  // صفر draw calls جديدة، و10 مثلثات/بلوك بلا قاع. تدرّج لون
+  // حتمي خفيف لكل بلوك (دهان مستهلك لا بلاستيك موحّد)، والأبيض
+  // دافئ والأصفر/الأسود المسطح القديم اتشال فلا طبقتين متنافستين.
+  for (const b of planMainStreetCurbs()) {
+    const base = b.kind === 'ramp' ? 0xb8ab90
+      : b.paint === 'white' ? 0xf4efe2 : 0x23262a;
+    pushTrim(M(b.x, b.top / 2, b.z, b.width, b.top, b.len),
+      new THREE.Color(base).multiplyScalar(.92 + hash01(b.z * 10 + b.side) * .08));
+    curbBlocks++;
+    if (b.kind === 'ramp') curbRampBlocks++; else curbPaintSegs++;
   }
   // حجلة مرسومة على بلاطة الكورنيش (حياة مدينة، شريحة أداء+مدينة):
   // 6 ملاعب طباشير ملوّنة بين المقاعد (كل 24م) وصف أعمدة النور
@@ -3107,7 +3134,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       beachCabins * 3 + laundryCloths + shopLanterns * 2 +
       cornicheBenches + bikeRacks * 3 + volleyNets * 9 + fountainJets +
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 +
-      (cornerPaving + curbPaintSegs) * 2,
+      cornerPaving * 2 + curbBlocks * 10,
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -3118,6 +3145,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     openingFrameLow, openingFrameDetail, openingInnerDetail,
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
+    curbBlocks, curbRampBlocks, curbTris: curbBlocks * 10,
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     shopAwningTexture: 'assets/textures/shop-awning.webp',
