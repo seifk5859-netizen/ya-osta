@@ -751,4 +751,37 @@ check('طول المضيف الفعلي يشمل مقاس الجسم، وإنش�
 });
 
 
+check('حزمة u: لا جمود seed6 ولا كسر بوابة 16 (خط وقوف أولوية أبكر)', () => {
+  // seed6 legacy 40c dt1/60 كان جمودًا دائريًا 102.6ث+ عند عقدة (-60,60)؛
+  // وبعد الفجوات الزوجية انكسرت بوابة 16 عند seed4 dt1/60 (مركزان 0.043م).
+  const run = (vs, rng, dt) => {
+    let min = Infinity, maxRun = 0; const runs = vs.map(() => 0);
+    for (let f = 0; f < Math.round(300 / dt); f++) {
+      stepTraffic(graph, vs, dt, rng);
+      if (f < Math.round(30 / dt)) continue;
+      const pos = vs.map(v => vehiclePosition(graph, v));
+      vs.forEach((v, i) => {
+        if (v.speed < 0.3) { runs[i] += dt; maxRun = Math.max(maxRun, runs[i]); }
+        else runs[i] = 0;
+        for (let j = i + 1; j < vs.length; j++)
+          min = Math.min(min, Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z));
+      });
+    }
+    return { min, maxRun };
+  };
+  const rng6 = mulberry32(6), legacy = [];
+  for (let i = 0; i < 40; i++) {
+    const e = graph.edges[Math.floor(rng6() * graph.edges.length)];
+    legacy.push(makeVehicle(e, { s: 10 + rng6() * 40, speed: 5 + rng6() * 5, cruise: 7 + rng6() * 6 }));
+  }
+  const s6 = run(legacy, rng6, 1 / 60);
+  assert.ok(s6.maxRun <= 20, 'أطول وقوف seed6: ' + s6.maxRun.toFixed(1) + 'ث');
+  assert.ok(s6.min > VEHICLE_LENGTH, 'أقل مسافة seed6: ' + s6.min.toFixed(3));
+  const rng4 = mulberry32(4);
+  const c16 = run(spawnVehicles(graph, 16, rng4), rng4, 1 / 60);
+  assert.ok(c16.min > VEHICLE_LENGTH, 'بوابة 16 seed4 أقل مسافة: ' + c16.min.toFixed(3));
+  console.log('   seed6 أطول وقوف', s6.maxRun.toFixed(1), 'ث، أقل مسافة', s6.min.toFixed(3),
+    '| 16c seed4 أقل مسافة', c16.min.toFixed(3));
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
