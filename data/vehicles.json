@@ -1,5 +1,5 @@
 {
-  "_note": "Parametric procedural vehicles, no external models. Starter numbers, to be tuned by playtest and Rafaii performance gate.",
+  "_note": "Parametric procedural vehicles, no external models. Body dimensions are the implemented ones (src/vehicles/traffic_bodies.mjs TRAFFIC_BODY_SPECS + wheel layout, src/roads/traffic.mjs VEHICLE_TYPES lengths) — unified 2026-12-31 audit slice C; do not edit one without the others. bus has no implemented body yet.",
   "budget_low": {
     "player_car_draw_calls_max": 12,
     "traffic": "instanced_archetypes"
@@ -31,11 +31,11 @@
     },
     "delivery_motorbike": {
       "body": {
-        "height_m": 1.3,
-        "length_m": 2.0,
+        "height_m": 1.66,
+        "length_m": 2.1,
         "type": "motorbike_box",
-        "wheelbase_m": 1.35,
-        "width_m": 0.7
+        "wheelbase_m": 1.4,
+        "width_m": 0.8
       },
       "grips": [
         "handlebar",
@@ -54,11 +54,11 @@
     },
     "microbus": {
       "body": {
-        "height_m": 2.3,
+        "height_m": 2.6,
         "length_m": 5.4,
         "type": "van",
-        "wheelbase_m": 3.4,
-        "width_m": 2.0
+        "wheelbase_m": 3.6,
+        "width_m": 2.02
       },
       "grips": [
         "steering_wheel",
@@ -105,11 +105,11 @@
     },
     "truck": {
       "body": {
-        "height_m": 3.4,
-        "length_m": 8.5,
+        "height_m": 3.0,
+        "length_m": 6.5,
         "type": "truck",
-        "wheelbase_m": 4.8,
-        "width_m": 2.5
+        "wheelbase_m": 4.25,
+        "width_m": 2.4
       },
       "grips": [
         "steering_wheel",

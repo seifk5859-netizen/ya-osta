@@ -121,6 +121,47 @@ const STEERING_MOUNT = { x: -0.38, y: 0.92, z: -0.48, tiltX: -0.42 };
   PARTS.push([0, 0, 0, 0.12, 0.075, 2.29, 1.15, 0.016, 0.03, 0, 0, 0]);
 }
 
+// Rear bench lowered 0.13 m (audit 2026-12-31, slice C): the
+// cushion top was 0.685 m in a 1.45 m roof car, leaving 0.72 m
+// above it, so a seated passenger either sank 0.215 m into the
+// cushion with shins through the floor (the old BACK_SEAT hack)
+// or put his crown through the roof. Rows 988..1062 are the
+// contiguous bench block in the generated list (base, cushions,
+// backrests, headrests, armrest, belts); cushion top is now
+// 0.555 m, 0.18 m over the 0.375 m rear floor — a low sedan
+// H-point. The car-model test pins the cushion top so a
+// regenerated PARTS list cannot silently move the bench back.
+for (let i = 988; i <= 1062 && i < PARTS.length; i++) PARTS[i][4] -= 0.13;
+export const REAR_BENCH = Object.freeze({
+  cushionTopY: 0.555, floorY: 0.375, seatHeightM: 0.18,
+});
+
+// Rear doors on hinges (audit 2026-12-31, slice C): the door
+// rows already existed in PARTS (outer skin, trim, handle, glass
+// + frame, inner card, taxi door signs) but were merged into the
+// static body, so the passenger walked through a closed door.
+// buildCar (high detail only; traffic stays merged/closed) now
+// splits each rear door's rows into a pivot group at its front
+// edge (z=0.18, the B-pillar line) and the host animates
+// userData.setRearDoor(side, 0..1). Row predicate, per side:
+// side skin/card band |x|>=0.74, door span z 0.30..0.98,
+// y 0.28..1.38, no rubber (side steps stay), no strongly
+// x-rotated rows (wheel-arch trim, C-pillar, quarter glass stay
+// with the body), length <=1.02 (beltline/sill strips that span
+// both doors stay). 32 rows per door at the time of writing;
+// the test pins count and bounds.
+export const REAR_DOOR_SPEC = Object.freeze({
+  hingeZ: 0.18, hingeX: 0.88, maxAngle: 1.05, // ~60 degrees
+});
+export function rearDoorRows(rows, side) {
+  return rows.filter((r) => r[3] * side >= 0.74
+    && r[5] >= 0.30 && r[5] <= 0.98
+    && r[4] >= 0.28 && r[4] <= 1.38
+    && MATERIALS[r[0]] !== "rubber"
+    && Math.abs((r[1] === 0 ? r[9] : r[10]) || 0) <= 0.2
+    && (r[1] !== 0 || r[8] <= 1.02));
+}
+
 export const PART_COUNTS = {
   static: PARTS.length, wheel: WHEEL_PARTS.length,
   wheelStatic: WHEEL_STATIC_PARTS.length, steering: STEERING_PARTS.length,
@@ -260,8 +301,39 @@ export function buildCar(THREE, opts = {}) {
 
   const rows = partsForDetail(detail, opts.taxi);
   const registry = {};
-  for (const mesh of groupMeshes(THREE, rows, color, detail, registry,
-      `static-${detail}-${opts.taxi ? "taxi" : "car"}`)) car.add(mesh);
+  // High detail: rear doors leave the static merge and hang on
+  // hinge pivots (see REAR_DOOR_SPEC). Low detail (traffic)
+  // keeps every row merged and closed, zero extra draw calls.
+  const rearDoors = { left: null, right: null };
+  let staticRows = rows;
+  if (detail === "high") {
+    const doorRowSet = new Set();
+    for (const side of [-1, 1]) {
+      const doorRows = rearDoorRows(rows, side);
+      for (const r of doorRows) doorRowSet.add(r);
+      const pivot = new THREE.Group();
+      pivot.position.set(side * REAR_DOOR_SPEC.hingeX, 0, REAR_DOOR_SPEC.hingeZ);
+      const offsetRows = doorRows.map((r) => {
+        const c = [...r];
+        c[3] -= side * REAR_DOOR_SPEC.hingeX;
+        c[5] -= REAR_DOOR_SPEC.hingeZ;
+        return c;
+      });
+      for (const mesh of groupMeshes(THREE, offsetRows, color, detail, registry, `door-${side}`)) pivot.add(mesh);
+      car.add(pivot);
+      rearDoors[side > 0 ? "right" : "left"] = pivot;
+    }
+    staticRows = rows.filter((r) => !doorRowSet.has(r));
+  }
+  for (const mesh of groupMeshes(THREE, staticRows, color, detail, registry, `static-${detail}-${opts.taxi ? "taxi" : "car"}`)) car.add(mesh);
+  // side: +1 right / -1 left; open01 clamped 0..1. The rear edge
+  // swings outward: rotation.y sign follows the side.
+  const setRearDoor = (side, open01) => {
+    const pivot = side < 0 ? rearDoors.left : rearDoors.right;
+    if (!pivot) return;
+    const t = Number.isFinite(open01) ? Math.min(1, Math.max(0, open01)) : 0;
+    pivot.rotation.y = (side < 0 ? -1 : 1) * REAR_DOOR_SPEC.maxAngle * t;
+  };
 
   // Wheels: steer pivot (rotation.y, front) wraps a spin group
   // (rotation.x) so steering and rolling never fight in one Euler.
@@ -348,7 +420,7 @@ export function buildCar(THREE, opts = {}) {
 
   let disposed = false;
   car.userData = {
-    wheels, frontPivots, calipers, steeringWheel,
+    wheels, frontPivots, calipers, steeringWheel, rearDoors, setRearDoor,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     spec: CAR_SPEC,
     // Detach + free only what this car owns (taxi sign material/texture).

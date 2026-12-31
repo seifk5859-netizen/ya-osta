@@ -5,7 +5,14 @@
 // وفرملة IDM حقيقية خلف اللي قدامها حتى بعد اللفة.
 
 export const LANE_OFFSET = 3.4;
-export const VEHICLE_LENGTH = 4.2; // متر، من الصدام للصدام تقريبًا
+// Legacy uniform length, kept only as a named fallback for old
+// tests/hosts. Gap math no longer uses it (audit 2026-12-31,
+// slice C): every bumper gap below is pairwise,
+// (lenOwn + lenOther) / 2, with each vehicle's real body length
+// (truck 6.5, microbus 5.4, sedan 4.6, motorcycle 2.1, host
+// scale included). The uniform 4.2 m let a truck overlap the
+// vehicle ahead by up to ~1.35 m visually.
+export const VEHICLE_LENGTH = 4.2;
 
 /**
  * أنواع مركبات المرور (حزمة o، أمر المالك seq432 وتوزيع رفاعي seq444):
@@ -14,8 +21,8 @@ export const VEHICLE_LENGTH = 4.2; // متر، من الصدام للصدام ت
  * كما كان)، وcruise سرعة حرة مرغوبة لا متوسط زحمة (الازدحام يخصمها
  * IDM/اللفات أصلًا بنحو 17%) وسقفها 13 هو حد بوابة الأولوية المُتحقق
  * منه. length طول جسم حقيقي تقريبي لاستخدام المجسّم لاحقًا (شريحة
- * تامر)؛ فجوات IDM ما زالت على VEHICLE_LENGTH الموحّد حتى يهبط طول
- * زوجي (lenOwn+lenOther)/2 مع بوابته في حزمة مستقلة — لا نخلطهما هنا.
+ * تامر)؛ فجوات IDM زوجية (lenOwn+lenOther)/2 من إصلاح تدقيق
+ * 2026-12-31 شريحة C، والأطوال موحدة مع traffic_bodies/vehicles.json.
  * car بمعاملات اليوم حرفيًا (2.2/3.0/2.0/1.1) فلا تتغير بوابات قديمة
  * صُنعت بعربيات صريحة cruise.
  */
@@ -30,6 +37,15 @@ export const VEHICLE_TYPES = Object.freeze({
 const TYPE_ORDER = ['taxi', 'microbus', 'truck', 'motorcycle', 'car'];
 export const vehicleType = type =>
   (typeof type === 'string' && VEHICLE_TYPES[type]) || VEHICLE_TYPES.car;
+/** Real body length of a vehicle (host scale included when set
+ * on v.length); corrupt values fall back to the type length. */
+export const vehicleLength = v => {
+  const spec = vehicleType(v?.type).length;
+  return Number.isFinite(v?.length) && v.length > 0.5 && v.length < 12
+    ? v.length : spec;
+};
+/** Centre distance at which two bumpers just touch. */
+export const pairLength = (a, b) => (vehicleLength(a) + vehicleLength(b)) / 2;
 /**
  * نوع + كسر cruise من سحبة واحدة u بلا أي سحبة إضافية: u تقع في فاصل
  * حصة النوع، والكسر المُطبّع داخل الفاصل مستقل عن النوع. NaN يسقط
@@ -137,7 +153,7 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise, type = 'car' } = {
   return {
     edge,
     type: kind, // نوع المركبة: cruise/تسارع/فجوة IDM منه في stepTraffic
-    length: spec.length, // طول الجسم الحقيقي (المجسّم لاحقًا؛ الفجوات موحّدة بعد)
+    length: spec.length, // طول الجسم الحقيقي: الفجوات الزوجية منه
     nextEdge: null, // خروج التقاطع الجاي، يُختار مسبقًا في stepTraffic
     prevEdge: null,
     turn: null, // حالة قوس اللفة أثناء عبور التقاطع
@@ -273,6 +289,11 @@ export function planHostTraffic(graph, count, rng = Math.random,
       }
       vehicle.edge = bestEdge; vehicle.s = bestS;
     }
+    // Effective length includes the host body scale (sedan/
+    // motorcycle x1.22, truck/microbus unscaled in index.html),
+    // so pairwise gaps measure the body actually drawn.
+    vehicle.length = VEHICLE_TYPES[type].length
+      * ((type === 'truck' || type === 'microbus') ? 1 : scale);
     placed.push(vehicle);
     fleet.push({ vehicle, scale, color, taxi, type }); // type للمجسّم (تامر)؛ المضيف يتجاهله بعد
   }
@@ -349,32 +370,33 @@ function leaderGap(graph, vehicles, v, info) {
     ? (v.turn ? info.arcLength - v.turn.dist
       : Math.max(0, info.entryS - v.s) + info.arcLength)
     : null;
-  const consider = (g, speed) => {
-    if (g > -VEHICLE_LENGTH * 2 && g < gap) { gap = g; leaderSpeed = speed; }
+  const consider = (g, speed, pair) => {
+    if (g > -pair * 2 && g < gap) { gap = g; leaderSpeed = speed; }
   };
   for (const o of vehicles) {
     if (o === v || !o.edge) continue;
+    const pair = pairLength(v, o); // صدام لصدام بطولي الجسمين الحقيقيين
     if (o.edge.id === v.edge.id) {
       const oPos = routePos(o);
-      if (oPos > own) consider(oPos - own - VEHICLE_LENGTH, o.speed);
+      if (oPos > own) consider(oPos - own - pair, o.speed, pair);
       continue;
     }
     if (v.nextEdge && o.edge.id === v.nextEdge.id) {
       const sO = routePos(o);
-      if (info && !info.straight && sO < exitS - VEHICLE_LENGTH) continue;
+      if (info && !info.straight && sO < exitS - pair) continue;
       if (info && !info.straight && sO < exitS) {
         const myEffS = exitS - myRemaining;
         if (v.turn && o.speed >= 0.5 && sO <= myEffS) continue;
-        consider(base - own - VEHICLE_LENGTH, 0);
+        consider(base - own - pair, 0, pair);
         continue;
       }
       if (info && !info.straight && !v.turn && o.speed < 0.5
-          && sO < exitS + VEHICLE_LENGTH) {
-        consider(base - own - VEHICLE_LENGTH, 0);
+          && sO < exitS + pair) {
+        consider(base - own - pair, 0, pair);
         continue;
       }
       const oPos = base + (sO - exitS);
-      if (oPos > own) consider(oPos - own - VEHICLE_LENGTH, o.speed);
+      if (oPos > own) consider(oPos - own - pair, o.speed, pair);
       continue;
     }
     if (o.nextEdge && o.nextEdge.id === v.edge.id && !v.turn) {
@@ -383,8 +405,8 @@ function leaderGap(graph, vehicles, v, info) {
         const remO = o.turn ? infoO.arcLength - o.turn.dist
           : Math.max(0, infoO.entryS - o.s) + infoO.arcLength;
         const effS = infoO.exitS - remO;
-        if (remO < 16 && effS > v.s - VEHICLE_LENGTH)
-          consider(effS - v.s - VEHICLE_LENGTH, o.speed);
+        if (remO < 16 && effS > v.s - pair)
+          consider(effS - v.s - pair, o.speed, pair);
       }
       continue;
     }
@@ -397,7 +419,7 @@ function leaderGap(graph, vehicles, v, info) {
         const distV = (v.edge.length - v.s) + infoO.exitS;
         const tO = remO / Math.max(o.speed, 0.8), tV = distV / Math.max(v.speed, 0.8);
         if (remO < 18 && distV < 26 && (remO < distV || tO < tV - 0.3))
-          consider(Math.max((distV - remO) - VEHICLE_LENGTH, -VEHICLE_LENGTH), o.speed);
+          consider(Math.max((distV - remO) - pair, -pair), o.speed, pair);
       }
       continue;
     }
@@ -408,7 +430,7 @@ function leaderGap(graph, vehicles, v, info) {
         const remO = o.turn ? infoO.arcLength - o.turn.dist
           : Math.max(0, infoO.entryS - o.s) + infoO.arcLength;
         if (remO < myRemaining && remO < 18 && myRemaining < 22)
-          consider((myRemaining - remO) - VEHICLE_LENGTH, o.speed);
+          consider((myRemaining - remO) - pair, o.speed, pair);
       } else if (infoO && infoO.straight && !v.turn) {
         const remO = (o.edge.length - o.s) + exitS;
         const tO = remO / Math.max(o.speed, 0.8);
@@ -419,9 +441,9 @@ function leaderGap(graph, vehicles, v, info) {
         // المستقيم المعاكس). اللي فات نقطة الوقوف يكمل ويخلّي الصندوق،
         // والمستقيم اللي جاي على خروجه بيفرمل بالقائد/الأولوية.
         if (remO < 28 && tO < tMe + 0.9
-            && (info.entryS - v.s) > VEHICLE_LENGTH / 2 + 1.8
+            && (info.entryS - v.s) > vehicleLength(v) / 2 + 1.8
               + v.speed * v.speed / (2 * 4.5))
-          consider((info.entryS - v.s) - VEHICLE_LENGTH / 2 - 1.8, 0);
+          consider((info.entryS - v.s) - vehicleLength(v) / 2 - 1.8, 0, pair);
       }
     }
   }
@@ -460,7 +482,7 @@ function obstacleGap(graph, v, obstacles, info) {
       if (lat > corridor || sObs < 0 || sObs > e.length) continue;
       const ds = (i === 0 ? sObs : base + (sObs - (info ? info.exitS : 0))) - own;
       if (ds <= 1) continue; // جنبك أو وراك: لا فرملة ولا قفل
-      const g = Math.max(ds - VEHICLE_LENGTH / 2 - halfLen, 0.05);
+      const g = Math.max(ds - vehicleLength(v) / 2 - halfLen, 0.05); // نصف طولي الحقيقي لا 2.1 موحدة
       if (g < gap) { gap = g; leaderSpeed = clamp(speedAlong, 0, 60); }
     }
   }
@@ -544,12 +566,12 @@ function yieldGap(graph, vehicles, v) {
     const nearNode = o.edge.to === v.edge.to || o.edge.from === v.edge.to
       || (v.nextEdge && o.edge.to === v.nextEdge.to);
     if (!nearNode) continue;
-    const otherPath = nearPath(graph, o, VEHICLE_LENGTH / 2);
+    const otherPath = nearPath(graph, o, vehicleLength(o) / 2);
     for (const a of myPath) for (const b of otherPath) {
       const hit = segCross(a, b);
       if (!hit) continue;
       const { dA: dMe, dB: dOther } = hit;
-      if (dMe > 16 || dMe < -0.5 || dOther < -VEHICLE_LENGTH || dOther > 22) continue;
+      if (dMe > 16 || dMe < -0.5 || dOther < -vehicleLength(o) || dOther > 22) continue;
       // إشغال الصندوق: عربية ملتزمة على قوس لفة في نفس التقاطع ومسارها
       // قاطع مساري، أستنى قبل مدخل القوس/الصندوق لحد ما تخلص، بلا حساب
       // توقيت. التوقيت وحده كان يسمح بدخول تانية لو الأولى اتأخرت في
@@ -578,18 +600,18 @@ function yieldGap(graph, vehicles, v) {
       }
       if ((o.turn || approachingTurner) && o.edge.to === v.edge.to && !sameExit) {
         const committed = info && !info.straight
-          ? stopDist <= 0.3 : stopDist <= VEHICLE_LENGTH / 2 + 0.6;
+          ? stopDist <= 0.3 : stopDist <= vehicleLength(v) / 2 + 0.6;
         if (!committed) {
           const stopAt = Math.min(stopDist, dMe - 1.2);
-          gap = Math.min(gap, Math.max(stopAt - VEHICLE_LENGTH / 2 - 0.6, 0.05));
+          gap = Math.min(gap, Math.max(stopAt - vehicleLength(v) / 2 - 0.6, 0.05));
         }
         continue;
       }
       // كسر الجمود لا يبرر العبور من خلال عربية واقفة فعلًا في نقطة القطع:
       // بذرة 1 عند dt=1/30 عربية واقفة عند مدخل قوسها سادّة حارة الخروج،
       // واللي في الصندوق كسر جمودها بعد 4ث وعدّت من خلالها (مركزان 0.4م).
-      const occupied = o.speed < 0.5 && dOther > -VEHICLE_LENGTH / 2
-        && dOther < VEHICLE_LENGTH / 2;
+      const occupied = o.speed < 0.5 && dOther > -vehicleLength(o) / 2
+        && dOther < vehicleLength(o) / 2;
       if (deadlockBreak && !occupied) continue;
       const tMe = dMe / Math.max(v.speed, 0.8);
       const tOther = Math.max(dOther, 0) / Math.max(o.speed, 0.8);
@@ -609,7 +631,7 @@ function yieldGap(graph, vehicles, v) {
           || (Math.abs(tEntryOther - tEntryMe) <= 0.1 && o.edge.id < v.edge.id)));
       if (!otherFirst) continue;
       if (dMe < 2.5 && v.speed > 2.5 && dOther > 0.5) continue; // ملتزم: كمّل
-      gap = Math.min(gap, Math.max(dMe - VEHICLE_LENGTH / 2 - 1.8, 0.05));
+      gap = Math.min(gap, Math.max(dMe - vehicleLength(v) / 2 - 1.8, 0.05));
     }
   }
   return gap;

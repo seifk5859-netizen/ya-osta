@@ -410,7 +410,7 @@ import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.m
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
-import { BACK_SEAT, rearDoorPoint, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد)
+import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
@@ -849,7 +849,8 @@ const seatedPool = PASSENGER_LOOKS.map((look, i) => {
   m.visible = false;
   m.userData.mesh.castShadow = false; // ظل داخل الكابينة لا يُرى
   m.userData.passengerId = look.id;
-  poseSit(m, 0, { seatHeight: BACK_SEAT.seatHeight });
+  m.userData.seatLean = seatLeanForHeight(passengerLook(i)?.height); // ميلان محسوب بطوله تحت السقف بلا غوص
+  poseSit(m, 0, { seatHeight: BACK_SEAT.seatHeight, lean: m.userData.seatLean });
   return m;
 });
 let passengerIdx = 0;
@@ -882,14 +883,42 @@ function setPassengerLook(idx) {
   seatedPassenger.rotation.set(0, Math.PI, 0);
   seatedPassenger.visible = false;
   seatedPassenger.userData.mesh.castShadow = false;
-  poseSit(seatedPassenger, 0, { seatHeight: BACK_SEAT.seatHeight });
+  poseSit(seatedPassenger, 0, { seatHeight: BACK_SEAT.seatHeight, lean: seatedPassenger.userData.seatLean });
 }
-/* حالة بصرية منفصلة عن game.phase: مشي ركوب للباب أو نزول للوجهة.
- * الركوب: نقطة تجمّع 1.55م جانبًا ثم الباب، حتى لا يقطع جسم العربية
- * لو وقفت قدامه/وراه. لو السواق اتحرك بجد أثناء الركوب يقعد فورًا
- * (snap) بدل مطاردة باب ماشي، والعداد شغال أصلًا من لحظة الركوب. */
+/* ركوب/نزول صريح بباب بمحور (تدقيق 2026-12-31 شريحة C).
+ * قبل كده: العداد يبدأ لحظة اللمس، الراكب يختفي عند باب مقفول
+ * (snap لو اتحركت/مهلة)، والنازل يتنقل لباب مقفول ثم يمشي.
+ * دلوقتي game.phase='boarding' مرحلة مستقلة: يمشي لنقطة تجمّع
+ * 1.55م جانبًا ثم الباب، الباب يفتح (محور car_model)، يدخل
+ * ويقعد (جسمه نفسه بينتقل لقعدة الكنبة)، الباب يقفل، وساعتها
+ * بس finishBoarding تشغّل العداد. لو السواق اتحرك بجد قبل
+ * الدخول الراكب يرجع ماشيًا لنقطة انتظاره وphase ترجع pickup
+ * (لا snap ولا اختفاء). النزول عكسه: باب يفتح، يزحف لجهة
+ * الباب لو قاعد عكسها، يخرج بجسمه، الباب يقفل وراه، يمشي
+ * للوجهة ويلوّح. الحفظ أثناء boarding يرجع pickup (persist
+ * بيكتب dropoff بس) فلا عداد وهمي بعد إعادة تحميل. */
 let rideAnim = null;
 const taxiPose = () => ({ x: player.pos.x, z: player.pos.z, heading: player.heading });
+/* حالة الباب الخلفي: جانب واحد يتحرك، التاني مقفول دايمًا. */
+const doorState = { side: 1, amount: 0, target: 0, pendingSide: 0 };
+function requestDoorSide(side) { // تبديل جانب وباب مفتوح: يستنى يقفل، لا قفل فوري
+  if (doorState.amount > 0.01 && doorState.side !== side) doorState.pendingSide = side;
+  else { doorState.side = side; doorState.pendingSide = 0; }
+}
+function updateDoor(dt) {
+  if (doorState.pendingSide && doorState.amount <= 0.01) {
+    doorState.side = doorState.pendingSide; doorState.pendingSide = 0;
+  }
+  const rate = dt / DOOR_TIMING.open;
+  const effTarget = doorState.pendingSide ? 0 : doorState.target; // اقفل القديم الأول
+  doorState.amount += Math.max(-rate, Math.min(rate, effTarget - doorState.amount));
+  player.mesh.userData.setRearDoor?.(doorState.side, smooth01(doorState.amount));
+  player.mesh.userData.setRearDoor?.(-doorState.side, 0);
+}
+const seatPoseOpts = mesh => ({ seatHeight: BACK_SEAT.seatHeight,
+  lean: mesh.userData.seatLean ?? seatedPassenger.userData.seatLean ?? 0.4 });
+const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+function setStage(stage) { rideAnim.stage = stage; rideAnim.stageT = 0; }
 function endAlight(mesh = seatedPassenger) { // إعادة النازل الملتقط للكنبة وإخفاؤه
   mesh.visible = false;
   mesh.userData.mesh.castShadow = false;
@@ -897,7 +926,7 @@ function endAlight(mesh = seatedPassenger) { // إعادة النازل المل
     if (mesh.parent !== player.mesh) player.mesh.add(mesh);
     mesh.position.set(BACK_SEAT.x, BACK_SEAT.y, BACK_SEAT.z);
     mesh.rotation.set(0, Math.PI, 0);
-    poseSit(mesh, 0, { seatHeight: BACK_SEAT.seatHeight });
+    poseSit(mesh, 0, seatPoseOpts(mesh));
   } else mesh.removeFromParent(); // راكب سابق: يرجع التجميعة منفصلًا
   if (rideAnim?.kind === 'alight' && rideAnim.mesh === mesh) rideAnim = null;
 }
@@ -918,69 +947,192 @@ function segCutsTaxi(x, z, x2, z2) { // قطعة تقطع جسم التاكسي 
 function startBoarding(at) {
   if (rideAnim?.kind === 'alight') endAlight(rideAnim.mesh); // r69 النازل الملتقط لا جسم الحالي
   const door = rearDoorPoint(taxiPose(), at);
-  const staging = taxiLocalToWorld(taxiPose(), door.side * 1.55, 0.95);
+  requestDoorSide(door.side); doorState.target = 0;
+  const staging = taxiLocalToWorld(taxiPose(), door.side * 1.55, BACK_SEAT.z);
   const cur = passengerMesh.position;
   const behind = segCutsTaxi(cur.x, cur.z, staging.x, staging.z);
   const front = !behind && !segClear(cur.x, cur.z, staging.x, staging.z); // r69 تجمع أمامي لو القطعة تقطع مبنى
   rideAnim = { kind: 'board', mesh: passengerMesh, side: door.side,
-    stage: behind ? 'rear' : front ? 'front' : 'staging', t: 0, phase: 0,
-    anchorX: player.pos.x, anchorZ: player.pos.z };
+    stage: behind ? 'rear' : front ? 'front' : 'staging', t: 0, stageT: 0, phase: 0,
+    anchorX: player.pos.x, anchorZ: player.pos.z,
+    returnTo: { x: at.x, z: at.z }, seated: false };
+}
+/* إلغاء/هروب قبل الدخول: يرجع ماشيًا لنقطة انتظاره، لا يختفي. */
+function abortBoarding() {
+  if (!rideAnim || rideAnim.kind !== 'board') return;
+  if (rideAnim.stage === 'enter' || rideAnim.stage === 'close') {
+    rideAnim.cancelled = true; return; // جسمه في الفتحة/قعد: يكمل ثم يخرج ماشيًا
+  }
+  doorState.target = 0;
+  if (game.phase === 'boarding') {
+    game.phase = 'pickup'; game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
+    const P = game.passenger;
+    if (P) { setBeacon(P.at, 0xffd54f);
+      $('objective').textContent = `🚖 ${P.name} رجع يستنى — اقف جنبه وثبّت لحد ما يركب ويقفل الباب`; }
+  }
+  setStage('returnStaging');
 }
 function startAlighting(to) {
   const door = rearDoorPoint(taxiPose(), to);
-  scene.add(seatedPassenger); // فكّ من العربية: مشي بإحداثيات عالم
-  seatedPassenger.position.set(door.x, groundYAt(door.x, door.z, roadCenters), door.z);
-  seatedPassenger.rotation.set(0, Math.atan2(to.x - door.x, to.z - door.z), 0);
+  requestDoorSide(door.side); doorState.target = 1;
+  /* فكّ من العربية بلا نقل: الجسم يتحط في العالم عند موضع
+   * قعدته الفعلي بالضبط، ثم مراحل باب/زحف/خروج تحركه. */
+  const seatWorld = taxiLocalToWorld(taxiPose(), BACK_SEAT.x, BACK_SEAT.z);
+  scene.add(seatedPassenger);
+  seatedPassenger.position.set(seatWorld.x, BACK_SEAT.y, seatWorld.z);
+  seatedPassenger.rotation.set(0, player.heading + Math.PI, 0);
   seatedPassenger.visible = true;
-  slice?.event?.('door'); // باب النزول اتفتح دلوقتي
+  poseSit(seatedPassenger, 0, seatPoseOpts(seatedPassenger));
+  slice?.event?.('door'); // باب النزول بيفتح دلوقتي فعلًا
   seatedPassenger.userData.mesh.castShadow = true; // نازل على الرصيف له ظل
-  rideAnim = { kind: 'alight', mesh: seatedPassenger, stage: 'walk',
-    t: 0, phase: 0, castId: PASSENGER_LOOKS[passengerIdx].castId,
-    target: { x: to.x, z: to.z } };
+  rideAnim = { kind: 'alight', mesh: seatedPassenger, side: door.side,
+    stage: 'door', t: 0, stageT: 0, phase: 0,
+    castId: PASSENGER_LOOKS[passengerIdx].castId,
+    target: { x: to.x, z: to.z }, seatX: BACK_SEAT.x };
+}
+function walkRideMesh(target, dt, speed) {
+  const cur = rideAnim.mesh.position;
+  const step = walkStep({ x: cur.x, z: cur.z, heading: rideAnim.mesh.rotation.y },
+    target, dt, speed);
+  rideAnim.phase += Math.hypot(step.x - cur.x, step.z - cur.z) * 4.2;
+  rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
+  rideAnim.mesh.rotation.y = step.heading;
+  poseWalk(rideAnim.mesh, rideAnim.phase);
+  return step.done;
 }
 function updateRideAnim(dt, now) {
+  updateDoor(dt);
   if (!rideAnim) return;
-  rideAnim.t += dt;
+  rideAnim.t += dt; rideAnim.stageT += dt;
+  const mesh = rideAnim.mesh, cur = mesh.position;
   if (rideAnim.kind === 'board') {
-    const moved = Math.hypot(player.pos.x - rideAnim.anchorX, player.pos.z - rideAnim.anchorZ);
-    if (Math.abs(player.speed) > 1.2 || moved > 1.5 || rideAnim.t > 14) { // r65: مهلة حسب أبعد مشي للباب لا 4ث تقطع راكبًا بعيدًا
-      rideAnim.mesh.visible = false; rideAnim = null; return; // قعد خلاص: لا مطاردة
+    const walking = ['rear', 'front', 'staging', 'doorWalk'].includes(rideAnim.stage);
+    if (walking) {
+      const moved = Math.hypot(player.pos.x - rideAnim.anchorX, player.pos.z - rideAnim.anchorZ);
+      if (Math.abs(player.speed) > 1.2 || moved > 1.5 || rideAnim.t > 20) {
+        abortBoarding(); return; // رجوع ماشيًا لا snap لقعدة
+      }
+      const target = rideAnim.stage === 'rear'
+        ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, -2.9)
+        : rideAnim.stage === 'front'
+        ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, 2.9)
+        : rideAnim.stage === 'staging'
+        ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, BACK_SEAT.z)
+        : rearDoorPoint(taxiPose(), rideAnim.side);
+      if (walkRideMesh(target, dt, 1.45)) {
+        if (rideAnim.stage === 'rear' || rideAnim.stage === 'front') setStage('staging');
+        else if (rideAnim.stage === 'staging') setStage('doorWalk');
+        else { doorState.target = 1; slice?.event?.('door'); setStage('doorOpen'); }
+      }
+    } else if (rideAnim.stage === 'returnStaging' || rideAnim.stage === 'return') {
+      const target = rideAnim.stage === 'returnStaging'
+        ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, BACK_SEAT.z)
+        : rideAnim.returnTo;
+      if (walkRideMesh(target, dt, 1.35)) {
+        if (rideAnim.stage === 'returnStaging') setStage('return');
+        else { poseIdle(mesh, now); mesh.lookAt(player.pos.x, cur.y, player.pos.z);
+          rideAnim = null; } // واقف يستنى باين، لا اختفاء
+      }
+    } else if (rideAnim.stage === 'doorOpen') {
+      poseIdle(mesh, now);
+      const door = rearDoorPoint(taxiPose(), rideAnim.side);
+      mesh.lookAt(door.x, cur.y, door.z);
+      if (rideAnim.stageT >= DOOR_TIMING.open) {
+        rideAnim.from = { x: cur.x, y: cur.y, z: cur.z, rot: mesh.rotation.y };
+        mesh.userData.mesh.castShadow = false; // داخل الكابينة: لا ظل عبر السقف
+        setStage('enter');
+      }
+    } else if (rideAnim.stage === 'enter') {
+      /* دخول بجسمه: من نقطة الباب لقعدة جهة الباب على الكنبة،
+       * وضعية قعود أثناء الانتقال، واتجاهه يلف لوش العربية. */
+      const k = smooth01(rideAnim.stageT / DOOR_TIMING.enter);
+      const seatWorld = taxiLocalToWorld(taxiPose(), rideAnim.side * BACK_SEAT.x, BACK_SEAT.z);
+      mesh.position.set(
+        rideAnim.from.x + (seatWorld.x - rideAnim.from.x) * k,
+        rideAnim.from.y + (BACK_SEAT.y - rideAnim.from.y) * k,
+        rideAnim.from.z + (seatWorld.z - rideAnim.from.z) * k);
+      mesh.rotation.y = angleLerp(rideAnim.from.rot, player.heading + Math.PI, k);
+      poseSit(mesh, now, seatPoseOpts(mesh));
+      if (rideAnim.stageT >= DOOR_TIMING.enter) {
+        rideAnim.seated = true;
+        doorState.target = 0;
+        finishBoarding(); // قعد فعلًا: العداد يبدأ هنا لا قبلها
+        setStage('close');
+      }
+    } else if (rideAnim.stage === 'exitBack') {
+      if (rideAnim.stageT < DOOR_TIMING.open) { poseSit(mesh, now, seatPoseOpts(mesh)); }
+      else {
+        const k = smooth01((rideAnim.stageT - DOOR_TIMING.open) / DOOR_TIMING.exit);
+        const door = rearDoorPoint(taxiPose(), rideAnim.side);
+        const doorY = groundYAt(door.x, door.z, roadCenters);
+        mesh.position.set(
+          rideAnim.from.x + (door.x - rideAnim.from.x) * k,
+          rideAnim.from.y + (doorY - rideAnim.from.y) * k,
+          rideAnim.from.z + (door.z - rideAnim.from.z) * k);
+        mesh.rotation.y = angleLerp(rideAnim.from.rot,
+          Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
+        poseSit(mesh, now, seatPoseOpts(mesh));
+        if (k >= 1) { doorState.target = 0; mesh.userData.mesh.castShadow = true; setStage('return'); }
+      }
+    } else if (rideAnim.stage === 'close') {
+      /* زحف على الكنبة لقعدته الثابتة يمين لو دخل من الشمال،
+       * والباب بيقفل وراه، ثم تبديل لجسم القاعد بنفس الموضع
+       * والوضعية فلا قفزة بصرية. */
+      const k = smooth01(rideAnim.stageT / DOOR_TIMING.close);
+      const seatWorld = taxiLocalToWorld(taxiPose(),
+        rideAnim.side * BACK_SEAT.x + (BACK_SEAT.x - rideAnim.side * BACK_SEAT.x) * k,
+        BACK_SEAT.z);
+      mesh.position.set(seatWorld.x, BACK_SEAT.y, seatWorld.z);
+      mesh.rotation.y = player.heading + Math.PI;
+      poseSit(mesh, now, seatPoseOpts(mesh));
+      if (rideAnim.stageT >= DOOR_TIMING.close) {
+        if (rideAnim.cancelled) { // إلغاء وهو بيقعد: الباب يفتح ويخرج راجعًا
+          doorState.target = 1; slice?.event?.('door');
+          rideAnim.from = { x: cur.x, y: cur.y, z: cur.z, rot: mesh.rotation.y };
+          setStage('exitBack');
+        } else {
+          mesh.visible = false;
+          rideAnim = null;
+          slice?.event?.('passengerIn'); // باب اتقفل وحزام: خبطة واحدة
+        }
+      }
     }
-    const target = rideAnim.stage === 'rear'
-      ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, -2.9)
-      : rideAnim.stage === 'front'
-      ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, 2.9)
-      : rideAnim.stage === 'staging'
-      ? taxiLocalToWorld(taxiPose(), rideAnim.side * 1.55, 0.95)
-      : rearDoorPoint(taxiPose(), rideAnim.side);
-    const cur = rideAnim.mesh.position;
-    const hurry = Math.abs(player.speed) > 0.35 ? 1.6 : 1;
-    const step = walkStep({ x: cur.x, z: cur.z, heading: rideAnim.mesh.rotation.y },
-      target, dt, 1.45 * hurry);
-    rideAnim.phase += Math.hypot(step.x - cur.x, step.z - cur.z) * 4.2;
-    rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
-    rideAnim.mesh.rotation.y = step.heading;
-    poseWalk(rideAnim.mesh, rideAnim.phase);
-    if (step.done) {
-      if (rideAnim.stage === 'rear' || rideAnim.stage === 'front') rideAnim.stage = 'staging';
-      else if (rideAnim.stage === 'staging') rideAnim.stage = 'door';
-      else { rideAnim.mesh.visible = false; rideAnim = null;
-        slice?.event?.('passengerIn'); } // r70 passengerIn باب+حزام أصلًا: door قبله خبطة مضاعفة كل مشوار
-    }
-  } else { // نزول: مشي للوجهة ثم تلويح للتاكسي ثم اختفاء
-    const cur = rideAnim.mesh.position;
-    if (rideAnim.stage === 'walk') {
-      const step = walkStep({ x: cur.x, z: cur.z, heading: rideAnim.mesh.rotation.y },
-        rideAnim.target, dt, 1.25);
-      rideAnim.phase += Math.hypot(step.x - cur.x, step.z - cur.z) * 4.2;
-      rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
-      rideAnim.mesh.rotation.y = step.heading;
-      poseWalk(rideAnim.mesh, rideAnim.phase);
-      if (step.done || rideAnim.t > 20) { rideAnim.stage = 'wave'; rideAnim.t = 0; } // r65: نزول لوجهة بعيدة لا يتلوّح من نص الطريق بعد 4ث
+  } else { // نزول: باب يفتح، زحف لجهته، خروج بجسمه، مشي وتلويح
+    if (rideAnim.stage === 'door') {
+      const k = smooth01(rideAnim.stageT / DOOR_TIMING.open);
+      const seatX = BACK_SEAT.x + (rideAnim.side * BACK_SEAT.x - BACK_SEAT.x) * k;
+      const seatWorld = taxiLocalToWorld(taxiPose(), seatX, BACK_SEAT.z);
+      mesh.position.set(seatWorld.x, BACK_SEAT.y, seatWorld.z);
+      mesh.rotation.y = player.heading + Math.PI;
+      poseSit(mesh, now, seatPoseOpts(mesh));
+      if (rideAnim.stageT >= DOOR_TIMING.open) {
+        rideAnim.from = { x: cur.x, y: cur.y, z: cur.z, rot: mesh.rotation.y };
+        setStage('exit');
+      }
+    } else if (rideAnim.stage === 'exit') {
+      const k = smooth01(rideAnim.stageT / DOOR_TIMING.exit);
+      const door = rearDoorPoint(taxiPose(), rideAnim.side);
+      const doorY = groundYAt(door.x, door.z, roadCenters);
+      mesh.position.set(
+        rideAnim.from.x + (door.x - rideAnim.from.x) * k,
+        rideAnim.from.y + (doorY - rideAnim.from.y) * k,
+        rideAnim.from.z + (door.z - rideAnim.from.z) * k);
+      mesh.rotation.y = angleLerp(rideAnim.from.rot,
+        Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
+      poseSit(mesh, now, seatPoseOpts(mesh));
+      if (rideAnim.stageT >= DOOR_TIMING.exit) {
+        doorState.target = 0; // الباب يقفل وراه وهو ماشي
+        rideAnim.t = 0;
+        setStage('walk');
+      }
+    } else if (rideAnim.stage === 'walk') {
+      if (walkRideMesh(rideAnim.target, dt, 1.25) || rideAnim.t > 25) {
+        rideAnim.t = 0; setStage('wave');
+      }
     } else {
-      rideAnim.mesh.lookAt(player.pos.x, cur.y, player.pos.z);
-      poseWave(rideAnim.mesh, now);
-      if (rideAnim.t > 1.1) endAlight(rideAnim.mesh);
+      mesh.lookAt(player.pos.x, cur.y, player.pos.z);
+      poseWave(mesh, now);
+      if (rideAnim.stageT > 1.1) endAlight(mesh);
     }
   }
 }
@@ -1165,7 +1317,7 @@ function roadPoint() { // راكب على الرصيف (7.8م من المحور�
   const side = rnd() < .5 ? 7.8 : -7.8; // r69 رصيفا الشارع لا الشرقي/الجنوبي فقط
   return vertical ? new THREE.Vector3(lane + side, 0, s) : new THREE.Vector3(s, 0, lane + side);
 }
-let offerCandidate = null, offerTimer = 0, offerSeq = 0, offersLive = false, offerFlipDelivery = false; // r72 تناوب راكب/دليفري: تطبيق الدليفري كان بلا مصدر عروض
+let offerCandidate = null, offerTimer = 0, offerSeq = 0, offersLive = false, offerFlipDelivery = false, offerAge = 0; // r72 تناوب راكب/دليفري: تطبيق الدليفري كان بلا مصدر عروض
 const roadDist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z); // مسافة طريق على شبكة الشوارع: عرض مستقيم كان العداد يصدم سقفه في ثلثي المشاوير
 function freezeFare(cand, mult = 1) { // r80 شروط الأجرة تتجمد لحظة العرض: economy.json متأخر كان يعيد تسعير مشوار مقبول ويقفز بالعداد/السقف/البقشيش
   if (Number.isFinite(cand.fareBaseFrozen) && Number.isFinite(cand.farePer)) { // r81 حفظ جزئي/فاسد بلا quote/cap كان يطلع أجرة وبقشيش NaN وفلوس NaN وشراء مجاني
@@ -1305,11 +1457,26 @@ function activePassengerPos() { // جسم الراكب الظاهر فعلًا: 
   if (rideAnim?.kind === 'alight') return (rideAnim.mesh ?? seatedPassenger).position;
   return game.passenger && game.phase === 'pickup' ? game.passenger.at : null;
 }
+/* القعود الفعلي (نهاية مرحلة enter): هنا بس يبدأ العداد
+ * والوجهة ومرحلة الشريحة. إلغاء أثناء الدخول = لا مشوار،
+ * والراكب يخرج راجعًا في updateRideAnim. */
+function finishBoarding() {
+  const P = game.passenger;
+  if (!P || game.phase !== 'boarding') return;
+  game.phase = 'dropoff'; game.tripDist = 0; game.fare = P.fareBaseFrozen; // بشروط العرض المجمدة r80
+  game.fareCap = P.fareCapFrozen; fareCapWarned = false;
+  setBeacon(P.to, 0x69f0ae);
+  $('objective').textContent = `🧭 ودّي ${P.name} لـ ${P.dest} — العداد شغال`;
+  $('jobText').textContent = `في المشوار: ${P.name} ← ${P.dest} — سقف العداد ${Math.round(game.fareCap)} ج`;
+  if (offersLive) slice.setJobStage('dropoff', { sound: false }); // صوت القفل عند تمام قفل الباب
+  persist(); slice?.notify?.('messages', `${P.name} ركب رايح ${P.dest}`);
+  say(P.name, P.lines[0], 5); lineTimer = 9;
+}
 function clearPassenger() {
   const wasDelivery = game.passenger?.kind === 'delivery';
   game.passenger = null; game.phase = 'pickup'; game.fare = 0; game.tripDist = 0; game.fareCap = Infinity;
-  if (rideAnim?.kind === 'board') rideAnim = null; // إلغاء أثناء مشي الركوب يوقفه
-  passengerMesh.visible = false;
+  if (rideAnim?.kind === 'board') abortBoarding(); // إلغاء أثناء الركوب: يرجع ماشيًا لا يختفي
+  if (rideAnim?.mesh !== passengerMesh) passengerMesh.visible = false;
   if (heroMode === 'foot' && game.started) { setBeacon(player.pos, 0x42a5f5); $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; }
   else { hideBeacon(); $('objective').textContent = game.started ? '🚖 مستني عرض راكب أو دليفري على الموبايل…' : '🚖 ابدأ الوردية عشان يجيلك راكب'; }
   $('jobText').textContent = wasDelivery ? 'مفيش طلب دلوقتي — العرض الجاي على موبايل البطل' : 'مفيش راكب دلوقتي — العرض الجاي على موبايل البطل';
@@ -1360,8 +1527,12 @@ function maybeOfferPassenger(dt) {
   const phone = slice?.touha?.phone;
   if (phone?.dead || (Number.isFinite(phone?.battery) && phone.battery <= 0.05)) { offerTimer = 2; return; } // موبايل ميت: لا عروض تنتهي صامتًا، اشحن في العربية
   if (phone?.offer && (!offerCandidate || (offerCandidate.offerId !== phone.offer.id && 'r:' + offerCandidate.offerId !== phone.offer.id))) { offerTimer = 2; return; } // r85 عرض مستعاد/مجهول لا يُدفن بمرشح جديد منتظر وراه
-  if (!offerCandidate) { offerCandidate = offerFlipDelivery ? makeDeliveryCandidate() : makePassengerCandidate(); offerFlipDelivery = !offerFlipDelivery; } // r72 تناوب فعلي لا دليفري بالصدفة
-  if (offerCandidate.offered) { offerTimer = 2; return; }
+  if (!offerCandidate) { offerCandidate = offerFlipDelivery ? makeDeliveryCandidate() : makePassengerCandidate(); offerFlipDelivery = !offerFlipDelivery; offerAge = 0; } // r72 تناوب فعلي لا دليفري بالصدفة
+  if (offerCandidate.offered) { // نتيجة مجهولة/ضائعة لا تقفل العروض للأبد: العرض ينتهي في 30ث، وبعدها بمهلة نصفّر المرشح ونسترد
+    offerAge += dt;
+    if (offerAge > 35) { offerCandidate = null; offerAge = 0; schedulePassengerOffer(2);
+      toast('عرض علّق من غير نتيجة — صفّرناه ومستني عرض جديد 🚖'); }
+    return; }
   const pickupM = Math.round(roadDist(player.pos, offerCandidate.at));
   const tripM = Math.round(roadDist(offerCandidate.at, offerCandidate.to));
   const fare = offerCandidate.fareQuote; // r80 رقم العرض هو المجمد نفسه
@@ -1371,7 +1542,7 @@ function maybeOfferPassenger(dt) {
   const r = slice.offer({ id: offerCandidate.offerId, kind: offerCandidate.kind === 'delivery' ? 'delivery' : 'job',
     text: offerCandidate.kind === 'delivery' ? `📦 طلب من ${offerCandidate.shopName} يتوصل لـ ${offerCandidate.dest}` : `${offerCandidate.name} عايز يروح ${offerCandidate.dest}`, fare, expiresIn: 30,
     pickupM, tripM, dest: offerCandidate.dest, etaMin, dirArrow });
-  if (r?.ok) offerCandidate.offered = true; else offerTimer = 2;
+  if (r?.ok) { offerCandidate.offered = true; offerAge = 0; } else offerTimer = 2;
 }
 function handleOfferResult(r) {
   if (saveStale) return; // r75 نتيجة عرض من تبويب قديم لا تكشف راكبًا فوق الحي
@@ -1379,14 +1550,22 @@ function handleOfferResult(r) {
   const sameId84 = raw => raw === id || (typeof raw === 'string' && 'r:' + raw === id); // r84 هوية قانونية r: في الشريحة وخام عند المضيف: إلغاء مستعاد بصورة الهاش يطابق راكبه
   if (r?.cancelled) {
     if (sameId84(game.passenger?.offerId)) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
-      clearPassenger(); if (wasDropoff && !wasDelivery) startAlighting(alightAt); // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
+      const boardingMesh = rideAnim?.kind === 'board';
+      clearPassenger(); if (wasDropoff && !wasDelivery && !boardingMesh) startAlighting(alightAt); // إلغاء أثناء قفل الباب: جسم الركوب نفسه يخرج راجعًا، لا جسم قاعد مكرر // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
       const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
     else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; schedulePassengerOffer(3); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد
     return;
   }
-  if (!offerCandidate || !sameId84(offerCandidate.offerId)) { if (r?.accepted) { slice?.setJobStage?.('cancelled'); schedulePassengerOffer(3); } return; } // r82 قبول بلا مرشح لا يبتلع صامتًا ويزرع يتيمًا
+  if (!offerCandidate || !sameId84(offerCandidate.offerId)) {
+    // نتيجة مجهولة/قديمة (id لا يطابق مرشحًا ولا راكبًا): تصفير
+    // المرشح المعلّق واسترداد العروض، لا قفل للأبد (تدقيق C)
+    if (offerCandidate?.offered) offerCandidate = null;
+    offerAge = 0;
+    if (r?.accepted) slice?.setJobStage?.('cancelled'); // r82 قبول بلا مرشح لا يزرع يتيمًا
+    schedulePassengerOffer(3);
+    return; }
   if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; revealPassenger(passenger); toastSaved(persist(), passenger.kind === 'delivery' ? `قبلت طلب ${passenger.shopName} 📦 روح استلمه` : `قبلت ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه`); } // r67 توست نجاح لا يطمس تحذير حفظ مرة واحدة
-  else { offerCandidate = null; schedulePassengerOffer(r?.expired ? 4 : 4); } // رفض/انتهاء: عرض تالي بعد مهلة قصيرة
+  else { offerCandidate = null; offerAge = 0; schedulePassengerOffer(4); } // رفض/انتهاء/نتيجة مجهولة الشكل: تصفير واسترداد
 }
 function setBeacon(pos, color) {
   beacon.visible = true; beaconRing.visible = true;
@@ -1947,9 +2126,11 @@ function toggleHeroMode() {
       poured = Math.min(game.jerrycanLiters, Math.max(0, tank - vehicle.fuelLiters));
       if (poured > 0.01) { vehicle.fuelLiters += poured; game.jerrycanLiters -= poured;
         player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); persist(); refreshHUD(); } }
-    if (game.passenger) { setBeacon(game.phase === 'pickup' ? game.passenger.at : game.passenger.to, game.phase === 'pickup' ? 0xffd54f : 0x69f0ae);
+    if (game.passenger) { setBeacon(game.phase === 'dropoff' ? game.passenger.to : game.passenger.at, game.phase === 'dropoff' ? 0x69f0ae : 0xffd54f);
       $('objective').textContent = game.passenger.kind === 'delivery'
         ? (game.phase === 'pickup' ? `📦 استلم الطلب من ${game.passenger.shopName} — اقف جنبه` : `📦 وصّل الطلب لـ ${game.passenger.dest} — العداد شغال`)
+        : game.phase === 'boarding'
+        ? `🚪 ${game.passenger.name} بيركب — ثبّت مكانك لحد ما يقعد ويقفل الباب`
         : game.phase === 'pickup'
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
@@ -2591,14 +2772,12 @@ function step(dt) {
     if (!foot && player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35
         && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z)) { // راكب رصيف: نطاق أوسع، وبلا ركوب عبر ركن مبنى
       game.comfort = clamp(100 - player.damage * .3, 55, 100); // راحة تبدأ عند الركوب، وضرر العربية المتراكم يبان في راحة الراكب فالتصليح له مقابل
-      game.phase = 'dropoff'; game.tripDist = 0; game.fare = P.fareBaseFrozen; // العداد ظاهر من أول المشوار وبشروط العرض المجمدة r80
-      game.fareCap = P.fareCapFrozen; fareCapWarned = false; // r60 سقف بمسافة الطريق + r80 مجمد لحظة العرض لا عند الركوب
-      startBoarding(P.at); // يمشي للباب الخلفي ويقعد في الكنبة، لا يختفي
-      setBeacon(P.to, 0x69f0ae);
-      $('objective').textContent = `🧭 ودّي ${P.name} لـ ${P.dest} — العداد شغال`;
-      $('jobText').textContent = `في المشوار: ${P.name} ← ${P.dest} — سقف العداد ${Math.round(game.fareCap)} ج`;
-      if (offersLive) slice.setJobStage('dropoff', { sound: false }); // صوت الركوب عند قعوده فعلًا في updateRideAnim
-      persist(); slice?.notify?.('messages', `${P.name} ركب رايح ${P.dest}`); say(P.name, P.lines[0], 5); lineTimer = 9;
+      game.phase = 'boarding'; game.tripDist = 0; game.fare = 0; game.fareCap = Infinity; // العداد لا يبدأ إلا بعد القعود (finishBoarding)
+      startBoarding(P.at); // يمشي للباب، الباب يفتح، يدخل ويقعد، الباب يقفل
+      setBeacon(P.at, 0xffd54f);
+      $('objective').textContent = `🚪 ${P.name} بيركب — ثبّت مكانك لحد ما يقعد ويقفل الباب`;
+      $('jobText').textContent = `بيركب: ${P.name} ← ${P.dest} — العداد يبدأ بعد القعود`;
+      persist();
     }
   } else if (P && !foot && game.phase === 'dropoff') {
     lineTimer -= dt;
@@ -2815,8 +2994,8 @@ function drawMinimap() {
   if (heroMode === 'foot' && game.started) { const ft = footTarget();
     if (ft.kind === 'food') dot(ft.x, ft.z, '#69f0ae', 7); } // أقرب أكل علامة خضراء وقت الجوع
   if (game.passenger) {
-    const t = game.phase === 'pickup' ? game.passenger.at : game.passenger.to;
-    dot(t.x, t.z, game.phase === 'pickup' ? '#ffd54f' : '#69f0ae', 8); // r65: أصفر استلام وأخضر وجهة زي الشعاع
+    const t = game.phase === 'dropoff' ? game.passenger.to : game.passenger.at;
+    dot(t.x, t.z, game.phase === 'dropoff' ? '#69f0ae' : '#ffd54f', 8); // r65: أصفر استلام وأخضر وجهة زي الشعاع
   }
   if (heroMode === 'foot') { const h = heroPos();
     c.fillStyle = '#42a5f5'; c.fillRect((player.pos.x + CITY / 2 + 20) * k - 7, (player.pos.z + CITY / 2 + 20) * k - 7, 14, 14); // التاكسي مربع أزرق لا يتلخبط مع راكب أصفر
@@ -2880,7 +3059,7 @@ function animate() {
     heroPoseT += dt; poseIdle(heroMesh, heroPoseT);
   }
   let navT = heroMode === 'foot' && game.started ? footTarget()
-    : game.passenger ? (game.phase === 'pickup' ? game.passenger.at : game.passenger.to) : null;
+    : game.passenger ? (game.phase === 'dropoff' ? game.passenger.to : game.passenger.at) : null;
   let navLabel = null;
   if (!navT && game.started && heroMode === 'drive') { // بلا راكب: بنزين/أكل قليل يوجّهك قبل ما تقف
     if (player.fuel <= 15) { navT = { x: GAS.x + 16, z: GAS.z + 16 }; navLabel = 'البنزينة ⛽ فوّل'; }
@@ -2933,7 +3112,7 @@ function animate() {
     }
   }
   if (navT) {
-    sliceNavTarget.label = navLabel ?? (heroMode === 'foot' ? navT.label : game.phase === 'pickup' ? `${game.passenger.name} رايح ${game.passenger.dest}` : game.passenger.dest);
+    sliceNavTarget.label = navLabel ?? (heroMode === 'foot' ? navT.label : game.phase === 'dropoff' ? game.passenger.dest : `${game.passenger.name} رايح ${game.passenger.dest}`);
     sliceNavTarget.x = navT.x; sliceNavTarget.z = navT.z;
     sliceNavTarget.foot = heroMode === 'foot';
     sliceFrame.navTarget = sliceNavTarget;
@@ -2963,7 +3142,7 @@ function animate() {
     const ph = slice?.phone;
     if (ph?.job) { ph.job.fareCap = game.phase === 'dropoff' ? game.fareCap : undefined; ph.job.comfort = game.phase === 'dropoff' ? game.comfort : undefined;
       let why = '';
-      if (game.passenger && heroMode === 'drive') { const P = game.passenger, tgt = game.phase === 'pickup' ? P.at : P.to;
+      if (game.passenger && heroMode === 'drive') { const P = game.passenger, tgt = game.phase === 'dropoff' ? P.to : P.at;
         const isDel = P.kind === 'delivery' && game.phase === 'pickup';
         if (player.pos.distanceTo(tgt) < (isDel ? 8 : 7) && !(player.pos.distanceTo(tgt) < (isDel ? 8 : 5.6) && Math.abs(player.speed) < 0.35 && (isDel || segClear(player.pos.x, player.pos.z, tgt.x, tgt.z))))
           why = Math.abs(player.speed) >= 0.35 ? 'اقف خالص جنبه 🛑' : player.pos.distanceTo(tgt) >= (isDel ? 8 : 5.6) ? 'قرّب أكتر واقف جنبه' : 'في حاجز — لف من الشارع'; }
@@ -3013,7 +3192,7 @@ function animate() {
     seatedPassenger.visible = game.started && !!game.passenger && game.passenger.kind !== 'delivery' // r77 لا راكب شبحي في الكنبة أثناء الدليفري
       && game.phase === 'dropoff' && rideAnim?.kind !== 'board';
     if (seatedPassenger.visible)
-      poseSit(seatedPassenger, performance.now() / 1000, { seatHeight: BACK_SEAT.seatHeight });
+      poseSit(seatedPassenger, performance.now() / 1000, seatPoseOpts(seatedPassenger));
   }
   seatedHero.visible = game.started && heroMode === 'drive' && camMode !== 3; // مقصورة: رأس/جسم البطل مخفي، الطارة والتابلوه بس
   { // موبايل المثبت: في المهد وهو سايق، شاشته منورة وهو مفتوح وحي بس

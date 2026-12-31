@@ -117,5 +117,25 @@ check("atlas wired lazy with flat fallback",
   src.includes("vehicle-atlas.webp") && src.includes("loadVehicleAtlas") &&
   src.includes("SRGBColorSpace"));
 
+// data/vehicles.json dimensions are the implemented bodies
+// (audit C): length/width/height/wheelbase per class.
+{
+  const data = JSON.parse(readFileSync(
+    new URL("../data/vehicles.json", import.meta.url), "utf8"));
+  const map = { taxi_sedan: "car", microbus: "microbus",
+    truck: "truck", delivery_motorbike: "motorcycle" };
+  for (const [cls, type] of Object.entries(map)) {
+    const b = data.classes[cls].body, spec = TRAFFIC_BODY_SPECS[type];
+    check(`vehicles.json ${cls} dims = implemented`,
+      b.length_m === spec.length && b.width_m === spec.width
+      && b.height_m === spec.height);
+    if (WHEELS[type]) {
+      const zs = WHEELS[type].map(w => w[1]);
+      check(`vehicles.json ${cls} wheelbase = implemented`,
+        Math.abs(b.wheelbase_m - (Math.max(...zs) - Math.min(...zs))) < 1e-9);
+    }
+  }
+}
+
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

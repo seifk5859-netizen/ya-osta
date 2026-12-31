@@ -1,21 +1,38 @@
 /* اختبارات راكب الكنبة ومشي الركوب/النزول (شهد). */
 import assert from 'node:assert';
-import { BACK_SEAT, REAR_DOOR, RIDE_WALK_SPEED, taxiLocalToWorld,
+import { BACK_SEAT, DOOR_TIMING, REAR_DOOR, RIDE_WALK_SPEED,
+  seatLeanForHeight, smooth01, taxiLocalToWorld,
   rearDoorSide, rearDoorPoint, walkStep }
   from '../src/characters/passenger-ride.mjs';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 
-/* القعدة على الكنبة الحقيقية وتحت السقف: حوض poseSit عند
- * seatHeight+0.11 فوق أصل المجموعة، والتاج فوق الحوض بنحو
- * (1.72-0.94)م بمقياس طول الراكب 1.74/1.72. */
-assert.ok(BACK_SEAT.z > 0.78 && BACK_SEAT.z <= 0.86 && BACK_SEAT.y <= 0.16, 'القعدة لقدام ولتحت: مؤخرة الرأس لا تعبر مستوى الزجاج الخلفي');
+/* القعدة على الكنبة بلا غوص (تدقيق C): أصل الجسم على أرضية
+ * الخلفية، المؤخرة على سطح الوسادة المنزّلة، القدم على
+ * الأرضية، والتاج تحت السقف بميلان محسوب بطول الراكب. */
+assert.ok(BACK_SEAT.z > 0.78 && BACK_SEAT.z <= 0.86, 'القعدة على النصف الأمامي من الوسادة');
 assert.ok(Math.abs(BACK_SEAT.x) < 0.68, 'القعدة داخل عرض الكنبة');
+assert.equal(BACK_SEAT.y, BACK_SEAT.floorY, 'أصل الجسم على الأرضية لا تحتها');
+assert.ok(Math.abs(BACK_SEAT.floorY + BACK_SEAT.seatHeight - BACK_SEAT.cushionTopY) < 1e-9,
+  'seatHeight هو فرق الوسادة عن الأرضية بالضبط');
 const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.11;
-assert.ok(Math.abs(hipsY - 0.58) < 0.01, 'حوض الراكب غائص 20مم زيادة مقابل خلوص الزجاج');
-const crownY = hipsY + (1.726 - 0.94) * (1.74 / 1.72);
-assert.ok(crownY < BACK_SEAT.roofY - 0.02, 'تاج أطول راكب تحت السقف بهامش');
-assert.ok(hipsY < BACK_SEAT.cushionTopY, 'الغوص المعلن: الحوض تحت سطح الوسادة');
+assert.ok(Math.abs((hipsY - 0.11) - BACK_SEAT.cushionTopY) < 1e-9,
+  'المؤخرة على سطح الوسادة: لا غوص');
+for (const h of [1.52, 1.66, 1.74]) {
+  const lean = seatLeanForHeight(h);
+  const crownY = hipsY + 0.786 * (h / 1.72) * Math.cos(lean);
+  assert.ok(crownY < BACK_SEAT.roofY - 0.015, `تاج طول ${h} تحت السقف بميلان ${lean.toFixed(2)}`);
+  assert.ok(lean >= 0 && lean < 0.65, 'ميلان معقول لا انحناء كامل');
+}
+assert.ok(seatLeanForHeight(1.74) > seatLeanForHeight(1.52), 'الأطول يميل أكثر');
+assert.equal(seatLeanForHeight(NaN), seatLeanForHeight(1.74), 'طول فاسد = أطول راكب احتياطًا');
+
+/* توقيتات الباب: فتح قبل الدخول وقفل بعده، وتنعيم بلا قفزة */
+assert.ok(DOOR_TIMING.open > 0 && DOOR_TIMING.enter > DOOR_TIMING.open
+  && DOOR_TIMING.close > 0 && DOOR_TIMING.exit > 0, 'مراحل باب/دخول/خروج موجبة');
+assert.equal(smooth01(0), 0); assert.equal(smooth01(1), 1);
+assert.ok(smooth01(0.5) > 0.49 && smooth01(0.5) < 0.51, 'تنعيم متماثل');
+assert.equal(smooth01(NaN), 0, 'مدخل فاسد لا يفتح بابًا');
 
 /* تحويل محلي→عالمي: أمام العربية المحلي -Z هو (-sin h,-cos h) */
 for (const h of [0, Math.PI / 2, Math.PI, -2.3]) {

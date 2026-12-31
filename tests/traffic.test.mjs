@@ -4,6 +4,7 @@ import {
   buildLaneGraph, positionOnEdge, chooseNextEdge,
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, planHostTraffic, VEHICLE_TYPES, typeFromDraw,
+  pairLength, vehicleLength,
 } from '../src/roads/traffic.mjs';
 
 let passed = 0;
@@ -685,6 +686,68 @@ check('تسارع حر مرتب بالنوع: موتوسيكل>تاكسي>سيا
   const order = ['motorcycle', 'taxi', 'car', 'microbus', 'truck'].map(accelOf);
   for (let i = 0; i + 1 < order.length; i++)
     assert.ok(order[i] > order[i + 1], `ترتيب تسارع ${order.map(a => a.toFixed(2)).join('>')}`);
+});
+
+
+
+check('فجوات زوجية بأطوال حقيقية: شاحنة خلف موتوسيكل تفرمل أبكر من سيدان خلفه (تدقيق C)', () => {
+  assert.equal(pairLength({ type: 'truck' }, { type: 'motorcycle' }), (6.5 + 2.1) / 2);
+  assert.equal(pairLength({ type: 'microbus' }, { type: 'car' }), (5.4 + 4.6) / 2);
+  assert.equal(vehicleLength({ type: 'truck', length: NaN }), 6.5);
+  assert.equal(vehicleLength({ type: 'car', length: 4.6 * 1.22 }), 4.6 * 1.22);
+  const e = graph.edges.find(x => x.vertical && x.dir === 1 && x.lane === 0);
+  // Same centre distance (12m) behind a stopped motorcycle: the
+  // truck-length bumper gap is 12-4.3=7.7m, the sedan's 8.65m.
+  // With the old uniform 4.2 both read 2.8m and the truck body
+  // overlapped. Truck must brake harder (its own IDM params
+  // differ too, so compare each against its free-road accel).
+  // Same IDM params, only body length differs (6.5 truck-length
+  // vs 4.6 sedan): the longer body must brake earlier/harder.
+  const brakeOf = length => {
+    const leader = makeVehicle(e, { type: 'motorcycle', s: 32, speed: 0, cruise: 9 });
+    const v = makeVehicle(e, { type: 'car', s: 20, speed: 3, cruise: 11 });
+    v.length = length;
+    stepTraffic(graph, [v, leader], 1 / 30, mulberry32(5));
+    const free = makeVehicle(e, { type: 'car', s: 20, speed: 3, cruise: 11 });
+    stepTraffic(graph, [free], 1 / 30, mulberry32(5));
+    return free.accel - v.accel;
+  };
+  assert.ok(brakeOf(6.5) > brakeOf(4.6) && brakeOf(4.6) > brakeOf(2.1),
+    'الفرملة الزوجية تكبر مع طول الجسم عند نفس مسافة المركز');
+  // No visual overlap in a mixed platoon after settling: centre
+  // distance never below the pairwise bumper-touch distance.
+  const vs = [
+    makeVehicle(e, { type: 'motorcycle', s: 45, speed: 0, cruise: 9 }),
+    makeVehicle(e, { type: 'truck', s: 34, speed: 8, cruise: 9 }),
+    makeVehicle(e, { type: 'microbus', s: 24, speed: 8, cruise: 10 }),
+    makeVehicle(e, { type: 'car', s: 15, speed: 8, cruise: 11 }),
+  ];
+  let minClear = Infinity;
+  for (let i = 0; i < 30 * 20; i++) {
+    stepTraffic(graph, vs, 1 / 30, mulberry32(i + 1));
+    for (let a = 0; a < vs.length; a++) for (let b = a + 1; b < vs.length; b++)
+      if (vs[a].edge.id === vs[b].edge.id)
+        minClear = Math.min(minClear,
+          Math.abs(vs[a].s - vs[b].s) - pairLength(vs[a], vs[b]));
+  }
+  assert.ok(minClear > -0.05, 'لا تداخل بصري في طابور مختلط: ' + minClear.toFixed(2));
+});
+
+check('طول المضيف الفعلي يشمل مقاس الجسم، وإنشاء بلا تداخل زوجي', () => {
+  for (let seed = 1; seed <= 20; seed++)
+    for (const f of planHostTraffic(graph, 16, hostRnd(seed),
+      { playerPos: HOST_PLAYER, colors: HOST_COLORS })) {
+      const bodyScale = (f.type === 'truck' || f.type === 'microbus') ? 1 : f.scale;
+      assert.ok(Math.abs(f.vehicle.length - VEHICLE_TYPES[f.type].length * bodyScale) < 1e-9,
+        `${f.type} طول فعلي ${f.vehicle.length}`);
+    }
+  for (let seed = 1; seed <= 30; seed++) {
+    const vs = spawnVehicles(graph, 16, mulberry32(seed));
+    const pos = vs.map(v => vehiclePosition(graph, v));
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++)
+      assert.ok(Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z)
+        >= pairLength(vs[i], vs[j]) - 1e-9, 'إنشاء متداخل زوجيًا بذرة ' + seed);
+  }
 });
 
 

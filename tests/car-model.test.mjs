@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CAR_SPEC, PART_COUNTS, _PARTS_FOR_TEST, buildCar, partsForDetail } from "../src/vehicles/car_model.mjs";
+import { CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -117,6 +117,37 @@ check("all 4 wheel pivots at ±trackHalfM",
   u.wheels.map(w => w.parent.position).every(p =>
     Math.abs(Math.abs(p.x) - CAR_SPEC.trackHalfM) < 1e-9 &&
     p.y === CAR_SPEC.wheelRadiusM && Math.abs(p.z) === 1.35));
+
+// Rear doors on hinges (audit C): rows split out of the static
+// merge at high detail, pivot at the front edge, opening swings
+// the rear edge outward; traffic (low) has no pivots.
+{
+  const high = partsForDetail("high", true);
+  for (const side of [-1, 1]) {
+    const rows = rearDoorRows(high, side);
+    check(`rear door rows side ${side}`, rows.length >= 28 && rows.length <= 40);
+    check(`rear door span side ${side}`,
+      rows.every(r => r[3] * side >= 0.74 && r[5] >= 0.3 && r[5] <= 0.98));
+  }
+  check("door pivots present high", !!u.rearDoors.left && !!u.rearDoors.right);
+  check("door hinge at B-pillar line",
+    u.rearDoors.right.position.z === REAR_DOOR_SPEC.hingeZ
+    && u.rearDoors.right.position.x === REAR_DOOR_SPEC.hingeX
+    && u.rearDoors.left.position.x === -REAR_DOOR_SPEC.hingeX);
+  u.setRearDoor(1, 1); u.setRearDoor(-1, 1);
+  check("doors open outward",
+    u.rearDoors.right.rotation.y > 0.9 && u.rearDoors.left.rotation.y < -0.9);
+  u.setRearDoor(1, 0); u.setRearDoor(-1, NaN);
+  check("doors close / corrupt input closes",
+    u.rearDoors.right.rotation.y === 0 && u.rearDoors.left.rotation.y === 0);
+  check("low car: no door pivots",
+    traffic.userData.rearDoors.left === null && traffic.userData.rearDoors.right === null);
+  // Lowered bench: cushion rows (seatFabric, z~1.03) top at REAR_BENCH.
+  const cushion = PARTS.filter(r => MATERIALS[r[0]] === "seatFabric"
+    && Math.abs(r[5] - 1.03) < 0.01 && r[7] > 0.1);
+  const top = Math.max(...cushion.map(r => r[4] + r[7] / 2));
+  check("bench cushion top lowered", Math.abs(top - REAR_BENCH.cushionTopY) < 0.02);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

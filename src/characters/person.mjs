@@ -1336,8 +1336,11 @@ const safeT = t => (Number.isFinite(t) ? t : 0);
    والساق شبه عمودية والقدم مسطحة على الأرض. زاوية الفخذ تُحل من
    ارتفاع الكرسي بحيث يبقى الكاحل عند 0.08م مهما كان الكرسي:
    kneeY = 0.08 + 0.39*cos(0.10)، وcos(thigh) = (hipY-kneeY)/0.43.
-   opts.seatHeight بالمتر (افتراضي 0.45، يُقص 0.28–0.60)،
-   وopts.handsOnThighs افتراضيًا true. */
+   opts.seatHeight بالمتر (افتراضي 0.45، يُقص 0.16–0.60: كنبة
+   التاكسي الخلفية 0.18 فوق أرضيتها بعد تنزيلها)،
+   وopts.handsOnThighs افتراضيًا true، وopts.lean ميلان جذع
+   لقدام بالراديان (راكب بيوطّي تحت سقف واطي، يُقص 0–0.65)
+   موزع على الحوض/العمود/الصدر مع تعويض رأس فلا يبص في حجره. */
 export function poseSit(person, t = 0, opts = {}) {
   const b = person.userData.bones;
   hidePhone(person);
@@ -1346,7 +1349,9 @@ export function poseSit(person, t = 0, opts = {}) {
   const sy = Number.isFinite(person.userData.heightScale) && person.userData.heightScale > 0
     ? person.userData.heightScale : 1;
   const seatWorld = Number.isFinite(opts?.seatHeight)
-    ? Math.max(0.28, Math.min(0.60, opts.seatHeight)) : 0.45;
+    ? Math.max(0.16, Math.min(0.60, opts.seatHeight)) : 0.45;
+  const lean = Number.isFinite(opts?.lean)
+    ? Math.max(0, Math.min(0.65, opts.lean)) : 0;
   const seat = seatWorld / sy; // ارتفاع الكرسي عالمي، والعظام محلية
   const hipY = seat + 0.11; // مفصل الحوض فوق سطح الكرسي بسمك الأرداف
   const kneeY = 0.08 + 0.39 * Math.cos(0.10);
@@ -1362,19 +1367,20 @@ export function poseSit(person, t = 0, opts = {}) {
   b.footR.rotation.x = -0.04 + 0.07 * Math.max(0, Math.sin(t * 2.6)) ** 2; // هز قدم خفيف
   b.footL.rotation.y = -0.10;
   b.footR.rotation.y = 0.14;
-  b.hips.rotation.x = 0.04;
-  b.spine.rotation.x = 0.05;
-  b.chest.rotation.x = 0.04 + 0.010 * breath;
+  b.hips.rotation.x = 0.04 + lean * 0.25;
+  b.spine.rotation.x = 0.05 + lean * 0.35;
+  b.chest.rotation.x = 0.04 + lean * 0.40 + 0.010 * breath;
+  if (b.neck) b.neck.rotation.x = -lean * 0.30;
   b.head.rotation.y = 0.16 * Math.sin(t * 0.35); // بيتفرج على الشارع
-  b.head.rotation.x = 0.03;
+  b.head.rotation.x = 0.03 - lean * 0.25; // تعويض: الوجه لقدام لا لتحت
   if (opts?.handsOnThighs === false) {
     b.upperArmL.rotation.z = -0.16;
     b.upperArmR.rotation.z = 0.16;
     b.forearmL.rotation.x = -0.18;
     b.forearmR.rotation.x = -0.18;
   } else {
-    b.upperArmL.rotation.x = 0.02; // كوع بجانب الجسم والساعد هو العامل
-    b.upperArmR.rotation.x = 0.06;
+    b.upperArmL.rotation.x = 0.02 - lean * 0.45; // مع الميلان الكف يفضل على الفخذ
+    b.upperArmR.rotation.x = 0.06 - lean * 0.45;
     b.upperArmL.rotation.z = 0.08;
     b.upperArmR.rotation.z = -0.08;
     b.forearmL.rotation.x = -0.88; // كف مسطحة على الفخذ
