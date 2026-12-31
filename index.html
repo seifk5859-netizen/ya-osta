@@ -67,7 +67,8 @@
   @media (max-width:640px){#top{min-width:160px;max-width:160px;padding:8px 10px}#top h1{display:none}#top .rating{display:none} /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */ /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
   @media (max-height:420px){#top h1{display:none}#top .row{line-height:1.35}#top .stat{line-height:1.3} /* r85 لوحة علوي بخط كبير كانت تركب المينيماب 26px في landscape قصير */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
-  @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
+  @media (max-width:640px){#objective{top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;text-align:center;font-size:14px;padding:7px 12px;max-width:calc(100vw - 196px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r86 حبة الهدف كانت تركب لوحة الفلوس وزر الموبايل في 360px: عمود أيسر تحت الصف العلوي */
+  @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}#objective{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -96,6 +97,7 @@
       <li data-at="75">⏳ الموبايل والتحكم</li>
       <li data-at="92">⏳ الرسوميات والصوت</li>
     </ul>
+    <p id="yaLoadSlow" hidden role="status" style="background:#2a2110;border:1px solid #ffb300;color:#ffe082;border-radius:12px;padding:10px;line-height:1.8;font-size:14px"></p>
     <p id="yaLoadError" hidden style="background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:12px;padding:12px;line-height:1.8"></p>
     <button id="yaLoadStart" disabled style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;min-height:52px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200;opacity:.45">بنحمّل… ⏳</button>
     <button id="yaLoadRetry" hidden style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة المحاولة 🔄</button>
@@ -113,6 +115,7 @@
   var pctEl = document.getElementById('yaLoadPct');
   var stageEl = document.getElementById('yaLoadStage');
   var errEl = document.getElementById('yaLoadError');
+  var slowEl = document.getElementById('yaLoadSlow'); var loadT0 = Date.now(), lastProgressAt = Date.now(); // r86 ركود بعد 20% كان بلا مخرج للأبد (seq551)
   var startBtn = document.getElementById('yaLoadStart');
   var retryBtn = document.getElementById('yaLoadRetry');
   var newGameBtn = document.getElementById('yaLoadNewGame');
@@ -121,7 +124,7 @@
   var arabicDigits = {'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9};
   function setPct(next, stage) {
     if (failed) return;
-    pct = Math.max(pct, Math.min(100, Math.round(next)));
+    var nextPct = Math.max(pct, Math.min(100, Math.round(next))); if (nextPct > pct) lastProgressAt = Date.now(); pct = nextPct; // r86 التقدم الفعلي بس يصفّر مؤقت الركود
     bar.style.width = pct + '%';
     wrap.setAttribute('aria-valuenow', String(pct));
     pctEl.textContent = pct + '%';
@@ -190,9 +193,12 @@
   addEventListener('unhandledrejection', function () {
     if (!ready && pct < 20) fail('وحدة اللعبة ما بدأتش. اتأكد من النت ودوس إعادة المحاولة.');
   });
-  setTimeout(function () {
-    if (!ready && !failed && pct < 20) fail('التحميل طول عن اللازم، غالبًا الشبكة بطيئة أو ملف ما وصلش. دوس إعادة المحاولة.');
-  }, 60000);
+  var stallTimer = setInterval(function () { // r86 أي مرحلة تركد 45ث لها retry صريح، وبعد 20ث إرشاد بلا قتل تحميل شغال (لعب seq548 احتاج 60-90ث)
+    if (ready || failed) { clearInterval(stallTimer); if (slowEl) slowEl.hidden = true; return; }
+    var idleS = Math.round((Date.now() - lastProgressAt) / 1000), totalS = Math.round((Date.now() - loadT0) / 1000);
+    if (idleS >= 45) { clearInterval(stallTimer); fail('التحميل وقف عند ' + pct + '% من ' + idleS + ' ثانية بلا تقدم. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.'); return; }
+    if (slowEl && totalS >= 20) { slowEl.hidden = false; slowEl.textContent = 'التحميل بطيء (' + totalS + ' ثانية، وصلنا ' + pct + '%) — الشبكة غالبًا ضعيفة. سيبه يكمل، ولو وقف التقدم 45 ثانية هتظهر إعادة المحاولة.'; }
+  }, 5000);
   startBtn.addEventListener('click', function () {
     if (!ready) return;
     var b = document.getElementById('startBtn');
@@ -272,7 +278,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r85 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
+const BUILD_STAMP = 'build r86 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1462,7 +1468,7 @@ function hudSet(id, prop, value) {
   const el = hudEls[id] ??= $(id);
   if (prop === 'text') el.textContent = value; else el.style.width = value;
 }
-let lastSpeedKmh = -1, lastGearTxt = ''; let gearboxMode = 'auto', manualGear = 1, engineStalled = false; // r71 seq432 فتيس، معلن قبل HUD
+let lastSpeedKmh = -1, lastGearTxt = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت let gearboxMode = 'auto', manualGear = 1, engineStalled = false; // r71 seq432 فتيس، معلن قبل HUD
 function refreshHUD() {
   hudSet('money', 'text', `${Math.floor(game.money).toLocaleString('en-US')} ج`); // فواصل آلاف: رقم كبير لا يُقص في صف المحفظة
   hudSet('rating', 'text', game.rating.toFixed(1));
@@ -2148,6 +2154,10 @@ function step(dt) {
       if (!fareCapWarned && Number.isFinite(game.fareCap) && game.fare >= game.fareCap - .01) {
         fareCapWarned = true; toast(`العداد وصل آخره للمشوار ده (${Math.round(game.fareCap)} ج) 🧭 كمّل للوجهة على طول`); } } // سقف معلن مرة لا وقوف صامت
     player.fuel = clamp(vehicle.fuelLiters / tankLiters(vehicle) * 100, 0, 100); // البنزين من خزان النموذج
+    { const wantMove86 = game.started && !gamePaused && (gas || brake) && Math.abs(player.speed) < 0.05; // r86 دوسة بلا حركة 3.5ث = تلميح بالسبب الأرجح مرة كل 12ث
+      stuck86 = wantMove86 ? stuck86 + dt : 0; stuckHint86 = Math.max(0, stuckHint86 - dt);
+      if (stuck86 >= 3.5 && stuckHint86 <= 0) { stuckHint86 = 12; stuck86 = 0;
+        toast(hand ? 'العربية واقفة: فرامل اليد لسه شغالة 🅿️ دوس مسافة/زرها لفكها' : vehicle.fuelLiters <= 0 ? 'العربية واقفة: مفيش بنزين ⛽ انزل هات جركن أو فوّل' : engineStalled ? 'العربية مبطّلة ✋ دوس دبرياش وبنزين عشان تدور' : gearboxMode === 'manual' && manualGear === 0 ? 'العربية في المور 🕹️ امسك دبرياش وحط الأول بـE' : gearboxMode === 'manual' && clutchIn ? 'الدبرياش مدوس 🦶 سيّبه بالراحة مع البنزين عشان تتحرك' : 'العربية مش بتتحرك 🚖 جرّب ترجع سنة أو لف الدركسيون، يمكن لازقة في حاجة'); } }
   } else { vehicle.speed = 0; player.speed = 0; player.steer = 0; } // التاكسي مركون والبطل بره
   game.energy = clamp(game.energy - dt * .06, 0, 100); // r82 رفاعي seq526: 0.22 كانت 100→0 في 7.6د بلا مجهود؛ 0.06 = 27.8د ووجبة تشتري ربع ساعة (توازن معلن لحكم سيف)
   { var prevHour85 = game.hour; const prevHour = prevHour85; game.hour = (game.hour + dt / 150) % 24; // اليوم الكامل ~ ساعة لعب

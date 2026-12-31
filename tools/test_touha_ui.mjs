@@ -4763,7 +4763,7 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
   ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
      'r84 tarab oud ends before next tick, no swallowed notes on low');
   const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx84.includes("build r85") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
+  ok(idx84.includes("build r86") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
      && idx84.includes('touha/hero.mjs') && (idx84.match(/fetchpriority="low"/g) || []).length === 9,
      'r85 build stamp + hero preload + slice fetchpriority low (seq501)');
   ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
@@ -4848,3 +4848,20 @@ console.log(`touha ui tests round84: ${n}/${n} passed`);
      'r85 door search segment-checked, closing sign corrected');
 }
 console.log(`touha ui tests round85: ${n}/${n} passed`);
+
+// جولة 86: ركود تحميل بعد 20%، حبة هدف لا تركب HUD، تلميح عربية واقفة بسرعة صفر
+{
+  const fs86 = await import('node:fs');
+  const idx86 = fs86.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx86.includes('build r86') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
+     && idx86.includes('if (nextPct > pct) lastProgressAt = Date.now();'),
+     'r86 loader stall watchdog any pct + slow hint without killing progress');
+  ok(!idx86.includes('pct < 20) fail') || idx86.includes('idleS >= 45'),
+     'r86 loader no longer only fails below 20 percent');
+  ok(idx86.includes('#objective{top:calc(64px') && idx86.includes('max-width:calc(100vw - 196px'),
+     'r86 objective pill decluttered below top row on narrow screens');
+  ok(idx86.includes('stuck86 >= 3.5') && idx86.includes('فرامل اليد لسه شغالة')
+     && idx86.includes('العربية في المور') && idx86.includes('stuckHint86 = 12'),
+     'r86 stuck-at-zero hint names handbrake/fuel/stall/neutral/clutch, throttled');
+}
+console.log(`touha ui tests round86: ${n}/${n} passed`);
