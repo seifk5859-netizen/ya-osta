@@ -622,11 +622,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // cd: تمويل مدفون -180 (حافة سقف موقف + ظهر إعلان + ظهر
   // لوحة اسم، 3x30 صندوقًا) و4 مقاطع بايات جديدة +128
   // فchunkTris 120982-52=120930، هامش 70 تحت سقف 121000.
-  assert.ok(city.stats.chunkTris <= 120930,
-    `chunkTris ${city.stats.chunkTris} فوق 120930 بعد بايات الركن cd`);
-  assert.equal(city.stats.parkingBays, 72);
-  assert.equal(city.stats.parkingBayQuads, 96);
-  assert.equal(city.stats.parkingBayTris, 192);
+  // ce: تمويل مدفون -120 (ظهور صفراء لافتات المطب داخل
+  // الحمراء، 60 شريحة) و5 مقاطع بايات جديدة +160
+  // فchunkTris 120930+40=120970، هامش 30 تحت سقف 121000.
+  assert.ok(city.stats.chunkTris <= 120970,
+    `chunkTris ${city.stats.chunkTris} فوق 120970 بعد بايات الركن ce`);
+  assert.equal(city.stats.parkingBays, 132);
+  assert.equal(city.stats.parkingBayQuads, 176);
+  assert.equal(city.stats.parkingBayTris, 352);
+  assert.equal(city.stats.bumpSignQuadBoxes, 60);
+  assert.equal(city.stats.bumpSignTris, 180 * 10 - 120);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -1438,9 +1443,9 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
 
-test('بايات ركن cd: 72 باي 6 مقاطع جانبية بره الزبرا والرئيسي ممنوع الوقوف', () => {
+test('بايات ركن ce: 132 باي 11 مقطعًا جانبيًا بره الزبرا والرئيسي ممنوع الوقوف', () => {
   const bays = planParkingBays();
-  assert.equal(bays.length, 72);
+  assert.equal(bays.length, 132);
   for (const b of bays) {
     assert.ok([-120, -60, 60, 120].includes(b.road)); assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
     assert.ok(Math.abs(b.off) + b.width / 2 <= 7, 'داخل الأسفلت لحد البردورة');
@@ -1452,8 +1457,8 @@ test('بايات ركن cd: 72 باي 6 مقاطع جانبية بره الزب�
         b.z - b.len / 2 >= cz + 13.5 - 1e-9, `باي عند z=${b.z} قريب من تقاطع ${cz}`);
     assert.ok(b.road !== 0, 'لا بايات على الرئيسي أصفر/أسود');
   }
-  assert.equal(bays.filter(b => b.side < 0).length, 36);
-  assert.equal(bays.filter(b => b.side > 0).length, 36);
+  assert.equal(bays.filter(b => b.side < 0).length, 66);
+  assert.equal(bays.filter(b => b.side > 0).length, 66);
   for (const r of [-120, -60, 60, 120])
     assert.ok(bays.some(b => b.road === r), `لا بايات على x=${r}`);
 });
