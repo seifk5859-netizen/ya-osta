@@ -177,8 +177,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   });
 
   let lastOfferResolveAt = -1e9, guardedOfferKey = null, lastResolvedKey = null; // الحارس لأي عرض جديد بعد حسم: مترقّي أو مضيف عرضه في callback الرفض
+  let offerRefusalAt124 = 0, offerRefusalKey124 = ''; // offerRefusal124 رد العرض كان صامتًا في stale/بوز/حارس350 وبطارية ميتة من الكيبورد، والبانر مكتوب عليه Y/N فاللاعب يحسب المفتاح بايظ (بند طلب بلا Y/N المفتوح)
+  const refuseOffer124 = (key, text) => { msg.textContent = text; const now124 = Date.now(); if (key !== offerRefusalKey124 || now124 - offerRefusalAt124 >= 2000) { offerRefusalKey124 = key; offerRefusalAt124 = now124; try { onToast?.(text); } catch {} } render(true); }; // offerRefusal124 سبب الرفض بتوست مرئي بلا إيموجي جديد (توفو عربي مفتوح)، وخنق ثانيتين لنفس السبب فدوس Y المتكرر لا يعيد إعلان aria-live
   const respondUi = (accept, viaKeyboard = false) => { // r67 حارس 350ms يسري على الكيبورد أيضًا: N مزدوجة كانت ترفض عرضًا مترقّيًا لم يُقرأ
-    if (destroyed || hudPaused || hudStale || (Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
+    if (destroyed) return;
+    if (hudStale) { refuseOffer124('stale', 'تبويب قديم — حدّث الصفحة عشان ترد على العرض'); return; } // offerRefusal124 بانر stale ظاهر ومكتوب عليه Y/N وكان الرد صامتًا
+    if (hudPaused) { refuseOffer124('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان ترد على العرض'); return; } // offerRefusal124 بوز لا يبتلع الرد بصمت
+    if (Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__')) { refuseOffer124('guard', 'عرض جديد لسه واصل — اقراه الأول وبعدين رد عليه'); return; } // offerRefusal124 حارس350 كان صامتًا فيُحسب Y/N بايظًا
     const seenKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; // هوية العرض اللي اللاعب شافه وداس عليه
     const seenTerms = phone.offer ? [phone.offer.fare, phone.offer.text, phone.offer.dest, phone.offer.pickupM, phone.offer.tripM, phone.offer.etaMin].join('|') : null; // r69 شروط مقروءة
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
@@ -542,7 +547,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return; // كتابة في حقل لا تقبل عرضًا
     if (e.key === 'Escape' && phone.open) { e.stopPropagation?.(); confirmSend = null; closePhone(phone); /* r78 Esc يقفل الموبايل بس لا يبوز معاه */ try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
     if (phoneKey && e.code === phoneKey) { e.preventDefault?.(); togglePhone(); return; } // مفتاح موبايل اختياري يختاره المضيف فاضيًا عنده
-    if (phone.offer && !batteryDead(phone) && !hudPaused && !hudStale && (e.code === 'KeyY' || e.code === 'KeyN')) { // r77 Y/N لا يخترق بوز/stale ويفتح تطبيقًا ورا القائمة // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل
+    if (phone.offer && (e.code === 'KeyY' || e.code === 'KeyN')) { // r77 Y/N لا يخترق بوز/stale ويفتح تطبيقًا ورا القائمة // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل // offerRefusal124 الشرط القديم كان يستبعد dead/paused/stale قبل الرد فالدوسة تختفي بصمت
+      if (hudStale) { refuseOffer124('stale', 'تبويب قديم — حدّث الصفحة عشان ترد على العرض'); return; }
+      if (hudPaused) { refuseOffer124('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان ترد على العرض'); return; }
+      if (batteryDead(phone)) { refuseOffer124('battery', 'الموبايل فصل شحن — اشحنه في العربية عشان ترد على العرض'); return; } // offerRefusal124 بانر مخفي على ميت، ودوسة Y/N تستحق سببًا مكتوبًا لا صمتًا
       const offerApp = phone.offer.kind === 'delivery' ? 'delivery' : 'job';
       if (phone.open && phone.app !== offerApp) { openApp(phone, offerApp); msg.textContent = 'فتحتلك تطبيق العرض — شوفه ودوس Y قبول أو N رفض 🚖'; try { onToggle?.(true); } catch {} render(true); return; } // r72 Y لا يرفض بصمت: يفتح تطبيق العرض
       respondUi(e.code === 'KeyY', true); } // ديسكتوب: قبول/رفض بلا ماوس وانت سايق WASD

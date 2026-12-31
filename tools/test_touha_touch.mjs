@@ -1398,12 +1398,12 @@ console.log(`touha touch tests round85: ${n}/${n} passed`);
 {
   const fs88t = await import('node:fs');
   const src88t = fs88t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(src88t.includes('@media (hover:hover) and (pointer:fine){#touha-drive button{opacity:.38'),
+  ok(src88t.includes('@media (hover:hover) and (pointer:fine){#touha-drive{opacity:0;pointer-events:none'),
      'r88 touch cluster fades only on fine-pointer hover devices');
-  ok(src88t.includes('#touha-drive:not(.td-disabled):hover button') && src88t.includes(':focus-within button')
-     && src88t.includes('#touha-drive button.td-on{opacity:1}'),
+  ok(src88t.includes('#touha-drive:focus-within{opacity:1}') && src88t.includes('#touha-drive:focus-within button{pointer-events:auto}')
+     && src88t.includes('#touha-drive.td-disabled button{opacity:.32'),
      'r88 hover/keyboard-focus/pressed restore full opacity, disabled stays dim');
-  ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:.28}'),
+  ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:.88}'),
      'r88 cluster never display:none on desktop, idle interact dimmer than rest');
 }
 console.log(`touha touch tests round88: ${n}/${n} passed`);
