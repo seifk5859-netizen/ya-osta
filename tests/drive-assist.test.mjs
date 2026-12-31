@@ -516,7 +516,7 @@ test('ped throttle cut: gas held travels, stops short, returns gradually (r213)'
     let flatRolling = 0, minGap = Infinity, prevSpeed = v.speed, rows = [];
     for (let i = 0; i < 600; i++) {
       const prevTravel = travel;
-      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, handbrake: false, steer: 0, grade: 0 }, dt);
+      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1, handbrake: false, steer: 0, grade: 0 }, dt);
       travel += v.speed * dt; ahead -= v.speed * dt;
       const hit = pedBlocksDrive(ahead, 0, 1, v.speed);
       if (hit) {
@@ -577,7 +577,7 @@ test('ped entering corridor: early detection, no emergency freeze (r218)', () =>
       let detectT = null, entryGap = null, freeze = 0, flat = 0, minGap = Infinity;
       for (let i = 0; i < 600; i++) {
         const prevTravel = travel;
-        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1,
           handbrake: false, steer: 0, grade: 0 }, dt);
         travel += v.speed * dt; ahead -= v.speed * dt; t += dt;
         const side = 2.7 - 1.4 * t;
@@ -649,7 +649,7 @@ test('ped entering corridor: along-axis walker velocity (r224)', () => {
       let detectT = null, entryGap = null, freeze = 0, flat = 0, minGap = Infinity;
       for (let i = 0; i < 900; i++) {
         const prevTravel = travel;
-        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1,
           handbrake: false, steer: 0, grade: 0 }, dt);
         travel += v.speed * dt; ahead -= v.speed * dt; t += dt;
         ahead -= comp * dt; // walker closes along the axis too
@@ -721,7 +721,7 @@ test('measured walker velocity: aside-stepping counts, jumps do not (r228)', () 
       let ahead = 10, side = 2.2, t = 0, scale = 1, held = false;
       let mvx = 0, mvz = 0, detectT = null, entryGap = null, minGap = Infinity;
       for (let i = 0; i < 900; i++) {
-        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1,
           handbrake: false, steer: 0, grade: 0 }, dt);
         ahead -= v.speed * dt; t += dt;
         const dispSide = -0.8 * dt; side += dispSide;
@@ -799,7 +799,7 @@ test('ped emergency clamp: late entry travels to floor, speed agrees (r230)', ()
       let flatRolling = 0, cappedFrames = 0, minGap = Infinity;
       for (let i = 0; i < 900; i++) {
         const prevTravel = travel;
-        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1,
           handbrake: false, steer: 0, grade: 0 }, dt);
         const proposed = v.speed * dt;
         travel += proposed; ahead -= proposed; t += dt;
@@ -870,7 +870,7 @@ test('ped predictive clamp: late predict keeps full margin, honest speed (r234)'
     let scale = 1, held = false, flatRolling = 0, cappedFrames = 0;
     for (let i = 0; i < 900; i++) {
       const prevTravel = travel;
-      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1,
         handbrake: false, steer: 0, grade: 0 }, dt);
       const proposed = v.speed * dt;
       travel += proposed; ahead -= proposed; t += dt; side += sideVel * dt;
@@ -952,7 +952,7 @@ test('ped drive reach: along-axis approach extends detection (r236)', () => {
     let cappedFrames = 0, flatRolling = 0, nearMiss = false, gapAtStop = null;
     for (let i = 0; i < 900; i++) {
       const prevTravel = travel;
-      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, creepHold: scale < 1,
         handbrake: false, steer: 0, grade: 0 }, dt);
       const proposed = v.speed * dt;
       travel += proposed; ahead -= proposed; t += dt;
@@ -1021,9 +1021,10 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.ok(revAbove.v.speed < -.1 && revAbove.v.speed > -.14, `reverse .06 ${revAbove.v.speed}`);
   const full = run({ throttle: 1 }, 1);
   assert.ok(full.v.speed > 2.4 && full.v.speed < 2.8, `full launch ${full.v.speed}`);
-  // Mild grade holds from rest; 2% still rolls back.
-  assert.equal(run({ grade: .01 }).v.speed, 0, 'grade 1% holds');
-  assert.ok(run({ grade: .02 }).v.speed < -.4, 'grade 2% rolls back');
+  // Mild grade holds from rest; 2% still rolls back. Manual, so
+  // r308 idle creep (automatic only) does not pull up the grade.
+  assert.equal(run({ grade: .01, manual: true }).v.speed, 0, 'grade 1% holds');
+  assert.ok(run({ grade: .02, manual: true }).v.speed < -.4, 'grade 2% rolls back');
   // Tiny nonzero speed is captured, not bounced across zero.
   for (const s0 of [.001, -.001, .003]) {
     const { v, signChanges } = run({ throttle: .02 }, 2, s0);
@@ -1032,10 +1033,10 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   }
   // Coast to a stop stays monotonic and ends at exactly 0.
   const coast = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
-  coast.speed = 1;
+  coast.speed = 1; coast.gear = 0; // manual neutral: r308 auto creep would hold ~6 km/h
   let last = 1;
   for (let i = 0; i < 60 * 9; i++) {
-    stepVehicle(coast, {}, 1 / 60);
+    stepVehicle(coast, { manual: true }, 1 / 60);
     assert.ok(coast.speed <= last + 1e-12 && coast.speed >= 0, 'coast monotonic');
     last = coast.speed;
   }
@@ -1292,6 +1293,35 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     `reverse lift-off settles near idle speed ${rev306.kmh.toFixed(1)}`);
   assert.ok(g5 > 43 && g5 < coast303(0) - 5,
     `gear5 60 inside fade, still under neutral: ${g5.toFixed(1)}`);
+  // r308 idle creep, automatic only: in D with every pedal
+  // released the car used to sit at exactly 0 forever. Now it
+  // creeps toward the 1st-gear idle speed (~7 km/h taxi) and
+  // settles just under it against rolling resistance; brake,
+  // handbrake, manual, empty tank and the host ped hold
+  // (creepHold) all keep it at exactly 0, and a loaded car
+  // creeps slower. From rest creep plus static capture holds a
+  // 3% grade and still rolls back on 6%.
+  const creep308 = (input = {}, secs = 10, opts = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, ...opts });
+    if (input._gear !== undefined) v.gear = input._gear;
+    for (let i = 0; i < secs * 60; i++) stepVehicle(v, input, 1 / 60);
+    return v.speed * 3.6;
+  };
+  const creepFlat = creep308();
+  assert.ok(creepFlat > 5 && creepFlat < 7,
+    `auto idle creep settles under idle speed ${creepFlat.toFixed(1)}`);
+  assert.equal(creep308({ brake: 0.8 }), 0, 'brake holds against creep');
+  assert.equal(creep308({ handbrake: true }), 0, 'handbrake holds against creep');
+  assert.equal(creep308({ manual: true, _gear: 1 }), 0, 'manual never creeps');
+  assert.equal(creep308({ creepHold: true }), 0, 'ped hold stops creep');
+  assert.equal(creep308({}, 10, { fuelLiters: 0 }), 0, 'empty tank never creeps');
+  const creepLoaded = creep308({}, 10, { loadKg: 500 });
+  assert.ok(creepLoaded > 3.5 && creepLoaded < creepFlat,
+    `loaded creep slower ${creepLoaded.toFixed(1)} vs ${creepFlat.toFixed(1)}`);
+  assert.equal(creep308({ grade: 0.03 }), 0, 'creep holds 3% grade from rest');
+  assert.ok(creep308({ grade: 0.06 }) < -1, '6% grade still rolls back');
+  assert.ok(creep308({ grade: 0.01 }) > 3, 'creep climbs 1% grade');
   // Class top speed drives frac: a 130 km/h microbus restored at
   // 32 km/h is in 2nd at ~2523, not the taxi's 2050.
   const bus295 = restoreVehicle(
