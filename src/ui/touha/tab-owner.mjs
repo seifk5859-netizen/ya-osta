@@ -53,7 +53,7 @@ export function monotonicTotalHours(current, stored) {
 // لازم تعدي بـreload يقرأ الأحدث، لا كتابة حالة قديمة فوق تقدم حي.
 export function saveDivergedFromLoaded(loaded, stored, selfId) {
   if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return false;
-  if (selfId && stored.tabId === selfId) return false;
+  /* r256 نسخة مكررة بنفس الهوية تقدّمت بالحفظ: اختصار نفس tabId كان يفك stale ويكتب الحالة القديمة فوق تقدمها؛ التباعد بالجسم نفسه */
   try { return JSON.stringify(stored) !== JSON.stringify(loaded ?? {}); }
   catch { return true; }
 }

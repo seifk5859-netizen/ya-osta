@@ -70,7 +70,7 @@ ok(aud194.includes('gain: 0.07') && aud194.includes('gain: 0.08'), 'r195 gear cl
 ok(tch194.includes('#minimap{bottom:calc(145px') && tch194.includes('td-manual) #minimap{bottom:calc(206px'), 'r195 minimap not buried under phone mount/dialogue');
 ok(tch194.includes('@media (max-width:640px) and (min-height:421px){#objective'), 'r195 landscape objective not trapped at top120');
 ok(idx.includes('Math.min(2.37,'), 'r195 run gait amplitude cap matches step, no 35.7% foot slide');
-ok(aud194.includes('hornPulse: 0.185') && aud194.includes('indicatorOn: 0.14'), 'r214 horn pulse sums to held 0.32, relay under idle');
+ok(aud194.includes('hornPulse: 0.185') && aud194.includes('indicatorOn: 0.22'), 'r214 horn pulse sums to held 0.32, relay under idle');
 const hc195 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc195.includes("doorLeft > 0 ? 'door' : gearLeft") && hc195.includes("mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }"), 'r195 door grip works on car entry too');
 ok(hud184.includes("'manual' ? 300 : 241"), 'r195 offer banner cap reserves speedometer portrait');
@@ -98,7 +98,7 @@ ok(sw197.includes('./src/characters/clips.mjs') && sw197.includes('phone-wallpap
 ok(idx.includes('#start .card>p:not(#saveState,#modesNextStep,#installHint){order:12}'), 'r204 save/next-step not buried');
 ok(hud184.includes('top:calc(32px + 104px*var(--tp-text,1)'), 'r204 portrait pill below top panel');
 ok(aud.includes('comp.knee.value = 5') && aud.includes('Math.min(1.4, 0.8 + load * 0.5'), 'r204 compressor ceiling + Q cap');
-ok(aud.includes('priorityRoom(3, 2)') && aud.includes('Math.min(0.09, 1.2 / d)'), 'r204 gear/indicator 3 voices, traffic horn slope');
+ok(aud.includes('priorityRoom(3, 2)') && aud.includes('Math.min(0.09, 1.8 / d)'), 'r204 gear/indicator 3 voices, traffic horn slope');
 ok(mov184.includes('-0.03 * step * effort'), 'r204 run stamina');
 ok(tch194.includes('if (!state.held.left?.size && !state.held.right?.size)'), 'r204 analog steer survives mode switch');
 ok(idx.includes('const score = d < 35 ? 70 - d : d;') && idx.includes('if (r?.queued) return;'), 'r204 delivery no farm, expiredQueued keeps accepted');
@@ -106,7 +106,7 @@ ok(idx.includes('seatedGearTimer = 0; seatedLastGear = vehicle.gear;'), 'r204 gh
 ok(hud184.includes('panel.scrollTop = 0') && hud184.includes('Number.isFinite(hnum(x.delta))'), 'r204 phone scroll + ledger delta');
 
 ok(idx.includes('نتيجة مجهولة/مكررة: تجاهل كامل'), 'r207 unknown offer result ignored');
-ok(idx.includes('gas && !brake && manualDrive'), 'r208 gas+brake brake wins');
+ok(idx.includes('gas && !brake && !hand && manualDrive'), 'r208 gas+brake brake wins');
 ok(!sw197.includes('await self.skipWaiting()') && !sw197.includes('self.clients.claim()'), 'r207 SW no mid-load takeover');
 ok(sw197.includes('res.arrayBuffer()'), 'r207 SW timeout covers body');
 ok(idx.includes('#driveRadioBtn{left:calc(174px') && !idx.includes('td-below-offer{top:calc(100dvh - 128px)'), 'r214 dead jobstrip/dialogue cascade rules removed');
@@ -128,7 +128,7 @@ ok(idx.includes('slice?.heroCtl?.grip'), 'r214 ghost hand hide actually wired');
 ok(idx.includes('* 137.5'), 'r214 HUD wheel angle matches 3D wheel');
 ok(idx.includes("player.speed >= -2.8"), 'r214 auto reverse latch to 10kmh');
 ok(idx.includes('DATA.fareBase * mult') && idx.includes('pickupM / 300'), 'r214 delivery base x mult, honest ETA');
-ok(idx.includes('max(190px,calc(100dvh - 453px))') && idx.includes('body #start .card{padding-bottom:90px'), 'r214 phone panel floor + start card padding alive');
+ok(idx.includes('max-height:min(262px,calc(100dvh - 320px))') && idx.includes('body #start .card{padding-bottom:90px'), 'r214 phone panel floor + start card padding alive');
 ok(aud.includes('comp.threshold.value = -4.5') && aud.includes('gain: AUDIO_LEVELS.hornPulse, sustain: true'), 'r214 compressor + horn pulse levels');
 ok(mov208.includes('k213'), 'r214 wall slide no double displacement');
 ok(sw197.includes("hd213.delete('content-encoding')"), 'r214 SW strips gzip headers off decoded body');
@@ -297,17 +297,56 @@ ok(idx.includes('#resumeBtn{position:sticky') && !idx.includes('#pause .card but
 // r252 فحوص من عدسات الجولة: استعادة ما مسحه دريناج r251 + سلوكيات
 ok(idx.includes('.ya-modes{grid-template-columns:repeat(3,1fr)') && idx.includes('#driveGearboxBtn,body:has(#pause[style*="flex"]) #driveRadioBtn{display:none!important}'), 'r252 restored modes 3col + gearbox/radio hidden over pause');
 ok(sw185.includes('مفيش اتصال') && sw185.includes('scopePath252') && sw185.includes("parseInt(a.match(/r(\\d+)/)"), 'r252 restored sw offline page + deep-path guard + numeric cache sort');
-ok(idx.includes('max-height:560px){body #gearGate,body #rpmWrap{display:none!important}') && idx.includes('body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden])) #minimap,body:has(#touha-phone.tp-mounted'), 'r252 short portrait objective/minimap not buried');
-ok(aud.includes('api.setRadio(st252)') && aud.includes('!!radioTimer') && aud.includes("freq: 2600, freqEnd: 1900, q: 4"), 'r252 radio revives after ctx reopen + brake audible in cabin');
-{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'}); tch231.reduceTouchEvent(s,{type:'down',pointerId:2,control:'gas'});
-  for (const c of ['gearUp','gearDown','gearUp']) tch231.reduceTouchEvent(s,{type:'slide',pointerId:2,control:c});
-  ok(s.fired.length===1 && s.fired[0]==='gearUp', 'r252 gear slide back-and-forth fires once per touch, got '+s.fired.join(',')); }
+ok(idx.includes('max-height:560px){body #gearGate,body #rpmWrap{display:none!important}') && idx.includes('body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden]),#touha-nav:not([hidden])) #minimap,body:has(#touha-phone.tp-mounted'), 'r252 short portrait objective/minimap not buried');
+ok(aud.includes('api.setRadio(st252)') && aud.includes('!!radioTimer') && aud.includes("freq: 2600, freqEnd: 1900, q: 1.8"), 'r252 radio revives after ctx reopen + brake audible in cabin');
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'});
+  for (const c of ['gearUp','gearDown','gearUp']) tch231.reduceTouchEvent(s,{type:'slide',pointerId:1,control:c});
+  ok(s.fired.length===1 && s.fired[0]==='gearUp', 'r256 clutch-finger gear slide back-and-forth fires once per touch, got '+s.fired.join(',')); }
 { const st=phn231.createPhoneState(); const r1=phn231.sendFamilyNeeds(st); const r2=phn231.sendFamilyNeeds(st);
   ok(r1.ok && r1.sent===180 && st.wallet===60 && !r2.ok && r2.reason==='nothing_needed' && st.wallet===60, 'r252 family needs sent once, no double debit'); }
 { const hero=mov231.createHeroState(); const box={minX:2,maxX:5,minZ:-5,maxZ:5};
   for(let i=0;i<600;i++) mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[box]);
   ok(Math.abs(hero.x-1.65)<0.01, 'r252 hero stops at wall radius, x='+hero.x.toFixed(3)); }
 ok(idx.includes('offer: null, nextOffer: null, activeJob: null') && idx.includes("removeItem('ya-charge-at220')"), 'r252 reset clears queued/active + charge cooldown');
-assert.deepEqual(fails229, [], 'r252 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 200, 'r252 expected check count, deletion must not pass silently');
+
+// r256 فحوص من عدسات الجولة الـ12
+ok(!hud184.includes('repeat(5,1fr)') && hud184.includes('.ya-modes{grid-template-columns:repeat(3,1fr)') && hud184.includes('-webkit-line-clamp:2'), 'r256 landscape modes truly 3col in hud, description clamped not hidden');
+ok(idx.includes('body:has(#touha-offer:not([hidden])) #touha-phone:not(.tp-mounted){visibility:hidden}') && idx.includes('body #touha-offer{max-height:calc(100dvh - 345px)') && idx.includes('#touha-nav:not([hidden])) #minimap') && idx.includes('max-height:min(262px,calc(100dvh - 320px))'), 'r256 short portrait accept button not buried, nav hides minimap');
+ok(idx.includes('pc256.scrollTop = 0') && idx.includes("scrollIntoView?.({ block: 'nearest' })") && idx.includes("closest?.('button,summary") && idx.includes("document.getElementById('yaContextLost'))) return; /* r256"), 'r256 pause opens at top, Tab focus visible, summary repeat guard, no pause behind stale/context');
+ok(idx.includes('gas && !brake && !hand && manualDrive') && idx.includes("gearboxMode === 'manual' || gas || player.speed > 0.35") && idx.includes('backKey ? -0.55 : fwdKey') && idx.includes('(rightKey - leftKey) * 0.8'), 'r256 handbrake cuts throttle, gas+brake holds, keyboard walk = touch factors');
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'}); tch231.reduceTouchEvent(s,{type:'down',pointerId:2,control:'gas'});
+  tch231.reduceTouchEvent(s,{type:'slide',pointerId:2,control:'gearUp'});
+  ok(s.fired.length===0 && !tch231.deriveDriveInput(s).gas, 'r256 gas finger sliding to gear does not shift, pedal released'); }
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'});
+  tch231.reduceTouchEvent(s,{type:'slide',pointerId:1,control:'gearUp'}); tch231.reduceTouchEvent(s,{type:'slide',pointerId:1,control:'clutch'}); tch231.reduceTouchEvent(s,{type:'slide',pointerId:1,control:'gearUp'});
+  ok(s.fired.join(',')==='gearUp,gearUp', 'r256 second shift same clutch touch after returning to clutch, got '+s.fired.join(',')); }
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'});
+  tch231.reduceTouchEvent(s,{type:'down',pointerId:2,control:'gearUp'}); tch231.reduceTouchEvent(s,{type:'down',pointerId:3,control:'gearDown'});
+  ok(s.fired.join(',')==='gearUp', 'r256 opposite gear fingers do not both fire, got '+s.fired.join(',')); }
+{ const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'brake'});
+  tch231.reduceTouchEvent(s,{type:'slide',pointerId:1,control:'handbrake'});
+  ok(tch231.deriveDriveInput(s).handbrake===false && s.handbrakeLatch===false, 'r256 sliding onto handbrake does not engage it silently'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:' Delivery ',id:'d256',text:'x',fare:50,expiresIn:30});
+  const r=phn231.respondOffer(st,false,'d256','Delivery');
+  ok(st.offer===null && r.ok && r.offer.kind==='delivery' && phn231.normalizeKind(' Delivery ')==='delivery', 'r256 normalizeKind unified in set/respond'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'a256',text:'x',fare:50,expiresIn:30}); phn231.respondOffer(st,true);
+  const q=phn231.setOffer(st,{kind:'job',id:'b256',text:'y',fare:60,expiresIn:30}); const t=phn231.tickOffer(st,10);
+  ok(q.queued===true && st.offer===null && st.nextOffer?.id==='b256' && st.nextOffer.queuedAge===10 && !t.promoted, 'r256 offer during active job waits queued, age walks, no promotion'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'c256',text:'x',fare:50,expiresIn:30}); phn231.respondOffer(st,true);
+  phn231.setOffer(st,{kind:'job',id:'d256q',text:'y',fare:60,expiresIn:30}); const t=phn231.tickOffer(st,91);
+  ok(t.expiredQueued?.id==='d256q' && st.nextOffer===null, 'r256 queued offer expires reported during active job'); }
+{ const st=phn231.createPhoneState(); phn231.setOffer(st,{kind:'job',id:'e256',text:'x',fare:50,expiresIn:30}); phn231.respondOffer(st,true);
+  phn231.setOffer(st,{kind:'job',id:'f256',text:'y',fare:60,expiresIn:30}); const r=phn231.setJobStage(st,'done');
+  ok(r.ok && r.promoted?.id==='f256' && st.offer?.id==='f256' && st.activeJob===null, 'r256 finishing job promotes queued offer immediately'); }
+{ const to=await import('../src/ui/touha/tab-owner.mjs');
+  ok(to.saveDivergedFromLoaded({tabId:'a',rev:1,money:10},{tabId:'a',rev:2,money:99},'a')===true
+     && to.saveDivergedFromLoaded({tabId:'a',rev:1},{tabId:'a',rev:1},'a')===false, 'r256 same-tabId duplicate diverged by body not identity'); }
+ok(aud231.AUDIO_LEVELS.indicatorOn===0.22 && aud231.AUDIO_LEVELS.indicatorOff===0.19 && aud231.AUDIO_LEVELS.indicatorBody===0.070, 'r256 indicator levels raised from object');
+ok(aud.includes('0.09 + 0.41 * Math.pow(lv, 1.3)') && aud.includes('lv * 0.04 + lv * lv * 0.24') && aud.includes('g0 = 0.025 + ambienceLevel * 0.075') && aud.includes('barkBase256 * 1.5') && aud.includes('noiseBase256 * 1.6'), 'r256 ambience/hum/passby raised, engine spikes from current baseline');
+ok(aud.includes('gain: .17,') && aud.includes('gain: .21,') && aud.includes('gain: .14,') && aud.includes('setTargetAtTime(0.075') && aud.includes('Math.max(0.016, Math.min(0.09, 1.8 / d))'), 'r256 radio stations balanced, static + distant traffic horn audible');
+ok(wire229.includes('Math.floor(phone.battery * 1000) / 1000') && wire229.includes("el.id === 'objective'") && wire229.includes('clipPath') && wire229.includes("saveLocal(true, true, ['offer', 'nextOffer', 'activeJob'])"), 'r256 battery save floors, objective visually hidden, offer transitions saved at once');
+ok(sw185.includes('.slice(0, -2)') && sw185.includes("hd213.delete('vary')") && sw185.includes("request.mode === 'navigate'"), 'r256 sw keeps two previous caches, drops Vary, navigate 404 offline page');
+
+assert.deepEqual(fails229, [], 'r256 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 218, 'r256 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

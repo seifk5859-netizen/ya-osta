@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r256-shahd-1957-2026-12-31';
+const BUILD = 'r257-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -99,7 +99,7 @@ function fetchWithTimeout(request, ms, cacheMode) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   return fetch(request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' })
-    .then(async (res) => { if (res.type === 'opaque' || res.status === 0 || res.status === 204 || res.status === 205 || res.status === 304) { clearTimeout(timer); return res; } /* r231 إعادة بناء الرد كانت ترمي مع opaque/null-body فتكسر الطلب */ const body = await res.arrayBuffer(); clearTimeout(timer); const hd213 = new Headers(res.headers); hd213.delete('content-encoding'); hd213.delete('content-length'); return new Response(body, { status: res.status, statusText: res.statusText, headers: hd213 }); }) /* r214 هيدرز مضغوطة على جسم مفكوك كانت تُخزَّن في الكاش: مخاطرة فشل فك ترميز صامت للخطوط والتكستشرات */
+    .then(async (res) => { if (res.type === 'opaque' || res.status === 0 || res.status === 204 || res.status === 205 || res.status === 304) { clearTimeout(timer); return res; } /* r231 إعادة بناء الرد كانت ترمي مع opaque/null-body فتكسر الطلب */ const body = await res.arrayBuffer(); clearTimeout(timer); const hd213 = new Headers(res.headers); hd213.delete('content-encoding'); hd213.delete('content-length'); hd213.delete('vary'); /* r256 Vary:* كان يكسر cache.put أو يصل كأصل مكسور */ return new Response(body, { status: res.status, statusText: res.statusText, headers: hd213 }); }) /* r214 هيدرز مضغوطة على جسم مفكوك كانت تُخزَّن في الكاش: مخاطرة فشل فك ترميز صامت للخطوط والتكستشرات */
     .catch((err) => { clearTimeout(timer); throw err; }); // r207 المهلة تشمل الجسم لا الـheaders بس، فجسم معلق لا يعلق التثبيت للأبد /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
 }
 
@@ -153,7 +153,7 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
     /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
     return response;
   } catch (err) {
-    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok) return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); return last247; } catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
+    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok) { if (request.mode === 'navigate') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); } return last247; } /* r256 تنقل 404/500 كان نصًا خامًا لا صفحة أوفلاين عربية */ catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
   }
 }
 
@@ -187,7 +187,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       // نمسح كاشات اللعبة القديمة فقط، لا كاشات مشاريع أخرى على نفس الأصل.
       .then((keys) => Promise.all(
-        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort((a, b) => (parseInt(a.match(/r(\d+)/)?.[1] ?? '0', 10) - parseInt(b.match(/r(\d+)/)?.[1] ?? '0', 10))).slice(0, -1) /* r252 استعادة r250: فرز معجمي كان يبقي r999 ويحذف r1000 */ /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
+        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort((a, b) => (parseInt(a.match(/r(\d+)/)?.[1] ?? '0', 10) - parseInt(b.match(/r(\d+)/)?.[1] ?? '0', 10))).slice(0, -2) /* r256 نحتفظ بسابقين فتبويب شغال أقدم ببنائين لا يفقد كاشه */ /* r252 استعادة r250: فرز معجمي كان يبقي r999 ويحذف r1000 */ /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
           .map((k) => caches.delete(k))
       ))
       // r207 بلا clients.claim لنفس سبب خلط النسخ أعلاه

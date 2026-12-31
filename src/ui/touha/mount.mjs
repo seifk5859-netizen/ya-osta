@@ -25,7 +25,7 @@
 import { mountTouchControls } from './touch-controls.mjs';
 import { attachTouhaUi } from './wire.mjs';
 import { createHeroController } from './hero-controller.mjs';
-import { phoneOfferId, restorePhoneState } from './phone-state.mjs';
+import { phoneOfferId, restorePhoneState, normalizeKind } from './phone-state.mjs';
 
 const safe = fn => { try { return fn?.(); } catch { return undefined; } };
 const numStr = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' && (Number.isFinite(+v) || Math.abs(+v) === Infinity) ? +v : NaN); // r67 Symbol/BigInt من المضيف كان يرمي في Math.abs قبل فحص النوع // أرقام dataset النصية وInfinity زي gear/rpm: دعسة Infinity ممتلئة لا سلانسيه
@@ -400,9 +400,9 @@ export function mountTouhaSlice(opts = {}) {
     offer: o2 => { if (destroyed) return { ok: false, reason: 'destroyed' }; // id يُعاد استعماله بعد إلغاء من الشريط/انتهاء: نسيان التوقيع قبل العرض الجديد لو مفيش حي بنفس id، فالقبول التاني يوصل المضيف
       const live = touha.phone?.offer, job = touha.phone?.activeJob;
       const oid = safe(() => o2?.id), okind = safe(() => o2?.kind);
-      if (o2 && oid !== undefined) { const nk = (okind === 'delivery' ? 'delivery' : 'job');
-        const liveSame = live && phoneOfferId(oid) !== null && String(live.id) === String(phoneOfferId(oid)) && (live.kind === 'delivery' ? 'delivery' : 'job') === nk;
-        const jobSame = job && phoneOfferId(oid) !== null && String(job.id) === String(phoneOfferId(oid)) && (job.kind === 'delivery' ? 'delivery' : 'job') === nk;
+      if (o2 && oid !== undefined) { const nk = normalizeKind(okind); /* r256 'Delivery' كانت تنسى توقيع نظام غلط */
+        const liveSame = live && phoneOfferId(oid) !== null && String(live.id) === String(phoneOfferId(oid)) && normalizeKind(live.kind) === nk;
+        const jobSame = job && phoneOfferId(oid) !== null && String(job.id) === String(phoneOfferId(oid)) && normalizeKind(job.kind) === nk;
         if (!liveSame && !jobSame) forgetOffer({ kind: nk, id: oid }); } // id لكل نظام لوحده: طلب job X شغال لا يحجب انتهاء delivery X المعاد، والعكس
       return touha.offer(o2); },
     notify: (ch, text) => touha.notify(ch, text),
@@ -412,7 +412,7 @@ export function mountTouhaSlice(opts = {}) {
     setJobStage: (s, opts) => { const before = touha.phone?.activeJob; const r = touha.setJobStage(s, opts);
       if (r?.ok && (s === 'done' || s === 'cancelled')) forgetOffer(before); return r; /* lensFix151 نسيان توقيع قبل نجاح الإنهاء يفتح قبولًا مزدوجًا */ }, // id معاد استعماله بعد الإنهاء يعيش
     ledger: (label, delta, opts) => touha.ledger(label, delta, opts), setHostStale: v => touha.setHostStale?.(v) ?? false, get hostStale() { return !!touha.hostStale; },
-    restoreJob: job => { const live = touha.phone?.activeJob; const jid = safe(() => job?.id), jkind = safe(() => job?.kind); if (job && jid !== undefined && !(live && phoneOfferId(jid) !== null && String(live.id) === String(phoneOfferId(jid)))) forgetOffer({ kind: jkind === 'delivery' ? 'delivery' : 'job', id: jid }); return touha.restoreJob(job); }, // إلغاء ثانٍ لنفس id مستعاد يصل المضيف
+    restoreJob: job => { const live = touha.phone?.activeJob; const jid = safe(() => job?.id), jkind = safe(() => job?.kind); if (job && jid !== undefined && !(live && phoneOfferId(jid) !== null && String(live.id) === String(phoneOfferId(jid)))) forgetOffer({ kind: normalizeKind(jkind), id: jid }); return touha.restoreJob(job); }, // إلغاء ثانٍ لنفس id مستعاد يصل المضيف
     get settings() { return touha.settings; },
     setSettings: p2 => touha.setSettings(p2),
     setStrap: v => heroCtl.setStrap(v), setMode: m => { const r = heroCtl.setMode(m); if (r?.ok) lastRejectSig = ''; return r; }, setCarry: c => { const r = heroCtl.setCarry(c); if (r?.ok) lastRejectSig = ''; return r; }, // إصلاح مباشر لا يحجب رفضًا جديدًا

@@ -23,7 +23,8 @@ const safeKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashK
 const escapeId = v => typeof v === 'string' && v.length <= 128 && /^(r:)*h\d+#[0-9a-z]+-[0-9a-z]+$/.test(v) ? 'r:' + v : safeKey(v); // الخام القصير بصورة الهاش بس؛ الطويل يُهشّم بلا تهريب // تهريب هوية عرض خام بصورة الهاش بس، لا مفاتيح اليوم
 const storedKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // هوية مخزنة أصلًا لا تُهرَّب تاني عند الاسترجاع // null-prototype/كائن بلا toString كان يرمي في String()
 export const phoneSafeKey = safeKey; // مفتاح يوم: هاش مخزن يفضل نفسه عند إعادة التطبيع فلا يضيع duplicate
-export const phoneOfferId = escapeId; // r73 هوية عرض قانونية: خام بصورة الهاش r: زي setOffer، فمقارنات mount تطابق المخزن
+export const phoneOfferId = escapeId;
+export const normalizeKind = v => typeof v === 'string' && v.trim().toLowerCase() === 'delivery' ? 'delivery' : 'job'; /* r256 تطبيع نوع واحد لكل المسارات: 'Delivery' كانت تاكسي في مسار ودليفري في تاني */ // r73 هوية عرض قانونية: خام بصورة الهاش r: زي setOffer، فمقارنات mount تطابق المخزن
 const locked = (o, k) => { for (let x = o; x && x !== Object.prototype; x = Object.getPrototypeOf(x)) { const d = Object.getOwnPropertyDescriptor(x, k); if (d) return ('writable' in d && !d.writable) || ('get' in d && !d.set); } return false; }; // extensible لكن خاصية read-only/accessor بلا setter: isExtensible وحده كان يعدّي ثم الكتابة ترمي
 const stateLocked = (state, keys) => keys.some(k => locked(state, k));
 const thaw = o => plain(o) && (!Object.isExtensible(o) || Object.keys(o).some(k => locked(o, k))) ? { ...o } : o; // مجمّد أو فيه خاصية مقفولة يُستنسخ قبل التعديل
@@ -151,7 +152,7 @@ export function setOffer(state, offer = {}) {
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
   const kindRaw = get(offer, 'kind'), fareIn = get(offer, 'fare'), expIn = get(offer, 'expiresIn'), idIn = get(offer, 'id'), textIn = get(offer, 'text'), destIn = get(offer, 'dest'), dirIn = get(offer, 'dirArrow'); // r73 لقطة واحدة: getter متغير كان يتحقق بقيمة ويتخزن بغيرها (أجرة 50 تبقى 0)
   if (expIn !== undefined && expIn !== null && Number.isFinite(num(expIn)) && num(expIn) <= 0) return { ok: false, reason: 'offer_expired' }; /* r247 عرض منتهي كان يبعث حيًا 5 ثوانٍ بـMath.max */
-  const kindNorm249 = typeof kindRaw === 'string' ? kindRaw.trim().toLowerCase() : kindRaw; const kind = kindNorm249 === 'delivery' ? 'delivery' : 'job'; /* r250 'Delivery' كانت تتحول صامتًا لعرض تاكسي */
+  const kind = normalizeKind(kindRaw); /* r250 'Delivery' كانت تتحول صامتًا لعرض تاكسي */
   const fareRaw = typeof fareIn === 'string' && fareIn.trim() !== '' ? +fareIn : fareIn;
   if (fareIn === undefined || !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
   if (fareRaw > 0 && Math.round(fareRaw) === 0) return { ok: false, reason: 'bad_offer' }; // أجرة كسرية 0.4 لا تتحول شغلانة مجانية صامتًا // أجرة '1e999'/true كانت تتحول صفرًا وتتقبل شغلانة مجانية
@@ -182,6 +183,7 @@ export function setOffer(state, offer = {}) {
   if (state.offer && !(num(state.offer.expiresIn) > 0)) { const expiredCur = state.offer; state.offer = null; // حالي منتهي بلا tick: ينتهي ويُبلَّغ فورًا لا يقف الجديد منتظرًا وراه
     const p = promoteNextOffer(state);
     if (p) { state.nextOffer = incoming; return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer, expired: expiredCur, promoted: p, expiredQueued: staleFirst }; }
+    if (state.nextOffer) return { ok: false, reason: 'offer_queue_full', offer: null, nextOffer: state.nextOffer, expired: expiredCur, expiredQueued: staleFirst }; /* r256 منتظر محجوب بطلب شغال: الجديد لا يبقى حاليًا غير قابل للقبول */
     state.offer = incoming; return { ok: true, offer: state.offer, expired: expiredCur, expiredQueued: staleFirst }; }
   if (state.offer) { // ضغط شغلانات متزامنة جزء من اللعب: واحد يستنى بدل ما يضيع بصمت
     const staleQ = takeStaleQueued(state); // منتظر ميت >90ث لا يحجز الطابور ولا يرفض الجديد
@@ -192,11 +194,12 @@ export function setOffer(state, offer = {}) {
   }
   if (state.nextOffer) { // منتظر قديم (بطارية ميتة منعت ترقيته): الجديد لا يقفز فوقه أبدًا
     const stale = takeStaleQueued(state);
-    if (stale || staleFirst) { state.offer = incoming; return { ok: true, offer: state.offer, expiredQueued: stale ?? staleFirst }; } // منتظر عدى 90ث يموت ويُبلَّغ، لا يترقّى
+    if (stale || staleFirst) { if (plain(state.activeJob)) { state.nextOffer = incoming; return { ok: true, queued: true, offer: null, nextOffer: state.nextOffer, expiredQueued: stale ?? staleFirst }; } state.offer = incoming; return { ok: true, offer: state.offer, expiredQueued: stale ?? staleFirst }; } // منتظر عدى 90ث يموت ويُبلَّغ، لا يترقّى /* r256 عرض جديد أثناء طلب شغال يستنى منتظرًا لا حاليًا غير قابل للقبول ينتهي */
     if (!promoteNextOffer(state)) return { ok: false, reason: 'offer_queue_full', offer: null, nextOffer: state.nextOffer };
     state.nextOffer = incoming;
     return { ok: true, queued: true, offer: state.offer, nextOffer: state.nextOffer };
   }
+  if (plain(state.activeJob)) { state.nextOffer = incoming; return { ok: true, queued: true, offer: null, nextOffer: state.nextOffer, expiredQueued: staleFirst }; } /* r256 عرض أثناء طلب شغال يستنى، مهلته لا تمشي وهو مستحيل القبول */
   state.offer = incoming; // العرض لا يطمس inbox الرسائل/الدليفري: شارتها من offer.kind في HUD
   return { ok: true, offer: state.offer, expiredQueued: staleFirst };
 }
@@ -204,6 +207,7 @@ function clearOfferNotice() { /* العرض منفصل عن inbox: حسمه لا
 function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني
   if (state.nextOffer && !plain(state.nextOffer)) { state.nextOffer = null; return null; } // r70 منتظر فاسد لا يرمي بعد تعديل الحالة
   if (!state.nextOffer || batteryDead(state)) return null;
+  if (plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') return null; /* r256 منتظر لا يترقى وطلب شغال فينتهي وهو غير قابل للقبول */
   if ((Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
   state.nextOffer = thaw(state.nextOffer); // منتظر مجمّد/مقفول الخصائص يُستنسخ قبل تطبيع مهلته
   state.nextOffer.expiresIn = Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer لحظة الترقية لا تعيش للأبد
@@ -227,6 +231,7 @@ export function tickOffer(state, seconds) {
   // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.
   for (let guard = 0; guard < 4; guard++) {
     if (!state.offer) {
+      if (state.nextOffer && plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed; if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } break; } /* r256 عمر منتظر أثناء طلب شغال يمشي ويُبلَّغ انتهاؤه بعد 90ث لا يتجمد */
       if (state.nextOffer && !batteryDead(state)) {
         expiredQueued = takeStaleQueued(state); // عدى السقف قبل الخطوة: يموت
         if (expiredQueued) { elapsed = 0; break; }
@@ -270,11 +275,11 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
   if (!plain(state.offer)) { try { state.offer = null; } catch {} return { ok: false, reason: 'no_offer' }; }
   if (expectedId !== null && expectedId !== undefined && escapeId(expectedId) !== state.offer.id && expectedId !== state.offer.id)
     return { ok: false, reason: 'stale_offer', offer: state.offer }; // ضغطة على عرض قديم لا تمس الحالي
-  if (expectedKind && expectedKind !== state.offer.kind)
+  if (expectedKind && normalizeKind(expectedKind) !== normalizeKind(state.offer.kind)) /* r256 'Delivery' متوقعة كانت ترفض عرض دليفري حيًا كأنه stale */
     return { ok: false, reason: 'stale_offer', offer: state.offer }; // job انتهى وdelivery بنفس id ترقّى: ضغطة job لا تقبل delivery
   state.offer = thaw(state.offer); // عرض مجمّد/مقفول الخصائص من المضيف لا يرمي عند الحسم
   { const o = state.offer; // حقول حفظ فاسدة لا تدخل الطلب النشط: kind غريب/نص مفقود/مسافات سالبة أو ضخمة/وجهة غير نصية
-    o.kind = o.kind === 'delivery' ? 'delivery' : 'job';
+    o.kind = normalizeKind(o.kind);
     o.id = storedKey(o.id) ?? `${o.kind}-${Date.now()}-${++offerSeq}`;
     o.text = clip(typeof o.text === 'string' && trimSlice(o.text) ? trimSlice(o.text) : (o.kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140);
     for (const k of ['pickupM', 'tripM', 'etaMin']) { const v = num(o[k]); if (Number.isFinite(v) && v >= 0) o[k] = Math.min(1e6, v); else delete o[k]; }
@@ -336,7 +341,7 @@ export function setJobStage(state, stage) {
   const cur = ['pickup','dropoff'].includes(job.stage) ? job.stage : 'pickup';
   if (stage !== 'done' && stage !== 'cancelled' && ['pickup','dropoff'].indexOf(stage) < ['pickup','dropoff'].indexOf(cur))
     return { ok: false, reason: 'stage_regression', job, stage: cur }; // مرحلة لا ترجع لورا
-  if (stage === 'done' || stage === 'cancelled') { state.activeJob = null; return { ok: true, job, stage }; }
+  if (stage === 'done' || stage === 'cancelled') { state.activeJob = null; const promoted = promoteNextOffer(state); return { ok: true, job, stage, promoted, expiredQueued: promoted ? null : takeStaleQueued(state) }; } /* r256 إنهاء الطلب يرقّي المنتظر فورًا لا يستنى tick */
   try { job.stage = stage; } catch { state.activeJob = { ...job, stage }; return { ok: true, job: state.activeJob, stage }; } // طلب مجمّد يُستنسخ لا يرمي
   return { ok: true, job, stage };
 }
@@ -350,7 +355,7 @@ export function restoreJob(state, job = {}) {
   if (!Number.isFinite(fareR) || fareR < 0 || fareR > 1e6 || (fareR > 0 && Math.round(fareR) === 0)) return { ok: false, reason: 'bad_job' }; // أجرة مفقودة/سالبة لا تتغسل صفرًا
   const j = cleanSavedOffer(job); if (!j) return { ok: false, reason: 'bad_job' }; j.id = escapeId(job.id) ?? j.id; // r84 مدخل restoreJob خام زي setOffer لا مخزن: هوية قانونية واحدة فلا عرض شبحي/job_active
   if (plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') {
-    if (state.activeJob.id === j.id && (state.activeJob.kind === 'delivery' ? 'delivery' : 'job') === j.kind)
+    if (state.activeJob.id === j.id && normalizeKind(state.activeJob.kind) === j.kind)
       return { ok: true, duplicate: true, job: state.activeJob }; // retry نفس الطلب: لا ترجيع مرحلة ولا طمس
     return { ok: false, reason: 'job_active', activeJob: state.activeJob }; // حفظ قديم لا يطمس طلبًا شغالًا بصمت
   }
@@ -368,7 +373,7 @@ export function restoreJob(state, job = {}) {
 // والموبايل يبدأ مقفولًا، وdead تُشتق من البطارية لا من علم محفوظ كاذب.
 function cleanSavedOffer(o) {
   if (!plain(o) || storedKey(o.id) === null) return null; // r67 عرض محفوظ بلا هوية: لا اختراع id لعرض شبحي يقبل مالًا لم يرسله المضيف
-  const kind = o.kind === 'delivery' ? 'delivery' : 'job';
+  const kind = normalizeKind(o.kind); /* r256 عرض محفوظ 'Delivery' كان يستعاد تاكسي */
   const fareNum = num(o.fare);
   const out = {
     id: storedKey(o.id),
@@ -401,7 +406,7 @@ export function restorePhoneState(saved) {
     if (Array.isArray(saved.history[ch])) s.history[ch] = saved.history[ch].slice(-50).filter(x => typeof x === 'string' && x.trim()).slice(-5).map(x => clip(x.trim(), 140)); // r66
   for (const ch of ['messages', 'delivery', 'family']) // r69 inbox بلا history: الرسالة القديمة تفضل في السجل لا تتمسح بأول جديدة
     if (s.inbox[ch] && s.history[ch].length === 0) s.history[ch] = [s.inbox[ch]];
-  if (plain(saved.job)) s.job = { kind: saved.job.kind === 'delivery' ? 'delivery' : 'taxi',
+  if (plain(saved.job)) s.job = { kind: normalizeKind(saved.job.kind) === 'delivery' ? 'delivery' : 'taxi',
     text: clip(typeof saved.job.text === 'string' && trimSlice(saved.job.text) ? trimSlice(saved.job.text) : 'راكب مستنيك', 140),
     fare: Math.min(1e6, Math.round(money(saved.job.fare))) };
   if (plain(saved.activeJob) && saved.activeJob.stage !== 'done' && saved.activeJob.stage !== 'cancelled'

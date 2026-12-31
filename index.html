@@ -372,7 +372,7 @@
  .ya-modes{grid-template-columns:repeat(3,1fr);gap:8px} /* r252 استعادة r250: خمسة أعمدة عند740 بطاقة128px وزر اختيار يلتف 6-12 سطرًا */
  #start .ya-mode{padding:9px 8px 7px;border-radius:14px}
  #start .ya-mode h2{font-size:14.5px;margin:0 0 3px}
- #start .ya-mode p{display:none}
+ #start .ya-mode p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.35} /* r256 وصف المودات كان مخفيًا تمامًا لاندسكيب قصير */
  #start .ya-badge{font-size:10.5px;padding:2px 6px}
  #start details summary{min-height:48px;font-size:13.5px}
  #speed{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;width:72px;min-height:0;padding:6px 5px 7px;border-radius:20px}
@@ -396,7 +396,7 @@
 
 @media (max-width:640px) and (min-height:421px){ /* r207 عدسات بورتريه */
  #driveRadioBtn{left:calc(174px + env(safe-area-inset-left,0px));top:calc(64px + env(safe-area-inset-top,0px));width:48px;max-width:48px;overflow:hidden}
- body #touha-phone{padding-top:10px; /* r228 حشو 56 ميت من زمن top64 كان يقطع أول صف تطبيقات واللوحة عند top120 */max-height:min(262px,max(190px,calc(100dvh - 453px)))} /* r214 بورتريه قصير 480 كان سقفه 27px أقل من الحشو فاللوحة تنهار */ body #touha-phone.tp-mounted{padding-top:14px} /* r214 المثبت كان يهدر 46px حشو زر اللوج وهو أسفل اليمين */ /* r208 خصوصية أعلى: ستايل hud المحقون بعده كان يمسح الحشو والسقف فاللوحة تركب اللوج والعداد */
+ body #touha-phone{padding-top:10px; /* r228 حشو 56 ميت من زمن top64 كان يقطع أول صف تطبيقات واللوحة عند top120 */max-height:min(262px,calc(100dvh - 320px)) /* r256 سقف لوحة بورتريه قصير كان يركب عنقود التوجيه */} /* r214 بورتريه قصير 480 كان سقفه 27px أقل من الحشو فاللوحة تنهار */ body #touha-phone.tp-mounted{padding-top:14px} /* r214 المثبت كان يهدر 46px حشو زر اللوج وهو أسفل اليمين */ /* r208 خصوصية أعلى: ستايل hud المحقون بعده كان يمسح الحشو والسقف فاللوحة تركب اللوج والعداد */
  body #touha-steer-hint{left:148px;max-width:124px} body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden])) #touha-steer-hint{display:none} /* r217 تلميح التوجيه كان يرسم فوق نص البانر/الشريط */ @media (max-width:359px){body #touha-steer-hint{max-width:84px} #top{min-width:96px;max-width:96px}} /* r217 عند 320 زر الراديو كان يركب لوحة الفلوس 38px والتلميح يركب المينيماب */ /* r208 نفس الكاسكيد الميت، وعرض 124 لا يركب المينيماب */
  body #start .card{padding-bottom:90px;scroll-padding-bottom:76px} /* r214 الحشو السفلي كان ميتًا: اختصار padding في hud المحقون بعده يمسحه فآخر المحتوى تحت زر البدء اللاصق */
 }
@@ -463,7 +463,7 @@
     body #touha-stamina{left:calc(8px + env(safe-area-inset-left,0px))!important;transform:none!important}
     body #toast{left:calc(166px + env(safe-area-inset-left,0px))!important;right:calc(8px + env(safe-area-inset-right,0px))!important;width:auto!important;max-width:none!important}
     body:has(#toast:not(:empty)) #minimap{visibility:hidden}
-    body:has(#driveWhy:not(:empty)) #speed{visibility:hidden}
+    body:has(#driveWhy:not(:empty)) #speed{opacity:.45} /* r256 سبب الوقوف كان يخفي الغيار وحالة المحرك لحظة الحاجة */
     body:has(#touha-offer:not([hidden])):has(#toast:not(:empty)) #dialogue{opacity:0!important}
     body #driveGearboxBtn{left:calc(172px + env(safe-area-inset-left,0px))!important;width:48px;max-width:48px;overflow:hidden}
     body #touha-phone{width:min(208px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important}
@@ -490,7 +490,8 @@
     body #yaLoader .ya-card{padding-bottom:68px!important;scroll-padding-bottom:68px!important}
   }
   @media (max-width:640px) and (min-height:421px) and (max-height:560px){body #gearGate,body #rpmWrap{display:none!important}body #speed{bottom:calc(186px + env(safe-area-inset-bottom,0px))!important}body #touha-stamina{bottom:calc(170px + env(safe-area-inset-bottom,0px))!important}} /* r252 عداد بورتريه قصير كان يدفن حبة الهدف كلها عند H480 */
-  @media (max-width:640px) and (min-height:421px){body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden])) #minimap,body:has(#touha-phone.tp-mounted:not([hidden])) #minimap{visibility:hidden}body:has(#touha-offer:not([hidden])) #dialogue{opacity:0!important}body #fallbackOffer{max-height:max(170px,calc(100dvh - 425px))!important;overflow:auto!important}} /* r252 بانر/شريط/مثبت كانوا يدفنون المينيماب، وحوار يرسم فوق البانر، واحتياطي بلا سقف يقبل فوق الدواسات */
+  @media (max-width:640px) and (min-height:421px){body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden]),#touha-nav:not([hidden])) #minimap,body:has(#touha-phone.tp-mounted:not([hidden])) #minimap{visibility:hidden}body:has(#touha-offer:not([hidden])) #dialogue{opacity:0!important}body #fallbackOffer{max-height:calc(100dvh - 345px)!important;overflow:auto!important}} /* r252 بانر/شريط/مثبت كانوا يدفنون المينيماب، وحوار يرسم فوق البانر، واحتياطي بلا سقف يقبل فوق الدواسات */
+  @media (max-width:640px) and (min-height:421px) and (max-height:560px){body:has(#touha-offer:not([hidden])) #touha-phone:not(.tp-mounted){visibility:hidden}body #touha-offer{max-height:calc(100dvh - 345px)!important;overflow:auto!important}} /* r256 بانر بورتريه قصير ولوحة موبايل مفتوحة كانا يدفنان زر اقبل تحت الدواسات لحظة القرار */
   @media (forced-colors:active){body #touha-stamina i,body .tp-cell i,body .bar i,body .ya-prepbar i{forced-color-adjust:none}}
 </style>
 <script type="importmap">
@@ -1279,7 +1280,8 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r256-shahd-1957 · 2026-12-31'; // r256/shahd-1957 فوق r255: قياس رؤوس شبكة الحذاء والساق الفعلية في ركوع fixing وإصلاح غوصها المخبوز (seq1233)، بلا إغلاق قبل لعب حي وحكم سيف
+/* r257 فوق r256-shahd-1957 وباقة bq تمارا: بورتريه قصير لا يدفن قبول العرض، مودات لاندسكيب 3 أعمدة فعلًا ووصفها ظاهر، استراحة من أولها وTab مرئي، بنزين+فرامل تثبيت وفرامل يد تقطع الدفع، كيبورد مشي زي اللمس، بلا إغلاق قبل لعب حي وحكم سيف */
+const BUILD_STAMP = 'build r257 · 2026-12-31'; // r257 توحة فوق r256-shahd-1957 وباقة bq تمارا؛ قبلها r255/tamer-1949 فوق r254: نور فرملة مرور بهيستيريسيس -0.6/-0.25 (موتوسيكل -0.4/-0.15) وحد إضاءة أدنى وتنعيم خطي وولعة وقوف speed<0.3 وقاعدة ليلية زي اللاعب، كان الواقف عند إشارة نوره مطفي 99-100% من وقوفه، بلا إغلاق قبل لعب حي وحكم سيف /* // r254 فوق r253: استعادة إصلاحات r250 اللي مسحها دريناج مبني على نسخة أقدم + بورتريه قصير وراديو يرجع وفرامل مسموعة من 12 عدسة توحة، مع حدث عبور الأغطية r252 وركوع شهد r253 محفوظين، بلا إغلاق قبل لعب حي وحكم سيف
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3983,7 +3985,7 @@ function renderNeighbor() {
    ونقرة قصيرة لا تقف عند رفع الصباع. */
 
 /* ============ التحكم ============ */
-addEventListener('keydown', e => { if (e.repeat && (e.code === 'Enter' || e.code === 'Space') && e.target?.closest?.('button')) e.preventDefault(); }, true); /* r228 إمساك Enter كان يسلّح ويؤكد مسح الحفظ/إلغاء الطلب بتكرار المفتاح */ const keys = {}; const deadKey217 = new Set(); addEventListener('keyup', e => deadKey217.delete(e.code)); addEventListener('blur', () => deadKey217.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) deadKey217.clear(); }); /* r228 مفتاح ميت يتسرب عبر Alt+Tab فيبتلع أول ضغطة حقيقية */
+addEventListener('keydown', e => { if (e.repeat && (e.code === 'Enter' || e.code === 'Space') && e.target?.closest?.('button,summary,[role="button"]')) e.preventDefault(); }, true); /* r256 إمساك Enter على summary كان يبدّل التفاصيل بتكرار المفتاح */ /* r228 إمساك Enter كان يسلّح ويؤكد مسح الحفظ/إلغاء الطلب بتكرار المفتاح */ const keys = {}; const deadKey217 = new Set(); addEventListener('keyup', e => deadKey217.delete(e.code)); addEventListener('blur', () => deadKey217.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) deadKey217.clear(); }); /* r228 مفتاح ميت يتسرب عبر Alt+Tab فيبتلع أول ضغطة حقيقية */
 const inputState163 = () => 'keyGas=' + !!(keys.ArrowUp || keys.KeyW) + ' touchGas=' + !!touch?.gas +
   ' keyBrake=' + !!(keys.ArrowDown || keys.KeyS) + ' touchBrake=' + !!touch?.brake +
   ' started=' + game.started + ' paused=' + gamePaused + ' phoneOpen=' + !!slice?.phoneOpen + ' mode=' + heroMode;
@@ -3992,6 +3994,7 @@ const logInput163 = why => window.__yaDiag?.log('INPUT', why + ' ' + inputState1
 let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
 function togglePause() {
   if (!game.started) return;
+  if (!gamePaused && (saveStale || document.getElementById('yaStaleTab') || document.getElementById('yaContextLost'))) return; /* r256 بوز ورا تحذير تبويب/رسوميات كان يفتح استراحة غير مرئية تحبس Tab */
   if (!gamePaused && slice?.phoneOpen) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); // r76 حدث ناقص key وعلى window كان لا يصل HUD: الموبايل فضل مفتوحًا وقبول Y/N أعمى ورا البوز بوز والموبايل مفتوح كان يسيب قبول عرض غير مرئي وصوت شغال ورا الملخص
   gamePaused = !gamePaused;
   if (gamePaused) { for (const k in keys) keys[k] = false; reverseIntent170 = false; logInput163('pause-clear-keys'); } // r163 الفك لا يمسح مفتاحًا لسه ممسوكًا بلا repeat
@@ -4000,7 +4003,7 @@ function togglePause() {
     const debts = Math.round(game.fuelDebt + game.rentDebt + game.installmentDebt);
     $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — بنزين ${Math.round(player.fuel)}% ⛽ — طاقة ${Math.round(game.energy)}% 🍲 — ضرر ${Math.round(player.damage)}% 🔧 — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`; // r85 ملخص قرار بلا بنزين/طاقة/ضرر كان ناقصًا وHUD مخفي تحته
     { const fb = $('pauseModesFeedback'); if (fb) { fb.hidden = true; fb.textContent = ''; } } // رد اختيار قديم لا يظهر كأنه رد دوسة الاستراحة دي
-    { const pEl199 = $('pause'); if (pEl199?.style) pEl199.style.display = 'flex'; } syncPauseDrive197(); persist(); // r197
+    { const pEl199 = $('pause'); if (pEl199?.style) pEl199.style.display = 'flex'; } { const pc256 = document.querySelector('#pause .card'); if (pc256) pc256.scrollTop = 0; } /* r256 الاستراحة كانت ترجع بنفس موضع التمرير فالعنوان والاستئناف تحت الطية */ syncPauseDrive197(); persist(); // r197
   } else { const pEl199 = $('pause'); if (pEl199?.style) pEl199.style.display = 'none'; }
   for (const el of document.querySelectorAll('.hud:not(#pauseBtn):not(#toast),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-look,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer,#wheelHud')) el.inert = gamePaused; /* r242 طارة HUD كانت فوق بطاقة الاستراحة وتبتلع نقراتها */ // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
   $('pauseBtn').textContent = gamePaused ? '▶️' : '⏸️'; $('pauseBtn').setAttribute('aria-label', gamePaused ? 'كمّل الوردية' : 'إيقاف مؤقت وملخص الوردية'); $('pauseBtn').setAttribute('aria-pressed', String(gamePaused)); // r85 زر البوز كان يكذب أثناء الاستراحة
@@ -4016,7 +4019,7 @@ document.addEventListener('keydown', e => { // pauseTab97 توحة: الاستر
   const i97 = items97.indexOf(document.activeElement);
   e.preventDefault();
   const next97 = i97 < 0 ? (e.shiftKey ? items97.length - 1 : 0) : (i97 + (e.shiftKey ? -1 : 1) + items97.length) % items97.length;
-  items97[next97].focus({ preventScroll: true });
+  items97[next97].focus(); items97[next97].scrollIntoView?.({ block: 'nearest' }); /* r256 تركيز Tab كان يروح لزر تحت الطية بلا تمرير فحلقة التركيز تختفي */
 }, true);
 $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
@@ -4968,10 +4971,10 @@ function step(dt) {
     const fuelBefore156 = vehicle.fuelLiters;
     const pedScale213 = pedThrottleScaleFor(step.pedThrottleScale213, step.pedThrottleDir213, gas ? 1 : brake ? -1 : Math.sign(player.speed)); // r213 الهروب عكس اتجاه الحابس بلا تأخير
     if (gearboxMode === 'manual') vehicle.gear = manualGear; /* r242 الغيار كان يصل نموذج القيادة متأخرًا إطارًا */
-    const throttle1149 = gas && !brake && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? pedScale213 : 0; // r213 قطع بنزين أثناء فرملة مشاة ورجوع تدريجي، لا دفع ضد الفرملة يجمّد السفر (seq1045) /* r208 فرامل تكسب بنزين زي اللمس بالظبط، لا دفع+رجوع في نفس الفريم */
+    const throttle1149 = gas && !brake && !hand && manualDrive /* r256 بنزين مع فرامل اليد كان دفعًا كاملًا صامتًا */ && (gearboxMode !== 'manual' || manualGear > 0) ? pedScale213 : 0; // r213 قطع بنزين أثناء فرملة مشاة ورجوع تدريجي، لا دفع ضد الفرملة يجمّد السفر (seq1045) /* r208 فرامل تكسب بنزين زي اللمس بالظبط، لا دفع+رجوع في نفس الفريم */
     stepVehicle(vehicle, { throttle: throttle1149, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: ((gearboxMode === 'manual' && manualGear === -1 && gas && !brake && player.speed >= -4.2) || (gearboxMode !== 'manual' && brake && !gas && player.speed <= 0.35 && player.speed >= -2.8)) && manualDrive ? pedScale213 : 0, /* r213 نفس قطع المشاة على دواسة الرجوع؛ r208 مانويل R: البنزين دواسة الرجوع لحد 4.2م/ث لا الفرامل بسقف 1.3كم/س متذبذب؛ أوتوماتيك زي ما هو */
-      brake: brake && (gearboxMode === 'manual' || player.speed > 0.35 || player.speed < -2.8) ? 0.8 : 0, /* r214 رجوع أوتوماتيك كان متذبذبًا محصورًا 1.3كم/س (نفس عيب مانويل قبل r208): لاتش لحد 10كم/س والفرملة عند تجاوزها أو رفع الدواسة */ /* r208 فرامل مانويل فرملة دايمًا حتى في R، لا دواسة رجوع */
+      brake: brake && (gearboxMode === 'manual' || gas || player.speed > 0.35 || player.speed < -2.8) ? 0.8 : 0, /* r256 بنزين+فرامل واقفًا أوتوماتيك كان لا شيء والعربية تتدحرج حرة: تثبيت صريح */ /* r214 رجوع أوتوماتيك كان متذبذبًا محصورًا 1.3كم/س (نفس عيب مانويل قبل r208): لاتش لحد 10كم/س والفرملة عند تجاوزها أو رفع الدواسة */ /* r208 فرامل مانويل فرملة دايمًا حتى في R، لا دواسة رجوع */
       handbrake: hand, steer: steerTarget,
       grade: (grade199 = bumpPoseAt(player.pos.x, player.pos.z, player.heading, roadCenters, MEDIAN.avenueX).grade) }, dt); // طلوع المطب يقاوم كمنحدر حقيقي // r199 grade للوج/driveWhy
     if (fuelBefore156 > 0 && vehicle.fuelLiters <= 0 && !engineStalled) { engineStalled = true; slice?.sfx?.('stall'); toast('البنزين خلص والمحرك بطّل ⛽ انزل هات جركن من البنزينة'); } // التبطيل الوحيد: تانك فضي فعلًا
@@ -6288,7 +6291,9 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
   { // إدخال مشي كيبورد بمتجه عالم من اتجاه الكاميرا (hero-controller يستقبل عالمًا لا محليًا)
     const fwdKey = (keys.ArrowUp || keys.KeyW) ? 1 : 0, backKey = (keys.ArrowDown || keys.KeyS) ? 1 : 0;
     const rightKey = (keys.ArrowRight || keys.KeyD) ? 1 : 0, leftKey = (keys.ArrowLeft || keys.KeyA) ? 1 : 0;
-    const lz = fwdKey - backKey, lx = rightKey - leftKey;
+    const lz0 = backKey ? -0.55 : fwdKey, lx0 = (rightKey - leftKey) * 0.8; /* r256 كيبورد كان رجوع/جنب بكامل السرعة واللمس ×0.55/×0.8 */
+    const cap256 = Math.max(Math.abs(lx0), Math.abs(lz0), 1e-9), mag256 = Math.hypot(lx0, lz0), sc256 = mag256 > cap256 ? cap256 / mag256 : 1;
+    const lz = lz0 * sc256, lx = lx0 * sc256; /* r256 قص قطري زي اللمس فالقطري لا يتجاوز أسرع محوريه */
     const sy = Math.sin(heroCamYaw), cy = Math.cos(heroCamYaw);
     heroKeyboard.x = heroMode === 'foot' ? sy * lz - cy * lx : 0; /* موبايل مفتوح يمشي بمسكته ×0.72 كيبورد ولمس */
     heroKeyboard.z = heroMode === 'foot' ? cy * lz + sy * lx : (fwdKey - backKey); // قيادة: كيبورد مسموع تزويد/فرملة لا أعمى

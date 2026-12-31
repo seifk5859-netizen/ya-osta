@@ -293,10 +293,10 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden} 
  #saveState{font-size:12.5px;line-height:1.5;padding:6px 12px}
  #startBtn{min-height:56px;font-size:21px;border-radius:16px}
  #newGameBtn,#installBtn{min-height:48px;font-size:14px}
- .ya-modes{grid-template-columns:repeat(5,1fr);gap:8px}
+ .ya-modes{grid-template-columns:repeat(3,1fr);gap:8px} /* r256 ستايل hud المحقون بعد index كان يكسب بـ5 أعمدة فيلتف زر الاختيار 7-12 سطرًا */
  #start .ya-mode{padding:9px 8px 7px;border-radius:14px}
  #start .ya-mode h2{font-size:14.5px;margin:0 0 3px}
- #start .ya-mode p{display:none}
+ #start .ya-mode p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.35} /* r256 وصف المودات كان مخفيًا تمامًا لاندسكيب قصير */
  #start .ya-badge{font-size:10.5px;padding:2px 6px}
  #start details summary{min-height:48px;font-size:13.5px}
  #speed{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;width:72px;min-height:0;padding:6px 5px 7px;border-radius:20px}
