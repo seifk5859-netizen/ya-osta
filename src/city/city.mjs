@@ -625,7 +625,7 @@ export function planStreetNameSigns() {
         x: cx + (gasCorner ? -7.6 : sx * (swap ? 8.5 : 11.2)),
         z: cz + (gasCorner ? -11.2 : sz * (swap ? 11.2 : 8.5)),
         cornerOff: gasCorner ? 7.6 : 8.5,
-        plateW: 2.1, plateH: .4, plateY: 2.7,
+        plateW: 2.1, plateH: .5, plateY: 2.7, // bu: لوحة أطول .5 بدل .4
         poleH: 3.15, color: 0x1450b4,
         plates: [
           { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
@@ -4362,9 +4362,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.strokeStyle = '#f4f1e6'; g.lineWidth = 4;
         g.strokeRect(x0 + 7, y0 + 7, 498, 82);
         g.fillStyle = '#ffffff';
-        g.font = 'bold 58px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+        g.font = 'bold 52px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(nm, x0 + 256, y0 + 51, 470);
+        g.fillText(nm, x0 + 256, y0 + 46, 470); // bu: خلوص ذيول الحروف
       });
       signAtlas = finishCanvas(THREE, signCv.c);
     }
@@ -5443,14 +5443,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // بلا مصدّمات (ركن رصيف بره الأسفلت).
   for (const sg of planStreetNameSigns()) {
     const galv = new THREE.Color(0x8a9299), blue = new THREE.Color(sg.color);
-    const conc = new THREE.Color(0x7d766b); // bt: أغمق لتباين أوضح على البلاطة
+    const conc = new THREE.Color(0x5d564c); // bu: أغمق بوضوح من بلاطة الرصيف
+    const rim = new THREE.Color(0xf4f1e6); // bu: إطار أبيض عاكس حول اللوحة الزرقاء
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
     B(sg.x, .33, sg.z, .52, .3, .52, conc); // قاعدة خرسانية فوق البلاطة
-    B(sg.x, sg.poleH / 2, sg.z, .09, sg.poleH, .09, galv); // عمود
-    B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, blue); // ظهر رأسي لا مركزي
-    B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, blue); // ظهر أفقي لا مركزي
-    B(sg.x, sg.poleH + .07, sg.z, .24, .14, .24, blue); // قمة زرقاء
+    B(sg.x, sg.poleH / 2, sg.z, .12, sg.poleH, .12, galv); // عمود bu: أسمك .12 بدل .09
+    B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .08, sg.plateW + .08, rim); // ظهر رأسي بإطار أبيض
+    B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .08, sg.plateH + .08, .05, rim); // ظهر أفقي بإطار أبيض
+    B(sg.x, sg.poleH + .08, sg.z, .3, .16, .3, blue); // قمة زرقاء bu: .30×.16
     streetNameSigns++;
   }
 
@@ -6286,7 +6287,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
-    streetNameBaseW: .52, streetNameBaseH: .3, streetNameCapW: .24, streetNameCapH: .14, // bt
+    streetNameBaseW: .52, streetNameBaseH: .3, streetNameCapW: .3, streetNameCapH: .16, streetNamePlateH: .5, streetNamePoleW: .12, // bu
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
