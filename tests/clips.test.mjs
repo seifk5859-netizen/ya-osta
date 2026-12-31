@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, faceYaw } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -150,5 +150,53 @@ for (const name of ['sitIdle','driving']){
       `${name} hand returns to base`);
     worst[name+'HandPath']=+path.toFixed(2);
   }
+}
+
+// انحناء الرفع ووش الهدف (15:12 توحة seq1014)
+{
+  assert.equal(interactCrouch('pickUp',0,1.05),0);
+  assert.equal(interactCrouch('pickUp',1.05,1.05),0);
+  assert.ok(interactCrouch('pickUp',0.28*1.05,1.05)>0.99,'crouch peak at grab');
+  assert.ok(Math.abs(interactCrouch('interact',0.7,2)-0.3)<1e-9,'interact lean 0.3 peak35');
+  assert.equal(interactCrouch('walk',0.5,1),0);
+  assert.equal(interactCrouch('pickUp',NaN,1.05),0);
+  assert.equal(interactCrouch('pickUp',0.3,0),0);
+  // FK عند ذروة المسك: يد تنزل بوضوح، ركبة تنثني، قدم على الأرض
+  const at=(crouch)=>{ const pp=person(); poseIdle(pp,0,{carry:'bag'});
+    poseClip(pp,'pickUp',0.28*clipDuration('pickUp'),{loop:false,hips:false,
+      boneMask:MASK_LEFT_UPPER,blend:0.92});
+    if(crouch)applyInteractCrouch(pp,1);
+    const w=fk(pp.userData.bones,[pp.userData.bones.hips.position.x,
+      pp.userData.bones.hips.position.y,pp.userData.bones.hips.position.z]);
+    return {pp,w}; };
+  const flat=at(false), bent=at(true);
+  assert.ok(bent.w.handL.pos[1]<flat.w.handL.pos[1]-0.20,
+    `hand descends ${flat.w.handL.pos[1]} -> ${bent.w.handL.pos[1]}`);
+  assert.ok(bent.pp.userData.bones.shinL.rotation.x>0.8,'knee bends');
+  for(const f of ['footL','footR']){
+    assert.ok(Math.abs(bent.w[f].pos[1]-flat.w[f].pos[1])<0.03,
+      `${f} stays grounded ${flat.w[f].pos[1]} -> ${bent.w[f].pos[1]}`);
+    assert.ok(bent.w[f].pos[1]>0.02,`${f} no sink`); }
+  // مسح منحدر الانحناء كله: لا غوص قدم في المنتصف (هبوط منحني)
+  let minAnkle=9;
+  for(let i=0;i<=120;i++){ const t=1.05*i/120; const pp=person(); poseIdle(pp,0,{carry:'bag'});
+    poseClip(pp,'pickUp',t*clipDuration('pickUp')/1.05,{loop:false,hips:false,
+      boneMask:MASK_LEFT_UPPER,blend:0.92*oneShotEnvelope(t,1.05)});
+    applyInteractCrouch(pp,interactCrouch('pickUp',t,1.05)*oneShotEnvelope(t,1.05));
+    const w=fk(pp.userData.bones,[pp.userData.bones.hips.position.x,
+      pp.userData.bones.hips.position.y,pp.userData.bones.hips.position.z]);
+    minAnkle=Math.min(minAnkle,w.footL.pos[1],w.footR.pos[1]); }
+  assert.ok(minAnkle>0.04,`crouch sweep min ankle ${minAnkle}`);
+  worst.crouchSweepMinAnkle=+minAnkle.toFixed(3);
+  worst.pickUpHandYFlat=+flat.w.handL.pos[1].toFixed(2);
+  worst.pickUpHandYBent=+bent.w.handL.pos[1].toFixed(2);
+  // وش الهدف: أقصر قوس، التفاف، قرب، NaN
+  assert.ok(Math.abs(faceYaw(0,1,0,1)-Math.PI/2)<1e-9,'face +x');
+  assert.ok(Math.abs(faceYaw(0,0,-1,0.5)-Math.PI/2)<1e-9,'half turn half weight');
+  const wrap=faceYaw(3.1,-0.2,-1,1);
+  assert.ok(wrap>3.1&&wrap<3.6,`short arc across pi ${wrap}`);
+  assert.equal(faceYaw(0.7,0.1,0.1,1),0.7,'too close keeps heading');
+  assert.equal(faceYaw(0.7,NaN,1,1),0.7,'NaN keeps heading');
+  assert.equal(faceYaw(0.7,1,0,0),0.7,'weight0 keeps heading');
 }
 console.log('clips PASS', JSON.stringify(worst));

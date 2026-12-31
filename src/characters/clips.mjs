@@ -121,3 +121,59 @@ export function oneShotEnvelope(t, dur) {
   return Math.min(sstep(t / edge), sstep((dur - t) / edge));
 }
 export const clipDuration = name => CLIPS[name]?.dur ?? 0;
+/* انحناء تفاعل (15:12، رد توحة seq1014): مقطع PickUp المخبوز
+   وحده لا ينزل بالإيد للجركن (أوطى يد يسار FK ‏0.88م عند 24%
+   من المقطع) والركب مستقيمة، فيقرأ ذراعًا ممدودة لا رفعًا.
+   pickUp: انحناء كامل ذروته عند 28% (لحظة المسك) ثم صعود
+   الرفع؛ interact: ميل خفيف 0.35 ناحية الطلمبة/المحل بلا
+   قرفصاء. صفر عند الطرفين ولأي مدخل غير منتهٍ. */
+export function interactCrouch(name, t, dur) {
+  if (!Number.isFinite(t) || !Number.isFinite(dur) || dur <= 0) return 0;
+  const peak = name === 'pickUp' ? 0.28 : name === 'interact' ? 0.35 : -1;
+  if (peak < 0) return 0;
+  const max = name === 'pickUp' ? 1 : 0.3;
+  const f = t / dur;
+  if (f <= 0 || f >= 1) return 0;
+  const sstep = v => { const k = clamp01(v); return k * k * (3 - 2 * k); };
+  return max * (f < peak ? sstep(f / peak) : sstep((1 - f) / (1 - peak)));
+}
+/* تطبيق الانحناء فوق الوضعية الحالية (بعد poseClip): حوض ينزل
+   15سم وركب تنثني (فخذ -0.75، ساق +1.0 على اتفاقية الكود) —
+   مدى الرجل المنثنية أقصر بنحو 15سم مقاسة FK فوق poseIdle
+   (فخذ 0.43/ساق 0.39) فالقدم تبقى على الأرض بلا غوص ولا طفو. جذع يميل للأمام والرأس يعوّض
+   جزئيًا فيبقى النظر على الهدف. amt تُقصّ 0..1. */
+export function applyInteractCrouch(person, amt) {
+  const a = clamp01(Number.isFinite(amt) ? amt : 0);
+  if (a <= 0) return 0;
+  const b = person?.userData?.bones; if (!b) return 0;
+  /* هبوط منحني a^1.85: تقصير الرجل غير خطي، والهبوط الخطي
+     يغوص بالنعل 3-4سم في منتصف المنحدر (قياس مراجعة 15:12).
+     وتعويض z جزئي -0.10a يقلل انزلاق القدمين للأمام (~20سم
+     بلا تعويض) للنصف بلا سحب اليد بعيدًا عن الجركن. z مطلق
+     لا تراكمي: لا وضعية أساسية على الرجلين تكتب hips.z،
+     والمستدعي يصفّره عند انتهاء المقطع. */
+  if (b.hips?.position) { b.hips.position.y -= 0.15 * Math.pow(a, 1.85);
+    b.hips.position.z = -0.10 * a; }
+  for (const s of SIDES) {
+    if (b['thigh' + s]) b['thigh' + s].rotation.x -= 0.75 * a;
+    if (b['shin' + s]) b['shin' + s].rotation.x += 1.0 * a;
+    if (b['foot' + s]) b['foot' + s].rotation.x -= 0.25 * a;
+  }
+  if (b.spine) b.spine.rotation.x += 0.16 * a;
+  if (b.chest) b.chest.rotation.x += 0.12 * a;
+  if (b.head) b.head.rotation.x -= 0.10 * a;
+  return a;
+}
+/* وش البطل ناحية هدف التفاعل (15:12): مزج بصري فقط على أقصر
+   قوس من heading الحالي إلى atan2(dx,dz) (اتفاقية heading في
+   index: rotation.y = heading واتجاه الخروج atan2) بوزن w،
+   بلا مساس باتجاه الحركة نفسه. هدف أقرب من 0.3م أو مدخل غير
+   منتهٍ = heading كما هو، فلا دوران عصبي فوق الهدف. */
+export function faceYaw(heading, dx, dz, w) {
+  if (!Number.isFinite(heading)) return 0;
+  if (![dx, dz, w].every(Number.isFinite)) return heading;
+  if (dx * dx + dz * dz < 0.09) return heading;
+  const want = Math.atan2(dx, dz);
+  const arc = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
+  return heading + arc * clamp01(w);
+}

@@ -1129,7 +1129,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r204 · 2026-12-31'; // r203 فوق r202 تامر: عمق واجهات/هيكل تاكسي منحني/قبضة وتنويع حشد/شبكة تقاطع ومطب كاوتش/هروب حبس وجودة تلقائية (seq994)
+const BUILD_STAMP = 'build r205 · 2026-12-31'; // r205 شهد فوق r204: انحناء رفع ووش هدف للبطل (توحة seq1014)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1197,7 +1197,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs';
-import { poseClip, clipDuration, talkEnvelope, oneShotEnvelope, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
+import { poseClip, clipDuration, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, faceYaw, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt, walkerProfileFor, walkerDwellFor, walkerPaceAt, walkerEdgeReflect } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -1948,9 +1948,11 @@ let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البد�
 let heroCamYaw = heroMesh.rotation.y, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0, heroGaitBlend = 0, heroPrevSpd = 0, walkStuck197 = 0, walkStuckToast197 = 0; // r197 مشي واقف بسبب معلن
 let heroSettleT = 1, heroSettleSide = 1; // استقرار باب ركوب/نزول 0.45ث لا تبديل جسم لحظي (13:12)
 let heroClipName = '', heroClipT = 99, heroClipDur = 0, heroClipW = 0; // مقطع تفاعل أحادي UAL (14:57)
-function playHeroClip(name) { // يُستدعى من فروع نجاح interact() فقط، فلا حركة على رفض/فشل
+let heroClipFaceX = NaN, heroClipFaceZ = NaN, heroClipYaw = NaN; // yaw بصري محدود المعدل // هدف الوش: طلمبة/تاكسي/محل (15:12 توحة seq1014)
+function playHeroClip(name, tx, tz) { // يُستدعى من فروع نجاح interact() فقط، فلا حركة على رفض/فشل
   if (heroMode !== 'foot' || !name) return;
-  heroClipName = name; heroClipT = 0; // إعادة تشغيل من الأول عند نجاح جديد، بلا طابور ولا تأخير اقتصاد
+  heroClipName = name; heroClipT = 0; heroClipW = 0; heroClipYaw = NaN; // إعادة من الأول بلا قفزة ركب عند إعادة التفعيل قرب الذروة
+  heroClipFaceX = Number.isFinite(tx) ? tx : NaN; heroClipFaceZ = Number.isFinite(tz) ? tz : NaN;
   heroClipDur = name === 'pickUp' ? 1.05 : clipDuration(name); // PickUp الأصلي 0.83ث خطف سريع، يُمدّ لقراءة أوضح
 }
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
@@ -4392,13 +4394,13 @@ function interact() {
       if (d.paid > 0) slice?.ledger?.('جركن بنزين', -d.paid);
       if (d.debt > 0) slice?.ledger?.('دين جركن بنزين', -d.debt, { cash: false });
       game.money -= d.paid; game.fuelDebt += d.debt;
-      game.jerrycanLiters += d.buyL; const savedJ = persist(); refreshHUD(); slice?.event?.('fuelStart'); slice?.sfx?.('carryLift'); playHeroClip('pickUp'); // رفع الجركن المليان في الإيد
+      game.jerrycanLiters += d.buyL; const savedJ = persist(); refreshHUD(); slice?.event?.('fuelStart'); slice?.sfx?.('carryLift'); playHeroClip('pickUp', GAS.x + 16, GAS.z + 16); // رفع الجركن المليان في الإيد ووشه للطلمبة
       return toastSaved(savedJ, d.debt > 0 ? `خدت جركن ${fmtL(d.buyL)} لتر: ${d.paid}ج نقدًا + ${d.debt}ج دين ⛽ هيتخصم من أول أجرة` : `مليت جركن ${fmtL(d.buyL)} لتر بـ ${d.cost} ج ⛽ ارجع للتاكسي`);
     }
     if (game.jerrycanLiters > 0.01 && needL > 0.01) {
       const poured = Math.min(game.jerrycanLiters, needL);
       vehicle.fuelLiters += poured; game.jerrycanLiters -= poured; engineStalled = false;
-      player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); slice?.sfx?.('carrySet'); playHeroClip('interact'); const savedP = persist(); refreshHUD(); // حط الجركن بعد الصب
+      player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); slice?.event?.('fuelDone'); slice?.sfx?.('carrySet'); playHeroClip('interact', player.pos.x, player.pos.z); const savedP = persist(); refreshHUD(); // حط الجركن بعد الصب
       return toastSaved(savedP, `صبّيت ${fmtL(poured)} لتر من الجركن ⛽`);
     }
     if (needL <= tank * 0.02) { // r69 نفس قرار الكابشن: جركن بدل رفض
@@ -4407,7 +4409,7 @@ function interact() {
       if (jd.paid > 0) slice?.ledger?.('جركن بنزين', -jd.paid);
       if (jd.debt > 0) slice?.ledger?.('دين جركن بنزين', -jd.debt, { cash: false });
       game.money -= jd.paid; game.fuelDebt += jd.debt; game.jerrycanLiters += jd.buyL;
-      const savedJ2 = persist(); refreshHUD(); slice?.event?.('fuelStart'); slice?.sfx?.('carryLift'); playHeroClip('pickUp');
+      const savedJ2 = persist(); refreshHUD(); slice?.event?.('fuelStart'); slice?.sfx?.('carryLift'); playHeroClip('pickUp', GAS.x + 16, GAS.z + 16);
       return toastSaved(savedJ2, jd.debt > 0 ? `مليت جركن ${fmtL(jd.buyL)} لتر: ${jd.paid}ج نقدًا + ${jd.debt}ج دين ⛽` : `مليت جركن ${fmtL(jd.buyL)} لتر بـ ${jd.cost} ج ⛽`); }
     const d = fuelDecision(true);
     if (d.reason === 'debtcap') return toast('وصلت سقف دين البنزين — سدده من أول أجرة ⛽');
@@ -4417,7 +4419,7 @@ function interact() {
     game.money -= d.paid; game.fuelDebt += d.debt;
     vehicle.fuelLiters += d.buyL; engineStalled = false;
     player.fuel = clamp(vehicle.fuelLiters / tank * 100, 0, 100); const savedF = persist(); refreshHUD();
-    slice?.event?.('fuelStart'); playHeroClip('interact');
+    slice?.event?.('fuelStart'); playHeroClip('interact', GAS.x + 16, GAS.z + 16); // وشه للطلمبة في التفويل المباشر
     return toastSaved(savedF, d.debt > 0 ? `فوّلت ${fmtL(d.buyL)} لتر: ${d.paid}ج نقدًا + ${d.debt}ج دين ⛽ هيتخصم من أول أجرة` : `فوّلت ${fmtL(d.buyL)} لتر بـ ${d.cost} ج ⛽ يلا بينا`);
   }
   const h = heroPos();
@@ -4430,7 +4432,7 @@ function interact() {
         const cost = Math.ceil(player.damage * 2);
         if (cost <= 2) return toast('العربية سليمة 🔧');
         if (game.money < cost) return toast(`التصليح بـ ${cost} ج، مش مكفي`);
-        slice?.ledger?.('تصليح', -cost); slice?.sfx?.('repair'); game.money -= cost; player.damage = 0; playHeroClip('interact'); const savedR = persist(); refreshHUD();
+        slice?.ledger?.('تصليح', -cost); slice?.sfx?.('repair'); game.money -= cost; player.damage = 0; playHeroClip('interact', s.x, s.z); const savedR = persist(); refreshHUD();
         return toastSaved(savedR, `الميكانيكي صلّح العربية بـ ${cost} ج 🔧`);
       }
       const offer = (shownShopOffer?.spot === s && performance.now() - shownShopOffer.at < 5000) ? shownShopOffer.offer : shopOffer(s); // r69 المخصوم = الليبل المعروض
@@ -4451,7 +4453,7 @@ function interact() {
         game.energy = clamp(game.energy + clamp((offer.basePrice ?? offer.price) * 1.5, 25, 100), 0, 100); // r69 طاقة من قيمة الصنف لا مضاعف الحي
         gain = Math.round(game.energy - before); }
       else if (isFamily) game.familyPaid = Math.min(game.familyNeed, game.familyPaid + Math.min(effPrice, remain)); // r69 المدفوع فعلًا لطلبات البيت بسقف الباقي
-      playHeroClip(isFood ? 'interact' : 'pickUp'); const savedB = persist(); refreshHUD();
+      playHeroClip(isFood ? 'interact' : 'pickUp', s.x, s.z); const savedB = persist(); refreshHUD();
       const leftFamily = Math.max(0, Math.ceil(game.familyNeed - game.familyPaid));
       return toastSaved(savedB, `اشتريت ${offer.item} من ${s.name} بـ ${effPrice} ج 🛍️${isFood ? ` (+${gain} طاقة، بقت ${Math.round(game.energy)}%)` : isFamily ? (leftFamily > 0 ? ` — فاضل ${leftFamily}ج لطلبات البيت` : ' — طلبات البيت خلصت ✅') : ' — شراء شخصي بلا أثر على الطاقة/البيت'}${offer.district ? ` (${offer.district})` : ''}`); // r70 توست غير المؤهل لا يوهم بطلبات البيت
     }
@@ -5918,13 +5920,50 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
           heroClipT * clipDuration(heroClipName) / Math.max(heroClipDur, 0.01),
           { loop: false, hips: false, boneMask: MASK_LEFT_UPPER,
             blend: 0.92 * heroClipW });
+        /* انحناء الرفع ووش الهدف (15:12 توحة seq1014): المقطع
+           وحده لا ينزل بالإيد للجركن والركب مستقيمة. الانحناء
+           مضروب في وزن المقطع نفسه فيذوب مع المشي/الموبايل،
+           والوش مزج بصري على rotation.y فقط بلا مساس باتجاه
+           الحركة، فيرجع سلسًا مع ذوبان الوزن. */
+        /* بوابة سرعة إضافية speedF: الساقان تتحرران أسرع من
+           الذراع فلا قرفصاء فوق مشي، وبوابة استقرار الباب فلا
+           تراكب مع poseDoorSettle بعد النزول مباشرة */
+        const crouchAmt = interactCrouch(heroClipName, heroClipT, heroClipDur)
+          * heroClipW * speedF * clamp(heroSettleT, 0, 1);
+        applyInteractCrouch(heroMesh, crouchAmt);
+        /* ذراع الحمل اليمنى تعوّض ميل الجذع فتبقى معلقة عموديًا
+           تحت الجاذبية ولا ينزلق المقبض من الأصابع */
+        if (heroMesh.userData.bones?.upperArmR)
+          heroMesh.userData.bones.upperArmR.rotation.x -= 0.28 * crouchAmt;
+        /* وش الهدف بمعدل دوران محدود 3.5 راد/ث ووزن سرعة ناعم:
+           بلا بوابة حادة تقفز بالوش عند بدء المشي، وبلا سوط
+           دوران لهدف خلفي. الهدف يرجع لاتجاه الحركة مع ذوبان
+           الوزن فيرجع الوش سلسًا. */
+        const faceW = heroClipW * clamp((0.9 - spd) / 0.4, 0, 1);
+        const wantYaw = Number.isFinite(heroClipFaceX)
+          ? faceYaw(h.heading, heroClipFaceX - h.x, heroClipFaceZ - h.z, faceW)
+          : h.heading;
+        if (!Number.isFinite(heroClipYaw)) heroClipYaw = h.heading;
+        const yawArc = Math.atan2(Math.sin(wantYaw - heroClipYaw),
+          Math.cos(wantYaw - heroClipYaw));
+        heroClipYaw += clamp(yawArc, -3.5 * simDt, 3.5 * simDt);
+        heroMesh.rotation.y = heroClipYaw;
         /* poseClip يخفي الجركن عند دخول أي ذراع في القناع، لكن
-           اليمين خارجة ولسه شايلة: رجّع ظهوره بموضع الحمل */
-        if (heroMesh.userData.jerrycan)
+           اليمين خارجة ولسه شايلة: رجّع ظهوره بموضع الحمل،
+           وينزل مع الانحناء لحظة المسك ثم يطلع مع الرفع بدل
+           ما يطفو على مستوى الركبة منفصلًا عن الإيدين */
+        if (heroMesh.userData.jerrycan && !phoneInHand) {
           heroMesh.userData.jerrycan.visible = game.jerrycanLiters > 0.01;
+          /* موضع الحمل يُكتب من جديد كل فريم في poseWalk/poseIdle
+             (showJerrycan position.set) فالطرح هنا لا يتراكم */
+          if (heroMesh.userData.jerrycan.visible && heroMesh.userData.jerrycan.position)
+            heroMesh.userData.jerrycan.position.y -= 0.15 * Math.pow(crouchAmt, 1.85); // بنفس منحنى هبوط الحوض فالمسكة ثابتة
+        }
       }
       if (heroClipName && heroClipT >= heroClipDur && heroClipW <= 0.01) {
-        heroClipName = ''; heroClipW = 0; }
+        heroClipName = ''; heroClipW = 0; heroClipYaw = NaN;
+        if (heroMesh.userData.bones?.hips?.position)
+          heroMesh.userData.bones.hips.position.z = 0; }
     }
     const kmhTxt106 = String(Math.round(spd * 3.6)); if (kmhTxt106 !== lastSpeedKmh) { lastSpeedKmh = kmhTxt106; hudSet('speedVal', 'text', kmhTxt106); lastSpeedAria105 = `سرعة المشي ${kmhTxt106} كم/ساعة، على رجليك`; $('speed')?.setAttribute('aria-label', lastSpeedAria105); } // footSpeed106 كاش السرعة كان يقلب نص/رقم فحارس التغيّر ميت بين السواقة والمشي، واسم المشي ماكانش يحدّث كاش r105 فممكن يفضل معلنًا وانت سايق
   }
