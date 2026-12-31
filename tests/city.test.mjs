@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -218,8 +218,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.manholes, 24);
   assert.equal(city.stats.drainGrates, 24);
   assert.equal(city.stats.drainageBoxes, 156);
-  assert.equal(city.stats.drainagePitQuads, 24); // ch: حفر الشبكات سطحية
-  assert.equal(city.stats.drainageTris, 156 * 10 - 24 * 8);
+  assert.equal(city.stats.drainagePitQuads, 156); // ch+ci: كل الصرف سطحي flush
+  assert.equal(city.stats.drainageTris, 156 * 10 - 156 * 8); // ci: -1056 تمويل عربيات
   // bm+bo: 50 عمود لافتة اسم شارع (ركنان متقابلان × 25
   // تقاطعًا) ×5 صناديق trim + 200 وجه قراءة في signsMesh
   // القائم +0 draw calls، أطلس 2048x2560 بلا نمو. chunkTris
@@ -639,6 +639,18 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخلية مدفونة -416 (208 وجوه بين وحدات متلاصقة).
   // ch: z=120 كامل +60 بايًا/+160 مثلثًا مموّلة بحفر
   // شبكات تصريف سطحية -192 (24x8) فالصافي -32.
+  // ci: 32 عربية مركونة في بايات حقيقية، 32 مثلثًا/عربية
+  // مموّلة بتسطيح صناديق الصرف -1056، ومصدّم لكل عربية
+  // داخل بايها فصافي السير 9.6م كما هو.
+  assert.equal(planParkedCars().length, 32);
+  assert.equal(city.stats.parkedCars, 32);
+  assert.equal(city.stats.parkedCarTris, 32 * 32);
+  assert.equal(city.plan.colliders.filter(
+    c => c.kind === 'parked-car').length, 32);
+  for (const car of planParkedCars()) {
+    assert.ok(Math.abs(car.off) + car.width / 2 <= 7.0);
+    assert.ok(Math.abs(car.off) - car.width / 2 >= 4.8);
+  }
   assert.equal(city.stats.parkingBays, 477);
   assert.equal(city.stats.parkingBayQuads, 637);
   assert.equal(city.stats.parkingBayTris, 1274);
