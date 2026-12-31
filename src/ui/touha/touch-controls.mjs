@@ -91,8 +91,8 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button[data-action=gas]{background:linear-gradient(180deg,#43a047,#1b5e20)}
 #touha-drive button[data-action=brake]{background:linear-gradient(180deg,#e53935,#7f1d1d)}
 #touha-drive button small{font-size:calc(12px*var(--tp-text,1));font-weight:800}
-@media (max-width:640px) and (min-height:421px){#touha-drive button{width:calc(68px*var(--td-scale,1));height:calc(68px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}}
-@media (min-width:641px) and (min-height:421px){#touha-drive button{width:calc(76px*var(--td-scale,1));height:calc(76px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1))}}
+@media (max-width:640px) and (min-height:421px){#touha-drive button{width:min(calc(68px*var(--td-scale,1)),calc((100vw - 32px)*68/292));height:min(calc(68px*var(--td-scale,1)),calc((100vw - 32px)*68/292))}#touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px)*56/292));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px)*56/292))}} /* r175 سقف عرض: مقاس r170 الثابت كان يفيض أفقيًا في الشاشات الضيقة والمكبّرة */
+@media (min-width:641px) and (min-height:421px){#touha-drive button{width:min(calc(76px*var(--td-scale,1)),calc((100vw - 288px)*76/328));height:min(calc(76px*var(--td-scale,1)),calc((100vw - 288px)*76/328))}#touha-drive button.td-small{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px)*64/328));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px)*64/328))}} /* r175 */
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
