@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildLaneGraph, positionOnEdge, chooseNextEdge,
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
-  spawnVehicles, SPAWN_MIN_GAP,
+  spawnVehicles, SPAWN_MIN_GAP, planHostTraffic,
 } from '../src/roads/traffic.mjs';
 
 let passed = 0;
@@ -456,6 +456,133 @@ check('نقاط avoid محترمة: لا عربية داخل فجوة بدء ا�
   assert.deepEqual(spawnVehicles(graph, 0, mulberry32(1)), []);
   for (const v of spawnVehicles(graph, 4, () => NaN))
     assert.ok(Number.isFinite(v.s) && Number.isFinite(v.speed) && Number.isFinite(v.cruise));
+});
+
+// LCG المضيف في index.html حرفيًا (rnd) لاختبار مسار إنشائه الفعلي
+const hostRnd = seed => {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+};
+const HOST_PLAYER = { x: -3.5, z: 26 }; // بدء اللاعب الافتراضي في index
+const HOST_COLORS = [0, 1, 2, 3, 4, 5, 6, 7]; // 8 ألوان زي TRAFFIC_COLORS
+
+check('مسار إنشاء المضيف نفسه: 6.8م زوجي و12م نفس حافة و15م لاعب، بذور 1-50 عند 16 و40', () => {
+  // planHostTraffic هي ما يستدعيه index.html فعلًا (لا محاكاة منسوخة)
+  for (const count of [16, 40]) for (let seed = 1; seed <= 50; seed++) {
+    let draws = 0;
+    const base = hostRnd(seed);
+    const fleet = planHostTraffic(graph, count, () => { draws++; return base(); },
+      { playerPos: HOST_PLAYER, colors: HOST_COLORS });
+    assert.equal(fleet.length, count);
+    assert.equal(draws, 7 * count, `سحوبات rnd عند ${count} بذرة ${seed}: ${draws}`);
+    const pos = fleet.map(f => positionOnEdge(graph, f.vehicle.edge, f.vehicle.s));
+    for (let i = 0; i < count; i++) {
+      const dp = Math.hypot(pos[i].x - HOST_PLAYER.x, pos[i].z - HOST_PLAYER.z);
+      assert.ok(dp >= 15 - 1e-9, `${count} بذرة ${seed}: عربية على ${dp.toFixed(3)}م من اللاعب`);
+      for (let j = i + 1; j < count; j++) {
+        const d = Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z);
+        assert.ok(d >= SPAWN_MIN_GAP - 1e-9,
+          `${count} بذرة ${seed}: مركزان على ${d.toFixed(3)}م`);
+        if (fleet[i].vehicle.edge.id === fleet[j].vehicle.edge.id)
+          assert.ok(Math.abs(fleet[i].vehicle.s - fleet[j].vehicle.s) >= 12 - 1e-9,
+            `${count} بذرة ${seed}: نفس حافة Δs=${Math.abs(fleet[i].vehicle.s - fleet[j].vehicle.s).toFixed(3)}م`);
+      }
+    }
+  }
+});
+
+check('هوية المضيف: الأسطول السليم بالمنطق القديم مطابق بتًا ببت، والمخالف فقط يُنقذ', () => {
+  // نسخة ذهبية من حلقة index قبل الاستخراج (إزاحة +13 ومسح خشن 3.7م)
+  const legacy = (seed, count) => {
+    const rnd = hostRnd(seed), pick = a => a[Math.floor(rnd() * a.length)], placed = [];
+    for (let i = 0; i < count; i++) {
+      const edge = pick(graph.edges), scale = rnd() < .15 ? 1.22 : 1;
+      const color = pick(HOST_COLORS), taxi = rnd() < .18;
+      const vehicle = makeVehicle(edge,
+        { s: 10 + rnd() * 40, speed: 5 + rnd() * 5, cruise: 7 + rnd() * 6 });
+      const clash = () => {
+        const q = positionOnEdge(graph, edge, vehicle.s);
+        if (Math.hypot(q.x - HOST_PLAYER.x, q.z - HOST_PLAYER.z) < 15) return true;
+        return placed.some(t => (t.vehicle.edge.id === edge.id
+            && Math.abs(t.vehicle.s - vehicle.s) < 12)
+          || Math.hypot(q.x - vehiclePosition(graph, t.vehicle).x,
+            q.z - vehiclePosition(graph, t.vehicle).z) < SPAWN_MIN_GAP);
+      };
+      for (let k = 0; k < 8; k++) {
+        if (!clash()) break;
+        vehicle.s = 10 + (vehicle.s - 10 + 13) % 40;
+      }
+      if (clash()) {
+        let bestS = vehicle.s, bestScore = -Infinity;
+        for (let cand = 10; cand < 50; cand += 3.7) {
+          const q = positionOnEdge(graph, edge, cand);
+          let score = Math.hypot(q.x - HOST_PLAYER.x, q.z - HOST_PLAYER.z) - 15;
+          for (const t of placed) {
+            const p = vehiclePosition(graph, t.vehicle);
+            score = Math.min(score, Math.hypot(q.x - p.x, q.z - p.z) - SPAWN_MIN_GAP);
+            if (t.vehicle.edge.id === edge.id)
+              score = Math.min(score, Math.abs(t.vehicle.s - cand) - 12);
+          }
+          if (score > bestScore) { bestScore = score; bestS = cand; }
+        }
+        vehicle.s = bestS;
+      }
+      placed.push({ vehicle, scale, color, taxi });
+    }
+    return placed;
+  };
+  const sig = fleet => fleet.map(f =>
+    [f.vehicle.edge.id, f.vehicle.s, f.vehicle.speed, f.vehicle.cruise, f.scale, f.color, f.taxi]);
+  const valid = fleet => {
+    const pos = fleet.map(f => positionOnEdge(graph, f.vehicle.edge, f.vehicle.s));
+    for (let i = 0; i < fleet.length; i++) {
+      if (Math.hypot(pos[i].x - HOST_PLAYER.x, pos[i].z - HOST_PLAYER.z) < 15 - 1e-9) return false;
+      for (let j = i + 1; j < fleet.length; j++) {
+        if (Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z) < SPAWN_MIN_GAP - 1e-9) return false;
+        if (fleet[i].vehicle.edge.id === fleet[j].vehicle.edge.id
+          && Math.abs(fleet[i].vehicle.s - fleet[j].vehicle.s) < 12 - 1e-9) return false;
+      }
+    }
+    return true;
+  };
+  let rescued = 0;
+  for (const [count, seeds] of [[16, 200], [40, 50]])
+    for (let seed = 1; seed <= seeds; seed++) {
+      const oldFleet = legacy(seed, count);
+      const newFleet = planHostTraffic(graph, count, hostRnd(seed),
+        { playerPos: HOST_PLAYER, colors: HOST_COLORS });
+      assert.ok(valid(newFleet), `${count} بذرة ${seed}: الأسطول الجديد مخالف`);
+      if (valid(oldFleet))
+        assert.deepEqual(sig(newFleet), sig(oldFleet),
+          `${count} بذرة ${seed}: أسطول سليم قديمًا تغيّر`);
+      else rescued++;
+    }
+  assert.ok(rescued > 0, 'لا بذرة مخالفة في النطاق لفحص الإنقاذ');
+  // بذرة اللعبة الفعلية: مطابقة تمامًا (الاحتياطي لا يُدخل أصلًا)
+  assert.deepEqual(
+    sig(planHostTraffic(graph, 16, hostRnd(20261230),
+      { playerPos: HOST_PLAYER, colors: HOST_COLORS })),
+    sig(legacy(20261230, 16)));
+});
+
+check('minGap غير صالح يرجع للافتراضي 6.8 لا صفر، والصفر الصريح يبقى صفرًا', () => {
+  const sig = vs => vs.map(v => [v.edge.id, v.s, v.speed, v.cruise]);
+  const def = sig(spawnVehicles(graph, 16, mulberry32(7)));
+  for (const bad of [NaN, null, Infinity, -Infinity, '10', true, {}])
+    assert.deepEqual(sig(spawnVehicles(graph, 16, mulberry32(7), { minGap: bad })), def,
+      `minGap=${String(bad)} لا يطابق الافتراضي`);
+  assert.notDeepEqual(sig(spawnVehicles(graph, 16, mulberry32(7), { minGap: 0 })), def);
+});
+
+check('ذيل سحبة rng: s بلا قصّ عند 0.999999 فيبقى مطابقًا للحلقة القديمة', () => {
+  const tail = (2 ** 32 - 1) / 2 ** 32; // أكبر سحبة k/2^32
+  const seq = [0.5, tail, 0.5, 0.5];
+  let i = 0;
+  const [v] = spawnVehicles(graph, 1, () => seq[i++]);
+  assert.equal(v.s, 10 + tail * 40);
 });
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
