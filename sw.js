@@ -64,6 +64,7 @@ const CORE = [
   './src/vehicles/driving.mjs',
   './src/vehicles/indicator.mjs',
   './src/vehicles/microbus-boarding.mjs',
+  './src/vehicles/speed-bump.mjs',
   './src/vehicles/traffic_bodies.mjs'
 ]; /* lensFix151 precache الموديولات: أول زيارة أوفلاين كانت لعبة ميتة وتحديث يمسح كاش كامل قبل ما الجديد يتملى */
 const NAV_TIMEOUT_MS = 3000;
