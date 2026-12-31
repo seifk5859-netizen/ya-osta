@@ -60,7 +60,7 @@
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
-  #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية؛ diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
+  #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#phone button:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية؛ diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
   @media (forced-colors:active){.hud,button{border:1px solid ButtonText!important}button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px}} /* توحة: وضع ألوان النظام القسرية كان يمسح حدود HUD والأزرار وحلقة التركيز */ /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
@@ -389,11 +389,11 @@
          فلا تبتلع شاشة التحميل شاشة البداية ولا تضيع اختياراتها في المسار الناجح -->
     <p id="yaLoadSave" hidden style="font-size:14px;opacity:.92;line-height:1.8;margin:10px 0 0"></p>
     <p id="yaLoadHelp" hidden style="font-size:14px;opacity:.88;line-height:1.9;margin:8px 0 0">🚖 الأسهم/WASD أو أزرار الشاشة للسواقة • F انزل/اركب • P موبايل • H كلاكس • C كاميرا • Esc استراحة<br>📱 اللعب بالعرض أوسع رؤية، والطول شغال برضه — لف الموبايل زي ما يريحك</p>
-    <button id="yaLoadStart" disabled style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;min-height:52px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200;opacity:.45">بنحمّل… ⏳</button>
-    <button id="yaLoadRetry" hidden style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة المحاولة 🔄</button>
+    <button type="button" id="yaLoadStart" disabled style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;min-height:52px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200;opacity:.45">بنحمّل… ⏳</button>
+    <button type="button" id="yaLoadRetry" hidden style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة المحاولة 🔄</button>
     <div>
-    <button id="yaLoadNewGame" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">🗑️ وردية جديدة (مسح الحفظ)</button>
-    <button id="yaLoadInstall" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
+    <button type="button" id="yaLoadNewGame" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">🗑️ وردية جديدة (مسح الحفظ)</button>
+    <button type="button" id="yaLoadInstall" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
     </div>
     <p id="yaLoadInstallHint" hidden style="font-size:13px;opacity:.85;margin:10px 0 0;line-height:1.8"></p>
     <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65;margin:12px 0 0">build ?</p>
@@ -555,7 +555,7 @@
     box.dir = 'rtl';
     box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', 'الرسوميات وقفت، حفظك محفوظ'); // توحة: طبقة قاطعة بلا دور ولا تركيز
     box.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#0b1622e6;color:#fff;padding:20px;text-align:center;font-family:inherit';
-    box.innerHTML = '<div><p style="line-height:2;font-size:18px">⚠️ الرسوميات وقفت (WebGL context lost).<br>حفظك محفوظ — حدّث الصفحة وكمل الوردية.</p><button style="background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button></div>';
+    box.innerHTML = '<div><p style="line-height:2;font-size:18px">⚠️ الرسوميات وقفت (WebGL context lost).<br>حفظك محفوظ — حدّث الصفحة وكمل الوردية.</p><button type="button" style="background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button></div>';
     var reloadBtn92 = box.querySelector('button');
     reloadBtn92.addEventListener('click', function () { location.reload(); });
     document.body.appendChild(box);
@@ -624,13 +624,13 @@
   <div class="stat"><span aria-hidden="true">🍲</span><div class="bar" id="energyBarWrap" role="progressbar" aria-label="الطاقة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="energyBar" style="width:100%"></i></div><b id="energyHud">100%</b></div>
 </div>
 
-<button class="hud" id="phoneBtn">📱 موبايلي</button>
-<button class="hud" id="pauseBtn" aria-label="إيقاف مؤقت وملخص الوردية">⏸️</button>
-<div class="hud" id="phone">
+<button type="button" class="hud" id="phoneBtn" aria-expanded="false" aria-controls="phone" aria-label="فتح موبايل الأسطى">📱 موبايلي</button> <!-- phoneAria99 زر الموبايل كان بلا حالة فتح/قفل لقارئ الشاشة -->
+<button type="button" class="hud" id="pauseBtn" aria-pressed="false" aria-controls="pause" aria-label="إيقاف مؤقت وملخص الوردية">⏸️</button>
+<div class="hud" id="phone" role="dialog" aria-label="موبايل الأسطى">
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
   <div class="app" id="familyApp">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
-    <button id="payFamily">ابعت طلبات البيت</button></div>
+    <button type="button" id="payFamily">ابعت طلبات البيت</button></div>
   <div class="app" id="neighborApp">🏢 <b>جيران العمارة:</b> <span id="neighborText">بنبص مين في المدخل…</span>
     <div id="neighborReplies"></div></div>
   <div class="app" id="homeApp">🏠 <b>البيت:</b> <span id="homeText">بنحمّل التزامات السكن…</span></div>
@@ -645,8 +645,8 @@
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
   <h1 id="pauseTitle">⏸️ استراحة</h1>
   <p id="pauseSummary">ملخص الوردية…</p>
-  <button id="resumeBtn">كمّل الوردية ▶</button>
-  <button id="pauseInstallBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
+  <button type="button" id="resumeBtn">كمّل الوردية ▶</button>
+  <button type="button" id="pauseInstallBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
   <p id="pauseInstallHint" hidden style="font-size:13px;opacity:.85"></p>
   <p style="font-size:13px;opacity:.75">Esc أو زر ⏸️ للرجوع — الوقت والعروض واقفين طول الاستراحة</p>
   <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65">build ?</p>
@@ -661,16 +661,16 @@
   <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
   <p id="saveState" style="font-size:14px;opacity:.9"></p>
-  <button id="startBtn" disabled>بنحمّل المدينة… ⏳</button>
-  <button id="newGameBtn" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer">🗑️ وردية جديدة (مسح الحفظ)</button>
-  <button id="installBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:16px;font-weight:700;cursor:pointer">📲 ثبّت اللعبة على الموبايل</button>
+  <button id="startBtn" disabled type="button">بنحمّل المدينة… ⏳</button>
+  <button type="button" id="newGameBtn" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer">🗑️ وردية جديدة (مسح الحفظ)</button>
+  <button type="button" id="installBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:16px;font-weight:700;cursor:pointer">📲 ثبّت اللعبة على الموبايل</button>
   <p id="installHint" hidden style="font-size:13px;opacity:.85;margin-top:10px"></p>
   <p style="font-size:13px;opacity:.75">الاسم مؤقت لحد ما نخلص فحص الأسماء</p>
   <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65">build ?</p>
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r99 · 2026-12-31'; // توحة جولة 98 فوق رأس 3d99f493416f: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r100 · 2026-12-31'; // توحة جولة 100 فوق رأس e12550cab0d2: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2468,10 +2468,13 @@ function toggleHeroMode() {
     slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️' : ''));
   }
 }
-$('phoneBtn').onclick = () => {
+$('phoneBtn').onclick = () => { // phoneAria99 حالة الفتح تتزامن مع العرض لا تكذب على قارئ الشاشة
   const p = $('phone');
   p.style.display = p.style.display === 'block' ? 'none' : 'block';
-  if (p.style.display === 'block') renderNeighbor();
+  const open99 = p.style.display === 'block';
+  $('phoneBtn').setAttribute('aria-expanded', String(open99));
+  $('phoneBtn').setAttribute('aria-label', open99 ? 'قفل موبايل الأسطى' : 'فتح موبايل الأسطى');
+  if (open99) renderNeighbor();
 };
 $('payFamily').onclick = () => {
   const due = game.familyNeed - game.familyPaid;
@@ -3382,7 +3385,7 @@ function frameFault(where, e, fatal = false) { // r91 كشف خطأ فريم ظ�
   const box = document.createElement('div');
   box.dir = 'rtl'; box.id = 'yaFrameFault';
   box.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:90;background:#3a1414f2;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:12px 16px;text-align:center;font-family:inherit;line-height:1.8';
-  box.innerHTML = '⚠️ حصل خطأ أثناء اللعب (' + where + '). حفظك محفوظ — حدّث الصفحة وكمل، ولو اتكرر ابعت لقطة. <button style="background:#ffb300;border:0;border-radius:10px;padding:8px 18px;min-height:48px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button>';
+  box.innerHTML = '⚠️ حصل خطأ أثناء اللعب (' + where + '). حفظك محفوظ — حدّث الصفحة وكمل، ولو اتكرر ابعت لقطة. <button type="button" style="background:#ffb300;border:0;border-radius:10px;padding:8px 18px;min-height:48px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button>';
   box.querySelector('button').addEventListener('click', () => location.reload());
   document.body.appendChild(box);
   if (!fatal) setTimeout(() => { box.remove(); frameFaultShown = false; }, 12000);
