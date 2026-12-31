@@ -209,35 +209,56 @@ function obstacleGap(graph, v, obstacles, info) {
 }
 
 /**
- * مسار العربية القريب كقطع مستقيمة محورّية: بقية حافتها الحالية + أول 16م من
- * خروجها المختار. كل قطعة {x0,z0,x1,z1,d0} وd0 مسافة بدايتها من مركز العربية.
+ * مسار العربية القريب كقطع على مسارها الفعلي: بقية حافة الدخول، قوس اللفة
+ * بأوتار (4، و6 لليوتيرن)، ثم أول 16م من الخروج بدءًا من exitS. قبل كده
+ * قطعتان محورّيتان كانتا تخفيان الاندماج في نفس المخرج تمامًا (segCross
+ * يرجع null للمتوازي) وتخطئان مسافة التعارض حتى 8.26م، فعربيتان تنحدمان
+ * في مخرج واحد مراكزهما تقترب حتى ~0م في محاكاة 16 عربية. كل قطعة
+ * {x0,z0,x1,z1,d0} وd0 مسافة بدايتها من مركز العربية بمسافة طريق حقيقية.
  */
 function nearPath(graph, v, back = 0) {
-  const segs = [];
-  // back: امتداد خلف المركز (مؤخرة العربية التانية لسه في حارتك بعد ما مركزها عدّى)
-  const p0 = positionOnEdge(graph, v.edge, Math.max(0, v.s - back));
-  const p1 = positionOnEdge(graph, v.edge, v.edge.length);
-  segs.push({ x0: p0.x, z0: p0.z, x1: p1.x, z1: p1.z, d0: -(v.s - Math.max(0, v.s - back)) });
   const next = v.nextEdge && v.nextEdge.from === v.edge.to ? v.nextEdge : null;
-  if (next) {
-    const q0 = positionOnEdge(graph, next, 0);
-    const q1 = positionOnEdge(graph, next, Math.min(16, next.length));
-    segs.push({ x0: q0.x, z0: q0.z, x1: q1.x, z1: q1.z, d0: v.edge.length - v.s });
+  const info = v.turn || (next ? turnInfo(graph, v.edge, next) : null);
+  const own = routePos(v);
+  const entryEnd = info && !info.straight ? info.entryS : v.edge.length;
+  const arcLen = info && !info.straight ? info.arcLength : 0;
+  const exitStartS = info ? info.exitS : 0;
+  const routeEnd = entryEnd + arcLen + (next ? 16 : 0);
+  const pointAt = u => {
+    if (u <= entryEnd) return positionOnEdge(graph, v.edge, u);
+    if (u <= entryEnd + arcLen) return arcPoint(info, u - entryEnd);
+    return positionOnEdge(graph, next, exitStartS + (u - entryEnd - arcLen));
+  };
+  const cuts = [Math.max(0, own - back)];
+  if (entryEnd > cuts[0]) cuts.push(entryEnd);
+  if (arcLen > 0) {
+    const chords = info.uTurn ? 6 : 4;
+    for (let i = 1; i < chords; i++) {
+      const u = entryEnd + arcLen * i / chords;
+      if (u > cuts[0]) cuts.push(u);
+    }
+    cuts.push(entryEnd + arcLen);
+  }
+  cuts.push(routeEnd);
+  const segs = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = pointAt(cuts[i]), b = pointAt(cuts[i + 1]);
+    segs.push({ x0: a.x, z0: a.z, x1: b.x, z1: b.z, d0: cuts[i] - own });
   }
   return segs;
 }
 
-/** تقاطع قطعتين محورّيتين متعامدتين: مسافتا النقطة على كل مسار، أو null. */
+/** تقاطع قطعتين أيًّا كان اتجاههما: مسافتا النقطة على كل مسار، أو null للمتوازي. */
 function segCross(a, b) {
-  const aVert = a.x0 === a.x1, bVert = b.x0 === b.x1;
-  if (aVert === bVert) return null; // متوازية/متعاكسة: القائد يعالجها، لا أولوية
-  const vSeg = aVert ? a : b, hSeg = aVert ? b : a;
-  const cx = vSeg.x0, cz = hSeg.z0;
-  const inRange = (val, p, q) => val >= Math.min(p, q) - 1e-9 && val <= Math.max(p, q) + 1e-9;
-  if (!inRange(cx, hSeg.x0, hSeg.x1) || !inRange(cz, vSeg.z0, vSeg.z1)) return null;
-  const dA = a.d0 + Math.abs(cx - a.x0) + Math.abs(cz - a.z0);
-  const dB = b.d0 + Math.abs(cx - b.x0) + Math.abs(cz - b.z0);
-  return { dA, dB };
+  const ax = a.x1 - a.x0, az = a.z1 - a.z0, bx = b.x1 - b.x0, bz = b.z1 - b.z0;
+  const denom = ax * bz - az * bx;
+  const lenA = Math.hypot(ax, az), lenB = Math.hypot(bx, bz);
+  if (Math.abs(denom) < 1e-9 * Math.max(lenA * lenB, 1)) return null; // متوازية: القائد يعالجها
+  const dx = b.x0 - a.x0, dz = b.z0 - a.z0;
+  const t = (dx * bz - dz * bx) / denom, u = (dx * az - dz * ax) / denom;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return { dA: a.d0 + Math.min(Math.max(t, 0), 1) * lenA,
+    dB: b.d0 + Math.min(Math.max(u, 0), 1) * lenB };
 }
 
 /**
@@ -249,7 +270,10 @@ function segCross(a, b) {
  * لا يقف في قلب التقاطع إلا لو التاني جوّه نقطة القطع.
  */
 function yieldGap(graph, vehicles, v) {
-  if (v.turn) return Infinity; // ملتزم على قوس اللفة: يكمل ولا يقف في الصندوق
+  // النصف الثاني من القوس ملتزم يكمل فلا يقف في قلب الصندوق؛ النصف الأول
+  // يخضع للأولوية لأن نقطة التعارض ما زالت أمامه (إعفاء القوس كله كان يلغي
+  // أي فرملة أولوية من لحظة بدء اللفة فتندمج العربيات في المخرج بلا انتظار).
+  if (v.turn && v.turn.dist > v.turn.arcLength / 2) return Infinity;
   if (v.yieldWait > 4) return Infinity; // جمود: اتحرك بحذر بدل وقوف أبدي
   const myPath = nearPath(graph, v);
   let gap = Infinity;
