@@ -259,6 +259,9 @@ export function reduceTouchEvent(state, ev = {}) {
     } else e.anchorDx = anchor;
     return state; } // دوسة عادية كاملة، سحب 64px للنص صفر و128 للعكس
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
+  if (type === 'slide' && (control === 'handbrake' || control === 'run')
+      && ['gas', 'brake', 'left', 'right', 'clutch'].some(k => state.held[k].has(pointerId)))
+    return state; // r175 انزلاق ماوس/إبهام من دواسة لصف اللاتش فوقها لا يسرق الدواسة ولا يشغّل فرامل يد لحظية تعلق لو ضاع pointerup (لعب r170/r171: بنزين/رجوع سرعة0 والفرامل باينة مضغوطة) — اللاتش بدوسة مباشرة بس زي ما اتفقنا seq227
   if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
     if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.size > 0) {
@@ -362,7 +365,7 @@ export function deriveDriveInput(state) {
   const drag = dragOf(state); // الأحدث بـseq، بلا تخصيص كل فريم
   const steer = drag && Number.isFinite(drag.value) && (leftOn || rightOn) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
-  return { gas: (h.gas?.size ?? 0) > 0 && !brake, brake, handbrake: (state.slideHeld?.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
+  return { gas: (h.gas?.size ?? 0) > 0 && !brake, brake, handbrake: !!state.handbrakeLatch, // r175 اللاتش وحده: عضوية انزلاق لحظية كانت فرامل يد شبحية لو علقت // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
            left: steer < 0, right: steer > 0, steer,
            hornHeld: (state.edge?.horn?.size ?? 0) > 0, clutch: (h.clutch?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
@@ -388,7 +391,7 @@ export function deriveHeroInput(state, cameraYaw = 0, out = null) { // out اخ�
   const capMag = Math.max(Math.abs(lxS), Math.abs(lz)), rawMag = Math.hypot(lxS, lz);
   if (rawMag > capMag && rawMag > 0) { const k = capMag / rawMag; lxS *= k; lz *= k; }
   const mag = Math.max(1, Math.hypot(lxS, lz)); // قطري قدام مطبّع بلا تضخيم جزئي: lx=0.3 سرعته جزئية
-  const run = (state.slideHeld?.run?.size ?? 0) > 0 || !!state.runLatch;
+  const run = !!state.runLatch; // r175 زي فرامل اليد: لاتش بس، لا جري شبحي من انزلاق عالق
   if (out) { out.x = (lz * s - lxS * c) / mag; out.z = (lz * c + lxS * s) / mag; out.run = run; return out; }
   return { x: (lz * s - lxS * c) / mag, z: (lz * c + lxS * s) / mag, run }; // يمين الشاشة (-cos,sin): الصيغة القديمة كانت معكوسة ضد الكيبورد (جولة 52)
 }

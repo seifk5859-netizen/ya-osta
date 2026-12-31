@@ -6,7 +6,15 @@
 // أو غائبة = التبويب الحالي يستعيد الملكية؛ ودوسة بدء صريحة في تبويب
 // تاني تنقل الملكية له (آخر تبويب اللاعب اختاره فعلًا هو الحي).
 export const TAB_OWNER_KEY = 'bahr-el-noor-tab-owner-v1';
-export const TAB_OWNER_TTL_MS = 6000;
+// TTL must outlive background-tab timer throttling: a hidden owner's
+// 2 s heartbeat is clamped to ~1/min by the browser, so the old 6 s
+// TTL declared a merely-backgrounded owner dead, the foreground tab
+// auto-claimed, hit a diverged save and reloaded — then the roles
+// swapped on the next switch (live r170/r171: repeated other-tab
+// overlay, reloads, lost offers, day going 2 -> 1). 90 s covers the
+// throttled heartbeat; a truly closed owner is still escapable at
+// once via the explicit take-over button, which transfers instantly.
+export const TAB_OWNER_TTL_MS = 90000;
 export const TAB_OWNER_HEARTBEAT_MS = 2000;
 
 const ownerAt = owner => {
@@ -28,6 +36,17 @@ export function tabOwnership({ selfId, owner, now = Date.now(), explicit = false
   if (fresh && !explicit)
     return { state: 'blocked', claim: false, blocked: true, ownerId };
   return { state: fresh ? 'transfer' : 'claim', claim: true, blocked: false, ownerId };
+}
+
+/** Game clock is monotonic: totalHours only ever moves forward, so
+ *  merging two tabs' clocks takes the max. A stale tab writing its
+ *  older totalHours over a newer save sent the HUD day 2 -> 1 after
+ *  a tab-switch reload (live r170/r171). New-game reset deletes the
+ *  save first, so max-merge cannot resurrect a reset clock. */
+export function monotonicTotalHours(current, stored) {
+  const a = Number.isFinite(current) ? current : 0;
+  const b = Number.isFinite(stored) ? stored : 0;
+  return Math.max(a, b);
 }
 
 // الحفظ المخزن اختلف عما حمّله التبويب ده؟ لو أيوه، استعادة الملكية

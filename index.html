@@ -384,7 +384,7 @@
   }, true);
   addEventListener('unhandledrejection', function (e) {
     var r = e && e.reason;
-    fail('ERROR', 'unhandledrejection: ' + (r && (r.stack || r.message) ? String(r.stack || r.message).split('\n').slice(0, 3).join(' <- ') : String(r)));
+    fail('ERROR', 'unhandledrejection: ' + (r && (r.stack || r.message) ? ((r.name ? r.name + ': ' : '') + String(r.stack || r.message)).split('\n').slice(0, 3).join(' <- ') : String(r))); // r175 اسم الرفض (NotAllowedError...) ظاهر لا [object DOMException]
   });
   document.addEventListener('webglcontextlost', function () { fail('WEBGL', 'context lost'); }, true);
   document.addEventListener('webglcontextrestored', function () { log('WEBGL', 'context restored'); }, true);
@@ -392,7 +392,9 @@
     var orig = console[k].bind(console);
     console[k] = function () {
       try { log('CONSOLE.' + k.toUpperCase(), Array.prototype.map.call(arguments, function (a) {
-        return a && a.stack ? String(a.stack).split('\n')[0] : String(a);
+        if (a && a.stack) return String(a.stack).split('\n')[0];
+        if (a && typeof a === 'object') { try { return JSON.stringify(a).slice(0, 160); } catch (e2) { return (a.name || 'object') + ': ' + (a.message || ''); } } // r175 كائن في اللوج كان [object Object] بلا معنى
+        return String(a);
       }).join(' ').slice(0, 300)); } catch (e) {}
       orig.apply(null, arguments);
     };
@@ -954,7 +956,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r178 · 2026-12-31'; // seq874/r174 واجهة رئيسية بعد التحميل + أزرار إبهام شفافة + محرك إشعال حقيقي وتيك-تاك، فوق r173
+const BUILD_STAMP = 'build r179 · 2026-12-31'; // r179 حركة بزمن حقيقي/تبويب/صوت + جامع/مستشفى/كوبري فوق r178
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1006,8 +1008,8 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane } from './src/vehicles/drive-assist.mjs';
-import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps } from './src/vehicles/drive-assist.mjs';
+import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar } from './src/vehicles/car_model.mjs';
 import { bumpPoseAt, createBumpState, stepBumpPose, bumpWheelTravel } from './src/vehicles/speed-bump.mjs'; // مطبات: ارتفاع عند العجل الأربع + سفر تعليق (تامر، رد seq874/891)
@@ -2714,7 +2716,7 @@ function maybeOfferPassenger(dt) {
     offerTimer -= dt; if (offerTimer > 0) return;
     if (!offerCandidate) { offerCandidate = offerFlipDelivery ? makeDeliveryCandidate() : makePassengerCandidate(); offerFlipDelivery = !offerFlipDelivery; }
     freezeFare(offerCandidate, offerCandidate.kind === 'delivery' ? 1.35 : 1);
-    offerCandidate.offered = true; offerAge = 0; showFallbackOffer(); return; }
+    offerCandidate.offered = true; offerAge = 0; persist(); showFallbackOffer(); return; } // r175 العرض يتحفظ لحظة ظهوره لا بعد حفظ دوري 10ث: نقل تبويب/reload ما يضيّعوش
   offerTimer -= dt; if (offerTimer > 0) return;
   const phone = slice?.touha?.phone;
   if (phone?.dead || (Number.isFinite(phone?.battery) && phone.battery <= 0.05)) { offerTimer = 2; return; } // موبايل ميت: لا عروض تنتهي صامتًا، اشحن في العربية
@@ -2734,7 +2736,7 @@ function maybeOfferPassenger(dt) {
   const r = slice.offer({ id: offerCandidate.offerId, kind: offerCandidate.kind === 'delivery' ? 'delivery' : 'job',
     text: offerCandidate.kind === 'delivery' ? `📦 طلب من ${offerCandidate.shopName} يتوصل لـ ${offerCandidate.dest}` : `${offerCandidate.name} عايز يروح ${offerCandidate.dest}`, fare, expiresIn: 30,
     pickupM, tripM, dest: offerCandidate.dest, etaMin, dirArrow });
-  if (r?.ok) { offerCandidate.offered = true; offerAge = 0; } else offerTimer = 2;
+  if (r?.ok) { offerCandidate.offered = true; offerAge = 0; persist(); } else offerTimer = 2; // r175 حفظ فوري للعرض المعروض
 }
 function handleOfferResult(r) {
   if (saveStale) return; // r75 نتيجة عرض من تبويب قديم لا تكشف راكبًا فوق الحي
@@ -2923,15 +2925,21 @@ function refreshTabOwnership157(explicit = false) {
       ' saveStale=' + saveStale);
   }
   if (d.blocked) { markSaveStale(); return false; }
-  writeTabOwner157(); // claim/transfer/heartbeat: نبضة المالك الحي
-  if (!saveStale) return true;
-  // استعادة بعد منع: لو الحفظ المخزن تقدم عن اللي حمّلناه، reload يقرأ
-  // الأحدث بدل كتابة حالة قديمة فوقه؛ غير كده فك المنع فورًا في نفس
-  // التبويب فالإلغاء والموبايل والإعدادات يرجعوا يشتغلوا بلا تحديث.
+  if (d.state === 'own' && !saveStale) { writeTabOwner157(); return true; } // نبضة المالك الحي؛ وstale عند المالك نفسه يكمل تحت لفك المنع
+  // r175 استعادة ملكية بحفظ متقدم عن المحمّل: لا مطالبة ولا reload صامت
+  // من نبضة/تركيز/ظهور — ده كان بيبدّل التبويبين reload ورا reload ويضيّع
+  // العروض (لعب r170/r171). التبويب الخاسر يفضل على شاشة «انقل اللعب هنا»
+  // والمالك الأصلي يفضل مالكًا، ودوسة صريحة وحدها تنقل+تحدّث مرة+تبدأ.
   let stored157 = null; try { stored157 = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null'); } catch {}
   const diverged157 = saveDivergedFromLoaded(save, stored157, TAB_ID)
     || (!stored157 && Object.keys(save).length > 0);
-  if (diverged157) {
+  if (diverged157 && !explicit) { markSaveStale(); return false; }
+  writeTabOwner157(); // claim/transfer صريح أو حفظ غير متباعد
+  if (!saveStale && !diverged157) return true;
+  // استعادة بعد منع: لو الحفظ المخزن تقدم عن اللي حمّلناه، reload يقرأ
+  // الأحدث بدل كتابة حالة قديمة فوقه؛ غير كده فك المنع فورًا في نفس
+  // التبويب فالإلغاء والموبايل والإعدادات يرجعوا يشتغلوا بلا تحديث.
+  if (diverged157) { // صريح حتمًا هنا: غير الصريح رجع فوق بلا reload
     // r163 دوسة بدء صريحة + حفظ أحدث: تحديث واحد تلقائي ثم بدء تلقائي
     // من اللودر، لا رفض قبول/بدء حتى تحديث ثانٍ يدوي. إشعار واحد فقط.
     if (explicit) { try { sessionStorage.setItem('ya-autostart163', '1'); } catch {} }
@@ -2959,8 +2967,8 @@ function persist() {
       if (!refreshTabOwnership157(false)) return false;
       saveRev = Math.max(saveRev, otherRev); saveBaseRev = saveRev; // كاتب ميت/قديم: نستعيد الملكية ونعيد التأسيس بدل حبس الإلغاء والموبايل للأبد
     }
-    if (other?.tabId === TAB_ID) { // r69 دمج زمن من كتابتنا بس: جسم غريب بنفس rev كان يقفز بالساعة
-      game.totalHours = Math.max(snum(game.totalHours, 8, 0, 1e9), snum(other?.totalHours, 0, 0, 1e9));
+    { // r175 زمن اللعبة رتيب: دمج max من أي كاتب، كتابة تبويب قديم كانت ترجع اليوم 2←1
+      game.totalHours = monotonicTotalHours(snum(game.totalHours, 8, 0, 1e9), snum(other?.totalHours, 0, 0, 1e9));
       game.hour = game.totalHours % 24; // دمج زمن تبويب آخر يزامن الساعة: hour=totalHours%24 دائمًا
       for (const [id, t] of Object.entries(cleanNeighborMap(other?.neighborFavorStamps, 0, game.totalHours)))
         game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t); }
@@ -3012,8 +3020,8 @@ addEventListener('storage', e => {
     const other = JSON.parse(e.newValue);
     if (!other || typeof other !== 'object' || Array.isArray(other)) return;
     const otherRev = cleanRev(other.rev);
-    if (other.tabId === TAB_ID) {
-      game.totalHours = Math.max(snum(game.totalHours, 8, 0, 1e9), snum(other.totalHours, 0, 0, 1e9));
+    { // r175 يوم ثابت: ساعة أي تبويب أحدث تُدمج max فلا ترجع لورا أبدًا
+      game.totalHours = monotonicTotalHours(snum(game.totalHours, 8, 0, 1e9), snum(other.totalHours, 0, 0, 1e9));
       game.hour = game.totalHours % 24;
       for (const [id, t] of Object.entries(cleanNeighborMap(other.neighborFavorStamps, 0, game.totalHours)))
         game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t); }
@@ -3415,7 +3423,7 @@ function refreshHUD() {
   hudSet('money', 'text', `${Math.floor(game.money).toLocaleString('en-US')} ج`); // فواصل آلاف: رقم كبير لا يُقص في صف المحفظة
   hudSet('rating', 'text', game.rating.toFixed(1));
   const hh = Math.floor(game.hour) % 24, mm = Math.floor((game.hour % 1) * 60);
-  hudSet('clock', 'text', `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+  hudSet('clock', 'text', `يوم ${Math.floor(snum(game.totalHours, 8, 0, 1e9) / 24) + 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`); // r175 اليوم ظاهر وثابت رتيبًا في HUD لا توست بداية بس
   hudSet('fuelBar', 'width', `${clamp(player.fuel, 0, 100).toFixed(1)}%`); hudSet('fuelBarWrap', 'aria', String(Math.round(clamp(player.fuel, 0, 100))));
   hudSet('fuelHud', 'text', `${Math.round(clamp(player.fuel, 0, 100))}%${player.fuel <= 15 ? ' ⚠️' : ''}`);
   hudSet('damageBar', 'width', `${clamp(player.damage, 0, 100).toFixed(1)}%`); hudSet('damageBarWrap', 'aria', String(Math.round(clamp(player.damage, 0, 100))));
@@ -3655,7 +3663,7 @@ window.__yaDiag?.log('PERF', 'quality=' + initialQuality + ' coarse=' + coarsePo
 offersLive = !!(slice.touha?.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function'); // fallback لمس فقط ok:true وtouha:null: عروضه ترفض للأبد فلا نعطّل راكب fallback
 { const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
 if (!slice.ok || slice.touchWarning || slice.legacyWarning)
-  console.warn('[integration] slice warnings', slice.ok, slice.touchWarning, slice.legacyWarning);
+  console.warn('[integration] slice warnings ok=' + slice.ok + ' touch=' + (slice.touchWarning?.reason || slice.touchWarning || '-') + ' legacy=' + (slice.legacyWarning?.reason || slice.legacyWarning || '-')); // r175 لا [object Object] في لوج سيف
 /* سياقات مجمدة ثابتة: تُمرر بالمرجع نفسه كل فريم فيتعرفها setInteract بالهوية
    بلا معالجة نص، ولا كائن جديد لكل فريم. */
 const CTX_FUEL = Object.freeze({ label: 'فوّل', icon: '⛽', kind: 'fuel' });
@@ -3927,6 +3935,8 @@ $('startBtn').onclick = () => {
   document.body.dataset.gameStarted = '1'; // r91 اللودر يتحقق من بدء فعلي قبل ما يتشال
   try { slice?.setPaused?.(false); } catch {} // r91 لمس مفعّل فورًا: كان يفضل معطّلًا شفافًا لو فريم الشريحة ما وصلش
   heroMode = 'drive'; heroMesh.visible = false; if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; clutchPulseS = 0; } // البطل ركب وبدأ الوردية والمحرك داير معلن
+  const handbrakeWasOn175 = !!touch.handbrake;
+  if (handbrakeWasOn175) { try { slice?.touch?.setHandbrakeLatch?.(false); } catch {} handbrakeOn = false; } // r175 بداية وردية = فرامل يد مفكوكة معلنة، لاتش من جلسة/دوسة غلط لا يحبس أول بنزين ورجوع سرعة0
   let restored = false; try { restored = applyRestoredTrip(); } catch (e) { console.error('[start] restored trip failed', e); toast('المشوار المحفوظ ما اتطبقش ⚠️ كمّل وردية عادية'); } // r91 حفظ سيئ لا يجمّد البدء كله
   if (!restored) { clearPassenger(); schedulePassengerOffer(0.5); } // عرض مستعاد/جديد يظهر ببانر قبول/رفض، لا راكب مقبول تلقائيًا
   /* r128/r134 بداية الوردية داخل التاكسي على أسفلت دايمًا: استعادة
@@ -3952,6 +3962,7 @@ $('startBtn').onclick = () => {
   // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
   const needs = [];
   if (restoredRelocated) needs.push('التاكسي كان مركون فوق جزيرة/مصدّم أو بره الأسفلت من حفظك فنقلناه لأقرب أسفلت فاضي 🚖');
+  if (handbrakeWasOn175) needs.push('فرامل اليد كانت شغالة وفكيناها مع بداية الوردية 🅿️ دوس بنزين وهتمشي');
   if (gearboxMode === 'manual') needs.push(manualGear === 0 ? 'الفتيس مانويل على المور N 🕹️ دوس + أو E عشان تجيب الأول وبعدين بنزين' : `الفتيس مانويل على الغيار ${manualGear} 🕹️ Q/E أو −/+ للغيار، ولو بطّلت دوس بنزين وهتدور`);
   if (game.energy <= 0) needs.push('طاقتك صفر 🍲 بس العربية هتمشي عادي — كل عند أقرب محل أكل');
   else if (game.energy <= 25) needs.push(`طاقتك ${Math.round(game.energy)}% من حفظك اللي فات 🍲 انزل عند أقرب محل أكل وكل`);
@@ -4210,7 +4221,7 @@ function step(dt) {
     handbrakeOn = hand;
     { /* سبب وقوف دائم على الشاشة طول ما البنزين مدوس والعربية واقفة
          لسبب معروف — لا D وسرعة صفر بلا تفسير (جلسة حية seq548) */
-      reverseIntent170 = brake && !gas && !hand && player.speed <= 0.35 && (gearboxMode !== 'manual' || manualGear === -1); // r170 نفس بوابة reverse تحت: العداد يقول R فورًا
+      reverseIntent170 = brake && !gas && player.speed <= 0.35 /* r175 نية الرجوع تظهر R حتى وفرامل اليد شغالة: كانت تفضل D فتبان الفرامل/الرجوع بايظين */ && true && (gearboxMode !== 'manual' || manualGear === -1); // r170 نفس بوابة reverse تحت: العداد يقول R فورًا
       const why = game.started ? driveBlockReason({ gas, brake, handbrake: hand, fuelLiters: vehicle.fuelLiters,
         atEdge: Math.abs(player.pos.x) >= CITY / 2 + 5.9 || player.pos.z <= -CITY / 2 - 9.9 || player.pos.z >= CITY / 2 + 5.9,
         stalled: engineStalled, gearbox: gearboxMode, gear: manualGear,
@@ -5195,8 +5206,12 @@ function frameFault(where, e, fatal = false) { // r91 كشف خطأ فريم ظ�
 }
 function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت يرسم حتى لو قسم رمى فلا لودر عالق 95% بلا أول فريم
   requestAnimationFrame(animate);
-  const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05);
-  trafficSignals.update(performance.now() / 1000); // عدسات الإشارات /* بطارية/عروض بزمن حقيقي لا مقصوص */
+  const rawDt = clock.getDelta();
+  trafficSignals.update(performance.now() / 1000); // عدسات الإشارات
+  // r175 زمن محاكاة حقيقي لا مقصوص عند 0.05: عند FPS3 كان العالم يمشي 15%
+  // من الزمن الحقيقي فالبنزين 10.3ث=3.3م والمشي 4.1ث=0.59م (لعب r170/r171).
+  // الخطة: زمن فعلي بسقف 0.25ث للهتش، خطوات فرعية ≤1/30ث للتصادم/المرور.
+  const simPlan175 = planSimSteps(rawDt); const dt = simPlan175.total;
   if ((animate.cullN = (animate.cullN || 0) + 1) % 15 === 0) { // r100 إخفاء مسافة: المنطق/التصادم يكملان، الرسم والظل يقفان
     const q100 = window.__yaQuality || initialQuality;
     const carR = q100 === 'low' ? 92 : 190, walkR = q100 === 'low' ? 52 : 105;
@@ -5212,7 +5227,7 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; const wd2 = dx*dx + dz*dz; w.mesh.visible = wd2 < walkR*walkR;
       if (w.mesh.visible) w.mesh.userData.setDetailDistance?.(Math.sqrt(wd2)); } // LOD مشاة قريب/بعيد
   }
-  if (game.started && !gamePaused) { try { step(dt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت
+  if (game.started && !gamePaused) { try { for (let s175 = 0; s175 < simPlan175.steps; s175++) step(simPlan175.stepDt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت // r175 خطوات فرعية بزمن حقيقي
   else if (!game.started) { // كاميرا سينمائية قبل البدء بس، لا في الاستراحة حوالين التاكسي والبطل الواقف جنبه
     const t = performance.now() / 9000;
     player.mesh.position.copy(player.pos); player.mesh.rotation.y = player.heading; // قبل البدء الجسم عند موضعه المنطقي لا عند الأصل

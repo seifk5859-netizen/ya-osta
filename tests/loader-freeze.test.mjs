@@ -18,7 +18,7 @@ assert.match(html, /slice\?\.setPaused\?\.\(false\)/);
 assert.match(html, /try \{ restored = applyRestoredTrip\(\); \} catch/);
 // Frame faults visible, step/slice/render guarded.
 assert.match(html, /function frameFault/);
-assert.match(html, /try \{ step\(dt\); \} catch \(e\) \{ frameFault\('step', e\); \}/);
+assert.match(html, /try \{ for \(let s175 = 0; s175 < simPlan175\.steps; s175\+\+\) step\(simPlan175\.stepDt\); \} catch \(e\) \{ frameFault\('step', e\); \}/);
 assert.match(html, /frameFault\('slice', e\)/);
 assert.match(html, /frameFault\('render', e, true\)/);
 // Build stamps match.

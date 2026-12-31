@@ -40,6 +40,42 @@ export function districtAt(x, z) {
   if (x > 60) return DISTRICTS[3];
   return DISTRICTS[4];
 }
+// حدود أحياء غير منتظمة (حكم سيف seq874: لا مربعات منتظمة): حد
+// الكورنيش يتموّج مع x، والسوق بقعة بيضاوية مائلة متموّجة الحافة،
+// وحدّا الشعبية/الراقي يتموّجان مع z. تُستعمل لهوية الأرضية/البوابات
+// فقط؛ districtAt الأصلية تفضل لمباني/محلات الخطة فلا تتزحزح نقاط
+// المحلات ولا المسارات ولا المصدّمات القائمة.
+export function districtAtWavy(x, z) {
+  if (z < -90 + 17 * Math.sin(x / 64) + 8 * Math.sin(x / 29 + 1.3))
+    return DISTRICTS[0]; // الكورنيش
+  const mx = (x + 14 * Math.sin(z / 47)) / 108;
+  const mz = (z - 10 * Math.sin(x / 53)) / 102;
+  if (mx * mx + mz * mz < 1) return DISTRICTS[1]; // السوق
+  if (x < -58 + 16 * Math.sin(z / 58) + 7 * Math.sin(z / 23))
+    return DISTRICTS[2]; // الحتة الشعبية
+  if (x > 58 + 16 * Math.sin(z / 61 + 2) + 7 * Math.sin(z / 27))
+    return DISTRICTS[3]; // الحي الراقي
+  return DISTRICTS[4]; // السكني
+}
+// معالم وخدمات على قطع فاضية أصلًا في الخطة (لا مبنى يُهد ولا طريق
+// يُسد): جامع النور على قطعة السوق الفاضية (-41,41)، ومستشفى النور
+// على قطعة (79,-19) بين السوق والراقي، وبوابات أحياء فوق شوارع
+// الحدود. مستطيلاتها داخل قطعها وبعيدة عن حارات البلوك البينية
+// (مراكزها x/z مضاعفات 30) وعن الأسفلت ونقاط المحلات.
+export const MOSQUE = { name: 'جامع النور', x: -43.5, z: 43,
+  rect: { minX: -52, maxX: -35, minZ: 36.5, maxZ: 49.5 }, hallH: 7.5,
+  domeR: 4.6, minaret: { x: -36.3, z: 36.8, h: 27 } };
+export const HOSPITAL = { name: 'مستشفى النور', x: 77.75, z: -18,
+  rect: { minX: 69.5, maxX: 86, minZ: -27, maxZ: -9 }, h: 12.4 };
+export const GATES = [
+  { id: 'popular', name: 'بوابة الحتة الشعبية', x: -60, z: -30, axis: 'x', color: 0xa85f46 },
+  { id: 'upscale', name: 'بوابة الحي الراقي', x: 60, z: 90, axis: 'x', color: 0x7d8b74 },
+  { id: 'residential', name: 'بوابة الحي السكني', x: 0, z: 90, axis: 'z', color: 0xc9a06a },
+];
+export function planLandmarks() {
+  return { mosque: MOSQUE, hospital: HOSPITAL, gates: GATES,
+    lots: [{ x: -41, z: 41 }, { x: 79, z: -19 }] };
+}
 const overlaps = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 export { overlaps as rectsOverlap };
 export const FACE_DIR = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
@@ -189,8 +225,25 @@ export function planCity(seed = 20261230) {
   const bridges = [
     { id: 'pedestrian', name: 'كوبري مشاة السوق', x: 0, z: -90, span: 26, height: 5.6, over: 'road' },
     { id: 'corniche-pier', name: 'جسر الكورنيش', x: -60, z: -196, length: 64, over: 'sea' },
+    // كوبري ثانٍ بين منطقتين (السوق ↔ الراقي/المستشفى) فوق طريق
+    // x=60 على محور الحارة البينية z=-30: سطحه 5.6م فوق الأسفلت
+    // فمسار العربيات تحته كما هو، وسلالمه تنزل في الحارة لا الطريق.
+    { id: 'hospital', name: 'كوبري المستشفى', x: 60, z: -30, span: 27, height: 5.6, over: 'road' },
   ];
   for (const sx of [-11.5, 11.5]) colliders.push({ minX: sx - .8, maxX: sx + .8, minZ: -91, maxZ: -89, kind: 'bridge-column' });
+  for (const sx of [52.2, 67.8]) colliders.push({ minX: sx - .7, maxX: sx + .7, minZ: -30.7, maxZ: -29.3, kind: 'bridge-column' });
+  // مصدّمات المعالم/الخدمات على قطعها الفاضية: قاعة الجامع ومئذنته
+  // والمستشفى وأعمدة البوابات (على الأرصفة/الحارات، خلوص البوابة
+  // 7.2م فوق الأسفلت فلا مساس بمسار أي عربية).
+  colliders.push({ ...MOSQUE.rect, kind: 'mosque' });
+  colliders.push({ minX: MOSQUE.minaret.x - 1.4, maxX: MOSQUE.minaret.x + 1.4,
+    minZ: MOSQUE.minaret.z - 1.4, maxZ: MOSQUE.minaret.z + 1.4, kind: 'minaret' });
+  colliders.push({ ...HOSPITAL.rect, kind: 'hospital' });
+  for (const g of GATES) for (const side of [-1, 1]) {
+    const px = g.axis === 'x' ? g.x + side * 8.6 : g.x + side * 8.6;
+    const pz = g.axis === 'x' ? g.z : g.z;
+    colliders.push({ minX: px - .8, maxX: px + .8, minZ: pz - .8, maxZ: pz + .8, kind: 'gate-pillar' });
+  }
   // بلاطة الكورنيش نفسها (تمارا): العربية ما تغوصش فيها ولا توصل لحافة البحر؛
   // الرد جنوبًا عند z=-186.65 بنصف قطر العربية، وقصّ -190 في index شبكة أمان.
   colliders.push({ minX: -260, maxX: 260, minZ: -205, maxZ: -188, kind: 'corniche' });
@@ -212,7 +265,7 @@ export function planCity(seed = 20261230) {
   // 64 عمودًا بلا مصدّم فيمر البطل/العربية من خلالها، تدقيق seq551).
   for (const l of guardedLamps) colliders.push({ minX: l.x - .15, maxX: l.x + .15,
     minZ: l.z - .15, maxZ: l.z + .15, kind: 'lamp' });
-  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies };
+  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies, landmarks: planLandmarks() };
 }
 
 // بردورة الشارع الرئيسي (x=0): بلوكات حجر مدهونة أبيض/أسود
@@ -385,7 +438,8 @@ export function planIrregularMassing(plan) {
     for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
       for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
         const x = bx + ox, z = bz + oz;
-        if (occupied.has(`${x},${z}`) || reservedAt.has(`${x},${z}`)) continue;
+        if (occupied.has(`${x},${z}`) || reservedAt.has(`${x},${z}`) ||
+          (x === -41 && z === 41) || (x === 79 && z === -19)) continue; // قطعتا الجامع/المستشفى
         lots++; // قطعة فاضية: حارة من ركنها الخارجي لقلب البلوك
         const sx = Math.sign(ox), sz = Math.sign(oz);
         const bow = (hash01(lots * 2654435761 + 17) < .5 ? -1 : 1) * 1.6;
@@ -872,6 +926,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
   let ahwaSets = 0, flatQuadSegs = 0;
+  let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
   let hopscotchCourts = 0, openingGlowTris = 0;
   // صناديق واجهة ظهرها داخل الحائط/ملاصق له (put تحت): quads
   // بلا وجه خلفي ملحومة في خلايا الفتحات بدل صناديق trim.
@@ -1205,14 +1260,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
 
   yield (prog = 0.16); // طرق خلصت
   // أرصفة بلوكات
-  const walkMats = [];
+  const walkMats = [], walkColors = [];
+  // هوية أرضية لكل حي بحدود متموّجة (districtAtWavy): لون بلاطة
+  // البلوك يتبدل عند حد غير منتظم لا خط مستقيم، بصفر مثلثات/draw
+  // calls (instanceColor قائم أصلًا) وبلا مساس بخطة المباني/المحلات.
+  const DISTRICT_GROUND = { corniche: 0xd8e4e2, market: 0xe8c9a0,
+    popular: 0xd9a583, upscale: 0xcdd8c4, residential: 0xe6d7b8 };
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
-    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
+    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK) {
       walkMats.push(M(bx, .09, bz, BLOCK - ROAD_W, .18, BLOCK - ROAD_W)); // 46م: لا تتجاوز حافة الأسفلت
+      walkColors.push(new THREE.Color(DISTRICT_GROUND[districtAtWavy(bx, bz).id]));
+    }
   walkMats.push(M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)); // بلاطة الكورنيش
+  walkColors.push(new THREE.Color(0xffffff));
   walkMats.push(M(0, -.1, 48, CITY_SIZE + 240, .1, CITY_SIZE + 144)); // أرض المدينة وهوامشها
-  const walkColors = walkMats.map((_, i) => i === walkMats.length - 1
-    ? new THREE.Color(0x9a8a6e) : new THREE.Color(0xffffff));
+  walkColors.push(new THREE.Color(0x9a8a6e));
   const walkMat = worldUV(std({ color: 0xcbbfa5, roughness: 1 }), 5.75, 2.875); // بلاطة رصيف
   const walkMesh = inst(openBottomBoxGeo(), walkMat, walkMats, // بلا قاع: -2/بلاطة
     { receive: true, colors: walkColors });
@@ -1253,6 +1315,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               { minX: b.rect.minX - .6, maxX: b.rect.maxX + .6,
                 minZ: b.rect.minZ - .6, maxZ: b.rect.maxZ + .6 }))) continue;
           if (plan.shopSpots.some(sp => Math.hypot(sp.x - px, sp.z - pz) < 4)) continue;
+          if ([MOSQUE.rect, HOSPITAL.rect].some(r => px > r.minX - 4 && px < r.maxX + 4 &&
+              pz > r.minZ - 4 && pz < r.maxZ + 4)) continue; // لا بلاط قطري عبر جامع/مستشفى
           pushFlat(M(px, .205, pz, 7, .05, 1.0, ry),
             new THREE.Color((ph >>> 3) % 2 ? 0x2e7d8c : 0xd9b878));
           cornerPaving++;
@@ -1329,7 +1393,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             (1 / COLS - 2 * insetU),
           cellV + insetV + bu.getY(i) * b.h / WALL_H *
             (1 / ROWS - 2 * insetV));
-        col.push(b.tint[0], b.tint[1], b.tint[2]);
+        const shadeB = .84 + hash01(bi2 * 2654435761 + 97) * .3; // تفاوت لون مبنى/مبنى
+        col.push(b.tint[0] * shadeB, b.tint[1] * shadeB,
+          b.tint[2] * (.9 + hash01(bi2 * 40503 + 13) * .2));
       }
       for (let i = 0; i < bi.count; i++) {
         const face = Math.floor(i / 6); // كل وجه 6 فهارس في BoxGeometry
@@ -2139,6 +2205,39 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           minZ: mz - hz, maxZ: mz + hz, kind: 'ahwa', top: 1.1 });
         ahwaSets++;
       }
+      // طاولة عرض 3D أمام كل محل مفتوح (غير القهوة): سطح + واجهة
+      // + بضاعة مكدّسة بلون النوع، عند u=2.6 بعيدًا عن نقطة التفاعل
+      // (u=0) وباي المدخل (u موجب كبير) وكوم الصناديق (u سالب)،
+      // طرفها الخارجي .93م من الواجهة فيبقى >=1.08م ممرًا في أضيق
+      // رصيف. التكستشر فوق تفاصيل 3D لا بديل عنها (seq874): واجهة/
+      // عمق/بضاعة/مظلة بقوائم. مصدّم بقمة 1.05م وصفر draw calls.
+      if (csS === 0 && shop.kind !== 'cafe') {
+        const DISP_C = { food: 0xc1272d, market: 0x2e7d32, pharmacy: 0x0a7a3d,
+          mechanic: 0x37474f, kiosk: 0x1446a0, juice: 0xe86a00, bakery: 0xc98d4b,
+          butcher: 0x8e2424, clothes: 0xad1457, mobile: 0x35c4ff, barber: 0x37474f,
+          greengrocer: 0x558b2f, laundry: 0x2a7fbf, hardware: 0xb3540e,
+          stationery: 0xf2c14e };
+        const dc = C(DISP_C[shop.kind] || 0xc9a06a);
+        put(b, 2.6, .82, .55, 2.4, .08, .75, C(0x8a6f52)); // سطح الطاولة
+        put(b, 2.6, .42, .88, 2.4, .72, .08, dc); // واجهة ملوّنة نحو الشارع
+        put(b, 2.05, 1.02, .55, 1.0, .32, .6, dc); // بضاعة مكدّسة
+        put(b, 3.2, .98, .55, .85, .24, .55,
+          dc.clone ? dc.clone().multiplyScalar(1.3) : dc);
+        const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+        const tan = [dir[1], -dir[0]];
+        const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+        const mx = b.x + dir[0] * (front + .55) + tan[0] * 2.6;
+        const mz = b.z + dir[1] * (front + .55) + tan[1] * 2.6;
+        const hx = dir[1] ? 1.25 : .42, hz = dir[1] ? .42 : 1.25;
+        plan.colliders.push({ minX: mx - hx, maxX: mx + hx,
+          minZ: mz - hz, maxZ: mz + hz, kind: 'display', top: 1.05 });
+        shopDisplays++;
+      }
+      // قائما مظلة حقيقيان عند طرفي قطاع المحل (المظلة لم تعد لوحًا
+      // عائمًا): قاعهما على الرصيف وقمتهما تحت حافة المظلة المائلة.
+      if (csS < 2 && shop.awning !== 'none')
+        for (const pu of [u - sw / 2 + .45, u + sw / 2 - .45])
+          put(b, pu, 1.48, 1.02, .07, 2.96, .07, C(0x37474f));
       if (due()) yield prog;
     }
     yield (prog = 0.76); // مداخل وواجهات محلات خلصت
@@ -2910,6 +3009,139 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       openingQuads.push([...quad, [0, 0, 1]], [...quad, [0, 0, -1]]);
     }
   }
+  // معالم وخدمات وكباري وبوابات (seq874): كلها صناديق trim في
+  // خلاياها القائمة + أجزاء حجر مدمجة تحت (قبة/مئذنة/خزان)، صفر
+  // draw calls جديدة وظاهرة في Low. المصدّمات في الخطة (planCity)
+  // على القطع الفاضية/الأرصفة، وخلوص الكباري/البوابات فوق الأسفلت
+  // >=5.1م فلا مسار عربية يُمس.
+  const landmarkStone = [];
+  {
+    const T = (x, y, z, w, h, d, c, ry = 0, rz = 0) => {
+      pushTrim(M(x, y, z, w, h, d, ry, 0, rz), new THREE.Color(c));
+      landmarkBoxes++;
+    };
+    const sand = 0xe6d7b8, sandD = 0xc9a87e, teal = 0x1e7a6e,
+      tealD = 0x14594f, white = 0xf5f1e6, gold = 0xd9a441;
+    // جامع النور: قاعة حجرية + شريط أخضر + نوافذ مقوّسة (إطار أبيض
+    // + زجاج أخضر غائر + رأس مدبّب مائل) + بوابة دخول جنوبية بدرجات
+    // + سور صحن منخفض بفتحة + قبة على طبلة + مئذنة بشرفة ومخروط.
+    const mq = MOSQUE;
+    T(mq.x, mq.hallH / 2, mq.z, 17, mq.hallH, 13, sand);
+    T(mq.x, mq.hallH + .35, mq.z, 17.7, .7, 13.7, sandD); // كورنيش سقف
+    T(mq.x, 6.55, mq.z + 6.56, 17.1, .85, .12, teal); // شريط أخضر جنوبي
+    T(mq.x, 6.55, mq.z - 6.56, 17.1, .85, .12, teal);
+    T(mq.x + 8.56, 6.55, mq.z, .12, .85, 13.1, teal);
+    T(mq.x - 8.56, 6.55, mq.z, .12, .85, 13.1, teal);
+    for (const wx of [-6.4, -3.2, 3.2, 6.4]) { // نوافذ جنوبية (بوابة بالوسط)
+      T(mq.x + wx, 3.4, mq.z + 6.58, 1.5, 4.4, .16, white);
+      T(mq.x + wx, 3.4, mq.z + 6.68, 1.1, 4.0, .1, tealD);
+      T(mq.x + wx, 5.85, mq.z + 6.62, 1.06, 1.06, .12, teal, 0, Math.PI / 4);
+    }
+    for (const wz of [-4, 0, 4]) { // نوافذ شرقية نحو الشارع
+      T(mq.x + 8.58, 3.4, mq.z + wz, .16, 4.4, 1.5, white);
+      T(mq.x + 8.68, 3.4, mq.z + wz, .1, 4.0, 1.1, tealD);
+      T(mq.x + 8.62, 5.85, mq.z + wz, .12, 1.06, 1.06, teal, 0, 0);
+    }
+    T(mq.x, 3.1, mq.z + 6.95, 3.6, 6.2, .9, sandD); // بوابة دخول بارزة
+    T(mq.x, 2.35, mq.z + 7.45, 2.2, 4.7, .12, 0x3e2f22); // باب خشبي
+    T(mq.x, 5.6, mq.z + 7.45, 2.6, .7, .12, teal); // لوحة فوق الباب
+    T(mq.x, .18, mq.z + 7.9, 4.2, .36, 1.6, 0x9a8f7a); // درجات
+    for (const [tx, tz] of [[-8.2, -6.2], [8.2, -6.2], [-8.2, 6.2], [8.2, 6.2]])
+      T(mq.x + tx, mq.hallH + 1.1, mq.z + tz, 1.1, 1.5, 1.1, sandD); // أبراج ركن
+    // سور صحن جنوبي/غربي بفتحة بوابة (بلا مصدّم: منخفض يُقرأ حدًا)
+    T(mq.x - 5.6, .65, 51.6, 9.2, 1.3, .35, sandD);
+    T(mq.x + 5.6, .65, 51.6, 9.2, 1.3, .35, sandD);
+    T(-53.6, .65, mq.z + 2, .35, 1.3, 17, sandD);
+    landmarkStone.push(
+      { geo: new THREE.CylinderGeometry(5.1, 5.4, 1.5, 14, 1, true),
+        x: mq.x, y: mq.hallH + 1.4, z: mq.z, color: rgb(sandD) }, // طبلة القبة
+      { geo: new THREE.SphereGeometry(mq.domeR, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+        x: mq.x, y: mq.hallH + 2.1, z: mq.z, sy: 1.18, color: rgb(teal) }, // القبة
+      { geo: new THREE.ConeGeometry(.32, 1.7, 8),
+        x: mq.x, y: mq.hallH + 2.1 + mq.domeR * 1.18 + .7, z: mq.z, color: rgb(gold) },
+      // المئذنة: قاعدة مربعة + بدن أسطواني + شرفة + مخروط أخضر
+      { geo: new THREE.CylinderGeometry(1.25, 1.55, 9.5, 10, 1, true),
+        x: mq.minaret.x, y: 13.7, z: mq.minaret.z, color: rgb(sand) },
+      { geo: new THREE.CylinderGeometry(2.0, 1.5, .8, 12, 1, true),
+        x: mq.minaret.x, y: 18.8, z: mq.minaret.z, color: rgb(sandD) }, // شرفة
+      { geo: new THREE.CylinderGeometry(.95, 1.15, 3.6, 10, 1, true),
+        x: mq.minaret.x, y: 21.0, z: mq.minaret.z, color: rgb(white) },
+      { geo: new THREE.ConeGeometry(1.55, 3.6, 12),
+        x: mq.minaret.x, y: 24.6, z: mq.minaret.z, color: rgb(teal) },
+      { geo: new THREE.ConeGeometry(.2, 1.4, 8),
+        x: mq.minaret.x, y: 27.0, z: mq.minaret.z, color: rgb(gold) });
+    T(mq.minaret.x, 4.5, mq.minaret.z, 2.8, 9, 2.8, sandD); // قاعدة المئذنة
+    T(mq.minaret.x, 9.25, mq.minaret.z, 3.3, .5, 3.3, teal); // حزامها
+    // مستشفى النور: كتلة بيضاء 4 أدوار + شريط أزرق + شبابيك غائرة
+    // غربًا/جنوبًا + صليب أحمر 3D + مدخل طوارئ بمظلة وأعمدة +
+    // مهبط سطح وخزان. واجهتها الغربية على طريق x=60.
+    const hs = HOSPITAL;
+    T(hs.x, hs.h / 2, hs.z, 16.5, hs.h, 18, white);
+    T(hs.x, hs.h + .3, hs.z, 17.2, .6, 18.7, 0xb8c4cc); // كورنيش
+    T(hs.x - 8.31, 10.6, hs.z, .12, 1.5, 18.1, 0x1565c0); // شريط أزرق غربي
+    T(hs.x, 10.6, hs.z + 9.06, 16.6, 1.5, .12, 0x1565c0);
+    for (let f = 0; f < 4; f++) for (const wz of [-6.4, -3.2, 0, 3.2, 6.4])
+      T(hs.x - 8.32, 2.0 + f * 2.9, hs.z + wz, .14, 1.7, 1.9,
+        f === 0 ? 0x9fc6d8 : 0x2e4a5a); // شبابيك غرب
+    for (let f = 1; f < 4; f++) for (const wx of [-5.4, -1.8, 1.8, 5.4])
+      T(hs.x + wx, 2.0 + f * 2.9, hs.z + 9.07, 1.9, 1.7, .14, 0x2e4a5a);
+    T(hs.x - 8.45, 8.6, hs.z, .22, 3.4, 1.1, 0xc1272d); // صليب أحمر 3D
+    T(hs.x - 8.45, 8.6, hs.z, .22, 1.1, 3.4, 0xc1272d);
+    T(hs.x - 9.6, 3.6, hs.z, 2.6, .35, 7.5, 0xc1272d); // مظلة طوارئ
+    for (const dz of [-3.4, 3.4]) T(hs.x - 10.7, 1.8, hs.z + dz, .28, 3.6, .28, 0x90a4ae);
+    T(hs.x - 8.36, 1.55, hs.z, .14, 3.1, 4.6, 0x37474f); // باب زجاجي
+    pushFlat(M(hs.x - 11.5, .2, hs.z, 3.4, .05, 8.5), new THREE.Color(0xc1272d)); // حارة إسعاف
+    pushFlat(M(hs.x + 2, hs.h + .62, hs.z - 3, 7.5, .05, 7.5), new THREE.Color(0x37474f)); // مهبط
+    T(hs.x + 2, hs.h + .68, hs.z - 3, .7, .06, 4.6, white); // حرف H
+    T(hs.x + .2, hs.h + .68, hs.z - 3, .7, .06, 4.6, white);
+    T(hs.x + 3.8, hs.h + .68, hs.z - 3, .7, .06, 4.6, white);
+    landmarkStone.push({ geo: new THREE.CylinderGeometry(1.5, 1.5, 2.2, 10, 1, true),
+      x: hs.x - 5, y: hs.h + 1.7, z: hs.z + 5.5, color: rgb(0x90a4ae) }); // خزان سطح
+    // بوابات أحياء: عمودان + عتبة + شريط لون الحي + قبيبات ركن،
+    // خلوص 7.2م فوق الأسفلت والأعمدة على رصيف/حارة بمصدّماتها.
+    for (const g of GATES) {
+      for (const side of [-1, 1]) {
+        T(g.x + side * 8.6, 3.6, g.z, 1.6, 7.2, 1.6, sand);
+        T(g.x + side * 8.6, 7.55, g.z, 2.1, .7, 2.1, g.color);
+        T(g.x + side * 8.6, 8.45, g.z, 1.15, 1.15, 1.15, teal, 0, Math.PI / 4);
+      }
+      T(g.x, 7.55, g.z, 18.8, .9, 1.3, sand);
+      T(g.x, 6.95, g.z, 18.8, .35, 1.42, g.color);
+    }
+    // كوبري المستشفى (السوق ↔ الراقي) فوق x=60: سطح + درابزين +
+    // أعمدة على الرصيفين + سلالم تنزل في الحارة البينية z=-30.
+    const steel = 0x2e7d8c, deckC = 0xd8cfbc;
+    T(60, 5.6, -30, 27, .5, 3.2, deckC);
+    T(60, 5.28, -30, 27, .18, 3.5, steel);
+    for (const dz of [-1.5, 1.5]) {
+      T(60, 6.75, -30 + dz, 27, .1, .1, steel);
+      for (let x = 47.5; x <= 72.5; x += 2.5) T(x, 6.3, -30 + dz, .09, .95, .09, steel);
+    }
+    for (const px of [52.2, 67.8]) T(px, 2.65, -30, 1.1, 5.3, 2.6, 0x90a4ae);
+    for (const side of [-1, 1]) for (let i = 0; i < 9; i++)
+      T(60 + side * (14.1 + i * .85), 5.25 - i * .62, -30, .9, .28, 3.0, deckC);
+    // تقوية كوبري مشاة السوق القائم (الكورنيش ↔ السوق): قوسان
+    // جانبيان بشرائح + برجان فوق العمودين + كابلات مائلة للسطح،
+    // بلا تغيير سطحه/سلالمه/مصدّماته وخلوصه فوق z=-90 كما هو.
+    for (const dz of [-1.9, 1.9]) {
+      for (let i = 0; i < 9; i++) {
+        const x0 = -12 + i * 3, x1 = x0 + 3;
+        const y0 = 3.1 + 2.1 * (1 - (x0 / 13) ** 2), y1 = 3.1 + 2.1 * (1 - (x1 / 13) ** 2);
+        T((x0 + x1) / 2, (y0 + y1) / 2, -90 + dz,
+          Math.hypot(x1 - x0, y1 - y0) + .15, .42, .3, steel, 0,
+          Math.atan2(y1 - y0, x1 - x0));
+      }
+      for (const px of [-11.5, 11.5]) {
+        T(px, 8.6, -90 + dz, .55, 5.6, .55, steel); // برج
+        for (const tx of [-6, 0, 6]) { // كابل من قمة البرج لنقطة سطح
+          const dx = tx - px, dy = 5.95 - 11.3;
+          T((px + tx) / 2, (11.3 + 5.95) / 2, -90 + dz,
+            Math.hypot(dx, dy), .07, .07, 0x37474f, 0, Math.atan2(dy, dx));
+        }
+      }
+    }
+    T(0, 5.28, -90, 27, .18, 3.7, steel); // حافة سطح ملوّنة
+  }
   { // معالم ثابتة مدمجة بألوان رؤوس (شريحة أداء): حجر النصب/
     // النافورة/اللسان + قرصا الميدان والجنينة + أحمر كانوبي
     // البنزينة وسقف البرجولة في Mesh واحد بدل ثلاثة. كرة إحاطتها
@@ -2945,6 +3177,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         x: u.x, y: u.y, z: u.z, rx: u.tilt, color: rgb(u.color) })),
       // بطون trim الكورنيش الظاهرة (لا خلايا فتحات عند z<-180)
       // مدمجة هنا بألوان رؤوسها: صفر draw calls جديدة.
+      ...landmarkStone, // قبة/مئذنة الجامع وخزان المستشفى
       ...(cornicheUndersides.length
         ? [{ geo: quadGeo(cornicheUndersides), x: 0, y: 0, z: 0 }] : []),
     ]);
@@ -3162,6 +3395,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     violations: validatePlacement(plan),
     districts: [...new Set(plan.buildings.map(b => b.district))],
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
+    landmarks: [MOSQUE.name, HOSPITAL.name, ...GATES.map(g => g.name)],
+    landmarkBoxes, landmarkTris: landmarkBoxes * 10,
+    shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
   };
   // تكستشرات المدينة الفريدة مرتبة بالأكبر: المضيف يرفعها للـGPU
   // واحدة واحدة بين رسمات اللودر (initTexture) بدل ما تتراكم كلها

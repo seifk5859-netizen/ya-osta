@@ -57,6 +57,11 @@ export function createAudioEngine(opts = {}) {
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
+      // r175 لا بناء AudioContext قبل إيماءة حقيقية: unlock من focus/pageshow
+      // كان يبنيه معلّقًا ويطبع تحذير المتصفح في اللوج (أخطاء AudioContext/play
+      // لعب r170/r171). أول إيماءة فعلية تبنيه شغالًا على طول.
+      const ua = globalThis.navigator?.userActivation;
+      if (ua && !ua.hasBeenActive && !ua.isActive) return false;
       ctx = new AC(); generation += 1; resumePending = false; noiseFailAt = -1e9; active = 0; fading = 0; /* commentSwallow142 r69 التعليق السطري كان يبلع تصفير حالة السياق الميت فسياق جديد يرث عقد موتور/كلاكس/أجواء من سياق مقفول ونبضة/كرنك قدام */ hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد

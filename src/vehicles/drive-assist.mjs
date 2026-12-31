@@ -30,6 +30,24 @@
 export const SPAWN = Object.freeze({ x: -3.45, z: 20, heading: Math.PI }); // منتصف حارة السير الغربية بالضبط (LANE_OFFSET) وبعيد عن مطب منتصف البلوك z=30: لعب حي r149-r153 بدأ ملاصق حافة جزيرة
 
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
+
+/** Simulation clock plan for one rendered frame (live r170/r171, FPS 3):
+ *  the host used to clamp dt to 0.05 s, so at 3 FPS the world ran at
+ *  15% of real time — 10.3 s of gas was 1.55 s of simulation (3.3 m,
+ *  passenger distance unchanged) and 4.1 s of walking was 0.6 s
+ *  (0.59 m, taxi distance stuck at 2 m). The pedals were reaching the
+ *  model; time itself was being thrown away. Plan instead: simulate
+ *  real elapsed time up to a 0.25 s cap (a 3 s hitch must not teleport
+ *  the car), split into <=1/30 s chunks so collisions/traffic keep the
+ *  step size they were tuned at. At 60 FPS this is exactly one chunk. */
+export function planSimSteps(rawDt, maxFrame = 0.25, chunk = 1 / 30) {
+  const cap = Number.isFinite(maxFrame) && maxFrame > 0 ? maxFrame : 0.25;
+  const maxChunk = Number.isFinite(chunk) && chunk > 0 ? chunk : 1 / 30;
+  const total = rawDt === Infinity ? cap
+    : Number.isFinite(rawDt) ? Math.min(cap, Math.max(0, rawDt)) : 0;
+  const steps = total > 0 ? Math.max(1, Math.ceil(total / maxChunk)) : 0;
+  return { total, steps, stepDt: steps ? total / steps : 0 };
+}
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
 
 /** Sequential manual shift usable with ONE pointer.

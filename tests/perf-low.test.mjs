@@ -297,7 +297,10 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // ground/slab move from trim boxes (10 tris) to 4 side quads
   // (8) welded into opening cells (-336 in every quality).
   // City Low 55,376 -> 54,816 at the same 35 draws.
-  assert.ok(total.triangles <= 102_900, `tris regressed: ${total.triangles}`);
+  // seq874 معالم/خدمات/كوبري/بوابات/طاولات عرض: +2,962 مثلثًا في
+  // الفريم (102,606 ← 105,568) بصفر draw calls جديدة، ولسه ~53%
+  // من ميزانية 200k. السقف الجديد مقاس + هامش صغير لا مفتوح.
+  assert.ok(total.triangles <= 108_000, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -306,7 +309,7 @@ test('city Low frustum worst poses stay in share', () => {
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 35, `city total draws ${all.drawCalls}`);
-  assert.ok(all.triangles <= 54_900, `city total tris ${all.triangles}`);
+  assert.ok(all.triangles <= 64_200, `city total tris ${all.triangles}`); // seq874: 54,816 ← 60,694 مقاس
   assert.equal(city.stats.openingFrameLow, 1152);
   assert.equal(city.stats.openingFrameDetail, 6784);
   assert.equal(city.stats.facadeQuadBoxes, 2103);
@@ -348,7 +351,7 @@ test('city Low frustum worst poses stay in share', () => {
   const highAll = countScene(city.group);
   console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
   assert.equal(highAll.drawCalls, 59);
-  assert.equal(highAll.triangles, 218168); // pole quads -336 in High too
+  assert.equal(highAll.triangles, 226788); // seq874 landmarks/displays +5,878, draws still 59
   assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
   city.setQuality('low');
   const lowAgain = countScene(city.group);
@@ -366,7 +369,7 @@ test('city Low frustum worst poses stay in share', () => {
     // Low LOD slice measured poses: center N 33,834 /
     // corniche S 42,156 / south N 35,882 / start S 27,532
     // (was 40,080 / 50,772 / 44,762 / 34,042), draws unchanged.
-    assert.ok(c.triangles <= 41_000, `city ${name} tris ${c.triangles}`);
+    assert.ok(c.triangles <= 47_600, `city ${name} tris ${c.triangles}`); // seq874 measured worst corniche S 45,042
   }
 });
 
@@ -448,5 +451,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r178/);
+  assert.match(idx, /BUILD_STAMP = 'build r179/);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, districtAtWavy, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -38,8 +38,8 @@ test('خمسة أحياء مأهولة وارتفاعات على شبكة أدو
   assert.equal(new Set(plan.buildings.map(b => b.district)).size, DISTRICTS.length);
   for (const b of plan.buildings) assert.ok(Math.abs(b.h - b.floors * 3.1) < 1e-9);
 });
-test('جسران وميدانان+ وبلا مبانٍ فوق الميادين الواسعة', () => {
-  assert.equal(plan.bridges.length, 2);
+test('ثلاثة جسور وميدانان+ وبلا مبانٍ فوق الميادين الواسعة', () => {
+  assert.equal(plan.bridges.length, 3);
   assert.ok(plan.squares.length >= 3);
 });
 test('المباني داخل حدود المدينة ولا تسد الطرق', () => {
@@ -183,7 +183,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // بعدّ stub المدينة (بلا بطون: لا elements في مصفوفاته)
   // رغم صنارات/أحواض درابزين/دهان رصيف تحت. أقواس بلاط
   // الكورنيش سطح quad بدل صندوق trim: -504 فصارت 60520.
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 61500,
+  // seq874: جامع/مستشفى/بوابات/كوبري ثانٍ/طاولات عرض محلات في trim
+  // القائم (صفر draw calls) فوق r177.
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 66000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -394,7 +396,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
     city.stats.sideStreetSegs +
     city.stats.cornerPaving + city.stats.hopscotchCourts * 8 +
-    city.stats.cornicheScallopSegs); // أقواس بلاط الكورنيش سطح quad
+    city.stats.cornicheScallopSegs + 2); // أقواس كورنيش + حارة إسعاف/مهبط مستشفى seq874
   // حجلة كورنيش مرسومة (حياة بصفر draw calls ومصدّمات) وشبابيك
   // مضيئة/كرات لمبات ملحومة في خلايا الفتحات بدل Mesh مدينة
   // كاملة: openingGlowTris = مضاء×2 + لمبات×8، وخامة الفتحات
@@ -636,4 +638,43 @@ test('زينة شارع رئيسي: حبال مربوطة بواجهات متق�
     assert.ok(p2.buildings.some(b => b.x === -19 && b.z === st.z) &&
       p2.buildings.some(b => b.x === 19 && b.z === st.z));
   assert.deepEqual(validatePlacement(p2), []);
+});
+
+test('معالم وخدمات seq874: جامع/مستشفى/بوابات على قطع فاضية بلا كسر مسار', () => {
+  const lm = planLandmarks();
+  assert.equal(lm.mosque.name, 'جامع النور');
+  assert.ok(lm.mosque.minaret.h >= 24 && lm.mosque.domeR >= 4);
+  assert.equal(lm.hospital.name, 'مستشفى النور');
+  assert.equal(lm.gates.length, 3);
+  // لا مبنى/محل/أسفلت تحت الجامع أو المستشفى، ومصدّم لكل منهما
+  for (const r of [MOSQUE.rect, HOSPITAL.rect]) {
+    for (const b of plan.buildings) assert.ok(!rectsOverlap(b.rect, r));
+    for (const sp of plan.shopSpots)
+      assert.ok(!(sp.x > r.minX && sp.x < r.maxX && sp.z > r.minZ && sp.z < r.maxZ));
+    for (const c of plan.roadCenters) {
+      assert.ok(r.maxX <= c - 7 || r.minX >= c + 7, 'معلم فوق طريق رأسي');
+      assert.ok(r.maxZ <= c - 7 || r.minZ >= c + 7, 'معلم فوق طريق أفقي');
+    }
+  }
+  for (const kind of ['mosque', 'minaret', 'hospital'])
+    assert.equal(plan.colliders.filter(c => c.kind === kind).length, 1, kind);
+  assert.equal(plan.colliders.filter(c => c.kind === 'gate-pillar').length, 6);
+  // كوبري المستشفى بين السوق والراقي فوق x=60 بخلوص سطح 5.6م
+  const br = plan.bridges.find(b => b.id === 'hospital');
+  assert.ok(br && br.x === 60 && br.height >= 5.5);
+  assert.equal(plan.colliders.filter(c => c.kind === 'bridge-column').length, 4);
+});
+
+test('حدود أحياء متموّجة seq874: الحد يتحرك مع المحور لا خط مستقيم', () => {
+  // حد الكورنيش عند z=-90 يتبدل حيّه بتبدل x (تموّج فعلي)
+  const row = [-150, -90, -30, 30, 90, 150].map(x => districtAtWavy(x, -90).id);
+  assert.ok(new Set(row).size >= 2, row.join(','));
+  const col = [-150, -90, -30, 30, 90, 150].map(z => districtAtWavy(-58, z).id);
+  assert.ok(new Set(col).size >= 2, col.join(','));
+  // الأحياء الخمسة كلها حاضرة على شبكة البلوكات
+  const ids = new Set();
+  for (let bx = -150; bx < 180; bx += 60)
+    for (let bz = -150; bz < 180; bz += 60) ids.add(districtAtWavy(bx, bz).id);
+  assert.equal(ids.size, DISTRICTS.length);
+  for (const g of GATES) assert.ok(g.name.startsWith('بوابة'));
 });
