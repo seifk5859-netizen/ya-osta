@@ -229,8 +229,33 @@ function substep(v, input, dt) {
   } else {
     accel += slopeAccel;
   }
-  // Drag + rolling resistance.
-  accel -= 0.00035 * v.speed * speedAbs + Math.sign(v.speed) * 0.12;
+  // Drag + rolling resistance. Rolling resistance is friction, not a
+  // force that vanishes at a standstill: sign(speed)*0.12 was 0 at
+  // speed 0, so a tiny throttle (drive accel under 0.12, which the
+  // pedestrian throttle scale passes through on its gradual return)
+  // launched the car one substep, rolling resistance then pushed it
+  // back across zero, and it jittered around 0 for as long as the
+  // pedal was held (taxi throttle 0.02: 399 sign changes in 10 s).
+  // Static capture: near zero, an applied accel the tyres can hold
+  // (<= 0.12) holds the car at exactly 0; stronger applied accel
+  // breaks away with the same net it has once rolling, so sustained
+  // launches and grade climbs are unchanged. A grade under ~1.2%
+  // no longer creeps from rest, matching what rolling resistance
+  // already did to a moving car. Friction always opposes the actual
+  // motion while moving, and the applied force only at exactly 0.
+  const ROLL = 0.12;
+  accel -= 0.00035 * v.speed * speedAbs;
+  if (brakeHolds) {
+    accel = 0;
+    v.speed = 0;
+  } else if (v.speed === 0) {
+    accel = Math.abs(accel) <= ROLL ? 0 : accel - Math.sign(accel) * ROLL;
+  } else if (Math.abs(v.speed) <= 0.002 /* ROLL * max substep, fixed so a shrinking frame step cannot strand a crossing outside the band */ && Math.abs(accel) <= ROLL) {
+    accel = 0;
+    v.speed = 0;
+  } else {
+    accel -= Math.sign(v.speed) * ROLL;
+  }
   v.speed += accel * dt;
   // One braking force, never stacked: brake pedal, opposing pedal,
   // handbrake and engine braking all act through the same tyres, so
