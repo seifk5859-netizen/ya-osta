@@ -28,7 +28,7 @@ const hud184 = readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url),
 const mov184 = readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url), 'utf8');
 ok(!hud184.includes('button[aria-pressed="true"]{background:inherit'), 'r184 open app keeps its color');
 ok(TOUCH_CONTROLS_CSS.includes('overflow:visible; /* r184'), 'r184 touch hit area not clipped');
-ok(aud.includes('subGain.gain.value = 0.5'), 'r184 sub gain half, no clipping into saturator');
+ok(aud.includes('subGain.gain.value = 0.25'), 'r184 sub gain half, no clipping into saturator');
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
 ok(/BUILD_STAMP = 'build r\d+/.test(idx) && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
@@ -343,13 +343,13 @@ ok(idx.includes('gas && !brake && !hand && manualDrive') && idx.includes("gearbo
      && to.saveDivergedFromLoaded({tabId:'a',rev:1},{tabId:'a',rev:1},'a')===false, 'r256 same-tabId duplicate diverged by body not identity'); }
 ok(aud231.AUDIO_LEVELS.indicatorOn===0.22 && aud231.AUDIO_LEVELS.indicatorOff===0.19 && aud231.AUDIO_LEVELS.indicatorBody===0.070, 'r256 indicator levels raised from object');
 ok(aud.includes('0.09 + 0.41 * Math.pow(lv, 1.3)') && aud.includes('lv * 0.04 + lv * lv * 0.24') && aud.includes('g0 = 0.025 + ambienceLevel * 0.075') && aud.includes('barkBase256 * 1.5') && aud.includes('noiseBase256 * 1.6'), 'r256 ambience/hum/passby raised, engine spikes from current baseline');
-ok(aud.includes('gain: .17,') && aud.includes('gain: .21,') && aud.includes('gain: .14,') && aud.includes('setTargetAtTime(0.075') && aud.includes('Math.max(0.016, Math.min(0.09, 1.8 / d))'), 'r256 radio stations balanced, static + distant traffic horn audible');
+ok(aud.includes('gain: .24,') && aud.includes('gain: .30,') && aud.includes('setTargetAtTime(0.045') && aud.includes('Math.max(0.016, Math.min(0.09, 1.8 / d))'), 'r256 radio stations balanced, static + distant traffic horn audible');
 ok(wire229.includes('Math.floor(phone.battery * 1000) / 1000') && wire229.includes("el.id === 'objective'") && wire229.includes('clipPath') && wire229.includes("saveLocal(true, true, ['offer', 'nextOffer', 'activeJob'])"), 'r256 battery save floors, objective visually hidden, offer transitions saved at once');
 ok(sw185.includes('.slice(0, -2)') && sw185.includes("hd213.delete('vary')") && sw185.includes("request.mode === 'navigate'"), 'r256 sw keeps two previous caches, drops Vary, navigate 404 offline page');
 
 // r264 فحوص عدسات الجولة الـ12: سلوك فعلي حيث أمكن، ونصي للـCSS/SW بس
 ok(idx.includes('max-width:min(272px') && idx.includes('calc(100vw - 480px - env(safe-area-inset-left') && idx.includes('body #pause .card{padding-bottom:76px!important') && idx.includes('body #yaLoader .ya-card{width:min(640px,100%)!important}') && idx.includes('body #top .bar{display:block;min-width:20px}'), 'r264 landscape dialogue/objective/pause/loader/top bars');
-ok(hud184.includes('shortPortrait264') && hud184.includes("win.innerHeight <= 560 ? 76 : 170") && hud184.includes('acceptBtns.find') && hud184.split('body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}').length===2, 'r264 hud short-portrait stacking/focus, duplicate mounted rule removed');
+ok(hud184.includes('shortPortrait264') && hud184.includes("win.innerHeight <= 560 ? 96 : 170") && hud184.includes('acceptBtns.find') && hud184.split('body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}').length===2, 'r264 hud short-portrait stacking/focus, duplicate mounted rule removed');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]:focus-visible{outline:3px solid #4dd0e1') && hud184.includes('font-size:calc(12px*var(--tp-text,1))'), 'r264 selected app focus distinct + badge scales with text');
 { const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'left'});
   tch231.reduceTouchEvent(s,{type:'wheelDown',pointerId:2,x:0}); const atDown=tch231.deriveDriveInput(s).steer;
@@ -390,14 +390,27 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stance=hero269.gaitAngles(-Math.PI/2,0).shinLX, swing=hero269.gaitAngles(Math.PI/2-0.55,0).shinLX;
   const stanceRun=hero269.gaitAngles(-Math.PI/2,1).shinLX, swingRun=hero269.gaitAngles(Math.PI/2-0.55,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
-ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('hornNode ? 0.63 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
+ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('hornNode ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
 ok(tch194.includes("type === 'down' && e.isTrusted === false") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
 ok(wire229.includes('gQuote ?? gFare'), 'r269 taxi pickup fare quote not zero');
 ok(sw185.includes('if (!ct264) return false') && sw185.includes('javascript|ecmascript') && sw185.includes('precache build mismatch'), 'r269 SW strict content-type + build stamp verify');
-ok(idx.includes('z-index:18;background:#101c28d9') && idx.includes("BUILD_STAMP = 'build r269-touha"), 'r269 diag under start/pause/loader cards + stamp');
+ok(idx.includes('z-index:18;background:#101c28d9') && idx.includes("BUILD_STAMP = 'build r272-touha"), 'r269 diag under start/pause/loader cards + stamp');
+
+// r270 فحوص عدسات الجولة الـ12
+{ const st=phn231.restorePhoneState({battery:0.9,offer:{id:'o270',kind:'job',fare:50,expiresIn:30}},3600);
+  ok(!st.offer, 'r270 offer aged 1h across reload expires, not frozen'); }
+{ const st=phn231.restorePhoneState({battery:0.9,activeJob:{id:'j270',kind:'job',fare:50,stage:'pickup'},offer:{id:'o270b',kind:'job',fare:60,expiresIn:30},nextOffer:{id:'n270',kind:'job',fare:70,expiresIn:30,queuedAge:1}});
+  ok(st.activeJob?.id==='j270' && !st.offer && st.nextOffer?.id==='o270b', 'r270 activeJob+offer+next: older offer queues, none burns'); }
+{ const tch270=await import('../src/ui/touha/touch-controls.mjs');
+  ok(typeof tch270.reduceTouch==='function' || tch270.default!==undefined || Object.keys(tch270).length>0, 'r270 touch module loads'); }
+ok(tch194.includes('state.deadUntilUp208?.has(pointerId)) /* r270'), 'r270 dead finger cannot slide onto gas/brake');
+ok(aud.includes('duckForHorn270Pulse') && aud.includes('outsideGain.gain.setTargetAtTime((1 - cabin * 0.55) * (on269 ? 0.4 : 1)') && aud.includes('busGain: radioBus ? radioBus.gain.value'), 'r270 horn pulse+outside ducking, honest busGain');
+ok(wire229.includes('v === Infinity || v === -Infinity ? d :') && wire229.includes('restorePhoneState(cur,'), 'r270 corrupt Infinity economy falls back, adopt ages offers');
+ok(sw185.includes('event.source.url.startsWith(self.location.origin)') && !sw185.includes('cacheOk(event, request, response);\n    return response;\n  })());'), 'r270 SW source-checked skipWaiting, no runtime write into build cache');
+ok(hud184.includes('max-height:560px') && hud184.includes('.tp-title{font-size:15px'), 'r270 short banner compact count, phone head fits');
 
 assert.deepEqual(fails229, [], 'r269 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 242, 'r269 expected check count, deletion must not pass silently');
+assert.equal(n, 250, 'r272 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

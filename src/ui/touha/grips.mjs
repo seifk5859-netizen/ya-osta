@@ -60,9 +60,9 @@ export function poseFor(name, object = {}) {
 const clamp01 = (v) => v === Infinity ? 1 : v === -Infinity ? 0 : Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)); // blendGrip(Infinity) نهاية لا بداية
 const smooth = (t) => t * t * (3 - 2 * t); // smoothstep: بداية ونهاية بلا سرعة مفاجئة
 const poseOf = (name) => Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none;
-const POSE_KEYS = Object.keys(GRIP_POSES.none);
+const POSE_KEYS = [...Object.keys(GRIP_POSES.none), 'wristDeviation']; /* r270 انحراف الرسغ كان يختفي في الانتقالات فتقفز الكف 33مم */
 const FINGER_KEYS = ['index', 'middle', 'ring', 'pinky'];
-const zeroPose = () => ({ thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0, spread: 0, wrist: 0, opposition: 0 }); // نفس ترتيب POSE_KEYS بلا fromEntries/map
+const zeroPose = () => ({ thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0, spread: 0, wrist: 0, opposition: 0, wristDeviation: 0 }); /* r270 */ // نفس ترتيب POSE_KEYS بلا fromEntries/map
 const clampPoseValue = (key, v) => key === 'wrist'
   ? Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, v)) : clamp01(v);
 
@@ -74,7 +74,7 @@ export function blendGrip(from, to, t) {
   const b = poseOf(to);
   const k = smooth(clamp01(t));
   const out = {};
-  for (const key of POSE_KEYS) out[key] = a[key] + (b[key] - a[key]) * k;
+  for (const key of POSE_KEYS) out[key] = (a[key] ?? 0) + ((b[key] ?? 0) - (a[key] ?? 0)) * k; /* r270 wristDeviation غائب من none */
   return out;
 }
 
@@ -448,6 +448,7 @@ export function createGripAnimator(initial = 'none') {
       spread: clamp01(h00 * from.spread + hd * vel0.spread + h01 * b.spread),
       wrist: Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist, h00 * from.wrist + hd * vel0.wrist + h01 * b.wrist)),
       opposition: clamp01(h00 * from.opposition + hd * vel0.opposition + h01 * b.opposition),
+      wristDeviation: Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, h00 * (from.wristDeviation ?? 0) + hd * (vel0.wristDeviation ?? 0) + h01 * (b.wristDeviation ?? 0))), /* r270 انحراف رسغ يعيش الانتقال */
     };
   };
   const velocity = () => { // مشتقة الوضعية الظاهرة الآن، لكل مفتاح
@@ -475,12 +476,12 @@ export function createGripAnimator(initial = 'none') {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // r72 لا تمديد مدة بعد قص السرعة: كان يضخم تجاوز Hermite فوق الحد المعلن // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
     for (const k of POSE_KEYS) { // خفض أدنى فقط لبقاء Hermite داخل الحد: سقف المسافة كان يجمّد إصبعًا صادف الهدف بسرعة 1.69/ث
-      const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : 1, Math.max(f[k], target[k]) + 0.03), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : 0, Math.min(f[k], target[k]) - 0.03); /* r247 تجاوز 0.08 نحو 20 درجة داخل الشيء */ // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
+      const fk270 = f[k] ?? 0, tk270 = target[k] ?? 0; const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : k === 'wristDeviation' ? JOINT_LIMITS.wristDeviationUlnar : 1, Math.max(fk270, tk270) + 0.03), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : k === 'wristDeviation' ? JOINT_LIMITS.wristDeviationRadial : 0, Math.min(fk270, tk270) - 0.03); /* r270 غياب wristDeviation كان NaN يصفّر كل الأصابع */ /* r247 تجاوز 0.08 نحو 20 درجة داخل الشيء */ // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
       const inside = s => { for (let i = 0; i <= 32; i++) { const u = i / 32;
-        const val = (2*u**3-3*u**2+1)*f[k] + (u**3-2*u**2+u)*d*v[k]*s + (-2*u**3+3*u**2)*target[k];
+        const val = (2*u**3-3*u**2+1)*fk270 + (u**3-2*u**2+u)*d*(v[k] ?? 0)*s + (-2*u**3+3*u**2)*tk270;
         if (val < lo - 1e-9 || val > hi + 1e-9) return false; } return true; };
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
-      vel0[k] = v[k] * s; }
+      vel0[k] = (v[k] ?? 0) * s; }
     from = f;
     toName = name; toPose = { ...target }; if (object) { lastObjectKey = objectKeyOf(name, object); lastObject = object; } else { lastObjectKey = null; lastObject = null; }
     duration = d;
@@ -497,7 +498,7 @@ export function createGripAnimator(initial = 'none') {
         else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d, object ?? lastObject); // إعادة توقيت بسرعة محفوظة ووضعية مقاس محفوظة
         return { ok: true, grip: name, already: true, duration }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
       }
-      if (d > 0) { const cur = current(), tgt = object ? poseFor(name, object) : poseOf(name); let mx = 0; for (const k of POSE_KEYS) mx = Math.max(mx, Math.abs(tgt[k] - cur[k])); d = Math.max(d, Math.min(0.6, mx * 0.45)); }
+      if (d > 0) { const cur = current(), tgt = object ? poseFor(name, object) : poseOf(name); let mx = 0; for (const k of POSE_KEYS) mx = Math.max(mx, Math.abs((tgt[k] ?? 0) - (cur[k] ?? 0))); /* r270 */ d = Math.max(d, Math.min(0.6, mx * 0.45)); }
       begin(name, d, object);
       return { ok: true, grip: name, duration }; // مدة فعلية معلنة لا تمديد صامت
     },
@@ -909,7 +910,7 @@ export function motorcycleHands(center = { x: 0, y: 1.04, z: -0.42 }, steer = 0,
     // نقطة القبضة: توجيه حول محور عمودي ثم ميلان حول محور أمامي
     const gx = s * hw * cs, gz = -s * hw * sn;
     const palm = { x: cx + gx * cl, y: cy - gx * sl, z: cz + gz };
-    return { palm, wrist: { x: palm.x, y: palm.y - 0.02, z: palm.z + 0.07 },
+    const wx270 = -s * 0.08 * sn * cl, wy270 = -0.02 - 0.08 * Math.abs(sn) * 0.3, wz270 = 0.08 * cs; return { palm, wrist: { x: palm.x + wx270, y: palm.y + wy270, z: palm.z + wz270 }, handFrame: { side: s, steer: st, lean: ln }, /* r270 رسغ جادون ثابت المحاور كان ينحرف 36° عند اللف وطوله 72مم لا 80 */
       gripDiameter: 0.032, side: s };
   };
   return { left: side(-1), right: side(1), steer: st, lean: ln,

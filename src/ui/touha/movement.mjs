@@ -536,7 +536,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   else if (state.moving) desiredHeading = Math.atan2(state.vx, state.vz);
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
-    const maxRate = (speed <= 0.35 ? 4.8 : 4.2) - 1.8 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
+    const maxRate = (speed <= 0.35 ? 3.6 : 3.8) /* r270 لف واقف 275°/ث بهلواني بقى 160°/ث */ - 1.8 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
     const desRate = Math.min(maxRate, Math.max(-maxRate, diff * 7));
     const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 72 : 22) * step; /* r247 تسارع زاوي واقفًا */
     state.turnRate += Math.min(maxDRate, Math.max(-maxDRate, dRate));

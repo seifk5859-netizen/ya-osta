@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r271-tamer-2134-2026-12-31';
+const BUILD = 'r272-touha-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -187,7 +187,7 @@ self.addEventListener('install', (event) => {
   })());
 });
 
-self.addEventListener('message', (event) => { if (event.data === 'SKIP_WAITING') self.skipWaiting(); }); /* r219 تفعيل تحديث بطلب صريح من الصفحة بس، لا استلام وسط تحميل */
+self.addEventListener('message', (event) => { if (event.data === 'SKIP_WAITING' && event.source && event.source.url && event.source.url.startsWith(self.location.origin)) self.skipWaiting(); }); /* r272 SKIP_WAITING بفحص مصدر */ /* r219 تفعيل تحديث بطلب صريح من الصفحة بس، لا استلام وسط تحميل */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -246,7 +246,7 @@ self.addEventListener('fetch', (event) => {
       return cached;
     }
     const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
-    cacheOk(event, request, response);
+    /* r272 أصل وقت تشغيل من نشر مستقبلي كان يُختم داخل كاش البناء القديم فيخلط النسخ للأبد: لا كتابة */
     return response;
   })());
 });
