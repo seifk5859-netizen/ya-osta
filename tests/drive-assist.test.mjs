@@ -10,7 +10,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
   pedEmergencyStep, PED_EMERGENCY_FLOOR_M, PED_PREDICT_FLOOR_M,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
-import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
+import { createVehicle, stepVehicle, restoreVehicle, engineAudio } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 import { planMedianLamps } from '../src/roads/lamps.mjs';
@@ -1097,4 +1097,27 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.ok(jerk289 < 10, `auto reverse jerk ${jerk289}`);
   assert.ok(autoRev.speed < -2.6 && autoRev.speed > -2.75,
     `auto reverse settles ${autoRev.speed}`);
+  // r292: at that settle the tapered pedal read rpm 978 / load 0.028
+  // (idle sound reversing 9.6 km/h, down from 2206 / 0.47 at 1 s).
+  // Reverse-speed floor: rpm ~1790, load ~0.32; manual full reverse
+  // unchanged at 2300 / 0.5 (pedal terms still dominate).
+  assert.ok(autoRev.rpm > 1700 && autoRev.rpm < 1900,
+    `auto reverse settle rpm ${autoRev.rpm}`);
+  assert.ok(autoRev.engineLoad > 0.28 && autoRev.engineLoad < 0.36,
+    `auto reverse settle load ${autoRev.engineLoad}`);
+  assert.equal(engineAudio(autoRev).rpm, autoRev.rpm);
+  assert.ok(revTaper.rpm >= 2250 && revTaper.engineLoad >= 0.49,
+    `manual reverse rpm/load ${revTaper.rpm}/${revTaper.engineLoad}`);
+  // Release decays smoothly with speed, no load cliff at taper 0;
+  // a restored reversing car reads the same floor, not idle.
+  const relLoad = autoRev.engineLoad;
+  stepVehicle(autoRev, {}, 1 / 60);
+  assert.ok(autoRev.engineLoad > relLoad - 0.02,
+    `reverse release load cliff ${relLoad} -> ${autoRev.engineLoad}`);
+  const restoredRev = restoreVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 30, speed: -2.67 });
+  assert.ok(restoredRev.rpm > 1700, `restored reverse rpm ${restoredRev.rpm}`);
+  const restoredFwd = restoreVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 30, speed: 0 });
+  assert.equal(restoredFwd.rpm, 900, 'restored standstill idle unchanged');
 });
