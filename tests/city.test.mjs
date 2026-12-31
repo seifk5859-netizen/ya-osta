@@ -182,4 +182,7 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   // المرجع ثابت في stats والبناء في Node بلا document لا يكسر.
   assert.equal(city.stats.shopInteriorTexture,
     'assets/textures/shop-interiors.webp');
+  // قماش المظلات تكستشر AI WebP محايد (seq466) مع بديل لون سادة.
+  assert.equal(city.stats.shopAwningTexture,
+    'assets/textures/shop-awning.webp');
 });
