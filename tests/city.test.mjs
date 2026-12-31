@@ -495,6 +495,19 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     for (const c of city.colliders)
       assert.ok(!rectsOverlap(foot, c),
         `بصمة قاعدة يافطة (${sg.x},${sg.z}) داخلة مصدّم بناء ${c.kind}`);
+    // bz: هامش خلوص أدنى معلن .25م بين بصمة كل قاعدة
+    // وأقرب مصدّم مبني (درجات مداخل ضمنها)؛ قبل bz كان
+    // 14 قاعدة تحت .25م أضيقها .024م، وبعدها أضيق خلوص
+    // في المدينة .26م فلا استثناءات.
+    let nearest = 1e9;
+    for (const c of city.colliders) {
+      const dx = Math.max(c.minX - foot.maxX, foot.minX - c.maxX);
+      const dz = Math.max(c.minZ - foot.maxZ, foot.minZ - c.maxZ);
+      nearest = Math.min(nearest,
+        dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz));
+    }
+    assert.ok(nearest >= .25,
+      `خلوص قاعدة يافطة (${sg.x},${sg.z}) ${nearest.toFixed(3)}م تحت هامش .25م`);
   }
   // الحارات البينية سطح quad بمثلثين فالمجموع لم يعد مضاعف 10.
   assert.ok(city.stats.cityLifeTris > 1200 && city.stats.cityLifeTris < 3000,
@@ -1291,8 +1304,16 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
     // (كانت داخلة .12م عند 11.2)؛ cornerOff ثابت 8.5.
     // by: 4 أركان مزاحة على رصيفها بعيدًا عن مصدّمات بناء
     // (قائم/صندوق/نخلة/قصيص) وcornerOff ثابت؛ انظر city.mjs.
-    const clearOff = { '-120,0,NE': [12.9, 8.5], '-60,60,NW': [-13.15, 8.5],
-      '-60,120,NE': [8.9, 11.2], '0,0,NW': [-12.25, 8.5] }
+    // bz: 14 ركنًا مزاحًا على رصيفه لهامش خلوص حقيقي
+    // (انظر city.mjs)؛ المرآة هنا بنفس الأزواج.
+    const clearOff = { '-120,-120,NE': [14.75, 8.5],
+      '-120,0,NE': [13.15, 8.5], '-120,60,SE': [8.5, -12.95],
+      '-60,-120,SE': [8.5, -12.95], '-60,60,NW': [-13.4, 8.5],
+      '-60,60,SE': [11.4, -8.5], '-60,120,NE': [9.15, 11.2],
+      '0,-120,SE': [13.8, -8.5], '0,-60,NE': [8.5, 12.95],
+      '0,0,NW': [-13.4, 8.5], '0,60,SE': [8.5, -12.95],
+      '60,-120,SE': [8.5, -12.95], '60,120,NE': [8.5, 12.95],
+      '120,-60,NE': [8.5, 12.95] }
       [sg.cx + ',' + sg.cz + ',' + sg.corner];
     assert.ok(clearOff ? (Math.abs(ox - clearOff[0]) < 1e-9 && Math.abs(oz - clearOff[1]) < 1e-9)
       : gasCorner ? (Math.abs(ox + 7.6) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
