@@ -39,11 +39,12 @@ export const TOUHA_HUD_CSS = `
 body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 مثبت مفتوح لا يبتلع لوحة الفلوس/البنزين */
 #touha-phone.tp-mounted::before{content:'📱 على المثبت';display:block;font-size:12px;font-weight:800;opacity:.85;margin-bottom:4px}
 #touha-phone .tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#touha-phone .tp-status{display:flex;justify-content:space-between;align-items:center;direction:ltr;background:#00000073;border:1px solid #ffffff2e;border-radius:99px;padding:5px 12px;margin-bottom:10px;font-size:calc(13px*var(--tp-text,1));font-weight:800;letter-spacing:.4px} /* r177 seq874: شريط حالة تليفون حقيقي ساعة وشبكة وبطارية */
+#touha-phone .tp-status{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;direction:ltr;background:#0b0f13f2;border:1px solid #ffffff2e;border-radius:99px;padding:5px 12px;margin-bottom:10px;font-size:calc(13px*var(--tp-text,1));font-weight:800;letter-spacing:.4px} /* r177 seq874: شريط حالة تليفون حقيقي ساعة وشبكة وبطارية */
 #touha-phone .tp-status .tp-clock{font-variant-numeric:tabular-nums}
 #touha-phone .tp-status .tp-net{color:#a5d6a7}
-#touha-phone .tp-status .tp-cell{display:inline-block;width:34px;height:14px;border:2px solid #fff;border-radius:4px;vertical-align:-2px;margin-inline-start:6px;position:relative;overflow:hidden}
-#touha-phone .tp-status .tp-cell i{display:block;height:100%;background:#69f0ae}
+#touha-phone .tp-status .tp-cell{display:inline-block;width:34px;height:14px;border:2px solid #fff;border-radius:4px;vertical-align:-2px;margin-inline-start:6px;position:relative;overflow:visible;margin-inline-end:5px}
+#touha-phone .tp-status .tp-cell::after{content:'';position:absolute;right:-6px;top:3px;width:3px;height:6px;background:#fff;border-radius:2px} /* r181 نتوء بطارية حقيقي وشريط حالة لاصق لا يهرب مع التمرير */
+#touha-phone .tp-status .tp-cell i{border-radius:2px;display:block;height:100%;background:#69f0ae}
 #touha-phone .tp-status .tp-cell.low i{background:#ff5252}
 #touha-phone .tp-title{font-size:calc(18px*var(--tp-text,1));font-weight:800} /* r74 حجم خط وصول: متغير واحد يكبّر نص الموبايل/البانر/الشريط/الملاحة بلا كسر مواضع */
 #touha-phone .tp-batt{font-size:calc(13px*var(--tp-text,1));opacity:1} /* r80 بطارية تكبر مع خط الوصول لا أصغر نص في الترويسة */
@@ -100,6 +101,8 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-jobstrip button{position:sticky;bottom:0;min-height:48px; /* r78 زر الإلغاء لاصق تحت الشريط القابل للتمرير: لا مقصوص بره الطية في landscape قصير */border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:calc(14px*var(--tp-text,1));font-weight:800;background:#c62828;color:#fff;padding:0 14px}
 #touha-nav{overflow-wrap:anywhere;position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:"YaOsta Arabic",system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:calc(15px*var(--tp-text,1));font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
 #touha-nav[hidden]{display:none}
+#touha-offer .to-count{display:inline-block;background:#ffb300;color:#1a1200;border-radius:99px;padding:2px 14px;font-size:calc(20px*var(--tp-text,1));font-weight:900;line-height:1.3;margin-bottom:6px} /* r181 عدّاد العرض كبسولة كبيرة أول البانر لا مدفون آخر سطر النص تحت الطية */
+#touha-offer.tp-urgent .to-count{background:#e53935;color:#fff}
 #touha-offer .to-text{overflow-wrap:anywhere;font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
 #touha-offer button{flex:1;min-width:0;padding:0 2px;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:calc(16px*var(--tp-text,1));font-weight:800}
@@ -280,6 +283,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   panel.append(status, head, apps, hero, view, action, msg, chargeRow, offerRow, jobRow, volRow, sizeRow, textRow, vibRow, lookRow, steerRow, qualRow, gearRow, radioRow, hostEl);
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; // aria-live في render: إعلان مرة عند وصول العرض، لا العدّاد كل ثانية
+  const bannerCount = doc.createElement('div'); bannerCount.className = 'to-count'; bannerCount.setAttribute?.('aria-hidden','true'); // r181 العدّاد مرئي كبير، وقارئ الشاشة يسمع الوصول مرة لا كل ثانية
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
   const bannerRow = doc.createElement('div'); bannerRow.className = 'to-row';
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
@@ -288,7 +292,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.addEventListener('click', () => respondUi(accept, false, true)); /* r149 بانر فيه التفاصيل فقبوله مش أعمى */ if (accept) acceptBtns.push(b);
     bannerRow.appendChild(b);
   }
-  banner.append(bannerText, bannerRow);
+  banner.append(bannerCount, bannerText, bannerRow);
   // شريط طلب نشط بره الموبايل: هدف ومسافة ومرحلة وانت سايق، عينك على الطريق لا اللوحة
   const strip = doc.createElement('div'); strip.id = 'touha-jobstrip'; strip.hidden = true; // aria-live في render عند تغير المرحلة بس، لا المسافة كل تحديث
   const stripText = doc.createElement('div'); stripText.className = 'tj-text';
@@ -417,7 +421,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     // كان ~250 حرفًا مبنيًا ليُقارن ويُرمى؛ نفس حقول التغيير حرفيًا بلا صناديق.
     let key = '';
     key += encV(mountedCache); key += encV(playerSettings.buttonScale); /* lensFix148 مثبت/حجم أزرار في مفتاح الرندر: توست وبانر يعاد تكديسهما */ key += encV(phone.open); key += encV(phone.app); key += encV(Math.floor(hnum(phone.wallet) || 0)); key += encV(hnum(phone.familyNeed));
-    key += encV(Math.floor(hnum(phone.familySentToday) || 0)); key += encV(pct); key += encV(phone.open ? Math.floor(Date.now() / 60000) : 0); /* r177 ساعة شريط الحالة تتحدث كل دقيقة والموبايل مفتوح */
+    key += encV(Math.floor(hnum(phone.familySentToday) || 0)); key += encV(pct); key += encV(phone.open ? (doc.getElementById?.('clock')?.textContent || Math.floor(Date.now() / 60000)) : 0); /* r181 ساعة الوردية في مفتاح الرندر: دقيقة اللعبة 2.5ث حقيقية فلا تتجمد الساعة في شريط الحالة */
     for (const a of PHONE_APPS) key += encV(Math.min(99, unreadNum(phone.unread?.[a])));
     key += encV(phone.job?.text); key += encV(Math.floor(hnum(phone.job?.fare) || 0));
     key += encV(phone.inbox?.messages); key += encV(phone.inbox?.delivery); key += encV(phone.inbox?.family);
@@ -457,7 +461,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     setAttr(btn, 'aria-label', dead ? 'اشحن الموبايل، البطارية فصلت' : phone.open ? 'اقفل موبايل الأسطى' : `افتح موبايل الأسطى${unread ? `، ${Math.min(99, unread)} غير مقروء` : ''}${pct <= 20 ? `، البطارية ${pct}%` : ''}`); // قارئ شاشة لا يسمع «افتح» وزر بيقول اشحن، والشارة توصله
     setHidden(panel, !phone.open || dead); // لوحة على موبايل ميت لا تعرض محفظة
     setText(batt, `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`);
-    { const d177 = new Date(); setText(clockEl, `${String(d177.getHours()).padStart(2,'0')}:${String(d177.getMinutes()).padStart(2,'0')}`); cellFill.style.width = pct + '%'; setClass(cellEl, `tp-cell${pct <= 20 ? ' low' : ''}`); } // r177 ساعة حقيقية وبطارية مرسومة بعرض النسبة
+    { const gc181 = (doc.getElementById?.('clock')?.textContent || '').trim(); const d177 = new Date(); setText(clockEl, /^\d{1,2}:\d{2}$/.test(gc181) ? gc181 : `${String(d177.getHours()).padStart(2,'0')}:${String(d177.getMinutes()).padStart(2,'0')}`); cellFill.style.width = pct + '%'; setClass(cellEl, `tp-cell${pct <= 20 ? ' low' : ''}`); } // r181 ساعة موبايل البطل من ساعة الوردية في اللعبة (#clock) لا ساعة جهاز اللاعب، والجهاز بديل لو غابت
     setClass(batt, `tp-batt${pct <= 20 ? ' low' : ''}`);
     setAttr(batt, 'aria-label', `بطارية الموبايل ${pct}%${pct <= 20 ? '، قربت تخلص' : ''}`);
     for (const app of PHONE_APPS) {
@@ -514,7 +518,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
     if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'}`; // تعليمة كيبورد لا تظهر للاعب لمس
-      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } } // بانر مخفي: نصه لا يُبنى كل ثانية عدّاد
+      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
     setHidden(action, !((phone.app === 'family' && (phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio))); // لا زر ميت لحاجة كسرية

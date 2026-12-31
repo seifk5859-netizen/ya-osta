@@ -22,5 +22,6 @@ ok(TOUCH_CONTROLS_CSS.includes('transform:scale(.94)'), 'pressed shrink');
 ok(aud.includes('27 + rpm * 173'), 'firing freq idle 27Hz');
 ok(aud.includes('createPeriodicWave'), 'engine periodic wave');
 ok(aud.includes('freq: 400') && aud.includes('freq: 500'), 'dual horn 400/500');
-ok(aud.includes('delay: 0.095'), 'indicator tick-tock second click');
+ok(aud.includes('indicatorOn') && aud.includes('indicatorOff') && idx.includes("blink ? 'indicatorOn' : 'indicatorOff'"), 'r181 indicator tick on rise tack on fall');
+ok(idx.includes('#speed #gearGate b{font-size:9px}'), 'r181 gear gate numbers 9px');
 console.log(`seq874 tests: ${n}/${n} passed`);

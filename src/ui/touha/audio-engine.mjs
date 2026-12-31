@@ -57,11 +57,6 @@ export function createAudioEngine(opts = {}) {
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      // r175 لا بناء AudioContext قبل إيماءة حقيقية: unlock من focus/pageshow
-      // كان يبنيه معلّقًا ويطبع تحذير المتصفح في اللوج (أخطاء AudioContext/play
-      // لعب r170/r171). أول إيماءة فعلية تبنيه شغالًا على طول.
-      const ua = globalThis.navigator?.userActivation;
-      if (ua && !ua.hasBeenActive && !ua.isActive) return false;
       ctx = new AC(); generation += 1; resumePending = false; noiseFailAt = -1e9; active = 0; fading = 0; /* commentSwallow142 r69 التعليق السطري كان يبلع تصفير حالة السياق الميت فسياق جديد يرث عقد موتور/كلاكس/أجواء من سياق مقفول ونبضة/كرنك قدام */ hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
@@ -373,7 +368,7 @@ export function createAudioEngine(opts = {}) {
           osc.type = 'sawtooth';
           try { if (ctx.createPeriodicWave && osc.setPeriodicWave) {
             const N = 24, real = new Float32Array(N + 1), imag = new Float32Array(N + 1);
-            for (let n = 1; n <= N; n++) imag[n] = (n % 2 ? 1 : 0.55) / Math.pow(n, 1.35);
+            for (let n = 1; n <= N; n++) imag[n] = (n % 2 ? 1 : 0.55) / Math.pow(n, 0.9) /* r181 توافقيات أعلى: 1.35 كانت تدفن السلانسيه تحت 100Hz فلا تسمعه سماعة موبايل */;
             osc.setPeriodicWave(ctx.createPeriodicWave(real, imag, { disableNormalization: false }));
           } } catch {}
           if (sub) sub.type = 'triangle'; // جسم كرنك منخفض لا مربع حاد
@@ -442,7 +437,7 @@ export function createAudioEngine(opts = {}) {
         const f = moto ? 55 + rpm * 260 : 27 + rpm * 173;
         engine.osc.frequency.setTargetAtTime(f, t, 0.05);
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
-        engine.filter.frequency.setTargetAtTime((540 + rpm * (moto ? 2300 : 1050) /* r175 سلانسيه مسموع على سماعة موبايل: لو-باس 240 كان يقص كل التوافقيات فوق الأساسي 44Hz */ + load * 450) * (1 - cabin * 0.35), t, 0.08);
+        engine.filter.frequency.setTargetAtTime((Math.max(950, 540 + rpm * (moto ? 2300 : 1050)) /* r175 سلانسيه مسموع على سماعة موبايل: لو-باس 240 كان يقص كل التوافقيات فوق الأساسي 44Hz */ + load * 450) * (1 - cabin * 0.15), t, 0.08) /* r181 عامل كابينة أخف: 0.35 كان يلغي رفع r175 */;
         try { engine.filter.Q.setTargetAtTime(2.0 + load * 2.8 + (gear === -1 ? 1 : 0), t, 0.1); } catch {} // r127 رنين عادم يفتح مع الدعسة لا فلتر ثابت
         engine.g.gain.setTargetAtTime((0.050 + load * (gear === 0 ? 0.034 : 0.066) + rpm * 0.020) * (1 - cabin * 0.18) * distGain, t, 0.09); // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
@@ -552,10 +547,10 @@ export function createAudioEngine(opts = {}) {
         lowFuel: [520, 390, 'square', 0.22, 0.08], buy: [990, 1320, 'sine', 0.12, 0.1],
         expire: [660, 440, 'triangle', 0.25, 0.1], click: [1500, 1200, 'square', 0.04, 0.04],
         lowBattery: [740, 554, 'square', 0.2, 0.07], reject: [392, 330, 'triangle', 0.12, 0.06] };
-      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'passBy', 'carryLift', 'carrySet', 'carrySlosh', 'strapCreak', 'stall', 'gearGrind', 'repair', 'eat', 'chargePlug', 'tyreScrub', 'indicator'].includes(name)) return false;
+      if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'passBy', 'carryLift', 'carrySet', 'carrySlosh', 'strapCreak', 'stall', 'gearGrind', 'repair', 'eat', 'chargePlug', 'tyreScrub', 'indicator', 'indicatorOn', 'indicatorOff'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
-      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4, stall: 0.8, gearGrind: 0.5, repair: 0.6, eat: 0.5, chargePlug: 0.4, tyreScrub: 0.9, indicator: 0.3 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
-      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','repair','eat','chargePlug','tyreScrub','indicator'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
+      if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4, stall: 0.8, gearGrind: 0.5, repair: 0.6, eat: 0.5, chargePlug: 0.4, tyreScrub: 0.9, indicator: 0.3, indicatorOn: 0.15, indicatorOff: 0.15 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
+      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','repair','eat','chargePlug','tyreScrub','indicator','indicatorOn','indicatorOff'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
       else if (['lowFuel','lowBattery','expire','success','buy','reject','belt'].includes(name) && ready()) priorityRoom(1, 2); else if (name === 'key' && ready()) priorityRoom(2, 2); /* r150 حدث مرة واحدة لا يموت صامتًا */ // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
@@ -649,10 +644,10 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.04, gain: 0.10, type: 'bandpass', freq: 2450, q: 2, priority: 'soft' })
           || tone({ freq: 1500, type: 'square', dur: 0.04, gain: 0.045, priority: 'soft' });
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
-      } else if (name === 'indicator') { // seq874 تيك-تاك ريليه: نقرة تشغيل حادة ثم نقرة فصل أخفض بعد 95ms، زي ريليه الغماز الحقيقي لا نقرة واحدة
-        ok = burst({ dur: 0.03, gain: 0.11, type: 'bandpass', freq: 2400, q: 2.2, priority: 'soft' })
-          || tone({ freq: 1700, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
-        if (ok) burst({ dur: 0.016, gain: 0.05, type: 'bandpass', freq: 1650, q: 2.2, delay: 0.095, priority: 'soft' });
+      } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
+        const on181 = name !== 'indicatorOff';
+        ok = burst({ dur: on181 ? 0.03 : 0.016, gain: on181 ? 0.11 : 0.05, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 2.2, priority: 'soft' })
+          || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع
         ok = tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, priority: 'soft' });
