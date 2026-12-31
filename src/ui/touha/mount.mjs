@@ -32,7 +32,7 @@ const numStr = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim
 const hostBool = v => v === 'false' || v === '0' ? false : !!v;
 const boolVal = v => (typeof v === 'boolean' || v === 1 || v === 0 || v === 'true' || v === 'false' || v === '1' || v === '0') ? hostBool(v) : undefined; // فاسد = غير مصرّح
 const pickSettings = v => { const o = {}; if (!v || typeof v !== 'object') return o;
-  for (const k of ['buttonScale','vibration','lookSensitivity','steerSensitivity','quality','gearbox','radio'])
+  for (const k of ['buttonScale','textScale','vibration','lookSensitivity','steerSensitivity','quality','gearbox','radio'])
     try { if (v[k] !== undefined) o[k] = v[k]; } catch {} return o; }; // getter رامٍ/مفاتيح غريبة لا تدخل
 const subscribedTouch = new WeakSet(); const GEAR_MAX = [10.5, 17, 25, 35, 47];
 // ملاحة من إحداثيات العالم: اتجاه نسبي حسابه فخ إشارة صامت (سهم معكوس = لاعب تايه)،
@@ -130,7 +130,7 @@ export function mountTouhaSlice(opts = {}) {
     const clampFb = (x, lo, hi, d) => x === Infinity || (typeof x === 'string' && +x === Infinity) ? hi
       : x === -Infinity || (typeof x === 'string' && +x === -Infinity) ? lo
       : Number.isFinite(numFb(x)) ? Math.min(hi, Math.max(lo, numFb(x))) : d;
-    return { buttonScale: clampFb(o.buttonScale, 1, 1.3, pv.buttonScale ?? 1),
+    return { buttonScale: clampFb(o.buttonScale, 1, 1.3, pv.buttonScale ?? 1), textScale: clampFb(o.textScale, 1, 1.3, pv.textScale ?? 1), // r74
       vibration: o.vibration === false || o.vibration === 'false' ? false : o.vibration === true || o.vibration === 'true' ? true : (pv.vibration ?? true),
       lookSensitivity: clampFb(o.lookSensitivity, 0.3, 3, pv.lookSensitivity ?? 1),
       steerSensitivity: clampFb(o.steerSensitivity, 0.3, 3, pv.steerSensitivity ?? 1),

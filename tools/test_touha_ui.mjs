@@ -4301,3 +4301,46 @@ console.log(`touha ui tests round72c: ${n}/${n} passed`);
      'r73 gearbox reaches frame (manual brake label) + pause does not kill ignition snapshot');
 }
 console.log(`touha ui tests round73: ${n}/${n} passed`);
+// ===== جولة 74: حجم خط وصول (موبايل/بانر/شريط/ملاحة) محفوظ عبر كل الخط =====
+{
+  const fs74 = await import('node:fs');
+  const hud74src = fs74.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud74src.includes('--tp-text') && hud74src.includes("mkSetRow('textScale'") && hud74src.includes('calc(15px*var(--tp-text,1))'),
+     'r74 text scale row + CSS var on phone/banner/strip/nav text');
+  // HUD مباشر: قيمة محفوظة تطبق من أول تركيب، وفاسدة تُقص، والتدمير ينضف
+  const doc74 = fakeDoc(); const vars74 = {};
+  doc74.documentElement = { style: { setProperty: (k, v) => vars74[k] = v,
+    getPropertyValue: k => vars74[k] ?? '', removeProperty: k => delete vars74[k] } };
+  const hud74 = createTouhaHud({ doc: doc74, phone: createPhoneState({ wallet: 500, familyNeed: 100 }),
+    settings: { textScale: 1.3 } });
+  ok(hud74.settings.textScale === 1.3 && vars74['--tp-text'] === '1.3',
+     'r74 saved textScale applied at mount, not after opening settings');
+  hud74.setSettings({ textScale: 99 });
+  ok(hud74.settings.textScale === 1.3 && vars74['--tp-text'] === '1.3', 'r74 textScale 99 clamped to 1.3');
+  hud74.setSettings({ textScale: 0.5 });
+  ok(hud74.settings.textScale === 1 && vars74['--tp-text'] === '1', 'r74 textScale never shrinks below normal');
+  hud74.setSettings({ textScale: '1.15' });
+  ok(hud74.settings.textScale === 1.15, 'r74 string textScale parsed like other settings');
+  hud74.destroy();
+  ok(!('--tp-text' in vars74), 'r74 destroy removes text var, no orphan');
+  // wire: حفظ واسترجاع وstale
+  const store74 = { m: new Map(), getItem(k) { return this.m.get(k) ?? null; }, setItem(k, v) { this.m.set(k, v); } };
+  const g74 = { money: 500, familyNeed: 180, familyPaid: 0 };
+  const a74 = attachTouhaUi({ game: g74, doc: fakeDoc(), storage: store74, hideLegacy: false });
+  a74.setSettings({ textScale: 1.15 });
+  ok(a74.settings.textScale === 1.15
+     && JSON.parse(store74.m.get('touha-phone-v1')).settings.textScale === 1.15,
+     'r74 wire persists textScale to local save');
+  a74.destroy();
+  const a74b = attachTouhaUi({ game: { money: 500, familyNeed: 180, familyPaid: 0 }, doc: fakeDoc(), storage: store74, hideLegacy: false });
+  ok(a74b.settings.textScale === 1.15, 'r74 textScale survives reload from save');
+  a74b.setHostStale(true);
+  ok(a74b.setSettings({ textScale: 1.3 }) === false && a74b.settings.textScale === 1.15,
+     'r74 stale tab cannot change textScale over live tab');
+  a74b.destroy();
+  const mount74 = fs74.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  const wire74 = fs74.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(mount74.includes("'textScale'") && wire74.includes("'textScale'"),
+     'r74 textScale in mount fallback + wire pick lists (no silent drop)');
+}
+console.log(`touha ui tests round74: ${n}/${n} passed`);

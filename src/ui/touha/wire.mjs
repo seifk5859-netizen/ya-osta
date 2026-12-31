@@ -18,7 +18,7 @@ const hostBool = v => v === 'false' || v === '0' ? false : !!v; // 1/'true' تش
 const boolVal = v => (typeof v === 'boolean' || v === 1 || v === 0 || v === 'true' || v === 'false' || v === '1' || v === '0') ? hostBool(v) : undefined; // فاسد = غير مصرّح لا false يطفي كلاكس ممسوك
 const deadApi = reason => ({ ok: false, reason, phone: null, audio: null, hud: null, sync: () => false,
   notify: () => ({ ok: false, reason }), offer: () => ({ ok: false, reason }),
-  charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), restoreJob: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, step: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setSettings: () => false, settings: { buttonScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium', gearbox: 'auto', radio: 'off' }, rolloverDay: () => ({ ok: false, reason }), setHostStale: () => false, get hostStale() { return false; }, destroy() {} }); // r70 deadApi بنفس شكل النجاح فعلًا // نفس شكل النجاح: المضيف لا يقع
+  charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), restoreJob: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, step: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setSettings: () => false, settings: { buttonScale: 1, textScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium', gearbox: 'auto', radio: 'off' }, rolloverDay: () => ({ ok: false, reason }), setHostStale: () => false, get hostStale() { return false; }, destroy() {} }); // r70 deadApi بنفس شكل النجاح فعلًا // نفس شكل النجاح: المضيف لا يقع
 
 export function attachTouhaUi(opts = {}) { // أي رمي تركيب (getter/doc/audio/game setter) = deadApi لا موت مضيف، وبلا تعديل game/legacy/صوت
   const o = (opts && typeof opts === 'object') ? opts : {}; const rd = k => { try { return o[k]; } catch { return undefined; } };
@@ -63,14 +63,14 @@ function attachTouhaUiInner(opts = {}) {
     if (typeof savedLocal.muted === 'boolean' || savedLocal.muted === 'true' || savedLocal.muted === 'false') game.muted = savedLocal.muted === true || savedLocal.muted === 'true';
   }
   const pickSettings = v => { const o = {}; if (!v || typeof v !== 'object') return o;
-    for (const k of ['buttonScale','vibration','lookSensitivity','steerSensitivity','quality','gearbox','radio'])
+    for (const k of ['buttonScale','textScale','vibration','lookSensitivity','steerSensitivity','quality','gearbox','radio'])
       try { if (v[k] !== undefined) o[k] = v[k]; } catch {} return o; }; // getter رامٍ/مفاتيح غريبة لا تدخل الإعدادات
   const cleanSettings = (v, prev = null) => { const o = pickSettings(v);
     const clampS = (v, lo, hi, d) => v === Infinity || (typeof v === 'string' && +v === Infinity) ? hi
       : v === -Infinity || (typeof v === 'string' && +v === -Infinity) ? lo
       : Number.isFinite(num(v, NaN)) ? Math.min(hi, Math.max(lo, num(v))) : d; // r60: حساسية/حجم Infinity لآخر النطاق لا للافتراضي
     const pv = prev ?? {}; // حقل فاسد في partial يرجع لقيمة اللاعب السابقة لا الافتراضي: لا مسح إعداداته
-    return { buttonScale: clampS(o.buttonScale, 1, 1.3, pv.buttonScale ?? 1), // قيم مضيف وسيطة تُقص لا تُستبدل بصمت
+    return { buttonScale: clampS(o.buttonScale, 1, 1.3, pv.buttonScale ?? 1), textScale: clampS(o.textScale, 1, 1.3, pv.textScale ?? 1), // r74 خط وصول محفوظ زي الأزرار // قيم مضيف وسيطة تُقص لا تُستبدل بصمت
       vibration: boolVal(o.vibration) ?? (pv.vibration ?? true), // r67 '0'/0 اهتزاز مطفي زي باقي boolVal
       lookSensitivity: clampS(o.lookSensitivity, 0.3, 3, pv.lookSensitivity ?? 1),
       steerSensitivity: clampS(o.steerSensitivity, 0.3, 3, pv.steerSensitivity ?? 1),
