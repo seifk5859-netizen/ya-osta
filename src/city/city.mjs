@@ -207,12 +207,12 @@ export function planCity(seed = 20261230) {
           minZ: ent.z - (dirE[0] ? 1.0 : 0) + Math.min(0, dirE[1] * 0.72),
           maxZ: ent.z + (dirE[0] ? 1.0 : 0) + Math.max(0, dirE[1] * 0.72) });
         if (shop) {
-          // يافطة بارزة فوق واجهة المحل (لا فوق باي المدخل): قاع ثابت 3.58م
+          // يافطة بارزة فوق واجهة المحل (لا فوق باي المدخل): قاع ثابت 3.66م (سماح 14:15: كان 3.58 فكانت المظلة تخترق إطار اليافطة حتى 6.5سم؛ دلوقتي قاع الإطار 3.54 فوق أعلى مظلة 3.525 بخلوص 1.5سم)
           // فوق المظلة/البلكونة، سمك 0.26م، هوية سماح كما هي في أطلس يفط.
           const shopW = spanE - 3.4, shopOff = -1.2;
           signs.push({ building: buildings.length - 1, face, kind: shop.kind, name: shop.name,
             offset: shopOff, shopW, w: Math.min(shop.signH * 8, shopW * 0.85), h: shop.signH, // نسبة 8:1 = خلية الأطلس 1024x128 فلا تتمدد الحروف (سماح seq893، فحص 12 وكيل)
-            y: 3.58 + shop.signH / 2, bottom: 3.58, thickness: 0.26,
+            y: 3.66 + shop.signH / 2, bottom: 3.66, thickness: 0.26,
             x: x + dirE[0] * (frontE + 0.11) + tanE[0] * shopOff,
             z: z + dirE[1] * (frontE + 0.11) + tanE[1] * shopOff });
         }
@@ -698,7 +698,7 @@ export function planStreetFrontage(plan) {
         protrusion: .34 });
     items.push({ building: i, kind: 'band', u: 0, y: 3.35, n: .08,
       w: span - .2, h: .2, d: .4, color: pilC, shade: shade * .82,
-      protrusion: .28 }); // فوق عتب المحل 3.24 وتحت قاع اليافطة 3.58
+      protrusion: .28 }); // فوق عتب المحل 3.24 وتحت قاع اليافطة 3.66
     const capLen = span * (.45 + hash01(i * 22695477 + 47) * .35);
     const capH = .38 + hash01(i * 1103515245 + 53) * .34;
     const capU = (hash01(i * 134775813 + 61) * 2 - 1) *
@@ -1310,7 +1310,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // (عمق <=0.4م) lowDrop يسقطان بـdrawRange، وحواف سمك اليفط
   // كذلك، والمظلات بهندسة Low بلا جوانب/ظهر في نفس الـMesh.
   let facadeLowDropQuads = 0, signLowDropTris = 0;
-  let awningMesh = null, awningGeoHigh = null, awningGeoLow = null;
+  let awningMesh = null, metalAwningMesh = null, awningGeoHigh = null, awningGeoLow = null;
   const festoon = planFestoon(plan); // حبال زينة الشارع الرئيسي (تحت)
   // بطون صناديق trim المرتفعة (شريحة أداء night10): صندوق trim
   // بلا وجه سفلي (10 بدل 12 مثلثًا)، والبطن الظاهر فعلًا (قاع
@@ -1815,7 +1815,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // بلكونات حقيقية (أمامية + ركنية جانبية E/W): وحدة هندسية واحدة مدمجة
   // (بلاطة/صدر/خدود/درابزين = 12 quad) تُستنسخ لكل بلكونة في detail،
   // وبابها الغائر في هندسة الفتحات تحت. تكييفات على الحائط جنب الشبابيك.
-  const acMats = [], tankMats = [], dishMats = [], awningMats = [], awningColors = [];
+  const acMats = [], tankMats = [], dishMats = [], awningMats = [], awningColors = [], metalAwningMats = [], metalAwningColors = []; // المعدنية bucket منفصل (سماح 14:15)
   const awningVariants = new Set(); // تنوع ميل/عمق/سمك المظلات لكل محل (سماح)
   const shopFacadeVariants = new Set(); // تنوع واجهة كل محل (سماح seq432)
   {
@@ -1887,7 +1887,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // مربعات): كانت كلها صندوقًا مسطحًا واحدًا y=3.38 عمق1.6
       // سمك.14. دلوقتي بهاش موضع حتمي بلا rnd (لا تتزحزح المدينة):
       // ميل 9-16 درجة نازل لبره، عمق 1.30-1.80م، سمك .09-.15م،
-      // وحافة الحائط 3.40-3.45م تحت إطار اليافطة (قاعه 3.46) مع
+      // وحافة الحائط 3.40-3.45م تحت إطار اليافطة (قاعه 3.54 بعد رفع اليافطة 14:15؛ أعلى المظلة 3.525) مع
       // سقف هبوط .42م فالحافة الخارجية >=2.98م فوق الراس. نفس
       // bucket ونفس عدد الشرائح والمثلثات وبلا draw call جديد؛
       // المخططة 9 شرائح متناوبة كما هي وباقي الأنواع شريحة واحدة.
@@ -1903,10 +1903,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const seg = b.shop.awning.startsWith('striped_') ? 9 : 1;
       for (let i = 0; i < seg; i++) {
         const u = -1.2 - aw / 2 + aw * (i + .5) / seg;
-        awningMats.push(Mface(b.x + dir[0] * (front + cn) + tan[0] * u, cy,
+        // المعدنية صاج لا قماش: bucket منفصل بلا تكستشر النسيج
+        // وبمعدنية حقيقية، نفس الهندسة والمثلثات (سماح 14:15).
+        const metal = b.shop.awning === 'metal_awning';
+        (metal ? metalAwningMats : awningMats).push(Mface(b.x + dir[0] * (front + cn) + tan[0] * u, cy,
           b.z + dir[1] * (front + cn) + tan[1] * u,
           aw / seg, thick, depth, dir, slope));
-        awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.awning === 'metal_awning' ? '#9aa5ad' : b.shop.signBg)); // المعدنية صاج رمادي لا لون يافطة
+        (metal ? metalAwningColors : awningColors).push(new THREE.Color(i % 2 ? '#f3ead8' : metal ? '#9aa5ad' : b.shop.signBg)); // المعدنية صاج رمادي لا لون يافطة
       }
     }
     const tankX = b.x + (b.seed - .5) * b.w * .5, tankZ = b.z + (rnd() - .5) * b.d * .5;
@@ -2006,6 +2009,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   awningGeoLow = boxGeoWithoutFace([0, 1, 5]);
   awningMesh = inst(awningGeoHigh, awningMat, awningMats,
     { colors: awningColors, shadow: true });
+  // صاج معدني: نفس الهندسة، خامة معدنية بلا نسيج قماش (+1 draw
+  // call، صفر مثلثات جديدة)؛ القماش والمخطط يفضلوا على awningMat.
+  if (metalAwningMats.length) metalAwningMesh = inst(awningGeoHigh,
+    std({ roughness: .45, metalness: .65 }), metalAwningMats,
+    { colors: metalAwningColors, shadow: true });
   // خزان سطح: قاعه على بلاطة السطح فلا يُرسم؛ أسطوانة مفتوحة +
   // قرص علوي مدمجان وحدة واحدة (24 بدل 32 مثلثًا/خزان، detail).
   const tankUnit = mergeParts([
@@ -3080,7 +3088,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       vBase += bp.count;
       // يافطة عمودية (سماح) لأنواع خدمية تُقرأ من امتداد الرصيف: لوحة
       // مربعة .8x.8م بارزة .8م عن الواجهة، قاعها 2.45م (خلوص مشاة >2.2م)
-      // وقمتها 3.25م تحت المظلة (3.31م) وقاع اليافطة الأفقية (3.58م).
+      // وقمتها 3.25م تحت المظلة (3.31م) وقاع اليافطة الأفقية (3.66م).
       // نفس الـMesh والأطلس والـtint: صفر draw calls، +24 مثلثًا للمحل
       // (لوحة + ذراع تثبيت) لأنواع مختارة فقط لا كل المحلات.
       if (BLADE_KINDS.has(sg.kind)) {
@@ -4106,10 +4114,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     generation, // جيل البناء الذي يلغي التحميلات المؤجلة الأقدم
     spillStrips: shopSpillStrips, lampPools: lampPools.length,
     lampPoolTris: lampPools.length * LAMPS.poolSegments,
-    awningSegs: awningMats.length, awningVariants: awningVariants.size,
+    awningSegs: awningMats.length + metalAwningMats.length, metalAwningSegs: metalAwningMats.length, awningVariants: awningVariants.size,
     // وجوه مخفية محذوفة (شريحة أداء): مظلة/تكييف بلا ظهر حائط
     // (10/وحدة) وخزان سطح بلا قاع (24/خزان) — عدّاد كود لا FPS.
-    awningTris: awningMats.length * 10, awningLowTris: awningMats.length * 6,
+    awningTris: (awningMats.length + metalAwningMats.length) * 10, awningLowTris: (awningMats.length + metalAwningMats.length) * 6,
     acTris: acMats.length * 10,
     tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
@@ -4228,6 +4236,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     setQuality(q) { quality = q; detail.visible = q !== 'low';
       if (frondMesh) frondMesh.geometry = q === 'low' ? frondCrossGeo : frondConeGeo;
       if (awningMesh) awningMesh.geometry =
+        q === 'low' ? awningGeoLow : awningGeoHigh;
+      if (metalAwningMesh) metalAwningMesh.geometry =
         q === 'low' ? awningGeoLow : awningGeoHigh;
       for (const r of lowDropRanges)
         setDrawRangeCount(r.mesh.geometry, q === 'low' ? r.keep : Infinity);
