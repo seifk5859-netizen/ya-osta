@@ -130,7 +130,7 @@ const add3 = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 const scale3 = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
 const dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const len3 = (a) => Math.hypot(a.x, a.y, a.z);
-const norm3 = (a, fallback) => { const l = len3(a); return l > 1e-9 ? scale3(a, 1 / l) : fallback; };
+const norm3 = (a, fallback) => { const m = Math.max(Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)); if (!(m > 0) || !Number.isFinite(m)) return fallback; const q = scale3(a, 1 / m); return scale3(q, 1 / len3(q)); };
 // مركبة اتجاه عمودية على محور، مُطبعة؛ null لو موازٍ للمحور.
 const perp3 = (dir, axis) => { // سكالري: كائن واحد راجع بدل 4 صناديق وسيطة
   const dl = len3(dir); if (dl <= 1e-9) return null; // تطبيع أولًا: مقدار pole صغير لا يقلب الكوع فوق الكتف
@@ -454,7 +454,7 @@ export function createGripAnimator(initial = 'none') {
       opposition: dv(from.opposition, vel0.opposition, b.opposition, now.opposition, 1, 0),
     };
   };
-  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
+  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
   const begin = (name, d, object = null) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
@@ -492,7 +492,7 @@ export function createGripAnimator(initial = 'none') {
       return { pose: current(), grip: toName, done: elapsed >= duration };
     },
     pose: current,
-    reset(name = toName) { const n = Object.hasOwn(GRIP_POSES, name) ? name : 'none'; from = { ...poseOf(n) }; toPose = { ...poseOf(n) }; toName = n; vel0 = zeroPose(); elapsed = duration; lastObjectKey = null; return { ok: true, grip: n }; },
+    reset(name = toName) { const n = Object.hasOwn(GRIP_POSES, name) ? name : 'none'; from = { ...poseOf(n) }; toPose = { ...poseOf(n) }; toName = n; vel0 = zeroPose(); elapsed = duration; lastObjectKey = null; lastObject = null; return { ok: true, grip: n }; },
     get grip() { return toName; },
   };
 }
@@ -535,6 +535,7 @@ export function createSteeringGrip(opts = {}) {
   let center = v3(o.center ?? { x: 0, y: 1.33, z: -0.40 });
   let radius = Number.isFinite(o.radius) ? Math.min(0.30, Math.max(0.10, o.radius)) : 0.19;
   let tilt = Number.isFinite(o.tilt) ? Math.min(1, Math.max(-1, o.tilt)) : 0.30;
+  let rimThickness = Number.isFinite(o.rimThickness) ? o.rimThickness : undefined;
   const shoulders = {
     left: v3(o.shoulders?.left ?? { x: -0.20, y: 1.42, z: 0 }),
     right: v3(o.shoulders?.right ?? { x: 0.20, y: 1.42, z: 0 }),
@@ -612,7 +613,7 @@ export function createSteeringGrip(opts = {}) {
     ik.handFrame = { wrist: ik.hand, palm: { x: ik.hand.x + hdX * 0.08, y: ik.hand.y + hdY * 0.08, z: ik.hand.z + hdZ * 0.08 }, rimPoint: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristDeviation, // r65: كف من الرسغ الفعلية لا ملتصقة كذبًا والرسغ بعيد
       wristOffsetDir: { x: offX, y: offY, z: offZ },
       palmNormal, thumbDir };
-    const gripPose = poseFor('steering', { rimThickness: o.rimThickness });
+    const gripPose = poseFor('steering', { rimThickness });
     const crX = ik.foreDir.y * hdZ - ik.foreDir.z * hdY, crY = ik.foreDir.z * hdX - ik.foreDir.x * hdZ, crZ = ik.foreDir.x * hdY - ik.foreDir.y * hdX;
     gripPose.wrist = Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist,
       Math.atan2((crX * thX + crY * thY + crZ * thZ) * tSign, Math.min(1, Math.max(-1, ik.foreDir.x * hdX + ik.foreDir.y * hdY + ik.foreDir.z * hdZ)))));
@@ -631,14 +632,15 @@ export function createSteeringGrip(opts = {}) {
       };
     },
     setGeometry(partial = {}) { const g = (partial && typeof partial === 'object') ? partial : {}; // r69 هندسة طارة حية بلا فقد ذاكرة الحلالين
-      if (g.center) center = v3(g.center);
+      if (g.center) center = v3({ ...center, ...g.center });
+      if (Number.isFinite(g.rimThickness)) rimThickness = g.rimThickness;
       if (Number.isFinite(g.radius)) radius = Math.min(0.30, Math.max(0.10, g.radius));
       if (Number.isFinite(g.tilt)) { tilt = Math.min(1, Math.max(-1, g.tilt));
         up = { x: 0, y: Math.cos(tilt), z: -Math.sin(tilt) };
         wheelNormal = { x: 0, y: Math.sin(tilt), z: Math.cos(tilt) }; }
-      if (g.shoulders?.left) shoulders.left = v3(g.shoulders.left);
-      if (g.shoulders?.right) shoulders.right = v3(g.shoulders.right);
-      return { center: { ...center }, radius, tilt }; },
+      if (g.shoulders?.left) shoulders.left = v3({ ...shoulders.left, ...g.shoulders.left });
+      if (g.shoulders?.right) shoulders.right = v3({ ...shoulders.right, ...g.shoulders.right });
+      return { center: { ...center }, radius, tilt, rimThickness }; },
     reset() { solvers.left.reset(); solvers.right.reset(); },
   };
 }
@@ -758,11 +760,11 @@ export function phoneThumb(t, opts = {}) {
   const radEnd = Math.hypot(endX - cmc.x, endY - cmc.y);
   const k = smooth(clamp01(t));
   let dAng = angEnd - angStart; dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng)); const a = angStart + dAng * k; // لا دوران 302° لموبايل قصير
-  const r = Math.min(0.095, radStart + (radEnd - radStart) * k); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
+  const r = Math.max(0.05, Math.min(0.095, radStart + (radEnd - radStart) * k)); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
   const opposition = 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) - 0.30 * k; // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
   const pose = { ...GRIP_POSES.phone, thumb: 0.55 + 0.10 * Math.sin(Math.PI * clamp01(t)), opposition: 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) }; // r69 نهاية المسح = وضعية phone بلا قفزة
-  const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9; // البداية والنهاية: سقف الطول يقطع أيهما
+  const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9 && radStart >= 0.05 && radEnd >= 0.05; // البداية والنهاية: سقف الطول يقطع أيهما
   return { tip, cmc, opposition: pose.opposition, pose, angles: fingerAngles(pose), reached: reachedBoth && width >= 0.045, needsRegrip: !reachedBoth || width < 0.045 }; // r69 موبايل أصغر من 45مم يحتاج إعادة مسك معلنة // موبايل كبير: علم صريح لا توقف صامت
 }
 
@@ -778,6 +780,7 @@ export function doorHandleGrip(handle, opts = {}) {
   let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null;
   if (!barDir) barDir = norm3({ x: up0.y * normal.z - up0.z * normal.y,
     y: up0.z * normal.x - up0.x * normal.z, z: up0.x * normal.y - up0.y * normal.x }, RIGHT3);
+  if (barDir.y < 0 || (barDir.y === 0 && barDir.x < 0)) barDir = scale3(barDir, -1);
   const up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
   const pull = clamp01(o.pull ?? 0);
@@ -797,8 +800,8 @@ export function doorHandleGrip(handle, opts = {}) {
   return {
     ok: [handle?.x, handle?.y, handle?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,
     handFrame: { wrist, palm: palmPt, handDir: norm3({ x: palmPt.x - wrist.x, y: palmPt.y - wrist.y, z: palmPt.z - wrist.z }, scale3(normal, -1)), palmNormal: scale3(normal, -1), // r69 handDir موحد // كف يواجه الصاج
-      fingerDir: norm3(add3(scale3(normal, -0.8), scale3(up, lever ? -0.6 : 0.35))),
-      thumbDir: norm3(add3(scale3(barDir, side), scale3(up, 0.35))) }, // إبهام على القضيب باتجاه مقدمة الباب
+      fingerDir: (() => { const base = norm3(add3(scale3(normal, -0.8), scale3(up, lever ? -0.6 : 0.35))); if (!lever) return base; const c = Math.cos(leverDrop), sn = Math.sin(leverDrop); const cr = { x: barDir.y * base.z - barDir.z * base.y, y: barDir.z * base.x - barDir.x * base.z, z: barDir.x * base.y - barDir.y * base.x }; const d = dot3(barDir, base); return norm3(add3(add3(scale3(base, c), scale3(cr, sn)), scale3(barDir, d * (1 - c)))); })(),
+      thumbDir: (() => { const base = norm3(add3(scale3(barDir, side), scale3(up, 0.35))); if (!lever) return base; const c = Math.cos(leverDrop), sn = Math.sin(leverDrop); const cr = { x: barDir.y * base.z - barDir.z * base.y, y: barDir.z * base.x - barDir.x * base.z, z: barDir.x * base.y - barDir.y * base.x }; const d = dot3(barDir, base); return norm3(add3(add3(scale3(base, c), scale3(cr, sn)), scale3(barDir, d * (1 - c)))); })() }, // إبهام على القضيب باتجاه مقدمة الباب
     pose, angles: fingerAngles(pose),
   };
 }

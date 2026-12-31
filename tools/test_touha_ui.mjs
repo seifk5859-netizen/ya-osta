@@ -2919,7 +2919,7 @@ console.log(`touha ui tests round55: ${n}/${n} passed`);
   const fs56 = await import('node:fs');
   const idx56 = fs56.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx56.includes('onOffer: handleOfferResult') && idx56.includes('maybeOfferPassenger(dt)') &&
-     idx56.includes("slice.setJobStage('dropoff', { sound: false })") && idx56.includes("slice.setJobStage('done')"),
+     idx56.includes("slice.setJobStage('dropoff', { sound: false })") && idx56.includes("slice.setJobStage('done', { sound: payout - debtPaid > 0 })"),
      'r56 passenger offers wired through phone banner');
   ok(idx56.includes('sliceFrame.rpm = drive ? vehicle.rpm : 0') && idx56.includes('vehicle.engineLoad') &&
      idx56.includes('brake: phoneOpen && player.speed > 0.35 ? 0.6 : 0'),
@@ -3166,7 +3166,7 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
   ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.10') &&
      !idx60.includes('P.at.distanceTo(P.to) * DATA.farePerMeter'),
      'r62 pickup fare cap road distance x1.10, no 25% detour farm');
-  ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('otherRev === saveRev'),
+  ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('unchangedLoaded') && idx60.includes('!unchangedLoaded'),
      'r60 same-rev tab race: first writer goes stale instead of clobbering');
   ok(idx60.includes('game.familyNeed = need + Math.max(0, game.familyNeed - game.familyPaid)'),
      'r62 fallback new day carries unpaid family need, duplicate day does not');
@@ -3997,7 +3997,7 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
      'r68 debt-cap toast only at cap, no-money reason distinct');
   ok(idx68.includes('_capDesired') && idx68.includes('_frameSpeed') && idx68.includes('applyTrafficBrakes(true)'),
      'r68 traffic single decel budget per frame');
-  ok(idx68.includes('sideOff') && idx68.includes('targetOff = sign * 1.6'),
+  ok(idx68.includes('sideOff') && idx68.includes('targetOff = sign * (needOff + .25)'),
      'r68 pedestrians sidestep people, flip only for cars');
   ok(idx68.includes('clipCar') && idx68.includes('camY < 1.9'),
      'r68 low camera clipped by car OBBs');
@@ -4107,3 +4107,54 @@ console.log(`touha ui tests round68: ${n}/${n} passed`);
      'r69 slice.phone exposed, stale gates in wire+fallback, nav foot bool');
 }
 console.log(`touha ui tests round69: ${n}/${n} passed`);
+
+// جولة 70: حفظ أول مرة لا stale، dirArrow، منتظر فاسد، trim، حركة/مسكات/صوت
+{
+  const PS70 = await import('../src/ui/touha/phone-state.mjs');
+  const ph70 = PS70.createPhoneState({ battery: 0.9 });
+  PS70.notify(ph70, 'messages', ' '.repeat(150) + 'سلام');
+  ok(ph70.inbox.messages.includes('سلام'), 'r70 notify trims before clip');
+  PS70.setOffer(ph70, { id: 'j70', text: '  راكب  ', fare: 50, expiresIn: 30, dirArrow: '↗️' });
+  ok(ph70.offer.text === 'راكب' && ph70.offer.dirArrow === '↗️', 'r70 offer trim + dirArrow passes');
+  ph70.offer = null; ph70.nextOffer = 'junk'; ph70.battery = 0.04;
+  PS70.chargeBattery(ph70, 60);
+  ok(ph70.nextOffer === null && !ph70.offer, 'r70 corrupt nextOffer cleared no throw on charge');
+  const led70 = PS70.restorePhoneState({ battery: 0.9, ledger: [{ label: 'أجرة', delta: 50 }, ...Array.from({ length: 20 }, () => ({ label: 'صفر', delta: 0 }))] });
+  ok(led70.ledger.length === 1 && led70.ledger[0].delta === 50, 'r70 ledger filter before slice, zero entries no slot');
+  const MV70 = await import('../src/ui/touha/movement.mjs');
+  ok(MV70.GRIP_RULES.door.speedMul === 0.45 && !MV70.GRIP_RULES.door.canRun
+     && Math.abs(MV70.GRIP_RULES.phoneBag.speedMul - 0.72 * 0.88) < 1e-9,
+     'r70 door grip slow, phone+bag multiplies');
+  const h70 = MV70.createHeroState(); MV70.setGrip(h70, 'door');
+  for (let i = 0; i < 120; i++) MV70.stepHero(h70, { x: 0, z: 1, run: true }, 1 / 60, [], []);
+  ok(Math.hypot(h70.vx, h70.vz) <= 1.4 * 0.45 + 0.01, 'r70 door grip caps walk speed, no run');
+  const h70b = MV70.createHeroState(); h70b.x = 30; h70b.z = 0;
+  MV70.stepHero(h70b, { x: -1, z: 0 }, 1 / 60, [], [{ minX: -40, maxX: 29.8, minZ: -1, maxZ: 1, vx: 0, vz: 0 }]);
+  ok(h70b.x >= 29.8, 'r70 long dynamic wall nearest-point cull, no pass-through');
+  const G70 = await import('../src/ui/touha/grips.mjs');
+  const anim70 = G70.createGripAnimator('none');
+  anim70.setGrip('bag', 0, { handleDiameter: 0.06 });
+  const p70a = anim70.pose().index;
+  anim70.setGrip('bag', 0, { handleDiameter: 0.015 });
+  ok(anim70.pose().index !== p70a, 'r70 bag size change retargets animator');
+  anim70.reset('bag'); anim70.setGrip('bag', 0.28);
+  ok(anim70.update(0.28).done === true, 'r70 animator reset clears lastObject');
+  const sg70 = G70.createSteeringGrip({ rimThickness: 0.032 });
+  const geo70 = sg70.setGeometry({ center: { x: 0.05 }, rimThickness: 0.05 });
+  ok(geo70.center.x === 0.05 && geo70.center.y !== 0 && geo70.rimThickness === 0.05,
+     'r70 setGeometry partial merge + rimThickness state');
+  const th70 = G70.phoneThumb(0, { width: 0.04, height: 0.08 });
+  ok(th70.needsRegrip === true, 'r70 tiny phone thumb needs regrip');
+  const fs70 = await import('node:fs');
+  const idx70 = fs70.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx70.includes('unchangedLoaded') && idx70.includes('dirArrow') && idx70.includes('nearestShopAt')
+     && idx70.includes('instWeeksDue') && idx70.includes('makePassengerCandidate'),
+     'r70 index: first-save not stale, dirArrow, nearest shop, installment due, best candidate');
+  const wire70 = fs70.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  const mount70 = fs70.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  const audio70 = fs70.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok(wire70.includes('get hostStale') && mount70.includes('prevMode = null')
+     && audio70.includes('pendingHorn = 0; return stopHornInner'),
+     'r70 hostStale exposed, no door on restore, stopHorn clears pending');
+}
+console.log(`touha ui tests round70: ${n}/${n} passed`);

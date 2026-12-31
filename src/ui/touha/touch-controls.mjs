@@ -66,7 +66,8 @@ export const TOUCH_CONTROLS_CSS = `
 @media (min-width:372px) and (max-width:447px) and (max-height:420px){#touha-drive{padding-left:calc(72px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px))}#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{left:calc(72px + env(safe-area-inset-left,0px));width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}#touha-steer-hint{left:calc(72px + env(safe-area-inset-left,0px))}#speed{width:56px!important;height:56px!important}#speed b{font-size:18px!important}#minimap{width:64px!important;height:64px!important}} /* تقسيم شاشة 422x390: زر 42 وفجوة 5.5 كانا يكسرا حد 48 ووسط 8؛ عداد/خريطة أصغر والزر كامل */
 @media (min-width:641px) and (min-height:421px){#touha-drive button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276))}#touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/276));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/276))}#touha-steerbar{width:calc(min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276))*2 + 10px)}}
 @media (min-width:641px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* نوتش landscape safe 47+47 كان يفيض 75px عند 641 مكبّرًا */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */@media (max-width:371px) and (max-height:420px){#speed{width:56px!important;height:56px!important;bottom:calc(120px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}#speed b{font-size:18px!important}#minimap{width:64px!important;height:64px!important;bottom:calc(120px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}} /* عنقودان كانا يدفنان العداد والخريطة بالكامل عند 400 فأقل */
-@media (min-width:448px) and (max-width:469px) and (max-height:420px){#touha-drive button::after{inset:-4px}}
+@media (min-width:401px) and (max-width:469px) and (max-height:420px){#touha-drive button::after{inset:-4px}} /* r70 تقسيم 401-447 نوتش/تكبير لا ينزل هدف اللمس تحت 48 */
+@media (min-width:372px) and (max-width:400px) and (max-height:420px){#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 18px)}} /* شريط توجيه لا يقص المؤشر عند الطرف */
 `;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
@@ -219,10 +220,10 @@ export function reduceTouchEvent(state, ev = {}) {
     clearPointer(state, pointerId, bucket); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
       if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); }
-    const latchFree = ![...bucket].some(p => !state.slideHeld[control]?.has(p)); // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
+    for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = ![...bucket].some(p => p !== pointerId && !state.slideHeld[control]?.has(p)); // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
     if (control === 'run' && latchFree) state.runLatch = !state.runLatch;
     if (control === 'handbrake' && latchFree) state.handbrakeLatch = !state.handbrakeLatch; // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
-    if (state.edge[control] && ![...bucket].some(p => !state.slideEdge[control]?.has(p))) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
+    if (state.edge[control] && ![...bucket].some(p => p !== pointerId && !state.slideEdge[control]?.has(p))) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId); state.slideEdge[control]?.delete(pointerId);
     if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
@@ -281,7 +282,9 @@ export function deriveHeroInput(state, cameraYaw = 0, out = null) { // out اخ�
 // بعلامة حذف معلنة، وبلا سعر تُعلن العلامة أن النص مقصوص لا مكتمل.
 export function interactCaption(fullLabel) {
   const raw = String(fullLabel ?? '').trim();
-  const fuelDebt = raw.match(/^(?:فوّل|تفويل)\s*(\d+(?:\.\d+)?)ل\s*(?:بـ|بالدين\s*)(\d+(?:\.\d+)?)ج(?:\s*\+\s*(\d+(?:\.\d+)?)ج دين| دين)?/);
+  const cashDebt = raw.match(/^(?:فوّل|جركن|تفويل)\s*(\d+(?:\.\d+)?)ل\s*:\s*(\d+(?:\.\d+)?)ج نقدًا\s*\+\s*(\d+(?:\.\d+)?)ج دين/);
+  if (cashDebt) return `${cashDebt[1]}ل ${cashDebt[2]}+${cashDebt[3]}جد${/طوارئ/.test(raw) ? '⚠' : ''}`.slice(0, 14); // r70 نقدي ودين ولترات وطوارئ على الزر لا إخفاء
+  const fuelDebt = raw.match(/^(?:فوّل|جركن|تفويل)\s*(\d+(?:\.\d+)?)ل\s*(?:بـ|بالدين\s*)(\d+(?:\.\d+)?)ج(?:\s*\+\s*(\d+(?:\.\d+)?)ج دين| دين)?/);
   if (fuelDebt && (fuelDebt[3] || /دين/.test(raw))) return fuelDebt[3] ? `${fuelDebt[1]}ل: ${fuelDebt[2]}+${fuelDebt[3]}دين` : `${fuelDebt[1]}ل: ${fuelDebt[2]}ج دين`; // r69 لترات ونقدي ودين كاملون على الزر لا «فوّ…+180ج دين»
   const chars = [...raw];
   if (chars.length <= 14) return chars.join('');
@@ -290,7 +293,7 @@ export function interactCaption(fullLabel) {
   if (price && price.index > 0) {
     const tail = text.slice(price.index + price[0].length).trim();
     const keepM = tail.match(/\(\+(\d+) طاقة\)/);
-    const keep = keepM ? `+${keepM[1]}⚡` : ''; // r68 ذيل أقصر بالعرض لا الحروف: «(طاقة +100)» و«طلبات البيت» كانا يدفعان السعر تحت ellipsis عند 48px // r67 ذيل مضغوط: السعر كامل لا «…5ج»
+    const keep = keepM ? `+${keepM[1]}⚡` : /🏠/.test(tail) ? '🏠' : ''; // r70 ذيل طلبات البيت لا يضيع في القص // r68 ذيل أقصر بالعرض لا الحروف: «(طاقة +100)» و«طلبات البيت» كانا يدفعان السعر تحت ellipsis عند 48px // r67 ذيل مضغوط: السعر كامل لا «…5ج»
     const suffix = [...(price[0] + (keep ? ' ' + keep : ''))];
     const head = [...text.slice(0, price.index).trimEnd()];
     if (suffix.length >= 13) return suffix.join(''); // سعر+ذيل أهم من اسم مقصوص
@@ -383,7 +386,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const emit = () => {
     const input = deriveDriveInput(state);
     let buckets = 0; for (const k of HOLD) buckets = buckets * 16 + Math.min(15, state.held[k].size);
-    for (const k of EDGE) buckets = buckets * 16 + Math.min(15, state.edge[k].size);
+    for (const k of EDGE) buckets = buckets * 16 + Math.min(15, state.edge[k].size) + Math.min(15, state.slideEdge[k]?.size || 0) * 16; buckets = buckets * 4 + (state.slideHeld.handbrake.size ? 1 : 0) + (state.slideHeld.run.size ? 2 : 0); // r70 انزلاق لفراغ يطفي التنوير فعلًا
     const bits = (input.gas?1:0) | (input.brake?2:0) | (input.handbrake?4:0) | (input.left?8:0) | (input.right?16:0) | (input.hornHeld?32:0);
     const fired = state.fired.length ? state.fired.join(',') : '';
     const latches = (state.runLatch?1:0) | (state.handbrakeLatch?2:0); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت
@@ -395,7 +398,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const steering = state.held.left.size > 0 || state.held.right.size > 0;
     if (steerBarEl) { const vis = steering ? 'visible' : 'hidden';
       if (vis !== steerBarView) { steerBarView = vis; steerBarEl.style.visibility = vis; }
-      if (steering && steerThumb) { const left = `calc(${50 + input.steer * 50}% - ${input.steer * 9}px)`; // مؤشر 18px لا يفيض عن الشريط عند لفة كاملة
+      if (steering && steerThumb) { const qSteer = Math.round(input.steer * 200) / 200; const left = `calc(${50 + qSteer * 50}% - ${qSteer * 9}px)`; // تكميم 0.5% يقلل كتابات style بلا تغيير إدخال // مؤشر 18px لا يفيض عن الشريط عند لفة كاملة
         if (left !== steerThumbLeft) { steerThumbLeft = left; steerThumb.style.left = left; }
         const cls = Math.abs(input.steer) < 0.08 ? 'td-center' : '';
         if (cls !== steerThumbCls) { steerThumbCls = cls; steerThumb.className = cls; } } } // أخضر في deadzone: العجل مستقيم
@@ -494,6 +497,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
       let current = null; for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
       if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; }
+      if (!current) for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r70 انزلاق من زر edge لفراغ يحرره لا تنوير أبدي
       if (target === current) { setHit(pid, e.clientX ?? 0, e.clientY ?? 0); return; }
       if (current && target && current !== target) { // اختراق 4px داخل الجار قبل النقل: فجوة ::after لا تقلب بنزين/فرامل مع كل رعشة
         const r = btns[target]?.getBoundingClientRect?.();
@@ -616,7 +620,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       return enabled; },
     addCallbacks(cbs = {}) { if (destroyed || !cbs || typeof cbs !== 'object') return () => false;
       const added = [];
-      for (const k2 of ['onInput','onAction','onLook']) if (typeof cbs[k2] === 'function' && !extra[k2].has(cbs[k2])) { extra[k2].add(cbs[k2]); added.push([k2, cbs[k2]]); }
+      const origCbs = { onInput, onAction, onLook }; for (const k2 of ['onInput','onAction','onLook']) if (typeof cbs[k2] === 'function' && cbs[k2] !== origCbs[k2] && !extra[k2].has(cbs[k2])) { extra[k2].add(cbs[k2]); added.push([k2, cbs[k2]]); }
       return () => { let any = false; for (const [k2, f] of added) any = extra[k2].delete(f) || any; return any; }; },
     setLookSensitivity(v) { if (destroyed || !Number.isFinite(v)) return false; lookSens = Math.min(3, Math.max(0.3, v)); touchSettings.lookSensitivity = lookSens; return true; },
     setSettings(partial) { if (destroyed) return false; return applySettings(partial); },

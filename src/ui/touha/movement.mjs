@@ -1,6 +1,6 @@
 // حركة البطل على رجليه — حسابات نقية، سرعات واقعية، بلا تخصيص في الحلقة.
 export const SPEEDS = Object.freeze({ walk: 1.4, run: 4.2, tired: 0.9 }); // م/ث — مجمدة: عبث خارجي لا يغير كل النسخ
-export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray']); // عبث خارجي كان يحوّل setGrip لرمي
+export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray', 'door', 'phoneBag', 'phoneTray']); // عبث خارجي كان يحوّل setGrip لرمي
 
 export function createHeroState() {
   // ax/az: تسارع حالي (جيرك محدود)، turnRate: سرعة دوران الجسم، lean/turnLean:
@@ -24,6 +24,9 @@ export const GRIP_RULES = {
   phone: { speedMul: 0.72, canRun: false, canWalk: true },
   bag: { speedMul: 0.88, canRun: false, canWalk: true },
   tray: { speedMul: 0.78, canRun: false, canWalk: true },
+  door: { speedMul: 0.45, canRun: false, canWalk: true },
+  phoneBag: { speedMul: 0.72 * 0.88, canRun: false, canWalk: true },
+  phoneTray: { speedMul: 0.72 * 0.78, canRun: false, canWalk: true },
   steering: { speedMul: 0, canRun: false, canWalk: false },
   gear: { speedMul: 0, canRun: false, canWalk: false },
 };
@@ -60,11 +63,9 @@ function normObb(b, maxHalf, out = {}) { // out خدش للمستدعي الدي
       || !saneCoord(b.sx) || !saneCoord(b.sz) || !saneCoord(b.halfLen) || !saneCoord(b.halfWidth)) return null;
   const fl = Math.hypot(b.fx, b.fz); if (fl < 1e-6) return null;
   const fx = b.fx / fl, fz = b.fz / fl;
-  let sx = b.sx, sz = b.sz; const sl = Math.hypot(sx, sz);
-  if (sl < 1e-6 || Math.abs((sx / sl) * fx + (sz / sl) * fz) > 0.9) { sx = -fz; sz = fx; }
-  else { sx /= sl; sz /= sl; }
-  const halfLen = Math.min(maxHalf, Math.max(0.05, b.halfLen));
-  const halfWidth = Math.min(maxHalf, Math.max(0.05, b.halfWidth));
+  let sx = -fz, sz = fx; if (b.sx * sx + b.sz * sz < 0) { sx = -sx; sz = -sz; }
+  const halfLen = Math.min(maxHalf, Math.max(0.05, Math.abs(b.halfLen)));
+  const halfWidth = Math.min(maxHalf, Math.max(0.05, Math.abs(b.halfWidth)));
   const hx = Math.abs(fx) * halfLen + Math.abs(sx) * halfWidth;
   const hz = Math.abs(fz) * halfLen + Math.abs(sz) * halfWidth;
   out.obb = true; out.cx = b.cx; out.cz = b.cz; out.fx = fx; out.fz = fz; out.sx = sx; out.sz = sz;
@@ -301,10 +302,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (!b) continue;
       const bcx = Number.isFinite(b.cx) ? b.cx : (Number.isFinite(b.minX) && Number.isFinite(b.maxX) ? (b.minX + b.maxX) / 2 : NaN);
       const bcz = Number.isFinite(b.cz) ? b.cz : (Number.isFinite(b.minZ) && Number.isFinite(b.maxZ) ? (b.minZ + b.maxZ) / 2 : NaN);
-      if (Number.isFinite(bcx) && Number.isFinite(bcz) && Math.abs(bcx - state.x) > 32 && Math.abs(bcz - state.z) > 32) continue; // بعيد في المحورين: لا normObb ولا صندوق كل خطوة
-      if (Number.isFinite(bcx) && Math.abs(bcx - state.x) > 40) continue;
-      if (Number.isFinite(bcz) && Math.abs(bcz - state.z) > 40) continue;
-      const obbBox = normObb(b, 10, obbScratch); // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
+      { const ext = Number.isFinite(b.r) ? Math.abs(b.r) : (Number.isFinite(b.halfLen) || Number.isFinite(b.halfWidth)) ? Math.abs(b.halfLen || 0) + Math.abs(b.halfWidth || 0)
+          : (Number.isFinite(b.minX) && Number.isFinite(b.maxX)) ? Math.max(Math.abs(b.maxX - b.minX), Math.abs((b.maxZ ?? 0) - (b.minZ ?? 0))) / 2 : 0;
+        if (Number.isFinite(bcx) && Math.abs(bcx - state.x) - ext > 40) continue;
+        if (Number.isFinite(bcz) && Math.abs(bcz - state.z) - ext > 40) continue; }
+      const obbBox = normObb(b, 20, obbScratch); // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
       const circDyn = !obbBox && Number.isFinite(b.cx) && Number.isFinite(b.cz) && Number.isFinite(b.r) && b.r > 0;
       if (!obbBox && !circDyn && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
           || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6)) continue;
@@ -313,7 +315,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       p.vx = Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0; // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
       p.vz = Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0;
       p.obb = !!obbBox; p.circle = !!circDyn;
-      if (circDyn) { p.r = Math.min(10, b.r); p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
+      if (circDyn) { p.r = Math.min(20, Math.abs(b.r)); p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
         p.minX = p.cx - p.r; p.maxX = p.cx + p.r; p.minZ = p.cz - p.r; p.maxZ = p.cz + p.r; }
       else if (obbBox) { p.cx = obbBox.cx + p.vx * dynT; p.cz = obbBox.cz + p.vz * dynT;
         p.fx = obbBox.fx; p.fz = obbBox.fz; p.sx = obbBox.sx; p.sz = obbBox.sz;
@@ -551,6 +553,6 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
-                             : (wantRun && target > SPEEDS.walk ? 0 : dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
+                             : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > 0 ? 0 : dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
   return fillResult(out, state, speed, hit, footfalls);
 }

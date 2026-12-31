@@ -68,9 +68,9 @@ export function notify(state, channel, text = null) {
   sanitize(state); box(state, 'history', {});
   state.unread[channel] = state.unread[channel] === Infinity ? 999 : Number.isFinite(num(state.unread[channel])) ? Math.min(999, Math.max(0, Math.floor(num(state.unread[channel])))) : 0; // r66 Infinity سقف 999 لا تصفير
   if (text !== null && text !== undefined && (typeof text !== 'string' || !text.trim())) return { ok: false, reason: 'bad_text' }; // نص فارغ: شارة بلا محتوى يُقرأ
-  if (typeof text === 'string' && text.trim()) { state.inbox[channel] = clip(text, 140);
+  if (typeof text === 'string' && text.trim()) { const cleanText = clip(text.slice(0, 2000).trim(), 140); state.inbox[channel] = cleanText; // r70 مسافات بادئة لا تبتلع الرسالة في القص
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
-    state.history[channel] = [...state.history[channel].slice(-50).filter(x => typeof x === 'string'), clip(text, 140)].slice(-5); } // سجل فاسد مليون عنصر: آخر 50 بس تُفحص لا الكل كل إشعار
+    state.history[channel] = [...state.history[channel].slice(-50).filter(x => typeof x === 'string'), cleanText].slice(-5); } // سجل فاسد مليون عنصر: آخر 50 بس تُفحص لا الكل كل إشعار
   if (!(state.open && state.app === channel && !dead)) state.unread[channel] = Math.min(999, state.unread[channel] + 1); // r69 ميت مفتوح على نفس التطبيق: الشارة تعيش لما يصحى
   return dead ? { ok: false, reason: 'battery_dead', recorded: true, unread: state.unread[channel] } : { ok: true, unread: state.unread[channel] };
 }
@@ -141,13 +141,14 @@ export function setOffer(state, offer = {}) {
   const incoming = {
     id: safeKey(offer.id) ?? `${kind}-${Date.now()}-${++offerSeq}`, // هوية طويلة مهشّمة: لا قص يصادم ولا 5MB في الحفظ
     kind,
-    text: clip(typeof offer.text === 'string' && offer.text.slice(0, 2000).trim() ? offer.text.slice(0, 2000) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140), // trim نص ضخم كله كان نسخًا كاملًا قبل القص
+    text: clip(typeof offer.text === 'string' && offer.text.slice(0, 2000).trim() ? offer.text.slice(0, 2000).trim() : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140), // r70 trim قبل القص // trim نص ضخم كله كان نسخًا كاملًا قبل القص
     fare: Math.min(1e6, Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare))), // سقف عند الإرسال: أجرة >1e6 كانت تُقبل ثم تتبخر عند القبول بلا onOffer
     expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(offer.expiresIn)) ? num(offer.expiresIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
   };
   // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا
   for (const k of ['pickupM','tripM','etaMin']) { const v = num(offer[k]); if (Number.isFinite(v) && v >= 0) incoming[k] = Math.min(1e6, v); }
   if (typeof offer.dest === 'string' && offer.dest.slice(0, 2000).trim()) incoming.dest = clip(offer.dest.slice(0, 2000).trim(), 60);
+  if (typeof offer.dirArrow === 'string' && offer.dirArrow.trim()) incoming.dirArrow = clip(offer.dirArrow.trim(), 4); // r70 اتجاه الراكب يصل البانر
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد
@@ -182,6 +183,7 @@ export function setOffer(state, offer = {}) {
 }
 function clearOfferNotice() { /* العرض منفصل عن inbox: حسمه لا يمسح رسائل ما اتقرتش */ }
 function promoteNextOffer(state) { // ساعة العرض التالي تبدأ لحظة ترقيته، لا وهو مستني
+  if (state.nextOffer && !plain(state.nextOffer)) { state.nextOffer = null; return null; } // r70 منتظر فاسد لا يرمي بعد تعديل الحالة
   if (!state.nextOffer || batteryDead(state)) return null;
   if ((Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
   state.nextOffer = thaw(state.nextOffer); // منتظر مجمّد/مقفول الخصائص يُستنسخ قبل تطبيع مهلته
@@ -337,20 +339,21 @@ function cleanSavedOffer(o) {
   const out = {
     id: safeKey(o.id),
     kind,
-    text: clip(typeof o.text === 'string' && o.text.slice(0, 2000).trim() ? o.text.slice(0, 2000) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
+    text: clip(typeof o.text === 'string' && o.text.slice(0, 2000).trim() ? o.text.slice(0, 2000).trim() : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
     fare: Number.isFinite(fareNum) ? (fareNum > 1e6 || (fareNum !== 0 && Math.round(fareNum) === 0) ? fareNum : Math.round(fareNum)) : null, // >مليون يفضل ليُبلَّغ bad_offer لا يتغسل مليونًا قابلًا للقبول /* كسرية صغيرة تفضل ليُبلِّغ bad_offer لا تتغسل صفرًا */ // سالبة/فاسدة تفضل كما هي ليُبلِّغ respondOffer bad_offer لا تتبخر بصمت
     expiresIn: Number.isFinite(num(o.expiresIn)) ? Math.min(120, Math.max(0, num(o.expiresIn))) : 0,
     queuedAge: Number.isFinite(num(o.queuedAge)) ? Math.max(0, num(o.queuedAge)) : 0,
   };
   for (const k of ['pickupM', 'tripM', 'etaMin']) { const v = num(o[k]); if (Number.isFinite(v) && v >= 0) out[k] = Math.min(1e6, v); }
   if (typeof o.dest === 'string' && o.dest.slice(0, 2000).trim()) out.dest = clip(o.dest.slice(0, 2000).trim(), 60);
+  if (typeof o.dirArrow === 'string' && o.dirArrow.trim()) out.dirArrow = clip(o.dirArrow.trim(), 4);
   return out;
 }
 export function restorePhoneState(saved) {
   const s = createPhoneState(plain(saved) ? saved : {});
   if (!plain(saved)) return s;
   if (!('wallet' in saved)) s.wallet = 0; if (!('familyNeed' in saved)) s.familyNeed = 0; if (!('battery' in saved)) { s.battery = 0; s.dead = true; } // r67 استرجاع ناقص لا يخترع مالًا/حاجة/بطارية لعبة جديدة
-  if (Array.isArray(saved.ledger)) s.ledger = saved.ledger.filter(x => plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))).slice(-8).map(x => ({ label: clip(x.label.trim(), 60), delta: Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))) })); // دفتر يعيش الاسترجاع زي ما HUD يعرضه
+  if (Array.isArray(saved.ledger)) s.ledger = saved.ledger.slice(-512).filter(x => plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))).map(x => ({ label: clip(x.label.trim(), 60), delta: Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))) })).filter(x => x.delta).slice(-8); // r70 قيد صفر بعد التقريب لا يحجز المحفظة // دفتر يعيش الاسترجاع زي ما HUD يعرضه
   s.familySentToday = Math.floor(sentMoney(saved.familySentToday));
   if (safeKey(saved.lastRolloverDay) !== null) s.lastRolloverDay = safeKey(saved.lastRolloverDay); // ضخم يُهشّم زي rolloverDay: خام 100k كان يضخّم كل حفظ بعده
   s.rolloverDays = (() => { const days = [...new Set((Array.isArray(saved.rolloverDays)?saved.rolloverDays.slice(-512).filter(x=>safeKey(x)!==null).map(safeKey):[]).filter(x=>x!==s.lastRolloverDay))].slice(-30); return s.lastRolloverDay ? [...days, s.lastRolloverDay] : days.slice(-31); })(); // مفتاح اليوم يعيش الحفظ: دفع البيت لا يتكرر بعد reload؛ آخر 512 بس من قائمة فاسدة ضخمة
@@ -365,7 +368,7 @@ export function restorePhoneState(saved) {
   for (const ch of ['messages', 'delivery', 'family']) // r69 inbox بلا history: الرسالة القديمة تفضل في السجل لا تتمسح بأول جديدة
     if (s.inbox[ch] && s.history[ch].length === 0) s.history[ch] = [s.inbox[ch]];
   if (plain(saved.job)) s.job = { kind: saved.job.kind === 'delivery' ? 'delivery' : 'taxi',
-    text: clip(typeof saved.job.text === 'string' && saved.job.text.slice(0, 2000).trim() ? saved.job.text.slice(0, 2000) : 'راكب مستنيك', 140),
+    text: clip(typeof saved.job.text === 'string' && saved.job.text.slice(0, 2000).trim() ? saved.job.text.slice(0, 2000).trim() : 'راكب مستنيك', 140),
     fare: Math.min(1e6, Math.round(money(saved.job.fare))) };
   if (plain(saved.activeJob) && saved.activeJob.stage !== 'done' && saved.activeJob.stage !== 'cancelled'
       && safeKey(saved.activeJob.id) !== null && Number.isFinite(num(saved.activeJob.fare)) && num(saved.activeJob.fare) >= 0

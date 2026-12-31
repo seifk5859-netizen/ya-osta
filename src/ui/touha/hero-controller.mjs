@@ -58,7 +58,7 @@ export function createHeroController(opts = {}) {
   const posePair = () => ({ left: animatorLeft.pose(), right: animator.pose() });
   const apply = () => { // نقطة واحدة للحقيقة: حركة وأصابع ولمس يتفقوا دايمًا
     const g = gripNow();
-    setGrip(hero, g === 'door' ? carry : g); // حركة: باب مسكة يد لا قاعدة مشي (movement لا يعرفها)، الحمل يفضل none
+    setGrip(hero, g === 'phone' && carry === 'bag' ? 'phoneBag' : g === 'phone' && carry === 'tray' ? 'phoneTray' : g);
     animator.setGrip(g);
     animatorLeft.setGrip(gripPair().left);
     if (touch && ownsTouch()) { try { touch.setMode?.(mode); } catch {}
@@ -134,7 +134,7 @@ export function createHeroController(opts = {}) {
       return { ok: true, phoneOpen, grip: apply() };
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
-      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; doorLeft = 0; hostEnabled = true; // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
+      mode = 'drive'; carry = 'none'; phoneOpen = false; gearLeft = 0; doorLeft = 0; hostEnabled = true; try { touch?.clearRunLatch?.(); } catch {} // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
       try { hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.heading = 0;
       hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false;
       hero.moving = false; hero.stamina = 1; hero.exhausted = false; } catch {} // r65: بطل مجمّد لا يمنع reset اللمس/الوضع

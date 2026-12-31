@@ -1195,3 +1195,21 @@ console.log(`touha touch tests round68: ${n}/${n} passed`);
      'r69 coalesced look, hint accumulation, no-ctx interact not lit');
 }
 console.log(`touha touch tests round69: ${n}/${n} passed`);
+
+// جولة 70 لمس: كابشن نقدي+دين/جركن، إعادة دوسة pid، slideEdge في التوقيع
+{
+  ok(interactCaption('فوّل 10.0ل: 90ج نقدًا + 90ج دين').includes('90+90ج'),
+     'r70 cash+debt caption keeps both amounts');
+  ok(interactCaption('جركن 5.0ل: 45ج نقدًا + 45ج دين').includes('45+45ج'),
+     'r70 jerrycan caption keeps both amounts');
+  const st70 = createTouchInput();
+  reduceTouchEvent(st70, { type: 'down', pointerId: 3, control: 'run' });
+  const latch70 = st70.runLatch;
+  reduceTouchEvent(st70, { type: 'down', pointerId: 3, control: 'run' });
+  ok(st70.runLatch !== latch70, 'r70 same pointerId re-down toggles latch, not swallowed');
+  const fs70 = await import('node:fs');
+  const src70 = fs70.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src70.includes('state.slideEdge[k]?.size') && src70.includes('cbs[k2] !== origCbs[k2]'),
+     'r70 slideEdge in emit signature, addCallbacks no original duplicate');
+}
+console.log(`touha touch tests round70: ${n}/${n} passed`);

@@ -484,7 +484,7 @@ const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد ب�
   const fwdX = -Math.sin(player.heading), fwdZ = -Math.cos(player.heading);
   const leftX = -Math.cos(player.heading), leftZ = Math.sin(player.heading);
   let best = null;
-  for (const side of [1, -1]) for (const d of [1.55, 2.1]) {
+  for (const side of [1, -1]) for (const d of [1.55, 1.85]) { // r70 نطاق نزول داخل نطاق ركوب 1.9: لا تنزل ثم «ارجع جنب الباب»
     const x = player.pos.x + leftX * side * d + fwdX * .25;
     const z = player.pos.z + leftZ * side * d + fwdZ * .25;
     if (Math.abs(x) > CITY / 2 + 4 || z < -CITY / 2 - 8 || z > CITY / 2 + 4) continue;
@@ -652,7 +652,7 @@ function updateRideAnim(dt, now) {
       if (rideAnim.stage === 'rear' || rideAnim.stage === 'front') rideAnim.stage = 'staging';
       else if (rideAnim.stage === 'staging') rideAnim.stage = 'door';
       else { rideAnim.mesh.visible = false; rideAnim = null;
-        slice?.event?.('door'); slice?.event?.('passengerIn'); } // قعد فعلًا: باب ثم ركوب، لا صوت عند بدء المشي
+        slice?.event?.('passengerIn'); } // r70 passengerIn باب+حزام أصلًا: door قبله خبطة مضاعفة كل مشوار
     }
   } else { // نزول: مشي للوجهة ثم تلويح للتاكسي ثم اختفاء
     const cur = rideAnim.mesh.position;
@@ -748,8 +748,10 @@ function refreshHomeText() {
   const dayNow = Math.floor(snum(game.totalHours, 8, 0, 1e9) / 24) + 1; // r69 استحقاق محسوب للعرض قبل البدء لا موعد ماضٍ ومتأخرات صفر كاذبة
   const rentWeeksDue = Math.max(0, Math.floor((dayNow - (game.lastRentDay ?? 0)) / 7));
   const nextRent = (game.lastRentDay ?? 0) + (rentWeeksDue + 1) * 7;
-  const debts = (game.rentDebt || 0) + rentWeeksDue * DATA.rentWeekly + (game.installmentDebt || 0) + (game.fuelDebt || 0);
-  el.textContent = `إيجار ${DATA.rentWeekly} ج/أسبوع (الجاي يوم ${nextRent}) • قسط ${DATA.installmentWeekly} ج من يوم ${DATA.installmentDay}` + (debts > 0 ? ` • متأخرات ${Math.round(debts)} ج` : '') +
+  const instWeeksDue = Math.max(0, Math.floor((dayNow - (game.lastInstallmentDay ?? 0)) / 7)); // r70 عرض المتأخرات كان يتجاهل أقساطًا مستحقة
+  const nextInst = (game.lastInstallmentDay ?? 0) + (instWeeksDue + 1) * 7;
+  const debts = (game.rentDebt || 0) + rentWeeksDue * DATA.rentWeekly + (game.installmentDebt || 0) + instWeeksDue * DATA.installmentWeekly + (game.fuelDebt || 0);
+  el.textContent = `إيجار ${DATA.rentWeekly} ج/أسبوع (الجاي يوم ${nextRent}) • قسط ${DATA.installmentWeekly} ج/أسبوع (الجاي يوم ${nextInst})` + (debts > 0 ? ` • متأخرات ${Math.round(debts)} ج` : '') +
     ` • بواب ${DATA.bawabMonthly} ج/شهر` + (DATA.rooms ? ` • الشقة ${DATA.rooms} أوض` : '');
 }
 const SHOP_KIND_TO_TYPE = { food: 'koshary', market: 'supermarket', pharmacy: 'pharmacy',
@@ -793,7 +795,7 @@ const cleanNeighborMap = (v, lo, hi) => { // خرائط جيران محفوظة 
   } return out; };
 const game = {
   money: snum(save.money, 240, 0, 1e9), rating: snum(save.rating, 4.8, 1, 5), trips: Math.floor(snum(save.trips, 0, 0, 1e6)),
-  familyNeed: Math.round(snum(save.familyNeed, 180, 0, 1e6)), familyPaid: snum(save.familyPaid, 0, 0, 1e6),
+  familyNeed: Math.round(snum(save.familyNeed, 180, 0, 1e9)), familyPaid: snum(save.familyPaid, 0, 0, 1e9),
   energy: snum(save.energy, 100, 0, 100),
   hour: Object.hasOwn(save, 'totalHours') && !Number.isNaN(rawNum(save.totalHours))
     ? snum(save.totalHours, 8, 0, 1e9) % 24 // r60: ساعة من عدّاد اليوم نفسه — hour=23.9 مع totalHours=30 كانت تجدد طلبات البيت مرتين في نفس اليوم بعد reload
@@ -805,8 +807,8 @@ const game = {
   totalHours: Object.hasOwn(save, 'totalHours') && !Number.isNaN(rawNum(save.totalHours))
     ? snum(save.totalHours, 8, 0, 1e9)
     : ((snum(save.hour, 8, -1e6, 1e6) % 24) + 24) % 24, // حفظ قديم بلا totalHours: اشتق من الساعة وإلا منتصف الليل يجدد طلبات البيت مرتين في 16 ساعة
-  jerrycanLiters: snum(save.jerrycanLiters, 0, 0, 5), fuelDebt: snum(save.fuelDebt, 0, 0, 1e6),
-  rentDebt: snum(save.rentDebt, 0, 0, 1e6), installmentDebt: snum(save.installmentDebt, 0, 0, 1e6),
+  jerrycanLiters: snum(save.jerrycanLiters, 0, 0, 5), fuelDebt: snum(save.fuelDebt, 0, 0, 1e9),
+  rentDebt: snum(save.rentDebt, 0, 0, 1e9), installmentDebt: snum(save.installmentDebt, 0, 0, 1e9), // r70 سقف حفظ/تهيئة كسقف الاستحقاق وإلا دين فوق مليون يتبخر عند reload
   lastRentDay: Math.floor(snum(save.lastRentDay, 0, 0, 5e7)), // r60: سقف يغطي يوم totalHours=1e9 (41.6M) — قص 1e6 كان يبعث دين الإيجار/القسط بعد سداده وإعادة التحميل
   lastInstallmentDay: Math.floor(snum(save.lastInstallmentDay, 0, 0, 5e7)),
 };
@@ -848,8 +850,17 @@ const roadDist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z); // مسا�
 function makePassengerCandidate() {
   const base = pick(PASSENGERS);
   let at = roadPoint(), to = roadPoint();
-  for (let i = 0; i < 24 && (at.distanceTo(player.pos) < 35 || at.distanceTo(player.pos) > 115); i++) at = roadPoint(); // راكب أول لا مشوار صامت عبر المدينة
-  for (let i = 0; i < 64 && (at.distanceTo(to) < 120 || !zoneOk(base.zone, to)); i++) to = roadPoint();
+  { let bestAt = at, bestScore = Infinity; // r70 أفضل مرشح لا آخر مرشح: فشل صامت كان يخرج عن نطاق الاستلام/منطقة الوجهة
+    for (let i = 0; i < 48; i++) { const c = i ? roadPoint() : at, d = c.distanceTo(player.pos);
+      const score = d < 35 ? 35 - d : d > 115 ? d - 115 : 0;
+      if (score < bestScore) { bestScore = score; bestAt = c; } if (!score) break; }
+    at = bestAt; }
+  { let bestTo = to, bestScore = -Infinity;
+    for (let i = 0; i < 96; i++) { const c = i ? roadPoint() : to, d = at.distanceTo(c);
+      const score = (zoneOk(base.zone, c) ? 10000 : 0) + Math.min(d, 400) - (d < 120 ? (120 - d) * 10 : 0);
+      if (score > bestScore) { bestScore = score; bestTo = c; }
+      if (zoneOk(base.zone, c) && d >= 120) break; }
+    to = bestTo; }
   const matched = zoneOk(base.zone, to) && at.distanceTo(to) >= 120;
   return { ...base, dest: matched ? base.dest : 'عنوان على الخريطة', idx: PASSENGERS.indexOf(base), at, to, lineIdx: 0, offerId: `passenger-${++offerSeq}`, offered: false };
 }
@@ -973,9 +984,11 @@ function maybeOfferPassenger(dt) {
   const tripM = Math.round(roadDist(offerCandidate.at, offerCandidate.to));
   const fare = Math.round(DATA.fareBase + tripM * DATA.farePerMeter);
   const etaMin = pickupM / 480; // كسر دقيقة: 35م مش «حوالي دقيقة»
+  const relBearing = Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)) - player.heading;
+  const dirArrow = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][Math.round(((relBearing % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8]; // r70 اتجاه الراكب قبل القبول لا مسافة عمياء
   const r = slice.offer({ id: offerCandidate.offerId, kind: 'job',
     text: `${offerCandidate.name} عايز يروح ${offerCandidate.dest}`, fare, expiresIn: 30,
-    pickupM, tripM, dest: offerCandidate.dest, etaMin });
+    pickupM, tripM, dest: offerCandidate.dest, etaMin, dirArrow });
   if (r?.ok) offerCandidate.offered = true; else offerTimer = 2;
 }
 function handleOfferResult(r) {
@@ -1040,9 +1053,9 @@ function payloadBody() {
   const body = {
     money: clean(game.money, 'money', 240, 0, 1e9), rating: clean(game.rating, 'rating', 4.8, 1, 5),
     trips: Math.floor(clean(game.trips, 'trips', 0, 0, 1e6)),
-    familyPaid: Math.min(clean(game.familyPaid, 'familyPaid', 0, 0, 1e6),
-      Math.round(clean(game.familyNeed, 'familyNeed', 180, 0, 1e6))), // r60: مدفوع فوق الحاجة من حفظ فاسد لا يعيش للأبد في كل حفظ بعده
-    familyNeed: Math.round(clean(game.familyNeed, 'familyNeed', 180, 0, 1e6)),
+    familyPaid: Math.min(clean(game.familyPaid, 'familyPaid', 0, 0, 1e9),
+      Math.round(clean(game.familyNeed, 'familyNeed', 180, 0, 1e9))), // r60: مدفوع فوق الحاجة من حفظ فاسد لا يعيش للأبد في كل حفظ بعده
+    familyNeed: Math.round(clean(game.familyNeed, 'familyNeed', 180, 0, 1e9)),
     fuel: clean(player.fuel, 'fuel', 80, 0, 100), damage: clean(player.damage, 'damage', 0, 0, 100),
     energy: clean(game.energy, 'energy', 100, 0, 100),
     neighborStanding: cleanNeighborMap(game.neighborStanding, -1000, 1000),
@@ -1051,9 +1064,9 @@ function payloadBody() {
     totalHours: clean(game.totalHours, 'totalHours', 8, 0, 1e9),
     hour: ((clean(game.hour, 'hour', 8, -1e6, 1e6) % 24) + 24) % 24,
     jerrycanLiters: clean(game.jerrycanLiters, 'jerrycanLiters', 0, 0, 5),
-    fuelDebt: clean(game.fuelDebt, 'fuelDebt', 0, 0, 1e6),
-    rentDebt: clean(game.rentDebt, 'rentDebt', 0, 0, 1e6),
-    installmentDebt: clean(game.installmentDebt, 'installmentDebt', 0, 0, 1e6),
+    fuelDebt: clean(game.fuelDebt, 'fuelDebt', 0, 0, 1e9),
+    rentDebt: clean(game.rentDebt, 'rentDebt', 0, 0, 1e9),
+    installmentDebt: clean(game.installmentDebt, 'installmentDebt', 0, 0, 1e9),
     lastRentDay: Math.floor(clean(game.lastRentDay, 'lastRentDay', 0, 0, 5e7)),
     lastInstallmentDay: Math.floor(clean(game.lastInstallmentDay, 'lastInstallmentDay', 0, 0, 5e7)),
     trip,
@@ -1087,8 +1100,10 @@ function persist() {
   try {
     other = JSON.parse(localStorage.getItem('bahr-el-noor-save') || '{}'); otherOk = true;
     const otherRev = cleanRev(other?.rev);
+    const unchangedLoaded = saveRev === saveBaseRev && otherRev === saveBaseRev
+      && other?.tabId === save.tabId && JSON.stringify(other) === JSON.stringify(save); // r70 أول حفظ بعد تحميل: tabId المخزن دائمًا جلسة سابقة فلا stale ما لم يتغير المخزن عما حُمّل
     if (other && typeof other === 'object' && !Array.isArray(other) && other.tabId !== TAB_ID
-        && (otherRev > saveRev || otherRev < saveRev || otherRev === saveRev)) { // r69 كاتب غريب بنفس rev (rebase/حذف) stale لا دمج زمنه
+        && !unchangedLoaded) { // كاتب غريب غيّر المخزن (rev أعلى/أقل/نفسه بجسم آخر) stale لا طمس
       markSaveStale(); return false; // rev راجع (حذف/ريسيت في تبويب تاني) لا يطمسه تبويب قديم // آخر كاتب يكسب، وتشبع rev لا يطمس تبويبًا أحدث
     }
     if (other?.tabId === TAB_ID) { // r69 دمج زمن من كتابتنا بس: جسم غريب بنفس rev كان يقفز بالساعة
@@ -1121,7 +1136,9 @@ function persist() {
           preserved[k] = other[k]; preservedBytes += len; preservedKeys++; } } catch {} }
     preserved.v = other.v; } // حقول إصدار أحدث مجهولة لا تُسقط صامتًا
   try {
-    localStorage.setItem('bahr-el-noor-save', JSON.stringify({ ...preserved, ...body, rev: saveRev + 1, tabId: TAB_ID }));
+    try { localStorage.setItem('bahr-el-noor-save', JSON.stringify({ ...preserved, ...body, rev: saveRev + 1, tabId: TAB_ID })); }
+    catch (e) { if (!Object.keys(preserved).length) throw e; // r70 حقول مستقبلية محفوظة لا تقفل حفظ الأساسيات عند الكوتا: محاولة بلا preserved
+      localStorage.setItem('bahr-el-noor-save', JSON.stringify({ ...body, rev: saveRev + 1, tabId: TAB_ID })); }
     saveRev += 1; lastPayloadBody = bodyText; saveDirty = false; saveWarned = false;
     rememberPayload(body);
     return true;
@@ -1337,26 +1354,30 @@ const CTX_EXIT = Object.freeze({ label: 'انزل', icon: '🚶' });
 const CTX_ENTER = Object.freeze({ label: 'اركب', icon: '🚖' });
 const dist2 = (x, z, x2, z2) => (x - x2) * (x - x2) + (z - z2) * (z - z2);
 let shownShopOffer = null; // r69 سلعة/سعر الليبل مجمدان للدوسة: دوران الساعة لا يخصم صنفًا تاني
+function nearestShopAt(x, z) { let best = null, bd = 36; // r70 الأقرب يكسب لا الأول في القائمة عند تداخل محلين
+  for (const sh of shopSpots) { const d2 = dist2(x, z, sh.x, sh.z); if (d2 < bd) { bd = d2; best = sh; } }
+  return best; }
 function shopContextAt(x, z) {
-  for (const sh of shopSpots) {
-    const dx = x - sh.x; if (dx > 6 || dx < -6) continue; /* شراء لا من الرصيف المقابل */
-    const dz = z - sh.z;
-    if (dx * dx + dz * dz < 36) {
+  { const sh = nearestShopAt(x, z);
+    if (sh) {
       if (sh.kind === 'mechanic') { const cost = Math.ceil(player.damage * 2);
         if (heroMode === 'foot' && dist2(player.pos.x, player.pos.z, sh.x, sh.z) >= 100) return pricedCtx('fix', '🔧', 'هات التاكسي هنا');
         return pricedCtx('fix', '🔧', cost > 2 ? `صلّح بـ${cost}ج` : 'العربية سليمة'); }
       const offer = shopOffer(sh);
       shownShopOffer = offer ? { spot: sh, offer, at: performance.now() } : null;
       if (!offer) return pricedCtx('buy', '🛍️', sh.name);
-      if (FOOD_KINDS.includes(sh.kind)) {
+      const remain0 = Math.max(0, Math.ceil(game.familyNeed - game.familyPaid));
+      if (FOOD_KINDS.includes(sh.kind) && !(game.energy >= 99 && FAMILY_KINDS.includes(sh.kind) && remain0 > 0)) { // r70 مخبز/كشك شبعان: شراء للبيت بدل رفض وعيش البيت ناقص
         if (game.energy >= 99) return pricedCtx('buy', '🛍️', 'شبعان 😋'); // r67 لا سعر +0 طاقة والدوسة ترفض
         const gain = Math.min(clamp((offer.basePrice ?? offer.price) * 1.5, 25, 100), Math.max(0, 100 - game.energy)); // r69 ليبل = زيادة فعلية لا ceil يبالغ
         return pricedCtx('buy', '🛍️', `${offer.item} بـ${offer.price}ج (+${Math.round(gain)} طاقة)`);
       }
-      const remain = Math.max(0, Math.ceil(game.familyNeed - game.familyPaid));
-      if (!FAMILY_KINDS.includes(sh.kind)) // r69 موبايلات/حلاقة لا تكمل طلبات بيت بخصم
-        return pricedCtx('buy', '🛍️', `${offer.item} بـ${offer.price}ج`);
-      return pricedCtx('buy', '🛍️', remain <= 0 ? 'طلبات البيت خلصانة ✅' : `${offer.item} بـ${offer.price}ج من طلبات البيت`); // r69 سعر كامل معلن لا سعر الباقي
+      const remain = remain0;
+      if (!FAMILY_KINDS.includes(sh.kind)) // r70 شراء بلا أثر معلن قبل الدوسة لا خصم صامت
+        return pricedCtx('buy', '🛍️', `${offer.item} بـ${offer.price}ج (شخصي، بلا أثر)`);
+      return pricedCtx('buy', '🛍️', remain <= 0 ? 'طلبات البيت خلصانة ✅'
+        : offer.price > remain ? `${offer.item} بـ${offer.price}ج (${remain}ج منها لطلبات البيت 🏠)` // r70 المحتسب فعليًا معلن
+        : `${offer.item} بـ${offer.price}ج من طلبات البيت 🏠`);
     }
   }
   return null;
@@ -1578,8 +1599,8 @@ function interact() {
   }
   const h = heroPos();
   const ax = heroMode === 'foot' ? h.x : p.x, az = heroMode === 'foot' ? h.z : p.z;
-  for (const s of shopSpots) {
-    if (dist2(ax, az, s.x, s.z) < 36) {
+  { const s = nearestShopAt(ax, az);
+    if (s) {
       if (s.kind === 'mechanic') {
         if (heroMode === 'foot' && dist2(p.x, p.z, s.x, s.z) >= 100)
           return toast('هات التاكسي عند الميكانيكي الأول 🔧');
@@ -1591,10 +1612,10 @@ function interact() {
       }
       const offer = (shownShopOffer?.spot === s && performance.now() - shownShopOffer.at < 5000) ? shownShopOffer.offer : shopOffer(s); // r69 المخصوم = الليبل المعروض
       if (!offer) return toast(`ده ${s.name} — لسه بنجهز داخله من جوه 🚧`);
-      const isFood = FOOD_KINDS.includes(s.kind);
+      const remain = Math.max(0, Math.ceil(game.familyNeed - game.familyPaid));
+      const isFood = FOOD_KINDS.includes(s.kind) && !(game.energy >= 99 && FAMILY_KINDS.includes(s.kind) && remain > 0);
       if (isFood && game.energy >= 99)
         return toast('شبعان على الآخر 😋 مش هتصرف على أكل مالوش فايدة');
-      const remain = Math.max(0, Math.ceil(game.familyNeed - game.familyPaid));
       const isFamily = !isFood && FAMILY_KINDS.includes(s.kind);
       if (isFamily && remain <= 0)
         return toast('طلبات البيت خلصانة النهاردة ✅ مش هتحرق فلوس على شراء بلا أثر');
@@ -1609,7 +1630,7 @@ function interact() {
       else if (isFamily) game.familyPaid = Math.min(game.familyNeed, game.familyPaid + Math.min(effPrice, remain)); // r69 المدفوع فعلًا لطلبات البيت بسقف الباقي
       const savedB = persist(); refreshHUD();
       const leftFamily = Math.max(0, Math.ceil(game.familyNeed - game.familyPaid));
-      return toastSaved(savedB, `اشتريت ${offer.item} من ${s.name} بـ ${effPrice} ج 🛍️${isFood ? ` (+${gain} طاقة، بقت ${Math.round(game.energy)}%)` : leftFamily > 0 ? ` — فاضل ${leftFamily}ج لطلبات البيت` : ' — طلبات البيت خلصت ✅'}${offer.district ? ` (${offer.district})` : ''}`);
+      return toastSaved(savedB, `اشتريت ${offer.item} من ${s.name} بـ ${effPrice} ج 🛍️${isFood ? ` (+${gain} طاقة، بقت ${Math.round(game.energy)}%)` : isFamily ? (leftFamily > 0 ? ` — فاضل ${leftFamily}ج لطلبات البيت` : ' — طلبات البيت خلصت ✅') : ' — شراء شخصي بلا أثر على الطاقة/البيت'}${offer.district ? ` (${offer.district})` : ''}`); // r70 توست غير المؤهل لا يوهم بطلبات البيت
     }
   }
 }
@@ -1827,7 +1848,10 @@ function step(dt) {
         if (Math.abs(fx * ofx + fz * ofz) > .7) continue; // نفس الاتجاه/مقابل: IDM والحارة مسؤولان
         const oAlongR = 2.35 * (o.scale || 1) * Math.abs(ofx * fx + ofz * fz) + .95 * (o.scale || 1) * Math.abs(ofz * fx - ofx * fz);
         const oSideR = 2.35 * (o.scale || 1) * Math.abs(ofx * fz - ofz * fx) + .95 * (o.scale || 1) * Math.abs(ofz * fz + ofx * fx);
-        brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR,
+        const det = fx * ofz - fz * ofx; // r70 أولوية تقاطع حقيقية: الأقرب لنقطة التعارض يكمل والأبعد يفرمل بدري، لا فرملة متماثلة بعد فوات الأوان
+        if (Math.abs(det) > .01) { const u = (odx * ofz - odz * ofx) / det, v = (odx * fz - odz * fx) / det;
+          if (u > -2.35 * (t.scale || 1) && v > -2.35 * (o.scale || 1) && u <= v + 1) continue; }
+        brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR + 2.2,
           o.vehicle.speed * (ofx * fx + ofz * fz)); }
     } };
     applyTrafficBrakes(true);
@@ -1937,7 +1961,7 @@ function step(dt) {
         return inside(nx, nz); }; // r69 من بدأ داخل صندوق عربية يُحجز ويتنحى لا يمشي خلالها
       if (boxHold(player.pos.x, player.pos.z, -Math.sin(player.heading), -Math.cos(player.heading), 1)) { physicalHold = true; carHold = true; }
       if (!carHold) for (let ti = 0; ti < traffic.length; ti++) { const t = traffic[ti];
-        if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.scale || 1)) { physicalHold = true; carHold = true; break; } }
+        if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.scale || 1)) { physicalHold = true; carHold = true; w._carSc = t.scale || 1; break; } }
     }
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
       if (personHold && !carHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص
@@ -1945,10 +1969,12 @@ function step(dt) {
         const targetOff = sign * 0.45, cur = w.sideOff || 0;
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.6, dt * 0.6);
         if (Math.abs(w.sideOff) > 0.3) hold = false; // اتنحى كفاية: يكمل عدّي جنبه
-      } else if (carHold) { const sign = (w.sideOff || 0) < 0 ? -1 : 1; // r69 التفاف جانبي حول عربية واقفة بدل قلب اتجاه نهائي
-        const targetOff = sign * 1.6, cur = w.sideOff || 0;
+      } else if (carHold) { let nearestRc = roadCenters[0]; for (const rc of roadCenters) if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
+        const sign = (w.sideOff || 0) !== 0 ? Math.sign(w.sideOff) : (Math.sign(w.lane - nearestRc) || 1); // r70 تنحٍّ بعيدًا عن الطريق لا داخله لنصف الحارات
+        const needOff = .95 * (w._carSc || 1) + .45; // إطلاق بمقياس العربية المكبرة لا ثابت يدخل جسمها
+        const targetOff = sign * (needOff + .25), cur = w.sideOff || 0;
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.8, dt * 0.8);
-        if (Math.abs(w.sideOff) > 1.3) hold = false; }
+        if (Math.abs(w.sideOff) > needOff) hold = false; }
     } else { w.physT = 0;
       if (w.sideOff) w.sideOff -= clamp(w.sideOff, -dt * 0.3, dt * 0.3); }
     if (hold) w.waitT = (w.waitT || 0) + dt; else w.waitT = 0; // لا إلغاء انتظار بعد 5ث قدام عربية قادمة: العبور يبدأ لما الطريق يفضى فعلًا
@@ -1979,7 +2005,7 @@ function step(dt) {
       const pan = clamp((dx * Math.cos(actorHeading) - dz * Math.sin(actorHeading)) / dist, -1, 1);
       slice?.trafficHorn?.({ dist, pan }); } // كلاكس مرور بعيد بمسافة واتجاه حقيقيين
   }
-  if (!foot && player.fuel <= 0.5 && !fuelEmptyWarned) { fuelEmptyWarned = true; slice?.sfx?.('lowFuel'); toast('البنزين خلص خالص ⛽ انزل وهات جركن من البنزينة (النقطة الحمرا على الخريطة)'); } // موت بنزين معلن لا صامت
+  if (!foot && player.fuel <= 0.5 && !fuelEmptyWarned) { fuelEmptyWarned = true; slice?.sfx?.('lowFuel'); toast(game.jerrycanLiters > 0.01 ? 'البنزين خلص ⛽ معاك جركن مليان: انزل واركب تاني عشان تصبه' : 'البنزين خلص خالص ⛽ انزل وهات جركن من البنزينة (النقطة الحمرا على الخريطة)'); } // r70 جركن مليان لا توجيه بنزينة بلا داعٍ
   else if (!foot && player.fuel <= 15 && !lowFuelWarned) { lowFuelWarned = true; slice?.sfx?.('lowFuel'); toast('البنزين قرب يخلص ⛽ روح فوّل عند النقطة الحمرا على الخريطة'); }
   if (player.fuel > 20) lowFuelWarned = false;
   if (player.fuel > 5) fuelEmptyWarned = false;
@@ -2023,7 +2049,7 @@ function step(dt) {
       for (const k of ['fuelDebt', 'rentDebt', 'installmentDebt']) { const pay = Math.min(game[k], payout - debtPaid); game[k] -= pay; debtPaid += pay; }
       if (payout - debtPaid > 0) slice?.ledger?.('أجرة مشوار', payout - debtPaid); // صافي نقدي يطابق حركة المحفظة، والسداد قيد غير نقدي منفصل لا ازدواج
       if (debtPaid > 0) slice?.ledger?.('سداد متأخرات من الأجرة (الدين نقص)', debtPaid, { cash: false }); // r65: الاستحقاق اتسجل سالبًا، السداد موجب غير نقدي وإلا الدين يتحسب مرتين
-      if (offersLive) slice.setJobStage('done'); else slice?.event?.('fare'); // setJobStage يصوّت fare: لا ازدواج
+      if (offersLive) slice.setJobStage('done', { sound: payout - debtPaid > 0 }); else if (payout - debtPaid > 0) slice?.event?.('fare'); // r70 أجرة ابتلعها الدين كلها بلا رنة نقود كاذبة
       game.money += payout - debtPaid; game.trips++;
       game.rating = clamp((game.rating * 9 + stars) / 10, 1, 5);
       const fareToast = `وصلت! أجرة ${fare} ج + بقشيش ${tip} ج${debtPaid > 0 ? ` — اتخصم ${debtPaid} ج متأخرات` : ''} — تقييم ${'⭐'.repeat(stars)}`;
@@ -2117,6 +2143,7 @@ function step(dt) {
         clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.scale || 1); }
     }
     desiredCam.set(actorX + cdx * camBack, up + lookPitch * 3, actorZ + cdz * camBack);
+    if (!foot && camBack < 2.65 && desiredCam.y < 1.95) desiredCam.y = 1.95; // r70 قصّ عند حائط خلفي لا يدخل الكاميرا مقصورة التاكسي: فوق السقف
     // قص الشعاع وحده لا يكفي: مسار الليرب من موضع كاميرا قديم لهدف صافٍ كان يعبر مبنى (لفة ركن/تبديل وضع/بدء بعيد)
     const segCutsCar = (cx, cz, heading, sc) => { // r69 مسار ليرب الكاميرا لا يعبر جسم عربية واطية
       const fx = -Math.sin(heading), fz = -Math.cos(heading);
