@@ -85,7 +85,8 @@ const BONE_INDEX = Object.fromEntries(BONES.map(([n], i) => [n, i]));
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const smooth = (v, a, b) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hex = c => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
-const shade = (c, f) => c.map(v => Math.max(0, Math.min(1, v * f)));
+const shade = (c, f) => { const o = c.map(v => Math.max(0, Math.min(1, v * f)));
+  o.tile = c.tile; return o; };
 
 /* وزن بين عظمتين حول مفصل عند ارتفاع yJoint: انتقال smoothstep
    بعرض يقارب قطر الطرف، و50/50 عند خط المفصل نفسه فقط. */
@@ -95,7 +96,37 @@ function jointWeight(y, yJoint, halfWidth, parent, child) {
 }
 
 const safeHex = (v, dflt) => (Number.isFinite(v) ? hex(v & 0xffffff) : hex(dflt));
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+/* mix يرث وسم بلاطة الغالب: حد الحجاب/الجلد يقع في منتصف المزج */
+const mix = (a, b, t) => { const o = a.map((v, i) => v + (b[i] - v) * t);
+  o.tile = (t < 0.5 ? a : b).tile; return o; };
+
+/* ---- أطلس تكستشرات مولّدة بالذكاء الاصطناعي (أمر سيف seq466) ----
+   كل التكستشرات AI وبصيغة WebP للمتصفح، ورفاعي يتابع الأداء.
+   أول دفعة لشريحة الشخصيات: أطلس واحد 1024×512 (4×2 بلاطة
+   256×256) تفاصيله شبه بيضاء محايدة تُضرب في ألوان الرؤوس،
+   فتبقى هوية كل شخصية ولونها كما هي ويبقى رسم واحد/شخصية.
+   البلاطات بالترتيب: قطن قميص، دنيم، جلابية، جلد بشري،
+   شعر، شيفون حجاب، جلد حذاء، تريكو. وسم البلاطة يولد مع
+   لون القطعة نفسه (provenance) ويرثه shade/ao/mix، فلا
+   تصنيف لاحق باللون يخطئ بين جلابية بيج وجلد أو شعر وبنطلون. */
+export const PERSON_ATLAS = Object.freeze({
+  path: 'assets/textures/characters/person-atlas.webp',
+  width: 1024, height: 512, cols: 4, rows: 2,
+  tiles: Object.freeze(['cotton', 'denim', 'galabeya', 'skin',
+    'hair', 'chiffon', 'leather', 'knit']),
+});
+const TILE = { cotton: 0, denim: 1, galabeya: 2, skin: 3,
+  hair: 4, chiffon: 5, leather: 6, knit: 7 };
+/* مقاس تكرار البلاطة بالمتر على سطح الجسم: خيط القطن ~1.6مم
+   ومسام الجلد أدق، فلا يتمدد النسيج بين جذع وإصبع */
+const TILE_SCALE = [0.16, 0.14, 0.18, 0.08, 0.10, 0.16, 0.10, 0.12];
+const frac = v => ((v % 1) + 1) % 1;
+function tileUV(tile, lu, lv) {
+  const col = tile % 4, row = Math.floor(tile / 4); // صف 0 أعلى الصورة
+  const inset = 0.05, span = 1 - 2 * inset; // هامش ضد نزيف mip بين البلاطات
+  return [(col + inset + frac(lu) * span) / 4,
+    ((row === 0 ? 1 : 0) + inset + frac(lv) * span) / 2];
+}
 /* تظليل محيطي بألوان الرؤوس: الأمام (+Z) مضيء، الجوانب أغمق،
    والظهر أغمق — يكسر تسطّح اللون الواحد الذي جعل الشكل كرتونيًا */
 const ao = (c, a, k = 1) => shade(c, 1 - k * (0.15 * Math.abs(Math.cos(a)) + 0.11 * Math.max(0, -Math.sin(a))));
@@ -119,11 +150,22 @@ export function buildPersonGeometry(opts = {}) {
   const apron = Number.isFinite(opts.apron) ? hex(opts.apron & 0xffffff) : null;
   const shorts = !!opts.shorts;
   const longSleeve = !!opts.longSleeve || !!hijab;
+  /* وسم بلاطة الأطلس على لون كل قطعة من منشئها (seq466) */
+  shirt.tile = TILE.cotton; pants.tile = TILE.denim; skin.tile = TILE.skin;
+  hair.tile = TILE.hair; shoe.tile = TILE.leather;
+  if (hijab) hijab.tile = TILE.chiffon;
+  if (robe) robe.tile = TILE.galabeya;
+  if (beard) beard.tile = TILE.hair;
+  if (moustache) moustache.tile = TILE.hair;
+  if (cap) cap.tile = TILE.knit;
+  if (glasses) glasses.tile = TILE.leather;
+  if (backpack) backpack.tile = TILE.knit;
+  if (apron) apron.tile = TILE.denim;
   const segScale = opts.detail === 'low' ? 0.55 : 1;
   const lowDetail = opts.detail === 'low';
   const seg = n => Math.max(8, Math.round(n * segScale));
 
-  const pos = [], col = [], skinIdx = [], skinW = [], idx = [];
+  const pos = [], col = [], uv = [], matIds = [], skinIdx = [], skinW = [], idx = [];
 
   /* أنبوب حلقات إهليجية مدمج في الشبكة الواحدة.
      ring: {c:[x,y,z], rx, rz, u?, v?} — u/v محورا مقطع الحلقة.
@@ -143,7 +185,13 @@ export function buildPersonGeometry(opts = {}) {
           r.c[0] + (u[0] * ca * r.rx + v[0] * sa * r.rz) * m,
           r.c[1] + (u[1] * ca * r.rx + v[1] * sa * r.rz) * m + (r.dy ? r.dy(a) : 0),
           r.c[2] + (u[2] * ca * r.rx + v[2] * sa * r.rz) * m);
-        col.push(...colorAt(r, a));
+        const cAt = colorAt(r, a);
+        col.push(...cAt);
+        const tile = cAt.tile ?? TILE.skin;
+        matIds.push(tile);
+        uv.push(...tileUV(tile,
+          a * ((r.rx + r.rz) / 2) / TILE_SCALE[tile],
+          (r.c[1] + r.c[2]) / TILE_SCALE[tile]));
         const w = weightAt(r, a);
         for (let k = 0; k < 4; k++) {
           const [bk, wk] = w[k] || [w[0][0], 0];
@@ -162,7 +210,11 @@ export function buildPersonGeometry(opts = {}) {
     const cap = (ring, capFlip) => {
       const ci = pos.length / 3;
       pos.push(...ring.c);
-      col.push(...colorAt(ring, 0));
+      const cCap = colorAt(ring, 0);
+      col.push(...cCap);
+      const tileCap = cCap.tile ?? TILE.skin;
+      matIds.push(tileCap);
+      uv.push(...tileUV(tileCap, 0.5, 0.5));
       const w = weightAt(ring);
       const [b0, w0] = w[0], [b1, w1] = w[1] || [b0, 0];
       skinIdx.push(BONE_INDEX[b0], BONE_INDEX[b1], 0, 0);
@@ -216,6 +268,11 @@ export function buildPersonGeometry(opts = {}) {
         const [dx, dy, dz] = corners[i];
         pos.push(cx + dx * hx, cy + dy * hy, cz + dz * hz);
         col.push(...shade(color, f));
+        const tileBox = color.tile ?? TILE.cotton;
+        matIds.push(tileBox);
+        uv.push(...tileUV(tileBox,
+          (cx + dx * hx + cz + dz * hz) / TILE_SCALE[tileBox],
+          (cy + dy * hy) / TILE_SCALE[tileBox]));
         const [b0, w0] = weight[0], [b1, w1] = weight[1] || [b0, 0];
         skinIdx.push(BONE_INDEX[b0], BONE_INDEX[b1], 0, 0);
         skinW.push(w0, w1, 0, 0);
@@ -518,9 +575,9 @@ export function buildPersonGeometry(opts = {}) {
         const y = r.c[1], s = Math.sin(a), c = Math.cos(a);
         if (shorts) { // شورت كورة: حلقات متقاربة عند الحافة فلا شريط رمادي مسنن
           if (y > 0.609) return ao(shade(pants, clothF(a, y, 4, 0.02)), a);
-          if (y > 0.585) return ao(hex(0xd0d0cc), a, 0.6);
+          if (y > 0.585) return ao(Object.assign(hex(0xd0d0cc), { tile: TILE.knit }), a, 0.6);
           if (y > 0.17) return ao(skin, a, 0.7);
-          return ao(shade(hex(0xc6c0b1), y > 0.15 ? 0.85 : 1), a, 0.5); // شراب سادة مدبب مع الكاحل
+          return ao(shade(Object.assign(hex(0xc6c0b1), { tile: TILE.knit }), y > 0.15 ? 0.85 : 1), a, 0.5); // شراب سادة مدبب مع الكاحل
         }
         if (y < 0.095) return ao(skin, a, 0.7); // كاحل عارٍ قصير تحت حافة البنطلون
         let base = shade(pants, clothF(a, y, 4, 0.022));
@@ -553,7 +610,7 @@ export function buildPersonGeometry(opts = {}) {
       (r, a) => {
         const dark = shoe[0] + shoe[1] + shoe[2] < 0.75;
         if (Math.sin(a) < -0.65) // نعل: كريمي للرياضي، غامق للرسمي
-          return dark ? hex(0x2a2521) : hex(0xbfb7a6);
+          return Object.assign(dark ? hex(0x2a2521) : hex(0xbfb7a6), { tile: TILE.leather });
         if (r.c[2] > 0.16) return shade(shoe, 0.92); // مقدمة
         if (Math.sin(a) > 0.7 && Math.abs(Math.cos(a)) < 0.5 &&
             [0.03, 0.06, 0.09].some(z => Math.abs(r.c[2] - z) < 0.005))
@@ -721,6 +778,8 @@ export function buildPersonGeometry(opts = {}) {
     positions: new Float32Array(pos),
     normals,
     colors: new Float32Array(col),
+    uvs: new Float32Array(uv),
+    materialIds: new Uint8Array(matIds),
     skinIndices: new Uint16Array(skinIdx),
     skinWeights: new Float32Array(skinW),
     indices: new Uint32Array(idx),
@@ -747,7 +806,7 @@ export function buildPersonGeometry(opts = {}) {
    المنتظم كان سيشوّهه، واليدان ثابتتان في الوضعية أصلًا. */
 export const PHONE = Object.freeze({
   width: 0.075, height: 0.155, thickness: 0.009, corner: 0.012,
-  tilt: 0.92, center: Object.freeze([0, 1.098, 0.390]),
+  tilt: 0.92, center: Object.freeze([0, 1.185, 0.406]), // مرفوع للصدر لا البطن (نقد توحة seq472، FK)
 });
 
 export function buildPhoneGeometry() {
@@ -1178,22 +1237,22 @@ export function posePhone(person, t = 0, opts = {}) {
   b.handL.rotation.x = 0; b.handR.rotation.x = 0;
   const cycle = ((t % 9) + 9) % 9;
   const glance = cycle > 7.6 ? Math.sin(((cycle - 7.6) / 1.4) * Math.PI) ** 2 : 0;
-  b.upperArmL.rotation.x = -0.22; // كوعان لاصقان بالجانبين لا مرفوعان
-  b.upperArmR.rotation.x = -0.22;
+  b.upperArmL.rotation.x = -0.30; // كوعان لاصقان بالجانبين لا مرفوعان
+  b.upperArmR.rotation.x = -0.30;
   b.upperArmL.rotation.z = 0.10; // كوعين داخلين لجوه
   b.upperArmR.rotation.z = -0.10;
-  b.forearmL.rotation.x = -1.35; // متماثلان: اليمين كانت أعلى 3سم
-  b.forearmR.rotation.x = -1.35; // من الشمال فالموبايل يميل بينهما
+  b.forearmL.rotation.x = -1.52; // متماثلان، والموبايل عند الصدر لا البطن
+  b.forearmR.rotation.x = -1.52; // (نقد توحة seq472: كان نازلًا عند الوسط)
   b.handL.rotation.x = 0.44; // كفان لأعلى تحتضنان الموبايل
   b.handR.rotation.x = 0.44;
-  b.forearmL.rotation.z = 0.30; // إيدين على جانبي الموبايل: 0.38 كانت
-  b.forearmR.rotation.z = -0.30; // تعبر الأصابع لوسط ظهره وتغطيه (FK)
+  b.forearmL.rotation.z = 0.34; // إبهام يمين على حافة الشاشة بـFK (x=0.034)
+  b.forearmR.rotation.z = -0.34; // و0.38 كانت تعبر الأصابع لوسط ظهره
   const grip = [[0.62, 0.80, 0.32], [0.72, 0.90, 0.37], [0.82, 1.00, 0.42], [0.92, 1.10, 0.47]];
-  curlHand(b, 'L', grip, [0.35, 0.35, 0.25]); // أصابع داعمة خلف الموبايل وإبهام على وجهه
-  curlHand(b, 'R', grip, [0.35, 0.35 + 0.10 * Math.sin(t * 2.2), 0.25 + 0.13 * Math.sin(t * 2.2)]); // إبهام يمين بيقلّب بعظمته لا بهز الكف
-  b.chest.rotation.x = 0.10 - 0.05 * glance;
-  b.neck.rotation.x = 0.16 * (1 - glance);
-  b.head.rotation.x = 0.34 * (1 - glance) + 0.015 * Math.sin(t * 1.1);
+  curlHand(b, 'L', grip, [0.2, 0.35, 0.35]); // أصابع داعمة خلف الموبايل وإبهام على وجهه
+  curlHand(b, 'R', grip, [0.2, 0.35 + 0.10 * Math.sin(t * 2.2), 0.35 + 0.13 * Math.sin(t * 2.2)]); // إبهام يمين بيقلّب بعظمته لا بهز الكف
+  b.chest.rotation.x = 0.13 - 0.05 * glance; // انحناء موزع صدر/رقبة/رأس
+  b.neck.rotation.x = 0.20 * (1 - glance); // مجموعه 0.71 راد على الموبايل
+  b.head.rotation.x = 0.38 * (1 - glance) + 0.015 * Math.sin(t * 1.1);
   b.head.rotation.y = 0.05 * Math.sin(t * 0.3) + 0.18 * glance;
   const phone = person.userData.phone;
   if (phone) {
@@ -1241,6 +1300,7 @@ export function makePerson(THREE, opts = {}) {
   geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(data.skinIndices, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(data.skinWeights, 4));
   geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
@@ -1248,8 +1308,33 @@ export function makePerson(THREE, opts = {}) {
 
   let mat = materialCache.get(THREE);
   if (!mat) {
-    mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
+    /* أطلس AI WebP (seq466) يُحمَّل مرة واحدة للخامة المشتركة:
+       placeholder أبيض 1×1 من أول فريم فلا شخصيات سوداء أثناء
+       التحميل ولا إعادة تجميع شيدر عند وصوله، وفشل التحميل
+       يبقي ألوان الرؤوس كما هي. الإسناد في onLoad فقط. */
+    let placeholder = null;
+    if (THREE.DataTexture) {
+      placeholder = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+      if (THREE.SRGBColorSpace) placeholder.colorSpace = THREE.SRGBColorSpace;
+      placeholder.needsUpdate = true;
+    }
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true,
+      ...(placeholder ? { map: placeholder } : {}),
+      roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
     materialCache.set(THREE, mat);
+    if (opts.texture !== false && typeof document !== 'undefined' && THREE.TextureLoader) {
+      const url = typeof opts.textureUrl === 'string' ? opts.textureUrl : PERSON_ATLAS.path;
+      new THREE.TextureLoader().load(url, tex => {
+        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        if (THREE.ClampToEdgeWrapping) tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.flipY = true;
+        tex.anisotropy = 2; // موبايل ضعيف: شخصيات عمودية لا تحتاج أكثر
+        mat.map = tex;
+        mat.needsUpdate = true;
+      }, undefined, () => {
+        if (typeof console !== 'undefined') console.warn('person atlas failed, vertex colors only');
+      });
+    }
   }
 
   const bones = {};

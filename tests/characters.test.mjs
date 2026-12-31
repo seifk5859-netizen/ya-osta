@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
   poseSit, poseTea, posePhone, poseArmsCrossed,
-  PHONE, buildPhoneGeometry } from '../src/characters/person.mjs';
+  PHONE, buildPhoneGeometry, PERSON_ATLAS } from '../src/characters/person.mjs';
+import { readFileSync, statSync } from 'node:fs';
 
 const g = buildPersonGeometry({ shirt: 0x1565c0, pants: 0x263238, skin: 0xc68863 });
 const low = buildPersonGeometry({ detail: 'low', hijab: 0x880e4f });
@@ -348,4 +349,44 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
     if (y > 1.26 && y < 1.29) sleeveX = Math.max(sleeveX, Math.abs(x));
   }
   assert.ok(sleeveX > 0.235, `حافة كم قصير قماش بارز عن الجلد ${sleeveX}`);
+}
+
+/* أطلس تكستشرات AI WebP (أمر سيف seq466): UV لكل رأس داخل بلاطته،
+   وكل بلاطة مستخدمة فعلًا، وملف WebP سليم الأبعاد والحجم */
+{
+  const robeHijab = buildPersonGeometry({ robe: 0x1f6464, hijab: 0x8a3542, backpack: 0xd64570 });
+  for (const geo of [g, low, robeHijab]) {
+    assert.equal(geo.uvs.length, geo.vertices * 2, 'UV لكل رأس');
+    assert.equal(geo.materialIds.length, geo.vertices, 'بلاطة لكل رأس');
+    for (let i = 0; i < geo.vertices; i++) {
+      const tile = geo.materialIds[i];
+      assert.ok(tile >= 0 && tile < 8, `بلاطة معلنة ${tile}`);
+      const u = geo.uvs[i * 2], v = geo.uvs[i * 2 + 1];
+      assert.ok(Number.isFinite(u) && Number.isFinite(v), 'UV منتهية');
+      const col = tile % 4, row = Math.floor(tile / 4);
+      assert.ok(u >= col / 4 && u <= (col + 1) / 4, `u داخل بلاطة ${tile}: ${u}`);
+      const vLo = row === 0 ? 0.5 : 0;
+      assert.ok(v >= vLo && v <= vLo + 0.5, `v داخل بلاطة ${tile}: ${v}`);
+    }
+  }
+  const used = new Set([...g.materialIds, ...robeHijab.materialIds]);
+  assert.equal(used.size, 8, `كل البلاطات الثماني مستخدمة: ${[...used]}`);
+  const again = buildPersonGeometry({ shirt: 0x1565c0, pants: 0x263238, skin: 0xc68863 });
+  assert.deepEqual([...again.uvs], [...g.uvs], 'UV حتمية بين بناءين');
+  const atlasUrl = new URL('../' + PERSON_ATLAS.path, import.meta.url);
+  const buf = readFileSync(atlasUrl);
+  assert.equal(buf.toString('ascii', 0, 4), 'RIFF', 'توقيع RIFF');
+  assert.equal(buf.toString('ascii', 8, 12), 'WEBP', 'توقيع WEBP');
+  assert.equal(buf.readUInt32LE(4), buf.length - 8, 'حجم RIFF مطابق للملف');
+  assert.ok(buf.length > 10000 && buf.length <= 300000,
+    `حجم أطلس WebP ضمن الميزانية: ${buf.length}`);
+  assert.equal(statSync(atlasUrl).size, buf.length, 'ملف الأطلس موجود فعلًا');
+  const chunk = buf.toString('ascii', 12, 16);
+  let w = 0, h = 0;
+  if (chunk === 'VP8 ') { w = buf.readUInt16LE(26) & 0x3fff; h = buf.readUInt16LE(28) & 0x3fff; }
+  else if (chunk === 'VP8L') { const n = buf.readUInt32LE(21); w = (n & 0x3fff) + 1; h = ((n >> 14) & 0x3fff) + 1; }
+  else if (chunk === 'VP8X') { w = buf.readUIntLE(24, 3) + 1; h = buf.readUIntLE(27, 3) + 1; }
+  assert.equal(w, PERSON_ATLAS.width, `عرض الأطلس ${w}`);
+  assert.equal(h, PERSON_ATLAS.height, `ارتفاع الأطلس ${h}`);
+  console.log(`atlas PASS webp=${buf.length}B ${w}x${h} tiles=${used.size}/8`);
 }
