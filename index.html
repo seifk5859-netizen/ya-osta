@@ -530,6 +530,9 @@
   try {
     var po = new PerformanceObserver(function (list) {
       list.getEntries().forEach(function (e) {
+        // مورد فشل (404/500) نشاط لا تقدم: تكراره كان يصفّر مؤقت الركود
+        // فيؤجل إعلان الفشل للأبد. النجاح وحده يمدّ المهلة.
+        if (e.responseStatus && e.responseStatus >= 400) return;
         resources++;
         lastProgressAt = Date.now(); // أي مورد وصل = تحميل حي، لا مهلة عمياء
         if (/\.webp(\?|$)/.test(e.name)) textures++;
@@ -576,7 +579,10 @@
   function noteNonFatal(kind, detail) {
     nonFatalErrors++;
     try { console.warn('[loader] non-fatal', kind, detail || ''); } catch (e) {}
-    lastProgressAt = Date.now(); // نشاط فعلي: لا ركود كاذب فوق تحميل حي
+    // الخطأ ليس تقدمًا: لا يلمس lastProgressAt. قبل كده خطأ غير قاتل
+    // متكرر (تكستشر اختياري يعيد المحاولة/وعد صوت يرفض دوريًا) كان
+    // يصفّر مؤقت الركود كل مرة فلا يُعلن الفشل أبدًا واللودر معلّق.
+    // التقدم الحقيقي وحده (مورد وصل/نسبة زادت) يمدّ مهلة الـ45 ثانية.
   }
   // r148: خطأ كود (متغير غير معرف/Syntax) أثناء التحميل قاتل فعليًا —
   // best is not defined علّق r143-r147 عند ٥٨٪ وهو موسوم «غير قاتل»
@@ -763,7 +769,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r153 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r154 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -860,7 +866,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: initialQuality !== 'low', 
 renderer.localClippingEnabled = true; // قص جسم السائق خلف الطارة في المقصورة فتبان إيديه بس
 window.__yaRenderer = renderer; // r92 لوحة التشخيص: draw calls/مثلثات من renderer.info فعليًا
 renderer.setPixelRatio(initialQuality === 'low' ? 1 : Math.min(devicePixelRatio, initialQuality === 'medium' ? 1.25 : 1.6));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(Math.max(1, innerWidth || 1), Math.max(1, innerHeight || 1)); // ارتفاع صفر عند الإقلاع (تبويب مخفي/تقسيم شاشة) كان يصنع كانفس صفرًا
 renderer.shadowMap.enabled = initialQuality !== 'low';
 renderer.shadowMap.type = coarsePointer ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -869,7 +875,7 @@ document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xcfe8f5, initialQuality === 'low' ? 95 : 180, initialQuality === 'low' ? 330 : 620);
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, initialQuality === 'low' ? 430 : 1200);
+const camera = new THREE.PerspectiveCamera(62, Math.max(1, innerWidth || 1) / Math.max(1, innerHeight || 1), 0.1, initialQuality === 'low' ? 430 : 1200); // قسمة على ارتفاع صفر كانت aspect لا نهائيًا يسمم مصفوفة الإسقاط
 
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
 sun.castShadow = initialQuality !== 'low';
@@ -1030,18 +1036,20 @@ const lineMatsAll = [];
       if ((i + j) % 2) continue;
       const mid = (roadCenters[j] + roadCenters[j + 1]) / 2;
       dummy.quaternion.identity();
-      if (roadCenters[i] === MEDIAN.avenueX) {
-        // مطب x=0 مقسوم حوالين الجزيرة: نصف لكل اتجاه (1.2..6م من المنتصف)
-        for (const side of [-1, 1]) {
-          dummy.position.set(side * 3.6, 0.06, mid);
-          dummy.scale.set(4.8, 0.12, 0.9); dummy.updateMatrix();
-          pushRoadBox(dummy.matrix.clone(), 0xf2c230);
+      // مطب مخطط أصفر/أسود داخل الحارات بس: نهاياته بعيدة عن
+      // الجزيرة والرصيف (لعب حي: لوح أصفر واحد عبر الجزيرة
+      // والرصيف بصريًا). نفس bucket، صفر draw calls جديدة.
+      const bumpSegs = (cx, half) => {
+        const segW = (half * 2) / 5;
+        for (let k = 0; k < 5; k++) {
+          dummy.position.set(cx - half + segW * (k + 0.5), 0.06, mid);
+          dummy.scale.set(segW - 0.06, 0.12, 0.9); dummy.updateMatrix();
+          pushRoadBox(dummy.matrix.clone(), k % 2 ? 0x222222 : 0xf2c230);
         }
-      } else {
-        dummy.position.set(roadCenters[i], 0.06, mid);
-        dummy.scale.set(ROAD - 2, 0.12, 0.9); dummy.updateMatrix();
-        pushRoadBox(dummy.matrix.clone(), 0xf2c230);
-      }
+      };
+      if (roadCenters[i] === MEDIAN.avenueX) {
+        for (const side of [-1, 1]) bumpSegs(side * 3.55, 1.95); // 1.6..5.5م: لا جزيرة (1.2) ولا رصيف (7)
+      } else bumpSegs(roadCenters[i], 5.2); // ينتهي 1.8م قبل الرصيف
     }
   const bumpCount = roadBoxMats.length;
   // جزيرة وسطى مرتفعة على x=0 (بايلوت تمارا): جسم خرساني بلون الرصيف
@@ -4567,11 +4575,19 @@ if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger();
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 
 const onResize = () => {
-  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62;
+  const w = innerWidth, h = innerHeight;
+  // أبعاد صفرية/غير صالحة لحظية (إخفاء تبويب، طيّ شاشة، تدوير، تقسيم):
+  // نحتفظ بآخر مقاس سليم بدل aspect لا نهائي وكانفس صفر يبقيان بعد رجوع
+  // الأبعاد لو لم يصل resize آخر. حدث الرجوع نفسه يطبّق المقاس الجديد.
+  if (!(w > 0) || !(h > 0) || !Number.isFinite(w / h)) return;
+  camera.aspect = w / h; camera.fov = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
 };
-addEventListener('resize', onResize); onResize(); // بورتريه من أول تحميل لا بعد أول تدوير
+addEventListener('resize', onResize);
+addEventListener('orientationchange', onResize); // بعض المتصفحات ترسلها دون resize عند رجوع الأبعاد من صفر
+try { visualViewport?.addEventListener('resize', onResize); } catch {}
+onResize(); // بورتريه من أول تحميل لا بعد أول تدوير
 </script>
 <script>
 /* PWA: تسجيل service worker وزر التثبيت — منفصل عن منطق اللعبة */
@@ -4602,17 +4618,32 @@ addEventListener('resize', onResize); onResize(); // بورتريه من أول 
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (standalone) return;
   let deferred = null;
+  let installPromptInFlight = false;
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e;
-    for (const b of btns) b.hidden = false;
+    installPromptInFlight = false;
+    for (const b of btns) { b.hidden = false; b.disabled = false; }
   });
   for (const b of btns) b.addEventListener('click', async () => {
-    if (!deferred) return;
-    deferred.prompt();
-    const choice = await deferred.userChoice.catch(() => null);
-    if (choice && choice.outcome === 'accepted') for (const x of btns) x.hidden = true;
+    // حجز الحدث تزامنيًا قبل أي await: دوسة مزدوجة أو دوسة على زرين من
+    // الثلاثة كانت تنادي prompt() مرتين على نفس الحدث (الثانية ترمي/
+    // تُرفض في كروم) لأن deferred لم يكن يُصفَّر إلا بعد userChoice.
+    // الحدث المستهلَك لا يُعاد استعماله أبدًا، فالأزرار تختبئ حتى يصل
+    // beforeinstallprompt جديد يعيد إظهارها مفعّلة.
+    if (!deferred || installPromptInFlight) return;
+    const ev = deferred;
     deferred = null;
+    installPromptInFlight = true;
+    for (const x of btns) { x.hidden = true; x.disabled = true; }
+    try {
+      await ev.prompt();
+      await ev.userChoice.catch(() => null);
+    } catch (err) {
+      // prompt رفضت/رمت: لا زر ميت ظاهر، والحدث القادم يعيد العرض.
+    } finally {
+      installPromptInFlight = false;
+    }
   });
   addEventListener('appinstalled', () => { for (const b of btns) b.hidden = true; for (const h of hints) h.hidden = true; });
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);

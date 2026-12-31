@@ -5,9 +5,14 @@
    - التنقّل network-first بمهلة 3 ثوانٍ ثم الكاش، ولا يُحفظ إلا رد ok.
    - ملفات الكود/البيانات (html/js/mjs/json/webmanifest) network-first
      دائمًا: صفحة جديدة لا تشتغل أبدًا مع موديولات قديمة (نسخ مختلطة).
-   - الصور/الأيقونات cache-first داخل كاش البناء الحالي فقط.
+   - الصور/الأيقونات cache-first داخل كاش البناء الحالي فقط، مع إعادة
+     تحقق خلفية (stale-while-revalidate) لو عمرها فات ساعة: أصل اتغيّر
+     على السيرفر بلا رفع BUILD لا يفضل قديمًا للأبد، بل يتجدد للتحميل
+     اللي بعده. والمطابقة داخل كاش البناء الحالي حصرًا لا كل الكاشات.
+   - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
+     والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r153-2026-12-31';
+const BUILD = 'r154-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -33,6 +38,7 @@ const CORE = [
   './src/home/neighbors.mjs',
   './src/home/phone-host.mjs',
   './src/modes/modes-story.mjs',
+  './src/modes/motorcycle-prep.mjs',
   './src/perf/low-budget.mjs',
   './src/roads/lamps.mjs',
   './src/roads/markings.mjs',
@@ -59,12 +65,29 @@ const CORE = [
   './src/vehicles/traffic_bodies.mjs'
 ]; /* lensFix151 precache الموديولات: أول زيارة أوفلاين كانت لعبة ميتة وتحديث يمسح كاش كامل قبل ما الجديد يتملى */
 const NAV_TIMEOUT_MS = 3000;
+const CODE_TIMEOUT_MS = 4000;
+// الاحتياطي عند غياب نسخة كاش: مهلة أطول لكن محدودة دائمًا. قبل كده كان
+// fetch ثانٍ بلا مهلة خالص، فشبكة معلّقة تعلّق التحميل للأبد بلا فشل معلن.
+const FALLBACK_TIMEOUT_MS = 15000;
+const ASSET_TIMEOUT_MS = 20000;
+const INSTALL_TIMEOUT_MS = 30000;
+// أصل cache-first أقدم من ساعة يتعاد التحقق منه في الخلفية (الرد المخزن
+// يرجع فورًا) فيتجدد للتحميل التالي حتى لو BUILD ما اترفعش.
+const ASSET_MAX_AGE_MS = 60 * 60 * 1000;
 const CODE_RE = /\.(?:html?|m?js|json|webmanifest)$/i;
 
-function fetchWithTimeout(request, ms) {
+function fetchWithTimeout(request, ms, cacheMode) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
-  return fetch(request, { signal: ctrl.signal, cache: 'no-cache' }).finally(() => clearTimeout(timer)); /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
+  return fetch(request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' })
+    .finally(() => clearTimeout(timer)); /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
+}
+
+// المطابقة داخل كاش البناء الحالي فقط: caches.match العامة تبحث في كل
+// كاشات الأصل بترتيب الإنشاء، فممكن ترجع أصلًا من كاش بناء قديم (أو مشروع
+// آخر على نفس أصل github.io) قبل كاش البناء الحالي.
+function matchCurrent(key) {
+  return caches.open(CACHE).then((cache) => cache.match(key)).catch(() => undefined);
 }
 
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
@@ -75,14 +98,64 @@ function cacheOk(event, key, response) {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {}));
 }
 
-self.addEventListener('install', (event) => {
-  // addAll ذرّية: لو ملف أساسي فشل، التثبيت كله يفشل ويبقى الـSW القديم
-  // شغالًا بنسخته المتسقة بدل كاش نصف جديد.
+function isStaleAsset(response) {
+  const date = response && response.headers && response.headers.get('date');
+  const at = date ? Date.parse(date) : NaN;
+  // بلا تاريخ صالح لا نعرف العمر: نتحقق بدل ما نثق في نسخة مجهولة القدم.
+  return !Number.isFinite(at) || (Date.now() - at) > ASSET_MAX_AGE_MS;
+}
+
+// إعادة تحقق خلفية: الرد المخزن وصل للصفحة خلاص، والجديد يدخل الكاش
+// للتحميل التالي. فشلها صامت لأن عندنا نسخة شغالة أصلًا.
+function revalidateAsset(event, request) {
   event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(CORE))
-      .then(() => self.skipWaiting())
+    fetchWithTimeout(request, ASSET_TIMEOUT_MS)
+      .then((response) => {
+        if (!response.ok) return undefined;
+        return caches.open(CACHE).then((cache) => cache.put(request, response));
+      })
+      .catch(() => {})
   );
+}
+
+// network-first بمهلة، ثم كاش البناء الحالي، ثم محاولة أخيرة بمهلة أطول
+// محدودة عند غياب الكاش. رد خطأ من الشبكة لا يُحفظ ولا يحل محل نسخة
+// سليمة مخزنة، وغياب الكاش والشبكة معًا يفشل صراحة بدل تعليق أبدي.
+async function networkFirst(event, request, timeoutMs, cacheKey) {
+  try {
+    const response = await fetchWithTimeout(request, timeoutMs);
+    if (response.ok) {
+      cacheOk(event, cacheKey, response);
+      return response;
+    }
+    return (await matchCurrent(cacheKey)) || response;
+  } catch (err) {
+    const cached = await matchCurrent(cacheKey);
+    if (cached) return cached;
+    return fetchWithTimeout(request, FALLBACK_TIMEOUT_MS);
+  }
+}
+
+self.addEventListener('install', (event) => {
+  // ذرّية كـaddAll لكن بمهلة وبلا كاش HTTP: addAll بلا مهلة كانت تعلّق
+  // التثبيت للأبد على شبكة معلّقة، وبكاش HTTP ممكن تملأ كاش البناء الجديد
+  // بموديولات قديمة. نجلب الكل أولًا، ولو أي ملف فشل/اتأخر لا يدخل الكاش
+  // شيء ويبقى الـSW القديم شغالًا بنسخته المتسقة.
+  event.waitUntil((async () => {
+    const fetched = await Promise.all(CORE.map(async (url) => {
+      const response = await fetchWithTimeout(url, INSTALL_TIMEOUT_MS);
+      if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status);
+      return [url, response];
+    }));
+    const cache = await caches.open(CACHE);
+    try {
+      await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));
+    } catch (err) {
+      await caches.delete(CACHE).catch(() => {});
+      throw err;
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -102,66 +175,45 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
 
-  // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش؛ رد خطأ من الشبكة لا يُحفظ
-  // ولا يحل محل نسخة سليمة مخزنة.
+  // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش.
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const response = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
-        if (response.ok) {
-          cacheOk(event, './index.html', response);
-          return response;
-        }
-        return (await caches.match('./index.html')) || response;
-      } catch (err) {
-        const cached = await caches.match('./index.html');
-        if (cached) return cached;
-        throw err;
-      }
-    })());
+    event.respondWith(networkFirst(event, request, NAV_TIMEOUT_MS, './index.html'));
     return;
   }
 
-  // مكتبة Three.js من CDN فقط: كاش أولًا بعد أول تحميل ناجح (ok فقط).
+  // مكتبة Three.js من CDN فقط، مثبّتة الإصدار في importmap فمحتواها لا
+  // يتغير: كاش أولًا بعد أول تحميل ناجح (ok فقط)، والجلب نفسه بمهلة.
   // أي cross-origin آخر يعدي للشبكة بلا تخزين.
   if (url.origin !== self.location.origin) {
     if (url.hostname !== 'cdn.jsdelivr.net') return;
     event.respondWith((async () => {
-      const cached = await caches.match(request);
+      const cached = await matchCurrent(request);
       if (cached) return cached;
-      const response = await fetch(request);
+      const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'default');
       cacheOk(event, request, response);
       return response;
     })());
     return;
   }
 
-  // كود وبيانات اللعبة: network-first بلا مهلة قصيرة حتى لا نرجع لموديول
+  // كود وبيانات اللعبة: network-first بمهلة قصيرة حتى لا نرجع لموديول
   // قديم مع صفحة جديدة؛ الكاش بديل عند انقطاع الشبكة أو رد خطأ فقط.
   if (CODE_RE.test(url.pathname)) {
-    event.respondWith((async () => {
-      try {
-        const response = await fetchWithTimeout(request, 4000); /* lensFix151 شبكة معلّقة كانت أسوأ من أوفلاين: مهلة ثم كاش سليم */
-        if (response.ok) {
-          cacheOk(event, request, response);
-          return response;
-        }
-        return (await caches.match(request)) || response;
-      } catch (err) {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        return fetch(request, { cache: 'no-cache' }); /* lensFix151 بلا كاش: إكمال بلا مهلة بدل صفحة خطأ */
-      }
-    })());
+    event.respondWith(networkFirst(event, request, CODE_TIMEOUT_MS, request));
     return;
   }
 
-  // باقي أصول نفس الأصل (تكستشرات/أيقونات): كاش بناء الحالي أولًا،
-  // وعند الغياب شبكة مع حفظ ok فقط. التحديث يصل مع كاش البناء الجديد.
+  // باقي أصول نفس الأصل (تكستشرات/أيقونات/خطوط): كاش البناء الحالي أولًا
+  // لفورية التحميل، ولو النسخة قديمة يتعاد التحقق منها في الخلفية فتصل
+  // النسخة الجديدة في التحميل التالي حتى بلا رفع BUILD. وعند الغياب شبكة
+  // بمهلة مع حفظ ok فقط.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    const response = await fetch(request);
+    const cached = await matchCurrent(request);
+    if (cached) {
+      if (isStaleAsset(cached)) revalidateAsset(event, request);
+      return cached;
+    }
+    const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
     cacheOk(event, request, response);
     return response;
   })());

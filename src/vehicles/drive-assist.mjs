@@ -27,7 +27,7 @@
  *  face by 1.35 m), heading south. Single source: host default,
  *  findSafeSpot fallback and persist defaults must never drift apart —
  *  r128/r134 live play started half over the median beside a bus. */
-export const SPAWN = Object.freeze({ x: -3.5, z: 26, heading: Math.PI });
+export const SPAWN = Object.freeze({ x: -3.45, z: 20, heading: Math.PI }); // منتصف حارة السير الغربية بالضبط (LANE_OFFSET) وبعيد عن مطب منتصف البلوك z=30: لعب حي r149-r153 بدأ ملاصق حافة جزيرة
 
 const finite = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, finite(v, lo)));
@@ -156,10 +156,13 @@ export function findSafeSpot(x, z, heading, colliders, bounds = null, opts = {})
   const centers = Array.isArray(opts.roadCenters) && opts.roadCenters.length
     ? opts.roadCenters : null;
   const roadHalf = finite(opts.roadHalf, 7);
+  // خلوص جانبي 0.55م فوق نصف عرض التاكسي: استعادة ملاصقة لحافة
+  // جزيرة/رصيف بلا تداخل كانت تُقبل فتبدأ الوردية محشورة بصريًا
+  // (لعب حي r149-r153)؛ المقبول لازم يسيب مسافة باب حقيقية.
   const acceptable = (cx, cz, h = heading) =>
     !(bounds && (cx < bounds.minX || cx > bounds.maxX ||
                  cz < bounds.minZ || cz > bounds.maxZ)) &&
-    !obbOverlaps(cx, cz, h, colliders) &&
+    !obbOverlaps(cx, cz, h, colliders, 2.35, 1.5) &&
     (!centers || obbOnAsphalt(cx, cz, h, centers, roadHalf));
   if (acceptable(x, z)) return { x, z, moved: false };
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
