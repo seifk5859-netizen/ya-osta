@@ -450,7 +450,44 @@ export function fixingWheelTarget(carX, carZ, heading, heroX, heroZ, out = {}) {
    لقلب العربية، ومدخل غير منتهٍ dist=NaN. لقطة تفعيل فقط. */
 export const FIXING_STANCE_OUT = 0.80;
 export const FIXING_STANCE_MAX = 1.2;
-export function fixingStance(carX, carZ, heading, heroX, heroZ, out = {}) {
+/* أدنى صامولة عجلة حقيقية (r267/shahd-2112، نقد توحة seq1300:
+   لا مواضع صواميل فتلامس الفك غير مثبت). الصواميل الخمس في
+   WHEEL_PARTS بـcar_model: دائرة نصف قطرها 0.047م حول محور
+   ارتفاعه 0.33م، مراكزها المحلية (y,z) أدناه، وجهها الخارجي
+   عند |side|=0.91م من مركز العربية (مركز عجلة 0.80 + 0.107 +
+   نصف سماكة 0.003) — أي 20مم بارزة عن وجه الإطار 0.89.
+   طور دوران العجلة عند الركن اعتباطي (يتراكم من القيادة ولا
+   يُصفَّر)، فأدنى صامولة مركزها دائمًا y بين 0.283 و0.292م —
+   داخل نطاق ارتفاع الفك 0.211..0.292 لكن في شريحته العليا —
+   وإزاحتها الطولية عن المحور |along| ≤ 27.6مم. الجهة side+
+   هنا هي sx=-1 في car_model حيث wheelGroup مقلوب rotation.y=π
+   فتنعكس إشارة z المحلية قبل دوران spin حول x؛ وalong+ أمامي
+   أي عكس z المحلي للعربية. الدالة نقية وout يُعاد استعماله،
+   ومدخل غير منتهٍ يرجع along=0 وy=NaN فلا إزاحة وهمية.
+   على جودة Low الصواميل لا تُرسم أصلًا (صفوف <5.5سم تسقط)
+   فالاصطفاف طولي حسابي لا ادعاء تلامس بصري هناك. */
+export const FIXING_LUG_RADIUS = 0.047;
+export const FIXING_LUG_FACE_SIDE = 0.91;
+export const FIXING_LUG_HUB_Y = 0.33;
+const FIXING_LUGS_YZ = [[0.038, 0.0276], [-0.0145, 0.0447],
+  [-0.047, 0], [-0.0145, -0.0447], [0.038, -0.0276]];
+export function fixingLowestLug(spin, sideSign, out = {}) {
+  out.along = 0; out.y = NaN; out.index = -1;
+  if (!Number.isFinite(spin)) return out;
+  const flip = sideSign > 0 ? -1 : 1; // side+ = sx-1 مقلوب في car_model
+  const c = Math.cos(spin), sn = Math.sin(spin);
+  let bestY = Infinity;
+  for (let i = 0; i < FIXING_LUGS_YZ.length; i++) {
+    const [y0, z0] = FIXING_LUGS_YZ[i];
+    const zf = flip * z0;
+    const y = y0 * c - zf * sn;
+    const z = y0 * sn + zf * c;
+    if (y < bestY) { bestY = y; out.along = -z; out.index = i; }
+  }
+  out.y = FIXING_LUG_HUB_Y + bestY;
+  return out;
+}
+export function fixingStance(carX, carZ, heading, heroX, heroZ, out = {}, lugAlong = 0) {
   out.ok = false; out.x = heroX; out.z = heroZ;
   out.wheelX = NaN; out.wheelZ = NaN; out.along = 0; out.side = 0;
   out.dist = NaN;
@@ -461,7 +498,11 @@ export function fixingStance(carX, carZ, heading, heroX, heroZ, out = {}) {
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
   const sgn = Math.sign(wt.side) || 1;
   const nx = fz * sgn, nz = -fx * sgn; // عمودي خارجي لجهة العجلة
-  const along = wt.along - sgn * 0.022;
+  // r267: إزاحة طولية لأدنى صامولة حقيقية (مقصوصة بنصف قطر
+  // دائرتها) فوق تعويض مركز الفك، فالاصطفاف على صامولة لا محور
+  const lugShift = Number.isFinite(lugAlong)
+    ? Math.max(-FIXING_LUG_RADIUS, Math.min(FIXING_LUG_RADIUS, lugAlong)) : 0;
+  const along = wt.along - sgn * 0.022 + lugShift;
   const side = wt.side + sgn * FIXING_STANCE_OUT;
   out.wheelX = wt.x; out.wheelZ = wt.z;
   out.along = along; out.side = side;

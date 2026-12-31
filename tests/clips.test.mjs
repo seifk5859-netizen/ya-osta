@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -691,6 +691,37 @@ for (const name of ['sitIdle','driving']){
     }
     assert.ok(FIXING_STANCE_MAX===1.2, 'stance glide cap');
     worst.fixingStance=[out.x,out.z,+out.dist.toFixed(3)];
+  }
+  // r267/shahd-2112 (seq1300): أدنى صامولة حقيقية من طور دوران
+  // العجلة — مسح طور كامل للجهتين: مركزها y 0.283..0.292 دائمًا
+  // (داخل نطاق الفك العلوي) وإزاحتها الطولية ≤27.6مم، والوقفة
+  // تنزاح بها طوليًا فوق تعويض الفك، وتُقص عند نصف قطر الدائرة
+  { let yLo=9, yHi=-9, aHi=0;
+    for (const sgn of [1,-1]) for (let i=0;i<720;i++) {
+      const o=fixingLowestLug(i/720*2*Math.PI, sgn, {});
+      yLo=Math.min(yLo,o.y); yHi=Math.max(yHi,o.y);
+      aHi=Math.max(aHi,Math.abs(o.along));
+      assert.ok(o.index>=0 && o.index<5, 'lug index range');
+    }
+    assert.ok(yLo>0.282 && yHi<0.293, `lowest lug y ${yLo}..${yHi}`);
+    assert.ok(aHi>0.027 && aHi<0.028, `lowest lug along max ${aHi}`);
+    const l0=fixingLowestLug(0,1,{}), l0b=fixingLowestLug(0,-1,{});
+    assert.ok(Math.abs(l0.y-0.283)<1e-9 && Math.abs(l0.along)<1e-9
+      && Math.abs(l0b.y-0.283)<1e-9, 'lug spin0 lowest centered');
+    const ln=fixingLowestLug(NaN,1,{});
+    assert.ok(ln.along===0 && Number.isNaN(ln.y), 'lug NaN no shift');
+    const st={}, stL={}, stC={};
+    fixingStance(0,0,0,-1.6,-1.35,st);
+    fixingStance(0,0,0,-1.6,-1.35,stL,0.0276);
+    fixingStance(0,0,0,-1.6,-1.35,stC,9);
+    assert.ok(stL.ok && Math.abs((stL.along-st.along)-0.0276)<1e-9
+      && Math.abs(stL.side-st.side)<1e-9, 'stance shifts to lug');
+    assert.ok(Math.abs((stC.along-st.along)-FIXING_LUG_RADIUS)<1e-9,
+      'stance lug shift clamped');
+    const stR={}; fixingStance(0,0,0,-4,-1,stR,0.0276);
+    assert.ok(!stR.ok && stR.x===-4 && stR.z===-1,
+      'stance lug reject still no move');
+    worst.fixingLug=[+yLo.toFixed(3),+yHi.toFixed(3),+aHi.toFixed(4)];
   }
   const pw = person(); pw.userData.wrench = { visible: true };
   poseClip(pw, 'fixing', 2.6, { loop: false });
