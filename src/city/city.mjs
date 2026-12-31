@@ -657,10 +657,19 @@ export function planStreetNameSigns() {
         '0,0,NW': [-13.4, 8.5], '0,60,SE': [8.5, -12.95],
         '60,-120,SE': [8.5, -12.95], '60,120,NE': [8.5, 12.95],
         '120,-60,NE': [8.5, 12.95] }[cx + ',' + cz + ',' + corner];
-      signs.push({ cx, cz, corner, baseHalf: .26,
-        x: cx + (gasCorner ? -7.6 : clearOff ? clearOff[0] : sx * (swap ? 8.5 : 11.2)),
+      // ca: ركن البنزينة SW شريطه الصافي .70م بس (حد القطعة
+      // x=52 لوجه البردورة 52.7) فالقاعدة .52 مستحيل تسيب
+      // .25م خلوص (أقصاها .18، تدقيق bz) وكانت .04م من
+      // البردورة. الحل على نفس الرصيف: قاعدة خرسانية نحيفة
+      // .18×.52م على محور الشريط (baseHalfX/Z في البيانات)
+      // والعمود مزاح 5سم غربًا لمركز الشريط x=52.35، فالخلوص
+      // .26م من البردورة و.26م من حد القطعة معًا، بلا أي
+      // صندوق/مثلث/نداء رسم جديد.
+      signs.push({ cx, cz, corner,
+        baseHalfX: gasCorner ? .09 : .26, baseHalfZ: .26,
+        x: cx + (gasCorner ? -7.65 : clearOff ? clearOff[0] : sx * (swap ? 8.5 : 11.2)),
         z: cz + (gasCorner ? -11.2 : clearOff ? clearOff[1] : sz * (swap ? 11.2 : 8.5)),
-        cornerOff: gasCorner ? 7.6 : 8.5,
+        cornerOff: gasCorner ? 7.65 : 8.5,
         plateW: 2.1, plateH: .5, plateY: 2.7, // bu: لوحة أطول .5 بدل .4
         poleH: 2.97, color: 0x1450b4, // bw: قمة العمود بمستوى قمة إطار اللوحة 2.97 بلا بروز (نقد توحة seq1325)
         plates: [
@@ -5547,7 +5556,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const clamp = new THREE.Color(0xaeb8bf); // bw: طوق مجلفن فاتح يُقرأ من الأمام لا شق داكن (seq1325)
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
-    B(sg.x, .33, sg.z, sg.baseHalf * 2, .3, sg.baseHalf * 2, conc); // قاعدة خرسانية فوق البلاطة، بصمتها baseHalf في البيانات (bx)
+    B(sg.x, .33, sg.z, sg.baseHalfX * 2, .3, sg.baseHalfZ * 2, conc); // قاعدة خرسانية فوق البلاطة، بصمتها baseHalfX/Z في البيانات (bx؛ ca نحيفة .18 عند البنزينة)
     B(sg.x, sg.poleH / 2, sg.z, .12, sg.poleH, .12, galv); // عمود bu: أسمك .12 بدل .09
     B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, rim); // ظهر رأسي بإطار أبيض bv: 2سم/جهة بدل 4
     B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, rim); // ظهر أفقي بإطار أبيض bv: 2سم/جهة بدل 4
