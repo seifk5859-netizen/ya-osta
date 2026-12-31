@@ -341,7 +341,7 @@
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
 <div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
-<canvas class="hud" id="minimap" width="264" height="264"></canvas>
+<canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة للحي وموضع التاكسي والهدف"></canvas>
 
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
   <h1 id="pauseTitle">⏸️ استراحة</h1>
@@ -371,7 +371,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r90 · 2026-12-31'; // توحة جولة 90 فوق تدقيق رفاعي r89: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r91 · 2026-12-31'; // توحة جولة 91 فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -382,8 +382,11 @@ try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = B
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {}
         location.reload(); };
-    } } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false;
-      ng.onclick = () => { try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {} location.reload(); }; } }
+    } } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false; let armed91 = false;
+      // r91 توحة: حفظ فاسد كان يمسح بدوسة واحدة هنا بينما كل مسار آخر دوستين — نفس الحارس
+      ng.onclick = () => { if (!armed91) { armed91 = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
+        ng.disabled = true;
+        try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {} location.reload(); }; } }
 }
 const touhaWatchdog = () => { const b = document.getElementById('startBtn');
   if (!b || !b.disabled) return;
@@ -1575,7 +1578,9 @@ function hideBeacon() { beacon.visible = false; beaconRing.visible = false; }
 let dialogueTimer = 0;
 function say(who, text, secs = 4) {
   const d = $('dialogue');
-  d.innerHTML = `<b>${who}:</b> ${text}`; d.style.display = 'block';
+  // r91 توحة: نص حوار لا يُحقن HTML — عقد نصية بنفس العريض، وأي < في اسم/سطر تظهر حرفيًا
+  const whoEl = document.createElement('b'); whoEl.textContent = who + ':';
+  d.replaceChildren(whoEl, document.createTextNode(' ' + text)); d.style.display = 'block';
   dialogueTimer = secs;
 }
 let toastTimer = 0;
