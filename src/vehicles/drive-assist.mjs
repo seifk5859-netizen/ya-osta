@@ -168,7 +168,7 @@ export function driveBlockReason(s = {}) {
   if (s.gearbox === 'manual' && s.clutch)
     return { blocked: true, text: '🦶 الدبرياش مدوس من زر 🦶 — سيّب زر الدبرياش عشان العربية تمشي (Shift للجري بس، مش دبرياش)' };
   if (s.pedBlocked)
-    return { blocked: true, text: '🚶 في حد واقف قدام العربية فهي واقفة عشانه — كلّكس H أو استنى يعدي، وبعدين دوس بنزين' };
+    return { blocked: true, text: '🚶 في حد قريب من العربية (قدامها أو جنبها بخلوص ضيّق) فهي واقفة عشانه — خليك دايس وهيوسّع، أو كلّكس H' };
   if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها' };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
@@ -467,10 +467,43 @@ export function cockpitClipPlane(heading, pos, cutZ = -0.30) {
  *  (front half / bumper zone) and within 2.7 m, inside the 1.3 m
  *  lateral corridor. Beside or behind the centre never blocks that
  *  direction, so the escape direction always exists. */
-export function pedBlocksDrive(along, side, intended) {
+export const PED_BRAKE_DECEL = 8; // m/s^2, strong graded braking (seq983)
+export function pedBlocksDrive(along, side, intended, speed = 0) {
   const a = finite(along, NaN), s = finite(side, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
   if (!dir || !Number.isFinite(a) || !Number.isFinite(s)) return false;
   const ahead = a * dir;
-  return ahead > 0.9 && ahead < 2.7 && Math.abs(s) < 1.3;
+  // Detection reach grows with speed so graded braking (not an instant
+  // zero, seq983) still stops before the bumper: reach keeps the old
+  // 0.35 m margin beyond the stopping distance at PED_BRAKE_DECEL,
+  // designed at 7 m/s^2 so the applied 8 leaves discrete-step slack.
+  // At 30 km/h reach = 2.7 + 4.96 = 7.66 m from centre.
+  const v = Math.abs(finite(speed));
+  const reach = 2.7 + (v * v) / (2 * 7);
+  return ahead > 0.9 && ahead < reach && Math.abs(s) < 1.3;
+}
+
+/** Safe pull-away clearance (seq981/983): a walker beside the body at
+ *  side=1.1 m leaves only 0.15 m to the flank (half width 0.95), less
+ *  than a body radius, so pulling away would visually clip them. Safe
+ *  side is 0.95 + 0.25 body radius + 0.25 clearance = 1.45 m. Only a
+ *  pull-away from (near) standstill is held — the host steps the
+ *  walker aside after 1 s of pedal, so this never deadlocks — while
+ *  passing a walker already at speed is a near miss, not a wall. */
+export const PED_SAFE_SIDE = 1.45;
+export function pedClearanceBlock(along, side, intended, speed = 0) {
+  const a = finite(along, NaN), s = finite(side, NaN);
+  if (!intended || !Number.isFinite(a) || !Number.isFinite(s)) return false;
+  if (Math.abs(finite(speed)) >= 0.35) return false;
+  return Math.abs(a) <= 2.35 && Math.abs(s) < PED_SAFE_SIDE;
+}
+
+/** Graded emergency braking toward a pedestrian: reduce speed
+ *  magnitude by PED_BRAKE_DECEL*dt, never flipping sign and never an
+ *  instant zero from speed (seq983 invisible-wall stop). The host
+ *  still hard-holds at standstill so a held car cannot creep. */
+export function pedBrakeSpeed(speed, dt) {
+  const v = finite(speed), step = Math.max(0, finite(dt));
+  const mag = Math.max(0, Math.abs(v) - PED_BRAKE_DECEL * step);
+  return Math.sign(v) * mag;
 }
