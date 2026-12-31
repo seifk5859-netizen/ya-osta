@@ -621,8 +621,19 @@ export function planStreetNameSigns() {
     for (const [sx, sz, corner] of [[1, 1, 'NE'], [-1, -1, 'SW'],
         [-1, 1, 'NW'], [1, -1, 'SE']]) {
       const gasCorner = corner === 'SW' && cx === 60 && cz === 60;
-      signs.push({ cx, cz, corner,
-        x: cx + (gasCorner ? -7.6 : sx * (swap ? 8.5 : 11.2)),
+      // bx: ركن NE عند (-120,0) كان عموده (-108.8,8.5) وقاعدة
+      // بصمته .52×.52 (x -109.06..-108.54، z 8.24..8.76) داخلة
+      // في درجة مدخل العمارة الشمالية (x -110.34..-108.34،
+      // z 8.64..9.36) بتداخل .12م في z على عرض القاعدة كله
+      // (تدقيق bw؛ الاختبار كان يفحص نقطة العمود بس). الإزاحة
+      // شرقًا على الرصيف نفسه لـ x=-107.9 (إزاحة 12.1 بدل 11.2)
+      // تسيب خلوصًا صافيًا .18م من الدرجة و.60م من الواجهة،
+      // وcornerOff ثابت 8.5 فلا تقترب من زبرا/منحدر/بردورة،
+      // وبعدها عن شجرة الركن 3.86م. baseHalf نصف بصمة القاعدة
+      // في البيانات حتى يفحص الاختبار البصمة لا النقطة.
+      const stepClear = corner === 'NE' && cx === -120 && cz === 0;
+      signs.push({ cx, cz, corner, baseHalf: .26,
+        x: cx + (gasCorner ? -7.6 : stepClear ? 12.1 : sx * (swap ? 8.5 : 11.2)),
         z: cz + (gasCorner ? -11.2 : sz * (swap ? 11.2 : 8.5)),
         cornerOff: gasCorner ? 7.6 : 8.5,
         plateW: 2.1, plateH: .5, plateY: 2.7, // bu: لوحة أطول .5 بدل .4
@@ -5465,7 +5476,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const clamp = new THREE.Color(0xaeb8bf); // bw: طوق مجلفن فاتح يُقرأ من الأمام لا شق داكن (seq1325)
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
-    B(sg.x, .33, sg.z, .52, .3, .52, conc); // قاعدة خرسانية فوق البلاطة
+    B(sg.x, .33, sg.z, sg.baseHalf * 2, .3, sg.baseHalf * 2, conc); // قاعدة خرسانية فوق البلاطة، بصمتها baseHalf في البيانات (bx)
     B(sg.x, sg.poleH / 2, sg.z, .12, sg.poleH, .12, galv); // عمود bu: أسمك .12 بدل .09
     B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, rim); // ظهر رأسي بإطار أبيض bv: 2سم/جهة بدل 4
     B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, rim); // ظهر أفقي بإطار أبيض bv: 2سم/جهة بدل 4
