@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -895,5 +895,16 @@ test('بردورة كل الشوارع (ba): لا بلوك في صندوق تق�
     const t = b.axis === 'v' ? b.z : b.x;
     for (const c of plan.roadCenters)
       assert.ok(Math.abs(t - c) >= 7, `بلوك بردورة في صندوق تقاطع ${t}`);
+  }
+});
+
+test('مواقف ميكروباص (bb): 12 مظلة على رصيف الرئيسي بلا أسفلت/زبرا', () => {
+  const stops = planBusStops();
+  assert.equal(stops.length, 12);
+  assert.equal(new Set(stops.map(s => s.adColor)).size, 6); // إعلان مختلف
+  for (const s of stops) {
+    assert.ok(Math.abs(s.x) - s.depth / 2 >= 8.79, 'موقف على الأسفلت');
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(s.z - c) >= 20, 'موقف قرب تقاطع/زبرا');
   }
 });
