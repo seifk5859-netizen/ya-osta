@@ -146,7 +146,8 @@ setTimeout(touhaWatchdog, 15000); // r73 زر بدء ميت بلا تفسير ل
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
-import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربيات تامر المفصّل (داخلية ودركسيون)
+import { buildCar } from './src/vehicles/car_model.mjs';
+import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466) // موديل عربيات تامر المفصّل (داخلية ودركسيون)
 import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
@@ -417,7 +418,7 @@ const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, transparent: 
 /* ============ العربيات: موديل تامر المفصّل 4.60×1.80×1.45م ============
    جسم وكابينة وداخلية كاملة (تابلوه ودركسيون بيلف وكراسي) مدمجة حسب
    الخامة في src/vehicles/car_model.mjs؛ المرور detail:'low' بلا داخلية. */
-function makeCar(color, taxi = false, scale = 1, detail = 'low') {
+function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? 'taxi' : 'car') {
   let signTexture;
   if (taxi && detail === 'high') {
     signTexture = canvasTex(256, 96, (c, w, h) => {
@@ -427,7 +428,7 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low') {
       c.font = 'bold 28px system-ui, sans-serif'; c.fillText('T A X I', w / 2, 72);
     });
   }
-  const g = buildCar(THREE, { color, taxi, detail, signTexture });
+  const g = buildTrafficVehicle(THREE, { color, taxi, detail, type, signTexture }); // النوع يرسم جسمه: ميكروباص/نقل/موتوسيكل مش سيدان (تامر)
   g.scale.setScalar(scale);
   return g;
 }
@@ -449,15 +450,21 @@ const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b
 // خطة الإنشاء في traffic.mjs (planHostTraffic) قابلة للاختبار الآلي:
 // نفس 7 سحوبات rnd/عربية ونفس قيود 15م لاعب و12م نفس حافة و6.8م إقليدي،
 // والتباعد حتمي بصفر سحوبات فلا يتغير تسلسل الركاب
-for (const { vehicle, scale, color, taxi } of
+for (const { vehicle, scale, color, taxi, type } of
     planHostTraffic(trafficGraph, 16, rnd, { playerPos: player.pos, colors: TRAFFIC_COLORS })) {
-  const mesh = makeCar(color, taxi, scale);
+  // مقياس التنويع 1.22 للسيدان/الموتوسيكل بس: ميكروباص/نقل بمقاسهم الحقيقي أصلًا
+  const bodyScale = (type === 'truck' || type === 'microbus') ? 1 : scale;
+  const mesh = makeCar(color, taxi, bodyScale, 'low', type);
   scene.add(mesh);
   const pos = vehiclePosition(trafficGraph, vehicle);
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.headingY; // اتجاه صحيح من أول إطار، لا قبل البدء فقط
-  traffic.push({ mesh, vehicle, heading: pos.headingY, scale, hitCd: 0 });
+  const bodySpec = trafficBodySpec(type);
+  traffic.push({ mesh, vehicle, heading: pos.headingY, scale: bodyScale, type, hitCd: 0,
+    halfLen: bodySpec.halfLen * bodyScale, halfWidth: bodySpec.halfWidth * bodyScale }); // تصادم بمقاس الجسم الحقيقي لا سيدان ثابت
 }
+
+setTimeout(() => loadVehicleAtlas(THREE), 1200); // أطلس عربيات AI webp بعد الإقلاع: لا يحبس أول فريم (رفاعي seq501)
 
 /* ============ الناس: جسم واحد واقعي (شريحة شهد seq249) ============
    SkinnedMesh واحد لكل شخصية بمفاصل تشريحية قريبة من الجسم،
@@ -510,7 +517,7 @@ const heroMesh = makeHero(THREE); // نفس مظهر البطل القاعد ب�
     if (colliders.some(c => x > c.minX - .42 && x < c.maxX + .42 && z > c.minZ - .42 && z < c.maxZ + .42)) continue;
     if (traffic.some(t => { const dx = x - t.mesh.position.x, dz = z - t.mesh.position.z;
       const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading), sc = t.scale || 1;
-      return Math.abs(dx * fx + dz * fz) < 2.35 * sc + .42 && Math.abs(dx * fz - dz * fx) < .95 * sc + .42; })) continue;
+      return Math.abs(dx * fx + dz * fz) < t.halfLen + .42 && Math.abs(dx * fz - dz * fx) < t.halfWidth + .42; })) continue;
     if (walkers.some(w => Math.hypot(x - w.mesh.position.x, z - w.mesh.position.z) < .8)) continue;
     let roadDist = 99; for (const c of roadCenters) roadDist = Math.min(roadDist, Math.abs(x - c), Math.abs(z - c));
     const score = Math.min(roadDist, 9) + (side > 0 ? .2 : 0) - d * .1;
@@ -1534,9 +1541,9 @@ function heroSpotBlocked(x, z) {
   if (traffic.some(t => { const dx = x - t.mesh.position.x, dz = z - t.mesh.position.z;
     const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading), sc = t.scale || 1;
     const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-    if (Math.abs(ahead) < 2.35 * sc + .42 && side < .95 * sc + .42) return true;
-    return t.vehicle.speed > 2 && ahead > 0 && side < .95 * sc + .6
-      && ahead - 2.35 * sc < Math.max(8, t.vehicle.speed * 1.4); })) return true; // استعادة لا تزرع بطلًا قدام عربية قادمة
+    if (Math.abs(ahead) < t.halfLen + .42 && side < t.halfWidth + .42) return true;
+    return t.vehicle.speed > 2 && ahead > 0 && side < t.halfWidth + .6
+      && ahead - t.halfLen < Math.max(8, t.vehicle.speed * 1.4); })) return true; // استعادة لا تزرع بطلًا قدام عربية قادمة
   { const dx = x - player.pos.x, dz = z - player.pos.z; // لا استعادة بطل جوه جسم التاكسي نفسه
     const fx = -Math.sin(player.heading), fz = -Math.cos(player.heading);
     if (Math.abs(dx * fx + dz * fz) < 2.77 && Math.abs(dx * fz - dz * fx) < 1.37) return true; }
@@ -1560,11 +1567,11 @@ function exitSpot() { // كل المرشحين يُقيَّمون: باب الس
       const dx = x - t.mesh.position.x, dz = z - t.mesh.position.z;
       const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
       const along = Math.abs(dx * fx + dz * fz), side = Math.abs(dx * fz - dz * fx), sc = t.scale || 1;
-      if (along < 2.35 * sc + .42 && side < .95 * sc + .42) { blocked = true; break; }
+      if (along < t.halfLen + .42 && side < t.halfWidth + .42) { blocked = true; break; }
       // نزول آمن: عربية قادمة في ممر النقطة لا تقف في مسافة الفرملة (13م/ث من 10م كانت توصل للبطل بـ2.5م/ث)
       const ahead = dx * fx + dz * fz;
-      if (t.vehicle.speed > 2 && ahead > 0 && side < .95 * sc + .6
-          && ahead - 2.35 * sc < Math.max(8, t.vehicle.speed * 1.4)) { blocked = true; break; } }
+      if (t.vehicle.speed > 2 && ahead > 0 && side < t.halfWidth + .6
+          && ahead - t.halfLen < Math.max(8, t.vehicle.speed * 1.4)) { blocked = true; break; } }
     if (blocked) continue;
     for (const w of walkers) if (dist2(x, z, w.mesh.position.x, w.mesh.position.z) < .64) { blocked = true; break; }
     { const ap = activePassengerPos();
@@ -1948,8 +1955,8 @@ function step(dt) {
       const dx = ox - t.mesh.position.x, dz = oz - t.mesh.position.z;
       if (dx * dx + dz * dz > 1600) return;
       const along = dx * fx + dz * fz, lateral = Math.abs(dx * fz - dz * fx);
-      if (lateral > .95 * sc + sideRadius + .25) return;
-      const gap = along - 2.35 * sc - alongRadius;
+      if (lateral > t.halfWidth + sideRadius + .25) return;
+      const gap = along - t.halfLen - alongRadius;
       if (gap < -1 || gap > 30) return;
       const desired = Math.max(0, obsSpeed + (gap <= .8 ? 0 : Math.sqrt(12 * (gap - .8)))); // r69 سرعة مقابلة بإشارتها: تصفيرها كان صدمة 7.86م/ث
       if (desired < (t._capDesired ?? Infinity)) t._capDesired = desired;
@@ -1975,11 +1982,11 @@ function step(dt) {
         if (odx * odx + odz * odz > 900) continue;
         const ofx = -Math.sin(o.heading), ofz = -Math.cos(o.heading);
         if (Math.abs(fx * ofx + fz * ofz) > .7) continue; // نفس الاتجاه/مقابل: IDM والحارة مسؤولان
-        const oAlongR = 2.35 * (o.scale || 1) * Math.abs(ofx * fx + ofz * fz) + .95 * (o.scale || 1) * Math.abs(ofz * fx - ofx * fz);
-        const oSideR = 2.35 * (o.scale || 1) * Math.abs(ofx * fz - ofz * fx) + .95 * (o.scale || 1) * Math.abs(ofz * fz + ofx * fx);
+        const oAlongR = o.halfLen * Math.abs(ofx * fx + ofz * fz) + o.halfWidth * Math.abs(ofz * fx - ofx * fz);
+        const oSideR = o.halfLen * Math.abs(ofx * fz - ofz * fx) + o.halfWidth * Math.abs(ofz * fz + ofx * fx);
         const det = fx * ofz - fz * ofx; // r70 أولوية تقاطع حقيقية: الأقرب لنقطة التعارض يكمل والأبعد يفرمل بدري، لا فرملة متماثلة بعد فوات الأوان
         if (Math.abs(det) > .01) { const u = (odx * ofz - odz * ofx) / det, v = (odx * fz - odz * fx) / det;
-          if (u > -2.35 * (t.scale || 1) && v > -2.35 * (o.scale || 1) && (u < v - 1 || (Math.abs(u - v) <= 1 && t.mesh.id < o.mesh.id))) continue; }
+          if (u > -t.halfLen && v > -o.halfLen && (u < v - 1 || (Math.abs(u - v) <= 1 && t.mesh.id < o.mesh.id))) continue; }
         brakeFor(t, fx, fz, o.mesh.position.x, o.mesh.position.z, oAlongR, oSideR + 14, // r76 ممر عبور واسع: بوابة جانبية ضيقة كانت تسمح باختراق متعامد 32-42 فريمًا
           o.vehicle.speed * (ofx * fx + ofz * fz)); }
     } };
@@ -1995,7 +2002,7 @@ function step(dt) {
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     t.heading += clamp(dh, -2.6 * dt, 2.6 * dt);
     t.mesh.rotation.y = t.heading;
-    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / .33;
+    for (const w of t.mesh.userData.wheels) w.rotation.x -= t.vehicle.speed * dt / ((t.mesh.userData.spec?.wheelRadius ?? .33) * (t.scale || 1)); // نصف قطر عجل النوع
     for (const p of t.mesh.userData.frontPivots) p.rotation.y = clamp(dh * 2, -.45, .45); // عجل المرور الأمامي يلف مع اللفة
     // نور فرامل المرور (تامر): خامة الذيل لكل عربية لوحدها من buildCar،
     // فتولع عربية بعينها لما تهدي (accel من تمارا أو فرق السرعة)
@@ -2018,14 +2025,14 @@ function step(dt) {
     { // OBB↔OBB SAT بمقياس كل عربية: فصل دائمًا، وضرر بسرعات قبل التخفيض وتهدئة
       const dx = player.pos.x - t.mesh.position.x, dz = player.pos.z - t.mesh.position.z;
       const sc = t.scale || 1;
-      if (dx * dx + dz * dz < 36) {
+      if (dx * dx + dz * dz < 64) { // نقل طويل: نطاق فحص أوسع من سيدان
         const pfx = -Math.sin(player.heading), pfz = -Math.cos(player.heading), psx = -pfz, psz = pfx;
         const tfx = -Math.sin(t.heading), tfz = -Math.cos(t.heading), tsx = -tfz, tsz = tfx;
         let minOverlap = Infinity, pushX = 0, pushZ = 0, separated = false;
         for (const [ax, az] of [[pfx,pfz],[psx,psz],[tfx,tfz],[tsx,tsz]]) {
           const dist = dx * ax + dz * az;
           const rp = 2.35 * Math.abs(pfx * ax + pfz * az) + .95 * Math.abs(psx * ax + psz * az);
-          const rt = 2.35 * sc * Math.abs(tfx * ax + tfz * az) + .95 * sc * Math.abs(tsx * ax + tsz * az);
+          const rt = t.halfLen * Math.abs(tfx * ax + tfz * az) + t.halfWidth * Math.abs(tsx * ax + tsz * az);
           const overlap = rp + rt - Math.abs(dist);
           if (overlap <= 0) { separated = true; break; }
           if (overlap < minOverlap) { minOverlap = overlap; const sign = dist < 0 ? -1 : 1; pushX = ax * sign; pushZ = az * sign; }
@@ -2083,14 +2090,14 @@ function step(dt) {
         if (ap && enters(ap.x, ap.z, .64)) { physicalHold = true; personHold = true; blockerLane = w.vertical ? ap.x : ap.z; } }
       for (const o of walkers) if (o !== w && enters(o.mesh.position.x, o.mesh.position.z, .49)) {
         physicalHold = true; personHold = true; blockerLane = w.vertical ? o.mesh.position.x : o.mesh.position.z; break; }
-      const boxHold = (bx, bz, fx, fz, sc) => {
-        if (Math.abs(nx - bx) > 3.2 * sc || Math.abs(nz - bz) > 3.2 * sc) return false;
+      const boxHold = (bx, bz, fx, fz, hl, hw) => { // نصفا طول/عرض الجسم الحقيقي + هامش
+        if (Math.abs(nx - bx) > hl + hw + .6 || Math.abs(nz - bz) > hl + hw + .6) return false;
         const inside = (vx, vz) => { const dx = vx - bx, dz = vz - bz;
-          return Math.abs(dx * fx + dz * fz) < 2.8 * sc && Math.abs(dx * fz - dz * fx) < 1.4 * sc; };
+          return Math.abs(dx * fx + dz * fz) < hl && Math.abs(dx * fz - dz * fx) < hw; };
         return inside(nx, nz); }; // r69 من بدأ داخل صندوق عربية يُحجز ويتنحى لا يمشي خلالها
-      if (boxHold(player.pos.x, player.pos.z, -Math.sin(player.heading), -Math.cos(player.heading), 1)) { physicalHold = true; carHold = true; w._carSc = 1; w._carFx = -Math.sin(player.heading); w._carFz = -Math.cos(player.heading); w._carX = player.pos.x; w._carZ = player.pos.z; } // r75 هندسة الحاجب محفوظة لحساب خلوص مسقط
+      if (boxHold(player.pos.x, player.pos.z, -Math.sin(player.heading), -Math.cos(player.heading), 2.8, 1.4)) { physicalHold = true; carHold = true; w._carHalfLen = 2.35; w._carHalfWidth = .95; w._carFx = -Math.sin(player.heading); w._carFz = -Math.cos(player.heading); w._carX = player.pos.x; w._carZ = player.pos.z; } // r75 هندسة الحاجب محفوظة لحساب خلوص مسقط
       if (!carHold) for (let ti = 0; ti < traffic.length; ti++) { const t = traffic[ti];
-        if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.scale || 1)) { physicalHold = true; carHold = true; w._carSc = t.scale || 1; w._carFx = trafficFx[ti]; w._carFz = trafficFz[ti]; w._carX = t.mesh.position.x; w._carZ = t.mesh.position.z; break; } }
+        if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.halfLen + .45, t.halfWidth + .45)) { physicalHold = true; carHold = true; w._carHalfLen = t.halfLen; w._carHalfWidth = t.halfWidth; w._carFx = trafficFx[ti]; w._carFz = trafficFz[ti]; w._carX = t.mesh.position.x; w._carZ = t.mesh.position.z; break; } }
     }
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
       if (personHold && !carHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص
@@ -2100,8 +2107,8 @@ function step(dt) {
         if (Math.abs(w.sideOff) > 0.3) hold = false; // اتنحى كفاية: يكمل عدّي جنبه
       } else if (carHold) { let nearestRc = roadCenters[0]; for (const rc of roadCenters) if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
         const sign = (w.sideOff || 0) !== 0 ? Math.sign(w.sideOff) : (Math.sign(w.lane - (w.vertical ? (w._carX ?? nearestRc) : (w._carZ ?? nearestRc))) || Math.sign(w.lane - nearestRc) || 1); // r76 تنحٍّ بعيدًا عن جسم العربية نفسها: إشارة الطريق كانت تمشّيه خلالها
-        const sc75 = w._carSc || 1, ax75 = w.vertical ? 1 : 0, az75 = w.vertical ? 0 : 1; // r75 عربية بالعرض: الخلوص إسقاط نصف الطول على محور التنحي لا العرض بس، وإلا الماشي يعدي جوه جسمها
-        const needOff = (2.35 * Math.abs((w._carFx || 0) * ax75 + (w._carFz || 0) * az75) + .95 * Math.abs((w._carFz || 0) * ax75 - (w._carFx || 0) * az75)) * sc75 + .45;
+        const ax75 = w.vertical ? 1 : 0, az75 = w.vertical ? 0 : 1; // r75 عربية بالعرض: الخلوص إسقاط نصف الطول على محور التنحي لا العرض بس، وإلا الماشي يعدي جوه جسمها
+        const needOff = (w._carHalfLen ?? 2.35) * Math.abs((w._carFx || 0) * ax75 + (w._carFz || 0) * az75) + (w._carHalfWidth ?? .95) * Math.abs((w._carFz || 0) * ax75 - (w._carFx || 0) * az75) + .45;
         const laneC = w.vertical ? (w._carX ?? w.lane) : (w._carZ ?? w.lane), cur = w.sideOff || 0;
         const targetOff = (laneC - w.lane) + sign * (needOff + .25);
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.8, dt * 0.8);
@@ -2251,8 +2258,11 @@ function step(dt) {
   sea.position.y = -.4 + Math.sin(performance.now() / 1400) * .07;
 
   /* الكاميرا: مطاردة / فوق / قريبة — ورا العربية سايقًا وورا البطل ماشيًا */
-  const back = foot ? [6.8, 18, 4.2, 2.2][camMode] : [11.5, 26, 6.5, -0.4][camMode]; // r71 مقصورة: عند كرسي السواق
-  const up = foot ? [3.1, 15, 2.0, 1.7][camMode] : [4.6, 20, 2.4, 1.25][camMode];
+  // seq492 بند6 (تامر): مطاردة كانت 11.5م ورا و4.6م فوق فالتاكسي نقطة صفرا في فيديو سيف؛
+  // دلوقتي 8.6/7.4م (بورتريه/لاندسكيب) و3.0م فوق، وقريبة 6.0م — التاكسي يملأ الكادر والطريق باين
+  const chaseBack = innerWidth < innerHeight ? 8.6 : 7.4;
+  const back = foot ? [6.8, 18, 4.2, 2.2][camMode] : [chaseBack, 26, 6.0, -0.4][camMode]; // r71 مقصورة: عند كرسي السواق
+  const up = foot ? [3.1, 15, 2.0, 1.7][camMode] : [3.0, 20, 2.2, 1.25][camMode];
   if (!foot && lookReturning) { // بعد رفع الصباع النظر يرجع لقدام تدريجيًا وانت سايق
     const k = Math.min(1, dt * 2.2);
     lookYaw -= lookYaw * k; lookPitch -= lookPitch * k;
@@ -2282,33 +2292,33 @@ function step(dt) {
       if (okSeg && t0 < camBack) camBack = Math.max(0.35, t0);
     }
     if (camY < 1.9) { // كاميرا واطية لا تدخل جسم عربية خلفية
-      const clipCar = (cx, cz, heading, sc) => {
+      const clipCar = (cx, cz, heading, hl, hw) => {
         const fx = -Math.sin(heading), fz = -Math.cos(heading);
         const dx = actorX - cx, dz = actorZ - cz;
         const oA = dx * fx + dz * fz, oS = dx * fz - dz * fx;
         const dA = cdx * fx + cdz * fz, dS = cdx * fz - cdz * fx;
         let t0 = 0, t1 = camBack;
-        for (const [o, d, lim] of [[oA, dA, 2.35 * sc + .3], [oS, dS, .95 * sc + .3]]) {
+        for (const [o, d, lim] of [[oA, dA, hl + .3], [oS, dS, hw + .3]]) {
           if (Math.abs(d) < 1e-9) { if (Math.abs(o) > lim) return; }
           else { let ta = (-lim - o) / d, tb = (lim - o) / d;
             if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
             t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return; } }
         if (t0 > 0.01 && t0 < camBack) camBack = Math.max(0.35, t0);
       };
-      if (foot) clipCar(player.pos.x, player.pos.z, player.heading, 1);
+      if (foot) clipCar(player.pos.x, player.pos.z, player.heading, 2.35, .95);
       for (const t of traffic) {
         if (Math.abs(t.mesh.position.x - actorX) > back + 4 || Math.abs(t.mesh.position.z - actorZ) > back + 4) continue;
-        clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.scale || 1); }
+        clipCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth); }
     }
     desiredCam.set(actorX + cdx * camBack, (!foot && camMode === 3) ? clamp(up + lookPitch * 3, 0.55, 1.45) : up + lookPitch * 3, actorZ + cdz * camBack);
     if (!foot && camMode !== 3 && camBack < 2.65 && desiredCam.y < 1.95) desiredCam.y = 1.95; // r70 قصّ عند حائط خلفي لا يدخل الكاميرا مقصورة التاكسي: فوق السقف (إلا كاميرا المقصورة قصدًا)
     // قص الشعاع وحده لا يكفي: مسار الليرب من موضع كاميرا قديم لهدف صافٍ كان يعبر مبنى (لفة ركن/تبديل وضع/بدء بعيد)
-    const segCutsCar = (cx, cz, heading, sc) => { // r69 مسار ليرب الكاميرا لا يعبر جسم عربية واطية
+    const segCutsCar = (cx, cz, heading, hl, hw) => { // r69 مسار ليرب الكاميرا لا يعبر جسم عربية واطية
       const fx = -Math.sin(heading), fz = -Math.cos(heading);
       const rel = (px, pz) => { const dx = px - cx, dz = pz - cz; return [dx * fx + dz * fz, dx * fz - dz * fx]; };
       const [a0, s0] = rel(camPos.x, camPos.z), [a1, s1] = rel(desiredCam.x, desiredCam.z);
       let t0 = 0, t1 = 1;
-      for (const [p0, p1, lim] of [[a0, a1, 2.35 * sc + .3], [s0, s1, .95 * sc + .3]]) {
+      for (const [p0, p1, lim] of [[a0, a1, hl + .3], [s0, s1, hw + .3]]) {
         const d = p1 - p0;
         if (Math.abs(d) < 1e-9) { if (Math.abs(p0) > lim) return false; }
         else { let ta = (-lim - p0) / d, tb = (lim - p0) / d;
@@ -2317,17 +2327,18 @@ function step(dt) {
       return true; };
     const lerpBlocked = camBack >= back - .01
       && (!segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, camY)
-        || (camY < 1.9 && ((foot && segCutsCar(player.pos.x, player.pos.z, player.heading, 1))
+        || (camY < 1.9 && ((foot && segCutsCar(player.pos.x, player.pos.z, player.heading, 2.35, .95))
           || traffic.some(t => Math.abs(t.mesh.position.x - actorX) < back + 4
             && Math.abs(t.mesh.position.z - actorZ) < back + 4
-            && segCutsCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.scale || 1)))));
+            && segCutsCar(t.mesh.position.x, t.mesh.position.z, t.heading, t.halfLen, t.halfWidth)))));
     if (camBack < back - .01 || lerpBlocked) camPos.copy(desiredCam); // أي قص/عبور: اتباع فوري لا ليرب عبر الحيطة
     else camPos.lerp(desiredCam, Math.min(1, dt * (camMode === 2 ? 7 : 3.2)));
   }
   camera.position.copy(camPos);
-  camera.lookAt(actorX - Math.sin(camAngle) * (foot ? 3.5 : 7),
-    (!foot && camMode === 3) ? clamp(1.3 + lookPitch * 7, 0.4, 1.6) : (foot ? 1.45 : 1.3) + lookPitch * 7,
-    actorZ - Math.cos(camAngle) * (foot ? 3.5 : 7));
+  const lookAhead = foot ? 3.5 : camMode === 3 ? 12 : 5; // نظر أقرب يرفع العربية في الكادر (seq492/6)
+  camera.lookAt(actorX - Math.sin(camAngle) * lookAhead,
+    (!foot && camMode === 3) ? clamp(1.3 + lookPitch * 7, 0.4, 1.6) : (foot ? 1.45 : 1.0) + lookPitch * 7,
+    actorZ - Math.cos(camAngle) * lookAhead);
 
   if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
   hudTimer -= dt;
@@ -2411,11 +2422,11 @@ const heroColliders = colliders.filter(c => !['fountain', 'monument', 'pump'].in
 const heroFrame = { keyboard: heroKeyboard, colliders: heroColliders, dynamicColliders: [], cameraYaw: 0, surface: 'asphalt', canRun: true };
 // صناديق ديناميكية معاد استعمالها: التاكسي المركون + عربيات المرور، فالبطل لا يمشي خلالها
 for (let i = 0; i < 44; i++) heroFrame.dynamicColliders.push({ obb: true, cx: 9999, cz: 9999, fx: 0, fz: -1, sx: 1, sz: 0, halfLen: 2.35, halfWidth: .95, vx: 0, vz: 0 }); // تاكسي + 16 مرور + 26 ماشي + راكب منتظر
-function fillCarBox(box, x, z, heading, speed, scale = 1) { // OBB حقيقي: لا حائط AABB غير مرئي قدام صدام مائل
+function fillCarBox(box, x, z, heading, speed, halfLen = 2.35, halfWidth = .95) { // OBB حقيقي بمقاس الجسم: لا حائط AABB غير مرئي قدام صدام مائل
   box.obb = true; box.cx = x; box.cz = z;
   box.fx = -Math.sin(heading); box.fz = -Math.cos(heading); // أمام العربية
   box.sx = -box.fz; box.sz = box.fx; // جانب عمودي
-  box.halfLen = 2.35 * scale; box.halfWidth = .95 * scale;
+  box.halfLen = halfLen; box.halfWidth = halfWidth;
   box.vx = box.fx * speed; box.vz = box.fz * speed;
 }
 const sliceFrame = { dt: 0, mode: 'drive', carry: 'none', paused: true, interact: null, hero: heroFrame,
@@ -2468,23 +2479,23 @@ function animate() {
       const onRoad = roadCenters.some(rc => Math.abs(h0.x - rc) <= ROAD / 2 || Math.abs(h0.z - rc) <= ROAD / 2);
       heroFrame.surface = onRoad ? 'asphalt' : (h0.z < -CITY / 2 + 2 ? 'tile' : 'tile'); // رصيف/كورنيش بلاط، طريق أسفلت
     }
-    if (heroMode === 'foot') fillCarBox(heroFrame.dynamicColliders[0], player.pos.x, player.pos.z, player.heading, 0, 1);
+    if (heroMode === 'foot') fillCarBox(heroFrame.dynamicColliders[0], player.pos.x, player.pos.z, player.heading, 0);
     if (heroMode === 'foot') {
       for (let i = 0; i < traffic.length; i++) { const t = traffic[i]; const box = heroFrame.dynamicColliders[i + 1];
         if (dist2(h0.x, h0.z, t.mesh.position.x, t.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
         const fx = -Math.sin(t.heading), fz = -Math.cos(t.heading);
         fillCarBox(box, t.mesh.position.x - fx * t.vehicle.speed * dt,
-          t.mesh.position.z - fz * t.vehicle.speed * dt, t.heading, t.vehicle.speed, t.scale || 1); } // موضع بداية الفريم: movement يستقرئ مرة واحدة
+          t.mesh.position.z - fz * t.vehicle.speed * dt, t.heading, t.vehicle.speed, t.halfLen, t.halfWidth); } // موضع بداية الفريم: movement يستقرئ مرة واحدة
       for (let i = 0; i < walkers.length; i++) { const w = walkers[i], box = heroFrame.dynamicColliders[17 + i];
         if (dist2(h0.x, h0.z, w.mesh.position.x, w.mesh.position.z) > 1600) { box.cx = 9999; box.cz = 9999; box.vx = 0; box.vz = 0; continue; }
         const spd = w.hold ? 0 : w.speed;
         fillCarBox(box, w.mesh.position.x - (w.vertical ? 0 : w.dir * spd * dt),
-          w.mesh.position.z - (w.vertical ? w.dir * spd * dt : 0), w.mesh.rotation.y + Math.PI, spd, 1);
+          w.mesh.position.z - (w.vertical ? w.dir * spd * dt : 0), w.mesh.rotation.y + Math.PI, spd);
         box.halfLen = .35; box.halfWidth = .35; }
       const pBox = heroFrame.dynamicColliders[43];
       { const ap = activePassengerPos();
       if (ap) {
-        fillCarBox(pBox, ap.x, ap.z, 0, 0, 1);
+        fillCarBox(pBox, ap.x, ap.z, 0, 0);
         pBox.halfLen = .35; pBox.halfWidth = .35;
       } else { pBox.cx = 9999; pBox.cz = 9999; pBox.vx = 0; pBox.vz = 0; } }
     }
