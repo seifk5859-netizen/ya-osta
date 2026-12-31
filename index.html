@@ -104,7 +104,7 @@
   #start p{line-height:1.9;font-size:16px}
   #startBtn{position:sticky;bottom:0;box-shadow:0 -8px 24px #101c28} /* r77 زر البدء لاصق: لا تحت طية بطاقة طويلة في بورتريه قصير */
   #start button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
-  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:21;line-height:1.35;overflow:auto;overflow-wrap:break-word;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* hudFit126 توست داخل الشاشة بالsafe-area ويتمرر لو أطول منها، لا قص46 ولا فيض تحت؛ capStack121 علامة محفوظة */
+  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#1b5e20;border-radius:12px /* r220 توست شفاف فوق سماء فاتحة تباينه 4.49 لنص 15px */;padding:10px 20px;font-weight:700;opacity:0;z-index:21;line-height:1.35;overflow:auto;overflow-wrap:break-word;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* hudFit126 توست داخل الشاشة بالsafe-area ويتمرر لو أطول منها، لا قص46 ولا فيض تحت؛ capStack121 علامة محفوظة */
   #driveWhy{top:calc(58px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:calc(15px*var(--tp-text,1));font-weight:700;max-width:min(520px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center;line-height:1.35;overflow:auto;overflow-wrap:break-word;max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));z-index:15} /* hudFit126 سبب الوقوف كامل بلا قص، وسقفه الوحيد حدود الشاشة بالsafe-area فيتمرر لو أطول منها؛ capStack121 علامة محفوظة */ /* driveWhyStack116 سبب الوقوف كان inline عند top58 بعرض 92vw: زر اللوج z95 يغطي شماله على الموبايل وهو z15 يغطي البانر/الشريط/الحبة/التوست/ترويسة الموبايل ولوحة الفلوس؛ واسعًا حجز480 زي التوست، وموبايلًا عمود الشمال تحت اللوج، وhud يكدّسه مقاسًا تحت العمود */
 @media (max-width:640px){#driveWhy{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* hudFit126 موبايل: سقف سبب الوقوف من قمته120 لحد safe-area تحت */
   /* r205 seq1036: pointerdown على touha-look فوق زر البنزين فالبنزين ميت
@@ -124,7 +124,7 @@
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
-  #start button:focus-visible,#start summary:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#phone button:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية؛ diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
+  #start button:focus-visible,#start summary:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#phone button:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px;box-shadow:0 0 0 5px #000} /* r220 حلقة سماوية على أبيض 1.84:1 فظل أسود يرفعها فوق 3:1 */ /* r85 حلقة تركيز مرئية; diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
   @media (forced-colors:active){.hud,button{border:1px solid ButtonText!important}button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px}} /* توحة: وضع ألوان النظام القسرية كان يمسح حدود HUD والأزرار وحلقة التركيز */ /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
@@ -1222,7 +1222,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r221 · 2026-12-31'; // r221 فوق r220: واجهة كحلي/كهرماني وأزرار حاضرة وأصوات كلاكس/غماز/سلانسيه وحارس ميزانية Low، شخصيات أذرع أملأ ويد فتيس للمقبض، شراع محلات ويافطتا جامع/مستشفى، أقواس عجل وكراسي أوضح ومطب بغلاف إطار دقيق (seq938/948/1077/1081)
+const BUILD_STAMP = 'build r222 · 2026-12-31'; // r222 فوق r221 (r220/r221 اتاخدتا أثناء الجولة واتدمجت ثلاثيًا بلا مسح): حارس لمس بلا تكرار لا نهائي، إلغاء راكب راكب مرفوض، مهلة عرض تمشي على الرجلين، كولداون شحن يعيش reload، هوية تبويب مكرر بعد البدء، زر تحديث عند installed (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2987,6 +2987,7 @@ function finishBoarding() {
   $('objective').textContent = `🧭 ودّي ${P.name} لـ ${P.dest} — العداد شغال`;
   $('jobText').textContent = `في المشوار: ${P.name} ← ${P.dest} — سقف العداد ${Math.round(game.fareCap)} ج`;
   if (offersLive) slice.setJobStage('dropoff', { sound: false }); // صوت القفل عند تمام قفل الباب
+  showFallbackJobStrip(); // r220 الشريط كان يفضل بزر إلغاء بعد قعود الراكب فينزّله في نص المشوار بلا أجرة
   persist(); slice?.notify?.('messages', `${P.name} ركب رايح ${P.dest}`);
   say(P.name, P.lines[0], 5); lineTimer = 9;
 }
@@ -3038,6 +3039,7 @@ function respondFallbackOffer(accept) {
 }
 function cancelFallbackJob() {
   if (offersLive || !game.passenger) return;
+  if (game.phase === 'dropoff' && game.passenger.kind !== 'delivery') { toast('الراكب ركب خلاص 🚖 وصّله الأول'); return; } // r220 إلغاء راكب قاعد كان ينزّله بلا أجرة
   if (saveStale) { toast('في تبويب تاني شغال فعلًا ⚠️ اقفله وارجع هنا وهتستعيد التحكم لوحدك خلال ثوانٍ'); return; }
   if (Date.now() - fallbackCancelArmAt > 12000) { fallbackCancelArmAt = Date.now();
     $('fallbackCancel').textContent = 'متأكد؟ دوس تاني للإلغاء'; toast('دوس «متأكد؟» تاني عشان تلغي الطلب — بلا خصم'); return; }
@@ -3091,7 +3093,7 @@ function updateFootObjective() {
 }
 function maybeOfferPassenger(dt) {
   if (game.started && offersLive && !game.passenger && slice?.touha?.phone?.activeJob) { slice.setJobStage?.('cancelled'); schedulePassengerOffer(3); toast('طلب قديم بلا راكب اتلغى — مستني عرض جديد 🚖'); } // r82 يتيم activeJob بلا راكب مضيف كان يحبس job_active للأبد
-  if (!game.started || game.passenger || heroMode !== 'drive') return;
+  if (!game.started || game.passenger || (heroMode !== 'drive' && (offersLive || !offerCandidate?.offered))) return; // r220 مهلة 30ث كانت تتجمد بالنزول من العربية فالعرض مفتوح للأبد
   if (!offersLive) { // بانر مضيف بمهلة حقيقية: انتهاء = رفض فعلي وجدولة تالي، لا قبول صامت
     if (offerCandidate?.offered) { offerAge += dt;
       if (offerAge >= 30) { offerCandidate = null; offerAge = 0; restoredOfferPending = false; hideFallbackOffer(); schedulePassengerOffer(4); toast(offerGoneToast167('العرض راح عليك ⏰')); } // r167 انتهاء = رجوع معاينة/تدريب معلن
@@ -3168,7 +3170,7 @@ function toast(text) {
 }
 let TAB_ID = (() => { try { const old187 = sessionStorage.getItem('ya-tab-id187'); if (old187) return old187; const id187 = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('ya-tab-id187', id187); return id187; } catch { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; } })(); // r187 هوية التبويب تعيش reload نفس التبويب: تحديث build يعيد التحميل فكان التبويب الوحيد يبان «تبويب تاني» لنفسه ويحجب أزراره
 const TAB_INST217 = Math.random().toString(36).slice(2, 10); // r217 تكرار التبويب ينسخ sessionStorage فتبويبان مالكان معًا للأبد: nonce مستند + BroadcastChannel يكشف التكرار فيولد هوية جديدة قبل أول ملكية، والـreload لا يجد رادًا فيحتفظ بهويته
-try { const bc217 = new BroadcastChannel('ya-tab217'); bc217.onmessage = e => { if (e.data?.tabId === TAB_ID && e.data?.inst && e.data.inst !== TAB_INST217) { if (e.data.ping) bc217.postMessage({ tabId: TAB_ID, inst: TAB_INST217 }); else if (!game.started) { TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; try { sessionStorage.setItem('ya-tab-id187', TAB_ID); } catch {} refreshTabOwnership157?.(false); } } }; bc217.postMessage({ tabId: TAB_ID, inst: TAB_INST217, ping: true }); } catch {}
+try { const bc217 = new BroadcastChannel('ya-tab217'); bc217.onmessage = e => { if (e.data?.tabId === TAB_ID && e.data?.inst && e.data.inst !== TAB_INST217) { if (e.data.ping) bc217.postMessage({ tabId: TAB_ID, inst: TAB_INST217 }); else { /* r220 رد متأخر بعد بدء المكرر كان يُتجاهل فمالكان بنفس الهوية للأبد وآخر كاتب يمسح أجرة/سداد التاني */ TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; try { sessionStorage.setItem('ya-tab-id187', TAB_ID); } catch {} refreshTabOwnership157?.(false); } } }; bc217.postMessage({ tabId: TAB_ID, inst: TAB_INST217, ping: true }); } catch {}
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
 let saveRev = cleanRev(save.rev);
 let saveBaseRev = saveRev; // r60: rev عند التحميل؛ r157 يتعاد تأسيسه عند استعادة ملكية تبويب ميت بدل لاتش stale للأبد
@@ -4116,7 +4118,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
                  lookReturning = r.phase === 'end'; },
   onAction: a => { if (gamePaused || saveStale) return; /* r201 فعل لمس متسرب خلف بوز/stale */ if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
-                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; const wait197 = Math.ceil(((window.__chargeAt197 || 0) + 90000 - Date.now()) / 1000); const dead197 = !(Number(slice?.phone?.battery) > 0.05); if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else if (wait197 > 0 && !dead197) toast(`الشاحن لسه موصّل 🔌 الشحنة الجاية بعد ${wait197} ثانية`); else { window.__chargeAt197 = Date.now(); const batt = slice?.charge?.(90); /* r197 شحن +18% كان سبام لحد 100% في ثانيتين: كولداون 90ث بنفس المعدل، والميت معفى ضد الحبس */ if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
+                   else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; const wait197 = Math.ceil(((window.__chargeAt197 ??= Math.min(Date.now(), Number(localStorage.getItem('ya-charge-at220')) || 0)) + 90000 - Date.now()) / 1000); /* r220 كولداون الشحن كان يتصفر بـreload فسبام +18% لحد 100% */ const dead197 = !(Number(slice?.phone?.battery) > 0.05); if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else if (wait197 > 0 && !dead197) toast(`الشاحن لسه موصّل 🔌 الشحنة الجاية بعد ${wait197} ثانية`); else { window.__chargeAt197 = Date.now(); try { localStorage.setItem('ya-charge-at220', String(window.__chargeAt197)); } catch {} const batt = slice?.charge?.(90); /* r197 شحن +18% كان سبام لحد 100% في ثانيتين: كولداون 90ث بنفس المعدل، والميت معفى ضد الحبس */ if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'signalLeft') toggleTurnSignal163(-1); else if (a === 'signalRight') toggleTurnSignal163(1); // غماز لمس بنفس منطق Z/X والفصل الذاتي
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
@@ -4170,12 +4172,12 @@ slice?.setHostStale?.(saveStale);
       rect: b.getBoundingClientRect?.(), hidden: b.hidden, disabled: b.disabled })), x, y);
     return btns205.find(b => b.dataset?.action === action205) ?? null;
   };
-  document.addEventListener('pointerdown', e => {
+  document.addEventListener('pointerdown', e => { if (!e.isTrusted) return; // r220 حدثنا الاصطناعي كان يعيد دخول الحارس فيتكرار لا نهائي
     // r214: أي هدف سلبي فوق زر قيادة (نظر/كانفس/HUD/حوار غير تفاعلي)،
     // لا touha-look بس. هدف تفاعلي حقيقي (موبايل/قائمة/زر) يحتفظ بدوسته.
     if (e.target?.id !== 'touha-look' &&
         e.target?.closest?.('button,input,select,textarea,a,[role="button"],[role="dialog"],[role="alertdialog"],#touha-phone,#yaLoader,#pause,#start,#yaDiag,#fallbackOffer,#touha-offer,#wheelHud,#yaStaleTab')) return;
-    if (!game.started || gamePaused || saveStale) return; // بوز/قبل البدء: النظر لا يسوق ولا يسرق أزرار قائمة
+    if (!game.started || gamePaused || saveStale || slice?.phoneOpen) return; // r220 دوسة هندسية جنب لوحة الموبايل كانت تحيي القيادة والموبايل مفتوح // بوز/قبل البدء: النظر لا يسوق ولا يسرق أزرار قائمة
     const btn = driveBtnAt205(e.clientX, e.clientY);
     if (!btn) return; // نظر حقيقي في فراغ
     const driveEl = document.getElementById('touha-drive');
@@ -4202,12 +4204,12 @@ slice?.setHostStale?.(saveStale);
     btn.dispatchEvent(synth205('pointerdown', e));
   }, true);
   for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
-    document.addEventListener(type, e => {
+    document.addEventListener(type, e => { if (!e.isTrusted) return; // r220 synth كان يمر على نفس مستمع capture قبل حذف القيد: تكرار لا نهائي وفرامل/بنزين عالق
       const btn = forwarded205.get(e.pointerId ?? 0);
       if (!btn) return;
       e.preventDefault(); e.stopPropagation();
-      btn.dispatchEvent(synth205(type, e));
       if (type !== 'pointermove') forwarded205.delete(e.pointerId ?? 0);
+      btn.dispatchEvent(synth205(type, e));
     }, true);
   }
 }
@@ -6535,7 +6537,7 @@ onResize(); // بورتريه من أول تحميل لا بعد أول تدوي
     });
     addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-        .then((reg) => { reg.update(); setInterval(() => reg.update().catch(() => {}), 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); const upd217 = () => { if (reg.waiting && navigator.serviceWorker.controller && !document.getElementById('yaUpd217')) { const b = document.createElement('button'); b.id = 'yaUpd217'; b.type = 'button'; b.textContent = '🔄 في تحديث جاهز — دوس للتحديث'; b.style.cssText = 'position:fixed;inset-inline-start:12px;bottom:12px;z-index:99999;min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #ffd54f;background:#17202b;color:#fff;font:700 14px system-ui'; b.onclick = () => { reg.waiting?.postMessage('SKIP_WAITING'); setTimeout(() => location.reload(), 400); }; document.body.appendChild(b); } }; reg.addEventListener?.('updatefound', () => setTimeout(upd217, 3000)); upd217(); }) /* r217 تحديث لا يصل لتبويب عايش: فحص دوري وعند الرجوع وزر تحديث جاهز */
+        .then((reg) => { reg.update(); setInterval(() => reg.update().catch(() => {}), 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); const upd217 = () => { if (reg.waiting && navigator.serviceWorker.controller && !document.getElementById('yaUpd217')) { const b = document.createElement('button'); b.id = 'yaUpd217'; b.type = 'button'; b.textContent = '🔄 في تحديث جاهز — دوس للتحديث'; b.style.cssText = 'position:fixed;inset-inline-start:12px;bottom:12px;z-index:99999;min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #ffd54f;background:#17202b;color:#fff;font:700 14px system-ui'; b.onclick = () => { let done220 = false; const go220 = () => { if (done220) return; done220 = true; location.reload(); }; navigator.serviceWorker.addEventListener('controllerchange', go220, { once: true }); reg.waiting?.postMessage('SKIP_WAITING'); setTimeout(go220, 2500); }; /* r220 إعادة تحميل بمؤقت 400ms قبل اكتمال التفعيل كانت تخدم القديم ثم تخلط نسخًا */ document.body.appendChild(b); } }; reg.addEventListener?.('updatefound', () => { const iw220 = reg.installing; iw220?.addEventListener?.('statechange', () => { if (iw220.state === 'installed') upd217(); }); setTimeout(upd217, 3000); }); setInterval(upd217, 60000); upd217(); /* r220 تثبيت 64 ملفًا على شبكة بطيئة يتجاوز فحص 3ث فزر التحديث لا يظهر أبدًا في الجلسة */ }) /* r217 تحديث لا يصل لتبويب عايش: فحص دوري وعند الرجوع وزر تحديث جاهز */
         .catch((err) => { console.warn('service worker registration failed', err); document.documentElement.dataset.swError = '1'; });
     });
   }

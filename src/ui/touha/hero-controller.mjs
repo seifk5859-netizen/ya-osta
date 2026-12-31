@@ -67,8 +67,8 @@ export function createHeroController(opts = {}) {
   const apply = () => { // نقطة واحدة للحقيقة: حركة وأصابع ولمس يتفقوا دايمًا
     const g = gripNow();
     setGrip(hero, moveGrip());
-    animator.setGrip(g, { rimThickness: 0.032, handleDiameter: g === 'bag' ? 0.028 : 0.03, knobDiameter: 0.045, thickness: 0.009, width: 0.3, headThickness: 0.006, gripDiameter: 0.032, strapWidth: 0.04 }); /* r219 تحجيم مقاس الشيء كان ميتًا بلا object */
-    animatorLeft.setGrip(gripPair().left, { rimThickness: 0.032, handleDiameter: 0.028, knobDiameter: 0.045, thickness: 0.009, width: 0.3, headThickness: 0.006, gripDiameter: 0.032, strapWidth: 0.04 });
+    animator.setGrip(g, undefined, { rimThickness: /* r220 كائن المقاسات كان يقع في dur فالمقاسات ميتة وخنصر الحزام 230° بدل 181° */ 0.032, handleDiameter: g === 'bag' ? 0.028 : 0.03, knobDiameter: 0.045, thickness: 0.009, width: 0.3, headThickness: 0.006, gripDiameter: 0.032, strapWidth: 0.04 }); /* r219 تحجيم مقاس الشيء كان ميتًا بلا object */
+    animatorLeft.setGrip(gripPair().left, undefined, { rimThickness: 0.032, handleDiameter: 0.028, knobDiameter: 0.045, thickness: 0.009, width: 0.3, headThickness: 0.006, gripDiameter: 0.032, strapWidth: 0.04 });
     if (touch && ownsTouch()) { try { touch.setMode?.(mode === 'motorcycle' ? 'drive' : mode); } catch {} // لمس القيادة نفسه على الجادون
       try { touch.setEnabled?.(hostEnabled && !destroyed); } catch {} }
     return g;

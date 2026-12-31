@@ -449,7 +449,7 @@ export function reduceTouchEvent(state, ev = {}) {
     return state; } // دوسة عادية كاملة، سحب 64px للنص صفر و128 للعكس
   if (type === 'wheelDown') { const w = state.wheel;
     if (w.pointer !== null && !samePid(w.pointer, pointerId)) return state; // إصبع طارة واحد، والدواسات بإصبع تاني شغالة
-    w.pointer = pointerId; w.startX = Number.isFinite(ev.x) ? ev.x : 0; w.startValue = w.value; return state; }
+    w.pointer = pointerId; w.startX = Number.isFinite(ev.x) ? ev.x : 0; w.value = deriveDriveInput(state).steer; w.startValue = w.value; return state; } // r220 سحب طارة كان يبدأ من قيمة قديمة فيقفز التوجيه من -1 إلى +0.09 بسحب 8px
   if (type === 'wheelDrag') { const w = state.wheel;
     if (w.pointer === null || !samePid(w.pointer, pointerId) || !Number.isFinite(ev.dx)) return state;
     const sens = Number.isFinite(ev.sens) ? Math.min(3, Math.max(0.3, ev.sens)) : 1;
@@ -542,6 +542,7 @@ export function reduceModeSwitch(state) {
   /* r208 إصبع على جري يركب فيصير فوق خانة فرامل يد: حركة صغيرة كانت تشدها بلا دوسة؛ ميت حتى الرفع */
   if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set();
   for (const k of ['clutch', 'run', 'handbrake']) for (const pid of state.held[k] ?? []) state.deadUntilUp208.add(pid);
+  for (const k of EDGE) for (const pid of state.edge[k] ?? []) state.deadUntilUp208.add(pid); // r220 إصبع غيار/كلاكس نازل كان يتحول لجري بعد النزول من العربية بالانزلاق
   for (const k of ['clutch', 'run', 'handbrake']) state.held[k]?.clear();
   for (const k of EDGE) state.edge[k]?.clear();
   for (const k of EDGE) state.slideEdge?.[k]?.clear();
@@ -673,8 +674,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const ss = clampSens(partial.steerSensitivity); if (ss !== null) touchSettings.steerSensitivity = ss;
     const ls = clampSens(partial.lookSensitivity); if (ls !== null) { touchSettings.lookSensitivity = ls; lookSens = ls; }
     if (['auto','manual'].includes(partial.gearbox) && partial.gearbox !== touchSettings.gearbox) { touchSettings.gearbox = partial.gearbox;
+      const dead220 = [...(state.held.clutch ?? []), ...(state.edge.gearUp ?? []), ...(state.edge.gearDown ?? [])]; // r220 المسح كان قبل الجمع فالحلقة تجمع من Sets فارغة وإصبع الدبرياش ينزلق لفرامل اليد بعد تبديل الفتيس
       state.held.clutch.clear(); state.edge.gearUp.clear(); state.edge.gearDown.clear(); state.slideEdge.gearUp.clear(); state.slideEdge.gearDown.clear(); // r85 دبرياش مخفي ممسوك وانزلاق إزاحة تخطيط يطلق غيارًا بلا دوسة
-      for (const k of ['clutch','gearUp','gearDown']) for (const pid of state.held[k] ?? state.edge[k] ?? []) { if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set(); state.deadUntilUp208.add(pid); } applyMode(); emit(); } /* r219 تبديل فتيس بلا emit كان يعلق دبرياش المضيف، وإصبع غيار قديم يفعل الجديد بالانزلاق */ // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
+      if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set(); for (const pid of dead220) state.deadUntilUp208.add(pid); applyMode(); emit(); } /* r219 تبديل فتيس بلا emit كان يعلق دبرياش المضيف، وإصبع غيار قديم يفعل الجديد بالانزلاق */ // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
     if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
     return { ...touchSettings }; };
   const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
@@ -836,7 +838,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
-        if (tgtS && tgtS !== curS && tgtS !== 'left' && tgtS !== 'right' && (HOLD.includes(tgtS) || EDGE.includes(tgtS))) { // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
+        if (false && tgtS && tgtS !== curS) { /* r220 سحب توجيه يمينًا كان ينزلق للفرامل قبل اللفة الكاملة فيفرمل/يرجع وانت قصدك تلف: إصبع التوجيه يفضل توجيهًا لحد الرفع */ // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
           setHit(pid, e.clientX ?? 0, e.clientY ?? 0);
           reduce('slide', pid, tgtS);
           if (tgtS === 'left' || tgtS === 'right') startX.set(pid, e.clientX ?? 0); else startX.delete(pid);

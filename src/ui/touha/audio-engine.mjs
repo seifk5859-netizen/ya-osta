@@ -87,9 +87,8 @@ export function createAudioEngine(opts = {}) {
       master.gain.value = muted ? 0 : level;
       try { radioBus = ctx.createGain(); radioBus.gain.value = RADIO_BUS_GAIN; radioBus.connect(master); } catch { radioBus = null; } // r205 فشل الباص يرجع التوصيل المباشر بـmaster
       try { if (!ctx.createDynamicsCompressor) throw 0; // محدِّد: تكديس الأصوات لا يقصّ؛ رميه لا يقتل الصوت كله
-        const comp = ctx.createDynamicsCompressor(); compNode = comp; // r66 يُفصل عند close
-        comp.threshold.value = -9; comp.ratio.value = 20; /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 0; comp.attack.value = 0.001; comp.release.value = 0.08; /* r219 ليميتر حقيقي لا كمبريسور يسحق الموتور */ try { const hp217 = ctx.createBiquadFilter(); hp217.type = 'highpass'; hp217.frequency.value = 60; hp217.Q.value = 0.7; master.disconnect(); master.connect(hp217); hp217.connect(comp); } catch {} /* r219 هاي-باس 60: طاقة تحت سمعية كانت تفعل خفض الكسب على الموبايل بلا مقابل */ /* r204 سقف قص حقيقي */
-        master.connect(comp); comp.connect(ctx.destination);
+        const comp = ctx.createDynamicsCompressor(); compNode = comp; let hpOk220 = false; // r66 يُفصل عند close
+        comp.threshold.value = -9; comp.ratio.value = 20; /* r214 الكمبريسور كان يشتغل على الموتور لوحده في دعسة كاملة فيسحق تباين الحمل والكلاكس فوقه */ comp.knee.value = 0; comp.attack.value = 0.001; comp.release.value = 0.08; /* r219 ليميتر حقيقي لا كمبريسور يسحق الموتور */ try { const hp217 = ctx.createBiquadFilter(); hp217.type = 'highpass'; hp217.frequency.value = 60; hp217.Q.value = 0.7; master.disconnect(); master.connect(hp217); hp217.connect(comp); hpOk220 = true; } catch {} /* r219 هاي-باس 60 */ if (!hpOk220) master.connect(comp); comp.connect(ctx.destination); /* r220 توصيل ماستر مزدوج كان +6dB وقصّ/ضخ ليميتر دائم ويلغي الهاي-باس */
       } catch { master.connect(ctx.destination); }
       try { outside = ctx.createBiquadFilter(); outside.type = 'lowpass'; outside.Q.value = 0.4;
         outside.frequency.value = 18000 * Math.pow(0.05, cabin);

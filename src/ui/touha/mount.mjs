@@ -162,6 +162,7 @@ export function mountTouhaSlice(opts = {}) {
         base.muted = cur.muted === true || cur.muted === 'true';
         base.rolloverDays = rsFb.rolloverDays; base.lastRolloverDay = rsFb.lastRolloverDay;
         base.history = rsFb.history; base.unread = rsFb.unread; base.inbox = rsFb.inbox;
+        base.offer = rsFb.offer; base.nextOffer = rsFb.nextOffer; base.activeJob = rsFb.activeJob; base.app = rsFb.app; base.job = rsFb.job; base.familySentToday = rsFb.familySentToday; base.wallet = rsFb.wallet; base.familyNeed = rsFb.familyNeed; /* r220 حفظ إعدادات fallback كان يمسح العرض والطلب النشط من حفظ الموبايل فيرجعان null بعد reload */
         if (Array.isArray(cur.ledger)) base.ledger = cur.ledger; }
       if (Array.isArray(base.ledger)) base.ledger = base.ledger.slice(-512).filter(x => x && typeof x.label === 'string' && Number.isFinite(+x.delta)).map(x => ({ label: [...x.label].slice(0, 60).join(''), delta: Math.max(-1e9, Math.min(1e9, Math.round(+x.delta))), ...(x.cash === false ? { cash: false } : {}) })) /* r149 علم غير النقدي يعيش fallback */.filter(x => x.delta).slice(-8);
       const merged = cleanFb({ ...(cur?.settings && typeof cur.settings === 'object' ? cur.settings : {}), ...(fbDirty ? fbSettings : {}), ...partial }, fbSettings); // r72 إعادة كوتا: المحلي المتسخ يكسب لا القديم المخزن // مفتاح متغير بس يكسب: تبويب تاني غيّر مفتاحًا آخر لا يُطمس
