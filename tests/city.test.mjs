@@ -160,6 +160,11 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   city.setQuality('high'); assert.ok(count(city.group) <= 43, `high ${count(city.group)}`);
   city.setQuality('low'); assert.ok(count(city.group) <= 38, `low ${count(city.group)}`);
   assert.equal(city.stats.openings, plan.openings.length);
+  // حزمة t: عدّاد الأعمدة يشمل صف الكورنيش المرسوم (12) لا خطة الشوارع فقط؛
+  // المضيف يضيف أعمدة الجزيرة الـ12 في index فيصير المجموع المرسوم 88.
+  assert.equal(city.stats.streetLamps, plan.lamps.length);
+  assert.equal(city.stats.cornicheLamps, 12);
+  assert.equal(city.stats.lamps, plan.lamps.length + 12);
   assert.equal(city.stats.balconies, plan.balconies.length);
   assert.deepEqual(city.stats.violations, []);
   // عقد الغسق مع المضيف (سماح): spillMat مصدّر وشدة صفر نهارًا حتى
