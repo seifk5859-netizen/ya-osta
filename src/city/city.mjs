@@ -396,7 +396,7 @@ export function planCity(seed = 20261230) {
   ];
   // مصدّمات العربيات المركونة (ci): بصمة الجسم 4.2x1.75م
   // داخل الباي فلا تسد حارة ولا مدخلًا.
-  for (const car of planParkedCars()) {
+  for (const car of planParkedCars(entrances)) {
     const hl = car.len / 2, hw = car.width / 2;
     colliders.push(car.axis === 'v'
       ? { minX: car.x - hw, maxX: car.x + hw, minZ: car.z - hl,
@@ -670,19 +670,50 @@ const PARKING_SEGMENTS = [
 export const PARKED_CAR_COLORS = [0xf2f2f2, 0xb8bcc2, 0x1c1e22,
   0xb71c1c, 0x1565c0, 0xc9a86a, 0x2e7d32, 0xe8e0cc,
   0x6a1b9a, 0x00838f, 0xef6c00, 0x455a64];
-export function planParkedCars() {
+export function planParkedCars(entrances = []) {
   // cj: 32->40 عربية (+8x32=+256 مثلثًا) مموّلة بظهر
-  // بضاعة المحلات المدفون (put noBack، مقاسة تحت)
-  // وظهر رمز المطب العلوي المدفون (-40 تحت): الصافي -2
-  // وchunkTris ~120926 بهامش ~74 تحت سقف 121000 الثابت.
-  // مضاعفة 64 تحتاج +1024 والاحتياطي النظيف المقاس
-  // (~310) لا يكفيها بلا رفع السقف. خطوة 11 بايًا/عربية،
-  // وأقرب مدخل (نقطة) لأي عربية 4.24م فلا عربية لاصقة
-  // في مدخل بالاختيار الجديد.
+  // بضاعة المحلات المدفون (put noBack، -218 مقاسة) وظهر
+  // رمز المطب العلوي المدفون (-40 ببطنه محفوظًا تحت):
+  // الصافي +38 وchunkTris 120966 بهامش 34 تحت سقف
+  // 121000 الثابت. مضاعفة 64 تحتاج +1024 والاحتياطي
+  // النظيف المقاس لا يكفيها بلا رفع السقف. خطوة 11
+  // بايًا/عربية حتمية بلا rnd. عربية إسقاط جسمها يتداخل
+  // إطار مدخل عمارة على نفس الجهة (|along-e.x|<3.25)
+  // أو قدام واجهة خدمة (7 بايات ثابتة) تتنقل لأقرب باي
+  // آمن داخل نفس الصف؛ المداخل وسيط من نفس الخطة حتى
+  // تتطابق المصدّمات والرسم وبنفس البذرة.
   const bays = planParkingBays(), cars = [], n = 40;
   const step = Math.floor(bays.length / n);
+  const svc = new Set(['v|60|1|-27.25', 'v|60|1|-21.75',
+    'v|60|1|-16.25', 'v|-60|-1|38.25', 'v|-60|-1|43.75',
+    'v|120|-1|38.25', 'v|120|-1|43.75']);
+  const unsafe = b => svc.has(`${b.axis}|${b.road}|${b.side}|${b.along}`) ||
+    (b.axis === 'h' && entrances.some(e =>
+      Math.sign(e.z - b.road) === b.side &&
+      Math.abs(e.z - b.road) < 14 &&
+      Math.abs(b.along - e.x) < 3.25));
+  const used = new Set();
   for (let k = 0; k < n; k++) {
-    const b = bays[k * step + 5];
+    let idx = k * step + 5;
+    if (unsafe(bays[idx]) || used.has(idx)) {
+      const b0 = bays[idx];
+      let found = -1;
+      for (let d = 1; d < 12 && found < 0; d++)
+        for (const sgn of [1, -1]) {
+          const j = bays.findIndex(b => b.axis === b0.axis &&
+            b.road === b0.road && b.side === b0.side &&
+            Math.abs(b.along - (b0.along + sgn * d * 5.5)) < .01);
+          if (j >= 0 && !used.has(j) && !unsafe(bays[j])) { found = j; break; }
+        }
+      if (found < 0)
+        for (let t = 1; t <= bays.length; t++) {
+          const j = (idx + t) % bays.length;
+          if (!used.has(j) && !unsafe(bays[j])) { found = j; break; }
+        }
+      idx = found;
+    }
+    used.add(idx);
+    const b = bays[idx];
     cars.push({ ...b, len: 4.2, width: 1.75,
       color: PARKED_CAR_COLORS[(k * 5 + 2) % PARKED_CAR_COLORS.length],
       dir: b.side > 0 ? 1 : -1 });
@@ -5849,7 +5880,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [P(-hw, ht, y1), P(hw, ht, y1), P(hw, -ht, y1), P(-hw, -ht, y1), col, [0, 1, 0]],
         [P(hw, ht, y0), P(hw, -ht, y0), P(hw, -ht, y1), P(hw, ht, y1), col, nU],
         [P(-hw, -ht, y0), P(-hw, ht, y0), P(-hw, ht, y1), P(-hw, -ht, y1), col,
-          [-nU[0], 0, -nU[2]]]);
+          [-nU[0], 0, -nU[2]]],
+        // بطن الرمز محفوظ (كان quad إضافيًا من pushTrim):
+        // حذفه يفتح ثقبًا مرئيًا من أسفل-أمام، فالتوفير
+        // الحقيقي -2/لافتة لا -4.
+        [P(-hw, -ht, y0), P(hw, -ht, y0), P(hw, ht, y0), P(-hw, ht, y0), col,
+          [0, -1, 0]]);
       bumpSignBoxes++; bumpSignQuadBoxes++;
     }
     bumpSigns++;
@@ -5979,7 +6015,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   {
     const glass = new THREE.Color(0x14202b);
     const tyre = [0.05, 0.05, 0.06], shade = [0.08, 0.08, 0.09];
-    for (const car of planParkedCars()) {
+    for (const car of planParkedCars(plan.entrances)) {
       const v = car.axis === 'v';
       const body = new THREE.Color(car.color);
       const bc = [body.r, body.g, body.b];
