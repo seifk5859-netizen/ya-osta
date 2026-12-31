@@ -96,23 +96,67 @@ const visibleOf = v => meshesOf(v).filter(m => m.visible !== false);
     u.setNearDetail(38) === false);
   check("bike damage Low capped", u.setDamageVisual(80, "low").triangles <= 16);
 }
-// --- truck/sedan: no near mesh, damage still works
-for (const type of ["truck", "car", "taxi"]) {
-  const v = buildTrafficVehicle(THREE, { type, detail: "low" });
-  check(`${type} setNearDetail is a safe no-op`,
-    v.userData.setNearDetail(5) === false && !v.userData.nearDetail);
+// --- truck/sedan/taxi: cabin+people near-only, damage still works
+for (const [type, show, hide, name] of [
+    ["truck", 20, 24, "truckCab"], ["car", 16, 20, "sedanCabin"],
+    ["taxi", 16, 20, "taxiCabin"]]) {
+  const v = buildTrafficVehicle(THREE, { type, detail: "low", color: 0xc62828 });
+  const u = v.userData;
+  const farDraws = visibleOf(v).length;
+  check(`${type} cabin hidden far, glass opaque`,
+    u.nearDetail?.name === name && u.nearDetail.visible === false &&
+    u.glassMat && !u.glassMat.transparent && u.nearDetailOn === false);
+  check(`${type} cabin shows at ${show}m, one extra draw, glass opens`,
+    u.setNearDetail(show) === true && u.nearDetail.visible === true &&
+    u.glassMat.transparent === true && visibleOf(v).length === farDraws + 1);
+  check(`${type} hysteresis hides at ${hide}m`,
+    u.setNearDetail(show + 2) === true && u.setNearDetail(hide) === false &&
+    u.nearDetail.visible === false && !u.glassMat.transparent);
   check(`${type} damage overlay toggles`,
-    v.userData.setDamageVisual(60, "low").visible === true &&
-    v.userData.setDamageVisual(0, "low").visible === false);
+    u.setDamageVisual(60, "low").visible === true &&
+    u.setDamageVisual(0, "low").visible === false);
+}
+// neighbour sedan glass stays opaque (per-car clone, shared cache safe)
+{
+  const a = buildTrafficVehicle(THREE, { type: "taxi", detail: "low", color: 0xf9a825 });
+  const b = buildTrafficVehicle(THREE, { type: "taxi", detail: "low", color: 0xf9a825 });
+  a.userData.setNearDetail(true);
+  check("neighbour taxi glass stays opaque",
+    a.userData.glassMat !== b.userData.glassMat && !b.userData.glassMat.transparent);
+  const before = a.userData.dispose();
+  check("taxi dispose frees head/tail/glass-clone/near material+geometry",
+    before.materials === 4 && before.geometries >= 2 && a.userData.dispose().materials === 0);
+  b.userData.dispose();
+}
+// player/high sedan: no near mesh (full interior already), safe no-op
+{
+  const v = buildTrafficVehicle(THREE, { type: "taxi", detail: "high" });
+  check("high taxi setNearDetail is a safe no-op",
+    v.userData.setNearDetail(5) === false && !v.userData.nearDetail);
 }
 // --- near-detail triangle budgets (rows: box 12, cylinder seg*4)
 const rowTris = rows => rows.reduce((n, r) =>
   n + (r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4), 0);
 const interiorTris = rowTris(_PARTS_FOR_TEST.microbusInteriorParts());
 const riderTris = rowTris(_PARTS_FOR_TEST.riderParts());
-console.log("interior tris", interiorTris, "rider tris", riderTris);
-check("interior under 600 tris, one draw", interiorTris > 200 && interiorTris < 600);
-check("rider under 600 tris, one draw", riderTris > 150 && riderTris < 600);
+const motoTris = riderTris + rowTris(_PARTS_FOR_TEST.motorcycleDetailParts());
+const sedanTris = rowTris(_PARTS_FOR_TEST.sedanNearParts(false, 7));
+const taxiTris = rowTris(_PARTS_FOR_TEST.sedanNearParts(true, 7));
+const truckTris = rowTris(_PARTS_FOR_TEST.truckNearParts());
+console.log("near tris bus", interiorTris, "moto", motoTris,
+  "sedan", sedanTris, "taxi", taxiTris, "truck", truckTris);
+// Near-only budgets (one merged draw each, hidden past 16-32 m):
+// bus carries driver + 4 passengers + dressing, moto gauges/detail.
+check("microbus near under 1700 tris, one draw", interiorTris > 900 && interiorTris < 1700);
+check("motorcycle near under 900 tris, one draw", motoTris > 500 && motoTris < 900);
+check("sedan near under 950 tris", sedanTris > 400 && sedanTris < 950);
+check("taxi near = sedan + meter/phone/beads", taxiTris > sedanTris && taxiTris < 1050);
+check("truck near under 550 tris", truckTris > 250 && truckTris < 550);
+check("microbus people rows present (driver+passengers)",
+  _PARTS_FOR_TEST.microbusPeopleParts().length >= 60);
+check("sedan seed varies the cabin (not clones)",
+  JSON.stringify(_PARTS_FOR_TEST.sedanNearParts(false, 1)) !==
+  JSON.stringify(_PARTS_FOR_TEST.sedanNearParts(false, 2)));
 
 // --- passenger voice: options, none default, deterministic plan
 check("default option is none (nothing imposed)",

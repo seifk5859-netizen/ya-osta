@@ -38,25 +38,122 @@ export const HERO = Object.freeze({
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : 0));
 const lerp = (a, b, t) => a + (b - a) * t;
 
-/* زوايا السواقة: steer -1..1 (اتفاق index)، gearT 0=إيد على الطارة
-   1=إيد على الفتيس. الطارة بتلف steer*2.2 راديان والإيدين بيتبعوها
-   تقريبيًا بجيب/تمام زاوية اللف على الكتف والساعد. */
-export function driveAngles(steer = 0, gearT = 0) {
-  const s = clamp(steer, -1, 1), g = clamp(gearT, 0, 1);
-  const wheel = s * 2.2, sw = Math.sin(wheel), cw = Math.cos(wheel);
+/* زوايا السواقة بـIK عظمتين حقيقي (قياس FK قبلها: الرسغان كانا
+   على بعد ~0.40م من مركز الطارة — برّه الطارة نفسها بـ21سم،
+   وإيد الفتيس على بعد 0.35م من المقبض، لأن rotation.z بإشارة
+   الانتشار لا الإمساك). هنا الهدف نقطة رسغ خلف الطارة بـ7سم
+   ناحية السائق على نفس زاوية لفّها الفعلية في index
+   (rotation.z=-steer*2.4 وميل حامل -0.42 في car_model)،
+   والكوع يتحل بقانون جيب التمام بقطب أسفل/للخارج/للخلف.
+   steer -1..1، gearT 0=إيد داخلية على الطارة 1=على الفتيس،
+   opts: throttle/brake/clutch 0..1 للدواسات، pitch/roll حركة
+   عربية -1..1 (فرملة/ملف) لجذع السائق. كلها حساب نقي. */
+const SY = HERO.height / 1.72;
+const carToLocal = ([x, y, z]) => [ // عربية -> شخصية (لف π + مقياس)
+  -(x - HERO.seat.x) / SY, (y - HERO.seat.y) / SY, -(z - HERO.seat.z) / SY];
+function rimWristCar(baseAngle, steer) {
+  const th = baseAngle - steer * 2.4, r = HERO.wheel.radius;
+  const lx = r * Math.cos(th), ly = r * Math.sin(th);
+  return [HERO.wheel.x + lx,
+    HERO.wheel.y + ly * Math.cos(0.42),
+    HERO.wheel.z - ly * Math.sin(0.42) + 0.07]; // رسغ خلف الطارة ناحية السائق
+}
+const GEAR_WRIST_CAR = [HERO.gearKnob.x, HERO.gearKnob.y + 0.075, HERO.gearKnob.z + 0.045];
+const ARM_L1 = 0.29, ARM_L2 = 0.26; // عضد/ساعد person.mjs
+function solveArm(shoulder, target, pole) {
+  const d = [target[0] - shoulder[0], target[1] - shoulder[1], target[2] - shoulder[2]];
+  let dist = Math.hypot(...d);
+  const maxD = ARM_L1 + ARM_L2 - 0.012, minD = 0.16;
+  const clamped = Math.max(minD, Math.min(maxD, dist));
+  const axis = dist > 1e-9 ? d.map(v => v / dist) : [0, -1, 0];
+  const wrist = shoulder.map((v, i) => v + axis[i] * clamped);
+  const a = (ARM_L1 ** 2 - ARM_L2 ** 2 + clamped ** 2) / (2 * clamped);
+  const h = Math.sqrt(Math.max(0, ARM_L1 ** 2 - a * a));
+  const pd = pole[0] * axis[0] + pole[1] * axis[1] + pole[2] * axis[2];
+  let perp = pole.map((v, i) => v - axis[i] * pd);
+  const pl = Math.hypot(...perp) || 1; perp = perp.map(v => v / pl);
+  const elbow = shoulder.map((v, i) => v + axis[i] * a + perp[i] * h);
+  const dir = (from, to) => { const v = to.map((c, i) => c - from[i]);
+    const l = Math.hypot(...v) || 1; return v.map(c => c / l); };
+  return { wrist, elbow, upperDir: dir(shoulder, elbow),
+    foreDir: dir(elbow, wrist), reachError: Math.abs(dist - clamped) };
+}
+/* اتجاه عظمة ابنها أسفلها (0,-1,0) -> أويلر XYZ بـy=0:
+   R=Rx(x)Rz(z) يرسل (0,-1,0) إلى (sin z, -cos z cos x, -cos z sin x) */
+const eulerForDir = d => ({ x: Math.atan2(-d[2], -d[1]),
+  z: Math.asin(Math.max(-1, Math.min(1, d[0]))) });
+/* مصفوفة دوران الصدر Rx*Ry*Rz وترانسبوزها لفكها عن الاتجاهات */
+function chestMatrix(cxA, cyA, czA) {
+  const cx = Math.cos(cxA), sx = Math.sin(cxA), cy = Math.cos(cyA),
+    sy = Math.sin(cyA), cz = Math.cos(czA), sz = Math.sin(czA);
+  return [
+    [cy * cz, -cy * sz, sy],
+    [cx * sz + sx * sy * cz, cx * cz - sx * sy * sz, -sx * cy],
+    [sx * sz - cx * sy * cz, sx * cz + cx * sy * sz, cx * cy]];
+}
+const matVec = (M, v) => M.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+const matTVec = (M, v) => [0, 1, 2].map(i =>
+  M[0][i] * v[0] + M[1][i] * v[1] + M[2][i] * v[2]);
+function armAngles(shoulder, target, pole, chestM) {
+  const ik = solveArm(shoulder, target, pole);
+  const upper = eulerForDir(matTVec(chestM, ik.upperDir));
+  /* اتجاه الساعد في إطار العضد الكلي: (R_chest*R_upper)^T * foreDir
+     — فك العضد وحده كان يبعد الرسغ 7سم عند لف الصدر */
+  const upperM = chestMatrix(upper.x, 0, upper.z);
+  const total = chestM.map((r, i) => r.map((_, j) =>
+    chestM[i][0] * upperM[0][j] + chestM[i][1] * upperM[1][j]
+    + chestM[i][2] * upperM[2][j]));
+  const fore = eulerForDir(matTVec(total, ik.foreDir));
+  return { upper, fore, wrist: ik.wrist, elbow: ik.elbow,
+    reachError: ik.reachError };
+}
+export function driveAngles(steer = 0, gearT = 0, opts = {}) {
+  const s = clamp(steer, -1, 1), g0 = clamp(gearT, 0, 1);
+  const g = g0 * g0 * (3 - 2 * g0); // انتقال ناعم بلا قفزة سرعة
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const pitch = clamp(o.pitch ?? 0, -1, 1), roll = clamp(o.roll ?? 0, -1, 1);
+  const chestX = 0.10 + pitch * 0.07 + Math.abs(s) * Math.abs(s) * 0.09; // يميل لقدام عند آخر اللفة فيصل بلا إعادة مسك
+  const chestY = -s * 0.26; // كتف اليد العابرة يقدم مع اللفة فيصل للطارة عند آخرها
+  const chestZ = roll * 0.06;
+  // كتفان محليان بـFK دقيق: أصل الصدر (0,1.22,0) + دوران الصدر
+  // في إزاحة الكتف (±0.192,0.20,0) — تقريب yaw وحده كان يبعد
+  // الرسغ 44مم عن الطارة عند آخر اللفة
+  const chestM = chestMatrix(chestX, chestY, chestZ);
+  const shoulder = side => {
+    const off = matVec(chestM, [side * 0.192, 0.20, 0]);
+    return [off[0], 1.22 + off[1], off[2]];
+  };
+  // داخلية = L (ناحية الفتيس بعد لف π)، خارجية = R
+  const rimIn = carToLocal(rimWristCar(0, s));
+  const rimOut = carToLocal(rimWristCar(Math.PI, s));
+  const gearW = carToLocal(GEAR_WRIST_CAR);
+  const lift = Math.sin(g * Math.PI) * 0.055; // الإيد تعلو فوق الكونسول في الطريق
+  const targetIn = rimIn.map((v, i) => v + (gearW[i] - v) * g + (i === 1 ? lift : 0));
+  const inArm = armAngles(shoulder(-1), targetIn, [-0.35, -1, -0.30], chestM);
+  const outArm = armAngles(shoulder(1), rimOut, [0.55, -1, -0.30], chestM);
+  const thr = clamp(o.throttle ?? 0, 0, 1), brk = clamp(o.brake ?? 0, 0, 1);
+  const clu = clamp(o.clutch ?? 0, 0, 1);
   return {
-    wheel,
-    hipsY: 0.94, // قبل إزاحة المقعد في group.position
-    thighX: -1.42, shinX: 1.34, footX: 0.10, // قعدة: فخذ أفقي، ساق نازلة
-    chestX: 0.10, headY: -s * 0.22, // ميل خفيف لقدام وبص مع اللفة
-    /* الإيد الداخلية (handL بعد لف π) على الطارة وبتنزل للفتيس بدمج g */
-    upperArmLX: lerp(-0.95 - 0.28 * sw, -0.48, g),
-    upperArmLZ: lerp(-0.34 + 0.20 * (1 - cw), 0.10, g),
-    forearmLX: lerp(-0.38 + 0.22 * sw, -0.72, g),
-    /* الإيد الخارجية ثابتة على الطارة وبتطلع/تنزل مع لفها */
-    upperArmRX: -0.95 + 0.28 * sw,
-    upperArmRZ: 0.34 - 0.20 * (1 - cw),
-    forearmRX: -0.38 - 0.22 * sw,
+    wheel: s * 2.4,
+    hipsY: 0.94,
+    thighX: -1.42, shinX: 1.34,
+    /* دواسات: قدم داخلية (L بعد اللف = يمين السائق) بنزين/فرامل،
+       خارجية دبرياش — الكاحل يشتغل والركبة تتبع قليلًا */
+    footLX: 0.10 - thr * 0.22 - brk * 0.10,
+    shinLX: 1.34 - brk * 0.06,
+    footRX: 0.10 - clu * 0.30,
+    shinRX: 1.34 - clu * 0.14,
+    thighRX: -1.42 + clu * 0.05,
+    chestX, chestY, chestZ, headY: -s * 0.22 - chestY * 0.5,
+    headZ: -roll * 0.08, headX: pitch * 0.04,
+    upperArmLX: inArm.upper.x, upperArmLZ: inArm.upper.z,
+    forearmLX: inArm.fore.x, forearmLZ: inArm.fore.z,
+    upperArmRX: outArm.upper.x, upperArmRZ: outArm.upper.z,
+    forearmRX: outArm.fore.x, forearmRZ: outArm.fore.z,
+    wristIn: inArm.wrist, wristOut: outArm.wrist,
+    elbowIn: inArm.elbow, elbowOut: outArm.elbow,
+    reachErrorIn: inArm.reachError, reachErrorOut: outArm.reachError,
+    gearBlend: g,
   };
 }
 
@@ -101,24 +198,34 @@ export function makeHero(THREE) {
   return hero;
 }
 
-export function poseHeroDrive(hero, steer = 0, gearT = 0) {
-  const b = hero.userData.bones, a = driveAngles(steer, gearT);
+export function poseHeroDrive(hero, steer = 0, gearT = 0, opts = {}) {
+  const b = hero.userData.bones, a = driveAngles(steer, gearT, opts);
   resetBones(b);
   b.hips.position.y = hero.userData.baseHipsY;
-  b.thighL.rotation.x = a.thighX; b.thighR.rotation.x = a.thighX;
+  b.thighL.rotation.x = a.thighX; b.thighR.rotation.x = a.thighRX;
   b.thighL.rotation.z = -0.06; b.thighR.rotation.z = 0.06;
-  b.shinL.rotation.x = a.shinX; b.shinR.rotation.x = a.shinX;
-  b.footL.rotation.x = a.footX; b.footR.rotation.x = a.footX;
-  b.chest.rotation.x = a.chestX; b.head.rotation.y = a.headY;
+  b.shinL.rotation.x = a.shinLX; b.shinR.rotation.x = a.shinRX;
+  b.footL.rotation.x = a.footLX; b.footR.rotation.x = a.footRX;
+  b.chest.rotation.x = a.chestX; b.chest.rotation.y = a.chestY;
+  b.chest.rotation.z = a.chestZ;
+  b.head.rotation.y = a.headY; b.head.rotation.z = a.headZ;
+  b.head.rotation.x = a.headX;
   b.upperArmL.rotation.x = a.upperArmLX; b.upperArmL.rotation.z = a.upperArmLZ;
-  b.forearmL.rotation.x = a.forearmLX;
+  b.forearmL.rotation.x = a.forearmLX; b.forearmL.rotation.z = a.forearmLZ;
   b.upperArmR.rotation.x = a.upperArmRX; b.upperArmR.rotation.z = a.upperArmRZ;
-  b.forearmR.rotation.x = a.forearmRX;
+  b.forearmR.rotation.x = a.forearmRX; b.forearmR.rotation.z = a.forearmRZ;
+  /* رسغ يلتف مع الطارة: كف على الأنبوب لا على حافته، وعلى
+     الفتيس كف من فوق المقبض */
+  b.handL.rotation.x = -0.35 + a.gearBlend * 0.25;
+  b.handL.rotation.z = 0.30 * (1 - a.gearBlend);
+  b.handR.rotation.x = -0.35; b.handR.rotation.z = -0.30;
   // قبضة طارة أغلق: عقلات وسطى/بعيدة تلف حوالين أنبوب ~32مم
   // والخنصر الأقصر يثني أكثر، وإبهام يقابل فوق وجه الطارة لا جنبها
   const wheelGrip = [[0.74,0.94,0.54],[0.82,1.02,0.60],[0.90,1.10,0.66],[0.98,1.18,0.72]];
   curlHand(b, 'R', wheelGrip, [0.42,0.46,0.30]);
-  curlHand(b, 'L', wheelGrip.map(f=>f.map(v=>v*(1-gearT*0.18))), [0.42,0.46,0.30]);
+  const gearGrip = [[0.62,0.72,0.42],[0.70,0.80,0.48],[0.78,0.88,0.54],[0.86,0.96,0.60]];
+  curlHand(b, 'L', wheelGrip.map((f, i) => f.map((v, j) =>
+    v + (gearGrip[i][j] - v) * a.gearBlend)), [0.42,0.46,0.30]);
   return a;
 }
 

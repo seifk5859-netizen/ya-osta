@@ -323,12 +323,24 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
 const LOW_KEEP_MATERIALS = new Set(["headLens", "redLens", "amberLens", "whitePlate", "glass"]);
 export function partsForDetail(detail, taxi = false) {
   if (detail !== "low") return PARTS.filter((row) => taxi || row[2] !== 2);
-  return PARTS.filter((row) => {
-    if (row[2] !== 0) return false;
-    if (LOW_KEEP_MATERIALS.has(MATERIALS[row[0]])) return true;
+  const rows = PARTS.filter((row) => {
     const maxDim = row[1] === 0 ? Math.max(row[6], row[7], row[8]) : Math.max(row[6] * 2, row[8]);
+    if (row[2] !== 0) {
+      // Traffic taxi must read as a taxi from far: keep the roof
+      // sign (group 2, y>1.44 around z=0.2) and the plate faces,
+      // merged into the existing material groups (+0 draw calls).
+      // Interior/meter/beads stay near-detail only (traffic_bodies).
+      if (!taxi || row[2] !== 2) return false;
+      if (row[4] > 1.44 && Math.abs(row[5] - 0.2) < 0.25) return true;
+      return LOW_KEEP_MATERIALS.has(MATERIALS[row[0]]) && maxDim >= 0.1;
+    }
+    if (LOW_KEEP_MATERIALS.has(MATERIALS[row[0]])) return true;
     return maxDim >= 0.1;
   });
+  // Cap taxi-kit cylinder segments on Low (door roundels are 28-seg
+  // in the generated list; 12 reads the same at traffic distance).
+  return taxi ? rows.map((row) => row[2] === 2 && row[1] === 1 && row[9] > 12
+    ? [...row.slice(0, 9), 12, ...row.slice(10)] : row) : rows;
 }
 
 export function buildCar(THREE, opts = {}) {

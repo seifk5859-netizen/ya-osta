@@ -740,7 +740,7 @@ console.log('atlas deferral PASS');
 
 /* جولة 07:27 (12 مراجعة): قبضة موزعة، مقدمة حذاء، ياقة بارزة، ظهر ذيل حر */
 {
-  assert.ok(Math.abs(WALK_STRIDE - 1.082) < 1e-9, 'عقد طول خطوة المشي');
+  assert.ok(Math.abs(WALK_STRIDE - 1.148) < 1e-9, 'عقد طول خطوة المشي');
   const gripP = rig(); posePhone(gripP, 0);
   const b = gripP.userData.bones;
   assert.ok(Math.abs(b.index2R.rotation.z) > 0.25

@@ -53,6 +53,10 @@ export function planPassengerVoice(id, kind = "sample") {
       delay, dur,
       freq, freqEnd: freq + (next - freq) * 0.55,
       formant: opt.formant * (0.88 + (i % 3) * 0.14),
+      /* فورمانت ثانٍ أضعف: صوت مذبذب بفورمانت واحد يقرأ صفارة،
+         والثاني عند ~2.4× يقرأ تجويف فم. هجوم مقطع أقصر للسريع. */
+      formant2: Math.min(2600, opt.formant * (2.1 + (i % 3) * 0.3)),
+      attack: 0.032 / opt.rate,
       gain: opt.gain * (i === phrase.length - 1 ? 0.82 : 1),
       wobble: opt.wobble ?? 0,
     };

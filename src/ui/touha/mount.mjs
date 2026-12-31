@@ -348,6 +348,7 @@ export function mountTouhaSlice(opts = {}) {
         audioFrame.engineOn = hasAudio ? (hostPaused ? undefined : (fr.engineOn ?? (foot ? false : true))) : undefined; // r73 بوز لا يطفئ الإشعال في اللقطة: فكه كان يكرنك مارش تاني والموبايل مفتوح // r65: بوز مضيف والموبايل مفتوح لا صوت قيادة ورا القائمة
         audioFrame.rpm = hasAudio && !hostPaused ? rpm : undefined; audioFrame.gear = hostPaused ? undefined : gear; /* r78 بوز مضيف: لا موتور/نقلة ورا القائمة */ audioFrame.gearSound = !teleport && !foot; // r69 // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
         audioFrame.load = smoothLoad;
+        audioFrame.speed01 = Number.isFinite(speedAbs) ? Math.min(1, speedAbs / 44) : 0; // سرعة طريق لضجيج كاوتش/هوا في الموتور
         audioFrame.cabin = fr.cabin ?? fr.insideCar ?? (foot ? 0 : hasAudio ? 0.72 : undefined);
         audioFrame.engineDist = fr.engineDist; audioFrame.starterSound = !foot;
         audioFrame.hornHeld = (foot || hostPaused) ? false : fr.hornHeld ?? inp?.hornHeld ?? false;

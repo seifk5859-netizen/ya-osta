@@ -83,9 +83,9 @@ test('city builds in batches with monotonic progress, same draw calls', async ()
   assert.equal(progress.at(-1), 1);
   for (let i = 1; i < progress.length; i++)
     assert.ok(progress[i] > progress[i - 1], `progress ${progress}`);
-  // 79 = meshes بعد تقسيم خلايا 120م (فتحات/ترم/بلكونة/تجويف)؛
+  // 71 = meshes بعد تقسيم خلايا 120م ودمج الثوابت (شريحة مدينة+أداء)؛
   // المرسوم فعليًا أقل مثلثات بالـfrustum/مسافة Low (city.test).
-  assert.ok(city.stats.drawCalls <= 79, `drawCalls ${city.stats.drawCalls}`);
+  assert.ok(city.stats.drawCalls <= 71, `drawCalls ${city.stats.drawCalls}`);
   city.dispose();
 });
 
@@ -151,17 +151,20 @@ test('traffic shares geometry/materials; dispose keeps the fleet alive', () => {
   const sedanA = buildTrafficVehicle(THREE, { type: 'car', color: 0xc62828, detail: 'low' });
   const sedanB = buildTrafficVehicle(THREE, { type: 'car', color: 0xc62828, detail: 'low' });
   assert.deepEqual(
-    meshes(sedanA).filter(m => m !== sedanA.userData.damageOverlay).map(m => m.geometry),
-    meshes(sedanB).filter(m => m !== sedanB.userData.damageOverlay).map(m => m.geometry));
+    meshes(sedanA).filter(m => m !== sedanA.userData.damageOverlay
+      && m !== sedanA.userData.nearDetail).map(m => m.geometry),
+    meshes(sedanB).filter(m => m !== sedanB.userData.damageOverlay
+      && m !== sedanB.userData.nearDetail).map(m => m.geometry));
   const before = { ...counts };
   a.userData.dispose();
   sedanA.userData.dispose();
   // Shared body geo survives; only per-vehicle near/damage geo frees
-  // (microbus interior + overlay, sedan overlay).
-  assert.equal(counts.geoDispose - before.geoDispose, 3);
-  assert.equal(counts.matDispose - before.matDispose, 5); // bus head/tail/glass + sedan head/tail
+  // (microbus interior + overlay, sedan cabin + overlay).
+  assert.equal(counts.geoDispose - before.geoDispose, 4);
+  // bus head/tail/glass + sedan head/tail/glass-clone/cabin material
+  assert.equal(counts.matDispose - before.matDispose, 7);
   a.userData.dispose(); // idempotent
-  assert.equal(counts.matDispose - before.matDispose, 5);
+  assert.equal(counts.matDispose - before.matDispose, 7);
   b.userData.dispose();
   sedanB.userData.dispose();
 });

@@ -1468,20 +1468,30 @@ const RELAXED = [[0.18, 0.25, 0.10], [0.24, 0.32, 0.14], [0.29, 0.38, 0.18], [0.
 
 /* مشية: فخذ ±0.38، كتف معاكس ±0.30، ركبة تنثني في طور التأرجح،
    دوران حوض/صدر متعاكس واهتزاز عمودي — بدل أرجحة كبسولات ±0.55. */
-export const WALK_STRIDE = 1.082; // طول دورة المشي عند amp=1: phase += dt*speed/(WALK_STRIDE/2π) (07:27)
+export const WALK_STRIDE = 1.148; // دورة خطوتين مقاسة FK عند amp=1: مدى قدم 0.574م×2 (كانت 1.082 بلا قياس فتنزلق 6%)
+/* دورة المشي الفعلية مع السعة (FK: amp .8→0.932م، 1→1.148،
+   1.2→1.342، 1.4→1.538): phase += dist*2π/walkCycleFor(amp)
+   فلا انزلاق قدم مهما كانت السرعة، والسعة من السرعة نفسها. */
+export const walkCycleFor = amp => WALK_STRIDE
+  * Math.pow(Math.max(0.2, Math.min(1.45, Number.isFinite(amp) ? amp : 1)), 0.9);
+export const walkAmpForSpeed = speed => Math.max(0.7, Math.min(1.4,
+  (Number.isFinite(speed) ? Math.abs(speed) : 1.4) / 1.4));
 export function poseWalk(person, phase, amp = 1) {
   const b = person.userData.bones;
   hidePhone(person);
   resetPose(b);
-  const A = Math.max(0, Math.min(1, Number.isFinite(amp) ? amp : 1)); // سعة بسرعة الجسم: عند الانعكاف تقف الرجلان معًا لا مشي في المكان
-  const s = Math.sin(phase) * A, c = Math.cos(phase) * A;
-  const gait = A * (0.75 * (2 / Math.PI) * Math.asin(Math.max(-1, Math.min(1, Math.sin(phase))))
-    + 0.25 * Math.sin(phase)); // موجة شبه خطية: سرعة قدم ارتكاز أقرب لتقدم الجسم (07:42)
+  const A = Math.max(0, Math.min(1.45, Number.isFinite(amp) ? amp : 1)); // سعة بسرعة الجسم حتى جري خفيف
+  const s = Math.sin(phase) * Math.min(1, A), c = Math.cos(phase) * Math.min(1, A);
+  /* موجة فخذ مشكّلة بتوافقية ثالثة: طرح 0.12*sin(3phase)
+     يفلطح سرعة الارتكاز ويبقي الذروة؛ موجة 07:42 شبه الخطية
+     كانت تغوص بالنعل 10.5مم تحت الأرض (فحص FK) فاستُبدلت. */
+  const gait = (Math.sin(phase) - 0.12 * Math.sin(3 * phase)) / 1.12 * A;
+  const shinA = A <= 1 ? A : 1 + 0.55 * (A - 1); // ركبة الجري لا تضرب الكعب في المؤخرة
   b.thighL.rotation.x = -0.34 * gait;
   b.thighR.rotation.x = 0.34 * gait;
   // الركبة تنثني في التأرجح لا في الوقوف: ذروة الثني منتصف التأرجح
-  b.shinL.rotation.x = 0.04 + 0.70 * A * Math.pow(Math.max(0, Math.sin(phase - 4.65)), 2.0); // نبضة أضيق تنتهي قبل ضرب الكعب (07:27)
-  b.shinR.rotation.x = 0.04 + 0.70 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 4.65)), 2.0);
+  b.shinL.rotation.x = 0.04 + 0.70 * shinA * Math.pow(Math.max(0, Math.sin(phase - 4.65)), 2.0); // نبضة أضيق تنتهي قبل ضرب الكعب (07:27)
+  b.shinR.rotation.x = 0.04 + 0.70 * shinA * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 4.65)), 2.0);
   /* معامل ساق أكبر بلا حد دفع: القدم كانت تجرّ إصبعها 34مم
      تحت الأرض في التأرجح (فحص FK) */
   b.footL.rotation.x = -0.75 * b.thighL.rotation.x - 0.80 * b.shinL.rotation.x;
@@ -1507,7 +1517,7 @@ export function poseWalk(person, phase, amp = 1) {
   const sway = 0.05 * s;
   curlHand(b, 'L', RELAXED.map(c => c.map(v => v + sway)), [0.18, 0.22, 0.12], null, 1);
   curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12], null, 1);
-  b.hips.position.y = person.userData.baseHipsY - 0.020 * A + 0.014 * A * Math.cos(2 * phase); // كعب/إصبع أقرب للأرض عند الضرب/الدفع (07:42)
+  b.hips.position.y = person.userData.baseHipsY - 0.010 * A + 0.004 * A * Math.cos(2 * phase); // هبوط أقل فلا غوص نعل منتصف الارتكاز (FK)
   return b;
 }
 
@@ -1576,6 +1586,17 @@ export function poseSit(person, t = 0, opts = {}) {
     ? Math.max(0.16, Math.min(0.60, opts.seatHeight)) : 0.45;
   const lean = Number.isFinite(opts?.lean)
     ? Math.max(0, Math.min(0.65, opts.lean)) : 0;
+  /* حركة عربية: pitch موجب = فرملة (الجسم يندفع لقدام)، سالب =
+     تسارع (يرجع للمسند)؛ roll موجب = ميل لليمين في ملف شمال.
+     المضيف يمرر قيمًا منعّمة -1..1؛ بلا opts الوضعية كما كانت. */
+  const mPitch = Number.isFinite(opts?.motion?.pitch)
+    ? Math.max(-1, Math.min(1, opts.motion.pitch)) : 0;
+  const mRoll = Number.isFinite(opts?.motion?.roll)
+    ? Math.max(-1, Math.min(1, opts.motion.roll)) : 0;
+  const duck = Number.isFinite(opts?.duck)
+    ? Math.max(0, Math.min(1, opts.duck)) : 0; // وطّي دخول/خروج باب
+  const headYaw = Number.isFinite(opts?.headYaw)
+    ? Math.max(-0.9, Math.min(0.9, opts.headYaw)) : null;
   const seat = seatWorld / sy; // ارتفاع الكرسي عالمي، والعظام محلية
   const hipY = seat + 0.12; // أسفل الحوض 140مم تحت المفصل: 0.11 كانت تغوص 30مم في المقعد
   const kneeY = 0.08 + 0.39 * Math.cos(0.10);
@@ -1591,24 +1612,34 @@ export function poseSit(person, t = 0, opts = {}) {
   b.footR.rotation.x = -0.04 + 0.07 * Math.max(0, Math.sin(t * 2.6)) ** 2; // هز قدم خفيف
   b.footL.rotation.y = -0.10;
   b.footR.rotation.y = 0.14;
-  b.hips.rotation.x = 0.04 + lean * 0.25;
-  b.spine.rotation.x = 0.05 + lean * 0.35;
-  b.chest.rotation.x = 0.04 + lean * 0.40 + 0.010 * breath;
-  if (b.neck) b.neck.rotation.x = -lean * 0.30;
-  b.head.rotation.y = 0.16 * Math.sin(t * 0.35); // بيتفرج على الشارع
-  b.head.rotation.x = 0.03 - lean * 0.25; // تعويض: الوجه لقدام لا لتحت
+  const dynLean = lean + duck * 0.34 + mPitch * 0.13;
+  b.hips.rotation.x = 0.04 + dynLean * 0.25;
+  b.hips.rotation.z = mRoll * 0.05;
+  b.spine.rotation.x = 0.05 + dynLean * 0.35;
+  b.spine.rotation.z = mRoll * 0.07;
+  b.chest.rotation.x = 0.04 + dynLean * 0.40 + 0.010 * breath;
+  b.chest.rotation.z = mRoll * 0.09;
+  b.chest.rotation.y = mRoll * 0.05; // كتف يقدم مع الميل لا لوح صلب
+  if (b.neck) { b.neck.rotation.x = -dynLean * 0.30; b.neck.rotation.z = -mRoll * 0.06; }
+  b.head.rotation.y = headYaw ?? 0.16 * Math.sin(t * 0.35); // بيتفرج على الشارع أو ناحية الباب
+  b.head.rotation.x = 0.03 - dynLean * 0.25 + mPitch * 0.05; // تعويض: الوجه لقدام لا لتحت
+  b.head.rotation.z = -mRoll * 0.10; // الراس تثبّت أفقها ضد ميل الجسم
   if (opts?.handsOnThighs === false) {
     b.upperArmL.rotation.z = -0.16;
     b.upperArmR.rotation.z = 0.16;
     b.forearmL.rotation.x = -0.18;
     b.forearmR.rotation.x = -0.18;
   } else {
-    b.upperArmL.rotation.x = 0.02 - lean * 0.45; // مع الميلان الكف يفضل على الفخذ
-    b.upperArmR.rotation.x = 0.06 - lean * 0.45;
+    b.upperArmL.rotation.x = 0.02 - dynLean * 0.45; // مع الميلان الكف يفضل على الفخذ
+    b.upperArmR.rotation.x = 0.06 - dynLean * 0.45;
+    /* فرملة جامدة: الكفان يضغطان الفخذين والساعد يشتد؛ ملف:
+       إيد جهة الميل تسند أكتر — لا راكب تمثال في عربية بتتحرك */
+    const brace = Math.max(0, mPitch);
+    b.forearmL.rotation.x = -0.88 - brace * 0.10 - Math.max(0, -mRoll) * 0.08;
+    b.forearmR.rotation.x = -0.84 - brace * 0.10 - Math.max(0, mRoll) * 0.08;
     b.upperArmL.rotation.z = 0.08;
     b.upperArmR.rotation.z = -0.08;
-    b.forearmL.rotation.x = -0.88; // كف مسطحة على الفخذ
-    b.forearmR.rotation.x = -0.84;
+    // كف مسطحة على الفخذ (قيمتها فوق مع شد الفرملة/الملف)
     b.forearmL.rotation.y = 1.25; // كبّ الساعد: الكف لأسفل لا على حافتها
     b.forearmR.rotation.y = -1.25;
     b.handL.rotation.x = -0.45;
@@ -1617,7 +1648,7 @@ export function poseSit(person, t = 0, opts = {}) {
     curlHand(b, 'L', drape, [0.12, 0.16, 0.08]);
     curlHand(b, 'R', drape, [0.12, 0.16, 0.08]);
   }
-  b.hips.position.y = hipY;
+  b.hips.position.y = hipY - duck * 0.045; // يوطّي بجسمه كله تحت سقف الباب
   return b;
 }
 
@@ -1650,7 +1681,7 @@ export function poseTea(person, t = 0, opts = {}) {
    لأن البطل يمشي والموبايل مفتوح في يده (مسكة ×0.72). */
 export function posePhone(person, t = 0, opts = {}) {
   const b = opts?.seated ? poseSit(person, safeT(t), opts)
-    : Number.isFinite(opts?.walkPhase) ? poseWalk(person, opts.walkPhase)
+    : Number.isFinite(opts?.walkPhase) ? poseWalk(person, opts.walkPhase, opts.walkAmp ?? 1)
     : poseIdle(person, safeT(t));
   t = safeT(t);
   b.forearmL.rotation.y = 0; b.forearmR.rotation.y = 0;

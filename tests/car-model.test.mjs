@@ -51,6 +51,15 @@ check("low keeps lights/plates/glass", ["headLens", "redLens", "amberLens", "whi
   .every(name => low.filter(r => MATERIALS[r[0]] === name).length ===
                  ext.filter(r => MATERIALS[r[0]] === name).length));
 check("low has no interior/taxi kit", low.every(r => r[2] === 0));
+// Traffic taxi reads as a taxi from far: roof sign + plate faces
+// survive Low (merged, +0 draws), interior rows never do.
+const lowTaxi = partsForDetail("low", true);
+check("low taxi keeps roof sign", lowTaxi.some(r => r[2] === 2 && r[4] > 1.55));
+check("low taxi keeps plate faces", lowTaxi.some(r => r[2] === 2 &&
+  MATERIALS[r[0]] === "whitePlate" && Math.abs(r[5]) > 2.2));
+check("low taxi has no interior rows", lowTaxi.every(r => r[2] !== 1));
+check("low taxi kit cylinders capped at 12 seg",
+  lowTaxi.every(r => r[2] !== 2 || r[1] !== 1 || r[9] <= 12));
 check("high taxi includes kit, non-taxi excludes it",
   partsForDetail("high", true).length > partsForDetail("high", false).length);
 

@@ -21,7 +21,7 @@
  */
 import { CAST_IDS, makeCastMember } from './cast.mjs';
 import { poseIdle, poseWalk, poseWave, poseSit, poseTea,
-  posePhone, poseArmsCrossed } from './person.mjs';
+  posePhone, poseArmsCrossed, walkCycleFor, walkAmpForSpeed } from './person.mjs';
 import { whereAt } from '../home/family.mjs';
 import { neighborAt, NEIGHBORS } from '../home/neighbors.mjs';
 
@@ -279,7 +279,7 @@ export function castPlacement(id, hour, home, suppressed = null) {
 
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
-  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 4.2, ctx?.amp ?? 1), // طور بالمسافة لا بالزمن: لا انزلاق قدم (مراجعة 06:27)
+  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 5.47, ctx?.amp ?? 1), // احتياطي زمني بسرعة مشي 1.4م/ث على الدورة المقاسة
   wave: (m, t) => poseWave(m, t),
   sit: (m, t) => poseSit(m, t, { seatHeight: 0.45 }),
   tea: (m, t) => poseTea(m, t),
@@ -378,9 +378,10 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
         const dt = m.lastT === null ? 0 : Math.max(0, tt - m.lastT);
         const dist = m.lastPos && dt > 0 && dt < 2
           ? Math.hypot(x - m.lastPos[0], z - m.lastPos[1]) : 0;
-        m.walkPhase += Math.min(dist, 0.35) * 5.9; // دورة خطوتين ~1.06م
         const speed = dt > 0 ? dist / dt : 0;
-        m.walkAmp += (Math.min(1, speed / 0.7) - m.walkAmp) * Math.min(1, dt * 6 + 0.05);
+        m.walkAmp += (walkAmpForSpeed(speed) - m.walkAmp) * Math.min(1, dt * 6 + 0.05);
+        m.walkPhase += Math.min(dist, 0.35) * Math.PI * 2
+          / walkCycleFor(Math.max(0.35, m.walkAmp)); // طور بالمسافة على دورة السعة: لا انزلاق
         walkCtx = { phase: m.walkPhase, amp: m.walkAmp };
       } else m.walkAmp = 0;
       m.lastPos = [x, z]; m.lastT = tt;

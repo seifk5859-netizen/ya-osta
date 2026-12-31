@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -159,13 +159,15 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     if (x.isMesh) n++; (x.children || []).forEach(walk); }; walk(o); return n; };
   // تقسيم مكاني 120م (شريحة أداء Low): أثقل buckets (فتحات/ترم +
   // بلكونة/تجويف detail) لم تعد مدينة كاملة فالـfrustum يحجب خلف
-  // الكاميرا، وإخفاء مسافة Low يطفي الخلايا أبعد من 210م. عدد
-  // الـmeshes الكلي ارتفع (79) لكن المرسوم فعليًا أقل مثلثات
-  // بكثير: محاكاة frustum بورتريه مركز المدينة 110376 مثلثًا/36
-  // draw call قبلًا ← ~69956/45 بعدًا، وجنوب المدينة ~64788/42.
-  // السقوف هنا للعدد الكلي/الظاهر بالمسافة، لا ادعاء FPS.
-  city.setQuality('high'); assert.ok(count(city.group) <= 79, `high ${count(city.group)}`);
-  city.setQuality('low'); assert.ok(count(city.group) <= 57, `low ${count(city.group)}`);
+  // الكاميرا، وإخفاء مسافة Low يطفي الخلايا أبعد من 210م.
+  // شريحة مدينة+أداء بعدها: دمج بلاطات الأسطح في Mesh المباني
+  // وحجر الميادين/الأحمر الثابت وأعمدة كانوبي/كوبري في buckets
+  // قائمة، وحذف أغطية/وجوه مخفية، وواجهات أغنى (+6288 مثلثًا
+  // trim) — الصافي عدّاد كود: Low ‏57 mesh/108745 مثلثًا ←
+  // 49/106146 قبل frustum، ومركز 55/108265 ← 47/105666،
+  // وجنوب 46/83075 ← 38/78268. لا ادعاء FPS.
+  city.setQuality('high'); assert.ok(count(city.group) <= 71, `high ${count(city.group)}`);
+  city.setQuality('low'); assert.ok(count(city.group) <= 49, `low ${count(city.group)}`);
   assert.equal(city.stats.cellSize, 120);
   assert.ok(city.stats.chunks >= 40, `chunks ${city.stats.chunks}`);
   assert.ok(city.stats.chunkTris > 60000, `chunkTris ${city.stats.chunkTris}`);
@@ -177,7 +179,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   const south = city.updateCulling(0, 170);
   assert.ok(south.visibleTris < south.chunkTris * .7,
     `south ${south.visibleTris}/${south.chunkTris}`);
-  assert.ok(count(city.group) <= 48, `low south visible ${count(city.group)}`);
+  assert.ok(count(city.group) <= 40, `low south visible ${count(city.group)}`);
   // الرجوع لـhigh يعيد كل الخلايا (لا إخفاء مسافة خارج Low)
   city.setQuality('high');
   const highSouth = city.updateCulling(0, 170);
@@ -231,7 +233,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.shopAwningTexture,
     'assets/textures/shop-awning.webp');
   // كسر مربعات في trim: كتل سطح مائلة + حارات قطرية بلا draw calls
-  // جديدة (سقوف 79/57 فوق هي الحكم) وبلا مصدّمات من نوعهما.
+  // جديدة (سقوف 71/49 فوق هي الحكم) وبلا مصدّمات من نوعهما.
   assert.ok(city.stats.irregularAnnexes > 70,
     `annexes ${city.stats.irregularAnnexes}/${city.stats.irregularAnnexPlanned}`);
   assert.ok(city.stats.diagonalAlleySegs > 30,
@@ -240,6 +242,40 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     (city.stats.irregularAnnexes + city.stats.diagonalAlleySegs) * 12);
   assert.equal(city.plan.colliders.filter(k =>
     k.kind === 'annex' || k.kind === 'alley').length, 0);
+  // واجهات أغنى في trim: 4 صناديق/مبنى بلا draw calls جديدة
+  // (سقوف 71/49 فوق) وبلا مصدّمات من أنواعها.
+  assert.equal(city.stats.frontageBoxes, plan.buildings.length * 4);
+  assert.ok(city.stats.frontageVariants > 100,
+    `frontageVariants ${city.stats.frontageVariants}`);
+  assert.equal(city.stats.frontageTris, city.stats.frontageBoxes * 12);
+  assert.equal(city.plan.colliders.filter(k =>
+    ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
+});
+
+test('واجهات شارع: أعمدة ركن/حزام/تاج متفاوتة داخل حدود واجهتها وبلا مساس بالخطة', () => {
+  const fr = planStreetFrontage(plan);
+  assert.deepEqual(planStreetFrontage(plan).items, fr.items);
+  assert.equal(fr.items.length, plan.buildings.length * 4);
+  assert.ok(fr.variants > 100, `variants ${fr.variants}`);
+  for (const it of fr.items) {
+    const b = plan.buildings[it.building];
+    const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
+    assert.ok(Math.abs(it.u) + it.w / 2 <= span / 2 + 1e-9,
+      `${it.kind} خارج واجهة ${it.building}`);
+    assert.ok(it.protrusion <= .2, `${it.kind} بروز ${it.protrusion}`);
+    if (it.kind === 'pilaster') assert.ok(it.h <= b.h && it.y - it.h / 2 === 0);
+    if (it.kind === 'band') // فوق عتب المحل وتحت قاع اليافطة
+      assert.ok(it.y - it.h / 2 >= 3.24 && it.y + it.h / 2 <= 3.58);
+    if (it.kind === 'cap') // قاعدته على بلاطة السطح وطوله متفاوت
+      assert.ok(Math.abs(it.y - it.h / 2 - (b.h + .36)) < 1e-9);
+  }
+  assert.ok(new Set(fr.items.filter(i => i.kind === 'cap')
+    .map(i => i.w.toFixed(1))).size > 50, 'تيجان منتظمة');
+  assert.ok(new Set(fr.items.filter(i => i.kind === 'pilaster')
+    .map(i => i.h)).size >= 3, 'أعمدة بارتفاع واحد');
+  // الخطة الأصلية لا تتزحزح: لا مصدّمات/محلات جديدة من الواجهات
+  assert.deepEqual(validatePlacement(plan), []);
+  assert.equal(plan.colliders.filter(k => k.kind === 'crate').length, 0);
 });
 
 test('كتل سطح مائلة غير منتظمة داخل حدود مبناها، وحارات قطرية بره الأسفلت والمباني', () => {

@@ -246,6 +246,7 @@ function microbusInteriorParts() {
     for (const x of [-0.55, 0.43])
       p.push(B("fabric", x, 2.16, z + 0.32, 0.30, 0.15, 0.09, -0.08, 0, 0, SEAT_WORN));
   }
+  p.push(...microbusPeopleParts()); // driver + passengers + cabin dressing
   return p;
 }
 function riderParts(accent = 0xe86a17) {
@@ -262,6 +263,235 @@ function riderParts(accent = 0xe86a17) {
     ...pair(s => C("dark", s * 0.19, 0.77, 0.16, 0.072, 0.50, 8, 0.88, 0, s * 0.14, pants)),
     ...pair(s => C("dark", s * 0.24, 0.49, 0.015, 0.058, 0.30, 8, -0.26, 0, 0, pants)),
     ...pair(s => B("dark", s * 0.24, 0.36, -0.01, 0.09, 0.07, 0.24, 0, 0, 0, 0x22201e)), // boots
+  ];
+}
+
+
+// ---- seated people + Egyptian cabin detail (near only) --------------
+// One low-poly seated figure from merged rows: torso/head/arms/legs,
+// headwear variant (hair/scarf/cap/bald), optional phone/bag. Facing
+// -Z, hips at (x, z), cushion top at seatY, feet toward floorY.
+// ~124-160 tris per person, always inside the single near-detail
+// mesh, so people cost zero extra draw calls and vanish past the
+// near radius. No brands, no external models.
+const SKIN = [0xa9714b, 0x8d5a3b, 0xc08a5e, 0x7a4a2e];
+function seatedPerson(o) {
+  const { x, z, seatY, floorY = seatY - 0.42, shirt, pants = 0x2c3138,
+    skin = SKIN[0], head = "hair", headColor = 0x241a12,
+    driver = false, phone = false, bag = null, shins = true } = o;
+  const p = [
+    B("fabric", x, seatY + 0.30, z + 0.03, 0.38, 0.46, 0.24, 0.08, 0, 0, shirt), // torso
+    C("fabric", x, seatY + 0.62, z - 0.01, 0.105, 0.25, 7, 0, 0, 0, skin),       // head
+  ];
+  if (head === "hair")
+    p.push(B("fabric", x, seatY + 0.72, z + 0.03, 0.22, 0.11, 0.22, 0, 0, 0, headColor));
+  else if (head === "scarf") {
+    p.push(C("fabric", x, seatY + 0.63, z, 0.128, 0.30, 7, 0, 0, 0, headColor));
+    p.push(B("fabric", x, seatY + 0.38, z - 0.13, 0.27, 0.34, 0.05, 0.08, 0, 0, headColor)); // drape
+  } else if (head === "cap") {
+    p.push(C("fabric", x, seatY + 0.74, z, 0.118, 0.09, 7, 0, 0, 0, headColor));
+    p.push(B("fabric", x, seatY + 0.70, z - 0.17, 0.20, 0.025, 0.15, 0, 0, 0, headColor)); // brim
+  }
+  for (const s of [-1, 1]) {
+    p.push(B("fabric", x + s * 0.24, seatY + 0.34, z - 0.07, 0.11, 0.34, 0.11, 0.45, 0, s * 0.08, shirt)); // upper arm
+    if (driver) // forearms forward onto the wheel
+      p.push(B("fabric", x + s * 0.20, seatY + 0.24, z - 0.33, 0.09, 0.09, 0.38, 0, 0, 0, skin));
+    else // forearms resting on the lap
+      p.push(B("fabric", x + s * 0.17, seatY + 0.13, z - 0.24, 0.09, 0.08, 0.30, 0.12, 0, 0, skin));
+    p.push(B("fabric", x + s * 0.11, seatY + 0.01, z - 0.25, 0.15, 0.13, 0.44, -0.05, 0, 0, pants)); // thigh
+    if (shins) {
+      const drop = Math.max(0.18, seatY - floorY);
+      p.push(B("fabric", x + s * 0.11, seatY - drop / 2, z - 0.46, 0.12, drop, 0.12, 0.08, 0, 0, pants));
+      p.push(B("dark", x + s * 0.11, floorY + 0.035, z - 0.52, 0.12, 0.07, 0.26, 0, 0, 0, 0x22201e)); // shoe
+    }
+  }
+  if (phone) {
+    p.push(B("dark", x, seatY + 0.26, z - 0.36, 0.09, 0.16, 0.02, -0.45, 0, 0, 0x14181c));
+    p.push(B("lens", x, seatY + 0.265, z - 0.372, 0.07, 0.13, 0.006, -0.45, 0, 0, 0x9fd4e8)); // lit screen
+  }
+  if (bag != null)
+    p.push(B("fabric", x + 0.05, seatY + 0.16, z - 0.30, 0.30, 0.24, 0.13, 0.1, 0.2, 0, bag)); // bag on lap
+  return p;
+}
+
+// Microbus people + cabin dressing, appended to the interior rows:
+// driver at the wheel, front passenger, three bench passengers
+// (scarf/cap/phone/bag variants), fare tray with coins on the dash,
+// cassette, little dash fan, prayer beads on the mirror, hanging
+// grab straps, windscreen stickers. All near-only, one draw.
+function microbusPeopleParts() {
+  const p = [
+    ...seatedPerson({ x: -0.48, z: -1.55, seatY: 1.40, shirt: 0x33526b,
+      skin: SKIN[1], head: "cap", headColor: 0x1f3a5f, driver: true, shins: false }),
+    ...seatedPerson({ x: 0.48, z: -1.55, seatY: 1.40, shirt: 0x7a4a63,
+      skin: SKIN[2], head: "scarf", headColor: 0xd8cfc0, bag: 0x4a3520, shins: false }),
+    ...seatedPerson({ x: -0.52, z: -0.50, seatY: 1.40, shirt: 0x4a6741,
+      skin: SKIN[0], head: "hair", phone: true, shins: false }),
+    ...seatedPerson({ x: 0.48, z: 0.50, seatY: 1.40, shirt: 0xb8b0a0,
+      skin: SKIN[3], head: "bald", shins: false }),
+    ...seatedPerson({ x: -0.18, z: 1.50, seatY: 1.40, shirt: 0x8c3b2e,
+      skin: SKIN[1], head: "scarf", headColor: 0x33526b, bag: 0x22201e, shins: false }),
+    // fare tray + coins beside the driver (الأجرة على التابلوه)
+    B("dark", -0.05, 1.70, -2.18, 0.34, 0.035, 0.24, 0, 0, 0, 0x5a4632),
+    C("metal", -0.13, 1.725, -2.20, 0.035, 0.012, 7, 0, 0, 0, 0xd8c98a),
+    C("metal", -0.02, 1.725, -2.13, 0.030, 0.012, 7, 0, 0, 0, 0xc0c6cc),
+    C("metal", 0.07, 1.725, -2.22, 0.032, 0.012, 7, 0, 0, 0, 0xd8c98a),
+    // cassette deck + knobs in the dash face
+    B("dark", 0.28, 1.52, -2.06, 0.30, 0.11, 0.03, 0, 0, 0, 0x17181a),
+    B("lens", 0.28, 1.54, -2.045, 0.16, 0.045, 0.01, 0, 0, 0, 0xe8a33d),
+    ...pair(s => C("dark", 0.28 + s * 0.11, 1.48, -2.045, 0.022, 0.025, 7, Math.PI / 2, 0, 0, 0x3a3d40)),
+    // little dash fan (مروحة التابلوه)
+    C("dark", 0.68, 1.78, -2.16, 0.085, 0.04, 9, Math.PI / 2 - 0.3, 0, 0, 0x2b2d2f),
+    B("dark", 0.68, 1.66, -2.20, 0.04, 0.10, 0.04, 0, 0, 0, 0x2b2d2f),
+    // prayer beads hanging from the mirror (سبحة)
+    ...[0, 1, 2, 3, 4].map(i =>
+      B("lens", -0.06 + i * 0.03, 2.16 - Math.sin(i / 4 * Math.PI) * 0.07, -2.03,
+        0.024, 0.024, 0.024, 0, 0, 0, 0x8c5a2e)),
+    // hanging grab straps from the ceiling rails
+    ...[-0.35, 0.55, 1.45].flatMap(z => pair(s =>
+      B("dark", s * 0.72, 2.13, z, 0.03, 0.26, 0.015, 0, 0, 0, 0x3a3733))),
+    // windscreen corner stickers + aisle mat
+    B("lens", -0.72, 2.18, -2.30, 0.14, 0.10, 0.01, 0.47, 0, 0, 0x2e7d32),
+    B("lens", -0.72, 2.04, -2.36, 0.14, 0.08, 0.01, 0.47, 0, 0, 0xe8a33d),
+    B("dark", 0.42, 1.455, 0.55, 0.55, 0.015, 3.30, 0, 0, 0, 0x2e2c2a),
+  ];
+  return p;
+}
+
+// Motorcycle near detail beyond the rider: twin gauge pods with
+// needles, phone on a bar mount, levers/switchgear/cables, tank
+// cap, side panels, chain, rear shocks, front disc, kick lever,
+// delivery-box lid/reflector/label stripes (no brand). Near only.
+function motorcycleDetailParts() {
+  return [
+    // gauge cluster: two pods, faces, needles, bracket
+    ...pair(s => C("dark", s * 0.075, 1.06, -0.50, 0.052, 0.045, 9, Math.PI / 2 - 0.55, 0, 0, 0x17181a)),
+    ...pair(s => C("lens", s * 0.075, 1.075, -0.485, 0.044, 0.01, 9, Math.PI / 2 - 0.55, 0, 0, 0xf2ead2)),
+    B("lens", -0.075, 1.082, -0.478, 0.008, 0.036, 0.006, -0.55, 0, 0.7, 0xc01818), // speedo needle
+    B("lens", 0.075, 1.082, -0.478, 0.008, 0.036, 0.006, -0.55, 0, -0.4, 0xc01818),
+    B("dark", 0, 1.00, -0.50, 0.20, 0.03, 0.05, 0, 0, 0, 0x2b2d2f),
+    // phone on a handlebar mount (الخرايط قدام السواق)
+    B("dark", 0.16, 1.13, -0.44, 0.085, 0.15, 0.018, -0.5, 0, 0, 0x14181c),
+    B("lens", 0.16, 1.138, -0.432, 0.068, 0.13, 0.006, -0.5, 0, 0, 0x9fd4e8),
+    B("dark", 0.16, 1.05, -0.42, 0.03, 0.06, 0.03, 0, 0, 0, 0x2b2d2f),
+    // levers, switchgear, cables
+    ...pair(s => B("metal", s * 0.27, 1.02, -0.50, 0.16, 0.015, 0.03, 0, s * 0.35, 0, 0xc0c6cc)),
+    ...pair(s => B("dark", s * 0.20, 1.05, -0.42, 0.07, 0.05, 0.06, 0, 0, 0, 0x1c1c1e)),
+    ...pair(s => C("dark", s * 0.05, 0.82, -0.52, 0.011, 0.42, 5, 0.25, 0, s * 0.1, 0x17181a)),
+    // tank cap, side panels, seat strap
+    C("metal", 0, 1.005, -0.22, 0.045, 0.025, 9, 0.1, 0, 0, 0xc0c6cc),
+    ...pair(s => B("paint", s * 0.17, 0.58, 0.28, 0.03, 0.24, 0.44, -0.05, 0, 0, 0x8c1d24)),
+    B("dark", 0, 0.945, 0.42, 0.32, 0.02, 0.06, -0.05, 0, 0, 0x2b2d2f),
+    // chain, rear shocks, front disc + caliper, kick lever, stands
+    B("dark", -0.10, 0.36, 0.42, 0.03, 0.07, 0.62, 0.06, 0, 0, 0x2e2c2a),
+    ...pair(s => C("metal", s * 0.13, 0.62, 0.62, 0.032, 0.44, 7, -0.42, 0, 0, 0x9aa0a6)),
+    C("metal", 0.065, 0.33, -0.70, 0.115, 0.018, 12, 0, 0, Math.PI / 2, 0xc0c6cc),
+    B("lens", 0.075, 0.42, -0.60, 0.04, 0.09, 0.07, 0.4, 0, 0, 0xc01818),
+    B("metal", 0.22, 0.34, 0.12, 0.16, 0.025, 0.04, 0, -0.5, 0.3, 0x9aa0a6),
+    ...pair(s => C("dark", s * 0.14, 0.16, 0.30, 0.016, 0.34, 5, 0.5, 0, s * 0.25, 0x2b2d2f)),
+    // delivery box: lid seam, reflector, label stripes, rack
+    B("dark", 0, 1.285, 0.74, 0.44, 0.035, 0.44, 0, 0, 0, 0x2b2d2f),
+    B("lens", 0, 1.02, 0.955, 0.20, 0.05, 0.015, 0, 0, 0, 0xc01818),
+    B("lens", 0, 1.16, 0.955, 0.30, 0.09, 0.015, 0, 0, 0, 0xf2f2f2),
+    B("lens", 0, 1.16, 0.963, 0.22, 0.03, 0.008, 0, 0, 0, 0x1763a6),
+    ...pair(s => B("metal", s * 0.14, 0.90, 0.74, 0.03, 0.03, 0.40, 0, 0, 0, 0x9aa0a6)),
+    // exhaust heat shield slots
+    ...[0.28, 0.46, 0.64].map(z =>
+      B("dark", 0.255, 0.30, z, 0.015, 0.03, 0.09, 0, 0, 0, 0x2e2c2a)),
+  ];
+}
+
+// Sedan/taxi traffic near detail (detail:'low' only; the player's
+// high car already has a full interior): simplified cabin — seats
+// with coloured covers, dash, wheel, console — plus driver and a
+// seed-varied passenger, and for taxis the meter with lit screen,
+// phone mount, beads and tissue box on the rear shelf. One merged
+// mesh, hidden past ~16 m; glass opens only on this car.
+const SEDAN_SHIRTS = [0x33526b, 0x6b4a2e, 0x4a6741, 0x7a4a63, 0xb8b0a0, 0x8c3b2e];
+function sedanNearParts(taxi = false, seed = 0) {
+  const s = Math.abs(Math.floor(seed)) % 997;
+  const cover = [0x51606e, 0x6e514f, 0x4f6e5a][s % 3];
+  const p = [
+    B("dark", 0, 0.40, 0.15, 1.50, 0.05, 2.10, 0, 0, 0, 0x33302c),      // cabin floor
+    B("dark", 0, 0.92, -0.72, 1.52, 0.24, 0.34, 0, 0, 0, 0x35322e),     // dashboard
+    B("dark", 0, 1.05, -0.70, 1.52, 0.04, 0.32, 0, 0, 0, 0x45413c),     // dash pad
+    B("dark", -0.38, 0.98, -0.56, 0.34, 0.16, 0.04, -0.35, 0, 0, 0x17181a), // cluster
+    B("lens", -0.38, 0.99, -0.535, 0.26, 0.10, 0.012, -0.35, 0, 0, 0xd8e4ea),
+    B("dark", 0.05, 0.94, -0.56, 0.24, 0.15, 0.03, -0.3, 0, 0, 0x17181a),   // centre screen
+    B("lens", 0.05, 0.945, -0.54, 0.20, 0.11, 0.01, -0.3, 0, 0, 0x7fb6c9),
+    B("dark", 0, 0.62, -0.18, 0.26, 0.22, 0.85, 0, 0, 0, 0x35322e),     // console
+    C("dark", 0, 0.80, -0.34, 0.016, 0.20, 6, 0.2, 0, 0, 0x17181a),     // gear lever
+    B("dark", 0, 1.28, -0.58, 0.30, 0.10, 0.03, 0, 0, 0, 0x1c1e20),     // mirror
+    // steering wheel: rim segments + hub + column
+    C("dark", -0.38, 0.86, -0.52, 0.028, 0.24, 6, 1.05, 0, 0, 0x2e2c2a),
+    ...[0, 1, 2, 3, 4, 5].map(i => {
+      const a = i / 6 * Math.PI * 2;
+      return B("dark", -0.38 + Math.cos(a) * 0.185, 0.92 + Math.sin(a) * 0.18,
+        -0.44 - Math.sin(a) * 0.06, 0.125, 0.032, 0.032, 0.35, 0, a, 0x2e2c2a);
+    }),
+    C("dark", -0.38, 0.92, -0.44, 0.055, 0.05, 8, Math.PI / 2 - 0.35, 0, 0, 0x35322e),
+  ];
+  for (const x of [-0.38, 0.38]) { // front seats with covers
+    p.push(B("fabric", x, 0.52, 0.02, 0.54, 0.13, 0.52, 0, 0, 0, cover));
+    p.push(B("fabric", x, 0.86, 0.30, 0.54, 0.62, 0.13, 0.10, 0, 0, cover));
+    p.push(B("fabric", x, 0.86, 0.225, 0.30, 0.50, 0.02, 0.10, 0, 0, 0xd8d2c2)); // cover stripe
+    p.push(B("fabric", x, 1.24, 0.34, 0.28, 0.15, 0.09, 0.10, 0, 0, cover));
+  }
+  // rear bench + shelf tissue box (علبة المناديل ورا)
+  p.push(B("fabric", 0, 0.50, 0.78, 1.42, 0.13, 0.50, 0, 0, 0, cover));
+  p.push(B("fabric", 0, 0.84, 1.04, 1.42, 0.60, 0.13, 0.10, 0, 0, cover));
+  p.push(B("lens", -0.35, 1.02, 1.22, 0.24, 0.09, 0.12, 0, 0.15, 0, 0xe8e2d2));
+  // driver always; passenger on most seeds, rear passenger sometimes
+  p.push(...seatedPerson({ x: -0.38, z: 0.02, seatY: 0.56, floorY: 0.30,
+    shirt: SEDAN_SHIRTS[s % 6], skin: SKIN[s % 4],
+    head: s % 3 === 0 ? "cap" : "hair", headColor: 0x1f3a5f, driver: true }));
+  if (s % 4 !== 3)
+    p.push(...seatedPerson({ x: 0.38, z: 0.02, seatY: 0.56, floorY: 0.30,
+      shirt: SEDAN_SHIRTS[(s + 2) % 6], skin: SKIN[(s + 1) % 4],
+      head: s % 2 ? "scarf" : "hair", headColor: s % 2 ? 0xd8cfc0 : 0x241a12,
+      phone: s % 3 === 1, bag: s % 2 ? 0x4a3520 : null }));
+  if (s % 5 === 2 && s % 4 === 3) // rear passenger only when front is empty (tris cap)
+    p.push(...seatedPerson({ x: -0.36, z: 0.80, seatY: 0.54, floorY: 0.38,
+      shirt: SEDAN_SHIRTS[(s + 4) % 6], skin: SKIN[(s + 2) % 4], head: "hair" }));
+  if (taxi) {
+    // meter with lit fare screen on the dash (العداد شغال)
+    p.push(B("dark", -0.05, 1.14, -0.66, 0.20, 0.11, 0.05, -0.25, 0, 0, 0x17181a));
+    p.push(B("lens", -0.05, 1.15, -0.632, 0.16, 0.07, 0.012, -0.25, 0, 0, 0xffc94d));
+    p.push(B("dark", -0.05, 1.06, -0.68, 0.04, 0.06, 0.04, 0, 0, 0, 0x2b2d2f));
+    // phone mount + beads on the mirror
+    p.push(B("dark", 0.34, 1.08, -0.62, 0.085, 0.15, 0.018, -0.4, 0, 0, 0x14181c));
+    p.push(B("lens", 0.34, 1.088, -0.61, 0.068, 0.13, 0.006, -0.4, 0, 0, 0x9fd4e8));
+    for (let i = 0; i < 5; i++)
+      p.push(B("lens", -0.06 + i * 0.03, 1.17 - Math.sin(i / 4 * Math.PI) * 0.055, -0.56,
+        0.022, 0.022, 0.022, 0, 0, 0, 0x8c5a2e));
+  }
+  return p;
+}
+
+// Truck cab near detail: driver, dash, big wheel, bench, bunk
+// curtain and a hanging ornament. Near only, glass opens per-truck.
+function truckNearParts() {
+  return [
+    B("dark", 0, 0.92, -2.45, 2.00, 0.06, 1.50, 0, 0, 0, 0x33302c),     // cab floor
+    B("dark", 0, 1.52, -3.02, 1.96, 0.34, 0.36, 0, 0, 0, 0x35322e),     // dashboard
+    B("dark", -0.52, 1.62, -2.86, 0.42, 0.20, 0.04, -0.3, 0, 0, 0x17181a), // cluster
+    B("lens", -0.52, 1.63, -2.835, 0.34, 0.13, 0.012, -0.3, 0, 0, 0xd8e4ea),
+    C("dark", -0.52, 1.42, -2.82, 0.03, 0.30, 6, 1.0, 0, 0, 0x2e2c2a),  // column
+    ...[0, 1, 2, 3, 4, 5].map(i => {
+      const a = i / 6 * Math.PI * 2;
+      return B("dark", -0.52 + Math.cos(a) * 0.23, 1.52 + Math.sin(a) * 0.225,
+        -2.72 - Math.sin(a) * 0.075, 0.155, 0.04, 0.04, 0.35, 0, a, 0x2e2c2a);
+    }),
+    B("fabric", -0.52, 1.12, -2.28, 0.62, 0.16, 0.56, 0, 0, 0, 0x51606e), // driver seat
+    B("fabric", -0.52, 1.52, -1.98, 0.62, 0.72, 0.14, 0.08, 0, 0, 0x51606e),
+    B("fabric", 0.48, 1.12, -2.28, 0.95, 0.16, 0.56, 0, 0, 0, 0x51606e),  // bench
+    B("fabric", 0.48, 1.52, -1.98, 0.95, 0.72, 0.14, 0.08, 0, 0, 0x51606e),
+    B("fabric", 0, 2.18, -1.82, 1.90, 0.30, 0.04, 0, 0, 0, 0x8c3b2e),     // bunk curtain
+    ...[0, 1, 2, 3].map(i =>
+      B("lens", -0.045 + i * 0.03, 2.02 - Math.sin(i / 3 * Math.PI) * 0.05, -2.98,
+        0.024, 0.024, 0.024, 0, 0, 0, 0x8c5a2e)),                        // beads
+    ...seatedPerson({ x: -0.52, z: -2.30, seatY: 1.18, floorY: 0.95,
+      shirt: 0x6b4a2e, skin: SKIN[1], head: "cap", headColor: 0x33526b, driver: true }),
   ];
 }
 
@@ -428,10 +658,58 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   const type = normalizeTrafficType(opts.type ?? (opts.taxi ? "taxi" : "car"));
   if (type === "car" || type === "taxi") {
     const car = buildCar(THREE, { ...opts, taxi: type === "taxi" || !!opts.taxi });
-    car.userData.nearDetail = null; // sedan interior is detail-based already
-    car.userData.setNearDetail = () => false;
     car.userData.type = type;
     car.userData.spec = TRAFFIC_BODY_SPECS[type];
+    if (opts.detail !== "low") { // player/high: full interior already
+      car.userData.nearDetail = null;
+      car.userData.setNearDetail = () => false;
+      return car;
+    }
+    // Traffic sedan/taxi: simplified cabin + people in ONE merged
+    // mesh, hidden past ~16 m (zero draws far). Glass material is
+    // cloned per car so only THIS car's glass opens near; the
+    // shared cached glass stays opaque for the rest of the fleet.
+    // Seed from colour so the fleet is not clones of one driver.
+    const seed = (opts.color ?? 0) ^ ((opts.color ?? 0) >> 8);
+    const nearRows = sedanNearParts(type === "taxi", seed);
+    const nearMesh = new THREE.Mesh(
+      mergeRows(THREE, nearRows, row => (row[1] === 0 ? row[11] : row[12]) ?? 0xffffff),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }));
+    nearMesh.name = type === "taxi" ? "taxiCabin" : "sedanCabin";
+    nearMesh.visible = false;
+    nearMesh.castShadow = false;
+    nearMesh.receiveShadow = true;
+    car.add(nearMesh);
+    let glassMat = null;
+    for (const child of car.children)
+      if (child.name === "glass" && child.material) {
+        glassMat = child.material.clone ? child.material.clone()
+          : new THREE.MeshStandardMaterial({ ...child.material });
+        child.material = glassMat;
+      }
+    let nearOn = false;
+    car.userData.nearDetail = nearMesh;
+    car.userData.glassMat = glassMat;
+    Object.defineProperty(car.userData, "nearDetailOn", { get: () => nearOn });
+    car.userData.setNearDetail = distOrBool => {
+      const want = typeof distOrBool === "boolean" ? distOrBool
+        : Number.isFinite(distOrBool)
+          ? (nearOn ? distOrBool < 20 : distOrBool <= 16)
+          : nearOn;
+      if (want !== nearOn) {
+        nearOn = want;
+        nearMesh.visible = want;
+        if (glassMat) {
+          glassMat.transparent = want;
+          glassMat.opacity = want ? 0.45 : 1;
+          glassMat.needsUpdate = true;
+        }
+      }
+      return nearOn;
+    };
+    // buildCar's dispose frees non-preserved resources: near mesh
+    // geometry/material and the cloned glass are per-car, so they
+    // free with it; cached body geometry/materials survive.
     return car;
   }
   const spec = TRAFFIC_BODY_SPECS[type];
@@ -460,7 +738,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     // Microbus glass is per-vehicle: near detail makes THIS bus's
     // glass transparent to show the interior, neighbours stay opaque.
     const mesh = new THREE.Mesh(geo,
-      groupMaterial(THREE, group, registry, type === "microbus" && group === "glass"));
+      groupMaterial(THREE, group, registry,
+        (type === "microbus" || type === "truck") && group === "glass"));
     // Only silhouette groups cast shadows (second draw per caster);
     // glass/lights/lens/metal trim sit inside it. The motorcycle
     // rider (fabric/leather) is silhouette, so those cast too.
@@ -504,7 +783,8 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   // at the boundary; a boolean forces the state (close camera).
   let nearMesh = null, nearOn = false;
   const nearRows = type === "microbus" ? microbusInteriorParts()
-    : type === "motorcycle" ? riderParts(accent) : null;
+    : type === "motorcycle" ? [...riderParts(accent), ...motorcycleDetailParts()]
+    : type === "truck" ? truckNearParts() : null;
   if (nearRows) {
     let nearMat = matCache.get("nearDetail");
     if (!nearMat) {
@@ -515,13 +795,15 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     nearMesh = new THREE.Mesh(
       mergeRows(THREE, nearRows, row => (row[1] === 0 ? row[11] : row[12]) ?? 0xffffff),
       nearMat);
-    nearMesh.name = type === "microbus" ? "microbusInterior" : "motorcycleRider";
+    nearMesh.name = type === "microbus" ? "microbusInterior"
+      : type === "truck" ? "truckCab" : "motorcycleRider";
     nearMesh.visible = false;
     nearMesh.castShadow = false;
     nearMesh.receiveShadow = true;
     vehicle.add(nearMesh);
   }
-  const NEAR = type === "motorcycle" ? [32, 38] : [18, 22]; // [show<=, hide>=]
+  const NEAR = type === "motorcycle" ? [32, 38]
+    : type === "truck" ? [20, 24] : [18, 22]; // [show<=, hide>=]
   const setNearDetail = distOrBool => {
     if (!nearMesh) return false;
     const want = typeof distOrBool === "boolean" ? distOrBool
@@ -573,5 +855,6 @@ export function buildTrafficVehicle(THREE, opts = {}) {
 }
 
 export const _PARTS_FOR_TEST = { PART_BUILDERS, WHEELS, GROUPS, TILE,
-  microbusInteriorParts, riderParts,
+  microbusInteriorParts, microbusPeopleParts, riderParts,
+  motorcycleDetailParts, sedanNearParts, truckNearParts, seatedPerson,
   atlasRegistrySize: () => atlasMats.size + atlasWaiters.length };

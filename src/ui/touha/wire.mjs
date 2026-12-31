@@ -453,7 +453,7 @@ function attachTouhaUiInner(opts = {}) {
     syncAudio(aIn = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
       if (destroyed || !aIn || typeof aIn !== 'object') return false;
       // حقول محلية لا كائن/مصفوفة مفاتيح كل فريم؛ getter رامٍ في حقل لا يوقع فريم الصوت كله
-      let engineOn, rpm, load, gearIn, gearSound, hornHeld, ambience, cabin, stamina, engineDist, radioIn, mountedIn;
+      let engineOn, rpm, load, gearIn, gearSound, hornHeld, ambience, cabin, stamina, engineDist, radioIn, mountedIn, speed01In;
       try { engineOn = aIn.engineOn; } catch {}
       try { rpm = aIn.rpm; } catch {}
       try { load = aIn.load; } catch {}
@@ -463,7 +463,7 @@ function attachTouhaUiInner(opts = {}) {
       try { ambience = aIn.ambience; } catch {}
       try { cabin = aIn.cabin; } catch {}
       try { stamina = aIn.stamina; } catch {}
-      try { engineDist = aIn.engineDist; } catch {} try { radioIn = aIn.radio; } catch {} try { mountedIn = aIn.mounted; } catch {}
+      try { engineDist = aIn.engineDist; } catch {} try { speed01In = aIn.speed01; } catch {} try { radioIn = aIn.radio; } catch {} try { mountedIn = aIn.mounted; } catch {}
       engineOn = boolVal(engineOn); const hornCorrupt = hornHeld !== undefined && boolVal(hornHeld) === undefined; hornHeld = hornCorrupt ? false : boolVal(hornHeld); // r70 كلاكس فاسد صريح يطفي الممسوك، غير المصرّح بس يمر
       rpm = rpm === Infinity || rpm === -Infinity ? rpm : num(rpm, NaN); load = load === Infinity || load === -Infinity ? load : num(load, NaN); ambience = saved01(ambience) ?? NaN; stamina = num(stamina, NaN); // أرقام dataset النصية وInfinity تمشي زي gear/clamp01
       { const cb = boolVal(cabin); if (cb !== undefined) cabin = cb ? 1 : 0; else if (cabin !== undefined) cabin = saved01(cabin) ?? NaN; }
@@ -477,7 +477,7 @@ function attachTouhaUiInner(opts = {}) {
       try { if (engineOn === true && lastEngineOn === false && starterSound !== false) { starterPending = true; starterUntil = Date.now() + 1500; starterRetryAt = 0; }
         if (engineOn === true && starterPending && audible && Date.now() <= starterUntil && Date.now() >= starterRetryAt) { let stOk = false; try { stOk = snd.sfx?.('starter') === true; } catch {} starterPending = !stOk; starterRetryAt = Date.now() + 150; }
         if ((starterPending || starterUntil) && (Date.now() > starterUntil || (Number.isFinite(rpm) && rpm > 0.2))) { starterPending = false; starterUntil = 0; } // بلا مارش معلّق لا Date.now كل فريم
-        if (engineOn === false) starterPending = false; if (engineOn !== undefined) lastEngineOn = !!engineOn; if (engineOn === false || !audible) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(rpm)) { gearOpts.gear = gear; gearOpts.gain = Number.isFinite(dist) && dist > 0 ? 1 / (1 + dist / 6) : 1; ok = !!snd.setEngine?.(rpm, Number.isFinite(load) ? load : undefined, gearOpts); } } catch {} // مارش عند انتقال التشغيل بس
+        if (engineOn === false) starterPending = false; if (engineOn !== undefined) lastEngineOn = !!engineOn; if (engineOn === false || !audible) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(rpm)) { gearOpts.gear = gear; gearOpts.speed = speed01In; gearOpts.gain = Number.isFinite(dist) && dist > 0 ? 1 / (1 + dist / 6) : 1; ok = !!snd.setEngine?.(rpm, Number.isFinite(load) ? load : undefined, gearOpts); } } catch {} // مارش عند انتقال التشغيل بس
       if (gear !== null && lastGear !== null && gear !== lastGear && engineOn !== false && gearSound !== false && audible && !(Number.isFinite(cabin) && cabin < 0.5)) { const dir = Math.sign(gear - lastGear), nowG = Date.now(); if (!(dir === -lastGearDir && nowG - lastGearSoundAt < 1200)) { safe(() => snd.sfx?.('gear')); lastGearSoundAt = nowG; lastGearDir = dir; } } // r68 تذبذب حد سرعة لا نقلات متكررة // نقلة حقيقية تصوّت مرة، أول قراءة لا
       if (gear !== null) lastGear = gear;
       try { if (hornHeld !== undefined) ok = !!snd.setHorn?.(hornHeld === true) || ok; } catch {} // r67 كلاكس فاسد يطفي لا يعلّق ممسوكًا
