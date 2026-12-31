@@ -203,9 +203,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // (63/38 ثابتان) فالسقف 79k لقياس رفاعي، لا ادعاء FPS.
   // r220 شراع محلات/يافطتا جامع ومستشفى في mesh قائم: chunkTris مقاسة 80438 فالسقف 82k، draws ثابتة.
   // bd: 75 راكبًا + 30 لوحة اسم في trim القائم +~8.25k مثلثًا، draws ثابتة فالسقف 90k.
+  // be: قاعد/واقف حقيقيان وشعر/حذاء/يدان وقوائم مقعد وإطارات زجاج
+  // ولمعات وشنطة بعجل في trim القائم +0 draw calls، فالسقف 115k.
   assert.equal(city.stats.busPassengers, 75);
   assert.equal(city.stats.busNameBoards, 30);
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 90000,
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 115000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -940,6 +942,12 @@ test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30
   const pax = stops.flatMap(s => s.passengers);
   assert.equal(pax.length, 75);
   assert.equal(stops.filter(s => s.nameBoard).length, 30);
+  assert.equal(new Set(stops.map(s => s.stationName)).size, 30);
+  for (const s of stops) {
+    assert.ok(/[\u0600-\u06FF]/.test(s.stationName), 'اسم محطة عربي');
+    assert.ok(s.nameBoard.w >= 3.4 && s.nameBoard.h >= .42);
+  }
+  assert.ok(pax.every(p => p.hair !== undefined));
   assert.equal(new Set(stops.map(s => s.boardColor)).size, 3);
   assert.deepEqual([...new Set(stops.map(s => s.route))].sort(),
     ['corniche', 'cross', 'main']);
