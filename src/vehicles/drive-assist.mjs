@@ -515,6 +515,17 @@ export function pedDetectionReach(speed) {
   if (v <= 0.02) return 2.7;
   return 2.35 + PED_STOP_MARGIN + v / 30 + 0.15 + pedStopDistance(v);
 }
+/** Exact stopping TIME of the brake profile above: integral of
+ *  dv/pedBrakeDecel(v). At 30 km/h ~1.30 s. A walker approaching
+ *  along the car's axis keeps closing during that whole time, so
+ *  predictive detection (below) extends its reach by the walker's
+ *  approach speed times this, not by a closing-speed stop distance
+ *  that would overstate the car's own travel. */
+export function pedStopTime(speed) {
+  const v = Math.abs(finite(speed));
+  if (v <= 10) return Math.max(0, -Math.log((8 - 0.35 * v) / 8) / 0.35);
+  return (v - 10) / 4.5 + pedStopTime(10);
+}
 export function pedBlocksDrive(along, side, intended, speed = 0) {
   const a = finite(along, NaN), s = finite(side, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
@@ -544,22 +555,39 @@ export function pedBlocksDrive(along, side, intended, speed = 0) {
  *  Linear prediction only: a walker who stops at the kerb releases
  *  the block next frame (host passes zero velocity while they hold
  *  for crossing), and one who starts from rest inside the margin
- *  is still the emergency freeze — declared, not hidden. */
+ *  is still the emergency freeze — declared, not hidden.
+ *  r224: the walker's velocity ALONG the car axis (options.alongVel,
+ *  signed on the car's forward axis) was ignored, so their plane was
+ *  treated as fixed. A walker coming toward the car closes faster
+ *  than the car's own speed (arrival earlier, and they keep closing
+ *  through the whole braking time, eating the 1 m margin), while
+ *  one walking away at or above car speed never gets arrived at —
+ *  braking for them was a ghost. Closing speed is v - dir*alongVel;
+ *  at or below zero there is no arrival to predict. The detection
+ *  reach grows by approach speed x pedStopTime so the profile can
+ *  still stop short of the margin. alongVel defaults to 0, which
+ *  reproduces r218 exactly. The host passes lane velocity only:
+ *  sideOff aside-stepping velocity is not in it — declared limit. */
 export const PED_CORRIDOR_HALF_M = 1.3;
-export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0) {
+export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0, options) {
   const a = finite(along, NaN), s = finite(side, NaN), sv = finite(sideVel, NaN);
+  const av = finite(options?.alongVel ?? 0, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
   const v = Math.abs(finite(speed));
-  if (!dir || v <= 0.35 || ![a, s, sv].every(Number.isFinite)) return false;
+  if (!dir || v <= 0.35 || ![a, s, sv, av].every(Number.isFinite)) return false;
+  const closing = v - dir * av;
+  if (closing <= 0) return false; // walking away at/above car speed: no arrival
   const ahead = a * dir;
-  if (ahead <= 0.9 || ahead >= pedDetectionReach(speed)) return false;
+  const reach = pedDetectionReach(speed)
+    + Math.max(0, -dir * av) * pedStopTime(speed);
+  if (ahead <= 0.9 || ahead >= reach) return false;
   if (Math.abs(s) < PED_CORRIDOR_HALF_M) return false; // already in: pedBlocksDrive
   if (s * sv >= 0 || Math.abs(sv) < 0.35) return false; // not heading in
   const tEnter = (Math.abs(s) - PED_CORRIDOR_HALF_M) / Math.abs(sv);
   const tExit = (Math.abs(s) + PED_CORRIDOR_HALF_M) / Math.abs(sv);
   if (tEnter > 2) return false;
-  const tArrive = Math.max(0, (ahead - 2.35) / v);
-  const tClear = tArrive + 4.7 / v;
+  const tArrive = Math.max(0, (ahead - 2.35) / closing);
+  const tClear = tArrive + 4.7 / closing;
   return tEnter <= tClear && tExit >= tArrive - 0.25;
 }
 
