@@ -1,4 +1,4 @@
-// src/roads/signals.mjs — PROTOTYPE (packet ao facet04, local only, not committed)
+// src/roads/signals.mjs — إشارات تقاطعات مرئية + طاعة ترافيك (r187 تامر وصّل signalGapFor في stepTraffic)
 // Visible Egyptian junction traffic lights, instanced, driven by ONE pure
 // phase clock shared by the visual heads and (when wired) stepTraffic.
 //
@@ -36,9 +36,9 @@ export const SIGNAL = Object.freeze({
   lensPitch: 0.32,      // red/amber/green centres at +pitch/0/-pitch
   stopOffset: 12.2,     // = markings.mjs ZEBRA.stopOffset
   // phase timing (s): NS green, NS amber, all-red, EW green, EW amber, all-red
-  green: 18, amber: 3, allRed: 1,
+  green: 16, amber: 3, allRed: 2, // r187 تامر: إخلاء 5ث (أصفر+أحمر كلي) بدل 4 — ذيل آخر عربية أصفر كان يفضل في الصندوق 0.5-1.1ث على أخضر العرضي
 });
-export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.amber + SIGNAL.allRed); // 44
+export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.amber + SIGNAL.allRed); // 42
 
 const finite = (v, f) => (Number.isFinite(v) ? v : f);
 
@@ -151,7 +151,7 @@ export function signalGapFor(graph, v, t, byKey) {
   const state = signalPhaseAt(t, junction.offset)[axis];
   if (state === 'green') return Infinity;
   const stopS = v.edge.length - SIGNAL.stopOffset;
-  const halfLen = (Number.isFinite(v.length) && v.length > 0 ? v.length : 4.6) / 2;
+  const halfLen = (Number.isFinite(v.length) && v.length > 0.5 && v.length < 12 ? v.length : 4.6) / 2; // r187 طول فاسد (100م) لا يمرّ
   const gap = stopS - (v.s + halfLen);
   if (gap <= 0) return Infinity; // already past the line: clear the box
   if (state === 'amber') {
