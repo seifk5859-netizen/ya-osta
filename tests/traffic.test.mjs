@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildLaneGraph, positionOnEdge, chooseNextEdge,
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
-  spawnVehicles, SPAWN_MIN_GAP, planHostTraffic, VEHICLE_TYPES, typeFromDraw,
+  spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
+  planHostTraffic, VEHICLE_TYPES, typeFromDraw,
   pairLength, vehicleLength,
 } from '../src/roads/traffic.mjs';
 
@@ -418,17 +419,27 @@ check('بذرة نظيفة أصلًا: المواضع وتيار rng مطابق�
     }
     return vs;
   };
-  const minDist = vs => {
+  // حزمة v: النظيف = سليم زوجيًا أيضًا. نوع كل عربية قديمة من
+  // سحبة cruise نفسها (u=(cruise-7)/6) كما يشتقها الإنشاء الجديد.
+  const pairClean = vs => {
     const pos = vs.map(v => positionOnEdge(graph, v.edge, v.s));
-    let m = Infinity;
-    for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++)
-      m = Math.min(m, Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z));
-    return m;
+    const bodies = vs.map(v => {
+      const { type } = typeFromDraw(Math.min((v.cruise - 7) / 6, 0.999999));
+      return { type, length: VEHICLE_TYPES[type].length };
+    });
+    for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) {
+      const reverse = vs[i].edge.from === vs[j].edge.to
+        && vs[i].edge.to === vs[j].edge.from;
+      const req = reverse ? SPAWN_MIN_GAP : spawnMinGap(bodies[i], bodies[j]);
+      if (Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z) < req - 1e-9)
+        return false;
+    }
+    return true;
   };
   let clean = 0;
   for (let seed = 1; seed <= 50; seed++) {
     const rngOld = mulberry32(seed), oldFleet = legacy(16, rngOld);
-    if (minDist(oldFleet) < SPAWN_MIN_GAP) continue;
+    if (!pairClean(oldFleet)) continue;
     clean++;
     const rngNew = mulberry32(seed), newFleet = spawnVehicles(graph, 16, rngNew);
     // cruise أعيدت خريطتها داخل نطاق النوع (حزمة o) فتخرج من الهوية؛
@@ -497,6 +508,44 @@ check('مسار إنشاء المضيف نفسه: 6.8م زوجي و12م نفس �
   }
 });
 
+check('إنشاء زوجي: فجوة صدام >= 2.2م لأي زوج أنواع، مسارا spawn والمضيف، بذور 1-50 عند 16 و40', () => {
+  // حزمة v: 6.8 المسطحة تركت شاحنة-شاحنة على ~0.5م صدام (قياس
+  // 500 بذرة: أسوأ 0.49م مضيف/0.96م spawn، 22/500 بذرة عند 16 تحت
+  // 2.2م). المطلوب max(6.8، نصفا الطولين + 2.2) و2.2 هي حالة
+  // سيارة-سيارة القائمة فلا يتحرك إلا زوج فيه جسم أطول.
+  assert.equal(SPAWN_BUMPER_GAP, 2.2);
+  const truck = { type: 'truck', length: VEHICLE_TYPES.truck.length };
+  const car = { type: 'car', length: VEHICLE_TYPES.car.length };
+  assert.ok(Math.abs(spawnMinGap(truck, truck) - 8.7) < 1e-9);
+  assert.equal(spawnMinGap(car, car), SPAWN_MIN_GAP);
+  const fleets = [];
+  for (const count of [16, 40]) for (let seed = 1; seed <= 50; seed++) {
+    fleets.push(spawnVehicles(graph, count, mulberry32(seed)));
+    fleets.push(planHostTraffic(graph, count, hostRnd(seed),
+      { playerPos: HOST_PLAYER, colors: HOST_COLORS }).map(f => f.vehicle));
+  }
+  for (const vs of fleets) {
+    const pos = vs.map(v => positionOnEdge(graph, v.edge, v.s));
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) {
+      const d = Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z);
+      // حارتان متعاكستان لنفس المقطع: جنبًا لجنب بفصل 6.8م جانبيًا
+      // مشروع، وEuclidean-pairLength ليس فجوة صدام هناك (قياس حزمة
+      // v: كل مخالفات المضيف من هذا النوع) فالمطلوب الأرضية فقط
+      const reverse = vs[i].edge.from === vs[j].edge.to
+        && vs[i].edge.to === vs[j].edge.from;
+      if (reverse) {
+        assert.ok(d >= SPAWN_MIN_GAP - 1e-9,
+          `${vs[i].type}-${vs[j].type} معاكسان على ${d.toFixed(3)}م`);
+        continue;
+      }
+      assert.ok(d >= spawnMinGap(vs[i], vs[j]) - 1e-9,
+        `${vs[i].type}-${vs[j].type} مركزان على ${d.toFixed(3)}م`);
+      assert.ok(d - pairLength(vs[i], vs[j]) >= SPAWN_BUMPER_GAP - 1e-9,
+        `${vs[i].type}-${vs[j].type} صدام ${(d - pairLength(vs[i], vs[j])).toFixed(3)}م`);
+    }
+  }
+});
+
 check('هوية المضيف: الأسطول السليم مطابق بتًا ببت عدا cruise النوع، والمخالف فقط يُنقذ', () => {
   // نسخة ذهبية من حلقة index قبل الاستخراج (إزاحة +13 ومسح خشن 3.7م)
   const legacy = (seed, count) => {
@@ -540,12 +589,19 @@ check('هوية المضيف: الأسطول السليم مطابق بتًا ب
   // cruise خارج الهوية عمدًا (خريطة نوع، حزمة o)؛ الباقي مطابق بتًا ببت
   const sig = fleet => fleet.map(f =>
     [f.vehicle.edge.id, f.vehicle.s, f.vehicle.speed, f.scale, f.color, f.taxi]);
-  const valid = fleet => {
+  // حزمة v: السلامة زوجية بأطوال الأسطول الجديد الفعلية (نفس
+  // تسلسل النوع/المقاس لكل موضع) لا 6.8 مسطحة
+  const valid = (fleet, bodies) => {
     const pos = fleet.map(f => positionOnEdge(graph, f.vehicle.edge, f.vehicle.s));
     for (let i = 0; i < fleet.length; i++) {
       if (Math.hypot(pos[i].x - HOST_PLAYER.x, pos[i].z - HOST_PLAYER.z) < 15 - 1e-9) return false;
       for (let j = i + 1; j < fleet.length; j++) {
-        if (Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z) < SPAWN_MIN_GAP - 1e-9) return false;
+        const reverse = fleet[i].vehicle.edge.from === fleet[j].vehicle.edge.to
+          && fleet[i].vehicle.edge.to === fleet[j].vehicle.edge.from;
+        const req = reverse ? SPAWN_MIN_GAP
+          : spawnMinGap(bodies[i], bodies[j]);
+        if (Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z) < req - 1e-9)
+          return false;
         if (fleet[i].vehicle.edge.id === fleet[j].vehicle.edge.id
           && Math.abs(fleet[i].vehicle.s - fleet[j].vehicle.s) < 12 - 1e-9) return false;
       }
@@ -558,8 +614,9 @@ check('هوية المضيف: الأسطول السليم مطابق بتًا ب
       const oldFleet = legacy(seed, count);
       const newFleet = planHostTraffic(graph, count, hostRnd(seed),
         { playerPos: HOST_PLAYER, colors: HOST_COLORS });
-      assert.ok(valid(newFleet), `${count} بذرة ${seed}: الأسطول الجديد مخالف`);
-      if (valid(oldFleet))
+      const bodies = newFleet.map(f => f.vehicle);
+      assert.ok(valid(newFleet, bodies), `${count} بذرة ${seed}: الأسطول الجديد مخالف`);
+      if (valid(oldFleet, bodies))
         assert.deepEqual(sig(newFleet), sig(oldFleet),
           `${count} بذرة ${seed}: أسطول سليم قديمًا تغيّر`);
       else rescued++;
