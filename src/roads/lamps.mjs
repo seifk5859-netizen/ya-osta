@@ -100,6 +100,13 @@ export function validateLamps(lamps, medianPlan, roadCenters) {
  * إحداثيات فاسدة تُحذف وتُعدّ. يرجع {lamps, moved, dropped}.
  */
 export const STREET_LAMP_CLEAR = 8.4;
+// بلاطة الكورنيش z<=-188 (city.mjs: مصدّمها z[-205,-188] وسطحها y=.5):
+// صف c=-180 يزرع z=-188.4 غائصًا 0.5م فيها ومكررًا صف الكورنيش المقصود
+// (12 عمودًا z=-190.5 كل 32م بقاعدة y=.5). الحارس ينقل الصف لرصيف
+// c=-180 الجنوبي z=-171.6 (نفس إزاحة 8.4) بدل حذفه: العدد والتغطية
+// محفوظان، وبلا rnd فالخريطة ثابتة. حزمة s.
+export const CORNICHE_SLAB_Z = -188;
+export const NORTH_ROW_Z = -171.6;
 export function guardStreetLamps(lamps, roadCenters, avoidRects = []) {
   const centers = (Array.isArray(roadCenters) ? roadCenters : []).filter(Number.isFinite);
   const avoid = (Array.isArray(avoidRects) ? avoidRects : [])
@@ -109,17 +116,18 @@ export function guardStreetLamps(lamps, roadCenters, avoidRects = []) {
   const out = [];
   for (const l of Array.isArray(lamps) ? lamps : []) {
     if (!Number.isFinite(l?.x) || !Number.isFinite(l?.z)) { dropped++; continue; }
-    let x = l.x;
+    let x = l.x, z = l.z;
+    if (z <= CORNICHE_SLAB_Z) z = NORTH_ROW_Z; // غائص في البلاطة/مكرر: للرصيف الجنوبي
     for (const cx of centers) {
       if (Math.abs(x - cx) < STREET_LAMP_CLEAR) {
         const dir = x > cx ? 1 : -1;
         let nx = cx + dir * STREET_LAMP_CLEAR;
-        if (inside(nx, l.z)) nx = cx - dir * STREET_LAMP_CLEAR;
+        if (inside(nx, z)) nx = cx - dir * STREET_LAMP_CLEAR;
         x = nx;
       }
     }
-    if (x !== l.x) moved++;
-    out.push({ ...l, x });
+    if (x !== l.x || z !== l.z) moved++;
+    out.push({ ...l, x, z });
   }
   return { lamps: out, moved, dropped };
 }
