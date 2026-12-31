@@ -11,10 +11,11 @@ const secs = v => v === Infinity || (typeof v === 'string' && +v === Infinity) ?
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v); // مصفوفة كحاوية: خصائصها تضيع في JSON.stringify فتضيع الحالة عند الحفظ
 const isState = s => plain(s);
 const hashKey = t => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ (c + i), 0x85ebca6b); } return `h${t.length}#${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`; }; // هوية طويلة تُهشّم قصيرة: لا تضخيم حفظ ولا قص يصادم هويتين
-const safeKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 || /^h\d+-[0-9a-z]+-[0-9a-z]+$/.test(v) ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // r72 خام بصورة الهاش يُهرَّب r: فلا يصادم هوية مهشّمة ويُرد duplicate
+const safeKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // r73 مفتاح يوم/مخزن: هاش بصورة h# يفضل نفسه (idempotent) فلا يضيع duplicate؛ تهريب العروض في escapeId
 const escapeId = v => typeof v === 'string' && v.length <= 128 && /^h\d+#[0-9a-z]+-[0-9a-z]+$/.test(v) ? 'r:' + v : safeKey(v); // الخام القصير بصورة الهاش بس؛ الطويل يُهشّم بلا تهريب // تهريب هوية عرض خام بصورة الهاش بس، لا مفاتيح اليوم
 const storedKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // هوية مخزنة أصلًا لا تُهرَّب تاني عند الاسترجاع // null-prototype/كائن بلا toString كان يرمي في String()
-export const phoneSafeKey = safeKey; // wire يهشّم مفتاح اليوم زي هنا: خام ضخم لا يضخّم الحفظ ولا يرمي
+export const phoneSafeKey = safeKey; // مفتاح يوم: هاش مخزن يفضل نفسه عند إعادة التطبيع فلا يضيع duplicate
+export const phoneOfferId = escapeId; // r73 هوية عرض قانونية: خام بصورة الهاش r: زي setOffer، فمقارنات mount تطابق المخزن
 const locked = (o, k) => { for (let x = o; x && x !== Object.prototype; x = Object.getPrototypeOf(x)) { const d = Object.getOwnPropertyDescriptor(x, k); if (d) return ('writable' in d && !d.writable) || ('get' in d && !d.set); } return false; }; // extensible لكن خاصية read-only/accessor بلا setter: isExtensible وحده كان يعدّي ثم الكتابة ترمي
 const stateLocked = (state, keys) => keys.some(k => locked(state, k));
 const thaw = o => plain(o) && (!Object.isExtensible(o) || Object.keys(o).some(k => locked(o, k))) ? { ...o } : o; // مجمّد أو فيه خاصية مقفولة يُستنسخ قبل التعديل
@@ -138,21 +139,22 @@ export function setOffer(state, offer = {}) {
   if (!isState(state) || !Object.isExtensible(state) || stateLocked(state, ['offer', 'nextOffer', 'activeJob'])) return { ok: false, reason: 'bad_state' }; // حالة مجمّدة/مصفوفة من المضيف لا ترمي ولا تضيع في JSON
   if (!plain(offer)) return { ok: false, reason: 'bad_offer' };
   if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
-  const kind = offer.kind === 'delivery' ? 'delivery' : 'job';
-  const fareRaw = typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare;
-  if (offer.fare === undefined || !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
+  const kindRaw = get(offer, 'kind'), fareIn = get(offer, 'fare'), expIn = get(offer, 'expiresIn'), idIn = get(offer, 'id'), textIn = get(offer, 'text'), destIn = get(offer, 'dest'), dirIn = get(offer, 'dirArrow'); // r73 لقطة واحدة: getter متغير كان يتحقق بقيمة ويتخزن بغيرها (أجرة 50 تبقى 0)
+  const kind = kindRaw === 'delivery' ? 'delivery' : 'job';
+  const fareRaw = typeof fareIn === 'string' && fareIn.trim() !== '' ? +fareIn : fareIn;
+  if (fareIn === undefined || !(typeof fareRaw === 'number' && Number.isFinite(fareRaw) && fareRaw >= 0)) return { ok: false, reason: 'bad_offer' };
   if (fareRaw > 0 && Math.round(fareRaw) === 0) return { ok: false, reason: 'bad_offer' }; // أجرة كسرية 0.4 لا تتحول شغلانة مجانية صامتًا // أجرة '1e999'/true كانت تتحول صفرًا وتتقبل شغلانة مجانية
   const incoming = {
-    id: escapeId(offer.id) ?? `${kind}-${Date.now()}-${++offerSeq}`, // هوية طويلة مهشّمة: لا قص يصادم ولا 5MB في الحفظ
+    id: escapeId(idIn) ?? `${kind}-${Date.now()}-${++offerSeq}`, // هوية طويلة مهشّمة: لا قص يصادم ولا 5MB في الحفظ
     kind,
-    text: clip(typeof offer.text === 'string' && trimSlice(offer.text) ? trimSlice(offer.text) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140), // r70 trim قبل القص // trim نص ضخم كله كان نسخًا كاملًا قبل القص
-    fare: Math.min(1e6, Math.round(money(typeof offer.fare === 'string' && offer.fare.trim() !== '' ? +offer.fare : offer.fare))), // سقف عند الإرسال: أجرة >1e6 كانت تُقبل ثم تتبخر عند القبول بلا onOffer
-    expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(offer.expiresIn)) ? num(offer.expiresIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
+    text: clip(typeof textIn === 'string' && trimSlice(textIn) ? trimSlice(textIn) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140), // r70 trim قبل القص // trim نص ضخم كله كان نسخًا كاملًا قبل القص
+    fare: Math.min(1e6, Math.round(money(fareRaw))), // سقف عند الإرسال: أجرة >1e6 كانت تُقبل ثم تتبخر عند القبول بلا onOffer
+    expiresIn: Math.min(120, Math.max(5, Number.isFinite(num(expIn)) ? num(expIn) : 30)), queuedAge: 0, // BigInt/كائن مهلة لا يرمي
   };
   // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا
   for (const k of ['pickupM','tripM','etaMin']) { const v = num(offer[k]); if (Number.isFinite(v) && v >= 0) incoming[k] = Math.min(1e6, v); }
-  if (typeof offer.dest === 'string' && trimSlice(offer.dest)) incoming.dest = clip(trimSlice(offer.dest), 60);
-  if (typeof offer.dirArrow === 'string' && offer.dirArrow.trim()) incoming.dirArrow = clip(offer.dirArrow.trim(), 4); // r70 اتجاه الراكب يصل البانر
+  if (typeof destIn === 'string' && trimSlice(destIn)) incoming.dest = clip(trimSlice(destIn), 60);
+  if (typeof dirIn === 'string' && dirIn.trim()) incoming.dirArrow = clip(dirIn.trim(), 4); // r70 اتجاه الراكب يصل البانر
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد

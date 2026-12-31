@@ -885,7 +885,8 @@ for (let i = 0; i < 120; i++) { const cx = -3 + 8 * (i / 60);
   stepHero(h24b, { x: 0, z: 0 }, 1 / 60, [], [{ minX: cx - 0.9, maxX: cx + 0.9, minZ: -2.2, maxZ: 2.2, vx: 8, vz: 0 }]);
   const d24 = Math.min(h24b.x - (cx - 0.9), (cx + 0.9) - h24b.x, h24b.z + 2.2, 2.2 - h24b.z);
   if (d24 > 0) { inside24++; maxDepth24 = Math.max(maxDepth24, d24); } }
-ok(maxDepth24 < 0.45 && inside24 < 20, `r24 dynamic car pushes hero (depth ${maxDepth24.toFixed(2)}m, ${inside24} frames)`);
+// r73 هروب مسقوف 6م/ث لا انزلاق 27: عمق لحظي أكبر وفرملة المرور تخففه
+ok(maxDepth24 < 0.95 && inside24 < 20, `r24 dynamic car pushes hero (depth ${maxDepth24.toFixed(2)}m, ${inside24} frames)`);
 // فكّ step من الكائن لا يوقع، وgameHeading يمشي قدام لا للخلف، وشنطة أثناء القيادة مرفوضة
 const t24 = { enabled: true, setEnabled(v) { this.enabled = v; }, setMode() {}, heroInput(yaw) { return { x: Math.sin(yaw), z: Math.cos(yaw), run: false }; } };
 const c24 = chc24({ touch: t24 }); c24.setMode('foot');
@@ -3697,7 +3698,7 @@ console.log(`touha ui tests round61: ${n}/${n} passed`);
   ok(typeof mountTouhaSlice === 'function', 'r62 mount imports');
   const mnt62 = fs62.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
   ok(mnt62.includes('heroCtl.setHostEnabled(!hostPaused)'), 'r62 host pause stops hero even with phone open');
-  ok(mnt62.includes('phoneSafeKey(off.id)'), 'r62 long offer id normalized in forget');
+  ok(mnt62.includes('phoneOfferId(off.id)'), 'r62 long offer id normalized in forget');
   const hc62 = fs62.readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
   ok(hc62.includes('hostBool(canRunIn)'), 'r64 hunger gate: 0/0-string also lock run');
 }
@@ -3771,9 +3772,9 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
   PH64.chargeBattery(dead64, 10000);
   ok(dead64.unread.messages === 1 && PH64.openApp(dead64, 'messages').ok && dead64.unread.messages === 0,
     'r64 dead-phone unread appears after charge then clears on open');
-  const rawHash64 = 'h12-abc123-def456';
-  ok(PH64.phoneSafeKey(rawHash64) !== rawHash64 && PH64.phoneSafeKey(PH64.phoneSafeKey(rawHash64)) === PH64.phoneSafeKey(rawHash64),
-    'r64 hash-shaped raw id rehashed, canonical key idempotent');
+  const rawHash64 = 'h12#abc123-def456'; // r73 صورة الهاش الحقيقية بـ# لا -
+  ok(PH64.phoneOfferId(rawHash64) === 'r:' + rawHash64 && PH64.phoneSafeKey(PH64.phoneSafeKey('x'.repeat(200))) === PH64.phoneSafeKey('x'.repeat(200)),
+    'r73 hash-shaped raw offer id escaped r:, day key idempotent');
   const roll64 = PH64.createPhoneState({ familyNeed: 900000000 });
   PH64.rolloverDay(roll64, 900000000, 'd64');
   ok(roll64.familyNeed <= 1e9, 'r64 rollover family need capped at 1e9 consistently');
@@ -3825,8 +3826,8 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
       `r64 arm total enforced 0.45-0.75 (${used.upper + used.fore})`);
   }
   const thick64 = G64.poseFor('steering', { rimThickness: 0.06 });
-  ok(thick64.index < 0.65 && thick64.thumb < G64.poseFor('steering', {}).thumb && thick64.opposition > G64.poseFor('steering', {}).opposition,
-    'r64 poseFor thumb/opposition follow object size');
+  ok(thick64.index < 0.65 && thick64.thumb < G64.poseFor('steering', {}).thumb && thick64.opposition < G64.poseFor('steering', {}).opposition,
+    'r73 poseFor bigger object: less curl, less opposition');
   const anim64 = G64.createGripAnimator('none');
   anim64.setGrip('steering', 0, { rimThickness: 0.06 });
   ok(Math.abs(anim64.pose().index - thick64.index) < 1e-9, 'r64 grip animator accepts object pose, not dead poseFor');
@@ -4252,3 +4253,51 @@ console.log(`touha ui tests round72b: ${n}/${n} passed`);
   ok(peak72 <= 0.98 && r72g.duration !== undefined, `r72 grip overshoot bounded, duration declared (peak=${peak72.toFixed(2)})`);
 }
 console.log(`touha ui tests round72c: ${n}/${n} passed`);
+// ===== جولة 73: مراجعات 12 وكيلًا — stale/هوية/حركة/مسكات/index =====
+{
+  const fs73 = await import('node:fs');
+  const idx73 = fs73.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx73.includes('DATA.farePerMeter * 1.35') && !idx73.includes('DATA.farePerMeter * 1.2'),
+     'r73 delivery fare x1.35 not dominated x1.2');
+  ok(idx73.includes('Math.min(fare, quoteFare)') && idx73.includes('heroStamina: body.hero.stamina')
+     && idx73.includes('e.key === null') && idx73.includes('wOnRoad'),
+     'r73 tip on quote + heroStamina remembered + storage clear stale + sidewalk walker no ghost brake');
+  ok(idx73.includes('id="startBtn" disabled') && idx73.includes('بنحمّل المدينة')
+     && idx73.includes('#pauseBtn{z-index:20') && idx73.includes('@media (max-width:359px)'),
+     'r73 start loading state + pause above overlay + 320px top below buttons');
+  const PS73 = await import('../src/ui/touha/phone-state.mjs');
+  let fareReads73 = 0;
+  const evilOffer73 = { id: 'evil73', kind: 'job', get fare() { return ++fareReads73 === 1 ? 50 : 0; } };
+  const ps73 = PS73.createPhoneState({ battery: .9 });
+  const ro73 = PS73.setOffer(ps73, evilOffer73);
+  ok(ro73.ok && ps73.offer.fare === 50, 'r73 mutating fare getter snapshot: validated 50 stored 50 not 0');
+  ok(PS73.phoneOfferId('h12#abc123-def456') === 'r:h12#abc123-def456'
+     && PS73.phoneSafeKey('h100#abc-def') === 'h100#abc-def',
+     'r73 offer id escaped, day hash key idempotent');
+  const G73 = await import('../src/ui/touha/grips.mjs');
+  const doorLo73 = G73.doorHandleGrip({ x: 0, y: 1, z: 0 }, { kind: 'pull', pull: 0 });
+  const doorHi73 = G73.doorHandleGrip({ x: 0, y: 1, z: 0 }, { kind: 'pull', pull: 1 });
+  ok(doorHi73.pose.index > doorLo73.pose.index, 'r73 door hook tightens under pull, not loosens');
+  const MV73 = await import('../src/ui/touha/movement.mjs');
+  const h73 = MV73.createHeroState(); h73.x = 0; h73.z = 0;
+  let maxStep73 = 0, px73 = 0, pz73 = 0;
+  for (let i = 0; i < 120; i++) { MV73.stepHero(h73, { x: 0, z: 0 }, 1 / 60,
+      [{ minX: -2, maxX: 2, minZ: -2, maxZ: 2 }], []);
+    maxStep73 = Math.max(maxStep73, Math.hypot(h73.x - px73, h73.z - pz73) * 60); px73 = h73.x; pz73 = h73.z; }
+  ok(maxStep73 <= 2.2 && Math.abs(h73.x) >= 2.3, `r73 static escape capped human speed and exits (max ${maxStep73.toFixed(2)}m/s)`);
+  const wire73 = await import('../src/ui/touha/wire.mjs');
+  const g73 = { money: 500, familyNeed: 180, familyPaid: 0 };
+  const a73 = wire73.attachTouhaUi({ game: g73, doc: fakeDoc(), storage: false, hideLegacy: false });
+  a73.setHostStale(true);
+  ok(a73.offer({ id: 'stale73', fare: 50 }).reason === 'stale' && !a73.phone.offer,
+     'r73 stale tab offer refused, nothing planted');
+  ok(a73.notify('messages', 'سلام').reason === 'stale', 'r73 stale tab notify refused not lost-on-reload');
+  ok(a73.cancelJob().reason === 'stale' && a73.setJobStage('dropoff').reason === 'stale'
+     && a73.restoreJob({ id: 'x73', fare: 50 }).reason === 'stale',
+     'r73 stale tab cancel/stage/restore refused');
+  a73.destroy();
+  const mount73 = fs73.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mount73.includes("'gearbox'") && mount73.includes('hostPaused ? undefined'),
+     'r73 gearbox reaches frame (manual brake label) + pause does not kill ignition snapshot');
+}
+console.log(`touha ui tests round73: ${n}/${n} passed`);

@@ -35,7 +35,7 @@ for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_
 export function poseFor(name, object = {}) {
   const base = { ...(Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none) };
   const o = (object && typeof object === 'object') ? object : {};
-  const scaleFingers = f => { for (const k of FINGER_KEYS) base[k] = Math.min(1, Math.max(0, base[k] * f)); base.thumb = Math.min(1, Math.max(0, base.thumb * Math.sqrt(f))); base.opposition = Math.min(1, Math.max(0, base.opposition / Math.sqrt(f))); }; // إبهام/معارضة يتحركان مع حجم الشيء لا فجوة 95°
+  const scaleFingers = f => { for (const k of FINGER_KEYS) base[k] = Math.min(1, Math.max(0, base[k] * f)); base.thumb = Math.min(1, Math.max(0, base.thumb * Math.sqrt(f))); base.opposition = Math.min(1, Math.max(0, base.opposition * Math.sqrt(f))); }; // r73 شيء أكبر = معارضة أقل لا أكثر // إبهام/معارضة يتحركان مع حجم الشيء لا فجوة 95°
   if (name === 'steering' && Number.isFinite(o.rimThickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.032 / Math.min(0.06, Math.max(0.016, o.rimThickness)))))); // أنبوب 32مم مرجع؛ radius وحده لا يغير لف الأصابع
   if (name === 'door' && Number.isFinite(o.handleDiameter)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.028 / Math.min(0.06, Math.max(0.014, o.handleDiameter))))));
   if (name === 'gear' && Number.isFinite(o.knobDiameter)) scaleFingers(Math.min(1.2, Math.max(0.7, 0.045 / Math.min(0.09, Math.max(0.02, o.knobDiameter)))));
@@ -795,7 +795,7 @@ export function doorHandleGrip(handle, opts = {}) {
     : add3(scale3(normal, 0.070 + 0.018 * pull), scale3(up, -0.015));
   const wrist = add3(h, wristOff); // خطاف: رسغ أسفل القضيب قليلًا؛ ذراع: رسغ فوقه وينزل معه
   const palmPt = lever ? h : add3(h, scale3(normal, 0.012 * pull)); // كف ينزلق مع السحب: يد لا تتمدد 41% أثناء الشد
-  const doorK = lever ? 0.75 + 0.20 * pull : 0.75 - 0.20 * pull; // r69 خطاف يشد لا يرتخي
+  const doorK = 0.75 + 0.20 * pull; // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });
   const pose = {}; for (const key of POSE_KEYS) pose[key] = GRIP_POSES.none[key] + (doorBase[key] - GRIP_POSES.none[key]) * doorK;
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب

@@ -241,6 +241,7 @@ function attachTouhaUiInner(opts = {}) {
     settings: playerSettings,
     onSettings(partial) { if (hostStale) { saveLocal(true, true, []); try { hud?.setSettings?.(playerSettings); } catch {} safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } const beforeS2 = { ...playerSettings }; playerSettings = cleanSettings({ ...playerSettings, ...partial }, playerSettings); const cleanPartial = {}; for (const k of Object.keys(partial ?? {})) if (k in playerSettings && beforeS2[k] !== playerSettings[k]) cleanPartial[k] = playerSettings[k]; saveLocal(true, true, [{ settings: Object.keys(cleanPartial) }]); announceDeath(); safe(() => snd.setMaxVoices?.({ low: 8, medium: 12, high: 20 }[playerSettings.quality] ?? 12)); safe(() => onSettings?.(cleanPartial, { ...playerSettings })); }, // جودة = سقف أصوات فعلي // partial معقّم زي all: المضيف لا يطبق قيمة مختلفة عن الشريحة
     onSendFamily(r) {
+      if (hostStale) { saveLocal(true, true, []); announceDeath(); safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } // r73 stale كان يخصم طلبات البيت فعليًا
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
       const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
       if (sent <= 0) return;
@@ -326,8 +327,8 @@ function attachTouhaUiInner(opts = {}) {
       const t = target === Infinity ? 1 : clamp01(target); if (!(t > phone.battery)) return phone.battery; // chargeTo(Infinity) شحن كامل زي charge(Infinity)
       return api.charge((t - phone.battery) / 0.002); // مفكوك من الكائن لا يرمي
     },
-    setJobStage(stage, opts = null) { let soundOpt; try { soundOpt = opts?.sound; } catch {} if (destroyed) return { ok: false, reason: 'destroyed' }; const prevStage = phone.activeJob?.stage ?? 'pickup'; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) { phone.nav = null; hud.resetConfirms?.(); } if (r.ok && soundOpt !== false && boolVal(jobSounds) !== false && audible() && prevStage !== stage) { if (stage === 'dropoff') safe(() => snd.sfx?.('passengerIn')); else if (stage === 'done') safe(() => snd.sfx?.('fare')); } if (r.ok) hud.notifyChanged(); return r; }, // ركوب/قبض يصوّتان من النداء القائم، مرة عند التحول بس // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
-    restoreJob(job) { if (destroyed) return { ok: false, reason: 'destroyed' }; let r; try { r = restoreJob(phone, job); } catch { return { ok: false, reason: 'bad_job' }; } if (r.ok) hud.notifyChanged(); return r; }, // r66 getter رامٍ لا يرمي للمضيف
+    setJobStage(stage, opts = null) { let soundOpt; try { soundOpt = opts?.sound; } catch {} if (destroyed) return { ok: false, reason: 'destroyed' }; if (hostStale) { saveLocal(true, true, []); announceDeath(); return { ok: false, reason: 'stale' }; } const prevStage = phone.activeJob?.stage ?? 'pickup'; const r = setJobStage(phone, stage); if (r.ok && (stage === 'done' || stage === 'cancelled')) { phone.nav = null; hud.resetConfirms?.(); } if (r.ok && soundOpt !== false && boolVal(jobSounds) !== false && audible() && prevStage !== stage) { if (stage === 'dropoff') safe(() => snd.sfx?.('passengerIn')); else if (stage === 'done') safe(() => snd.sfx?.('fare')); } if (r.ok) hud.notifyChanged(); return r; }, // ركوب/قبض يصوّتان من النداء القائم، مرة عند التحول بس // طلب خلص: الخريطة لا تفضل موجّهة لهدفه // pickup→dropoff→done/cancelled
+    restoreJob(job) { if (destroyed) return { ok: false, reason: 'destroyed' }; if (hostStale) { saveLocal(true, true, []); announceDeath(); return { ok: false, reason: 'stale' }; } let r; try { r = restoreJob(phone, job); } catch { return { ok: false, reason: 'bad_job' }; } if (r.ok) hud.notifyChanged(); return r; }, // r66 getter رامٍ لا يرمي للمضيف
     reset(opts = {}) { // لعبة جديدة عند المضيف: لا بطارية ميتة/كتم موروث من جلسة سابقة على نفس المتصفح
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (hostStale) return { ok: false, reason: 'stale' }; // r69 ريسيت تبويب قديم لا يمسح حفظ الحي
@@ -380,6 +381,7 @@ function attachTouhaUiInner(opts = {}) {
     },
     offer(offer) { // المضيف يعرض شغلانة/دليفري بمهلة، والقبول/الرفض يرجع عبر onOffer
       if (destroyed) return { ok: false, reason: 'destroyed' };
+      if (hostStale) { saveLocal(true, true, []); announceDeath(); return { ok: false, reason: 'stale' }; } // r73 عرض stale قابل للقبول في تبويب قديم
       if (paused) return { ok: false, reason: 'paused' }; // بوز: لا عرض ولا صوت ورا القائمة
       const genO = resetGen; saveLocal(true, true, []); chkBatt = null; lastCheckedAt = 0; resync(); announceDeath(); if (destroyed) return { ok: false, reason: 'destroyed' }; if (genO !== resetGen) return { ok: false, reason: 'reset' }; // r68 عرض لعبة قديمة لا يُزرع في الجديدة // تبنّي قسري: قبول على بطارية قتلها تبويب تاني ممنوع، وdestroy داخل callback لا يزرع عرضًا
       const shownBefore = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
@@ -394,6 +396,7 @@ function attachTouhaUiInner(opts = {}) {
     },
     notify(channel, text = null) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
+      if (hostStale) { saveLocal(true, true, []); announceDeath(); return { ok: false, reason: 'stale', recorded: false }; } // r73 رسالة stale تنجح وتضيع عند reload
       if (paused) { saveLocal(true, true, []); const rp = notify(phone, channel, text); if (rp.ok || rp.recorded) { saveLocal(true, true, ['history', 'unread', 'inbox']); hud.notifyChanged(); } return { ...rp, paused: true }; } // r66 رسالة ميت مسجلة تُحفظ لا تضيع عند reload
       const genN = resetGen; saveLocal(true, true, []); chkBatt = null; lastCheckedAt = 0; resync(); announceDeath(); if (destroyed) return { ok: false, reason: 'destroyed' }; if (genN !== resetGen) return { ok: false, reason: 'reset' };
       const r = notify(phone, channel, text);
@@ -416,7 +419,7 @@ function attachTouhaUiInner(opts = {}) {
       return true; }, // سطر عند المضيف: touha.setNav({label,distM,bearingDeg})
     setHostStale(v) { hostStale = boolVal(v) ?? hostStale; return hostStale; }, get hostStale() { return hostStale; }, // r70 'false' نصية لا تعلّم stale وفاسد لا يغيّر // r68 تبويب قديم لا يكتب موبايل/يوم/دفتر فوق الحي
     ledger(label, delta, opts = null) { if (destroyed || hostStale) return false; let cashOpt; try { cashOpt = opts?.cash; } catch { return false; } const d0 = Math.round(num(delta, NaN)); const d = Number.isFinite(d0) ? Math.max(-1e9, Math.min(1e9, d0)) : NaN; if (!Number.isFinite(d) || !d) return false; const lab = typeof label === 'string' && label.trim() ? [...label.slice(0, 200).trim()].slice(0, 30).join('') : null; if (!lab) return false; if (cashOpt === false) { pushLedger(lab, d); hud.notifyChanged(); return true; } pendingLedger = [...pendingLedger, { label: lab, delta: d, at: Date.now() }].slice(-8); return true; }, // دين غير نقدي قيد فوري لا وسم ينتظر حركة فلوس لن تأتي // طابور وسوم يعيش 10ث بس // تسمية حركات الفلوس الجاية (بنزين/أجرة)
-    cancelJob() { if (destroyed) return { ok: false, reason: 'destroyed' }; if (!phone.activeJob) return { ok: false, reason: 'no_job' };
+    cancelJob() { if (destroyed) return { ok: false, reason: 'destroyed' }; if (hostStale) { saveLocal(true, true, []); announceDeath(); return { ok: false, reason: 'stale' }; } if (!phone.activeJob) return { ok: false, reason: 'no_job' };
       if (phone.activeJob.stage === 'dropoff') { safe(() => toast?.('الراكب راكب معاك خلاص 🚖 وصّله الأول')); return { ok: false, reason: 'passenger_in_car', offer: phone.activeJob }; } // r60 قرار موثق: إلغاء قبل الركوب بس — إلغاء والراكب جوه كان يبخّره ويمسح أثر راحة/تقييم وحش بلا عقوبة
       const job = phone.activeJob; phone.activeJob = null; phone.nav = null; safe(() => onOffer?.({ ok: true, cancelled: true, accepted: false, offer: job })); safe(() => toast?.('لغيت الطلب ❌')); hud.resetConfirms?.(); hud.notifyChanged(); return { ok: true, cancelled: true, offer: job }; }, // غلطة قبول لا تفسد الوردية: إلغاء صريح يبلّغ المضيف
     setStamina(v){ if (destroyed) return false; const n = num(v, NaN); lastStaminaPct = Number.isFinite(n) ? Math.round(Math.min(1, Math.max(0, n)) * 100) : null; return hud.setStamina?.(Number.isFinite(n) ? n : v); },

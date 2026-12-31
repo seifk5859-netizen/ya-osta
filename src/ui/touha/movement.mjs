@@ -77,7 +77,7 @@ const obbScratch = {};
 function buildIndex(colliders) {
   const cells = new Map(), big = [];
   for (const b of colliders) {
-    const obbBox = normObb(b, 500); // OBB ثابت كان يُبتلع صامتًا فيمشي البطل خلاله
+    const obbBox = normObb(b, 100000); // r73 قص 500م كان اختراق جسم كامل صامت // OBB ثابت كان يُبتلع صامتًا فيمشي البطل خلاله
     if (obbBox) { // يُفهرس بمحيطه AABB ويُقاس بعمقه الموجه؛ لا تقطيع شرائح يكسر مركزه
       const x0 = Math.floor((obbBox.minX - HERO_RADIUS) / CELL), x1 = Math.floor((obbBox.maxX + HERO_RADIUS) / CELL);
       const z0 = Math.floor((obbBox.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((obbBox.maxZ + HERO_RADIUS) / CELL);
@@ -306,7 +306,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           : (Number.isFinite(b.minX) && Number.isFinite(b.maxX)) ? Math.max(Math.abs(b.maxX - b.minX), Math.abs((b.maxZ ?? 0) - (b.minZ ?? 0))) / 2 : 0;
         if (Number.isFinite(bcx) && Math.abs(bcx - state.x) - ext > 40) continue;
         if (Number.isFinite(bcz) && Math.abs(bcz - state.z) - ext > 40) continue; }
-      const obbBox = normObb(b, 500, obbScratch); // r72 لا قص صامت لأبعاد ديناميكية // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
+      const obbBox = normObb(b, 100000, obbScratch); // r72 لا قص صامت لأبعاد ديناميكية // محاور غير وحدوية تُطبَّع: لا اختراق جسم ولا حائط غير مرئي
       const circDyn = !obbBox && Number.isFinite(b.cx) && Number.isFinite(b.cz) && Number.isFinite(b.r) && b.r > 0;
       if (!obbBox && !circDyn && (!Number.isFinite(b.minX) || !Number.isFinite(b.maxX) || !Number.isFinite(b.minZ) || !Number.isFinite(b.maxZ)
           || Math.abs(b.minX) > 1e6 || Math.abs(b.maxX) > 1e6 || Math.abs(b.minZ) > 1e6 || Math.abs(b.maxZ) > 1e6)) continue;
@@ -469,10 +469,20 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         if ((state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0 && dynSp[i] > dynSpeed) dynSpeed = dynSp[i]; }
       let closing = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; const rx = state.x - cx, rz = state.z - cz; const rl = Math.hypot(rx, rz) || 1; const cv = -(rx * b.vx + rz * b.vz) / rl; if (cv > closing) closing = cv; }
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
-      let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.max(12, dynSpeed * 2.25)); } // r72 هروب جانبي بسقف12، دفع أمامي بسرعة العربية
-      const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed * Math.max(1, best.d / HERO_RADIUS), Math.min(6, best.d / 0.25))); // عمق التداخل يسرّع الخروج تناسبيًا بسقف 6م/ث: لا زحف دقيقة جوه عربية ولا قفزة تخترق عربية/حائط/حد مدينة في فريم
+      let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.min(4.0, Math.max(2.2, dynSpeed * 0.65))); } // r73 هروب جانبي بسقف 4م/ث لا 12-27، ودفع التلامس تحت يحمل البطل مع الصدام
+      const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : SPEEDS.walk * 1.5, best.d / 0.25))); // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4
       const move = Math.min(best.d, esc * step), ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d;
-      escapeDist = move; escapeInstant = false; state.x += ux * move; state.z += uz * move;
+      // r73 دفع تلامس عمودي على المخرج: صدام عربية جاية في الوش يحمل البطل
+      // قدامها وهو بينزاح جانبيًا بسرعة بشرية، بدل قذفه جانبيًا 12-27م/ث أو
+      // اختراق مركز جسمها. مركبة السرعة على اتجاه المخرج محسوبة أصلًا في esc.
+      let pushX = 0, pushZ = 0, pushSp = 0;
+      for (const b of overlap) if (b.dynamic) { const vx = b.vx ?? 0, vz = b.vz ?? 0;
+        const along = vx * ux + vz * uz, px = vx - along * ux, pz = vz - along * uz;
+        const ps = Math.hypot(px, pz); if (ps > pushSp) { pushSp = ps; pushX = px; pushZ = pz; } }
+      let nx = state.x + ux * move, nz = state.z + uz * move;
+      if (pushSp > 0) { const cx2 = nx + pushX * step, cz2 = nz + pushZ * step;
+        if (totalDepth(boxes, cx2, cz2, 1e-4) <= curDepth + 0.02) { nx = cx2; nz = cz2; } }
+      escapeDist = Math.hypot(nx - state.x, nz - state.z); escapeInstant = false; state.x = nx; state.z = nz;
       const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : 0.3); // منهك/ماسك موبايل لا يرث سرعة جري من هروب
       state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }

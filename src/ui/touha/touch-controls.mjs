@@ -132,14 +132,16 @@ const HOLD = ['gas', 'brake', 'left', 'right', 'handbrake', 'run', 'clutch']; //
 const EDGE = ['horn', 'interact', 'camera', 'gearUp', 'gearDown'];
 export function createTouchInput() {
   return { active: new Set(), held: Object.fromEntries(HOLD.map(k => [k, new Set()])),
-           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Map(), /* pid→زر البداية: رجوع الانزلاق لنفس الزر يعيد العضوية بلا إطلاق جديد */ slideHeld: { handbrake: new Set(), run: new Set() }, slideEdge: { horn: new Set(), interact: new Set(), camera: new Set(), gearUp: new Set(), gearDown: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
+           edge: Object.fromEntries(EDGE.map(k => [k, new Set()])), edgeOrigin: new Map(), /* pid→زر البداية: رجوع الانزلاق لنفس الزر يعيد العضوية بلا إطلاق جديد */ slideHeld: { handbrake: new Set(), run: new Set() }, slideSuppressed: { handbrake: new Set(), run: new Set() }, slideEdge: { horn: new Set(), interact: new Set(), camera: new Set(), gearUp: new Set(), gearDown: new Set() }, lastSteer: 0, fired: [], steerDrag: {}, steerPointer: null, steerSeq: 0, runLatch: false, handbrakeLatch: false }; // جري وفرامل يد toggle (فرامل اليد حسمها سيف بنفسه seq227: دوسة تشغّل ودوسة تفصل): إبهام واحد لا يمسك جري وبنزين معًا // توجيه تناظري بالسحب على نفس الزرارين
 }
 // مساعدات بلا تخصيص مصفوفات: reduce/derive على مسار pointermove والفريم.
 const samePid = (a, b) => a === b || (a != null && b != null && String(a) === String(b)); // steerPointer قد يرجع مفتاحًا نصيًا
 const clearPointer = (state, pid, except = null) => { for (const k of HOLD) if (state.held[k] !== except) state.held[k].delete(pid);
   for (const k of EDGE) if (state.edge[k] !== except) state.edge[k].delete(pid); };
-const anyPointer = (state, pid) => { for (const k of HOLD) if (state.held[k].has(pid)) return true;
-  for (const k of EDGE) if (state.edge[k].has(pid)) return true; return false; };
+const anyPointer = (state, pid) => { if (state.active?.has(pid)) return true; for (const k of HOLD) if (state.held[k].has(pid)) return true;
+  for (const k of EDGE) if (state.edge[k].has(pid)) return true;
+  for (const k in state.slideEdge ?? {}) if (state.slideEdge[k].has(pid)) return true;
+  for (const k in state.slideHeld ?? {}) if (state.slideHeld[k].has(pid)) return true; return false; }; // r73 شبكة pointerup كانت عمياء عن slideEdge/active: زر منوّر للأبد وpid محجوز
 const latestSteerPointer = state => { let best = null, bestSeq = -Infinity;
   for (const k in state.steerDrag) { const seq = state.steerDrag[k]?.seq ?? 0; if (seq >= bestSeq) { bestSeq = seq; best = k; } }
   return best; };
@@ -157,6 +159,9 @@ export function reduceTouchEvent(state, ev = {}) {
   if (!state.slideHeld || typeof state.slideHeld !== 'object') state.slideHeld = {};
   if (!(state.slideHeld.handbrake instanceof Set)) state.slideHeld.handbrake = new Set();
   if (!(state.slideHeld.run instanceof Set)) state.slideHeld.run = new Set(); // عضوية انزلاق لحظية لا تحجب دوسة latch مباشرة
+  if (!state.slideSuppressed || typeof state.slideSuppressed !== 'object') state.slideSuppressed = {};
+  if (!(state.slideSuppressed.handbrake instanceof Set)) state.slideSuppressed.handbrake = new Set();
+  if (!(state.slideSuppressed.run instanceof Set)) state.slideSuppressed.run = new Set(); // r73 منزلق مكبوت بعد فصل لاتش: لا يحجب الدوسة الجاية ولا ينوّر الزر وهو مطفي
   if (!state.slideEdge || typeof state.slideEdge !== 'object') state.slideEdge = {};
   for (const k of EDGE) if (!(state.slideEdge[k] instanceof Set)) state.slideEdge[k] = new Set();
   if (!Array.isArray(state.fired)) state.fired = [];
@@ -168,7 +173,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'blur' || type === 'hidden' || type === 'reset') {
     for (const k of HOLD) state.held[k].clear();
     for (const k of EDGE) state.edge[k].clear();
-    state.lastSteer = 0; state.fired = []; state.firedDropped = 0; state.steerStash = {}; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); for (const k of EDGE) state.slideEdge[k].clear(); return state; // ذاكرة تناظري شبحية لا تنجو من reset // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
+    state.lastSteer = 0; state.fired = []; state.firedDropped = 0; state.steerStash = {}; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); state.slideSuppressed.handbrake.clear(); state.slideSuppressed.run.clear(); for (const k of EDGE) state.slideEdge[k].clear(); return state; // ذاكرة تناظري شبحية لا تنجو من reset // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
   }
   if (type === 'steerDrag') { const e = state.steerDrag[pointerId]; const dx = ev.dx;
     if (!e || !(state.held.left.has(pointerId) || state.held.right.has(pointerId)) || !Number.isFinite(dx)) return state; // صباع مش دايس توجيه أو dx فاسد: لا شيء
@@ -178,14 +183,17 @@ export function reduceTouchEvent(state, ev = {}) {
     // وقيمته تتحدث صامتًا فالرجوع إليه عند رفع الأحدث جاهز. التراكم البطيء يعبر المرساة فيسرق.
     const anchor = Number.isFinite(e.anchorDx) ? e.anchorDx : dx;
     if (state.steerPointer == null || !state.steerDrag[state.steerPointer] || samePid(state.steerPointer, pointerId) || Math.abs(dx - anchor) >= 12) {
+      if (!samePid(state.steerPointer, pointerId)) e.seq = ++state.steerSeq; // r73 سرقة سيطرة تحدّث الترتيب فالرجوع لآخر مسيطر فعلًا
       state.steerPointer = pointerId; e.anchorDx = dx;
       state.lastSteer = Math.sign(e.value) || state.lastSteer;
     } else e.anchorDx = anchor;
     return state; } // دوسة عادية كاملة، سحب 64px للنص صفر و128 للعكس
   if (type === 'leave') return state; // الالتقاط يمسك الإصبع: الانزلاق لا يقطع القيادة
-  if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
+  if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
-    if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.has(pointerId)) { // r72 نقلة بإصبع واحد: انزلاق دبرياش→غيار يطلق مرة والدبرياش يفضل ممسوكًا لحد الرفع، وإلا emit يوصل المضيف بدبرياش محرَّر فيُرفض
+    if ((control === 'gearUp' || control === 'gearDown') && state.held.clutch?.size > 0) {
+      if (!state.held.clutch.has(pointerId)) { clearPointer(state, pointerId); for (const k of EDGE) if (k !== control) state.slideEdge[k].delete(pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); } // إصبع النقلة يحرر دواسته، ودبرياش الإصبع التاني يفضل // r73 دبرياش بإصبع ونقلة بانزلاق إصبع تاني كانت ميتة // r72 نقلة بإصبع واحد: انزلاق دبرياش→غيار يطلق مرة والدبرياش يفضل ممسوكًا لحد الرفع، وإلا emit يوصل المضيف بدبرياش محرَّر فيُرفض
+      state.slideEdge[control === 'gearUp' ? 'gearDown' : 'gearUp'].delete(pointerId); // r73 ذهاب وإياب: زر واحد منوّر والرجوع يطلق كدخول جديد
       if (!state.slideEdge[control].has(pointerId)) { state.slideEdge[control].add(pointerId);
         if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; }
       return state; }
@@ -215,7 +223,7 @@ export function reduceTouchEvent(state, ev = {}) {
     state.held[control].add(pointerId);
     if (state.slideHeld[control]) state.slideHeld[control].add(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
-      if (prevDrag && prevDrag.base === base) { prevDrag.off = Number.isFinite(prevDrag.dxLast) ? prevDrag.dxLast : (prevDrag.value - base) * 64; prevDrag.anchorDx = 0; state.steerDrag[pointerId] = prevDrag; } // رجوع بعد انزلاق: أصل DOM جديد + off يحفظ القيمة بلا قفزة
+      if (prevDrag && prevDrag.base === base) { prevDrag.seq = ++state.steerSeq; prevDrag.off = Number.isFinite(prevDrag.dxLast) ? prevDrag.dxLast : (prevDrag.value - base) * 64; prevDrag.anchorDx = 0; state.steerDrag[pointerId] = prevDrag; } // رجوع بعد انزلاق: أصل DOM جديد + off يحفظ القيمة بلا قفزة
       else state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 };
       state.steerPointer = pointerId; } // انزلاق داخلًا لتوجيه = كامل بلا أصل سحب
     else { if (prevDrag) (state.steerStash ??= {})[pointerId] = prevDrag; delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); } // انزلاق لدواسة يحفظ التناظري للرجوع
@@ -231,16 +239,16 @@ export function reduceTouchEvent(state, ev = {}) {
     clearPointer(state, pointerId, bucket); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
     if (control !== 'left' && control !== 'right') { delete state.steerDrag[pointerId];
       if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); }
-    for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = ![...bucket].some(p => p !== pointerId && !state.slideHeld[control]?.has(p)); // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
-    if (control === 'run' && latchFree) { state.runLatch = !state.runLatch; if (!state.runLatch) state.slideHeld.run.clear(); } // r72 دوسة فصل تفصل فورًا ولو صباع منزلق فوق الزر
-    if (control === 'handbrake' && latchFree) { state.handbrakeLatch = !state.handbrakeLatch; if (!state.handbrakeLatch) state.slideHeld.handbrake.clear(); } // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
+    for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (state.steerStash) delete state.steerStash[pointerId]; const latchFree = ![...bucket].some(p => p !== pointerId && !state.slideHeld[control]?.has(p) && !state.slideSuppressed[control]?.has(p)); // r70 إعادة دوسة بنفس pid بعد إفلات ضائع تبدّل لا تُبتلع // r65: صباع مباشر تاني لا يبدّل (r38)، ودوسة مباشرة فوق عضوية انزلاق بس تبدّل لا تُبتلع
+    if (control === 'run' && latchFree) { state.runLatch = !state.runLatch; if (!state.runLatch) { for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); } } // r72 دوسة فصل تفصل فورًا ولو صباع منزلق فوق الزر
+    if (control === 'handbrake' && latchFree) { state.handbrakeLatch = !state.handbrakeLatch; if (!state.handbrakeLatch) { for (const p of state.slideHeld.handbrake) state.slideSuppressed.handbrake.add(p); state.slideHeld.handbrake.clear(); } } // toggle بأمر سيف seq227: التبديل بحالة الزر لا الصباع // التبديل بحالة الزر لا الصباع: صباع تاني على جري مضغوط لا يطفيه
     if (state.edge[control] && ![...bucket].some(p => p !== pointerId && !state.slideEdge[control]?.has(p))) { if (state.fired.length < 32) state.fired.push(control); else state.firedDropped = (state.firedDropped||0)+1; } // دوسة مباشرة فوق عضوية انزلاق لا تُبتلع
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId); state.slideEdge[control]?.delete(pointerId);
     if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; state.steerPointer = pointerId; state.lastSteer = base; }
   } else if (type === 'up' || type === 'cancel' || type === 'lostcapture') {
-    clearPointer(state, pointerId); state.active.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
+    clearPointer(state, pointerId); state.active.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
     if (state.steerStash) delete state.steerStash[pointerId]; // رفع الصباع ينهي ذاكرة الانزلاق
     state.lastSteer = state.held.left.size && state.held.right.size ? state.lastSteer
@@ -426,7 +434,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       else if (!steering && !steerHintEl.hidden) hideSteerHint(); // مؤقت لا يحترق والتلميح مخفي
     }
     for (let bi = 0; bi < btnList.length; bi++) { const entry = btnList[bi], kind = entry[0], b = entry[1], isHold = entry[2];
-      let active = (isHold ? state.held[kind].size > 0 : state.edge[kind].size > 0 || state.slideEdge[kind]?.size > 0) || (kind === 'run' && state.runLatch) || (kind === 'handbrake' && state.handbrakeLatch); // فرامل يد toggle منوّرة طول ما هي شغالة
+      let active = (isHold ? [...state.held[kind]].some(p => !state.slideSuppressed[kind]?.has(p)) : state.edge[kind].size > 0 || state.slideEdge[kind]?.size > 0) || (kind === 'run' && state.runLatch) || (kind === 'handbrake' && state.handbrakeLatch); // فرامل يد toggle منوّرة طول ما هي شغالة
       if (kind === 'gas' && input.brake) active = false;
       if (kind === 'interact' && interactCtx === null) active = false; // r69 انزلاق لزر بلا سياق لا ينوّره كأنه شغال // فرامل تغلب بنزين: لا زر منوّر وهو مغلوب
       if (kind === 'left' || kind === 'right') active = (kind === 'left' ? input.steer < 0 : input.steer > 0); // التنوير يتبع إشارة steer لا صباع البداية، والحياد بلا تنوير
@@ -471,7 +479,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       const edgeWas = isEdge && state.edge[kind].size > 0;
       reduce(type, e.pointerId ?? 0, kind);
       emit(); // الإدخال يوصل المضيف أولًا: اهتزاز/تلميح بعده لا قبله
-      if (type === 'down' && enabled) { buzz(8); if (isDriveKind) scheduleHint(); } // أول إدخال قيادة = بداية لعب: تلميح النظر يظهر دلوقتي لا في القائمة
+      if (type === 'down' && enabled && !destroyed) { buzz(8); if (isDriveKind) scheduleHint(); } // أول إدخال قيادة = بداية لعب: تلميح النظر يظهر دلوقتي لا في القائمة
       if (type === 'up') { try { b.blur?.(); } catch {} } // r69 مسافة بعد نقر زر لا تكرره بدل فرامل اليد
       if (edgeWas && type === 'up') flash(kind); // دوسة خاطفة تترك أثرًا بعد الرفع، بلا إعادة إطلاق
     };
@@ -566,7 +574,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (btns.handbrake) btns.handbrake.hidden = mode !== 'drive';
     if (btns.horn) btns.horn.hidden = mode !== 'drive'; // كلاكس على الرجلين = تكلّكس العربية عن بُعد
     for (const k of ['clutch','gearUp','gearDown']) if (btns[k]) btns[k].hidden = mode !== 'drive' || touchSettings.gearbox !== 'manual'; // r71
-    root.className = mode === 'drive' && touchSettings.gearbox === 'manual' ? 'td-manual' : ''; // r72 تخطيط المانويل بسقوفه وحوارُه لا سقوف الأوتوماتيك
+    root.className = [mode === 'drive' && touchSettings.gearbox === 'manual' ? 'td-manual' : '', enabled ? '' : 'td-disabled'].filter(Boolean).join(' '); // r73 applyMode كان يمسح td-disabled واللمس معطّل فيبتلع لمس المضيف // r72 تخطيط المانويل بسقوفه وحوارُه لا سقوف الأوتوماتيك
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
     if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? '10px' : '8px'; } // الرجوع معلن بصريًا لا في aria بس
@@ -643,9 +651,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     get enabled() { return enabled; },
     get lookEnabled() { return !!lookEl; }, // لمس مركّب بلا onLook: addCallbacks(onLook) لا يبني منطقة نظر، فالمضيف يعرف بدل صمت
     get steerBarEnabled() { return !!steerBarEl; },
-    setHandbrakeLatch(v) { if (destroyed) return false; const next = v === true || v === 'true'; if (state.handbrakeLatch === next) return next; state.handbrakeLatch = next; if (!next) handbrakeWarned = false; emit(); return next; }, // لاتش واحد للمضيف واللمس: مسافة تفصل ما شغّله اللمس
+    setHandbrakeLatch(v) { if (destroyed) return false; const next = v === true || v === 'true'; if (state.handbrakeLatch === next && next) return next; state.handbrakeLatch = next; if (!next) { handbrakeWarned = false; for (const p of state.slideHeld.handbrake) state.slideSuppressed.handbrake.add(p); state.slideHeld.handbrake.clear(); } emit(); return next; }, // r73 فصل مضيف يكبت المنزلق فلا إدخال شبحي // لاتش واحد للمضيف واللمس: مسافة تفصل ما شغّله اللمس
     get handbrakeLatch() { return !!state.handbrakeLatch; },
-    clearRunLatch() { if (destroyed || !state.runLatch) return false; state.runLatch = false; emit(); return true; }, // إنهاك: لا رجوع جري لوحده بعد تعافٍ جزئي
+    clearRunLatch() { if (destroyed || (!state.runLatch && !state.slideHeld.run.size)) return false; const had = state.runLatch; state.runLatch = false; for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); emit(); return had; }, // إنهاك: لا رجوع جري لوحده بعد تعافٍ جزئي
     buzz(ms) { if (!destroyed) buzz(ms); return !destroyed; },
     setBrakeLabel(label) { if (destroyed || mode !== 'drive' || !caps.brake) return false; const t = label === 'رجوع' ? 'رجوع' : 'فرامل'; if (caps.brake.textContent === t) return false; caps.brake.textContent = t; caps.brake.style.fontSize = '10px'; return true; }, // دوسة جاية فرملة ولا رجوع، بخط مقروء
     clearLatches() { if (destroyed) return false; const had = state.handbrakeLatch || state.runLatch; state.handbrakeLatch = false; state.runLatch = false; reduce('reset', 0, null); emit(); return had; }, // لعبة جديدة: فرامل يد/جري اللعبة القديمة لا يورثوا (reset العادي يحفظ الركن عمدًا)

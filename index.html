@@ -21,8 +21,8 @@
   #phoneBtn,#phone{pointer-events:auto}
   #top{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));background:#0008;border:1px solid #fff3;border-radius:14px;padding:10px 14px;min-width:210px;max-width:210px} /* سقف عرض فعلي: حجز البانر مبني على210 لا محتوى يتمدد بفلوس كبيرة فيركب البانر */
   #top h1{font-size:19px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #top .row{display:flex;justify-content:space-between;gap:18px;font-size:14px;line-height:1.7}
-  #top .row span,#top .row b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #top .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:1.7}
+  #top .row span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .row b{flex:0 0 auto;white-space:nowrap} /* r73 رقم المحفظة لا يُقص بـellipsis من 10 آلاف: الليبل ينكمش والرقم كامل */
   .bar{height:8px;background:#fff2;border-radius:99px;overflow:hidden;margin:3px 0 6px}
   .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .3s}
   #objective{top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
@@ -45,7 +45,7 @@
   #start p{line-height:1.9;font-size:16px}
   #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
   #toast{top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
-  #pauseBtn{pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
+  #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
   #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
@@ -57,6 +57,7 @@
   @media (max-width:640px){#top{min-width:160px;max-width:160px;padding:8px 10px}#top h1{font-size:15px} /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
   @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:13px;line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
+  @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -112,12 +113,17 @@
   <p>📦 العروض بتتناوب: راكب تاكسي وطلب دليفري من محل — استلم الطلب ووصّله واقبض أجرته</p>
   <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Shift دبرياش وQ/E غيار (وE وقتها غيار مش تفاعل)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
-  <button id="startBtn">ابدأ الوردية ▶</button>
+  <button id="startBtn" disabled>بنحمّل المدينة… ⏳</button>
   <button id="installBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:16px;font-weight:700;cursor:pointer">📲 ثبّت اللعبة على الموبايل</button>
   <p id="installHint" hidden style="font-size:13px;opacity:.85;margin-top:10px"></p>
   <p style="font-size:13px;opacity:.75">نسخة أولى قابلة للعب — الاسم مؤقت لحد ما نخلص فحص الأسماء</p>
 </div></div>
 
+<script>
+setTimeout(() => { const b = document.getElementById('startBtn');
+  if (b && b.disabled) { b.disabled = false; b.textContent = 'التحميل طول ⚠️ دوس إعادة المحاولة';
+    b.onclick = () => location.reload(); } }, 15000); // r73 زر بدء ميت بلا تفسير لو CDN/الوحدة فشلت: إعادة محاولة صريحة
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
@@ -869,7 +875,7 @@ function makePassengerCandidate() {
   return { ...base, dest: matched ? base.dest : 'عنوان على الخريطة', idx: PASSENGERS.indexOf(base), at, to, lineIdx: 0, offerId: `passenger-${++offerSeq}`, offered: false };
 }
 const DELIVERY_KINDS = ['food', 'bakery', 'juice', 'cafe', 'kiosk', 'market', 'pharmacy', 'greengrocer', 'butcher'];
-function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب من محل حقيقي لوجهة رصيف، أجرة أعلى للمتر وبلا بقشيش/راحة راكب
+function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب من محل حقيقي لوجهة رصيف، أجرة ×1.35 للمتر (r73: ×1.2 كانت مهيمنًا عليها حسابيًا بلا بقشيش فتُرفض دايمًا) وبلا بقشيش/راحة راكب
   const shops = shopSpots.filter(sh => DELIVERY_KINDS.includes(sh.kind));
   if (!shops.length) return makePassengerCandidate();
   let shop = shops[0], bestScore = Infinity;
@@ -881,7 +887,7 @@ function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب م�
   for (let i = 0; i < 64; i++) { const c = i ? roadPoint() : to, d = roadDist(at, c);
     const score = Math.min(d, 400) - (d < 120 ? (120 - d) * 10 : 0);
     if (score > bestToScore) { bestToScore = score; to = c; } if (d >= 120) break; }
-  const farePer = DATA.farePerMeter * 1.2;
+  const farePer = DATA.farePerMeter * 1.35;
   return { kind: 'delivery', name: `طلب من ${shop.name}`, shopName: shop.name, dest: zoneDest(to), idx: -1,
     at, to, lineIdx: 0, offerId: `delivery-${++offerSeq}`, offered: false,
     farePer, fareQuote: Math.round(DATA.fareBase + roadDist(at, to) * farePer) };
@@ -931,8 +937,8 @@ function applyRestoredTrip() {
   restoredTripPending = false;
   const base = restoredTrip.kind === 'delivery'
     ? { name: `طلب من ${restoredTrip.shopName}`, shopName: restoredTrip.shopName, kind: 'delivery',
-        farePer: DATA.farePerMeter * 1.2,
-        fareQuote: Math.round(DATA.fareBase + roadDist(restoredTrip.at, restoredTrip.to) * DATA.farePerMeter * 1.2) }
+        farePer: DATA.farePerMeter * 1.35,
+        fareQuote: Math.round(DATA.fareBase + roadDist(restoredTrip.at, restoredTrip.to) * DATA.farePerMeter * 1.35) }
     : PASSENGERS[restoredTrip.idx];
   const passenger = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
     at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
@@ -1129,7 +1135,7 @@ function rememberPayload(body) {
   payloadBody.lastGood = { ...body, tripAtX: body.trip?.at.x, tripAtZ: body.trip?.at.z,
     tripToX: body.trip?.to.x, tripToZ: body.trip?.to.z, tripDist: body.trip?.tripDist,
     comfort: body.trip?.comfort, lineIdx: body.trip?.lineIdx,
-    posX: body.pos.x, posZ: body.pos.z, heroX: body.hero.x, heroZ: body.hero.z };
+    posX: body.pos.x, posZ: body.pos.z, heroX: body.hero.x, heroZ: body.hero.z, heroStamina: body.hero.stamina }; // r73 تعب NaN كان يتحفظ طاقة كاملة لغياب heroStamina من الذاكرة
 }
 function markSaveStale() {
   saveStale = true;
@@ -1193,6 +1199,7 @@ const persistOnHide = () => { if (game.started || saveDirty) persist(); };
 addEventListener('pagehide', persistOnHide);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persistOnHide(); });
 addEventListener('storage', e => {
+  if (e.key === null) { markSaveStale(); return; } // r73 localStorage.clear() من تبويب تاني: key:null كان يعدي فيُبعث الحفظ من القديم
   if (e.key !== 'bahr-el-noor-save') return;
   if (!e.newValue) { if (e.oldValue) markSaveStale(); return; } // r69 حذف/ريسيت من تبويب تاني لا يُبعث من قديم
   try {
@@ -1595,7 +1602,7 @@ $('payFamily').onclick = () => {
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
 for (const el of document.querySelectorAll('.hud')) el.inert = true; // r69 Tab قبل البدء لا يمر على أزرار مخفية تحت شاشة البدء
-$('startBtn').focus();
+{ const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus(); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
 $('startBtn').onclick = () => {
   for (const el of document.querySelectorAll('.hud')) el.inert = false;
   $('start').style.display = 'none';
@@ -1925,7 +1932,8 @@ function step(dt) {
       if (foot) { const onRoad = roadCenters.some(rc => Math.abs(actorX0 - rc) <= ROAD / 2 || Math.abs(actorZ0 - rc) <= ROAD / 2);
         const heroNowB = heroPos(); const latVel = Math.abs((heroNowB.vx ?? 0) * fz - (heroNowB.vz ?? 0) * fx);
         brakeFor(t, fx, fz, actorX0, actorZ0, .35, onRoad ? (latVel > .3 ? 4.6 : 2.6) : 1.0); } // r69 ممر تنبؤي للعابر المتحرك جانبيًا، الواقف على الرصيف لا يوقف المرور
-      for (const w of walkers) brakeFor(t, fx, fz, w.mesh.position.x, w.mesh.position.z, .35, w.hold ? 2.6 : 4.6); // r69 عابر متحرك يفتح الممر بدري لا تلامس 5.44م/ث
+      for (const w of walkers) { const wOnRoad = roadCenters.some(rc => Math.abs(w.mesh.position.x - rc) <= ROAD / 2 || Math.abs(w.mesh.position.z - rc) <= ROAD / 2);
+        brakeFor(t, fx, fz, w.mesh.position.x, w.mesh.position.z, .35, wOnRoad ? (w.hold ? 2.6 : 4.6) : 1.0); } // r73 ماشي رصيف بممر 4.6 كان فرملة شبحية للأبد؛ داخل الطريق بس الممر الواسع
       { const ap = activePassengerPos();
         if (ap) brakeFor(t, fx, fz, ap.x, ap.z, .35, 2.6); }
       for (const o of traffic) { if (o === t) continue; // r69 مرور×مرور في التقاطع: ممر أمامي لأقرب عربية عابرة، الأقرب للعقدة يكمل فلا deadlock
@@ -2155,7 +2163,8 @@ function step(dt) {
     if (player.pos.distanceTo(P.to) < 5.6 && Math.abs(player.speed) < 0.35
         && segClear(player.pos.x, player.pos.z, P.to.x, P.to.z)) { // نزول عند رصيف الوجهة لا عبر مبنى
       const fare = Math.round(game.fare);
-      const tip = Math.round(fare * (game.comfort / 100) * DATA.tipMaxPct / 100); // سقف البقشيش من economy.json
+      const quoteFare = P.fareQuote ?? Math.round(DATA.fareBase + roadDist(P.at, P.to) * DATA.farePerMeter);
+      const tip = Math.round(Math.min(fare, quoteFare) * (game.comfort / 100) * DATA.tipMaxPct / 100); // r73 بقشيش على أجرة العرض لا المسقوفة: لفّة صغيرة كانت تزود الدفع فوق العرض
       const stars = game.comfort > 82 ? 5 : game.comfort > 60 ? 4 : game.comfort > 38 ? 3 : 2;
       const payout = fare + tip;
       let debtPaid = 0;

@@ -25,7 +25,7 @@
 import { mountTouchControls } from './touch-controls.mjs';
 import { attachTouhaUi } from './wire.mjs';
 import { createHeroController } from './hero-controller.mjs';
-import { phoneSafeKey, restorePhoneState } from './phone-state.mjs';
+import { phoneOfferId, restorePhoneState } from './phone-state.mjs';
 
 const safe = fn => { try { return fn?.(); } catch { return undefined; } };
 const numStr = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' && (Number.isFinite(+v) || Math.abs(+v) === Infinity) ? +v : NaN); // r67 Symbol/BigInt من المضيف كان يرمي في Math.abs قبل فحص النوع // أرقام dataset النصية وInfinity زي gear/rpm: دعسة Infinity ممتلئة لا سلانسيه
@@ -74,7 +74,7 @@ export function mountTouhaSlice(opts = {}) {
     safe(() => onOffer?.(r));
     return true;
   };
-  const forgetOffer = off => { if (!off) return; const nid = phoneSafeKey(off.id); if (nid === null) return; // r68 id كائن بلا toString لا يرمي // id طويل مهشّم في phone-state: مقارنة بالخام كانت تبتلع حدث إعادة الاستعمال
+  const forgetOffer = off => { if (!off) return; const nid = phoneOfferId(off.id); if (nid === null) return; // r68 id كائن بلا toString لا يرمي // id طويل مهشّم في phone-state: مقارنة بالخام كانت تبتلع حدث إعادة الاستعمال
     for (const sig of [...seenOfferEvents]) { try { const [k, id] = JSON.parse(sig);
       if (k === off.kind && String(id) === String(nid)) seenOfferEvents.delete(sig); } catch {} } };
 
@@ -223,7 +223,7 @@ export function mountTouhaSlice(opts = {}) {
   // كائنات فريم معاد استعمالها: syncAudio/setNav يقرآنها لحظيًا ولا يحتفظان بها، فلا تخصيص كل فريم.
   const audioFrame = { engineOn: undefined, rpm: undefined, load: 0.3, hornHeld: false, stamina: undefined };
   const navFrame = { label: 'الهدف', distM: undefined, bearingDeg: undefined };
-  const FRAME_KEYS = ['dt','paused','mode','carry','interact','nav','navTarget','player','speedMs','rpm','gear','throttle','reverse','brake','load','hornHeld','engineOn','engineDist','cabin','insideCar','ambience','surface','hero','radio','mounted'];
+  const FRAME_KEYS = ['dt','paused','mode','carry','interact','nav','navTarget','player','speedMs','rpm','gear','throttle','reverse','brake','load','hornHeld','engineOn','engineDist','cabin','insideCar','ambience','surface','hero','radio','mounted','gearbox'];
   const HERO_KEYS = ['keyboard','gameHeading','cameraYaw','colliders','dynamicColliders','surface','wheel','canRun'];
   const frScratch = {}, heroInScratch = {}; let frameDepth = 0; // خدش إطار: إعادة دخول من callback تأخذ كائنات جديدة فلا تُطمس اللقطة الخارجية
 
@@ -341,14 +341,14 @@ export function mountTouhaSlice(opts = {}) {
         if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake'); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
         { const bl = fr.gearbox === 'manual' ? (gear === -1 ? 'رجوع' : 'فرامل') : (Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'); if (bl !== lastBrakeLabel) { lastBrakeLabel = bl; try { touch?.setBrakeLabel?.(bl); } catch {} } } // نداء عند التبديل بس لا كل فريم
-        audioFrame.engineOn = hasAudio ? (hostPaused ? false : (fr.engineOn ?? (foot ? false : true))) : undefined; // r65: بوز مضيف والموبايل مفتوح لا صوت قيادة ورا القائمة
+        audioFrame.engineOn = hasAudio ? (hostPaused ? undefined : (fr.engineOn ?? (foot ? false : true))) : undefined; // r73 بوز لا يطفئ الإشعال في اللقطة: فكه كان يكرنك مارش تاني والموبايل مفتوح // r65: بوز مضيف والموبايل مفتوح لا صوت قيادة ورا القائمة
         audioFrame.rpm = hasAudio ? rpm : undefined; audioFrame.gear = gear; audioFrame.gearSound = !teleport && !foot; // r69 // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
         audioFrame.load = smoothLoad;
         audioFrame.cabin = fr.cabin ?? fr.insideCar ?? (foot ? 0 : hasAudio ? 0.72 : undefined);
         audioFrame.engineDist = fr.engineDist; audioFrame.starterSound = !foot;
         audioFrame.hornHeld = (foot || hostPaused) ? false : fr.hornHeld ?? inp?.hornHeld ?? false;
-        audioFrame.radio = (foot || hostPaused) ? 'off' : (fr.radio ?? touha.settings?.radio ?? 'off'); audioFrame.mounted = !foot; // r71 seq432 راديو العربية وموبايل على المثبت سايقًا، في اليد على الرجلين
-        audioFrame.ambience = hostPaused ? 0 : fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
+        audioFrame.radio = foot ? 'off' : (fr.radio ?? touha.settings?.radio ?? 'off'); audioFrame.mounted = !foot; // r71 seq432 راديو العربية وموبايل على المثبت سايقًا، في اليد على الرجلين
+        audioFrame.ambience = fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
         audioFrame.stamina = heroCtl.hero?.stamina;
         try { touha.syncAudio(audioFrame); } catch {} } // كائن صوت واحد معاد استعماله؛ هوا سرعة فوق شارع أساسي، وصريح المضيف يكسب
       if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // r66 callback بعد sync لا يخطو بالبطل مرتين
@@ -379,8 +379,8 @@ export function mountTouhaSlice(opts = {}) {
       const live = touha.phone?.offer, job = touha.phone?.activeJob;
       const oid = safe(() => o2?.id), okind = safe(() => o2?.kind);
       if (o2 && oid !== undefined) { const nk = (okind === 'delivery' ? 'delivery' : 'job');
-        const liveSame = live && phoneSafeKey(oid) !== null && String(live.id) === String(phoneSafeKey(oid)) && (live.kind === 'delivery' ? 'delivery' : 'job') === nk;
-        const jobSame = job && phoneSafeKey(oid) !== null && String(job.id) === String(phoneSafeKey(oid)) && (job.kind === 'delivery' ? 'delivery' : 'job') === nk;
+        const liveSame = live && phoneOfferId(oid) !== null && String(live.id) === String(phoneOfferId(oid)) && (live.kind === 'delivery' ? 'delivery' : 'job') === nk;
+        const jobSame = job && phoneOfferId(oid) !== null && String(job.id) === String(phoneOfferId(oid)) && (job.kind === 'delivery' ? 'delivery' : 'job') === nk;
         if (!liveSame && !jobSame) forgetOffer({ kind: nk, id: oid }); } // id لكل نظام لوحده: طلب job X شغال لا يحجب انتهاء delivery X المعاد، والعكس
       return touha.offer(o2); },
     notify: (ch, text) => touha.notify(ch, text),
@@ -390,7 +390,7 @@ export function mountTouhaSlice(opts = {}) {
     setJobStage: (s, opts) => { const before = touha.phone?.activeJob; const r = touha.setJobStage(s, opts);
       if (s === 'done' || s === 'cancelled') forgetOffer(before); return r; }, // id معاد استعماله بعد الإنهاء يعيش
     ledger: (label, delta, opts) => touha.ledger(label, delta, opts), setHostStale: v => touha.setHostStale?.(v) ?? false, get hostStale() { return !!touha.hostStale; },
-    restoreJob: job => { const live = touha.phone?.activeJob; const jid = safe(() => job?.id), jkind = safe(() => job?.kind); if (job && jid !== undefined && !(live && phoneSafeKey(jid) !== null && String(live.id) === String(phoneSafeKey(jid)))) forgetOffer({ kind: jkind === 'delivery' ? 'delivery' : 'job', id: jid }); return touha.restoreJob(job); }, // إلغاء ثانٍ لنفس id مستعاد يصل المضيف
+    restoreJob: job => { const live = touha.phone?.activeJob; const jid = safe(() => job?.id), jkind = safe(() => job?.kind); if (job && jid !== undefined && !(live && phoneOfferId(jid) !== null && String(live.id) === String(phoneOfferId(jid)))) forgetOffer({ kind: jkind === 'delivery' ? 'delivery' : 'job', id: jid }); return touha.restoreJob(job); }, // إلغاء ثانٍ لنفس id مستعاد يصل المضيف
     get settings() { return touha.settings; },
     setSettings: p2 => touha.setSettings(p2),
     setMode: m => { const r = heroCtl.setMode(m); if (r?.ok) lastRejectSig = ''; return r; }, setCarry: c => { const r = heroCtl.setCarry(c); if (r?.ok) lastRejectSig = ''; return r; }, // إصلاح مباشر لا يحجب رفضًا جديدًا

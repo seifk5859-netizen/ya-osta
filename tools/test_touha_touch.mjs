@@ -1252,3 +1252,27 @@ console.log(`touha touch tests round71: ${n}/${n} passed`);
      'r72 manual layout class + row in CSS');
 }
 console.log(`touha touch tests round72: ${n}/${n} passed`);
+
+// جولة 73 لمس: لاتش منزلق مكبوت + غيار ذهاب/إياب + دبرياش إصبعين
+{
+  const st73 = createTouchInput();
+  reduceTouchEvent(st73, { type: 'down', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st73, { type: 'slide', pointerId: 1, control: 'handbrake' });
+  reduceTouchEvent(st73, { type: 'down', pointerId: 2, control: 'handbrake' });
+  reduceTouchEvent(st73, { type: 'up', pointerId: 2, control: 'handbrake' });
+  reduceTouchEvent(st73, { type: 'down', pointerId: 3, control: 'handbrake' });
+  ok(deriveDriveInput(st73).handbrake === false, 'r73 latch off over slid finger stays off');
+  reduceTouchEvent(st73, { type: 'up', pointerId: 3, control: 'handbrake' });
+  reduceTouchEvent(st73, { type: 'down', pointerId: 4, control: 'handbrake' });
+  ok(deriveDriveInput(st73).handbrake === true, 'r73 next press after suppressed slider turns latch on');
+  const st73b = createTouchInput();
+  reduceTouchEvent(st73b, { type: 'down', pointerId: 1, control: 'clutch' });
+  reduceTouchEvent(st73b, { type: 'down', pointerId: 2, control: 'gas' });
+  reduceTouchEvent(st73b, { type: 'slide', pointerId: 2, control: 'gearUp' });
+  ok(drainActions(st73b).join(',') === 'gearUp' && deriveDriveInput(st73b).clutch === true,
+     'r73 clutch one finger + gear slide other finger shifts');
+  reduceTouchEvent(st73b, { type: 'slide', pointerId: 2, control: 'gearDown' });
+  reduceTouchEvent(st73b, { type: 'slide', pointerId: 2, control: 'gearUp' });
+  ok(drainActions(st73b).join(',') === 'gearDown,gearUp', 'r73 gear slide back-and-forth refires each entry');
+}
+console.log(`touha touch tests round73: ${n}/${n} passed`);
