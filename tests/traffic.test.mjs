@@ -1269,7 +1269,7 @@ check('r271 استئناف cull: واقف إشارة يرجع مولعًا وم�
   assert.equal(resumeBrakeLight(parked, 'creep', -0.1, 1.5, 'car').on, false, 'حد creep');
   assert.equal(resumeBrakeLight(parked, 'creep', BRAKE_LIGHT.creepOn, 1.0, 'car').on, true, 'r276 مساواة creepOn تحفظ wasOn');
   // free/متسارع/فاسد: مركون كما هو، بلا استثناء
-  for (const [h, a, v] of [['free', -1, 0], ['creep', 0.3, 1.0], ['hold', NaN, NaN],
+  for (const [h, a, v] of [['creep', 0.3, 1.0], ['hold', NaN, NaN],
       [null, -1, 0], ['hold', -1, -1], ['creep', -Infinity, 1.0]])
     assert.deepEqual(resumeBrakeLight(parked, h, a, v, 'car'), { ...parked, wasOn: false }, `${h}/${a}/${v}`);
   assert.equal(resumeBrakeLight(null, 'hold', 0, 0, 'car').level, 1);
@@ -1288,7 +1288,7 @@ check('r274 استئناف cull: فرملة قوية free ترجع مولعة ل
   // حدود صارمة: مساواة العتبة وسرعة تحت stopped لا تولع، و0.3 بالضبط تولع
   assert.equal(resumeBrakeLight(parked, 'free', BRAKE_LIGHT.on, 8, 'car').on, true, 'r276 مساواة on داخل الشريط');
   assert.equal(resumeBrakeLight(parked, 'free', BRAKE_LIGHT.motoOn, 8, 'motorcycle').on, true, 'r276 مساواة motoOn');
-  assert.equal(resumeBrakeLight(parked, 'free', -1, 0.29, 'car').on, false);
+  assert.equal(resumeBrakeLight(parked, 'free', -1, 0.29, 'car').on, true, 'r279 wasOn فرملة قوية بطيئة تستعاد');
   assert.equal(resumeBrakeLight(parked, 'free', -1, BRAKE_LIGHT.stopped, 'car').on, true);
   // فاسد/غريب: مركون بلا رمي ولا إكراه أنواع
   for (const [h, a, v] of [['free', NaN, 8], ['free', -Infinity, 8], ['free', -1, Infinity],
@@ -1320,7 +1320,7 @@ check('r276 استئناف cull: هيستيريسيس wasOn داخل الشري�
   assert.equal(resumeBrakeLight(parked, null, -0.2, 5, 'motorcycle').on, true, 'موتو null بحدّه');
   assert.equal(resumeBrakeLight(parked, 'free', BRAKE_LIGHT.motoOff, 5, 'motorcycle').on, true);
   assert.equal(resumeBrakeLight(parked, 'free', -0.14, 5, 'motorcycle').on, false, 'فوق motoOff');
-  assert.equal(resumeBrakeLight(parked, 'free', -0.4, 0.29, 'car').on, false, 'free بطيء بلا استعادة');
+  assert.equal(resumeBrakeLight(parked, 'free', -0.4, 0.29, 'car').on, true, 'r279 free بطيء داخل الشريط يستعاد');
   // مطفي قبل الإخفاء لا يُخترع له نور، وwasOn فاسد لا يولع
   const parkedOff = parkBrakeLight({ level: 0, on: false, onFor: 0, stoppedFor: 0 });
   assert.equal(resumeBrakeLight(parkedOff, 'creep', 0, 1.0, 'car').on, false);
@@ -1342,6 +1342,51 @@ check('r276 استئناف cull: هيستيريسيس wasOn داخل الشري�
   assert.equal(resumeBrakeLight(parkBrakeLight(s), 'creep', 0, 1.0, 'car').on, false, 'لا لصق');
   // park متكرر قبل أي resume يحفظ الذاكرة
   assert.equal(resumeBrakeLight(parkBrakeLight(parked), 'creep', 0, 1.0, 'car').on, true, 'double park');
+});
+check('r279 استئناف cull: free بطيء wasOn حتى off وبلا نور مخترع', () => {
+  const parked = parkBrakeLight({ level: 1, on: true, onFor: 9, stoppedFor: 0 });
+  // داخل الشريط النوعي شاملًا الحدين وسرعة [0,0.3): كامل ويصمد في step
+  for (const [a, v, t] of [[BRAKE_LIGHT.on, 0, 'car'], [-0.4, 0.1, 'car'],
+      [BRAKE_LIGHT.off, 0.29, 'car'], [BRAKE_LIGHT.motoOn, 0.1, 'motorcycle'],
+      [-0.2, 0.29, 'motorcycle'], [BRAKE_LIGHT.motoOff, 0, 'motorcycle']]) {
+    const r = resumeBrakeLight(parked, 'free', a, v, t);
+    assert.equal(r.level, 1, `${t}/${a}/${v}`); assert.equal('wasOn' in r, false, 'مستهلك');
+    assert.equal(brakeLightStep(r, a, v, 1 / 60, t, { hold: 'free' }).on, true, `يصمد ${t}/${a}`);
+  }
+  // خارج الشريط: فوق off لا نور، وأقوى من on بحارس المركون ثم step يولّعها
+  assert.equal(resumeBrakeLight(parked, 'free', -0.24, 0.1, 'car').on, false, 'فوق off');
+  assert.equal(resumeBrakeLight(parked, 'free', 0, 0.1, 'car').on, false, 'مركون accel صفر');
+  assert.equal(resumeBrakeLight(parked, 'free', -0.14, 0.1, 'motorcycle').on, false, 'موتو فوق motoOff');
+  const parkedOff = parkBrakeLight({ level: 0, on: false, onFor: 0, stoppedFor: 0 });
+  const hard = resumeBrakeLight(parked, 'free', -1, 0.1, 'car');
+  assert.equal(hard.level, 1, 'wasOn قوية بطيئة كاملة لا صعود');
+  assert.equal(resumeBrakeLight(parkedOff, 'free', -1, 0.1, 'car').on, false, 'حارس مركون r274 لـwasOff يبقى');
+  // null البطيء لا يستعاد هنا: قاعدة وقوف step تحكمه وlongStopped يحرره
+  assert.equal(resumeBrakeLight(parked, null, -0.4, 0.1, 'car').on, false, 'null بطيء مستبعد');
+  assert.equal(resumeBrakeLight(parked, undefined, -0.4, 0.1, 'car').on, false, 'undefined بطيء مستبعد');
+  // مطفي قبل الإخفاء وفاسد وسالب: لا اختراع ولا رمي
+  assert.equal(resumeBrakeLight(parkedOff, 'free', -0.4, 0.1, 'car').on, false, 'wasOff');
+  for (const [a, v] of [[NaN, 0.1], [-0.4, NaN], ['-0.4', 0.1], [-0.4, '0.1'],
+      [-0.4, -0.1], [-Infinity, 0.1], [-0.4, Infinity], [Symbol(), 0.1]])
+    assert.equal(resumeBrakeLight(parked, 'free', a, v, 'car').on, false, `${String(a)}/${String(v)}`);
+  // خياطة 0.3 وتحت on مباشرة واستهلاك فاشل وحالة كاملة
+  assert.equal(resumeBrakeLight(parked, 'free', -0.4, BRAKE_LIGHT.stopped, 'car').on, true, 'خياطة stopped');
+  assert.equal(resumeBrakeLight(parked, 'free', -0.61, 0.1, 'car').on, true, 'تحت on عربية wasOn');
+  assert.equal(resumeBrakeLight(parked, 'free', -0.41, 0.1, 'motorcycle').on, true, 'تحت motoOn wasOn');
+  assert.deepEqual(resumeBrakeLight(parkBrakeLight({ level: 1, on: true, onFor: 9, stoppedFor: 7 }),
+    'free', -0.4, 0.1, 'car'),
+    { level: 1, on: true, onFor: BRAKE_LIGHT.minOn, creepOffFor: 0, stoppedFor: 7 });
+  const failedSlow = resumeBrakeLight(parked, 'free', -0.24, 0.1, 'car');
+  assert.equal(failedSlow.wasOn, false, 'فشل بطيء يستهلك');
+  assert.equal(resumeBrakeLight(parkBrakeLight(failedSlow), 'free', -0.4, 0.1, 'car').on, false, 'لا قيامة بطيئة');
+  assert.equal(resumeBrakeLight(parked, 'parked', -0.4, 0.1, 'car').on, false, 'hold غريب');
+  for (const w of ['true', 1])
+    assert.equal(resumeBrakeLight({ ...parkedOff, wasOn: w }, 'free', -0.4, 0.1, 'car').on, false, `wasOn فاسد ${String(w)}`);
+  // إطفاء بعد الاستعادة ثم دورة park/resume لا يحيي القديم
+  let s = resumeBrakeLight(parked, 'free', -0.4, 0.1, 'car');
+  s = brakeLightStep(s, 0, 0.1, 1 / 60, 'car', { hold: 'free' });
+  assert.equal(s.on, false, 'فوق off يطفي المستعاد فورًا');
+  assert.equal(resumeBrakeLight(parkBrakeLight(s), 'free', -0.4, 0.1, 'car').on, false, 'لا لصق');
 });
 check('r263 نور فرملة: hold صريح بلا حد 30ث وcreep يفرق عن الدواسة', () => {
   // تصنيف من قيد IDM: توازن وقوف hold، قائد بعيد free، زحف مقيد creep
