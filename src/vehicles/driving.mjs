@@ -206,7 +206,17 @@ function substep(v, input, dt) {
   // harder than the brake pedal alone (7.62). The unified brake
   // stops the creep at exactly 0 and reverse engages next substep.
   if (driveReverse > 0 && v.speed <= 0) {
-    accel -= Math.min(driveReverse * 2.2 * (p.mass_kg / effMass) * powerFactors,
+    // Reverse gearing tapers into its -4.2 m/s cap over the last
+    // 1.0 m/s instead of pulling flat 2.2 m/s2 into the clamp:
+    // full reverse hit the cap at accel -2.07 and stopped dead
+    // the next substep (measured jerk 90 m/s3, a body-pitch snap).
+    // Drive fades (smoothstep, so entering the band has no jerk
+    // kink either) to rolling-resistance balance near -4.06 m/s;
+    // launch and parking-speed reverse below -3.2 are unchanged.
+    // The -4.2 clamp below stays as the hard cap (slope etc.).
+    const taperT = clamp((4.2 + v.speed) / 1.0, 0, 1);
+    const taper = taperT * taperT * (3 - 2 * taperT);
+    accel -= Math.min(driveReverse * 2.2 * taper * (p.mass_kg / effMass) * powerFactors,
       gripAccel * 0.4);
   }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
