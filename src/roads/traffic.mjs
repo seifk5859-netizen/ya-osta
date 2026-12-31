@@ -871,7 +871,12 @@ export const BRAKE_LIGHT = Object.freeze({
   on: -0.6, off: -0.25, motoOn: -0.4, motoOff: -0.15,
   stopped: 0.3, rise: 8, fall: 5, minOn: 0.3, parkedAfter: 30,
   // r263 زحف مقيد: يولع بتباطؤ خفيف ولا ينطفئ إلا بانطلاق واضح
-  creepOn: -0.15, creepMotoOn: -0.10, creepOff: 0.20,
+  // r266 (توحة seq1295): عتبة إعادة الإضاءة كانت -0.15 فمن انطفأ
+  // بانطلاقة داخل الزحف ورجع يريّح -0.1 عند 1.0م/ث لا يولع أبدًا
+  // (وحدة مقاسة، وأسطول: ترييح -0.15..0.20 نادر 18 إطارًا/11044
+  // لكنه مسار رجوع الـcull أيضًا إذ parkBrakeLight تصفّر on).
+  // -0.05/-0.03 ترييح دواسة حقيقي ولسه سالبة فلا ولعة عند تسارع.
+  creepOn: -0.05, creepMotoOn: -0.03, creepOff: 0.20,
 });
 /**
  * r263 (تامر، رد توحة seq1268/1279): حالة دواسة صريحة من IDM
@@ -1047,8 +1052,14 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
       : accelFor(cruise);
     // r263 حالة الدواسة من القيد النهائي بعد سقف المطب؛ نهاية
     // حافة بلا مخرج واقفة للأبد فهي hold وإن غابت عن gap.
+    // r266: الاقتراب من النهاية بسرعة زحف كان free (gap=Infinity)
+    // فينكسر لاتش hold نفسه قبل الوقوف الفجائي؛ فجوة افتراضية
+    // صدام-لنهاية الحافة لحساب الدواسة فقط، IDM لا يراها.
+    const holdGap = !v.nextEdge
+      ? Math.min(gap, Math.max(0, v.edge.length - v.s - vehicleLength(v) / 2))
+      : gap;
     v.brakeHold = !v.nextEdge && v.speed < BRAKE_LIGHT.stopped
-      ? 'hold' : brakeHoldState(v.speed, v.accel, gap, spec.s0, v.brakeHold);
+      ? 'hold' : brakeHoldState(v.speed, v.accel, holdGap, spec.s0, v.brakeHold);
     return v.accel;
   });
   list.forEach((v, i) => {
