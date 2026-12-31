@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
+import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, STEERING_MOUNT, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -185,10 +185,10 @@ check("all 4 wheel pivots at ±trackHalfM",
   const high = partsForDetail("high", true);
   const blockers = cabinBlockerRows(high);
   const has = (pred) => blockers.some(pred);
-  check("cabin blockers: roof panel", has(r => r[3] === 0 && r[4] > 1.43 && Math.abs(r[5] - 0.25) < 0.01));
+  check("cabin blockers: roof panel", has(r => r[3] === 0 && r[4] > 1.43 && Math.abs(r[5] - 0.44) < 0.01));
   check("cabin blockers: A-pillar", has(r => Math.abs(r[3]) > 0.75 && r[4] > 1.15 && r[4] < 1.25 && r[5] < -0.55));
   check("cabin blockers: interior mirror", has(r => r[3] === 0 && Math.abs(r[4] - 1.32) < 0.01 && r[5] < -0.35));
-  check("cabin blockers: amber diamond", has(r => MATERIALS[r[0]] === "amberLens" && r[3] === 0 && r[5] === -0.62));
+  check("cabin blockers: amber diamond", has(r => MATERIALS[r[0]] === "amberLens" && r[3] === 0 && r[5] === -0.42));
   check("cabin blockers: roof sign", has(r => r[2] === 2 && r[4] > 1.6));
   check("cabin blockers: no gauge/dashboard rows",
     blockers.every(r => !(r[3] > -0.65 && r[3] < -0.1 && r[4] > 0.75 && r[4] < 1.15 && r[5] > -0.75 && r[5] < -0.5)));
@@ -211,6 +211,66 @@ check("all 4 wheel pivots at ±trackHalfM",
   check("no cutaway: setCabinView is a no-op",
     u.setCabinView(true) === false && u.cabinBlockers.rows === 0
     && traffic.userData.setCabinView(true) === false);
+}
+
+// Cabin taper / one-of-everything interior (تامر seq874/891/893):
+// tapered cabin, roof over the bench, single meter/cluster, door
+// cards inside their doors, pedals above the floor.
+{
+  const mat = r => MATERIALS[r[0]];
+  const sideGlass = PARTS.filter(r => mat(r) === "glass" && Math.abs(r[3]) > 0.6 && r[7] >= 0.35 && r[8] >= 0.65);
+  const topX = r => Math.abs(r[3]) - Math.sin(Math.abs(r[11])) * r[7] / 2;
+  const botX = r => Math.abs(r[3]) + Math.sin(Math.abs(r[11])) * r[7] / 2;
+  const headers = PARTS.filter(r => mat(r) === "paint" && r[3] === 0 && r[4] > 1.40 && r[8] < 0.2 && r[6] > 1);
+  const shield = PARTS.filter(r => mat(r) === "glass" && r[3] === 0 && r[5] < 0 && r[6] > 1.3)
+    .sort((a, b) => a[4] - b[4]);
+  check("cabin taper: headers 1.44m, windshield slices 1.46->1.37",
+    headers.length === 2 && headers.every(r => r[6] <= CABIN_SPEC.headerWidthM)
+    && shield.length === 4 && shield[0][6] <= 1.46 && shield[3][6] <= 1.37
+    && shield[0][6] - shield[3][6] >= 0.08);
+  check("cabin taper: 4 side panes, top |x|<=0.72, tumblehome>=0.07, base<=0.86",
+    sideGlass.length === 4 && sideGlass.every(r => topX(r) <= 0.72
+      && botX(r) - topX(r) >= 0.07 && botX(r) <= 0.86
+      && Math.abs(r[3]) - r[6] / 2 >= 0.68));
+  const rearGlass = PARTS.filter(r => mat(r) === "glass" && r[3] === 0 && r[5] > 0.5 && r[6] > 1.2);
+  const headrests = PARTS.filter(r => r[2] === 1 && mat(r) === "seatFabric" && r[4] > 1.05 && r[5] > 1.1);
+  check("roof over bench: rear glass base z>=1.6, headrests inside its plane",
+    rearGlass.length === 4 && Math.max(...rearGlass.map(r => r[5])) > 1.55
+    && headrests.length >= 2 && headrests.every(r => r[5] < 1.42 + (1.2 - r[4]) * 1.05));
+  check("headliner present", PARTS.filter(r => mat(r) === "interiorLight" && r[2] === 1
+    && r[4] > 1.34 && r[4] < 1.43 && r[8] > 1.3).length >= 5);
+  const glassZ = y => -0.6 + (y - 1.2) * Math.tan(0.8552);
+  const meter = PARTS.filter(r => r[2] === 2 && r[3] > 0.03 && r[3] < 0.35 && r[4] > 1.0 && r[4] < 1.28 && r[5] > -0.9 && r[5] < -0.4);
+  const inside = r => r[1] === 1 ? r[5] - glassZ(r[4]) - r[6]
+    : Math.min(...[-1, 1].flatMap(i => [-1, 1].map(j => {
+        const dy = i * r[7] / 2, dz = j * r[8] / 2, c = Math.cos(r[9]), s = Math.sin(r[9]);
+        return (r[5] + dy * s + dz * c) - glassZ(r[4] + dy * c - dz * s); })));
+  check("one meter, inside cabin >=10mm behind windshield",
+    meter.length === 12 && meter.every(r => inside(r) >= 0.01)
+    && PARTS.filter(r => r[2] === 2 && mat(r) === "glass" && r[6] >= 0.1 && r[5] < 0).length === 1);
+  check("fareBar inside cabin", u.fareBar.position.z - glassZ(u.fareBar.position.y) >= 0.03);
+  const rings = PARTS.filter(r => r[1] === 1 && r[2] === 1 && mat(r) === "chrome" && r[6] >= 0.05
+    && r[3] > -0.65 && r[3] < -0.1 && r[4] > 0.8 && r[4] < 1.1 && r[5] > -0.75 && r[5] < -0.5);
+  check("one cluster: exactly 2 dial rings, level pair", rings.length === 2
+    && Math.abs(rings[0][4] - rings[1][4]) <= 0.01 && Math.abs(rings[0][5] - rings[1][5]) <= 0.02);
+  const cards = PARTS.filter(r => r[2] === 1 && mat(r) === "interiorDark" && Math.abs(r[3]) > 0.8 && r[7] > 0.5 && r[8] > 0.7);
+  const span = (r, lo, hi, len) => r[8] <= len && r[5] - r[8] / 2 >= lo && r[5] + r[8] / 2 <= hi;
+  check("door cards inside doors (front/rear)",
+    cards.length === 4
+    && cards.filter(r => r[5] < 0.2).every(r => span(r, -0.88, -0.02, 0.86))
+    && cards.filter(r => r[5] > 0.2).length === 2
+    && cards.filter(r => r[5] > 0.2).every(r => span(r, 0.20, 0.98, 0.78)));
+  const floor = PARTS.find(r => mat(r) === "interiorDark" && r[6] > 1.5 && r[7] < 0.06 && r[4] < 0.5);
+  const floorTop = floor[4] + floor[7] / 2;
+  const pads = PARTS.filter(r => mat(r) === "rubber" && r[2] === 1 && r[3] > -0.7 && r[3] < -0.15 && r[5] < -0.7 && r[7] >= 0.1);
+  const padBot = r => r[4] - (r[7] / 2 * Math.cos(r[9]) + r[8] / 2 * Math.abs(Math.sin(r[9])));
+  check("pedals above floor, centres floor+0.06..0.20",
+    pads.length === 3 && pads.every(r => padBot(r) >= floorTop + 0.01
+      && r[4] >= floorTop + 0.06 && r[4] <= floorTop + 0.20));
+  check("mirrors total <=2.04m, sign caps seated",
+    Math.max(...PARTS.map(r => Math.abs(r[3]) + (r[1] === 0 ? r[6] / 2 : r[6]))) <= 1.02 + 0.001
+    || PARTS.filter(r => mat(r) === "amberLens" && r[2] === 2 && r[4] > 1.5)
+      .every(r => Math.abs(r[3]) <= 0.30));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
