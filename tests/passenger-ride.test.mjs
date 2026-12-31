@@ -1,9 +1,10 @@
 /* اختبارات راكب الكنبة ومشي الركوب/النزول (شهد). */
 import assert from 'node:assert';
-import { BACK_SEAT, DOOR_TIMING, REAR_DOOR, RIDE_WALK_SPEED,
+import { BACK_SEAT, BOARD_STAGING, DOOR_HINGE, DOOR_TIMING, REAR_DOOR, RIDE_WALK_SPEED,
   seatLeanForHeight, smooth01, taxiLocalToWorld,
   rearDoorSide, rearDoorPoint, walkStep, backSeatForSide, doorWaitPoint,
-  waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK }
+  waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, walkSpeedForDist,
+  seatbeltSideForSeatX, seatbeltProgressStep, seatbeltBuckleClickDue }
   from '../src/characters/passenger-ride.mjs';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -77,8 +78,15 @@ assert.ok(near(mid.x, RIDE_WALK_SPEED) && !mid.done, 'خطوة ثانية واح
 
 assert.equal(backSeatForSide(-1).x, -BACK_SEAT.x, 'قعدة شمال لباب شمال');
 assert.equal(backSeatForSide(1).x, BACK_SEAT.x, 'قعدة يمين لباب يمين');
-assert.ok(Math.hypot(doorWaitPoint(1).x - 0.90, doorWaitPoint(1).z - 1.00) > 0.82,
-  'نقطة انتظار خارج قوس تأرجح الباب');
+assert.ok(Math.hypot(doorWaitPoint(1).x - DOOR_HINGE.x,
+    doorWaitPoint(1).z - DOOR_HINGE.z) > DOOR_HINGE.radius + 0.23,
+  'نقطة انتظار خارج قوس تأرجح الباب من مفصلته الحقيقية');
+assert.ok(Math.hypot(BOARD_STAGING.x - DOOR_HINGE.x,
+    BOARD_STAGING.z - DOOR_HINGE.z) > DOOR_HINGE.radius + 0.23,
+  'نقطة التجمع خارج قوس الضلفة بهامش جسم كامل (12:57)');
+assert.ok(Math.hypot(REAR_DOOR.x - DOOR_HINGE.x, REAR_DOOR.z - DOOR_HINGE.z)
+    < DOOR_HINGE.radius,
+  'نقطة الباب داخل القوس: عبور فقط لا وقوف ولا قفل عندها');
 assert.ok(seatLeanForHeight(1.74) > seatLeanForHeight(1.52),
   'الأطول يميل أكثر تحت السقف');
 /* انتظار وانتقالات 12:42 */
@@ -92,9 +100,50 @@ assert.ok(Math.abs(waitingPoseAt({ elapsed: 1, dist: 80 }).scanYaw) <= 0.62,
   'مسح انتظار محدود');
 assert.ok(Math.abs(turnTowardYaw(0, Math.PI, 1 / 60) - 1.4 / 60) < 1e-9,
   'لف جسم بسقف معدل');
-assert.equal(sitAmountFor('enter', 0.3), 0, 'دخول: خطوة واقفًا قبل القعود');
+/* 12:57: القعود يسبق العبور (الصعود واقفًا اخترق السقف) */
+assert.equal(sitAmountFor('enter', 0.05), 0, 'دخول: بداية عند العتبة');
+assert.ok(Math.abs(sitAmountFor('enter', 0.3) - 0.5) < 1e-9,
+  'دخول: نصف قعود عند k=0.3 قبل العبور الأفقي');
+assert.equal(sitAmountFor('enter', 0.55), 1, 'قعود كامل قبل اكتمال الانزلاق');
 assert.equal(sitAmountFor('enter', 1), 1, 'دخول كامل = قعود كامل');
+assert.equal(sitAmountFor('exit', 0.3), 1, 'خروج: ينزلق قاعدًا للباب أولًا');
 assert.equal(sitAmountFor('exit', 1), 0, 'خروج كامل = وقوف');
+for (let i = 0; i <= 60; i++) {
+  const k = i / 60, k2 = Math.min(1, (i + 1) / 60);
+  assert.ok(Math.abs(sitAmountFor('enter', k2) - sitAmountFor('enter', k)) < 0.06,
+    'قفزة قعود دخول لكل فريم محدودة');
+  assert.ok(Math.abs(sitAmountFor('exit', k2) - sitAmountFor('exit', k)) < 0.06,
+    'قفزة قعود خروج لكل فريم محدودة');
+}
+/* ملف فرملة مشي الباب + وصول بلا قفزة + إيقاف بلا حركة */
+assert.ok(Math.abs(walkSpeedForDist(1.45, 0.6) - 1.45) < 0.03, 'فرملة لا تبطئ مبكرًا');
+assert.ok(walkSpeedForDist(1.45, 0.1) < 0.65, 'تهدئة قرب الهدف');
+assert.equal(walkSpeedForDist(1.45, 0), 0.12, 'أرضية أخيرة لا تعلق الجسم');
+assert.equal(walkSpeedForDist(NaN, NaN), 0.12, 'مدخل فاسد آمن');
+for (const dt of [1 / 120, 1 / 60, 1 / 30]) {
+  let q = { x: 0, z: 0, heading: Math.PI / 2 }, spd = 0, lastActual = 0, guard = 0;
+  while (!q.done && guard++ < 2000) {
+    const dist = Math.hypot(2 - q.x, q.z);
+    spd += Math.max(-2.2 * dt, Math.min(1.6 * dt, walkSpeedForDist(1.45, dist) - spd));
+    const before = q.x;
+    q = walkStep(q, { x: 2, z: 0 }, dt, spd);
+    lastActual = Math.min(spd, Math.abs(q.x - before) / dt);
+  }
+  assert.ok(q.done && lastActual < 0.35, `وصول ناعم عند dt=${dt}: ${lastActual}`);
+}
+const pausedStep = walkStep({ x: 0, z: 0, heading: 0 }, { x: 0.01, z: 0 }, 0);
+assert.ok(pausedStep.x === 0 && pausedStep.heading === 0 && !pausedStep.done,
+  'إيقاف dt=0: لا حركة ولا قفزة وجه ولا وصول وهمي');
+/* حزام: جانب وخطوة وطقة عند العتبة المرئية فقط */
+assert.equal(seatbeltSideForSeatX(0.45), -1, 'حزام قعدة يمين من الكتف الخارجي');
+assert.equal(seatbeltSideForSeatX(-0.38), 1, 'حزام سواق شمال');
+assert.equal(seatbeltSideForSeatX(0), 0, 'موضع صفري بلا حزام مخمّن');
+assert.ok(Math.abs(seatbeltProgressStep(0, 1, 0.11) - 0.2) < 1e-9, 'ربط بمعدل 0.55ث');
+assert.ok(Math.abs(seatbeltProgressStep(1, 0, 0.10) - 0.75) < 1e-9, 'فك بمعدل 0.40ث');
+assert.equal(seatbeltBuckleClickDue(0.80, 0.83, 1), true, 'طقة عند عبور 0.82');
+assert.equal(seatbeltBuckleClickDue(0.82, 0.90, 1), false, 'لا طقة بعد العتبة');
+assert.equal(seatbeltBuckleClickDue(0.9, 0.5, 0), false, 'فك بلا طقة قفل');
+console.log('round1257 transitions PASS');
 assert.ok(rideRootYK('enter', 0.45) > 0.99 && rideRootYK('exit', 0.45) === 0,
   'ارتفاع جذر يسبق القعود ويتأخر عن الوقوف');
 const cappedTurn = walkStep({ x: 0, z: 0, heading: 0 }, { x: 9, z: 0 }, 1 / 60);

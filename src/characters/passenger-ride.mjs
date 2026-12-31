@@ -72,6 +72,25 @@ export function seatbeltSideForSeatX(seatX) {
 export const doorWaitPoint = side => Object.freeze({
   x: (side === -1 ? -1 : 1) * 1.70, z: 1.45 });
 
+/* مفصلة الضلفة الخلفية وقوسها (12:57): الحافة الأمامية
+   (0.88, 0.18) وطول الضلفة 0.82م. نقطة الباب (1.12,0.72)
+   على 0.59م من المفصلة = داخل القوس، فهي نقطة عبور فقط:
+   لا وقوف عندها أثناء الفتح ولا قفل والجسم عندها. نقطة
+   التجمع 1.65م جانبًا على 1.13م من المفصلة = خارج القوس
+   بهامش جسم كامل (0.82+0.23=1.05). */
+export const DOOR_HINGE = Object.freeze({ x: 0.88, z: 0.18, radius: 0.82 });
+export const BOARD_STAGING = Object.freeze({ x: 1.65, z: BACK_SEAT.z });
+
+/* ملف فرملة مشي الباب (12:57): سرعة مرغوبة تصل لصفر عند
+   الهدف بدل أرضية 0.35 من سرعة الإبحار ثم وقوف لحظي من
+   0.51م/ث منتصف خطوة. أرضية 0.12م/ث أخيرة حتى لا يعلق
+   الجسم على بُعد سنتيمترات، وactual في المضيف لا تتجاوزها. */
+export function walkSpeedForDist(speed, dist) {
+  const sp = Math.max(0, fin(speed, RIDE_WALK_SPEED));
+  const d = Math.max(0, fin(dist));
+  return Math.min(sp, Math.max(0.12, Math.sqrt(2 * 1.8 * Math.max(d - 0.01, 0))));
+}
+
 export const RIDE_WALK_SPEED = 1.45; // م/ث: مشي ركوب مستعجل خفيف
 
 /* توقيتات مراحل الباب/الدخول/الخروج (ثوانٍ): الباب يفتح قبل
@@ -156,14 +175,21 @@ export function walkStep(pos, target, dt, speed = RIDE_WALK_SPEED) {
   /* وجه بسقف دوران 2.2راد/ث: تغيير المقطع كان يقلب الجسم
      لحظيًا والقدمان مزروعتان (12:42). بلا heading سابق = مباشر. */
   const desired = dist > 1e-6 ? Math.atan2(dx, dz) : fin(pos?.heading);
+  /* dt صفر/فاسد (إيقاف): لا حركة ولا قفزة وجه لاتجاه الهدف
+     ولا وصول وهمي واللعبة موقوفة (12:57) */
+  if (!(fin(dt) > 0)) return { x, z, heading: fin(pos?.heading, desired),
+    dist, done: dist <= 1e-6 };
   let heading = desired;
-  if (Number.isFinite(pos?.heading) && fin(dt) > 0) {
+  if (Number.isFinite(pos?.heading)) {
     let dy = desired - pos.heading;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const cap = 2.2 * Math.min(0.1, fin(dt));
     heading = pos.heading + Math.max(-cap, Math.min(cap, dy));
   }
-  if (dist <= Math.max(step, 0.02)) {
+  /* وصول فقط حين تكفي الخطوة فعلًا: عتبة 2سم كانت تقطعها
+     في فريم واحد فتقفز السرعة الفعلية لـ1.2-2.4م/ث حسب dt
+     والسعة والميل معها (12:57) */
+  if (dist <= step) {
     return { x: tx, z: tz, heading, dist: 0, done: true };
   }
   const k = step / dist;
@@ -200,11 +226,14 @@ export function turnTowardYaw(cur, target, dt, maxRate = 1.4) {
   return c + Math.max(-cap, Math.min(cap, dy));
 }
 
-/* مقدار قعود الدخول/الخروج: خطوة صعود واقفًا أولًا ثم قعود،
-   والعكس خروجًا، فلا انزلاق جالسًا عبر العتبة (12:42) */
+/* مقدار قعود الدخول/الخروج (12:57 قلب ترتيب 12:42): الصعود
+   واقفًا أولًا كان يرفع التاج لـ2.06م داخل سيدان سقفها
+   1.404م (FK: اختراق 0.65م للطويل). الناس تقعد منحنية عند
+   العتبة ثم تنزلق على الكنبة: القعود يسبق العبور الأفقي
+   (المضيف يؤجل x/z بـhk)، والخروج ينزلق للباب ثم يقف. */
 export const sitAmountFor = (stage, k) => stage === 'enter'
-  ? smooth01((clamp01(k) - 0.40) / 0.60)
-  : 1 - smooth01(clamp01(k) / 0.55);
+  ? smooth01((clamp01(k) - 0.05) / 0.50)
+  : 1 - smooth01((clamp01(k) - 0.30) / 0.55);
 export const rideRootYK = (stage, k) => stage === 'enter'
   ? smooth01(clamp01(k) / 0.45)
   : smooth01((clamp01(k) - 0.45) / 0.55);
