@@ -409,7 +409,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.hopscotchCourts, 6);
   assert.equal(city.plan.colliders.filter(k => k.kind === 'hopscotch').length, 0);
   assert.equal(city.stats.openingGlowTris,
-    city.stats.litWindows * 2 + city.stats.lamps * 4);
+    city.stats.litWindows * 2 + city.stats.lamps * 4 +
+    city.stats.shopLanterns * 6); // +ألواح فوانيس محلات متوهجة (سماح 13:45)
   assert.ok(city.openingMat, 'openingMat exported');
   assert.equal(city.openingMat.emissiveIntensity, 0);
   assert.equal(city.openingMat.emissive, 0xffca28);

@@ -2255,10 +2255,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         for (const [fc, fw, n, slice] of bays)
           glassPanels.push({ x: b.x + dir[0] * (front + n) + tan[0] * (u + fc * W),
             y: 1.55, z: b.z + dir[1] * (front + n) + tan[1] * (u + fc * W),
-            w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice, cs });
+            w: fw * W - .04, h: 2.6, d: .08, face: b.face, kind: shop.kind, slice, cs,
+            flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
         for (const mu of [-bayC / 2 * W, bayC / 2 * W])
           put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620)); // كشف متراجع وجهه .13
         put(b, u, stallH / 2, .13, W, stallH, .1, pilC);
+        if (cs < 2) put(b, u, .355, .13, W - .21, .03, .14, C(0x5a4632)); // لوح رف قمته .37م = قاع البضاعة فلا تطفو فوق قاعدة .28-.36م (سماح 13:45)
         // ظلال بضاعة أمامية (سماح): 3 صناديق trim لكل نوع محل أمام الباية
         // الوسطى فقط، فيتحرك المنظور فوق أطلس الداخلية بدل صورة مسطحة.
         // الغلاف الآمن (فحص agent01/12): n=.095 d=.07 فوجهها .13م — أمام
@@ -2450,10 +2452,30 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       if (csS === 0 && ['cafe', 'food', 'kiosk', 'juice', 'bakery',
           'market'].includes(shop.kind)) {
         const uL = u + sw / 2 - .8;
-        put(b, uL, 2.88, .3, .06, .06, .6, C(0x37474f)); // ذراع
+        put(b, uL, 2.85, .3, .06, .06, .6, C(0x37474f)); // ذراع قاعها 2.82 على قمة الفانوس بلا فجوة (سماح 13:45)
         put(b, uL, 2.62, .58, .3, .4, .3,
           C(shop.kelvin <= 3000 ? 0xffb74d : shop.kelvin <= 4000
             ? 0xffcc80 : 0xfff3e0)); // فانوس
+        // ألواح زجاج متوهجة ليلًا على وجهي الفانوس وجانبيه في openingQuads
+        // (aNight=1) فتتوهج مع الغسق كالشبابيك المضاءة، صفر draw calls
+        // و+6 مثلثات/فانوس؛ نهارًا نفس لون كلفن كزجاج مضاء بإطار 2سم (سماح 13:45)
+        const dirL = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+        const tanL = [dirL[1], -dirL[0]];
+        const frontL = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+        const PL = (uu, yy, nn) => [b.x + dirL[0] * (frontL + nn) + tanL[0] * uu,
+          yy, b.z + dirL[1] * (frontL + nn) + tanL[1] * uu];
+        const lc = rgb(shop.kelvin <= 3000 ? 0xffb74d
+          : shop.kelvin <= 4000 ? 0xffcc80 : 0xfff3e0);
+        openingQuads.push(
+          [PL(uL - .13, 2.44, .732), PL(uL + .13, 2.44, .732),
+           PL(uL + .13, 2.80, .732), PL(uL - .13, 2.80, .732),
+           lc, [dirL[0], 0, dirL[1]], 1],
+          [PL(uL - .152, 2.44, .45), PL(uL - .152, 2.44, .71),
+           PL(uL - .152, 2.80, .71), PL(uL - .152, 2.80, .45),
+           lc, [-tanL[0], 0, -tanL[1]], 1],
+          [PL(uL + .152, 2.44, .45), PL(uL + .152, 2.44, .71),
+           PL(uL + .152, 2.80, .71), PL(uL + .152, 2.80, .45),
+           lc, [tanL[0], 0, tanL[1]], 1]);
         shopLanterns++;
       }
       // حياة رصيف (وردية ليل): كوم صناديق/شوال أمام محلات أكل/بيع
@@ -2568,9 +2590,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       // قائما مظلة حقيقيان عند طرفي قطاع المحل (المظلة لم تعد لوحًا
       // عائمًا): قاعهما على الرصيف وقمتهما تحت حافة المظلة المائلة.
-      if (csS < 2 && shop.awning !== 'none' && shop.awning !== 'roller_shutter_half')
-        for (const pu of [u - sw / 2 + .45, u + sw / 2 - .45])
+      if (csS < 2 && shop.awning !== 'none' && shop.awning !== 'roller_shutter_half') {
+        const dirP = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
+        const tanP = [dirP[1], -dirP[0]];
+        const frontP = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
+        for (const pu of [u - sw / 2 + .45, u + sw / 2 - .45]) {
           put(b, pu, 1.48, .92, .07, 2.96, .07, C(0x37474f)); // n=.92: ممر حر >=1.05م
+          const px = b.x + dirP[0] * (frontP + .92) + tanP[0] * pu;
+          const pz = b.z + dirP[1] * (frontP + .92) + tanP[1] * pu;
+          plan.colliders.push({ minX: px - .035, maxX: px + .035,
+            minZ: pz - .035, maxZ: pz + .035, kind: 'awning-post', top: 2.96 }); // مصدّم ببصمة القائم فلا مرور خلاله (سماح 13:45)
+        }
+      }
       if (due()) yield prog;
     }
     yield (prog = 0.76); // مداخل وواجهات محلات خلصت
@@ -2740,10 +2771,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // بالسنتيمتر (لا عشوائية ولا ترتيب) يختار قلبًا أفقيًا ودرجة حرارة
         // لون وإضاءة. القصّ مرفوض بالفحص: هامش الخلية الآمن 12px فقط.
         // كله في نفس الـMesh المدمج: صفر draw calls ومثلثات إضافية.
-        let hh = Math.imul(Math.round(pn.x * 100), 0x9E3779B1) ^
-          Math.imul(Math.round(pn.z * 100), 0x85EBCA6B);
-        hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
-        const hu = hh >>> 0, flip = hu % 2 === 0;
+        const flip = pn.flip; // موحّد على بايات المحل الثلاث فتتصل أثلاث الداخلية (سماح 13:45)
         // حرارة اللون من كلفن نوع المحل نفسه (لا هاش أعمى: صيدلية 6000K
         // لا تأخذ أدفأ لوحة وقهوة 2700K لا تأخذ أبردها)؛ الهاش للقلب
         // والإضاءة فقط. الإضاءة أوسع من قبل (.78..99) لأن إزاحة .82
@@ -2751,7 +2779,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const kelvin = SHOPS[shopIdx].kelvin;
         const warm = kelvin <= 3000 ? [1, .92, .84] : kelvin <= 4000 ? [1, .95, .88]
           : kelvin <= 5000 ? [.96, .96, .96] : [.9, .94, 1];
-        const bright = .78 + ((hu >>> 6) % 4) * .07; // .78/.85/.92/.99
+        const bright = pn.bright; // .78/.85/.92/.99 موحّد على المحل (سماح 13:45)
         const tint = warm.map(c => .25 + .75 * c * bright); // فعلي ~.74..99
         const nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
         for (const [lx, ly] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]) {
@@ -3131,7 +3159,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         for (const i of faces) soup.index.push(i + off);
       }
     }
-    openingGlowTris = litCount * 2 + lampGlobePos.length * 4;
+    openingGlowTris = litCount * 2 + lampGlobePos.length * 4 + shopLanterns * 6; // +ألواح فوانيس المحلات (سماح 13:45)
     const openingMat = std({ roughness: .35, metalness: .1, vertexColors: true,
       emissive: 0xffca28, emissiveIntensity: 0 });
     openingMat.onBeforeCompile = sh => {
