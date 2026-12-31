@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -622,7 +622,10 @@ for (const name of ['sitIdle','driving']){
     // الذروة معًا، فالحارس أشد ذروة وأعلى وسيطًا من r296
     assert.ok(FIXING_JAW_EARLY_BOOST === 0.007
       && FIXING_JAW_LATE_PULL === 0.003, 'jaw time target constants');
-    assert.ok(jawHiB <= 0.709 && jawMedB >= 0.695 && jawMedB <= 0.704,
+    // r302: ضغط أفيني رفع الوسيط والأدنى، والذروة بهامش أضيق معلن
+    assert.ok(FIXING_JAW_AFFINE_A === 0.93
+      && FIXING_JAW_AFFINE_B === 0.009, 'jaw affine constants');
+    assert.ok(jawHiB <= 0.7098 && jawMedB >= 0.698 && jawMedB <= 0.704,
       `fixing jaw build=${build} med ${jawMedB} hi ${jawHiB}`);
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,

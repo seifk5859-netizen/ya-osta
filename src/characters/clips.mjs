@@ -180,6 +180,15 @@ export const FIXING_JAW_BUILD_COMP_LO = 0.01;
    والفم يمر حول الصامولة في الشوط لا عليها كل إطار. */
 export const FIXING_JAW_EARLY_BOOST = 0.007;
 export const FIXING_JAW_LATE_PULL = 0.003;
+/* r302/shahd-0027 (نقد توحة seq1458): الفجوة الوسيطة لسه 9.1مم.
+   ضغط أفيني لتصحيح الفك بعد تعويض الاقتران: 0.93*corr+0.009*env
+   (المقترح 0.90/0.016 اتقاس على r299 واخترق الذروة 0.7123 فمرفوض).
+   كثيف 1260: وسيط البطل 1.04 ‏0.7009->0.7015م (فجوة 9.1->8.5مم)
+   وذروته 0.7074->0.7091 (هامش 2.6->0.9مم معلن)، ووسائط البنى
+   0.6995..0.7021 وذرواتها <=0.7096 قبل وجه 0.710، وأدنى النواة
+   0.6855->0.6878. لسه بلا تعشيق ولا تلامس. */
+export const FIXING_JAW_AFFINE_A = 0.93;
+export const FIXING_JAW_AFFINE_B = 0.009;
 /* r280/shahd-2227 (نقد توحة seq1358: عمق الفك أغلبه 0.67-0.69
    قبل وجه الصامولة 0.710 ويقرب فقط آخر النواة بقفزة حادة):
    السبب اقتران لا هدف — mouthCorr (كتف y، مشبَع -0.15 أغلب
@@ -313,6 +322,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
       jawCorr = Math.max(-0.12, Math.min(
         0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorr),
         jawCorr + FIXING_JAW_COUPLING * (-mouthCorr)));
+      jawCorr = Math.min(0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorr),
+        jawCorr * FIXING_JAW_AFFINE_A + FIXING_JAW_AFFINE_B * env); // r302
     }
   }
   const x = tt / clip.dur * (clip.frames.length - 1);
