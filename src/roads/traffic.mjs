@@ -370,11 +370,27 @@ function yieldGap(graph, vehicles, v) {
       // الصندوق خلف قائد (قياس كثافة: اختراق جسم 1.64م بين لفتي شمال
       // متقابلتين). نفس الخروج استثناء: القائد/الاندماج يعالج التباعد.
       const sameExit = o.nextEdge && v.nextEdge && o.nextEdge.id === v.nextEdge.id;
-      if (o.turn && o.edge.to === v.edge.to && !sameExit) {
-        const info = v.nextEdge && v.nextEdge.from === v.edge.to
-          ? turnInfo(graph, v.edge, v.nextEdge) : null;
-        const stopDist = info && !info.straight
-          ? info.entryS - v.s : (v.edge.length - 2 * LANE_OFFSET) - v.s;
+      // 07-fix-a: إشغال الصندوق يبدأ قبل القوس لا بعده. لفتا شمال متقابلتان:
+      // مدخل قوسي هو نفسه مخرج قوس المقابل، فلو استنيت لحد ما يدخل القوس
+      // أكون قربت من المدخل وأقف على بعد 0.4م منه فيعدي من فوقي (بذرة 1:
+      // مسافة 0.40م). اللي أقرب لمدخل لفته (والاتنين بيلفوا، مخرج مختلف)
+      // له الصندوق من وهو على بعد 14م، والتاني يفرمل بدري ويقف قبل المدخل
+      // بحوالي 4.7م (توازن IDM). الأقرب لا ينتظر الأبعد فلا جمود متبادل.
+      const info = v.nextEdge && v.nextEdge.from === v.edge.to
+        ? turnInfo(graph, v.edge, v.nextEdge) : null;
+      const stopDist = info && !info.straight
+        ? info.entryS - v.s : (v.edge.length - 2 * LANE_OFFSET) - v.s;
+      let approachingTurner = false;
+      if (!o.turn && info && !info.straight && o.edge.to === v.edge.to && !sameExit
+          && o.nextEdge && o.nextEdge.from === o.edge.to) {
+        const infoO = turnInfo(graph, o.edge, o.nextEdge);
+        if (infoO && !infoO.straight) {
+          const oEntryDist = infoO.entryS - o.s;
+          approachingTurner = oEntryDist >= 0 && oEntryDist <= 14
+            && oEntryDist < stopDist - 0.5;
+        }
+      }
+      if ((o.turn || approachingTurner) && o.edge.to === v.edge.to && !sameExit) {
         const committed = info && !info.straight
           ? stopDist <= 0.3 : stopDist <= VEHICLE_LENGTH / 2 + 0.6;
         if (!committed) {
