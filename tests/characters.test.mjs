@@ -184,5 +184,33 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
     'كوع الدراع الأمامية أثنى من الراجعة');
 }
 
+/* جولة 02:57: أنصاف أقطار الأنابيب النازلة (رجل/دراع/جلابية/ثنية)
+   كانت مقلوبة فالواجهة الأمامية نورمالها لورا وتتضاء كظهر، وحوض
+   الجذع يبان رقعة فاتحة (seq397). الواجهة الأمامية لازم نورمالها
+   لقدام في كل منطقة. */
+{
+  const robeGeo = buildPersonGeometry({ robe: 0x8a7a5e, hijab: 0x243b53, beard: 0x333333 });
+  const frontNormal = (geo, x0, x1, y0, y1, zMin) => {
+    let best = null;
+    for (let i = 0; i < geo.positions.length; i += 3) {
+      const [x, y, z] = [geo.positions[i], geo.positions[i + 1], geo.positions[i + 2]];
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z > zMin &&
+          (!best || z > best.z)) best = { z, nz: geo.normals[i + 2] };
+    }
+    return best;
+  };
+  for (const [name, geo, box] of [
+    ['فخذ', g, [0.07, 0.11, 0.66, 0.72, 0.06]],
+    ['ساق', g, [0.07, 0.11, 0.28, 0.34, 0.03]],
+    ['عضد', g, [0.17, 0.22, 1.28, 1.34, 0.03]],
+    ['جلابية', robeGeo, [-0.03, 0.03, 0.42, 0.48, 0.12]],
+    ['ثنية حجاب', robeGeo, [-0.03, 0.03, 1.26, 1.32, 0.12]],
+    ['لحية', robeGeo, [-0.02, 0.02, 1.46, 1.50, 0.06]],
+  ]) {
+    const f = frontNormal(geo, ...box);
+    assert.ok(f && f.nz > 0.5, `نورمال واجهة ${name} لقدام لا مقلوب: ${JSON.stringify(f)}`);
+  }
+}
+
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);

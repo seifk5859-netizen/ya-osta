@@ -45,7 +45,7 @@ export const CAST = Object.freeze({
     hair: 0x17120f, backpack: 0x24344d, longSleeve: true } },
   abu_fady: { name: 'أبو فادي', opts: { height: 1.78, build: 1.18,
     skin: 0xa9744f, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
-    hair: 0x2a2320, moustache: 0x4a403a, apron: 0x6b4a2f,
+    hair: 0x2a2320, moustache: 0x4a403a, apron: 0x4f3b2a,
     longSleeve: true } },
 });
 
