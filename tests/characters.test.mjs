@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
   poseSit, poseTea, posePhone, poseArmsCrossed,
-  PHONE, buildPhoneGeometry, PERSON_ATLAS } from '../src/characters/person.mjs';
+  PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS } from '../src/characters/person.mjs';
 import { readFileSync, statSync } from 'node:fs';
 
 const g = buildPersonGeometry({ shirt: 0x1565c0, pants: 0x263238, skin: 0xc68863 });
@@ -338,7 +338,7 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
   let eyeNz = -9;
   for (let i = 0; i < g.positions.length; i += 3) {
     const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
-    if (Math.abs(Math.abs(x) - 0.033) < 0.004 && Math.abs(y - 1.606) < 0.004 && z > 0.079)
+    if (Math.abs(Math.abs(x) - 0.0315) < 0.004 && Math.abs(y - 1.606) < 0.004 && z > 0.078)
       eyeNz = Math.max(eyeNz, g.normals[i + 2]);
   }
   assert.ok(eyeNz > 0.5, `نورمال وجه العين لقدام لا مقلوب ${eyeNz}`);
@@ -348,7 +348,56 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
     const [x, y] = [shortSleeve.positions[i], shortSleeve.positions[i + 1]];
     if (y > 1.26 && y < 1.29) sleeveX = Math.max(sleeveX, Math.abs(x));
   }
-  assert.ok(sleeveX > 0.230 && sleeveX < 0.238, `حافة كم قصير بارزة بلا جرس أعرض من الدالية ${sleeveX}`); // seq487
+  assert.ok(sleeveX > 0.220 && sleeveX < 0.232, `حافة كم قصير بارزة بلا جرس أعرض من الدالية ${sleeveX}`); // seq487
+}
+
+/* وجه أقرب + حامل تابلوه (مراجعة 12 وكيلًا): لا بقعة رقبة،
+   عين قاعدة متماثلة، كم بلا بالون في كل الأنواع، حامل على
+   حاجب الكونسول لا مدفون فيه */
+{
+  const skinC = [0xc68863 >> 16, 0xc68863 >> 8, 0xc68863].map(v => (v & 255) / 255);
+  let dark = 0, front = 0;
+  for (let i = 0; i < g.vertices; i++) {
+    const [x, y, z] = [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]];
+    if (Math.abs(x) < 0.012 && y > 1.42 && y < 1.475 && z > 0.055) {
+      front++;
+      const ratio = g.colors[i * 3] / skinC[0];
+      if (ratio > 0.60 && ratio < 0.82) dark++;
+    }
+  }
+  assert.ok(front >= 3 && dark === 0, `بقعة رقبة: ${dark}/${front}`);
+  const eyeZs = [];
+  for (const sd of [-1, 1]) {
+    let eyeZ = -9;
+    for (let i = 0; i < g.positions.length; i += 3) {
+      const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
+      if (Math.abs(x - sd * 0.0315) < 0.016 && Math.abs(y - 1.606) < 0.009)
+        eyeZ = Math.max(eyeZ, z);
+    }
+    assert.ok(eyeZ > 0.080 && eyeZ < 0.090, `عين ${sd} قاعدة لا طافية/مدفونة: ${eyeZ}`);
+    eyeZs.push(eyeZ);
+  }
+  assert.ok(Math.abs(eyeZs[0] - eyeZs[1]) < 0.002, 'عينان متماثلتان');
+  for (const [name, opts] of [['short', { shirt: 0x2f7350, shorts: true }],
+      ['long', { shirt: 0x2f7350, longSleeve: true }], ['robe', { robe: 0x8a7a5e }],
+      ['hijab', { hijab: 0x880e4f }]]) {
+    const geo = buildPersonGeometry(opts);
+    for (let y0 = 1.25; y0 < 1.42; y0 += 0.03) {
+      let mx = 0;
+      for (let i = 0; i < geo.positions.length; i += 3) {
+        const [x, y] = [geo.positions[i], geo.positions[i + 1]];
+        if (y >= y0 && y < y0 + 0.03 && Math.abs(x) > 0.19) mx = Math.max(mx, Math.abs(x));
+      }
+      assert.ok(mx <= 0.232, `${name} كم بالون عند y=${y0.toFixed(2)}: ${mx}`);
+    }
+  }
+  assert.ok(Object.isFrozen(PHONE_MOUNT) && Object.isFrozen(PHONE_MOUNT.position));
+  const [mx, my, mz] = PHONE_MOUNT.position;
+  assert.ok(my > 1.04 && my < 1.06, `قاعدة الحامل على حاجب الكونسول y=${my} لا مدفونة`);
+  assert.ok(mz > -0.62 && mz < -0.52 && Math.abs(mx) < 0.10, 'حامل وسط التابلوه');
+  const phoneTop = my + PHONE_MOUNT.cradle[1] + PHONE.height / 2;
+  assert.ok(phoneTop < 1.21, `طرف الموبايل تحت الزجاج/المراية: ${phoneTop}`);
+  console.log(`face/mount PASS eyeZ=${eyeZs.map(v => v.toFixed(3)).join('/')} mount=${PHONE_MOUNT.position.join(',')}`);
 }
 
 /* أطلس تكستشرات AI WebP (أمر سيف seq466): UV لكل رأس داخل بلاطته،

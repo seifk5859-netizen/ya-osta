@@ -153,7 +153,7 @@ import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // �
 import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs'; // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, rearDoorPoint, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -535,7 +535,7 @@ player.mesh.add(gearLever, seatedHero);
    الموبايل في إيده، فلا موبايلان في نفس اللحظة. شاشته للسائق
    ومطفية وهو مقفول أو ميت بطارية. */
 const phoneMount = makePhoneMount(THREE);
-phoneMount.position.set(0.02, 0.93, -0.58);
+phoneMount.position.set(...PHONE_MOUNT.position); // على حاجب الكونسول لا مدفونًا فيه (شهد)
 player.mesh.add(phoneMount);
 poseHeroDrive(seatedHero, 0, 0);
 let seatedGearT = 0, seatedLastGear = 1, seatedGearTimer = 0;
