@@ -512,6 +512,24 @@ export function planSpeedBumps() {
   return bumps;
 }
 
+// لافتات تحذير المطب (bj): لافتتان لكل مطب (bi)، واحدة
+// لكل اتجاه سير على الرصيف الأيمن قبل المطب بـ18م، مثلث
+// تحذير مصري أصفر بحافة حمراء ورمز مطب أسود. سير يمين:
+// الرئيسي اتجاه +z يمينه -x، والعرضي اتجاه +x يمينه +z.
+// face = اتجاه وجه اللافتة نحو القادم. نقية بلا rnd.
+export function planBumpSigns() {
+  const signs = [];
+  for (const bp of planSpeedBumps()) for (const dir of [1, -1]) {
+    const along = bp.along - dir * 18, side = bp.axis === 'v' ? -dir : dir;
+    signs.push({ axis: bp.axis, road: bp.road, bumpAlong: bp.along,
+      dir, along, side, offset: 8.6, warnDist: 18,
+      x: bp.axis === 'v' ? side * 8.6 : along,
+      z: bp.axis === 'v' ? along : bp.road + side * 8.6,
+      face: bp.axis === 'v' ? { x: 0, z: -dir } : { x: -dir, z: 0 } });
+  }
+  return signs;
+}
+
 
 // مواقف ميكروباص مظللة (bb+bc): 30 موقفًا — الرئيسي x=0
 // (12)، العرضي z=60 (12)، ورصيف الكورنيش الجنوبي z=-170.4
@@ -1803,6 +1821,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let busStops = 0, busStopBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
+  let bumpSigns = 0, bumpSignBoxes = 0; // لافتات مطب (bj)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -4938,6 +4957,30 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     speedBumps++;
   }
 
+
+  // لافتات تحذير المطب في trim القائم: عمود رمادي وقاعدة،
+  // ومثلث مدرّج 3 شرائح حمراء خلف 3 صفراء أصغر ورمز مطب
+  // أسود شريحتان على الوجه، صفر draw calls جديدة.
+  for (const sg of planBumpSigns()) {
+    const v = sg.axis === 'v';
+    const B = (u, y, su, sy, thick, color, lift = 0) => {
+      const fx = sg.x + sg.face.x * lift, fz = sg.z + sg.face.z * lift;
+      pushTrim(v ? M(fx + u, y, fz, su, sy, thick)
+        : M(fx, y, fz + u, thick, sy, su), new THREE.Color(color));
+      bumpSignBoxes++;
+    };
+    B(0, 1.3, .09, 2.6, .09, 0x546e7a);          // عمود
+    B(0, .09, .42, .18, .42, 0x37474f);          // قاعدة
+    for (let i = 0; i < 3; i++) {                // مثلث مدرّج
+      const y = 2.04 + i * .27, w = 1.06 - i * .36;
+      B(0, y, w, .22, .06, 0xc1272d);
+      B(0, y, Math.max(.12, w - .17), .19, .075, 0xf7b500, .012);
+    }
+    B(0, 2.16, .62, .09, .09, 0x1a1a1a, .03);    // رمز المطب
+    B(0, 2.26, .4, .09, .09, 0x1a1a1a, .03);
+    bumpSigns++;
+  }
+
   // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
   // 15 صندوقًا/موقف × 30 = 450 صندوقًا، بلا مصدّمات (الرصيف
   // نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر). إحداثيات
@@ -5655,6 +5698,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
+    bumpSigns, bumpSignBoxes, bumpSignTris: bumpSignBoxes * 10,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
