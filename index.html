@@ -1028,7 +1028,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r192 · 2026-12-31'; // r191 جسم تاكسي بأسطح واحدة وزجاج أوضح وكراسي باينة فوق r190 واجهة موبايل
+const BUILD_STAMP = 'build r193 · 2026-12-31'; // r191 جسم تاكسي بأسطح واحدة وزجاج أوضح وكراسي باينة فوق r190 واجهة موبايل
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -4037,6 +4037,96 @@ try { const compileT163 = performance.now();
   window.__yaDiag?.log('LOAD', 'city textures warmup n=' + warmTex170.length +
     ' elapsed=' + Math.round(performance.now() - warmT170) + 'ms'); }
 await bootPhase('بنجهّز الرسوميات… 🎨 ٩٢٪'); // r167 مرحلة مرسومة فعلًا قبل أول فريم: كتابة 95% بلا yield كانت لا تُرسم أبدًا فيبان قفز 85←100 وتجميد بلا تفسير؛ تدقيق A: لا «جاهز» قبل أول فريم مرسوم فعلًا
+{ // r188 لعب حي r186/r187: ٩٥٪ عند 6.83ث وأول فريم 30.44ث —
+  // تجميد 23.6ث في render واحد رفع كل الهندسات والتكستشرات غير
+  // المدينة مرة واحدة (compileAsync خلّص البرامج، الرفع لا).
+  // دلوقتي الرفع دفعات ورا اللودر ٩٢←٩٥٪: كل دفعة render
+  // لمجموعة meshes متوازنة ببايتات هندستها، وبين الدفعات
+  // bootPhase يرسم النسبة ويجدد نبضة الوتشدوج. نفس المشهد
+  // والخامات والبرامج: صفر draw calls/مثلثات جديدة في اللعب،
+  // والرؤية/frustumCulled/الكاميرا بيرجعوا حرفيًا بعدها.
+  const warmMeshes188 = [];
+  scene.traverseVisible(o => { if (o.isMesh && o.geometry) warmMeshes188.push(o); });
+  const bytesOf188 = new Map(warmMeshes188.map(o => { let n = 0; const g = o.geometry;
+    for (const k in g.attributes) n += g.attributes[k]?.array?.byteLength || 0;
+    n += g.index?.array?.byteLength || 0;
+    if (o.isInstancedMesh) n += (o.instanceMatrix?.array?.byteLength || 0) +
+      (o.instanceColor?.array?.byteLength || 0);
+    return [o, n]; }));
+  // مجموعات خامة كاملة تتوزع على الدفعات بموازنة بايتات +
+  // عدد meshes: أول لمس لكل برنامج (link مؤجل عند السائق) ورفع
+  // الهندسات يتوزعان، ولا دفعة تلمس كل البرامج مرة واحدة.
+  const groups188 = new Map();
+  for (const o of warmMeshes188) {
+    const key = (Array.isArray(o.material) ? o.material[0] : o.material)?.uuid || '';
+    if (!groups188.has(key)) groups188.set(key, { meshes: [], bytes: 0 });
+    const g = groups188.get(key); g.meshes.push(o); g.bytes += bytesOf188.get(o);
+  }
+  const cost188 = x => x.bytes + x.meshes.length * 16384;
+  // مجموعة خامة أثقل من حصة دفعة تتقسم وحدات: ربط برنامجها
+  // بيحصل مرة واحدة، وباقي وحداتها رفع هندسة بس.
+  const totalBytes188 = [...groups188.values()].reduce((n, g) => n + g.bytes, 0);
+  const units188 = [];
+  for (const g of groups188.values()) {
+    const parts = Math.max(1, Math.ceil(g.bytes / (totalBytes188 / 12)));
+    if (parts === 1) { units188.push(g); continue; }
+    const sub = Array.from({ length: parts }, () => ({ meshes: [], bytes: 0 }));
+    for (const o of [...g.meshes].sort((a, b) => bytesOf188.get(b) - bytesOf188.get(a))) {
+      const u = sub.reduce((m, x) => cost188(x) < cost188(m) ? x : m, sub[0]);
+      u.meshes.push(o); u.bytes += bytesOf188.get(o);
+    }
+    units188.push(...sub.filter(u => u.meshes.length));
+  }
+  // تعبئة تسلسلية بترتيب مجموعات الخامة: كل دفعة تقدّم برامج
+  // جديدة قليلة فربط أول لمس يتوزع، والتكلفة (بايتات+عدد)
+  // متوازنة بين الدفعات.
+  const totalCost188 = units188.reduce((n, u) => n + cost188(u), 0);
+  const slices188 = [{ meshes: [], bytes: 0 }];
+  for (const g of units188) {
+    let sl = slices188[slices188.length - 1];
+    if (sl.meshes.length && slices188.length < 12 &&
+        cost188(sl) >= totalCost188 / 12) { sl = { meshes: [], bytes: 0 }; slices188.push(sl); }
+    sl.meshes.push(...g.meshes); sl.bytes += g.bytes;
+  }
+  const saved188 = warmMeshes188.map(o => [o, o.visible, o.frustumCulled]);
+  const camPos188 = camera.position.clone(), camQuat188 = camera.quaternion.clone(),
+    camFar188 = camera.far;
+  const view188 = renderer.getViewport(new THREE.Vector4());
+  try {
+    // viewport صغير وقت التسخين: رفع الهندسات/التكستشرات وربط
+    // البرامج بيحصلوا مع كل draw، بس fragment الشاشة الكاملة
+    // 11 مرة ورا اللودر تمن بلا فايدة.
+    renderer.setViewport(0, 0, 64, 64);
+    camera.position.set(0, 340, 340); camera.lookAt(0, 0, 0);
+    camera.far = 1600; camera.updateProjectionMatrix();
+    for (let i = 0; i < slices188.length; i++) {
+      const inSlice188 = new Set(slices188[i].meshes);
+      for (const o of warmMeshes188) { o.visible = inSlice188.has(o); o.frustumCulled = false; }
+      const t188 = performance.now();
+      try { renderer.render(scene, camera); }
+      catch (e) { window.__yaDiag?.log('LOAD', 'warm slice ' + (i + 1) + ' failed ' + (e?.message || e)); }
+      window.__yaDiag?.log('LOAD', 'warm slice ' + (i + 1) + '/' + slices188.length +
+        ' meshes=' + slices188[i].meshes.length + ' kb=' + Math.round(slices188[i].bytes / 1024) +
+        ' ms=' + Math.round(performance.now() - t188) +
+        ' geometries=' + renderer.info.memory.geometries +
+        ' textures=' + renderer.info.memory.textures +
+        ' programs=' + (renderer.info.programs?.length ?? '?') +
+        ' top=' + (() => { const top = slices188[i].meshes.reduce((m, o) =>
+          bytesOf188.get(o) > bytesOf188.get(m) ? o : m, slices188[i].meshes[0]);
+          const tm = Array.isArray(top.material) ? top.material[0] : top.material;
+          return Math.round(bytesOf188.get(top) / 1024) + 'kb/' + (tm?.type || '?') +
+            (tm?.map ? '+map' : '') + (top.isInstancedMesh ? '/inst' : '') +
+            (top.isSkinnedMesh ? '/skin' : ''); })());
+      const pct188 = 92 + Math.round((i + 1) / slices188.length * 3);
+      await bootPhase(`بنجهّز الرسوميات… 🎨 ${String(pct188).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])}٪`);
+    }
+  } finally {
+    for (const [o, v, f] of saved188) { o.visible = v; o.frustumCulled = f; }
+    camera.position.copy(camPos188); camera.quaternion.copy(camQuat188);
+    camera.far = camFar188; camera.updateProjectionMatrix();
+    renderer.setViewport(view188.x, view188.y, view188.z, view188.w);
+  }
+} // r167 مرحلة مرسومة فعلًا قبل أول فريم: كتابة 95% بلا yield كانت لا تُرسم أبدًا فيبان قفز 85←100 وتجميد بلا تفسير؛ تدقيق A: لا «جاهز» قبل أول فريم مرسوم فعلًا
 $('startBtn').onclick = () => {
   if (game.started) return; // تدقيق A حارس إعادة دخول: دوسة مزدوجة لا تعيد تطبيق المشوار المستعاد ولا تمسحه
   if (!refreshTabOwnership157(true)) return; // دوسة بدء صريحة تنقل ملكية اللعب لهذا التبويب (أو reload يقرأ أحدث حفظ ثم دوس بدء تاني)
@@ -5197,11 +5287,11 @@ function step(dt) {
   { // r165 مقصورة أضيق من اللازم وطارة ضخمة (لعب r162): FOV أوسع
     // في المقصورة بس ويرجع لقاعدة onResize في أي كاميرا تانية.
     const baseFov165 = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62;
-    const wantFov165 = cockpit ? Math.min(85, baseFov165 + 10) : baseFov165;
+    const wantFov165 = cockpit ? Math.min(92, baseFov165 + 16) : baseFov165; // r193 طارة ضخمة حاجبة مظلمة (لعب r192): FOV أوسع يصغر الطارة في الكادر
     if (Math.abs(camera.fov - wantFov165) > 0.1) { camera.fov = wantFov165; camera.updateProjectionMatrix(); } }
   const lookAhead = foot ? 3.5 : camMode === 3 ? 12 : 5; // نظر أقرب يرفع العربية في الكادر (seq492/6)
   if (cockpit) camera.lookAt(camPos.x - Math.sin(camAngle) * lookAhead,
-    clamp(camPos.y - 0.42 + lookPitch * 7, -0.2, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر أخف ميلًا: الطريق والطارة والعداد في كادر واحد لا تابلوه يملأ الشاشة
+    clamp(camPos.y - 0.30 + lookPitch * 7, -0.2, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر أخف ميلًا: الطريق والطارة والعداد في كادر واحد لا تابلوه يملأ الشاشة
   else camera.lookAt(actorX - Math.sin(camAngle) * lookAhead,
     (foot ? 1.45 : 1.0) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * lookAhead);
@@ -5670,10 +5760,23 @@ onResize(); // بورتريه من أول تحميل لا بعد أول تدوي
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       const startEl = document.getElementById('start');
       const notStarted = !startEl || startEl.style.display !== 'none';
-      if (hadController && notStarted && !reloadingForUpdate) {
-        reloadingForUpdate = true;
-        location.reload();
+      if (!hadController || !notStarted || reloadingForUpdate) return;
+      // r188 لعب حي: النسبة عدّت 28 وبعدين رجعت 22/16/27 — تحديث
+      // SW كان يعيد تحميل الصفحة وسط التحميل نفسه مع كل بناء جديد
+      // من الفريق. الكود المحمّل في الذاكرة نسخة متسقة أصلًا، فبعد
+      // 18% التحديث يتأجل للفتحة الجاية بدل ما يصفّر التقدم، وقبلها
+      // reload واحد بس كل 10 دقايق في نفس التبويب فلا حلقة تحديثات.
+      const pctEl188 = document.getElementById('yaLoadPct');
+      const pct188 = pctEl188 ? parseInt(pctEl188.textContent, 10) || 0 : 0;
+      let lastReload188 = 0;
+      try { lastReload188 = +sessionStorage.getItem('ya-sw-reload188') || 0; } catch (e) {}
+      if (pct188 > 18 || Date.now() - lastReload188 < 600000) {
+        try { window.__yaDiag && window.__yaDiag.log('SW', 'update deferred pct=' + pct188 + ' (no mid-load reload)'); } catch (e) {}
+        return;
       }
+      try { sessionStorage.setItem('ya-sw-reload188', String(Date.now())); } catch (e) {}
+      reloadingForUpdate = true;
+      location.reload();
     });
     addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
