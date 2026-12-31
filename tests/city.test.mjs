@@ -191,3 +191,27 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   assert.equal(city.stats.shopAwningTexture,
     'assets/textures/shop-awning.webp');
 });
+
+test('نقاط المحلات على الرصيف لا الأسفلت، ولكل عمود مصدّم (seq551)', () => {
+  for (const seed of [20261230, 7, 1, 42, 2026]) {
+    const p = planCity(seed);
+    for (const s of p.shopSpots) {
+      assert.ok(s.face, 'shop face exported');
+      for (const c of p.roadCenters)
+        assert.ok(Math.abs(s.x - c) >= 7 && Math.abs(s.z - c) >= 7,
+          `seed ${seed} shop ${s.name} on asphalt`);
+      assert.ok(!p.colliders.some(k => s.x > k.minX && s.x < k.maxX &&
+        s.z > k.minZ && s.z < k.maxZ), `seed ${seed} shop ${s.name} in collider`);
+    }
+    assert.equal(p.colliders.filter(k => k.kind === 'lamp').length, p.lamps.length);
+    assert.deepEqual(validatePlacement(p), []);
+  }
+  const mon = plan.colliders.find(k => k.kind === 'monument');
+  assert.ok(mon.maxX >= 2.1 && mon.minX <= -2.1, 'monument collider covers base');
+  const fou = plan.colliders.find(k => k.kind === 'fountain');
+  assert.ok(fou.maxX - fou.minX >= 7, 'fountain collider covers basin');
+  // اختبار سلبي: نقل محل للأسفلت يجب أن يُدان لا أن يمر بصمت
+  const bad = structuredClone(plan);
+  bad.shopSpots[0].x = 0; bad.shopSpots[0].z = 30;
+  assert.ok(validatePlacement(bad).some(v => v.includes('on asphalt')));
+});

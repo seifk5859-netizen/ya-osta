@@ -161,9 +161,12 @@ export function planCity(seed = 20261230) {
             z: z + dirE[1] * (frontE + 0.11) + tanE[1] * shopOff });
         }
         if (shop) {
-          // نقطة تفاعل على حافة الطريق أمام الواجهة (بره المبنى، على الأسفلت/الرصيف)
-          const gap = 4.5;
-          const spot = { ...shop, building: buildings.length - 1 };
+          // نقطة تفاعل على الرصيف أمام الواجهة، 0.6م قبل حافة الأسفلت:
+          // gap الثابت 4.5 كان يضع 70/70 نقطة داخل الأسفلت (توغل حتى
+          // 2.5م) لأن الرصيف الفعلي 2.0-4.5م فقط (تدقيق seq551).
+          // الواجهة على BLOCK/2-11 من مركز الطريق، فالفجوة تُشتق منها.
+          const gap = BLOCK / 2 - 11 - ROAD_W / 2 - .6 - frontE;
+          const spot = { ...shop, building: buildings.length - 1, face };
           if (face === 'S') { spot.x = x; spot.z = z + d / 2 + gap; }
           if (face === 'N') { spot.x = x; spot.z = z - d / 2 - gap; }
           if (face === 'E') { spot.x = x + w / 2 + gap; spot.z = z; }
@@ -181,8 +184,8 @@ export function planCity(seed = 20261230) {
     { id: 'hay', name: 'ميدان الحي', x: -41, z: -41, r: 10, fountain: true },
     { id: 'garden', name: 'جنينة النور', x: 101, z: 101, r: 10, garden: true },
   ];
-  colliders.push({ minX: -1.7, maxX: 1.7, minZ: -1.7, maxZ: 1.7, kind: 'monument' });
-  colliders.push({ minX: -43.4, maxX: -38.6, minZ: -43.4, maxZ: -38.6, kind: 'fountain' });
+  colliders.push({ minX: -2.1, maxX: 2.1, minZ: -2.1, maxZ: 2.1, kind: 'monument' }); // = نصف قطر القاعدة المرئية
+  colliders.push({ minX: -44.5, maxX: -37.5, minZ: -44.5, maxZ: -37.5, kind: 'fountain' }); // = نصف قطر الحوض المرئي 3.5م
   const bridges = [
     { id: 'pedestrian', name: 'كوبري مشاة السوق', x: 0, z: -90, span: 26, height: 5.6, over: 'road' },
     { id: 'corniche-pier', name: 'جسر الكورنيش', x: -60, z: -196, length: 64, over: 'sea' },
@@ -205,6 +208,10 @@ export function planCity(seed = 20261230) {
   // رصيف صافٍ قبل ما الخطة توصل لأي مستهلك (رسم/مصدّمات بطل)، بلا rnd
   // فخريطة المدينة ثابتة، وقطعة البنزينة مستطيل تجنّب لهدف الترحيل.
   const guardedLamps = guardStreetLamps(lamps, roadCenters, [gas.rect]).lamps;
+  // أعمدة الإنارة أجسام صلبة على الرصيف: مصدّم لكل عمود محروس (كانت
+  // 64 عمودًا بلا مصدّم فيمر البطل/العربية من خلالها، تدقيق seq551).
+  for (const l of guardedLamps) colliders.push({ minX: l.x - .15, maxX: l.x + .15,
+    minZ: l.z - .15, maxZ: l.z + .15, kind: 'lamp' });
   return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies };
 }
 
@@ -217,6 +224,17 @@ export function validatePlacement(plan) {
     if (overlaps(p, plan.gas.rect)) violations.push(`shop ${s.name} inside gas plot`);
   }
   solids.forEach((r, i) => { if (overlaps(r, plan.gas.rect)) violations.push(`building ${i} overlaps gas plot`); });
+  // محل/مبنى على الأسفلت: شرائط الطرق حول roadCenters بعرض ROAD_W
+  // (كان الفحص أعمى عنها فمرّت 70/70 نقطة محل على الأسفلت بصمت).
+  for (const s of plan.shopSpots) for (const c of plan.roadCenters) {
+    if (Math.abs(s.x - c) < ROAD_W / 2 || Math.abs(s.z - c) < ROAD_W / 2)
+      violations.push(`shop ${s.name} on asphalt`);
+  }
+  solids.forEach((r, i) => { for (const c of plan.roadCenters) {
+    if ((r.minX < c + ROAD_W / 2 && r.maxX > c - ROAD_W / 2) ||
+        (r.minZ < c + ROAD_W / 2 && r.maxZ > c - ROAD_W / 2))
+      violations.push(`building ${i} on road`);
+  } });
   for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++)
     if (overlaps(solids[i], solids[j])) violations.push(`buildings ${i}/${j} overlap`);
   for (const e of plan.entrances || []) { // درجة المدخل لا تنزل على الأسفلت
