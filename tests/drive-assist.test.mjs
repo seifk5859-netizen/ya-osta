@@ -1131,8 +1131,11 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     assert.ok(Math.abs(r295.rpm - rpm) <= 2,
       `restored rpm at ${kmh}: ${r295.rpm} vs ${rpm}`);
   }
-  for (const kmh of [33, 65, 97, 129]) {
-    const v295 = freshCar(30); v295.speed = kmh / 3.6;
+  // r301: start from the gear below each boundary (a fresh gear-1
+  // car at 97 now walks up one shift per dwell instead of
+  // teleporting, so it is no longer the landing-rpm probe).
+  for (const [kmh, startGear] of [[33, 1], [65, 3], [97, 4], [129, 5]]) {
+    const v295 = freshCar(30); v295.speed = kmh / 3.6; v295.gear = startGear;
     stepVehicle(v295, {}, 1 / 60);
     assert.ok(v295.rpm > 1900, `upshift landing rpm at ${kmh}: ${v295.rpm}`);
   }
@@ -1141,6 +1144,7 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   // fifths; flooring it kickdowns (90: 5->4, 50: down to 2); and a
   // speed inside the hysteresis gap keeps whichever gear it had.
   const cruise298 = freshCar(30); cruise298.speed = 90 / 3.6;
+  cruise298.gear = 5; // already cruising (r301 walks up from 1st)
   stepVehicle(cruise298, { throttle: 0.3 }, 1 / 60);
   assert.equal(cruise298.gear, 5, '90 km/h light cruise gear');
   assert.ok(cruise298.rpm > 2300 && cruise298.rpm < 2550,
@@ -1153,7 +1157,16 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.equal(kick90.gear, 4, 'kickdown 5->4 at 90 full throttle');
   const kick50 = freshCar(30); kick50.speed = 50 / 3.6; kick50.gear = 5;
   stepVehicle(kick50, { throttle: 1 }, 1 / 60);
-  assert.equal(kick50.gear, 2, 'kickdown to 2nd at 50 full throttle');
+  // r301: first kickdown shift is immediate, the rest follow the
+  // 0.2 s downshift dwell — 2nd by ~0.4 s, never skipped.
+  assert.equal(kick50.gear, 4, 'kickdown first shift 5->4 at 50');
+  const kickSeq = [4];
+  for (let i = 0; i < 36; i++) {
+    stepVehicle(kick50, { throttle: 1 }, 1 / 60);
+    if (kickSeq[kickSeq.length - 1] !== kick50.gear) kickSeq.push(kick50.gear);
+  }
+  assert.deepEqual(kickSeq, [4, 3, 2], 'kickdown walks 5->4->3->2');
+  assert.equal(kick50.gear, 2, 'kickdown reaches 2nd at 50 full throttle');
   for (const startGear of [3, 4]) {
     const hyst = freshCar(30); hyst.speed = 67.2 / 3.6; hyst.gear = startGear;
     stepVehicle(hyst, { throttle: 0.5 }, 1 / 60);
@@ -1163,6 +1176,51 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   const corrupt = freshCar(30); corrupt.speed = 90 / 3.6; corrupt.gear = 2.5;
   stepVehicle(corrupt, { throttle: 0.3 }, 1 / 60);
   assert.equal(corrupt.gear, 5, 'corrupt prevGear sanitized, map settles');
+  // r301 sequential shifts with dwell: lift-off at 90 was
+  // 3rd/4200 -> 5th/2308 in one 1/60 step. Now 3->4 at once
+  // (~2883), still 4th at 0.3 s, 5th by 0.45 s.
+  const lift300 = freshCar(30); lift300.speed = 90 / 3.6; lift300.gear = 3;
+  stepVehicle(lift300, { throttle: 1 }, 1 / 60);
+  assert.equal(lift300.gear, 3, 'full throttle holds 3rd at 90 (r301)');
+  stepVehicle(lift300, {}, 1 / 60);
+  assert.equal(lift300.gear, 4, 'lift-off first upshift immediate');
+  assert.ok(lift300.rpm > 2700 && lift300.rpm < 3050,
+    `lift-off 4th rpm ${lift300.rpm}`);
+  for (let i = 0; i < 18; i++) stepVehicle(lift300, {}, 1 / 60);
+  assert.equal(lift300.gear, 4, 'upshift dwell holds 4th at ~0.3 s');
+  for (let i = 0; i < 12; i++) stepVehicle(lift300, {}, 1 / 60);
+  assert.equal(lift300.gear, 5, 'lift-off reaches 5th by ~0.5 s');
+  // The multi-shift target latches only while demand persists:
+  // lifting off mid-kickdown cancels the remaining downshifts
+  // instead of landing in 2nd. (Keeping the throttle down does
+  // reach 2nd above, even though speed crosses the 52.5 km/h
+  // hysteresis edge during the dwell.)
+  const cancel300 = freshCar(30); cancel300.speed = 50 / 3.6;
+  cancel300.gear = 5;
+  stepVehicle(cancel300, { throttle: 1 }, 1 / 60);
+  assert.equal(cancel300.gear, 4, 'kickdown starts before cancel');
+  for (let i = 0; i < 36; i++) stepVehicle(cancel300, {}, 1 / 60);
+  assert.equal(cancel300.gear, 4, 'lift-off cancels queued kickdown');
+  // Corrupt dwell cannot lock the box: NaN sanitizes to 0 (shift
+  // now), a huge value clamps to the 0.4 s upshift dwell.
+  const nanWait = freshCar(30); nanWait.speed = 50 / 3.6; nanWait.gear = 5;
+  nanWait.shiftWaitS = NaN;
+  stepVehicle(nanWait, { throttle: 1 }, 1 / 60);
+  assert.equal(nanWait.gear, 4, 'NaN shiftWaitS sanitized, shift proceeds');
+  const hugeWait = freshCar(30); hugeWait.speed = 90 / 3.6; hugeWait.gear = 3;
+  hugeWait.shiftWaitS = 1e9;
+  stepVehicle(hugeWait, {}, 1 / 60);
+  assert.equal(hugeWait.gear, 3, 'huge shiftWaitS clamps, no instant shift');
+  for (let i = 0; i < 30; i++) stepVehicle(hugeWait, {}, 1 / 60);
+  assert.equal(hugeWait.gear, 4, 'clamped dwell expires within ~0.5 s');
+  // Manual flag skips the map and zeroes the dwell: the host's
+  // gear stands in manual, and auto resumes shifting at once.
+  const manual300 = freshCar(30); manual300.speed = 90 / 3.6;
+  manual300.gear = 2; manual300.shiftWaitS = 0.4;
+  stepVehicle(manual300, { manual: true }, 1 / 60);
+  assert.equal(manual300.gear, 2, 'manual gear stands, map skipped');
+  stepVehicle(manual300, {}, 1 / 60);
+  assert.equal(manual300.gear, 3, 'auto resumes one shift at once');
   // Launch slip: full throttle from rest reads the 2200 stall floor
   // and stays eager at 10 km/h, instead of the old flat 1800.
   const launch295 = freshCar(30);
