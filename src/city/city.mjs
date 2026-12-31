@@ -40,6 +40,7 @@ export function districtAt(x, z) {
   if (x > 60) return DISTRICTS[3];
   return DISTRICTS[4];
 }
+
 // حدود أحياء غير منتظمة (حكم سيف seq874: لا مربعات منتظمة): حد
 // الكورنيش يتموّج مع x، والسوق بقعة بيضاوية مائلة متموّجة الحافة،
 // وحدّا الشعبية/الراقي يتموّجان مع z. تُستعمل لهوية الأرضية/البوابات
@@ -75,6 +76,7 @@ export const GATES = [
 export function planLandmarks() {
   return { mosque: MOSQUE, hospital: HOSPITAL, gates: GATES,
     lots: [{ x: -41, z: 41 }, { x: 79, z: -19 }] };
+
 }
 const overlaps = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 export { overlaps as rectsOverlap };
@@ -98,7 +100,7 @@ function planOpenings(buildings) {
       const dir = FACE_DIR[face], tan = [dir[1], -dir[0]];
       const front = (face === 'S' || face === 'N') ? b.d / 2 : b.w / 2;
       const at = u => ({ x: b.x + dir[0] * front + tan[0] * u, z: b.z + dir[1] * front + tan[1] * u });
-      const push = o => openings.push({ building: bi, face, faceKind: kind, depth: .14,
+      const push = o => openings.push({ building: bi, face, faceKind: kind, depth: .30,
         protrusion: .16, ...at(o.u), ...o });
       const lit = (f, u) => hash01(bi * 100003 + face.charCodeAt(0) * 101 + f * 17 + Math.round((u + 20) * 10)) < (LIT_P[b.district] || .15);
       const shut = (f, u) => hash01(bi * 99991 + face.charCodeAt(0) * 57 + f * 29 + Math.round((u + 20) * 10)) < (kind === 'back' ? .15 : .28);
@@ -124,7 +126,7 @@ function planOpenings(buildings) {
         for (const u of bays) {
           if (balconyUs.includes(u)) {
             balconies.push({ building: bi, face, faceKind: kind, u, floor: f, y: f * 3.1,
-              width: 3.0, depth: 1.1, ...at(u) });
+              width: 3.4, depth: 1.35, ...at(u) });
             push({ kind: 'door', floor: f, u, y: f * 3.1 + 1.33, w: 1.15, h: 2.25,
               lit: lit(f, u), shutter: false });
           } else push({ kind: 'window', floor: f, u, y: f * 3.1 + 1.7, w: 1.3, h: 1.5,
@@ -163,7 +165,8 @@ export function planCity(seed = 20261230) {
         const variant = shop ? SHOPS.indexOf(shop) : SHOPS.length + Math.floor(rnd() * PLAIN_VARIANTS);
         // واجهة المحل تواجه أقرب طريق رأسي/أفقي: نختار اتجاه أقرب حافة بلوك
         const face = Math.abs(ox) > Math.abs(oz) ? (ox > 0 ? 'E' : 'W') : (oz > 0 ? 'S' : 'N');
-        const b = { x, z, w, d, h, floors, variant, district: dist.id, tint: dist.tint, shop, face, ox, oz,
+        const vis = districtAtWavy(x, z); // هوية مبنى بحدود متموّجة
+        const b = { x, z, w, d, h, floors, variant, district: vis.id, tint: vis.tint, shop, face, ox, oz,
           rect: { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 },
           seed: rnd() };
         buildings.push(b);
@@ -179,7 +182,7 @@ export function planCity(seed = 20261230) {
         const ent = { building: buildings.length - 1, face, offset: offE,
           x: x + dirE[0] * frontE + tanE[0] * offE,
           z: z + dirE[1] * frontE + tanE[1] * offE,
-          w: 1.5, h: 2.45, frameW: 2.3, frameDepth: 0.34, stepDepth: 0.72, hasShop: !!shop };
+          w: 1.5, h: 2.45, frameW: 2.3, frameDepth: 0.40, stepDepth: 0.72, hasShop: !!shop };
         entrances.push(ent);
         colliders.push({ kind: 'entrance',
           minX: ent.x - (dirE[1] ? 1.0 : 0) + Math.min(0, dirE[0] * 0.72),
@@ -265,7 +268,97 @@ export function planCity(seed = 20261230) {
   // 64 عمودًا بلا مصدّم فيمر البطل/العربية من خلالها، تدقيق seq551).
   for (const l of guardedLamps) colliders.push({ minX: l.x - .15, maxX: l.x + .15,
     minZ: l.z - .15, maxZ: l.z + .15, kind: 'lamp' });
-  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies, landmarks: planLandmarks() };
+
+  // خدمات وجامع وبوابات أحياء وقناة وكوبري (جولة 12:45، رد seq874):
+  // إضافات حتمية على قطع فاضية فعلًا بلا استهلاك rnd، فخريطة
+  // المباني/المحلات/المرور ثابتة حرفيًا ولا شريحة زميل تُمس.
+  const occupiedSlots = new Set(buildings.map(b => `${b.x},${b.z}`));
+  const emptySlots = [];
+  for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
+    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
+      for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
+        const x = bx + ox, z = bz + oz;
+        if (!occupiedSlots.has(`${x},${z}`) && !isReserved(x, z) &&
+            !(x === -41 && z === 41) && !(x === 79 && z === -19)) emptySlots.push({ x, z }); // لا خدمة فوق جامع/مستشفى main
+      }
+  const usedSlots = new Set();
+  const takeSlot = (px, pz, face) => {
+    // قطعة شرقية (x≡41 mod 60) واجهتها شارع شرقي وغربية (19) غربي:
+    // نفضّل مطابقة الوجه للشارع على القرب حتى لا تفتح خدمة على حارة.
+    const streetFace = q => (((q.x % 60) + 60) % 60 === 41 ? 'E' : 'W');
+    const slot = emptySlots.filter(q => !usedSlots.has(`${q.x},${q.z}`))
+      .sort((a, b) => (Math.hypot(a.x - px, a.z - pz) + (streetFace(a) === face ? 0 : 45)) -
+        (Math.hypot(b.x - px, b.z - pz) + (streetFace(b) === face ? 0 : 45)))[0];
+    if (slot) usedSlots.add(`${slot.x},${slot.z}`);
+    return slot || { x: px, z: pz };
+  };
+  const SERVICE_DEFS = [
+    { kind: 'clinic', name: 'الوحدة الصحية', pref: [-79, 41], face: 'E', w: 16, d: 13, h: 6.2,
+      color: 0xe8f4f8, roof: 0x2e7d8c, signBg: '#ffffff', signFg: '#0a6e8c' },
+    { kind: 'club', name: 'مركز شباب الحي', pref: [101, 41], face: 'E', w: 17, d: 13, h: 6.2,
+      color: 0xd9e8c9, roof: 0x558b2f, signBg: '#2e5d1e', signFg: '#ffffff' },
+  ];
+  const services = [], landmarkSigns = [];
+  SERVICE_DEFS.forEach((def, i) => {
+    const slot = takeSlot(def.pref[0], def.pref[1], def.face);
+    const svc = { ...def, x: slot.x, z: slot.z,
+      rect: { minX: slot.x - def.w / 2, maxX: slot.x + def.w / 2,
+        minZ: slot.z - def.d / 2, maxZ: slot.z + def.d / 2 } };
+    delete svc.pref;
+    services.push(svc);
+    colliders.push({ ...svc.rect, kind: 'service' });
+    const dir = FACE_DIR[svc.face];
+    const front = (svc.face === 'S' || svc.face === 'N') ? svc.d / 2 : svc.w / 2;
+    landmarkSigns.push({ building: -1, face: svc.face, kind: svc.kind, name: svc.name,
+      atlasIdx: 16 + i, offset: 0, w: 9.5, h: 1.1, thickness: .3,
+      y: svc.h + .85, bottom: svc.h + .3, // فوق خط السطح فلا تغطي شباكًا
+      x: svc.x + dir[0] * (front + .18), z: svc.z + dir[1] * (front + .18) });
+  });
+  const gates = []; // بوابات الأحياء من معالم main (GATES) لا تُكرر
+  // ترعة الحي: قناة ماء بعرض 2م في حارة x=30 بين عمودي مبانٍ
+  // (أضيق نصف فجوة مقاسة 1.05م فلا تلمس واجهة)، مقطوعة عند
+  // الطرق العرضية (مصرف تحت الأسفلت) فمرور تمارا لا يُمس.
+  const canal = { x: 30, width: 1.1, name: 'ترعة الحي', segments: [] };
+  for (let i = 0; i + 1 < roadCenters.length; i++) {
+    const z0 = roadCenters[i] + ROAD_W / 2 + 1, z1 = roadCenters[i + 1] - ROAD_W / 2 - 1;
+    // قصّ المقطع حول قطعة البنزينة (x30..52,z30..52) فلا ماء في ساحتها
+    const pieces = [[z0, z1]];
+    if (canal.x > gas.rect.minX - 1 && canal.x < gas.rect.maxX)
+      for (let i = pieces.length - 1; i >= 0; i--) {
+        const [a, b] = pieces[i];
+        if (b > gas.rect.minZ - 1 && a < gas.rect.maxZ + 1) {
+          pieces.splice(i, 1);
+          if (gas.rect.minZ - 1 - a > 4) pieces.push([a, gas.rect.minZ - 1]);
+          if (b - gas.rect.maxZ - 1 > 4) pieces.push([gas.rect.maxZ + 1, b]);
+        }
+      }
+    for (const [a, b] of pieces) if (b - a > 8) canal.segments.push({ z0: a, z1: b });
+  }
+  // كوبري الحي: سطح مشاة فوق الشارع الرئيسي والقناة معًا عند
+  // z=-30 (حارة بين صفّي مبانٍ)، من رصيف الغرب x=-16 لشرق
+  // القناة x=46، خلوص 5.9م فوق الأسفلت فالمرور يعدّي تحته.
+  for (const seg of canal.segments) // مصدّم ماء بفجوة عند معبري z=30/90
+    for (const [a, b] of [[seg.z0, 28.4], [31.6, 88.4], [91.6, seg.z1]])
+      if (Math.min(b, seg.z1) - Math.max(a, seg.z0) > 1)
+        colliders.push({ kind: 'canal', minX: canal.x - .55, maxX: canal.x + .55,
+          minZ: Math.max(a, seg.z0), maxZ: Math.min(b, seg.z1) });
+  bridges.push({ id: 'hay-bridge', name: 'كوبري الحي', x: 15, z: -29.85, span: 62,
+    height: 6.2, over: 'main-street+canal', from: 'السوق', to: 'شرق الترعة' });
+  for (const cx of [-13, 13, 24, 36]) for (const cz of [-31.0, -28.7])
+    colliders.push({ minX: cx - .55, maxX: cx + .55, minZ: cz - .55, maxZ: cz + .55,
+      kind: 'bridge-column' });
+  for (const tx of [-13, 43]) for (const cz of [-30.9, -28.8]) // أرجل برجي البوابة
+    colliders.push({ minX: tx - .55, maxX: tx + .55, minZ: cz - .55, maxZ: cz + .55,
+      kind: 'bridge-tower' });
+  for (const [ax0, ax1] of [[22.0, 23.4], [36.6, 38.0]]) // طرفا قوس القناة
+    colliders.push({ minX: ax0, maxX: ax1, minZ: -31.45, maxZ: -28.25, kind: 'bridge-arch' });
+  for (const [sx0, sx1] of [[-20.9, -16], [46, 50.9]])
+    colliders.push({ minX: sx0, maxX: sx1, minZ: -31.45, maxZ: -28.25, kind: 'bridge-stair' });
+  for (const face of ['S', 'N']) landmarkSigns.push({ building: -1, face,
+    kind: 'bridge', name: 'كوبري الحي', atlasIdx: 22, offset: 0, w: 9, h: 1.05,
+    thickness: .3, y: 7.05, bottom: 6.52, x: 0, z: -29.85 + (face === 'S' ? 1.85 : -1.85) });
+  return { seed, roadCenters, buildings, shopSpots, colliders, gas, squares, bridges, palms, lamps: guardedLamps, reserved, entrances, signs, openings, balconies, services, canal, landmarkSigns, landmarks: planLandmarks() };
+
 }
 
 // بردورة الشارع الرئيسي (x=0): بلوكات حجر مدهونة أبيض/أسود
@@ -341,7 +434,7 @@ export function validatePlacement(plan) {
   }
   for (const bl of plan.balconies || []) { // طرف البلكونة لا يعبر الأسفلت، ولا بلكونة جار/محل f=1
     const b = plan.buildings[bl.building], dir = FACE_DIR[bl.face];
-    if (bl.depth > 1.2) violations.push(`balcony ${bl.building} too deep`);
+    if (bl.depth > 1.45) violations.push(`balcony ${bl.building} too deep`);
     if (bl.faceKind === 'party' || bl.faceKind === 'back') violations.push(`balcony ${bl.building} inner`);
     if (bl.faceKind === 'front' && b.shop && bl.floor < 2) violations.push(`balcony ${bl.building} over sign`);
     const tipX = bl.x + dir[0] * bl.depth, tipZ = bl.z + dir[1] * bl.depth;
@@ -351,6 +444,29 @@ export function validatePlacement(plan) {
       if (Math.abs(tipZ - c) < ROAD_W / 2 && Math.abs(bl.z - c) >= ROAD_W / 2)
         violations.push(`balcony ${bl.building} over horizontal road`);
     }
+  }
+  for (const svc of plan.services || []) { // خدمة على قطعة فاضية: لا مبنى ولا أسفلت
+    solids.forEach((r, i) => { if (overlaps(svc.rect, r))
+      violations.push(`service ${svc.kind} overlaps building ${i}`); });
+    for (const c of plan.roadCenters) {
+      if (svc.rect.minX < c + ROAD_W / 2 && svc.rect.maxX > c - ROAD_W / 2)
+        violations.push(`service ${svc.kind} on vertical road`);
+      if (svc.rect.minZ < c + ROAD_W / 2 && svc.rect.maxZ > c - ROAD_W / 2)
+        violations.push(`service ${svc.kind} on horizontal road`);
+    }
+  }
+  for (const gate of plan.gates || []) for (const side of [-1, 1]) {
+    const cx = gate.x + side * 8.2; // عمود بوابة على رصيف لا أسفلت ولا مبنى
+    if (Math.abs(cx - gate.x) < ROAD_W / 2 + .7) violations.push(`gate ${gate.id} column on road`);
+    solids.forEach((r, i) => { if (cx > r.minX && cx < r.maxX && gate.z > r.minZ && gate.z < r.maxZ)
+      violations.push(`gate ${gate.id} column inside building ${i}`); });
+  }
+  if (plan.canal) for (const seg of plan.canal.segments) {
+    solids.forEach((r, i) => { if (overlaps(r, { minX: plan.canal.x - .87, maxX: plan.canal.x + .87,
+      minZ: seg.z0, maxZ: seg.z1 })) violations.push(`canal through building ${i}`); });
+    if (plan.gas && overlaps(plan.gas.rect, { minX: plan.canal.x - .55,
+      maxX: plan.canal.x + .55, minZ: seg.z0, maxZ: seg.z1 }))
+      violations.push('canal through gas station');
   }
   for (const sq of plan.squares) if (sq.r > 3)
     solids.forEach((r, i) => { if (overlaps(r, { minX: sq.x - sq.r, maxX: sq.x + sq.r, minZ: sq.z - sq.r, maxZ: sq.z + sq.r }))
@@ -431,7 +547,8 @@ export function planIrregularMassing(plan) {
         corners: corners(x, z, len, width, ry) });
     }
   };
-  const occupied = new Set(plan.buildings.map(b => `${b.x},${b.z}`));
+  const occupied = new Set([...plan.buildings.map(b => `${b.x},${b.z}`),
+    ...(plan.services || []).map(sv => `${sv.x},${sv.z}`)]); // قطع الخدمات ليست فاضية
   const reservedAt = new Set((plan.reserved || []).map(r => `${r.x},${r.z}`));
   let lots = 0;
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
@@ -483,19 +600,19 @@ export function planStreetFrontage(plan) {
     const pilC = PIL_C[b.district] || 0xd9c3a5;
     for (const side of [-1, 1]) // عمودا ركن: وجههما .16م عن الواجهة
       items.push({ building: i, kind: 'pilaster', u: side * (span / 2 - .28),
-        y: pilH / 2, n: .05, w: .5, h: pilH, d: .22, color: pilC, shade,
-        protrusion: .16 });
-    items.push({ building: i, kind: 'band', u: 0, y: 3.35, n: 0,
-      w: span - .2, h: .2, d: .28, color: pilC, shade: shade * .82,
-      protrusion: .14 }); // فوق عتب المحل 3.24 وتحت قاع اليافطة 3.58
+        y: pilH / 2, n: .14, w: .5, h: pilH, d: .4, color: pilC, shade,
+        protrusion: .34 });
+    items.push({ building: i, kind: 'band', u: 0, y: 3.35, n: .08,
+      w: span - .2, h: .2, d: .4, color: pilC, shade: shade * .82,
+      protrusion: .28 }); // فوق عتب المحل 3.24 وتحت قاع اليافطة 3.58
     const capLen = span * (.45 + hash01(i * 22695477 + 47) * .35);
     const capH = .38 + hash01(i * 1103515245 + 53) * .34;
     const capU = (hash01(i * 134775813 + 61) * 2 - 1) *
       Math.max(0, span / 2 - capLen / 2 - .3);
     items.push({ building: i, kind: 'cap', u: capU, y: b.h + .36 + capH / 2,
-      n: .02, w: capLen, h: capH, d: .34,
+      n: .1, w: capLen, h: capH, d: .4,
       color: CAP_C[Math.floor(hash01(i * 69069 + 67) * CAP_C.length) % CAP_C.length],
-      shade, protrusion: .19 });
+      shade, protrusion: .3 });
     variants.add(`${pilH}/${capLen.toFixed(1)}/${capH.toFixed(2)}`);
   });
   return { items, variants: variants.size };
@@ -542,6 +659,7 @@ export function planCityLife(plan) {
       const bad = cs.some(c => plan.roadCenters.some(rc =>
           Math.abs(c.x - rc) < ROAD_W / 2 || Math.abs(c.z - rc) < ROAD_W / 2)) ||
         plan.buildings.some(b => obbHitsRect(cs, ry, b.rect)) ||
+        (plan.services || []).some(sv => obbHitsRect(cs, ry, sv.rect)) ||
         obbHitsRect(cs, ry, plan.gas.rect) ||
         plan.shopSpots.some(s => obbHitsRect(cs, ry,
           { minX: s.x - .5, maxX: s.x + .5, minZ: s.z - .5, maxZ: s.z + .5 }));
@@ -911,6 +1029,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   };
   const deferredShopTex = []; // تسجيل مؤجلات المحلات يُرحَّل لذيل البناء (تحت)
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
+  const landmarkParts = []; // قبة/مئذنة/تيجان كوبري: تُدمج مع معالم الحجر تحت
+  let landmarkTrimBoxes = 0, landmarkQuads = 0, balconyLowQuads = 0;
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
   const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
   const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
@@ -1460,8 +1580,28 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     ]);
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     inst(unit, std({ roughness: .85, vertexColors: true }),
-      plan.balconies.map(bl => M(bl.x, bl.y, bl.z, 1, 1, 1, ryOf[bl.face])),
+      plan.balconies.map(bl => M(bl.x, bl.y, bl.z, bl.width / 3, 1, bl.depth / 1.1, ryOf[bl.face])),
       { parent: detail, chunkKind: 'balcony', chunkLimit: 210 }); // بلا castShadow: توفير تمريرة الظل
+    // صدر وبطن بلكونة في Low لعمارات الشارع الرئيسي (البلكونة
+    // الكاملة detail مخفية في Low فكانت الواجهة مسطحة على موبايل
+    // سيف): quadان/بلكونة ملحومان في خلايا الفتحات، صفر draws.
+    for (const bl of plan.balconies) {
+      const bb = plan.buildings[bl.building];
+      if (bl.faceKind !== 'front' || bl.floor >= 6 ||
+          Math.abs(bb.x) > 41 || Math.abs(bb.z) > 101) continue;
+      const dir = FACE_DIR[bl.face], tan = [dir[1], -dir[0]];
+      const P = (u, y, n) => [bl.x + dir[0] * n + tan[0] * u, y,
+        bl.z + dir[1] * n + tan[1] * u];
+      const hw = bl.width / 2;
+      openingQuads.push(
+        [P(-hw, bl.y + .29, bl.depth + .012), P(hw, bl.y + .29, bl.depth + .012),
+         P(hw, bl.y + .95, bl.depth + .012), P(-hw, bl.y + .95, bl.depth + .012),
+         rgb(0xbfae94), [dir[0], 0, dir[1]]], // صدر البلكونة
+        [P(-hw, bl.y + .095, 0), P(hw, bl.y + .095, 0),
+         P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
+         rgb(0x9a8a70), [0, -1, 0]]); // بطن البلاطة
+      balconyLowQuads += 2;
+    }
   }
   for (let bi = 0; bi < plan.buildings.length; bi++) { const b = plan.buildings[bi];
     const dir = FACE_DIR[b.face], tan = [dir[1], -dir[0]];
@@ -1855,10 +1995,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const e of plan.entrances) {
       const b = plan.buildings[e.building], u = e.offset;
       const frameC = b.variant === SHOPS.length + 1 ? stoneC : C(0x8a6f52); // طوب: إطار حجر فاتح
-      put(b, u - 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم إطار أيسر بارز
-      put(b, u + 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم أيمن
-      put(b, u, 2.8, .15, 2.3, .3, .34, frameC);           // عتب علوي
-      put(b, u, 1.47, .03, 1.68, 2.31, .08, doorC); // قاع الضلفة .315م على قمة الدرجة .32م لا يعترضها 14.5سم         // ضلفة حديد 1.68م في فتحة صافية 1.70م: خلوص .01م/جانب لا شق .10م (سماح seq893)
+      put(b, u - 1.0, 1.55, .18, .3, 2.75, .4, frameC);    // قائم إطار أيسر بارز
+      put(b, u + 1.0, 1.55, .18, .3, 2.75, .4, frameC);    // قائم أيمن
+      put(b, u, 2.8, .18, 2.3, .3, .4, frameC);            // عتب علوي
+      put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC);       // ضلفة سماح على الدرجة غائرة خلف الإطار
+
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
       if (due()) yield prog;
@@ -2484,7 +2625,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // أطلس 2048x1536: الثلثان العلويان يفط أفقية (خلية 1024x128)، والثلث
     // السفلي خلايا مربعة 256x256 ليفط عمودية (blade) باسم مكدّس الأسطر —
     // فرض خلية 8:1 على وجه عمودي يشوّه الحروف ~14 مرة (فحص agent02).
-    const signCv = makeCanvas(2048, 1536);
+    const landmarkSignsDrawn = new Set();
+    const signCv = makeCanvas(2048, 2048); // +4 صفوف ليفط جامع/خدمات/بوابات/كوبري (خلايا 16..22)
     let signAtlas = null;
     if (signCv) { const g = signCv.g;
       for (let i = 0; i < SHOPS.length; i++) { const shop = SHOPS[i];
@@ -2493,7 +2635,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.fillStyle = shop.signFg; g.font = 'bold 84px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(shop.name, x0 + 512, y0 + 68, 960);
-        const bx = (i % 8) * 256, by = 1024 + Math.floor(i / 8) * 256;
+        const bx = (i % 8) * 256, by = 1536 + Math.floor(i / 8) * 256;
         g.fillStyle = shop.signBg; g.fillRect(bx, by, 256, 256);
         g.strokeStyle = shop.signFg; g.lineWidth = 10;
         g.strokeRect(bx + 8, by + 8, 240, 240);
@@ -2502,6 +2644,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         words.forEach((wd, wi) =>
           g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
         if (due()) yield prog;
+      }
+      for (const sg of plan.landmarkSigns || []) {
+        if (sg.atlasIdx < 16 || landmarkSignsDrawn.has(sg.atlasIdx)) continue;
+        landmarkSignsDrawn.add(sg.atlasIdx);
+        const def = [...(plan.services || []), ...(plan.gates || []),
+          { kind: 'bridge', name: 'كوبري الحي', signBg: '#14506e', signFg: '#ffe9a8' }]
+          .find(d => d.name === sg.name);
+        const x0 = (sg.atlasIdx % 2) * 1024, y0 = Math.floor(sg.atlasIdx / 2) * 128;
+        g.fillStyle = def?.signBg || '#14506e'; g.fillRect(x0, y0, 1024, 128);
+        g.strokeStyle = def?.signFg || '#ffe9a8'; g.lineWidth = 6;
+        g.strokeRect(x0 + 10, y0 + 10, 1004, 108);
+        g.fillStyle = def?.signFg || '#ffe9a8';
+        g.font = 'bold 76px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(sg.name, x0 + 512, y0 + 68, 940);
       }
       signAtlas = finishCanvas(THREE, signCv.c);
     }
@@ -2516,7 +2673,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     let vBase = 0, bladeCount = 0;
     const BLADE_KINDS = new Set(['pharmacy', 'mobile', 'barber', 'clothes', 'stationery', 'laundry']);
-    for (let si = 0; si < plan.signs.length; si++) { const sg = plan.signs[si];
+    const allSigns = [...plan.signs, ...(plan.landmarkSigns || [])];
+    for (let si = 0; si < allSigns.length; si++) { const sg = allSigns[si];
       // تباين اليُفط لكل محل (سماح): هاش ثابت من موضع اليافطة بالسنتيمتر
       // يختار إضاءة .80/.87/.94/1.0 ولمحة دافئة أو باردة خفيفة، فلا تتوهج
       // كل اليُفط بنفس الدرجة ليلًا ولا تبدو جديدة كلها نهارًا. الحد الأدنى
@@ -2526,25 +2684,25 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
       const hu = hh >>> 0, bright = .80 + (hu % 4) * .07; // .80..1.01
       const lean = ((hu >>> 5) % 3) - 1; // -1 بارد، 0 محايد، 1 دافئ
-      const csSign = closedState(plan.buildings[sg.building], sg.kind);
+      const csSign = sg.building >= 0 ? closedState(plan.buildings[sg.building], sg.kind) : 0;
       // النهار: وجه المقفول باهت قليلًا لكن مقروء (.82)؛ الليل: aNight يطفئ
       // التوهج وحده (مقفول 0، نصف .35) بدل ظلم النهار بـdim=.32 (فحص agent02)
       const dim = csSign === 2 ? .82 : csSign === 1 ? .92 : 1;
       const nightF = csSign === 2 ? 0 : csSign === 1 ? .35 : 1;
       const tint = [bright * (1 + lean * .03), bright, bright * (1 - lean * .04)]
         .map(c => Math.min(1, c * dim));
-      const shopIdx = SHOPS.findIndex(x => x.kind === sg.kind);
+      const shopIdx = sg.atlasIdx ?? SHOPS.findIndex(x => x.kind === sg.kind);
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ryOf[sg.face]);
       mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
         new THREE.Vector3(sg.w, sg.h, sg.thickness));
-      const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 12;
+      const u0 = (shopIdx % 2) / 2, vTop = 1 - Math.floor(shopIdx / 2) / 16;
       for (let i = 0; i < bp.count; i++) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
         night.push(nightF); // الجوانب والظهر مع الوجه: لا توهج حواف لمقفول
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
-          uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 12);
+          uv.push(u0 + bu.getX(i) / 2, vTop - (1 - bu.getY(i)) / 16);
           col.push(tint[0], tint[1], tint[2]);
         } else { // جوانب/ظهر: لون خلفية الخلية مخفوتًا لا حافة مشبعة
           uv.push(u0 + .004, vTop - .004); col.push(.55, .53, .51);
@@ -2570,7 +2728,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const endU = sg.w / 2 + .02; // عند طرف اليافطة الأفقية
         const cx = sg.x + tan[0] * endU + dir[0] * .29;
         const cz = sg.z + tan[1] * endU + dir[1] * .29;
-        const bu0 = (shopIdx % 8) / 8, bvTop = 1 / 3 - Math.floor(shopIdx / 8) / 6;
+        const bu0 = (shopIdx % 8) / 8, bvTop = 1 / 4 - Math.floor(shopIdx / 8) / 8;
         const qb = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
         const boxes = [
@@ -2587,7 +2745,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             night.push(nightF);
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
               const uu = bn.getZ(i) > .5 ? bu.getX(i) : 1 - bu.getX(i); // قلب U خلفيًا ضد المرآة
-              uv.push(bu0 + uu / 8, bvTop - (1 - bu.getY(i)) / 6);
+              uv.push(bu0 + uu / 8, bvTop - (1 - bu.getY(i)) / 8);
               col.push(tint[0], tint[1], tint[2]);
             } else {
               uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
@@ -2629,7 +2787,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
-    const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 10 + bladeCount * 24);
+    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 + bladeCount * 24);
     lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
@@ -2689,7 +2847,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // الجار أصلًا، وmedium/high يريانه كاملًا. المضاء يفضل في
       // الأساسي حتى لا ينطفئ نمط الليل من الحارات البينية.
       const innerHigh = (o.faceKind === 'back' || o.faceKind === 'party') &&
-        o.floor >= 3 && !(o.lit && !o.shutter);
+        !(o.lit && !o.shutter); // ظهر/جار detail في Low (حارة بينية لا شارع)، والمضاء يفضل؛ يموّل مثلثات الجامع/الكوبري
       if (innerHigh) openingInnerDetail++;
       const glassArr = innerHigh ? revealQ : glassQ;
       if (o.lit && !o.shutter) { rect(glassQ, o.w, o.h, .025, rgb(0xfff2cc));
@@ -2697,14 +2855,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       else if (o.shutter) { const sc = SHUT_C[b.district] || SHUT_C.residential;
         rect(glassArr, o.w, o.h, .025, rgb(sc[Math.floor(pick * sc.length) % sc.length])); }
       else rect(glassArr, o.w, o.h, .025, pick < .2 ? curtainC : glassC);
-      if (o.floor < 8) { // تجويف: جوانب مائلة + عتبة من إطار بارز 0.16م لزجاج 0.02م
+      if (o.floor < 8 && o.faceKind !== 'party') { // تجويف غائر 0.30م: جوانب + عتبة (جانب الجار بلا تجويف: لا يُرى)
         const ow = o.w + .24, oh = o.h + .24, dark = frameC.map(v => v * .72);
-        revealQ.push([P(o.u - ow/2, o.y - oh/2, .16), P(o.u + ow/2, o.y - oh/2, .16),
+        revealQ.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
           P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
-        revealQ.push([P(o.u - ow/2, o.y - oh/2, .16), P(o.u - ow/2, o.y + oh/2, .16),
+        revealQ.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u - ow/2, o.y + oh/2, o.depth),
           P(o.u - o.w/2, o.y + o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), frameC,
           [tan[0], 0, tan[1]]]);
-        revealQ.push([P(o.u + ow/2, o.y - oh/2, .16), P(o.u + ow/2, o.y + oh/2, .16),
+        revealQ.push([P(o.u + ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y + oh/2, o.depth),
           P(o.u + o.w/2, o.y + o.h/2, .02), P(o.u + o.w/2, o.y - o.h/2, .02), frameC,
           [-tan[0], 0, -tan[1]]]);
         if (o.kind === 'door') rect(revealQ, .07, o.h, .04, dark); // قائم باب البلكونة
@@ -2760,8 +2918,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // 0xfff8e1 وaNight=1 فتتوهج كالمضاء تمامًا.
     const globeSoup = new Map();
     {
-      const v = [[0,.276,0],[0,-.276,0],[.24,0,0],[-.24,0,0],[0,0,.24],[0,0,-.24]];
-      const faces = [0,2,4, 0,4,3, 0,3,5, 0,5,2, 1,4,2, 1,3,4, 1,5,3, 1,2,5];
+      const v = [[0,.3,0],[.26,-.18,.15],[-.26,-.18,.15],[0,-.18,-.3]];
+      const faces = [2,1,0, 1,3,0, 3,2,0, 2,3,1]; // رباعي بدل أوكتا، وجوهه لبرّه (فحص وكيل 11)
       const cream = rgb(0xfff8e1);
       for (const [gx, gy, gz] of lampGlobePos) {
         const [ccx, ccz] = cellOf(gx, gz);
@@ -2780,7 +2938,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         for (const i of faces) soup.index.push(i + off);
       }
     }
-    openingGlowTris = litCount * 2 + lampGlobePos.length * 8;
+    openingGlowTris = litCount * 2 + lampGlobePos.length * 4;
     const openingMat = std({ roughness: .35, metalness: .1, vertexColors: true,
       emissive: 0xffca28, emissiveIntensity: 0 });
     openingMat.onBeforeCompile = sh => {
@@ -2871,6 +3029,166 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (let z = -198; z >= -258; z -= 4) for (const dx of [-3.3, 3.3]) pierRail.push(M(-60 + dx, 2.0, z, .09, 1.1, .09));
   for (const dx of [-3.3, 3.3]) pierRail.push(M(-60 + dx, 2.56, -228, .1, .1, 64));
   inst(boxGeo, bridgeMat, [...railMats, ...pierRail], { parent: detail }); // درابزينان في bucket
+  // جامع/خدمات/بوابات/قناة/كوبري الحي (جولة 12:45): صناديق trim
+  // وquads فتحات ومعالم حجر قائمة فقط — صفر draw calls جديدة،
+  // وكلها في الأساس فتظهر في Low على موبايل سيف لا في detail.
+  {
+    const T = (x, y, z, sx, sy, sz, hex, ry = 0, rz = 0) => {
+      pushTrim(M(x, y, z, sx, sy, sz, ry, 0, rz), new THREE.Color(hex));
+      landmarkTrimBoxes++;
+    };
+    const Q = (x, y, z, w, h, face, hex, n = .03) => {
+      const dir = FACE_DIR[face], tan = [dir[1], -dir[0]];
+      const P = (u, yy) => [x + dir[0] * n + tan[0] * u, yy,
+        z + dir[1] * n + tan[1] * u];
+      openingQuads.push([P(-w / 2, y - h / 2), P(w / 2, y - h / 2),
+        P(w / 2, y + h / 2), P(-w / 2, y + h / 2), rgb(hex), [dir[0], 0, dir[1]]]);
+      landmarkQuads++;
+    };
+    for (const svc of plan.services || []) {
+      const dir = FACE_DIR[svc.face], tan = [dir[1], -dir[0]];
+      const front = (svc.face === 'S' || svc.face === 'N') ? svc.d / 2 : svc.w / 2;
+      const span = (svc.face === 'S' || svc.face === 'N') ? svc.w : svc.d;
+      const at = (u, n) => [svc.x + dir[0] * n + tan[0] * u,
+        svc.z + dir[1] * n + tan[1] * u];
+      T(svc.x, svc.h / 2, svc.z, svc.w, svc.h, svc.d, svc.color); // جسم الخدمة
+      T(svc.x, svc.h + .28, svc.z, svc.w + .9, .56, svc.d + .9, svc.roof); // بلاطة سطح بارزة
+      for (const side of [-1, 1]) { // قائما يافطة فوق خط السطح
+        const [px2, pz2] = at(side * 3.6, front + .18);
+        T(px2, svc.h + .55, pz2, .16, 1.7, .16, 0x546e7a);
+      }
+      T(svc.x, svc.h - .55, svc.z, svc.w + .5, .5, svc.d + .5, svc.roof); // كورنيش
+      const floors = Math.max(1, Math.round(svc.h / 3.1));
+      for (let f = 0; f < floors; f++) for (const u of [-span / 3, 0, span / 3]) {
+        if (f === 0 && u === 0) continue; // باب في المنتصف
+        const [wx, wz] = at(u, front);
+        Q(wx, f * 3.1 + 1.85, wz, 1.7, 1.9, svc.face, 0xd8cfbc); // إطار
+        Q(wx, f * 3.1 + 1.85, wz, 1.4, 1.6, svc.face,
+          svc.kind === 'mosque' ? 0xffe9a8 : 0x22384a, .06); // زجاج أمام الإطار لا في مستواه
+      }
+      const [dx, dz] = at(0, front);
+      Q(dx, 1.35, dz, 2.2, 2.7, svc.face, 0x3e2f22); // باب
+      const [sx, sz] = at(0, front + .55);
+      T(sx, .18, sz, dir[1] ? 3.4 : 1.1, .36, dir[1] ? 1.1 : 3.4, 0x9a8f7a); // درجة
+      if (svc.kind === 'mosque') {
+        // قبة خضراء على رقبة + مئذنة بركن القطعة (حجر مدمج تحت)
+        landmarkParts.push(
+          { geo: new THREE.CylinderGeometry(4.5, 4.7, 1.1, 10, 1, true),
+            x: svc.x, y: svc.h + 1.05, z: svc.z, color: rgb(0xf3ead8) },
+          { geo: new THREE.SphereGeometry(4.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+            x: svc.x, y: svc.h + 1.6, z: svc.z, sy: .82, color: rgb(0x2e7d6b) },
+          { geo: new THREE.ConeGeometry(.5, 1.6, 6),
+            x: svc.x, y: svc.h + 5.9, z: svc.z, color: rgb(0xffd54f) });
+        const mx = svc.x - svc.w / 2 + 1.6, mz = svc.z + svc.d / 2 - 1.6;
+        T(mx, 5.5, mz, 2.6, 11, 2.6, 0xf3ead8); // قاعدة مئذنة مربعة
+        T(mx, 11.4, mz, 3.4, .8, 3.4, 0x2e7d6b); // شرفة
+        landmarkParts.push(
+          { geo: new THREE.CylinderGeometry(.95, 1.15, 9, 8, 1, true),
+            x: mx, y: 16.3, z: mz, color: rgb(0xf3ead8) },
+          { geo: new THREE.CylinderGeometry(1.5, 1.5, .7, 8, 1, true),
+            x: mx, y: 21.1, z: mz, color: rgb(0x2e7d6b) },
+          { geo: new THREE.ConeGeometry(1.45, 4.2, 8),
+            x: mx, y: 23.5, z: mz, color: rgb(0x1e5d4e) },
+          { geo: new THREE.SphereGeometry(.34, 6, 4),
+            x: mx, y: 25.85, z: mz, color: rgb(0xffd54f) });
+        for (const side of [-1, 1]) { // عمودا بوابة مقوسة أمام الباب
+          const [px, pz] = at(side * 2.1, front + .7);
+          T(px, 2.1, pz, .7, 4.2, .7, 0xd8cfbc);
+        }
+        const [ax, az] = at(0, front + .7);
+        T(ax, 4.45, az, dir[1] ? 5.4 : .8, .7, dir[1] ? .8 : 5.4, 0x2e7d6b);
+      } else if (svc.kind === 'school') {
+        const [fx, fz] = at(span / 2 - 1.5, front + 2.2);
+        pushPole(fx, fz, 0, 9.5, .07, 0x546e7a); // سارية علم
+        Q(fx + .85, 8.9, fz, 1.7, 1.05, 'S', 0xc1272d); // علم
+        Q(fx + .85, 8.9, fz, 1.7, 1.05, 'N', 0xc1272d);
+        for (let i = 0; i < 6; i++) { // سور مدرسة: قوائم + قضيبان أفقيان
+          const [gx, gz] = at(-span / 2 + 1 + i * (span - 2) / 5, front + 2.6);
+          T(gx, .75, gz, .18, 1.5, .18, 0x37474f);
+        }
+        for (const ry2 of [.55, 1.25]) {
+          const [rx2, rz2] = at(0, front + 2.6);
+          T(rx2, ry2, rz2, dir[1] ? span - 2 : .1, .1, dir[1] ? .1 : span - 2, 0x37474f);
+        }
+      } else if (svc.kind === 'clinic') {
+        const [cx2, cz2] = at(span / 3, front + .22); // صليب طبي بارز
+        T(cx2, svc.h - 2.6, cz2, dir[1] ? .55 : .3, 1.9, dir[1] ? .3 : .55, 0xc62828);
+        T(cx2, svc.h - 2.6, cz2, dir[1] ? 1.5 : .3, .55, dir[1] ? .3 : 1.5, 0xc62828);
+      } else if (svc.kind === 'club') {
+        const [hx, hz] = at(-span / 2 + 2, front + 2.6); // سلة كرة
+        pushPole(hx, hz, 0, 3.4, .09, 0x546e7a);
+        Q(hx, 3.55, hz, 1.7, 1.05, svc.face, 0xf3ead8);
+        const [lx, lz] = at(1.5, front + 2.9); // خط ملعب
+        pushFlat(M(lx, .21, lz, dir[1] ? 7 : .35, .05, dir[1] ? .35 : 7),
+          new THREE.Color(0xffffff));
+      }
+    }
+    for (const gate of plan.gates || []) {
+      for (const side of [-1, 1]) {
+        T(gate.x + side * 8.2, 4.5, gate.z, 1.4, 9, 1.4, gate.color); // عمود بوابة
+        T(gate.x + side * 8.2, 9.35, gate.z, 2.0, .7, 2.0, 0x2e7d6b); // تاج
+      }
+      T(gate.x, 9.0, gate.z, 18.4, 1.1, 1.3, gate.color); // عارضة فوق الطريق
+      T(gate.x, 9.85, gate.z, 12, .6, 1.0, 0x2e7d6b); // شريط علوي
+    }
+    // قناة: ماء مسطح أزرق + ضفتان حجر + كباري مشاة صغيرة
+    if (plan.canal) {
+      for (const seg of plan.canal.segments) {
+        const len = seg.z1 - seg.z0, cz = (seg.z0 + seg.z1) / 2;
+        pushFlat(M(plan.canal.x, .215, cz, plan.canal.width, .05, len),
+          new THREE.Color(0x1b7fa8));
+        for (const side of [-1, 1])
+          pushFlat(M(plan.canal.x + side * .72, .205, cz, .3, .05, len),
+            new THREE.Color(0xb8a888));
+      }
+      for (const fz of [30, 90]) { // معبر مشاة فوق القناة بحارة بينية
+        T(plan.canal.x, .5, fz, 6.4, .35, 3.0, 0xd8cfbc);
+        for (const side of [-1, 1])
+          T(plan.canal.x, 1.15, fz + side * 1.42, 6.4, .09, .09, 0x546e7a);
+      }
+    }
+    // كوبري الحي فوق الشارع الرئيسي والقناة (z=-30)
+    {
+      const deckY = 6.2, bz = -29.85;
+      T(15, deckY, bz, 62, .6, 3.2, 0xd8cfbc); // سطح الكوبري بعرض الحارة الفعلي
+      T(15, deckY - .55, bz, 62, .5, 2.6, 0xb8a888); // بطن/عارضة (خلوص 5.4م فوق الأسفلت)
+      for (const side of [-1, 1]) {
+        T(15, deckY + 1.32, bz + side * 1.52, 62, .1, .1, 0x2e7d6b); // درابزين علوي
+        T(15, deckY + .75, bz + side * 1.52, 62, .07, .07, 0x546e7a);
+        for (let px = -14; px <= 44; px += 5.8)
+          Q(px, deckY + .72, bz + side * 1.52, .14, 1.35, side > 0 ? 'S' : 'N', 0x37474f);
+      }
+      for (const cx of [-13, 13, 24, 36]) for (const side of [-1, 1])
+        T(cx, deckY / 2 - .3, bz + side * 1.15, 1.1, deckY - .6, 1.1, 0x9a8f7a); // أعمدة
+      for (const tx of [-13, 43]) { // برجا بوابة الكوبري
+        for (const side of [-1, 1])
+          T(tx, 6.5, bz + side * 1.05, 1.1, 13, 1.1, 0xf3ead8);
+        T(tx, 12.6, bz, 1.7, 1.0, 3.2, 0x2e7d6b);
+        landmarkParts.push({ geo: new THREE.ConeGeometry(1.6, 2.6, 4),
+          x: tx, y: 14.4, z: bz, ry: Math.PI / 4, color: rgb(0x1e5d4e) });
+        // كابلات مائلة من قمة البرج لسطح الكوبري (جهتا البرج)
+        for (const sgn of [-1, 1]) for (let i = 1; i <= 3; i++) {
+          const x1 = tx, y1 = 12.1, x2 = tx + sgn * i * 6.5, y2 = deckY + .35;
+          if (x2 < -15 || x2 > 45) continue;
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          T((x1 + x2) / 2, (y1 + y2) / 2, bz + 1.52, len, .07, .07, 0x37474f,
+            0, Math.atan2(y2 - y1, x2 - x1));
+          T((x1 + x2) / 2, (y1 + y2) / 2, bz - 1.52, len, .07, .07, 0x37474f,
+            0, Math.atan2(y2 - y1, x2 - x1));
+        }
+      }
+      // قوس فوق القناة x=30 تحت السطح
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI * (i + .5) / 7;
+        T(30 + Math.cos(a) * 7.5, 1.2 + Math.sin(a) * 4.1, bz,
+          3.6, .65, 3.2, 0xb8a888, 0, a - Math.PI / 2);
+      }
+      for (const [x0, sgn] of [[-16, -1], [46, 1]]) // سلالم الطرفين في الحارة
+        for (let i = 0; i < 7; i++)
+          T(x0 + sgn * (i * .7 + .35), deckY - .45 - i * .86, bz,
+            .72, .32, 3.2, 0xd8cfbc);
+    }
+  }
 
   // حارات قطرية منحنية (قطع فاضية + ميدان/جنينة) سطح quad
   // ملحوم في خلايا الفتحات: بلا مصدّم فلا تكسر مسارًا ولا
@@ -3172,6 +3490,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         rx: -Math.PI / 2, color: rgb(0x29b6f6) },
       // قباب شماسي الشاطئ بنفس مقاسها القديم (قطر 3.4م، ارتفاع
       // .82م، مخروط مفتوح 5 أوجه) مدمجة هنا بدل bucket السعف.
+      ...landmarkParts,
       ...umbrellaCanopies.map(u => ({
         geo: new THREE.ConeGeometry(1.7, .82, 5, 1, true),
         x: u.x, y: u.y, z: u.z, rx: u.tilt, color: rgb(u.color) })),
@@ -3395,9 +3714,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     violations: validatePlacement(plan),
     districts: [...new Set(plan.buildings.map(b => b.district))],
     squares: plan.squares.map(q => q.name), bridges: plan.bridges.map(b => b.name),
+
+    services: (plan.services || []).map(sv => sv.name),
+    gates: (plan.gates || []).map(g => g.name),
+    canalSegs: plan.canal ? plan.canal.segments.length : 0,
+    landmarkTrimBoxes, landmarkQuads, balconyLowQuads,
+
     landmarks: [MOSQUE.name, HOSPITAL.name, ...GATES.map(g => g.name)],
     landmarkBoxes, landmarkTris: landmarkBoxes * 10,
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
+
   };
   // تكستشرات المدينة الفريدة مرتبة بالأكبر: المضيف يرفعها للـGPU
   // واحدة واحدة بين رسمات اللودر (initTexture) بدل ما تتراكم كلها
