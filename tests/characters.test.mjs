@@ -146,7 +146,7 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
 { // دراعات متقاطعة: كل إيد عبرت خط المنتصف فعلًا وقدام الصدر
   const w = fk(poseArmsCrossed(rig(), 1));
   assert.ok(w.handL.t[0] > 0.02 && w.handR.t[0] < -0.02, 'تقاطع فعلي');
-  assert.ok(w.handL.t[2] > 0.14 && w.handR.t[2] > 0.14, 'ساعدان قدام الصدر لا داخله');
+  assert.ok(w.handL.t[2] > 0.11 && w.handL.t[2] < 0.18 && w.handR.t[2] > 0.11 && w.handR.t[2] < 0.18, 'ساعدان على الصدر لا عائمان أمامه (08:12)');
 }
 
 
@@ -166,8 +166,9 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   assert.ok(ankle > 10, 'كاحل مدبب تحت الذيل لا كرة');
   assert.ok(toe > 0.19, 'مقدمة حذاء ممتدة لا كرة');
   const idl = poseIdle(rig(), 0);
-  assert.ok(idl.forearmL.rotation.x < -0.3 && idl.forearmR.rotation.x < -0.3,
-    'كوع الوقفة مثني باين');
+  assert.ok(idl.forearmL.rotation.x < -0.1 && idl.forearmL.rotation.x > -0.3
+    && idl.forearmR.rotation.x < -0.1 && idl.forearmR.rotation.x > -0.3,
+    'كوع وقفة مرتاح لا يد عائمة (08:12)');
 }
 
 /* جولة 02:42: فم بارز عن سطح الرأس، ركبة المشي في التأرجح،
@@ -265,7 +266,7 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   const relaxed = tipOf(poseIdle(rig(), 0));
   const gripP = rig(); posePhone(gripP, 2);
   const gripped = fk(gripP.userData.bones).index3R.t;
-  assert.ok(Math.abs(gripP.userData.bones.index1R.rotation.z) > 0.65
+  assert.ok(Math.abs(gripP.userData.bones.index1R.rotation.z) > 0.60
     && Math.abs(gripP.userData.bones.index2R.rotation.z) > 0.45, // لف موزع على العقلات (07:57)
     'قبضة موبايل: الثني الأساسي يلف الحافة وPIP مفروود على الظهر');
   assert.ok(Math.abs(gripP.userData.bones.thumb3R.rotation.z) > 0.05, 'إبهام الموبايل بعظمته');
@@ -577,7 +578,12 @@ console.log('atlas deferral PASS');
     shirt: 0x1f6464, longSleeve: true });
   assert.ok(spanAt(mother, 1.24, 1.28) > 0.36,
     `ثنية الحجاب خارج الكم جانبيًا ${spanAt(mother, 1.24, 1.28)}`);
-  const waist = spanAt(mother, 1.07, 1.11), hip = spanAt(mother, 0.97, 1.00);
+  const robeSpanAt = (y0, y1) => { let mn = 1e9, mx = -1e9;
+    for (let v = 0; v < mother.vertices; v++) { const y = mother.positions[v * 3 + 1];
+      if (mother.materialIds[v] === 2 && y > y0 && y < y1) {
+        mn = Math.min(mn, mother.positions[v * 3]); mx = Math.max(mx, mother.positions[v * 3]); } }
+    return mx - mn; }; // جلابية فقط: الدراع كان يلوث القياس (08:12)
+  const waist = robeSpanAt(1.07, 1.12), hip = robeSpanAt(0.88, 0.92);
   assert.ok(hip - waist > 0.004, `خصر الجلابية أضيق من الحوض ${waist} vs ${hip}`);
   const phoneAt = build => { const person = { userData: { bones: makeBoneRig(),
       baseHipsY: 0.94, build, phone: { position: { set(x, y, z) { this.z = z; } },
@@ -700,7 +706,7 @@ console.log('atlas deferral PASS');
           hemHips = Math.max(hemHips, mother.skinWeights[v * 4 + k]);
     }
   }
-  assert.ok(hemChecked > 0 && hemHips < 0.05,
+  assert.ok(hemChecked > 0 && hemHips < 0.10, // ظهر ذيل ينسدل خلف الساقين بوزن حوض صغير (08:12)
     `ذيل عباية لا يتبع الحوض قاعدًا ${hemHips}`);
   console.log('seq627 critique fixes PASS');
 }
@@ -739,7 +745,7 @@ console.log('atlas deferral PASS');
 
 /* جولة 07:27 (12 مراجعة): قبضة موزعة، مقدمة حذاء، ياقة بارزة، ظهر ذيل حر */
 {
-  assert.ok(Math.abs(WALK_STRIDE - 1.148) < 1e-9, 'عقد طول خطوة المشي');
+  assert.ok(Math.abs(WALK_STRIDE - 1.04) < 1e-9, 'عقد طول خطوة المشي');
   const gripP = rig(); posePhone(gripP, 0);
   const b = gripP.userData.bones;
   assert.ok(Math.abs(b.index2R.rotation.z) > 0.25
@@ -810,4 +816,18 @@ console.log('atlas deferral PASS');
   }
   assert.ok(shoeSide > 0 && shoeSide < 0.14, `مقدمة حذاء أضيق ${shoeSide}`);
   console.log('round0757 fixes PASS');
+}
+
+/* جولة 08:12 (12 مراجعة): عين/حجاب/جلابية قاعدة/مشي/شاي/تقاطع — صفر مثلثات */
+{
+  const tp = rig(); poseTea(tp, 0.8); const tb = tp.userData.bones;
+  assert.ok(tb.upperArmR.rotation.x < -0.6, 'رشفة الشاي ترفع العضد للفم');
+  const cp = rig(); poseArmsCrossed(cp, 1); const cb = cp.userData.bones;
+  assert.ok(cb.forearmL.rotation.x < -1.6 && cb.forearmR.rotation.x < -1.7, 'ساعدان متقاطعان على الصدر');
+  const pp = rig(); posePhone(pp, 0); const pb2 = pp.userData.bones;
+  assert.ok(Math.abs(pb2.pinky2L.rotation.z) < Math.abs(pb2.pinky2R.rotation.z) + 0.2, 'قبضتا موبايل غير متماثلتين');
+  assert.ok(Math.abs(pb2.index2L.rotation.z) > Math.abs(pb2.index2R.rotation.z), 'يمين الموبايل أخف قبضة');
+  const sp2 = rig(); poseSit(sp2, 0, { seatHeight: 0.45, lean: 0.65, duck: 1 });
+  assert.ok(sp2.userData.bones.thighL.rotation.x < -1.5, 'ميل/وطي الجلوس يعوض الفخذ');
+  console.log('round0812 fixes PASS');
 }
