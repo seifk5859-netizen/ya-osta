@@ -218,11 +218,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.manholes, 24);
   assert.equal(city.stats.drainGrates, 24);
   assert.equal(city.stats.drainageBoxes, 156);
-  // bm: 25 عمود لافتة اسم شارع ×5 صناديق trim + 100 وجه
-  // قراءة في signsMesh القائم +0 draw calls، أطلس 2048x2560.
-  assert.equal(city.stats.streetNameSigns, 25);
-  assert.equal(city.stats.streetNameBoxes, 125);
-  assert.equal(city.stats.streetNameFaces, 100);
+  // bm+bo: 50 عمود لافتة اسم شارع (ركنان متقابلان × 25
+  // تقاطعًا) ×5 صناديق trim + 200 وجه قراءة في signsMesh
+  // القائم +0 draw calls، أطلس 2048x2560 بلا نمو. chunkTris
+  // مقاسة قبل bo ‏119206 وبعدها تحت سقف 121k الثابت.
+  assert.equal(city.stats.streetNameSigns, 50);
+  assert.equal(city.stats.streetNameBoxes, 250);
+  assert.equal(city.stats.streetNameFaces, 200);
   assert.equal(city.stats.signAtlasPx, '2048x2560');
   assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 121000,
     `chunkTris ${city.stats.chunkTris}`);
@@ -1185,23 +1187,45 @@ test('بالوعات وتصريف (bk+bl): 24 غطاءً مستويًا و24 ش�
   assert.deepEqual(planDrainage(), { manholes, grates }); // حتمي بلا rnd
 });
 
-test('لافتات أسماء شوارع (bm+bn): 25 تقاطعًا بلوحتين متعامدتين بعيد عن شجرة الركن والواجهات', () => {
+test('لافتات أسماء شوارع (bm+bn+bo): ركنان متقابلان × 25 تقاطعًا بعيد عن الشجر والواجهات والمداخل', () => {
   const signs = planStreetNameSigns();
-  assert.equal(signs.length, 25);
+  assert.equal(signs.length, 50); // bo: عمودان/تقاطع
   assert.equal(new Set(signs.map(s => s.cx + ',' + s.cz)).size, 25);
+  for (const key of new Set(signs.map(s => s.cx + ',' + s.cz))) {
+    const pair = signs.filter(s => s.cx + ',' + s.cz === key);
+    assert.equal(pair.length, 2);
+    assert.deepEqual(pair.map(s => s.corner).sort(), ['NE', 'SW']);
+    // ركنان متقابلان قطريًا: إزاحتا العمودين متعاكستا الإشارة
+    assert.ok((pair[0].x - pair[0].cx) * (pair[1].x - pair[1].cx) < 0);
+    assert.ok((pair[0].z - pair[0].cz) * (pair[1].z - pair[1].cz) < 0);
+  }
   const names = [...Object.values(STREET_NAMES.v), ...Object.values(STREET_NAMES.h)];
   assert.equal(names.length, 10);
   assert.equal(new Set(names).size, 10);
   for (const sg of signs) {
-    // bn: عمود ماشي على رصيف أحد الشارعين بالتناوب
-    // (+11.2,+8.5)/(+8.5,+11.2): 1.5م بره الأسفلت (7)
-    // وبعيد عن منحدر الركن (7..7.3) والزبرا (<=6.3)،
-    // و2.9م+ من جذع شجرة الركن (+8.25,+8.25) بدل 0.92م
+    // bn+bo: عمود ماشي على رصيف أحد الشارعين بالتناوب
+    // (±11.2,±8.5)/(±8.5,±11.2) بركنين متقابلين: 1.5م بره
+    // الأسفلت (7) وبعيد عن منحدر الركن (7..7.3) والزبرا
+    // (<=6.3)، و2.9م+ من جذع شجرة ركنه (±8.25,±8.25).
+    // استثناء bo الوحيد: جنوبي (60,60) الغربي قطعة بنزينة
+    // (30..52) فالعمود (-7.6,-11.2) في شريط الرصيف بين
+    // حد القطعة والبردورة، 0.6م بره الأسفلت وبره المنحدر.
     const ox = sg.x - sg.cx, oz = sg.z - sg.cz;
-    assert.ok((Math.abs(ox - 11.2) < 1e-9 && Math.abs(oz - 8.5) < 1e-9) ||
-      (Math.abs(ox - 8.5) < 1e-9 && Math.abs(oz - 11.2) < 1e-9), 'موضع عمود غير مقاس');
-    assert.ok(sg.cornerOff - 7.3 >= 1.2, 'عمود على منحدر/بردورة');
-    assert.ok(Math.hypot(ox - 8.25, oz - 8.25) >= 2.9, 'عمود لازق في شجرة الركن');
+    const gasCorner = sg.cx === 60 && sg.cz === 60 && sg.corner === 'SW';
+    assert.ok(gasCorner ? (Math.abs(ox + 7.6) < 1e-9 && Math.abs(oz + 11.2) < 1e-9)
+      : ((Math.abs(Math.abs(ox) - 11.2) < 1e-9 && Math.abs(Math.abs(oz) - 8.5) < 1e-9) ||
+      (Math.abs(Math.abs(ox) - 8.5) < 1e-9 && Math.abs(Math.abs(oz) - 11.2) < 1e-9)),
+      'موضع عمود غير مقاس');
+    assert.ok(sg.cornerOff - 7.3 >= (gasCorner ? .29 : 1.2), 'عمود على منحدر/بردورة');
+    assert.ok(Math.min(Math.abs(ox), Math.abs(oz)) > 6.3, 'عمود على زبرا');
+    const sgn = sg.corner === 'NE' ? 1 : -1;
+    assert.ok(Math.hypot(ox - sgn * 8.25, oz - sgn * 8.25) >= 2.9, 'عمود لازق في شجرة الركن');
+    // bo: صفر عمود في مدخل أو مصدّم (collider)
+    for (const e of plan.entrances)
+      assert.ok(Math.hypot(sg.x - e.x, sg.z - e.z) >= 1.0, 'عمود في مدخل');
+    for (const c of plan.colliders)
+      assert.ok(!(sg.x > c.minX && sg.x < c.maxX && sg.z > c.minZ && sg.z < c.maxZ),
+        'عمود داخل مصدّم');
     assert.equal(sg.color, 0x123e8f); // مينا أزرق مصري
     assert.equal(sg.plates.length, 2);
     assert.equal(sg.plates[0].axis, 'v'); assert.equal(sg.plates[1].axis, 'h');
@@ -1210,21 +1234,26 @@ test('لافتات أسماء شوارع (bm+bn): 25 تقاطعًا بلوحتي
     assert.deepEqual(sg.plates[0].faces, ['E', 'W']);
     assert.deepEqual(sg.plates[1].faces, ['S', 'N']);
     // قاع اللوحة فوق راس المشاة؛ اللوحة لا مركزية
-    // (dx/dz) فمداها على محورها 7.10..8.80 أو حول العمود،
-    // وأقرب نقطة فيها 3م+ من مركز مظلة شجرة الركن
-    // (+7.45,+7.45، نصف قطرها <=2.66) فبره المظلة،
-    // ولا نقطة عيّنة منها داخل أي مبنى (seed 20261230)
+    // (dx/dz، و.7 عند بنزينة 60,60) فمداها على محورها
+    // 7.10..8.80 أو حول العمود، وأقرب نقطة فيها 3م+ من
+    // مركز مظلة شجرة ركنها (±7.45,±7.45، نصف قطرها
+    // <=2.66) فبره المظلة، ولا نقطة عيّنة منها داخل أي
+    // مبنى/جامع/مستشفى/بنزينة/خدمة (seed 20261230)
     assert.ok(sg.plateY - sg.plateH / 2 >= 2.3, 'لوحة واطية');
+    const solids = [...plan.buildings.map(b => b.rect), MOSQUE.rect,
+      HOSPITAL.rect, plan.gas.rect, ...plan.services.map(s => s.rect)];
     for (const pl of sg.plates) {
-      assert.ok(Math.abs(pl.dx) <= .55 && Math.abs(pl.dz) <= .55);
+      assert.ok(Math.abs(pl.dx) <= .7 && Math.abs(pl.dz) <= .7);
       for (let t = -.85; t <= .851; t += .05) {
         const px = sg.x + pl.dx + (pl.axis === 'h' ? t : 0);
         const pz = sg.z + pl.dz + (pl.axis === 'v' ? t : 0);
-        assert.ok(Math.hypot(px - sg.cx - 7.45, pz - sg.cz - 7.45) >= 3.0,
+        // ركن البنزينة بلا شجرة ركن أصلًا (أقرب مظلة 15م+)
+        assert.ok(gasCorner ||
+          Math.hypot(px - sg.cx - sgn * 7.45, pz - sg.cz - sgn * 7.45) >= 3.0,
           'لوحة داخل مظلة شجرة الركن');
-        for (const b of plan.buildings)
-          assert.ok(!(px > b.rect.minX && px < b.rect.maxX &&
-            pz > b.rect.minZ && pz < b.rect.maxZ), 'لوحة داخل واجهة مبنى');
+        for (const r of solids)
+          assert.ok(!(px > r.minX && px < r.maxX && pz > r.minZ && pz < r.maxZ),
+            'لوحة داخل واجهة/قطعة');
       }
     }
   }
