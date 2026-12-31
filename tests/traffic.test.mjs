@@ -841,4 +841,38 @@ check('حزمة u: لا جمود seed6 ولا كسر بوابة 16 (خط وقو�
     '| 16c seed4 أقل مسافة', c16.min.toFixed(3));
 });
 
+
+check('حزمة w: كسر جمود الأولوية حيّ في فرع التوقيت (yieldWait>4 يحرّر، وبدونه يقف)', () => {
+  // قياس حزمة w: deadlockBreak (traffic.mjs:613/668) ميّت في فرع إشغال
+  // الصندوق/العبور المشغول فقط، لكنه حيّ في فرع التوقيت: حذفه طوّل أطول
+  // وقوف seed6 40c من 3.73ث إلى 6.00ث. هنا متعامدتان مستقيمتان عند المركز:
+  // A واقفة عند s=52 منتظرة B القادمة (s=40، 5م/ث)؛ بعد 3ث بلا رصيد
+  // انتظار تفضل A على حافتها بطيئة، وبرصيد 5ث تكسر الجمود وتعدي بمسافة آمنة.
+  const center = graph.nodes.find(n => n.x === 0 && n.z === 0).id;
+  const straight = e => graph.edges.find(x => x.from === e.to && x.vertical === e.vertical && x.dir === e.dir && x.lane === e.lane);
+  const Ae = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0 && e.to === center);
+  const Be = graph.edges.find(e => !e.vertical && e.dir === 1 && e.lane === 0 && e.to === center);
+  const run = yieldWait => {
+    const A = makeVehicle(Ae, { s: 52, speed: 0, cruise: 9 });
+    const B = makeVehicle(Be, { s: 40, speed: 5, cruise: 5 });
+    A.nextEdge = straight(Ae); B.nextEdge = straight(Be);
+    A.yieldWait = yieldWait;
+    let md = Infinity;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      stepTraffic(graph, [A, B], 1 / 60, () => 0);
+      const pa = vehiclePosition(graph, A), pb = vehiclePosition(graph, B);
+      md = Math.min(md, Math.hypot(pa.x - pb.x, pa.z - pb.z));
+    }
+    return { A, md };
+  };
+  const held = run(0);
+  assert.equal(held.A.edge.id, Ae.id, 'بلا رصيد انتظار لازم A تفضل منتظرة');
+  assert.ok(held.A.speed < 1.5, 'A بطيئة وهي منتظرة: ' + held.A.speed.toFixed(2));
+  const freed = run(5);
+  assert.notEqual(freed.A.edge.id, Ae.id, 'برصيد 5ث لازم كسر الجمود يحرّر A وتعدي');
+  assert.ok(freed.md > VEHICLE_LENGTH, 'أقل مسافة أثناء التحرير: ' + freed.md.toFixed(3));
+  console.log('   كسر جمود: منتظرة s=' + held.A.s.toFixed(2) + ' v=' + held.A.speed.toFixed(2),
+    '| محرّرة عدّت، أقل مسافة', freed.md.toFixed(3));
+});
+
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
