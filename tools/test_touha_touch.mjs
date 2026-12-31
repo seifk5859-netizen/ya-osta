@@ -1301,3 +1301,19 @@ console.log(`touha touch tests round75: ${n}/${n} passed`);
   ok(st76.firedSeq > seq1, 'r76 re-press same pointerId increments firedSeq (not swallowed)');
 }
 console.log(`touha touch tests round76: ${n}/${n} passed`);
+
+// جولة 78 لمس: رجوع صباع الغيار للدبرياش يحرر العضوية
+{
+  const fs78 = await import('node:fs');
+  const src78 = fs78.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src78.includes('for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; }'),
+     'r78 slideEdge membership checked before held (clutch finger return releases gear)');
+  const st78 = createTouchInput();
+  reduceTouchEvent(st78, { type: 'down', pointerId: 5, control: 'clutch' });
+  reduceTouchEvent(st78, { type: 'slide', pointerId: 5, control: 'gearUp' });
+  ok(drainActions(st78).join(',') === 'gearUp', 'r78 one-finger clutch->gear shift fires');
+  reduceTouchEvent(st78, { type: 'slide', pointerId: 5, control: 'clutch' });
+  reduceTouchEvent(st78, { type: 'slide', pointerId: 5, control: 'gearUp' });
+  ok(drainActions(st78).join(',') === 'gearUp', 'r78 second one-finger shift after clutch return fires again');
+}
+console.log(`touha touch tests round78: ${n}/${n} passed`);

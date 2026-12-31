@@ -217,7 +217,7 @@ export function reduceTouchEvent(state, ev = {}) {
       return state;
     }
     const prevDrag = state.steerDrag[pointerId] ?? state.steerStash?.[pointerId];
-    clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId);
+    clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // r78 رجوع صباع الغيار للدبرياش يحرر عضوية الغيار: النقلة التانية بنفس الصباع ما تموتش بصمت
     if (['gas','brake','left','right'].includes(control)) state.edgeOrigin.delete(pointerId);
     // انزلاق داخلًا لا يبدّل latch: زحلقة إبهام من فرامل لفرامل يد جارتها كانت تركن العربية بالغلط؛ التبديل لدوسة مباشرة بس، والعضوية لحظية طول الصباع فوقه
     state.held[control].add(pointerId);
@@ -516,9 +516,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات؛ المرساة لا تتقدم عند رفض الاختراق فالحركة التالية ولو 1px تعيد الفحص
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
       const target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
-      let current = null; for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
-      if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; }
-      if (!current) for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r70 انزلاق من زر edge لفراغ يحرره لا تنوير أبدي
+      let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
+      if (!current) for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
+      if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; } // r70 انزلاق من زر edge لفراغ يحرره لا تنوير أبدي
       if (target === current) { setHit(pid, e.clientX ?? 0, e.clientY ?? 0); return; }
       if (current && target && current !== target) { // اختراق 4px داخل الجار قبل النقل: فجوة ::after لا تقلب بنزين/فرامل مع كل رعشة
         const r = btns[target]?.getBoundingClientRect?.();

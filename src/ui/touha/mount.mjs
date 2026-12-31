@@ -342,13 +342,13 @@ export function mountTouhaSlice(opts = {}) {
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake'); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
         { const bl = fr.gearbox === 'manual' ? (gear === -1 ? 'رجوع' : 'فرامل') : (Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'); if (bl !== lastBrakeLabel) { lastBrakeLabel = bl; try { touch?.setBrakeLabel?.(bl); } catch {} } } // نداء عند التبديل بس لا كل فريم
         audioFrame.engineOn = hasAudio ? (hostPaused ? undefined : (fr.engineOn ?? (foot ? false : true))) : undefined; // r73 بوز لا يطفئ الإشعال في اللقطة: فكه كان يكرنك مارش تاني والموبايل مفتوح // r65: بوز مضيف والموبايل مفتوح لا صوت قيادة ورا القائمة
-        audioFrame.rpm = hasAudio ? rpm : undefined; audioFrame.gear = gear; audioFrame.gearSound = !teleport && !foot; // r69 // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
+        audioFrame.rpm = hasAudio && !hostPaused ? rpm : undefined; audioFrame.gear = hostPaused ? undefined : gear; /* r78 بوز مضيف: لا موتور/نقلة ورا القائمة */ audioFrame.gearSound = !teleport && !foot; // r69 // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
         audioFrame.load = smoothLoad;
         audioFrame.cabin = fr.cabin ?? fr.insideCar ?? (foot ? 0 : hasAudio ? 0.72 : undefined);
         audioFrame.engineDist = fr.engineDist; audioFrame.starterSound = !foot;
         audioFrame.hornHeld = (foot || hostPaused) ? false : fr.hornHeld ?? inp?.hornHeld ?? false;
-        audioFrame.radio = foot ? 'off' : (fr.radio ?? touha.settings?.radio ?? 'off'); audioFrame.mounted = !foot; // r71 seq432 راديو العربية وموبايل على المثبت سايقًا، في اليد على الرجلين
-        audioFrame.ambience = fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
+        audioFrame.radio = foot || hostPaused ? 'off' : (fr.radio ?? touha.settings?.radio ?? 'off'); /* r78 راديو يقف ورا بوز المضيف */ audioFrame.mounted = !foot; // r71 seq432 راديو العربية وموبايل على المثبت سايقًا، في اليد على الرجلين
+        audioFrame.ambience = hostPaused ? 0 : fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
         audioFrame.stamina = heroCtl.hero?.stamina;
         try { touha.syncAudio(audioFrame); } catch {} } // كائن صوت واحد معاد استعماله؛ هوا سرعة فوق شارع أساسي، وصريح المضيف يكسب
       if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // r66 callback بعد sync لا يخطو بالبطل مرتين

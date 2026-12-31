@@ -3754,7 +3754,7 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
   ok(idx64.includes('fareCapWarned') && idx64.includes('سقف العداد'), 'r64 meter cap announced once + shown in job text');
   ok(idx64.includes('id="energyBar"') && idx64.includes('id="energyHud"') && idx64.includes('طاقة)'),
     'r64 energy visible in HUD + food gain on button');
-  ok(idx64.includes('function footTarget()') && idx64.includes('updateFootObjective()') && idx64.includes('navT.label'),
+  ok(idx64.includes('function footTarget(ox, oz)') && idx64.includes('updateFootObjective()') && idx64.includes('navT.label'),
     'r64 foot objective/beacon/nav share fuel-food-taxi target');
   ok(idx64.includes('effPrice') && idx64.includes('طلبات البيت خلصانة النهاردة ✅ مش هتحرق'),
     'r64 non-food buy capped at family remainder, refused when done');
@@ -4489,3 +4489,29 @@ console.log(`touha ui tests round76: ${n}/${n} passed`);
   hud77.destroy?.();
 }
 console.log(`touha ui tests round77: ${n}/${n} passed`);
+
+// جولة 78: بناء دفعات + بوابة fetch + بوز لا يتضاعف + إرشاد أكل من التاكسي
+{
+  const fs78 = await import('node:fs');
+  const idx78 = fs78.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud78 = fs78.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const mount78 = fs78.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  const wire78 = fs78.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok((idx78.match(/await bootPhase\(/g) || []).length >= 3 && idx78.includes('__touhaBootAt') && idx78.includes('touhaWatchdog'),
+     'r78 chunked boot phases + watchdog heartbeat (seq501)');
+  ok(idx78.indexOf('await bootPhase') < idx78.indexOf('mountTouhaSlice({') && idx78.includes('loadJsonGated') && idx78.includes('dataReady = true'),
+     'r78 yields before slice mount + fetch TDZ gate');
+  ok(idx78.includes('renderer.compile(scene, camera)') && idx78.includes("sb.focus({ preventScroll: true })"),
+     'r78 shader warmup behind start screen + focus no scroll');
+  ok(idx78.includes('footTarget(player.pos.x, player.pos.z)'),
+     'r78 driving food guidance from taxi pos, not hidden hero');
+  ok(hud78.includes('e.stopPropagation?.()') && hud78.includes('#touha-jobstrip button{position:sticky'),
+     'r78 Escape closes phone only (no double pause) + sticky strip cancel');
+  ok(mount78.includes('hostPaused ? 0 : fr.ambience') && mount78.includes("foot || hostPaused ? 'off'"),
+     'r78 host pause silences radio/ambience/rpm');
+  ok(wire78.includes("if (dayKey === null || dayKey === undefined) return { ok: false, reason: 'bad_day' }"),
+     'r78 rolloverDay without dayKey rejected, family need not doubled');
+  ok(idx78.includes('cl(sv.fuel, 0, 100)') && idx78.includes('Object.keys(sv).length'),
+     'r78 save line clamped + fuel shown + new-game escape for any save');
+}
+console.log(`touha ui tests round78: ${n}/${n} passed`);

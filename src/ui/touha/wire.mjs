@@ -363,7 +363,8 @@ function attachTouhaUiInner(opts = {}) {
     rolloverDay(need, dayKey = null) { // يوم جديد عند المضيف أولًا حتى لا تطمسه المزامنة
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (need === undefined || !Number.isFinite(num(need, NaN)) || num(need, NaN) < 0) return { ok: false, reason: 'bad_need' }; // r66 بلا need كان الأساس شامل المرحّل فيتضاعف أسيًا
-      if (dayKey !== null && dayKey !== undefined && phoneSafeKey(dayKey) === null) return { ok: false, reason: 'bad_day' }; // null-prototype كان يرمي في String()، وضخم كان يضخّم الحفظ خامًا
+      if (dayKey === null || dayKey === undefined) return { ok: false, reason: 'bad_day' }; // r78 بلا مفتاح يوم النداء المتكرر يضاعف طلبات البيت كل مرة (180→360) عكس phone-state
+      if (phoneSafeKey(dayKey) === null) return { ok: false, reason: 'bad_day' }; // null-prototype كان يرمي في String()، وضخم كان يضخّم الحفظ خامًا
       const key = dayKey === null || dayKey === undefined ? null : phoneSafeKey(dayKey); // رقم ونص وهاش ضخم: هوية واحدة زي phone-state
       saveLocal(true, true, []); resync(); if (destroyed) return { ok: false, reason: 'destroyed' }; // r66 تبنٍّ قبل الحساب: يوم سجّله تبويب أحدث لا يضيع ولا يتجدد مرتين
       const seenDays = [...new Set([...(Array.isArray(phone.rolloverDays) ? phone.rolloverDays.slice(-512).map(phoneSafeKey).filter(Boolean) : []), ...(phoneSafeKey(phone.lastRolloverDay) ? [phoneSafeKey(phone.lastRolloverDay)] : [])])];

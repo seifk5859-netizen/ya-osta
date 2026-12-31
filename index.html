@@ -125,9 +125,9 @@
 <script>
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
-    if (sv && typeof sv === 'object' && (sv.money != null || sv.energy != null)) {
+    if (sv && typeof sv === 'object' && Object.keys(sv).length) { // r78 أي حفظ (مشوار/موضع بس) له مخرج وردية جديدة
       const el = document.getElementById('saveState'), ng = document.getElementById('newGameBtn');
-      el.textContent = `💾 حفظ موجود: المحفظة ${Math.round(+sv.money || 0)}ج — الطاقة ${Math.round(+sv.energy || 0)}% — ضرر العربية ${Math.round(+sv.damage || 0)}% — مشاوير ${Math.round(+sv.trips || 0)}`;
+      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || 0))); el.textContent = `💾 حفظ موجود: المحفظة ${cl(sv.money, 0, 1e9)}ج — الطاقة ${cl(sv.energy, 0, 100)}% — بنزين ${cl(sv.fuel, 0, 100)}% — ضرر العربية ${cl(sv.damage, 0, 100)}% — مشاوير ${cl(sv.trips, 0, 1e6)}`; // r78 أرقام حفظ مقصوصة وبنزين ظاهر: لا 999999% ولا مفاجأة تانك فاضي
       ng.hidden = false; let armed = false;
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {}
@@ -135,9 +135,12 @@
     } } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false;
       ng.onclick = () => { try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {} location.reload(); }; } }
 }
-setTimeout(() => { const b = document.getElementById('startBtn');
-  if (b && b.disabled) { b.disabled = false; b.textContent = 'التحميل طول ⚠️ دوس إعادة المحاولة';
-    b.onclick = () => location.reload(); } }, 15000); // r73 زر بدء ميت بلا تفسير لو CDN/الوحدة فشلت: إعادة محاولة صريحة
+const touhaWatchdog = () => { const b = document.getElementById('startBtn');
+  if (!b || !b.disabled) return;
+  if (window.__touhaBootAt && Date.now() - window.__touhaBootAt < 20000) { setTimeout(touhaWatchdog, 15000); return; } // r78 بناء دفعات بنبضة تقدم: تحميل سليم بطيء لا يُقتل بزر إعادة محاولة
+  b.disabled = false; b.textContent = 'التحميل طول ⚠️ دوس إعادة المحاولة';
+  b.onclick = () => location.reload(); };
+setTimeout(touhaWatchdog, 15000); // r73 زر بدء ميت بلا تفسير لو CDN/الوحدة فشلت: إعادة محاولة صريحة
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -156,6 +159,19 @@ import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
 import { buildCity } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets
+
+/* r78 seq501 رفاعي: بناء العالم دفعات وشاشة بداية حية — كل مرحلة تتنفس
+   (yield للمتصفح) فلا تجميد طويل واحد (TBT) وزر البدء يعلن التقدم.
+   كل الـyields قبل تركيب الشريحة وتفعيل الزر: لا دوسة بدء قبل animate
+   ولا لمس كاميرا قبل تعريفها. النبضة بتغذي الوتشدوج في الشاشة. */
+const bootPhase = async label => {
+  window.__touhaBootAt = Date.now();
+  const b = document.getElementById('startBtn');
+  if (b && b.disabled) b.textContent = label;
+  await new Promise(res => { let done = false; const go = () => { if (!done) { done = true; res(); } };
+    requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); }); // rAF وحده يجمّد في تبويب خلفي، وsetTimeout وحده لا يرسم التقدم
+  window.__touhaBootAt = Date.now();
+};
 
 /* ============ إعدادات ثابتة من seed واحد: نفس المدينة كل مرة ============ */
 const SEED = 20261230;
@@ -212,6 +228,7 @@ function canvasTex(w, h, draw) {
 /* ============ المدينة (شريحة ناصر seq249): src/city/city.mjs ============
    مباني/أحياء/محلات/بنزينة/ميادين/جسور إجرائية بالكامل، buckets مدمجة
    بدل Mesh لكل مبنى ونخلة. العقود القديمة محفوظة: colliders/shopSpots/GAS. */
+await bootPhase('بنبني المدينة… 🏙️ ٢٠٪');
 const city = buildCity(THREE, { seed: SEED });
 scene.add(city.group);
 window.__naserCity = city.stats;
@@ -425,6 +442,7 @@ const headlight = new THREE.SpotLight(0xffe9b0, 0, 55, .5, .45);
 scene.add(headlight, headlight.target);
 
 /* مرور تمارا: عربيات على lane graph تلف في التقاطعات وتفرمل IDM خلف اللي قدامها */
+await bootPhase('بنجهّز المرور والعربيات… 🚖 ٤٥٪');
 const trafficGraph = buildLaneGraph(roadCenters, BLOCK);
 const traffic = [];
 const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b9a, 0x2e7d32, 0xc62828];
@@ -533,6 +551,7 @@ for (let i = 0; i < 28; i++) trafficObstacles.push({ x: 0, z: 0, halfLength: .35
  * جسمان لكل راكب (منتظر كامل التفاصيل + قاعد low في الكنبة)،
  * والمخفي منفصل عن المشهد تمامًا فلا رسم ولا تحديث عظام له؛
  * النشط وحده يُركَّب. التبديل في revealPassenger حسب idx. */
+await bootPhase('بنجهّز الناس والركاب… 🚶 ٦٥٪');
 const waitingPool = PASSENGER_LOOKS.map((look, i) => {
   const m = makePerson(THREE, passengerLook(i));
   m.visible = false; m.userData.passengerId = look.id; return m;
@@ -711,9 +730,11 @@ const DATA = {
   familyRange: [100, 400], shopTypes: {}, districts: {}, bawabMonthly: 150, rooms: 0,
 };
 const loadJson = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+let dataReady = false; const dataQueue = []; // r78 بوابة: رد fetch سريع أثناء yield البناء لا يلمس game/hudEls قبل تعريفهما (TDZ)
+const loadJsonGated = u => loadJson(u).then(d => new Promise(res => { const go = () => res(d); if (dataReady) go(); else dataQueue.push(go); }));
 const cleanData = (v, d, lo, hi) => { const n = finiteNum(v); // r60: قيم economy/home لا تُقبل خامًا — سعر صفر=بنزين مجاني، ونص=أجرة NaN
   return Number.isFinite(n) && n >= lo ? Math.min(hi, n) : d; };
-loadJson('data/economy.json').then(d => {
+loadJsonGated('data/economy.json').then(d => {
   if (!d || typeof d !== 'object') return;
   DATA.fareBase = cleanData(d.income?.taxi?.base, DATA.fareBase, 0, 10000);
   DATA.farePerMeter = cleanData(d.income?.taxi?.per_meter ?? d.income?.taxi?.fare_per_meter, DATA.farePerMeter, .001, 100); // مفتاحان صريحان فقط؛ غيابهما يبقي الافتراضي
@@ -729,7 +750,7 @@ loadJson('data/economy.json').then(d => {
   if (!savedNeedValid && !(game.familyPaid > 0)) game.familyNeed = Math.round((DATA.familyRange[0] + DATA.familyRange[1]) / 2); // حاجة نصية محفوظة/مدفوعة لا تُحيى بمتوسط النطاق
   refreshHomeText(); refreshHUD();
 });
-loadJson('data/shops.json').then(d => {
+loadJsonGated('data/shops.json').then(d => {
   if (!d) { // r69 فشل جلب الكتالوج لا يقتل الأكل/طلبات البيت: حد أدنى مرآة للملف
     DATA.shopTypes = { koshary: { name_ar: 'كشري', inventory: [{ item_ar: 'طبق كشري', price_egp: [35, 55] }] },
       bakery: { name_ar: 'مخبز', inventory: [{ item_ar: 'عيش بلدي', price_egp: [10, 20] }] },
@@ -744,7 +765,7 @@ loadJson('data/shops.json').then(d => {
   for (const t of d.types || []) DATA.shopTypes[t.id] = t;
   DATA.districts = d.districts || {};
 });
-loadJson('data/home.json').then(d => {
+loadJsonGated('data/home.json').then(d => {
   if (!d) return;
   DATA.bawabMonthly = cleanData(d.building?.bawab?.monthlyFeeEGP, DATA.bawabMonthly, 0, 1e6); // عرض فقط حاليًا: خصمه قرار لعب موثق في docs r60
   DATA.rooms = Math.floor(cleanData(d.apartment?.rooms?.length, 0, 0, 100));
@@ -993,8 +1014,8 @@ const FOOD_KINDS = ['food', 'bakery', 'juice', 'cafe', 'kiosk'];
 const FAMILY_KINDS = ['market', 'pharmacy', 'greengrocer', 'butcher', 'bakery', 'kiosk']; // r69 طلبات بيت من محلات بيت فعلًا
 const footTargetObj = { x: 0, z: 0, label: '', objective: '', color: 0x42a5f5, kind: 'taxi' };
 let footFoodCache = null, footFoodKey = '';
-function footTarget() { // هدف الرجلين حسب الحاجة الفعلية: بنزين ثم أكل ثم التاكسي، للشعاع والسهم والكتابة معًا
-  const h = heroPos();
+function footTarget(ox, oz) { // هدف الرجلين حسب الحاجة الفعلية: بنزين ثم أكل ثم التاكسي، للشعاع والسهم والكتابة معًا
+  const h = Number.isFinite(ox) && Number.isFinite(oz) ? { x: ox, z: oz } : heroPos(); // r78 سايقًا الأصل موضع التاكسي لا بطل مخفي متجمد عند آخر نزلة: إرشاد الأكل كان يوجّه لمحل غلط
   if (player.fuel <= 0.5 && game.jerrycanLiters <= 0.01) {
     footTargetObj.x = GAS.x + 16; footTargetObj.z = GAS.z + 16; footTargetObj.kind = 'fuel';
     footTargetObj.label = 'البنزينة ⛽ هات جركن'; footTargetObj.color = 0xef5350;
@@ -1222,6 +1243,7 @@ addEventListener('storage', e => {
    (قبلها 7 بحث getElementById + 7 كتابات في كل نداء مهما ثبتت القيم).
    عرض الشريط مقرب لعشر بالمئة: أقل من بكسل على الشاشة، ويمنع كتابة كل نداء. */
 const hudEls = {}, hudLast = {};
+dataReady = true; for (const go of dataQueue.splice(0)) go(); // r78 game وhudEls اتعرّفوا: ردود البيانات المعلّقة تشتغل دلوقتي
 function hudSet(id, prop, value) {
   const key = id + prop;
   if (hudLast[key] === value) return;
@@ -1607,7 +1629,8 @@ $('payFamily').onclick = () => {
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
 for (const el of document.querySelectorAll('.hud')) el.inert = true; // r69 Tab قبل البدء لا يمر على أزرار مخفية تحت شاشة البدء
-{ const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus(); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
+try { renderer.compile(scene, camera); } catch {} // r78 تسخين شيدرز/تكستشرز ورا شاشة البدء: أول فريم لعب لا يدفع تمن التجميع كله
+{ const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus({ preventScroll: true }); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
 $('startBtn').onclick = () => {
   for (const el of document.querySelectorAll('.hud')) el.inert = false;
   $('start').style.display = 'none';
@@ -2418,7 +2441,7 @@ function animate() {
   let navLabel = null;
   if (!navT && game.started && heroMode === 'drive') { // بلا راكب: بنزين/أكل قليل يوجّهك قبل ما تقف
     if (player.fuel <= 15) { navT = { x: GAS.x + 16, z: GAS.z + 16 }; navLabel = 'البنزينة ⛽ فوّل'; }
-    else if (game.energy <= 25) { const ft = footTarget();
+    else if (game.energy <= 25) { const ft = footTarget(player.pos.x, player.pos.z); // r78 من التاكسي لا من البطل المخفي
       if (ft.kind === 'food') { navT = ft; navLabel = ft.label; } }
     else if (player.damage > 2) { // seq492 بند5: ضرر مستعاد له وجهة تصليح معلنة لا رقم صامت في HUD
       let mech = null, bd = Infinity;

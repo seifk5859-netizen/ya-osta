@@ -81,7 +81,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-jobstrip{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;overflow:auto;background:#10151ad9;border:1px solid #4caf50;border-radius:14px;padding:8px 12px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;display:flex;gap:8px;align-items:center}
 #touha-jobstrip[hidden]{display:none}
 #touha-jobstrip{flex-wrap:wrap;max-height:calc(100dvh - 160px)}#touha-jobstrip .tj-text{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;font-size:calc(15px*var(--tp-text,1));font-weight:700;line-height:1.5}
-#touha-jobstrip button{min-height:48px;border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:calc(14px*var(--tp-text,1));font-weight:800;background:#c62828;color:#fff;padding:0 14px}
+#touha-jobstrip button{position:sticky;bottom:0;min-height:48px; /* r78 زر الإلغاء لاصق تحت الشريط القابل للتمرير: لا مقصوص بره الطية في landscape قصير */border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:calc(14px*var(--tp-text,1));font-weight:800;background:#c62828;color:#fff;padding:0 14px}
 #touha-nav{max-height:calc(100dvh - 220px);overflow:auto;overflow-wrap:anywhere;position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:calc(15px*var(--tp-text,1));font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
 #touha-nav[hidden]{display:none}
 #touha-offer .to-text{overflow-wrap:anywhere;font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
@@ -526,7 +526,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const onKey = e => {
     if (destroyed || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+P طباعة وCtrl+Y لا يقبل عرضًا: اختصارات المتصفح مش بتاعتنا
     const tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return; // كتابة في حقل لا تقبل عرضًا
-    if (e.key === 'Escape' && phone.open) { confirmSend = null; closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
+    if (e.key === 'Escape' && phone.open) { e.stopPropagation?.(); confirmSend = null; closePhone(phone); /* r78 Esc يقفل الموبايل بس لا يبوز معاه */ try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
     if (phoneKey && e.code === phoneKey) { e.preventDefault?.(); togglePhone(); return; } // مفتاح موبايل اختياري يختاره المضيف فاضيًا عنده
     if (phone.offer && !batteryDead(phone) && !hudPaused && !hudStale && (e.code === 'KeyY' || e.code === 'KeyN')) { // r77 Y/N لا يخترق بوز/stale ويفتح تطبيقًا ورا القائمة // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل
       const offerApp = phone.offer.kind === 'delivery' ? 'delivery' : 'job';
