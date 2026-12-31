@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildLaneGraph, positionOnEdge, chooseNextEdge,
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
-  spawnVehicles, SPAWN_MIN_GAP, planHostTraffic,
+  spawnVehicles, SPAWN_MIN_GAP, planHostTraffic, VEHICLE_TYPES, typeFromDraw,
 } from '../src/roads/traffic.mjs';
 
 let passed = 0;
@@ -406,7 +406,7 @@ check('إنشاء حتمي: نفس البذرة نفس الأسطول، وبذر
   assert.notDeepEqual(fleet(7), fleet(8));
 });
 
-check('بذرة نظيفة أصلًا: الأسطول وتيار rng مطابقان للحلقة القديمة بتًا ببت', () => {
+check('بذرة نظيفة أصلًا: المواضع وتيار rng مطابقان للحلقة القديمة بتًا ببت (cruise للنوع)', () => {
   // إعادة سحب (الحافة،s) فقط والسرعة بعد القبول: النظيف لا يُمس
   const legacy = (count, rng) => {
     const vs = [];
@@ -430,9 +430,11 @@ check('بذرة نظيفة أصلًا: الأسطول وتيار rng مطابق�
     if (minDist(oldFleet) < SPAWN_MIN_GAP) continue;
     clean++;
     const rngNew = mulberry32(seed), newFleet = spawnVehicles(graph, 16, rngNew);
+    // cruise أعيدت خريطتها داخل نطاق النوع (حزمة o) فتخرج من الهوية؛
+    // الموضع/السرعة/تيار rng ما زالت مطابقة بتًا ببت
     assert.deepEqual(
-      newFleet.map(v => [v.edge.id, v.s, v.speed, v.cruise]),
-      oldFleet.map(v => [v.edge.id, v.s, v.speed, v.cruise]),
+      newFleet.map(v => [v.edge.id, v.s, v.speed]),
+      oldFleet.map(v => [v.edge.id, v.s, v.speed]),
       `بذرة نظيفة ${seed} تغيرت`);
     assert.equal(rngNew(), rngOld(), `تيار rng بعد بذرة نظيفة ${seed} تغير`);
   }
@@ -494,7 +496,7 @@ check('مسار إنشاء المضيف نفسه: 6.8م زوجي و12م نفس �
   }
 });
 
-check('هوية المضيف: الأسطول السليم بالمنطق القديم مطابق بتًا ببت، والمخالف فقط يُنقذ', () => {
+check('هوية المضيف: الأسطول السليم مطابق بتًا ببت عدا cruise النوع، والمخالف فقط يُنقذ', () => {
   // نسخة ذهبية من حلقة index قبل الاستخراج (إزاحة +13 ومسح خشن 3.7م)
   const legacy = (seed, count) => {
     const rnd = hostRnd(seed), pick = a => a[Math.floor(rnd() * a.length)], placed = [];
@@ -534,8 +536,9 @@ check('هوية المضيف: الأسطول السليم بالمنطق الق�
     }
     return placed;
   };
+  // cruise خارج الهوية عمدًا (خريطة نوع، حزمة o)؛ الباقي مطابق بتًا ببت
   const sig = fleet => fleet.map(f =>
-    [f.vehicle.edge.id, f.vehicle.s, f.vehicle.speed, f.vehicle.cruise, f.scale, f.color, f.taxi]);
+    [f.vehicle.edge.id, f.vehicle.s, f.vehicle.speed, f.scale, f.color, f.taxi]);
   const valid = fleet => {
     const pos = fleet.map(f => positionOnEdge(graph, f.vehicle.edge, f.vehicle.s));
     for (let i = 0; i < fleet.length; i++) {
@@ -584,5 +587,105 @@ check('ذيل سحبة rng: s بلا قصّ عند 0.999999 فيبقى مطاب�
   const [v] = spawnVehicles(graph, 1, () => seq[i++]);
   assert.equal(v.s, 10 + tail * 40);
 });
+
+check('أنواع المركبات: حصص تجمع 1 وcruise/تسارع مرتبة واقعيًا (حزمة o)', () => {
+  const names = Object.keys(VEHICLE_TYPES);
+  assert.deepEqual(names.sort(), ['car', 'microbus', 'motorcycle', 'taxi', 'truck']);
+  const shareSum = names.reduce((a, n) => a + VEHICLE_TYPES[n].share, 0);
+  assert.ok(Math.abs(shareSum - 1) < 1e-9, 'مجموع الحصص ' + shareSum);
+  for (const n of names) {
+    const t = VEHICLE_TYPES[n];
+    assert.ok(t.cruiseLo >= 6 && t.cruiseHi <= 13 && t.cruiseLo < t.cruiseHi, n + ' cruise');
+    assert.ok(Number.isFinite(t.aMax + t.brake + t.s0 + t.headway + t.length), n + ' معاملات');
+  }
+  // شاحنة أبطأ وأثقل تسارعًا من ميكروباص من سيارة من موتوسيكل؛ تاكسي أسرع cruise
+  assert.ok(VEHICLE_TYPES.truck.cruiseHi < VEHICLE_TYPES.microbus.cruiseHi);
+  assert.ok(VEHICLE_TYPES.truck.aMax < VEHICLE_TYPES.microbus.aMax);
+  assert.ok(VEHICLE_TYPES.microbus.aMax < VEHICLE_TYPES.car.aMax);
+  assert.ok(VEHICLE_TYPES.car.aMax < VEHICLE_TYPES.motorcycle.aMax);
+  assert.ok(VEHICLE_TYPES.taxi.cruiseLo > VEHICLE_TYPES.car.cruiseLo);
+  assert.ok(VEHICLE_TYPES.truck.length > VEHICLE_TYPES.microbus.length);
+  assert.ok(VEHICLE_TYPES.motorcycle.length < VEHICLE_TYPES.car.length);
+  // car بمعاملات ما قبل الأنواع حرفيًا فلا تتزحزح البوابات القديمة
+  const car = VEHICLE_TYPES.car;
+  assert.deepEqual([car.aMax, car.brake, car.s0, car.headway], [2.2, 3.0, 2.0, 1.1]);
+});
+
+check('makeVehicle بالنوع: افتراضي/فاسد=سيارة، cruise صريحة موثوقة، وغيابها منتصف النطاق', () => {
+  const e = graph.edges[0];
+  assert.equal(makeVehicle(e).type, 'car');
+  assert.equal(makeVehicle(e).cruise, 9);
+  for (const bad of ['hovercraft', null, 42, NaN, undefined])
+    assert.equal(makeVehicle(e, { type: bad }).type, 'car', 'نوع فاسد ' + String(bad));
+  const truck = makeVehicle(e, { type: 'truck' });
+  assert.ok(truck.cruise >= VEHICLE_TYPES.truck.cruiseLo
+    && truck.cruise <= VEHICLE_TYPES.truck.cruiseHi, 'cruise شاحنة ' + truck.cruise);
+  assert.equal(truck.length, VEHICLE_TYPES.truck.length);
+  assert.equal(makeVehicle(e, { type: 'truck', cruise: 11 }).cruise, 11);
+  // النوع يعيش عبر خطوة محاكاة ولا يولّد NaN
+  const vs = [makeVehicle(e, { type: 'motorcycle', s: 5, speed: 3 })];
+  stepTraffic(graph, vs, 1 / 30, mulberry32(3));
+  assert.equal(vs[0].type, 'motorcycle');
+  assert.ok(Number.isFinite(vs[0].speed) && Number.isFinite(vs[0].accel));
+});
+
+check('سحبة النوع: فواصل الحصص والتاكسي [.0,.18) كما كان، وNaN=سيارة', () => {
+  assert.equal(typeFromDraw(0).type, 'taxi');
+  assert.equal(typeFromDraw(.179).type, 'taxi');
+  assert.equal(typeFromDraw(.18).type, 'microbus');
+  assert.equal(typeFromDraw(.38).type, 'truck');
+  assert.equal(typeFromDraw(.44).type, 'motorcycle');
+  assert.equal(typeFromDraw(.56).type, 'car');
+  assert.equal(typeFromDraw(.999).type, 'car');
+  assert.equal(typeFromDraw(NaN).type, 'car');
+  const { frac } = typeFromDraw(.09); // منتصف فاصل التاكسي
+  assert.ok(Math.abs(frac - .5) < 1e-9, 'كسر داخل الفاصل ' + frac);
+});
+
+check('أسطول منوّع: cruise داخل نطاق نوعها وحصص قريبة من الهدف، بذور 1-50', () => {
+  const counts = {};
+  for (let seed = 1; seed <= 50; seed++)
+    for (const v of spawnVehicles(graph, 40, mulberry32(seed))) {
+      counts[v.type] = (counts[v.type] || 0) + 1;
+      const t = VEHICLE_TYPES[v.type];
+      assert.ok(v.cruise >= t.cruiseLo - 1e-9 && v.cruise <= t.cruiseHi + 1e-9,
+        `${v.type} cruise ${v.cruise} خارج [${t.cruiseLo},${t.cruiseHi}]`);
+    }
+  const total = 50 * 40;
+  for (const [name, t] of Object.entries(VEHICLE_TYPES)) {
+    const got = (counts[name] || 0) / total;
+    assert.ok(Math.abs(got - t.share) < .04,
+      `${name} حصة فعلية ${got.toFixed(3)} مقابل هدف ${t.share}`);
+  }
+});
+
+check('أسطول المضيف منوّع: taxi مطابق للنوع وcruise داخل النطاق، بذور 1-50 عند 16', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 50; seed++)
+    for (const f of planHostTraffic(graph, 16, hostRnd(seed),
+      { playerPos: HOST_PLAYER, colors: HOST_COLORS })) {
+      seen.add(f.type);
+      assert.equal(f.type, f.vehicle.type);
+      assert.equal(f.taxi, f.type === 'taxi');
+      const t = VEHICLE_TYPES[f.type];
+      assert.ok(f.vehicle.cruise >= t.cruiseLo - 1e-9
+        && f.vehicle.cruise <= t.cruiseHi + 1e-9,
+        `${f.type} cruise مضيف ${f.vehicle.cruise}`);
+    }
+  assert.equal(seen.size, 5, 'الأنواع الخمسة تظهر عند المضيف: ' + [...seen].join(','));
+});
+
+check('تسارع حر مرتب بالنوع: موتوسيكل>تاكسي>سيارة>ميكروباص>شاحنة عند cruise واحدة', () => {
+  const e = graph.edges.find(x => x.vertical && x.dir === 1 && x.lane === 0);
+  const accelOf = type => {
+    const v = makeVehicle(e, { type, s: 5, speed: 2, cruise: 11 });
+    stepTraffic(graph, [v], 1 / 30, mulberry32(5));
+    return v.accel;
+  };
+  const order = ['motorcycle', 'taxi', 'car', 'microbus', 'truck'].map(accelOf);
+  for (let i = 0; i + 1 < order.length; i++)
+    assert.ok(order[i] > order[i + 1], `ترتيب تسارع ${order.map(a => a.toFixed(2)).join('>')}`);
+});
+
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
