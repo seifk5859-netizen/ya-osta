@@ -83,6 +83,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     gear: 1, rpm: 900, engineLoad: 0,
     shiftWaitS: 0, // r301 dwell before the next automatic shift
     shiftTarget: 0, // r301 latched multi-shift target, 0 = none
+    creepRamp: 0, // r312 idle-creep engagement ramp 0..1
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
     engineTempC: clampOr(opts.engineTempC, 40, 130, 70),
@@ -180,6 +181,70 @@ export function dashboard(v) {
 // Contract for Touha's continuous engine audio: audio.setEngine(rpm, load).
 export function engineAudio(v) {
   return { rpm: v.fuelLiters > 0 ? v.rpm : 0, load: clamp01(v.engineLoad) };
+}
+
+// r313: auto-hold for the automatic. The host's brake key is also
+// reverse intent at a standstill (S at speed <= 0.35 m/s drives
+// backwards), so before this there was no way to hold D stopped at
+// a light or a passenger except the handbrake — holding S to stop
+// backed the car up the moment it crossed 0.35, and releasing it
+// let r308 idle creep pull away. This pure latch reads the pedals
+// the host already has. A brake press while rolling either way
+// (|speed| > 0.05) arms it — a slow queue inch or an arrested
+// rollback brakes and holds instead of reversing at an invisible
+// 0.35 threshold — and while armed the host brakes, never
+// reverses, until |speed| <= 0.35 engages the hold, which then
+// persists after the pedal is released. Gas alone pulls away,
+// but only with fuel to drive on (canDrive): an empty tank keeps
+// the hold instead of rolling back unbrakeable. One fresh S
+// press after a release is reverse intent, exactly as S from
+// rest has always read in this host — a double-press rule would
+// be undiscoverable, and the stopping press itself can never
+// convert because it is not a fresh press. Gas+brake keeps the
+// hold (brake wins, r256).
+// Handbrake/manual/corrupt speed cancel, but a cancel while S
+// stays held sets inhibit until the pedal is released, so the
+// same stopping press can never convert into reverse on the
+// level-based host gate. Speed alone never cancels an engaged
+// hold (pushed/shunted: the host brakes at 1.0 and keeps
+// braking). A brake press from true rest never arms, so
+// reversing from a standstill is exactly as before.
+export function nextAutoHold(state = {}, input = {}) {
+  input = input ?? {};
+  const brake = !!input.brake, gas = !!input.gas;
+  const canDrive = input.canDrive !== false;
+  const speed = input.speed;
+  let hold = state?.hold === true, armed = state?.armed === true;
+  let reverseArm = state?.reverseArm === true;
+  let inhibit = state?.inhibit === true;
+  const brakeWas = state?.brakeWas === true;
+  if (!brake) inhibit = false;
+  if (input.manual || input.handbrake || !Number.isFinite(speed)) {
+    // Any S press that starts (or continues) under manual/handbrake
+    // is a brake press: inhibit reverse until it is released, so
+    // switching back to auto with S still held cannot convert the
+    // same press into reverse.
+    if (brake) inhibit = true;
+    hold = false; armed = false; reverseArm = false;
+  } else if (gas && !brake && canDrive) {
+    hold = false; armed = false; reverseArm = false;
+  } else if (brake && !brakeWas) {
+    if (hold && !gas && canDrive && Math.abs(speed) <= 0.35) {
+      hold = false; reverseArm = false; // fresh S at rest = reverse
+      // While rolling (shunted/pushed) a fresh S is a brake press:
+      // the hold stays and the host keeps braking, so the press
+      // can never convert into reverse as speed crosses 0.35.
+    } else if (!hold) {
+      armed = Math.abs(speed) > 0.05;
+      if (armed) inhibit = false;
+    }
+  } else if (!brake) {
+    armed = false; // hold itself persists across the release
+  }
+  if (brake && armed && Math.abs(speed) <= 0.35) {
+    hold = true; armed = false;
+  }
+  return { hold, armed, reverseArm, inhibit, brakeWas: brake };
 }
 
 function substep(v, input, dt) {
@@ -302,9 +367,35 @@ function substep(v, input, dt) {
     v.gear === 1 && v.fuelLiters > 0 &&
     rawThrottle === 0 && rawReverse === 0 && brake === 0 && !handbrake &&
     v.speed < creepTargetMs;
+  // Slope first (moved up from below): the creep ramp reads it.
+  const grade = clampOr(input.grade, -0.35, 0.35, 0);
+  const slopeAccel = -(G * grade) / Math.sqrt(1 + grade * grade);
+  // r313: creep engagement ramp. Pedestrian detection in the host
+  // runs after stepVehicle, so on the first frame at rest with a
+  // walker ahead, creepHold is not set yet and full creep torque
+  // leaked one frame of motion toward the walker. The drive
+  // portion of creep now ramps in over 0.3 s (converter fill):
+  // on the flat the first frame's 0.021 m/s2 sits under static
+  // rolling capture (0.12), so the car stays at exactly 0 for
+  // ~6 frames, long enough for detection to set creepHold. The
+  // portion that merely cancels an uphill slope is instant, or
+  // a 3-5% grade would roll the car back past the gear -1
+  // cutoff during the ramp and creep would never recover (the
+  // r308 rollback defect). Ramp resets whenever creep is
+  // inactive, so every release from brake/auto-hold/ped-hold
+  // re-engages gently; a corrupt ramp sanitizes to 0.
+  const rampPrev = Number.isFinite(v.creepRamp)
+    ? clamp(v.creepRamp, 0, 1) : 0;
+  // Reset, not decay: a one-frame ped-hold flicker must not leave
+  // most of the ramp armed for the release frame.
+  v.creepRamp = creepActive ? Math.min(1, rampPrev + dt / 0.3) : 0;
   if (creepActive) {
-    accel += Math.min(0.38, 0.45 * (creepTargetMs - v.speed)) *
+    const creepFull = Math.min(0.38, 0.45 * (creepTargetMs - v.speed)) *
       (p.mass_kg / effMass);
+    // Total drive (creep + gravity) ramps, capped at full creep:
+    // uphill the slope-cancel portion is instant, downhill creep
+    // backs off so gravity does not stack past the idle target.
+    accel += clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
   }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
@@ -313,8 +404,7 @@ function substep(v, input, dt) {
   // Slope (bridge ramps, garage exits): grade is rise/run, + = uphill in the
   // direction of travel. A held brake holds the car on the slope instead of
   // creeping; with no brake and no throttle the car rolls back.
-  const grade = clampOr(input.grade, -0.35, 0.35, 0);
-  const slopeAccel = -(G * grade) / Math.sqrt(1 + grade * grade);
+  // (grade/slopeAccel are computed above the r308 creep block, r312.)
   // Holding force at a standstill is proportional, not a 0.3 threshold:
   // a light brake or the handbrake alone must hold the car on a slope it
   // can overpower, and only creep (reduced) on one it cannot. Before,
