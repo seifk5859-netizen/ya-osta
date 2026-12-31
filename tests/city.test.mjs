@@ -287,7 +287,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // يفضل. أعمدة/قوائم جوانب quad: 168×8 بدل 10 صندوق trim.
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
   assert.equal(city.stats.signLowDropTris, 480);
-  assert.equal(city.stats.signAtlasPx, '2048x1536');
+  assert.equal(city.stats.signAtlasPx, '2048x2048'); // bf: شريط أسماء محطات
+  assert.equal(city.stats.stationNameSigns, 30); // وجه اسم عربي مرسوم/موقف
   // بايات المحل تأخذ حصصها الفيزيائية من خلية الداخلية لا أثلاثًا
   // ثابتة (سماح 16:30): كثافة تكسل واحدة عبر القوائم بلا كسر مقياس.
   assert.equal(city.stats.shopBayUv, 'physical');
@@ -302,15 +303,17 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
       if (x.isMesh && x.material === city.signMat) signMesh = x;
       (x.children || []).forEach(walk); }; walk(city.group);
     assert.ok(signMesh, 'sign mesh');
-    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false, mosqueCorner = false, hospitalCorner = false;
+    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false, mosqueCorner = false, hospitalCorner = false, stationCorner = false;
     for (let i = 0; i < uvA.count; i++) { const u = uvA.getX(i), v = uvA.getY(i);
       assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `sign uv ${u},${v}`);
-      if (Math.abs(u - .504) < 1e-9 && Math.abs(v - .246) < 1e-9) mosqueCorner = true; // خلية 19 بقت يافطة جامع r220
-      if (u > .75 && u < .875 && v > 0 && v < 1 / 6) hospitalCorner = true; // خلية blade 6 بقت لوحة مستشفى r220
-      if (Math.abs(u - .004) < 1e-9 && Math.abs(v - .246) < 1e-9) bridgeCorner = true; }
+      if (Math.abs(u - .504) < 1e-9 && Math.abs(v - .4335) < 1e-9) mosqueCorner = true; // bf أطلس 2048: صف9 vTop=.4375 // خلية 19 بقت يافطة جامع r220
+      if (u > .75 && u < .875 && v > .25 && v < 3 / 8) hospitalCorner = true; // bf شريط blade v .25..375 // خلية blade 6 بقت لوحة مستشفى r220
+      if (Math.abs(u - .004) < 1e-9 && Math.abs(v - .4335) < 1e-9) bridgeCorner = true;
+      if (v > .21 && v < .25 && u < .25) stationCorner = true; } // bf خلية اسم محطة 512x64
     assert.ok(bridgeCorner, 'bridge compacted corner uv');
     assert.ok(mosqueCorner, 'mosque sign cell19 uv');
-    assert.ok(hospitalCorner, 'hospital sign blade cell6 uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
+    assert.ok(hospitalCorner, 'hospital sign blade cell6 uv');
+    assert.ok(stationCorner, 'station name cell uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
   assert.equal(city.stats.poleQuadPoles, 245); // 16:15: +76 قائمة مظلة جوانب فقط (قمة/قاع مدفونان)
   assert.equal(city.stats.poleQuadTris, 245 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
