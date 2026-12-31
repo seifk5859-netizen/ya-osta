@@ -16,7 +16,7 @@ export function createAudioEngine(opts = {}) {
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, hornHeldSince = 0, ambTailUntil = 0, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
   let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, curTag = null; // r72 وسم نغمات الراديو لإيقافها عند القفل/التبديل // r71 راديو عربية إجرائي seq432
-  const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
+  const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9, doorOpen: -9, doorClose: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
   let level = (!(typeof volume === 'number' || (typeof volume === 'string' && volume.trim() !== '')) || Number.isNaN(+volume)) ? 0.8 : clamp01(volume); // true/null/نص فارغ فاسد لا يصمّت اللعبة
 
   function stopTransients() {
@@ -417,11 +417,11 @@ export function createAudioEngine(opts = {}) {
       const ok = burst({ dur: 0.035, gain: 0.14, type: 'bandpass', freq: 2400, q: 2.5, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */
         || tone({ freq: 1200, type: 'square', dur: 0.05, gain: 0.05, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
       if (ok) stamp('indicator'); return ok; },
-    door() { if (!cool('door', 0.25)) return false; if (ready()) priorityRoom(2, 2); // r82 باب soft: لا طرد أجواء بلا فايدة // r72 صوتان أولوية لا نص صوت // r69 حاجة صوت واحد بهامش سلامة // باب يحتاج صوتين أولوية
-      const latch = burst({ dur: 0.04, gain: 0.16, type: 'bandpass', freq: 1800, q: 1.6, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
-      const thud = tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
-      burst({ dur: 0.16, gain: 0.035, type: 'bandpass', freq: 700, freqEnd: 420, q: 6, delay: 0.02 }); // صرير مفصلة
-      const ok = latch || thud; if (ok) stamp('door'); return !!ok; },
+    door(kind='close') { const opening = kind === 'open'; if (!cool(opening ? 'doorOpen' : 'doorClose', 0.18)) return false; if (ready()) priorityRoom(2, 2); // r82 باب soft: لا طرد أجواء بلا فايدة // r72 صوتان أولوية لا نص صوت // r69 حاجة صوت واحد بهامش سلامة // باب يحتاج صوتين أولوية
+      const latch = burst({ dur: opening ? 0.07 : 0.04, gain: opening ? 0.11 : 0.16, type: 'bandpass', freq: opening ? 1250 : 1800, freqEnd: opening ? 2100 : 1200, q: 1.6, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
+      const thud = opening ? true : tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
+      burst({ dur: opening ? 0.28 : 0.1, gain: opening ? 0.055 : 0.025, type: 'bandpass', freq: opening ? 520 : 700, freqEnd: opening ? 980 : 420, q: 6, delay: 0.02 }); // فتح: صرير صاعد بلا خبطة؛ قفل: خبطة قصيرة
+      const ok = latch || thud; if (ok) stamp(opening ? 'doorOpen' : 'doorClose'); return !!ok; },
     cash() { // نقود: رنة معدنية بتوافقيات غير متناغمة + حفيف ورق
       if (!cool('cash', 0.25)) return false; if (ready()) priorityRoom(2, 2);
       const a = tone({ freq: 2093, dur: 0.22, gain: 0.07, priority: 'soft' }); const stopA = lastToneStop; // أولوية فعلية: طرد الأجواء ثم الصمت عند السقف كان عكس الوعد

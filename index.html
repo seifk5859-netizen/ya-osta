@@ -88,7 +88,7 @@
 <!-- r92 لوحة تشخيص/لوج (سيف 2026-12-31): قياسات حية وأحداث قابلة للنسخ من موبايله نفسه،
      تشتغل من أول لحظة قبل شاشة التحميل فتمسك فشل 18% وتجميد الأزرار بسببهم الحقيقي -->
 <button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:48px;min-width:48px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation"><!-- diagTouch114 زر اللوج كان 40px وحده تحت معيار 48px لباقي أزرار اللعبة والتشخيص -->🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
-<div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:flex;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
+<div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:none;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
     <b style="color:#ffd54f;font-size:16px">🧾 لوحة التشخيص</b>
     <span id="yaDiagBuild" dir="ltr" style="font-size:12px;opacity:.75">build ?</span>
@@ -674,7 +674,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r122 · 2026-12-31'; // phoneRefusal122 توحة جولة 122 فوق رأس ccbaf5fd7521: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r123 · 2026-12-31'; // وردية ليل رفاعي فوق توحة r122: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -833,7 +833,8 @@ const lineMat = new THREE.MeshBasicMaterial({ color: 0xf5f0dc, polygonOffset: tr
 const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحاتها، حتمية بلا rnd
 const medianLamps = planMedianLamps(medianPlan); // 12 عمودًا بذراعين على الجزيرة
 city.stats.medianLamps = medianLamps.length; // حزمة t: stats.lamps يعكس المرسوم كله
-city.stats.lamps += medianLamps.length; // 76 مدينة (64 شارع + 12 كورنيش) + 12 جزيرة = 88
+city.stats.lamps += medianLamps.length;
+for (const l of medianLamps) colliders.push({ minX: l.x - .16, maxX: l.x + .16, minZ: l.z - .16, maxZ: l.z + .16, kind: 'lamp', top: 6 }); // عمود جزيرة مصدّم حقيقي: لا بداية/استعادة فوقه // 76 مدينة (64 شارع + 12 كورنيش) + 12 جزيرة = 88
 const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }); // بقعة نور أرضية، شدتها من عامل الغسق
 
 /* خطوط طريق تمارا (8a465c1): منتصف + حواف InstancedMesh واحدة، بلا تقاطعات */
@@ -1313,7 +1314,7 @@ function startAlighting(to) {
   seatedPassenger.rotation.set(0, player.heading + Math.PI, 0);
   seatedPassenger.visible = true;
   poseSit(seatedPassenger, 0, seatPoseOpts(seatedPassenger));
-  slice?.event?.('door'); // باب النزول بيفتح دلوقتي فعلًا
+  slice?.event?.('doorOpen'); // باب النزول بيفتح دلوقتي فعلًا
   seatedPassenger.userData.mesh.castShadow = true; // نازل على الرصيف له ظل
   rideAnim = { kind: 'alight', mesh: seatedPassenger, side: door.side,
     stage: 'door', t: 0, stageT: 0, phase: 0,
@@ -1352,7 +1353,7 @@ function updateRideAnim(dt, now) {
       if (walkRideMesh(target, dt, 1.45)) {
         if (rideAnim.stage === 'rear' || rideAnim.stage === 'front') setStage('staging');
         else if (rideAnim.stage === 'staging') setStage('doorWalk');
-        else { doorState.target = 1; slice?.event?.('door'); setStage('doorOpen'); }
+        else { doorState.target = 1; slice?.event?.('doorOpen'); setStage('doorOpen'); }
       }
     } else if (rideAnim.stage === 'returnStaging' || rideAnim.stage === 'return') {
       const target = rideAnim.stage === 'returnStaging'
@@ -1385,7 +1386,7 @@ function updateRideAnim(dt, now) {
       poseSit(mesh, now, seatPoseOpts(mesh));
       if (rideAnim.stageT >= DOOR_TIMING.enter) {
         rideAnim.seated = true;
-        doorState.target = 0;
+        doorState.target = 0; slice?.event?.('doorClose');
         finishBoarding(); // قعد فعلًا: العداد يبدأ هنا لا قبلها
         setStage('close');
       }
@@ -1402,7 +1403,7 @@ function updateRideAnim(dt, now) {
         mesh.rotation.y = angleLerp(rideAnim.from.rot,
           Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
         poseSit(mesh, now, seatPoseOpts(mesh));
-        if (k >= 1) { doorState.target = 0; mesh.userData.mesh.castShadow = true; setStage('return'); }
+        if (k >= 1) { doorState.target = 0; slice?.event?.('doorClose'); mesh.userData.mesh.castShadow = true; setStage('return'); }
       }
     } else if (rideAnim.stage === 'close') {
       /* زحف على الكنبة لقعدته الثابتة يمين لو دخل من الشمال،
@@ -1417,7 +1418,7 @@ function updateRideAnim(dt, now) {
       poseSit(mesh, now, seatPoseOpts(mesh));
       if (rideAnim.stageT >= DOOR_TIMING.close) {
         if (rideAnim.cancelled) { // إلغاء وهو بيقعد: الباب يفتح ويخرج راجعًا
-          doorState.target = 1; slice?.event?.('door');
+          doorState.target = 1; slice?.event?.('doorOpen');
           rideAnim.from = { x: cur.x, y: cur.y, z: cur.z, rot: mesh.rotation.y };
           setStage('exitBack');
         } else {
@@ -1451,7 +1452,7 @@ function updateRideAnim(dt, now) {
         Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
       poseSit(mesh, now, seatPoseOpts(mesh));
       if (rideAnim.stageT >= DOOR_TIMING.exit) {
-        doorState.target = 0; // الباب يقفل وراه وهو ماشي
+        doorState.target = 0; slice?.event?.('doorClose'); // الباب يقفل وراه وهو ماشي
         rideAnim.t = 0;
         setStage('walk');
       }
@@ -2774,7 +2775,7 @@ function step(dt) {
          لسبب معروف — لا D وسرعة صفر بلا تفسير (جلسة حية seq548) */
       const why = game.started ? driveBlockReason({ gas, handbrake: hand, fuelLiters: vehicle.fuelLiters,
         stalled: engineStalled, gearbox: gearboxMode, gear: manualGear,
-        clutch: clutchIn && clutchPulseS <= 0, energy: game.energy }) : null;
+        clutch: clutchIn && clutchPulseS <= 0, energy: game.energy, collided: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastCollideAt || -9999) < 2500 }) : null;
       const txt = why?.text ?? '';
       if (txt !== driveWhyTxt) { driveWhyTxt = txt; const el = $('driveWhy');
         if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; } } } // liveRegion101: قوسا الإغلاق قبل التعليق، كانا مبتلعين فيه فكسرا syntax من r101
@@ -2800,7 +2801,7 @@ function step(dt) {
     player.heading = vehicle.heading - Math.PI;
     player.speed = vehicle.speed; player.steer = vehicle.steer;
     buildingHitCd = Math.max(0, buildingHitCd - dt); pedHitCd = Math.max(0, pedHitCd - dt);
-    if (collideOBB(player.pos, player.heading, prevX, prevZ)) {
+    if (collideOBB(player.pos, player.heading, prevX, prevZ)) { step.lastCollideAt = performance.now();
       vehicle.x = player.pos.x; vehicle.z = player.pos.z;
       if (Math.abs(player.speed) > 4 && buildingHitCd <= 0) {
         buildingHitCd = .8;
@@ -3420,7 +3421,7 @@ function animate() {
   const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05); /* بطارية/عروض بزمن حقيقي لا مقصوص */
   if ((animate.cullN = (animate.cullN || 0) + 1) % 15 === 0) { // r100 إخفاء مسافة: المنطق/التصادم يكملان، الرسم والظل يقفان
     const q100 = window.__yaQuality || initialQuality;
-    const carR = q100 === 'low' ? 125 : 190, walkR = q100 === 'low' ? 68 : 105;
+    const carR = q100 === 'low' ? 92 : 190, walkR = q100 === 'low' ? 52 : 105;
     const ax = heroMode === 'foot' ? heroMesh.position.x : player.pos.x;
     const az = heroMode === 'foot' ? heroMesh.position.z : player.pos.z;
     for (const t of traffic) { const dx = t.mesh.position.x - ax, dz = t.mesh.position.z - az; t.mesh.visible = dx*dx + dz*dz < carR*carR; }
@@ -3575,7 +3576,10 @@ function animate() {
     if (seatedPassenger.visible)
       poseSit(seatedPassenger, performance.now() / 1000, seatPoseOpts(seatedPassenger));
   }
-  seatedHero.visible = game.started && heroMode === 'drive' && camMode !== 3; // مقصورة: رأس/جسم البطل مخفي، الطارة والتابلوه بس
+  seatedHero.visible = game.started && heroMode === 'drive' && camMode !== 3;
+  { const showInterior = (window.__yaQuality || initialQuality) !== 'low' || camMode === 2 || camMode === 3 || heroMode === 'foot';
+    for (const m of player.mesh.userData.interiorMeshes || []) m.visible = showInterior;
+    for (const c of player.mesh.userData.calipers || []) c.visible = showInterior; } // Low: داخلية/فرامل حسب كاميرا // مقصورة: رأس/جسم البطل مخفي، الطارة والتابلوه بس
   { // موبايل المثبت: في المهد وهو سايق، شاشته منورة وهو مفتوح وحي بس
     const docked = phoneMount.userData.phone;
     phoneMount.visible = !(heroMode === 'drive' && camMode === 3); // مقصورة: المثبت بره مجال الرؤية تمامًا، ويرجع في الكاميرات الخارجية

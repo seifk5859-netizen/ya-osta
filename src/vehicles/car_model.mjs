@@ -268,7 +268,7 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
       : cachedMat(THREE, `${group}|${group === "glass" ? detail : ""}`, makeMat);
     if (group === "head") registry.headMat = mat;
     if (group === "tail") registry.tailMat = mat;
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(geo, mat); mesh.name = group; (mesh.userData ??= {}).partGroup = group;
     // Shadow pass is a second draw per caster: only the silhouette
     // groups cast (paint/dark/interior); glass, lights, lens and thin
     // metal trim sit inside that silhouette and add nothing to it.
@@ -423,6 +423,7 @@ export function buildCar(THREE, opts = {}) {
   let disposed = false;
   car.userData = {
     wheels, frontPivots, calipers, steeringWheel, rearDoors, setRearDoor,
+    interiorMeshes: car.children.filter(m => m.userData?.partGroup === 'interior'),
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     spec: CAR_SPEC,
     // Detach + free only what this car owns (taxi sign material/texture).

@@ -58,6 +58,7 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '🕹️ الفتيس على المور N — دوس + عشان تجيب الأول' };
   if (s.gearbox === 'manual' && s.clutch)
     return { blocked: true, text: '🦶 الدبرياش مدوس — سيّبه عشان العربية تمشي' };
+  if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها' };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
   return null;
@@ -116,7 +117,7 @@ export function findSafeSpot(x, z, heading, colliders, bounds = null) {
 export function cockpitEye(heading) {
   const c = Math.cos(heading), s = Math.sin(heading);
   // local +x (right) -> (c, -s); local +z (rear) -> (s, c)
-  return { dx: -0.38 * c + 0.02 * s, dz: 0.38 * s + 0.02 * c, y: 1.22 };
+  return { dx: -0.38 * c - 0.16 * s, dz: 0.38 * s - 0.16 * c, y: 1.17 }; // عين أقدّم/أوطى: سقف وقائم أقل حجبًا
 }
 
 /** Camera height so the sight line camera->taxi clears a blocker.

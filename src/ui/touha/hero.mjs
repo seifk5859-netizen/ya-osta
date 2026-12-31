@@ -18,7 +18,7 @@
  * اتفاق الإشارة من person.mjs: الأمام +Z، الرجل/الدراع لقدام =
  * rotation.x سالب، ثني الركبة للخلف = shin rotation.x موجب.
  */
-import { makePerson, poseIdle } from '../../characters/person.mjs';
+import { makePerson, poseIdle, curlHand } from '../../characters/person.mjs';
 
 export const HERO = Object.freeze({
   height: 1.76, build: 1.04,
@@ -114,6 +114,9 @@ export function poseHeroDrive(hero, steer = 0, gearT = 0) {
   b.forearmL.rotation.x = a.forearmLX;
   b.upperArmR.rotation.x = a.upperArmRX; b.upperArmR.rotation.z = a.upperArmRZ;
   b.forearmR.rotation.x = a.forearmRX;
+  const wheelGrip = [[0.72,0.88,0.42],[0.80,0.96,0.48],[0.88,1.04,0.54],[0.96,1.12,0.60]];
+  curlHand(b, 'R', wheelGrip, [0.34,0.38,0.24]);
+  curlHand(b, 'L', wheelGrip.map(f=>f.map(v=>v*(1-gearT*0.18))), [0.34,0.38,0.24]);
   return a;
 }
 

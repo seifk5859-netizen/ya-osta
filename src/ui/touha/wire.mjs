@@ -445,8 +445,8 @@ function attachTouhaUiInner(opts = {}) {
     setCabin(v){ if (destroyed) return false; const bv = boolVal(v); lastCabin = bv !== undefined ? (bv ? 1 : 0) : clamp01(v); // 'true' جوه العربية لا براها
       try { return snd.setCabin?.(lastCabin) ?? lastCabin; } catch { return false; } }, // 1 جوه العربية، 0 على الرجلين
     stopTransients(){ if (destroyed) return false; try { return snd.stopTransients?.() ?? false; } catch { return false; } },
-    event(name){ if (destroyed || paused || suspended || !['passengerIn','fare','fuelStart','fuelDone','door','indicator'].includes(name)) return false;
-      try { return name === 'door' ? !!snd.door?.() : name === 'indicator' ? !!snd.indicator?.() : !!snd.sfx?.(name); } catch { return false; } }, // باب/إشارة جاهزان ومختبَران: يوصلان للمضيف لا كود ميت // أحداث بلا نداء قائم: تموين/قبض صريح عند المضيف
+    event(name){ if (destroyed || paused || suspended || !['passengerIn','fare','fuelStart','fuelDone','door','doorOpen','doorClose','indicator'].includes(name)) return false;
+      try { return name.startsWith('door') ? !!snd.door?.(name === 'doorOpen' ? 'open' : 'close') : name === 'indicator' ? !!snd.indicator?.() : !!snd.sfx?.(name); } catch { return false; } }, // باب/إشارة جاهزان ومختبَران: يوصلان للمضيف لا كود ميت // أحداث بلا نداء قائم: تموين/قبض صريح عند المضيف
     syncAudio(aIn = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
       if (destroyed || !aIn || typeof aIn !== 'object') return false;
       // حقول محلية لا كائن/مصفوفة مفاتيح كل فريم؛ getter رامٍ في حقل لا يوقع فريم الصوت كله

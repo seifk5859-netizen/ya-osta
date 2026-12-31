@@ -37,3 +37,13 @@ assert.match(html, /planHostTraffic\(trafficGraph, initialQuality === 'low' \? 1
 assert.match(html, /t\.mesh\.visible = dx\*dx \+ dz\*dz < carR\*carR/);
 assert.match(html, /طاقتك صفر/);
 assert.match(html, /ضرر \$\{Math\.round\(player\.damage\)\}% من حفظك/);
+// Night r122: diag panel hidden by default (inline flex overrode hidden),
+// driver grip, distinct door sounds, low interior by camera.
+assert.match(html, /id="yaDiag"[^>]*hidden[^>]*display:none/);
+assert.match(html, /doorOpen/); assert.match(html, /doorClose/);
+assert.match(html, /interiorMeshes/);
+const hero = readFileSync(new URL('../src/ui/touha/hero.mjs', import.meta.url), 'utf8');
+assert.match(hero, /curlHand\(b, 'R', wheelGrip/);
+const touch = readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+assert.match(touch, /td-idle\{opacity:\.88\}/);
+assert.match(touch, /pointer:fine\)\{#touha-drive\{opacity:0/);

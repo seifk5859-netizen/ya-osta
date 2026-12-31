@@ -274,7 +274,7 @@ export function mountTouhaSlice(opts = {}) {
         else if (!modeResult) modeResult = r ?? modeResult;
       }
       if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // destroy/reset/frame متداخل من callback: فريم قديم لا يكمل فوق الجديد
-      if (heroCtl.mode !== prevMode) { const hadPrev = prevMode !== null; prevMode = heroCtl.mode; if (hadPrev && !paused) { try { touha.event('door'); } catch {} } }
+      if (heroCtl.mode !== prevMode) { const hadPrev = prevMode !== null; prevMode = heroCtl.mode; if (hadPrev && !paused) { try { touha.event(heroCtl.mode === 'foot' ? 'doorOpen' : 'doorClose'); } catch {} } }
       if (hasInteract) applyInteract(fr.interact); // كابشن ثابت: لا قص/فحص نص كل فريم
       if (fr.nav != null) { try { touha.setNav(fr.nav); } catch {} }
       else if (fr.navTarget && fr.player) { // ملاحة سكالرية في navFrame: بلا كائن وسيط/نتيجة كل فريم

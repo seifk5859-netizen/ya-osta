@@ -7,7 +7,7 @@
      دائمًا: صفحة جديدة لا تشتغل أبدًا مع موديولات قديمة (نسخ مختلطة).
    - الصور/الأيقونات cache-first داخل كاش البناء الحالي فقط.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r122-2026-12-31'; // يطابق BUILD_STAMP في index.html — ارفعهما معًا
+const BUILD = 'r123-2026-12-31'; // يطابق BUILD_STAMP في index.html — ارفعهما معًا
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
