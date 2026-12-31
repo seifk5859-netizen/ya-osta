@@ -8,7 +8,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
   pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
-  pedEmergencyStep, PED_EMERGENCY_FLOOR_M,
+  pedEmergencyStep, PED_EMERGENCY_FLOOR_M, PED_PREDICT_FLOOR_M,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
@@ -845,4 +845,77 @@ test('ped emergency clamp: late entry travels to floor, speed agrees (r230)', ()
   assert.match(idx, /pedDriveAhead230 = Math\.min\(pedDriveAhead230, along162 \* intended162\)/);
   assert.match(idx, /pedEmergencyStep\(intended162 \* vehicle\.speed, pedDriveAhead230 \+ travel230, travel230, dt\)/);
   assert.match(idx, /vehicle\.x = prevX \+ dx230 \* ratio230/);
+});
+
+test('ped predictive clamp: late predict keeps full margin, honest speed (r234)', () => {
+  const v0 = 30 / 3.6, dt = 1 / 30;
+  assert.equal(PED_PREDICT_FLOOR_M, PED_STOP_MARGIN);
+  // Pure floor parameter: inside the margin a predictive hit allows
+  // zero travel and reads speed 0; the drive floor would allow 0.10 m.
+  assert.deepEqual(pedEmergencyStep(v0, 2.95, v0 * dt, dt, PED_PREDICT_FLOOR_M),
+    { travel: 0, speed: 0, capped: true });
+  assert.ok(pedEmergencyStep(v0, 2.95, v0 * dt, dt).travel > 0.09);
+  // Junk floor fails safe like junk ahead.
+  assert.deepEqual(pedEmergencyStep(v0, 2.95, v0 * dt, dt, NaN),
+    { travel: 0, speed: 0, capped: true });
+  // Host-order sim: walker outside corridor (side 1.6) stepping in
+  // slowly (0.5 m/s), bumper gap already 0.60 m, gas held 30 km/h.
+  // Before (r233): predictive hit fell into the position freeze —
+  // 18 flat-travel frames while the HUD decayed, until corridor
+  // entry handed over to the r230 clamp. After: one emergency
+  // chunk, speed 0, gap preserved at 0.60 m, zero flat frames.
+  const run = (after, gap0, side0, sideVel) => {
+    const v = freshCar(20); v.speed = v0; v.gear = 2;
+    let ahead = 2.35 + gap0, side = side0, travel = 0, t = 0;
+    let scale = 1, held = false, flatRolling = 0, cappedFrames = 0;
+    for (let i = 0; i < 900; i++) {
+      const prevTravel = travel;
+      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+        handbrake: false, steer: 0, grade: 0 }, dt);
+      const proposed = v.speed * dt;
+      travel += proposed; ahead -= proposed; t += dt; side += sideVel * dt;
+      const driveHit = pedBlocksDrive(ahead, side, 1, v.speed, dt);
+      const predict = !driveHit
+        && pedEnteringCorridor(ahead, side, sideVel, 1, v.speed, { chunkDt: dt });
+      const hit = driveHit || predict;
+      if (hit && Math.abs(v.speed) > 0.02) {
+        const before = v.speed;
+        v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+        if (before > 0.35 && (driveHit || (after && predict))) {
+          const step = pedEmergencyStep(v.speed, ahead + proposed, proposed, dt,
+            driveHit ? undefined : PED_PREDICT_FLOOR_M);
+          if (step.capped) { cappedFrames++; const back = proposed - step.travel;
+            ahead += back; travel -= back; v.speed = step.speed; }
+        } else if (pedBrakeHoldPosition(before, ahead)) { ahead += proposed; travel -= proposed; }
+      }
+      held = pedThrottleHeld(hit, Math.abs(side) < 1.3 ? ahead : Infinity, held);
+      scale = nextPedThrottleScale(scale, held, dt);
+      if (travel === prevTravel && Math.abs(v.speed) > 0.35) flatRolling++;
+      if (v.speed === 0 && t > dt) break;
+      if (t > 6) break;
+    }
+    return { flatRolling, cappedFrames, travel, endGap: ahead - 2.35 };
+  };
+  const before = run(false, 0.6, 1.6, -0.5), after = run(true, 0.6, 1.6, -0.5);
+  assert.ok(before.flatRolling >= 12, `freeze flat frames ${before.flatRolling}`);
+  assert.equal(after.flatRolling, 0, 'no flat travel at speed');
+  assert.equal(after.travel, 0, 'margin not consumed toward outsider');
+  assert.ok(Math.abs(after.endGap - 0.6) < 1e-9, 'gap preserved');
+  // Gap 1.4 m: travels exactly the 0.40 m above the full margin.
+  const wide = run(true, 1.4, 1.6, -0.5);
+  assert.equal(wide.flatRolling, 0);
+  assert.ok(Math.abs(wide.endGap - PED_PREDICT_FLOOR_M) < 0.01,
+    `ends at full margin ${wide.endGap.toFixed(3)}`);
+  // Clean predictive stop from detection reach: cap never binds,
+  // path identical before/after.
+  const cleanB = run(false, 9.0, 2.2, -0.8), cleanA = run(true, 9.0, 2.2, -0.8);
+  assert.equal(cleanA.cappedFrames, 0, 'clean predict never capped');
+  assert.ok(Math.abs(cleanA.travel - cleanB.travel) < 1e-9
+    && Math.abs(cleanA.endGap - cleanB.endGap) < 1e-9, 'clean predict identical');
+  assert.ok(cleanA.endGap >= PED_STOP_MARGIN, 'clean margin kept');
+  // Host wiring: predictive ahead tracked separately, clamped at the
+  // full-margin floor; clearance never feeds either ahead variable.
+  const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(idx, /if \(predict218\) pedPredictAhead234 = Math\.min\(pedPredictAhead234, along162 \* intended162\)/);
+  assert.match(idx, /pedEmergencyStep\(intended162 \* vehicle\.speed, pedPredictAhead234 \+ travel230, travel230, dt, PED_PREDICT_FLOOR_M\)/);
 });
