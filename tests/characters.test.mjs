@@ -792,7 +792,7 @@ console.log('atlas deferral PASS');
   }
   const wp = rig(); poseWalk(wp, Math.PI / 2);
   const wb = wp.userData.bones;
-  assert.ok(Math.abs(wb.thighL.rotation.x + 0.456) < 1e-9, 'ذروة ثني فخذ بلا طيران عند ربع الدورة'); // (10:42)
+  assert.ok(Math.abs(wb.thighL.rotation.x + 0.4273125) < 1e-9, 'ذروة ثني فخذ بلا طيران عند ربع الدورة'); // r163 توافقية 0.06 تعيد انتشار الارتكاز بعد 10:42
   poseWalk(wp, Math.PI / 6);
   assert.ok(wb.thighL.rotation.x < -0.12 && wb.thighL.rotation.x > -0.19, `موجة شبه خطية أسرع من الجيبية ${wb.thighL.rotation.x}`);
   assert.ok(Math.abs(wb.chest.rotation.y + wb.hips.rotation.y + wb.head.rotation.y - 0.005) < 1e-9, 'رأس حي ببقايا دوران طبيعية أهدأ (09:12)');

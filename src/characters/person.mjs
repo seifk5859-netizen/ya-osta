@@ -1787,10 +1787,10 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   resetPose(b);
   const A = Math.max(0, Math.min(1.45, Number.isFinite(amp) ? amp : 1)); // سعة بسرعة الجسم حتى جري خفيف
   const s = Math.sin(phase) * Math.min(1.2, A), c = Math.cos(phase) * Math.min(1.2, A); // جذع لا يتجمد في المشي السريع (09:12)
-  /* موجة فخذ مشكّلة بتوافقية ثالثة: طرح 0.12*sin(3phase)
-     يفلطح سرعة الارتكاز ويبقي الذروة؛ موجة 07:42 شبه الخطية
-     كانت تغوص بالنعل 10.5مم تحت الأرض (فحص FK) فاستُبدلت. */
-  const gait = (Math.sin(phase) - 0.12 * Math.sin(3 * phase)) / 1.12 * A;
+  /* موجة فخذ مشكّلة بتوافقية ثالثة: بعد تقصير الثني ضد الطيران
+     (10:42) صارت 0.12 ترجع انتشار ارتكاز 0.147؛ قياس FK r163:
+     0.06 انتشار 0.030 ومدى 0.699م، ورفع حوض 16مم يمنع غوص النعل. */
+  const gait = (Math.sin(phase) - 0.06 * Math.sin(3 * phase)) / 1.12 * A;
   const shinA = A <= 1 ? A : 1 + 0.55 * (A - 1); // ركبة الجري لا تضرب الكعب في المؤخرة
   /* فخذ غير متماثل: ثني أمامي 0.44 وبسط خلفي 0.30 عند amp=1
      (خطوة 0.52م/162 خطوة-دقيقة كانت قصيرة سريعة الإيقاع،
@@ -1856,7 +1856,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   if (swP || swR) { b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
     b.hips.rotation.z += swR * 0.05; b.head.rotation.z -= swR * 0.08; }
   if (carry === 'bag') showJerrycan(person, phase);
-    b.hips.position.y = person.userData.baseHipsY + 0.013 * (1 - kFly) +
+    b.hips.position.y = person.userData.baseHipsY + 0.016 + 0.013 * (1 - kFly) +
        Math.max(0, 1 - A) * 0.007 - (0.025 + 0.003 * kFly) * A * (0.5 - 0.5 * Math.cos(2 * phase)); // حوض يصل الأرض في وقتها (10:42) // هبوط أعمق يعوض رفع الكاحل عند الطرفين (09:57) // بوب ورفع مدمجان من جولتين (09:27)
   if (b.skirtFront) { b.skirtFront.rotation.x = -0.08 * flex(gait); // تأرجح قماش مخمّد ماشية (10:42)
     b.skirtBackL.rotation.x = -0.14 * flex(gait); b.skirtBackR.rotation.x = -0.14 * flex(-gait); }

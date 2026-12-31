@@ -431,6 +431,14 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const completeSteerHint = () => { if (steerHintDone) return; steerHintDone = true; hideSteerHint();
     try { globalThis.localStorage?.setItem('touha-steer-hint-v1', '1'); } catch {} };
   const btns = {}; const btnList = []; const caps = {}; const icons = {}; const startX = new Map(); const lastHit = new Map();
+  const geometricAction163 = (x, y) => { // r163 طبقة HUD فوق الزر تخطف elementFromPoint فيتحرر بنزين ممسوك رغم الصباع فوقه هندسيًا
+    for (const [kind, b] of Object.entries(btns)) {
+      if (b.hidden) continue;
+      const r = b.getBoundingClientRect?.();
+      if (r && x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5) return kind;
+    }
+    return null;
+  };
   const evScratch = { type: '', pointerId: 0, control: null, dx: 0, sens: 1 }; // حدث خدش: reduce يقرأه متزامنًا ولا يحتفظ به، فلا كائن لكل pointermove
   const reduce = (type, pointerId, control, dx = 0, sens = 1) => {
     evScratch.type = type; evScratch.pointerId = pointerId; evScratch.control = control;
@@ -526,6 +534,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
+      if (e.pointerType === 'mouse' && e.buttons === 0) return; // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد
@@ -535,7 +544,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         let tgtS = null;
         if (farHit) { // لا تقدّم المرساة قبل قبول النقل: انزلاق بطيء مرفوض عند الحافة كان يجمّد الدواسة الغلط
           let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? null; if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS) && tgtS !== 'handbrake' && tgtS !== 'run') tgtS = null; // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
+          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY); if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS) && tgtS !== 'handbrake' && tgtS !== 'run') tgtS = null; // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
@@ -556,7 +565,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         return; } // سحب توجيه لا يعدي على slide
       if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات؛ المرساة لا تتقدم عند رفض الاختراق فالحركة التالية ولو 1px تعيد الفحص
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-      let target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
+      let target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY);
       if (target && !HOLD.includes(target) && !EDGE.includes(target) && target !== 'handbrake' && target !== 'run') target = null; // r81
       if (greyInteractPids.has(pid) && target !== 'interact') { greyInteractPids.delete(pid); if (state.edgeOrigin.get(pid) === 'interact') state.edgeOrigin.delete(pid); } /* lensFix148 إصبع رمادي انزلق بعيدًا لا يطلق تفاعلًا ولا يمسح دبرياش/فرامل يد */ let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
       if (!current) for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }

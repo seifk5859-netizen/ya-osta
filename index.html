@@ -238,7 +238,7 @@
     try { st = window.__yaState ? window.__yaState() : null; } catch (e) {}
     if (st) {
       m.speedKmh = st.speedKmh; m.gear = st.gear; m.handbrake = st.handbrake;
-      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.brake = st.brake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.phoneOpen = st.phoneOpen;
+      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn;
       m.pos = st.pos; m.started = st.started; m.phase = st.phase; m.mode = st.mode;
     } else {
       var sv = document.getElementById('speedVal'), gv = document.getElementById('gearVal');
@@ -253,7 +253,7 @@
       ' geometries=' + m.geometries + ' textures=' + m.textures + ' programs=' + m.programs +
       ' jsHeapMB=' + m.jsHeapMB + ' load=' + m.load + ' t=' + m.loadSec + 's screen=' + m.screen +
       ' speedKmh=' + m.speedKmh + ' gear=' + m.gear + ' handbrake=' + m.handbrake +
-      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' brake=' + m.brake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' phoneOpen=' + m.phoneOpen +
+      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' driveWhy=' + m.driveWhy +
       ' pos=' + m.pos + ' started=' + m.started + ' phase=' + m.phase + ' mode=' + m.mode;
   }
   var cells = [['FPS', 'fps'], ['FPS avg', 'fpsAvg'], ['FPS min', 'fpsMin'], ['Frame ms', 'frameMs'],
@@ -346,13 +346,29 @@
     lastInputLog = now;
     log('INPUT', kind + ' ' + label);
   }
-  document.addEventListener('pointerdown', function (e) {
+  function pointerLabel163(e) {
     var t = e.target && e.target.closest ? e.target.closest('button,[role="button"]') : null;
-    if (t && t.id !== 'yaDiagBtn' && !panel.contains(t)) {
-      inputLog('tap', (t.id || t.textContent.trim().slice(0, 30)) + ' disabled=' + !!t.disabled);
-    }
-  }, true);
-  document.addEventListener('keydown', function (e) { inputLog('key', e.code); }, true);
+    var action = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    return 'id=' + (e.pointerId == null ? '?' : e.pointerId) + ' type=' + (e.pointerType || '?') +
+      ' buttons=' + (e.buttons == null ? '?' : e.buttons) + ' action=' + (action ? action.dataset.action : '-') +
+      ' target=' + (t ? (t.id || t.textContent.trim().slice(0, 30)) : (e.target && e.target.id) || '-') +
+      ' disabled=' + !!(t && t.disabled) + ' inert=' + !!(t && t.closest && t.closest('[inert]')) +
+      ' xy=' + Math.round(e.clientX || 0) + ',' + Math.round(e.clientY || 0);
+  }
+  ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var action = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+      if (action || type !== 'pointerdown') log('INPUT', type + ' ' + pointerLabel163(e));
+      else {
+        var t = e.target && e.target.closest ? e.target.closest('button,[role="button"]') : null;
+        if (t && t.id !== 'yaDiagBtn' && !panel.contains(t)) inputLog('tap', pointerLabel163(e));
+      }
+    }, true);
+  });
+  document.addEventListener('keydown', function (e) { if (!e.repeat) log('INPUT', 'keydown ' + e.code + ' target=' + ((e.target && (e.target.id || e.target.tagName)) || '-')); }, true);
+  document.addEventListener('keyup', function (e) { log('INPUT', 'keyup ' + e.code); }, true);
+  addEventListener('blur', function () { log('APP', 'window blur'); });
+  addEventListener('focus', function () { log('APP', 'window focus'); });
   document.addEventListener('visibilitychange', function () { log('APP', 'visibility=' + document.visibilityState); });
   addEventListener('resize', function () { log('APP', 'resize ' + innerWidth + 'x' + innerHeight); });
   addEventListener('online', function () { log('APP', 'online'); });
@@ -473,16 +489,17 @@
   var saveEl = document.getElementById('yaLoadSave');
   var helpEl = document.getElementById('yaLoadHelp');
   var steps = Array.prototype.slice.call(document.querySelectorAll('#yaLoadSteps li'));
-  var peak162 = 0; // r162 تحميل تراجع 22→15% بلعب حي: إعادة تحميل/بناء جديد داخل نفس التبويب لا ترجع بالشريط لورا
-  try { var peakRaw162 = JSON.parse(sessionStorage.getItem('ya-load-peak162') || 'null'); if (peakRaw162 && Date.now() - peakRaw162.at < 180000) peak162 = Math.min(99, Math.max(0, +peakRaw162.pct || 0)); } catch (e) {}
-  var pct = Math.max(2, peak162), ready = false, failed = false, started = false, resources = 0, textures = 0;
+  // r163 لعب حي r162: ذروة جلسة سابقة كانت ترجع 99% من أول لحظة
+  // (100% تُحفظ 99) فيبان التحميل معلّقًا عند 99 طول البناء الحقيقي.
+  // الرتابة داخل التحميل الحالي فقط؛ reload جديد يبدأ من تقدمه الفعلي.
+  try { sessionStorage.removeItem('ya-load-peak162'); } catch (e) {}
+  var pct = 2, ready = false, failed = false, started = false, resources = 0, textures = 0;
   var newGameArmed = false;
   var arabicDigits = {'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9};
   function setPct(next, stage) {
     // لا قفل عند الفشل: التقدم بعد فشل سابق يفضل يتحسب، والجاهزية تتجاوزه
     var before = pct;
     pct = Math.max(pct, Math.min(100, Math.round(next)));
-    try { sessionStorage.setItem('ya-load-peak162', JSON.stringify({ pct: Math.min(99, pct), at: Date.now() })); } catch (e) {}
     if (pct > before) lastProgressAt = Date.now();
     bar.style.width = pct + '%';
     wrap.setAttribute('aria-valuenow', String(pct));
@@ -539,6 +556,12 @@
     startBtn.style.opacity = '1';
     startBtn.textContent = 'ابدأ الوردية ▶';
     startBtn.focus({ preventScroll: true });
+    try { window.__yaDiag && window.__yaDiag.log('LOAD', 'ready elapsed=' + ((Date.now() - loadT0) / 1000).toFixed(3) + 's'); } catch (e) {}
+    // r163 استعادة تبويب بحفظ أحدث أعادت التحميل بعد دوسة بدء صريحة:
+    // نية اللاعب محفوظة لجلسة التبويب فلا يحتاج تحديثًا/دوسة ثانية.
+    var autoStart163 = false;
+    try { autoStart163 = sessionStorage.getItem('ya-autostart163') === '1'; sessionStorage.removeItem('ya-autostart163'); } catch (e) {}
+    if (autoStart163) setTimeout(function () { if (ready && !started) startBtn.click(); }, 0);
   }
   // تقدم الموارد الفعلي قبل ما وحدة اللعبة تبدأ مراحل البناء
   try {
@@ -694,7 +717,7 @@
     } catch (e) {}
     location.reload();
   });
-  setPct(pct, pct > 2 ? 'بنكمّل التحميل من آخر نقطة وصلنا لها… 📦' : 'بنحمّل ملفات اللعبة… 📦');
+  setPct(pct, 'بنحمّل ملفات اللعبة… 📦');
 })();
 </script>
 
@@ -2544,7 +2567,14 @@ function markSaveStale() {
 }
 function clearSaveStale157() { saveStale = false; staleToastShown = false; setSliceStale157(false); }
 function refreshTabOwnership157(explicit = false) {
-  const d = tabOwnership({ selfId: TAB_ID, owner: readTabOwner157(), explicit });
+  const owner163 = readTabOwner157();
+  const d = tabOwnership({ selfId: TAB_ID, owner: owner163, explicit });
+  if (d.state !== refreshTabOwnership157.lastState163 || explicit) {
+    refreshTabOwnership157.lastState163 = d.state;
+    window.__yaDiag?.log('TAB', 'ownership state=' + d.state + ' explicit=' + explicit +
+      ' ownerAgeMs=' + (Number.isFinite(+owner163?.at) ? Math.round(Date.now() - +owner163.at) : 'none') +
+      ' saveStale=' + saveStale);
+  }
   if (d.blocked) { markSaveStale(); return false; }
   writeTabOwner157(); // claim/transfer/heartbeat: نبضة المالك الحي
   if (!saveStale) return true;
@@ -2554,7 +2584,12 @@ function refreshTabOwnership157(explicit = false) {
   let stored157 = null; try { stored157 = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null'); } catch {}
   const diverged157 = saveDivergedFromLoaded(save, stored157, TAB_ID)
     || (!stored157 && Object.keys(save).length > 0);
-  if (diverged157) { toast('رجع التحكم للتبويب ده — بنحدّث الصفحة عشان نقرأ أحدث حفظ 🚖');
+  if (diverged157) {
+    // r163 دوسة بدء صريحة + حفظ أحدث: تحديث واحد تلقائي ثم بدء تلقائي
+    // من اللودر، لا رفض قبول/بدء حتى تحديث ثانٍ يدوي. إشعار واحد فقط.
+    if (explicit) { try { sessionStorage.setItem('ya-autostart163', '1'); } catch {} }
+    window.__yaDiag?.log('TAB', 'ownership recovered but save diverged explicit=' + explicit + ' autoStart=' + explicit);
+    toast('رجع التحكم للتبويب ده — بنحدّث مرة واحدة عشان نقرأ أحدث حفظ ونبدأ 🚖');
     setTimeout(() => location.reload(), 350); return false; }
   saveRev = Math.max(saveRev, cleanRev(stored157?.rev)); saveBaseRev = saveRev;
   clearSaveStale157(); toast('رجع التحكم للتبويب ده ✅ كمّل لعبك');
@@ -3095,13 +3130,17 @@ function renderNeighbor() {
 
 /* ============ التحكم ============ */
 const keys = {};
+const inputState163 = () => 'keyGas=' + !!(keys.ArrowUp || keys.KeyW) + ' touchGas=' + !!touch?.gas +
+  ' keyBrake=' + !!(keys.ArrowDown || keys.KeyS) + ' touchBrake=' + !!touch?.brake +
+  ' started=' + game.started + ' paused=' + gamePaused + ' phoneOpen=' + !!slice?.phoneOpen + ' mode=' + heroMode;
+const logInput163 = why => window.__yaDiag?.log('INPUT', why + ' ' + inputState163()); // r163 لعب r162: gas=false وحده لا يفرّق ماوس/كيبورد/blur/بوز
 // slice معلن فوق بعد الاستيرادات وnull لحد التركيب — فرامل اليد toggle بلاتش لمس واحد (سيف seq227)
 let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
 function togglePause() {
   if (!game.started) return;
   if (!gamePaused && slice?.phoneOpen) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); // r76 حدث ناقص key وعلى window كان لا يصل HUD: الموبايل فضل مفتوحًا وقبول Y/N أعمى ورا البوز بوز والموبايل مفتوح كان يسيب قبول عرض غير مرئي وصوت شغال ورا الملخص
   gamePaused = !gamePaused;
-  for (const k in keys) keys[k] = false; // مفاتيح ممسوكة لا تكمل قيادة بعد الاستراحة
+  if (gamePaused) { for (const k in keys) keys[k] = false; logInput163('pause-clear-keys'); } // r163 الفك لا يمسح مفتاحًا لسه ممسوكًا بلا repeat
   if (gamePaused) {
     const hh = String(Math.floor(game.hour)).padStart(2, '0'), mm = String(Math.floor((game.hour % 1) * 60)).padStart(2, '0');
     const debts = Math.round(game.fuelDebt + game.rentDebt + game.installmentDebt);
@@ -3129,7 +3168,8 @@ $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; /* lensFix151 اختصارات متصفح كانت تنزّل البطل/تشد فرامل يد من ورا Ctrl+F/Space */
-  keys[e.code] = true; // r156 repeat دليل إن الصباع لسه نازل: تصفير المفاتيح عند نزول/ركوب/استراحة كان يقتل بنزين/مشي ممسوكًا للأبد لأن repeat كان يُتجاهل (سرعة0 رغم الضغط) — الأفعال الحافية لسه !e.repeat تحت
+  const was163 = !!keys[e.code]; keys[e.code] = true; // r156 repeat دليل إن الصباع لسه نازل
+  if (!was163 && ['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code)) logInput163('key-down ' + e.code); // r156 repeat دليل إن الصباع لسه نازل: تصفير المفاتيح عند نزول/ركوب/استراحة كان يقتل بنزين/مشي ممسوكًا للأبد لأن repeat كان يُتجاهل (سرعة0 رغم الضغط) — الأفعال الحافية لسه !e.repeat تحت
   if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && (e.code !== 'Space' || (heroMode === 'drive' && !(e.target?.closest?.('button,input,select,textarea,[contenteditable]'))))) e.preventDefault(); /* lensFix151 */ /* lensFix148 Space على الرجلين تفعّل الزر المركّز، لا تُبلع بلا فعل */ // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
   if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
   if (gamePaused) return; // استراحة: لا قيادة ولا أفعال ورا الملخص
@@ -3148,10 +3188,13 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && !e.repeat) toggleHeroMode();
   if (e.code === 'KeyE' && !e.repeat && !(heroMode === 'drive' && gearboxMode === 'manual')) interact();
 });
-addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // مفاتيح لا تعلق عند فقدان تركيز النافذة
-document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in keys) keys[k] = false; }); // keysHide108 إخفاء الصفحة/قفل الشاشة بلا blur كان يسيب مفتاح بنزين/مشي معلّقًا فيتحرك التاكسي/البطل لوحده عند الرجوع
-addEventListener('pagehide', () => { for (const k in keys) keys[k] = false; }); // keysHide108 خروج الصفحة من الكاش الخلفي لا يورّث مفاتيح ممسوكة
+addEventListener('keyup', e => { const was163 = !!keys[e.code]; keys[e.code] = false;
+  if (was163 && ['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code)) logInput163('key-up ' + e.code); });
+const clearKeys163 = why => { const had163 = keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS;
+  for (const k in keys) keys[k] = false; if (had163) logInput163('keys-cleared ' + why); };
+addEventListener('blur', () => clearKeys163('window-blur')); // مفاتيح لا تعلق عند فقدان تركيز النافذة
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys163('visibility-hidden'); }); // keysHide108 إخفاء الصفحة/قفل الشاشة بلا blur كان يسيب مفتاح بنزين/مشي معلّقًا فيتحرك التاكسي/البطل لوحده عند الرجوع
+addEventListener('pagehide', () => clearKeys163('pagehide')); // keysHide108 خروج الصفحة من الكاش الخلفي لا يورّث مفاتيح ممسوكة
 let touch = { gas: false, brake: false, left: false, right: false, handbrake: false, steer: 0, clutch: false };
 const GEAR_CAPS = [10.5, 17, 25, 35, 47];
 function shiftGear(dir) { if (gearboxMode !== 'manual' || heroMode !== 'drive') return;
@@ -3207,7 +3250,10 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
     renderNeighbor();
     if (app === 'family') refreshHomeText(); // r83 أرقام بيت مفصولة كانت تفضل قديمة لحد حفظ دوري 10ث
   },
-  onInput: i => { touch = i; handbrakeOn = !!i.handbrake; }, // لاتش لمس/كيبورد واحد يبان في HUD
+  onInput: i => { const prev163 = touch; touch = i; handbrakeOn = !!i.handbrake;
+    if (!!prev163?.gas !== !!i.gas || !!prev163?.brake !== !!i.brake || !!prev163?.clutch !== !!i.clutch)
+      logInput163('touch-change gas=' + !!i.gas + ' brake=' + !!i.brake + ' clutch=' + !!i.clutch + ' steer=' + (Number.isFinite(i.steer) ? i.steer.toFixed(2) : '?'));
+  }, // لاتش لمس/كيبورد واحد يبان في HUD
   onLook: r => { if (heroMode === 'foot') { heroCamYaw -= r.dyaw; // سحب يمين = لف يمين، ويبقى ثابتًا على الرجلين
                    lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.45); lookReturning = false; return; }
                  lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
@@ -3481,9 +3527,15 @@ $('payFamily').onclick = () => {
 };
 for (const el of document.querySelectorAll('.hud,#start,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء // r85 بطاقة البدء نفسها كانت قابلة Tab خلف التحميل فيبدأ لعب غير مرئي
 await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر مرحلة كانت 65% وبعدها تجميع متزامن صامت
-try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
-  try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, coarsePointer ? 4000 : 15000))]); } finally { clearInterval(hb79); } }
-  else renderer.compile(scene, camera); } catch {} // r78 تسخين ورا شاشة البدء، r79 غير متزامن بنبضة وسقف لا يحبس البدء
+try { const compileT163 = performance.now(); window.__yaDiag?.log('LOAD', 'compileAsync start cap=4000ms');
+  if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
+    try { const compileResult163 = await Promise.race([
+      renderer.compileAsync(scene, camera).then(() => 'done'),
+      new Promise(r => setTimeout(() => r('timeout'), 4000))]); // r163 سقف 15ث ديسكتوب كان يعلّق اللودر عند آخر مرحلة؛ التسخين اختياري والجاهزية بأول فريم فعلي
+      window.__yaDiag?.log('LOAD', 'compileAsync ' + compileResult163 + ' elapsed=' + Math.round(performance.now() - compileT163) + 'ms');
+    } finally { clearInterval(hb79); } }
+  else { renderer.compile(scene, camera); window.__yaDiag?.log('LOAD', 'compile sync elapsed=' + Math.round(performance.now() - compileT163) + 'ms'); }
+} catch (e) { window.__yaDiag?.log('LOAD', 'compile failed ' + (e?.message || e)); } // r78 تسخين ورا شاشة البدء، r79 غير متزامن بنبضة وسقف لا يحبس البدء
 { const sb = $('startBtn'); sb.textContent = 'بنرسم أول فريم… 🎨 ٩٥٪'; window.__touhaBootAt = Date.now(); } // تدقيق A: لا «جاهز» قبل أول فريم مرسوم فعلًا — التفعيل في animate بعد أول renderer.render ناجح، ولو تجميع الشيدرز طول عن سقفه فأول فريم هو الحكم
 $('startBtn').onclick = () => {
   if (game.started) return; // تدقيق A حارس إعادة دخول: دوسة مزدوجة لا تعيد تطبيق المشوار المستعاد ولا تمسحه
@@ -4906,11 +4958,11 @@ function animate() {
   // مراجعة r156: render رامٍ كان يفعّل زر البدء واللودر «جاهز» فوق
   // لعبة غير مرئية تحفظ تقدمًا أعمى؛ الجاهزية لفريم مرسوم فعلًا،
   // وفشل عابر ينجح في فريم بعده يفعّلها وقتها.
-  if (rendered && !animate.firstFrame) { animate.firstFrame = true; window.__touhaBootAt = Date.now();
+  if (rendered && !animate.firstFrame) { animate.firstFrame = true; window.__touhaBootAt = Date.now(); window.__yaDiag?.log('LOAD', 'first rendered frame');
     const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
     if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
 }
-window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), paused: gamePaused, phoneOpen: !!slice?.phoneOpen, gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
+window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
 clearPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // قبل البدء لا راكب مكشوف: أول عرض بعد البدء ببانر قبول/رفض // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 

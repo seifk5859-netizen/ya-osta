@@ -81,8 +81,8 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دواسة بنزين تحرك كاحل داخلي ودبرياش خارجي",
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
-    buildPersonGeometry({}).triangles === 5752 // شخصيات 10:27: أربطة/حاجب ممولة بقطاعات أقل، صافي −352 عن 6104
-    && buildPersonGeometry({ detail: "low" }).triangles === 3650); // r162 تحديث عقد متأخر عن كوميت 4288f9c، لا مثلثات جديدة من هذه الدفعة
+    buildPersonGeometry({}).triangles === 5692 // شخصيات 10:42 فوق r162: نقد توحة seq806 و12 مراجعة، صافي −60 عن 5752
+    && buildPersonGeometry({ detail: "low" }).triangles === 3674); // r163 تحديث عقد بعد دمج شخصيات 10:42، الحزام الاختياري وحده +84
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
@@ -113,7 +113,7 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     p90 = dzs[Math.floor(dzs.length * 0.9)],
     med = dzs[Math.floor(dzs.length / 2)];
   check(`مدى قدم ${(zmax - zmin).toFixed(3)}م = نصف الدورة`,
-    Math.abs((zmax - zmin) - 0.840) < 0.02);
+    Math.abs((zmax - zmin) - 0.699) < 0.02); // r163 توافقية 0.06 بعد مشي 10:42: مدى أقرب لنصف الدورة 0.64م وانتشار ارتكاز مقاس تحت
   check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-WALK_STRIDE / (2 * Math.PI)).toFixed(3)}`,
     Math.abs(med + WALK_STRIDE / (2 * Math.PI)) < 0.035);
   check(`انتشار سرعة الارتكاز p10..p90 = ${(p90 - p10).toFixed(3)} (كان 0.147 بالجيب الصرف)`,

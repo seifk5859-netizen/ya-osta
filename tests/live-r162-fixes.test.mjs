@@ -20,11 +20,11 @@ assert.ok(touch.includes('#touha-drive.td-disabled button{pointer-events:none}')
 // A pedestrian behind the taxi cannot trap it forever; ahead still blocks.
 assert.ok(idx.includes('along162 * intended162 > -0.4'), 'pedestrian block is direction-aware with an escape side');
 
-// Loader peak survives reload/new build inside the same tab session.
-assert.ok(idx.includes("sessionStorage.getItem('ya-load-peak162')"));
-assert.ok(idx.includes("sessionStorage.setItem('ya-load-peak162'"));
-assert.ok(idx.includes('Math.max(2, peak162)'), 'loader never restarts below the recent peak');
-assert.ok(idx.includes('بنكمّل التحميل من آخر نقطة وصلنا لها'));
+// r163 supersedes r162 peak: live r162 proved a restored 99% peak
+// masquerades as a hang for the whole reload. Monotonic in-load only.
+assert.ok(idx.includes("sessionStorage.removeItem('ya-load-peak162')"));
+assert.ok(!idx.includes("sessionStorage.setItem('ya-load-peak162'"));
+assert.ok(idx.includes('var pct = 2,'), 'reload starts from actual progress, not a fake peak');
 
 // Clutch: held and pulse are separate, named fields everywhere.
 assert.ok(idx.includes('clutchHeld: gearboxMode'));
