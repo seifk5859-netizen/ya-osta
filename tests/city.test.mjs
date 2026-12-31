@@ -170,4 +170,8 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   assert.ok(city.signMat && city.glassMat, 'sign/glass exported');
   assert.ok(city.stats.spillStrips > 0, `spillStrips ${city.stats.spillStrips}`);
   assert.ok(city.stats.awningSegs > 0, `awningSegs ${city.stats.awningSegs}`);
+  // انسكاب نهارًا غير مرئي: diffuse أسود والتوهج وحده من الغسق،
+  // ومظلات مايلة غير منتظمة فعلًا لا قالب مسطح واحد (seq432).
+  assert.equal(city.spillMat.color, 0x000000);
+  assert.ok(city.stats.awningVariants >= 12, `awningVariants ${city.stats.awningVariants}`);
 });
