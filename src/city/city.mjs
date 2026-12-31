@@ -562,12 +562,20 @@ export function planDrainage() {
 }
 
 
-// لافتات أسماء شوارع (bm): لوحات مينا زرقاء مصرية باسم
-// الشارع بالعربي عند التقاطعات الـ25 ذات الإشارات
-// (محاور -120..120 خطوة 60). عمود واحد/تقاطع على ركن
-// الرصيف (+8.9,+8.9 من المركز: 1.9م بره الأسفلت 7،
-// بعيد عن منحدر الركن عند البردورة 7..7.3 وعن الزبرا
-// |إزاحة|<=6.3) عليه لوحتان متعامدتان 1.7x.32م على
+// لافتات أسماء شوارع (bm+bn): لوحات مينا زرقاء مصرية
+// باسم الشارع بالعربي عند التقاطعات الـ25 ذات الإشارات
+// (محاور -120..120 خطوة 60). عمود واحد/تقاطع على رصيف
+// الركن ماشيًا على أحد الشارعين بالتناوب (+11.2,+8.5)
+// أو (+8.5,+11.2) من المركز (bn: كان +8.9,+8.9 على بعد
+// 0.92م من شجرة الركن +8.25,+8.25 في 12/25 تقاطعًا
+// ومظلتها تزحم اللوحات؛ دلوقتي العمود 2.96م من الجذع
+// وأقرب نقطة لوحة بره المظلة بـ0.43م على الأقل، وبره
+// كل واجهات المباني والمصدّمات بقياس seed 20261230).
+// اللوحة العمودية على اتجاه المشي لا مركزية (dx/dz
+// -0.55 نحو التقاطع) فمداها 7.10..8.80 لا يدخل واجهة
+// (أقرب واجهة 9.0) ولا ينزل فوق منحدر الركن 7..7.3
+// إلا بطرفها على ارتفاع 2.46م، والزبرا |إزاحة|<=6.3
+// بعيدة. لوحتان متعامدتان 1.7x.32م على
 // ارتفاع مركز 2.62م: لوحة الشارع الرأسي موازية له
 // (تُقرأ من العرضي) ولوحة العرضي موازية له، وكل لوحة
 // بوجهي قراءة متقابلين فلا مرآة عربي. 10 أسماء حقيقية
@@ -582,14 +590,18 @@ export const STREET_NAMES = {
 export function planStreetNameSigns() {
   const axes = [-120, -60, 0, 60, 120], signs = [];
   axes.forEach((cx, vi) => axes.forEach((cz, hi) => {
-    signs.push({ cx, cz, x: cx + 8.9, z: cz + 8.9,
-      cornerOff: 8.9, plateW: 1.7, plateH: .32, plateY: 2.62,
+    const swap = (vi + hi) % 2 === 1; // تناوب جهة المشي
+    signs.push({ cx, cz,
+      x: cx + (swap ? 8.5 : 11.2), z: cz + (swap ? 11.2 : 8.5),
+      cornerOff: 8.5, plateW: 1.7, plateH: .32, plateY: 2.62,
       poleH: 3.05, color: 0x123e8f,
       plates: [
         { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
-          nameIdx: vi, faces: ['E', 'W'] },
+          nameIdx: vi, faces: ['E', 'W'],
+          dx: 0, dz: swap ? 0 : -.55 },
         { axis: 'h', road: cz, name: STREET_NAMES.h[cz],
-          nameIdx: 5 + hi, faces: ['S', 'N'] }] });
+          nameIdx: 5 + hi, faces: ['S', 'N'],
+          dx: swap ? -.55 : 0, dz: 0 }] });
   }));
   return signs;
 }
@@ -4408,8 +4420,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (const pl of sg.plates) for (const face of pl.faces) {
         const q = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[face]);
-        const fx = pl.axis === 'v' ? sg.x + (face === 'E' ? .035 : -.035) : sg.x;
-        const fz = pl.axis === 'h' ? sg.z + (face === 'S' ? .035 : -.035) : sg.z;
+        const fx = sg.x + pl.dx + (pl.axis === 'v' ? (face === 'E' ? .035 : -.035) : 0);
+        const fz = sg.z + pl.dz + (pl.axis === 'h' ? (face === 'S' ? .035 : -.035) : 0);
         mtx.compose(new THREE.Vector3(fx, sg.plateY, fz), q,
           new THREE.Vector3(sg.plateW, sg.plateH, .02));
         const u0 = (pl.nameIdx % 4) / 4;
@@ -5232,8 +5244,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
     B(sg.x, .09, sg.z, .34, .18, .34, galv);            // قاعدة
     B(sg.x, sg.poleH / 2, sg.z, .09, sg.poleH, .09, galv); // عمود
-    B(sg.x, sg.plateY, sg.z, .05, sg.plateH + .04, sg.plateW + .04, blue); // ظهر رأسي
-    B(sg.x, sg.plateY, sg.z, sg.plateW + .04, sg.plateH + .04, .05, blue); // ظهر أفقي
+    B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, blue); // ظهر رأسي لا مركزي
+    B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, blue); // ظهر أفقي لا مركزي
     B(sg.x, sg.poleH + .05, sg.z, .14, .1, .14, blue);  // قمة
     streetNameSigns++;
   }
