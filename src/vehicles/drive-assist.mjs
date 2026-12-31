@@ -467,20 +467,40 @@ export function cockpitClipPlane(heading, pos, cutZ = -0.30) {
  *  (front half / bumper zone) and within 2.7 m, inside the 1.3 m
  *  lateral corridor. Beside or behind the centre never blocks that
  *  direction, so the escape direction always exists. */
-export const PED_BRAKE_DECEL = 8; // m/s^2, strong graded braking (seq983)
+export const PED_BRAKE_DECEL = 8; // m/s^2 ceiling, near stop (seq983/999)
+export const PED_STOP_MARGIN = 1.0; // m of bumper gap left at rest (seq999: > 0.7)
+/** Gentle-early brake profile (seq999): decel starts at 8-0.35|v|
+ *  (5.08 m/s^2 at 30 km/h, not a constant 8 that throws the passenger
+ *  forward), strengthens as speed falls, ceiling 8 near stop, floor
+ *  4.5 so high speed never gets a comfort decel it cannot stop with. */
+export function pedBrakeDecel(speed) {
+  return clamp(PED_BRAKE_DECEL - 0.35 * Math.abs(finite(speed)), 4.5, PED_BRAKE_DECEL);
+}
+/** Exact stopping distance of the profile above: integral of
+ *  v/pedBrakeDecel(v). Below 10 m/s decel is 8-0.35v (closed form);
+ *  above it the 4.5 floor applies. 30 km/h -> 5.81 m (constant 8: 4.34). */
+export function pedStopDistance(speed) {
+  const v = Math.abs(finite(speed));
+  const ramp = (x) => -x / 0.35 - (8 / 0.1225) * Math.log((8 - 0.35 * x) / 8);
+  return v <= 10 ? ramp(v) : ramp(10) + (v * v - 100) / (2 * 4.5);
+}
+/** Detection reach from car centre: bumper 2.35 + stop margin 1.0 +
+ *  one late step at low FPS (v/30, the sim chunk cap; the 0.15 slack
+ *  also covers a whole 0.05 s unbraked frame at 30 km/h) + the
+ *  profile's own stopping distance. At 30 km/h: 9.59 m (r200: 7.66).
+ *  At standstill the old 2.7 m box is kept exactly, so pull-away and
+ *  the walker-steps-aside escape behave as before. */
+export function pedDetectionReach(speed) {
+  const v = Math.abs(finite(speed));
+  if (v <= 0.35) return 2.7;
+  return 2.35 + PED_STOP_MARGIN + v / 30 + 0.15 + pedStopDistance(v);
+}
 export function pedBlocksDrive(along, side, intended, speed = 0) {
   const a = finite(along, NaN), s = finite(side, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
   if (!dir || !Number.isFinite(a) || !Number.isFinite(s)) return false;
   const ahead = a * dir;
-  // Detection reach grows with speed so graded braking (not an instant
-  // zero, seq983) still stops before the bumper: reach keeps the old
-  // 0.35 m margin beyond the stopping distance at PED_BRAKE_DECEL,
-  // designed at 7 m/s^2 so the applied 8 leaves discrete-step slack.
-  // At 30 km/h reach = 2.7 + 4.96 = 7.66 m from centre.
-  const v = Math.abs(finite(speed));
-  const reach = 2.7 + (v * v) / (2 * 7);
-  return ahead > 0.9 && ahead < reach && Math.abs(s) < 1.3;
+  return ahead > 0.9 && ahead < pedDetectionReach(speed) && Math.abs(s) < 1.3;
 }
 
 /** Safe pull-away clearance (seq981/983): a walker beside the body at
@@ -498,12 +518,21 @@ export function pedClearanceBlock(along, side, intended, speed = 0) {
   return Math.abs(a) <= 2.35 && Math.abs(s) < PED_SAFE_SIDE;
 }
 
-/** Graded emergency braking toward a pedestrian: reduce speed
- *  magnitude by PED_BRAKE_DECEL*dt, never flipping sign and never an
- *  instant zero from speed (seq983 invisible-wall stop). The host
- *  still hard-holds at standstill so a held car cannot creep. */
+/** Graded emergency braking toward a pedestrian: apply the
+ *  gentle-early profile, never flipping sign and never an instant
+ *  zero from speed (seq983 invisible-wall stop). A large dt (low
+ *  FPS, seq999) is substepped at <=1/60 s so the profile strengthens
+ *  gradually inside the step instead of one huge decel jump; dt is
+ *  capped at the host's 0.25 s frame cap, so at most 15 substeps.
+ *  The host still hard-holds at standstill so a held car cannot creep. */
 export function pedBrakeSpeed(speed, dt) {
-  const v = finite(speed), step = Math.max(0, finite(dt));
-  const mag = Math.max(0, Math.abs(v) - PED_BRAKE_DECEL * step);
+  const v = finite(speed);
+  let left = Math.min(0.25, Math.max(0, finite(dt)));
+  let mag = Math.abs(v);
+  while (left > 0 && mag > 0) {
+    const h = Math.min(left, 1 / 60);
+    mag = Math.max(0, mag - pedBrakeDecel(mag) * h);
+    left -= h;
+  }
   return Math.sign(v) * mag;
 }
