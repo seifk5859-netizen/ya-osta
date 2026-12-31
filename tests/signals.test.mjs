@@ -111,7 +111,7 @@ test('countdown counts current state and never disagrees with phase', () => {
 });
 
 // حزمة (aw): إشارة مشاة + عدّاد أصغر جنب الرأس المعلقة (seq1011)
-import { pedestrianState, pedestrianFlashOn, COUNTDOWN, PED } from '../src/roads/signals.mjs';
+import { pedestrianState, pedestrianFlashOn, pedestrianMayStartCrossing, COUNTDOWN, PED } from '../src/roads/signals.mjs';
 test('pedestrian signal: green only while cross axis green with clearance left', () => {
   // box serves crossing its own approach: NS approach held red while EW green
   assert.equal(pedestrianState(0, 'ns'), 'red');        // NS traffic green
@@ -144,4 +144,66 @@ test('pedestrian flashing clearance and figure containment', () => {
   // figure half-extent 0.123 m around figCy stays inside box half-height
   assert.ok(PED.figCy + 0.123 < PED.boxH / 2);
   assert.ok(PED.unlitRed < 0x200a0a && PED.unlitGreen < 0x0a200a);
+});
+
+// حزمة (ay) تمارا: المشاة تطيع إشارة المشاة — بدء العبور على الأخضر بس
+test('pedestrian may start crossing only on solid green, both axes', () => {
+  // axis = approach being crossed: 'ns' green while EW traffic green
+  assert.equal(pedestrianMayStartCrossing(20.999, 'ns'), false); // all-red
+  assert.equal(pedestrianMayStartCrossing(21, 'ns'), true);      // EW green starts
+  assert.equal(pedestrianMayStartCrossing(32.999, 'ns'), true);  // >4s clearance left
+  assert.equal(pedestrianMayStartCrossing(33, 'ns'), false);     // flash: do not start
+  assert.equal(pedestrianMayStartCrossing(36.999, 'ns'), false); // still flash
+  assert.equal(pedestrianMayStartCrossing(37, 'ns'), false);     // EW amber -> red
+  assert.equal(pedestrianMayStartCrossing(0, 'ns'), false);      // NS traffic green
+  // 'ew' green while NS traffic green, flash in its last 4s
+  assert.equal(pedestrianMayStartCrossing(0, 'ew'), true);
+  assert.equal(pedestrianMayStartCrossing(11.999, 'ew'), true);
+  assert.equal(pedestrianMayStartCrossing(12, 'ew'), false);     // flash
+  assert.equal(pedestrianMayStartCrossing(15.999, 'ew'), false);
+  assert.equal(pedestrianMayStartCrossing(16, 'ew'), false);     // NS amber -> red
+  assert.equal(pedestrianMayStartCrossing(41.999, 'ew'), false); // all-red
+  assert.equal(pedestrianMayStartCrossing(42, 'ew'), true);      // cycle wraps
+  assert.equal(pedestrianMayStartCrossing(-1, 'ew'), false);     // negative t wraps to all-red
+  assert.equal(pedestrianMayStartCrossing(-21, 'ns'), true);     // wraps to EW green start
+});
+
+test('pedestrian start permission follows junction offset and never conflicts', () => {
+  // offset 7 shifts the whole cycle 7s earlier (same convention as heads/traffic)
+  assert.equal(pedestrianMayStartCrossing(14, 'ns', 7), true);   // 14+7=21 EW green
+  assert.equal(pedestrianMayStartCrossing(25.999, 'ns', 7), true);
+  assert.equal(pedestrianMayStartCrossing(26, 'ns', 7), false);  // 26+7=33 flash
+  assert.equal(pedestrianMayStartCrossing(35, 'ew', 7), true);   // 35+7=42=0 NS green
+  assert.equal(pedestrianMayStartCrossing(5, 'ew', 7), false);   // 5+7=12 flash
+  for (let t = 0; t < 200; t += 0.31) for (const offset of [0, 7]) {
+    // never both axes at once, and permission == solid green exactly
+    assert.ok(!(pedestrianMayStartCrossing(t, 'ns', offset)
+      && pedestrianMayStartCrossing(t, 'ew', offset)), `both axes may start at ${t}+${offset}`);
+    for (const axis of ['ns', 'ew']) {
+      assert.equal(pedestrianMayStartCrossing(t, axis, offset),
+        pedestrianState(t, axis, offset) === 'green', `disagrees with lamp at ${t} ${axis} +${offset}`);
+      if (pedestrianMayStartCrossing(t, axis, offset)) {
+        const cross = axis === 'ns' ? 'ew' : 'ns';
+        assert.equal(signalPhaseAt(t, offset)[axis], 'red');
+        assert.equal(signalPhaseAt(t, offset)[cross], 'green');
+        assert.ok(countdownSeconds(t, cross, offset) > PED.clearSeconds);
+      }
+    }
+  }
+});
+
+test('pedestrian start permission fails closed on corrupt clock or axis', () => {
+  // pedestrianState(NaN,'ew') is 'green' via finite(t,0); obedience must not inherit that
+  for (const bad of [NaN, Infinity, -Infinity, undefined, null, '5']) {
+    assert.equal(pedestrianMayStartCrossing(bad, 'ns'), false, `t=${bad} ns`);
+    assert.equal(pedestrianMayStartCrossing(bad, 'ew'), false, `t=${bad} ew`);
+  }
+  for (const badOffset of [NaN, Infinity, -Infinity]) {
+    assert.equal(pedestrianMayStartCrossing(21, 'ns', badOffset), false, `offset=${badOffset}`);
+    assert.equal(pedestrianMayStartCrossing(0, 'ew', badOffset), false, `offset=${badOffset}`);
+  }
+  // unknown axis must not silently behave as 'ew'
+  assert.equal(pedestrianMayStartCrossing(0, 'NS'), false);
+  assert.equal(pedestrianMayStartCrossing(0, undefined), false);
+  assert.equal(pedestrianMayStartCrossing(21, 'diagonal'), false);
 });
