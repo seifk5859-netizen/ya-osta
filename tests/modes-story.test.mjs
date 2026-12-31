@@ -256,7 +256,9 @@ check("story is dynamic (title/body/goal spans + module import)",
 check("phone + pause carry story/modes/prep goal in normal flow",
   index.includes('id="storyApp"') && index.includes('id="modesApp"') &&
   index.includes('id="pauseStory"') && index.includes('id="modesPhoneLines"') &&
-  index.includes('id="prepPhoneGoal"'));
+  // هدف المعاينة في الموبايل هو الخطوة الجاية الواحدة، لا فقرة مكررة تحتها
+  index.includes('id="modesNextStepPhone"') &&
+  !index.includes('id="prepPhoneGoal"'));
 check("story + prep progress persisted (chapter, family days, prep state)",
   index.includes("storyChapter: Math.floor(clean(game.storyChapter") &&
   index.includes("storyFamilyDays: Math.floor(clean(game.storyFamilyDays") &&

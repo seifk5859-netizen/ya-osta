@@ -1,7 +1,7 @@
 // اختبارات أعمدة جزيرة x=0 وعامل الغسق (تمارا) — node --test tests/lamps.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CORNICHE_SLAB_Z, LAMPS, NORTH_ROW_Z, STREET_LAMP_CLEAR, duskFactor, duskStep, guardStreetLamps, lampGlowIntensity, planMedianLamps, poolVertexColors, validateLamps } from '../src/roads/lamps.mjs';
+import { CORNICHE_SLAB_Z, LAMPS, NORTH_ROW_Z, STREET_LAMP_CLEAR, STREET_POOL, duskFactor, duskStep, guardStreetLamps, lampGlowIntensity, planMedianLamps, planStreetLampPools, poolVertexColors, validateLamps } from '../src/roads/lamps.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 import { guardPalms } from '../src/roads/palms.mjs';
@@ -144,6 +144,36 @@ test('بقعة النور: تدرج شعاعي مركز مضيء وحافة سو
   // مدخلات منحلة لا تكسر طول المصفوفة
   assert.equal(poolVertexColors(NaN).length, (LAMPS.poolSegments + 2) * 3);
   assert.equal(poolVertexColors(1).length, 15); // حد أدنى 3 قطاعات
+});
+
+test('بقَع نور الشوارع الجانبية والكورنيش: مركز على حافة الأسفلت وبلا عبور منتصف', () => {
+  const plan = planCity(20261230);
+  const cornicheX = [];
+  for (let x = -176; x <= 176; x += 32) cornicheX.push(x);
+  const pools = planStreetLampPools(plan.lamps, plan.roadCenters, cornicheX);
+  assert.equal(pools.length, 76); // 64 شارع + 12 كورنيش = كل كرة لها بقعة
+  assert.deepEqual(planStreetLampPools(plan.lamps, plan.roadCenters, cornicheX), pools);
+  const street = pools.filter(p => p.kind === 'street');
+  assert.equal(street.length, 64);
+  for (const p of street) {
+    const nearest = Math.min(...plan.roadCenters.map(c => Math.abs(p.z - c)));
+    assert.ok(Math.abs(nearest - 7) < 1e-9, `مركز بقعة على بعد ${nearest} من مركز الطريق`);
+    assert.ok(p.r < nearest, 'البقعة تعبر خط المنتصف');
+    assert.equal(p.y, STREET_POOL.y);
+    assert.ok(p.y < .18, 'البقعة فوق سطح الرصيف فتطفو على الأسفلت');
+  }
+  // صف الشمال على الرصيف الجنوبي: إزاحته معكوسة لحافة z=-173
+  assert.equal(street.filter(p => Math.abs(p.z + 173) < 1e-9).length, 9);
+  const corniche = pools.filter(p => p.kind === 'corniche');
+  assert.equal(corniche.length, 12);
+  for (const p of corniche) {
+    assert.equal(p.z + p.r, -187); // حافتها عند حافة البلاطة لا فوق الطريق
+    assert.ok(p.y > .5 && p.y < .55, `بقعة كورنيش عائمة/غائصة ${p.y}`);
+  }
+  // مدخلات منحلة لا تكسر ولا تخترع بقَعًا
+  assert.deepEqual(planStreetLampPools(null, null, null), []);
+  assert.deepEqual(planStreetLampPools([{ x: NaN, z: 0 }], centers, [NaN]), []);
+  assert.equal(planStreetLampPools([{ x: 1, z: 2 }], []).length, 1);
 });
 
 test('خطوة الغسق المكمّمة: حدود ورتابة وأمان ضد الفاسد', () => {

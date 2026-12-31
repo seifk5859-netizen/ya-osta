@@ -162,3 +162,38 @@ export function guardStreetLamps(lamps, roadCenters, avoidRects = []) {
   }
   return { lamps: out, moved, dropped };
 }
+
+/**
+ * بقَع نور أعمدة الشوارع الجانبية والكورنيش (اتساق ليلي): كرات
+ * الأعمدة الـ64+12 كانت تتوهج بلا بقعة أرضية، بينما أعمدة
+ * الجزيرة لها بقَع additive — فالشارع الجانبي مظلم تحت لمبة
+ * مضيئة. البقعة مركزها على حافة الأسفلت (إزاحة 1.4م من العمود
+ * على الرصيف نحو أقرب مركز طريق، فصف الشمال z=-171.6 يزاح
+ * جنوبًا لعكس الباقي) ونصف قطرها 5.5م فلا تعبر خط المنتصف
+ * (المركز على بعد 7م منه)، وارتفاعها .035م فوق الأسفلت وتحت
+ * سطح الرصيف (.18م) فيُحجب جزؤها الرصيفي بالعمق ويبان انسكابها
+ * على الحارة. بقعة الكورنيش أصغر (3.5م) فوق بلاطته (.5م) وحافتها
+ * تقف عند حافة البلاطة z=-187 فلا تطفو فوق الطريق. نقية وحتمية
+ * بلا rnd، والرسم في bucket انسكاب المحلات القائم بصفر draw calls.
+ */
+export const STREET_POOL = Object.freeze({
+  radius: 5.5, cornicheRadius: 3.5, curbOffset: 1.4,
+  y: .035, cornicheY: .515, cornicheZ: -190.5,
+});
+export function planStreetLampPools(lamps, roadCenters, cornicheLampX = []) {
+  const centers = (Array.isArray(roadCenters) ? roadCenters : []).filter(Number.isFinite);
+  const pools = [];
+  for (const l of Array.isArray(lamps) ? lamps : []) {
+    if (!Number.isFinite(l?.x) || !Number.isFinite(l?.z)) continue;
+    let dir = 1, best = Infinity;
+    for (const c of centers)
+      if (Math.abs(l.z - c) < best) { best = Math.abs(l.z - c); dir = Math.sign(c - l.z) || 1; }
+    pools.push({ x: l.x, y: STREET_POOL.y, z: l.z + dir * STREET_POOL.curbOffset,
+      r: STREET_POOL.radius, kind: 'street' });
+  }
+  for (const x of Array.isArray(cornicheLampX) ? cornicheLampX : [])
+    if (Number.isFinite(x))
+      pools.push({ x, y: STREET_POOL.cornicheY, z: STREET_POOL.cornicheZ,
+        r: STREET_POOL.cornicheRadius, kind: 'corniche' });
+  return pools;
+}

@@ -222,6 +222,20 @@ check("survey button of the trained item is disabled with reason, swaps announce
     index.includes('id="modesNextStepPhone"') &&
     index.includes('id="modesNextStepPause"') &&
     index.includes("modesNextStepText(game.prep, game.motoPrep)"));
+  // شاشة صغيرة: فعل/عدّ/صدق في 3 سطور أقصر من فقرة r155 (~290 حرفًا)،
+  // وكلاس pre-line موصول بالثلاثة، ولا هدف معاينة مكرر تحتها في الموبايل.
+  check("next step small-screen: 3 short lines, action first, honesty last",
+    freshNext.split("\n").length === 3 && freshNext.length < 260 &&
+    freshNext.split("\n")[0].startsWith("👉 خطوتك الجاية:") &&
+    /لسه بتتبني/.test(freshNext.split("\n")[2]) &&
+    surveying.split("\n").length === 3 && training.split("\n").length === 3);
+  check("next step small-screen wired: pre-line class, no duplicated phone goal",
+    index.includes(".ya-nextstep{white-space:pre-line") &&
+    index.includes('class="ya-nextstep" id="modesNextStep"') &&
+    index.includes('class="ya-nextstep" id="modesNextStepPhone"') &&
+    index.includes('class="ya-nextstep" id="modesNextStepPause"') &&
+    !index.includes('id="prepPhoneGoal"') &&
+    index.includes("#start .card{padding:16px 14px}"));
 }
 
 console.log(`\n${pass} pass, ${fail} fail`);

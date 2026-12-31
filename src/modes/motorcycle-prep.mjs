@@ -332,25 +332,29 @@ export function motorcyclePrepProgress(stats = {}) {
 export function modesNextStepText(prepRaw, motoRaw) {
   const prep = sanitizePrep(prepRaw), moto = sanitizeMotorcyclePrep(motoRaw);
   const done = prepDoneCounts(prep);
-  const counts = `المعاينات: 🚌 ${done.busLinesDone}/${BUS_LINES.length} خط • 🚚 ${done.truckLoadsDone}/${TRUCK_LOADS.length} حمولة • 🏍️ ${motorcycleDoneCount(moto)}/${MOTORCYCLE_ROUTES.length} مسار — التدريبات: 🚌 ${done.busTrainDone} • 🚚 ${done.truckTrainDone} • 🏍️ ${motorcycleTrainDoneCount(moto)} (كلها بالتاكسي، سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني)`;
+  // شاشة صغيرة: ثلاث سطور قصيرة بدل فقرة ~290 حرفًا — فعل، فعدّ، فصدق
+  // الحالة. الواجهة تعرضها بـwhite-space:pre-line فتتقرأ بلمحة قبل الأزرار.
+  const counts = `معاينات 🚌 ${done.busLinesDone}/${BUS_LINES.length} • 🚚 ${done.truckLoadsDone}/${TRUCK_LOADS.length} • 🏍️ ${motorcycleDoneCount(moto)}/${MOTORCYCLE_ROUTES.length} — تدريبات 🚌 ${done.busTrainDone} • 🚚 ${done.truckTrainDone} • 🏍️ ${motorcycleTrainDoneCount(moto)}`
+    + '\nسواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني — الشغال معاينة/تدريب بالتاكسي بس.';
   const trainName = () => prep.train
     ? (prep.train.kind === 'bus'
       ? BUS_LINES.find(l => l.id === prep.train.id)?.name
       : `نقل ${TRUCK_LOADS.find(l => l.id === prep.train.id)?.name}`)
     : `موتوسيكل ${MOTORCYCLE_ROUTES.find(r => r.id === moto.train.id)?.name}`;
-  if (prep.train || moto.train)
-    return `👉 خطوتك الجاية: كمّل تدريب وردية ${trainName()} الجاري بالتاكسي، أو الغيه من زر التدريب نفسه لو عايز تغيّر خطتك. ${counts}`;
   const target = prepTarget(prep) || motorcycleTarget(moto);
-  if (target)
-    return `👉 خطوتك الجاية: ${target.objective} — واقف ثابت عند النقطة لحد ما تتسجل، ودوس نفس زرها لو عايز توقفها مؤقتًا. ${counts}`;
-  if (prep.active === 'none' || moto.active === 'none')
-    return `👉 خطوتك الجاية: معاينتك واقفة مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف من نفس النقطة، أو اختار معاينة تانية. ${counts}`;
   const trainable = BUS_LINES.find(l => prep.busDone[l.id] && !prep.busTrainDone[l.id])
     || TRUCK_LOADS.find(l => prep.truckDone[l.id] && !prep.truckTrainDone[l.id])
     || MOTORCYCLE_ROUTES.find(r => moto.done[r.id] && !moto.trainDone[r.id]);
-  if (trainable)
-    return `👉 خطوتك الجاية: درّب وردية «${trainable.name}» بالتاكسي من زر التدريب تحتها (عاينتها خلاص)، أو عاين خطًا/حمولة/مسارًا جديدًا. ${counts}`;
-  if (done.total || motorcycleDoneCount(moto))
-    return `👉 خطوتك الجاية: اختار خطًا أو حمولة أو مسارًا لسه ما عاينتوش من الأزرار تحت، وعاينه بالتاكسي نقطة نقطة. ${counts}`;
-  return `👉 خطوتك الجاية: اختار أي زر معاينة تحت (خط أتوبيس أو حمولة نقل أو مسار موتوسيكل) وعاينه بالتاكسي — دي أول خطوة، وبعدها يفتح تدريب ورديته. ${counts}`;
+  const action = (prep.train || moto.train)
+    ? `👉 خطوتك الجاية: كمّل تدريب وردية ${trainName()} الجاري بالتاكسي، أو الغيه من زر تدريبه.`
+    : target
+    ? `👉 خطوتك الجاية: ${target.objective} — اثبت عند النقطة لحد ما تتسجل (نفس الزر يوقفها مؤقتًا).`
+    : (prep.active === 'none' || moto.active === 'none')
+    ? '👉 خطوتك الجاية: معاينتك واقفة مؤقتًا وتقدمها محفوظ — دوس نفس زرها للاستئناف، أو اختار غيرها.'
+    : trainable
+    ? `👉 خطوتك الجاية: درّب وردية «${trainable.name}» بالتاكسي من زر تدريبها تحت، أو عاين جديدًا.`
+    : (done.total || motorcycleDoneCount(moto))
+    ? '👉 خطوتك الجاية: اختار خطًا/حمولة/مسارًا لسه ما عاينتوش تحت وعاينه بالتاكسي نقطة نقطة.'
+    : '👉 خطوتك الجاية: اختار أي زر معاينة تحت (أتوبيس/نقل/موتوسيكل) وعاينه بالتاكسي — بعدها يفتح تدريب ورديته.';
+  return `${action}\n${counts}`;
 }

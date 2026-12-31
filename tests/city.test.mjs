@@ -229,6 +229,14 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.spillMat.emissiveIntensity, 0);
   assert.ok(city.signMat && city.glassMat, 'sign/glass exported');
   assert.ok(city.stats.spillStrips > 0, `spillStrips ${city.stats.spillStrips}`);
+  // بقَع نور أعمدة الشوارع/الكورنيش في bucket الانسكاب نفسه:
+  // 76 بقعة (64+12) بصفر draw calls جديدة (سقوف 63/38 فوق)،
+  // وخامة additive متدرجة فلا قرص معتم بحافة داكنة ليلًا.
+  assert.equal(city.stats.lampPools, 76);
+  assert.equal(city.stats.lampPoolTris, 76 * 8);
+  assert.equal(city.spillMat.transparent, true);
+  assert.equal(city.spillMat.depthWrite, false);
+  assert.equal(city.spillMat.vertexColors, true);
   assert.ok(city.stats.awningSegs > 0, `awningSegs ${city.stats.awningSegs}`);
   // انسكاب نهارًا غير مرئي: diffuse أسود والتوهج وحده من الغسق،
   // ومظلات مايلة غير منتظمة فعلًا لا قالب مسطح واحد (seq432).

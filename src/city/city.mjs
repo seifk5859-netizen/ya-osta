@@ -3,7 +3,7 @@
 // planCity() نقية وقابلة للاختبار في Node بلا THREE؛ buildCity() تبني المشهد
 // بـ InstancedMesh buckets بدل Mesh لكل مبنى/نخلة/عمود (draw calls كانت ~594+).
 import { PALMS, guardPalms, palmHash01, palmVariation } from '../roads/palms.mjs'; // حارس مواضع النخل وتنويعه (تمارا)
-import { guardStreetLamps } from '../roads/lamps.mjs'; // حارس أعمدة الشوارع عن الزيبرا/الأسفلت (تمارا حزمة r)
+import { LAMPS, guardStreetLamps, planStreetLampPools, poolVertexColors } from '../roads/lamps.mjs'; // حارس أعمدة الشوارع وبقَع نورها (تمارا)
 import { disposeObject3D } from '../dispose.mjs'; // تحرير GPU عند إعادة البناء (تدقيق D)
 export const CITY_SIZE = 360, BLOCK = 60, ROAD_W = 14;
 export const SHOPS = [
@@ -1852,9 +1852,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const spillC = k => { const c = C(0x000000);
           c.r = warm[0] * k; c.g = warm[1] * k; c.b = warm[2] * k; return c; };
         const base = grade * (csS === 1 ? .3 : 1);
-        put(b, u, .19, .45, sw - 1.6, .02, .18, spillC(.38 * base), spillMats, spillColors);
+        // ×2 تعويض تدرج القرص تحت (متوسطه ثلث المركز) فلا يخفت
+        // انسكاب المحل عن مستواه القديم رغم نعومة حوافه الجديدة.
+        put(b, u, .19, .45, sw - 1.6, .02, .18, spillC(.76 * base), spillMats, spillColors);
         if (csS === 0)
-          put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.2 * base), spillMats, spillColors);
+          put(b, u, .19, .63, sw - 1.6, .02, .18, spillC(.4 * base), spillMats, spillColors);
       }
       // فانوس معلق بذراع أمام محلات الأكل/البيع المفتوحة (حياة
       // واجهة ليلية في trim): قاعه 2.42م فوق الراس، وبعيد عن باي
@@ -2750,7 +2752,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // يترك شريطًا أسود معتمًا نهارًا، والـdiscard يلغي الفراجمنت
   // فيبان الرصيف؛ العتبة .0001 تتحقق عند dusk~.001 فلا pop-in،
   // وتوهج الليل 1.35*dusk*vColor كما هو بلا diffuse ملوّن.
-  const spillMat = std({ color: 0x000000, roughness: .85, emissive: 0xffffff, emissiveIntensity: 0 });
+  // additive + تدرج رؤوس: حافة البقعة/الشريط السوداء لا تضيف
+  // شيئًا فتذوب في الأسفلت/الرصيف بدل قرص معتم بحافة داكنة،
+  // وdepthWrite مطفي فلا تحجب البقَع بعضها ولا دهان الطريق.
+  const spillMat = std({ color: 0x000000, roughness: .85, emissive: 0xffffff,
+    emissiveIntensity: 0, vertexColors: true, transparent: true,
+    depthWrite: false, blending: THREE.AdditiveBlending });
   spillMat.onBeforeCompile = sh => {
     if (!sh.fragmentShader.includes('#include <emissivemap_fragment>'))
       console.warn('shop spill: shader chunk missing, night tint skipped');
@@ -2760,9 +2767,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       '\n\tif (max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b) < 0.0001) discard;');
   };
   spillMat.customProgramCacheKey = () => 'shop-spill-emissive-instancecolor';
-  // شريط الانسكاب سطح علوي فقط يُرى (سمكه .02م ونهارًا discard):
-  // مستوى أفقي بدل صندوق، 2 بدل 12 مثلثًا/شريط بنفس المصفوفات.
-  const spillGeo = new THREE.PlaneGeometry(1, 1);
+  // بقَع نور أعمدة الشوارع/الكورنيش في bucket الانسكاب نفسه
+  // (اتساق ليلي مع بقَع الجزيرة، صفر draw calls جديدة): قرص
+  // مثمّن متدرج واحد يخدم الشريط (بيضاوي ناعم الحواف بنفس
+  // الامتداد) والبقعة (دائرة)، 8 مثلثات/نسخة بدل 2 للشريط
+  // المستطيل — الثمن ~+6/شريط و+8/بقعة ليلًا فقط (الـmesh مخفي
+  // نهارًا والمضيف يظهره بالغسق كما كان).
+  const shopSpillStrips = spillMats.length;
+  const lampPools = planStreetLampPools(plan.lamps, plan.roadCenters, cornicheLampX);
+  for (const p of lampPools) {
+    spillMats.push(M(p.x, p.y, p.z, p.r * 2, 1, p.r * 2));
+    const c = new THREE.Color(0x000000);
+    c.r = .38; c.g = .304; c.b = .198; // دافئ: مركز البقعة ~.51 عند توهج 1.35
+    spillColors.push(c);
+  }
+  const spillGeo = new THREE.CircleGeometry(.5, LAMPS.poolSegments);
+  spillGeo.setAttribute('color', new THREE.Float32BufferAttribute(
+    poolVertexColors(LAMPS.poolSegments), 3));
   spillGeo.rotateX?.(-Math.PI / 2); // stub الاختبار بلا rotateX
   const spillMesh = inst(spillGeo, spillMat, spillMats,
     { colors: spillColors, receive: true });
@@ -2785,7 +2806,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     streetLamps: plan.lamps.length, cornicheLamps: cornicheLampX.length, medianLamps: 0,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     generation, // جيل البناء الذي يلغي التحميلات المؤجلة الأقدم
-    spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
+    spillStrips: shopSpillStrips, lampPools: lampPools.length,
+    lampPoolTris: lampPools.length * LAMPS.poolSegments,
+    awningSegs: awningMats.length, awningVariants: awningVariants.size,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
     cornicheScallopSegs, sidewalkCrates, sidewalkPlanters,
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه

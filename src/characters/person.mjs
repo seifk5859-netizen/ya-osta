@@ -1629,6 +1629,43 @@ export function curlHand(b, side, curls, thumb = [0.2, 0.25, 0.15], fan = null, 
 /* شلال استرخاء طبيعي: الخنصر أثنى من السبابة دائمًا */
 const RELAXED = [[0.22, 0.28, 0.12], [0.26, 0.34, 0.15], [0.30, 0.40, 0.18], [0.36, 0.46, 0.22]];
 
+/* تنحّي كلاكس جانبي (متر، موقعّع على محور الرصيف): المضيف يمرر
+   قوة الالتفات lookAmt وإشارة البعد عن العربية، فالماشي يوسّع
+   لحد 0.55م بسرعة خطوة بشرية ويرجع أبطأ بعد رفع الصباع.
+   أي قيمة فاسدة (NaN/Infinity/إشارة صفر) = تلاشٍ آمن لصفر،
+   والسقف صلب فلا انجراف متراكم مهما طال الكلاكس. */
+export function hornStepOffset(cur, amt, sign, dt) {
+  const c = Number.isFinite(cur) ? Math.max(-0.55, Math.min(0.55, cur)) : 0;
+  const a = Number.isFinite(amt) ? Math.max(0, Math.min(1, amt)) : 0;
+  const sg = sign > 0 ? 1 : sign < 0 ? -1 : 0;
+  const target = sg * 0.55 * Math.max(0, Math.min(1, (a - 0.3) / 0.7));
+  const hdt = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
+  const rate = Math.abs(target) > Math.abs(c) ? 0.9 : 0.35;
+  return c + Math.max(-rate * hdt, Math.min(rate * hdt, target - c));
+}
+/* رفع إيد «استنى/وسّع» مع الكلاكس القريب: الإيد الحرة بس
+   (حمل يمين = شمال تترفع، حزام شمال = يمين، الاتنين مشغولين
+   = لا رفع)، بمزج ناعم من أرجحة المشي وكف يفتح تدريجيًا.
+   تحت lookAmt 0.25 التفات بس، والرفع الكامل عند 1. */
+const raiseHornHand = (b, amt, carry, strap) => {
+  const u = Math.max(0, Math.min(1, (amt - 0.25) / 0.75));
+  const wave = u * u * (3 - 2 * u);
+  if (!wave) return;
+  const side = !carry ? 'R' : !strap ? 'L' : null;
+  if (!side) return;
+  const sx = side === 'L' ? -1 : 1;
+  const arm = b[`upperArm${side}`], fore = b[`forearm${side}`];
+  arm.rotation.x += (-2.35 - arm.rotation.x) * wave;
+  arm.rotation.z += (sx * 0.30 - arm.rotation.z) * wave;
+  fore.rotation.x += (-0.30 - fore.rotation.x) * wave;
+  fore.rotation.z = (fore.rotation.z || 0) * (1 - wave);
+  const open = [[0.06, 0.08, 0.04], [0.05, 0.07, 0.03],
+    [0.06, 0.08, 0.04], [0.08, 0.10, 0.05]];
+  curlHand(b, side,
+    RELAXED.map((c, f) => c.map((v, i) => v + (open[f][i] - v) * wave)),
+    [0.16, 0.20, 0.10].map(v => v * (1 - 0.5 * wave)), null, 1);
+};
+
 /* مشية: فخذ ±0.38، كتف معاكس ±0.30، ركبة تنثني في طور التأرجح،
    دوران حوض/صدر متعاكس واهتزاز عمودي — بدل أرجحة كبسولات ±0.55. */
 export const WALK_STRIDE = 1.04; // سرعة نقطة تماس النعل لا مدى الكاحل (08:12 FK) // دورة خطوتين مقاسة FK عند amp=1: مدى قدم 0.574م×2 (كانت 1.082 بلا قياس فتنزلق 6%)
@@ -1708,6 +1745,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
     b.forearmL.rotation.x = -0.28;
     curlHand(b, 'L', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
   }
+  raiseHornHand(b, lookAmt, carry, strap); // كلاكس قريب: إيد حرة تترفع فوق الالتفات
   const swP = Number.isFinite(opts?.sway?.pitch) ? Math.min(1, Math.max(-1, opts.sway.pitch)) : 0;
   const swR = Number.isFinite(opts?.sway?.roll) ? Math.min(1, Math.max(-1, opts.sway.roll)) : 0;
   if (swP || swR) { b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
@@ -1751,9 +1789,14 @@ export function poseIdle(person, t = 0, opts = {}) {
   const breath = Math.sin(t * 1.4 + seed * 2.3);
   const gaze = gazeAt(t, seed);
   const wob = Math.sin(t * 0.23 + seed * 2.1); // نقل وزن من رجل لرجل
+  const lookAmt = Number.isFinite(opts?.lookAmt)
+    ? Math.max(0, Math.min(1, opts.lookAmt)) : 0;
+  const lookYaw = Number.isFinite(opts?.lookYaw)
+    ? Math.max(-0.85, Math.min(0.85, opts.lookYaw)) : 0;
   b.chest.rotation.x = 0.03 + 0.012 * breath;
+  b.chest.rotation.y = lookYaw * 0.18 * lookAmt; // صدر الواقف يتبع بصّة الكلاكس جزئيًا
   b.head.rotation.y = Number.isFinite(opts?.lookYaw)
-    ? Math.max(-0.85, Math.min(0.85, opts.lookYaw)) : gaze.yaw * 0.62;
+    ? lookYaw : gaze.yaw * 0.62;
   b.head.rotation.x = gaze.pitch * 0.55 + gaze.blink * 0.018;
   b.head.rotation.z = -0.012 * wob;
   b.hips.position.x = 0.012 * wob;
@@ -1794,6 +1837,9 @@ export function poseIdle(person, t = 0, opts = {}) {
     b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
     b.head.rotation.z -= swR * 0.08;
   }
+  raiseHornHand(b, lookAmt,
+    ['bag', 'tray'].includes(opts?.carry) ? opts.carry : null,
+    opts?.strap === true); // واقف عند عبور وكلاكس قريب: إيد حرة تترفع
   b.hips.position.y = person.userData.baseHipsY;
   return b;
 }

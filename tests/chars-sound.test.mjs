@@ -5,7 +5,7 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { BONES, makeBoneRig, poseWalk, poseSit, poseIdle, gazeAt, buildJointX,
-  WALK_STRIDE, walkCycleFor, walkAmpForSpeed,
+  WALK_STRIDE, walkCycleFor, walkAmpForSpeed, hornStepOffset,
   buildPersonGeometry } from "../src/characters/person.mjs";
 import { poseHeroDrive, driveAngles, HERO } from "../src/ui/touha/hero.mjs";
 import { createAudioEngine } from "../src/ui/touha/audio-engine.mjs";
@@ -330,7 +330,68 @@ check("أصوات يتيمة محذوفة لا ترجع", eng.sfx("wiper") === f
   check("قيم كلاكس فاسدة = مشي أصلي بلا تسميم",
     Math.abs(bad.userData.bones.head.rotation.y
       - plain.userData.bones.head.rotation.y) < 1e-9);
+  check("كلاكس قريب: إيد حرة تترفع وكف يفتح فوق الالتفات",
+    react.userData.bones.upperArmR.rotation.x < -2
+    && react.userData.bones.forearmR.rotation.x < -0.2
+    && Math.abs(react.userData.bones.index1R.rotation.z)
+      < Math.abs(plain.userData.bones.index1R.rotation.z)
+    && half.userData.bones.upperArmR.rotation.x
+      < plain.userData.bones.upperArmR.rotation.x
+    && half.userData.bones.upperArmR.rotation.x > -2);
+  const carryReact = rig();
+  poseWalk(carryReact, 1.1, 1, { lookYaw: 0.7, lookAmt: 1, carry: "bag" });
+  check("حمل في اليمين: الشمال تترفع واليمين على الحمل",
+    carryReact.userData.bones.upperArmL.rotation.x < -2
+    && carryReact.userData.bones.upperArmR.rotation.x > -0.5);
+  const strapReact = rig();
+  poseWalk(strapReact, 1.1, 1, { lookYaw: 0.7, lookAmt: 1, strap: true });
+  check("حزام في الشمال: اليمين تترفع والشمال في الحزام",
+    strapReact.userData.bones.upperArmR.rotation.x < -2
+    && Math.abs(strapReact.userData.bones.upperArmL.rotation.x + 2.62) < 1e-9);
+  for (const badAmt of [NaN, Infinity, -Infinity]) {
+    const badHand = rig();
+    poseWalk(badHand, 1.1, 1, { lookYaw: badAmt, lookAmt: badAmt });
+    check(`رفع إيد بقوة فاسدة ${badAmt} = مشي أصلي حرفيًا`,
+      Math.abs(badHand.userData.bones.upperArmR.rotation.x
+        - plain.userData.bones.upperArmR.rotation.x) < 1e-9
+      && Number.isFinite(badHand.userData.bones.forearmR.rotation.x));
+  }
+  const idlePlain = rig(); poseIdle(idlePlain, 2.0);
+  const idleReact = rig();
+  poseIdle(idleReact, 2.0, { lookYaw: 0.7, lookAmt: 1 });
+  check("واقف عند عبور: كلاكس يرفع إيده وصدره يتبع بصّته",
+    idleReact.userData.bones.upperArmR.rotation.x < -2
+    && idleReact.userData.bones.chest.rotation.y > 0.1
+    && Math.abs(idleReact.userData.bones.head.rotation.y - 0.7) < 1e-9);
+  const idleBad = rig();
+  poseIdle(idleBad, 2.0, { lookYaw: NaN, lookAmt: Infinity });
+  check("واقف بقيم كلاكس فاسدة = وقفة أصلية بلا تسميم",
+    Math.abs(idleBad.userData.bones.upperArmR.rotation.x
+      - idlePlain.userData.bones.upperArmR.rotation.x) < 1e-9
+    && idleBad.userData.bones.chest.rotation.y === 0
+    && Number.isFinite(idleBad.userData.bones.head.rotation.y));
+  /* تنحّي جانبي: سقف 0.55م، سرعة خطوة، رجوع أبطأ، فساد آمن */
+  let off = 0;
+  for (let i = 0; i < 120; i++) off = hornStepOffset(off, 1, 1, 1 / 60);
+  check(`تنحّي كامل يستقر عند 0.55م لا انجراف (${off.toFixed(3)}م)`,
+    Math.abs(off - 0.55) < 1e-9);
+  const oneStep = hornStepOffset(0, 1, -1, 1 / 60);
+  check("خطوة تنحٍّ واحدة بسرعة بشرية 0.9م/ث لا قفزة",
+    Math.abs(oneStep + 0.015) < 1e-9);
+  let back = off;
+  for (let i = 0; i < 60; i++) back = hornStepOffset(back, 0, 0, 1 / 60);
+  check(`رجوع بعد رفع الصباع أبطأ من التنحّي (${back.toFixed(3)}م بعد 1ث)`,
+    back > 0.15 && back < 0.25);
+  check("تنحٍّ خفيف تحت عتبة 0.3 لا يتحرك، وفساد NaN/Infinity يتلاشى بأمان",
+    hornStepOffset(0, 0.3, 1, 1 / 60) === 0
+    && hornStepOffset(NaN, Infinity, NaN, NaN) === 0
+    && Math.abs(hornStepOffset(9, 1, 1, Infinity) - 0.55) < 1e-9
+    && Number.isFinite(hornStepOffset(-Infinity, -Infinity, -1, -5)));
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  check("تنحّي موصل في المضيف بحارس عبور/مبنى وسقف الدالة",
+    html.includes("hornStepOffset(curHornOff")
+    && html.includes("Math.abs(w.s - rc) > 7")
+    && html.includes("__tamaraHornStep"));
   check("التفات موصل بكلاكس كيبورد/لمس فعلي ومسافة 14م في المضيف",
     html.includes("keys.KeyH || touch.hornHeld")
     && html.includes("lookAmt: w._hornAmt")

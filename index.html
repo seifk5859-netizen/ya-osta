@@ -84,7 +84,9 @@
   .ya-chapter.current b{color:#ffd54f}
   .ya-journalBtn{width:100%;min-height:48px;margin-top:8px}
   @media (min-width:900px){#start .card{max-width:min(780px,100%)}#pause .card{max-width:min(560px,100%)}#phone{width:min(360px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px))}}
-  @media (max-width:640px){.ya-modes{grid-template-columns:1fr}.ya-mode p{font-size:13.5px}}
+  .ya-nextstep{white-space:pre-line;overflow-wrap:anywhere;text-align:right;background:#ffffff10;border:1px solid #4dd0e166;border-radius:14px;padding:10px 14px;font-size:14.5px;line-height:1.65;margin:10px 0} /* خطوة جاية: فعل/عدّ/صدق في 3 سطور تتقرأ بلمحة، لا فقرة واحدة */
+  #phone .ya-nextstep{font-size:14px;padding:9px 11px}
+  @media (max-width:640px){.ya-modes{grid-template-columns:1fr}.ya-mode{padding:10px 11px}.ya-mode p{font-size:13.5px}.ya-choices button{padding:9px 10px;font-size:13.5px}#start .card{padding:16px 14px}#pause .card{padding:16px 14px}#start h1{font-size:28px}.ya-nextstep{font-size:13.5px;line-height:1.6;padding:9px 11px}} /* شاشة صغيرة: حشو البطاقة 28 كان ياكل 56px من عرض 360 قبل أي زر */
   #top h1 .ya-logo{display:inline-block;width:22px;height:22px;vertical-align:-5px;margin:0 0 0 6px}
   #top h1 sup{font-size:10px;color:#ffe082}
   @media (max-height:420px) and (orientation:landscape){.ya-logo{width:48px;height:48px}.ya-logo-loader{display:none}} /* landscape قصير: اللوجو لا يزحم زر البدء */
@@ -668,7 +670,12 @@
       return;
     }
     newGameBtn.disabled = true;
-    try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch (e) {}
+    try { var keepSettings = null;
+      try { var phoneSave = JSON.parse(localStorage.getItem('touha-phone-v1') || 'null'); keepSettings = phoneSave && phoneSave.settings; } catch (e2) {}
+      localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1');
+      // r149/lensFix151 زي زراري شاشة البداية: وردية جديدة تمسح الحفظ لا إعدادات اللاعب، وat جديد يمنع تبويبًا قديمًا يبعث الموبايل القديم فوق الريسيت — زرار اللودر كان يمسح الإعدادات كلها (جودة/فتيس/خط/أزرار)
+      if (keepSettings && typeof keepSettings === 'object' && !Array.isArray(keepSettings)) localStorage.setItem('touha-phone-v1', JSON.stringify({ settings: keepSettings, battery: 0.82, phoneDead: false, volume: 0.8, muted: false, rolloverDays: [], lastRolloverDay: null, history: { messages: [], delivery: [], family: [] }, unread: { messages: 0, delivery: 0, family: 0 }, inbox: {}, ledger: [], at: Date.now() }));
+    } catch (e) {}
     location.reload();
   });
   setPct(2, 'بنحمّل ملفات اللعبة… 📦');
@@ -698,7 +705,7 @@
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
   <div class="app" id="storyApp">📖 <b id="storyPhoneTitle">حكاية الوردية:</b> <span id="storyPhoneText">بنحمّل فصلك…</span><br><span id="storyPhoneGoal"></span><div class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyPhoneBarWrap"><i id="storyPhoneBar" style="width:0%"></i></div><button type="button" class="ya-journalBtn" id="journalPhoneBtn" aria-expanded="false" aria-controls="journalPhone">📚 دفتر الوردية: كل الفصول</button><div class="ya-journal" id="journalPhone" hidden></div></div>
-  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل ثم تدريب ورديتهما بالتاكسي شغالين، وسواقتهما نفسها لسه بتتبني.</span><div id="modesNextStepPhone"></div><div id="prepPhoneGoal"></div><div id="prepStatusPhone"></div><div id="prepNextPhone"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div><div class="ya-choices" id="motoChoicesPhone" aria-label="اختيار مسار موتوسيكل لمعاينته أو تدريب ورديته بالتاكسي"></div><div id="modesPhoneLines"></div></div>
+  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل ثم تدريب ورديتهما بالتاكسي شغالين، وسواقتهما نفسها لسه بتتبني.</span><div class="ya-nextstep" id="modesNextStepPhone"></div><div id="prepStatusPhone"></div><div id="prepNextPhone"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div><div class="ya-choices" id="motoChoicesPhone" aria-label="اختيار مسار موتوسيكل لمعاينته أو تدريب ورديته بالتاكسي"></div><div id="modesPhoneLines"></div></div>
   <div class="app" id="familyApp">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
     <button type="button" id="payFamily">ابعت طلبات البيت</button></div>
   <div class="app" id="neighborApp">🏢 <b>جيران العمارة:</b> <span id="neighborText">بنبص مين في المدخل…</span>
@@ -717,7 +724,7 @@
   <p id="pauseSummary">ملخص الوردية…</p>
   <p id="pauseStory" style="font-size:14px;line-height:1.8"></p>
   <div class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyPauseBarWrap"><i id="storyPauseBar" style="width:0%"></i></div>
-  <p id="modesNextStepPause" style="font-size:14px;line-height:1.8"></p>
+  <p class="ya-nextstep" id="modesNextStepPause"></p>
   <p id="pauseModes" style="font-size:14px;line-height:1.8"></p>
   <button type="button" id="resumeBtn">كمّل الوردية ▶</button>
   <button type="button" class="ya-journalBtn" id="journalPauseBtn" aria-expanded="false" aria-controls="journalPause" style="background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📚 دفتر الوردية: كل الفصول</button>
@@ -740,7 +747,7 @@
   <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية ولا ملفات صوت.</p>
   <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p>
-  <p id="modesNextStep" style="font-size:14.5px;line-height:1.8;text-align:right;background:#ffffff10;border:1px solid #4dd0e166;border-radius:14px;padding:10px 14px"></p>
+  <p class="ya-nextstep" id="modesNextStep"></p>
   <div class="ya-modes" id="modesGrid" aria-label="مودات اللعب وحالة كل مود">
     <section class="ya-mode"><h2>🚖 تاكسي <span class="ya-badge ok">قابل للعب</span></h2>
       <p>ركاب من الشارع والموبايل، عداد وبقشيش حسب راحة الراكب.</p></section>
@@ -771,7 +778,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r155 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r156 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -813,7 +820,7 @@ import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.m
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -2796,7 +2803,8 @@ function refreshStoryModes() {
   set('storyPhoneTitle', `حكاية الوردية — فصل ${st.index + 1}/${st.total} «${st.chapter.title}»: `);
   set('storyPhoneText', st.dayLine);
   set('storyPhoneGoal', '🎯 ' + st.goal);
-  set('prepPhoneGoal', prepGoalText(game.prep) + ' ' + motorcycleGoalText(game.motoPrep));
+  // لا prepPhoneGoal: كان يعيد هدفي المعاينة (~180 حرفًا) تحت الخطوة
+  // الجاية مباشرة في الموبايل، فالأزرار تنزل تحت طيات قبل ما تتلمس.
   const nextStep = modesNextStepText(game.prep, game.motoPrep); // خطوة جاية واحدة + عدّ المعاينات/التدريبات في البداية والموبايل والاستراحة
   set('modesNextStep', nextStep); set('modesNextStepPhone', nextStep); set('modesNextStepPause', nextStep);
   const prepText = (prep, noun) => prep.ready
@@ -3820,11 +3828,29 @@ function step(dt) {
   }
 
   /* المشاة: انتظار عند حافة الرصيف قبل دخول عبور فيه عربية قادمة (حزمة تمارا ب) */
-  let pedWaiting = 0, hornReacting = 0;
+  let pedWaiting = 0, hornReacting = 0, hornStepping = 0;
   const hornOn = !foot && !!(keys.KeyH || touch.hornHeld); // كلاكس فعلي كيبورد/لمس: المشاة القريبون يلتفتون للتاكسي
   const trafficFx = traffic.map(t => -Math.sin(t.heading));
   const trafficFz = traffic.map(t => -Math.cos(t.heading));
   for (const w of walkers) {
+    /* كلاكس قبل الحركة (موضع/وش الفريم اللي فات): الالتفات
+       والتنحّي الجانبي يدخلان إزاحة الفريم نفسه فالطور والوش
+       يتبعان الخطوة فعلًا. هدف بقرب التاكسي (كامل ≤7م ويتلاشى
+       عند 14م) وصعود/هبوط ناعم، وقيم فاسدة تتلاشى لصفر. */
+    w._yaw ??= w.vertical ? (w.dir > 0 ? 0 : Math.PI)
+      : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    const hornDx = player.pos.x - w.mesh.position.x, hornDz = player.pos.z - w.mesh.position.z;
+    const hornDist = Math.hypot(hornDx, hornDz);
+    const hornBearing = Math.atan2(hornDx, hornDz) - w._yaw;
+    const hornRelRaw = Math.atan2(Math.sin(hornBearing), Math.cos(hornBearing));
+    const hornRel = Number.isFinite(hornRelRaw) ? hornRelRaw : 0;
+    const hornTarget = hornOn && hornDist < 14 && Math.abs(hornRelRaw) < 2.2
+      ? clamp((14 - hornDist) / 7, 0, 1) : 0;
+    const hornDt = Number.isFinite(dt) ? clamp(dt, 0, .1) : 0;
+    const hornAmtPrev = Number.isFinite(w._hornAmt) ? w._hornAmt : 0;
+    w._hornAmt = hornAmtPrev + clamp(hornTarget - hornAmtPrev,
+      -hornDt * 2.5, hornDt * 6);
+    if (w._hornAmt > 0.5) hornReacting++;
     const nextS = w.s + w.dir * w.speed * dt;
     let hold = false, crossHold = false; // r79 انتظار عبور مستقل: تنحّي جانبي لا يلغيه
     for (const rc of roadCenters) {
@@ -3898,7 +3924,40 @@ function step(dt) {
     if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
     const prevWx = w.mesh.position.x, prevWz = w.mesh.position.z;
     { const off = w.sideOff || 0;
-      const wx = w.vertical ? w.lane + off : w.s, wz = w.vertical ? w.s : w.lane + off;
+      /* تنحّي كلاكس: خطوة جانبية بعيد عن التاكسي لحد 0.55م على
+         محور الرصيف، لا أثناء عبور (يكمل عبوره ويرفع إيده بس)
+         ولا فوق تنحّي جسم قائم، وزيادة الخطوة مرفوضة لو هتدخّله
+         مبنى/ماشي تاني/جسم التاكسي — يثبت مكانه ويلتفت بس. */
+      const curHornOff = Number.isFinite(w._hornOff) ? w._hornOff : 0;
+      let hornSign = 0;
+      if (w._hornAmt > .3 && !physicalHold
+          && roadCenters.every(rc => Math.abs(w.s - rc) > 7)) {
+        const playerLat = w.vertical ? player.pos.x : player.pos.z;
+        if (Number.isFinite(playerLat)) {
+          if (Math.abs(w.lane + off - playerLat) > .35)
+            hornSign = Math.sign(w.lane + off - playerLat);
+          else { let nearestRc = roadCenters[0];
+            for (const rc of roadCenters)
+              if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
+            hornSign = Math.sign(w.lane - nearestRc) || 1; } // تعادل: لبرّه الرصيف لا للطريق
+        }
+      }
+      let nextHornOff = physicalHold ? curHornOff // تجميد لا تلاشٍ ناحية الحاجب
+        : hornStepOffset(curHornOff, hornSign ? w._hornAmt : 0, hornSign, hornDt);
+      if (Math.abs(nextHornOff) > Math.abs(curHornOff)) {
+        const candLat = w.lane + off + nextHornOff;
+        const candX = w.vertical ? candLat : w.s, candZ = w.vertical ? w.s : candLat;
+        const blocked = colliders.some(c => candX > c.minX - .35 && candX < c.maxX + .35
+            && candZ > c.minZ - .35 && candZ < c.maxZ + .35)
+          || walkers.some(o => o !== w
+            && dist2(candX, candZ, o.mesh.position.x, o.mesh.position.z) < .30)
+          || dist2(candX, candZ, player.pos.x, player.pos.z) < 1.44;
+        if (blocked) nextHornOff = curHornOff;
+      }
+      w._hornOff = nextHornOff;
+      if (Math.abs(nextHornOff) > .25) hornStepping++;
+      const wx = w.vertical ? w.lane + off + nextHornOff : w.s,
+        wz = w.vertical ? w.s : w.lane + off + nextHornOff;
       w.mesh.position.set(wx, groundYAt(wx, wz, roadCenters), wz); }
     const dispX = w.mesh.position.x - prevWx, dispZ = w.mesh.position.z - prevWz;
     const disp = Math.hypot(dispX, dispZ);
@@ -3910,28 +3969,18 @@ function step(dt) {
     if (disp > 0.001) w._yaw = angleLerp(w._yaw,
       Math.atan2(dispX, dispZ), Math.min(1, dt * 8)); // وشّه لاتجاه مشيه الفعلي شامل التنحي
     w.mesh.rotation.y = w._yaw;
-    /* التفات للكلاكس: هدف بقرب التاكسي (كامل ≤7م ويتلاشى عند 14م)
-       واتجاهه النسبي، وصعود/هبوط ناعم فلا قفزة رأس ولا التفات
-       باقٍ بعد رفع الصباع. مسار/سرعة المشي لا يُلمسان. */
-    const hornDx = player.pos.x - w.mesh.position.x, hornDz = player.pos.z - w.mesh.position.z;
-    const hornDist = Math.hypot(hornDx, hornDz);
-    const hornBearing = Math.atan2(hornDx, hornDz) - w._yaw;
-    const hornRel = Math.atan2(Math.sin(hornBearing), Math.cos(hornBearing));
-    const hornTarget = hornOn && hornDist < 14 && Math.abs(hornRel) < 2.2
-      ? clamp((14 - hornDist) / 7, 0, 1) : 0;
-    w._hornAmt = (w._hornAmt || 0) + clamp(hornTarget - (w._hornAmt || 0),
-      -dt * 2.5, dt * 6);
-    if (w._hornAmt > 0.5) hornReacting++;
     if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) {
       if (actualSpeed > 0.15) poseWalk(w.mesh, w.phase, walkAmpForSpeed(actualSpeed),
         { lookYaw: hornRel, lookAmt: w._hornAmt });
       else { const scanYaw = Math.tanh(2.2 * Math.sin(performance.now() / 900 + w.phase)) * 0.62;
         poseIdle(w.mesh, performance.now() / 1000 + w.phase,
-          { lookYaw: scanYaw * (1 - w._hornAmt) + clamp(hornRel, -.85, .85) * w._hornAmt }); } // واقف عند العبور يبص يمين وشمال، والكلاكس يشد بصّته للتاكسي
+          { lookYaw: scanYaw * (1 - w._hornAmt) + clamp(hornRel, -.85, .85) * w._hornAmt,
+            lookAmt: w._hornAmt }); } // واقف عند العبور يبص يمين وشمال، والكلاكس يشد بصّته ويرفع إيده الحرة
     } // بعيد >90م: لا pose كل فريم
   }
   window.__tamaraPedWaiting = pedWaiting;
   window.__tamaraHornReact = hornReacting;
+  window.__tamaraHornStep = hornStepping;
 
   trafficHornTimer -= dt;
   if (trafficHornTimer <= 0) { trafficHornTimer = 9;
