@@ -100,3 +100,111 @@ export function planMinimapStatic(plan, roadCenters, medianSegments = [], S = 26
     rect('pier', X(br.x - 3.5), 0, 7 * k, 20 * k, '#90a4ae');
   return ops;
 }
+
+// ===== حزمة (ao) وجه05: علامات باينة مصرية على الشارع الرئيسي x=0 =====
+// كلها حتمية من الإحداثيات (hash) بلا rnd: توليد المدينة لا يتغير،
+// وكل عنصر {x,z,sx,sz,ry,shade,kind} يترسم في bucket الخطوط الحالي
+// نفسه (InstancedMesh + setColorAt) فصفر draw calls جديدة للدهان.
+// shade 0..1 يضرب لون lineMat الكريمي: 1=دهان جديد، ~0.55=ممسوح/مصفر.
+export const hash01 = (a, b = 0) => {
+  let h = Math.imul((a * 374761393 + b * 668265263) | 0, 1274126177);
+  h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000;
+};
+const wornShade = (a, b) => 0.52 + 0.48 * hash01(a, b); // لا أبيض نقي متكرر
+
+// داشات حارة ممسوحة: طول/عرض/إزاحة جانبية/درجة بتتغير داش داش،
+// وداش من كل ~9 مفقودة جزئيًا (طول 40%) كأن الدهان اتاكل من الكاوتش.
+export function planWornLaneDashes(roadCenters, city = 360, medianSegments = []) {
+  const out = [];
+  for (const c of roadCenters) for (const vertical of [true, false]) {
+    for (let s = -city / 2 + 4, k = 0; s < city / 2 - 2; s += 8, k++) {
+      if (roadCenters.some(rc => Math.abs(s - rc) < 10.5)) continue;
+      if (vertical && c === 0 && medianSegments.some(seg => s + 1.6 > seg.z0 && s - 1.6 < seg.z1)) continue;
+      const h1 = hash01(c * 3 + (vertical ? 1 : 2), k), h2 = hash01(k, c * 5 + (vertical ? 7 : 11));
+      const eaten = h1 > 0.88;
+      const len = (2.5 + 0.9 * h2) * (eaten ? 0.42 : 1);
+      const off = (h1 - 0.5) * 0.1; // انحراف دهان بسيط لا خط مسطرة
+      out.push({ x: vertical ? c + off : s, z: vertical ? s : c + off,
+        sx: vertical ? 0.26 + 0.05 * h2 : len, sz: vertical ? len : 0.26 + 0.05 * h2,
+        ry: 0, shade: wornShade(c + k, vertical ? 3 : 4), kind: eaten ? 'dash-eaten' : 'dash' });
+    }
+  }
+  return out;
+}
+
+// خطوط حواف: كانت قطع 40م صلبة عند ±5.85. دلوقتي مقاطع 5.4م بفجوة
+// تآكل 0.6م ودرجات مختلفة، وبتقف قبل الزيبرا (لا تخترق العبور)،
+// وعلى الرئيسي شريط أصفر متقطع ملاصق للرصيف (ممنوع وقوف مصري).
+export function planEdgeLines(roadCenters, roadW = 14) {
+  const out = [], edgeOff = roadW / 2 - 1.15; // 5.85 كما الحالي
+  for (const c of roadCenters) for (const vertical of [true, false])
+    for (let j = 0; j < roadCenters.length - 1; j++) {
+      const a = roadCenters[j] + 11.4, b = roadCenters[j + 1] - 11.4; // بره نطاق الزيبرا 7.3..10.7+وقف
+      for (const side of [-1, 1]) for (let s = a + 2.7, k = 0; s < b - 2; s += 6, k++) {
+        const h = hash01(c * 7 + side, j * 31 + k + (vertical ? 0 : 500));
+        out.push({ x: vertical ? c + side * edgeOff : s, z: vertical ? s : c + side * edgeOff,
+          sx: vertical ? 0.18 : 5.4, sz: vertical ? 5.4 : 0.18, ry: 0,
+          shade: 0.6 + 0.4 * h, kind: 'edge' });
+        if (vertical && c === 0) // أصفر الرصيف على الرئيسي بس
+          out.push({ x: side * (roadW / 2 - 0.28), z: s, sx: 0.22, sz: 5.4, ry: 0,
+            shade: 0.75 + 0.25 * h, kind: 'curb-yellow' });
+      }
+    }
+  return out;
+}
+
+// أسهم اتجاه مستقيمة على الرئيسي: حارة شرقية x=+3.4 رايحة شمال (-z)،
+// غربية x=-3.4 رايحة جنوب (+z) — نفس اتفاق أسهم اليوتيرن الحالية.
+// سهم قبل كل تقاطع بـ17.5م (ورا خط الوقف 12.2 بمسافة قراءة)،
+// ساق 3.4×0.42 + رأس شيفرونين مدوّرين، كلها قضبان في نفس bucket.
+export function planDirectionArrows(roadCenters) {
+  const out = [];
+  const arrow = (x, z, dir) => { // dir=+1 سفر +z، -1 سفر -z
+    out.push({ x, z, sx: 0.42, sz: 3.4, ry: 0, shade: 0.92, kind: 'arrow-shaft' });
+    for (const s of [-1, 1])
+      out.push({ x: x + s * 0.62, z: z + dir * 1.95, sx: 0.4, sz: 1.9,
+        ry: s * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
+  };
+  for (const cz of roadCenters) {
+    if (cz > Math.min(...roadCenters)) arrow(-3.4, cz - 17.5, 1);  // اقتراب جنوبي الاتجاه
+    if (cz < Math.max(...roadCenters)) arrow(3.4, cz + 17.5, -1);  // اقتراب شمالي الاتجاه
+  }
+  return out;
+}
+
+// منحدرات رصيف عند طرفي كل زيبرا على الرئيسي (وتعمم لأي تقاطع):
+// وتد خرساني عرضه = عمق نطاق الزيبرا 3.4م، عمقه 1.9م داخل الرصيف،
+// من ارتفاع الرصيف curbH لصفر عند الأسفلت، مع بلاطات تحذير صفراء
+// (قضبان دهان فوق المنحدر) وحافتين جانبيتين. المضيف يرسم الوتد
+// InstancedMesh واحدة بهندسة منشور؛ القضبان في bucket الدهان.
+export function planCurbRamps(roadCenters, roadW = 14, curbH = 0.15) {
+  const wedges = [], paint = [], c = zebraBandCenter(roadW);
+  for (const cz of roadCenters) for (const side of [-1, 1]) {
+    if (cz === Math.min(...roadCenters) && side === -1) continue;
+    if (cz === Math.max(...roadCenters) && side === 1) continue;
+    // عبور الرئيسي عند cz: الزيبرا عند z=cz±c، أطرافها x=±(roadW/2)
+    for (const xs of [-1, 1]) {
+      const x = xs * (roadW / 2 + 0.95);
+      wedges.push({ x, z: cz + side * c, sx: 1.9, sz: ZEBRA.bandDepth, h: curbH,
+        ry: xs > 0 ? Math.PI : 0, kind: 'curb-ramp' });
+      for (let i = -1; i <= 1; i++) // 3 قضبان تحذير صفراء على المنحدر
+        paint.push({ x: xs * (roadW / 2 + 0.45), z: cz + side * c + i * 1.05,
+          sx: 0.7, sz: 0.32, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
+    }
+  }
+  return { wedges, paint };
+}
+
+// تجميعة الرئيسي الجاهزة للمضيف: دهان (داشات+حواف+أسهم+تحذير منحدر)
+// + أوتاد منحدرات + زيبرا/وقف الحاليين بدرجة ممسوحة خفيفة.
+export function planMainStreetMarkings(roadCenters, roadW = 14, block = 60, medianSegments = []) {
+  const ramps = planCurbRamps(roadCenters, roadW);
+  const zebra = planCrosswalkMarkings(roadCenters, roadW, block)
+    .map((m, i) => ({ ...m, ry: 0, shade: m.kind === 'stop' ? 0.95 : 0.68 + 0.32 * hash01(i, 9) }));
+  return {
+    paint: [...planWornLaneDashes(roadCenters, 360, medianSegments),
+      ...planEdgeLines(roadCenters, roadW), ...planDirectionArrows(roadCenters),
+      ...ramps.paint, ...zebra],
+    wedges: ramps.wedges,
+  };
+}
