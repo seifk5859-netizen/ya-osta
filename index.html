@@ -147,6 +147,7 @@ import { buildCar } from './src/vehicles/car_model.mjs'; // موديل عربي�
 import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
+import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs'; // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
@@ -264,27 +265,14 @@ const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, transparent: 
     dummy.position.set(x, 0.04, z); dummy.quaternion.copy(flat); dummy.scale.set(sx, sz, 1);
     dummy.updateMatrix(); stripeMats.push(dummy.matrix.clone());
   };
-  // عبور مشاة على الجوانب الأربعة لكل تقاطع: 5 خطوط بيضاء بعرض الطريق
-  // استثناء الشمال: جانب cz=-180 الشمالي فوق بلاطة الكورنيش (z حتى -189.9) وعبور نحو البحر بلا رصيف مقابل، فلا زيبرا هناك.
-  const edge = Math.max(...roadCenters.map(Math.abs));
+  // عبور مشاة بمقاس واقعي (حزمة q، بند رفاعي seq492-8: الزيبرا كانت عملاقة):
+  // 11 خطًا 0.6م بفجوة 0.6 وعمق نطاق 3.4م (7.3..10.7) بدل 5 خطوط 1.4×2.6،
+  // وخط توقف على 12.2م بفجوة صافية ~1.28م. التخطيط النقي في markings.mjs
+  // (استثناء شمال الكورنيش وحارة الاقتراب فقط محفوظان هناك)، بلا rnd.
   let stopLines = 0;
-  for (const cx of roadCenters) for (const cz of roadCenters) {
-    for (const side of [-1, 1]) {
-      for (let i = -2; i <= 2; i++) {
-        if (!(cz === -edge && side === -1))
-          pushFlat(cx + i * 2.6, cz + side * (ROAD / 2 + 1.6), 1.4, 2.6); // عبور الشارع الرأسي
-        pushFlat(cx + side * (ROAD / 2 + 1.6), cz + i * 2.6, 2.6, 1.4); // عبور الشارع الأفقي
-      }
-      // خط توقف قبل الزيبرا في حارة الاقتراب فقط (سير يمين زي مصر: الرأسي +z حارته الغربية x-3.4 والأفقي +x حارته الجنوبية z+3.4)،
-      // على بعد 10.6م من مركز التقاطع (الزيبرا 7.3..9.9) ويمتد نصف عرض الطريق من المنتصف لحافة الرصيف.
-      // لا خط لاقتراب من خارج المدينة عند الحواف (لا طريق هناك، وشمالًا الكورنيش).
-      if (cz + side * BLOCK / 2 >= -edge - 1 && cz + side * BLOCK / 2 <= edge + 1 && !(cz === -edge && side === -1) && !(cz === edge && side === 1)) {
-        pushFlat(cx + side * 3.1, cz + side * 10.6, 5.6, 0.45); stopLines++; // اقتراب رأسي
-      }
-      if (!(cx === -edge && side === -1) && !(cx === edge && side === 1)) {
-        pushFlat(cx + side * 10.6, cz - side * 3.1, 0.45, 5.6); stopLines++; // اقتراب أفقي
-      }
-    }
+  for (const m of planCrosswalkMarkings(roadCenters, ROAD, BLOCK)) {
+    pushFlat(m.x, m.z, m.sx, m.sz);
+    if (m.kind === 'stop') stopLines++;
   }
   // أسهم يوتيرن مرسومة في حارة الاقتراب قبل كل فتحة جزيرة (نفس bucket
   // الزيبرا وlineMat، صفر draw calls جديدة): ساقان + وصلة + رأس سهم راجع.
@@ -2336,13 +2324,20 @@ function drawMinimap() {
     minimapStatic = document.createElement('canvas');
     minimapStatic.width = minimapStatic.height = S;
     const c = minimapStatic.getContext('2d');
-    c.fillStyle = '#17303f'; c.fillRect(0, 0, S, S);
-    c.strokeStyle = '#546e7a'; c.lineWidth = 5;
-    for (const r of roadCenters) {
-      c.beginPath(); c.moveTo((r + CITY / 2 + 20) * k, 0); c.lineTo((r + CITY / 2 + 20) * k, S); c.stroke();
-      c.beginPath(); c.moveTo(0, (r + CITY / 2 + 20) * k); c.lineTo(S, (r + CITY / 2 + 20) * k); c.stroke();
+    // حزمة q: شوارع بعرضها الحقيقي + بلاطات بلوكات + مباني بالأحياء + واجهات
+    // محلات + معالم (ميادين/جنينة/بنزينة/كباري/جزيرة/كورنيش) بدل شبكة فاضية.
+    // التخطيط النقي في markings.mjs ويترسم مرة واحدة هنا؛ النقط المتحركة فوقه.
+    for (const o of planMinimapStatic(city.plan, roadCenters, medianPlan.segments, S, CITY)) {
+      c.fillStyle = o.color;
+      if (o.shape === 'rect') { c.fillRect(o.x, o.y, o.w, o.h);
+        if (o.stroke) { c.strokeStyle = o.stroke; c.lineWidth = 1; c.strokeRect(o.x, o.y, o.w, o.h); } }
+      else if (o.shape === 'circle') { c.beginPath(); c.arc(o.x, o.y, o.r, 0, 7); c.fill(); }
+      else if (o.shape === 'diamond') { c.beginPath(); c.moveTo(o.x, o.y - o.r); c.lineTo(o.x + o.r, o.y);
+        c.lineTo(o.x, o.y + o.r); c.lineTo(o.x - o.r, o.y); c.closePath(); c.fill();
+        if (o.stroke) { c.strokeStyle = o.stroke; c.lineWidth = 1; c.stroke(); } }
+      else if (o.shape === 'line') { c.strokeStyle = o.color; c.lineWidth = o.lineWidth || 1;
+        c.setLineDash(o.dash || []); c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(o.x2, o.y2); c.stroke(); c.setLineDash([]); }
     }
-    c.fillStyle = '#1478a8'; c.fillRect(0, 0, S, 20 * k); // r65: البحر فوق الشوارع لحد حافة المدينة z=-CITY/2، الكورنيش لا يترسم في المية
   }
   const c = minimapCtx;
   c.drawImage(minimapStatic, 0, 0);
