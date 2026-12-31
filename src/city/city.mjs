@@ -1737,7 +1737,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
   let shopDisplays = 0, landmarkBoxes = 0; // طاولات عرض محلات + صناديق معالم (trim)
-  let shopBladeSigns = 0, shopBladeGlowTris = 0, identityFlatSegs = 0; // يفط عمودية + بلاط هوية r181
+  let shopBladeSigns = 0, shopBladeGlowTris = 0, identityFlatSegs = 0;
+  let shopShuttersClosed = 0, shopShuttersHalf = 0; // شيش محلات مقفول/نصف (سماح 17:45) // يفط عمودية + بلاط هوية r181
   // أنواع خدمية لها يافطة عمودية نصية من الأطلس (تحت)؛ تعريف واحد
   // مشترك حتى لا يحصل المحل على يافطتين عموديتين (سماح 14:30:
   // كانت 28 محلًا من 70 بيافطة لون بلا نص + يافطة نص معًا).
@@ -3240,7 +3241,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // .33م) بلا أطلس ولا draw calls. الشريحة 0.17م بخطوة 0.185م،
         // ألوان مجلفنة/مدهونة متناوبة خفيفة، سكتا جانب وقضيب قاع وقفل.
         if (cs) {
-          const topY = 2.95, botY = cs === 2 ? stallH - .02 : 1.42; // قاع المقفول يتبع القاعدة
+          const topY = 2.95, botY = cs === 2 ? .18 : 1.42; // قاع المقفول على وش الرصيف .18م (كان stallH-.02=.26-.34م ففجوة .08-.16م فوق الرصيف تبيّن القاعدة؛ سماح 17:45) والنصف ثابت 1.42م فوق سقف البضاعة 1.40م
+          if (cs === 2) shopShuttersClosed++; else shopShuttersHalf++;
           const shutC = [C(0x8d99a3), C(0x7e8b94), C(0x6f7d84)];
           // خطوة مضبوطة على الارتفاع فتنتهي آخر شريحة عند botY تمامًا،
           // لا تتجاوزه .165م وتترك القضيب عائمًا فوق الحافة (فحص agent03/10)
@@ -3251,7 +3253,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           put(b, u - W / 2 + .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
           put(b, u + W / 2 - .155, (topY + botY) / 2, .20, .1, topY - botY, .08, C(0x4a535a));
           put(b, u, botY + .06, .21, W - .02, .12, .09, C(0x3d454c)); // قضيب قاع على الحافة
-          if (cs === 2) put(b, u, .58, .245, .16, .22, .06, C(0x2b2f33)); // قفل يلامس وجه الشرائح .215
+          if (cs === 2) put(b, u, .29, .245, .16, .22, .06, C(0x2b2f33)); // قفل على قضيب القاع (.18-.30م) يلامس وجه الشرائح .215؛ كان مركز .58م عائمًا فوق القضيب بفجوة شرائح مكشوفة (سماح 17:45)
         } }
       // إطار اليافطة: 4 قضبان تتقدم عن وجهها، لونه الأغمق من خلفية/حروف سماح
       const bg = C(shop.signBg), fg = C(shop.signFg);
@@ -5450,7 +5452,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     landmarkBoxes, landmarkTris: landmarkBoxes * 10,
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
-    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, // 17:00 تحت قاع العارضة 3.22
+    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, shopShuttersClosed, shopShuttersHalf, shopShutterClosedBottomY: .18, shopShutterHalfBottomY: 1.42, shopShutterTopY: 2.95, shopShutterClosedSlats: 15, shopShutterHalfSlats: 9, shopShutterLockY: .29, // 17:45 قاع الشيش المقفول على الرصيف وقفله على قضيب القاع // 17:00 تحت قاع العارضة 3.22
     // عمق واجهة r199 في Mesh المباني القائم (صفر draws، يظهر Low)
     facadeDepthItems: facadeDepth.items.length,
     facadeDepthCornices: facadeDepth.cornices,
