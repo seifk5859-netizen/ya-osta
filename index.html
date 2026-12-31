@@ -127,8 +127,7 @@
   function fail(tag, msg) {
     lastErr = '[' + stamp() + '] ' + msg;
     errEl.hidden = false; errEl.textContent = '⚠️ آخر خطأ: ' + msg;
-    dot.hidden = false;
-    if (panel.hidden) btn.setAttribute('aria-label', 'فتح لوحة التشخيص واللوج، فيه خطأ متسجل'); // diagDot104 نقطة الخطأ بصرية بس: قارئ الشاشة لا يعرف إن فيه خطأ يستنى في اللوج
+    if (panel.hidden) { dot.hidden = false; btn.setAttribute('aria-label', 'فتح لوحة التشخيص واللوج، فيه خطأ متسجل'); } // diagDot105 خطأ واللوحة مفتوحة كان يولّع نقطة «غير مرئي» فتفضل حمرا بعد القفل واسم الزر يرجع عادي فيتناقضا نقطة الخطأ بصرية بس: قارئ الشاشة لا يعرف إن فيه خطأ يستنى في اللوج
     log(tag, msg);
     var e = repeatByKey[tag + '\u0000' + String(msg).slice(0,500)];
     if (e && e.count > 1) { lastErr += ' (×' + e.count + ')'; errEl.textContent += ' (×' + e.count + ' متكرر)'; }
@@ -315,7 +314,7 @@
     panel.hidden = !open;
     panel.style.display = open ? 'flex' : 'none';
     btn.setAttribute('aria-expanded', String(open));
-    btn.setAttribute('aria-label', open ? 'قفل لوحة التشخيص واللوج' : 'فتح لوحة التشخيص واللوج');
+    btn.setAttribute('aria-label', open ? 'قفل لوحة التشخيص واللوج' : (!dot.hidden ? 'فتح لوحة التشخيص واللوج، فيه خطأ متسجل' : 'فتح لوحة التشخيص واللوج')); // diagDot105 قفل اللوحة كان يمسح إعلان الخطأ من الاسم والنقطة لسه ظاهرة
     if (open) { dot.hidden = true; render(); log('DIAG', 'panel opened; ' + metricsText(metrics())); document.getElementById('yaDiagCopy').focus({ preventScroll: true }); }
     else if (hadFocus96) btn.focus({ preventScroll: true });
   }
@@ -673,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r104 · 2026-12-31'; // توحة جولة 104 فوق رأس b0fdb5a4de08: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r105 · 2026-12-31'; // توحة جولة 105 فوق رأس ee8f158de0ac: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2086,7 +2085,7 @@ function hudSet(id, prop, value) {
   const el = hudEls[id] ??= $(id);
   if (prop === 'text') el.textContent = value; else if (prop === 'aria') el.setAttribute('aria-valuenow', value); else el.style.width = value; // توحة: قيمة الشريط المسموعة تتحدث عند التغير بس زي العرض
 }
-let lastSpeedKmh = -1, lastGearTxt = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت
+let lastSpeedKmh = -1, lastGearTxt = '', lastSpeedAria105 = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت
 let gearboxMode = 'auto', manualGear = 1, engineStalled = false; // r71 seq432 فتيس، معلن قبل HUD — r87 كان مبلوعًا في تعليق r86 فغير معلن: ReferenceError في السواقة/HUD = تجميد سرعة 0
 let handbrakeOn = false, clutchPulseS = 0, stallTimerS = 0, driveWhyTxt = ''; // شريحة B: حالة فرامل يد ظاهرة في HUD + نبضة دبرياش تعشيق متسلسل + مهلة تبطيل
 function refreshHUD() {
@@ -2103,7 +2102,7 @@ function refreshHUD() {
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`); hudSet('energyBarWrap', 'aria', String(Math.round(clamp(game.energy, 0, 100))));
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
-  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } $('speed').setAttribute('aria-label', `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`); // liveRegion101 اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } } // speedAria105 اسم العداد كان يتكتب كل refreshHUD بلا حارس تغيّر عكس hudSet، كتابة DOM وقارئ شاشة على الفاضي اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
