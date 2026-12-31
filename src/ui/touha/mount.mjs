@@ -328,6 +328,7 @@ export function mountTouhaSlice(opts = {}) {
         audioFrame.rpm = hasAudio ? rpm : undefined; audioFrame.gear = gear; audioFrame.gearSound = !teleport; // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
         audioFrame.load = smoothLoad;
         audioFrame.cabin = fr.cabin ?? fr.insideCar ?? (foot ? 0 : hasAudio ? 0.72 : undefined);
+        audioFrame.engineDist = fr.engineDist;
         audioFrame.hornHeld = foot ? false : fr.hornHeld ?? inp?.hornHeld ?? false;
         audioFrame.ambience = fr.ambience ?? (foot ? 0.45 : 0.3 + Math.min(0.35, (Number.isFinite(speedAbs) ? speedAbs : 0) / 30 * 0.35));
         audioFrame.stamina = heroCtl.hero?.stamina;

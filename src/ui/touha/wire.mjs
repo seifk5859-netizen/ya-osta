@@ -333,7 +333,9 @@ function attachTouhaUiInner(opts = {}) {
       if (key !== null && seenDays.includes(key))
         return { ok: true, duplicate: true, familyNeed: game.familyNeed }; // رجوع ساعة d2→d1→d2 لا يحيي مدفوعًا
       if (key !== null) { phone.lastRolloverDay = key; phone.rolloverDays = [...seenDays, key].slice(-31); }
-      game.familyNeed = Math.min(1e9, Math.max(0, Math.ceil(num(need, game.familyNeed)))); // ceil زي التركيب/المزامنة: تقريب مختلف كان يغيّر الحاجة جنيهًا
+      const curNeed = Math.min(1e9, Math.ceil(Math.max(0, num(game.familyNeed, lastNeed))));
+      const curPaid = Math.min(curNeed, Math.floor(Math.max(0, num(game.familyPaid, lastPaid))));
+      game.familyNeed = Math.min(1e9, Math.max(0, Math.ceil(num(need, curNeed))) + (curNeed - curPaid)); // غير مدفوع امبارح يترحّل في المسار الحي زي phone-state، لا يتلغي منتصف الليل
       game.familyPaid = 0; lastPaid = 0; resync(); announceDeath(); if (destroyed) return { ok: false, reason: 'destroyed' }; // موت خارجي قبل اليوم الجديد يتبلّغ لا يستنى sync
       if (phone.inbox) delete phone.inbox.family; if (phone.unread) phone.unread.family = 0; if (phone.history) phone.history.family = []; hud.resetConfirms?.(); hud.notifyChanged(); // رسالة وسجل وتأكيد إرسال امبارح لا يعيشوا ليوم جديد
       safe(persist); return { ok: true, familyNeed: game.familyNeed };
@@ -398,7 +400,7 @@ function attachTouhaUiInner(opts = {}) {
     syncAudio(aIn = {}) { // كل فريم عند المضيف: موتور/كلاكس مستمر من صوت توحة وحده
       if (destroyed || !aIn || typeof aIn !== 'object') return false;
       // حقول محلية لا كائن/مصفوفة مفاتيح كل فريم؛ getter رامٍ في حقل لا يوقع فريم الصوت كله
-      let engineOn, rpm, load, gearIn, gearSound, hornHeld, ambience, cabin, stamina;
+      let engineOn, rpm, load, gearIn, gearSound, hornHeld, ambience, cabin, stamina, engineDist;
       try { engineOn = aIn.engineOn; } catch {}
       try { rpm = aIn.rpm; } catch {}
       try { load = aIn.load; } catch {}
@@ -408,6 +410,7 @@ function attachTouhaUiInner(opts = {}) {
       try { ambience = aIn.ambience; } catch {}
       try { cabin = aIn.cabin; } catch {}
       try { stamina = aIn.stamina; } catch {}
+      try { engineDist = aIn.engineDist; } catch {}
       engineOn = boolVal(engineOn); hornHeld = boolVal(hornHeld); // 'false' يطفي الموتور و'true' يمسك الكلاكس، وفاسد = غير مصرّح
       rpm = Math.abs(rpm) === Infinity ? rpm : num(rpm, NaN); load = Math.abs(load) === Infinity ? load : num(load, NaN); ambience = saved01(ambience) ?? NaN; stamina = num(stamina, NaN); // أرقام dataset النصية وInfinity تمشي زي gear/clamp01
       { const cb = boolVal(cabin); if (cb !== undefined) cabin = cb ? 1 : 0; else if (cabin !== undefined) cabin = saved01(cabin) ?? NaN; }
@@ -416,8 +419,10 @@ function attachTouhaUiInner(opts = {}) {
       const gearRaw = (typeof gearIn === 'number' || (typeof gearIn === 'string' && gearIn.trim() !== '')) ? Number(gearIn) : NaN; if (paused) { if (Number.isFinite(gearRaw)) lastGear = Math.min(5, Math.max(-1, Math.trunc(gearRaw))); if (cabin !== undefined && Number.isFinite(cabin)) lastCabin = clamp01(cabin); return false; } // نقلة أثناء البوز لا ترن بعد الفك، وكابينته تتسجل وتتطبق عند الفك
       let ok = false; const gear = Number.isFinite(gearRaw) ? Math.min(5, Math.max(-1, Math.trunc(gearRaw))) : null;
       if (cabin !== undefined && Number.isFinite(cabin)) { lastCabin = clamp01(cabin); try { snd.setCabin?.(lastCabin); } catch {} }
-      try { if (engineOn === true && lastEngineOn === false) safe(() => snd.sfx?.('starter')); if (engineOn !== undefined) lastEngineOn = !!engineOn; if (engineOn === false) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(rpm)) { gearOpts.gear = gear; ok = !!snd.setEngine?.(rpm, Number.isFinite(load) ? load : undefined, gearOpts); } } catch {} // مارش عند انتقال التشغيل بس // engineOn:false يسكّت الموتور فورًا لا زنّة سلانسيه على الرجلين
-      if (gear !== null && lastGear !== null && gear !== lastGear && engineOn !== false && gearSound !== false) safe(() => snd.sfx?.('gear')); // نقلة حقيقية تصوّت مرة، أول قراءة لا
+      const dist = (typeof engineDist === 'number' || (typeof engineDist === 'string' && engineDist.trim() !== '')) ? Number(engineDist) : NaN;
+      const audible = !(Number.isFinite(dist) && dist >= 25); // بعيد عن التاكسي: سكوت بلا تصفير لاتش الإشعال فالرجوع بلا مارش
+      try { if (engineOn === true && lastEngineOn === false && audible) safe(() => snd.sfx?.('starter')); if (engineOn !== undefined) lastEngineOn = !!engineOn; if (engineOn === false || !audible) ok = !!snd.stopEngine?.() || true; else if (Number.isFinite(rpm)) { gearOpts.gear = gear; gearOpts.gain = Number.isFinite(dist) && dist > 0 ? 1 / (1 + dist / 6) : 1; ok = !!snd.setEngine?.(rpm, Number.isFinite(load) ? load : undefined, gearOpts); } } catch {} // مارش عند انتقال التشغيل بس
+      if (gear !== null && lastGear !== null && gear !== lastGear && engineOn !== false && gearSound !== false && audible) safe(() => snd.sfx?.('gear')); // نقلة حقيقية تصوّت مرة، أول قراءة لا
       if (gear !== null) lastGear = gear;
       try { if (typeof hornHeld === 'boolean') ok = !!snd.setHorn?.(hornHeld) || ok; } catch {}
       try { if (Number.isFinite(ambience)) ok = !!snd.setAmbience?.(lastAmbience) || ok; } catch {} // أجواء من نفس نداء الفريم

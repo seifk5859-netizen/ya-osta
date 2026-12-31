@@ -1058,3 +1058,12 @@ console.log(`touha touch tests round61: ${n}/${n} passed`);
   ok(!tc62.includes('*52/248') && tc62.includes('*52/224'), 'r62 button cap without phantom third small button');
 }
 console.log(`touha touch tests round62: ${n}/${n} passed`);
+
+// جولة 63: شريط landscape ضيق 401-447 زر 48 كامل
+{
+  const fs63 = await import('node:fs');
+  const tc63 = fs63.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(tc63.includes('max-width:447px') && tc63.includes('(100vw - 160px'), 'r63 narrow landscape 401-447 keeps 48px buttons');
+  for (const w of [401, 422, 447]) { const btn = Math.min(48, (w - 160) * 48 / 212); ok(btn >= 48 - 1e-9 && w - 152 - 212 >= 8, `r63 ${w}x390 button 48 + middle gap >=8`); }
+}
+console.log(`touha touch tests round63: ${n}/${n} passed`);

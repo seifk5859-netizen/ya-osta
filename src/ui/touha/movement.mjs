@@ -500,17 +500,18 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // مشية: الطور يتقدم بالمسافة المقطوعة فعليًا (لا سرعة×زمن: دفع حائط لا يولّد
   // خطوات) مقسومة على طول خطوة متصل مع السرعة. الوقوف يجمد الطور لا يصفّره
   // فلا تقفز الركبة، والإيقاع ينحسر بسلاسة لصفر.
-  const strideLen = strideLengthFor(speed);
+  const dispRate = step > 0 ? Math.hypot(state.x - startX, state.z - startZ) / step : speed; // دفع عربية: إزاحة فعلية لا سرعة مخزنة مقصوصة
+  const gaitSpeed = Math.min(Math.max(speed, dispRate), SPEEDS.run); const strideLen = strideLengthFor(gaitSpeed); // مدفوع: طول خطوة جري لا مشي
   let footfalls = 0;
   const turningInPlace = target > 0 && speed <= 0.35 && Math.abs(turnDiff) > 0.1 && Math.abs(state.turnRate) > 0.2;
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     state.gaitPhase += state.moving
-      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), (escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, strideLen * 0.9)))) / strideLen // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة واحدة لا 14 خطوة/ث
+      ? Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(speed * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen // دفع أسرع من الجري: خطوات بسقف جري لا 15.8/ث // تصحيح سباون لا يولّد خطوة، ودفع عربية خطوة واحدة لا 14 خطوة/ث
       : Math.abs(state.turnRate) * step / Math.PI;
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = state.moving ? speed / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / Math.PI) : 0;
+  const cadenceTarget = state.moving ? Math.min(dispRate, SPEEDS.run) / strideLen : turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / Math.PI) : 0;
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;
   // تعب: الجري يستهلك، والاسترجاع واقفًا أسرع من ماشيًا (كانا متساويين)
@@ -520,6 +521,6 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const effort = (wantRun || speed > SPEEDS.walk) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
-                             : (wantRun && target > SPEEDS.walk ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step)));
+                             : (wantRun && target > SPEEDS.walk ? 0 : dispRate > SPEEDS.walk ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
   return fillResult(out, state, speed, hit, footfalls);
 }

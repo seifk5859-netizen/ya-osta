@@ -952,7 +952,7 @@ ui26.rolloverDay(500); // المبلغ اتغير
 act26.click(); // ضغطة واحدة لا تبعت 500 بلا تأكيد عليه
 ok(g26.money === 1000 && g26.familyPaid === 0, 'r26 confirm bound to amount: changed amount needs new confirm');
 act26.click();
-ok(g26.money === 500 && g26.familyPaid === 500, 'r26 second confirm sends new amount');
+ok(g26.money === 320 && g26.familyPaid === 680, 'r63 second confirm sends 500 + 180 unpaid carried (was forgiven)');
 apps26.children.find(b => b.dataset.app === 'job').click(); ui26.notify('family', 'طلبات امبارح');
 ok(ui26.phone.inbox.family && ui26.phone.unread.family >= 1, 'r26 family inbox set');
 ui26.rolloverDay(200);
@@ -3701,3 +3701,38 @@ console.log(`touha ui tests round61: ${n}/${n} passed`);
   ok(hc62.includes('canRunIn !== false'), 'r62 hunger gate applies to touch run');
 }
 console.log(`touha ui tests round62: ${n}/${n} passed`);
+
+// جولة 63: كود مبلوع في تعليقات (hero.x/قيد سداد)، ترحيل بيت حي، فرملة مرور، سلانسيه بالبعد
+{
+  const fs63 = await import('node:fs');
+  const idx63 = fs63.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const swallowed63 = idx63.split('\n').filter(l => /\/\/.*\b(if|for|const|return)\b.*[;{(]/.test(l) && !l.includes('http'));
+  ok(swallowed63.length === 0, 'r63 no code swallowed in // comments: ' + swallowed63.slice(0,2).join(' | '));
+  ok(/^\s*x: clean\(savedHero\.x, 'heroX'/m.test(idx63), 'r63 hero.x actually persisted');
+  ok(idx63.includes("ledger?.('أجرة مشوار', payout - debtPaid)") && /^\s*if \(debtPaid > 0\) slice\?\.ledger/m.test(idx63), 'r63 fare ledger net + debt entry live');
+  ok(idx63.includes('Math.sqrt(12 * (gap - .8))') && idx63.includes('applyTrafficBrakes(); // IDM'), 'r63 traffic brake curve consistent + reapplied after IDM');
+  ok(idx63.includes('sliceFrame.engineDist'), 'r63 engine distance from hero to taxi');
+  const wire63 = fs63.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire63.includes('curNeed - curPaid') && wire63.includes('dist >= 25'), 'r63 wire carries unpaid family + silences far idle');
+  const hud63 = fs63.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(!hud63.includes('panel.offsetHeight || 0'), 'r63 measureKey no forced layout read');
+  const G63 = await import('../src/ui/touha/grips.mjs');
+  const anim63 = G63.createGripAnimator('none'); anim63.setGrip('bag', 0.28);
+  let prev63 = anim63.pose().pinky, vel63 = 0;
+  for (let i = 0; i < 54; i++) { const p = anim63.update(1/240).pose.pinky; vel63 = (p - prev63) * 240; prev63 = p; }
+  anim63.setGrip('steering', 0.28);
+  const velAfter63 = (anim63.update(1/240).pose.pinky - prev63) * 240;
+  ok(Math.abs(velAfter63) > Math.abs(vel63) * 0.5, `r63 grip interrupt at target value keeps velocity (${vel63.toFixed(2)}->${velAfter63.toFixed(2)})`);
+  const M63 = await import('../src/ui/touha/movement.mjs');
+  const hero63 = M63.createHeroState(); hero63.stamina = 0.5;
+  let steps63 = 0;
+  for (let i = 0; i < 360; i++) { const box = { minX: hero63.x - 1, maxX: hero63.x + 1, minZ: hero63.z - 2.35, maxZ: hero63.z + 2.35, dynamic: true, vx: 12, vz: 0 };
+    steps63 += M63.stepHero(hero63, { x: 0, z: 0 }, 1/60, [], [box]).steps; }
+  ok(steps63 <= 24 && hero63.stamina <= 0.51, `r63 pushed hero footsteps capped + no stamina recovery (${steps63} steps)`);
+  const H63 = await import('../src/ui/touha/hero-controller.mjs');
+  const ctl63 = H63.createHeroController({});
+  const evil63 = {}; Object.defineProperty(evil63, 'phone', { get() { throw new Error('host getter'); } });
+  let threw63 = false; try { ctl63.step(1/60, evil63); } catch { threw63 = true; }
+  ok(!threw63, 'r63 hero step survives throwing phone getter');
+}
+console.log(`touha ui tests round63: ${n}/${n} passed`);

@@ -66,7 +66,7 @@ export function createHeroController(opts = {}) {
   apply();
   function syncPhoneInner(phone) { // كل فريم من touha.phone: موت بطارية/غلق خارجي يُلقط بلا انتظار callback
     if (destroyed || !phone || typeof phone !== 'object') return false;
-    const open = hostBool(safe(() => phone.open)) && !batteryDead(phone); // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
+    const open = hostBool(safe(() => phone.open)) && safe(() => !batteryDead(phone)) === true; // بطارية getter رامٍ = ميتة لا استثناء للمضيف // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
     if (open) { gearLeft = 0; doorLeft = 0; } // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله
@@ -140,7 +140,7 @@ export function createHeroController(opts = {}) {
       const f = (frame && typeof frame === 'object') ? frame : {};
       if (destroyed) return fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
         grip: gripNow(), mode, pose: animator.pose(), poses: posePair(), hands: null }); // تدمير نهائي: لا apply يعيد تعطيل اللمس
-      if (f.phone) syncPhoneInner(f.phone); // بلا this: فكّ step من الكائن لا يوقع اللعبة // مزامنة موبايل حتى أثناء إيقاف المضيف: قفله لا يسيب لمسًا معطّلًا بعد الرجوع
+      let phoneIn; try { phoneIn = f.phone; } catch {} if (phoneIn) syncPhoneInner(phoneIn); // بلا this: فكّ step من الكائن لا يوقع اللعبة // مزامنة موبايل حتى أثناء إيقاف المضيف: قفله لا يسيب لمسًا معطّلًا بعد الرجوع
       if (!hostEnabled) return fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
         grip: gripNow(), mode, pose: animator.pose(), poses: posePair(), hands: null }); // قائمة/إيقاف المضيف تجمّد الحركة والمسكة، لا اللمس بس
       if (gearLeft > 0) { gearLeft -= dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0)); // Infinity سقف لا تجميد فتيس // زمن حقيقي كالحركة: فريم بطيء لا يطوّل مسكة الفتيس
@@ -157,7 +157,7 @@ export function createHeroController(opts = {}) {
         hero.cadence = fin0(hero.cadence) * Math.exp(-dStep / 0.15); if (hero.cadence < 0.01) hero.cadence = 0;
         hero.turnRate = 0; hero.ax = 0; hero.az = 0; hero.vx = 0; hero.vz = 0; hero.moving = false; // مسكة موبايل في العربية canWalk: سرعة جري قديمة كانت تنزلق بعد النزول 1.49م
         // قاعد: لا مشي، بس المسكة بتتحرك لشكلها
-        const g = gripNow(), wh = f.wheel ? steeringHands(f.wheel.center, f.wheel.angle, f.wheel.radius) : null;
+        const g = gripNow(); let wheelIn; try { wheelIn = f.wheel; } catch {} let wh = null; if (wheelIn) { try { wh = steeringHands(wheelIn.center, wheelIn.angle, wheelIn.radius); } catch {} }
         const r = fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
                  grip: g, mode, pose: pose.pose, poses: { left: poseL.pose, right: pose.pose } });
         r.hands = !wh ? null : g === 'steering' ? wh : { ...wh, right: null }; return r; } // فتيس/موبايل: شمال على الطارة ويمين مشغولة، لا اختفاء اليدين
@@ -180,13 +180,14 @@ export function createHeroController(opts = {}) {
       let canRunIn; try { canRunIn = f.canRun; } catch {}
       inputScratch.run = (useTi ? hostBool(ti?.run) : kbRun) && canRunIn !== false && canRunIn !== 'false'; // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
-      const r = stepHero(hero, inputScratch, dt, f.colliders ?? [], f.dynamicColliders ?? []);
+      let colIn, dynIn, surfIn; try { colIn = f.colliders; } catch {} try { dynIn = f.dynamicColliders; } catch {} try { surfIn = f.surface; } catch {}
+      const r = stepHero(hero, inputScratch, dt, colIn ?? [], dynIn ?? []);
       hero._hitLatch = !!r.hit;
       if (r.hit && !wasHit) { try { audio?.sfx?.('click'); } catch {} try { touch?.buzz?.(18); } catch {} }
       if (hero.exhausted) { try { touch?.clearRunLatch?.(); } catch {} }
       const interval = r.stepInterval > 0 ? r.stepInterval : (r.speed > 1.4 ? 0.3 : 0.51);
       for (let i = 0; i < Math.min(3, r.steps ?? (r.stepped ? 1 : 0)); i++)
-        try { audio?.step?.(r.speed, i * interval, f.surface); } catch {} // فاصل إيقاع فعلي + سطح من المضيف
+        try { audio?.step?.(r.speed, i * interval, surfIn); } catch {} // فاصل إيقاع فعلي + سطح من المضيف
       return { ...r, grip: gripNow(), mode, pose: pose.pose, poses: { left: poseL.pose, right: pose.pose }, hands: null }; // gripNow لا hero.grip: مسكة باب ظاهرة رغم إن حركة المشي على none
     },
     destroy() { // اللمس يرجع لمضيفه مفعّلًا: لا تحكم ميت بعد التدمير

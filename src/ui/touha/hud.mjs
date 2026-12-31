@@ -458,7 +458,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       + (phone.open?'1':'0') + phone.app + (chargeRow.hidden?'1':'0') + (jobRow.hidden?'1':'0')
       + (offerRow.hidden?'1':'0') + (action.hidden?'1':'0') + (msg.textContent?'1':'0') + hostGen
       + '|' + bannerText.textContent.length + '|' + stripText.textContent.length
-      + '|' + navPill.textContent.length + '|' + (panel.hidden ? 0 : (panel.offsetHeight || 0)); // طول دقيق لا دلو 16: سطر التفاف داخل الدلو كان يركّب البانر فوق الشريط // دلاء16 حرفًا: التفاف سطر داخل دلو boolean قديم كان يسيب توست/شريط على موضع مقاس قديم
+      + '|' + navPill.textContent.length + '|' + view.textContent.length + '|' + msg.textContent.length; // وكلاء رخيصة بدل panel.offsetHeight: مفتاح القياس نفسه كان يفرض layout كل sync والموبايل مفتوح // طول دقيق لا دلو 16: سطر التفاف داخل الدلو كان يركّب البانر فوق الشريط // دلاء16 حرفًا: التفاف سطر داخل دلو boolean قديم كان يسيب توست/شريط على موضع مقاس قديم
     if (measureKey !== lastMeasureKey) { lastMeasureKey = measureKey;
       if (!banner.hidden && phone.open) { const ph = panel.offsetHeight; // سقف فوق عنقودي المشي: بانر يركب أسفل لوحة قابلة للتمرير ولا يغطي أزرار المشي
         setTop(banner, ph ? `max(calc(72px + env(safe-area-inset-top,0px)),min(calc(${72 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 190px - (var(--td-scale,1) - 1)*112px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
@@ -474,7 +474,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         const bh = banner.offsetHeight;
         setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); }
       else { if (banner.style.maxHeight) banner.style.maxHeight = ''; if (strip.style.maxHeight) strip.style.maxHeight = ''; setTop(strip, ''); }
-      const toastEl = doc.getElementById?.('toast'); if (toastEl) { const under = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, !navPill.hidden ? (navPill.offsetTop||0)+(navPill.offsetHeight||0)+8 : 0, phone.open && !panel.hidden ? (panel.offsetTop||64)+(panel.offsetHeight||0)+8 : 0); setTop(toastEl, under ? under+'px' : ''); } } // توست تحت اللوحة المفتوحة كمان لا فوق أزرار التطبيقات // توست تحت البانر/الشريط/حبة الهدف لا فوق أي نص شغال
+      const toastEl = doc.getElementById?.('toast'); if (toastEl) { const under = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, !navPill.hidden ? (navPill.offsetTop||0)+(navPill.offsetHeight||0)+8 : 0, phone.open && !panel.hidden ? (panel.offsetTop||64)+(panel.offsetHeight||0)+8 : 0); setTop(toastEl, under ? under+'px' : ''); const vw2 = win.innerWidth, vh2 = win.innerHeight; const overCluster = vw2 <= 640 && vh2 > 420 && under + (toastEl.offsetHeight || 44) > vh2 - 228; toastEl.style.left = overCluster ? 'auto' : ''; toastEl.style.right = overCluster ? 'calc(8px + env(safe-area-inset-right,0px))' : ''; } } // بانر+شريط عند سقفيهما: التوست للعمود الأيمن بدل حجب زرّي التوجيه } // توست تحت اللوحة المفتوحة كمان لا فوق أزرار التطبيقات // توست تحت البانر/الشريط/حبة الهدف لا فوق أي نص شغال
     return true;
   }
 
@@ -516,7 +516,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       doc.removeEventListener?.('keydown', onKey);
       try { win.removeEventListener?.('resize', onResize); } catch {}
       if (hornDocRelease) { doc.removeEventListener?.('pointerup', hornDocRelease); doc.removeEventListener?.('pointercancel', hornDocRelease); hornDocRelease = null; } // لا تسريب إغلاق يحتفظ بـaudio/phone
-      try { const t = doc.getElementById?.('toast'); if (t) t.style.top = ''; } catch {} // توست المضيف لا يفضل منزاحًا بموضع مقاس قديم بعدنا
+      try { const t = doc.getElementById?.('toast'); if (t) { t.style.top = ''; t.style.left = ''; t.style.right = ''; } } catch {} // توست المضيف لا يفضل منزاحًا بموضع مقاس قديم بعدنا
       btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.(); strip.remove?.(); navPill.remove?.(); stam.remove?.(); createdStyle?.remove?.();
     },
   };

@@ -288,9 +288,11 @@ export function createAudioEngine(opts = {}) {
       const rpm = clamp01(rpm01), load = clamp01(load01), t = ctx.currentTime;
       const gearRaw = (opts && typeof opts === 'object' && (typeof opts.gear === 'number' || (typeof opts.gear === 'string' && opts.gear.trim() !== ''))) ? Number(opts.gear) : NaN; // null/''/true لا تصبح مور/غيار1
       const gear = Number.isFinite(gearRaw) ? Math.min(5, Math.max(-1, Math.trunc(gearRaw))) : null; // -1 ريفرس، 0 مور، 1..5
+      const gainRaw = (opts && typeof opts === 'object' && (typeof opts.gain === 'number' || (typeof opts.gain === 'string' && opts.gain.trim() !== ''))) ? Number(opts.gain) : NaN;
+      const distGain = Number.isFinite(gainRaw) ? clamp01(gainRaw) : 1; // بعد البطل عن التاكسي يخفت السلانسيه
       // عتبة تغيير: نداء كل فريم بنفس القيم لا يراكم أحداث أتمتة على العقد
       lastEngineCall = nowMs; // النداء نفسه دليل حياة: ثبات rpm لا يقتل الموتور
-      if (engine && Math.abs(rpm - engine.rpm) < 0.012 && Math.abs(load - engine.load) < 0.012 && gear === (engine.gear ?? null)) return true;
+      if (engine && Math.abs(rpm - engine.rpm) < 0.012 && Math.abs(load - engine.load) < 0.012 && gear === (engine.gear ?? null) && Math.abs(distGain - (engine.distGain ?? 1)) < 0.02) return true;
       if (engine && gear === (engine.gear ?? null) && nowMs - (engine.autoAt ?? 0) < 50) return true; // لا تخزين قيمة غير مطبقة: عتبة الثبات كانت تبتلع آخر دعسة مستقرة للأبد // أتمتة 20/ث تكفي مع ثوابت تنعيم 0.05-0.09
       let made = null;
       try {
@@ -329,14 +331,14 @@ export function createAudioEngine(opts = {}) {
         engine.osc.frequency.setTargetAtTime(f, t, 0.05);
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime((320 + rpm * 1500 + load * 700) * (1 - cabin * 0.35), t, 0.08);
-        engine.g.gain.setTargetAtTime((0.035 + load * (gear === 0 ? 0.025 : 0.05) + rpm * 0.02) * (1 - cabin * 0.18), t, 0.09); // مور: دعسة حرة أخف عادمًا من شد غيار
+        engine.g.gain.setTargetAtTime((0.035 + load * (gear === 0 ? 0.025 : 0.05) + rpm * 0.02) * (1 - cabin * 0.18) * distGain, t, 0.09); // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(18, f * 0.5), t, 0.05);
-          engine.depth?.gain.setTargetAtTime(0.008 + load * (gear === 0 ? 0.012 : 0.02) + (1 - rpm) * 0.008, t, 0.08); } catch {}
+          engine.depth?.gain.setTargetAtTime((0.008 + load * (gear === 0 ? 0.012 : 0.02) + (1 - rpm) * 0.008) * distGain, t, 0.08); } catch {}
         try { engine.noiseFilter?.frequency.setTargetAtTime((300 + rpm * 900 + load * 500 + (gear === -1 ? 650 : 0)) * (1 - cabin * 0.4), t, 0.08); // ريفرس: صفارة تروس فوق العادم
-          engine.noiseGain?.gain.setTargetAtTime((0.006 + load * (gear === 0 ? 0.01 : 0.02) + rpm * 0.012 + (gear === -1 ? 0.008 : 0)) * (1 - cabin * 0.55), t, 0.09); } catch {}
-        engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.autoAt = nowMs; lastEngineCall = nowMs;
+          engine.noiseGain?.gain.setTargetAtTime((0.006 + load * (gear === 0 ? 0.01 : 0.02) + rpm * 0.012 + (gear === -1 ? 0.008 : 0)) * (1 - cabin * 0.55) * distGain, t, 0.09); } catch {}
+        engine.rpm = rpm; engine.load = load; engine.gear = gear; engine.distGain = distGain; engine.autoAt = nowMs; lastEngineCall = nowMs;
         if (!engineWatch && typeof setInterval === 'function') {
           // المضيف وقف النداء (بوز/تبويب مخفي/نزول من العربية): الموتور يسكت بدل الزنّ للأبد
           engineWatch = setInterval(() => { if (engine && Date.now() - lastEngineCall > 1500) stopEngine(); }, 250);

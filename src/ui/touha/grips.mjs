@@ -440,8 +440,13 @@ export function createGripAnimator(initial = 'none') {
   const begin = (name, d) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
-    for (const k of POSE_KEYS) { const capV = d > 0 ? 2 * Math.abs(target[k] - f[k]) / d : 0;
-      vel0[k] = Math.min(capV, Math.max(-capV, v[k])); }
+    for (const k of POSE_KEYS) { // خفض أدنى فقط لبقاء Hermite داخل الحد: سقف المسافة كان يجمّد إصبعًا صادف الهدف بسرعة 1.69/ث
+      const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : 1, Math.max(f[k], target[k]) + 0.08), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : 0, Math.min(f[k], target[k]) - 0.08); // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
+      const inside = s => { for (let i = 0; i <= 32; i++) { const u = i / 32;
+        const val = (2*u**3-3*u**2+1)*f[k] + (u**3-2*u**2+u)*d*v[k]*s + (-2*u**3+3*u**2)*target[k];
+        if (val < lo - 1e-9 || val > hi + 1e-9) return false; } return true; };
+      let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
+      vel0[k] = v[k] * s; }
     from = f;
     toName = name;
     duration = d;
