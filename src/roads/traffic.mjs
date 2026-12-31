@@ -1012,7 +1012,23 @@ export function parkBrakeLight(state) {
 export function resumeBrakeLight(state, hold, accel, speed, type) {
   const parked = parkBrakeLight(state);
   const moto = type === 'motorcycle';
-  const lit = (hold === 'hold' && Number.isFinite(speed) && speed >= 0 && speed < 0.6)
+  // r274 (تامر): فرملة قوية أثناء الحركة دواسة مداسة يقينًا مهما
+  // كانت حالة القيد: free بسرعة 8 وaccel=-1.5 كان يرجع level=0
+  // ويصعد 8/ث (8 فريمات عند 60FPS) كأن الفرملة بدأت لحظة ظهوره،
+  // وهو نفس عيب r271 خارج hold/creep. العتبة هي عتبة إضاءة
+  // brakeLightStep نفسها بصرامة < (مساواة -0.6/-0.4 لا تولع،
+  // اتساقًا مع شريط الهيستيريسيس)، وspeed>=stopped فالواقف free
+  // لا يرجع مولعًا كمركون، وhold بقائمة بيضاء فالقيمة الغريبة
+  // لا تولع، وfinite صريح فلا -Infinity ولا سلاسل تُكرَه أرقامًا.
+  // شريط creep بين creepOn وcreepOff يبقى مفتوحًا: حالته قبل
+  // الإخفاء اتصفّرت في park ولا تُخمَّن من accel وحده.
+  const knownHold = hold === 'hold' || hold === 'creep' || hold === 'free'
+    || hold === null || hold === undefined;
+  const hardBraking = knownHold && Number.isFinite(accel) && Number.isFinite(speed)
+    && speed >= BRAKE_LIGHT.stopped
+    && accel < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on);
+  const lit = hardBraking
+    || (hold === 'hold' && Number.isFinite(speed) && speed >= 0 && speed < 0.6)
     || (hold === 'creep' && Number.isFinite(speed) && speed >= 0 && speed < 1.5
       && Number.isFinite(accel)
       && accel < (moto ? BRAKE_LIGHT.creepMotoOn : BRAKE_LIGHT.creepOn));
