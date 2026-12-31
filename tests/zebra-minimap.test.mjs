@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ZEBRA, zebraSpan, planCrosswalkMarkings, planMinimapStatic, planMainStreetMarkings } from '../src/roads/markings.mjs';
+import { ZEBRA, zebraSpan, planCrosswalkMarkings, planMinimapStatic, planMainStreetMarkings, planCornerBollards } from '../src/roads/markings.mjs';
 import { planCity } from '../src/city/city.mjs';
 
 const CENTERS = [-180, -120, -60, 0, 60, 120, 180];
@@ -62,8 +62,54 @@ test('citywide markings: worn paint, arrows, yellow curb, curb ramps on every st
   assert.equal(by('zebra'), 1848); assert.equal(by('stop'), 168);
   assert.equal(by('arrow-shaft'), 168); assert.equal(by('arrow-head'), 336);
   assert.equal(by('curb-yellow'), 216);
-  assert.equal(by('ramp-tactile'), 1008); assert.equal(p.wedges.length, 336);
+  // حزمة ar: منحدر قطري واحد لكل ركن داخلي بدل وتدين متقاطعين
+  assert.equal(by('ramp-tactile'), 576); assert.equal(p.wedges.length, 192);
+  assert.equal(p.wedges.filter(w => w.kind === 'curb-ramp-diagonal').length, 144);
+  assert.equal(p.bollards.length, 336);
+  assert.equal(planCornerBollards(CENTERS).length, 336);
   assert.ok(by('dash-eaten') > 20, 'eaten dashes ' + by('dash-eaten'));
   assert.ok(new Set(p.paint.map(q => q.shade.toFixed(3))).size > 50, 'worn shades vary');
   assert.ok(p.paint.every(q => q.shade > 0.4 && q.shade <= 1));
+});
+
+// حزمة ar: لا منحدر يلمس منحدرًا تاني (كان 144 زوجًا متقاطعًا عند
+// الأركان)، والبولاردز بره بصمات المنحدرات وبره نطاق الزيبرا.
+test('corner ramps never intersect; bollards clear ramps and zebra band', () => {
+  const p = planMainStreetMarkings(CENTERS, 14, 60, []);
+  const corners = w => {
+    const c = Math.cos(w.ry), s = Math.sin(w.ry), pts = [];
+    for (const [lx, lz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]) {
+      const X = lx * w.sx, Z = lz * w.sz;
+      pts.push([w.x + X * c + Z * s, w.z - X * s + Z * c]);
+    }
+    return pts;
+  };
+  const overlap = (a, b) => {
+    const A = corners(a), B = corners(b), axes = [];
+    for (const P of [A, B]) for (let i = 0; i < 2; i++) {
+      const dx = P[i+1][0] - P[i][0], dz = P[i+1][1] - P[i][1], L = Math.hypot(dx, dz);
+      axes.push([-dz / L, dx / L]);
+    }
+    return axes.every(([ax, az]) => {
+      const pa = A.map(q => q[0] * ax + q[1] * az), pb = B.map(q => q[0] * ax + q[1] * az);
+      return Math.max(...pa) > Math.min(...pb) + 1e-9 && Math.max(...pb) > Math.min(...pa) + 1e-9;
+    });
+  };
+  let pairs = 0;
+  for (let i = 0; i < p.wedges.length; i++) for (let j = i + 1; j < p.wedges.length; j++)
+    if (Math.abs(p.wedges[i].x - p.wedges[j].x) < 6 && Math.abs(p.wedges[i].z - p.wedges[j].z) < 6
+      && overlap(p.wedges[i], p.wedges[j])) pairs++;
+  assert.equal(pairs, 0, 'intersecting corner ramps');
+  const inWedge = (b, w) => {
+    const dx = b.x - w.x, dz = b.z - w.z, c = Math.cos(-w.ry), s = Math.sin(-w.ry);
+    return Math.abs(dx * c + dz * s) < w.sx / 2 && Math.abs(-dx * s + dz * c) < w.sz / 2;
+  };
+  assert.ok(!p.bollards.some(b => p.wedges.some(w => inWedge(b, w))), 'bollard on a ramp');
+  // كل بولارد على رصيف (بره الأسفلتين) وورا نطاق الزيبرا 7.3..10.7
+  for (const b of p.bollards) {
+    const dx = Math.min(...CENTERS.map(c => Math.abs(b.x - c)));
+    const dz = Math.min(...CENTERS.map(c => Math.abs(b.z - c)));
+    assert.ok(dx > 7 && dz > 7, 'bollard on roadway ' + JSON.stringify(b));
+    assert.ok(Math.max(dx, dz) > ZEBRA.bandInner + ZEBRA.bandDepth, 'bollard in zebra band');
+  }
 });
