@@ -851,7 +851,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
       }
       return nearOn;
     };
-    // Far LOD (perf slice): one merged mesh past ~52 m, detailed
+    // Far LOD (r205): one merged mesh past 30 m, detailed
     // buckets hidden. Near cabin and far proxy are exclusive.
     const farMesh = buildFarCarMesh(THREE,
       { color: opts.color, taxi: type === "taxi" });
@@ -865,7 +865,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
     car.userData.setFarDetail = distOrBool => {
       const want = typeof distOrBool === "boolean" ? distOrBool
         : Number.isFinite(distOrBool)
-          ? (farOn ? distOrBool > 39 : distOrBool >= 46)
+          ? (farOn ? distOrBool > 24 : distOrBool >= 30)
           : farOn;
       if (want !== farOn) {
         farOn = want;
@@ -1011,7 +1011,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   let trimFarOn = false;
   const setTrimFar = dist => {
     if (!Number.isFinite(dist)) return trimFarOn;
-    const want = trimFarOn ? dist > 38 : dist > 46;
+    const want = trimFarOn ? dist > 35 : dist > 38; // r205 trim tier closes in (proxy at 30m leads in host)
     if (want !== trimFarOn) {
       trimFarOn = want;
       for (const m of bodyMeshes)
@@ -1098,7 +1098,7 @@ export function buildTrafficVehicle(THREE, opts = {}) {
   const setFarDetail = distOrBool => {
     const want = typeof distOrBool === "boolean" ? distOrBool
       : Number.isFinite(distOrBool)
-        ? (farOn ? distOrBool > 39 : distOrBool >= 46)
+        ? (farOn ? distOrBool > 24 : distOrBool >= 30)
         : farOn;
     if (want !== farOn) {
       farOn = want;

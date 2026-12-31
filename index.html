@@ -107,6 +107,13 @@
   #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:21;line-height:1.35;overflow:auto;overflow-wrap:break-word;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* hudFit126 توست داخل الشاشة بالsafe-area ويتمرر لو أطول منها، لا قص46 ولا فيض تحت؛ capStack121 علامة محفوظة */
   #driveWhy{top:calc(58px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:calc(15px*var(--tp-text,1));font-weight:700;max-width:min(520px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center;line-height:1.35;overflow:auto;overflow-wrap:break-word;max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));z-index:15} /* hudFit126 سبب الوقوف كامل بلا قص، وسقفه الوحيد حدود الشاشة بالsafe-area فيتمرر لو أطول منها؛ capStack121 علامة محفوظة */ /* driveWhyStack116 سبب الوقوف كان inline عند top58 بعرض 92vw: زر اللوج z95 يغطي شماله على الموبايل وهو z15 يغطي البانر/الشريط/الحبة/التوست/ترويسة الموبايل ولوحة الفلوس؛ واسعًا حجز480 زي التوست، وموبايلًا عمود الشمال تحت اللوج، وhud يكدّسه مقاسًا تحت العمود */
 @media (max-width:640px){#driveWhy{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* hudFit126 موبايل: سقف سبب الوقوف من قمته120 لحد safe-area تحت */
+  /* r205 seq1036: pointerdown على touha-look فوق زر البنزين فالبنزين ميت
+     رغم الغيار والهاندبريك المفكوك. ترتيب طبقات صريح من المضيف: النظر
+     تحت عنقود القيادة دايمًا، وأزرار القيادة قابلة للمس إلا معطّلة صراحة. */
+  #touha-look{z-index:6!important}
+  #touha-drive{z-index:30!important}
+  #touha-drive button{pointer-events:auto!important}
+  #touha-drive.td-disabled button{pointer-events:none!important}
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
   #driveGearboxBtn,#driveRadioBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));background:#123a52e6;border:1px solid #4dd0e1;color:#fff;border-radius:14px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;padding:0 8px} /* r199 فتيس/راديو ظاهرين أثناء القيادة نفسها لا في الاستراحة بس (seq994: لا راديو ظاهر) */
   #driveGearboxBtn{left:calc(184px + env(safe-area-inset-left,0px))}
@@ -400,6 +407,14 @@
 @media (max-width:640px) and (max-height:420px){
  #objective{left:294px;transform:none;max-width:198px}
 }
+  /* r205 شريط علوي/طارة (نفس قيم hud/touch فترتيب الحقن لا يفرق):
+     هدف تحت زر اللوج بورتريه، عروض لا تركب الهدف/#top، نص HUD يلتف،
+     والطارة سطح سحب لا pointer-events:none. */
+  #top .row{flex-wrap:wrap}
+  #top .row span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+  #top .row b{margin-inline-start:auto}
+  #wheelHud{pointer-events:auto;touch-action:none;cursor:grab}
+  @media (max-width:640px) and (min-height:421px){#wheelHud{display:block;width:76px;height:76px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 29px) 50%}#handR{transform-origin:calc(50% - 29px) 50%}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -494,6 +509,10 @@
     m.fps = fpsNow; m.fpsAvg = fpsAvg; m.fpsMin = fpsMin === Infinity ? 0 : fpsMin;
     m.frameMs = Math.round(frameMs * 10) / 10; m.worstMs = Math.round(worstMs);
     m.drawCalls = info ? info.render.calls : 'n/a';
+    m.qualityReason = window.__yaQualityReason || 'unknown'; // seq1036
+    m.shadow = r ? (r.shadowMap.enabled ? 'on' : 'off') : 'n/a';
+    m.pixelRatio = r ? Math.round(r.getPixelRatio() * 100) / 100 : 'n/a';
+    m.emergency = !!window.__yaEmergency;
     m.triangles = info ? info.render.triangles : 'n/a';
     m.geometries = info ? info.memory.geometries : 'n/a';
     m.textures = info ? info.memory.textures : 'n/a';
@@ -508,7 +527,7 @@
     try { st = window.__yaState ? window.__yaState() : null; } catch (e) {}
     if (st) {
       m.speedKmh = st.speedKmh; m.gear = st.gear; m.handbrake = st.handbrake;
-      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.stale = st.stale; m.quality = st.quality; m.grade = st.grade; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn; m.throttle = st.throttle; m.accel = st.accel; m.pedBlock = st.pedBlock; m.collideBlock = st.collideBlock; m.trafficBlock = st.trafficBlock;
+      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage; m.gas = st.gas; m.keyGas = st.keyGas; m.touchGas = st.touchGas; m.brake = st.brake; m.keyBrake = st.keyBrake; m.touchBrake = st.touchBrake; m.clutch = st.clutch; m.clutchPulse = st.clutchPulse; m.gearbox = st.gearbox; m.manualGear = st.manualGear; m.paused = st.paused; m.stale = st.stale; m.quality = st.quality; m.grade = st.grade; m.phoneOpen = st.phoneOpen; m.driveWhy = st.driveWhy; m.engineOn = st.engineOn; m.throttle = st.throttle; m.accel = st.accel; m.pedBlock = st.pedBlock; m.collideBlock = st.collideBlock; m.trafficBlock = st.trafficBlock; m.escape205 = st.escape205; m.stuck205 = st.stuck205;
       m.pos = st.pos; m.started = st.started; m.phase = st.phase; m.mode = st.mode;
     } else {
       var sv = document.getElementById('speedVal'), gv = document.getElementById('gearVal');
@@ -523,7 +542,7 @@
       ' geometries=' + m.geometries + ' textures=' + m.textures + ' programs=' + m.programs +
       ' jsHeapMB=' + m.jsHeapMB + ' load=' + m.load + ' t=' + m.loadSec + 's screen=' + m.screen +
       ' speedKmh=' + m.speedKmh + ' gear=' + m.gear + ' handbrake=' + m.handbrake +
-      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' stale=' + m.stale + ' quality=' + m.quality + ' grade=' + m.grade + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' throttle=' + m.throttle + ' accel=' + m.accel + ' pedBlock=' + m.pedBlock + ' collideBlock=' + m.collideBlock + ' trafficBlock=' + m.trafficBlock + ' driveWhy=' + m.driveWhy +
+      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage + ' gas=' + m.gas + ' keyGas=' + m.keyGas + ' touchGas=' + m.touchGas + ' brake=' + m.brake + ' keyBrake=' + m.keyBrake + ' touchBrake=' + m.touchBrake + ' clutch=' + m.clutch + ' clutchPulse=' + m.clutchPulse + ' gearbox=' + m.gearbox + ' manualGear=' + m.manualGear + ' paused=' + m.paused + ' stale=' + m.stale + ' quality=' + m.quality + ' qualityReason=' + m.qualityReason + ' shadow=' + m.shadow + ' pixelRatio=' + m.pixelRatio + ' emergency=' + m.emergency + ' grade=' + m.grade + ' phoneOpen=' + m.phoneOpen + ' engineOn=' + m.engineOn + ' throttle=' + m.throttle + ' accel=' + m.accel + ' pedBlock=' + m.pedBlock + ' collideBlock=' + m.collideBlock + ' trafficBlock=' + m.trafficBlock + ' escape205=' + m.escape205 + ' stuck205=' + m.stuck205 + ' driveWhy=' + m.driveWhy +
       ' pos=' + m.pos + ' started=' + m.started + ' phase=' + m.phase + ' mode=' + m.mode;
   }
   var cells = [['FPS', 'fps'], ['FPS avg', 'fpsAvg'], ['FPS min', 'fpsMin'], ['Frame ms', 'frameMs'],
@@ -683,6 +702,7 @@
   });
   var copyBtn = document.getElementById('yaDiagCopy');
   copyBtn.addEventListener('click', function () {
+    if (copyBtn.disabled) return; // r205 ضغطة تانية أثناء النسخ كانت تطلق نسخين وتأكيدين متناقضين
     var head = '=== وردية بحر النور — لوج تشخيص ===\n' +
       'build=' + buildEl.textContent + ' copiedAt=' + new Date().toISOString() +
       ' elapsed=' + stamp() + ' lines=' + lines.length + ' dropped=' + dropped + '\n' +
@@ -690,34 +710,70 @@
       'metrics: ' + metricsText(metrics()) + '\n' +
       'lastError: ' + (lastErr || 'none') + '\n--- events ---\n';
     var text = head + lines.map(function(e){return e.text + (e.count>1 ? ' (×'+e.count+' متكرر، آخر مرة '+e.last+')' : '');}).join('\n');
-    function done(ok) {
-      copyBtn.textContent = ok ? '✅ اتنسخ اللوج' : '⚠️ النسخ فشل — حدد النص يدويًا';
-      log('DIAG', 'copy ' + (ok ? 'ok' : 'failed') + ' chars=' + text.length);
-      // r170 تأكيد مرئي بره اللوحة نفسها: نص الزر وحده ما اتشافش في لعب حي
-      var note170 = document.getElementById('yaCopyNote170');
-      if (!note170) { note170 = document.createElement('div'); note170.id = 'yaCopyNote170';
-        note170.setAttribute('role', 'status');
-        note170.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:97;background:#123a2af2;border:2px solid #66bb6a;color:#e8f5e9;border-radius:14px;padding:12px 20px;font:800 16px system-ui,Tahoma,Arial,sans-serif;text-align:center;box-shadow:0 10px 30px #000a';
-        document.body.appendChild(note170); }
-      note170.textContent = ok ? '✅ اتنسخ اللوج — الصقه وابعته' : '⚠️ النسخ فشل — افتح اللوج وحدد النص يدويًا';
-      note170.hidden = false;
-      setTimeout(function () { copyBtn.textContent = '📋 انسخ اللوج'; note170.hidden = true; }, 3500);
+    // r205 تأكيد مرئي فوري قبل أي وعد: الزر نفسه يقول إنه شغال،
+    // فغياب التأكيد بعد كده معناه فشل معلن لا صمت غير مؤكد.
+    copyBtn.disabled = true;
+    copyBtn.textContent = '⏳ بنسخ اللوج…';
+    var noteTimer205 = null;
+    function showNote205(msg, ok, sticky) {
+      var note = document.getElementById('yaCopyNote170');
+      if (!note) { note = document.createElement('div'); note.id = 'yaCopyNote170';
+        note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
+        document.body.appendChild(note); }
+      note.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:97;max-width:min(92vw,560px);background:' + (ok ? '#123a2af2' : '#3a2a10f2') + ';border:2px solid ' + (ok ? '#66bb6a' : '#ffb300') + ';color:#e8f5e9;border-radius:14px;padding:12px 20px;font:800 16px system-ui,Tahoma,Arial,sans-serif;text-align:center;box-shadow:0 10px 30px #000a;cursor:pointer';
+      note.textContent = msg;
+      note.hidden = false;
+      note.onclick = function () { note.hidden = true; };
+      if (noteTimer205) clearTimeout(noteTimer205);
+      if (!sticky) noteTimer205 = setTimeout(function () { note.hidden = true; }, 6000);
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      var settled170 = false;
-      var timer170 = setTimeout(function () { if (!settled170) { settled170 = true; fallback(); } }, 1500); // r170 وعد Clipboard معلّق بلا تأكيد ولا فشل
-      navigator.clipboard.writeText(text).then(function () { if (!settled170) { settled170 = true; clearTimeout(timer170); done(true); } },
-        function () { if (!settled170) { settled170 = true; clearTimeout(timer170); fallback(); } });
-    } else fallback();
+    function done(ok, method) {
+      copyBtn.disabled = false;
+      copyBtn.textContent = ok ? '✅ اتنسخ اللوج (' + text.length + ' حرف)' : '⚠️ النسخ فشل — النص متحدد، انسخه يدويًا';
+      log('DIAG', 'copy ' + (ok ? 'ok' : 'failed') + ' via=' + method + ' chars=' + text.length + ' lines=' + lines.length);
+      // r205 التأكيد بعدد الحروف والطريقة، والفشل ثابت على الشاشة
+      // لحد ما اللاعب يدوسه، لا يختفي قبل ما يقراه.
+      showNote205(ok
+        ? '✅ اتنسخ اللوج (' + text.length + ' حرف، ' + lines.length + ' سطر) — الصقه وابعته لرفاعي'
+        : '⚠️ النسخ التلقائي فشل — نص اللوج متحدد دلوقتي: دوس مطوّلًا واختار «نسخ» (أو Ctrl+C)، وبعدين الصقه وابعته', ok, !ok);
+      setTimeout(function () { if (!copyBtn.disabled) copyBtn.textContent = '📋 انسخ اللوج'; }, 6000);
+    }
+    function manualSelect() {
+      // آخر fallback: تحديد نص اللوج نفسه في اللوحة (لا textarea
+      // مخفية) فيقدر اللاعب ينسخ يدويًا ويشوف اللي هيتنسخ.
+      try {
+        render();
+        var range = document.createRange();
+        range.selectNodeContents(logEl);
+        var sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(range);
+        logEl.focus({ preventScroll: true });
+      } catch (e) {}
+      done(false, 'manual-select');
+    }
     function fallback() {
       try {
         var ta = document.createElement('textarea');
-        ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
-        document.body.appendChild(ta); ta.select();
+        ta.value = text;
+        // r205 textarea قابلة للتحديد فعليًا على موبايل: opacity:0
+        // وحدها كانت تفشل في متصفحات ترفض تحديد عنصر غير مرئي.
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:8px;bottom:8px;width:120px;height:48px;opacity:.01;font-size:16px;z-index:98';
+        document.body.appendChild(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        try { ta.setSelectionRange(0, text.length); } catch (e2) {}
         var ok = document.execCommand('copy');
-        ta.remove(); done(ok);
-      } catch (e) { done(false); }
+        ta.remove();
+        if (ok) done(true, 'execCommand'); else manualSelect();
+      } catch (e) { manualSelect(); }
     }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      var settled170 = false;
+      var timer170 = setTimeout(function () { if (!settled170) { settled170 = true; fallback(); } }, 1200); // r205 وعد معلّق = fallback أسرع
+      navigator.clipboard.writeText(text).then(function () { if (!settled170) { settled170 = true; clearTimeout(timer170); done(true, 'clipboard'); } },
+        function () { if (!settled170) { settled170 = true; clearTimeout(timer170); fallback(); } });
+    } else fallback();
   });
 })();
 </script>
@@ -1146,7 +1202,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r211 · 2026-12-31'; // r211 توحة فوق r210 شهد: كاسكيد بورتريه ميت وريفرس مانويل وكلاكس ويد شبحية (seq948)
+const BUILD_STAMP = 'build r212 · 2026-12-31'; // r212 فوق r211: طبقة نظر لا تعترض بنزين وهروب أسرع وتنحي دائم، راديو مسموع، سحب طارة وشريط علوي، هبوط جودة فريمين وطوارئ (seq1036)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1198,7 +1254,8 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, collideEscapeSteer, nextAutoQuality } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
+import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality } from './src/perf/low-budget.mjs'; // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_WHEEL_SIGN } from './src/vehicles/car_model.mjs';
@@ -1272,28 +1329,34 @@ if (!['low', 'medium', 'high'].includes(savedQuality)) savedQuality = null; // �
    بمرور 16 ومشاة 26 على موبايله. الموبايل يبدأ Low فعليًا من أول فريم
    مهما كانت المحفوظة، والسبب معلن في اللوج؛ يقدر يرفعها من الإعدادات
    بعد البدء باختيار صريح في نفس الجلسة. */
-const initialQuality = coarsePointer ? 'low' : (savedQuality || 'medium');
+const initialQuality = initialQualityFor({ coarse: coarsePointer, saved: savedQuality }); // r205 لا إقلاع High أبدًا؛ موبايل Low ومحفوظة Low محترمة، والرفع اختيار صريح في الجلسة
+const bootCaps205 = QUALITY_CAPS[initialQuality];
+window.__yaEmergency = false;
+window.__yaQualityReason = coarsePointer ? 'boot-coarse-low'
+  : savedQuality === 'low' ? 'boot-saved-low'
+  : savedQuality === 'high' ? 'boot-medium-capped-from-saved-high'
+  : 'boot-medium'; // seq1036 اللوج يسمي الجودة وسببها لا الرقم وحده
 window.__yaQuality = initialQuality;
 const renderer = new THREE.WebGLRenderer({ antialias: initialQuality !== 'low', powerPreference: 'high-performance' });
 renderer.localClippingEnabled = true; // قص جسم السائق خلف الطارة في المقصورة فتبان إيديه بس
 window.__yaRenderer = renderer; // r92 لوحة التشخيص: draw calls/مثلثات من renderer.info فعليًا
-renderer.setPixelRatio(initialQuality === 'high' ? Math.min(devicePixelRatio, 1.6) : 1); // r197 medium بلا تضخيم بكسل: FPS1/worst4819 عند draws115
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, bootCaps205.pixelRatio)); // r205 سقف بكسل من أول فريم (Low ‏0.9)
 renderer.setSize(Math.max(1, innerWidth || 1), Math.max(1, innerHeight || 1)); // ارتفاع صفر عند الإقلاع (تبويب مخفي/تقسيم شاشة) كان يصنع كانفس صفرًا
-renderer.shadowMap.enabled = initialQuality !== 'low';
+renderer.shadowMap.enabled = bootCaps205.shadow; // r205
 renderer.shadowMap.type = initialQuality === 'high' && !coarsePointer ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; // r197 soft لـhigh بس
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe8f5, initialQuality === 'low' ? 95 : initialQuality === 'medium' ? 140 : 180, initialQuality === 'low' ? 330 : initialQuality === 'medium' ? 450 : 620); // r197 medium أقصر رؤية
-const camera = new THREE.PerspectiveCamera(62, Math.max(1, innerWidth || 1) / Math.max(1, innerHeight || 1), 0.1, initialQuality === 'low' ? 430 : initialQuality === 'medium' ? 760 : 1200); // r197 // قسمة على ارتفاع صفر كانت aspect لا نهائيًا يسمم مصفوفة الإسقاط
+scene.fog = new THREE.Fog(0xcfe8f5, bootCaps205.fogNearM, bootCaps205.fogFarM); // r205 ضباب أقصر من أول فريم
+const camera = new THREE.PerspectiveCamera(62, Math.max(1, innerWidth || 1) / Math.max(1, innerHeight || 1), 0.1, bootCaps205.cameraFarM); // r205 far أقصر من أول فريم // قسمة على ارتفاع صفر كانت aspect لا نهائيًا يسمم مصفوفة الإسقاط
 
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
-sun.castShadow = initialQuality !== 'low';
-sun.shadow.mapSize.set(coarsePointer || initialQuality !== 'high' ? 512 : 1024, coarsePointer || initialQuality !== 'high' ? 512 : 1024); // r197 medium ظل 512
-sun.shadow.camera.left = coarsePointer || initialQuality === 'medium' ? -65 : -90; sun.shadow.camera.right = coarsePointer || initialQuality === 'medium' ? 65 : 90; // r197
-sun.shadow.camera.top = coarsePointer || initialQuality === 'medium' ? 65 : 90; sun.shadow.camera.bottom = coarsePointer || initialQuality === 'medium' ? -65 : -90; // r197
+sun.castShadow = bootCaps205.shadow; // r205
+{ const sh205 = coarsePointer ? Math.min(512, bootCaps205.shadowMap) : bootCaps205.shadowMap; sun.shadow.mapSize.set(sh205, sh205); } // r205 خريطة ظل بسقف الجودة من أول فريم
+sun.shadow.camera.left = -bootCaps205.shadowHalfM; sun.shadow.camera.right = bootCaps205.shadowHalfM; // r205 صندوق ظل أضيق
+sun.shadow.camera.top = bootCaps205.shadowHalfM; sun.shadow.camera.bottom = -bootCaps205.shadowHalfM; // r205
 sun.shadow.camera.far = 500; sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x8a7a5f, 0.9));
@@ -1637,7 +1700,7 @@ const TRAFFIC_COLORS = [0xeceff1, 0xb0bec5, 0x37474f, 0x8d6e63, 0x1565c0, 0x6a1b
 // والتباعد حتمي بصفر سحوبات فلا يتغير تسلسل الركاب
 let bootCarN = 0;
 for (const { vehicle, scale, color, taxi, type } of
-    planHostTraffic(trafficGraph, initialQuality === 'low' ? 10 : 16, rnd, { playerPos: player.pos, colors: TRAFFIC_COLORS })) {
+    planHostTraffic(trafficGraph, bootCaps205.trafficCount, rnd, { playerPos: player.pos, colors: TRAFFIC_COLORS })) { // r205 عدد مرور بسقف جودة البداية
   if (bootCarN && bootCarN % 4 === 0) await bootPhase('بنجهّز المرور والعربيات… 🚖 ٤٥٪'); bootCarN++; // r81 كتلة مرور متزامنة واحدة كانت تجميدًا رغم شاشة ٤٥٪
   // مقياس التنويع 1.22 للسيدان/الموتوسيكل بس: ميكروباص/نقل بمقاسهم الحقيقي أصلًا
   const bodyScale = (type === 'truck' || type === 'microbus') ? 1 : scale;
@@ -1661,7 +1724,7 @@ setTimeout(() => loadVehicleAtlas(THREE), 1200); // أطلس عربيات AI web
    بدل كبسولات منفصلة بعيدة المفاصل. المشاة بتفاصيل منخفضة
    (2834 مثلثًا) والراكب بتفاصيل كاملة (4736 مثلثًا). */
 const walkers = [];
-for (let i = 0; i < (initialQuality === 'low' ? 14 : 26); i++) {
+for (let i = 0; i < bootCaps205.walkerCount; i++) { // r205 عدد مشاة بسقف جودة البداية
   if (i && i % 8 === 0) await bootPhase('بنجهّز الناس… 🚶 ٥٥٪'); // r81 هندسة 26 ماشيًا في كتلة واحدة
   const vertical = rnd() < .5;
   const prof = walkerProfileFor(i); // شخصية حتمية بالمؤشر، صفر rnd جديدة (13:42)
@@ -1674,7 +1737,7 @@ for (let i = 0; i < (initialQuality === 'low' ? 14 : 26); i++) {
     hijab: hijabColor,
     height: hijabColor ? 1.60 + rnd() * .12 : 1.66 + rnd() * .14,
     build: .92 + rnd() * .18,
-    detail: 'low', farLod: true, // r131: هندسة بعيدة أرخص بعد 26م
+    detail: 'low', farLod: true, // r205: هندسة بعيدة أرخص بعد 20م
     gait: prof.gait, seed: i * 1.37 + 0.61, // مشية لكل واحد لا نسخة واحدة
   });
   scene.add(p);
@@ -1752,7 +1815,7 @@ function endMicrobusStop(hidePeople = true) {
   microbusStop.t._doorOpen = 0; // انتظار الغماز يطفي مع انتهاء الوقفة
   microbusStop = null;
   if (hidePeople) for (const m of microbusPool) {
-    m.visible = false; m.userData.outside = false;
+    m.visible = false; m.userData.outside = false; m.userData.aside205 = null; // r205 إزاحة تنحي لا تورّث وقفة جاية
   }
 }
 /* تُنادى من حلقة المرور لكل ميكروباص: تشغيل وقفة جارية، أو
@@ -1809,8 +1872,9 @@ function updateMicrobusStop(t, dt, actorX, actorZ) {
       const groundBlend = clamp((person.x - 2.6) / 0.95, 0, 1);
       mesh.visible = true;
       mesh.userData.outside = person.x > 1.6;
-      mesh.position.set(w.x,
-        person.y + groundYAt(w.x, w.z, roadCenters) * groundBlend, w.z);
+      const aside205 = mesh.userData.aside205 || { x: 0, z: 0 }; // r205 تنحي راكب الوقفة فوق خطة الركوب، لا يمسحه إعادة حساب الموضع
+      mesh.position.set(w.x + aside205.x,
+        person.y + groundYAt(w.x, w.z, roadCenters) * groundBlend, w.z + aside205.z);
       mesh.rotation.set(0, t.heading + person.heading, 0);
       poseBoardingPerson(mesh, person, performance.now() / 1000);
     });
@@ -3033,7 +3097,7 @@ function handleOfferResult(r) {
     return;
   }
   if (!offerCandidate || !sameId84(offerCandidate.offerId)) return; // r207 نتيجة مجهولة/مكررة: تجاهل كامل، كانت تمسح مرشحًا حيًا وتلغي شغلانة مقبولة
-  if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; restoredOfferPending = false; revealPassenger(passenger); const saved197 = persist(); window.__yaDiag?.log('GOAL', 'offer accepted kind=' + (passenger.kind || 'job') + ' saved=' + saved197); toastSaved(saved197, passenger.kind === 'delivery' ? `قبلت طلب دليفري من ${passenger.shopName} 📦 روح استلمه — ده هدفك دلوقتي` : `قبلت راكب: ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه — ده هدفك دلوقتي`); } // r197 قبول معلن بنوعه ومحفوظ فورًا، لا استبدال هدف صامت // r67
+  if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; restoredOfferPending = false; revealPassenger(passenger); const saved197 = persist(); window.__yaDiag?.log('GOAL', 'offer accepted kind=' + (passenger.kind || 'job') + ' name=' + (passenger.name || passenger.shopName || '-') + ' dest=' + (passenger.dest || '-') + ' saved=' + saved197); toastSaved(saved197, passenger.kind === 'delivery' ? `قبلت طلب دليفري من ${passenger.shopName} 📦 روح استلمه — ده هدفك دلوقتي` : `قبلت راكب: ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه — ده هدفك دلوقتي`); } // r197 قبول معلن بنوعه ومحفوظ فورًا، لا استبدال هدف صامت // r67
   else { offerCandidate = null; offerAge = 0; restoredOfferPending = false; schedulePassengerOffer(4); toast(offerGoneToast167(r?.expired ? 'العرض راح عليك ⏰' : 'رفضت العرض ❌')); } // رفض/انتهاء فعلي: لا راكب مكشوف، والمعاينة/التدريب يرجعان معلنين (r167 الانتهاء كان يتلبس «رفضت»)
 }
 function setBeacon(pos, color) {
@@ -3334,8 +3398,10 @@ function hudSet(id, prop, value) {
 let lastSpeedKmh = -1, lastGearTxt = '', lastSpeedAria105 = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت
 let gearboxMode = save.gearbox === 'manual' ? 'manual' : 'auto', manualGear = Math.min(5, Math.max(-1, Math.round(+save.manualGear || (save.gearbox === 'manual' ? 0 : 1)))), engineStalled = false; // r162 الفتيس من الحفظ الرئيسي لا افتراضي D // r71 seq432 فتيس، معلن قبل HUD — r87 كان مبلوعًا في تعليق r86 فغير معلن: ReferenceError في السواقة/HUD = تجميد سرعة 0
 let handbrakeOn = false, clutchPulseS = 0, stallTimerS = 0, driveWhyTxt = '', reverseIntent170 = false; let lastDriveDiag1149 = { throttle: 0, pedBlock: false, collideBlock: false }; let lastTrafficBlock1149 = false; // تشخيص تامر seq835: الدعسة الواصلة للمحرك فعلًا وحابسا المشاة/التصادم
-let lastTrafficBlockAt199 = -9999, trafficNormal199 = { x: 0, z: 0 }, collideStuck199 = 0, grade199 = 0; // r199 حابس المرور بوقته وناظمه + زمن الحبس المستمر للهروب + ميل المطب للوج
-let qualityExplicit199 = false, suppressExplicit199 = false, autoQuality199 = { quality: initialQuality, explicit: false, slowMs: 0, cooldownMs: 0 }; // r199 تدهور جودة مقاس بالفريمات، اختيار صريح في الجلسة يوقفه
+let lastTrafficBlockAt199 = -9999, trafficNormal199 = { x: 0, z: 0 }, grade199 = 0; // r199 حابس المرور بوقته وناظمه + زمن الحبس المستمر للهروب + ميل المطب للوج
+let qualityExplicit199 = false, suppressExplicit199 = false, autoQuality199 = { quality: initialQuality, explicit: false, slowMs: 0, cooldownMs: 0, severeScore: 0 }; // r205 هبوط سريع بالفريمات (fastAutoQuality)، اختيار صريح في الجلسة يوقفه
+let forceCull205 = true; // r205 إخفاء مسافة من أول فريم وبعد كل تبديل جودة فورًا لا بعد ٦ فريمات
+let escape205 = { stuckS: 0, sign: 0, flipT: 0, anchorX: 0, anchorZ: 0 }; // r205 حالة هروب الحبس (drive-assist nextEscape)
 let prepGoalHoldUntil162 = Math.max(0, Math.min(finiteNum(save.prepHoldUntil) || 0, Date.now() + 20000)); let turnSignal163 = 0, turnSignalUntil163 = 0, turnSignalSteered163 = false; // r167 مهلة محفوظة تستعاد بسقف 20ث // r163 غماز يدوي Z/X
 function toggleTurnSignal163(side) { // مصدر واحد للكيبورد واللمس: دوسة نفس الجهة تقفل، والعكس تبدّل
   if ((side !== -1 && side !== 1) || !game.started || heroMode !== 'drive') return false;
@@ -3804,7 +3870,7 @@ function togglePause() {
     { const fb = $('pauseModesFeedback'); if (fb) { fb.hidden = true; fb.textContent = ''; } } // رد اختيار قديم لا يظهر كأنه رد دوسة الاستراحة دي
     { const pEl199 = $('pause'); if (pEl199?.style) pEl199.style.display = 'flex'; } syncPauseDrive197(); persist(); // r197
   } else { const pEl199 = $('pause'); if (pEl199?.style) pEl199.style.display = 'none'; }
-  for (const el of document.querySelectorAll('.hud:not(#pauseBtn):not(#toast),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
+  for (const el of document.querySelectorAll('.hud:not(#pauseBtn):not(#toast),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-look,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
   $('pauseBtn').textContent = gamePaused ? '▶️' : '⏸️'; $('pauseBtn').setAttribute('aria-label', gamePaused ? 'كمّل الوردية' : 'إيقاف مؤقت وملخص الوردية'); $('pauseBtn').setAttribute('aria-pressed', String(gamePaused)); // r85 زر البوز كان يكذب أثناء الاستراحة
   (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
@@ -3827,15 +3893,17 @@ function syncPauseDrive197() { // r197 حالة الفتيس/الراديو ال
   const gb = $('pauseGearboxBtn'), rb = $('pauseRadioBtn');
   const gbTxt199 = gearboxMode === 'manual' ? `🕹️ الفتيس: مانويل (غيار ${manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : manualGear}) — دوس لأوتوماتيك D` : '⚙️ الفتيس: أوتوماتيك D — دوس لمانويل';
   if (gb && gb.textContent !== gbTxt199) gb.textContent = gbTxt199;
-  const rbTxt199 = `📻 الراديو: ${RADIO_LABEL197[slice?.settings?.radio ?? 'off'] ?? 'مقفول'} — دوس للتبديل`;
+  const rbTxt199 = `📻 الراديو: ${RADIO_LABEL197[slice?.settings?.radio ?? 'off'] ?? 'مقفول'} ${(slice?.settings?.radio ?? 'off') === 'off' ? '🔇' : '🔊'} — دوس للتبديل`;
   if (rb && rb.textContent !== rbTxt199) rb.textContent = rbTxt199;
+  if (rb) rb.setAttribute('aria-pressed', String((slice?.settings?.radio ?? 'off') !== 'off')); // r205 حالة كتم/تشغيل معلنة لقارئ الشاشة
   // r199 نفس الحالة على زري القيادة الظاهرين، كتابة عند التغير بس
   const dg = $('driveGearboxBtn'), dr = $('driveRadioBtn');
   const dgTxt = gearboxMode === 'manual' ? `🕹️ ${manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : manualGear}` : '⚙️ D';
   if (dg && dg.textContent !== dgTxt) dg.textContent = dgTxt;
   const radio199 = slice?.settings?.radio ?? 'off';
-  const drTxt = radio199 === 'off' ? '📻' : `📻 ${RADIO_LABEL197[radio199] ?? ''}`;
+  const drTxt = radio199 === 'off' ? '📻 🔇' : `📻 ${RADIO_LABEL197[radio199] ?? ''} 🔊`;
   if (dr && dr.textContent !== drTxt) dr.textContent = drTxt;
+  if (dr) dr.setAttribute('aria-pressed', String(radio199 !== 'off')); // r205
 }
 function toggleGearbox199() {
   if (saveStale) return toast('في تبويب تاني شغال ⚠️ انقل التحكم هنا الأول');
@@ -3844,12 +3912,21 @@ function toggleGearbox199() {
   if (r === false) { applyQuality({ gearbox: to }); } // شريحة واقعة: المضيف يطبق بنفسه
   syncPauseDrive197(); refreshHUD();
 }
+function radioState205() { try { return slice?.touha?.audio?.radioState ?? null; } catch { return null; } }
+function logRadio205(why) { const st = radioState205(); // r205 حالة الراديو في اللوج القابل للنسخ: محطة/سياق/كتم/نغمات مجدولة
+  window.__yaDiag?.log('RADIO', `${why} station=${slice?.settings?.radio ?? '?'} ctx=${st?.ctx ?? '?'} unlocked=${st?.unlocked ?? '?'} muted=${st?.muted ?? '?'} vol=${st?.volume ?? '?'} paused=${st?.paused ?? '?'} notes=${st?.notes ?? '?'} audible=${st?.audible ?? '?'}`); return st; }
 function toggleRadio199() {
   if (saveStale) return toast('في تبويب تاني شغال ⚠️ انقل التحكم هنا الأول');
+  try { slice?.touha?.audio?.unlock?.(); } catch {} // r205 ضغطة الزر نفسها إيماءة المستخدم: تستأنف AudioContext قبل تبديل المحطة لا صمت معلّق
   const order = ['off', 'shaabi', 'tarab', 'news'];
   const next = order[(order.indexOf(slice?.settings?.radio ?? 'off') + 1) % 4];
   const r = slice?.setSettings?.({ radio: next });
-  toast(r === false ? 'الراديو ما اتبدلش ⚠️ جرّب من إعدادات الموبايل' : `📻 الراديو: ${RADIO_LABEL197[next]}${next === 'off' ? '' : ' — هيشتغل وانت سايق'}`);
+  const st = logRadio205('toggle');
+  setTimeout(() => logRadio205('toggle+450ms'), 450); // الاستئناف غير متزامن: إثبات ثانٍ بعد ما السياق يصحى
+  toast(r === false ? 'الراديو ما اتبدلش ⚠️ جرّب من إعدادات الموبايل'
+    : next === 'off' ? '📻 الراديو اتقفل 🔇'
+    : st?.muted || st?.volume === 0 ? `📻 الراديو: ${RADIO_LABEL197[next]} — بس الصوت مكتوم 🔇 فك الكتم من الموبايل`
+    : `📻 الراديو: ${RADIO_LABEL197[next]} 🔊 شغال وانت سايق`);
   syncPauseDrive197();
 }
 $('pauseGearboxBtn')?.addEventListener('click', toggleGearbox199);
@@ -3878,7 +3955,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' && !e.repeat && game.started) { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); }
   if (e.code === 'KeyE' && !e.repeat && game.started && heroMode === 'drive' && gearboxMode === 'manual') shiftGear(1);
   if (e.code === 'KeyQ' && !e.repeat && game.started && heroMode === 'drive' && gearboxMode === 'manual') shiftGear(-1);
-  if (e.code === 'KeyR' && !e.repeat && game.started) { if (heroMode !== 'drive') toast('📻 الراديو بيشتغل وانت راكب العربية'); else { const order = ['off','shaabi','tarab','news']; const cur = slice?.settings?.radio ?? 'off'; const next = order[(order.indexOf(cur) + 1) % 4]; const rr = slice?.setSettings?.({ radio: next }); if (rr !== false) toast({ off: '📻 الراديو اتقفل', shaabi: '📻 راديو شعبي', tarab: '📻 راديو طرب', news: '📻 أخبار وطريق' }[next]); } } // r71 راديو العربية
+  if (e.code === 'KeyR' && !e.repeat && game.started) { if (heroMode !== 'drive') toast('📻 الراديو بيشتغل وانت راكب العربية'); else { try { slice?.touha?.audio?.unlock?.(); } catch {} const order = ['off','shaabi','tarab','news']; const cur = slice?.settings?.radio ?? 'off'; const next = order[(order.indexOf(cur) + 1) % 4]; const rr = slice?.setSettings?.({ radio: next }); logRadio205('keyR'); setTimeout(() => logRadio205('keyR+450ms'), 450); if (rr !== false) toast({ off: '📻 الراديو اتقفل 🔇', shaabi: '📻 راديو شعبي 🔊', tarab: '📻 راديو طرب 🔊', news: '📻 أخبار وطريق 🔊' }[next]); } } // r205+r71 راديو العربية
   if ((e.code === 'KeyZ' || e.code === 'KeyX') && !e.repeat) toggleTurnSignal163(e.code === 'KeyZ' ? -1 : 1);
   if (e.code === 'KeyF' && !e.repeat) toggleHeroMode();
   if (e.code === 'KeyE' && !e.repeat && !(heroMode === 'drive' && gearboxMode === 'manual')) interact();
@@ -3926,25 +4003,27 @@ function applyQuality(partial, all) { // جودة/فتيس إعدادات توح
   // التدهور نفسه يمر بـsuppressExplicit199 فلا يعلّم نفسه صريحًا.
   if (['low', 'medium', 'high'].includes(q)) {
     if (!applyQuality.qInit199) applyQuality.qInit199 = true;
-    else if (!suppressExplicit199) qualityExplicit199 = true;
-    autoQuality199 = { quality: q, explicit: qualityExplicit199, slowMs: 0, cooldownMs: autoQuality199.cooldownMs || 0 };
+    else if (!suppressExplicit199) { qualityExplicit199 = true;
+      window.__yaEmergency = false; // اختيار صريح يلغي سقوف الطوارئ
+      window.__yaQualityReason = 'explicit-settings-' + q; }
+    autoQuality199 = { quality: q, explicit: qualityExplicit199, slowMs: 0, cooldownMs: autoQuality199.cooldownMs || 0, severeScore: 0 }; forceCull205 = true; // r205
   }
   window.__yaQuality = q;
+  const caps205 = QUALITY_CAPS[q] || QUALITY_CAPS.medium; // r205 سقوف واحدة للإقلاع والتبديل
   const shadowWas197 = renderer.shadowMap.enabled;
-  renderer.shadowMap.enabled = q !== 'low';
+  renderer.shadowMap.enabled = caps205.shadow;
   renderer.shadowMap.type = q === 'high' && !coarsePointer ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; // r197
-  const shadowSize197 = coarsePointer || q !== 'high' ? 512 : 1024;
+  const shadowSize197 = coarsePointer ? Math.min(512, caps205.shadowMap) : caps205.shadowMap;
   if (sun.shadow.mapSize.x !== shadowSize197) { sun.shadow.mapSize.set(shadowSize197, shadowSize197);
     sun.shadow.map?.dispose?.(); sun.shadow.map = null; } // r197 مقاس ظل جديد فعلًا لا خريطة قديمة
-  const shadowHalf197 = coarsePointer || q === 'medium' ? 65 : 90;
-  sun.shadow.camera.left = -shadowHalf197; sun.shadow.camera.right = shadowHalf197;
-  sun.shadow.camera.top = shadowHalf197; sun.shadow.camera.bottom = -shadowHalf197;
+  sun.shadow.camera.left = -caps205.shadowHalfM; sun.shadow.camera.right = caps205.shadowHalfM;
+  sun.shadow.camera.top = caps205.shadowHalfM; sun.shadow.camera.bottom = -caps205.shadowHalfM;
   sun.shadow.camera.updateProjectionMatrix();
-  scene.fog.near = q === 'low' ? 95 : q === 'medium' ? 140 : 180; scene.fog.far = q === 'low' ? 330 : q === 'medium' ? 450 : 620;
-  camera.far = q === 'low' ? 430 : q === 'medium' ? 760 : 1200; camera.updateProjectionMatrix();
-  if (q === 'low') { renderer.setPixelRatio(1); sun.castShadow = false; city.setQuality('low'); }
-  else if (q === 'high') { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); sun.castShadow = true; city.setQuality('high'); }
-  else { renderer.setPixelRatio(1); sun.castShadow = true; city.setQuality('medium'); } // r197 medium=1 ديسكتوب كمان
+  scene.fog.near = caps205.fogNearM; scene.fog.far = caps205.fogFarM;
+  camera.far = caps205.cameraFarM; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, caps205.pixelRatio)); // r205 Low ‏0.9 لا 1
+  sun.castShadow = caps205.shadow;
+  city.setQuality(['low', 'medium', 'high'].includes(q) ? q : 'medium');
   player.mesh.userData.setQuality?.(q); // عربية اللاعب: buckets مدمجة على Low
   castScene?.setQuality?.(q); // بلكونات عمارة البطل: نسخة Low بس، لا تضاعف على Medium/High
   if (shadowWas197 !== renderer.shadowMap.enabled)
@@ -4006,6 +4085,53 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
 }
 refreshTabOwnership157(false); // إعادة تحقق عند التركيب بنبضة الملكية: مالك حي بس يمنع، وكتابة كاتب ميت أثناء البوت لا تحبس الموبايل
 slice?.setHostStale?.(saveStale);
+{ // r205 حارس اعتراض طبقة النظر (seq1036): لو ضغطة وقعت هندسيًا على زر
+  // قيادة ظاهر لكن هدفها الفعلي touha-look (inert عالق/تعطيل متزامن/طبقة
+  // فوق الزر)، نعيد توجيهها للزر نفسه فتصل touch.gas، ونمنع النظر من
+  // التقاطها، ونتتبع نفس pointerId للانزلاق والرفع فلا بنزين عالق.
+  const forwarded205 = new Map();
+  const synth205 = (type, e) => {
+    let ev;
+    try { ev = new PointerEvent(type, { pointerId: e.pointerId, pointerType: e.pointerType || 'touch',
+      clientX: e.clientX, clientY: e.clientY, button: e.button ?? 0, buttons: e.buttons ?? (type === 'pointerup' || type === 'pointercancel' ? 0 : 1),
+      width: e.width, height: e.height, bubbles: true, cancelable: true }); }
+    catch { ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(ev, { pointerId: e.pointerId, pointerType: e.pointerType || 'touch',
+        clientX: e.clientX, clientY: e.clientY, button: e.button ?? 0,
+        buttons: e.buttons ?? 1, width: e.width, height: e.height }); }
+    return ev;
+  };
+  const driveBtnAt205 = (x, y) => {
+    const btns205 = [...document.querySelectorAll('#touha-drive button[data-action]')];
+    const action205 = buttonAtPoint(btns205.map(b => ({ action: b.dataset?.action,
+      rect: b.getBoundingClientRect?.(), hidden: b.hidden, disabled: b.disabled })), x, y);
+    return btns205.find(b => b.dataset?.action === action205) ?? null;
+  };
+  document.addEventListener('pointerdown', e => {
+    if (e.target?.id !== 'touha-look') return;
+    if (!game.started || gamePaused || saveStale) return; // بوز/قبل البدء: النظر لا يسوق ولا يسرق أزرار قائمة
+    const btn = driveBtnAt205(e.clientX, e.clientY);
+    if (!btn) return; // نظر حقيقي في فراغ
+    const driveEl = document.getElementById('touha-drive');
+    if (driveEl?.inert) driveEl.inert = false; // inert عالق أثناء اللعب كان يقتل اللمس ويمرره للنظر
+    const lookEl = document.getElementById('touha-look');
+    if (lookEl?.inert) lookEl.inert = false;
+    if (slice?.touch && slice.touch.enabled === false) { try { slice.setPaused?.(false); } catch {} } // تعطيل لمس غير متزامن مع مضيف بيلعب
+    forwarded205.set(e.pointerId ?? 0, btn);
+    logInput163('look-intercept-forward ' + (btn.dataset?.action || '?'));
+    e.preventDefault(); e.stopPropagation();
+    btn.dispatchEvent(synth205('pointerdown', e));
+  }, true);
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+    document.addEventListener(type, e => {
+      const btn = forwarded205.get(e.pointerId ?? 0);
+      if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      btn.dispatchEvent(synth205(type, e));
+      if (type !== 'pointermove') forwarded205.delete(e.pointerId ?? 0);
+    }, true);
+  }
+}
 window.__yaDiag?.log('PERF', 'quality=' + initialQuality + ' coarse=' + coarsePointer + ' savedQuality=' + savedQuality + (coarsePointer && savedQuality && savedQuality !== 'low' ? ' qualityReason=coarse-boot-low-saved-' + savedQuality + '-overridden-raise-in-settings' : '') + ' traffic=' + traffic.length + ' walkers=' + walkers.length);
 offersLive = !!(slice.touha?.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function'); // fallback لمس فقط ok:true وtouha:null: عروضه ترفض للأبد فلا نعطّل راكب fallback
 { const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
@@ -4245,7 +4371,7 @@ $('payFamily').onclick = () => {
   toastSaved(savedPF, 'بعت طلبات البيت 🏠 ماما بتدعيلك'); // r69 نجاح لا يطمس فشل حفظ
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
-for (const el of document.querySelectorAll('.hud,#start,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء // r85 بطاقة البدء نفسها كانت قابلة Tab خلف التحميل فيبدأ لعب غير مرئي
+for (const el of document.querySelectorAll('.hud,#start,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-look,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء // r85 بطاقة البدء نفسها كانت قابلة Tab خلف التحميل فيبدأ لعب غير مرئي
 await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر مرحلة كانت 65% وبعدها تجميع متزامن صامت
 const warmT0197 = performance.now(), warmBudget197 = coarsePointer ? 12000 : 8000; // r197 سقف تسخين كلي: لعب r193/r194 وقف ٩٤-٩٥ دقيقتين، الباقي يترفع طبيعيًا عند الظهور
 try { const compileT163 = performance.now();
@@ -4372,7 +4498,7 @@ $('startBtn').onclick = () => {
   if (game.started) return; // تدقيق A حارس إعادة دخول: دوسة مزدوجة لا تعيد تطبيق المشوار المستعاد ولا تمسحه
   if (!refreshTabOwnership157(true)) return; // دوسة بدء صريحة تنقل ملكية اللعب لهذا التبويب (أو reload يقرأ أحدث حفظ ثم دوس بدء تاني)
   $('startBtn').disabled = true; document.getElementById('yaLoader')?.remove(); $('start').inert = false;
-  for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
+  for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-look,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
   { const sEl199 = $('start'); if (sEl199?.style) sEl199.style.display = 'none'; }
   camSnap = true; // أول فريم لعب من ورا التاكسي فورًا لا ليرب من موضع كاميرا ما قبل البدء
   game.started = true;
@@ -4683,7 +4809,7 @@ function step(dt) {
         stale: saveStale, paused: gamePaused, // r199 كل بوابة باسمها
         atEdge: Math.abs(player.pos.x) >= CITY / 2 + 5.9 || player.pos.z <= -CITY / 2 - 9.9 || player.pos.z >= CITY / 2 + 5.9,
         stalled: engineStalled, gearbox: gearboxMode, gear: manualGear,
-        clutch: clutchIn && clutchPulseS <= 0, clutchPulse: clutchPulseS > 0, energy: game.energy, speed: player.speed, pedBlocked: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastPedBlockAt || -9999) < 2500, trafficBlocked: Math.abs(player.speed) < 0.35 && performance.now() - lastTrafficBlockAt199 < 2500, collided: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastCollideAt || -9999) < 2500, gradeBlocked: gas && Math.abs(player.speed) < 0.05 && grade199 > 0.08 && collideStuck199 > 1.5 }) : null; // r199 مرور/نبضة/مطب كانوا حبسًا صامتًا (seq994)
+        clutch: clutchIn && clutchPulseS <= 0, clutchPulse: clutchPulseS > 0, energy: game.energy, speed: player.speed, pedBlocked: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastPedBlockAt || -9999) < 2500, trafficBlocked: Math.abs(player.speed) < 0.35 && performance.now() - lastTrafficBlockAt199 < 2500, collided: Math.abs(player.speed) < 0.35 && performance.now() - (step.lastCollideAt || -9999) < 2500, gradeBlocked: gas && Math.abs(player.speed) < 0.05 && grade199 > 0.08 && escape205.stuckS > 0.6 }) : null; // r199 مرور/نبضة/مطب كانوا حبسًا صامتًا (seq994)
       const txt = why?.text ?? '';
       if (txt !== driveWhyTxt) { driveWhyTxt = txt; const el = $('driveWhy');
         if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; const guide156 = why && !why.blocked; el.style.background = guide156 ? '#123a2ae6' : ''; el.style.borderColor = guide156 ? '#66bb6a' : ''; el.style.color = guide156 ? '#c8e6c9' : ''; } } } // liveRegion101: قوسا الإغلاق قبل التعليق، كانا مبتلعين فيه فكسرا syntax من r101
@@ -4719,27 +4845,32 @@ function step(dt) {
         if (game.phase === 'dropoff') game.comfort = clamp(game.comfort - 14, 0, 100);
         slice?.sfx?.('crash'); toast(game.phase === 'dropoff' ? 'خبطت! 💥 العربية اتضررت والراكب اتضايق' : 'خبطت! 💥 العربية اتضررت');
       }
-      if (into170 < -0.01 && collideStuck199 <= 1.5) { vehicle.speed *= .25; player.speed = vehicle.speed; } // r170 // r199 أثناء هروب الحبس المستمر لا نقتل السرعة المماسية كل خطوة وإلا اللف وحده لا يطلعها زحلقة على الحافة/رجوع بعيد عنها لا تُقتل سرعته كل فريم فيتحبس
+      if (into170 < -0.01 && (gas || brake)) { // r205 زحف مسقوف بدل قتل السرعة ×.25 كل خطوة: القتل كان يخلي اللف وحده بلا ترجمة، وبلا سقف العربية المحبوسة في ركن تبني سرعة وهمية 13-29م/ث وهي ثابتة (محاكاة r205)
+        if (Math.abs(vehicle.speed) > ESCAPE_CREEP_MS + .15) vehicle.speed *= .25; // خبطة سريعة: كشط سرعة زي r170
+        else vehicle.speed = Math.sign(vehicle.speed) * Math.min(Math.abs(vehicle.speed), ESCAPE_CREEP_MS);
+        player.speed = vehicle.speed; }
       { const steer170 = (keys.ArrowLeft || keys.KeyA) ? 1 : (keys.ArrowRight || keys.KeyD) ? -1
           : Number.isFinite(touch.steer) ? -clamp(touch.steer, -1, 1) : 0;
         if ((gas || brake) && Math.abs(steer170) > 0.3 && Math.abs(player.speed) < 0.35 && into170 < 0.05) {
           vehicle.heading += steer170 * (gas ? 1 : -1) * dt * 0.9; // r170 فك حبس: توجيه+دواسة ضد حد/حائط يلف العربية ببطء لحد ما تبقى مماسية وتطلع، لا توجيه ميت عند سرعة0
           player.heading = vehicle.heading - Math.PI; } }
     }
-    { // r199 seq994: دعس مستقيم 17.6ث ضد حائط/عربية مرور كان حبسًا أبديًا
-      // لأن هروب r170 يشترط توجيهًا. بعد 1.5ث حبس مستمر بنزين+سرعة~0
-      // نلف النوز للمماس الأقرب لوحدنا (collideEscapeSteer) لحد ما تطلع.
-      const pressed199 = gas && (Math.abs(player.speed) < 0.35 || collideStuck199 > 1.5) &&
-        (collideHit1149 || performance.now() - lastTrafficBlockAt199 < 250 ||
-         (grade199 > 0.08 && Math.abs(player.speed) < 0.05)); // r199 مطب/طلعة بمحرك تعبان حبس مستمر كمان؛ والهروب ملاتش لحد الخروج فلا يموت أول ما السرعة المماسية تعدي 0.35
-      collideStuck199 = pressed199 ? collideStuck199 + dt : 0;
-      if (collideStuck199 > 1.5) {
-        const fx199 = -Math.sin(player.heading), fz199 = -Math.cos(player.heading);
-        const n199 = collideHit1149
-          ? { x: collideOBB.normalX || 0, z: collideOBB.normalZ || 0 } : trafficNormal199;
-        const esc199 = collideEscapeSteer(fx199, fz199, n199.x, n199.z);
-        if (esc199) { vehicle.heading += esc199 * dt * 0.9; player.heading = vehicle.heading - Math.PI; }
-      }
+    { // r205 (لايف r198/r199: بنزين 8-26ث مانويل1 وD1 سرعة0 مسافة ثابتة
+      // FPS1-2، والرجوع حرّك مرة والأمامي ميت): هروب r203 كان بيتصفّر
+      // مؤقته كل ما سرعة الضغط على عربية مرور تعدي 0.35، ويستنى 1.5ث
+      // محاكاة (=6ث حقيقية عند FPS1) ويلف 0.9 والسرعة مقتولة كل خطوة،
+      // وفي ركن الناظم يقلب فالاتجاه يقلب والسرعة الوهمية تبني 13-29م/ث.
+      // nextEscape: ضغط=بنزين+حابس+سرعة زحف، عتبة 0.6ث، لف 1.5 باتجاه
+      // ملاتش يقلب لو مفيش تقدم موضعي، وسقف زحف بدل قتل السرعة.
+      const blocker205 = collideHit1149 || performance.now() - lastTrafficBlockAt199 < 250 ||
+        (grade199 > 0.08 && Math.abs(player.speed) < 0.05); // مطب/طلعة بمحرك تعبان حبس كمان، وناظم صفر/عمودي يلف باتجاه ثابت بدل لا شيء
+      const n205 = collideHit1149
+        ? { x: collideOBB.normalX || 0, z: collideOBB.normalZ || 0 } : trafficNormal199;
+      const esc205 = nextEscape(escape205, { gas, blocker: blocker205, speed: player.speed, dt,
+        fx: -Math.sin(player.heading), fz: -Math.cos(player.heading), nx: n205.x, nz: n205.z,
+        x: player.pos.x, z: player.pos.z });
+      escape205 = esc205.state;
+      if (esc205.rotateRate) { vehicle.heading += esc205.rotateRate * dt; player.heading = vehicle.heading - Math.PI; }
     }
     { // تاكسي ↔ مشاة/راكب منتظر: إسقاط محلي على جسم العربية لا دائرة مركز
       const fx = -Math.sin(player.heading), fz = -Math.cos(player.heading);
@@ -4757,25 +4888,40 @@ function step(dt) {
           if (countNear209) pedNearAhead209 = Math.min(pedNearAhead209, along162 * intended162); }
         return hit206; }; // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
-      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlocker197 ??= w; } // r207 فحص الكل: الأقرب يحكم التجميد لا أول القائمة
-
+      const pedBlockers205 = []; // r205 كل الحابسين يوسّعوا، لا أول واحد بس
+      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlockers205.push(w); }
       for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
-        if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlocker197 ??= m; } // r199 راكب الوقفة يوسّع زي الماشي، كان حبسًا بلا مخرج
+        if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlockers205.push(m); }
       { const ap = activePassengerPos();
-        if (ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z, false)) pedHit = true; } // r209 الراكب النشط يفرمل العربية بس ما يتعاقبش عليه قرب ركوب
-      // r198/r199 بنزين مطوّل سرعة0: الواقف قدام التاكسي (ماشي أو راكب
-      // وقفة) يوسّع جانبيًا بعد ثانية دعس بدل حبس أبدي، بإعلان مرة واحدة.
-      { const bp199 = pedBlocker197?.mesh?.position ?? pedBlocker197?.position;
-        if (bp199 && (gas || brake) && Math.abs(player.speed) < 0.35) {
-          step.pedAside197 = (step.pedAside197 || 0) + dt;
-          if (step.pedAside197 > 1) {
-            const side197 = ((bp199.x - player.pos.x) * fz - (bp199.z - player.pos.z) * fx) >= 0 ? 1 : -1;
-            bp199.x += fz * side197 * dt * 1.4;
-            bp199.z += -fx * side197 * dt * 1.4;
-            if (!step.pedAsideToast197) { step.pedAsideToast197 = true; toast('الماشي وسّع لك 🚶 كمّل على البنزين'); }
+        if (ap && testPed(ap.x, ap.z, false)) pedHit = true; } // r205 الراكب المنتظر يحبس من الوقوف كمان وباسمه في driveWhy: بوابة سرعة>.35 كانت تسيب زحف ~5سم كل دورة ناحية جسمه؛ هو لا يوسّع (نقطة ركوبه ثابتة) فالرجوع/اللف مخرجك المعلن
+      // r205 تنحٍّ دائم بعد 0.35ث دعس بسرعة مشي 1.6م/ث: تنحي r199 كان
+      // بيحرّك mesh بس، وتحديث الماشي بيعيد كتابة موضعه من lane/s/sideOff
+      // كل خطوة فيمسحه، وراكب الميكروباص موضعه من خطة الركوب كذلك —
+      // واقف في شريط خلوص 1.40-1.45م كان يحبس الاتجاهين للأبد.
+      // دلوقتي الدلتا تدخل حالة المسار نفسها (sideOff/s) أو إزاحة
+      // راكب الوقفة aside205 اللي خطة الركوب بتضيفها لموضعه.
+      if (pedBlockers205.length && (gas || brake) && Math.abs(player.speed) < 0.35) {
+        step.pedAside197 = (step.pedAside197 || 0) + dt;
+        if (step.pedAside197 > 0.35) {
+          for (const b205 of pedBlockers205) {
+            const bp205 = b205.mesh?.position ?? b205.position;
+            const side205 = (bp205.x - player.pos.x) * fz - (bp205.z - player.pos.z) * fx;
+            const d205 = pedAsideDelta(fx, fz, side205, 1.6, dt);
+            const nx205 = bp205.x + d205.dx, nz205 = bp205.z + d205.dz;
+            if (colliders.some(c => nx205 > c.minX - .35 && nx205 < c.maxX + .35 && nz205 > c.minZ - .35 && nz205 < c.maxZ + .35)) continue; // التنحي ما يدخّلهوش مبنى: يفضل حابسًا باسمه وترجع انت
+            if (b205.mesh && Number.isFinite(b205.lane)) { // ماشي: حالة مسار دائمة
+              if (b205.vertical) { b205.sideOff = (b205.sideOff || 0) + d205.dx; b205.s += d205.dz; }
+              else { b205.s += d205.dx; b205.sideOff = (b205.sideOff || 0) + d205.dz; }
+              bp205.x = nx205; bp205.z = nz205;
+            } else { // راكب وقفة ميكروباص: إزاحة تضاف فوق خطة الركوب
+              b205.userData.aside205 = b205.userData.aside205 || { x: 0, z: 0 };
+              b205.userData.aside205.x += d205.dx; b205.userData.aside205.z += d205.dz;
+              bp205.x = nx205; bp205.z = nz205;
+            }
           }
-        } else { step.pedAside197 = 0; step.pedAsideToast197 = false; } }
-      if (!Number.isFinite(pedNearAhead209) || pedNearAhead209 - 2.35 > 2) step.pedNearLatch209 = false; // r209 اللقاء خلص: اللاتش يتصفر حتى لو العربية واقفة
+          if (!step.pedAsideToast197) { step.pedAsideToast197 = true; toast('الماشي وسّع لك 🚶 كمّل على البنزين'); }
+        }
+      } else { step.pedAside197 = 0; step.pedAsideToast197 = false; }
       if (pedHit) step.lastPedBlockAt = performance.now(); // سبب معلن في بانر الوقوف لا سرعة0 صامتة
       lastDriveDiag1149 = { throttle: throttle1149, pedBlock: pedHit, collideBlock: collideHit1149 };
       if (!Number.isFinite(pedNearAhead209) || pedNearAhead209 - 2.35 > 2) step.pedNearLatch209 = false; // r209 اللقاء خلص: اللاتش يتصفر حتى لو العربية واقفة
@@ -5019,9 +5165,10 @@ function step(dt) {
             game.comfort = clamp(game.comfort - 10, 0, 100);
             slice?.sfx?.('crash'); toast('حاسب! خبطت عربية تانية 🚗💥');
           }
-          if (prePlayer > .35 || preTraffic > .35) {
+          if (prePlayer > ESCAPE_CREEP_MS + .15 || preTraffic > .35) {
             t.vehicle.speed *= .4; vehicle.speed *= .4; player.speed = vehicle.speed;
-          }
+          } else if (Math.abs(vehicle.speed) > ESCAPE_CREEP_MS) { // r205 ضغط زحف على مرور: سقف لا قتل ×.4 (القتل كان يذبذب السرعة حول 0.35 فيصفّر مؤقت الهروب)
+            vehicle.speed = Math.sign(vehicle.speed) * ESCAPE_CREEP_MS; player.speed = vehicle.speed; }
           // فصل من الطرفين: دفع التاكسي وحده كان يسيب النقل يزحف داخل المؤخرة كل فريم
           t.vehicle.s = Math.max(0, t.vehicle.s - minOverlap * .6);
           const backT = vehiclePosition(trafficGraph, t.vehicle);
@@ -5522,7 +5669,7 @@ function step(dt) {
        مخفيان في الوضع ده (تحت عند seatedHero/phoneMount). النظر
        بيلف حوالين العين لا العين حوالين العربية. */
     const eye = cockpitEye(player.heading);
-    desiredCam.set(actorX + eye.dx, clamp(eye.y + lookPitch * .35, .95, 1.42), actorZ + eye.dz);
+    desiredCam.set(actorX + eye.dx, clamp(eye.y + .06 + lookPitch * .35, .95, 1.42), actorZ + eye.dz); // seq1036 عين أعلى 6سم فوق حافة الطارة
     camPos.copy(desiredCam); // لا ليرب عبر جسم البطل عند دخول المقصورة
   } else { // كاميرا لا تدخل مبنى، ولا تلتصق بوش شاحنة ولا تعدي خلال جسم واطي
     let camBack = back; const cdx = Math.sin(camAngle), cdz = Math.cos(camAngle);
@@ -5613,11 +5760,11 @@ function step(dt) {
   { // r165 مقصورة أضيق من اللازم وطارة ضخمة (لعب r162): FOV أوسع
     // في المقصورة بس ويرجع لقاعدة onResize في أي كاميرا تانية.
     const baseFov165 = camera.aspect < 1 ? Math.min(80, 2 * Math.atan(Math.tan(0.541) / camera.aspect) * 57.3) : 62;
-    const wantFov165 = cockpit ? Math.min(92, baseFov165 + 16) : baseFov165; // r193 طارة ضخمة حاجبة مظلمة (لعب r192): FOV أوسع يصغر الطارة في الكادر
+    const wantFov165 = cockpit ? Math.min(98, baseFov165 + 22) : baseFov165; // seq1036 طارة كابينة لسه ضخمة: FOV أوسع يصغرها في الكادر (r193 كان +16)
     if (Math.abs(camera.fov - wantFov165) > 0.1) { camera.fov = wantFov165; camera.updateProjectionMatrix(); } }
   const lookAhead = foot ? 3.5 : camMode === 3 ? 12 : 5; // نظر أقرب يرفع العربية في الكادر (seq492/6)
   if (cockpit) camera.lookAt(camPos.x - Math.sin(camAngle) * lookAhead,
-    clamp(camPos.y - 0.30 + lookPitch * 7, -0.2, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر أخف ميلًا: الطريق والطارة والعداد في كادر واحد لا تابلوه يملأ الشاشة
+    clamp(camPos.y - 0.12 + lookPitch * 7, -0.2, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر أخف ميلًا: الطريق والطارة والعداد في كادر واحد لا تابلوه يملأ الشاشة
   else camera.lookAt(actorX - Math.sin(camAngle) * lookAhead,
     (foot ? 1.45 : 1.0) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * lookAhead);
@@ -5772,32 +5919,44 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
   { // r199 جودة تلقائية مقاسة بالفريمات: high عند FPS4 (seq994) تنزل
     // متوسطة ثم منخفضة بثواني بطء مستمر، معلنة لوج+توست. اختيار صريح
     // في الجلسة وبداية موبايل Low لا يُمسّا (nextAutoQuality).
-    if (game.started && !gamePaused && !saveStale && !document.hidden && rawDt > 0) {
+    if (!gamePaused && !saveStale && !document.hidden && rawDt > 0) { // r205 قبل البدء كمان: مشهد القائمة نفسه يهبط فأول فريم لعب خفيف
       autoQuality199.explicit = qualityExplicit199;
       autoQuality199.quality = window.__yaQuality || autoQuality199.quality;
-      const aq199 = nextAutoQuality(autoQuality199, rawDt * 1000);
+      const aq199 = fastAutoQuality(autoQuality199, rawDt * 1000); // r205 فريمان شديدان = Low فورًا
       autoQuality199 = aq199;
       if (aq199.changed) {
+        window.__yaQualityReason = 'auto:' + aq199.reason; // seq1036 سبب الهبوط في اللوج
         window.__yaDiag?.log('PERF', 'autoQuality ' + (window.__yaQuality || '?') + '->' + aq199.quality +
-          ' frameMs=' + Math.round(rawDt * 1000) + ' reason=' + aq199.reason + ' explicit=' + qualityExplicit199);
-        suppressExplicit199 = true;
-        const r199 = slice?.setSettings?.({ quality: aq199.quality });
-        if (r199 === false || !slice) applyQuality({ quality: aq199.quality });
-        suppressExplicit199 = false;
-        toast('🎨 الجودة نزلت تلقائيًا لـ' + (aq199.quality === 'medium' ? 'متوسطة' : 'خفيفة') + ' عشان اللعبة تمشي أسرع — تقدر ترفعها من إعدادات الموبايل');
+          ' frameMs=' + Math.round(rawDt * 1000) + ' reason=' + aq199.reason + ' explicit=' + qualityExplicit199 +
+          ' emergency=' + !!aq199.emergency);
+        if (aq199.emergency) { // شديد مستمر في Low: سقوف طوارئ أضيق فورًا
+          window.__yaEmergency = true; forceCull205 = true;
+          renderer.setPixelRatio(Math.min(devicePixelRatio || 1, EMERGENCY_CAPS.pixelRatio));
+          renderer.shadowMap.enabled = false; sun.castShadow = false;
+          scene.fog.near = EMERGENCY_CAPS.fogNearM; scene.fog.far = EMERGENCY_CAPS.fogFarM;
+          camera.far = EMERGENCY_CAPS.cameraFarM; camera.updateProjectionMatrix();
+        } else {
+          suppressExplicit199 = true;
+          const r199 = slice?.setSettings?.({ quality: aq199.quality });
+          if (r199 === false || !slice) applyQuality({ quality: aq199.quality });
+          suppressExplicit199 = false;
+        }
+        if (game.started) toast(aq199.emergency ? '🎨 وضع توفير أقصى اشتغل عشان اللعبة تمشي — تقدر ترفع الجودة من إعدادات الموبايل' : '🎨 الجودة نزلت تلقائيًا لـ' + (aq199.quality === 'medium' ? 'متوسطة' : 'خفيفة') + ' عشان اللعبة تمشي أسرع — تقدر ترفعها من إعدادات الموبايل');
       }
     }
   }
-  if ((animate.cullN = (animate.cullN || 0) + 1) % 6 === 1) { // r197 أول فريم كمان (كان يرسم كل البعيد) وكل ٦ فريمات
+  if (forceCull205 || (animate.cullN = (animate.cullN || 0) + 1) % 6 === 1) { // r205 أول فريم وبعد تبديل جودة فورًا، ثم كل ٦ فريمات
+    forceCull205 = false;
     const q100 = window.__yaQuality || initialQuality;
-    const carR = q100 === 'low' ? 92 : q100 === 'medium' ? 135 : 190, walkR = q100 === 'low' ? 52 : q100 === 'medium' ? 78 : 105; // r197 medium أخف
+    const capsCull205 = window.__yaEmergency ? EMERGENCY_CAPS : (QUALITY_CAPS[q100] || QUALITY_CAPS.medium); // seq1036 طوارئ: مرور55م/مشاة32م
+    const carR = capsCull205.trafficHideM, walkR = capsCull205.walkerHideM; // r205 Low: مرور72م/مشاة42م (كانا 92/52)
     const ax = heroMode === 'foot' ? heroMesh.position.x : player.pos.x;
     const az = heroMode === 'foot' ? heroMesh.position.z : player.pos.z;
     player.mesh.userData.setDamageVisual?.(player.damage, q100); // وسخ/خبطات التاكسي حسب ضرره، خفيف على Low
     for (const t of traffic) { const dx = t.mesh.position.x - ax, dz = t.mesh.position.z - az; t.mesh.visible = dx*dx + dz*dz < carR*carR;
       if (t.mesh.visible) { const cx = t.mesh.position.x - camera.position.x, cz = t.mesh.position.z - camera.position.z;
         const camDist = Math.sqrt(cx*cx + cz*cz);
-        const far = t.mesh.userData.setFarDetail?.(camDist); // بعد 52م: Mesh مدمج واحد بدل 8-11
+        const far = t.mesh.userData.setFarDetail?.(camDist); // r205 بعد 30م: Mesh مدمج واحد بدل 8-11 (LOW_LOD.trafficFarOnM=30)
         if (!far) { t.mesh.userData.setNearDetail?.(camDist); // داخلية ميكروباص/راكب موتوسيكل للقريب بس
           t.mesh.userData.setDamageVisual?.(t.damageVisual || 0, q100); } } }
     for (const w of walkers) { const dx = w.mesh.position.x - ax, dz = w.mesh.position.z - az; const wd2 = dx*dx + dz*dz; w.mesh.visible = wd2 < walkR*walkR;
@@ -6190,7 +6349,7 @@ function animate() { try { animateInner170(); } catch (e) { frameFault('animate'
         window.__yaDiag?.log('LOAD', 'first rendered frame (after animate fault)');
         const sb170 = $('startBtn'); if (sb170 && sb170.disabled) { sb170.disabled = false; sb170.textContent = 'ابدأ الوردية ▶'; } }
     } catch (e2) { frameFault('render', e2, true); } } } // r170 خطأ قسم واحد لا يمنع رسم المدينة/الجاهزية كل فريم
-window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, stale: saveStale, quality: window.__yaQuality || initialQuality, qualityExplicit: qualityExplicit199, grade: Math.round(grade199 * 1000) / 1000, reverseIntent: reverseIntent170, heroPos: Math.round(h156.x) + ',' + Math.round(h156.z), walkInput: (() => { try { const w170 = slice?.touch?.heroInput?.(heroCamYaw, { x: 0, z: 0, run: false }); return w170 ? Math.round(Math.hypot(w170.x, w170.z) * 100) / 100 : null; } catch { return null; } })(), touchEnabled: slice?.touch?.enabled ?? null, touchInert: !!document.getElementById('touha-drive')?.inert, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', throttle: lastDriveDiag1149.throttle, accel: Math.round((vehicle.accel || 0) * 100) / 100, pedBlock: lastDriveDiag1149.pedBlock, collideBlock: lastDriveDiag1149.collideBlock, trafficBlock: lastTrafficBlock1149, gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
+window.__yaState = () => { const h156 = heroPos(); const foot156 = heroMode === 'foot'; return { speedKmh: Math.round((foot156 ? Math.hypot(h156.vx ?? 0, h156.vz ?? 0) : Math.abs(player.speed)) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode, engineOn: vehicle.fuelLiters > 0 && !engineStalled, clutch: gearboxMode === 'manual' && !!touch.clutch, clutchHeld: gearboxMode === 'manual' && !!touch.clutch, clutchPulse: gearboxMode === 'manual' && clutchPulseS > 0, gas: !!(keys.ArrowUp || keys.KeyW || touch.gas), keyGas: !!(keys.ArrowUp || keys.KeyW), touchGas: !!touch.gas, brake: !!(keys.ArrowDown || keys.KeyS || touch.brake), keyBrake: !!(keys.ArrowDown || keys.KeyS), touchBrake: !!touch.brake, paused: gamePaused, stale: saveStale, quality: window.__yaQuality || initialQuality, qualityExplicit: qualityExplicit199, grade: Math.round(grade199 * 1000) / 1000, reverseIntent: reverseIntent170, heroPos: Math.round(h156.x) + ',' + Math.round(h156.z), walkInput: (() => { try { const w170 = slice?.touch?.heroInput?.(heroCamYaw, { x: 0, z: 0, run: false }); return w170 ? Math.round(Math.hypot(w170.x, w170.z) * 100) / 100 : null; } catch { return null; } })(), touchEnabled: slice?.touch?.enabled ?? null, touchInert: !!document.getElementById('touha-drive')?.inert, phoneOpen: !!slice?.phoneOpen, driveWhy: driveWhyTxt || '-', throttle: lastDriveDiag1149.throttle, accel: Math.round((vehicle.accel || 0) * 100) / 100, pedBlock: lastDriveDiag1149.pedBlock, collideBlock: lastDriveDiag1149.collideBlock, trafficBlock: lastTrafficBlock1149, escape205: escape205.sign, stuck205: Math.round(escape205.stuckS * 100) / 100, gearbox: gearboxMode, manualGear, turnSignal: turnSignal163, heroDistTaxiM: Math.round(Math.hypot(h156.x - player.pos.x, h156.z - player.pos.z) * 10) / 10, heroHeading: Math.round((h156.heading ?? 0) * 100) / 100, camYaw: Math.round(heroCamYaw * 100) / 100, prep: prepTarget(game.prep)?.label || 'none', prepDone: prepDoneCounts(game.prep).total }; }; // r156 سرعة/مسافة المشي الحقيقية في اللوج
 clearPassenger(); refreshHomeText(); refreshHUD(); drawMinimap();
 await bootPhase('بنرسم أول فريم… 🎨 ٩٥٪'); // r167 yield أخير يرسم مرحلة الرسوميات قبل render أول فريم الحاجب فلا نسبة واقفة بلا تفسير ولا قفز 85←100
 animate(); schedulePersonAtlas(THREE); // قبل البدء لا راكب مكشوف: أول عرض بعد البدء ببانر قبول/رفض

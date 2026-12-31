@@ -316,6 +316,31 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #gearGate{width:104px;height:42px;--gate-x:39px;margin-left:auto;margin-right:auto}
 }
 
+/* r205 شريط علوي بلا قص/ازدحام: قبل، عرض/شريط/ملاحة في المنتصف فوق الهدف
+   (ديسكتوب top10) وبعرض كامل فوق الهدف بورتريه (top136) ويركب #top
+   لاندسكيب، ولوحة الموبايل top62 فوق زر اللوج top64. بعد: كل عنصر في
+   عموده — موبايل/بوز/لوج شمال، هدف تحت اللوج، HUD يمين، والعروض في
+   عمود الهدف نفسه تحته أو يمينه حسب المقاس، ونص #top يلتف لا ellipsis. */
+#top .row{flex-wrap:wrap}
+#top .row span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+#top .row b{margin-inline-start:auto}
+#objective{overflow-wrap:break-word}
+#touha-phone{top:calc(120px + env(safe-area-inset-top,0px))}
+@media (min-width:901px){
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(84px + env(safe-area-inset-top,0px))}
+ #objective{max-width:min(520px,calc(100vw - 560px))}
+}
+@media (max-width:640px) and (min-height:421px){
+ #objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:auto;transform:none;width:min(150px,44vw);max-width:min(150px,44vw)}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(132px + env(safe-area-inset-top,0px));left:calc(166px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none}
+ #touha-jobstrip.td-below-offer{top:calc(300px + env(safe-area-inset-top,0px))}
+ #touha-phone{top:calc(120px + env(safe-area-inset-top,0px))}
+}
+@media (max-height:420px) and (orientation:landscape){
+ #objective{max-width:min(280px,calc(100vw - 360px))}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(88px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);width:min(280px,calc(100vw - 360px));max-width:min(280px,calc(100vw - 360px))}
+ #touha-phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+}
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)

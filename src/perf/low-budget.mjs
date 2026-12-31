@@ -18,14 +18,118 @@ export const LOW_BUDGET = Object.freeze({
 // Distance LOD radii the host applies on Low (index.html cull loop
 // + traffic far proxy), kept here so tests pin the same numbers.
 export const LOW_LOD = Object.freeze({
-  trafficHideM: 92,
-  walkerHideM: 52,
-  trafficFarOnM: 46,
-  trafficFarOffM: 39,
-  castHideM: 80,
-  cityChunkHideM: 210,
-  cityOpeningHideM: 185,
+  // r205: live desktop r198/r199 was FPS1-2 at 76 draws/159,576
+  // tris, so Low distance tiers close in. Far vehicle proxy is
+  // the same low silhouette merged into 1 draw (wheels static,
+  // no blinking indicator), so 30m costs detail, not shape.
+  trafficHideM: 72,
+  walkerHideM: 42,
+  trafficFarOnM: 30,
+  trafficFarOffM: 24,
+  castHideM: 80, // unchanged: cast-scene not in this slice
+  cityChunkHideM: 190,
+  cityOpeningHideM: 170,
+  personFarOnM: 20,
+  personFarOffM: 15,
 });
+
+// r205 render caps applied from the FIRST frame (host boot +
+// applyQuality share this table, so a quality drop and a cold
+// start land on identical pixelRatio/shadow/fog/far/hide radii).
+// Low pixelRatio 0.9 = 19% fewer shaded pixels than 1.0; HUD is
+// DOM and stays sharp. High is capped at 1.25 (was 1.6).
+export const QUALITY_CAPS = Object.freeze({
+  low: Object.freeze({ pixelRatio: 0.9, shadow: false, shadowMap: 512,
+    shadowHalfM: 55, fogNearM: 80, fogFarM: 260, cameraFarM: 340,
+    trafficHideM: LOW_LOD.trafficHideM, walkerHideM: LOW_LOD.walkerHideM,
+    trafficCount: 10, walkerCount: 14 }),
+  medium: Object.freeze({ pixelRatio: 1, shadow: true, shadowMap: 512,
+    shadowHalfM: 55, fogNearM: 110, fogFarM: 360, cameraFarM: 520,
+    trafficHideM: 105, walkerHideM: 62, trafficCount: 13, walkerCount: 20 }),
+  high: Object.freeze({ pixelRatio: 1.25, shadow: true, shadowMap: 1024,
+    shadowHalfM: 75, fogNearM: 150, fogFarM: 520, cameraFarM: 900,
+    trafficHideM: 150, walkerHideM: 85, trafficCount: 16, walkerCount: 26 }),
+});
+
+// r205 start quality: never boot into high (its first frames are
+// the most expensive and auto-drop needs frames to react), coarse
+// pointers boot low whatever was saved, a saved low is respected.
+// Raising quality stays an explicit in-session choice.
+export function initialQualityFor({ coarse = false, saved = null } = {}) {
+  if (coarse || saved === 'low') return 'low';
+  return 'medium';
+}
+
+// r205 emergency caps: live seq1036 still showed 123 draws /
+// 207,178 tris at FPS3 (frame 283.9ms) over the Low budget, so
+// Low alone is not the floor. If severe frames continue IN low,
+// the host latches these tighter caps for the session (explicit
+// quality choice clears them): fewer pixels, shorter fog/far,
+// traffic/walkers hidden sooner. Quality name stays 'low'; the
+// log names emergency + reason so the next live log is readable.
+export const EMERGENCY_CAPS = Object.freeze({
+  pixelRatio: 0.75, shadow: false, fogNearM: 65, fogFarM: 200,
+  cameraFarM: 260, trafficHideM: 55, walkerHideM: 32,
+});
+
+// r205 fast auto-quality, frame-counted not wall-clock: the r203
+// rule needed 3-4s of accumulated slow time plus a 4s cooldown
+// between steps, i.e. ~17 frames at the live 675ms. Now two
+// severe frames (>=250ms, the seq1036 283.9ms frame included)
+// drop straight to low, cooldown or not; two more severe frames
+// in low latch EMERGENCY_CAPS. A fast frame (<120ms) decays the
+// severe score by half, so one hitch (even 1986ms worst) never
+// drops quality, hitch/fast/hitch does not either, but
+// alternating severe/fast (avg ~6fps) drops by the 5th frame.
+// Mild slow (>50ms, under 20fps) accumulates to 1200ms per step
+// with a 1500ms cooldown that severe frames bypass. Explicit
+// choice is final and clears emergency (host side).
+export function fastAutoQuality(state = {}, frameMs = 0) {
+  const quality = ['low', 'medium', 'high'].includes(state.quality)
+    ? state.quality : 'medium';
+  const explicit = !!state.explicit;
+  let emergency = !!state.emergency;
+  let slowMs = Math.max(0, Number.isFinite(state.slowMs) ? state.slowMs : 0);
+  let cooldownMs = Math.max(0,
+    Number.isFinite(state.cooldownMs) ? state.cooldownMs : 0);
+  let severeScore = Math.max(0,
+    Number.isFinite(state.severeScore) ? state.severeScore : 0);
+  const ms = Number.isFinite(frameMs)
+    ? Math.min(2000, Math.max(0, frameMs)) : 0;
+  const out = (q, changed, reason) => ({ quality: q, explicit, emergency,
+    slowMs, cooldownMs, severeScore, changed, reason });
+  if (explicit || ms <= 0)
+    return out(quality, false, explicit ? 'explicit' : 'no-frame');
+  severeScore = ms >= 250 ? severeScore + 1
+    : ms < 120 ? Math.max(0, severeScore - 0.5) : severeScore;
+  if (severeScore >= 2) {
+    slowMs = 0; cooldownMs = 0; severeScore = 0;
+    if (quality !== 'low')
+      return out('low', true, 'severe-frames>=250ms-x2');
+    if (!emergency) {
+      emergency = true;
+      return out('low', true, 'severe-in-low-emergency-caps');
+    }
+    return out('low', false, 'already-emergency');
+  }
+  if (quality === 'low')
+    return out('low', false, emergency ? 'already-emergency' : 'already-low');
+  if (cooldownMs > 0) {
+    cooldownMs = Math.max(0, cooldownMs - ms); slowMs = 0;
+    return out(quality, false, 'cooldown');
+  }
+  // Severe frames score separately and never feed mild slowMs:
+  // one 1000ms compile hitch must not sit 200ms from a mild drop.
+  if (ms >= 250) slowMs = 0;
+  else if (ms > 50) slowMs += ms;
+  else slowMs = Math.max(0, slowMs - ms * 2);
+  if (slowMs >= 1200) {
+    const next = quality === 'high' ? 'medium' : 'low';
+    slowMs = 0; cooldownMs = 1500;
+    return out(next, true, 'sustained-slow-frames>1200ms');
+  }
+  return out(quality, false, slowMs > 0 ? 'accumulating' : 'fast');
+}
 
 function composeMatrix(p, e, s) {
   const cx = Math.cos(e.x), sx = Math.sin(e.x);

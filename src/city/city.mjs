@@ -1425,7 +1425,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     return { visibleChunks, totalChunks: chunks.length, visibleTris, chunkTris };
   };
   const inst = (geo, mat, mats, { shadow = false, receive = false, colors = null,
-      parent = group, chunkKind = null, chunkLimit = 210 } = {}) => {
+      parent = group, chunkKind = null, chunkLimit = 190 } = {}) => { // r205 LOW_LOD.cityChunkHideM
     if (!mats.length) return null;
     const idx = geo.index ? geo.index.count : geo.attributes.position.count;
     const per = idx / 3;
@@ -2226,7 +2226,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     inst(unit, std({ roughness: .85, vertexColors: true }),
       plan.balconies.map(bl => M(bl.x, bl.y, bl.z, bl.width / 3, 1, bl.depth / 1.1, ryOf[bl.face])),
-      { parent: detail, chunkKind: 'balcony', chunkLimit: 210 }); // بلا castShadow: توفير تمريرة الظل
+      { parent: detail, chunkKind: 'balcony', chunkLimit: 190 }); // r205 حد أقصر؛ بلا castShadow: توفير تمريرة الظل
     // صدر وبطن بلكونة في Low لعمارات الشارع الرئيسي (البلكونة
     // الكاملة detail مخفية في Low فكانت الواجهة مسطحة على موبايل
     // سيف): quadان/بلكونة ملحومان في خلايا الفتحات، صفر draws.
@@ -3741,7 +3741,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // مسافة Low يطفي الصف البعيد. نفس الـquads حرفيًا، صفر تغيير
     // بصري داخل الحد. soup اختياري (كرات لمبات أوكتا) يُلحم في
     // هندسة خلية كل كرة بنفس سمات position/normal/color/aNight.
-    const quadChunks = function* (quads, mat, kind, parent, limit = 210,
+    const quadChunks = function* (quads, mat, kind, parent, limit = 190, // r205
         soupByCell = null) {
       const byCell = new Map();
       for (const q of quads) {
@@ -3825,7 +3825,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // حد إخفاء الفتحات 185م (أقصر من trim 210م): فتحة 1.2م عند
     // 185م في ضباب Low (~38%) أصغر من بكسلين، فإطفاء خليتها لا
     // يفرّغ واجهة مقروءة، والمباني/اليفط/trim تفضل لحد 210م.
-    yield* quadChunks(glassQ, openingMat, 'opening', group, 185, globeSoup);
+    yield* quadChunks(glassQ, openingMat, 'opening', group, 170, globeSoup); // r205 LOW_LOD.cityOpeningHideM
     yield* quadChunks(revealQ,
       std({ roughness: .85, vertexColors: true }), 'reveal', detail);
   }
@@ -4481,7 +4481,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     stoneMesh.matrixAutoUpdate = false;
   }
   inst(openBottomBoxGeo(), std({ roughness: .85 }), trimMats,
-    { colors: trimColors, receive: true, chunkKind: 'trim', chunkLimit: 210 });
+    { colors: trimColors, receive: true, chunkKind: 'trim', chunkLimit: 190 }); // r205
   // لحام بطون trim الظاهرة في هندسة خلية الفتحات نفسها (صفر
   // draw calls جديدة داخل شبكة المدينة): كل quad بطن يروح لخلية
   // مركزه، وهي خلية فتحات قائمة أصلًا في الشبكة 3x3، وبطون

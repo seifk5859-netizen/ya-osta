@@ -2759,7 +2759,7 @@ export function makePerson(THREE, opts = {}) {
   // is built NOW (boot, chunked by host) not lazily on first
   // crossing — a 13 ms build mid-frame would hitch. Same bones/
   // material/poses, only the tube resolution drops (low 3782 ->
-  // far 2970 tris). Hysteresis 26/20 m; 1 draw either way.
+  // far 2970 tris). Hysteresis 20/15 m (r205); 1 draw either way.
   let farOn = false, farGeo = null, farData = null, farPosAttr = null;
   if (opts.farLod && opts.detail === 'low') {
     const fd = buildPersonGeometry({ ...opts, detail: 'far' });
@@ -2778,7 +2778,7 @@ export function makePerson(THREE, opts = {}) {
   }
   group.userData.setDetailDistance = dist => {
     if (!farGeo || !Number.isFinite(dist)) return farOn;
-    const want = farOn ? dist > 20 : dist > 26;
+    const want = farOn ? dist > 15 : dist > 20; // r205 LOW_LOD.personFarOn/OffM (was 26/20)
     if (want !== farOn) {
       farOn = want;
       mesh.geometry = want ? farGeo : geo;

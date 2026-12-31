@@ -179,7 +179,6 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '🦶 الدبرياش اللحظي بتاع النقلة لسه ماسك لحظة — خليك على البنزين وهيعشّق لوحده' };
   if (s.pedBlocked)
     return { blocked: true, text: '🚶 في حد قريب من العربية (قدامها أو جنبها بخلوص ضيّق) فهي واقفة عشانه — خليك دايس وهيوسّع، أو كلّكس H' };
-  if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها' };
   // ahead pushed the taxi back to the separation surface every chunk —
   // speed equilibrated ~0.34 m/s, distance fixed, and driveWhy was
   // silent because trafficBlock never reached this function.
@@ -187,7 +186,7 @@ export function driveBlockReason(s = {}) {
     return { blocked: true, text: '🚗 عربية مرور واقفة/لازقة قدامك فالعربية مش هتعدي من خلالها — ارجع سنة أو لف الدركسيون واطلع من جنبها، ولو فضلت دايس هنلفها سنة لوحدها' };
   if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها، ولو فضلت دايس بنزين هنلفها سنة لوحدها' };
   if (s.gradeBlocked)
-    return { blocked: true, text: '⛰️ العربية واقفة على مطب/طلعة والمحرك تعبان (سخونية/استهلاك) فمش قادر يطلعها من الوقوف — ارجع سنة وخد عزم، أو صلّح/برّد المحرك' };
+    return { blocked: true, text: '⛰️ العربية واقفة على مطب/طلعة والمحرك تعبان (سخونية/استهلاك) فمش قادر يطلعها من الوقوف — خليك دايس وهنلفها سنة لوحدها لحد ما تنزل من المطب، أو ارجع سنة وخد عزم' };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
   return null;
@@ -608,12 +607,134 @@ export function collideEscapeSteer(fx, fz, nx, nz) {
   const fl = Math.hypot(f[0], f[1]), nl = Math.hypot(n[0], n[1]);
   if (fl < 1e-6 || nl < 1e-6) return 0;
   const ux = f[0] / fl, uz = f[1] / fl, vx = n[0] / nl, vz = n[1] / nl;
-  if (ux * vx + uz * vz > -0.25) return 0; // not pressed into it: drive out normally
+  const dot = ux * vx + uz * vz;
+  if (dot > 0.7) return 0; // already facing away from the blocker
+  if (dot > -0.25) {
+    // Side press (r205 corner: wall ahead + wall beside, last push
+    // normal sideways): turn the nose toward the push-out normal,
+    // i.e. away from the walled side. Returning 0 here latched the
+    // deterministic +1 and rotated the nose INTO the side wall.
+    const crossN = ux * vz - uz * vx;
+    return crossN === 0 ? 0 : -Math.sign(crossN);
+  }
   // Tangents to the blocker face; pick the one nearer the nose.
   const t1 = [-vz, vx], t2 = [vz, -vx];
   const t = (ux * t1[0] + uz * t1[1]) >= (ux * t2[0] + uz * t2[1]) ? t1 : t2;
   const cross = ux * t[1] - uz * t[0];
   return cross === 0 ? 1 : -Math.sign(cross);
+}
+
+/** Stuck-escape state machine (r205, live r198/r199: gas held 8-26 s
+ *  in manual 1 and D1, speed 0, distance fixed, handbrake off, FPS
+ *  1-2; reverse had moved the car once, forward stayed dead).
+ *  Three r203 defects, proven by simulation from the game code:
+ *  1. The stuck timer required |speed| < 0.35, but pressing into a
+ *     traffic car equilibrates speed at ~0.34 and crosses 0.35 every
+ *     few chunks (accel +0.09/chunk at dt 1/32, push-back x0.4 only
+ *     above 0.35) — each crossing reset the timer, so the 1.5 s
+ *     escape never started against traffic at low FPS.
+ *  2. Speed was killed x0.25 every chunk until 1.5 s of stuck, and
+ *     at FPS 1 the sim runs at 0.25x real time, so rotation began
+ *     ~6 s in and the car then rotated at 0.9 rad/s sim with almost
+ *     no translation — a wall escape took most of the 26 s hold.
+ *  3. In a corner (wall ahead + wall beside) the push normal flips
+ *     between faces, the recomputed escape sign flips with it, and
+ *     after 1.5 s speed stopped being killed at all: the trapped
+ *     car built 13-29 m/s of phantom speed at a fixed position.
+ *  Fix: pressed = gas + blocker + creep speed (<= 1.35, the cap
+ *  plus one chunk of accel), stuck threshold 0.6 s sim, rotation
+ *  1.5 rad/s with the sign LATCHED, speed capped at creep instead
+ *  of killed so the tangent component actually translates the car,
+ *  and if rotation makes no positional progress for 1.4 s sim
+ *  (corner: latched side is the walled side) the sign flips once
+ *  per no-progress window. A zero/perpendicular normal (grade-only
+ *  press, side press) turns deterministically instead of never.
+ *  State { stuckS, sign, flipT, anchorX, anchorZ } is mutated and
+ *  returned with { rotateRate, creepCap } for the host chunk. */
+export const ESCAPE_CREEP_MS = 1.2;
+export const ESCAPE_STUCK_S = 0.6;
+export const ESCAPE_ROTATE_RATE = 1.5;
+export function nextEscape(state, input = {}) {
+  const st = state && typeof state === 'object' ? state
+    : { stuckS: 0, sign: 0, flipT: 0, anchorX: 0, anchorZ: 0 };
+  const dt = clamp(finite(input.dt), 0, 0.25);
+  const speed = finite(input.speed);
+  const pressed = !!input.gas && !!input.blocker &&
+    (Math.abs(speed) <= ESCAPE_CREEP_MS + 0.15 || st.stuckS > ESCAPE_STUCK_S);
+  if (!pressed) {
+    // Brief blocker gap while gas stays held (tangent chunk in a
+    // corner) must not reset the latch and re-pick the opposite
+    // sign: decay instead, reset only on release or full decay.
+    if (input.gas && st.stuckS > 0) {
+      st.stuckS = Math.max(0, st.stuckS - dt * 2);
+      if (st.stuckS > 0)
+        return { state: st, rotateRate: 0, creepCap: 0, pressed: false };
+    }
+    st.stuckS = 0; st.sign = 0; st.flipT = 0; st.flips = 0;
+    return { state: st, rotateRate: 0, creepCap: 0, pressed: false };
+  }
+  st.stuckS += dt;
+  if (st.stuckS <= ESCAPE_STUCK_S)
+    return { state: st, rotateRate: 0, creepCap: ESCAPE_CREEP_MS, pressed: true };
+  if (!st.sign) {
+    st.sign = collideEscapeSteer(input.fx, input.fz, input.nx, input.nz) || 1;
+    st.flipT = 0; st.anchorX = finite(input.x); st.anchorZ = finite(input.z);
+  }
+  st.flipT += dt;
+  const moved = Math.hypot(finite(input.x) - st.anchorX,
+    finite(input.z) - st.anchorZ);
+  // One flip per press episode: in a corner the centre stays pinned
+  // while the nose sweeps, so displacement alone would flip back and
+  // forth forever; the first flip picks the open side and keeps it.
+  if (st.flipT > 1.4 && moved < 0.35 && !(st.flips > 0)) {
+    st.sign = -st.sign; st.flipT = 0; st.flips = (st.flips || 0) + 1;
+    st.anchorX = finite(input.x); st.anchorZ = finite(input.z);
+  } else if (moved >= 0.35) {
+    // Real progress: re-anchor so a later corner gets its own window.
+    st.flipT = 0; st.anchorX = finite(input.x); st.anchorZ = finite(input.z);
+  }
+  return { state: st, rotateRate: st.sign * ESCAPE_ROTATE_RATE,
+    creepCap: ESCAPE_CREEP_MS, pressed: true };
+}
+
+/** Pedestrian aside step (r205): lateral delta away from the taxi
+ *  centre for one chunk. fx,fz = taxi forward; side = the walker's
+ *  signed lateral offset (host convention side = dx*fz - dz*fx, so
+ *  the +side unit vector is (fz, -fx)). Dead-ahead (side ~ 0) steps
+ *  to the +side deterministically. The host must apply this to the
+ *  walker's persistent path state (sideOff/s), NOT only to the
+ *  mesh: the walker update rewrites mesh.position from lane/s/
+ *  sideOff every chunk, which erased the r199 mesh-only aside and
+ *  left a walker standing in the 1.40-1.45 m clearance band (past
+ *  the walker AI's 1.4 m car-hold box, inside PED_SAFE_SIDE)
+ *  blocking both directions forever. */
+export function pedAsideDelta(fx, fz, side, rate, dt) {
+  const sgn = finite(side) >= 0 ? 1 : -1;
+  const step = clamp(finite(rate), 0, 3) * clamp(finite(dt), 0, 0.25);
+  return { dx: finite(fz) * sgn * step, dz: -finite(fx) * sgn * step, sign: sgn };
+}
+
+/** Which drive button is geometrically under a pointer (r205,
+ *  seq1036: pointerdown landed on #touha-look over the gas button,
+ *  gas dead in gear 1/D1 with handbrake off). The host capture guard
+ *  forwards such a press to the button it visually hit. buttons:
+ *  [{ action, rect:{left,right,top,bottom}, hidden, disabled }].
+ *  Pad matches the buttons' expanded touch area; on overlap the
+ *  smallest button wins so a pedal never steals a neighbour. */
+export function buttonAtPoint(buttons, x, y, pad = 5) {
+  const px = finite(x, NaN), py = finite(y, NaN);
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+  let best = null, bestArea = Infinity;
+  for (const b of buttons ?? []) {
+    if (!b || b.hidden || b.disabled || !b.rect) continue;
+    const r = b.rect;
+    if (!(r.width >= 8) && !(r.right - r.left >= 8)) continue;
+    if (px < r.left - pad || px > r.right + pad ||
+        py < r.top - pad || py > r.bottom + pad) continue;
+    const area = (r.right - r.left) * (r.bottom - r.top);
+    if (area < bestArea) { bestArea = area; best = b.action ?? null; }
+  }
+  return best;
 }
 
 /** Frame-measured auto quality degradation (r199 seq994: quality=high
