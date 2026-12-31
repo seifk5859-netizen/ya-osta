@@ -427,7 +427,7 @@ const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:
 const bar400_37 = css37.indexOf('@media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}');
 ok(barBase37 >= 0 && bar640_37 > barBase37 && barLand37 > bar640_37 && bar400_37 > barLand37,
   'r37 steer bar breakpoints after base in root-padding cascade order (360 center=64, landscape center=161)');
-ok(css37.includes('#touha-drive button small{display:block;font-size:calc(10px*var(--tp-text,1));') && css37.includes('white-space:nowrap'), /* r83 كابشن يكبر مع خط الوصول */
+ok(css37.includes('#touha-drive button small{display:inline-block;') && css37.includes('font-size:calc(11px*var(--tp-text,1))') && css37.includes('white-space:nowrap'), /* r83 كابشن يكبر مع خط الوصول */
   'r37 button captions never wrap to two lines');
 const store37 = new Map();
 const prevStorage37 = globalThis.localStorage;
@@ -1421,3 +1421,13 @@ console.log(`touha touch tests round88: ${n}/${n} passed`);
   ok(src127t.includes('button.td-idle{opacity:1}'), 'r127 mobile opaque idle buttons preserved');
 }
 console.log(`touha touch tests round127: ${n}/${n} passed`);
+
+// جولة 173 لمس: كابشنات الأزرار كانت مبلوعة في تعليق (seq874/891/893)
+{
+  const fs173t = await import('node:fs');
+  const src173t = fs173t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src173t.includes("b.appendChild?.(cap); caps[kind] = cap;"), 'r173 caption node actually appended, not swallowed in a comment');
+  ok(!src173t.includes('aria if (kind'), 'r173 swallowed caption code gone');
+  ok(src173t.includes('background:#000c;color:#ffe082'), 'r173 caption pill readable under every touch button');
+}
+console.log(`touha touch tests round173: ${n}/${n} passed`);

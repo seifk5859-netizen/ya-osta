@@ -24,7 +24,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
 #touha-drive button[data-action=gas]{background:#1b5e20}#touha-drive button[data-action=brake]{background:#7f1d1d}
 #touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff}#touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff} /* مضغوطة: نص أبيض على لون أفتح، لا غامق على غامق */
-#touha-drive button small{display:block;font-size:calc(10px*var(--tp-text,1)); /* r83 كابشن دواسة يكبر مع خط الوصول زي باقي الواجهة */line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#touha-drive button small{display:inline-block;margin-top:2px;padding:2px 7px;border-radius:99px;background:#000c;color:#ffe082;font-weight:800;font-size:calc(11px*var(--tp-text,1));line-height:1.25;white-space:nowrap;max-width:118%;overflow:hidden;text-overflow:ellipsis} /* r173 كابشن كبسولة داكنة بكلمة مقروءة تحت كل زر لمس */
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
  #touha-drive button{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}}
@@ -529,7 +529,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.type = 'button'; b.dataset.action = kind;
     const iconNode = doc.createTextNode ? doc.createTextNode(label) : { textContent: label };
     b.appendChild?.(iconNode); icons[kind] = iconNode;
-    const cap = doc.createElement('small'); cap.textContent = kind === 'brake' ? 'فرامل/رجوع' : kind === 'signalLeft' ? 'شمال' : kind === 'signalRight' ? 'يمين' : aria; // كابشن قصير لا يُقصّ، والاسم الكامل في aria if (kind === 'brake') cap.style.fontSize = 'calc(8px*var(--tp-text,1))'; b.appendChild?.(cap); caps[kind] = cap; // مرجع caption/أيقونة: setInteract يبدل بلا مسح الزر، و«فرامل ورجوع» كاملة في aria-label
+    const cap = doc.createElement('small'); cap.textContent = kind === 'brake' ? 'فرامل/رجوع' : kind === 'signalLeft' ? 'شمال' : kind === 'signalRight' ? 'يمين' : aria;
+    if (kind === 'brake') cap.style.fontSize = 'calc(9px*var(--tp-text,1))';
+    b.appendChild?.(cap); caps[kind] = cap; /* r173 كابشن كان مبلوعًا في تعليق فالأزرار أيقونات بلا كلمات؛ الاسم الكامل في aria-label */
     if (small) { b.dataset.small = '1'; b.className = 'td-small'; }
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
