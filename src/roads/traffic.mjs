@@ -868,9 +868,9 @@ export function bumpCruiseCap(graph, v) {
  */
 export const BRAKE_LIGHT = Object.freeze({
   on: -0.6, off: -0.25, motoOn: -0.4, motoOff: -0.15,
-  stopped: 0.3, rise: 8, fall: 5, minOn: 0.3,
+  stopped: 0.3, rise: 8, fall: 5, minOn: 0.3, parkedAfter: 30,
 });
-export function brakeLightStep(state, accel, speed, dt, type) {
+export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
   const prev = state && typeof state === 'object' ? state : {};
   let level = Number.isFinite(prev.level) ? clamp(prev.level, 0, 1) : 0;
   let on = prev.on === true;
@@ -879,7 +879,20 @@ export function brakeLightStep(state, accel, speed, dt, type) {
   const v = Number.isFinite(speed) ? speed : 0;
   const step = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0;
   const moto = type === 'motorcycle';
-  if (v < BRAKE_LIGHT.stopped || a < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on)) on = true;
+  // r258 (توحة seq1247): المركون/المطفي لا يبان دايس فرامل.
+  // parked صريح من المضيف يطفئ فورًا (بلا حد أدنى). ووقوف
+  // متصل فوق 30ث يحرّر النور لقاعدته (يد/مور): أطول وقوف
+  // أسطول مقاس 22.0ث في 3 بذور×300ث (دورة إشارة 42ث، أحمر
+  // أقصاه ~23ث) فالعتبة لا تمس وقوف إشارة ولا زحف زحام،
+  // والحركة فوق 0.3 تصفّر العدّاد فتعود الولعة عند الوقوف.
+  let stoppedFor = Number.isFinite(prev.stoppedFor) ? Math.max(0, prev.stoppedFor) : 0;
+  stoppedFor = v < BRAKE_LIGHT.stopped ? stoppedFor + step : 0;
+  const parked = !!(opts && opts.parked === true);
+  const longStopped = stoppedFor > BRAKE_LIGHT.parkedAfter;
+  if (parked) on = false;
+  else if (a < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on)) on = true;
+  else if (v < BRAKE_LIGHT.stopped && !longStopped) on = true;
+  else if (longStopped) on = false;
   // حد أدنى لزمن الإضاءة: فرملة قصيرة تعبر العتبتين في
   // <0.3ث كانت تومض رغم الهيستيريسيس (بذرة 7: 5 حلقات،
   // موجات وقوف/انطلاق accel حتى +1.9). لا كسر للانطلاق:
@@ -892,7 +905,7 @@ export function brakeLightStep(state, accel, speed, dt, type) {
   level = target > level
     ? Math.min(target, level + rate * step)
     : Math.max(target, level - rate * step);
-  return { level, on, onFor };
+  return { level, on, onFor, stoppedFor };
 }
 
 /**
