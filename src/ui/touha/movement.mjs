@@ -1,6 +1,6 @@
 // حركة البطل على رجليه — حسابات نقية، سرعات واقعية، بلا تخصيص في الحلقة.
 export const SPEEDS = Object.freeze({ walk: 1.4, run: 4.2, tired: 0.9 }); // م/ث — مجمدة: عبث خارجي لا يغير كل النسخ
-export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray', 'door', 'phoneBag', 'phoneTray', 'motorcycle', 'strap', 'strapBag', 'strapTray', 'phoneStrap']); // عبث خارجي كان يحوّل setGrip لرمي
+export const GRIPS = Object.freeze(['none', 'phone', 'steering', 'gear', 'bag', 'tray', 'door', 'phoneBag', 'phoneTray', 'motorcycle', 'strap', 'strapBag', 'strapTray', 'phoneStrap', 'phoneStrapBag', 'phoneStrapTray']); /* r186 مركّب ثلاثي: موبايل وحزام وحمل */ // عبث خارجي كان يحوّل setGrip لرمي
 
 export function createHeroState() {
   // ax/az: تسارع حالي (جيرك محدود)، turnRate: سرعة دوران الجسم، lean/turnLean:
@@ -34,6 +34,8 @@ export const GRIP_RULES = {
   strapBag: { speedMul: 0.55 * 0.88, canRun: false, canWalk: true },
   strapTray: { speedMul: 0.55 * 0.78, canRun: false, canWalk: true },
   phoneStrap: { speedMul: 0.55 * 0.72, canRun: false, canWalk: true },
+  phoneStrapBag: { speedMul: 0.55 * 0.72 * 0.88, canRun: false, canWalk: true },
+  phoneStrapTray: { speedMul: 0.55 * 0.72 * 0.78, canRun: false, canWalk: true },
 };
 
 for (const r of Object.values(GRIP_RULES)) Object.freeze(r); Object.freeze(GRIP_RULES);

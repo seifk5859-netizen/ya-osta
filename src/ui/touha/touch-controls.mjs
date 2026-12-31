@@ -144,6 +144,24 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-height:420px) and (max-width:560px){
  #touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
 }
+@media (max-height:420px) and (orientation:landscape){
+ /* r187 عنقودا اللاندسكيب كانا يدفنان العداد والخريطة (حجز 76/8 قدام HUD ينتهي 84/80)؛ حجز 92/88 بفجوة 8 وسقف زر من الباقي */
+ #touha-drive{padding-left:calc(92px + env(safe-area-inset-left,0px));padding-right:calc(88px + env(safe-area-inset-right,0px));--td-avail:max(0px,calc(100vw - 204px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+ #touha-steerbar,#touha-drive:not(.td-manual) #touha-steer-hint{left:calc(92px + env(safe-area-inset-left,0px))}
+ #speed{width:76px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+ #minimap{width:72px!important;height:72px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+ #touha-drive button{width:min(calc(64px*var(--td-scale,1)),calc(var(--td-avail)*64/268));height:min(calc(64px*var(--td-scale,1)),calc(var(--td-avail)*64/268))}
+ #touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc(var(--td-avail)*56/268));height:min(calc(56px*var(--td-scale,1)),calc(var(--td-avail)*56/268))}
+ #touha-drive button[data-action=gas]{height:min(calc(80px*var(--td-scale,1)),calc(var(--td-avail)*80/268))}
+ #touha-drive button[data-action=brake]{height:min(calc(70px*var(--td-scale,1)),calc(var(--td-avail)*70/268))}
+ #touha-drive button[data-action=interact]{width:min(calc(84px*var(--td-scale,1)),calc(var(--td-avail)*84/268))}
+}
+@media (max-height:420px) and (orientation:landscape) and (max-width:447px){
+ #touha-drive{padding-left:calc(76px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px));--td-avail:max(0px,calc(100vw - 180px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+ #touha-steerbar,#touha-drive:not(.td-manual) #touha-steer-hint{left:calc(76px + env(safe-area-inset-left,0px))}
+ #speed{width:60px!important}
+ #minimap{width:64px!important;height:64px!important}
+}
 
 /* r181: أزرار إبهام مصمتة تُقرأ في الشمس — لا زجاج شفاف باهت (حكم سيف: الحجم/الشكل
    غلط). نفس الهندسة والسقوف القديمة حرفيًا (لا تداخل جديد بورتريه/لاندسكيب)،

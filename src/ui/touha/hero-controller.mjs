@@ -62,7 +62,7 @@ export function createHeroController(opts = {}) {
   // مسكة حركة مركبة: الحزام الشمال يبطّئ فوق بطء الحمل/الموبايل اليمين
   const moveGrip = () => { const g = gripNow();
     if (mode !== 'foot' || !strap) return g === 'phone' && carry === 'bag' ? 'phoneBag' : g === 'phone' && carry === 'tray' ? 'phoneTray' : g;
-    return g === 'phone' ? 'phoneStrap' : carry === 'bag' ? 'strapBag' : carry === 'tray' ? 'strapTray' : 'strap'; };
+    return g === 'phone' ? (carry === 'bag' ? 'phoneStrapBag' : carry === 'tray' ? 'phoneStrapTray' : 'phoneStrap') : carry === 'bag' ? 'strapBag' : carry === 'tray' ? 'strapTray' : 'strap'; }; /* r186 حمل لا يختفي ولا سرعته تتلغي مع موبايل وحزام */
   const posePair = () => ({ left: animatorLeft.pose(), right: animator.pose() });
   const apply = () => { // نقطة واحدة للحقيقة: حركة وأصابع ولمس يتفقوا دايمًا
     const g = gripNow();

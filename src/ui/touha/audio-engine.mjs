@@ -394,7 +394,7 @@ export function createAudioEngine(opts = {}) {
           // ولا تُحسب أصواتًا إضافية (جزء من صوت الموتور الواحد في الميزانية).
           try {
             const lfo = ctx.createOscillator(), depth = ctx.createGain();
-            lfo.type = 'sine'; lfo.frequency.value = 27; depth.gain.value = 0.02;
+            lfo.type = 'sine'; lfo.frequency.value = 27; depth.gain.value = 0.0001; /* r187 نبض يبدأ من صفر لا يعكس قطبية أول إطارات الموتور */
             lfo.connect(depth); depth.connect(g.gain); lfo.start();
             made.lfo = lfo; made.depth = depth;
             /* seq874 خشونة سلانسيه: اهتزاز لفات ~11Hz على detune، يختفي مع الدعسة
@@ -449,11 +449,11 @@ export function createAudioEngine(opts = {}) {
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime((Math.max(950, 760 + rpm * (moto ? 2400 : 1250)) + load * 450) * (1 - cabin * 0.15), t, 0.08); /* r185 دمج: لو-باس واسع + عامل كابينة أخف */
         try { engine.filter.Q.setTargetAtTime(2.0 + load * 2.8 + (gear === -1 ? 1 : 0), t, 0.1); } catch {} // r127 رنين عادم يفتح مع الدعسة لا فلتر ثابت
-        engine.g.gain.setTargetAtTime((0.062 + load * (gear === 0 ? 0.040 : 0.078) + rpm * 0.024) /* r181 حضور سلانسيه/دعسة أوضح فوق الشارع، المحدِّد وراه */ * (1 - cabin * 0.18) * distGain, t, 0.09); // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
+        const baseGain187 = (0.062 + load * (gear === 0 ? 0.040 : 0.078) + rpm * 0.024) * (1 - cabin * 0.18) * distGain; engine.g.gain.setTargetAtTime(baseGain187, t, 0.09); // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(16, f), t, 0.05); // AM بتردد الإشعال نفسه لا نصفه
-          engine.depth?.gain.setTargetAtTime((0.016 + load * (gear === 0 ? 0.014 : 0.026) + (1 - rpm) * 0.014) * (moto ? 1.7 : 1) * distGain, t, 0.08); } catch {} // seq874 نبض أعمق: سلانسيه يطقطق ودعسة تزمجر
+          engine.depth?.gain.setTargetAtTime(Math.min((0.016 + load * (gear === 0 ? 0.014 : 0.026) + (1 - rpm) * 0.014) * (moto ? 1.7 : 1) * distGain, baseGain187 * 0.45), t, 0.08); /* r187 نبض موتوسيكل كان يقارب/يتجاوز 100% في الكابينة فيعكس قطبية الصوت؛ سقف 45% من الأساسي */ } catch {} // seq874 نبض أعمق: سلانسيه يطقطق ودعسة تزمجر
         try { engine.rdepth?.gain.setTargetAtTime((1 - rpm) * (1 - load * 0.7) * 16, t, 0.12); } catch {} // خشونة تموت مع اللفات/الحمل
         try { engine.intakeFilter?.frequency.setTargetAtTime(900 + rpm * 1500 + load * 500, t, 0.1);
           engine.intakeGain?.gain.setTargetAtTime(load * load * (0.004 + rpm * 0.016) * (1 - cabin * 0.5) * distGain, t, 0.1); } catch {}

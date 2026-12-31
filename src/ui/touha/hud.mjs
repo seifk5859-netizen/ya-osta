@@ -101,6 +101,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-jobstrip button{position:sticky;bottom:0;min-height:48px; /* r78 زر الإلغاء لاصق تحت الشريط القابل للتمرير: لا مقصوص بره الطية في landscape قصير */border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:calc(14px*var(--tp-text,1));font-weight:800;background:#c62828;color:#fff;padding:0 14px}
 #touha-nav{overflow-wrap:anywhere;position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:"YaOsta Arabic",system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:calc(15px*var(--tp-text,1));font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
 #touha-nav[hidden]{display:none}
+#touha-offer .to-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* r187 مهلة العرض لقارئ الشاشة مرة عند الوصول لا محذوفة ولا كل ثانية */
 #touha-offer .to-count{display:inline-block;background:#ffb300;color:#1a1200;border-radius:99px;padding:2px 14px;font-size:calc(20px*var(--tp-text,1));font-weight:900;line-height:1.3;margin-bottom:6px} /* r181 عدّاد العرض كبسولة كبيرة أول البانر لا مدفون آخر سطر النص تحت الطية */
 #touha-offer.tp-urgent .to-count{background:#e53935;color:#fff}
 #touha-offer .to-text{overflow-wrap:anywhere;font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
@@ -312,6 +313,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   // بانر عرض بره اللوحة: قبول/رفض وانت سايق من غير فتح الموبايل
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; // aria-live في render: إعلان مرة عند وصول العرض، لا العدّاد كل ثانية
   const bannerCount = doc.createElement('div'); bannerCount.className = 'to-count'; bannerCount.setAttribute?.('aria-hidden','true'); // r181 العدّاد مرئي كبير، وقارئ الشاشة يسمع الوصول مرة لا كل ثانية
+  const bannerCountSr = doc.createElement('div'); bannerCountSr.className = 'to-sr';
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
   const bannerRow = doc.createElement('div'); bannerRow.className = 'to-row';
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
@@ -320,7 +322,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.addEventListener('click', () => respondUi(accept, false, true)); /* r149 بانر فيه التفاصيل فقبوله مش أعمى */ if (accept) acceptBtns.push(b);
     bannerRow.appendChild(b);
   }
-  banner.append(bannerCount, bannerText, bannerRow);
+  banner.append(bannerCount, bannerCountSr, bannerText, bannerRow);
   // شريط طلب نشط بره الموبايل: هدف ومسافة ومرحلة وانت سايق، عينك على الطريق لا اللوحة
   const strip = doc.createElement('div'); strip.id = 'touha-jobstrip'; strip.hidden = true; // aria-live في render عند تغير المرحلة بس، لا المسافة كل تحديث
   const stripText = doc.createElement('div'); stripText.className = 'tj-text';
@@ -489,7 +491,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     setAttr(btn, 'aria-label', dead ? 'اشحن الموبايل، البطارية فصلت' : phone.open ? 'اقفل موبايل الأسطى' : `افتح موبايل الأسطى${unread ? `، ${Math.min(99, unread)} غير مقروء` : ''}${pct <= 20 ? `، البطارية ${pct}%` : ''}`); // قارئ شاشة لا يسمع «افتح» وزر بيقول اشحن، والشارة توصله
     setHidden(panel, !phone.open || dead); // لوحة على موبايل ميت لا تعرض محفظة
     setText(batt, `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`);
-    { const gc181 = (doc.getElementById?.('clock')?.textContent || '').trim(); const d177 = new Date(); setText(clockEl, /^\d{1,2}:\d{2}$/.test(gc181) ? gc181 : `${String(d177.getHours()).padStart(2,'0')}:${String(d177.getMinutes()).padStart(2,'0')}`); cellFill.style.width = pct + '%'; setClass(cellEl, `tp-cell${pct <= 20 ? ' low' : ''}`); } // r181 ساعة موبايل البطل من ساعة الوردية في اللعبة (#clock) لا ساعة جهاز اللاعب، والجهاز بديل لو غابت
+    { const gc181 = (doc.getElementById?.('clock')?.textContent || '').match(/(\d{1,2}:\d{2})\s*$/)?.[1] || ''; const d177 = new Date(); setText(clockEl, gc181 ? gc181 : /* r187 ساعة موبايل البطل من الوردية: نص HUD «يوم 1 · 08:30» كان يفشل اختبار الوقت وحده فيعرض ساعة الجهاز */ `${String(d177.getHours()).padStart(2,'0')}:${String(d177.getMinutes()).padStart(2,'0')}`); cellFill.style.width = pct + '%'; setClass(cellEl, `tp-cell${pct <= 20 ? ' low' : ''}`); } // r181 ساعة موبايل البطل من ساعة الوردية في اللعبة (#clock) لا ساعة جهاز اللاعب، والجهاز بديل لو غابت
     setClass(batt, `tp-batt${pct <= 20 ? ' low' : ''}`);
     setAttr(batt, 'aria-label', `بطارية الموبايل ${pct}%${pct <= 20 ? '، قربت تخلص' : ''}`);
     for (const app of PHONE_APPS) {
@@ -502,8 +504,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const navT = navText(); // مرة واحدة للرندر: خريطة/شريط/حبة بنفس النص
     if (phone.open) { // لوحة مقفولة: نص العرض/التطبيق لا يُبنى أصلًا ليُرمى
       const nextView = offerHere // العرض لا يحجب المحفظة/البيت قبل القرار؛ البانر بره اللوحة أصلًا
-        ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
-        : (phone.offer && !dead ? `⏰ عرض شغال فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية — افتح تطبيق ${phone.offer.kind === 'delivery' ? 'الدليفري 🛵' : 'الشغلانة 🚖'}\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
+        ? `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob /* r187 عدّاد مرئي واحد كبسولة البانر لا مكرر في اللوحة */ ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}`
+        : (phone.offer && !dead ? `⏰ عرض شغال — افتح تطبيق ${phone.offer.kind === 'delivery' ? 'الدليفري 🛵' : 'الشغلانة 🚖'}\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
       if (nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } } // لوحة مخفية لا تُكتب كل ثانية
     setHidden(hero, phone.app !== 'delivery'); // r77 صورة الدليفري في تطبيقها بس
     setHidden(chargeRow, !(dead || pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !phone.offer || dead); // شحن ظاهر ميتًا + عرض في أي تطبيق
@@ -546,7 +548,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
     if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
-      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
+      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); setText(bannerCountSr, `مهلة الرد فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
     setHidden(action, !((phone.app === 'family' && (phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio))); // لا زر ميت لحاجة كسرية
@@ -580,7 +582,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         const smh = stripCap + 'px';
         if (strip.style.maxHeight !== smh) strip.style.maxHeight = smh;
         setTop(strip, bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); }
-      else { if (banner.style.maxHeight) banner.style.maxHeight = ''; if (strip.style.maxHeight) strip.style.maxHeight = ''; setTop(strip, ''); }
+      else { if (!banner.hidden) { const bt187 = banner.offsetTop || 0; const cap187 = `max(94px,calc(100dvh - ${bt187 + 8}px - env(safe-area-inset-bottom,0px)))`; if (banner.style.maxHeight !== cap187) banner.style.maxHeight = cap187; } else if (banner.style.maxHeight) banner.style.maxHeight = ''; if (strip.style.maxHeight) strip.style.maxHeight = ''; setTop(strip, ''); } /* r187 سقف البانر يتبع قمته الفعلية والموبايل مفتوح فلا تقع أزرار القبول تحت الشاشة */
       const objEl120 = objectiveElCache ??= doc.getElementById?.('objective'); const objVis120 = banner.hidden && strip.hidden && navPill.hidden && !(phone.open && !panel.hidden); const stackBottom116 = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, !navPill.hidden ? (navPill.offsetTop||0)+(navPill.offsetHeight||0)+8 : 0, phone.open && !panel.hidden ? (panel.offsetTop||64)+(panel.offsetHeight||0)+8 : 0, objVis120 && objEl120?.offsetHeight ? (objEl120.offsetTop||0)+objEl120.offsetHeight+8 : 0); // objStack120 الهدف الظاهر في التكديس المقاس: موبايلًا الهدف وسبب الوقوف كانا عند top120 في نفس العمود الشمال وسبب الوقوف z15 يغطي الهدف كله، والتوست عند 188 يركب أسفله؛ دلوقتي الاتنين تحت أسفل الهدف المقاس (والهدف مخفي أصلًا مع بانر/شريط/حبة/موبايل فلا حساب مزدوج) // driveWhyStack116 عمود واحد مقاس: بانر/شريط/حبة/لوحة موبايل
       const driveWhyEl = driveWhyElCache ??= doc.getElementById?.('driveWhy'); const driveWhyOn116 = !!(driveWhyEl?.textContent); let driveWhyBottom116 = 0;
       if (driveWhyEl?.style) { if (driveWhyEl.style.maxHeight) driveWhyEl.style.maxHeight = ''; if (driveWhyOn116 && stackBottom116) { const vw121 = win.innerWidth, vh121 = win.innerHeight; const full121 = driveWhyEl.offsetHeight || 44; setTop(driveWhyEl, Math.max(vw121 <= 640 ? 120 : 58, Math.min(stackBottom116, vh121 - 8 - full121)) + 'px'); } else setTop(driveWhyEl, ''); driveWhyBottom116 = driveWhyOn116 ? (driveWhyEl.offsetTop||0)+(driveWhyEl.offsetHeight||0)+8 : 0; } // hudFit126 سبب الوقوف بارتفاعه الكامل بلا قص: سقف46 كان يقص سطرين (خط15×1.35×2+حشو18=58)؛ دلوقتي قمته تحت العمود وتتزحزح لفوق بس بقدر ما أسفله يقف عند vh-8 جوه الشاشة، ولو أطول من الشاشة سقف CSS بالsafe-area يمرره. capStack121 محفوظ كعلامة، وسقف قديم يتمسح قبل القياس فلا يقيس نفسه مقصوصًا // driveWhyStack116 سبب الوقوف الدائم تحت العمود لا فوق البانر ولا تحت زر اللوج
