@@ -433,10 +433,22 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.plan.colliders.filter(k => k.kind === 'hopscotch').length, 0);
   assert.equal(city.stats.openingGlowTris,
     city.stats.litWindows * 2 + city.stats.lamps * 4 +
-    city.stats.shopLanterns * 6); // +ألواح فوانيس محلات متوهجة (سماح 13:45)
+    city.stats.shopLanterns * 6 + city.stats.shopBladeGlowTris); // +فوانيس (13:45) +يفط لون (15:45)
+  assert.ok(city.stats.shopBladeGlowTris > 0 &&
+    city.stats.shopBladeGlowTris % 8 === 0,
+    `blade glow tris ${city.stats.shopBladeGlowTris}`);
   assert.ok(city.openingMat, 'openingMat exported');
   assert.equal(city.openingMat.emissiveIntensity, 0);
-  assert.equal(city.openingMat.emissive, 0xffca28);
+  assert.equal(city.openingMat.emissive, 0xffffff); // التوهج بلون كل quad لا كهرماني موحد (سماح 15:45)
+  assert.equal(city.openingMat.vertexColors, true);
+  assert.equal(city.openingMat.customProgramCacheKey(), 'opening-glow-vcolor-anight');
+  const fakeSh = { vertexShader: '#include <begin_vertex>',
+    fragmentShader: '#include <emissivemap_fragment>' };
+  city.openingMat.onBeforeCompile(fakeSh);
+  assert.match(fakeSh.fragmentShader,
+    /totalEmissiveRadiance \*= vColor \* vNight;/);
+  assert.doesNotMatch(fakeSh.fragmentShader,
+    /totalEmissiveRadiance \*= vNight;/);
   assert.ok(city.stats.festoonStrings >= 5,
     `festoon ${city.stats.festoonStrings}`);
   assert.equal(city.stats.festoonPennants, city.stats.festoonStrings * 9);
