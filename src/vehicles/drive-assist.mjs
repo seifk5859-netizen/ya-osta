@@ -682,6 +682,51 @@ export function pedBrakeHoldPosition(speed, ahead) {
   return ahead - 2.35 <= PED_STOP_MARGIN;
 }
 
+/** Emergency partial-travel clamp (r230): a walker who starts from
+ *  rest / steps in late already inside the 1 m stop margin used to
+ *  hit pedBrakeHoldPosition's position freeze — speed decayed on
+ *  the HUD while travel stayed flat for ~39 frames at 30 km/h, the
+ *  invisible-wall contradiction. The stopping budget is already
+ *  spent in that case, so no gradual profile can both travel
+ *  consistently and keep the margin; what can be kept is an
+ *  emergency floor and speed/travel agreement. Floor is 0.50 m of
+ *  bumper-to-centre gap: walker body radius 0.35 m (corridor 1.3 =
+ *  0.95 flank + 0.35) plus 0.15 m skin, the same centre-to-surface
+ *  distance PED_SAFE_SIDE keeps laterally (1.45 - 0.95). The host
+ *  detects after stepVehicle, so this chunk's proposed closing
+ *  travel is clamped to what fits above the floor (partial travel
+ *  along prev->pos, never backward past prev, never pushing a
+ *  walker who is already inside the floor back out), and the
+ *  closing speed is capped to allowedTravel/dt so the HUD speed
+ *  is the speed the car actually travelled at. That speed cut is
+ *  an emergency clamp, declared, not achievable braking: at
+ *  30 km/h stepping in at 0.60 m gap it reads 8.3 -> 3.0 m/s in
+ *  one 1/30 chunk, then 0 at the floor next chunk, instead of
+ *  39 flat-travel frames. Only an actual drive hit feeds this
+ *  (host tracks it separately): predictive hits and clearance-only
+ *  blocks keep the old hold, near-standstill keeps the anti-creep
+ *  freeze, and escaping motion (closing <= 0) is never capped.
+ *  Inputs are closing magnitudes in the intended direction:
+ *  closingSpeed = intended*speed after pedBrakeSpeed, aheadBefore
+ *  = blocker centre distance before this chunk's travel (host
+ *  reconstructs it as post-step ahead + proposed closing travel;
+ *  a walker moving toward the car makes that an underestimate,
+ *  i.e. the clamp errs toward less travel), closingTravel = the
+ *  chunk's proposed closing displacement. Junk fails safe to a
+ *  full stop, like pedBrakeHoldPosition. */
+export const PED_EMERGENCY_FLOOR_M = 0.5; // bumper-to-centre, see above
+export function pedEmergencyStep(closingSpeed, aheadBefore, closingTravel, dt) {
+  const v = finite(closingSpeed, NaN), a = finite(aheadBefore, NaN);
+  const travel = finite(closingTravel, NaN), h = finite(dt, NaN);
+  if (![v, a, travel, h].every(Number.isFinite) || h <= 0) {
+    return { travel: 0, speed: 0, capped: true };
+  }
+  if (v <= 0 || travel <= 0) return { travel, speed: v, capped: false };
+  const allowed = Math.min(travel, Math.max(0, a - 2.35 - PED_EMERGENCY_FLOOR_M));
+  if (allowed >= travel) return { travel, speed: v, capped: false };
+  return { travel: allowed, speed: Math.min(v, allowed / h), capped: true };
+}
+
 /** Genuine near miss, for the comfort/crash/toast penalty only (r209).
  *  The host used to fire that penalty from the moment of DETECTION:
  *  at 30 km/h detection is a ~7.2 m bumper gap, so a clean graded
