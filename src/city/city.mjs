@@ -1471,7 +1471,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       if (rnd() < .4) { const uu = u + 1.05; // تكييف على الحائط جنب شباك داخلي
         acMats.push(Mface(b.x + dir[0] * (front + .3) + tan[0] * uu, f * 3.1 + .62,
           b.z + dir[1] * (front + .3) + tan[1] * uu, .9, .7, .5, dir)); }
-    if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)
+    if (b.shop && b.shop.awning !== 'none' && b.shop.awning !== 'roller_shutter_half') { // مظلة فوق قطاع المحل فقط؛ الشيش النصف مفتوح شيش رأسي لا تندة قماش (سماح 13:15)
       const aw = Math.min((span - 3.4) * .92, 11);
       // مظلات مايلة غير منتظمة لكل محل (سماح، seq432 مدينة مش
       // مربعات): كانت كلها صندوقًا مسطحًا واحدًا y=3.38 عمق1.6
@@ -1496,7 +1496,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         awningMats.push(Mface(b.x + dir[0] * (front + cn) + tan[0] * u, cy,
           b.z + dir[1] * (front + cn) + tan[1] * u,
           aw / seg, thick, depth, dir, slope));
-        awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.signBg));
+        awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.awning === 'metal_awning' ? '#9aa5ad' : b.shop.signBg)); // المعدنية صاج رمادي لا لون يافطة
       }
     }
     const tankX = b.x + (b.seed - .5) * b.w * .5, tankZ = b.z + (rnd() - .5) * b.d * .5;
@@ -1858,7 +1858,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       put(b, u - 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم إطار أيسر بارز
       put(b, u + 1.0, 1.55, .15, .3, 2.75, .34, frameC);   // قائم أيمن
       put(b, u, 2.8, .15, 2.3, .3, .34, frameC);           // عتب علوي
-      put(b, u, 1.4, .03, 1.68, 2.45, .08, doorC);         // ضلفة حديد 1.68م في فتحة صافية 1.70م: خلوص .01م/جانب لا شق .10م (سماح seq893)
+      put(b, u, 1.47, .03, 1.68, 2.31, .08, doorC); // قاع الضلفة .315م على قمة الدرجة .32م لا يعترضها 14.5سم         // ضلفة حديد 1.68م في فتحة صافية 1.70م: خلوص .01م/جانب لا شق .10م (سماح seq893)
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       put(b, u, 3.02, .38, 2.7, .12, .8, canopyC);         // مظلة كابولي خرسانية فوق المدخل
       if (due()) yield prog;
@@ -2441,7 +2441,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.setAttribute('aNight', new THREE.Float32BufferAttribute(night, 1));
       geo.setIndex(idx);
-      const glassMat = std({ map: interiorAtlas, roughness: .35, metalness: .1, vertexColors: true,
+      const glassMat = std({ map: interiorAtlas, roughness: .18, metalness: 0, vertexColors: true, // زجاج عازل لا معدن: لمعة أضيق بلا خصم داخلية
         emissive: 0xffffff, emissiveMap: interiorAtlas, emissiveIntensity: .32 });
       // توهج الليل لكل محل على حدة (سماح): لون اللوح نفسه — حرارة اللون
       // والإضاءة من هاش الموضع — يضرب الـemissive، فمحل دافئ خافت ومحل
