@@ -3770,6 +3770,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const words = shop.name.split(' ');
           words.forEach((wd, wi) =>
             g.fillText(wd, bx + 128, by + 128 + (wi - (words.length - 1) / 2) * 56, 224));
+          // مسامير تثبيت اللوحة (سماح 17:30): 4 رؤوس مرسومة في
+          // أركان الخلية داخل الإطار، باينة على وجهي القراءة،
+          // صفر مثلثات/draw. نصف قطر 6px من 256 على لوحة .8م
+          // = رأس ~3.8سم، وشق مفك أفقي خافت لا يتوهج ليلًا.
+          for (const [sx2, sy2] of [[28, 28], [228, 28], [28, 228], [228, 228]]) {
+            g.fillStyle = '#3a3a3a'; g.beginPath();
+            g.arc(bx + sx2, by + sy2, 6, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#666666'; g.lineWidth = 2; g.beginPath();
+            g.moveTo(bx + sx2 - 4, by + sy2); g.lineTo(bx + sx2 + 4, by + sy2); g.stroke();
+          }
         }
         if (due()) yield prog;
       }
@@ -3915,7 +3925,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
         const boxes = [
           { x: cx, y: 2.79, z: cz, sx: .8, sy: .72, sz: .09, blade: true }, // قاع 2.43 (خلوص 2.25 فوق الرصيف) وقمة 3.15
-          { x: cx, y: 3.17, z: cz, sx: .84, sy: .05, sz: .05, blade: false }, // ذراع: بطنه 3.145 داخل قمة اللوحة 3.15 بـ5مم، وقمته 3.195 تحت قاع العارضة 3.22 بـ25مم (سماح 17:00)
+          { x: cx - dir[0] * .015, y: 3.17, z: cz - dir[1] * .015, sx: .81, sy: .05, sz: .05, blade: false }, // ذراع .81م مزاح 1.5سم نحو الواجهة: جذره مدفون 2سم في الواجهة وطرفه عند .79م داخل حافة اللوحة (.8م) بـ1سم فلا يبرز عنها (كان .84م متمركزًا يبرز 2سم عند الطرف، نقد توحة seq1123؛ تقصيره متمركزًا كان يفصله عن الواجهة)؛ بطنه 3.145 داخل قمة اللوحة 3.15 بـ5مم، وقمته 3.195 تحت قاع العارضة 3.22 بـ25مم (سماح 17:30)
         ];
         for (const bx of boxes) {
           mtx.compose(new THREE.Vector3(bx.x, bx.y, bx.z), qb,
@@ -5343,7 +5353,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     landmarkBoxes, landmarkTris: landmarkBoxes * 10,
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
-    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, identityFlatSegs, // 17:00 تحت قاع العارضة 3.22
+    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, // 17:00 تحت قاع العارضة 3.22
     // عمق واجهة r199 في Mesh المباني القائم (صفر draws، يظهر Low)
     facadeDepthItems: facadeDepth.items.length,
     facadeDepthCornices: facadeDepth.cornices,
