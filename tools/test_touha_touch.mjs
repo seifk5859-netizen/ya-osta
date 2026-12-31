@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createTouchInput, reduceTouchEvent, deriveDriveInput, heroYawFromHeading, drainActions, TOUCH_CONTROLS_CSS } from '../src/ui/touha/touch-controls.mjs';
+import { createTouchInput, reduceTouchEvent, deriveDriveInput, heroYawFromHeading, drainActions, TOUCH_CONTROLS_CSS, interactCaption } from '../src/ui/touha/touch-controls.mjs';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n += 1; };
 const s = createTouchInput();
 reduceTouchEvent(s, { type: 'down', pointerId: 1, control: 'gas' });
@@ -1137,3 +1137,24 @@ console.log(`touha touch tests round65: ${n}/${n} passed`);
   ok(st66c.fired.includes('interact'), 'r66 direct tap over slide member fires');
 }
 console.log(`touha touch tests round66: ${n}/${n} passed`);
+
+// جولة 67 لمس: توجيه شبحي، كابشن سعر كامل، slideEdge
+{
+  const st67 = createTouchInput();
+  reduceTouchEvent(st67, { type: 'down', pointerId: 1, control: 'right' });
+  reduceTouchEvent(st67, { type: 'steerDrag', pointerId: 1, dx: -64 });
+  reduceTouchEvent(st67, { type: 'slide', pointerId: 1, control: 'horn' });
+  ok(deriveDriveInput(st67).steer === 0 && deriveDriveInput(st67).hornHeld === true,
+     'r67 slide steer->horn leaves no ghost steer');
+  ok(interactCaption('لتر طوارئ بالدين 18ج').includes('بالدين 18ج'),
+     'r67 debt caption keeps full price');
+  ok(interactCaption('كشري بـ45ج (+67 طاقة)').includes('بـ45ج'),
+     'r67 food caption keeps full price and energy tail');
+  const st67b = createTouchInput();
+  reduceTouchEvent(st67b, { type: 'down', pointerId: 1, control: 'gas' });
+  reduceTouchEvent(st67b, { type: 'slide', pointerId: 1, control: 'interact' });
+  reduceTouchEvent(st67b, { type: 'slide', pointerId: 1, control: 'camera' });
+  ok(!st67b.slideEdge.interact?.has(1),
+     'r67 slide between edge buttons clears old highlight');
+}
+console.log(`touha touch tests round67: ${n}/${n} passed`);

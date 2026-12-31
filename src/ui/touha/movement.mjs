@@ -257,7 +257,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // البطل لا ينطلق بكامل تسارعه وظهره لاتجاه الحركة. الفرملة وانعطاف الجري
   // (السرعة قريبة من الهدف) لا يتأثران.
   const curSpeed = Math.hypot(state.vx, state.vz);
-  if (target > 0 && curSpeed < 0.92 * target) {
+  if (target > 0 && curSpeed < 0.35 * target) { // r67 بوابة 0.92 كانت تخنق انعطاف الجري ذاتيًا (1.52ث) رغم تعليقها
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
     if (align < 0 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
     else if (align < 1) { const q = (align + 1) / 2; const f = 0.1 + 0.9 * q * q; aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
@@ -394,7 +394,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     for (let i = 0; i < exitsD.length; i++) if (Math.abs(exitsA[i]) < 0.5 && exitsD[i] < 0.75) { sideNear = true; break; }
     for (let i = 0; i < exitsD.length; i++) {
       const align = exitsD[i]>0 && len>0.12 ? ((exitsX[i]-state.x)*ix/len + (exitsZ[i]-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
-      const score = exitsD[i] - Math.min(Math.max(0, align), 0.15) + (sideNear ? Math.max(0, exitsA[i]) * 4 : 0);
+      const score = exitsD[i] - Math.min(Math.max(0, align), dyn.length ? 1.5 : 0.15) + (sideNear ? Math.max(0, exitsA[i]) * 4 : 0); // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
       if (!best || score < best.score) best = { ex: exitsX[i], ez: exitsZ[i], d: exitsD[i], score, corner: exitsC[i] };
     }
     // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف
@@ -404,7 +404,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     const nearDoor = scratchNearDoor; nearDoor.length = 0;
     if (!best || (best.corner && best.d > 1.5))
       for (const b of boxes) if (b.maxX > state.x - 1.5 && b.minX < state.x + 1.5 && b.maxZ > state.z - 1.5 && b.minZ < state.z + 1.5) nearDoor.push(b); // حواف الجيران بس: عنقود 800 صندوق كان 28ms/خطوة
-    if (!best || (best.corner && best.d > 1.5 && nearDoor.length <= 48)) {
+    if (!best || (best.corner && best.d > 1.5 && nearDoor.length <= 48)) { if (nearDoor.length > 48) { nearDoor.sort((a,b)=>Math.hypot((a.minX+a.maxX)/2-state.x,(a.minZ+a.maxZ)/2-state.z)-Math.hypot((b.minX+b.maxX)/2-state.x,(b.minZ+b.maxZ)/2-state.z)); nearDoor.length = 48; } // r67 بحث باب محبوس بلا سقف كان 1.5ms/خطوة ويتضخم مع dt اللاج
       const edgeXs = scratchEdgeX, edgeZs = scratchEdgeZ; edgeXs.length = 0; edgeZs.length = 0;
       for (const b of nearDoor) { edgeXs.push(b.minX - HERO_RADIUS, b.maxX + HERO_RADIUS, b.minX, b.maxX);
         edgeZs.push(b.minZ - HERO_RADIUS, b.maxZ + HERO_RADIUS, b.minZ, b.maxZ); }

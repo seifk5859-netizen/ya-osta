@@ -218,7 +218,7 @@ export function createAudioEngine(opts = {}) {
       // تطبيق لهما (ثابت زمني 0.6ث يمتص الباقي) — منحدر مستوى كان 3 أحداث/فريم
       const doF = ambience.appliedF === undefined || Math.abs(lv - ambience.appliedF) >= 0.05;
       const doD = ambience.appliedD === undefined || Math.abs(lv - ambience.appliedD) >= 0.1;
-      ambience.g.gain.setTargetAtTime(0.012 + lv * 0.045, ctx.currentTime, 0.6);
+      ambience.g.gain.setTargetAtTime(0.012 + lv * 0.045, ctx.currentTime, made ? 0.15 : 0.6); // r67 رجوع أجواء مطرودة بهجوم سريع: هبطة شارع 38% لثانية كانت مسموعة
       if (doF) ambience.f.frequency.setTargetAtTime(280 + lv * 420, ctx.currentTime, 0.6);
       if (doD) ambience.depth.gain.setTargetAtTime(0.004 + lv * 0.01, ctx.currentTime, 0.6);
       ambience.applied = lv; if (doF) ambience.appliedF = lv; if (doD) ambience.appliedD = lv; // ختم بعد نجاح الأتمتة: رمية لا تضيّع تغيير المستوى للأبد
@@ -427,7 +427,8 @@ export function createAudioEngine(opts = {}) {
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
       if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.6, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء
-      if (['crash','brake','starter','gear','passengerIn','fare','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(['crash','starter','passengerIn','fare','fuelStart','fuelDone'].includes(name) ? 2 : 1); // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
+      if (['crash','brake','starter','gear','passengerIn','fare','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(['crash','starter','passengerIn','fare','fuelStart','fuelDone'].includes(name) ? 2 : 1);
+      else if (['lowFuel','lowBattery','expire'].includes(name) && ready()) priorityRoom(2, 2); // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
         ok = burst({ dur: 0.4, gain: 0.32, type: 'lowpass', freq: 900, freqEnd: 160, priority: true })
@@ -469,7 +470,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.05, delay: 0.13 });
       } else {
         const t = table[name];
-        ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4] });
+        ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4], priority: ['lowFuel','lowBattery','expire'].includes(name) ? 'soft' : undefined }); // r67 تحذير بأولوية فعلية لا طرد أجواء ثم صمت
       }
       if (ok) stamp('sfx:' + name); return !!ok; },
     step(speed = 1.4, delay = 0, surface = 'asphalt') { const v = Number.isFinite(speed) ? Math.min(4.2, Math.max(0.3, speed)) : 1.4;

@@ -34,6 +34,7 @@ export function createPhoneState(opts = {}) {
     offer: null, // عرض شغلانة/دليفري بمهلة: {id,kind,text,fare,expiresIn,pickupM?,tripM?,dest?,etaMin?}
     activeJob: null, // طلب مقبول حي: {id,kind,text,fare,stage:'pickup'|'dropoff',since,pickupM?,tripM?,dest?} — القبول لا يموت بصمت
     nextOffer: null, // عرض تالٍ واحد يستنى حسم الحالي، وساعته تبدأ عند الترقية
+    ledger: [],
   };
 }
 
@@ -273,7 +274,7 @@ export function rolloverDay(state, need = 0, dayKey = null) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
   if (!Object.isExtensible(state)) return { ok: false, reason: 'bad_state' };
   if (!(need===Infinity||(typeof need==='string'&&+need===Infinity)) && (!Number.isFinite(num(need)) || num(need) < 0)) return { ok: false, reason: 'bad_need' }; // NaN/سالب لا يصفّر مبعوت يوم مدفوع ولا يحيي طلباته
-  if (dayKey !== null && dayKey !== undefined && safeKey(dayKey) === null) return { ok: false, reason: 'bad_day' }; // مفتاح ضخم/فاسد لا يضخم الحفظ ولا يرمي
+  if (safeKey(dayKey) === null) return { ok: false, reason: 'bad_day' }; // r67 بلا مفتاح يوم: تكرار النداء كان يحيي المدفوع ويضاعف الحاجة
   const key = dayKey === null || dayKey === undefined ? null : safeKey(dayKey); // رقم ونص لنفس اليوم يوم واحد
   const seen = [...new Set([...(Array.isArray(state.rolloverDays)?state.rolloverDays.slice(-512).map(safeKey).filter(Boolean):[]), ...(safeKey(state.lastRolloverDay)?[safeKey(state.lastRolloverDay)]:[])])]; // اتحاد المصدرين: يوم مدفوع لا يتحيي بحفظ مختلط؛ آخر 512 بس: قائمة فاسدة ضخمة لا تُهشّم كلها كل يوم
   if (key !== null && seen.includes(key))
@@ -330,11 +331,11 @@ export function restoreJob(state, job = {}) {
 // استعادة حالة محفوظة (JSON بعد إعادة تحميل) بلا فقدان ولا قيم فاسدة: كل حقل يُتحقق منه،
 // والموبايل يبدأ مقفولًا، وdead تُشتق من البطارية لا من علم محفوظ كاذب.
 function cleanSavedOffer(o) {
-  if (!plain(o)) return null;
+  if (!plain(o) || safeKey(o.id) === null) return null; // r67 عرض محفوظ بلا هوية: لا اختراع id لعرض شبحي يقبل مالًا لم يرسله المضيف
   const kind = o.kind === 'delivery' ? 'delivery' : 'job';
   const fareNum = num(o.fare);
   const out = {
-    id: safeKey(o.id) ?? `${kind}-${Date.now()}-${++offerSeq}`,
+    id: safeKey(o.id),
     kind,
     text: clip(typeof o.text === 'string' && o.text.slice(0, 2000).trim() ? o.text.slice(0, 2000) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
     fare: Number.isFinite(fareNum) ? (fareNum > 1e6 || (fareNum !== 0 && Math.round(fareNum) === 0) ? fareNum : Math.round(fareNum)) : null, // >مليون يفضل ليُبلَّغ bad_offer لا يتغسل مليونًا قابلًا للقبول /* كسرية صغيرة تفضل ليُبلِّغ bad_offer لا تتغسل صفرًا */ // سالبة/فاسدة تفضل كما هي ليُبلِّغ respondOffer bad_offer لا تتبخر بصمت
@@ -348,6 +349,8 @@ function cleanSavedOffer(o) {
 export function restorePhoneState(saved) {
   const s = createPhoneState(plain(saved) ? saved : {});
   if (!plain(saved)) return s;
+  if (!('wallet' in saved)) s.wallet = 0; if (!('familyNeed' in saved)) s.familyNeed = 0; if (!('battery' in saved)) { s.battery = 0; s.dead = true; } // r67 استرجاع ناقص لا يخترع مالًا/حاجة/بطارية لعبة جديدة
+  if (Array.isArray(saved.ledger)) s.ledger = saved.ledger.filter(x => plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))).slice(-8).map(x => ({ label: clip(x.label.trim(), 60), delta: Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))) })); // دفتر يعيش الاسترجاع زي ما HUD يعرضه
   s.familySentToday = Math.floor(sentMoney(saved.familySentToday));
   if (safeKey(saved.lastRolloverDay) !== null) s.lastRolloverDay = safeKey(saved.lastRolloverDay); // ضخم يُهشّم زي rolloverDay: خام 100k كان يضخّم كل حفظ بعده
   s.rolloverDays = (() => { const days = [...new Set((Array.isArray(saved.rolloverDays)?saved.rolloverDays.slice(-512).filter(x=>safeKey(x)!==null).map(safeKey):[]).filter(x=>x!==s.lastRolloverDay))].slice(-30); return s.lastRolloverDay ? [...days, s.lastRolloverDay] : days.slice(-31); })(); // مفتاح اليوم يعيش الحفظ: دفع البيت لا يتكرر بعد reload؛ آخر 512 بس من قائمة فاسدة ضخمة

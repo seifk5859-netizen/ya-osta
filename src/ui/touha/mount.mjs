@@ -28,7 +28,7 @@ import { createHeroController } from './hero-controller.mjs';
 import { phoneSafeKey } from './phone-state.mjs';
 
 const safe = fn => { try { return fn?.(); } catch { return undefined; } };
-const numStr = v => Number.isFinite(v) || Math.abs(v) === Infinity ? v : (typeof v === 'string' && v.trim() !== '' && (Number.isFinite(+v) || Math.abs(+v) === Infinity) ? +v : NaN); // أرقام dataset النصية وInfinity زي gear/rpm: دعسة Infinity ممتلئة لا سلانسيه
+const numStr = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' && (Number.isFinite(+v) || Math.abs(+v) === Infinity) ? +v : NaN); // r67 Symbol/BigInt من المضيف كان يرمي في Math.abs قبل فحص النوع // أرقام dataset النصية وInfinity زي gear/rpm: دعسة Infinity ممتلئة لا سلانسيه
 const hostBool = v => v === 'false' || v === '0' ? false : !!v;
 const boolVal = v => (typeof v === 'boolean' || v === 1 || v === 0 || v === 'true' || v === 'false' || v === '1' || v === '0') ? hostBool(v) : undefined; // فاسد = غير مصرّح
 const pickSettings = v => { const o = {}; if (!v || typeof v !== 'object') return o;
@@ -47,7 +47,7 @@ export function navFromWorld(o = {}) {
   const fwd = dx * -Math.sin(heading) + dz * -Math.cos(heading);
   const right = dx * Math.cos(heading) + dz * -Math.sin(heading);
   return { label: typeof label === 'string' && label.trim() ? label : 'الهدف',
-    distM: Math.hypot(dx, dz), bearingDeg: Math.atan2(right, fwd) * 180 / Math.PI };
+    distM: Math.abs(dx) + Math.abs(dz), bearingDeg: Math.atan2(right, fwd) * 180 / Math.PI }; // r67 مسافة طريق شبكية زي العرض/العداد لا خط مستقيم يناقضهما
 }
 
 export function mountTouhaSlice(opts = {}) {
@@ -85,7 +85,7 @@ export function mountTouhaSlice(opts = {}) {
         settings: settings ?? undefined,
         onAction: a => safe(() => onAction?.(a, 'touch')) }));
   const touchOk = !!(touch && safe(() => touch.ok));
-  let touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : (!touchOk && touch?.reason) ? 'touch_mount_failed' : null; // r66 فشل بناء لمس لا نجاح صامت بلا لمس // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
+  let touchWarning = (!touchOk && touch?.reason === 'already_mounted') ? 'touch_already_mounted_pass_opts_touch' : !touchOk ? 'touch_mount_failed' : null; // r67 رمي بناء لمس بلا reason كان نجاحًا صامتًا بلا تحكم // r66 فشل بناء لمس لا نجاح صامت بلا لمس // لمس مضيف بلا مقبض: نجاح صامت يسيب قيادة حية ورا الموبايل
   // لمس متبنّى: callbacks الشريحة تُسلسل فوق أصليي المضيف لا تُبتلع بصمت،
   // وdestroy يلغي اشتراك الشريحة وحده. مقبض قديم بلا addCallbacks = تحذير معلن.
   let unsubTouch = null, touchSubscribed = false, ownsSubscription = false;
@@ -97,8 +97,8 @@ export function mountTouhaSlice(opts = {}) {
     if (adoptedTouch && subscribedTouch.has(touch)) { touchWarning = touchWarning ?? 'adopted_touch_already_subscribed'; return; } // نسخة تانية على نفس اللمس لا تزدوج
     if (adoptedTouch) { subscribedTouch.add(touch); ownsSubscription = true; }
     if (adoptedTouch && (onInput || onAction || onLook) && typeof safe(() => touch.addCallbacks) === 'function')
-      try { unsubTouch = touch.addCallbacks({ onInput, onLook,
-        onAction: onAction ? a => safe(() => onAction(a, 'touch')) : null }) ?? null; }
+      try { unsubTouch = touch.addCallbacks({ onInput: onInput ? i => { if (!destroyed) safe(() => onInput(i)); } : null, onLook: onLook ? l => { if (!destroyed) safe(() => onLook(l)); } : null,
+        onAction: onAction ? a => { if (!destroyed) safe(() => onAction(a, 'touch')); } : null }) ?? null; } // r67 فشل إلغاء اشتراك: callbacks لا تعيش بعد destroy ولا تتضاعف
       catch { unsubTouch = null; touchWarning = 'adopted_touch_addCallbacks_failed'; } }; // رمي اشتراك لا موت صامت بلا تحذير
   if (adoptedTouch && (onInput || onAction || onLook)) {
     if (typeof safe(() => touch.addCallbacks) !== 'function')
@@ -135,7 +135,7 @@ export function mountTouhaSlice(opts = {}) {
       lookSensitivity: clampFb(o.lookSensitivity, 0.3, 3, pv.lookSensitivity ?? 1),
       steerSensitivity: clampFb(o.steerSensitivity, 0.3, 3, pv.steerSensitivity ?? 1),
       quality: ['low', 'medium', 'high'].includes(o.quality) ? o.quality : (pv.quality ?? 'medium') }; }; // fallback زي wire: محفوظ فاسد لا يوصل المضيف buttonScale=99
-  let fbSettings = cleanFb({ ...pickSettings(savedFb), ...pickSettings(settings) }); // fallback لا يطمس جودة محفوظة بـmedium ولا يرمي من getter إعدادات
+  let fbSettings = cleanFb(pickSettings(settings), cleanFb(pickSettings(savedFb))); // r67 إعداد أولي فاسد لا يطمس المحفوظ لافتراضيات // fallback لا يطمس جودة محفوظة بـmedium ولا يرمي من getter إعدادات
   let fbWarned = false, fbDirty = false; // r66 كوتا fallback تُعاد ولو القيمة لم تتغير
   const persistFbSettings = partial => { try { // r60: إعدادات fallback كانت تضيع عند إعادة التحميل — تُحفظ مع بطارية/حجم/كتم الحفظ الحالي بلا طمسها
       const st = storage === false ? null : (storage ?? globalThis.localStorage); if (!st) return;
@@ -181,8 +181,8 @@ export function mountTouhaSlice(opts = {}) {
       lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => touch?.setMode?.('drive')); safe(() => touch?.clearLatches?.()); safe(() => touch?.setEnabled?.(true)); return { ok: touchOk, reason }; }, // fallback: لاتشات لعبة قديمة لا تعيش ولو مفيش game
     rolloverDay: () => ({ ok: false, reason }),
     setPaused(v) { if (inert) return paused; if (destroyed) return false; const bv = boolVal(v); if (bv === undefined) return paused; paused = bv; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} return paused; }, // فاسد/undefined تجاهل لا فك بوز
-    destroy() { if (destroyed) return; destroyed = true; paused = false; if (!inert && lastInteractKey) { lastInteractKey = null; safe(() => touch?.setInteract?.(null)); } doUnsub(); // r66 كابشن لم نضعه لا نمسحه
-      if (adoptedOrig && fallbackTouched) { safe(() => touch.setMode?.(adoptedOrig.mode)); safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
+    destroy() { if (destroyed) return; destroyed = true; paused = false; if (!inert && lastInteractKey) { lastInteractKey = null; safe(() => touch?.setInteract?.(null)); } if (!inert && onInput) safe(() => onInput({ gas: false, brake: false, handbrake: false, left: false, right: false, steer: 0, hornHeld: false })); doUnsub(); // r67 fallback destroy يصفّر إدخالًا عالقًا عند المضيف
+      if (adoptedOrig && fallbackTouched) { if (adoptedOrig.mode !== undefined) safe(() => touch.setMode?.(adoptedOrig.mode)); if (adoptedOrig.enabled !== undefined) safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
   }); };
 
   if (!game || typeof game !== 'object') { subscribeTouch();
@@ -276,7 +276,7 @@ export function mountTouhaSlice(opts = {}) {
           const fwd = dx * -Math.sin(heading) + dz * -Math.cos(heading);
           const right = dx * Math.cos(heading) + dz * -Math.sin(heading);
           navFrame.label = typeof nLabel === 'string' && nLabel.trim() ? nLabel : 'الهدف';
-          navFrame.distM = Math.hypot(dx, dz);
+          navFrame.distM = Math.abs(dx) + Math.abs(dz); // r67 مسافة طريق واحدة في الشريط والحبة والعرض
           navFrame.bearingDeg = Math.atan2(right, fwd) * 180 / Math.PI;
           try { touha.setNav(navFrame); } catch {}
         } else { try { touha.setNav(null); } catch {} } } // كائن ملاحة واحد معاد استعماله، والسهم محسوب صح مرة واحدة

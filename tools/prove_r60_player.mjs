@@ -56,7 +56,7 @@ const fakeDoc = () => { const byId = {}; const doc = { head: new El('head'), bod
   const panel = doc.body.children.find(e => e.id === 'touha-phone');
   const view = panel.children[2];
   openApp(phone, 'delivery'); hud.render(true);
-  ok(view.textContent.includes('مفيش طلبات دليفري دلوقتي') && !view.textContent.includes('أول ما تيجي'),
+  ok(view.textContent.includes('الدليفري لسه ما فتحش') && !view.textContent.includes('أول ما تيجي'),
      `دليفري فارغ صادق: «${view.textContent}»`);
   openApp(phone, 'job'); phone.job = { kind: 'taxi', text: 'مفيش شغلانة دلوقتي', fare: 0 }; hud.render(true);
   ok(view.textContent.includes('بانر فوق الشاشة'), `شغلانة فارغة بإرشاد: «${view.textContent}»`);

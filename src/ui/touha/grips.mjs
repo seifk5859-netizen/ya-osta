@@ -176,7 +176,7 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
   const hasPrev = prevElbowDir ? perpInto(sane(prevElbowDir.x), sane(prevElbowDir.y), sane(prevElbowDir.z), ax, ay, az, PERP_B) : false;
   let ex, ey, ez;
   if (hasPole && hasPrev) {
-    if (PERP_A.x * PERP_B.x + PERP_A.y * PERP_B.y + PERP_A.z * PERP_B.z < 0) { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; } // قطب انقلب عبر التفرد: الوزن .65 كان يخسر فتقفز الكوع 36.6سم؛ السابق يحسم حتى يتحرك القطب تدريجيًا
+    if (PERP_A.x * PERP_B.x + PERP_A.y * PERP_B.y + PERP_A.z * PERP_B.z < 0) { const mx = PERP_B.x + PERP_A.x * 0.08, my = PERP_B.y + PERP_A.y * 0.08, mz = PERP_B.z + PERP_A.z * 0.08; const ml = Math.hypot(mx, my, mz) || 1; ex = mx / ml; ey = my / ml; ez = mz / ml; } // r67 سابق عكس القطب كان يجمّد الكوع فوق الكتف للأبد؛ دوران مقيد نحو القطب بلا قفزة
     else { const mx = PERP_A.x + PERP_B.x * 0.65, my = PERP_A.y + PERP_B.y * 0.65, mz = PERP_A.z + PERP_B.z * 0.65;
       const ml = Math.hypot(mx, my, mz);
       if (ml > 1e-9) { const inv = 1 / ml; ex = mx * inv; ey = my * inv; ez = mz * inv; }
@@ -265,7 +265,7 @@ export function createArmSolver(opts = {}) {
       const desX = s.x + ax * clampD, desY = s.y + ay * clampD, desZ = s.z + az * clampD;
       const step = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
       const rigidMove = wrist && prevShoulder && prevTarget
-        && Math.hypot((s.x - prevShoulder.x) - (tx - prevTarget.x), (s.y - prevShoulder.y) - (ty - prevTarget.y), (s.z - prevShoulder.z) - (tz - prevTarget.z)) < 1e-9;
+        && Math.hypot((s.x - prevShoulder.x) - (tx - prevTarget.x), (s.y - prevShoulder.y) - (ty - prevTarget.y), (s.z - prevShoulder.z) - (tz - prevTarget.z)) < 1e-4; // r67 سماحية 1نانومتر: float32 عالمية تفصل اليد 0.95م عن الطارة
       if (rigidMove) { // حركة جسم صلبة مشتركة بس: ميلان كتف وحده لا يجر الرسغ عن هدف ثابت ولا قفزة dt=0
         wrist = { x: wrist.x + (s.x - prevShoulder.x), y: wrist.y + (s.y - prevShoulder.y), z: wrist.z + (s.z - prevShoulder.z) };
         const rx = wrist.x - s.x, ry = wrist.y - s.y, rz = wrist.z - s.z, r0 = Math.hypot(rx, ry, rz);
@@ -406,7 +406,7 @@ export function createGripAnimator(initial = 'none') {
   let from = { ...poseOf(initial) };
   let vel0 = zeroPose(); // سرعة بداية الانتقال (وضعية/ث)
   let toName = Object.hasOwn(GRIP_POSES, initial) ? initial : 'none'; let toPose = { ...poseOf(toName) };
-  let elapsed = 1, duration = 0.28, lastObjectKey = null; // مدة انتقال واقعية لليد: ~ربع ثانية
+  let elapsed = 1, duration = 0.28, lastObjectKey = null, lastObject = null; // r67 إعادة توقيت بلا object كانت تسقط وضعية المقاس ولا تستعيدها // مدة انتقال واقعية لليد: ~ربع ثانية
   const current = () => { // مفكوكة المفاتيح: لا بحث نصي/نداء قصّ لكل مفتاح كل فريم
     const u = duration > 0 ? Math.min(1, Math.max(0, elapsed / duration)) : 1;
     const b = toPose;
@@ -455,7 +455,7 @@ export function createGripAnimator(initial = 'none') {
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
       vel0[k] = v[k] * s; }
     from = f;
-    toName = name; toPose = { ...target }; if (object) lastObjectKey = objectKeyOf(name, object);
+    toName = name; toPose = { ...target }; if (object) { lastObjectKey = objectKeyOf(name, object); lastObject = object; } else { lastObjectKey = null; lastObject = null; }
     duration = d;
     elapsed = 0;
     if (d === 0) { from = { ...target }; vel0 = zeroPose(); }
@@ -466,8 +466,8 @@ export function createGripAnimator(initial = 'none') {
       let d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
       if (d > 0 && d < 0.1) d = 0.1; // مدة ضئيلة = سرعة مفصل مستحيلة عند القطع
       if (name === toName && (!object || objectKeyOf(name, object) === lastObjectKey)) {
-        if (dur !== undefined && d === 0) begin(name, 0); // قطع فوري صريح
-        else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d); // إعادة توقيت بسرعة محفوظة
+        if (dur !== undefined && d === 0) begin(name, 0, object ?? lastObject); // قطع فوري صريح
+        else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d, object ?? lastObject); // إعادة توقيت بسرعة محفوظة ووضعية مقاس محفوظة
         return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
       }
       if (d > 0) { const cur = current(), tgt = object ? poseFor(name, object) : poseOf(name); let mx = 0; for (const k of POSE_KEYS) mx = Math.max(mx, Math.abs(tgt[k] - cur[k])); d = Math.max(d, Math.min(0.6, mx * 0.45)); }

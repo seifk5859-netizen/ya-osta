@@ -141,7 +141,7 @@ pp.familyNeed = 180; pp.wallet = NaN;
 ok(sendFamilyNeeds(pp).ok === false, 'NaN wallet: send refused, no NaN money');
 ok(notify(pp, 'toString').ok === false && notify(pp, '__proto__').ok === false, 'prototype channels rejected');
 ok(notify(pp, 'messages', 'هات عيش وانت جاي').ok && pp.inbox.messages.includes('عيش'), 'inbox text stored');
-rolloverDay(pp, 200);
+rolloverDay(pp, 200, 'd62');
 ok(pp.familySentToday === 0 && pp.familyNeed === 380, 'r62 rollover carries unpaid need (180+200), no debt forgiveness');
 
 // حركة: heading فاسد لا يعلّق، واصطدام منزلق
@@ -352,7 +352,7 @@ ui7.sync(0.2);
 ok(banner7 && banner7.hidden === false, 'offer banner visible outside closed phone');
 ui7.sync(6);
 ok(offers7.length === 1 && offers7[0].expired === true, 'offer expiry reaches host via onOffer');
-ok(ui7.rolloverDay(200).ok && g7.familyNeed === 200 && g7.familyPaid === 0 && ui7.phone.familyNeed === 200, 'rolloverDay survives sync');
+ok(ui7.rolloverDay(200, 'd7').ok && g7.familyNeed === 200 && g7.familyPaid === 0 && ui7.phone.familyNeed === 200, 'rolloverDay survives sync');
 ui7.destroy();
 const dead7 = attachTouhaUi({ game: null, doc: doc7 });
 ok(dead7.offer({ fare: 10,}).ok === false && dead7.charge(1) === 0 && dead7.phone === null, 'failure API shape complete');
@@ -542,7 +542,7 @@ ui12c.offer({ id: 'o12', kind: 'job', text: 'راكب', fare: 50, expiresIn: 60 
 g12c.battery = 0; g12c.phoneDead = true; ui12c.sync(0.2);
 ok(ui12c.phone.offer === null && offers12.some(o => o.reason === 'battery_dead') && toasts12 > 0, 'external battery death clears offer and notifies host');
 ui12c.notify('family', 'هات عيش');
-ui12c.rolloverDay(200);
+ui12c.rolloverDay(200, 'd12c');
 ok(!ui12c.phone.inbox.family && ui12c.phone.unread.family === 0, 'rollover clears stale family message');
 ui12c.destroy();
 const doc12d = fakeDoc(); const g12d = { money: 500, familyNeed: 180, familyPaid: 0, battery: 0.9 };
@@ -826,7 +826,7 @@ ok(t21b2.expiredQueued?.id === 'B' && r21.promoted === null, 'queued offer older
 const p21c = createPhoneState({}); setOffer(p21c, { id: 'A', fare: 10, expiresIn: 120 }); setOffer(p21c, { id: 'B', fare: 10, kind: 'delivery', expiresIn: 120 });
 p21c.offer = null; const t21 = tickOffer(p21c, 100);
 ok(p21c.offer?.id === 'B' && Math.abs(p21c.offer.expiresIn - 20) < 0.01, 'big tick with queued-only equals split tick');
-ok(!rolloverDay(p21c, NaN).ok, 'rolloverDay NaN rejected');
+ok(!rolloverDay(p21c, NaN, 'd21c').ok, 'rolloverDay NaN rejected');
 const p21d = createPhoneState({}); notify(p21d, 'messages', 'x'.repeat(139) + '😀');
 ok(!/[\uD800-\uDBFF]$/.test(p21d.inbox.messages), 'clip never splits emoji surrogate');
 const h21 = createHeroState(); h21.x = 1.64; h21.vx = 4.2;
@@ -948,14 +948,14 @@ const apps26 = panel26.children.find(e => e.className === 'tp-apps');
 apps26.children.find(b => b.dataset.app === 'family').click();
 const act26 = panel26.children.find(e => e.className === 'tp-action');
 act26.click(); // تأكيد على 180
-ui26.rolloverDay(500); // المبلغ اتغير
+ui26.rolloverDay(500, 'd26a'); // المبلغ اتغير
 act26.click(); // ضغطة واحدة لا تبعت 500 بلا تأكيد عليه
 ok(g26.money === 1000 && g26.familyPaid === 0, 'r26 confirm bound to amount: changed amount needs new confirm');
 act26.click();
 ok(g26.money === 320 && g26.familyPaid === 680, 'r63 second confirm sends 500 + 180 unpaid carried (was forgiven)');
 apps26.children.find(b => b.dataset.app === 'job').click(); ui26.notify('family', 'طلبات امبارح');
 ok(ui26.phone.inbox.family && ui26.phone.unread.family >= 1, 'r26 family inbox set');
-ui26.rolloverDay(200);
+ui26.rolloverDay(200, 'd26b');
 ok(!ui26.phone.inbox.family && ui26.phone.unread.family === 0, 'r26 rollover clears family inbox/badge');
 const hostBefore26 = host26; ui26.sync(0.2); ui26.sync(0.2);
 ok(host26 === hostBefore26, 'r27 hostSlot cached per app (was r26 refresh-every-sync)'); ui26.hud.refreshHost(); ok(host26 > hostBefore26, 'r27 refreshHost explicit');
@@ -1808,7 +1808,7 @@ console.log(`touha ui tests round42 final: ${n}/${n} passed`);
   const doc42d = fakeDoc();
   const ui42d = attachTouhaUi({ game: { money: 500, familyNeed: 180, familyPaid: 0, battery: 0.9 }, doc: doc42d, storage: false });
   ui42d.phone.history.family = ['رسالة امبارح']; ui42d.phone.inbox.family = 'رسالة امبارح';
-  ui42d.rolloverDay(180);
+  ui42d.rolloverDay(180, 'd42d');
   ok(ui42d.phone.history.family.length === 0 && !ui42d.phone.inbox.family, 'r42 rollover clears family history too');
   ui42d.destroy();
 }
@@ -2423,7 +2423,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   ok(P47.notify(fz47(), 'messages', 'x').reason === 'bad_state', 'r47 frozen notify no throw');
   ok(P47.sendFamilyNeeds(fz47()).reason === 'bad_state', 'r47 frozen sendFamily no throw no deduct');
   ok(P47.drainBattery(fz47(), 10) === 0.82 && P47.chargeBattery(fz47(), 10) === 0.82, 'r47 frozen drain/charge read-only');
-  ok(P47.rolloverDay(fz47(), 100).reason === 'bad_state', 'r47 frozen rollover no throw');
+  ok(P47.rolloverDay(fz47(), 100, 'd47').reason === 'bad_state', 'r47 frozen rollover no throw');
   const fzJob47 = P47.createPhoneState({}); fzJob47.activeJob = { id: 'a', stage: 'pickup' }; Object.freeze(fzJob47);
   ok(P47.setJobStage(fzJob47, 'done').reason === 'bad_state', 'r47 frozen setJobStage done no throw');
   const fzBox47 = P47.createPhoneState({ wallet: 500, familyNeed: 100 });
@@ -2458,7 +2458,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   const scr47 = P47.createPhoneState({ battery: 1 }); P47.drainBattery(scr47, 100, { screenOn: 'false' });
   ok(Math.abs(scr47.battery - 0.995) < 1e-9, "r47 screenOn 'false' string drains at idle rate");
   const roll47 = P47.createPhoneState({}); roll47.familySentToday = 180;
-  ok(P47.rolloverDay(roll47, -500).reason === 'bad_need' && roll47.familySentToday === 180, 'r47 negative rollover need rejected, sent preserved');
+  ok(P47.rolloverDay(roll47, -500, 'd47b').reason === 'bad_need' && roll47.familySentToday === 180, 'r47 negative rollover need rejected, sent preserved');
   const frac47 = P47.createPhoneState({ wallet: 100, familyNeed: 0.4 });
   ok(P47.sendFamilyNeeds(frac47).sent === 1 && P47.familyBasket(0.4).reduce((a, x) => a + x.amount, 0) === 1, 'r47 fractional need 0.4 is 1 pound not vanished');
   const done47 = P47.createPhoneState({}); done47.activeJob = { id: 'a', stage: 'done' };
@@ -3173,7 +3173,7 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
   ok(idx60.includes('const cleanData') && idx60.includes("cleanData(d.fuel?.['92']?.price_per_unit, DATA.fuelPrice92, .01") &&
      idx60.includes('DATA.farePerMeter = cleanData'),
      'r60 economy.json values validated (zero fuel price / NaN fare cannot enter)');
-  ok(idx60.includes("needL <= tank * 0.02 ? 'التانك مليان'") && idx60.includes("room <= 0.01 ? 'الجركن مليان'"),
+  ok(idx60.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')") && idx60.includes("room <= 0.01 ? 'الجركن مليان'"),
      'r60 fuel labels name the real blocker (full tank / full jerrycan / debt cap)');
   const wire60 = fs60.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire60.includes("reason: 'passenger_in_car'"), 'r60 wire documents dropoff-cancel decision');
@@ -3241,7 +3241,7 @@ console.log(`touha ui tests round60-phone: ${n}/${n} passed`);
   const hud60pl = fs60pl.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud60pl.includes("eta < 0.75 ? 'استلام أقل من دقيقة'"),
     'r60p sub-minute pickup ETA not rounded up to a minute');
-  ok(hud60pl.includes('مفيش طلبات دليفري دلوقتي') && !hud60pl.includes('أول ما تيجي'),
+  ok(hud60pl.includes('الدليفري لسه ما فتحش') && !hud60pl.includes('أول ما تيجي'),
     'r60p empty delivery app makes no promise host never keeps');
   ok(hud60pl.includes('العرض الجاي هيظهر في بانر فوق الشاشة'),
     'r60p empty job app tells new player where offers appear');
@@ -3931,3 +3931,58 @@ console.log(`touha ui tests round65: ${n}/${n} passed`);
   ok(swallowed66.length === 0, 'r66 no code swallowed after r66 comments ' + swallowed66.join(','));
 }
 console.log(`touha ui tests round66: ${n}/${n} passed`);
+
+// جولة 67: 12 مراجعة — كابشن دين، rollover بلا مفتاح، استرجاع لا يخترع، مسافة طريق، مسكات، index صادق
+{
+  const fs67 = await import('node:fs');
+  const idx67 = fs67.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx67.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')"),
+     'r67 full tank label before any price promise');
+  ok(idx67.includes('cashL <= 0.01') && idx67.includes('vehicle.fuelLiters < 1'),
+     'r67 emergency liter only when tank truly empty and no cash');
+  ok(idx67.includes("game.energy >= 99) return pricedCtx('buy', '🛍️', 'شبعان"),
+     'r67 full energy caption no +0 sale');
+  ok(idx67.includes('toastSaved(persist()') && idx67.includes('const svC = persist()'),
+     'r67 accept/cancel toast does not bury save warning');
+  ok(idx67.includes('Number.MAX_SAFE_INTEGER - 2'), 'r67 cleanRev no saturating cap');
+  ok(idx67.includes('sliceFrame.gear = vehicle.gear'), 'r67 real gear on foot, no phantom shift');
+  ok(idx67.includes('ph.job.why = why') && idx67.includes('ph.job.fareCap') && idx67.includes('ph.offer.pickupM = pm'),
+     'r67 boarding why + fare cap/comfort + live pickup distance reach strip');
+  ok(idx67.includes('Math.max(outX, outZ)'), 'r67 exitSpot scores outside both road strips');
+  ok(idx67.includes('if (heroSpotOk) { setBeacon(player.pos'), 'r67 failed hero restore no lying beacon/objective');
+  const PS67 = await import('../src/ui/touha/phone-state.mjs');
+  const p67 = PS67.createPhoneState({ money: 100, familyNeed: 50 });
+  ok(PS67.rolloverDay(p67, 200).reason === 'bad_day' && p67.familyNeed === 50,
+     'r67 rollover without dayKey rejected, paid need not revived');
+  const rest67 = PS67.restorePhoneState({});
+  ok(rest67.wallet === 0 && rest67.familyNeed === 0 && rest67.battery === 0,
+     'r67 empty restore invents no money/need/battery');
+  const led67 = PS67.restorePhoneState({ ledger: [{ label: 'أجرة', delta: 50 }, { label: 'x'.repeat(80), delta: 1e12 }] });
+  ok(led67.ledger.length === 2 && led67.ledger[1].label.length <= 60 && led67.ledger[1].delta <= 1e9,
+     'r67 ledger survives restore cleaned');
+  const MT67 = await import('../src/ui/touha/mount.mjs');
+  ok(MT67.navFromWorld({ fromX: 0, fromZ: 0, heading: 0, toX: 30, toZ: -40 }).distM === 70,
+     'r67 nav distance is road distance like offer/fare');
+  ok(MT67.navFromWorld({ fromX: 0, fromZ: 0, heading: Symbol('h'), toX: 1, toZ: 1 }) === null,
+     'r67 navFromWorld Symbol heading no throw');
+  const G67 = await import('../src/ui/touha/grips.mjs');
+  const anim67 = G67.createGripAnimator('none');
+  anim67.setGrip('phone', 0.28, { thickness: 0.03 });
+  for (let i = 0; i < 30; i++) anim67.update(1 / 60);
+  anim67.setGrip('phone', 0.28);
+  for (let i = 0; i < 30; i++) anim67.update(1 / 60);
+  ok(Math.abs(anim67.pose().index - G67.poseFor('phone', { thickness: 0.03 }).index) < 0.02,
+     'r67 animator keeps object size across retime');
+  const MV67 = await import('../src/ui/touha/movement.mjs');
+  const h67 = MV67.createHeroState(); h67.vz = -4.2;
+  for (let i = 0; i < 60; i++) MV67.stepHero(h67, { x: 1, z: 0, run: true }, 1 / 60, [], []);
+  ok(h67.x > 1.2 && Math.hypot(h67.vx, h67.vz) > 3,
+     'r67 run turn gate no longer strangles direction change');
+  const hud67 = fs67.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud67.includes('أجرة تقريبية ~') && hud67.includes('راحة الراكب') && hud67.includes('بلا خصم'),
+     'r67 strip fare estimate/cap/comfort + cancel terms honest');
+  const aud67 = fs67.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok(aud67.includes("priority: ['lowFuel','lowBattery','expire'].includes(name) ? 'soft'"),
+     'r67 warning sfx carry real priority');
+}
+console.log(`touha ui tests round67: ${n}/${n} passed`);

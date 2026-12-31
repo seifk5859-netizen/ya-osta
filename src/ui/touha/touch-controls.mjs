@@ -177,12 +177,12 @@ export function reduceTouchEvent(state, ev = {}) {
       delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state);
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; }
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
-      if (Object.hasOwn(state.edge, control)) { clearPointer(state, pointerId);
+      if (Object.hasOwn(state.edge, control)) { clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // r67 عضوية edge واحدة: زر قديم لا يفضل منوّرًا
         state.slideEdge[control].add(pointerId);
-        if (control === 'horn') { state.edge.horn.add(pointerId); state.edgeOrigin.set(pointerId, 'horn'); return state; } // r65: انزلاق للكلاكس يرن ممسوكًا بلا fired جديد
+        if (control === 'horn') { if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; state.edge.horn.add(pointerId); state.edgeOrigin.set(pointerId, 'horn'); return state; } // r67 انزلاق للكلاكس لا يسيب توجيهًا يتيمًا يغلب الصباع الباقي
         if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; // فوق كلاكس زي الفراغ: رجوع يستعيد التناظري لا قفزة لفة كاملة
         delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق من كلاكس لزر edge جار يحرر الكلاكس بلا إطلاق الجديد
-      clearPointer(state, pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
+      clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
       if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; // رجوع لنفس الزر يستعيد التناظري لا لفة كاملة
       delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0;
@@ -272,11 +272,14 @@ export function interactCaption(fullLabel) {
   const chars = [...String(fullLabel ?? '').trim()];
   if (chars.length <= 14) return chars.join('');
   const text = chars.join('');
-  const price = text.match(/بـ\d+(?:\.\d+)?ج/); // r65: ذيل (+طاقة)/من طلبات البيت كان يأكل أرقام السعر في القص
+  const price = text.match(/(?:بـ|بالدين\s*)\d+(?:\.\d+)?ج/); // r67 «لتر طوارئ بالدين 18ج» سعرها كان يختفي كله
   if (price && price.index > 0) {
-    const suffix = [...price[0]];
+    const tail = text.slice(price.index + price[0].length).trim();
+    const keepM = tail.match(/\(\+(\d+) طاقة\)/);
+    const keep = keepM ? `(طاقة +${keepM[1]})` : /من طلبات البيت/.test(tail) ? 'طلبات البيت' : ''; // r67 ذيل مضغوط: السعر كامل لا «…5ج»
+    const suffix = [...(price[0] + (keep ? ' ' + keep : ''))];
     const head = [...text.slice(0, price.index).trimEnd()];
-    if (suffix.length >= 13) return '…' + suffix.slice(-13).join('');
+    if (suffix.length >= 13) return suffix.join(''); // سعر+ذيل أهم من اسم مقصوص
     return head.slice(0, Math.max(1, 13 - suffix.length)).join('') + '…' + suffix.join('');
   }
   return chars.slice(0, 13).join('') + '…';
@@ -550,7 +553,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     lookEl.setAttribute?.('aria-hidden', 'true');
     const lookHandler = type => e => {
       if (destroyed || !enabled) return;
-      if (type === 'move' && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) { endLook('up'); return; } // ماوس/قلم بلا ضغط لا يدير الكاميرا
+      if (type === 'move' && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) { endLook('reset'); return; } // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
       if (type === 'down' && ((e.button ?? 0) !== 0 || state.active.has(e.pointerId ?? 0))) return; // إصبع زر لا يتحول نظر
       if (type === 'down') { try { lookEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); } // لا أحداث ماوس توافقية شبحية بعد لمسة النظر
       lookEv.type = type; lookEv.pointerId = e.pointerId ?? 0; lookEv.x = e.clientX; lookEv.y = e.clientY;

@@ -145,13 +145,13 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   action.addEventListener('click', () => {
     if (destroyed || sending || hudPaused) return; // بوز: لا إرسال فلوس ورا القائمة
     if (phone.app === 'family') {
-      const amount = Math.max(1, Math.round(phone.familyNeed ?? 0));
+      const amount = Math.min(1e9, Math.max(1, Math.round(Number.isFinite(phone.familyNeed) ? phone.familyNeed : 1e9))); // r67 تأكيد لا يعرض Infinity
       if (!confirmSend || confirmSend.amount !== amount || Date.now() - confirmSend.at > 4000) { confirmSend = { amount, at: Date.now() }; msg.textContent = `متأكد؟ دوس تاني عشان تبعت ${amount} جنيه طلبات البيت 🏠`; render(true); return; } // لمسة غلط لا تفضي المحفظة، ومبلغ اتغير يحتاج تأكيد جديد
       confirmSend = null;
       sending = true;
       try {
         try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🪫'; render(true); return; } // لا إرسال فلوس من موبايل ميت
-        const nowAmount = Math.max(1, Math.round(phone.familyNeed ?? 0)); // حاجة 0.4 لا حلقة تأكيد أبدية
+        const nowAmount = Math.min(1e9, Math.max(1, Math.round(Number.isFinite(phone.familyNeed) ? phone.familyNeed : 1e9))); // حاجة 0.4 لا حلقة تأكيد أبدية
         if (nowAmount !== amount) { confirmSend = { amount: nowAmount, at: Date.now() }; msg.textContent = `الحاجة اتغيرت: متأكد؟ دوس تاني عشان تبعت ${nowAmount} جنيه طلبات البيت 🏠`; render(true); return; } // resync غيّر المبلغ بعد التأكيد: لا خصم غير المؤكَّد
         const r = sendFamilyNeeds(phone);
         msg.textContent = r.ok ? 'طلبات البيت اتبعتت 🏠 البيت بيدعيلك' : (r.message ?? 'مش مكفي دلوقتي');
@@ -167,8 +167,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   });
 
   let lastOfferResolveAt = -1e9, guardedOfferKey = null, lastResolvedKey = null; // الحارس لأي عرض جديد بعد حسم: مترقّي أو مضيف عرضه في callback الرفض
-  const respondUi = (accept, viaKeyboard = false) => { // نقرة مزدوجة لا تقبل عرضًا مترقّيًا لسه ما اتقراش؛ كيبورد مقصود بلا حارس (repeat محجوب أصلًا)
-    if (destroyed || hudPaused || (!viaKeyboard && Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
+  const respondUi = (accept, viaKeyboard = false) => { // r67 حارس 350ms يسري على الكيبورد أيضًا: N مزدوجة كانت ترفض عرضًا مترقّيًا لم يُقرأ
+    if (destroyed || hudPaused || (Date.now() - lastOfferResolveAt < 350 && phone.offer && (guardedOfferKey === phone.offer.kind + ':' + phone.offer.id || guardedOfferKey === '__new__'))) return;
     const seenKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; // هوية العرض اللي اللاعب شافه وداس عليه
     try { onBeforeRespond?.(); } catch {} // موت بطارية من المضيف قبل sync: لا قبول على موبايل ميت
     const nowKey = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
@@ -304,7 +304,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const near = Number.isFinite(dm) && dm >= 0 ? (dm <= 5.5 ? ' — اقف خالص جنبه 🛑' : dm <= 7 ? ' — قرّب شوية واقف خالص 🛑' : dm <= 18 ? ' — هدّي… 🐢' : '') : ''; const fare = !phone.activeJob && phone.job?.fare > 0 ? ` — العداد ${formatMoney(phone.job.fare)}` : ''; return `${arrow} ${label}${dist ? ' — ' + dist : ''}${near}${fare}`; }; // الشريط يعرض العداد مع الطلب النشط بلا ازدواج؛ قرب وعداد في الحبة: لا فتح موبايل وانت سايق للخريطة والشريط والحبة: لا اختلاف مسافة/اتجاه بينهم
   const activeText = () => { const j = phone.activeJob; if (!j) return null;
     const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
-    return `${j.kind === 'delivery' ? '🛵' : '🚖'} طلب شغال: ${j.text} — ${j.stage === 'dropoff' ? 'العداد ' : ''}${formatMoney(meter)} — ${j.stage === 'dropoff' ? 'في الطريق للتوصيل 📍' : 'روح استلم الأول 📍'}${j.stage === 'dropoff' ? (j.dest ? ` — لـ${j.dest}` : '') : offerDetails(j)}`; }; // r66 لا تفاصيل استلام مجمدة والراكب راكب
+    return `${j.kind === 'delivery' ? '🛵' : '🚖'} طلب شغال: ${j.text} — ${j.stage === 'dropoff' ? 'العداد ' : 'أجرة تقريبية ~'}${formatMoney(meter)} — ${j.stage === 'dropoff' ? 'في الطريق للتوصيل 📍' : 'روح استلم الأول 📍'}${j.stage === 'dropoff' ? (j.dest ? ` — لـ${j.dest}` : '') : offerDetails(j)}`; }; // r66 لا تفاصيل استلام مجمدة والراكب راكب
   function viewText(navT) {
     switch (phone.app) {
       case 'job': return activeText() ?? `🚖 ${phone.job?.text ?? 'مفيش شغلانة دلوقتي'}${phone.job?.fare ? ` — الأجرة ${formatMoney(phone.job.fare)}` : ' — العرض الجاي هيظهر في بانر فوق الشاشة، اقبله من هناك'}`; // جولة 60: فراغ بلا إرشاد كان حالة ميتة للاعب جديد
@@ -318,7 +318,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       case 'wallet': { const led = Array.isArray(phone.ledger) && phone.ledger.length ? ` — آخر حركات: ${phone.ledger.filter(x => x && typeof x.label === 'string' && Number.isFinite(x.delta)).slice(-4).map(x => `${x.label} ${x.delta > 0 ? '+' : ''}${x.delta}ج`).join('، ')}` : ''; return `💰 المحفظة ${formatMoney(phone.wallet)} — اتبعت للبيت النهاردة ${formatMoney(phone.familySentToday)}${led}`; }
       case 'map': return navT ? `🗺️ ${navT}` : '🗺️ مفيش هدف محدد دلوقتي'; // setNav من المضيف يحوّلها لهدف ومسافة واتجاه
       case 'messages': { const h = Array.isArray(phone.history?.messages) ? phone.history.messages.filter(x => typeof x === 'string') : []; return h.length ? h.slice(-8).map(x => `💬 ${x}`).join(' — ') : (phone.inbox?.messages ? `💬 ${phone.inbox.messages}` : '💬 مفيش رسائل جديدة'); }
-      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText() : null) ?? (h.length ? h.map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 مفيش طلبات دليفري دلوقتي')); } // سجل مخزّن يُعرض لا يموت
+      case 'delivery': { const h = Array.isArray(phone.history?.delivery) ? phone.history.delivery.filter(x => typeof x === 'string') : []; return (phone.activeJob?.kind === 'delivery' ? activeText() : null) ?? (h.length ? h.map(x => `🛵 ${x}`).join(' — ') : (phone.inbox?.delivery ? `🛵 ${phone.inbox.delivery}` : '🛵 الدليفري لسه ما فتحش — الشغل دلوقتي تاكسي بس')); } // سجل مخزّن يُعرض لا يموت
       case 'settings': return audio ? `🔊 الصوت ${audio.muted ? 'مكتوم' : 'شغال'} — المستوى ${Math.round((Number.isFinite(hnum(audio.volume)) ? hnum(audio.volume) : 0.8) * 100)}%` : '⚙️ الإعدادات'; // NaN لا يتعرض حرفيًا
       default: return '';
     }
@@ -352,7 +352,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     reconcileDead();
     // مفتاح بدقة النص المعروض فعلًا: مسافة 0.1م/اتجاه 1°/كسور فلوس كانت ترسم 6/ثانية بلا أي تغيير مرئي
     const nowMs = (confirmCancel || confirmSend || msg.textContent) ? Date.now() : 0; // r66 رسالة نجاح تنتهي بعد 4ث فعلًا // ساعة واحدة للرندر، وكسولة بلا تأكيد معلّق
-    const dead = batteryDead(phone), pct = batteryPercent(phone.battery);
+    const dead = batteryDead(phone), pctRaw = batteryPercent(phone.battery), pct = dead ? Math.min(5, pctRaw) : Math.max(6, pctRaw); // r67 ٥٪ حية وميتة بصريًا: لاتش واعٍ في العرض
     // مفتاح سلسلة بترميز نوع/طول: JSON.stringify بمصفوفات وfilter/map كل رندر
     // كان ~250 حرفًا مبنيًا ليُقارن ويُرمى؛ نفس حقول التغيير حرفيًا بلا صناديق.
     let key = '';
@@ -380,15 +380,15 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     key += encV(phone.offer?.dest); key += encV(etaKey(hnum(phone.offer?.etaMin))); key += encV(etaKey(hnum(phone.activeJob?.etaMin)));
     key += encV(phone.activeJob?.kind); key += encV(phone.activeJob?.id); key += encV(phone.activeJob?.stage);
     key += encV(phone.activeJob?.text); key += encV(Math.floor(hnum(phone.activeJob?.fare) || 0));
-    key += encV(phone.activeJob?.dest); key += encV(distKey(hnum(phone.activeJob?.tripM)));
+    key += encV(phone.activeJob?.dest); key += encV(phone.job?.why); key += encV(Math.round(hnum(phone.job?.fareCap) || 0)); key += encV(Math.round(hnum(phone.job?.comfort) || 0)); key += encV(distKey(hnum(phone.activeJob?.tripM)));
     key += encV(distKey(hnum(phone.activeJob?.pickupM)));
     key += encV(hnum(phone.offer?.tripM) > 0 ? Math.round(hnum(phone.offer.fare)/(hnum(phone.offer.tripM)/1000)) : -1);
     key += encV(hnum(phone.activeJob?.tripM) > 0 ? Math.round(hnum(phone.activeJob.fare)/(hnum(phone.activeJob.tripM)/1000)) : -1);
     key += encV(phone.offer && Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0))));
     key += encV(!!phone.nextOffer); key += encV(dead); if (driveEl && driveEl.isConnected === false) driveEl = null; key += encV(!!(driveEl ??= doc.getElementById?.('touha-drive'))); // عنصر قيادة اتشال: كلاكس HUD يرجع لا يموت للأبد // قيادة ركبت بعدنا تُخفي كلاكس HUD (مكاشة)
+    if (msg.textContent !== msgSeenText) { msgSeenText = msg.textContent; msgSeenAt = nowMs; } // رسالة نجاح تعيش 4ث على الأقل
+    if (!force && lastKey && msg.textContent && nowMs - msgSeenAt > 4000 && !(confirmSend && nowMs - confirmSend.at <= 4000)) { msg.textContent = ''; msgSeenText = ''; confirmSend = null; } // r67 انتهاء الرسالة قبل الخروج المبكر: كانت تعيش للأبد واللاعب واقف
     if (!force && key === lastKey) return false;
-    if (msg.textContent !== msgSeenText) { msgSeenText = msg.textContent; msgSeenAt = nowMs; } // رسالة نجاح تعيش 4ث على الأقل: عدّاد عرض لا يمسحها في أول تحديث
-    if (!force && lastKey && msg.textContent && nowMs - msgSeenAt > 4000 && !(confirmSend && nowMs - confirmSend.at <= 4000)) { msg.textContent = ''; msgSeenText = ''; confirmSend = null; } // عدّاد عرض بيتغير كل ثانية لا يلغي تأكيد 4ث بعد ثانية؛ رسالة قديمة تانية تتمسح
     lastKey = key;
     const unread = unreadTotal(phone);
     const btnHtml = `${dead ? '🪫 اشحن الموبايل' : pct <= 20 ? `🪫 موبايلي ${pct}%` : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
@@ -425,7 +425,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         if (b.dataset?.setting) setAttr(b, 'aria-pressed', String(String(playerSettings[b.dataset.setting]) === b.dataset.value));
       for (const b of volRow.children ?? []) setAttr(b, 'aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01)); }
     if (touchButtons) setHidden(touch, !!driveEl); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
-    if (!phone.activeJob) confirmCancel = null; setText(jobCancel, confirmCancel ? 'متأكد؟ دوس تاني للإلغاء' : 'إلغاء الطلب الشغال'); /* زرا إلغاء متزامنان */
+    if (!phone.activeJob) confirmCancel = null; setText(jobCancel, confirmCancel ? 'متأكد؟ إلغاء بلا خصم — دوس تاني' : 'إلغاء الطلب الشغال'); /* زرا إلغاء متزامنان */
     setHidden(strip, hudPaused || !phone.activeJob || phone.open); setHidden(stripCancel, phone.activeJob?.stage === 'dropoff'); // راكب راكب: لا زر إلغاء يعد بما يرفضه wire بعد دوستين أثناء القيادة // عرض معلّق لا يخفي إلغاء الطلب الشغال: الشريط ينزل تحت البانر ويبقى قابلًا للدوس
     setClass(strip, phone.offer && !dead && !phone.open ? 'td-below-offer' : '');
     const stripKey = phone.activeJob ? phone.activeJob.kind + ':' + phone.activeJob.id + ':' + phone.activeJob.stage : null;
@@ -435,10 +435,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (phone.activeJob) { const j = phone.activeJob;
       if (!strip.hidden || stripKey !== lastStripBuiltKey) { lastStripBuiltKey = stripKey; const t = navT;
         const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
-        const short = `${j.kind === 'delivery' ? '🛵' : '🚖'} ${j.stage === 'dropoff' ? 'في الطريق للتوصيل — العداد' : 'روح استلم'} ${formatMoney(meter)}${t ? ` — ${t}` : (j.dest ? ` — لـ${j.dest}` : '')}`; // عداد جارٍ ظاهر أثناء القيادة، لا أجرة عرض ثابتة
+        const capTxt = j.stage === 'dropoff' && Number.isFinite(phone.job?.fareCap) ? ` / سقف ${formatMoney(phone.job.fareCap)}` : ''; const comf = j.stage === 'dropoff' && Number.isFinite(phone.job?.comfort) ? ` — راحة الراكب ${Math.round(phone.job.comfort)}%` : ''; const short = `${j.kind === 'delivery' ? '🛵' : '🚖'} ${j.stage === 'dropoff' ? 'في الطريق للتوصيل — العداد' : 'روح استلم — أجرة تقريبية ~'} ${formatMoney(meter)}${capTxt}${comf}${phone.job?.why ? ` — ${phone.job.why}` : ''}${t ? ` — ${t}` : (j.dest ? ` — لـ${j.dest}` : '')}`; // r67 عداد استلام بلا وسم تقريبي وسقف/راحة مخفيان // عداد جارٍ ظاهر أثناء القيادة، لا أجرة عرض ثابتة
         if (short !== lastStripText) { lastStripText = short; stripText.textContent = short; } } // شريط مخفي: نصه لا يُبنى، وعند ظهوره يُبنى ويُقارن
       const jobKey = phone.activeJob.kind + ':' + phone.activeJob.id + ':' + (phone.activeJob.since ?? '');
-      if (!confirmCancel || confirmCancel.key !== jobKey || nowMs - confirmCancel.at > 4000) { confirmCancel = null; setText(stripCancel, 'إلغاء الطلب'); setText(jobCancel, 'إلغاء الطلب الشغال'); } else setText(stripCancel, 'متأكد؟ دوس تاني'); } // تأكيد مسلّح لا يعيش لطلب جديد بنفس id بعد إلغاء خارجي // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
+      if (!confirmCancel || confirmCancel.key !== jobKey || nowMs - confirmCancel.at > 4000) { confirmCancel = null; setText(stripCancel, 'إلغاء الطلب'); setText(jobCancel, 'إلغاء الطلب الشغال'); } else setText(stripCancel, 'متأكد؟ بلا خصم — دوس تاني'); } // تأكيد مسلّح لا يعيش لطلب جديد بنفس id بعد إلغاء خارجي // نص تأكيد طلب قديم/منتهي لا يعيش لطلب جديد
     const waitText = !navT && !phone.offer && !phone.activeJob && !phone.open && !hudPaused ? (dead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب' : '🚖 مستني عرض راكب على الموبايل…') : null; // r66 انتظار/موت معلن لا صمت
     setHidden(navPill, hudPaused || !(navT || waitText) || phone.open || !!phone.offer || !!phone.activeJob); // ملاحة مضيف لا تموت بموت بطارية الموبايل // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     const pillText = navT ?? waitText;
