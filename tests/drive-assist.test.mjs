@@ -1040,4 +1040,16 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     last = coast.speed;
   }
   assert.equal(coast.speed, 0, 'coast ends at 0');
+  // Reverse while creeping forward brakes like the brake pedal, no
+  // stacked drive force past grip (was -9.82 vs brake-only -7.62),
+  // then reverse drive engages seamlessly once stopped.
+  const creepRev = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  creepRev.speed = 0.5;
+  stepVehicle(creepRev, { reverse: 1 }, 1 / 60);
+  const creepBrake = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  creepBrake.speed = 0.5;
+  stepVehicle(creepBrake, { brake: 1 }, 1 / 60);
+  assert.equal(creepRev.accel, creepBrake.accel, 'reverse creep accel = brake-only');
+  for (let i = 0; i < 59; i++) stepVehicle(creepRev, { reverse: 1 }, 1 / 60);
+  assert.ok(creepRev.speed < -1, `reverse engages after stop ${creepRev.speed}`);
 });
