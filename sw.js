@@ -153,7 +153,7 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
     /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
     return response;
   } catch (err) {
-    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok) return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); return last247; } catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r250 أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
+    const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok) return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); return last247; /* r247 احتياطي كان يرجع 404/500 كما هو للموديول */
   }
 }
 
@@ -187,7 +187,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       // نمسح كاشات اللعبة القديمة فقط، لا كاشات مشاريع أخرى على نفس الأصل.
       .then((keys) => Promise.all(
-        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort((a, b) => (parseInt(a.match(/r(\d+)/)?.[1] ?? '0', 10) - parseInt(b.match(/r(\d+)/)?.[1] ?? '0', 10))).slice(0, -1) /* r250 فرز معجمي كان يبقي r999 ويحذف r1000 */ /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
+        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort().slice(0, -1) /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
           .map((k) => caches.delete(k))
       ))
       // r207 بلا clients.claim لنفس سبب خلط النسخ أعلاه
@@ -201,8 +201,6 @@ self.addEventListener('fetch', (event) => {
 
   // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش.
   if (request.mode === 'navigate') {
-    const scopePath250 = new URL(self.registration.scope).pathname;
-    if (url.pathname !== scopePath250 && url.pathname !== scopePath250 + 'index.html') return; /* r250 أي مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
     event.respondWith(networkFirst(event, request, NAV_TIMEOUT_MS, './index.html'));
     return;
   }
