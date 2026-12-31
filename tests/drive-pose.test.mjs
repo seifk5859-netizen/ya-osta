@@ -4,9 +4,10 @@
 // in the driver's view), and the inner hand must land on the gear
 // knob in its gate slot. The old pose mirrored every one of these.
 import { drivePoseAngles, rimWristCar, gearWristCar, gearKnobPos,
-  makeGripState, stepGrip, handSteerAngle, poseDriver }
+  makeGripState, stepGrip, handSteerAngle, poseDriver,
+  DRIVE_WHEEL, DRIVE_SEAT }
   from "../src/characters/drive-pose.mjs";
-import { makeBoneRig } from "../src/characters/person.mjs";
+import { makeBoneRig, BONES } from "../src/characters/person.mjs";
 import { STEERING_WHEEL_SIGN } from "../src/vehicles/car_model.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++;
@@ -159,6 +160,65 @@ for (const to of [1, -1]) {
   stepGrip(gearSt, 0, 1 / 60, 0.5);
   check("gear cancels left regrip", gearSt.phaseL === -1
     && gearSt.openL === 0);
+}
+
+// r235 finger wrap: FK fingertip distance to the rim tube axis
+// (torus centreline) across a settled steer ramp, both hands.
+// Before: middle 4-13mm (inside the 18.9mm half-thickness tube),
+// pinky 34-45mm hovering. Guard keeps every tip in 15-36mm and
+// straight-ahead in 17-30mm; segment/live look still open.
+{
+  const rest = {}; for (const [n, par, pos] of BONES) rest[n] = { par, pos };
+  const rot = (e, v) => { let [x, y, z] = v; const [ex, ey, ez] = e;
+    let c = Math.cos(ez), sn = Math.sin(ez);
+    [x, y] = [x * c - y * sn, x * sn + y * c];
+    c = Math.cos(ey); sn = Math.sin(ey);
+    [x, z] = [x * c + z * sn, -x * sn + z * c];
+    c = Math.cos(ex); sn = Math.sin(ex);
+    [y, z] = [y * c - z * sn, y * sn + z * c]; return [x, y, z]; };
+  const SY = 1.76 / 1.72;
+  const tipDist = (bones, name) => {
+    const world = {};
+    for (const [n, par, pos] of BONES) {
+      const e = [bones[n].rotation.x, bones[n].rotation.y,
+        bones[n].rotation.z];
+      if (!par) { world[n] = { pos: [0, bones.hips.position.y, 0],
+        chain: [e] }; continue; }
+      const pp = rest[par].pos;
+      let v = [pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]];
+      for (const ce of [...world[par].chain].reverse()) v = rot(ce, v);
+      world[n] = { pos: world[par].pos.map((a, k) => a + v[k]),
+        chain: [...world[par].chain, e] };
+    }
+    const [x, y, z] = world[name].pos;
+    const car = [DRIVE_SEAT.x - x * SY, DRIVE_SEAT.y + y * SY,
+      DRIVE_SEAT.z - z * SY];
+    const d = [car[0] - DRIVE_WHEEL.x, car[1] - DRIVE_WHEEL.y,
+      car[2] - DRIVE_WHEEL.z];
+    const pv = d[1] * Math.cos(0.42) - d[2] * Math.sin(0.42);
+    const rad = Math.hypot(d[0], pv) - DRIVE_WHEEL.radius;
+    const dep = d[1] * Math.sin(0.42) + d[2] * Math.cos(0.42);
+    return Math.hypot(rad, dep) * 1000;
+  };
+  let lo = 1e9, hi = 0, lo0 = 1e9, hi0 = 0;
+  for (const steer of [-1, -0.55, 0, 0.55, 1]) {
+    const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, height: 1.76 } };
+    for (let i = 0; i <= 240; i++)
+      poseDriver(person, steer * Math.min(1, i / 120), 0,
+        { t: i / 60 });
+    for (const sd of ["L", "R"])
+      for (const f of ["index", "middle", "ring", "pinky"]) {
+        const d = tipDist(person.userData.bones, f + "3" + sd);
+        lo = Math.min(lo, d); hi = Math.max(hi, d);
+        if (steer === 0) { lo0 = Math.min(lo0, d);
+          hi0 = Math.max(hi0, d); }
+      }
+  }
+  check(`finger tips wrap tube steer -1..1 (${lo.toFixed(0)}-`
+    + `${hi.toFixed(0)}mm)`, lo >= 15 && hi <= 36);
+  check(`finger tips wrap tube straight (${lo0.toFixed(0)}-`
+    + `${hi0.toFixed(0)}mm)`, lo0 >= 17 && hi0 <= 30);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

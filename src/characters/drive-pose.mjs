@@ -302,8 +302,20 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
 /* قبضة أنبوب 37.8مم فعليًا (42×مقياس حامل 0.9، r232 تصحيح تعليق): عقلات وسطى/بعيدة تلف حوالينه والخنصر أثنى،
  * إبهام يقابل على وجه الطارة. قبضة مقبض: كف من فوق وأصابع تنزل
  * حوالين كرة 62مم. */
-const WHEEL_GRIP = [[0.84, 1.14, 0.70], [0.90, 1.20, 0.75],
-  [0.97, 1.26, 0.79], [1.10, 1.36, 0.86]]; /* r222 لف أعمق حول الأنبوب */
+/* r235 قبضة مقاسة FK عبر steer -1..1 (12 مراجعة): اللف وحده
+   ما كانش يصلح — طرف الوسطى 6مم من محور الأنبوب (غايص جواه،
+   نصف سمكه 18.9) والخنصر 41مم بيحوم، ومسح اللف أثبت الخنصر
+   ما ينزلش تحت 35مم بأي لف لأن قاعدته بعيدة أصلًا (كف مسطحة
+   على إطار منحني). الحل تقويس كف لكل إصبع (fan عند MCP،
+   موجود في curlHand) + إعادة توزيع لف: سبابة أعمق، وسطى/بنصر
+   أخف، خنصر متوسط. النتيجة أطراف 19-32مم عبر المدى كله
+   (كانت 4-45) ومستقيمًا 20-27 (كانت 6-42). الـfan يتلاشى مع
+   فتح إعادة الإمساك ويموت عند الفتيس فلا يشد اليد وهي سايبة.
+   بلا إغلاق: الشكل الحي لسه محتاج close-up وحكم سيف. */
+const WHEEL_GRIP = [[1.01, 1.37, 0.84], [0.77, 1.02, 0.64],
+  [0.79, 1.02, 0.64], [1.00, 1.24, 0.78]];
+const WHEEL_FAN = [0.02, -0.48, -0.03, 0.48];
+const wheelFan = [...WHEEL_FAN], gearFan = [...WHEEL_FAN];
 const GEAR_GRIP = [[0.98, 1.12, 0.72], [0.98, 1.10, 0.72],
   [1.02, 1.14, 0.75], [1.08, 1.20, 0.79]];
 const THUMB_GRIP = [0.38, 0.40, 0.26]; /* r222 إبهام يقابل فعلًا لا يحوم */
@@ -452,7 +464,11 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
     gearThumbScratch[j] = (THUMB_GRIP[j] * (1 - THUMB_OPEN[j] * a.openL)
       + (GEAR_THUMB[j] - THUMB_GRIP[j] * (1 - THUMB_OPEN[j] * a.openL))
       * a.gearBlend) * a.thumbScale; }
-  curlHand(b, "R", wheelGrip, thumbScratch);
-  curlHand(b, "L", gearGrip, gearThumbScratch);
+  for (let i = 0; i < 4; i++) {
+    wheelFan[i] = WHEEL_FAN[i] * (1 - 0.6 * a.openR);
+    gearFan[i] = WHEEL_FAN[i] * (1 - a.gearBlend) * (1 - 0.6 * a.openL);
+  }
+  curlHand(b, "R", wheelGrip, thumbScratch, wheelFan);
+  curlHand(b, "L", gearGrip, gearThumbScratch, gearFan);
   return a;
 }
