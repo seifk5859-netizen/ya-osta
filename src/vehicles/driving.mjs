@@ -117,7 +117,11 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   // At exactly top speed the band wraps to 0 and rpm fell to near idle;
   // the top of the last gear is full band, not the start of a sixth.
   const band = frac >= 1 ? 1 : (frac * 5) % 1;
-  v.rpm = v.fuelLiters > 0 ? Math.round(900 + band * 3200) : 0;
+  // A restored reversing car is in gear too: rpm follows reverse speed
+  // (same floor the step applies), not idle at -15 km/h.
+  const revBand = clamp01(-v.speed / 4.2);
+  v.rpm = v.fuelLiters > 0
+    ? Math.round(900 + Math.max(band * 3200, revBand * 1400)) : 0;
   return v;
 }
 
@@ -338,7 +342,16 @@ function substep(v, input, dt) {
   // Fuel: ~8 L/100km for the taxi at cruise, scaled by mass and load.
   // Reverse burns fuel too (load counts at half throttle).
   const load = Math.max(throttle, reverse * 0.5);
-  v.engineLoad = load;
+  // Audio/dashboard load is not the pedal alone in reverse: the host
+  // tapers automatic-reverse input to hold -2.67 m/s, so pedal load
+  // collapsed 0.47 -> 0.03 and rpm 2206 -> 978 at settle — idle sound
+  // while reversing 9.6 km/h. Floor both by reverse speed (gear -1
+  // below -0.1 m/s in this model; manual host overrides rpm anyway):
+  // settle reads load ~0.32, rpm ~1790, decaying smoothly on release
+  // instead of cliffing when the taper reaches exactly 0. Fuel, heat
+  // and wear below keep the pedal load — no invented consumption.
+  const revBand = clamp01(-v.speed / 4.2);
+  v.engineLoad = Math.max(load, revBand * 0.5);
   const litersPerMeter = (0.000035 + load * 0.00011) * (effMass / 1250);
   // Idling burns fuel too (~0.6 L/h for the taxi): sitting in a jam with the
   // engine on is not free, and an empty tank stops the clock entirely.
@@ -367,7 +380,8 @@ function substep(v, input, dt) {
   v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
   const band = frac >= 1 ? 1 : (frac * 5) % 1; // top of last gear, see restore
   v.rpm = v.fuelLiters > 0
-    ? Math.round(900 + Math.max(throttle * 900, reverse * 1400) + band * 3200)
+    ? Math.round(900 + Math.max(throttle * 900, reverse * 1400,
+        revBand * 1400) + band * 3200)
     : 0; // empty tank: engine off, audio and dashboard must say so
   return v;
 }
