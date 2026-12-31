@@ -1273,7 +1273,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r233 · 2026-12-31'; // r233 فوق r232 توحة: لمس/صوت/حركة/موبايل/SW/وصول من 12 عدسة (seq948) // r232 فوق r231: رسغ يد الفتيس بلا قفزة 82-96° عند لف شمال قوي (مزج إطار كف في فضاء العربية slerp بدل أويلر محلي شبه متقابل) + حواف إعادة إمساك (لا shuffle عند إجلاس بآخر لفة، لا نقل يد عند عكس سريع، الفتيس يلغي مرحلة الشمال) بلا إغلاق قبل لعب حي وحكم سيف // r231 فوق r230: قبضة طارة مرساة 1:1 وإعادة إمساك متعاقبة بيد واحدة بدل انزلاق 248مم تحت أصابع مقفولة عند آخر لفة (انزلاق مقفول صفر بالمحاكاة، بلا إغلاق قبل لعب حي وحكم سيف) // r230 فوق r229: دخول ماشي متأخر جوه هامش 1م قص سفر جزئي لأرضية طوارئ 0.50م وسرعة متفقة مع السفر بدل تجميد موضع 35 فريم (محاكاة قبل/بعد، بلا إغلاق قبل لعب حي وحكم سيف) // r229 فوق r228 من 12 عدسة توحة: بانر ما يدفنش شريط/موبايل، راديو وكلاكس وغماز مسموعين، خطوة متصلة، كولداون شحن ما يحبسش (seq948)
+const BUILD_STAMP = 'build r234 · 2026-12-31'; // r234 فوق r233: تنبؤي متأخر جوه هامش 1م قص سفر/سرعة لأرضية الهامش الكامل بدل تجميد موضع 18 فريم (محاكاة قبل/بعد، بلا إغلاق قبل لعب حي وحكم سيف) // r233 فوق r232 توحة: لمس/صوت/حركة/موبايل/SW/وصول من 12 عدسة (seq948) // r232 فوق r231: رسغ يد الفتيس بلا قفزة 82-96° عند لف شمال قوي (مزج إطار كف في فضاء العربية slerp بدل أويلر محلي شبه متقابل) + حواف إعادة إمساك (لا shuffle عند إجلاس بآخر لفة، لا نقل يد عند عكس سريع، الفتيس يلغي مرحلة الشمال) بلا إغلاق قبل لعب حي وحكم سيف // r231 فوق r230: قبضة طارة مرساة 1:1 وإعادة إمساك متعاقبة بيد واحدة بدل انزلاق 248مم تحت أصابع مقفولة عند آخر لفة (انزلاق مقفول صفر بالمحاكاة، بلا إغلاق قبل لعب حي وحكم سيف) // r230 فوق r229: دخول ماشي متأخر جوه هامش 1م قص سفر جزئي لأرضية طوارئ 0.50م وسرعة متفقة مع السفر بدل تجميد موضع 35 فريم (محاكاة قبل/بعد، بلا إغلاق قبل لعب حي وحكم سيف) // r229 فوق r228 من 12 عدسة توحة: بانر ما يدفنش شريط/موبايل، راديو وكلاكس وغماز مسموعين، خطوة متصلة، كولداون شحن ما يحبسش (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1325,7 +1325,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedEmergencyStep, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedEmergencyStep, PED_PREDICT_FLOOR_M, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
 import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality, simChunkFor, activeActorIndices } from './src/perf/low-budget.mjs'; // r222 chunk/actor budget // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { lowBudgetGuard } from './src/perf/low-budget.mjs'; // r217 حارس ميزانية Low من renderer.info
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
@@ -5017,7 +5017,8 @@ function step(dt) {
       const intended162 = gas ? 1 : brake ? -1 : Math.sign(player.speed);
       let pedAhead206 = Infinity; // r207 أقرب حابس على اتجاه الحركة: يقرر تجميد الموضع أو سفر الفرملة
       let pedNearAhead209 = Infinity;
-      let pedDriveAhead230 = Infinity; // r230 أقرب حبس فعلي بس (لا تنبؤي ولا خلوص): قص سفر الطوارئ الجزئي
+      let pedDriveAhead230 = Infinity; // r230 أقرب حبس فعلي بس (لا خلوص): قص سفر الطوارئ لأرضية 0.50م
+      let pedPredictAhead234 = Infinity; // r234 أقرب تنبؤي: قص لأرضية الهامش الكامل 1م لا استهلاكه نحو من لم يدخل الممر
       let pedNearestAhead213 = Infinity; // r213 أقرب ماشي في اتجاه القصد داخل الممر، لحبس رجوع البنزين قرب الوقوف // r209 أقرب حابس لعقوبة القرب الفعلي، بلا الراكب النشط اللي بيقرب للركوب أصلًا
       const testPed = (x, z, countNear209 = true, velX218 = 0, velZ218 = 0) => { const dx = x - player.pos.x, dz = z - player.pos.z;
         const along162 = dx * fx + dz * fz, side162 = dx * fz - dz * fx;
@@ -5034,7 +5035,8 @@ function step(dt) {
         if ((driveHit206 || predict218) && intended162 !== 0) { // خلوص جانبي عند وقوف لا يدخل حساب الأقرب
           pedAhead206 = Math.min(pedAhead206, along162 * intended162);
           if (countNear209 && driveHit206) pedNearAhead209 = Math.min(pedNearAhead209, along162 * intended162);
-          if (driveHit206) pedDriveAhead230 = Math.min(pedDriveAhead230, along162 * intended162); } // r230 الراكب النشط داخل هنا: قص الطوارئ يحميه زي أي حابس فعلي // r218 التنبؤي لا يعاقب: العقوبة قرب فعلي بس
+          if (driveHit206) pedDriveAhead230 = Math.min(pedDriveAhead230, along162 * intended162);
+          if (predict218) pedPredictAhead234 = Math.min(pedPredictAhead234, along162 * intended162); } // r230 الراكب النشط داخل هنا: قص الطوارئ يحميه زي أي حابس فعلي // r218 التنبؤي لا يعاقب: العقوبة قرب فعلي بس
         return predict218 ? 1 : hit206 ? 2 : 0; }; // r218: 1 تنبؤي، 2 حبس فعلي/خلوص // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
       const pedBlockers205 = []; // r205 كل الحابسين يوسّعوا، لا أول واحد بس
@@ -5103,17 +5105,25 @@ function step(dt) {
         // السرعة تنخفض في العداد والعربية شبه مجمدة من لحظة الكشف.
         // السفر هو الفرملة المتدرجة؛ التجميد قرب الوقوف (ضد زحف r199
         // ~9سم/ث خلال الجسم) أو عند فجوة صدام 1م فقط (دخول متأخر).
-        // r230 دخول متأخر جوه هامش 1م كان تجميد موضع وسرعة بتنخفض
+        // r234 تنبؤي متأخر جوه الهامش كان تجميد موضع (18 فريم سفر مسطح في محاكاة دخول بطيء): دلوقتي قص لأرضية 1م فسرعة صادقة بلا استهلاك هامش نحو من لم يدخل الممر، ودخوله الفعلي يرجّع أرضية 0.50م. r230 دخول متأخر جوه هامش 1م كان تجميد موضع وسرعة بتنخفض
         // ~39 فريم والسفر مسطح (جدار خفي). دلوقتي حبس فعلي وإغلاق
         // >0.35: سفر الخطوة يتقص جزئيًا لأرضية طوارئ 0.50م فجوة
         // صدام-مركز (نصف قطر جسم 0.35+جلد 0.15) والسرعة تتسقف
         // بالسفر المسموح/dt فالعداد يساوي السفر الفعلي؛ قطع سرعة
         // طوارئ معلن لا فرملة قابلة. تنبؤي/خلوص/قرب وقوف: تجميد r207 كما هو.
         const closing230 = intended162 * speedBefore206;
-        if (intended162 !== 0 && closing230 > 0.35 && Number.isFinite(pedDriveAhead230)) {
+        if (intended162 !== 0 && closing230 > 0.35
+          && (Number.isFinite(pedDriveAhead230) || Number.isFinite(pedPredictAhead234))) {
           const dx230 = vehicle.x - prevX, dz230 = vehicle.z - prevZ;
           const travel230 = intended162 * (dx230 * fx + dz230 * fz);
-          const step230 = pedEmergencyStep(intended162 * vehicle.speed, pedDriveAhead230 + travel230, travel230, dt);
+          // r234 الأقرب يحكم بصنفه: فعلي أرضيته 0.50م وتنبؤي أرضيته
+          // الهامش الكامل 1م، والسفر المسموح الأصغر والسرعة الأصغر.
+          // الخلوص وحده لا يدخل هنا فيبقى تجميد r207، والتنبؤي لا
+          // يعاقب ولا يتنحى (قنواته منفصلة كما هي).
+          let step230 = { travel: travel230, speed: intended162 * vehicle.speed, capped: false };
+          if (Number.isFinite(pedDriveAhead230)) step230 = pedEmergencyStep(intended162 * vehicle.speed, pedDriveAhead230 + travel230, travel230, dt);
+          if (Number.isFinite(pedPredictAhead234)) { const step234 = pedEmergencyStep(intended162 * vehicle.speed, pedPredictAhead234 + travel230, travel230, dt, PED_PREDICT_FLOOR_M);
+            if (step234.travel < step230.travel) step230 = step234; }
           if (step230.capped && travel230 > 0) { const ratio230 = step230.travel / travel230;
             vehicle.x = prevX + dx230 * ratio230; vehicle.z = prevZ + dz230 * ratio230;
             player.pos.set(vehicle.x, 0, vehicle.z); vehicle.speed = intended162 * step230.speed; player.speed = vehicle.speed; }
