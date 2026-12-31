@@ -620,7 +620,7 @@ console.log(`touha touch tests round42: ${n}/${n} passed`);
 {
   ok(TOUCH_CONTROLS_CSS.includes('[data-action=gas].td-on{background:#2e7d32;color:#fff}'), 'r42 pressed gas readable');
   ok(TOUCH_CONTROLS_CSS.includes('[data-action=brake].td-on{background:#c62828;color:#fff}'), 'r42 pressed brake readable');
-  ok(TOUCH_CONTROLS_CSS.includes('@media (max-width:640px){#touha-look-hint{top:calc(216px'), 'r42 look hint below portrait offer banner');
+  ok(TOUCH_CONTROLS_CSS.includes('@media (max-width:640px){#touha-look-hint{top:calc(272px'), 'r42 look hint below portrait offer banner');
   const doc42 = { head: new El7(), body: new El7(), createElement: () => new El7(),
     getElementById: () => null, addEventListener(){}, removeEventListener(){} };
   const tc42 = mountTouchControls({ doc: doc42, onInput: () => {}, onLook: () => {} });
