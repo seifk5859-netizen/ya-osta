@@ -157,6 +157,17 @@ export const WRENCH_CURL = [[0.94, 1.63, 0.85], [0.94, 1.63, 0.85],
    بعد 4.4ث ما زال يطفو (مسار المقطع نفسه) بلا مطاردة. */
 export const FIXING_JAW_Z = [0.1,0.108,0.13,0.17,0.273,0.373,0.436,0.475,0.504,0.532,0.565,0.6,0.647,0.675,0.683,0.653,0.629,0.639,0.663,0.689,0.706,0.714,0.718,0.722,0.726,0.73,0.733,0.737,0.735,0.734,0.731,0.72,0.692,0.657,0.628,0.612,0.611,0.619,0.609,0.604,0.634,0.628,0.623,0.618,0.607,0.571,0.517,0.462,0.377,0.298,0.236,0.214,0.238,0.261,0.289,0.289,0.28,0.258,0.229,0.194,0.163,0.131,0.113,0.1];
 export const FIXING_JAW_TARGET_Z = 0.696; // r283: رُفع من 0.692 تعويضًا عن نقل قبضة المفتاح -6مم (وسيط عمق الفك كان سيهبط 0.697 إلى 0.693)
+/* r296/shahd-2357 (نقد توحة seq1431 + عدسة البنى): تصحيح عمق
+   الفك كان أعمى عن البنية وجداوله مقاسة عند build~1، فالبطل
+   1.04 نفسه ذروته 0.7102م (مسّ وجه الصامولة 0.710) والممتلئ
+   1.22/1.35 يخترق 3.1/5.2مم والنحيف 0.7 يمسّ +0.9مم، لأن
+   محاور مفاصل مزاحة بـbuildJointX تدور للأمام مع البنية.
+   تعويض هدف خطي حول build=1: -20مم لكل وحدة فوقه و-10مم
+   لكل وحدة تحته، فيبقى build=1 بتًّا ببت وتهبط ذروات كل
+   البنى قبل الوجه. fixing للبطل أصلًا فالممتلئ كامن، لكن
+   مسّ البطل نفسه حقيقي. بلا ادعاء تعشيق أو تلامس. */
+export const FIXING_JAW_BUILD_COMP_HI = 0.02;
+export const FIXING_JAW_BUILD_COMP_LO = 0.01;
 /* r280/shahd-2227 (نقد توحة seq1358: عمق الفك أغلبه 0.67-0.69
    قبل وجه الصامولة 0.710 ويقرب فقط آخر النواة بقفزة حادة):
    السبب اقتران لا هدف — mouthCorr (كتف y، مشبَع -0.15 أغلب
@@ -251,10 +262,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
      المنتهي=1) حتى لا يستورد clips وحدة الشخصية كلها؛ rig بلا
      build يأخذ صفرًا فيبقى سلوك r256 بتًّا ببت. الغلاف من tt
      المطبّع لا t الخام، وصفر عند طرفي الوقوف. */
-  let fixD = 0, fixS = 0;
+  let fixD = 0, fixS = 0, buildC = 1;
   if (name === 'fixing' && !delta) {
     const bv = person.userData?.build;
     const bc = Number.isFinite(bv) ? Math.max(0.7, Math.min(1.35, bv)) : 1;
+    buildC = bc; // r296 لتعويض هدف عمق الفك أدناه
     if (bc > 1) {
       fixD = bc - 1;
       const u = Math.min(tt / 0.7, (clip.dur - tt) / 1.1);
@@ -272,8 +284,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
       + (FIXING_JAW_Z[ji + 1] - FIXING_JAW_Z[ji]) * (jx - ji);
     const ss = v => { const u = clamp01(v); return u * u * (3 - 2 * u); };
     const env = ss((tt - 1.3) / 0.5) * (1 - ss((tt - 4.55) / 0.6)); // r273
+    const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
+      - FIXING_JAW_BUILD_COMP_HI * Math.max(0, buildC - 1)
+      - FIXING_JAW_BUILD_COMP_LO * Math.max(0, 1 - buildC);
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
-      (FIXING_JAW_TARGET_Z - jz) * 2.2)) * env;
+      (jawTargetZ - jz) * 2.2)) * env;
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);

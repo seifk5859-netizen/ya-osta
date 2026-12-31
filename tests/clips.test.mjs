@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -564,7 +564,7 @@ for (const name of ['sitIdle','driving']){
   // مواضع راحة مزاحة بـbuildJointX كما makePerson (القياس الساذج
   // بهندسة build وFK عند 1 أوهم غوص نحيف -2.3مم وقلّل الممتلئ).
   // 127 عينة/build تكفي: القيعان هضاب عند t=3.40/4.20/6.30.
-  worst.fixingMeshByBuild = {};
+  worst.fixingMeshByBuild = {}; worst.fixingJawByBuild = {}; // r296
   for (const build of [0.7, 1.04, 1.22, 1.35]) {
     const geoB = buildPersonGeometry({ build });
     const vertsB = [];
@@ -578,7 +578,7 @@ for (const name of ['sitIdle','driving']){
     }
     const restB = {}; for (const [n, par, pos] of BONES)
       restB[n] = { p: par, pos: [buildJointX(n, build), pos[1], pos[2]] };
-    let minB = 9, argB = '';
+    let minB = 9, argB = ''; const jawZB = []; // r296 عمق فك لكل بنية
     for (let sIdx = 0; sIdx <= 126; sIdx++) {
       const t = CLIPS.fixing.dur * sIdx / 126;
       const p = person(); p.userData.build = build;
@@ -596,6 +596,10 @@ for (const name of ['sitIdle','driving']){
         world[n] = { pos: world[par].pos.map((a, k) => a + v[k]),
           chain: [...world[par].chain, e] };
       }
+      if (t >= 1.8 && t <= 4.4) { // r296 ذروة فك النواة لكل بنية
+        let tvB = [WRENCH_GRIP[0], WRENCH_GRIP[1], WRENCH_GRIP[2] + 0.145];
+        for (const e of [...world.handR.chain].reverse()) tvB = rot(e, tvB);
+        jawZB.push(world.handR.pos[2] + tvB[2]); }
       const yRow = {};
       for (const [n] of BONES) { const R = v => { let d = v;
           for (const e of [...world[n].chain].reverse()) d = rot(e, d);
@@ -607,6 +611,15 @@ for (const name of ['sitIdle','driving']){
             + r[1] * (vy - rp[1]) + r[2] * (vz - rp[2])); }
         if (y < minB) { minB = y; argB = `t=${t.toFixed(2)} ${inf[0][0]}`; } }
     }
+    // r296: قبل التعويض ذروات 0.7/1.04/1.22/1.35 كانت
+    // 0.7109/0.7102/0.7131/0.7152 (مسّ/اختراق وجه 0.710)
+    assert.ok(FIXING_JAW_BUILD_COMP_HI === 0.02
+      && FIXING_JAW_BUILD_COMP_LO === 0.01, 'jaw build comp constants');
+    const jawHiB = Math.max(...jawZB);
+    const jawMedB = [...jawZB].sort((a, b) => a - b)[Math.floor(jawZB.length / 2)];
+    worst.fixingJawByBuild[build] = [+jawMedB.toFixed(4), +jawHiB.toFixed(4)];
+    assert.ok(jawHiB <= 0.710 && jawMedB >= 0.690 && jawMedB <= 0.700,
+      `fixing jaw build=${build} med ${jawMedB} hi ${jawHiB}`);
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,
       `fixing mesh build=${build} lowest ${minB} at ${argB}`);
