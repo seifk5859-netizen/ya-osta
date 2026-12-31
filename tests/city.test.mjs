@@ -278,7 +278,19 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // (70+28 عمودية+28 ذراعها)×8 تسقط بـdrawRange ووجه القراءة
   // يفضل. أعمدة/قوائم جوانب quad: 168×8 بدل 10 صندوق trim.
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
-  assert.equal(city.stats.signLowDropTris, 480); // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
+  assert.equal(city.stats.signLowDropTris, 480);
+  assert.equal(city.stats.signAtlasPx, '2048x1536');
+  { let signMesh = null; const walk = x => {
+      if (x.isMesh && x.material === city.signMat) signMesh = x;
+      (x.children || []).forEach(walk); }; walk(city.group);
+    assert.ok(signMesh, 'sign mesh');
+    const uvA = signMesh.geometry.attributes.uv; let bridgeCorner = false;
+    for (let i = 0; i < uvA.count; i++) { const u = uvA.getX(i), v = uvA.getY(i);
+      assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `sign uv ${u},${v}`);
+      assert.ok(!(u > .5 && v > 1 / 6 && v < .25), `spare cell19 uv ${u},${v}`);
+      assert.ok(!(u >= .75 && v <= 1 / 6), `spare blade uv ${u},${v}`);
+      if (Math.abs(u - .004) < 1e-9 && Math.abs(v - .246) < 1e-9) bridgeCorner = true; }
+    assert.ok(bridgeCorner, 'bridge compacted corner uv'); } // معالم 4×8 + يفط عمودية وأذرعها؛ حواف سمك المحلات محذوفة نهائيًا (محجوبة بالإطار)
   assert.equal(city.stats.poleQuadPoles, 245); // 16:15: +76 قائمة مظلة جوانب فقط (قمة/قاع مدفونان)
   assert.equal(city.stats.poleQuadTris, 245 * 8);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
