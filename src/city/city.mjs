@@ -760,6 +760,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     m._py = y; m._sx = sx; m._sy = sy; m._sz = sz; m._ry = ry; // وسم بطن/سطح trim
     return m;
   };
+  // صندوق واجهة (مظلة/تكييف) بمصفوفة يدوية Ry(dir)*Rx(slope):
+  // المحلي +z دائمًا لبره الشارع و-z ملاصق للحائط مهما كانت
+  // الواجهة، فيُحذف وجهه الخلفي من الهندسة (boxGeoWithoutFace(5)
+  // تحت: 10 بدل 12 مثلثًا) بلا draw calls جديدة. مواضع الأركان
+  // مطابقة حرفيًا للترميز القديم (مقياس مبدّل + rx/rz حسب الجهة)
+  // — تحقق عددي بأركان الجهات الأربع، واختبار perf-low يقيس
+  // المثلثات. يدوي بلا Euler order حتى يعمل مع THREE stub
+  // الاختبارات الذي يتجاهل order. الثمن: UV قماش المظلة على
+  // واجهات E/W يتبدل محوراه (نسيج محايد، والشرائط instanceColor).
+  const Mface = (x, y, z, w, h, d, dir, slope = 0) => {
+    const cs = Math.cos(slope), sn = Math.sin(slope);
+    const m = new THREE.Matrix4();
+    m.elements = [
+      w * dir[1], 0, -w * dir[0], 0,
+      h * sn * dir[0], h * cs, h * sn * dir[1], 0,
+      d * cs * dir[0], -d * sn, d * cs * dir[1], 0,
+      x, y, z, 1];
+    m._px = x; m._pz = z; m._py = y;
+    m._sx = w; m._sy = h; m._sz = d; m._ry = Math.atan2(dir[0], dir[1]);
+    return m;
+  };
   const std = o => new THREE.MeshStandardMaterial(o);
   // تكستشرات AI WebP لتمارا (seq466/467، حزمة p): تحميل غير متزامن، والخامة
   // الإجرائية/اللون السادة يفضلوا بديل لحد التحميل ولو فشل — لا أسطح سوداء.
@@ -949,10 +970,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     return { geo, tris };
   };
   const frontage = planStreetFrontage(plan); // واجهات أغنى في trim تحت
-  // صندوق بلا وجه سفلي (10 بدل 12 مثلثًا): للأرصفة (قاعها على
-  // الأرض/تحتها) ولـtrim (بطونه الظاهرة quads فوق). ترتيب وجوه
-  // BoxGeometry: ‏+x,-x,+y,-y,+z,-z فالسفلي هو الوجه 3.
-  const openBottomBoxGeo = () => {
+  // صندوق بلا وجه واحد (10 بدل 12 مثلثًا). ترتيب وجوه
+  // BoxGeometry: ‏+x,-x,+y,-y,+z,-z فالسفلي 3 والخلفي -z هو 5.
+  // بلا سفلي للأرصفة (قاعها على الأرض/تحتها) ولـtrim (بطونه
+  // الظاهرة quads فوق)، وبلا خلفي لصناديق الواجهة Mface فوق
+  // (ظهرها ملاصق للحائط/داخله فلا يُرى من الشارع أبدًا).
+  const boxGeoWithoutFace = face => {
     const base = new THREE.BoxGeometry(1, 1, 1);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(
@@ -963,13 +986,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       Array.from(base.attributes.uv.array), 2));
     const bi = base.index, idx = [];
     for (let i = 0; i < bi.count; i++) {
-      if (Math.floor(i / 6) === 3) continue;
+      if (Math.floor(i / 6) === face) continue;
       idx.push(bi.getX(i));
     }
     geo.setIndex(idx);
     base.dispose?.();
     return geo;
   };
+  const openBottomBoxGeo = () => boxGeoWithoutFace(3);
 
   // أرض + بحر + كورنيش (إصلاح تمارا: الأرض كانت بتمتد لـz=-300 فوق البحر
   // y=-0.4 فبتحجبه بشريط رملي ~96م؛ دلوقتي الأرض بتنتهي عند حافة الكورنيش
@@ -1303,8 +1327,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
     for (let f = 2; f < Math.min(b.floors, 7); f++) for (const u of [-span / 8, span / 8])
       if (rnd() < .4) { const uu = u + 1.05; // تكييف على الحائط جنب شباك داخلي
-        acMats.push(M(b.x + dir[0] * (front + .3) + tan[0] * uu, f * 3.1 + .62,
-          b.z + dir[1] * (front + .3) + tan[1] * uu, dir[1] ? .9 : .5, .7, dir[1] ? .5 : .9)); }
+        acMats.push(Mface(b.x + dir[0] * (front + .3) + tan[0] * uu, f * 3.1 + .62,
+          b.z + dir[1] * (front + .3) + tan[1] * uu, .9, .7, .5, dir)); }
     if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)
       const aw = Math.min((span - 3.4) * .92, 11);
       // مظلات مايلة غير منتظمة لكل محل (سماح، seq432 مدينة مش
@@ -1327,10 +1351,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const seg = b.shop.awning.startsWith('striped_') ? 9 : 1;
       for (let i = 0; i < seg; i++) {
         const u = -1.2 - aw / 2 + aw * (i + .5) / seg;
-        awningMats.push(M(b.x + dir[0] * (front + cn) + tan[0] * u, cy,
+        awningMats.push(Mface(b.x + dir[0] * (front + cn) + tan[0] * u, cy,
           b.z + dir[1] * (front + cn) + tan[1] * u,
-          dir[1] ? aw / seg : depth, thick, dir[1] ? depth : aw / seg,
-          0, dir[1] * slope, -dir[0] * slope));
+          aw / seg, thick, depth, dir, slope));
         awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.signBg));
       }
     }
@@ -1421,8 +1444,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       group.userData.shopAwningTex = 'webp';
     }, undefined, () => { group.userData.shopAwningTex = 'plain-fallback'; });
   });
-  inst(boxGeo, awningMat, awningMats, { colors: awningColors, shadow: true });
-  inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
+  // وجه المظلة الخلفي ملاصق للحائط (Mface): 10 بدل 12 مثلثًا/شريحة
+  // في كل الجودات، صفر draw calls جديدة وبلا تغيير موضع/مقاس/ميل.
+  inst(boxGeoWithoutFace(5), awningMat, awningMats, { colors: awningColors, shadow: true });
+  // خزان سطح: قاعه على بلاطة السطح فلا يُرسم؛ أسطوانة مفتوحة +
+  // قرص علوي مدمجان وحدة واحدة (24 بدل 32 مثلثًا/خزان، detail).
+  const tankUnit = mergeParts([
+    { geo: new THREE.CylinderGeometry(.8, .8, 1.4, 8, 1, true),
+      x: 0, y: 0, z: 0, color: rgb(0x222222) },
+    { geo: new THREE.CircleGeometry(.8, 8),
+      x: 0, y: .7, z: 0, rx: -Math.PI / 2, color: rgb(0x222222) },
+  ]).geo;
+  inst(tankUnit, std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
 
   yield (prog = 0.54); // بلكونات/مظلات/أسطح خلصت
@@ -1572,7 +1605,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (const bm of cornicheBenchMats) {
     pushTrim(bm, new THREE.Color(0x6d4c41)); cornicheBenches++;
   }
-  inst(boxGeo, std({ roughness: .9 }), detailBoxMats,
+  // تكييفات فقط (مقاعد الكورنيش في trim): ظهرها على الحائط
+  // (Mface) فهندسة بلا وجه خلفي، 10 بدل 12 مثلثًا/وحدة detail.
+  inst(boxGeoWithoutFace(5), std({ roughness: .9 }), detailBoxMats,
     { parent: detail, colors: detailBoxColors });
 
   yield (prog = 0.68); // عواميد ومقاعد خلصت
@@ -2872,6 +2907,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     spillStrips: shopSpillStrips, lampPools: lampPools.length,
     lampPoolTris: lampPools.length * LAMPS.poolSegments,
     awningSegs: awningMats.length, awningVariants: awningVariants.size,
+    // وجوه مخفية محذوفة (شريحة أداء): مظلة/تكييف بلا ظهر حائط
+    // (10/وحدة) وخزان سطح بلا قاع (24/خزان) — عدّاد كود لا FPS.
+    awningTris: awningMats.length * 10, acTris: acMats.length * 10,
+    tankTris: tankMats.length * 24,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
     cornicheScallopSegs, sidewalkCrates, sidewalkPlanters,
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه

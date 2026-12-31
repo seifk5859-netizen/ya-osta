@@ -53,7 +53,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-hero[hidden]{display:none}
 #touha-phone .tp-view{overflow-wrap:anywhere;background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
-#toast{z-index:12;pointer-events:none}
+#toast{z-index:21;pointer-events:none} /* فوق الاستراحة z19 والبداية z20: اختيار مود منهما كان توسته مدفونًا تحتهما، وتحت اللودر60/التشخيص95 */
 #touha-stamina{position:fixed;z-index:11;pointer-events:none;direction:ltr;bottom:calc(286px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#10151ad9;border:1px solid #fff6;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
 @media (max-height:420px){#touha-stamina{bottom:calc(122px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))}}
 @media (min-width:641px) and (min-height:421px){#touha-stamina{bottom:calc(158px + (var(--td-scale,1) - 1)*130px + env(safe-area-inset-bottom,0px))}} /* شريط تعب فوق العنقودين فعلًا لا عائمًا في نص الشاشة */

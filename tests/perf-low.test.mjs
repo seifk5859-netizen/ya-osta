@@ -252,8 +252,10 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // existing trim/opening cells, zero new draw calls).
   // r157 merge ceiling: perf-city 62 + indicators 2
   assert.ok(total.drawCalls <= 64, `draws regressed: ${total.drawCalls}`);
-  // r157 merge ceiling: 110,974 + indicator tris
-  assert.ok(total.triangles <= 111_500, `tris regressed: ${total.triangles}`);
+  // Hidden-face slice over r160: awning wall-side back face removed
+  // (146 segs x 2 tris, same corners/slope via Mface encoding),
+  // 111,350 -> 111,058 measured; ceiling keeps small headroom.
+  assert.ok(total.triangles <= 111_200, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -263,6 +265,22 @@ test('city Low frustum worst poses stay in share', () => {
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 35, `city total draws ${all.drawCalls}`);
   assert.equal(LOW_LOD.cityOpeningHideM, 185);
+  // Awning instances (Mface): local +z points cardinally outward
+  // and slopes down, width axis horizontal, axes orthogonal — so
+  // the removed -z face is the wall side on every facade.
+  const awning = all.meshes.find(m => m.isInstancedMesh &&
+    m.count === city.stats.awningSegs);
+  assert.ok(awning, 'awning bucket present');
+  assert.equal(awning.geometry.index.count / 3, 10, 'awning tris/seg');
+  for (const mtx of awning._mats) {
+    const e = mtx.elements;
+    assert.ok(Math.abs(e[1]) < 1e-9, 'awning width axis horizontal');
+    assert.ok(e[9] < 0, 'awning slopes down outward');
+    assert.ok(Math.min(Math.abs(e[8]), Math.abs(e[10])) < 1e-9,
+      'awning outward cardinal');
+    const dot = e[0] * e[8] + e[1] * e[9] + e[2] * e[10];
+    assert.ok(Math.abs(dot) < 1e-9, 'awning axes orthogonal');
+  }
   for (const [name, x, z, heading] of [
       ['center N', 0, 7.4, 0], ['corniche S', 0, -197, Math.PI],
       ['south N', 0, 177, 0], ['start S', -3.5, 18.6, Math.PI]]) {

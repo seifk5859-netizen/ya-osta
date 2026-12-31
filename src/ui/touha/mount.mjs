@@ -50,6 +50,14 @@ export function navFromWorld(o = {}) {
     distM: Math.abs(dx) + Math.abs(dz), bearingDeg: Math.atan2(right, fwd) * 180 / Math.PI }; // r67 مسافة طريق شبكية زي العرض/العداد لا خط مستقيم يناقضهما
 }
 
+// بيب الرجوع تجهيزة نقل/ميكروباص/أتوبيس (تعريف المحرك نفسه)،
+// مش تاكسي سيدان ولا موتوسيكل: كان بيبيّب على التاكسي طول ما
+// بيرجع كأنه عربية نقل. نوع فاسد/غائب = لا بيب (المضيف الحالي
+// تاكسي 'car' دائمًا، والبيب يرجع وحده لما مركبة تقيلة تتلعب
+// ويمرّر المضيف نوعها في frame.vehicleType).
+export const reverseBeeperFor = vehicleType =>
+  vehicleType === 'truck' || vehicleType === 'microbus' || vehicleType === 'bus';
+
 export function mountTouhaSlice(opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
   const get = (k, d) => { try { return o[k] === undefined ? d : o[k]; } catch { return d; } }; // r65: حارس undefined كان ميتًا (d=null) فhostSlot لا يخفي وحساسية محفوظة تُطمس // getter رامٍ في opts لا يوقع التركيب
@@ -346,7 +354,7 @@ export function mountTouhaSlice(opts = {}) {
         if (gear != null && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
         if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake'); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
-        if (!foot && !paused && gear === -1 && (Number(fr.reverse) > 0 || (Number.isFinite(fr.speedMs) && fr.speedMs < -0.3))) { try { touha.sfx('reverseBeep'); } catch {} } // بيب رجوع طول ما بيرجع فعلًا، خنق المحرك يباعد النبضات
+        if (!foot && !paused && gear === -1 && reverseBeeperFor(fr.vehicleType) && (Number(fr.reverse) > 0 || (Number.isFinite(fr.speedMs) && fr.speedMs < -0.3))) { try { touha.sfx('reverseBeep'); } catch {} } // بيب رجوع نقل/ميكروباص/أتوبيس بس طول ما بيرجع فعلًا، خنق المحرك يباعد النبضات؛ تاكسي/موتوسيكل بلا بيب
         { const hb = boolVal(fr.handbrake); // فرامل يد: صوت سقاطة عند التبديل الفعلي بس، لا عند أول قراءة مستعادة
           if (hb !== undefined) { if (prevHandbrake !== null && hb !== prevHandbrake && !paused) { try { touha.sfx('handbrake'); } catch {} } prevHandbrake = hb; } }
         { const bl = fr.gearbox === 'manual' ? (gear === -1 ? 'رجوع' : 'فرامل') : (Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'); if (bl !== lastBrakeLabel) { lastBrakeLabel = bl; try { touch?.setBrakeLabel?.(bl); } catch {} } } // نداء عند التبديل بس لا كل فريم

@@ -238,6 +238,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.spillMat.depthWrite, false);
   assert.equal(city.spillMat.vertexColors, true);
   assert.ok(city.stats.awningSegs > 0, `awningSegs ${city.stats.awningSegs}`);
+  // وجوه مخفية محذوفة: مظلة/تكييف بلا ظهر ملاصق للحائط
+  // (10 بدل 12 مثلثًا/وحدة) وخزان سطح بلا قاع على البلاطة
+  // (24 بدل 32/خزان، خزان لكل مبنى) بلا draw calls جديدة.
+  assert.equal(city.stats.awningTris, city.stats.awningSegs * 10);
+  assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
+    `acTris ${city.stats.acTris}`);
+  assert.equal(city.stats.tankTris, plan.buildings.length * 24);
   // انسكاب نهارًا غير مرئي: diffuse أسود والتوهج وحده من الغسق،
   // ومظلات مايلة غير منتظمة فعلًا لا قالب مسطح واحد (seq432).
   assert.equal(city.spillMat.color, 0x000000);

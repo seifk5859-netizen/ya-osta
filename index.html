@@ -78,6 +78,8 @@
   #pause .ya-choices button{background:#ffffff14;color:#fff;border:1px solid #fff3;padding:10px 12px;font-size:14px;font-weight:400;text-align:right} /* أزرار مودات الاستراحة لا ترث كهرماني #pause button الكبير */
   #pause .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800}
   #pauseModesChoices{margin:10px 0;text-align:right}
+  #pauseModesFeedback{background:#1b5e20;border:1px solid #66bb6a;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.7;text-align:right;overflow-wrap:anywhere} /* تغذية اختيار المود جوه الاستراحة: التوست وحده كان تحت طبقتها فالاختيار يبدو بلا رد */
+  #pauseModesFeedback[hidden]{display:none}
   #pauseModesChoices summary{min-height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
   #pauseModesChoices summary:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px}
   #phone .ya-line{border-top:1px solid #fff2;padding:6px 0;overflow-wrap:anywhere}
@@ -99,7 +101,7 @@
   #start p{line-height:1.9;font-size:16px}
   #startBtn{position:sticky;bottom:0;box-shadow:0 -8px 24px #101c28} /* r77 زر البدء لاصق: لا تحت طية بطاقة طويلة في بورتريه قصير */
   #start button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
-  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:9;line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* hudFit126 توست داخل الشاشة بالsafe-area ويتمرر لو أطول منها، لا قص46 ولا فيض تحت؛ capStack121 علامة محفوظة */
+  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:21;line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* hudFit126 توست داخل الشاشة بالsafe-area ويتمرر لو أطول منها، لا قص46 ولا فيض تحت؛ capStack121 علامة محفوظة */
   #driveWhy{top:calc(58px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:calc(15px*var(--tp-text,1));font-weight:700;max-width:min(520px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center;line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));z-index:15} /* hudFit126 سبب الوقوف كامل بلا قص، وسقفه الوحيد حدود الشاشة بالsafe-area فيتمرر لو أطول منها؛ capStack121 علامة محفوظة */ /* driveWhyStack116 سبب الوقوف كان inline عند top58 بعرض 92vw: زر اللوج z95 يغطي شماله على الموبايل وهو z15 يغطي البانر/الشريط/الحبة/التوست/ترويسة الموبايل ولوحة الفلوس؛ واسعًا حجز480 زي التوست، وموبايلًا عمود الشمال تحت اللوج، وhud يكدّسه مقاسًا تحت العمود */
 @media (max-width:640px){#driveWhy{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* hudFit126 موبايل: سقف سبب الوقوف من قمته120 لحد safe-area تحت */
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
@@ -736,7 +738,7 @@
 <div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
 <canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة تتبع موضعك وخط المسار للهدف"></canvas>
 
-<div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
+<div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary pauseModesFeedback"><div class="card">
   <h1 id="pauseTitle">⏸️ استراحة</h1>
   <p id="pauseSummary">ملخص الوردية…</p>
   <p id="pauseStory" style="font-size:14px;line-height:1.8"></p>
@@ -748,6 +750,7 @@
     <div class="ya-choices" id="truckChoicesPause" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي من الاستراحة"></div>
     <div class="ya-choices" id="motoChoicesPause" aria-label="اختيار مسار موتوسيكل لمعاينته أو تدريب ورديته بالتاكسي من الاستراحة"></div>
   </details>
+  <p id="pauseModesFeedback" hidden></p> <!-- رد بصري ثابت؛ الإعلان لقارئ الشاشة من التوست وحده حتى لا يتكرر -->
   <button type="button" id="resumeBtn">كمّل الوردية ▶</button>
   <button type="button" class="ya-journalBtn" id="journalPauseBtn" aria-expanded="false" aria-controls="journalPause" style="background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📚 دفتر الوردية: كل الفصول</button>
   <div class="ya-journal" id="journalPause" hidden style="font-size:14px"></div>
@@ -800,7 +803,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r160 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r161 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2407,11 +2410,16 @@ function say(who, text, secs = 4) {
 }
 let toastTimer = 0, toastSeq108 = 0; // liveClear108 حارس ترتيب إعادة إعلان التوست المكرر
 function toastSaved(ok, text) { return toast(ok ? text : text + ' — بس الحفظ فشل ⚠️ تقدمك ممكن يضيع لو حدّثت الصفحة'); } // نجاح لا يطمس تحذير كوتا/تبويب قديم
+function modeFeedback(saved, text) { // اختيار مود من الاستراحة: رد ثابت جوه بطاقتها يفضل بعد ما التوست يخلص، لا توست عابر وحده
+  const full = saved ? text : text + ' — بس الحفظ فشل ⚠️ تقدمك ممكن يضيع لو حدّثت الصفحة';
+  if (gamePaused) { const fb = $('pauseModesFeedback'); if (fb) { fb.textContent = full; fb.hidden = false; } }
+  return toast(full);
+}
 function toast(text) {
   const t = $('toast'); const seq108 = ++toastSeq108; t.style.opacity = '1'; // liveRegion101
   if (t.textContent === text) { t.textContent = ''; requestAnimationFrame(() => { if (seq108 === toastSeq108 && t.style.opacity === '1') t.textContent = text; }); }
   else t.textContent = text; // liveClear108 نفس التوست مرتين كان بلا طفرة نص فلا يُعلن لقارئ الشاشة، وتوست أحدث في نفس الفريم لا يطمسه المكرر
-  clearTimeout(toastTimer); const toastTick112 = () => { if (gamePaused || document.hidden) { toastTimer = setTimeout(toastTick112, 500); return; } t.style.opacity = '0'; t.textContent = ''; }; toastTimer = setTimeout(toastTick112, 3400); // toastPause112 التوست كان ينتهي بمؤقت حقيقي ورا الاستراحة/صفحة مخفية فيضيع تحذير الحفظ وفرامل اليد قبل رؤيته، بعكس الحوار الواقف مع البوز /* liveClear108 الاختفاء بـopacity بس كان يسيب نصًا قديمًا في منطقة الإعلان الحية يقرأ كأنه الحالي */
+  clearTimeout(toastTimer); const toastTick112 = () => { if (document.hidden) { toastTimer = setTimeout(toastTick112, 500); return; } t.style.opacity = '0'; t.textContent = ''; }; toastTimer = setTimeout(toastTick112, 3400); // toastPause112 التوست فوق الاستراحة (z21>19) والبداية (20) دلوقتي فينتهي بمعاده وهو متشاف، وتأجيله طول الاستراحة كان هيغطي بطاقتها للأبد؛ التأجيل للصفحة المخفية بس /* liveClear108 الاختفاء بـopacity بس كان يسيب نصًا قديمًا في منطقة الإعلان الحية يقرأ كأنه الحالي */
 }
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
@@ -2659,7 +2667,7 @@ function choosePrep(kind, id) {
   storySig = ''; refreshStoryModes();
   showPrepObjectiveIfIdle();
   const t = prepTarget(game.prep);
-  toastSaved(saved, (!t && game.prep.active === 'none'
+  modeFeedback(saved, (!t && game.prep.active === 'none'
     ? '⏸️ وقّفت المعاينة مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف'
     : `اخترت معاينة ${t ? t.label : ''} ${kind === 'bus' ? '🚌' : '🚚'}${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`)
     + (notes.length ? ` (${notes.join('، ')})` : ''));
@@ -2680,7 +2688,7 @@ function chooseMoto(id) {
   storySig = ''; refreshStoryModes();
   showPrepObjectiveIfIdle();
   const t = motorcycleTarget(game.motoPrep);
-  toastSaved(saved, (!t && game.motoPrep.active === 'none'
+  modeFeedback(saved, (!t && game.motoPrep.active === 'none'
     ? '⏸️ وقّفت معاينة مسار الموتوسيكل مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف'
     : `اخترت معاينة ${t ? t.label : ''} 🏍️ بالتاكسي (مش سواقة موتوسيكل)${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`)
     + (notes.length ? ` (${notes.join('، ')})` : ''));
@@ -2698,7 +2706,7 @@ function trainMoto(id) { // تدريب وردية موتوسيكل بالتاك�
   storySig = ''; refreshStoryModes();
   showPrepObjectiveIfIdle();
   const t = motorcycleTarget(game.motoPrep);
-  toastSaved(saved, (active ? 'ألغيت تدريب وردية الموتوسيكل — تقدم المعاينة محفوظ زي ما هو'
+  modeFeedback(saved, (active ? 'ألغيت تدريب وردية الموتوسيكل — تقدم المعاينة محفوظ زي ما هو'
     : `🎓 بدأ تدريب وردية الموتوسيكل بالتاكسي (مش سواقة موتوسيكل): ${t ? t.label : ''}${game.passenger ? ' — هيظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليه دلوقتي' : ' — هيبدأ معاك أول الوردية'}`)
     + (swapped ? ' (ألغيت تدريب الوردية اللي كان جارٍ — تدريب واحد بس في المرة)' : ''));
 }
@@ -2758,7 +2766,7 @@ function trainPrep(kind, id) { // تدريب وردية بالتاكسي بعد 
   storySig = ''; refreshStoryModes();
   showPrepObjectiveIfIdle();
   const t = prepTarget(game.prep);
-  toastSaved(saved, (active ? 'ألغيت تدريب الوردية — تقدم المعاينة محفوظ زي ما هو'
+  modeFeedback(saved, (active ? 'ألغيت تدريب الوردية — تقدم المعاينة محفوظ زي ما هو'
     : `🎓 بدأ تدريب الوردية بالتاكسي (مش سواقة ${kind === 'bus' ? 'أتوبيس' : 'نقل'}): ${t ? t.label : ''}${game.passenger ? ' — هيظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليه دلوقتي' : ' — هيبدأ معاك أول الوردية'}`)
     + (swapped ? ' (ألغيت تدريب وردية الموتوسيكل اللي كان جارٍ — تدريب واحد بس في المرة)' : ''));
 }
@@ -3074,9 +3082,10 @@ function togglePause() {
     const hh = String(Math.floor(game.hour)).padStart(2, '0'), mm = String(Math.floor((game.hour % 1) * 60)).padStart(2, '0');
     const debts = Math.round(game.fuelDebt + game.rentDebt + game.installmentDebt);
     $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — بنزين ${Math.round(player.fuel)}% ⛽ — طاقة ${Math.round(game.energy)}% 🍲 — ضرر ${Math.round(player.damage)}% 🔧 — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`; // r85 ملخص قرار بلا بنزين/طاقة/ضرر كان ناقصًا وHUD مخفي تحته
+    { const fb = $('pauseModesFeedback'); if (fb) { fb.hidden = true; fb.textContent = ''; } } // رد اختيار قديم لا يظهر كأنه رد دوسة الاستراحة دي
     $('pause').style.display = 'flex'; persist();
   } else $('pause').style.display = 'none';
-  for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
+  for (const el of document.querySelectorAll('.hud:not(#pauseBtn):not(#toast),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav,#fallbackOffer')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
   $('pauseBtn').textContent = gamePaused ? '▶️' : '⏸️'; $('pauseBtn').setAttribute('aria-label', gamePaused ? 'كمّل الوردية' : 'إيقاف مؤقت وملخص الوردية'); $('pauseBtn').setAttribute('aria-pressed', String(gamePaused)); // r85 زر البوز كان يكذب أثناء الاستراحة
   (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
@@ -3084,7 +3093,9 @@ document.addEventListener('keydown', e => { // pauseTab97 توحة: الاستر
   if (!gamePaused || e.code !== 'Tab') return;
   const diag97 = document.getElementById('yaDiag');
   if (diag97 && !diag97.hidden) return; // لوحة التشخيص مفتوحة قصدًا فوق الاستراحة: Tab لها وEscape يقفلها الأول
-  const items97 = [$('resumeBtn'), ...(!$('pauseInstallBtn').hidden ? [$('pauseInstallBtn')] : []), document.getElementById('journalPauseBtn'), $('pauseBtn'), document.getElementById('yaDiagBtn')].filter(Boolean); /* lensFix151 دفتر الوردية كان بره مصيدة Tab فلا يصل بالكيبورد */
+  const modes97 = document.getElementById('pauseModesChoices');
+  const choiceBtns97 = modes97?.open ? [...modes97.querySelectorAll('button:not(:disabled)')] : []; // أزرار المودات المطوية/المقفولة بره المصيدة، والمفتوحة جواها: كانت لا تُصل بالكيبورد أصلًا
+  const items97 = [modes97?.querySelector('summary'), ...choiceBtns97, $('resumeBtn'), document.getElementById('journalPauseBtn'), ...(!$('pauseInstallBtn').hidden ? [$('pauseInstallBtn')] : []), $('pauseBtn'), document.getElementById('yaDiagBtn')].filter(Boolean); /* lensFix151 دفتر الوردية كان بره مصيدة Tab فلا يصل بالكيبورد */
   const i97 = items97.indexOf(document.activeElement);
   e.preventDefault();
   const next97 = i97 < 0 ? (e.shiftKey ? items97.length - 1 : 0) : (i97 + (e.shiftKey ? -1 : 1) + items97.length) % items97.length;
