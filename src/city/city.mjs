@@ -626,7 +626,7 @@ export function planStreetNameSigns() {
         z: cz + (gasCorner ? -11.2 : sz * (swap ? 11.2 : 8.5)),
         cornerOff: gasCorner ? 7.6 : 8.5,
         plateW: 2.1, plateH: .5, plateY: 2.7, // bu: لوحة أطول .5 بدل .4
-        poleH: 3.15, color: 0x1450b4,
+        poleH: 2.97, color: 0x1450b4, // bw: قمة العمود بمستوى قمة إطار اللوحة 2.97 بلا بروز (نقد توحة seq1325)
         plates: [
           { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
             nameIdx: vi, faces: ['E', 'W'],
@@ -5453,23 +5453,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // خرسانية .52×.30×.52 فوق بلاطة الرصيف (.18..48م؛ bt
   // كبّرتها من .34×.18 بعد مراجعة توحة seq1288 إنها بالكاد
   // تُرى، بنفس عدد الصناديق فصفر مثلثات جديدة)، عمود مجلفن
-  // 3.15م، ظهرا لوحتين متعامدتين بإطار أبيض 2سم/جهة (bv،
+  // 2.97م بمستوى قمة الإطار (bw)، ظهرا لوحتين متعامدتين بإطار أبيض 2سم/جهة (bv،
   // سمك .05م فوجها القراءة عند ±.035 لا يطفوان والعمود
-  // يخترقهما)، وطوق دعم فولاذي .36×.12×.36 تحت اللوحتين
-  // قمته عند حد الإطار السفلي (bv بدل قمة زرقاء بلا وظيفة).
+  // يخترقهما)، وطوق دعم مجلفن فاتح .54×.20×.54 تحت اللوحتين
+  // قمته عند حد الإطار السفلي 2.43 وقاعه 2.23 (bw seq1325).
   // بلا مصدّمات (ركن رصيف بره الأسفلت).
   for (const sg of planStreetNameSigns()) {
     const galv = new THREE.Color(0x8a9299);
-    const conc = new THREE.Color(0x5d564c); // bu: أغمق بوضوح من بلاطة الرصيف
+    const conc = new THREE.Color(0x9a958c); // bw: خرسانة فاتحة تُقرأ قاعدة تثبيت فوق البلاطة لا صندوق بني (seq1325)
     const rim = new THREE.Color(0xf4f1e6); // bu: إطار أبيض عاكس حول اللوحة الزرقاء
-    const clamp = new THREE.Color(0x37474f); // bv: طوق دعم فولاذي داكن تحت اللوحتين يربطهما بالعمود (بدل القمة الزرقاء بلا وظيفة)
+    const clamp = new THREE.Color(0xaeb8bf); // bw: طوق مجلفن فاتح يُقرأ من الأمام لا شق داكن (seq1325)
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
     B(sg.x, .33, sg.z, .52, .3, .52, conc); // قاعدة خرسانية فوق البلاطة
     B(sg.x, sg.poleH / 2, sg.z, .12, sg.poleH, .12, galv); // عمود bu: أسمك .12 بدل .09
     B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, rim); // ظهر رأسي بإطار أبيض bv: 2سم/جهة بدل 4
     B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, rim); // ظهر أفقي بإطار أبيض bv: 2سم/جهة بدل 4
-    B(sg.x, sg.plateY - sg.plateH / 2 - .08, sg.z, .36, .12, .36, clamp); // bv: طوق دعم .36×.12 قمته عند حد الإطار السفلي 2.43م، والعمود يخترق اللوحتين أصلًا فلا لوحة عائمة
+    B(sg.x, sg.plateY - sg.plateH / 2 - .12, sg.z, .54, .2, .54, clamp); // bw: طوق .54×.20 قمته عند حد الإطار السفلي 2.43 وقاعه 2.23 فوق راس المشاة، يلمس قاع اللوحتين المتعامدتين حول العمود
     streetNameSigns++;
   }
 
@@ -6309,7 +6309,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
     streetNameSigns, streetNameBoxes, streetNameFaces,
     streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
-    streetNameBaseW: .52, streetNameBaseH: .3, streetNameClampW: .36, streetNameClampH: .12, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, // bv
+    streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
