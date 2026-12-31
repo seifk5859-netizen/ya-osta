@@ -935,7 +935,8 @@ import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, sh
 import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition, signalFor, signalBlink } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor, duskStep, poolVertexColors } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
-import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs'; // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
+import { planCrosswalkMarkings, planMinimapStatic } from './src/roads/markings.mjs';
+import { buildTrafficSignals } from './src/roads/signals.mjs'; // إشارات مرور مصرية مرئية (تمارا ao) // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
@@ -1072,6 +1073,7 @@ const medianPlan = planMedian(roadCenters); // قطع جزيرة x=0 وفتحا�
 const medianLamps = planMedianLamps(medianPlan); // 12 عمودًا بذراعين على الجزيرة
 city.stats.medianLamps = medianLamps.length; // حزمة t: stats.lamps يعكس المرسوم كله
 city.stats.lamps += medianLamps.length;
+const trafficSignals = buildTrafficSignals(THREE, roadCenters, { colliders }); scene.add(trafficSignals.group); window.__tamaraSignals = trafficSignals.stats; // رؤوس إشارة على المحاور الرئيسية، 3 draw calls
 for (const l of medianLamps) colliders.push({ minX: l.x - .16, maxX: l.x + .16, minZ: l.z - .16, maxZ: l.z + .16, kind: 'lamp', top: 6 }); // عمود جزيرة مصدّم حقيقي: لا بداية/استعادة فوقه // 76 مدينة (64 شارع + 12 كورنيش) + 12 جزيرة = 88
 const lampPoolMat = new THREE.MeshBasicMaterial({ color: 0xffca28, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }); // بقعة نور بتدرج شعاعي (ألوان رؤوس: مركز مضيء وحافة سوداء تذوب additive)
 
@@ -4988,7 +4990,8 @@ function frameFault(where, e, fatal = false) { // r91 كشف خطأ فريم ظ�
 }
 function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت يرسم حتى لو قسم رمى فلا لودر عالق 95% بلا أول فريم
   requestAnimationFrame(animate);
-  const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05); /* بطارية/عروض بزمن حقيقي لا مقصوص */
+  const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05);
+  trafficSignals.update(performance.now() / 1000); // عدسات الإشارات /* بطارية/عروض بزمن حقيقي لا مقصوص */
   if ((animate.cullN = (animate.cullN || 0) + 1) % 15 === 0) { // r100 إخفاء مسافة: المنطق/التصادم يكملان، الرسم والظل يقفان
     const q100 = window.__yaQuality || initialQuality;
     const carR = q100 === 'low' ? 92 : 190, walkR = q100 === 'low' ? 52 : 105;
