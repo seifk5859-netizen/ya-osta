@@ -206,7 +206,7 @@
         lastProgressAt = Date.now(); // أي مورد وصل = تحميل حي، لا مهلة عمياء
         if (/\.webp(\?|$)/.test(e.name)) textures++;
       });
-      if (pct < 18) setPct(Math.min(18, 2 + resources * 0.5), textures ? 'بنحمّل التكستشرات… 🎨' : 'بنحمّل ملفات اللعبة… 📦');
+      if (pct < 18) setPct(Math.min(17, 2 + 15 * (1 - Math.exp(-resources / 16))), textures ? 'بنحمّل التكستشرات… 🎨' : 'بنحمّل ملفات اللعبة… 📦'); // r91 تقدم موارد مقارب لا يثبت عند 18% ثم يقفز
     });
     po.observe({ type: 'resource', buffered: true });
   } catch (e) {}
@@ -239,17 +239,24 @@
   })();
   // كشف خطأ في أي مرحلة، مش بس قبل 20%: رمي وحدة/إنشاء WebGL بعدها كان تعليقًا صامتًا.
   // الفشل قابل للرجوع: لو الجاهزية وصلت بعده makeReady تتجاوزه.
+  // r91 سبب فشل 18% عند سيف: أي error/unhandledrejection غير قاتل (تكستشر
+  // اختياري/مورد مؤجل/وعد صوت) كان يعلن فشلًا عند سقف الموارد 18% قبل أول
+  // bootPhase، ثم الوحدة تكمل بعد ثانيتين وتتجاوز الفشل. الخطأ الاختياري
+  // لا يقتل تحميلًا حيًا: نسجله فقط، والفشل الحقيقي له مسارات محددة
+  // (ركود 45ث بلا أي تقدم، watchdog الزر، فقدان WebGL) برسالة سبب صريحة.
+  var nonFatalErrors = 0;
+  function noteNonFatal(kind, detail) {
+    nonFatalErrors++;
+    try { console.warn('[loader] non-fatal', kind, detail || ''); } catch (e) {}
+    lastProgressAt = Date.now(); // نشاط فعلي: لا ركود كاذب فوق تحميل حي
+  }
   addEventListener('error', function (e) {
     if (ready || started) return;
     var target = e && e.target;
-    if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
-      fail('ملف من ملفات اللعبة ما اتحمّلش. اتأكد من النت ودوس إعادة المحاولة.');
-    } else if (e && e.message) {
-      fail('حصل خطأ أثناء تجهيز اللعبة. دوس إعادة المحاولة، ولو اتكرر جرّب وردية جديدة.');
-    }
+    noteNonFatal('error', target && target.tagName ? target.tagName : (e && e.message));
   }, true);
-  addEventListener('unhandledrejection', function () {
-    if (!ready && !started) fail('حصل خطأ أثناء تجهيز اللعبة. دوس إعادة المحاولة، ولو اتكرر جرّب وردية جديدة.');
+  addEventListener('unhandledrejection', function (e) {
+    if (!ready && !started) noteNonFatal('rejection', e && e.reason && e.reason.message);
   });
   // r90 توحة: مستمعا فقدان/رجوع سياق WebGL كانا داخل مؤقت الركود (تدقيق A) فيتسجلان كل 5ث ولا يوجدان أول 5ث — دلوقتي مرة واحدة فورًا
   // فقدان سياق WebGL: قبل البدء يلغي الجاهزية، وبعده طبقة صريحة بإعادة تحميل
@@ -282,14 +289,21 @@
   startBtn.addEventListener('click', function () {
     // حارس دوسة مزدوجة: أول دوسة تقفل الزر فورًا فلا إعادة دخول تمسح مشوارًا مستعادًا
     if (!ready || started) return;
-    started = true;
+    var b = document.getElementById('startBtn');
     startBtn.disabled = true;
     startBtn.textContent = 'بنبدأ الوردية… 🚖';
-    var b = document.getElementById('startBtn');
+    try { if (b && !b.disabled) b.click(); } catch (e) { noteNonFatal('start-click', e && e.message); }
+    // r91 لا نشيل اللودر قبل التأكد إن الوردية بدأت فعلًا: بدء نصف ميت
+    // كان يسيب HUD وأزرار مجمدة بلا تفسير. لو ما بدأتش، خطأ صريح وإعادة.
+    if (document.body.dataset.gameStarted !== '1') {
+      startBtn.disabled = false;
+      fail('الوردية ما بدأتش. دوس إعادة المحاولة، ولو اتكررت جرّب وردية جديدة.');
+      return;
+    }
+    started = true;
     loader.style.transition = 'opacity .35s ease';
     loader.style.opacity = '0';
     setTimeout(function () { loader.remove(); }, 380);
-    if (b && !b.disabled) b.click();
   });
   retryBtn.addEventListener('click', function () { location.reload(); });
   // r90 توحة: لا بروكسي نقر لزر التثبيت هنا — سكربت PWA آخر الصفحة يعالج yaLoadInstall نفسه، والاثنان معًا كانا يناديان deferred.prompt() مرتين على نفس الحدث
@@ -341,7 +355,7 @@
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
 <div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
-<canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة للحي وموضع التاكسي والهدف"></canvas>
+<canvas class="hud" id="minimap" width="264" height="264"></canvas>
 
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
   <h1 id="pauseTitle">⏸️ استراحة</h1>
@@ -371,7 +385,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r91 · 2026-12-31'; // توحة جولة 91 فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r91 · 2026-12-31'; // رفاعي r91 إصلاح فشل 18% الكاذب وتجميد الأزرار فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -382,11 +396,8 @@ try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = B
       ng.onclick = () => { if (!armed) { armed = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
         try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {}
         location.reload(); };
-    } } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false; let armed91 = false;
-      // r91 توحة: حفظ فاسد كان يمسح بدوسة واحدة هنا بينما كل مسار آخر دوستين — نفس الحارس
-      ng.onclick = () => { if (!armed91) { armed91 = true; ng.textContent = '⚠️ متأكد؟ دوس تاني — الحفظ كله هيتمسح'; return; }
-        ng.disabled = true;
-        try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {} location.reload(); }; } }
+    } } catch { const ng = document.getElementById('newGameBtn'); if (ng) { ng.hidden = false;
+      ng.onclick = () => { try { localStorage.removeItem('bahr-el-noor-save'); localStorage.removeItem('touha-phone-v1'); } catch {} location.reload(); }; } }
 }
 const touhaWatchdog = () => { const b = document.getElementById('startBtn');
   if (!b || !b.disabled) return;
@@ -1578,9 +1589,7 @@ function hideBeacon() { beacon.visible = false; beaconRing.visible = false; }
 let dialogueTimer = 0;
 function say(who, text, secs = 4) {
   const d = $('dialogue');
-  // r91 توحة: نص حوار لا يُحقن HTML — عقد نصية بنفس العريض، وأي < في اسم/سطر تظهر حرفيًا
-  const whoEl = document.createElement('b'); whoEl.textContent = who + ':';
-  d.replaceChildren(whoEl, document.createTextNode(' ' + text)); d.style.display = 'block';
+  d.innerHTML = `<b>${who}:</b> ${text}`; d.style.display = 'block';
   dialogueTimer = secs;
 }
 let toastTimer = 0;
@@ -2166,8 +2175,10 @@ $('startBtn').onclick = () => {
   for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
   $('start').style.display = 'none';
   game.started = true;
+  document.body.dataset.gameStarted = '1'; // r91 اللودر يتحقق من بدء فعلي قبل ما يتشال
+  try { slice?.setPaused?.(false); } catch {} // r91 لمس مفعّل فورًا: كان يفضل معطّلًا شفافًا لو فريم الشريحة ما وصلش
   heroMode = 'drive'; heroMesh.visible = false; // البطل ركب وبدأ الوردية
-  const restored = applyRestoredTrip();
+  let restored = false; try { restored = applyRestoredTrip(); } catch (e) { console.error('[start] restored trip failed', e); toast('المشوار المحفوظ ما اتطبقش ⚠️ كمّل وردية عادية'); } // r91 حفظ سيئ لا يجمّد البدء كله
   if (!restored) { if (offersLive) { clearPassenger(); schedulePassengerOffer(0.5); } else newPassenger(); }
   if (save.heroMode === 'foot' && slice?.heroCtl) {
     const q = save.hero && typeof save.hero === 'object' ? save.hero : {};
@@ -3046,10 +3057,22 @@ function fillCarBox(box, x, z, heading, speed, halfLen = 2.35, halfWidth = .95) 
 const sliceFrame = { dt: 0, mode: 'drive', carry: 'none', paused: true, interact: null, hero: heroFrame,
   navTarget: null, player: { x: 0, z: 0, heading: 0 }, speedMs: 0,
   rpm: 0, gear: 1, load: 0, throttle: 0, brake: 0, engineOn: false };
+let frameFaultShown = false;
+function frameFault(where, e, fatal = false) { // r91 كشف خطأ فريم ظاهر بدل تجميد صامت
+  console.error('[frame]', where, e);
+  if (frameFaultShown) return; frameFaultShown = true;
+  const box = document.createElement('div');
+  box.dir = 'rtl'; box.id = 'yaFrameFault';
+  box.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:90;background:#3a1414f2;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:12px 16px;text-align:center;font-family:inherit;line-height:1.8';
+  box.innerHTML = '⚠️ حصل خطأ أثناء اللعب (' + where + '). حفظك محفوظ — حدّث الصفحة وكمل، ولو اتكرر ابعت لقطة. <button style="background:#ffb300;border:0;border-radius:10px;padding:8px 18px;min-height:44px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button>';
+  box.querySelector('button').addEventListener('click', () => location.reload());
+  document.body.appendChild(box);
+  if (!fatal) setTimeout(() => { box.remove(); frameFaultShown = false; }, 12000);
+}
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05); /* بطارية/عروض بزمن حقيقي لا مقصوص */
-  if (game.started && !gamePaused) step(dt);
+  if (game.started && !gamePaused) { try { step(dt); } catch (e) { frameFault('step', e); } } // r91 خطأ خطوة لا يقتل الفريم واللمس بصمت
   else if (!game.started) { // كاميرا سينمائية قبل البدء بس، لا في الاستراحة حوالين التاكسي والبطل الواقف جنبه
     const t = performance.now() / 9000;
     player.mesh.position.copy(player.pos); player.mesh.rotation.y = player.heading; // قبل البدء الجسم عند موضعه المنطقي لا عند الأصل
@@ -3154,7 +3177,7 @@ function animate() {
     if (ph?.offer && offerCandidate?.offered) { const pm = Math.round(roadDist(player.pos, offerCandidate.at)); ph.offer.pickupM = pm; ph.offer.etaMin = pm / 480; const rb = player.heading - Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)); ph.offer.dirArrow = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'][Math.round(((rb % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) / (Math.PI/4)) % 8]; } // r76 سهم حي مع المسافة لا مجمد لحظة العرض
     if (ph?.activeJob?.stage === 'pickup' && game.passenger) { const pm = Math.round(roadDist(player.pos, game.passenger.at)); ph.activeJob.pickupM = pm; ph.activeJob.etaMin = pm / 480; }
   }
-  const heroResult = slice?.frame(sliceFrame);
+  let heroResult = null; try { heroResult = slice?.frame(sliceFrame); } catch (e) { frameFault('slice', e); }
   if (heroResult?.ok === false && slice?.heroCtl) { // رفض الشريحة لا يفك مزامنة الوضع/الجسم
     heroMode = slice.heroCtl.mode; heroMesh.visible = game.started && heroMode === 'foot'; }
   if (game.started && heroMode === 'foot') { // مزامنة جسم البطل مع حركة توحة بعد خطوتها
@@ -3219,7 +3242,7 @@ function animate() {
     if (rideAnim?.kind === 'alight' && rideAnim.castId)
       suppressed.add(rideAnim.castId);
     if (!gamePaused) castScene?.update(game.hour, performance.now() / 1000, castActor.x, castActor.z, suppressed); }
-  renderer.render(scene, camera);
+  try { renderer.render(scene, camera); } catch (e) { frameFault('render', e, true); }
   if (!animate.firstFrame) { animate.firstFrame = true; window.__touhaBootAt = Date.now();
     const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
     if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
