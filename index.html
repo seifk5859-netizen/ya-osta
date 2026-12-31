@@ -831,7 +831,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r168 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r169 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -897,7 +897,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
-import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
+import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
@@ -1656,8 +1656,13 @@ function setSeatbeltInstant(mesh, progress) {
 function stepSeatbelts(dt) {
   if (!(dt > 0)) return; // إيقاف: الحزام واقف زي باقي اللعب
   for (const [mesh, target] of seatbeltAnims) {
-    const next = seatbeltProgressStep(mesh.userData.seatbeltProgress, target, dt);
+    const prev = mesh.userData.seatbeltProgress;
+    const next = seatbeltProgressStep(prev, target, dt);
     mesh.userData.setSeatbeltProgress(next);
+    /* طقة القفل عند عبور عتبة ظهوره المرئي (0.82) مرة واحدة،
+     * لا عند بدء السحب: سواق وراكب بنفس التزامن، والفك طقته
+     * فورية عند بدئه في مواضع النزول. */
+    if (seatbeltBuckleClickDue(prev, next, target)) slice?.sfx?.('belt');
     if (next === target) seatbeltAnims.delete(mesh);
   }
 }
@@ -1918,8 +1923,8 @@ function updateRideAnim(dt, now) {
         } else {
           mesh.visible = false;
           rideAnim = null;
-          startSeatbelt(seatedPassenger, 1, 0); // يبدأ مفكوكًا ويمتد مع صوت القفل
-          slice?.event?.('passengerIn'); // باب اتقفل وحزام: خبطة واحدة
+          startSeatbelt(seatedPassenger, 1, 0); // يبدأ مفكوكًا؛ طقة قفله عند عبور 0.82 في stepSeatbelts
+          slice?.event?.('passengerIn'); // خبطة قفل الباب بس، بلا طقة حزام مبكرة/مكررة
         }
       }
     }
@@ -3647,8 +3652,8 @@ function toggleHeroMode() {
         ? `🚖 ${game.passenger.name} مستنيك — روح له واقف جنبه`
         : `🧭 ودّي ${game.passenger.name} لـ ${game.passenger.dest} — العداد شغال`; }
     else { showPrepObjectiveIfIdle(); schedulePassengerOffer(Math.min(offerTimer, 1)); }
-    startSeatbelt(seatedHero, 1, 0); // حزام السواق يمتد تدريجيًا مع طقة القفل
-    slice?.sfx?.('key'); if (poured > 0.01) slice?.sfx?.('carrySet'); slice?.sfx?.('belt'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (vehicle.fuelLiters > 0 ? ' — المحرك داير، دوس بنزين' : ' — مفيش بنزين ⛽') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️ دوس زرها/مسافة لفكها' : ''));
+    startSeatbelt(seatedHero, 1, 0); // حزام السواق يمتد تدريجيًا؛ طقة قفله عند عبور 0.82
+    slice?.sfx?.('key'); if (poured > 0.01) slice?.sfx?.('carrySet'); persist(); toast((poured > 0.01 ? `ركبت وصبّيت ${fmtL(poured)} لتر من الجركن ⛽` : 'ركبت التاكسي 🚖 يلا بينا') + (vehicle.fuelLiters > 0 ? ' — المحرك داير، دوس بنزين' : ' — مفيش بنزين ⛽') + (touch.handbrake ? ' — فرامل اليد لسه شغالة 🅿️ دوس زرها/مسافة لفكها' : ''));
   }
 }
 $('phoneBtn').onclick = () => { // phoneAria99 حالة الفتح تتزامن مع العرض لا تكذب على قارئ الشاشة
@@ -3708,7 +3713,7 @@ $('startBtn').onclick = () => {
   let startCharged = false;
   if (typeof slice?.charge === 'function' && (game.phoneDead || (slice.phone && !(slice.phone.battery === Infinity || (Number.isFinite(+slice.phone.battery) && slice.phone.battery !== null && slice.phone.battery !== '' && +slice.phone.battery > 0.05))))) { const b0 = slice.charge(90); // r149 إحياء البدء لا مربوط بالعروض وبطارية فاسدة ميتة زي phone-state // game.phoneDead من مزامنة الشريحة الواقفة قبل البدء قد لا يكون معروفًا بعد: بطارية الموبايل نفسها هي الحكم
     startCharged = Number.isFinite(b0) && b0 > 0.05; if (startCharged) game.phoneDead = false; }
-  if (heroMode === 'drive') { startSeatbelt(seatedHero, 1, 0); slice?.sfx?.('key'); slice?.sfx?.('belt'); } // مفتاح/ريموت عند بدء الوردية ثم حزام يمتد تدريجيًا مع طقته
+  if (heroMode === 'drive') { startSeatbelt(seatedHero, 1, 0); slice?.sfx?.('key'); } // مفتاح/ريموت عند بدء الوردية، وطقة الحزام عند قفله المرئي لا مع المفتاح
   refreshHUD();
   { const exitHint = matchMedia('(pointer:coarse)').matches ? 'وزر انزل على الشاشة في أي وقفة' : 'ودوس F في أي وقفة عشان تنزل'; // r69 تعليمات لمس بلا مفاتيح كيبورد
   // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
@@ -4418,7 +4423,7 @@ function step(dt) {
       setBeacon(P.to, 0x69f0ae);
       $('objective').textContent = `📦 وصّل الطلب لـ ${P.dest} — العداد شغال`;
       $('jobText').textContent = `دليفري في الطريق: ${P.shopName} ← ${P.dest} — سقف العداد ${Math.round(game.fareCap)} ج`;
-      if (offersLive) slice.setJobStage('dropoff'); // صوت باب+حزام من الشريحة زي الاستلام
+      if (offersLive) slice.setJobStage('dropoff', { sound: false }); slice?.sfx?.('carrySet'); // صندوق اتحط في العربية: خبطة حمل، لا باب/حزام راكب شبحي
       persist(); slice?.notify?.('delivery', `استلمت طلب ${P.shopName} 📦 وصّله لـ ${P.dest}`);
       toast(`استلمت الطلب من ${P.shopName} 📦 وصّله لـ ${P.dest}`);
     }

@@ -243,6 +243,13 @@ export function motorcycleGoalText(state) {
     const route = motorcycleRouteById(s.routeId);
     return `⏸️ معاينة مسار ${route.name} واقفة مؤقتًا عند ${s.stage === 'dropoff' ? 'التسليم' : 'الاستلام'} وتقدمها محفوظ — دوس نفس المسار تاني للاستئناف، أو كمّل مشاويرك عادي.`;
   }
+  // اكتمال صادق زي الأتوبيس/النقل: عاينت الكل فلا «اختار تاني» وهمي.
+  if (motorcycleDoneCount(s) >= MOTORCYCLE_ROUTES.length) {
+    const trainsLeft = MOTORCYCLE_ROUTES.length - motorcycleTrainDoneCount(s);
+    return trainsLeft > 0
+      ? `🎯 عاينت كل مسارات الموتوسيكل (${MOTORCYCLE_ROUTES.length}/${MOTORCYCLE_ROUTES.length}) ✅ فاضل ${trainsLeft} تدريب وردية بالتاكسي من أزرار التدريب — سواقة الموتوسيكل نفسها لسه بتتبني.`
+      : `🎯 خلصت كل معاينات وتدريبات الموتوسيكل بالتاكسي (${MOTORCYCLE_ROUTES.length}/${MOTORCYCLE_ROUTES.length} معاينة و${MOTORCYCLE_ROUTES.length}/${MOTORCYCLE_ROUTES.length} تدريب) ✅ سواقته نفسها لسه بتتبني — كمّل مشاوير التاكسي والدليفري وحكاية الوردية، وإعادة أي تدريب بلا بدل تاني.`;
+  }
   return motorcycleDoneCount(s)
     ? `🎯 عاينت ${motorcycleDoneCount(s)} مسار موتوسيكل ✅ اختار مسارًا تاني أو درّب وردية مسار عاينته عشان تكمل تحضيرك — سواقة الموتوسيكل نفسها لسه بتتبني.`
     : '🎯 اختار مسار توصيل سريع وعاين استلامه وتسليمه بالتاكسي — دي أول خطوة تحضير للموتوسيكل.';
@@ -334,7 +341,7 @@ export function modesNextStepText(prepRaw, motoRaw) {
   const done = prepDoneCounts(prep);
   // شاشة صغيرة: ثلاث سطور قصيرة بدل فقرة ~290 حرفًا — فعل، فعدّ، فصدق
   // الحالة. الواجهة تعرضها بـwhite-space:pre-line فتتقرأ بلمحة قبل الأزرار.
-  const counts = `معاينات 🚌 ${done.busLinesDone}/${BUS_LINES.length} • 🚚 ${done.truckLoadsDone}/${TRUCK_LOADS.length} • 🏍️ ${motorcycleDoneCount(moto)}/${MOTORCYCLE_ROUTES.length} — تدريبات 🚌 ${done.busTrainDone} • 🚚 ${done.truckTrainDone} • 🏍️ ${motorcycleTrainDoneCount(moto)}`
+  const counts = `معاينات 🚌 ${done.busLinesDone}/${BUS_LINES.length} • 🚚 ${done.truckLoadsDone}/${TRUCK_LOADS.length} • 🏍️ ${motorcycleDoneCount(moto)}/${MOTORCYCLE_ROUTES.length} — تدريبات 🚌 ${done.busTrainDone}/${BUS_LINES.length} • 🚚 ${done.truckTrainDone}/${TRUCK_LOADS.length} • 🏍️ ${motorcycleTrainDoneCount(moto)}/${MOTORCYCLE_ROUTES.length}`
     + '\nسواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني — الشغال معاينة/تدريب بالتاكسي بس.';
   const trainName = () => prep.train
     ? (prep.train.kind === 'bus'
@@ -353,8 +360,16 @@ export function modesNextStepText(prepRaw, motoRaw) {
     ? '👉 خطوتك الجاية: معاينتك واقفة مؤقتًا وتقدمها محفوظ — دوس نفس زرها للاستئناف، أو اختار غيرها.'
     : trainable
     ? `👉 خطوتك الجاية: درّب وردية «${trainable.name}» بالتاكسي من زر تدريبها تحت، أو عاين جديدًا.`
+    // الكل اتعاين واتدرّب: إتمام معلن، لا «اختار اللي ما عاينتوش» الكاذب.
+    : done.busLinesDone >= BUS_LINES.length
+      && done.truckLoadsDone >= TRUCK_LOADS.length
+      && motorcycleDoneCount(moto) >= MOTORCYCLE_ROUTES.length
+      && done.busTrainDone >= BUS_LINES.length
+      && done.truckTrainDone >= TRUCK_LOADS.length
+      && motorcycleTrainDoneCount(moto) >= MOTORCYCLE_ROUTES.length
+    ? '👉 خلصت كل معاينات وتدريبات المودات الثلاثة بالتاكسي ✅ كمّل مشاوير التاكسي والدليفري وحكاية الوردية — إعادة أي تدريب بلا بدل تاني.'
     : (done.total || motorcycleDoneCount(moto))
     ? '👉 خطوتك الجاية: اختار خطًا/حمولة/مسارًا لسه ما عاينتوش تحت وعاينه بالتاكسي نقطة نقطة.'
-    : '👉 خطوتك الجاية: اختار أي زر معاينة تحت (أتوبيس/نقل/موتوسيكل) وعاينه بالتاكسي — بعدها يفتح تدريب ورديته.';
+    : '👉 خطوتك الجاية: اختار أي زر معاينة (أتوبيس/نقل/موتوسيكل) وعاينه بالتاكسي — بعدها يفتح تدريبه.';
   return `${action}\n${counts}`;
 }

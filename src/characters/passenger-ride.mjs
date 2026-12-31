@@ -87,6 +87,20 @@ export const clamp01 = v => Math.min(1, Math.max(0, fin(v)));
  * سحب الحزام وشدّه مقابل طقة الفك وارتداده. */
 export const SEATBELT_TIMING = Object.freeze({ buckle: 0.55, unbuckle: 0.40 });
 
+/* بداية ظهور قطعة القفل في person.mjs (نافذة buckle
+ * [0.82, 1]): طقة الربط عند عبورها لا عند بدء سحب الحزام،
+ * فالصوت يطابق القفل المرئي (~0.45ث من 0.55ث) لا يسبقه.
+ * عبور واحد فقط: فك/عكس/ثبات/قيم فاسدة = لا طقة، وقفزة
+ * فريم طويلة من قبل العتبة لما بعدها = طقة واحدة لا صفر. */
+export const SEATBELT_BUCKLE_AT = 0.82;
+export function seatbeltBuckleClickDue(previous, next, target) {
+  if (!Number.isFinite(previous) || !Number.isFinite(next)
+      || !Number.isFinite(target)) return false;
+  const prev = clamp01(previous), cur = clamp01(next);
+  return clamp01(target) > prev && prev < SEATBELT_BUCKLE_AT
+    && cur >= SEATBELT_BUCKLE_AT;
+}
+
 /* خطوة تقدم الحزام نحو هدفه (1 ربط، 0 فك) خلال dt بلا تجاوز:
  * المعدل من SEATBELT_TIMING حسب الاتجاه، فالعكس في منتصف
  * الانتقال يكمل من موضعه بمدة تناسب المسافة الباقية.

@@ -4,7 +4,8 @@
 // network, choice + progress + completion saved, reward first time only.
 import { readFileSync } from "node:fs";
 import { onRoadNetwork, chooseGoal, sanitizePrep, chooseBusLine,
-  startTraining } from "../src/modes/modes-story.mjs";
+  startTraining, BUS_LINES, TRUCK_LOADS, prepGoalText }
+  from "../src/modes/modes-story.mjs";
 import { MOTORCYCLE_MODE, MOTORCYCLE_ROUTES, motorcycleRouteMeters,
   motorcycleSurveyReward, validateMotorcycleData, sanitizeMotorcyclePrep,
   chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText,
@@ -236,6 +237,39 @@ check("survey button of the trained item is disabled with reason, swaps announce
     index.includes('class="ya-nextstep" id="modesNextStepPause"') &&
     !index.includes('id="prepPhoneGoal"') &&
     index.includes("#start .card{padding:16px 14px}"));
+  // اكتمال صادق: الكل اتعاين واتدرّب فلا «اختار اللي ما عاينتوش» الكاذب،
+  // وعدّ التدريبات بمقامات زي المعاينات، والسواقة لسه بتتبني.
+  const allIds = items => Object.fromEntries(items.map(x => [x.id, 1]));
+  const donePrep = sanitizePrep({ busDone: allIds(BUS_LINES),
+    truckDone: allIds(TRUCK_LOADS), busTrainDone: allIds(BUS_LINES),
+    truckTrainDone: allIds(TRUCK_LOADS) });
+  const doneMoto = sanitizeMotorcyclePrep({ done: allIds(MOTORCYCLE_ROUTES),
+    trainDone: allIds(MOTORCYCLE_ROUTES) });
+  const allDoneNext = modesNextStepText(donePrep, doneMoto);
+  check("next step all done: completion declared, no fake un-surveyed choice",
+    /خلصت كل معاينات وتدريبات المودات الثلاثة بالتاكسي/.test(allDoneNext) &&
+    !/لسه ما عاينتوش/.test(allDoneNext) &&
+    allDoneNext.includes("تدريبات 🚌 3/3") &&
+    allDoneNext.includes("🚚 5/5") && allDoneNext.includes("🏍️ 4/4") &&
+    /سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني/.test(allDoneNext) &&
+    allDoneNext.split("\n").length === 3);
+  check("goal texts all done: completion + honesty, no choose-another loop",
+    /خلصت كل معاينات وتدريبات الأتوبيس والنقل بالتاكسي \(8\/8 معاينة و8\/8 تدريب\)/
+      .test(prepGoalText(donePrep)) &&
+    /سواقتهما نفسها لسه بتتبني/.test(prepGoalText(donePrep)) &&
+    /خلصت كل معاينات وتدريبات الموتوسيكل بالتاكسي \(4\/4 معاينة و4\/4 تدريب\)/
+      .test(motorcycleGoalText(doneMoto)) &&
+    /سواقته نفسها لسه بتتبني/.test(motorcycleGoalText(doneMoto)));
+  // عاينت الكل ولسه تدريبات: الهدف يسمي اللي فاضل بالعدد لا اختيار جديد.
+  const surveyedPrep = sanitizePrep({ busDone: allIds(BUS_LINES),
+    truckDone: allIds(TRUCK_LOADS),
+    busTrainDone: { [BUS_LINES[0].id]: 1 } });
+  const surveyedMoto = sanitizeMotorcyclePrep({ done: allIds(MOTORCYCLE_ROUTES) });
+  check("goal texts surveyed-all: remaining trainings counted, not new survey",
+    /عاينت كل الخطوط والحمولات \(8\/8\)/.test(prepGoalText(surveyedPrep)) &&
+    /فاضل 7 تدريب وردية بالتاكسي/.test(prepGoalText(surveyedPrep)) &&
+    /عاينت كل مسارات الموتوسيكل \(4\/4\)/.test(motorcycleGoalText(surveyedMoto)) &&
+    /فاضل 4 تدريب وردية بالتاكسي/.test(motorcycleGoalText(surveyedMoto)));
 }
 
 console.log(`\n${pass} pass, ${fail} fail`);

@@ -2528,7 +2528,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // شريط إطار .12م فوق 10م أصغر من أن يُقرأ من الشارع على
         // Low، و medium/high يريانه كاملًا كما كان. يوفر ~11.5k
         // مثلث من إطار Low الكلي، والزجاج/الشيش نفسه لا يتغير.
-        if (o.floor < 3) { rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
+        if (o.floor < 2) { rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; } // r169: إطار الدور الثاني detail في Low، يوفر 2,096 مثلثًا بصفر draws
         else { rect(revealQ, o.w + .24, o.h + .24, .012, frameC); openingFrameDetail++; }
       }
       const pick = hash01(o.building * 7919 + o.floor * 31 + Math.round((o.u + 20) * 10));

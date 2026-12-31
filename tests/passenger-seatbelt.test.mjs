@@ -6,7 +6,8 @@
 // Run: node tests/passenger-seatbelt.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BACK_SEAT, SEATBELT_TIMING, seatbeltProgressStep,
+import { BACK_SEAT, SEATBELT_BUCKLE_AT, SEATBELT_TIMING,
+  seatbeltBuckleClickDue, seatbeltProgressStep,
   seatbeltSideForSeatX } from '../src/characters/passenger-ride.mjs';
 import { PASSENGER_LOOKS, passengerLook }
   from '../src/characters/passenger-looks.mjs';
@@ -142,6 +143,33 @@ assert.equal(seatbeltProgressStep(0.5, 0, -1), 0.5);
 assert.equal(seatbeltProgressStep(0.5, 1, NaN), 0.5);
 assert.equal(seatbeltProgressStep(0.5, NaN, 1), 0.5, 'هدف فاسد: ثبات');
 
+/* طقة القفل عند عبور نافذته المرئية [0.82,1] لا عند بدء
+ * السحب: محاكاة 60fps من 0 ل1 تعطي طقة واحدة عند ~0.45ث،
+ * وفك/عكس قبل العتبة/ثبات/فساد بلا طقة، وقفزة طويلة طقة. */
+assert.equal(SEATBELT_BUCKLE_AT, 0.82);
+{
+  let p = 0, clicks = 0, clickAt = -1;
+  for (let f = 1; f <= 60; f++) {
+    const next = seatbeltProgressStep(p, 1, 1 / 60);
+    if (seatbeltBuckleClickDue(p, next, 1)) { clicks++; clickAt = f / 60; }
+    p = next;
+  }
+  assert.equal(p, 1);
+  assert.equal(clicks, 1, 'طقة قفل واحدة في الربط الكامل');
+  assert.ok(clickAt >= 0.45 && clickAt <= 0.467,
+    `طقة عند ظهور القفل ~0.45ث لا عند 0 (${clickAt.toFixed(3)}ث)`);
+}
+assert.equal(seatbeltBuckleClickDue(0, 0.4, 1), false, 'قبل القفل: لا طقة');
+assert.equal(seatbeltBuckleClickDue(0.81, 0.82, 1), true, 'عبور العتبة: طقة');
+assert.equal(seatbeltBuckleClickDue(0.82, 1, 1), false, 'بعد العتبة: لا تكرار');
+assert.equal(seatbeltBuckleClickDue(0, 1, 1), true, 'قفزة فريم طويلة: طقة واحدة');
+assert.equal(seatbeltBuckleClickDue(1, 0.5, 0), false, 'فك: لا طقة ربط');
+assert.equal(seatbeltBuckleClickDue(0.5, 0.4, 0), false, 'عكس قبل العتبة: لا طقة');
+assert.equal(seatbeltBuckleClickDue(0.5, 0.5, 1), false, 'إيقاف/ثبات: لا طقة');
+assert.equal(seatbeltBuckleClickDue(NaN, 1, 1), false);
+assert.equal(seatbeltBuckleClickDue(0, Infinity, 1), false);
+assert.equal(seatbeltBuckleClickDue(0, 1, NaN), false);
+
 /* makePerson: افتراضي مربوط كامل، والضبط يغطي هندسة far فلا
  * حزام كامل يرجع فجأة عند تبديل LOD أثناء الانتقال. */
 {
@@ -226,11 +254,29 @@ assert.ok(idx.includes('startSeatbelt(seatedPassenger, 0)'),
   assert.ok(toggle.includes('startSeatbelt(seatedHero, 1, 0)'),
     'حزام السواق يربط تدريجيًا عند ركوبه');
 }
-assert.ok(idx.includes('startSeatbelt(seatedHero, 1, 0); slice?.sfx?.(\'key\'); slice?.sfx?.(\'belt\')'),
-  'حزام السواق يمتد عند بدء الوردية مع طقة belt');
+assert.ok(idx.includes("startSeatbelt(seatedHero, 1, 0); slice?.sfx?.('key'); }"),
+  'بدء الوردية: مفتاح فوري وطقة الحزام مؤجلة لقفلها المرئي');
+assert.ok(idx.includes('seatbeltBuckleClickDue(prev, next, target)')
+  && idx.includes("if (seatbeltBuckleClickDue(prev, next, target)) slice?.sfx?.('belt');"),
+  'طقة الربط مركزية عند عبور عتبة القفل في stepSeatbelts');
+{
+  const toggle = idx.slice(idx.indexOf('function toggleHeroMode'),
+    idx.indexOf("$('phoneBtn').onclick"));
+  const enter = toggle.slice(toggle.indexOf('startSeatbelt(seatedHero, 1, 0)'));
+  assert.ok(!enter.includes("slice?.sfx?.('belt')"),
+    'ركوب السواق: لا طقة حزام فورية قبل امتداده');
+  const audio = readFileSync(new URL('../src/ui/touha/audio-engine.mjs',
+    import.meta.url), 'utf8');
+  const pin = audio.slice(audio.indexOf("name === 'passengerIn'"),
+    audio.indexOf("name === 'fare'"));
+  assert.ok(!pin.includes('delay: 0.22'),
+    'passengerIn خبطة باب بس: لا طقة حزام مبكرة/مكررة بعد 0.22ث');
+  assert.ok(idx.includes("slice.setJobStage('dropoff', { sound: false }); slice?.sfx?.('carrySet');"),
+    'استلام دليفري: خبطة صندوق لا صوت باب/حزام راكب شبحي');
+}
 assert.ok(idx.includes('stepSeatbelts(gamePaused ? 0 : dt)'),
   'خطوة الحزام كل فريم وتقف مع الإيقاف');
 assert.ok(idx.includes('setSeatbeltInstant(seatedPassenger, 1)'),
   'مشوار مستعاد dropoff: راكب مربوط من الأول');
 
-console.log('passenger-seatbelt: OK (+84 visible tris, +0 draws, gradual buckle/unbuckle)');
+console.log('passenger-seatbelt: OK (+84 visible tris, +0 draws, gradual buckle/unbuckle, buckle click at 0.82)');

@@ -183,7 +183,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // بعدّ stub المدينة (بلا بطون: لا elements في مصفوفاته)
   // رغم صنارات/أحواض درابزين/دهان رصيف تحت. أقواس بلاط
   // الكورنيش سطح quad بدل صندوق trim: -504 فصارت 60520.
-  assert.ok(city.stats.chunkTris > 58000 && city.stats.chunkTris < 64000,
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 59000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -361,10 +361,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
-  assert.ok(city.stats.openingFrameLow > 1500,
-    `frameLow ${city.stats.openingFrameLow}`);
-  assert.ok(city.stats.openingFrameDetail > 5000,
-    `frameDetail ${city.stats.openingFrameDetail}`);
+  assert.equal(city.stats.openingFrameLow, 1152);
+  assert.equal(city.stats.openingFrameDetail, 6784);
   // LOD الفتحات الداخلية: زجاج ظهر/جار فوق الدور الثاني في detail
   // (يختفي Low ويرجع medium/high)، والمضاء يفضل في الأساسي.
   assert.ok(city.stats.openingInnerDetail > 2000,

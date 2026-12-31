@@ -540,10 +540,9 @@ export function createAudioEngine(opts = {}) {
       } else if (name === 'belt') { // حزام أمان: طقة قفل
         ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2, priority: 'soft' })
           || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' }); // r149 حزام بعد مفتاح لا يموت
-      } else if (name === 'passengerIn') { // راكب ركب: باب يقفل ثم حزام
+      } else if (name === 'passengerIn') { // راكب قعد والباب قفل: خبطة باب بس؛ طقة الحزام عند عبور قفله المرئي في المضيف، لا بعد 0.22ث قبل ظهوره ولا مكررة
         const latch = burst({ dur: 0.05, gain: 0.15, type: 'bandpass', freq: 1700, q: 1.5, priority: 'soft' });
         ok = latch || tone({ freq: 125, freqEnd: 60, type: 'triangle', dur: 0.18, gain: 0.24, delay: 0.03, priority: 'soft' }); if (latch) tone({ freq: 125, freqEnd: 60, type: 'triangle', dur: 0.18, gain: 0.24, delay: 0.03, priority: 'soft' });
-        burst({ dur: 0.045, gain: 0.12, type: 'bandpass', freq: 2600, q: 2, delay: 0.22 });
       } else if (name === 'fare') { // قبض أجرة: معدن وورق، لا بيب نجاح عام
         ok = tone({ freq: 2093, dur: 0.22, gain: 0.07, priority: 'soft' });
         tone({ freq: 2960, dur: 0.16, gain: 0.045, delay: 0.015, priority: 'soft' });

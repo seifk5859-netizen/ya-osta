@@ -433,6 +433,16 @@ export function prepGoalText(state) {
       : load ? `حمولة ${load.name} عند ${s.truckStage === 'dropoff' ? 'التسليم' : 'التحميل'}` : '';
     return `⏸️ المعاينة واقفة مؤقتًا (${where}) وتقدمها محفوظ — دوس زر ${line && load ? 'الخط أو الحمولة' : 'نفس الاختيار'} تاني للاستئناف، أو كمّل مشاويرك عادي.`;
   }
+  // اكتمال صادق: عاينت الكل فلا «اختار تاني» وهمي — اللي فاضل تدريبات
+  // بعينها، وبعدها إتمام معلن وسواقة المركبتين لسه بتتبني.
+  const allSurveyed = done.busLinesDone >= BUS_LINES.length
+    && done.truckLoadsDone >= TRUCK_LOADS.length;
+  if (allSurveyed) {
+    const trainsLeft = BUS_LINES.length + TRUCK_LOADS.length - done.trainTotal;
+    return trainsLeft > 0
+      ? `🎯 عاينت كل الخطوط والحمولات (${done.total}/${BUS_LINES.length + TRUCK_LOADS.length}) ✅ فاضل ${trainsLeft} تدريب وردية بالتاكسي من أزرار التدريب — سواقة الأتوبيس والنقل نفسها لسه بتتبني.`
+      : `🎯 خلصت كل معاينات وتدريبات الأتوبيس والنقل بالتاكسي (${done.total}/${BUS_LINES.length + TRUCK_LOADS.length} معاينة و${done.trainTotal}/${BUS_LINES.length + TRUCK_LOADS.length} تدريب) ✅ سواقتهما نفسها لسه بتتبني — كمّل مشاوير التاكسي والدليفري وحكاية الوردية، وإعادة أي تدريب بلا بدل تاني.`;
+  }
   return done.total
     ? `🎯 عاينت ${done.total} خط/حمولة ✅ اختار خطًا أو حمولة تانية من المودات عشان تكمل تحضيرك.`
     : '🎯 اختار خط أتوبيس أو حمولة نقل من المودات وعاين مسارها بالتاكسي — دي أول خطوة تحضير حقيقية.';

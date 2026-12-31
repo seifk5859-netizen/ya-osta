@@ -290,7 +290,7 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // sign thickness edges drop on the same mesh (reading face
   // stays), awning sides/back drop via Low geometry in the same
   // InstancedMesh (6 vs 10/seg). City Low 69,748 -> 57,472.
-  assert.ok(total.triangles <= 103_700, `tris regressed: ${total.triangles}`);
+  assert.ok(total.triangles <= 102_900, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -299,7 +299,9 @@ test('city Low frustum worst poses stay in share', () => {
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 35, `city total draws ${all.drawCalls}`);
-  assert.ok(all.triangles <= 57_800, `city total tris ${all.triangles}`);
+  assert.ok(all.triangles <= 55_600, `city total tris ${all.triangles}`);
+  assert.equal(city.stats.openingFrameLow, 1152);
+  assert.equal(city.stats.openingFrameDetail, 6784);
   assert.equal(city.stats.facadeQuadBoxes, 2103);
   assert.equal(city.stats.facadeQuadTris,
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
@@ -352,7 +354,7 @@ test('city Low frustum worst poses stay in share', () => {
     // Low LOD slice measured poses: center N 33,834 /
     // corniche S 42,156 / south N 35,882 / start S 27,532
     // (was 40,080 / 50,772 / 44,762 / 34,042), draws unchanged.
-    assert.ok(c.triangles <= 42_500, `city ${name} tris ${c.triangles}`);
+    assert.ok(c.triangles <= 41_000, `city ${name} tris ${c.triangles}`);
   }
 });
 
@@ -434,5 +436,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r168/);
+  assert.match(idx, /BUILD_STAMP = 'build r169/);
 });
