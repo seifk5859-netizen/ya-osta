@@ -322,12 +322,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // في Low وحده؛ الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره.
   // جوانب عمود الركن/الحزام تبقى في Low (لا وجه عائم): الساقط
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
-  assert.equal(city.stats.facadeLowDropQuads, 4388); // 14:45: قضيبا إطار اليافطة الأفقيان بلا جوانب مكررة (-280 quad ساقط أصلًا في Low، -560 مثلث High)
-  assert.equal(city.stats.facadeLowDropTris, 8776);
+  assert.equal(city.stats.facadeLowDropQuads, 4126); // 14:45 سماح: قضيبا اليافطة -280؛ و14:45 مدينة: سطحا قائمَي المدخل محذوفان أصلًا -262
+  assert.equal(city.stats.facadeLowDropTris, 8252);
   assert.equal(city.stats.lowSillQuads, 1018); // 14:30: عتبات أمامية دور1 + شبابيك 2-4 في Low (كانت 244)
   assert.equal(city.stats.balconyLowQuads, 1148); // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 401); // وجوه مدفونة محذوفة موّلت العمق
-  assert.equal(city.stats.hiddenFaceTrisSaved, 4170); // 14:45: +560 من جوانب إطار اليافطة المكررة
+  assert.equal(city.stats.hiddenFaceTrisSaved, 4694); // 14:45: +560 جوانب إطار اليافطة (سماح) +524 سطحا قائمَي المدخل المدفونان في العتب (مدينة)
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -377,8 +377,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
-  assert.equal(city.stats.openingFrameLow, 1926); // 14:30: +774 إطار شباك أمامي أدوار 2-4 في Low
-  assert.equal(city.stats.openingFrameDetail, 6010);
+  assert.equal(city.stats.openingFrameLow, 2731); // 14:30: +774 أمامي 2-4؛ 14:45: +412 أمامي 5-6 +393 جانبي دور2 في Low
+  assert.equal(city.stats.openingFrameDetail, 5205);
   assert.ok(city.stats.streetTrees >= 60, `streetTrees ${city.stats.streetTrees}`);
   assert.deepEqual(Object.keys(city.stats.streetTreeSpecies).sort(), ['ficus', 'jacaranda', 'poinciana']);
   assert.equal(city.stats.streetTreeTris, city.stats.streetTrees * 30);

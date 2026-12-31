@@ -2478,8 +2478,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // أعمدة/حزام الواجهة: جانبان يبقيان في Low فلا وجه عائم
           // بلا سمك، والسطح وحده يسقط (لا يُقرأ من الشارع).
           topQ.lowDrop = true;
-          if (!keepSides) side0Q.lowDrop = side1Q.lowDrop = true;
-          facadeLowDropQuads += keepSides ? 1 : 3; // noSides: سطحه وحده يسقط كالحزام قبلًا
+          if (!keepSides || keepSides === 'noTop')
+            side0Q.lowDrop = side1Q.lowDrop = true;
+          // noSides: سطحه وحده يسقط كالحزام قبلًا؛ noTop: جانباه
+          // وحدهما يسقطان وسطحه محذوف أصلًا (قائما المدخل تحت).
+          facadeLowDropQuads += keepSides === 'noTop' ? 2 : keepSides ? 1 : 3;
         }
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
@@ -2488,6 +2491,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], topQ);
           hiddenFaceTrisSaved += 4; }
+        else if (keepSides === 'noTop') { openingQuads.push(
+          [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
+            col, [dir[0], 0, dir[1]]], side0Q, side1Q);
+          hiddenFaceTrisSaved += 2; } // سطح مدفون داخل جسم فوقه (قائما المدخل)
         else openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], // وجه نحو الشارع
@@ -2499,9 +2506,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           if (y0 > 4.0) { underQ.lowDrop = true; facadeUndersideLowDrop++; }
           openingQuads.push(underQ);
           facadeQuadUndersides++;
-          return keepSides === 'noSides' ? 6 : 10;
+          return keepSides === 'noSides' ? 6 : keepSides === 'noTop' ? 8 : 10;
         }
-        return keepSides === 'noSides' ? 4 : 8;
+        return keepSides === 'noSides' ? 4 : keepSides === 'noTop' ? 6 : 8;
       }
       const mtx = M(b.x + dir[0] * (front + n) + tan[0] * u, y,
         b.z + dir[1] * (front + n) + tan[1] * u,
@@ -2530,8 +2537,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const e of plan.entrances) {
       const b = plan.buildings[e.building], u = e.offset;
       const frameC = b.variant === SHOPS.length + 1 ? stoneC : C(0x8a6f52); // طوب: إطار حجر فاتح
-      put(b, u - 1.0, 1.55, .18, .3, 2.75, .4, frameC);    // قائم إطار أيسر بارز
-      put(b, u + 1.0, 1.55, .18, .3, 2.75, .4, frameC);    // قائم أيمن
+      // قائما الإطار: قمتهما 2.925م داخل حجم العتب فوقهما
+      // (2.65-2.95م، نفس العمق والعرض يغطيهما) فسطحاهما
+      // مدفونان تمامًا لا يراهما أي كاميرا؛ حذفهما (noTop)
+      // يموّل إطار شبابيك Low جولة 14:45 بلا تغيير مرئي.
+      put(b, u - 1.0, 1.55, .18, .3, 2.75, .4, frameC, trimMats, trimColors, 'noTop');
+      put(b, u + 1.0, 1.55, .18, .3, 2.75, .4, frameC, trimMats, trimColors, 'noTop');
       put(b, u, 2.8, .18, 2.3, .3, .4, frameC);            // عتب علوي
       put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC);       // ضلفة سماح على الدرجة غائرة خلف الإطار
 
@@ -3478,8 +3489,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // مدفونة (hiddenFaceTrisSaved) فلا رفع لسقف chunkTris
         // ولا draw calls جديدة. أبواب البلكونة تفضل detail
         // (عتبتها تخترق بلاطتها أصلًا) والجانبية كما هي.
-        if (o.floor < 2 || (o.faceKind === 'front' && o.kind !== 'door' &&
-            o.floor <= 4)) { rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
+        // جولة 14:45: الإطار يمتد لشبابيك أمامية دورَي 5-6
+        // وجانبية دور 2 (واجهة الشارع الرئيسي، تُرى مائلة
+        // باستمرار) في Low، مموّلًا بحذف سطحَي قائمَي المدخل
+        // المدفونين + هامش حذف وجوه سماح، بلا رفع سقف ولا
+        // draw calls. العتبة لم تُمَدّ عمدًا: وجهها العلوي
+        // أحادي يُقصّ من كاميرا الشارع تحتها فلا تُرى أصلًا
+        // (مراجعة 08/10)؛ نقلها كان سيُحسب عمقًا وهميًا.
+        if (o.floor < 2 || (o.kind !== 'door' &&
+            ((o.faceKind === 'front' && o.floor <= 6) ||
+             (o.faceKind === 'side' && o.floor <= 2)))) {
+          rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
         else { rect(revealQ, o.w + .24, o.h + .24, .012, frameC); openingFrameDetail++; }
       }
       const pick = hash01(o.building * 7919 + o.floor * 31 + Math.round((o.u + 20) * 10));
