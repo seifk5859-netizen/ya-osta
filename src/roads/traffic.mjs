@@ -994,7 +994,12 @@ export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
  */
 export function parkBrakeLight(state) {
   const prev = state && typeof state === 'object' ? state : {};
+  // r276: wasOn يحفظ هيستيريسيس ما قبل الإخفاء لاستئنافها داخل
+  // الشريط فقط؛ on نفسه مصفّر فلا نور مجمد يقرأه أحد وهي مخفية.
+  // OR مع wasOn السابق يجعل park المتكرر idempotent، وresume
+  // يستهلكه مرة واحدة فلا قيامة لحالة قديمة بعد ظهور مطفي.
   return { level: 0, on: false, onFor: 0, creepOffFor: 0,
+    wasOn: prev.on === true || prev.wasOn === true,
     stoppedFor: Number.isFinite(prev.stoppedFor) ? Math.max(0, prev.stoppedFor) : 0 };
 }
 /**
@@ -1020,19 +1025,37 @@ export function resumeBrakeLight(state, hold, accel, speed, type) {
   // اتساقًا مع شريط الهيستيريسيس)، وspeed>=stopped فالواقف free
   // لا يرجع مولعًا كمركون، وhold بقائمة بيضاء فالقيمة الغريبة
   // لا تولع، وfinite صريح فلا -Infinity ولا سلاسل تُكرَه أرقامًا.
-  // شريط creep بين creepOn وcreepOff يبقى مفتوحًا: حالته قبل
-  // الإخفاء اتصفّرت في park ولا تُخمَّن من accel وحده.
   const knownHold = hold === 'hold' || hold === 'creep' || hold === 'free'
     || hold === null || hold === undefined;
   const hardBraking = knownHold && Number.isFinite(accel) && Number.isFinite(speed)
     && speed >= BRAKE_LIGHT.stopped
     && accel < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on);
-  const lit = hardBraking
+  // r276 (تامر): شريط الهيستيريسيس نفسه. مولع قبل الإخفاء وراجع
+  // creep بـaccel بين creepOn وcreepOff (مقاس 0 و0.20 عند 1م/ث)
+  // أو free بين on وoff (مقاس -0.4 عند 8م/ث، موتو -0.2 عند 5)
+  // كان يرجع level=0 ويبقى مطفيًا للأبد داخل الشريط لأن step
+  // يحفظ الحالة فيه، رغم إن الدواسة ما اتسابتش. wasOn المحفوظ
+  // في park يستأنف كاملًا فقط حيث كان step سيحفظ on حرفيًا:
+  // creep سرعة[0,1.5) وaccel<=creepOff (المساواة تحفظ)، وfree/null
+  // سرعة>=stopped وaccel<=off النوعي (موتو motoOff). خارج الشريط
+  // أو فاسد أو مطفي قبل الإخفاء: لا نور مخترع. wasOn يُستهلك في
+  // كل رجوع (مولع بلا الحقل، مطفي wasOn=false) فلا يلصق عبر
+  // دورات cull، وbrakeLightStep يسقطه أصلًا من ناتجه.
+  const wasOn = parked.wasOn === true;
+  const restored = wasOn && Number.isFinite(accel) && Number.isFinite(speed)
+    && ((hold === 'creep' && speed >= 0 && speed < 1.5
+        && accel <= BRAKE_LIGHT.creepOff)
+      || ((hold === 'free' || hold === null || hold === undefined)
+        && speed >= BRAKE_LIGHT.stopped
+        && accel <= (moto ? BRAKE_LIGHT.motoOff : BRAKE_LIGHT.off)));
+  const lit = hardBraking || restored
     || (hold === 'hold' && Number.isFinite(speed) && speed >= 0 && speed < 0.6)
     || (hold === 'creep' && Number.isFinite(speed) && speed >= 0 && speed < 1.5
       && Number.isFinite(accel)
       && accel < (moto ? BRAKE_LIGHT.creepMotoOn : BRAKE_LIGHT.creepOn));
-  return lit ? { ...parked, level: 1, on: true, onFor: BRAKE_LIGHT.minOn } : parked;
+  if (!lit) return { ...parked, wasOn: false };
+  const { wasOn: _consumed, ...rest } = parked;
+  return { ...rest, level: 1, on: true, onFor: BRAKE_LIGHT.minOn };
 }
 export function brakeTailEmissive(level, dusk) {
   const l = Number.isFinite(level) ? clamp(level, 0, 1) : 0;
