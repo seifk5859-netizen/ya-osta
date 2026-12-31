@@ -408,11 +408,12 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   let interactCtx; // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
   let handbrakeWarned = false; // تحذير مرة واحدة لكل تشغيلة فرامل يد عند أول بنزين
   let lastFrozenCtx = null; // سياق مجمد بنفس المرجع كل فريم: فحص هوية بدل معالجة نص كل فريم
-  const lastEmit = { init: false, bits: 0, steer: 0, buckets: 0, fired: '', latches: 0 }; // مقارنة بدائية بلا JSON/سلاسل لكل pointermove
+  const lastEmit = { init: false, bits: 0, steer: 0, buckets: '', fired: '', latches: 0 }; // r80 توقيع نصي: رقم مضغوط كان يعدي 2^53 فتضيع بتات غيار مع بنزين ممسوك ويفضل الزر منورًا مرفوعًا
   const emit = () => {
     const input = deriveDriveInput(state);
-    let buckets = 0; for (const k of HOLD) buckets = buckets * 16 + Math.min(15, state.held[k].size);
-    for (const k of EDGE) buckets = buckets * 256 + Math.min(15, state.edge[k].size) * 16 + Math.min(15, state.slideEdge[k]?.size || 0); buckets = buckets * 4 + (state.slideHeld.handbrake.size ? 1 : 0) + (state.slideHeld.run.size ? 2 : 0); // r76 ترميز حقني: أساس16 كان يصادم edge/slideEdge فيتخطى emit والتنوير يكذب // r70 انزلاق لفراغ يطفي التنوير فعلًا
+    let buckets = ''; for (const k of HOLD) buckets += Math.min(15, state.held[k].size) + ',';
+    for (const k of EDGE) buckets += Math.min(15, state.edge[k].size) + '.' + Math.min(15, state.slideEdge[k]?.size || 0) + ',';
+    buckets += (state.slideHeld.handbrake.size ? 1 : 0) + (state.slideHeld.run.size ? 2 : 0); // r80 حقني فعلًا كنص: الترميز الرقمي r76 تجاوز 2^53 فابتلع تغيير غيار صغير
     const bits = (input.gas?1:0) | (input.brake?2:0) | (input.handbrake?4:0) | (input.left?8:0) | (input.right?16:0) | (input.hornHeld?32:0) | (input.clutch?64:0);
     const fired = (state.firedSeq || 0) + ':' + (state.fired.length ? state.fired.join(',') : ''); // r76 إعادة دوسة بنفس pointerId بعد إفلات ضائع لا تُبتلع بتطابق النص
     const latches = (state.runLatch?1:0) | (state.handbrakeLatch?2:0); // run/شكل الزر تغيير حقيقي ولو مدخل القيادة ثابت

@@ -889,6 +889,13 @@ function roadPoint() { // راكب على الرصيف (7.8م من المحور�
 }
 let offerCandidate = null, offerTimer = 0, offerSeq = 0, offersLive = false, offerFlipDelivery = false; // r72 تناوب راكب/دليفري: تطبيق الدليفري كان بلا مصدر عروض
 const roadDist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z); // مسافة طريق على شبكة الشوارع: عرض مستقيم كان العداد يصدم سقفه في ثلثي المشاوير
+function freezeFare(cand, mult = 1) { // r80 شروط الأجرة تتجمد لحظة العرض: economy.json متأخر كان يعيد تسعير مشوار مقبول ويقفز بالعداد/السقف/البقشيش
+  if (Number.isFinite(cand.fareBaseFrozen) && Number.isFinite(cand.farePer)) return cand;
+  cand.fareBaseFrozen = DATA.fareBase; cand.farePer = DATA.farePerMeter * mult;
+  cand.tipMaxPctFrozen = DATA.tipMaxPct;
+  cand.fareQuote = Math.round(cand.fareBaseFrozen + roadDist(cand.at, cand.to) * cand.farePer);
+  cand.fareCapFrozen = (cand.fareBaseFrozen + roadDist(cand.at, cand.to) * cand.farePer) * 1.10;
+  return cand; }
 function makePassengerCandidate() {
   const base = pick(PASSENGERS);
   let at = roadPoint(), to = roadPoint();
@@ -904,7 +911,7 @@ function makePassengerCandidate() {
       if (zoneOk(base.zone, c) && d >= 120) break; }
     to = bestTo; }
   const matched = zoneOk(base.zone, to) && at.distanceTo(to) >= 120;
-  return { ...base, dest: matched ? base.dest : 'عنوان على الخريطة', idx: PASSENGERS.indexOf(base), at, to, lineIdx: 0, offerId: `passenger-${++offerSeq}`, offered: false };
+  return freezeFare({ ...base, dest: matched ? base.dest : 'عنوان على الخريطة', idx: PASSENGERS.indexOf(base), at, to, lineIdx: 0, offerId: `passenger-${++offerSeq}`, offered: false });
 }
 const DELIVERY_KINDS = ['food', 'bakery', 'juice', 'cafe', 'kiosk', 'market', 'pharmacy', 'greengrocer', 'butcher'];
 function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب من محل حقيقي لوجهة رصيف، أجرة ×1.35 للمتر (r73: ×1.2 كانت مهيمنًا عليها حسابيًا بلا بقشيش فتُرفض دايمًا) وبلا بقشيش/راحة راكب
@@ -919,12 +926,11 @@ function makeDeliveryCandidate() { // r72 seq432 مود دليفري: طلب م�
   for (let i = 0; i < 64; i++) { const c = i ? roadPoint() : to, d = roadDist(at, c);
     const score = Math.min(d, 400) - (d < 120 ? (120 - d) * 10 : 0);
     if (score > bestToScore) { bestToScore = score; to = c; } if (d >= 120) break; }
-  const farePer = DATA.farePerMeter * 1.35;
-  return { kind: 'delivery', name: `طلب من ${shop.name}`, shopName: shop.name, dest: zoneDest(to), idx: -1,
-    at, to, lineIdx: 0, offerId: `delivery-${++offerSeq}`, offered: false,
-    farePer, fareQuote: Math.round(DATA.fareBase + roadDist(at, to) * farePer) };
+  return freezeFare({ kind: 'delivery', name: `طلب من ${shop.name}`, shopName: shop.name, dest: zoneDest(to), idx: -1,
+    at, to, lineIdx: 0, offerId: `delivery-${++offerSeq}`, offered: false }, 1.35); // r80 fareBase كمان مجمد لا farePer بس
 }
 function revealPassenger(passenger) { // القبول وحده يظهر الراكب والهدف، لا راكب تلقائي ورا بانر
+  freezeFare(passenger, passenger.kind === 'delivery' ? 1.35 : 1); // fallback/مستعاد قديم بلا شروط: تجميد مرة واحدة هنا ثم يثبت
   if (rideAnim?.kind === 'board') rideAnim = null; // مشي ركوب سابق لا يقاتل الكشف الجديد
   if (passenger.kind === 'delivery') { // r72 طلب بلا جسم راكب: شعاع على المحل وهدف استلام صريح
     game.passenger = passenger; game.phase = 'pickup'; game.comfort = 100;
@@ -941,7 +947,7 @@ function revealPassenger(passenger) { // القبول وحده يظهر الرا
   passengerMesh.visible = true; passengerMesh.position.set(passenger.at.x, groundYAt(passenger.at.x, passenger.at.z, roadCenters), passenger.at.z); // على سطح الرصيف لا غائصًا فيه
   if (heroMode === 'foot') setBeacon(player.pos, 0x42a5f5); else setBeacon(passenger.at, 0xffd54f);
   $('objective').textContent = heroMode === 'foot' ? '🚖 ارجع اركب التاكسي الأول عشان تروح للراكب' : `🚖 ${passenger.name} مستنيك — روح له واقف جنبه`;
-  $('jobText').textContent = `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)}ج`;
+  $('jobText').textContent = `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${passenger.fareQuote}ج`; // r80 نفس رقم البانر المقبول لا إعادة تسعير حية
 }
 const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'object' && !Array.isArray(save.trip) ? save.trip : null;
   const isDel = t?.kind === 'delivery';
@@ -962,26 +968,30 @@ const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'objec
     phase: t.phase === 'dropoff' ? 'dropoff' : 'pickup', at, to,
     offerId: typeof t.offerId === 'string' && t.offerId ? t.offerId.slice(0, 64) : null,
     tripDist: snum(t.tripDist, 0, 0, 2000), comfort: snum(t.comfort, 100, 0, 100),
-    lineIdx: isDel ? 0 : Math.floor(snum(t.lineIdx, 0, 0, PASSENGERS[t.idx].lines.length - 1)) }; })(); // idx من جدولنا لا اسم/نص من الحفظ: say يكتب innerHTML
+    fareBaseFrozen: Number.isFinite(finiteNum(t.fareBaseFrozen)) ? snum(t.fareBaseFrozen, NaN, 0, 10000) : undefined,
+    farePer: Number.isFinite(finiteNum(t.farePer)) ? snum(t.farePer, NaN, .0001, 135) : undefined,
+    tipMaxPctFrozen: Number.isFinite(finiteNum(t.tipMaxPctFrozen)) ? snum(t.tipMaxPctFrozen, NaN, 0, 100) : undefined,
+    fareQuote: Number.isFinite(finiteNum(t.fareQuote)) ? snum(t.fareQuote, NaN, 0, 1e6) : undefined,
+    fareCapFrozen: Number.isFinite(finiteNum(t.fareCapFrozen)) ? snum(t.fareCapFrozen, NaN, 0, 1e6) : undefined,
+    lineIdx: isDel ? 0 : Math.floor(snum(t.lineIdx, 0, 0, PASSENGERS[t.idx].lines.length - 1)) }; })(); // r80 شروط مجمدة محفوظة بحدود cleanData نفسها // idx من جدولنا لا اسم/نص من الحفظ: say يكتب innerHTML
 let restoredTripPending = !!restoredTrip;
 function applyRestoredTrip() {
   if (!restoredTripPending || game.passenger) return false;
   restoredTripPending = false;
   const base = restoredTrip.kind === 'delivery'
-    ? { name: `طلب من ${restoredTrip.shopName}`, shopName: restoredTrip.shopName, kind: 'delivery',
-        farePer: DATA.farePerMeter * 1.35,
-        fareQuote: Math.round(DATA.fareBase + roadDist(restoredTrip.at, restoredTrip.to) * DATA.farePerMeter * 1.35) }
-    : PASSENGERS[restoredTrip.idx];
+    ? { name: `طلب من ${restoredTrip.shopName}`, shopName: restoredTrip.shopName, kind: 'delivery' }
+    : PASSENGERS[restoredTrip.idx]; // r80 لا إعادة اشتقاق ×1.35 من DATA الحالي
   const passenger = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
     at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
     to: new THREE.Vector3(restoredTrip.to.x, 0, restoredTrip.to.z),
-    lineIdx: restoredTrip.lineIdx, offerId: restoredTrip.offerId || `passenger-restored-${++offerSeq}`, offered: true };
+    lineIdx: restoredTrip.lineIdx, offerId: restoredTrip.offerId || `passenger-restored-${++offerSeq}`, offered: true,
+    fareBaseFrozen: restoredTrip.fareBaseFrozen, farePer: restoredTrip.farePer,
+    tipMaxPctFrozen: restoredTrip.tipMaxPctFrozen, fareQuote: restoredTrip.fareQuote, fareCapFrozen: restoredTrip.fareCapFrozen };
   revealPassenger(passenger);
   game.phase = restoredTrip.phase; game.comfort = restoredTrip.comfort; game.tripDist = restoredTrip.tripDist;
-  game.fareCap = game.phase === 'dropoff'
-    ? (DATA.fareBase + roadDist(passenger.at, passenger.to) * (passenger.farePer ?? DATA.farePerMeter)) * 1.10 : Infinity;
+  game.fareCap = game.phase === 'dropoff' ? passenger.fareCapFrozen : Infinity; // r80 سقف مجمد محفوظ
   game.fare = game.phase === 'dropoff'
-    ? Math.min(game.fareCap, DATA.fareBase + game.tripDist * (passenger.farePer ?? DATA.farePerMeter)) : 0;
+    ? Math.min(game.fareCap, passenger.fareBaseFrozen + game.tripDist * passenger.farePer) : 0;
   passengerMesh.visible = game.phase === 'pickup' && passenger.kind !== 'delivery';
   if (heroMode === 'foot') { setBeacon(player.pos, 0x42a5f5);
     $('objective').textContent = '🚖 التاكسي مركون — ارجع اركبه عشان تكمل المشوار'; }
@@ -991,10 +1001,10 @@ function applyRestoredTrip() {
     ? (game.phase === 'dropoff' ? `دليفري في الطريق: ${passenger.shopName} ← ${passenger.dest}` : `دليفري: من ${passenger.shopName} لـ ${passenger.dest} — أجرة تقريبية ${passenger.fareQuote}ج`)
     : game.phase === 'dropoff'
     ? `في المشوار: ${passenger.name} ← ${passenger.dest}`
-    : `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${Math.round(DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)}ج`;
+    : `راكب: ${passenger.name} رايح ${passenger.dest} — مشوار ~${Math.round(roadDist(passenger.at, passenger.to))}م، أجرة تقريبية ${passenger.fareQuote}ج`;
   if (offersLive) slice.restoreJob?.({ id: passenger.offerId, kind: passenger.kind === 'delivery' ? 'delivery' : 'job',
     text: passenger.kind === 'delivery' ? `📦 طلب من ${passenger.shopName} يتوصل لـ ${passenger.dest}` : `${passenger.name} عايز يروح ${passenger.dest}`, stage: game.phase,
-    fare: Math.round(game.phase === 'dropoff' ? game.fare : (passenger.fareQuote ?? DATA.fareBase + roadDist(passenger.at, passenger.to) * DATA.farePerMeter)),
+    fare: Math.round(game.phase === 'dropoff' ? game.fare : passenger.fareQuote),
     pickupM: Math.round(roadDist(player.pos, passenger.at)),
     tripM: Math.round(roadDist(passenger.at, passenger.to)), dest: passenger.dest }); // بطاقة/إلغاء/أصوات مراحل للمشوار المستعاد
   return true;
@@ -1061,7 +1071,7 @@ function maybeOfferPassenger(dt) {
   if (offerCandidate.offered) { offerTimer = 2; return; }
   const pickupM = Math.round(roadDist(player.pos, offerCandidate.at));
   const tripM = Math.round(roadDist(offerCandidate.at, offerCandidate.to));
-  const fare = offerCandidate.fareQuote ?? Math.round(DATA.fareBase + roadDist(offerCandidate.at, offerCandidate.to) * DATA.farePerMeter);
+  const fare = offerCandidate.fareQuote; // r80 رقم العرض هو المجمد نفسه
   const etaMin = pickupM / 480; // كسر دقيقة: 35م مش «حوالي دقيقة»
   const relBearing = player.heading - Math.atan2(-(offerCandidate.at.x - player.pos.x), -(offerCandidate.at.z - player.pos.z)); // r76 إشارة معكوسة: راكب يمين العربية كان سهمه شمال
   const dirArrow = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][Math.round(((relBearing % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 4)) % 8]; // r70 اتجاه الراكب قبل القبول لا مسافة عمياء
@@ -1077,6 +1087,7 @@ function handleOfferResult(r) {
     if (game.passenger?.offerId === id) { const wasDropoff = game.phase === 'dropoff', wasDelivery = game.passenger.kind === 'delivery', alightAt = { x: player.pos.x, z: player.pos.z };
       clearPassenger(); if (wasDropoff && !wasDelivery) startAlighting(alightAt); // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
       const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
+    else if (offerCandidate?.offerId === id) { offerCandidate = null; schedulePassengerOffer(3); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد
     return;
   }
   if (!offerCandidate || offerCandidate.offerId !== id) return;
@@ -1124,11 +1135,18 @@ function payloadBody() {
           z: clean(game.passenger.to?.z, 'tripToZ', player.pos.z, -CITY / 2 - 10, CITY / 2 + 6) },
     tripDist: clean(game.tripDist, 'tripDist', 0, 0, 2000),
     comfort: clean(game.comfort, 'comfort', 100, 0, 100),
+    fareBaseFrozen: clean(game.passenger.fareBaseFrozen, 'fareBaseFrozen', DATA.fareBase, 0, 10000),
+    farePer: clean(game.passenger.farePer, 'farePer', DATA.farePerMeter, .0001, 135),
+    tipMaxPctFrozen: clean(game.passenger.tipMaxPctFrozen, 'tipMaxPctFrozen', DATA.tipMaxPct, 0, 100),
+    fareQuote: clean(game.passenger.fareQuote, 'fareQuote', 0, 0, 1e6),
+    fareCapFrozen: clean(game.passenger.fareCapFrozen, 'fareCapFrozen', 0, 0, 1e6), // r80 الشروط المجمدة تسافر مع الحفظ
     lineIdx: Math.floor(clean(game.passenger.lineIdx, 'lineIdx', 0, 0, 2)),
   } : (!game.started && restoredTripPending && restoredTrip ? { // r60: حفظ قبل بدء الوردية (حجم/كتم/شحن من الموبايل) لا يمسح مشوارًا مستعادًا لسه ما اتطبقش
     idx: restoredTrip.idx, kind: restoredTrip.kind, shopName: restoredTrip.shopName, offerId: restoredTrip.offerId ?? '', phase: restoredTrip.phase,
     at: { ...restoredTrip.at }, to: { ...restoredTrip.to },
     tripDist: restoredTrip.tripDist, comfort: restoredTrip.comfort, lineIdx: restoredTrip.lineIdx,
+    fareBaseFrozen: restoredTrip.fareBaseFrozen, farePer: restoredTrip.farePer,
+    tipMaxPctFrozen: restoredTrip.tipMaxPctFrozen, fareQuote: restoredTrip.fareQuote, fareCapFrozen: restoredTrip.fareCapFrozen,
   } : null);
   const preStartFoot = !game.started && save.heroMode === 'foot'; // وبطل على رجليه قبل البدء لا يرجع سايقًا عند (0,0) بحفظ مبكر
   const savedHero = preStartFoot && save.hero && typeof save.hero === 'object' && !Array.isArray(save.hero) ? save.hero : h;
@@ -1168,6 +1186,8 @@ function rememberPayload(body) {
   payloadBody.lastGood = { ...body, tripAtX: body.trip?.at.x, tripAtZ: body.trip?.at.z,
     tripToX: body.trip?.to.x, tripToZ: body.trip?.to.z, tripDist: body.trip?.tripDist,
     comfort: body.trip?.comfort, lineIdx: body.trip?.lineIdx,
+    fareBaseFrozen: body.trip?.fareBaseFrozen, farePer: body.trip?.farePer,
+    tipMaxPctFrozen: body.trip?.tipMaxPctFrozen, fareQuote: body.trip?.fareQuote, fareCapFrozen: body.trip?.fareCapFrozen,
     posX: body.pos.x, posZ: body.pos.z, heroX: body.hero.x, heroZ: body.hero.z, heroStamina: body.hero.stamina }; // r73 تعب NaN كان يتحفظ طاقة كاملة لغياب heroStamina من الذاكرة
 }
 function markSaveStale() {
@@ -1925,7 +1945,7 @@ function step(dt) {
       }
     }
     const moved = Math.hypot(player.pos.x - prevX, player.pos.z - prevZ);
-    if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = Math.min(game.fareCap, DATA.fareBase + game.tripDist * (game.passenger?.farePer ?? DATA.farePerMeter)); // r72 عداد الدليفري بسعره المعلن لا سعر الراكب
+    if (game.phase === 'dropoff') { game.tripDist += moved; game.fare = Math.min(game.fareCap, (game.passenger?.fareBaseFrozen ?? DATA.fareBase) + game.tripDist * (game.passenger?.farePer ?? DATA.farePerMeter)); // r80 عداد بالشروط المجمدة: economy متأخر لا يقفز به
       if (!fareCapWarned && Number.isFinite(game.fareCap) && game.fare >= game.fareCap - .01) {
         fareCapWarned = true; toast(`العداد وصل آخره للمشوار ده (${Math.round(game.fareCap)} ج) 🧭 كمّل للوجهة على طول`); } } // سقف معلن مرة لا وقوف صامت
     player.fuel = clamp(vehicle.fuelLiters / tankLiters(vehicle) * 100, 0, 100); // البنزين من خزان النموذج
@@ -2164,8 +2184,8 @@ function step(dt) {
     if (!foot && player.pos.distanceTo(P.at) < 8 && Math.abs(player.speed) >= 0.35)
       { const why = 'اقف خالص جنب المحل عشان تستلم الطلب 🛑'; if ($('objective').textContent !== why) $('objective').textContent = why; }
     if (!foot && player.pos.distanceTo(P.at) < 8 && Math.abs(player.speed) < 0.35) {
-      game.phase = 'dropoff'; game.tripDist = 0; game.fare = DATA.fareBase;
-      game.fareCap = (DATA.fareBase + roadDist(P.at, P.to) * P.farePer) * 1.10; fareCapWarned = false;
+      game.phase = 'dropoff'; game.tripDist = 0; game.fare = P.fareBaseFrozen;
+      game.fareCap = P.fareCapFrozen; fareCapWarned = false; // r80 سقف مجمد من العرض
       setBeacon(P.to, 0x69f0ae);
       $('objective').textContent = `📦 وصّل الطلب لـ ${P.dest} — العداد شغال`;
       $('jobText').textContent = `دليفري في الطريق: ${P.shopName} ← ${P.dest} — سقف العداد ${Math.round(game.fareCap)} ج`;
@@ -2195,8 +2215,8 @@ function step(dt) {
     if (!foot && player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35
         && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z)) { // راكب رصيف: نطاق أوسع، وبلا ركوب عبر ركن مبنى
       game.comfort = clamp(100 - player.damage * .3, 55, 100); // راحة تبدأ عند الركوب، وضرر العربية المتراكم يبان في راحة الراكب فالتصليح له مقابل
-      game.phase = 'dropoff'; game.tripDist = 0; game.fare = DATA.fareBase; // العداد ظاهر من أول المشوار
-      game.fareCap = (DATA.fareBase + roadDist(P.at, P.to) * DATA.farePerMeter) * 1.10; fareCapWarned = false; // r60: سقف بمسافة الطريق زي العرض والمستعاد — المستقيم كان تحت الأجرة المعروضة قطريًا ويقفز عند إعادة التحميل
+      game.phase = 'dropoff'; game.tripDist = 0; game.fare = P.fareBaseFrozen; // العداد ظاهر من أول المشوار وبشروط العرض المجمدة r80
+      game.fareCap = P.fareCapFrozen; fareCapWarned = false; // r60 سقف بمسافة الطريق + r80 مجمد لحظة العرض لا عند الركوب
       startBoarding(P.at); // يمشي للباب الخلفي ويقعد في الكنبة، لا يختفي
       setBeacon(P.to, 0x69f0ae);
       $('objective').textContent = `🧭 ودّي ${P.name} لـ ${P.dest} — العداد شغال`;
@@ -2213,8 +2233,8 @@ function step(dt) {
     if (player.pos.distanceTo(P.to) < 5.6 && Math.abs(player.speed) < 0.35
         && segClear(player.pos.x, player.pos.z, P.to.x, P.to.z)) { // نزول عند رصيف الوجهة لا عبر مبنى
       const fare = Math.round(game.fare);
-      const quoteFare = P.fareQuote ?? Math.round(DATA.fareBase + roadDist(P.at, P.to) * DATA.farePerMeter);
-      const tip = Math.round(Math.min(fare, quoteFare) * (game.comfort / 100) * DATA.tipMaxPct / 100); // r73 بقشيش على أجرة العرض لا المسقوفة: لفّة صغيرة كانت تزود الدفع فوق العرض
+      const quoteFare = P.fareQuote;
+      const tip = Math.round(Math.min(fare, quoteFare) * (game.comfort / 100) * (P.tipMaxPctFrozen ?? DATA.tipMaxPct) / 100); // r80 بقشيش بشروط العرض المجمدة // r73 بقشيش على أجرة العرض لا المسقوفة: لفّة صغيرة كانت تزود الدفع فوق العرض
       const stars = game.comfort > 82 ? 5 : game.comfort > 60 ? 4 : game.comfort > 38 ? 3 : 2;
       const payout = fare + tip;
       let debtPaid = 0;

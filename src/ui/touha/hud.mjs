@@ -40,8 +40,8 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone.tp-mounted::before{content:'📱 على المثبت';display:block;font-size:12px;font-weight:800;opacity:.85;margin-bottom:4px}
 #touha-phone .tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #touha-phone .tp-title{font-size:calc(18px*var(--tp-text,1));font-weight:800} /* r74 حجم خط وصول: متغير واحد يكبّر نص الموبايل/البانر/الشريط/الملاحة بلا كسر مواضع */
-#touha-phone .tp-batt{font-size:13px;opacity:.9}
-#touha-phone .tp-batt.low{color:#ff8a80;font-weight:700}
+#touha-phone .tp-batt{font-size:calc(13px*var(--tp-text,1));opacity:1} /* r80 بطارية تكبر مع خط الوصول لا أصغر نص في الترويسة */
+#touha-phone .tp-batt.low{color:#ffcdd2;font-weight:700} /* r80 تباين أسوأ حالة 6.97:1 فوق منطقة فاتحة لا 3.79 */
 #touha-phone .tp-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 #touha-phone button{min-height:48px;min-width:48px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;
  background:#10151ab8;color:#fff;font-size:calc(14px*var(--tp-text,1));font-weight:700;padding:8px 6px;position:relative} /* r76 زر تطبيق داكن فوق خلفية الصورة لا أبيض شفاف يضيع على سما فاتحة */

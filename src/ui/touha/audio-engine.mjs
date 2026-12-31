@@ -184,7 +184,7 @@ export function createAudioEngine(opts = {}) {
 
   function stopHornInner() {
     if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; }
-    if (!hornNode) return false;
+    if (!hornNode) { if (!hornWant && ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); return false; } // r80 سقف 10ث أوقف الكلاكس والأجواء مطرودة، ورفع الصوبع بعدها كان يرجع هنا فلا ترجع الأجواء للأبد
     const h = hornNode; hornNode = null;
     if (ctx && ctx.state && ctx.state !== 'running') { try { h.a.stop(); h.b?.stop(); } catch {}
       try { h.a.disconnect(); h.b?.disconnect(); h.bp?.disconnect(); h.g.disconnect(); } catch {}

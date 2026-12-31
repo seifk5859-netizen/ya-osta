@@ -3164,7 +3164,7 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
   const fuelLine60 = idx60.split('\n').find(l => l.includes('vehicle.fuelLiters += d.buyL;'));
   ok(!!fuelLine60 && !fuelLine60.trimStart().startsWith('//'),
      'r60 direct fueling actually adds liters (was inside a comment: pay+debt, no fuel)');
-  ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.10') &&
+  ok(idx60.includes('roadDist(cand.at, cand.to) * cand.farePer) * 1.10') && idx60.includes('game.fareCap = P.fareCapFrozen') &&
      !idx60.includes('P.at.distanceTo(P.to) * DATA.farePerMeter'),
      'r62 pickup fare cap road distance x1.10, no 25% detour farm');
   ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('unchangedLoaded') && idx60.includes('!unchangedLoaded'),
@@ -4257,7 +4257,7 @@ console.log(`touha ui tests round72c: ${n}/${n} passed`);
 {
   const fs73 = await import('node:fs');
   const idx73 = fs73.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx73.includes('DATA.farePerMeter * 1.35') && !idx73.includes('DATA.farePerMeter * 1.2'),
+  ok(idx73.includes('}, 1.35); // r80 fareBase') && !idx73.includes('DATA.farePerMeter * 1.2'),
      'r73 delivery fare x1.35 not dominated x1.2');
   ok(idx73.includes('Math.min(fare, quoteFare)') && idx73.includes('heroStamina: body.hero.stamina')
      && idx73.includes('e.key === null') && idx73.includes('wOnRoad'),
@@ -4538,3 +4538,28 @@ console.log(`touha ui tests round78: ${n}/${n} passed`);
   ok(rr79.turnLean > 0, 'r79 turnLean positive turning right');
 }
 console.log(`touha ui tests round79: ${n}/${n} passed`);
+
+// جولة 80: تجميد شروط الأجرة + بطارية + صوت + عرض ملغي
+{
+  const fs80 = await import('node:fs');
+  const idx80 = fs80.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud80 = fs80.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const aud80 = fs80.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  ok(idx80.includes('function freezeFare(cand, mult = 1)') && idx80.includes('cand.fareBaseFrozen = DATA.fareBase')
+     && idx80.includes('cand.tipMaxPctFrozen = DATA.tipMaxPct') && idx80.includes('cand.fareCapFrozen'),
+     'r80 fare terms frozen at offer (base/per/tip/quote/cap)');
+  ok(!idx80.includes('game.fare = DATA.fareBase') && !idx80.includes('DATA.fareBase + game.tripDist')
+     && idx80.includes('passenger.fareBaseFrozen + game.tripDist * passenger.farePer')
+     && idx80.includes('(P.tipMaxPctFrozen ?? DATA.tipMaxPct)'),
+     'r80 meter/cap/tip never reprice from live DATA after acceptance');
+  ok(idx80.includes('fareBaseFrozen: clean(game.passenger.fareBaseFrozen') && idx80.includes('fareCapFrozen: restoredTrip.fareCapFrozen')
+     && idx80.includes('farePer: body.trip?.farePer'),
+     'r80 frozen terms persist + restore + rememberPayload');
+  ok(idx80.includes('else if (offerCandidate?.offerId === id) { offerCandidate = null; schedulePassengerOffer(3); }'),
+     'r80 cancelled pending offer does not lock offers forever');
+  ok(hud80.includes('.tp-batt{font-size:calc(13px*var(--tp-text,1));opacity:1}') && hud80.includes('.tp-batt.low{color:#ffcdd2'),
+     'r80 battery scales with text size + contrast');
+  ok(aud80.includes('if (!hornNode) { if (!hornWant && ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); return false; }'),
+     'r80 ambience revives after horn cap + release');
+}
+console.log(`touha ui tests round80: ${n}/${n} passed`);

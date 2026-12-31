@@ -1292,7 +1292,7 @@ console.log(`touha touch tests round75: ${n}/${n} passed`);
 {
   const fs76 = await import('node:fs');
   const src76 = fs76.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(src76.includes('buckets * 256') && src76.includes('state.firedSeq') && src76.includes('Math.max(-128, Math.min(128, prevDrag.dxLast))'),
+  ok(src76.includes("buckets += Math.min(15, state.edge[k].size)") && !src76.includes('buckets * 256') && src76.includes('state.firedSeq') && src76.includes('Math.max(-128, Math.min(128, prevDrag.dxLast))'),
      'r76 injective buckets + fired seq + clamped steer dead travel');
   const st76 = createTouchInput();
   reduceTouchEvent(st76, { type: 'down', pointerId: 7, control: 'gearUp' });
@@ -1322,3 +1322,12 @@ console.log(`touha touch tests round78: ${n}/${n} passed`);
 ok(interactCaption('بـ800ج + 200ج دين').includes('800+200'), 'r79 cash+debt caption keeps 800');
 ok(interactCaption('ركّب كاوتش بـ800ج + 200ج دين').includes('800+200'), 'r79 cash+debt with head');
 console.log(`touha touch tests round79: ${n}/${n} passed`);
+
+// جولة 80 لمس: توقيع emit نصي لا يفيض 2^53
+{
+  const fs80 = await import('node:fs');
+  const src80 = fs80.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src80.includes("let buckets = ''") && !src80.includes('buckets * 16') && !src80.includes('buckets * 256'),
+     'r80 emit signature is string, gear release visible with gas held');
+}
+console.log(`touha touch tests round80: ${n}/${n} passed`);
