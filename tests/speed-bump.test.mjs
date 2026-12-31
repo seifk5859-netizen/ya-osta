@@ -3,8 +3,9 @@
 // height field mirrors the visual boxes, each axle rises in turn,
 // wheels keep contact via suspension travel, grade resists the
 // climb but never traps a stopped car, and the body settles after.
-import { SPEED_BUMP, bumpHeightAt, bumpPoseAt, createBumpState, stepBumpPose, bumpWheelTravel }
+import { SPEED_BUMP, bumpHeightAt, bumpPoseAt, bumpRects, createBumpState, stepBumpPose, bumpWheelTravel }
   from "../src/vehicles/speed-bump.mjs";
+import { planSpeedBumps } from "../src/city/city.mjs"; // r240 contract: physics rects mirror Tamara's visual plan
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
@@ -71,6 +72,84 @@ for (const [label, speed] of [["crawl 5km/h", 5 / 3.6], ["30km/h", 30 / 3.6]]) {
   check(`${label}: wheels travel in arch`, peakTravel > (speed < 2 ? 0.02 : 0.05) && peakTravel <= 0.14);
   check(`${label}: tyre never sinks through bump`, worstSink <= 0.005);
   check(`${label}: settles to road level`, Math.abs(s.heave) < 0.002 && Math.abs(s.pitch) < 0.002);
+}
+
+// r240: Tamara's city bumps (seq1164) were visual only. Physics must
+// cover all ten, at her two-step heights, max (never sum) where they
+// stack over the older index boxes.
+const rcReal = [-180, -120, -60, 0, 60, 120, 180];
+{
+  const plan = planSpeedBumps();
+  check("r240 city plan has 10 bumps", plan.length === 10);
+  let covered = 0;
+  for (const bp of plan) {
+    // Probe the crown centre of each span the plan declares.
+    const spans = bp.axis === 'v' ? [[-6.4, -1.4], [1.4, 6.4]] : [[-6.4, 6.4]];
+    for (const [a, b] of spans) {
+      const off = (a + b) / 2;
+      const x = bp.axis === 'v' ? bp.road + off : bp.along;
+      const z = bp.axis === 'v' ? bp.along : bp.road + off;
+      if (near(bumpHeightAt(x, z, rcReal, 0), 0.14, 1e-9)) covered++;
+    }
+  }
+  check("r240 every city bump crown has physics at .14", covered === 14);
+  // Two steps, not a .14 plateau: .4 m off centre along travel is base.
+  check("r240 avenue base step .07", near(bumpHeightAt(3.9, -150 + 0.4, rcReal, 0), 0.07, 1e-9));
+  check("r240 cross base step .07", near(bumpHeightAt(-30 + 0.4, 60, rcReal, 0), 0.07, 1e-9));
+  check("r240 cross span offset stays crown", near(bumpHeightAt(-30, 60 + 0.4, rcReal, 0), 0.14, 1e-9));
+  // Stacked spots: max .14, never .12+.14=.26.
+  check("r240 stacked bump is max not sum", near(bumpHeightAt(3.9, 30, rcReal, 0), 0.14, 1e-9));
+  // Median gap stays open; feather does not bridge it.
+  check("r240 median gap has no physics", bumpHeightAt(0, 30, rcReal, 0) === 0
+    && bumpHeightAt(0, -150, rcReal, 0) === 0);
+  // Rect count: legacy + 28 city rects (4 avenue x2 spans x2 steps + 6 cross x2).
+  check("r240 rect list carries city steps", bumpRects(rcReal, 0).filter(r => r[4] === 0.14).length === 14);
+}
+// Crossings: cross road eastward and avenue at z=-150, crawl..50 km/h,
+// body climbs, tyre never sinks (roll included in corners), settles.
+for (const [label, poseAt, from, to, stepSign] of [
+  ["cross z=60", (x) => bumpPoseAt(x, 60, -Math.PI / 2, rcReal, 0), -38, -22, 1],
+  ["avenue z=-150", (z) => bumpPoseAt(3.9, z, 0, rcReal, 0), -142, -158, -1],
+]) {
+  for (const kmh of [5, 30, 50]) {
+    const speed = kmh / 3.6, s = createBumpState();
+    let peak = 0, worstSink = 0, maxRoll = 0;
+    for (let p = from; stepSign > 0 ? p <= to : p >= to; p += stepSign * speed / 60) {
+      const target = poseAt(p);
+      stepBumpPose(s, target, 1 / 60);
+      const travel = bumpWheelTravel(s, target);
+      const corners = [[1.35, -0.8], [1.35, 0.8], [-1.35, -0.8], [-1.35, 0.8]]
+        .map(([a, sd]) => s.heave + Math.sin(s.pitch) * a + Math.sin(s.roll) * sd);
+      for (let i = 0; i < 4; i++)
+        worstSink = Math.max(worstSink, target.contacts[i] - corners[i] - travel[i]);
+      peak = Math.max(peak, s.heave); maxRoll = Math.max(maxRoll, Math.abs(s.roll));
+    }
+    check(`r240 ${label} ${kmh}km/h climbs`, peak > 0.04);
+    check(`r240 ${label} ${kmh}km/h tyre never sinks`, worstSink <= 0.005);
+    check(`r240 ${label} ${kmh}km/h roll under cap`, maxRoll < 0.09);
+  }
+  // Grade both ways, never a trap.
+  let gMax = 0, gMin = 0;
+  for (let p = from; stepSign > 0 ? p <= to : p >= to; p += stepSign * 0.01) {
+    const g = poseAt(p).grade; gMax = Math.max(gMax, g); gMin = Math.min(gMin, g);
+  }
+  check(`r240 ${label} grade resists and returns, no trap`,
+    gMax > 0.05 && gMin < -0.05 && gMax < 0.25 && gMin > -0.25);
+}
+// One side on the avenue strip (other in the median gap): rolls, no sink.
+{
+  const s = createBumpState(); let worstSink = 0, maxRoll = 0;
+  for (let z = 38; z >= 22; z -= (15 / 3.6) / 60) {
+    const target = bumpPoseAt(1.0, z, 0, rcReal, 0);
+    stepBumpPose(s, target, 1 / 60);
+    const travel = bumpWheelTravel(s, target);
+    const corners = [[1.35, -0.8], [1.35, 0.8], [-1.35, -0.8], [-1.35, 0.8]]
+      .map(([a, sd]) => s.heave + Math.sin(s.pitch) * a + Math.sin(s.roll) * sd);
+    for (let i = 0; i < 4; i++)
+      worstSink = Math.max(worstSink, target.contacts[i] - corners[i] - travel[i]);
+    maxRoll = Math.max(maxRoll, Math.abs(s.roll));
+  }
+  check("r240 one-side strip rolls without sinking", maxRoll > 0.02 && maxRoll < 0.09 && worstSink <= 0.005);
 }
 
 console.log(`${pass} passed, ${fail} failed`);
