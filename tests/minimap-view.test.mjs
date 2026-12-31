@@ -66,7 +66,14 @@ test('route follows streets to the target, never through blocks', () => {
 test('index.html wires tracking minimap + route and smaller short-landscape HUD', () => {
   const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(src.includes("from './src/roads/minimap-view.mjs'"), 'module wired, not dead code');
-  assert.ok(src.includes('planRoutePoints(actor, target, roadCenters)'), 'route drawn to live target');
+  assert.ok(src.includes('planRoutePoints(actor, target, roadCenters, routeOpts)'), 'route drawn to live target');
+  // الاتجاه الفعلي من player.heading نفسه (لا heading البطل ولا ثابت)، والسرعة
+  // بإشارتها، وفتحات جزيرة x=0 الحقيقية؛ ماشيًا بلا قيد اتجاه
+  assert.ok(src.includes('forward: { x: -Math.sin(player.heading), z: -Math.cos(player.heading) }'),
+    'route forward is the car nose, same vector as the heading tick');
+  assert.ok(src.includes('speed: player.speed, uTurnOpenings: medianPlan.openings'),
+    'signed speed + real median openings wired');
+  assert.ok(src.includes('const routeOpts = foot ? null :'), 'foot route unconstrained');
   assert.ok(src.includes('minimapView(actor, minimapViewM)'), 'window follows actor');
   assert.ok(src.includes('drawImage(minimapStatic,'), 'static layer cropped, not redrawn per frame');
   // HUD أصغر في landscape قصير (موبايل بالعرض): خريطة/عداد/لوحة أصغر من 96/82/210
@@ -76,4 +83,96 @@ test('index.html wires tracking minimap + route and smaller short-landscape HUD'
   // لا كسر لواجهات توحة: ملفاتها لم تُلمس من هذا الباتش (فحص نصي للتجاوزات الباقية)
   const touch = readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
   assert.ok(touch.includes('#minimap{width:64px!important'), 'touha narrow-landscape override intact');
+});
+
+const has = (pts, x, z) => pts.some(p => Math.abs(p.x - x) < 0.01 && Math.abs(p.z - z) < 0.01);
+// أول قطعة على الشارع بعد إسقاط البداية: اتجاهها هو ما يطلبه الخط من السواق
+const firstRoadDir = pts => {
+  const a = pts[1], b = pts[2];
+  return { x: Math.sign(b.x - a.x), z: Math.sign(b.z - a.z) };
+};
+
+test('route respects car heading: moving car is never told to reverse-turn at once', () => {
+  const north = { forward: { x: 0, z: -1 }, speed: 8 };
+  // هدف ورا العربية على نفس الشارع وهي ماشية شمالًا: يكمل للتقاطع اللي قدامه
+  // ويلف هناك ويرجع، لا خط جنوبًا فورًا من مكانه
+  const behind = planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 86 }, CENTERS, north);
+  assert.deepEqual(firstRoadDir(behind), { x: 0, z: -1 }, 'continues forward first');
+  assert.ok(has(behind, 60, 0), 'turns at the junction ahead');
+  assert.deepEqual(behind.at(-1), { x: 63.4, z: 86 });
+  // هدف قدام: مباشر بلا لفة ولا نتوء للتقاطع
+  const ahead = planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: -86 }, CENTERS, north);
+  assert.deepEqual(firstRoadDir(ahead), { x: 0, z: -1 });
+  assert.ok(!has(ahead, 60, 0) || routeLength(ahead) <= 120, 'ahead stays direct');
+  assert.ok(routeLength(ahead) <= 120);
+  // هدف على شارع عرضي وراه: للأمام ثم حول البلوك، لا عكس فوري
+  const cross = planRoutePoints({ x: 63.4, z: 26 }, { x: 123, z: 86 }, CENTERS, north);
+  assert.deepEqual(firstRoadDir(cross), { x: 0, z: -1 });
+  assert.ok(has(cross, 120, 0), 'loops around the block ahead');
+  // شرقًا على شارع أفقي وهدف وراه غربًا: نفس القاعدة بمحور تاني
+  const east = planRoutePoints({ x: 26, z: 63.4 }, { x: -86, z: 63.4 }, CENTERS,
+    { forward: { x: 1, z: 0 }, speed: 8 });
+  assert.deepEqual(firstRoadDir(east), { x: 1, z: 0 });
+  assert.ok(has(east, 60, 60), 'turns at junction ahead (east)');
+  // وهي بتعدي تقاطع في حارتها الشمالية لا تُسقَط على الشارع العرضي الأقرب
+  // لمركزه فيظهر لف مستحيل في أمتار: يكمل للتقاطع نفسه ويلف عنده
+  const crossing = planRoutePoints({ x: 63.4, z: 1 }, { x: 63.4, z: 60 }, CENTERS, north);
+  assert.deepEqual(firstRoadDir(crossing), { x: 0, z: -1 }, 'lane road wins while crossing');
+  assert.ok(has(crossing, 60, 0));
+  // اتجاه قطري أثناء لفة: القطعة الشمالية لا تُعاقَب كعكس
+  const diag = planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 86 }, CENTERS,
+    { forward: { x: 0.7, z: -0.7 }, speed: 8 });
+  assert.ok(has(diag, 60, 0), 'diagonal heading still goes forward to junction');
+  // بلا forward (مشي/نداء قديم): الأقصر كما في r125، وforward فاسد لا يكسر
+  const foot = planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 86 }, CENTERS);
+  assert.deepEqual(firstRoadDir(foot), { x: 0, z: 1 }, 'unconstrained stays shortest');
+  assert.deepEqual(planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 86 }, CENTERS,
+    { forward: { x: NaN, z: 0 }, speed: 8 }), foot);
+  // سرعة فاسدة مع اتجاه صالح: افتراض ماشية، لا طلب عكسي
+  assert.ok(has(planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 86 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: NaN }), 60, 0));
+  // حتمية مع الاتجاه
+  assert.deepEqual(planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 86 }, CENTERS, north), behind);
+});
+
+test('u-turn happens at an opening or road end when that is the forward option', () => {
+  const openings = [{ x: 0, z: -30 }, { x: 0, z: 90 }]; // فتحتا جزيرة x=0 الحقيقيتان
+  // شمالًا على المحور وهدف وراه: الفتحة اللي قدامه أقرب من التقاطع اللي بعدها
+  const viaOpening = planRoutePoints({ x: 3.4, z: -10 }, { x: 3.4, z: 30 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: 8, uTurnOpenings: openings });
+  assert.deepEqual(firstRoadDir(viaOpening), { x: 0, z: -1 });
+  assert.ok(has(viaOpening, 0, -30), 'turns at the median opening ahead');
+  assert.ok(!has(viaOpening, 0, -60), 'does not overshoot to the far junction');
+  // بلا بيانات فتحات يلف عند التقاطع اللي قدامه بدل العكس الفوري برضه
+  const viaJunction = planRoutePoints({ x: 3.4, z: -10 }, { x: 3.4, z: 30 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: 8 });
+  assert.ok(has(viaJunction, 0, -60));
+  // طالع بره آخر تقاطع لنهاية الأسفلت وهدف وراه: يكمل لنهاية الشارع ويلف
+  const roadEnd = planRoutePoints({ x: 63.4, z: 184 }, { x: 63.4, z: 120 }, CENTERS,
+    { forward: { x: 0, z: 1 }, speed: 8 });
+  assert.deepEqual(firstRoadDir(roadEnd), { x: 0, z: 1 }, 'continues to road end');
+  assert.ok(has(roadEnd, 60, 187), 'turnaround point at asphalt end');
+  // فتحة فاسدة/بره الشبكة تُتجاهل ولا تكسر المسار
+  const bad = planRoutePoints({ x: 3.4, z: -10 }, { x: 3.4, z: 30 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: 8, uTurnOpenings: [{ x: NaN, z: 0 }, { x: 33, z: 33 }, null] });
+  assert.ok(has(bad, 0, -60), 'bad openings ignored, junction fallback');
+});
+
+test('stopped car may u-turn in place, except across the median mid-block', () => {
+  const openings = [{ x: 0, z: -30 }, { x: 0, z: 90 }];
+  // واقف وهدف قريب وراه على شارع بلا جزيرة: يوتيرن في مكانه أصدق من لفة بلوك
+  const stopped = planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 36 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: 0 });
+  assert.deepEqual(firstRoadDir(stopped), { x: 0, z: 1 });
+  assert.ok(routeLength(stopped) <= 20, 'stopped u-turn stays short');
+  // راجع ريفرس أصلًا: نفس معاملة الواقف لا عقوبة ماشي للأمام
+  assert.deepEqual(planRoutePoints({ x: 63.4, z: 26 }, { x: 63.4, z: 36 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: -2 }), stopped);
+  // واقف على محور الجزيرة وهدف الناحية التانية منتصف بلوك: العبور المباشر
+  // يخبط الجزيرة، فالمسار يروح للتقاطع اللي قدامه ويرجع الناحية التانية
+  const median = planRoutePoints({ x: 3.4, z: 30 }, { x: -3.4, z: 30 }, CENTERS,
+    { forward: { x: 0, z: -1 }, speed: 0, uTurnOpenings: openings });
+  assert.deepEqual(firstRoadDir(median), { x: 0, z: -1 });
+  assert.ok(has(median, 0, 0), 'crosses at junction, not through median');
+  assert.ok(routeLength(median) > 50);
 });

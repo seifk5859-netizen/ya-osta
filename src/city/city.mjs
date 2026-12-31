@@ -403,23 +403,84 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const detail = new THREE.Group(); detail.name = 'city-detail'; group.add(detail);
   let drawCalls = 0, triangles = 0;
   const dummy = new THREE.Object3D();
-  const inst = (geo, mat, mats, { shadow = false, receive = false, colors = null, parent = group } = {}) => {
+  // تقسيم مكاني (شريحة أداء Low): أثقل buckets كانت مدمجة على مستوى
+  // المدينة كلها فكرة إحاطتها ~250م والـfrustum لا يحجبها أبدًا، فيُرسَم
+  // كل مثلثاتها كل فريم مهما كان اتجاه الكاميرا. دلوقتي تتقسم خلايا
+  // 120م (3x3 على المدينة + صف كورنيش) فيحجب الـfrustum ما خلف
+  // الكاميرا/جانبها، وفي Low تُخفى الخلية كلها لو أقرب نقطة فيها أبعد
+  // من حد نوعها (updateCulling تحت) — حد سخي 210م فوق ضباب Low
+  // (95..330م) فلا فراغ بصري: الفتحات/الترم عند 210م أصلًا
+  // ~50% ضباب وأصغر من بكسل. الثمن draw calls مرسومة أكثر بقليل
+  // (خلية مرئية لكل bucket بدل واحد) مقابل مثلثات مرسومة أقل بكثير؛
+  // لذلك التقسيم للأثقل فقط (فتحات/ترم، وتفاصيل بلكونة/تجويف مخفية
+  // في Low أصلًا) لا لكل bucket صغير. الأرقام في tests/city.test.mjs.
+  // المباني/الطرق/الأسطح بلا تقسيم: صورة المدينة البعيدة تفضل كاملة.
+  const CELL = 120, chunks = [];
+  let quality = 'high', cullAt = null;
+  const cellOf = (x, z) => [Math.floor((x + 180) / CELL), Math.floor((z + 180) / CELL)];
+  const registerChunk = (mesh, cx, cz, kind, tris, limit, detailChunk = false) => {
+    mesh.name = `chunk-${kind}-${cx}-${cz}`;
+    chunks.push({ mesh, cx, cz, kind, tris, limit, detail: detailChunk });
+    return mesh;
+  };
+  // إخفاء مسافة Low فقط؛ في medium/high كل الخلايا ظاهرة والـfrustum
+  // وحده يحجب. يُستدعى من onBeforeRender الأرض بموضع الكاميرا (بلا
+  // تعديل مضيف) أو مباشرة من المضيف/الاختبار. يرجع عدّاد الخلايا
+  // والمثلثات الظاهرة بالمسافة (قبل حجب frustum الإضافي).
+  const updateCulling = (x, z) => {
+    cullAt = [x, z];
+    let visibleChunks = 0, visibleTris = 0, chunkTris = 0;
+    for (const c of chunks) {
+      if (!(quality === 'low' && c.detail)) chunkTris += c.tris;
+      const x0 = c.cx * CELL - 180, z0 = c.cz * CELL - 180;
+      const dx = Math.max(x0 - x, 0, x - (x0 + CELL));
+      const dz = Math.max(z0 - z, 0, z - (z0 + CELL));
+      c.mesh.visible = quality !== 'low' || Math.hypot(dx, dz) <= c.limit;
+      if (c.mesh.visible && !(quality === 'low' && c.detail)) {
+        visibleChunks++; visibleTris += c.tris;
+      }
+    }
+    return { visibleChunks, totalChunks: chunks.length, visibleTris, chunkTris };
+  };
+  const inst = (geo, mat, mats, { shadow = false, receive = false, colors = null,
+      parent = group, chunkKind = null, chunkLimit = 210 } = {}) => {
     if (!mats.length) return null;
-    const m = new THREE.InstancedMesh(geo, mat, mats.length);
-    mats.forEach((mtx, i) => { m.setMatrixAt(i, mtx); if (colors) m.setColorAt(i, colors[i]); });
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    m.computeBoundingSphere?.(); // frustum صحيح لباكت على مستوى المدينة كلها
-    m.castShadow = shadow; m.receiveShadow = receive;
-    m.matrixAutoUpdate = false;
-    parent.add(m); drawCalls++;
     const idx = geo.index ? geo.index.count : geo.attributes.position.count;
-    triangles += (idx / 3) * mats.length;
-    return m;
+    const per = idx / 3;
+    triangles += per * mats.length;
+    // تقسيم حسب خلية موضع كل instance (M يوسم المصفوفة بموضعها)؛
+    // بلا وسم (لا يحدث في البناء الحالي) يرجع bucket واحدًا آمنًا.
+    let groups = [[null, mats, colors]];
+    if (chunkKind && mats.every(m => typeof m._px === 'number')) {
+      const byCell = new Map();
+      mats.forEach((mtx, i) => {
+        const [cx, cz] = cellOf(mtx._px, mtx._pz), key = cx + ',' + cz;
+        if (!byCell.has(key)) byCell.set(key, [cx, cz, [], []]);
+        const g = byCell.get(key); g[2].push(mtx); if (colors) g[3].push(colors[i]);
+      });
+      groups = [...byCell.values()].map(([cx, cz, ms, cs]) =>
+        [[cx, cz], ms, colors ? cs : null]);
+    }
+    const made = groups.map(([cell, ms, cs]) => {
+      const m = new THREE.InstancedMesh(geo, mat, ms.length);
+      ms.forEach((mtx, i) => { m.setMatrixAt(i, mtx); if (cs) m.setColorAt(i, cs[i]); });
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.computeBoundingSphere?.(); // كرة إحاطة الخلية: frustum يحجب البعيد/الخلفي
+      m.castShadow = shadow; m.receiveShadow = receive;
+      m.matrixAutoUpdate = false;
+      parent.add(m); drawCalls++;
+      if (cell) registerChunk(m, cell[0], cell[1], chunkKind, per * ms.length,
+        chunkLimit, parent === detail);
+      return m;
+    });
+    return made.length === 1 ? made[0] : made;
   };
   const M = (x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) => {
     dummy.position.set(x, y, z); dummy.scale.set(sx, sy, sz);
-    dummy.rotation.set(rx, ry, rz); dummy.updateMatrix(); return dummy.matrix.clone();
+    dummy.rotation.set(rx, ry, rz); dummy.updateMatrix();
+    const m = dummy.matrix.clone(); m._px = x; m._pz = z; // وسم خلية التقسيم
+    return m;
   };
   const std = o => new THREE.MeshStandardMaterial(o);
   // تكستشرات AI WebP لتمارا (seq466/467، حزمة p): تحميل غير متزامن، والخامة
@@ -503,6 +564,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 240, CITY_SIZE + 144),
     std({ color: 0xb8a888, roughness: 1 })), 2);
   ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.05, 48); ground.receiveShadow = true;
+  // محرك إخفاء مسافة Low: الأرض ظاهرة دائمًا، فمنها نقرأ موضع
+  // الكاميرا كلما تحركت >10م ونحدّث رؤية الخلايا (يسري الفريم
+  // التالي لأن قائمة الرسم بُنيت أصلًا؛ حد 210م+ وهسترة 10م فلا
+  // وميض عند الحافة). بلا أي تعديل في index/المضيف.
+  ground.onBeforeRender = (renderer, scene, camera) => {
+    if (quality !== 'low' || !camera?.position) return;
+    const { x, z } = camera.position;
+    if (!cullAt || Math.hypot(x - cullAt[0], z - cullAt[1]) > 10) updateCulling(x, z);
+  };
   const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(1400, 420),
     std({ color: 0x1478a8, roughness: .25, metalness: .1 })), 2); // معتم: لا مزج شفافية على أكبر سطح
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.4, -CITY_SIZE / 2 - 235);
@@ -510,7 +580,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // في bucket الأرصفة تحت بدل Mesh مستقل: تعويض draw call الـspillMat
   // (قرار رفاعي seq410: سقف 43 هو المعتمد) بلا أي تغيير بصري.
   // جدار بحري + درابزين + رغوة شاطئ: حتمي بلا rnd، فتحة عند مدخل جسر الكورنيش x=-60
-  pushTrim(M(0, -0.1, -204.7, CITY_SIZE + 160, 1.2, .6), new THREE.Color(0x9a8f7a)); // جدار بحري في trim
+  // جدار بحري في trim مقسّم 5 قطع: قطعة واحدة 520م مركزها خلية
+  // واحدة كانت ستختفي من طرف الكورنيش عند إخفاء خلية مركزها.
+  for (const wx of [-208, -104, 0, 104, 208])
+    pushTrim(M(wx, -0.1, -204.7, 104, 1.2, .6), new THREE.Color(0x9a8f7a));
   const railMatC = std({ color: 0x546e7a, roughness: .45, metalness: .55 });
   const postMats = [];
   for (let x = -260; x <= 260; x += 4) if (Math.abs(x + 60) > 4) postMats.push(M(x, .85, -203.4, .09, .7, .09));
@@ -521,13 +594,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // شاطئ رملي منحني + رغوة تتبع الانحناء + أقواس بلاط على بلاطة
   // الكورنيش (وردية ليل): كلها صناديق trim قائمة فصفر draw calls
   // جديدة، وخط الرغوة المستقيم القديم (Mesh شفاف مستقل) اتشال
-  // فالمدينة -1 draw call. الرمل مايل من قمة .38م خلف الجدار
-  // (قمته .5م) لحافة -.12م فوق البحر (-.4م)، والرغوة شريط معتم
+  // فالمدينة -1 draw call. الرمل مايل من قمة .72م خلف الجدار
+  // (قمته .5م) فيبان من كاميرا واطية، لحافة -.1م فوق البحر (-.4م)، والرغوة شريط معتم
   // رفيع عند خط الشاطئ نفسه لا خط مستقيم يقطع الخلجان.
   const SAND_C = [0xe3c98f, 0xdbbd7f, 0xe9d29c];
   beach.segments.forEach((sg, i) => {
-    pushTrim(M(sg.x, -0.145, sg.z, 13.6, .55, sg.depth, sg.ry,
-      -Math.atan(.5 / sg.depth)), new THREE.Color(SAND_C[i % 3]));
+    pushTrim(M(sg.x, 0.03, sg.z, 13.6, .55, sg.depth, sg.ry,
+      -Math.atan(.85 / sg.depth)), new THREE.Color(SAND_C[i % 3]));
     pushTrim(M(sg.x, -0.30, sg.shore - .2, 13.6, .07, 1.0, sg.ry),
       new THREE.Color(0xeaf6fb)); // رغوة منحنية في trim
   });
@@ -678,7 +751,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     inst(unit, std({ roughness: .85, vertexColors: true }),
       plan.balconies.map(bl => M(bl.x, bl.y, bl.z, 1, 1, 1, ryOf[bl.face])),
-      { parent: detail }); // بلا castShadow: توفير تمريرة الظل
+      { parent: detail, chunkKind: 'balcony', chunkLimit: 210 }); // بلا castShadow: توفير تمريرة الظل
   }
   for (const b of plan.buildings) {
     const dir = FACE_DIR[b.face], tan = [dir[1], -dir[0]];
@@ -828,7 +901,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       trunkMats, { shadow: true, colors: trunkColors });
     inst(new THREE.ConeGeometry(.5, 3.4, 5), std({ roughness: .9, flatShading: true }),
       frondMats, { colors: frondColors });
-    inst(new THREE.SphereGeometry(.32, 6, 5), std({ roughness: .85 }),
+    // قلب النخلة كرة ~1م تحت السعف: 5x4 بدل 6x5 (-18 مثلثًا/نخلة)
+    inst(new THREE.SphereGeometry(.32, 5, 4), std({ roughness: .85 }),
       crownMats, { colors: crownColors });
   }
   yield (prog = 0.62); // نخل خلص
@@ -849,7 +923,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   for (let x = -176; x <= 176; x += 32) cornicheLampX.push(x);
   inst(new THREE.CylinderGeometry(.09, .11, 6.5, 6), lampMat,
     [...lampPoleMats, ...cornicheLampX.map(x => M(x, 3.25 + .5, -190.5))]);
-  inst(new THREE.SphereGeometry(.24, 8, 6), lampGlowMat,
+  // كرة لمبة قطرها .48م: 6x5 بدل 8x6 (-32 مثلثًا/عمود) بلا فرق مرئي
+  inst(new THREE.SphereGeometry(.24, 6, 5), lampGlowMat,
     [...lampGlobeMats, ...cornicheLampX.map(x => M(x, 7.1, -190.5))]);
   const cornicheBenchMats = [];
   for (let x = -168; x <= 168; x += 24) if (Math.abs(x + 60) > 8) {
@@ -1584,14 +1659,32 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         if (o.kind === 'door') rect(revealQ, .07, o.h, .04, dark); // قائم باب البلكونة
       }
     }
-    add(new THREE.Mesh(yield* quadGeoSteps(glassQ),
-      std({ roughness: .35, metalness: .1, vertexColors: true })), glassQ.length * 2)
-      .receiveShadow = true;
+    // الفتحات أثقل bucket في Low (زجاج/إطار ~37k مثلث): تقسيم
+    // quads على خلايا 120م بمركز كل quad، فالـfrustum يحجب واجهات
+    // خلف الكاميرا وإخفاء مسافة Low يطفي الصف البعيد. نفس الـquads
+    // والخامات حرفيًا، صفر تغيير بصري داخل الحد.
+    const quadChunks = function* (quads, mat, kind, parent) {
+      const byCell = new Map();
+      for (const q of quads) {
+        const [cx, cz] = cellOf((q[0][0] + q[2][0]) / 2, (q[0][2] + q[2][2]) / 2);
+        const key = cx + ',' + cz;
+        if (!byCell.has(key)) byCell.set(key, [cx, cz, []]);
+        byCell.get(key)[2].push(q);
+      }
+      for (const [cx, cz, qs] of byCell.values()) {
+        const mesh = new THREE.Mesh(yield* quadGeoSteps(qs), mat);
+        mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+        mesh.geometry?.computeBoundingSphere?.();
+        parent.add(mesh); drawCalls++; triangles += qs.length * 2;
+        registerChunk(mesh, cx, cz, kind, qs.length * 2, 210, parent === detail);
+      }
+    };
+    yield* quadChunks(glassQ,
+      std({ roughness: .35, metalness: .1, vertexColors: true }), 'opening', group);
+    // المضاء صغير (~3k) فتقسيمه يكلف draw calls أكثر مما يوفر
     add(new THREE.Mesh(yield* quadGeoSteps(litQ), lampGlowMat), litQ.length * 2);
-    const revealMesh = new THREE.Mesh(yield* quadGeoSteps(revealQ),
-      std({ roughness: .85, vertexColors: true }));
-    revealMesh.receiveShadow = true; revealMesh.matrixAutoUpdate = false;
-    detail.add(revealMesh); drawCalls++; triangles += revealQ.length * 2;
+    yield* quadChunks(revealQ,
+      std({ roughness: .85, vertexColors: true }), 'reveal', detail);
   }
 
   yield (prog = 0.96); // فتحات خلصت
@@ -1670,7 +1763,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const pavilion = add(new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 8), std({ color: 0xc62828, roughness: .7 })), 32);
   pavilion.position.set(-60, 5.4, -256);
 
-  inst(boxGeo, std({ roughness: .85 }), trimMats, { colors: trimColors, receive: true });
+  inst(boxGeo, std({ roughness: .85 }), trimMats,
+    { colors: trimColors, receive: true, chunkKind: 'trim', chunkLimit: 210 });
   // خامة انسكاب ضوء المحلات (سماح): emissive أبيض يضربه لون كل
   // instance خطيًا (لا تربيع اليافطة/الزجاج: نصف المقفول .3 يبقى
   // .3 لا .09، فحص agent04/07) فيتوهج كل محل بكلفنه ودرجته وتدرج
@@ -1716,6 +1810,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     roadTexture: 'assets/textures/road-asphalt.webp',
     sidewalkTexture: 'assets/textures/sidewalk-paving.webp',
     streetFurnitureTexture: 'assets/textures/street-furniture.webp',
+    chunks: chunks.length,
+    chunkTris: Math.round(chunks.filter(c => !c.detail)
+      .reduce((a, c) => a + c.tris, 0)),
+    cellSize: CELL,
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
@@ -1725,7 +1823,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   };
   return { group, detail, plan, stats, colliders: plan.colliders, shopSpots: plan.shopSpots,
     GAS: { x: gas.x - 16, z: gas.z - 16 }, lampGlowMat, spillMat, sea, signMat: group.userData.signMat, glassMat: group.userData.glassMat,
-    setQuality(q) { detail.visible = q !== 'low'; },
+    updateCulling,
+    setQuality(q) { quality = q; detail.visible = q !== 'low';
+      if (q !== 'low') for (const c of chunks) c.mesh.visible = true;
+      else if (cullAt) updateCulling(cullAt[0], cullAt[1]); },
     // إعادة بناء بلا تسريب GPU: إلغاء المؤجل، إبطال الجيل، ثم dispose
     // لكل geometry/material/texture/instance buffers مرة واحدة (مكرر
     // آمن). بعدها مراجع المضيف (lampGlowMat/spillMat/sign/glass) ميتة

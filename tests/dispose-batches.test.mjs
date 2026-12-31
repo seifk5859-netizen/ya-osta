@@ -83,7 +83,9 @@ test('city builds in batches with monotonic progress, same draw calls', async ()
   assert.equal(progress.at(-1), 1);
   for (let i = 1; i < progress.length; i++)
     assert.ok(progress[i] > progress[i - 1], `progress ${progress}`);
-  assert.ok(city.stats.drawCalls <= 43, `drawCalls ${city.stats.drawCalls}`);
+  // 79 = meshes بعد تقسيم خلايا 120م (فتحات/ترم/بلكونة/تجويف)؛
+  // المرسوم فعليًا أقل مثلثات بالـfrustum/مسافة Low (city.test).
+  assert.ok(city.stats.drawCalls <= 79, `drawCalls ${city.stats.drawCalls}`);
   city.dispose();
 });
 

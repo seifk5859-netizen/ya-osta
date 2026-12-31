@@ -126,7 +126,7 @@ test('حتمية الفتحات/البلكونات مع البذرة', () => {
   assert.deepEqual(planCity(20261230).openings, plan.openings);
   assert.deepEqual(planCity(20261230).balconies, plan.balconies);
 });
-test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => {
+test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء مسافة Low', () => {
   class V3 { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
     set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}
     fromBufferAttribute(a,i){this.x=a.getX(i);this.y=a.getY(i);this.z=a.getZ(i);return this;}
@@ -157,10 +157,32 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   const city = buildCity(THREE, { seed: 20261230 });
   const count = o => { let n = 0; const walk = x => { if (x.visible === false) return;
     if (x.isMesh) n++; (x.children || []).forEach(walk); }; walk(o); return n; };
-  // وردية ليل: الشاطئ/الشماسي/الأقواس/الصناديق في buckets قائمة
-  // وخط الرغوة المستقيم اتشال، فالسقف نزل واحدًا عن 43/38 القديمين
-  city.setQuality('high'); assert.ok(count(city.group) <= 42, `high ${count(city.group)}`);
-  city.setQuality('low'); assert.ok(count(city.group) <= 36, `low ${count(city.group)}`);
+  // تقسيم مكاني 120م (شريحة أداء Low): أثقل buckets (فتحات/ترم +
+  // بلكونة/تجويف detail) لم تعد مدينة كاملة فالـfrustum يحجب خلف
+  // الكاميرا، وإخفاء مسافة Low يطفي الخلايا أبعد من 210م. عدد
+  // الـmeshes الكلي ارتفع (79) لكن المرسوم فعليًا أقل مثلثات
+  // بكثير: محاكاة frustum بورتريه مركز المدينة 110376 مثلثًا/36
+  // draw call قبلًا ← ~69956/45 بعدًا، وجنوب المدينة ~64788/42.
+  // السقوف هنا للعدد الكلي/الظاهر بالمسافة، لا ادعاء FPS.
+  city.setQuality('high'); assert.ok(count(city.group) <= 79, `high ${count(city.group)}`);
+  city.setQuality('low'); assert.ok(count(city.group) <= 57, `low ${count(city.group)}`);
+  assert.equal(city.stats.cellSize, 120);
+  assert.ok(city.stats.chunks >= 40, `chunks ${city.stats.chunks}`);
+  assert.ok(city.stats.chunkTris > 60000, `chunkTris ${city.stats.chunkTris}`);
+  // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
+  const center = city.updateCulling(0, 0);
+  assert.ok(center.visibleTris > center.chunkTris * .95,
+    `center ${center.visibleTris}/${center.chunkTris}`);
+  // حافة جنوبية: الصف الشمالي البعيد (>210م) مطفي في Low
+  const south = city.updateCulling(0, 170);
+  assert.ok(south.visibleTris < south.chunkTris * .7,
+    `south ${south.visibleTris}/${south.chunkTris}`);
+  assert.ok(count(city.group) <= 48, `low south visible ${count(city.group)}`);
+  // الرجوع لـhigh يعيد كل الخلايا (لا إخفاء مسافة خارج Low)
+  city.setQuality('high');
+  const highSouth = city.updateCulling(0, 170);
+  assert.equal(highSouth.visibleTris, highSouth.chunkTris);
+  city.setQuality('low');
   assert.equal(city.stats.beachSegs, 39);
   assert.equal(city.stats.umbrellas, 19);
   assert.equal(city.stats.cornicheScallopSegs, 63);

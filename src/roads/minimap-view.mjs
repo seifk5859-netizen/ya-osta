@@ -33,67 +33,194 @@ export function minimapEdgePoint(q, S = 264, inset = 14) {
 }
 
 // أقرب نقطة على أي شارع (عمودي x=مركز أو أفقي z=مركز، بطول الأسفلت ±187).
-function projectToRoad(p, centers, roadEnd = 187) {
+// مع forward وعربية على الأسفلت فعلًا (≤9م من مركز): الشارع الموازي لاتجاهها
+// يكسب ولو مركز الشارع العرضي أقرب لحظيًا — عربية شمالًا في حارة x=63.4 وهي
+// بتعدي تقاطع z=0 كانت تُسقَط على الشارع الأفقي فيضيع اتجاهها ويظهر لف
+// مستحيل في 3م. بره الأسفلت يفضل الأقرب كما هو (لا قطر عبر بلوك لشارع موازي).
+function projectToRoad(p, centers, roadEnd = 187, forward = null) {
   let best = null;
   for (const c of centers) {
-    const v = { x: c, z: clamp(p.z, -roadEnd, roadEnd) };
-    const h = { x: clamp(p.x, -roadEnd, roadEnd), z: c };
-    for (const q of [v, h]) {
+    const cand = [
+      { x: c, z: clamp(p.z, -roadEnd, roadEnd), axis: Math.abs(forward?.z ?? 1) },
+      { x: clamp(p.x, -roadEnd, roadEnd), z: c, axis: Math.abs(forward?.x ?? 1) },
+    ];
+    for (const q of cand) {
       const d = Math.hypot(p.x - q.x, p.z - q.z);
-      if (!best || d < best.d) best = { ...q, d };
+      const score = forward && d <= 9 ? d + (1 - q.axis) * 10 : d;
+      if (!best || score < best.score) best = { x: q.x, z: q.z, d, score };
     }
   }
   return best;
 }
 
-// مسار على شبكة الشوارع: من اللاعب لأقرب شارع، عبر التقاطعات (ديكسترا على
-// 7×7 تقاطع + نقطتي الإسقاط)، ثم للهدف. بيرجع نقاط عالم [{x,z}...] أو []
-// لمدخلات فاسدة. لا خط عبر بلوك مباني ولا ادّعاء ملاحة أدق من الشبكة.
-export function planRoutePoints(from, to, roadCenters) {
+// مسار على شبكة الشوارع: من اللاعب لأقرب شارع، عبر التقاطعات، ثم للهدف.
+// بيرجع نقاط عالم [{x,z}...] أو [] لمدخلات فاسدة. لا خط عبر بلوك مباني ولا
+// ادّعاء ملاحة أدق من الشبكة (خطوط مركزية، لا حارات/جانب رصيف).
+//
+// اتجاه السير (opts اختياري، غيابه = سلوك r125 الأقصر بلا اتجاه — للمشي):
+//   forward: {x,z} اتجاه وش العربية في العالم (المضيف يحوّل heading إليه،
+//            فلا التباس إشارة بين اتفاقيات السواق والبطل هنا).
+//   speed:   م/ث بإشارة على forward؛ غيابه/فساده مع forward = عربية ماشية
+//            (افتراض آمن لا يطلب عكسي). واقفة/راجعة ريفرس: يوتيرن فوري ممكن
+//            فيزيائيًا فيُسعَّر كمناورة بطيئة لا كمستحيل، ويقلّ تدرّجيًا مع
+//            السرعة بدل قفزة عند عتبة واحدة تقلّب الخط رايح جاي.
+//   uTurnOpenings: [{x,z}] فتحات يوتيرن حقيقية (جزيرة x=0 في index) تصبح
+//            عقد لفّ، ووجودها يعني محورها جزيرة: عكس فوري منتصف بلوك عليها
+//            ممنوع عمليًا (تصادم جزيرة) حتى لو واقف، إلا قرب تقاطع/فتحة.
+// ديكسترا على حالة (عقدة × اتجاه دخول) لا عقدة فقط، فتكلفة اللفة تُحسب:
+// مستقيم 0، لفة 90 صغيرة، يوتيرن عند تقاطع أغلى من فتحة/نهاية شارع، وأول
+// قطعة عكس forward وهي ماشية أغلى من أي لفة حول بلوك — فالخط يكمل للأمام
+// ويلف عند أول تقاطع/فتحة/نهاية شارع بدل ما يطلب لف عكسي فوري مستحيل.
+// العكس الفوري يفضل مخرجًا أخيرًا لو مفيش بديل (لا مسار فارغ أبدًا بسببه).
+const DIR_VEC = [[0, -1], [0, 1], [-1, 0], [1, 0]]; // شمال/جنوب/غرب/شرق عالم
+const TURN90_COST = 3;      // متر مكافئ: تفضيل لفات أقل عند تساوي الطول
+const UTURN_JUNCTION = 28;  // يوتيرن تقاطع: مناورة بطيئة لكنها مخرج شرعي
+const UTURN_OPENING = 20;   // فتحة/نهاية شارع مصممة للف: أرخص من تقاطع
+const REVERSE_STOPPED = 14; // واقف: يوتيرن في مكانه على شارع 14م ممكن
+const REVERSE_MOVING = 600; // ماشي: أغلى من لفة بلوك كاملة فلا يُختار إلا اضطرارًا
+const REVERSE_MEDIAN = 5000; // عكس عبر جزيرة منتصف بلوك: شبه ممنوع
+
+export function planRoutePoints(from, to, roadCenters, opts = {}) {
   if (!fin(from?.x) || !fin(from?.z) || !fin(to?.x) || !fin(to?.z)) return [];
-  const centers = (roadCenters || []).filter(fin).slice().sort((p, q) => p - q);
+  const centers = [...new Set((roadCenters || []).filter(fin))].sort((p, q) => p - q);
   if (!centers.length) return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }];
   if (Math.hypot(to.x - from.x, to.z - from.z) < 1) return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }];
-  const a = projectToRoad(from, centers), b = projectToRoad(to, centers);
-  // عقد: تقاطعات الشبكة ثم إسقاط البداية والهدف
-  const nodes = [];
-  for (const x of centers) for (const z of centers) nodes.push({ x, z });
-  const start = nodes.length; nodes.push({ x: a.x, z: a.z });
-  const goal = nodes.length; nodes.push({ x: b.x, z: b.z });
+  const ROAD_END = 187;
+  const o = opts && typeof opts === 'object' ? opts : {};
+  let forward = null;
+  if (fin(o.forward?.x) && fin(o.forward?.z)) {
+    const len = Math.hypot(o.forward.x, o.forward.z);
+    if (len > 0.01) forward = { x: o.forward.x / len, z: o.forward.z / len };
+  }
+  const a = projectToRoad(from, centers, ROAD_END, forward);
+  const b = projectToRoad(to, centers, ROAD_END);
+  const openings = (Array.isArray(o.uTurnOpenings) ? o.uTurnOpenings : [])
+    .filter(q => fin(q?.x) && fin(q?.z) && Math.abs(q.x) <= ROAD_END && Math.abs(q.z) <= ROAD_END &&
+      centers.some(c => Math.abs(q.x - c) < 0.01 || Math.abs(q.z - c) < 0.01) &&
+      !(centers.some(c => Math.abs(q.x - c) < 0.01) && centers.some(c => Math.abs(q.z - c) < 0.01)));
+  // فتحات على محور عمودي (x ثابت): جزيرة تمنع العكس منتصف البلوك بعيدًا عن
+  // خلوص تقاطع (12م، median.mjs) أو فجوة فتحة (±5م).
+  const medianBlockedAt = p => openings.some(q =>
+    Math.abs(p.x - q.x) < 0.01 &&
+    centers.every(c => Math.abs(p.z - c) > 12) &&
+    openings.every(r => Math.abs(r.x - q.x) > 0.01 || Math.abs(p.z - r.z) > 5));
+  const crossesMedian = medianBlockedAt(a) &&
+    openings.some(q => (from.x - q.x) * (to.x - q.x) < 0);
+  if (Math.hypot(a.x - b.x, a.z - b.z) < 0.01 && !crossesMedian)
+    return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }]; // نفس نقطة الشارع: عبور مباشر
+  // تكلفة أول قطعة عكس الاتجاه حسب السرعة الفعلية على forward
+  const effSpeed = fin(o.speed) ? Math.max(o.speed, 0) : 5;
+  const speedT = clamp((effSpeed - 0.5) / 4, 0, 1);
+  const reverseCost = medianBlockedAt(a) ? REVERSE_MEDIAN
+    : REVERSE_STOPPED + (REVERSE_MOVING - REVERSE_STOPPED) * speedT * speedT;
+
+  // عقد: تقاطعات الشبكة، إسقاطا البداية والهدف، فتحات اليوتيرن، ونهايتا
+  // شارع البداية (لفّ عند نهاية الأسفلت لو الاتجاه طالع بره آخر تقاطع).
+  const nodes = [], kinds = [];
+  const addNode = (x, z, kind) => { nodes.push({ x, z }); kinds.push(kind); return nodes.length - 1; };
+  for (const x of centers) for (const z of centers) addNode(x, z, 'junction');
+  const start = addNode(a.x, a.z, 'start');
+  const goal = addNode(b.x, b.z, 'goal');
+  const extra = [];
+  for (const q of openings)
+    if (!nodes.some(p => Math.abs(p.x - q.x) < 0.01 && Math.abs(p.z - q.z) < 0.01))
+      extra.push(addNode(q.x, q.z, 'opening'));
+  const onCenter = v => centers.some(c => Math.abs(v - c) < 0.01);
+  if (onCenter(a.x)) extra.push(addNode(a.x, -ROAD_END, 'roadEnd'), addNode(a.x, ROAD_END, 'roadEnd'));
+  if (onCenter(a.z)) extra.push(addNode(-ROAD_END, a.z, 'roadEnd'), addNode(ROAD_END, a.z, 'roadEnd'));
+
   const adj = nodes.map(() => []);
+  const dirOf = (i, j) => {
+    const dx = nodes[j].x - nodes[i].x, dz = nodes[j].z - nodes[i].z;
+    if (Math.abs(dx) < 0.01 && Math.abs(dz) < 0.01) return -1;
+    return Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? 0 : 1) : (dx < 0 ? 2 : 3);
+  };
   const link = (i, j) => {
+    if (i === j || dirOf(i, j) < 0) return;
+    if (adj[i].some(([v]) => v === j)) return;
     const w = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].z - nodes[j].z);
     adj[i].push([j, w]); adj[j].push([i, w]);
   };
-  const n = centers.length;
+  const n = centers.length, at = (i, j) => i * n + j;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    if (i + 1 < n) link(i * n + j, (i + 1) * n + j); // على نفس الشارع الأفقي z
-    if (j + 1 < n) link(i * n + j, i * n + j + 1); // على نفس الشارع العمودي x
+    if (i + 1 < n) link(at(i, j), at(i + 1, j));
+    if (j + 1 < n) link(at(i, j), at(i, j + 1));
   }
-  // الإسقاط يتصل بالتقاطعين اللي على شارعه حوالينه (أو تقاطع واحد عند الطرف)
-  const connectProjection = (idx, p) => {
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const q = nodes[i * n + j];
-      if ((q.x === p.x && Math.abs(q.z - p.z) <= 60.001) ||
-          (q.z === p.z && Math.abs(q.x - p.x) <= 60.001)) link(idx, i * n + j);
+  // نقطة على شارع تتصل بأقرب تقاطع على كل جهة من شارعها (أو شارعيها لو
+  // هي نفسها تقاطع) — لا افتراض تباعد 60م كما في r125.
+  const connectAlongRoad = idx => {
+    const p = nodes[idx];
+    if (onCenter(p.x)) {
+      const i = centers.findIndex(c => Math.abs(c - p.x) < 0.01);
+      const below = centers.filter(c => c < p.z - 0.01).at(-1);
+      const above = centers.find(c => c > p.z + 0.01);
+      if (below !== undefined) link(idx, at(i, centers.indexOf(below)));
+      if (above !== undefined) link(idx, at(i, centers.indexOf(above)));
+    }
+    if (onCenter(p.z)) {
+      const j = centers.findIndex(c => Math.abs(c - p.z) < 0.01);
+      const below = centers.filter(c => c < p.x - 0.01).at(-1);
+      const above = centers.find(c => c > p.x + 0.01);
+      if (below !== undefined) link(idx, at(centers.indexOf(below), j));
+      if (above !== undefined) link(idx, at(centers.indexOf(above), j));
     }
   };
-  connectProjection(start, a); connectProjection(goal, b);
-  if (a.x === b.x || a.z === b.z) link(start, goal); // نفس الشارع: مباشر
-  // ديكسترا بسيطة (51 عقدة، كل 0.18ث — لا هيكل أولوية يستاهل)
-  const dist = new Array(nodes.length).fill(Infinity), prev = new Array(nodes.length).fill(-1);
-  const done = new Array(nodes.length).fill(false);
-  dist[start] = 0;
+  connectAlongRoad(start); connectAlongRoad(goal);
+  for (const idx of extra) {
+    connectAlongRoad(idx);
+    // فتحة/نهاية على نفس شارع البداية أو الهدف تتصل به مباشرة لو مفيش
+    // تقاطع بينهما (وإلا المرور بالتقاطع نفسه هو المسار الصادق).
+    for (const other of [start, goal]) {
+      const p = nodes[idx], q = nodes[other];
+      const sameX = Math.abs(p.x - q.x) < 0.01, sameZ = Math.abs(p.z - q.z) < 0.01;
+      if (!sameX && !sameZ) continue;
+      const lo = Math.min(sameX ? p.z : p.x, sameX ? q.z : q.x);
+      const hi = Math.max(sameX ? p.z : p.x, sameX ? q.z : q.x);
+      if (!centers.some(c => c > lo + 0.01 && c < hi - 0.01)) link(idx, other);
+    }
+  }
+  if ((Math.abs(a.x - b.x) < 0.01 || Math.abs(a.z - b.z) < 0.01) && !crossesMedian)
+    link(start, goal); // نفس الشارع: مباشر (إلا عبور جزيرة منتصف بلوك)
+
+  const turnCost = (node, inDir, outDir) => {
+    if (inDir === 4) { // أول قطعة على الشارع: ضد وش العربية؟
+      if (!forward) return 0;
+      const [vx, vz] = DIR_VEC[outDir];
+      const cos = forward.x * vx + forward.z * vz;
+      if (cos < -0.5) return reverseCost;
+      return cos < 0.5 ? TURN90_COST * (0.5 - cos) * 2 : 0; // لفة عند تقاطع أنت عنده عادية
+    }
+    if (inDir === outDir) return 0;
+    const [ax, az] = DIR_VEC[inDir], [bx, bz] = DIR_VEC[outDir];
+    if (ax + bx === 0 && az + bz === 0) // يوتيرن عند عقدة
+      return kinds[node] === 'opening' || kinds[node] === 'roadEnd' ? UTURN_OPENING : UTURN_JUNCTION;
+    return TURN90_COST;
+  };
+  // ديكسترا حالات: (عقدة × اتجاه دخول 0..3 + 4 بداية) — ~275 حالة كل 0.18ث
+  const S = nodes.length * 5;
+  const dist = new Array(S).fill(Infinity), prev = new Array(S).fill(-1);
+  const done = new Array(S).fill(false);
+  dist[start * 5 + 4] = 0;
   for (;;) {
     let u = -1, du = Infinity;
-    for (let i = 0; i < nodes.length; i++) if (!done[i] && dist[i] < du) { du = dist[i]; u = i; }
-    if (u < 0 || u === goal) break;
+    for (let i = 0; i < S; i++) if (!done[i] && dist[i] < du) { du = dist[i]; u = i; }
+    if (u < 0) break;
     done[u] = true;
-    for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+    const node = Math.floor(u / 5), inDir = u % 5;
+    if (node === goal) continue;
+    for (const [v, w] of adj[node]) {
+      const outDir = dirOf(node, v);
+      const nd = du + w + turnCost(node, inDir, outDir);
+      const vs = v * 5 + outDir;
+      if (nd < dist[vs]) { dist[vs] = nd; prev[vs] = u; }
+    }
   }
-  if (!fin(dist[goal])) return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }];
+  let best = -1, bestD = Infinity;
+  for (let d = 0; d < 5; d++)
+    if (dist[goal * 5 + d] < bestD) { bestD = dist[goal * 5 + d]; best = goal * 5 + d; }
+  if (!fin(bestD)) return [{ x: from.x, z: from.z }, { x: to.x, z: to.z }];
   const path = [];
-  for (let u = goal; u >= 0; u = prev[u]) path.push(nodes[u]);
+  for (let u = best; u >= 0; u = prev[u]) path.push(nodes[Math.floor(u / 5)]);
   path.reverse();
   const pts = [{ x: from.x, z: from.z }, ...path, { x: to.x, z: to.z }];
   return pts.filter((p, i) => i === 0 ||

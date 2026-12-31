@@ -663,6 +663,7 @@
   <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
      حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية.</p>
   <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p>
+  <p>🎮 المودات المتاحة دلوقتي: 🚖 تاكسي و📦 دليفري بالتناوب في نفس الوردية — 🚌 الأتوبيس و🚚 النقل لسه بيتبنوا ومش متاحين للاختيار</p>
   <p>📦 العروض بتتناوب: راكب تاكسي وطلب دليفري من محل — استلم الطلب ووصّله واقبض أجرته</p>
   <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
@@ -676,7 +677,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r125 · 2026-12-31'; // offerRefusal124 توحة جولة 124 فوق رأس 684a206fc503: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r126 · 2026-12-31'; // offerRefusal124 توحة جولة 124 فوق رأس 684a206fc503: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3401,7 +3402,14 @@ function drawMinimap() {
   else if (!foot && game.started && player.fuel <= 15) {
     target = { x: GAS.x + 16, z: GAS.z + 16 }; targetColor = '#ef5350'; }
   if (target) { // خط المسار على الشوارع: غلاف غامق + لون الهدف، مقصوص بحواف الكانفس طبيعيًا
-    const pts = planRoutePoints(actor, target, roadCenters).map(px);
+    // سايقًا المسار يحترم وش العربية وسرعتها الفعليين: لا لف عكسي فوري وهي
+    // ماشية، يكمل للأمام ويلف عند تقاطع/فتحة يوتيرن الجزيرة؛ ماشيًا بلا قيد
+    // اتجاه (البطل يلف في مكانه). forward من player.heading نفسه اللي شرطة
+    // الاتجاه تحت بترسمه، فالخط والشرطة لا يختلفان أبدًا.
+    const routeOpts = foot ? null : {
+      forward: { x: -Math.sin(player.heading), z: -Math.cos(player.heading) },
+      speed: player.speed, uTurnOpenings: medianPlan.openings };
+    const pts = planRoutePoints(actor, target, roadCenters, routeOpts).map(px);
     if (pts.length > 1) for (const [w, col] of [[11, 'rgba(10,18,24,.75)'], [6, targetColor]]) {
       c.strokeStyle = col; c.lineWidth = w; c.lineJoin = c.lineCap = 'round';
       c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
