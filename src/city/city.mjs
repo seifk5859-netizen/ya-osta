@@ -377,9 +377,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(1400, 420),
     std({ color: 0x1478a8, roughness: .25, metalness: .1 })), 2); // معتم: لا مزج شفافية على أكبر سطح
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.4, -CITY_SIZE / 2 - 235);
-  const corniche = add(new THREE.Mesh(new THREE.BoxGeometry(CITY_SIZE + 160, .5, 18),
-    std({ color: 0xcbbfa5, roughness: 1 })), 12);
-  corniche.position.set(0, .25, -CITY_SIZE / 2 - 16); corniche.receiveShadow = true;
+  // بلاطة الكورنيش (نفس اللون/الخشونة/استقبال الظل) تُرسم instance
+  // في bucket الأرصفة تحت بدل Mesh مستقل: تعويض draw call الـspillMat
+  // (قرار رفاعي seq410: سقف 43 هو المعتمد) بلا أي تغيير بصري.
   // جدار بحري + درابزين + رغوة شاطئ: حتمي بلا rnd، فتحة عند مدخل جسر الكورنيش x=-60
   pushTrim(M(0, -0.1, -204.7, CITY_SIZE + 160, 1.2, .6), new THREE.Color(0x9a8f7a)); // جدار بحري في trim
   const railMatC = std({ color: 0x546e7a, roughness: .45, metalness: .55 });
@@ -412,6 +412,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
     for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
       walkMats.push(M(bx, .09, bz, BLOCK - ROAD_W, .18, BLOCK - ROAD_W)); // 46م: لا تتجاوز حافة الأسفلت
+  walkMats.push(M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)); // بلاطة الكورنيش
   inst(new THREE.BoxGeometry(1, 1, 1), std({ color: 0xcbbfa5, roughness: 1 }), walkMats, { receive: true });
 
   // مباني: bucket لكل نمط واجهة + لون حي عبر instanceColor + بلاطة سطح + بلكونات/مداخل
@@ -797,8 +798,9 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       // داخل الأعمدة لا يمتد لباي المدخل. مقفول كليًا: لا شريط
       // (agent04)؛ نصف مقفول: الشريط القريب فقط بشدة .3 وعمق
       // النصف، تسريب تحت حافة الشيش لا بركة كاملة. من جولة 03:00
-      // الشريطان في bucket مستقل spillMat متوهج (لا trim): +1 draw
-      // call صريحًا (سقف الاختبار 43->44) ونفس المثلثات، وemissive
+      // الشريطان في bucket مستقل spillMat متوهج (لا trim) ونفس
+      // المثلثات؛ الـ+1 draw call عُوّض بدمج بلاطة الكورنيش في
+      // bucket الأرصفة (03:15) فالسقف المعتمد 43 كما هو، وemissive
       // خطي بلون الـinstance نفسه فيبقى كلفن/درجة/نصف-مقفول ليلًا.
       // emissiveIntensity يبدأ صفرًا (نهار مطابق حرفيًا) والمضيف
       // يرفعه بعامل الغسق: city.spillMat.emissiveIntensity=1.35*dusk.
