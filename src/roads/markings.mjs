@@ -187,45 +187,72 @@ export function planDirectionArrows(roadCenters) {
   return out;
 }
 
-// منحدرات رصيف عند طرفي كل زيبرا على الرئيسي (وتعمم لأي تقاطع):
-// وتد خرساني عرضه = عمق نطاق الزيبرا 3.4م، عمقه 1.9م داخل الرصيف،
-// من ارتفاع الرصيف curbH لصفر عند الأسفلت، مع بلاطات تحذير صفراء
-// (قضبان دهان فوق المنحدر) وحافتين جانبيتين. المضيف يرسم الوتد
-// InstancedMesh واحدة بهندسة منشور؛ القضبان في bucket الدهان.
+// منحدرات رصيف عند أركان التقاطعات (حزمة ar: إصلاح تقاطع منحدرات
+// الأركان المعلن في seq940). قبل كده كل ركن كان فيه وتدان متعامدان
+// بيتقاطعوا في مربع ~1.6x1.6م عند ناصية الرصيف. دلوقتي الركن اللي
+// له عبورين (كل الأركان الداخلية) بياخد منحدرًا قطريًا واحدًا عرضه
+// 2.6م وعمقه 1.9م مركزه على بعد 8.6م من مركز التقاطع في المحورين،
+// فحافته السفلية عند خطي الرصيف بالضبط (أركان بصمته 7.01م) ولا
+// يخترق الأسفلت ولا يلمس منحدرًا تاني. الركن اللي له عبور واحد
+// (حواف المدينة) بيحتفظ بمنحدره المتعامد كما كان. بلاطات التحذير
+// الصفرا: 3 مربعات على خط عرض المنحدر القطري، و3 قضبان للمتعامد.
 export function planCurbRamps(roadCenters, roadW = 14, curbH = 0.15) {
   const wedges = [], paint = [], c = zebraBandCenter(roadW);
   const lo = Math.min(...roadCenters), hi = Math.max(...roadCenters);
-  // عبور شارع رأسي عند (cx,cz): زيبرا z=cz±c وأطرافها x=cx±roadW/2
+  const half = roadW / 2;
   for (const cx of roadCenters) for (const cz of roadCenters)
-    for (const side of [-1, 1]) {
-      if (cz === lo && side === -1) continue;
-      if (cz === hi && side === 1) continue;
-      for (const xs of [-1, 1]) {
-        wedges.push({ x: cx + xs * (roadW / 2 + 0.95), z: cz + side * c,
+    for (const xs of [-1, 1]) for (const zs of [-1, 1]) {
+      // عبور الشارع الرأسي على جهة zs وطرفه xs، وعبور الأفقي بالعكس
+      const vert = !(cz === lo && zs === -1) && !(cz === hi && zs === 1);
+      const horiz = !(cx === lo && xs === -1) && !(cx === hi && xs === 1);
+      if (vert && horiz) {
+        // وتد محليًا منحدره نحو +x؛ ry يوجه المنحدر نحو مركز التقاطع
+        wedges.push({ x: cx + xs * (half + 1.6), z: cz + zs * (half + 1.6),
+          sx: 1.9, sz: 2.6, h: curbH, ry: Math.atan2(zs, -xs),
+          kind: 'curb-ramp-diagonal' });
+        const tx = -xs / Math.SQRT2, tz = -zs / Math.SQRT2; // نحو المركز
+        const wx = xs / Math.SQRT2, wz = -zs / Math.SQRT2;  // على عرض المنحدر
+        for (let i = -1; i <= 1; i++)
+          paint.push({ x: cx + xs * (half + 1.6) + tx * 0.55 + wx * i * 0.85,
+            z: cz + zs * (half + 1.6) + tz * 0.55 + wz * i * 0.85,
+            sx: 0.34, sz: 0.34, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
+      } else if (vert) {
+        wedges.push({ x: cx + xs * (half + 0.95), z: cz + zs * c,
           sx: 1.9, sz: ZEBRA.bandDepth, h: curbH,
           ry: xs > 0 ? Math.PI : 0, kind: 'curb-ramp' });
         for (let i = -1; i <= 1; i++)
-          paint.push({ x: cx + xs * (roadW / 2 + 0.45), z: cz + side * c + i * 1.05,
+          paint.push({ x: cx + xs * (half + 0.45), z: cz + zs * c + i * 1.05,
             sx: 0.7, sz: 0.32, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
-      }
-    }
-  // عبور شارع أفقي عند (cx,cz): زيبرا x=cx±c وأطرافها z=cz±roadW/2
-  // الوتد محليًا منحدره نحو +x؛ ry=-π/2 ينزله نحو +z (طرف شمالي)
-  // وry=+π/2 نحو -z (طرف جنوبي)، والمقياس المحلي ثابت sx/sz.
-  for (const cx of roadCenters) for (const cz of roadCenters)
-    for (const side of [-1, 1]) {
-      if (cx === lo && side === -1) continue;
-      if (cx === hi && side === 1) continue;
-      for (const zs of [-1, 1]) {
-        wedges.push({ x: cx + side * c, z: cz + zs * (roadW / 2 + 0.95),
+      } else if (horiz) {
+        wedges.push({ x: cx + xs * c, z: cz + zs * (half + 0.95),
           sx: 1.9, sz: ZEBRA.bandDepth, h: curbH,
           ry: zs < 0 ? -Math.PI / 2 : Math.PI / 2, kind: 'curb-ramp' });
         for (let i = -1; i <= 1; i++)
-          paint.push({ x: cx + side * c + i * 1.05, z: cz + zs * (roadW / 2 + 0.45),
+          paint.push({ x: cx + xs * c + i * 1.05, z: cz + zs * (half + 0.45),
             sx: 0.32, sz: 0.7, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
       }
     }
   return { wedges, paint };
+}
+
+// أعمدة منع وقوف (bollards) سودا/بيضا عند أركان الأرصفة حول الزيبرا
+// (حزمة ar): عمودان لكل ركن على خط الرصيف ورا نطاق الزيبرا
+// (12.4م من مركز التقاطع، الزيبرا بتخلص 10.7) وعلى بعد 0.45م جوه
+// الرصيف، فلا تسد ممر المشاة ولا تلمس المنحدر القطري (بصمته
+// بتخلص 10.19) ولا عمود الإشارة (8.2,8.2). المضيف يرسمها
+// InstancedMesh واحدة بألوان رؤوس (أسود/أبيض/أسود) + مصدّم لكل عمود.
+export function planCornerBollards(roadCenters, roadW = 14) {
+  const out = [], half = roadW / 2;
+  const lo = Math.min(...roadCenters), hi = Math.max(...roadCenters);
+  for (const cx of roadCenters) for (const cz of roadCenters)
+    for (const xs of [-1, 1]) for (const zs of [-1, 1]) {
+      const vert = !(cz === lo && zs === -1) && !(cz === hi && zs === 1);
+      const horiz = !(cx === lo && xs === -1) && !(cx === hi && xs === 1);
+      if (!vert && !horiz) continue; // ركن خارجي بلا عبور: لا أعمدة
+      if (horiz) out.push({ x: cx + xs * (half + 0.45), z: cz + zs * 12.4, kind: 'bollard' });
+      if (vert) out.push({ x: cx + xs * 12.4, z: cz + zs * (half + 0.45), kind: 'bollard' });
+    }
+  return out;
 }
 
 // تجميعة الرئيسي الجاهزة للمضيف: دهان (داشات+حواف+أسهم+تحذير منحدر)
@@ -235,6 +262,7 @@ export function planMainStreetMarkings(roadCenters, roadW = 14, block = 60, medi
   const zebra = planCrosswalkMarkings(roadCenters, roadW, block)
     .map((m, i) => ({ ...m, ry: 0, shade: m.kind === 'stop' ? 0.95 : 0.68 + 0.32 * hash01(i, 9) }));
   return {
+    bollards: planCornerBollards(roadCenters, roadW),
     paint: [...planWornLaneDashes(roadCenters, 360, medianSegments),
       ...planEdgeLines(roadCenters, roadW), ...planDirectionArrows(roadCenters),
       ...ramps.paint, ...zebra],
