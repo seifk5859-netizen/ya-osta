@@ -142,27 +142,46 @@ export function interactCrouch(name, t, dur) {
    مدى الرجل المنثنية أقصر بنحو 15سم مقاسة FK فوق poseIdle
    (فخذ 0.43/ساق 0.39) فالقدم تبقى على الأرض بلا غوص ولا طفو. جذع يميل للأمام والرأس يعوّض
    جزئيًا فيبقى النظر على الهدف. amt تُقصّ 0..1. */
-export function applyInteractCrouch(person, amt) {
+export function applyInteractCrouch(person, amt, deep = 0) {
   const a = clamp01(Number.isFinite(amt) ? amt : 0);
   if (a <= 0) return 0;
   const b = person?.userData?.bones; if (!b) return 0;
+  /* deep=1 مسك جركن من الأرض (15:27 توحة seq1028): الانحناء
+     الضحل مصمم لجركن محمول وقاعه عائم، والمقبض الأرضي عند
+     0.42م يحتاج حوضًا أعمق وميل جذع أكبر ورأسًا نازلًا على
+     الجركن لا معوّضًا لأعلى. deep يمزج المعاملات لا amt>1
+     حتى يبقى منحدر الهبوط مطابقًا لهندسة الرجل. */
+  const d = clamp01(Number.isFinite(deep) ? deep : 0);
+  const mix = (lo, hi) => lo + (hi - lo) * d;
   /* هبوط منحني a^1.85: تقصير الرجل غير خطي، والهبوط الخطي
      يغوص بالنعل 3-4سم في منتصف المنحدر (قياس مراجعة 15:12).
      وتعويض z جزئي -0.10a يقلل انزلاق القدمين للأمام (~20سم
      بلا تعويض) للنصف بلا سحب اليد بعيدًا عن الجركن. z مطلق
      لا تراكمي: لا وضعية أساسية على الرجلين تكتب hips.z،
      والمستدعي يصفّره عند انتهاء المقطع. */
-  if (b.hips?.position) { b.hips.position.y -= 0.15 * Math.pow(a, 1.85);
-    b.hips.position.z = -0.10 * a; }
+  if (b.hips?.position) { b.hips.position.y -= mix(0.15, 0.24) * Math.pow(a, 1.85);
+    b.hips.position.z = -mix(0.10, 0.15) * a; }
   for (const s of SIDES) {
-    if (b['thigh' + s]) b['thigh' + s].rotation.x -= 0.75 * a;
-    if (b['shin' + s]) b['shin' + s].rotation.x += 1.0 * a;
-    if (b['foot' + s]) b['foot' + s].rotation.x -= 0.25 * a;
+    if (b['thigh' + s]) b['thigh' + s].rotation.x -= mix(0.75, 1.0) * a;
+    if (b['shin' + s]) b['shin' + s].rotation.x += mix(1.0, 1.3) * a;
+    if (b['foot' + s]) b['foot' + s].rotation.x -= mix(0.25, 0.30) * a;
   }
-  if (b.spine) b.spine.rotation.x += 0.16 * a;
-  if (b.chest) b.chest.rotation.x += 0.12 * a;
-  if (b.head) b.head.rotation.x -= 0.10 * a;
+  if (b.spine) b.spine.rotation.x += mix(0.16, 0.34) * a;
+  if (b.chest) b.chest.rotation.x += mix(0.12, 0.29) * a;
+  if (b.head) b.head.rotation.x += mix(-0.10, 0.08) * a;
   return a;
+}
+/* مسك من الأرض (15:27): صفر حتى بعد ذروة الانحناء 28%
+   (وقفة قبض قصيرة فلا يلتصق الجركن باليد قبل إغلاق
+   الأصابع)، ثم رفع smootherstep يكتمل عند 86% قبل ذوبان
+   غلاف oneShot، ويبقى 1 بعدها: المرفوع لا يهبط ثانية مع
+   اضمحلال وزن المقطع. interact لا يمسك شيئًا = صفر دائمًا،
+   وأي مدخل غير منتهٍ = صفر (الجركن يبقى على الأرض). */
+export function groundGrab(name, t, dur) {
+  if (name !== 'pickUp' || !Number.isFinite(t)
+      || !Number.isFinite(dur) || dur <= 0) return 0;
+  const u = clamp01((t / dur - 0.31) / 0.55);
+  return u * u * u * (u * (6 * u - 15) + 10);
 }
 /* وش البطل ناحية هدف التفاعل (15:12): مزج بصري فقط على أقصر
    قوس من heading الحالي إلى atan2(dx,dz) (اتفاقية heading في

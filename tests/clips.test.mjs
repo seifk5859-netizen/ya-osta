@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, faceYaw } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, faceYaw } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -198,5 +198,36 @@ for (const name of ['sitIdle','driving']){
   assert.equal(faceYaw(0.7,0.1,0.1,1),0.7,'too close keeps heading');
   assert.equal(faceYaw(0.7,NaN,1,1),0.7,'NaN keeps heading');
   assert.equal(faceYaw(0.7,1,0,0),0.7,'weight0 keeps heading');
+  // مسك من الأرض (15:27 توحة seq1028): أرضي حتى وقفة القبض،
+  // رفع رتيب يكتمل 86% ويبقى 1، ومدخلات عدائية = صفر
+  assert.equal(groundGrab('pickUp',0,1.05),0);
+  assert.equal(groundGrab('pickUp',0.28*1.05,1.05),0,'grounded at grab peak');
+  assert.equal(groundGrab('pickUp',0.86*1.05,1.05),1,'lift done 86%');
+  assert.equal(groundGrab('pickUp',2,1.05),1,'stays lifted after dur');
+  assert.equal(groundGrab('interact',0.5,2),0);
+  assert.equal(groundGrab('pickUp',NaN,1.05),0);
+  assert.equal(groundGrab('pickUp',0.5,0),0);
+  assert.equal(groundGrab('pickUp',Infinity,1.05),0);
+  let prevLift=0;
+  for(let i=0;i<=200;i++){ const l=groundGrab('pickUp',1.05*i/200,1.05);
+    assert.ok(l>=prevLift-1e-12 && l<=1,'lift monotonic'); prevLift=l; }
+  // FK انحناء عميق عند المسك: معصم يمين قرب مقبض جركن أرضي
+  // مركزه (0.35,0.16,0.13) وقمة مقبضه 0.422، وكاحل على الأرض
+  const dp=person(); poseIdle(dp,0,{carry:'bag'});
+  poseClip(dp,'pickUp',0.28*clipDuration('pickUp'),{loop:false,hips:false,
+    boneMask:MASK_LEFT_UPPER,blend:0.92});
+  applyInteractCrouch(dp,1,1);
+  const db=dp.userData.bones;
+  db.upperArmR.rotation.x-=0.90; db.forearmR.rotation.x+=0.16;
+  db.spine.rotation.y*=0; db.chest.rotation.y*=0;
+  const dw=fk(db,[db.hips.position.x,db.hips.position.y,db.hips.position.z]);
+  const wrist=dw.handR.pos;
+  assert.ok(Math.abs(wrist[2]-0.13)<0.06,`wrist z at handle ${wrist[2]}`);
+  assert.ok(wrist[1]>0.45&&wrist[1]<0.62,`wrist y above handle ${wrist[1]}`);
+  assert.ok(wrist[0]>0.18&&wrist[0]<0.32,`wrist x at handle span ${wrist[0]}`);
+  assert.ok(Math.min(dw.footL.pos[1],dw.footR.pos[1])>0.04,'deep ankle grounded');
+  assert.ok(db.shinR.rotation.x>1.1,'deep knee bends more');
+  worst.groundGrabWristY=+wrist[1].toFixed(3);
+  worst.groundGrabWristZ=+wrist[2].toFixed(3);
 }
 console.log('clips PASS', JSON.stringify(worst));
