@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave,
-  poseSit, poseTea, posePhone, poseArmsCrossed,
+  poseSit, poseTea, posePhone, poseArmsCrossed, WALK_STRIDE,
   PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS,
   loadPersonAtlas, schedulePersonAtlas } from '../src/characters/person.mjs';
 import { readFileSync, statSync } from 'node:fs';
@@ -569,7 +569,7 @@ console.log('atlas deferral PASS');
 /* مراجعة 12 (2026-12-31): ياقة مفتوحة، ثنية فوق الكم، خصر جلابية،
    حافة بنطلون، عمق قبضة موبايل — بلا مثلثات جديدة */
 {
-  assert.equal(g.triangles, 5988, '5852 + 136 حذاء بمقطع مسطح وحلقة نعل seq627 فقط');
+  assert.equal(g.triangles, 5976, '5988 - 12 صافي جولة 07:27: ياقة بارزة بعودة ممولة من قطاعات تجويف/حاجب/شنب');
   const spanAt = (geo, y0, y1) => { let mn = 1e9, mx = -1e9;
     for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
       if (y > y0 && y < y1 && Math.abs(geo.positions[v * 3]) < 0.19) { mn = Math.min(mn, geo.positions[v * 3]);
@@ -631,7 +631,7 @@ console.log('atlas deferral PASS');
       if (y > y0 && y < y1 && x > 0.15) mx = Math.max(mx, x); } return mx; };
   assert.ok(outerX(0.900, 0.905) - outerX(0.873, 0.877) >= 0.004,
     `درجة أسورة كم حقيقية ${outerX(0.900, 0.905)} vs رسغ ${outerX(0.873, 0.877)}`);
-  assert.equal(ls.triangles, 5892, 'كم طويل: 5756 + 136 حذاء seq627 فقط');
+  assert.equal(ls.triangles, 5880, 'كم طويل: 5892 - 12 صافي جولة 07:27');
   console.log('seq585 critique fixes PASS');
 }
 
@@ -686,9 +686,9 @@ console.log('atlas deferral PASS');
   assert.ok(toeMax - toeMin > 0.08 && minY >= -0.001,
     `مقدمة حذاء عريضة على الأرض ${toeMax - toeMin}/${minY}`);
   const gripP = rig(); posePhone(gripP, 0);
-  assert.ok(Math.abs(gripP.userData.bones.index2R.rotation.z) < 0.15
-    && Math.abs(gripP.userData.bones.pinky2R.rotation.z) > 0.4,
-    'قبضة: سبابة/وسطى مسطحتان وخنصر وحده يخطّف');
+  assert.ok(Math.abs(gripP.userData.bones.index2R.rotation.z) > 0.25
+    && Math.abs(gripP.userData.bones.pinky2R.rotation.z) > 0.55,
+    'قبضة 07:27: الثني موزع على العقلات لا سبابة مسطحة وخنصر وحده');
   const mother = buildPersonGeometry({ build: 1.22, hijab: 0xa84357,
     robe: 0x175050, shirt: 0x175050, longSleeve: true });
   const hipsIdx = BONES.findIndex(b => b[0] === 'hips');
@@ -736,4 +736,41 @@ console.log('atlas deferral PASS');
   }
   assert.ok(shinW > 0.6, `جلابية عند الساق تتبع الساق قاعدًا ${shinW}`);
   console.log('round0712 fixes PASS');
+}
+
+/* جولة 07:27 (12 مراجعة): قبضة موزعة، مقدمة حذاء، ياقة بارزة، ظهر ذيل حر */
+{
+  assert.ok(Math.abs(WALK_STRIDE - 1.082) < 1e-9, 'عقد طول خطوة المشي');
+  const gripP = rig(); posePhone(gripP, 0);
+  const b = gripP.userData.bones;
+  assert.ok(Math.abs(b.index2R.rotation.z) > 0.25
+    && Math.abs(b.index2R.rotation.z) < Math.abs(b.pinky2R.rotation.z),
+    'ثني العقلة الوسطى حقيقي ومتدرج لا شريط مستقيم');
+  let toeMaxX = 0, collarMaxX = 0;
+  for (let v = 0; v < g.vertices; v++) {
+    const x = Math.abs(g.positions[v * 3]), y = g.positions[v * 3 + 1],
+      z = g.positions[v * 3 + 2];
+    if (g.materialIds[v] === 6 && z > 0.20) toeMaxX = Math.max(toeMaxX, x);
+    if (g.materialIds[v] === 0 && y > 1.47 && y < 1.50 && Math.abs(z) < 0.02)
+      collarMaxX = Math.max(collarMaxX, x);
+  }
+  assert.ok(toeMaxX > 0 && toeMaxX < 0.12, `طرف حذاء أضيق مرفوع ${toeMaxX}`);
+  assert.ok(collarMaxX > 0.079, `ياقة بارزة عن مخروط الجذع ${collarMaxX}`);
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0xa84357,
+    robe: 0x175050, shirt: 0x175050, longSleeve: true });
+  const shinIdx = new Set(BONES.map(([n], i) => [n, i])
+    .filter(([n]) => /^shin/.test(n)).map(([, i]) => i));
+  let backShin = 0, frontShin = 0;
+  for (let v = 0; v < mother.vertices; v++) {
+    const y = mother.positions[v * 3 + 1], z = mother.positions[v * 3 + 2];
+    if (y > 0.20) continue;
+    let w = 0;
+    for (let k = 0; k < 4; k++)
+      if (shinIdx.has(mother.skinIndices[v * 4 + k])) w += mother.skinWeights[v * 4 + k];
+    if (z < -0.12) backShin = Math.max(backShin, w);
+    if (z > 0.12) frontShin = Math.max(frontShin, w);
+  }
+  assert.ok(backShin < 0.40, `ظهر ذيل الجلابية لا يتبع الساق ${backShin}`);
+  assert.ok(frontShin > 0.5, `أمام الذيل يتبع الساق قاعدًا ${frontShin}`);
+  console.log('round0727 fixes PASS');
 }
