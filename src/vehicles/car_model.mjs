@@ -89,7 +89,7 @@ const STEERING_MOUNT = { x: -0.38, y: 0.92, z: -0.48, tiltX: -0.42, scale: 0.9 }
     [-0.175, "fed"], [-0.110, "afged"], [-0.045, "afbg"],
     [0.030, "bc"], [0.105, "abged"], [0.180, "abgcd"],
   ];
-  for (const [plateY, plateZ, dir] of [[0.58, 2.3265, 1], [0.48, -2.3265, -1]]) {
+  for (const [plateY, plateZ, dir] of [[0.705, 2.3265, 1], [0.48, -2.3265, -1]]) {
     PARTS.push([10, 0, 2, 0, plateY + 0.045, plateZ, 0.48, 0.024, 0.003, 0, 0, 0]);
     for (const [cx, segs] of CELLS)
       for (const seg of segs) {
@@ -138,6 +138,208 @@ export const REAR_BENCH = Object.freeze({
   cushionTopY: 0.555, floorY: 0.375, seatHeightM: 0.18,
 });
 
+
+// Cabin taper + interior de-duplication (تامر, seq874/891/893 quarter,
+// 12-agent audit 2026-12-31). The generated PARTS list merged several
+// agents' slices blindly: the cabin was a 1.64 m box on a 1.80 m body
+// (side glass duplicated in two planes 4 cm apart, pillars/roof rails
+// duplicated at different rakes), the roof ended at z=0.80 while the
+// rear bench headrests sat at z=1.39 — entirely behind the rear glass
+// plane — and the interior carried two taxi meters, two instrument
+// clusters, two steering columns, two interior mirrors/visors, door
+// cards longer than their doors and pedals buried under the floor.
+// This block reshapes the generated rows in place (indices are the
+// generated list, after the bench shift above, so bench y values here
+// are effective) and deletes the duplicate sets. Result: beltline
+// half-width 0.82, side-glass top 0.71, roof edge 0.71, headers
+// 1.44 m, windshield tapered 1.46 -> 1.37 in four slices, roof
+// extended to z=1.18 with the rear glass raked to a z=1.66 base so
+// the bench headrests are inside the cabin, a real headliner, and
+// one of everything inside. Nothing here is closed before سيف sees
+// it on his phone.
+export const CABIN_SPEC = Object.freeze({
+  beltHalfM: 0.82, glassTopHalfM: 0.71, roofHalfM: 0.71,
+  headerWidthM: 1.44, windshieldBaseM: 1.46, windshieldTopM: 1.37,
+  roofRearZ: 1.18, rearGlassBaseZ: 1.66, mirrorHalfM: 1.01,
+});
+{
+  const set = (i, fields) => { for (const [k, v] of Object.entries(fields)) PARTS[i][k] = v; };
+  const sgn = (i) => Math.sign(PARTS[i][3]) || 1;
+  // --- Roof: narrower, smooth crown, extended over the bench ---
+  for (const i of [123, 127]) set(i, { 3: sgn(i) * 0.545, 4: 1.394, 5: 0.44, 6: 0.33, 8: 1.48, 11: -sgn(i) * 0.127 });
+  for (const i of [124, 126]) set(i, { 3: sgn(i) * 0.275, 4: 1.425, 5: 0.44, 6: 0.32, 8: 1.48, 11: -sgn(i) * 0.064 });
+  set(125, { 5: 0.44, 6: 0.34, 8: 1.48 });
+  set(128, { 4: 1.425, 6: 1.44 });                    // front header
+  set(129, { 4: 1.425, 5: 1.18, 6: 1.44 });          // rear header, over bench
+  for (const i of [130, 131]) set(i, { 3: sgn(i) * 0.705, 4: 1.39, 5: 0.44, 6: 0.07, 7: 0.045, 8: 1.56, 11: -sgn(i) * 0.14 });
+  for (const i of [158, 159]) set(i, { 3: sgn(i) * 0.725, 4: 1.39, 5: 0.44, 7: 0.04, 8: 1.56 });
+  // --- Windshield: four tapered slices on the same plane ---
+  set(132, { 4: 1.023, 5: -0.804, 6: 1.46, 7: 0.18 });
+  PARTS.push(
+    [2, 0, 0, 0, 1.141, -0.668, 1.43, 0.18, 0.02, 0.8552, 0, 0],
+    [2, 0, 0, 0, 1.259, -0.532, 1.40, 0.18, 0.02, 0.8552, 0, 0],
+    [2, 0, 0, 0, 1.377, -0.396, 1.37, 0.18, 0.02, 0.8552, 0, 0],
+  );
+  set(133, { 4: 1.43, 5: -0.33, 6: 1.44, 7: 0.04, 8: 0.02 }); // top seal
+  set(134, { 6: 1.56 });                                       // cowl seal
+  // --- Rear glass: raked back over the bench, tapered slices ---
+  set(139, { 4: 1.027, 5: 1.602, 6: 1.44, 7: 0.167, 9: -0.81 });
+  PARTS.push(
+    [2, 0, 0, 0, 1.142, 1.481, 1.40, 0.167, 0.02, -0.81, 0, 0],
+    [2, 0, 0, 0, 1.258, 1.359, 1.35, 0.167, 0.02, -0.81, 0, 0],
+    [2, 0, 0, 0, 1.373, 1.238, 1.30, 0.167, 0.02, -0.81, 0, 0],
+  );
+  set(140, { 4: 1.43, 5: 1.19, 6: 1.36, 7: 0.04, 8: 0.02, 9: -0.81 });
+  set(141, { 4: 0.97, 5: 1.66, 6: 1.50, 9: -0.81 });
+  // --- Pillars: one set, tops tucked in (tumblehome) ---
+  for (const i of [135, 136]) set(i, { 3: sgn(i) * 0.76, 4: 1.195, 6: 0.08, 7: 0.70, 8: 0.06, 11: sgn(i) * 0.18 }); // A
+  for (const i of [137, 138]) set(i, { 3: sgn(i) * 0.72, 4: 1.179, 5: -0.582, 6: 0.06, 7: 0.68, 8: 0.03, 11: -sgn(i) * 0.079 }); // A frit
+  for (const i of [142, 143]) set(i, { 3: sgn(i) * 0.745, 4: 1.20, 5: 1.42, 6: 0.09, 7: 0.68, 8: 0.08, 9: -0.81, 11: sgn(i) * 0.20 }); // C
+  for (const i of [144, 145]) set(i, { 3: sgn(i) * 0.69, 4: 1.20, 5: 1.40, 6: 0.04, 7: 0.64, 8: 0.03, 9: -0.81, 11: sgn(i) * 0.15 }); // C frit
+  for (const i of [146, 147]) set(i, { 3: sgn(i) * 0.755, 4: 1.19, 6: 0.06, 7: 0.42, 11: sgn(i) * 0.22 }); // B
+  for (const i of [148, 149]) set(i, { 3: sgn(i) * 0.715, 4: 1.19, 11: sgn(i) * 0.22 });
+  // Quarter glass + C sail panels filling the extended cabin side.
+  for (const i of [156, 157]) set(i, { 3: sgn(i) * 0.745, 4: 1.20, 5: 1.04, 6: 0.02, 7: 0.38, 8: 0.48, 9: -0.35, 11: sgn(i) * 0.22 });
+  for (const s of [-1, 1]) PARTS.push([0, 0, 0, s * 0.80, 1.10, 1.38, 0.06, 0.32, 0.72, -0.5, 0, s * 0.18]);
+  // Beltline trim tucked to the new glass base.
+  for (const i of [164, 165]) set(i, { 3: sgn(i) * 0.795, 6: 0.05 });
+  for (const i of [166, 167]) set(i, { 3: sgn(i) * 0.81 });
+  // --- Door glass + frames: the one real set, tapered ---
+  for (const i of [412, 429, 510, 527]) set(i, { 3: sgn(i) * 0.745, 11: sgn(i) * 0.22 });
+  for (const i of [413, 414, 415, 416, 430, 431, 432, 433, 511, 512, 513, 514, 528, 529, 530, 531])
+    set(i, { 3: sgn(i) * 0.755, 11: sgn(i) * 0.22 });
+  for (const i of [1271, 1272]) set(i, { 3: sgn(i) * 0.765 }); // taxi door signs on the glass
+  // --- Headliner: real panel under the roof skin ---
+  PARTS.push(
+    [7, 0, 1, 0, 1.412, 0.44, 0.34, 0.012, 1.44, 0, 0, 0],
+    [7, 0, 1, -0.28, 1.403, 0.44, 0.34, 0.012, 1.44, 0, 0, 0.064],
+    [7, 0, 1, 0.28, 1.403, 0.44, 0.34, 0.012, 1.44, 0, 0, -0.064],
+    [7, 0, 1, -0.56, 1.372, 0.44, 0.30, 0.012, 1.44, 0, 0, 0.127],
+    [7, 0, 1, 0.56, 1.372, 0.44, 0.30, 0.012, 1.44, 0, 0, -0.127],
+  );
+  for (const i of [1063, 1064]) set(i, { 3: sgn(i) * 0.68, 4: 1.37, 5: 0.44, 6: 0.07, 7: 0.05, 8: 1.44 });
+  set(1065, { 4: 1.398, 5: -0.30, 6: 1.38, 8: 0.14, 9: 0 });
+  set(1066, { 4: 1.398, 5: 1.18, 6: 1.38, 8: 0.14, 9: 0 });
+  for (const i of [1067, 1068]) set(i, { 3: sgn(i) * 0.71, 4: 1.195, 5: -0.60, 6: 0.06, 7: 0.66, 8: 0.05, 9: 0.8552, 11: sgn(i) * 0.22 });
+  for (const i of [1071, 1072]) set(i, { 3: sgn(i) * 0.72, 4: 1.19, 5: 0.22, 6: 0.05, 7: 0.46, 8: 0.07, 11: sgn(i) * 0.22 });
+  for (const i of [1079, 1080]) set(i, { 3: sgn(i) * 0.68, 4: 1.195, 5: 1.40, 6: 0.04, 7: 0.64, 8: 0.06, 9: -0.81, 11: sgn(i) * 0.15 });
+  for (const i of [181, 182, 183, 184]) set(i, { 4: 1.345 }); // grab handles meet headliner
+  for (const i of [927, 979, 1042, 1049]) set(i, { 3: sgn(i) * 0.70 }); // belt anchors clear of trim
+  // Overhead consoles + visor rods onto the real visors (177/178).
+  for (const i of [1190, 1191, 1192, 1193]) set(i, { 5: -0.20 });
+  set(1197, { 4: 1.42, 5: 0.95 }); set(1198, { 4: 1.403, 5: 0.95 });
+  for (const i of [1184, 1185, 1186, 1187]) set(i, { 5: -0.27 });
+  // Amber diamond hangs from the real mirror (175), string vertical.
+  PARTS[1288] = [5, 1, 2, 0, 1.20, -0.42, 0.004, 0.004, 0.15, 6, 0, 0, 0];
+  set(1289, { 4: 1.13, 5: -0.42 }); set(1290, { 4: 1.07, 5: -0.42 });
+  // Antenna: shark-fin base on the extended roof, mast above it.
+  set(1273, { 3: 0, 4: 1.455, 5: 1.02 });
+  set(1274, { 3: 0, 5: 1.06 }); set(1275, { 3: 0, 5: 1.101 });
+  // --- Dashboard trimmed out of the windshield; meter inside ---
+  set(586, { 5: -0.705, 6: 1.50, 8: 0.19 });
+  set(587, { 5: -0.69, 6: 1.50, 8: 0.20 });
+  set(588, { 4: 0.65, 7: 0.14 }); set(591, { 4: 0.57, 7: 0.03 }); // footwell clears raised pedals
+  for (let i = 596; i <= 601; i++) set(i, { 4: 1.029, 5: -0.76 }); // defrost vents on the trimmed dash
+  for (const i of [602, 603, 604, 605]) set(i, { 3: sgn(i) * 0.665, 5: -0.73 }); // dash speakers inside glass
+  set(616, { 5: -0.665, 6: 0.46 }); // cluster cowl clear of glass
+  // The one taxi meter (746..757): taxi-kit group, inside the cabin.
+  const meter = [
+    [4, 0, 2, 0.2, 1.045, -0.625, 0.1, 0.025, 0.07, 0, 0, 0],
+    [6, 0, 2, 0.2, 1.095, -0.625, 0.21, 0.085, 0.055, -0.14, 0, 0],
+    [4, 0, 2, 0.2, 1.095, -0.595, 0.19, 0.068, 0.012, -0.14, 0, 0],
+    [2, 0, 2, 0.165, 1.103, -0.587, 0.115, 0.042, 0.008, -0.14, 0, 0],
+    [9, 0, 2, 0.128, 1.103, -0.582, 0.016, 0.026, 0.005, -0.14, 0, 0],
+    [9, 0, 2, 0.152, 1.103, -0.582, 0.016, 0.026, 0.005, -0.14, 0, 0],
+    [9, 0, 2, 0.176, 1.103, -0.582, 0.016, 0.026, 0.005, -0.14, 0, 0],
+    [9, 0, 2, 0.2, 1.103, -0.582, 0.016, 0.026, 0.005, -0.14, 0, 0],
+    [10, 0, 2, 0.265, 1.115, -0.587, 0.035, 0.018, 0.008, -0.14, 0, 0],
+    [7, 0, 2, 0.25, 1.075, -0.587, 0.022, 0.014, 0.008, -0.14, 0, 0],
+    [7, 0, 2, 0.28, 1.075, -0.587, 0.022, 0.014, 0.008, -0.14, 0, 0],
+    [4, 1, 2, 0.315, 1.095, -0.625, 0.02, 0.02, 0.025, 14, 0, 0, 1.571],
+  ];
+  for (let k = 0; k < meter.length; k++) PARTS[746 + k] = meter[k];
+  // Ignition key onto the surviving column shroud (825).
+  set(658, { 3: -0.30, 4: 0.86, 5: -0.52 }); set(659, { 3: -0.285, 4: 0.86, 5: -0.52 });
+  // --- Console narrowed, bolsters outboard: no seat/console overlap ---
+  set(759, { 6: 0.24 }); set(760, { 6: 0.22 }); set(761, { 6: 0.23 }); set(764, { 6: 0.25 });
+  for (const i of [762, 763]) set(i, { 3: sgn(i) * 0.112, 6: 0.012 });
+  set(765, { 6: 0.20 }); set(766, { 6: 0.17 }); set(767, { 6: 0.19 });
+  for (const i of [768, 769]) set(i, { 3: sgn(i) * 0.088 });
+  set(770, { 3: 0.07, 6: 0.06 }); set(771, { 3: 0.07, 6: 0.045 });
+  set(776, { 7: 0.058 }); set(777, { 6: 0.045, 7: 0.055 });
+  for (const i of [792, 795]) set(i, { 3: sgn(i) * 0.058, 6: 0.042, 7: 0.042 });
+  for (const i of [793, 796]) set(i, { 3: sgn(i) * 0.058, 6: 0.036, 7: 0.030 });
+  for (const i of [794, 797]) set(i, { 3: sgn(i) * 0.058, 6: 0.030, 7: 0.030 });
+  set(799, { 6: 0.23 }); set(800, { 6: 0.21 }); set(801, { 6: 0.16 }); set(805, { 6: 0.20 });
+  for (const i of [806, 810]) set(i, { 3: sgn(i) * 0.055 });
+  for (const i of [903, 954]) set(i, { 3: sgn(i) * 0.235, 6: 0.10, 11: -sgn(i) * 0.20 });
+  for (const i of [914, 965]) set(i, { 3: sgn(i) * 0.250, 6: 0.10, 11: -sgn(i) * 0.18 });
+  for (const i of [898, 950, 908, 960]) set(i, { 3: sgn(i) * 0.40, 6: 0.46 });
+  for (const i of [819, 822]) set(i, { 3: sgn(i) * 0.125, 4: 0.685 }); // buckles above console, clear of bolster
+  for (const i of [931, 983]) set(i, { 3: sgn(i) * 0.19 });
+  for (const i of [932, 984]) set(i, { 3: sgn(i) * 0.19, 6: 0.04 });
+  // --- Bench: base on the carpet, bolsters clear of door cards ---
+  set(988, { 4: 0.441, 7: 0.11 }); set(989, { 4: 0.445, 7: 0.13 });
+  for (const i of [1003, 1005]) set(i, { 4: 0.675, 7: 0.50 });
+  for (const i of [1002, 1004]) set(i, { 3: sgn(i) * 0.67, 6: 0.10, 11: sgn(i) * 0.28 });
+  for (const i of [1018, 1019]) set(i, { 3: sgn(i) * 0.66, 6: 0.10, 11: sgn(i) * 0.24 });
+  for (const i of [1028, 1029, 1033, 1034, 1038, 1039]) set(i, { 5: 1.30 }); // headrest posts
+  for (const i of [1030, 1035]) set(i, { 5: 1.33 });
+  for (const i of [1031, 1036]) set(i, { 5: 1.29 });
+  set(1040, { 5: 1.325 }); set(1041, { 5: 1.29 });
+  set(1210, { 6: 1.46 }); set(1211, { 6: 1.46 }); set(1220, { 6: 1.46 }); // parcel shelf inside glass
+  // --- Door cards inside their doors; handles at the rear edge ---
+  for (const i of [1083, 1084]) set(i, { 5: -0.45, 8: 0.84 });
+  for (const i of [1085, 1086]) set(i, { 5: -0.45, 8: 0.80 });
+  for (const i of [1087, 1088]) set(i, { 5: -0.42, 8: 0.72 });
+  for (const i of [1089, 1090]) set(i, { 5: -0.28, 8: 0.50 });
+  for (const i of [1091, 1092]) set(i, { 5: -0.28, 8: 0.46 });
+  for (const i of [1093, 1094]) set(i, { 5: -0.32, 8: 0.56 });
+  for (const i of [1095, 1096]) set(i, { 5: -0.32, 8: 0.52 });
+  for (const i of [1099, 1100, 1101, 1102]) set(i, { 5: -0.14 });
+  for (const i of [1109, 1110, 1117, 1118]) set(i, { 5: -0.06 });
+  for (const i of [1121, 1122]) set(i, { 5: 0.59, 8: 0.76 });
+  for (const i of [1123, 1124]) set(i, { 5: 0.59, 8: 0.72 });
+  for (const i of [1125, 1126]) set(i, { 5: 0.60, 8: 0.64 });
+  for (const i of [1127, 1128]) set(i, { 5: 0.68, 8: 0.50 });
+  for (const i of [1129, 1130]) set(i, { 5: 0.68, 8: 0.46 });
+  for (const i of [1131, 1132]) set(i, { 4: 0.705, 5: 0.62, 8: 0.52 });
+  for (const i of [1133, 1134]) set(i, { 4: 0.76, 5: 0.62, 8: 0.48 });
+  for (const i of [1135, 1136, 1137, 1138]) set(i, { 5: 0.84 });
+  for (const i of [1139, 1140]) set(i, { 4: 0.785, 5: 0.58 });
+  for (const i of [1141, 1142]) set(i, { 4: 0.80, 5: 0.58 });
+  for (const i of [1143, 1144, 1149, 1150]) set(i, { 5: 0.92 });
+  for (const i of [1151, 1152]) set(i, { 5: 0.88 });
+  // --- Pedals raised onto the real floor (top y=0.375) ---
+  set(869, { 4: 0.72 });
+  for (const i of [870, 875]) set(i, { 4: 0.62 });
+  for (const i of [871, 876]) set(i, { 4: 0.48 });
+  for (const i of [872, 877]) set(i, { 4: 0.51 });
+  for (const i of [873, 878]) set(i, { 4: 0.45 });
+  for (const i of [874, 879]) set(i, { 4: 0.68 });
+  set(880, { 4: 0.50 }); set(881, { 4: 0.475, 7: 0.17 }); set(882, { 4: 0.405 });
+  // --- Mirrors in to 2.02 m total; sign caps seated; plate aligned ---
+  for (const i of [459, 557]) set(i, { 3: sgn(i) * 0.91 });
+  for (const i of [460, 461, 462, 463, 558, 559, 560, 561]) set(i, { 3: sgn(i) * 0.935 });
+  for (const i of [1230, 1231]) set(i, { 3: sgn(i) * 0.287 });
+  set(1255, { 4: 0.705 }); set(1256, { 4: 0.705 });
+  for (const i of [1261, 1262]) set(i, { 4: 0.750 });
+  for (const i of [1263, 1264]) set(i, { 4: 0.660 });
+  for (const i of [353, 358]) set(i, { 5: 2.284, 7: 0.144 }); // tail segments clear of red lens
+  for (const i of [354, 359]) set(i, { 5: 2.284 });
+  // --- Delete the duplicate sets (descending, indices stay valid) ---
+  const drop = [ // strictly descending so earlier indices stay valid
+    [1232, 1244],   // second taxi meter, outside the windshield
+    [1188, 1189], [1175, 1183], // second mirror/visors, outside the windshield
+    [883, 883],     // duplicate footrest under the floor
+    [834, 868],     // second instrument cluster, through the windshield
+    [652, 657],     // second steering column + stalks
+    [538, 541], [534, 534], [440, 443], [436, 436], // duplicate pillars/rails
+    [160, 163], [150, 155], // duplicate side glass + frame trim
+  ];
+  for (const [a, b] of drop) PARTS.splice(a, b - a + 1);
+}
+
 // Rear doors on hinges (audit 2026-12-31, slice C): the door
 // rows already existed in PARTS (outer skin, trim, handle, glass
 // + frame, inner card, taxi door signs) but were merged into the
@@ -166,7 +368,7 @@ export function rearDoorRows(rows, side) {
 }
 
 // Cabin cutaway (cockpit camera only): the roof/headliner/visors,
-// A-pillars, both interior mirrors, side mirrors, windshield glass,
+// A-pillars, the interior mirror, side mirrors, windshield glass,
 // taxi roof sign and the amber diamond hanging from the mirror sit
 // between the driver eye (-0.38,1.17,-0.16) and the road, so the
 // host hides exactly those rows in cabin view and nothing else —
@@ -185,10 +387,10 @@ export function cabinBlockerRows(rows) {
     if (doorRowSet.has(r)) return false;
     const x = r[3], y = r[4], z = r[5], mat = MATERIALS[r[0]];
     if (r[2] === 2 && y > 1.44 && Math.abs(z - 0.2) < 0.25) return true; // roof sign (else it floats)
-    if (r[2] === 2 && x === 0 && z === -0.62 && y > 1.05 && y < 1.3) return true; // string+bead+amber diamond
+    if (r[2] === 2 && x === 0 && z === -0.42 && y > 1.0 && y < 1.3) return true; // string+bead+amber diamond under the real mirror
     if (Math.abs(x) >= 0.85 && y > 0.95 && y < 1.15 && z > -0.95 && z < -0.75) return true; // side mirrors
     if (Math.abs(x) <= 0.15 && y > 1.2 && y < 1.4 && z > -0.82 && z < -0.35) return true; // interior mirrors
-    if (mat === "glass" && x === 0 && y > 1.1 && y < 1.3 && z > -0.7 && z < -0.5 && r[6] > 1.4) return true; // windshield
+    if (mat === "glass" && x === 0 && Math.abs((r[9] || 0) - 0.8552) < 0.01 && r[6] > 1.3) return true; // windshield slices
     if (Math.abs(x) >= 0.7 && y > 1.05 && y < 1.35 && z > -0.85 && z < -0.5) return true; // A-pillars + corner glass
     if (r[2] !== 2 && y >= 1.34 && z > -0.8 && z < 1.3) return true; // roof, headliner, visors (underside y=1.346 كان لوحة بيضاء في المقصورة r161), dome, rails
     // لوحا التابلوه العلويان العريضان (1.56م عند z~-0.8، على بعد
@@ -196,10 +398,10 @@ export function cabinBlockerRows(rows) {
     // الطريق في لعب حي r149-r153؛ يختفيان في المقصورة بس
     // والعدادات والطارة والكونسول السفلي باقون.
     if (r[2] === 1 && x === 0 && y >= 0.82 && y <= 1.05 && z > -0.9 && z < -0.65 && r[6] > 1.4) return true;
-    // عدّاد التاكسي (x~0.18,y~1.18,z~-0.72) شاشته الزجاجية الفاضية كانت
+    // عدّاد التاكسي (x~0.20,y~1.10,z~-0.63) شاشته الزجاجية الفاضية كانت
     // لوحة بيضاء/مرآة داكنة في قلب نظر السواق بلعب r160/r161؛ يختفي
     // في المقصورة بس، والأجرة ظاهرة في HUD/حبة الملاحة.
-    if (r[2] === 2 && x > 0.03 && x < 0.35 && y > 1.0 && y < 1.28 && z > -0.85 && z < -0.65) return true;
+    if (r[2] === 2 && x > 0.03 && x < 0.35 && y > 1.0 && y < 1.28 && z > -0.85 && z < -0.55) return true;
     return false;
   });
 }
@@ -296,7 +498,7 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
   const meshes = [];
   for (const [group, groupRows] of byGroup) {
     const geo = cachedGeo(THREE,
-      `${kind}|${group}|${group === "paint" ? paintColor : ""}`,
+      `${kind}|${group}|${group === "paint" || group === "body" ? paintColor : ""}`,
       () => mergeParts(THREE, groupRows, (row) => {
         if (group === "ind") return indicatorColorForX(row[3]);
         const style = MAT_STYLE[MATERIALS[row[0]]];
@@ -436,7 +638,7 @@ export function buildCar(THREE, opts = {}) {
         return c;
       });
       const detailed = new THREE.Group();
-      for (const mesh of groupMeshes(THREE, offsetRows, color, detail, registry, `door-${side}`)) detailed.add(mesh);
+      for (const mesh of groupMeshes(THREE, offsetRows, color, detail, registry, `door-${side}-${opts.taxi ? "taxi" : "car"}`)) detailed.add(mesh);
       pivot.add(detailed);
       doorParts.push({ pivot, offsetRows, side, detailed, merged: null });
       car.add(pivot);
@@ -604,10 +806,10 @@ export function buildCar(THREE, opts = {}) {
     }
     fareBar = new THREE.Mesh(
       cachedGeo(THREE, "fareBar", () => {
-        const g = new THREE.BoxGeometry(0.16, 0.045, 0.006);
-        g.translate?.(0.08, 0, 0); return g;
+        const g = new THREE.BoxGeometry(0.10, 0.030, 0.006);
+        g.translate?.(0.05, 0, 0); return g;
       }), new THREE.MeshBasicMaterial({ color: 0xff5252 }));
-    fareBar.position.set(0.045, 1.195, -0.680);
+    fareBar.position.set(0.115, 1.103, -0.580); // on the meter screen, inside the cabin
     if (fareBar.scale) fareBar.scale.x = 0.001;
     car.add(fareBar);
   }
@@ -678,7 +880,7 @@ export function buildCar(THREE, opts = {}) {
     for (const part of doorParts) {
       part.merged = new THREE.Group();
       for (const mesh of groupMeshes(THREE, lowQualityRows(part.offsetRows), color, detail,
-        {}, `door-${part.side}-merged`, true)) part.merged.add(mesh);
+        {}, `door-${part.side}-${opts.taxi ? "taxi" : "car"}-merged`, true)) part.merged.add(mesh);
       part.pivot.add(part.merged);
     }
     const mergedWheel = groupMeshes(THREE, lowQualityRows(WHEEL_PARTS), color,
