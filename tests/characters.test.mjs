@@ -176,7 +176,7 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   let mouthZ = -9;
   for (let i = 0; i < g.positions.length; i += 3) {
     const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
-    if (y > 1.515 && y < 1.535 && Math.abs(x) < 0.03) mouthZ = Math.max(mouthZ, z);
+    if (y > 1.522 && y < 1.545 && Math.abs(x) < 0.03) mouthZ = Math.max(mouthZ, z);
   }
   assert.ok(mouthZ > 0.080, `فم بارز لا مدفون ${mouthZ}`);
   const swing = poseWalk(rig(), Math.PI / 2); // شمال ورا، يمين قدام
@@ -339,7 +339,7 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
   let eyeNz = -9;
   for (let i = 0; i < g.positions.length; i += 3) {
     const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
-    if (Math.abs(Math.abs(x) - 0.0315) < 0.004 && Math.abs(y - 1.606) < 0.004 && z > 0.078)
+    if (Math.abs(Math.abs(x) - 0.0315) < 0.004 && Math.abs(y - 1.604) < 0.004 && z > 0.078)
       eyeNz = Math.max(eyeNz, g.normals[i + 2]);
   }
   assert.ok(eyeNz > 0.5, `نورمال وجه العين لقدام لا مقلوب ${eyeNz}`);
@@ -372,7 +372,7 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
     let eyeZ = -9;
     for (let i = 0; i < g.positions.length; i += 3) {
       const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
-      if (Math.abs(x - sd * 0.0315) < 0.016 && Math.abs(y - 1.606) < 0.009)
+      if (Math.abs(x - sd * 0.0315) < 0.016 && Math.abs(y - 1.604) < 0.009)
         eyeZ = Math.max(eyeZ, z);
     }
     assert.ok(eyeZ > 0.080 && eyeZ < 0.090, `عين ${sd} قاعدة لا طافية/مدفونة: ${eyeZ}`);
@@ -398,6 +398,26 @@ console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed
   assert.ok(mz > -0.62 && mz < -0.52 && Math.abs(mx) < 0.10, 'حامل وسط التابلوه');
   const phoneTop = my + PHONE_MOUNT.cradle[1] + PHONE.height / 2;
   assert.ok(phoneTop < 1.21, `طرف الموبايل تحت الزجاج/المراية: ${phoneTop}`);
+  {
+    // أثلاث الوجه: بؤبؤ باللون، وترتيب المعالم وفجواتها من الهندسة
+    const pupil = [0x14, 0x0d, 0x08].map(v => v / 255);
+    let pn = 0, py = 0;
+    for (let i = 0; i < g.vertices; i++) {
+      const c = [g.colors[i * 3], g.colors[i * 3 + 1], g.colors[i * 3 + 2]];
+      if (c.every((v, k) => Math.abs(v - pupil[k]) < 0.01)) { pn++; py += g.positions[i * 3 + 1]; }
+    }
+    assert.ok(pn > 10 && Math.abs(py / pn - 1.604) < 0.003, `مركز العين ${py / pn}`);
+    // حاجب-عين 18مم وخط شعر أمامي 1.685 وأنف/فم مرفوعان: نوافذ وجود ضيقة
+    const near = (x0, x1, y0, y1, zMin) => {
+      for (let i = 0; i < g.positions.length; i += 3) {
+        const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
+        if (Math.abs(x) >= x0 && Math.abs(x) <= x1 && y >= y0 && y <= y1 && z > zMin) return true;
+      } return false;
+    };
+    assert.ok(near(0.028, 0.036, 1.620, 1.628, 0.076), 'حاجب عند 1.624 بارز لا مدفون');
+    assert.ok(near(0, 0.006, 1.554, 1.562, 0.090), 'قاعدة أنف عند 1.558');
+    assert.ok(near(0, 0.006, 1.534, 1.542, 0.080), 'شفة علوية عند 1.538');
+  }
   console.log(`face/mount PASS eyeZ=${eyeZs.map(v => v.toFixed(3)).join('/')} mount=${PHONE_MOUNT.position.join(',')}`);
 }
 
