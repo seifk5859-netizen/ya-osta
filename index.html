@@ -60,7 +60,7 @@
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
-  #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية */
+  #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية؛ diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
   @media (forced-colors:active){.hud,button{border:1px solid ButtonText!important}button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px}} /* توحة: وضع ألوان النظام القسرية كان يمسح حدود HUD والأزرار وحلقة التركيز */ /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
@@ -91,14 +91,14 @@
     <b style="color:#ffd54f;font-size:16px">🧾 لوحة التشخيص</b>
     <span id="yaDiagBuild" dir="ltr" style="font-size:12px;opacity:.75">build ?</span>
     <span style="flex:1"></span>
-    <button id="yaDiagCopy" type="button" style="background:#ffb300;border:0;border-radius:10px;padding:9px 16px;min-height:42px;font:800 14px inherit;color:#1a1200;cursor:pointer;touch-action:manipulation">📋 انسخ اللوج</button>
-    <button id="yaDiagPause" type="button" aria-pressed="false" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">⏸️ وقّف التسجيل</button>
-    <button id="yaDiagClear" type="button" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">🗑️ مسح</button>
-    <button id="yaDiagClose" type="button" aria-label="قفل اللوحة" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">✖️</button>
+    <button id="yaDiagCopy" type="button" style="background:#ffb300;border:0;border-radius:10px;padding:9px 16px;min-height:48px;font:800 14px inherit;color:#1a1200;cursor:pointer;touch-action:manipulation">📋 انسخ اللوج</button>
+    <button id="yaDiagPause" type="button" aria-pressed="false" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:48px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">⏸️ وقّف التسجيل</button>
+    <button id="yaDiagClear" type="button" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:48px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">🗑️ مسح</button>
+    <button id="yaDiagClose" type="button" aria-label="قفل اللوحة" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:48px;min-width:48px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">✖️</button>
   </div>
   <div id="yaDiagMetrics" dir="ltr" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;font-size:12px;text-align:left"></div>
   <p id="yaDiagLastErr" hidden role="alert" style="margin:0;background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.7;word-break:break-word"></p>
-  <pre id="yaDiagLog" dir="ltr" style="margin:0;flex:1;overflow:auto;background:#000a;border:1px solid #fff2;border-radius:10px;padding:8px;font:11px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;text-align:left;min-height:110px"></pre>
+  <pre id="yaDiagLog" dir="ltr" tabindex="0" aria-label="سجل أحداث التشخيص" style="margin:0;flex:1;overflow:auto;background:#000a;border:1px solid #fff2;border-radius:10px;padding:8px;font:11px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;text-align:left;min-height:110px"></pre>
   <p id="yaDiagHint" style="margin:0;font-size:12px;opacity:.8">دوس «انسخ اللوج» وابعت النص لرفاعي — فيه الفريمات والdraw calls والمثلثات وكل الأحداث والأخطاء بتوقيتها.</p>
 </div>
 <script>
@@ -666,7 +666,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r97 · 2026-12-31'; // توحة جولة 97 فوق رأس c7d07c2c6e76: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r98 · 2026-12-31'; // توحة جولة 98 فوق رأس 3d99f493416f: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3378,7 +3378,7 @@ function frameFault(where, e, fatal = false) { // r91 كشف خطأ فريم ظ�
   const box = document.createElement('div');
   box.dir = 'rtl'; box.id = 'yaFrameFault';
   box.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:90;background:#3a1414f2;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:12px 16px;text-align:center;font-family:inherit;line-height:1.8';
-  box.innerHTML = '⚠️ حصل خطأ أثناء اللعب (' + where + '). حفظك محفوظ — حدّث الصفحة وكمل، ولو اتكرر ابعت لقطة. <button style="background:#ffb300;border:0;border-radius:10px;padding:8px 18px;min-height:44px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button>';
+  box.innerHTML = '⚠️ حصل خطأ أثناء اللعب (' + where + '). حفظك محفوظ — حدّث الصفحة وكمل، ولو اتكرر ابعت لقطة. <button style="background:#ffb300;border:0;border-radius:10px;padding:8px 18px;min-height:48px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة تحميل 🔄</button>';
   box.querySelector('button').addEventListener('click', () => location.reload());
   document.body.appendChild(box);
   if (!fatal) setTimeout(() => { box.remove(); frameFaultShown = false; }, 12000);
