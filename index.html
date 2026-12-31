@@ -1146,7 +1146,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r209 · 2026-12-31'; // r209 عقوبة المشاة عند قرب فعلي بس لا من لحظة الكشف // r208 شهد: مسك الجركن من الأرض (توحة seq1028)
+const BUILD_STAMP = 'build r210 · 2026-12-31'; // r210 شهد فوق r209: تثبيت جركن الأرض في العالم أثناء الرفع
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1214,7 +1214,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs';
-import { poseClip, clipDuration, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, faceYaw, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
+import { poseClip, clipDuration, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt, walkerProfileFor, walkerDwellFor, walkerPaceAt, walkerEdgeReflect } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -1965,12 +1965,55 @@ let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البد�
 let heroCamYaw = heroMesh.rotation.y, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0, heroGaitBlend = 0, heroPrevSpd = 0, walkStuck197 = 0, walkStuckToast197 = 0; // r197 مشي واقف بسبب معلن
 let heroSettleT = 1, heroSettleSide = 1; // استقرار باب ركوب/نزول 0.45ث لا تبديل جسم لحظي (13:12)
 let heroClipName = '', heroClipT = 99, heroClipDur = 0, heroClipW = 0; // مقطع تفاعل أحادي UAL (14:57)
-let heroClipFaceX = NaN, heroClipFaceZ = NaN, heroClipYaw = NaN, heroGroundCan = false; // جركن أرضي بعلم صريح من موقع الشراء فقط (15:27) // yaw بصري محدود المعدل // هدف الوش: طلمبة/تاكسي/محل (15:12 توحة seq1014)
+let heroClipFaceX = NaN, heroClipFaceZ = NaN, heroClipYaw = NaN, heroGroundCan = false;
+let heroCanAnchorX = NaN, heroCanAnchorZ = NaN, heroCanAnchorY = NaN, heroCanFromX = NaN, heroCanFromZ = NaN, heroCanYaw = NaN; // مرساة جركن الأرض العالمية (15:42) // جركن أرضي بعلم صريح من موقع الشراء فقط (15:27) // yaw بصري محدود المعدل // هدف الوش: طلمبة/تاكسي/محل (15:12 توحة seq1014)
 function playHeroClip(name, tx, tz, groundCan = false) { // يُستدعى من فروع نجاح interact() فقط، فلا حركة على رفض/فشل
   if (heroMode !== 'foot' || !name) return;
   heroClipName = name; heroClipT = 0; heroClipW = 0; heroClipYaw = NaN; heroGroundCan = groundCan === true && name === 'pickUp'; // إعادة من الأول بلا قفزة ركب عند إعادة التفعيل قرب الذروة
   heroClipFaceX = Number.isFinite(tx) ? tx : NaN; heroClipFaceZ = Number.isFinite(tz) ? tz : NaN;
+  if (heroGroundCan) { /* مرساة عالمية عند لحظة الشراء: الجركن على
+       الأرض يمين البطل بصريًا (دوران الشبكة لا اتجاه الحركة)،
+       فلا يُجرّ مع المشي/اللف أثناء الرفع (15:42) */
+    const cy = Math.cos(heroMesh.rotation.y), sy = Math.sin(heroMesh.rotation.y);
+    heroCanAnchorX = heroMesh.position.x + 0.35 * cy + 0.13 * sy;
+    heroCanAnchorZ = heroMesh.position.z - 0.35 * sy + 0.13 * cy;
+    heroCanAnchorY = heroMesh.position.y;
+    heroCanFromX = heroMesh.position.x; heroCanFromZ = heroMesh.position.z;
+    heroCanYaw = heroMesh.rotation.y;
+  } else heroCanAnchorX = heroCanAnchorZ = heroCanAnchorY = heroCanYaw = NaN;
   heroClipDur = name === 'pickUp' ? 1.05 : clipDuration(name); // PickUp الأصلي 0.83ث خطف سريع، يُمدّ لقراءة أوضح
+}
+{ /* وضع جركن الأرض موحّد للفرعين (وزن فعّال/خافت) فلا قفزة
+     عند عبور عتبة الوزن: مرساة عالمية تتحول لمحلي كل فريم،
+     تحرير تدريجي عند انحراف البطل >12سم فيُغرف بدل قبضة على
+     هوا، ارتفاع أرضي نسبي (رصيف/أسفلت)، ودوران معاكس فلا
+     يلف الجركن على الأرض مع لف البطل. lift يمزج لموضع الحمل
+     الحي المكتوب هذا الفريم فلا قفزة تسليم. */
+  var placeGroundCan = (jc, lift) => {
+    const cx = jc.position.x, cy2 = jc.position.y, cz = jc.position.z;
+    const loc = groundCanLocal(heroCanAnchorX, heroCanAnchorZ,
+      heroMesh.position.x, heroMesh.position.z, heroMesh.rotation.y, 1.2,
+      placeGroundCan._o || (placeGroundCan._o = {}));
+    let gx = 0.35, gy = 0.16, gz = 0.13, rel = 1;
+    if (loc) {
+      rel = groundAnchorBlend(Math.hypot(heroMesh.position.x - heroCanFromX,
+        heroMesh.position.z - heroCanFromZ));
+      gx = loc.x + (0.35 - loc.x) * rel;
+      gz = loc.z + (0.13 - loc.z) * rel;
+      const ay = 0.16 - (heroMesh.position.y - heroCanAnchorY);
+      gy = ay + (0.16 - ay) * rel;
+    }
+    jc.position.set(gx + (cx - gx) * lift, gy + (cy2 - gy) * lift,
+      gz + (cz - gz) * lift);
+    if (jc.rotation) {
+      const dyaw = Number.isFinite(heroCanYaw)
+        ? Math.atan2(Math.sin(heroCanYaw - heroMesh.rotation.y),
+            Math.cos(heroCanYaw - heroMesh.rotation.y)) : 0;
+      jc.rotation.set(jc.rotation.x * lift,
+        dyaw * (1 - lift) * (1 - rel) + jc.rotation.y * lift,
+        jc.rotation.z * lift);
+    }
+  };
 }
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
 
@@ -4154,7 +4197,7 @@ function toggleHeroMode() {
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     startSeatbelt(seatedHero, 0); slice?.sfx?.('belt'); // طقة فك حزام السواق عند النزول
     heroGaitBlend = 0; heroPrevSpd = 0; // لا خطوات شبحية في المكان أول النزول (12:57)
-    heroMode = 'foot'; heroClipName = ''; heroClipW = 0; heroGroundCan = false; heroMesh.visible = true; camSnap = true; footObjectiveShown = ''; updateFootObjective();
+    heroMode = 'foot'; heroClipName = ''; heroClipW = 0; heroGroundCan = false; heroCanAnchorX = NaN; heroMesh.visible = true; camSnap = true; footObjectiveShown = ''; updateFootObjective();
     heroSettleT = 0; heroSettleSide = 1; heroMesh.userData._prevA = 0; heroMesh.userData._walkOff = undefined; // يطلع منحنيًا من الباب ويستقر، لا واقف فجأة (13:12) // هدف رجلين حسب الحاجة لا يناقض السهم
     slice?.setMode?.('foot'); slice?.setCarry?.(game.jerrycanLiters > 0.01 ? 'bag' : 'none'); // r156 وضع البطل يتزامن فورًا لا فريم جاي: محلي foot وheroCtl drive كان مشيًا ميتًا سرعة0 ومسافة ثابتة
     heroMesh.position.set(spot.x, groundYAt(spot.x, spot.z, roadCenters), spot.z); heroMesh.rotation.set(0, spot.heading, 0);
@@ -4164,7 +4207,7 @@ function toggleHeroMode() {
     if (Math.hypot(h.vx ?? 0, h.vz ?? 0) > 2.5) return toast('هدّي الأول وبعدين اركب 🚖'); // r69 لا اختفاء لحظي من الجري
     if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖 (ابعد خطوة عن الصاج)');
     for (const k in keys) keys[k] = false; heroToggleAt = now;
-    heroMode = 'drive'; heroClipName = ''; heroClipW = 0; heroGroundCan = false; heroMesh.visible = false; lookYaw = 0; lookPitch = 0; camSnap = true;
+    heroMode = 'drive'; heroClipName = ''; heroClipW = 0; heroGroundCan = false; heroCanAnchorX = NaN; heroMesh.visible = false; lookYaw = 0; lookPitch = 0; camSnap = true;
     heroSettleT = 0; heroSettleSide = 1; // يقعد ويستقر على الوسادة مع الحزام (13:12)
     slice?.setCarry?.('none'); slice?.setMode?.('drive'); // ركوب فوري التزامن، والجركن يتصب تحت فلا hands_full يحبس الوضع
     if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; clutchPulseS = 0; } // ركوب = محرك داير معلن، لا مبطّلة عالقة من قبل النزول
@@ -5994,16 +6037,10 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
           /* موضع الحمل يُكتب من جديد كل فريم في poseWalk/poseIdle
              (showJerrycan position.set) فالتعديل هنا لا يتراكم */
           if (jc.visible && jc.position && heroGroundCan) {
-            /* مسك من الأرض: قاع الجركن على الأرض (مركز 0.16)
-               يمين البطل بعيدًا عن الساق حتى وقفة القبض، ثم
-               رفع groundGrab نحو موضع الحمل الحي نفسه فلا قفزة
-               أرجحة عند التسليم، والدوران يذوب مع الرفع */
-            const lift = groundGrab(heroClipName, heroClipT, heroClipDur);
-            const tx2 = jc.position.x, ty2 = jc.position.y, tz2 = jc.position.z;
-            jc.position.set(0.35 + (tx2 - 0.35) * lift,
-              0.16 + (ty2 - 0.16) * lift, 0.13 + (tz2 - 0.13) * lift);
-            if (jc.rotation) jc.rotation.set(jc.rotation.x * lift,
-              jc.rotation.y * lift, jc.rotation.z * lift);
+            /* مسك من الأرض مثبّت عالميًا (15:42): قاعه على
+               الأرض حتى وقفة القبض ثم رفع groundGrab لموضع
+               الحمل الحي، والمشي أثناء الرفع لا يجرّه */
+            placeGroundCan(jc, groundGrab(heroClipName, heroClipT, heroClipDur));
           } else if (jc.visible && jc.position)
             jc.position.y -= 0.15 * Math.pow(crouchAmt, 1.85); // بنفس منحنى هبوط الحوض فالمسكة ثابتة
         }
@@ -6012,12 +6049,10 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
           && heroMesh.userData.jerrycan?.position && !phoneInHand) {
         const jc0 = heroMesh.userData.jerrycan;
         jc0.visible = game.jerrycanLiters > 0.01;
-        if (jc0.visible) { const lift0 = groundGrab(heroClipName, heroClipT, heroClipDur);
-          jc0.position.set(0.35 + (jc0.position.x - 0.35) * lift0,
-            0.16 + (jc0.position.y - 0.16) * lift0,
-            0.13 + (jc0.position.z - 0.13) * lift0); } }
+        if (jc0.visible) placeGroundCan(jc0,
+          groundGrab(heroClipName, heroClipT, heroClipDur)); }
       if (heroClipName && heroClipT >= heroClipDur && heroClipW <= 0.01) {
-        heroClipName = ''; heroClipW = 0; heroClipYaw = NaN; heroGroundCan = false;
+        heroClipName = ''; heroClipW = 0; heroClipYaw = NaN; heroGroundCan = false; heroCanAnchorX = NaN;
         if (heroMesh.userData.bones?.hips?.position)
           heroMesh.userData.bones.hips.position.z = 0; }
     }

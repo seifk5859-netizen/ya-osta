@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, faceYaw } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -227,6 +227,34 @@ for (const name of ['sitIdle','driving']){
   assert.ok(wrist[0]>0.18&&wrist[0]<0.32,`wrist x at handle span ${wrist[0]}`);
   assert.ok(Math.min(dw.footL.pos[1],dw.footR.pos[1])>0.04,'deep ankle grounded');
   assert.ok(db.shinR.rotation.x>1.1,'deep knee bends more');
+  // تثبيت عالمي (15:42): عند الالتقاط المحلي = (0.35,0.13)
+  // لأي yaw، والمشي 0.8م لا يحرك المرساة العالمية، واللف
+  // 90° يعكس المحلي، والسقف يحفظ الاتجاه، وNaN = null
+  for (const yaw of [0, 0.7, -2.1, Math.PI]) {
+    const ax = 10 + 0.35*Math.cos(yaw) + 0.13*Math.sin(yaw);
+    const az = 20 - 0.35*Math.sin(yaw) + 0.13*Math.cos(yaw);
+    const loc = groundCanLocal(ax, az, 10, 20, yaw);
+    assert.ok(Math.abs(loc.x-0.35)<1e-9 && Math.abs(loc.z-0.13)<1e-9,
+      `anchor identity yaw=${yaw} ${loc.x},${loc.z}`);
+    const walked = groundCanLocal(ax, az, 10+0.8*Math.cos(yaw), 20-0.8*Math.sin(yaw), yaw);
+    // رجوع عالميًا من المحلي يعطي المرساة نفسها: انجراف صفر
+    const bx = 10+0.8*Math.cos(yaw) + walked.x*Math.cos(yaw) + walked.z*Math.sin(yaw);
+    const bz = 20-0.8*Math.sin(yaw) - walked.x*Math.sin(yaw) + walked.z*Math.cos(yaw);
+    assert.ok(Math.hypot(bx-ax,bz-az)<1e-9,'world anchor drift zero while walking');
+  }
+  const turned = groundCanLocal(0.35, 0.13, 0, 0, Math.PI/2);
+  assert.ok(Math.abs(turned.x+0.13)<1e-9 && Math.abs(turned.z-0.35)<1e-9,'turn 90 local');
+  const capped = groundCanLocal(30, 40, 0, 0, 0, 1.2);
+  assert.ok(Math.abs(Math.hypot(capped.x,capped.z)-1.2)<1e-9 && capped.dist===50,'cap keeps dir');
+  assert.equal(groundCanLocal(NaN,0,0,0,0),null);
+  assert.equal(groundCanLocal(0,0,0,0,Infinity),null);
+  const reuse = {}; assert.equal(groundCanLocal(0.35,0.13,0,0,0,1.2,reuse),reuse,'out reused');
+  assert.equal(groundAnchorBlend(0),0); assert.equal(groundAnchorBlend(0.12),0);
+  assert.equal(groundAnchorBlend(0.37),1); assert.equal(groundAnchorBlend(2),1);
+  assert.equal(groundAnchorBlend(NaN),1);
+  let prevRel=0;
+  for(let i=0;i<=100;i++){ const r=groundAnchorBlend(i/100);
+    assert.ok(r>=prevRel-1e-12 && r<=1,'release monotonic'); prevRel=r; }
   worst.groundGrabWristY=+wrist[1].toFixed(3);
   worst.groundGrabWristZ=+wrist[2].toFixed(3);
 }

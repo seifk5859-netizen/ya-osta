@@ -188,6 +188,32 @@ export function groundGrab(name, t, dur) {
    index: rotation.y = heading واتجاه الخروج atan2) بوزن w،
    بلا مساس باتجاه الحركة نفسه. هدف أقرب من 0.3م أو مدخل غير
    منتهٍ = heading كما هو، فلا دوران عصبي فوق الهدف. */
+/* تثبيت جركن الأرض في العالم (15:42): المرساة عالمية ملتقطة
+   عند بدء المسك، والتحويل لمحلي البطل كل فريم بعكس دوران
+   rotation.y (x'=x cos+z sin, z'=-x sin+z cos) فلا يُجرّ
+   الجركن مع المشي أثناء الرفع. cap يحدّ مقدار الإزاحة
+   المحلية (انتقال مفاجئ لا يمدّ الجركن عبر المدينة) مع
+   حفظ الاتجاه. out يُعاد استعماله فلا تخصيص كل فريم،
+   وأي مدخل غير منتهٍ = null فيرجع المستدعي للموضع الثابت. */
+export function groundCanLocal(ax, az, hx, hz, yaw, cap = 1.2, out = {}) {
+  if (![ax, az, hx, hz, yaw].every(Number.isFinite)) return null;
+  const dx = ax - hx, dz = az - hz;
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+  const m = Math.hypot(lx, lz), lim = Number.isFinite(cap) && cap > 0 ? cap : 1.2;
+  if (m > lim) { lx *= lim / m; lz *= lim / m; }
+  out.x = lx; out.z = lz; out.dist = m;
+  return out;
+}
+/* تحرير المرساة عند انحراف البطل (15:42 مراجعة): حتى 12سم
+   الجركن ثابت واليد تغطي الفرق، ومن 37سم يتحرر كاملًا
+   لموضعه المحلي فيُغرف بدل ما تقفل الأصابع على هوا ثم
+   يطير الجركن من السكون لليد. smoothstep بينهما. */
+export function groundAnchorBlend(dist) {
+  if (!Number.isFinite(dist)) return 1;
+  const u = clamp01((dist - 0.12) / 0.25);
+  return u * u * (3 - 2 * u);
+}
 export function faceYaw(heading, dx, dz, w) {
   if (!Number.isFinite(heading)) return 0;
   if (![dx, dz, w].every(Number.isFinite)) return heading;
