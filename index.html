@@ -731,7 +731,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r147 · 2026-12-31'; // وردية ليل r147 فوق توحة r146: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r148 · 2026-12-31'; // lensFix148 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 148 فوق رأس 5a9d8c656bf5: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2488,7 +2488,7 @@ $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
 addEventListener('keydown', e => {
   if (!e.repeat) keys[e.code] = true; // repeat بعد نزول/ركوب لا يحيي مفتاحًا صُفّر في الانتقال
-  if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault(); // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
+  if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && (e.code !== 'Space' || heroMode === 'drive')) e.preventDefault(); /* lensFix148 Space على الرجلين تفعّل الزر المركّز، لا تُبلع بلا فعل */ // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
   if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
   if (gamePaused) return; // استراحة: لا قيادة ولا أفعال ورا الملخص
   if (slice?.phoneOpen && !(heroMode === 'drive' && ['Space','KeyH','KeyC','KeyQ','KeyE','KeyR'].includes(e.code))) return; // r82 موبايل على المثبت: أفعال قيادة حية زي البنزين/التوجيه، لا غيار ميت صامت

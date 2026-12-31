@@ -317,6 +317,7 @@ export function createAudioEngine(opts = {}) {
     }
   function priorityRoom(need, margin = 4) { if (active + fading + need <= maxVoices + margin) return true; if (ambience && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true);
     for (const e of [...transients]) { if (active + fading + need <= maxVoices + margin) break; if (e.tag === 'radio') e.stop(); } // r85 راديو خلفي لا يتغلب على إشعار عرض/باب/نقود
+    if (ambience && active + fading + need > maxVoices + margin && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true); /* lensFix148 طرد مشترك أجواء+راديو يكفي: إشعار عرض/نقود لا يضيع والأجواء تنجو */
     return active + fading + need <= maxVoices + margin; } // r69 طرد أجواء بلا فايدة ممنوع: الصوت يفشل والأجواء تموت معه // r66 طرد بس عند حاجة فعلية فوق هامش الأولوية نفسه // طرد الأجواء بس عند حاجة فعلية: نغمة أولوية لها سماح، وطرد بلا لزوم = هبطة شارع مسموعة عند رجوعها // crash/brake يطردان الأجواء ولا يصمتان عند امتلاء السقف
   const api = {
     unlock: ensure,

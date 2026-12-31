@@ -274,7 +274,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const curSpeed = Math.hypot(state.vx, state.vz);
   if (target > 0 && curSpeed < 0.35 * target) { // r67 بوابة 0.92 كانت تخنق انعطاف الجري ذاتيًا (1.52ث) رغم تعليقها
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
-    if (align < 0 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
+    if (align < 0 && curSpeed < 0.35) { const dot148 = curSpeed > 1e-6 ? (aDesX * state.vx + aDesZ * state.vz) / curSpeed : 0; if (dot148 < 0 && curSpeed > 1e-6) { aDesX = state.vx / curSpeed * dot148; aDesZ = state.vz / curSpeed * dot148; } else { aDesX = 0; aDesZ = 0; } } /* lensFix148 انعكاس بطيء يفرمل لا ينزلق أماميًا بلا فرملة */
     else if (align < 1) { const q = (align + 1) / 2; const f = 0.3 + 0.7 * q; aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
   }
   // انعكاس على قوس: إدخال عكس السرعة يضيف تسارعًا جانبيًا يدوّر متجه السرعة
@@ -347,7 +347,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (at < 12) { overlap.splice(at, 0, b); overlapDepth.splice(at, 0, dep);
         if (overlap.length > 12) { overlap.length = 12; overlapDepth.length = 12; } } }
     const boxCap = scratchBoxCap; boxCap.length = boxes.length;
-    for (let i = 0; i < boxes.length; i++) boxCap[i] = 1e-4;
+    for (let i = 0; i < boxes.length; i++) { const dep148 = boxDepth(boxes[i], state.x, state.z); boxCap[i] = dep148 > 1e-4 ? dep148 + 0.02 : 1e-4; } /* lensFix148 سقف عمق لكل صندوق متداخل لا أقرب 12 بس: 13+ لا يجمد الهروب */
     for (let i = 0; i < overlap.length; i++) { const bi = boxes.indexOf(overlap[i]); if (bi >= 0) boxCap[bi] = overlapDepth[i] + 0.02; }
     const dyn = scratchDyn; dyn.length = 0;
     const dynUx = scratchDynUx, dynUz = scratchDynUz, dynSp = scratchDynSp;
@@ -575,7 +575,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
   // جهد الجري يستهلك من أثناء التسارع (كان يرجّع تعبًا لحد تجاوز سرعة المشي)،
   // لكن دفع حائط بسرعة ~صفر لا يستنزف: العتبة سرعة فعلية لا نية جري.
-  const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
+  const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.walk) / (SPEEDS.run - SPEEDS.walk))) : 0; /* lensFix148 لا قفزة ستامينا عند سرعة المشي */ // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
                              : ((wantRun || ((input?.run === true || input?.run === 'true') && len > 0.12)) && target > SPEEDS.walk ? 0 : /* منهك/مسكة تمنع الجري: زر الجري لا يجمد الاسترجاع للأبد */ dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى

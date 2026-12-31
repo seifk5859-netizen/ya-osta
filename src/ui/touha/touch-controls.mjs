@@ -221,7 +221,7 @@ export function reduceTouchEvent(state, ev = {}) {
     }
     const prevDrag = state.steerDrag[pointerId] ?? state.steerStash?.[pointerId];
     clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // r78 رجوع صباع الغيار للدبرياش يحرر عضوية الغيار: النقلة التانية بنفس الصباع ما تموتش بصمت
-    if (['gas','brake','left','right'].includes(control)) state.edgeOrigin.delete(pointerId);
+    state.edgeOrigin.delete(pointerId); /* lensFix148 انزلاق لأي HOLD يبطل أصل edge/رمادي */
     // انزلاق داخلًا لا يبدّل latch: زحلقة إبهام من فرامل لفرامل يد جارتها كانت تركن العربية بالغلط؛ التبديل لدوسة مباشرة بس، والعضوية لحظية طول الصباع فوقه
     state.held[control].add(pointerId);
     if (state.slideHeld[control]) state.slideHeld[control].add(pointerId);
@@ -530,7 +530,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
       let target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? null;
       if (target && !HOLD.includes(target) && !EDGE.includes(target) && target !== 'handbrake' && target !== 'run') target = null; // r81
-      let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
+      if (greyInteractPids.has(pid) && target !== 'interact') { greyInteractPids.delete(pid); if (state.edgeOrigin.get(pid) === 'interact') state.edgeOrigin.delete(pid); } /* lensFix148 إصبع رمادي انزلق بعيدًا لا يطلق تفاعلًا ولا يمسح دبرياش/فرامل يد */ let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
       if (!current) for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
       if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; } // r70 انزلاق من زر edge لفراغ يحرره لا تنوير أبدي
       if (target === current) { setHit(pid, e.clientX ?? 0, e.clientY ?? 0); return; }

@@ -105,7 +105,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
                                  onSendFamily = null, onToggle = null, onBeforeSendFamily = null, onBeforeRespond = null, onAction = null,
                                  onOffer = null, onToast = null, onMuted = null, onVolume = null, touchButtons = true, hostSlot = null, onCancelJob = null, settings = null, onSettings = null, phoneKey = null } = {}) { // hostSlot(el,app): محتوى مضيف (جيران/سكن شهد) يعيش جوه اللوحة بدل ما يضيع مع hideLegacy؛ phoneKey اختياري (مثل 'KeyP') افتراضيًا لا مفتاح
-  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, setPaused: () => false, setMounted: () => false, mounted: false, setHostStale: () => false, guardPromoted: () => false, refreshHost: () => false, settings: { buttonScale: 1, textScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium', gearbox: 'auto', radio: 'off' }, hornHeld: () => 0, destroy() {} }); // r83 شكل ميت=حي حرفيًا: نداء mounted/stale عند الفشل كان TypeError
+  const deadHud = reason => ({ ok: false, reason, render: () => false, update: () => false, notifyChanged: () => false, resetConfirms: () => false, setStamina: () => false, setSettings: () => false, setPaused: () => false, setMounted: () => false, mounted: false, setHostStale: () => false, guardPromoted: () => false, refreshHost: () => false, settings: { buttonScale: 1, textScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium', gearbox: 'auto', radio: 'off' }, hornHeld: () => 0, resetHorn: () => false, destroy() {} }); // r83 شكل ميت=حي حرفيًا: نداء mounted/stale عند الفشل كان TypeError
   if (!doc?.createElement || !doc.body || !phone) return deadHud('no_dom_or_phone');
   if (['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina'].some(id => doc.getElementById?.(id))) return deadHud('already_mounted'); // بقايا أي عنصر تمنع ازدواج ids
 
@@ -149,7 +149,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   msg.setAttribute?.('role', 'status');
   const action = doc.createElement('button');
   action.type = 'button'; action.className = 'tp-action';
-  let destroyed = false, sending = false, hudPaused = false, hudStale = false, mountedCache = false, hornRelease = null, hornHeldCount = null, hornDocRelease = null, confirmSend = null; // {amount,at}: تأكيد مربوط بالمبلغ لا نافذة عمياء
+  let destroyed = false, sending = false, hudPaused = false, hudStale = false, mountedCache = false, hornRelease = null, hornHeldCount = null, hornDocRelease = null, hornGen148 = 0, /* lensFix148 جيل كلاكس: reset يلغي سلسلة إعادة المحاولة */ confirmSend = null; // {amount,at}: تأكيد مربوط بالمبلغ لا نافذة عمياء
   action.addEventListener('click', () => {
     if (destroyed || sending) return; if (hudStale) { msg.textContent = 'تبويب قديم — حدّث الصفحة عشان تكمل من أحدث حفظ'; render(true); return; } if (hudPaused) { refusePaused131('action', phone.app === 'family' ? 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تبعت طلبات البيت' : 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تغيّر الصوت'); return; } // r77 stale: لا نجاح كاذب // pausedBtns131 بوز: لا إرسال/كتم ورا القائمة وبسبب مكتوب
     if (phone.app === 'family') {
@@ -290,8 +290,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       b.addEventListener('pointerdown', e => { if (destroyed || (e.button ?? 0) !== 0) return; disarmConfirms134(); /* ضغطة كلاكس فعل وسيط وانت سايق: تسليح إلغاء/إرسال لا يعيش وراها فدوسة واحدة بعدها تنفذ بلا تأكيد جديد */ if (hudStale) { refuseStale129('horn', 'تبويب قديم — حدّث الصفحة عشان تكلّكس'); return; } const first = hornPointers.size === 0; hornPointers.add(e.pointerId ?? 0); if (hudPaused) { refusePaused131('horn', 'اللعبة واقفة مؤقتًا — الكلاكس هيرن لما تكمّل الوردية لو فضلت دايس'); return; } // touchBtns132 كلاكس/تفاعل بره اللوحة كانا آخر ثغرة: في تبويب قديم بيشتغلوا فعلًا (تفاعل يشتري/يفوّل/يصلّح ويقول نجاح والحفظ مرفوض فوق الحي) وفي البوز صامتين؛ stale لا يسجل صباعًا فلا يرن عند فك البوز، وبوز يفسّر ويفضل ممسوكًا يرن عند الفك زي ما كان
         try { b.setPointerCapture?.(e.pointerId); } catch {}
         let hornOk = false; try { audio?.unlock?.(); hornOk = !!audio?.setHorn?.(true); } catch {}
-        if (!hornOk) { let tries = 0;
-          const retry = () => { if (!hornPointers.size || destroyed || hudPaused || ++tries > 20) return; // لا كلاكس يصحى ورا قائمة الإيقاف عند رجوع السياق
+        if (!hornOk) { let tries = 0; const gen148 = hornGen148;
+          const retry = () => { if (gen148 !== hornGen148 || !hornPointers.size || destroyed || hudPaused || ++tries > 20) return; /* lensFix148 */ // لا كلاكس يصحى ورا قائمة الإيقاف عند رجوع السياق
             let ok=false; try { ok = !!audio?.setHorn?.(true); } catch {} if (!ok) setTimeout(retry, 150); }; // رمي مرة لا يصمّت الكلاكس طول الضغط
           setTimeout(retry, 150); } // استئناف بطيء: محاولة دورية طول الضغط، أول ضغطة لا تضيع
         try { if (first) onAction?.(kind); } catch {} }); // أكشن مرة واحدة عند أول صباع
@@ -391,7 +391,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     // مفتاح سلسلة بترميز نوع/طول: JSON.stringify بمصفوفات وfilter/map كل رندر
     // كان ~250 حرفًا مبنيًا ليُقارن ويُرمى؛ نفس حقول التغيير حرفيًا بلا صناديق.
     let key = '';
-    key += encV(phone.open); key += encV(phone.app); key += encV(Math.floor(hnum(phone.wallet) || 0)); key += encV(hnum(phone.familyNeed));
+    key += encV(mountedCache); key += encV(playerSettings.buttonScale); /* lensFix148 مثبت/حجم أزرار في مفتاح الرندر: توست وبانر يعاد تكديسهما */ key += encV(phone.open); key += encV(phone.app); key += encV(Math.floor(hnum(phone.wallet) || 0)); key += encV(hnum(phone.familyNeed));
     key += encV(Math.floor(hnum(phone.familySentToday) || 0)); key += encV(pct);
     for (const a of PHONE_APPS) key += encV(Math.min(99, unreadNum(phone.unread?.[a])));
     key += encV(phone.job?.text); key += encV(Math.floor(hnum(phone.job?.fare) || 0));
@@ -498,7 +498,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : (confirmSend && nowMs - confirmSend.at <= 4000 ? `متأكد؟ ابعت ${confirmSend.amount}ج 🏠` : 'ابعت طلبات البيت 🏠')); // r66 التأكيد بالمبلغ على الزر اللاصق نفسه لا رسالة تحت الطية
     // مواضع مقاسة لا ثابتة، والقياس (offsetHeight = layout قسري) عند تغير ما يغيّر الارتفاع بس لا كل رندر؛ رندر قسري يعيد القياس دايمًا
     if (force) lastMeasureKey = null;
-    const measureKey = (win.innerWidth + 'x' + win.innerHeight + '|') + (banner.hidden?'1':'0') + (strip.hidden?'1':'0') + (navPill.hidden?'1':'0')
+    const measureKey = (win.innerWidth + 'x' + win.innerHeight + '|' + (mountedCache?'1':'0') + '|' + playerSettings.buttonScale + '|') /* lensFix148 */ + (banner.hidden?'1':'0') + (strip.hidden?'1':'0') + (navPill.hidden?'1':'0')
       + (phone.open?'1':'0') + phone.app + (chargeRow.hidden?'1':'0') + (jobRow.hidden?'1':'0')
       + (offerRow.hidden?'1':'0') + (action.hidden?'1':'0') + (msg.textContent?'1':'0') + hostGen
       + '|' + bannerText.textContent.replace(/[0-9]/g, '#') + '|' + stripText.textContent.replace(/[0-9]/g, '#')
@@ -574,7 +574,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   return {
     ok: true, reason: null, render, /* r83 الحي له reason زي الميت */ update: () => render(false), hornHeld: () => hornHeldCount?.() ?? 0, setStamina(v){ if(destroyed) return false; const n=Number.isFinite(v)?Math.min(1,Math.max(0,v)):null; if(n===null){setHidden(stam,true);stam._pct=undefined;return false;} const pct=Math.round(n*100), hide=n>=0.999; if(pct===stam._pct && stam.hidden===hide) return true; if(hide && stam.hidden && stam._pct===undefined){stam._pct=pct;return true;} stam._pct=pct; setHidden(stam,hide); setAttr(stam,'aria-valuenow',String(pct)); const tr=`scaleX(${pct/100})`; if(stamBar.style.transform!==tr) stamBar.style.transform=tr; const bg=n<0.25?'#e53935':n<0.5?'#ffb300':'#7cb342'; if(stamBar.style.background!==bg) stamBar.style.background=bg; return true; }, // تعب مرئي قبل البطء المفاجئ؛ scaleX ولون عند تغير الشريط بس
     setSettings(partial){ if (destroyed || !partial || typeof partial !== 'object') return false; const clean = {}; for (const k of ['buttonScale','lookSensitivity','steerSensitivity']) if (Number.isFinite(hnum(partial[k]))) clean[k] = Math.min(2, Math.max(0.5, hnum(partial[k]))); if (Number.isFinite(hnum(partial.textScale))) clean.textScale = Math.min(1.3, Math.max(1, hnum(partial.textScale))); /* r74 خط لا ينكمش ولا ينفجر */ if (typeof partial.vibration === 'boolean') clean.vibration = partial.vibration; if (['low','medium','high'].includes(partial.quality)) clean.quality = partial.quality; if (['auto','manual'].includes(partial.gearbox)) clean.gearbox = partial.gearbox; if (['off','shaabi','tarab','news'].includes(partial.radio)) clean.radio = partial.radio; Object.assign(playerSettings, clean); applyTextScale(); return render(true); }, get settings(){ return { ...playerSettings }; },
-    setMounted(v){ if (destroyed) return false; const on = !!v; if (mountedCache === on) return true; mountedCache = on; try { panel.classList?.toggle?.('tp-mounted', on); } catch {} return true; }, get mounted(){ return mountedCache; }, // r72 كاش: لا classList.contains كل فريم // r71 seq432 مثبت/يد
+    setMounted(v){ if (destroyed) return false; const on = !!v; if (mountedCache === on) return true; mountedCache = on; try { panel.classList?.toggle?.('tp-mounted', on); } catch {} return render(true); }, /* lensFix148 قفزة المثبت تعيد قياس التوست/البانر */ resetHorn(){ hornGen148++; try { hornRelease?.(); } catch {} return true; }, get mounted(){ return mountedCache; }, // r72 كاش: لا classList.contains كل فريم // r71 seq432 مثبت/يد
     setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; if (hudPaused) disarmConfirms134(); if (!hudPaused && hornHeldCount?.() > 0) try { audio?.unlock?.(); audio?.setHorn?.(true); } catch {} return render(true); }, // كلاكس HUD ممسوك عبر البوز يرجع عند الفك والصوبع لسه ضاغط // بلا render قسري كل فريم من frame({paused})
     setHostStale(v){ if (destroyed) return false; const wasStale134 = hudStale; hudStale = v === true || v === 'true'; if (hudStale && !wasStale134) disarmConfirms134(); if (hudStale !== wasStale134) render(true); return hudStale; }, // r75 قبول/رفض من HUD تبويب قديم لا يكشف راكبًا فوق الحي // confirmDisarm134 انتقال stale يفك التأكيدات ويرسم اللافتات الراجعة، لا setHostStale صامت بلا render
     guardPromoted(key){ if (destroyed) return false; if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي

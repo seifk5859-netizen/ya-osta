@@ -810,10 +810,10 @@ export function doorHandleGrip(handle, opts = {}) {
   const leverDrop = lever ? pull * 0.7 : 0; // r69 ذراع داخلي يدور لأسفل مع السحب واليد معه
   // r83 يد صلبة: كف أولًا ثم رسغ = كف − handDir×0.08 (كان انحراف 65-96مم عن الأساس)
   const palmPt = lever // r76 كف الذراع تسافر قوسه فعلًا (نصف قطر 70مم) + إزاحة كف عن الذراع
-    ? add3(h, add3(add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(normal, 0.07 * (1 - Math.cos(leverDrop)))), scale3(normal, 0.03)))
+    ? add3(h, add3(add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(barDir, -0.07 * (1 - Math.cos(leverDrop)))), scale3(normal, 0.03))) /* lensFix148 ذراع باب يدور حول مغزله العمودي على الصاج: إحداثي normal ثابت والقوس في مستوى الباب */
     : add3(h, add3(scale3(normal, 0.065 + 0.018 * pull), scale3(up, -0.01))); // خطاف: كف أمام القضيب وأصابع لأعلى خلفه
   const handDir83 = lever
-    ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(normal, -Math.sin(leverDrop))), scale3(up, -1)) // أصابع تنزل مع الذراع
+    ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(barDir, -Math.sin(leverDrop))), scale3(up, -1)) // lensFix148 أصابع تنزل مع الذراع في مستوى الباب
     : up;
   const wrist = add3(palmPt, scale3(handDir83, -0.08));
   const doorK = 0.75 + 0.20 * pull; // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
@@ -823,7 +823,7 @@ export function doorHandleGrip(handle, opts = {}) {
   return {
     ok: [handle?.x, handle?.y, handle?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,
     handFrame: (() => { // r83 إطار يد صلبة متعامد وchirality=side: palm=wrist+handDir×0.08
-      const P = lever ? norm3(add3(scale3(normal, -Math.cos(leverDrop)), scale3(up, Math.sin(leverDrop))), scale3(normal, -1)) : scale3(normal, -1); // كف يواجه الصاج ويدور مع الذراع فيبقى متعامدًا
+      const P = scale3(normal, -1); // lensFix148 كف يواجه الصاج ثابتًا مع دوران المغزل فيبقى متعامدًا
       const F = handDir83;
       const T0 = norm3({ x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }, barDir);
       return { wrist, palm: palmPt, handDir: F, palmNormal: P, fingerDir: F, thumbDir: scale3(T0, side) }; })(),
