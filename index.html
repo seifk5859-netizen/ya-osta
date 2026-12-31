@@ -941,7 +941,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
-import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkStep } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
+import { BACK_SEAT, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
@@ -1649,7 +1649,7 @@ poseHeroDrive(seatedHero, 0, 0);
   seatedHero.userData.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0); }
 let seatedGearT = 0, seatedLastGear = 1, seatedGearTimer = 0;
 let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البدء، ويختفي داخل العربية عند بدء الوردية
-let heroCamYaw = heroMesh.rotation.y, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0, heroGaitBlend = 0;
+let heroCamYaw = heroMesh.rotation.y, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0, heroGaitBlend = 0, heroPrevSpd = 0;
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
 
 const trafficVehicles = traffic.map(t => t.vehicle); // مرة واحدة: لا مصفوفة كل فريم
@@ -1783,7 +1783,9 @@ const seatPoseOpts = mesh => ({ seatHeight: BACK_SEAT.seatHeight,
   motion: passengerMotion,
   strap: Math.abs(passengerMotion.pitch) > 0.55 || Math.abs(passengerMotion.roll) > 0.55 }); // فرملة/ملف جامد: راكب يمسك مقبض السقف
 const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
-function setStage(stage) { rideAnim.stage = stage; rideAnim.stageT = 0; }
+function setStage(stage) { rideAnim.stage = stage; rideAnim.stageT = 0;
+  if (['doorOpen', 'enter', 'exit', 'exitBack', 'close', 'door', 'wave'].includes(stage))
+    rideAnim.speedCur = 0; } // مشي الباب يبدأ من صفر بعد أي وقفة/قعود (12:42)
 function endAlight(mesh = seatedPassenger) { // إعادة النازل الملتقط للكنبة وإخفاؤه
   mesh.visible = false;
   if (mesh === passengerMesh) { // جسم مشي النزول بلا حزام: يفضل في المشهد مخفيًا لكشف جاي
@@ -1863,14 +1865,30 @@ function startAlighting(to) {
 }
 function walkRideMesh(target, dt, speed) {
   const cur = rideAnim.mesh.position;
+  /* تسارع وتهدئة بشرية: سرعة ثابتة حتى الهدف ثم idle في
+     منتصف خطوة كانت قفزة (12:42) */
+  const distT = Math.hypot(target.x - cur.x, target.z - cur.z);
+  const nearK = clamp(distT / 0.6, 0.35, 1);
+  rideAnim.speedCur ??= 0;
+  rideAnim.speedCur += clamp(speed * nearK - rideAnim.speedCur,
+    -2.2 * dt, 1.6 * dt);
+  const eff = Math.max(0.15, rideAnim.speedCur);
   const step = walkStep({ x: cur.x, z: cur.z, heading: rideAnim.mesh.rotation.y },
-    target, dt, speed);
-  const rideAmp = walkAmpForSpeed(speed);
-  rideAnim.phase += Math.hypot(step.x - cur.x, step.z - cur.z)
-    * Math.PI * 2 / walkCycleFor(rideAmp); // طور بالمسافة والدورة المقاسة: لا انزلاق قدم
+    target, dt, eff);
+  const moved = Math.hypot(step.x - cur.x, step.z - cur.z);
+  const actual = dt > 0 ? moved / dt : 0;
+  const rideAmp = walkAmpForSpeed(actual);
+  rideAnim.phase += moved * Math.PI * 2
+    / walkCycleFor(Math.max(rideAmp, 0.85 * walkAmpForSpeed(eff)));
+  const prevYaw = rideAnim.mesh.rotation.y;
+  let dyaw = step.heading - prevYaw;
+  dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
   rideAnim.mesh.position.set(step.x, groundYAt(step.x, step.z, roadCenters), step.z);
   rideAnim.mesh.rotation.y = step.heading;
-  poseWalk(rideAnim.mesh, rideAnim.phase, rideAmp);
+  poseWalk(rideAnim.mesh, rideAnim.phase, rideAmp,
+    { turnRate: dt > 0 ? dyaw / dt : 0,
+      accel: dt > 0 ? (actual - (rideAnim.prevSpeed ?? actual)) / dt : 0 });
+  rideAnim.prevSpeed = actual;
   return step.done;
 }
 function updateRideAnim(dt, now) {
@@ -1923,10 +1941,11 @@ function updateRideAnim(dt, now) {
       const seatWorld = taxiLocalToWorld(taxiPose(), rideAnim.side * BACK_SEAT.x, BACK_SEAT.z);
       mesh.position.set(
         rideAnim.from.x + (seatWorld.x - rideAnim.from.x) * k,
-        rideAnim.from.y + (BACK_SEAT.y - rideAnim.from.y) * k,
+        rideAnim.from.y + (BACK_SEAT.y - rideAnim.from.y) * rideRootYK('enter', k),
         rideAnim.from.z + (seatWorld.z - rideAnim.from.z) * k);
       mesh.rotation.y = angleLerp(rideAnim.from.rot, player.heading + Math.PI, k);
       poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined,
+        amount: sitAmountFor('enter', k), // يخطو صاعدًا واقفًا ثم يقعد لا انزلاق جالسًا (12:42)
         duck: Math.sin(k * Math.PI), headYaw: rideAnim.side * 0.45 * (1 - k) }); // يوطّي تحت سقف الباب ويبص ناحيته
       if (rideAnim.stageT >= DOOR_TIMING.enter) {
         rideAnim.seated = true;
@@ -1942,11 +1961,12 @@ function updateRideAnim(dt, now) {
         const doorY = groundYAt(door.x, door.z, roadCenters);
         mesh.position.set(
           rideAnim.from.x + (door.x - rideAnim.from.x) * k,
-          rideAnim.from.y + (doorY - rideAnim.from.y) * k,
+          rideAnim.from.y + (doorY - rideAnim.from.y) * rideRootYK('exit', k),
           rideAnim.from.z + (door.z - rideAnim.from.z) * k);
         mesh.rotation.y = angleLerp(rideAnim.from.rot,
           Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
         poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined,
+          amount: sitAmountFor('exit', k),
           duck: Math.sin(k * Math.PI), headYaw: rideAnim.side * 0.45 * k });
         if (k >= 1) { doorState.target = 0; slice?.event?.('doorClose'); mesh.userData.mesh.castShadow = true; setStage('return'); }
       }
@@ -1992,11 +2012,12 @@ function updateRideAnim(dt, now) {
       const doorY = groundYAt(door.x, door.z, roadCenters);
       mesh.position.set(
         rideAnim.from.x + (door.x - rideAnim.from.x) * k,
-        rideAnim.from.y + (doorY - rideAnim.from.y) * k,
+        rideAnim.from.y + (doorY - rideAnim.from.y) * rideRootYK('exit', k),
         rideAnim.from.z + (door.z - rideAnim.from.z) * k);
       mesh.rotation.y = angleLerp(rideAnim.from.rot,
         Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
       poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined,
+        amount: sitAmountFor('exit', k), // يقف على الأرضية ثم ينزل لا قفزة وقوف (12:42)
         duck: Math.sin(k * Math.PI), headYaw: rideAnim.side * 0.45 * k }); // يوطّي وهو خارج ويبص للباب
       if (rideAnim.stageT >= DOOR_TIMING.exit) {
         doorState.target = 0; slice?.event?.('doorClose'); // الباب يقفل وراه وهو ماشي
@@ -2009,7 +2030,7 @@ function updateRideAnim(dt, now) {
         passengerMesh.visible = true;
         passengerMesh.userData.mesh.castShadow = true;
         scene.add(passengerMesh);
-        poseWalk(passengerMesh, rideAnim.phase, walkAmpForSpeed(1.25));
+        poseWalk(passengerMesh, rideAnim.phase, 0.25); // أول خطوة نزول صغيرة وتكبر مع التسارع
         rideAnim.mesh = passengerMesh;
         belted.visible = false;
         belted.userData.mesh.castShadow = false;
@@ -2026,7 +2047,8 @@ function updateRideAnim(dt, now) {
       }
     } else {
       mesh.lookAt(player.pos.x, cur.y, player.pos.z);
-      poseWave(mesh, now);
+      poseWave(mesh, now, { amount: Math.min(1, rideAnim.stageT / 0.4),
+        waveT: rideAnim.stageT }); // رفع متدرج لا ذراع تقفز فوق الراس
       if (rideAnim.stageT > 1.1) endAlight(mesh);
     }
   }
@@ -4434,7 +4456,15 @@ function step(dt) {
     w._speedCur ??= w.speed;
     w._speedCur += clamp((hold ? 0 : w.speed) - w._speedCur,
       -3.5 * dt, 1.8 * dt);
-    if (!hold) w.s += w.dir * w._speedCur * dt;
+    const pathYaw = w.vertical ? (w.dir > 0 ? 0 : Math.PI)
+      : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    w._yaw ??= pathYaw;
+    let yawErr0 = pathYaw - w._yaw;
+    yawErr0 = Math.atan2(Math.sin(yawErr0), Math.cos(yawErr0));
+    /* بوابة سرعة بالاتجاه: انعكاس عند حد المدينة كان يمشي
+       عكس وجهه بسرعة كاملة (12:42) */
+    if (!hold) w.s += w.dir * w._speedCur * dt
+      * clamp(Math.cos(yawErr0), 0, 1);
     if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
     const prevWx = w.mesh.position.x, prevWz = w.mesh.position.z;
     { const off = w.sideOff || 0;
@@ -4476,21 +4506,35 @@ function step(dt) {
     const dispX = w.mesh.position.x - prevWx, dispZ = w.mesh.position.z - prevWz;
     const disp = Math.hypot(dispX, dispZ);
     const actualSpeed = dt > 0 ? disp / dt : 0;
+    const targetAmpW = walkAmpForSpeed(actualSpeed);
+    w._amp ??= targetAmpW;
+    w._amp += (targetAmpW - w._amp)
+      * (1 - Math.exp(-(targetAmpW > w._amp ? 6 : 9) * Math.min(dt, 0.05)));
     if (disp > 1e-6) w.phase += disp * Math.PI * 2
-      / walkCycleFor(walkAmpForSpeed(actualSpeed));
-    w._yaw ??= w.vertical ? (w.dir > 0 ? 0 : Math.PI)
-      : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-    if (disp > 0.001) w._yaw = angleLerp(w._yaw,
-      Math.atan2(dispX, dispZ), Math.min(1, dt * 8)); // وشّه لاتجاه مشيه الفعلي شامل التنحي
+      / walkCycleFor(Math.max(w._amp, 0.85 * targetAmpW));
+    const prevYawW = w._yaw;
+    let targetYawW = pathYaw;
+    if (disp > 0.001) { // وشّه لاتجاه مشيه بحد انحراف عن المسار فالتنحي لا يقرأ التفافًا
+      let dev = Math.atan2(dispX, dispZ) - pathYaw;
+      dev = Math.atan2(Math.sin(dev), Math.cos(dev));
+      targetYawW = pathYaw + clamp(dev, -0.35, 0.35);
+    }
+    w._yaw = turnTowardYaw(w._yaw, targetYawW, dt,
+      1.8 + Math.min(1, actualSpeed / 1.5)); // سقف دوران لا 25راد/ث
     w.mesh.rotation.y = w._yaw;
+    let dyawW = w._yaw - prevYawW;
+    dyawW = Math.atan2(Math.sin(dyawW), Math.cos(dyawW));
     if (dist2(w.mesh.position.x, w.mesh.position.z, actorX0, actorZ0) < 8100) {
-      if (actualSpeed > 0.15) poseWalk(w.mesh, w.phase, walkAmpForSpeed(actualSpeed),
-        { lookYaw: hornRel, lookAmt: w._hornAmt });
+      if (w._amp > 0.04 || actualSpeed > 0.15) poseWalk(w.mesh, w.phase, w._amp,
+        { lookYaw: hornRel, lookAmt: w._hornAmt,
+          turnRate: dt > 0 ? dyawW / dt : 0,
+          accel: dt > 0 ? (actualSpeed - (w._prevSpeed ?? actualSpeed)) / dt : 0 });
       else { const scanYaw = Math.tanh(2.2 * Math.sin(performance.now() / 900 + w.phase)) * 0.62;
         poseIdle(w.mesh, performance.now() / 1000 + w.phase,
           { lookYaw: scanYaw * (1 - w._hornAmt) + clamp(hornRel, -.85, .85) * w._hornAmt,
-            lookAmt: w._hornAmt }); } // واقف عند العبور يبص يمين وشمال، والكلاكس يشد بصّته ويرفع إيده الحرة
+            lookAmt: w._hornAmt, lookBlend: 1 }); } // واقف عند العبور يبص يمين وشمال، والكلاكس يشد بصّته ويرفع إيده الحرة
     } // بعيد >90م: لا pose كل فريم
+    w._prevSpeed = actualSpeed;
   }
   window.__tamaraPedWaiting = pedWaiting;
   window.__tamaraHornReact = hornReacting;
@@ -4546,8 +4590,24 @@ function step(dt) {
       toastSaved(persist(), `اتسلّم الطلب! 📦 أجرة ${fare} ج${debtPaid > 0 ? ` — اتخصم ${debtPaid} ج متأخرات` : ''}`);
     }
   } else if (P && game.phase === 'pickup') {
-    poseWave(passengerMesh, performance.now() / 1000);  // بيشاور حتى لو البطل نزل يتمشى
-    passengerMesh.lookAt(actorX0, passengerMesh.position.y, actorZ0);
+    { /* انتظار حي (12:42): مسح شارع بعيدًا، نوبات تلويح،
+         تلويح مستمر قريبًا بخط نظر، ولف جسم بسقف لا lookAt */
+      const wpT = performance.now() / 1000;
+      passengerMesh.userData.waitSince ??= wpT;
+      const wp = waitingPoseAt({
+        elapsed: wpT - passengerMesh.userData.waitSince,
+        dist: Math.hypot(actorX0 - passengerMesh.position.x,
+          actorZ0 - passengerMesh.position.z),
+        clear: segClear(passengerMesh.position.x, passengerMesh.position.z,
+          actorX0, actorZ0),
+        onFoot: foot, seed: passengerIdx });
+      poseWave(passengerMesh, wpT, { amount: wp.waveAmount,
+        scanYaw: wp.scanYaw, waveT: wp.waveT });
+      if (wp.faceActor) passengerMesh.rotation.y = turnTowardYaw(
+        passengerMesh.rotation.y,
+        Math.atan2(actorX0 - passengerMesh.position.x,
+          actorZ0 - passengerMesh.position.z), dt);
+    }
     if (!foot && player.pos.distanceTo(P.at) < 7 && !(player.pos.distanceTo(P.at) < 5.6 && Math.abs(player.speed) < 0.35 && segClear(player.pos.x, player.pos.z, P.at.x, P.at.z))) {
       const why = Math.abs(player.speed) >= 0.35 ? 'اقف خالص جنبه عشان يركب 🛑' : player.pos.distanceTo(P.at) >= 5.6 ? 'قرّب أكتر من الراكب واقف جنبه' : 'في حاجز بينك وبين الراكب — لف من الشارع';
       if ($('objective').textContent !== why) $('objective').textContent = why; }
@@ -5153,21 +5213,25 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     heroMesh.rotation.order = 'YXZ'; heroMesh.rotation.set(h.lean ?? 0, h.heading, (h.turnLean ?? 0) /* r79 إشارة turnLean اتصلحت في movement: موجب=يمين، بلا نفي تعويضي */); /* ميل أمامي لا جانبي حسب الاتجاه */
     const spd = Math.hypot(h.vx ?? 0, h.vz ?? 0);
     const gaitTarget = (spd > .12 || Math.abs(h.turnRate ?? 0) > 0.35) ? 1 : 0;
-    heroGaitBlend += clamp(gaitTarget - heroGaitBlend, -dt * 5, dt * 5); // r69 مزج idle↔walk: قطع ثنائي كان قفزة مفصل 50°
+    heroGaitBlend += clamp(gaitTarget - heroGaitBlend, -dt * 3.2, dt * 6); // إقلاع أسرع من استقرار الوقوف (12:42)
+    const gaitEase = heroGaitBlend * heroGaitBlend * (3 - 2 * heroGaitBlend);
     /* الموبايل مفتوح على رجليه = في إيده بجسمه وراسه نازلة عليه،
        ماشيًا أو واقفًا (seq432)؛ الجركن في الإيد يكسب فلا إيدان
        على الموبايل وجركن معًا. الشاشة مطفية لو البطارية ميتة. */
     const phoneInHand = !!slice?.phoneOpen && !(game.jerrycanLiters > 0.01);
-    const heroAmp = Math.min(1.45, Math.pow((2 * Math.min(1.3, Math.max(0.45, 0.45 + 0.19 * spd))) / 1.148, 1 / 0.9)) * heroGaitBlend; // سعة تطابق طول خطوة movement فلا انزلاق
+    const heroAmp = Math.min(1.45, Math.pow((2 * Math.min(1.3, Math.max(0.45, 0.45 + 0.19 * spd))) / 1.148, 1 / 0.9)) * gaitEase; // سعة تطابق طول خطوة movement فلا انزلاق
+    const heroAccel = dt > 0 ? (spd - heroPrevSpd) / dt : 0; heroPrevSpd = spd;
     if (phoneInHand) {
       if (heroGaitBlend > .02) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI;
-        posePhone(heroMesh, heroPoseT, { walkPhase: heroPosePhase, walkAmp: heroAmp }); }
+        posePhone(heroMesh, heroPoseT, { walkPhase: heroPosePhase, walkAmp: heroAmp,
+          speed: spd, turnRate: h.turnRate ?? 0, accel: heroAccel }); }
       else posePhone(heroMesh, heroPoseT);
       const ph = slice?.phone;
       heroMesh.userData.phone?.userData.setScreen(!(ph?.dead || (Number.isFinite(ph?.battery) && ph.battery <= 0.05)));
     } else if (heroGaitBlend > .02) { heroPosePhase = ((h.stepCount ?? 0) + (h.gaitPhase ?? 0) + 0.5) * Math.PI;
       poseWalk(heroMesh, heroPosePhase, heroAmp,
-        game.jerrycanLiters > 0.01 ? { carry: 'bag' } : undefined); // جركن في الإيد باين وبيتأرجح، لا حمل غير مرئي
+        { speed: spd, turnRate: h.turnRate ?? 0, accel: heroAccel,
+          ...(game.jerrycanLiters > 0.01 ? { carry: 'bag' } : {}) }); // جركن في الإيد باين وبيتأرجح، لا حمل غير مرئي
     } else poseIdle(heroMesh, heroPoseT,
       game.jerrycanLiters > 0.01 ? { carry: 'bag' } : undefined);
     const kmhTxt106 = String(Math.round(spd * 3.6)); if (kmhTxt106 !== lastSpeedKmh) { lastSpeedKmh = kmhTxt106; hudSet('speedVal', 'text', kmhTxt106); lastSpeedAria105 = `سرعة المشي ${kmhTxt106} كم/ساعة، على رجليك`; $('speed').setAttribute('aria-label', lastSpeedAria105); } // footSpeed106 كاش السرعة كان يقلب نص/رقم فحارس التغيّر ميت بين السواقة والمشي، واسم المشي ماكانش يحدّث كاش r105 فممكن يفضل معلنًا وانت سايق

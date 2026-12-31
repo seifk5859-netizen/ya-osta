@@ -153,11 +153,58 @@ export function walkStep(pos, target, dt, speed = RIDE_WALK_SPEED) {
   const dx = tx - x, dz = tz - z;
   const dist = Math.hypot(dx, dz);
   const step = Math.max(0, fin(dt)) * Math.max(0, fin(speed, RIDE_WALK_SPEED));
+  /* وجه بسقف دوران 2.2راد/ث: تغيير المقطع كان يقلب الجسم
+     لحظيًا والقدمان مزروعتان (12:42). بلا heading سابق = مباشر. */
+  const desired = dist > 1e-6 ? Math.atan2(dx, dz) : fin(pos?.heading);
+  let heading = desired;
+  if (Number.isFinite(pos?.heading) && fin(dt) > 0) {
+    let dy = desired - pos.heading;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const cap = 2.2 * Math.min(0.1, fin(dt));
+    heading = pos.heading + Math.max(-cap, Math.min(cap, dy));
+  }
   if (dist <= Math.max(step, 0.02)) {
-    return { x: tx, z: tz, heading: dist > 1e-6 ? Math.atan2(dx, dz) : fin(pos?.heading),
-      dist: 0, done: true };
+    return { x: tx, z: tz, heading, dist: 0, done: true };
   }
   const k = step / dist;
-  return { x: x + dx * k, z: z + dz * k, heading: Math.atan2(dx, dz),
+  return { x: x + dx * k, z: z + dz * k, heading,
     dist: dist - step, done: false };
 }
+
+/* انتظار الراكب (12:42): بعيد/بلا خط نظر/البطل ماشيًا = مسح
+   رأس على الشارع بلا تلويح، متوسط = نوبات تلويح، قريب بخط
+   نظر = تلويح مستمر برفع متدرج مع الاقتراب. elapsed من بدء
+   الانتظار لا ساعة مطلقة. */
+export function waitingPoseAt(o = {}) {
+  const elapsed = Math.max(0, fin(o?.elapsed));
+  const dist = Number.isFinite(o?.dist) ? Math.max(0, o.dist) : 999;
+  const seed = fin(o?.seed);
+  const scanYaw = 0.62 * Math.tanh(1.8 * Math.sin(elapsed * 0.55 + seed));
+  let waveAmount = 0;
+  if (o?.clear !== false && o?.onFoot !== true && dist <= 45) {
+    const ph = (elapsed + seed * 1.7) % 7;
+    const burst = ph < 2.4 ? Math.min(1, ph / 0.4, (2.4 - ph) / 0.4) : 0;
+    const near = clamp01((24 - dist) / 6); // رفع مع الاقتراب لا قفزة عند حد
+    waveAmount = Math.max(burst, near);
+  }
+  return { waveAmount, scanYaw, waveT: elapsed,
+    faceActor: waveAmount > 0.05 };
+}
+
+/* لف جسم بسقف معدل ومنطقة ميتة، بديل lookAt اللحظي (12:42) */
+export function turnTowardYaw(cur, target, dt, maxRate = 1.4) {
+  const c = fin(cur), tg = fin(target, c);
+  let dy = tg - c; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  if (Math.abs(dy) < 0.03) return c;
+  const cap = Math.max(0, fin(maxRate, 1.4)) * Math.max(0, Math.min(0.1, fin(dt)));
+  return c + Math.max(-cap, Math.min(cap, dy));
+}
+
+/* مقدار قعود الدخول/الخروج: خطوة صعود واقفًا أولًا ثم قعود،
+   والعكس خروجًا، فلا انزلاق جالسًا عبر العتبة (12:42) */
+export const sitAmountFor = (stage, k) => stage === 'enter'
+  ? smooth01((clamp01(k) - 0.40) / 0.60)
+  : 1 - smooth01(clamp01(k) / 0.55);
+export const rideRootYK = (stage, k) => stage === 'enter'
+  ? smooth01(clamp01(k) / 0.45)
+  : smooth01((clamp01(k) - 0.45) / 0.55);

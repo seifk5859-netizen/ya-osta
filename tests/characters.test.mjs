@@ -673,9 +673,9 @@ console.log('atlas deferral PASS');
       && Math.abs(lowM.positions[v * 3]) < 0.024 && z > 0.074) mouthVerts++; }
   assert.ok(mouthVerts >= 6, `خط فم في منخفض التفاصيل ${mouthVerts}`);
   const still = poseWalk(rig(), Math.PI / 2, 0), full = poseWalk(rig(), Math.PI / 2, 1);
-  assert.ok(Math.abs(still.thighL.rotation.x) < 0.01
+  assert.ok(Math.abs(still.thighL.rotation.x + 0.035) < 0.01
     && Math.abs(full.thighL.rotation.x) > 0.3,
-    'سعة المشي بالسرعة: صفر عند الانعكاف');
+    'سعة صفر = وقفة idle بقدم متقدمة لا محايد قفزة تبديل (12:42)');
   console.log('round0627 fixes PASS');
 }
 
@@ -1379,4 +1379,45 @@ console.log('atlas deferral PASS');
   assert.ok(fidSeen, 'فيدجت وقفة مجدول يحدث فعلًا');
   assert.ok(swayMax > 0.03, `نقل وزن وقفة يقرأ ${swayMax}`);
   console.log('round1227 fixes PASS');
+}
+
+/* انتقالات 12:42: وقوف/مشي/لف/قعود/موبايل بلا قفزات */
+{
+  const still = poseWalk(rig(), Math.PI / 2, 0);
+  const idle = poseIdle(rig(), 0);
+  assert.ok(Math.abs(still.thighL.rotation.x - idle.thighL.rotation.x) < 0.02
+    && Math.abs(still.hips.position.y - 0.94) < 0.006,
+    'سعة صفر تتقارب لوقفة idle لا محايد');
+  const capped = poseWalk(rig(), Math.PI / 2, 0.81, { speed: 0.12 });
+  const uncapped = poseWalk(rig(), Math.PI / 2, 0.81);
+  assert.ok(Math.abs(capped.thighL.rotation.x)
+    < Math.abs(uncapped.thighL.rotation.x) * 0.6,
+    'سعة مقصوصة بالسرعة عند الفرملة');
+  const turn = poseWalk(rig(), 0.4, 1, { turnRate: 2 });
+  const straight = poseWalk(rig(), 0.4, 1);
+  assert.ok(turn.head.rotation.y > straight.head.rotation.y + 0.3
+    && turn.chest.rotation.z < straight.chest.rotation.z - 0.05,
+    'رأس يقود اللفة وميل لداخل المنعطف');
+  const accel = poseWalk(rig(), 0.4, 1, { accel: 2 });
+  assert.ok(accel.chest.rotation.x > straight.chest.rotation.x + 0.04,
+    'ميل تسارع بالجذع');
+  const sit0 = poseSit(rig(), 0, { seatHeight: 0.18, amount: 0 });
+  assert.ok(Math.abs(sit0.thighL.rotation.x - idle.thighL.rotation.x) < 0.02
+    && sit0.upperArmL.rotation.z < -0.05,
+    'قعود amount=0 وقفة حية لا صفر');
+  const sitMid = poseSit(rig(), 0, { seatHeight: 0.18, amount: 0.5, duck: 1 });
+  const sitFull = poseSit(rig(), 0, { seatHeight: 0.18, amount: 1, duck: 1 });
+  assert.ok(sitMid.chest.rotation.x > sitFull.chest.rotation.x * 0.7,
+    'وطي باب لا يتقلص مع مزج القعود');
+  const ph0 = posePhone(rig(), 0, { amount: 0 });
+  assert.ok(ph0.forearmL.rotation.x > -0.6, 'موبايل amount=0 بلا قفزة كوع');
+  let prev = null, maxJump = 0;
+  for (let a = 0; a <= 1.001; a += 1 / 60) {
+    const w = poseWave(rig(), 0.5, { amount: a, waveT: 0.5 });
+    if (prev !== null) maxJump = Math.max(maxJump,
+      Math.abs(w.index1R.rotation.z - prev));
+    prev = w.index1R.rotation.z;
+  }
+  assert.ok(maxJump < 0.05, `أصابع تلويح مستمرة بلا عتبة ${maxJump}`);
+  console.log('round1242 fixes PASS');
 }

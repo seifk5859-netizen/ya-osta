@@ -282,13 +282,15 @@ export function castPlacement(id, hour, home, suppressed = null) {
 
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
-  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 6.70, ctx?.amp ?? 1.12), // احتياطي يطابق مسار المسافة 1.4م/ث (11:57) // احتياطي بإيقاع ~120 لا 153 (10:42) // احتياطي زمني بسرعة مشي 1.4م/ث على الدورة المقاسة
-  wave: (m, t) => poseWave(m, t, { amount: (t % 10) < 3 ? Math.min(1, (t % 10) / 0.4, (3 - t % 10) / 0.4) : 0 }), // تلويح نوبات 3ث/7ث لا ذراع مرفوعة 75ث (12:27)
-  sit: (m, t) => poseSit(m, t, { seatHeight: 0.45 }),
-  tea: (m, t) => poseTea(m, t),
-  teaSeated: (m, t) => poseTea(m, t, { seated: true, seatHeight: 0.45 }),
-  phone: (m, t) => posePhone(m, t),
-  arms: (m, t) => poseArmsCrossed(m, t),
+  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 6.70, ctx?.amp ?? 1.12,
+    { turnRate: ctx?.turnRate, accel: ctx?.accel }),
+  wave: (m, t, ctx) => poseWave(m, t, { waveT: t,
+    amount: (t % 10) < 3 ? Math.min(1, (t % 10) / 0.4, (3 - t % 10) / 0.4) : 0 }), // تلويح نوبات 3ث/7ث لا ذراع مرفوعة 75ث (12:27)
+  sit: (m, t, ctx) => poseSit(m, t, { seatHeight: 0.45, amount: ctx?.amount }),
+  tea: (m, t, ctx) => poseTea(m, t, { amount: ctx?.amount }),
+  teaSeated: (m, t, ctx) => poseTea(m, t, { seated: true, seatHeight: 0.45, amount: ctx?.amount }),
+  phone: (m, t, ctx) => posePhone(m, t, { amount: ctx?.amount }),
+  arms: (m, t, ctx) => poseArmsCrossed(m, t, { amount: ctx?.amount }),
 };
 
 /* تركيب الطاقم في المشهد. يعيد {home, update(hour, t, actorX, actorZ)}
@@ -301,7 +303,10 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     ? opts.buildMember : makeCastMember;
   const members = CAST_IDS.map((id, i) => ({ id, mesh: null,
     phase: i * 1.7, streetSince: undefined, failed: false,
-    walkPhase: i * 1.7, walkAmp: 0, lastPos: null, lastT: null }));
+    walkPhase: i * 1.7, walkAmp: 0, lastPos: null, lastT: null,
+    streetClock: 0, avoid: 0, blendOff: null, blendT: 0,
+    prevSpeed: 0, turnRate: 0, wasWalk: false, wasTransit: false,
+    lastPose: null, poseT: 0 }));
   /* كرسيان خشب عند المدخل لقعدة البواب والحاج (صندوق واحد لكل
    * كرسي، ارتفاعه 0.45م مطابق seatHeight في poseSit). رخيصان
    * فيبقيان عند التركيب علامة على المدخل قبل بناء البواب. */
@@ -442,6 +447,9 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
   }
   function hide(m) {
     m.streetSince = undefined;
+    m.walkAmp = 0; m.lastPos = null; m.lastT = null; // عودة بلا حالة قديمة تقفز بالسعة/الاتجاه (12:42)
+    m.headingY = undefined; m.streetClock = 0; m.avoid = 0;
+    m.blendOff = null; m.prevSpeed = 0; m.wasWalk = false;
     if (!m.mesh) return;
     m.mesh.visible = false;
     if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false;
@@ -476,54 +484,145 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       m.mesh.visible = true;
       visibleCount++;
       let { x, z } = p;
+      const hdt = m.lastT === null ? 0.016
+        : Math.max(0, Math.min(0.1, tt - m.lastT));
+      m.turnRate = 0;
       if (p.place === 'street' && !p.transit) {
-        if (m.streetSince === undefined) m.streetSince = tt;
-        const st = (tt - m.streetSince) * 0.35 * (m.mesh.userData.gait?.speed ?? 1) + m.phase; // سرعة شارع لكل شخصية: الحاج أبطأ من دعاء
+        if (m.streetSince === undefined) { m.streetSince = tt;
+          m.streetClock = m.phase; }
+        const gaitSpeed = m.mesh.userData.gait?.speed ?? 1;
+        let st = m.streetClock;
+        let heading = Math.cos(st) >= 0 ? 1 : -1;
+        let targetYaw = Math.atan2(tan[0] * heading, tan[1] * heading);
+        let dyaw = m.headingY === undefined ? 0 : targetYaw - m.headingY;
+        dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+        /* ساعة التأرجح تقف أثناء اللف: كان يمشي 1.86م بالجنب/
+           للخلف وهو يدور 2.86ث، دلوقتي يلف في مكانه ~1.6ث (12:42) */
+        if (Math.abs(dyaw) <= 0.25) {
+          m.streetClock += hdt * 0.35 * gaitSpeed; st = m.streetClock;
+          heading = Math.cos(st) >= 0 ? 1 : -1;
+          targetYaw = Math.atan2(tan[0] * heading, tan[1] * heading);
+          dyaw = m.headingY === undefined ? 0 : targetYaw - m.headingY;
+          dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+        }
         const swing = (Math.sin(st) - Math.sin(m.phase)) * 3;
         x += tan[0] * swing; z += tan[1] * swing;
-        const heading = Math.cos(st) >= 0 ? 1 : -1;
-        const targetYaw = Math.atan2(tan[0] * heading, tan[1] * heading);
         if (m.headingY === undefined) m.headingY = targetYaw;
-        else { // لف تدريجي عند طرف الرصيف لا قلب 180° في إطار (08:42)
-          let dyaw = targetYaw - m.headingY;
-          dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-          const hdt = m.lastT === null ? 0.016
-            : Math.max(0, Math.min(0.1, tt - m.lastT));
-          const applied = Math.max(-1.1 * hdt, Math.min(1.1 * hdt, dyaw)); // دوران بخطوات صغيرة لا محور (11:42)
+        else {
+          const applied = Math.max(-2.0 * hdt, Math.min(2.0 * hdt, dyaw));
           m.headingY += applied;
-          m.turnStep = Math.abs(applied) * 3.4; // ~3.4 خطوات في 180° (11:42) // لا انزلاق قدم مزروعة في الالتفاف (11:27) // خطوات دوران لا محور على نعل ثابت (08:57)
+          m.turnRate = hdt > 0 ? applied / hdt : 0;
+          m.turnStep = Math.abs(applied) * 3.4; // ~3.4 خطوات في 180°
         }
         m.mesh.rotation.y = m.headingY;
+        /* تنحٍّ جانبي خفيف عن الطاقم واللاعب بدل عبور الأجساد
+           على خط واحد (12:42) */
+        let avoidTarget = 0;
+        const others = [[actorX, actorZ]];
+        for (const o of members) if (o !== m && o.lastPos) others.push(o.lastPos);
+        for (const [ox, oz] of others) {
+          const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz);
+          if (d < 0.8 && d > 1e-4) {
+            const side = Math.sign(dx * dir[0] + dz * dir[1]) || heading;
+            avoidTarget = side * Math.min(0.55, (0.8 - d) * 0.9);
+            break;
+          }
+        }
+        m.avoid += (avoidTarget - m.avoid) * Math.min(1, hdt * 4);
+        x += dir[0] * m.avoid; z += dir[1] * m.avoid;
       } else {
         if (p.place !== 'street') m.streetSince = undefined;
-        m.mesh.rotation.y = p.facing;
+        /* وجه بسقف دوران خارج الشارع: استقرار انتقال كان يقفز
+           1.08راد في إطار (12:42) */
+        if (m.headingY === undefined) m.headingY = p.facing;
+        else {
+          let dy = p.facing - m.headingY;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          const applied = Math.max(-2.2 * hdt, Math.min(2.2 * hdt, dy));
+          m.headingY += applied;
+          m.turnRate = hdt > 0 ? applied / hdt : 0;
+        }
+        m.mesh.rotation.y = m.headingY;
+      }
+      /* استمرارية موضع عند بدء انتقال الجدول: إزاحة التأرجح
+         كانت تختفي قفزة حتى ~6م (12:42) */
+      if (p.transit && !m.wasTransit && m.lastPos) {
+        const ox = m.lastPos[0] - x, oz = m.lastPos[1] - z;
+        m.blendOff = Math.hypot(ox, oz) > 0.3 ? [ox, oz] : null;
+        m.blendT = 0;
+      }
+      m.wasTransit = !!p.transit;
+      if (m.blendOff) {
+        m.blendT += hdt;
+        const u = Math.min(1, m.blendT / 1.2);
+        const k = 1 - u * u * (3 - 2 * u);
+        x += m.blendOff[0] * k; z += m.blendOff[1] * k;
+        if (u >= 1) m.blendOff = null;
       }
       m.mesh.position.set(x, p.y, z);
       let walkCtx;
+      const poseDt = m.lastT === null ? 0 : Math.max(0, tt - m.lastT);
+      if (p.pose !== m.lastPose) { m.lastPose = p.pose; m.poseT = 0; }
+      else m.poseT += poseDt;
+      let poseName = p.pose;
       if (p.pose === 'walk') {
-        const dt = m.lastT === null ? 0 : Math.max(0, tt - m.lastT);
-        const dist = m.lastPos && dt > 0 && dt < 2
+        const dt = poseDt;
+        const rawDist = m.lastPos && dt > 0
           ? Math.hypot(x - m.lastPos[0], z - m.lastPos[1]) : 0;
-        const speed = dt > 0 ? dist / dt : 0;
-        if (dt > 0) { // dt=0 لا يحرّك السعة وحدها (08:42)
-          const targetAmp = Math.min(1.45, walkAmpForSpeed(speed)
-            * (m.mesh.userData.gait?.stride ?? 1)); // خطوة شخصية: سعة وطور معًا فلا انزلاق
-          m.walkAmp += (targetAmp - m.walkAmp) * Math.min(1, dt * (m.walkAmp < targetAmp * 0.5 ? 6 : 14)); // دخول مشي متدرج لا قفزة منتصف خطوة (11:42)
+        /* قفزة موضع/هتشة = إعادة دخول لا سرعة وهمية (12:42) */
+        const reentry = dt >= 0.5 || rawDist > 3 * dt + 0.05;
+        const dist = reentry ? 0 : rawDist;
+        const speed = dt > 0 ? Math.min(2, dist / dt) : 0;
+        const targetAmp = Math.min(1.45, walkAmpForSpeed(speed)
+          * (m.mesh.userData.gait?.stride ?? 1));
+        if (dt > 0) {
+          if (!m.wasWalk || reentry) m.walkAmp = 0.85 * targetAmp; // لا تخبط طور من صفر
+          const dtEff = Math.min(dt, 0.05);
+          const k = targetAmp > m.walkAmp ? 6 : 9; // أسّي ثابت الإطارات
+          let dAmp = (targetAmp - m.walkAmp) * (1 - Math.exp(-k * dtEff));
+          dAmp = Math.max(-2.5 * dtEff, Math.min(2.5 * dtEff, dAmp)); // جر قدم مزروعة محدود
+          m.walkAmp += dAmp;
         }
         if (m.turnStep) { m.walkPhase += m.turnStep;
-          if (m.walkAmp < 0.50) m.walkAmp = 0.50; m.turnStep = 0; }
-        m.walkPhase += Math.min(dist, 2.0 * dt + 0.02) * Math.PI * 2
-          / (walkCycleFor(m.walkAmp)
-            * (m.mesh.userData.heightScale || 1)); // دورة بسعة فعلية لا أرضية 0.35 تنزلق (08:57)
-        walkCtx = { phase: m.walkPhase, amp: m.walkAmp };
-      } else m.walkAmp = 0;
-      m.lastPos = [x, z]; m.lastT = tt;
+          if (m.walkAmp < 0.55) // أرضية لف تُقترب لا تُسنَد قفزة 0.445
+            m.walkAmp += (0.55 - m.walkAmp)
+              * (1 - Math.exp(-9 * Math.min(dt, 0.05)));
+          m.turnStep = 0; }
+        m.walkPhase += Math.min(dist, 2.2 * dt) * Math.PI * 2
+          / (walkCycleFor(Math.max(m.walkAmp, 0.85 * targetAmp))
+            * (m.mesh.userData.heightScale || 1)); // مقام بالهدف فلا دوران طور 10× عند الإقلاع
+        const accel = dt > 0
+          ? Math.max(-3, Math.min(3, (speed - m.prevSpeed) / dt)) : 0;
+        m.prevSpeed = speed;
+        walkCtx = { phase: m.walkPhase, amp: m.walkAmp,
+          turnRate: m.turnRate, accel };
+        m.wasWalk = true;
+      } else {
+        /* توقف متدرج: سعة تضمحل والمشية تكمل حتى تستقر،
+           ووضعيات الجدول تدخل بـamount على 0.55ث (12:42) */
+        const dtEff = Math.min(poseDt, 0.05);
+        if (m.walkAmp > 0.03 && (p.pose === 'idle' || p.pose === 'wave')) {
+          m.walkAmp *= Math.exp(-3 * dtEff);
+          poseName = 'walk';
+          walkCtx = { phase: m.walkPhase, amp: m.walkAmp,
+            turnRate: m.turnRate, accel: 0 };
+          if (m.walkAmp <= 0.03) m.walkAmp = 0;
+        } else {
+          m.walkAmp *= Math.exp(-6 * dtEff);
+          if (m.walkAmp < 0.01) m.walkAmp = 0;
+          walkCtx = { amount: Math.min(1, m.poseT / 0.55) };
+        }
+        m.wasWalk = false; m.prevSpeed = 0;
+      }
+      if (m.lastPos) { m.lastPos[0] = x; m.lastPos[1] = z; }
+      else m.lastPos = [x, z];
+      m.lastT = tt;
       const distActor = Math.hypot(x - actorX, z - actorZ);
       m.mesh.userData.setDetailDistance?.(distActor); // تبديل far بعد 26م (11:42)
       if (m.mesh.userData.mesh) m.mesh.userData.mesh.castShadow = distActor < 35; // ظل بعيد لا يُرى (11:42)
       m.poseTick = (m.poseTick || 0) + 1;
       if (!(distActor > 35 && (m.poseTick + i) % 3 !== 0)) // وضع كل 3 إطارات بعيدًا مزاحًا بالفهرس فلا تكدس إطار واحد
-        (POSES[p.pose] ?? POSES.idle)(m.mesh, tt + m.phase, walkCtx);
+        (POSES[poseName] ?? POSES.idle)(m.mesh, tt + m.phase, walkCtx);
     }
     return visibleCount;
   }

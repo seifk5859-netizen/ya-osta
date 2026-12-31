@@ -2,7 +2,8 @@
 import assert from 'node:assert';
 import { BACK_SEAT, DOOR_TIMING, REAR_DOOR, RIDE_WALK_SPEED,
   seatLeanForHeight, smooth01, taxiLocalToWorld,
-  rearDoorSide, rearDoorPoint, walkStep, backSeatForSide, doorWaitPoint }
+  rearDoorSide, rearDoorPoint, walkStep, backSeatForSide, doorWaitPoint,
+  waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK }
   from '../src/characters/passenger-ride.mjs';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -80,4 +81,23 @@ assert.ok(Math.hypot(doorWaitPoint(1).x - 0.90, doorWaitPoint(1).z - 1.00) > 0.8
   'نقطة انتظار خارج قوس تأرجح الباب');
 assert.ok(seatLeanForHeight(1.74) > seatLeanForHeight(1.52),
   'الأطول يميل أكثر تحت السقف');
+/* انتظار وانتقالات 12:42 */
+assert.equal(waitingPoseAt({ elapsed: 5, dist: 80, clear: true }).waveAmount, 0,
+  'بعيد = مسح بلا تلويح');
+assert.equal(waitingPoseAt({ elapsed: 5, dist: 10, clear: false }).waveAmount, 0,
+  'بلا خط نظر = بلا تلويح');
+assert.ok(waitingPoseAt({ elapsed: 5, dist: 10, clear: true }).waveAmount > 0.9,
+  'قريب بخط نظر = تلويح مستمر');
+assert.ok(Math.abs(waitingPoseAt({ elapsed: 1, dist: 80 }).scanYaw) <= 0.62,
+  'مسح انتظار محدود');
+assert.ok(Math.abs(turnTowardYaw(0, Math.PI, 1 / 60) - 1.4 / 60) < 1e-9,
+  'لف جسم بسقف معدل');
+assert.equal(sitAmountFor('enter', 0.3), 0, 'دخول: خطوة واقفًا قبل القعود');
+assert.equal(sitAmountFor('enter', 1), 1, 'دخول كامل = قعود كامل');
+assert.equal(sitAmountFor('exit', 1), 0, 'خروج كامل = وقوف');
+assert.ok(rideRootYK('enter', 0.45) > 0.99 && rideRootYK('exit', 0.45) === 0,
+  'ارتفاع جذر يسبق القعود ويتأخر عن الوقوف');
+const cappedTurn = walkStep({ x: 0, z: 0, heading: 0 }, { x: 9, z: 0 }, 1 / 60);
+assert.ok(Math.abs(cappedTurn.heading - 2.2 / 60) < 1e-9,
+  'وجه مشي الباب بسقف دوران');
 console.log('passenger-ride tests PASS');
