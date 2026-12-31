@@ -50,7 +50,7 @@ export function createHeroController(opts = {}) {
     r.stepInterval = r.cadence > 0.2 ? 1 / r.cadence : 0; return r; }; // NaN لا يعدي في pose القيادة؛ بلا كائن+spread كل فريم
   const tiScratch = { x: 0, z: 0, run: false }; // إدخال لمس خدش إن قبله touch (المتبنّى قد يرجع كائنه)
 
-  const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : gearLeft > 0 ? 'gear' : 'steering') // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
+  const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : doorLeft > 0 ? 'door' : gearLeft > 0 ? 'gear' : 'steering') /* r195 يد على مقبض الباب لحظة الركوب قبل الطارة */ // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
     : mode === 'motorcycle' ? (phoneOpen ? 'phone' : 'motorcycle') // موبايل على الجادون: يمين للموبايل وشمال تفضل على القبضة
     : (phoneOpen ? 'phone' : doorLeft > 0 ? 'door' : carry);
   // زوج اليدين: الشمال على الطارة في الفتيس/موبايل القيادة، وفاضية في
@@ -103,7 +103,7 @@ export function createHeroController(opts = {}) {
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
       mode = next; try { touch?.clearRunLatch?.(); } catch {} // r72 لاتش جري لا ينجو من القيادة ويبعث بعد النزول
       try { hero._hitLatch = false; if (mode !== 'foot') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
-      if (mode === 'foot') gearLeft = 0; else { doorLeft = 0; strap = false; } // ركوب ينهي الباب والحزام، نزول ينهي الفتيس
+      if (mode === 'foot') gearLeft = 0; else { strap = false; } /* r195 مسكة قفل الباب بعد الركوب لا تتصفر */ // ركوب ينهي الباب والحزام، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },
     setHostEnabled(v) { // قائمة/إيقاف عند المضيف: قفل الموبايل لا يفتح لمسًا مقفولًا من المضيف
@@ -122,7 +122,7 @@ export function createHeroController(opts = {}) {
     },
     doorPull(seconds = 0.8) { // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
-      if (mode !== 'foot') return { ok: false, reason: 'not_on_foot' };
+      if (mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }; /* r195 الركوب: قفل باب من جوه مسكة حقيقية لا مرفوضة */
       if (phoneOpen) return { ok: false, reason: 'phone_open' };
       if (carry !== 'none') return { ok: false, reason: 'hands_full' }; // شنطة/صينية في نفس اليد: لا باب فوقها
       if (Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; // r72 لا شد باب وانت بتعدو

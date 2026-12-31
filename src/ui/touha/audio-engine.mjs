@@ -299,7 +299,7 @@ export function createAudioEngine(opts = {}) {
         if (b) { b.type = 'sawtooth'; b.frequency.setValueAtTime(515, ctx.currentTime);
           b.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.06); }
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.20, ctx.currentTime + 0.008); /* r181 كلاكس حاضر من أول 8ms */
+        g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.008); /* r181 كلاكس حاضر من أول 8ms */
         // فورمانت بوق: باندباس حوالين 950Hz يخلي المربعين صوت كلاكس عربية
         // حقيقي بدل بيب إلكتروني. اختياري: فشله يرجع للتوصيل المباشر.
         let hornOut = g, bp2 = null, g2 = null;
@@ -527,8 +527,8 @@ export function createAudioEngine(opts = {}) {
       if (!cool('horn', 0.46)) return false;
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false;
-      const a = tone({ freq: 400, type: 'sawtooth', dur: 0.45, gain: 0.14, sustain: true, formant: 950, priority: true }); /* r181 نبضة كلاكس أجرأ */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
-      const b = maxVoices >= 2 ? tone({ freq: 500, type: 'sawtooth', dur: 0.45, gain: 0.14, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
+      const a = tone({ freq: 400, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }); /* r195 نبضة كلاكس بنفس مستوى الممسوك لا أهدى 5.4dB */ // seq874 بوق منخفض /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
+      const b = maxVoices >= 2 ? tone({ freq: 500, type: 'sawtooth', dur: 0.45, gain: 0.21, sustain: true, formant: 950, priority: true }) : a; // seq874 بوق عالٍ const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
       if (!a && b) { stopB?.(); return false; } // فشل الأولى لا يترك الثانية ترن وحدها
       if (a || b) { burst({ dur: 0.05, gain: 0.035, type: 'bandpass', freq: 1250, q: 0.8, priority: 'soft' }); stamp('horn'); /* r181 طقة هوا النبضة */ hornPulse += 1; hornPulseUntil = Math.max(hornPulseUntil, (ctx?.currentTime ?? 0) + 0.47);
@@ -597,10 +597,10 @@ export function createAudioEngine(opts = {}) {
         if (ok) { burst({ dur: 0.55, gain: 0.05, type: 'bandpass', freq: 600, q: 1.2, sustain: true });
           tone({ freq: 140, freqEnd: 210, type: 'sawtooth', dur: 0.25, gain: 0.08, delay: 0.55, priority: 'soft' }); }
       } else if (name === 'gear') { // r172 نقلة فتيس تتسمع: طقة بوابة ثم خبطة تعشيق أعمق
-        ok = burst({ dur: 0.05, gain: 0.09, type: 'bandpass', freq: 1500 /* r194 طقة الفتيس كانت أعلى من الكلاكس */, q: 1.6, priority: 'soft' })
+        ok = burst({ dur: 0.05, gain: 0.16, type: 'bandpass', freq: 1500 /* r194 طقة الفتيس كانت أعلى من الكلاكس */, q: 1.6, priority: 'soft' })
           || tone({ freq: 220, freqEnd: 140, type: 'square', dur: 0.07, gain: 0.08, priority: 'soft' });
-        if (ok) { burst({ dur: 0.09, gain: 0.10, type: 'bandpass', freq: 620, q: 1.1, delay: 0.055, priority: 'soft' });
-          tone({ freq: 150, freqEnd: 82, type: 'triangle', dur: 0.13, gain: 0.07, delay: 0.055, priority: 'soft' }); }
+        if (ok) { burst({ dur: 0.09, gain: 0.18, type: 'bandpass', freq: 620, q: 1.1, delay: 0.055, priority: 'soft' });
+          tone({ freq: 150, freqEnd: 82, type: 'triangle', dur: 0.13, gain: 0.09, delay: 0.055, priority: 'soft' }); }
       } else if (name === 'belt') { // حزام أمان: طقة قفل
         ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2, priority: 'soft' })
           || tone({ freq: 1600, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' }); // r149 حزام بعد مفتاح لا يموت
@@ -676,7 +676,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.03 : 0.022, gain: on181 ? 0.11 : 0.085, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 2.2, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.30 : 0.23, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 1.4, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
         if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: 0.055, priority: 'soft' }); /* r187 جسم ريليه أعمق تحت التيك */
           burst({ dur: 0.018, gain: 0.04, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
