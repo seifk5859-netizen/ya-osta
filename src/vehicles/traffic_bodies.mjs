@@ -1,0 +1,333 @@
+// Traffic vehicle bodies by type — Tamer slice (Seif seq432/466/469,
+// Rafai seq467/492 item 6, Tamara seq484: fleet.type was ready but every
+// traffic vehicle still rendered as the same sedan).
+//
+// car/taxi delegate to the detailed sedan in car_model.mjs. microbus,
+// truck and motorcycle are procedural bodies at real dimensions
+// (forward = -Z, ground = y0), merged by material group so each vehicle
+// stays a handful of draw calls on a weak phone. Parts were specified by
+// 12 parallel review agents (camera, microbus, motorcycle, truck, atlas,
+// performance, collision, screenshot QA, interior, tests, colours, merge).
+//
+// Textures: one AI-generated WebP atlas (assets/textures/vehicle-atlas.webp,
+// 1024x512, 4x2 tiles: dirty paint / dashboard plastic / seat fabric /
+// stitched leather / tyre tread / scratched chrome / headlight lens /
+// taillight lens), loaded lazily after boot — materials start on flat
+// vertex colours (the fallback if the file never arrives) and swap the
+// map in when it loads, so first paint never waits on it (Rafai seq501).
+import { buildCar } from "./car_model.mjs";
+
+export const TRAFFIC_BODY_SPECS = Object.freeze({
+  // halfLen/halfWidth are collision half-extents. car/taxi keep the
+  // legacy sedan values (2.35/.95) the host physics was tuned on.
+  car:        Object.freeze({ length: 4.6, width: 1.8,  height: 1.45, halfLen: 2.35, halfWidth: 0.95, wheelRadius: 0.33 }),
+  taxi:       Object.freeze({ length: 4.6, width: 1.8,  height: 1.45, halfLen: 2.35, halfWidth: 0.95, wheelRadius: 0.33 }),
+  microbus:   Object.freeze({ length: 5.4, width: 2.02, height: 2.60, halfLen: 2.70, halfWidth: 1.01, wheelRadius: 0.35 }),
+  truck:      Object.freeze({ length: 6.5, width: 2.40, height: 3.00, halfLen: 3.25, halfWidth: 1.20, wheelRadius: 0.42 }),
+  motorcycle: Object.freeze({ length: 2.1, width: 0.80, height: 1.66, halfLen: 1.05, halfWidth: 0.40, wheelRadius: 0.33 }),
+});
+export const trafficBodySpec = type =>
+  (typeof type === "string" && Object.hasOwn(TRAFFIC_BODY_SPECS, type))
+    ? TRAFFIC_BODY_SPECS[type] : TRAFFIC_BODY_SPECS.car;
+export const normalizeTrafficType = type =>
+  (typeof type === "string" && Object.hasOwn(TRAFFIC_BODY_SPECS, type)) ? type : "car";
+
+// Atlas tiles (4 cols x 2 rows, row 0 = top of image).
+const TILE = { paint: 0, plastic: 1, fabric: 2, leather: 3, tread: 4, chrome: 5, head: 6, tail: 7 };
+// Material groups: tile (or -1), vertex colour source, roughness/metalness.
+// `tint` multiplies the atlas tile once loaded; before that the flat
+// vertex colour is what shows, so groups whose tile is near-black carry
+// white vertex colours and a dark material colour that lifts to white
+// when the map arrives.
+const GROUPS = {
+  paint:  { tile: TILE.paint,   rough: 0.38, metal: 0.08 },
+  accent: { tile: TILE.paint,   rough: 0.42, metal: 0.05 },
+  glass:  { tile: -1, color: 0x16242c, rough: 0.12, metal: 0.10 },
+  dark:   { tile: TILE.plastic, color: 0xffffff, flat: 0x2b2d2f, rough: 0.85 },
+  leather:{ tile: TILE.leather, color: 0xffffff, flat: 0x1c1c1e, rough: 0.65 },
+  fabric: { tile: TILE.fabric,  rough: 0.95 },
+  metal:  { tile: TILE.chrome,  color: 0xd7dde2, rough: 0.32, metal: 0.70 },
+  tyre:   { tile: TILE.tread,   color: 0xffffff, flat: 0x1e2022, rough: 0.95 },
+  head:   { tile: TILE.head,    color: 0xffffff, flat: 0xfff2cc, rough: 0.30, emissive: 0xffecb3 },
+  tail:   { tile: TILE.tail,    color: 0xffffff, flat: 0xc01818, rough: 0.30, emissive: 0xd32f2f },
+  lens:   { tile: -1, rough: 0.40 }, // amber / white plate via vertex colour
+};
+
+// Part rows: [group, shape, x,y,z, ...] shape 0 box (sx,sy,sz,rx,ry,rz),
+// shape 1 cylinder (rTop,rBot,h,segments,rx,ry,rz) axis Y.
+// Optional 13th element: vertex colour override (hex).
+const B = (g, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, col) =>
+  [g, 0, x, y, z, sx, sy, sz, rx, ry, rz, col];
+const C = (g, x, y, z, r, h, seg = 14, rx = 0, ry = 0, rz = 0, col) =>
+  [g, 1, x, y, z, r, r, h, seg, rx, ry, rz, col];
+const pair = fn => [fn(-1), fn(1)]; // mirrored ±x parts
+
+function microbusParts() {
+  const p = [
+    // body shell (white paint; colour comes from opts, default off-white)
+    B("paint", 0, 1.06, 0, 1.98, 0.68, 5.24),
+    B("paint", 0, 0.51, -2.45, 1.98, 0.46, 0.34),
+    B("paint", 0, 0.51, -0.05, 1.98, 0.46, 2.68),
+    B("paint", 0, 0.51, 2.40, 1.98, 0.46, 0.44),
+    B("paint", 0, 1.89, 0.225, 1.92, 1.04, 4.79),
+    B("paint", 0, 2.44, 0.15, 1.96, 0.12, 4.95),
+    B("paint", 0, 1.89, -2.40, 1.92, 1.24, 0.06, 0.47), // windscreen frame
+    B("paint", 0, 1.18, -2.635, 1.90, 0.38, 0.05),
+    B("paint", 1.01, 0.90, -0.35, 0.03, 0.88, 1.28),    // sliding door (right)
+    ...pair(s => B("paint", s * 1.005, 0.91, -1.72, 0.025, 0.88, 1.12)),
+    // accent stripe wrapping the body (Egyptian microbus line colour)
+    ...pair(s => B("accent", s * 1.015, 1.00, 0, 0.03, 0.22, 5.18)),
+    B("accent", 0, 1.00, -2.645, 1.90, 0.22, 0.03),
+    B("accent", 0, 1.00, 2.645, 1.90, 0.22, 0.03),
+    // glass band, opaque for traffic
+    B("glass", 0, 1.905, -2.435, 1.70, 1.04, 0.035, 0.47),
+    ...pair(s => B("glass", s * 0.97, 1.98, -1.68, 0.03, 0.62, 1.02)),
+    ...pair(s => B("glass", s * 0.97, 1.98, 0.72, 0.03, 0.62, 3.55)),
+    B("glass", 0, 1.98, 2.635, 1.52, 0.62, 0.03),
+    // pillars over the glass band
+    ...[-1.11, 0.34, 1.38, 2.34].flatMap(z =>
+      pair(s => B("paint", s * 0.98, 1.96, z, 0.04, 0.68, 0.09))),
+    // dark trim: chassis, bumpers, grille, mirrors, steps, rails
+    B("dark", 0, 0.34, 0, 1.70, 0.22, 4.90),
+    B("dark", 0, 0.47, -2.63, 1.86, 0.30, 0.14),
+    B("dark", 0, 0.47, 2.63, 1.86, 0.30, 0.14),
+    B("dark", 0, 0.92, -2.655, 1.05, 0.24, 0.04),
+    B("dark", 0, 0.70, -2.64, 1.30, 0.14, 0.04),
+    B("dark", 0.995, 0.90, -0.35, 0.02, 0.96, 1.36), // door seam shadow
+    B("dark", 1.0, 1.50, 1.225, 0.025, 0.045, 1.85), // sliding rail
+    ...pair(s => B("dark", s * 1.02, 1.88, -2.26, 0.18, 0.04, 0.04)),
+    ...pair(s => B("dark", s * 1.13, 1.74, -2.26, 0.07, 0.30, 0.18)),
+    ...pair(s => B("dark", s * 1.0, 0.30, -1.72, 0.22, 0.06, 0.95)),
+    B("dark", 1.02, 0.30, -0.35, 0.28, 0.07, 1.15),
+    ...pair(s => B("dark", s * 0.84, 0.24, 2.24, 0.26, 0.34, 0.03)), // mudflaps
+    ...pair(s => B("dark", s * 0.78, 2.535, 0.35, 0.04, 0.05, 3.60)), // roof rails
+    // lights and plates
+    ...pair(s => B("head", s * 0.70, 0.98, -2.66, 0.42, 0.20, 0.04)),
+    ...pair(s => B("lens", s * 0.70, 0.83, -2.645, 0.42, 0.07, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("tail", s * 0.84, 1.05, 2.66, 0.16, 0.52, 0.04)),
+    B("lens", 0, 0.47, -2.695, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
+    B("lens", 0, 0.74, 2.635, 0.44, 0.13, 0.02, 0, 0, 0, 0xf2f2f2),
+    B("lens", 0.45, 2.215, -2.31, 0.55, 0.18, 0.02, 0.47, 0, 0, 0xf2f2f2), // route sign
+    B("lens", 0, 2.55, 0.55, 1.08, 0.10, 1.85, 0, 0, 0, 0xe3e5df),        // roof A/C
+    // curtains over the rear windows
+    ...pair(s => B("fabric", s * 0.99, 2.22, 0.72, 0.015, 0.14, 3.50, 0, 0, 0, 0xcfc3a5)),
+    // chrome strip above the accent line
+    ...pair(s => B("metal", s * 1.015, 1.16, 0, 0.02, 0.03, 5.18)),
+  ];
+  return p;
+}
+
+function truckParts() {
+  return [
+    // cargo box (accent = box colour) with ribs and rear doors
+    B("accent", 0, 1.98, 0.90, 2.36, 2.04, 4.60),
+    ...[-1.9, -0.9, 0.1, 1.1, 2.1].flatMap(dz =>
+      pair(s => B("accent", s * 1.19, 1.98, 0.90 + dz, 0.03, 1.96, 0.07))),
+    ...pair(s => B("dark", s * 0.59, 1.98, 3.215, 0.05, 1.96, 0.03)), // rear door seam
+    B("dark", 0, 0.82, 3.22, 2.20, 0.18, 0.06),                      // rear bumper
+    // cab (paint)
+    B("paint", 0, 1.45, -2.40, 2.18, 1.80, 1.70),
+    B("paint", 0, 0.62, -2.55, 2.18, 0.55, 1.40),
+    B("glass", 0, 1.92, -3.16, 1.92, 0.78, 0.04, 0.32),              // windscreen
+    ...pair(s => B("glass", s * 1.10, 1.92, -2.55, 0.03, 0.62, 1.05)),
+    // dark trim: grille, bumper, mirrors, steps, chassis, tank
+    B("dark", 0, 1.02, -3.26, 1.30, 0.34, 0.05),
+    B("dark", 0, 0.55, -3.24, 2.24, 0.34, 0.10),
+    ...pair(s => B("dark", s * 1.20, 2.02, -2.92, 0.22, 0.04, 0.04)),
+    ...pair(s => B("dark", s * 1.30, 1.92, -2.92, 0.06, 0.42, 0.20)),
+    ...pair(s => B("dark", s * 1.05, 0.42, -2.45, 0.30, 0.07, 0.80)),
+    ...pair(s => B("dark", s * 0.42, 0.78, 0.10, 0.14, 0.24, 5.60)),
+    C("metal", 0.85, 0.62, -0.90, 0.30, 1.10, 14, Math.PI / 2),      // fuel tank
+    // lights and plates
+    ...pair(s => B("head", s * 0.82, 1.08, -3.27, 0.42, 0.22, 0.05)),
+    ...pair(s => B("lens", s * 0.82, 0.90, -3.26, 0.42, 0.08, 0.04, 0, 0, 0, 0xe08a00)),
+    ...pair(s => B("tail", s * 1.02, 0.82, 3.26, 0.34, 0.18, 0.05)),
+    B("lens", 0, 0.55, -3.30, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
+    B("lens", 0, 0.82, 3.26, 0.50, 0.14, 0.02, 0, 0, 0, 0xf2f2f2),
+  ];
+}
+
+function motorcycleParts() {
+  return [
+    // frame / engine / tank / seat
+    B("dark", 0, 0.42, 0.05, 0.34, 0.32, 0.62),
+    B("paint", 0, 0.62, 0.18, 0.30, 0.22, 0.55, -0.07),
+    B("paint", 0, 0.84, -0.18, 0.36, 0.30, 0.72, 0.10),              // tank
+    B("leather", 0, 0.87, 0.38, 0.30, 0.11, 0.72, -0.05),            // seat
+    B("dark", 0, 0.92, -0.57, 0.22, 0.24, 0.12),                     // headlamp shell
+    C("head", 0, 0.92, -0.64, 0.095, 0.03, 14, Math.PI / 2),
+    B("tail", 0, 0.86, 0.94, 0.14, 0.07, 0.04),
+    // forks, handlebar, mirrors, exhaust (metal)
+    ...pair(s => C("metal", s * 0.07, 0.68, -0.59, 0.028, 0.78, 8, 0.31)),
+    ...pair(s => C("metal", s * 0.09, 0.56, 0.59, 0.03, 0.52, 8, -0.42)),
+    C("metal", 0, 1.04, -0.42, 0.02, 0.72, 8, 0, 0, Math.PI / 2),    // handlebar
+    ...pair(s => B("dark", s * 0.35, 1.17, -0.40, 0.14, 0.09, 0.02, 0, -s * 0.26)),
+    ...pair(s => C("dark", s * 0.30, 1.04, -0.42, 0.032, 0.15, 8, 0, 0, Math.PI / 2)),
+    C("metal", 0.20, 0.28, 0.46, 0.055, 0.72, 12, Math.PI / 2 - 0.03), // exhaust
+    ...pair(s => B("dark", s * 0.24, 0.34, 0.05, 0.16, 0.03, 0.09)), // pegs
+    // mudguards
+    B("paint", 0, 0.68, -0.72, 0.16, 0.04, 0.52, 0.35),
+    B("paint", 0, 0.70, 0.78, 0.16, 0.04, 0.48, -0.30),
+    // delivery box (accent) — Egyptian street read
+    B("accent", 0, 1.12, 0.74, 0.42, 0.38, 0.42),
+    // rider: torso, helmet, arms, legs (a moving bike needs a rider)
+    B("fabric", 0, 1.22, 0.26, 0.36, 0.56, 0.24, -0.31, 0, 0, 0x8a94a6),
+    C("accent", 0, 1.56, 0.06, 0.145, 0.24, 14, 0.2),                 // helmet
+    ...pair(s => C("fabric", s * 0.25, 1.21, -0.14, 0.055, 0.66, 8, 1.05, 0, s * 0.15, 0x8a94a6)),
+    ...pair(s => C("dark", s * 0.20, 0.78, 0.16, 0.07, 0.62, 8, 0.85, 0, s * 0.12)),
+  ];
+}
+
+const PART_BUILDERS = { microbus: microbusParts, truck: truckParts, motorcycle: motorcycleParts };
+// Wheel layout per type: [x, z, front] with the spec wheel radius.
+const WHEELS = {
+  microbus: [[-0.84, -1.85, 1], [0.84, -1.85, 1], [-0.84, 1.75, 0], [0.84, 1.75, 0]],
+  truck: [[-0.96, -2.35, 1], [0.96, -2.35, 1], [-0.93, 1.90, 0], [0.93, 1.90, 0]],
+  motorcycle: [[0, -0.70, 1], [0, 0.70, 0]],
+};
+const DEFAULT_PAINT = { microbus: 0xeef0ec, truck: 0x2563a8, motorcycle: 0xb4232a };
+const DEFAULT_ACCENT = { microbus: 0x1763a6, truck: 0xe8e6df, motorcycle: 0xe86a17 };
+
+// ---- lazy atlas -------------------------------------------------------
+let atlasTexture = null;
+const atlasWaiters = []; // { mat, loadedColor }
+function registerAtlas(mat, loadedColor) {
+  if (atlasTexture) { mat.map = atlasTexture; if (loadedColor != null) mat.color?.setHex?.(loadedColor); }
+  else atlasWaiters.push({ mat, loadedColor });
+}
+/** Load the AI WebP atlas once, off the boot path. Safe to call repeatedly. */
+export function loadVehicleAtlas(THREE) {
+  if (atlasTexture || typeof document === "undefined" || !THREE?.TextureLoader) return;
+  const url = new URL("../../assets/textures/vehicle-atlas.webp", import.meta.url).href;
+  new THREE.TextureLoader().load(url, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    atlasTexture = tex;
+    for (const { mat, loadedColor } of atlasWaiters.splice(0)) {
+      mat.map = tex; if (loadedColor != null) mat.color?.setHex?.(loadedColor);
+      mat.needsUpdate = true;
+    }
+  }, undefined, () => {}); // failure keeps flat colours, game unaffected
+}
+
+// ---- merged geometry --------------------------------------------------
+function tileRect(tile) {
+  const col = tile % 4, row = Math.floor(tile / 4), inset = 0.004;
+  const u0 = col / 4 + inset, u1 = (col + 1) / 4 - inset;
+  // flipY: image top row sits at v in [0.5, 1]
+  const v1 = 1 - row / 2 - inset, v0 = v1 - 0.5 + inset * 2;
+  return [u0, v0, u1, v1];
+}
+function mergeRows(THREE, rows, colorFor) {
+  const pos = [], nor = [], col = [], uv = [], idx = [];
+  let offset = 0;
+  const color = new THREE.Color();
+  for (const row of rows) {
+    const [group, shape, x, y, z, a, b, c, d, e, f, g] = row;
+    let geo, rx, ry, rz;
+    if (shape === 0) { geo = new THREE.BoxGeometry(a, b, c); rx = d; ry = e; rz = f; }
+    else { geo = new THREE.CylinderGeometry(a, b, c, Math.max(5, Math.round(d))); rx = e; ry = f; rz = g; }
+    const m = new THREE.Matrix4()
+      .makeRotationFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0))
+      .setPosition(x, y, z);
+    geo.applyMatrix4(m);
+    const p = geo.attributes.position, n = geo.attributes.normal, t = geo.attributes.uv;
+    color.setHex(colorFor(row));
+    const rect = GROUPS[group].tile >= 0 ? tileRect(GROUPS[group].tile) : null;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(color.r, color.g, color.b);
+      if (rect && t) uv.push(rect[0] + t.getX(i) * (rect[2] - rect[0]),
+                             rect[1] + t.getY(i) * (rect[3] - rect[1]));
+      else uv.push(0, 0);
+    }
+    const index = geo.index;
+    for (let i = 0; i < index.count; i++) idx.push(index.getX(i) + offset);
+    offset += p.count;
+    geo.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  out.setIndex(idx);
+  return out;
+}
+
+function groupMaterial(THREE, group, registry) {
+  const style = GROUPS[group];
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: style.rough ?? 0.8, metalness: style.metal ?? 0,
+    ...(style.flat != null ? { color: style.flat } : {}),
+    ...(style.emissive ? { emissive: style.emissive, emissiveIntensity: 0.35 } : {}),
+  });
+  if (style.tile >= 0) registerAtlas(mat, style.flat != null ? 0xffffff : null);
+  if (group === "head") registry.headMat = mat;
+  if (group === "tail") registry.tailMat = mat;
+  return mat;
+}
+
+/**
+ * buildTrafficVehicle(THREE, { type, color, accent, taxi, detail, signTexture })
+ * Same userData contract as buildCar: { wheels, frontPivots, headMat,
+ * tailMat, steeringWheel, spec } plus { type }.
+ */
+export function buildTrafficVehicle(THREE, opts = {}) {
+  const type = normalizeTrafficType(opts.type ?? (opts.taxi ? "taxi" : "car"));
+  if (type === "car" || type === "taxi") {
+    const car = buildCar(THREE, { ...opts, taxi: type === "taxi" || !!opts.taxi });
+    car.userData.type = type;
+    car.userData.spec = TRAFFIC_BODY_SPECS[type];
+    return car;
+  }
+  const spec = TRAFFIC_BODY_SPECS[type];
+  const paint = opts.color ?? DEFAULT_PAINT[type];
+  const accent = opts.accent ?? DEFAULT_ACCENT[type];
+  const vehicle = new THREE.Group();
+  const registry = {};
+  const rows = PART_BUILDERS[type]();
+  const byGroup = new Map();
+  for (const row of rows) {
+    if (!byGroup.has(row[0])) byGroup.set(row[0], []);
+    byGroup.get(row[0]).push(row);
+  }
+  for (const [group, groupRows] of byGroup) {
+    const geo = mergeRows(THREE, groupRows, row =>
+      (row[1] === 0 ? row[11] : row[12]) ?? (group === "paint" ? paint
+        : group === "accent" ? accent : GROUPS[group].color ?? 0xffffff));
+    const mesh = new THREE.Mesh(geo, groupMaterial(THREE, group, registry));
+    mesh.castShadow = group !== "glass";
+    mesh.receiveShadow = true;
+    vehicle.add(mesh);
+  }
+  // Wheels: steer pivot (front) wraps a spin group, like the sedan.
+  const wheels = [], frontPivots = [];
+  const tyreMat = groupMaterial(THREE, "tyre", {});
+  const hubMat = groupMaterial(THREE, "metal", {});
+  const wheelWidth = type === "motorcycle" ? 0.09 : type === "truck" ? 0.30 : 0.22;
+  for (const [wx, wz, front] of WHEELS[type]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(wx, spec.wheelRadius, wz);
+    const spin = new THREE.Group();
+    const tyre = new THREE.Mesh(
+      new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, wheelWidth, 20), tyreMat);
+    tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, wheelWidth + 0.01, 12), hubMat);
+    hub.rotation.z = Math.PI / 2;
+    spin.add(tyre, hub);
+    pivot.add(spin);
+    vehicle.add(pivot);
+    wheels.push(spin);
+    if (front) frontPivots.push(pivot);
+  }
+  vehicle.userData = {
+    wheels, frontPivots, calipers: [], steeringWheel: null,
+    headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
+    spec, type,
+  };
+  return vehicle;
+}
+
+export const _PARTS_FOR_TEST = { PART_BUILDERS, WHEELS, GROUPS, TILE };
