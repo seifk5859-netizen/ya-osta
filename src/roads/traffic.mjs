@@ -997,6 +997,27 @@ export function parkBrakeLight(state) {
   return { level: 0, on: false, onFor: 0, creepOffFor: 0,
     stoppedFor: Number.isFinite(prev.stoppedFor) ? Math.max(0, prev.stoppedFor) : 0 };
 }
+/**
+ * r271 (تامر): استئناف نور الفرملة لحظة رجوع العربية من cull.
+ * parkBrakeLight (r260) يصفّر عند الإخفاء فلا يرجع نور مجمد، لكن
+ * الواقف عند إشارة دايس فرامل كان يرجع مطفيًا ويصعد 8/ث (أول
+ * فريم level=0 وإشعاع ذيل نهاري 0.35 بدل 2.4، وكامل بعد 8
+ * فريمات عند 60FPS) كأن الدواسة اتداست لحظة ظهوره. الدواسة
+ * كانت مداسة طول الإخفاء وحالة العربية مجمدة معها، فالاستئناف
+ * الكامل فوري عند hold (سرعة<0.6 كحارس brakeLightStep) أو creep
+ * مريّح تحت creepOn، وغير ذلك يبقى مركونًا فلا نور وهمي لمتسارع
+ * أو free. onFor=minOn فلا يؤخر حد الإضاءة الأدنى إطفاء creep
+ * بعد الرجوع، وstoppedFor محفوظ كpark، وقيم فاسدة لا تولع.
+ */
+export function resumeBrakeLight(state, hold, accel, speed, type) {
+  const parked = parkBrakeLight(state);
+  const moto = type === 'motorcycle';
+  const lit = (hold === 'hold' && Number.isFinite(speed) && speed >= 0 && speed < 0.6)
+    || (hold === 'creep' && Number.isFinite(speed) && speed >= 0 && speed < 1.5
+      && Number.isFinite(accel)
+      && accel < (moto ? BRAKE_LIGHT.creepMotoOn : BRAKE_LIGHT.creepOn));
+  return lit ? { ...parked, level: 1, on: true, onFor: BRAKE_LIGHT.minOn } : parked;
+}
 export function brakeTailEmissive(level, dusk) {
   const l = Number.isFinite(level) ? clamp(level, 0, 1) : 0;
   const dk = Number.isFinite(dusk) ? clamp(dusk, 0, 1) : 0;
