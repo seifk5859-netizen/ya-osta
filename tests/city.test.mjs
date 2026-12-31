@@ -449,7 +449,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.facadeLowDropQuads, 2737); // 18:45: -131 سطح حزام محذوف أصلًا تمويلًا // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
   assert.equal(city.stats.facadeLowDropTris, 5474);
   assert.equal(city.stats.lowSillQuads, 122); // 19:45: عتبة شباك دور>=2 وجه علوي فوق مغلّف كاميرا 6.5م حُذفت تمويلًا (أمامي دور2 -524 chunk/Low) وعتبة دور1 وحدها في Low // 18:30: عتبة دور3 انتقلت detail تمويلًا للسور المفتوح (كانت 646) // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
-  assert.equal(city.stats.balconyLowQuads, 2415); // 22:30: +376 وجه خد داخلي (188x2) من هامش السقف 838->86 // 21:30: +376 غطاء قمة خد (188x2) ممولة بأحذية ركاب مدفونة -1500 مثلث // 20:45: خدّا دور3 في Low +116 quad ممولة بعارضة مقعد مواقف مدفونة داخل بلاطة الرصيف -300 مثلث // 20:15: خدّا دور2 في Low +116 quad ممولة بوجوه مدينة مدفونة  // 19:45: قوائم سور أدوار1-3 من 2 إلى 4 (+260 quad) // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
+  assert.equal(city.stats.balconyLowQuads, 2603); // 00:00: +188 كوبنج سور // 22:30: +376 وجه خد داخلي (188x2) من هامش السقف 838->86 // 21:30: +376 غطاء قمة خد (188x2) ممولة بأحذية ركاب مدفونة -1500 مثلث // 20:45: خدّا دور3 في Low +116 quad ممولة بعارضة مقعد مواقف مدفونة داخل بلاطة الرصيف -300 مثلث // 20:15: خدّا دور2 في Low +116 quad ممولة بوجوه مدينة مدفونة  // 19:45: قوائم سور أدوار1-3 من 2 إلى 4 (+260 quad) // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 0); // 18:45: خدّا دور4 رجعا Low وخدّا2-3/صدر5 حُذفا تمويلًا فلا lowDrop بلكونة // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 1056); // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
   assert.equal(city.stats.hiddenFaceTrisSaved, 11682); // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
@@ -625,13 +625,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ce: تمويل مدفون -120 (ظهور صفراء لافتات المطب داخل
   // الحمراء، 60 شريحة) و5 مقاطع بايات جديدة +160
   // فchunkTris 120930+40=120970، هامش 30 تحت سقف 121000.
-  assert.ok(city.stats.chunkTris <= 120970,
-    `chunkTris ${city.stats.chunkTris} فوق 120970 بعد بايات الركن ce`);
   assert.equal(city.stats.parkingBays, 132);
   assert.equal(city.stats.parkingBayQuads, 176);
   assert.equal(city.stats.parkingBayTris, 352);
   assert.equal(city.stats.bumpSignQuadBoxes, 60);
   assert.equal(city.stats.bumpSignTris, 180 * 10 - 120);
+  // 00:00 كوبنج سور +376 مموّلًا بظهر إطارات زجاج مواقف
+  // مدفون -480 فوق رأس ce ‏120970 فالصافي 120866، هامش
+  // 134 تحت سقف 121000 الثابت بلا رفعه.
+  assert.ok(city.stats.chunkTris <= 120866,
+    `chunkTris ${city.stats.chunkTris} فوق 120866 بعد كوبنج السور`);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -648,9 +651,18 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 450); // 15/موقف x30 (cd: +3 مدفونة/موقف)
+  assert.equal(city.stats.busStopSideQuadBoxes, 690); // 450 حتى cd + 240 إطارات زجاج 00:00
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 450 * 2);
+    city.stats.busStopBoxes * 10 - 690 * 2);
+  // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
+  // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
+  // بظهر إطارات زجاج مواقف مدفون داخل لوح الظهر (240
+  // صندوقًا/-480) فصافي chunk -104 والهامش 134 تحت سقف
+  // 121000 بلا رفع وصفر draws.
+  assert.equal(city.stats.balconyRailCopingLow, 188);
+  assert.equal(city.stats.balconyRailCopingLow,
+    city.stats.balconyRailOpenCount);
+  assert.equal(city.stats.busStopGlassFrameQuadBoxes, 240); // (5 قوائم+3 عوارض) x30
   assert.equal(city.stats.balconyRailPosts, 4);
   assert.equal(city.stats.glassPatternQuads, 12245); // كل فتحة بخلية نمط
   assert.equal(city.stats.windowAtlasPx, '256x256');

@@ -2012,6 +2012,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let landmarkTrimBoxes = 0, landmarkQuads = 0, balconyLowQuads = 0;
   let landmarkFaceQuads = 0; // 19:30 شبابيك/شرائط معالم وجه فقط
   let balconyRailOpenQuads = 0, balconyRailOpenCount = 0; // 18:30 سور دور4 مفتوح
+  let balconyRailCopingLow = 0, busStopGlassFrameQuadBoxes = 0; // 23:15 كوبنج سور + تمويل إطارات زجاج مواقف
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
   const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
   const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
@@ -2987,6 +2988,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(-(hw + .012), bl.y + topY, rn), P(hw + .012, bl.y + topY, rn),
            P(hw + .012, bl.y + 1.25, rn), P(-(hw + .012), bl.y + 1.25, rn),
            railC, [dir[0], 0, dir[1]]]); // قضيب علوي واصل للخدين
+        // 23:15 (توحة seq1374): القضيب العلوي كان quad رأسيًا
+        // أحاديًا بلا وجه أفقي فحافته سكين من فوق/المائل.
+        // كوبنج أفقي .07م عند قمة 1.25 من وجه الصدر rn
+        // للداخل (rn-.07) بعرض القضيب نفسه واصلًا للخدين،
+        // لونه درجة القضيب ×1.35 فيقرأ غطاءً معدنيًا مضيئًا
+        // من فوق بدل خط، وناظمه لأعلى. 188 quad = +376 مثلث
+        // chunk/Low، مموّلة بوجوه إطارات زجاج مواقف مدفونة
+        // -480 تحت فالهامش يكبر ولا رفع لسقف 121000 وصفر
+        // draws (نفس openingQuads). الوجه الداخلي الرأسي
+        // للسور وشريط الطرف الأمامي .12×.22 يبقيان مفتوحين.
+        openingQuads.push(
+          [P(-(hw + .012), bl.y + 1.25, rn - .07),
+           P(hw + .012, bl.y + 1.25, rn - .07),
+           P(hw + .012, bl.y + 1.25, rn),
+           P(-(hw + .012), bl.y + 1.25, rn),
+           railC.map(v => Math.min(1, v * 1.35)), [0, 1, 0]]);
+        balconyLowQuads++; balconyRailCopingLow++;
         // 19:45 (مراجعة توحة): 4 قوائم .07م موحدة أدوار1-4
         // عند ±.347/±1.041 فخمس فتحات .624م متساوية
         // ((3.4-4x.07)/5) تقرأ فراغًا قدام داخل غامق، بدل
@@ -4883,10 +4901,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // البلكونة (فحص 06/11) فمكسبه قريب/مائل، والإطار فوق
       // هو مكسب الشارع؛ لا ادعاء قراءة شارع للمقبض وحده.
       if (stripDoor) {
+        // 23:15 (توحة seq1374): المقبض كان شريطًا أصفر عائمًا
+        // 0xbf8f00 لا يقرأ برونزيًا. نفس الـquad بلا مثلث
+        // جديد: أضيق .08×.34 وبرونزي غامق 0x8f6220 فيقرأ
+        // لوحة مقبض معدنية على اللوح لا شريطًا مضيئًا،
+        // ومركزه ثابت على مقبض الأطلس فيغطيه. ذراع أفقي
+        // حقيقي يحتاج quad إضافيًا ويبقى مفتوحًا معلنًا.
         const hu = o.u + (pick < .5 ? -1 : 1) * .153, hy = o.y - .18;
-        glassQ.push([P(hu - .05, hy - .19, .05), P(hu + .05, hy - .19, .05),
-          P(hu + .05, hy + .19, .05), P(hu - .05, hy + .19, .05),
-          rgb(0xbf8f00), [dir[0], 0, dir[1]]]);
+        glassQ.push([P(hu - .04, hy - .17, .05), P(hu + .04, hy - .17, .05),
+          P(hu + .04, hy + .17, .05), P(hu - .04, hy + .17, .05),
+          rgb(0x8f6220), [dir[0], 0, dir[1]]]);
         balconyDoorHandlesLow++;
       }
       if (o.floor < 8 && o.faceKind !== 'party') { // تجويف غائر 0.30م: جوانب + عتبة (جانب الجار بلا تجويف: لا يُرى)
@@ -5741,10 +5765,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // إطارات زجاج (be): قوائم رأسية وأفقية معدنية تقسّم الظهر
     // لثماني خانات + لمعات انعكاس فاتحة مائلة القراءة على الوجه
     // الأمامي، فلا يعود سطحًا تركوازيًا مسطحًا واحدًا.
-    for (const u of [-2.8, -1.4, 0, 1.4, 2.8])
-      B(u, .72, 1.45, .07, 1.94, .07, steel);
-    for (const y of [.52, 1.45, 2.38])
-      B(0, .72, y, 5.67, .07, .07, steel);
+    // 23:15 تمويل مدفون لكوبنج السور: ظهر إطارات زجاج
+    // الموقف عند v=.755 داخل حجم لوح الظهر الزجاجي
+    // (.715..765م، y.5..2.4، |u|<=2.8) فلا يصله نظر من
+    // خلف (وجه اللوح الخلفي .765 يحجبه) ولا من أمام
+    // (وجه الإطار الأمامي .685 يحجبه)؛ الشريطا 2سم فوق/
+    // تحت اللوح عند طرفي القوائم خلف العارضة الأفقية
+    // العليا/السفلى بنفس العمق. تحويلها BS بـdropBack
+    // (أمامي+طرفان+سطح، 8 بدل 10) يوفر -2/صندوق:
+    // قوائم 5×30=150 (-300) وعوارض 3×30=90 (-180) =
+    // -480 مثلث chunk/Low بصفر تغيير مرئي، بنفس ثمن
+    // 22:45 المعلن (خامة فتحات وحجب Low 170م بدل 190).
+    for (const u of [-2.8, -1.4, 0, 1.4, 2.8]) {
+      BS(u, .72, 1.45, .07, 1.94, .07, steel, true);
+      busStopGlassFrameQuadBoxes++; }
+    for (const y of [.52, 1.45, 2.38]) {
+      BS(0, .72, y, 5.67, .07, .07, steel, true);
+      busStopGlassFrameQuadBoxes++; }
     for (const u of [-2.8, 2.8]) for (const y of [.52, 2.38])
       B(u, 0, y, .07, .07, 1.5, steel);
     const glint = new THREE.Color(0xe8f4f2);
@@ -6560,7 +6597,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
     // 22:30 وجه خد داخلي عند +-1.592 (188 بلكونة x خدّين)
     // 22:45 باب بلكونة الشريط: إطار منقول 174 + مقبض 188
-    balconyDoorFrameMovedLow, balconyDoorHandlesLow,
+    balconyDoorFrameMovedLow, balconyDoorHandlesLow, balconyRailCopingLow, busStopGlassFrameQuadBoxes,
     balconyCheekInnerU: 1.592,
     balconyCheekInnerLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
