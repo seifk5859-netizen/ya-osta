@@ -36,7 +36,7 @@
   #objective{top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
     border-radius:99px;padding:9px 20px;font-size:16px;font-weight:700;white-space:nowrap;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);overflow:hidden;text-overflow:ellipsis}
   #dialogue{z-index:11;bottom:calc(154px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
-    font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;display:none;border:1px solid #fff3}
+    font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;opacity:0;border:1px solid #fff3} /* liveRegion101 منطقة إعلان حية بـdisplay:none تخرج من شجرة الوصول فإعلانها غير مضمون */
   #dialogue b{color:#ffd54f}
   #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#10151ad9; /* r76 تباين عداد فوق مشهد فاتح */border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
     align-items:center;justify-content:center;border:2px solid #fff4}
@@ -53,7 +53,7 @@
   #start p{line-height:1.9;font-size:16px}
   #startBtn{position:sticky;bottom:0;box-shadow:0 -8px 24px #101c28} /* r77 زر البدء لاصق: لا تحت طية بطاقة طويلة في بورتريه قصير */
   #start button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
-  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
+  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
   #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#0009,#000c),url('assets/textures/pause-backdrop.webp') center/cover no-repeat #000a;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))} /* r77 seq466 خلفية استراحة AI webp قهوة ليلية، لون بديل لو ما حملتش */
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
@@ -607,17 +607,17 @@
 })();
 </script>
 
-<div id="game"></div>
+<div id="game" role="img" aria-label="مشهد مدينة بحر النور ثلاثي الأبعاد: التاكسي والشوارع والناس"></div> <!-- liveRegion101 كانفس اللعبة كان بلا اسم لقارئ الشاشة -->
 
 <div class="hud" id="objective" role="status" aria-live="polite" aria-atomic="true">🚖 روح للراكب اللي بيشاور لك</div>
-<div class="hud" id="driveWhy" role="status" aria-live="polite" style="display:none;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(92vw,520px);text-align:center;z-index:15"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
+<div class="hud" id="driveWhy" role="status" aria-live="polite" style="opacity:0;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:15px;font-weight:700;max-width:min(92vw,520px);text-align:center;z-index:15"></div> <!-- سبب وقوف دائم لا توست يختفي: فرامل يد/بنزين/مور/مبطلة -->
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
 
 <div class="hud" id="top">
   <h1>وردية بحر النور 🌊</h1>
-  <div class="row"><span>💰 المحفظة</span><b id="money">240 ج</b></div>
-  <div class="row rating"><span>⭐ السمعة</span><b id="rating">4.8</b></div>
-  <div class="row"><span>🕐 الوقت</span><b id="clock">08:00</b></div>
+  <div class="row"><span><span aria-hidden="true">💰</span> المحفظة</span><b id="money">240 ج</b></div>
+  <div class="row rating"><span><span aria-hidden="true">⭐</span> السمعة</span><b id="rating">4.8</b></div>
+  <div class="row"><span><span aria-hidden="true">🕐</span> الوقت</span><b id="clock">08:00</b></div>
   <div class="stat"><span aria-hidden="true">⛽</span><div class="bar" id="fuelBarWrap" role="progressbar" aria-label="البنزين" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><i id="fuelBar" style="width:80%"></i></div><b id="fuelHud">80%</b></div>
   <div class="stat"><span aria-hidden="true">🔧</span><div class="bar" id="damageBarWrap" role="progressbar" aria-label="ضرر العربية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="damageBar" style="width:0%"></i></div><b id="damageHud">سليمة</b></div>
   <div class="stat"><span aria-hidden="true">🏠</span><div class="bar" id="familyBarWrap" role="progressbar" aria-label="طلبات البيت المدفوعة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"><i id="familyBar" style="width:35%"></i></div><b id="familyHud">180ج</b></div>
@@ -639,7 +639,7 @@
 </div>
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
-<div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
+<div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
 <canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة للحي وموضع التاكسي والهدف"></canvas>
 
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
@@ -670,7 +670,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r100 · 2026-12-31'; // توحة جولة 100 فوق رأس e12550cab0d2: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r101 · 2026-12-31'; // توحة جولة 101 فوق رأس 4aa9bb5aaec3: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1897,14 +1897,14 @@ let dialogueTimer = 0;
 function say(who, text, secs = 4) {
   const d = $('dialogue');
   const whoEl = document.createElement('b'); whoEl.textContent = who + ':';
-  d.replaceChildren(whoEl, document.createTextNode(' ' + text)); d.style.display = 'block'; // r91 توحة: حوار بلا حقن HTML
+  d.replaceChildren(whoEl, document.createTextNode(' ' + text)); d.style.opacity = '1'; // liveRegion101 // r91 توحة: حوار بلا حقن HTML
   dialogueTimer = secs;
 }
 let toastTimer = 0;
 function toastSaved(ok, text) { return toast(ok ? text : text + ' — بس الحفظ فشل ⚠️ تقدمك ممكن يضيع لو حدّثت الصفحة'); } // نجاح لا يطمس تحذير كوتا/تبويب قديم
 function toast(text) {
-  const t = $('toast'); t.textContent = text; t.style.display = 'block';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3400); /* مؤقّت قديم لا يخفي توست أحدث */
+  const t = $('toast'); t.textContent = text; t.style.opacity = '1'; // liveRegion101
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = '0', 3400); /* مؤقّت قديم لا يخفي توست أحدث */
 }
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
@@ -2093,7 +2093,7 @@ function refreshHUD() {
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`); hudSet('energyBarWrap', 'aria', String(Math.round(clamp(game.energy, 0, 100))));
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
-  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } // مؤشر غيار دايمًا جنب العداد
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } const gearTxt = (heroMode === 'foot' ? '🚶' : engineStalled ? '✋ مطفي' : gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 ? 'R' : 'D')) + (handbrakeOn && heroMode !== 'foot' ? ' 🅿️' : ''); if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); } $('speed').setAttribute('aria-label', `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`); // liveRegion101 اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
 }
 
 /* جيران العمارة (دمج شهد): مين قابل للمقابلة دلوقتي حسب ساعة اللعبة،
@@ -2754,7 +2754,7 @@ function step(dt) {
         clutch: clutchIn && clutchPulseS <= 0, energy: game.energy }) : null;
       const txt = why?.text ?? '';
       if (txt !== driveWhyTxt) { driveWhyTxt = txt; const el = $('driveWhy');
-        if (el) { el.textContent = txt; el.style.display = txt ? 'block' : 'none'; } } }
+        if (el) { el.textContent = txt; el.style.opacity = txt ? '1' : '0'; } // liveRegion101 } }
     const manualDrive = gearboxMode !== 'manual' || (!clutchIn && manualGear !== 0 && !engineStalled);
     stepVehicle(vehicle, { throttle: gas && manualDrive && (gearboxMode !== 'manual' || manualGear > 0) ? 1 : 0, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: brake && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
@@ -2812,7 +2812,7 @@ function step(dt) {
       if (stuck86 >= 3.5 && stuckHint86 <= 0) { stuckHint86 = 12; stuck86 = 0;
         toast(hand ? 'العربية واقفة: فرامل اليد لسه شغالة 🅿️ دوس مسافة/زرها لفكها' : vehicle.fuelLiters <= 0 ? 'العربية واقفة: مفيش بنزين ⛽ انزل هات جركن أو فوّل' : engineStalled ? 'العربية مبطّلة ✋ دوس دبرياش وبنزين عشان تدور' : gearboxMode === 'manual' && manualGear === 0 ? 'العربية في المور 🕹️ امسك دبرياش وحط الأول بـE' : gearboxMode === 'manual' && clutchIn ? 'الدبرياش مدوس 🦶 سيّبه بالراحة مع البنزين عشان تتحرك' : 'العربية مش بتتحرك 🚖 جرّب ترجع سنة أو لف الدركسيون، يمكن لازقة في حاجة'); } }
   } else { vehicle.speed = 0; player.speed = 0; player.steer = 0;
-    if (driveWhyTxt) { driveWhyTxt = ''; const el = $('driveWhy'); if (el) el.style.display = 'none'; } } // التاكسي مركون والبطل بره: لا بانر سبب قيادة على رجليه
+    if (driveWhyTxt) { driveWhyTxt = ''; const el = $('driveWhy'); if (el) el.style.opacity = '0'; } } // التاكسي مركون والبطل بره: لا بانر سبب قيادة على رجليه
   game.energy = clamp(game.energy - dt * .06, 0, 100); // r82 رفاعي seq526: 0.22 كانت 100→0 في 7.6د بلا مجهود؛ 0.06 = 27.8د ووجبة تشتري ربع ساعة (توازن معلن لحكم سيف)
   { var prevHour85 = game.hour; const prevHour = prevHour85; game.hour = (game.hour + dt / 150) % 24; // اليوم الكامل ~ ساعة لعب
     if (game.hour < prevHour) { const fr = Array.isArray(DATA.familyRange) && DATA.familyRange.length >= 2 ? DATA.familyRange : [100, 400];
@@ -3286,7 +3286,7 @@ function step(dt) {
     (foot ? 1.45 : 1.0) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * lookAhead);
 
-  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.display = 'none'; }
+  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.opacity = '0'; // liveRegion101 }
   hudTimer -= dt;
   if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18;
     if (slice?.phoneOpen) renderNeighbor(); } // لوحة الجار ما تقدمش والموبايل مفتوح
@@ -3530,7 +3530,7 @@ function animate() {
         const k = (name.startsWith('thigh') || name.startsWith('shin') || name.startsWith('foot')) ? amp : heroGaitBlend;
         r.x *= k; r.y *= heroGaitBlend; r.z *= heroGaitBlend; }
     } else poseIdle(heroMesh, heroPoseT);
-    const kmh = Math.round(spd * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); } // عداد سرعة المشي لا العربية المركونة
+    const kmh = Math.round(spd * 3.6); if (kmh !== lastSpeedKmh) { lastSpeedKmh = kmh; hudSet('speedVal', 'text', String(kmh)); $('speed').setAttribute('aria-label', `سرعة المشي ${kmh} كم/ساعة، على رجليك`); } // عداد سرعة المشي لا العربية المركونة
   }
   updateRideAnim(gamePaused ? 0 : dt, performance.now() / 1000);
   /* القاعد ظاهر طول المشوار حتى لو البطل نزل يتمشى (شخص تانٍ في
