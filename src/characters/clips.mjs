@@ -168,6 +168,18 @@ export const FIXING_JAW_TARGET_Z = 0.696; // r283: رُفع من 0.692 تعوي�
    مسّ البطل نفسه حقيقي. بلا ادعاء تعشيق أو تلامس. */
 export const FIXING_JAW_BUILD_COMP_HI = 0.02;
 export const FIXING_JAW_BUILD_COMP_LO = 0.01;
+/* r299/shahd-0012 (نقد توحة seq1447): عمق الفك ثنائي التوزيع —
+   نصف الشغل الأول وسيطه ~0.693م والنصف المتأخر ~0.704م وذروته
+   0.7097م عند ~3.5ث (هامش 0.3مم فقط قبل وجه 0.710). رفع الهدف
+   الموحد +6مم اتقاس واخترق بالذروة 0.7145م، فالهدف بقى زمنيًا:
+   دفعة +7مم قبل 3.2ث تتلاشى smoothstep حتى 3.45ث، وسحب -3مم
+   بعد 3.3ث يكتمل 3.5ث. النتيجة كثيف 1260: وسيط البطل 1.04
+   0.6970->0.7009م (فجوة وسيطة 13->9.1مم) وذروته
+   0.7097->0.7074م (هامش 2.6مم)، ووسائط البنى 0.6986..0.7016
+   وذرواتها <=0.7075. لسه بلا تعشيق ولا تلامس: الفجوة موجبة
+   والفم يمر حول الصامولة في الشوط لا عليها كل إطار. */
+export const FIXING_JAW_EARLY_BOOST = 0.007;
+export const FIXING_JAW_LATE_PULL = 0.003;
 /* r280/shahd-2227 (نقد توحة seq1358: عمق الفك أغلبه 0.67-0.69
    قبل وجه الصامولة 0.710 ويقرب فقط آخر النواة بقفزة حادة):
    السبب اقتران لا هدف — mouthCorr (كتف y، مشبَع -0.15 أغلب
@@ -286,7 +298,9 @@ export function poseClip(person, name, t = 0, opts = {}) {
     const env = ss((tt - 1.3) / 0.5) * (1 - ss((tt - 4.55) / 0.6)); // r273
     const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
       - FIXING_JAW_BUILD_COMP_HI * Math.max(0, buildC - 1)
-      - FIXING_JAW_BUILD_COMP_LO * Math.max(0, 1 - buildC);
+      - FIXING_JAW_BUILD_COMP_LO * Math.max(0, 1 - buildC)
+      + FIXING_JAW_EARLY_BOOST * (1 - ss((tt - 3.2) / 0.25)) // r299
+      - FIXING_JAW_LATE_PULL * ss((tt - 3.3) / 0.2); // r299
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
       (jawTargetZ - jz) * 2.2)) * env;
     if (FIXING_MOUTH_X.length === clip.frames.length) {
