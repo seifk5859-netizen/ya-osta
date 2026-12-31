@@ -128,6 +128,7 @@
     lastErr = '[' + stamp() + '] ' + msg;
     errEl.hidden = false; errEl.textContent = '⚠️ آخر خطأ: ' + msg;
     dot.hidden = false;
+    if (panel.hidden) btn.setAttribute('aria-label', 'فتح لوحة التشخيص واللوج، فيه خطأ متسجل'); // diagDot104 نقطة الخطأ بصرية بس: قارئ الشاشة لا يعرف إن فيه خطأ يستنى في اللوج
     log(tag, msg);
     var e = repeatByKey[tag + '\u0000' + String(msg).slice(0,500)];
     if (e && e.count > 1) { lastErr += ' (×' + e.count + ')'; errEl.textContent += ' (×' + e.count + ' متكرر)'; }
@@ -324,7 +325,7 @@
   btn.addEventListener('click', function () { setOpen(panel.hidden); });
   document.getElementById('yaDiagClose').addEventListener('click', function () { setOpen(false); });
   document.getElementById('yaDiagClear').addEventListener('click', function () {
-    lines = []; dropped = 0; lastErr = ''; repeatByKey = Object.create(null); log('DIAG', 'log cleared by user');
+    lines = []; dropped = 0; lastErr = ''; repeatByKey = Object.create(null); errEl.hidden = true; errEl.textContent = ''; dot.hidden = true; log('DIAG', 'log cleared by user'); // diagDot104 مسح اللوج كان يسيب «آخر خطأ» والنقطة الحمرا كأن الخطأ لسه موجود
   });
   var pauseBtn = document.getElementById('yaDiagPause');
   pauseBtn.addEventListener('click', function () {
@@ -672,7 +673,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r103 · 2026-12-31'; // توحة جولة 103 فوق رأس 645f0e45188c: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r104 · 2026-12-31'; // توحة جولة 104 فوق رأس b0fdb5a4de08: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
