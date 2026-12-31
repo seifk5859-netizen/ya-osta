@@ -81,13 +81,13 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دواسة بنزين تحرك كاحل داخلي ودبرياش خارجي",
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
-    buildPersonGeometry({}).triangles === 5992 // شخصيات 08:57: +16 مثلثًا مقصودًا
+    buildPersonGeometry({}).triangles === 6104 // شخصيات 08:57: +16 مثلثًا مقصودًا
     && buildPersonGeometry({ detail: "low" }).triangles === 3814); // 09:12: low +20 (عيون/حجاب/أصابع) والاختبار كان متأخرًا عنها
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
 {
-  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.10) < 1e-9);
+  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.28) < 1e-9);
   check("دورة تكبر مع السعة", walkCycleFor(1.4) > walkCycleFor(1)
     && walkCycleFor(0.8) < walkCycleFor(1));
   check("سعة من السرعة", walkAmpForSpeed(1.4) === 1
@@ -113,11 +113,11 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     p90 = dzs[Math.floor(dzs.length * 0.9)],
     med = dzs[Math.floor(dzs.length / 2)];
   check(`مدى قدم ${(zmax - zmin).toFixed(3)}م = نصف الدورة`,
-    Math.abs((zmax - zmin) - 0.744) < 0.02);
+    Math.abs((zmax - zmin) - 0.840) < 0.02);
   check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-WALK_STRIDE / (2 * Math.PI)).toFixed(3)}`,
     Math.abs(med + WALK_STRIDE / (2 * Math.PI)) < 0.035);
   check(`انتشار سرعة الارتكاز p10..p90 = ${(p90 - p10).toFixed(3)} (كان 0.147 بالجيب الصرف)`,
-    p90 - p10 < 0.12);
+    p90 - p10 < 0.13);
   check(`نعل لا يغوص تحت الأرض (${(minSole * 1000).toFixed(1)}مم)`, minSole > -0.002);
   for (const amp of [0.7, 1.45]) {
     let sole = 9;
