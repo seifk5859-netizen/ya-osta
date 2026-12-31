@@ -372,14 +372,15 @@ export function stepBodyMotion(m, input = {}, dt = STEP) {
   const lateral = saneNum(o.lateralAccel, -14, 14);
   const loadKg = saneNum(o.loadKg, 0, 1500);
   m.accel = accel; m.lateralAccel = lateral;
-  const pitchT = clamp(-accel * 0.0045, -0.035, 0.04);
+  // Asymmetric: braking dives harder than acceleration squats.
+  const pitchT = clamp(-accel * (accel < 0 ? 0.0075 : 0.0060), -0.028, 0.058);
   const rollT = o.leanInto
     ? clamp(lateral * 0.045, -0.42, 0.42)
-    : clamp(-lateral * 0.0055, -0.05, 0.05);
+    : clamp(-lateral * 0.0095, -0.075, 0.075); // soft Egyptian sedan roll
   // Sag: a seated passenger (~75 kg) drops the body ~3 mm, a full
   // load ~16 mm; dive/squat and cornering compress it a little more.
-  const heaveT = clamp(-loadKg * 0.00004
-    - Math.abs(accel) * 0.0012 - Math.abs(lateral) * 0.0006, -0.03, 0);
+  const heaveT = clamp(-loadKg * 0.00009
+    - Math.abs(accel) * 0.0012 - Math.abs(lateral) * 0.0006, -0.055, 0);
   let remaining = dt === Infinity ? 0.25 : clamp(dt, 0, 0.25);
   // Semi-implicit Euler at <=16 ms slices: stable and identical
   // enough across 30/60/120 Hz hosts, hitch-proof at 0.25 s.
@@ -394,8 +395,8 @@ export function stepBodyMotion(m, input = {}, dt = STEP) {
   }
   // Hard caps: a corrupt state can never flip the body on screen.
   m.pitch = saneNum(m.pitch, -0.06, 0.07);
-  m.roll = saneNum(m.roll, o.leanInto ? -0.5 : -0.08, o.leanInto ? 0.5 : 0.08);
-  m.heave = saneNum(m.heave, -0.04, 0.01);
+  m.roll = saneNum(m.roll, o.leanInto ? -0.5 : -0.09, o.leanInto ? 0.5 : 0.09);
+  m.heave = saneNum(m.heave, -0.065, 0.01);
   return m;
 }
 
