@@ -24,7 +24,7 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
 #touha-drive button[data-action=gas]{background:#1b5e20cc}#touha-drive button[data-action=brake]{background:#7f1d1dcc}
 #touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff}#touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff} /* مضغوطة: نص أبيض على لون أفتح، لا غامق على غامق */
-#touha-drive button small{display:block;font-size:10px;line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#touha-drive button small{display:block;font-size:calc(10px*var(--tp-text,1)); /* r83 كابشن دواسة يكبر مع خط الوصول زي باقي الواجهة */line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
 @media (max-width:640px){#touha-drive{bottom:calc(116px + env(safe-area-inset-bottom,0px))}
  #touha-drive button{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}#touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}}
@@ -74,6 +74,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:640px){body:has(#touha-drive.td-manual) #dialogue{bottom:calc(314px + (var(--td-scale,1) - 1)*170px + env(safe-area-inset-bottom,0px))}} /* r72 حوار لا يبتلع صف الغيار في المانويل بورتريه */
 @media (max-height:420px){body:has(#touha-drive.td-manual) #dialogue{bottom:calc(198px + (var(--td-scale,1) - 1)*154px + env(safe-area-inset-bottom,0px))!important}} /* r72 ولا في landscape: كان يغطي 36 من 48px */
 @media (max-height:420px) and (max-width:640px){#touha-drive.td-manual{padding-left:calc(72px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px))}body:has(#touha-drive.td-manual) #speed{width:56px!important;height:56px!important}body:has(#touha-drive.td-manual) #speed b{font-size:18px!important}body:has(#touha-drive.td-manual) #minimap{width:64px!important;height:64px!important}#touha-drive.td-manual button,#touha-drive.td-manual button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/278));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/278))}#touha-drive.td-manual #touha-steerbar{left:calc(72px + env(safe-area-inset-left,0px))}} /* r72 مانويل landscape ضيق: عنقود أيمن 3 أزرار (164) + أيسر 106 + وسط 8 = 278، حشو العداد/الخريطة الكامل كان يراكب الفرامل فوق يمين 18-22px؛ تحت 430 الزر ينزل عن 48 قسرًا بدل التراكب (معلن) */
+@media (max-height:420px) and (max-width:447px){#touha-drive.td-manual{padding-left:calc(64px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}#touha-drive.td-manual .td-cluster,#touha-drive.td-manual .td-row{gap:8px}body:has(#touha-drive.td-manual) #speed{width:48px!important;height:48px!important}body:has(#touha-drive.td-manual) #minimap{display:none!important}#touha-drive.td-manual button,#touha-drive.td-manual button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5))}#touha-drive.td-manual #touha-steerbar{left:calc(64px + env(safe-area-inset-left,0px));width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5))*2 + 8px);bottom:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5))*2 + 8px)}#touha-drive.td-manual #touha-steer-hint{left:calc(64px + env(safe-area-inset-left,0px))}} /* r83 مانويل landscape ضيق: مينيماب تتنازل والعداد يصغر فالزر 48 كاملة من عرض344 (كان 34.5 عند360 ولمسه تحت48 لحد392)؛ تحت344 الشكل أصغر ولمسه فوق48 لحد304 معلن */
 @media (max-width:640px) and (min-height:421px){#touha-drive.td-manual button{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/310));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/310))}#touha-drive.td-manual button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/310));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/310))}} /* r72 بورتريه مانويل مكبّر 320/360 كان يراكب العنقودين: سقف بعرض أيمن 3 صغار لا زرين */
 `;
 
@@ -470,7 +471,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.type = 'button'; b.dataset.action = kind;
     const iconNode = doc.createTextNode ? doc.createTextNode(label) : { textContent: label };
     b.appendChild?.(iconNode); icons[kind] = iconNode;
-    const cap = doc.createElement('small'); cap.textContent = kind === 'brake' ? 'فرامل/رجوع' : aria; if (kind === 'brake') cap.style.fontSize = '8px'; b.appendChild?.(cap); caps[kind] = cap; // مرجع caption/أيقونة: setInteract يبدل بلا مسح الزر، و«فرامل ورجوع» كاملة في aria-label
+    const cap = doc.createElement('small'); cap.textContent = kind === 'brake' ? 'فرامل/رجوع' : aria; if (kind === 'brake') cap.style.fontSize = 'calc(8px*var(--tp-text,1))'; b.appendChild?.(cap); caps[kind] = cap; // مرجع caption/أيقونة: setInteract يبدل بلا مسح الزر، و«فرامل ورجوع» كاملة في aria-label
     if (small) { b.dataset.small = '1'; b.className = 'td-small'; }
     b.setAttribute?.('aria-label', aria); b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
@@ -585,7 +586,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     root.className = [mode === 'drive' && touchSettings.gearbox === 'manual' ? 'td-manual' : '', enabled ? '' : 'td-disabled'].filter(Boolean).join(' '); // r73 applyMode كان يمسح td-disabled واللمس معطّل فيبتلع لمس المضيف // r72 تخطيط المانويل بسقوفه وحوارُه لا سقوف الأوتوماتيك
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
-    if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? '10px' : '8px'; } // الرجوع معلن بصريًا لا في aria بس
+    if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? 'calc(10px*var(--tp-text,1))' : 'calc(8px*var(--tp-text,1))'; } // r83 كابشن فرامل يكبر مع خط الوصول؛ الرجوع معلن بصريًا لا في aria بس
     btns.gas?.setAttribute?.('aria-label', foot ? 'قدام' : 'بنزين');
     btns.brake?.setAttribute?.('aria-label', foot ? 'ورا' : 'فرامل ورجوع');
   };
@@ -684,7 +685,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (interactCtx && interactCtx.fullLabel === fullLabel && interactCtx.icon === icon) return false; // dedupe بالاسم الكامل: تغيير بعد حرف 14 كان يُبتلع وaria يفضل قديمًا
       interactCtx = { label, fullLabel, icon };
       if (caps.interact) { caps.interact.textContent = label;
-        const n = [...label].length; caps.interact.style.fontSize = n <= 6 ? '10px' : n <= 9 ? '9px' : n <= 12 ? '8px' : '7px'; } // «اشحن الموبايل» لا تتقص بنقط على زر 48px
+        const n = [...label].length; caps.interact.style.fontSize = `calc(${n <= 6 ? 10 : n <= 9 ? 9 : n <= 12 ? 8 : 7}px*var(--tp-text,1))`; } // r83 أخطر كابشن بسعر كان 7px ولا يكبر مع خط كبير قوي
       if (icons.interact) icons.interact.textContent = icon;
       btns.interact?.setAttribute?.('aria-label', fullLabel); btns.interact?.setAttribute?.('aria-disabled', String(!enabled));
       if (btns.interact) { const cls = `${btns.interact.className.replace(/\btd-idle\b/g, '').trim()}${flashState.interact && !btns.interact.className.includes(flashState.interact.cls) ? ' ' + flashState.interact.cls : ''}`.trim();

@@ -81,7 +81,7 @@ export function createAudioEngine(opts = {}) {
   }
 
   function tone({ freq = 440, freqEnd = null, type = 'sine', dur = 0.2, gain = 0.2, delay = 0, pan = null, outside: isOutside = false, sustain = false, formant = null, priority = false }) {
-    if (muted || !unlocked || !ctx || ctx.state !== 'running' || (active + fading >= maxVoices + (priority === true ? 4 : priority === 'soft' ? 2 : 0))) return false; // r65: هامش سلامة محجوز، إشعار/نقود soft +2 لا تصمّت الكلاكس // أولوية سلامة تتجاوز بسقف محدود +2 لا بلا حد تتجاوز سقفًا مالئه غير الأجواء // معلّق: لا جدولة تنفجر عند الاستئناف
+    if (muted || !unlocked || !ctx || ctx.state !== 'running' || (active + fading >= maxVoices + (priority === true ? 6 : priority === 'soft' ? 2 : 0))) return false; // r65: هامش سلامة +6 محجوز (r83): soft+2 وكلاكس2 وخبطة2 معًا لا يصمّت أحدهما الآخر // أولوية سلامة تتجاوز بسقف محدود +2 لا بلا حد تتجاوز سقفًا مالئه غير الأجواء // معلّق: لا جدولة تنفجر عند الاستئناف
     const t0 = ctx.currentTime + delay;
     let osc = null, g = null, entry = null;
     try {
@@ -131,7 +131,7 @@ export function createAudioEngine(opts = {}) {
   }
   // دفقة ضجيج مفلترة بصوت واحد محسوب في السقف. false لو مفيش buffer/سقف مليان.
   function burst({ dur = 0.15, gain = 0.15, type = 'lowpass', freq = 800, freqEnd = null, q = 0.7, delay = 0, pan = null, outside: isOutside = false, sustain = false, priority = false } = {}) {
-    if (!ready() || active + fading >= maxVoices + (priority === true ? 4 : priority === 'soft' ? 2 : 0)) return false;
+    if (!ready() || active + fading >= maxVoices + (priority === true ? 6 : priority === 'soft' ? 2 : 0)) return false;
     const buf = noise(); if (!buf) return false;
     const t0 = ctx.currentTime + delay;
     let src = null, f = null, g = null, entry = null;
@@ -255,8 +255,8 @@ export function createAudioEngine(opts = {}) {
       if (!ready()) return false;
       // أولوية سلامة: الكلاكس يطرد أجواء الشارع، ولو الموتور وحده مالئ سقفًا
       // ضيقًا (Low) يتجاوزه بصوتيه بدل الصمت طول القيادة.
-      if (active + fading + Math.min(2, maxVoices) > maxVoices + 4 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 4) stopAmbienceInner(true); // r66 طرد عند حاجة فعلية فوق هامش السلامة
-      if (active + fading + Math.min(2, maxVoices) > maxVoices + 4) return false; // كلاكس سلامة له هامش فوق أولويات غير سلامة: إشعار عرض لا يصمّته
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66 طرد عند حاجة فعلية فوق هامش السلامة
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false; // كلاكس سلامة له هامش فوق أولويات غير سلامة: إشعار عرض لا يصمّته
       let made = null;
       try {
         const a = ctx.createOscillator(), b = maxVoices >= 2 ? ctx.createOscillator() : null;
@@ -392,8 +392,8 @@ export function createAudioEngine(opts = {}) {
       if (hornNode || hornWant) return false;
       if (!ready()) { if (!muted && level > 0 && ctx && ctx.state !== 'closed') { pendingHorn = Date.now(); ensure(); } return false; } // نبضة أثناء استئناف سياق لا تضيع
       if (!cool('horn', 0.46)) return false;
-      if (active + fading + Math.min(2, maxVoices) > maxVoices + 4 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 4) stopAmbienceInner(true); // r66
-      if (active + fading + Math.min(2, maxVoices) > maxVoices + 4) return false;
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 6 && ambience && active + fading + Math.min(2, maxVoices) - 1 <= maxVoices + 6) stopAmbienceInner(true); // r66
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 6) return false;
       const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }); /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس
@@ -445,7 +445,7 @@ export function createAudioEngine(opts = {}) {
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
       if (!cool('sfx:' + name, { crash: 0.45, brake: 0.5, starter: 0.85, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25 }[name] ?? 0.12)) return false; // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
-      if (name === 'crash' && ready()) priorityRoom(2); else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear'].includes(name) && ready()) priorityRoom(1, 2); // r82 هامش على قد soft else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); // r69 حاجة/هامش على قد الطبقات فعلًا
+      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (['brake','gear'].includes(name) && ready()) priorityRoom(1, 2); /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(2, 2); /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
       else if (['lowFuel','lowBattery','expire'].includes(name) && ready()) priorityRoom(1, 2); // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج

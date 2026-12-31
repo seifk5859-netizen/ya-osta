@@ -482,9 +482,10 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       let nx = state.x + ux * move, nz = state.z + uz * move;
       if (pushSp > 0) { const cx2 = nx + pushX * step, cz2 = nz + pushZ * step;
         // r76 مجموع العمق كان يبدّل اختراق عربية باختراق حائط ويعدّيه: سقف لكل صندوق ثابت + عينات قطعة
-        let pushOk = totalDepth(boxes, cx2, cz2, 1e-4) <= curDepth + 0.02;
+        // r83 سقّاطة عصر: مقارنة بعمق بداية الفريم+0.02 كانت تعدّي 0.02 كل فريم فيعبر الحائط كله ببطء؛ الدفع لا يزوّد عمق ثابت عن موضع الهروب وحده
+        let pushOk = totalDepth(boxes, cx2, cz2, 1e-4) <= totalDepth(boxes, nx, nz, 1e-4) + 0.02;
         if (pushOk) for (let si = 1; si <= 4 && pushOk; si++) { const sx = nx + (cx2 - nx) * si / 4, sz = nz + (cz2 - nz) * si / 4;
-          for (const b of boxes) if (!b.dynamic && boxDepth(b, sx, sz) > boxDepth(b, state.x, state.z) + 0.02) { pushOk = false; break; } }
+          for (const b of boxes) if (!b.dynamic && boxDepth(b, sx, sz) > boxDepth(b, nx, nz) + 1e-4) { pushOk = false; break; } }
         if (pushOk) { nx = cx2; nz = cz2; } }
       escapeDist = Math.hypot(nx - state.x, nz - state.z); escapeInstant = false; state.x = nx; state.z = nz;
       const ev = Math.min(step > 0 ? move / step : 0, len > 0.12 ? Math.max(target, SPEEDS.walk * rule.speedMul) : 0.3); // منهك/ماسك موبايل لا يرث سرعة جري من هروب

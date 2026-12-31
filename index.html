@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>وردية بحر النور — لعبة حياة مصرية</title>
 <meta name="description" content="لعبة حياة مصرية واقعية في المتصفح: مدينة كبيرة، تاكسي ودليفري وشغلانات وأسرة وموبايل البطل."> <!-- r79 وصف تعريفي: SEO كان 90 في PageSpeed seq501 -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin> <!-- r83 seq501: اتصال CDN بدري لا بعد تحليل الصفحة -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1622">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,9 +26,9 @@
   #top h1{font-size:19px;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #top .row{display:flex;justify-content:space-between;gap:8px;font-size:calc(14px*var(--tp-text,1));line-height:1.7}
   #top .row span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .row b{flex:0 0 auto;white-space:nowrap} /* r73 رقم المحفظة لا يُقص بـellipsis من 10 آلاف: الليبل ينكمش والرقم كامل */
-  .bar{height:8px;background:#fff2;border-radius:99px;overflow:hidden;margin:3px 0 6px}
+  .bar{height:8px;background:#0008; /* r83 مسار محفور غامق: الفاتح كان يبلع طرف الضرر 1.19:1 فوق مشهد فاتح */border-radius:99px;overflow:hidden;margin:3px 0 6px}
   .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .3s}
-  #damageBar{background:linear-gradient(90deg,#e53935,#b71c1c)}#energyBar{background:linear-gradient(90deg,#66bb6a,#2e7d32)} /* r82 لون دلالي: ضرر يمتلئ=أسوأ أحمر، طاقة تمتلئ=أفضل أخضر */
+  #damageBar{background:linear-gradient(90deg,#e53935,#c62828)} /* r83 طرف ضرر أفتح درجة: كل الأطراف >=3.1:1 ضد المسار */#energyBar{background:linear-gradient(90deg,#66bb6a,#2e7d32)} /* r82 لون دلالي: ضرر يمتلئ=أسوأ أحمر، طاقة تمتلئ=أفضل أخضر */
   #top .stat{display:flex;align-items:center;gap:6px;font-size:calc(13px*var(--tp-text,1));line-height:1.6}#top .stat .bar{flex:1;margin:0;min-width:36px}#top .stat b{flex:0 0 auto} /* r82 ليبل+شريط سطر واحد: لوحة علوي أقصر لا جدار HUD */
   #phoneBtn,#pauseBtn,#start button,#pause button,#phone button{touch-action:manipulation} /* r82 دوسة مزدوجة بوز/موبايل لا تزوّم الصفحة */
   #objective{top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
@@ -129,7 +131,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r82 · 2026-12-31'; // r82 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
+const BUILD_STAMP = 'build r83 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -240,6 +242,7 @@ function canvasTex(w, h, draw) {
 await bootPhase('بنبني المدينة… 🏙️ ٢٠٪');
 const city = buildCity(THREE, { seed: SEED });
 scene.add(city.group);
+await bootPhase('بنرسم الشوارع والعلامات… 🛣️ ٢٨٪'); // r83 seq501 كتلة مدينة+علامات+عربية لاعب كانت مهمة واحدة 20←45٪
 window.__naserCity = city.stats;
 const colliders = city.colliders;
 const shopSpots = city.shopSpots;
@@ -432,7 +435,8 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? '
     signTexture = canvasTex(256, 96, (c, w, h) => {
       c.fillStyle = '#111'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#ffd54f'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = 'bold 42px system-ui,"Noto Sans Arabic","Geeza Pro",Tahoma,Arial,sans-serif'; // r82 لافتة تاكسي بنفس بدائل العربي c.fillText('تاكسي', w / 2, 30);
+      c.font = 'bold 42px system-ui,"Noto Sans Arabic","Geeza Pro",Tahoma,Arial,sans-serif'; // r82 لافتة تاكسي بنفس بدائل العربي
+      c.fillText('تاكسي', w / 2, 30); // r83 كان مبلوعًا داخل تعليق r82 فاللافتة بلا عربي
       c.font = 'bold 28px system-ui, sans-serif'; c.fillText('T A X I', w / 2, 72);
     });
   }
@@ -441,6 +445,7 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? '
   return g;
 }
 
+await bootPhase('بنجهّز التاكسي… 🚖 ٤٠٪'); // r83 عربية لاعب كاملة التفاصيل في مهمتها وحدها
 const player = {
   mesh: makeCar(0xf9a825, true, 1, 'high'),
   pos: new THREE.Vector3(restoredTaxiPos.x, 0, restoredTaxiPos.z), heading: restoredTaxiPos.heading, speed: 0, steer: 0, // بداية في حارة اليمين (جنوبًا: الجانب الغربي)
@@ -510,6 +515,7 @@ for (let i = 0; i < 26; i++) {
    الثابتة في أقرب عمارة لبداية اللاعب، يظهر كلٌّ حسب جدوله:
    بواب وحاج قعدة شاي عند المدخل، أم كريم في بلكونة دورها،
    وكريم على السطح ليلًا. داخل الشقة/الشغل = مخفي. */
+await bootPhase('بنجهّز طاقم العمارة… 🏠 ٥٨٪'); // r83 فجوة طاقم+بطلين كانت كتلة صامتة بعد ييلد المشاة
 const castScene = mountCastScene(THREE, scene, city.plan,
   { near: { x: player.pos.x, z: player.pos.z } });
 
@@ -543,6 +549,7 @@ scene.add(heroMesh);
    سايق): جسم واحد إيديه على الطارة اللي بتلف وإيده الداخلية بتنزل
    لعصا الفتيس عند تبديل الغيار، خلف زجاج العربية الشفاف. يظهر في
    وضع القيادة بعد بدء الوردية بس حتى لا يتكرر مع جسمه على رجليه. */
+await bootPhase('بنقعّد البطل على الكرسي… 🪑 ٦٢٪'); // r83 بطل قاعد في مهمته لا مع الواقف
 const seatedHero = makeHero(THREE);
 seatedHero.position.set(HERO.seat.x, HERO.seat.y, HERO.seat.z);
 seatedHero.rotation.set(0, Math.PI, 0);
@@ -1282,7 +1289,10 @@ addEventListener('storage', e => {
       game.hour = game.totalHours % 24;
       for (const [id, t] of Object.entries(cleanNeighborMap(other.neighborFavorStamps, 0, game.totalHours)))
         game.neighborFavorStamps[id] = Math.max(game.neighborFavorStamps[id] ?? -Infinity, t); }
-    if (other.tabId !== TAB_ID) markSaveStale(); // r69 أي كاتب غريب أحدث من تحميلنا
+    if (other.tabId !== TAB_ID) { // r83 حدث متجاوَز: كسبان سباق أول حفظ كان يتلاتش stale من حدث خاسر وصل متأخرًا وحفظه هو الحي
+      let cur = null; try { cur = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null'); } catch {}
+      const superseded = cur && cur.tabId === TAB_ID && cleanRev(cur.rev) >= otherRev;
+      if (!superseded && otherRev >= saveRev) markSaveStale(); } // r69 كاتب غريب حي فعلًا أحدث من تحميلنا
   } catch { /* تجاهل */ }
 });
 /* HUD كل 0.18ث: مراجع عناصر مخزنة مرة واحدة وكتابة DOM عند التغير فقط
@@ -1443,6 +1453,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
     }
     const pay = document.getElementById('payFamily'); if (pay) pay.remove(); // مسار دفع واحد مؤكّد بدوستين في شريحة توحة
     renderNeighbor();
+    if (app === 'family') refreshHomeText(); // r83 أرقام بيت مفصولة كانت تفضل قديمة لحد حفظ دوري 10ث
   },
   onInput: i => { touch = i; },
   onLook: r => { if (heroMode === 'foot') { heroCamYaw -= r.dyaw; // سحب يمين = لف يمين، ويبقى ثابتًا على الرجلين
@@ -1456,7 +1467,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
                    else if (a === 'gearUp') shiftGear(1); else if (a === 'gearDown') shiftGear(-1); },
   onSettings: applyQuality,
-  onToggle: open => { if (open) renderNeighbor(); } });
+  onToggle: open => { if (open) { renderNeighbor(); refreshHomeText(); } } }); // r83 فتح موبايل على البيت بأرقام حية
 offersLive = !!(slice.touha?.ok && typeof slice.offer === 'function' && typeof slice.setJobStage === 'function'); // fallback لمس فقط ok:true وtouha:null: عروضه ترفض للأبد فلا نعطّل راكب fallback
 { const initialBody = payloadBody(); rememberPayload(initialBody); lastPayloadBody = JSON.stringify(initialBody); } // NaN قبل أول persist يرجع للمستعاد لا لافتراضيات لعبة جديدة
 if (!slice.ok || slice.touchWarning || slice.legacyWarning)
@@ -2037,8 +2048,16 @@ function step(dt) {
     } };
     applyTrafficBrakes(true);
   }
+  for (const t of traffic) { t._edge0 = t.vehicle.edge; t._s0 = t.vehicle.s; t._next0 = t.vehicle.nextEdge; } // r83 لقطة قبل خطوة IDM لحدّ التقدم
   stepTraffic(trafficGraph, trafficVehicles, dt, rnd); // IDM للمرور بينه وبين بعضه، وعوائق العالم بفرملة الممر فوق
   applyTrafficBrakes(false); // IDM كان يعيد التسارع بعد قص الفرملة فيمحو أثرها: إعادة تطبيق بعد خطوته
+  for (const t of traffic) { // r83 قص سرعة بس كان يسيب تقدم IDM: واقفة قدام ماشي تزحف 2.2dt² كل فريم وتخبطه دوريًا
+    if (!Number.isFinite(t._capDesired)) continue;
+    const allowed = Math.max(t._capDesired, (t._frameSpeed ?? 0) - 9 * dt) * dt;
+    const travel = t.vehicle.edge === t._edge0 ? t.vehicle.s - t._s0 : (t._edge0.length - t._s0) + t.vehicle.s;
+    const excess = travel - allowed;
+    if (excess > 0) { if (t.vehicle.s >= excess) t.vehicle.s -= excess;
+      else { t.vehicle.edge = t._edge0; t.vehicle.nextEdge = t._next0; t.vehicle.s = t._s0 + allowed; } } }
   for (const t of traffic) {
     const pos = vehiclePosition(trafficGraph, t.vehicle); // قوس لفة حقيقي في traffic.mjs: لا قفزة ولا مطاردة جسم
     t.mesh.position.set(pos.x, 0, pos.z);

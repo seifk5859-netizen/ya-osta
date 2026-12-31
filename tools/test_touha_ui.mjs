@@ -4620,3 +4620,85 @@ console.log(`touha ui tests round81: ${n}/${n} passed`);
   ok(idx82.includes("await bootPhase('بنجهّز الموبايل والتحكم"), 'r82 boot yield before slice mount (seq501)');
 }
 console.log(`touha ui tests round82: ${n}/${n} passed`);
+
+// --- جولة 83: إصلاحات 12 عدسة عدائية ---
+{
+  const fs83 = await import('node:fs');
+  const idx83 = fs83.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  // عقد HUD: ميت = حي حرفيًا
+  const live83 = createTouhaHud({ doc: fakeDoc(), phone: createPhoneState({ battery: 0.9 }) });
+  const dead83 = createTouhaHud({ doc: null, phone: null });
+  ok(live83.ok && !dead83.ok
+     && Object.keys(live83).sort().join() === Object.keys(dead83).sort().join()
+     && dead83.setMounted(true) === false && dead83.setHostStale(true) === false
+     && dead83.mounted === false && live83.reason === null,
+     'r83 dead hud shape identical to live, mounted/stale safe');
+  live83.destroy();
+  // مسكات يد صلبة: كف = رسغ + handDir*0.08 في فتيس وباب سحب/ذراع
+  const G83 = await import('../src/ui/touha/grips.mjs');
+  const frames83 = [];
+  for (const t of [0, 0.5, 1]) frames83.push(G83.gearPath('1', '3', t).handFrame);
+  for (const pull of [0, 0.5, 1]) for (const kind of ['pull', 'lever']) for (const side of ['right', 'left'])
+    frames83.push(G83.doorHandleGrip({ x: 0, y: 1, z: 0 }, { normal: { x: 1, y: 0, z: 0 }, pull, kind, side }).handFrame);
+  const rigid83 = frames83.every(f => {
+    const vx = f.palm.x - f.wrist.x, vy = f.palm.y - f.wrist.y, vz = f.palm.z - f.wrist.z;
+    return Math.abs(Math.hypot(vx, vy, vz) - 0.08) < 1e-9
+      && Math.abs(vx / 0.08 - f.handDir.x) < 1e-9 && Math.abs(vy / 0.08 - f.handDir.y) < 1e-9
+      && Math.abs(vz / 0.08 - f.handDir.z) < 1e-9; });
+  ok(rigid83, 'r83 gear/door rigid hand: palm=wrist+handDir*80mm exactly');
+  // عصر بطل بين حائط وعربية: لا عبور حائط بسقّاطة سماحية
+  const MV83 = await import('../src/ui/touha/movement.mjs');
+  let wallDepth83 = 0;
+  for (const v83 of [0.3, 0.5, 1.0]) {
+    const s83 = MV83.createHeroState();
+    for (let i = 0; i < 900; i++) { const cx83 = Math.min(-0.55, -1.55 + i / 60 * v83);
+      MV83.stepHero(s83, { x: 0, z: 0 }, 1 / 60, [{ minX: 0.40, maxX: 5, minZ: -10, maxZ: 10 }],
+        [{ obb: true, cx: cx83, cz: 0, fx: 0, fz: 1, sx: 1, sz: 0, halfLen: 2.35, halfWidth: 0.95, vx: cx83 < -0.55 ? v83 : 0, vz: 0 }]);
+      wallDepth83 = Math.max(wallDepth83, s83.x + 0.35 - 0.40); } }
+  ok(wallDepth83 <= 0.001, `r83 squeeze ratchet closed: wall depth ${(wallDepth83 * 1000).toFixed(1)}mm`);
+  // صوت سلامة: كلاكس وخبطة معًا فوق soft لا يصمت أحدهما (Low)
+  globalThis.AudioContext = class { constructor(){this.state='running';this.destination={};}
+    get currentTime(){return 60;}
+    createGain(){return new FakeNode();} createOscillator(){return new FakeNode();}
+    createBiquadFilter(){return new FakeNode();}
+    resume(){return Promise.resolve();} close(){return Promise.resolve();} };
+  const ae83 = createAudioEngine({ maxVoices: 8 });
+  ae83.unlock(); ae83.setEngine(0.5, 0.5); ae83.setAmbience(0.5); ae83.setRadio('shaabi');
+  ae83.notify('offer'); ae83.cash();
+  const horn83 = ae83.setHorn(true), crash83 = ae83.sfx('crash');
+  ok(horn83 === true && crash83 === true && ae83.activeVoices >= 13,
+     `r83 horn+crash both sound over soft stack (voices=${ae83.activeVoices})`);
+  ae83.close(); delete globalThis.AudioContext;
+  // دليفري بعد الاستلام يتلغي، راكب راكب لا
+  const off83 = [];
+  const ui83 = attachTouhaUi({ game: { money: 500, familyNeed: 0, familyPaid: 0, battery: 0.9 },
+    doc: fakeDoc(), storage: false, onOffer: r => off83.push(r), toast: () => {} });
+  const PS83 = await import('../src/ui/touha/phone-state.mjs');
+  ui83.offer({ id: 'd83', kind: 'delivery', fare: 70, expiresIn: 30 });
+  PS83.respondOffer(ui83.phone, true, 'd83', 'delivery');
+  ui83.setJobStage('dropoff');
+  const cancel83 = ui83.cancelJob();
+  ok(cancel83.ok && cancel83.cancelled && !ui83.phone.activeJob
+     && off83.some(r => r.cancelled && r.offer.id === 'd83'),
+     'r83 delivery cancel after pickup reaches host path');
+  ui83.destroy();
+  // مضيف: تباين أشرطة، بيت حي، stale متجاوَز، زحف مرور، ييلدات إقلاع، لافتة تاكسي حية
+  ok(idx83.includes('.bar{height:8px;background:#0008;') && idx83.includes('#damageBar{background:linear-gradient(90deg,#e53935,#c62828)}'),
+     'r83 top bars dark track + lighter damage end (contrast >=3.1)');
+  ok(idx83.includes("if (app === 'family') refreshHomeText();") && idx83.includes('refreshHomeText(); } } });'),
+     'r83 home debt text refreshes on reattach/open');
+  ok(idx83.includes('const superseded = cur && cur.tabId === TAB_ID') && idx83.includes('otherRev >= saveRev'),
+     'r83 superseded storage event does not false-stale the winner tab');
+  ok(idx83.includes('t._edge0 = t.vehicle.edge') && idx83.includes('const excess = travel - allowed;'),
+     'r83 traffic travel capped after IDM step (no creep into pedestrian)');
+  ok((idx83.match(/await bootPhase\(/g) || []).length >= 10 && idx83.includes('rel="modulepreload"'),
+     'r83 boot yields split city/markings/taxi/cast/hero + three preload (seq501)');
+  ok(/^\s*c\.fillText\('تاكسي', w \/ 2, 30\);/m.test(idx83),
+     'r83 taxi sign Arabic text live, not swallowed in comment');
+  const mods83 = ['hud', 'wire', 'touch-controls', 'audio-engine', 'grips', 'movement', 'mount', 'phone-state']
+    .map(m => fs83.readFileSync(new URL(`../src/ui/touha/${m}.mjs`, import.meta.url), 'utf8')).join('\n');
+  const swallowed83 = (idx83 + '\n' + mods83).split('\n')
+    .filter(l => /\/\/[^\n]*\b(else if|appendChild|fillText)\b/.test(l) && !l.includes('http'));
+  ok(swallowed83.length === 0, 'r83 no code swallowed after // comments: ' + swallowed83.slice(0, 2).join(' | '));
+}
+console.log(`touha ui tests round83: ${n}/${n} passed`);

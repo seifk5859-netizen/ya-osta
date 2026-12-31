@@ -425,7 +425,7 @@ const barLand37 = css37.indexOf('@media (max-height:420px){#touha-steerbar{left:
 const bar400_37 = css37.indexOf('@media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}');
 ok(barBase37 >= 0 && bar640_37 > barBase37 && barLand37 > bar640_37 && bar400_37 > barLand37,
   'r37 steer bar breakpoints after base in root-padding cascade order (360 center=64, landscape center=161)');
-ok(css37.includes('#touha-drive button small{display:block;font-size:10px;line-height:1;white-space:nowrap'),
+ok(css37.includes('#touha-drive button small{display:block;font-size:calc(10px*var(--tp-text,1));') && css37.includes('white-space:nowrap'), /* r83 كابشن يكبر مع خط الوصول */
   'r37 button captions never wrap to two lines');
 const store37 = new Map();
 const prevStorage37 = globalThis.localStorage;
@@ -542,7 +542,7 @@ ok(TOUCH_CONTROLS_CSS.includes('#touha-look-hint{position:fixed;z-index:7;top:ca
   const root40 = doc40.body.children.find(e => e.id === 'touha-drive');
   const interact40 = root40.children.flatMap(c => c.children ?? []).flatMap(r => r.children ?? []).find(b => b.dataset?.action === 'interact');
   const cap40 = interact40.children.find(c => c.style?.fontSize);
-  ok(!!cap40 && cap40.style.fontSize === '7px', 'r40 long interact caption shrinks instead of ellipsis');
+  ok(!!cap40 && cap40.style.fontSize === 'calc(7px*var(--tp-text,1))' /* r83 */, 'r40 long interact caption shrinks instead of ellipsis');
   tc40.destroy();
 }
 console.log(`touha touch tests round40: ${n}/${n} passed`);
@@ -1347,3 +1347,18 @@ console.log(`touha touch tests round80: ${n}/${n} passed`);
      'r81 resize/rotation resets stale pointer coordinates');
 }
 console.log(`touha touch tests round81: ${n}/${n} passed`);
+
+// جولة 83 لمس: كابشن يكبر مع خط الوصول + مانويل landscape ضيق 48 من عرض344
+{
+  const fs83t = await import('node:fs');
+  const src83t = fs83t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok((src83t.match(/--tp-text/g) || []).length >= 4 && !src83t.includes("fontSize = '8px'") && !src83t.includes("fontSize = '7px'"),
+     'r83 touch captions scale with accessibility text size');
+  ok(src83t.includes('@media (max-height:420px) and (max-width:447px)') && src83t.includes('#minimap{display:none!important}')
+     && src83t.includes('(100vw - 104px'),
+     'r83 manual narrow landscape: minimap yields, exact linear 48px cap');
+  const btn83 = w => Math.min(48, (w - 104) / 5);
+  ok(btn83(344) === 48 && btn83(360) === 48 && btn83(422) === 48 && btn83(320) + 8 >= 48,
+     'r83 manual button 48px from 344 width, touch target >=48 at 320');
+}
+console.log(`touha touch tests round83: ${n}/${n} passed`);

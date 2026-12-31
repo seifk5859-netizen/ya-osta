@@ -730,15 +730,15 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
   return {
     ok: okFrom && okTo, from: okFrom ? from : 'N', to: okTo ? to : 'N',
     knob: knobAbs,
-    hand: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, // رسغ فوق المقبض وكف عليه
-    wrist: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 },
+    // r83 يد صلبة: كف على المقبض ورسغ = كف − handDir×0.08 (كان رسغ فوق المقبض فانحراف كف 78مم عن الأساس)
+    hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y - GEAR_FD[1] * 0.08, z: knobAbs.z - GEAR_FD[2] * 0.08 },
+    wrist: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y - GEAR_FD[1] * 0.08, z: knobAbs.z - GEAR_FD[2] * 0.08 },
     pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); const bp = GRIP_POSES.bag, kk = 0.25 * squeeze; for (const key of POSE_KEYS) gp[key] = gp[key] + (bp[key] - gp[key]) * kk; return gp; })(),
-    handFrame: (() => { // r81 إطار متعامد (كف لأسفل أساسي): كان handDir·palmNormal=0.93 فيشوّه مصفوفة دوران المضيف
-      const P = { x: 0, y: -1, z: 0 }; // كف فوق المقبض يضغط لأسفل
-      const l = Math.hypot(0, -0.05, -0.02), Fd = { x: 0, y: -0.05 / l, z: -0.02 / l }; // اتجاه رسغ→كف مرغوب
-      const T = norm3({ x: Fd.y * P.z - Fd.z * P.y, y: Fd.z * P.x - Fd.x * P.z, z: Fd.x * P.y - Fd.y * P.x }); // إبهام على جانب المقبض
-      const F = norm3({ x: P.y * T.z - P.z * T.y, y: P.z * T.x - P.x * T.z, z: P.x * T.y - P.y * T.x }); // أصابع للأمام حول المقبض، det=+1
-      return { wrist: { x: knobAbs.x, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, palm: knobAbs,
+    handFrame: (() => { // r83 إطار يد صلبة: palm=wrist+handDir×0.08 بالضبط زي الدركسيون، det=+1
+      const F = { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] }; // أصابع منسدلة للأمام على المقبض
+      const P = norm3({ x: 0, y: F.z, z: -F.y }); // كف لأسفل مائل، متعامد مع F
+      const T = { x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }; // إبهام جانب المقبض
+      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y - F.y * 0.08, z: knobAbs.z - F.z * 0.08 }, palm: knobAbs,
         handDir: F, palmNormal: P, fingerDir: F, thumbDir: T }; })(),
     pathLength: totalLen,
     duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // متوسط سرعة يد نقلة 0.45م/ث (الذروة ~1.8× بسلاسة الطرفين)
@@ -792,25 +792,24 @@ export function doorHandleGrip(handle, opts = {}) {
   const lever = o.kind === 'lever';
   const side = o.side === 'left' ? -1 : 1;
   const leverDrop = lever ? pull * 0.7 : 0; // r69 ذراع داخلي يدور لأسفل مع السحب واليد معه
-  const wristOff = lever
-    ? add3(scale3(normal, 0.055 * Math.cos(leverDrop) + 0.045 * Math.sin(leverDrop)),
-        scale3(up, 0.045 * Math.cos(leverDrop) - 0.055 * Math.sin(leverDrop)))
-    : add3(scale3(normal, 0.070 + 0.018 * pull), scale3(up, -0.015));
-  const wrist = add3(h, wristOff); // خطاف: رسغ أسفل القضيب قليلًا؛ ذراع: رسغ فوقه وينزل معه
-  const palmPt = lever // r76 كف الذراع تسافر قوسه فعلًا (نصف قطر 70مم) لا ثابتة عند الارتكاز والرسغ يدور حولها
-    ? add3(h, add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(normal, 0.07 * (1 - Math.cos(leverDrop)))))
-    : add3(h, scale3(normal, 0.018 * pull)); // كف بنفس سفر الرسغ: يد لا تتمدد أثناء الشد
+  // r83 يد صلبة: كف أولًا ثم رسغ = كف − handDir×0.08 (كان انحراف 65-96مم عن الأساس)
+  const palmPt = lever // r76 كف الذراع تسافر قوسه فعلًا (نصف قطر 70مم) + إزاحة كف عن الذراع
+    ? add3(h, add3(add3(scale3(up, -0.07 * Math.sin(leverDrop)), scale3(normal, 0.07 * (1 - Math.cos(leverDrop)))), scale3(normal, 0.03)))
+    : add3(h, add3(scale3(normal, 0.065 + 0.018 * pull), scale3(up, -0.01))); // خطاف: كف أمام القضيب وأصابع لأعلى خلفه
+  const handDir83 = lever
+    ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(normal, -Math.sin(leverDrop))), scale3(up, -1)) // أصابع تنزل مع الذراع
+    : up;
+  const wrist = add3(palmPt, scale3(handDir83, -0.08));
   const doorK = 0.75 + 0.20 * pull; // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });
   const pose = {}; for (const key of POSE_KEYS) pose[key] = GRIP_POSES.none[key] + (doorBase[key] - GRIP_POSES.none[key]) * doorK;
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب
   return {
     ok: [handle?.x, handle?.y, handle?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,
-    handFrame: (() => { // r81 إطار متعامد وchirality=side: كان dot=0.98 وdet معكوسًا عن الدركسيون لنفس اليد
-      const P = scale3(normal, -1); // كف يواجه الصاج
-      const Fd = norm3({ x: palmPt.x - wrist.x, y: palmPt.y - wrist.y, z: palmPt.z - wrist.z }, scale3(normal, -1));
-      const T0 = norm3({ x: Fd.y * P.z - Fd.z * P.y, y: Fd.z * P.x - Fd.x * P.z, z: Fd.x * P.y - Fd.y * P.x }, barDir);
-      const F = norm3({ x: P.y * T0.z - P.z * T0.y, y: P.z * T0.x - P.x * T0.z, z: P.x * T0.y - P.y * T0.x });
+    handFrame: (() => { // r83 إطار يد صلبة متعامد وchirality=side: palm=wrist+handDir×0.08
+      const P = lever ? norm3(add3(scale3(normal, -Math.cos(leverDrop)), scale3(up, Math.sin(leverDrop))), scale3(normal, -1)) : scale3(normal, -1); // كف يواجه الصاج ويدور مع الذراع فيبقى متعامدًا
+      const F = handDir83;
+      const T0 = norm3({ x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }, barDir);
       return { wrist, palm: palmPt, handDir: F, palmNormal: P, fingerDir: F, thumbDir: scale3(T0, side) }; })(),
     pose, angles: fingerAngles(pose),
   };
