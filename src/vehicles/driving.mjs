@@ -43,7 +43,11 @@ const autoSpeedRpm = (frac, gear) => gear > 0 ? 4100 * frac / (gear / 5) : 0;
 // stateful now: prevGear is sanitized to an integer 1..5 (manual
 // 0/-1 or corrupt values restart from 1 and the while loops settle
 // on the map in one step — spawn/mode-switch correctness over shift
-// animation; no shift delay or rpm slew yet, declared open).
+// animation). This helper only names the target gear; r301 below
+// walks toward it one shift at a time with a dwell, because the
+// target used to be reached in a single 1/60 step (lift-off at
+// 90 km/h: 3rd/4200 rpm -> 5th/2308 in one step, kickdown at
+// 50 km/h: 5th -> 2nd instantly).
 const AUTO_BASE = [0, 0.75, 0.62, 0.58, 0.55];
 const autoUpshiftFrac = (gear, throttle) =>
   (gear / 5) * (AUTO_BASE[gear] + (1 - AUTO_BASE[gear]) * throttle);
@@ -77,6 +81,8 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     speed: 0, // m/s, signed
     steer: 0, // -1..1 smoothed
     gear: 1, rpm: 900, engineLoad: 0,
+    shiftWaitS: 0, // r301 dwell before the next automatic shift
+    shiftTarget: 0, // r301 latched multi-shift target, 0 = none
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
     engineTempC: clampOr(opts.engineTempC, 40, 130, 70),
@@ -418,15 +424,64 @@ function substep(v, input, dt) {
   // cruise sounding strained. The reverse floor is unchanged for
   // speed <= 0 (manual full reverse 2300, auto settle ~1790); the
   // speed term is gated on forward motion so it can never stack
-  // onto reverse. Gear comes from the economy map above (r298):
-  // 90 km/h light cruise is 5th at ~2411, not 3rd at ~3950, and
-  // boundary hover cannot hunt. Still declared open: no shift
-  // delay/dwell or rpm slew (lift-off can upshift several gears in
-  // one step), one map and 4100 ceiling for every class (diesel
-  // truck/microbus maps differ), engine braking does not depend on
-  // gear, and fuel burn does not read gear/rpm yet.
+  // onto reverse. Gear target comes from the economy map above
+  // (r298): 90 km/h light cruise is 5th at ~2411, not 3rd at
+  // ~3950, and boundary hover cannot hunt. r301: the box walks
+  // to that target one shift at a time instead of teleporting
+  // (lift-off at 90 was 3rd/4200 -> 5th/2308 in one 1/60 step;
+  // kickdown at 50 was 5th -> 2nd instantly). First shift is
+  // immediate, then a dwell before the next: 0.4 s up (lift-off
+  // 3->4 now, 4->5 after 0.4 s) and 0.2 s down (kickdown 5->4
+  // now, 2nd by ~0.4 s; a crash-slowed 5->1 settles in ~0.6 s).
+  // The map target is recomputed every substep, but a multi-shift
+  // demand latches its target while the demand persists (down:
+  // throttle >= 0.5, up: throttle < 0.5): without the latch the
+  // kickdown at 50 accelerates through the 52.5 km/h hysteresis
+  // edge during the dwell and 2nd is never reached. Lifting off
+  // mid-kickdown drops the demand and cancels the rest.
+  // Manual (host flag) skips the map entirely and zeroes the
+  // dwell, so returning to auto shifts at once from the gear the
+  // driver left; reverse engages at once. A corrupt/manual
+  // prevGear (0/-1/2.5) still settles on the map in one step
+  // (spawn correctness), and a corrupt dwell sanitizes to 0
+  // instead of NaN-locking the box forever. Still declared
+  // open: no rpm slew (each shift still steps the needle), no
+  // longer anti-reversal lock beyond the dwell, one map and
+  // 4100 ceiling for every class (diesel truck/microbus maps
+  // differ), engine braking does not depend on gear, and fuel
+  // burn does not read gear/rpm yet.
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
-  v.gear = v.speed < -0.1 ? -1 : autoGear(frac, throttle, v.gear);
+  if (input.manual || v.speed < -0.1) {
+    if (v.speed < -0.1 && !input.manual) v.gear = -1;
+    v.shiftWaitS = 0;
+    v.shiftTarget = 0;
+  } else {
+    const prevGear = v.gear;
+    let targetGear = autoGear(frac, throttle, prevGear);
+    if (!(Number.isInteger(prevGear) && prevGear >= 1 && prevGear <= 5)) {
+      v.gear = targetGear;
+      v.shiftWaitS = 0;
+      v.shiftTarget = 0;
+    } else {
+      const latched = Number.isInteger(v.shiftTarget) &&
+        v.shiftTarget >= 1 && v.shiftTarget <= 5 ? v.shiftTarget : 0;
+      const latchLive = latched !== 0 && latched !== prevGear &&
+        (latched < prevGear ? throttle >= 0.5 : throttle < 0.5);
+      if (latchLive) {
+        targetGear = latched < prevGear
+          ? Math.min(targetGear, latched) : Math.max(targetGear, latched);
+      } else {
+        v.shiftTarget = 0;
+      }
+      v.shiftWaitS = clampOr(v.shiftWaitS, 0, 0.4, 0);
+      if (targetGear !== prevGear && v.shiftWaitS <= 1e-9) {
+        v.gear = prevGear + Math.sign(targetGear - prevGear);
+        v.shiftWaitS = targetGear > prevGear ? 0.4 : 0.2;
+        v.shiftTarget = v.gear === targetGear ? 0 : targetGear;
+      }
+      v.shiftWaitS = Math.max(0, v.shiftWaitS - dt);
+    }
+  }
   const speedRpm = v.speed > 0 ? autoSpeedRpm(frac, v.gear) : 0;
   const slip = throttle * Math.max(350, 1400 - 45 * Math.max(v.speed, 0) * 3.6);
   v.rpm = v.fuelLiters > 0
