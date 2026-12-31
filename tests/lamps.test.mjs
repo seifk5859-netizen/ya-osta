@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { CORNICHE_SLAB_Z, LAMPS, NORTH_ROW_Z, STREET_LAMP_CLEAR, duskFactor, guardStreetLamps, lampGlowIntensity, planMedianLamps, validateLamps } from '../src/roads/lamps.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
+import { guardPalms } from '../src/roads/palms.mjs';
 
 const centers = [-180, -120, -60, 0, 60, 120, 180];
 const median = planMedian(centers);
@@ -111,4 +112,20 @@ test('صف الكورنيش الشمالي: لا عمود غائص في البل
   assert.deepEqual(r.lamps, [{ x: 23.5, z: NORTH_ROW_Z }]);
   assert.equal(r.moved, 1);
   assert.equal(guardStreetLamps(r.lamps, centers).moved, 0); // قائم بذاته
+});
+
+test('تباعد عمود-نخلة: لا زوج أقرب من 3م بعد الحارسين (حزمة t)', () => {
+  // رقم ~0.28م القديم سبق ثوابت حارس النخل في حزمة s؛ المقاس الآن
+  // 3.606م (3 أزواج) وصفر أزواج تحت 3م. اختبار انحدار يثبّت الفصل
+  // البنيوي حتى لا ينكسر صامتًا بتغيير ثوابت 8.4/8.2/12، بلا نقل مواضع.
+  const plan = planCity(20261230);
+  const palms = guardPalms(plan.palms, plan.roadCenters).palms;
+  const corniche = [];
+  for (let x = -176; x <= 176; x += 32) corniche.push({ x, z: -190.5 });
+  const all = [...plan.lamps, ...corniche, ...lamps]; // 64 + 12 + 12 جزيرة
+  assert.equal(all.length, 88);
+  let min = Infinity;
+  for (const l of all) for (const q of palms)
+    min = Math.min(min, Math.hypot(l.x - q.x, l.z - q.z));
+  assert.ok(min >= 3, `أقرب عمود-نخلة ${min.toFixed(3)}م`);
 });
