@@ -91,7 +91,10 @@ for (const type of ["microbus", "truck", "motorcycle"]) {
   const meshes = [];
   (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(v);
   console.log(type, "meshes", meshes.length);
-  check(`${type} draw-call proxy <= 20`, meshes.length <= 20);
+  // One merged mesh per wheel (tyre+hub): microbus 13, truck 12, moto 10.
+  check(`${type} draw-call proxy <= 13`, meshes.length <= 13);
+  check(`${type} shadow casters are silhouette only`,
+    meshes.filter(m => m.castShadow).length <= 5);
   check(`${type} no material arrays`, meshes.every(m => !Array.isArray(m.material)));
 }
 const fallback = buildTrafficVehicle(THREE, { type: "hovercraft", detail: "low" });
