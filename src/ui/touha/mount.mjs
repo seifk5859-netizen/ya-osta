@@ -57,7 +57,7 @@ export function mountTouhaSlice(opts = {}) {
         refreshHUD = get('refreshHUD'), onInput = get('onInput'), onAction = get('onAction'), onOffer = get('onOffer'),
         onLook = get('onLook'), onToggle = get('onToggle'), hostSlot = get('hostSlot'), hideLegacy = get('hideLegacy', undefined),
         storage = get('storage', undefined), steerBar = get('steerBar', undefined), lookSensitivity = get('lookSensitivity', undefined),
-        onSettings = get('onSettings'), settings = get('settings'), hostTouch = get('touch'), phoneKey = get('phoneKey'), jobSounds = get('jobSounds', true);
+        onSettings = get('onSettings'), settings = get('settings'), hostTouch = get('touch'), phoneKey = get('phoneKey'), canOpenPhone = get('canOpenPhone'), jobSounds = get('jobSounds', true);
 
   // منع تكرار نفس حدث العرض لو وصل من مسارين؛ توقيع JSON لا يتصادم بـ':' في id.
   // id يُعاد استعماله بعد انتهاء الطلب/يوم جديد: التوقيع يُنسى عند done/rollover/reset.
@@ -205,7 +205,7 @@ export function mountTouhaSlice(opts = {}) {
   const heroCtl = createHeroController({ touch: touchOk && !dupDoc ? touch : null });
   const initialSettings = { ...pickSettings(settings),
     ...(lookSensitivity !== undefined ? { lookSensitivity } : {}) }; // حساسية صريحة من المضيف لا تطمسها افتراضيات
-  const touha = safe(() => attachTouhaUi({ game, doc, toast, persist, refreshHUD, hostSlot, hideLegacy: hideLegacyEff, storage, phoneKey,
+  const touha = safe(() => attachTouhaUi({ game, doc, toast, persist, refreshHUD, hostSlot, hideLegacy: hideLegacyEff, storage, phoneKey, canOpenPhone,
     settings: Object.keys(initialSettings).length ? initialSettings : null, jobSounds,
     touchButtons: false, // تحكم اللمس مركّب قبلها: لا زرّي كلاكس/تفاعل
     onSettings: (partial, all) => { safe(() => touch?.setSettings?.(all)); safe(() => onSettings?.(partial, all)); },

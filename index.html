@@ -789,7 +789,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r158 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r159 · 2026-12-31'; // lensFix151 lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 توحة جولة 152: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -839,6 +839,7 @@ import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
 import { buildCityAsync } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets، بناء دفعات (تدقيق D)
+let slice = null; // r159 لعب حي r158: slice كانت مستخدمة ومُسندة عند 75% بلا إعلان أصلًا فوقف التحميل ReferenceError ثلاث مرات؛ null قبل التركيب وكل الاستخدامات المبكرة اختيارية
 
 /* r78 seq501 رفاعي: بناء العالم دفعات وشاشة بداية حية — كل مرحلة تتنفس
    (yield للمتصفح) فلا تجميد طويل واحد (TBT) وزر البدء يعلن التقدم.
@@ -2489,7 +2490,7 @@ function rememberPayload(body) {
    التحميل الجديد فورًا، وتبويب وحيد/مالك ماتت نبضته يستعيدها وحده
    خلال ثوانٍ، ودوسة بدء صريحة تنقلها لهذا التبويب. المنع له مخرج
    معلن دايمًا، لا «حدّث الصفحة» اللي ما كانش بيصلح حاجة. */
-const setSliceStale157 = v => { try { slice?.setHostStale?.(v); } catch {} }; // slice لسه TDZ أثناء البوت
+const setSliceStale157 = v => { try { slice?.setHostStale?.(v); } catch {} }; // slice null أثناء البوت لحد التركيب عند 75%
 const readTabOwner157 = () => { try { const o = JSON.parse(localStorage.getItem(TAB_OWNER_KEY) || 'null');
   return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; } };
 const writeTabOwner157 = () => { try { localStorage.setItem(TAB_OWNER_KEY, JSON.stringify({ tabId: TAB_ID, at: Date.now() })); } catch {} };
@@ -3047,7 +3048,7 @@ function renderNeighbor() {
 
 /* ============ التحكم ============ */
 const keys = {};
-// slice معلن فوق عند saveStale (TDZ أثناء البوت) — فرامل اليد toggle بلاتش لمس واحد (سيف seq227)
+// slice معلن فوق بعد الاستيرادات وnull لحد التركيب — فرامل اليد toggle بلاتش لمس واحد (سيف seq227)
 let gamePaused = false; // r72 إيقاف مؤقت حقيقي: step والعروض والبطارية واقفين، لا قائمة فوق لعب شغال
 function togglePause() {
   if (!game.started) return;
@@ -3144,7 +3145,7 @@ function applyQuality(partial, all) { // جودة/فتيس إعدادات توح
 }
 let hostStash = null;
 await bootPhase('بنجهّز الموبايل والتحكم… 📱 ٧٥٪'); // r82 seq501 كسر كتلة 65←85 قبل تركيب الشريحة
-slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hideLegacy: true, onOffer: handleOfferResult, settings: { quality: initialQuality },
+slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', canOpenPhone: () => game.started, hideLegacy: true, onOffer: handleOfferResult, settings: { quality: initialQuality }, // r159 لا موبايل قبل بدء الوردية: P كان يفتحه خلف لودر واقف عند 75%
   hostSlot: (el, app) => { // محتوى مضيف لكل تطبيق وحده: كل الكتل تحت كل تطبيق كانت ازدواج دفع بيت
     const want = { job: [], family: ['familyApp','neighborApp','homeApp'], settings: ['energyApp','controlsApp'] }[app] ?? [];
     if (!hostStash) hostStash = [...document.querySelectorAll('#phone .app')];

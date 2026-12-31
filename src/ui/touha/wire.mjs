@@ -34,7 +34,7 @@ export function attachTouhaUi(opts = {}) { // أي رمي تركيب (getter/doc
   try { const r = attachTouhaUiInner(opts); if (!r?.ok) restore(); return r; } catch { restore(); return deadApi('attach_failed'); } }
 function attachTouhaUiInner(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
-          refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true, touchButtons = null, hostSlot = null, storage = undefined, onSettings = null, settings: initialSettings = null, phoneKey = null, jobSounds = true } =
+          refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true, touchButtons = null, hostSlot = null, storage = undefined, onSettings = null, settings: initialSettings = null, phoneKey = null, canOpenPhone = null, jobSounds = true } =
     (opts && typeof opts === 'object') ? opts : {};
   if (!game || typeof game !== 'object') return deadApi('no_game');
   const hostSlotFn = typeof hostSlot === 'function' ? hostSlot : null; // r67 hostSlot غير دالة لا يخفي القديم ويضيّع المحتوى
@@ -243,7 +243,7 @@ function attachTouhaUiInner(opts = {}) {
     if (tick.expired) { if (audible()) { safe(() => snd.sfx?.('expire')); safe(() => toast?.('العرض راح عليك ⏰')); } else pendingAlerts145.expired = true; /* alertSuspend145 انتهاء أثناء التعليق لا يضيع توسته */ safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expired })); }
     if (tick.expiredPromoted) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expiredPromoted })); };
   let hud; try { hud = createTouhaHud({ // أزرار HUD اللمسية تُخفى تلقائيًا لو تحكم القيادة مركّب: لا ازدواج كلاكس
-    doc, phone, audio: snd, onAction, onOffer, onToast: toast, phoneKey, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: () => { saveLocal(true, true, []); resync(); announceDeath(); }, onBeforeRespond: () => { saveLocal(true, true, []); resync(); announceDeath(); if (acc > 0) { const t = tickOffer(phone, acc); acc = 0; announceTick(t); } }, hostSlot: hostSlotFn, // قبول بعد مهلة حقيقية والsync مخنوق: الزمن المتراكم يُحسم قبل القبول
+    doc, phone, audio: snd, onAction, onOffer, onToast: toast, phoneKey, canOpenPhone, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: () => { saveLocal(true, true, []); resync(); announceDeath(); }, onBeforeRespond: () => { saveLocal(true, true, []); resync(); announceDeath(); if (acc > 0) { const t = tickOffer(phone, acc); acc = 0; announceTick(t); } }, hostSlot: hostSlotFn, // قبول بعد مهلة حقيقية والsync مخنوق: الزمن المتراكم يُحسم قبل القبول
     onCancelJob: () => api.cancelJob(), // زر شريط الطلب يوصل لنفس إلغاء المضيف
     onToggle(open) { wasOpen = open; safe(() => onToggle?.(open)); },
     onMuted() { if (hostStale) { saveLocal(true, true, []); safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } game.muted = !!snd.muted; saveLocal(true, true, ['muted']); announceDeath(); safe(persist); }, // تبنّي بطارية ميتة من تبويب آخر يُعلن فورًا
