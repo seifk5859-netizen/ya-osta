@@ -531,7 +531,7 @@ for (const name of ['sitIdle','driving']){
   assert.ok(Math.abs(p0.userData.bones.hips.position.y
     - p1.userData.bones.hips.position.y) < 0.02, 'fixing hips return');
   assert.ok(p0.userData.bones.hips.position.y > 0.85, 'fixing starts standing');
-  assert.ok(soleLMin > 0 && soleLMax < 0.015, // r253: كان -3مم في الطلوع (seq1221)
+  assert.ok(soleLMin > 0 && soleLMax < 0.005, // r261: كان كعب +13.9مم ركوعًا، خبز IK لكل إطار لهدف +2.1مم (+4.5 حول الطلوع لغوص الاستيفاء)
     `fixing support sole planted ${soleLMin}..${soleLMax}`);
   assert.ok(toeRMin > -0.01 && toeRMax < 0.015,
     `fixing kneel toe contact ${toeRMin}..${toeRMax}`);
