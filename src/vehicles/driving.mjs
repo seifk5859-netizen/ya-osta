@@ -31,6 +31,29 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // every 32 km/h boundary on the taxi and cruised 97 km/h at 993 rpm.
 // One helper for step and restore so the two cannot drift apart.
 const autoSpeedRpm = (frac, gear) => gear > 0 ? 4100 * frac / (gear / 5) : 0;
+// Economy shift map with hysteresis (r298). Upshift out of gear k at
+// frac (k/5) scaled by a per-gear base that throttle stretches to 1:
+// light throttle upshifts early (taxi, no throttle: 24/40/56/70 km/h,
+// landing rpm 1538/1695/1784/1804 — bases chosen per gear so the
+// 1->2 landing is not lugging at ~1128), full throttle holds every
+// gear to its 4100 top (32/64/96/128). Downshift out of gear k at
+// 0.82x the upshift point into k at the same throttle, so hovering
+// on a boundary cannot hunt (18% speed gap) and flooring it is a
+// kickdown (90 km/h full: 5->4; 50 km/h full: down to 2). Gear is
+// stateful now: prevGear is sanitized to an integer 1..5 (manual
+// 0/-1 or corrupt values restart from 1 and the while loops settle
+// on the map in one step — spawn/mode-switch correctness over shift
+// animation; no shift delay or rpm slew yet, declared open).
+const AUTO_BASE = [0, 0.75, 0.62, 0.58, 0.55];
+const autoUpshiftFrac = (gear, throttle) =>
+  (gear / 5) * (AUTO_BASE[gear] + (1 - AUTO_BASE[gear]) * throttle);
+function autoGear(frac, throttle, prevGear) {
+  let gear = Number.isInteger(prevGear) && prevGear >= 1 && prevGear <= 5
+    ? prevGear : 1;
+  while (gear < 5 && frac >= autoUpshiftFrac(gear, throttle)) gear++;
+  while (gear > 1 && frac < autoUpshiftFrac(gear - 1, throttle) * 0.82) gear--;
+  return gear;
+}
 
 export function tankLiters(v) {
   return Math.max(1, finite(v.spec.physics.tank_liters, 45));
@@ -120,11 +143,11 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   // step: reversing shows gear -1, a hot engine shows overheated.
   v.overheated = v.engineTempC > 115;
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
-  v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
-  // Restored rpm is the step formula at zero throttle: at a shift
-  // boundary (32/64/96/128 km/h on the taxi) it reads the new gear's
-  // landing rpm (2050/2733/3075/3280), not the old idle 900, and at
-  // top speed the last gear reads its 4100 top, not a wrapped band.
+  // Restore assumes cruise (zero throttle map from gear 1): the taxi
+  // reads gear 2/2050 at 32 km/h, gear 4/2050 at 64, gear 5/2460 at
+  // 96, 3280 at 128 and the 4100 top at 160 — not idle, not a
+  // wrapped band, and not the old equal-fifths gear.
+  v.gear = v.speed < -0.1 ? -1 : autoGear(frac, 0, 1);
   // A restored reversing car is in gear too: rpm follows reverse speed
   // (same floor the step applies), not idle at -15 km/h.
   const revBand = clamp01(-v.speed / 4.2);
@@ -395,13 +418,15 @@ function substep(v, input, dt) {
   // cruise sounding strained. The reverse floor is unchanged for
   // speed <= 0 (manual full reverse 2300, auto settle ~1790); the
   // speed term is gated on forward motion so it can never stack
-  // onto reverse. Gear boundaries are still equal fifths of top
-  // speed with no hysteresis or economy shift map — declared open:
-  // light-throttle cruise still holds a lower gear than a real
-  // automatic would (90 km/h in 3rd at ~3850) and hovering on a
-  // boundary flips gear/rpm per crossing.
+  // onto reverse. Gear comes from the economy map above (r298):
+  // 90 km/h light cruise is 5th at ~2411, not 3rd at ~3950, and
+  // boundary hover cannot hunt. Still declared open: no shift
+  // delay/dwell or rpm slew (lift-off can upshift several gears in
+  // one step), one map and 4100 ceiling for every class (diesel
+  // truck/microbus maps differ), engine braking does not depend on
+  // gear, and fuel burn does not read gear/rpm yet.
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
-  v.gear = v.speed < -0.1 ? -1 : 1 + Math.min(4, Math.floor(frac * 5));
+  v.gear = v.speed < -0.1 ? -1 : autoGear(frac, throttle, v.gear);
   const speedRpm = v.speed > 0 ? autoSpeedRpm(frac, v.gear) : 0;
   const slip = throttle * Math.max(350, 1400 - 45 * Math.max(v.speed, 0) * 3.6);
   v.rpm = v.fuelLiters > 0
