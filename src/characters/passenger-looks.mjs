@@ -32,8 +32,8 @@ export const PASSENGER_LOOKS = Object.freeze([
       hair: 0x17120f, longSleeve: true } }, // عمر أقصر وأفتح وبلا نضارة (08:42)
   { id: 'teta_fatma', name: 'تيتة فاطمة', castId: null,
     opts: { height: 1.52, build: 1.20, skin: 0xb98a68,
-      shirt: 0x453f37, pants: 0x3a352f, shoe: 0x3a2c22,
-      hijab: 0x93a184, robe: 0x453f37, glasses: 0x3a2a1c,
+      shirt: 0x6b4f3a, pants: 0x3a352f, shoe: 0x3a2c22,
+      hijab: 0x93a184, robe: 0x6b4f3a, glasses: 0x3a2a1c, // عباية أفتح لا كتلة داكنة واحدة (08:57)
       longSleeve: true } },
 ]);
 

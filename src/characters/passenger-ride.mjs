@@ -40,10 +40,10 @@ export const BACK_SEAT = Object.freeze({
 export function seatLeanForHeight(height) {
   const h = Number.isFinite(height) && height > 0.8 && height < 2.2
     ? height : 1.74;
-  const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.12; // نفس إزاحة poseSit (08:42)
+  const hipsY = BACK_SEAT.y + BACK_SEAT.seatHeight + 0.135; // نفس إزاحة poseSit (08:57)
   const crownAboveHips = 0.786 * (h / 1.72);
   const cos = (BACK_SEAT.roofY - 0.02 - hipsY) / crownAboveHips;
-  return Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) + 0.08); // تعويض توزيع الميلان وتعويض الرقبة: هامش سقف حقيقي (08:42)
+  return Math.min(0.65, Math.acos(Math.min(1, Math.max(0.55, cos))) + 0.11); // تعويض رقبة أقوى (08:57) // تعويض توزيع الميلان وتعويض الرقبة: هامش سقف حقيقي (08:42)
 }
 
 /* نقطة الوقوف عند الباب الخلفي: خارج جسم العربية (نصف العرض

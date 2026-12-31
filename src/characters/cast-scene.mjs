@@ -487,7 +487,9 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
           dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
           const hdt = m.lastT === null ? 0.016
             : Math.max(0, Math.min(0.1, tt - m.lastT));
-          m.headingY += Math.max(-2.8 * hdt, Math.min(2.8 * hdt, dyaw));
+          const applied = Math.max(-2.8 * hdt, Math.min(2.8 * hdt, dyaw));
+          m.headingY += applied;
+          m.turnStep = Math.abs(applied) * 2.4; // خطوات دوران لا محور على نعل ثابت (08:57)
         }
         m.mesh.rotation.y = m.headingY;
       } else {
@@ -506,9 +508,11 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
           if (!m.walkAmp && targetAmp > 0) m.walkAmp = targetAmp; // أول إطار بلا انزلاق بداية
           else m.walkAmp += (targetAmp - m.walkAmp) * Math.min(1, dt * 6);
         }
-        m.walkPhase += Math.min(dist, 0.35) * Math.PI * 2
-          / (walkCycleFor(Math.max(0.35, m.walkAmp))
-            * (m.mesh.userData.heightScale || 1)); // دورة بمقياس الطول: لا انزلاق قصير/طويل (08:42)
+        if (m.turnStep) { m.walkPhase += m.turnStep;
+          if (m.walkAmp < 0.5) m.walkAmp = 0.5; m.turnStep = 0; }
+        m.walkPhase += Math.min(dist, 2.0 * dt + 0.02) * Math.PI * 2
+          / (walkCycleFor(m.walkAmp)
+            * (m.mesh.userData.heightScale || 1)); // دورة بسعة فعلية لا أرضية 0.35 تنزلق (08:57)
         walkCtx = { phase: m.walkPhase, amp: m.walkAmp };
       } else m.walkAmp = 0;
       m.lastPos = [x, z]; m.lastT = tt;

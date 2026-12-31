@@ -16,9 +16,9 @@ export const CAST = Object.freeze({
     shirt: 0x175050, pants: 0x3b332e, shoe: 0x5a3a28, hijab: 0xa84357,
     robe: 0x175050, longSleeve: true } }, // فصل قيمة حجاب/عباية Δ12 لا صبغة فقط (seq627)
   father: { name: 'الأب', opts: { height: 1.70, build: 1.20, skin: 0xa9764f,
-    shirt: 0xbaa37e, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a,
+    shirt: 0x67784f, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a, // زيتوني لا يطابق جلابية الحاج (08:57)
     beard: 0x9a9a94, longSleeve: true } },
-  sister: { name: 'الأخت', opts: { height: 1.68, build: 0.90, // أطول: لا كل النساء قصيرات (08:42) skin: 0xb87a52,
+  sister: { name: 'الأخت', opts: { height: 1.68, build: 0.90, skin: 0xb87a52, // كان داخل تعليق فلا يُطبق (08:57)
     shirt: 0x2c4a7c, pants: 0x7a99c2, shoe: 0x20242b, hijab: 0xcfc6b4,
     backpack: 0xd64570, longSleeve: true } },
   brother: { name: 'الأخ', opts: { height: 1.55, build: 0.82, skin: 0xb07a4f,
@@ -26,14 +26,14 @@ export const CAST = Object.freeze({
     shorts: true, longSleeve: false } },
   bawab: { name: 'البواب', opts: { height: 1.65, build: 1.12, skin: 0x9c6a44, // ليس الأغمق وحده (08:42)
     shirt: 0x9a8f7a, pants: 0x6b6257, shoe: 0x4a3220, hair: 0xb0aca0,
-    robe: 0x7d6e54, cap: 0x7c5a36, beard: 0xa39a88, longSleeve: true } },
+    robe: 0x7d6e54, cap: 0x4a3826, beard: 0xa39a88, longSleeve: true } }, // طاقية أغمق من الجلابية (08:57)
   hagg_mahmoud: { name: 'الحاج محمود', opts: { height: 1.69, build: 0.82, // نحافة شيخوخة (08:42)
     skin: 0xa9714b, shirt: 0xbfb298, pants: 0xc2bba9, shoe: 0x5c3a21,
     hair: 0x9d988e, robe: 0xbfb298, cap: 0xe9e3d3, beard: 0xd8d2c4, // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { height: 1.65, build: 1.08,
     skin: 0xc68863, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
-    hijab: 0x9c4a62, robe: 0x5d3a68, longSleeve: true } },
+    hijab: 0xd9a441, robe: 0x5d3a68, longSleeve: true } }, // خردلي لا عنابي مكرر (08:57)
   ostaz_samy: { name: 'الأستاذ سامي', opts: { height: 1.63, build: 0.92, // رجل قصير (08:42)
     skin: 0xcfa07a, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
