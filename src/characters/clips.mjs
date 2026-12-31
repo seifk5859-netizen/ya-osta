@@ -399,3 +399,33 @@ export function faceYaw(heading, dx, dz, w) {
   const arc = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
   return heading + arc * clamp01(w);
 }
+/* هدف ركوع التصليح (r262/shahd-2042): البطل كان يواجه مركز
+   العربية (playHeroClip fixing عند p.x,p.z) ففك المفتاح يشتغل
+   ناحية الصاج لا صامولة، ومدى الفك المقاس FK في الشغل
+   1.6-4.6ث x ‏-0.13..0.17 وy ‏0.21..0.29 وz ‏0.52..0.74م
+   أمامي منخفض — منطقة عجلة لا مركز بدن. الدالة ترجع أقرب
+   مركز عجلة من الأربع (قاعدة عجلات 2.7م فطولي ±1.35،
+   وعرضي ±0.82 داخل نصف عرض 0.90) بنفس اتفاقية nearTaxiDoor
+   في index: fwd=(-sin,-cos) والجانب الموجب = (fwdZ,-fwd).
+   لقطة لحظة التفعيل فقط، توجيه وش بصري بلا نقل موضع البطل،
+   ومدخل غير منتهٍ = مركز العربية كما كان. out يُعاد استعماله. */
+export const FIXING_WHEEL_ALONG = 1.35;
+export const FIXING_WHEEL_SIDE = 0.82;
+export function fixingWheelTarget(carX, carZ, heading, heroX, heroZ, out = {}) {
+  if (![carX, carZ, heading, heroX, heroZ].every(Number.isFinite)) {
+    out.x = carX; out.z = carZ; out.along = 0; out.side = 0; out.dist = NaN;
+    return out;
+  }
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  let best = Infinity;
+  for (const along of [FIXING_WHEEL_ALONG, -FIXING_WHEEL_ALONG])
+    for (const side of [FIXING_WHEEL_SIDE, -FIXING_WHEEL_SIDE]) {
+      const x = carX + fx * along + fz * side;
+      const z = carZ + fz * along - fx * side;
+      const d2 = (x - heroX) ** 2 + (z - heroZ) ** 2;
+      if (d2 < best) { best = d2; out.x = x; out.z = z;
+        out.along = along; out.side = side; }
+    }
+  out.dist = Math.sqrt(best);
+  return out;
+}

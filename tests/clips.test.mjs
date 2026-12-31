@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -464,6 +464,7 @@ for (const name of ['sitIdle','driving']){
   let soleLMin = 9, soleLMax = -9, toeRMin = 9, toeRMax = -9, endSoleMax = -9;
   let toeRAllMin = 9; // r251: أصابع اليمنى على المدة كاملة لا الركوع فقط
   let wrenchTipYMin = 9; // طرف فك المفتاح لا يغوص في الأرض (r245)
+  const jawLo=[9,9,9], jawHi=[-9,-9,-9]; let jawPrev=null, jawSpeedMax=0; // r262 مدى فك الشغل
   // r256/shahd-1957 (seq1233): أدنى رأس في الشبكة المجلّدة الفعلية
   // أسفل الجسم — نقطة الأصابع التحليلية مركز حلقة الطرف لا قاعها
   // (فرق 10.5مم) فكانت تخفي غوص الحذاء وكمّ البنطلون. الرؤوس من
@@ -504,6 +505,11 @@ for (const name of ['sitIdle','driving']){
       let tv = [WRENCH_GRIP[0], WRENCH_GRIP[1], WRENCH_GRIP[2] + 0.145];
       for (const e of [...w.handR.chain].reverse()) tv = rot(e, tv);
       wrenchTipYMin = Math.min(wrenchTipYMin, w.handR.pos[1] + tv[1]);
+      if (t >= 1.6 && t <= 4.6) { const jaw = w.handR.pos.map((a,k)=>a+tv[k]);
+        for (let k=0;k<3;k++){ jawLo[k]=Math.min(jawLo[k],jaw[k]); jawHi[k]=Math.max(jawHi[k],jaw[k]); }
+        if (jawPrev) jawSpeedMax = Math.max(jawSpeedMax,
+          Math.hypot(...jaw.map((a,k)=>a-jawPrev[k])) / (CLIPS.fixing.dur/630));
+        jawPrev = jaw; }
     }
     if (t >= 1.6 && t <= 4.6) {
       toeRMin = Math.min(toeRMin, spR.toe[1]);
@@ -627,6 +633,30 @@ for (const name of ['sitIdle','driving']){
   assert.ok(wyMax > 0.020 && wyMax < 0.028, `wrench jaw half ${wyMax}`);
   assert.ok(wrenchTipYMin > 0.05, `wrench tip ground ${wrenchTipYMin}`);
   worst.wrenchTipYMin = +wrenchTipYMin.toFixed(3);
+  // r262/shahd-2042: فك المفتاح في الشغل منطقة عجلة أمامية
+  // منخفضة (مقاس x -0.13..0.17, y 0.21..0.29, z 0.52..0.74)
+  // بهامش ~30% فلا ينحرف خلف الجسم أو فوقه صامتًا، وسرعته
+  // محدودة فلا قفزة فك بين عينتين
+  assert.ok(jawLo[0]>-0.20 && jawHi[0]<0.28 && jawLo[1]>0.12
+    && jawHi[1]<0.35 && jawLo[2]>0.42 && jawHi[2]<0.82,
+    `fixing jaw envelope ${jawLo}..${jawHi}`);
+  assert.ok(jawHi[0]-jawLo[0]<0.42 && jawHi[1]-jawLo[1]<0.15
+    && jawHi[2]-jawLo[2]<0.30, 'fixing jaw spans');
+  assert.ok(jawSpeedMax<3, `fixing jaw speed ${jawSpeedMax}`);
+  worst.fixingJaw = jawLo.map((v,k)=>[+v.toFixed(3),+jawHi[k].toFixed(3)]);
+  // هدف أقرب عجلة: أمامي/خلفي وجانب صحيح وبديل منتهٍ
+  { const out={};
+    fixingWheelTarget(0,0,0, 2,-3, out); // heading0: fwd=(0,-1) فأمامي z=-1.35
+    assert.ok(Math.abs(out.z+1.35)<1e-9 && Math.abs(Math.abs(out.x)-0.82)<1e-9
+      && out.along===1.35, `wheel front ${JSON.stringify(out)}`);
+    fixingWheelTarget(0,0,0, -2,-3, out);
+    assert.ok(out.along===1.35 && out.side===0.82 && out.x===-0.82, 'wheel side sign');
+    fixingWheelTarget(10,20,Math.PI/2, 10,20, out);
+    assert.ok(Math.abs(Math.hypot(out.x-10,out.z-20)-Math.hypot(1.35,0.82))<1e-9,
+      'wheel radius from center');
+    fixingWheelTarget(5,7,NaN,0,0,out);
+    assert.ok(out.x===5 && out.z===7, 'wheel fallback center');
+  }
   const pw = person(); pw.userData.wrench = { visible: true };
   poseClip(pw, 'fixing', 2.6, { loop: false });
   assert.equal(pw.userData.wrench.visible, false,
