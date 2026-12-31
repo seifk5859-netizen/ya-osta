@@ -202,7 +202,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ba: بردورة كل الشوارع +~10.7k مثلثًا بصفر draw calls جديدة
   // (63/38 ثابتان) فالسقف 79k لقياس رفاعي، لا ادعاء FPS.
   // r220 شراع محلات/يافطتا جامع ومستشفى في mesh قائم: chunkTris مقاسة 80438 فالسقف 82k، draws ثابتة.
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 82000,
+  // bd: 75 راكبًا + 30 لوحة اسم في trim القائم +~8.25k مثلثًا، draws ثابتة فالسقف 90k.
+  assert.equal(city.stats.busPassengers, 75);
+  assert.equal(city.stats.busNameBoards, 30);
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 90000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -923,4 +926,29 @@ test('مواقف ميكروباص (bb+bc): 30 مظلة رئيسي/عرضي/كو�
     for (let j = i + 1; j < stops.length; j++)
       assert.ok(Math.hypot(stops[i].x - stops[j].x,
         stops[i].z - stops[j].z) >= 12, 'موقفان متلاصقان');
+});
+test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30 لوحة بلا أسفلت', () => {
+  const stops = planBusStops();
+  const pax = stops.flatMap(s => s.passengers);
+  assert.equal(pax.length, 75);
+  assert.equal(stops.filter(s => s.nameBoard).length, 30);
+  assert.equal(new Set(stops.map(s => s.boardColor)).size, 3);
+  assert.deepEqual([...new Set(stops.map(s => s.route))].sort(),
+    ['corniche', 'cross', 'main']);
+  for (const s of stops) {
+    assert.ok(s.passengers.length >= 2 && s.passengers.length <= 3);
+    assert.ok(s.passengers.some(p => p.pose === 'stand'));
+    assert.ok(s.passengers.some(p => p.pose === 'sit'));
+    for (const p of s.passengers) {
+      const perp = s.axis === 'v' ? Math.abs(p.x - s.road)
+        : Math.abs(p.z - s.road);
+      assert.ok(perp >= 8.8, 'راكب على الأسفلت');
+      assert.ok(Math.abs(p.u) <= 2.4 && p.v >= -.55 && p.v <= .5);
+      assert.ok(p.height >= 1.55 && p.height <= 1.85);
+    }
+  }
+  assert.equal(pax.filter(p => p.bag).length, 15);
+  assert.ok(new Set(pax.map(p => p.shirt)).size >= 6);
+  assert.ok(new Set(pax.map(p => p.skin)).size >= 4);
+  assert.deepEqual(planBusStops(), stops); // حتمي بلا rnd
 });
