@@ -1631,8 +1631,14 @@ $('startBtn').onclick = () => {
   if (heroMode === 'drive') slice?.sfx?.('belt');
   refreshHUD();
   { const exitHint = matchMedia('(pointer:coarse)').matches ? 'وزر انزل على الشاشة في أي وقفة' : 'ودوس F في أي وقفة عشان تنزل'; // r69 تعليمات لمس بلا مفاتيح كيبورد
-  toast(restored ? 'رجعنا للمشوار اللي كان شغال 🚖 كمّل من مكان ما وقفت'
-    : offersLive && game.phoneDead ? `الوردية بدأت! بس موبايلك ميت 📱 اشحنه من زرار الموبايل عشان يجيلك ركاب، ${exitHint}` : offersLive ? `الوردية بدأت! عرض أول راكب جاي على موبايلك 📱 ${exitHint}` : `الوردية بدأت! أول راكب مستنيك 🚖 ${exitHint}`); }
+  // seq492 بند5: حالة الحفظ المستعادة لا تظهر فجأة بلا سبب — طاقة/ضرر/بنزين بأرقامها وطريق إصلاح كل واحدة من أول لحظة
+  const needs = [];
+  if (game.energy <= 25) needs.push(`طاقتك ${Math.round(game.energy)}% من حفظك اللي فات 🍲 انزل عند أقرب محل أكل وكل`);
+  if (player.damage > 2) needs.push(`العربية فيها ضرر ${Math.round(player.damage)}% من حفظك اللي فات 🔧 صلّحها عند الميكانيكي بـ${Math.ceil(player.damage * 2)}ج`);
+  if (player.fuel <= 15) needs.push(`بنزينك ${Math.round(player.fuel)}% ⛽ فوّل من البنزينة`);
+  const needsTxt = needs.length ? ` — ${needs.join('، و')}` : '';
+  toast((restored ? 'رجعنا للمشوار اللي كان شغال 🚖 كمّل من مكان ما وقفت'
+    : offersLive && game.phoneDead ? `الوردية بدأت! بس موبايلك ميت 📱 اشحنه من زرار الموبايل عشان يجيلك ركاب، ${exitHint}` : offersLive ? `الوردية بدأت! عرض أول راكب جاي على موبايلك 📱 ${exitHint}` : `الوردية بدأت! أول راكب مستنيك 🚖 ${exitHint}`) + needsTxt); }
 };
 
 function interact() {
@@ -2403,7 +2409,12 @@ function animate() {
   if (!navT && game.started && heroMode === 'drive') { // بلا راكب: بنزين/أكل قليل يوجّهك قبل ما تقف
     if (player.fuel <= 15) { navT = { x: GAS.x + 16, z: GAS.z + 16 }; navLabel = 'البنزينة ⛽ فوّل'; }
     else if (game.energy <= 25) { const ft = footTarget();
-      if (ft.kind === 'food') { navT = ft; navLabel = ft.label; } } }
+      if (ft.kind === 'food') { navT = ft; navLabel = ft.label; } }
+    else if (player.damage > 2) { // seq492 بند5: ضرر مستعاد له وجهة تصليح معلنة لا رقم صامت في HUD
+      let mech = null, bd = Infinity;
+      for (const sh of shopSpots) if (sh.kind === 'mechanic') {
+        const d = dist2(player.pos.x, player.pos.z, sh.x, sh.z); if (d < bd) { bd = d; mech = sh; } }
+      if (mech) { navT = mech; navLabel = `🔧 ${mech.name} صلّح ضرر ${Math.round(player.damage)}%`; } } }
   // كائن فريم واحد يُعاد استعماله (mount يقرأ الحقول متزامنًا ولا يحتفظ بالمرجع):
   // كان 3 كائنات جديدة كل فريم (frame + navTarget + player).
   sliceFrame.dt = gamePaused ? 0 : rawDt; heroFrame.dt = gamePaused ? 0 : dt; // r72 بطارية/عروض/حركة واقفة في الاستراحة
