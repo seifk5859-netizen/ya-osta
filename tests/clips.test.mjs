@@ -376,4 +376,61 @@ for (const name of ['sitIdle','driving']){
   worst.gripSlipYRange = +(maxRelY - minRelY).toFixed(3);
   worst.thumbCross = +minThumbCross.toFixed(3);
 }
+
+// 16:57 قبضة جركن ماشيًا وواقفًا: الجركن مربوط FK بالرسغ
+// (كان بصيغة تمايل مستقلة تنزلق عشرات المليمترات وعبور
+// الإبهام سالب نصف الدورة). مسح طور/زمن كامل بلا حارس
+// قبل كده لأن اختبار ذيل الرفع وحده كان مغطيًا.
+{
+  const invRot = (e, v) => { let r = rot([-e[0], 0, 0], v);
+    r = rot([0, -e[1], 0], r); return rot([0, 0, -e[2]], r); };
+  const trial = poseFn => {
+    const can = {};
+    const pp = person();
+    pp.userData.jerrycan = {
+      position: { set: (x, y, z) => can.pos = [x, y, z] },
+      rotation: { set: (x, y, z) => can.rot = [x, y, z] } };
+    poseFn(pp);
+    assert.ok(can.pos && can.pos.every(Number.isFinite), 'can placed finite');
+    const bb = pp.userData.bones;
+    const ww = fk(bb, [bb.hips.position.x, bb.hips.position.y,
+      bb.hips.position.z]);
+    const ho = rot(can.rot, [-0.02, 0.252, 0]);
+    const handle = can.pos.map((v, k) => v + ho[k]);
+    let off = [-0.005, -0.024, 0.0085];
+    for (const ce of [...ww.thumb3R.chain].reverse()) off = rot(ce, off);
+    const cross = handle[0] - 0.017 - (ww.thumb3R.pos[0] + off[0]);
+    let gap = 9; // فراغ الرجلين بإحداثيات الجركن المحلية
+    for (const fn of ['index', 'middle', 'ring', 'pinky']) {
+      const loc = invRot(can.rot,
+        ww[fn + '3R'].pos.map((v, k) => v - can.pos[k]));
+      gap = Math.min(gap, loc[0] + 0.078, 0.038 - loc[0]);
+    }
+    return { cross, gap,
+      midRel: ww.middle3R.pos.map((v, k) => v - handle[k]) };
+  };
+  const sweep = (label, n, poseAt) => {
+    let minCross = 9, minGap = 9;
+    const lo = [9, 9, 9], hi = [-9, -9, -9];
+    for (let i = 0; i < n; i++) {
+      const r = trial(pp => poseAt(pp, i));
+      minCross = Math.min(minCross, r.cross);
+      minGap = Math.min(minGap, r.gap);
+      r.midRel.forEach((v, k) => { lo[k] = Math.min(lo[k], v);
+        hi[k] = Math.max(hi[k], v); });
+    }
+    assert.ok(minCross > 0.004, `${label} thumb cross ${minCross}`);
+    assert.ok(minGap > 0.004, `${label} fingertip gap margin ${minGap}`);
+    for (let k = 0; k < 3; k++)
+      assert.ok(hi[k] - lo[k] < 0.008,
+        `${label} grip slip axis${k} ${hi[k] - lo[k]}`);
+    worst[label + 'Cross'] = +minCross.toFixed(3);
+    worst[label + 'Gap'] = +minGap.toFixed(3);
+  };
+  for (const amp of [0.5, 1, 1.12, 1.45])
+    sweep('walkGrip' + amp, 240,
+      (pp, i) => poseWalk(pp, 2 * Math.PI * i / 240, amp, { carry: 'bag' }));
+  sweep('idleGrip', 240,
+    (pp, i) => poseIdle(pp, i * 0.25, { carry: 'bag' }));
+}
 console.log('clips PASS', JSON.stringify(worst));

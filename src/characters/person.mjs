@@ -1827,14 +1827,79 @@ export function makeJerrycanProp(THREE) {
    العريض جنب الرجل كشنطة، والغطا ورا. المركز معاير FK:
    مركز المقبض (0.265,0.787,0.10) بين البراجم وأطراف
    الأصابع واقفًا، وx يتبع تمايل اليد ماشيًا بسعة المشي. */
+/* ربط FK بالرسغ (16:57): الصيغة القديمة (تمايل sin/cos مستقل)
+   كانت تنزلق ضد اليد عشرات المليمترات ماشيًا وواقفًا — عبور
+   الإبهام سالب نصف دورة المشي والخنصر يخرج من فراغ المقبض،
+   لأن اليد تتبع الحوض/الصدر/الذراع والجركن لا يراها. دلوقتي
+   مركز المقبض = رسغ FK + إزاحة في إطار اليد تدور مع سلسلة
+   الذراع (معايرة عند وقوف t=0 على نفس موضع ذيل الرفع)،
+   وموضع الجسم يُشتق
+   بتعويض الدوران حول نقطة القبضة لا مركز الجركن، فالبندول
+   يحرّك القاع لا المقبض داخل الأصابع. التمايل الدوراني
+   يُقاس بسعة المشي فالواقف ساكن. سلسلة 6 عظام بمتغيرات
+   قياسية وخدش ثابت: صفر تخصيص وصفر مثلثات إضافية.
+   عظام غائبة/فاسدة = الصيغة القديمة احتياطًا. */
+const GRIP_REST = [['hips', 0, 0.94, 0], ['spine', 0, 1.06, 0],
+  ['chest', 0, 1.22, 0], ['upperArmR', 0.188, 1.42, 0],
+  ['forearmR', 0.198, 1.13, 0], ['handR', 0.208, 0.87, 0]];
+const gripScratch = new Float64Array(18);
+const rotEuler = (ex, ey, ez, v) => { // نفس اتفاقية FK الاختبار
+  let c = Math.cos(ez), sn = Math.sin(ez);
+  let x = v[0] * c - v[1] * sn, y = v[0] * sn + v[1] * c, z = v[2];
+  c = Math.cos(ey); sn = Math.sin(ey);
+  [x, z] = [x * c + z * sn, -x * sn + z * c];
+  c = Math.cos(ex); sn = Math.sin(ex);
+  [y, z] = [y * c - z * sn, y * sn + z * c];
+  v[0] = x; v[1] = y; v[2] = z; return v;
+};
 const showJerrycan = (person, phase = 0, walkAmp = 0) => {
   const j = person.userData.jerrycan; if (!j) return;
   j.visible = true;
-  const sw = Math.sin(phase);
+  const ph = Number.isFinite(phase) ? phase : 0;
+  const sw = Math.sin(ph);
   const a = Number.isFinite(walkAmp) ? Math.max(0, Math.min(1.45, walkAmp)) : 0;
-  if (j.position?.set) j.position.set(0.265 + 0.035 * a * Math.cos(phase),
-    0.535 + 0.006 * Math.cos(2 * phase), 0.08 + 0.018 * sw);
-  if (j.rotation?.set) j.rotation.set(0.06 * sw, Math.PI / 2, 0.03 * Math.cos(phase));
+  const k = Math.min(1, a);
+  const rx = 0.06 * sw * k, rz = 0.03 * Math.cos(ph) * k;
+  if (j.rotation?.set) j.rotation.set(rx, Math.PI / 2, rz);
+  const b = person.userData.bones;
+  let ok = !!b;
+  if (ok) for (let i = 0; i < 6; i++) {
+    const r = b[GRIP_REST[i][0]]?.rotation;
+    if (!r || !Number.isFinite(r.x + r.y + r.z)) { ok = false; break; }
+    gripScratch[i * 3] = r.x; gripScratch[i * 3 + 1] = r.y;
+    gripScratch[i * 3 + 2] = r.z;
+  }
+  if (!ok || !j.position?.set) {
+    if (j.position?.set) j.position.set(0.265 + 0.035 * a * Math.cos(ph),
+      0.535 + 0.006 * Math.cos(2 * ph), 0.08 + 0.018 * sw * k);
+    return;
+  }
+  const hp = b.hips.position;
+  let x = Number.isFinite(hp?.x) ? hp.x : 0;
+  let y = Number.isFinite(hp?.y) ? hp.y : 0.94;
+  let z = Number.isFinite(hp?.z) ? hp.z : 0;
+  const v = [0, 0, 0];
+  for (let i = 1; i < 6; i++) {
+    v[0] = GRIP_REST[i][1] - GRIP_REST[i - 1][1];
+    v[1] = GRIP_REST[i][2] - GRIP_REST[i - 1][2];
+    v[2] = GRIP_REST[i][3] - GRIP_REST[i - 1][3];
+    for (let m = i - 1; m >= 0; m--)
+      rotEuler(gripScratch[m * 3], gripScratch[m * 3 + 1],
+        gripScratch[m * 3 + 2], v);
+    x += v[0]; y += v[1]; z += v[2];
+  }
+  // مركز المقبض عند القبضة، والجسم يدور حوله لا العكس.
+  // الإزاحة في إطار اليد نفسه (-0.012,-0.114,0: نزول على
+  // محور الكف) وتدور بسلسلة الذراع، فلا تنزلق مع لفّ الصدر
+  // أو نقل الوزن واقفًا — إزاحة ثابتة المحاور كانت تفقد
+  // عبور الإبهام عند أطراف نقل الوزن (قياس FK 16:57).
+  v[0] = -0.0122; v[1] = -0.1136; v[2] = 0;
+  for (let m = 5; m >= 0; m--)
+    rotEuler(gripScratch[m * 3], gripScratch[m * 3 + 1],
+      gripScratch[m * 3 + 2], v);
+  const ho = rotEuler(rx, Math.PI / 2, rz, [-0.02, 0.252, 0]);
+  j.position.set(x + v[0] - ho[0], y + v[1] - ho[1],
+    z + v[2] - ho[2]);
 };
 
 /* ثني أصابع يد: الكف في مستوى YZ ووجها للداخل، فالثني دوران
@@ -2112,12 +2177,12 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   const swR = Number.isFinite(opts?.sway?.roll) ? Math.min(1, Math.max(-1, opts.sway.roll)) : 0;
   if (swP || swR) { b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
     b.hips.rotation.z += swR * 0.05; b.head.rotation.z -= swR * 0.08; }
-  if (carry === 'bag') showJerrycan(person, phase, A);
     b.hips.position.y = person.userData.baseHipsY + 0.0175 * gate /* r222 نعل كان يغوص 17مم عند سعة1.12 FK */
        - 0.004 * Math.max(0, A - 0.85) // هبوط بسعة: عند 1.4م/ث النعل كان عائمًا +2..8مم 43% من الدورة (12:27 FK)
        - Math.min(0.052, (0.034 + 0.003 * kFly) * g.bob * A * (0.5 - 0.5 * Math.cos(2 * phase)) ** 1.5); // هبوط أبكر لا قمة مسطحة ولا غوص 93مم عند تراكب السعة والشخصية
   if (b.skirtFront) { b.skirtFront.rotation.x = -0.08 * flex(gait); // تأرجح قماش مخمّد ماشية (10:42)
     b.skirtBackL.rotation.x = -0.14 * flex(gait); b.skirtBackR.rotation.x = -0.14 * flex(-gait); }
+  if (carry === 'bag') showJerrycan(person, phase, A); // بعد hips.y النهائي فلا تأخر إطار (16:57)
   return b;
 }
 
@@ -2234,7 +2299,6 @@ export function poseIdle(person, t = 0, opts = {}) {
     b.upperArmR.rotation.x = -0.06; b.forearmR.rotation.x = -0.18;
     b.chest.rotation.z = 0.045;
     bagGrip(b); // نفس قبضة المشي حرفيًا فلا قفزة إبهام عند الوقوف (16:27)
-    showJerrycan(person, t * 1.4);
   } else if (opts?.carry === 'tray') {
     b.upperArmR.rotation.x = -0.28; b.forearmR.rotation.x = -1.42;
     curlHand(b, 'R', [[0.15,0.10,0.05],[0.10,0.08,0.04],[0.15,0.10,0.05],[0.25,0.18,0.08]], [0.35,0.30,0.15], null, 0.9);
@@ -2256,6 +2320,7 @@ export function poseIdle(person, t = 0, opts = {}) {
     ['bag', 'tray'].includes(opts?.carry) ? opts.carry : null,
     opts?.strap === true); // واقف عند عبور وكلاكس قريب: إيد حرة تترفع
   b.hips.position.y = person.userData.baseHipsY - 0.004 * (1 - wob * wob) - 0.012 * Math.abs(wob) * (1 - Math.abs(wob)); // غوص أثناء نقل الوزن لا عند الثبات (13:12)
+  if (opts?.carry === 'bag') showJerrycan(person, t * 1.4); // FK بعد hips.y، وبلا سعة مشي فلا بندول واقفًا (16:57)
   return b;
 }
 
