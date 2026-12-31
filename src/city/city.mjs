@@ -2461,7 +2461,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // 170م بدل trim 190م.
   [-208, -104, 0, 104, 208].forEach((wx, wi) => {
     const x0 = wx - 52, x1 = wx + 52, y0 = -.7, y1 = .5;
-    const z0 = -205, z1 = -204.4, col = rgb(0x9a8f7a);
+    const z0 = -205, z1 = -204.4;
+    const sc = new THREE.Color(0x9a8f7a), col = [sc.r, sc.g, sc.b]; // مكوّنات Color لا rgb خام حتى لا يتغير اللون المرئي
     openingQuads.push(
       [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col, [0, 1, 0]],
       [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, [0, 0, 1]],
