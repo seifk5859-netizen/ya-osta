@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -207,7 +207,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ولمعات وشنطة بعجل في trim القائم +0 draw calls، فالسقف 115k.
   assert.equal(city.stats.busPassengers, 75);
   assert.equal(city.stats.busNameBoards, 30);
-  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 115000,
+  // bj: 20 لافتة تحذير مطب ×10 صناديق في trim القائم +0 draw
+  // calls، chunkTris مقاسة 116884 فالسقف 118k لقياس رفاعي.
+  assert.equal(city.stats.bumpSigns, 20);
+  assert.equal(city.stats.bumpSignBoxes, 200);
+  assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 118000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -1075,4 +1079,29 @@ test('مطبات صناعية (bi): 10 مطبات شيفرون رئيسي/عرض
       assert.notEqual(b.modules[i].color, b.modules[i - 1].color);
   }
   assert.deepEqual(planSpeedBumps(), bumps); // حتمي بلا rnd
+});
+
+test('لافتات تحذير مطب (bj): 20 لافتة، اتجاهان لكل مطب على الرصيف الأيمن قبله بـ18م', () => {
+  const signs = planBumpSigns(), bumps = planSpeedBumps();
+  assert.equal(signs.length, 20);
+  for (const b of bumps) {
+    const mine = signs.filter(g => g.axis === b.axis && g.bumpAlong === b.along);
+    assert.equal(mine.length, 2);
+    assert.deepEqual(mine.map(g => g.dir).sort(), [-1, 1]);
+  }
+  for (const g of signs) {
+    assert.equal(g.warnDist, 18);
+    assert.equal(g.along, g.bumpAlong - g.dir * 18);
+    assert.equal(Math.abs(g.offset), 8.6); // على الرصيف بره الأسفلت (7)
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(g.along - c) >= 12, 'لافتة في صندوق تقاطع/زبرا');
+    if (g.axis === 'v') { // يمين اتجاه +z هو -x
+      assert.equal(g.x, -g.dir * 8.6); assert.equal(g.z, g.along);
+      assert.deepEqual(g.face, { x: 0, z: -g.dir });
+    } else {              // يمين اتجاه +x هو +z
+      assert.equal(g.z, 60 + g.dir * 8.6); assert.equal(g.x, g.along);
+      assert.deepEqual(g.face, { x: -g.dir, z: 0 });
+    }
+  }
+  assert.deepEqual(planBumpSigns(), signs); // حتمي بلا rnd
 });
