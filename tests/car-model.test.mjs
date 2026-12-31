@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows, STEERING_WHEEL_SIGN, GEAR_KNOB, GEAR_GATE, gearKnobPos, rowTriangles, LOFT_TRIS } from "../src/vehicles/car_model.mjs";
+import { CABIN_SPEC, CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, WHEEL_WELL_SPEC, WELL_TRIS, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows, STEERING_WHEEL_SIGN, GEAR_KNOB, GEAR_GATE, gearKnobPos, rowTriangles, LOFT_TRIS } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, STEERING_MOUNT, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -302,6 +302,33 @@ check("no baked gear cone at old spot",
   const highTris = partsForDetail("high", true).reduce((n, r) => n + rowTriangles(r, true), 0);
   console.log("high taxi detailed tris", highTris);
   check("high taxi detailed tris <= 38000", highTris <= 38000);
+}
+// Wheel wells: one dark tub per wheel closing the see-through
+// slot over the tyre; backing deep enough for full-lock steer
+// sweep (inner corner |x|=0.551), shell radius clears every tyre
+// point (<=0.348 m from axle centre), arc never below the road,
+// kept in Low, never a door/cabin row, liner slices gone.
+{
+  const wells = PARTS.filter(r => r.well);
+  check("wheel wells: 4 tubs, one per wheel",
+    wells.length === 4 && [-1, 1].every(side => [-1.35, 1.35].every(axle =>
+      wells.some(r => r.well.side === side && r.well.axle === axle
+        && MATERIALS[r[0]] === "blackPlastic" && r[2] === 0))));
+  check("wheel well backing clears full-lock tyre corner",
+    WHEEL_WELL_SPEC.backingX < 0.551 && WHEEL_WELL_SPEC.radiusM > 0.348
+    && WHEEL_WELL_SPEC.radiusM > CAR_SPEC.wheelRadiusM + 0.04);
+  check("wheel well arc stays above road, lip at arch",
+    CAR_SPEC.wheelRadiusM - WHEEL_WELL_SPEC.radiusM * Math.sin(WHEEL_WELL_SPEC.arcPadRad) > 0.1
+    && WHEEL_WELL_SPEC.lipX > 0.8 && WHEEL_WELL_SPEC.lipX < 0.9);
+  check("wheel wells kept in Low, exact tris",
+    partsForDetail("low").filter(r => r.well).length === 4
+    && wells.every(r => rowTriangles(r) === WELL_TRIS && WELL_TRIS === 36));
+  check("wheel wells not door/cabin rows, liner slices gone",
+    wells.every(r => !rearDoorRows(PARTS, -1).includes(r)
+      && !rearDoorRows(PARTS, 1).includes(r)
+      && !cabinBlockerRows(partsForDetail("high", true)).includes(r))
+    && !PARTS.some(r => MATERIALS[r[0]] === "blackPlastic"
+      && Math.abs(Math.abs(r[3]) - 0.83) < 0.001 && r[4] < 0.8));
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
