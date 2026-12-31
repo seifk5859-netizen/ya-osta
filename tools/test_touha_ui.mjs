@@ -3259,7 +3259,7 @@ console.log(`touha ui tests round60-player: ${n}/${n} passed`);
     'r60 pickup from curb, never through building corner');
   ok(idx60.includes('segClear(player.pos.x, player.pos.z, P.to.x, P.to.z)'),
     'r60 dropoff not through building');
-  ok(idx60.includes('ahead - 2.35 * sc < Math.max(8, t.vehicle.speed * 1.4)'),
+  ok(idx60.includes('ahead - t.halfLen < Math.max(8, t.vehicle.speed * 1.4)') /* r79 تمارا: نصف طول فعلي لكل عربية */,
     'r60 exit spot blocked for approaching traffic corridor');
   ok(idx60.includes('vehiclePosition(trafficGraph, t.vehicle)'),
     'r62 traffic turn arc from traffic.mjs, no teleport chase');
@@ -4364,7 +4364,7 @@ console.log(`touha ui tests round74: ${n}/${n} passed`);
      'r75 stale tab offer result blocked in hud + host');
   ok(wire75.includes('cur75') && aud75.includes('maxVoices - 3'), // r76 حجز 3 أصوات
      'r75 stale charge adopts first + radio reserves two voices');
-  ok(idx75.includes('needOff = (2.35 * Math.abs') && idx75.includes('w._carFx'),
+  ok(idx75.includes('needOff = (w._carHalfLen ?? 2.35) * Math.abs') && idx75.includes('w._carFx'),
      'r75 ped sidestep clearance projects car half-length (sideways car)');
   const h75 = mov75.createHeroState();
   for (let i = 0; i < 120; i++) mov75.stepHero(h75, { x: 0, z: 0.2 }, 1/60, []);
