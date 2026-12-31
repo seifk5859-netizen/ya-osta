@@ -2051,6 +2051,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let balconyRailOpenQuads = 0, balconyRailOpenCount = 0; // 18:30 سور دور4 مفتوح
   let balconyRailCopingLow = 0, busStopGlassFrameQuadBoxes = 0; // 23:15 كوبنج سور + تمويل إطارات زجاج مواقف
   let balconyRailEndStripLow = 0, balconyRailInnerLow = 0; // 00:15 أطراف أمامية + وجه داخلي
+  let balconyFloor23UnderLow = 0, landmarkSideQuadBoxes = 0; // 00:30 بطن دورَي2/3 + صناديق معالم جوانب فقط مدفونة السطح
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
   const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
   const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
@@ -2449,8 +2450,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // جدار بحري + درابزين + رغوة شاطئ: حتمي بلا rnd، فتحة عند مدخل جسر الكورنيش x=-60
   // جدار بحري في trim مقسّم 5 قطع: قطعة واحدة 520م مركزها خلية
   // واحدة كانت ستختفي من طرف الكورنيش عند إخفاء خلية مركزها.
-  for (const wx of [-208, -104, 0, 104, 208])
-    pushTrim(M(wx, -0.1, -204.7, 104, 1.2, .6), new THREE.Color(0x9a8f7a));
+  // 00:30 تمويل مدفون لبطن دورَي2/3: قطع الجدار البحري
+  // الخمس متصلة بلا فاصل (-260..260) فوجها طرف كل قطعة
+  // عند مفصلها منطبقان على وجهي طرف جارتيها بنفس المقاس
+  // داخل حجم الاتحاد ولا يصلهما نظر؛ القطع quads بنفس
+  // الأركان واللون في openingQuads القائم بحذف الأطراف
+  // الداخلية فقط (وسطى 6 مثلثات وطرفية 8 بدل 10):
+  // -16 مثلث chunk/Low بصفر تغيير مرئي وصفر draws.
+  // الثمن المعلن: خامة فتحات وحجب Low عند حد خليتها
+  // 170م بدل trim 190م.
+  [-208, -104, 0, 104, 208].forEach((wx, wi) => {
+    const x0 = wx - 52, x1 = wx + 52, y0 = -.7, y1 = .5;
+    const z0 = -205, z1 = -204.4, col = rgb(0x9a8f7a);
+    openingQuads.push(
+      [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col, [0, 1, 0]],
+      [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, [0, 0, 1]],
+      [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, [0, 0, -1]]);
+    if (wi === 4) openingQuads.push(
+      [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, [1, 0, 0]]);
+    if (wi === 0) openingQuads.push(
+      [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, [-1, 0, 0]]);
+  });
   // درابزين الكورنيش في خلايا trim (شريحة أداء): كان bucket دائم
   // الظهور؛ دلوقتي يُحجب بالمسافة/الـfrustum مع خليته، والقضبان
   // الطويلة مقسمة 26م حتى لا تختفي قطعة ممتدة لحجب خليتها.
@@ -2908,8 +2928,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // 18:45 بطن دور4 الأمامي يرجع في Low (58 quad، +116
       // مثلث chunk/Low): صدر بلا قاعدة من عبر الشارع (فحص 02)؛
       // في medium/high نسخة دهان ×.52 تحت بطن detail بـ15مم.
-      if (bl.floor < 2 || (bl.faceKind === 'front' && bl.floor === 4)) {
-        openingQuads.push(underQ); balconyLowQuads++; }
+      // 00:30 بطن دورَي2/3 الأمامي يرجع في Low (58+58=116
+      // quad/+232 مثلث chunk/Low): كان غائبًا بين بطنَي
+      // دور1 ودور4 فالصدر عائم من الشارع الواطئ؛ نفس
+      // underQ القائم (3.4x1.35م عند bl.y+.095، دهان x.52،
+      // 15مم تحت بطن detail فلا z-fighting، وفي medium/high
+      // نسخة دهان كدورَي1/4). مموّل بوجوه مدفونة -232 تحت
+      // فchunkTris ثابت 120960 بهامش 40 تحت سقف 121000
+      // الثابت بلا رفع (فوق ch) وصفر draws.
+      // بطن جانبية دور2 وأمامية دور5+ يبقى غائبًا معلنًا،
+      // وشق 12مم حول حافة البطن موروث كدورَي1/4.
+      if (bl.floor < 2 || (bl.faceKind === 'front' &&
+          bl.floor >= 2 && bl.floor <= 4)) {
+        openingQuads.push(underQ); balconyLowQuads++;
+        if (bl.faceKind === 'front' && bl.floor >= 2 && bl.floor <= 3)
+          balconyFloor23UnderLow++; }
       if (bl.faceKind === 'front' && bl.floor <= 4) {
         // 18:45 خدّا دور4 يرجعان في Low (116 quad، صفر chunk
         // و+232 مثلث Low معلن): صدر عائم من المائل الحاد.
@@ -5252,8 +5285,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // (5.35-5.85م) مدفونة؛ العمود جوانب quads، -2/عمود.
   for (const px of [-11.5, 11.5])
     pushSideQuads(px, 2.8, -90, .84, 5.6, .84, 0x90a4ae);
+  // 00:30 تمويل مدفون: سطح وتد اللسان y=1.1 داخل حجم
+  // بلاطة اللسان الحجرية (y.75..1.45) وبصمته .67x.67
+  // داخل بصمتها عند المواضع الثمانية؛ جوانب quads فقط
+  // (8 بدل 10): -16 مثلث chunk/Low بصفر تغيير مرئي.
   for (const pz of [-206, -222, -238, -254]) for (const px of [-63, -57])
-    pushTrim(M(px, 0, pz, .67, 2.2, .67), new THREE.Color(0x90a4ae));
+    pushSideQuads(px, 0, pz, .67, 2.2, .67, 0x90a4ae);
   const railMats = [], stepMats = [];
   for (let x = -13; x <= 13; x += 2) for (const dz of [-1.55, 1.55]) railMats.push(M(x, 6.35, -90 + dz, .09, 1.1, .09));
   for (const dz of [-1.55, 1.55]) railMats.push(M(0, 6.92, -90 + dz, 27, .1, .1));
@@ -5516,9 +5553,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [[sx0, sy0, -207.825], [sx0, sy0, -207.775], [sx1, sy0, -207.775],
           [sx1, sy0, -207.825], scol, [0, -1, 0]]);
     } // شريطا الشبكة بلا طرفين مدفونين
+    // 00:30 تمويل مدفون: سطح الخيط الرأسي y=2.5 داخل
+    // شريط الشبكة العلوي (y2.455..2.545، سمك z .05 يحوي
+    // سمك الخيط .04 وطوله يحوي مواضع الخيوط)؛ جوانب
+    // quads فقط: 10 خيوط = -20 مثلث chunk/Low.
     for (const dx of [-3, -1.5, 0, 1.5, 3])
-      pushTrim(M(nx + dx, 2.0, -207.8, .05, 1.0, .04),
-        new THREE.Color(0xdfe9ee)); // خيوط رأسية
+      pushSideQuads(nx + dx, 2.0, -207.8, .05, 1.0, .04, 0xdfe9ee); // خيوط رأسية
     volleyNets++;
   }
   for (let i = 0; i < 8; i++) {
@@ -5932,8 +5972,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     for (const us of [-1, 1]) for (const v of [-.74, .74])
       BR(us * 2.99, v, 2.22, .86, us * 1.1, .09, steel);
     B(0, .74, 1.45, 5.6, 1.9, .05, new THREE.Color(0x7fb3b0)); // ظهر زجاجي
+    // 00:30 تمويل مدفون لبطن دورَي2/3: سطح لوح الزجاج
+    // الجانبي y=2.40 داخل عارضة إطاره العليا (y2.345..2.415،
+    // u+-.035 حول اللوح +-.025، v+-.75 منطبقة) فلا يصله
+    // نظر؛ تحويله BS (أمامي+ظهر+طرفان، 8 بدل 10) يوفر
+    // -2/لوح: 60 لوحًا = -120 مثلث chunk/Low بصفر تغيير
+    // مرئي، بنفس ثمن 22:45 المعلن (خامة فتحات وحجب 170م).
     for (const u of [-2.8, 2.8])
-      B(u, 0, 1.45, .05, 1.9, 1.5, new THREE.Color(0x9fc6c2)); // جانبان
+      BS(u, 0, 1.45, .05, 1.9, 1.5, new THREE.Color(0x9fc6c2)); // جانبان
     // إطارات زجاج (be): قوائم رأسية وأفقية معدنية تقسّم الظهر
     // لثماني خانات + لمعات انعكاس فاتحة مائلة القراءة على الوجه
     // الأمامي، فلا يعود سطحًا تركوازيًا مسطحًا واحدًا.
@@ -6249,7 +6295,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     T(hs.x - 8.45, 8.6, hs.z, .22, 3.4, 1.1, 0xc1272d); // صليب أحمر 3D
     T(hs.x - 8.45, 8.6, hs.z, .22, 1.1, 3.4, 0xc1272d);
     T(hs.x - 9.6, 3.6, hs.z, 2.6, .35, 7.5, 0xc1272d); // مظلة طوارئ
-    for (const dz of [-3.4, 3.4]) T(hs.x - 10.7, 1.8, hs.z + dz, .28, 3.6, .28, 0x90a4ae);
+    // 00:30 تمويل مدفون: سطح عمود مظلة الطوارئ y=3.6 داخل
+    // حجم المظلة (y3.425..3.775) وبصمته داخله؛ جوانب فقط.
+    for (const dz of [-3.4, 3.4]) {
+      pushSideQuads(hs.x - 10.7, 1.8, hs.z + dz, .28, 3.6, .28, 0x90a4ae);
+      landmarkSideQuadBoxes++; }
     T(hs.x - 8.36, 1.55, hs.z, .14, 3.1, 4.6, 0x37474f); // باب زجاجي
     pushFlat(M(hs.x - 11.5, .2, hs.z, 3.4, .05, 8.5), new THREE.Color(0xc1272d)); // حارة إسعاف
     // 19:30 مهبط السطح وأشرطة H حُذفا تمويلًا (-38 chunk/Low):
@@ -6265,7 +6315,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       for (const side of [-1, 1]) {
         const px = alongX ? g.x + side * 8.6 : g.x;
         const pz = alongX ? g.z : g.z + side * 8.6;
-        T(px, 3.6, pz, 1.6, 7.2, 1.6, sand);
+        // 00:30 تمويل مدفون: سطح عمود البوابة y=7.2 منطبق
+        // على قاع تاجه الأوسع (2.1x2.1) وبصمته 1.6x1.6
+        // داخله؛ جوانب quads فقط: 6 أعمدة = -12 مثلث.
+        pushSideQuads(px, 3.6, pz, 1.6, 7.2, 1.6, sand);
+        landmarkSideQuadBoxes++;
         T(px, 7.55, pz, 2.1, .7, 2.1, g.color);
         T(px, 8.45, pz, 1.15, 1.15, 1.15, teal, 0, Math.PI / 4);
       }
@@ -6279,7 +6333,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     T(60, 5.28, -30, 27, .18, 3.5, steel);
     for (const dz of [-1.5, 1.5]) {
       T(60, 6.75, -30 + dz, 27, .1, .1, steel);
-      for (let x = 47.5; x <= 72.5; x += 2.5) T(x, 6.3, -30 + dz, .09, .95, .09, steel);
+      // 00:30 تمويل مدفون: قمة قائمة الدرابزين 6.775 داخل
+      // القضيب العلوي (y6.7..6.8) وقاعها 5.825 داخل سطح
+      // الكوبري (y5.35..5.85)؛ جوانب quads فقط:
+      // 22 قائمة = -44 مثلث chunk/Low بصفر تغيير مرئي.
+      for (let x = 47.5; x <= 72.5; x += 2.5) {
+        pushSideQuads(x, 6.3, -30 + dz, .09, .95, .09, steel);
+        landmarkSideQuadBoxes++; }
     }
     for (const px of [52.2, 67.8]) T(px, 2.65, -30, 1.1, 5.3, 2.6, 0x90a4ae);
     for (const side of [-1, 1]) for (let i = 0; i < 9; i++)
@@ -6785,7 +6845,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // 22:30 وجه خد داخلي عند +-1.592 (188 بلكونة x خدّين)
     // 22:45 باب بلكونة الشريط: إطار منقول 174 + مقبض 188
     balconyDoorFrameMovedLow, balconyDoorHandlesLow, balconyRailCopingLow, busStopGlassFrameQuadBoxes,
-    balconyRailEndStripLow, balconyRailInnerLow,
+    balconyRailEndStripLow, balconyRailInnerLow, balconyFloor23UnderLow,
     balconyCheekInnerU: 1.592,
     balconyCheekInnerLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
@@ -6834,7 +6894,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     landmarkTrimBoxes, landmarkQuads, balconyLowQuads,
 
     landmarks: [MOSQUE.name, HOSPITAL.name, ...GATES.map(g => g.name)],
-    landmarkBoxes, landmarkTris: landmarkBoxes * 10,
+    landmarkBoxes, landmarkSideQuadBoxes,
+    landmarkTris: landmarkBoxes * 10 + landmarkSideQuadBoxes * 8, // 00:30 جوانب فقط مدفونة السطح
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
     shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, shopBladeArmLen: .81, shopBladePanelLen: .8, shopBladeArmTip: .79, shopBladeArmRoot: -.02, shopBladeScrewsPerPanel: 4, identityFlatSegs, shopShuttersClosed, shopShuttersHalf, shopShutterClosedBottomY: .18, shopShutterHalfBottomY: 1.42, shopShutterTopY: 2.95, shopShutterClosedSlats: 30, shopShutterHalfSlats: 17, shopShutterLockY: .29, shopInteriorStretchAfterMax: +shopInteriorStretchAfterMax.toFixed(3), shopInteriorRepeatMax: +shopInteriorRepeatMax.toFixed(3), shopInteriorFridgeMaxW: 1.66, // 17:45 قاع الشيش المقفول على الرصيف وقفله على قضيب القاع // 17:00 تحت قاع العارضة 3.22
