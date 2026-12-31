@@ -1281,7 +1281,7 @@
 
 <script>
 /* r257 فوق r256-shahd-1957 وباقة bq تمارا: بورتريه قصير لا يدفن قبول العرض، مودات لاندسكيب 3 أعمدة فعلًا ووصفها ظاهر، استراحة من أولها وTab مرئي، بنزين+فرامل تثبيت وفرامل يد تقطع الدفع، كيبورد مشي زي اللمس، بلا إغلاق قبل لعب حي وحكم سيف */
-const BUILD_STAMP = 'build r259-shahd-2012 · 2026-12-31'; // r259/shahd-2012 فوق r258/tamer-2019: تصحيح قياس build في ركوع fixing (النحيف سليم والممتلئ يغوص -8.3مم) وتعويض runtime للممتلئ فقط، بلا إغلاق قبل لعب حي وحكم سيف // r258/tamer-2019 فوق r257: نور فرملة المركون/المطفي مطفي صراحة ووقوف متصل >30ث يحرر النور (أطول وقوف أسطول مقاس 22ث فلا مساس بوقوف إشارة)، رد توحة seq1247، بلا إغلاق قبل لعب حي وحكم سيف؛ قبلها r257 توحة فوق r256-shahd-1957 وباقة bq تمارا؛ قبلها r255/tamer-1949 فوق r254: نور فرملة مرور بهيستيريسيس -0.6/-0.25 (موتوسيكل -0.4/-0.15) وحد إضاءة أدنى وتنعيم خطي وولعة وقوف speed<0.3 وقاعدة ليلية زي اللاعب، كان الواقف عند إشارة نوره مطفي 99-100% من وقوفه، بلا إغلاق قبل لعب حي وحكم سيف /* // r254 فوق r253: استعادة إصلاحات r250 اللي مسحها دريناج مبني على نسخة أقدم + بورتريه قصير وراديو يرجع وفرامل مسموعة من 12 عدسة توحة، مع حدث عبور الأغطية r252 وركوع شهد r253 محفوظين، بلا إغلاق قبل لعب حي وحكم سيف
+const BUILD_STAMP = 'build r260-tamer-2034 · 2026-12-31'; // r260/tamer-2034 فوق r259 وباقة br تمارا: تصفير نور فرملة المرور لحظة إخفائها بالـcull فلا ترجع بنور مجمد (مقاس 0.917 أول فريم راجع متسارعة)، stoppedFor محفوظ وقاعدة ذيل واحدة، بلا إغلاق قبل لعب حي وحكم سيف // r259/shahd-2012 فوق r258/tamer-2019: تصحيح قياس build في ركوع fixing (النحيف سليم والممتلئ يغوص -8.3مم) وتعويض runtime للممتلئ فقط، بلا إغلاق قبل لعب حي وحكم سيف // r258/tamer-2019 فوق r257: نور فرملة المركون/المطفي مطفي صراحة ووقوف متصل >30ث يحرر النور (أطول وقوف أسطول مقاس 22ث فلا مساس بوقوف إشارة)، رد توحة seq1247، بلا إغلاق قبل لعب حي وحكم سيف؛ قبلها r257 توحة فوق r256-shahd-1957 وباقة bq تمارا؛ قبلها r255/tamer-1949 فوق r254: نور فرملة مرور بهيستيريسيس -0.6/-0.25 (موتوسيكل -0.4/-0.15) وحد إضاءة أدنى وتنعيم خطي وولعة وقوف speed<0.3 وقاعدة ليلية زي اللاعب، كان الواقف عند إشارة نوره مطفي 99-100% من وقوفه، بلا إغلاق قبل لعب حي وحكم سيف /* // r254 فوق r253: استعادة إصلاحات r250 اللي مسحها دريناج مبني على نسخة أقدم + بورتريه قصير وراديو يرجع وفرامل مسموعة من 12 عدسة توحة، مع حدث عبور الأغطية r252 وركوع شهد r253 محفوظين، بلا إغلاق قبل لعب حي وحكم سيف
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1343,7 +1343,7 @@ import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_
 import { bumpPoseAt, createBumpState, stepBumpPose, bumpWheelTravel, bumpImpactRate, BUMP_IMPACT, createDrainageCrossingState, stepDrainageCrossing } from './src/vehicles/speed-bump.mjs'; // r252 حدث عبور الأغطية // مطبات: ارتفاع عند العجل الأربع + سفر تعليق (تامر، رد seq874/891)
 import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466)
 import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, shouldPlanStop, stopApproachCap } from './src/vehicles/microbus-boarding.mjs'; // وقفة ميكروباص: ركاب يركبون/ينزلون بصريًا للقريب بس
-import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition, signalFor, signalBlink, brakeLightStep } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
+import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition, signalFor, signalBlink, brakeLightStep, parkBrakeLight, brakeTailEmissive } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor, duskStep, poolVertexColors } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { planCrosswalkMarkings, planMinimapStatic, planMainStreetMarkings } from './src/roads/markings.mjs';
@@ -5338,8 +5338,8 @@ function step(dt) {
     // r255 هيستيريسيس+تنعيم+وقوف (brakeLightStep) وقاعدة ليلية
     // زي تاكسي اللاعب (.35+.45*dusk) وذروة 2.4 لا تتجاوزها
     t._brake = brakeLightStep(t._brake, tAccel, t.vehicle.speed, dt, t.type, { parked: t._off222 === true }); // r258 مركون/غير نشط لا يولع، ووقوف >30ث يحرر النور
-    if (t.mesh.userData.tailMat) { const dk = window.__tamaraDusk ?? 0;
-      t.mesh.userData.tailMat.emissiveIntensity = (.35 + .45 * dk) + (2.05 - .45 * dk) * t._brake.level; }
+    if (t.mesh.userData.tailMat)
+      t.mesh.userData.tailMat.emissiveIntensity = brakeTailEmissive(t._brake.level, window.__tamaraDusk ?? 0); // r260 قاعدة واحدة
     { // غماز المرور: جهة اللفة المختارة قبل التقاطع وطول القوس،
       // ميكروباص بيهدي لوقفة يغمز يمين وبابه مفتوح انتظار (hazard).
       // طور لكل عربية من رقمها فلا يومض الأسطول كله معًا.
@@ -6226,7 +6226,10 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     activeTraffic222 = traffic.filter((t, i) => tAct222.has(i));
     activeWalkers222 = walkers.filter((w, i) => wAct222.has(i));
     activeVehicles222 = activeTraffic222.map(t => t.vehicle);
-    traffic.forEach((t, i) => { t._off222 = !tAct222.has(i); t.mesh.visible = tAct222.has(i) && tDist222[i] < carR;
+    traffic.forEach((t, i) => { const wasOff260 = t._off222 === true; t._off222 = !tAct222.has(i);
+      if (t._off222 && !wasOff260) { t._brake = parkBrakeLight(t._brake); // r260 نور مجمد لا يرجع مع العربية
+        if (t.mesh.userData.tailMat) t.mesh.userData.tailMat.emissiveIntensity = brakeTailEmissive(0, window.__tamaraDusk ?? 0); }
+      t.mesh.visible = tAct222.has(i) && tDist222[i] < carR;
       if (t.mesh.visible) { const cx = t.mesh.position.x - camera.position.x, cz = t.mesh.position.z - camera.position.z;
         const camDist = Math.sqrt(cx*cx + cz*cz);
         const far = t.mesh.userData.setFarDetail?.(camDist); // r205 بعد 30م: Mesh مدمج واحد بدل 8-11 (LOW_LOD.trafficFarOnM=30)
