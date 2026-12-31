@@ -1129,7 +1129,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r205 · 2026-12-31'; // r205 شهد فوق r204: انحناء رفع ووش هدف للبطل (توحة seq1014)
+const BUILD_STAMP = 'build r206 · 2026-12-31'; // r206 سفر فعلي أثناء فرملة المشاة بدل تجميد موضع من الكشف // r205 شهد فوق r204: انحناء رفع ووش هدف للبطل (توحة seq1014)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1181,7 +1181,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedClearanceBlock, pedBrakeSpeed, collideEscapeSteer, nextAutoQuality } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, collideEscapeSteer, nextAutoQuality } from './src/vehicles/drive-assist.mjs';
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar, buildGearLever, updateGearLever as updateGateLever, STEERING_WHEEL_SIGN } from './src/vehicles/car_model.mjs';
@@ -4692,17 +4692,22 @@ function step(dt) {
       const fx = -Math.sin(player.heading), fz = -Math.cos(player.heading);
       let pedHit = false;
       const intended162 = gas ? 1 : brake ? -1 : Math.sign(player.speed);
+      let pedAhead206 = Infinity; // r206 أقرب حابس على اتجاه الحركة: يقرر تجميد الموضع أو سفر الفرملة
       const testPed = (x, z) => { const dx = x - player.pos.x, dz = z - player.pos.z;
         const along162 = dx * fx + dz * fz, side162 = dx * fz - dz * fx;
-        return pedBlocksDrive(along162, side162, intended162, player.speed)
-          || pedClearanceBlock(along162, side162, intended162, player.speed); }; // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
+        const driveHit206 = pedBlocksDrive(along162, side162, intended162, player.speed);
+        const hit206 = driveHit206
+          || pedClearanceBlock(along162, side162, intended162, player.speed);
+        if (driveHit206 && intended162 !== 0) // خلوص جانبي عند وقوف لا يدخل حساب الأقرب
+          pedAhead206 = Math.min(pedAhead206, along162 * intended162);
+        return hit206; }; // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
-      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlocker197 = w; break; }
+      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlocker197 ??= w; } // r206 فحص الكل: الأقرب يحكم التجميد لا أول القائمة
 
-      if (!pedHit) for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
-        if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlocker197 = m; break; } // r199 راكب الوقفة يوسّع زي الماشي، كان حبسًا بلا مخرج
+      for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
+        if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlocker197 ??= m; } // r199 راكب الوقفة يوسّع زي الماشي، كان حبسًا بلا مخرج
       { const ap = activePassengerPos();
-        if (!pedHit && ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z)) pedHit = true; }
+        if (ap && Math.abs(player.speed) > .35 && testPed(ap.x, ap.z)) pedHit = true; }
       // r198/r199 بنزين مطوّل سرعة0: الواقف قدام التاكسي (ماشي أو راكب
       // وقفة) يوسّع جانبيًا بعد ثانية دعس بدل حبس أبدي، بإعلان مرة واحدة.
       { const bp199 = pedBlocker197?.mesh?.position ?? pedBlocker197?.position;
@@ -4722,11 +4727,14 @@ function step(dt) {
         // بدل 8 ثابتة (seq999)؛ مدى الكشف من مسافة وقوف البروفايل نفسه
         // + هامش 1م + خطوة متأخرة 1/30، وdt كبير يتقسم خطوات فرعية.
         // عند الوقوف تقريبًا تثبيت صلب حتى لا تزحف العربية خلال الماشي.
+        const speedBefore206 = player.speed; // شرط تجميد الموضع يقرأ ما قبل الفرملة لا بعدها
         vehicle.speed = Math.abs(player.speed) <= 0.35 ? 0 : pedBrakeSpeed(player.speed, dt);
         player.speed = vehicle.speed;
-        // r199 تصفير السرعة وحده كان يسيب زحف موضع ~9سم/ث خلال جسم
-        // الواقف لحد ما يعديه (محاكاة seq994): ارجع لموضع قبل الخطوة.
-        if (intended162 !== 0) { vehicle.x = prevX; vehicle.z = prevZ; player.pos.set(prevX, 0, prevZ); }
+        // r206 إرجاع الموضع كل خطوة (r199) كان يلغي سفر بروفايل r202:
+        // السرعة تنخفض في العداد والعربية شبه مجمدة من لحظة الكشف.
+        // السفر هو الفرملة المتدرجة؛ التجميد قرب الوقوف (ضد زحف r199
+        // ~9سم/ث خلال الجسم) أو عند فجوة صدام 1م فقط (دخول متأخر).
+        if (intended162 !== 0 && pedBrakeHoldPosition(speedBefore206, pedAhead206)) { vehicle.x = prevX; vehicle.z = prevZ; player.pos.set(prevX, 0, prevZ); }
         if (pedHitCd <= 0) { pedHitCd = 1.2; game.comfort = clamp(game.comfort - 18, 0, 100);
           slice?.sfx?.('crash'); toast('حاسب! كنت هتخبط حد ماشي 🚶'); }
       }
