@@ -28,6 +28,13 @@ for (const [name, patch] of [
   ["NaN speed", { speed: NaN }], ["NaN dist", { dist: NaN }],
 ]) check(`gate rejects ${name}`, !boardingEligible({ ...base, ...patch }).ok);
 check("near radius is the pooled-visual cap", MICROBUS_DOOR.nearM <= 30);
+check("gate rejects reversing + negative dist + null host object",
+  !boardingEligible({ ...base, speed: -5 }).ok &&
+  !boardingEligible({ ...base, dist: -100 }).ok &&
+  !boardingEligible(null).ok && !shouldPlanStop(null) &&
+  createBoardingPlan(null).boarders === 1);
+check("approach cap: Infinity remaining is no practical cap, not a freeze",
+  stopApproachCap(Infinity) > 10 && Number.isFinite(stopApproachCap(Infinity)));
 
 /* ---- planned stop: moving bus decelerates near the actor ---- */
 {
@@ -94,6 +101,14 @@ for (const boarders of [1, 2]) {
     plan.boarders === 1 && s.people.every(p => Number.isFinite(p.x + p.y + p.z)));
   check("boarders capped at pool size",
     createBoardingPlan({ boarders: 9 }).boarders === 2);
+  const p2 = createBoardingPlan({ boarders: 2 });
+  const justBefore = sampleBoarding(p2, p2.duration - 0.01);
+  const after = sampleBoarding(p2, p2.duration + 5);
+  check("walk dist never jumps backwards at done (gait phase continuity)",
+    after.people.every((person, i) => person.dist >= justBefore.people[i].dist - 1e-9));
+  const inf = sampleBoarding(p2, Infinity);
+  check("t=Infinity samples the finished plan, door shut",
+    inf.done && !inf.hold && inf.door01 === 0);
 }
 
 /* ---- doorway is a real opening in the shell ---- */

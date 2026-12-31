@@ -42,7 +42,8 @@ export const PASSENGER_VOICE_PHRASES = Object.freeze(Object.keys(PHRASES));
 export function planPassengerVoice(id, kind = "sample") {
   const opt = PASSENGER_VOICE_OPTIONS.find(o => o.id === id);
   if (!opt || opt.id === "none") return null;
-  const phrase = PHRASES[kind] ?? PHRASES.sample;
+  // hasOwn: kind='__proto__'/'constructor' كان يرجع كائن/دالة موروثة ويرمي على .map
+  const phrase = Object.hasOwn(PHRASES, kind) ? PHRASES[kind] : PHRASES.sample;
   const syllable = 0.17 / opt.rate;
   let delay = 0;
   const plan = phrase.map(([mult, len], i) => {
@@ -61,7 +62,7 @@ export function planPassengerVoice(id, kind = "sample") {
       wobble: opt.wobble ?? 0,
     };
     delay += dur + 0.035 / opt.rate;
-    return row;
+    return Object.freeze(row); // العينة حتمية: صف معدل من مستدعي لا يغير اللي سيف يسمعه
   });
   return Object.freeze(plan);
 }

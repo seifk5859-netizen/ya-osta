@@ -64,6 +64,7 @@ assert.ok(Number.isFinite(PASSENGER_LOOKS[0].opts.beard), 'الحاج محمود
 for (const bad of [-1, 6, 99, NaN, 1.5, '2', null, undefined])
   assert.strictEqual(passengerLook(bad), null, `idx فاسد ${bad}`);
 assert.ok(passengerLook(0, 'junk').height > 0, 'extra فاسد');
+assert.ok(!('0' in passengerLook(0, ['low'])), 'extra مصفوفة لا تلوث الخيارات');
 assert.strictEqual(passengerEntry(99), null);
 assert.strictEqual(passengerEntry('2'), null, 'idx نصي لا يُكرَه');
 /* الحاج وأم كريم نفس شخصيتي الطاقم: castId لقمع التوأم أثناء المشوار */

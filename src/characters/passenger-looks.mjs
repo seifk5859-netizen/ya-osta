@@ -50,5 +50,5 @@ export function passengerLook(idx, extra = {}) {
   const entry = passengerEntry(idx);
   if (!entry) return null;
   return { ...entry.opts,
-    ...(extra && typeof extra === 'object' ? extra : {}) };
+    ...(extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {}) };
 }

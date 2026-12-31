@@ -40,12 +40,15 @@ const smooth = v => { const t = clamp01(v); return t * t * (3 - 2 * t); };
  * string for diagnostics; ok=true only when every gate passes.
  */
 export function boardingEligible(o = {}) {
+  o = o && typeof o === "object" ? o : {}; // null من المضيف لا يرمي
   const fail = reason => ({ ok: false, reason });
   if (o.type !== "microbus") return fail("type");
   if (o.active) return fail("active");            // one stop at a time
-  if (!(fin(o.speed, 99) < 0.3)) return fail("rolling");
+  // abs: سرعة سالبة (رجوع للخلف) كانت تعدي كبوابة وقوف والباب يفتح متحركًا
+  if (!(Math.abs(fin(o.speed, 99)) < 0.3)) return fail("rolling");
   if (!(fin(o.dwell) > 0.6)) return fail("dwell");
-  if (!(fin(o.dist, 1e9) <= MICROBUS_DOOR.nearM)) return fail("far");
+  const dist = fin(o.dist, 1e9);
+  if (!(dist >= 0 && dist <= MICROBUS_DOOR.nearM)) return fail("far");
   if (o.turning) return fail("turning");
   const len = fin(o.edgeLength, 60), s = fin(o.edgeS, -1);
   if (!(s > 11 && s < len - 11)) return fail("intersection");
@@ -103,7 +106,11 @@ function samplePath(path, t) {
   }
   return { x: last[0], y: last[1], z: last[2],
     heading: last[3] === "sit" ? Math.PI : Math.atan2(last[0] - 3.55, 0.001),
-    pose: poseOf(last), dist: path.segs.at(-1)?.d0 ?? 0, duck: 0, done: true };
+    // dist النهاية = بداية آخر مقطع + طوله: كان d0 وحده (4.88 للنازل
+    // بدل 19.38) فقفز طور المشي للخلف عند done لو المضيف عيّن بعد النهاية
+    pose: poseOf(last),
+    dist: (path.segs.at(-1)?.d0 ?? 0) + (path.segs.at(-1)?.d ?? 0),
+    duck: 0, done: true };
 }
 
 /**
@@ -115,6 +122,7 @@ function samplePath(path, t) {
  * first (Egyptian microbus order), then boarding, door closes.
  */
 export function createBoardingPlan(o = {}) {
+  o = o && typeof o === "object" ? o : {};
   const boarders = Math.max(1, Math.min(2, Math.floor(fin(o.boarders, 1)) || 1));
   const dir = o.spawnDir === -1 ? -1 : 1;
   const D = MICROBUS_DOOR;
@@ -170,7 +178,8 @@ export function createBoardingPlan(o = {}) {
 
 /** Sample the plan at t seconds: door amount, bus hold, people. */
 export function sampleBoarding(plan, t) {
-  const time = Math.max(0, fin(t));
+  // t=Infinity (فريم فاسد) = نهاية الخطة وباب مقفول، لا رجوع لزمن صفر وباب يفتح من جديد
+  const time = t === Infinity ? fin(plan?.duration) : Math.max(0, fin(t));
   const door01 = time < plan.doorOpenAt ? 0
     : time < plan.doorCloseAt
       ? smooth((time - plan.doorOpenAt) / plan.doorOpenDur)
@@ -198,6 +207,7 @@ export function sampleBoarding(plan, t) {
  * already behind the bus, and never during cooldown/another stop.
  */
 export function shouldPlanStop(o = {}) {
+  o = o && typeof o === "object" ? o : {};
   if (o.type !== "microbus" || o.active || o.turning) return false;
   const speed = fin(o.speed, 0), dist = fin(o.dist, 1e9);
   if (!(speed > 1 && speed < 11)) return false;
@@ -212,6 +222,9 @@ export function shouldPlanStop(o = {}) {
 
 /** Speed cap while approaching a planned stop point (m/s). */
 export function stopApproachCap(remainingM) {
-  const r = Math.max(0, fin(remainingM));
+  // Infinity = باقي كتير فلا سقف عملي، لا صفر يجمّد الميكروباص مكانه؛
+  // والسقف نفسه محدود (60م) فلا يسمّم سرعة المضيف بقيمة لا نهائية
+  const r = remainingM === Infinity ? 60
+    : Math.min(60, Math.max(0, fin(remainingM)));
   return r < 0.25 ? 0 : Math.sqrt(2 * 1.8 * r);
 }

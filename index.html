@@ -687,7 +687,7 @@
   <h2>📱 موبايل الأسطى</h2>
   <div class="app" id="jobApp">🚖 <b>شغلانة دلوقتي:</b> <span id="jobText">راكب مستنيك</span></div>
   <div class="app" id="storyApp">📖 <b id="storyPhoneTitle">حكاية الوردية:</b> <span id="storyPhoneText">بنحمّل فصلك…</span><br><span id="storyPhoneGoal"></span><div class="ya-prepbar" role="progressbar" aria-label="تقدم الفصل الجاي في حكاية الوردية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storyPhoneBarWrap"><i id="storyPhoneBar" style="width:0%"></i></div><button type="button" class="ya-journalBtn" id="journalPhoneBtn" aria-expanded="false" aria-controls="journalPhone">📚 دفتر الوردية: كل الفصول</button><div class="ya-journal" id="journalPhone" hidden></div></div>
-  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل ثم تدريب ورديتهما بالتاكسي شغالين، وسواقتهما نفسها لسه بتتبني.</span><div id="prepPhoneGoal"></div><div id="prepStatusPhone"></div><div id="prepNextPhone"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div><div id="modesPhoneLines"></div></div>
+  <div class="app" id="modesApp">🎮 <b>المودات:</b> <span id="modesPhoneText">تاكسي ودليفري شغالين — معاينة خطوط الأتوبيس ومسارات النقل ثم تدريب ورديتهما بالتاكسي شغالين، وسواقتهما نفسها لسه بتتبني.</span><div id="prepPhoneGoal"></div><div id="prepStatusPhone"></div><div id="prepNextPhone"></div><div class="ya-choices" id="busChoicesPhone" aria-label="اختيار خط أتوبيس لمعاينته أو تدريب ورديته بالتاكسي"></div><div class="ya-choices" id="truckChoicesPhone" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div><div class="ya-choices" id="motoChoicesPhone" aria-label="اختيار مسار موتوسيكل لمعاينته بالتاكسي"></div><div id="modesPhoneLines"></div></div>
   <div class="app" id="familyApp">👨‍👩‍👧 <b>البيت:</b> محتاجين طلبات بـ <b id="familyNeed">180 ج</b><br>
     <button type="button" id="payFamily">ابعت طلبات البيت</button></div>
   <div class="app" id="neighborApp">🏢 <b>جيران العمارة:</b> <span id="neighborText">بنبص مين في المدخل…</span>
@@ -741,6 +741,10 @@
       <p id="truckPrepText">اختار حمولة وعاين مسارها بالتاكسي من التحميل للتسليم، وبعدها يفتح تدريب ورديتها بالتاكسي — سواقة النقل نفسها لسه بيتبني ومش قابلة للعب.</p>
       <div class="ya-prepbar" role="progressbar" aria-label="تقدم تحضير النقل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="truckPrepBarWrap"><i id="truckPrepBar" style="width:0%"></i></div>
       <div class="ya-choices" id="truckChoices" aria-label="اختيار حمولة نقل لمعاينة مسارها أو تدريب ورديتها بالتاكسي"></div></section>
+    <section class="ya-mode"><h2>🏍️ موتوسيكل <span class="ya-badge prep">تحضير — مش قابل للعب لسه</span></h2>
+      <p id="motoPrepText">اختار مسار توصيل سريع وعاين استلامه وتسليمه بالتاكسي — سواقة الموتوسيكل نفسها لسه بتتبني ومش قابلة للعب.</p>
+      <div class="ya-prepbar" role="progressbar" aria-label="تقدم تحضير الموتوسيكل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="motoPrepBarWrap"><i id="motoPrepBar" style="width:0%"></i></div>
+      <div class="ya-choices" id="motoChoices" aria-label="اختيار مسار موتوسيكل لمعاينته بالتاكسي"></div></section>
   </div>
   <p>🎥 C كاميرا (منها المقصورة) • R راديو العربية • الفتيس المانويل من إعدادات الموبايل: Q/E أو أزرار −/+ للغيار بمؤشر واحد (دبرياش لحظي تلقائي)</p>
   <p>📱 على الموبايل: أزرار التوجيه والبنزين والفرامل على الشاشة، اسحب على الشاشة للنظر، وزر التفاعل كابشنه بيتغير حسب اللي جنبك (انزل/اركب/فوّل/اشتري)، وزر الموبايل فوق على الشمال</p>
@@ -754,7 +758,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r150 · 2026-12-31'; // lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 فوق وردية ليل r149 وتوحة r148: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r151 · 2026-12-31'; // lensFix150 actSuspend146 alertSuspend145 warnSuspend144 commentSwallow142 confirmSettingsTouch141 فوق وردية ليل r149 وتوحة r148: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -782,7 +786,8 @@ setTimeout(touhaWatchdog, 60000); // r73 زر بدء ميت بلا تفسير ل
 <script type="module">
 import * as THREE from 'three';
 import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توحة كاملة: لمس + موبايل + إعدادات
-import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal } from './src/modes/modes-story.mjs'; // مودات صادقة: معاينة ثم تدريب وردية بالتاكسي + هدف واحد ثابت معلن، سواقة أتوبيس/نقل تحضير + قصة تقدمية
+import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal } from './src/modes/modes-story.mjs';
+import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة مسارات بالتاكسي، السواقة نفسها لسه بتتبني // مودات صادقة: معاينة ثم تدريب وردية بالتاكسي + هدف واحد ثابت معلن، سواقة أتوبيس/نقل تحضير + قصة تقدمية
 import { createVehicle, stepVehicle, tankLiters } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر
 import { sequentialShift, driveBlockReason, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane } from './src/vehicles/drive-assist.mjs';
 import { buildCar } from './src/vehicles/car_model.mjs';
@@ -1953,6 +1958,7 @@ const game = {
   lastInstallmentDay: Math.floor(snum(save.lastInstallmentDay, 0, 0, 5e7)),
   storyChapter: Math.floor(snum(save.storyChapter, 0, 0, 10)), // فصل القصة لا يتراجع للراجع
   prep: sanitizePrep(save.prep), // اختيار خط/حمولة وتقدم معاينتهما محفوظان ومنقيان
+  motoPrep: sanitizeMotorcyclePrep(save.motoPrep), // معاينة مسارات موتوسيكل بالتاكسي محفوظة ومنقاة
   storyFamilyDays: Math.floor(snum(save.storyFamilyDays, 0, 0, 1e6)),
   storyFamilyDay: Math.floor(snum(save.storyFamilyDay, 0, 0, 5e7)),
 };
@@ -2322,6 +2328,7 @@ function payloadBody() {
     lastInstallmentDay: Math.floor(clean(game.lastInstallmentDay, 'lastInstallmentDay', 0, 0, 5e7)),
     storyChapter: Math.floor(clean(game.storyChapter, 'storyChapter', 0, 0, 10)),
     prep: sanitizePrep(game.prep), // اختيار/تقدم/إتمام المعاينة يسافر مع الحفظ منقى
+    motoPrep: sanitizeMotorcyclePrep(game.motoPrep),
     storyFamilyDays: Math.floor(clean(game.storyFamilyDays, 'storyFamilyDays', 0, 0, 1e6)),
     storyFamilyDay: Math.floor(clean(game.storyFamilyDay, 'storyFamilyDay', 0, 0, 5e7)),
     trip,
@@ -2449,12 +2456,12 @@ let storySig = '';
    في الهدف والشعاع والمينيماب والسهم، والمعاينة تكمّل بين المشاوير. */
 function showPrepObjectiveIfIdle() {
   if (!game.started || game.passenger || heroMode !== 'drive') return false;
-  const t = prepTarget(game.prep);
+  const t = prepTarget(game.prep) || motorcycleTarget(game.motoPrep);
   if (!t) { hideBeacon(); $('objective').textContent = '🚖 مستني عرض راكب أو دليفري على الموبايل…';
-    $('jobText').textContent = prepGoalText(game.prep); return false; } // معاينة واقفة مؤقتًا: نص الشغلانة يقول كده لا هدف قديم
-  setBeacon(t, t.kind === 'bus' ? 0xffb300 : 0x4dd0e1);
+    $('jobText').textContent = prepGoalText(game.prep) + ' ' + motorcycleGoalText(game.motoPrep); return false; }
+  setBeacon(t, t.kind === 'bus' ? 0xffb300 : t.kind === 'motorcycle' ? 0xff7043 : 0x4dd0e1);
   $('objective').textContent = t.objective + ' — أو اقبل عرض راكب من الموبايل';
-  $('jobText').textContent = prepGoalText(game.prep);
+  $('jobText').textContent = t.kind === 'motorcycle' ? motorcycleGoalText(game.motoPrep) : prepGoalText(game.prep);
   return true;
 }
 function choosePrep(kind, id) {
@@ -2468,6 +2475,42 @@ function choosePrep(kind, id) {
   toastSaved(saved, !t && game.prep.active === 'none'
     ? '⏸️ وقّفت المعاينة مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف'
     : `اخترت معاينة ${t ? t.label : ''} ${kind === 'bus' ? '🚌' : '🚚'}${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`);
+}
+function chooseMoto(id) {
+  const next = chooseMotorcycleRoute(game.motoPrep, id);
+  if (!next) return;
+  game.motoPrep = next;
+  const saved = persist();
+  storySig = ''; refreshStoryModes();
+  showPrepObjectiveIfIdle();
+  const t = motorcycleTarget(game.motoPrep);
+  toastSaved(saved, !t && game.motoPrep.active === 'none'
+    ? '⏸️ وقّفت معاينة مسار الموتوسيكل مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف'
+    : `اخترت معاينة ${t ? t.label : ''} 🏍️ بالتاكسي (مش سواقة موتوسيكل)${game.passenger ? ' — هتظهر كهدف بعد المشوار الحالي' : game.started ? ' — الهدف والشعاع عليها دلوقتي' : ' — هتبدأ معاك أول الوردية'}`);
+}
+function buildMotoChoices(boxId) {
+  const box = $(boxId); if (!box) return;
+  if (box.childElementCount !== MOTORCYCLE_ROUTES.length) {
+    box.replaceChildren();
+    for (const route of MOTORCYCLE_ROUTES) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.motoId = route.id;
+      b.onclick = () => chooseMoto(route.id);
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const route = MOTORCYCLE_ROUTES.find(r => r.id === b.dataset.motoId);
+    const chosen = game.motoPrep.routeId === route.id;
+    const pressed = chosen && game.motoPrep.active === 'motorcycle';
+    const label = chosen && game.motoPrep.active === 'none'
+      ? `⏸️ مسار ${route.name} واقف مؤقتًا عند ${game.motoPrep.stage === 'dropoff' ? 'التسليم' : 'الاستلام'} — دوس للاستئناف`
+      : `🏍️ عاين ${route.name} بالتاكسي — ${route.from} ← ${route.to} • ${Math.round(motorcycleRouteMeters(route))}م • ${route.kg}كجم${route.fragile ? ' قابل للكسر' : ''} • بدل أول إتمام ${motorcycleSurveyReward(route)}ج`
+      + (game.motoPrep.done[route.id] ? ' • اتعاين ✅' : '')
+      + (pressed ? ` • جارٍ: ${game.motoPrep.stage === 'dropoff' ? 'رايح التسليم' : 'رايح الاستلام'} — دوس للإيقاف المؤقت` : '');
+    if (b.textContent !== label) b.textContent = label;
+    b.setAttribute('aria-pressed', String(pressed));
+  }
 }
 function trainPrep(kind, id) { // تدريب وردية بالتاكسي بعد معاينة الخط/الحمولة: دوسة تبدأ ودوسة تلغي
   const active = game.prep.train?.kind === kind && game.prep.train?.id === id;
@@ -2500,6 +2543,9 @@ function refreshPrepMarkers() {
   const load = pts.length ? null : TRUCK_LOADS.find(l => l.id === game.prep.truckLoadId);
   if (load) pts.push({ ...load.fromPoint, color: game.prep.truckStage === 'dropoff' ? 0x66bb6a : 0x4dd0e1 },
     { ...load.toPoint, color: game.prep.truckStage === 'dropoff' ? 0x4dd0e1 : 0x90a4ae });
+  const moto = pts.length ? null : MOTORCYCLE_ROUTES.find(r => r.id === game.motoPrep.routeId);
+  if (moto) pts.push({ ...moto.fromPoint, color: game.motoPrep.stage === 'dropoff' ? 0x66bb6a : 0xff7043 },
+    { ...moto.toPoint, color: game.motoPrep.stage === 'dropoff' ? 0xff7043 : 0x90a4ae });
   const n = Math.min(pts.length, 8);
   for (let i = 0; i < n; i++) {
     prepDummy.rotation.set(0, 0, 0);
@@ -2615,7 +2661,8 @@ function refreshStoryModes() {
     if (game.started) { persist(); toast(`📖 فصل جديد في حكاية الوردية: «${st.chapter.title}»`); }
   }
   const bus = prepProgress('bus', stats), truck = prepProgress('truck', stats);
-  const sig = [st.index, st.dayLine, st.goal, bus.pct, truck.pct, game.trips, Math.floor(game.money), game.rating.toFixed(1), game.storyFamilyDays, JSON.stringify(game.prep)].join('|'); // أرقام التحضير واختيار/تقدم المعاينة في التوقيع: اختيار جديد كان يفضل قديمًا في الأزرار والعلامات
+  const moto = motorcyclePrepProgress({ ...stats, routesDone: motorcycleDoneCount(game.motoPrep) });
+  const sig = [st.index, st.dayLine, st.goal, bus.pct, truck.pct, game.trips, Math.floor(game.money), game.rating.toFixed(1), game.storyFamilyDays, JSON.stringify(game.prep), JSON.stringify(game.motoPrep)].join('|'); // أرقام التحضير واختيار/تقدم المعاينة في التوقيع: اختيار جديد كان يفضل قديمًا في الأزرار والعلامات
   if (sig === storySig) return;
   storySig = sig;
   const set = (id, txt) => { const el = $(id); if (el && el.textContent !== txt) el.textContent = txt; };
@@ -2625,21 +2672,23 @@ function refreshStoryModes() {
   set('storyPhoneTitle', `حكاية الوردية — فصل ${st.index + 1}/${st.total} «${st.chapter.title}»: `);
   set('storyPhoneText', st.dayLine);
   set('storyPhoneGoal', '🎯 ' + st.goal);
-  set('prepPhoneGoal', prepGoalText(game.prep));
+  set('prepPhoneGoal', prepGoalText(game.prep) + ' ' + motorcycleGoalText(game.motoPrep));
   const prepText = (prep, noun) => prep.ready
     ? `تحضيرك اكتمل (${prep.doneCount}/${prep.total}) ✅ بس سواقة ${noun} نفسها لسه بتتبني ومش قابلة للعب — أول ما تجهز هتظهر هنا.`
     : `تقدم تحضيرك ${prep.pct}% (${prep.items.map(i => `${i.label} ${i.decimals ? i.current.toFixed(1) : Math.floor(i.current)}/${i.target}${i.done ? ' ✅' : ''}`).join(' • ')}) — وإتمامه لا يفتح سواقة ${noun}، لسه بتتبني.`;
   set('busPrepText', `خطوط على شوارع المدينة فعلًا: ${BUS_LINES.map(l => `${l.name} (${l.stops.length} محطات، ${busRouteMeters(l)}م، تذكرة مخططة ${l.fareEgp}ج)`).join(' • ')}. اختار خطًا وعاينه بالتاكسي محطة محطة، وبعد المعاينة درّب ورديته بالتاكسي (وقوف بزمن ركوب وتذاكر وجدول). ` + prepText(bus, 'الأتوبيس'));
   set('truckPrepText', `حمولات بنقط تحميل/تسليم على شوارع المدينة فعلًا: ${TRUCK_LOADS.map(l => `${l.name} ${l.kg}كجم/${truckRouteMeters(l)}م`).join(' • ')}. اختار حمولة وعاين مسارها بالتاكسي، وبعد المعاينة درّب ورديتها بالتاكسي (زمن تحميل وحالة حمولة). ` + prepText(truck, 'النقل'));
-  for (const [barId, wrapId, prep] of [['busPrepBar', 'busPrepBarWrap', bus], ['truckPrepBar', 'truckPrepBarWrap', truck]]) {
+  set('motoPrepText', `مسارات توصيل سريع بنقط استلام/تسليم على شوارع المدينة فعلًا: ${MOTORCYCLE_ROUTES.map(r => `${r.name} ${r.kg}كجم/${Math.round(motorcycleRouteMeters(r))}م`).join(' • ')}. اختار مسارًا وعاين استلامه وتسليمه بالتاكسي. ` + prepText(moto, 'الموتوسيكل'));
+  for (const [barId, wrapId, prep] of [['busPrepBar', 'busPrepBarWrap', bus], ['truckPrepBar', 'truckPrepBarWrap', truck], ['motoPrepBar', 'motoPrepBarWrap', moto]]) {
     const bar = $(barId), wrap = $(wrapId);
     if (bar) bar.style.width = prep.pct + '%';
     if (wrap) wrap.setAttribute('aria-valuenow', String(prep.pct));
   }
   buildPrepChoices('busChoices', 'bus'); buildPrepChoices('truckChoices', 'truck');
   buildPrepChoices('busChoicesPhone', 'bus'); buildPrepChoices('truckChoicesPhone', 'truck');
+  buildMotoChoices('motoChoices'); buildMotoChoices('motoChoicesPhone');
   refreshPrepMarkers();
-  set('modesPhoneText', MODES.map(m => `${m.icon} ${m.name}: ${m.status === 'playable' ? 'قابل للعب' : `معاينة وتدريب وردية بالتاكسي شغالين، تحضير ${m.id === 'bus' ? bus.pct : truck.pct}% — سواقته مش قابلة للعب لسه`}`).join(' • '));
+  set('modesPhoneText', MODES.map(m => `${m.icon} ${m.name}: ${m.status === 'playable' ? 'قابل للعب' : `معاينة وتدريب وردية بالتاكسي شغالين، تحضير ${m.id === 'bus' ? bus.pct : truck.pct}% — سواقته مش قابلة للعب لسه`}`).join(' • ') + ` • 🏍️ موتوسيكل: معاينة مسارات بالتاكسي شغالة، تحضير ${moto.pct}% — سواقته مش قابلة للعب لسه`);
   const linesBox = $('modesPhoneLines');
   if (linesBox && !linesBox.childElementCount) { // بيانات ثابتة: تبنى مرة واحدة
     for (const line of BUS_LINES) {
@@ -2652,6 +2701,11 @@ function refreshStoryModes() {
       d.textContent = `🚚 ${load.name}: ${load.kg}كجم/${load.m3}م³${load.fragile ? ' قابل للكسر' : ''} — من ${load.from} إلى ${load.to} (${truckRouteMeters(load)}م)، أجر مخطط ${load.payEgp}ج وبدل معاينة أول مرة ${truckSurveyReward(load)}ج`;
       linesBox.appendChild(d);
     }
+    for (const route of MOTORCYCLE_ROUTES) {
+      const d = document.createElement('div'); d.className = 'ya-line';
+      d.textContent = `🏍️ ${route.name}: ${route.kg}كجم${route.fragile ? ' قابل للكسر' : ''} — من ${route.from} إلى ${route.to} (${Math.round(motorcycleRouteMeters(route))}م)، أجر مخطط ${route.payEgp}ج وبدل معاينة أول مرة ${motorcycleSurveyReward(route)}ج`;
+      linesBox.appendChild(d);
+    }
   }
   const pauseStory = $('pauseStory');
   if (pauseStory) pauseStory.textContent = `📖 ${st.headline} — ${st.dayLine} 🎯 ${st.goal} ${prepGoalText(game.prep)}`;
@@ -2661,8 +2715,8 @@ function refreshStoryModes() {
     if (wrap) wrap.setAttribute('aria-valuenow', String(st.progressPct));
   }
   set('prepStatusPhone', prepStatusText(game.prep));
-  set('prepNextPhone', `🚌 تحضير الأتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير النقل ${truck.pct}%: ${truck.nextText}`);
-  set('pauseModes', `🎮 تاكسي ودليفري قابلين للعب • 🚌 تحضير أتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير نقل ${truck.pct}%: ${truck.nextText} • ${prepStatusText(game.prep)} — سواقة الأتوبيس والنقل نفسها لسه بتتبني.`);
+  set('prepNextPhone', `🚌 تحضير الأتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير النقل ${truck.pct}%: ${truck.nextText} • 🏍️ تحضير الموتوسيكل ${moto.pct}%: ${moto.nextText}`);
+  set('pauseModes', `🎮 تاكسي ودليفري قابلين للعب • 🚌 تحضير أتوبيس ${bus.pct}%: ${bus.nextText} • 🚚 تحضير نقل ${truck.pct}%: ${truck.nextText} • 🏍️ تحضير موتوسيكل ${moto.pct}%: ${moto.nextText} • ${prepStatusText(game.prep)} — سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني.`);
   const jSig = [st.index, game.trips, day, doneCounts.total, doneCounts.trainTotal,
     doneCounts.busLinesDone, doneCounts.truckLoadsDone, doneCounts.busTrainDone, doneCounts.truckTrainDone].join('|');
   if (jSig !== journalSig) { journalSig = jSig; buildJournal('journalPhone', stats); buildJournal('journalPause', stats); }
@@ -3835,6 +3889,30 @@ function step(dt) {
       }
     }
   }
+  if (!foot && game.started && !game.passenger && !prepTarget(game.prep)) {
+    const mt = motorcycleTarget(game.motoPrep);
+    if (mt) {
+      const nearMoto = Math.hypot(player.pos.x - mt.x, player.pos.z - mt.z) <= 9;
+      const clearMoto = !nearMoto || segClear(player.pos.x, player.pos.z, mt.x, mt.z);
+      if (nearMoto && Math.abs(player.speed) >= 0.35) {
+        const why = 'اقف خالص عند نقطة معاينة الموتوسيكل عشان تتسجل 🛑';
+        if ($('objective').textContent !== why) $('objective').textContent = why;
+      }
+      const res = checkMotorcycleArrival(game.motoPrep, player.pos, player.speed, { clear: clearMoto, dt });
+      if (!res.advanced && res.dwellPct > 0) {
+        game.motoPrep = res.state;
+        const why = `اثبت واقف عند نقطة معاينة الموتوسيكل… ${res.dwellPct}% 🛑`;
+        if ($('objective').textContent !== why) $('objective').textContent = why;
+      } else if (game.motoPrep.dwell) game.motoPrep = res.state;
+      if (res.advanced) {
+        game.motoPrep = res.state;
+        if (res.rewardEgp > 0) { game.money += res.rewardEgp;
+          slice?.ledger?.('بدل معاينة مسار موتوسيكل', res.rewardEgp); slice?.event?.('fare'); }
+        const savedMoto = persist(); refreshHUD(); showPrepObjectiveIfIdle();
+        toastSaved(savedMoto, res.message);
+      }
+    }
+  }
   step.trainPrevSpeed = player.speed; // سرعة الفريم اللي فات لحساب الفرملة العنيفة في التدريب
   if (foot) updateFootObjective(); // شعاع/هدف حسب بنزين/أكل/تاكسي لا تاكسي دائمًا
   beaconRing.scale.setScalar(1 + Math.sin(performance.now() / 300) * .12);
@@ -4167,7 +4245,7 @@ function animate() {
       fuel: player.fuel, energy: game.energy, damage: player.damage,
       gasPoint: { x: GAS.x + 16, z: GAS.z + 16 },
       foodGoal: foodFt?.kind === 'food' ? foodFt : null, mechanic: mech,
-      prepTarget: prepTarget(game.prep), phoneDead: !!game.phoneDead },
+      prepTarget: prepTarget(game.prep) || motorcycleTarget(game.motoPrep), phoneDead: !!game.phoneDead },
       currentGoal?.key || '');
     if (currentGoal.key !== goalKeyShown) {
       const firstGoal = !goalKeyShown;

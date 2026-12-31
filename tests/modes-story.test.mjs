@@ -242,12 +242,12 @@ check("passenger outranks needs, every goal carries a reason",
 
 // --- UI wiring / honesty / responsive hooks in index.html ---
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-check("start card has 4 mode cards, bus/truck labelled prep driving",
-  (index.match(/class="ya-mode"/g) || []).length === 4 &&
-  (index.match(/تحضير — مش قابل للعب لسه/g) || []).length === 2);
+check("start card has 5 mode cards, bus/truck/motorcycle labelled prep driving",
+  (index.match(/class="ya-mode"/g) || []).length === 5 &&
+  (index.match(/تحضير — مش قابل للعب لسه/g) || []).length === 3);
 check("survey choice offered on start card and phone, driving never claimed",
   index.includes('id="busChoices"') && index.includes('id="truckChoices"') &&
-  index.includes('id="busChoicesPhone"') && index.includes('id="truckChoicesPhone"') &&
+  index.includes('id="busChoicesPhone"') && index.includes('id="truckChoicesPhone"') && index.includes('id="motoChoices"') && index.includes('id="motoChoicesPhone"') && index.includes('سواقة الموتوسيكل نفسها لسه') &&
   index.includes("سواقة الأتوبيس نفسها لسه") && index.includes("سواقة النقل نفسها لسه") &&
   !/اختار الأتوبيس|العب بالأتو|سواقة أتوبيس دلوقتي/.test(index));
 check("story is dynamic (title/body/goal spans + module import)",
@@ -285,7 +285,7 @@ check("minimap never blocks buttons (pointer-events none, below touch cluster)",
 check("charge from zero near taxi, P opens after successful charge",
   index.includes("nearTaxi") && index.includes("دوس P يفتح"));
 check("prep bars are labelled progressbars",
-  index.includes('aria-label="تقدم تحضير الأتوبيس"') && index.includes('aria-label="تقدم تحضير النقل"'));
+  index.includes('aria-label="تقدم تحضير الأتوبيس"') && index.includes('aria-label="تقدم تحضير النقل"') && index.includes('aria-label="تقدم تحضير الموتوسيكل"'));
 
 
 // r146 survey dwell: host dt requires a fixed stop, movement resets

@@ -27,6 +27,12 @@ check("reveal is monotonic in damage",
     damagePatchCount("truck", d, "high") >= damagePatchCount("truck", a[i - 1], "high")));
 check("unknown type/quality fall back safely",
   damagePatchCount("hovercraft", 100, "ultra") === 8);
+check("prototype keys never NaN the patch count; Infinity is full damage",
+  damagePatchCount("__proto__", 100, "low") === 8 &&
+  damagePatchCount("constructor", 100, "__proto__") === 8 &&
+  damagePatchCount("car", 100, "constructor") === 8 &&
+  damagePatchCount("car", Infinity, "low") === 8 &&
+  damagePatchCount("car", -Infinity, "low") === 0);
 
 // --- THREE stub (same shape as traffic-bodies.test.mjs)
 class V3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
@@ -176,6 +182,12 @@ check("elder slower than young, female higher than male",
   planPassengerVoice("bright-female")[0].freq > planPassengerVoice("warm-male")[0].freq);
 check("phrase kinds differ", JSON.stringify(planPassengerVoice("warm-male", "hurry")) !==
   JSON.stringify(planPassengerVoice("warm-male", "thanks")));
+check("prototype phrase kinds fall back to sample, never throw",
+  ["__proto__", "constructor", "toString"].every(k =>
+    JSON.stringify(planPassengerVoice("warm-male", k)) ===
+    JSON.stringify(planPassengerVoice("warm-male", "sample"))));
+check("voice plan rows are frozen (the heard sample cannot be mutated)",
+  planPassengerVoice("warm-male").every(s => Object.isFrozen(s)));
 
 // --- engine renders a preview as exactly one voice; none stays silent
 {

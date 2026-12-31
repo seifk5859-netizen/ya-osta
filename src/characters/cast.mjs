@@ -55,7 +55,7 @@ export const CAST_IDS = Object.freeze(Object.keys(CAST));
    extra يضيف/يبدّل خيارات مثل detail:'low' للمشاة البعيدين. */
 export function castOpts(id, extra = {}) {
   if (!Object.hasOwn(CAST, id)) return null;
-  return { ...CAST[id].opts, ...(extra && typeof extra === 'object' ? extra : {}) };
+  return { ...CAST[id].opts, ...(extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {}) };
 }
 
 export function makeCastMember(THREE, id, extra = {}) {

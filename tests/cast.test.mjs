@@ -81,6 +81,10 @@ for (const bad of [null, undefined, 42, 'x', { shirt: '#fff', height: NaN },
   { shirt: -1, pants: 0x1000000, skin: 1.5 }]) {
   checkGeometry(buildPersonGeometry(bad), `corrupt ${JSON.stringify(bad)}`);
 }
+/* جلد الأخت المقصود حاضر فعلًا (كان داخل تعليق فأخذت لون أم كريم) */
+assert.strictEqual(castOpts('sister').skin, 0xb87a52, 'skin الأخت');
+assert.notStrictEqual(castOpts('sister').skin, castOpts('umm_karim').skin);
+assert.ok(!('0' in castOpts('sister', ['low'])), 'extra مصفوفة لا تلوث الخيارات');
 assert.strictEqual(castOpts('nobody'), null);
 assert.strictEqual(castOpts('constructor'), null);
 assert.strictEqual(makeCastMember({}, 'nobody'), null);

@@ -178,7 +178,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.chunks >= 40, `chunks ${city.stats.chunks}`);
   // night9: زجاج الفتحات الداخلية العالية راح detail فchunkTris
   // نزلت 71992 ← 67544 رغم حياة trim الإضافية تحت.
-  assert.ok(city.stats.chunkTris > 64000 && city.stats.chunkTris < 70000,
+  // night10: صندوق trim بلا قاع (10 بدل 12) وبطونه الظاهرة
+  // quads في خلايا الفتحات/الحجر، فchunkTris نزلت لـ61024
+  // بعدّ stub المدينة (بلا بطون: لا elements في مصفوفاته)
+  // رغم صنارات/أحواض درابزين/دهان رصيف تحت.
+  assert.ok(city.stats.chunkTris > 58000 && city.stats.chunkTris < 64000,
     `chunkTris ${city.stats.chunkTris}`);
   // مركز المدينة: لا إخفاء مسافة يُذكر (كل الخلايا قريبة)
   const center = city.updateCulling(0, 0);
@@ -248,7 +252,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.diagonalAlleySegs > 30,
     `alley segs ${city.stats.diagonalAlleySegs}`);
   assert.equal(city.stats.irregularTris,
-    (city.stats.irregularAnnexes + city.stats.diagonalAlleySegs) * 12);
+    (city.stats.irregularAnnexes + city.stats.diagonalAlleySegs) * 10);
   assert.equal(city.plan.colliders.filter(k =>
     k.kind === 'annex' || k.kind === 'alley').length, 0);
   // واجهات أغنى في trim: 4 صناديق/مبنى بلا draw calls جديدة
@@ -256,11 +260,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.frontageBoxes, plan.buildings.length * 4);
   assert.ok(city.stats.frontageVariants > 100,
     `frontageVariants ${city.stats.frontageVariants}`);
-  assert.equal(city.stats.frontageTris, city.stats.frontageBoxes * 12);
+  assert.equal(city.stats.frontageTris, city.stats.frontageBoxes * 10);
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
-  // draw calls جديدة (سقوف 71/49 فوق) ومثلثاتها 12/صندوق بالضبط،
+  // draw calls جديدة (سقوف 71/49 فوق) ومثلثاتها 10/صندوق بلا قاع بالضبط،
   // ومصدّمات جديدة للأحواض فقط (الحارات ممر مفتوح والكورنيش/الشاطئ
   // محجوبان أصلًا).
   assert.ok(city.stats.sideStreets >= 55, `sideStreets ${city.stats.sideStreets}`);
@@ -284,7 +288,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   }
   assert.equal(city.plan.colliders.filter(k =>
     ['side-alley', 'cart', 'towel'].includes(k.kind)).length, 0);
-  assert.ok(city.stats.cityLifeTris > 3000 && city.stats.cityLifeTris % 12 === 0,
+  assert.ok(city.stats.cityLifeTris > 3000 && city.stats.cityLifeTris % 10 === 0,
     `cityLifeTris ${city.stats.cityLifeTris}`);
   // حياة trim الإضافية: كلها صناديق في خلايا قائمة بصفر draw
   // calls (سقوف 63/38 فوق هي الحكم) وبلا مصدّمات من أنواعها؛
@@ -298,7 +302,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.laundryCloths > 50, `laundry ${city.stats.laundryCloths}`);
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
-  assert.ok(city.stats.trimLifeTris > 2500 && city.stats.trimLifeTris % 12 === 0,
+  assert.ok(city.stats.trimLifeTris > 2500 && city.stats.trimLifeTris % 10 === 0,
     `trimLifeTris ${city.stats.trimLifeTris}`);
   assert.equal(city.plan.colliders.filter(k =>
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
@@ -319,6 +323,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.fountainJets, 8);
   assert.equal(city.plan.colliders.filter(k =>
     ['bike-rack', 'volley', 'jet'].includes(k.kind)).length, 0);
+  // حياة night10 في trim: صنارات كورنيش وأحواض ورد درابزين
+  // ودهان حافة رصيف الشارع الرئيسي، بلا مصدّمات جديدة.
+  assert.equal(city.stats.fishingRods, 7);
+  assert.equal(city.stats.railingPlanters, 10);
+  assert.equal(city.stats.curbPaintSegs, 84);
+  assert.equal(city.plan.colliders.filter(k =>
+    ['fishing', 'railing-planter', 'curb-paint'].includes(k.kind)).length, 0);
   // انسكاب الضوء مخفي ابتدائيًا والمضيف يظهره عند الغسق.
   assert.equal(city.spillMesh.visible, false);
 });

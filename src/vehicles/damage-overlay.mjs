@@ -105,9 +105,14 @@ export const DAMAGE_PATCH_COUNT = Object.freeze(Object.fromEntries(
 export const DAMAGE_QUALITY_CAP = Object.freeze({ low: 8, medium: 12, high: 99 });
 /** How many patches a damage % shows at a quality. Pure, testable. */
 export function damagePatchCount(type, damage, quality = "low") {
-  const total = DAMAGE_PATCH_COUNT[type] ?? DAMAGE_PATCH_COUNT.car;
-  const cap = Math.min(total, DAMAGE_QUALITY_CAP[quality] ?? DAMAGE_QUALITY_CAP.low);
-  const d = Number.isFinite(damage) ? Math.min(100, Math.max(0, damage)) : 0;
+  // hasOwn: type/quality='__proto__'/'constructor' كان يرجع موروثًا فيصير العدد NaN
+  // (drawRange NaN وoverlay مخفي رغم الضرر). Infinity ضرر كامل لا نظيف.
+  const total = Object.hasOwn(DAMAGE_PATCH_COUNT, type)
+    ? DAMAGE_PATCH_COUNT[type] : DAMAGE_PATCH_COUNT.car;
+  const cap = Math.min(total, Object.hasOwn(DAMAGE_QUALITY_CAP, quality)
+    ? DAMAGE_QUALITY_CAP[quality] : DAMAGE_QUALITY_CAP.low);
+  const d = damage === Infinity ? 100
+    : Number.isFinite(damage) ? Math.min(100, Math.max(0, damage)) : 0;
   if (d <= 1) return 0; // repaired / clean: no draw call at all
   return Math.max(1, Math.min(cap, Math.ceil((d / 100) * cap)));
 }
@@ -139,7 +144,7 @@ function patchGeometry(THREE, rows) {
  * is per-vehicle and freed by the vehicle's normal dispose().
  */
 export function buildDamageOverlay(THREE, type, material) {
-  const rows = (PATCHES[type] ?? PATCHES.car)();
+  const rows = (Object.hasOwn(PATCHES, type) ? PATCHES[type] : PATCHES.car)();
   const mesh = new THREE.Mesh(patchGeometry(THREE, rows), material);
   mesh.name = "damageOverlay";
   mesh.visible = false;
