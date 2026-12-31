@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
-  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition } from '../src/vehicles/drive-assist.mjs';
+  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
@@ -443,4 +443,46 @@ test('ped brake travel: position freezes only near stop / at margin (r206)', () 
   }
   assert.equal(travel, 0, 'cut-in: position held from first step');
   assert.equal(v, 0);
+});
+
+test('ped near miss: penalty only when close and closing (r209)', () => {
+  // Boundaries: gap = ahead - 2.35, margin 1.0; closing speed signed.
+  assert.equal(pedNearMiss(3.35, 8.33), true, 'gap exactly 1.0 at speed');
+  assert.equal(pedNearMiss(3.351, 8.33), false, 'gap 1.001 is a clean stop');
+  assert.equal(pedNearMiss(2.5, 8.33), true, 'late cut-in inside margin');
+  assert.equal(pedNearMiss(3.0, 1), false, 'creep 1 m/s is not a near miss');
+  assert.equal(pedNearMiss(3.0, 1.001), true);
+  assert.equal(pedNearMiss(3.0, -8.33), false, 'moving away / braking forward, ped behind');
+  assert.equal(pedNearMiss(3.0, 0), false, 'held car, ped walks in: no blame');
+  assert.equal(pedNearMiss(Infinity, 8.33), false, 'clearance-only: fail silent');
+  assert.equal(pedNearMiss(NaN, 8.33), false);
+  assert.equal(pedNearMiss(3.0, NaN), false);
+  assert.equal(pedNearMiss(3.0, Infinity), false, 'junk speed never penalises');
+  // Host-order sim: count penalty events old way (every 1.2 s from
+  // detection) vs latched pedNearMiss, same braking as r206 test.
+  const sim = (v0, ahead0, step) => {
+    let v = v0, ahead = ahead0, cd = 0, oldPen = 0, newPen = 0, latch = false;
+    for (let i = 0; i < 900; i++) {
+      const before = v; ahead -= v * step; cd = Math.max(0, cd - step);
+      if (pedBlocksDrive(ahead, 0, 1, v)) {
+        if (Math.abs(v) > 0.02 && cd <= 0) { oldPen++; cd = 1.2; }
+        if (!latch && pedNearMiss(ahead, before)) { newPen++; latch = true; }
+        v = Math.abs(v) <= 0.35 ? 0 : pedBrakeSpeed(v, step);
+        if (pedBrakeHoldPosition(before, ahead)) ahead += before * step;
+      }
+      if (v <= 0.02) break;
+    }
+    return { oldPen, newPen, gap: ahead - 2.35 };
+  };
+  for (const step of [1 / 30, 0.05]) {
+    const clean = sim(30 / 3.6, pedDetectionReach(30 / 3.6) - 0.01, step);
+    assert.equal(clean.oldPen, 2, `dt ${step}: old way penalised a clean stop twice`);
+    assert.equal(clean.newPen, 0, `dt ${step}: clean stop, no near miss`);
+    assert.ok(clean.gap >= PED_STOP_MARGIN, `dt ${step}: gap ${clean.gap.toFixed(2)}`);
+  }
+  const fast = sim(60 / 3.6, pedDetectionReach(60 / 3.6) - 0.01, 1 / 30);
+  assert.equal(fast.oldPen, 3, 'old way: three penalties from 60 km/h');
+  assert.equal(fast.newPen, 0, 'clean 60 km/h stop, no near miss');
+  const cutIn = sim(30 / 3.6, 3.0, 1 / 30);
+  assert.equal(cutIn.newPen, 1, 'late cut-in: exactly one latched near miss');
 });
