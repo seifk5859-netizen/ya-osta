@@ -1,0 +1,78 @@
+/* راكب التاكسي راكبًا فعلًا — شريحة شهد (شخصيات، seq249/275).
+ * قبل الوحدة دي كان الراكب يختفي لحظة الركوب وطول المشوار كله:
+ * لا جسم قاعد في الكنبة ولا مشي للباب. الوحدة نقية بلا THREE:
+ *  - موضع القعدة في الكنبة الخلفية بإحداثيات عربية تامر المحلية
+ *    (car_model.mjs: الأمام -Z، الكنبة وسادتها عند z=1.03 وسطحها
+ *    y=0.685، مساند x=-0.45/0/0.45، السقف 1.45م).
+ *  - نقطة الباب الخلفي عالميًا من موضع التاكسي واتجاهه، واختيار
+ *    الجانب الأقرب للراكب حتى لا يعبر جسم العربية.
+ *  - خطوة مشي ركوب/نزول بسرعة ثابتة بلا تجاوز الهدف.
+ * اتفاق index: mesh.rotation.y = player.heading، والأمام العالمي
+ * (-sin h, -cos h). نقطة محلية (lx,lz) تتحول عالميًا بـ:
+ *   x = px + lx*cos h + lz*sin h
+ *   z = pz - lx*sin h + lz*cos h
+ * مدخلات فاسدة (NaN/نص) لا تسمّم النتيجة: ترجع قيمًا آمنة. */
+
+const fin = (v, d = 0) => (Number.isFinite(v) ? v : d);
+
+/* قعدة الكنبة: x=0.42 على مسند اليمين، z=1.02 فوق الوسادة
+ * (0.78..1.28) وقبل مسند الظهر z=1.29. y=-0.13 مع
+ * poseSit(seatHeight=0.60) يضع الحوض عند 0.71-0.13=0.58م،
+ * نفس ارتفاع حوض السواق (hero.mjs) حتى يبقى التاج ~1.37م تحت
+ * سقف 1.45م. عيب معلن: الحوض أوطى من سطح الوسادة 0.685م
+ * بنحو 10سم (غوص مخفي بالباب والزجاج) لأن خلوص السقف في
+ * الموديل أضيق من قعدة طبيعية، تمامًا كعيب قعدة السواق. */
+export const BACK_SEAT = Object.freeze({
+  x: 0.42, y: -0.13, z: 1.02, seatHeight: 0.60,
+  cushionTopY: 0.685, roofY: 1.45,
+});
+
+/* نقطة الوقوف عند الباب الخلفي: خارج جسم العربية (نصف العرض
+ * 0.90م) بهامش خطوة، وعلى محور الكنبة طوليًا. */
+export const REAR_DOOR = Object.freeze({ x: 1.12, z: 0.95 });
+
+export const RIDE_WALK_SPEED = 1.45; // م/ث: مشي ركوب مستعجل خفيف
+
+/* نقطة محلية في العربية إلى عالمية. taxi={x,z,heading}. */
+export function taxiLocalToWorld(taxi, lx, lz) {
+  const px = fin(taxi?.x), pz = fin(taxi?.z), h = fin(taxi?.heading);
+  const c = Math.cos(h), s = Math.sin(h);
+  const x = fin(lx), z = fin(lz);
+  return { x: px + x * c + z * s, z: pz - x * s + z * c };
+}
+
+/* جانب الباب الأقرب لنقطة الراكب: +1 يمين العربية، -1 شمالها.
+ * نقطة فاسدة = +1 (جانب الرصيف غالبًا) بلا NaN. */
+export function rearDoorSide(taxi, point) {
+  const right = taxiLocalToWorld(taxi, REAR_DOOR.x, REAR_DOOR.z);
+  const left = taxiLocalToWorld(taxi, -REAR_DOOR.x, REAR_DOOR.z);
+  const px = fin(point?.x, right.x), pz = fin(point?.z, right.z);
+  const dr = (px - right.x) ** 2 + (pz - right.z) ** 2;
+  const dl = (px - left.x) ** 2 + (pz - left.z) ** 2;
+  return dl < dr ? -1 : 1;
+}
+
+/* نقطة الباب الخلفي العالمية لجانب معين (أو الأقرب لنقطة). */
+export function rearDoorPoint(taxi, sideOrPoint) {
+  const side = sideOrPoint === 1 || sideOrPoint === -1
+    ? sideOrPoint : rearDoorSide(taxi, sideOrPoint);
+  return { ...taxiLocalToWorld(taxi, side * REAR_DOOR.x, REAR_DOOR.z), side };
+}
+
+/* خطوة مشي من pos نحو target خلال dt: موضع جديد واتجاه وجه
+ * (rotation.y لشخصية أمامها +Z = atan2(dx,dz)) وdone عند الوصول.
+ * لا تجاوز للهدف أبدًا، وdt فاسد/سالب = لا حركة. */
+export function walkStep(pos, target, dt, speed = RIDE_WALK_SPEED) {
+  const x = fin(pos?.x), z = fin(pos?.z);
+  const tx = fin(target?.x, x), tz = fin(target?.z, z);
+  const dx = tx - x, dz = tz - z;
+  const dist = Math.hypot(dx, dz);
+  const step = Math.max(0, fin(dt)) * Math.max(0, fin(speed, RIDE_WALK_SPEED));
+  if (dist <= Math.max(step, 0.02)) {
+    return { x: tx, z: tz, heading: dist > 1e-6 ? Math.atan2(dx, dz) : fin(pos?.heading),
+      dist: 0, done: true };
+  }
+  const k = step / dist;
+  return { x: x + dx * k, z: z + dz * k, heading: Math.atan2(dx, dz),
+    dist: dist - step, done: false };
+}
