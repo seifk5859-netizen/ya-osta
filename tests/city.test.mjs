@@ -228,8 +228,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // bt: قاعدة/قمة أكبر بنفس الصناديق (seq1288: بالكاد تُرى) فصفر مثلثات
   assert.equal(city.stats.streetNameBaseW, .52);
   assert.equal(city.stats.streetNameBaseH, .3);
-  assert.equal(city.stats.streetNameCapW, .3);
-  assert.equal(city.stats.streetNameCapH, .16);
+  assert.equal(city.stats.streetNameClampW, .36); // bv: طوق دعم تحت اللوحتين بدل قمة زرقاء بلا وظيفة
+  assert.equal(city.stats.streetNameClampH, .12);
+  assert.equal(city.stats.streetNameRim, .02); // bv: إطار أبيض 2سم/جهة بدل 4
   assert.equal(city.stats.streetNamePlateH, .5);
   assert.equal(city.stats.streetNamePoleW, .12);
   assert.equal(city.stats.signAtlasPx, '2048x2560');
