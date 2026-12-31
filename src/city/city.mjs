@@ -514,10 +514,19 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           b.z + dir[1] * (front + .3) + tan[1] * uu, dir[1] ? .9 : .5, .7, dir[1] ? .5 : .9)); }
     if (b.shop && b.shop.awning !== 'none') { // مظلة فوق قطاع المحل فقط (لا باي المدخل)،
       const aw = Math.min((span - 3.4) * .92, 11);
-      awningMats.push(M(b.x + dir[0] * (front + .8) + tan[0] * -1.2, 3.38,
-        b.z + dir[1] * (front + .8) + tan[1] * -1.2,
-        dir[1] ? aw : 1.6, .14, dir[1] ? 1.6 : aw));
-      awningColors.push(new THREE.Color(b.shop.signBg));
+      // مظلات مخططة حقيقية (سوبر ماركت/عصير/جزارة): 9 شرائح قماش
+      // متناوبة لون اليافطة/أبيض مكسور في نفس bucket المظلات، بلا
+      // draw call جديد وبلا rnd؛ المركز -1.2 والارتفاع 3.38 والعمق
+      // 1.6م كما هي فلا مساس بباي المدخل ولا قاع اليافطة. باقي
+      // الأنواع شريحة واحدة بلونها كما كانت.
+      const seg = b.shop.awning.startsWith('striped_') ? 9 : 1;
+      for (let i = 0; i < seg; i++) {
+        const u = -1.2 - aw / 2 + aw * (i + .5) / seg;
+        awningMats.push(M(b.x + dir[0] * (front + .8) + tan[0] * u, 3.38,
+          b.z + dir[1] * (front + .8) + tan[1] * u,
+          dir[1] ? aw / seg : 1.6, .14, dir[1] ? 1.6 : aw / seg));
+        awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.signBg));
+      }
     }
     tankMats.push(M(b.x + (b.seed - .5) * b.w * .5, b.h + 1.05, b.z + (rnd() - .5) * b.d * .5, 1, 1, 1));
     dishMats.push(M(b.x + (rnd() - .5) * b.w * .6, b.h + .8, b.z + (rnd() - .5) * b.d * .6, 1, 1, 1, rnd() * 3, .7));
@@ -1321,6 +1330,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
     palmDrawCalls: 3, lamps: plan.lamps.length,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
+    spillStrips: spillMats.length, awningSegs: awningMats.length,
     entrances: plan.entrances.length, signs: plan.signs.length,
     openings: plan.openings.length, balconies: plan.balconies.length,
     litWindows: plan.openings.filter(o => o.lit && !o.shutter).length,
