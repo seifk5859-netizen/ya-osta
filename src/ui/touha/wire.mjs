@@ -214,7 +214,7 @@ function attachTouhaUiInner(opts = {}) {
       safe(() => { if (hud?.hornHeld?.() > 0) snd.setHorn?.(true); }); } }; // r60: إيماءة سبقت focus لا تبلع استعادة الأجواء/الكابينة/الكلاكس الممسوك // المستمع يفضل: سياق اتقطع يرجع بأول إيماءة
   const onSuspend = () => { if (destroyed || suspended) return; suspended = true; suspendedSince = Date.now();
     try { snd.stopEngine?.(); snd.setHorn?.(false); snd.stopAmbience?.(); snd.stopTransients?.(); snd.setRadioPaused?.(true); } catch {}
-    saveLocal(true, true, []); }; // راديو يقف مع التعليق، وحفظ يثبت قبل ما التبويب يموت
+    if (!hostStale) resync(); saveLocal(true, true, []); }; // r79 قيد دفتر معلق لا يضيع عند إخفاء/قفل قبل أول sync، وحفظ يثبت قبل ما التبويب يموت
   const onResume = () => { if (destroyed || doc.hidden) return; const was = suspended; suspended = false;
     if (suspendedSince !== null) { hiddenAccum += Math.max(0, (Date.now() - suspendedSince) / 1000); suspendedSince = null; } // مدة الإخفاء تخصم بمعدل الشاشة المقفولة لا المفتوحة
     if ((was || gestured) && snd.unlocked !== true) safe(() => snd.unlock?.());
@@ -482,7 +482,7 @@ function attachTouhaUiInner(opts = {}) {
       return ok;
     },
     destroy() {
-      if (destroyed) return; destroyed = true; const openD = phone.open, offerD = phone.offer, nextD = phone.nextOffer; saveLocal(true, true, []); // قفل تبويب قديم لا يكتب فوق شحن تبويب تاني
+      if (destroyed) return; destroyed = true; const openD = phone.open, offerD = phone.offer, nextD = phone.nextOffer; if (!hostStale) resync(); saveLocal(true, true, []); // r79 دفتر معلق يتحفظ عند destroy // قفل تبويب قديم لا يكتب فوق شحن تبويب تاني
       phone.open = openD; phone.offer = offerD; phone.nextOffer = nextD; // تبنّي حفظ أحدث لا يبلع إعلان القفل/العروض عند التدمير
       unlisten(); // teardown قبل الإعلانات: إعادة تركيب داخل onOffer لا تصطدم ببقايا HUD
       const openX = phone.open, offerX = phone.offer, nextX = phone.nextOffer, jobX = phone.activeJob;

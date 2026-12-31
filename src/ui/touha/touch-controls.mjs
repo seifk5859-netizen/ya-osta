@@ -308,6 +308,11 @@ export function interactCaption(fullLabel) {
   const chars = [...raw];
   if (chars.length <= 14) return chars.join('');
   const text = chars.join('');
+  const split79 = text.match(/بـ(\d+(?:\.\d+)?)ج\s*\+\s*(\d+(?:\.\d+)?)ج دين/);
+  if (split79) { const tail79 = text.slice(split79.index + split79[0].length); const keep79 = tail79.match(/\(\+(\d+) طاقة\)/) ? `+${tail79.match(/\(\+(\d+) طاقة\)/)[1]}⚡` : /🏠/.test(tail79) ? '🏠' : '';
+    const suffix79 = `${split79[1]}+${split79[2]}دين${keep79 ? ' ' + keep79 : ''}`; const head79 = [...text.slice(0, split79.index).trimEnd()];
+    if (!head79.length || [...suffix79].length >= 13) return suffix79; // r79 كاش+دين كاملان: 800 ما تبقاش 8
+    return head79.slice(0, 13 - [...suffix79].length).join('') + '…' + suffix79; }
   const price = text.match(/\+\s*\d+(?:\.\d+)?ج دين/) || text.match(/(?:بـ|بالدين\s*)\d+(?:\.\d+)?ج/); // r67 «لتر طوارئ بالدين 18ج» سعرها كان يختفي كله
   if (price && price.index > 0) {
     const tail = text.slice(price.index + price[0].length).trim();

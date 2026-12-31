@@ -74,7 +74,7 @@ const armLens = (arm) => { // نسب تشريحية: عضد/ساعد 0.85-1.35 �
   const tot = L1 + L2; if (tot > 0.75 || tot < 0.45) { const k = Math.min(0.75, Math.max(0.45, tot)) / tot; L1 *= k; L2 *= k; } // مجموع معلن 0.45-0.75 منفذ فعلًا
   return { L1, L2 }; };
 const reachFor = (L1, L2, flexion) => Math.sqrt(Math.max(0,
-  L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(flexion))); // مسافة كتف→رسغ عند ثني معين
+  L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(Math.min(JOINT_LIMITS.elbowFlexionMax, Math.max(JOINT_LIMITS.elbowFlexionMin, flexion))))); // r79 زاوية مقصوصة تشريحيًا: خطوة كبيرة لا تعكس حد المدى وتنسحب اليد 159مم
 const reachLimits = (L1, L2) => ({
   min: Math.max(Math.abs(L1 - L2) + 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMax)),
   max: Math.min(L1 + L2 - 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMin)),

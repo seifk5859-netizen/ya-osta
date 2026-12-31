@@ -541,7 +541,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const aActMag = Math.hypot(aActX, aActZ);
   if (aActMag > 9) { aActX *= 9 / aActMag; aActZ *= 9 / aActMag; }
   const sinH = Math.sin(state.heading), cosH = Math.cos(state.heading);
-  const aFwd = aActX * sinH + aActZ * cosH, aRight = aActX * cosH - aActZ * sinH;
+  const aFwd = aActX * sinH + aActZ * cosH, aRight = -aActX * cosH + aActZ * sinH /* r79 موجب=يمين فعلًا (اليمين -X عند heading=0) */;
   const leanTarget = rule.canWalk ? Math.min(0.24, Math.max(-0.07, 0.03 * speed + aFwd * 0.011)) : 0;
   const turnLeanTarget = rule.canWalk ? Math.min(0.3, Math.max(-0.3, aRight * 0.04)) : 0;
   state.lean += (leanTarget - state.lean) * (step / (step + 0.12));

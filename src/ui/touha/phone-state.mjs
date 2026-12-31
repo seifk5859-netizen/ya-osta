@@ -152,7 +152,7 @@ export function setOffer(state, offer = {}) {
     expiresIn: expIn === Infinity || (typeof expIn === 'string' && +expIn === Infinity) ? 120 : Math.min(120, Math.max(5, Number.isFinite(num(expIn)) ? num(expIn) : 30)), queuedAge: 0, // r76 Infinity تتشبع كالباقي لا تسقط لافتراضي // BigInt/كائن مهلة لا يرمي
   };
   // بيانات قرار اختيارية: اللاعب يقبل/يرفض وهو سايق، فبُعد الاستلام وطول المشوار لازم يوصلوا للبانر لا يُجرَّدوا
-  for (const k of ['pickupM','tripM','etaMin']) { const v = num(offer[k]); if (Number.isFinite(v) && v >= 0) incoming[k] = Math.min(1e6, v); }
+  for (const k of ['pickupM','tripM','etaMin']) { const v = num(get(offer, k)); /* r79 getter رامٍ لا يقتل العرض */ if (Number.isFinite(v) && v >= 0) incoming[k] = Math.min(1e6, v); }
   if (typeof destIn === 'string' && trimSlice(destIn)) incoming.dest = clip(trimSlice(destIn), 60);
   if (typeof dirIn === 'string' && dirIn.trim()) incoming.dirArrow = clip(dirIn.trim(), 4); // r70 اتجاه الراكب يصل البانر
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد

@@ -4515,3 +4515,26 @@ console.log(`touha ui tests round77: ${n}/${n} passed`);
      'r78 save line clamped + fuel shown + new-game escape for any save');
 }
 console.log(`touha ui tests round78: ${n}/${n} passed`);
+
+// جولة 79: إصلاحات 12 عدسة
+{
+  const fs79 = await import('node:fs');
+  const idx79 = fs79.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud79 = fs79.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const ps79 = await import('../src/ui/touha/phone-state.mjs');
+  const grips79 = await import('../src/ui/touha/grips.mjs');
+  const mv79 = await import('../src/ui/touha/movement.mjs');
+  ok(idx79.includes('name="description"') && idx79.includes('role="dialog" aria-modal="true"'), 'r79 meta description + pause modal');
+  ok(idx79.includes("node.id !== 'jobApp'") && idx79.includes('crossHold') && idx79.includes('compileAsync'), 'r79 jobText survives hostSlot + crossHold + async compile');
+  ok(hud79.includes("o.style.visibility = ''"), 'r79 hud destroy restores objective/dialogue');
+  const st79 = ps79.createPhoneState ? ps79.createPhoneState() : null;
+  if (st79 && ps79.setOffer) { const r79 = ps79.setOffer(st79, { id:'a1', kind:'job', fare:50, expiresIn:30, text:'راكب', get pickupM(){ throw new Error('x'); } });
+    ok(r79.ok !== false && !!st79.offer, 'r79 throwing optional getter does not kill offer'); }
+  const s79 = grips79.createArmSolver(); const R79 = grips79.solveArmIK3D({x:0,y:0,z:0},{x:10,y:0,z:0}).clampedDist;
+  s79.update({x:0,y:0,z:0},{x:R79,y:0,z:0},1/60,{x:0,y:-1,z:0});
+  const b79 = s79.update({x:0,y:0,z:0},{x:0,y:R79,z:0},0.5,{x:0,y:-1,z:0});
+  ok(Math.abs((b79.clampedDist ?? R79) - R79) < 0.02, 'r79 grip reach not inverted on big step');
+  const h79 = mv79.createHeroState(); let rr79; for (let i=0;i<30;i++) rr79 = mv79.stepHero(h79,{x:-1,z:0},1/60,[],[]);
+  ok(rr79.turnLean > 0, 'r79 turnLean positive turning right');
+}
+console.log(`touha ui tests round79: ${n}/${n} passed`);

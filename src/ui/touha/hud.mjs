@@ -554,7 +554,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       doc.removeEventListener?.('keydown', onKey);
       try { win.removeEventListener?.('resize', onResize); } catch {}
       if (hornDocRelease) { doc.removeEventListener?.('pointerup', hornDocRelease); doc.removeEventListener?.('pointercancel', hornDocRelease); hornDocRelease = null; } // لا تسريب إغلاق يحتفظ بـaudio/phone
-      try { const t = doc.getElementById?.('toast'); if (t) { t.style.top = ''; t.style.left = ''; t.style.right = ''; } } catch {} // توست المضيف لا يفضل منزاحًا بموضع مقاس قديم بعدنا
+      try { const t = doc.getElementById?.('toast'); if (t) { t.style.top = ''; t.style.left = ''; t.style.right = ''; } const o = doc.getElementById?.('objective'); if (o) o.style.visibility = ''; const d = doc.getElementById?.('dialogue'); if (d) { d.style.top = ''; d.style.bottom = ''; } } catch {} // r79 destroy يستعيد هدف/حوار المضيف لا توست بس // توست المضيف لا يفضل منزاحًا بموضع مقاس قديم بعدنا
       try { const st74 = doc.documentElement?.style; if (!st74?.getPropertyValue || st74.getPropertyValue('--tp-text') === String(playerSettings.textScale)) st74?.removeProperty?.('--tp-text'); } catch {} // r74 لا متغير يتيم، ولا مسح خط نسخة حية تانية
       btn.remove?.(); panel.remove?.(); touch.remove?.(); banner.remove?.(); strip.remove?.(); navPill.remove?.(); stam.remove?.(); createdStyle?.remove?.();
     },

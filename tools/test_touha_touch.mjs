@@ -1317,3 +1317,8 @@ console.log(`touha touch tests round76: ${n}/${n} passed`);
   ok(drainActions(st78).join(',') === 'gearUp', 'r78 second one-finger shift after clutch return fires again');
 }
 console.log(`touha touch tests round78: ${n}/${n} passed`);
+
+// جولة 79 لمس: كاش+دين كاملان
+ok(interactCaption('بـ800ج + 200ج دين').includes('800+200'), 'r79 cash+debt caption keeps 800');
+ok(interactCaption('ركّب كاوتش بـ800ج + 200ج دين').includes('800+200'), 'r79 cash+debt with head');
+console.log(`touha touch tests round79: ${n}/${n} passed`);

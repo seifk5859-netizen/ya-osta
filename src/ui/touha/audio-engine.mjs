@@ -40,9 +40,9 @@ export function createAudioEngine(opts = {}) {
       stop() { if (e.done) return false;
         if (ctx?.state === 'running') { const gNode = nodes.find(n => n?.gain?.setTargetAtTime);
           if (gNode) { try { gNode.gain.cancelScheduledValues?.(ctx.currentTime); gNode.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.002); src.stop(ctx.currentTime + 0.008);
-            return e.finish(false, true); } catch {} } }
+            return e.finish(true, true); /* r79 إيقاف راديو: كلاكس مستني يعيد المحاولة */ } catch {} } }
         try { src.stop(ctx?.currentTime ?? 0); } catch { try { src.stop(); } catch {} }
-        return e.finish(false); } };
+        return e.finish(true); } }; // r79 زي stopTransients
     transients.add(e); active += 1; return e;
   }
   function resumeCtx(mine) { if (resumePending && Date.now() - resumePendingAt < 1000) return; resumePending = true; resumePendingAt = Date.now(); const genR = generation; // r69 resume معلّق بلا رد: إعادة بعد ثانية لا صمت دائم

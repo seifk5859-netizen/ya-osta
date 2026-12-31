@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>وردية بحر النور — لعبة حياة مصرية</title>
+<meta name="description" content="لعبة حياة مصرية واقعية في المتصفح: مدينة كبيرة، تاكسي ودليفري وشغلانات وأسرة وموبايل البطل."> <!-- r79 وصف تعريفي: SEO كان 90 في PageSpeed seq501 -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1622">
 <meta name="mobile-web-app-capable" content="yes">
@@ -99,8 +100,8 @@
 <div class="hud" id="speed"><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span></div>
 <canvas class="hud" id="minimap" width="264" height="264"></canvas>
 
-<div id="pause"><div class="card">
-  <h1>⏸️ استراحة</h1>
+<div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseSummary"><div class="card">
+  <h1 id="pauseTitle">⏸️ استراحة</h1>
   <p id="pauseSummary">ملخص الوردية…</p>
   <button id="resumeBtn">كمّل الوردية ▶</button>
   <p style="font-size:13px;opacity:.75">Esc أو زر ⏸️ للرجوع — الوقت والعروض واقفين طول الاستراحة</p>
@@ -1347,6 +1348,8 @@ function togglePause() {
     $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`;
     $('pause').style.display = 'flex'; persist();
   } else $('pause').style.display = 'none';
+  for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = gamePaused; // r79 استراحة modal: Tab لا يهرب لأزرار تحت الطبقة
+  (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
 $('pauseBtn').addEventListener('click', togglePause);
 $('resumeBtn').addEventListener('click', togglePause);
@@ -1397,7 +1400,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', hi
     const want = { job: [], family: ['familyApp','neighborApp','homeApp'], settings: ['energyApp','controlsApp'] }[app] ?? [];
     if (!hostStash) hostStash = [...document.querySelectorAll('#phone .app')];
     for (const node of hostStash) {
-      if (want.includes(node.id)) el.appendChild(node); else node.remove();
+      if (want.includes(node.id)) el.appendChild(node); else if (node.id !== 'jobApp') node.remove(); // r79 jobApp يفضل في الموبايل القديم المخفي: فصله كان يقتل #jobText وكل كتابات المضيف ترمي
     }
     const pay = document.getElementById('payFamily'); if (pay) pay.remove(); // مسار دفع واحد مؤكّد بدوستين في شريحة توحة
     renderNeighbor();
@@ -1636,7 +1639,10 @@ $('payFamily').onclick = () => {
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
 for (const el of document.querySelectorAll('.hud')) el.inert = true; // r69 Tab قبل البدء لا يمر على أزرار مخفية تحت شاشة البدء
-try { renderer.compile(scene, camera); } catch {} // r78 تسخين شيدرز/تكستشرز ورا شاشة البدء: أول فريم لعب لا يدفع تمن التجميع كله
+await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر مرحلة كانت 65% وبعدها تجميع متزامن صامت
+try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
+  try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 15000))]); } finally { clearInterval(hb79); } }
+  else renderer.compile(scene, camera); } catch {} // r78 تسخين ورا شاشة البدء، r79 غير متزامن بنبضة وسقف لا يحبس البدء
 { const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus({ preventScroll: true }); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
 $('startBtn').onclick = () => {
   for (const el of document.querySelectorAll('.hud')) el.inert = false;
@@ -2068,15 +2074,15 @@ function step(dt) {
   const trafficFz = traffic.map(t => -Math.cos(t.heading));
   for (const w of walkers) {
     const nextS = w.s + w.dir * w.speed * dt;
-    let hold = false;
+    let hold = false, crossHold = false; // r79 انتظار عبور مستقل: تنحّي جانبي لا يلغيه
     for (const rc of roadCenters) {
       if (Math.abs(w.s - rc) > 6.6 && Math.abs(nextS - rc) <= 6.6) {
         // نقطة العبور: الماشي الرأسي يعبر الطريق الأفقي rc عند x=lane، والعكس
         const px = w.vertical ? w.lane : rc, pz = w.vertical ? rc : w.lane;
         const near = (vx, vz, spd) => { const r = Math.max(15, spd * 1.9);
           return Math.abs((w.vertical ? vz : vx) - rc) < 7.5 && dist2(vx, vz, px, pz) < r * r; }; // انتظار عبور على قد سرعة القادم لا 15م ثابتة
-        for (const t of traffic) if (t.vehicle.speed > 0.8 && near(t.mesh.position.x, t.mesh.position.z, t.vehicle.speed)) { hold = true; break; }
-        if (!hold && !foot && Math.abs(player.speed) > 0.8 && near(player.pos.x, player.pos.z, Math.abs(player.speed))) hold = true;
+        for (const t of traffic) if (t.vehicle.speed > 0.8 && near(t.mesh.position.x, t.mesh.position.z, t.vehicle.speed)) { hold = true; crossHold = true; break; }
+        if (!hold && !foot && Math.abs(player.speed) > 0.8 && near(player.pos.x, player.pos.z, Math.abs(player.speed))) { hold = true; crossHold = true; }
         break;
       }
     }
@@ -2115,6 +2121,7 @@ function step(dt) {
         if (Math.abs((w.lane + w.sideOff) - laneC) > needOff) hold = false; }
     } else { w.physT = 0;
       if (w.sideOff) w.sideOff -= clamp(w.sideOff, -dt * 0.3, dt * 0.3); }
+    if (crossHold) hold = true; // r79 تحرير التنحي لا يمسح انتظار عربية قادمة
     if (hold) w.waitT = (w.waitT || 0) + dt; else w.waitT = 0; // لا إلغاء انتظار بعد 5ث قدام عربية قادمة: العبور يبدأ لما الطريق يفضى فعلًا
     w.hold = hold;
     if (hold) pedWaiting++;
@@ -2550,7 +2557,7 @@ function animate() {
     const clampedZ = clamp(h.z, -CITY / 2 - 8, CITY / 2 + 4);
     if (clampedZ !== h.z) { h.z = clampedZ; h.vz = 0; h.az = 0; } // حدود المدينة: لا مشي في البحر/الفراغ ولا سرعة/تسارع شبح يعيد الدفع في الحد
     heroMesh.position.set(h.x, groundYAt(h.x, h.z, roadCenters), h.z); // قدمه على الرصيف/الأسفلت لا غائصة
-    heroMesh.rotation.order = 'YXZ'; heroMesh.rotation.set(h.lean ?? 0, h.heading, -(h.turnLean ?? 0)); /* ميل أمامي لا جانبي حسب الاتجاه */
+    heroMesh.rotation.order = 'YXZ'; heroMesh.rotation.set(h.lean ?? 0, h.heading, (h.turnLean ?? 0) /* r79 إشارة turnLean اتصلحت في movement: موجب=يمين، بلا نفي تعويضي */); /* ميل أمامي لا جانبي حسب الاتجاه */
     const spd = Math.hypot(h.vx ?? 0, h.vz ?? 0);
     const gaitTarget = (spd > .12 || Math.abs(h.turnRate ?? 0) > 0.35) ? 1 : 0;
     heroGaitBlend += clamp(gaitTarget - heroGaitBlend, -dt * 5, dt * 5); // r69 مزج idle↔walk: قطع ثنائي كان قفزة مفصل 50°
