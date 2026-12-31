@@ -831,7 +831,9 @@ for (const name of ['sitIdle','driving']){
       tips.push(boxD(pts[3])); proxs.push(segD(pts[0], pts[1]));
       assert.ok(boxD(pts[3]) < 0.012,
         `wrench fingertip gap ${name} ${boxD(pts[3])}`);
-      assert.ok(segD(pts[0], pts[1]) > 0.0075,
+      // r288: مركز القريبة وكيل تقريبي (وسطى 6.9مم) والسطح
+      // المجلّد أدناه هو الحارس الحقيقي بلا اختراق
+      assert.ok(segD(pts[0], pts[1]) > 0.006,
         `wrench proximal penetration ${name} ${segD(pts[0], pts[1])}`);
     });
     worst.wrenchGrip = { tipMm: tips.map(v => +(v * 1000).toFixed(1)),
@@ -857,10 +859,56 @@ for (const name of ['sitIdle','driving']){
     const tsegs = [0, 1, 2].map(j => segD(tpts[j], tpts[j + 1]));
     assert.ok(tsegs[1] > 0.0075 && tsegs[1] < 0.012,
       `wrench thumb proximal crosses/floats shaft ${tsegs[1]}`);
-    assert.ok(tsegs[2] > 0.0075 && tsegs[2] < 0.012,
+    assert.ok(tsegs[2] > 0.0065 && tsegs[2] < 0.012, // r288 مركز 7.2 والسطح أدناه الحارس
       `wrench thumb distal crosses/floats shaft ${tsegs[2]}`);
     worst.wrenchThumb = { segMm: tsegs.map(v => +(v * 1000).toFixed(1)),
       tipMm: +(boxD(tpts[3]) * 1000).toFixed(1) };
+    // r288/shahd-2312: سطح الشبكة المجلّدة نفسه ضد صندوق
+    // العمود (كان 7.4/8.9/6.5/2.3 وإبهام 2.2مم بلا اختراق،
+    // فالقبضة طافية رغم سلامة مراكز العظام). يد محلية:
+    // تصفير ما فوق الأصابع فإطار اليد = راحتها.
+    const ps = person(); poseClip(ps, 'fixing', 2.6, { loop: false });
+    for (const n in ps.userData.bones)
+      if (!/^(index|middle|ring|pinky|thumb)\dR$/.test(n)) {
+        const r = ps.userData.bones[n].rotation; r.x = r.y = r.z = 0; }
+    ps.userData.bones.hips.position.x = 0;
+    ps.userData.bones.hips.position.y = rest.hips.pos[1];
+    ps.userData.bones.hips.position.z = 0;
+    const ws = fk(ps.userData.bones, rest.hips.pos);
+    const surf = {}; let surfInside = 0;
+    for (let v = 0; v < meshGeo.vertices; v++) {
+      const inf = [];
+      for (let k = 0; k < 4; k++) { const wt = meshGeo.skinWeights[v * 4 + k];
+        if (wt > 0) inf.push([BONES[meshGeo.skinIndices[v * 4 + k]][0], wt]); }
+      const main = inf.reduce((a, b) => b[1] > a[1] ? b : a)[0];
+      if (!/^(index|middle|ring|pinky|thumb)\dR$/.test(main)) continue;
+      const vx = meshGeo.positions[v * 3], vy = meshGeo.positions[v * 3 + 1],
+        vz = meshGeo.positions[v * 3 + 2], q = [0, 0, 0];
+      for (const [bn, wt] of inf) {
+        let d = [vx - rest[bn].pos[0], vy - rest[bn].pos[1],
+          vz - rest[bn].pos[2]];
+        for (const e of [...ws[bn].chain].reverse()) { // rot مظللة أعلاه
+          let [x, y, z] = d; const [ex, ey, ez] = e;
+          let c = Math.cos(ez), sn = Math.sin(ez);
+          [x, y] = [x * c - y * sn, x * sn + y * c];
+          c = Math.cos(ey); sn = Math.sin(ey);
+          [x, z] = [x * c + z * sn, -x * sn + z * c];
+          c = Math.cos(ex); sn = Math.sin(ex);
+          [y, z] = [y * c - z * sn, y * sn + z * c]; d = [x, y, z]; }
+        for (let k = 0; k < 3; k++)
+          q[k] += wt * (ws[bn].pos[k] + d[k] - hand[k]); }
+      const f = main.replace(/\dR$/, '');
+      surf[f] = Math.min(surf[f] ?? 9, boxD(q));
+      if (q[0] > shaft.x[0] && q[0] < shaft.x[1] && q[1] > shaft.y[0]
+        && q[1] < shaft.y[1] && q[2] > shaft.z[0] && q[2] < shaft.z[1])
+        surfInside++;
+    }
+    assert.equal(surfInside, 0, `wrench surface inside shaft ${surfInside}`);
+    for (const [f, cap] of [['index', 0.0055], ['middle', 0.0068],
+      ['ring', 0.0049], ['pinky', 0.0019], ['thumb', 0.0032]])
+      assert.ok(surf[f] < cap, `wrench surface gap ${f} ${surf[f]}`);
+    worst.wrenchSurfaceMm = Object.fromEntries(Object.entries(surf)
+      .map(([f, d]) => [f, +(d * 1000).toFixed(1)]));
   }
 }
 console.log('clips PASS', JSON.stringify(worst));
