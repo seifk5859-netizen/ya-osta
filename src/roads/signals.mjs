@@ -35,7 +35,7 @@
 export const SIGNAL = Object.freeze({
   poleOffset: 8.2,      // cross-axis corner offset from junction centre
   poleFarOffset: 11.2,  // travel-axis offset: clears the diagonal ramp
-  poleHeight: 3.8,
+  poleHeight: 5.6, // raised for mast arm over lane (packet at)
   poleRadius: 0.09,
   headCentreY: 3.25,
   headW: 0.36, headH: 0.96, headD: 0.28,
@@ -44,6 +44,13 @@ export const SIGNAL = Object.freeze({
   stopOffset: 12.2,     // = markings.mjs ZEBRA.stopOffset
   // phase timing (s): NS green, NS amber, all-red, EW green, EW amber, all-red
   green: 16, amber: 3, allRed: 2, // r187 تامر: إخلاء 5ث (أصفر+أحمر كلي) بدل 4 — ذيل آخر عربية أصفر كان يفضل في الصندوق 0.5-1.1ث على أخضر العرضي
+});
+// Mast arm (packet at): from the corner pole over the approach lane
+// (lateral 8.2 -> lane centre 3.4 = 4.8 m reach), second head hanging
+// over the lane centre, bottom at 4.32 m — clears trucks/microbuses.
+export const MAST = Object.freeze({
+  armReach: 4.8, armY: 5.4, hangHeadCentreY: 4.8,
+  hangClearance: 4.8 - 0.96 / 2,
 });
 export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.amber + SIGNAL.allRed); // 42
 
@@ -232,10 +239,11 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   poles.computeBoundingSphere?.();
   group.add(poles);
 
-  // --- bucket 2: backplate + housing + visors (5 instances per head) ---
+  // --- bucket 2: backplate+housing+visors, mast arm+hanger, hanging
+  // head backplate+housing+visors (12 instances per head, +0 draw calls) ---
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }),
-    heads.length * 5);
+    heads.length * 12);
   heads.forEach((h, i) => {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
     const put = (slot, lx, ly, lz, sx, sy, sz, hex, tiltX = 0) => {
@@ -246,14 +254,25 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
         new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, 0)));
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
-      boxes.setMatrixAt(i * 5 + slot, dummy.matrix);
-      boxes.setColorAt(i * 5 + slot, color.setHex(hex));
+      boxes.setMatrixAt(i * 12 + slot, dummy.matrix);
+      boxes.setColorAt(i * 12 + slot, color.setHex(hex));
     };
     put(0, 0, 0, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
     put(1, 0, 0, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
     // visor hoods: thin slabs over each lens, tilted down toward driver
     [SIGNAL.lensPitch, 0, -SIGNAL.lensPitch].forEach((dy, k) =>
       put(2 + k, 0, dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .07,
+        SIGNAL.lensRadius * 2 + .04, .03, .2, HOUSING, -.5));
+    // mast arm: local -x points from pole toward the approach-lane
+    // centre for every approach (verified SB/EB/NB/WB); arm at 5.4 m
+    const armDy = MAST.armY - SIGNAL.headCentreY;
+    const hangDy = MAST.hangHeadCentreY - SIGNAL.headCentreY;
+    put(5, -MAST.armReach / 2, armDy, 0, MAST.armReach + .1, .14, .14, POLE);
+    put(6, -MAST.armReach, (armDy + hangDy) / 2 + .24, 0, .06, .5, .06, POLE); // hanger
+    put(7, -MAST.armReach, hangDy, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
+    put(8, -MAST.armReach, hangDy, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
+    [SIGNAL.lensPitch, 0, -SIGNAL.lensPitch].forEach((dy, k) =>
+      put(9 + k, -MAST.armReach, hangDy + dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .07,
         SIGNAL.lensRadius * 2 + .04, .03, .2, HOUSING, -.5));
   });
   boxes.instanceMatrix.needsUpdate = true;
@@ -262,22 +281,26 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   boxes.computeBoundingSphere?.();
   group.add(boxes);
 
-  // --- bucket 3: lenses (3 per head, colours updated on phase change) ---
+  // --- bucket 3: lenses (6 per head: side + hanging, phase-updated) ---
   const lenses = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12),
     new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
-    heads.length * 3);
+    heads.length * 6);
   const lensKind = ['red', 'amber', 'green']; // top to bottom, as in Egypt
   heads.forEach((h, i) => {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
     lensKind.forEach((kind, k) => {
       const dy = SIGNAL.lensPitch * (1 - k);
-      const off = new THREE.Vector3(0, dy, SIGNAL.headD / 2 + .005).applyQuaternion(q);
-      dummy.position.set(h.poleX + off.x, SIGNAL.headCentreY + off.y, h.poleZ + off.z);
-      dummy.quaternion.copy(q);
-      dummy.scale.set(SIGNAL.lensRadius, SIGNAL.lensRadius, 1);
-      dummy.updateMatrix();
-      lenses.setMatrixAt(i * 3 + k, dummy.matrix);
-      lenses.setColorAt(i * 3 + k, color.setHex(UNLIT[kind]));
+      // side head lens, then hanging head lens over the lane centre
+      [[0, SIGNAL.headCentreY, 0], [-MAST.armReach, MAST.hangHeadCentreY, 3]]
+        .forEach(([lx, cy, slot]) => {
+          const off = new THREE.Vector3(lx, dy, SIGNAL.headD / 2 + .005).applyQuaternion(q);
+          dummy.position.set(h.poleX + off.x, cy + off.y, h.poleZ + off.z);
+          dummy.quaternion.copy(q);
+          dummy.scale.set(SIGNAL.lensRadius, SIGNAL.lensRadius, 1);
+          dummy.updateMatrix();
+          lenses.setMatrixAt(i * 6 + slot + k, dummy.matrix);
+          lenses.setColorAt(i * 6 + slot + k, color.setHex(UNLIT[kind]));
+        });
     });
   });
   lenses.instanceMatrix.needsUpdate = true;
@@ -297,7 +320,9 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
         if (h.junction !== j.key) return;
         const state = phase[h.axis];
         lensKind.forEach((kind, k) => {
-          lenses.setColorAt(i * 3 + k,
+          lenses.setColorAt(i * 6 + k,
+            color.setHex(kind === state ? LIT[kind] : UNLIT[kind]));
+          lenses.setColorAt(i * 6 + 3 + k,
             color.setHex(kind === state ? LIT[kind] : UNLIT[kind]));
         });
       });
@@ -311,9 +336,9 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   const stats = {
     mode, junctions: plan.junctions.length, heads: heads.length,
     drawCalls: 3,
-    instances: { poles: heads.length * 3, boxes: heads.length * 5, lenses: heads.length * 3 },
+    instances: { poles: heads.length * 3, boxes: heads.length * 12, lenses: heads.length * 6 },
     // approx tris: pole cyl 8seg open = 16, box = 12, lens disc 12seg = 12
-    tris: heads.length * (3 * 16 + 5 * 12 + 3 * 12),
+    tris: heads.length * (3 * 16 + 12 * 12 + 6 * 12),
   };
   return { group, plan, update, stats };
 }
