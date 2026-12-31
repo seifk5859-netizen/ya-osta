@@ -77,7 +77,7 @@ assert.strictEqual(passengerLook(0, { detail: 'low' }).detail, 'low');
    المقعد قاعدًا (تجميع حجر seq627) */
 {
   const g = buildPersonGeometry(passengerLook(0));
-  const thighIdx = new Set([11, 12, 14, 15]); // thigh+shin: تجميع حجر وسقوط ساق seq627
+  const thighIdx = new Set([11, 12, 14, 15, 47, 48, 49]); // thigh+shin+skirt قماش (10:42)
   let checked = 0;
   for (let i = 0; i < g.vertices; i++) {
     const y = g.positions[i * 3 + 1], z = g.positions[i * 3 + 2];
@@ -85,7 +85,7 @@ assert.strictEqual(passengerLook(0, { detail: 'low' }).detail, 'low');
       let tw = 0;
       for (let k = 0; k < 4; k++)
         if (thighIdx.has(g.skinIndices[i * 4 + k])) tw += g.skinWeights[i * 4 + k];
-      assert.ok(tw >= 0.90, `ذيل خلفي وزن فخذ+ساق ${tw.toFixed(2)} يغوص قاعدًا`);
+      assert.ok(tw >= 0.90, `ذيل خلفي وزن فخذ+ساق+تنورة ${tw.toFixed(2)} يغوص قاعدًا`);
       checked++;
     }
   }

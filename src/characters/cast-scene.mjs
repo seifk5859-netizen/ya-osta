@@ -282,7 +282,7 @@ export function castPlacement(id, hour, home, suppressed = null) {
 
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
-  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 8.0, ctx?.amp ?? 1), // احتياطي زمني بسرعة مشي 1.4م/ث على الدورة المقاسة
+  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 6.30, ctx?.amp ?? 1), // احتياطي بإيقاع ~120 لا 153 (10:42) // احتياطي زمني بسرعة مشي 1.4م/ث على الدورة المقاسة
   wave: (m, t) => poseWave(m, t),
   sit: (m, t) => poseSit(m, t, { seatHeight: 0.45 }),
   tea: (m, t) => poseTea(m, t),
