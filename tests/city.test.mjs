@@ -162,4 +162,12 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   assert.equal(city.stats.openings, plan.openings.length);
   assert.equal(city.stats.balconies, plan.balconies.length);
   assert.deepEqual(city.stats.violations, []);
+  // عقد الغسق مع المضيف (سماح): spillMat مصدّر وشدة صفر نهارًا حتى
+  // يرفعها المضيف 1.35*dusk، واليافطة/الزجاج مصدّران معه، وشرائط
+  // الانسكاب موجودة فعلًا لا bucket فارغ.
+  assert.ok(city.spillMat, 'spillMat exported');
+  assert.equal(city.spillMat.emissiveIntensity, 0);
+  assert.ok(city.signMat && city.glassMat, 'sign/glass exported');
+  assert.ok(city.stats.spillStrips > 0, `spillStrips ${city.stats.spillStrips}`);
+  assert.ok(city.stats.awningSegs > 0, `awningSegs ${city.stats.awningSegs}`);
 });
