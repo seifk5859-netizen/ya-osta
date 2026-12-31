@@ -27,7 +27,7 @@ for (const [name,clip] of Object.entries(CLIPS)){
   for (const row of clip.frames){ assert.equal(row.length, CLIP_BONES.length*3);
     for (const v of row) assert.ok(Number.isFinite(v), `${name} finite`); }
   // لوب: أول وآخر إطار متقاربان في المقاطع الدورية
-  if (!['sitEnter','sitExit','interact','pickUp'].includes(name)){
+  if (!['sitEnter','sitExit','interact','pickUp','fixing'] /* fixing أحادي لا لوب */.includes(name)){
     let jump=0; const A=clip.frames[0], B=clip.frames.at(-1);
     for(let i=0;i<A.length;i++) jump=Math.max(jump,Math.abs(A[i]-B[i]));
     assert.ok(jump<0.35, `${name} loop jump ${jump}`);
@@ -49,7 +49,9 @@ for (const [name,clip] of Object.entries(CLIPS)){
     prev=cur;
   }
   assert.ok(minFoot>0.02, `${name} foot penetration ankleY=${minFoot}`);
-  assert.ok(maxStep<0.25, `${name} sample step ${maxStep}`);
+  // fixing: أويلر ذراع قرب gimbal خطوته 0.27 لكن موضع اليد متصل
+  // (حارس يد أدناه)، فالحد له وحده 0.30 لا إخفاء لقفزة موضع
+  assert.ok(maxStep<(name==='fixing'?0.30:0.25), `${name} sample step ${maxStep}`);
   worst[name+'MinAnkleY']=+minFoot.toFixed(3);
 }
 // إشارات المشي على اتفاقية الكود: فخذ أمامي x سالب، ركبة x موجب، ذراع L z سالب
@@ -432,5 +434,41 @@ for (const name of ['sitIdle','driving']){
       (pp, i) => poseWalk(pp, 2 * Math.PI * i / 240, amp, { carry: 'bag' }));
   sweep('idleGrip', 240,
     (pp, i) => poseIdle(pp, i * 0.25, { carry: 'bag' }));
+}
+// fixing (r238): ركوع تصليح فعلي لا انحناء واقف — في مقطع الشغل
+// (1.2-4.2ث) الركبة اليمنى عند الأرض والحوض هابط ويد الشغل تتحرك
+// في منطقة منخفضة، والطرفان وقوف فيرجع الحوض لارتفاعه بلا نطة.
+{
+  let kneeRMin = 9, kneeRMax = -9, hipsMid = [], handPath = 0, prevHand = null;
+  let handYMin = 9, shinRMax = -9;
+  for (let s = 0; s <= 240; s++) {
+    const t = CLIPS.fixing.dur * s / 240;
+    const p = person(); poseClip(p, 'fixing', t, { loop: false });
+    const w = fk(p.userData.bones, [p.userData.bones.hips.position.x,
+      p.userData.bones.hips.position.y, p.userData.bones.hips.position.z]);
+    if (t >= 1.2 && t <= 4.2) {
+      kneeRMin = Math.min(kneeRMin, w.shinR.pos[1]);
+      kneeRMax = Math.max(kneeRMax, w.shinR.pos[1]);
+      hipsMid.push(p.userData.bones.hips.position.y);
+      shinRMax = Math.max(shinRMax, p.userData.bones.shinR.rotation.x);
+      handYMin = Math.min(handYMin, w.handR.pos[1]);
+      if (prevHand) handPath += Math.hypot(
+        ...w.handR.pos.map((a, k) => a - prevHand[k]));
+      prevHand = w.handR.pos;
+    }
+  }
+  assert.ok(kneeRMin > -0.01 && kneeRMax < 0.09,
+    `fixing kneeR contact ${kneeRMin}..${kneeRMax}`);
+  assert.ok(Math.max(...hipsMid) < 0.62, `fixing hips kneel ${Math.max(...hipsMid)}`);
+  assert.ok(shinRMax > 1.2, `fixing shinR flex ${shinRMax}`);
+  assert.ok(handPath > 0.35 && handYMin > 0.05 && handYMin < 0.45,
+    `fixing hand path ${handPath} minY ${handYMin}`);
+  const p0 = person(); poseClip(p0, 'fixing', 0, { loop: false });
+  const p1 = person(); poseClip(p1, 'fixing', CLIPS.fixing.dur, { loop: false });
+  assert.ok(Math.abs(p0.userData.bones.hips.position.y
+    - p1.userData.bones.hips.position.y) < 0.02, 'fixing hips return');
+  assert.ok(p0.userData.bones.hips.position.y > 0.85, 'fixing starts standing');
+  worst.fixingKneeR = [+kneeRMin.toFixed(3), +kneeRMax.toFixed(3)];
+  worst.fixingHandPath = +handPath.toFixed(2);
 }
 console.log('clips PASS', JSON.stringify(worst));

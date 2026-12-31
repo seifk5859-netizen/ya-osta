@@ -9,10 +9,11 @@
   `69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997`
 - License: CC0 1.0 Universal (see `UAL-License.txt` beside this file).
   Attribution not required; recorded here for provenance.
-- Derived work in this repo: `src/characters/clips.mjs` — 13 clips
+- Derived work in this repo: `src/characters/clips.mjs` — 14 clips
   (Walk_Loop, Walk_Formal_Loop, Jog_Fwd_Loop, Sprint_Loop, Idle_Loop,
   Idle_Talking_Loop, Sitting_Idle_Loop, Sitting_Talking_Loop,
-  Sitting_Enter, Sitting_Exit, Driving_Loop, Interact, PickUp_Table)
+  Sitting_Enter, Sitting_Exit, Driving_Loop, Interact, PickUp_Table,
+  Fixing_Kneeling)
   retargeted onto our person rig and baked at 10-20 Hz. The raw GLB is
   not committed (7.6 MB); regenerate by re-downloading and re-baking.
 - Remaining Standard clips not baked yet (43 total): crouch, dance,
