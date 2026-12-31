@@ -59,7 +59,7 @@
   .ya-story{background:#ffffff10;border:1px solid #ffd54f44;border-radius:16px;padding:10px 14px;text-align:right}
   .ya-story b{color:#ffd54f}
   .ya-story .ya-goal{display:block;margin-top:6px;color:#ffe082;font-size:14px;line-height:1.7}
-  .ya-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin:12px 0;text-align:right}
+  .ya-modes{align-items:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin:12px 0;text-align:right}
   .ya-mode{background:#ffffff10;border:1px solid #fff3;border-radius:16px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
   .ya-mode h2{margin:0 0 6px;font-size:17px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
   .ya-mode p{margin:4px 0;font-size:14px;line-height:1.75}
@@ -76,6 +76,8 @@
   .ya-choices button:disabled{opacity:.65;cursor:not-allowed} /* زر تدريب مقفول/معاينة أثناء تدريبها: باين مقفول في الموبايل والاستراحة زي البداية */
   #phone .ya-choices button{background:#ffffff14;color:#fff}
   #phone .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800} /* r188 اختيار موبايل مفعّل رجع: كان ممسوحًا بقاعدة #phone وضاع تحت كوميتات لاحقة */
+  #start .ya-choices button{background:#ffffff14;color:#fff;border:1px solid #fff3;padding:10px 12px;font-size:14px;font-weight:400;text-align:right} /* r192 start choices not amber giant */
+  #start .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800}
   #pause .ya-choices button{background:#ffffff14;color:#fff;border:1px solid #fff3;padding:10px 12px;font-size:14px;font-weight:400;text-align:right} /* أزرار مودات الاستراحة لا ترث كهرماني #pause button الكبير */
   #pause .ya-choices button[aria-pressed="true"]{background:#3a2a10;border-color:#ffb300;color:#ffe082;font-weight:800}
   #pauseModesChoices{margin:10px 0;text-align:right}
@@ -1026,7 +1028,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r191 · 2026-12-31'; // r191 جسم تاكسي بأسطح واحدة وزجاج أوضح وكراسي باينة فوق r190 واجهة موبايل
+const BUILD_STAMP = 'build r192 · 2026-12-31'; // r191 جسم تاكسي بأسطح واحدة وزجاج أوضح وكراسي باينة فوق r190 واجهة موبايل
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');

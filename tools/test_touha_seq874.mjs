@@ -31,7 +31,7 @@ ok(TOUCH_CONTROLS_CSS.includes('overflow:visible; /* r184'), 'r184 touch hit are
 ok(aud.includes('subGain.gain.value = 0.5'), 'r184 sub gain half, no clipping into saturator');
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
-ok(idx.includes('build r189') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
+ok(idx.includes('build r192') && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
 ok(idx.includes('#handL{transform-origin:calc(50% + 33px) 50%}#handR{transform-origin:calc(50% - 33px) 50%}'), 'r187 wheel hands origin exact center for 84px');
 ok(idx.includes("font:700 14px 'YaOsta Arabic'"), 'r185 diag button arabic font no tofu');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]{color:#fff'), 'r185 open app name white');
@@ -39,7 +39,7 @@ ok(aud.includes('gain: on181 ? 0.11 : 0.085'), 'r185 indicator tack audible');
 const hc185 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
 ok(hc185.includes("if (mode !== 'foot') { hero.vx = 0;"), 'r185 no ghost run speed on motorcycle');
 const sw185 = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-ok(sw185.includes('r189-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
+ok(sw185.includes('r192-2026-12-31') && sw185.includes('three@0.160.0/build/three.module.js'), 'r185 sw build + three precache');
 ok(hud184.includes("match(/(\\d{1,2}:\\d{2})\\s*$/)"), 'r187 hero phone clock from shift not device');
 ok(idx.includes('#phone .ya-choices button[aria-pressed="true"]{background:#3a2a10'), 'r187 phone choice pressed visible');
 ok(idx.includes('#gearKnob{left:19px;top:7px}'), 'r187 portrait gear knob centered');
@@ -55,4 +55,9 @@ ok(TOUCH_CONTROLS_CSS.includes('(var(--td-scale,1) - 1)*144px') && TOUCH_CONTROL
 ok(aud.includes('osc.frequency.value = f0') && aud.includes('0.078 + load'), 'r188 engine no 440Hz start zip, idle audible');
 ok(idx.includes("job: ['storyApp','modesApp']"), 'r188 story/modes back in hero phone');
 ok(hud184.includes('confirmCancel.at <= 12000'), 'r188 cancel confirm banner expires with its arm');
+const mnt191 = readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+ok(mnt191.includes("fr.gearbox === 'manual' && gear != null"), 'r192 auto gear no hand to shifter');
+ok(mnt191.includes("gearSound = !teleport && !foot && fr.gearbox === 'manual'"), 'r192 auto gear no manual clunk');
+ok(mnt191.includes('heroCtl.doorPull?.(0.8)'), 'r192 doorPull wired on car enter/exit');
+ok(idx.includes('#start .ya-choices button{background:#ffffff14') && idx.includes('.ya-modes{align-items:start'), 'r192 start cards no stretch void, choices not giant');
 console.log(`seq874 tests: ${n}/${n} passed`);

@@ -284,7 +284,7 @@ export function mountTouhaSlice(opts = {}) {
       if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // destroy/reset/frame متداخل من callback: فريم قديم لا يكمل فوق الجديد
       if (fr.strap !== undefined && heroCtl.mode === 'foot') { try { heroCtl.setStrap(fr.strap); } catch {} } // حزام من حالة المضيف كل فريم، والحدث عند التبديل بس
       if (heroCtl.mode !== prevMode) { const hadPrev = prevMode !== null, wasMode = prevMode; prevMode = heroCtl.mode;
-        if (hadPrev && !paused && wasMode !== 'motorcycle' && heroCtl.mode !== 'motorcycle') { try { touha.event(heroCtl.mode === 'foot' ? 'doorOpen' : 'doorClose'); } catch {} } } // باب عربية بس: الجادون بلا باب
+        if (hadPrev && !paused && wasMode !== 'motorcycle' && heroCtl.mode !== 'motorcycle') { try { touha.event(heroCtl.mode === 'foot' ? 'doorOpen' : 'doorClose'); } catch {} try { heroCtl.doorPull?.(0.8); } catch {} } } // باب عربية بس: الجادون بلا باب
       if (hasInteract) applyInteract(fr.interact); // كابشن ثابت: لا قص/فحص نص كل فريم
       if (fr.nav != null) { try { touha.setNav(fr.nav); } catch {} }
       else if (fr.navTarget && fr.player) { // ملاحة سكالرية في navFrame: بلا كائن وسيط/نتيجة كل فريم
@@ -351,7 +351,7 @@ export function mountTouhaSlice(opts = {}) {
               ? 0.03 + throttle * 0.55 // تزويد واقف في الأول/الريفرس
               : 0.03 + band * 0.62 + (throttle ?? 0) * 0.10)) : undefined; // سلانسيه قريب 900 لفة لا 2000، وهبوط واضح عند النقلة
         const foot = wantMode === 'foot' || heroCtl.mode === 'foot';
-        if (gear != null && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
+        if (fr.gearbox === 'manual' && gear != null && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
         if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake'); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
         if (!foot && !paused && gear === -1 && reverseBeeperFor(fr.vehicleType) && (Number(fr.reverse) > 0 || (Number.isFinite(fr.speedMs) && fr.speedMs < -0.3))) { try { touha.sfx('reverseBeep'); } catch {} } // بيب رجوع نقل/ميكروباص/أتوبيس بس طول ما بيرجع فعلًا، خنق المحرك يباعد النبضات؛ تاكسي/موتوسيكل بلا بيب
@@ -359,7 +359,7 @@ export function mountTouhaSlice(opts = {}) {
           if (hb !== undefined) { if (prevHandbrake !== null && hb !== prevHandbrake && !paused) { try { touha.sfx('handbrake'); } catch {} } prevHandbrake = hb; } }
         { const bl = fr.gearbox === 'manual' ? (gear === -1 ? 'رجوع' : 'فرامل') : (Number.isFinite(fr.speedMs) && fr.speedMs > 0.5 ? 'فرامل' : 'رجوع'); if (bl !== lastBrakeLabel) { lastBrakeLabel = bl; try { touch?.setBrakeLabel?.(bl); } catch {} } } // نداء عند التبديل بس لا كل فريم
         audioFrame.engineOn = hasAudio ? (hostPaused ? undefined : (fr.engineOn ?? (foot ? false : true))) : undefined; // r73 بوز لا يطفئ الإشعال في اللقطة: فكه كان يكرنك مارش تاني والموبايل مفتوح // r65: بوز مضيف والموبايل مفتوح لا صوت قيادة ورا القائمة
-        audioFrame.rpm = hasAudio && !hostPaused ? rpm : undefined; audioFrame.gear = hostPaused ? undefined : gear; /* r78 بوز مضيف: لا موتور/نقلة ورا القائمة */ audioFrame.gearSound = !teleport && !foot; // r69 // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
+        audioFrame.rpm = hasAudio && !hostPaused ? rpm : undefined; audioFrame.gear = hostPaused ? undefined : gear; /* r78 بوز مضيف: لا موتور/نقلة ورا القائمة */ audioFrame.gearSound = !teleport && !foot && fr.gearbox === 'manual'; // r69 // نقلة صريحة مع rpm حقيقي تصوّت زي المشتقة
         audioFrame.load = smoothLoad;
         audioFrame.speed01 = Number.isFinite(speedAbs) ? Math.min(1, speedAbs / 44) : 0; // سرعة طريق لضجيج كاوتش/هوا في الموتور
         audioFrame.cabin = fr.cabin ?? fr.insideCar ?? (foot || heroCtl.mode === 'motorcycle' ? 0 : hasAudio ? 0.72 : undefined); // جادون مكشوف: شارع مفتوح لا كابينة
