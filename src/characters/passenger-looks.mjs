@@ -33,7 +33,7 @@ export const PASSENGER_LOOKS = Object.freeze([
   { id: 'teta_fatma', name: 'تيتة فاطمة', castId: null,
     opts: { height: 1.52, build: 1.20, skin: 0xb98a68,
       shirt: 0x2e2a26, pants: 0x2a2724, shoe: 0x3a2c22,
-      hijab: 0xa8b59a, robe: 0x2e2a26, glasses: 0x3a2a1c,
+      hijab: 0x93a184, robe: 0x2e2a26, glasses: 0x3a2a1c,
       longSleeve: true } },
 ]);
 

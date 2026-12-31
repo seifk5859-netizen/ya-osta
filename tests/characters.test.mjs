@@ -212,5 +212,26 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   }
 }
 
+/* نقد seq411: أصابع حقيقية بأطراف متدرجة لا كف مجداف، ودالية
+   مندمجة في الجذع لا كرة منفصلة */
+{
+  const bands = [[0.037, 0.054], [0.016, 0.033], [-0.005, 0.012], [-0.026, -0.009]];
+  const tipY = bands.map(() => 9);
+  let deltoidInner = 9, deltoidOuter = 0;
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
+    if (x > 0.20 && y < 0.78)
+      bands.forEach(([z0, z1], f) => { if (z >= z0 && z <= z1) tipY[f] = Math.min(tipY[f], y); });
+    if (y > 1.383 && y < 1.387 && x > 0.10) {
+      deltoidInner = Math.min(deltoidInner, x);
+      deltoidOuter = Math.max(deltoidOuter, x);
+    }
+  }
+  assert.ok(tipY.every(y => y < 0.73), `أطراف أصابع موجودة ${tipY}`);
+  assert.ok(tipY[1] < tipY[3] - 0.02, `وسطى أطول من خنصر ${tipY}`);
+  assert.ok(deltoidInner < 0.15 && deltoidOuter < 0.23,
+    `دالية مندمجة داخل ${deltoidInner} خارج ${deltoidOuter}`);
+}
+
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);
