@@ -61,7 +61,8 @@
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
   #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية */
-  @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}} /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+  @media (forced-colors:active){.hud,button{border:1px solid ButtonText!important}button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px}} /* توحة: وضع ألوان النظام القسرية كان يمسح حدود HUD والأزرار وحلقة التركيز */ /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
@@ -84,19 +85,19 @@
 <body>
 <!-- r92 لوحة تشخيص/لوج (سيف 2026-12-31): قياسات حية وأحداث قابلة للنسخ من موبايله نفسه،
      تشتغل من أول لحظة قبل شاشة التحميل فتمسك فشل 18% وتجميد الأزرار بسببهم الحقيقي -->
-<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:40px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation">🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
+<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:40px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation">🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
 <div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:flex;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
     <b style="color:#ffd54f;font-size:16px">🧾 لوحة التشخيص</b>
     <span id="yaDiagBuild" dir="ltr" style="font-size:12px;opacity:.75">build ?</span>
     <span style="flex:1"></span>
     <button id="yaDiagCopy" type="button" style="background:#ffb300;border:0;border-radius:10px;padding:9px 16px;min-height:42px;font:800 14px inherit;color:#1a1200;cursor:pointer;touch-action:manipulation">📋 انسخ اللوج</button>
-    <button id="yaDiagPause" type="button" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">⏸️ وقّف التسجيل</button>
+    <button id="yaDiagPause" type="button" aria-pressed="false" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">⏸️ وقّف التسجيل</button>
     <button id="yaDiagClear" type="button" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">🗑️ مسح</button>
     <button id="yaDiagClose" type="button" aria-label="قفل اللوحة" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">✖️</button>
   </div>
   <div id="yaDiagMetrics" dir="ltr" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;font-size:12px;text-align:left"></div>
-  <p id="yaDiagLastErr" hidden style="margin:0;background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.7;word-break:break-word"></p>
+  <p id="yaDiagLastErr" hidden role="alert" style="margin:0;background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.7;word-break:break-word"></p>
   <pre id="yaDiagLog" dir="ltr" style="margin:0;flex:1;overflow:auto;background:#000a;border:1px solid #fff2;border-radius:10px;padding:8px;font:11px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;text-align:left;min-height:110px"></pre>
   <p id="yaDiagHint" style="margin:0;font-size:12px;opacity:.8">دوس «انسخ اللوج» وابعت النص لرفاعي — فيه الفريمات والdraw calls والمثلثات وكل الأحداث والأخطاء بتوقيتها.</p>
 </div>
@@ -303,10 +304,17 @@
   }
   // --- أزرار اللوحة ---
   function setOpen(open) {
+    var hadFocus96 = panel.contains(document.activeElement); // توحة: قفل اللوحة كان يسيب التركيز على زر مخفي فيضيع
     panel.hidden = !open;
     panel.style.display = open ? 'flex' : 'none';
-    if (open) { dot.hidden = true; render(); log('DIAG', 'panel opened; ' + metricsText(metrics())); }
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'قفل لوحة التشخيص واللوج' : 'فتح لوحة التشخيص واللوج');
+    if (open) { dot.hidden = true; render(); log('DIAG', 'panel opened; ' + metricsText(metrics())); document.getElementById('yaDiagCopy').focus({ preventScroll: true }); }
+    else if (hadFocus96) btn.focus({ preventScroll: true });
   }
+  document.addEventListener('keydown', function (e) { // توحة: Escape واللوحة مفتوحة كان يعدي للعبة فيوقف الوردية بدل قفل اللوحة
+    if (e.code === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+  }, true);
   btn.addEventListener('click', function () { setOpen(panel.hidden); });
   document.getElementById('yaDiagClose').addEventListener('click', function () { setOpen(false); });
   document.getElementById('yaDiagClear').addEventListener('click', function () {
@@ -316,6 +324,7 @@
   pauseBtn.addEventListener('click', function () {
     paused = !paused;
     pauseBtn.textContent = paused ? '▶️ استأنف التسجيل' : '⏸️ وقّف التسجيل';
+    pauseBtn.setAttribute('aria-pressed', String(paused)); // توحة: حالة وقف التسجيل كانت بصرية بس
     log('DIAG', paused ? 'recording paused' : 'recording resumed');
   });
   var copyBtn = document.getElementById('yaDiagCopy');
@@ -657,7 +666,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r95 · 2026-12-31'; // توحة جولة 95 فوق رأس 318ae34b9bb5: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r96 · 2026-12-31'; // توحة جولة 96 فوق رأس 96245ea2ee7f: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
