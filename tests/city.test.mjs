@@ -174,4 +174,8 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   // ومظلات مايلة غير منتظمة فعلًا لا قالب مسطح واحد (seq432).
   assert.equal(city.spillMat.color, 0x000000);
   assert.ok(city.stats.awningVariants >= 12, `awningVariants ${city.stats.awningVariants}`);
+  // واجهات المحلات مش قالب قشرة واحد: تركيبات عمود/عتب/بايات/قاعدة
+  // مختلفة فعلًا بين المحلات (seq432)، بنفس سقف draw calls فوق.
+  assert.ok(city.stats.shopFacadeVariants >= 24,
+    `shopFacadeVariants ${city.stats.shopFacadeVariants}`);
 });
