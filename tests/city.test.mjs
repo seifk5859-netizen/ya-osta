@@ -355,7 +355,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.frontageBoxes, plan.buildings.length * 4);
   assert.ok(city.stats.frontageVariants > 100,
     `frontageVariants ${city.stats.frontageVariants}`);
-  assert.equal(city.stats.frontageTris, plan.buildings.length * 24); // 17:30: بطن التاج الـlowDrop حُذف تمويلًا للمدخل (-2/مبنى؛ كان 26)
+  assert.equal(city.stats.frontageTris, plan.buildings.length * 20); // 18:00: جانبا التاج lowDrop حُذفا تمويلًا لزعنفة المقبض (-4/مبنى؛ كان 24 بعد بطن التاج 17:30)
   // كل صناديق الواجهة الملاصقة للحائط (مداخل/واجهات/محلات/
   // إطارات يفط) quads بلا ظهر: عدّها ومثلثاتها متسقان،
   // والتوفير مثلثان/صندوق عن صندوق trim وبطنه.
@@ -402,8 +402,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopShuttersClosed +
     city.stats.shopShuttersHalf <= plan.signs.length);
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
-  assert.equal(city.stats.facadeLowDropQuads, 3130); // 16:30: -393 سطح عمود ركن/تاج محذوف أصلًا لا ساقط في Low (كان 3523)
-  assert.equal(city.stats.facadeLowDropTris, 6260);
+  assert.equal(city.stats.facadeLowDropQuads, 2868); // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
+  assert.equal(city.stats.facadeLowDropTris, 5736);
   assert.equal(city.stats.lowSillQuads, 646); // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
   assert.equal(city.stats.balconyLowQuads, 899); // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 394); // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
@@ -459,8 +459,20 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
   // detail، فلا واجهة عارية عند مستوى العين في Low.
   // 17:30 نقد توحة seq1122: مدخل بمقبض وعتبة + زجاج مقسم
-  assert.equal(city.stats.entranceDetailQuads, 655); // 5 quads x131 مدخلًا
-  assert.equal(city.stats.entranceDetailTris, 1310);
+  assert.equal(city.stats.entranceDetailQuads, 917); // 7 quads x131 مدخلًا (18:00 المقبض وجه+زعنفة وجهين)
+  assert.equal(city.stats.entranceDetailTris, 1834);
+  // 18:00 مقبض زعنفة T صريح لا داخل مجموع: 3 quads/مدخل ووجهه
+  // عند بروز .11م وعمق مكشوف .075م أمام الحشوة.
+  assert.equal(city.stats.entranceHandleQuads, plan.entrances.length * 3);
+  assert.equal(city.stats.entranceHandleFrontN, .11);
+  assert.equal(city.stats.entranceHandleFinDepth, .075);
+  // 58 صدر بلكونة دور4 أمامي في Low بعدّ صريح من الخطة بحدود
+  // الشارع الرئيسي نفسها، لا دلتا عدّاد (نقد توحة seq1132).
+  assert.equal(city.stats.balconyFloor4FrontLow, 58);
+  assert.equal(city.stats.balconyFloor4FrontLow, plan.balconies.filter(bl => {
+    const bb = plan.buildings[bl.building];
+    return bl.faceKind === 'front' && bl.floor === 4 &&
+      Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length);
   assert.equal(city.stats.glassPatternQuads, 12245); // كل فتحة بخلية نمط
   assert.equal(city.stats.windowAtlasPx, '256x256');
   assert.equal(city.stats.openingFrameLow, 3826); // 16:00: +393 جانبي دور3؛ 16:15: +375 دور4؛ 16:30: +327 دور5 كاملًا في Low (توحة seq1043/1008)

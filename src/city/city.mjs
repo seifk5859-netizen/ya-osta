@@ -2594,11 +2594,31 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const cx = b.x + ox, cz = b.z + oz;
           if (!clearOf(cx, cz, aw, ad, tankX, tankZ, .8) ||
               !clearOf(cx, cz, aw, ad, dishX, dishZ, .55)) continue;
-          // بطن الكتلة جالس على قمة بلاطة السطح وبصمته داخلها
-          // بهامش >=.80م (فحص 01 جولة 16:15): بطن مدفون يُحذف
-          // صفر تغيير مرئي في مغلّف كاميرات اللعب، -2 مثلث/كتلة.
-          pushTrim(M(cx, annex.y, cz, aw, annex.h, ad, annex.ry),
-            new THREE.Color(annex.color).multiplyScalar(annex.shade), true);
+          // 18:00 كتلة السطح جوانب فقط في خلية الفتحات القائمة:
+          // سطحها عند >=15م فوق مغلّف كاميرا الشارع (<=6.5م) لا
+          // يُرى من أي كاميرا لعب، وبطنها جالس على بلاطة السطح
+          // (فحص 01 جولة 16:15)؛ حذف السطح -2 مثلث/كتلة في
+          // chunk وLow والإجمالي معًا يموّل زعنفة المقبض، صفر
+          // draws جديدة. الثمن: جوانب الكتلة على خامة الفتحات
+          // وحد حجب خليتها في Low بدل trim، وكتلة مفتوحة من فوق
+          // لو ظهرت كاميرا أسطح يومًا.
+          {
+            const acol = rgb(annex.color).map(v => v * annex.shade);
+            const ac = Math.cos(annex.ry), as = Math.sin(annex.ry);
+            const y0a = annex.y - annex.h / 2, y1a = annex.y + annex.h / 2;
+            const cornerA = (lx, lz) => [cx + lx * ac + lz * as,
+              cz - lx * as + lz * ac];
+            const pts = [cornerA(-aw / 2, -ad / 2), cornerA(aw / 2, -ad / 2),
+              cornerA(aw / 2, ad / 2), cornerA(-aw / 2, ad / 2)];
+            for (let i2 = 0; i2 < 4; i2++) {
+              const a2 = pts[i2], b2 = pts[(i2 + 1) % 4];
+              const nx = (a2[0] + b2[0]) / 2 - cx, nz = (a2[1] + b2[1]) / 2 - cz;
+              const nl = Math.hypot(nx, nz) || 1;
+              openingQuads.push([[a2[0], y0a, a2[1]], [b2[0], y0a, b2[1]],
+                [b2[0], y1a, b2[1]], [a2[0], y1a, a2[1]], acol,
+                [nx / nl, 0, nz / nl]]);
+            }
+          }
           irregularAnnexes++; placed = true;
           break;
         }
@@ -2877,6 +2897,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         if (faceOnly === 'faceTop') { openingQuads.push(
           [P(u0, y1, n - d / 2), P(u1, y1, n - d / 2), P(u1, y1, n + d / 2),
            P(u0, y1, n + d / 2), col, [0, 1, 0]]); tris = 4; }
+        // 18:00 مقبض زعنفة T: وجه أمامي عند n+d/2 وزعنفة عمودية
+        // على الواجهة في منتصفه من n-d/2 (مدفونة خلف الحشوة) إلى
+        // ظهر الوجه، وجهان متعاكسان لأن خامة الفتحات أحادية الوجه
+        // فتُقرأ من الجانبين. عمق مكشوف حقيقي بدل quad مسطح يختفي
+        // من المائل الحاد، في خلية الفتحات القائمة بصفر draws.
+        if (faceOnly === 'faceFin') {
+          const fin = [P(u, y0, n - d / 2), P(u, y0, n + d / 2),
+            P(u, y1, n + d / 2), P(u, y1, n - d / 2)];
+          openingQuads.push([...fin, col, [tan[0], 0, tan[1]]],
+            [...fin, col, [-tan[0], 0, -tan[1]]]);
+          tris = 6; }
         hiddenFaceBoxes++; hiddenFaceTrisSaved += 10 - tris;
         return tris;
       }
@@ -2912,7 +2943,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // جانباه وحدهما يسقطان وسطحه محذوف أصلًا.
           facadeLowDropQuads += keepSides === 'noTop' ||
             keepSides === 'noTopBottom' ? 2 :
-            keepSides === 'noTopKeepSides' ? 0 : keepSides ? 1 : 3;
+            keepSides === 'noTopKeepSides' ||
+            keepSides === 'frontOnly' ? 0 : keepSides ? 1 : 3;
         }
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
@@ -2930,12 +2962,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], side0Q, side1Q);
           hiddenFaceTrisSaved += 4; } // سطحه وبطنه نسختان متطابقتان من قضيبي الإطار
+        // 18:00 تاج سطح وجه فقط: جانباه كانا lowDrop (لا يُرسمان في
+        // Low أصلًا) وغطاءا طرف عند >=12.76م فوق مغلّف كاميرا
+        // الشارع؛ حذفهما يموّل زعنفة المقبض في chunk وصفر تغيير
+        // Low، وثمنه المعلن أن التاج في medium/high شريط بلا غطاءي
+        // طرف من الجانب الحاد.
+        else if (keepSides === 'frontOnly') { openingQuads.push(
+          [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
+            col, [dir[0], 0, dir[1]]]);
+          hiddenFaceTrisSaved += 8; }
         else openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], // وجه نحو الشارع
           topQ, side0Q, side1Q);
         facadeQuadBoxes++;
         if (keepSides === 'noTopBottom') return 6; // وجه وجانبان فقط
+        if (keepSides === 'frontOnly') return 2; // وجه شارعي فقط
         if (y0 > .55 && Math.min(w, d) >= .09) {
           const underQ = [P(u0, y0, n0), P(u1, y0, n0),
             P(u1, y0, n1), P(u0, y0, n1), col, [0, -1, 0]]; // بطن ظاهر
@@ -3009,9 +3051,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // فلا مصدّم جديد.
       put(b, u, 1.38, -.005, 1.44, 1.60, .08, C(0x6b4a2e), trimMats, trimColors, false, 'faceOnly'); // حشوة
       put(b, u, 1.47, 0, .05, 2.31, .08, C(0x241708), trimMats, trimColors, false, 'faceOnly'); // فاصل ضلفتين
-      put(b, u + .14, 1.05, .01, .06, .38, .08, C(0xd4af37), trimMats, trimColors, false, 'faceOnly'); // مقبض نحاسي
+      // 18:00 المقبض زعنفة T بعمق حقيقي: وجه .06x.38م عند بروز
+      // .11م وزعنفة عمودية من .01م (خلف وجه الحشوة .035م) إلى
+      // .11م، عمق مكشوف 7.5سم أمام الحشوة يُقرأ من المائل الحاد
+      // حيث كان المسطح يختفي. +2 quad/مدخل في خلية الفتحات
+      // القائمة، داخل بصمة الإطار/الدرجة فلا مصدّم جديد، ومموّل
+      // تحت بسطح كتل السطح وجانبي تاج lowDrop (مدينة فقط).
+      put(b, u + .14, 1.05, .06, .06, .38, .10, C(0xd4af37), trimMats, trimColors, false, 'faceFin'); // مقبض نحاسي بزعنفة
       put(b, u, .345, .10, 1.68, .05, .24, stoneC, trimMats, trimColors, false, 'faceTop'); // عتبة حجر
-      entranceDetailQuads += 5; // حشوة+فاصل+مقبض+عتبة(وجه+سطح)
+      entranceDetailQuads += 7; // حشوة+فاصل+مقبض(وجه+زعنفة وجهين)+عتبة(وجه+سطح)
 
       put(b, u, .25, .36, 2.0, .14, .72, stepC);           // درجة حجر على الرصيف
       // كابولي بلون الإطار لا الخرسانة الفاتحة (نقد توحة seq1043
@@ -3035,7 +3083,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // يبقى سوفيتًا مرئيًا، وجانبا العمود يبقيان في Low.
         it.kind === 'pilaster' ? 'noTopKeepSides'
           : it.kind === 'band' ? 'noSidesUnderDrop'
-          : 'noTopBottom'); // 17:30: بطن التاج lowDrop منطبق على بلاطة السطح عدا شفة 5سم، حذفه يموّل المدخل في chunk وصفر تغيير Low
+          : 'frontOnly'); // 18:00: جانبا التاج lowDrop حُذفا تمويلًا لزعنفة المقبض (صفر Low)؛ 17:30 بطن التاج حُذف قبلهما
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
     // البلكونات detail مخفية): قطعة أو قطعتان لثلث المباني بهاش
@@ -5470,6 +5518,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
+    // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
+    // بلكونة دور4 الأمامية الراجعة في Low صريحًا لا دلتا عدّاد.
+    entranceHandleQuads: plan.entrances.length * 3,
+    entranceHandleFrontN: .11, entranceHandleFinDepth: .075,
+    balconyFloor4FrontLow: plan.balconies.filter(bl => {
+      const bb = plan.buildings[bl.building];
+      return bl.faceKind === 'front' && bl.floor === 4 &&
+        Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
     glassPatternQuads, windowAtlasPx: '256x256',
     trimUndersides: trimUndersides.length + cornicheUndersides.length,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
