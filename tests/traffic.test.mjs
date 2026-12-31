@@ -5,9 +5,9 @@ import {
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
-  pairLength, vehicleLength,
+  pairLength, vehicleLength, turningZebraYieldGap, turnInfo,
 } from '../src/roads/traffic.mjs';
-import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
+import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE, pedestrianState } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('ok -', name); };
@@ -1063,6 +1063,61 @@ check('أخضر مستقيم لا يقف خلف لافّ يمين محتجَز �
   assert.ok(crossed && minSpeed > 5,
     'الأخضر وقف خلف محتجَز أحمر: minSpeed=' + minSpeed.toFixed(2));
   console.log('   أخضر عبر وأدنى سرعة ' + minSpeed.toFixed(2));
+});
+
+// حزمة az: لافّ يقف قبل زبرا المخرج أثناء أخضر/وامض مشاة المخرج
+const interiorPlan = planTrafficSignals(centers, { mode: 'interior' });
+const turnerSim = side => {
+  const edge = graph.edges.find(e => e.vertical && e.lane === 60 && e.dir === 1
+    && graph.nodes[e.from].z === -60); // جنوبًا داخل (60,0)، أخضر NS عند t=2
+  const exit = graph.outgoing.get(edge.to)
+    .find(e => !e.vertical && (side > 0 ? e.dir === -1 : e.dir === 1));
+  const v = makeVehicle(edge, { s: 38, speed: 6, cruise: 9, type: 'car' });
+  v.nextEdge = exit;
+  const offset = interiorPlan.byKey.get('60,0').offset;
+  let entered = null, stopped = null, crossedAt = null;
+  for (let f = 0; f < 40 * 30; f++) {
+    const t = 2 + f / 30;
+    stepTraffic(graph, [v], 1 / 30, () => 0, null, { t, byKey: interiorPlan.byKey });
+    const p = vehiclePosition(graph, v);
+    const dx = (p.x - 60) * (side > 0 ? -1 : 1); // مسافة المركز على محور المخرج
+    const ped = pedestrianState(t, 'ew', offset);
+    if (ped !== 'red' && dx >= 7.3 && dx <= 10.7 && Math.abs(p.z) <= 6.3 && entered === null) entered = t;
+    if (ped !== 'red' && v.speed < 0.3 && dx > 0 && dx < 7.3) stopped = { t, dx };
+    if (dx > 12 && crossedAt === null) { crossedAt = t; break; }
+  }
+  return { entered, stopped, crossedAt };
+};
+check('az: لافّ يمين يقف قبل زبرا المخرج أثناء أخضر المشاة ثم يخلّي', () => {
+  const r = turnerSim(1);
+  assert.equal(r.entered, null, 'دخل الزبرا أثناء أخضر/وامض المشاة');
+  assert.ok(r.stopped && r.stopped.dx + 2.3 < 7.3, 'ما وقفش بأنفه قبل الزبرا: ' + JSON.stringify(r.stopped));
+  assert.ok(r.crossedAt !== null && r.crossedAt < 14, 'ما خلّاش الصندوق قبل أخضر العرضي: ' + r.crossedAt);
+  console.log('   يمين وقف مركز dx=' + r.stopped.dx.toFixed(2) + ' وخلّى t=' + r.crossedAt.toFixed(2));
+});
+check('az: لافّ شمال يقف قبل زبرا المخرج أثناء أخضر المشاة ثم يخلّي', () => {
+  const r = turnerSim(-1);
+  assert.equal(r.entered, null, 'دخل الزبرا أثناء أخضر/وامض المشاة');
+  assert.ok(r.stopped && r.stopped.dx + 2.3 < 7.3, 'ما وقفش بأنفه قبل الزبرا: ' + JSON.stringify(r.stopped));
+  assert.ok(r.crossedAt !== null && r.crossedAt < 14, 'ما خلّاش الصندوق قبل أخضر العرضي: ' + r.crossedAt);
+  console.log('   شمال وقف مركز dx=' + r.stopped.dx.toFixed(2) + ' وخلّى t=' + r.crossedAt.toFixed(2));
+});
+check('az: فجوة الزبرا Infinity لمستقيم/بلا إشارة/أحمر مشاة/ملتزم عدّى الوقوف', () => {
+  const edge = graph.edges.find(e => e.vertical && e.lane === 60 && e.dir === 1
+    && graph.nodes[e.from].z === -60);
+  const exit = graph.outgoing.get(edge.to).find(e => !e.vertical && e.dir === -1);
+  const v = makeVehicle(edge, { s: 38, speed: 6, cruise: 9, type: 'car' });
+  v.nextEdge = exit;
+  const info = turnInfo(graph, edge, exit);
+  assert.ok(Number.isFinite(turningZebraYieldGap(graph, v, info,
+    { t: 2, byKey: interiorPlan.byKey })), 'لافّ على أخضر مشاة بلا فجوة');
+  assert.equal(turningZebraYieldGap(graph, v, info, null), Infinity);
+  assert.equal(turningZebraYieldGap(graph, v, info,
+    { t: 20, byKey: interiorPlan.byKey }), Infinity, 'أحمر مشاة ولسه واقف');
+  const straight = graph.outgoing.get(edge.to).find(e => e.vertical && e.dir === 1);
+  v.nextEdge = straight;
+  assert.equal(turningZebraYieldGap(graph, v, turnInfo(graph, edge, straight),
+    { t: 2, byKey: interiorPlan.byKey }), Infinity, 'مستقيم اتفرمل للزبرا');
 });
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
