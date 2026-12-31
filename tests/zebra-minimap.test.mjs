@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ZEBRA, zebraSpan, planCrosswalkMarkings, planMinimapStatic } from '../src/roads/markings.mjs';
+import { ZEBRA, zebraSpan, planCrosswalkMarkings, planMinimapStatic, planMainStreetMarkings } from '../src/roads/markings.mjs';
 import { planCity } from '../src/city/city.mjs';
 
 const CENTERS = [-180, -120, -60, 0, 60, 120, 180];
@@ -52,6 +52,17 @@ test('minimap static layer draws streets, buildings and landmarks', () => {
 test('index.html wires markings module (no dead extraction)', () => {
   const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(src.includes("from './src/roads/markings.mjs'"));
-  assert.ok(src.includes('planCrosswalkMarkings(roadCenters'));
+  assert.ok(src.includes('planMainStreetMarkings(roadCenters'));
   assert.ok(src.includes('planMinimapStatic(city.plan'));
+});
+
+test('main-street markings: worn paint, arrows, yellow curb, curb ramps', () => {
+  const p = planMainStreetMarkings(CENTERS, 14, 60, []);
+  const by = k => p.paint.filter(q => q.kind === k).length;
+  assert.equal(by('zebra'), 1848); assert.equal(by('stop'), 168);
+  assert.equal(by('arrow-shaft'), 12); assert.equal(by('curb-yellow'), 72);
+  assert.equal(by('ramp-tactile'), 72); assert.equal(p.wedges.length, 24);
+  assert.ok(by('dash-eaten') > 20, 'eaten dashes ' + by('dash-eaten'));
+  assert.ok(new Set(p.paint.map(q => q.shade.toFixed(3))).size > 50, 'worn shades vary');
+  assert.ok(p.paint.every(q => q.shade > 0.4 && q.shade <= 1));
 });
