@@ -364,7 +364,7 @@ export function createArmSolver(opts = {}) {
         if (angle > capA) {
           const sinA = Math.sin(angle);
           let mx, my, mz;
-          if (sinA > 1e-6) { const k1 = Math.sin(angle - capA) / sinA, k2 = Math.sin(capA) / sinA;
+          if (sinA > 1e-6 && cosA > -0.999) { const k1 = Math.sin(angle - capA) / sinA, k2 = Math.sin(capA) / sinA;
             mx = ppX * k1 + ik.elbowDir.x * k2; my = ppY * k1 + ik.elbowDir.y * k2; mz = ppZ * k1 + ik.elbowDir.z * k2; }
           else { const rotX = ik.axis.y * ppZ - ik.axis.z * ppY, // تعاكس تام (قطب انقلب 180°): دُر حول المحور بالسقف، البقاء كان يجمّد الكوع عكس القطب للأبد
               rotY = ik.axis.z * ppX - ik.axis.x * ppZ,
@@ -455,6 +455,7 @@ export function createGripAnimator(initial = 'none') {
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
       vel0[k] = v[k] * s; }
     from = f;
+    if (d > 0) { let mv = 0; for (const k of POSE_KEYS) mv = Math.max(mv, Math.abs(v[k])); d = Math.max(d, Math.min(0.9, mv / 3)); }
     toName = name; toPose = { ...target }; if (object) { lastObjectKey = objectKeyOf(name, object); lastObject = object; } else { lastObjectKey = null; lastObject = null; }
     duration = d;
     elapsed = 0;
@@ -583,11 +584,15 @@ export function createSteeringGrip(opts = {}) {
       const px = vx - hdX * dot, py = vy - hdY * dot, pz = vz - hdZ * dot;
       const pl = Math.hypot(px, py, pz);
       return pl > 1e-9 ? { x: px * (1 / pl), y: py * (1 / pl), z: pz * (1 / pl) } : { x: fbX, y: fbY, z: fbZ }; };
-    const tSign = side === 'right' ? 1 : -1; // إبهام على مماس الطارة ويدور معها: عند ±90° كان شعاعيًا يخترق الحافة
-    const tgX = (wheelNormal.y * rdZ - wheelNormal.z * rdY) * tSign;
-    const tgY = (wheelNormal.z * rdX - wheelNormal.x * rdZ) * tSign;
-    const tgZ = (wheelNormal.x * rdY - wheelNormal.y * rdX) * tSign;
-    const thumbDir = ortho(tgX, tgY, tgZ, up.x, up.y, up.z);
+    const palmNormal = ortho(rdX * -0.85 + wheelNormal.x * -0.5, rdY * -0.85 + wheelNormal.y * -0.5,
+        rdZ * -0.85 + wheelNormal.z * -0.5, wheelNormal.x * -1, wheelNormal.y * -1, wheelNormal.z * -1);
+    const tSign = side === 'right' ? 1 : -1;
+    let thX = (hdY * palmNormal.z - hdZ * palmNormal.y) * tSign;
+    let thY = (hdZ * palmNormal.x - hdX * palmNormal.z) * tSign;
+    let thZ = (hdX * palmNormal.y - hdY * palmNormal.x) * tSign;
+    const thL = Math.hypot(thX, thY, thZ);
+    if (thL > 1e-9) { thX /= thL; thY /= thL; thZ /= thL; } else { thX = up.x; thY = up.y; thZ = up.z; }
+    const thumbDir = { x: thX, y: thY, z: thZ };
     const wristDeviation = Math.acos(Math.min(1, Math.max(-1,
       ik.foreDir.x * hdX + ik.foreDir.y * hdY + ik.foreDir.z * hdZ)));
     ik.rimPoint = rim; ik.wristTarget = wristTarget;
@@ -595,9 +600,12 @@ export function createSteeringGrip(opts = {}) {
     ik.shoulder = { ...shoulder }; ik.protraction = protraction; // نسخة: تعديل المضيف لا يفسد كتف الحلّال الداخلي
     ik.handFrame = { wrist: ik.hand, palm: { x: ik.hand.x + hdX * 0.08, y: ik.hand.y + hdY * 0.08, z: ik.hand.z + hdZ * 0.08 }, rimPoint: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristDeviation, // r65: كف من الرسغ الفعلية لا ملتصقة كذبًا والرسغ بعيد
       wristOffsetDir: { x: offX, y: offY, z: offZ },
-      palmNormal: ortho(rdX * -0.85 + wheelNormal.x * -0.5, rdY * -0.85 + wheelNormal.y * -0.5,
-        rdZ * -0.85 + wheelNormal.z * -0.5, wheelNormal.x * -1, wheelNormal.y * -1, wheelNormal.z * -1),
-      thumbDir };
+      palmNormal, thumbDir };
+    const gripPose = poseFor('steering', { rimThickness: o.rimThickness });
+    const crX = ik.foreDir.y * hdZ - ik.foreDir.z * hdY, crY = ik.foreDir.z * hdX - ik.foreDir.x * hdZ, crZ = ik.foreDir.x * hdY - ik.foreDir.y * hdX;
+    gripPose.wrist = Math.min(JOINT_LIMITS.wrist, Math.max(-JOINT_LIMITS.wrist,
+      Math.atan2((crX * thX + crY * thY + crZ * thZ) * tSign, Math.min(1, Math.max(-1, ik.foreDir.x * hdX + ik.foreDir.y * hdY + ik.foreDir.z * hdZ)))));
+    ik.pose = gripPose; ik.angles = fingerAngles(gripPose);
     return ik; // rimError = خطأ الرسغ عن هدفه = خطأ الكف عن الطارة بنفس المقدار
   };
   return {
@@ -630,7 +638,7 @@ export const GEAR_GATES = Object.freeze(Object.fromEntries(Object.entries({
 const GEAR_SEG = { n: 0, quad: [], x0: [], y0: [], z0: [], cx: [], cy: [], cz: [], x1: [], y1: [], z1: [], len: [] };
 const GEAR_FD = (() => { const l = Math.hypot(0, -0.35, -1); return [0 * (1 / l), -0.35 * (1 / l), -1 * (1 / l)]; })();
 const GEAR_TD = (() => { const l = Math.hypot(-0.45, 0.25, -0.86); return [-0.45 * (1 / l), 0.25 * (1 / l), -0.86 * (1 / l)]; })();
-export function gearPath(from, to, t, origin = ZERO3) {
+export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
   const okFrom = Object.hasOwn(GEAR_GATES, from), okTo = Object.hasOwn(GEAR_GATES, to);
   const A = GEAR_GATES[okFrom ? from : 'N'], B = GEAR_GATES[okTo ? to : 'N'];
   const orgX = sane(origin?.x), orgY = sane(origin?.y), orgZ = sane(origin?.z);
@@ -700,7 +708,7 @@ export function gearPath(from, to, t, origin = ZERO3) {
     knob: knobAbs,
     hand: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, // رسغ فوق المقبض وكف عليه
     wrist: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 },
-    pose: blendGrip('gear', 'bag', 0.25 * squeeze),
+    pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); const bp = GRIP_POSES.bag, kk = 0.25 * squeeze; for (const key of POSE_KEYS) gp[key] = gp[key] + (bp[key] - gp[key]) * kk; return gp; })(),
     handFrame: { wrist: { x: knobAbs.x + 0, y: knobAbs.y + 0.05, z: knobAbs.z + 0.02 }, palm: knobAbs,
       palmNormal: { x: 0, y: -1, z: 0 }, // كف فوق المقبض يضغط لأسفل
       fingerDir: { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] },
@@ -757,7 +765,9 @@ export function doorHandleGrip(handle, opts = {}) {
   const wrist = add3(h, add3(scale3(normal, lever ? 0.055 : 0.070 + 0.018 * pull),
     scale3(up, lever ? 0.045 : -0.015))); // خطاف: رسغ أسفل القضيب قليلًا؛ ذراع: رسغ فوقه
   const palmPt = lever ? h : add3(h, scale3(normal, 0.012 * pull)); // كف ينزلق مع السحب: يد لا تتمدد 41% أثناء الشد
-  const pose = blendGrip('none', 'door', lever ? 0.55 + 0.45 * pull : 0.75 - 0.20 * pull); // سحب أطول = أصابع تستقيم لا قبضة أشد ووصول أطول معًا
+  const doorK = lever ? 0.55 + 0.45 * pull : 0.75 - 0.20 * pull;
+  const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });
+  const pose = {}; for (const key of POSE_KEYS) pose[key] = GRIP_POSES.none[key] + (doorBase[key] - GRIP_POSES.none[key]) * doorK;
   if (lever) { pose.thumb = 0.30; pose.opposition = 0.20; pose.wrist = 0.25; } // كف يضغط ذراعًا لأسفل لا خطاف سحب
   return {
     ok: Number.isFinite(handle?.x) && Number.isFinite(handle?.y) && Number.isFinite(handle?.z), kind: lever ? 'lever' : 'pull', pull, handle: h, wrist, palm: palmPt,

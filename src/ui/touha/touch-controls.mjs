@@ -71,20 +71,26 @@ export const TOUCH_CONTROLS_CSS = `
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
-export function createLookState() { return { pointer: null, lastX: 0, lastY: 0, accX: 0, accY: 0, live: false, dist: 0, spare: null, spares: [] }; } // r65: طابور احتياطيين، ثالث لا يطمس الثاني // إصبع احتياطي يتسلّم عند رفع الأول
+export function createLookState() { return { pointer: null, pointerType: null, lastX: 0, lastY: 0, accX: 0, accY: 0, live: false, dist: 0, spare: null, spares: [] }; } // r65: طابور احتياطيين، ثالث لا يطمس الثاني // إصبع احتياطي يتسلّم عند رفع الأول
 export function reduceLookEvent(state, ev = {}, sens = 1) {
   if (!state || typeof state !== 'object' || !ev || typeof ev !== 'object') return null;
   const s = Number.isFinite(sens) ? Math.min(3, Math.max(0.3, sens)) : 1;
   const pid = ev.pointerId ?? 0;
   if (ev.type === 'blur' || ev.type === 'hidden' || ev.type === 'reset') {
     if (state.pointer === null) return null;
-    state.pointer = null; state.spare = null; state.spares = []; state.live = false; state.accX = state.accY = 0;
+    state.pointer = null; state.pointerType = null; state.spare = null; state.spares = []; state.live = false; state.accX = state.accY = 0;
     return { dyaw: 0, dpitch: 0, phase: 'end' }; // لا كاميرا معلّقة بعد blur/إخفاء
   }
   if (ev.type === 'down') {
-    if (state.pointer !== null) { if (Number.isFinite(ev.x) && Number.isFinite(ev.y)) { if (!Array.isArray(state.spares)) state.spares = state.spare ? [state.spare] : []; const ex = state.spares.find(s2 => s2.pid === pid); if (ex) { ex.x = ev.x; ex.y = ev.y; } else state.spares.push({ pid, x: ev.x, y: ev.y }); state.spare = state.spares[0]; } return null; } // تاني احتياطي لا ميت
+    if (state.pointer !== null && pid === state.pointer) { // r68 إعادة استعمال pointerId بعد إفلات ضائع: إعادة بدء لا احتياطي بنفس الرقم يميت النظر للأبد
+      if (!Number.isFinite(ev.x) || !Number.isFinite(ev.y)) return null;
+      state.pointerType = ev.pointerType ?? state.pointerType; state.lastX = ev.x; state.lastY = ev.y; state.accX = state.accY = 0; state.live = false; state.dist = 0;
+      if (Array.isArray(state.spares)) state.spares = state.spares.filter(s2 => s2.pid !== pid);
+      state.spare = Array.isArray(state.spares) ? (state.spares[0] ?? null) : (state.spare?.pid === pid ? null : state.spare);
+      return { dyaw: 0, dpitch: 0, phase: 'start' }; }
+    if (state.pointer !== null) { if (Number.isFinite(ev.x) && Number.isFinite(ev.y)) { if (!Array.isArray(state.spares)) state.spares = state.spare ? [state.spare] : []; const ex = state.spares.find(s2 => s2.pid === pid); if (ex) { ex.x = ev.x; ex.y = ev.y; } else state.spares.push({ pid, x: ev.x, y: ev.y, pointerType: ev.pointerType ?? null }); state.spare = state.spares[0]; } return null; } // تاني احتياطي لا ميت
     if (!Number.isFinite(ev.x) || !Number.isFinite(ev.y)) return null;
-    state.pointer = pid; state.lastX = ev.x; state.lastY = ev.y; state.accX = state.accY = 0; state.live = false; state.dist = 0;
+    state.pointer = pid; state.pointerType = ev.pointerType ?? null; state.lastX = ev.x; state.lastY = ev.y; state.accX = state.accY = 0; state.live = false; state.dist = 0;
     return { dyaw: 0, dpitch: 0, phase: 'start' };
   }
   { const sp = Array.isArray(state.spares) ? state.spares.find(s2 => s2.pid === pid) : (state.spare?.pid === pid ? state.spare : null);
@@ -95,9 +101,9 @@ export function reduceLookEvent(state, ev = {}, sens = 1) {
       if (state.pointer !== null) return null; } }
   if (state.pointer === null || pid !== state.pointer) return null;
   if (ev.type === 'up' || ev.type === 'cancel' || ev.type === 'lostcapture') {
-    if (state.spare) { state.pointer = state.spare.pid; state.lastX = state.spare.x; state.lastY = state.spare.y; if (Array.isArray(state.spares)) state.spares = state.spares.filter(s2 => s2.pid !== state.pointer); state.spare = Array.isArray(state.spares) ? (state.spares[0] ?? null) : null; state.live = false; state.accX = state.accY = 0; state.dist = 0;
+    if (state.spare) { state.pointer = state.spare.pid; state.pointerType = state.spare.pointerType ?? null; state.lastX = state.spare.x; state.lastY = state.spare.y; if (Array.isArray(state.spares)) state.spares = state.spares.filter(s2 => s2.pid !== state.pointer); state.spare = Array.isArray(state.spares) ? (state.spares[0] ?? null) : null; state.live = false; state.accX = state.accY = 0; state.dist = 0;
       return { dyaw: 0, dpitch: 0, phase: 'start' }; } // تسليم للاحتياطي النازل فعلًا
-    state.pointer = null; state.live = false; state.accX = state.accY = 0;
+    state.pointer = null; state.pointerType = null; state.live = false; state.accX = state.accY = 0;
     return { dyaw: 0, dpitch: 0, phase: 'end' };
   }
   if (ev.type !== 'move' || !Number.isFinite(ev.x) || !Number.isFinite(ev.y)) return null;
@@ -172,7 +178,9 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'slide') { state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); // خروج بالانزلاق يطفي اللحظي: فرامل يد شغالة وزرها مطفي كانت تكبّل العربية بصمت // إصبع منزلق: نقل بين HOLD بس، فجوة تحرر العضوية لا الإصبع
     if (!state.active.has(pointerId)) return state;
     if (state.edgeOrigin.has(pointerId) && !['gas','brake','left','right','handbrake','run'].includes(control)) { // r65: انزلاق من كلاكس/كاميرا لفرامل كان ميتًا؛ دواسة/توجيه يشتغلان، لاتش لا يتبدل بالانزلاق
-      clearPointer(state, pointerId);
+      clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId);
+      if (Object.hasOwn(state.edge, control) && control !== state.edgeOrigin.get(pointerId)) { state.slideEdge[control].add(pointerId); // r68 زر تحت الإصبع منوّر بلا إطلاق، زي انزلاق الدواسة
+        if (control === 'horn') state.edge.horn.add(pointerId); } // وانزلاق للكلاكس يرن من أي مصدر بلا fired جديد
       if (control === state.edgeOrigin.get(pointerId)) state.edge[control].add(pointerId); // رجع لنفس الكلاكس: يرن تاني بلا fired جديد
       delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state);
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; }
@@ -255,10 +263,13 @@ export function deriveHeroInput(state, cameraYaw = 0, out = null) { // out اخ�
   const lx = drag && Number.isFinite(drag.value) && (leftOn || rightOn) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // مشي جانبي هادي تناظري
   const lz0 = (h.brake?.size ?? 0) > 0 ? -1 : ((h.gas?.size ?? 0) > 0 ? 1 : 0); // فرامل تغلب بنزين زي القيادة
-  const lxS = lx * 0.8, lz = lz0 < 0 ? lz0 * 0.55 : lz0; // رجوع وجنب أبطأ من القدام زي جسم حقيقي
+  let lxS = lx * 0.8, lz = lz0 < 0 ? lz0 * 0.55 : lz0; // رجوع وجنب أبطأ من القدام زي جسم حقيقي
   const yaw = Number.isFinite(cameraYaw) ? cameraYaw : 0;
   const c = Math.cos(yaw), s = Math.sin(yaw); // قدام = اتجاه الكاميرا، لا محور عالم ثابت
-  const mag = Math.max(1, Math.hypot(lxS, lz)); // قطري مطبّع بلا تضخيم جزئي: lx=0.3 سرعته جزئية
+  // r68 قطري-للخلف كان يجري 4.06م/ث (مقدار 0.971) رغم إن الرجوع الصرف 0.55: قياس المتجه لأكبر مكوّن، فالقطري لا يتجاوز أسرع محوريه
+  const capMag = Math.max(Math.abs(lxS), Math.abs(lz)), rawMag = Math.hypot(lxS, lz);
+  if (rawMag > capMag && rawMag > 0) { const k = capMag / rawMag; lxS *= k; lz *= k; }
+  const mag = Math.max(1, Math.hypot(lxS, lz)); // قطري قدام مطبّع بلا تضخيم جزئي: lx=0.3 سرعته جزئية
   const run = (state.slideHeld?.run?.size ?? 0) > 0 || !!state.runLatch;
   if (out) { out.x = (lz * s - lxS * c) / mag; out.z = (lz * c + lxS * s) / mag; out.run = run; return out; }
   return { x: (lz * s - lxS * c) / mag, z: (lz * c + lxS * s) / mag, run }; // يمين الشاشة (-cos,sin): الصيغة القديمة كانت معكوسة ضد الكيبورد (جولة 52)
@@ -272,11 +283,11 @@ export function interactCaption(fullLabel) {
   const chars = [...String(fullLabel ?? '').trim()];
   if (chars.length <= 14) return chars.join('');
   const text = chars.join('');
-  const price = text.match(/(?:بـ|بالدين\s*)\d+(?:\.\d+)?ج/); // r67 «لتر طوارئ بالدين 18ج» سعرها كان يختفي كله
+  const price = text.match(/\+\s*\d+(?:\.\d+)?ج دين/) || text.match(/(?:بـ|بالدين\s*)\d+(?:\.\d+)?ج/); // r67 «لتر طوارئ بالدين 18ج» سعرها كان يختفي كله
   if (price && price.index > 0) {
     const tail = text.slice(price.index + price[0].length).trim();
     const keepM = tail.match(/\(\+(\d+) طاقة\)/);
-    const keep = keepM ? `(طاقة +${keepM[1]})` : /من طلبات البيت/.test(tail) ? 'طلبات البيت' : ''; // r67 ذيل مضغوط: السعر كامل لا «…5ج»
+    const keep = keepM ? `+${keepM[1]}⚡` : ''; // r68 ذيل أقصر بالعرض لا الحروف: «(طاقة +100)» و«طلبات البيت» كانا يدفعان السعر تحت ellipsis عند 48px // r67 ذيل مضغوط: السعر كامل لا «…5ج»
     const suffix = [...(price[0] + (keep ? ' ' + keep : ''))];
     const head = [...text.slice(0, price.index).trimEnd()];
     if (suffix.length >= 13) return suffix.join(''); // سعر+ذيل أهم من اسم مقصوص
@@ -545,7 +556,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     hintShowTimer = setTimeout(() => { hintShowTimer = null; if (!enabled || hintDone || destroyed) return;
       hintEl.hidden = false; hintTimer = setTimeout(() => { hintExpired = true; hideHint(); }, 6000); /* انتهاء مرة واحدة للجلسة لا تنغيص كل دوسة */ hintTimer?.unref?.(); }, 800); // تلميح نظر لا يظهر فوق قائمة معطّلة، ويتجدول عند التفعيل
     hintShowTimer?.unref?.(); };
-  const lookEv = { type: '', pointerId: 0, x: 0, y: 0 }; // خدش نظر: reduceLookEvent يقرأ متزامنًا
+  const lookEv = { type: '', pointerId: 0, x: 0, y: 0, pointerType: null }; // خدش نظر: reduceLookEvent يقرأ متزامنًا
   const endLook = type => { lookEv.type = type; lookEv.pointerId = 0; lookEv.x = undefined; lookEv.y = undefined;
     const r = reduceLookEvent(lookState, lookEv, lookSens); if (r) dispatchLook(r); };
   if (typeof onLook === 'function') {
@@ -553,10 +564,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     lookEl.setAttribute?.('aria-hidden', 'true');
     const lookHandler = type => e => {
       if (destroyed || !enabled) return;
-      if (type === 'move' && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) { endLook('reset'); return; } // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
+      if (type === 'move' && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) { if (lookState.pointer !== null && lookState.pointerType !== 'touch') endLook('reset'); return; } // r68 مرور ماوس على جهاز هجين لا يقتل سحب نظر بالإصبع // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
       if (type === 'down' && ((e.button ?? 0) !== 0 || state.active.has(e.pointerId ?? 0))) return; // إصبع زر لا يتحول نظر
       if (type === 'down') { try { lookEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); } // لا أحداث ماوس توافقية شبحية بعد لمسة النظر
-      lookEv.type = type; lookEv.pointerId = e.pointerId ?? 0; lookEv.x = e.clientX; lookEv.y = e.clientY;
+      lookEv.type = type; lookEv.pointerId = e.pointerId ?? 0; lookEv.x = e.clientX; lookEv.y = e.clientY; lookEv.pointerType = e.pointerType ?? null;
       const r = reduceLookEvent(lookState, lookEv, lookSens);
       if (!r) return;
       if (lookState.dist > 24 && !hintDone) { hintDone = true; hideHint(); try { globalThis.localStorage?.setItem('touha-look-hint-v1', '1'); } catch {} } // أول سحبة ناجحة مرة واحدة: لا كتابة localStorage مع كل pointermove

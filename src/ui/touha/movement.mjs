@@ -113,7 +113,7 @@ function buildIndex(colliders) {
 // وdynPool صناديق ديناميكية تُملأ في مكانها. لا احتفاظ بها خارج الخطوة.
 const scratchBoxes = [], scratchExit = [], dynPool = [], scratchResult = {};
 // خدش بحث الهروب: تداخل/مخارج/حواف باب بلا filter/sort/flatMap/Set/كائنات جديدة كل خطوة محبوسة.
-const scratchOverlap = [], scratchOverlapDepth = [], scratchDyn = [], scratchDynUx = [], scratchDynUz = [], scratchDynSp = [];
+const scratchOverlap = [], scratchOverlapDepth = [], scratchBoxCap = [], scratchDyn = [], scratchDynUx = [], scratchDynUz = [], scratchDynSp = [];
 const scratchExitsX = [], scratchExitsZ = [], scratchExitsD = [], scratchExitsA = [], scratchExitsC = [];
 const scratchNearDoor = [], scratchEdgeX = [], scratchEdgeZ = [], scratchAxisVals = [], scratchAxisInside = [];
 const scratchAxisSeen = new Set();
@@ -260,7 +260,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (target > 0 && curSpeed < 0.35 * target) { // r67 بوابة 0.92 كانت تخنق انعطاف الجري ذاتيًا (1.52ث) رغم تعليقها
     const align = (dx * Math.sin(state.heading) + dz * Math.cos(state.heading)) / target;
     if (align < 0 && curSpeed < 0.35) { aDesX = 0; aDesZ = 0; } // لفّ في المكان: لا مشي للخلف والرجلان لقدام
-    else if (align < 1) { const q = (align + 1) / 2; const f = 0.1 + 0.9 * q * q; aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
+    else if (align < 1) { const q = (align + 1) / 2; const f = 0.3 + 0.7 * q; aDesX *= f; aDesZ *= f; } // عكس تمامًا ×0.3، جانبي ×0.65 — الجنب الصرف align=0 كان خارج البوابة فينزلق الجسم جانبيًا 80° قبل ما يلف
   }
   // انعكاس على قوس: إدخال عكس السرعة يضيف تسارعًا جانبيًا يدوّر متجه السرعة
   // مع الجسم (لفة زرع قدم) بدل فرملة مستقيمة ثم انطلاق والظهر للاتجاه —
@@ -327,6 +327,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       let at = overlap.length; while (at > 0 && overlapDepth[at - 1] < dep) at--;
       if (at < 12) { overlap.splice(at, 0, b); overlapDepth.splice(at, 0, dep);
         if (overlap.length > 12) { overlap.length = 12; overlapDepth.length = 12; } } }
+    const boxCap = scratchBoxCap; boxCap.length = boxes.length;
+    for (let i = 0; i < boxes.length; i++) boxCap[i] = 1e-4;
+    for (let i = 0; i < overlap.length; i++) { const bi = boxes.indexOf(overlap[i]); if (bi >= 0) boxCap[bi] = overlapDepth[i] + 0.02; }
     const dyn = scratchDyn; dyn.length = 0;
     const dynUx = scratchDynUx, dynUz = scratchDynUz, dynSp = scratchDynSp;
     dynUx.length = 0; dynUz.length = 0; dynSp.length = 0;
@@ -338,10 +341,12 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     const pushExit = (ex, ez, corner) => {
       if (exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return;
       { const dSeg = Math.hypot(ex - state.x, ez - state.z), nSeg = Math.min(40, Math.max(1, Math.ceil(dSeg / 0.1)));
-        for (let i = 1; i < nSeg; i++) { const sx = state.x + (ex - state.x) * i / nSeg, sz = state.z + (ez - state.z) * i / nSeg;
-          for (const b of boxes) { const oi = overlap.indexOf(b);
-            if (oi < 0) { if (boxDepth(b, sx, sz) > 1e-4) return; }
-            else if (boxDepth(b, sx, sz) > overlapDepth[oi] + 0.02) return; } } } // r65: مخرج عبر جسم عربية من فجوة ضيقة مرفوض، العمق لا يزيد عن الحالي // مخرج خلف سور لا يعبره
+        const mnx = Math.min(state.x, ex) - HERO_RADIUS, mxx = Math.max(state.x, ex) + HERO_RADIUS;
+        const mnz = Math.min(state.z, ez) - HERO_RADIUS, mxz = Math.max(state.z, ez) + HERO_RADIUS;
+        for (let bi = 0; bi < boxes.length; bi++) { const b = boxes[bi];
+          if (b.maxX < mnx || b.minX > mxx || b.maxZ < mnz || b.minZ > mxz) continue;
+          for (let i = 1; i < nSeg; i++) { const sx = state.x + (ex - state.x) * i / nSeg, sz = state.z + (ez - state.z) * i / nSeg;
+            if (boxDepth(b, sx, sz) > boxCap[bi]) return; } } } // r65: مخرج عبر جسم عربية من فجوة ضيقة مرفوض، العمق لا يزيد عن الحالي // مخرج خلف سور لا يعبره
       const d = Math.hypot(ex - state.x, ez - state.z);
       let velAlign = 0;
       if (dyn.length && d > 0) { const ux = (ex - state.x) / d, uz = (ez - state.z) / d;
@@ -424,7 +429,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         vals.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
         if (vals.length > 90) vals.length = 90; // سقف مرشحين: بحث باب لا يجمد فريم موبايل ضعيف
         return vals; };
-      const tryDoor = (ex, ez) => { if (totalDepth(nearDoor, ex, ez, 1e-4) > 1e-4 || exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return; // جيران الباب + فحص مخرج بمكانه: لا تذبذب محبوس ولا فحص 800 صندوق
+      const tryDoor = (ex, ez) => { const d0 = Math.hypot(ex - state.x, ez - state.z);
+        if (best && d0 - 0.15 >= best.score) return;
+        if (totalDepth(nearDoor, ex, ez, 1e-4) > 1e-4 || exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return; // جيران الباب + فحص مخرج بمكانه: لا تذبذب محبوس ولا فحص 800 صندوق
         const d = Math.hypot(ex - state.x, ez - state.z);
         const align = d > 0 && len > 0.12 ? ((ex - state.x) * ix / len + (ez - state.z) * iz / len) : 0;
         const score = d - Math.min(Math.max(0, align), 0.15); // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية

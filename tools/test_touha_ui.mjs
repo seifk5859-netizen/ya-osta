@@ -2859,7 +2859,7 @@ console.log(`touha ui tests round54: ${n}/${n} passed`);
   ok(G55.solveArmIK({ x: 0, y: 0 }, { x: 0, y: 0 }).reachError > 0.1, 'r55 IK shoulder target reachError honest');
   const fs55 = await import('node:fs');
   const idx55 = fs55.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx55.includes('stepTraffic(trafficGraph, trafficVehicles, dt, rnd);') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('buyL <= 0'), 'r55/r57 traffic radial cap + foot beacon + fuel softlock');
+  ok(idx55.includes('stepTraffic(trafficGraph, trafficVehicles, dt, rnd);') && idx55.includes("setBeacon(player.pos, 0x42a5f5)") && idx55.includes('fuelDecision'), 'r55/r57 traffic radial cap + foot beacon + fuel softlock');
   const hud55 = fs55.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud55.includes('position:sticky;bottom:0;background:#10151a') && hud55.includes('100dvh - 190px'), 'r55 banner buttons sticky + no panel overlap');
 }
@@ -2919,7 +2919,7 @@ console.log(`touha ui tests round55: ${n}/${n} passed`);
   const fs56 = await import('node:fs');
   const idx56 = fs56.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx56.includes('onOffer: handleOfferResult') && idx56.includes('maybeOfferPassenger(dt)') &&
-     idx56.includes("slice.setJobStage('dropoff')") && idx56.includes("slice.setJobStage('done')"),
+     idx56.includes("slice.setJobStage('dropoff', { sound: false })") && idx56.includes("slice.setJobStage('done')"),
      'r56 passenger offers wired through phone banner');
   ok(idx56.includes('sliceFrame.rpm = drive ? vehicle.rpm : 0') && idx56.includes('vehicle.engineLoad') &&
      idx56.includes('brake: phoneOpen && player.speed > 0.35 ? 0.6 : 0'),
@@ -2984,7 +2984,7 @@ console.log(`touha ui tests round56: ${n}/${n} passed`);
      idx57.includes('heroFrame.dynamicColliders[43]') && idx57.includes('camBack < back - .01'),
      'r57 OBB collisions + pedestrian colliders + camera clip follows immediately');
   ok(idx57.includes('const onResize') && idx57.includes('onResize(); // بورتريه') &&
-     idx57.includes("5 * DATA.fuelPrice92 - game.fuelDebt"),
+     idx57.includes("game.fuelDebt >= 5 * DATA.fuelPrice92"),
      'r57 portrait FOV at load + capped emergency fuel debt');
   const hud57 = fs57.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud57.includes('#toast{z-index:12') && hud57.includes('hornHeld:') && hud57.includes('createdStyle?.remove'),
@@ -3045,14 +3045,14 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
   const idx58 = fs58.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx58.includes('slice.restoreJob?.') && idx58.includes("stage: game.phase"),
     'r58 restored trip wires phone active job card');
-  ok(idx58.includes('فرملة ممر محلي') && idx58.includes('التاكسي المركون عائق دائمًا') &&
+  ok(idx58.includes('فرملة ممر محلي') && idx58.includes('سرعة التاكسي في اتجاه المرور') &&
      idx58.includes('تاكسي مركون لا يتزحزح'),
     'r58 traffic corridor braking protects hero and parked taxi');
   ok(idx58.includes('heroColliders') && idx58.includes('موضع بداية الفريم') && idx58.includes('w.hold ? 0 : w.speed'),
     'r58 hero boundary walls + start-of-frame dynamic boxes + waiting walker speed zero');
   ok(idx58.includes('cleanRev') && idx58.includes('rememberPayload') && idx58.includes('حذف/فساد خارجي'),
     'r58 save rev saturation + lastGood + dedupe verification');
-  ok(idx58.includes("{ cash: false }") && idx58.includes('game.fuelDebt += cost - paid'),
+  ok(idx58.includes("{ cash: false }") && idx58.includes('game.fuelDebt += d.debt'),
     'r58 non-cash debt ledger + fuel debt recorded (r59 emergency litre uncapped)');
   ok(idx58.includes('safe-area-inset') && idx58.includes('pointer-events:none') && idx58.includes('max-height:100%;overflow:auto'),
     'r58 host HUD safe-area, pointer pass-through, start card scroll');
@@ -3123,7 +3123,7 @@ console.log(`touha ui tests round58: ${n}/${n} passed`);
     'r59 offersLive needs real slice + keyboard horn held');
   ok(idx59.includes('const roadDist') && idx59.includes('roadDist(offerCandidate.at, offerCandidate.to)'),
     'r59 fare quoted on road distance, not straight line');
-  ok(idx59.includes('Math.min(needL, 10,') && idx59.includes('لتر طوارئ خارج سقف الدين'),
+  ok(idx59.includes('Math.min(needL, 10)') && idx59.includes('fuelDecision'),
     'r59 fuel press capped 10L + emergency litre past debt cap');
   const hud59 = fs59.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   ok(hud59.includes('عرض شغال فاضل') && hud59.includes("phone.activeJob.since ?? ''"),
@@ -3160,7 +3160,7 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
 
   const fs60 = await import('node:fs');
   const idx60 = fs60.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const fuelLine60 = idx60.split('\n').find(l => l.includes('vehicle.fuelLiters += buyL; // r60'));
+  const fuelLine60 = idx60.split('\n').find(l => l.includes('vehicle.fuelLiters += d.buyL;'));
   ok(!!fuelLine60 && !fuelLine60.trimStart().startsWith('//'),
      'r60 direct fueling actually adds liters (was inside a comment: pay+debt, no fuel)');
   ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.10') &&
@@ -3173,7 +3173,7 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
   ok(idx60.includes('const cleanData') && idx60.includes("cleanData(d.fuel?.['92']?.price_per_unit, DATA.fuelPrice92, .01") &&
      idx60.includes('DATA.farePerMeter = cleanData'),
      'r60 economy.json values validated (zero fuel price / NaN fare cannot enter)');
-  ok(idx60.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')") && idx60.includes("room <= 0.01 ? 'الجركن مليان'"),
+  ok(idx60.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')") && idx60.includes("d.reason === 'roomfull' ? 'الجركن مليان'"),
      'r60 fuel labels name the real blocker (full tank / full jerrycan / debt cap)');
   const wire60 = fs60.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire60.includes("reason: 'passenger_in_car'"), 'r60 wire documents dropoff-cancel decision');
@@ -3711,7 +3711,7 @@ console.log(`touha ui tests round62: ${n}/${n} passed`);
   ok(swallowed63.length === 0, 'r63 no code swallowed in // comments: ' + swallowed63.slice(0,2).join(' | '));
   ok(/^\s*x: clean\(savedHero\.x, 'heroX'/m.test(idx63), 'r63 hero.x actually persisted');
   ok(idx63.includes("ledger?.('أجرة مشوار', payout - debtPaid)") && /^\s*if \(debtPaid > 0\) slice\?\.ledger/m.test(idx63), 'r63 fare ledger net + debt entry live');
-  ok(idx63.includes('Math.sqrt(12 * (gap - .8))') && idx63.includes('applyTrafficBrakes(); // IDM'), 'r63 traffic brake curve consistent + reapplied after IDM');
+  ok(idx63.includes('Math.sqrt(12 * (gap - .8))') && idx63.includes('applyTrafficBrakes(false); // IDM'), 'r63 traffic brake curve consistent + reapplied after IDM');
   ok(idx63.includes('sliceFrame.engineDist'), 'r63 engine distance from hero to taxi');
   const wire63 = fs63.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire63.includes('curNeed - curPaid') && wire63.includes('dist >= 25'), 'r63 wire carries unpaid family + silences far idle');
@@ -3895,7 +3895,7 @@ console.log(`touha ui tests round65: ${n}/${n} passed`);
   const fs66 = await import('node:fs');
   const idx66 = fs66.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(!idx66.includes('(game.money + debtRoom)'), 'r66 fuel buy cash only, no forced debt');
-  ok(idx66.includes('لتر طوارئ بالدين') && idx66.includes('نقدًا'), 'r66 fuel label splits cash/emergency debt');
+  ok(idx66.includes('ج دين') && idx66.includes('نقدًا'), 'r66 fuel label splits cash/emergency debt');
   ok(idx66.includes('bestScore') && idx66.includes('cand += 3.7'), 'r66 traffic spawn final recheck picks farthest candidate');
   ok(idx66.includes('damageHud') && idx66.includes('fuelHud') && idx66.includes("'R '"), 'r66 damage/fuel number/reverse badge in HUD');
   ok(idx66.includes('في حاجز بينك وبين الراكب'), 'r66 boarding failure reason explained');
@@ -3938,7 +3938,7 @@ console.log(`touha ui tests round66: ${n}/${n} passed`);
   const idx67 = fs67.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx67.includes("if (needL <= tank * 0.02) return pricedCtx('fuel', '⛽', 'التانك مليان')"),
      'r67 full tank label before any price promise');
-  ok(idx67.includes('cashL <= 0.01') && idx67.includes('vehicle.fuelLiters < 1'),
+  ok(idx67.includes('fuelDecision') && idx67.includes('vehicle.fuelLiters < 1'),
      'r67 emergency liter only when tank truly empty and no cash');
   ok(idx67.includes("game.energy >= 99) return pricedCtx('buy', '🛍️', 'شبعان"),
      'r67 full energy caption no +0 sale');
@@ -3948,7 +3948,7 @@ console.log(`touha ui tests round66: ${n}/${n} passed`);
   ok(idx67.includes('sliceFrame.gear = vehicle.gear'), 'r67 real gear on foot, no phantom shift');
   ok(idx67.includes('ph.job.why = why') && idx67.includes('ph.job.fareCap') && idx67.includes('ph.offer.pickupM = pm'),
      'r67 boarding why + fare cap/comfort + live pickup distance reach strip');
-  ok(idx67.includes('Math.max(outX, outZ)'), 'r67 exitSpot scores outside both road strips');
+  ok(idx67.includes('Math.min(outX, outZ, 9)'), 'r67 exitSpot scores outside both road strips');
   ok(idx67.includes('if (heroSpotOk) { setBeacon(player.pos'), 'r67 failed hero restore no lying beacon/objective');
   const PS67 = await import('../src/ui/touha/phone-state.mjs');
   const p67 = PS67.createPhoneState({ money: 100, familyNeed: 50 });
@@ -3986,3 +3986,66 @@ console.log(`touha ui tests round66: ${n}/${n} passed`);
      'r67 warning sfx carry real priority');
 }
 console.log(`touha ui tests round67: ${n}/${n} passed`);
+
+// جولة 68: 12 مراجعة — دين معلن، فرملة واحدة، تنحي مشاة، مسكات متعامدة، stale لا يكتب
+{
+  const fs68 = await import('node:fs');
+  const idx68 = fs68.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(idx68.includes('function fuelDecision(taxiNear)') && idx68.includes('ج دين'),
+     'r68 one fuel decision feeds caption/exec/toast with declared debt');
+  ok(idx68.includes("d.reason === 'debtcap'") && idx68.includes('مفيش فلوس للتفويل ⛽ والتانك فيه بنزين'),
+     'r68 debt-cap toast only at cap, no-money reason distinct');
+  ok(idx68.includes('_capDesired') && idx68.includes('_frameSpeed') && idx68.includes('applyTrafficBrakes(true)'),
+     'r68 traffic single decel budget per frame');
+  ok(idx68.includes('sideOff') && idx68.includes('carHold && w.physT > 2.5'),
+     'r68 pedestrians sidestep people, flip only for cars');
+  ok(idx68.includes('clipCar') && idx68.includes('camY < 1.9'),
+     'r68 low camera clipped by car OBBs');
+  ok(idx68.includes('segCutsTaxi') && idx68.includes("stage: behind ? 'rear' : 'staging'"),
+     'r68 boarding from behind walks around rear');
+  ok(idx68.includes("setJobStage('dropoff', { sound: false })") && idx68.includes("slice?.event?.('passengerIn')"),
+     'r68 passengerIn sound at actual seating');
+  ok(idx68.includes('slice?.setHostStale?.(true)') && idx68.includes('if (saveStale) return; // تبويب قديم لا يستحق'),
+     'r68 stale tab wired to slice and fixed costs gated');
+  ok(idx68.includes('revRebasePending') && idx68.includes('preserved.v = other.v'),
+     'r68 saturated rev rebases once, newer fields preserved');
+  ok(idx68.includes('toastSaved(persist(), fareToast)'), 'r68 fare toast carries save failure');
+  ok(idx68.includes('touch.handbrake)))') && idx68.includes('sliceNavTarget.foot'),
+     'r68 handbrake squeal input + nav foot flag');
+  ok(idx68.includes('player.fuel <= 15') && idx68.includes('البنزينة ⛽ فوّل'),
+     'r68 drive nav to fuel/food when low and no passenger');
+  const G68 = await import('../src/ui/touha/grips.mjs');
+  const sg68 = G68.createSteeringGrip({});
+  let r68; for (let i = 0; i < 120; i++) r68 = sg68.update(1.0, 1 / 60);
+  const f68 = r68.right.handFrame;
+  const dot68 = f68.palmNormal.x * f68.thumbDir.x + f68.palmNormal.y * f68.thumbDir.y + f68.palmNormal.z * f68.thumbDir.z;
+  ok(Math.abs(dot68) < 1e-9, 'r68 thumb orthogonal to palm normal');
+  ok(Math.abs(r68.right.pose.wrist) > 0.05 && Math.abs(r68.right.pose.wrist) <= 0.8,
+     'r68 steering pose wrist derived from actual deviation');
+  ok(G68.doorHandleGrip({ x: 0, y: 1, z: 0 }, { handleDiameter: 0.05 }).pose.index
+     < G68.doorHandleGrip({ x: 0, y: 1, z: 0 }, { handleDiameter: 0.016 }).pose.index,
+     'r68 door handle diameter reaches pose');
+  ok(G68.gearPath('1', '2', 0, { x: 0, y: 0, z: 0 }, { knobDiameter: 0.08 }).pose.index
+     < G68.gearPath('1', '2', 0, { x: 0, y: 0, z: 0 }, { knobDiameter: 0.025 }).pose.index,
+     'r68 gear knob diameter reaches pose');
+  const MV68 = await import('../src/ui/touha/movement.mjs');
+  const h68 = MV68.createHeroState(); h68.vx = 4.2;
+  for (let i = 0; i < 90; i++) MV68.stepHero(h68, { x: -1, z: 0, run: true }, 1 / 60, [], []);
+  ok(h68.vx < -2.5, 'r68 run reversal gate f=0.3+0.7q not strangled');
+  const wire68 = fs68.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(wire68.includes('setHostStale') && wire68.includes('hostStale'), 'r68 wire hostStale gate present');
+  const hud68 = fs68.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  ok(hud68.includes('افتح تطبيق الشغلانة عشان تشوف العرض قبل القبول'),
+     'r68 no blind Y/N accept over another app');
+  // لا كود مبلوع بعد تعليقات r68
+  const swallowed68 = [];
+  for (const f of ['hud.mjs','mount.mjs','movement.mjs','wire.mjs','grips.mjs','touch-controls.mjs','hero-controller.mjs']) {
+    const src = fs68.readFileSync(new URL('../src/ui/touha/' + f, import.meta.url), 'utf8');
+    for (const line of src.split('\n')) {
+      const m = line.match(/\/\/ r68[^']*?\b(return|const|let|if|for|state\.|aDes|ambience|starterUntil|fbDirty)\b/);
+      if (m && !line.includes('r68 ') === false && line.indexOf('// r68') < line.length - 30 && /\/\/ r68.*\b(return|const|let)\b/.test(line)) swallowed68.push(f + ':' + line.slice(0, 60));
+    }
+  }
+  ok(swallowed68.length === 0, 'r68 no code swallowed after r68 comments ' + swallowed68.join(','));
+}
+console.log(`touha ui tests round68: ${n}/${n} passed`);

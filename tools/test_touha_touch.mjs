@@ -1158,3 +1158,26 @@ console.log(`touha touch tests round66: ${n}/${n} passed`);
      'r67 slide between edge buttons clears old highlight');
 }
 console.log(`touha touch tests round67: ${n}/${n} passed`);
+
+// جولة 68 لمس: pointerId معاد، قطري خلفي، كابشن دين مقسم
+{
+  const { createLookState: cls68, reduceLookEvent: rle68 } = await import('../src/ui/touha/touch-controls.mjs');
+  const ls68 = cls68();
+  rle68(ls68, { type: 'down', pointerId: 7, x: 100, y: 100, pointerType: 'touch' });
+  rle68(ls68, { type: 'move', pointerId: 7, x: 130, y: 100, pointerType: 'touch' });
+  const restart68 = rle68(ls68, { type: 'down', pointerId: 7, x: 50, y: 50, pointerType: 'touch' });
+  ok(restart68?.phase === 'start' && ls68.pointer === 7 && ls68.spares.length === 0,
+     'r68 reused pointerId restarts look, no same-id spare deadlock');
+  const mv68 = rle68(ls68, { type: 'move', pointerId: 7, x: 80, y: 50, pointerType: 'touch' });
+  ok(mv68 && mv68.dyaw > 0, 'r68 look alive after pointerId reuse');
+  const st68 = createTouchInput();
+  reduceTouchEvent(st68, { type: 'down', pointerId: 1, control: 'brake' });
+  reduceTouchEvent(st68, { type: 'down', pointerId: 2, control: 'left' });
+  const diag68 = deriveHeroInput(st68, 0);
+  ok(Math.hypot(diag68.x, diag68.z) <= 0.81, 'r68 diagonal-backward capped at fastest axis');
+  ok(interactCaption('فوّل 1.0ل: 5ج نقدًا + 13ج دين').includes('13ج'),
+     'r68 split cash+debt caption keeps debt amount');
+  ok(interactCaption('كشري بـ45ج (+100 طاقة)').includes('+100⚡'),
+     'r68 energy tail compact');
+}
+console.log(`touha touch tests round68: ${n}/${n} passed`);

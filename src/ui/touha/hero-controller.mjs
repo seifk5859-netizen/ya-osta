@@ -38,7 +38,8 @@ export function createHeroController(opts = {}) {
   const touchEnabled0 = safe(() => touch?.enabled);
   let hostEnabled = typeof touchEnabled0 === 'boolean' ? touchEnabled0 : true; const origTouchEnabled = hostEnabled; // تدمير أثناء بوز يرجّع لمس المضيف لحالته الأصلية لا معطّلًا للأبد // بوابة قائمة/إيقاف قائمة لا تُفتح بالمنشئ
   let gearLeft = 0;         // مسكة فتيس مؤقتة أثناء النقلة ثم دركسيون
-  let doorLeft = 0;         // مسكة مقبض باب مؤقتة على الرجلين ثم ترجع اليد فاضية
+  let doorLeft = 0;
+  let canRunPrev = true; // r68 حافة منع الجري تمسح اللاتش مرة واحدة         // مسكة مقبض باب مؤقتة على الرجلين ثم ترجع اليد فاضية
   let destroyed = false;
   const inputScratch = { x: 0, z: 0, run: false }; // إدخال مُعاد استعماله: لا كائن جديد كل فريم
   const fin0 = v => Number.isFinite(v) ? v : 0;
@@ -73,7 +74,7 @@ export function createHeroController(opts = {}) {
     const open = hostBool(safe(() => phone.open)) && safe(() => !batteryDead(phone)) === true; // بطارية getter رامٍ = ميتة لا استثناء للمضيف // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
-    if (open) { gearLeft = 0; doorLeft = 0; } // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله
+    if (open) { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} } // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله // r68 لاتش جري لا يبعث وحده بعد قفل الموبايل
     apply();
     return true;
   }
@@ -129,7 +130,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (open === undefined) return { ok: true, phoneOpen, grip: gripNow() }; // undefined لا يقفل مسكة موبايل مفتوح ويحرر اللمس
       phoneOpen = hostBool(open); // phoneToggled(1) فتح لا قفل يحرّر اللمس والموبايل مفتوح
-      if (phoneOpen) { gearLeft = 0; doorLeft = 0; }
+      if (phoneOpen) { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} }
       return { ok: true, phoneOpen, grip: apply() };
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
@@ -184,7 +185,10 @@ export function createHeroController(opts = {}) {
       inputScratch.x = useTi ? tiX : kbOk ? kbX : 0;
       inputScratch.z = useTi ? tiZ : kbOk ? kbZ : 0;
       let canRunIn; try { canRunIn = f.canRun; } catch {}
-      inputScratch.run = (useTi ? hostBool(tiRun) : kbRun) && (canRunIn === undefined || hostBool(canRunIn)); // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
+      const canRunNow = canRunIn === undefined || hostBool(canRunIn);
+      if (canRunPrev && !canRunNow) { try { touch?.clearRunLatch?.(); } catch {} } // طاقة خلصت: رجوعها لا يبعث جريًا بلا دوسة
+      canRunPrev = canRunNow;
+      inputScratch.run = (useTi ? hostBool(tiRun) : kbRun) && canRunNow; // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
       let colIn, dynIn, surfIn; try { colIn = f.colliders; } catch {} try { dynIn = f.dynamicColliders; } catch {} try { surfIn = f.surface; } catch {}
       const r = stepHero(hero, inputScratch, dt, colIn ?? [], dynIn ?? []);
