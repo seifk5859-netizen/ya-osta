@@ -5,7 +5,7 @@ import {
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
-  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT,
+  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT, parkBrakeLight, brakeTailEmissive,
 } from '../src/roads/traffic.mjs';
 import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE, pedestrianState } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
@@ -1231,6 +1231,30 @@ check('r258 نور فرملة: المركون مطفي ووقوف >30ث يحرر
   s = brakeLightStep(s, 0, 0, 0.1, 'car');
   assert.equal(s.on, true);
   assert.equal(BRAKE_LIGHT.parkedAfter, 30);
+});
+check('r260 نور فرملة: تصفير لحظة الإخفاء وحفظ stoppedFor وقاعدة ذيل واحدة', () => {
+  // عربية مولعة تتخفي: تصفير فوري لا تناقص (خطوة parked واحدة تسيب 0.5)
+  const lit = { level: 1, on: true, onFor: 0.5, stoppedFor: 0 };
+  assert.deepEqual(parkBrakeLight(lit), { level: 0, on: false, onFor: 0, stoppedFor: 0 });
+  assert.deepEqual(parkBrakeLight(parkBrakeLight(lit)), parkBrakeLight(lit), 'idempotent');
+  // وقوف طويل محفوظ: لا يرجع مولعًا بعد الإخفاء، والحركة تصفره
+  let s = parkBrakeLight({ level: 0, on: false, onFor: 0, stoppedFor: 40 });
+  assert.equal(s.stoppedFor, 40);
+  s = brakeLightStep(s, 0, 0, 0.1, 'car');
+  assert.equal(s.on, false, 'واقف >30ث يفضل محررًا بعد الرجوع');
+  // واقف عند إشارة يولع بصعود طبيعي عند الرجوع لا وميض فوري كامل
+  s = brakeLightStep(parkBrakeLight(lit), 0, 0, 1 / 60, 'car');
+  assert.equal(s.on, true); assert.ok(s.level > 0 && s.level < 0.2, `صعود ${s.level}`);
+  // راجع متسارع: لا نور قديم
+  s = brakeLightStep(parkBrakeLight(lit), 1.5, 9, 1 / 60, 'car');
+  assert.equal(s.level, 0);
+  // قاعدة الذيل: نهار/ليل عند الصفر والذروة 2.4 ثابتة، وNaN آمن
+  assert.equal(brakeTailEmissive(0, 0), 0.35);
+  assert.ok(Math.abs(brakeTailEmissive(0, 1) - 0.8) < 1e-9);
+  assert.ok(Math.abs(brakeTailEmissive(1, 0) - 2.4) < 1e-9);
+  assert.ok(Math.abs(brakeTailEmissive(1, 1) - 2.4) < 1e-9);
+  assert.equal(brakeTailEmissive(NaN, NaN), 0.35);
+  assert.deepEqual(parkBrakeLight(null), { level: 0, on: false, onFor: 0, stoppedFor: 0 });
 });
 check('r255 أسطول: وميض قصير أقل والواقف مولع دائمًا بعد التنعيم', () => {
   const plan = planTrafficSignals(centers);
