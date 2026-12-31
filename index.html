@@ -672,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r107 · 2026-12-31'; // توحة جولة 106 فوق رأس 7ff8bb9f20a7: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r108 · 2026-12-31'; // توحة جولة 108 فوق رأس 2b8ce7ba349a: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1909,11 +1909,13 @@ function say(who, text, secs = 4) {
   d.replaceChildren(whoEl, document.createTextNode(' ' + text)); d.style.opacity = '1'; // liveRegion101 // r91 توحة: حوار بلا حقن HTML
   dialogueTimer = secs;
 }
-let toastTimer = 0;
+let toastTimer = 0, toastSeq108 = 0; // liveClear108 حارس ترتيب إعادة إعلان التوست المكرر
 function toastSaved(ok, text) { return toast(ok ? text : text + ' — بس الحفظ فشل ⚠️ تقدمك ممكن يضيع لو حدّثت الصفحة'); } // نجاح لا يطمس تحذير كوتا/تبويب قديم
 function toast(text) {
-  const t = $('toast'); t.textContent = text; t.style.opacity = '1'; // liveRegion101
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = '0', 3400); /* مؤقّت قديم لا يخفي توست أحدث */
+  const t = $('toast'); const seq108 = ++toastSeq108; t.style.opacity = '1'; // liveRegion101
+  if (t.textContent === text) { t.textContent = ''; requestAnimationFrame(() => { if (seq108 === toastSeq108 && t.style.opacity === '1') t.textContent = text; }); }
+  else t.textContent = text; // liveClear108 نفس التوست مرتين كان بلا طفرة نص فلا يُعلن لقارئ الشاشة، وتوست أحدث في نفس الفريم لا يطمسه المكرر
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.opacity = '0'; t.textContent = ''; }, 3400); /* liveClear108 الاختفاء بـopacity بس كان يسيب نصًا قديمًا في منطقة الإعلان الحية يقرأ كأنه الحالي */
 }
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
@@ -2212,6 +2214,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; }); // مفاتيح لا تعلق عند فقدان تركيز النافذة
+document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in keys) keys[k] = false; }); // keysHide108 إخفاء الصفحة/قفل الشاشة بلا blur كان يسيب مفتاح بنزين/مشي معلّقًا فيتحرك التاكسي/البطل لوحده عند الرجوع
+addEventListener('pagehide', () => { for (const k in keys) keys[k] = false; }); // keysHide108 خروج الصفحة من الكاش الخلفي لا يورّث مفاتيح ممسوكة
 let touch = { gas: false, brake: false, left: false, right: false, handbrake: false, steer: 0, clutch: false };
 const GEAR_CAPS = [10.5, 17, 25, 35, 47];
 function shiftGear(dir) { if (gearboxMode !== 'manual' || heroMode !== 'drive') return;
@@ -3303,7 +3307,7 @@ function step(dt) {
     (foot ? 1.45 : 1.0) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * lookAhead);
 
-  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) $('dialogue').style.opacity = '0'; } // liveRegion101: قوس الإغلاق قبل التعليق، كان مبتلعًا فيه فكسر syntax من r101
+  if (dialogueTimer > 0) { dialogueTimer -= dt; if (dialogueTimer <= 0) { const dEl108 = $('dialogue'); dEl108.style.opacity = '0'; dEl108.textContent = ''; } } // liveClear108 حوار منتهي كان يفضل نصه في منطقة الإعلان الحية بعد اختفائه، والأقواس قبل التعليق
   hudTimer -= dt;
   if (hudTimer <= 0) { refreshHUD(); drawMinimap(); hudTimer = .18;
     if (slice?.phoneOpen) renderNeighbor(); } // لوحة الجار ما تقدمش والموبايل مفتوح
