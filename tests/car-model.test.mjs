@@ -1,5 +1,5 @@
 // Run: node tests/car-model.test.mjs  (from repo root)
-import { CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
+import { CAR_SPEC, PART_COUNTS, REAR_BENCH, REAR_DOOR_SPEC, _PARTS_FOR_TEST, buildCar, cabinBlockerRows, partsForDetail, rearDoorRows } from "../src/vehicles/car_model.mjs";
 const { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERING_PARTS, MATERIALS } = _PARTS_FOR_TEST;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -155,6 +155,41 @@ check("all 4 wheel pivots at ±trackHalfM",
     && Math.abs(r[5] - 1.03) < 0.01 && r[7] > 0.1);
   const top = Math.max(...cushion.map(r => r[4] + r[7] / 2));
   check("bench cushion top lowered", Math.abs(top - REAR_BENCH.cushionTopY) < 0.02);
+}
+
+// Cabin cutaway: roof/A-pillar/mirrors/amber diamond/sign hide in
+// cockpit view only; steering + gauges never match; exterior and
+// traffic cars are untouched (same meshes, no extra draw calls).
+{
+  const high = partsForDetail("high", true);
+  const blockers = cabinBlockerRows(high);
+  const has = (pred) => blockers.some(pred);
+  check("cabin blockers: roof panel", has(r => r[3] === 0 && r[4] > 1.43 && Math.abs(r[5] - 0.25) < 0.01));
+  check("cabin blockers: A-pillar", has(r => Math.abs(r[3]) > 0.75 && r[4] > 1.15 && r[4] < 1.25 && r[5] < -0.55));
+  check("cabin blockers: interior mirror", has(r => r[3] === 0 && Math.abs(r[4] - 1.32) < 0.01 && r[5] < -0.35));
+  check("cabin blockers: amber diamond", has(r => MATERIALS[r[0]] === "amberLens" && r[3] === 0 && r[5] === -0.62));
+  check("cabin blockers: roof sign", has(r => r[2] === 2 && r[4] > 1.6));
+  check("cabin blockers: no gauge/dashboard rows",
+    blockers.every(r => !(r[3] > -0.65 && r[3] < -0.1 && r[4] > 0.75 && r[4] < 1.15 && r[5] > -0.75 && r[5] < -0.5)));
+  check("cabin blockers: no rear-door rows",
+    blockers.every(r => !rearDoorRows(high, -1).includes(r) && !rearDoorRows(high, 1).includes(r)));
+  const cut = buildCar(THREE, { taxi: true, detail: "high", signTexture: SENTINEL, cabinCutaway: true });
+  const cu = cut.userData;
+  check("cabin cutaway counts", cu.cabinBlockers.rows === blockers.length
+    && cu.cabinBlockers.triangles > 1200 && cu.cabinBlockers.triangles < 2200);
+  check("cabin cutaway group tris sum", Object.values(cu.cabinBlockers.trianglesByGroup)
+    .reduce((n, v) => n + v, 0) === cu.cabinBlockers.triangles);
+  const cutFaces = cut.children.filter(m => m.material?.map === SENTINEL);
+  check("cabin view on: sign faces hidden, steering shown",
+    cu.setCabinView(true) === true && cu.cabinView === true
+    && cutFaces.every(m => m.visible === false) && cu.steeringWheel.visible !== false
+    && cu.interiorMeshes.every(m => m.visible !== false));
+  check("cabin view off: exterior restored",
+    cu.setCabinView(false) === false && cu.cabinView === false
+    && cutFaces.every(m => m.visible !== false));
+  check("no cutaway: setCabinView is a no-op",
+    u.setCabinView(true) === false && u.cabinBlockers.rows === 0
+    && traffic.userData.setCabinView(true) === false);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

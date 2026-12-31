@@ -50,12 +50,20 @@
   #start{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#0006,#000c),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622; /* r76 seq466 خلفية بدء AI webp كورنيش غروب، لون بديل لو ما حملتش */padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
   #start .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:28px;max-width:min(560px,100%);max-height:100%;overflow:auto;text-align:center}
   #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
+  .ya-logo{display:block;margin:0 auto;width:88px;height:88px} /* r127 لوجو داخل اللعبة: SVG بالكود لا صورة خارجية */
+  .ya-logo-loader{width:72px;height:72px}
+  .ya-temp{display:inline-block;background:#3a2a10;border:1px solid #ffb300;color:#ffe082;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700;margin:0 0 10px} /* اسم مؤقت صادق ظاهر تحت العنوان لا سطر صغير في الآخر */
+  .ya-story{background:#ffffff10;border:1px solid #ffd54f44;border-radius:16px;padding:10px 14px;text-align:right}
+  .ya-story b{color:#ffd54f}
+  #top h1 .ya-logo{display:inline-block;width:22px;height:22px;vertical-align:-5px;margin:0 0 0 6px}
+  #top h1 sup{font-size:10px;color:#ffe082}
+  @media (max-height:420px) and (orientation:landscape){.ya-logo{width:48px;height:48px}.ya-logo-loader{display:none}} /* landscape قصير: اللوجو لا يزحم زر البدء */
   #start p{line-height:1.9;font-size:16px}
   #startBtn{position:sticky;bottom:0;box-shadow:0 -8px 24px #101c28} /* r77 زر البدء لاصق: لا تحت طية بطاقة طويلة في بورتريه قصير */
   #start button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
-  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:9;line-height:1.35;overflow:hidden;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* capStack121 توست مقصوص الارتفاع في شاشة قصيرة بدل ما سقفه يرجّعه فوق سبب الوقوف/الهدف */
-  #driveWhy{top:calc(58px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:calc(15px*var(--tp-text,1));font-weight:700;max-width:min(520px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center;line-height:1.35;overflow:hidden;z-index:15} /* capStack121 سبب الوقوف مقصوص الارتفاع بسقف الفجوة المقاسة بدل ركوب العمود كله */ /* driveWhyStack116 سبب الوقوف كان inline عند top58 بعرض 92vw: زر اللوج z95 يغطي شماله على الموبايل وهو z15 يغطي البانر/الشريط/الحبة/التوست/ترويسة الموبايل ولوحة الفلوس؛ واسعًا حجز480 زي التوست، وموبايلًا عمود الشمال تحت اللوج، وhud يكدّسه مقاسًا تحت العمود */
-@media (max-width:640px){#driveWhy{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none}}
+  #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;opacity:0;z-index:9;line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center} /* hudFit126 توست داخل الشاشة بالsafe-area ويتمرر لو أطول منها، لا قص46 ولا فيض تحت؛ capStack121 علامة محفوظة */
+  #driveWhy{top:calc(58px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#3a1414e6;border:1px solid #ef5350;color:#ffcdd2;border-radius:14px;padding:8px 14px;font-size:calc(15px*var(--tp-text,1));font-weight:700;max-width:min(520px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));text-align:center;line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));z-index:15} /* hudFit126 سبب الوقوف كامل بلا قص، وسقفه الوحيد حدود الشاشة بالsafe-area فيتمرر لو أطول منها؛ capStack121 علامة محفوظة */ /* driveWhyStack116 سبب الوقوف كان inline عند top58 بعرض 92vw: زر اللوج z95 يغطي شماله على الموبايل وهو z15 يغطي البانر/الشريط/الحبة/التوست/ترويسة الموبايل ولوحة الفلوس؛ واسعًا حجز480 زي التوست، وموبايلًا عمود الشمال تحت اللوج، وhud يكدّسه مقاسًا تحت العمود */
+@media (max-width:640px){#driveWhy{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;width:min(220px,calc(100vw - 188px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-width:none;max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* hudFit126 موبايل: سقف سبب الوقوف من قمته120 لحد safe-area تحت */
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
   #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#0009,#000c),url('assets/textures/pause-backdrop.webp') center/cover no-repeat #000a;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))} /* r77 seq466 خلفية استراحة AI webp قهوة ليلية، لون بديل لو ما حملتش */
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
@@ -68,7 +76,7 @@
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
-  @media (max-width:640px){#top{min-width:152px;max-width:152px;padding:7px 9px}#top h1{display:none}#top .rating{display:none} /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */ /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:84px;height:84px}#speed{width:76px;min-height:76px}#speed b{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */}
+  @media (max-width:640px){#top{min-width:144px;max-width:144px;padding:7px 9px}#top h1{display:none}#top .rating{display:none} /* hudFit126 HUD موبايل أصغر: لوحة144 وخريطة78 وعداد72، وحجز عمود البانر188 يفضل أوسع فلا ركوب */ /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */#minimap{width:78px;height:78px}#speed{width:72px;min-height:72px}#speed b{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
   @media (max-height:420px){#top h1{display:none}#top .row{line-height:1.35}#top .stat{line-height:1.3} /* r85 لوحة علوي بخط كبير كانت تركب المينيماب 26px في landscape قصير */#minimap{width:84px;height:84px}#speed{width:76px;min-height:76px}#speed b{font-size:23px}#speed span{font-size:calc(11px*min(var(--tp-text,1),1.15));line-height:1.15} /* gearFit119 موبايل: دايرة82 وخط1.3 كان سطر الغيار 15.6px يلتف 4-5 أسطر فوق الرقم26 فيفيض؛ 11px بسقف1.15 وارتفاع متمدد يقف تحت عنقود اللمس (bottom116) */#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
   @media (max-width:640px){#objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;text-align:center;font-size:calc(14px*min(var(--tp-text,1),1.15));padding:7px 12px;max-width:calc(100vw - 196px /* objStack120 موبايل: خط الهدف يقف عند 1.15 في عمود 164px (360) فلا يبتلع العمود، وباقي الواجهة 1.3 عادي */ - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}#phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 130px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}} /* diagColumn115 عمود الهدف/الموبايل القديم نزل تحت زر اللوج 48px عند top64-112 بفجوة 8px لا تحته */ /* r86 حبة الهدف كانت تركب لوحة الفلوس وزر الموبايل في 360px: عمود أيسر تحت الصف العلوي */
@@ -370,8 +378,9 @@
 <!-- r84 شاشة تحميل حقيقية (سيف 2026-12-31): تقدم مربوط بمراحل bootPhase الفعلية وموارد الشبكة، زر بدء مقفول لحد الجاهزية، خطأ صريح وإعادة محاولة بدل شاشة سودا -->
 <div id="yaLoader" dir="rtl" role="dialog" aria-modal="true" aria-label="شاشة تحميل اللعبة" style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#07111dcc,#07111df2),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#fff">
   <div class="ya-card" style="background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
-    <div class="ya-icon" style="font-size:44px;line-height:1">🚖🌊</div>
+    <svg class="ya-logo ya-logo-loader" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>
     <h1 style="margin:8px 0 4px;font-size:30px;color:#ffd54f">وردية بحر النور</h1>
+    <span class="ya-temp">اسم مؤقت — لسه بنفحص الأسماء</span>
     <p class="ya-intro" style="margin:0 0 16px;opacity:.85;line-height:1.8">بنجهّز المدينة والتاكسي والناس… استنى لما الشريط يكمّل عشان الوردية تبدأ سليمة.</p>
     <div style="height:16px;background:#0009;border:1px solid #fff3;border-radius:99px;overflow:hidden" role="progressbar" aria-label="تقدم التحميل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="yaLoadBarWrap">
       <div id="yaLoadBar" style="height:100%;width:2%;background:linear-gradient(90deg,#ffb300,#ff7043);border-radius:99px;transition:width .35s ease"></div>
@@ -620,7 +629,7 @@
 <div class="hud" id="toast" role="status" aria-live="polite"></div>
 
 <div class="hud" id="top">
-  <h1>وردية بحر النور 🌊</h1>
+  <h1><svg class="ya-logo" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>وردية بحر النور <sup>اسم مؤقت</sup></h1>
   <div class="row"><span><span aria-hidden="true">💰</span> المحفظة</span><b id="money">240 ج</b></div>
   <div class="row rating"><span><span aria-hidden="true">⭐</span> السمعة</span><b id="rating">4.8</b></div>
   <div class="row"><span><span aria-hidden="true">🕐</span> الوقت</span><b id="clock">08:00</b></div>
@@ -659,9 +668,14 @@
 </div></div>
 
 <div id="start"><div class="card">
+  <svg class="ya-logo" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>
   <h1>وردية بحر النور</h1>
+  <span class="ya-temp">اسم مؤقت — لسه بنفحص الأسماء</span>
+  <p class="ya-story"><b>🌅 حكاية الوردية:</b> الفجر طلع على بحر النور، والتاكسي واقف تحت العمارة مستنيك.
+     البيت محتاج طلباته، والبنزين مش هيستنى، وأول راكب هيشاور لك من على الكورنيش.
+     هدفك النهاردة بسيط وصعب: لمّ أجرة تكفي البيت والعربية ونفسك — قبل ما الليل يقفل الوردية.</p>
   <p>يوم كامل في حياة سواق تاكسي مصري: خد ركاب، لمّ الأجرة والفكة،
-     حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية.</p>
+     حط بنزين، كل كشري، وابعت طلبات البيت — في مدينة «بحر النور» اللي اتولدت كلها بالكود، من غير أي نماذج خارجية ولا ملفات صوت.</p>
   <p>🚖 الأسهم أو WASD للسواقة والمشي • F انزل/اركب • Shift جري • مسافة فرامل يد • P موبايل • H كلاكس • E تفاعل عند القرب • Y قبول العرض وN رفضه • Esc استراحة وملخص الوردية</p>
   <p>🎮 المودات المتاحة دلوقتي: 🚖 تاكسي و📦 دليفري بالتناوب في نفس الوردية — 🚌 الأتوبيس و🚚 النقل لسه بيتبنوا ومش متاحين للاختيار</p>
   <p>📦 العروض بتتناوب: راكب تاكسي وطلب دليفري من محل — استلم الطلب ووصّله واقبض أجرته</p>
@@ -677,7 +691,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r127 · 2026-12-31'; // mouseCluster127 توحة جولة 127 فوق رأس 86fb55fc8796: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r128 · 2026-12-31'; // mouseCluster127 توحة جولة 127 فوق رأس 86fb55fc8796: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1026,7 +1040,8 @@ function makeCar(color, taxi = false, scale = 1, detail = 'low', type = taxi ? '
       c.font = 'bold 28px system-ui, sans-serif'; c.fillText('T A X I', w / 2, 72);
     });
   }
-  const g = buildTrafficVehicle(THREE, { color, taxi, detail, type, signTexture }); // النوع يرسم جسمه: ميكروباص/نقل/موتوسيكل مش سيدان (تامر)
+  const g = buildTrafficVehicle(THREE, { color, taxi, detail, type, signTexture,
+    cabinCutaway: taxi && detail === 'high' }); // النوع يرسم جسمه: ميكروباص/نقل/موتوسيكل مش سيدان (تامر) // قص مقصورة لتاكسي اللاعب بس: سقف/قائم/مراية/معين يختفوا في كاميرا المقصورة
   g.scale.setScalar(scale);
   return g;
 }
@@ -3340,7 +3355,7 @@ function step(dt) {
   camera.position.copy(camPos);
   const lookAhead = foot ? 3.5 : camMode === 3 ? 12 : 5; // نظر أقرب يرفع العربية في الكادر (seq492/6)
   if (cockpit) camera.lookAt(camPos.x - Math.sin(camAngle) * lookAhead,
-    clamp(camPos.y + lookPitch * 7, 0.4, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر من العين نفسها: الطارة تحت والطريق قدام
+    clamp(camPos.y - 0.8 + lookPitch * 7, -0.2, 2.2), camPos.z - Math.cos(camAngle) * lookAhead); // نظر من العين نفسها مائل لتحت ~4°: الطارة والعدادات في أسفل الكادر والطريق قدام، لا نظر مستوٍ يقطع الطارة
   else camera.lookAt(actorX - Math.sin(camAngle) * lookAhead,
     (foot ? 1.45 : 1.0) + lookPitch * 7,
     actorZ - Math.cos(camAngle) * lookAhead);
@@ -3656,6 +3671,7 @@ function animate() {
   { const showInterior = (window.__yaQuality || initialQuality) !== 'low' || camMode === 2 || camMode === 3 || heroMode === 'foot';
     for (const m of player.mesh.userData.interiorMeshes || []) m.visible = showInterior;
     for (const c of player.mesh.userData.calipers || []) c.visible = showInterior; } // Low: داخلية/فرامل حسب كاميرا // مقصورة: رأس/جسم البطل مخفي، الطارة والتابلوه بس
+  player.mesh.userData.setCabinView?.(game.started && heroMode === 'drive' && camMode === 3); // مقصورة غير محجوبة: سقف/قائم A/مرايات/معين أصفر/لافتة يختفوا هنا بس، ويرجعوا في أي كاميرا تانية؛ الطارة والعدادات ثابتين ظاهرين
   { // موبايل المثبت: في المهد وهو سايق، شاشته منورة وهو مفتوح وحي بس
     const docked = phoneMount.userData.phone;
     phoneMount.visible = !(heroMode === 'drive' && camMode === 3); // مقصورة: المثبت بره مجال الرؤية تمامًا، ويرجع في الكاميرات الخارجية

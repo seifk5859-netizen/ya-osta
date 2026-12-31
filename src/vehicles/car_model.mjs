@@ -163,6 +163,37 @@ export function rearDoorRows(rows, side) {
     && (r[1] !== 0 || r[8] <= 1.02));
 }
 
+// Cabin cutaway (cockpit camera only): the roof/headliner/visors,
+// A-pillars, both interior mirrors, side mirrors, windshield glass,
+// taxi roof sign and the amber diamond hanging from the mirror sit
+// between the driver eye (-0.38,1.17,-0.16) and the road, so the
+// host hides exactly those rows in cabin view and nothing else —
+// steering wheel, dashboard and gauges (y<=1.15, z~-0.6) never
+// match. Geometric predicate, not row indices, so a regenerated
+// PARTS list keeps working; rear-door rows are excluded (their top
+// frame rides the door pivot, behind the eye). buildCar only
+// applies this with opts.cabinCutaway (the player's high taxi):
+// blocker rows are sorted first inside each material-group merge
+// and setCabinView skips that index prefix via drawRange, so the
+// exterior keeps the exact same meshes, materials and draw calls.
+export function cabinBlockerRows(rows) {
+  const doorRowSet = new Set();
+  for (const side of [-1, 1]) for (const r of rearDoorRows(rows, side)) doorRowSet.add(r);
+  return rows.filter((r) => {
+    if (doorRowSet.has(r)) return false;
+    const x = r[3], y = r[4], z = r[5], mat = MATERIALS[r[0]];
+    if (r[2] === 2 && y > 1.44 && Math.abs(z - 0.2) < 0.25) return true; // roof sign (else it floats)
+    if (r[2] === 2 && x === 0 && z === -0.62 && y > 1.05 && y < 1.3) return true; // string+bead+amber diamond
+    if (Math.abs(x) >= 0.85 && y > 0.95 && y < 1.15 && z > -0.95 && z < -0.75) return true; // side mirrors
+    if (Math.abs(x) <= 0.15 && y > 1.2 && y < 1.4 && z > -0.82 && z < -0.35) return true; // interior mirrors
+    if (mat === "glass" && x === 0 && y > 1.1 && y < 1.3 && z > -0.7 && z < -0.5 && r[6] > 1.4) return true; // windshield
+    if (Math.abs(x) >= 0.7 && y > 1.05 && y < 1.35 && z > -0.85 && z < -0.5) return true; // A-pillars + corner glass
+    if (r[2] !== 2 && y >= 1.35 && z > -0.8 && z < 1.3) return true; // roof, headliner, visors, dome, rails
+    return false;
+  });
+}
+const rowTriangles = (r) => r[1] === 0 ? 12 : Math.max(5, Math.round(r[9])) * 4;
+
 export const PART_COUNTS = {
   static: PARTS.length, wheel: WHEEL_PARTS.length,
   wheelStatic: WHEEL_STATIC_PARTS.length, steering: STEERING_PARTS.length,
@@ -280,7 +311,9 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
   return meshes;
 }
 
-// buildCar(THREE, { color, taxi, detail: 'high'|'low', signTexture })
+// buildCar(THREE, { color, taxi, detail: 'high'|'low', signTexture,
+//   cabinCutaway }) — cabinCutaway (player car only) enables
+// userData.setCabinView(bool) for the cockpit camera.
 // Returns a Group whose userData matches the host contract:
 // { wheels, frontPivots, headMat, tailMat, steeringWheel, calipers }
 // Static rows for a detail level. Traffic (low) drops exterior trim
@@ -329,7 +362,30 @@ export function buildCar(THREE, opts = {}) {
     }
     staticRows = rows.filter((r) => !doorRowSet.has(r));
   }
-  for (const mesh of groupMeshes(THREE, staticRows, color, detail, registry, `static-${detail}-${opts.taxi ? "taxi" : "car"}`)) car.add(mesh);
+  // Cabin cutaway: blockers first in every material group so one
+  // drawRange prefix skip per mesh hides them (see cabinBlockerRows).
+  // Own geometry-cache kind: drawRange mutates geometry, so it must
+  // never be shared with a non-cutaway car of the same colour.
+  const cabinCutaway = detail === "high" && !!opts.cabinCutaway;
+  const blockerRows = cabinCutaway ? cabinBlockerRows(staticRows) : [];
+  const blockerSet = new Set(blockerRows);
+  const orderedRows = cabinCutaway
+    ? [...blockerRows, ...staticRows.filter((r) => !blockerSet.has(r))]
+    : staticRows;
+  const staticMeshes = groupMeshes(THREE, orderedRows, color, detail, registry,
+    `static-${detail}-${opts.taxi ? "taxi" : "car"}${cabinCutaway ? "-cutaway" : ""}`);
+  for (const mesh of staticMeshes) car.add(mesh);
+  const blockerTrisByGroup = {};
+  for (const r of blockerRows) {
+    const group = (MAT_STYLE[MATERIALS[r[0]]] || MAT_STYLE.blackPlastic).group;
+    blockerTrisByGroup[group] = (blockerTrisByGroup[group] || 0) + rowTriangles(r);
+  }
+  const cabinRanges = staticMeshes
+    .map((mesh) => ({ geometry: mesh.geometry,
+      skip: (blockerTrisByGroup[mesh.userData?.partGroup] || 0) * 3 }))
+    .filter((range) => range.skip > 0);
+  // A rebuilt cutaway car may inherit cached geometry mid-skip.
+  for (const range of cabinRanges) range.geometry.setDrawRange?.(0, Infinity);
   // Dirt/dents/scratches by damage %: one decal mesh, hidden (zero
   // draws) while clean, capped at 8 quads/16 tris on Low.
   const damageOverlay = buildDamageOverlay(THREE, opts.taxi ? "taxi" : "car",
@@ -412,6 +468,7 @@ export function buildCar(THREE, opts = {}) {
   }
 
   // Taxi roof sign faces with the host's canvas texture, when supplied.
+  const signFaces = [];
   if (opts.taxi && opts.signTexture && detail === "high") {
     const signMat = new THREE.MeshStandardMaterial({
       map: opts.signTexture, emissive: 0xffd54f, emissiveIntensity: 0.25, roughness: 0.5,
@@ -423,16 +480,47 @@ export function buildCar(THREE, opts = {}) {
         cachedGeo(THREE, "signFace", () => new THREE.PlaneGeometry(0.58, 0.17)), signMat);
       face.position.set(0, 1.63, 0.2 + dz);
       if (dz < 0) face.rotation.y = Math.PI;
+      signFaces.push(face);
       car.add(face);
     }
   }
 
+  // Cabin view toggle (host calls every frame; change-only inside).
+  // On: skip blocker prefixes + hide sign faces, and force the
+  // steering wheel and interior (dashboard/gauges) visible even on
+  // Low, where the host otherwise culls the interior by camera.
+  // Off: restore the full exterior exactly. No-op without cutaway.
+  let cabinViewOn = false;
+  const interiorMeshes = car.children.filter(m => m.userData?.partGroup === 'interior');
+  const setCabinView = (on) => {
+    if (!cabinCutaway) return false;
+    const next = !!on;
+    if (next === cabinViewOn) return cabinViewOn;
+    cabinViewOn = next;
+    for (const range of cabinRanges)
+      range.geometry.setDrawRange?.(next ? range.skip : 0, Infinity);
+    for (const face of signFaces) face.visible = !next;
+    if (next) {
+      if (steeringWheel) { steeringWheel.visible = true;
+        if (steeringWheel.parent) steeringWheel.parent.visible = true; }
+      for (const mesh of interiorMeshes) mesh.visible = true;
+    }
+    return cabinViewOn;
+  };
+
   let disposed = false;
   car.userData = {
     wheels, frontPivots, calipers, steeringWheel, rearDoors, setRearDoor,
+    setCabinView,
+    get cabinView() { return cabinViewOn; },
+    cabinBlockers: Object.freeze({
+      rows: blockerRows.length,
+      triangles: blockerRows.reduce((n, r) => n + rowTriangles(r), 0),
+      trianglesByGroup: Object.freeze({ ...blockerTrisByGroup }),
+    }),
     damageOverlay: damageOverlay.mesh,
     setDamageVisual: (damage, quality) => damageOverlay.setDamage(damage, quality),
-    interiorMeshes: car.children.filter(m => m.userData?.partGroup === 'interior'),
+    interiorMeshes,
     headMat: registry.headMat ?? null, tailMat: registry.tailMat ?? null,
     spec: CAR_SPEC,
     // Detach + free only what this car owns (taxi sign material/texture).

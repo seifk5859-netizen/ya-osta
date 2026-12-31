@@ -114,9 +114,11 @@ export function poseHeroDrive(hero, steer = 0, gearT = 0) {
   b.forearmL.rotation.x = a.forearmLX;
   b.upperArmR.rotation.x = a.upperArmRX; b.upperArmR.rotation.z = a.upperArmRZ;
   b.forearmR.rotation.x = a.forearmRX;
-  const wheelGrip = [[0.72,0.88,0.42],[0.80,0.96,0.48],[0.88,1.04,0.54],[0.96,1.12,0.60]];
-  curlHand(b, 'R', wheelGrip, [0.34,0.38,0.24]);
-  curlHand(b, 'L', wheelGrip.map(f=>f.map(v=>v*(1-gearT*0.18))), [0.34,0.38,0.24]);
+  // قبضة طارة أغلق: عقلات وسطى/بعيدة تلف حوالين أنبوب ~32مم
+  // والخنصر الأقصر يثني أكثر، وإبهام يقابل فوق وجه الطارة لا جنبها
+  const wheelGrip = [[0.74,0.94,0.54],[0.82,1.02,0.60],[0.90,1.10,0.66],[0.98,1.18,0.72]];
+  curlHand(b, 'R', wheelGrip, [0.42,0.46,0.30]);
+  curlHand(b, 'L', wheelGrip.map(f=>f.map(v=>v*(1-gearT*0.18))), [0.42,0.46,0.30]);
   return a;
 }
 

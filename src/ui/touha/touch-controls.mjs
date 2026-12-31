@@ -10,19 +10,19 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive .td-row{display:flex;gap:10px;flex-wrap:nowrap}
 #touha-drive .td-right{align-items:flex-end}
 #touha-drive button[hidden]{display:none}
-#touha-drive button.td-idle{opacity:.88} /* موبايل: أزرار معتمة مقروءة لا شفافة */
+#touha-drive button.td-idle{opacity:1} /* موبايل: أزرار معتمة مقروءة لا شفافة */
 #touha-drive.td-disabled button{opacity:.32;filter:grayscale(.75);pointer-events:none} /* معطّل لا يبلع دوسات واجهة المضيف تحته */
 #touha-drive button.td-flash{box-shadow:0 0 0 6px #ffd54fcc,0 0 26px #ffb300}
 #touha-drive button.td-reject{box-shadow:0 0 0 6px #c62828cc,0 0 22px #e53935}
 #touha-drive button.td-pulse{box-shadow:0 0 0 6px #7cb342cc,0 0 26px #7cb342}
 @media (prefers-reduced-motion:reduce){#touha-drive button{transition:none!important;animation:none!important}}
-#touha-drive button{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1));padding:0;border-radius:50%;border:0;background:#10151af2;color:#fff;border:2px solid #ffffff55;
+#touha-drive button{width:calc(64px*var(--td-scale,1));height:calc(64px*var(--td-scale,1));padding:0;border-radius:50%;border:0;background:#10151a;color:#fff;border:2px solid #ffffff55;
  font-size:24px;cursor:pointer;font-family:inherit;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative}
 #touha-drive button::after{content:'';position:absolute;inset:-5px;border-radius:50%} /* منطقة لمس أوسع 10px تملأ فجوة الدواسات: دوسة في الفجوة لا تتحول نظرًا */
 @media (max-width:400px){#touha-drive button::after{inset:-4px}} /* فجوة 8px هنا: لا تراكب بين جارين */
 #touha-drive button.td-small{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1));font-size:20px}
 #touha-drive button.td-on{background:#ffb300;color:#1a1200;box-shadow:0 0 0 5px #ffd54f88,0 0 22px #ffb300cc}
-#touha-drive button[data-action=gas]{background:#1b5e20cc}#touha-drive button[data-action=brake]{background:#7f1d1dcc}
+#touha-drive button[data-action=gas]{background:#1b5e20}#touha-drive button[data-action=brake]{background:#7f1d1d}
 #touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff}#touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff} /* مضغوطة: نص أبيض على لون أفتح، لا غامق على غامق */
 #touha-drive button small{display:block;font-size:calc(10px*var(--tp-text,1)); /* r83 كابشن دواسة يكبر مع خط الوصول زي باقي الواجهة */line-height:1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #touha-drive button:focus-visible{outline:3px solid #ffd54f;outline-offset:2px}
@@ -41,13 +41,13 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-width:640px){#touha-steerbar{left:calc(12px + env(safe-area-inset-left,0px));width:calc(112px*var(--td-scale,1) + 10px)}}
 @media (max-height:420px){#touha-steerbar{left:calc(110px + env(safe-area-inset-left,0px));width:calc(96px*var(--td-scale,1) + 10px)}}
 @media (max-width:400px){#touha-steerbar{left:calc(8px + env(safe-area-inset-left,0px));width:calc(104px*var(--td-scale,1) + 8px)}}
-#touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#10151af2;color:#fff;border:2px solid #ffffff55;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
+#touha-steer-hint{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(100% + 26px);max-width:min(250px,72vw);pointer-events:none;direction:rtl;text-align:center;background:#10151a;color:#fff;border:2px solid #ffffff55;border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:normal;line-height:1.35;border-radius:18px}
 #touha-steer-hint[hidden]{display:none}
 #touha-look{position:fixed;inset:0;z-index:7;touch-action:none}
 #phoneBtn,#phone{z-index:9}
 #phone{max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain} /* لوحة index بلا max-height/overflow وbody مقفول: محتوى الجيران/السكن مقصوص ≥91px في landscape وغير قابل للوصول */
 @media (max-width:640px){#dialogue{bottom:calc(256px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px))}} /* حوار الراكب كان تحت عنقودي اللمس 14-20px فسطره الأخير محجوب */ /* موبايل index القديم .hud z5 كان تحت طبقة النظر z7 فزرّه ولوحته ميتان على اللمس؛ يتحذف لما مختار يرفع .hud أو يركّب الشريحة hideLegacy */
-#touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#10151af2;color:#fff;border:2px solid #ffffff55;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
+#touha-look-hint{position:fixed;z-index:7;top:calc(176px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;direction:rtl;background:#10151a;color:#fff;border:2px solid #ffffff55;border-radius:99px;padding:8px 16px;font-size:15px;font-weight:700;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;white-space:normal;max-width:min(320px,86vw);text-align:center;line-height:1.35;border-radius:18px}
 #touha-look-hint[hidden]{display:none}
 @media (max-width:640px){#touha-look-hint{top:calc(272px + env(safe-area-inset-top,0px))}} /* diagColumn115 تلميح النظر نزل 56px مع عمود العرض فلا يحجبه البانر بعد نزوله */
 @media (max-height:420px){#touha-drive{padding-right:calc(118px + env(safe-area-inset-right,0px))}} /* خريطة 96 تنتهي قبل 118: حافة العنقود لا تلامسها بفجوة صفر عند 640x360 */

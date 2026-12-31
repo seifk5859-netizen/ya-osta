@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -230,6 +230,62 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // قماش المظلات تكستشر AI WebP محايد (seq466) مع بديل لون سادة.
   assert.equal(city.stats.shopAwningTexture,
     'assets/textures/shop-awning.webp');
+  // كسر مربعات في trim: كتل سطح مائلة + حارات قطرية بلا draw calls
+  // جديدة (سقوف 79/57 فوق هي الحكم) وبلا مصدّمات من نوعهما.
+  assert.ok(city.stats.irregularAnnexes > 70,
+    `annexes ${city.stats.irregularAnnexes}/${city.stats.irregularAnnexPlanned}`);
+  assert.ok(city.stats.diagonalAlleySegs > 30,
+    `alley segs ${city.stats.diagonalAlleySegs}`);
+  assert.equal(city.stats.irregularTris,
+    (city.stats.irregularAnnexes + city.stats.diagonalAlleySegs) * 12);
+  assert.equal(city.plan.colliders.filter(k =>
+    k.kind === 'annex' || k.kind === 'alley').length, 0);
+});
+
+test('كتل سطح مائلة غير منتظمة داخل حدود مبناها، وحارات قطرية بره الأسفلت والمباني', () => {
+  const irr = planIrregularMassing(plan);
+  assert.deepEqual(planIrregularMassing(plan).annexes, irr.annexes);
+  assert.deepEqual(planIrregularMassing(plan).alleys, irr.alleys);
+  assert.ok(irr.annexes.length > 80 && irr.annexes.length < plan.buildings.length);
+  assert.ok(new Set(irr.annexes.map(a => a.w.toFixed(2))).size > 50, 'أحجام منتظمة');
+  assert.ok(new Set(irr.annexes.map(a => a.ry.toFixed(3))).size > 50, 'ميل واحد مكرر');
+  for (const a of irr.annexes) {
+    const b = plan.buildings[a.building];
+    assert.ok(Math.abs(a.ry) >= .06 && Math.abs(a.ry) <= .25, `ميل ${a.ry}`);
+    assert.ok(Math.abs(a.y - a.h / 2 - (b.h + .36)) < 1e-9, 'قاعدة الكتلة على بلاطة السطح');
+    for (const c of a.corners) // ركن مائل لا يخرج عن سطح مبناه
+      assert.ok(c.x >= b.rect.minX + .4 && c.x <= b.rect.maxX - .4 &&
+        c.z >= b.rect.minZ + .4 && c.z <= b.rect.maxZ - .4,
+        `annex corner outside roof ${a.building}`);
+  }
+  assert.ok(irr.lots >= 5, `empty lots ${irr.lots}`);
+  assert.equal(irr.alleys.filter(s => s.kind === 'square').length, 8);
+  // SAT: شريحة حارة (OBB) ضد مستطيل مبنى (AABB)
+  const obbHitsRect = (seg, r) => {
+    const axes = [[1, 0], [0, 1],
+      [Math.cos(seg.ry), -Math.sin(seg.ry)], [Math.sin(seg.ry), Math.cos(seg.ry)]];
+    const rc = [{ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.minZ },
+      { x: r.maxX, z: r.maxZ }, { x: r.minX, z: r.maxZ }];
+    return axes.every(([ax, az]) => {
+      const proj = pts => pts.map(p => p.x * ax + p.z * az);
+      const a = proj(seg.corners), b2 = proj(rc);
+      return Math.max(...a) > Math.min(...b2) && Math.max(...b2) > Math.min(...a);
+    });
+  };
+  for (const seg of irr.alleys) {
+    assert.ok(Math.abs(Math.sin(seg.ry)) > .2 && Math.abs(Math.cos(seg.ry)) > .2,
+      'حارة موازية للشبكة');
+    for (const c of seg.corners) for (const rc of plan.roadCenters)
+      assert.ok(Math.abs(c.x - rc) >= 7 && Math.abs(c.z - rc) >= 7,
+        `alley corner on asphalt ${c.x},${c.z}`);
+    for (const b of plan.buildings)
+      assert.ok(!obbHitsRect(seg, b.rect), 'حارة تخترق مبنى');
+    for (const s of plan.shopSpots) // ولا تغطي نقطة تفاعل محل
+      assert.ok(!obbHitsRect(seg, { minX: s.x - .5, maxX: s.x + .5,
+        minZ: s.z - .5, maxZ: s.z + .5 }), `alley over shop ${s.name}`);
+  }
+  // الخطة الأصلية لا تتزحزح: لا مصدّمات/محلات جديدة من الكسر البصري
+  assert.deepEqual(validatePlacement(plan), []);
 });
 
 test('شاطئ منحني حتمي: خط شاطئ متموّج وشماسي بره مدخل الجسر', () => {

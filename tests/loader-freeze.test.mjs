@@ -45,5 +45,5 @@ assert.match(html, /interiorMeshes/);
 const hero = readFileSync(new URL('../src/ui/touha/hero.mjs', import.meta.url), 'utf8');
 assert.match(hero, /curlHand\(b, 'R', wheelGrip/);
 const touch = readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-assert.match(touch, /td-idle\{opacity:\.88\}/);
-assert.match(touch, /pointer:fine\)\{#touha-drive\{opacity:0/);
+assert.match(touch, /td-idle\{opacity:1\}/); // hudFit126 mobile buttons opaque, not .88
+assert.match(touch, /pointer:fine\)\{#touha-drive\{opacity:\.22/); // hudFit126 desktop faint clickable, not opacity:0

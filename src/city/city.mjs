@@ -305,6 +305,85 @@ export function planBeach() {
   return { segments, umbrellas, shoreZ };
 }
 
+// كسر مربعات فعلي آمن (شريحة مدينة+أداء): كتل سطح مائلة بأحجام غير
+// منتظمة (غرف سطح/بيت سلم مصري) فوق ~3/4 المباني، وحارات قطرية
+// منحنية مرصوفة عبر القطع الفاضية وقطري الميدان/الجنينة. كلها صناديق
+// في trim القائم (صفر draw calls جديدة) وبلا أي مصدّم أو تغيير في
+// شبكة الطرق/المسار/نقاط المحلات: الكتلة فوق بلاطة السطح داخل حدود
+// المبنى بهامش، والحارة بلاطة مسطحة داخل قطعتها لا تلمس أسفلتًا ولا
+// مبنى جارًا. نقية بهاش حتمي بلا استهلاك rnd فخريطة المدينة ثابتة.
+export function planIrregularMassing(plan) {
+  const corners = (x, z, w, d, ry) => {
+    const c = Math.cos(ry), s = Math.sin(ry);
+    return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
+      .map(([lx, lz]) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c }));
+  };
+  const ANNEX_C = [0xc9a87e, 0xb98a68, 0xd9c3a5, 0xa9714b, 0xcbbfa5, 0x9a7b5f];
+  const annexes = [];
+  plan.buildings.forEach((b, i) => {
+    const h1 = hash01(i * 2654435761 + 1013904223);
+    if (h1 >= .78) return; // ربع الأسطح يفضل فاضيًا (خزان/طبق بس)
+    const ry = (hash01(i * 40503 + 7) < .5 ? -1 : 1) *
+      (.07 + hash01(i * 22695477 + 13) * .17); // ميل 4..13.7 درجة عن الشبكة
+    const w = 4.6 + hash01(i * 1103515245 + 29) * 3.8; // 4.6..8.4م
+    const d = 3.6 + hash01(i * 134775813 + 43) * 2.8; // 3.6..6.4م
+    const h = 2.25 + hash01(i * 69069 + 59) * .85; // دور سطح واحد تقريبًا
+    const ex = w / 2 * Math.abs(Math.cos(ry)) + d / 2 * Math.abs(Math.sin(ry));
+    const ez = w / 2 * Math.abs(Math.sin(ry)) + d / 2 * Math.abs(Math.cos(ry));
+    const dx = (hash01(i * 1664525 + 71) * 2 - 1) * Math.max(0, b.w / 2 - .55 - ex) * .85;
+    const dz = (hash01(i * 1566083941 + 83) * 2 - 1) * Math.max(0, b.d / 2 - .55 - ez) * .85;
+    annexes.push({ building: i, x: b.x + dx, z: b.z + dz, dx, dz,
+      maxDx: Math.max(0, b.w / 2 - .55 - ex), maxDz: Math.max(0, b.d / 2 - .55 - ez),
+      y: b.h + .36 + h / 2, w, h, d, ry,
+      color: ANNEX_C[Math.floor(hash01(i * 1812433253 + 97) * ANNEX_C.length) % ANNEX_C.length],
+      shade: .9 + hash01(i * 747796405 + 103) * .18,
+      corners: corners(b.x + dx, b.z + dz, w, d, ry) });
+  });
+  // حارات قطرية منحنية: شرائح بلاطة مسطحة على قوس خفيف (3 شرائح
+  // للقطعة الفاضية، شريحتان لكل ذراع ميدان) بدل خط مستقيم موازٍ للشبكة.
+  const alleys = [];
+  const ALLEY_C = [0xa85f46, 0xcbbfa5];
+  const curve = (pts, width, y, kind) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+      const len = Math.hypot(x2 - x1, z2 - z1) + .35; // تداخل مفصل بلا فجوة
+      const ry = Math.atan2(-(z2 - z1), x2 - x1);
+      const x = (x1 + x2) / 2, z = (z1 + z2) / 2;
+      alleys.push({ x, z, y, w: len, h: .07, d: width, ry, kind,
+        color: ALLEY_C[(alleys.length + (kind === 'square' ? 1 : 0)) % 2],
+        corners: corners(x, z, len, width, ry) });
+    }
+  };
+  const occupied = new Set(plan.buildings.map(b => `${b.x},${b.z}`));
+  const reservedAt = new Set((plan.reserved || []).map(r => `${r.x},${r.z}`));
+  let lots = 0;
+  for (let bx = -CITY_SIZE / 2 + BLOCK / 2; bx < CITY_SIZE / 2; bx += BLOCK)
+    for (let bz = -CITY_SIZE / 2 + BLOCK / 2; bz < CITY_SIZE / 2; bz += BLOCK)
+      for (const [ox, oz] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
+        const x = bx + ox, z = bz + oz;
+        if (occupied.has(`${x},${z}`) || reservedAt.has(`${x},${z}`)) continue;
+        lots++; // قطعة فاضية: حارة من ركنها الخارجي لقلب البلوك
+        const sx = Math.sign(ox), sz = Math.sign(oz);
+        const bow = (hash01(lots * 2654435761 + 17) < .5 ? -1 : 1) * 1.6;
+        const pts = [0, 1 / 3, 2 / 3, 1].map(t => {
+          const px = bx + sx * (20.5 - 17.3 * t), pz = bz + sz * (20.5 - 17.3 * t);
+          const bend = Math.sin(t * Math.PI) * bow / Math.SQRT2;
+          return [px + sz * bend, pz - sx * bend];
+        });
+        curve(pts, 3.0, .185, 'lot'); // فوق بلاطة الرصيف (.18) بـ5سم
+      }
+  for (const [cx, cz] of [[-41, -41], [101, 101]]) { // ميدان الحي/الجنينة
+    const a = Math.PI / 6, dir = [Math.cos(a), Math.sin(a)], perp = [-Math.sin(a), Math.cos(a)];
+    for (const side of [-1, 1]) // ذراعان يقفان قبل حوض النافورة (r=3.5)
+      curve([4.0, 7.0, 10.1].map(r => {
+        const bend = Math.sin((r - 4.0) / 6.1 * Math.PI) * .8;
+        return [cx + side * dir[0] * r + perp[0] * bend,
+                cz + side * dir[1] * r + perp[1] * bend];
+      }), 2.4, .24, 'square');
+  }
+  return { annexes, alleys, lots, squares: 2 };
+}
+
 /* ===== بناء المشهد ===== */
 function makeCanvas(w, h) {
   if (typeof document === 'undefined') return null;
@@ -522,6 +601,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const deferredShopTex = []; // تسجيل مؤجلات المحلات يُرحَّل لذيل البناء (تحت)
   const trimMats = [], trimColors = []; // صناديق صلبة ملوّنة: مداخل/يفط/جدار بحري/مقاعد/درجات
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
+  const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
+  const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
+  let irregularAnnexes = 0; // ما وُضع فعلًا بعد تجنّب الخزان/الطبق (تحت)
   let sidewalkCrates = 0; // صناديق حياة رصيف أمام محلات مفتوحة (تحت)
   const spillMats = [], spillColors = []; // انسكاب ضوء المحلات: bucket مستقل لخامة متوهجة (سماح)
   const pushTrim = (mtx, color) => { trimMats.push(mtx); trimColors.push(color); };
@@ -753,7 +835,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       plan.balconies.map(bl => M(bl.x, bl.y, bl.z, 1, 1, 1, ryOf[bl.face])),
       { parent: detail, chunkKind: 'balcony', chunkLimit: 210 }); // بلا castShadow: توفير تمريرة الظل
   }
-  for (const b of plan.buildings) {
+  for (let bi = 0; bi < plan.buildings.length; bi++) { const b = plan.buildings[bi];
     const dir = FACE_DIR[b.face], tan = [dir[1], -dir[0]];
     const front = (b.face === 'S' || b.face === 'N') ? b.d / 2 : b.w / 2;
     const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
@@ -790,8 +872,46 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         awningColors.push(new THREE.Color(i % 2 ? '#f3ead8' : b.shop.signBg));
       }
     }
-    tankMats.push(M(b.x + (b.seed - .5) * b.w * .5, b.h + 1.05, b.z + (rnd() - .5) * b.d * .5, 1, 1, 1));
-    dishMats.push(M(b.x + (rnd() - .5) * b.w * .6, b.h + .8, b.z + (rnd() - .5) * b.d * .6, 1, 1, 1, rnd() * 3, .7));
+    const tankX = b.x + (b.seed - .5) * b.w * .5, tankZ = b.z + (rnd() - .5) * b.d * .5;
+    tankMats.push(M(tankX, b.h + 1.05, tankZ, 1, 1, 1));
+    const dishX = b.x + (rnd() - .5) * b.w * .6, dishZ = b.z + (rnd() - .5) * b.d * .6;
+    dishMats.push(M(dishX, b.h + .8, dishZ, 1, 1, 1, rnd() * 3, .7));
+    // كتلة سطح مائلة في trim: جرّب موضعها المخطط ومراياه حتى لا
+    // تخترق خزان السطح (r=.8) ولا الطبق (r=.55)؛ إن ضاق السطح تُترك
+    // بلا كتلة بدل اختراق بصري. بلا rnd فترتيب المدينة لا يتزحزح.
+    const annex = annexByBuilding.get(bi);
+    if (annex) {
+      const clearOf = (cx, cz, aw, ad, px, pz, r) => {
+        const wx = px - cx, wz = pz - cz, c = Math.cos(annex.ry), s = Math.sin(annex.ry);
+        const lx = Math.max(-aw / 2, Math.min(aw / 2, wx * c - wz * s));
+        const lz = Math.max(-ad / 2, Math.min(ad / 2, wx * s + wz * c));
+        return Math.hypot(wx * c - wz * s - lx, wx * s + wz * c - lz) >= r + .25;
+      };
+      // شبكة مواضع داخل هامش السطح مرتبة قرب المخطط، وتصغير تدريجي
+      // عند الحاجة: كتلة أصغر صادقة خير من اختراق خزان أو غياب كامل.
+      let placed = false;
+      for (const scale of [1, .82, .66]) {
+        if (placed) break;
+        const aw = annex.w * scale, ad = annex.d * scale;
+        const ex = aw / 2 * Math.abs(Math.cos(annex.ry)) + ad / 2 * Math.abs(Math.sin(annex.ry));
+        const ez = aw / 2 * Math.abs(Math.sin(annex.ry)) + ad / 2 * Math.abs(Math.cos(annex.ry));
+        const mDx = Math.max(0, b.w / 2 - .55 - ex), mDz = Math.max(0, b.d / 2 - .55 - ez);
+        const cands = [];
+        for (const fx of [-1, -.5, 0, .5, 1]) for (const fz of [-1, -.5, 0, .5, 1])
+          cands.push([fx * mDx, fz * mDz]);
+        cands.sort((p, q) => Math.hypot(p[0] - annex.dx, p[1] - annex.dz) -
+          Math.hypot(q[0] - annex.dx, q[1] - annex.dz));
+        for (const [ox, oz] of cands) {
+          const cx = b.x + ox, cz = b.z + oz;
+          if (!clearOf(cx, cz, aw, ad, tankX, tankZ, .8) ||
+              !clearOf(cx, cz, aw, ad, dishX, dishZ, .55)) continue;
+          pushTrim(M(cx, annex.y, cz, aw, annex.h, ad, annex.ry),
+            new THREE.Color(annex.color).multiplyScalar(annex.shade));
+          irregularAnnexes++; placed = true;
+          break;
+        }
+      }
+    }
     if (due()) yield prog;
   }
   const detailBoxMats = [...acMats]; // تُدمج مع مقاعد الكورنيش تحت
@@ -1763,6 +1883,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const pavilion = add(new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 8), std({ color: 0xc62828, roughness: .7 })), 32);
   pavilion.position.set(-60, 5.4, -256);
 
+  // حارات قطرية منحنية (قطع فاضية + ميدان/جنينة) في trim نفسه:
+  // بلاطات مسطحة بلا مصدّم فلا تكسر مسارًا ولا تصادمًا، وصفر
+  // draw calls جديدة لأنها شرائح إضافية في خلايا trim القائمة.
+  for (const seg of irregular.alleys)
+    pushTrim(M(seg.x, seg.y, seg.z, seg.w, seg.h, seg.d, seg.ry),
+      new THREE.Color(seg.color));
   inst(boxGeo, std({ roughness: .85 }), trimMats,
     { colors: trimColors, receive: true, chunkKind: 'trim', chunkLimit: 210 });
   // خامة انسكاب ضوء المحلات (سماح): emissive أبيض يضربه لون كل
@@ -1804,6 +1930,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
     cornicheScallopSegs, sidewalkCrates,
+    // كسر المربعات: كتل سطح مائلة موضوعة فعلًا/مخططة + شرائح حارات
+    // قطرية؛ مثلثاتهما 12 لكل صندوق trim وصفر draw calls إضافية.
+    irregularAnnexes, irregularAnnexPlanned: irregular.annexes.length,
+    diagonalAlleySegs: irregular.alleys.length,
+    diagonalAlleyLots: irregular.lots,
+    irregularTris: (irregularAnnexes + irregular.alleys.length) * 12,
     shopFacadeVariants: shopFacadeVariants.size,
     shopInteriorTexture: 'assets/textures/shop-interiors.webp',
     shopAwningTexture: 'assets/textures/shop-awning.webp',
