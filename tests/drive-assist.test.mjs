@@ -7,6 +7,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
+  pedEnteringCorridor,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
@@ -544,5 +545,69 @@ test('ped throttle cut: gas held travels, stops short, returns gradually (r213)'
       prev = scale;
     }
     assert.equal(steps, Math.ceil(1 / (PED_THROTTLE_RETURN_PER_S * dt)), `dt ${dt}: ramp length`);
+  }
+});
+
+test('ped entering corridor: early detection, no emergency freeze (r218)', () => {
+  const v0 = 30 / 3.6;
+  // Guards: parallel / away / slow-lateral / standstill never predict;
+  // mirror and reverse predict the same; entry after the car clears
+  // the plane does not block.
+  assert.equal(pedEnteringCorridor(9, 2.0, 0, 1, v0), false, 'parallel sidewalk');
+  assert.equal(pedEnteringCorridor(9, 2.0, 1.4, 1, v0), false, 'moving away');
+  assert.equal(pedEnteringCorridor(9, 2.0, -0.2, 1, v0), false, 'lateral too slow');
+  assert.equal(pedEnteringCorridor(2.5, 2.0, -1.4, 1, 0), false, 'standstill unchanged');
+  assert.equal(pedEnteringCorridor(9, -2.6, 1.4, 1, v0), true, 'mirror side');
+  assert.equal(pedEnteringCorridor(-9, 2.6, -1.4, -1, v0), true, 'reverse');
+  assert.equal(pedEnteringCorridor(4, 3.4, -1.4, 1, v0), false, 'enters after clear');
+  assert.equal(pedEnteringCorridor(9, 1.2, -1.4, 1, v0), false, 'already in corridor');
+  assert.equal(pedEnteringCorridor(NaN, 2.6, -1.4, 1, v0), false, 'junk');
+  // Host-order sim, gas held: walker crossing 12.5 m ahead from
+  // side 2.7 m at 1.4 m/s. Before r218 detection waited for corridor
+  // entry at t~1.03 s with the bumper gap already ~0.07 m, then the
+  // emergency freeze held travel flat for 51 frames (dt 1/30) while
+  // speed decayed from ~40 km/h — seq1066's contradiction. With
+  // predictive detection braking starts at t~0.23 s, entry happens
+  // at gap ~2.7 m, no freeze frame, stop short of the 1 m margin.
+  for (const dt of [1 / 30, 0.05]) {
+    const run = (predictive) => {
+      const v = freshCar(20); v.speed = v0; v.gear = 2;
+      let ahead = 12.5, travel = 0, t = 0, scale = 1, held = false;
+      let detectT = null, entryGap = null, freeze = 0, flat = 0, minGap = Infinity;
+      for (let i = 0; i < 600; i++) {
+        const prevTravel = travel;
+        stepVehicle(v, { throttle: scale, reverse: 0, brake: 0,
+          handbrake: false, steer: 0, grade: 0 }, dt);
+        travel += v.speed * dt; ahead -= v.speed * dt; t += dt;
+        const side = 2.7 - 1.4 * t;
+        if (entryGap === null && Math.abs(side) < 1.3) entryGap = ahead - 2.35;
+        const hit = pedBlocksDrive(ahead, side, 1, v.speed)
+          || (predictive && pedEnteringCorridor(ahead, side, -1.4, 1, v.speed));
+        if (hit && detectT === null) detectT = t;
+        if (hit && Math.abs(v.speed) > 0.02) {
+          const before = v.speed;
+          v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+          if (pedBrakeHoldPosition(before, ahead)) {
+            ahead += before * dt; travel -= before * dt;
+            if (before > 0.35) freeze++;
+          }
+        }
+        held = pedThrottleHeld(hit, Math.abs(side) < 1.3 ? ahead : Infinity, held);
+        scale = nextPedThrottleScale(scale, held, dt);
+        if (travel === prevTravel && Math.abs(v.speed) > 0.35) flat++;
+        minGap = Math.min(minGap, ahead - 2.35);
+        if (v.speed === 0 && t > 0.5) break;
+      }
+      return { detectT, entryGap, freeze, flat, minGap, endGap: ahead - 2.35 };
+    };
+    const before = run(false), after = run(true);
+    assert.ok(before.freeze >= 30, `dt ${dt}: before froze ${before.freeze} frames`);
+    assert.ok(before.entryGap < PED_STOP_MARGIN, `dt ${dt}: before entry inside margin`);
+    assert.equal(after.freeze, 0, `dt ${dt}: no emergency freeze`);
+    assert.equal(after.flat, 0, `dt ${dt}: travel never flat while rolling`);
+    assert.ok(after.detectT < 0.3, `dt ${dt}: detected at ${after.detectT.toFixed(2)} s`);
+    assert.ok(after.entryGap > 2.5, `dt ${dt}: entry gap ${after.entryGap.toFixed(2)} m`);
+    assert.ok(after.minGap >= PED_STOP_MARGIN, `dt ${dt}: min gap ${after.minGap.toFixed(2)} m`);
+    assert.ok(after.endGap > 1.1 && after.endGap < 1.25, `dt ${dt}: end gap ${after.endGap.toFixed(2)} m`);
   }
 });
