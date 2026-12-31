@@ -4,8 +4,9 @@
 // in the driver's view), and the inner hand must land on the gear
 // knob in its gate slot. The old pose mirrored every one of these.
 import { drivePoseAngles, rimWristCar, gearWristCar, gearKnobPos,
-  makeGripState, stepGrip, handSteerAngle }
+  makeGripState, stepGrip, handSteerAngle, poseDriver }
   from "../src/characters/drive-pose.mjs";
+import { makeBoneRig } from "../src/characters/person.mjs";
 import { STEERING_WHEEL_SIGN } from "../src/vehicles/car_model.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++;
@@ -100,6 +101,64 @@ for (const to of [1, -1]) {
   stepGrip(badSt, NaN, NaN, NaN);
   check("grip state NaN-safe",
     [badSt.travelL, badSt.openR].every(Number.isFinite));
+}
+
+// r232: gear-hand wrist orientation is continuous across the
+// transition at every lock (was an 82-96deg jump in one gearT step
+// at strong left lock from per-axis euler blending of near-
+// antipodal local frames; now car-space frame slerp).
+{
+  const quat = e => {
+    const [x, y, z] = [e.x / 2, e.y / 2, e.z / 2];
+    const qx = [Math.sin(x), 0, 0, Math.cos(x)];
+    const qy = [0, Math.sin(y), 0, Math.cos(y)];
+    const qz = [0, 0, Math.sin(z), Math.cos(z)];
+    const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+    return mul(mul(qx, qy), qz);
+  };
+  for (const steer of [-1, 0, 0.8, 1]) {
+    let prev = null, maxStep = 0;
+    for (let i = 0; i <= 400; i++) {
+      const person = { userData: { bones: makeBoneRig(),
+        baseHipsY: 0.94, height: 1.76 } };
+      poseDriver(person, steer, i / 400, { t: 0, gear: 2 });
+      const q = quat(person.userData.bones.handL.rotation);
+      if (prev) {
+        const dot = Math.abs(q.reduce((n, v, k) => n + v * prev[k], 0));
+        maxStep = Math.max(maxStep,
+          2 * Math.acos(Math.min(1, dot)) * 180 / Math.PI);
+      }
+      prev = q;
+    }
+    check(`gear wrist continuous steer ${steer}`, maxStep < 3);
+  }
+  // Spawn seated at full lock: no instant shuffle.
+  const spawn = makeGripState(1);
+  let opened = 0;
+  for (let i = 0; i < 120; i++) {
+    stepGrip(spawn, 1, 1 / 60);
+    opened = Math.max(opened, spawn.openL, spawn.openR);
+  }
+  check("spawn at lock no instant regrip", opened === 0);
+  // Fast reversal mid-regrip cannot teleport the hand.
+  const rev = makeGripState(0);
+  for (let i = 0; i <= 180 && rev.phaseR < 0 && rev.phaseL < 0; i++)
+    stepGrip(rev, Math.min(1, i / 180 * 1.4), 1 / 60);
+  const beforeRev = rev.phaseR >= 0 ? rev.travelR : rev.travelL;
+  stepGrip(rev, (rev.theta - 0.49) / 2.4, 1 / 60);
+  const afterRev = rev.phaseR >= 0 || beforeRev === rev.travelR
+    ? rev.travelR : rev.travelL;
+  check("fast reversal no hand teleport",
+    Math.abs(afterRev - beforeRev) < 0.3);
+  // Gear engagement cancels the left hand's regrip phase.
+  const gearSt = makeGripState(0);
+  gearSt.phaseL = 0.4; gearSt.openL = 1; gearSt.fromL = 0.62;
+  stepGrip(gearSt, 0, 1 / 60, 0.5);
+  check("gear cancels left regrip", gearSt.phaseL === -1
+    && gearSt.openL === 0);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

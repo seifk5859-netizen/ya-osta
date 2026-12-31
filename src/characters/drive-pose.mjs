@@ -126,7 +126,17 @@ const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm3 = v => { const l = Math.hypot(...v) || 1;
   return v.map(x => x / l); };
-function gripHandEuler(side, travel, chestM, arm) {
+const mulM = (A, B) => A.map(r => B[0].map((_, j) =>
+  r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+function frameFromFZ(F, Zraw) {
+  const Y = F.map(v => -v);
+  let Z = Zraw;
+  const d = Z[0] * Y[0] + Z[1] * Y[1] + Z[2] * Y[2];
+  Z = norm3(Z.map((v, i) => v - Y[i] * d));
+  const X = cross3(Y, Z);
+  return [[X[0], Y[0], Z[0]], [X[1], Y[1], Z[1]], [X[2], Y[2], Z[2]]];
+}
+function gripFrame(side, travel) {
   const sx = side < 0 ? -1 : 1;
   const th = (side < 0 ? 0 : Math.PI)
     + (Number.isFinite(travel) ? travel : 0);
@@ -137,15 +147,13 @@ function gripHandEuler(side, travel, chestM, arm) {
   const n = [0, Math.sin(0.42), Math.cos(0.42)]; // نحو السائق
   const F = norm3(u.map((v, i) => -0.30 * v - 0.30 * n[i]
     - 0.55 * sx * tg[i])); // اتجاه الأصابع: للداخل/الأمام/لأعلى قطريًا (FK r199)
-  const Y = F.map(v => -v);
-  let Z = tg.map(v => -sx * v); // جانب الإبهام لأعلى
-  const d = Z[0] * Y[0] + Z[1] * Y[1] + Z[2] * Y[2];
-  Z = norm3(Z.map((v, i) => v - Y[i] * d));
-  const X = cross3(Y, Z);
-  const Rc = [[X[0], Y[0], Z[0]], [X[1], Y[1], Z[1]], [X[2], Y[2], Z[2]]];
+  return frameFromFZ(F, tg.map(v => -sx * v)); // جانب الإبهام لأعلى
+}
+function gearFrame() {
+  return frameFromFZ(norm3([0.06, -0.40, -0.91]), [-0.60, -0.35, -0.72]);
+}
+function frameToEuler(Rc, chestM, arm) {
   const M = [[-1, 0, 0], [0, 1, 0], [0, 0, -1]];
-  const mulM = (A, B) => A.map(r => B[0].map((_, j) =>
-    r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
   const Rl = mulM(M, Rc); // محاور الكف من إحداثيات العربية للشخصية
   const Rfore = mulM(chestM, mulM(chestMatrix(arm.upper.x, 0, arm.upper.z),
     chestMatrix(arm.fore.x, 0, arm.fore.z)));
@@ -155,30 +163,50 @@ function gripHandEuler(side, travel, chestM, arm) {
     y: Math.asin(clamp(R[0][2], -1, 1)),
     z: Math.atan2(-R[0][1], R[0][0]) };
 }
+const gripHandEuler = (side, travel, chestM, arm) =>
+  frameToEuler(gripFrame(side, travel), chestM, arm);
+const gearHandEuler = (chestM, arm) => frameToEuler(gearFrame(), chestM, arm);
 
-/* r217 قبضة مقبض فتيس حقيقية: إطار كف محسوب (نفس تحويل
- * gripHandEuler) — كف من فوق المقبض، أصابع لقدام/لتحت تلف حول
- * وجهه الأمامي، وإبهام ناحية السواق. الزوايا الثابتة القديمة
- * (-0.13/-1.15) كانت تترك الأصابع 113-169مم من المقبض (FK). */
-function gearHandEuler(chestM, arm) {
-  const F = norm3([0.06, -0.40, -0.91]); // اتجاه الأصابع: قدام/تحت
-  const Y = F.map(v => -v);
-  let Z = [-0.60, -0.35, -0.72]; // جانب الإبهام ناحية السواق/أعلى
-  const d = Z[0] * Y[0] + Z[1] * Y[1] + Z[2] * Y[2];
-  Z = norm3(Z.map((v, i) => v - Y[i] * d));
-  const X = cross3(Y, Z);
-  const Rc = [[X[0], Y[0], Z[0]], [X[1], Y[1], Z[1]], [X[2], Y[2], Z[2]]];
-  const M = [[-1, 0, 0], [0, 1, 0], [0, 0, -1]];
-  const mulM = (A, B) => A.map(r => B[0].map((_, j) =>
-    r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
-  const Rl = mulM(M, Rc);
-  const Rfore = mulM(chestM, mulM(chestMatrix(arm.upper.x, 0, arm.upper.z),
-    chestMatrix(arm.fore.x, 0, arm.fore.z)));
-  const Rt = Rfore[0].map((_, j) => Rfore.map(r => r[j]));
-  const R = mulM(Rt, Rl);
-  return { x: Math.atan2(-R[1][2], R[2][2]),
-    y: Math.asin(clamp(R[0][2], -1, 1)),
-    z: Math.atan2(-R[0][1], R[0][0]) };
+/* r232 مزج إطار كف اليد الداخلية بين الطارة والفتيس في فضاء
+   العربية بكواتيرنيون slerp، لا مزج أويلر رسغ محلي: الإطاران
+   المحليان شبه متقابلين (~171° عند لف شمال قوي) فكان فرع أقصر
+   قوس ينقلب ويقفز اتجاه الرسغ 82-96° في خطوة gearT واحدة
+   (قياس، مراجعة 9/12)، بينما إطارا الكف في فضاء العربية
+   بينهما ~70° فقط فيمر الانتقال سلسًا. */
+function quatFromMatrix(R) {
+  const tr = R[0][0] + R[1][1] + R[2][2];
+  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2;
+    return [(R[2][1] - R[1][2]) / s, (R[0][2] - R[2][0]) / s,
+      (R[1][0] - R[0][1]) / s, s / 4]; }
+  const i = R[0][0] > R[1][1] ? (R[0][0] > R[2][2] ? 0 : 2)
+    : (R[1][1] > R[2][2] ? 1 : 2);
+  const j = (i + 1) % 3, k = (i + 2) % 3;
+  const s = Math.sqrt(1 + R[i][i] - R[j][j] - R[k][k]) * 2;
+  const q = [0, 0, 0, (R[k][j] - R[j][k]) / s];
+  q[i] = s / 4; q[j] = (R[j][i] + R[i][j]) / s; q[k] = (R[k][i] + R[i][k]) / s;
+  return q;
+}
+function blendFrames(Ra, Rb, k) {
+  const t = clamp(k, 0, 1);
+  if (t <= 0) return Ra;
+  if (t >= 1) return Rb;
+  let a = quatFromMatrix(Ra); const b = quatFromMatrix(Rb);
+  let dot = a.reduce((n, v, i) => n + v * b[i], 0);
+  if (dot < 0) { a = a.map(v => -v); dot = -dot; }
+  let q;
+  if (dot > 0.9995) {
+    q = a.map((v, i) => v + (b[i] - v) * t);
+    const l = Math.hypot(...q) || 1; q = q.map(v => v / l);
+  } else {
+    const th = Math.acos(clamp(dot, -1, 1)), sn = Math.sin(th);
+    const wa = Math.sin((1 - t) * th) / sn, wb = Math.sin(t * th) / sn;
+    q = a.map((v, i) => v * wa + b[i] * wb);
+  }
+  const [x, y, z, w] = q;
+  return [
+    [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+    [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+    [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]];
 }
 
 export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
@@ -257,7 +285,8 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     forearmLX: inArm.fore.x, forearmLZ: inArm.fore.z,
     upperArmRX: outArm.upper.x, upperArmRZ: outArm.upper.z,
     forearmRX: outArm.fore.x, forearmRZ: outArm.fore.z,
-    handL: gripHandEuler(-1, travelL, chestM, inArm),
+    handL: frameToEuler(blendFrames(gripFrame(-1, travelL), gearFrame(), g),
+      chestM, inArm), // r232 مزج إطار في فضاء العربية
     handGear: gearHandEuler(chestM,
       armAngles(shoulder(-1), gearW, [-0.35, -1, -0.30], chestM)),
     handR: gripHandEuler(1, travelR, chestM, outArm),
@@ -270,7 +299,7 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
   };
 }
 
-/* قبضة أنبوب 34مم: عقلات وسطى/بعيدة تلف حوالينه والخنصر أثنى،
+/* قبضة أنبوب 37.8مم فعليًا (42×مقياس حامل 0.9، r232 تصحيح تعليق): عقلات وسطى/بعيدة تلف حوالينه والخنصر أثنى،
  * إبهام يقابل على وجه الطارة. قبضة مقبض: كف من فوق وأصابع تنزل
  * حوالين كرة 62مم. */
 const WHEEL_GRIP = [[0.84, 1.14, 0.70], [0.90, 1.20, 0.75],
@@ -295,7 +324,7 @@ const gearThumbScratch = [...GEAR_THUMB];
    واحدة: ثبات عند آخر لفة لا يترك أصابع مفتوحة مجمدة.
    حالة صريحة قابلة للاختبار؛ poseDriver يحتفظ بها في userData. */
 export function makeGripState(steer = 0) {
-  const tr = clamp(clamp(steer, -1, 1) * 2.4, -0.62, 0.62);
+  const tr = clamp(clamp(steer, -1, 1) * 2.4, -0.55, 0.55); // r232 إجلاس عند آخر لفة لا يطلق shuffle فورًا
   return { theta: clamp(steer, -1, 1) * 2.4, travelL: tr, travelR: tr,
     phaseL: -1, phaseR: -1, fromL: tr, fromR: tr, openL: 0, openR: 0 };
 }
@@ -306,7 +335,7 @@ export function stepGrip(st, steer, dt, gearT = 0) {
   st.theta = theta;
   const step = clamp(dt, 0, 0.1);
   if (Math.abs(dTheta) > 0.5) { // قفزة مضيف/إجلاس: إعادة رسو بلا انزلاق وهمي
-    const tr = clamp(theta, -0.62, 0.62);
+    const tr = clamp(theta, -0.55, 0.55);
     st.travelL = tr; st.travelR = tr; st.phaseL = -1; st.phaseR = -1;
     st.openL = 0; st.openR = 0; return st;
   }
@@ -314,9 +343,15 @@ export function stepGrip(st, steer, dt, gearT = 0) {
   if (gear >= 0.98) // يد الفتيس ترجع للطارة على سفر مريح لا قديم
     st.travelL = handSteerAngle(clamp(steer, -1, 1)) * 0.65;
   // إطلاق إعادة إمساك: يد واحدة، يد السحب أولًا، ولا إطلاق أثناء فتيس
+  if (gear > 0.08 && st.phaseL >= 0) { // r232 يد الفتيس تغادر: إلغاء مرحلتها
+    st.phaseL = -1; st.openL = 0; }
   if (st.phaseL < 0 && st.phaseR < 0 && gear <= 0.08) {
-    const needL = Math.abs(st.travelL) >= 0.62;
-    const needR = Math.abs(st.travelR) >= 0.62;
+    // r232 الإطلاق على السفر المتوقع بعد حركة الإطار وللخارج فقط:
+    // اهتزاز حول العتبة كان يفتح اليدين بالتتابع على سفر قديم
+    const need = tr => { const proj = tr + dTheta;
+      return Math.abs(proj) >= 0.78
+        || (Math.abs(proj) >= 0.62 && Math.abs(proj) > Math.abs(tr)); };
+    const needL = need(st.travelL), needR = need(st.travelR);
     if (needL || needR) {
       const pull = theta >= 0 ? "R" : "L"; // اليد النازلة تسحب أولًا
       const first = (pull === "R" && needR) || !needL ? "R" : "L";
@@ -330,7 +365,7 @@ export function stepGrip(st, steer, dt, gearT = 0) {
   for (const side of ["L", "R"]) {
     const ph = st[`phase${side}`];
     if (ph >= 0) {
-      const adv = Math.max(step / 0.26, Math.abs(dTheta) / 0.20);
+      const adv = Math.min(0.22, Math.max(step / 0.26, Math.abs(dTheta) / 0.20)); // r232 سقف إطار: عكس سريع لا ينقل اليد 0.70rad دفعة واحدة
       const p = Math.min(1, ph + adv);
       st[`phase${side}`] = p >= 1 ? -1 : p;
       const from = st[`from${side}`];
@@ -390,15 +425,9 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   /* r199: رسغ بإطار قبضة محسوب من نقطة المسك (gripHandEuler)
    * فالأصابع تلف حول الأنبوب فعلًا؛ اليد الداخلية تمزج لقبضة
    * الفتيس (كف من فوق المقبض) بأقصر قوس زاوي بلا قفزة لف. */
-  const arcLerp = (from, to, k) => {
-    let d = (to - from) % (Math.PI * 2);
-    if (d > Math.PI) d -= Math.PI * 2;
-    if (d < -Math.PI) d += Math.PI * 2;
-    return from + d * k;
-  };
-  b.handL.rotation.x = arcLerp(a.handL.x, a.handGear.x, a.gearBlend);
-  b.handL.rotation.y = arcLerp(a.handL.y, a.handGear.y, a.gearBlend);
-  b.handL.rotation.z = arcLerp(a.handL.z, a.handGear.z, a.gearBlend);
+  b.handL.rotation.x = a.handL.x; // r232 المزج داخل drivePoseAngles
+  b.handL.rotation.y = a.handL.y;
+  b.handL.rotation.z = a.handL.z;
   b.handR.rotation.x = a.handR.x;
   b.handR.rotation.y = a.handR.y;
   b.handR.rotation.z = a.handR.z;
