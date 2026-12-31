@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildLaneGraph, positionOnEdge, chooseNextEdge,
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
+  spawnVehicles, SPAWN_MIN_GAP,
 } from '../src/roads/traffic.mjs';
 
 let passed = 0;
@@ -382,5 +383,79 @@ check('اندماج وصندوق: لفتا شمال متقابلتان واند�
   }
 });
 
+
+check('إنشاء بلا تداخل: مراكز t=0 على 6.8م على الأقل، بذور 1-50 عند 16 و40 عربية', () => {
+  // قبل spawnVehicles كان min<4.2 في 13.6% من بذور 16 و65% عند 40 (أسوأ 0.52م)
+  assert.equal(SPAWN_MIN_GAP, 6.8);
+  for (const count of [16, 40]) for (let seed = 1; seed <= 50; seed++) {
+    const vs = spawnVehicles(graph, count, mulberry32(seed));
+    assert.equal(vs.length, count);
+    const pos = vs.map(v => positionOnEdge(graph, v.edge, v.s));
+    for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
+      const d = Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z);
+      assert.ok(d >= SPAWN_MIN_GAP - 1e-9,
+        `${count} عربية بذرة ${seed}: مركزان على ${d.toFixed(3)}م`);
+    }
+  }
+});
+
+check('إنشاء حتمي: نفس البذرة نفس الأسطول، وبذرة تانية أسطول تاني', () => {
+  const fleet = seed => spawnVehicles(graph, 16, mulberry32(seed))
+    .map(v => [v.edge.id, v.s, v.speed, v.cruise]);
+  assert.deepEqual(fleet(7), fleet(7));
+  assert.notDeepEqual(fleet(7), fleet(8));
+});
+
+check('بذرة نظيفة أصلًا: الأسطول وتيار rng مطابقان للحلقة القديمة بتًا ببت', () => {
+  // إعادة سحب (الحافة،s) فقط والسرعة بعد القبول: النظيف لا يُمس
+  const legacy = (count, rng) => {
+    const vs = [];
+    for (let i = 0; i < count; i++) {
+      const edge = graph.edges[Math.floor(rng() * graph.edges.length)];
+      vs.push(makeVehicle(edge,
+        { s: 10 + rng() * 40, speed: 5 + rng() * 5, cruise: 7 + rng() * 6 }));
+    }
+    return vs;
+  };
+  const minDist = vs => {
+    const pos = vs.map(v => positionOnEdge(graph, v.edge, v.s));
+    let m = Infinity;
+    for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++)
+      m = Math.min(m, Math.hypot(pos[i].x - pos[j].x, pos[i].z - pos[j].z));
+    return m;
+  };
+  let clean = 0;
+  for (let seed = 1; seed <= 50; seed++) {
+    const rngOld = mulberry32(seed), oldFleet = legacy(16, rngOld);
+    if (minDist(oldFleet) < SPAWN_MIN_GAP) continue;
+    clean++;
+    const rngNew = mulberry32(seed), newFleet = spawnVehicles(graph, 16, rngNew);
+    assert.deepEqual(
+      newFleet.map(v => [v.edge.id, v.s, v.speed, v.cruise]),
+      oldFleet.map(v => [v.edge.id, v.s, v.speed, v.cruise]),
+      `بذرة نظيفة ${seed} تغيرت`);
+    assert.equal(rngNew(), rngOld(), `تيار rng بعد بذرة نظيفة ${seed} تغير`);
+  }
+  assert.ok(clean > 20, 'بذور نظيفة كفاية للفحص: ' + clean);
+});
+
+check('نقاط avoid محترمة: لا عربية داخل فجوة بدء اللاعب', () => {
+  const avoid = [{ x: 0, z: 0, gap: 15 }, { x: -100, z: 60, gap: 20 }];
+  for (let seed = 1; seed <= 20; seed++) {
+    const vs = spawnVehicles(graph, 16, mulberry32(seed), { avoid });
+    assert.equal(vs.length, 16);
+    for (const v of vs) {
+      const p = positionOnEdge(graph, v.edge, v.s);
+      for (const a of avoid)
+        assert.ok(Math.hypot(p.x - a.x, p.z - a.z) >= a.gap - 1e-9,
+          `بذرة ${seed}: عربية على ${Math.hypot(p.x - a.x, p.z - a.z).toFixed(2)}م من نقطة avoid`);
+    }
+  }
+  // مدخلات حدية: لا رسم/لا عدد = أسطول فاضي، وrng فاسد لا يولد NaN
+  assert.deepEqual(spawnVehicles(null, 16, mulberry32(1)), []);
+  assert.deepEqual(spawnVehicles(graph, 0, mulberry32(1)), []);
+  for (const v of spawnVehicles(graph, 4, () => NaN))
+    assert.ok(Number.isFinite(v.s) && Number.isFinite(v.speed) && Number.isFinite(v.cruise));
+});
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
