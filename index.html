@@ -1032,8 +1032,8 @@ import { buildTrafficSignals } from './src/roads/signals.mjs'; // إشارات �
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
-import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero, makeGearLever, updateGearLever, poseHeroDrive } from './src/ui/touha/hero.mjs'; // البطل قاعدًا: مسكة طارة وفتيس (توحة)
@@ -1743,6 +1743,7 @@ poseHeroDrive(seatedHero, 0, 0);
 let seatedGearT = 0, seatedLastGear = 1, seatedGearTimer = 0;
 let heroMode = 'drive'; // drive | foot — البطل ظاهر قبل البدء، ويختفي داخل العربية عند بدء الوردية
 let heroCamYaw = heroMesh.rotation.y, heroPoseT = 0, heroPosePhase = 0, heroToggleAt = 0, heroGaitBlend = 0, heroPrevSpd = 0;
+let heroSettleT = 1, heroSettleSide = 1; // استقرار باب ركوب/نزول 0.45ث لا تبديل جسم لحظي (13:12)
 const heroPos = () => slice?.heroCtl?.hero ?? { x: heroMesh.position.x, z: heroMesh.position.z, heading: heroMesh.rotation.y, vx: 0, vz: 0 };
 
 const trafficVehicles = traffic.map(t => t.vehicle); // مرة واحدة: لا مصفوفة كل فريم
@@ -1868,7 +1869,7 @@ function updateDoor(dt) {
 }
 /* حركة جسم الراكب مع العربية: تسارع/فرملة وملف منعّمان من سرعة
    ولفة حقيقيين، يغذيان poseSit فلا راكب تمثال والمشوار شغال */
-const passengerMotion = { pitch: 0, roll: 0, prevSpeed: 0 };
+const passengerMotion = { pitch: 0, roll: 0, prevSpeed: 0, strapAmt: 0, strapOn: false }; // مقبض سقف بهستيريسيس ومزج (13:12)
 const playerBody = createBodyMotion(); // نابض جسم التاكسي: غوص فرملة/ميل ملف/هبوط حمل
 const playerBump = createBumpState(); // حالة طلوع المطبات بنابض (تامر)
 const ackOut = { left: 0, right: 0 }; // أكيرمان معاد استعماله: صفر تخصيص/فريم
@@ -1876,7 +1877,7 @@ const bodyIn = { accel: 0, lateralAccel: 0, loadKg: 0, leanInto: false }; // م�
 const seatPoseOpts = mesh => ({ seatHeight: BACK_SEAT.seatHeight,
   lean: mesh.userData.seatLean ?? seatedPassenger.userData.seatLean ?? 0.4,
   motion: passengerMotion,
-  strap: Math.abs(passengerMotion.pitch) > 0.55 || Math.abs(passengerMotion.roll) > 0.55 }); // فرملة/ملف جامد: راكب يمسك مقبض السقف
+  strapAmt: passengerMotion.strapAmt }); // فرملة/ملف جامد: إيد تصعد لمقبض السقف متدرجة لا تقفز (13:12)
 const angleLerp = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 function setStage(stage) { rideAnim.stage = stage; rideAnim.stageT = 0;
   if (['doorOpen', 'enter', 'exit', 'exitBack', 'close', 'door', 'wave', 'exitStaging'].includes(stage)) {
@@ -2021,7 +2022,7 @@ function updateRideAnim(dt, now) {
         ? taxiLocalToWorld(taxiPose(), rideAnim.side * BOARD_STAGING.x, BOARD_STAGING.z)
         : rearDoorPoint(taxiPose(), rideAnim.side);
       /* آخر نصف متر للباب بسرعة خطوة لا اندفاعة إبحار (12:57) */
-      if (walkRideMesh(target, dt, rideAnim.stage === 'doorWalk' ? 0.7 : 1.45)) {
+      if (walkRideMesh(target, dt, (rideAnim.stage === 'doorWalk' ? 0.7 : 1.45) * (mesh.userData.gait?.speed ?? 1))) { // تيتة لا تركب بسرعة كابتن سامح (13:12)
         if (rideAnim.stage === 'rear' || rideAnim.stage === 'front') setStage('staging');
         else if (rideAnim.stage === 'staging') {
           /* الباب يفتح وهو عند التجمع خارج قوس الضلفة، لا وهو
@@ -2068,8 +2069,8 @@ function updateRideAnim(dt, now) {
         rideAnim.from.y + (BACK_SEAT.y - rideAnim.from.y) * rideRootYK('enter', k),
         rideAnim.from.z + (seatWorld.z - rideAnim.from.z) * hk);
       mesh.rotation.y = angleLerp(rideAnim.from.rot, player.heading + Math.PI, hk);
-      poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined,
-        amount: sitAmountFor('enter', k),
+      poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined, strapAmt: 0,
+        amount: sitAmountFor('enter', k), tuck: footTuckFor('enter', k), // قدمين مضمومتين أثناء الانزلاق لا جرّ (13:12)
         duck: Math.sin(Math.PI * Math.min(1, k / 0.75)), // انحناء مبكر قبل عبور العتبة
         headYaw: -rideAnim.side * 0.45 * Math.sin(k * Math.PI) }); // ناحية الباب فعلًا، وصفر عند الطرفين (12:57)
       if (rideAnim.stageT >= DOOR_TIMING.enter) {
@@ -2099,8 +2100,8 @@ function updateRideAnim(dt, now) {
           rideAnim.from.z + (door.z - rideAnim.from.z) * k);
         mesh.rotation.y = angleLerp(rideAnim.from.rot,
           Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
-        poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined,
-          amount: sitAmountFor('exit', k),
+        poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined, strapAmt: 0,
+          amount: sitAmountFor('exit', k), tuck: footTuckFor('exit', k),
           duck: Math.sin(k * Math.PI),
           headYaw: -rideAnim.side * 0.45 * Math.sin(k * Math.PI) });
         if (k >= 1) { // الباب يقفل بعد خروجه من القوس عند التجمع، لا عليه (12:57)
@@ -2120,7 +2121,7 @@ function updateRideAnim(dt, now) {
         BACK_SEAT.z);
       mesh.position.set(seatWorld.x, BACK_SEAT.y + player.mesh.position.y, seatWorld.z); // يتبع اهتزاز الهيكل فلا قفزة عند تبديل الجسم القاعد (12:57)
       mesh.rotation.y = player.heading + Math.PI;
-      poseSit(mesh, now, seatPoseOpts(mesh));
+      poseSit(mesh, now, { ...seatPoseOpts(mesh), strapAmt: 0, tuck: footTuckFor('bench', k) }); // زحف كنبة بقدمين مضمومتين (13:12)
       if (rideAnim.stageT >= DOOR_TIMING.close) {
         if (rideAnim.cancelled) { // إلغاء وهو بيقعد: الباب يفتح ويخرج راجعًا
           doorState.target = 1; slice?.event?.('doorOpen');
@@ -2141,7 +2142,7 @@ function updateRideAnim(dt, now) {
       const seatWorld = taxiLocalToWorld(taxiPose(), seatX, BACK_SEAT.z);
       mesh.position.set(seatWorld.x, BACK_SEAT.y, seatWorld.z);
       mesh.rotation.y = player.heading + Math.PI;
-      poseSit(mesh, now, seatPoseOpts(mesh));
+      poseSit(mesh, now, { ...seatPoseOpts(mesh), strapAmt: 0, tuck: footTuckFor('bench', k) });
       if (rideAnim.stageT >= DOOR_TIMING.open && !doorState.pendingSide
           && doorState.amount >= 0.99) { // باب مفتوح فعلًا (12:57)
         rideAnim.from = { x: cur.x, y: cur.y, z: cur.z, rot: mesh.rotation.y };
@@ -2159,8 +2160,8 @@ function updateRideAnim(dt, now) {
         Math.atan2(door.x - rideAnim.from.x, door.z - rideAnim.from.z), k);
       if (k >= 0.5 && !rideAnim.shadowOn) { rideAnim.shadowOn = true;
         mesh.userData.mesh.castShadow = true; } // ظله يرجع وهو خارج لا وهو قاعد (12:57)
-      poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined,
-        amount: sitAmountFor('exit', k), // ينزلق للباب ثم يقف (12:57)
+      poseSit(mesh, now, { ...seatPoseOpts(mesh), motion: undefined, strapAmt: 0,
+        amount: sitAmountFor('exit', k), tuck: footTuckFor('exit', k), // ينزلق للباب ثم يقف (12:57)
         duck: Math.sin(k * Math.PI),
         headYaw: -rideAnim.side * 0.45 * Math.sin(k * Math.PI) }); // يوطّي وهو خارج ويبص للباب، وصفر عند التبديل
       if (rideAnim.stageT >= DOOR_TIMING.exit) {
@@ -2195,7 +2196,7 @@ function updateRideAnim(dt, now) {
         rideAnim.t = 0; setStage('walk');
       }
     } else if (rideAnim.stage === 'walk') {
-      if (walkRideMesh(rideAnim.target, dt, 1.25) || rideAnim.t > 25) {
+      if (walkRideMesh(rideAnim.target, dt, 1.25 * (mesh.userData.gait?.speed ?? 1)) || rideAnim.t > 25) {
         rideAnim.t = 0; setStage('wave');
       }
     } else {
@@ -3858,7 +3859,8 @@ function toggleHeroMode() {
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     startSeatbelt(seatedHero, 0); slice?.sfx?.('belt'); // طقة فك حزام السواق عند النزول
     heroGaitBlend = 0; heroPrevSpd = 0; // لا خطوات شبحية في المكان أول النزول (12:57)
-    heroMode = 'foot'; heroMesh.visible = true; camSnap = true; footObjectiveShown = ''; updateFootObjective(); // هدف رجلين حسب الحاجة لا يناقض السهم
+    heroMode = 'foot'; heroMesh.visible = true; camSnap = true; footObjectiveShown = ''; updateFootObjective();
+    heroSettleT = 0; heroSettleSide = 1; heroMesh.userData._prevA = 0; heroMesh.userData._walkOff = undefined; // يطلع منحنيًا من الباب ويستقر، لا واقف فجأة (13:12) // هدف رجلين حسب الحاجة لا يناقض السهم
     slice?.setMode?.('foot'); slice?.setCarry?.(game.jerrycanLiters > 0.01 ? 'bag' : 'none'); // r156 وضع البطل يتزامن فورًا لا فريم جاي: محلي foot وheroCtl drive كان مشيًا ميتًا سرعة0 ومسافة ثابتة
     heroMesh.position.set(spot.x, groundYAt(spot.x, spot.z, roadCenters), spot.z); heroMesh.rotation.set(0, spot.heading, 0);
     persist(); toast(matchMedia('(pointer:coarse)').matches ? 'نزلت من التاكسي 🚶 عصاية المشي على الشاشة، وزر التفاعل جنب الباب للركوب' : 'نزلت من التاكسي 🚶 WASD/الأسهم للمشي، Shift للجري، F جنب العربية للركوب');
@@ -3868,6 +3870,7 @@ function toggleHeroMode() {
     if (!nearTaxiDoor(h.x, h.z)) return toast('ارجع جنب باب التاكسي عشان تركب 🚖 (ابعد خطوة عن الصاج)');
     for (const k in keys) keys[k] = false; heroToggleAt = now;
     heroMode = 'drive'; heroMesh.visible = false; lookYaw = 0; lookPitch = 0; camSnap = true;
+    heroSettleT = 0; heroSettleSide = 1; // يقعد ويستقر على الوسادة مع الحزام (13:12)
     slice?.setCarry?.('none'); slice?.setMode?.('drive'); // ركوب فوري التزامن، والجركن يتصب تحت فلا hands_full يحبس الوضع
     if (vehicle.fuelLiters > 0) { engineStalled = false; stallTimerS = 0; clutchPulseS = 0; } // ركوب = محرك داير معلن، لا مبطّلة عالقة من قبل النزول
     let poured = 0;
@@ -4765,7 +4768,9 @@ function step(dt) {
           actorZ0 - passengerMesh.position.z),
         clear: segClear(passengerMesh.position.x, passengerMesh.position.z,
           actorX0, actorZ0),
-        onFoot: foot, seed: passengerIdx });
+        onFoot: foot, seed: passengerIdx,
+        prevAmount: passengerMesh.userData.waitWaveAmt, dt }); // تنعيم ذراع عند فقد خط النظر (13:12)
+      passengerMesh.userData.waitWaveAmt = wp.waveAmount;
       poseWave(passengerMesh, wpT, { amount: wp.waveAmount,
         scanYaw: wp.scanYaw, waveT: wp.waveT });
       if (wp.faceActor) passengerMesh.rotation.y = turnTowardYaw(
@@ -5401,8 +5406,12 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
       poseWalk(heroMesh, heroPosePhase, heroAmp,
         { speed: spd, turnRate: h.turnRate ?? 0, accel: heroAccel,
           ...(game.jerrycanLiters > 0.01 ? { carry: 'bag' } : {}) }); // جركن في الإيد باين وبيتأرجح، لا حمل غير مرئي
-    } else poseIdle(heroMesh, heroPoseT,
-      game.jerrycanLiters > 0.01 ? { carry: 'bag' } : undefined);
+    } else if (heroSettleT < 1 && spd <= 0.12) {
+      heroSettleT = Math.min(1, heroSettleT + (gamePaused ? 0 : dt) / 0.45);
+      poseDoorSettle(heroMesh, heroPoseT, { amount: heroSettleT, side: heroSettleSide,
+        ...(game.jerrycanLiters > 0.01 ? { carry: 'bag' } : {}) });
+    } else { heroSettleT = 1; poseIdle(heroMesh, heroPoseT,
+      game.jerrycanLiters > 0.01 ? { carry: 'bag' } : undefined); }
     const kmhTxt106 = String(Math.round(spd * 3.6)); if (kmhTxt106 !== lastSpeedKmh) { lastSpeedKmh = kmhTxt106; hudSet('speedVal', 'text', kmhTxt106); lastSpeedAria105 = `سرعة المشي ${kmhTxt106} كم/ساعة، على رجليك`; $('speed').setAttribute('aria-label', lastSpeedAria105); } // footSpeed106 كاش السرعة كان يقلب نص/رقم فحارس التغيّر ميت بين السواقة والمشي، واسم المشي ماكانش يحدّث كاش r105 فممكن يفضل معلنًا وانت سايق
   }
   updateRideAnim(gamePaused ? 0 : dt, performance.now() / 1000);
@@ -5415,6 +5424,13 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     passengerMotion.pitch += (clamp(-acc / 4.5, -1, 1) - passengerMotion.pitch) * kM;
     passengerMotion.roll += (clamp(heroMode === 'drive' ? -(vehicle.lateralAccel ?? 0) / 7 : 0, -1, 1) // ميل لبره الملف من تسارع جانبي حقيقي لا steer×سرعة تقريبي
       - passengerMotion.roll) * kM;
+    /* مقبض سقف: يشتغل فوق 0.68 ويفصل تحت 0.45 ويتمزج 3/ث،
+       فلا رفرفة إيد فخذ↔سقف عند عتبة واحدة (13:12) */
+    const strapLoad = Math.max(Math.abs(passengerMotion.pitch), Math.abs(passengerMotion.roll));
+    if (!passengerMotion.strapOn && strapLoad > 0.68) passengerMotion.strapOn = true;
+    else if (passengerMotion.strapOn && strapLoad < 0.45) passengerMotion.strapOn = false;
+    passengerMotion.strapAmt += clamp((passengerMotion.strapOn ? 1 : 0)
+      - passengerMotion.strapAmt, -(gamePaused ? 0 : dt) * 3, (gamePaused ? 0 : dt) * 3);
   }
   /* القاعد ظاهر طول المشوار حتى لو البطل نزل يتمشى (شخص تانٍ في
    * العربية) وبعد استعادة مشوار dropoff؛ مخفي قبل الوردية وأثناء
@@ -5449,16 +5465,27 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     phoneMount.userData.setScreen(!!slice?.phoneOpen &&
       !(ph?.dead || (Number.isFinite(ph?.battery) && ph.battery <= 0.05))); }
   if (seatedHero.visible) {
-    if (vehicle.gear !== seatedLastGear) { seatedLastGear = vehicle.gear; seatedGearTimer = .55; }
+    /* إيد الفتيس: مانويل أو تبديل D/R بس — أوتوماتيك ينقل لوحده
+       والإيد تفضل على الطارة (13:12) */
+    if (vehicle.gear !== seatedLastGear) {
+      const gearHand = gearboxMode === 'manual'
+        || (seatedLastGear <= 0) !== (vehicle.gear <= 0);
+      seatedLastGear = vehicle.gear; seatedGearTimer = gearHand ? .55 : 0; }
     seatedGearTimer = Math.max(0, seatedGearTimer - dt);
     seatedGearT += clamp((seatedGearTimer > 0 ? 1 : 0) - seatedGearT, -dt * 5, dt * 5);
+    const gripTarget = clamp(Math.abs(vehicle.lateralAccel ?? 0) / 7
+      + Math.max(0, -(vehicle.accel ?? 0)) / 14, 0, 1);
+    seatedHero.userData.gripSm = (seatedHero.userData.gripSm ?? 0)
+      + (gripTarget - (seatedHero.userData.gripSm ?? 0)) * Math.min(1, dt * 5); // قبضة منعّمة لا اهتزاز إطار
     poseHeroDrive(seatedHero, player.steer, seatedGearT, {
       throttle: (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0,
       brake: (keys.ArrowDown || keys.KeyS || touch.brake) ? 1 : 0,
       clutch: gearboxMode === 'manual' && (touch.clutch || clutchPulseS > 0) ? 1 : 0, // رجل الدبرياش على الزر الصريح/النبضة بس
       pitch: passengerMotion.pitch, roll: passengerMotion.roll,
-      gripLoad: clamp(Math.abs(vehicle.lateralAccel ?? 0) / 7
-        + Math.max(0, -(vehicle.accel ?? 0)) / 14, 0, 1) }); // قبضة تشد في الملف/الفرملة
+      gearboxMode, reverse: vehicle.gear < 0,
+      gripLoad: seatedHero.userData.gripSm }); // قبضة تشد في الملف/الفرملة
+    if (heroSettleT < 1) { heroSettleT = Math.min(1, heroSettleT + (gamePaused ? 0 : dt) / 0.45);
+      applyDoorSettle(seatedHero, heroSettleT, heroSettleSide); } // استقرار فوق قبضة الطارة بلا كسرها
     updateGearLever(gearLever, vehicle.gear);
   }
   { const castActor = heroMode === 'foot' ? heroPos() : player.pos; // الطاقم يظهر قرب البطل ماشيًا لا قرب التاكسي المركون

@@ -92,3 +92,14 @@ assert.strictEqual(passengerLook(0, { detail: 'low' }).detail, 'low');
   assert.ok(checked > 0, 'رؤوس ذيل خلفي موجودة');
 }
 console.log('passenger-looks PASS');
+
+/* جولة 13:12: مشية لكل راكب وترتيب سرعة */
+{
+  const speeds = PASSENGER_LOOKS.map(p => p.opts.gait?.speed);
+  assert.ok(speeds.every(s => Number.isFinite(s)), 'مشية معلنة للركاب الستة');
+  assert.ok(speeds[5] < speeds[0] && speeds[2] > speeds[4],
+    'تيتة أبطأ من الحاج وسامح أسرع من عمر');
+  const gaits = PASSENGER_LOOKS.map(p => JSON.stringify(p.opts.gait));
+  assert.equal(new Set(gaits).size, 6, 'ست مشيات متميزة لا توائم');
+}
+console.log('round1312 looks PASS');

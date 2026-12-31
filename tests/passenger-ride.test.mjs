@@ -4,7 +4,7 @@ import { BACK_SEAT, BOARD_STAGING, DOOR_HINGE, DOOR_TIMING, REAR_DOOR, RIDE_WALK
   seatLeanForHeight, smooth01, taxiLocalToWorld,
   rearDoorSide, rearDoorPoint, walkStep, backSeatForSide, doorWaitPoint,
   waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, walkSpeedForDist,
-  seatbeltSideForSeatX, seatbeltProgressStep, seatbeltBuckleClickDue }
+  seatbeltSideForSeatX, seatbeltProgressStep, seatbeltBuckleClickDue, footTuckFor }
   from '../src/characters/passenger-ride.mjs';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -150,3 +150,20 @@ const cappedTurn = walkStep({ x: 0, z: 0, heading: 0 }, { x: 9, z: 0 }, 1 / 60);
 assert.ok(Math.abs(cappedTurn.heading - 2.2 / 60) < 1e-9,
   'وجه مشي الباب بسقف دوران');
 console.log('passenger-ride tests PASS');
+
+/* جولة 13:12: ضمّ قدمين وانتظار بلا قفزات */
+assert.ok(footTuckFor('enter', 0.6) > 0.8 && footTuckFor('enter', 1) < 0.05,
+  'ضمّ دخول أثناء الانزلاق ويصفر عند القعود');
+assert.ok(footTuckFor('exit', 0.15) > 0.5 && footTuckFor('exit', 1) < 0.05,
+  'ضمّ خروج حتى زرع القدمين');
+assert.ok(footTuckFor('bench', 0.5) > 0.9 && footTuckFor('bench', 0) === 0,
+  'ضمّ زحف كنبة كامل منتصفه');
+{
+  const smoothed = waitingPoseAt({ elapsed: 1, dist: 80, clear: false, prevAmount: 1, dt: 1 / 60 });
+  assert.ok(smoothed.waveAmount > 0.9, 'فقد خط النظر ينزّل الذراع متدرجًا لا قفزة');
+  let halfFrozen = 0;
+  for (let t = 0; t < 30; t += 0.25)
+    if (Math.abs(waitingPoseAt({ elapsed: t, dist: 21, clear: true }).waveAmount - 0.5) < 0.05) halfFrozen++;
+  assert.ok(halfFrozen <= 2, `لا نصف رفعة مجمّدة عند 21م (عبور عابر بس ${halfFrozen})`);
+}
+console.log('round1312 ride PASS');

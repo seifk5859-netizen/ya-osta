@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { BONES, buildPersonGeometry, makeBoneRig, poseWalk, poseIdle, poseWave, walkAmpForSpeed, FINGERS,
-  poseSit, poseTea, posePhone, poseArmsCrossed, poseMotorcycle, walkCycleFor,
+  poseSit, poseTea, posePhone, poseArmsCrossed, poseMotorcycle, walkCycleFor, poseDoorSettle, applyDoorSettle, gazeAt,
   PHONE, PHONE_MOUNT, buildPhoneGeometry, PERSON_ATLAS,
   loadPersonAtlas, schedulePersonAtlas } from '../src/characters/person.mjs';
 import { readFileSync, statSync } from 'node:fs';
@@ -1420,4 +1420,48 @@ console.log('atlas deferral PASS');
   }
   assert.ok(maxJump < 0.05, `أصابع تلويح مستمرة بلا عتبة ${maxJump}`);
   console.log('round1242 fixes PASS');
+}
+
+/* جولة 13:12: استقرار باب، ضمّ قدمين، مقبض سقف متدرج، إحياء وضعيات */
+{
+  const settle0 = poseDoorSettle(rig(), 0, { amount: 0 });
+  const settle1 = poseDoorSettle(rig(), 0, { amount: 1 });
+  const idle0 = poseIdle(rig(), 0);
+  assert.ok(settle0.hips.position.y < idle0.hips.position.y - 0.08
+    && settle0.chest.rotation.x > idle0.chest.rotation.x + 0.1,
+    'استقرار باب يبدأ منحنيًا من العتبة');
+  assert.ok(Math.abs(settle1.chest.rotation.x - idle0.chest.rotation.x) < 1e-9
+    && Math.abs(settle1.hips.position.y - idle0.hips.position.y) < 1e-9,
+    'استقرار باب amount=1 وقفة idle حرفيًا');
+  const driveRig = rig(); const chestBefore = driveRig.userData.bones.chest.rotation.x;
+  applyDoorSettle(driveRig, 0, 1);
+  assert.ok(driveRig.userData.bones.chest.rotation.x > chestBefore + 0.05,
+    'استقرار قعود جمعي فوق قبضة الطارة');
+  const noTuck = poseSit(rig(), 0, { seatHeight: 0.18 });
+  const tucked = poseSit(rig(), 0, { seatHeight: 0.18, tuck: 1 });
+  assert.ok(tucked.shinL.rotation.x > noTuck.shinL.rotation.x + 0.4
+    && tucked.footL.rotation.x > noTuck.footL.rotation.x + 0.2,
+    'ضمّ قدمين يرفع النعلين عن أرضية الانزلاق');
+  const strapMid = poseSit(rig(), 0, { seatHeight: 0.18, strapAmt: 0.5 });
+  const strapFull = poseSit(rig(), 0, { seatHeight: 0.18, strapAmt: 1 });
+  assert.ok(strapMid.upperArmR.rotation.x < noTuck.upperArmR.rotation.x - 0.5
+    && strapMid.upperArmR.rotation.x > strapFull.upperArmR.rotation.x + 0.5,
+    'مقبض سقف يتمزج لا يقفز فخذ↔سقف');
+  const look0 = poseIdle(rig(), 3, { seed: 3.7, lookYaw: 0, lookAmt: 0 });
+  const lookNone = poseIdle(rig(), 3, { seed: 3.7 });
+  assert.ok(Math.abs(look0.head.rotation.y - lookNone.head.rotation.y) < 0.02,
+    'lookYaw=0 لا يقفز بالرأس (مزج محدب)');
+  let blinks = 0, prevBlink = 0;
+  for (let t = 0; t < 120; t += 0.05) {
+    const bl = gazeAt(t, 3.7).blink;
+    if (bl > 0.5 && prevBlink <= 0.5) blinks++;
+    prevBlink = bl;
+  }
+  assert.ok(blinks >= 8 && blinks <= 40, `غمضات منفصلة معقولة العدد ${blinks}`);
+  const armsA = poseArmsCrossed(rig(), 1, { seed: 1 });
+  const armsB = poseArmsCrossed(rig(), 1, { seed: 8 });
+  assert.ok(Math.abs(armsA.forearmL.rotation.x - armsB.forearmL.rotation.x) > 0.01
+    || Math.abs(armsA.forearmR.rotation.x - armsB.forearmR.rotation.x) > 0.01,
+    'ذراعان متقاطعتان تختلفان بالبذرة');
+  console.log('round1312 fixes PASS');
 }

@@ -1952,7 +1952,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   b.upperArmR.rotation.z = (0.12 + 0.02 * settle + 0.04 * A * Math.max(0, -Math.sin(phase - 0.25))) * g.spread;
   const elbL = Math.sin(phase - 0.38), elbR = Math.sin(phase + Math.PI - 0.38);
   b.forearmL.rotation.x = -(0.16 + 0.06 * gate + 0.06 * A) - 0.34 * armA * Math.max(0, -elbL) ** 1.5 + 0.04 * gate * Math.max(0, elbL);
-  b.forearmR.rotation.x = carry === 'bag' ? -0.18 - 0.03 * Math.max(0, s) : carry === 'phone' ? -1.05 : carry === 'tray' ? -1.42 : -(0.21 + 0.05 * gate + 0.06 * A) - 0.34 * armA * Math.max(0, -elbR) ** 1.5 + 0.04 * gate * Math.max(0, elbR); // صينية: ساعد أفقي وكف مسطحة تحتها
+  b.forearmR.rotation.x = carry === 'bag' ? -0.18 - 0.03 * Math.max(0, s) : carry === 'phone' ? -1.05 + 0.02 * Math.sin(2 * phase - 0.6) * A : carry === 'tray' ? -1.42 + 0.03 * Math.sin(2 * phase - 0.8) * A : -(0.21 + 0.05 * gate + 0.06 * A) - 0.34 * armA * Math.max(0, -elbR) ** 1.5 + 0.04 * gate * Math.max(0, elbR); // صينية: ساعد أفقي وكف مسطحة تحتها
   b.handL.rotation.x = 0.13 * A * Math.sin(phase - 0.70); // رسغ يتأخر عن الكوع
   if (!carry) b.handR.rotation.x = -0.11 * A * Math.sin(phase - 0.85);
   b.hips.rotation.y = 0.10 * s;
@@ -1967,15 +1967,20 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
     ? Math.max(0, Math.min(1, opts.lookAmt)) : 0;
   const lookYaw = Number.isFinite(opts?.lookYaw)
     ? Math.max(-0.85, Math.min(0.85, opts.lookYaw)) : 0;
-  b.chest.rotation.y = -0.15 * Math.sin(phase - 0.10) * Math.min(1.2, A) + lookYaw * 0.18 * lookAmt; // معاملات التفات مجموعها 1.0 لا 1.24 (12:42) // كتف ضد حوض متأخر عنه: ~19° نسبي يقرأ من الخلف (12:27)
-  b.chest.rotation.x = 0.07 * A + g.stoop + 0.03 * settle + 0.028 * A * Math.cos(2 * phase - 0.6); // انحناء شخصية + ظهر يشتغل مع الخطوة
+  b.spine.rotation.y = -0.04 * Math.sin(phase - 0.05) * Math.min(1.2, A); // عمود يشارك لا لوح جذع واحد (13:12)
+  b.chest.rotation.y = -0.13 * Math.sin(phase - 0.10) * Math.min(1.2, A) + lookYaw * 0.18 * lookAmt; // معاملات التفات مجموعها 1.0 لا 1.24 (12:42) // كتف ضد حوض متأخر عنه: ~19° نسبي يقرأ من الخلف (12:27)
+  b.chest.rotation.x = 0.07 * A + g.stoop + 0.03 * settle + 0.028 * A * Math.cos(2 * phase - 0.6)
+    + 0.008 * Math.sin(0.25 * phase + personSeed(person, opts) * 2.3) * gate; // تنفس مشي لا جذع ميت (13:12)
+  b.spine.rotation.x = 0.010 * A * Math.cos(2 * phase - 0.6); // انحناء شخصية + ظهر يشتغل مع الخطوة
   b.chest.rotation.z = 0.045 * A * Math.cos(phase + 0.20);
-  const glance = 0.14 * Math.tanh(1.8 * Math.sin(phase * 0.17
+  const glance = 0.09 * Math.tanh(1.8 * Math.sin(phase * 0.17
     + personSeed(person, opts) * 2.7)) * (1 - lookAmt) * gate; // لمحة حوله أثناء المشي لا رأس مقفل ولا كاملة قبل أول خطوة
   if (b.neck) b.neck.rotation.y = 0.22 * lookYaw * lookAmt; // الالتفات موزع رقبة/رأس لا مفصل واحد 49°
   b.head.rotation.y = (0.11 * Math.sin(phase - 0.35) * Math.min(1.2, A) + glance) * (1 - lookAmt)
     + 0.60 * lookYaw * lookAmt;
-  b.head.rotation.x = -0.025 * A - g.stoop * 0.55 + 0.026 * A * Math.cos(2 * phase - 1.1);
+  b.head.rotation.x = -0.025 * A - g.stoop * 0.55 + 0.026 * A * Math.cos(2 * phase - 1.1)
+    - 0.005 * Math.sin(0.25 * phase + personSeed(person, opts) * 2.3) * gate
+    + 0.02 * Math.sin(0.11 * phase + personSeed(person, opts)) * gate; // رأس لا يتنفس مع الصدر كقطعة واحدة (13:12)
   b.head.rotation.z = -0.010 * A * Math.cos(phase - 0.05); // أفق حي لا تثبيت ميت
   if (turnRate) { // رأس وصدر يقودان اللفة، حوض يتأخر، ميل لداخل المنعطف (12:42)
     b.head.rotation.y += Math.max(-0.38, Math.min(0.38, 0.22 * turnRate));
@@ -1989,20 +1994,20 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
     b.head.rotation.x -= 0.018 * accel; }
   /* اهتزاز بطور صحيح: الحوض أعلى في منتصف الارتكاز لا أدنى */
   const sway = 0.05 * s;
-  curlHand(b, 'L', RELAXED.map(c => c.map(v => v + sway)), [0.18, 0.22, 0.12], null, 1);
+  curlHand(b, 'L', RELAXED.map((c, f) => c.map((v, i) => v + sway * [0.6, 0.85, 1.0, 1.15][f] * [1, 0.7, 0.4][i])), [0.18 + 0.02 * s, 0.22, 0.12], null, 1); // أصابع متدرجة لا مخلب واحد (13:12)
   if (carry === 'bag') // قبضة مقبض شنطة/جركن مقفولة
     curlHand(b, 'R', [[0.95,1.0,0.8],[1.0,1.05,0.85],[1.0,1.05,0.85],[0.95,1.0,0.8]], [0.45,0.5,0.35], null, 0.2);
   else if (carry === 'phone') // أصابع خلف ظهر الموبايل وخنصر تحت قاعدته
     curlHand(b, 'R', [[0.38,0.3,0.2],[0.42,0.34,0.22],[0.46,0.38,0.24],[0.6,0.5,0.35]], [0.4,0.45,0.3], null, 0.4);
   else if (carry === 'tray') // أصابع مفرودة تحت الصينية لا قبضة
     curlHand(b, 'R', [[0.15,0.10,0.05],[0.10,0.08,0.04],[0.15,0.10,0.05],[0.25,0.18,0.08]], [0.35,0.30,0.15], null, 0.9);
-  else curlHand(b, 'R', RELAXED.map(c => c.map(v => v - sway)), [0.18, 0.22, 0.12], null, 1);
+  else curlHand(b, 'R', RELAXED.map((c, f) => c.map((v, i) => v - sway * [0.6, 0.85, 1.0, 1.15][f] * [1, 0.7, 0.4][i])), [0.18 - 0.02 * s, 0.22, 0.12], null, 1);
   if (strap) { // شمال مرفوعة خطاف في الحزام، والجسم يركب اهتزاز العربية تحتها
     const sAmt = Number.isFinite(opts?.strapAmt)
       ? Math.max(0, Math.min(1, opts.strapAmt)) : 1;
     const sSnap = sAmt < 1 ? snapPose(b) : null;
-    b.upperArmL.rotation.x = -2.62; b.upperArmL.rotation.z = -0.28;
-    b.forearmL.rotation.x = -0.28;
+    b.upperArmL.rotation.x = -2.62 + 0.05 * Math.sin(phase - 0.5) * A; b.upperArmL.rotation.z = -0.28; // يد مثبتة في الحزام والجسم يتمايل تحتها (13:12)
+    b.forearmL.rotation.x = -0.28 - 0.04 * Math.sin(phase - 0.5) * A;
     curlHand(b, 'L', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
     if (sSnap) blendPose(b, sSnap, sstep(0, 1, sAmt), false); // رفع متدرج لا قفزة 150° (12:42)
   }
@@ -2031,16 +2036,27 @@ export function gazeAt(t = 0, seed = 0) {
   const tt = (Number.isFinite(t) ? t : 0) + sd * 7.31;
   const segLen = 2.5 + hash01(sd * 13) * 2.5; // ثبات أطول وانحياز للأمام: مسح منتظم ±22° كان قلقًا (12:42)
   const seg = Math.floor(tt / segLen), f = tt / segLen - seg;
-  const bias = h => Math.sign(h) * 0.38 * Math.abs(h) ** 1.6;
+  const bias = h => Math.sign(h) * 0.30 * Math.abs(h) ** 1.9; // نظرة أهدأ: ±22° كل 4ث كانت قلقًا (13:12)
+  const hold = hash01(seg * 7 + sd * 29) < 0.30; // ~30% من المقاطع تثبيت على الهدف نفسه لا قفزة إجبارية
   const y0 = bias(hash01((seg - 1) * 3 + sd * 17) * 2 - 1);
-  const p0 = (hash01((seg - 1) * 3 + 1 + sd * 17) - 0.35) * 0.22;
-  const y1 = bias(hash01(seg * 3 + sd * 17) * 2 - 1);
-  const p1 = (hash01(seg * 3 + 1 + sd * 17) - 0.35) * 0.22;
+  const p0 = (hash01((seg - 1) * 3 + 1 + sd * 17) - 0.42) * 0.30;
+  const y1 = hold ? y0 : bias(hash01(seg * 3 + sd * 17) * 2 - 1);
+  const p1 = hold ? p0 : (hash01(seg * 3 + 1 + sd * 17) - 0.42) * 0.30;
   const dur = 0.18 + 0.35 * Math.abs(y1 - y0); // مدة على قدر الزاوية فلا سرعة رأس 4.4راد/ث
   const u = Math.min(1, f * segLen / dur), e = u * u * (3 - 2 * u);
-  const bt = f * segLen; // رمشة مع بدء القفزة لا دورة مستقلة
-  return { yaw: y0 + (y1 - y0) * e, pitch: p0 + (p1 - p0) * e,
-    blink: bt < 0.14 ? Math.sin(bt / 0.14 * Math.PI) : 0 };
+  /* غمضة رأس منفصلة عن القفزة: ~65% من المقاطع و15% مزدوجة،
+     مدة وطور بالهاش فلا مترونوم رمش (13:12) */
+  const blinkOn = hash01(seg * 11 + sd * 37) < 0.65;
+  const blinkAt = 0.25 + hash01(seg * 13 + sd * 41) * Math.max(0.2, segLen - 0.7);
+  const blinkDur = 0.10 + hash01(seg * 17 + sd * 43) * 0.08;
+  const bt = f * segLen - blinkAt;
+  const env = x => x >= 0 && x < blinkDur
+    ? Math.sin(Math.min(1, x / blinkDur) ** 0.7 * Math.PI) : 0;
+  const blink = blinkOn ? Math.max(env(bt),
+    hash01(seg * 19 + sd * 47) < 0.15 ? env(bt - 0.28) : 0) : 0;
+  const drift = 0.005 * Math.sin(tt * 9.0 + sd * 3.1); // انجراف دقيق أثناء التثبيت لا تمثال
+  return { yaw: y0 + (y1 - y0) * e + drift, pitch: p0 + (p1 - p0) * e,
+    blink };
 }
 const personSeed = (person, opts) => Number.isFinite(opts?.seed) ? opts.seed
   : Number.isFinite(person?.userData?.seed) ? person.userData.seed : 0;
@@ -2055,7 +2071,7 @@ export function poseIdle(person, t = 0, opts = {}) {
   resetPose(b);
   const seed = personSeed(person, opts);
   const g = gaitOf(person, opts);
-  const breath = Math.sin(t * (1.2 + (seed % 1) * 0.5) + seed * 2.3); // دورة تنفس لكل شخصية
+  const breath = Math.sin(t * (1.05 + hash01(seed * 3.7) * 0.55) + seed * 2.3) * (0.85 + 0.15 * Math.sin(t * 0.07 + seed)); // معدل/سعة تنفس بالهاش لا seed%1 (13:12)
   const gaze = gazeAt(t, seed);
   /* نقل وزن بحدث: ثبات ثم انتقال smoothstep كل ~9ث ببذرة،
      لا موجة 27ث لا تُدرك (12:27) */
@@ -2072,13 +2088,10 @@ export function poseIdle(person, t = 0, opts = {}) {
   const lookK = Math.max(lookAmt, Number.isFinite(opts?.lookBlend)
     ? Math.max(0, Math.min(1, opts.lookBlend)) : 0); // lookBlend للمسح بلا رفع يد كلاكس
   if (b.neck) { b.neck.rotation.x = -0.012 * breath - g.stoop * 0.4;
-    b.neck.rotation.y = Number.isFinite(opts?.lookYaw)
-      ? 0.20 * lookYaw * lookK : 0.18 * gaze.yaw; }
+    b.neck.rotation.y = 0.20 * lookYaw * lookK + 0.18 * gaze.yaw * (1 - lookK); } // مزج محدب: lookYaw=0 لا يقفز بالرأس 12° (13:12)
   b.chest.rotation.y = lookYaw * 0.15 * lookK + gaze.yaw * 0.10 * (1 - lookK); // صدر يتبع النظرة، والمجموع 1.0 لا 1.42 (12:42)
-  b.head.rotation.y = Number.isFinite(opts?.lookYaw)
-    ? lookYaw * 0.65 * lookK + gaze.yaw * 0.1 * (1 - lookK)
-    : gaze.yaw * 0.72;
-  b.head.rotation.x = gaze.pitch * 0.55 * (1 - 0.75 * lookAmt) + gaze.blink * 0.008;
+  b.head.rotation.y = lookYaw * 0.65 * lookK + gaze.yaw * 0.72 * (1 - lookK);
+  b.head.rotation.x = gaze.pitch * 0.55 * (1 - 0.75 * lookK) + gaze.blink * 0.008;
   b.head.rotation.z = -0.02 * wob + 0.03 * Math.sin(seed * 7.7); // ميل رأس ثابت لكل شخصية
   b.hips.position.x = 0.036 * g.sway * wob; // نقل وزن يفرّغ رجلًا ويُقرأ
   b.hips.rotation.y = 0.05 * wob + 0.04 * Math.sin(seed * 5.3);
@@ -2092,14 +2105,19 @@ export function poseIdle(person, t = 0, opts = {}) {
   b.handR.rotation.x = 0.04 * Math.sin(t * 0.29 + seed * 2.1);
   /* فيدجت مجدول: كل ~11ث إيد لجيب/كم 1.6ث بجانب متناوب —
      حدث يكسر التعقيم لا موجة (12:27)؛ يُكتم مع حمل/حزام/كلاكس */
-  const fidCycle = 9 + (seed % 4) * 2, fidT = (t + seed * 4.7) % fidCycle;
-  const fid = (!opts?.carry && opts?.strap !== true && lookAmt < 0.3 && fidT < 1.6)
-    ? Math.sin(fidT / 1.6 * Math.PI) ** 2 : 0;
+  const fidCycle = 9 + hash01(seed * 5.9) * 8, fidT = (t + seed * 4.7) % fidCycle;
+  const fidIdx = Math.floor((t + seed * 4.7) / fidCycle);
+  const fidDur = 1.1 + hash01(fidIdx * 3 + seed * 7.3) * 1.2;
+  const fidOn = hash01(fidIdx * 5 + seed * 9.1) >= 0.40; // ~40% من الدورات بلا فيدجت فلا مضخة ذراع مجدولة (13:12)
+  const fid = (fidOn && !opts?.carry && opts?.strap !== true && lookK < 0.3 && fidT < fidDur)
+    ? Math.sin(Math.min(1, fidT / fidDur) ** 0.8 * Math.PI) ** 2 : 0;
   if (fid > 0) {
-    const side = Math.floor((t + seed * 4.7) / fidCycle) % 2 ? 'R' : 'L';
-    b[`forearm${side}`].rotation.x -= 0.38 * fid;
-    b[`upperArm${side}`].rotation.x -= 0.14 * fid;
+    const side = hash01(fidIdx * 7 + seed * 11.7) < 0.5 ? 'R' : 'L';
+    const fidAmp = 0.24 + hash01(fidIdx * 11 + seed * 13.3) * 0.24;
+    b[`forearm${side}`].rotation.x -= fidAmp * fid;
+    b[`upperArm${side}`].rotation.x -= fidAmp * 0.37 * fid;
     b.head.rotation.y += (side === 'R' ? 0.16 : -0.16) * fid; // لمحة ناحية الإيد
+    b.head.rotation.x += 0.10 * fid; // يبص على إيده لا يلف بس
   }
   b.thighL.rotation.z = -0.025;
   b.thighR.rotation.z = 0.035;
@@ -2109,8 +2127,8 @@ export function poseIdle(person, t = 0, opts = {}) {
   b.shinR.rotation.x = 0.02 + 0.05 * Math.max(0, wob);
   b.footL.rotation.x = 0.05 * Math.max(0, wob); // كعب الرجل الحرة يرتفع
   b.footR.rotation.x = 0.05 * Math.max(0, -wob);
-  b.footL.rotation.y = -0.12; // انفتاح قدم طبيعي
-  b.footR.rotation.y = 0.10;
+  b.footL.rotation.y = -0.07 - hash01(seed * 17.9) * 0.10; // وقفة لكل شخصية لا سيلويت مستنسخ (13:12)
+  b.footR.rotation.y = 0.05 + hash01(seed * 19.3) * 0.10;
   b.thighL.rotation.z += -0.044 * g.sway * wob; b.thighR.rotation.z += -0.044 * g.sway * wob; // تعويض يتناسب مع sway فلا انزلاق 29مم (12:42)
   b.hips.rotation.z = 0.025 + 0.018 * wob;
   b.chest.rotation.z = -0.02 - 0.014 * wob;
@@ -2141,7 +2159,7 @@ export function poseIdle(person, t = 0, opts = {}) {
   raiseHornHand(b, lookAmt,
     ['bag', 'tray'].includes(opts?.carry) ? opts.carry : null,
     opts?.strap === true); // واقف عند عبور وكلاكس قريب: إيد حرة تترفع
-  b.hips.position.y = person.userData.baseHipsY - 0.004 * (1 - wob * wob); // غوص عبور المنتصف
+  b.hips.position.y = person.userData.baseHipsY - 0.004 * (1 - wob * wob) - 0.012 * Math.abs(wob) * (1 - Math.abs(wob)); // غوص أثناء نقل الوزن لا عند الثبات (13:12)
   return b;
 }
 
@@ -2187,13 +2205,18 @@ export function poseWave(person, t = 0, opts = {}) {
   b.upperArmR.rotation.z += (2.35 - b.upperArmR.rotation.z) * e;
   b.upperArmR.rotation.x += (-0.10 - b.upperArmR.rotation.x) * e;
   b.forearmR.rotation.x += (-0.12 - b.forearmR.rotation.x) * e;
-  b.forearmR.rotation.z = e * (0.65 + 0.42 * Math.sin(wt * 5.6)); // تلويح 0.89Hz
+  const waveEnv = 0.75 + 0.25 * Math.sin(wt * 0.9 + personSeed(person, opts)); // سعة تتنفس لا مترونوم 0.89Hz ثابت (13:12)
+  b.forearmR.rotation.z = e * (0.65 + 0.42 * waveEnv * Math.sin(wt * (5.2 + hash01(personSeed(person, opts) * 23.7) * 0.9)));
+  b.handR.rotation.z = e * 0.18 * Math.sin(wt * 5.6 - 0.7); // رسغ يتأخر عن الساعد
   const open = [[0.04, 0.05, 0.02], [0.04, 0.05, 0.02], [0.05, 0.06, 0.03], [0.06, 0.08, 0.04]];
   curlHand(b, 'R', RELAXED.map((c, f) => c.map((v, i) => v + (open[f][i] - v) * e)),
     [0.16, 0.20, 0.10].map((v, i) => v + ([0.10, 0.12, 0.06][i] - v) * e), null, 1); // أصابع تتدرج لا عتبة 0.5
   b.handR.rotation.y = 1.45 * e; // كف التلويح للأمام لا حافة كاراتيه
-  if (Number.isFinite(opts?.scanYaw)) // مسح شارع أثناء الانتظار يتلاشى مع رفع اليد
-    b.head.rotation.y = Math.max(-0.85, Math.min(0.85, opts.scanYaw)) * (1 - e);
+  if (Number.isFinite(opts?.scanYaw)) { // مسح موزع رأس/رقبة/صدر لا رأس بومة (13:12)
+    const scan = Math.max(-0.85, Math.min(0.85, opts.scanYaw)) * (1 - e);
+    b.head.rotation.y = scan * 0.62;
+    if (b.neck) b.neck.rotation.y = scan * 0.23;
+    b.chest.rotation.y += scan * 0.15; }
   else b.head.rotation.y *= (1 - e);
   b.head.rotation.x *= (1 - e); // بيبص للتاكسي اللي بيشاور له
   b.head.rotation.z = e * (0.06 + 0.03 * Math.sin(wt * 5.6)); // رأس يهز مع التلويح
@@ -2244,7 +2267,7 @@ export function poseSit(person, t = 0, opts = {}) {
   const lowSeat = clamp01((0.32 - seatWorld) / 0.14); // كنبة واطية: قدمان لقدام فلا ركب 200مم فوق الحوض (09:27)
   const kneeY = 0.074 + 0.39 * Math.cos(0.10) - 0.008 * lowSeat; // نعل كنبة واطية على الأرض لا عائم 10مم (11:42 FK) // نعل 3-9مم فوق الأرض لا عائم 13-29 (10:42 FK) // نعل لا يغوص 6مم (09:12)
   const thighA = Math.acos(Math.max(-1, Math.min(1, (hipY - duck * 0.04 - 0.04 - kneeY) / 0.43))); // وطي لا يغرق في الوسادة (09:12) // الوطي لا يغرق القدم (08:12) // مفصل الفخذ تحت الحوض بـ0.04
-  const breath = Math.sin(t * 1.4 + personSeed(person, opts) * 2.3); // قاعدون لا يتنفسون كجوقة (12:27)
+  const breath = Math.sin(t * (1.18 + hash01(personSeed(person, opts) * 3.7) * 0.34) + personSeed(person, opts) * 2.3); // معدل تنفس لكل قاعد لا 13.4/دقيقة للكل (13:12)
   b.thighL.rotation.x = -thighA - 0.025 - (lean + duck * 0.34 + mPitch * 0.13) * 0.25; // تعويض ميل الحوض (08:12)
   b.thighR.rotation.x = -thighA - 0.020 - (lean + duck * 0.34 + mPitch * 0.13) * 0.25; // تعويض ميل الحوض فالقدم مسطحة (07:57) // رجل أريح من التانية
   b.thighL.rotation.z = 0.010; // ركب 169مم لا مضغوطة 135 (10:27) // ركب أقرب فعلًا: الإشارة كانت معكوسة (09:12)
@@ -2254,9 +2277,15 @@ export function poseSit(person, t = 0, opts = {}) {
   b.shinR.rotation.x = thighA + 0.065 - 0.38 * lowSeat;
   const dynLean = lean + duck * 0.34 + mPitch * 0.13;
   b.footL.rotation.x = -0.075 + 0.38 * lowSeat; // نعل مستوٍ عند المقعد الواطي لا أصابع في الهواء (10:27) // ميل الحوض والفخذ يلغيانه، لا غوص أصابع (09:12) // نعل مستوٍ مع الميلان (08:57)
-  b.footR.rotation.x = -0.060 + 0.38 * lowSeat - 0.06 * (Math.sin(t * 0.23 + personSeed(person, opts) * 5.1) > 0.35 ? Math.max(0, Math.sin(t * (2.2 + (personSeed(person, opts) % 1) * 0.8))) ** 2 : 0); // نقر قدم بنوبات لا مترونوم
+  const footTapGate = sstep(0.35, 0.65, Math.sin(t * 0.23 + personSeed(person, opts) * 5.1)); // بوابة ناعمة: ثنائية كانت تقفز بالقدم 0.06 في فريم (13:12)
+  b.footR.rotation.x = -0.060 + 0.38 * lowSeat - 0.06 * footTapGate * Math.max(0, Math.sin(t * (2.2 + hash01(personSeed(person, opts) * 6.1) * 0.8) + personSeed(person, opts) * 2.71)) ** 2; // نقر قدم بنوبات لا مترونوم
   b.footL.rotation.y = -0.07;
   b.footR.rotation.y = 0.08;
+  const tuck = Number.isFinite(opts?.tuck) ? Math.max(0, Math.min(1, opts.tuck)) : 0;
+  if (tuck > 0) { // انزلاق قاعد: قدمين مضمومتين عن الأرضية لا جرّ نعل (13:12)
+    b.shinL.rotation.x += 0.55 * tuck; b.shinR.rotation.x += 0.62 * tuck;
+    b.thighL.rotation.x -= 0.10 * tuck; b.thighR.rotation.x -= 0.13 * tuck;
+    b.footL.rotation.x += 0.35 * tuck; b.footR.rotation.x += 0.38 * tuck; }
   b.hips.rotation.x = 0.02 + dynLean * 0.25; // جذع أقل انحناء افتراضيًا (10:27)
   b.hips.rotation.z = mRoll * 0.05;
   b.spine.rotation.x = 0.02 + dynLean * 0.35;
@@ -2266,19 +2295,24 @@ export function poseSit(person, t = 0, opts = {}) {
   b.chest.rotation.y = mRoll * 0.05; // كتف يقدم مع الميل لا لوح صلب
   if (b.neck) { b.neck.rotation.x = -dynLean * 0.30; b.neck.rotation.z = -mRoll * 0.06; } // لا ينظر لحجره (08:57)
   const gaze = gazeAt(t, personSeed(person, opts));
-  b.head.rotation.y = headYaw ?? (gaze.yaw * 0.7
-    + Math.max(-0.22, Math.min(0.22, -0.35 * mRoll))); // رأس يلف داخل الملف لا نظرة عشوائية فقط (12:27)
+  b.head.rotation.y = headYaw !== null ? headYaw * 0.76 : (gaze.yaw * 0.7
+    + Math.max(-0.22, Math.min(0.22, -0.35 * mRoll))); // التفات الباب موزع لا بومة (13:12) // رأس يلف داخل الملف (12:27)
+  if (headYaw !== null) { if (b.neck) b.neck.rotation.y = headYaw * 0.16;
+    b.chest.rotation.y += headYaw * 0.08; }
   b.head.rotation.x = 0.03 - dynLean * 0.30 + (mPitch > 0 ? mPitch * 0.07 : mPitch * 0.035) // فرملة تندفع أكثر من تسارع
-    + (headYaw === null ? gaze.pitch * 0.4 + gaze.blink * 0.008 : 0);
-  b.head.rotation.z = -mRoll * 0.10; // الراس تثبّت أفقها ضد ميل الجسم
+    + (headYaw === null ? gaze.pitch * 0.4 + gaze.blink * 0.008
+      : (gaze.pitch * 0.4 + gaze.blink * 0.008) * 0.35); // رأس الباب لا يتجمد كليًا
+  b.head.rotation.z = -mRoll * 0.10 + 0.02 * Math.sin(personSeed(person, opts) * 7.7); // أفق + ميل شخصية (13:12)
   if (opts?.handsOnThighs === false) {
-    b.upperArmL.rotation.z = -0.16;
-    b.upperArmR.rotation.z = 0.16;
-    b.forearmL.rotation.x = -0.18;
-    b.forearmR.rotation.x = -0.18;
+    b.upperArmL.rotation.z = -(0.16 + 0.012 * breath);
+    b.upperArmR.rotation.z = 0.16 + 0.010 * breath;
+    b.forearmL.rotation.x = -0.14;
+    b.forearmR.rotation.x = -0.23; // غير مرآة وأصابع مرتخية لا مستقيمة صفرية (13:12)
+    curlHand(b, 'L', RELAXED, [0.16, 0.20, 0.10], null, 1);
+    curlHand(b, 'R', RELAXED.map(c => c.map(v => v + 0.04)), [0.18, 0.22, 0.12], null, 1);
   } else {
-    b.upperArmL.rotation.x = 0.02 - dynLean * 0.60 - 0.5 * (seatWorld - 0.45); // ميلان لا يرمي اليدين بعد الركب (10:42) // كف يبقى على الفخذ مع الميل والمقعد (10:27) // مع الميلان الكف يفضل على الفخذ
-    b.upperArmR.rotation.x = 0.04 - dynLean * 0.60 - 0.5 * (seatWorld - 0.45); // يد يمنى خارج الفخذ لا مدفونة (10:27)
+    b.upperArmL.rotation.x = 0.02 - dynLean * 0.60 - 0.5 * (seatWorld - 0.45) - 0.012 * breath; // تعويض تنفس: كف لا تفرك الفخذ ±10مم (13:12) // ميلان لا يرمي اليدين بعد الركب (10:42) // كف يبقى على الفخذ مع الميل والمقعد (10:27) // مع الميلان الكف يفضل على الفخذ
+    b.upperArmR.rotation.x = 0.04 - dynLean * 0.60 - 0.5 * (seatWorld - 0.45) - 0.011 * breath; // يد يمنى خارج الفخذ لا مدفونة (10:27)
     const brace = Math.max(0, mPitch);
     const seatK = Math.max(-0.15, Math.min(0.27, 0.45 - seatWorld)) * 2.1; // تعويض مقعد بقياس FK (11:42)
     b.forearmL.rotation.x = -0.925 - seatK + 0.10 * dynLean - brace * 0.10 - Math.max(0, -mRoll) * 0.08; // كف تلامس الفخذ على الكرسي لا تحوم 21مم (11:42 FK)
@@ -2290,19 +2324,25 @@ export function poseSit(person, t = 0, opts = {}) {
     b.handL.rotation.x = -0.40 + 1.5 * (seatWorld - 0.45); b.handL.rotation.y = 0.30; b.handL.rotation.z = -0.25; // كف مسطحة على الفخذ (07:57)
     b.handR.rotation.x = -0.40 + 1.5 * (seatWorld - 0.45); b.handR.rotation.y = -0.30; b.handR.rotation.z = 0.25;
     const drape = [[0.10, 0.14, 0.06], [0.12, 0.16, 0.08], [0.14, 0.18, 0.09], [0.16, 0.20, 0.10]];
-    curlHand(b, 'L', drape, [0.12, 0.16, 0.08]);
-    curlHand(b, 'R', drape, [0.12, 0.16, 0.08]);
+    const fingerDrift = 0.025 * Math.sin(t * 0.33 + personSeed(person, opts));
+    curlHand(b, 'L', drape.map(c => c.map(v => v + 0.03 + fingerDrift)), [0.09, 0.13, 0.06], null, 0.55);
+    curlHand(b, 'R', drape.map(c => c.map(v => v - 0.015 - fingerDrift)), [0.16, 0.20, 0.10], null, 0.80); // يدان غير مرآة وأصابع مفرودة (13:12)
     // نقر سبابة على الفخذ نوبات قصيرة: صبر الراكب له إيقاع
-    const tapGate = Math.sin(t * 0.31 + personSeed(person, opts) * 3.7) > 0.2 ? 1 : 0;
-    const tap = tapGate * Math.max(0, Math.sin(t * 5.2)) ** 8;
+    const tapGate = sstep(0.20, 0.55, Math.sin(t * 0.31 + personSeed(person, opts) * 3.7))
+      * (1 - sstep(0.35, 0.65, Math.max(Math.abs(mPitch), Math.abs(mRoll)))); // بوابة ناعمة وتسكت في الفرملة الجامدة (13:12)
+    const tap = tapGate * Math.max(0, Math.sin(t * 5.2 + personSeed(person, opts) * 1.93)) ** 8;
     if (b.index1R) b.index1R.rotation.z -= tap * 0.20;
     if (b.index2R) b.index2R.rotation.z -= tap * 0.10;
   }
-  if (opts?.strap === true) { // يمين مرفوعة لمقبض السقف وقت فرملة/ملف جامد بدل ما يتخبط
+  const strapAmt = Number.isFinite(opts?.strapAmt)
+    ? Math.max(0, Math.min(1, opts.strapAmt)) : (opts?.strap === true ? 1 : 0);
+  if (strapAmt > 0) { // يمين لمقبض السقف بمزج متدرج لا قفزة فخذ↔سقف عند العتبة (13:12)
+    const strapSnap = strapAmt < 1 ? snapPose(b) : null;
     b.upperArmR.rotation.x = -2.45; b.upperArmR.rotation.z = 0.34;
-    b.forearmR.rotation.x = -0.30; b.forearmR.rotation.y = 0;
+    b.forearmR.rotation.x = -0.30 - 0.10 * mRoll; b.forearmR.rotation.y = 0; // يد مثبتة والجسم يميل تحتها
     b.handR.rotation.x = 0; b.handR.rotation.y = 0; b.handR.rotation.z = 0;
     curlHand(b, 'R', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
+    if (strapSnap) blendPose(b, strapSnap, sstep(0, 1, strapAmt), false);
   }
   b.hips.position.y = hipY - duck * 0.04; // يوطّي بجسمه كله تحت سقف الباب
   const amount = sitAmt;
@@ -2350,9 +2390,11 @@ export function poseTea(person, t = 0, opts = {}) {
   const teaSnap = amountOf(opts) < 1 ? snapPose(b) : null;
   t = safeT(t);
   b.forearmR.rotation.y = 0; b.handR.rotation.z = 0;
-  const cycle = (((t + personSeed(person, opts) * 2.9) % 7) + 7) % 7; // رشفات لا تتزامن
+  const teaPeriod = 6 + hash01(personSeed(person, opts) * 27.1) * 5; // دورة 6-11ث لكل شخص لا 7 ثابتة (13:12)
+  const cycle = (((t + personSeed(person, opts) * 2.9) % teaPeriod) + teaPeriod) % teaPeriod;
   const sip = cycle < 1.6 ? Math.sin((cycle / 1.6) * Math.PI) ** 2 : 0;
-  b.upperArmR.rotation.x = -0.12 - 0.55 * sip; // رشفة تصل الفم فعلًا (08:12 FK)
+  const teaBreath = 0.012 * Math.sin(t * 1.3 + personSeed(person, opts) * 2.3); // كوباية تتنفس مع الصدر 1-2مم لا منفصلة
+  b.upperArmR.rotation.x = -0.12 - 0.55 * sip + teaBreath; // رشفة تصل الفم فعلًا (08:12 FK)
   b.upperArmR.rotation.y = -0.55 - 0.35 * sip;
   b.upperArmR.rotation.z = 0.20 - 0.35 * sip;
   b.forearmR.rotation.x = -1.90 - 0.55 * sip;
@@ -2360,7 +2402,7 @@ export function poseTea(person, t = 0, opts = {}) {
   curlHand(b, 'R', [[0.90, 1.00, 0.40], [0.98, 1.08, 0.45], [1.06, 1.16, 0.50], [1.14, 1.24, 0.55]], [0.45, 0.45, 0.30]); // قبضة كوباية زجاج بلا يد
   b.head.rotation.x = 0.06 + 0.14 * sip;
   b.head.rotation.y = gazeAt(t, personSeed(person, opts)).yaw * 0.45; // نظرة سكادية لا بندول
-  if (!opts?.seated) b.forearmL.rotation.x = -0.42; // الشمال مرتاحة على جنبه/فخذه
+  if (!opts?.seated) b.forearmL.rotation.x += -0.26; // شمال حية بإزاحة لا تثبيت يقتل تأرجح الوقفة (13:12)
   if (teaSnap) blendPose(b, teaSnap, sstep(0, 1, amountOf(opts)), false);
   return b;
 }
@@ -2380,10 +2422,12 @@ export function posePhone(person, t = 0, opts = {}) {
   t = safeT(t);
   b.forearmL.rotation.y = 0; b.forearmR.rotation.y = 0;
   b.handL.rotation.x = 0; b.handR.rotation.x = 0;
-  const cycle = (((t + personSeed(person, opts) * 3.7) % 9) + 9) % 9; // لمحات موبايل لا تتزامن
-  const glance = cycle > 7.6 ? Math.sin(((cycle - 7.6) / 1.4) * Math.PI) ** 2 : 0;
-  b.upperArmL.rotation.x = -0.30; // كوعان لاصقان بالجانبين لا مرفوعان
-  b.upperArmR.rotation.x = -0.30;
+  const phonePeriod = 7 + hash01(personSeed(person, opts) * 31.7) * 7; // لمحة كل 7-14ث لا 9 بالساعة (13:12)
+  const cycle = (((t + personSeed(person, opts) * 3.7) % phonePeriod) + phonePeriod) % phonePeriod;
+  const glance = cycle > phonePeriod - 1.4 ? Math.sin(((cycle - (phonePeriod - 1.4)) / 1.4) * Math.PI) ** 2 : 0;
+  const elbowDrop = (hash01(personSeed(person, opts) * 33.1) - 0.5) * 0.10; // كوع أخفض من التاني لكل شخص
+  b.upperArmL.rotation.x = -0.30 + elbowDrop; // كوعان لاصقان بالجانبين لا مرفوعان
+  b.upperArmR.rotation.x = -0.30 - elbowDrop;
   b.upperArmL.rotation.z = 0.10; // كوعين داخلين لجوه
   b.upperArmR.rotation.z = -0.10;
   b.forearmL.rotation.x = -1.55;
@@ -2402,12 +2446,13 @@ export function posePhone(person, t = 0, opts = {}) {
     [0.625, 0.58, 0.33], [0.88, 0.64, 0.26]]; // خنصر يمين خارج جسم الموبايل
   const fan = [0.16, 0.02, -0.10, -0.26]; // صفوف يمين/شمال متباعدة 13-16مم لا تخترق بعضها (10:42)
   curlHand(b, 'L', grip, [0.43, 0.41, 0.195], fan);
-  curlHand(b, 'R', gripR, [0.53 + 0.03 * Math.sin(t * 2.2),
-    0.39 + 0.01 * Math.sin(t * 2.2), 0.175], [0.22, 0.08, -0.04, -0.20]); // صفوف يمين/شمال تتشابك لا تتطابق (11:57)
-  b.chest.rotation.x = 0.13 - 0.05 * glance; // انحناء موزع صدر/رقبة/رأس
+  const scrollBurst = sstep(0.1, 0.6, Math.sin(t * 0.47 + personSeed(person, opts) * 4.3)); // سكرول بنوبات ووقفات لا مترونوم إبهام (13:12)
+  curlHand(b, 'R', gripR, [0.53 + 0.035 * scrollBurst * Math.sin(t * 3.1),
+    0.39 + 0.012 * scrollBurst * Math.sin(t * 3.1), 0.175], [0.22, 0.08, -0.04, -0.20]); // صفوف يمين/شمال تتشابك لا تتطابق (11:57)
+  b.chest.rotation.x = 0.13 - 0.05 * glance + 0.010 * Math.sin(t * 1.25 + personSeed(person, opts) * 2.3); // انحناء + تنفس لا صدر ميت
   b.neck.rotation.x = 0.20 * (1 - glance); // مجموعه 0.71 راد على الموبايل
   b.head.rotation.x = 0.38 * (1 - glance) + 0.015 * Math.sin(t * 1.1);
-  b.head.rotation.y = 0.05 * Math.sin(t * 0.3) + (Math.floor((t + personSeed(person, opts) * 3.7) / 9) % 2 ? -0.18 : 0.18) * glance; // لمحة تتناوب الجهة
+  b.head.rotation.y = gazeAt(t, personSeed(person, opts)).yaw * 0.12 + (hash01(Math.floor((t + personSeed(person, opts) * 3.7) / phonePeriod) * 3 + personSeed(person, opts)) < 0.5 ? -0.18 : 0.18) * glance; // لمحة بجهة هاش ونظرة دقيقة على الشاشة (13:12)
   const phone = person.userData.phone;
   if (phone) {
     phone.visible = true;
@@ -2433,22 +2478,69 @@ export function poseArmsCrossed(person, t = 0, opts = {}) {
   t = safeT(t);
   b.forearmL.rotation.y = 0; b.forearmR.rotation.y = 0;
   b.handL.rotation.x = 0; b.handR.rotation.x = 0;
-  b.upperArmL.rotation.x = -0.15; // ساعدان على الصدر لا عائمان أمامه (08:12 FK)
-  b.upperArmR.rotation.x = -0.21;
+  const topR = hash01(personSeed(person, opts) * 37.9) < 0.5; // ذراع علوية بالبذرة لا يمين فوق شمال للكل (13:12)
+  const asym = (hash01(personSeed(person, opts) * 39.7) - 0.5) * 0.12;
+  b.upperArmL.rotation.x = -0.15 - (topR ? 0 : 0.06) + asym * 0.5; // ساعدان على الصدر لا عائمان أمامه (08:12 FK)
+  b.upperArmR.rotation.x = -0.15 - (topR ? 0.06 : 0) - asym * 0.5;
   b.upperArmL.rotation.z = 0.20;
   b.upperArmR.rotation.z = -0.20;
-  b.forearmL.rotation.x = -1.70;
-  b.forearmR.rotation.x = -1.83;
+  b.forearmL.rotation.x = -1.70 - (topR ? 0 : 0.13) + asym;
+  b.forearmR.rotation.x = -1.70 - (topR ? 0.13 : 0) - asym;
   b.forearmL.rotation.z = 1.20;
   b.forearmR.rotation.z = -1.20;
   b.handL.rotation.z = 0.20;
   b.handR.rotation.z = -0.20;
-  b.chest.rotation.x = 0.02;
+  b.chest.rotation.x = 0.02 + 0.014 * Math.sin(t * (1.1 + hash01(personSeed(person, opts) * 3.7) * 0.4) + personSeed(person, opts) * 2.3); // تنفس لا صدر ميت
+  const drum = sstep(0.3, 0.7, Math.sin(t * 0.29 + personSeed(person, opts) * 6.7))
+    * Math.max(0, Math.sin(t * 4.6 + personSeed(person, opts))) ** 6; // نقر أصابع على العضد بنوبات
+  curlHand(b, topR ? 'R' : 'L', RELAXED.map(c => c.map(v => v + 0.10)), [0.20, 0.24, 0.12], null, 0.6);
+  curlHand(b, topR ? 'L' : 'R', RELAXED.map(c => c.map(v => v + 0.04)), [0.16, 0.20, 0.10], null, 0.6);
+  if (b.index1R && topR) b.index1R.rotation.z -= drum * 0.18;
+  if (b.index1L && !topR) b.index1L.rotation.z += drum * 0.18;
   const gaze = gazeAt(t, personSeed(person, opts));
   b.head.rotation.y = gaze.yaw * 0.95; // نظرات أوسع: مراقبة سكادية
   b.head.rotation.x = 0.02 + gaze.pitch * 0.5 + gaze.blink * 0.018;
-  b.hips.rotation.z = 0.035 + 0.010 * Math.sin(t * 0.4); // نقل وزن بطيء
+  b.hips.rotation.z = 0.035 + 0.010 * Math.sin(t * 0.4 + personSeed(person, opts) * 5.3); // نقل وزن ببذرة لا تأرجح جماعي
   if (armsSnap) blendPose(b, armsSnap, sstep(0, 1, amountOf(opts)), false);
+  return b;
+}
+
+/* استقرار باب السائق (13:12): تبديل جسمي الركوب/النزول كان
+   لحظيًا — واقف كامل فجأة عند الباب وقاعد ماسك الطارة فجأة.
+   amount=0 انحناءة عتبة (حوض نازل، صدر وطي، ركبة مثنية،
+   إيد ناحية الباب) وamount=1 وقفة idle نفسها حرفيًا. */
+export function poseDoorSettle(person, t = 0, opts = {}) {
+  const amt = amountOf(opts);
+  const b = poseIdle(person, safeT(t), opts);
+  if (amt >= 1) return b;
+  const side = opts?.side === -1 ? -1 : 1;
+  const k = 1 - amt * amt * (3 - 2 * amt);
+  const legK = k ** 0.56;
+  b.hips.position.y -= 0.12 * k;
+  b.chest.rotation.x += 0.20 * k;
+  b.spine.rotation.x += 0.12 * k;
+  b.hips.rotation.x += 0.08 * k;
+  if (b.neck) b.neck.rotation.x -= 0.10 * k;
+  b.head.rotation.x -= 0.08 * k;
+  b.head.rotation.y += side * 0.30 * k; // يبص ناحية الباب وهو طالع
+  b.thighL.rotation.x -= 0.45 * legK; b.shinL.rotation.x += 0.55 * legK;
+  b.thighR.rotation.x += 0.18 * legK; b.shinR.rotation.x += 0.22 * legK;
+  b[`upperArm${side > 0 ? 'R' : 'L'}`].rotation.x += 0.35 * k; // إيد تدفع إطار الباب
+  b[`forearm${side > 0 ? 'R' : 'L'}`].rotation.x -= 0.30 * k;
+  return b;
+}
+/* نسخة جمعية فوق poseHeroDrive: استقرار قعود بعد الركوب بلا
+   لمس الذراعين فقبضة الطارة لا تنكسر. amount=1 بلا أثر. */
+export function applyDoorSettle(person, amount = 1, side = 1) {
+  const b = person?.userData?.bones; if (!b) return b;
+  const amt = Number.isFinite(amount) ? Math.max(0, Math.min(1, amount)) : 1;
+  if (amt >= 1) return b;
+  const k = 1 - amt * amt * (3 - 2 * amt);
+  b.chest.rotation.x += 0.10 * k;
+  b.spine.rotation.x += 0.06 * k;
+  b.head.rotation.y += (side === -1 ? -1 : 1) * 0.22 * k;
+  b.head.rotation.x -= 0.05 * k;
+  if (b.hips?.position) b.hips.position.y -= 0.015 * Math.sin(k * Math.PI); // هبوط وسادة
   return b;
 }
 

@@ -205,17 +205,49 @@ export function waitingPoseAt(o = {}) {
   const elapsed = Math.max(0, fin(o?.elapsed));
   const dist = Number.isFinite(o?.dist) ? Math.max(0, o.dist) : 999;
   const seed = fin(o?.seed);
-  const scanYaw = 0.62 * Math.tanh(1.8 * Math.sin(elapsed * 0.55 + seed));
+  /* مسح سكادي بثباتات (يسار/وسط/يمين) لا بندول جيبي (13:12) */
+  const scanSeg = Math.floor((elapsed + seed * 2.3) / 2.2);
+  const scanTargets = [-0.55, -0.15, 0.30, 0.58, 0.05];
+  const scanIdx = ((scanSeg % 5) + 5) % 5;
+  const scanF = ((elapsed + seed * 2.3) % 2.2) / 2.2;
+  const scanE = smooth01(Math.min(1, scanF / 0.18));
+  const scanYaw = scanTargets[(scanIdx + 4) % 5]
+    + (scanTargets[scanIdx] - scanTargets[(scanIdx + 4) % 5]) * scanE;
   let waveAmount = 0;
-  if (o?.clear !== false && o?.onFoot !== true && dist <= 45) {
-    const ph = (elapsed + seed * 1.7) % 7;
-    const burst = ph < 2.4 ? Math.min(1, ph / 0.4, (2.4 - ph) / 0.4) : 0;
-    const near = clamp01((24 - dist) / 6); // رفع مع الاقتراب لا قفزة عند حد
-    waveAmount = Math.max(burst, near);
+  if (o?.clear !== false && o?.onFoot !== true && dist <= 48) {
+    const cycle = 5.5 + (Math.abs(Math.sin(seed * 12.9)) * 3); // دورة نوبة لكل راكب 5.5-8.5ث
+    const ph = (elapsed + seed * 1.7) % cycle;
+    const burstLen = 2.4 + Math.min(1.2, elapsed / 25); // تصعيد مع طول الانتظار
+    const burst = ph < burstLen ? Math.min(1, ph / 0.4, (burstLen - ph) / 0.4) : 0;
+    /* قريب: واجب النوبة يكبر بدل أرضية نصف رفعة مجمّدة عند
+       18-24م كانت تمثالًا نصف مشاور (13:12) */
+    const nearDuty = clamp01((24 - dist) / 6);
+    const nearBurst = ph < burstLen + nearDuty * (cycle - burstLen)
+      ? Math.min(1, ph / 0.4) : 0;
+    waveAmount = dist <= 18 ? Math.max(burst, nearBurst) : burst;
+    if (dist > 45) waveAmount *= clamp01((48 - dist) / 3); // هستيريسيس حد 45/48 فلا قفزة ذراع
+  }
+  /* تنعيم زمني اختياري من المضيف: prevAmount+dt يمنع قفزة
+     1→0 عند فقد خط النظر/المشي (13:12) */
+  if (Number.isFinite(o?.prevAmount) && Number.isFinite(o?.dt) && o.dt > 0) {
+    const rate = waveAmount > o.prevAmount ? o.dt / 0.35 : o.dt / 0.5;
+    waveAmount = o.prevAmount + Math.max(-rate, Math.min(rate, waveAmount - o.prevAmount));
   }
   return { waveAmount, scanYaw, waveT: elapsed,
-    faceActor: waveAmount > 0.05 };
+    faceActor: waveAmount > 0.05 || (o?.clear !== false && dist < 60) };
 }
+
+/* ضمّ قدمين أثناء الانزلاق القاعد (13:12): الجذر يتحرك أفقيًا
+   وposeSit يزرع النعلين فكانا يجرّان على الأرضية/العتبة،
+   والزحف الجانبي على الكنبة 0.90م في 0.45ث أسوأها. tuck>0
+   كلما تحرك الجذر وهو قاعد، ويصفر عند زرع القدمين. */
+export const footTuckFor = (stage, k) => {
+  const x = clamp01(k);
+  if (stage === 'enter') return smooth01((x - 0.30) / 0.25) * (1 - smooth01((x - 0.85) / 0.15));
+  if (stage === 'exit') return (1 - smooth01((x - 0.30) / 0.30)) * smooth01(x / 0.12 + 0.25);
+  if (stage === 'bench') return Math.sin(Math.PI * x) ** 0.7; // زحف كنبة: ضمّ كامل منتصف الزحف
+  return 0;
+};
 
 /* لف جسم بسقف معدل ومنطقة ميتة، بديل lookAt اللحظي (12:42) */
 export function turnTowardYaw(cur, target, dt, maxRate = 1.4) {
