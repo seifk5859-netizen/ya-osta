@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -797,8 +797,8 @@ for (const name of ['sitIdle','driving']){
   const bw = pw.userData.bones;
   assert.ok(bw.index1R.rotation.z < -0.6 && bw.pinky2R.rotation.z < -1.3,
     `wrench grip curl ${bw.index1R.rotation.z} ${bw.pinky2R.rotation.z}`);
-  assert.ok(bw.thumb1R.rotation.x > 0.6,
-    `wrench thumb opposition ${bw.thumb1R.rotation.x}`);
+  assert.ok(bw.thumb1R.rotation.x > 0.4 && bw.thumb1R.rotation.y > 0.8,
+    `wrench thumb opposition ${bw.thumb1R.rotation.x} ${bw.thumb1R.rotation.y}`);
   assert.ok(Math.abs(bw.index1L.rotation.z) < 0.35,
     'left hand stays relaxed support');
   // r283: فجوة أطراف الأصابع عن عمود المفتاح في إطار handR
@@ -836,6 +836,31 @@ for (const name of ['sitIdle','driving']){
     });
     worst.wrenchGrip = { tipMm: tips.map(v => +(v * 1000).toFixed(1)),
       proxMm: proxs.map(v => +(v * 1000).toFixed(1)) };
+    // r286: إبهام القبضة لا يعبر صندوق العمود بمركز عظمته
+    // (FK بمفاصل الراحة المحلية ودوران Euler XYZ كما THREE)
+    const rot = ([x, y, z]) => { const cx = Math.cos(x), sx = Math.sin(x),
+      cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
+      return [[cy * cz, -cy * sz, sy],
+        [cx * sz + sx * sy * cz, cx * cz - sx * sy * sz, -sx * cy],
+        [sx * sz - cx * sy * cz, sx * cz + cx * sy * sz, cx * cy]]; };
+    const mul = (A, B) => A.map(r => B[0].map((_, j) =>
+      r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+    const mv = (A, v) => A.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+    const OFF = [[0.018, -0.042, 0.042], [-0.006, -0.036, 0.012],
+      [-0.004, -0.030, 0.009]];
+    let R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], q = [0, 0, 0];
+    const tpts = [];
+    for (let j = 0; j < 3; j++) {
+      q = q.map((v, k) => v + mv(R, OFF[j])[k]); tpts.push([...q]);
+      const [tz, tx, ty] = WRENCH_THUMB[j]; R = mul(R, rot([tx, ty, tz])); }
+    tpts.push(q.map((v, k) => v + mv(R, [-0.0033, -0.0245, 0.0073])[k]));
+    const tsegs = [0, 1, 2].map(j => segD(tpts[j], tpts[j + 1]));
+    assert.ok(tsegs[1] > 0.0075 && tsegs[1] < 0.012,
+      `wrench thumb proximal crosses/floats shaft ${tsegs[1]}`);
+    assert.ok(tsegs[2] > 0.0075 && tsegs[2] < 0.012,
+      `wrench thumb distal crosses/floats shaft ${tsegs[2]}`);
+    worst.wrenchThumb = { segMm: tsegs.map(v => +(v * 1000).toFixed(1)),
+      tipMm: +(boxD(tpts[3]) * 1000).toFixed(1) };
   }
 }
 console.log('clips PASS', JSON.stringify(worst));
