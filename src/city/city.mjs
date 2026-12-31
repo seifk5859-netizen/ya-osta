@@ -597,14 +597,31 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   // 512x512 جودة 76 (~27KB). لحد ما يحمل، ولو فشل، اللون السادة هو
   // البديل بلا كسر. نفس الـInstancedMesh: صفر draw calls إضافية.
   const awningMat = std({ roughness: .85 });
-  if (typeof document !== 'undefined' && THREE.TextureLoader) {
+  // تأجيل أصول المحلات (أمر أداء رفاعي seq501، توزيع سماح): داخليات
+  // ~248KB + مظلات ~27KB لا تُطلب أثناء بناء المدينة/البداية، بل عند أول
+  // خمول أو أول تفاعل أيهما أسبق (سقف 4 ثوانٍ)، والبديل الإجرائي/السادة
+  // ظاهر لحد وصولها ولو فشلت. لا حبس للخيط الرئيسي ولا شاشة سوداء.
+  const deferShopTex = load => {
+    if (typeof document === 'undefined' || !THREE.TextureLoader) return;
+    let done = false;
+    const go = () => { if (!done) { done = true; load(); } };
+    if (typeof requestIdleCallback === 'function')
+      requestIdleCallback(go, { timeout: 4000 });
+    else setTimeout(go, 1500);
+    if (typeof addEventListener === 'function') {
+      addEventListener('pointerdown', go, { once: true, passive: true });
+      addEventListener('keydown', go, { once: true });
+    }
+  };
+  deferShopTex(() => {
     const url = new URL('../../assets/textures/shop-awning.webp', import.meta.url).href;
     new THREE.TextureLoader().load(url, tex => {
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       awningMat.map = tex; awningMat.needsUpdate = true;
-    }, undefined, () => {});
-  }
+      group.userData.shopAwningTex = 'webp';
+    }, undefined, () => { group.userData.shopAwningTex = 'plain-fallback'; });
+  });
   inst(boxGeo, awningMat, awningMats, { colors: awningColors, shadow: true });
   inst(new THREE.CylinderGeometry(.8, .8, 1.4, 8), std({ color: 0x222222, roughness: .9 }), tankMats, { parent: detail });
   inst(new THREE.CylinderGeometry(.55, .55, .08, 10), std({ color: 0xe8e8e8, roughness: .8 }), dishMats, { parent: detail });
@@ -1164,7 +1181,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
       // (~248KB). الـcanvas الإجرائي يفضل ظاهرًا كبديل لحد ما الـWebP
       // يحمل، ولو فشل التحميل يفضل البديل بلا كسر. نفس الـMesh والمادة:
       // صفر draw calls ومثلثات إضافية، وذاكرة GPU نفس أبعاد الـcanvas.
-      if (typeof document !== 'undefined' && THREE.TextureLoader) {
+      deferShopTex(() => {
         const url = new URL('../../assets/textures/shop-interiors.webp', import.meta.url).href;
         new THREE.TextureLoader().load(url, tex => {
           tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -1172,7 +1189,7 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
           glassMat.needsUpdate = true;
           group.userData.shopInteriorTex = 'webp';
         }, undefined, () => { group.userData.shopInteriorTex = 'canvas-fallback'; });
-      }
+      });
       const glassMesh = add(new THREE.Mesh(geo, glassMat), glassPanels.length * 12);
       glassMesh.receiveShadow = true; glassMesh.matrixAutoUpdate = false;
       group.userData.glassMat = glassMat; // لرفع التوهج ليلًا من المضيف
