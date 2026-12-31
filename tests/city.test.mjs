@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -251,8 +251,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     `annexes ${city.stats.irregularAnnexes}/${city.stats.irregularAnnexPlanned}`);
   assert.ok(city.stats.diagonalAlleySegs > 30,
     `alley segs ${city.stats.diagonalAlleySegs}`);
+  // الحارات القطرية سطح quad بمثلثين (شريحة أداء+مدينة) لا صندوق 10.
   assert.equal(city.stats.irregularTris,
-    (city.stats.irregularAnnexes + city.stats.diagonalAlleySegs) * 10);
+    city.stats.irregularAnnexes * 10 + city.stats.diagonalAlleySegs * 2);
   assert.equal(city.plan.colliders.filter(k =>
     k.kind === 'annex' || k.kind === 'alley').length, 0);
   // واجهات أغنى في trim: 4 صناديق/مبنى بلا draw calls جديدة
@@ -288,7 +289,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   }
   assert.equal(city.plan.colliders.filter(k =>
     ['side-alley', 'cart', 'towel'].includes(k.kind)).length, 0);
-  assert.ok(city.stats.cityLifeTris > 3000 && city.stats.cityLifeTris % 10 === 0,
+  // الحارات البينية سطح quad بمثلثين فالمجموع لم يعد مضاعف 10.
+  assert.ok(city.stats.cityLifeTris > 1200 && city.stats.cityLifeTris < 3000,
     `cityLifeTris ${city.stats.cityLifeTris}`);
   // حياة trim الإضافية: كلها صناديق في خلايا قائمة بصفر draw
   // calls (سقوف 63/38 فوق هي الحكم) وبلا مصدّمات من أنواعها؛
@@ -302,7 +304,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.laundryCloths > 50, `laundry ${city.stats.laundryCloths}`);
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
-  assert.ok(city.stats.trimLifeTris > 2500 && city.stats.trimLifeTris % 10 === 0,
+  // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
+  assert.ok(city.stats.trimLifeTris > 1800,
     `trimLifeTris ${city.stats.trimLifeTris}`);
   assert.equal(city.plan.colliders.filter(k =>
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
@@ -330,6 +333,32 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.curbPaintSegs, 84);
   assert.equal(city.plan.colliders.filter(k =>
     ['fishing', 'railing-planter', 'curb-paint'].includes(k.kind)).length, 0);
+  // شريحة أداء+مدينة: بلاطات مسطحة سطح quad ملحوم في خلايا
+  // الفتحات (حارات قطرية/بينية + دهان رصيف + بلاط ركن) بصفر
+  // draw calls (سقوف 63/38 فوق هي الحكم)، وزينة شارع رئيسي
+  // وقعدات قهوة بمصدّماتها وحدها.
+  assert.equal(city.stats.flatQuadSegs, city.stats.diagonalAlleySegs +
+    city.stats.sideStreetSegs + city.stats.curbPaintSegs +
+    city.stats.cornerPaving);
+  assert.ok(city.stats.festoonStrings >= 5,
+    `festoon ${city.stats.festoonStrings}`);
+  assert.equal(city.stats.festoonPennants, city.stats.festoonStrings * 9);
+  assert.equal(city.stats.festoonTris,
+    city.stats.festoonStrings * 70 + city.stats.festoonPennants * 4);
+  assert.equal(city.plan.colliders.filter(k => k.kind === 'festoon').length, 0);
+  assert.ok(city.stats.ahwaSets > 0, `ahwa ${city.stats.ahwaSets}`);
+  const ahwa = city.plan.colliders.filter(k => k.kind === 'ahwa');
+  assert.equal(ahwa.length, city.stats.ahwaSets);
+  for (const k of ahwa) {
+    assert.equal(k.top, 1.1);
+    for (const sp of plan.shopSpots) // لا تغطي نقطة تفاعل أي محل
+      assert.ok(!(sp.x > k.minX && sp.x < k.maxX && sp.z > k.minZ && sp.z < k.maxZ),
+        `ahwa over shop ${sp.name}`);
+    for (const c of plan.roadCenters) { // ولا تنزل على الأسفلت
+      assert.ok(k.maxX <= c - 7 || k.minX >= c + 7, 'ahwa on vertical road');
+      assert.ok(k.maxZ <= c - 7 || k.minZ >= c + 7, 'ahwa on horizontal road');
+    }
+  }
   // انسكاب الضوء مخفي ابتدائيًا والمضيف يظهره عند الغسق.
   assert.equal(city.spillMesh.visible, false);
 });
@@ -512,4 +541,33 @@ test('عربيات كورنيش وفوط شاطئ: بين المقاعد وبر�
     assert.ok(tw.z > beach.shoreZ(tw.x) && tw.z < -203.9, 'فوطة بره الرمل');
   });
   assert.ok(life.towels.filter(t => t.cooler).length >= 8);
+});
+
+test('زينة شارع رئيسي: حبال مربوطة بواجهات متقابلة وخلوص فوق الطريق', () => {
+  const fest = planFestoon(plan);
+  assert.deepEqual(planFestoon(plan), fest); // حتمية بلا rnd
+  assert.ok(fest.strings.length >= 5, `strings ${fest.strings.length}`);
+  assert.equal(fest.pennants, fest.strings.length * 9);
+  for (const st of fest.strings) {
+    const west = plan.buildings.find(b => b.x === -19 && b.z === st.z);
+    const east = plan.buildings.find(b => b.x === 19 && b.z === st.z);
+    assert.ok(west && east, `حبل عائم عند z=${st.z}`);
+    // الطرفان على سطح الواجهة الجانبية فعلًا لا في الهواء
+    assert.ok(Math.abs(st.x0 - (west.x + west.w / 2)) < 1e-9);
+    assert.ok(Math.abs(st.x1 - (east.x - east.w / 2)) < 1e-9);
+    assert.ok(st.x0 < -7 && st.x1 > 7, 'الحبل لا يعبر الشارع كله');
+    // بره التقاطعات وخلوص أدنى علم فوق أي مركبة/بطل
+    for (const c of plan.roadCenters)
+      assert.ok(Math.abs(st.z - c) >= 19, `حبل عند تقاطع ${c}`);
+    assert.ok(st.minY >= 6.9, `تدلّي الحبل ${st.minY}`);
+    for (const pn of st.pennants)
+      assert.ok(pn.bottomY >= 6.2, `علم واطي ${pn.bottomY}`);
+    assert.equal(st.segments.length, 5);
+  }
+  // بذرة أخرى: لا حبل بلا عمارتين متقابلتين ولا انتهاكات خطة
+  const p2 = planCity(7);
+  for (const st of planFestoon(p2).strings)
+    assert.ok(p2.buildings.some(b => b.x === -19 && b.z === st.z) &&
+      p2.buildings.some(b => b.x === 19 && b.z === st.z));
+  assert.deepEqual(validatePlacement(p2), []);
 });

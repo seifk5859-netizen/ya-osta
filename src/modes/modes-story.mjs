@@ -703,7 +703,7 @@ export function chooseGoal(input = {}, prevKey = '') {
     return g(prep.training ? 'training' : 'prep', prep.label, prep.objective,
       prep.training ? 'تدريب الوردية اللي اخترته هو شغلانتك بين المشاوير'
         : 'المعاينة اللي اخترتها هي شغلانتك بين المشاوير',
-      prep, prep.kind === 'bus' ? '#ffb300' : '#4dd0e1');
+      prep, prep.kind === 'bus' ? '#ffb300' : prep.kind === 'motorcycle' ? '#ff7043' : '#4dd0e1');
   return g('waiting', 'مستني عرض',
     input.phoneDead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب'
       : '🚖 مستني عرض راكب أو دليفري على الموبايل…',

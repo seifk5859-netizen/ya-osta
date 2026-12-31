@@ -56,6 +56,9 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     loadKg: clamp(opts.loadKg, 0, classSpec.physics.mass_kg),
     skidding: false,
     overheated: false,
+    // Measured motion for body roll/pitch, passenger sway, grip load
+    // and tyre-scrub audio: signed, refreshed every substep below.
+    accel: 0, yawRate: 0, lateralAccel: 0,
   };
   v.fuelLiters = clampOr(opts.fuelLiters, 0, tankLiters(v), 20);
   v.overheated = v.engineTempC > 115;
@@ -280,6 +283,11 @@ function substep(v, input, dt) {
   const yawApplied = lateral > yawCap ? Math.sign(yawRate) * (yawCap / Math.max(speedAbs, 0.1)) : yawRate;
   v.heading = wrapAngle(v.heading + yawApplied * dt);
   if (v.skidding && !handbrake) v.speed *= 1 - 0.35 * dt;
+  // Actual signed accel (drive + brake + drag + skid scrub), not the
+  // pedal state: body pitch, passenger sway and grip load read this.
+  v.accel = clamp((v.speed - startSpeed) / dt, -12, 8);
+  v.yawRate = yawApplied;
+  v.lateralAccel = yawApplied * v.speed;
 
   v.x += Math.sin(v.heading) * v.speed * dt;
   v.z += Math.cos(v.heading) * v.speed * dt;
@@ -337,3 +345,80 @@ export function stepVehicle(v, input = {}, dt = STEP) {
 }
 
 export const kmh = (v) => Math.round(v.speed * 3.6);
+
+// ---- Body motion: sprung pitch/roll/heave, zero allocation ----
+// The host used to snap the taxi to a binary brake/gas pitch and an
+// instant steer*speed roll in the same frame the pedal moved: no
+// dive build-up, no settle overshoot, and a parked car with the
+// brake held sat nose-down forever. This is one underdamped spring
+// per axis (~1.4 Hz, zeta 0.35 — a soft Egyptian sedan on worn
+// dampers) driven by measured accel/lateralAccel, plus load sag.
+// State is mutated in place and returned: one object per vehicle,
+// no per-frame allocation, no new meshes/draws/triangles.
+// Sign contract matches the host mesh (rotation.set(pitch, heading,
+// roll), front = -Z): braking (accel<0) dives nose-down pitch>0,
+// accelerating squats pitch<0; turning with lateralAccel>0 rolls
+// the body outward roll<0. leanInto flips roll for motorcycles,
+// which lean into the turn instead of rolling out of it.
+export function createBodyMotion() {
+  return { pitch: 0, roll: 0, heave: 0,
+    pitchVel: 0, rollVel: 0, heaveVel: 0, accel: 0, lateralAccel: 0 };
+}
+const saneNum = (v, lo, hi) => clamp(
+  Number.isFinite(v) || v === Infinity || v === -Infinity ? v : 0, lo, hi);
+export function stepBodyMotion(m, input = {}, dt = STEP) {
+  const o = (input && typeof input === "object") ? input : {};
+  const accel = saneNum(o.accel, -12, 8);
+  const lateral = saneNum(o.lateralAccel, -14, 14);
+  const loadKg = saneNum(o.loadKg, 0, 1500);
+  m.accel = accel; m.lateralAccel = lateral;
+  const pitchT = clamp(-accel * 0.0045, -0.035, 0.04);
+  const rollT = o.leanInto
+    ? clamp(lateral * 0.045, -0.42, 0.42)
+    : clamp(-lateral * 0.0055, -0.05, 0.05);
+  // Sag: a seated passenger (~75 kg) drops the body ~3 mm, a full
+  // load ~16 mm; dive/squat and cornering compress it a little more.
+  const heaveT = clamp(-loadKg * 0.00004
+    - Math.abs(accel) * 0.0012 - Math.abs(lateral) * 0.0006, -0.03, 0);
+  let remaining = dt === Infinity ? 0.25 : clamp(dt, 0, 0.25);
+  // Semi-implicit Euler at <=16 ms slices: stable and identical
+  // enough across 30/60/120 Hz hosts, hitch-proof at 0.25 s.
+  while (remaining > 1e-9) {
+    const h = Math.min(0.016, remaining); remaining -= h;
+    m.pitchVel += ((pitchT - m.pitch) * 77 - m.pitchVel * 6.2) * h;
+    m.pitch += m.pitchVel * h;
+    m.rollVel += ((rollT - m.roll) * 77 - m.rollVel * 6.2) * h;
+    m.roll += m.rollVel * h;
+    m.heaveVel += ((heaveT - m.heave) * 121 - m.heaveVel * 11) * h;
+    m.heave += m.heaveVel * h;
+  }
+  // Hard caps: a corrupt state can never flip the body on screen.
+  m.pitch = saneNum(m.pitch, -0.06, 0.07);
+  m.roll = saneNum(m.roll, o.leanInto ? -0.5 : -0.08, o.leanInto ? 0.5 : 0.08);
+  m.heave = saneNum(m.heave, -0.04, 0.01);
+  return m;
+}
+
+// ---- Ackermann front-wheel angles ----
+// Both front pivots used to get the same steer angle, so the inner
+// tyre scrubbed sideways through every tight turn. Real geometry:
+// the inner wheel turns more. steerRad is the bicycle-model angle
+// (positive = wheels point to the car's left, host pivot rotation.y
+// sign), wheelbase/track in metres. `out` is reused by the host so
+// the per-frame call allocates nothing. At full lock (0.55 rad,
+// 2.7 m wheelbase, 1.6 m track) inner/outer split is ~0.72/0.45 rad
+// before the 0.65 rad mechanical cap.
+export function ackermannAngles(steerRad, wheelbase = 2.7, track = 1.6, out = {}) {
+  const s = saneNum(steerRad, -0.7, 0.7);
+  const wb = clamp(Number.isFinite(wheelbase) ? wheelbase : 2.7, 0.8, 6);
+  const tr = clamp(Number.isFinite(track) ? track : 1.6, 0.2, 2.6);
+  if (Math.abs(s) < 1e-6) { out.left = 0; out.right = 0; return out; }
+  const radius = wb / Math.tan(Math.abs(s)); // to rear-axle centre
+  const inner = Math.min(0.65, Math.atan(wb / Math.max(0.4, radius - tr / 2)));
+  const outer = Math.atan(wb / (radius + tr / 2));
+  const sign = Math.sign(s);
+  // Positive steer points the wheels left: left wheel is inner.
+  out.left = sign * (s > 0 ? inner : outer);
+  out.right = sign * (s > 0 ? outer : inner);
+  return out;
+}

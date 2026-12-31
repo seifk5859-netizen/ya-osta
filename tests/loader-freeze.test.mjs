@@ -32,7 +32,8 @@ assert.doesNotMatch(html, /if \(heroMode === 'foot'\) \{ const h0 = heroPos\(\)/
 assert.match(html, /repeatByKey/);
 assert.match(html, /old\.count\+\+/);
 assert.match(html, /frameFaultCounts/);
-assert.match(html, /initialQuality = coarsePointer \? \(savedQuality === 'high' \? 'high' : 'low'\)/);
+assert.match(html, /initialQuality = coarsePointer \? \(\['high','medium'\]\.includes\(savedQuality\) \? savedQuality : 'low'\)/); // lensFix151 + مراجعة r151: medium واعية محفوظة، فاسدة تسقط low
+assert.match(html, /if \(!\['low', 'medium', 'high'\]\.includes\(savedQuality\)\) savedQuality = null/);
 assert.match(html, /planHostTraffic\(trafficGraph, initialQuality === 'low' \? 10 : 16/);
 assert.match(html, /t\.mesh\.visible = dx\*dx \+ dz\*dz < carR\*carR/);
 assert.match(html, /طاقتك صفر/);

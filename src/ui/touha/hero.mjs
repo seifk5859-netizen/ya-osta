@@ -133,6 +133,10 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
   const outArm = armAngles(shoulder(1), rimOut, [0.55, -1, -0.30], chestM);
   const thr = clamp(o.throttle ?? 0, 0, 1), brk = clamp(o.brake ?? 0, 0, 1);
   const clu = clamp(o.clutch ?? 0, 0, 1);
+  /* قبضة تشد مع حمل الملف/الفرملة: المضيف يمرر gripLoad من التسارع
+     الجانبي المقاس، فالأصابع تلف أغلق على الأنبوب والإبهام يقابل
+     أقوى بدل قبضة تمثال ثابتة في ملف جامد وطريق مستقيم سواء. */
+  const gripLoad = clamp(o.gripLoad ?? 0, 0, 1);
   return {
     wheel: s * 2.4,
     hipsY: 0.94,
@@ -153,7 +157,9 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
     wristIn: inArm.wrist, wristOut: outArm.wrist,
     elbowIn: inArm.elbow, elbowOut: outArm.elbow,
     reachErrorIn: inArm.reachError, reachErrorOut: outArm.reachError,
-    gearBlend: g,
+    gearBlend: g, gripLoad,
+    curlScale: 0.94 + gripLoad * 0.16, // 0.94 مرتاحة .. 1.10 شادة
+    thumbScale: 0.9 + gripLoad * 0.25,
   };
 }
 
@@ -198,6 +204,12 @@ export function makeHero(THREE) {
   return hero;
 }
 
+const WHEEL_GRIP = [[0.74,0.94,0.54],[0.82,1.02,0.60],[0.90,1.10,0.66],[0.98,1.18,0.72]];
+const GEAR_GRIP = [[0.62,0.72,0.42],[0.70,0.80,0.48],[0.78,0.88,0.54],[0.86,0.96,0.60]];
+const THUMB_GRIP = [0.42, 0.46, 0.30];
+const wheelGrip = WHEEL_GRIP.map(f => [...f]);
+const gearGrip = GEAR_GRIP.map(f => [...f]);
+const thumbScratch = [...THUMB_GRIP];
 export function poseHeroDrive(hero, steer = 0, gearT = 0, opts = {}) {
   const b = hero.userData.bones, a = driveAngles(steer, gearT, opts);
   resetBones(b);
@@ -220,12 +232,16 @@ export function poseHeroDrive(hero, steer = 0, gearT = 0, opts = {}) {
   b.handL.rotation.z = 0.30 * (1 - a.gearBlend);
   b.handR.rotation.x = -0.35; b.handR.rotation.z = -0.30;
   // قبضة طارة أغلق: عقلات وسطى/بعيدة تلف حوالين أنبوب ~32مم
-  // والخنصر الأقصر يثني أكثر، وإبهام يقابل فوق وجه الطارة لا جنبها
-  const wheelGrip = [[0.74,0.94,0.54],[0.82,1.02,0.60],[0.90,1.10,0.66],[0.98,1.18,0.72]];
-  curlHand(b, 'R', wheelGrip, [0.42,0.46,0.30]);
-  const gearGrip = [[0.62,0.72,0.42],[0.70,0.80,0.48],[0.78,0.88,0.54],[0.86,0.96,0.60]];
-  curlHand(b, 'L', wheelGrip.map((f, i) => f.map((v, j) =>
-    v + (gearGrip[i][j] - v) * a.gearBlend)), [0.42,0.46,0.30]);
+  // والخنصر الأقصر يثني أكثر، وإبهام يقابل فوق وجه الطارة لا جنبها.
+  // خدش ثابت معاد استعماله: صفر مصفوفات جديدة كل فريم.
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const w = WHEEL_GRIP[i][j] * a.curlScale; // قبضة تشد مع حمل الملف
+    wheelGrip[i][j] = w;
+    gearGrip[i][j] = w + (GEAR_GRIP[i][j] - w) * a.gearBlend;
+  }
+  for (let j = 0; j < 3; j++) thumbScratch[j] = THUMB_GRIP[j] * a.thumbScale;
+  curlHand(b, 'R', wheelGrip, thumbScratch);
+  curlHand(b, 'L', gearGrip, thumbScratch);
   return a;
 }
 

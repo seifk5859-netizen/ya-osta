@@ -304,7 +304,7 @@ check("أصوات يتيمة محذوفة لا ترجع", eng.sfx("wiper") === f
     "gearGrind", "belt", "key", "passengerIn", "fare", "fuelStart",
     "fuelDone", "slidingDoor", "reverseBeep", "handbrake", "passBy",
     "carryLift", "carrySet", "carrySlosh", "strapCreak", "repair",
-    "eat", "chargePlug"];
+    "eat", "chargePlug", "tyreScrub"];
   const orphans = names.filter(nm => !host.includes(`'${nm}'`));
   check(`لا صوت يتيم: ${names.length} اسمًا كلها بأحداث مضيف`, orphans.length === 0);
   for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug"])

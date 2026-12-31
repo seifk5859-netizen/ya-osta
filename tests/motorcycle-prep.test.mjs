@@ -2,11 +2,15 @@
 // Motorcycle honesty: driving is prep only; surveying a chosen courier
 // route in the taxi is the playable preparation, points on the real road
 // network, choice + progress + completion saved, reward first time only.
-import { onRoadNetwork } from "../src/modes/modes-story.mjs";
+import { readFileSync } from "node:fs";
+import { onRoadNetwork, chooseGoal } from "../src/modes/modes-story.mjs";
 import { MOTORCYCLE_MODE, MOTORCYCLE_ROUTES, motorcycleRouteMeters,
   motorcycleSurveyReward, validateMotorcycleData, sanitizeMotorcyclePrep,
   chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText,
-  motorcycleDoneCount, checkMotorcycleArrival, motorcyclePrepProgress }
+  motorcycleDoneCount, checkMotorcycleArrival, motorcyclePrepProgress,
+  motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining,
+  stepMotorcycleTraining, motorcycleDwellSec, motorcycleTrainBudgetSec,
+  motorcycleTrainDoneCount, motorcycleStatusText }
   from "../src/modes/motorcycle-prep.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -90,13 +94,89 @@ check("saved prep round-trips through sanitize",
 const fresh = motorcyclePrepProgress({});
 check("fresh motorcycle prep is 0% and not ready", fresh.pct === 0 && !fresh.ready);
 const ready = motorcyclePrepProgress(
-  { trips: 99, rating: 5, familyDays: 9, routesDone: 2 });
+  { trips: 99, rating: 5, familyDays: 9, routesDone: 2, trainDone: 1 });
 check("prep can complete without claiming driving playable",
   ready.ready && ready.pct === 100 && /السواقة نفسها لسه/.test(ready.nextText));
 check("prep survives garbage stats",
   motorcyclePrepProgress({ trips: "x", rating: NaN }).pct === 0);
 check("nextText names one next step",
   /الخطوة الجاية/.test(motorcyclePrepProgress({}).nextText));
+check("prep not ready until a training shift is done too",
+  !motorcyclePrepProgress({ trips: 99, rating: 5, familyDays: 9, routesDone: 2 }).ready &&
+  ready.total === 5);
+
+// --- training shift: stage 2 after survey, in the taxi, honest ---
+let tr = sanitizeMotorcyclePrep({ done: { "medicine-market": 1 } });
+check("training locked before survey, unlocked after",
+  !motorcycleTrainingUnlocked(sanitizeMotorcyclePrep(null), "medicine-market") &&
+  startMotorcycleTraining(sanitizeMotorcyclePrep(null), "medicine-market") === null &&
+  motorcycleTrainingUnlocked(tr, "medicine-market"));
+check("saved training without prior survey is rejected as corrupt",
+  sanitizeMotorcyclePrep({ train: { id: "medicine-market", idx: 1 } }).train === null);
+tr = startMotorcycleTraining(tr, "medicine-market");
+check("training target is pickup, labelled not-motorcycle-driving, budget shown",
+  motorcycleTarget(tr).training && motorcycleTarget(tr).index === 0 &&
+  /مش سواقة موتوسيكل/.test(motorcycleTarget(tr).objective) &&
+  motorcycleTarget(tr).objective.includes(motorcycleTrainBudgetSec(med) + "ث"));
+check("survey arrival does not double-register during training",
+  !checkMotorcycleArrival(tr, med.fromPoint, 0).advanced);
+let step = stepMotorcycleTraining(tr, med.fromPoint, 0, 0.5);
+check("handling dwell accumulates only while stopped at pickup",
+  !step.event && step.dwellPct > 0 && step.state.train.dwell === 0.5);
+step = stepMotorcycleTraining(step.state, med.fromPoint, 3, 0.5);
+check("moving mid-dwell resets the handling clock", step.state.train.dwell === 0);
+tr = step.state;
+let r3; do { r3 = stepMotorcycleTraining(tr, med.fromPoint, 0, 0.5); tr = r3.state; } while (!r3.event);
+check("pickup handling loads the parcel, target becomes dropoff",
+  r3.event === "loaded" && motorcycleTarget(tr).index === 1 &&
+  motorcycleDwellSec(med, "pickup") > motorcycleDwellSec(med, "dropoff"));
+r3 = stepMotorcycleTraining(tr, { x: 0, z: 0 }, 10, 0.1, { harsh: true }); tr = r3.state;
+check("harsh braking damages fragile parcel condition",
+  r3.event === "harsh" && tr.train.condition === 90);
+check("harsh braking counted once per 1.5s, not per frame",
+  stepMotorcycleTraining(tr, { x: 0, z: 0 }, 10, 0.016, { harsh: true }).event === "" &&
+  stepMotorcycleTraining(tr, { x: 0, z: 0 }, 10, 0.016, { harsh: true }).state.train.condition === 90);
+do { r3 = stepMotorcycleTraining(tr, med.toPoint, 0, 0.5); tr = r3.state; } while (!r3.event);
+check("training pays half planned fare x condition on time, first time only",
+  r3.completed && r3.rewardEgp === Math.round(med.payEgp * 0.5 * 0.9) &&
+  tr.trainDone["medicine-market"] === 1 && tr.train === null &&
+  motorcycleTrainDoneCount(tr) === 1 && /سواقة الموتوسيكل نفسها لسه/.test(r3.message));
+// repeat late: elapsed beyond budget cuts reward, repeat pays nothing anyway
+tr = startMotorcycleTraining(tr, "medicine-market");
+tr = { ...tr, train: { ...tr.train, elapsed: motorcycleTrainBudgetSec(med) + 30 } };
+do { r3 = stepMotorcycleTraining(tr, med.fromPoint, 0, 0.5); tr = r3.state; } while (!r3.event);
+do { r3 = stepMotorcycleTraining(tr, med.toPoint, 0, 0.5); tr = r3.state; } while (!r3.event);
+check("repeat late training progresses, pays nothing, says late",
+  r3.completed && r3.rewardEgp === 0 && /متأخر/.test(r3.message) &&
+  tr.trainDone["medicine-market"] === 2);
+check("cancel training keeps survey progress; status shows both allowances",
+  cancelMotorcycleTraining(startMotorcycleTraining(tr, "medicine-market"))
+    .done["medicine-market"] === 1 &&
+  /بدلات تدريب موتوسيكل/.test(motorcycleStatusText(tr)));
+check("training round-trips through sanitize (save/load)",
+  (() => { const live = startMotorcycleTraining(tr, "medicine-market");
+    const back = sanitizeMotorcyclePrep(JSON.parse(JSON.stringify(live)));
+    return back.train.id === "medicine-market" && back.trainDone["medicine-market"] === 2; })());
+check("goal arbiter: moto training goal orange with reason",
+  (() => { const g = chooseGoal({ started: true, fuel: 80, energy: 100, damage: 0,
+      prepTarget: motorcycleTarget(startMotorcycleTraining(tr, "medicine-market")) });
+    return g.key === "training" && g.color === "#ff7043" && g.reason.length > 5; })());
+
+// --- UI wiring mobile + desktop ---
+const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+check("moto training buttons both surfaces, locked reason announced",
+  index.includes("trainMoto(route.id)") && index.includes("motoTrainId") &&
+  index.includes("buildMotoChoices('motoChoices')") &&
+  index.includes("buildMotoChoices('motoChoicesPhone')") &&
+  index.includes("تدريب وردية الموتوسيكل يفتح بعد ما تعاين المسار الأول") &&
+  index.includes("مش سواقة موتوسيكل"));
+check("moto training loop wired with harsh braking + reward ledger",
+  index.includes("stepMotorcycleTraining(game.motoPrep") &&
+  index.includes("بدل تدريب وردية موتوسيكل") &&
+  index.includes("motorcycleStatusText(game.motoPrep)"));
+check("one training at a time across bus/truck/moto",
+  index.includes("cancelTraining(game.prep); // تدريب واحد جارٍ بس") &&
+  index.includes("cancelMotorcycleTraining(game.motoPrep); // تدريب واحد جارٍ بس"));
 
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

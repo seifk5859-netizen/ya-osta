@@ -240,15 +240,14 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
     `draws ${total.drawCalls} > ${LOW_BUDGET.drawCalls}`);
   assert.ok(total.triangles <= LOW_BUDGET.triangles,
     `tris ${total.triangles} > ${LOW_BUDGET.triangles}`);
-  // Regression ceilings with headroom over the measured 63 / 113,844
-  // (night10 perf-city slice: was 63 / 116,024 at 49e5cce; trim
-  // and sidewalk boxes lost their bottom face (10 tris, visible
-  // undersides back as quads in existing opening cells / stone
-  // merge), palm heart octahedron, offset
-  // by fishing rods / railing planters / main-street curb paint
-  // in existing trim cells).
+  // Regression ceilings with headroom over the measured 63 / 112,882
+  // (perf-city slice over r151 c9eb761: was 63 / 113,920; flat
+  // slabs became top quads welded into opening cells, palm heart
+  // octahedron -> tetrahedron, buried stone caps dropped, offset
+  // by main-street festoon strings and cafe sidewalk sets in
+  // existing trim/opening cells, zero new draw calls).
   assert.ok(total.drawCalls <= 63, `draws regressed: ${total.drawCalls}`);
-  assert.ok(total.triangles <= 115_000, `tris regressed: ${total.triangles}`);
+  assert.ok(total.triangles <= 113_500, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
