@@ -237,7 +237,7 @@
 
   /* r184 seq874/891/893: عداد لا يدفن تحت عنقود اللمس ولا يركب أزرار التوجيه، وبداية لاندسكيب مضغوطة فعلًا */
   @media (max-width:640px) and (min-height:421px){#speed{top:calc(186px + env(safe-area-inset-top,0px));width:88px;min-height:88px;padding:5px 4px}#speedVal{font-size:30px}#needle{height:30px}#gearGate{width:50px;height:26px}#rpmWrap{height:11px}}
-  @media (max-height:420px) and (orientation:landscape){#speed{width:76px;min-height:76px;padding:4px 3px}#speedVal{font-size:23px}#needle{height:24px}#gearGate{width:46px;height:23px}#gearVal{font-size:17px!important}#rpmWrap{height:9px;margin-top:3px}#wheelHud{width:84px;height:84px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}#start .card{padding:12px 18px;gap:7px}#start h1{font-size:24px}#startBtn{min-height:56px;font-size:19px;padding:10px 30px}}
+  @media (max-height:420px) and (orientation:landscape){#speed{width:76px;min-height:76px;padding:4px 3px}#speedVal{font-size:23px}#needle{height:24px}#gearGate{width:46px;height:23px}#gearKnob{left:18px;top:6.5px;width:10px;height:10px} /* r185 مقبض الفتيس جوه بوابة اللاندسكيب 46x23: كان left25/14px فيخرج ل55 و30 عند أقصى خانة */#gearVal{font-size:17px!important}#rpmWrap{height:9px;margin-top:3px}#wheelHud{width:84px;height:84px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}#handL{transform-origin:calc(50% + 34px) 50%}#handR{transform-origin:calc(50% - 34px) 50%} /* r185 محور إيدين الطارة ل84px لاندسكيب: كان 43/60 فينفصلن عن الطوق حتى 48.9px */#start .card{padding:12px 18px;gap:7px}#start h1{font-size:24px}#startBtn{min-height:56px;font-size:19px;padding:10px 30px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -246,8 +246,8 @@
 <body>
 <!-- r92 لوحة تشخيص/لوج (سيف 2026-12-31): قياسات حية وأحداث قابلة للنسخ من موبايله نفسه،
      تشتغل من أول لحظة قبل شاشة التحميل فتمسك فشل 18% وتجميد الأزرار بسببهم الحقيقي -->
-<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:48px;min-width:48px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation"><!-- diagTouch114 زر اللوج كان 40px وحده تحت معيار 48px لباقي أزرار اللعبة والتشخيص -->🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
-<div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:none;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
+<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:48px;min-width:48px;font:700 14px 'YaOsta Arabic',system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation"><!-- diagTouch114 زر اللوج كان 40px وحده تحت معيار 48px لباقي أزرار اللعبة والتشخيص -->🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
+<div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:none;flex-direction:column;gap:8px;font-family:'YaOsta Arabic',system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
     <b style="color:#ffd54f;font-size:16px">🧾 لوحة التشخيص</b>
     <span id="yaDiagBuild" dir="ltr" style="font-size:12px;opacity:.75">build ?</span>
@@ -969,7 +969,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r184 · 2026-12-31'; // r182 داخلية ميكروباص من 26م + حذف راكب موتوسيكل مكرر فوق r181
+const BUILD_STAMP = 'build r185 · 2026-12-31'; // r182 داخلية ميكروباص من 26م + حذف راكب موتوسيكل مكرر فوق r181
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');

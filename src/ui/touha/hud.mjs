@@ -59,7 +59,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-apps button[data-app="messages"]{background:linear-gradient(160deg,#26c6da,#006064)}
 #touha-phone .tp-apps button[data-app="delivery"]{background:linear-gradient(160deg,#ab47bc,#4a148c)}
 #touha-phone .tp-apps button[data-app="settings"]{background:linear-gradient(160deg,#78909c,#263238)}
-#touha-phone .tp-apps button[aria-pressed="true"]{outline:3px solid #fff;outline-offset:-3px;transform:scale(1.04);box-shadow:0 0 0 3px #ffb300,0 8px 18px #0009} /* r184 التطبيق المفتوح كان يفقد لونه بـbackground:inherit فيبقى شفافًا غامقًا؛ لونه يفضل وحلقة بيضا وكهرماني تعلّمه */
+#touha-phone .tp-apps button[aria-pressed="true"]{color:#fff;outline:3px solid #fff;outline-offset:-3px;transform:scale(1.04);box-shadow:0 0 0 3px #ffb300,0 8px 18px #0009} /* r184 التطبيق المفتوح كان يفقد لونه بـbackground:inherit فيبقى شفافًا غامقًا؛ لونه يفضل وحلقة بيضا وكهرماني تعلّمه */
 #touha-phone button{min-height:48px;min-width:48px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;
  background:#10151ab8;color:#fff;font-size:calc(14px*var(--tp-text,1));font-weight:700;padding:8px 6px;position:relative} /* r76 زر تطبيق داكن فوق خلفية الصورة لا أبيض شفاف يضيع على سما فاتحة */
 #touha-phone button[aria-pressed="true"]{background:#ffb300;color:#1a1200}
@@ -517,7 +517,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!banner.hidden && offerKey && offerKey !== announcedOfferKey) { setAttr(banner, 'aria-live', 'polite'); announcedOfferKey = offerKey; }
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
-    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)} — فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'}`; // تعليمة كيبورد لا تظهر للاعب لمس
+    if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ' — وفي عرض تاني مستني ⏳' : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
       if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');

@@ -102,7 +102,7 @@ export function createHeroController(opts = {}) {
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
       mode = next; try { touch?.clearRunLatch?.(); } catch {} // r72 لاتش جري لا ينجو من القيادة ويبعث بعد النزول
-      try { hero._hitLatch = false; if (mode === 'drive') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
+      try { hero._hitLatch = false; if (mode !== 'foot') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
       if (mode === 'foot') gearLeft = 0; else { doorLeft = 0; strap = false; } // ركوب ينهي الباب والحزام، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },

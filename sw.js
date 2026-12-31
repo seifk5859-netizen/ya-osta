@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r184-2026-12-31';
+const BUILD = 'r185-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -158,6 +158,7 @@ self.addEventListener('install', (event) => {
       await caches.delete(CACHE).catch(() => {});
       throw err;
     }
+    try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'default'); if (three.ok) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
     await self.skipWaiting();
   })());
 });

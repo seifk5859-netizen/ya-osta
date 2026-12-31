@@ -646,7 +646,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.03 : 0.016, gain: on181 ? 0.11 : 0.05, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 2.2, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.03 : 0.022, gain: on181 ? 0.11 : 0.085, type: 'bandpass', freq: on181 ? 2400 : 1650, q: 2.2, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
       } else if (name === 'key') { // مفتاح/ريموت: بيب قصير مزدوج أو لا شيء
         if (maxVoices >= 2 && active + fading + 2 > maxVoices + 2) return false; // r149 سقف soft بعد priorityRoom // r66 نصف صوت بلا ختم خنق ممنوع
