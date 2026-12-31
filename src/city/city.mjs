@@ -2709,7 +2709,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             hh ^= hh >>> 13; hh = Math.imul(hh, 0xC2B2AE35); hh ^= hh >>> 16;
             const jx = ((hh >>> 0) % 25 - 12) / 100;
             const sc = .94 + ((hh >>> 5) % 13) / 100;
-            const bot = gy - gh / 2, h2 = gh * sc;
+            const bot = gy - gh / 2, h2 = cs === 1 ? Math.min(gh * sc, 1.40 - bot) : gh * sc; // سقف فعلي بعد القياس: قمة <=1.40 تحت حافة الشيش 1.42
             put(b, u + fx * W * bayC / .4 + jx, bot + h2 / 2, .115, gw * sc, h2, .12, sil(gc)); // عمق .12م: ظهر .055 أمام الزجاج ووجه .175 خلف الشيش .215 // fx مع عرض الباية الوسطى
           });
           // بضاعة البايتين الجانبيتين (سماح): عنصر قائم يسارًا وكومة منخفضة
@@ -2802,16 +2802,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           b.x + dirB[0] * (frontB + nn) + tanB[0] * (uB + off),
           yy,
           b.z + dirB[1] * (frontB + nn) + tanB[1] * (uB + off)];
+        const csB = closedState(b, shop.kind);
+        const dimB = csB === 2 ? .82 : csB === 1 ? .92 : 1;
+        const nightB = csB === 2 ? 0 : csB === 1 ? .12 : .35; // توهج كهرماني مخفف لا 1
         const bgC = C(shop.signBg), fgC = C(shop.signFg);
-        const bgRgb = [bgC.r, bgC.g, bgC.b], fgRgb = [fgC.r, fgC.g, fgC.b];
+        const bgRgb = [bgC.r * dimB, bgC.g * dimB, bgC.b * dimB];
+        const fgRgb = [fgC.r * dimB, fgC.g * dimB, fgC.b * dimB];
         for (const side of [-1, 1]) {
           openingQuads.push(
             [P(.3, 2.6, side * .04), P(1.45, 2.6, side * .04),
              P(1.45, 3.95, side * .04), P(.3, 3.95, side * .04),
-             bgRgb, [tanB[0] * side, 0, tanB[1] * side]],
+             bgRgb, [tanB[0] * side, 0, tanB[1] * side], nightB],
             [P(.5, 3.05, side * .055), P(1.25, 3.05, side * .055),
              P(1.25, 3.5, side * .055), P(.5, 3.5, side * .055),
-             fgRgb, [tanB[0] * side, 0, tanB[1] * side]]);
+             fgRgb, [tanB[0] * side, 0, tanB[1] * side], nightB]);
         }
         put(b, uB, 4.05, .72, .07, .07, 1.44, frameC); // ذراع تعليق للواجهة
         shopBladeSigns++;
@@ -3352,7 +3356,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
-        night.push(nightF); // الجوانب والظهر مع الوجه: لا توهج حواف لمقفول
+        night.push(bn.getZ(i) > .5 ? nightF : 0); // وجه القراءة بس يتوهج؛ الجوانب والظهر مطفية
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
           uv.push(u0 + (.01 + bu.getX(i) * .98) / 2, vTop - (.01 + (1 - bu.getY(i)) * .98) / 16); // هامش UV ضد تسرب الصف المجاور
           col.push(tint[0], tint[1], tint[2]);
@@ -3394,7 +3398,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
             const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(qb);
             nor.push(n.x, n.y, n.z);
-            night.push(nightF);
+            night.push(bx.blade && Math.abs(bn.getZ(i)) > .5 ? nightF : 0); // الذراع والحواف مطفية
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
               const uu = bu.getX(i); // UV الصندوق غير معكوسة أصلًا على -z؛ القلب كان يصنع المرآة (سماح 14:00)
               uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 8);
