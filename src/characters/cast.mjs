@@ -13,10 +13,10 @@ import { makePerson } from './person.mjs';
 
 export const CAST = Object.freeze({
   mother: { name: 'الأم', opts: { faceW: 1.06, jawW: 1.04, noseW: 1.02, browT: 0.85, eyeGap: 1.02, height: 1.58, build: 1.22, skin: 0xb07d5f,
-    shirt: 0x175050, pants: 0x3b332e, shoe: 0x5a3a28, hijab: 0xa84357,
+    shirt: 0x175050, pants: 0x3b332e, shoe: 0x33261e, hijab: 0xa84357,
     robe: 0x1c1c1e, longSleeve: // عباية سوداء يومية لا روب ملون مكرر (09:27)
      true } }, // فصل قيمة حجاب/عباية Δ12 لا صبغة فقط (seq627)
-  father: { name: 'الأب', opts: { faceW: 1.03, jawW: 1.08, noseW: 1.1, browT: 1.25, eyeGap: 0.98, height: 1.70, build: 1.20, skin: 0xa9764f,
+  father: { name: 'الأب', opts: { faceW: 1.03, jawW: 1.08, noseW: 1.02, browT: 1.25, eyeGap: 1.03, height: 1.70, build: 1.20, skin: 0xa9764f,
     shirt: 0x67784f, pants: 0x5b4632, shoe: 0x2b211a, hair: 0x8f8f8a, // زيتوني لا يطابق جلابية الحاج (08:57)
     beard: 0x9a9a94, longSleeve: true } },
   sister: { name: 'الأخت', opts: { faceW: 1.01, jawW: 0.84, noseW: // وش قلب (10:27)
@@ -31,15 +31,15 @@ export const CAST = Object.freeze({
     shirt: 0x9a8f7a, pants: 0x6b6257, shoe: 0x4a3220, hair: 0xb0aca0,
     robe: 0x5a6570, cap: 0x4a3826, beard: // جلد/جلابية لا يندمجان (09:12)
      0xa39a88, longSleeve: true } }, // طاقية أغمق من الجلابية (08:57)
-  hagg_mahmoud: { name: 'الحاج محمود', opts: { faceW: 0.93, jawW: 0.88, noseW: 1.08, browT: 1.2, eyeGap: 0.97, height: 1.69, build: 0.82, // نحافة شيخوخة (08:42)
+  hagg_mahmoud: { name: 'الحاج محمود', opts: { faceW: 0.96, jawW: 0.91, noseW: 1.08, browT: 1.35, eyeGap: 0.97, height: 1.69, build: 0.82, // نحافة شيخوخة (08:42)
     skin: 0xa9714b, shirt: 0xa89a7c, pants: 0xc2bba9, shoe: 0x5c3a21,
     hair: 0x9d988e, robe: 0xa89a7c, cap: 0xe9e3d3, beard: 0xf4f1e8, // لحية بيضاء فوق جلابية أغمق (09:12) // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
-  umm_karim: { name: 'أم كريم', opts: { faceW: 1.08, jawW: 1.06, noseW: 1.05, browT: 0.9, eyeGap: 1.0, height: 1.65, build: 1.08,
+  umm_karim: { name: 'أم كريم', opts: { faceW: 1.08, jawW: 1.06, noseW: 0.96, browT: 0.9, eyeGap: 0.96, height: 1.65, build: 1.08,
     skin: 0x9a6a42, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e, // أقرب لابنها كريم (10:27) — r162 القيم كانت بعد // فلا تُطبق
     hijab: 0xd9a441, robe: 0x4a2f54, longSleeve: // فصل جلابية عن ما تحتها (09:27)
      true } }, // خردلي لا عنابي مكرر (08:57)
-  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 1.05, eyeGap: 1.04, height: 1.63, build: 0.92, // وش مربع ورجل قصير (10:27/08:42) — r162 height/build كانتا بعد // فلا تُطبقان
+  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 0.88, eyeGap: 1.04, height: 1.63, build: 0.92, // وش مربع ورجل قصير (10:27/08:42) — r162 height/build كانتا بعد // فلا تُطبقان
     skin: 0xb07a52, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
   doaa_nurse: { name: 'دعاء', opts: { faceW: 1.04, jawW: 0.87, noseW: 0.94, browT: 1.02, eyeGap: 1.03, height: 1.70, build: 0.91, // قلب ونحيفة وحاجب أسمك (10:27)

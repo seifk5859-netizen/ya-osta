@@ -101,3 +101,10 @@ assert.strictEqual(castOpts('constructor'), null);
 assert.strictEqual(makeCastMember({}, 'nobody'), null);
 
 console.log('cast.test.mjs PASS');
+
+/* حارس تعليق مبتلع عام (10:42): كل مفتاح أساسي حاضر وعددي */
+for (const id of CAST_IDS)
+  for (const k of ['height', 'build', 'skin', 'shirt', 'pants', 'shoe',
+    'faceW', 'jawW', 'noseW', 'browT', 'eyeGap'])
+    assert.ok(Number.isFinite(CAST[id].opts[k]), `${id}: مفتاح ميت/مفقود ${k}`);
+console.log('cast dead-key guard PASS');

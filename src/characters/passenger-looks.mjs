@@ -17,9 +17,9 @@ export const PASSENGER_LOOKS = Object.freeze([
   { id: 'hagg_mahmoud', name: 'الحاج محمود', castId: 'hagg_mahmoud',
     opts: castOpts('hagg_mahmoud') },
   { id: 'ostaza_mona', name: 'أستاذة منى', castId: null,
-    opts: { height: 1.71, build: 0.89, skin: 0x7e5233, faceW: 1.03, jawW: 0.88, noseW: 0.92, browT: 0.82, eyeGap: 1.05, // وجه خاص ونحيفة ودرجة أغمق (10:27) // منى أطول من أم كريم بوضوح (08:42)
+    opts: { height: 1.71, build: 0.89, skin: 0x7e5233, faceW: 1.03, jawW: 0.88, noseW: 0.92, browT: 0.95, eyeGap: 1.05, // حاجب يكسر الحزمة الجنسية (10:42) // وجه خاص ونحيفة ودرجة أغمق (10:27) // منى أطول من أم كريم بوضوح (08:42)
       shirt: 0xa86670, pants: 0x5a4632, shoe: 0x3a2a20,
-      hijab: 0x2e4a6b, glasses: 0x7a3b2e, longSleeve: true } },
+      hijab: 0x2e4a6b, glasses: 0x5e2a20, longSleeve: true } }, // إطار أغمق عن الجلد (10:42)
   { id: 'captain_sameh', name: 'كابتن سامح', castId: null,
     opts: { height: 1.74, build: 1.18, skin: 0x8a5a36, faceW: 0.98, jawW: 1.14, noseW: 1.08, browT: 1.28, eyeGap: 0.95, // فك رياضي عريض (10:27) // مميز عن البواب (09:27)
       shirt: 0x2f7350, pants: 0x3a4149, shoe: 0x8a3a30,
@@ -27,7 +27,7 @@ export const PASSENGER_LOOKS = Object.freeze([
   { id: 'umm_karim', name: 'أم كريم', castId: 'umm_karim',
     opts: castOpts('umm_karim') },
   { id: 'mohandes_omar', name: 'مهندس عمر', castId: null,
-    opts: { height: 1.62, build: 1.14, skin: 0xd2a679, faceW: 0.91, jawW: 1.00, noseW: 0.90, browT: 1.02, eyeGap: 0.97,
+    opts: { height: 1.62, build: 1.14, skin: 0xc08a5e, faceW: 0.91, jawW: 1.00, noseW: 0.90, browT: 1.02, eyeGap: 0.97,
       shirt: 0xd8d3c8, pants: 0x7a4a3a, shoe: 0x1a1512, // حذاء خارج التعليق أخيرًا وبنطلون لا توأم كريم (10:27)
       hair: 0x4a3421, longSleeve: true } }, // عمر أقصر وأفتح وبلا نضارة (08:42)
   { id: 'teta_fatma', name: 'تيتة فاطمة', castId: null,
