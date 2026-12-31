@@ -81,6 +81,13 @@ check("steering wheel present", !!u.steeringWheel);
 const traffic = buildCar(THREE, { detail: "low" });
 check("low car: no steering/caliper, wheels still 4",
   traffic.userData.steeringWheel === null && traffic.userData.calipers.length === 0 && traffic.userData.wheels.length === 4);
+const lowMeshes = [];
+(function walk(o) { if (o.geometry) lowMeshes.push(o); o.children.forEach(walk); })(traffic);
+console.log("low sedan meshes", lowMeshes.length,
+  "casters", lowMeshes.filter(m => m.castShadow).length);
+check("low car: one merged mesh per wheel, draw proxy <= 12", lowMeshes.length <= 12);
+check("low car: shadow casters are silhouette only",
+  lowMeshes.filter(m => m.castShadow).length <= 3);
 
 // Roof sign: textured faces outside the lens boxes, pointing outward.
 const SENTINEL = { sentinel: true };
