@@ -111,9 +111,9 @@ export function sendFamilyNeeds(state) {
 }
 
 export function drainBattery(state, seconds, opts = {}) { // opts بوليني مباشر لطريق wire: بلا كائن كل مزامنة
-  const screenOn = (opts && typeof opts === 'object' && 'screenOn' in opts)
-    ? (opts.screenOn === undefined ? true : opts.screenOn)
-    : (opts && typeof opts === 'object' ? get(state, 'open') : opts); // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة // r85 بلا opts: معدل الشاشة من حالة الفتح نفسها لا مفتوحة دائمًا (7 أضعاف والموبايل مقفول)
+  const screenOn = (opts && typeof opts === 'object' && 'screenOn' in opts && opts.screenOn !== undefined)
+    ? opts.screenOn
+    : (opts == null || typeof opts === 'object' ? get(state, 'open') : opts); /* r234 opts=null كانت تُقرأ شاشة مقفولة والموبايل مفتوح، وscreenOn=undefined مفتوحة وهو مقفول: المعدل من حالة الفتح ما لم تصريح */ // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة // r85 بلا opts: معدل الشاشة من حالة الفتح نفسها لا مفتوحة دائمًا (7 أضعاف والموبايل مقفول)
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'open', 'dead'])) return clamp01(get(state, 'battery')); // مجمّدة/مقفولة: قراءة بس لا رمي
   const rate = (!screenOn || screenOn === 'false' || screenOn === '0') ? BATTERY_DRAIN_CLOSED : BATTERY_DRAIN_OPEN; // 'false' نصية truthy كانت تخصم بمعدل الشاشة المفتوحة

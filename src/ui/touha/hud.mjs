@@ -103,7 +103,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-nav{position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:"YaOsta Arabic",system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:calc(15px*var(--tp-text,1));font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
 #touha-nav[hidden]{display:none}
 #touha-offer .to-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* r187 مهلة العرض لقارئ الشاشة مرة عند الوصول لا محذوفة ولا كل ثانية */
-#touha-offer .to-count{display:inline-block;background:#ffb300;color:#1a1200;border-radius:99px;padding:2px 14px;font-size:calc(20px*var(--tp-text,1));font-weight:900;line-height:1.3;margin-bottom:6px} /* r181 عدّاد العرض كبسولة كبيرة أول البانر لا مدفون آخر سطر النص تحت الطية */
+#touha-offer .to-count{position:sticky;top:0;z-index:1;display:inline-block; /* r234 عدّاد المهلة لاصق فوق البانر المتمرر لا يختفي لحظة القرار */background:#ffb300;color:#1a1200;border-radius:99px;padding:2px 14px;font-size:calc(20px*var(--tp-text,1));font-weight:900;line-height:1.3;margin-bottom:6px} /* r181 عدّاد العرض كبسولة كبيرة أول البانر لا مدفون آخر سطر النص تحت الطية */
 #touha-offer.tp-urgent .to-count{background:#c62828;color:#fff} /* r208 تباين عدّاد الاستعجال 4.23 كان أضعف عنصر لحظة القرار، دلوقتي 5.62 */
 #touha-offer .to-text{font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
@@ -332,7 +332,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 }
 @media (max-width:640px) and (min-height:421px){
  #objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:auto;transform:none;width:min(150px,44vw);max-width:min(150px,44vw)}
- #touha-offer,#touha-jobstrip,#touha-nav{top:calc(132px + env(safe-area-inset-top,0px));left:calc(166px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(184px + env(safe-area-inset-top,0px)) /* r234 تحت لوحة الفلوس فعلًا لا 132 راكبة عليها */;left:calc(166px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none}
  #touha-jobstrip.td-below-offer{top:calc(300px + env(safe-area-inset-top,0px))}
  #touha-phone{top:calc(120px + env(safe-area-inset-top,0px))}
  body:has(#touha-phone:not([hidden]):not(.tp-mounted)) #speed{visibility:hidden} /* r220 لوحة موبايل بورتريه كانت تدفن قمة العداد ورقم السرعة 32×132 */
@@ -735,7 +735,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       const badge = appBadge(phone, app);
       if (badge !== lastAppBadge[app]) { lastAppBadge[app] = badge;
         appBtns[app].innerHTML = `${APP_LABELS[app]}${badge ? `<span class="tp-badge">${badge}</span>` : ''}`; } // مسافة بتتحرك لا تعيد بناء 7 أزرار
-      setAttr(appBtns[app], 'aria-pressed', String(phone.app === app));
+      setAttr(appBtns[app], 'aria-pressed', String(phone.app === app)); setAttr(appBtns[app], 'aria-label', badge ? `${APP_LABELS[app]}، ${badge} غير مقروء` : APP_LABELS[app]); /* r234 شارة الرقم وحدها لا تقول لقارئ الشاشة إنها غير مقروء */
     }
     const offerHere = phone.offer && ((phone.offer.kind === 'delivery' && phone.app === 'delivery') || (phone.offer.kind !== 'delivery' && phone.app === 'job'));
     const navT = navText(); // مرة واحدة للرندر: خريطة/شريط/حبة بنفس النص

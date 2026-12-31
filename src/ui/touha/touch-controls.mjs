@@ -844,7 +844,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
-      if (e.pointerType === 'mouse' && e.buttons === 0) return; // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
+      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) return; /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
       if (!state.active.has(pid)) return; // انزلاق لفراغ ورجوع فوق الدواسة والصوبع نازل يرجّعها، لا رفع وضغط جديد

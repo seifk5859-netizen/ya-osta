@@ -192,11 +192,11 @@ export function createHeroController(opts = {}) {
           try { hero.lean = mh.lean; hero.turnLean = mh.lean; } catch {} // جسم يميل مع الموتوسيكل لا تمثال عمودي في الملف
           const r = fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
                    grip: g, mode, pose: pose.pose, poses: { left: poseL.pose, right: pose.pose } });
-          r.hands = g === 'motorcycle' ? mh : { ...mh, right: null }; r.lean = mh.lean; return r; }
+          r.hands = g === 'motorcycle' ? mh : { ...mh, right: null, rightFrame: null, rightAngle: null, rightTangent: null }; /* r234 إطار اليمين كان يفضل فتترسم يد شبحية على الجادون وهي مشغولة */ r.lean = mh.lean; return r; }
         let wheelIn; try { wheelIn = f.wheel; } catch {} let wh = null; if (wheelIn) { try { wh = steeringHands(wheelIn.center, wheelIn.angle, wheelIn.radius); } catch {} }
         const r = fillPose({ speed: 0, moving: false, stamina: hero.stamina, hit: false, stepped: false, steps: 0,
                  grip: g, mode, pose: pose.pose, poses: { left: poseL.pose, right: pose.pose } });
-        r.hands = !wh ? null : g === 'steering' ? wh : { ...wh, right: null }; return r; } // فتيس/موبايل: شمال على الطارة ويمين مشغولة، لا اختفاء اليدين
+        r.hands = !wh ? null : g === 'steering' ? wh : { ...wh, right: null, rightFrame: null, rightAngle: null, rightTangent: null }; /* r234 يد يمين شبحية على الطارة أثناء الفتيس/الموبايل اتشالت بإطارها لا بنقطتها بس */ return r; } // فتيس/موبايل: شمال على الطارة ويمين مشغولة، لا اختفاء اليدين
       // على الرجلين: اللمس يفضل مفعّلًا والموبايل مفتوح (يمشي بمسكة موبايل ×0.72، جولة 22)؛ التعطيل للقيادة بس
       let camYawIn; try { camYawIn = f.cameraYaw; } catch {}
       const camYaw = numStr(camYawIn);
