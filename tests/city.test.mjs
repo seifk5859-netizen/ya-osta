@@ -548,8 +548,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
   // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
-  assert.ok(city.stats.trimLifeTris > 1800,
-    `trimLifeTris ${city.stats.trimLifeTris}`);
+  assert.equal(city.stats.trimLifeTris, 12646); // 01:00: خصم مبالغات الصيغة كلها -650 (خيوط كرة -20 + غسيل وجه واحد -584 + أذرع فوانيس -46)
+  assert.equal(city.stats.volleyNets, 2);
+  assert.equal(city.stats.laundryCloths, 73);
+  assert.equal(city.stats.shopLanterns, 23);
   assert.equal(city.plan.colliders.filter(k =>
     ['boat', 'flag', 'lantern', 'laundry', 'paving', 'bench'].includes(k.kind)).length, 0);
   // إطارات الفتحات: أدوار الشارع في الأساسي (Low) وما فوقها
@@ -593,6 +595,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyFloor3CheeksLow, 116); // 20:45: 58 بلكونة دور3 أمامية x خدّين في Low، ممولة بعارضة مدفونة -300
   assert.equal(city.stats.balconyFloor4UnderLow, 58);
   assert.equal(city.stats.balconyFloor23UnderLow, 116); // 00:30: 58+58 بطن دورَي2/3 أمامي في Low (+232 مموّل مدفون -232: جدار بحري -16 + أوتاد لسان -16 + خيوط شبكة -20 + زجاج جوانب مواقف -120 + معالم جوانب فقط -60)
+  assert.equal(city.stats.balconyUnderFlushLow, 188); // 01:00: بطن أمامي أدوار1-4 ممتد صفر-المثلثات حتى الخدّين/الصدر فلا شق 12مم
+  assert.equal(city.stats.balconyUnderHalfSpanM, 1.712);
+  assert.equal(city.stats.balconyUnderDepthM, 1.362);
   assert.equal(city.stats.landmarkSideQuadBoxes, 30); // 00:30: 2 مظلة مستشفى + 6 أعمدة بوابات + 22 قائمة كوبري، سطحها مدفون
   assert.equal(city.stats.balconyRailTopM, 1.25);
   // 21:15 (توحة seq1282): قمة الخد = قمة السور 1.25 فلا فراغ

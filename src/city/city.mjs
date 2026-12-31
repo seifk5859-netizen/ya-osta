@@ -2084,7 +2084,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let balconyRailOpenQuads = 0, balconyRailOpenCount = 0; // 18:30 سور دور4 مفتوح
   let balconyRailCopingLow = 0, busStopGlassFrameQuadBoxes = 0; // 23:15 كوبنج سور + تمويل إطارات زجاج مواقف
   let balconyRailEndStripLow = 0, balconyRailInnerLow = 0; // 00:15 أطراف أمامية + وجه داخلي
-  let balconyFloor23UnderLow = 0, landmarkSideQuadBoxes = 0; // 00:30 بطن دورَي2/3 + صناديق معالم جوانب فقط مدفونة السطح
+  let balconyFloor23UnderLow = 0, balconyUnderFlushLow = 0, landmarkSideQuadBoxes = 0; // 00:30 بطن دورَي2/3 + صناديق معالم جوانب فقط مدفونة السطح
   const beach = planBeach(); // شاطئ/شماسي حتمية، تُرسم في buckets قائمة
   const irregular = planIrregularMassing(plan); // كتل سطح مائلة + حارات قطرية (trim)
   const annexByBuilding = new Map(irregular.annexes.map(a => [a.building, a]));
@@ -2947,8 +2947,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         P(chw, bl.y + cy0, bl.depth + .012),
         P(chw, bl.y + .95, bl.depth + .012), P(-chw, bl.y + .95, bl.depth + .012),
         paint, [dir[0], 0, dir[1]]]; // صدر مدهون بلون العمارة لا رمادي
-      const underQ = [P(-hw, bl.y + .095, 0), P(hw, bl.y + .095, 0),
-        P(hw, bl.y + .095, bl.depth), P(-hw, bl.y + .095, bl.depth),
+      // 01:00 إغلاق الشق المحيطي 12مم (عيب 00:45 المفتوح):
+      // بطن الأمامية أدوار1-4 يمتد بنفس الـquad صفر-المثلثات
+      // حتى مستويي الخدّين +-(hw+.012) ومستوى الصدر
+      // depth+.012 فيلاقيهما في خطوط مشتركة بلا شق وبلا
+      // تداخل مساحي/z-fighting؛ الجانبية دور1 بلا خدّين
+      // وصدرها عند hw فتبقى بأبعادها الأصلية.
+      const uw = frontLow ? hw + .012 : hw,
+        ud = frontLow ? bl.depth + .012 : bl.depth;
+      const underQ = [P(-uw, bl.y + .095, 0), P(uw, bl.y + .095, 0),
+        P(uw, bl.y + .095, ud), P(-uw, bl.y + .095, ud),
         paint.map(v => v * .52), [0, -1, 0]]; // بطن بلاطة بظل دافئ من لونها
       // 18:45 تمويل مدفون: صدر دور5 الأمامي كان lowDrop (لا
       // يُرسم في Low) ونسخة دهان فوق صدر وحدة detail؛ حذفه
@@ -2971,13 +2979,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // نسخة دهان كدورَي1/4). مموّل بوجوه مدفونة -232 تحت
       // فchunkTris ثابت 120960 بهامش 40 تحت سقف 121000
       // الثابت بلا رفع (فوق ch) وصفر draws.
-      // بطن جانبية دور2 وأمامية دور5+ يبقى غائبًا معلنًا،
-      // وشق 12مم حول حافة البطن موروث كدورَي1/4.
+      // بطن جانبية دور2 وأمامية دور5+ يبقى غائبًا معلنًا؛
+      // شق 12مم حول حافة بطن الأمامية أدوار1-4 أُغلق 01:00
+      // بتمديد underQ أعلاه صفر-المثلثات.
       if (bl.floor < 2 || (bl.faceKind === 'front' &&
           bl.floor >= 2 && bl.floor <= 4)) {
         openingQuads.push(underQ); balconyLowQuads++;
         if (bl.faceKind === 'front' && bl.floor >= 2 && bl.floor <= 3)
-          balconyFloor23UnderLow++; }
+          balconyFloor23UnderLow++;
+        if (frontLow) balconyUnderFlushLow++; }
       if (bl.faceKind === 'front' && bl.floor <= 4) {
         // 18:45 خدّا دور4 يرجعان في Low (116 quad، صفر chunk
         // و+232 مثلث Low معلن): صدر عائم من المائل الحاد.
@@ -6888,7 +6898,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       beachCabins * 3 + laundryCloths + shopLanterns * 2 +
       cornicheBenches + bikeRacks * 3 + volleyNets * 9 + fountainJets +
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 -
-      beachCabins * 4 - bikeRacks * 6 - volleyNets * 4 + // 20:15 وجوه مدفونة محذوفة
+      beachCabins * 4 - bikeRacks * 6 - volleyNets * 14 -
+      laundryCloths * 8 - shopLanterns * 2 + // 01:00: خيوط شبكة جوانب فقط -10/شبكة، غسيل وجه quad واحد (2 لا 10)، ذراع فانوس quads واجهة (8 لا 10)
       cornerPaving * 2 + curbPaintSegs * 4, // منحدرات مدفونة بلا هندسة (16:45)
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
@@ -6941,6 +6952,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // 22:45 باب بلكونة الشريط: إطار منقول 174 + مقبض 188
     balconyDoorFrameMovedLow, balconyDoorHandlesLow, balconyRailCopingLow, busStopGlassFrameQuadBoxes,
     balconyRailEndStripLow, balconyRailInnerLow, balconyFloor23UnderLow,
+    balconyUnderFlushLow, balconyUnderHalfSpanM: 1.712, balconyUnderDepthM: 1.362, // 01:00 بطن أمامي واصل للخدّين/الصدر
     balconyCheekInnerU: 1.592,
     balconyCheekInnerLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
