@@ -596,13 +596,32 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
       Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2);
   assert.equal(city.stats.balconyCheekInnerLow,
     city.stats.balconyCheekCapsLow); // وجه داخلي لكل غطاء
-  assert.ok(city.stats.chunkTris <= 120914,
-    `chunkTris ${city.stats.chunkTris} فوق 120914 بعد الوجه الداخلي`);
+  assert.ok(city.stats.chunkTris <= 120918,
+    `chunkTris ${city.stats.chunkTris} فوق 120918 بعد باب البلكونة`);
+  // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
+  // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
+  // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
+  // محوّلة 360 صندوقًا -720 مثلثًا فصافي chunk +4 والهامش
+  // 82 تحت سقف 121000 بلا رفع.
+  const stripDoors = plan.openings.filter(o => {
+    const bb = plan.buildings[o.building];
+    return o.kind === 'door' && o.faceKind === 'front' &&
+      o.floor >= 1 && o.floor <= 4 &&
+      Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; });
+  assert.equal(stripDoors.length, 188);
+  assert.equal(city.stats.balconyDoorHandlesLow, 188);
+  assert.equal(city.stats.balconyDoorHandlesLow, stripDoors.length);
+  assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
+  assert.equal(city.stats.balconyDoorFrameMovedLow,
+    stripDoors.filter(o => o.floor >= 2).length);
+  assert.equal(city.stats.busStopSideQuadBoxes, 360); // 12/موقف x30
+  assert.equal(city.stats.busStopTris,
+    city.stats.busStopBoxes * 10 - 360 * 2);
   assert.equal(city.stats.balconyRailPosts, 4);
   assert.equal(city.stats.glassPatternQuads, 12245); // كل فتحة بخلية نمط
   assert.equal(city.stats.windowAtlasPx, '256x256');
-  assert.equal(city.stats.openingFrameLow, 3826); // 16:00: +393 جانبي دور3؛ 16:15: +375 دور4؛ 16:30: +327 دور5 كاملًا في Low (توحة seq1043/1008)
-  assert.equal(city.stats.openingFrameDetail, 4110); // 16:30: -327 نقلًا للأساسي لا نسخًا
+  assert.equal(city.stats.openingFrameLow, 4000); // 22:45: +174 إطار باب بلكونة شريط أدوار2-4 نقلًا من detail // 16:00: +393 جانبي دور3؛ 16:15: +375 دور4؛ 16:30: +327 دور5 كاملًا في Low (توحة seq1043/1008)
+  assert.equal(city.stats.openingFrameDetail, 3936); // 22:45: -174 نقلًا للأساسي لا نسخًا // 16:30: -327 نقلًا للأساسي لا نسخًا
   assert.ok(city.stats.streetTrees >= 60, `streetTrees ${city.stats.streetTrees}`);
   assert.deepEqual(Object.keys(city.stats.streetTreeSpecies).sort(), ['ficus', 'jacaranda', 'poinciana']);
   assert.equal(city.stats.streetTreeTris, city.stats.streetTrees * 30);

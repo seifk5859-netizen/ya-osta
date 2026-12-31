@@ -1967,12 +1967,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let cornicheFlags = 0, seaBoats = 0, lifeguardTowers = 0, beachCabins = 0;
   let laundryCloths = 0, shopLanterns = 0, cornerPaving = 0, cornicheBenches = 0;
   let openingFrameLow = 0, openingFrameDetail = 0, openingInnerDetail = 0;
+  let balconyDoorFrameMovedLow = 0, balconyDoorHandlesLow = 0; // 22:45 باب بلكونة الشريط
   let openingFrameLowDrop = 0, balconyLowDropQuads = 0; // تعويض مثلثات الشجر في Low
   let trimUndersideLowDrop = 0, facadeUndersideLowDrop = 0, lanternLowDropQuads = 0;
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
-  let busStops = 0, busStopBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
+  let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busPassengers = 0, busNameBoards = 0; // مواقف (bb/bd)
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
   let bumpSigns = 0, bumpSignBoxes = 0; // لافتات مطب (bj)
@@ -4729,6 +4730,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         P(o.u + w / 2, o.y + h / 2, n), P(o.u - w / 2, o.y + h / 2, n),
         color, [dir[0], 0, dir[1]]]);
       const frameC = rgb(FRAME_C[b.district] || 0x5d4632);
+      const stripDoor = o.kind === 'door' && o.faceKind === 'front' &&
+        o.floor >= 1 && o.floor <= 4 &&
+        Math.abs(b.x) <= 41 && Math.abs(b.z) <= 101; // 22:45 شريط باب البلكونة
       if (o.faceKind === 'front' || o.faceKind === 'side') {
         // إطار الفتحة: أدوار الشارع (أرضي..ثاني) في الأساسي ظاهر
         // في Low، وما فوقها في detail مع التجويف (شريحة أداء):
@@ -4767,10 +4771,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // مثبتة بالقياس (ضلفة مدخل faceOnly + سطحا عتبي المدخل
         // والمحل noTop = -1188) فصافي chunkTris ينقص ولا رفع
         // لسقف 68k. أبواب البلكونة تفضل detail كما هي.
-        if (o.floor < 2 || (o.kind !== 'door' &&
+        // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
+        // أدوار2-4 (174) يرجع للأساسي فيظهر في Low كإطار دور1،
+        // نقل لا نسخ فصفر z-fighting وصفر draws، والمقبض تحت.
+        // الكلفة +348 إطارًا +376 مقبضًا = +724 chunk/Low،
+        // مموّلة بوجوه مواقف مدفونة -720 تحت فلا رفع لسقف
+        // 121000 (الهامش 86->82). أبواب بره الشريط/جانبية/
+        // دور5+ تفضل detail عيبًا معلنًا، والقائم .07 يفضل detail.
+        if (o.floor < 2 || stripDoor || (o.kind !== 'door' &&
             ((o.faceKind === 'front' && o.floor <= 6) ||
              (o.faceKind === 'side' && o.floor <= 5)))) {
-          rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++; }
+          rect(glassQ, o.w + .24, o.h + .24, .012, frameC); openingFrameLow++;
+          if (stripDoor && o.floor >= 2) balconyDoorFrameMovedLow++; }
         else { rect(revealQ, o.w + .24, o.h + .24, .012, frameC); openingFrameDetail++; }
       }
       const pick = hash01(o.building * 7919 + o.floor * 31 + Math.round((o.u + 20) * 10));
@@ -4804,6 +4816,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         rect(glassArr, o.w, o.h, .025, pick < .2 ? curtainC : rgb(tint));
         glassArr[glassArr.length - 1].uv = pick < .2
           ? cellUv(2, 1, pick < .1) : glassUv; glassPatternQuads++; }
+      // 22:45 مقبض باب البلكونة الهندسي لشريط أدوار1-4 (188
+      // quad): .10x.38م برونزي ثابت 0xbf8f00 بلون رأس مستقل
+      // لا يُضرب في تنت اللوح الغامق (المقبض المرسوم في
+      // الأطلس كان يذوب فيه)، عند n=.05 أمام اللوح .025،
+      // وجهته ومركزه (±.153، o.y-.18) على مقبض الأطلس نفسه
+      // فيغطيه ولا يظهر مقبضان. بلا uv (بكسل محايد) وaNight=0
+      // فلا توهج ليلي. من الشارع الواطي أغلبه خلف صدر/سور
+      // البلكونة (فحص 06/11) فمكسبه قريب/مائل، والإطار فوق
+      // هو مكسب الشارع؛ لا ادعاء قراءة شارع للمقبض وحده.
+      if (stripDoor) {
+        const hu = o.u + (pick < .5 ? -1 : 1) * .153, hy = o.y - .18;
+        glassQ.push([P(hu - .05, hy - .19, .05), P(hu + .05, hy - .19, .05),
+          P(hu + .05, hy + .19, .05), P(hu - .05, hy + .19, .05),
+          rgb(0xbf8f00), [dir[0], 0, dir[1]]]);
+        balconyDoorHandlesLow++;
+      }
       if (o.floor < 8 && o.faceKind !== 'party') { // تجويف غائر 0.30م: جوانب + عتبة (جانب الجار بلا تجويف: لا يُرى)
         const ow = o.w + .24, oh = o.h + .24, dark = frameC.map(v => v * .72);
         // عتبة الواجهة الأمامية دورَي الشارع في الأساسي فتظهر في
@@ -5549,8 +5577,42 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         color);
       busStopBoxes++;
     };
+    // 22:45 تمويل مدفون لباب البلكونة: صندوق موقف وجهه
+    // المحذوف مدفون كليًا (سطح داخل ما فوقه أو ظهر منطبق على
+    // وجه لوح) يصير 4 quads بنفس الأركان واللون في خلايا
+    // الفتحات القائمة (8 بدل 10 مثلثات، صفر draws)، كسوابق
+    // pushSideQuads. الثمن المعلن: خامة الفتحات (لمعة أحدّ)
+    // وحجب Low عند حد خليتها 170م بدل trim 190م. الظل
+    // والتصادم بلا تغيير (الطرفان يستقبلان فقط، ولا مصدّمات
+    // للمواقف أصلًا). المحوَّل هنا 12/موقف = 360 صندوقًا
+    // -720 مثلثًا: قوائم سقف 120 + قوائم مقعد 120 + دعامتا
+    // مسند 60 (سطحها مدفون) + شريحتا ظهر مقعد 60 (ظهرها
+    // منطبق على وجه لوح الظهر، dropBack). يبقى من احتياطي
+    // المواقف الموثق 840-720=120 (إعلان/لوحة اسم) غير مصروف.
+    const BS = (u, v, y, su, sy, sv, color, dropBack = false) => {
+      const col = [color.r ?? 1, color.g ?? 1, color.b ?? 1];
+      const W = (uu, vv, yy) => st.axis === 'v'
+        ? [st.x + st.side * vv, yy, st.z + uu]
+        : [st.x + uu, yy, st.z + st.side * vv];
+      const D = (du, dv) => st.axis === 'v'
+        ? [st.side * dv, 0, du] : [du, 0, st.side * dv];
+      const u0 = u - su / 2, u1 = u + su / 2, v0 = v - sv / 2,
+        v1 = v + sv / 2, y0 = y - sy / 2, y1 = y + sy / 2;
+      const front = [W(u0, v0, y0), W(u1, v0, y0), W(u1, v0, y1),
+        W(u0, v0, y1), col, D(0, -1)];
+      const back = [W(u1, v1, y0), W(u0, v1, y0), W(u0, v1, y1),
+        W(u1, v1, y1), col, D(0, 1)];
+      const endP = [W(u1, v0, y0), W(u1, v1, y0), W(u1, v1, y1),
+        W(u1, v0, y1), col, D(1, 0)];
+      const endM = [W(u0, v1, y0), W(u0, v0, y0), W(u0, v0, y1),
+        W(u0, v1, y1), col, D(-1, 0)];
+      const top = [W(u0, v0, y1), W(u1, v0, y1), W(u1, v1, y1),
+        W(u0, v1, y1), col, [0, 1, 0]];
+      openingQuads.push(front, endP, endM, dropBack ? top : back);
+      busStopBoxes++; busStopSideQuadBoxes++;
+    };
     for (const u of [-2.8, 2.8]) for (const v of [-.74, .74]) {
-      B(u, v, 1.31, .13, 2.62, .13, steel); // 4 قوائم سقف واصلة للأرض (bf أسمك)
+      BS(u, v, 1.31, .13, 2.62, .13, steel); // 4 قوائم سقف واصلة للأرض، سطحها 2.62 داخل السقف 2.575..2.665 (22:45 مدفون)
       // bs تمويل مدفون: قاعدة القائمة المعدنية (.3×.06×.3 عند
       // y0...06م) كانت كلها داخل بلاطة رصيف البلوك (سطحها
       // .18م) في المواقف الثلاثين، فحذف 120 صندوقًا -1200
@@ -5596,7 +5658,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // بأربع قوائم، ومسند ذراع عند كل طرف،
     // وشريحتا ظهر أماميتان، فلا لوحان عائمان.
     for (const u of [-2.05, 2.05]) for (const v of [.16, .54])
-      B(u, v, .31, .08, .62, .08, steel);
+      BS(u, v, .31, .08, .62, .08, steel); // سطحها .62 داخل لوح المقعد .58..66 (22:45 مدفون)
     // 20:45 تمويل مدفون نظيف لخدّي دور3: العارضة السفلية
     // بين قوائم المقعد كانت y.11-.17م وبصمتها داخل بلاطة
     // رصيف البلوك (سطحها .18م، 7-53م من المحور) في
@@ -5605,10 +5667,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // بصفر تغيير مرئي (كقاعدة لافتة المطب 19:45).
     for (const u of [-2.28, 2.28]) {
       B(u, .35, .86, .07, .06, .62, steel); // مسند ذراع
-      B(u, .14, .72, .06, .34, .06, steel);
+      BS(u, .14, .72, .06, .34, .06, steel); // دعامة سطحها .89 منطبق على سطح المسند وبصمتها داخله (22:45 مدفون، يزول z-fighting)
     }
     for (const y of [.82, 1.08])
-      B(0, .575, y, 4.6, .1, .03, new THREE.Color(0x8d6e63));
+      BS(0, .575, y, 4.6, .1, .03, new THREE.Color(0x8d6e63), true); // ظهرها v=.59 منطبق على وجه لوح الظهر وبصمتها داخله (22:45 مدفون)
     B(1.9, .68, 1.5, 1.5, 1.5, .04, new THREE.Color(st.adColor)); // إعلان
     B(-3.6, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة
     B(-3.6, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
@@ -6356,7 +6418,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
-    busStops, busStopBoxes, busStopTris: busStopBoxes * 10, busPassengers, busNameBoards,
+    busStops, busStopBoxes, busStopSideQuadBoxes,
+    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
     bumpSigns, bumpSignBoxes, bumpSignTris: bumpSignBoxes * 10,
@@ -6386,6 +6449,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       return bl.faceKind === 'front' && bl.floor >= 1 && bl.floor <= 4 &&
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
     // 22:30 وجه خد داخلي عند +-1.592 (188 بلكونة x خدّين)
+    // 22:45 باب بلكونة الشريط: إطار منقول 174 + مقبض 188
+    balconyDoorFrameMovedLow, balconyDoorHandlesLow,
     balconyCheekInnerU: 1.592,
     balconyCheekInnerLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
