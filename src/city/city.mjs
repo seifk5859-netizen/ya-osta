@@ -2861,8 +2861,26 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               P(sd * (hw - .108), bl.y + 1.25, bl.depth + .012),
               P(sd * (hw - .108), bl.y + 1.25, 0),
               paint.map(v => v * .58), [0, 1, 0]]);
+            // 22:30 (توحة seq1345): وجه الخد الداخلي كان غائبًا
+            // فالخد أحادي الوجه يُقصّ ظهره من داخل البلكونة ومن
+            // الشارع المائل (مرئي في 130/188 أدوار1-3). وجه رأسي
+            // عند +-1.592 = الحافة الداخلية للغطاء حرفيًا، نفس
+            // الارتفاع والعمق والدرجة .58، ناظمه للداخل، فيلتقي
+            // بالغطاء في خط مشترك بلا فجوة ولا z-fighting وسمك
+            // الخد .12م مقروء. 188x2 quad = +752 مثلث chunk/Low
+            // ممولة من هامش السقف القائم (120162+752=120914 تحت
+            // 121000، الهامش 838->86) وصفر draws (نفس openingQuads).
+            // يبقى معلنًا: شريط طرف أمامي .12x.22م مفتوح، بطن
+            // الغطاء أحادي لأعلى، بطن دورَي2/3 غائب في Low، وفي
+            // medium/high غطاء detail عند .89 يبرز 28مم داخل
+            // الوجه الداخلي كرفّ (لا z-fighting).
+            openingQuads.push([P(sd * (hw - .108), bl.y + .095, 0),
+              P(sd * (hw - .108), bl.y + .095, bl.depth + .012),
+              P(sd * (hw - .108), bl.y + 1.25, bl.depth + .012),
+              P(sd * (hw - .108), bl.y + 1.25, 0),
+              paint.map(v => v * .58), [-sd * tan[0], 0, -sd * tan[1]]]);
           }
-          balconyLowQuads += 4;
+          balconyLowQuads += 6;
         }
         // 18:45 نقد توحة seq1156/1166: أسوار أدوار1-3 الأمامية
         // (130 بلكونة) كانت شريطًا مصمتًا .31م بقمة 1.11 يتقرأ
@@ -6350,6 +6368,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // 21:30 غطاء قمة الخد .12م للداخل (188 بلكونة x خدّين)
     balconyCheekCapW: .12,
     balconyCheekCapsLow: plan.balconies.filter(bl => {
+      const bb = plan.buildings[bl.building];
+      return bl.faceKind === 'front' && bl.floor >= 1 && bl.floor <= 4 &&
+        Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
+    // 22:30 وجه خد داخلي عند +-1.592 (188 بلكونة x خدّين)
+    balconyCheekInnerU: 1.592,
+    balconyCheekInnerLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
       return bl.faceKind === 'front' && bl.floor >= 1 && bl.floor <= 4 &&
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length * 2,
