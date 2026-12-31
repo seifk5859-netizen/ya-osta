@@ -429,3 +429,58 @@ export function fixingWheelTarget(carX, carZ, heading, heroX, heroZ, out = {}) {
   out.dist = Math.sqrt(best);
   return out;
 }
+/* نقطة وقوف ركوع التصليح (r264/shahd-2057، نقد توحة seq1284):
+   توجيه الوش لأقرب عجلة (r262) وحده لا يوصل فك المفتاح لصامولة
+   لأن البطل يركع حيث يقف، غالبًا أبعد من مدى الفك الأمامي
+   المقاس FK ‏z 0.517..0.737م (وسيط 0.664) وx -0.129..0.173
+   وy 0.211..0.292 في الشغل 1.6-4.6ث. النقطة على عمودي جانب
+   العربية من مركز أقرب عجلة للخارج 0.80م: وجه الإطار الخارجي
+   عند 0.91م من مركز العربية (trackHalf 0.80 + نصف عرض 0.11 في
+   car_model) ومركز العجلة هنا عند 0.82، فأصل البطل يقف على بعد
+   0.71م من وجه الإطار — الفك يطفو حتى 0.19م عند أقصر امتداد
+   ويخترق مستوى الوجه حتى 27مم عند أقصاه، بلا ادعاء تلامس
+   صامولة أو محور ثابت. إزاحة طولية -sign(side)*0.022 تعوّض
+   مركز الفك x +0.022 فتتمركز منطقة الشغل على محور العجلة.
+   الرأس يتقدم 0.515م والركبة 0.396م في الركوع فخلوصهما من
+   الوجه 0.20/0.31م. القبول مشروط: البطل أصلًا في جهة العجلة
+   المختارة (إسقاط جانبي >0.2م)، والمسافة للنقطة ≤1.2م (انزلاق
+   1.6ث بذروة ~1.1م/ث)، والقطعة لا تقطع بصمة البدن
+   (|along|<2.35 و|side|<0.95) بعينات كل ~0.15م. الرفض ok=false
+   والموضع المرجع هو موضع البطل نفسه فلا نقل جزئي ولا fallback
+   لقلب العربية، ومدخل غير منتهٍ dist=NaN. لقطة تفعيل فقط. */
+export const FIXING_STANCE_OUT = 0.80;
+export const FIXING_STANCE_MAX = 1.2;
+export function fixingStance(carX, carZ, heading, heroX, heroZ, out = {}) {
+  out.ok = false; out.x = heroX; out.z = heroZ;
+  out.wheelX = NaN; out.wheelZ = NaN; out.along = 0; out.side = 0;
+  out.dist = NaN;
+  if (![carX, carZ, heading, heroX, heroZ].every(Number.isFinite))
+    return out;
+  const wt = fixingWheelTarget(carX, carZ, heading, heroX, heroZ,
+    fixingStance._w || (fixingStance._w = {}));
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  const sgn = Math.sign(wt.side) || 1;
+  const nx = fz * sgn, nz = -fx * sgn; // عمودي خارجي لجهة العجلة
+  const along = wt.along - sgn * 0.022;
+  const side = wt.side + sgn * FIXING_STANCE_OUT;
+  out.wheelX = wt.x; out.wheelZ = wt.z;
+  out.along = along; out.side = side;
+  out.x = carX + fx * along + fz * side;
+  out.z = carZ + fz * along - fx * side;
+  out.dist = Math.hypot(out.x - heroX, out.z - heroZ);
+  const heroSide = (heroX - carX) * fz - (heroZ - carZ) * fx;
+  if (heroSide * sgn <= 0.2 || out.dist > FIXING_STANCE_MAX) {
+    out.x = heroX; out.z = heroZ; return out;
+  }
+  const steps = Math.max(1, Math.ceil(out.dist / 0.15));
+  for (let i = 0; i <= steps; i++) {
+    const px = heroX + (out.x - heroX) * i / steps - carX;
+    const pz = heroZ + (out.z - heroZ) * i / steps - carZ;
+    const a = px * fx + pz * fz, s = px * fz - pz * fx;
+    if (Math.abs(a) < 2.35 && Math.abs(s) < 0.95) {
+      out.x = heroX; out.z = heroZ; return out;
+    }
+  }
+  out.ok = true;
+  return out;
+}

@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -656,6 +656,41 @@ for (const name of ['sitIdle','driving']){
       'wheel radius from center');
     fixingWheelTarget(5,7,NaN,0,0,out);
     assert.ok(out.x===5 && out.z===7, 'wheel fallback center');
+  }
+  // r264/shahd-2057 (seq1284): وقفة بجانب العجلة في مدى الفك.
+  // heading0: أمامي z=-1.35، جهة side+ عند x سالب. الوقفة
+  // |side|=0.82+0.80=1.62 فأصل البطل 0.71م من وجه الإطار
+  // (0.91) داخل مدى الفك z 0.517..0.737، وalong معوّض -0.022
+  { const out={};
+    fixingStance(0,0,0,-1.6,-1.35,out);
+    assert.ok(out.ok && Math.abs(out.x+1.62)<1e-9
+      && Math.abs(out.z+1.328)<1e-9 && out.dist<0.05,
+      `stance near ${JSON.stringify(out)}`);
+    assert.ok(Math.abs(Math.abs(out.side)-0.91-0.71)<1e-9
+      && FIXING_STANCE_OUT===0.80, 'stance 0.71 from tyre face');
+    // مرآة الجهتين: side ينعكس وalong يختلف بتعويض الفك فقط
+    const o2={}; fixingStance(0,0,0,1.6,-1.35,o2);
+    assert.ok(o2.ok && Math.abs(o2.side+out.side)<1e-9
+      && Math.abs(Math.abs(o2.along-out.along)-0.044)<1e-9,
+      `stance mirror ${JSON.stringify(o2)}`);
+    // heading مائل: تدوير العربية والبطل معًا يدوّر الوقفة
+    const th=0.7, c=Math.cos(th), sn=Math.sin(th);
+    const rot=(x,z)=>[x*c+z*sn, -x*sn+z*c]; // تدوير heading بنفس اتفاقية fwd=(-sin,-cos)
+    const [hx,hz]=rot(-1.6,-1.35), o3={};
+    fixingStance(0,0,th,hx,hz,o3);
+    const [ex,ez]=rot(out.x,out.z);
+    assert.ok(o3.ok && Math.abs(o3.x-ex)<1e-9 && Math.abs(o3.z-ez)<1e-9,
+      `stance rotated ${JSON.stringify(o3)} vs ${ex},${ez}`);
+    // رفض بلا نقل: بعيد، جهة أخرى بعيدة، داخل البدن، NaN
+    for (const [hx2,hz2,label] of [[-4,-1,'far'],[1.6,3,'other'],
+        [-0.5,-1.35,'inside'],[NaN,0,'nan'],[0,Infinity,'inf']]) {
+      const o4={ok:true,x:99,z:99,dist:99};
+      fixingStance(0,0,0,hx2,hz2,o4);
+      assert.ok(!o4.ok && (o4.x===hx2 || Number.isNaN(hx2)) && (o4.z===hz2 || !Number.isFinite(hz2)),
+        `stance reject ${label} ${JSON.stringify(o4)}`);
+    }
+    assert.ok(FIXING_STANCE_MAX===1.2, 'stance glide cap');
+    worst.fixingStance=[out.x,out.z,+out.dist.toFixed(3)];
   }
   const pw = person(); pw.userData.wrench = { visible: true };
   poseClip(pw, 'fixing', 2.6, { loop: false });
