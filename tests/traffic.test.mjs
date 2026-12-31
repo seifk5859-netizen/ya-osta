@@ -7,6 +7,7 @@ import {
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
   pairLength, vehicleLength,
 } from '../src/roads/traffic.mjs';
+import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('ok -', name); };
@@ -948,6 +949,120 @@ check('حزمة y: واقف قرب خط الوقوف لا يُعفى من إشغ
   assert.ok(min > 4.2, 'أقل مسافة مراكز: ' + min.toFixed(3));
   assert.equal(taxi.edge.id, 5, 'التاكسي لازم يعدي بعد خروج الميكروباص، لا جمود');
   console.log('   واقف عند s=' + maxTaxiS.toFixed(2) + ' أثناء اللفة، أقل مسافة', min.toFixed(3));
+});
+
+// ===== r187 تامر: الترافيك يطيع إشارات التقاطعات =====
+const sigPlan = planTrafficSignals(centers);
+const edgeInto = (vertical, lane, fromCoord) => graph.edges.find(e =>
+  e.vertical === vertical && e.dir === 1 && e.lane === lane
+  && (vertical ? graph.nodes[e.from].z : graph.nodes[e.from].x) === fromCoord);
+const straightOf = e => graph.edges.find(x => x.from === e.to
+  && x.vertical === e.vertical && x.dir === e.dir && x.lane === e.lane);
+const runSignal = (edge, t0, seconds, s0 = 30) => {
+  const v = makeVehicle(edge, { s: s0, speed: 9, cruise: 9.5, type: 'car' });
+  v.nextEdge = straightOf(edge);
+  let maxS = 0, minSpeed = Infinity, crossedAt = null;
+  for (let f = 0; f < seconds * 30; f++) {
+    stepTraffic(graph, [v], 1 / 30, () => 0, null,
+      { t: t0 + f / 30, byKey: sigPlan.byKey });
+    if (v.edge.id === edge.id) { maxS = Math.max(maxS, v.s); minSpeed = Math.min(minSpeed, v.speed); }
+    else if (crossedAt === null) crossedAt = t0 + f / 30;
+  }
+  return { v, maxS, minSpeed, crossedAt };
+};
+
+check('إشارة: 9 تقاطعات محاور رئيسية ودورة 42ث بلا تعارض محاور', () => {
+  assert.equal(sigPlan.junctions.length, 9);
+  assert.ok(sigPlan.byKey.has('0,0') && !sigPlan.byKey.has('60,60'));
+  assert.equal(SIGNAL_CYCLE, 42);
+  for (let t = 0; t < 42; t += 0.25) {
+    const ph = signalPhaseAt(t, 0);
+    assert.ok(!(ph.ns !== 'red' && ph.ew !== 'red'), 'تعارض عند t=' + t);
+  }
+  assert.equal(signalPhaseAt(2, 0).ns, 'green');
+  assert.equal(signalPhaseAt(24, 0).ns, 'red');
+  assert.equal(signalPhaseAt(24, 0).ew, 'green');
+});
+
+check('إشارة حمراء: وقوف قبل خط الوقوف بلا عبور (NS وEW)', () => {
+  for (const [edge, t0] of [[edgeInto(true, 0, -60), 24], [edgeInto(false, 0, -60), 2]]) {
+    const r = runSignal(edge, t0, 10);
+    assert.equal(r.crossedAt, null, 'عبرت الأحمر');
+    assert.ok(r.maxS <= 45.5, 'الصدام عدى خط الوقوف 47.8: s=' + r.maxS.toFixed(2));
+    assert.ok(r.v.speed < 0.5 && r.v.s > 42, 'ما وقفتش عند الخط: s=' + r.v.s.toFixed(2));
+    console.log('   أحمر وقف s=' + r.v.s.toFixed(2) + ' صدام قبل الخط بـ'
+      + (47.8 - r.v.s - 2.3).toFixed(2) + 'م');
+  }
+});
+
+check('إشارة خضراء: عبور بلا تهدئة (NS وEW)', () => {
+  for (const [edge, t0] of [[edgeInto(true, 0, -60), 2], [edgeInto(false, 0, -60), 24]]) {
+    const r = runSignal(edge, t0, 6);
+    assert.ok(r.crossedAt !== null, 'ما عبرتش على الأخضر');
+    assert.ok(r.minSpeed > 8, 'هدّت على الأخضر: ' + r.minSpeed.toFixed(2));
+  }
+});
+
+check('تقاطع بلا إشارة: لا وقوف وهمي في أي طور', () => {
+  const edge = edgeInto(true, 60, 0); // داخل على (60,60) غير المُشار
+  for (const t0 of [2, 24]) {
+    const r = runSignal(edge, t0, 6);
+    assert.ok(r.crossedAt !== null && r.minSpeed > 8,
+      'وقفت عند تقاطع بلا إشارة t0=' + t0);
+  }
+});
+
+check('أحمر ثم أخضر: انطلاق بعد الوقوف لا جمود', () => {
+  const edge = edgeInto(true, 0, -60);
+  const v = makeVehicle(edge, { s: 45, speed: 0, cruise: 9.5, type: 'car' });
+  v.nextEdge = straightOf(edge);
+  let crossedAt = null;
+  for (let f = 0; f < 14 * 30; f++) {
+    const t = 36 + f / 30; // NS أحمر لحد 42، أخضر بعدها
+    stepTraffic(graph, [v], 1 / 30, () => 0, null, { t, byKey: sigPlan.byKey });
+    if (t < 42) assert.ok(v.edge.id === edge.id && v.s <= 45.5, 'اتحركت على الأحمر');
+    else if (v.edge.id !== edge.id && crossedAt === null) crossedAt = t;
+  }
+  assert.ok(crossedAt !== null && crossedAt < 50, 'ما انطلقتش بعد الأخضر');
+  console.log('   انطلقت وعبرت عند t=' + crossedAt.toFixed(1));
+});
+
+check('أصفر: يقف لو يقدر ويكمل لو قريب بسرعة', () => {
+  const edge = edgeInto(true, 0, -60);
+  const far = makeVehicle(edge, { s: 20, speed: 5, cruise: 9.5, type: 'car' });
+  assert.ok(Number.isFinite(signalGapFor(graph, far, 17, sigPlan.byKey)),
+    'أصفر بعيد بسرعة قليلة لازم يقف');
+  const near = makeVehicle(edge, { s: 40, speed: 11, cruise: 11.5, type: 'car' });
+  assert.equal(signalGapFor(graph, near, 17, sigPlan.byKey), Infinity,
+    'أصفر قريب بسرعة عالية يكمل بلا فرملة مذعورة');
+});
+
+check('أحمر لا يورّث كسر جمود للأخضر (yieldWait يتصفّر)', () => {
+  const edge = edgeInto(true, 0, -60);
+  const v = makeVehicle(edge, { s: 45, speed: 0, cruise: 9.5, type: 'car' });
+  v.nextEdge = straightOf(edge); v.yieldWait = 10;
+  stepTraffic(graph, [v], 1 / 30, () => 0, null, { t: 24, byKey: sigPlan.byKey });
+  assert.equal(v.yieldWait, 0);
+});
+
+check('أخضر مستقيم لا يقف خلف لافّ يمين محتجَز عند أحمره', () => {
+  const greenEdge = edgeInto(false, 0, -60); // EW أخضر عند t=24
+  const green = makeVehicle(greenEdge, { s: 30, speed: 9, cruise: 9.5, type: 'car' });
+  green.nextEdge = straightOf(greenEdge);
+  const redEdge = edgeInto(true, 0, -60); // NS أحمر عند t=24
+  const red = makeVehicle(redEdge, { s: 45, speed: 0, cruise: 9.5, type: 'car' });
+  red.nextEdge = green.nextEdge; // هيلف يمين لنفس مخرج الأخضر
+  let crossed = false, minSpeed = Infinity;
+  for (let f = 0; f < 6 * 30; f++) {
+    stepTraffic(graph, [green, red], 1 / 30, () => 0, null,
+      { t: 24 + f / 30, byKey: sigPlan.byKey });
+    if (green.edge.id === greenEdge.id) minSpeed = Math.min(minSpeed, green.speed);
+    else crossed = true;
+    assert.equal(red.edge.id, redEdge.id, 'الحمراء اتحركت على الأحمر');
+  }
+  assert.ok(crossed && minSpeed > 5,
+    'الأخضر وقف خلف محتجَز أحمر: minSpeed=' + minSpeed.toFixed(2));
+  console.log('   أخضر عبر وأدنى سرعة ' + minSpeed.toFixed(2));
 });
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
