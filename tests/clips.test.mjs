@@ -20,6 +20,17 @@ function fk(bones, hipsPos){
   return world;
 }
 const person = () => ({ userData:{ bones:makeBoneRig(), baseHipsY:0.94 } });
+// نقاط نعل الحذاء من footProfile: كعب/مشط/طرف بإزاحة عن الكاحل
+function solePts(w, side){
+  const out={};
+  for (const [k,off] of Object.entries({heel:[0,-0.08,-0.06],
+      ball:[0,-0.08,0.12], toe:[0,-0.067,0.188]})){
+    let v=[...off];
+    for (const e of [...w['foot'+side].chain].reverse()) v=rot(e,v);
+    out[k]=w['foot'+side].pos.map((a,i)=>a+v[i]);
+  }
+  return out;
+}
 let worst={};
 for (const [name,clip] of Object.entries(CLIPS)){
   assert.ok(clip.dur>0 && clip.frames.length>=8, `${name} dur/frames`);
@@ -48,7 +59,9 @@ for (const [name,clip] of Object.entries(CLIPS)){
       maxStep=Math.max(maxStep,Math.abs(cur[i]-prev[i]));
     prev=cur;
   }
-  assert.ok(minFoot>0.02, `${name} foot penetration ankleY=${minFoot}`);
+  // fixing كاحل ركوعه 0.019 بأصابع مزروعة: حارسه نعل لا كاحل (أدناه)
+  if (name!=='fixing')
+    assert.ok(minFoot>0.02, `${name} foot penetration ankleY=${minFoot}`);
   // fixing: أويلر ذراع قرب gimbal خطوته 0.27 لكن موضع اليد متصل
   // (حارس يد أدناه)، فالحد له وحده 0.30 لا إخفاء لقفزة موضع
   assert.ok(maxStep<(name==='fixing'?0.30:0.25), `${name} sample step ${maxStep}`);
@@ -441,12 +454,23 @@ for (const name of ['sitIdle','driving']){
 {
   let kneeRMin = 9, kneeRMax = -9, hipsMid = [], handPath = 0, prevHand = null;
   let handYMin = 9, shinRMax = -9;
+  // تلامس أرض (seq1169): نعل سند يسار مزروع طوال المقطع، أصابع يمين
+  // في الركوع، ونعلا الوقوف عند الطرفين — لا طفو 8.5سم بعد اليوم
+  let soleLMin = 9, soleLMax = -9, toeRMin = 9, toeRMax = -9, endSoleMax = -9;
   for (let s = 0; s <= 240; s++) {
     const t = CLIPS.fixing.dur * s / 240;
     const p = person(); poseClip(p, 'fixing', t, { loop: false });
     const w = fk(p.userData.bones, [p.userData.bones.hips.position.x,
       p.userData.bones.hips.position.y, p.userData.bones.hips.position.z]);
+    const spL = solePts(w,'L'), spR = solePts(w,'R');
+    soleLMin = Math.min(soleLMin, spL.heel[1], spL.ball[1]);
+    soleLMax = Math.max(soleLMax, spL.heel[1], spL.ball[1]);
+    if (t === 0 || s === 240)
+      endSoleMax = Math.max(endSoleMax, spL.heel[1], spL.ball[1],
+        spR.heel[1], spR.ball[1]);
     if (t >= 1.2 && t <= 4.2) {
+      toeRMin = Math.min(toeRMin, spR.toe[1]);
+      toeRMax = Math.max(toeRMax, spR.toe[1]);
       kneeRMin = Math.min(kneeRMin, w.shinR.pos[1]);
       kneeRMax = Math.max(kneeRMax, w.shinR.pos[1]);
       hipsMid.push(p.userData.bones.hips.position.y);
@@ -468,6 +492,13 @@ for (const name of ['sitIdle','driving']){
   assert.ok(Math.abs(p0.userData.bones.hips.position.y
     - p1.userData.bones.hips.position.y) < 0.02, 'fixing hips return');
   assert.ok(p0.userData.bones.hips.position.y > 0.85, 'fixing starts standing');
+  assert.ok(soleLMin > -0.01 && soleLMax < 0.015,
+    `fixing support sole planted ${soleLMin}..${soleLMax}`);
+  assert.ok(toeRMin > -0.01 && toeRMax < 0.015,
+    `fixing kneel toe contact ${toeRMin}..${toeRMax}`);
+  assert.ok(endSoleMax < 0.015, `fixing standing soles ${endSoleMax}`);
+  worst.fixingSoleL = [+soleLMin.toFixed(3), +soleLMax.toFixed(3)];
+  worst.fixingToeR = [+toeRMin.toFixed(3), +toeRMax.toFixed(3)];
   worst.fixingKneeR = [+kneeRMin.toFixed(3), +kneeRMax.toFixed(3)];
   worst.fixingHandPath = +handPath.toFixed(2);
 }
