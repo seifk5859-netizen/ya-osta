@@ -619,11 +619,14 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // تحت سقف 121000 الثابت بلا رفعه.
   // cc: مقطع ثانٍ x=-60 z73.5..106.5 (+16 quad/+32 مثلثًا)
   // فchunkTris 120950<-120982، هامش 18 تحت سقف 121000 الثابت.
-  assert.ok(city.stats.chunkTris <= 120982,
-    `chunkTris ${city.stats.chunkTris} فوق 120982 بعد بايات الركن cc`);
-  assert.equal(city.stats.parkingBays, 24);
-  assert.equal(city.stats.parkingBayQuads, 32);
-  assert.equal(city.stats.parkingBayTris, 64);
+  // cd: تمويل مدفون -180 (حافة سقف موقف + ظهر إعلان + ظهر
+  // لوحة اسم، 3x30 صندوقًا) و4 مقاطع بايات جديدة +128
+  // فchunkTris 120982-52=120930، هامش 70 تحت سقف 121000.
+  assert.ok(city.stats.chunkTris <= 120930,
+    `chunkTris ${city.stats.chunkTris} فوق 120930 بعد بايات الركن cd`);
+  assert.equal(city.stats.parkingBays, 72);
+  assert.equal(city.stats.parkingBayQuads, 96);
+  assert.equal(city.stats.parkingBayTris, 192);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -640,9 +643,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 360); // 12/موقف x30
+  assert.equal(city.stats.busStopSideQuadBoxes, 450); // 15/موقف x30 (cd: +3 مدفونة/موقف)
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 360 * 2);
+    city.stats.busStopBoxes * 10 - 450 * 2);
   assert.equal(city.stats.balconyRailPosts, 4);
   assert.equal(city.stats.glassPatternQuads, 12245); // كل فتحة بخلية نمط
   assert.equal(city.stats.windowAtlasPx, '256x256');
@@ -1435,22 +1438,22 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
   assert.deepEqual(planStreetNameSigns(), signs); // حتمي بلا rnd
 });
 
-test('بايات ركن cc: 24 باي مقطعين على x=-60 بره الزبرا والرئيسي ممنوع الوقوف', () => {
+test('بايات ركن cd: 72 باي 6 مقاطع جانبية بره الزبرا والرئيسي ممنوع الوقوف', () => {
   const bays = planParkingBays();
-  assert.equal(bays.length, 24);
+  assert.equal(bays.length, 72);
   for (const b of bays) {
-    assert.equal(b.road, -60); assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
+    assert.ok([-120, -60, 60, 120].includes(b.road)); assert.equal(b.len, 5.5); assert.equal(b.width, 2.2);
     assert.ok(Math.abs(b.off) + b.width / 2 <= 7, 'داخل الأسفلت لحد البردورة');
     assert.ok(Math.abs(b.off) - b.width / 2 >= 4.8 - 1e-9, 'صافي سير 9.6م بين خطي البايات');
     // خلوص >=13.5م من أي محور متقاطع: بره الزبرا (<=10.7)
     // وخط الوقوف (12.425) وصندوق التقاطع في المقطعين معًا
-    for (const cz of [0, 60, 120])
+    for (const cz of [-60, 0, 60, 120])
       assert.ok(b.z + b.len / 2 <= cz - 13.5 + 1e-9 ||
         b.z - b.len / 2 >= cz + 13.5 - 1e-9, `باي عند z=${b.z} قريب من تقاطع ${cz}`);
     assert.ok(b.road !== 0, 'لا بايات على الرئيسي أصفر/أسود');
   }
-  assert.equal(bays.filter(b => b.side < 0).length, 12);
-  assert.equal(bays.filter(b => b.side > 0).length, 12);
-  assert.equal(bays.filter(b => b.z < 60).length, 12);
-  assert.equal(bays.filter(b => b.z > 60).length, 12);
+  assert.equal(bays.filter(b => b.side < 0).length, 36);
+  assert.equal(bays.filter(b => b.side > 0).length, 36);
+  for (const r of [-120, -60, 60, 120])
+    assert.ok(bays.some(b => b.road === r), `لا بايات على x=${r}`);
 });
