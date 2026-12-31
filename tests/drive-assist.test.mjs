@@ -75,6 +75,15 @@ test('block reasons: fuel / stalled / N / clutch named; energy 0 never blocks', 
   assert.equal(hungry.blocked, false, 'restored 0% energy cannot trap the car');
   assert.match(hungry.text, /هتمشي/);
   assert.equal(driveBlockReason({ ...base, gas: false }), null);
+  // Stalled speaks before any pedal (r120 live play, seq686: gear 1 +
+  // «محرك مطفي» with no start instruction on screen).
+  const dead = driveBlockReason({ ...base, gas: false, stalled: true,
+    gearbox: 'manual', gear: 1 });
+  assert.equal(dead.blocked, true);
+  assert.match(dead.text, /مبطّلة/);
+  assert.match(dead.text, /دوس بنزين/);
+  assert.match(driveBlockReason({ ...base, gas: false, stalled: true,
+    fuelLiters: 0 }).text, /البنزين خلص/);
 });
 
 test('safe restore: taxi half over a median relocates to a free spot', () => {
