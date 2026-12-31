@@ -615,21 +615,25 @@ export function planStreetNameSigns() {
   const axes = [-120, -60, 0, 60, 120], signs = [];
   axes.forEach((cx, vi) => axes.forEach((cz, hi) => {
     const swap = (vi + hi) % 2 === 1; // تناوب جهة المشي
-    for (const sgn of [1, -1]) { // bo: ركنان متقابلان قطريًا
-      const gasCorner = sgn < 0 && cx === 60 && cz === 60;
-      signs.push({ cx, cz, corner: sgn > 0 ? 'NE' : 'SW',
-        x: cx + (gasCorner ? -7.6 : sgn * (swap ? 8.5 : 11.2)),
-        z: cz + (gasCorner ? -11.2 : sgn * (swap ? 11.2 : 8.5)),
+    // br: الأركان الأربعة كلها (100 عمود) بنفس إزاحات
+    // bo المقاسة منعكسة على NW/SE؛ تدقيق seed 20261230:
+    // صفر عمود/لوحة جديدة في مدخل/مصدّم/واجهة/مظلة شجرة.
+    for (const [sx, sz, corner] of [[1, 1, 'NE'], [-1, -1, 'SW'],
+        [-1, 1, 'NW'], [1, -1, 'SE']]) {
+      const gasCorner = corner === 'SW' && cx === 60 && cz === 60;
+      signs.push({ cx, cz, corner,
+        x: cx + (gasCorner ? -7.6 : sx * (swap ? 8.5 : 11.2)),
+        z: cz + (gasCorner ? -11.2 : sz * (swap ? 11.2 : 8.5)),
         cornerOff: gasCorner ? 7.6 : 8.5,
         plateW: 2.1, plateH: .4, plateY: 2.7,
         poleH: 3.15, color: 0x1450b4,
         plates: [
           { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
             nameIdx: vi, faces: ['E', 'W'],
-            dx: 0, dz: gasCorner || swap ? 0 : -.55 * sgn },
+            dx: 0, dz: gasCorner || swap ? 0 : -.55 * sz },
           { axis: 'h', road: cz, name: STREET_NAMES.h[cz],
             nameIdx: 5 + hi, faces: ['S', 'N'],
-            dx: gasCorner ? .7 : swap ? -.55 * sgn : 0, dz: 0 }] });
+            dx: gasCorner ? .7 : swap ? -.55 * sx : 0, dz: 0 }] });
     }
   }));
   return signs;
@@ -4525,8 +4529,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
     });
-    // وجوه قراءة لافتات أسماء الشوارع (bm+bo): 4 وجوه/عمود
-    // × 50 عمودًا (لوحتان متعامدتان × وجهين، كل وجه من خليته
+    // وجوه قراءة لافتات أسماء الشوارع (bm+bo+br): 4 وجوه/عمود
+    // × 100 عمود (لوحتان متعامدتان × وجهين، كل وجه من خليته
     // 512x96 في شريط y2048) في signsMesh نفسه: +0 draw
     // calls و+8 مثلثات/تقاطع. اللوحة الرأسية وجها E/W على
     // x=العمود±.035 والأفقية S/N على z=العمود±.035، ملاصقة
@@ -5403,8 +5407,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
   }
 
-  // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo) في trim القائم:
-  // +0 draw calls. 5 صناديق/عمود × 50 = 250: قاعدة، عمود
+  // أعمدة وظهرا لافتات أسماء الشوارع (bm+bo+br) في trim القائم:
+  // +0 draw calls. 3 صناديق/عمود × 100 = 300: عمود
   // مجلفن 3.05م، ظهرا لوحتين زرقاوين متعامدتين (سمك .05م
   // فوجها القراءة عند ±.035 داخل السمك لا يطفوان)، وكرة
   // قمة. بلا مصدّمات (ركن رصيف بره الأسفلت).
@@ -5412,11 +5416,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const galv = new THREE.Color(0x8a9299), blue = new THREE.Color(sg.color);
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
-    B(sg.x, .09, sg.z, .34, .18, .34, galv);            // قاعدة
-    B(sg.x, sg.poleH / 2, sg.z, .09, sg.poleH, .09, galv); // عمود
+    B(sg.x, sg.poleH / 2, sg.z, .09, sg.poleH, .09, galv); // عمود (br: بلا قاعدة/قمة تمويلًا للأركان الأربعة)
     B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, blue); // ظهر رأسي لا مركزي
     B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, blue); // ظهر أفقي لا مركزي
-    B(sg.x, sg.poleH + .05, sg.z, .14, .1, .14, blue);  // قمة
     streetNameSigns++;
   }
 
