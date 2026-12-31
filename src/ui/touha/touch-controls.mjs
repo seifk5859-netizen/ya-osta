@@ -828,6 +828,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed) return;
+      if (type === 'down' && e.isTrusted === false) return; /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
@@ -860,7 +861,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
-        if (false && tgtS && tgtS !== curS) { /* r220 سحب توجيه يمينًا كان ينزلق للفرامل قبل اللفة الكاملة فيفرمل/يرجع وانت قصدك تلف: إصبع التوجيه يفضل توجيهًا لحد الرفع */ // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
+        if (tgtS && tgtS !== curS && tgtS !== 'left' && tgtS !== 'right' && false) { /* r269 فرع ميت موثق: سحب توجيه لا ينزلق لدواسة */ /* r220 سحب توجيه يمينًا كان ينزلق للفرامل قبل اللفة الكاملة فيفرمل/يرجع وانت قصدك تلف: إصبع التوجيه يفضل توجيهًا لحد الرفع */ // شقيق التوجيه لا انزلاق: السحب التناظري يوصل للعكس عند 128px بلا قفزة لفة كاملة // إبهام وصل زرارًا تاني فعلًا: انزلاق لا سحب محبوس يكذب موضعه
           setHit(pid, e.clientX ?? 0, e.clientY ?? 0);
           reduce('slide', pid, tgtS);
           if (tgtS === 'left' || tgtS === 'right') startX.set(pid, e.clientX ?? 0); else startX.delete(pid);
@@ -1012,7 +1013,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // تُعامل كدوسة الزر نفسه بنفس المعالج والالتقاط، وهدف تفاعلي
   // حقيقي (موبايل/حوار) يحتفظ بدوستة، وinert (بوز/قبل البدء) يُحترم.
   const onDocPointerDown167 = e => {
-    if (destroyed || !enabled || (e.button ?? 0) !== 0) return;
+    if (destroyed || !enabled || e.isTrusted === false || (e.button ?? 0) !== 0) return; /* r269 هندسي اصطناعي لا يسوق */
     if (root.inert || root.closest?.('[inert]')) return;
     const t = e.target;
     if (t && root.contains?.(t)) return; // مسار الزر الطبيعي
@@ -1038,7 +1039,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const wheelEl = doc.getElementById?.('wheelHud');
   const wheelHandlers = [];
   if (wheelEl?.addEventListener) {
-    const wDown = e => { if (destroyed || !enabled || mode !== 'drive') return;
+    const wDown = e => { if (destroyed || !enabled || e.isTrusted === false || mode !== 'drive') return; /* r269 طارة اصطناعية لا تسرق توجيهًا */
       if (e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60)) return; /* r252 راحة يد على الطارة كانت تسرق التوجيه */
       if (e.button !== undefined && e.button !== 0) return;
       try { wheelEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.();

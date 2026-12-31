@@ -106,7 +106,11 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden} 
 #touha-nav[hidden]{display:none}
 #touha-offer .to-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* r187 مهلة العرض لقارئ الشاشة مرة عند الوصول لا محذوفة ولا كل ثانية */
 #touha-offer .to-count{position:sticky;top:0;z-index:1;display:inline-block; /* r234 عدّاد المهلة لاصق فوق البانر المتمرر لا يختفي لحظة القرار */background:#ffb300;color:#1a1200;border-radius:99px;padding:2px 14px;font-size:calc(20px*var(--tp-text,1));font-weight:900;line-height:1.3;margin-bottom:6px} /* r181 عدّاد العرض كبسولة كبيرة أول البانر لا مدفون آخر سطر النص تحت الطية */
-#touha-offer.tp-urgent .to-count{background:#c62828;color:#fff} /* r208 تباين عدّاد الاستعجال 4.23 كان أضعف عنصر لحظة القرار، دلوقتي 5.62 */
+#touha-offer.tp-urgent .to-count{background:#c62828;color:#fff}
+#touha-offer .to-bar{height:6px;background:#ffffff2b;border-radius:99px;overflow:hidden;margin:0 0 8px} /* r269 شريط مهلة مرئي: الرقم وحده ما يبينش النسبة وانت سايق */
+#touha-offer .to-bar i{display:block;height:100%;width:100%;background:#ffb300;border-radius:99px;transition:width .25s linear}
+#touha-offer.tp-urgent .to-bar i{background:#c62828}
+@media (prefers-reduced-motion:reduce){#touha-offer .to-bar i{transition:none}} /* r208 تباين عدّاد الاستعجال 4.23 كان أضعف عنصر لحظة القرار، دلوقتي 5.62 */
 #touha-offer .to-text{font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
 #touha-offer button{flex:1;min-width:0;padding:0 2px;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:calc(16px*var(--tp-text,1));font-weight:800}
@@ -552,6 +556,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const banner = doc.createElement('div'); banner.id = 'touha-offer'; banner.hidden = true; // aria-live في render: إعلان مرة عند وصول العرض، لا العدّاد كل ثانية
   const bannerCount = doc.createElement('div'); bannerCount.className = 'to-count'; bannerCount.setAttribute?.('aria-hidden','true'); // r181 العدّاد مرئي كبير، وقارئ الشاشة يسمع الوصول مرة لا كل ثانية
   const bannerCountSr = doc.createElement('div'); bannerCountSr.className = 'to-sr';
+  const bannerBar = doc.createElement('div'); bannerBar.className = 'to-bar'; bannerBar.setAttribute?.('aria-hidden','true'); const bannerBarFill = doc.createElement('i'); bannerBar.appendChild(bannerBarFill); let bannerBarKey269 = null, bannerBarTotal269 = 0; // r269 نسبة المهلة من أول ظهور العرض
   const bannerText = doc.createElement('div'); bannerText.className = 'to-text';
   const bannerRow = doc.createElement('div'); bannerRow.className = 'to-row';
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
@@ -560,7 +565,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     b.addEventListener('click', () => respondUi(accept, false, true)); /* r149 بانر فيه التفاصيل فقبوله مش أعمى */ if (accept) acceptBtns.push(b);
     bannerRow.appendChild(b);
   }
-  banner.append(bannerCount, bannerCountSr, bannerText, bannerRow);
+  banner.append(bannerCount, bannerCountSr, bannerBar, bannerText, bannerRow);
   // شريط طلب نشط بره الموبايل: هدف ومسافة ومرحلة وانت سايق، عينك على الطريق لا اللوحة
   const strip = doc.createElement('div'); strip.id = 'touha-jobstrip'; strip.hidden = true; // aria-live في render عند تغير المرحلة بس، لا المسافة كل تحديث
   const stripText = doc.createElement('div'); stripText.className = 'tj-text';
@@ -787,7 +792,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     else setAttr(banner, 'aria-live', 'off'); // وصول العرض يُعلن مرة؛ العدّاد كل ثانية لا يزحم قارئ الشاشة
     if (!offerKey) announcedOfferKey = null;
     if (phone.offer) { if (!banner.hidden || offerKey !== lastBannerOfferKey) { if (offerKey !== lastBannerOfferKey) banner.scrollTop = 0; /* r224 تمرير بانر كان ينتقل لعرض جديد */ lastBannerOfferKey = offerKey; const bt = `${phone.offer.kind === 'delivery' ? '🛵' : '🚖'} ${phone.offer.text} — أجرة تقريبية ~${formatMoney(phone.offer.fare)}${offerDetails(phone.offer)}${phone.activeJob ? ' — عندك طلب شغال، ارفض أو استنى يخلص' : ''}${phone.nextOffer ? ` — وفي عرض تاني مستني ⏳ ${phone.nextOffer.kind === 'delivery' ? '🛵' : '🚖'} ~${formatMoney(phone.nextOffer.fare)}${phone.nextOffer.dest ? ' لـ' + phone.nextOffer.dest : ''}` : ''}${coarseMql?.matches ? '' : ' (Y قبول / N رفض)'} /* r185 العدّاد كبسولة أول البانر بس: كان مكررًا آخر النص فيستهلك سطرين على عمود 220px */`; // تعليمة كيبورد لا تظهر للاعب لمس
-      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); setText(bannerCountSr, `مهلة الرد فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); } // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
+      if (bt !== lastBannerText) { lastBannerText = bt; bannerText.textContent = bt; } setText(bannerCount, `⏰ فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); setText(bannerCountSr, `مهلة الرد فاضل ${Math.ceil(Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)))} ثانية`); const rem269 = Math.min(120, Math.max(0, hnum(phone.offer.expiresIn) || 0)); if (bannerBarKey269 !== offerKey) { bannerBarKey269 = offerKey; bannerBarTotal269 = Math.max(rem269, 1); } try { bannerBarFill.style.width = Math.min(100, Math.max(0, rem269 / bannerBarTotal269 * 100)).toFixed(1) + '%'; } catch {} } /* r269 الشريط ينقص مع المهلة ويحمر في الاستعجال */ // r181 عدّاد كبير أول البانر يتشاف وانت سايق لا آخر النص
       setClass(banner, hnum(phone.offer.expiresIn) <= 5 ? 'tp-urgent' : ''); } // آخر 5 ثوانٍ شكلها مختلف: قرار سريع وانت سايق
     else setClass(banner, '');
     setHidden(action, !((phone.app === 'family' && (phone.familyNeed ?? 0) > 0) || (phone.app === 'settings' && audio))); // لا زر ميت لحاجة كسرية

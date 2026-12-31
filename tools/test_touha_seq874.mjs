@@ -157,7 +157,7 @@ ok(idx.includes('heroMode !== \'drive\' && (offersLive || !offerCandidate?.offer
 ok(idx.includes('ya-charge-at220'), 'r220 charge cooldown survives reload');
 ok(idx.includes('controllerchange') && idx.includes("iw220.state === 'installed'"), 'r220 update button on installed, reload on controllerchange');
 ok(tch220.includes('const dead220 = [...(state.held.clutch') && tch220.includes('for (const k of EDGE) for (const pid of state.edge[k]'), 'r220 dead fingers captured before clear + edge fingers dead on mode switch');
-ok(tch220.includes('const start264 = deriveDriveInput(state).steer') && tch220.includes('if (false && tgtS'), 'r220 wheel seeded from current steer, steer finger never slides to brake');
+ok(tch220.includes('const start264 = deriveDriveInput(state).steer') && tch220.includes('tgtS !== curS && tgtS !== \'left\' && tgtS !== \'right\' && false') /* r269 فرع ميت موثق بصيغة أوضح */, 'r220 wheel seeded from current steer, steer finger never slides to brake');
 ok(hud220.includes('win.innerHeight <= 420 ? 141 : 8') && hud220.includes('body:has(#touha-phone:not([hidden])) #speed{visibility:hidden}') && hud220.includes('calc(100vw - 502px)'), 'r220 landscape banner reserves cluster, portrait phone hides speedo');
 ok(aud.includes('if (!hpOk220) master.connect(comp)'), 'r220 master single connect, no +6dB double feed');
 ok(hc185.includes('animator.setGrip(g, undefined, {') && hc185.includes('animatorLeft.setGrip(gripPair().left, undefined, {'), 'r220 grip object sizes actually reach poseFor');
@@ -384,6 +384,20 @@ ok(mnt191.includes("addEventListener?.('yaosta:drainage-crossing', onDrain264)")
   ok(c.grip==='steering' && c.poses.right.index>0.6 && c.poses.left.index>0.6, 'r264 drive grip animators start closed on wheel'); }
 ok(sw185.includes('function responseFits264') && sw185.includes("!ct264.includes('text/html')") && !sw185.includes('if (false)') && sw185.includes('لقطة بناء واحدة'), 'r264 sw rejects HTML for assets, dead block removed, header matches snapshot');
 
-assert.deepEqual(fails229, [], 'r264 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 234, 'r264 expected check count, deletion must not pass silently');
+// r269 فحوص عدسات الجولة الـ12
+ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud184.includes("rem269 / bannerBarTotal269 * 100"), 'r269 offer countdown bar visible ratio');
+{ const hero269=await import('../src/ui/touha/hero.mjs');
+  const stance=hero269.gaitAngles(-Math.PI/2,0).shinLX, swing=hero269.gaitAngles(Math.PI/2-0.55,0).shinLX;
+  const stanceRun=hero269.gaitAngles(-Math.PI/2,1).shinLX, swingRun=hero269.gaitAngles(Math.PI/2-0.55,1).shinLX;
+  ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
+ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('hornNode ? 0.63 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
+ok(tch194.includes("type === 'down' && e.isTrusted === false") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
+{ const to269=await import('../src/ui/touha/tab-owner.mjs');
+  ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
+ok(wire229.includes('gQuote ?? gFare'), 'r269 taxi pickup fare quote not zero');
+ok(sw185.includes('if (!ct264) return false') && sw185.includes('javascript|ecmascript') && sw185.includes('precache build mismatch'), 'r269 SW strict content-type + build stamp verify');
+ok(idx.includes('z-index:18;background:#101c28d9') && idx.includes("BUILD_STAMP = 'build r269-touha"), 'r269 diag under start/pause/loader cards + stamp');
+
+assert.deepEqual(fails229, [], 'r269 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 242, 'r269 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

@@ -169,8 +169,10 @@ export function gaitAngles(phase = 0, run = 0) {
   const r = clamp(run, 0, 1), p = Number.isFinite(phase) ? phase : 0;
   const s = Math.sin(p), c = Math.cos(p);
   const thighAmp = lerp(0.42, 0.78, r), armAmp = lerp(0.34, 0.62, r);
-  const knee = ph => 0.08 + lerp(0.85, 1.35, r) *
-    Math.pow(Math.max(0, Math.sin(ph - 2.35)), 1.6);
+  // r269 طور الركبة كان معكوسًا: ثني كبير في الوقوف وقدم تجر في التأرجح.
+  // دلوقتي الوقوف شبه مفرود (0.08..0.18) وذروة الثني في منتصف التأرجح.
+  const knee = ph => 0.08 + lerp(0.62, 1.05, r) *
+    Math.pow(Math.max(0, Math.sin(ph + 0.55)), 1.6) + 0.10 * Math.max(0, -Math.sin(ph));
   return {
     thighLX: -thighAmp * s, thighRX: thighAmp * s,
     shinLX: knee(p), shinRX: knee(p + Math.PI),

@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r268-tamer-2119-2026-12-31';
+const BUILD = 'r269-touha-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -113,9 +113,13 @@ function matchCurrent(key) {
 function responseFits264(key, response) { /* r264 قبول ok بس كان يخزن HTML مكان JS/JSON/صورة */
   if (!response || !response.ok) return false;
   const ct264 = (response.headers?.get?.('content-type') || '').toLowerCase();
-  if (!ct264) return true;
   const url264 = typeof key === 'string' ? key : (key?.url || '');
+  if (!ct264) return false; /* r269 غياب النوع كان يقبل أي جسم مكان أصل */
   if (/\.html?(?:\?|$)/i.test(url264) || url264.endsWith('/index.html')) return ct264.includes('text/html');
+  if (/\.m?js(?:\?|$)/i.test(url264)) return /javascript|ecmascript/.test(ct264); /* r269 HTML بصفته text/plain لا يدخل مكان موديول */
+  if (/\.(?:json|webmanifest)(?:\?|$)/i.test(url264)) return /json|manifest/.test(ct264);
+  if (/\.(?:webp|png|jpe?g|svg|ico)(?:\?|$)/i.test(url264)) return ct264.startsWith('image/');
+  if (/\.woff2?(?:\?|$)/i.test(url264)) return /font|woff/.test(ct264);
   return !ct264.includes('text/html');
 }
 function cacheOk(event, key, response) {
@@ -171,6 +175,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const OPTIONAL217 = /\.(?:webp|png|jpg|jpeg|svg|ico|woff2?|ttf)$/i; // r219 ملف اختياري واحد بطيء/مفقود كان يقفل التحديث للأبد بصمت ويعيد تحميل 64 ملفًا كل فتح
     const fetched224 = []; { let ix224 = 0; const worker224 = async () => { while (ix224 < CORE.length) { const url = CORE[ix224++]; try { const response = await fetchWithTimeout(url + (url.includes('?') ? '&' : '?') + 'build=' + BUILD, INSTALL_TIMEOUT_MS); /* r224 جلب مثبت بالبناء وحد تزامن 6: 64 fetch متوازية بلا نسخة كانت تخلط لقطة النشر وتسحق شبكة ضعيفة */ if (!responseFits264(url, response)) throw new Error('precache failed: ' + url + ' ' + response.status + ' ' + (response.headers?.get?.('content-type') || '')); fetched224.push([url, response]); /* r264 precache يرفض HTML مكان أصل */ } catch (err) { if (!OPTIONAL217.test(url)) throw err; } } }; await Promise.all(Array.from({ length: 6 }, worker224)); } const fetched = fetched224; /* r264 كتلة if(false) ميتة اتشالت */
+    { const idx269 = fetched.find(([u]) => u === './index.html'); const txt269 = idx269 ? await idx269[1].clone().text().catch(() => '') : ''; if (!txt269.includes(BUILD.slice(0, BUILD.lastIndexOf('-2026')))) throw new Error('precache build mismatch: ' + BUILD); } /* r269 لقطة مخلوطة لا تتختم: index لازم يحمل رقم البناء نفسه */
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));

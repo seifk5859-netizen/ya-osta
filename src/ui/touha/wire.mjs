@@ -295,7 +295,7 @@ function attachTouhaUiInner(opts = {}) {
         let gKind, gQuote; try { gKind = gPass.kind; } catch {} try { gQuote = gPass.fareQuote; } catch {}
         phone.job.text = gKind === 'delivery' ? (gPhase === 'dropoff' ? `الطلب معاك رايح ${dest}` : `استلم الطلب: ${name} ← ${dest}`) /* r234 بطاقة الشغلانة كانت تكتب «راكب» في الدليفري */
           : gPhase === 'dropoff' ? `معاك ${name} رايح ${dest}` : `راكب: ${name} رايح ${dest}`;
-        phone.job.fare = Math.max(0, Math.round(num(gPhase === 'dropoff' ? gFare : (gKind === 'delivery' ? gQuote : gFare), 0))); /* r234 أجرة الدليفري صفر طول الاستلام: التقريبية لحد ما العداد يشتغل */
+        phone.job.fare = Math.max(0, Math.round(num(gPhase === 'dropoff' ? gFare : (gQuote ?? gFare), 0))); /* r269 أجرة التاكسي صفر طول الاستلام زي الدليفري: التقريبية لحد ما العداد يشتغل */
       } else { phone.job.text = 'مفيش شغلانة دلوقتي'; phone.job.fare = 0; }
       // ترتيب زمني: العروض تعيش لحد لحظة موت البطارية بالضبط، فخطوة كبيرة
       // تساوي تقسيمها — عرض ينتهي قبل الموت ينتهي طبيعي، والباقي يموت معاها.

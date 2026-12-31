@@ -52,7 +52,7 @@ export function monotonicTotalHours(current, stored) {
 // الحفظ المخزن اختلف عما حمّله التبويب ده؟ لو أيوه، استعادة الملكية
 // لازم تعدي بـreload يقرأ الأحدث، لا كتابة حالة قديمة فوق تقدم حي.
 export function saveDivergedFromLoaded(loaded, stored, selfId) {
-  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return false;
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return !!(loaded && typeof loaded === 'object' && !Array.isArray(loaded) && Object.keys(loaded).length); /* r269 حذف/فساد الحفظ تباعد: تبويب قديم لا يبعث تقدمه فوق فراغ */
   /* r256 نسخة مكررة بنفس الهوية تقدّمت بالحفظ: اختصار نفس tabId كان يفك stale ويكتب الحالة القديمة فوق تقدمها؛ التباعد بالجسم نفسه */
   try { return JSON.stringify(stored) !== JSON.stringify(loaded ?? {}); }
   catch { return true; }

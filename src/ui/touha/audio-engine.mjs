@@ -91,7 +91,7 @@ export function createAudioEngine(opts = {}) {
       }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return false;
-      ctx = new AC(); generation += 1; resumePending = false; noiseFailAt = -1e9; active = 0; fading = 0; /* commentSwallow142 r69 التعليق السطري كان يبلع تصفير حالة السياق الميت فسياق جديد يرث عقد موتور/كلاكس/أجواء من سياق مقفول ونبضة/كرنك قدام */ hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; radioBus = null; radioTuneUntil = 0; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
+      ctx = new AC(); generation += 1; resumePending = false; noiseFailAt = -1e9; active = 0; fading = 0; /* commentSwallow142 r69 التعليق السطري كان يبلع تصفير حالة السياق الميت فسياق جديد يرث عقد موتور/كلاكس/أجواء من سياق مقفول ونبضة/كرنك قدام */ hornPulse = 0; hornPulseUntil = 0; crankUntil = 0; hornHeldSince = 0; engine = null; hornNode = null; noiseBuf = null; ambience = null; radioBus = null; /* r269 سياق جديد لا يرث سقف كلاكس منتهيًا */ radioTuneUntil = 0; transients.clear(); hornCapped = false; if (engineWatch) { clearInterval(engineWatch); engineWatch = null; }
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } if (ambTimer) { clearTimeout(ambTimer); ambTimer = null; } if (ambRetry205) { clearTimeout(ambRetry205); ambRetry205 = null; } if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } radioStatic = null; /* r250 إعادة فتح بعد إغلاق خارجي كانت تسرّب مؤقّتات وتقتل الوشوشة للأبد */ // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
       { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (!unlocked) { hornWant = false; pendingHorn = 0; stopHornInner(); stopTransients(); } else { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (pendingHorn) { const fresh = Date.now() - pendingHorn < 1500; pendingHorn = 0; if (fresh) api.horn(); } if (hornWant && !hornNode && !hornCapped) setHorn(true); } }); } catch {} } // r73 مقاطعة مكالمة تصفّر رغبة الكلاكس: صوبع اترفع أثناءها لا يزن بعد الرجوع، وفريم المضيف يعيد التأكيد لو لسه ممسوك
@@ -220,7 +220,11 @@ export function createAudioEngine(opts = {}) {
     return true;
   }
 
+  function duckForHorn269(on269) { // r269 داكينج: الكلاكس كان +1.3dB بس فوق دعسة كاملة ومساوي للميكس مع راديو
+    try { if (radioBus && ctx) radioBus.gain.setTargetAtTime(on269 ? 0.35 : RADIO_BUS_GAIN, ctx.currentTime, on269 ? 0.03 : 0.18); } catch {}
+    try { if (engine?.g && ctx) engine.g.gain.setTargetAtTime((engine.baseGain269 ?? engine.g.gain.value) * (on269 ? 0.63 : 1), ctx.currentTime, on269 ? 0.03 : 0.18); } catch {} }
   function stopHornInner() {
+    duckForHorn269(false);
     if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; }
     if (!hornNode) { if (!hornWant && ambienceLevel > 0.01 && !ambience) setAmbienceInner(ambienceLevel); return false; } // r80 سقف 10ث أوقف الكلاكس والأجواء مطرودة، ورفع الصوبع بعدها كان يرجع هنا فلا ترجع الأجواء للأبد
     const h = hornNode; hornNode = null;
@@ -355,7 +359,7 @@ export function createAudioEngine(opts = {}) {
         made = { a, b, g, bp: hornOut !== g ? hornOut : null, bp2, g2, gen: generation, voices: b ? 2 : 1 };
         a.start(); b?.start();
         burst({ dur: 0.05, gain: 0.035, type: 'bandpass', freq: 1250, q: 0.8, priority: 'soft' }); /* r181 طقة هوا/غشاء أول ما البوق يفتح */
-        hornNode = made; active += made.voices;
+        hornNode = made; active += made.voices; duckForHorn269(true); /* r269 راديو 0.9→0.35 وجسم موتور -4dB طول الكلاكس */
         if (!hornHeldSince) hornHeldSince = Date.now(); // r85 كتم/حجم صفر لا يزرعان سقف 10ث جديدًا والصوبع ممسوك
         if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; if (ctx?.state !== 'running') { stopHornInner(); return; } hornCapped = true; stopHornInner(); if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); }, Math.max(0, 10000 - (Date.now() - hornHeldSince))); // r82 أجواء ترجع بعد سقف كلاكس ولو الصوبع ممسوك // انقطاع مكالمة >10ث بلا صوت: لا لاتش يقتل كلاكس ممسوك بعد الرجوع، hornWant يعيده بسقف جديد
           hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
@@ -496,7 +500,7 @@ export function createAudioEngine(opts = {}) {
         engine.sub?.frequency.setTargetAtTime(f / 2, t, 0.05);
         engine.filter.frequency.setTargetAtTime((Math.max(950, 760 + rpm * (moto ? 2400 : 1250)) + load * 450) * (1 - cabin * 0.15), t, 0.08); /* r185 دمج: لو-باس واسع + عامل كابينة أخف */
         try { engine.filter.Q.setTargetAtTime(Math.min(1.4, 0.8 + load * 0.5 + (gear === -1 ? 0.1 : 0)), t, 0.1) /* r204 Q رنين +15dB */; } catch {} // r127 رنين عادم يفتح مع الدعسة لا فلتر ثابت
-        const baseGain187 = (AUDIO_LEVELS.engineIdle + load * (gear === 0 ? 0.046 : AUDIO_LEVELS.engineLoad) + rpm * AUDIO_LEVELS.engineRpm) /* r188 سلانسيه مسموع على سماعة موبايل لا مدفون تحت الأجواء، والسقف الأقصى أقل */ * (1 - cabin * 0.18) * distGain; engine.g.gain.setTargetAtTime(baseGain187, t, 0.045); /* r247 دعسة كانت تتأخر سمعيًا 270ms ل95% */ // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
+        const baseGain187 = (AUDIO_LEVELS.engineIdle + load * (gear === 0 ? 0.046 : AUDIO_LEVELS.engineLoad) + rpm * AUDIO_LEVELS.engineRpm) /* r188 سلانسيه مسموع على سماعة موبايل لا مدفون تحت الأجواء، والسقف الأقصى أقل */ * (1 - cabin * 0.18) * distGain; engine.baseGain269 = baseGain187; engine.g.gain.setTargetAtTime(baseGain187 * (hornNode ? 0.63 : 1), t, 0.045); /* r269 أتمتة موتور لا تلغي داكينج الكلاكس */ /* r247 دعسة كانت تتأخر سمعيًا 270ms ل95% */ // r127 حضور أوضح فوق أجواء الشارع بلا قص (المحدِّد وراه) // مور: دعسة حرة أخف عادمًا من شد غيار
         // نبض الإشعال: 4 سلندر 4 أشواط = نبضتان لكل لفة؛ العمق يكبر مع الحمل
         // فالسلانسيه يطقطق والدعسة تزمجر، بدل زنّة مذبذب ناعمة عقيمة.
         try { engine.lfo?.frequency.setTargetAtTime(Math.max(16, f), t, 0.05); // AM بتردد الإشعال نفسه لا نصفه
