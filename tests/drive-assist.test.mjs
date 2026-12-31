@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
-  obbOnAsphalt, cockpitEye, requiredCameraY } from '../src/vehicles/drive-assist.mjs';
+  obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
@@ -289,4 +289,22 @@ test('host wiring: edge extent, camera snap at start, split texture warmup', () 
   // frame, instead of all inside that single render (live freeze).
   assert.match(idx, /renderer\.initTexture\?\.\(warmTex170\[i\]\)/);
   assert.match(idx, /city textures warmup n=/);
+});
+
+test('ped block: beside the taxi never deadlocks both directions (r197)', () => {
+  // Walker at the door / kerb edge: along ~0, side inside corridor.
+  assert.equal(pedBlocksDrive(0, 1.1, 1), false, 'gas free beside ped');
+  assert.equal(pedBlocksDrive(0, 1.1, -1), false, 'reverse free beside ped');
+  assert.equal(pedBlocksDrive(0.5, 0, 1), false, 'overlap beside centre escapes');
+  // Person actually in front of the bumper blocks gas, reverse escapes.
+  assert.equal(pedBlocksDrive(2.5, 0, 1), true, 'ped ahead blocks gas');
+  assert.equal(pedBlocksDrive(2.5, 0, -1), false, 'reverse away from ped ahead');
+  // Person behind blocks reverse only.
+  assert.equal(pedBlocksDrive(-2.5, 0.4, -1), true, 'ped behind blocks reverse');
+  assert.equal(pedBlocksDrive(-2.5, 0.4, 1), false, 'gas away from ped behind');
+  // Outside corridor / far ahead / no intent: no block.
+  assert.equal(pedBlocksDrive(2.5, 1.4, 1), false);
+  assert.equal(pedBlocksDrive(3.5, 0, 1), false);
+  assert.equal(pedBlocksDrive(2.5, 0, 0), false);
+  assert.equal(pedBlocksDrive(NaN, 0, 1), false);
 });
