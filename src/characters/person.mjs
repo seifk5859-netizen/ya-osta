@@ -1794,6 +1794,7 @@ function resetPose(b) {
 function hidePhone(person) {
   if (person.userData.phone) person.userData.phone.visible = false;
   if (person.userData.jerrycan) person.userData.jerrycan.visible = false;
+  if (person.userData.wrench) person.userData.wrench.visible = false;
 }
 
 /* جركن بنزين أحمر في اليد اليمين: 6 صناديق مدمجة (72 مثلثًا، رسم
@@ -1819,6 +1820,50 @@ export function makeJerrycanProp(THREE) {
     new THREE.MeshStandardMaterial({ color: 0xb4232a, roughness: 0.55 }));
   mesh.name = 'jerrycanProp'; mesh.castShadow = true;
   mesh.userData.triangles = data.triangles;
+  return mesh;
+}
+/* مفتاح ربط بلدي مفتوح الطرف (r245): يد ركوع التصليح كانت
+   فارغة فتقرأ إيماءً لا شغلًا. ابن لعظمة handR نفسها فيتبع
+   اليد بلا FK يدوي ولا تخصيص كل فريم، ومخفي افتراضيًا ولا
+   يظهر إلا أثناء fixing (المضيف يكتب visible كل فريم).
+   المحلي: أصل القبضة، العمود على Z (محور لفّ الأصابع كما
+   مقبض الجركن)، الفك +Z بعد السبابة والإبهام (يبدأ z=0.11
+   حتى لا يخترق الإبهام عند z~0.05)، والحلقة -Z بعد الخنصر
+   بإطار حقيقي مثقوب من 4 صناديق لا كتلة مصمتة. طول كلي
+   222مم وفك 48مم بفتحة 20مم: أكبر قليلًا من مفتاح 17 واقعي
+   (210مم/فك 40مم) ليقرأ من 3-5م، وسماكة 9مم. 8 صناديق
+   مدمجة = 96 مثلثًا ورسم واحد، هندسة وخامة مشتركتان
+   WeakMap كالموبايل، وبلا ظل (ظل رفيع لا يُرى ويضاعف الرسم). */
+export const WRENCH_GRIP = Object.freeze([0.008, -0.095, 0.014]);
+export function buildWrenchGeometry() {
+  return buildMergedBoxesGeometry([
+    { w: 0.009, h: 0.024, d: 0.160, x: 0, y: 0, z: 0.015 },       // عمود
+    { w: 0.009, h: 0.034, d: 0.035, x: 0, y: 0, z: 0.0925 },      // رقبة الفك
+    { w: 0.009, h: 0.014, d: 0.035, x: 0, y: 0.017, z: 0.1275 },  // سن فك علوي
+    { w: 0.009, h: 0.014, d: 0.035, x: 0, y: -0.017, z: 0.1275 }, // سن فك سفلي: فتحة 20مم
+    { w: 0.010, h: 0.008, d: 0.030, x: 0, y: 0.013, z: -0.062 },  // إطار حلقة
+    { w: 0.010, h: 0.008, d: 0.030, x: 0, y: -0.013, z: -0.062 },
+    { w: 0.010, h: 0.018, d: 0.007, x: 0, y: 0, z: -0.0505 },
+    { w: 0.010, h: 0.018, d: 0.007, x: 0, y: 0, z: -0.0735 },     // ثقب 18x16مم
+  ]);
+}
+const wrenchCache = new WeakMap();
+export function makeWrenchProp(THREE) {
+  let parts = wrenchCache.get(THREE);
+  if (!parts) {
+    const data = buildWrenchGeometry();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
+    parts = { geo, triangles: data.triangles,
+      mat: new THREE.MeshStandardMaterial({ color: 0x9aa3ab,
+        roughness: 0.38, metalness: 0.85 }) };
+    wrenchCache.set(THREE, parts);
+  }
+  const mesh = new THREE.Mesh(parts.geo, parts.mat);
+  mesh.name = 'wrenchProp'; mesh.castShadow = false;
+  mesh.userData.triangles = parts.triangles;
   return mesh;
 }
 /* الجركن كله ملفوف 90° (توحة seq1069): المقبض كان على X
@@ -2832,6 +2877,13 @@ export function makePerson(THREE, opts = {}) {
     jerrycan.visible = false;
     group.add(jerrycan);
     group.userData.jerrycan = jerrycan;
+  }
+  if (opts.wrench) { // مفتاح تصليح مخفي حتى fixing، ابن اليد نفسها (r245)
+    const wrench = makeWrenchProp(THREE);
+    wrench.visible = false;
+    wrench.position.set(...WRENCH_GRIP);
+    bones.handR.add(wrench);
+    group.userData.wrench = wrench;
   }
   const sy = height / PERSON_HEIGHT;
   group.scale.set(sy, sy, sy); // البنية مخبوزة في الهندسة، لا قصّ

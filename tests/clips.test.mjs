@@ -1,7 +1,7 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
 import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, snapshotLeftArm, blendLeftArm, gripCanPos } from '../src/characters/clips.mjs';
-import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry } from '../src/characters/person.mjs';
+import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
 function rot(e,v){ let [x,y,z]=v; const [ex,ey,ez]=e;
@@ -457,6 +457,7 @@ for (const name of ['sitIdle','driving']){
   // تلامس أرض (seq1169): نعل سند يسار مزروع طوال المقطع، أصابع يمين
   // في الركوع، ونعلا الوقوف عند الطرفين — لا طفو 8.5سم بعد اليوم
   let soleLMin = 9, soleLMax = -9, toeRMin = 9, toeRMax = -9, endSoleMax = -9;
+  let wrenchTipYMin = 9; // طرف فك المفتاح لا يغوص في الأرض (r245)
   for (let s = 0; s <= 240; s++) {
     const t = CLIPS.fixing.dur * s / 240;
     const p = person(); poseClip(p, 'fixing', t, { loop: false });
@@ -468,6 +469,11 @@ for (const name of ['sitIdle','driving']){
     if (t === 0 || s === 240)
       endSoleMax = Math.max(endSoleMax, spL.heel[1], spL.ball[1],
         spR.heel[1], spR.ball[1]);
+    if (t >= 0.8 && t <= 4.6) {
+      let tv = [WRENCH_GRIP[0], WRENCH_GRIP[1], WRENCH_GRIP[2] + 0.145];
+      for (const e of [...w.handR.chain].reverse()) tv = rot(e, tv);
+      wrenchTipYMin = Math.min(wrenchTipYMin, w.handR.pos[1] + tv[1]);
+    }
     if (t >= 1.2 && t <= 4.2) {
       toeRMin = Math.min(toeRMin, spR.toe[1]);
       toeRMax = Math.max(toeRMax, spR.toe[1]);
@@ -501,5 +507,30 @@ for (const name of ['sitIdle','driving']){
   worst.fixingToeR = [+toeRMin.toFixed(3), +toeRMax.toFixed(3)];
   worst.fixingKneeR = [+kneeRMin.toFixed(3), +kneeRMax.toFixed(3)];
   worst.fixingHandPath = +handPath.toFixed(2);
+  // مفتاح الربط (r245): هندسة مقاسة وقبضة مغلقة وإخفاء بلا تسرب
+  const wg = buildWrenchGeometry();
+  const wp = wg.positions; let wzMin = 9, wzMax = -9, wyMax = -9;
+  for (let i = 0; i < wp.length; i += 3) {
+    assert.ok(Number.isFinite(wp[i] + wp[i + 1] + wp[i + 2]), 'wrench finite');
+    wzMin = Math.min(wzMin, wp[i + 2]); wzMax = Math.max(wzMax, wp[i + 2]);
+    wyMax = Math.max(wyMax, Math.abs(wp[i + 1]));
+  }
+  assert.ok(wg.triangles <= 120, `wrench tris ${wg.triangles}`);
+  assert.ok(wzMax - wzMin > 0.20 && wzMax - wzMin < 0.25,
+    `wrench length ${wzMax - wzMin}`);
+  assert.ok(wyMax > 0.020 && wyMax < 0.028, `wrench jaw half ${wyMax}`);
+  assert.ok(wrenchTipYMin > 0.05, `wrench tip ground ${wrenchTipYMin}`);
+  worst.wrenchTipYMin = +wrenchTipYMin.toFixed(3);
+  const pw = person(); pw.userData.wrench = { visible: true };
+  poseClip(pw, 'fixing', 2.6, { loop: false });
+  assert.equal(pw.userData.wrench.visible, false,
+    'poseClip hides wrench; host shows fixing only');
+  const bw = pw.userData.bones;
+  assert.ok(bw.index1R.rotation.z < -0.6 && bw.pinky2R.rotation.z < -1.3,
+    `wrench grip curl ${bw.index1R.rotation.z} ${bw.pinky2R.rotation.z}`);
+  assert.ok(bw.thumb1R.rotation.x > 0.6,
+    `wrench thumb opposition ${bw.thumb1R.rotation.x}`);
+  assert.ok(Math.abs(bw.index1L.rotation.z) < 0.35,
+    'left hand stays relaxed support');
 }
 console.log('clips PASS', JSON.stringify(worst));

@@ -34,6 +34,14 @@ const MASK_ARMS = maskOf(['upperArmL', 'upperArmR']);
 const AXES = ['x', 'y', 'z'], SIDES = ['L', 'R'];
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 const FINGER_CURL = [0.22, 0.30, 0.20];
+/* قبضة مفتاح fixing (r245): عمود مسطح 24مم أعمق من قضيب
+   الجركن 32مم، بتدرج سبابة->خنصر، وإبهام يقابل فوق العمود
+   (قيم curlHand لإبهام [0.48,0.58,0.40] + مسح مشط x+0.30)
+   بدل إبهام متروك من وضعية سابقة فوق يد شغالة. */
+const WRENCH_CURL = [[0.72, 1.38, 0.66], [0.78, 1.44, 0.70],
+  [0.82, 1.48, 0.70], [0.92, 1.52, 0.64]];
+const WRENCH_THUMB = [[-0.36, 0.804, 0.696], [-0.58, 0.37, 0],
+  [-0.40, 0.16, 0]]; // [z,x,y] لكل عقلة إبهام يمنى
 const meanCache = new Map();
 function clipMean(clip) { // متوسط كل محور: أساس وضع الدلتا
   let mean = meanCache.get(clip);
@@ -61,6 +69,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
   const armsIn = mask === -1 || (mask & MASK_ARMS) !== 0;
   if (armsIn && person.userData.phone) person.userData.phone.visible = false;
   if (armsIn && person.userData.jerrycan) person.userData.jerrycan.visible = false;
+  if (armsIn && person.userData.wrench) person.userData.wrench.visible = false; // المضيف يظهره fixing فقط
   const blend = clamp01(opts.blend ?? 1);
   const delta = opts.delta === true;
   const mean = delta ? clipMean(clip) : null;
@@ -96,11 +105,21 @@ export function poseClip(person, name, t = 0, opts = {}) {
     const handIdx = CLIP_BONES.indexOf('hand' + side);
     if (mask !== -1 && !(mask & (1 << handIdx))) continue;
     const sx = side === 'L' ? -1 : 1;
-    for (const fname of FINGERS)
+    for (let fi = 0; fi < FINGERS.length; fi++)
       for (let j = 1; j <= 3; j++) {
-        const fb = b[fname + j + side]; if (!fb) continue;
-        fb.rotation.z += ((-sx * FINGER_CURL[j - 1]) - fb.rotation.z) * blend;
+        const fb = b[FINGERS[fi] + j + side]; if (!fb) continue;
+        const curl = (name === 'fixing' && side === 'R')
+          ? WRENCH_CURL[fi][j - 1] : FINGER_CURL[j - 1];
+        fb.rotation.z += ((-sx * curl) - fb.rotation.z) * blend;
         fb.rotation.x *= 1 - blend; fb.rotation.y *= 1 - blend;
+      }
+    if (name === 'fixing' && side === 'R')
+      for (let j = 1; j <= 3; j++) {
+        const tb = b['thumb' + j + 'R']; if (!tb) continue;
+        const [tz, tx, ty] = WRENCH_THUMB[j - 1];
+        tb.rotation.z += (tz - tb.rotation.z) * blend;
+        tb.rotation.x += (tx - tb.rotation.x) * blend;
+        tb.rotation.y += (ty - tb.rotation.y) * blend;
       }
   }
   return clip;
