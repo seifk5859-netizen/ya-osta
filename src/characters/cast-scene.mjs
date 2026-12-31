@@ -35,6 +35,75 @@ const SLOT = { brother: -4.5, mother: -3.6, karim_student: -2.7,
 /* دور كل شخصية في العمارة: الجيران من NEIGHBORS، والعائلة في
  * الدور الثالث (شقة البطل) — للبلكونة والسطح فقط. */
 const floorOf = id => NEIGHBORS[id]?.floor ?? 3;
+/* ملف شارع حتمي لكل شخصية (13:27): كان الكل على خط 3.4م واحد
+ * بتأرجح ±3م بندولي ولف فوري، فالمواجهة وجهًا لوجه هي الأصل
+ * والنمط مقروء كساعة. هاش FNV بملح مستقل لكل صفة فلا ترتبط
+ * السعة بالحارة بالوقفة، وبلا Math.random. الحارة 2.55-3.25م:
+ * مركز داخل الرصيف حتى مع تنحٍّ مقصوص لنفس النطاق، لا أسفلت. */
+const hash01 = (id, salt) => {
+  let h = (2166136261 ^ Math.imul(salt + 1, 0x9e3779b9)) >>> 0;
+  const str = String(id ?? '');
+  for (let i = 0; i < str.length; i++)
+    h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 2246822519);
+  h ^= h >>> 13; h = Math.imul(h, 3266489917);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
+export function streetProfileFor(id) {
+  const dwellH = hash01(id, 3), poseH = hash01(id, 4);
+  return Object.freeze({
+    amp: 2.15 + 1.25 * hash01(id, 1),          // مشوار 4.3-6.8م لا 6 موحدة
+    laneOut: 2.55 + 0.70 * hash01(id, 2),      // 2.55-3.25م من الواجهة
+    dwell: dwellH < 0.25 ? 0 : 0.8 + 2.4 * dwellH, // ربعهم يلف فورًا
+    dwellPose: poseH < 0.45 ? 'phone' : poseH < 0.75 ? 'idle' : 'arms',
+    pace: 0.92 + 0.16 * hash01(id, 5),
+  });
+}
+const STREET_PROFILES = Object.fromEntries(
+  CAST_IDS.map(id => [id, streetProfileFor(id)]));
+/* تأرجح بسرعة أثبت (13:27): asin(0.92 sin) يفلطح السرعة —
+ * عند 60° من الطور السرعة 83% من الذروة بدل 50% في sin،
+ * فلا زحف بندولي عند الأطراف ولا إسراع منتصف المشوار.
+ * مرساة عند الطور: swing(phase)=0 فالدخول بلا قفزة. */
+export function streetSwingAt(st, phase, amp) {
+  if (!Number.isFinite(st) || !Number.isFinite(phase)
+      || !Number.isFinite(amp)) return 0;
+  const f = v => Math.asin(0.92 * Math.sin(v)) / Math.asin(0.92);
+  return (f(st) - f(phase)) * amp;
+}
+/* تجنب تنبؤي نقي (13:27): مخروط أمامي 2.2م بدل رد فعل عند
+ * 0.8م، جهة مثبّتة لا تقلب في المواجهة، إبطاء عند الانسداد،
+ * ونظرة للتهديد بسقف 0.24 (فوق 0.25 يد كلاكس في poseWalk).
+ * others إحداثيات مطلقة، fwd/dir متجهان، sideIn جهة مثبّتة سابقة. */
+export function streetAvoidAt(x, z, fwd, dir, others, sideIn = 0) {
+  let threat = 0, side = sideIn || 0, lookYaw = 0, bestD = Infinity;
+  for (const o of Array.isArray(others) ? others : []) {
+    const ox = o?.[0], oz = o?.[1];
+    if (!Number.isFinite(ox) || !Number.isFinite(oz)) continue;
+    const rx = ox - x, rz = oz - z;
+    const ahead = rx * fwd[0] + rz * fwd[1];
+    const lat = rx * dir[0] + rz * dir[1];
+    const d = Math.hypot(rx, rz);
+    if (ahead < -0.5 || ahead > 2.2 || Math.abs(lat) > 0.75) continue;
+    const urgency = 1 - Math.max(0, ahead) / 2.2;
+    if (urgency > threat) {
+      threat = urgency;
+      if (Math.abs(lat) >= 0.15) side = -Math.sign(lat);
+      else if (!side) side = 1; // مواجهة تامة: جهة ثابتة لا قلب إطاري
+    }
+    if (d < bestD) { bestD = d;
+      const bearing = Math.atan2(rx, rz) - Math.atan2(fwd[0], fwd[1]);
+      lookYaw = Math.atan2(Math.sin(bearing), Math.cos(bearing)); }
+  }
+  if (!threat) return { threat: 0, side: 0, target: 0, slow: 1,
+    lookYaw: 0, lookAmt: 0 };
+  return { threat, side,
+    target: side * 0.55 * Math.min(1, threat * 1.6),
+    slow: Math.max(0, Math.min(1, (2.2 * (1 - threat) - 0.40) / 1.2)),
+    lookYaw: Math.max(-0.85, Math.min(0.85, lookYaw)),
+    lookAmt: 0.24 * Math.min(1, threat * 1.5) };
+}
 /* أسطح الوقوف الفعلية من هندسة city.mjs، وأصل الشخصية عند نعلها:
  * بلاطة الرصيف مركزها .09 وسمكها .18 فسطحها .18، ودرجة المدخل
  * سطحها .32، وبلاطة البلكونة سطحها bl.y+.29، وبلاطة السطح
@@ -141,8 +210,8 @@ function basePlacement(id, hour, home) {
       return { visible: true, pose, ...p, facing: facingOut, place, activity };
     }
     case 'street': {
-      /* على الرصيف قدام العمارة، بعيدًا عن الأسفلت: 3.4م من الواجهة */
-      const p = at(3.4, slot);
+      /* على الرصيف قدام العمارة في حارته الخاصة 2.55-3.25م (13:27) */
+      const p = at(STREET_PROFILES[id].laneOut, slot);
       return { visible: true, pose: 'walk', ...p,
         facing: Math.atan2(tan[0], tan[1]), place, activity };
     }
@@ -225,7 +294,7 @@ export function castPlacement(id, hour, home, suppressed = null) {
   /* عتبة الباب مزاحة بخانة الشخصية حتى لا يعبر اثنان نفس النقطة،
    * وآخر الرصيف في جهة خانته حتى لا يعبر أمام الكل. */
   const door = point(0.35, slot * 0.3, SURFACE_Y.step);
-  const streetEnd = point(3.4, slot + (slot >= 0 ? 7 : -7));
+  const streetEnd = point(STREET_PROFILES[id].laneOut, slot + (slot >= 0 ? 7 : -7)); // نفس الحارة فلا قفزة عند حد الانتقال (13:27)
   const ground = p => p.visible && p.y < 1;
   const walkTo = (from, to, progress, base) => {
     const e = smooth(Math.min(1, Math.max(0, progress)));
@@ -283,7 +352,8 @@ export function castPlacement(id, hour, home, suppressed = null) {
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
   walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 6.70, ctx?.amp ?? 1.12,
-    { turnRate: ctx?.turnRate, accel: ctx?.accel }),
+    { turnRate: ctx?.turnRate, accel: ctx?.accel,
+      lookYaw: ctx?.lookYaw, lookAmt: ctx?.lookAmt }), // نظرة تجنب (13:27)
   wave: (m, t, ctx) => poseWave(m, t, { waveT: t,
     amount: (t % 10) < 3 ? Math.min(1, (t % 10) / 0.4, (3 - t % 10) / 0.4) : 0 }), // تلويح نوبات 3ث/7ث لا ذراع مرفوعة 75ث (12:27)
   sit: (m, t, ctx) => poseSit(m, t, { seatHeight: 0.45, amount: ctx?.amount }),
@@ -306,7 +376,9 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     walkPhase: i * 1.7, walkAmp: 0, lastPos: null, lastT: null,
     streetClock: 0, avoid: 0, blendOff: null, blendT: 0,
     prevSpeed: 0, turnRate: 0, wasWalk: false, wasTransit: false,
-    lastPose: null, poseT: 0 }));
+    lastPose: null, poseT: 0, dwellT: 0, dwellHalf: -1, dwellPose: null,
+    avoidSide: 0, lookYaw: 0, lookAmt: 0, slow: 1, dwellYaw: 0, dwellAge: 0,
+    profile: STREET_PROFILES[id] }));
   /* كرسيان خشب عند المدخل لقعدة البواب والحاج (صندوق واحد لكل
    * كرسي، ارتفاعه 0.45م مطابق seatHeight في poseSit). رخيصان
    * فيبقيان عند التركيب علامة على المدخل قبل بناء البواب. */
@@ -450,6 +522,8 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
     m.walkAmp = 0; m.lastPos = null; m.lastT = null; // عودة بلا حالة قديمة تقفز بالسعة/الاتجاه (12:42)
     m.headingY = undefined; m.streetClock = 0; m.avoid = 0;
     m.blendOff = null; m.prevSpeed = 0; m.wasWalk = false;
+    m.dwellT = 0; m.dwellHalf = -1; m.dwellPose = null;
+    m.avoidSide = 0; m.lookYaw = 0; m.lookAmt = 0; m.slow = 1; m.wasTransit = false;
     if (!m.mesh) return;
     m.mesh.visible = false;
     if (m.mesh.userData.phone) m.mesh.userData.phone.visible = false;
@@ -489,23 +563,64 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       m.turnRate = 0;
       if (p.place === 'street' && !p.transit) {
         if (m.streetSince === undefined) { m.streetSince = tt;
-          m.streetClock = m.phase; }
+          m.streetClock = m.phase; m.avoid = 0; // لا تنحٍّ قديم يقفز بالدخول
+          m.dwellT = 0; m.dwellHalf = -1; m.dwellPose = null; }
         const gaitSpeed = m.mesh.userData.gait?.speed ?? 1;
+        const prof = m.profile;
+        /* تجنب تنبؤي قبل تقدم الساعة (13:27): مخروط أمامي وجهة
+         * مثبّتة وإبطاء ونظرة، محسوب من موضع الإطار السابق. */
+        const px0 = m.lastPos ? m.lastPos[0] : x;
+        const pz0 = m.lastPos ? m.lastPos[1] : z;
+        let heading0 = Math.cos(m.streetClock) >= 0 ? 1 : -1;
+        const others0 = [[actorX, actorZ]];
+        for (const o of members) if (o !== m && o.lastPos) others0.push(o.lastPos);
+        const av = streetAvoidAt(px0, pz0,
+          [tan[0] * heading0, tan[1] * heading0], dir, others0, m.avoidSide);
+        m.avoidSide = av.side;
+        m.slow += (av.slow - m.slow) * Math.min(1, hdt * 5);
+        m.lookYaw += (av.lookYaw - m.lookYaw) * Math.min(1, hdt * 6);
+        m.lookAmt += (av.lookAmt - m.lookAmt) * Math.min(1, hdt * 6);
+        /* وقفة نهاية مشوار (13:27): عند عبور طور الطرف يقف بعضهم
+         * 0.8-3.2ث بموبايل/انتظار/دراعات متقاطعة بالهاش والدورة،
+         * بدل لف فوري متوقع للكل. الساعة مجمدة والوضع يتجاوز walk. */
+        const half = Math.floor((m.streetClock - Math.PI / 2) / Math.PI);
+        if (m.dwellT > 0) {
+          m.dwellAge += hdt;
+          m.dwellT = Math.max(0, m.dwellT - hdt);
+          if (!m.dwellT) m.dwellPose = null;
+        }
         let st = m.streetClock;
         let heading = Math.cos(st) >= 0 ? 1 : -1;
-        let targetYaw = Math.atan2(tan[0] * heading, tan[1] * heading);
+        let targetYaw = m.dwellT > 0 ? m.dwellYaw // يقف بوجهه ثم يلف بعد الوقفة
+          : Math.atan2(tan[0] * heading, tan[1] * heading);
         let dyaw = m.headingY === undefined ? 0 : targetYaw - m.headingY;
         dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-        /* ساعة التأرجح تقف أثناء اللف: كان يمشي 1.86م بالجنب/
-           للخلف وهو يدور 2.86ث، دلوقتي يلف في مكانه ~1.6ث (12:42) */
-        if (Math.abs(dyaw) <= 0.25) {
-          m.streetClock += hdt * 0.35 * gaitSpeed; st = m.streetClock;
+        /* ساعة التأرجح تقف أثناء اللف والوقفة، وتتباطأ عند انسداد:
+         * معدلها من سرعة إبحار حقيقية مقسومة على السعة ومشتق الشكل
+         * عند المنتصف (0.788) فذروة السرعة ~1.18×gait×pace مهما
+         * طال المشوار، لا سرعة بندول تتناسب مع السعة (13:27). */
+        if (Math.abs(dyaw) <= 0.25 && !m.dwellT) {
+          const cruise = 1.18 * gaitSpeed * prof.pace;
+          m.streetClock += hdt * cruise / (prof.amp * 0.788)
+            * Math.max(0.12, m.slow);
+          st = m.streetClock;
+          const halfNow = Math.floor((st - Math.PI / 2) / Math.PI);
+          if (halfNow !== half && halfNow !== m.dwellHalf && prof.dwell > 0) {
+            m.dwellHalf = halfNow;
+            const cyc = hash01(m.id + ':' + halfNow, 6);
+            if (cyc > 0.3) { // لا وقفة عند كل طرف، بالدورة حتميًا
+              m.dwellT = prof.dwell * (0.7 + 0.6 * cyc);
+              m.dwellPose = prof.dwellPose; m.dwellAge = 0;
+              m.dwellYaw = m.headingY ?? targetYaw;
+            }
+          }
           heading = Math.cos(st) >= 0 ? 1 : -1;
-          targetYaw = Math.atan2(tan[0] * heading, tan[1] * heading);
+          targetYaw = m.dwellT > 0 ? m.dwellYaw
+            : Math.atan2(tan[0] * heading, tan[1] * heading);
           dyaw = m.headingY === undefined ? 0 : targetYaw - m.headingY;
           dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
         }
-        const swing = (Math.sin(st) - Math.sin(m.phase)) * 3;
+        const swing = streetSwingAt(st, m.phase, prof.amp);
         x += tan[0] * swing; z += tan[1] * swing;
         if (m.headingY === undefined) m.headingY = targetYaw;
         else {
@@ -515,23 +630,16 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
           m.turnStep = Math.abs(applied) * 3.4; // ~3.4 خطوات في 180°
         }
         m.mesh.rotation.y = m.headingY;
-        /* تنحٍّ جانبي خفيف عن الطاقم واللاعب بدل عبور الأجساد
-           على خط واحد (12:42) */
-        let avoidTarget = 0;
-        const others = [[actorX, actorZ]];
-        for (const o of members) if (o !== m && o.lastPos) others.push(o.lastPos);
-        for (const [ox, oz] of others) {
-          const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz);
-          if (d < 0.8 && d > 1e-4) {
-            const side = Math.sign(dx * dir[0] + dz * dir[1]) || heading;
-            avoidTarget = side * Math.min(0.55, (0.8 - d) * 0.9);
-            break;
-          }
-        }
-        m.avoid += (avoidTarget - m.avoid) * Math.min(1, hdt * 4);
+        /* تنحٍّ مقصوص داخل نطاق الحارة الآمن 2.55-3.25م من الواجهة
+         * فلا يدفع التجنب أحدًا للأسفلت أو الواجهة (13:27). */
+        m.avoid += (av.target - m.avoid) * Math.min(1, hdt * 4);
+        m.avoid = Math.max(2.55 - prof.laneOut,
+          Math.min(3.25 - prof.laneOut, m.avoid));
         x += dir[0] * m.avoid; z += dir[1] * m.avoid;
       } else {
-        if (p.place !== 'street') m.streetSince = undefined;
+        if (p.place !== 'street') { m.streetSince = undefined;
+          m.dwellT = 0; m.dwellPose = null; m.avoid = 0;
+          m.lookAmt = 0; m.slow = 1; m.avoidSide = 0; }
         /* وجه بسقف دوران خارج الشارع: استقرار انتقال كان يقفز
            1.08راد في إطار (12:42) */
         if (m.headingY === undefined) m.headingY = p.facing;
@@ -564,7 +672,8 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
       const poseDt = m.lastT === null ? 0 : Math.max(0, tt - m.lastT);
       if (p.pose !== m.lastPose) { m.lastPose = p.pose; m.poseT = 0; }
       else m.poseT += poseDt;
-      let poseName = p.pose;
+      let poseName = (p.place === 'street' && m.dwellPose)
+        ? m.dwellPose : p.pose; // وقفة نهاية مشوار تتجاوز walk (13:27)
       if (p.pose === 'walk') {
         const dt = poseDt;
         const rawDist = m.lastPos && dt > 0
@@ -595,7 +704,9 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
           ? Math.max(-3, Math.min(3, (speed - m.prevSpeed) / dt)) : 0;
         m.prevSpeed = speed;
         walkCtx = { phase: m.walkPhase, amp: m.walkAmp,
-          turnRate: m.turnRate, accel };
+          turnRate: m.turnRate, accel,
+          lookYaw: m.lookYaw, lookAmt: m.lookAmt,
+          amount: m.dwellPose ? Math.min(1, (m.dwellAge || 0) / 0.55) : undefined };
         m.wasWalk = true;
       } else {
         /* توقف متدرج: سعة تضمحل والمشية تكمل حتى تستقر،

@@ -277,3 +277,34 @@ console.log('cast-scene suppression PASS');
   assert.equal(cs.balconyMesh.visible, true, 'ترجع على Low');
   console.log('cast-scene balcony-low PASS tris', tris);
 }
+
+/* round1327: مشاة شارع بلا بندول موحد (شهد) */
+{
+  const { streetProfileFor, streetSwingAt, streetAvoidAt } =
+    await import('../src/characters/cast-scene.mjs');
+  const profs = CAST_IDS.map(streetProfileFor);
+  assert.ok(profs.every(p => p.amp >= 2.15 && p.amp <= 3.40
+    && p.laneOut >= 2.55 && p.laneOut <= 3.25
+    && (p.dwell === 0 || (p.dwell >= 0.8 && p.dwell <= 3.2))),
+    'ملفات شارع داخل مديات آمنة');
+  assert.ok(new Set(profs.map(p => p.amp.toFixed(3))).size >= 8
+    && new Set(profs.map(p => p.laneOut.toFixed(3))).size >= 8,
+    'سعات وحارات متنوعة لا خط واحد');
+  assert.equal(streetSwingAt(1.7, 1.7, 3), 0, 'دخول بلا قفزة عند الطور');
+  const vMid = (streetSwingAt(0.01, 0, 3) - streetSwingAt(-0.01, 0, 3)) / 0.02;
+  const v60 = (streetSwingAt(Math.PI / 3 + 0.01, 0, 3)
+    - streetSwingAt(Math.PI / 3 - 0.01, 0, 3)) / 0.02;
+  assert.ok(v60 / vMid > 0.75,
+    `سرعة أثبت: عند60° ${(v60 / vMid).toFixed(2)} من الذروة لا 0.50`);
+  const headOn = streetAvoidAt(0, 0, [1, 0], [0, 1], [[1.5, 0]], 0);
+  assert.ok(headOn.threat > 0 && headOn.side !== 0 && headOn.slow < 1
+    && headOn.lookAmt <= 0.24, 'مواجهة: جهة مثبّتة وإبطاء ونظرة مسقوفة');
+  const again = streetAvoidAt(0, 0, [1, 0], [0, 1], [[1.2, 0.02]], headOn.side);
+  assert.equal(again.side, headOn.side, 'الجهة لا تقلب إطاريًا');
+  const behind = streetAvoidAt(0, 0, [1, 0], [0, 1], [[-2, 0]], 0);
+  assert.equal(behind.threat, 0, 'خطر وراه لا يفعّل تجنبًا');
+  const far = streetAvoidAt(0, 0, [1, 0], [0, 1], [[5, 0]], 0);
+  assert.equal(far.threat, 0, 'بعيد خارج المخروط');
+  console.log('round1327 street PASS amps',
+    profs.map(p => p.amp.toFixed(2)).join(','));
+}
