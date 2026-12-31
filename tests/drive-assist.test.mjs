@@ -1120,4 +1120,43 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   const restoredFwd = restoreVehicle(TAXI, { power_factor: 1 },
     { fuelLiters: 30, speed: 0 });
   assert.equal(restoredFwd.rpm, 900, 'restored standstill idle unchanged');
+  // r295: automatic upshifts no longer collapse rpm to idle. The old
+  // band sawtooth read 4097 -> 997 at 33 km/h and 993 cruising at
+  // 97 km/h; rpm is now proportional to speed within the gear, each
+  // gear topping at 4100, so landings are 2050/2733/3075/3280.
+  for (const [kmh, gear, rpm] of [[32, 2, 2050], [64, 3, 2733],
+      [96, 4, 3075], [128, 5, 3280], [160, 5, 4100]]) {
+    const r295 = restoreVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, speed: kmh / 3.6 });
+    assert.equal(r295.gear, gear, `restored gear at ${kmh}`);
+    assert.ok(Math.abs(r295.rpm - rpm) <= 2,
+      `restored rpm at ${kmh}: ${r295.rpm} vs ${rpm}`);
+  }
+  for (const kmh of [33, 65, 97, 129]) {
+    const v295 = freshCar(30); v295.speed = kmh / 3.6;
+    stepVehicle(v295, {}, 1 / 60);
+    assert.ok(v295.rpm > 1900, `upshift landing rpm at ${kmh}: ${v295.rpm}`);
+  }
+  const cruise295 = freshCar(30); cruise295.speed = 90 / 3.6;
+  stepVehicle(cruise295, { throttle: 0.3 }, 1 / 60);
+  assert.ok(cruise295.rpm > 3800 && cruise295.rpm < 4100,
+    `90 km/h light-throttle cruise rpm ${cruise295.rpm}`);
+  // Launch slip: full throttle from rest reads the 2200 stall floor
+  // and stays eager at 10 km/h, instead of the old flat 1800.
+  const launch295 = freshCar(30);
+  stepVehicle(launch295, { throttle: 1 }, 1 / 60);
+  assert.ok(launch295.rpm >= 2150 && launch295.rpm <= 2250,
+    `launch stall rpm ${launch295.rpm}`);
+  const creep295 = freshCar(30); creep295.speed = 10 / 3.6;
+  stepVehicle(creep295, { throttle: 1 }, 1 / 60);
+  assert.ok(creep295.rpm > 2100, `10 km/h full-throttle rpm ${creep295.rpm}`);
+  // Class top speed drives frac: a 130 km/h microbus restored at
+  // 32 km/h is in 2nd at ~2523, not the taxi's 2050.
+  const bus295 = restoreVehicle(
+    { body: { wheelbase_m: 3.6 }, physics: { brake_mps2: 6, grip: 0.75,
+      mass_kg: 2100, power_hp: 130, tank_liters: 70, top_speed_kmh: 130 } },
+    { power_factor: 1 }, { fuelLiters: 30, speed: 32 / 3.6 });
+  assert.equal(bus295.gear, 2, 'microbus restored gear at 32');
+  assert.ok(Math.abs(bus295.rpm - 2523) <= 3,
+    `microbus restored rpm ${bus295.rpm}`);
 });
