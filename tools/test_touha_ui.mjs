@@ -4763,7 +4763,7 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
   ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
      'r84 tarab oud ends before next tick, no swallowed notes on low');
   const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx84.includes("build r86") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
+  ok(idx84.includes("build r87") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
      && idx84.includes('touha/hero.mjs') && (idx84.match(/fetchpriority="low"/g) || []).length === 9,
      'r85 build stamp + hero preload + slice fetchpriority low (seq501)');
   ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
@@ -4853,7 +4853,7 @@ console.log(`touha ui tests round85: ${n}/${n} passed`);
 {
   const fs86 = await import('node:fs');
   const idx86 = fs86.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx86.includes('build r86') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
+  ok(idx86.includes('build r87') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
      && idx86.includes('if (nextPct > pct) lastProgressAt = Date.now();'),
      'r86 loader stall watchdog any pct + slow hint without killing progress');
   ok(!idx86.includes('pct < 20) fail') || idx86.includes('idleS >= 45'),
@@ -4865,3 +4865,18 @@ console.log(`touha ui tests round85: ${n}/${n} passed`);
      'r86 stuck-at-zero hint names handbrake/fuel/stall/neutral/clutch, throttled');
 }
 console.log(`touha ui tests round86: ${n}/${n} passed`);
+
+// جولة 87: إعلان الفتيس كان مبلوعًا في تعليق r86 فغير معلن (ReferenceError = تجميد سرعة 0 seq548)
+{
+  const fs87 = await import('node:fs');
+  const idx87 = fs87.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const code87 = idx87.replace(/\/\/[^\n]*/g, '');
+  ok(/let gearboxMode = 'auto', manualGear = 1, engineStalled = false;/.test(code87),
+     'r87 gearbox/manualGear/engineStalled declared outside any comment');
+  ok(!/\/\/[^\n]*\b(let|var|const)\s+[A-Za-z_$][\w$]*\s*=/.test(idx87),
+     'r87 no declaration swallowed by a line comment anywhere in index');
+  ok(idx87.includes('build r87'), 'r87 build stamp');
+  const uses87 = (code87.match(/\bgearboxMode\b/g) || []).length;
+  ok(uses87 >= 10, 'r87 gearboxMode actually read across drive/HUD/settings');
+}
+console.log(`touha ui tests round87: ${n}/${n} passed`);

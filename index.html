@@ -278,7 +278,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r86 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
+const BUILD_STAMP = 'build r87 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1468,7 +1468,8 @@ function hudSet(id, prop, value) {
   const el = hudEls[id] ??= $(id);
   if (prop === 'text') el.textContent = value; else el.style.width = value;
 }
-let lastSpeedKmh = -1, lastGearTxt = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت let gearboxMode = 'auto', manualGear = 1, engineStalled = false; // r71 seq432 فتيس، معلن قبل HUD
+let lastSpeedKmh = -1, lastGearTxt = ''; let stuck86 = 0, stuckHint86 = 0; // r86 عربية سرعة 0 وبنزين مدوس (لعب seq548): سبب معلن لا تجميد صامت
+let gearboxMode = 'auto', manualGear = 1, engineStalled = false; // r71 seq432 فتيس، معلن قبل HUD — r87 كان مبلوعًا في تعليق r86 فغير معلن: ReferenceError في السواقة/HUD = تجميد سرعة 0
 function refreshHUD() {
   hudSet('money', 'text', `${Math.floor(game.money).toLocaleString('en-US')} ج`); // فواصل آلاف: رقم كبير لا يُقص في صف المحفظة
   hudSet('rating', 'text', game.rating.toFixed(1));
