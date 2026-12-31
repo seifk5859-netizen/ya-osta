@@ -1042,11 +1042,26 @@ export function resumeBrakeLight(state, hold, accel, speed, type) {
   // كل رجوع (مولع بلا الحقل، مطفي wasOn=false) فلا يلصق عبر
   // دورات cull، وbrakeLightStep يسقطه أصلًا من ناتجه.
   const wasOn = parked.wasOn === true;
+  // r279 (تامر): آخر قطعة في الشريط — free بطيء تحت stopped.
+  // كان wasOn راجعًا free بـaccel=-0.4 وسرعة 0.1/0.29 يرجع
+  // level=0 ويبقى مطفيًا بعد ثانية، لأن step يحفظ on داخل
+  // الشريط ولا يولّعه من الصفر، وpark مسح الذاكرة. الاستعادة
+  // هنا بـaccel<=off النوعي كله لا الشريط وحده: wasOn مع فرملة
+  // أقوى من on دواسة مؤكدة مرتين فلا ترجع أضعف من -0.4 ثم تصعد
+  // 8/ث، وحارس المركون r274 يبقى حيث يهم (wasOff واقف لا يخترع
+  // له hardBraking نورًا)، وفوق off لا
+  // نور مخترع، وnull البطيء مستبعد لأن step يولّعه بقاعدة
+  // الوقوف إلا longStopped فلا نصارع تحريره. قياس أسطول إنتاج
+  // 3 بذور×300ث: freeSlow كلها accel موجب (1342 إطارًا) والشريط
+  // صفر إطار، فهذا اتساق وحدة وحارس حالة مستقبلية/فاسدة التصنيف
+  // لا أثر لعب حي مُدّعى؛ الحكم بعد لعب سيف.
   const restored = wasOn && Number.isFinite(accel) && Number.isFinite(speed)
     && ((hold === 'creep' && speed >= 0 && speed < 1.5
         && accel <= BRAKE_LIGHT.creepOff)
       || ((hold === 'free' || hold === null || hold === undefined)
         && speed >= BRAKE_LIGHT.stopped
+        && accel <= (moto ? BRAKE_LIGHT.motoOff : BRAKE_LIGHT.off))
+      || (hold === 'free' && speed >= 0 && speed < BRAKE_LIGHT.stopped
         && accel <= (moto ? BRAKE_LIGHT.motoOff : BRAKE_LIGHT.off)));
   const lit = hardBraking || restored
     || (hold === 'hold' && Number.isFinite(speed) && speed >= 0 && speed < 0.6)
