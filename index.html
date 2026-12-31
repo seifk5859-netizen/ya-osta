@@ -81,6 +81,272 @@
 </script>
 </head>
 <body>
+<!-- r92 لوحة تشخيص/لوج (سيف 2026-12-31): قياسات حية وأحداث قابلة للنسخ من موبايله نفسه،
+     تشتغل من أول لحظة قبل شاشة التحميل فتمسك فشل 18% وتجميد الأزرار بسببهم الحقيقي -->
+<button id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:95;background:#101c28d9;color:#ffd54f;border:1px solid #ffd54f88;border-radius:99px;padding:8px 14px;min-height:40px;font:700 14px system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;cursor:pointer;touch-action:manipulation">🧾 لوج<span id="yaDiagDot" hidden style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef5350;margin-inline-start:6px;vertical-align:middle"></span></button>
+<div id="yaDiag" dir="rtl" hidden role="dialog" aria-label="لوحة التشخيص واللوج" style="position:fixed;left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:96;background:#0b1622f5;color:#e8f1f8;border:1px solid #ffd54f88;border-radius:16px;padding:10px 12px;max-height:64vh;display:flex;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;box-shadow:0 18px 60px #000c">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <b style="color:#ffd54f;font-size:16px">🧾 لوحة التشخيص</b>
+    <span id="yaDiagBuild" dir="ltr" style="font-size:12px;opacity:.75">build ?</span>
+    <span style="flex:1"></span>
+    <button id="yaDiagCopy" type="button" style="background:#ffb300;border:0;border-radius:10px;padding:9px 16px;min-height:42px;font:800 14px inherit;color:#1a1200;cursor:pointer;touch-action:manipulation">📋 انسخ اللوج</button>
+    <button id="yaDiagPause" type="button" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">⏸️ وقّف التسجيل</button>
+    <button id="yaDiagClear" type="button" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">🗑️ مسح</button>
+    <button id="yaDiagClose" type="button" aria-label="قفل اللوحة" style="background:#1c2f42;color:#fff;border:1px solid #fff4;border-radius:10px;padding:9px 12px;min-height:42px;font:700 13px inherit;cursor:pointer;touch-action:manipulation">✖️</button>
+  </div>
+  <div id="yaDiagMetrics" dir="ltr" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;font-size:12px;text-align:left"></div>
+  <p id="yaDiagLastErr" hidden style="margin:0;background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.7;word-break:break-word"></p>
+  <pre id="yaDiagLog" dir="ltr" style="margin:0;flex:1;overflow:auto;background:#000a;border:1px solid #fff2;border-radius:10px;padding:8px;font:11px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;text-align:left;min-height:110px"></pre>
+  <p id="yaDiagHint" style="margin:0;font-size:12px;opacity:.8">دوس «انسخ اللوج» وابعت النص لرفاعي — فيه الفريمات والdraw calls والمثلثات وكل الأحداث والأخطاء بتوقيتها.</p>
+</div>
+<script>
+(function () {
+  var t0 = performance.now(), MAX = 600, lines = [], dropped = 0, paused = false, lastErr = '';
+  var btn = document.getElementById('yaDiagBtn'), panel = document.getElementById('yaDiag'),
+      dot = document.getElementById('yaDiagDot'), logEl = document.getElementById('yaDiagLog'),
+      metEl = document.getElementById('yaDiagMetrics'), errEl = document.getElementById('yaDiagLastErr'),
+      buildEl = document.getElementById('yaDiagBuild');
+  function stamp() { return '+' + ((performance.now() - t0) / 1000).toFixed(2) + 's'; }
+  function render() {
+    if (panel.hidden) return;
+    logEl.textContent = lines.join('\n');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function log(tag, msg) {
+    if (paused && tag !== 'DIAG') return;
+    lines.push('[' + stamp() + '] [' + tag + '] ' + msg);
+    if (lines.length > MAX) { lines.splice(0, lines.length - MAX); dropped++; }
+    render();
+  }
+  function fail(tag, msg) {
+    lastErr = '[' + stamp() + '] ' + msg;
+    errEl.hidden = false; errEl.textContent = '⚠️ آخر خطأ: ' + msg;
+    dot.hidden = false;
+    log(tag, msg);
+  }
+  window.__yaDiag = { log: log, fail: fail };
+  log('BOOT', 'diag panel armed; ua=' + navigator.userAgent);
+  log('BOOT', 'screen=' + innerWidth + 'x' + innerHeight + ' dpr=' + devicePixelRatio +
+      ' orient=' + (innerWidth >= innerHeight ? 'landscape' : 'portrait') +
+      ' standalone=' + (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) +
+      ' online=' + navigator.onLine + ' cores=' + (navigator.hardwareConcurrency || '?') +
+      ' deviceMemory=' + (navigator.deviceMemory || '?') + 'GB');
+  // --- قياس فريمات فعلي بحلقة rAF مستقلة: لو اللعبة جمدت الحلقة تقف والفجوة تتسجل ---
+  var frames = 0, winStart = performance.now(), fpsNow = 0, fpsAvg = 0, fpsMin = Infinity,
+      frameMs = 0, worstMs = 0, lastFrameAt = performance.now(), lastLongLog = 0, totalFrames = 0, totalMs = 0;
+  function raf(now) {
+    var dt = now - lastFrameAt; lastFrameAt = now;
+    if (dt > 0 && dt < 5000) {
+      frameMs = frameMs ? frameMs * 0.9 + dt * 0.1 : dt;
+      if (dt > worstMs) worstMs = dt;
+      totalFrames++; totalMs += dt;
+      if (dt >= 100 && now - lastLongLog > 1000) { lastLongLog = now; log('PERF', 'long frame ' + Math.round(dt) + 'ms'); }
+    }
+    frames++;
+    if (now - winStart >= 1000) {
+      fpsNow = Math.round(frames * 1000 / (now - winStart));
+      if (fpsNow > 0 && fpsNow < fpsMin) fpsMin = fpsNow;
+      fpsAvg = totalMs ? Math.round(totalFrames * 1000 / totalMs) : 0;
+      frames = 0; winStart = now;
+    }
+    requestAnimationFrame(raf);
+  }
+  requestAnimationFrame(raf);
+  // نبضة تجميد: لو الخيط الرئيسي اتحبس، المؤقت نفسه يتأخر والفجوة تتسجل عند الرجوع
+  var lastBeat = performance.now();
+  setInterval(function () {
+    var now = performance.now(), gap = now - lastBeat; lastBeat = now;
+    if (gap > 1200) log('FREEZE', 'main thread blocked ~' + Math.round(gap) + 'ms (heartbeat gap)');
+  }, 250);
+  function metrics() {
+    var r = window.__yaRenderer, info = r && r.info, m = {};
+    m.fps = fpsNow; m.fpsAvg = fpsAvg; m.fpsMin = fpsMin === Infinity ? 0 : fpsMin;
+    m.frameMs = Math.round(frameMs * 10) / 10; m.worstMs = Math.round(worstMs);
+    m.drawCalls = info ? info.render.calls : 'n/a';
+    m.triangles = info ? info.render.triangles : 'n/a';
+    m.geometries = info ? info.memory.geometries : 'n/a';
+    m.textures = info ? info.memory.textures : 'n/a';
+    m.programs = info && info.programs ? info.programs.length : 'n/a';
+    var mem = performance.memory;
+    m.jsHeapMB = mem ? Math.round(mem.usedJSHeapSize / 1048576) + '/' + Math.round(mem.jsHeapSizeLimit / 1048576) : 'n/a';
+    var pct = document.getElementById('yaLoadPct'), stage = document.getElementById('yaLoadStage');
+    m.load = pct ? pct.textContent + ' ' + (stage ? stage.textContent : '') : 'done';
+    m.loadSec = ((performance.now() - t0) / 1000).toFixed(1);
+    m.screen = innerWidth + 'x' + innerHeight + ' ' + (innerWidth >= innerHeight ? 'landscape' : 'portrait');
+    var st = null;
+    try { st = window.__yaState ? window.__yaState() : null; } catch (e) {}
+    if (st) {
+      m.speedKmh = st.speedKmh; m.gear = st.gear; m.handbrake = st.handbrake;
+      m.energy = st.energy; m.fuel = st.fuel; m.damage = st.damage;
+      m.pos = st.pos; m.started = st.started; m.phase = st.phase; m.mode = st.mode;
+    } else {
+      var sv = document.getElementById('speedVal'), gv = document.getElementById('gearVal');
+      m.speedKmh = sv ? sv.textContent : 'n/a'; m.gear = gv ? gv.textContent : 'n/a';
+    }
+    return m;
+  }
+  function metricsText(m) {
+    return 'fps=' + m.fps + ' avg=' + m.fpsAvg + ' min=' + m.fpsMin +
+      ' frame=' + m.frameMs + 'ms worst=' + m.worstMs + 'ms' +
+      ' drawCalls=' + m.drawCalls + ' triangles=' + m.triangles +
+      ' geometries=' + m.geometries + ' textures=' + m.textures + ' programs=' + m.programs +
+      ' jsHeapMB=' + m.jsHeapMB + ' load=' + m.load + ' t=' + m.loadSec + 's screen=' + m.screen +
+      ' speedKmh=' + m.speedKmh + ' gear=' + m.gear + ' handbrake=' + m.handbrake +
+      ' energy=' + m.energy + ' fuel=' + m.fuel + ' damage=' + m.damage +
+      ' pos=' + m.pos + ' started=' + m.started + ' phase=' + m.phase + ' mode=' + m.mode;
+  }
+  var cells = [['FPS', 'fps'], ['FPS avg', 'fpsAvg'], ['FPS min', 'fpsMin'], ['Frame ms', 'frameMs'],
+    ['Worst ms', 'worstMs'], ['Draw calls', 'drawCalls'], ['Triangles', 'triangles'],
+    ['Geometries', 'geometries'], ['Textures', 'textures'], ['Programs', 'programs'],
+    ['JS heap MB', 'jsHeapMB'], ['Load', 'load'], ['Speed km/h', 'speedKmh'], ['Gear', 'gear'],
+    ['Handbrake', 'handbrake'], ['Energy %', 'energy'], ['Fuel %', 'fuel'], ['Damage %', 'damage'],
+    ['Position', 'pos'], ['Screen', 'screen']];
+  metEl.innerHTML = cells.map(function (c) {
+    return '<div style="background:#101c28;border:1px solid #fff2;border-radius:8px;padding:5px 7px">' +
+      '<div style="opacity:.65">' + c[0] + '</div><b data-k="' + c[1] + '" style="color:#ffd54f;font-size:13px">…</b></div>';
+  }).join('');
+  setInterval(function () {
+    var stampEl = document.querySelector('.build-stamp');
+    if (stampEl && stampEl.textContent.indexOf('build r') === 0) buildEl.textContent = stampEl.textContent;
+    if (panel.hidden) return;
+    var m = metrics();
+    metEl.querySelectorAll('b[data-k]').forEach(function (b) {
+      var v = m[b.getAttribute('data-k')];
+      b.textContent = v == null ? 'n/a' : String(v);
+    });
+  }, 500);
+  setInterval(function () { log('PERF', metricsText(metrics())); }, 10000);
+  // --- أحداث ---
+  addEventListener('error', function (e) {
+    var t = e && e.target;
+    if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK' || t.tagName === 'IMG')) {
+      fail('ERROR', 'resource failed: ' + (t.src || t.href || t.tagName));
+    } else if (e && e.message) {
+      fail('ERROR', e.message + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno : '') +
+        (e.error && e.error.stack ? ' | ' + String(e.error.stack).split('\n').slice(0, 3).join(' <- ') : ''));
+    }
+  }, true);
+  addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    fail('ERROR', 'unhandledrejection: ' + (r && (r.stack || r.message) ? String(r.stack || r.message).split('\n').slice(0, 3).join(' <- ') : String(r)));
+  });
+  document.addEventListener('webglcontextlost', function () { fail('WEBGL', 'context lost'); }, true);
+  document.addEventListener('webglcontextrestored', function () { log('WEBGL', 'context restored'); }, true);
+  ['log', 'warn', 'error'].forEach(function (k) {
+    var orig = console[k].bind(console);
+    console[k] = function () {
+      try { log('CONSOLE.' + k.toUpperCase(), Array.prototype.map.call(arguments, function (a) {
+        return a && a.stack ? String(a.stack).split('\n')[0] : String(a);
+      }).join(' ').slice(0, 300)); } catch (e) {}
+      orig.apply(null, arguments);
+    };
+  });
+  try {
+    var resCount = 0;
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (e) {
+        resCount++;
+        if (e.duration > 2000) log('NET', 'slow resource ' + Math.round(e.duration) + 'ms ' + e.name.split('/').slice(-2).join('/'));
+      });
+    }).observe({ type: 'resource', buffered: true });
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (e) {
+        if (e.duration >= 200) log('PERF', 'longtask ' + Math.round(e.duration) + 'ms');
+      });
+    }).observe({ type: 'longtask', buffered: true });
+  } catch (e) { log('DIAG', 'PerformanceObserver unavailable: ' + e.message); }
+  // مراقبة شاشة التحميل: كل نسبة/مرحلة/فشل تتسجل، خصوصًا فشل 18%
+  (function watchLoader() {
+    var pct = document.getElementById('yaLoadPct'), stage = document.getElementById('yaLoadStage'),
+        err = document.getElementById('yaLoadError'), slow = document.getElementById('yaLoadSlow');
+    if (!pct || !stage) { setTimeout(watchLoader, 100); return; }
+    var last = '';
+    function sync() {
+      var cur = pct.textContent + ' ' + stage.textContent;
+      if (cur !== last) { last = cur; log('LOAD', cur); }
+      if (err && !err.hidden && err.textContent && err.dataset.diagSeen !== err.textContent) {
+        err.dataset.diagSeen = err.textContent;
+        fail('LOAD', 'loader error shown: ' + err.textContent);
+      }
+      if (slow && !slow.hidden && slow.textContent && slow.dataset.diagSeen !== slow.textContent) {
+        slow.dataset.diagSeen = slow.textContent;
+        log('LOAD', 'slow notice: ' + slow.textContent);
+      }
+    }
+    new MutationObserver(sync).observe(pct, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(sync).observe(stage, { childList: true, characterData: true, subtree: true });
+    if (err) new MutationObserver(sync).observe(err, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+    sync();
+  })();
+  var lastInputLog = 0;
+  function inputLog(kind, label) {
+    var now = performance.now();
+    if (now - lastInputLog < 150) return;
+    lastInputLog = now;
+    log('INPUT', kind + ' ' + label);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button,[role="button"]') : null;
+    if (t && t.id !== 'yaDiagBtn' && !panel.contains(t)) {
+      inputLog('tap', (t.id || t.textContent.trim().slice(0, 30)) + ' disabled=' + !!t.disabled);
+    }
+  }, true);
+  document.addEventListener('keydown', function (e) { inputLog('key', e.code); }, true);
+  document.addEventListener('visibilitychange', function () { log('APP', 'visibility=' + document.visibilityState); });
+  addEventListener('resize', function () { log('APP', 'resize ' + innerWidth + 'x' + innerHeight); });
+  addEventListener('online', function () { log('APP', 'online'); });
+  addEventListener('offline', function () { log('APP', 'offline'); });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () { log('SW', 'controllerchange'); });
+    log('SW', 'controller=' + !!(navigator.serviceWorker && navigator.serviceWorker.controller));
+  }
+  // --- أزرار اللوحة ---
+  function setOpen(open) {
+    panel.hidden = !open;
+    panel.style.display = open ? 'flex' : 'none';
+    if (open) { dot.hidden = true; render(); log('DIAG', 'panel opened; ' + metricsText(metrics())); }
+  }
+  btn.addEventListener('click', function () { setOpen(panel.hidden); });
+  document.getElementById('yaDiagClose').addEventListener('click', function () { setOpen(false); });
+  document.getElementById('yaDiagClear').addEventListener('click', function () {
+    lines = []; dropped = 0; log('DIAG', 'log cleared by user');
+  });
+  var pauseBtn = document.getElementById('yaDiagPause');
+  pauseBtn.addEventListener('click', function () {
+    paused = !paused;
+    pauseBtn.textContent = paused ? '▶️ استأنف التسجيل' : '⏸️ وقّف التسجيل';
+    log('DIAG', paused ? 'recording paused' : 'recording resumed');
+  });
+  var copyBtn = document.getElementById('yaDiagCopy');
+  copyBtn.addEventListener('click', function () {
+    var head = '=== وردية بحر النور — لوج تشخيص ===\n' +
+      'build=' + buildEl.textContent + ' copiedAt=' + new Date().toISOString() +
+      ' elapsed=' + stamp() + ' lines=' + lines.length + ' dropped=' + dropped + '\n' +
+      'ua=' + navigator.userAgent + '\n' +
+      'metrics: ' + metricsText(metrics()) + '\n' +
+      'lastError: ' + (lastErr || 'none') + '\n--- events ---\n';
+    var text = head + lines.join('\n');
+    function done(ok) {
+      copyBtn.textContent = ok ? '✅ اتنسخ اللوج' : '⚠️ النسخ فشل — حدد النص يدويًا';
+      log('DIAG', 'copy ' + (ok ? 'ok' : 'failed') + ' chars=' + text.length);
+      setTimeout(function () { copyBtn.textContent = '📋 انسخ اللوج'; }, 2500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        ta.remove(); done(ok);
+      } catch (e) { done(false); }
+    }
+  });
+})();
+</script>
+
 <!-- r84 شاشة تحميل حقيقية (سيف 2026-12-31): تقدم مربوط بمراحل bootPhase الفعلية وموارد الشبكة، زر بدء مقفول لحد الجاهزية، خطأ صريح وإعادة محاولة بدل شاشة سودا -->
 <div id="yaLoader" dir="rtl" role="dialog" aria-modal="true" aria-label="شاشة تحميل اللعبة" style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#07111dcc,#07111df2),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#fff">
   <div class="ya-card" style="background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
@@ -385,7 +651,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r91 · 2026-12-31'; // رفاعي r91 إصلاح فشل 18% الكاذب وتجميد الأزرار فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r92 · 2026-12-31'; // رفاعي r91 إصلاح فشل 18% الكاذب وتجميد الأزرار فوق r90: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -465,6 +731,7 @@ const restoredTaxiPos = (() => { const q = save.pos && typeof save.pos === 'obje
 
 /* ============ المشهد والإضاءة ============ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+window.__yaRenderer = renderer; // r92 لوحة التشخيص: draw calls/مثلثات من renderer.info فعليًا
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -3247,6 +3514,7 @@ function animate() {
     const sb = $('startBtn'); // تدقيق A: الجاهزية بعد أول فريم مرسوم، لا قبل animate
     if (sb && sb.disabled) { sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; } }
 }
+window.__yaState = () => ({ speedKmh: Math.round(Math.abs(player.speed) * 3.6), gear: document.getElementById('gearVal')?.textContent || '?', handbrake: handbrakeOn, energy: Math.round(game.energy), fuel: Math.round(player.fuel), damage: Math.round(player.damage), pos: Math.round(player.pos.x) + ',' + Math.round(player.pos.z), started: game.started, phase: game.phase, mode: heroMode }); // r92 حالة عربية حقيقية للوج التشخيص
 if (offersLive) clearPassenger(); else if (!restoredTripPending) newPassenger(); refreshHomeText(); refreshHUD(); drawMinimap(); animate(); schedulePersonAtlas(THREE); // أطلس شخصيات شهد بعد أول فريم (رفاعي seq501): 1200ms ثم idle بسقف 1ث
 // متأخرات حقيقية من أول شاشة لا «بنحمّل» للأبد بلا ملفات
 
