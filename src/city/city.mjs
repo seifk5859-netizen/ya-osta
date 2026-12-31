@@ -602,7 +602,11 @@ const PARKING_SEGMENTS = [
   { axis: 'v', road: -60, from: 73.5 },
   { axis: 'v', road: -120, from: 13.5 },
   { axis: 'v', road: -60, from: -46.5 },
-  { axis: 'v', road: 60, from: 13.5 },
+  // cf قصّ بنزينة: قطعة البنزينة x30..52/z30..52 ومدخلها
+  // من x=60، فبايات الجهة الغربية z30..46.5 كانت تسد
+  // واجهة المدخل؛ الجهة دي 3 بايات بس (z13.5..30) وtrim
+  // بيحدد عدد بايات جهة بعينها في الخطة والرسم معًا.
+  { axis: 'v', road: 60, from: 13.5, trim: { '-1': 3 } },
   { axis: 'v', road: 120, from: 73.5 },
   // ce: تمويل مدفون مثبت -120 (ظهور شرائح صفراء لافتات
   // المطب داخل الحمراء، تحت) فامتدت البايات 5 مقاطع جديدة
@@ -612,12 +616,27 @@ const PARKING_SEGMENTS = [
   { axis: 'v', road: -120, from: -46.5 },
   { axis: 'v', road: 120, from: 13.5 },
   { axis: 'v', road: 120, from: -46.5 },
-  { axis: 'v', road: -60, from: 133.5 }];
+  { axis: 'v', road: -60, from: 133.5 },
+  // cf: هامش سماح r294 ‏354 مثلثًا (chunkTris 120646 تحت
+  // سقف 121000 الثابت) موّل إكمال كل المقاطع الرأسية
+  // الجانبية الـ20 (4 شوارع x 5 بلوكات): 9 مقاطع جديدة
+  // +288 مثلثًا، وقصّ جهة البنزينة (تحت) -6، فالصافي
+  // +282 وchunkTris 120928 بهامش 72. الشوارع العرضية
+  // لسه بلا بايات (تحتاج تمويلًا مثبتًا جديدًا).
+  { axis: 'v', road: -120, from: -106.5 },
+  { axis: 'v', road: -120, from: 133.5 },
+  { axis: 'v', road: -60, from: -106.5 },
+  { axis: 'v', road: 60, from: -106.5 },
+  { axis: 'v', road: 60, from: -46.5 },
+  { axis: 'v', road: 60, from: 73.5 },
+  { axis: 'v', road: 60, from: 133.5 },
+  { axis: 'v', road: 120, from: -106.5 },
+  { axis: 'v', road: 120, from: 133.5 }];
 export function planParkingBays() {
   const bays = [];
   for (const seg of PARKING_SEGMENTS)
     for (const side of [-1, 1])
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < (seg.trim?.[side] ?? 6); i++) {
         const along = seg.from + 5.5 * (i + .5), off = side * 5.9;
         bays.push({ axis: seg.axis, road: seg.road, side, along, off,
           len: 5.5, width: 2.2, x: seg.road + off, z: along });
@@ -5657,13 +5676,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const paint = [0.93, 0.92, 0.88];
     for (const seg of PARKING_SEGMENTS)
     for (const side of [-1, 1]) {
+      const n = seg.trim?.[side] ?? 6; // cf: قصّ جهة البنزينة
       const xo = seg.road + side * 4.8, xc = seg.road + side * 7;
       const xa = Math.min(xo, xc), xb = Math.max(xo, xc);
       openingQuads.push(
         [[xo - .075, .021, seg.from], [xo + .075, .021, seg.from],
-         [xo + .075, .021, seg.from + 33], [xo - .075, .021, seg.from + 33], paint, [0, 1, 0]]);
+         [xo + .075, .021, seg.from + n * 5.5], [xo - .075, .021, seg.from + n * 5.5], paint, [0, 1, 0]]);
       parkingBayQuads++;
-      for (let i = 0; i <= 6; i++) {
+      for (let i = 0; i <= n; i++) {
         const z = seg.from + i * 5.5;
         openingQuads.push(
           [[xa, .021, z - .075], [xb, .021, z - .075],
