@@ -153,12 +153,12 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   let hemFront = 9, hemSide = -9, ankle = 0, toe = 0;
   for (let i = 0; i < hj.positions.length; i += 3) {
     const [x, y, z] = [hj.positions[i], hj.positions[i + 1], hj.positions[i + 2]];
-    if (y > 1.24 && y < 1.34 && z > 0.10 && Math.abs(x) < 0.03) hemFront = Math.min(hemFront, y);
+    if (y > 1.20 && y < 1.34 && z > 0.10 && Math.abs(x) < 0.03) hemFront = Math.min(hemFront, y);
     if (y > 1.24 && y < 1.36 && Math.abs(x) > 0.17) hemSide = Math.max(hemSide, y);
     if (y > 0.05 && y < 0.09 && Math.abs(Math.abs(x) - 0.086) < 0.03) ankle++;
     toe = Math.max(toe, z);
   }
-  assert.ok(hemFront < 1.27 && hemSide > hemFront + 0.008,
+  assert.ok(hemFront < 1.25 && hemSide > hemFront + 0.008,
     `حافة حجاب منحنية أمام ${hemFront} جانب ${hemSide}`);
   assert.ok(ankle > 10, 'كاحل مدبب تحت الذيل لا كرة');
   assert.ok(toe > 0.19, 'مقدمة حذاء ممتدة لا كرة');
@@ -235,3 +235,31 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
 
 console.log(`characters PASS height=${b.max[1].toFixed(3)} width=${width.toFixed(3)} ` +
   `triangles high=${g.triangles} low=${low.triangles} vertices=${g.vertices} bones=${BONES.length}`);
+
+/* جولة 03:27: أغطية الأنابيب كانت مقلوبة كلها (وجه العين nz=-0.878)،
+   وكم قصير لون مرسوم لا قماش، وفخذ يخترق الجلابية عند الورك */
+{
+  for (const geo of [g, buildPersonGeometry({ robe: 0x453f37, hijab: 0x93a184, glasses: 0x3a2a1c })]) {
+    const seen = new Set(); let dup = 0;
+    for (let t = 0; t < geo.indices.length; t += 3)
+      for (let e = 0; e < 3; e++) {
+        const k = geo.indices[t + e] + '>' + geo.indices[t + (e + 1) % 3];
+        if (seen.has(k)) dup++; seen.add(k);
+      }
+    assert.equal(dup, 0, `حواف موجهة متناقضة (أغطية مقلوبة): ${dup}`);
+  }
+  let eyeNz = -9;
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const [x, y, z] = [g.positions[i], g.positions[i + 1], g.positions[i + 2]];
+    if (Math.abs(Math.abs(x) - 0.033) < 0.004 && Math.abs(y - 1.606) < 0.004 && z > 0.079)
+      eyeNz = Math.max(eyeNz, g.normals[i + 2]);
+  }
+  assert.ok(eyeNz > 0.5, `نورمال وجه العين لقدام لا مقلوب ${eyeNz}`);
+  const shortSleeve = buildPersonGeometry({ shirt: 0x2f7350, shorts: true });
+  let sleeveX = 0;
+  for (let i = 0; i < shortSleeve.positions.length; i += 3) {
+    const [x, y] = [shortSleeve.positions[i], shortSleeve.positions[i + 1]];
+    if (y > 1.26 && y < 1.29) sleeveX = Math.max(sleeveX, Math.abs(x));
+  }
+  assert.ok(sleeveX > 0.235, `حافة كم قصير قماش بارز عن الجلد ${sleeveX}`);
+}
