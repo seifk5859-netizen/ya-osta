@@ -5,7 +5,7 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { BONES, makeBoneRig, poseWalk, poseSit, poseIdle, gazeAt, buildJointX,
-  WALK_STRIDE, walkCycleFor, walkAmpForSpeed, hornStepOffset,
+  walkCycleFor, walkAmpForSpeed, hornStepOffset,
   buildPersonGeometry } from "../src/characters/person.mjs";
 import { poseHeroDrive, driveAngles, HERO } from "../src/ui/touha/hero.mjs";
 import { createAudioEngine } from "../src/ui/touha/audio-engine.mjs";
@@ -81,13 +81,13 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دواسة بنزين تحرك كاحل داخلي ودبرياش خارجي",
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
-    buildPersonGeometry({}).triangles === 6060 // شخصيات 11:27 فوق r165: نقد توحة seq822، +368 أنابيب أصابع وحذاء وحاجب
-    && buildPersonGeometry({ detail: "low" }).triangles === 3820); // r163 تحديث عقد بعد دمج شخصيات 10:42، الحزام الاختياري وحده +84
+    buildPersonGeometry({}).triangles === 6000 // شخصيات 11:42: وش أقرب وحجاب أهدأ وحذاء أقصر
+    && buildPersonGeometry({ detail: "low" }).triangles === 3884); // شخصيات 11:42 فوق r167: عقد محدث بعد استعادة دمجها
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
 {
-  check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.28) < 1e-9);
+  check("دورة مشي مقاسة FK عند سعة 1", Math.abs(walkCycleFor(1) - 1.203) < 1e-9); // شخصيات 11:42: جدول walkCycleFor بدل ثابت الخطوة
   check("دورة تكبر مع السعة", walkCycleFor(1.4) > walkCycleFor(1)
     && walkCycleFor(0.8) < walkCycleFor(1));
   check("سعة من السرعة", Math.abs(walkAmpForSpeed(1.4) - 0.88 * 1.4 ** 0.72) < 1e-9 // 10:27 إيقاع ~119
@@ -113,9 +113,9 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     p90 = dzs[Math.floor(dzs.length * 0.9)],
     med = dzs[Math.floor(dzs.length / 2)];
   check(`مدى قدم ${(zmax - zmin).toFixed(3)}م = نصف الدورة`,
-    Math.abs((zmax - zmin) - 0.699) < 0.02); // r163 توافقية 0.06 بعد مشي 10:42: مدى أقرب لنصف الدورة 0.64م وانتشار ارتكاز مقاس تحت
-  check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-WALK_STRIDE / (2 * Math.PI)).toFixed(3)}`,
-    Math.abs(med + WALK_STRIDE / (2 * Math.PI)) < 0.035);
+    Math.abs((zmax - zmin) - 0.675) < 0.02); // r163 توافقية 0.06 بعد مشي 10:42: مدى أقرب لنصف الدورة 0.64م وانتشار ارتكاز مقاس تحت
+  check(`سرعة ارتكاز وسيطها ${med.toFixed(3)} قريب من المثالي ${(-walkCycleFor(1) / (2 * Math.PI)).toFixed(3)}`,
+    Math.abs(med + walkCycleFor(1) / (2 * Math.PI)) < 0.035);
   check(`انتشار سرعة الارتكاز p10..p90 = ${(p90 - p10).toFixed(3)} (كان 0.147 بالجيب الصرف)`,
     p90 - p10 < 0.13);
   check(`نعل لا يغوص تحت الأرض (${(minSole * 1000).toFixed(1)}مم)`, minSole > -0.002);
