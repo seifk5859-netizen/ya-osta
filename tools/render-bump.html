@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8">
+<title>تامر — المطبات قبل/بعد</title>
+<style>body{margin:0;background:#111;color:#fff;font-family:sans-serif}
+#cap{position:fixed;top:8px;left:0;right:0;text-align:center;font-size:22px;font-weight:bold;text-shadow:0 1px 3px #000;z-index:2}
+.lab{position:fixed;font-size:19px;font-weight:bold;text-shadow:0 1px 3px #000;z-index:2;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:6px}
+</style>
+<div id="cap">المطبات — تامر الجيار r174: العربية تطلع على المطب بوزنها</div>
+<div class="lab" style="top:44px;right:14px">قبل: العجل غائص في المطب</div>
+<div class="lab" style="top:44px;left:14px">بعد: المحور الأمامي على قمة المطب</div>
+<div class="lab" style="bottom:14px;right:14px">بعد: المحور الخلفي على القمة</div>
+<div class="lab" style="bottom:14px;left:14px">بعد: من زاوية ثلاثية</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { buildCar } from '../src/vehicles/car_model.mjs';
+import { bumpPoseAt, createBumpState, stepBumpPose, bumpWheelTravel } from '../src/vehicles/speed-bump.mjs';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const rc = [-60, -30, 0, 30, 60]; // bump crown at (30,-15)
+function makeScene(carZ, applyBump) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87b5d6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x665533, 1.1));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(6, 10, 4); sun.castShadow = true; scene.add(sun);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(30, 30),
+    new THREE.MeshStandardMaterial({ color: 0x3c3f42, roughness: .95 }));
+  road.rotation.x = -Math.PI / 2; road.position.set(30, 0, -15); road.receiveShadow = true; scene.add(road);
+  // striped bump box exactly as the game draws it: 0.12 high, 0.9 deep
+  for (let k = 0; k < 5; k++) {
+    const segW = 10.4 / 5;
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(segW - .06, .12, .9),
+      new THREE.MeshStandardMaterial({ color: k % 2 ? 0x222222 : 0xf2c230, roughness: .8 }));
+    seg.position.set(30 - 5.2 + segW * (k + .5), .06, -15);
+    seg.castShadow = seg.receiveShadow = true; scene.add(seg);
+  }
+  const car = buildCar(THREE, { taxi: true, detail: 'high', color: 0xf5f0e6 });
+  car.position.set(30, 0, carZ);
+  car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (applyBump) {
+    const target = bumpPoseAt(30, carZ, 0, rc, 0);
+    const state = createBumpState();
+    for (let i = 0; i < 240; i++) stepBumpPose(state, target, 1 / 60); // settled crawl pose
+    car.position.y = state.heave;
+    car.rotation.order = 'YXZ'; car.rotation.x = state.pitch;
+    car.userData.setWheelTravel(bumpWheelTravel(state, target));
+  }
+  scene.add(car);
+  return scene;
+}
+// front axle (local z=-1.35) on crown z=-15 => centre z=-13.65; rear on crown => centre -16.35
+const panels = [
+  { scene: makeScene(-13.65, false), cam: [38.5, 1.1, -13.65], look: [30, .55, -13.65] },
+  { scene: makeScene(-13.65, true),  cam: [38.5, 1.1, -13.65], look: [30, .55, -13.65] },
+  { scene: makeScene(-16.35, true),  cam: [38.5, 1.1, -16.35], look: [30, .55, -16.35] },
+  { scene: makeScene(-13.65, true),  cam: [35.5, 2.4, -19.5],  look: [30, .5, -14.2] },
+];
+function draw() {
+  const w = innerWidth / 2, h = innerHeight / 2;
+  renderer.setScissorTest(true);
+  panels.forEach((p, i) => {
+    const x = (i % 2) * w, y = i < 2 ? h : 0; // top row first (RTL labels: before top-right)
+    const px = i % 2 === 0 ? w : 0;
+    renderer.setViewport(px, y, w, h); renderer.setScissor(px, y, w, h);
+    const cam = new THREE.PerspectiveCamera(38, w / h, .1, 100);
+    cam.position.set(...p.cam); cam.lookAt(...p.look);
+    renderer.render(p.scene, cam);
+  });
+  window.__rendered = true;
+}
+draw();
+</script>
