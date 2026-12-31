@@ -82,7 +82,7 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
     buildPersonGeometry({}).triangles === 5992 // شخصيات 08:57: +16 مثلثًا مقصودًا
-    && buildPersonGeometry({ detail: "low" }).triangles === 3794);
+    && buildPersonGeometry({ detail: "low" }).triangles === 3814); // 09:12: low +20 (عيون/حجاب/أصابع) والاختبار كان متأخرًا عنها
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
@@ -309,6 +309,32 @@ check("أصوات يتيمة محذوفة لا ترجع", eng.sfx("wiper") === f
   check(`لا صوت يتيم: ${names.length} اسمًا كلها بأحداث مضيف`, orphans.length === 0);
   for (const name of ["stall", "gearGrind", "repair", "eat", "chargePlug"])
     check(`صوت ${name} موصل في index`, host.includes(`sfx?.('${name}')`));
+}
+
+/* رد فعل كلاكس: رأس وصدر يلتفتان لمصدر الصوت أثناء المشي */
+{
+  const plain = rig(); poseWalk(plain, 1.1, 1);
+  const react = rig(); poseWalk(react, 1.1, 1, { lookYaw: 0.7, lookAmt: 1 });
+  check("كلاكس: رأس ماشٍ يلتفت 0.7 راد وصدره يتبعه جزئيًا",
+    Math.abs(react.userData.bones.head.rotation.y - 0.7) < 1e-9
+    && react.userData.bones.chest.rotation.y
+      > plain.userData.bones.chest.rotation.y + 0.1);
+  const half = rig(); poseWalk(half, 1.1, 1, { lookYaw: -0.8, lookAmt: 0.5 });
+  check("التفات نصفي بين المشي الأصلي والهدف",
+    half.userData.bones.head.rotation.y < -0.3
+    && half.userData.bones.head.rotation.y > -0.5);
+  const wild = rig(); poseWalk(wild, 1.1, 1, { lookYaw: 9, lookAmt: 9 });
+  check("التفات كلاكس يُقص رأس ±0.85 وقوة 1",
+    Math.abs(wild.userData.bones.head.rotation.y - 0.85) < 1e-9);
+  const bad = rig(); poseWalk(bad, 1.1, 1, { lookYaw: NaN, lookAmt: Infinity });
+  check("قيم كلاكس فاسدة = مشي أصلي بلا تسميم",
+    Math.abs(bad.userData.bones.head.rotation.y
+      - plain.userData.bones.head.rotation.y) < 1e-9);
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  check("التفات موصل بكلاكس كيبورد/لمس فعلي ومسافة 14م في المضيف",
+    html.includes("keys.KeyH || touch.hornHeld")
+    && html.includes("lookAmt: w._hornAmt")
+    && html.includes("hornDist < 14"));
 }
 
 eng.stopAmbience(); eng.stopEngine(); eng.stopTransients(); eng.close();

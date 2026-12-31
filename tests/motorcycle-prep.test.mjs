@@ -3,14 +3,15 @@
 // route in the taxi is the playable preparation, points on the real road
 // network, choice + progress + completion saved, reward first time only.
 import { readFileSync } from "node:fs";
-import { onRoadNetwork, chooseGoal } from "../src/modes/modes-story.mjs";
+import { onRoadNetwork, chooseGoal, sanitizePrep, chooseBusLine,
+  startTraining } from "../src/modes/modes-story.mjs";
 import { MOTORCYCLE_MODE, MOTORCYCLE_ROUTES, motorcycleRouteMeters,
   motorcycleSurveyReward, validateMotorcycleData, sanitizeMotorcyclePrep,
   chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText,
   motorcycleDoneCount, checkMotorcycleArrival, motorcyclePrepProgress,
   motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining,
   stepMotorcycleTraining, motorcycleDwellSec, motorcycleTrainBudgetSec,
-  motorcycleTrainDoneCount, motorcycleStatusText }
+  motorcycleTrainDoneCount, motorcycleStatusText, modesNextStepText }
   from "../src/modes/motorcycle-prep.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(`${cond ? "ok" : "FAIL"} ${name}`); };
@@ -175,8 +176,53 @@ check("moto training loop wired with harsh braking + reward ledger",
   index.includes("بدل تدريب وردية موتوسيكل") &&
   index.includes("motorcycleStatusText(game.motoPrep)"));
 check("one training at a time across bus/truck/moto",
-  index.includes("cancelTraining(game.prep); // تدريب واحد جارٍ بس") &&
-  index.includes("cancelMotorcycleTraining(game.motoPrep); // تدريب واحد جارٍ بس"));
+  index.includes("const swapped = !active && !!game.prep.train;") &&
+  index.includes("const swapped = !active && !!game.motoPrep.train;") &&
+  index.includes("تدريب واحد بس في المرة") &&
+  index.includes("if (game.prep.train && game.motoPrep.train) game.motoPrep = cancelMotorcycleTraining(game.motoPrep);"));
+
+// --- regression: survey buttons threw ReferenceError (bare `active`) ---
+check("choosePrep/chooseMoto have no undeclared bare `active` guard",
+  !index.includes("if (!active && game.motoPrep.train)") &&
+  !index.includes("if (!active && game.prep.train)") &&
+  index.includes("ألغيت تدريب وردية الموتوسيكل الجاري") &&
+  index.includes("وقّفت معاينة الخط/الحمولة مؤقتًا وتقدمها محفوظ") &&
+  index.includes("وقّفت معاينة الموتوسيكل مؤقتًا وتقدمها محفوظ"));
+check("survey button of the trained item is disabled with reason, swaps announced",
+  index.includes("المعاينة واقفة لحد ما يخلص أو تلغيه من زر التدريب تحت") &&
+  index.includes("هيبدّل تدريب الوردية الجاري (هيتلغي)") &&
+  index.includes("دوسه يلغي التدريب الجاري"));
+
+// --- one next step across all modes, counts from saved state ---
+{
+  const freshNext = modesNextStepText(null, null);
+  check("next step fresh: choose any survey, counts 0 with totals, honesty kept",
+    /اختار أي زر معاينة/.test(freshNext) && freshNext.includes("🚌 0/3") &&
+    freshNext.includes("🚚 0/5") && freshNext.includes("🏍️ 0/4") &&
+    /سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني/.test(freshNext));
+  const surveying = modesNextStepText(chooseBusLine(sanitizePrep(null), "corniche"), null);
+  check("next step surveying: names the running stop objective",
+    /خط الكورنيش/.test(surveying) && /الكورنيش الغربي/.test(surveying));
+  const pausedNext = modesNextStepText(
+    chooseBusLine(chooseBusLine(sanitizePrep(null), "corniche"), "corniche"), null);
+  check("next step paused: resume same button, progress kept",
+    /واقفة مؤقتًا/.test(pausedNext) && /للاستئناف/.test(pausedNext));
+  const trainable = modesNextStepText(sanitizePrep({ busDone: { corniche: 1 } }), null);
+  check("next step after survey: train that line in the taxi",
+    /درّب وردية «خط الكورنيش» بالتاكسي/.test(trainable) &&
+    trainable.includes("🚌 1/3"));
+  const training = modesNextStepText(
+    startTraining(sanitizePrep({ busDone: { corniche: 1 } }), "bus", "corniche"), null);
+  check("next step training: finish or cancel it, counts show trainings",
+    /كمّل تدريب وردية خط الكورنيش الجاري بالتاكسي/.test(training));
+  check("next step survives garbage state",
+    /اختار أي زر معاينة/.test(modesNextStepText({ busDone: { ghost: 9 } }, "x")));
+  check("next step wired start + phone + pause",
+    index.includes('id="modesNextStep"') &&
+    index.includes('id="modesNextStepPhone"') &&
+    index.includes('id="modesNextStepPause"') &&
+    index.includes("modesNextStepText(game.prep, game.motoPrep)"));
+}
 
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

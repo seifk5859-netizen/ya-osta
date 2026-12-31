@@ -1658,8 +1658,8 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   b.thighL.rotation.x = -0.34 * gait;
   b.thighR.rotation.x = 0.34 * gait;
   // الركبة تنثني في التأرجح لا في الوقوف: ذروة الثني منتصف التأرجح
-  b.shinL.rotation.x = 0.04 + 0.80 * shinA * Math.pow(Math.max(0, Math.sin(phase - 4.10)), 2.0) + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase - 0.61)), 8); // ركبة أبكر وحمل بعد الكعب (07:57)
-  b.shinR.rotation.x = 0.04 + 0.80 * shinA * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 4.10)), 2.0) + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 0.61)), 8);
+  b.shinL.rotation.x = 0.04 + 0.80 * shinA * Math.pow(Math.max(0, Math.sin(phase - 4.10)), 2.0) + 0.14 * A * Math.pow(Math.max(0, Math.sin(phase - 0.61)), 8); // ركبة أبكر وحمل بعد الكعب (07:57)
+  b.shinR.rotation.x = 0.04 + 0.80 * shinA * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 4.10)), 2.0) + 0.14 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 0.61)), 8);
   /* معامل ساق أكبر بلا حد دفع: القدم كانت تجرّ إصبعها 34مم
      تحت الأرض في التأرجح (فحص FK) */
   b.footL.rotation.x = -0.75 * b.thighL.rotation.x - 0.88 * b.shinL.rotation.x + 0.20 * A * Math.pow(Math.max(0, Math.sin(phase - 3.15)), 3) - 0.06 * A * Math.pow(Math.max(0, Math.sin(phase - 5.60)), 2); // دفع في وقته (08:42) // دحرجة قدم: دفع وكعب أولًا (07:57)
@@ -1679,10 +1679,19 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   b.hips.rotation.y = 0.07 * s;
   b.hips.rotation.z = -0.04 * A * Math.cos(phase + 0.45); // جانب التأرجح يرتفع لا يغوص (08:12) // ذروة ميل قبل منتصف الارتكاز (07:42)
   b.hips.position.x = 0.014 * c; b.thighL.rotation.z = -0.017 * c; b.thighR.rotation.z = -0.017 * c; // نقل وزن 28مم لا تمايل (09:12) // نقل وزن 44مم والقدمان مزروعتان (08:57) // نقل وزن فوق قدم مزروعة لا زحلقة جانبية (08:42)
-  b.chest.rotation.y = -0.09 * s; // أرجحة جذع أكبر
+  /* رد فعل كلاكس (وردية ليل): opts.lookYaw اتجاه مصدر الصوت نسبيًا
+     لوش الماشي وlookAmt قوة الالتفات 0..1 من المضيف (قرب+ضغطة).
+     الرأس يلف لحد ±0.85 والصدر يتبعه بجزء صغير فيبان الالتفات
+     من كاميرا المطاردة، بلا لمس خطوة/مسار فلا انزلاق ولا اختراق.
+     غياب/فساد القيم = المشي الأصلي حرفيًا. */
+  const lookAmt = Number.isFinite(opts?.lookAmt)
+    ? Math.max(0, Math.min(1, opts.lookAmt)) : 0;
+  const lookYaw = Number.isFinite(opts?.lookYaw)
+    ? Math.max(-0.85, Math.min(0.85, opts.lookYaw)) : 0;
+  b.chest.rotation.y = -0.09 * s + lookYaw * 0.22 * lookAmt; // أرجحة جذع أكبر
   b.chest.rotation.x = 0.07 * A;
   b.chest.rotation.z = 0.025 * A * Math.cos(phase + 0.45);
-  b.head.rotation.y = 0.03 * s; b.head.rotation.x = -0.04 * A + 0.025 * A * Math.cos(2 * phase - 0.6); // رأس حي لا مقفول (07:57)
+  b.head.rotation.y = 0.03 * s * (1 - lookAmt) + lookYaw * lookAmt; b.head.rotation.x = -0.04 * A + 0.025 * A * Math.cos(2 * phase - 0.6); // رأس حي لا مقفول (07:57)
   b.head.rotation.z = 0.012 * A * Math.cos(phase + 0.45); // رأس يثبت الأفق لا يضخم ميل الحوض (08:57)
   /* اهتزاز بطور صحيح: الحوض أعلى في منتصف الارتكاز لا أدنى */
   const sway = 0.05 * s;
@@ -1704,7 +1713,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   if (swP || swR) { b.chest.rotation.x += swP * 0.10; b.chest.rotation.z += swR * 0.12;
     b.hips.rotation.z += swR * 0.05; b.head.rotation.z -= swR * 0.08; }
   if (carry === 'bag') showJerrycan(person, phase);
-    b.hips.position.y = person.userData.baseHipsY + Math.max(0, 1 - A) * 0.003 - 0.010 * A * (0.5 - 0.5 * Math.cos(2 * phase)); // لا طفو بطيء وهبوط دعم مزدوج (09:12) // FK: غوص نعل 7-9.6مم أصلح برفع هادئ لا نط
+    b.hips.position.y = person.userData.baseHipsY + 0.004 + Math.max(0, 1 - A) * 0.007 - 0.0065 * A * (0.5 - 0.5 * Math.cos(2 * phase)); // لا طفو بطيء وهبوط دعم مزدوج (09:12) // FK: غوص نعل 7-9.6مم أصلح برفع هادئ لا نط
   return b;
 }
 
@@ -1870,7 +1879,7 @@ export function poseSit(person, t = 0, opts = {}) {
   const seat = seatWorld / sy; // ارتفاع الكرسي عالمي، والعظام محلية
   const hipY = seat + 0.135; // غوص وسادة 5مم انضغاطًا لا 20 (08:57)
   const kneeY = 0.086 + 0.39 * Math.cos(0.10); // نعل لا يغوص 6مم (09:12)
-  const thighA = Math.acos(Math.max(-1, Math.min(1, (hipY - duck * 0.01 - 0.04 - kneeY) / 0.43))); // وطي لا يغرق في الوسادة (09:12) // الوطي لا يغرق القدم (08:12) // مفصل الفخذ تحت الحوض بـ0.04
+  const thighA = Math.acos(Math.max(-1, Math.min(1, (hipY - duck * 0.04 - 0.04 - kneeY) / 0.43))); // وطي لا يغرق في الوسادة (09:12) // الوطي لا يغرق القدم (08:12) // مفصل الفخذ تحت الحوض بـ0.04
   const breath = Math.sin(t * 1.4);
   b.thighL.rotation.x = -thighA - 0.025 - (lean + duck * 0.34 + mPitch * 0.13) * 0.25; // تعويض ميل الحوض (08:12)
   b.thighR.rotation.x = -thighA - 0.020 - (lean + duck * 0.34 + mPitch * 0.13) * 0.25; // تعويض ميل الحوض فالقدم مسطحة (07:57) // رجل أريح من التانية
@@ -1930,7 +1939,7 @@ export function poseSit(person, t = 0, opts = {}) {
     b.handR.rotation.x = 0; b.handR.rotation.y = 0; b.handR.rotation.z = 0;
     curlHand(b, 'R', [[0.78,0.85,0.6],[0.84,0.92,0.65],[0.88,0.96,0.7],[0.90,0.98,0.72]], [0.30,0.28,0.15], null, 0.3);
   }
-  b.hips.position.y = hipY - duck * 0.01; // يوطّي بجسمه كله تحت سقف الباب
+  b.hips.position.y = hipY - duck * 0.04; // يوطّي بجسمه كله تحت سقف الباب
   const amount = Number.isFinite(opts?.amount)
     ? Math.max(0, Math.min(1, opts.amount)) : 1;
   if (amount < 1) { // انتقال ركوب/نزول: وقوف→جلوس بلا قفزة وضعية (08:42)

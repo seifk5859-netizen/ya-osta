@@ -1,7 +1,7 @@
 // اختبارات أعمدة جزيرة x=0 وعامل الغسق (تمارا) — node --test tests/lamps.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CORNICHE_SLAB_Z, LAMPS, NORTH_ROW_Z, STREET_LAMP_CLEAR, duskFactor, guardStreetLamps, lampGlowIntensity, planMedianLamps, validateLamps } from '../src/roads/lamps.mjs';
+import { CORNICHE_SLAB_Z, LAMPS, NORTH_ROW_Z, STREET_LAMP_CLEAR, duskFactor, duskStep, guardStreetLamps, lampGlowIntensity, planMedianLamps, poolVertexColors, validateLamps } from '../src/roads/lamps.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 import { guardPalms } from '../src/roads/palms.mjs';
@@ -128,4 +128,41 @@ test('تباعد عمود-نخلة: لا زوج أقرب من 3م بعد الح�
   for (const l of all) for (const q of palms)
     min = Math.min(min, Math.hypot(l.x - q.x, l.z - q.z));
   assert.ok(min >= 3, `أقرب عمود-نخلة ${min.toFixed(3)}م`);
+});
+
+test('بقعة النور: تدرج شعاعي مركز مضيء وحافة سوداء وبمثلثات أقل', () => {
+  const colors = poolVertexColors(LAMPS.poolSegments);
+  // CircleGeometry: مركز + (segments+1) حافة
+  assert.equal(colors.length, (LAMPS.poolSegments + 2) * 3);
+  assert.deepEqual(colors.slice(0, 3), [1, 1, 1]); // المركز
+  assert.ok(colors.slice(3).every(v => v === 0)); // الحافة سوداء تذوب additive
+  // 24 بقعة (12 عمودًا × ذراعين): 8 قطاعات بدل 12 = -96 مثلثًا، draw call واحد كما هو
+  assert.equal(LAMPS.poolSegments, 8);
+  assert.equal(24 * (12 - LAMPS.poolSegments), 96);
+  // مركز أقوى من قرص .30 القديم لكن بلا إشباع: الحافة صفر فالمتوسط أقل
+  assert.ok(LAMPS.poolOpacity > .30 && LAMPS.poolOpacity < .65);
+  // مدخلات منحلة لا تكسر طول المصفوفة
+  assert.equal(poolVertexColors(NaN).length, (LAMPS.poolSegments + 2) * 3);
+  assert.equal(poolVertexColors(1).length, 15); // حد أدنى 3 قطاعات
+});
+
+test('خطوة الغسق المكمّمة: حدود ورتابة وأمان ضد الفاسد', () => {
+  assert.equal(duskStep(0), 0);
+  assert.equal(duskStep(1), LAMPS.duskSteps);
+  assert.equal(duskStep(-1), 0);
+  assert.equal(duskStep(2), LAMPS.duskSteps);
+  assert.equal(duskStep(NaN), 0);
+  assert.equal(duskStep(undefined), 0);
+  let prev = -1, changes = 0;
+  for (let d = 0; d <= 1.0001; d += .0001) {
+    const st = duskStep(Math.min(1, d));
+    assert.ok(st >= prev, `خطوة تراجعت عند dusk=${d}`);
+    if (st !== prev) changes++;
+    prev = st;
+  }
+  // 129 قيمة مميزة بالضبط: تحديثات الليل محصورة فيها بدل كل فريم
+  assert.equal(changes, LAMPS.duskSteps + 1);
+  // خطأ الشدة الأقصى نصف خطوة
+  for (let d = 0; d <= 1; d += .01)
+    assert.ok(Math.abs(duskStep(d) / LAMPS.duskSteps - d) <= .5 / LAMPS.duskSteps + 1e-9);
 });

@@ -16,6 +16,9 @@ export const LAMPS = Object.freeze({
   armLength: 2.6,   // ذراع لكل اتجاه، الكرة فوق حافة الحارة الداخلية
   globeRadius: 0.24,
   poolRadius: 7,    // بقعة نور أرضية (قرص additive) تحت كل كرة
+  poolSegments: 8,  // كان 12: الحافة سوداء بالتدرج فلا تُقرأ زوايا المثمّن
+  poolOpacity: .52, // مركز البقعة؛ كان .30 ثابتًا على القرص كله بحافة حادة
+  duskSteps: 128,   // خطوات تكميم تحديث خامات الليل (لا كتابة كل فريم)
   glowMax: 2.4,     // أقصى emissiveIntensity (نفس قيمة التبديل القديم)
 });
 
@@ -35,6 +38,34 @@ export function duskFactor(day) {
 /** شدة توهج الكرة عند قيمة day معينة (0 نهارًا، glowMax ليلًا). */
 export function lampGlowIntensity(day) {
   return LAMPS.glowMax * duskFactor(day);
+}
+
+/**
+ * ألوان رؤوس بقعة النور لتدرج شعاعي بلا تكستشر وبلا هندسة إضافية:
+ * CircleGeometry في three رؤوسها مركز ثم (segments+1) رأس حافة.
+ * المركز أبيض والحافة سوداء، ومع AdditiveBlending الأسود لا يضيف
+ * شيئًا فتذوب الحافة في الأسفلت بدل قرص شفافية ثابت مقصوص الحواف.
+ * الاستيفاء بين الرؤوس خطي شعاعيًا تقريبًا. ترجع مصفوفة أرقام
+ * بطول (segments+2)*3 تصلح Float32BufferAttribute مباشرة.
+ */
+export function poolVertexColors(segments = LAMPS.poolSegments) {
+  const n = Number.isFinite(segments) ? Math.max(3, Math.floor(segments)) : LAMPS.poolSegments;
+  const colors = new Array((n + 2) * 3).fill(0);
+  colors[0] = colors[1] = colors[2] = 1; // المركز وحده مضيء
+  return colors;
+}
+
+/**
+ * خطوة غسق مكمّمة 0..duskSteps: المضيف يكتب خامات الليل (توهج
+ * لمبات/محلات/أنوار مرور وكشاف) فقط عند تغير الخطوة أو foot/brake،
+ * بدل ~25 كتابة كل فريم طوال الليل والنهار حيث dusk ثابت أصلًا.
+ * أقصى خطأ شدة بين خطوتين 1/128 من المدى — تحت إدراك العين،
+ * والانتقال الكامل ~152 ثانية لعب فيبقى ناعمًا بـ128 درجة.
+ * مدخل فاسد يرجع 0 (نهار آمن) كـduskFactor.
+ */
+export function duskStep(dusk) {
+  if (!Number.isFinite(dusk)) return 0;
+  return Math.round(Math.max(0, Math.min(1, dusk)) * LAMPS.duskSteps);
 }
 
 /**

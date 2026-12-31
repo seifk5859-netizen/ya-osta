@@ -9,7 +9,8 @@
 // الموتوسيكل نفسه، المسارات والحالة المحفوظة دي هي نقطة البداية.
 // النقاط على شبكة الطرق الفعلية (نفس onRoadNetwork في modes-story):
 // رصيف طريق حقيقي وبعيدة عن التقاطعات، فلا نقطة في قلب تقاطع أو مبنى.
-import { onRoadNetwork, PREP_RADIUS, PREP_STOP_SPEED, SURVEY_DWELL_SEC }
+import { onRoadNetwork, PREP_RADIUS, PREP_STOP_SPEED, SURVEY_DWELL_SEC,
+  BUS_LINES, TRUCK_LOADS, sanitizePrep, prepTarget, prepDoneCounts }
   from './modes-story.mjs';
 
 const num = (v, d = 0, lo = -Infinity, hi = Infinity) => {
@@ -320,4 +321,36 @@ export function motorcyclePrepProgress(stats = {}) {
     nextText: firstOpen
       ? `الخطوة الجاية: ${firstOpen.label} ${firstOpen.decimals ? firstOpen.current.toFixed(1) : Math.floor(firstOpen.current)}/${firstOpen.target}`
       : 'تحضير الموتوسيكل اكتمل ✅ — السواقة نفسها لسه بتتبني' };
+}
+
+/* ================= خطوة جاية واحدة لكل المودات =================
+   الواجهة كانت تعرض ثلاث فقرات تحضير وثلاثة أهداف منفصلة، فاللاعب لا
+   يعرف يبدأ منين ولا إيه الجاري فعلًا. هنا حكم واحد نقي بنفس أولوية
+   الهدف في اللعبة: تدريب جارٍ، فمعاينة جارية، فمعاينة واقفة تستأنف،
+   فتدريب مفتوح لسه ما اتعملش، فأول معاينة. ومعه عدّ المعاينات
+   والتدريبات من الحالات المحفوظة نفسها — لا رقم واجهة منفصل يكذب. */
+export function modesNextStepText(prepRaw, motoRaw) {
+  const prep = sanitizePrep(prepRaw), moto = sanitizeMotorcyclePrep(motoRaw);
+  const done = prepDoneCounts(prep);
+  const counts = `المعاينات: 🚌 ${done.busLinesDone}/${BUS_LINES.length} خط • 🚚 ${done.truckLoadsDone}/${TRUCK_LOADS.length} حمولة • 🏍️ ${motorcycleDoneCount(moto)}/${MOTORCYCLE_ROUTES.length} مسار — التدريبات: 🚌 ${done.busTrainDone} • 🚚 ${done.truckTrainDone} • 🏍️ ${motorcycleTrainDoneCount(moto)} (كلها بالتاكسي، سواقة الأتوبيس والنقل والموتوسيكل نفسها لسه بتتبني)`;
+  const trainName = () => prep.train
+    ? (prep.train.kind === 'bus'
+      ? BUS_LINES.find(l => l.id === prep.train.id)?.name
+      : `نقل ${TRUCK_LOADS.find(l => l.id === prep.train.id)?.name}`)
+    : `موتوسيكل ${MOTORCYCLE_ROUTES.find(r => r.id === moto.train.id)?.name}`;
+  if (prep.train || moto.train)
+    return `👉 خطوتك الجاية: كمّل تدريب وردية ${trainName()} الجاري بالتاكسي، أو الغيه من زر التدريب نفسه لو عايز تغيّر خطتك. ${counts}`;
+  const target = prepTarget(prep) || motorcycleTarget(moto);
+  if (target)
+    return `👉 خطوتك الجاية: ${target.objective} — واقف ثابت عند النقطة لحد ما تتسجل، ودوس نفس زرها لو عايز توقفها مؤقتًا. ${counts}`;
+  if (prep.active === 'none' || moto.active === 'none')
+    return `👉 خطوتك الجاية: معاينتك واقفة مؤقتًا وتقدمها محفوظ — دوس نفس زرها تاني للاستئناف من نفس النقطة، أو اختار معاينة تانية. ${counts}`;
+  const trainable = BUS_LINES.find(l => prep.busDone[l.id] && !prep.busTrainDone[l.id])
+    || TRUCK_LOADS.find(l => prep.truckDone[l.id] && !prep.truckTrainDone[l.id])
+    || MOTORCYCLE_ROUTES.find(r => moto.done[r.id] && !moto.trainDone[r.id]);
+  if (trainable)
+    return `👉 خطوتك الجاية: درّب وردية «${trainable.name}» بالتاكسي من زر التدريب تحتها (عاينتها خلاص)، أو عاين خطًا/حمولة/مسارًا جديدًا. ${counts}`;
+  if (done.total || motorcycleDoneCount(moto))
+    return `👉 خطوتك الجاية: اختار خطًا أو حمولة أو مسارًا لسه ما عاينتوش من الأزرار تحت، وعاينه بالتاكسي نقطة نقطة. ${counts}`;
+  return `👉 خطوتك الجاية: اختار أي زر معاينة تحت (خط أتوبيس أو حمولة نقل أو مسار موتوسيكل) وعاينه بالتاكسي — دي أول خطوة، وبعدها يفتح تدريب ورديته. ${counts}`;
 }
