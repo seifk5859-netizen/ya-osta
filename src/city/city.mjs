@@ -671,7 +671,15 @@ export const PARKED_CAR_COLORS = [0xf2f2f2, 0xb8bcc2, 0x1c1e22,
   0xb71c1c, 0x1565c0, 0xc9a86a, 0x2e7d32, 0xe8e0cc,
   0x6a1b9a, 0x00838f, 0xef6c00, 0x455a64];
 export function planParkedCars() {
-  const bays = planParkingBays(), cars = [], n = 32;
+  // cj: 32->40 عربية (+8x32=+256 مثلثًا) مموّلة بظهر
+  // بضاعة المحلات المدفون (put noBack، مقاسة تحت)
+  // وظهر رمز المطب العلوي المدفون (-40 تحت): الصافي -2
+  // وchunkTris ~120926 بهامش ~74 تحت سقف 121000 الثابت.
+  // مضاعفة 64 تحتاج +1024 والاحتياطي النظيف المقاس
+  // (~310) لا يكفيها بلا رفع السقف. خطوة 11 بايًا/عربية،
+  // وأقرب مدخل (نقطة) لأي عربية 4.24م فلا عربية لاصقة
+  // في مدخل بالاختيار الجديد.
+  const bays = planParkingBays(), cars = [], n = 40;
   const step = Math.floor(bays.length / n);
   for (let k = 0; k < n; k++) {
     const b = bays[k * step + 5];
@@ -3590,7 +3598,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         hiddenFaceBoxes++; hiddenFaceTrisSaved += 10 - tris;
         return tris;
       }
-      if (mats === trimMats && n - d / 2 <= .05) {
+      if (mats === trimMats && (n - d / 2 <= .05 || keepSides === 'noBack')) {
         const P = (uu, yy, nn) => [b.x + dir[0] * (front + nn) + tan[0] * uu,
           yy, b.z + dir[1] * (front + nn) + tan[1] * uu];
         const col = [color.r ?? 1, color.g ?? 1, color.b ?? 1];
@@ -3602,7 +3610,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // يفضلان. الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره
         // القطع بعمقها. الثمن: وجه عائم بلا عمق من فوق/الجانب
         // في Low. الشيش/الغسيل صناديق trim أصلًا لا quads هنا.
-        const lowDrop = d <= .4;
+        const lowDrop = d <= .4 && keepSides !== 'noBack'; // cj: بضاعة وسطى بلا ظهر فقط، سطحها وجانباها يبقيان في Low كما كانا
         const topQ = [P(u0, y1, n0), P(u1, y1, n0), P(u1, y1, n1),
           P(u0, y1, n1), col, [0, 1, 0]]; // سطح
         const side0Q = [P(u0, y0, n0), P(u0, y0, n1), P(u0, y1, n1),
@@ -3963,7 +3971,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             const jx = ((hh >>> 0) % 25 - 12) / 100;
             const sc = .94 + ((hh >>> 5) % 13) / 100;
             const bot = gy - gh / 2, h2 = cs === 1 ? Math.min(gh * sc, 1.40 - bot) : gh * sc; // سقف فعلي بعد القياس: قمة <=1.40 تحت حافة الشيش 1.42
-            put(b, u + fx * W * bayC / .4 + jx, bot + h2 / 2, .115, gw * sc, h2, .12, sil(gc)); // عمق .12م: ظهر .055 أمام الزجاج ووجه .175 خلف الشيش .215 // fx مع عرض الباية الوسطى
+            put(b, u + fx * W * bayC / .4 + jx, bot + h2 / 2, .115, gw * sc, h2, .12, sil(gc), trimMats, trimColors, 'noBack'); // cj: ظهرها .055 أمام الزجاج لا يُرى، حذفه -2/صندوق يموّل عربيات cj // عمق .12م: ظهر .055 أمام الزجاج ووجه .175 خلف الشيش .215 // fx مع عرض الباية الوسطى
           });
           // بضاعة البايتين الجانبيتين (سماح): عنصر قائم يسارًا وكومة منخفضة
           // يمينًا لكل نوع (فحص agent04)، فلا تبقى الجانبيتان صورة مسطحة
@@ -5821,7 +5829,29 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
     }
     B(0, 2.16, .62, .09, .09, 0x1a1a1a, .03);    // رمز المطب
-    B(0, 2.26, .4, .09, .09, 0x1a1a1a, .03);
+    // cj: الشريحة العلوية للرمز ظهرها عند رفع -.015 داخل
+    // الشريحة الحمراء الوسطى (سمك .06) وبصمتها داخلها،
+    // فتُرسم وجهًا وسطحًا وطرفين quads كالصفراء (8 بدل 10،
+    // 20 لافتة = -40 تموّل عربيات cj) بنفس الأركان/اللون.
+    {
+      const hw = .2, ht = .045;
+      const fx = sg.x + sg.face.x * .03, fz = sg.z + sg.face.z * .03;
+      const sgn = v ? sg.face.z : -sg.face.x;
+      const P = (u, d, yy) => v
+        ? [fx + sgn * u, yy, fz + sg.face.z * d]
+        : [fx + sg.face.x * d, yy, fz + sgn * u];
+      const cc = new THREE.Color(0x1a1a1a), col = [cc.r, cc.g, cc.b];
+      const y0 = 2.215, y1 = 2.305;
+      const nF = [sg.face.x, 0, sg.face.z];
+      const nU = v ? [sgn, 0, 0] : [0, 0, sgn];
+      openingQuads.push(
+        [P(-hw, ht, y0), P(hw, ht, y0), P(hw, ht, y1), P(-hw, ht, y1), col, nF],
+        [P(-hw, ht, y1), P(hw, ht, y1), P(hw, -ht, y1), P(-hw, -ht, y1), col, [0, 1, 0]],
+        [P(hw, ht, y0), P(hw, -ht, y0), P(hw, -ht, y1), P(hw, ht, y1), col, nU],
+        [P(-hw, -ht, y0), P(-hw, ht, y0), P(-hw, ht, y1), P(-hw, -ht, y1), col,
+          [-nU[0], 0, -nU[2]]]);
+      bumpSignBoxes++; bumpSignQuadBoxes++;
+    }
     bumpSigns++;
   }
 
