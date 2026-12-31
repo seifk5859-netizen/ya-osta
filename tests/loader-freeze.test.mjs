@@ -22,6 +22,18 @@ assert.match(html, /try \{ step\(dt\); \} catch \(e\) \{ frameFault\('step', e\)
 assert.match(html, /frameFault\('slice', e\)/);
 assert.match(html, /frameFault\('render', e, true\)/);
 // Build stamps match.
-assert.match(html, /build r94/);
-assert.match(sw, /r94-2026-12-31/);
+const build = html.match(/build (r\d+) ·/)?.[1];
+assert.ok(build, 'build stamp present');
+assert.match(sw, new RegExp(build + '-2026-12-31'));
 console.log('loader-freeze PASS');
+// r100 regression: Seif r96 log h0 every foot frame + repeated-error flood + mobile perf.
+assert.match(html, /const h0 = heroMode === 'foot' \? heroPos\(\) : null/);
+assert.doesNotMatch(html, /if \(heroMode === 'foot'\) \{ const h0 = heroPos\(\)/);
+assert.match(html, /repeatByKey/);
+assert.match(html, /old\.count\+\+/);
+assert.match(html, /frameFaultCounts/);
+assert.match(html, /initialQuality = coarsePointer \? \(savedQuality === 'high' \? 'high' : 'low'\)/);
+assert.match(html, /planHostTraffic\(trafficGraph, initialQuality === 'low' \? 10 : 16/);
+assert.match(html, /t\.mesh\.visible = dx\*dx \+ dz\*dz < carR\*carR/);
+assert.match(html, /طاقتك صفر/);
+assert.match(html, /ضرر \$\{Math\.round\(player\.damage\)\}% من حفظك/);
