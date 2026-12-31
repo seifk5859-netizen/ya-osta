@@ -2148,7 +2148,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let manholes = 0, drainGrates = 0, drainageBoxes = 0, drainagePitQuads = 0; // ch: حفر شبكات سطحية // بالوعات/تصريف (bk)
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
   let parkedCars = 0; // عربيات مركونة (ci)
-  let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0; // لافتات أسماء (bm)
+  let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0, streetNameQuadBoxes = 0; // لافتات أسماء (bm)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -5826,7 +5826,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         : M(fx, y, fz + u, thick, sy, su), new THREE.Color(color));
       bumpSignBoxes++;
     };
-    B(0, 1.3, .09, 2.6, .09, 0x546e7a);          // عمود
+    // cl: عمود لافتة المطب جوانب quads بنفس الموضع/المقاس/
+    // اللون (8 بدل 10): قمته 2.6 داخل الشريحة الحمراء العلوية
+    // (2.47-2.69) وقاعه في بلاطة الرصيف؛ 20 عمودًا = -40
+    // تموّل لوحات/مرايات cl. خسارة معلنة: شريحة سطح علوية
+    // بعرض 1.5سم من كل جهة كانت تُرى من فوق مباشرة فقط.
+    pushSideQuads(sg.x, 1.3, sg.z, .09, 2.6, .09, 0x546e7a);
+    bumpSignBoxes++; bumpSignQuadBoxes++;
     // 19:45 تمويل مدفون: قاعدة اللافتة (.42x.18x.42 عند
     // 8.6م من المحور) كانت حجمها كله داخل بلاطة الرصيف
     // (7..53م، سطحها .18م) وسطحها منطبق على سطح البلاطة
@@ -6046,6 +6052,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [P(-2.11, -.23, .38), P(-2.11, .23, .38),
          P(-2.11, .23, .55), P(-2.11, -.23, .55),
          [.92, .93, .94], pn]);
+      // cl: لوحة أمامية بيضاء بنفس مقاس الخلفية على وجه
+      // المقدمة (a=+2.11) + مرايتان جانبيتان داكنتان .12x.14م
+      // عند قائم الكابينة الأمامي (a=.82، o=+-.93، وجههما
+      // للخلف كزجاج مراية يُقرأ من ورا العربية) = +6 مثلثات/
+      // عربية x40 = +240، مموّلة بجوانب أعمدة لافتات الشوارع
+      // (-200) والمطبات (-40) تحت، فchunkTris ثابت بهامش 24.
+      openingQuads.push(
+        [P(2.11, .23, .38), P(2.11, -.23, .38),
+         P(2.11, -.23, .55), P(2.11, .23, .55),
+         [.92, .93, .94], v ? [0, 0, car.dir] : [car.dir, 0, 0]]);
+      for (const o of [-.93, .93]) openingQuads.push(
+        [P(.82, o - .06, .95), P(.82, o + .06, .95),
+         P(.82, o + .06, 1.09), P(.82, o - .06, 1.09),
+         [.10, .11, .12], pn]);
       for (const a of [-1.35, 1.35]) for (const o of [-.885, .885]) {
         const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
         openingQuads.push(
@@ -6074,7 +6094,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const B = (x, y, z, sx, sy, sz, color) => {
       pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
     B(sg.x, .33, sg.z, sg.baseHalfX * 2, .3, sg.baseHalfZ * 2, conc); // قاعدة خرسانية فوق البلاطة، بصمتها baseHalfX/Z في البيانات (bx؛ ca نحيفة .18 عند البنزينة)
-    B(sg.x, sg.poleH / 2, sg.z, .12, sg.poleH, .12, galv); // عمود bu: أسمك .12 بدل .09
+    // cl: عمود اللافتة جوانب quads بنفس الموضع/المقاس/اللون
+    // (8 بدل 10): قمته عند 2.97 منطبقة على قمة إطاري اللوحتين
+    // وداخلهما فلا تُرى، وقاعه داخل القاعدة الخرسانية؛
+    // 100 عمود = -200 تموّل لوحات/مرايات cl. الثمن: خامة
+    // فتحات وحجب Low عند حد خليتها بدل trim.
+    pushSideQuads(sg.x, sg.poleH / 2, sg.z, .12, sg.poleH, .12, 0x8a9299);
+    streetNameBoxes++; streetNameQuadBoxes++;
     B(sg.x + sg.plates[0].dx, sg.plateY, sg.z + sg.plates[0].dz, .05, sg.plateH + .04, sg.plateW + .04, rim); // ظهر رأسي بإطار أبيض bv: 2سم/جهة بدل 4
     B(sg.x + sg.plates[1].dx, sg.plateY, sg.z + sg.plates[1].dz, sg.plateW + .04, sg.plateH + .04, .05, rim); // ظهر أفقي بإطار أبيض bv: 2سم/جهة بدل 4
     B(sg.x, sg.plateY - sg.plateH / 2 - .12, sg.z, .54, .2, .54, clamp); // bw: طوق .54×.20 قمته عند حد الإطار السفلي 2.43 وقاعه 2.23 فوق راس المشاة، يلمس قاع اللوحتين المتعامدتين حول العمود
@@ -7001,9 +7027,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 34, // ck: 32 + لوحة خلفية 2
-    streetNameSigns, streetNameBoxes, streetNameFaces,
-    streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
+    parkedCars, parkedCarTris: parkedCars * 40, // cl: 34 + لوحة أمامية 2 + مرايتان 4
+    streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
+    streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
