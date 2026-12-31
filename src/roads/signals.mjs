@@ -140,6 +140,18 @@ export function pedestrianState(t, axis, offset = 0) {
   return countdownSeconds(t, cross, offset) > PED.clearSeconds ? 'green' : 'flash';
 }
 /** Flash on/off half-cycle for the clearance figure (packet ax). */
+/** Packet ay: may a walker START crossing the approach of `axis` now?
+ * Only on solid ped green. Red and flashing clearance both mean wait
+ * at the curb; a walker already in the roadway is never held by this
+ * (host checks it only at the curb threshold, so mid-road = finish). */
+export function pedestrianMayStartCrossing(t, axis, offset = 0) {
+  // fail closed: a corrupt clock/axis must hold walkers at the curb,
+  // never wave them into traffic (pedestrianState(NaN) reads green
+  // via its finite() fallback, which is fine for a lamp, not here)
+  if (!Number.isFinite(t) || !Number.isFinite(offset)) return false;
+  if (axis !== 'ns' && axis !== 'ew') return false;
+  return pedestrianState(t, axis, offset) === 'green';
+}
 export function pedestrianFlashOn(t) {
   return Math.floor(finite(t, 0) * PED.flashHz) % 2 === 0;
 }
