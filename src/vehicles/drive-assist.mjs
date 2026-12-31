@@ -530,12 +530,36 @@ export function pedStopTime(speed) {
   if (v <= 10) return Math.max(0, -Math.log((8 - 0.35 * v) / 8) / 0.35);
   return (v - 10) / 4.5 + pedStopTime(10);
 }
-export function pedBlocksDrive(along, side, intended, speed = 0, chunkDt = 1 / 30) {
+export function pedBlocksDrive(along, side, intended, speed = 0, chunkDt = 1 / 30, alongVel = 0) {
   const a = finite(along, NaN), s = finite(side, NaN);
   const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
   if (!dir || !Number.isFinite(a) || !Number.isFinite(s)) return false;
   const ahead = a * dir;
-  return ahead > 0.9 && ahead < pedDetectionReach(speed, chunkDt) && Math.abs(s) < 1.3;
+  if (ahead <= 0.9 || Math.abs(s) >= PED_CORRIDOR_HALF_M) return false;
+  // r236: a walker INSIDE the corridor walking toward the car along
+  // its axis kept closing through the whole braking time, eating the
+  // 1 m margin the reach was sized for — host-order sim at 30 km/h,
+  // approach 1.4 m/s, gas held: stop ended at the 0.45 m box-hold
+  // gap with 2 emergency-clamp chunks and a near-miss penalty, vs
+  // the clean 1.16 m margin for a static walker. The predictive
+  // channel got this extension in r224; the drive channel did not.
+  // Reach grows by approach x pedStopTime (the walker's own travel
+  // while the profile stops), approach capped at the measured-
+  // velocity cap so junk cannot brake from across the map; junk
+  // alongVel falls back to the base reach, never to no detection.
+  // Walking away never shrinks the reach (the car may still be
+  // catching up), and at standstill pedStopTime is 0, so the 2.7 m
+  // pull-away box is unchanged. alongVel is signed on the car's
+  // forward axis, as in pedEnteringCorridor.
+  // A 0.1 m/s deadband keeps measured-velocity noise at the extended
+  // edge from flickering the hit (each flicker resets the throttle
+  // scale, whose return is gradual); below it the extension would
+  // be ~13 cm at 30 km/h anyway.
+  const rawApproach = clamp(-dir * finite(alongVel), 0, WALKER_VEL_CAP_MS);
+  const approach = rawApproach > 0.1 ? rawApproach : 0;
+  const reach = pedDetectionReach(speed, chunkDt)
+    + (approach > 0 ? approach * pedStopTime(speed) : 0);
+  return ahead < reach;
 }
 
 /** Early detection of a walker ABOUT to enter the corridor (r218,
