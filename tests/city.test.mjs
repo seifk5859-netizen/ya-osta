@@ -1012,6 +1012,15 @@ test('بردورة كل الشوارع (ba): لا بلوك في صندوق تق�
   assert.equal(planMainStreetCurbs().length, 276);
   assert.equal(all.filter(b => b.axis === 'v').length, 1380);
   assert.equal(all.filter(b => b.axis === 'h').length, 1380);
+  // bq: الرئيسيان x=0/z=60 أصفر/أسود ممنوع الوقوف، والباقي أبيض/أسود
+  assert.equal(all.filter(b => b.paint === 'yellow').length, 252);
+  assert.equal(all.filter(b => b.paint === 'white').length, 1008);
+  assert.equal(all.filter(b => b.paint === 'yellow' &&
+    !((b.axis === 'v' && b.center === 0) ||
+      (b.axis === 'h' && b.center === 60))).length, 0);
+  assert.equal(all.filter(b => b.paint === 'white' &&
+    ((b.axis === 'v' && b.center === 0) ||
+      (b.axis === 'h' && b.center === 60))).length, 0);
   for (const b of all) {
     const off = Math.abs((b.axis === 'v' ? b.x : b.z) - b.center);
     assert.ok(off >= 7 && off <= 7.31, `بردورة بره حافة الأسفلت ${off}`);
