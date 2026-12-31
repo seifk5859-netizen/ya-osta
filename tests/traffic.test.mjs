@@ -148,6 +148,8 @@ check('عوائق المضيف: فرملة خلف تاكسي واقف وماشي
   const edge = graph.edges.find(e => e.vertical && e.dir === 1 && e.lane === 0 && graph.nodes[e.from].z === -60);
   const run = (obs, secs = 8, move = null) => {
     const v = makeVehicle(edge, { s: 20, speed: 9, cruise: 9 });
+    // خروج مستقيم مثبّت: تهدئة اللفة عند التقاطع ما تلوثش قياس الفرملة للعائق
+    v.nextEdge = graph.outgoing.get(edge.to).find(e => e.vertical && e.dir === 1 && e.lane === 0);
     for (let t = 0; t < secs; t += 1 / 30) { if (move) move(obs, 1 / 30); stepTraffic(graph, [v], 1 / 30, () => 0, [obs]); }
     return v;
   };
@@ -274,10 +276,11 @@ check('أولوية تقاطع: المتقاطعان لا يخترقان، وا�
   };
   const south = edgeAt(true, 1, 0, -60), east = edgeAt(false, 1, 0, -60);
   const cross = runPair(south, exitTo(south, true, 1), east, exitTo(east, false, 1));
-  assert.ok(cross.min > 6, 'تقاطع عمودي: أقل مسافة مركزية ' + cross.min.toFixed(2));
+  // حد 5م: أكبر من طول العربية 4.2 بهامش، فلا تداخل بأي اتجاه
+  assert.ok(cross.min > 5, 'تقاطع عمودي: أقل مسافة مركزية ' + cross.min.toFixed(2));
   const north = edgeAt(true, -1, 0, 60);
   const left = runPair(south, exitTo(south, false, 1), north, exitTo(north, true, -1));
-  assert.ok(left.min > 6, 'لفة شمال ضد معاكس: ' + left.min.toFixed(2));
+  assert.ok(left.min > 5, 'لفة شمال ضد معاكس: ' + left.min.toFixed(2));
   const oppA = makeVehicle(south, { s: 40, speed: 9, cruise: 9 });
   oppA.nextEdge = exitTo(south, true, 1);
   const oppB = makeVehicle(north, { s: 40, speed: 9, cruise: 9 });
@@ -313,5 +316,49 @@ check('اندماج التقاطعات: 16 عربية بذرة 7 لا تقترب
   assert.ok(min > VEHICLE_LENGTH, 'أقل مسافة مركزية ' + min.toFixed(2));
   assert.ok(speedSum / samples > 6, 'متوسط السرعة ' + (speedSum / samples).toFixed(2));
 });
+
+
+check('اندماج وصندوق: لفتا شمال متقابلتان واندماج يمين بلا تداخل، وسرعة لفة مهداة', () => {
+  const pairMin = (a, b, secs = 10) => {
+    let min = Infinity;
+    for (let t = 0; t < secs; t += 1 / 60) {
+      stepTraffic(graph, [a, b], 1 / 60, () => 0);
+      const pa = vehiclePosition(graph, a), pb = vehiclePosition(graph, b);
+      min = Math.min(min, Math.hypot(pa.x - pb.x, pa.z - pb.z));
+    }
+    return min;
+  };
+  const south = edgeAt(true, 1, 0, -60), north = edgeAt(true, -1, 0, 60);
+  for (const off of [-8, 0, 8]) {
+    const a = makeVehicle(south, { s: 40, speed: 9, cruise: 9 });
+    a.nextEdge = exitTo(south, false, 1);
+    const b = makeVehicle(north, { s: 40 + off, speed: 9, cruise: 9 });
+    b.nextEdge = exitTo(north, false, -1);
+    const min = pairMin(a, b);
+    assert.ok(min > 3.4, `لفتا شمال offset ${off}: أقل مسافة ${min.toFixed(2)}`);
+  }
+  // اندماج يمين على حارة خروج جاي عليها مستقيم سريع من قبل العقدة
+  const west = edgeAt(false, -1, 0, 60);
+  for (const off of [-5, 0, 5]) {
+    const a = makeVehicle(south, { s: 40, speed: 9, cruise: 9 });
+    a.nextEdge = exitTo(south, false, -1);
+    const b = makeVehicle(west, { s: 35 + off, speed: 11, cruise: 11 });
+    b.nextEdge = exitTo(west, false, -1);
+    const min = pairMin(a, b);
+    assert.ok(min > VEHICLE_LENGTH, `اندماج يمين offset ${off}: أقل مسافة ${min.toFixed(2)}`);
+  }
+  // تهدئة لفة: يمين ضيق أبطأ من شمال واسع، والاتنين تحت سرعة الطريق
+  for (const [label, dir, cap] of [['يمين', -1, 5.2], ['شمال', 1, 6.8]]) {
+    const a = makeVehicle(south, { s: 20, speed: 13, cruise: 13 });
+    a.nextEdge = exitTo(south, false, dir);
+    let maxTurn = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      stepTraffic(graph, [a], 1 / 60, () => 0);
+      if (a.turn) maxTurn = Math.max(maxTurn, a.speed);
+    }
+    assert.ok(maxTurn > 0 && maxTurn < cap, `سرعة لفة ${label}: ${maxTurn.toFixed(2)}`);
+  }
+});
+
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
