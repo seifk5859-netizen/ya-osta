@@ -165,6 +165,7 @@ export function makeVehicle(edge, { s = 0, speed = 0, cruise, type = 'car' } = {
     // cruise صريحة موثوقة كما هي؛ غيابها = منتصف نطاق النوع (car: 9 كما كان)
     cruise: clamp(cruise === undefined ? (kind === 'car' ? 9 : cruiseFor(kind, .5)) : cruise, 2, 16),
     yieldWait: 0, // ثواني وقوف منتظرًا أولوية تقاطع (كسر جمود بعد 4ث)
+    brakeHold: 'free', // r263 حالة دواسة الفرملة من IDM (hold/creep/free) لثبات الشكل
   };
 }
 
@@ -869,7 +870,33 @@ export function bumpCruiseCap(graph, v) {
 export const BRAKE_LIGHT = Object.freeze({
   on: -0.6, off: -0.25, motoOn: -0.4, motoOff: -0.15,
   stopped: 0.3, rise: 8, fall: 5, minOn: 0.3, parkedAfter: 30,
+  // r263 زحف مقيد: يولع بتباطؤ خفيف ولا ينطفئ إلا بانطلاق واضح
+  creepOn: -0.15, creepMotoOn: -0.10, creepOff: 0.20,
 });
+/**
+ * r263 (تامر، رد توحة seq1268/1279): حالة دواسة صريحة من IDM
+ * بدل تحرير النور بعد وقوف 30ث — العتبة كانت تطفي دايس فرامل
+ * في زحمة واقفة، وقياس أسطول 3 بذور×300ث أطول وقوف 22ث فلا
+ * تعمل أصلًا في اللعب العادي. hold: واقف والقيد ملزم فعلًا
+ * (فجوة عند توازن الوقوف s0+0.6 — نسبية للنوع فلا يفلت النقل
+ * s0=3.0 — ورغبة IDM accel<=0.2 فلا يمسك قائدًا بعيدًا ولا
+ * يتحرر لمجرد زحف القائد). لاتش: hold السابق يصمد حتى سرعة
+ * 0.55 أو accel>=0.5 (أمر انطلاق فعلي) فلا وميض مع نبضات
+ * الزحف. creep: سرعة <1.5 تحت قيد قريب (s0+3) بلا شرط إشارة
+ * تسارع، فالزاحف بفرملة خفيفة لا يقع free. غير ذلك free
+ * (spawn بسرعة صفر بلا قيد accel موجب: لا دواسة وهمية).
+ * كتابة فقط: لا تُقرأ في IDM فلا تغذية راجعة ولا كسر حتمية.
+ */
+export function brakeHoldState(speed, accel, gap, s0, prev = null) {
+  const v = Number.isFinite(speed) ? speed : 0;
+  const a = Number.isFinite(accel) ? accel : 0;
+  const g = Number.isFinite(gap) ? gap : Infinity;
+  const jam = (Number.isFinite(s0) ? clamp(s0, 0.5, 6) : 2) ;
+  if (prev === 'hold' && v < 0.55 && a < 0.5 && g <= jam + 2) return 'hold';
+  if (v < BRAKE_LIGHT.stopped && g <= jam + 0.6 && a <= 0.2) return 'hold';
+  if (v < 1.5 && g <= jam + 3) return 'creep';
+  return 'free';
+}
 export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
   const prev = state && typeof state === 'object' ? state : {};
   let level = Number.isFinite(prev.level) ? clamp(prev.level, 0, 1) : 0;
@@ -888,10 +915,25 @@ export function brakeLightStep(state, accel, speed, dt, type, opts = null) {
   let stoppedFor = Number.isFinite(prev.stoppedFor) ? Math.max(0, prev.stoppedFor) : 0;
   stoppedFor = v < BRAKE_LIGHT.stopped ? stoppedFor + step : 0;
   const parked = !!(opts && opts.parked === true);
-  const longStopped = stoppedFor > BRAKE_LIGHT.parkedAfter;
+  // r263: حالة صريحة بقائمة بيضاء؛ غيابها/قيمة غريبة = المسار
+  // القديم حرفيًا (مضيف قديم/كاش) فلا يختفي نور وقوف الإشارة.
+  let hold = opts && (opts.hold === 'hold' || opts.hold === 'creep'
+    || opts.hold === 'free') ? opts.hold : null;
+  // قيمة قديمة/فاسدة لا تثبت النور: hold بسرعة عالية أو NaN
+  // وcreep فوق نطاق الزحف يرجعان للمسار القديم المحدود.
+  if (hold === 'hold' && !(Number.isFinite(speed) && speed < 0.6)) hold = null;
+  if (hold === 'creep' && !(Number.isFinite(speed) && speed < 1.5)) hold = null;
+  const longStopped = hold === null && stoppedFor > BRAKE_LIGHT.parkedAfter;
   if (parked) on = false;
+  else if (hold === 'hold') on = true; // دايس فرامل: بلا حد 30ث
+  else if (hold === 'creep') {
+    // زاحف تحت قيد: توازن IDM حول الصفر، فهيستيريسيس أضيق من
+    // الطريق الحر وإلا انطفأ بترييح -0.1 ولم يعد حتى الوقوف.
+    if (a < (moto ? BRAKE_LIGHT.creepMotoOn : BRAKE_LIGHT.creepOn)) on = true;
+    else if (a > BRAKE_LIGHT.creepOff && onFor >= BRAKE_LIGHT.minOn) on = false;
+  }
   else if (a < (moto ? BRAKE_LIGHT.motoOn : BRAKE_LIGHT.on)) on = true;
-  else if (v < BRAKE_LIGHT.stopped && !longStopped) on = true;
+  else if (hold === null && v < BRAKE_LIGHT.stopped && !longStopped) on = true;
   else if (longStopped) on = false;
   // حد أدنى لزمن الإضاءة: فرملة قصيرة تعبر العتبتين في
   // <0.3ث كانت تومض رغم الهيستيريسيس (بذرة 7: 5 حلقات،
@@ -1003,6 +1045,10 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
     v.accel = bumpCap < cruise
       ? Math.min(accelFor(cruise), Math.max(accelFor(bumpCap), -2.6))
       : accelFor(cruise);
+    // r263 حالة الدواسة من القيد النهائي بعد سقف المطب؛ نهاية
+    // حافة بلا مخرج واقفة للأبد فهي hold وإن غابت عن gap.
+    v.brakeHold = !v.nextEdge && v.speed < BRAKE_LIGHT.stopped
+      ? 'hold' : brakeHoldState(v.speed, v.accel, gap, spec.s0, v.brakeHold);
     return v.accel;
   });
   list.forEach((v, i) => {
