@@ -14,10 +14,28 @@ test('حتمية وكثافة: كورنيش لكل دور شارعي تقريب�
   assert.ok(depth.cornices > 1500, `cornices ${depth.cornices}`);
   assert.ok(depth.headers > 20, `headers ${depth.headers}`);
   assert.ok(depth.variants >= 10, `variants ${depth.variants}`);
-  // مثلثات محسوبة بالضبط: كورنيش/ماسورة/عارضة 6، عتبة 8
+  // مثلثات محسوبة بالضبط: كورنيش/عارضة بلا سطح 4، عتبة عليا 8
+  // وسفلى بلا جانبين 4، وباقيها (ماسورة/بواكي) 6
   assert.equal(depth.tris, depth.items.reduce((a, it) =>
-    a + (it.kind === 'threshold' ? 8
-      : it.kind === 'cornice' && !it.top ? 4 : 6), 0));
+    a + (it.kind === 'threshold' ? (it.sides === false ? 4 : 8)
+      : (it.kind === 'cornice' || it.kind === 'header') && !it.top ? 4 : 6), 0));
+  // بواكي محلات عميقة: أغلب المحلات بعمق حيّها، وقلة بلا بواكي
+  assert.ok(depth.portals > plan.signs.length * .8,
+    `portals ${depth.portals}/${plan.signs.length}`);
+  assert.ok(depth.portals < plan.signs.length, 'كل المحلات قالب واحد');
+  const jambs = depth.items.filter(it => it.kind === 'portal-jamb');
+  const soffits = depth.items.filter(it => it.kind === 'portal-soffit');
+  assert.equal(jambs.length, depth.portals * 2);
+  assert.ok(soffits.length >= depth.portals);
+  assert.equal(depth.portalTris, (jambs.length + soffits.length) * 6);
+  for (const it of [...jambs, ...soffits]) {
+    assert.ok(it.depth >= .5 && it.depth <= .85, `عمق بواكي ${it.depth}`);
+    assert.ok(it.protrusion <= .85);
+  }
+  for (const it of jambs) assert.ok(it.y - it.h / 2 <= .18 + 1e-9 &&
+    Math.abs(it.y + it.h / 2 - 3.02) < 1e-9, 'جدار بواكي لا يصل الأرض/السقف');
+  for (const it of soffits) assert.ok(Math.abs(it.y - it.h / 2 - 2.90) < 1e-9,
+    'بطن سقف البواكي ليس 2.90م');
   assert.ok(depth.tris < 15000, `tris ${depth.tris}`);
 });
 
@@ -110,6 +128,12 @@ test('بناء: صفر draw calls جديدة وchunkTris كما هو والمث�
   assert.equal(city.stats.facadeDepthPipes, depth.pipes);
   assert.equal(city.stats.facadeDepthThresholds, depth.thresholds);
   assert.equal(city.stats.facadeDepthHeaders, depth.headers);
+  assert.equal(city.stats.shopPortals, depth.portals);
+  assert.equal(city.stats.shopPortalTris, depth.portalTris);
+  // مصدّم لكل جدار بواكي بقمته المرئية
+  const jambColliders = city.colliders.filter(c => c.kind === 'portal-jamb');
+  assert.equal(jambColliders.length, depth.portals * 2);
+  for (const c of jambColliders) assert.equal(c.top, 3.02);
   // سقوف r198 كما هي: العمق في Mesh المباني لا bucket جديد
   assert.ok(city.stats.drawCalls <= 61, `drawCalls ${city.stats.drawCalls}`);
   assert.ok(city.stats.chunkTris < 68000, `chunkTris ${city.stats.chunkTris}`);

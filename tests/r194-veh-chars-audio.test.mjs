@@ -21,7 +21,7 @@ const squares = PARTS.filter(r => mat(r) === "whitePlate" && r[2] === 2
 check("22 checker squares, 11 per flank, proud of the band face",
   squares.length === 22
   && [-1, 1].every(s => squares.filter(r => Math.sign(r[3]) === s).length === 11)
-  && squares.every(r => Math.abs(r[3]) - r[6] / 2 >= 0.909
+  && squares.every(r => Math.abs(r[3]) - r[6] / 2 >= 0.905 // r213: seated on one-piece flank (outer 0.905 at y0.72)
     && r[4] - r[7] / 2 >= 0.65 && r[4] + r[7] / 2 <= 0.79 && !r.sculpt));
 check("rear checker squares ride the rear door pivot, front ones stay",
   [-1, 1].every(s => {
@@ -45,10 +45,10 @@ check("traffic Low drops the checker (taxi kit, sub-10cm)",
 
 // --- C-sail is a panel now, not a fin over the trunk ---
 const sails = PARTS.filter(r => mat(r) === "paint" && r[2] === 0
-  && Math.abs(Math.abs(r[3]) - 0.785) < 0.01 && Math.abs(r[5] - 1.36) < 0.01);
+  && Math.abs(Math.abs(r[3]) - 0.785) < 0.01 && Math.abs(r[5] - 1.44) < 0.01); // r213: dropped below quarter glass
 check("both C-sails shrunk, top extent below rear-glass base",
   sails.length === 2 && sails.every(r => r[8] <= 0.44
-    && r[4] + (r[7] * Math.cos(0.4) + r[8] * Math.sin(0.4)) / 2 < 1.32));
+    && r[4] + (r[7] * Math.cos(0.55) + r[8] * Math.sin(0.55)) / 2 < 1.20));
 
 // --- cabin kit: seat stripes + dash mat/fringe, keepLow, existing buckets ---
 const stripes = PARTS.filter(r => mat(r) === "amberLens" && r[2] === 2

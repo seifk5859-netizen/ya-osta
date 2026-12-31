@@ -20,12 +20,13 @@ check("no flat flank skin (0.88/0.61/0.62 slab) left",
   !PARTS.some(r => mat(r) === "paint" && r[2] === 0 && !r.sculpt
     && Math.abs(Math.abs(r[3]) - 0.88) < 0.005 && Math.abs(r[4] - 0.61) < 0.005
     && Math.abs(r[7] - 0.62) < 0.005));
-for (const [y, sy, x, rz] of BODY_SHELL_R199.flankBands) {
+// r213 superseded the three bands with one curved flank panel per
+// segment (see tests/r213-veh-shell.test.mjs); no band rows remain.
+for (const [y] of BODY_SHELL_R199.flankBands) {
   const bands = PARTS.filter(r => mat(r) === "paint" && r[2] === 0 && !r.sculpt
-    && Math.abs(r[4] - y) < 0.005 && Math.abs(Math.abs(r[3]) - x) < 0.005
-    && Math.abs(Math.abs(r[11]) - Math.abs(rz)) < 0.005 && r[8] >= 0.44);
-  check(`flank band y=${y}: 8 segments (4 per side)`, bands.length === 8
-    && [-1, 1].every(s => bands.filter(r => Math.sign(r[3]) === s).length === 4));
+    && Math.abs(r[4] - y) < 0.005 && r[8] >= 0.44
+    && Math.abs(Math.abs(r[3]) - 0.89) < 0.02);
+  check(`flank band y=${y}: replaced by r213 panels`, bands.length === 0);
 }
 const [shoulder, mid, lower] = BODY_SHELL_R199.flankBands;
 const outerAt = ([y, sy, x, rz], dy) =>
@@ -46,10 +47,9 @@ check("duplicate handle bars + flat door insets deleted",
 const high = partsForDetail("high", true);
 for (const s of [-1, 1]) {
   const door = rearDoorRows(high, s);
-  check(`rear door side ${s}: rows <=40, 3 flank bands on the pivot`,
-    door.length <= 40 && BODY_SHELL_R199.flankBands.every(([y]) =>
-      door.some(r => mat(r) === "paint" && Math.abs(r[4] - y) < 0.005
-        && Math.abs(r[5] - 0.59) < 0.005)));
+  check(`rear door side ${s}: rows <=40, r213 flank panel on the pivot`,
+    door.length <= 40 && door.some(r => r.panel?.kind === "flank"
+      && Math.abs(r[5] - 0.59) < 0.005));
 }
 
 // --- glasshouse tumblehome + roof ---

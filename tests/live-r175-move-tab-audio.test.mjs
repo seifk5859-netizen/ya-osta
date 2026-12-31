@@ -42,7 +42,7 @@ assert.equal(p3.total, 0.25, '3 FPS frame simulates 0.25 s, not 0.05 s');
 assert.ok(p3.stepDt <= 1 / 30 + 1e-9, 'chunks stay at tuned step size');
 assert.equal(planSimSteps(3).total, 0.25, '3 s hitch capped, no teleport');
 assert.equal(planSimSteps(NaN).total, 0, 'corrupt dt simulates nothing');
-assert.ok(html.includes('planSimSteps(rawDt)'), 'host uses the sim plan');
+assert.ok(html.includes('planSimSteps(rawDt, 0.5)'), 'host uses the sim plan, r214 cap 0.5 s');
 assert.ok(!html.includes('Math.min(rawDt, .05)'), 'old 0.05 clamp gone');
 
 // --- driving/walking from spawn at 3 FPS actually move metres ---

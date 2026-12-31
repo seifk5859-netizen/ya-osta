@@ -615,7 +615,7 @@ export const LOFT_TRIS = Object.fromEntries(Object.entries(LOFTS).map(([name, lo
 // join the door pivot via rearDoorRows instead of floating over the
 // opening, and the front grid stops before the B-pillar hinge line.
 export const TAXI_CHECKER = Object.freeze({
-  y: 0.72, size: 0.085, x: 0.914,
+  y: 0.72, size: 0.085, x: 0.909, // r213: seated on the one-piece flank (outer 0.905 at y0.72)
   frontZ: Object.freeze([-1.00, -0.82, -0.64, -0.46, -0.28, -0.10, 0.08]),
   rearZ: Object.freeze([0.37, 0.55, 0.73, 0.91]),
 });
@@ -898,6 +898,148 @@ export const BODY_SHELL_R199 = Object.freeze({
   }
 }
 
+
+// ---- r213 one-piece flank + fitted glasshouse (Seif seq938:
+// overlapping cubes, no smooth edges, glass wrong, seats invisible)
+// The flank was THREE butt-joined bands over a fourth inner slab
+// per segment: every band edge read as a horizontal cube seam and
+// the slab (outer |x|=0.89-0.90) poked through the bands above and
+// below the bulge. Each segment is now ONE prism panel whose
+// outer profile curves shoulder->bulge->rocker with smooth wall
+// normals (panelGeometry), inner skin included so an open rear
+// door still shows a door, not a shell. The side glass was four
+// rectangles: the front pane's top-front corner floated ahead of
+// the raked A-pillar leaving a see-through triangle, and a 25 cm
+// slot gaped at the B-pillar. Panes are now trapezoid prisms
+// fitted to the A/B/C pillar lines, tumblehome baked into the
+// extrusion (tuple rz stays for the predicates that read it).
+// Seat fabric goes pale cream and the glass a darker tint so the
+// seats read through it against the yellow body instead of
+// washing out beige-on-yellow. Every row merges into the buckets
+// the car already has: +0 draw calls; flank 44 tris replaces
+// 36 band + 12 slab tris, so Low triangles drop. Panel specs are
+// relative to the row centre, so the rear-door hinge clone (which
+// offsets the centre) carries its flank/glass panels with it.
+export const BODY_SHELL_R213 = Object.freeze({
+  // [y, outerX] bottom -> top, one smooth profile for all segments
+  flankProfile: Object.freeze([
+    [0.32, 0.884], [0.44, 0.900], [0.58, 0.908],
+    [0.72, 0.905], [0.84, 0.891], [0.93, 0.866],
+  ].map((p) => Object.freeze(p))),
+  flankThicknessM: 0.03,
+  // [z, y] outlines, bottom-front -> bottom-rear -> top-rear -> top-front
+  glassOutlines: Object.freeze({
+    front: Object.freeze([[-0.78, 0.98], [0.08, 0.98], [0.08, 1.34], [-0.46, 1.34]]
+      .map((p) => Object.freeze(p))),
+    rear: Object.freeze([[0.20, 0.98], [0.91, 0.98], [0.80, 1.34], [0.20, 1.34]]
+      .map((p) => Object.freeze(p))),
+    quarter: Object.freeze([[0.95, 0.99], [1.36, 1.03], [1.17, 1.335], [0.85, 1.34]]
+      .map((p) => Object.freeze(p))),
+  }),
+  glassThicknessM: 0.016, glassTumblePerM: 0.35,
+});
+{
+  const mat = (r) => MATERIALS[r[0]];
+  const sgn = (r) => Math.sign(r[3]) || 1;
+  // --- Flank: 3 bands + inner slab per segment -> 1 curved panel ---
+  const bandY = BODY_SHELL_R199.flankBands.map(([y]) => y);
+  const bands = PARTS.filter((r) => mat(r) === "paint" && r[2] === 0 && !r.sculpt
+    && bandY.some((y) => Math.abs(r[4] - y) < 0.005) && r[8] >= 0.44
+    && Math.abs(Math.abs(r[3]) - 0.89) < 0.02);
+  const segments = new Map();
+  for (const r of bands) {
+    const key = `${sgn(r)}|${r[5]}|${r[8]}`;
+    if (!segments.has(key)) segments.set(key, []);
+    segments.get(key).push(r);
+  }
+  for (const rows of segments.values()) {
+    if (rows.length !== 3) continue;
+    const s = sgn(rows[0]), z = rows[0][5], sz = rows[0][8], ry = rows[0][10] || 0;
+    const panel = [0, 0, 0, s * 0.885, 0.625, z, 0.06, 0.61, sz, 0, ry, 0];
+    panel.panel = { kind: "flank", side: s };
+    PARTS.splice(PARTS.indexOf(rows[0]), 1, panel);
+    for (const r of rows.slice(1)) PARTS.splice(PARTS.indexOf(r), 1);
+  }
+  // Inner slabs the panels replace (nose/doors/tail, not the
+  // narrow fender-edge pillars at sz=0.16).
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const r = PARTS[i];
+    if (mat(r) === "paint" && r[2] === 0 && !r.sculpt && r[8] >= 0.5
+        && Math.abs(Math.abs(r[3]) - 0.8625) < 0.01
+        && r[4] > 0.5 && r[4] < 0.7 && Math.abs(r[7] - 0.6) < 0.1)
+      PARTS.splice(i, 1);
+  }
+  // --- Glasshouse: rectangles -> fitted trapezoid panes ---
+  for (const r of PARTS) {
+    if (mat(r) !== "glass" || Math.abs(r[3]) < 0.6) continue;
+    const s = sgn(r);
+    if (Math.abs(r[5] + 0.4) < 0.01 && r[8] > 0.7) {          // front pane
+      Object.assign(r, [2, 0, 0, s * 0.745, 1.16, -0.35, 0.03, 0.36, 0.86, 0, 0, s * 0.36]);
+      r.panel = { kind: "glass", side: s, outline: "front" };
+    } else if (Math.abs(r[5] - 0.56) < 0.01 && r[8] > 0.65) { // rear pane (door)
+      Object.assign(r, [2, 0, 0, s * 0.745, 1.16, 0.555, 0.03, 0.36, 0.71, 0, 0, s * 0.36]);
+      r.panel = { kind: "glass", side: s, outline: "rear" };
+    } else if (Math.abs(r[5] - 1.04) < 0.01) {                // quarter pane
+      Object.assign(r, [2, 0, 0, s * 0.739, 1.16, 1.105, 0.02, 0.36, 0.51, 0, 0, s * 0.36]);
+      r.panel = { kind: "glass", side: s, outline: "quarter" };
+    }
+  }
+  // Frames follow the new pane edges: top rails shorten onto the
+  // trapezoid tops, the front frame rakes with the A-pillar, the
+  // rear frame leans with the C edge (rx stays inside the rear-
+  // door predicate so it rides the hinge), B-pillar fills the
+  // slot between the panes.
+  for (const r of PARTS) {
+    if (r[1] !== 0) continue;
+    const s = sgn(r);
+    if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.726) < 0.01
+        && Math.abs(r[4] - 1.355) < 0.01 && r[5] < 0)
+      { r[5] = -0.19; r[8] = 0.58; }
+    else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.726) < 0.01
+        && Math.abs(r[4] - 1.355) < 0.01 && r[5] > 0)
+      { r[5] = 0.50; r[8] = 0.64; }
+    else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.755) < 0.01
+        && Math.abs(r[4] - 1.16) < 0.01 && Math.abs(r[5] + 0.795) < 0.01)
+      { r[5] = -0.62; r[9] = 0.71; } // front frame on the A-pillar line
+    else if (mat(r) === "blackPlastic" && Math.abs(Math.abs(r[3]) - 0.755) < 0.01
+        && Math.abs(r[4] - 1.16) < 0.01 && Math.abs(r[5] - 0.925) < 0.01)
+      { r[5] = 0.88; r[9] = -0.19; } // rear frame on the C edge, rides door
+    else if (r.sculpt && mat(r) === "paintDark"
+        && Math.abs(Math.abs(r[3]) - 0.80) < 0.01 && Math.abs(r[4] - 1.18) < 0.01)
+      { r[5] = 0.14; r[8] = 0.13; } // B-pillar blackout fills pane slot
+    // Furniture seated on the curved flank instead of floating
+    // off the old flat skin / buried in the bulge.
+    else if (mat(r) === "whitePlate" && r[2] === 2
+        && Math.abs(Math.abs(r[3]) - 0.912) < 0.01 && Math.abs(r[4] - 0.9) < 0.01)
+      r[3] = s * 0.886; // rear-door sign plate on the shoulder curve
+    else if (mat(r) === "chrome" && r[2] === 2
+        && Math.abs(Math.abs(r[3]) - 0.905) < 0.01 && Math.abs(r[4] - 0.815) < 0.01)
+      r[3] = s * 0.893; // taxi side strip on the flank
+    else if (mat(r) === "blackPlastic" && r[2] === 0
+        && Math.abs(Math.abs(r[3]) - 0.892) < 0.01 && Math.abs(r[4] - 0.335) < 0.01)
+      r[3] = s * 0.884; // lower door trim line on the tuck
+  }
+  // C-sail wedge sat up inside the quarter glass; drop it below
+  // the glass line as the panel under the rear pane. The blank
+  // white rectangle on the rear door glass becomes an amber taxi
+  // sign (group 2, so it never joins the blinking indicators).
+  for (const r of PARTS) {
+    if (mat(r) === "paint" && Math.abs(Math.abs(r[3]) - 0.785) < 0.01
+        && Math.abs(r[4] - 1.09) < 0.01 && Math.abs(r[5] - 1.36) < 0.01)
+      Object.assign(r, [0, 0, 0, sgn(r) * 0.785, 1.0, 1.44,
+        0.05, 0.20, 0.36, -0.55, 0, sgn(r) * 0.30]);
+    else if (mat(r) === "whitePlate" && r[2] === 2
+        && Math.abs(Math.abs(r[3]) - 0.765) < 0.01 && Math.abs(r[4] - 1.22) < 0.01)
+      r[0] = 10; // amberLens
+  }
+  // Taxi roundel + white disc out onto the shoulder curve
+  // (they were buried under the panel profile at y=0.88).
+  for (const r of PARTS)
+    if (r[1] === 1 && r[2] === 2 && Math.abs(r[4] - 0.88) < 0.01
+        && Math.abs(r[5] + 0.45) < 0.01 && Math.abs(r[3]) > 0.85)
+      r[3] += sgn(r) * 0.013;
+}
+
 // Gear lever that belongs to the gate above: thin stalk, knob with
 // chrome ring, tilts sideways+fore/aft into its gate slot so the
 // driver's hand (drive-pose gearKnobPos) stays on the knob.
@@ -997,7 +1139,7 @@ export function cabinBlockerRows(rows) {
 // Rounded-box eligibility is a pure function of the tuple (door
 // offset clones lose custom props), detailed meshes only.
 const roundedSteps = (r) => {
-  if (r[1] !== 0 || r.loft) return 0;
+  if (r[1] !== 0 || r.loft || r.panel) return 0;
   const name = MATERIALS[r[0]];
   if (name !== "paint" && name !== "seatFabric") return 0;
   const min = Math.min(r[6], r[7], r[8]);
@@ -1005,6 +1147,7 @@ const roundedSteps = (r) => {
   return min >= 0.09 ? 2 : 1;
 };
 export const rowTriangles = (r, detailed = false) => {
+  if (r.panel) return r.panel.kind === "flank" ? 44 : 12; // prism: walls + caps
   if (r.well) return WELL_TRIS;
   if (r.loft) return LOFT_TRIS[r.loft];
   if (r[1] !== 0) return Math.max(5, Math.round(r[9])) * 4;
@@ -1022,13 +1165,13 @@ export const _PARTS_FOR_TEST = { PARTS, WHEEL_PARTS, WHEEL_STATIC_PARTS, STEERIN
 const MAT_STYLE = {
   paint:        { group: "paint",    color: null }, // opts.color
   paintDark:    { group: "dark",     color: 0x1a1a1a },
-  glass:        { group: "glass",    color: 0xa8c8d8 },
+  glass:        { group: "glass",    color: 0x6e93a6 }, // r213 darker tint: seats read through it
   chrome:       { group: "metal",    color: 0xd7dde2 },
   blackPlastic: { group: "dark",     color: 0x2b2d2f },
   rubber:       { group: "dark",     color: 0x1e2022 },
   interiorDark: { group: "interior", color: 0x596069 }, // أفتح: تابلوه أسود في المقصورة كان فراغًا
   interiorLight:{ group: "interior", color: 0xb8b0a0 },
-  seatFabric:   { group: "interior", color: 0xa07c58 }, // بيج دافئ: الكراسي تقرأ من ورا الزجاج
+  seatFabric:   { group: "interior", color: 0xe3d3ae }, // r213 كريمي فاتح: الكراسي تبان من ورا الزجاج الغامق ضد جسم أصفر
   redLens:      { group: "tail",     color: 0xc01818 },
   amberLens:    { group: "lens",     color: 0xe08a00 },
   headLens:     { group: "head",     color: 0xfff2cc },
@@ -1193,8 +1336,87 @@ function wellGeometry(THREE, { side, axle }) {
   return geo;
 }
 
+
+// r213 panel prism: a 2D polygon extruded between two layers,
+// wall vertices shared so the flank profile shades smooth, caps
+// flat. Flank polygon is (x, y) extruded along z; glass polygon
+// is (z, y) extruded along x with the tumblehome slope baked in.
+// Points are relative to the row centre (door clones offset the
+// centre and the panel follows). Winding is normalised to the
+// polygon's signed area and the mapping determinant, so front
+// faces point outward on both sides of the car.
+function panelGeometry(THREE, row) {
+  const { kind, side } = row.panel;
+  let poly, layerPt, det;
+  if (kind === "flank") {
+    const prof = BODY_SHELL_R213.flankProfile;
+    const outer = prof.map(([y, x]) => [side * (x - 0.885), y - 0.625]);
+    const inner = [...prof].reverse()
+      .map(([y, x]) => [side * (x - BODY_SHELL_R213.flankThicknessM - 0.885), y - 0.625]);
+    poly = [...outer, ...inner];
+    const half = row[8] / 2;
+    layerPt = (w) => ([u, v]) => [u, v, w];
+    var layers = [-half, half]; det = 1;
+  } else {
+    const outline = BODY_SHELL_R213.glassOutlines[row.panel.outline];
+    poly = outline.map(([z, y]) => [z - row[5], y - 1.16]);
+    const t = BODY_SHELL_R213.glassThicknessM / 2;
+    layerPt = (w) => ([u, v]) =>
+      [side * (w - BODY_SHELL_R213.glassTumblePerM * v), v, u];
+    var layers = [-t, t]; det = -side;
+  }
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length];
+    area += x1 * y2 - x2 * y1;
+  }
+  if (area < 0) poly = [...poly].reverse();
+  const n = poly.length, pos = [], idx = [];
+  for (const w of layers) for (const p of poly) pos.push(...layerPt(w)(p));
+  const capBase = [pos.length / 3, 0];
+  for (const p of poly) pos.push(...layerPt(layers[1])(p));
+  capBase[1] = pos.length / 3;
+  for (const p of poly) pos.push(...layerPt(layers[0])(p));
+  const tri = (a, b, c) => { if (det < 0) [b, c] = [c, b]; idx.push(a, b, c); };
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tri(i, j, n + j); tri(i, n + j, n + i);            // walls
+  }
+  for (let i = 1; i + 1 < n; i++) {
+    tri(capBase[0], capBase[0] + i, capBase[0] + i + 1); // +layer cap
+    tri(capBase[1], capBase[1] + i + 1, capBase[1] + i); // -layer cap
+  }
+  const nor = new Array(pos.length).fill(0);
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
+    const p = pos.slice(a * 3, a * 3 + 3), q = pos.slice(b * 3, b * 3 + 3),
+      t2 = pos.slice(c * 3, c * 3 + 3);
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const v = [t2[0] - p[0], t2[1] - p[1], t2[2] - p[2]];
+    const fn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+      u[0] * v[1] - u[1] * v[0]];
+    for (const vtx of [a, b, c]) for (let k = 0; k < 3; k++) nor[vtx * 3 + k] += fn[k];
+  }
+  for (let i = 0; i < nor.length; i += 3) {
+    const len = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1;
+    nor[i] /= len; nor[i + 1] /= len; nor[i + 2] /= len;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  // Flank nose/tail wrap (ry) rotates about the row centre like a
+  // box; glass tumblehome is baked, tuple rz is predicate-only.
+  const ry = kind === "flank" ? (row[10] || 0) : 0;
+  geo.applyMatrix4(new THREE.Matrix4()
+    .makeRotationFromEuler(new THREE.Euler(0, ry, 0))
+    .setPosition(row[3], row[4], row[5]));
+  return geo;
+}
+
 function partGeometry(THREE, row, detailed = false) {
   const [, shape, , x, y, z, a, b, c, d, e, f, g] = row;
+  if (row.panel) return panelGeometry(THREE, row);
   if (row.well) return wellGeometry(THREE, row.well);
   if (row.loft) return loftGeometry(THREE, row.loft);
   let geo, rx, ry, rz;
@@ -1276,7 +1498,7 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     if (group === "glass") {
       m = new THREE.MeshStandardMaterial({
         vertexColors: true, roughness: 0.08, metalness: 0, envMapIntensity: 0.6,
-        transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.22,
+        transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.30, // r213
         depthWrite: detail === "low",
       });
     } else if (group === "head") {
@@ -1413,6 +1635,8 @@ export function buildCar(THREE, opts = {}) {
         const c = [...r];
         c[3] -= side * REAR_DOOR_SPEC.hingeX;
         c[5] -= REAR_DOOR_SPEC.hingeZ;
+        if (r.panel) c.panel = r.panel; // r213: spec is centre-relative
+        if (r.keepLow) c.keepLow = 1;
         return c;
       });
       const detailed = new THREE.Group();

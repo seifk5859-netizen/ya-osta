@@ -750,6 +750,7 @@ export function planFacadeDepth(plan) {
   const signByBuilding = new Map(plan.signs.map(sg => [sg.building, sg]));
   const items = [], variants = new Set();
   let cornices = 0, pipes = 0, thresholds = 0, headers = 0;
+  let portals = 0, portalTris = 0;
   plan.buildings.forEach((b, i) => {
     const span = (b.face === 'S' || b.face === 'N') ? b.w : b.d;
     const sideSpan = (b.face === 'S' || b.face === 'N') ? b.d : b.w;
@@ -762,7 +763,7 @@ export function planFacadeDepth(plan) {
         if (f === 1 && face === b.face) continue; // حزام/يافطة/مظلة الأرضي قائمة
         items.push({ building: i, kind: 'cornice', face, floor: f, u: 0,
           y: f * 3.1 - .04, n: (protrusion - .06) / 2, w: fspan - .12,
-          h: .24, d: protrusion + .06, color: corniceC, top: f < 4,
+          h: .24, d: protrusion + .06, color: corniceC, top: f < 2,
           shade: .76 + hash01(i * 40503 + f * 131) * .2, protrusion });
         cornices++;
       }
@@ -781,9 +782,11 @@ export function planFacadeDepth(plan) {
       items.push({ building: i, kind: 'threshold', face: b.face, u: sg.offset,
         y: .09, n: .24, w: sg.shopW - 1.2, h: .18, d: .72, color: stepC,
         shade, protrusion: .6 });
+      // درجة سفلية بلا جانبين: طرفاها داخل ظل بواكي المحل وشقها
+      // .09م لا يُقرأ، ويموّل البواكي (وجه وسطح فقط).
       items.push({ building: i, kind: 'threshold', face: b.face, u: sg.offset,
         y: .045, n: .37, w: sg.shopW - 1.8, h: .09, d: .98, color: stepC,
-        shade: shade * .92, protrusion: .86 });
+        shade: shade * .92, protrusion: .86, sides: false });
       thresholds += 2;
       // محل بلا مظلة قماش: عارضة واجهة عميقة تحت اليافطة بدل فراغ
       // مسطح بين العتب واليافطة (المظلة تقوم مقامها بصريًا عند غيره،
@@ -792,17 +795,70 @@ export function planFacadeDepth(plan) {
           b.shop.awning === 'roller_shutter_half')) {
         items.push({ building: i, kind: 'header', face: b.face, u: sg.offset,
           y: 3.36, n: .23, w: sg.shopW - .9, h: .28, d: .58,
-          color: corniceC, shade: .82, protrusion: .52 });
+          color: corniceC, shade: .82, protrusion: .52, top: false });
         headers++;
+      }
+      // بواكي محلات عميقة (حكم سيف seq938: محلات صور بلا عمق):
+      // جدارا جانب (jamb) بسمك .28م من وجه العمود الداخلي لبروز
+      // .55-.85م حسب الحي، وسقف (soffit) ببطن 2.90م ووجه بلون
+      // يافطة المحل، فيقرأ المحل تجويفًا حقيقيًا بظل ومنظور أثناء
+      // المشي/القيادة لا لوحًا على الحائط. العمق بسقف .85م: قائما
+      // المظلة عند .92م بره السقف، وطرف طاولة العرض .925م، وبطن
+      // المظلة المائلة الأسوأ 3.05م فوق سطح السقف 3.02م، ويافطة
+      // اللون العمودية بره الجدار الأيسر بـ2سم، وباي المدخل
+      // بره الجدار الأيمن بـ.42م، وكوم الصناديق/حوض الزرع داخل
+      // التجويف بلا لمس الجدار (حافته الداخلية عند shopW/2-.50).
+      // يافطة النص العمودية (أنواع خدمية) تخترق مستوى السقف
+      // فقُسم السقف حولها بفجوة .36م بدل اختراقها. ~12% محلات
+      // بلا بواكي بهاش حتمي فلا قالب واحد لكل الشارع. سطح الجدار
+      // مغطى بسطح السقف نفسه (نفس المستوى 3.02م) فلا quad له.
+      // التمويل: أسطح كرانيش دور>=2 (قمتها >=6.16م، كاميرات
+      // المضيف <=6.5م فلا تُقرأ) وأسطح عارضات بلا مظلة (تحت
+      // إطار اليافطة) محذوفة، وبطن حزام الدور يسقط في Low وحده.
+      const PORTAL_D = { market: .85, corniche: .8, popular: .75,
+        residential: .65, upscale: .55 };
+      const ph = hash01(i * 2654435761 + 3266489917);
+      if (ph >= .12) {
+        const D = Math.min(.85, (PORTAL_D[b.district] || .65) +
+          (Math.floor(hash01(i * 40503 + 12345) * 3) - 1) * .05);
+        const jambU = sg.shopW / 2 - .36;
+        for (const sd of [-1, 1]) {
+          items.push({ building: i, kind: 'portal-jamb', face: b.face,
+            u: sg.offset + sd * jambU, y: 1.60, n: (.18 + D) / 2,
+            w: .28, h: 2.84, d: D - .18, color: corniceC,
+            shade: .78, protrusion: D, top: false, depth: D });
+          portalTris += 6;
+        }
+        const soffitC = parseInt((b.shop.signBg || '#8a6f52').slice(1), 16);
+        const x0 = sg.offset - (sg.shopW / 2 - .22);
+        const x1 = sg.offset + (sg.shopW / 2 - .22);
+        const bladeKinds = ['pharmacy', 'mobile', 'barber', 'clothes',
+          'stationery', 'laundry'];
+        const segs = bladeKinds.includes(b.shop.kind)
+          ? [[x0, sg.offset + sg.w / 2 - .16],
+             [sg.offset + sg.w / 2 + .20, x1]]
+          : [[x0, x1]];
+        for (const [a, z] of segs) {
+          items.push({ building: i, kind: 'portal-soffit', face: b.face,
+            u: (a + z) / 2, y: 2.96, n: (.3 + D) / 2, w: z - a, h: .12,
+            d: D - .3, color: soffitC, shade: .72, protrusion: D,
+            depth: D });
+          portalTris += 6;
+        }
+        portals++;
+        variants.add(`portal/${b.district}/${D.toFixed(2)}`);
       }
     }
     variants.add(`${protrusion.toFixed(2)}/${corniceC.toString(16)}`);
   });
-  // سطح كورنيش دور >=4 لا تراه كاميرا شارع/مطاردة (<=6.5م) فيُحذف
+  // سطح كورنيش دور >=2 لا تراه كاميرا شارع/مطاردة (<=6.5م وقمته
+  // >=6.16م بشريط رعي) فيُحذف ويموّل بواكي المحلات؛ عارضة بلا سطح 4
   // كسطح بلاطة السطح قبله: وجه وبطن فقط (4 بدل 6 مثلثات).
   const tris = items.reduce((a, it) => a +
-    (it.kind === 'threshold' ? 8 : it.kind === 'cornice' && !it.top ? 4 : 6), 0);
-  return { items, variants: variants.size, cornices, pipes, thresholds, headers, tris };
+    (it.kind === 'threshold' ? (it.sides === false ? 4 : 8)
+      : (it.kind === 'cornice' || it.kind === 'header') && !it.top ? 4 : 6), 0);
+  return { items, variants: variants.size, cornices, pipes, thresholds,
+    headers, portals, portalTris, tris };
 }
 
 // حياة مدينة أعمق (وردية ليل، شريحة مدينة+شبكة): حارات بينية فعلية
@@ -1811,6 +1867,19 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     if (!depthByBuilding.has(it.building)) depthByBuilding.set(it.building, []);
     depthByBuilding.get(it.building).push(it);
   }
+  // مصدّم لكل جدار بواكي ببصمته المرئية وقمته 3.02م فالبطل لا
+  // يمر خلاله، والممر بين الجدارين مفتوح لنقطة تفاعل المحل.
+  for (const it of facadeDepth.items) {
+    if (it.kind !== 'portal-jamb') continue;
+    const b = plan.buildings[it.building];
+    const dir = FACE_DIR[it.face], tan = [dir[1], -dir[0]];
+    const front = (it.face === 'S' || it.face === 'N') ? b.d / 2 : b.w / 2;
+    const cx = b.x + dir[0] * (front + it.n) + tan[0] * it.u;
+    const cz = b.z + dir[1] * (front + it.n) + tan[1] * it.u;
+    const hx = dir[1] ? it.w / 2 : it.d / 2, hz = dir[1] ? it.d / 2 : it.w / 2;
+    plan.colliders.push({ minX: cx - hx, maxX: cx + hx,
+      minZ: cz - hz, maxZ: cz + hz, kind: 'portal-jamb', top: 3.02 });
+  }
   // صندوق بلا وجه واحد (10 بدل 12 مثلثًا). ترتيب وجوه
   // BoxGeometry: ‏+x,-x,+y,-y,+z,-z فالسفلي 3 والخلفي -z هو 5.
   // بلا سفلي للأرصفة (قاعها على الأرض/تحتها) ولـtrim (بطونه
@@ -2176,9 +2245,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [dir[0], 0, dir[1]]); // وجه نحو الشارع
         if (it.kind !== 'pipe' && it.top !== false) quad([P(u0, y1, n0), P(u1, y1, n0),
           P(u1, y1, n1), P(u0, y1, n1)], [0, 1, 0]); // سطح
-        if (it.kind === 'cornice' || it.kind === 'header') quad([P(u0, y0, n0), P(u1, y0, n0),
-          P(u1, y0, n1), P(u0, y0, n1)], [0, -1, 0]); // بطن ظل
-        if (it.kind !== 'cornice' && it.kind !== 'header') for (const sd of [-1, 1]) {
+        if (it.kind === 'cornice' || it.kind === 'header' ||
+            it.kind === 'portal-soffit') quad([P(u0, y0, n0), P(u1, y0, n0),
+          P(u1, y0, n1), P(u0, y0, n1)], [0, -1, 0]); // بطن ظل/سقف بواكي
+        if (it.kind !== 'cornice' && it.kind !== 'header' &&
+            it.kind !== 'portal-soffit' && it.sides !== false)
+          for (const sd of [-1, 1]) {
           const uu = sd < 0 ? u0 : u1;
           quad([P(uu, y0, n0), P(uu, y0, n1), P(uu, y1, n1), P(uu, y1, n0)],
             [sd * tan[0], 0, sd * tan[1]]); // طرف/جانب
@@ -2671,7 +2743,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // حزام الدور: جانباه مدفونان داخل عمودي الركن (ينتهي عند
         // span/2-.10 والعمود يغطي حتى span/2-.03 وبعمق أكبر)
         // فحذفهما صفر تغيير مرئي ويموّل عمق Low.
-        if (keepSides === 'noSides') { openingQuads.push(
+        if (keepSides === 'noSides' || keepSides === 'noSidesUnderDrop') {
+          openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], topQ);
           hiddenFaceTrisSaved += 4; }
@@ -2693,11 +2766,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           const underQ = [P(u0, y0, n0), P(u1, y0, n0),
             P(u1, y0, n1), P(u0, y0, n1), col, [0, -1, 0]]; // بطن ظاهر
           if (y0 > 4.0) { underQ.lowDrop = true; facadeUndersideLowDrop++; }
+          // بطن حزام الدور (y3.25 فوق يافطة/مظلة) يسقط في Low وحده
+          // كسطحه وجانبيه قبله: الوجه الشارعي يفضل وشريط الظل .28م
+          // لا يُقرأ عند مستوى الشارع، ويموّل بواكي المحلات.
+          if (keepSides === 'noSidesUnderDrop') {
+            underQ.lowDrop = true; facadeLowDropQuads++; }
           openingQuads.push(underQ);
           facadeQuadUndersides++;
-          return keepSides === 'noSides' ? 6 : keepSides === 'noTop' ? 8 : 10;
+          return keepSides === 'noSides' ||
+            keepSides === 'noSidesUnderDrop' ? 6 : keepSides === 'noTop' ? 8 : 10;
         }
-        return keepSides === 'noSides' ? 4 : keepSides === 'noTop' ? 6 : 8;
+        return keepSides === 'noSides' ||
+          keepSides === 'noSidesUnderDrop' ? 4 : keepSides === 'noTop' ? 6 : 8;
       }
       const mtx = M(b.x + dir[0] * (front + n) + tan[0] * u, y,
         b.z + dir[1] * (front + n) + tan[1] * u,
@@ -2755,7 +2835,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const b = plan.buildings[it.building];
       frontageQuadTris += put(b, it.u, it.y, it.n, it.w, it.h, it.d,
         C(it.color).multiplyScalar(it.shade), trimMats, trimColors,
-        it.kind === 'pilaster' ? true : it.kind === 'band' ? 'noSides' : false);
+        it.kind === 'pilaster' ? true
+          : it.kind === 'band' ? 'noSidesUnderDrop' : false);
     }
     // غسيل منشور تحت شباك الدور الأخير (حياة واجهة في Low، حيث
     // البلكونات detail مخفية): قطعة أو قطعتان لثلث المباني بهاش
@@ -4764,6 +4845,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     facadeDepthPipes: facadeDepth.pipes,
     facadeDepthThresholds: facadeDepth.thresholds,
     facadeDepthHeaders: facadeDepth.headers,
+    shopPortals: facadeDepth.portals,
+    shopPortalTris: facadeDepth.portalTris,
     facadeDepthTris: facadeDepth.tris,
     districtCorners: streetIdentity.corners.length,
     bridgePortals: streetIdentity.portals.length,

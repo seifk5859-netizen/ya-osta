@@ -1200,7 +1200,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r215 · 2026-12-31'; // r215 فوق r214: شمال موازنة لا عبور بطن ونظرة للجركن في المسك الأرضي (توحة seq1051)، وr214 قطع بنزين فرملة مشاة
+const BUILD_STAMP = 'build r216 · 2026-12-31'; // r216 فوق r215: جسم تاكسي بانل واحد منحني وزجاج شبه منحرف وكراسي باينة، بواكي محلات عميقة 64/70 بصفر draw، لمس هندسي HOLD+EDGE بلا ازدواج وtouchGas يرجع، توست تبويب مرة واسترداد مالك شبح، سقف محاكاة 0.5ث (seq1061/938)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3249,7 +3249,9 @@ function hideStaleTab167(recover) {
 function markSaveStale() {
   const wasStale157 = saveStale; saveStale = true; setSliceStale157(true);
   showStaleTab167();
-  if (!wasStale157 || !staleToastShown || Date.now() - saveWarnAt > 60000) { staleToastShown = true; saveWarnAt = Date.now();
+  // r214: توست مرة واحدة لكل نوبة stale، لا كل 60ث فوق شاشة النقل نفسها
+  // (حوار تبويب متكرر كان يزحم الركوب/اللعب رغم الشاشة معلنة أصلًا).
+  if (!staleToastShown) { staleToastShown = true; saveWarnAt = Date.now();
     toast('في تبويب تاني شغال فعلًا دلوقتي ⚠️ كمّل من هناك، أو اقفله وارجع هنا وهتستعيد التحكم لوحدك، أو دوس بدء هنا عشان تنقل اللعب للتبويب ده'); }
 }
 function clearSaveStale157() { const wasStale167 = saveStale; saveStale = false; staleToastShown = false; setSliceStale157(false); hideStaleTab167(wasStale167); }
@@ -3300,6 +3302,25 @@ function refreshTabOwnership157(explicit = false) {
 }
 refreshTabOwnership157(false); // أول مطالبة: تبويب وحيد/reload يستعيد، ومالك حي يمنع بأمان
 setInterval(() => refreshTabOwnership157(false), TAB_OWNER_HEARTBEAT_MS); // نبضة مالك + استعادة تلقائية لو المالك قفل
+// r214: تفاعل صريح في التبويب الظاهر ده (دوسة/مفتاح) ومالك النبضة ساكت
+// >6ث (نبضته كل 2ث؛ مالك حي فعلًا عمره <~4ث حتى عند FPS1) = المالك
+// شبح PWA/reload بهوية جلسة جديدة أو تبويب ميت، لا لاعب تاني. انقل
+// الملكية صراحة مرة كل 10ث بدل حبس الركوب ورا حوار متكرر في تبويب
+// وحيد محسوس. مالك حي نابض لا يُسرق: شاشة النقل وزرها الصريح باقيين.
+let lastTabReclaim214 = 0;
+const reclaimStaleTab214 = e => {
+  if (!saveStale || !game.started || document.hidden) return;
+  if (e.target?.closest?.('#yaStaleTab button,#yaDiagBtn,#yaDiag')) return;
+  const owner214 = readTabOwner157();
+  const age214 = owner214 && Number.isFinite(+owner214.at) ? Date.now() - +owner214.at : Infinity;
+  if (owner214?.tabId !== TAB_ID && age214 <= 6000) return; // مالك حي نابض
+  if (Date.now() - lastTabReclaim214 < 10000) return;
+  lastTabReclaim214 = Date.now();
+  window.__yaDiag?.log('TAB', 'explicit-interaction reclaim ownerAgeMs=' + Math.round(age214));
+  refreshTabOwnership157(true);
+};
+document.addEventListener('pointerdown', reclaimStaleTab214, true);
+document.addEventListener('keydown', reclaimStaleTab214, true);
 addEventListener('focus', () => refreshTabOwnership157(false));
 addEventListener('pageshow', () => refreshTabOwnership157(false)); // رجوع من BFCache يستعيد ملكيته
 function persist() {
@@ -4107,15 +4128,31 @@ slice?.setHostStale?.(saveStale);
     return btns205.find(b => b.dataset?.action === action205) ?? null;
   };
   document.addEventListener('pointerdown', e => {
-    if (e.target?.id !== 'touha-look') return;
+    // r214: أي هدف سلبي فوق زر قيادة (نظر/كانفس/HUD/حوار غير تفاعلي)،
+    // لا touha-look بس. هدف تفاعلي حقيقي (موبايل/قائمة/زر) يحتفظ بدوسته.
+    if (e.target?.id !== 'touha-look' &&
+        e.target?.closest?.('button,input,select,textarea,a,[role="button"],[role="dialog"],[role="alertdialog"],#touha-phone,#yaLoader,#pause,#start,#yaDiag,#fallbackOffer,#touha-offer,#wheelHud,#yaStaleTab')) return;
     if (!game.started || gamePaused || saveStale) return; // بوز/قبل البدء: النظر لا يسوق ولا يسرق أزرار قائمة
     const btn = driveBtnAt205(e.clientX, e.clientY);
     if (!btn) return; // نظر حقيقي في فراغ
     const driveEl = document.getElementById('touha-drive');
+    // r214 منع الازدواج: مستمع اللمس الهندسي اتسجل قبل الحارس ده وبيعالج
+    // HOLD+EDGE بنفسه لما اللمس حي وغير inert؛ stopPropagation لا يوقف
+    // مستمعًا تانيًا على نفس العقدة، فالـsynth هنا كان يدوس الزر مرتين
+    // (handbrake يبدّل مرتين فيلغي نفسه، gearUp غيارين، interact مرتين).
+    // الـsynth يفضل بس لما اللمس ميت/inert فالهندسي سكت فعلًا.
+    if (slice?.touch?.enabled === true && !driveEl?.inert) return;
     if (driveEl?.inert) driveEl.inert = false; // inert عالق أثناء اللعب كان يقتل اللمس ويمرره للنظر
     const lookEl = document.getElementById('touha-look');
     if (lookEl?.inert) lookEl.inert = false;
-    if (slice?.touch && slice.touch.enabled === false) { try { slice.setPaused?.(false); } catch {} } // تعطيل لمس غير متزامن مع مضيف بيلعب
+    if (slice?.touch && slice.touch.enabled === false) {
+      try { slice.setPaused?.(false); } catch {}
+      // r214: setPaused(false) قد لا يعيد التفعيل لو مفتاح applyPaused ما
+      // اتغيرش (موبايل/بوز سابق) فيموت الـsynth عند handler معطّل ويبقى
+      // touchGas=false رغم الدوسة الهندسية (seq1061). فعّل اللمس مباشرة:
+      // وصلنا هنا بس أثناء لعب غير موقوف ودوسة هندسية على زر ظاهر.
+      try { slice.touch.setEnabled?.(true); } catch {}
+    }
     forwarded205.set(e.pointerId ?? 0, btn);
     logInput163('look-intercept-forward ' + (btn.dataset?.action || '?'));
     e.preventDefault(); e.stopPropagation();
@@ -5918,7 +5955,11 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
   // r175 زمن محاكاة حقيقي لا مقصوص عند 0.05: عند FPS3 كان العالم يمشي 15%
   // من الزمن الحقيقي فالبنزين 10.3ث=3.3م والمشي 4.1ث=0.59م (لعب r170/r171).
   // الخطة: زمن فعلي بسقف 0.25ث للهتش، خطوات فرعية ≤1/30ث للتصادم/المرور.
-  const simPlan175 = planSimSteps(rawDt); const dt = simPlan175.total;
+  // r214: سقف 0.5ث لا 0.25: عند FPS1 المحاكاة كانت 25% من الزمن الحقيقي
+  // (بنزين 19.8ث=4.75ث محاكاة) وعند FPS2 النصف؛ 0.5 يجعل FPS2-4 زمنًا
+  // حقيقيًا كاملًا وFPS1 النصف، بخطوات ≤1/30 كما هي (15 خطوة/فريم عند
+  // FPS1 = 15/ث، أقل من 30/ث عند الزمن الحقيقي فلا دوّامة موت).
+  const simPlan175 = planSimSteps(rawDt, 0.5); const dt = simPlan175.total;
   { // r199 جودة تلقائية مقاسة بالفريمات: high عند FPS4 (seq994) تنزل
     // متوسطة ثم منخفضة بثواني بطء مستمر، معلنة لوج+توست. اختيار صريح
     // في الجلسة وبداية موبايل Low لا يُمسّا (nextAutoQuality).

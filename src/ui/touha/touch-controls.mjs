@@ -984,7 +984,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const passiveTarget = !interactive170;
     if (!passiveTarget) return;
     const kind = geometricAction163(e.clientX ?? -9999, e.clientY ?? -9999);
-    if (!kind || !HOLD.includes(kind) || btns[kind]?.hidden) return;
+    // r214: EDGE كمان (interact=ركوب/غيار/غماز): دوسة هندسية على زر ظاهر
+    // تحت طبقة سلبية (حوار/HUD) كانت تموت لأن الهندسي HOLD بس، فالركوب
+    // يتعطل رغم الزر باين. حارس راحة اليد والرمادي جوه handler نفسه.
+    if (!kind || !(HOLD.includes(kind) || EDGE.includes(kind)) || btns[kind]?.hidden) return;
     e.preventDefault?.(); e.stopPropagation?.();
     btnHandlers[kind]?.('down')(e);
   };

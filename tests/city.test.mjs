@@ -344,8 +344,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // في Low وحده؛ الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره.
   // جوانب عمود الركن/الحزام تبقى في Low (لا وجه عائم): الساقط
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
-  assert.equal(city.stats.facadeLowDropQuads, 3392); // 16:00: ضلفة مدخل faceOnly (-393) وسطحا عتبي مدخل/محل محذوفان أصلًا (-131-70)
-  assert.equal(city.stats.facadeLowDropTris, 6784);
+  assert.equal(city.stats.facadeLowDropQuads, 3523); // +131 بطن حزام دور يسقط في Low وحده تمويلًا لبواكي المحلات (كان 3392)
+  assert.equal(city.stats.facadeLowDropTris, 7046);
   assert.equal(city.stats.lowSillQuads, 1018); // 14:30: عتبات أمامية دور1 + شبابيك 2-4 في Low (كانت 244)
   assert.equal(city.stats.balconyLowQuads, 1148); // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 532); // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3

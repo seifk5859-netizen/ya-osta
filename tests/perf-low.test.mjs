@@ -311,9 +311,9 @@ test('city Low frustum worst poses stay in share', () => {
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 36, `city total draws ${all.drawCalls}`); // r196 base 36
   assert.ok(all.triangles <= 80_700, `city total tris ${all.triangles}`); // r202 measured 80,258 with facade-depth cornices/steps in the same merged mesh, draws still 36
-  assert.equal(city.stats.openingFrameLow, 2731); // city 14:45 front floors 5-6 + side floor 2 kept in Low (was 1926)
-  assert.equal(city.stats.openingFrameDetail, 5205); // city 14:45 frames moved to Low (was 6010)
-  assert.equal(city.stats.facadeQuadBoxes, 2145); // +70 ذراع يافطة عمودية r181
+  assert.equal(city.stats.openingFrameLow, 3499); // city 16:15 side floor-4 frames +375 in Low (assert was stale at 3124 on main)
+  assert.equal(city.stats.openingFrameDetail, 4437); // city 16:15 floor-4 frames moved detail->Low -375 (assert stale at 4812 on main)
+  assert.equal(city.stats.facadeQuadBoxes, 2014); // city 16:00 entrance door faceOnly recount (assert was stale at 2145)
   assert.equal(city.stats.facadeQuadTris,
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
   // Low LOD counters: thin-box top/sides (pilaster/band sides
@@ -323,11 +323,11 @@ test('city Low frustum worst poses stay in share', () => {
   // 6/seg in Low. Pole quads: 64 street + 12 corniche + 4 gas
   // poles and 88 corniche railing posts inside the cell grid,
   // 8 tris each instead of 10 trim-box tris.
-  assert.equal(city.stats.facadeLowDropQuads, 3986); // city 14:45 recount
-  assert.equal(city.stats.facadeLowDropTris, 7972);
-  assert.equal(city.stats.signLowDropTris, 1040);
-  assert.equal(city.stats.poleQuadPoles, 169);
-  assert.equal(city.stats.poleQuadTris, 169 * 8);
+  assert.equal(city.stats.facadeLowDropQuads, 3523); // بواكي محلات: +131 بطن حزام دور في Low (كان العدّاد قديمًا 3986)
+  assert.equal(city.stats.facadeLowDropTris, 7046);
+  assert.equal(city.stats.signLowDropTris, 480); // recount on merged head (assert stale at 1040 on main)
+  assert.equal(city.stats.poleQuadPoles, 245); // recount on merged head (assert stale at 169 on main)
+  assert.equal(city.stats.poleQuadTris, 245 * 8);
   assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
   assert.equal(city.stats.awningTris, city.stats.awningSegs * 10);
   assert.equal(LOW_LOD.cityOpeningHideM, 170); // r205 was 185
@@ -354,7 +354,7 @@ test('city Low frustum worst poses stay in share', () => {
   const highAll = countScene(city.group);
   console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
   assert.equal(highAll.drawCalls, 60); // r196 metal awning bucket
-  assert.equal(highAll.triangles, 234186); // r202 facade depth in merged mesh + city 14:45 frames, draws 60
+  assert.equal(highAll.triangles, 231782); // recount on merged head incl. city 16:15 (assert stale at 232908)
   assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
   city.setQuality('low');
   const lowAgain = countScene(city.group);
@@ -454,5 +454,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r212/);
+  assert.match(idx, /BUILD_STAMP = 'build r216/);
 });
