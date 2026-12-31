@@ -305,8 +305,8 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     const makeMat = () => { let m;
     if (group === "glass") {
       m = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.08, metalness: 0.1, envMapIntensity: 1.2,
-        transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.45,
+        vertexColors: true, roughness: 0.05, metalness: 0, envMapIntensity: 1.2,
+        transparent: detail !== "low", opacity: detail === "low" ? 1 : 0.38,
       });
     } else if (group === "head") {
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffecb3, emissiveIntensity: 0.25, roughness: 0.3 });
@@ -315,12 +315,12 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     } else if (group === "ind") {
       m = makeIndicatorMaterial(THREE);
     } else if (group === "lens") {
-      m = new THREE.MeshBasicMaterial({ vertexColors: true });
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0 }); // lens: lit, not self-glowing
     } else if (group === "body") {
-      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.05 });
     } else if (group === "paint") {
       // Clearcoat over the colour coat, like real car paint.
-      m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+      m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
     } else if (group === "metal") {
       m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.75 });
     } else if (group === "interior") {
@@ -495,7 +495,7 @@ export function buildCar(THREE, opts = {}) {
   // Traffic (detail low) gets a one-mesh wheel (tyre+hub merged with
   // vertex colours) and no calipers: 4 wheel draws per car, not 8 —
   // at 16 traffic cars that is ~64 fewer draws in the main pass.
-  const wheels = [], frontPivots = [], calipers = [], wheelGroups = [];
+  const wheels = [], frontPivots = [], calipers = [], wheelGroups = [], wheelPivots = [], rearCalipers = [];
   let wheelMeshes, caliperMeshes = [];
   if (detail === "high") {
     wheelMeshes = groupMeshes(THREE, WHEEL_PARTS, color, detail, {}, "wheel");
@@ -533,6 +533,7 @@ export function buildCar(THREE, opts = {}) {
     pivot.add(spin);
     car.add(pivot);
     wheels.push(spin);
+    wheelPivots.push(pivot);
     if (front) frontPivots.push(pivot);
     if (detail === "high") {
       // Brake caliper: never spins with the wheel. On the front axle it
@@ -542,7 +543,7 @@ export function buildCar(THREE, opts = {}) {
       if (sx < 0) caliper.rotation.y = Math.PI;
       for (const mesh of cloneMeshes(caliperMeshes)) caliper.add(mesh);
       if (front) pivot.add(caliper);
-      else { caliper.position.copy(pivot.position); car.add(caliper); }
+      else { caliper.position.copy(pivot.position); car.add(caliper); rearCalipers.push(caliper); }
       calipers.push(caliper);
     }
   }
@@ -746,6 +747,15 @@ export function buildCar(THREE, opts = {}) {
     setDetailDistance,
     get farDetailOn() { return farOn; },
     wheels, frontPivots, calipers, steeringWheel, rearDoors, setRearDoor,
+    // Suspension travel per wheel [FL,FR,RL,RR] metres (speed bumps):
+    // pivots (and rear calipers, which live outside the pivot) rise
+    // inside the arch; front calipers ride their steer pivot already.
+    setWheelTravel: (travel) => {
+      for (let i = 0; i < wheelPivots.length; i++)
+        wheelPivots[i].position.y = CAR_SPEC.wheelRadiusM + (travel?.[i] ?? 0);
+      for (let i = 0; i < rearCalipers.length; i++)
+        rearCalipers[i].position.y = CAR_SPEC.wheelRadiusM + (travel?.[i + 2] ?? 0);
+    },
     gaugeNeedles, fareBar, setGauges,
     setCabinView, setQuality,
     get quality() { return quality; },
