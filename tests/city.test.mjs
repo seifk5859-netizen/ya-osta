@@ -228,8 +228,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // bt: قاعدة/قمة أكبر بنفس الصناديق (seq1288: بالكاد تُرى) فصفر مثلثات
   assert.equal(city.stats.streetNameBaseW, .52);
   assert.equal(city.stats.streetNameBaseH, .3);
-  assert.equal(city.stats.streetNameClampW, .36); // bv: طوق دعم تحت اللوحتين بدل قمة زرقاء بلا وظيفة
-  assert.equal(city.stats.streetNameClampH, .12);
+  assert.equal(city.stats.streetNameClampW, .54); // bw: طوق أكبر يُقرأ من الأمام (seq1325)
+  assert.equal(city.stats.streetNameClampH, .2);
+  assert.equal(city.stats.streetNameClampColor, 0xaeb8bf); // bw مجلفن فاتح
+  assert.equal(city.stats.streetNameBaseColor, 0x9a958c); // bw قاعدة خرسانية فاتحة
+  assert.equal(city.stats.streetNamePoleH, 2.97); // bw العمود ينتهي عند قمة الإطار بلا بروز
   assert.equal(city.stats.streetNameRim, .02); // bv: إطار أبيض 2سم/جهة بدل 4
   assert.equal(city.stats.streetNamePlateH, .5);
   assert.equal(city.stats.streetNamePoleW, .12);
@@ -1273,6 +1276,7 @@ test('لافتات أسماء شوارع (bm+bn+bo+br): 4 أركان × 25 تق�
         'عمود داخل مصدّم');
     assert.equal(sg.color, 0x1450b4); // bp: مينا أزرق أفتح
     assert.equal(sg.plateW, 2.1); assert.equal(sg.plateH, .5); // bu
+    assert.equal(sg.poleH, 2.97); // bw flush مع قمة الإطار 2.70+.27
     assert.equal(sg.plates.length, 2);
     assert.equal(sg.plates[0].axis, 'v'); assert.equal(sg.plates[1].axis, 'h');
     assert.equal(sg.plates[0].name, STREET_NAMES.v[sg.cx]);
