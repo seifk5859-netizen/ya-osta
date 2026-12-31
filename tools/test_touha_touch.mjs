@@ -1398,12 +1398,26 @@ console.log(`touha touch tests round85: ${n}/${n} passed`);
 {
   const fs88t = await import('node:fs');
   const src88t = fs88t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(src88t.includes('@media (hover:hover) and (pointer:fine){#touha-drive{opacity:0;pointer-events:none'),
+  ok(src88t.includes('@media (hover:hover) and (pointer:fine){#touha-drive{opacity:.22'),
      'r88 touch cluster fades only on fine-pointer hover devices');
-  ok(src88t.includes('#touha-drive:focus-within{opacity:1}') && src88t.includes('#touha-drive:focus-within button{pointer-events:auto}')
+  ok(src88t.includes('#touha-drive:hover,#touha-drive:focus-within{opacity:1}') && src88t.includes('#touha-drive:hover button,#touha-drive:focus-within button{pointer-events:auto}')
      && src88t.includes('#touha-drive.td-disabled button{opacity:.32'),
      'r88 hover/keyboard-focus/pressed restore full opacity, disabled stays dim');
   ok(!/@media \(hover:hover\)[^}]*display:\s*none/.test(src88t) && src88t.includes('button.td-idle{opacity:.88}'),
      'r88 cluster never display:none on desktop, idle interact dimmer than rest');
 }
 console.log(`touha touch tests round88: ${n}/${n} passed`);
+
+// جولة 127 لمس: لاعب ماوس فقط ديسكتوب يدوس عنقود القيادة (عيب r123)
+{
+  const fs127t = await import('node:fs');
+  const src127t = fs127t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src127t.includes('mouseCluster127'), 'r127 marker in touch-controls');
+  ok(src127t.includes('#touha-drive .td-cluster{pointer-events:auto}'), 'r127 side cluster is the hover target, full-width root stays click-through for look drag');
+  ok(src127t.includes('#touha-drive.td-disabled .td-cluster{pointer-events:none}'), 'r127 disabled cluster swallows no look drag');
+  ok(src127t.includes('#touha-drive button{pointer-events:none}'), 'r127 faint buttons swallow no clicks until hover/focus reveals them');
+  ok(!src127t.includes('opacity:0;pointer-events:none;transition:opacity .25s'), 'r127 unreachable invisible cluster rule gone');
+  ok(src127t.includes('prefers-reduced-motion:reduce){#touha-drive{transition:none}}'), 'r127 cluster reveal respects reduced motion');
+  ok(src127t.includes('button.td-idle{opacity:.88}'), 'r127 mobile opaque idle buttons preserved');
+}
+console.log(`touha touch tests round127: ${n}/${n} passed`);
