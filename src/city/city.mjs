@@ -1896,11 +1896,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             hardware: [[-.13, 1.36, .55, 1.98, 0xe0e0e0], [.1, .67, .6, .6, 0xb3540e], [.1, 1.2, .45, .45, 0x1565c0]],
             stationery: [[.12, .8, .9, .86, 0xeceff1], [-.13, 1.45, .45, .6, 0xc1272d], [-.05, 1.35, .45, .6, 0x1565c0]],
           };
-          const sil = (hex, cap = .035) => {
-            const c = C(hex), dk = C(0x2b2018); // lerp يدوي: stub الاختبار بلا Color.lerp
-            c.r += (dk.r - c.r) * .45; c.g += (dk.g - c.g) * .45; c.b += (dk.b - c.b) * .45;
+          // بضاعة ملوّنة حقيقية لا ظلال سوداء (سماح، ردًا على seq874):
+          // كانت sil تسقف الإضاءة عند .035 فاختفت البضاعة وبقي أطلس
+          // الداخلية صورة مسطحة. دلوقتي اللون نفسه مظلل 18% للوسطى
+          // و32% للجانبيتين مع سقف إضاءة .55 ضد وهج الأبيض، فتقرأ
+          // بضاعة 3D أمام التكستشر لا بديلًا عنه.
+          const sil = (hex, shade = .82) => {
+            const c = C(hex);
             const lum = .2126 * c.r + .7152 * c.g + .0722 * c.b;
-            return c.multiplyScalar(Math.min(.18, cap / Math.max(lum, 1e-4)));
+            return c.multiplyScalar(Math.min(shade, .55 / Math.max(lum, 1e-4)));
           };
           let kh = 0; for (const ch of shop.kind) kh = (kh * 31 + ch.charCodeAt(0)) | 0;
           (GOODS[shop.kind] || []).forEach(([fx, gy, gw, gh, gc], gi) => {
@@ -1911,7 +1915,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             const jx = ((hh >>> 0) % 25 - 12) / 100;
             const sc = .94 + ((hh >>> 5) % 13) / 100;
             const bot = gy - gh / 2, h2 = gh * sc;
-            put(b, u + fx * W * bayC / .4 + jx, bot + h2 / 2, .095, gw * sc, h2, .07, sil(gc)); // fx مع عرض الباية الوسطى
+            put(b, u + fx * W * bayC / .4 + jx, bot + h2 / 2, .115, gw * sc, h2, .12, sil(gc)); // عمق .12م: ظهر .055 أمام الزجاج ووجه .175 خلف الشيش .215 // fx مع عرض الباية الوسطى
           });
           // بضاعة البايتين الجانبيتين (سماح): عنصر قائم يسارًا وكومة منخفضة
           // يمينًا لكل نوع (فحص agent04)، فلا تبقى الجانبيتان صورة مسطحة
@@ -1953,7 +1957,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             const sc = .94 + ((hh >>> 8) % 13) / 100, h2 = sh2 * sc;
             if (cs === 1 && .37 + h2 > 1.40) return; // قمة فعلية فوق حافة الشيش النصف
             put(b, u + (si ? 1 : -1) * (1 + bayC) / 4 * W + jx, .37 + h2 / 2, .17,
-              sw2 * sc, h2, .04, sil(sc2, .03));
+              sw2 * sc, h2, .04, sil(sc2, .68));
           });
         }
         // شيش صاج لمحل مقفول/نصف مقفول (سماح): شرائح أفقية حقيقية في
