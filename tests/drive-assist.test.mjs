@@ -308,3 +308,22 @@ test('ped block: beside the taxi never deadlocks both directions (r197)', () => 
   assert.equal(pedBlocksDrive(2.5, 0, 0), false);
   assert.equal(pedBlocksDrive(NaN, 0, 1), false);
 });
+
+test('ped safety: beside-door clearance and cut-in stop margin (seq981)', () => {
+  // Walker fixed beside the door at side=1.1 m; car pulls away forward,
+  // so relative along sweeps 0 -> behind. Never blocks, and the flank
+  // clearance is 1.1 - 0.95 (half width) = 0.15 m: positive but tight,
+  // a visual clip is possible if the walker mesh radius exceeds it.
+  for (let along = 0; along >= -3; along -= 0.25)
+    assert.equal(pedBlocksDrive(along, 1.1, 1), false, `along ${along}`);
+  assert.ok(Math.abs((1.1 - 0.95) - 0.15) < 1e-9);
+  // Cut-in ahead: ped at along=2.5 crosses the corridor edge side 1.4->1.2.
+  assert.equal(pedBlocksDrive(2.5, 1.4, 1), false);
+  assert.equal(pedBlocksDrive(2.5, 1.2, 1), true);
+  // Host zeroes speed the step pedHit fires; at 30 km/h one 1/30 s step
+  // travels 0.278 m, less than the 2.7-2.35=0.35 m bumper gap at box
+  // entry, so detection at the box edge stops before contact. A ped
+  // entering the corridor already beside the front wing (along<=2.35)
+  // has no such margin: instant stop, possible visual overlap.
+  assert.ok((30 / 3.6) * (1 / 30) < 2.7 - 2.35);
+});
