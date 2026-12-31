@@ -142,7 +142,7 @@ ok(sendFamilyNeeds(pp).ok === false, 'NaN wallet: send refused, no NaN money');
 ok(notify(pp, 'toString').ok === false && notify(pp, '__proto__').ok === false, 'prototype channels rejected');
 ok(notify(pp, 'messages', 'هات عيش وانت جاي').ok && pp.inbox.messages.includes('عيش'), 'inbox text stored');
 rolloverDay(pp, 200);
-ok(pp.familySentToday === 0 && pp.familyNeed === 200, 'rollover day resets sent');
+ok(pp.familySentToday === 0 && pp.familyNeed === 380, 'r62 rollover carries unpaid need (180+200), no debt forgiveness');
 
 // حركة: heading فاسد لا يعلّق، واصطدام منزلق
 const hc = createHeroState(); hc.heading = Infinity; hc.stamina = NaN;
@@ -969,7 +969,7 @@ ok(action26 === 'charge', 'r26 dead phone button requests charge via onAction');
 ok(ui26.sfx('crash') === false && ui26.sfx('nope') === false, 'r26 sfx safe without AudioContext/unknown name');
 ui26.destroy();
 const saved26 = JSON.parse(store26.data['touha-phone-v1'] ?? 'null');
-ok(saved26 && saved26.battery <= 0.05, 'r26 local storage saved dead battery');
+ok(saved26 && saved26.battery <= 0.051, 'r62 saved battery rounding never crosses death latch');
 // إعادة تحميل: game جديد ببطارية افتراضية، الحفظ المحلي يغلب فلا يحيي الميت
 const doc26b = fakeDoc(); const g26b = { money: 100, familyNeed: 180, familyPaid: 0, battery: 0.82 };
 const ui26b = attachTouhaUi({ game: g26b, doc: doc26b, storage: store26 });
@@ -3163,13 +3163,13 @@ console.log(`touha ui tests round59: ${n}/${n} passed`);
   const fuelLine60 = idx60.split('\n').find(l => l.includes('vehicle.fuelLiters += buyL; // r60'));
   ok(!!fuelLine60 && !fuelLine60.trimStart().startsWith('//'),
      'r60 direct fueling actually adds liters (was inside a comment: pay+debt, no fuel)');
-  ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.25') &&
+  ok(idx60.includes('roadDist(P.at, P.to) * DATA.farePerMeter) * 1.10') &&
      !idx60.includes('P.at.distanceTo(P.to) * DATA.farePerMeter'),
-     'r60 pickup fare cap uses road distance like quote and restored trip');
+     'r62 pickup fare cap road distance x1.10, no 25% detour farm');
   ok(idx60.includes('const saveBaseRev = saveRev') && idx60.includes('saveRev > saveBaseRev'),
      'r60 same-rev tab race: first writer goes stale instead of clobbering');
-  ok(idx60.includes('if (!roll?.ok) { game.familyNeed = need; game.familyPaid = 0; }'),
-     'r60 fallback new day renews family need host-side, duplicate day does not');
+  ok(idx60.includes('game.familyNeed = need + Math.max(0, game.familyNeed - game.familyPaid)'),
+     'r62 fallback new day carries unpaid family need, duplicate day does not');
   ok(idx60.includes('const cleanData') && idx60.includes("cleanData(d.fuel?.['92']?.price_per_unit, DATA.fuelPrice92, .01") &&
      idx60.includes('DATA.farePerMeter = cleanData'),
      'r60 economy.json values validated (zero fuel price / NaN fare cannot enter)');
@@ -3260,8 +3260,8 @@ console.log(`touha ui tests round60-player: ${n}/${n} passed`);
     'r60 dropoff not through building');
   ok(idx60.includes('ahead - 2.35 * sc < Math.max(8, t.vehicle.speed * 1.4)'),
     'r60 exit spot blocked for approaching traffic corridor');
-  ok(idx60.includes('maxStep = (t.vehicle.speed * 1.7 + 3) * dt'),
-    'r60 traffic turn teleport smoothed to capped catch-up');
+  ok(idx60.includes('vehiclePosition(trafficGraph, t.vehicle)'),
+    'r62 traffic turn arc from traffic.mjs, no teleport chase');
   ok(idx60.includes('lerpBlocked') && idx60.includes('segClear(camPos.x, camPos.z, desiredCam.x, desiredCam.z, .3, camY)'),
     'r60 camera lerp path cannot cross building');
   ok(idx60.includes('collideOBB(player.pos, player.heading, prePushX, prePushZ)'),
@@ -3577,8 +3577,8 @@ console.log(`touha ui tests round60-contracts: ${n}/${n} passed`);
     doc:fakeDoc(), storage:false, audio:stub60au });
   ui60au.syncAudio({ engineOn:false, rpm:0 }); calls60au.length = 0;
   ui60au.reset({}); ui60au.syncAudio({ engineOn:true, rpm:0.1 });
-  ok(!calls60au.includes('sfx:starter') && calls60au.includes('engine'),
-     'r60au reset clears lastEngineOn, no inherited starter');
+  ok(calls60au.includes('sfx:starter') && calls60au.includes('engine'),
+     'r62 first ignition after reset cranks starter (engineOn is ignition)');
   calls60au.length = 0;
   ui60au.setPaused(true); ui60au.syncAudio({ cabin:1, ambience:0.5 }); ui60au.setPaused(false);
   ok(calls60au.includes('cabin:1') && calls60au.includes('amb:0.5'),
@@ -3655,7 +3655,7 @@ console.log(`touha ui tests round60-audio: ${n}/${n} passed`);
 {
   const fs61 = await import('node:fs');
   const idx61 = fs61.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx61.includes("\n      game.comfort = 100; //"), 'r61 comfort reset is live code, not inside a comment');
+  ok(idx61.includes("game.comfort = clamp(100 - player.damage * .3, 55, 100)"), 'r62 boarding comfort reflects damage, repair pays');
   ok(!idx61.includes('comfort = 100; game.phase'), 'r61 comfort reset not swallowed');
   ok(idx61.includes('offersLive && game.phoneDead'), 'r61 dead phone start promise is honest');
   ok(idx61.includes('fuelEmptyWarned'), 'r61 empty fuel announced once');
@@ -3680,3 +3680,24 @@ console.log(`touha ui tests round60-audio: ${n}/${n} passed`);
   ok(phoneThumb(0).pose.thumb === 0.55, 'r61 phone thumb starts at phone pose, no jump');
 }
 console.log(`touha ui tests round61: ${n}/${n} passed`);
+
+// جولة 62: collideOBB بيرجع hit، عداد ×1.10، notify ميت مسجل، setPaused فاسد، canRun لمس
+{
+  const fs62 = await import('node:fs');
+  const idx62 = fs62.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  ok(/function collideOBB[\s\S]{0,4000}?return hit;/.test(idx62), 'r62 collideOBB returns hit (taxi no longer ghosts through buildings)');
+  ok(!idx62.includes('* 1.25'), 'r62 meter cap 1.10 not 1.25');
+  ok(idx62.includes('brakeFor(t, fx, fz'), 'r62 brakeFor reuses loop trig');
+  ok(idx62.includes("toast('خبطت في عمارة!')") || idx62.includes('الراكب اتضايق'), 'r62 building toast phase-aware');
+  const ph62 = createPhoneState({ battery: 0 });
+  const nt62 = notify(ph62, 'messages', 'رسالة وانت ميت');
+  ok(nt62.ok === false && nt62.recorded === true && String(ph62.inbox.messages).includes('ميت'), 'r62 dead-phone notify recorded for after charge');
+  const { mountTouhaSlice } = await import('../src/ui/touha/mount.mjs');
+  ok(typeof mountTouhaSlice === 'function', 'r62 mount imports');
+  const mnt62 = fs62.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mnt62.includes('heroCtl.setHostEnabled(!hostPaused)'), 'r62 host pause stops hero even with phone open');
+  ok(mnt62.includes('phoneSafeKey(off.id)'), 'r62 long offer id normalized in forget');
+  const hc62 = fs62.readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
+  ok(hc62.includes('canRunIn !== false'), 'r62 hunger gate applies to touch run');
+}
+console.log(`touha ui tests round62: ${n}/${n} passed`);

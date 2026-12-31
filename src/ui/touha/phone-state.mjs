@@ -43,7 +43,7 @@ export function openApp(state, app) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
   if (!Object.isExtensible(state) || stateLocked(state, ['open', 'app', 'dead', 'unread'])) return { ok: false, reason: 'bad_state' }; // حالة مجمّدة/مقفولة الخصائص من المضيف لا ترمي
   if (clamp01(state.battery) > 0.05) state.dead = false; // حفظ فاسد dead مع بطارية عالية لا يحبس الموبايل
-  if (clamp01(state.battery) <= 0.05) { state.dead = true; state.open = false; return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن — اشحنه في العربية أو البيت لحد ما يعدي ٥٪' }; }
+  if (clamp01(state.battery) <= 0.05) { state.dead = true; state.open = false; return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن — اشحنه في العربية لحد ما يعدي ٥٪' }; }
   box(state, 'unread', { messages: 0, delivery: 0, family: 0 });
   if (!PHONE_APPS.includes(app)) return { ok: false, reason: 'unknown_app' };
   state.open = true;
@@ -63,15 +63,15 @@ export function notify(state, channel, text = null) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
   if (!Object.isExtensible(state) || stateLocked(state, ['unread', 'inbox', 'history'])) return { ok: false, reason: 'bad_state' };
   if (!['messages','delivery','family'].includes(channel)) return { ok: false, reason: 'unknown_channel' }; // قائمة بيضاء: مفتاح ملوث في unread لا يخلق قناة
-  if (batteryDead(state)) return { ok: false, reason: 'battery_dead' }; // ميت: لا badge على زر الشحن بلا محتوى يُقرأ
+  const dead = batteryDead(state); // ميت: الرسالة تتسجل في السجل وتظهر بعد الشحن، الشارة/الصوت بس مكبوتين
   sanitize(state); box(state, 'history', {});
   state.unread[channel] = Number.isFinite(num(state.unread[channel])) ? Math.min(999, Math.max(0, Math.floor(num(state.unread[channel])))) : 0; // شارة نصية '7' تُحلَّل، و1e308 تُقص 999 لا شارة لا نهائية
   if (text !== null && text !== undefined && (typeof text !== 'string' || !text.trim())) return { ok: false, reason: 'bad_text' }; // نص فارغ: شارة بلا محتوى يُقرأ
   if (typeof text === 'string' && text.trim()) { state.inbox[channel] = clip(text, 140);
     if (!Array.isArray(state.history[channel])) state.history[channel] = [];
     state.history[channel] = [...state.history[channel].slice(-50).filter(x => typeof x === 'string'), clip(text, 140)].slice(-5); } // سجل فاسد مليون عنصر: آخر 50 بس تُفحص لا الكل كل إشعار
-  if (!(state.open && state.app === channel)) state.unread[channel] = Math.min(999, state.unread[channel] + 1);
-  return { ok: true, unread: state.unread[channel] };
+  if (!dead && !(state.open && state.app === channel)) state.unread[channel] = Math.min(999, state.unread[channel] + 1);
+  return dead ? { ok: false, reason: 'battery_dead', recorded: true, unread: state.unread[channel] } : { ok: true, unread: state.unread[channel] };
 }
 
 // إرسال طلبات البيت: خصم كامل أو رفض صريح، لا خصم جزئي أبدًا.
@@ -282,7 +282,8 @@ export function rolloverDay(state, need = 0, dayKey = null) {
   sanitize(state); box(state,'history',{}); state.history.family = []; // سجل امبارح يموت عند اليوم الجديد لا عند الإرسال
   if (key !== null) { state.lastRolloverDay = key; state.rolloverDays = [...seen, key].slice(-31); }
   state.familySentToday = 0;
-  state.familyNeed = money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0;
+  const unpaid = Math.max(0, money(state.familyNeed)); // familyNeed الباقي نفسه (الإرسال يصفّره) // غير مدفوع امبارح يترحّل لا يتلغي: عدم الدفع مش استراتيجية مثلى
+  state.familyNeed = (money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0) + Math.round(unpaid);
   if (state.inbox) delete state.inbox.family;
   if (state.unread) state.unread.family = 0;
   return { ok: true, familyNeed: state.familyNeed };

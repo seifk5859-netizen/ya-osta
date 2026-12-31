@@ -237,8 +237,8 @@ export function createAudioEngine(opts = {}) {
       if (!ready()) return false;
       // أولوية سلامة: الكلاكس يطرد أجواء الشارع، ولو الموتور وحده مالئ سقفًا
       // ضيقًا (Low) يتجاوزه بصوتيه بدل الصمت طول القيادة.
-      if (active + fading + Math.min(2, maxVoices) > maxVoices && ambience) stopAmbienceInner(true);
-      if (active + fading + Math.min(2, maxVoices) > maxVoices && !(engine && active + fading <= maxVoices)) return false; // تجاوز الموتور بس لو السقف مش متجاوز أصلًا بأولويات: 8 لا توصل 14
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 2 && ambience) stopAmbienceInner(true); // طرد أجواء عند حاجة فعلية بس
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 4) return false; // كلاكس سلامة له هامش فوق أولويات غير سلامة: إشعار عرض لا يصمّته
       let made = null;
       try {
         const a = ctx.createOscillator(), b = maxVoices >= 2 ? ctx.createOscillator() : null;
@@ -371,8 +371,8 @@ export function createAudioEngine(opts = {}) {
       if (hornNode || hornWant) return false;
       if (!ready()) { if (!muted && level > 0 && ctx && ctx.state !== 'closed') { pendingHorn = Date.now(); ensure(); } return false; } // نبضة أثناء استئناف سياق لا تضيع
       if (!cool('horn', 0.46)) return false;
-      if (active + fading + Math.min(2, maxVoices) > maxVoices && ambience) stopAmbienceInner(true); // نبضة أولوية زي الممسوك: تطرد أجواء
-      if (active + fading + Math.min(2, maxVoices) > maxVoices && !(engine && active + fading <= maxVoices)) return false;
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 2 && ambience) stopAmbienceInner(true);
+      if (active + fading + Math.min(2, maxVoices) > maxVoices + 4) return false;
       const a = tone({ freq: 370, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }); /* نبضة أولوية فعلًا زي الممسوك */ const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 466, type: 'square', dur: 0.45, gain: 0.12, sustain: true, formant: 950, priority: true }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; } // نغمتان أو لا شيء ولا ختم خنق على نصف كلاكس

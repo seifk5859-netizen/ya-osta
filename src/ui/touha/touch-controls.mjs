@@ -53,38 +53,44 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-height:420px){#touha-drive{padding-right:calc(118px + env(safe-area-inset-right,0px))}} /* خريطة 96 تنتهي قبل 118: حافة العنقود لا تلامسها بفجوة صفر عند 640x360 */
 @media (min-width:641px){#touha-drive{padding-left:calc(126px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}
  #touha-steerbar{left:calc(126px + env(safe-area-inset-left,0px))}#touha-steer-hint{left:calc(126px + env(safe-area-inset-left,0px))}} /* فوق 640 العداد 104 والخريطة 132 كبار: حشو 110 كان يغطيهما في landscape والتابلت (844x390 بنزين فوق خريطة 36px) */
+@media (min-width:401px) and (max-height:420px){#touha-steer-hint{left:calc(110px + env(safe-area-inset-left,0px))}#touha-look-hint{top:calc(64px + env(safe-area-inset-top,0px))}} /* تلميحا landscape لا يتراكبان ولا يزاحان عن العنقود */
 @media (max-height:420px){#dialogue{bottom:calc(140px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))!important}#touha-look-hint{top:calc(120px + env(safe-area-inset-top,0px))}} /* حوار landscape فوق العنقود لا فوق لوحة العدادات */
 @media (min-width:641px) and (max-width:859px){#objective{max-width:calc(100vw - 460px)}}
 @media (max-width:640px){#objective{top:calc(112px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));transform:none;max-width:min(168px,46vw);white-space:normal;text-align:center}}
 @media (max-width:400px) and (max-height:420px){#touha-drive{padding-left:calc(8px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}#touha-drive button{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}#touha-steerbar{width:calc(96px*var(--td-scale,1) + 8px)}}
-#touha-drive button{flex:none;min-width:0} /* جولة 60: فيض العنقودين كان يضغط الدوائر بيضاويًا تحت 48 (360 مكبّر فيض 2.4، 320 فيض 39.2، 641 بورتريه مكبّر فيض 53.8): سقف على العرض الحقيقي = زرّا توجيه + 3 صغار + حشو + فجوات، لا قسمة على 4، وبفجوة وسط 8px محفوظة فمنطقتا لمس ::after لا تتداخلان */
-@media (max-width:400px){#touha-drive button{width:min(calc(52px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/248));height:min(calc(52px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/248))}#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/248));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/248))}#touha-steerbar{width:calc(min(calc(52px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/248))*2 + 8px)}}
-@media (max-width:400px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5))*2 + 8px)}}
-@media (min-width:401px) and (max-width:640px) and (min-height:421px){#touha-drive button{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 62px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/256));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 62px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/256))}#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 62px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/256));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 62px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/256))}#touha-steerbar{width:calc(min(calc(56px*var(--td-scale,1)),calc((100vw - 62px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/256))*2 + 10px)}}
-@media (min-width:401px) and (max-width:640px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 266px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 266px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 266px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5))*2 + 10px)}} /* 480 landscape: 42.8px قسرًا، البديل عنقودان متداخلان أو دواسات فوق عداد/خريطة */
-@media (min-width:641px) and (min-height:421px){#touha-drive button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/296));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/296))}#touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/296));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/296))}#touha-steerbar{width:calc(min(calc(64px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/296))*2 + 10px)}}
-@media (min-width:641px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*1/5))*2 + 10px)}} /* نوتش landscape safe 47+47 كان يفيض 75px عند 641 مكبّرًا */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
+#touha-drive button{flex:none;min-width:0} /* جولة 60: فيض العنقودين كان يضغط الدوائر بيضاويًا تحت 48 (360 مكبّر فيض 2.4، 320 فيض 39.2، 641 بورتريه مكبّر فيض 53.8): سقف على العرض الحقيقي = عنقودان (زرّان كبيران لكلٍّ، الصغير التالت مخفي دائمًا) + حشو + وسط 8، لا قسمة على 4، وبفجوة وسط 8px محفوظة فمنطقتا لمس ::after لا تتداخلان */
+@media (max-width:400px){#touha-drive button{width:min(calc(52px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/224));height:min(calc(52px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/224))}#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/224));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/224))}#touha-steerbar{width:calc(min(calc(52px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*52/224))*2 + 8px)}}
+@media (max-width:400px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/208));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/208))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/208))*2 + 8px)}}
+@media (min-width:401px) and (max-width:640px) and (min-height:421px){#touha-drive button{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/244));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/244))}#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/244));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/244))}#touha-steerbar{width:calc(min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/244))*2 + 10px)}}
+@media (min-width:401px) and (max-width:640px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 236px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 236px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 236px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* 480 landscape يركب 48 كاملة بوسط 8: سقف الزر التالت الوهمي كان يصغّر بلا لزوم */
+@media (min-width:641px) and (min-height:421px){#touha-drive button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276))}#touha-drive button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/276));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/276))}#touha-steerbar{width:calc(min(calc(64px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/276))*2 + 10px)}}
+@media (min-width:641px) and (max-height:420px){#touha-drive button,#touha-drive button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))}#touha-steerbar{width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 288px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*48/212))*2 + 10px)}} /* نوتش landscape safe 47+47 كان يفيض 75px عند 641 مكبّرًا */ /* هدف المهمة كان مدفونًا بين زر الموبايل ولوحة #top عند 360؛ جسر مؤقت يتحذف لما مختار يصلح HUD أو يركّب الشريحة */`;
 
 // نظر بالسحب: نواة نقية. سحب يمين dyaw موجب (بص يمين)، سحب لفوق dpitch موجب (بص لفوق).
 // المضيف يجمع ويقص pitch بنفسه؛ هنا دلتا بس، فلا كاميرا معلّقة عندنا.
-export function createLookState() { return { pointer: null, lastX: 0, lastY: 0, accX: 0, accY: 0, live: false, dist: 0 }; }
+export function createLookState() { return { pointer: null, lastX: 0, lastY: 0, accX: 0, accY: 0, live: false, dist: 0, spare: null }; } // إصبع احتياطي يتسلّم عند رفع الأول
 export function reduceLookEvent(state, ev = {}, sens = 1) {
   if (!state || typeof state !== 'object' || !ev || typeof ev !== 'object') return null;
   const s = Number.isFinite(sens) ? Math.min(3, Math.max(0.3, sens)) : 1;
   const pid = ev.pointerId ?? 0;
   if (ev.type === 'blur' || ev.type === 'hidden' || ev.type === 'reset') {
     if (state.pointer === null) return null;
-    state.pointer = null; state.live = false; state.accX = state.accY = 0;
+    state.pointer = null; state.spare = null; state.live = false; state.accX = state.accY = 0;
     return { dyaw: 0, dpitch: 0, phase: 'end' }; // لا كاميرا معلّقة بعد blur/إخفاء
   }
   if (ev.type === 'down') {
-    if (state.pointer !== null) return null; // إصبع نظر واحد بس، التاني يُتجاهل
+    if (state.pointer !== null) { if (Number.isFinite(ev.x) && Number.isFinite(ev.y)) state.spare = { pid, x: ev.x, y: ev.y }; return null; } // تاني احتياطي لا ميت
     if (!Number.isFinite(ev.x) || !Number.isFinite(ev.y)) return null;
     state.pointer = pid; state.lastX = ev.x; state.lastY = ev.y; state.accX = state.accY = 0; state.live = false; state.dist = 0;
     return { dyaw: 0, dpitch: 0, phase: 'start' };
   }
+  if (state.spare && pid === state.spare.pid && (ev.type === 'move' || ev.type === 'up' || ev.type === 'cancel')) {
+    if (ev.type === 'move' && Number.isFinite(ev.x)) { state.spare.x = ev.x; state.spare.y = ev.y; } else state.spare = null;
+    if (state.pointer !== null) return null; }
   if (state.pointer === null || pid !== state.pointer) return null;
   if (ev.type === 'up' || ev.type === 'cancel' || ev.type === 'lostcapture') {
+    if (state.spare) { state.pointer = state.spare.pid; state.lastX = state.spare.x; state.lastY = state.spare.y; state.spare = null; state.live = false; state.accX = state.accY = 0; state.dist = 0;
+      return { dyaw: 0, dpitch: 0, phase: 'start' }; } // تسليم للاحتياطي النازل فعلًا
     state.pointer = null; state.live = false; state.accX = state.accY = 0;
     return { dyaw: 0, dpitch: 0, phase: 'end' };
   }
@@ -140,7 +146,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'blur' || type === 'hidden' || type === 'reset') {
     for (const k of HOLD) state.held[k].clear();
     for (const k of EDGE) state.edge[k].clear();
-    state.lastSteer = 0; state.fired = []; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); return state; // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
+    state.lastSteer = 0; state.fired = []; state.firedDropped = 0; state.steerStash = {}; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); return state; // ذاكرة تناظري شبحية لا تنجو من reset // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
   }
   if (type === 'steerDrag') { const e = state.steerDrag[pointerId]; const dx = ev.dx;
     if (!e || !(state.held.left.has(pointerId) || state.held.right.has(pointerId)) || !Number.isFinite(dx)) return state; // صباع مش دايس توجيه أو dx فاسد: لا شيء
@@ -163,7 +169,9 @@ export function reduceTouchEvent(state, ev = {}) {
       delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state);
       state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; }
     if (!Object.hasOwn(state.held, control)) { // فراغ أو زر edge: لا إطلاق بالانزلاق
-      if (Object.hasOwn(state.edge, control)) { clearPointer(state, pointerId); delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق من كلاكس لزر edge جار يحرر الكلاكس بلا إطلاق الجديد
+      if (Object.hasOwn(state.edge, control)) { clearPointer(state, pointerId);
+        if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; // فوق كلاكس زي الفراغ: رجوع يستعيد التناظري لا قفزة لفة كاملة
+        delete state.steerDrag[pointerId]; state.lastSteer = state.held.right.size ? 1 : state.held.left.size ? -1 : 0; return state; } // انزلاق من كلاكس لزر edge جار يحرر الكلاكس بلا إطلاق الجديد
       clearPointer(state, pointerId); // انزلاق لفراغ يحرر الكلاكس زي البنزين، لا زنّة بره الزر
       if (state.steerDrag[pointerId]) (state.steerStash ??= {})[pointerId] = state.steerDrag[pointerId]; // رجوع لنفس الزر يستعيد التناظري لا لفة كاملة
       delete state.steerDrag[pointerId]; if (state.steerPointer === pointerId) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq
@@ -218,7 +226,7 @@ export function deriveDriveInput(state) {
   const drag = dragOf(state); // الأحدث بـseq، بلا تخصيص كل فريم
   const steer = drag && Number.isFinite(drag.value) && (leftOn || rightOn) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
-  return { gas: (h.gas?.size ?? 0) > 0 && !brake, brake, handbrake: (h.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
+  return { gas: (h.gas?.size ?? 0) > 0 && !brake, brake, handbrake: (state.slideHeld?.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
            left: steer < 0, right: steer > 0, steer,
            hornHeld: (state.edge?.horn?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
@@ -241,7 +249,7 @@ export function deriveHeroInput(state, cameraYaw = 0, out = null) { // out اخ�
   const yaw = Number.isFinite(cameraYaw) ? cameraYaw : 0;
   const c = Math.cos(yaw), s = Math.sin(yaw); // قدام = اتجاه الكاميرا، لا محور عالم ثابت
   const mag = Math.max(1, Math.hypot(lxS, lz)); // قطري مطبّع بلا تضخيم جزئي: lx=0.3 سرعته جزئية
-  const run = (h.run?.size ?? 0) > 0 || !!state.runLatch;
+  const run = (state.slideHeld?.run?.size ?? 0) > 0 || !!state.runLatch;
   if (out) { out.x = (lz * s - lxS * c) / mag; out.z = (lz * c + lxS * s) / mag; out.run = run; return out; }
   return { x: (lz * s - lxS * c) / mag, z: (lz * c + lxS * s) / mag, run }; // يمين الشاشة (-cos,sin): الصيغة القديمة كانت معكوسة ضد الكيبورد (جولة 52)
 }

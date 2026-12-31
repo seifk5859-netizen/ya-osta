@@ -347,7 +347,8 @@ ok(reduceLookEvent(lk, { type: 'down', pointerId: 2, x: 0, y: 0 }) === null, 'r3
 ok(reduceLookEvent(lk, { type: 'move', pointerId: 2, x: 500, y: 0 }) === null, 'r34 second finger move ignored');
 const lkJump = reduceLookEvent(lk, { type: 'move', pointerId: 1, x: 100000, y: 50 });
 ok(Math.abs(lkJump.dyaw - 160 * 0.0032) < 1e-9, 'r34 coordinate jump capped per event');
-ok(reduceLookEvent(lk, { type: 'up', pointerId: 1 }).phase === 'end', 'r34 look end on up');
+ok(reduceLookEvent(lk, { type: 'up', pointerId: 1 }).phase === 'start', 'r62 look hands over to spare finger still down');
+ok(reduceLookEvent(lk, { type: 'up', pointerId: 2 }).phase === 'end', 'r34 look end on up');
 ok(reduceLookEvent(lk, { type: 'move', pointerId: 1, x: 0, y: 0 }) === null, 'r34 move after end ignored');
 reduceLookEvent(lk, { type: 'down', pointerId: 3, x: 0, y: 0 });
 ok(reduceLookEvent(lk, { type: 'blur' }).phase === 'end', 'r34 blur ends look');
@@ -929,7 +930,7 @@ console.log(`touha touch tests round56: ${n}/${n} passed`);
   const fs57t = await import('node:fs');
   const src57 = fs57t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
   ok(src57.includes("e.pointerType !== 'touch' && e.buttons === 0"), 'r57 mouse look requires pressed button');
-  ok(src57.includes('(100vw - 48px') && src57.includes('(100vw - 266px'), 'r60 enlarged buttons capped on true cluster width (r58 /4 formula overflowed)');
+  ok(src57.includes('(100vw - 24px') && src57.includes('(100vw - 236px'), 'r62 enlarged buttons capped on true cluster width, no phantom button');
   ok(src57.includes('createdStyle?.remove') && src57.includes("removeProperty?.('--td-scale')"),
     'r57 destroy removes own style and scale');
   ok(src57.includes('hideSteerHint(); // مؤقت لا يحترق'), 'r57 steer hint timer pauses while hidden');
@@ -972,9 +973,9 @@ console.log(`touha touch tests round59: ${n}/${n} passed`);
 {
   const css60 = TOUCH_CONTROLS_CSS;
   ok(css60.includes('#touha-drive button{flex:none;min-width:0}'), 'r60 buttons never flex-squash into ovals');
-  ok(css60.includes('*52/248') && css60.includes('*48/248') && css60.includes('*56/256') && css60.includes('*64/296'),
-    'r60 caps proportional to 2 large + 3 small buttons, not /4');
-  ok(css60.includes('(100vw - 318px') && css60.includes('(100vw - 62px'), 'r60 wide/portrait caps include padding+gaps+8px middle gap');
+  ok(css60.includes('*52/224') && css60.includes('*48/224') && css60.includes('*56/244') && css60.includes('*64/276'),
+    'r62 caps proportional to two clusters of 2 large buttons, small third hidden');
+  ok(css60.includes('(100vw - 288px') && css60.includes('(100vw - 32px'), 'r62 wide/portrait caps include padding+8px middle gap');
   ok(!css60.includes('(100vw - 56px') && !css60.includes('(100vw - 272px'), 'r60 old /4 caps gone');
   // حساب مرآة لمعادلات CSS: المجموع = 2L+3S+حشو+فجوات لا يتجاوز العرض أبدًا
   const layout60 = (W, H, s, safe = 0) => {
@@ -1035,3 +1036,25 @@ console.log(`touha touch tests round60-player: ${n}/${n} passed`);
   ok(Math.abs(deriveDriveInput(st61).steer - analog61) < 0.03, 'r61 slide out and back restores analog steer, not full lock');
 }
 console.log(`touha touch tests round61: ${n}/${n} passed`);
+
+// جولة 62: فصل لاتش فوري، ذاكرة تناظري لا تنجو من reset، سقف أزرار بلا زر وهمي
+{
+  const st62 = createTouchInput();
+  reduceTouchEvent(st62, { type:'down', pointerId:1, control:'handbrake' });
+  reduceTouchEvent(st62, { type:'up', pointerId:1, control:'handbrake' });
+  ok(deriveDriveInput(st62).handbrake === true, 'r62 handbrake latch on');
+  reduceTouchEvent(st62, { type:'down', pointerId:2, control:'handbrake' });
+  ok(deriveDriveInput(st62).handbrake === false, 'r62 second tap releases immediately, finger still down');
+  const st62b = createTouchInput();
+  reduceTouchEvent(st62b, { type:'down', pointerId:7, control:'left' });
+  reduceTouchEvent(st62b, { type:'steerDrag', pointerId:7, dx:64 });
+  reduceTouchEvent(st62b, { type:'slide', pointerId:7, control:'horn' });
+  reduceTouchEvent(st62b, { type:'slide', pointerId:7, control:'left' });
+  ok(Math.abs(deriveDriveInput(st62b).steer) < 0.98, 'r62 slide over edge button restores analog steer');
+  reduceTouchEvent(st62b, { type:'reset' });
+  ok(!st62b.steerStash || Object.keys(st62b.steerStash).length === 0, 'r62 reset clears steer stash');
+  const fs62 = await import('node:fs');
+  const tc62 = fs62.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(!tc62.includes('*52/248') && tc62.includes('*52/224'), 'r62 button cap without phantom third small button');
+}
+console.log(`touha touch tests round62: ${n}/${n} passed`);

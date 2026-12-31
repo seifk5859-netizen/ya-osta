@@ -123,6 +123,7 @@ export function createHeroController(opts = {}) {
     },
     phoneToggled(open) { // من onToggle في wire: فتح يعطل اللمس ويبدل المسكة فورًا
       if (destroyed) return { ok: false, reason: 'destroyed' };
+      if (open === undefined) return { ok: true, phoneOpen, grip: gripNow() }; // undefined لا يقفل مسكة موبايل مفتوح ويحرر اللمس
       phoneOpen = hostBool(open); // phoneToggled(1) فتح لا قفل يحرّر اللمس والموبايل مفتوح
       if (phoneOpen) { gearLeft = 0; doorLeft = 0; }
       return { ok: true, phoneOpen, grip: apply() };
@@ -176,7 +177,8 @@ export function createHeroController(opts = {}) {
       const useTi = tiMag > 0.12 && tiMag >= kbMag ? true : kbMag > 0.05 ? false : (tiMag > 0.12 ? true : ti != null); // لمس خفيف لا يحجب كيبورد أقوى
       inputScratch.x = useTi ? (ti?.x ?? 0) : kbOk ? kbX : 0;
       inputScratch.z = useTi ? (ti?.z ?? 0) : kbOk ? kbZ : 0;
-      inputScratch.run = useTi ? hostBool(ti?.run) : kbRun; // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
+      let canRunIn; try { canRunIn = f.canRun; } catch {}
+      inputScratch.run = (useTi ? hostBool(ti?.run) : kbRun) && canRunIn !== false && canRunIn !== 'false'; // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
       const r = stepHero(hero, inputScratch, dt, f.colliders ?? [], f.dynamicColliders ?? []);
       hero._hitLatch = !!r.hit;
