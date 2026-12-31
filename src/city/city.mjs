@@ -1482,7 +1482,11 @@ export function buildCity(THREE, { seed = 20261230 } = {}) {
   const stats = {
     buildings: plan.buildings.length, shops: plan.shopSpots.length,
     palms: plan.palms.length, palmsMoved: palmGuard.moved, palmsDropped: palmGuard.dropped,
-    palmDrawCalls: 3, lamps: plan.lamps.length,
+    palmDrawCalls: 3, // أعمدة مرسومة فعلًا: شوارع الخطة + صف الكورنيش المرسوم
+    // في نفس InstancedMesh (حزمة t)؛ المضيف يضيف أعمدة الجزيرة في index
+    // فيصير lamps = 64+12+12 = 88. التفصيل للتحقق، medianLamps يملؤه المضيف.
+    lamps: plan.lamps.length + cornicheLampX.length,
+    streetLamps: plan.lamps.length, cornicheLamps: cornicheLampX.length, medianLamps: 0,
     facadeVariants: byVariant.size, drawCalls, triangles: Math.round(triangles),
     spillStrips: spillMats.length, awningSegs: awningMats.length, awningVariants: awningVariants.size,
     shopFacadeVariants: shopFacadeVariants.size,
