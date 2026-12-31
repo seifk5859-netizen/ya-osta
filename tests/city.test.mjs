@@ -984,6 +984,10 @@ test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30
   assert.equal(new Set(stops.map(s => s.boardColor)).size, 3);
   assert.deepEqual([...new Set(stops.map(s => s.route))].sort(),
     ['corniche', 'cross', 'main']);
+  // bg: رقم خط ووجهة لكل مسار يُرسمان في مربع الهوية وشريط الأطلس
+  assert.deepEqual([...new Set(stops.map(s => s.routeNo))].sort(),
+    ['14', '27', '8']);
+  assert.ok(stops.every(s => s.routeDest.startsWith('إلى ')));
   for (const s of stops) {
     assert.ok(s.passengers.length >= 2 && s.passengers.length <= 3);
     assert.ok(s.passengers.some(p => p.pose === 'stand'));
