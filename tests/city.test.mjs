@@ -647,11 +647,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ci: 32 عربية مركونة في بايات حقيقية، 32 مثلثًا/عربية
   // مموّلة بتسطيح صناديق الصرف -1056، ومصدّم لكل عربية
   // داخل بايها فصافي السير 9.6م كما هو.
-  assert.equal(planParkedCars().length, 32);
-  assert.equal(city.stats.parkedCars, 32);
-  assert.equal(city.stats.parkedCarTris, 32 * 32);
+  assert.equal(planParkedCars().length, 40);
+  assert.equal(city.stats.parkedCars, 40);
+  assert.equal(city.stats.parkedCarTris, 40 * 32);
   assert.equal(city.plan.colliders.filter(
-    c => c.kind === 'parked-car').length, 32);
+    c => c.kind === 'parked-car').length, 40);
   for (const car of planParkedCars()) {
     assert.ok(Math.abs(car.off) + car.width / 2 <= 7.0);
     assert.ok(Math.abs(car.off) - car.width / 2 >= 4.8);
@@ -661,8 +661,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.parkingBayTris, 1274);
   assert.equal(city.stats.speedBumpBuriedEnds, 208);
   assert.equal(city.stats.speedBumpTris, 66 * 20 - 416);
-  assert.equal(city.stats.bumpSignQuadBoxes, 60);
-  assert.equal(city.stats.bumpSignTris, 180 * 10 - 120);
+  assert.equal(city.stats.bumpSignQuadBoxes, 80);
+  assert.equal(city.stats.bumpSignTris, 180 * 10 - 160);
   // 00:00 كوبنج سور +376 مموّلًا بظهر إطارات زجاج مواقف
   // مدفون -480 فوق رأس ce ‏120970 فالصافي 120866، هامش
   // 134 تحت سقف 121000 الثابت بلا رفعه.
