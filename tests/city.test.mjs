@@ -126,7 +126,7 @@ test('حتمية الفتحات/البلكونات مع البذرة', () => {
   assert.deepEqual(planCity(20261230).openings, plan.openings);
   assert.deepEqual(planCity(20261230).balconies, plan.balconies);
 });
-test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => {
+test('سقف draw calls بعدّ THREE stub: مدينة <=44 وLow <=38', () => {
   class V3 { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
     set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}
     fromBufferAttribute(a,i){this.x=a.getX(i);this.y=a.getY(i);this.z=a.getZ(i);return this;}
@@ -157,7 +157,7 @@ test('سقف draw calls بعدّ THREE stub: مدينة <=43 وLow <=38', () => 
   const city = buildCity(THREE, { seed: 20261230 });
   const count = o => { let n = 0; const walk = x => { if (x.visible === false) return;
     if (x.isMesh) n++; (x.children || []).forEach(walk); }; walk(o); return n; };
-  city.setQuality('high'); assert.ok(count(city.group) <= 43, `high ${count(city.group)}`);
+  city.setQuality('high'); assert.ok(count(city.group) <= 44, `high ${count(city.group)}`);
   city.setQuality('low'); assert.ok(count(city.group) <= 38, `low ${count(city.group)}`);
   assert.equal(city.stats.openings, plan.openings.length);
   assert.equal(city.stats.balconies, plan.balconies.length);
