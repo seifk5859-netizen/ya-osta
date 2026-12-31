@@ -199,7 +199,13 @@ function substep(v, input, dt) {
     accel += Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
       driveThrottle * launchCap, gripAccel * 0.75);
   }
-  if (driveReverse > 0 && v.speed <= 0.5) {
+  // Reverse drive only at or below zero, mirroring forward drive's
+  // speed >= 0: at speed <= 0.5 it stacked on the opposing-pedal
+  // braking below, so full reverse while creeping forward at
+  // 0.5 m/s decelerated at 9.82 m/s2 — past the 8.34 grip limit and
+  // harder than the brake pedal alone (7.62). The unified brake
+  // stops the creep at exactly 0 and reverse engages next substep.
+  if (driveReverse > 0 && v.speed <= 0) {
     accel -= Math.min(driveReverse * 2.2 * (p.mass_kg / effMass) * powerFactors,
       gripAccel * 0.4);
   }
