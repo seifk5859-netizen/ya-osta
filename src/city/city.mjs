@@ -3565,11 +3565,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         }
       }
       // ظهر اليافطة ملاصق للحائط لا يُرى: حذفه مثلثان/يافطة.
-      // وجه القراءة +z (وجه 4) يبقى في Low وحواف السمك
-      // (0..3) تسقط: يافطة بلا سمك من الجانب في Low وحده.
+      // حواف سمك يافطة المحل (0..3) محجوبة كليًا بإطارها: الإطار
+      // عمقه .30م من -.02 إلى +.28 واللوح .26م من -.02 إلى +.24،
+      // وقضبان الإطار تحيط باللوح بلا فجوة وبروز .04م أمامه، فلا
+      // زاوية خارجية ترى الحواف في أي جودة — حذفها نهائيًا (سماح
+      // 16:00، -8 مثلثات × 70 محلًا = -560 في Medium/High، وLow
+      // كان يسقطها أصلًا). يفط المعالم بلا إطار: حوافها تبقى
+      // idxDrop كما هي. ظل اللوح يبقى من وجه القراءة وحده.
       for (let i = 0; i < bi.count; i++) {
         const face = Math.floor(i / 6);
         if (face === 5) continue;
+        if (face < 4 && sg.building >= 0) continue;
         (face === 4 ? idxKeep : idxDrop).push(bi.getX(i) + vBase);
       }
       vBase += bp.count;
@@ -3643,7 +3649,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
-    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 + bladeCount * 24);
+    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 + bladeCount * 24); // -8/محل: حواف سمك محجوبة بالإطار محذوفة
     lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
