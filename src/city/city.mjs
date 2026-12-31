@@ -455,24 +455,30 @@ export function planAllStreetCurbs() {
 }
 
 
-// مواقف ميكروباص مظللة على الشارع الرئيسي x=0 (حزمة bb):
-// 12 موقفًا (6 منتصفات بلوك × جهتين) على الرصيف عند |x|=9.6
-// بعمق 1.6م (8.8..10.4) فلا تلمس الأسفلت (7) ولا صف النخل
-// (8.2) ولا الزبرا (منتصف البلوك بعيد 30م عن التقاطع)، وطول
-// 6م. سقف ومقعد وظهر زجاجي ملوّن وجانبان ولوحة إعلان بلون
-// مختلف لكل موقف ويافطة موقف زرقاء على عمود عند طرفه، فتُقرأ
-// محطة ركوب مصرية من العربية لا رصيفًا فاضيًا. نقية بلا rnd.
+// مواقف ميكروباص مظللة (bb+bc): 30 موقفًا — الرئيسي x=0
+// (12)، العرضي z=60 (12)، ورصيف الكورنيش الجنوبي z=-170.4
+// (6، جهة المدينة فقط فلا تحجب النيل/البلاطة). كلها منتصفات
+// بلوك على الرصيف ببعد 9.6م من محور الطريق وعمق 1.6م
+// (8.8..10.4) فلا تلمس الأسفلت (7) ولا صف النخل (8.2) ولا
+// الزبرا (30م عن التقاطع)، وطول 6م. سقف ومقعد وظهر زجاجي
+// وجانبان ولوحة إعلان بلون مختلف ويافطة زرقاء، فتُقرأ محطة
+// ركوب مصرية من العربية لا رصيفًا فاضيًا. نقية بلا rnd.
 export function planBusStops() {
   const stops = [], adColors = [0xc1272d, 0x1565c0, 0x2e7d6b,
     0xf2c14e, 0x8e44ad, 0xe67e22];
   let i = 0;
+  const add = (axis, road, along, side) => stops.push({
+    axis, road, side, len: 6, depth: 1.6, roofY: 2.62,
+    x: axis === 'v' ? road + side * 9.6 : along,
+    z: axis === 'v' ? along : road + side * 9.6,
+    adColor: adColors[i++ % adColors.length] });
   for (const z of [-150, -90, -30, 30, 90, 150])
-    for (const side of [-1, 1])
-      stops.push({ x: side * 9.6, z, side, len: 6, depth: 1.6,
-        roofY: 2.62, adColor: adColors[i++ % adColors.length] });
+    for (const side of [-1, 1]) add('v', 0, z, side);
+  for (const x of [-150, -90, -30, 30, 90, 150])
+    for (const side of [-1, 1]) add('h', 60, x, side);
+  for (const x of [-150, -90, -30, 30, 90, 150]) add('h', -180, x, 1);
   return stops;
 }
-
 export function validatePlacement(plan) {
   const violations = [];
   const solids = plan.buildings.map(b => b.rect);
@@ -4483,35 +4489,30 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   }
 
   // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
-  // 15 صندوقًا/موقف (4 قوائم، سقف+حافة، ظهر، جانبان، مقعد+ظهره،
-  // لوحة إعلان، عمود يافطة+لوحتها) = 180 صندوقًا، بلا مصدّمات
-  // (الرصيف نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر).
+  // 15 صندوقًا/موقف × 30 = 450 صندوقًا، بلا مصدّمات (الرصيف
+  // نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر). إحداثيات
+  // محلية: u على طول الطريق، v بعيدًا عنه (الموجب = الظهر).
   for (const st of planBusStops()) {
-    const bx = st.x, backX = bx + st.side * .74, frontX = bx - st.side * .74;
     const steel = new THREE.Color(0x37474f);
-    for (const dz of [-2.8, 2.8]) for (const px of [frontX, backX]) {
-      pushTrim(M(px, 1.31, st.z + dz, .09, 2.62, .09), steel); busStopBoxes++;
-    }
-    pushTrim(M(bx, st.roofY, st.z, 1.9, .09, 6.4),
-      new THREE.Color(0x2e7d6b)); busStopBoxes++; // سقف أخضر
-    pushTrim(M(frontX - st.side * .12, st.roofY - .16, st.z, .06, .34, 6.4),
-      new THREE.Color(0xf4efe2)); busStopBoxes++; // حافة بيضاء تُقرأ من الطريق
-    pushTrim(M(backX, 1.45, st.z, .05, 1.9, 5.6),
-      new THREE.Color(0x7fb3b0)); busStopBoxes++; // ظهر زجاجي مزرقّ
-    for (const dz of [-2.8, 2.8]) {
-      pushTrim(M(bx, 1.45, st.z + dz, 1.5, 1.9, .05),
-        new THREE.Color(0x9fc6c2)); busStopBoxes++; // جانبان
-    }
-    pushTrim(M(bx + st.side * .35, .62, st.z, .55, .08, 4.6),
-      new THREE.Color(0x8d6e63)); busStopBoxes++; // مقعد خشبي
-    pushTrim(M(bx + st.side * .62, .95, st.z, .06, .55, 4.6),
-      new THREE.Color(0x6d4c41)); busStopBoxes++; // ظهر المقعد
-    pushTrim(M(backX - st.side * .06, 1.5, st.z + 1.9, .04, 1.5, 1.5),
-      new THREE.Color(st.adColor)); busStopBoxes++; // لوحة إعلان ملونة
-    const signZ = st.z - 3.6;
-    pushTrim(M(frontX, 1.5, signZ, .07, 3.0, .07), steel); busStopBoxes++;
-    pushTrim(M(frontX, 2.85, signZ, .05, .62, .62),
-      new THREE.Color(0x1565c0)); busStopBoxes++; // يافطة موقف زرقاء
+    const B = (u, v, y, su, sy, sv, color) => {
+      pushTrim(st.axis === 'v'
+        ? M(st.x + st.side * v, y, st.z + u, sv, sy, su)
+        : M(st.x + u, y, st.z + st.side * v, su, sy, sv), color);
+      busStopBoxes++;
+    };
+    for (const u of [-2.8, 2.8]) for (const v of [-.74, .74])
+      B(u, v, 1.31, .09, 2.62, .09, steel); // 4 قوائم
+    B(0, 0, st.roofY, 6.4, .09, 1.9, new THREE.Color(0x2e7d6b)); // سقف أخضر
+    B(0, -.86, st.roofY - .16, 6.4, .34, .06,
+      new THREE.Color(0xf4efe2)); // حافة بيضاء تُقرأ من الطريق
+    B(0, .74, 1.45, 5.6, 1.9, .05, new THREE.Color(0x7fb3b0)); // ظهر زجاجي
+    for (const u of [-2.8, 2.8])
+      B(u, 0, 1.45, .05, 1.9, 1.5, new THREE.Color(0x9fc6c2)); // جانبان
+    B(0, .35, .62, 4.6, .08, .55, new THREE.Color(0x8d6e63)); // مقعد خشبي
+    B(0, .62, .95, 4.6, .55, .06, new THREE.Color(0x6d4c41)); // ظهر المقعد
+    B(1.9, .68, 1.5, 1.5, 1.5, .04, new THREE.Color(st.adColor)); // إعلان
+    B(-3.6, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة
+    B(-3.6, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
     busStops++;
   }
   // حجلة مرسومة على بلاطة الكورنيش (حياة مدينة، شريحة أداء+مدينة):
