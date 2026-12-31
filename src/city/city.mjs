@@ -3867,8 +3867,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
       // يافطة عمودية (سماح) لأنواع خدمية تُقرأ من امتداد الرصيف: لوحة
-      // مربعة .8x.8م بارزة .8م عن الواجهة، قاعها 2.35م (خلوص مشاة >2.2م)
-      // وقمتها 3.15م تحت عارضة الواجهة (قاعها 3.22م) والمظلة (3.31م) وقاع اليافطة الأفقية (3.66م)؛ خُفضت 10سم 17:00 لأن قمتها وذراعها كانا مقصوصين بالعارضة.
+      // .8x.72م بارزة .8م عن الواجهة، قاعها 2.43م أي خلوص 2.25م فوق سطح
+      // الرصيف (.18م) فيعدّي معيار المشاة 2.2م بهامش 5سم، وقمتها 3.15م
+      // تحت عارضة الواجهة (قاعها 3.22م) وقاع اليافطة الأفقية (3.66م)؛
+      // قُصّرت 8سم 17:15 (كانت .8م قاعها 2.35م = خلوص 2.17م فقط فوق
+      // الرصيف) بعد نقد توحة seq1109، وضغط النص الرأسي 10% معلن.
       // نفس الـMesh والأطلس والـtint: صفر draw calls، +24 مثلثًا للمحل
       // (لوحة + ذراع تثبيت) لأنواع مختارة فقط لا كل المحلات.
       if (BLADE_KINDS.has(sg.kind)) {
@@ -3881,7 +3884,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const qb = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
         const boxes = [
-          { x: cx, y: 2.75, z: cz, sx: .8, sy: .8, sz: .09, blade: true },
+          { x: cx, y: 2.79, z: cz, sx: .8, sy: .72, sz: .09, blade: true }, // قاع 2.43 (خلوص 2.25 فوق الرصيف) وقمة 3.15
           { x: cx, y: 3.17, z: cz, sx: .84, sy: .05, sz: .05, blade: false }, // ذراع: بطنه 3.145 داخل قمة اللوحة 3.15 بـ5مم، وقمته 3.195 تحت قاع العارضة 3.22 بـ25مم (سماح 17:00)
         ];
         for (const bx of boxes) {
@@ -5225,7 +5228,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     landmarkBoxes, landmarkTris: landmarkBoxes * 10,
     shopDisplays, shopDisplayTris: shopDisplays * 40, minaretH: MOSQUE.minaret.h,
 
-    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladeArmTopY: 3.195, identityFlatSegs, // 17:00 تحت قاع العارضة 3.22
+    shopBladeSigns, shopBladePanelTopY: 3.15, shopBladePanelBottomY: 2.43, shopBladeArmTopY: 3.195, identityFlatSegs, // 17:00 تحت قاع العارضة 3.22
     // عمق واجهة r199 في Mesh المباني القائم (صفر draws، يظهر Low)
     facadeDepthItems: facadeDepth.items.length,
     facadeDepthCornices: facadeDepth.cornices,
