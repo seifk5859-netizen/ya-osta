@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r218-2026-12-31';
+const BUILD = 'r219-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -146,7 +146,7 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
   if (cached) return cached;
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
-    if (response.ok) cacheOk(event, cacheKey, response);
+    /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
     return response;
   } catch (err) {
     return fetchWithTimeout(request, FALLBACK_TIMEOUT_MS);
@@ -159,23 +159,25 @@ self.addEventListener('install', (event) => {
   // بموديولات قديمة. نجلب الكل أولًا، ولو أي ملف فشل/اتأخر لا يدخل الكاش
   // شيء ويبقى الـSW القديم شغالًا بنسخته المتسقة.
   event.waitUntil((async () => {
-    const fetched = await Promise.all(CORE.map(async (url) => {
-      const response = await fetchWithTimeout(url, INSTALL_TIMEOUT_MS);
-      if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status);
-      return [url, response];
-    }));
+    const OPTIONAL217 = /\.(?:webp|png|jpg|jpeg|svg|ico|woff2?|ttf)$/i; // r219 ملف اختياري واحد بطيء/مفقود كان يقفل التحديث للأبد بصمت ويعيد تحميل 64 ملفًا كل فتح
+    const fetched = (await Promise.all(CORE.map(async (url) => {
+      try { const response = await fetchWithTimeout(url, INSTALL_TIMEOUT_MS);
+        if (!response.ok) throw new Error('precache failed: ' + url + ' ' + response.status);
+        return [url, response];
+      } catch (err) { if (OPTIONAL217.test(url)) return null; throw err; }
+    }))).filter(Boolean);
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));
     } catch (err) {
-      await caches.delete(CACHE).catch(() => {});
-      throw err;
+      throw err; /* r219 فشل put كان يمسح الكاش الحي كله فيموت الأوفلاين */
     }
     try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'default'); if (three.ok) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
     // r207 بلا skipWaiting: الاستلام الفوري وسط تحميل يخلط كود ذاكرة قديم بكاش بناء جديد؛ الجديد ينتظر إغلاق التبويبات
   })());
 });
 
+self.addEventListener('message', (event) => { if (event.data === 'SKIP_WAITING') self.skipWaiting(); }); /* r219 تفعيل تحديث بطلب صريح من الصفحة بس، لا استلام وسط تحميل */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()

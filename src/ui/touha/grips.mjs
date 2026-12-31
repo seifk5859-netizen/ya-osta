@@ -26,7 +26,7 @@ export const GRIP_POSES = {
   door:     { thumb: 0.35, index: 0.70, middle: 0.75, ring: 0.80, pinky: 0.85, spread: 0.06, wrist: -0.10, opposition: 0.35 }, // خطاف أصابع خلف مقبض باب والإبهام فوقه، لا معارضة قبضة كاملة
   steering: { thumb: 0.70, index: 0.80, middle: 0.85, ring: 0.88, pinky: 0.82, spread: 0.05, wrist: 0.10, opposition: 0.55 },
   gear:     { thumb: 0.45, index: 0.72, middle: 0.76, ring: 0.80, pinky: 0.78, spread: 0.08, wrist: -0.15, opposition: 0.60 },
-  bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05, opposition: 0.70 },
+  bag:      { thumb: 0.35, index: 0.62, middle: 0.68, ring: 0.72, pinky: 0.78, spread: 0.02, wrist: -0.05, opposition: 0.35 }, /* r219 قبضة جركن كانت قبضة مغلقة 255 درجة لا خطاف حمل */
   tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
   key:      { thumb: 0.38, index: 0.35, middle: 0.38, ring: 0.78, pinky: 0.85, spread: 0.04, wrist: 0.10, opposition: 0.90 }, // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
   // r131: قبضة جادون موتوسيكل — أصابع ملفوفة على قبضة مطاطية
@@ -783,7 +783,7 @@ export function phoneThumb(t, opts = {}) {
   const r = Math.max(0.05, Math.min(0.095, radStart + (radEnd - radStart) * k)); // سقف طول إبهام تشريحي: موبايل كبير يحتاج إعادة مسك لا تمدد
   const tip = { x: cmc.x + r * Math.cos(a), y: cmc.y + r * Math.sin(a) };
   const opposition = 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) - 0.30 * k; // يبدأ من وضعية phone نفسها: لا قفزة إبهام لحظة بدء المسح
-  const pose = { ...GRIP_POSES.phone, thumb: 0.55 + 0.10 * Math.sin(Math.PI * clamp01(t)), opposition: 0.85 + 0.10 * Math.sin(Math.PI * clamp01(t)) }; // r69 نهاية المسح = وضعية phone بلا قفزة
+  const pose = { ...GRIP_POSES.phone, thumb: 0.55 + 0.10 * Math.sin(Math.PI * clamp01(t)), opposition }; /* r219 معارضة محسوبة ثم مرمية: الراجع يطابق المحسوب */ // r69 نهاية المسح = وضعية phone بلا قفزة
   const reachedBoth = radStart <= 0.095 + 1e-9 && radEnd <= 0.095 + 1e-9 && radStart >= 0.05 && radEnd >= 0.05; // البداية والنهاية: سقف الطول يقطع أيهما
   return { tip, cmc, opposition: pose.opposition, pose, angles: fingerAngles(pose), reached: reachedBoth && width >= 0.045, needsRegrip: !reachedBoth || width < 0.045 }; // r69 موبايل أصغر من 45مم يحتاج إعادة مسك معلنة // موبايل كبير: علم صريح لا توقف صامت
 }

@@ -15,7 +15,7 @@ export function createHeroState() {
 // جري 1.25م/3.4 خطوة/ث — أرقام بشرية، والمضيف يستعملها لثني الركبة/الصوت.
 export function strideLengthFor(speed) {
   const s = Number.isFinite(speed) ? Math.max(0, speed) : 0;
-  return Math.min(1.3, Math.max(0.45, 0.45 + 0.19 * s));
+  const base217 = Math.min(1.3, Math.max(0.45, 0.45 + 0.19 * s)); return s > 0.05 ? Math.min(base217, Math.max(0.12, s / 0.9)) : base217; /* r219 مشية تناظرية بطيئة: خطوات عملاقة بالتصوير البطيء، إيقاع أدنى 0.9 خطوة/ث */
 }
 // المسكة ليست زينة: موبايل في اليد يبطّئ ويمنع الجري، شنطة/صينية تمنع الجري،
 // ودركسيون/فتيس يعني البطل قاعد في العربية فلا مشي أصلًا.
@@ -517,7 +517,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (gl > 1e-9) { const nx = gx / gl, nz = gz / gl, dn = dx * nx + dz * nz;
         const tx = dx - dn * nx, tz = dz - dn * nz;
         const tMag208 = Math.hypot(tx, tz); const useTx208 = tMag208 > 0.05 ? tx : -nz * 0.3 * target * (state.turnRate < 0 ? -1 : 1); const useTz208 = tMag208 > 0.05 ? tz : nx * 0.3 * target * (state.turnRate < 0 ? -1 : 1); /* r208 قطر 45° على ركن محدب: مماسية صفر فتعلّق أبدي؛ كسر تعادل مماسي */
-        if (totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { const tx = useTx208, tz = useTz208;
+        const corner219 = tMag208 > 0.05 || totalDepth(boxes, state.x - nz * 0.4, state.z + nx * 0.4, 1e-4) !== totalDepth(boxes, state.x + nz * 0.4, state.z - nx * 0.4, 1e-4); if (corner219 && totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { /* r219 دفع مستقيم في حائط مسطح كان انجرافًا جانبيًا أبديًا: مساعدة ركن لركن حقيقي بس */ const tx = useTx208, tz = useTz208;
           const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * step; // r72 لا قفزة سرعة لحظية من مساعدة الركن
           const k = dvm > cap ? cap / dvm : 1; state.vx += dvx * k; state.vz += dvz * k;
           { const swept213 = Math.hypot(state.vx, state.vz) * step; const k213 = Math.max(0, Math.min(0.75, 1 - swept213 / Math.max(1e-6, target * step))); state.x += state.vx * step * k213; state.z += state.vz * step * k213; } /* r214 انزلاق حائط بسرعة 1.75×: sweepAxis حرّك مماسيًا والمساعدة أضافت 0.75 فوقها فخطوة قدم واحدة على 2.5م */ } } }

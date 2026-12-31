@@ -38,7 +38,7 @@
   #phoneBtn,#pauseBtn,#start button,#pause button,#phone button{touch-action:manipulation} /* r82 دوسة مزدوجة بوز/موبايل لا تزوّم الصفحة */
   #objective{top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
     border-radius:18px;padding:9px 20px;font-size:calc(16px*var(--tp-text,1));line-height:1.35;font-weight:700;white-space:normal;overflow-wrap:break-word;text-align:center;max-width:min(560px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px)) /* objStack120 حبة الهدف كانت nowrap+ellipsis وخطها ثابت لا يكبر مع خط الوصول: أطول هدف (~55 حرف) يتقص على واسع ضيق/بلا لمس، وخط 1.3 يسيب أهم تعليمة أصغر نص؛ دلوقتي تلتف وتكبر زي التوست/سبب الوقوف */}
-  #dialogue{z-index:11;bottom:calc(154px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
+  #dialogue{font-size:calc(17px*var(--tp-text,1));z-index:11;bottom:calc(154px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
     font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;opacity:0;border:1px solid #fff3} /* liveRegion101 منطقة إعلان حية بـdisplay:none تخرج من شجرة الوصول فإعلانها غير مضمون */
   #dialogue b{color:#ffd54f}
   #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#10151ad9; /* r76 تباين عداد فوق مشهد فاتح */border-radius:50%;width:92px;min-height:92px;height:auto;padding:7px 5px;display:flex;flex-direction:column; /* gearFit119 العداد كان دايرة ثابتة 104/82: أطول سطر غيار (كم/ساعة · 1 · محرك مطفي · فرامل يد) عند خط 1.3 يفيض فوقها وتحتتها؛ الارتفاع يتمدد بيضاويًا لفوق بدل قص النص، والعرض ثابت فلا يركب عنقود اللمس في landscape */
@@ -261,8 +261,8 @@
      هدف تحت صف الموبايل/البوز، وبداية أصغر. ديسكتوب >640 بلا تغيير. */
   @media (max-width:640px) and (min-height:421px){
     #top{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));min-width:128px;max-width:128px;padding:6px 8px;border-radius:12px}
-    #top .row{font-size:calc(12.5px*var(--tp-text,1));line-height:1.45}
-    #top .stat{font-size:calc(12px*var(--tp-text,1));line-height:1.4}
+    #top .row{font-size:calc(12.5px*min(var(--tp-text,1),1.15));line-height:1.45} /* r217 خط وصول 1.3 كان يمد لوحة الفلوس فوق بانر العرض 26-74px لحظة القرار */
+    #top .stat{font-size:calc(12px*min(var(--tp-text,1),1.15));line-height:1.4}
     #phoneBtn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));min-height:48px;padding:8px 10px;font-size:14px;border-radius:12px}
     #pauseBtn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(118px + env(safe-area-inset-left,0px));min-width:48px;min-height:48px;border-radius:12px}
     #objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));transform:none;max-width:min(150px,44vw) /* r197 زر اللوج 64-112 كان يغطي حبة الهدف كلها */;padding:6px 10px;font-size:calc(13px*var(--tp-text,1));line-height:1.4;border-radius:12px}
@@ -394,7 +394,7 @@
 @media (max-width:640px) and (min-height:421px){ /* r207 عدسات بورتريه */
  #driveRadioBtn{left:calc(174px + env(safe-area-inset-left,0px));top:calc(64px + env(safe-area-inset-top,0px));width:48px;max-width:48px;overflow:hidden}
  body #touha-phone{padding-top:56px;max-height:min(262px,max(190px,calc(100dvh - 453px)))} /* r214 بورتريه قصير 480 كان سقفه 27px أقل من الحشو فاللوحة تنهار */ body #touha-phone.tp-mounted{padding-top:14px} /* r214 المثبت كان يهدر 46px حشو زر اللوج وهو أسفل اليمين */ /* r208 خصوصية أعلى: ستايل hud المحقون بعده كان يمسح الحشو والسقف فاللوحة تركب اللوج والعداد */
- body #touha-steer-hint{left:148px;max-width:124px} /* r208 نفس الكاسكيد الميت، وعرض 124 لا يركب المينيماب */
+ body #touha-steer-hint{left:148px;max-width:124px} body:has(#touha-offer:not([hidden]),#touha-jobstrip:not([hidden])) #touha-steer-hint{display:none} /* r217 تلميح التوجيه كان يرسم فوق نص البانر/الشريط */ @media (max-width:359px){body #touha-steer-hint{max-width:84px} #top{min-width:96px;max-width:96px}} /* r217 عند 320 زر الراديو كان يركب لوحة الفلوس 38px والتلميح يركب المينيماب */ /* r208 نفس الكاسكيد الميت، وعرض 124 لا يركب المينيماب */
  body #start .card{padding-bottom:90px;scroll-padding-bottom:76px} /* r214 الحشو السفلي كان ميتًا: اختصار padding في hud المحقون بعده يمسحه فآخر المحتوى تحت زر البدء اللاصق */
 }
 @media (max-height:420px){ /* r207 عدسة لاندسكيب قصير */
@@ -1200,7 +1200,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r218 · 2026-12-31'; // r218 فوق r217: كشف تنبؤي بدري لماشي داخل ممر العربية قبل دخوله هامش 1م فلا تجميد طوارئ في العبور العادي (seq1066)
+const BUILD_STAMP = 'build r219 · 2026-12-31'; // r219 فوق r218 (r217/r218 اتاخدتا أثناء الجولة): بنزين+فرامل لمس لا يرجع، مفتاح ورا بوز ميت لحد الرفع، بانر تحت لوحة الموبايل بموضعها الحقيقي، سلانسيه مسموع على سماعة موبايل، عرض مجمد عند موت البطارية زي الاستعادة، حائط مسطح بلا انجراف جانبي (seq948)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3109,12 +3109,12 @@ function handleOfferResult(r) {
       const boardingMesh = rideAnim?.kind === 'board';
       prepGoalHoldUntil162 = Date.now() + 20000; clearPassenger(); if (wasDropoff && !wasDelivery && !boardingMesh) startAlighting(alightAt); // إلغاء أثناء قفل الباب: جسم الركوب نفسه يخرج راجعًا، لا جسم قاعد مكرر // r69 إلغاء وراكب راكب: ينزل عند الباب لا يتبخر // r72 طلب دليفري ملغي لا جسم ينزل
       const svC = persist(); schedulePassengerOffer(3); toastSaved(svC, wasDelivery ? 'اتلغى طلب الدليفري — مستني عرض تاني 📦' : 'اتلغى الطلب — مستني راكب تاني 🚖'); }
-    else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; restoredOfferPending = false; schedulePassengerOffer(3); toast(offerGoneToast167('اتلغى العرض 🚖')); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد // r167 ورجوع المعاينة/التدريب معلن
+    else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; restoredOfferPending = false; persist(); schedulePassengerOffer(3); /* r217 رفض/إلغاء بلا حفظ فوري كان يبعث العرض المرفوض بعد قتل التبويب */ toast(offerGoneToast167('اتلغى العرض 🚖')); } // r80 إلغاء عرض معلق كان يسيب المرشح عالقًا فتقفل العروض للأبد // r167 ورجوع المعاينة/التدريب معلن
     return;
   }
   if (!offerCandidate || !sameId84(offerCandidate.offerId)) return; // r207 نتيجة مجهولة/مكررة: تجاهل كامل، كانت تمسح مرشحًا حيًا وتلغي شغلانة مقبولة
   if (r?.accepted) { const passenger = offerCandidate; offerCandidate = null; restoredOfferPending = false; revealPassenger(passenger); const saved197 = persist(); window.__yaDiag?.log('GOAL', 'offer accepted kind=' + (passenger.kind || 'job') + ' name=' + (passenger.name || passenger.shopName || '-') + ' dest=' + (passenger.dest || '-') + ' saved=' + saved197); toastSaved(saved197, passenger.kind === 'delivery' ? `قبلت طلب دليفري من ${passenger.shopName} 📦 روح استلمه — ده هدفك دلوقتي` : `قبلت راكب: ${passenger.name} رايح ${passenger.dest} 🚖 روح استلمه — ده هدفك دلوقتي`); } // r197 قبول معلن بنوعه ومحفوظ فورًا، لا استبدال هدف صامت // r67
-  else { offerCandidate = null; offerAge = 0; restoredOfferPending = false; schedulePassengerOffer(4); toast(offerGoneToast167(r?.expired ? 'العرض راح عليك ⏰' : 'رفضت العرض ❌')); } // رفض/انتهاء فعلي: لا راكب مكشوف، والمعاينة/التدريب يرجعان معلنين (r167 الانتهاء كان يتلبس «رفضت»)
+  else { offerCandidate = null; offerAge = 0; restoredOfferPending = false; persist(); schedulePassengerOffer(4); /* r217 انتهاء/رفض محفوظ فورًا زي القبول */ toast(offerGoneToast167(r?.expired ? 'العرض راح عليك ⏰' : 'رفضت العرض ❌')); } // رفض/انتهاء فعلي: لا راكب مكشوف، والمعاينة/التدريب يرجعان معلنين (r167 الانتهاء كان يتلبس «رفضت»)
 }
 function setBeacon(pos, color) {
   beacon.visible = true; beaconRing.visible = true;
@@ -3143,7 +3143,9 @@ function toast(text) {
   else t.textContent = text; // liveClear108 نفس التوست مرتين كان بلا طفرة نص فلا يُعلن لقارئ الشاشة، وتوست أحدث في نفس الفريم لا يطمسه المكرر
   clearTimeout(toastTimer); const toastTick112 = () => { if (document.hidden) { toastTimer = setTimeout(toastTick112, 500); return; } t.style.opacity = '0'; t.textContent = ''; }; toastTimer = setTimeout(toastTick112, 3400); // toastPause112 التوست فوق الاستراحة (z21>19) والبداية (20) دلوقتي فينتهي بمعاده وهو متشاف، وتأجيله طول الاستراحة كان هيغطي بطاقتها للأبد؛ التأجيل للصفحة المخفية بس /* liveClear108 الاختفاء بـopacity بس كان يسيب نصًا قديمًا في منطقة الإعلان الحية يقرأ كأنه الحالي */
 }
-const TAB_ID = (() => { try { const old187 = sessionStorage.getItem('ya-tab-id187'); if (old187) return old187; const id187 = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('ya-tab-id187', id187); return id187; } catch { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; } })(); // r187 هوية التبويب تعيش reload نفس التبويب: تحديث build يعيد التحميل فكان التبويب الوحيد يبان «تبويب تاني» لنفسه ويحجب أزراره
+let TAB_ID = (() => { try { const old187 = sessionStorage.getItem('ya-tab-id187'); if (old187) return old187; const id187 = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('ya-tab-id187', id187); return id187; } catch { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; } })(); // r187 هوية التبويب تعيش reload نفس التبويب: تحديث build يعيد التحميل فكان التبويب الوحيد يبان «تبويب تاني» لنفسه ويحجب أزراره
+const TAB_INST217 = Math.random().toString(36).slice(2, 10); // r217 تكرار التبويب ينسخ sessionStorage فتبويبان مالكان معًا للأبد: nonce مستند + BroadcastChannel يكشف التكرار فيولد هوية جديدة قبل أول ملكية، والـreload لا يجد رادًا فيحتفظ بهويته
+try { const bc217 = new BroadcastChannel('ya-tab217'); bc217.onmessage = e => { if (e.data?.tabId === TAB_ID && e.data?.inst && e.data.inst !== TAB_INST217) { if (e.data.ping) bc217.postMessage({ tabId: TAB_ID, inst: TAB_INST217 }); else if (!game.started) { TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; try { sessionStorage.setItem('ya-tab-id187', TAB_ID); } catch {} refreshTabOwnership157?.(false); } } }; bc217.postMessage({ tabId: TAB_ID, inst: TAB_INST217, ping: true }); } catch {}
 const cleanRev = v => { const n = rawNum(v); return n >= 0 ? Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER - 2) : 0; }; // r67 سقف مشبع كان يخلي تبويبًا قديمًا يطمس أحدث بلا stale // Infinity عند السقف لا صفر يطمس تبويبًا حيًا // مستقبلي يشبع عند السقف لا يرجع صفر فيطمس تبويب حي // rev مشبع/مستقبلي: قاعدة جديدة بدل قفل حفظ للأبد بتوست تحديث لا يصلح شيئًا
 let saveRev = cleanRev(save.rev);
 let saveBaseRev = saveRev; // r60: rev عند التحميل؛ r157 يتعاد تأسيسه عند استعادة ملكية تبويب ميت بدل لاتش stale للأبد
@@ -3394,7 +3396,7 @@ function persist() {
     return false; }
 }
 const persistOnHide = () => { if (game.started || saveDirty) persist(); };
-addEventListener('pagehide', () => { persistOnHide(); let keep197 = false; try { keep197 = sessionStorage.getItem('ya-keep-owner197') === '1'; if (keep197) sessionStorage.removeItem('ya-keep-owner197'); } catch {} if (!keep197) releaseTabOwner157(); }); // r197 تحديث نقل الملكية يحتفظ بالمالك // reload نفس التبويب يستعيد الملكية فورًا لا يستنى انتهاء نبضة
+try { navigator.storage?.persist?.(); } catch {} /* r217 أصل github.io مشترك: طرد التخزين يمسح الحفظ والكاش معًا */ addEventListener('pagehide', () => { persistOnHide(); let keep197 = false; try { keep197 = sessionStorage.getItem('ya-keep-owner197') === '1'; if (keep197) sessionStorage.removeItem('ya-keep-owner197'); } catch {} if (!keep197) releaseTabOwner157(); }); // r197 تحديث نقل الملكية يحتفظ بالمالك // reload نفس التبويب يستعيد الملكية فورًا لا يستنى انتهاء نبضة
 document.addEventListener('visibilitychange', () => { if (document.hidden) persistOnHide(); else { refreshTabOwnership157(false); if (!saveStale) hideStaleTab167(true); } }); // r167 رجوع للتبويب يعيد رسم المدينة حتى لو الملكية ما اتقلبتش
 addEventListener('storage', e => {
   if (e.key === TAB_OWNER_KEY) { refreshTabOwnership157(false); return; } // مالك جديد حي يمنعنا، وتحرير/موت مالك يرجعنا
@@ -3888,7 +3890,7 @@ function renderNeighbor() {
    ونقرة قصيرة لا تقف عند رفع الصباع. */
 
 /* ============ التحكم ============ */
-const keys = {};
+const keys = {}; const deadKey217 = new Set(); addEventListener('keyup', e => deadKey217.delete(e.code));
 const inputState163 = () => 'keyGas=' + !!(keys.ArrowUp || keys.KeyW) + ' touchGas=' + !!touch?.gas +
   ' keyBrake=' + !!(keys.ArrowDown || keys.KeyS) + ' touchBrake=' + !!touch?.brake +
   ' started=' + game.started + ' paused=' + gamePaused + ' phoneOpen=' + !!slice?.phoneOpen + ' mode=' + heroMode;
@@ -3936,7 +3938,7 @@ function syncPauseDrive197() { // r197 حالة الفتيس/الراديو ال
   // r199 نفس الحالة على زري القيادة الظاهرين، كتابة عند التغير بس
   const dg = $('driveGearboxBtn'), dr = $('driveRadioBtn');
   const dgTxt = gearboxMode === 'manual' ? `🕹️ ${manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : manualGear}` : `⚙️ ${player.speed < -0.1 || reverseIntent170 ? 'R' : 'D' + Math.min(5, Math.max(1, vehicle.gear || 1))}`; /* r214 زر الفتيس كان ثابت D والعداد يقول D3/R: زران بغيارين مختلفين */
-  if (dg && dg.textContent !== dgTxt) dg.textContent = dgTxt;
+  if (dg && dg.textContent !== dgTxt) dg.textContent = dgTxt; if (dg) { dg.setAttribute('aria-label', gearboxMode === 'manual' ? `الفتيس: مانويل غيار ${manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : manualGear} — دوس لأوتوماتيك` : `الفتيس: أوتوماتيك ${player.speed < -0.1 || reverseIntent170 ? 'R' : 'D' + Math.min(5, Math.max(1, vehicle.gear || 1))} — دوس لمانويل`); dg.setAttribute('aria-pressed', String(gearboxMode === 'manual')); } /* r217 زر فتيس القيادة كان صامت الحالة لقارئ الشاشة */
   const radio199 = slice?.settings?.radio ?? 'off';
   const drTxt = radio199 === 'off' ? '📻 🔇' : '📻 🔊'; /* r214 اسم المحطة كان مقصوصًا دائمًا في زر 48px: الاسم في aria والتوست */ if (dr) dr.setAttribute('aria-label', `راديو العربية: ${RADIO_LABEL197[radio199] ?? 'مقفول'} — دوس للتبديل`);
   if (dr && dr.textContent !== drTxt) dr.textContent = drTxt;
@@ -3977,7 +3979,7 @@ addEventListener('keydown', e => {
     return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return; /* lensFix151 اختصارات متصفح كانت تنزّل البطل/تشد فرامل يد من ورا Ctrl+F/Space */
   if (e.code !== 'Escape' && e.target?.closest?.('input,select,textarea,[contenteditable]')) return; // r170 كتابة/اختيار إعدادات لا يسوق ولا يمشي بالحروف والأسهم
-  const was163 = !!keys[e.code]; if (game.started && !gamePaused) keys[e.code] = true; /* r208 مفتاح مضغوط ورا استراحة/قبل البدء كان يتسجل ويشتغل عند الفك */
+  const was163 = !!keys[e.code]; if ((!game.started || gamePaused || saveStale) && !e.repeat) deadKey217.add(e.code); if (game.started && !gamePaused && !saveStale && !deadKey217.has(e.code)) keys[e.code] = true; /* r217 مفتاح اتداس ورا بوز/stale ولسه ممسوك كان يسوق بالـrepeat عند الفك عكس قصد r208: ميت لحد الرفع */ /* r208 مفتاح مضغوط ورا استراحة/قبل البدء كان يتسجل ويشتغل عند الفك */
   if (!was163 && ['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code)) logInput163('key-down ' + e.code); // r156 repeat دليل إن الصباع لسه نازل: تصفير المفاتيح عند نزول/ركوب/استراحة كان يقتل بنزين/مشي ممسوكًا للأبد لأن repeat كان يُتجاهل (سرعة0 رغم الضغط) — الأفعال الحافية لسه !e.repeat تحت
   if (game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && (e.code !== 'Space' || (heroMode === 'drive' && !(e.target?.closest?.('button,input,select,textarea,[contenteditable]'))))) e.preventDefault(); /* lensFix151 */ /* lensFix148 Space على الرجلين تفعّل الزر المركّز، لا تُبلع بلا فعل */ // r84 قبل البدء/الاستراحة: Space يفعّل الزر المركّز والأسهم تمرّر البطاقة، والمنع للعب بس
   if (e.code === 'Escape' && !e.repeat && !slice?.phoneOpen) { togglePause(); return; } // r72 Esc استراحة/رجوع، والموبايل المفتوح له قفله
@@ -5704,7 +5706,7 @@ function step(dt) {
     const signal163 = hazard ? 2 : (!foot && game.started ? turnSignal163 : 0); // انتظار الركوب يغلب الغماز اليدوي مؤقتًا ولا يمسحه
     const blink = !!signal163 && signalBlink(performance.now() / 1000);
     player.mesh.userData.setIndicator?.(signal163, blink);
-    if (blink !== !!window.__indBlinkPrev && signal163 && !gamePaused && game.started)
+    if (blink !== !!window.__indBlinkPrev && (signal163 || window.__indBlinkPrev) && !gamePaused && game.started) /* r217 إلغاء الغماز وهو منور كان يبلع تكة الفصل */
       slice?.sfx?.(blink ? 'indicatorOn' : 'indicatorOff'); // r183 تاك على فصل اللمبة نفسه لا مجدولًا بعد 95ms واللمبة منوّرة
     window.__indBlinkPrev = blink; }
   headlight.position.set(player.pos.x, 0.68, player.pos.z); // ارتفاع فانوس سيدان حقيقي
@@ -6492,7 +6494,7 @@ onResize(); // بورتريه من أول تحميل لا بعد أول تدوي
     });
     addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-        .then((reg) => reg.update())
+        .then((reg) => { reg.update(); setInterval(() => reg.update().catch(() => {}), 1800000); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); const upd217 = () => { if (reg.waiting && navigator.serviceWorker.controller && !document.getElementById('yaUpd217')) { const b = document.createElement('button'); b.id = 'yaUpd217'; b.type = 'button'; b.textContent = '🔄 في تحديث جاهز — دوس للتحديث'; b.style.cssText = 'position:fixed;inset-inline-start:12px;bottom:12px;z-index:99999;min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #ffd54f;background:#17202b;color:#fff;font:700 14px system-ui'; b.onclick = () => { reg.waiting?.postMessage('SKIP_WAITING'); setTimeout(() => location.reload(), 400); }; document.body.appendChild(b); } }; reg.addEventListener?.('updatefound', () => setTimeout(upd217, 3000)); upd217(); }) /* r217 تحديث لا يصل لتبويب عايش: فحص دوري وعند الرجوع وزر تحديث جاهز */
         .catch((err) => { console.warn('service worker registration failed', err); document.documentElement.dataset.swError = '1'; });
     });
   }

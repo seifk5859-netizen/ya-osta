@@ -196,11 +196,11 @@ function attachTouhaUiInner(opts = {}) {
     if (wasOpenR && !phone.open && batteryDead(phone)) deathPending = true;
   };
   const announceDeath = () => { if (!deathPending) return; saveLocal(true, true, []); if (!batteryDead(phone)) { deathPending = false; return; } deathPending = false; // r70 شحن تبويب آخر في المخزن قبل إعلان الموت لا يقتل العرض
-    const lost = phone.offer, lostNext = phone.nextOffer; phone.offer = null; phone.nextOffer = null; phone.dead = true; phone.open = false; // إعلان الموت يقفل فعلًا قبل callbacks، لا إعلان تاني في resync الجاي
+    const lost = null, lostNext = null; phone.dead = true; phone.open = false; /* r219 موت البطارية كان يقتل العرض الحالي والمنتظر عكس تجميد phone-state والاستعادة بعد reload: العرض يتجمد لحد الشحن والبانر مخفي وهو ميت */ // إعلان الموت يقفل فعلًا قبل callbacks، لا إعلان تاني في resync الجاي
     safe(() => onToggle?.(false));
-    if (audible()) safe(() => toast?.('الموبايل فصل شحن 🪫 اشحنه في العربية')); else pendingAlerts145.death = true; /* alertSuspend145 موت أثناء التعليق: توست الفصل يستنى الرجوع ولو اتشحن قبلها يتلغي */
-    if (lost) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lost }));
-    if (lostNext) safe(() => onOffer?.({ ok: false, expired: true, accepted: false, reason: 'battery_dead', offer: lostNext }));
+    if (audible()) safe(() => toast?.('الموبايل فصل شحن 🔋 اشحنه في العربية')); else pendingAlerts145.death = true; /* alertSuspend145 موت أثناء التعليق: توست الفصل يستنى الرجوع ولو اتشحن قبلها يتلغي */
+    /* r219 لا إبلاغ انتهاء لعرض مجمد */
+    /* r219 منتظر لم يظهر قط لا يبلغ منتهيًا */
     saveLocal(); safe(persist); };
   let lastGearSoundAt = 0, lastGearDir = 0; let acc = 0, resetting = false, wasOpen = false, lowWarned = false, lastSyncAt = null, paused = false;
   let passNameRaw, passName = 'راكب', passDestRaw, passDest = 'مشوار';
@@ -231,7 +231,7 @@ function attachTouhaUiInner(opts = {}) {
   const flushPendingAlerts145 = () => { if (!audible() || destroyed) return; const p = pendingAlerts145;
     if (p.offerKey) { const k = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null; const want = p.offerKey; p.offerKey = null; if (k === want && !batteryDead(phone)) { safe(() => snd.notify?.('offer')); buzz([80, 40, 80]); } } /* alertSuspend145 عرض وصل/اترقى أثناء التعليق يرن عند الرجوع لو لسه هو الصالح، ولو خلص/اتحسم يتلغي */
     if (p.expired) { p.expired = false; safe(() => snd.sfx?.('expire')); safe(() => toast?.('العرض راح عليك ⏰')); }
-    if (p.death) { p.death = false; if (batteryDead(phone)) safe(() => toast?.('الموبايل فصل شحن 🪫 اشحنه في العربية')); }
+    if (p.death) { p.death = false; if (batteryDead(phone)) safe(() => toast?.('الموبايل فصل شحن 🔋 اشحنه في العربية')); }
     if (p.msg) { const m = p.msg; p.msg = null; if (!batteryDead(phone) && !(phone.open && phone.app === m.channel)) { safe(() => snd.notify?.(m.channel === 'family' ? 'family' : 'message')); safe(() => toast?.(m.text)); } }
     if (p.revive146) { p.revive146 = false; if (!batteryDead(phone)) safe(() => snd.sfx?.('success')); } /* actSuspend146 إحياء بالشحن أثناء التعليق صوته يستنى الرجوع ولو مات تاني يتلغي */
     if (p.jobSfx146) { const j = p.jobSfx146; p.jobSfx146 = null; safe(() => snd.sfx?.(j)); } /* actSuspend146 ركوب/قبض أثناء التعليق يصوّت عند الرجوع، والأحدث يطمس الأقدم */
@@ -298,7 +298,7 @@ function attachTouhaUiInner(opts = {}) {
       // ترتيب زمني: العروض تعيش لحد لحظة موت البطارية بالضبط، فخطوة كبيرة
       // تساوي تقسيمها — عرض ينتهي قبل الموت ينتهي طبيعي، والباقي يموت معاها.
       const openRate = phone.open ? BATTERY_DRAIN_OPEN : BATTERY_DRAIN_CLOSED;
-      const hiddenAvail = hiddenAccum + (suspendedSince !== null ? Math.max(0, (Date.now() - suspendedSince) / 1000) : 0);
+      hiddenAccum = Math.min(hiddenAccum, elapsed); /* r219 زمن إخفاء حقيقي كان يتسرب لخصم مستقبلي بمعدل مقفول وdt محاكاة: نحو 36% بطارية مجانية بعد إخفاء ساعة */ const hiddenAvail = hiddenAccum + (suspendedSince !== null ? Math.max(0, (Date.now() - suspendedSince) / 1000) : 0);
       let hiddenLeft = Math.min(elapsed, hiddenAvail);
       const consumeHidden = sec => { if (sec <= hiddenAccum) hiddenAccum -= sec;
         else { const rest = hiddenAvail - sec; hiddenAccum = 0; suspendedSince = suspendedSince !== null ? Date.now() - Math.max(0, rest) * 1000 : null; } };
@@ -313,7 +313,7 @@ function attachTouhaUiInner(opts = {}) {
       const openBefore = openPre, deadBefore = deadPre; // تحول خارجي (بطارية صفر من المضيف) يُلقط كتحول
       drainFor(first); if (first === deathIn && elapsed >= deathIn) { phone.battery = 0.05; phone.dead = true; phone.open = false; } // battLatch118 فاصلة عائمة عند اللاتش من الناحيتين: الموت يثبت عند 5% بالضبط لا 4.9999999% ولا فوقها
       if (elapsed > first) drainFor(elapsed - first); // خطوة كبيرة تساوي تقسيمها، والعروض تنتهي بزمنها الحقيقي
-      if (phone.battery <= 0.2 && phone.battery > 0.05 && !batteryDead(phone) && !lowWarned && audible()) { lowWarned = true; /* warnSuspend144 تحذير البطارية المنخفضة كان يتحرق أثناء التعليق: توست لا يُرى ولاتش يموت فالرجوع تحت 20% بلا تحذير لحد الشحن فوق 21%؛ دلوقتي يستنى الرجوع، والموت أثناء التعليق يغطيه زر اشحن وتوست الموت */ safe(() => snd.sfx?.('lowBattery')); safe(() => toast?.('بطارية الموبايل قربت تخلص 🪫 اشحنه في العربية')); } // تحذير قبل الموت لا بعده
+      if (phone.battery <= 0.2 && phone.battery > 0.05 && !batteryDead(phone) && !lowWarned && audible()) { lowWarned = true; /* warnSuspend144 تحذير البطارية المنخفضة كان يتحرق أثناء التعليق: توست لا يُرى ولاتش يموت فالرجوع تحت 20% بلا تحذير لحد الشحن فوق 21%؛ دلوقتي يستنى الرجوع، والموت أثناء التعليق يغطيه زر اشحن وتوست الموت */ safe(() => snd.sfx?.('lowBattery')); safe(() => toast?.('بطارية الموبايل قربت تخلص 🔋 اشحنه في العربية')); } // تحذير قبل الموت لا بعده
       if (phone.battery > 0.21) lowWarned = false; // شحنة قصيرة فوق حد التحذير تعيد تسليحه // بطارية الخلفية لا تموت من غياب طويل واحد
       try { game.battery = phone.battery; game.phoneDead = batteryDead(phone); } catch {} lastBattery = phone.battery; // r68 game مجمّد لا يرمي في sync
       if (!deadBefore && batteryDead(phone)) deathPending = true;
@@ -328,7 +328,7 @@ function attachTouhaUiInner(opts = {}) {
       const genC = resetGen; { let cur75 = null; try { cur75 = JSON.parse(store?.getItem?.('touha-phone-v1') ?? 'null'); } catch {} if (!batteryDead(phone) && cur75 && stamp(cur75.at) > lastSavedAt && saved01(cur75.battery) !== null && saved01(cur75.battery) <= 0.05) { saveLocal(true, true, []); announceDeath(); return phone.battery; } } resync(); announceDeath(); if (destroyed || genC !== resetGen) return phone.battery; // r75 شحن تبويب قديم لا يبعث موبايل قتله الحي، وشحن صريح فوق حفظ حي أحدث يكسب زي r36 // r68 reset داخل إعلان الموت: شحن قديم لا يسرّب للجديدة: لا شحن يبعث موبايل بعد التدمير ولا كتابة حفظ
       if (!((seconds === Infinity || seconds === 'Infinity') || (Number.isFinite(num(seconds, NaN)) && num(seconds, NaN) > 0))) return phone.battery; // شحن صفر/NaN لا يحفظ بلا شحن
       const wasDeadC = batteryDead(phone); const offerBeforeCharge = phone.offer; const expiredBeforeCharge151 = offerBeforeCharge && !(Number(offerBeforeCharge.expiresIn) > 0) ? offerBeforeCharge : null; const b = chargeBattery(phone, seconds); if (expiredBeforeCharge151 && phone.offer !== expiredBeforeCharge151) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: expiredBeforeCharge151 })); /* lensFix151 شحن كان يبتلع عرضًا منتهيًا بصمت فيعلق مرشح المضيف */ if (wasDeadC && !batteryDead(phone) && phone.battery <= 0.21) lowWarned = false; /* lensFix151 إحياء بشحنة صغيرة يعيد تسليح تحذير البطارية فلا موت تانٍ بلا إنذار */ if (wasDeadC && !batteryDead(phone)) { if (audible()) safe(() => snd.sfx?.('success')); else pendingAlerts145.revive146 = true; } /* actSuspend146 */ // إحياء بالشحن لا يعدي صامت
-      if (phone.offer && phone.offer !== offerBeforeCharge) { hud?.guardPromoted?.(phone.offer.kind + ':' + phone.offer.id); offerAlert145(phone.offer.kind + ':' + phone.offer.id); } // ترقية بالشحن تصوّت وتتحرس زي ترقية الانتهاء، لا بانر صامت
+      if (phone.offer && (phone.offer !== offerBeforeCharge || (wasDeadC && !batteryDead(phone)))) { hud?.guardPromoted?.(phone.offer.kind + ':' + phone.offer.id); offerAlert145(phone.offer.kind + ':' + phone.offer.id); } /* r219 إحياء عرض مجمد مستعاد بلا حارس 350ms ولا تنبيه */ // ترقية بالشحن تصوّت وتتحرس زي ترقية الانتهاء، لا بانر صامت
       try { game.battery = phone.battery; game.phoneDead = batteryDead(phone); } catch {} lastBattery = phone.battery;
       saveLocal(true, true, ['battery', 'phoneDead']); announceDeath(); safe(persist); hud.notifyChanged(); return phone.battery; // تبويب تاني قتلها أثناء الشحن: القيمة الحقيقية لا المحسوبة
     },

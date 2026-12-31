@@ -352,7 +352,7 @@ export function mountTouhaSlice(opts = {}) {
               ? 0.03 + throttle * 0.55 // تزويد واقف في الأول/الريفرس
               : 0.03 + band * 0.62 + (throttle ?? 0) * 0.10)) : undefined; // سلانسيه قريب 900 لفة لا 2000، وهبوط واضح عند النقلة
         const foot = wantMode === 'foot' || heroCtl.mode === 'foot';
-        if (fr.gearbox === 'manual' && gear != null && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
+        if (gear != null && (fr.gearbox === 'manual' || gear === -1 || lastGearSeen === -1) && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // r219 أوتوماتيك D/R: يد 3D على العصاية ويد HUD على الطارة كانت شبحية — gearShift للاتنين // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
         if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake'); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
         if (!foot && !paused && gear === -1 && reverseBeeperFor(fr.vehicleType) && (Number(fr.reverse) > 0 || (Number.isFinite(fr.speedMs) && fr.speedMs < -0.3))) { try { touha.sfx('reverseBeep'); } catch {} } // بيب رجوع نقل/ميكروباص/أتوبيس بس طول ما بيرجع فعلًا، خنق المحرك يباعد النبضات؛ تاكسي/موتوسيكل بلا بيب

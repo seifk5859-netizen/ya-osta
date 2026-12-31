@@ -184,7 +184,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #gearGate{border:2px solid #ffd54f;box-shadow:inset 0 2px 8px rgba(0,0,0,.8),0 4px 12px rgba(0,0,0,.5)}
 #speed #gearGate b{font-size:11px;color:#fff8e1;text-shadow:0 1px 2px #000}
 #gearKnob{width:14px;height:14px;left:25px;top:10px;border:3px solid #fff3e0;box-shadow:0 3px 8px rgba(0,0,0,.75)}
-#gearState{font-size:12.5px;background:rgba(255,255,255,.55)}
+#gearState{font-size:12.5px;background:rgba(255,255,255,.62)}
 @media (max-width:640px) and (min-height:421px){
  #start{align-items:flex-end;padding:0}
  #start .card{width:100%;max-width:100%;max-height:97dvh;border-radius:32px 32px 0 0;border-bottom:0;
@@ -337,7 +337,7 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
  #touha-phone{top:calc(120px + env(safe-area-inset-top,0px))}
 }
 @media (max-height:420px) and (orientation:landscape){
- #objective{max-width:min(280px,calc(100vw - 360px))}
+ #objective{max-width:min(280px,calc(100vw - 448px))}
  #touha-offer,#touha-jobstrip,#touha-nav{top:calc(88px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);width:min(280px,calc(100vw - 360px));max-width:min(280px,calc(100vw - 360px))}
  #touha-phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 }
@@ -408,7 +408,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       confirmSend = null;
       sending = true;
       try {
-        try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🪫'; render(true); return; } // لا إرسال فلوس من موبايل ميت
+        try { onBeforeSendFamily?.(); } catch {} if (batteryDead(phone)) { msg.textContent='الموبايل فصل شحن 🔋'; render(true); return; } // لا إرسال فلوس من موبايل ميت
         const nowAmount = Math.min(1e9, Math.max(1, Math.round(Number.isFinite(hnum(phone.familyNeed)) ? hnum(phone.familyNeed) : 1e9))); // r69 حاجة نصية لا مليار // حاجة 0.4 لا حلقة تأكيد أبدية
         if (nowAmount !== amount) { confirmSend = { amount: nowAmount, at: Date.now() }; msg.textContent = `الحاجة اتغيرت: متأكد؟ دوس تاني عشان تبعت ${nowAmount} جنيه طلبات البيت 🏠`; render(true); return; } // resync غيّر المبلغ بعد التأكيد: لا خصم غير المؤكَّد
         const r = sendFamilyNeeds(phone);
@@ -446,7 +446,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const nowTerms = phone.offer ? [phone.offer.fare, phone.offer.text, phone.offer.dest, phone.offer.pickupM, phone.offer.tripM, phone.offer.etaMin].join('|') : null;
     if ((!seenKey && nowKey) || (seenKey && nowKey === seenKey && nowTerms !== seenTerms)) { lastOfferResolveAt = Date.now(); guardedOfferKey = nowKey; msg.textContent = 'العرض اتغير — اقراه الأول 👀'; try { onToast?.(msg.textContent); } catch {} try { audio?.notify?.('offer'); } catch {} render(true); return; } // r69 عرض ظهر/اتغيرت شروطه داخل المزامنة: نفس الضغطة لا تقبله أعمى
     if (seenKey && nowKey !== seenKey) { lastOfferResolveAt = Date.now(); guardedOfferKey = nowKey; msg.textContent = 'العرض خلص خلاص ⏰'; try { onToast?.(msg.textContent); } catch {} try { if (nowKey) audio?.notify?.('offer'); } catch {} render(true); return; } // tick قبل القبول رقّى عرضًا ما اتقراش: نفس الضغطة لا تحسمه
-    if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🪫'; try { onToast?.(msg.textContent); } catch {} render(true); return; } // فشل مرئي ولو اللوحة مقفولة
+    if (batteryDead(phone)) { msg.textContent = 'الموبايل فصل شحن 🔋'; try { onToast?.(msg.textContent); } catch {} render(true); return; } // فشل مرئي ولو اللوحة مقفولة
     const r = respondOffer(phone, accept, seenKey ? seenKey.split(':').slice(1).join(':') : null, seenKey ? seenKey.split(':')[0] : null); // نوع+id: ضغطة متأخرة لا تقبل عرض نظام تاني
     if (r.ok || r.expired || r.promoted || r.reason === 'bad_offer') { lastOfferResolveAt = Date.now(); /* lensFix151 bad_offer بلا ترقية: دوسة مزدوجة لا تحسم عرضًا زرعه المضيف في callback */ lastResolvedKey = seenKey; guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : '__new__'; /* قبول يولّد عرضًا في callback: دوسة تانية لا تقبله بلا قراءة */ } // bad_offer يرقّي أيضًا: بلا حارس الدوسة التانية تقبل عرض ما اتقراش // بعد قبول لا حارس: قبول تالٍ مقصود؛ بعد رفض/انتهاء دوسة مزدوجة لا تقبل الجديد // دوسة تانية سريعة لا تحسم عرضًا ظهر بعد الحسم
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
@@ -679,12 +679,12 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (!force && key === lastKey) return false;
     lastKey = key;
     const unread = unreadTotal(phone);
-    const btnHtml = `${dead ? '🪫 اشحن' : pct <= 20 ? `🪫 ${pct}%` /* r76 نص قصير: الزر الممتد كان يركب زر البوز ويحجب بدايته */ : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
+    const btnHtml = `${dead ? '🔋 اشحن' : pct <= 20 ? `🔋 ${pct}%` /* r76 نص قصير: الزر الممتد كان يركب زر البوز ويحجب بدايته */ : '📱 موبايلي'}${unread ? `<span class="tp-badge">${Math.min(99, unread)}</span>` : ''}`; // رسالة النفاد على الزر الظاهر، لا جوه لوحة مقفولة
     if (btnHtml !== lastBtnHtml) { lastBtnHtml = btnHtml; btn.innerHTML = btnHtml; }
     setAttr(btn, 'aria-expanded', String(!!phone.open));
     setAttr(btn, 'aria-label', dead ? 'اشحن الموبايل، البطارية فصلت' : phone.open ? 'اقفل موبايل الأسطى' : `افتح موبايل الأسطى${unread ? `، ${Math.min(99, unread)} غير مقروء` : ''}${pct <= 20 ? `، البطارية ${pct}%` : ''}`); // قارئ شاشة لا يسمع «افتح» وزر بيقول اشحن، والشارة توصله
     setHidden(panel, !phone.open || dead); // لوحة على موبايل ميت لا تعرض محفظة
-    setText(batt, `${pct <= 20 ? '🪫' : '🔋'} ${pct}%`);
+    setText(batt, `${pct <= 20 ? '🔋' : '🔋'} ${pct}%`);
     { const gc181 = (doc.getElementById?.('clock')?.textContent || '').match(/(\d{1,2}:\d{2})\s*$/)?.[1] || ''; const d177 = new Date(); setText(clockEl, gc181 ? gc181 : /* r187 ساعة موبايل البطل من الوردية: نص HUD «يوم 1 · 08:30» كان يفشل اختبار الوقت وحده فيعرض ساعة الجهاز */ `${String(d177.getHours()).padStart(2,'0')}:${String(d177.getMinutes()).padStart(2,'0')}`); cellFill.style.width = pct + '%'; setClass(cellEl, `tp-cell${pct <= 20 ? ' low' : ''}`); } // r181 ساعة موبايل البطل من ساعة الوردية في اللعبة (#clock) لا ساعة جهاز اللاعب، والجهاز بديل لو غابت
     setClass(batt, `tp-batt${pct <= 20 ? ' low' : ''}`);
     setAttr(batt, 'aria-label', `بطارية الموبايل ${pct}%${pct <= 20 ? '، قربت تخلص' : ''}`);
@@ -702,7 +702,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         : (phone.offer && !dead ? `⏰ عرض شغال — افتح تطبيق ${phone.offer.kind === 'delivery' ? 'الدليفري 🛵' : 'الشغلانة 🚖'}\n` : '') + viewText(navT); // عدّاد العرض باين وانت في تطبيق تاني، لا خسارة صامتة
       if (nextView !== lastViewText) { lastViewText = nextView; view.textContent = nextView; } } // لوحة مخفية لا تُكتب كل ثانية
     setHidden(hero, phone.app !== 'delivery'); // r77 صورة الدليفري في تطبيقها بس
-    setHidden(chargeRow, !(dead || pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !phone.offer || dead); // شحن ظاهر ميتًا + عرض في أي تطبيق
+    setHidden(chargeRow, !(dead || pct <= 20 || phone.app === 'settings')); setHidden(offerRow, !phone.offer || dead || !offerHere); /* r219 أزرار قبول اللوحة في تطبيق غلط: أول دوسة تبدل التطبيق بس والمهلة ماشية */ // شحن ظاهر ميتًا + عرض في أي تطبيق
     setHidden(jobRow, !(phone.activeJob && (phone.activeJob.stage !== 'dropoff' || phone.activeJob.kind === 'delivery') && (phone.app === 'job' || phone.app === 'delivery')) || dead); /* deliveryCancel138 wire من r83 يسمح بإلغاء الدليفري بعد الاستلام بس اللوحة والشريط كانا يخفيان زراري الإلغاء في dropoff لكل الأنواع فالإلغاء مستحيل من الواجهة؛ راكب راكب يفضل مخفيًا */ // r66 لا زر إلغاء يعد بما يُرفض والراكب راكب
     { const fareBad = !!phone.offer && !(Number.isFinite(hnum(phone.offer.fare)) && hnum(phone.offer.fare) >= 0 && hnum(phone.offer.fare) <= 1e6 && !(hnum(phone.offer.fare) > 0 && Math.round(hnum(phone.offer.fare)) === 0));
       const busyKey = (!!phone.activeJob ? 'busy' : '') + (fareBad ? 'bad' : '');
@@ -763,7 +763,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       if (side197) { banner.dataset.side197 = '1'; banner.style.left = '336px'; banner.style.width = 'calc(100vw - 344px)'; banner.style.transform = 'none'; setTop(banner, '62px'); if (banner.style.maxHeight !== '165px') banner.style.maxHeight = '165px'; } /* r197 لاندسكيب قصير: بانر تحت اللوحة كان يغطي آخر 52px منها وزرها اللاصق؛ جنبها بفجوة 8 */
       else { if (banner.dataset.side197) { delete banner.dataset.side197; banner.style.left = ''; banner.style.width = ''; banner.style.transform = ''; }
         if (!banner.hidden && phone.open && mountedCache) setTop(banner, ''); /* r201 مثبت أسفل اليمين: حساب top من ارتفاعه كان ينزل البانر فوق العداد 122px */ else if (!banner.hidden && phone.open) { const ph = panel.offsetHeight;
-          setTop(banner, ph ? `max(calc(72px + env(safe-area-inset-top,0px)),min(calc(${72 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 190px - (var(--td-scale,1) - 1)*112px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
+          setTop(banner, ph ? `max(calc(128px + env(safe-area-inset-top,0px)),min(calc(${128 + ph}px + env(safe-area-inset-top,0px)),calc(100dvh - 190px - (var(--td-scale,1) - 1)*112px)))` : 'calc(72px + env(safe-area-inset-top,0px) + min(46dvh,340px))'); }
         else if (!banner.hidden) setTop(banner, ''); }
       if (!strip.hidden && !banner.hidden) { const bt = banner.offsetTop || 64;
         const sh = strip.offsetHeight || 64;
@@ -798,7 +798,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (hudStale) { disarmConfirms134(); closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); return; } // staleClose133 موبايل مفتوح وبقى stale: زر الموبايل/P كانا يرفضان بـ«حدّث عشان تفتح» وهو مفتوح أصلًا فلا قفل منهما (البوز يسمح بالقفل، والقفل المحلي لا يكتب فوق الحي ولا يبعت شحن)؛ القفل بس مسموح والفتح لسه مرفوض
     if (hudPaused && !phone.open) { refusePhone122('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تفتح الموبايل ⏸️'); return; } // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، وسبب مكتوب بدل زر ميت
     if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {}
-      if (batteryDead(phone)) { refusePhone122('battery', 'الموبايل فصل شحن 🪫 اشحنه في العربية'); return; }
+      if (batteryDead(phone)) { refusePhone122('battery', 'الموبايل فصل شحن 🔋 اشحنه في العربية'); return; }
       msg.textContent = 'اتشحن 🔌'; /* شحن من صفر نجح: نفس دوسة P/الزر تفتح الموبايل، لا «ميت» بعد شحن ناجح ولا دوسة تانية مجهولة */ }
     if (phone.open) disarmConfirms134(); else confirmSend = null; refusalKey122 = ''; // confirmClose135 قفل بزر الموبايل/P يفك التأكيدين، والفتح يسيب تسليح الشريط المتزامن زي ما كان
     if (phone.open) closePhone(phone);

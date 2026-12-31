@@ -77,7 +77,7 @@ export const TOUCH_CONTROLS_CSS = `
 @media (max-height:420px) and (max-width:447px){#touha-drive.td-manual{padding-left:calc(64px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}#touha-drive.td-manual .td-cluster,#touha-drive.td-manual .td-row{gap:8px}body:has(#touha-drive.td-manual) #speed{width:48px!important;height:48px!important}body:has(#touha-drive.td-manual) #minimap{display:none!important}#touha-drive.td-manual button,#touha-drive.td-manual button.td-small{width:min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5));height:min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5))}#touha-drive.td-manual #touha-steerbar{left:calc(64px + env(safe-area-inset-left,0px));width:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5))*2 + 8px);bottom:calc(min(calc(48px*var(--td-scale,1)),calc((100vw - 104px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/5))*2 + 8px)}#touha-drive.td-manual #touha-steer-hint{left:calc(64px + env(safe-area-inset-left,0px))}} /* r83 مانويل landscape ضيق: مينيماب تتنازل والعداد يصغر فالزر 48 كاملة من عرض344 (كان 34.5 عند360 ولمسه تحت48 لحد392)؛ تحت344 الشكل أصغر ولمسه فوق48 لحد304 معلن */
 @media (min-width:641px) and (min-height:421px){#touha-drive.td-manual button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/296));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/296))}#touha-drive.td-manual button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/296));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 318px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/296))}body:has(#touha-drive.td-manual) #dialogue{bottom:calc(214px + (var(--td-scale,1) - 1)*170px + env(safe-area-inset-bottom,0px))}} /* r84 مانويل بورتريه >640 مكبّر: سقف أوتوماتيك كان يفيض 47px ويغطي الحوار صف الغيار */
 @media (max-width:640px) and (min-height:421px){#touha-drive.td-manual button{width:min(calc(64px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/342));height:min(calc(64px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*64/342))}#touha-drive.td-manual button.td-small{width:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/342));height:min(calc(56px*var(--td-scale,1)),calc((100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/342))}} /* r178 مانويل بورتريه كبر مع r175 أخيرًا: 64/56 بسقف عرض يمنع الفيض، كان 56/48 */
-@media (hover:hover) and (pointer:fine){#touha-drive{opacity:.22;transition:opacity .25s}#touha-drive:hover,#touha-drive:focus-within{opacity:1}#touha-drive .td-cluster{pointer-events:none}#touha-drive button{pointer-events:auto}#touha-drive.td-disabled button{pointer-events:none} /* r162 أول دوسة ماوس على البنزين كانت تقع على العنقود/طبقة النظر لأن الزر نفسه pointer-events:none لحد hover */} /* mouseCluster127 رفاعي r123 خفى العنقود opacity:0+pointer-events:none فلا hover يوصله أصلًا ولاعب ماوس فقط ديسكتوب ما يدوسش؛ دلوقتي خفتان .22 مكتشف، hover على العنقود الجانبي أو Tab يرجّعه كاملًا والأزرار لا تبلع دوسات إلا وهي ظاهرة، والمعطّل لا يبلع نظرًا */@media (hover:hover) and (pointer:fine) and (any-pointer:coarse){#touha-drive .td-cluster{pointer-events:none}#touha-drive button{pointer-events:auto}#touha-drive.td-disabled button{pointer-events:none}} /* r149 جهاز هجين: أول دوسة لمس لا تموت */@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){#touha-drive{transition:none}} /* mouseCluster127 ظهور العنقود بلا تلاشي لمن طلب تقليل حركة */ /* ديسكتوب كيبورد/ماوس: بلا عنقود لمس، يظهر عند تركيز Tab فقط */ /* r88 ديسكتوب ماوس (ازدحام HUD seq548): عنقود اللمس يخفت ولا يختفي — دوسة ماوس وTab يرجعاه كاملًا، واللمس الخشن بلا تغيير، والمعطّل يفضل باهتًا */
+@media (hover:hover) and (pointer:fine){#touha-drive{opacity:.6;transition:opacity .25s}#touha-drive:hover,#touha-drive:focus-within{opacity:1}#touha-drive .td-cluster{pointer-events:none}#touha-drive button{pointer-events:auto}#touha-drive.td-disabled button{pointer-events:none} /* r162 أول دوسة ماوس على البنزين كانت تقع على العنقود/طبقة النظر لأن الزر نفسه pointer-events:none لحد hover */} /* mouseCluster127 رفاعي r123 خفى العنقود opacity:0+pointer-events:none فلا hover يوصله أصلًا ولاعب ماوس فقط ديسكتوب ما يدوسش؛ دلوقتي خفتان .22 مكتشف، hover على العنقود الجانبي أو Tab يرجّعه كاملًا والأزرار لا تبلع دوسات إلا وهي ظاهرة، والمعطّل لا يبلع نظرًا */@media (hover:hover) and (pointer:fine) and (any-pointer:coarse){#touha-drive .td-cluster{pointer-events:none}#touha-drive button{pointer-events:auto}#touha-drive.td-disabled button{pointer-events:none}} /* r149 جهاز هجين: أول دوسة لمس لا تموت */@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){#touha-drive{transition:none}} /* mouseCluster127 ظهور العنقود بلا تلاشي لمن طلب تقليل حركة */ /* ديسكتوب كيبورد/ماوس: بلا عنقود لمس، يظهر عند تركيز Tab فقط */ /* r88 ديسكتوب ماوس (ازدحام HUD seq548): عنقود اللمس يخفت ولا يختفي — دوسة ماوس وTab يرجعاه كاملًا، واللمس الخشن بلا تغيير، والمعطّل يفضل باهتًا */
 #touha-drive:not(.td-signal) .td-signal-row{display:none} /* صف غماز في السواقة بس: على الرجلين يختفي بفجوته فلا إزاحة مشي */
 #touha-drive button[data-action=signalLeft].td-on,#touha-drive button[data-action=signalRight].td-on{animation:td-signal-blink .667s steps(1,end) infinite} /* زر الغماز يومض 1.5Hz زي اللمبة بره، CSS بس بلا JS كل فريم؛ تقليل الحركة فوق يوقفه */
 @keyframes td-signal-blink{50%{background:#10151a;color:#ffb300;box-shadow:0 0 0 5px #ffb30055}}
@@ -101,7 +101,7 @@ export const TOUCH_CONTROLS_CSS = `
  box-shadow:0 4px 14px rgba(0,0,0,.4);text-shadow:0 1px 2px #000;font-size:24px;line-height:1;overflow:visible; /* r184 overflow:hidden كان يقص منطقة اللمس الموسعة ::after كلها */
  transition:transform .08s ease,background .08s ease}
 #touha-drive button small{font-size:calc(11.5px*var(--tp-text,1));font-weight:700;line-height:1.15;white-space:normal;text-align:center;flex:none;margin-top:2px}
-#touha-drive button[data-action=gas]{background:rgba(27,94,32,.55);border-color:#66bb6a;border-radius:20px}
+#touha-drive button[data-action=gas]{background:rgba(27,94,32,.55);border-color:#43a047;border-radius:20px}
 #touha-drive button[data-action=brake]{background:rgba(127,29,29,.55);border-color:#ef5350;border-radius:20px}
 #touha-drive button[data-action=left],#touha-drive button[data-action=right]{background:rgba(21,101,192,.45);border-color:#64b5f6}
 #touha-drive button[data-action=horn]{background:rgba(255,179,0,.38);border-color:#ffd54f;color:#ffe082}
@@ -188,16 +188,16 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button[data-action=signalLeft],#touha-drive button[data-action=signalRight]{border-color:#ffd54f;
  background:linear-gradient(180deg,#8d6e00,#4e3800);color:#ffe082;font-size:26px}
 #touha-drive button[data-action=handbrake]{border-color:#e1bee7;background:linear-gradient(180deg,#8e24aa,#4a148c)}
-#touha-drive button[data-action=interact]{border-color:#b2ebf2;border-radius:28px;background:linear-gradient(180deg,#00acc1,#006064)}
+#touha-drive button[data-action=interact]{border-color:#b2ebf2;border-radius:28px;background:linear-gradient(180deg,#00838f,#006064)}
 #touha-drive button[data-action=run]{border-color:#b2dfdb;background:linear-gradient(180deg,#00897b,#004d40)}
 #touha-drive button[data-action=camera],#touha-drive button[data-action=gearUp],
 #touha-drive button[data-action=gearDown],#touha-drive button[data-action=clutch]{border-color:#cfd8dc}
 #touha-drive button.td-idle{opacity:.92;border-style:solid;filter:saturate(.5)}
 #touha-drive button.td-on{transform:translateY(4px) scale(.96);
  box-shadow:0 2px 0 rgba(0,0,0,.8),0 0 0 3px #ffd54f,0 0 20px rgba(255,179,0,.85)}
-#touha-drive button[data-action=gas].td-on{background:linear-gradient(180deg,#66bb6a,#2e7d32);color:#fff}
+#touha-drive button[data-action=gas].td-on{background:linear-gradient(180deg,#43a047,#2e7d32);color:#fff}
 #touha-drive button[data-action=brake].td-on{background:linear-gradient(180deg,#ef5350,#c62828);color:#fff}
-#touha-drive button[data-action=left].td-on,#touha-drive button[data-action=right].td-on{background:linear-gradient(180deg,#42a5f5,#1565c0);color:#fff}
+#touha-drive button[data-action=left].td-on,#touha-drive button[data-action=right].td-on{background:linear-gradient(180deg,#1e88e5,#1565c0);color:#fff}
 @keyframes td-signal-blink{50%{background:linear-gradient(180deg,#ffd54f,#ff8f00);color:#26160a;box-shadow:0 2px 0 rgba(0,0,0,.8),0 0 0 4px rgba(255,213,79,.7)}}
 #touha-steerbar{height:12px;border:2px solid rgba(255,255,255,.55)}
 #touha-steerbar i{width:22px;height:22px;border:3px solid #10151a}
@@ -421,7 +421,7 @@ export function reduceTouchEvent(state, ev = {}) {
   if (type === 'blur' || type === 'hidden' || type === 'reset') {
     for (const k of HOLD) state.held[k].clear();
     for (const k of EDGE) state.edge[k].clear();
-    state.lastSteer = 0; state.fired = []; state.firedDropped = 0; state.steerStash = {}; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.wheel = { value: 0, pointer: null, startX: 0, startValue: 0 }; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); state.slideSuppressed.handbrake.clear(); state.slideSuppressed.run.clear(); for (const k of EDGE) state.slideEdge[k].clear(); return state; // ذاكرة تناظري شبحية لا تنجو من reset // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
+    state.lastSteer = 0; state.fired = []; state.firedDropped = 0; state.steerStash = {}; state.active.clear(); state.edgeOrigin.clear(); state.steerDrag = {}; state.steerPointer = null; state.wheel = { value: 0, pointer: null, startX: 0, startValue: 0 }; state.runLatch = false; state.slideHeld.handbrake.clear(); state.slideHeld.run.clear(); state.slideSuppressed.handbrake.clear(); state.slideSuppressed.run.clear(); for (const k of EDGE) state.slideEdge[k].clear(); state.deadUntilUp208?.clear(); return state; /* r219 deadUntilUp ناجي من blur كان يسمم إعادة استعمال نفس pointerId */ // ذاكرة تناظري شبحية لا تنجو من reset // فرامل اليد toggle حالة ركن لا إدخال ممسوك: فتح موبايل/بوز/نزول من العربية/blur لا يفصلها فالعربية لا تتحرك وانت مش سايق؛ destroy وحده يصفّرها // تبديل وضع/تعطيل/blur يطفي الجري فلا رجوع جري مفاجئ
   }
   if (type === 'steerDrag') { const e = state.steerDrag[pointerId]; const dx = ev.dx;
     if (!e || !(state.held.left.has(pointerId) || state.held.right.has(pointerId)) || !Number.isFinite(dx)) return state; // صباع مش دايس توجيه أو dx فاسد: لا شيء
@@ -560,10 +560,10 @@ export function deriveDriveInput(state) {
   const ls = Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0;
   const drag = dragOf(state); // الأحدث بـseq، بلا تخصيص كل فريم
   const wheelV = state.wheel && Number.isFinite(state.wheel.value) ? Math.min(1, Math.max(-1, state.wheel.value)) : 0;
-  const steer = (state.wheel?.pointer !== null && state.wheel?.pointer !== undefined) || wheelV !== 0 ? wheelV // r205 طارة مسحوبة/راجعة تغلب أزرار التوجيه، والبنزين/الفرامل مستقلان
+  const steer = ((state.wheel?.pointer !== null && state.wheel?.pointer !== undefined) && Math.abs(wheelV) > 0.08) || (wheelV !== 0 && !leftOn && !rightOn) ? wheelV /* r219 طارة في المنتصف/راجعة كانت تلغي أزرار التوجيه ثم قفزة */ // r205 طارة مسحوبة/راجعة تغلب أزرار التوجيه، والبنزين/الفرامل مستقلان
     : drag && Number.isFinite(drag.value) && (leftOn || rightOn) ? Math.min(1, Math.max(-1, drag.value))
     : (ls && (ls > 0 ? rightOn : leftOn) ? ls : 0) || ((rightOn ? 1 : 0) - (leftOn ? 1 : 0)); // تناظري كسر، وleft/right من إشارته توافقًا خلفيًا
-  return { gas: (h.gas?.size ?? 0) > 0 && !brake, brake, handbrake: (state.slideHeld?.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
+  return { gas: (h.gas?.size ?? 0) > 0, brake, /* r219 كبت البنزين عند الفرامل كان يحوّل بنزين+فرامل لمس لريفرس أوتوماتيك: المضيف يبوّب throttle/reverse بنفسه */ handbrake: (state.slideHeld?.handbrake?.size ?? 0) > 0 || !!state.handbrakeLatch, // دوسة فصل تفصل فورًا لا عند رفع الصباع // toggle: يفضل شغال بعد رفع الصباع لحد دوسة الفصل
            left: steer < 0, right: steer > 0, steer,
            hornHeld: (state.edge?.horn?.size ?? 0) > 0, clutch: (h.clutch?.size ?? 0) > 0 }; // كلاكس مستمر طول الضغط، لا نفخة واحدة
 }
@@ -663,7 +663,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const ls = clampSens(partial.lookSensitivity); if (ls !== null) { touchSettings.lookSensitivity = ls; lookSens = ls; }
     if (['auto','manual'].includes(partial.gearbox) && partial.gearbox !== touchSettings.gearbox) { touchSettings.gearbox = partial.gearbox;
       state.held.clutch.clear(); state.edge.gearUp.clear(); state.edge.gearDown.clear(); state.slideEdge.gearUp.clear(); state.slideEdge.gearDown.clear(); // r85 دبرياش مخفي ممسوك وانزلاق إزاحة تخطيط يطلق غيارًا بلا دوسة
-      applyMode(); } // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
+      for (const k of ['clutch','gearUp','gearDown']) for (const pid of state.held[k] ?? state.edge[k] ?? []) { if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set(); state.deadUntilUp208.add(pid); } applyMode(); emit(); } /* r219 تبديل فتيس بلا emit كان يعلق دبرياش المضيف، وإصبع غيار قديم يفعل الجديد بالانزلاق */ // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
     if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
     return { ...touchSettings }; };
   const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
@@ -1013,7 +1013,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); };
     for (const [t, f] of [['pointerdown', wDown], ['pointermove', wMove], ['pointerup', wUp], ['pointercancel', wUp], ['lostpointercapture', wUp]]) {
       wheelEl.addEventListener(t, f); wheelHandlers.push([t, f]); }
-    wheelEl.setAttribute?.('role', 'slider'); wheelEl.setAttribute?.('aria-label', 'طارة التوجيه — اسحب شمال أو يمين');
+    wheelEl.removeAttribute?.('role'); wheelEl.setAttribute?.('aria-hidden', 'true'); /* r219 طارة slider وهمية بلا قيمة ولا كيبورد: أزرار التوجيه والأسهم هي الوصول */
     wheelEl.removeAttribute?.('aria-hidden'); }
   doc.addEventListener?.('pointerdown', onDocPointerDown167, true);
   return { ok: true, state, get hornHeld() { return state.edge.horn.size > 0; }, input: () => deriveDriveInput(state),
@@ -1044,7 +1044,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     get signal() { return state.signal === -1 || state.signal === 1 ? state.signal : 0; },
     clearRunLatch() { if (destroyed || (!state.runLatch && !state.slideHeld.run.size)) return false; const had = state.runLatch; state.runLatch = false; for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); emit(); return had; }, // إنهاك: لا رجوع جري لوحده بعد تعافٍ جزئي
     buzz(ms) { if (!destroyed) buzz(ms); return !destroyed; },
-    setBrakeLabel(label) { if (destroyed || mode !== 'drive' || !caps.brake) return false; const t = label === 'رجوع' ? 'رجوع' : 'فرامل'; customBrakeLabel = t; if (caps.brake.textContent === t) return false; caps.brake.textContent = t; caps.brake.style.fontSize = '10px'; return true; }, // دوسة جاية فرملة ولا رجوع، بخط مقروء
+    setBrakeLabel(label) { if (destroyed) return false; const t = label === 'رجوع' ? 'رجوع' : 'فرامل'; customBrakeLabel = t; if (mode !== 'drive' || !caps.brake) return false; if (caps.brake.textContent === t) return false; caps.brake.textContent = t; caps.brake.style.fontSize = 'calc(10px*var(--tp-text,1))'; return true; } /* r219 كابشن فرامل يتبدل على رجليه كان يضيع، و10px ثابت ضد خط الوصول */, // دوسة جاية فرملة ولا رجوع، بخط مقروء
     clearLatches() { if (destroyed) return false; const had = state.handbrakeLatch || state.runLatch || !!state.signal; state.handbrakeLatch = false; state.runLatch = false; state.signal = 0; reduce('reset', 0, null); emit(); return had; }, // لعبة جديدة: فرامل يد/جري اللعبة القديمة لا يورثوا (reset العادي يحفظ الركن عمدًا)
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
@@ -1055,7 +1055,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (ctx !== null && ctx === lastFrozenCtx) return false; // نفس المرجع المجمد = نفس السياق حتمًا
       lastFrozenCtx = (ctx && typeof ctx === 'object' && Object.isFrozen(ctx)) ? ctx : null; // القابل للتعديل لا يُخزن بالهوية
       if (ctx === null) { if (interactCtx === null) return false; interactCtx = null;
-        if (caps.interact) { caps.interact.textContent = 'تفاعل'; caps.interact.style.fontSize = '10px'; } if (icons.interact) icons.interact.textContent = '✋';
+        if (caps.interact) { caps.interact.textContent = 'تفاعل'; caps.interact.style.fontSize = 'calc(10px*var(--tp-text,1))'; } if (icons.interact) icons.interact.textContent = '✋';
         btns.interact?.setAttribute?.('aria-label', 'تفاعل'); btns.interact?.setAttribute?.('aria-disabled', 'true');
         if (btns.interact) { const cls = `${btns.interact.dataset.small ? 'td-small' : ''}${state.edge.interact.size ? ' td-on' : ''} td-idle${flashState.interact ? ' ' + flashState.interact.cls : ''}`.trim();
           btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; } return true; }
