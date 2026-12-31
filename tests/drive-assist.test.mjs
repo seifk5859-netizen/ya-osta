@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
-  pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE } from '../src/vehicles/drive-assist.mjs';
+  pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
+  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
@@ -346,22 +347,50 @@ test('ped clearance: pull-away held until safe side, no wall at speed (seq983)',
   assert.equal(pedClearanceBlock(NaN, 1.1, 1, 0), false);
 });
 
-test('ped brake: graded stop from 30 km/h inside detection margin (seq983)', () => {
+test('ped brake: gentle-early profile, 1 m margin, large dt (seq983/999)', () => {
   const v0 = 30 / 3.6, dt = 1 / 30;
-  // Detection reach at 30 km/h extends past the old 2.7 m box.
+  // Profile: gentler early, strengthening near stop, floor at speed.
+  assert.ok(Math.abs(pedBrakeDecel(v0) - 5.08) < 0.01, `early decel ${pedBrakeDecel(v0)}`);
+  assert.ok(pedBrakeDecel(2) > pedBrakeDecel(v0), 'strengthens as speed falls');
+  assert.equal(pedBrakeDecel(0), 8, 'ceiling near stop');
+  assert.equal(pedBrakeDecel(60 / 3.6), 4.5, 'floor, never comfort-soft at speed');
+  assert.equal(PED_STOP_MARGIN, 1.0);
+  // Standstill box unchanged: no pull-away regression / new deadlock.
+  assert.equal(pedDetectionReach(0), 2.7);
+  assert.equal(pedBlocksDrive(2.69, 0, 1, 0), true);
+  assert.equal(pedBlocksDrive(2.71, 0, 1, 0), false);
   assert.equal(pedBlocksDrive(3.5, 0, 1, 0), false, 'standstill reach unchanged');
-  assert.equal(pedBlocksDrive(7.5, 0, 1, v0), true, 'speed-aware reach');
-  assert.equal(pedBlocksDrive(7.8, 0, 1, v0), false);
-  // First step is graded, not an instant zero.
+  // Reach is derived from the profile's own stopping distance.
+  assert.ok(Math.abs(pedStopDistance(v0) - 5.81) < 0.02, `stop ${pedStopDistance(v0)}`);
+  const reach = pedDetectionReach(v0);
+  assert.ok(Math.abs(reach - 9.59) < 0.02, `reach ${reach}`);
+  assert.equal(pedBlocksDrive(9.5, 0, 1, v0), true, 'speed-aware reach');
+  assert.equal(pedBlocksDrive(9.7, 0, 1, v0), false);
+  // First step is graded, not an instant zero; reverse symmetric.
   const v1 = pedBrakeSpeed(v0, dt);
   assert.ok(v1 > 0 && v1 < v0, `graded first step ${v1}`);
   assert.equal(pedBrakeSpeed(-v0, dt), -v1, 'reverse symmetric');
   assert.equal(pedBrakeSpeed(0.1, dt), 0, 'never flips sign');
-  // Simulate: distance travelled while braking from detection at the
-  // reach edge (gap = reach - bumper 2.35) stays inside that gap.
-  const reach = 2.7 + (v0 * v0) / (2 * 7), gap = reach - 2.35;
+  assert.equal(pedBrakeSpeed(NaN, dt), 0);
+  assert.equal(pedBrakeSpeed(v0, NaN), v0);
+  // Simulate host order (move, then brake) from detection at the reach
+  // edge, at the sim chunk cap and at explicit large dt: residual
+  // bumper gap stays at/above the 1 m margin in both.
+  // The host chunks a low-FPS frame into <=1/30 s sim steps and
+  // re-checks the ped every step (planSimSteps), so the late step
+  // the margin must absorb is 1/30, not the whole 0.25 s frame.
+  for (const step of [1 / 30, 0.05]) {
+    let v = v0, dist = 0, steps = 0;
+    while (v > 0.35 && steps < 600) { dist += v * step; v = pedBrakeSpeed(v, step); steps++; }
+    const residual = reach - 2.35 - dist;
+    assert.ok(residual >= PED_STOP_MARGIN,
+      `dt ${step}: residual gap ${residual.toFixed(2)} m >= margin`);
+    assert.ok(steps > 3, `dt ${step}: graded over ${steps} steps`);
+  }
+  // Even a hypothetical single 0.25 s step (never integrated that way
+  // by the host) stops before contact, substepped, not an instant zero.
   let v = v0, dist = 0, steps = 0;
-  while (v > 0 && steps < 300) { dist += v * dt; v = pedBrakeSpeed(v, dt); steps++; }
-  assert.ok(dist < gap, `stopping ${dist.toFixed(2)} m inside gap ${gap.toFixed(2)} m`);
-  assert.ok(steps > 10, `graded over ${steps} steps, not one`);
+  while (v > 0.35 && steps < 600) { dist += v * 0.25; v = pedBrakeSpeed(v, 0.25); steps++; }
+  assert.ok(reach - 2.35 - dist > 0, `dt 0.25: residual ${(reach - 2.35 - dist).toFixed(2)} m`);
+  assert.ok(pedBrakeSpeed(v0, 0.25) > 0, 'large dt substepped, not instant zero');
 });
