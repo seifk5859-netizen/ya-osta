@@ -1071,4 +1071,30 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   revAtCap.speed = -4.2;
   for (let i = 0; i < 120; i++) stepVehicle(revAtCap, { reverse: 1 }, 1 / 60);
   assert.ok(revAtCap.speed > -4.12 && revAtCap.speed < -4.0, `reverse from cap settles ${revAtCap.speed}`);
+  // Automatic reverse host gate (r289): input tapers smoothstep
+  // -1.9 -> -2.8 and overshoot brake is proportional past -2.9.
+  // Before: hard input cut at -2.8 plus sudden brake 0.8 sawtoothed
+  // -2.71..-2.84, accel flipping -2.08/+6.12, jerk 492, 324 toggles
+  // in 12 s. Mirror of the index.html gate, bound by the name check.
+  const idx289 = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(idx289, /autoRevTaper289/);
+  const autoRev = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  let prevA289 = 0, jerk289 = 0, toggles289 = 0, prevOn289 = null;
+  for (let i = 0; i < 60 * 12; i++) {
+    const t289 = Math.min(1, Math.max(0, (-autoRev.speed - 1.9) / 0.9));
+    const rev289 = autoRev.speed <= 0.35 ? 1 - t289 * t289 * (3 - 2 * t289) : 0;
+    const brake289 = autoRev.speed < -2.9
+      ? Math.min(1, Math.max(0, (-autoRev.speed - 2.9) / 0.3)) * 0.8 : 0;
+    const on289 = rev289 > 0.01;
+    if (prevOn289 !== null && on289 !== prevOn289) toggles289++;
+    prevOn289 = on289;
+    stepVehicle(autoRev, { reverse: rev289, brake: brake289 }, 1 / 60);
+    if (i > 5) jerk289 = Math.max(jerk289, Math.abs(autoRev.accel - prevA289) * 60);
+    prevA289 = autoRev.accel;
+    assert.ok(autoRev.speed >= -2.85, `auto reverse cap ${autoRev.speed}`);
+  }
+  assert.equal(toggles289, 0, 'auto reverse no toggling');
+  assert.ok(jerk289 < 10, `auto reverse jerk ${jerk289}`);
+  assert.ok(autoRev.speed < -2.6 && autoRev.speed > -2.75,
+    `auto reverse settles ${autoRev.speed}`);
 });
