@@ -210,7 +210,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // bj: 20 لافتة تحذير مطب ×10 صناديق في trim القائم +0 draw
   // calls، chunkTris مقاسة 116884 فالسقف 118k لقياس رفاعي.
   assert.equal(city.stats.bumpSigns, 20);
-  assert.equal(city.stats.bumpSignBoxes, 200);
+  assert.equal(city.stats.bumpSignBoxes, 180); // 19:45: 20 قاعدة مدفونة كليًا في بلاطة الرصيف حُذفت تمويلًا (-200 chunk/Low)
   // bk: 24 غطاء بالوعة + 24 شبكة تصريف في trim القائم +0 draw
   // calls، chunkTris مقاسة 119102 فالسقف 121k لقياس رفاعي.
   // bl: أغطية مستوية .02 وشبكات متماثلة وصناديق 240->156
@@ -437,8 +437,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
   assert.equal(city.stats.facadeLowDropQuads, 2737); // 18:45: -131 سطح حزام محذوف أصلًا تمويلًا // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
   assert.equal(city.stats.facadeLowDropTris, 5474);
-  assert.equal(city.stats.lowSillQuads, 384); // 18:30: عتبة دور3 انتقلت detail تمويلًا للسور المفتوح (كانت 646) // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
-  assert.equal(city.stats.balconyLowQuads, 1171); // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
+  assert.equal(city.stats.lowSillQuads, 122); // 19:45: عتبة شباك دور>=2 وجه علوي فوق مغلّف كاميرا 6.5م حُذفت تمويلًا (أمامي دور2 -524 chunk/Low) وعتبة دور1 وحدها في Low // 18:30: عتبة دور3 انتقلت detail تمويلًا للسور المفتوح (كانت 646) // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
+  assert.equal(city.stats.balconyLowQuads, 1431); // 19:45: قوائم سور أدوار1-3 من 2 إلى 4 (+260 quad) // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 0); // 18:45: خدّا دور4 رجعا Low وخدّا2-3/صدر5 حُذفا تمويلًا فلا lowDrop بلكونة // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 1056); // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
   assert.equal(city.stats.hiddenFaceTrisSaved, 11682); // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
@@ -525,7 +525,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     const bb = plan.buildings[bl.building];
     return bl.faceKind === 'front' && bl.floor >= 1 && bl.floor <= 4 &&
       Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length);
-  assert.equal(city.stats.balconyRailOpenQuads, 58 * 5 + 130 * 3);
+  assert.equal(city.stats.balconyRailOpenQuads, 188 * 5); // 19:45: قضيب+4 قوائم موحدة أدوار1-4
+  assert.equal(city.stats.balconyRailOpeningM, .624); // خمس فتحات (3.4-4x.07)/5
+  assert.equal(city.stats.balconyRailPostW, .07);
   assert.equal(city.stats.balconyFloor4CheeksLow, 116);
   assert.equal(city.stats.balconyFloor4UnderLow, 58);
   assert.equal(city.stats.balconyRailTopM, 1.25);
@@ -1075,14 +1077,21 @@ test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30
   assert.deepEqual(planBusStops(), stops); // حتمي بلا rnd
 });
 
-test('عواكس طريق (bh): 300 عاكس رئيسي/عرضي بره التقاطعات بألوان خطوطها', () => {
+test('عواكس طريق (bh): 274 عاكسًا رئيسي/عرضي بره التقاطعات والمطبات بألوان خطوطها', () => {
   const studs = planRoadStuds();
-  assert.equal(studs.length, 300);
-  assert.equal(studs.filter(s => s.axis === 'v' && s.road === 0).length, 150);
-  assert.equal(studs.filter(s => s.axis === 'h' && s.road === 60).length, 150);
+  // 19:45: 26 عاكسًا داخل بصمة مطب محبوسًا كليًا في حجمه
+  // حُذف تمويلًا مدفونًا (-260 chunk/Low) فبقي 274.
+  assert.equal(studs.length, 274);
+  assert.equal(studs.filter(s => s.axis === 'v' && s.road === 0).length, 142);
+  assert.equal(studs.filter(s => s.axis === 'h' && s.road === 60).length, 132);
+  for (const bp of planSpeedBumps())
+    assert.ok(!studs.some(s => s.axis === bp.axis &&
+      s.along === bp.along && bp.modules.some(md =>
+        Math.abs(s.off - md.off) + .184 <= md.width / 2)),
+      'عاكس مدفون داخل مطب'); // عاكس وسط الرئيسي في فجوة الجزيرة يبقى
   const byKind = k => studs.filter(s => s.kind === k);
-  assert.equal(byKind('center').length, 60);
-  assert.equal(byKind('lane').length, 120);
+  assert.equal(byKind('center').length, 54);
+  assert.equal(byKind('lane').length, 100);
   assert.equal(byKind('edge').length, 120);
   assert.ok(byKind('center').every(s => s.off === 0 && s.color === 0xffb300));
   assert.ok(byKind('lane').every(s => Math.abs(s.off) === 3.5 && s.color === 0xf5f5f0));

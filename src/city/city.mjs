@@ -476,11 +476,25 @@ export function planRoadStuds() {
       for (let c = -180; c <= 180; c += BLOCK)
         if (Math.abs(along - c) < 10) inJunction = true;
       if (inJunction) continue;
-      for (const ln of lines) studs.push({
-        axis: av.axis, road: av.road, along, off: ln.off,
-        kind: ln.kind, color: ln.color, size: .26, height: .07,
-        x: av.axis === 'v' ? av.road + ln.off : along,
-        z: av.axis === 'v' ? along : av.road + ln.off });
+      for (const ln of lines) {
+        // 19:45 تمويل مدفون: عاكس داخل بصمة مطب (نفس
+        // المحور والموضع ووحدته تتسع لبصمته القطرية
+        // ±.184م وارتفاعه .07 = قاعدة المطب وقمته فوقه)
+        // محبوس كليًا داخل حجم المطب فلا يصل لأي كاميرا:
+        // 26 عاكسًا (8 رأسي ±3.5 + 18 أفقي -3.5/0/+3.5)
+        // حذفها -260 مثلث chunk/Low بصفر تغيير مرئي.
+        // عواكس الحافة ±6.6 بره مدى المطب 6.4 فتبقى.
+        const buried = planSpeedBumps().some(bp =>
+          bp.axis === av.axis && bp.along === along &&
+          bp.modules.some(md => Math.abs(ln.off - md.off) +
+            .184 <= md.width / 2));
+        if (buried) continue;
+        studs.push({
+          axis: av.axis, road: av.road, along, off: ln.off,
+          kind: ln.kind, color: ln.color, size: .26, height: .07,
+          x: av.axis === 'v' ? av.road + ln.off : along,
+          z: av.axis === 'v' ? along : av.road + ln.off });
+      }
     }
   return studs;
 }
@@ -2735,9 +2749,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           [P(-hw, bl.y + topY, rn), P(hw, bl.y + topY, rn),
            P(hw, bl.y + 1.25, rn), P(-hw, bl.y + 1.25, rn),
            railC, [dir[0], 0, dir[1]]]); // قضيب علوي
-        const posts = bl.floor === 4
-          ? [[-1.62, .03], [-.54, .03], [.54, .03], [1.62, .03]]
-          : [[-.57, .045], [.57, .045]];
+        // 19:45 (مراجعة توحة): 4 قوائم .07م موحدة أدوار1-4
+        // عند ±.347/±1.041 فخمس فتحات .624م متساوية
+        // ((3.4-4x.07)/5) تقرأ فراغًا قدام داخل غامق، بدل
+        // قائمتين .09 بفتحات ~1.07م تقرأ إطار شباك في1-3
+        // وقوائم دور4 عند الطرفين. صافي +2 quad/بلكونة في
+        // أدوار1-3 (130x4=+520 مثلث chunk/Low) وصفر في
+        // دور4، مموّلة بوجوه مدفونة نظيفة تحت (عواكس داخل
+        // مطبات/قواعد لافتات في رصيف/غيرها) وصفر draws.
+        const posts = [[-1.041, .035], [-.347, .035],
+          [.347, .035], [1.041, .035]];
         for (const [pu, pw2] of posts)
           openingQuads.push(
             [P(pu - pw2, bl.y + .95, rn), P(pu + pw2, bl.y + .95, rn),
@@ -4620,10 +4641,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // (معدوم عند عين 1.7م عبر الشارع، ~3px عند كاميرا
         // 6.5م) وmedium/high مطابق حرفيًا؛ عتبتا دور1-2
         // الأقرب للعين تبقيان في Low. -524 chunk/Low.
-        const sillArr = (o.faceKind === 'front' && o.kind !== 'door' && o.floor >= 1 && o.floor <= 2) ? glassQ : revealQ;
-        if (sillArr === glassQ) lowSillQuads++;
-        sillArr.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
-          P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
+        // 19:45 تمويل محجوب هندسيًا: عتبة شباك دور>=2
+        // وجه علوي واحد (normal لأعلى) حافته الخارجية عند
+        // floor*3.1+.83 أي 7.03م فأعلى، فوق مغلّف كاميرا
+        // المضيف الموثق <=6.5م، فيُقصّ بالظهر من أي كاميرا
+        // شارع/مطاردة ولا يُرى أبدًا (كأسطح كرانيش دور>=2
+        // وقوس البوابات قبلًا). حذفها: أمامي دور2 وحده في
+        // Low ‏262 quad = -524 مثلث chunk/Low، وباقي
+        // دور>=2 في detail فينقص الإجمالي وحده. عتبتا
+        // أرضي/دور1 الأقرب للعين تبقيان، وعتبة باب
+        // البلكونة تبقى كما هي. الثمن المعلن: لو ظهرت
+        // كاميرا فوق 7م يومًا فلن تكون هناك عتبات دور>=2.
+        if (o.kind === 'door' || o.floor < 2) {
+          const sillArr = (o.faceKind === 'front' && o.kind !== 'door' && o.floor === 1) ? glassQ : revealQ;
+          if (sillArr === glassQ) lowSillQuads++;
+          sillArr.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u + ow/2, o.y - oh/2, o.depth),
+            P(o.u + o.w/2, o.y - o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), sillC, [0,1,0]]);
+        }
         revealQ.push([P(o.u - ow/2, o.y - oh/2, o.depth), P(o.u - ow/2, o.y + oh/2, o.depth),
           P(o.u - o.w/2, o.y + o.h/2, .02), P(o.u - o.w/2, o.y - o.h/2, .02), frameC,
           [tan[0], 0, tan[1]]]);
@@ -5191,7 +5225,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       bumpSignBoxes++;
     };
     B(0, 1.3, .09, 2.6, .09, 0x546e7a);          // عمود
-    B(0, .09, .42, .18, .42, 0x37474f);          // قاعدة
+    // 19:45 تمويل مدفون: قاعدة اللافتة (.42x.18x.42 عند
+    // 8.6م من المحور) كانت حجمها كله داخل بلاطة الرصيف
+    // (7..53م، سطحها .18م) وسطحها منطبق على سطح البلاطة
+    // مصدر وميض لا قاعدة مقروءة؛ حذف 20 صندوقًا -200
+    // مثلث chunk/Low بصفر تغيير مرئي والعمود يخرج من
+    // البلاطة مباشرة.
     for (let i = 0; i < 3; i++) {                // مثلث مدرّج
       const y = 2.04 + i * .27, w = 1.06 - i * .36;
       B(0, y, w, .22, .06, 0xc1272d);
@@ -6045,7 +6084,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       return bl.faceKind === 'front' && bl.floor === 4 &&
         Math.abs(bb.x) <= 41 && Math.abs(bb.z) <= 101; }).length,
     balconyRailOpenQuads, balconyRailOpenCount,
-    balconyRailTopM: 1.25, balconyRailPosts: 4,
+    balconyRailTopM: 1.25, balconyRailPosts: 4, balconyRailOpeningM: .624, balconyRailPostW: .07,
     // 18:45 عدّ صريح من الخطة: خدّا وبطن دور4 الأمامي في Low
     balconyFloor4CheeksLow: plan.balconies.filter(bl => {
       const bb = plan.buildings[bl.building];
