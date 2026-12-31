@@ -1209,7 +1209,7 @@ import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEd
 import { MEDIAN, planMedian } from './src/roads/median.mjs'; // جزيرة x=0 + فتحات يوتيرن (بايلوت)
 import { LAMPS, planMedianLamps, duskFactor, duskStep, poolVertexColors } from './src/roads/lamps.mjs'; // أعمدة جزيرة x=0 + غسق ناعم
 import { planCrosswalkMarkings, planMinimapStatic, planMainStreetMarkings } from './src/roads/markings.mjs';
-import { buildTrafficSignals } from './src/roads/signals.mjs'; // إشارات مرور مصرية مرئية (تمارا ao) // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
+import { buildTrafficSignals, pedestrianMayStartCrossing } from './src/roads/signals.mjs'; // إشارات مرور مصرية مرئية (تمارا ao) // زيبرا بمقاس واقعي + مينيماب شوارع/معالم (حزمة q)
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
@@ -5032,7 +5032,7 @@ function step(dt) {
   }
 
   /* المشاة: انتظار عند حافة الرصيف قبل دخول عبور فيه عربية قادمة (حزمة تمارا ب) */
-  let pedWaiting = 0, hornReacting = 0, hornStepping = 0;
+  let pedWaiting = 0, pedSignalWaiting = 0, hornReacting = 0, hornStepping = 0;
   const hornOn = !foot && !!(keys.KeyH || touch.hornHeld); // كلاكس فعلي كيبورد/لمس: المشاة القريبون يلتفتون للتاكسي
   const trafficFx = traffic.map(t => -Math.sin(t.heading));
   const trafficFz = traffic.map(t => -Math.cos(t.heading));
@@ -5058,9 +5058,20 @@ function step(dt) {
     const nextS = w.s + w.dir * Math.max(w.speed * 1.11, w._speedCur || 0) * dt; // تنبؤ بالحد الأعلى للإيقاع/التباطؤ لا بالهدف المنخفض
     let hold = false, crossHold = false; // r79 انتظار عبور مستقل: تنحّي جانبي لا يلغيه
     for (const rc of roadCenters) {
-      if (Math.abs(w.s - rc) > 6.6 && Math.abs(nextS - rc) <= 6.6) {
+      if (Math.abs(w.s - rc) > 7.5 && Math.abs(nextS - rc) <= 7.75 && (rc - w.s) * w.dir > 0) { // ay: انتظار على الرصيف بره حافة الطريق (7م) لا الأسفلت عند 6.6؛ نطاق التقاط 0.25م يمنع زحف تحرر عند صغر dt
         // نقطة العبور: الماشي الرأسي يعبر الطريق الأفقي rc عند x=lane، والعكس
         const px = w.vertical ? w.lane : rc, pz = w.vertical ? rc : w.lane;
+        /* إشارة مشاة (حزمة ay): عند تقاطع مُشّار (25 داخلي) لا يبدأ
+           العبور إلا على أخضر مشاة صلب؛ أحمر/وامض = انتظار عند
+           الرصيف. الفحص عند عتبة الرصيف فقط، فمن دخل الطريق فعلًا
+           يكمل عبوره ولا يتجمد وسطه أبدًا. المحور: ماشي رأسي يعبر
+           طريقًا أفقيًا (ew) والعكس. نفس ساعة signalSimTime. */
+        { let laneC = roadCenters[0];
+          for (const c of roadCenters) if (Math.abs(w.lane - c) < Math.abs(w.lane - laneC)) laneC = c;
+          const jx = w.vertical ? laneC : rc, jz = w.vertical ? rc : laneC;
+          const junction = trafficSignals.plan.byKey.get(jx + ',' + jz);
+          if (junction && !pedestrianMayStartCrossing(signalSimTime, w.vertical ? 'ew' : 'ns', junction.offset)) {
+            hold = true; crossHold = true; pedSignalWaiting++; } }
         const near = (vx, vz, spd, vfx, vfz) => { const r = Math.max(15, spd * 1.9);
           return Math.abs((w.vertical ? vz : vx) - rc) < 7.5 && dist2(vx, vz, px, pz) < r * r
             && (vx - px) * vfx + (vz - pz) * vfz < 2; }; // r85 عربية عدّت ومبتعدة كانت تُبقي الماشي 6-12ث: اقتراب بس
@@ -5091,7 +5102,7 @@ function step(dt) {
         if (boxHold(t.mesh.position.x, t.mesh.position.z, trafficFx[ti], trafficFz[ti], t.halfLen + .45, t.halfWidth + .45)) { physicalHold = true; carHold = true; w._carHalfLen = t.halfLen; w._carHalfWidth = t.halfWidth; w._carFx = trafficFx[ti]; w._carFz = trafficFz[ti]; w._carX = t.mesh.position.x; w._carZ = t.mesh.position.z; break; } }
     }
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
-      if (personHold && !carHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص
+      if (personHold && !carHold && !crossHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص؛ ay: لا تنحّي أثناء انتظار عبور/إشارة حتى لا ينجرف المنتظر لأسفلت التقاطع
         const rel85 = blockerLane !== null ? (w.lane + (w.sideOff || 0)) - blockerLane : 0;
         const sign = Math.abs(rel85) > 0.05 ? Math.sign(rel85) : (w.dir > 0 ? 1 : -1); // r85 تعادل كان +1 للاتنين فيتنحيان لنفس الجهة وينجرفان 16م بلا فصل
         const cur = w.sideOff || 0; // r81 هدف نسبي لموضع الحاجب وخلوص 0.80م (بطل .35+ماشي .35+هامش): هدف مطلق 0.45 كان زحفًا خلال البطل باختراق .26م
@@ -5237,6 +5248,7 @@ function step(dt) {
     w._prevSpeed = actualSpeed;
   }
   window.__tamaraPedWaiting = pedWaiting;
+  window.__tamaraPedSignalWaiting = pedSignalWaiting;
   window.__tamaraHornReact = hornReacting;
   window.__tamaraHornStep = hornStepping;
 
