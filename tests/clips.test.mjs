@@ -312,6 +312,7 @@ for (const name of ['sitIdle','driving']){
     'jerrycan still 6 boxes / 72 triangles');
   const dur = 1.05;
   let maxRel = 0, minRelY = 9, maxRelY = -9, tipsInGap = true;
+  let minThumbCross = 9; // طرف الإبهام الممتد عابر وجه القضيب الداخلي (16:27)
   for (let i = 0; i <= 60; i++) {
     const f = i / 60, t = dur * f, pp = person();
     poseIdle(pp, 0, { carry: 'bag' });
@@ -355,8 +356,17 @@ for (const name of ['sitIdle','driving']){
       const tz = ww[fn + '3R'].pos[2];
       if (tz < can[2] - 0.038 || tz > can[2] + 0.078) tipsInGap = false;
     }
+    if (f >= 0.86) { // إبهام فوق القضيب لا قدامه: الطرف الممتد
+      // 25مم بعد مفصل thumb3 يعبر الوجه الداخلي (مركز-17مم)
+      let off = [-0.005, -0.024, 0.0085];
+      for (const ce of [...ww.thumb3R.chain].reverse()) off = rot(ce, off);
+      const tipX = ww.thumb3R.pos[0] + off[0];
+      minThumbCross = Math.min(minThumbCross, handle[0] - 0.017 - tipX);
+    }
   }
   assert.ok(tipsInGap, 'all fingertips inside handle leg gap on Z');
+  assert.ok(minThumbCross > 0.002,
+    `thumb tip across bar inner face ${minThumbCross}`);
   assert.ok(maxRel < 0.045, `grip rel middle bounded ${maxRel}`);
   assert.ok(maxRelY - minRelY < 0.05,
     `grip slip Y range ${minRelY}..${maxRelY}`);
@@ -364,5 +374,6 @@ for (const name of ['sitIdle','driving']){
   assert.equal(gripCanPos(person(), NaN, {}), null, 'gripCanPos NaN lift');
   worst.gripMaxRel = +maxRel.toFixed(3);
   worst.gripSlipYRange = +(maxRelY - minRelY).toFixed(3);
+  worst.thumbCross = +minThumbCross.toFixed(3);
 }
 console.log('clips PASS', JSON.stringify(worst));
