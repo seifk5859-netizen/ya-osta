@@ -376,7 +376,7 @@ ok(p8.unread.messages === 0 && p8.unread.delivery === 0 && !p8.inbox?.delivery, 
 const sent8 = sendFamilyNeeds(p8);
 ok(sent8.ok && sent8.sent === 181 && p8.wallet === 319 && Number.isInteger(p8.wallet), 'fractional need rounds to whole pounds');
 const pDead8 = createPhoneState({ battery: 0 }); pDead8.dead = true;
-ok(notify(pDead8, 'messages', 'x').ok === false && pDead8.unread.messages === 0, 'dead phone: no badge');
+ok(notify(pDead8, 'messages', 'x').ok === false && pDead8.unread.messages === 1, 'r64 dead phone: badge recorded, shows after charge (display layer mutes while dead)');
 const doc8 = fakeDoc(); const toasts8 = []; const offers8 = [];
 const g8 = { money: 500, familyNeed: 180.5, familyPaid: 0, battery: 0.051, phoneDead: false, phase: 'idle', fare: 0, passenger: null };
 const ui8 = attachTouhaUi({ game: g8, doc: doc8, toast: t => toasts8.push(t), onOffer: r => offers8.push(r) });
@@ -1099,7 +1099,7 @@ ui30b.destroy();
 const game30 = { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 };
 const ui30c = attachTouhaUi({ game: game30, doc: fakeDoc(), storage: false, onOffer: r => off30.push(r) });
 ui30c.ledger('بنزين', -40); game30.money += 120; ui30c.sync(1);
-ok(ui30c.phone.ledger.at(-1).label === 'دخل' && ui30c.phone.ledger.at(-1).delta === 120, 'r30 stale ledger label does not color different delta');
+ok(ui30c.phone.ledger.at(-1).label === 'دخل' && ui30c.phone.ledger.at(-1).delta === 160 && ui30c.phone.ledger.reduce((s,x)=>s+x.delta,0) === 120, 'r64 ledger remainder: entries sum to actual movement, no double count');
 ui30c.offer({ id: 'j30', fare: 50, expiresIn: 30 });
 ui30c.phone.activeJob = { id: 'j30', kind: 'taxi', text: 'مشوار', fare: 50, stage: 'pickup' }; ui30c.phone.offer = null;
 ui30c.reset({ battery: 0.9 });
@@ -3303,8 +3303,9 @@ console.log(`touha ui tests round60 hero/traffic: ${n}/${n} passed`);
   const sol60 = G60.createArmSolver(); sol60.update(sh60, tg60, 1 / 60, { x: 0, y: -1, z: 0 });
   let r60; for (let i = 0; i < 120; i++) r60 = sol60.update(sh60, tg60, 1 / 60, { x: 0, y: 1, z: 0 });
   ok(r60.elbowDir.y > 0.9, 'r60 arm solver rotates elbow to flipped pole instead of freezing opposite');
-  ok(G60.solveArmIK3D(sh60, tg60, { x: 0, y: -1, z: 0 }, { upper: 0.42, fore: 0.18 }).armUsed.upper < 0.25,
-    'r60 IK reports arm lengths actually used after ratio clamp');
+  const arm60 = G60.solveArmIK3D(sh60, tg60, { x: 0, y: -1, z: 0 }, { upper: 0.42, fore: 0.18 }).armUsed;
+  ok(arm60.upper < 0.27 && arm60.upper + arm60.fore >= 0.45 && arm60.upper + arm60.fore <= 0.75,
+    'r64 IK arm ratio + total 0.45-0.75 actually enforced');
   // أصابع: إبهام أخير يثني، انتشار 3 فجوات، موبايل ظهر مسطح، سمك أنبوب لا نصف قطر
   ok(G60.fingerAngles(G60.GRIP_POSES.steering).thumb.dip > 0.8
     && Math.abs(G60.fingerAngles({ spread: 1 }).spreadPerGap * 3 - 0.35) < 1e-9
@@ -3347,7 +3348,7 @@ console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
   const fs60h = await import('node:fs');
   const hud60h = fs60h.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const idx60h = fs60h.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(hud60h.includes('max-width:899px') && hud60h.includes('calc(100vw - 480px)'),
+  ok(hud60h.includes('max-width:899px') && hud60h.includes('calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))'),
     'r60hud tablet banner reserve 480 to 899 (860 no longer touches #top)');
   ok(hud60h.includes('100dvh - 200px - (var(--td-scale,1) - 1)*96px'),
     'r60hud landscape panel stops above steerbar');
@@ -3355,7 +3356,7 @@ console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
     'r60hud narrow column compact banner/strip text');
   ok(idx60h.includes('min-width:210px;max-width:210px') && idx60h.includes('min-width:160px;max-width:160px'),
     'r60hud #top width capped at reserve basis 210/160');
-  ok(idx60h.includes('#dialogue{bottom:calc(118px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left'),
+  ok(idx60h.includes('#dialogue{z-index:11;bottom:calc(118px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left'),
     'r60hud dialogue centering respects asymmetric safe-area');
   ok(idx60h.includes('@media (max-height:420px){#minimap{width:96px'),
     'r60hud short landscape minimap 96 below #top');
@@ -3698,7 +3699,7 @@ console.log(`touha ui tests round61: ${n}/${n} passed`);
   ok(mnt62.includes('heroCtl.setHostEnabled(!hostPaused)'), 'r62 host pause stops hero even with phone open');
   ok(mnt62.includes('phoneSafeKey(off.id)'), 'r62 long offer id normalized in forget');
   const hc62 = fs62.readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
-  ok(hc62.includes('canRunIn !== false'), 'r62 hunger gate applies to touch run');
+  ok(hc62.includes('hostBool(canRunIn)'), 'r64 hunger gate: 0/0-string also lock run');
 }
 console.log(`touha ui tests round62: ${n}/${n} passed`);
 
@@ -3736,3 +3737,116 @@ console.log(`touha ui tests round62: ${n}/${n} passed`);
   ok(!threw63, 'r63 hero step survives throwing phone getter');
 }
 console.log(`touha ui tests round63: ${n}/${n} passed`);
+
+// جولة 64: engineDist يوصل، دفتر بلا ازدواج، موبايل ميت/هاش/يوم، حركة/مسكات/صوت، وعقود index
+{
+  const fs64 = await import('node:fs');
+  const idx64 = fs64.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const mnt64 = fs64.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
+  ok(mnt64.includes("'engineDist'") && idx64.includes('sliceFrame.engineDist'), 'r64 engineDist survives mount snapshot to syncAudio');
+  ok(idx64.includes("else if (!restoredTripPending) newPassenger()") && idx64.includes('refreshHomeText(); refreshHUD(); drawMinimap()'),
+    'r64 fallback keeps restored trip + home debts shown at boot');
+  ok(idx64.includes('const rawNum') && idx64.includes('clamp(n, lo, hi)') && idx64.includes('game.hour = game.totalHours % 24'),
+    'r64 save Infinity saturates + tab hour sync');
+  ok(idx64.includes('zoneOk(base.zone, to)') && idx64.includes("dest: matched ? base.dest : 'عنوان على الخريطة'"),
+    'r64 passenger dest zone matches drop point or honest map label');
+  ok(idx64.includes('fareCapWarned') && idx64.includes('سقف العداد'), 'r64 meter cap announced once + shown in job text');
+  ok(idx64.includes('id="energyBar"') && idx64.includes('id="energyHud"') && idx64.includes('طاقة)'),
+    'r64 energy visible in HUD + food gain on button');
+  ok(idx64.includes('function footTarget()') && idx64.includes('updateFootObjective()') && idx64.includes('navT.label'),
+    'r64 foot objective/beacon/nav share fuel-food-taxi target');
+  ok(idx64.includes('effPrice') && idx64.includes('طلبات البيت خلصانة النهاردة ✅ مش هتحرق'),
+    'r64 non-food buy capped at family remainder, refused when done');
+  ok(idx64.includes('ROAD / 2 + .6') && idx64.includes('activePassengerPos()') && idx64.includes('onRoad ? 2.6 : 1.0'),
+    'r64 walker line 7.6m + active passenger + road-only hero corridor');
+  ok(idx64.includes('Math.max(15, spd * 1.9)') && idx64.includes('w.physT > 2.5'),
+    'r64 crossing wait by speed + physical hold flips instead of freezing forever');
+  ok(idx64.includes('dx * dx + dz * dz > 1600') && idx64.includes('collideOBB.axes'),
+    'r64 traffic brake distance reject + collide axes scratch (local perf only)');
+
+  const PH64 = await import('../src/ui/touha/phone-state.mjs');
+  const dead64 = PH64.createPhoneState({ battery: 0 });
+  const nt64 = PH64.notify(dead64, 'messages', 'رسالة وانت ميت');
+  ok(nt64.recorded === true && dead64.unread.messages === 1, 'r64 dead-phone message recorded with unread for after charge');
+  PH64.chargeBattery(dead64, 10000);
+  ok(dead64.unread.messages === 1 && PH64.openApp(dead64, 'messages').ok && dead64.unread.messages === 0,
+    'r64 dead-phone unread appears after charge then clears on open');
+  const rawHash64 = 'h12-abc123-def456';
+  ok(PH64.phoneSafeKey(rawHash64) !== rawHash64 && PH64.phoneSafeKey(PH64.phoneSafeKey(rawHash64)) === PH64.phoneSafeKey(rawHash64),
+    'r64 hash-shaped raw id rehashed, canonical key idempotent');
+  const roll64 = PH64.createPhoneState({ familyNeed: 900000000 });
+  PH64.rolloverDay(roll64, 900000000, 'd64');
+  ok(roll64.familyNeed <= 1e9, 'r64 rollover family need capped at 1e9 consistently');
+  const days64 = Array.from({ length: 40 }, (_, i) => `day-${i}`);
+  const rest64 = PH64.restorePhoneState({ rolloverDays: days64, lastRolloverDay: 'day-0' });
+  const rest64b = PH64.restorePhoneState(JSON.parse(JSON.stringify(rest64)));
+  ok(rest64.rolloverDays.at(-1) === 'day-0' && rest64b.rolloverDays.at(-1) === 'day-0'
+    && PH64.rolloverDay(rest64b, 100, 'day-0').duplicate === true,
+    'r64 restore keeps lastRolloverDay slot, paid day not revived after double reload');
+
+  const g64 = { money: 100, familyNeed: 0, familyPaid: 0, battery: 0.9 };
+  const ui64 = attachTouhaUi({ game: g64, doc: fakeDoc(), storage: false });
+  ui64.ledger('بنزين', -40); g64.money += 120; ui64.sync(1);
+  const sum64 = ui64.phone.ledger.reduce((a, x) => a + x.delta, 0);
+  ok(sum64 === 120 && ui64.phone.ledger.some(x => x.delta === -40) && ui64.phone.ledger.some(x => x.delta === 160),
+    `r64 ledger entries sum to actual movement (${JSON.stringify(ui64.phone.ledger)})`);
+  ui64.reset({ battery: 'abc' });
+  ok(ui64.phone.battery > 0.05 && !ui64.phone.dead, 'r64 reset corrupt battery revives to live default, not dead new game');
+  ui64.reset({ battery: 0 });
+  ok(ui64.phone.battery <= 0.05, 'r64 reset explicit zero battery stays dead');
+  ui64.destroy();
+
+  const M64 = await import('../src/ui/touha/movement.mjs');
+  const walk64 = M64.createHeroState(); walk64.stamina = 0.5;
+  for (let i = 0; i < 600; i++) M64.stepHero(walk64, { x: 0, z: 1 }, 1 / 60);
+  ok(walk64.stamina > 0.5, `r64 full-speed walk recovers stamina (${walk64.stamina.toFixed(3)})`);
+  const slow64 = M64.createHeroState(); slow64.stamina = 0.5;
+  for (let i = 0; i < 600; i++) M64.stepHero(slow64, { x: 0, z: 0.3, run: true }, 1 / 60);
+  ok(slow64.stamina >= 0.5, 'r64 analog run slower than walk does not drain stamina');
+
+  const H64 = await import('../src/ui/touha/hero-controller.mjs');
+  const ctl64 = H64.createHeroController({});
+  ctl64.setMode('foot');
+  ctl64.hero.vx = 4; ctl64.hero.vz = 0;
+  ctl64.setMode('drive');
+  ok(ctl64.hero.vx === 0 && ctl64.hero.vz === 0, 'r64 boarding zeroes ghost run velocity');
+
+  const G64 = await import('../src/ui/touha/grips.mjs');
+  const solver64 = G64.createArmSolver();
+  solver64.update({ x: 0, y: 1.4, z: 0 }, { x: 0.3, y: 1.2, z: 0.2 }, 1);
+  const still64 = solver64.update({ x: 0.3, y: 1.4, z: 0 }, { x: 0.3, y: 1.2, z: 0.2 }, 0);
+  ok(Math.abs(still64.wrist.x - 0.3) < 1e-9 && still64.targetError < 1e-9,
+    'r64 shoulder-only move at dt=0 does not drag wrist off fixed target');
+  const hang64 = G64.solveArmIK3D({ x: 0, y: 1.4, z: 0 }, { x: 0, y: 0.9, z: 0 }, { x: 0, y: -1, z: 0 });
+  ok(hang64.elbow.z > 0.05 && Math.abs(hang64.elbow.x) < 0.01, 'r64 hanging arm elbow falls back, not across body');
+  for (const arm of [{ upper: 0.42, fore: 0.38 }, { upper: 0.2, fore: 0.18 }]) {
+    const used = G64.solveArmIK3D({ x: 0, y: 0, z: 0 }, { x: 0.3, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }, arm).armUsed;
+    ok(used.upper + used.fore >= 0.45 - 1e-9 && used.upper + used.fore <= 0.75 + 1e-9,
+      `r64 arm total enforced 0.45-0.75 (${used.upper + used.fore})`);
+  }
+  const thick64 = G64.poseFor('steering', { rimThickness: 0.06 });
+  ok(thick64.index < 0.65 && thick64.thumb < G64.poseFor('steering', {}).thumb && thick64.opposition > G64.poseFor('steering', {}).opposition,
+    'r64 poseFor thumb/opposition follow object size');
+  const anim64 = G64.createGripAnimator('none');
+  anim64.setGrip('steering', 0, { rimThickness: 0.06 });
+  ok(Math.abs(anim64.pose().index - thick64.index) < 1e-9, 'r64 grip animator accepts object pose, not dead poseFor');
+  const fence64 = M64.createHeroState(); fence64.x = 0; fence64.z = 0;
+  const boxes64 = [
+    { minX: -1, maxX: 1, minZ: -1, maxZ: 1 },
+    { minX: 1.4, maxX: 1.7, minZ: -3, maxZ: 3 },
+  ];
+  M64.stepHero(fence64, { x: 1, z: 0 }, 1 / 60, boxes64, []);
+  ok(fence64.x < 1.4, `r64 escape exit does not cross fence segment (x=${fence64.x.toFixed(2)})`);
+
+  const a64 = createAudioEngine({ volume: 0.8 });
+  let threw64 = false;
+  try { a64.setVolume(Symbol('x')); a64.setVolume(10n); } catch { threw64 = true; }
+  ok(!threw64 && a64.volume === 0.8, 'r64 setVolume Symbol/BigInt neither throws nor mutes');
+  ok(createAudioEngine({ volume: 'loud' }).volume === 0.8, 'r64 audio constructor corrupt volume defaults 0.8');
+
+  const { navFromWorld } = await import('../src/ui/touha/mount.mjs');
+  const evil64 = {}; Object.defineProperty(evil64, 'x', { get() { throw new Error('getter'); } });
+  let navThrew = false; try { navFromWorld(evil64); navFromWorld(null); } catch { navThrew = true; }
+  ok(!navThrew, 'r64 navFromWorld survives null/throwing getter');
+}
+console.log(`touha ui tests round64: ${n}/${n} passed`);

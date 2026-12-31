@@ -35,7 +35,7 @@ for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_
 export function poseFor(name, object = {}) {
   const base = { ...(Object.hasOwn(GRIP_POSES, name) ? GRIP_POSES[name] : GRIP_POSES.none) };
   const o = (object && typeof object === 'object') ? object : {};
-  const scaleFingers = f => { for (const k of FINGER_KEYS) base[k] = Math.min(1, Math.max(0, base[k] * f)); };
+  const scaleFingers = f => { for (const k of FINGER_KEYS) base[k] = Math.min(1, Math.max(0, base[k] * f)); if (name !== 'phone') { base.thumb = Math.min(1, Math.max(0, base.thumb * Math.sqrt(f))); base.opposition = Math.min(1, Math.max(0, base.opposition / Math.sqrt(f))); } }; // إبهام/معارضة يتحركان مع حجم الشيء لا فجوة 95°
   if (name === 'steering' && Number.isFinite(o.rimThickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.032 / Math.min(0.06, Math.max(0.016, o.rimThickness)))))); // أنبوب 32مم مرجع؛ radius وحده لا يغير لف الأصابع
   if (name === 'door' && Number.isFinite(o.handleDiameter)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.028 / Math.min(0.06, Math.max(0.014, o.handleDiameter))))));
   if (name === 'gear' && Number.isFinite(o.knobDiameter)) scaleFingers(Math.min(1.2, Math.max(0.7, 0.045 / Math.min(0.09, Math.max(0.02, o.knobDiameter)))));
@@ -69,6 +69,7 @@ const armLens = (arm) => { // نسب تشريحية: عضد/ساعد 0.85-1.35 �
   let L1 = Math.min(0.42, Math.max(0.20, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper));
   let L2 = Math.min(0.38, Math.max(0.18, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
   const ratio = L1 / L2; if (ratio > 1.35) L1 = L2 * 1.35; else if (ratio < 0.85) L2 = L1 / 0.85;
+  const tot = L1 + L2; if (tot > 0.75 || tot < 0.45) { const k = Math.min(0.75, Math.max(0.45, tot)) / tot; L1 *= k; L2 *= k; } // مجموع معلن 0.45-0.75 منفذ فعلًا
   return { L1, L2 }; };
 const reachFor = (L1, L2, flexion) => Math.sqrt(Math.max(0,
   L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(flexion))); // مسافة كتف→رسغ عند ثني معين
@@ -117,7 +118,7 @@ export function solveArmIK(shoulder, target, pole = 1, arm = ARM) {
 // مدى فتُطرد اليد عن الطارة سنتيمترات. هنا الكتف والهدف والكوع في فضاء
 // واحد، وpoleDir اتجاه يميل له الكوع (أسفل/للخارج/للخلف عادة).
 const ZERO3 = Object.freeze({ x: 0, y: 0, z: 0 }), DOWN3 = Object.freeze({ x: 0, y: -1, z: 0 });
-const UP3 = Object.freeze({ x: 0, y: 1, z: 0 }), RIGHT3 = Object.freeze({ x: 1, y: 0, z: 0 });
+const UP3 = Object.freeze({ x: 0, y: 1, z: 0 }), RIGHT3 = Object.freeze({ x: 1, y: 0, z: 0 }), BACK3 = Object.freeze({ x: 0, y: 0, z: 1 });
 const FWD3 = Object.freeze({ x: 0, y: 0, z: 1 });
 const v3 = (p, d = ZERO3) => ({
   x: sane(p?.x, d.x), y: sane(p?.y, d.y), z: sane(p?.z, d.z),
@@ -137,7 +138,7 @@ const perp3 = (dir, axis) => { // سكالري: كائن واحد راجع بد�
   const pl = Math.hypot(px, py, pz);
   return pl > 1e-6 ? { x: px * (1 / pl), y: py * (1 / pl), z: pz * (1 / pl) } : null;
 };
-const anyPerp3 = (axis) => perp3(Math.abs(axis.y) < 0.9 ? UP3 : RIGHT3, axis);
+const anyPerp3 = (axis) => perp3(Math.abs(axis.y) < 0.9 ? UP3 : BACK3, axis); // ذراع متدلية: كوع للخلف لا عبر الجسم وقفزة 16سم عند 1مم
 // مركبة عمودية سكالرية في out{x,y,z}: true لو وُجدت. نفس حساب perp3 حرفيًا.
 const perpInto = (dx0, dy0, dz0, ax, ay, az, out) => {
   const dl = Math.hypot(dx0, dy0, dz0); if (dl <= 1e-9) return false;
@@ -156,6 +157,7 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
   let L1 = Math.min(0.42, Math.max(0.20, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper));
   let L2 = Math.min(0.38, Math.max(0.18, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
   const ratio = L1 / L2; if (ratio > 1.35) L1 = L2 * 1.35; else if (ratio < 0.85) L2 = L1 / 0.85;
+  const tot = L1 + L2; if (tot > 0.75 || tot < 0.45) { const k = Math.min(0.75, Math.max(0.45, tot)) / tot; L1 *= k; L2 *= k; } // مجموع معلن 0.45-0.75 منفذ فعلًا
   o.L1 = L1; o.L2 = L2;
   o.minReach = Math.max(Math.abs(L1 - L2) + 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMax));
   o.maxReach = Math.min(L1 + L2 - 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMin));
@@ -181,7 +183,7 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
       else { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; } }
   } else if (hasPole) { ex = PERP_A.x; ey = PERP_A.y; ez = PERP_A.z; }
   else if (hasPrev) { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; }
-  else { const d = Math.abs(ay) < 0.9 ? UP3 : RIGHT3; perpInto(d.x, d.y, d.z, ax, ay, az, PERP_A);
+  else { const d = Math.abs(ay) < 0.9 ? UP3 : BACK3; perpInto(d.x, d.y, d.z, ax, ay, az, PERP_A);
     ex = PERP_A.x; ey = PERP_A.y; ez = PERP_A.z; }
   o.elbowDirX = ex; o.elbowDirY = ey; o.elbowDirZ = ez;
   o.elbowX = sx + ax * a + ex * h; o.elbowY = sy + ay * a + ey * h; o.elbowZ = sz + az * a + ez * h;
@@ -239,7 +241,7 @@ export function createArmSolver(opts = {}) {
     ? Math.min(16, Math.max(0.2, o.maxElbowDirSpeed)) : 3.5; // راديان/ث لجهة الكوع: لا جلدة عند تفرد pole
   const maxElbowFlexionSpeed = Number.isFinite(o.maxElbowFlexionSpeed)
     ? Math.min(12, Math.max(0.2, o.maxElbowFlexionSpeed)) : 3.5; // راديان/ث لثني الكوع نفسه، لا جلدة قرب الاستقامة
-  let wrist = null, elbowDir = null, prevShoulder = null;
+  let wrist = null, elbowDir = null, prevShoulder = null, prevTarget = null;
   const flexionFor = (L1, L2, r) => Math.PI - Math.acos(Math.min(1, Math.max(-1,
     (L1 * L1 + L2 * L2 - r * r) / (2 * L1 * L2))));
   return {
@@ -250,6 +252,7 @@ export function createArmSolver(opts = {}) {
       let L1 = Math.min(0.42, Math.max(0.20, Number.isFinite(arm?.upper) ? arm.upper : ARM.upper));
       let L2 = Math.min(0.38, Math.max(0.18, Number.isFinite(arm?.fore) ? arm.fore : ARM.fore));
       const ratio = L1 / L2; if (ratio > 1.35) L1 = L2 * 1.35; else if (ratio < 0.85) L2 = L1 / 0.85;
+  const tot = L1 + L2; if (tot > 0.75 || tot < 0.45) { const k = Math.min(0.75, Math.max(0.45, tot)) / tot; L1 *= k; L2 *= k; } // مجموع معلن 0.45-0.75 منفذ فعلًا
       const minReach = Math.max(Math.abs(L1 - L2) + 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMax));
       const maxReach = Math.min(L1 + L2 - 1e-6, reachFor(L1, L2, JOINT_LIMITS.elbowFlexionMin));
       const dx = tx - s.x, dy = ty - s.y, dz = tz - s.z, dist = Math.hypot(dx, dy, dz);
@@ -261,7 +264,9 @@ export function createArmSolver(opts = {}) {
       const clampD = Math.min(maxReach, Math.max(minReach, dist));
       const desX = s.x + ax * clampD, desY = s.y + ay * clampD, desZ = s.z + az * clampD;
       const step = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
-      if (wrist && prevShoulder) { // حركة جسم صلبة: الكتف والهدف يتحركان معًا فالرسغ يتبع بلا عقاب سرعة ولا تمدد ساعد
+      const rigidMove = wrist && prevShoulder && prevTarget
+        && Math.hypot((s.x - prevShoulder.x) - (tx - prevTarget.x), (s.y - prevShoulder.y) - (ty - prevTarget.y), (s.z - prevShoulder.z) - (tz - prevTarget.z)) < 1e-9;
+      if (rigidMove) { // حركة جسم صلبة مشتركة بس: ميلان كتف وحده لا يجر الرسغ عن هدف ثابت ولا قفزة dt=0
         wrist = { x: wrist.x + (s.x - prevShoulder.x), y: wrist.y + (s.y - prevShoulder.y), z: wrist.z + (s.z - prevShoulder.z) };
         const rx = wrist.x - s.x, ry = wrist.y - s.y, rz = wrist.z - s.z, r0 = Math.hypot(rx, ry, rz);
         if (r0 > 1e-9 && (r0 > maxReach || r0 < minReach)) {
@@ -299,7 +304,7 @@ export function createArmSolver(opts = {}) {
           if (nl > 1e-9) { const inv = 1 / nl; dDx *= inv; dDy *= inv; dDz *= inv; } else { dDx = d0x; dDy = d0y; dDz = d0z; }
           const cosA = Math.min(1, Math.max(-1, d0x * dDx + d0y * dDy + d0z * dDz));
           const angle = Math.acos(cosA), arc = angle * r0, radial = Math.abs(rD - r0);
-          const budget = Math.max(1e-9, arc + radial);
+          const budget = Math.max(1e-9, Math.hypot(arc, radial)); // ميزانية إقليدية: قطرية لا تتأخر 22%
           const turn = Math.min(angle, (cap * arc / budget) / r0, maxAxisSpeed * step);
           const flex0 = flexionFor(L1, L2, r0), rFlexLo = reachFor(L1, L2, flex0 + maxElbowFlexionSpeed * step), rFlexHi = reachFor(L1, L2, flex0 - maxElbowFlexionSpeed * step);
           const r1 = Math.min(rFlexHi, Math.max(rFlexLo, r0 + Math.sign(rD - r0) * Math.min(radial, cap * radial / budget))); // قص شعاعي تام: تقريب خطي كان يخترق سقف الثني 4-9% // قرب الاستقامة: شعاعي صغير يعني ثنيًا ضخمًا فيُحدّ بالمعدل الزاوي
@@ -380,14 +385,14 @@ export function createArmSolver(opts = {}) {
         ul = Math.hypot(ux, uy, uz);
         ik.foreDir = ul > 1e-9 ? { x: ux * (1 / ul), y: uy * (1 / ul), z: uz * (1 / ul) } : ik.axis;
       }
-      elbowDir = ik.elbowDir; prevShoulder = s;
+      elbowDir = ik.elbowDir; prevShoulder = s; prevTarget = { x: tx, y: ty, z: tz };
       ik.hand = wrist; ik.wrist = wrist;
       ik.targetError = Math.hypot(wrist.x - tx, wrist.y - ty, wrist.z - tz);
       ik.reachError = ik.targetError; ik.reached = ik.targetError <= 0.002; // reached من الهدف الحقيقي لا من الرسغ نفسه: هدف مستحيل لا يرجع reached=true بخطأ صفر
       ik.hand = { ...wrist }; ik.wrist = ik.hand; // نسخة: تعديل المضيف للنتيجة لا يفسد حالة الحلّال
       return ik;
     },
-    reset() { wrist = null; elbowDir = null; prevShoulder = null; },
+    reset() { wrist = null; elbowDir = null; prevShoulder = null; prevTarget = null; },
   };
 }
 
@@ -399,11 +404,11 @@ export function createArmSolver(opts = {}) {
 export function createGripAnimator(initial = 'none') {
   let from = { ...poseOf(initial) };
   let vel0 = zeroPose(); // سرعة بداية الانتقال (وضعية/ث)
-  let toName = Object.hasOwn(GRIP_POSES, initial) ? initial : 'none';
+  let toName = Object.hasOwn(GRIP_POSES, initial) ? initial : 'none'; let toPose = { ...poseOf(toName) };
   let elapsed = 1, duration = 0.28; // مدة انتقال واقعية لليد: ~ربع ثانية
   const current = () => { // مفكوكة المفاتيح: لا بحث نصي/نداء قصّ لكل مفتاح كل فريم
     const u = duration > 0 ? Math.min(1, Math.max(0, elapsed / duration)) : 1;
-    const b = poseOf(toName);
+    const b = toPose;
     const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2;
     const hd = h10 * duration;
     return {
@@ -420,7 +425,7 @@ export function createGripAnimator(initial = 'none') {
   const velocity = () => { // مشتقة الوضعية الظاهرة الآن، لكل مفتاح
     if (!(duration > 0) || elapsed >= duration) return zeroPose();
     const u = Math.min(1, Math.max(0, elapsed / duration));
-    const b = poseOf(toName), now = current();
+    const b = toPose, now = current();
     const c0 = 6 * u ** 2 - 6 * u, c1 = (3 * u ** 2 - 4 * u + 1) * duration, c2 = -6 * u ** 2 + 6 * u;
     const dv = (f, v, t, cur, hi, lo) => { const d = (c0 * f + c1 * v + c2 * t) / duration;
       // عند حد تشريحي والسرعة تدفع للخارج، الظاهر فعليًا واقف عند الحد
@@ -437,9 +442,9 @@ export function createGripAnimator(initial = 'none') {
       opposition: dv(from.opposition, vel0.opposition, b.opposition, now.opposition, 1, 0),
     };
   };
-  const begin = (name, d) => {
+  const begin = (name, d, object = null) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
-    const target = poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
+    const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
     for (const k of POSE_KEYS) { // خفض أدنى فقط لبقاء Hermite داخل الحد: سقف المسافة كان يجمّد إصبعًا صادف الهدف بسرعة 1.69/ث
       const hi = Math.min(k === 'wrist' ? JOINT_LIMITS.wrist : 1, Math.max(f[k], target[k]) + 0.08), lo = Math.max(k === 'wrist' ? -JOINT_LIMITS.wrist : 0, Math.min(f[k], target[k]) - 0.08); // تجاوز زخم ≤.08 لا قبضة كاملة عند إعادة توقيت طويلة
       const inside = s => { for (let i = 0; i <= 32; i++) { const u = i / 32;
@@ -448,22 +453,22 @@ export function createGripAnimator(initial = 'none') {
       let s = 1; if (d > 0 && !inside(1)) { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } s = a; }
       vel0[k] = v[k] * s; }
     from = f;
-    toName = name;
+    toName = name; toPose = { ...target };
     duration = d;
     elapsed = 0;
-    if (d === 0) { from = { ...poseOf(name) }; vel0 = zeroPose(); }
+    if (d === 0) { from = { ...target }; vel0 = zeroPose(); }
   };
   return {
-    setGrip(name, dur) { // بلا مدة = مزامنة، ومدة صريحة لنفس المسكة تعيد ضبط الانتقال الجاري بلا قفزة
+    setGrip(name, dur, object = null) { // object مقاس الشيء: poseFor تصل للوضعية المعروضة لا كود ميت // بلا مدة = مزامنة، ومدة صريحة لنفس المسكة تعيد ضبط الانتقال الجاري بلا قفزة
       if (!Object.hasOwn(GRIP_POSES, name)) return { ok: false, reason: 'unknown_grip' };
       let d = dur === undefined ? 0.28 : Number.isFinite(dur) ? Math.min(2, Math.max(0, dur)) : 0.28;
       if (d > 0 && d < 0.1) d = 0.1; // مدة ضئيلة = سرعة مفصل مستحيلة عند القطع
-      if (name === toName) {
+      if (name === toName && !object) {
         if (dur !== undefined && d === 0) begin(name, 0); // قطع فوري صريح
         else if (dur !== undefined && elapsed < duration && d !== duration) begin(name, d); // إعادة توقيت بسرعة محفوظة
         return { ok: true, grip: name, already: true }; // مزامنة كل فريم لا تصفّر الانتقال ولا تطمس مدة مخصصة
       }
-      begin(name, d);
+      begin(name, d, object);
       return { ok: true, grip: name };
     },
     update(dt) {

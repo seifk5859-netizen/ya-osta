@@ -1067,3 +1067,24 @@ console.log(`touha touch tests round62: ${n}/${n} passed`);
   for (const w of [401, 422, 447]) { const btn = Math.min(48, (w - 160) * 48 / 212); ok(btn >= 48 - 1e-9 && w - 152 - 212 >= 8, `r63 ${w}x390 button 48 + middle gap >=8`); }
 }
 console.log(`touha touch tests round63: ${n}/${n} passed`);
+
+// جولة 64: انزلاق خارج فرامل يد/جري يفصلهما، وlandscape ضيق 372-469
+{
+  const st64 = createTouchInput();
+  reduceTouchEvent(st64, { type: 'down', pointerId: 1, control: 'brake' });
+  reduceTouchEvent(st64, { type: 'slide', pointerId: 1, control: 'handbrake' });
+  ok(deriveDriveInput(st64).handbrake === true, 'r64 slide into handbrake is momentary on');
+  reduceTouchEvent(st64, { type: 'slide', pointerId: 1, control: 'gas' });
+  ok(deriveDriveInput(st64).handbrake === false, 'r64 slide off momentary handbrake releases, no silent brake');
+  const st64b = createTouchInput();
+  reduceTouchEvent(st64b, { type: 'down', pointerId: 2, control: 'gas' });
+  reduceTouchEvent(st64b, { type: 'slide', pointerId: 2, control: 'run' });
+  ok(deriveHeroInput(st64b).run === true, 'r64 slide into run is momentary on');
+  reduceTouchEvent(st64b, { type: 'slide', pointerId: 2, control: null });
+  ok(deriveHeroInput(st64b).run === false, 'r64 slide off momentary run to empty space stops run');
+  const fs64 = await import('node:fs');
+  const tc64 = fs64.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(tc64.includes('372') && tc64.includes('447'), 'r64 narrow landscape system extended to 372-447');
+  ok(tc64.includes('bottom:calc(120px'), 'r64 tiny landscape speed/map above clusters');
+}
+console.log(`touha touch tests round64: ${n}/${n} passed`);

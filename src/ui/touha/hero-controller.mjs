@@ -87,7 +87,7 @@ export function createHeroController(opts = {}) {
       if (next !== 'drive' && next !== 'foot') return { ok: false, reason: 'unknown_mode' };
       if (next === 'drive' && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
-      mode = next; hero._hitLatch = false; // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
+      mode = next; hero._hitLatch = false; if (mode === 'drive') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
       if (mode === 'foot') gearLeft = 0; else doorLeft = 0; // ركوب ينهي مسكة الباب، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },
@@ -178,7 +178,7 @@ export function createHeroController(opts = {}) {
       inputScratch.x = useTi ? (ti?.x ?? 0) : kbOk ? kbX : 0;
       inputScratch.z = useTi ? (ti?.z ?? 0) : kbOk ? kbZ : 0;
       let canRunIn; try { canRunIn = f.canRun; } catch {}
-      inputScratch.run = (useTi ? hostBool(ti?.run) : kbRun) && canRunIn !== false && canRunIn !== 'false'; // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
+      inputScratch.run = (useTi ? hostBool(ti?.run) : kbRun) && (canRunIn === undefined || hostBool(canRunIn)); // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
       let colIn, dynIn, surfIn; try { colIn = f.colliders; } catch {} try { dynIn = f.dynamicColliders; } catch {} try { surfIn = f.surface; } catch {}
       const r = stepHero(hero, inputScratch, dt, colIn ?? [], dynIn ?? []);

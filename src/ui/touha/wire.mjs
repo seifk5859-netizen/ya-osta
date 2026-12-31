@@ -12,7 +12,7 @@ import { createPhoneState, notify, drainBattery, chargeBattery, batteryDead, set
 import { createAudioEngine } from './audio-engine.mjs';
 import { createTouhaHud } from './hud.mjs';
 
-const num = (v, d = 0) => Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d);
+const num = (v, d = 0) => v === Infinity || v === -Infinity ? v : Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(+v) ? +v : d); // Infinity تشبع عند السقوف لا تتصفر: familyPaid لانهائي لا يحيي يومًا مدفوعًا
 const safe = fn => { try { fn?.(); } catch {} };
 const hostBool = v => v === 'false' || v === '0' ? false : !!v; // 1/'true' تشغيل، 'false'/'0'/0 إيقاف
 const boolVal = v => (typeof v === 'boolean' || v === 1 || v === 0 || v === 'true' || v === 'false' || v === '1' || v === '0') ? hostBool(v) : undefined; // فاسد = غير مصرّح لا false يطفي كلاكس ممسوك
@@ -20,8 +20,18 @@ const deadApi = reason => ({ ok: false, reason, phone: null, audio: null, hud: n
   notify: () => ({ ok: false, reason }), offer: () => ({ ok: false, reason }),
   charge: () => 0, chargeTo: () => 0, setPaused: () => false, cancelJob: () => ({ ok: false, reason }), reset: () => ({ ok: false, reason }), setNav: () => false, ledger: () => false, setJobStage: () => ({ ok: false, reason }), restoreJob: () => ({ ok: false, reason }), setStamina: () => false, syncAudio: () => false, sfx: () => false, step: () => false, setAmbience: () => false, trafficHorn: () => false, setCabin: () => false, stopTransients: () => false, event: () => false, setSettings: () => false, settings: { buttonScale: 1, vibration: true, lookSensitivity: 1, steerSensitivity: 1, quality: 'medium' }, rolloverDay: () => ({ ok: false, reason }), destroy() {} }); // نفس شكل النجاح: المضيف لا يقع
 
-export function attachTouhaUi(opts = {}) { // أي رمي تركيب (getter/doc/audio/game setter) = deadApi لا موت مضيف
-  try { return attachTouhaUiInner(opts); } catch { return deadApi('attach_failed'); } }
+export function attachTouhaUi(opts = {}) { // أي رمي تركيب (getter/doc/audio/game setter) = deadApi لا موت مضيف، وبلا تعديل game/legacy/صوت
+  const o = (opts && typeof opts === 'object') ? opts : {}; const rd = k => { try { return o[k]; } catch { return undefined; } };
+  const game = rd('game'), doc = rd('doc') ?? globalThis.document, audio = rd('audio'), hideLegacy = rd('hideLegacy') ?? true;
+  const snap = {}; if (game && typeof game === 'object') for (const k of ['money','familyNeed','familyPaid','battery','volume','muted','phoneDead'])
+    try { snap[k] = { own: Object.hasOwn(game, k), v: game[k] }; } catch { snap[k] = { own: false }; }
+  let aSnap = null; try { if (audio) aSnap = { volume: audio.volume, muted: audio.muted }; } catch {}
+  const legacyEls = hideLegacy ? ['phoneBtn','phone','objective'].map(id => { try { return doc?.getElementById?.(id); } catch { return null; } }).filter(Boolean) : [];
+  const legacyDisp = legacyEls.map(el => { try { return el.style?.display ?? ''; } catch { return ''; } });
+  const restore = () => { for (const k of Object.keys(snap)) try { if (snap[k].own) game[k] = snap[k].v; else delete game[k]; } catch {}
+    legacyEls.forEach((el, i) => { try { if (el.style) el.style.display = legacyDisp[i]; } catch {} });
+    if (audio && aSnap) { try { if (aSnap.volume !== undefined) audio.setVolume?.(aSnap.volume); } catch {} try { if (aSnap.muted !== undefined) audio.setMuted?.(!!aSnap.muted); } catch {} } };
+  try { const r = attachTouhaUiInner(opts); if (!r?.ok) restore(); return r; } catch { restore(); return deadApi('attach_failed'); } }
 function attachTouhaUiInner(opts = {}) {
   const { game, doc = globalThis.document, toast = null, persist = null,
           refreshHUD = null, audio = null, onToggle = null, onAction = null, onOffer = null, hideLegacy = true, touchButtons = null, hostSlot = null, storage = undefined, onSettings = null, settings: initialSettings = null, phoneKey = null, jobSounds = true } =
@@ -151,7 +161,7 @@ function attachTouhaUiInner(opts = {}) {
     if (game.money !== lastMoney) { const deltaM = game.money - lastMoney;
       let pendSum = 0; for (const x of pendingLedger) pendSum += x.delta;
       if (pendingLedger.length && pendSum === deltaM) for (const x of pendingLedger) pushLedger(x.label, x.delta);
-      else { for (const x of pendingLedger) pushLedger(x.label, x.delta); pushLedger(deltaM > 0 ? 'دخل' : 'مصروف', deltaM); } // وسم دين لا يسمّم قيد الأجرة التالي: القيود أحداث لا مطابقة صافي
+      else { for (const x of pendingLedger) pushLedger(x.label, x.delta); const rest = deltaM - pendSum; if (rest) pushLedger(rest > 0 ? 'دخل' : 'مصروف', rest); } // وسم دين لا يسمّم قيد الأجرة التالي: القيود أحداث لا مطابقة صافي
       pendingLedger = []; lastMoney = game.money; } // دفتر محفظة من فرق المضيف، لا شغل عند مختار
     phone.wallet = game.money;
     phone.familyNeed = game.familyNeed - game.familyPaid;
@@ -205,7 +215,7 @@ function attachTouhaUiInner(opts = {}) {
     if (tick.expired) { if (audible()) safe(() => snd.sfx?.('expire')); safe(() => toast?.('العرض راح عليك ⏰')); safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expired })); }
     if (tick.expiredPromoted) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, offer: tick.expiredPromoted })); };
   let hud; try { hud = createTouhaHud({ // أزرار HUD اللمسية تُخفى تلقائيًا لو تحكم القيادة مركّب: لا ازدواج كلاكس
-    doc, phone, audio: snd, onAction, onOffer, onToast: toast, phoneKey, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: resync, onBeforeRespond: () => { resync(); announceDeath(); if (acc > 0) { const t = tickOffer(phone, acc); acc = 0; announceTick(t); } }, hostSlot, // قبول بعد مهلة حقيقية والsync مخنوق: الزمن المتراكم يُحسم قبل القبول
+    doc, phone, audio: snd, onAction, onOffer, onToast: toast, phoneKey, touchButtons: touchButtons ?? !doc?.getElementById?.('touha-drive'), onBeforeSendFamily: () => { saveLocal(true, true, []); resync(); announceDeath(); }, onBeforeRespond: () => { saveLocal(true, true, []); resync(); announceDeath(); if (acc > 0) { const t = tickOffer(phone, acc); acc = 0; announceTick(t); } }, hostSlot, // قبول بعد مهلة حقيقية والsync مخنوق: الزمن المتراكم يُحسم قبل القبول
     onCancelJob: () => api.cancelJob(), // زر شريط الطلب يوصل لنفس إلغاء المضيف
     onToggle(open) { wasOpen = open; safe(() => onToggle?.(open)); },
     onMuted() { game.muted = !!snd.muted; saveLocal(true, true, ['muted']); announceDeath(); safe(persist); }, // تبنّي بطارية ميتة من تبويب آخر يُعلن فورًا
@@ -245,9 +255,9 @@ function attachTouhaUiInner(opts = {}) {
       if (Number.isFinite(extVol) && Math.abs(extVol - (snd.volume ?? extVol)) > 1e-9) { try { snd.setVolume?.(extVol); } catch {} }
       if (game.passenger && typeof game.passenger === 'object') {
         if (game.passenger.name !== passNameRaw) { passNameRaw = game.passenger.name;
-          passName = typeof passNameRaw === 'string' ? [...passNameRaw].slice(0,40).join('') : 'راكب'; } // قص الاسم/الوجهة مكاش بالنص الخام: لا spread كل مزامنة
+          passName = typeof passNameRaw === 'string' ? [...passNameRaw.slice(0,80)].slice(0,40).join('') : 'راكب'; } // قص الاسم/الوجهة مكاش بالنص الخام: لا spread كل مزامنة
         if (game.passenger.dest !== passDestRaw) { passDestRaw = game.passenger.dest;
-          passDest = typeof passDestRaw === 'string' ? [...passDestRaw].slice(0,40).join('') : 'مشوار'; }
+          passDest = typeof passDestRaw === 'string' ? [...passDestRaw.slice(0,80)].slice(0,40).join('') : 'مشوار'; }
         const name = passName, dest = passDest;
         phone.job.text = game.phase === 'dropoff' ? `معاك ${name} رايح ${dest}` : `راكب: ${name} رايح ${dest}`;
         phone.job.fare = Math.max(0, Math.round(num(game.fare, 0)));
@@ -271,7 +281,7 @@ function attachTouhaUiInner(opts = {}) {
       drainFor(first); if (first === deathIn && elapsed >= deathIn && phone.battery > 0.05) { phone.battery = 0.05; phone.dead = true; phone.open = false; } // فاصلة عائمة عند اللاتش: خطوة كبيرة تساوي تقسيمها لا تفضّي لصفر
       if (elapsed > first) drainFor(elapsed - first); // خطوة كبيرة تساوي تقسيمها، والعروض تنتهي بزمنها الحقيقي
       if (phone.battery <= 0.2 && phone.battery > 0.05 && !batteryDead(phone) && !lowWarned) { lowWarned = true; if (audible()) safe(() => snd.sfx?.('lowBattery')); safe(() => toast?.('بطارية الموبايل قربت تخلص 🪫 اشحنه في العربية')); } // تحذير قبل الموت لا بعده
-      if (phone.battery > 0.25) lowWarned = false; // بطارية الخلفية لا تموت من غياب طويل واحد
+      if (phone.battery > 0.21) lowWarned = false; // شحنة قصيرة فوق حد التحذير تعيد تسليحه // بطارية الخلفية لا تموت من غياب طويل واحد
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
       if (!deadBefore && batteryDead(phone)) deathPending = true;
       if (openBefore && !phone.open && batteryDead(phone)) deathPending = true;
@@ -282,7 +292,7 @@ function attachTouhaUiInner(opts = {}) {
     charge(seconds) { // شحن في العربية: فوق ٥٪ الموبايل يرجع يفتح
       if (destroyed) return 0;
       resync(); announceDeath(); if (destroyed) return 0; // destroy داخل إعلان الموت: لا شحن يبعث موبايل بعد التدمير ولا كتابة حفظ
-      if (!(seconds === Infinity || (Number.isFinite(num(seconds, NaN)) && num(seconds, NaN) > 0))) return phone.battery; // شحن صفر/NaN لا يحفظ بلا شحن
+      if (!((seconds === Infinity || seconds === 'Infinity') || (Number.isFinite(num(seconds, NaN)) && num(seconds, NaN) > 0))) return phone.battery; // شحن صفر/NaN لا يحفظ بلا شحن
       const wasDeadC = batteryDead(phone); const offerBeforeCharge = phone.offer; const b = chargeBattery(phone, seconds); if (wasDeadC && !batteryDead(phone) && audible()) safe(() => snd.sfx?.('success')); // إحياء بالشحن لا يعدي صامت
       if (phone.offer && phone.offer !== offerBeforeCharge) { hud?.guardPromoted?.(phone.offer.kind + ':' + phone.offer.id); if (audible() && !batteryDead(phone)) { safe(() => snd.notify?.('offer')); buzz([80, 40, 80]); } } // ترقية بالشحن تصوّت وتتحرس زي ترقية الانتهاء، لا بانر صامت
       game.battery = phone.battery; game.phoneDead = batteryDead(phone); lastBattery = phone.battery;
@@ -303,7 +313,7 @@ function attachTouhaUiInner(opts = {}) {
       resetGen++;
       try { store?.removeItem?.('touha-phone-v1'); } catch {} lastSavedJson = ''; lastSavedAt = Math.max(lastSavedAt, Date.now()); // طابع رتيب: تبويب قديم لا يحيي حفظ ما قبل الريسيت
       const wasOpenReset = phone.open, lostOffer = phone.offer, lostNext = phone.nextOffer, lostJob = phone.activeJob;
-      acc = 0; lastSyncAt = null; hiddenAccum = 0; if (suspendedSince !== null) suspendedSince = Date.now(); urgentWarnedKey = null; lastNavObj = null; lastStaminaPct = null; phone.battery = clamp01(o.battery ?? 0.82); // إنذار عرض لعبة قديمة لا يبلع إنذار نفس id في الجديدة // زمن متراكم قبل الريسيت لا يخصم من عرض بعده
+      acc = 0; lastSyncAt = null; hiddenAccum = 0; if (suspendedSince !== null) suspendedSince = Date.now(); urgentWarnedKey = null; lastNavObj = null; lastStaminaPct = null; phone.battery = o.battery === undefined || !(typeof o.battery === 'number' || (typeof o.battery === 'string' && o.battery.trim() !== '')) || Number.isNaN(+o.battery) ? 0.82 : clamp01(o.battery); // بطارية فاسدة في لعبة جديدة لا تولد ميتة // إنذار عرض لعبة قديمة لا يبلع إنذار نفس id في الجديدة // زمن متراكم قبل الريسيت لا يخصم من عرض بعده
       phone.dead = phone.battery <= 0.05; phone.open = false; // سطر لوحده: تعليق كان بيبلع القفل واللاتش
       phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.unread = { messages: 0, delivery: 0, family: 0 }; phone.inbox = {}; phone.history = { messages: [], delivery: [], family: [] }; phone.ledger = []; phone.nav = null; phone.job = { kind: 'taxi', text: 'مفيش شغلانة دلوقتي', fare: 0 }; phone.familySentToday = 0; phone.lastRolloverDay = null; phone.rolloverDays = []; lastMoney = game.money; /* لعبة جديدة لا تورث مفتاح يوم */ pendingLedger = [];
       try { snd.stopEngine?.(); snd.setHorn?.(false); snd.setAmbience?.(0); snd.stopTransients?.(); snd.setCabin?.(0); } catch {} lastAmbience = 0; lastGear = null; lastCabin = 0; lastEngineOn = false; // موتور/كلاكس/أجواء/أصوات مجدولة اللعبة القديمة لا تعيش في الجديدة، ولا مارش موروث من engineOn قديم
@@ -343,7 +353,7 @@ function attachTouhaUiInner(opts = {}) {
     offer(offer) { // المضيف يعرض شغلانة/دليفري بمهلة، والقبول/الرفض يرجع عبر onOffer
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (paused) return { ok: false, reason: 'paused' }; // بوز: لا عرض ولا صوت ورا القائمة
-      resync(); announceDeath(); // موت خارجي قبل أي sync: يبلّغ ولا بانر على موبايل ميت
+      saveLocal(true, true, []); chkBatt = null; lastCheckedAt = 0; resync(); announceDeath(); if (destroyed) return { ok: false, reason: 'destroyed' }; // تبنّي قسري: قبول على بطارية قتلها تبويب تاني ممنوع، وdestroy داخل callback لا يزرع عرضًا
       const shownBefore = phone.offer ? phone.offer.kind + ':' + phone.offer.id : null;
       const r = setOffer(phone, offer);
       if (r.expiredQueued) safe(() => onOffer?.({ ok: true, expired: true, accepted: false, queued: true, offer: r.expiredQueued }));
@@ -357,9 +367,9 @@ function attachTouhaUiInner(opts = {}) {
     notify(channel, text = null) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (paused) return { ok: false, reason: 'paused' };
-      resync(); announceDeath();
+      saveLocal(true, true, []); chkBatt = null; lastCheckedAt = 0; resync(); announceDeath(); if (destroyed) return { ok: false, reason: 'destroyed' };
       const r = notify(phone, channel, text);
-      if (r.ok) { if (audible() && !batteryDead(phone)) { safe(() => snd.notify?.(channel === 'family' ? 'family' : 'message')); if (typeof text === 'string' && text && !(phone.open && phone.app === channel)) safe(() => toast?.(`${channel === 'family' ? '🏠 البيت' : channel === 'delivery' ? '🛵 دليفري' : '💬 رسالة'}: ${[...text].slice(0, 60).join('')}`)); } hud.notifyChanged(); } // رسالة ورا البوز تتسجل بلا صوت
+      if (r.ok) { if (audible() && !batteryDead(phone)) { safe(() => snd.notify?.(channel === 'family' ? 'family' : 'message')); if (typeof text === 'string' && text && !(phone.open && phone.app === channel)) safe(() => toast?.(`${channel === 'family' ? '🏠 البيت' : channel === 'delivery' ? '🛵 دليفري' : '💬 رسالة'}: ${[...text.slice(0, 120)].slice(0, 60).join('')}`)); } hud.notifyChanged(); } // رسالة ورا البوز تتسجل بلا صوت
       return r;
     },
     setNav(nav) { if (destroyed) return false; if (!nav || typeof nav !== 'object') { if (phone.nav) { phone.nav = null; hud.notifyChanged(); } return true; }
@@ -374,7 +384,7 @@ function attachTouhaUiInner(opts = {}) {
       phone.nav = next; lastNavObj = next; lastNavRaw = nav.label;
       if (!prev || prev.label !== next.label) hud.notifyChanged(); // هدف جديد/تسمية جديدة بس ترسم فورًا؛ المسافة والدرجة لا تفرضان رندر فوق سقف المزامنة
       return true; }, // سطر عند المضيف: touha.setNav({label,distM,bearingDeg})
-    ledger(label, delta, opts = null) { if (destroyed) return false; const d = Math.round(num(delta, NaN)); if (!Number.isFinite(d) || !d) return false; const lab = typeof label === 'string' && label.trim() ? [...label.trim()].slice(0, 30).join('') : null; if (!lab) return false; if (opts && opts.cash === false) { pushLedger(lab, d); hud.notifyChanged(); return true; } pendingLedger = [...pendingLedger, { label: lab, delta: d, at: Date.now() }].slice(-8); return true; }, // دين غير نقدي قيد فوري لا وسم ينتظر حركة فلوس لن تأتي // طابور وسوم يعيش 10ث بس // تسمية حركات الفلوس الجاية (بنزين/أجرة)
+    ledger(label, delta, opts = null) { if (destroyed) return false; const d = Math.round(num(delta, NaN)); if (!Number.isFinite(d) || !d) return false; const lab = typeof label === 'string' && label.trim() ? [...label.slice(0, 200).trim()].slice(0, 30).join('') : null; if (!lab) return false; if (opts && opts.cash === false) { pushLedger(lab, d); hud.notifyChanged(); return true; } pendingLedger = [...pendingLedger, { label: lab, delta: d, at: Date.now() }].slice(-8); return true; }, // دين غير نقدي قيد فوري لا وسم ينتظر حركة فلوس لن تأتي // طابور وسوم يعيش 10ث بس // تسمية حركات الفلوس الجاية (بنزين/أجرة)
     cancelJob() { if (destroyed) return { ok: false, reason: 'destroyed' }; if (!phone.activeJob) return { ok: false, reason: 'no_job' };
       if (phone.activeJob.stage === 'dropoff') { safe(() => toast?.('الراكب راكب معاك خلاص 🚖 وصّله الأول')); return { ok: false, reason: 'passenger_in_car', offer: phone.activeJob }; } // r60 قرار موثق: إلغاء قبل الركوب بس — إلغاء والراكب جوه كان يبخّره ويمسح أثر راحة/تقييم وحش بلا عقوبة
       const job = phone.activeJob; phone.activeJob = null; phone.nav = null; safe(() => onOffer?.({ ok: true, cancelled: true, accepted: false, offer: job })); safe(() => toast?.('لغيت الطلب ❌')); hud.resetConfirms?.(); hud.notifyChanged(); return { ok: true, cancelled: true, offer: job }; }, // غلطة قبول لا تفسد الوردية: إلغاء صريح يبلّغ المضيف
@@ -436,10 +446,10 @@ function attachTouhaUiInner(opts = {}) {
       unlisten(); // teardown قبل الإعلانات: إعادة تركيب داخل onOffer لا تصطدم ببقايا HUD
       const openX = phone.open, offerX = phone.offer, nextX = phone.nextOffer, jobX = phone.activeJob;
       phone.open = false; phone.offer = null; phone.nextOffer = null; phone.activeJob = null; phone.nav = null;
-      hud.destroy();
+      try { hud.destroy(); } catch {} // رمي teardown لا يبلع إعلانات القفل/العروض
       try { snd.stopEngine?.(); snd.setHorn?.(false); snd.setAmbience?.(0); snd.stopTransients?.(); snd.setCabin?.(0); } catch {}
-      if (ownAudio) snd.close?.();
-      legacy.forEach((el, i) => { if (el.style && el.style.display === 'none') el.style.display = legacyDisplay[i]; }); // استعادة قبل callbacks: إعادة تركيب داخل onOffer تخفيها تاني لا تُطمس
+      if (ownAudio) { try { snd.close?.(); } catch {} }
+      legacy.forEach((el, i) => { try { if (el.style && el.style.display === 'none') el.style.display = legacyDisplay[i]; } catch {} }); // استعادة قبل callbacks: إعادة تركيب داخل onOffer تخفيها تاني لا تُطمس
       if (openX) safe(() => onToggle?.(false));
       if (offerX) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: offerX }));
       if (nextX) safe(() => onOffer?.({ ok:false, expired:true, accepted:false, reason:'destroyed', offer: nextX }));

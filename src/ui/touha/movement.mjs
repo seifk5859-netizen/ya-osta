@@ -337,6 +337,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     exitsX.length = 0; exitsZ.length = 0; exitsD.length = 0; exitsA.length = 0; exitsC.length = 0;
     const pushExit = (ex, ez, corner) => {
       if (exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return;
+      { const dSeg = Math.hypot(ex - state.x, ez - state.z), nSeg = Math.min(40, Math.max(1, Math.ceil(dSeg / 0.1)));
+        for (let i = 1; i < nSeg; i++) { const sx = state.x + (ex - state.x) * i / nSeg, sz = state.z + (ez - state.z) * i / nSeg;
+          for (const b of boxes) if (!overlap.includes(b) && boxDepth(b, sx, sz) > 1e-4) return; } } // مخرج خلف سور لا يعبره: القطعة تُفحص لا النقطة بس
       const d = Math.hypot(ex - state.x, ez - state.z);
       let velAlign = 0;
       if (dyn.length && d > 0) { const ux = (ex - state.x) / d, uz = (ez - state.z) / d;
@@ -518,9 +521,9 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // التعب على السرعة الفعلية فوق المشي: لا جري مجاني تناظري، ولا استنزاف وانت واقف في حائط
   // جهد الجري يستهلك من أثناء التسارع (كان يرجّع تعبًا لحد تجاوز سرعة المشي)،
   // لكن دفع حائط بسرعة ~صفر لا يستنزف: العتبة سرعة فعلية لا نية جري.
-  const effort = (wantRun || speed > SPEEDS.walk) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
+  const effort = ((wantRun && target > SPEEDS.walk) || speed > SPEEDS.walk + 1e-6) ? Math.min(1, Math.max(0, (speed - SPEEDS.tired) / (SPEEDS.run - SPEEDS.tired))) : 0; // تسارع/فرملة جري لا يسترجعان تعبًا // جهد فوق سرعة المشي: نفس السرعة نفس الاستنزاف مهما كان الزر // متصل: جري تناظري 0.62م/ث لا يستنزف كجري كامل (عتبة 0.6 كانت قفزة)
   state.stamina = Math.min(1, Math.max(0,
     state.stamina + (effort > 0 ? -0.075 * step * effort
-                             : (wantRun && target > SPEEDS.walk ? 0 : dispRate > SPEEDS.walk ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
+                             : (wantRun && target > SPEEDS.walk ? 0 : dispRate > SPEEDS.walk + 1e-6 ? 0 : (speed < 0.05 ? 0.045 : 0.02)) * step))); // مدفوع بعربية لا يسترجع تعبًا كأنه يتمشى
   return fillResult(out, state, speed, hit, footfalls);
 }
