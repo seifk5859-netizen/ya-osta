@@ -1184,7 +1184,7 @@ import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, min
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
 import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs';
-import { poseClip, clipDuration } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
+import { poseClip, clipDuration, talkEnvelope, MASK_UPPER, MASK_TORSO_HEAD } from './src/characters/clips.mjs'; // مقاطع UAL جاهزة مُعاد توجيهها (seq944) // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
 import { mountCastScene, groundYAt, walkerProfileFor, walkerDwellFor, walkerPaceAt, walkerEdgeReflect } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
@@ -5166,6 +5166,13 @@ function step(dt) {
       passengerMesh.userData.waitWaveAmt = wp.waveAmount;
       poseWave(passengerMesh, wpT, { amount: wp.waveAmount,
         scanYaw: wp.scanYaw, waveT: wp.waveT });
+      /* كلام واقف جاهز (14:42 seq944): دلتا idleTalk فوق poseWave
+         بنوبات، يختفي مع التلويح فلا تنافس ذراعان، والرجلان
+         والحوض ونقل الوزن إجرائية كما هي */
+      poseClip(passengerMesh, 'idleTalk', wpT + passengerIdx * 1.37, {
+        delta: true, hips: false, fingers: false, boneMask: MASK_UPPER,
+        blend: 0.7 * talkEnvelope(wpT - passengerMesh.userData.waitSince, passengerIdx + 7)
+          * (1 - wp.waveAmount) });
       if (wp.faceActor) passengerMesh.rotation.y = turnTowardYaw(
         passengerMesh.rotation.y,
         Math.atan2(actorX0 - passengerMesh.position.x,
@@ -5831,8 +5838,24 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
   if (rideAnim?.kind !== 'alight') {
     seatedPassenger.visible = game.started && !!game.passenger && game.passenger.kind !== 'delivery' // r77 لا راكب شبحي في الكنبة أثناء الدليفري
       && game.phase === 'dropoff' && rideAnim?.kind !== 'board';
-    if (seatedPassenger.visible)
-      poseSit(seatedPassenger, performance.now() / 1000, seatPoseOpts(seatedPassenger));
+    if (seatedPassenger.visible) {
+      const sitT = performance.now() / 1000;
+      poseSit(seatedPassenger, sitT, seatPoseOpts(seatedPassenger));
+      /* كلام قاعد جاهز (14:42 seq944): دلتا sitTalk/sitIdle فوق
+         poseSit بقناع علوي فقط — المقعد والقدمان والتنورة
+         والأصابع ملك poseSit، ونوبات كلام لا لوب متواصل،
+         والإيماء يهدأ مع الفرملة/الملف ومقبض السقف */
+      const talk = talkEnvelope(sitT, passengerIdx);
+      const calm = 1 - Math.min(1, Math.max(Math.abs(passengerMotion.pitch),
+        Math.abs(passengerMotion.roll)) * 1.4);
+      const gate = calm * (1 - passengerMotion.strapAmt * 0.85);
+      poseClip(seatedPassenger, 'sitTalk', sitT + passengerIdx * 1.37, {
+        delta: true, hips: false, fingers: false, boneMask: MASK_UPPER,
+        blend: 0.85 * talk * gate });
+      poseClip(seatedPassenger, 'sitIdle', sitT + passengerIdx * 0.61, {
+        delta: true, hips: false, fingers: false, boneMask: MASK_UPPER,
+        blend: 0.6 * (1 - talk) * gate });
+    }
   }
   seatedHero.visible = game.started && heroMode === 'drive'; // مقصورة كمان: إيديه على الطارة (الجسم مقصوص خلفها)
   { const headBone = seatedHero.userData.bones?.head; if (headBone) { const hs = camMode === 3 ? 0.001 : 1; if (headBone.scale.x !== hs) headBone.scale.setScalar(hs); } }
@@ -5879,6 +5902,13 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
       gripLoad: seatedHero.userData.gripSm, speed01: Math.min(1, Math.abs(player.speed) / 22) }); // r187 اهتزاز سرعة السواق موصّل فعلًا // قبضة تشد في الملف/الفرملة
     if (heroSettleT < 1) { heroSettleT = Math.min(1, heroSettleT + (gamePaused ? 0 : dt) / 0.45);
       applyDoorSettle(seatedHero, heroSettleT, heroSettleSide); } // استقرار فوق قبضة الطارة بلا كسرها
+    /* حياة سواقة جاهزة (14:42 seq944): دلتا driving على الجذع
+       والرأس فقط بطور مزاح عن الراكب — الذراعان والأصابع
+       والدواسات ملك poseHeroDrive فلا تنكسر قبضة الطارة،
+       وأخف داخل كاميرا المقصورة */
+    poseClip(seatedHero, 'driving', performance.now() / 1000 + 1.9, {
+      delta: true, hips: false, fingers: false, boneMask: MASK_TORSO_HEAD,
+      blend: camMode === 3 ? 0.5 : 0.9 });
     updateGateLever(gearLever, vehicle.gear);
   }
   { const castActor = heroMode === 'foot' ? heroPos() : player.pos; // الطاقم يظهر قرب البطل ماشيًا لا قرب التاكسي المركون

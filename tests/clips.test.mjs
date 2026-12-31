@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_TORSO_HEAD, talkEnvelope } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -77,5 +77,41 @@ for (const name of ['sitIdle','driving']){
   const p=person(); poseClip(p,name,0.4);
   assert.ok(p.userData.bones.hips.position.y<0.65,`${name} seat hips`);
   assert.ok(Math.abs(p.userData.bones.thighL.rotation.x)>0.9,`${name} thigh horizontal`);
+}
+// 14:42 قناع عظام + دلتا + نوبات كلام (توصيل راكب/سائق/منتظر)
+{
+  // قناع علوي: ساقان وحوض وأصابع لا تُمس إطلاقًا
+  const p=person();
+  for (const bn of CLIP_BONES) Object.assign(p.userData.bones[bn].rotation,{x:0.11,y:-0.07,z:0.05});
+  Object.assign(p.userData.bones.hips.position,{x:0.02,y:0.315,z:-0.1});
+  const legBefore={...p.userData.bones.thighL.rotation};
+  const fingerBefore=p.userData.bones.index1R.rotation.z;
+  poseClip(p,'sitTalk',0.7,{delta:true,hips:false,fingers:false,boneMask:MASK_UPPER,blend:0.55});
+  assert.deepEqual({...p.userData.bones.thighL.rotation},legBefore,'mask legs untouched');
+  assert.equal(p.userData.bones.index1R.rotation.z,fingerBefore,'fingers untouched');
+  assert.equal(p.userData.bones.hips.position.y,0.315,'hips pos untouched');
+  assert.ok(Math.abs(p.userData.bones.upperArmL.rotation.z-0.05)>0.001,'upper arm moved');
+  // دلتا متوسطها صفر تقريبًا على لوب كامل: لا انجراف وضعية
+  const q=person(); const start=q.userData.bones.head.rotation.x;
+  let sum=0; const N=120;
+  for(let i=0;i<N;i++){ const r=person();
+    poseClip(r,'sitTalk',CLIPS.sitTalk.dur*i/N,{delta:true,hips:false,fingers:false,boneMask:MASK_UPPER,blend:1});
+    sum+=r.userData.bones.upperArmL.rotation.z; }
+  assert.ok(Math.abs(sum/N)<0.02,`delta mean ~0 got ${sum/N}`);
+  // قناع جذع/رأس للسائق: ذراعان لا تُمسا
+  const d=person(); const armBefore=d.userData.bones.upperArmR.rotation.x;
+  poseClip(d,'driving',0.4,{delta:true,hips:false,fingers:false,boneMask:MASK_TORSO_HEAD,blend:0.9});
+  assert.equal(d.userData.bones.upperArmR.rotation.x,armBefore,'driver arms untouched');
+  assert.equal(maskOf(['nope']),0,'maskOf unknown=0');
+  // نوبات الكلام: فيها كلام وسكوت، وبلا قفزات
+  let mx=0,mn=1,prev=null,maxJump=0;
+  for(let i=0;i<=2000;i++){ const v=talkEnvelope(i*0.02,3);
+    mx=Math.max(mx,v); mn=Math.min(mn,v);
+    if(prev!==null) maxJump=Math.max(maxJump,Math.abs(v-prev)); prev=v; }
+  assert.ok(mx>0.95&&mn<0.05,`talk bursts ${mn}..${mx}`);
+  assert.ok(maxJump<0.08,`talk envelope smooth ${maxJump}`);
+  // بذور مختلفة لا تتزامن تمامًا
+  let diff=0; for(let i=0;i<500;i++) diff+=Math.abs(talkEnvelope(i*0.05,1)-talkEnvelope(i*0.05,4));
+  assert.ok(diff/500>0.1,'talk seeds decorrelated');
 }
 console.log('clips PASS', JSON.stringify(worst));
