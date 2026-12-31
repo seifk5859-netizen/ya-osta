@@ -610,9 +610,9 @@ export function createAudioEngine(opts = {}) {
         if (ok) { burst({ dur: 0.55, gain: 0.05, type: 'bandpass', freq: 600, q: 1.2, sustain: true });
           tone({ freq: 140, freqEnd: 210, type: 'sawtooth', dur: 0.25, gain: 0.08, delay: 0.55, priority: 'soft' }); }
       } else if (name === 'gear') { // r172 نقلة فتيس تتسمع: طقة بوابة ثم خبطة تعشيق أعمق
-        ok = burst({ dur: 0.05, gain: 0.16, type: 'bandpass', freq: 1500 /* r194 طقة الفتيس كانت أعلى من الكلاكس */, q: 1.6, priority: 'soft' })
+        ok = burst({ dur: 0.05, gain: 0.07, type: /* r201 طقة+خبطة+نغمة كانت 0.27 فوق الكلاكس */ 'bandpass', freq: 1500 /* r194 طقة الفتيس كانت أعلى من الكلاكس */, q: 1.6, priority: 'soft' })
           || tone({ freq: 220, freqEnd: 140, type: 'square', dur: 0.07, gain: 0.08, priority: 'soft' });
-        if (ok) { burst({ dur: 0.09, gain: 0.18, type: 'bandpass', freq: 620, q: 1.1, delay: 0.055, priority: 'soft' });
+        if (ok) { burst({ dur: 0.09, gain: 0.08, type: 'bandpass', freq: 620, q: 1.1, delay: 0.055, priority: 'soft' });
           tone({ freq: 150, freqEnd: 82, type: 'triangle', dur: 0.13, gain: 0.09, delay: 0.055, priority: 'soft' }); }
       } else if (name === 'belt') { // حزام أمان: طقة قفل
         ok = burst({ dur: 0.045, gain: 0.13, type: 'bandpass', freq: 2600, q: 2, priority: 'soft' })
@@ -689,7 +689,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.10 : 0.08 /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
+        ok = burst({ dur: on181 ? 0.05 : 0.04, gain: on181 ? 0.045 : 0.04 /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 1.4, priority: 'soft' })
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
         if (ok) { tone({ freq: 190, freqEnd: 120, type: 'triangle', dur: 0.04, gain: 0.055, priority: 'soft' }); /* r187 جسم ريليه أعمق تحت التيك */
           burst({ dur: 0.018, gain: 0.015, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */

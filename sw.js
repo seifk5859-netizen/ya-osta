@@ -12,7 +12,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r200-2026-12-31';
+const BUILD = 'r201-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [
   './',
@@ -100,7 +100,7 @@ function fetchWithTimeout(request, ms, cacheMode) {
 // كاشات الأصل بترتيب الإنشاء، فممكن ترجع أصلًا من كاش بناء قديم (أو مشروع
 // آخر على نفس أصل github.io) قبل كاش البناء الحالي.
 function matchCurrent(key) {
-  return caches.open(CACHE).then((cache) => cache.match(key)).catch(() => undefined);
+  return caches.open(CACHE).then((cache) => cache.match(key,{ignoreSearch:true,ignoreVary:true}) /* r201 ?v/Vary كانا يخطئان precache */).catch(() => undefined);
 }
 
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،

@@ -103,7 +103,7 @@ export function createHeroController(opts = {}) {
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
       mode = next; try { touch?.clearRunLatch?.(); } catch {} // r72 لاتش جري لا ينجو من القيادة ويبعث بعد النزول
       try { hero._hitLatch = false; if (mode !== 'foot') { hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.moving = false; } } catch {} // r65: بطل مجمّد لا يفسد تبديل الوضع واللمس // سرعة جري شبحية لا تنجو من الركوب والموبايل مفتوح // خبطة بعد ركوب/نزول لا يحجبها لاتش قيادة
-      if (mode === 'foot') gearLeft = 0; else { strap = false; } /* r195 مسكة قفل الباب بعد الركوب لا تتصفر */ // ركوب ينهي الباب والحزام، نزول ينهي الفتيس
+      if (mode === 'motorcycle') { gearLeft = 0; doorLeft = 0; } /* r201 مؤقتات شبحية تعبر الجادون وتبعث عند الرجوع للعربية */ if (mode === 'foot') gearLeft = 0; else { strap = false; } /* r195 مسكة قفل الباب بعد الركوب لا تتصفر */ // ركوب ينهي الباب والحزام، نزول ينهي الفتيس
       return { ok: true, mode, grip: apply() };
     },
     setHostEnabled(v) { // قائمة/إيقاف عند المضيف: قفل الموبايل لا يفتح لمسًا مقفولًا من المضيف
@@ -126,7 +126,7 @@ export function createHeroController(opts = {}) {
       if (phoneOpen) return { ok: false, reason: 'phone_open' };
       if (carry !== 'none') return { ok: false, reason: 'hands_full' }; // شنطة/صينية في نفس اليد: لا باب فوقها
       if (Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; // r72 لا شد باب وانت بتعدو
-      const sec = numStr(seconds); doorLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.2, sec)) : 0.8;
+      const sec = numStr(seconds); gearLeft = 0; /* r201 باب بعد نقلة كان يبعث يد الفتيس 1.8ث بلا نقلة جديدة */ doorLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.2, sec)) : 0.8;
       return { ok: true, grip: apply() };
     },
     setAudio(next) { if (destroyed) return { ok: false, reason: 'destroyed' }; audio = next ?? null; return { ok: true }; }, // صوت wire بعد إنشائه، بلا مرجع قبل وجوده

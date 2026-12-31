@@ -73,7 +73,7 @@ export function mountTouhaSlice(opts = {}) {
   const emitOffer = r => {
     const off = r?.offer;
     if (off && (off.kind !== undefined) && (off.id !== undefined)) {
-      const sig = JSON.stringify([off.kind, off.id, r.accepted ? 'accepted' : '', r.expired ? 'expired' : '',
+      const sig = JSON.stringify([off.kind, phoneOfferId(off.id) ?? String(off.id), /* r201 توقيع خام وforget مهشم فلا يُنسى id الطويل أبدًا */ r.accepted ? 'accepted' : '', r.expired ? 'expired' : '',
                    r.cancelled ? 'cancelled' : '', r.queued ? 'queued' : '', r.reason ?? '']);
       if (seenOfferEvents.has(sig)) return false;
       seenOfferEvents.add(sig);

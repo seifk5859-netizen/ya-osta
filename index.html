@@ -113,7 +113,7 @@
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
   #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
-  #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#phone button:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية؛ diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
+  #start button:focus-visible,#start summary:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible,#phone button:focus-visible,#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية؛ diagTouch98 التشخيص واللودر وخطأ الفريم كانوا براها */
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
   @media (forced-colors:active){.hud,button{border:1px solid ButtonText!important}button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px}} /* توحة: وضع ألوان النظام القسرية كان يمسح حدود HUD والأزرار وحلقة التركيز */ /* توحة: طلب تقليل الحركة من النظام كان متجاهلًا — أشرطة وتلاشي اللودر يقفان فورًا */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
@@ -310,7 +310,7 @@
 #speedVal{position:relative;z-index:2}
 #needle{z-index:1;opacity:.85}
 #needle::after{width:11px;height:11px;margin-left:-5.5px;bottom:-5px;border-width:2px}
-#gearState{white-space:nowrap}
+#gearState{white-space:normal;overflow-wrap:break-word;max-width:94%} /* r201 سطر حالة طويل كان يفيض 51/92px بره العداد */
 #gearGate{background:#1a0f04 repeating-linear-gradient(90deg,transparent 0 calc(33.333% - 2px),rgba(255,213,79,.55) calc(33.333% - 2px) 33.333%)}
 #speed #gearGate b{font-size:12px;color:#fff8e1;text-shadow:0 1px 2px #000}
 #gearKnob{left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;border:3px solid #fff8e1;box-shadow:0 0 0 3px rgba(255,143,0,.55),0 4px 10px rgba(0,0,0,.8)}
@@ -1116,7 +1116,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r200 · 2026-12-31'; // r200 تامر فوق r199: خلوص ماشي آمن + فرملة متدرجة
+const BUILD_STAMP = 'build r201 · 2026-12-31'; // r200 تامر فوق r199: خلوص ماشي آمن + فرملة متدرجة
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -3852,7 +3852,7 @@ function applyQuality(partial, all) { // جودة/فتيس إعدادات توح
 }
 let hostStash = null;
 await bootPhase('بنجهّز الموبايل والتحكم… 📱 ٧٥٪'); // r82 seq501 كسر كتلة 65←85 قبل تركيب الشريحة
-slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', canOpenPhone: () => game.started, hideLegacy: true, onOffer: handleOfferResult, settings: { quality: initialQuality, ...(save.gearbox === 'manual' || save.gearbox === 'auto' ? { gearbox: save.gearbox } : {}) }, // r159 لا موبايل قبل بدء الوردية: P كان يفتحه خلف لودر واقف عند 75%
+slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', canOpenPhone: () => game.started && !gamePaused && !saveStale /* r201 P أثناء بوز/stale كان يفتح الموبايل خلف الاستراحة */, hideLegacy: true, onOffer: handleOfferResult, settings: { quality: initialQuality, ...(save.gearbox === 'manual' || save.gearbox === 'auto' ? { gearbox: save.gearbox } : {}) }, // r159 لا موبايل قبل بدء الوردية: P كان يفتحه خلف لودر واقف عند 75%
   hostSlot: (el, app) => { // محتوى مضيف لكل تطبيق وحده: كل الكتل تحت كل تطبيق كانت ازدواج دفع بيت
     const want = { job: ['storyApp','modesApp'], family: /* r188 حكاية الوردية والمودات كانتا تُفصلان نهائيًا من موبايل البطل بعد أول فتح */ ['familyApp','neighborApp','homeApp'], settings: ['energyApp','controlsApp'] }[app] ?? [];
     if (!hostStash) hostStash = [...document.querySelectorAll('#phone .app')];
@@ -3872,7 +3872,7 @@ slice = mountTouhaSlice({ game, toast, persist, refreshHUD, phoneKey: 'KeyP', ca
                  lookYaw = clamp(lookYaw + r.dyaw, -1.2, 1.2);
                  lookPitch = clamp(lookPitch + r.dpitch, -0.45, 0.65);
                  lookReturning = r.phase === 'end'; },
-  onAction: a => { if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
+  onAction: a => { if (gamePaused || saveStale) return; /* r201 فعل لمس متسرب خلف بوز/stale */ if (a === 'horn') { if (heroMode === 'drive') say('أنت', '📣 بيييب! وسّع يا عم الحاج', 2); } // على الرجلين لا كلام كلاكس بلا صوت؛ صوت اللمس من hornHeld
                    else if (a === 'interact') interact();
                    else if (a === 'charge') { const nearTaxi = heroMode === 'drive' || Math.hypot(heroPos().x - player.pos.x, heroPos().z - player.pos.z) <= 5; const wait197 = Math.ceil(((window.__chargeAt197 || 0) + 90000 - Date.now()) / 1000); const dead197 = !(Number(slice?.phone?.battery) > 0.05); if (!nearTaxi) toast('الشحن في العربية، ارجع جنب التاكسي أو اركبه الأول 🔌'); else if (wait197 > 0 && !dead197) toast(`الشاحن لسه موصّل 🔌 الشحنة الجاية بعد ${wait197} ثانية`); else { window.__chargeAt197 = Date.now(); const batt = slice?.charge?.(90); /* r197 شحن +18% كان سبام لحد 100% في ثانيتين: كولداون 90ث بنفس المعدل، والميت معفى ضد الحبس */ if (Number.isFinite(batt)) slice?.sfx?.('chargePlug'); toast(Number.isFinite(batt) ? `اتشحن في العربية 🔌 بقى ${Math.round(batt * 100)}% /* r188 توست الشحن كان يقول دوس P والموبايل مفتوح/بيفتح لوحده */` : 'الموبايل بيشحن في العربية 🔌'); } } // شحن من صفر: جنب العربية على رجليك يكفي، و+18% تعدي لاتش الموت 5% دايمًا // battLatch118 شحن عربية: +18% من لاتش الموت 5% = 23% دايمًا (الموبايل الميت ما بيكملش تفريغ لصفر في wire، فالنتيجة مش حسب مدة الموت زي ما شاف رفاعي seq616: 24%→0→15%)
                    else if (a === 'camera') { camMode = (camMode + 1) % 4; toast(['🎥 كاميرا مطاردة','🎥 كاميرا فوق','🎥 كاميرا قريبة', heroMode === 'foot' ? '🎥 كاميرا قريبة جدًا' : '🎥 كاميرا المقصورة'][camMode]); } // r81 لمس على الرجلين كان يعد بمقصورة وهي قريبة جدًا
