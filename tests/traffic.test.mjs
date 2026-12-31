@@ -5,7 +5,7 @@ import {
   idmAcceleration, makeVehicle, stepTraffic, vehiclePosition, VEHICLE_LENGTH,
   spawnVehicles, SPAWN_MIN_GAP, SPAWN_BUMPER_GAP, spawnMinGap,
   planHostTraffic, VEHICLE_TYPES, typeFromDraw,
-  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap,
+  pairLength, vehicleLength, turningZebraYieldGap, turnInfo, bumpCruiseCap, brakeLightStep, BRAKE_LIGHT,
 } from '../src/roads/traffic.mjs';
 import { planTrafficSignals, signalGapFor, signalPhaseAt, SIGNAL_CYCLE, pedestrianState } from '../src/roads/signals.mjs'; // r187 طاعة الإشارة
 
@@ -1179,6 +1179,58 @@ check('r246 تابع خلف قائد مهدئ لا يصدمه عند المطب'
   }
   assert.ok(minGap > 3, `فجوة مركز لمركز ${minGap}`);
   console.log(`   أصغر فجوة متابعة ${minGap.toFixed(2)}م`);
+});
+
+
+// r255 نور فرملة المرور: هيستيريسيس وتنعيم ووقوف
+check('r255 نور فرملة: يولع تحت -0.6 ويثبت داخل النطاق وينطفئ فوق -0.25', () => {
+  let s = brakeLightStep(null, -1.37, 8, 0.1, 'car'); // تهدئة مطب مقاسة
+  assert.equal(s.on, true); assert.ok(Math.abs(s.level - 0.8) < 1e-9);
+  s = brakeLightStep(s, -0.4, 6, 0.1, 'car'); // داخل النطاق: يكمل صعود لا يثبت
+  assert.equal(s.on, true); assert.equal(s.level, 1);
+  for (let i = 0; i < 20; i++) s = brakeLightStep(s, -0.55, 5, 1 / 60, 'car');
+  assert.equal(s.on, true, 'وميض حول العتبة');
+  s = brakeLightStep(s, -0.1, 5, 0.1, 'car');
+  assert.equal(s.on, false); assert.ok(Math.abs(s.level - 0.5) < 1e-9);
+  s = brakeLightStep(s, -0.4, 5, 0.1, 'car'); // داخل النطاق من تحت: لا يولع
+  assert.equal(s.on, false); assert.equal(s.level, 0);
+});
+check('r255 نور فرملة: الواقف مولع والموتوسيكل أخف ومدخلات فاسدة آمنة', () => {
+  let s = brakeLightStep(null, 0, 0, 0.1, 'car'); // واقف عند إشارة
+  assert.equal(s.on, true);
+  for (let i = 0; i < 30; i++) s = brakeLightStep(s, 0, 0, 1 / 60, 'car'); // أحمر كامل
+  s = brakeLightStep(s, 2.2, 0.5, 0.1, 'car'); // انطلاق أخضر
+  assert.equal(s.on, false);
+  assert.equal(brakeLightStep(null, -0.5, 9, 0.1, 'motorcycle').on, true);
+  assert.equal(brakeLightStep(null, -0.5, 9, 0.1, 'car').on, false);
+  const bad = brakeLightStep({ level: NaN, on: 'x' }, NaN, NaN, NaN, 'car');
+  assert.ok(Number.isFinite(bad.level) && bad.level >= 0 && bad.level <= 1);
+  assert.equal(brakeLightStep({ level: 0.5, on: true }, -1, 8, 0, 'car').level, 0.5);
+  assert.equal(brakeLightStep({ level: 0.5, on: true }, -1, 8, -5, 'car').level, 0.5);
+  assert.ok(brakeLightStep({ level: 0, on: false }, -1, 8, 99, 'car').level <= 0.8 + 1e-9);
+  assert.equal(BRAKE_LIGHT.stopped, 0.3);
+});
+check('r255 أسطول: وميض قصير أقل والواقف مولع دائمًا بعد التنعيم', () => {
+  const plan = planTrafficSignals(centers);
+  for (const seed of [1, 7, 42]) {
+    const rng = mulberry32(seed);
+    const vs = spawnVehicles(graph, 16, rng);
+    const states = new Map(); let shortOn = 0, stopped = 0, stoppedLit = 0;
+    for (let i = 0; i < 60 * 120; i++) {
+      stepTraffic(graph, vs, 1 / 60, rng, null, { t: i / 60, byKey: plan.byKey });
+      for (const v of vs) {
+        const prev = states.get(v) || { s: null, since: i };
+        const s = brakeLightStep(prev.s, v.accel, v.speed, 1 / 60, v.type);
+        if (prev.s && prev.s.on && !s.on && (i - prev.since) / 60 < 0.3) shortOn++;
+        states.set(v, { s, since: prev.s && s.on === prev.s.on ? prev.since : i });
+        if (v.speed < 0.3) { stopped++; if (s.level > 0.9) stoppedLit++; }
+      }
+    }
+    assert.ok(shortOn <= 2, `seed${seed} حلقات قصيرة ${shortOn}`);
+    assert.ok(stopped === 0 || stoppedLit / stopped > 0.95,
+      `seed${seed} واقف مولع ${stoppedLit}/${stopped}`);
+    console.log(`   seed${seed} قصير ${shortOn} واقف مولع ${(100 * stoppedLit / Math.max(1, stopped)).toFixed(1)}%`);
+  }
 });
 
 console.log(`\n${passed}/${passed} اختبار مرور ناجح`);
