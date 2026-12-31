@@ -523,6 +523,46 @@ export function pedBlocksDrive(along, side, intended, speed = 0) {
   return ahead > 0.9 && ahead < pedDetectionReach(speed) && Math.abs(s) < 1.3;
 }
 
+/** Early detection of a walker ABOUT to enter the corridor (r218,
+ *  seq1066). The fixed |side|<1.3 edge meant a crossing walker was
+ *  invisible until the frame they stepped in — by then the bumper
+ *  gap could already be inside the 1 m margin, so the emergency
+ *  position freeze fired: speed decaying while travel stayed flat,
+ *  the same speed/travel contradiction r213 fixed for the gas-held
+ *  case, just deliberate. Touha's fix direction: detect early enough
+ *  that entering inside the margin does not happen in normal play.
+ *  A walker outside the corridor but moving toward it blocks when
+ *  their corridor-occupancy window [tEnter, tExit] overlaps the
+ *  car's own occupancy of the walker's plane: bumper arrival
+ *  (ahead-2.35)/|v| through rear clearing (+4.7 m car length),
+ *  with 0.25 s slack before arrival. Braking then starts at full
+ *  detection reach, so the profile stops short of the margin and
+ *  no freeze is needed. Guards: lateral speed toward the centre at
+ *  least 0.35 m/s (a parallel sidewalk walker or kerb stander never
+ *  predicts), entry within 2 s, car actually rolling (>0.35 m/s;
+ *  at standstill the 2.7 m box and clearance rules already govern).
+ *  Linear prediction only: a walker who stops at the kerb releases
+ *  the block next frame (host passes zero velocity while they hold
+ *  for crossing), and one who starts from rest inside the margin
+ *  is still the emergency freeze — declared, not hidden. */
+export const PED_CORRIDOR_HALF_M = 1.3;
+export function pedEnteringCorridor(along, side, sideVel, intended, speed = 0) {
+  const a = finite(along, NaN), s = finite(side, NaN), sv = finite(sideVel, NaN);
+  const dir = intended > 0 ? 1 : intended < 0 ? -1 : 0;
+  const v = Math.abs(finite(speed));
+  if (!dir || v <= 0.35 || ![a, s, sv].every(Number.isFinite)) return false;
+  const ahead = a * dir;
+  if (ahead <= 0.9 || ahead >= pedDetectionReach(speed)) return false;
+  if (Math.abs(s) < PED_CORRIDOR_HALF_M) return false; // already in: pedBlocksDrive
+  if (s * sv >= 0 || Math.abs(sv) < 0.35) return false; // not heading in
+  const tEnter = (Math.abs(s) - PED_CORRIDOR_HALF_M) / Math.abs(sv);
+  const tExit = (Math.abs(s) + PED_CORRIDOR_HALF_M) / Math.abs(sv);
+  if (tEnter > 2) return false;
+  const tArrive = Math.max(0, (ahead - 2.35) / v);
+  const tClear = tArrive + 4.7 / v;
+  return tEnter <= tClear && tExit >= tArrive - 0.25;
+}
+
 /** Safe pull-away clearance (seq981/983): a walker beside the body at
  *  side=1.1 m leaves only 0.15 m to the flank (half width 0.95), less
  *  than a body radius, so pulling away would visually clip them. Safe
