@@ -68,11 +68,11 @@ const visibleOf = v => meshesOf(v).filter(m => m.visible !== false);
     u.nearDetail?.name === "microbusInterior" && u.nearDetail.visible === false &&
     !u.glassMat.transparent && u.nearDetailOn === false);
   check("microbus far visible draws <= 13", visibleOf(bus).length <= 13);
-  check("near detail shows at 18m", u.setNearDetail(18) === true &&
+  check("near detail shows at 26m", u.setNearDetail(26) === true &&
     u.nearDetail.visible === true && u.glassMat.transparent === true &&
     u.glassMat.opacity === 0.38);
-  check("hysteresis holds at 20m, hides at 22m",
-    u.setNearDetail(20) === true && u.setNearDetail(22) === false &&
+  check("hysteresis holds at 28m, hides at 30m",
+    u.setNearDetail(28) === true && u.setNearDetail(30) === false &&
     u.nearDetail.visible === false && !u.glassMat.transparent);
   check("boolean forces close-camera state", u.setNearDetail(true) === true &&
     u.setNearDetail(false) === false);
