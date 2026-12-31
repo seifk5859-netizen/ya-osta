@@ -127,7 +127,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const title = doc.createElement('div'); title.className = 'tp-title'; title.innerHTML = '<span aria-hidden="true">📱</span> موبايل الأسطى'; // phoneDialog102 إيموجي العنوان لا يتقري بصوت عالي
   const batt = doc.createElement('div'); batt.className = 'tp-batt'; batt.setAttribute?.('role', 'img'); // phoneDialog102 aria-label على div بلا role تُتجاهل: نسبة البطارية لا تصل قارئ الشاشة
   const closeBtn = doc.createElement('button'); closeBtn.type='button'; closeBtn.textContent='✖ اقفل'; closeBtn.dataset.close='1'; closeBtn.setAttribute?.('aria-label','اقفل الموبايل');
-  closeBtn.addEventListener('click', () => { if (destroyed) return; confirmSend = null; closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} }); // r66 مجمّدة مفتوحة: لا إبلاغ قفل كاذب // إغلاق باللمس جوه اللوحة، لا Escape بس
+  closeBtn.addEventListener('click', () => { if (destroyed) return; disarmConfirms134(); closePhone(phone); /* confirmClose135 قفل الموبايل كان يفك تأكيد الإرسال بس ويسيب تأكيد الإلغاء مسلّحًا ينتقل لشريط القيادة فدوسة واحدة وانت سايق تلغي الطلب */ try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} }); // r66 مجمّدة مفتوحة: لا إبلاغ قفل كاذب // إغلاق باللمس جوه اللوحة، لا Escape بس
   head.append(title, batt, closeBtn);
 
   const apps = doc.createElement('div'); apps.className = 'tp-apps';
@@ -537,10 +537,10 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const togglePhone = () => {
     if (destroyed) return;
     if (hudStale && !phone.open) { refusePhone122('stale', 'تبويب قديم — حدّث الصفحة عشان تفتح الموبايل ⚠️'); return; } /* r85 تبويب قديم لا يفتح من زر الموبايل، وphoneRefusal122 يقول ليه بدل الصمت */
-    if (hudStale) { confirmSend = null; closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); return; } // staleClose133 موبايل مفتوح وبقى stale: زر الموبايل/P كانا يرفضان بـ«حدّث عشان تفتح» وهو مفتوح أصلًا فلا قفل منهما (البوز يسمح بالقفل، والقفل المحلي لا يكتب فوق الحي ولا يبعت شحن)؛ القفل بس مسموح والفتح لسه مرفوض
+    if (hudStale) { disarmConfirms134(); closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); return; } // staleClose133 موبايل مفتوح وبقى stale: زر الموبايل/P كانا يرفضان بـ«حدّث عشان تفتح» وهو مفتوح أصلًا فلا قفل منهما (البوز يسمح بالقفل، والقفل المحلي لا يكتب فوق الحي ولا يبعت شحن)؛ القفل بس مسموح والفتح لسه مرفوض
     if (hudPaused && !phone.open) { refusePhone122('paused', 'اللعبة واقفة مؤقتًا — كمّل الوردية الأول عشان تفتح الموبايل ⏸️'); return; } // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، وسبب مكتوب بدل زر ميت
     if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} refusePhone122('battery', 'الموبايل فصل شحن 🪫 اشحنه في العربية'); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا، والسبب بتوست لا جوه لوحة مقفولة
-    confirmSend = null; refusalKey122 = '';
+    if (phone.open) disarmConfirms134(); else confirmSend = null; refusalKey122 = ''; // confirmClose135 قفل بزر الموبايل/P يفك التأكيدين، والفتح يسيب تسليح الشريط المتزامن زي ما كان
     if (phone.open) closePhone(phone);
     else { const r = openApp(phone, PHONE_APPS.includes(phone.app) ? phone.app : 'job');
       if (r.ok) msg.textContent = ''; else { refusePhone122('app', r.message ?? 'الموبايل مش بيفتح دلوقتي'); return; } } // phoneRefusal122 فشل فتح تطبيق كان رسالة جوه لوحة ما فتحتش أصلًا
@@ -552,7 +552,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const onKey = e => {
     if (destroyed || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+P طباعة وCtrl+Y لا يقبل عرضًا: اختصارات المتصفح مش بتاعتنا
     const tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return; // كتابة في حقل لا تقبل عرضًا
-    if (e.key === 'Escape' && phone.open) { e.stopPropagation?.(); confirmSend = null; closePhone(phone); /* r78 Esc يقفل الموبايل بس لا يبوز معاه */ try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
+    if (e.key === 'Escape' && phone.open) { e.stopPropagation?.(); disarmConfirms134(); closePhone(phone); /* confirmClose135 Escape تراجع، لا تسليح إلغاء يعيش بعده على الشريط */ /* r78 Esc يقفل الموبايل بس لا يبوز معاه */ try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
     if (phoneKey && e.code === phoneKey) { e.preventDefault?.(); togglePhone(); return; } // مفتاح موبايل اختياري يختاره المضيف فاضيًا عنده
     if (phone.offer && (e.code === 'KeyY' || e.code === 'KeyN')) { // r77 Y/N لا يخترق بوز/stale ويفتح تطبيقًا ورا القائمة // r68 لا قبول أعمى واللوحة على تطبيق آخر بلا تفاصيل // offerRefusal124 الشرط القديم كان يستبعد dead/paused/stale قبل الرد فالدوسة تختفي بصمت
       if (hudStale) { refuseOffer124('stale', 'تبويب قديم — حدّث الصفحة عشان ترد على العرض'); return; }
