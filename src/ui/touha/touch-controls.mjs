@@ -353,7 +353,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const rows = clusters.map((c, ci) => { c.className = `td-cluster${ci ? ' td-right' : ''}`;
     const r = Array.from({length: ci ? 3 : 2}, () => doc.createElement('div')); // يمين 3 صفوف: مانويل/صغار/دواسات
     r.forEach((x, ri) => { x.className = ci && ri === 0 ? 'td-row td-manual-row' : 'td-row'; c.appendChild(x); }); root.appendChild(c); return r; }); // r72 صف مانويل معروف للتخطيط لا صف فارغ يزحزح الشريط
-  let enabled = true, mode = 'drive';
+  let enabled = true, mode = 'drive', customBrakeLabel = null;
   // إعدادات لاعب: حجم أزرار/اهتزاز/حساسية توجيه ونظر — تُضبط من موبايل البطل عبر mount
   const clampSens = v => Number.isFinite(v) ? Math.min(3, Math.max(0.3, v)) : null;
   const touchSettings = { buttonScale: 1, vibration: true, steerSensitivity: 1, lookSensitivity: clampSens(lookSensitivity) ?? 1, gearbox: 'auto' };
@@ -363,7 +363,9 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (typeof partial.vibration === 'boolean') touchSettings.vibration = partial.vibration;
     const ss = clampSens(partial.steerSensitivity); if (ss !== null) touchSettings.steerSensitivity = ss;
     const ls = clampSens(partial.lookSensitivity); if (ls !== null) { touchSettings.lookSensitivity = ls; lookSens = ls; }
-    if (['auto','manual'].includes(partial.gearbox)) { touchSettings.gearbox = partial.gearbox; applyMode(); } // أزرار مانويل تظهر/تختفي فورًا
+    if (['auto','manual'].includes(partial.gearbox) && partial.gearbox !== touchSettings.gearbox) { touchSettings.gearbox = partial.gearbox;
+      state.held.clutch.clear(); state.edge.gearUp.clear(); state.edge.gearDown.clear(); state.slideEdge.gearUp.clear(); state.slideEdge.gearDown.clear(); // r85 دبرياش مخفي ممسوك وانزلاق إزاحة تخطيط يطلق غيارًا بلا دوسة
+      applyMode(); } // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
     if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
     return { ...touchSettings }; };
   const buzz = ms => { if (touchSettings.vibration) { try { globalThis.navigator?.vibrate?.(ms); } catch {} } };
@@ -407,7 +409,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const setHit = (pid, x, y) => { const p = lastHit.get(pid);
     if (p) { p.x = x; p.y = y; } else lastHit.set(pid, { x, y }); };
   const btnView = {}; let steerBarView = '', steerThumbLeft = '', steerThumbCls = null; // class الإبهام لا يُعاد كتابته مع كل خطوة left
-  let interactCtx; // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
+  let interactCtx; const greyInteractPids = new Set(); // r85 إصبع نازل على رمادي يطلق مرة عند ظهور السياق
+  // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
   let handbrakeWarned = false; // تحذير مرة واحدة لكل تشغيلة فرامل يد عند أول بنزين
   let lastFrozenCtx = null; // سياق مجمد بنفس المرجع كل فريم: فحص هوية بدل معالجة نص كل فريم
   const lastEmit = { init: false, bits: 0, steer: 0, buckets: '', fired: '', latches: 0 }; // r80 توقيع نصي: رقم مضغوط كان يعدي 2^53 فتضيع بتات غيار مع بنزين ممسوك ويفضل الزر منورًا مرفوعًا
@@ -479,7 +482,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (destroyed) return;
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
-      if (type === 'down' && kind === 'interact' && interactCtx === null) { e.preventDefault?.(); buzz(15); flash(kind, 'td-reject'); try { b.setPointerCapture?.(e.pointerId); } catch {} state.active.add(e.pointerId ?? 0); state.edgeOrigin.set(e.pointerId ?? 0, 'interact'); return; } // r76 إصبع على تفاعل رمادي ينزلق لبنزين زي باقي الأزرار، بلا إطلاق // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق ولا فوكس
+      if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) && (kind === 'handbrake' || kind === 'run' || isEdge)) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
+      if (type === 'down' && kind === 'interact' && interactCtx === null) { e.preventDefault?.(); buzz(15); flash(kind, 'td-reject'); try { b.setPointerCapture?.(e.pointerId); } catch {} state.active.add(e.pointerId ?? 0); state.edgeOrigin.set(e.pointerId ?? 0, 'interact'); greyInteractPids.add(e.pointerId ?? 0); return; } // r85 أصل رمادي لم يطلق قط يُتتبع // r76 إصبع على تفاعل رمادي ينزلق لبنزين زي باقي الأزرار، بلا إطلاق // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق ولا فوكس
       if (type === 'down') lastHit.delete(e.pointerId ?? 0); // أول حركة تُفحص مرة، والثبات بعدها بلا hit-test
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
       if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
@@ -576,7 +580,11 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
-  globalThis.addEventListener?.('resize', onBlur); // r81 تدوير/تقسيم شاشة: إحداثيات ما قبل التدوير كانت تقلب التوجيه لفة كاملة وإصبعك ثابت
+  let lastVW = globalThis.innerWidth ?? 0, lastVH = globalThis.innerHeight ?? 0;
+  const onResize85 = () => { const w = globalThis.innerWidth ?? 0, h = globalThis.innerHeight ?? 0;
+    const flipped = (lastVW > lastVH) !== (w > h) && lastVW && lastVH; lastVW = w; lastVH = h;
+    if (flipped) onBlur(); else lastHit.clear(); }; // r85 انهيار شريط متصفح كان يقتل بنزين+نظر والإصبع نازل يموت حتى الرفع؛ التدوير بس يصفّر
+  globalThis.addEventListener?.('resize', onResize85); // r81 تدوير/تقسيم شاشة: إحداثيات ما قبل التدوير كانت تقلب التوجيه لفة كاملة وإصبعك ثابت
   doc.body.appendChild(root);
   const legacyTouch = doc.getElementById?.('touha-touch'); const legacyHidden = legacyTouch?.hidden; if (legacyTouch) legacyTouch.hidden = true; // لا زرّي كلاكس مهما ترتيب التركيب
   const applyMode = () => { // جري على الرجلين بس، فرامل يد في العربية بس، وتسميات على قد الوضع
@@ -587,7 +595,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     root.className = [mode === 'drive' && touchSettings.gearbox === 'manual' ? 'td-manual' : '', enabled ? '' : 'td-disabled'].filter(Boolean).join(' '); // r73 applyMode كان يمسح td-disabled واللمس معطّل فيبتلع لمس المضيف // r72 تخطيط المانويل بسقوفه وحوارُه لا سقوف الأوتوماتيك
     const foot = mode === 'foot';
     if (caps.gas) caps.gas.textContent = foot ? 'قدام' : 'بنزين';
-    if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : 'فرامل/رجوع'; caps.brake.style.fontSize = foot ? 'calc(10px*var(--tp-text,1))' : 'calc(8px*var(--tp-text,1))'; } // r83 كابشن فرامل يكبر مع خط الوصول؛ الرجوع معلن بصريًا لا في aria بس
+    if (caps.brake) { caps.brake.textContent = foot ? 'ورا' : (customBrakeLabel ?? 'فرامل/رجوع'); /* r85 كابشن مضيف لا يتمسح */ caps.brake.style.fontSize = foot ? 'calc(10px*var(--tp-text,1))' : 'calc(8px*var(--tp-text,1))'; } // r83 كابشن فرامل يكبر مع خط الوصول؛ الرجوع معلن بصريًا لا في aria بس
     btns.gas?.setAttribute?.('aria-label', foot ? 'قدام' : 'بنزين');
     btns.brake?.setAttribute?.('aria-label', foot ? 'ورا' : 'فرامل ورجوع');
   };
@@ -665,7 +673,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     get handbrakeLatch() { return !!state.handbrakeLatch; },
     clearRunLatch() { if (destroyed || (!state.runLatch && !state.slideHeld.run.size)) return false; const had = state.runLatch; state.runLatch = false; for (const p of state.slideHeld.run) state.slideSuppressed.run.add(p); state.slideHeld.run.clear(); emit(); return had; }, // إنهاك: لا رجوع جري لوحده بعد تعافٍ جزئي
     buzz(ms) { if (!destroyed) buzz(ms); return !destroyed; },
-    setBrakeLabel(label) { if (destroyed || mode !== 'drive' || !caps.brake) return false; const t = label === 'رجوع' ? 'رجوع' : 'فرامل'; if (caps.brake.textContent === t) return false; caps.brake.textContent = t; caps.brake.style.fontSize = '10px'; return true; }, // دوسة جاية فرملة ولا رجوع، بخط مقروء
+    setBrakeLabel(label) { if (destroyed || mode !== 'drive' || !caps.brake) return false; const t = label === 'رجوع' ? 'رجوع' : 'فرامل'; customBrakeLabel = t; if (caps.brake.textContent === t) return false; caps.brake.textContent = t; caps.brake.style.fontSize = '10px'; return true; }, // دوسة جاية فرملة ولا رجوع، بخط مقروء
     clearLatches() { if (destroyed) return false; const had = state.handbrakeLatch || state.runLatch; state.handbrakeLatch = false; state.runLatch = false; reduce('reset', 0, null); emit(); return had; }, // لعبة جديدة: فرامل يد/جري اللعبة القديمة لا يورثوا (reset العادي يحفظ الركن عمدًا)
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
@@ -692,6 +700,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (btns.interact) { const cls = `${btns.interact.className.replace(/\btd-idle\b/g, '').trim()}${flashState.interact && !btns.interact.className.includes(flashState.interact.cls) ? ' ' + flashState.interact.cls : ''}`.trim();
         btns.interact.className = cls; if (btnView.interact) btnView.interact.cls = cls; }
       if (enabled) flash('interact', 'td-pulse'); // سياق جديد يلفت العين مرة واحدة: dedupe فوق يمنع نبض كل فريم
+      for (const pid of [...greyInteractPids]) { greyInteractPids.delete(pid); if (enabled && state.active.has(pid) && state.edgeOrigin.get(pid) === 'interact') { reduce('down', pid, 'interact'); emit(); } } // r85 دوس قبل السياق بلحظة وإصبعه نازل: يركب مرة واحدة لا يموت
       return true; },
     destroy() { if (destroyed) return; destroyed = true; for (const t of Object.values(flashTimers)) clearTimeout(t); endLook('reset'); hideHint(); hideSteerHint(); lookEl?.remove?.(); hintEl?.remove?.(); steerHintEl?.remove?.(); state.handbrakeLatch = false; reduce('reset', 0, null); // destroy وحده يفصل فرامل اليد
       const zeroInput = deriveDriveInput(state); try { onInput?.(zeroInput); } catch {} for (const f of [...extra.onInput]) { try { f(zeroInput); } catch {} } for (const set of Object.values(extra)) set.clear(); // مشترك addCallbacks لا يفضل شايف بنزين ممسوك بعد التدمير
@@ -700,7 +709,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       doc.removeEventListener?.('visibilitychange', onVis);
       doc.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onBlur);
-      globalThis.removeEventListener?.('resize', onBlur); // r81
+      globalThis.removeEventListener?.('resize', onResize85); // r81
       if (legacyTouch && legacyTouch.hidden) legacyTouch.hidden = !!legacyHidden; // رجّع ما أخفيناه
       createdStyle?.remove?.();
       if (appliedScale !== null) { try { root.style?.removeProperty?.('--td-scale'); doc.documentElement?.style?.removeProperty?.('--td-scale'); } catch {} }

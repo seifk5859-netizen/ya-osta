@@ -13,7 +13,7 @@ export function createAudioEngine(opts = {}) {
   let engine = null, engineWatch = null, lastEngineCall = 0, crankUntil = 0; // مارش شغال: نغمة الموتور تستنى اللقطة لا تزنّ فوق الكرنك
   let noiseBuf = null, ambience = null, ambienceLevel = 0, cabin = 0; // بفر مشترك + أجواء واحدة + حجب كابينة 0..1
   const transients = new Set(); // كل نغمة/دفقة قصيرة مسجلة: بوز/تدمير يوقفها لا ترن ورا القائمة
-  let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
+  let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, hornHeldSince = 0, ambTailUntil = 0, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let lastToneStop = null;
   let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, curTag = null; // r72 وسم نغمات الراديو لإيقافها عند القفل/التبديل // r71 راديو عربية إجرائي seq432
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, indicator: -9, door: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
@@ -203,6 +203,7 @@ export function createAudioEngine(opts = {}) {
     if (ctx && ctx.state && ctx.state !== 'running') { try { a.src.stop(); a.lfo.stop(); } catch {}
       try { a.src.disconnect(); a.f.disconnect(); a.g.disconnect(); a.lfo.disconnect(); a.depth.disconnect(); } catch {}
       if (a.gen === generation) active = Math.max(0, active - 1); return true; }
+    if (evict) ambTailUntil = Date.now() + 650; // r85 ذيل مطرود يرن 0.6ث: إعادة إنشاء فوقه مصدران؛ إيقاف مقصود/حجم يرجع فورًا
     try { a.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2); a.depth?.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2); } catch {} // عمق LFO ينزل معها: لا ضجيج متبقٍّ ورا البوز ثم طقة قطع
     try { a.src.stop(ctx.currentTime + 0.6); a.lfo.stop(ctx.currentTime + 0.6); } catch {}
     if (a.gen === generation) { active = Math.max(0, active - 1); if (!evict) fading += 1; // طرد أولوية: تلاشي الأجواء الهادئ لا يحجز مكان crash/كلاكس
@@ -219,7 +220,7 @@ export function createAudioEngine(opts = {}) {
     let made = null;
     try {
       if (!ambience) {
-        const buf = noise(); if (!buf || active + fading >= maxVoices) return false;
+        const buf = noise(); if (!buf || active + fading >= maxVoices || Date.now() < ambTailUntil) return false; // r85 لا مصدر ثانٍ فوق ذيل الأول
         const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = 0.6;
         const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 0.4;
         const g = ctx.createGain(); g.gain.value = 0.0001;
@@ -247,7 +248,7 @@ export function createAudioEngine(opts = {}) {
     }
   }
   function setHorn(on) { on = on === true || on === 'true';
-      if (!on) { hornWant = false; hornCapped = false; pendingHorn = 0; return stopHornInner(); } // r65: رفع/بوز أثناء مكالمة لا يرن كلاكس بعد الرجوع
+      if (!on) { hornWant = false; hornCapped = false; hornHeldSince = 0; pendingHorn = 0; return stopHornInner(); } // r85 رفع الصوبع وحده يصفّر سقف الضغطة // r65: رفع/بوز أثناء مكالمة لا يرن كلاكس بعد الرجوع
       hornWant = true; if (hornCapped) return false;
       if (hornNode) return true;
       if (hornPulse > 0 && ctx && ctx.currentTime < hornPulseUntil) return false; // نبضة شغالة بزمن السياق: مكالمة تجمّد الزمن فلا كلاكس مزدوج عند الرجوع
@@ -274,7 +275,8 @@ export function createAudioEngine(opts = {}) {
         made = { a, b, g, bp: hornOut !== g ? hornOut : null, gen: generation, voices: b ? 2 : 1 };
         a.start(); b?.start();
         hornNode = made; active += made.voices;
-        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; if (ctx?.state !== 'running') { stopHornInner(); return; } hornCapped = true; stopHornInner(); if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); }, 10000); // r82 أجواء ترجع بعد سقف كلاكس ولو الصوبع ممسوك // انقطاع مكالمة >10ث بلا صوت: لا لاتش يقتل كلاكس ممسوك بعد الرجوع، hornWant يعيده بسقف جديد
+        if (!hornHeldSince) hornHeldSince = Date.now(); // r85 كتم/حجم صفر لا يزرعان سقف 10ث جديدًا والصوبع ممسوك
+        if (typeof setTimeout === 'function') { hornWatch = setTimeout(() => { if (hornNode !== made) return; if (ctx?.state !== 'running') { stopHornInner(); return; } hornCapped = true; stopHornInner(); if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); }, Math.max(0, 10000 - (Date.now() - hornHeldSince))); // r82 أجواء ترجع بعد سقف كلاكس ولو الصوبع ممسوك // انقطاع مكالمة >10ث بلا صوت: لا لاتش يقتل كلاكس ممسوك بعد الرجوع، hornWant يعيده بسقف جديد
           hornWatch?.unref?.(); } // مؤقّت كلاكس قديم لا يقتل الجديد
         return true;
       } catch {
@@ -284,11 +286,15 @@ export function createAudioEngine(opts = {}) {
         return false;
       }
     }
-  function priorityRoom(need, margin = 4) { if (active + fading + need <= maxVoices + margin) return true; if (ambience && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true); return active + fading + need <= maxVoices + margin; } // r69 طرد أجواء بلا فايدة ممنوع: الصوت يفشل والأجواء تموت معه // r66 طرد بس عند حاجة فعلية فوق هامش الأولوية نفسه // طرد الأجواء بس عند حاجة فعلية: نغمة أولوية لها سماح، وطرد بلا لزوم = هبطة شارع مسموعة عند رجوعها // crash/brake يطردان الأجواء ولا يصمتان عند امتلاء السقف
+  function priorityRoom(need, margin = 4) { if (active + fading + need <= maxVoices + margin) return true; if (ambience && active + fading + need - 1 <= maxVoices + margin) stopAmbienceInner(true);
+    for (const e of [...transients]) { if (active + fading + need <= maxVoices + margin) break; if (e.tag === 'radio') e.stop(); } // r85 راديو خلفي لا يتغلب على إشعار عرض/باب/نقود
+    return active + fading + need <= maxVoices + margin; } // r69 طرد أجواء بلا فايدة ممنوع: الصوت يفشل والأجواء تموت معه // r66 طرد بس عند حاجة فعلية فوق هامش الأولوية نفسه // طرد الأجواء بس عند حاجة فعلية: نغمة أولوية لها سماح، وطرد بلا لزوم = هبطة شارع مسموعة عند رجوعها // crash/brake يطردان الأجواء ولا يصمتان عند امتلاء السقف
   const api = {
     unlock: ensure,
     get maxVoices() { return maxVoices; },
-    setMaxVoices(v) { const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Math.floor(Number(v)) : NaN; if (!Number.isFinite(n)) return maxVoices; maxVoices = Math.min(32, Math.max(1, n)); if (ambience && active + fading > maxVoices) stopAmbienceInner(true); /* r60: تصغير الجودة يطرد الأجواء فوق السقف الجديد، مستواها محفوظ وترجع عند فضاء */ if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); return maxVoices; }, // جودة تغيّر سقف الأصوات فعلًا
+    setMaxVoices(v) { const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Math.floor(Number(v)) : NaN; if (!Number.isFinite(n)) return maxVoices; maxVoices = Math.min(32, Math.max(1, n)); if (ambience && active + fading > maxVoices) stopAmbienceInner(true); /* r60: تصغير الجودة يطرد الأجواء فوق السقف الجديد، مستواها محفوظ وترجع عند فضاء */
+      for (const e of [...transients]) { if (active + fading <= maxVoices + 4) break; if (e.tag === 'radio') e.stop(); } // r85 تصغير جودة كان يسيب 14 صوتًا فوق سقف 8 فيصمّت كلاكس السلامة رغم هامش +6
+      for (const e of [...transients]) { if (active + fading <= maxVoices + 4) break; e.stop(); } if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); return maxVoices; }, // جودة تغيّر سقف الأصوات فعلًا
     // الكتم على master بس: إيقاف الموتور وإعادة إنشائه عند فك الكتم كان بيكدّس
     // مذبذبين متداخلين 0.25ث كل دورة. العقدة الواحدة تفضل عايشة صامتة.
     setMuted(v) { muted = v === true || v === 'true'; try { if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, 0.02); } catch {} if (muted) { pendingHorn = 0; stopHornInner(); stopTransients(); } else { if (ambienceLevel > 0.01 && level > 0) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } }, // سقف 10ث لاتش: كتم وفك لا يهزموه والصوبع ما اترفعش، وكتم طويل لا يفعّل السقف فيقتل كلاكس ممسوك بعد فكه
@@ -367,7 +373,7 @@ export function createAudioEngine(opts = {}) {
       } catch { // فشل إنشاء/أتمتة لا يسمم المحرك ولا يسرّب عدّاد أصوات
         if (made) { if (engine===made) active = Math.max(0, active - (made.voices ?? 2)); engine = null;
           try { made.osc.stop(); made.sub?.stop(); made.lfo?.stop(); made.noiseSrc?.stop(); } catch {}
-          try { made.osc.disconnect(); made.sub?.disconnect(); made.filter.disconnect(); made.g.disconnect(); } catch {} }
+          try { made.osc.disconnect(); made.sub?.disconnect(); made.filter.disconnect(); made.g.disconnect(); made.lfo?.disconnect(); made.depth?.disconnect(); made.noiseSrc?.disconnect(); made.noiseFilter?.disconnect(); made.noiseGain?.disconnect(); } catch {} } // r85 سلسلة عادم فاشلة كانت تفضل موصولة بـmaster للأبد
         return false;
       }
     },
@@ -428,7 +434,7 @@ export function createAudioEngine(opts = {}) {
     },
     notify(kind = 'message') { // إشعار مميز بالأذن: عرض شغل أعلى، بيت أدفأ، رسالة وسط
       const base = kind === 'offer' ? [1047, 1568] : kind === 'family' ? [659, 880] : [880, 1318];
-      const nk = 'notify:' + (kind === 'offer' || kind === 'family' ? kind : 'message'); if (!cool(nk, 0.4)) return false; if (ready()) priorityRoom(3, 2); // r76 خنق لكل نوع + حجز لمعة ثالثة // r66 soft هامشها 2 // عرض شغل لا يضيع صوته عند سقف مليان
+      const nk = 'notify:' + (kind === 'offer' || kind === 'family' ? kind : 'message'); if (!cool(nk, 0.4)) return false; if (ready()) priorityRoom(2, 2); // r85 صوتان soft على قد الحاجة: حجز 3 بهامش 2 كان يصمّت الإشعار والراديو شغال // r76 خنق لكل نوع // r66 soft هامشها 2 // عرض شغل لا يضيع صوته عند سقف مليان
       const a = tone({ freq: base[0], dur: 0.14, gain: 0.09, priority: 'soft' }); const stopA = lastToneStop; // عرض شغل لا يضيع صوته فعلًا
       const b = maxVoices >= 2 ? tone({ freq: base[1], dur: 0.22, gain: 0.09, delay: 0.11, priority: 'soft' }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; }

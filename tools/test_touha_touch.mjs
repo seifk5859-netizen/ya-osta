@@ -297,12 +297,14 @@ ok(acts31.join() === 'interact', 'r31 legacy interact fires before any setIntera
 ok(tc31.setInteract({ label: 'اركب' }) === true && tc31.setInteract({ label: 'اركب' }) === false, 'r31 setInteract throttled by change');
 ok(interact31.children.at(-1).textContent === 'اركب', 'r31 interact caption shows the action');
 ok(tc31.setInteract(null) === true, 'r31 setInteract null idles');
+interact31.l.pointerup({ pointerId: 1, button: 0 });
 interact31.l.pointerdown({ pointerId: 2, button: 0, preventDefault(){} });
 ok(acts31.length === 1, 'r31 idle interact does not fire');
 ok(tc31.setInteract({ label: '' }) === false && tc31.setInteract({ label: 'افتح الباب' }) === true, 'r31 bad ctx ignored, context revives');
-interact31.l.pointerup({ pointerId: 1, button: 0 });
+ok(acts31.length === 2, 'r85 grey press still down fires once when context appears');
+interact31.l.pointerup({ pointerId: 2, button: 0 });
 interact31.l.pointerdown({ pointerId: 3, button: 0, preventDefault(){} });
-ok(acts31.length === 2, 'r31 interact fires again with context');
+ok(acts31.length === 3, 'r31 interact fires again with context');
 const right31 = doc31.body.children[0].children[0].children[1].children[1];
 right31.l.pointerdown({ pointerId: 4, button: 0, clientX: 100, preventDefault(){} });
 right31.l.pointermove({ pointerId: 4, buttons: 1, clientX: 68, clientY: 0 });
@@ -1343,8 +1345,8 @@ console.log(`touha touch tests round80: ${n}/${n} passed`);
   ok(drainActions(st81).join(',') === 'gearUp', 'r81 gear press with clutch held fires');
   const fs81 = await import('node:fs');
   const src81 = fs81.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(src81.includes("addEventListener?.('resize', onBlur)") && src81.includes("removeEventListener?.('resize', onBlur)"),
-     'r81 resize/rotation resets stale pointer coordinates');
+  ok(src81.includes("addEventListener?.('resize', onResize85)") && src81.includes("removeEventListener?.('resize', onResize85)"),
+     'r85 resize: rotation resets, browser-bar collapse keeps held input');
 }
 console.log(`touha touch tests round81: ${n}/${n} passed`);
 
@@ -1377,3 +1379,17 @@ console.log(`touha touch tests round83: ${n}/${n} passed`);
      'r84 manual 641 scaled: middle exactly 8, small button above 48');
 }
 console.log(`touha touch tests round84: ${n}/${n} passed`);
+
+// جولة 85 لمس: راحة يد، resize لا يقتل، فتيس يمسح مخفي، كابشن محفوظ
+{
+  const fs85t = await import('node:fs');
+  const src85t = fs85t.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
+  ok(src85t.includes('(e.width ?? 0) > 60') && src85t.includes("kind === 'handbrake' || kind === 'run' || isEdge"),
+     'r85 palm-sized touch cannot toggle handbrake/run/edge');
+  ok(src85t.includes('onResize85') && src85t.includes('if (flipped) onBlur(); else lastHit.clear();'),
+     'r85 resize kills input only on orientation flip');
+  ok(src85t.includes('state.held.clutch.clear()') && src85t.includes('customBrakeLabel'),
+     'r85 gearbox switch clears hidden clutch/gear, host brake caption preserved');
+  ok(src85t.includes('greyInteractPids'), 'r85 grey interact press tracked until context appears');
+}
+console.log(`touha touch tests round85: ${n}/${n} passed`);

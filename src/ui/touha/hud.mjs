@@ -54,10 +54,10 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-phone .tp-view{overflow-wrap:anywhere;background:#10151ab8; /* r76 محتوى التطبيق داكن فوق الخلفية */border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1))}
 #touha-phone .tp-action{background:#ffb300;color:#1a1200;width:100%;margin-top:8px;position:sticky;bottom:0} /* زر الإرسال لا يختفي تحت تمرير اللوحة وعدّاد/تأكيد شغال */
 #toast{z-index:12;pointer-events:none}
-#touha-stamina{position:fixed;z-index:11;pointer-events:none;direction:ltr;bottom:calc(286px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#0008;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
+#touha-stamina{position:fixed;z-index:11;pointer-events:none;direction:ltr;bottom:calc(286px + (var(--td-scale,1) - 1)*112px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(110px,30vw);height:10px;border-radius:99px;background:#10151ad9;border:1px solid #fff6;overflow:hidden}#touha-stamina i{display:block;height:100%;background:#7cb342;width:100%;transform-origin:left center} /* scaleX بدل width: لا layout كل 1% طاقة */#touha-stamina[hidden]{display:none}
 @media (max-height:420px){#touha-stamina{bottom:calc(122px + (var(--td-scale,1) - 1)*96px + env(safe-area-inset-bottom,0px))}}
 @media (min-width:641px) and (min-height:421px){#touha-stamina{bottom:calc(158px + (var(--td-scale,1) - 1)*130px + env(safe-area-inset-bottom,0px))}} /* شريط تعب فوق العنقودين فعلًا لا عائمًا في نص الشاشة */
-#touha-phone .tp-msg{min-height:24px;font-size:14px;color:#ffe082;position:sticky;bottom:60px;background:#10151a;z-index:1}
+#touha-phone .tp-msg:empty{display:none}#touha-phone .tp-msg{min-height:24px;font-size:calc(14px*var(--tp-text,1));color:#ffe082;position:sticky;bottom:60px;background:#10151a;z-index:1}
 #touha-phone .tp-host .app{background:#ffffff12;border-radius:16px;padding:12px;line-height:1.9;font-size:calc(15px*var(--tp-text,1));margin-top:8px}
 #touha-phone .tp-host button{background:#ffb300;color:#1a1200}
 #touha-phone .tp-offer{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;background:#10151a;padding:6px 0}
@@ -82,14 +82,14 @@ body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden} /* r72 �
 #touha-jobstrip[hidden]{display:none}
 #touha-jobstrip{flex-wrap:wrap;max-height:calc(100dvh - 160px)}#touha-jobstrip .tj-text{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;font-size:calc(15px*var(--tp-text,1));font-weight:700;line-height:1.5}
 #touha-jobstrip button{position:sticky;bottom:0;min-height:48px; /* r78 زر الإلغاء لاصق تحت الشريط القابل للتمرير: لا مقصوص بره الطية في landscape قصير */border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:calc(14px*var(--tp-text,1));font-weight:800;background:#c62828;color:#fff;padding:0 14px}
-#touha-nav{max-height:calc(100dvh - 220px);overflow:auto;overflow-wrap:anywhere;position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:calc(15px*var(--tp-text,1));font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
+#touha-nav{overflow-wrap:anywhere;position:fixed;z-index:9;top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);max-width:min(420px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 16px));direction:rtl;pointer-events:none;background:#10151ad9;border:1px solid #42a5f5;border-radius:99px;padding:8px 16px;color:#fff;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,"Traditional Arabic","Simplified Arabic",Arial,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:calc(15px*var(--tp-text,1));font-weight:800;white-space:normal;text-align:center;line-height:1.35;border-radius:18px}
 #touha-nav[hidden]{display:none}
 #touha-offer .to-text{overflow-wrap:anywhere;font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
 #touha-offer button{flex:1;min-width:0;padding:0 2px;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:calc(16px*var(--tp-text,1));font-weight:800}
 #touha-offer .tp-accept{background:#2e7d32;color:#fff}
 #touha-offer .tp-decline{background:#c62828;color:#fff}
-#touha-offer button:disabled,#touha-phone .tp-offer button:disabled{opacity:.45;cursor:not-allowed}
+#touha-offer button:disabled,#touha-phone .tp-offer button:disabled{background:#37474f!important;color:#fff;cursor:not-allowed} /* r85 سبب التعطيل مكتوب على الزر: opacity .45 كانت تنزّل تباينه لـ2.67:1 */
 #touha-jobstrip.td-below-offer{top:calc(168px + env(safe-area-inset-top,0px))} /* عرض معلّق لا يخفي إلغاء الطلب الشغال: الشريط ينزل تحت البانر */
 #touha-offer.tp-urgent{border-color:#e53935;animation:touha-urgent 0.7s ease-in-out infinite alternate}
 @keyframes touha-urgent{from{box-shadow:0 12px 40px #000a}to{box-shadow:0 0 0 4px #e5393588,0 12px 40px #000a}}
@@ -189,7 +189,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const r = respondOffer(phone, accept, seenKey ? seenKey.split(':').slice(1).join(':') : null, seenKey ? seenKey.split(':')[0] : null); // نوع+id: ضغطة متأخرة لا تقبل عرض نظام تاني
     if (r.ok || r.expired || r.promoted) { lastOfferResolveAt = Date.now(); lastResolvedKey = seenKey; guardedOfferKey = r.promoted ? r.promoted.kind + ':' + r.promoted.id : '__new__'; /* قبول يولّد عرضًا في callback: دوسة تانية لا تقبله بلا قراءة */ } // bad_offer يرقّي أيضًا: بلا حارس الدوسة التانية تقبل عرض ما اتقراش // بعد قبول لا حارس: قبول تالٍ مقصود؛ بعد رفض/انتهاء دوسة مزدوجة لا تقبل الجديد // دوسة تانية سريعة لا تحسم عرضًا ظهر بعد الحسم
     if (r.expiredQueued) { try { onOffer?.({ ok:true, expired:true, accepted:false, queued:true, offer:r.expiredQueued }); } catch {} }
-    if (!r.ok) { msg.textContent = r.message ?? 'العرض خلص خلاص'; try { onToast?.(msg.textContent); } catch {} try { if (r.promoted) audio?.notify?.('offer'); } catch {} render(true); return; } // job_active/انتهاء لا يعدي صامت والبانر بره اللوحة
+    if (!r.ok) { if (r.expired || r.reason === 'bad_offer') { try { onOffer?.({ ok:true, expired:true, accepted:false, offer:r.expired ?? { id: seenKey ? seenKey.split(':').slice(1).join(':') : null, kind: seenKey ? seenKey.split(':')[0] : 'job' } }); } catch {} } // r85 انتهاء عند الضغطة قبل tick: المضيف لازم يعرف وإلا مرشحه عالق والعروض مقفولة لباقي الجلسة
+      msg.textContent = r.message ?? 'العرض خلص خلاص'; try { onToast?.(msg.textContent); } catch {} try { if (r.promoted) audio?.notify?.('offer'); } catch {} render(true); return; } // job_active/انتهاء لا يعدي صامت والبانر بره اللوحة
     msg.textContent = r.accepted ? 'قبلت الشغلانة ✅ يلا بينا' : 'رفضت العرض ❌'; try { onToast?.(msg.textContent); } catch {} // تأكيد مرئي ولو اللوحة مقفولة والبانر اختفى
     try { onOffer?.(r); } catch {}
     try { if (r.promoted) audio?.notify?.('offer'); else if (r.accepted) audio?.notify?.('message'); else audio?.sfx?.('reject'); } catch {} // رفض له طقّة، وقبول/ترقية نغمتان مختلفتان
@@ -207,7 +208,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   const jobCancel = doc.createElement('button'); jobCancel.type = 'button'; jobCancel.textContent = 'إلغاء الطلب الشغال'; jobCancel.className = 'tp-decline'; jobCancel.dataset.cancelJob = '1'; jobRow.appendChild(jobCancel);
   const chargeRow = doc.createElement('div'); chargeRow.className = 'tp-offer'; chargeRow.hidden = true;
   const chargeBtn = doc.createElement('button'); chargeBtn.type = 'button'; chargeBtn.textContent = '🔌 اشحن الموبايل في العربية'; chargeBtn.dataset.charge = '1';
-  chargeBtn.addEventListener('click', () => { if (destroyed || hudPaused) return; try { onAction?.('charge'); } catch {} render(true); }); // شحن استباقي قبل الموت، لا انتظار فقد العرض
+  chargeBtn.addEventListener('click', () => { if (destroyed || hudPaused || hudStale) return; /* r85 تبويب قديم لا يشحن فوق الحي */ try { onAction?.('charge'); } catch {} render(true); }); // شحن استباقي قبل الموت، لا انتظار فقد العرض
   chargeRow.appendChild(chargeBtn);
   const volRow = doc.createElement('div'); volRow.className = 'tp-offer'; volRow.hidden = true;
   for (const [v, label] of [[0.35, '🔉 واطي'], [0.8, '🔊 وسط'], [1, '📢 عالي']]) { // الافتراضي 0.8 يظهر مضغوطًا أول فتح
@@ -512,7 +513,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   }
 
   const togglePhone = () => {
-    if (destroyed) return; confirmSend = null;
+    if (destroyed || hudStale) return; confirmSend = null; /* r85 تبويب قديم لا يفتح من زر الموبايل */
     if (hudPaused && !phone.open) return; // بوز: لا فتح موبايل فوق القائمة (قفل مسموح)، فلا وضع نصفي ميت بلا تفسير
     if (batteryDead(phone)) { reconcileDead(); try { onAction?.('charge'); } catch {} msg.textContent = 'الموبايل فصل شحن 🪫 اشحنه في العربية'; render(true); return; } // قفل مُبلَّغ قبل الشحن: إحياء فوري لا يرجّع لوحة مفتوحة شبحيًا
     if (phone.open) closePhone(phone);

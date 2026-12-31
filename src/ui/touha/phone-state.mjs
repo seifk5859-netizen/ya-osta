@@ -104,7 +104,8 @@ export function sendFamilyNeeds(state) {
 
 export function drainBattery(state, seconds, opts = {}) { // opts بوليني مباشر لطريق wire: بلا كائن كل مزامنة
   const screenOn = (opts && typeof opts === 'object' && 'screenOn' in opts)
-    ? (opts.screenOn === undefined ? true : opts.screenOn) : opts; // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة
+    ? (opts.screenOn === undefined ? true : opts.screenOn)
+    : (opts && typeof opts === 'object' ? get(state, 'open') : opts); // r69 opts بدائية 'false'/0 مباشرة لا تُقرأ شاشة مفتوحة // r85 بلا opts: معدل الشاشة من حالة الفتح نفسها لا مفتوحة دائمًا (7 أضعاف والموبايل مقفول)
   if (!isState(state)) return 0;
   if (!Object.isExtensible(state) || stateLocked(state, ['battery', 'open', 'dead'])) return clamp01(get(state, 'battery')); // مجمّدة/مقفولة: قراءة بس لا رمي
   const rate = (!screenOn || screenOn === 'false' || screenOn === '0') ? 0.00005 : 0.00035; // 'false' نصية truthy كانت تخصم بمعدل الشاشة المفتوحة
@@ -205,6 +206,10 @@ export function tickOffer(state, seconds) {
   if (!Object.isExtensible(state) || stateLocked(state, ['offer', 'nextOffer'])) return { ok: false, reason: 'bad_state', expiredQueued: null }; // حالة مجمّدة/مقفولة: انتهاء العرض يكتب offer فيرمي، حارس زي setOffer/respondOffer
   try { if (state.offer && !plain(state.offer)) state.offer = null; if (state.nextOffer && !plain(state.nextOffer)) state.nextOffer = null;
     if (state.offer) state.offer = thaw(state.offer); if (state.nextOffer) state.nextOffer = thaw(state.nextOffer); } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض مجمّد يُستنسخ قبل التعديل فلا يرمي
+  if (batteryDead(state) && state.offer) { // r85 عرض حالي لا يموت والموبايل ميت وهو غير قابل للرد أصلًا: عدّاده يقف وعمر المنتظر بس يمشي
+    if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
+      if (num(state.nextOffer.queuedAge, 0) > 90) { const q = state.nextOffer; state.nextOffer = null; return { ok: true, remaining: state.offer.expiresIn, expiredQueued: q }; } }
+    return { ok: true, remaining: state.offer.expiresIn, expiredQueued: null }; }
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
   // أحداث بترتيبها الزمني: خطوة كبيرة (رجوع من خلفية) تعطي نفس نتيجة
   // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.
@@ -267,7 +272,7 @@ export function respondOffer(state, accept, expectedId = null, expectedKind = nu
   if (!Number.isFinite(fareNum) || fareNum < 0 || fareNum > 1e6 || (fareNum > 0 && Math.round(fareNum) === 0)) { const bad = state.offer; state.offer = null; const p = promoteNextOffer(state); return { ok: false, reason: 'bad_offer', offer: bad, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; } // أجرة سالبة من حفظ مسترجع لا تولّد طلبًا بأجرة -500
   state.offer.fare = Math.round(fareNum);
   if (state.offer.expiresIn <= 0) { const expired = state.offer; state.offer = null; clearOfferNotice(state, expired); const p = promoteNextOffer(state); return { ok: false, reason: 'offer_expired', expired, promoted: p, expiredQueued: p ? null : takeStaleQueued(state) }; }
-  if (accept && batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
+  if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; // r85 رفض كمان لا يتحسم من موبايل ميت: العرض مجمّد لحد الشحن
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس القبول هنا كما في setOffer
   if (accept && plain(state.activeJob)) return { ok: false, reason: 'job_active', offer: state.offer, activeJob: state.activeJob, message: 'عندك طلب شغال — خلّصه الأول أو ارفض العرض ده' }; // قبول تاني كان بيطمس الطلب الشغال بصمت ويضيّع أجرته؛ العرض يفضل لحد مهلته أو الرفض
   const offer = state.offer; state.offer = null; clearOfferNotice(state, offer); // مرة واحدة: ضغطة تانية لا تكرر القبول
@@ -359,7 +364,7 @@ export function restorePhoneState(saved) {
   const s = createPhoneState(plain(saved) ? saved : {});
   if (!plain(saved)) return s;
   if (!('wallet' in saved)) s.wallet = 0; if (!('familyNeed' in saved)) s.familyNeed = 0; if (!('battery' in saved)) { s.battery = 0; s.dead = true; } // r67 استرجاع ناقص لا يخترع مالًا/حاجة/بطارية لعبة جديدة
-  if (Array.isArray(saved.ledger)) { const out76 = []; for (let i = saved.ledger.length - 1, scanned = 0; i >= 0 && scanned < 8192 && out76.length < 8; i--, scanned++) { const x = saved.ledger[i]; if (plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))) { const d76 = Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))); if (d76) out76.push({ label: clip(x.label.trim(), 60), delta: d76 }); } } s.ledger = out76.reverse(); } // r76 فلترة قبل القص بمسح خلفي محدود: خردة ذيل لا تطرد قيدًا صالحًا // r70 قيد صفر بعد التقريب لا يحجز المحفظة // دفتر يعيش الاسترجاع زي ما HUD يعرضه
+  if (Array.isArray(saved.ledger)) { const out76 = []; for (let i = saved.ledger.length - 1, scanned = 0; i >= 0 && scanned < 8192 && out76.length < 8; i--, scanned++) { const x = saved.ledger[i]; if (plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))) { const d76 = Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))); if (d76) out76.push({ label: clip(x.label.trim(), 60), delta: d76, ...(x.cash === false ? { cash: false } : {}) }); /* r85 علم غير النقدي يعيش الاسترجاع */ } } s.ledger = out76.reverse(); } // r76 فلترة قبل القص بمسح خلفي محدود: خردة ذيل لا تطرد قيدًا صالحًا // r70 قيد صفر بعد التقريب لا يحجز المحفظة // دفتر يعيش الاسترجاع زي ما HUD يعرضه
   s.familySentToday = Math.floor(sentMoney(saved.familySentToday));
   if (storedKey(saved.lastRolloverDay) !== null) s.lastRolloverDay = storedKey(saved.lastRolloverDay); // ضخم يُهشّم زي rolloverDay: خام 100k كان يضخّم كل حفظ بعده
   s.rolloverDays = (() => { const days = [...new Set((Array.isArray(saved.rolloverDays)?saved.rolloverDays.slice(-512).filter(x=>storedKey(x)!==null).map(storedKey):[]).filter(x=>x!==s.lastRolloverDay))].slice(-30); return s.lastRolloverDay ? [...days, s.lastRolloverDay] : days.slice(-31); })(); // مفتاح اليوم يعيش الحفظ: دفع البيت لا يتكرر بعد reload؛ آخر 512 بس من قائمة فاسدة ضخمة

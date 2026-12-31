@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin> <!-- r83 seq501: اتصال CDN بدري لا بعد تحليل الصفحة -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
 <!-- r84 seq501: شلال اكتشاف الشريحة كان 3 جولات قبل أول bootPhase؛ preload يلغي جولتين بلا بايت زيادة -->
-<link rel="modulepreload" href="./src/ui/touha/mount.mjs"><link rel="modulepreload" href="./src/ui/touha/touch-controls.mjs"><link rel="modulepreload" href="./src/ui/touha/wire.mjs"><link rel="modulepreload" href="./src/ui/touha/hero-controller.mjs"><link rel="modulepreload" href="./src/ui/touha/phone-state.mjs"><link rel="modulepreload" href="./src/ui/touha/hud.mjs"><link rel="modulepreload" href="./src/ui/touha/audio-engine.mjs"><link rel="modulepreload" href="./src/ui/touha/movement.mjs"><link rel="modulepreload" href="./src/ui/touha/grips.mjs">
+<link rel="modulepreload" href="./src/ui/touha/hero.mjs"><!-- r85 hero مباشر كان بره preload: جولة اكتشاف زيادة --><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/mount.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/touch-controls.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/wire.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/hero-controller.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/phone-state.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/hud.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/audio-engine.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/movement.mjs"><link rel="modulepreload" fetchpriority="low" href="./src/ui/touha/grips.mjs">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1622">
 <meta name="mobile-web-app-capable" content="yes">
@@ -35,7 +35,7 @@
   #phoneBtn,#pauseBtn,#start button,#pause button,#phone button{touch-action:manipulation} /* r82 دوسة مزدوجة بوز/موبايل لا تزوّم الصفحة */
   #objective{top:calc(10px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000a;border:1px solid #ffd54f88;color:#ffe082;
     border-radius:99px;padding:9px 20px;font-size:16px;font-weight:700;white-space:nowrap;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);overflow:hidden;text-overflow:ellipsis}
-  #dialogue{z-index:11;bottom:calc(118px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
+  #dialogue{z-index:11;bottom:calc(154px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#000c;border-radius:14px;padding:10px 18px;
     font-size:17px;max-width:min(620px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));text-align:center;display:none;border:1px solid #fff3}
   #dialogue b{color:#ffd54f}
   #speed{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(14px + env(safe-area-inset-left,0px));background:#10151ad9; /* r76 تباين عداد فوق مشهد فاتح */border-radius:50%;width:104px;height:104px;display:flex;flex-direction:column;
@@ -52,20 +52,21 @@
   #start h1{margin:0 0 8px;font-size:34px;color:#ffd54f}
   #start p{line-height:1.9;font-size:16px}
   #startBtn{position:sticky;bottom:0;box-shadow:0 -8px 24px #101c28} /* r77 زر البدء لاصق: لا تحت طية بطاقة طويلة في بورتريه قصير */
-  #start button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
+  #start button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
   #toast{font-size:calc(15px*var(--tp-text,1));top:calc(64px + env(safe-area-inset-top,0px));left:calc(50% + (env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))/2);transform:translateX(-50%);background:#2e7d32ee;border-radius:12px;padding:10px 20px;font-weight:700;display:none;z-index:9;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);text-align:center}
   #pauseBtn{z-index:20;pointer-events:auto;min-width:48px;min-height:48px;top:calc(10px + env(safe-area-inset-top,0px));left:calc(128px + env(safe-area-inset-left,0px));background:#000a;border:1px solid #fff3;color:#fff;border-radius:14px;font-size:18px;cursor:pointer} /* r72 إيقاف مؤقت حقيقي: زر لمس جنب زر الموبايل لا فوق عنقود قيادة */
-  #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#0009,#000c),url('assets/textures/pause-backdrop.webp') center/cover no-repeat #000a;padding:12px} /* r77 seq466 خلفية استراحة AI webp قهوة ليلية، لون بديل لو ما حملتش */
+  #pause{position:fixed;inset:0;z-index:19;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#0009,#000c),url('assets/textures/pause-backdrop.webp') center/cover no-repeat #000a;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))} /* r77 seq466 خلفية استراحة AI webp قهوة ليلية، لون بديل لو ما حملتش */
   #pause .card{background:#101c28ee;border:1px solid #ffd54f66;border-radius:24px;padding:24px;max-width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
   #pause h1{margin:0 0 8px;font-size:28px;color:#ffd54f}
   #pause p{line-height:1.9;font-size:16px;margin:6px 0}
-  #pause button{background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
+  #pause button{color:#1a1200;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;min-height:48px}
+  #start button:focus-visible,#pause button:focus-visible,#pauseBtn:focus-visible,#phoneBtn:focus-visible{outline:3px solid #4dd0e1;outline-offset:2px} /* r85 حلقة تركيز مرئية */
   @media (pointer:coarse){#dialogue{bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
   @media (max-height:420px) and (orientation:landscape){#dialogue{bottom:calc(140px + env(safe-area-inset-bottom,0px));max-width:min(420px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#start .card{padding:14px 20px}#start h1{font-size:24px;margin-bottom:2px}#start p{line-height:1.55;font-size:14px;margin:6px 0}} /* r67 حوار عمود 42px وزر بدء تحت الطية في landscape */
   @media (min-width:641px){#toast{max-width:min(420px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}} /* r67 توست لا يركب لوحة الفلوس في تابلت */
   @media (max-width:640px){#top{min-width:160px;max-width:160px;padding:8px 10px}#top h1{display:none}#top .rating{display:none} /* r82 عنوان وسمعة دائمان بلا قرار قيادة: في البدء/الاستراحة */ /* سقف160 فعلي: عمود البانر محجوز188 على أساسه، عنوان/فلوس أطول لا يركبانه */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}}
   @media (max-height:475px){#top .bar{display:none}#top .row{line-height:1.45}} /* r69 شاشة قصيرة: أشرطة #top كانت تركب عنقود اللمس/المينيماب */
-  @media (max-height:420px){#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
+  @media (max-height:420px){#top h1{display:none}#top .row{line-height:1.35}#top .stat{line-height:1.3} /* r85 لوحة علوي بخط كبير كانت تركب المينيماب 26px في landscape قصير */#minimap{width:96px;height:96px}#speed{width:82px;height:82px}#speed b{font-size:26px}#top{padding:8px 10px}#top h1{font-size:16px;margin-bottom:2px}#top .row{font-size:calc(13px*var(--tp-text,1));line-height:1.55}.bar{margin:2px 0 4px}} /* landscape قصير: مينيماب132 كان يركب أسفل #top عند H≤373 */
   @media (max-width:359px){#top{top:calc(66px + env(safe-area-inset-top,0px))}} /* r73 عرض 320: لوحة الفلوس تحت صف الموبايل/البوز لا فوق زر البوز */
 </style>
 <script type="importmap">
@@ -98,6 +99,8 @@
     <p id="yaLoadError" hidden style="background:#3a1414;border:1px solid #c62828;color:#ffb3ab;border-radius:12px;padding:12px;line-height:1.8"></p>
     <button id="yaLoadStart" disabled style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 34px;min-height:52px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200;opacity:.45">بنحمّل… ⏳</button>
     <button id="yaLoadRetry" hidden style="margin-top:14px;background:#ffb300;border:0;border-radius:14px;padding:14px 30px;min-height:52px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;color:#1a1200">إعادة المحاولة 🔄</button>
+    <button id="yaInstallBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
+    <p id="yaInstallHint" hidden style="font-size:13px;opacity:.85;margin:10px 0 0"></p>
     <button id="yaLoadNewGame" hidden style="margin-top:10px;background:#3a1414;color:#ffb3ab;border:1px solid #c62828;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">🗑️ وردية جديدة (مسح الحفظ)</button>
     <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65;margin:12px 0 0">build ?</p>
   </div>
@@ -245,6 +248,8 @@
   <h1 id="pauseTitle">⏸️ استراحة</h1>
   <p id="pauseSummary">ملخص الوردية…</p>
   <button id="resumeBtn">كمّل الوردية ▶</button>
+  <button id="pauseInstallBtn" hidden style="margin-top:10px;background:#123a52;color:#fff;border:1px solid #4dd0e1;border-radius:12px;padding:11px 22px;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">📲 ثبّت اللعبة على الموبايل</button>
+  <p id="pauseInstallHint" hidden style="font-size:13px;opacity:.85"></p>
   <p style="font-size:13px;opacity:.75">Esc أو زر ⏸️ للرجوع — الوقت والعروض واقفين طول الاستراحة</p>
   <p class="build-stamp" dir="ltr" style="font-size:12px;opacity:.65">build ?</p>
 </div></div>
@@ -267,7 +272,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r84 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
+const BUILD_STAMP = 'build r85 · 2026-12-31'; // r83 علامة نسخة ASCII مقروءة حتى لو العربي توفو (رفاعي seq526): رقم جولة لا SHA يدوي كاذب
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1127,7 +1132,7 @@ const restoredTrip = (() => { const t = save.trip && typeof save.trip === 'objec
   if (!at || !to) return null; // هدف مستعاد داخل مبنى/كورنيش = قفل نزول دائم، ينقل لأقرب رصيف
   return { idx: isDel ? -1 : t.idx, kind: isDel ? 'delivery' : 'job',
     shopName: isDel ? (typeof t.shopName === 'string' && t.shopName.trim() ? t.shopName.slice(0, 60) : 'محل') : undefined,
-    phase: t.phase === 'dropoff' ? 'dropoff' : 'pickup', at, to,
+    phase: t.phase === 'dropoff' ? 'dropoff' : t.phase === 'offer' ? 'offer' : 'pickup', at, to, // r85 عرض معلّق محفوظ بمرشحه
     offerId: typeof t.offerId === 'string' && t.offerId ? t.offerId.slice(0, 64) : null,
     tripDist: snum(t.tripDist, 0, 0, 2000), comfort: snum(t.comfort, 100, 0, 100),
     fareBaseFrozen: Number.isFinite(finiteNum(t.fareBaseFrozen)) ? snum(t.fareBaseFrozen, NaN, 0, 10000) : undefined,
@@ -1143,6 +1148,15 @@ function applyRestoredTrip() {
   const base = restoredTrip.kind === 'delivery'
     ? { name: `طلب من ${restoredTrip.shopName}`, shopName: restoredTrip.shopName, kind: 'delivery' }
     : PASSENGERS[restoredTrip.idx]; // r80 لا إعادة اشتقاق ×1.35 من DATA الحالي
+  if (restoredTrip.phase === 'offer') { // r85 مرشح العرض المستعاد يرجع مرشحًا لا راكبًا مكشوفًا: قبوله يكشفه ورفضه يجدول التالي
+    offerCandidate = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
+      at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
+      to: new THREE.Vector3(restoredTrip.to.x, 0, restoredTrip.to.z),
+      lineIdx: restoredTrip.lineIdx, offerId: restoredTrip.offerId || `passenger-restored-${++offerSeq}`, offered: true,
+      fareBaseFrozen: restoredTrip.fareBaseFrozen, farePer: restoredTrip.farePer,
+      tipMaxPctFrozen: restoredTrip.tipMaxPctFrozen, fareQuote: restoredTrip.fareQuote, fareCapFrozen: restoredTrip.fareCapFrozen };
+    const seq85 = /-(\d+)$/.exec(offerCandidate.offerId); if (seq85) offerSeq = Math.max(offerSeq, +seq85[1]); // لا تصادم id بعد reload
+    return false; }
   const passenger = { ...base, dest: zoneDest(restoredTrip.to), idx: restoredTrip.idx,
     at: new THREE.Vector3(restoredTrip.at.x, 0, restoredTrip.at.z),
     to: new THREE.Vector3(restoredTrip.to.x, 0, restoredTrip.to.z),
@@ -1230,6 +1244,7 @@ function maybeOfferPassenger(dt) {
   offerTimer -= dt; if (offerTimer > 0) return;
   const phone = slice?.touha?.phone;
   if (phone?.dead || (Number.isFinite(phone?.battery) && phone.battery <= 0.05)) { offerTimer = 2; return; } // موبايل ميت: لا عروض تنتهي صامتًا، اشحن في العربية
+  if (phone?.offer && (!offerCandidate || (offerCandidate.offerId !== phone.offer.id && 'r:' + offerCandidate.offerId !== phone.offer.id))) { offerTimer = 2; return; } // r85 عرض مستعاد/مجهول لا يُدفن بمرشح جديد منتظر وراه
   if (!offerCandidate) { offerCandidate = offerFlipDelivery ? makeDeliveryCandidate() : makePassengerCandidate(); offerFlipDelivery = !offerFlipDelivery; } // r72 تناوب فعلي لا دليفري بالصدفة
   if (offerCandidate.offered) { offerTimer = 2; return; }
   const pickupM = Math.round(roadDist(player.pos, offerCandidate.at));
@@ -1286,25 +1301,26 @@ function payloadBody() {
   const last = payloadBody.lastGood || {};
   const clean = (v, key, d, lo, hi) => snum(v, Number.isFinite(last[key]) ? last[key] : d, lo, hi);
   const h = heroPos();
-  const trip = game.passenger && ((Number.isInteger(game.passenger.idx)
-      && game.passenger.idx >= 0 && game.passenger.idx < PASSENGERS.length) || game.passenger.kind === 'delivery') ? {
-    idx: game.passenger.kind === 'delivery' ? -1 : game.passenger.idx,
-    kind: game.passenger.kind === 'delivery' ? 'delivery' : 'job',
-    shopName: game.passenger.kind === 'delivery' ? String(game.passenger.shopName || 'محل').slice(0, 60) : undefined,
-    offerId: String(game.passenger.offerId || '').slice(0, 64),
-    phase: game.phase === 'dropoff' ? 'dropoff' : 'pickup',
-    at: { x: clean(game.passenger.at?.x, 'tripAtX', player.pos.x, -CITY / 2 - 6, CITY / 2 + 6),
-          z: clean(game.passenger.at?.z, 'tripAtZ', player.pos.z, -CITY / 2 - 10, CITY / 2 + 6) },
-    to: { x: clean(game.passenger.to?.x, 'tripToX', player.pos.x, -CITY / 2 - 6, CITY / 2 + 6),
-          z: clean(game.passenger.to?.z, 'tripToZ', player.pos.z, -CITY / 2 - 10, CITY / 2 + 6) },
+  const tripSrc85 = game.passenger || (offerCandidate?.offered ? offerCandidate : null); // r85 مرشح عرض معلّق يسافر مع الحفظ وإلا قبوله بعد reload يُلغى صامتًا
+  const trip = tripSrc85 && ((Number.isInteger(tripSrc85.idx)
+      && tripSrc85.idx >= 0 && tripSrc85.idx < PASSENGERS.length) || tripSrc85.kind === 'delivery') ? {
+    idx: tripSrc85.kind === 'delivery' ? -1 : tripSrc85.idx,
+    kind: tripSrc85.kind === 'delivery' ? 'delivery' : 'job',
+    shopName: tripSrc85.kind === 'delivery' ? String(tripSrc85.shopName || 'محل').slice(0, 60) : undefined,
+    offerId: String(tripSrc85.offerId || '').slice(0, 64),
+    phase: game.passenger ? (game.phase === 'dropoff' ? 'dropoff' : 'pickup') : 'offer',
+    at: { x: clean(tripSrc85.at?.x, 'tripAtX', player.pos.x, -CITY / 2 - 6, CITY / 2 + 6),
+          z: clean(tripSrc85.at?.z, 'tripAtZ', player.pos.z, -CITY / 2 - 10, CITY / 2 + 6) },
+    to: { x: clean(tripSrc85.to?.x, 'tripToX', player.pos.x, -CITY / 2 - 6, CITY / 2 + 6),
+          z: clean(tripSrc85.to?.z, 'tripToZ', player.pos.z, -CITY / 2 - 10, CITY / 2 + 6) },
     tripDist: clean(game.tripDist, 'tripDist', 0, 0, 2000),
     comfort: clean(game.comfort, 'comfort', 100, 0, 100),
-    fareBaseFrozen: clean(game.passenger.fareBaseFrozen, 'fareBaseFrozen', DATA.fareBase, 0, 10000),
-    farePer: clean(game.passenger.farePer, 'farePer', DATA.farePerMeter, .0001, 135),
-    tipMaxPctFrozen: clean(game.passenger.tipMaxPctFrozen, 'tipMaxPctFrozen', DATA.tipMaxPct, 0, 100),
-    fareQuote: clean(game.passenger.fareQuote, 'fareQuote', 0, 0, 1e6),
-    fareCapFrozen: clean(game.passenger.fareCapFrozen, 'fareCapFrozen', 0, 0, 1e6), // r80 الشروط المجمدة تسافر مع الحفظ
-    lineIdx: Math.floor(clean(game.passenger.lineIdx, 'lineIdx', 0, 0, 2)),
+    fareBaseFrozen: clean(tripSrc85.fareBaseFrozen, 'fareBaseFrozen', DATA.fareBase, 0, 10000),
+    farePer: clean(tripSrc85.farePer, 'farePer', DATA.farePerMeter, .0001, 135),
+    tipMaxPctFrozen: clean(tripSrc85.tipMaxPctFrozen, 'tipMaxPctFrozen', DATA.tipMaxPct, 0, 100),
+    fareQuote: clean(tripSrc85.fareQuote, 'fareQuote', 0, 0, 1e6),
+    fareCapFrozen: clean(tripSrc85.fareCapFrozen, 'fareCapFrozen', 0, 0, 1e6), // r80 الشروط المجمدة تسافر مع الحفظ
+    lineIdx: Math.floor(clean(tripSrc85.lineIdx, 'lineIdx', 0, 0, 2)),
   } : (!game.started && restoredTripPending && restoredTrip ? { // r60: حفظ قبل بدء الوردية (حجم/كتم/شحن من الموبايل) لا يمسح مشوارًا مستعادًا لسه ما اتطبقش
     idx: restoredTrip.idx, kind: restoredTrip.kind, shopName: restoredTrip.shopName, offerId: restoredTrip.offerId ?? '', phase: restoredTrip.phase,
     at: { ...restoredTrip.at }, to: { ...restoredTrip.to },
@@ -1532,10 +1548,11 @@ function togglePause() {
   if (gamePaused) {
     const hh = String(Math.floor(game.hour)).padStart(2, '0'), mm = String(Math.floor((game.hour % 1) * 60)).padStart(2, '0');
     const debts = Math.round(game.fuelDebt + game.rentDebt + game.installmentDebt);
-    $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`;
+    $('pauseSummary').textContent = `🕐 ${hh}:${mm} — مشاوير ${game.trips} 🚖 — المحفظة ${Math.round(game.money)} ج 💰 — السمعة ${game.rating.toFixed(1)} ⭐ — بنزين ${Math.round(player.fuel)}% ⛽ — طاقة ${Math.round(game.energy)}% 🍲 — ضرر ${Math.round(player.damage)}% 🔧 — طلبات البيت ${Math.round(game.familyPaid)}/${Math.round(game.familyNeed)} ج 🏠${debts > 0 ? ` — متأخرات ${debts} ج` : ' — مفيش متأخرات ✅'}`; // r85 ملخص قرار بلا بنزين/طاقة/ضرر كان ناقصًا وHUD مخفي تحته
     $('pause').style.display = 'flex'; persist();
   } else $('pause').style.display = 'none';
   for (const el of document.querySelectorAll('.hud:not(#pauseBtn),#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = gamePaused; // r81 عنقود القيادة والستامينا كانا بره inert: تركيز أعمى تحت الاستراحة
+  $('pauseBtn').textContent = gamePaused ? '▶️' : '⏸️'; $('pauseBtn').setAttribute('aria-label', gamePaused ? 'كمّل الوردية' : 'إيقاف مؤقت وملخص الوردية'); $('pauseBtn').setAttribute('aria-pressed', String(gamePaused)); // r85 زر البوز كان يكذب أثناء الاستراحة
   (gamePaused ? $('resumeBtn') : $('pauseBtn')).focus({ preventScroll: true }); // r79 تركيز مرئي رايح جاي
 }
 $('pauseBtn').addEventListener('click', togglePause);
@@ -1632,10 +1649,11 @@ function fuelDecision(taxiNear) { // قرار واحد يغذي الكابشن �
   const cashL = Math.min(cap, Math.max(0, game.money) / DATA.fuelPrice92);
   const emergency = vehicle.fuelLiters < 1 && game.money < DATA.fuelPrice92
     && (taxiNear || game.jerrycanLiters < 1) ? Math.min(cap, 1) : 0;
-  const buyL = Math.max(cashL, emergency);
+  let buyL = Math.max(cashL, emergency);
+  if (!emergency && game.fuelDebt >= 5 * DATA.fuelPrice92 - 0.01) buyL = Math.min(buyL, Math.max(0, game.money) / DATA.fuelPrice92); // r85 فلوس كسرية كانت تخترق سقف الدين بلا طوارئ
   const cost = Math.ceil(buyL * DATA.fuelPrice92);
   const paid = Math.min(Math.max(0, game.money), cost);
-  const debt = cost - paid;
+  const debt = emergency ? cost - paid : Math.min(cost - paid, Math.max(0, 5 * DATA.fuelPrice92 - game.fuelDebt));
   const reason = buyL > 0.01 ? 'ok'
     : cap <= 0.01 ? (taxiNear ? 'full' : 'roomfull')
     : game.fuelDebt >= 5 * DATA.fuelPrice92 - 0.01 ? 'debtcap' : 'nomoney';
@@ -1831,13 +1849,13 @@ $('payFamily').onclick = () => {
   toastSaved(savedPF, 'بعت طلبات البيت 🏠 ماما بتدعيلك'); // r69 نجاح لا يطمس فشل حفظ
   say('ماما 📱', 'ربنا يخليك يا حبيبي، خلي بالك من نفسك في الشارع', 5);
 };
-for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء
+for (const el of document.querySelectorAll('.hud,#start,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = true; // r81 نفس قائمة الاستراحة: زر موبايل وعنقود قيادة كانا بره inert قبل البدء // r85 بطاقة البدء نفسها كانت قابلة Tab خلف التحميل فيبدأ لعب غير مرئي
 await bootPhase('بنجهّز الرسوميات… 🎨 ٨٥٪'); // r79 آخر مرحلة كانت 65% وبعدها تجميع متزامن صامت
 try { if (renderer.compileAsync) { const hb79 = setInterval(() => { window.__touhaBootAt = Date.now(); }, 5000);
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 15000))]); } finally { clearInterval(hb79); } }
   else renderer.compile(scene, camera); } catch {} // r78 تسخين ورا شاشة البدء، r79 غير متزامن بنبضة وسقف لا يحبس البدء
 { const sb = $('startBtn'); sb.disabled = false; sb.textContent = 'ابدأ الوردية ▶'; sb.focus({ preventScroll: true }); } // r73 الوحدة حملت: الزر يتفعل، وقبلها معطّل «بنحمّل المدينة»
-$('startBtn').onclick = () => {
+$('startBtn').onclick = () => { if (game.started) return; document.getElementById('yaLoader')?.remove(); $('start').inert = false; // r85 بدء مزدوج/كيبورد خلف التحميل: حارس + نزع التحميل في معالج البدء نفسه
   for (const el of document.querySelectorAll('.hud,#touha-phone-btn,#touha-phone,#touha-touch,#touha-drive,#touha-stamina,#touha-offer,#touha-jobstrip,#touha-nav')) el.inert = false; // r81 نفس قائمة التفعيل فلا يفضل عنصر inert بعد البدء
   $('start').style.display = 'none';
   game.started = true;
@@ -2132,13 +2150,14 @@ function step(dt) {
     player.fuel = clamp(vehicle.fuelLiters / tankLiters(vehicle) * 100, 0, 100); // البنزين من خزان النموذج
   } else { vehicle.speed = 0; player.speed = 0; player.steer = 0; } // التاكسي مركون والبطل بره
   game.energy = clamp(game.energy - dt * .06, 0, 100); // r82 رفاعي seq526: 0.22 كانت 100→0 في 7.6د بلا مجهود؛ 0.06 = 27.8د ووجبة تشتري ربع ساعة (توازن معلن لحكم سيف)
-  { const prevHour = game.hour; game.hour = (game.hour + dt / 150) % 24; // اليوم الكامل ~ ساعة لعب
+  { var prevHour85 = game.hour; const prevHour = prevHour85; game.hour = (game.hour + dt / 150) % 24; // اليوم الكامل ~ ساعة لعب
     if (game.hour < prevHour) { const fr = Array.isArray(DATA.familyRange) && DATA.familyRange.length >= 2 ? DATA.familyRange : [100, 400];
       const need = Math.round(fr[0] + rnd() * Math.max(0, fr[1] - fr[0])); // نطاق economy.json لا أرقام صلبة تناقض البيانات
       const roll = slice?.rolloverDay?.(need, Math.floor(game.totalHours / 24));
       if (!roll?.ok) { game.familyNeed = need + Math.max(0, game.familyNeed - game.familyPaid); game.familyPaid = 0; } // غير المدفوع يترحّل لطلبات بكره لا يتلغي ببلاش // r60 fallback بلا شريحة: المضيف يجدد بنفسه — duplicate من الشريحة ok:true فلا إحياء لمدفوع
-      slice?.notify?.('family', 'طلبات البيت النهاردة يا أسطى 🏠'); persist(); refreshHUD(); } } // يوم جديد: طلبات بيت تتجدد لا تدفع مرة للأبد
+      slice?.notify?.('family', 'طلبات البيت النهاردة يا أسطى 🏠'); refreshHUD(); } } // يوم جديد: طلبات بيت تتجدد لا تدفع مرة للأبد
   game.totalHours += dt / 150;                        // رتيب: ما بيلفش مع اليوم
+  if (game.hour < prevHour85) persist(); // r85 حفظ منتصف الليل بعد totalHours: قبله كان يعيد العبور وحاجة اليوم مرتين
   processFixedCosts(); maybeOfferPassenger(dt);
 
   /* جسم العربية: ميلان مع اللف والفرامل، عجل بيلف ويلف مع الدركسيون */
@@ -2179,9 +2198,10 @@ function step(dt) {
         player.speed * (pfx * fx + pfz * fz), .9); // هامش جانبي أوسع للتاكسي: نقل/ميكروباص في حارة مجاورة جزئيًا كان يزحف لركن المؤخرة بلا فرملة (لقطة حية 05:41)
       if (foot) { const onRoad = roadCenters.some(rc => Math.abs(actorX0 - rc) <= ROAD / 2 || Math.abs(actorZ0 - rc) <= ROAD / 2);
         const heroNowB = heroPos(); const latVel = Math.abs((heroNowB.vx ?? 0) * fz - (heroNowB.vz ?? 0) * fx);
-        brakeFor(t, fx, fz, actorX0, actorZ0, .35, onRoad ? (latVel > .3 ? 4.6 : 2.6) : 1.0); } // r69 ممر تنبؤي للعابر المتحرك جانبيًا، الواقف على الرصيف لا يوقف المرور
+        brakeFor(t, fx, fz, actorX0, actorZ0, .35, onRoad ? (latVel > .3 ? 4.6 : 2.6) : 1.0, (heroNowB.vx ?? 0) * fx + (heroNowB.vz ?? 0) * fz); } // r85 سرعة بطل طولية: جري وجهًا لوجه كان يصل تلامسًا بـ2.23م/ث // r69 ممر تنبؤي للعابر المتحرك جانبيًا، الواقف على الرصيف لا يوقف المرور
       for (const w of walkers) { const wOnRoad = roadCenters.some(rc => Math.abs(w.mesh.position.x - rc) <= ROAD / 2 || Math.abs(w.mesh.position.z - rc) <= ROAD / 2);
-        brakeFor(t, fx, fz, w.mesh.position.x, w.mesh.position.z, .35, wOnRoad ? (w.hold ? 2.6 : 4.6) : 1.0); } // r73 ماشي رصيف بممر 4.6 كان فرملة شبحية للأبد؛ داخل الطريق بس الممر الواسع
+        brakeFor(t, fx, fz, w.mesh.position.x, w.mesh.position.z, .35, wOnRoad ? (w.hold ? 2.6 : 4.6) : 1.0,
+          (w.hold ? 0 : w.dir * w.speed) * (w.vertical ? fz : fx)); } // r85 سرعة ماشي على اتجاه العربية // r73 ماشي رصيف بممر 4.6 كان فرملة شبحية للأبد؛ داخل الطريق بس الممر الواسع
       { const ap = activePassengerPos();
         if (ap) brakeFor(t, fx, fz, ap.x, ap.z, .35, 2.6); }
       for (const o of traffic) { if (o === t) continue; // r69 مرور×مرور في التقاطع: ممر أمامي لأقرب عربية عابرة، الأقرب للعقدة يكمل فلا deadlock
@@ -2230,8 +2250,10 @@ function step(dt) {
     { // تلامس مرور↔ماشي/بطل/راكب منتظر: وقوف فوري لا دهس ومرور خلال الجسم
       const cfx = -Math.sin(t.heading), cfz = -Math.cos(t.heading), csc = t.scale || 1;
       const contactPen = (ox, oz) => { const dx = ox - t.mesh.position.x, dz = oz - t.mesh.position.z; // r81 صندوق بمقاس الجسم الحقيقي لا سيدان ثابت: نقل/ميكروباص كان يخترق قبل أي رد فعل
-        const al = Math.abs(dx * cfx + dz * cfz), la = Math.abs(dx * cfz - dz * cfx);
-        return al < t.halfLen + .35 && la < t.halfWidth + .35 ? (t.halfLen + .35) - al : 0; };
+        const along85 = dx * cfx + dz * cfz, al = Math.abs(along85), la = Math.abs(dx * cfz - dz * cfx);
+        if (!(al < t.halfLen + .35 && la < t.halfWidth + .35)) return 0;
+        if (along85 <= 0) return 0.001; // r85 ماشي خلف/جانب المؤخرة: وقوف بس، إرجاع كان يقذف العربية 2.70م لخدش 0.01م ويرجع عبر جسم خلفها
+        return Math.min((t.halfLen + .35) - al, (t.halfWidth + .35) - la + .35); }; // r85 عمق أصغر المحورين لا الطولي دائمًا
       let penPed = foot ? contactPen(actorX0, actorZ0) : 0;
       if (!penPed) for (const w of walkers) { penPed = contactPen(w.mesh.position.x, w.mesh.position.z); if (penPed) break; }
       { const ap = activePassengerPos();
@@ -2295,10 +2317,13 @@ function step(dt) {
       if (Math.abs(w.s - rc) > 6.6 && Math.abs(nextS - rc) <= 6.6) {
         // نقطة العبور: الماشي الرأسي يعبر الطريق الأفقي rc عند x=lane، والعكس
         const px = w.vertical ? w.lane : rc, pz = w.vertical ? rc : w.lane;
-        const near = (vx, vz, spd) => { const r = Math.max(15, spd * 1.9);
-          return Math.abs((w.vertical ? vz : vx) - rc) < 7.5 && dist2(vx, vz, px, pz) < r * r; }; // انتظار عبور على قد سرعة القادم لا 15م ثابتة
-        for (const t of traffic) if (t.vehicle.speed > 0.8 && near(t.mesh.position.x, t.mesh.position.z, t.vehicle.speed)) { hold = true; crossHold = true; break; }
-        if (!hold && !foot && Math.abs(player.speed) > 0.8 && near(player.pos.x, player.pos.z, Math.abs(player.speed))) { hold = true; crossHold = true; }
+        const near = (vx, vz, spd, vfx, vfz) => { const r = Math.max(15, spd * 1.9);
+          return Math.abs((w.vertical ? vz : vx) - rc) < 7.5 && dist2(vx, vz, px, pz) < r * r
+            && (vx - px) * vfx + (vz - pz) * vfz < 2; }; // r85 عربية عدّت ومبتعدة كانت تُبقي الماشي 6-12ث: اقتراب بس
+        for (let ti85 = 0; ti85 < traffic.length; ti85++) { const t = traffic[ti85];
+          if (t.vehicle.speed > 0.8 && near(t.mesh.position.x, t.mesh.position.z, t.vehicle.speed, trafficFx[ti85], trafficFz[ti85])) { hold = true; crossHold = true; break; } }
+        if (!hold && !foot && Math.abs(player.speed) > 0.8 && near(player.pos.x, player.pos.z, Math.abs(player.speed),
+          -Math.sin(player.heading) * Math.sign(player.speed), -Math.cos(player.heading) * Math.sign(player.speed))) { hold = true; crossHold = true; }
         break;
       }
     }
@@ -2323,9 +2348,10 @@ function step(dt) {
     }
     if (physicalHold) { hold = true; w.physT = (w.physT || 0) + dt;
       if (personHold && !carHold) { // تنحٍّ جانبي مؤقت بدل وقوف/لف راجع قدام شخص
-        const sign = blockerLane !== null && (w.lane + (w.sideOff || 0)) < blockerLane ? -1 : 1;
+        const rel85 = blockerLane !== null ? (w.lane + (w.sideOff || 0)) - blockerLane : 0;
+        const sign = Math.abs(rel85) > 0.05 ? Math.sign(rel85) : (w.dir > 0 ? 1 : -1); // r85 تعادل كان +1 للاتنين فيتنحيان لنفس الجهة وينجرفان 16م بلا فصل
         const cur = w.sideOff || 0; // r81 هدف نسبي لموضع الحاجب وخلوص 0.80م (بطل .35+ماشي .35+هامش): هدف مطلق 0.45 كان زحفًا خلال البطل باختراق .26م
-        const targetOff = blockerLane !== null ? (blockerLane - w.lane) + sign * 0.80 : sign * 0.80;
+        const targetOff = Math.max(-2.4, Math.min(2.4, blockerLane !== null ? (blockerLane - w.lane) + sign * 0.80 : sign * 0.80)); // r85 سقف مطلق للانجراف
         w.sideOff = cur + clamp(targetOff - cur, -dt * 0.8, dt * 0.8);
         if (blockerLane === null || Math.abs((w.lane + w.sideOff) - blockerLane) >= 0.75) hold = false; // اتنحى بخلوص حقيقي: يكمل عدّي جنبه
       } else if (carHold) { let nearestRc = roadCenters[0]; for (const rc of roadCenters) if (Math.abs(w.lane - rc) < Math.abs(w.lane - nearestRc)) nearestRc = rc;
@@ -2855,28 +2881,28 @@ addEventListener('resize', onResize); onResize(); // بورتريه من أول 
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
-  const btn = document.getElementById('installBtn');
-  const hint = document.getElementById('installHint');
+  const btns = ['installBtn', 'yaInstallBtn', 'pauseInstallBtn'].map(id => document.getElementById(id)).filter(Boolean); // r85 زر التثبيت كان مدفونًا تحت التحميل/داخل start المخفي: نسخ في التحميل والاستراحة
+  const hints = ['installHint', 'yaInstallHint', 'pauseInstallHint'].map(id => document.getElementById(id)).filter(Boolean);
+  const btn = btns[0], hint = hints[0];
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (standalone) return;
   let deferred = null;
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e;
-    btn.hidden = false;
+    for (const b of btns) b.hidden = false;
   });
-  btn.addEventListener('click', async () => {
+  for (const b of btns) b.addEventListener('click', async () => {
     if (!deferred) return;
     deferred.prompt();
     const choice = await deferred.userChoice.catch(() => null);
-    if (choice && choice.outcome === 'accepted') btn.hidden = true;
+    if (choice && choice.outcome === 'accepted') for (const x of btns) x.hidden = true;
     deferred = null;
   });
-  addEventListener('appinstalled', () => { btn.hidden = true; hint.hidden = true; });
+  addEventListener('appinstalled', () => { for (const b of btns) b.hidden = true; for (const h of hints) h.hidden = true; });
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
   if (isIOS) {
-    hint.textContent = '📲 للتثبيت على آيفون: دوس زر المشاركة في سفاري واختار «إضافة إلى الشاشة الرئيسية».';
-    hint.hidden = false;
+    for (const h of hints) { h.textContent = '📲 للتثبيت على آيفون: دوس زر المشاركة في سفاري واختار «إضافة إلى الشاشة الرئيسية».'; h.hidden = false; }
   }
 })();
 </script>

@@ -558,8 +558,7 @@ const ph13 = createPhoneState({ battery: 0.9 });
 setOffer(ph13, { id: 'a13', kind: 'job', fare: 40, expiresIn: 60 });
 setOffer(ph13, { id: 'b13', kind: 'delivery', fare: 30, expiresIn: 60 });
 ph13.battery = 0; ph13.dead = true;
-respondOffer(ph13, false);
-ok(ph13.offer === null && ph13.nextOffer?.id === 'b13', 'dead battery: queued offer waits');
+ok(respondOffer(ph13, false).ok === false && ph13.offer?.id === 'a13' && ph13.nextOffer?.id === 'b13', 'r85 dead battery: reject refused too, offer frozen not decided from dead phone');
 ok(setOffer(ph13, { id: 'c13', kind: 'job', fare: 99 }).ok === false && ph13.nextOffer.id === 'b13', 'new offer never jumps queued one');
 const hero13 = createHeroState(); hero13.x = 5; hero13.z = 5;
 const walls13 = [{ minX: 0, maxX: 10, minZ: 0, maxZ: 10 },
@@ -603,7 +602,7 @@ console.log(`touha ui tests round14: ${n}/${n} passed`);
 
 // جولة 15: مسكات أصابع + IK ذراع
 const { GRIP_POSES, blendGrip, solveArmIK, ARM } = await import('../src/ui/touha/grips.mjs');
-ok(Object.keys(GRIP_POSES).length === 7 && GRIP_POSES.door.index > GRIP_POSES.phone.index && GRIP_POSES.bag.middle === 1 && GRIP_POSES.tray.spread > GRIP_POSES.steering.spread, 'grip poses: bag fist, tray spread');
+ok(Object.keys(GRIP_POSES).length === 8 /* r85 +key */ && GRIP_POSES.door.index > GRIP_POSES.phone.index && GRIP_POSES.bag.middle === 1 && GRIP_POSES.tray.spread > GRIP_POSES.steering.spread, 'grip poses: bag fist, tray spread');
 const bg15 = blendGrip('none', 'phone', 0.5);
 ok(bg15.index > GRIP_POSES.none.index && bg15.index < GRIP_POSES.phone.index, 'grip blend midpoint');
 ok(blendGrip('nope', 'also-nope', 99).index === GRIP_POSES.none.index, 'unknown grips fall back, t clamped');
@@ -2848,9 +2847,10 @@ console.log(`touha ui tests round54: ${n}/${n} passed`);
   const ch55 = PS.createPhoneState({ battery: 0.9 });
   PS.setOffer(ch55, { id: 'a', kind: 'job', text: 'A', fare: 50, expiresIn: 30 });
   PS.setOffer(ch55, { id: 'b', kind: 'job', text: 'B', fare: 60, expiresIn: 30 });
-  ch55.battery = 0; ch55.dead = true; PS.respondOffer(ch55, false);
+  ch55.battery = 0; ch55.dead = true;
+  ok(PS.respondOffer(ch55, false).ok === false, 'r85 dead reject refused');
   PS.chargeBattery(ch55, 500);
-  ok(ch55.offer && ch55.offer.id === 'b', 'r55 charging promotes queued offer');
+  ok(ch55.offer && ch55.offer.id === 'a' && ch55.nextOffer?.id === 'b', 'r85 charging revives frozen current offer, queued still waits');
   ok(PS.clamp01(Infinity) === 1, 'r55 Infinity battery full not dead');
   const MV = await import('../src/ui/touha/movement.mjs');
   const h55 = MV.createHeroState(); h55.x = 0; h55.z = 0;
@@ -3046,7 +3046,7 @@ console.log(`touha ui tests round57: ${n}/${n} passed`);
   const idx58 = fs58.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   ok(idx58.includes('slice.restoreJob?.') && idx58.includes("stage: game.phase"),
     'r58 restored trip wires phone active job card');
-  ok(idx58.includes('فرملة ممر محلي') && idx58.includes('سرعة التاكسي في اتجاه المرور') &&
+  ok(idx58.includes('فرملة ممر محلي') && idx58.includes('brakeFor(t, fx, fz, player.pos.x, player.pos.z, taxiAlongR, taxiSideR') &&
      idx58.includes('تاكسي مركون لا يتزحزح'),
     'r58 traffic corridor braking protects hero and parked taxi');
   ok(idx58.includes('heroColliders') && idx58.includes('موضع بداية الفريم') && idx58.includes('w.hold ? 0 : w.speed'),
@@ -3357,9 +3357,9 @@ console.log(`touha ui tests round60-grips: ${n}/${n} passed`);
     'r60hud narrow column compact banner/strip text');
   ok(idx60h.includes('min-width:210px;max-width:210px') && idx60h.includes('min-width:160px;max-width:160px'),
     'r60hud #top width capped at reserve basis 210/160');
-  ok(idx60h.includes('#dialogue{z-index:11;bottom:calc(118px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left'),
+  ok(idx60h.includes('#dialogue{z-index:11;bottom:calc(154px + env(safe-area-inset-bottom,0px));left:calc(50% + (env(safe-area-inset-left'),
     'r60hud dialogue centering respects asymmetric safe-area');
-  ok(idx60h.includes('@media (max-height:420px){#minimap{width:96px'),
+  ok(idx60h.includes('@media (max-height:420px){#top h1{display:none}') && idx60h.includes('#minimap{width:96px'),
     'r60hud short landscape minimap 96 below #top');
   const doc60h = fakeDoc();
   const toast60h = new El('div'); toast60h.id = 'toast'; doc60h.body.append(toast60h);
@@ -4552,7 +4552,7 @@ console.log(`touha ui tests round79: ${n}/${n} passed`);
      && idx80.includes('passenger.fareBaseFrozen + game.tripDist * passenger.farePer')
      && idx80.includes('(P.tipMaxPctFrozen ?? DATA.tipMaxPct)'),
      'r80 meter/cap/tip never reprice from live DATA after acceptance');
-  ok(idx80.includes('fareBaseFrozen: clean(game.passenger.fareBaseFrozen') && idx80.includes('fareCapFrozen: restoredTrip.fareCapFrozen')
+  ok(idx80.includes('fareBaseFrozen: clean(tripSrc85.fareBaseFrozen') && idx80.includes('fareCapFrozen: restoredTrip.fareCapFrozen')
      && idx80.includes('farePer: body.trip?.farePer'),
      'r80 frozen terms persist + restore + rememberPayload');
   ok(idx80.includes('else if (sameId84(offerCandidate?.offerId)) { offerCandidate = null; schedulePassengerOffer(3); }'),
@@ -4763,8 +4763,9 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
   ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
      'r84 tarab oud ends before next tick, no swallowed notes on low');
   const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx84.includes("build r84") && (idx84.match(/modulepreload" href="\.\/src\/ui\/touha\//g) || []).length === 9,
-     'r84 build stamp r84 + 9 slice modulepreloads (seq501)');
+  ok(idx84.includes("build r85") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
+     && idx84.includes('touha/hero.mjs') && (idx84.match(/fetchpriority="low"/g) || []).length === 9,
+     'r85 build stamp + hero preload + slice fetchpriority low (seq501)');
   ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
      'r84 Space/arrows free before start and in pause, prevented only in play');
   ok(idx84.includes('if (saveStale) slice?.setHostStale?.(true);') && idx84.includes('unchanged84'),
@@ -4775,3 +4776,75 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
      'r84 pedestrian sidestep refuses building side');
 }
 console.log(`touha ui tests round84: ${n}/${n} passed`);
+
+// جولة 85: عرض مجمّد بموبايل ميت، مسكة مفتاح، تثبيت قابل للوصول، مرور لا يرجع عبر ماشي
+{
+  const PS85 = await import('../src/ui/touha/phone-state.mjs');
+  const closed85 = PS85.createPhoneState({ battery: 0.9 }); closed85.open = false;
+  const open85 = PS85.createPhoneState({ battery: 0.9 }); open85.open = true;
+  PS85.drainBattery(closed85, 100); PS85.drainBattery(open85, 100);
+  ok(closed85.battery > open85.battery, 'r85 drainBattery without opts reads open state, closed drains slower');
+  const dead85 = PS85.createPhoneState({ battery: 0.9 });
+  PS85.setOffer(dead85, { id: 'a85', kind: 'job', text: 'A', fare: 50, expiresIn: 30 });
+  PS85.setOffer(dead85, { id: 'b85', kind: 'job', text: 'B', fare: 60, expiresIn: 30 });
+  dead85.battery = 0; dead85.dead = true;
+  const tick85 = PS85.tickOffer(dead85, 45);
+  ok(dead85.offer?.id === 'a85' && dead85.offer.expiresIn === 30 && tick85.remaining === 30,
+     'r85 dead phone freezes current offer countdown');
+  const tick85b = PS85.tickOffer(dead85, 60);
+  ok(dead85.offer?.id === 'a85' && !dead85.nextOffer && tick85b.expiredQueued?.id === 'b85',
+     'r85 queued offer ages out behind dead phone, current survives');
+  const led85 = PS85.restorePhoneState({ battery: 0.9, wallet: 80,
+    ledger: [{ label: 'دين بنزين', delta: -1200, cash: false }, { label: 'أجرة', delta: 80 }] });
+  ok(led85.ledger[0].cash === false && !('cash' in led85.ledger[1]),
+     'r85 ledger cash:false survives restore, cash total not doubled');
+  const GR85 = await import('../src/ui/touha/grips.mjs');
+  const thin85 = GR85.poseFor('key', { headThickness: 0.003 });
+  const thick85 = GR85.poseFor('key', { headThickness: 0.012 });
+  ok(thin85.thumb > thick85.thumb && thin85.index > thick85.index && thin85.ring === thick85.ring,
+     'r85 key pinch tightens on thin head, ring/pinky stay curled');
+  const kg85 = GR85.keyGrip([0, 1, 0], { axis: [0, 0, -1], turn: 1, insert: 1 });
+  ok(Math.abs(kg85.theta - 0.96) < 1e-9 && kg85.needsRegrip === false
+     && kg85.contacts.thumb && kg85.contacts.index && kg85.contacts.middle
+     && Math.abs(Math.hypot(kg85.handFrame.handDir.x, kg85.handFrame.handDir.y, kg85.handFrame.handDir.z) - 1) < 1e-6,
+     'r85 keyGrip quarter turn, three contacts, unit handDir');
+  const kg85b = GR85.keyGrip([0, 1, 0], { axis: [0, 0, -1], turn: 1, insert: 0.5 });
+  ok(kg85b.theta === 0, 'r85 key does not turn before blade seated');
+  const kg85c = GR85.keyGrip([0, 1, 0], { axis: [0, 0, -1], turn: 1.4, insert: 1 });
+  ok(kg85c.needsRegrip === true, 'r85 key past quarter turn needs regrip');
+  const fs85 = await import('node:fs');
+  const idx85 = fs85.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud85 = fs85.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
+  const aud85 = fs85.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
+  const mov85 = fs85.readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url), 'utf8');
+  ok(idx85.includes('yaInstallBtn') && idx85.includes('pauseInstallBtn') && idx85.includes("['installBtn', 'yaInstallBtn', 'pauseInstallBtn']"),
+     'r85 install button reachable in loader and pause, not buried under loader');
+  ok(idx85.includes(".hud,#start,#touha-phone-btn") && idx85.includes('if (game.started) return;'),
+     'r85 start card inert behind loader, double start guarded');
+  ok(idx85.includes('#start button{color:#1a1200') && idx85.includes('#pause button{color:#1a1200')
+     && idx85.includes(':focus-visible{outline:3px'),
+     'r85 start/pause button contrast + visible focus ring');
+  ok(idx85.includes("phase: game.passenger ? (game.phase === 'dropoff' ? 'dropoff' : 'pickup') : 'offer'")
+     && idx85.includes("restoredTrip.phase === 'offer'"),
+     'r85 pending offer candidate persists and restores as candidate');
+  ok(idx85.includes('if (game.hour < prevHour85) persist();')
+     && idx85.includes('game.fuelDebt >= 5 * DATA.fuelPrice92 - 0.01'),
+     'r85 midnight persist after totalHours, fractional cash cannot breach fuel debt cap');
+  ok(idx85.includes('if (along85 <= 0) return 0.001;')
+     && idx85.includes('w.dir > 0 ? 1 : -1') && idx85.includes('Math.max(-2.4, Math.min(2.4,'),
+     'r85 traffic contact no reverse through pedestrian, ped sidestep asymmetric capped');
+  ok(idx85.includes("gamePaused ? '▶️' : '⏸️'") && idx85.includes('بنزين ${Math.round(player.fuel)}%'),
+     'r85 pause button tells truth, summary shows fuel/energy/damage');
+  ok(hud85.includes("r.expired || r.reason === 'bad_offer'") && hud85.includes('expired:true, accepted:false'),
+     'r85 offer expiry at press reported to host, candidate not stuck');
+  ok(hud85.includes('destroyed || hudPaused || hudStale') && hud85.includes('#10151ad9')
+     && hud85.includes('background:#37474f!important'),
+     'r85 stale tab cannot charge/open, stamina track and disabled accept contrast');
+  ok(aud85.includes('hornHeldSince') && aud85.includes('priorityRoom(2, 2)')
+     && aud85.includes('if (evict) ambTailUntil'),
+     'r85 horn cap from press start, notify audible over radio, ambience tail only on evict');
+  ok(mov85.includes('if (!segmentOk(ex, ez)) return;')
+     && mov85.includes('const cv = (rx * b.vx + rz * b.vz) / rl;'),
+     'r85 door search segment-checked, closing sign corrected');
+}
+console.log(`touha ui tests round85: ${n}/${n} passed`);

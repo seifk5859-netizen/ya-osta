@@ -352,16 +352,17 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     const exitsX = scratchExitsX, exitsZ = scratchExitsZ, exitsD = scratchExitsD,
           exitsA = scratchExitsA, exitsC = scratchExitsC;
     exitsX.length = 0; exitsZ.length = 0; exitsD.length = 0; exitsA.length = 0; exitsC.length = 0;
-    const pushExit = (ex, ez, corner) => {
-      for (let i = 0; i < exitsX.length; i++) if (Math.abs(exitsX[i] - ex) < 1e-6 && Math.abs(exitsZ[i] - ez) < 1e-6) return; // r69 مخارج متطابقة لا تُفحص مرتين
-      if (exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return;
-      { const dSeg = Math.hypot(ex - state.x, ez - state.z), nSeg = Math.min(40, Math.max(1, Math.ceil(dSeg / 0.1)));
+    const segmentOk = (ex, ez) => { const dSeg = Math.hypot(ex - state.x, ez - state.z), nSeg = Math.min(40, Math.max(1, Math.ceil(dSeg / 0.1)));
         const mnx = Math.min(state.x, ex) - HERO_RADIUS, mxx = Math.max(state.x, ex) + HERO_RADIUS;
         const mnz = Math.min(state.z, ez) - HERO_RADIUS, mxz = Math.max(state.z, ez) + HERO_RADIUS;
         for (let bi = 0; bi < boxes.length; bi++) { const b = boxes[bi];
           if (b.maxX < mnx || b.minX > mxx || b.maxZ < mnz || b.minZ > mxz) continue;
           for (let i = 1; i < nSeg; i++) { const sx = state.x + (ex - state.x) * i / nSeg, sz = state.z + (ez - state.z) * i / nSeg;
-            if (boxDepth(b, sx, sz) > boxCap[bi]) return; } } } // r65: مخرج عبر جسم عربية من فجوة ضيقة مرفوض، العمق لا يزيد عن الحالي // مخرج خلف سور لا يعبره
+            if (boxDepth(b, sx, sz) > boxCap[bi]) return false; } } return true; }; // r65: مخرج عبر جسم عربية من فجوة ضيقة مرفوض، العمق لا يزيد عن الحالي
+    const pushExit = (ex, ez, corner) => {
+      for (let i = 0; i < exitsX.length; i++) if (Math.abs(exitsX[i] - ex) < 1e-6 && Math.abs(exitsZ[i] - ez) < 1e-6) return; // r69 مخارج متطابقة لا تُفحص مرتين
+      if (exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return;
+      if (!segmentOk(ex, ez)) return; // مخرج خلف سور لا يعبره
       const d = Math.hypot(ex - state.x, ez - state.z);
       let velAlign = 0;
       if (dyn.length && d > 0) { const ux = (ex - state.x) / d, uz = (ez - state.z) / d;
@@ -451,6 +452,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       const tryDoor = (ex, ez) => { const d0 = Math.hypot(ex - state.x, ez - state.z);
         if (best && d0 - 0.15 >= best.score) return;
         if (totalDepth(nearDoor, ex, ez, 1e-4) > 1e-4 || exitDepth(colliders, boxes, ex, ez, state.x, state.z) > 1e-4) return; // جيران الباب + فحص مخرج بمكانه: لا تذبذب محبوس ولا فحص 800 صندوق
+        if (!segmentOk(ex, ez)) return; // r85 بحث الباب كان يفحص نقطة المخرج بس فيعبر خلال عربية مركونة سدّة الفتحة (51 فريم بعمق 0.51م): نفس عقد القطعة بتاع pushExit
         const d = Math.hypot(ex - state.x, ez - state.z);
         const align = d > 0 && len > 0.12 ? ((ex - state.x) * ix / len + (ez - state.z) * iz / len) : 0;
         const score = d - Math.min(Math.max(0, align), 0.15); // هروب الفتحة يحترم اتجاه اللاعب زي المخارج الأساسية
@@ -467,7 +469,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       // عربية ماشية بعيد عنه أو جنبه كانت تقذفه بسرعتها 12م/ث وينزلق بعد الخروج بلا إدخال
       let dynSpeed = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i];
         if ((state.x - (b.minX + b.maxX) / 2) * b.vx + (state.z - (b.minZ + b.maxZ) / 2) * b.vz > 0 && dynSp[i] > dynSpeed) dynSpeed = dynSp[i]; }
-      let closing = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; const rx = state.x - cx, rz = state.z - cz; const rl = Math.hypot(rx, rz) || 1; const cv = -(rx * b.vx + rz * b.vz) / rl; if (cv > closing) closing = cv; }
+      let closing = 0; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; const rx = state.x - cx, rz = state.z - cz; const rl = Math.hypot(rx, rz) || 1; const cv = (rx * b.vx + rz * b.vz) / rl; /* r85 إشارة الاقتراب كانت معكوسة: عربية مبتعدة تقذف البطل بسرعتها */ if (cv > closing) closing = cv; }
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
       let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.min(4.0, Math.max(2.2, dynSpeed * 0.65))); } // r73 هروب جانبي بسقف 4م/ث لا 12-27، ودفع التلامس تحت يحمل البطل مع الصدام
       const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : SPEEDS.walk * 1.5, best.d / 0.25))); // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4

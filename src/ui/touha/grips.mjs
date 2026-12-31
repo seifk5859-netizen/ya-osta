@@ -28,6 +28,7 @@ export const GRIP_POSES = {
   gear:     { thumb: 0.45, index: 0.72, middle: 0.76, ring: 0.80, pinky: 0.78, spread: 0.08, wrist: -0.15, opposition: 0.60 },
   bag:      { thumb: 0.60, index: 0.95, middle: 1.00, ring: 1.00, pinky: 0.95, spread: 0.02, wrist: 0.05, opposition: 0.70 },
   tray:     { thumb: 0.35, index: 0.15, middle: 0.10, ring: 0.15, pinky: 0.25, spread: 0.65, wrist: 0.45, opposition: 0.30 },
+  key:      { thumb: 0.38, index: 0.35, middle: 0.38, ring: 0.78, pinky: 0.85, spread: 0.04, wrist: 0.10, opposition: 0.90 }, // r85 قرصة ثلاثية: إبهام مقابل سبابة/وسطى وبنصر/خنصر مثنيان بعيدًا عن القفل
 };
 
 for (const p of Object.values(GRIP_POSES)) Object.freeze(p); Object.freeze(GRIP_POSES); // جداول مجمدة: عبث خارجي لا يغير كل النسخ
@@ -43,6 +44,9 @@ export function poseFor(name, object = {}) {
   if (name === 'gear' && Number.isFinite(o.knobDiameter)) scaleFingers(Math.min(1.2, Math.max(0.7, 0.045 / Math.min(0.09, Math.max(0.02, o.knobDiameter)))));
   if (name === 'bag' && Number.isFinite(o.handleDiameter)) scaleFingers(Math.min(1.15, Math.max(0.7, Math.sqrt(0.03 / Math.min(0.08, Math.max(0.012, o.handleDiameter)))))); // r69 مقاس يد شنطة/جركن يغيّر القبضة
   if (name === 'tray' && Number.isFinite(o.width)) { base.spread = Math.min(1, Math.max(0.3, o.width / 0.45)); } // r69 صينية أعرض = أصابع أفرق
+  if (name === 'key' && Number.isFinite(o.headThickness)) { const f = Math.min(1.18, Math.max(0.78, Math.sqrt(0.006 / Math.min(0.018, Math.max(0.002, o.headThickness)))));
+    base.index = Math.min(1, base.index * f); base.middle = Math.min(1, base.middle * f);
+    base.thumb = Math.min(1, base.thumb * Math.sqrt(f)); base.opposition = Math.min(0.97, base.opposition * Math.sqrt(f)); } // r85 بنصر/خنصر إخلاء لا التفاف: لا يتحجمان بسمك الرأس
   if (name === 'phone' && Number.isFinite(o.thickness)) scaleFingers(Math.min(1.15, Math.max(0.75, Math.sqrt(0.008 / Math.min(0.03, Math.max(0.004, o.thickness)))))); // سقف 1.3: موبايل سميك لا يحوّل الأصابع لقبضة
   return base;
 }
@@ -459,7 +463,7 @@ export function createGripAnimator(initial = 'none') {
       opposition: dv(from.opposition, vel0.opposition, b.opposition, now.opposition, 1, 0),
     };
   };
-  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
+  const objectKeyOf = (name, object) => { if (!object || typeof object !== 'object') return null; const fields = { steering: 'rimThickness', door: 'handleDiameter', gear: 'knobDiameter', phone: 'thickness', bag: 'handleDiameter', tray: 'width', key: 'headThickness' }; const f = fields[name]; if (!f) return 'x'; const v = object[f]; return Number.isFinite(v) ? f + ':' + Math.round(v * 2000) : 'x'; };
   const begin = (name, d, object = null) => {
     const v = velocity(), f = current(); // التقط الاثنين قبل أي تغيير حالة
     const target = object ? poseFor(name, object) : poseOf(name); vel0 = {}; // r72 لا تمديد مدة بعد قص السرعة: كان يضخم تجاوز Hermite فوق الحد المعلن // سقف سرعة بداية: تجاوز Hermite لا يثبّت قبضة كاملة ثم يخطفها
@@ -818,6 +822,49 @@ export function doorHandleGrip(handle, opts = {}) {
       return { wrist, palm: palmPt, handDir: F, palmNormal: P, fingerDir: F, thumbDir: scale3(T0, side) }; })(),
     pose, angles: fingerAngles(pose),
   };
+}
+
+// r85 مسكة مفتاح: قرصة على وجهي رأس المفتاح ولف حول محور القفل.
+// pinchCenter مركز القرصة عند جلوس النصل؛ axis اتجاه الإدخال، turn -1..1،
+// insert 0..1. أبعاد الرأس معاملات معلنة (مرجع 28×6مم، نصل 32مم) لا قياس موديل.
+export function keyGrip(pinchCenter, opts = {}) {
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const C0 = v3(pinchCenter);
+  const A = norm3(v3(o.axis, scale3(FWD3, -1)), scale3(FWD3, -1));
+  const upIn = v3(o.up, UP3); const dUp = dot3(upIn, A);
+  let U = norm3(sub3(upIn, scale3(A, dUp)), RIGHT3);
+  if (Math.abs(dot3(U, A)) > 0.5) U = norm3(sub3(RIGHT3, scale3(A, A.x)), UP3);
+  const S = norm3({ x: A.y * U.z - A.z * U.y, y: A.z * U.x - A.x * U.z, z: A.x * U.y - A.y * U.x }, RIGHT3); // A×U عمودي على وجهي الرأس
+  const side = o.side === 'left' ? -1 : 1;
+  const W = Math.min(0.040, Math.max(0.020, Number.isFinite(o.headWidth) ? o.headWidth : 0.028));
+  const t = Math.min(0.018, Math.max(0.002, Number.isFinite(o.headThickness) ? o.headThickness : 0.006));
+  const insert = clamp01(o.insert ?? 1);
+  const turnRaw = Number.isFinite(o.turn) ? o.turn : 0;
+  const turn = Math.min(1, Math.max(-1, turnRaw));
+  const seatK = Math.min(1, Math.max(0, (insert - 0.85) / 0.15)); // لا لف قبل جلوس النصل
+  const theta = 0.96 * turn * seatK;
+  const C = sub3(C0, scale3(A, (1 - insert) * 0.032));
+  const rot = (v) => { const c = Math.cos(theta), s = Math.sin(theta);
+    const cr = { x: A.y * v.z - A.z * v.y, y: A.z * v.x - A.x * v.z, z: A.x * v.y - A.y * v.x };
+    return add3(add3(scale3(v, c), scale3(cr, s)), scale3(A, dot3(A, v) * (1 - c))); }; // رودريغز حول محور القفل
+  const Ur = rot(U), Sr = rot(S);
+  const F = norm3(add3(add3(scale3(A, 0.86), scale3(Ur, -0.28)), scale3(Sr, 0.42 * side)), A);
+  const P0 = scale3(Sr, -side); const P = norm3(sub3(P0, scale3(F, dot3(P0, F))), scale3(Sr, -side));
+  const T = scale3(norm3({ x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }, Sr), side);
+  const wrist = sub3(C, scale3(F, 0.08)); // يد صلبة: كف = رسغ + handDir×0.08
+  const contact = (a, u, s) => add3(C, add3(add3(scale3(A, a), scale3(Ur, u)), scale3(Sr, s)));
+  const pose = poseFor('key', { headThickness: t });
+  const squeeze = 0.06 * Math.abs(turn) * seatK;
+  for (const k of ['thumb', 'index', 'middle']) pose[k] = Math.min(0.55, pose[k] + squeeze);
+  pose.wrist = 0.10 - 0.15 * turn * seatK;
+  pose.wristDeviation = Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, 0.18 + 0.22 * turn * seatK));
+  return { ok: [pinchCenter?.x, pinchCenter?.y, pinchCenter?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4),
+    pinchCenter: C, wrist, palm: C, theta, needsRegrip: Math.abs(turnRaw) > 1, forearmRotation: 0.75 * theta,
+    handFrame: { wrist, palm: C, handDir: F, palmNormal: P, fingerDir: F, thumbDir: T },
+    contacts: { thumb: contact(-0.004, 0.25 * W, -side * (t / 2 + 0.004)),
+      index: contact(0.005, -0.21 * W, side * (t / 2 + 0.004)),
+      middle: contact(-0.007, -0.21 * W, side * (t / 2 + 0.004)) }, // إزاح 0.46W ذراع عزم اللف، لبّة على 4مم من الوجه
+    pose, angles: fingerAngles(pose) };
 }
 
 // انحناء 0..1 لزوايا مفاصل حقيقية بالراديان بحدود تشريحية: MCP لحد 85°،
