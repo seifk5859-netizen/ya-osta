@@ -672,7 +672,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r110 · 2026-12-31'; // توحة جولة 110 فوق رأس d9651a6e3e12: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
+const BUILD_STAMP = 'build r111 · 2026-12-31'; // توحة جولة 111 فوق رأس 6b7c4c16bbba: ارفع الرقم هنا وفي BUILD داخل sw.js معًا
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -2833,7 +2833,7 @@ function step(dt) {
       if (stuck86 >= 3.5 && stuckHint86 <= 0) { stuckHint86 = 12; stuck86 = 0;
         toast(hand ? 'العربية واقفة: فرامل اليد لسه شغالة 🅿️ دوس مسافة/زرها لفكها' : vehicle.fuelLiters <= 0 ? 'العربية واقفة: مفيش بنزين ⛽ انزل هات جركن أو فوّل' : engineStalled ? 'العربية مبطّلة ✋ دوس دبرياش وبنزين عشان تدور' : gearboxMode === 'manual' && manualGear === 0 ? 'العربية في المور 🕹️ امسك دبرياش وحط الأول بـE' : gearboxMode === 'manual' && clutchIn ? 'الدبرياش مدوس 🦶 سيّبه بالراحة مع البنزين عشان تتحرك' : 'العربية مش بتتحرك 🚖 جرّب ترجع سنة أو لف الدركسيون، يمكن لازقة في حاجة'); } }
   } else { vehicle.speed = 0; player.speed = 0; player.steer = 0;
-    if (driveWhyTxt) { driveWhyTxt = ''; const el = $('driveWhy'); if (el) el.style.opacity = '0'; } } // التاكسي مركون والبطل بره: لا بانر سبب قيادة على رجليه
+    if (driveWhyTxt) { driveWhyTxt = ''; const el = $('driveWhy'); if (el) { el.style.opacity = '0'; el.textContent = ''; } } } // driveWhyClear111 النزول من التاكسي كان يخفي البانر بصريًا ويسيب نصه في منطقة الإعلان الحية فيقرأ كسبب حالي على رجليه، ورجوع نفس السبب لا يُعلن لأن النص لم يتغير
   game.energy = clamp(game.energy - dt * .06, 0, 100); // r82 رفاعي seq526: 0.22 كانت 100→0 في 7.6د بلا مجهود؛ 0.06 = 27.8د ووجبة تشتري ربع ساعة (توازن معلن لحكم سيف)
   { var prevHour85 = game.hour; const prevHour = prevHour85; game.hour = (game.hour + dt / 150) % 24; // اليوم الكامل ~ ساعة لعب
     if (game.hour < prevHour) { const fr = Array.isArray(DATA.familyRange) && DATA.familyRange.length >= 2 ? DATA.familyRange : [100, 400];
