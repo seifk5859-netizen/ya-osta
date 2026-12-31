@@ -705,3 +705,35 @@ console.log('atlas deferral PASS');
     `ذيل عباية لا يتبع الحوض قاعدًا ${hemHips}`);
   console.log('seq627 critique fixes PASS');
 }
+
+/* جولة 07:12 (12 مراجعة): قبضة متدرجة، خصر حذاء، جلابية تتبع الساق */
+{
+  const gripP = rig(); posePhone(gripP, 0);
+  const b = gripP.userData.bones;
+  assert.ok(Math.abs(b.index2R.rotation.z) < Math.abs(b.middle2R.rotation.z)
+    && Math.abs(b.middle2R.rotation.z) < Math.abs(b.ring2R.rotation.z)
+    && Math.abs(b.ring2R.rotation.z) < Math.abs(b.pinky2R.rotation.z),
+    'ثني قبضة الموبايل متدرج نحو الخنصر لا ألواح متوازية');
+  let waistMinY = 9;
+  for (let v = 0; v < g.vertices; v++) {
+    if (g.materialIds[v] !== 6) continue;
+    const y = g.positions[v * 3 + 1], z = g.positions[v * 3 + 2];
+    if (z > -0.030 && z < 0.010) waistMinY = Math.min(waistMinY, y);
+  }
+  assert.ok(waistMinY > 0.003, `خصر قوس الحذاء مرفوع عن الأرض ${waistMinY}`);
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0xa84357,
+    robe: 0x175050, shirt: 0x175050, longSleeve: true });
+  const shinIdx = new Set(BONES.map(([n], i) => [n, i])
+    .filter(([n]) => /^shin/.test(n)).map(([, i]) => i));
+  let shinW = 0;
+  for (let v = 0; v < mother.vertices; v++) {
+    const x = mother.positions[v * 3], y = mother.positions[v * 3 + 1];
+    if (y < 0.32 || y > 0.40 || Math.abs(x) < 0.15) continue;
+    let w = 0;
+    for (let k = 0; k < 4; k++)
+      if (shinIdx.has(mother.skinIndices[v * 4 + k])) w += mother.skinWeights[v * 4 + k];
+    shinW = Math.max(shinW, w);
+  }
+  assert.ok(shinW > 0.6, `جلابية عند الساق تتبع الساق قاعدًا ${shinW}`);
+  console.log('round0712 fixes PASS');
+}
