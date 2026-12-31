@@ -88,6 +88,33 @@ export function secondsToGreen(t, axis, offset = 0) {
   return (start - x + c) % c;
 }
 
+/** Countdown seconds shown beside each head (packet av): whole seconds
+ *  left in the axis's CURRENT state — green counts to amber, amber to
+ *  red, red to green — the Cairo-style timer drivers actually read.
+ *  Same phase clock as heads + traffic obedience, so the number can
+ *  never disagree with the lens beside it. Range 1..23 (red = cycle -
+ *  green - amber), always two digits. */
+export function countdownSeconds(t, axis, offset = 0) {
+  const c = SIGNAL_CYCLE, G = SIGNAL.green, A = SIGNAL.amber, R = SIGNAL.allRed;
+  const x = (((finite(t, 0) + finite(offset, 0)) % c) + c) % c;
+  const start = axis === 'ns' ? 0 : G + A + R;
+  const y = (((x - start) % c) + c) % c; // seconds since this axis turned green
+  const rem = y < G ? G - y : y < G + A ? G + A - y : c - y;
+  return Math.max(1, Math.ceil(rem - 1e-9));
+}
+// Seven-segment digit patterns [a,b,c,d,e,f,g], top/right-upper/right-
+// lower/bottom/left-lower/left-upper/middle — rendered as instanced
+// boxes in the existing boxes bucket (+0 draw calls).
+export const SEGMENTS = Object.freeze([
+  [1,1,1,1,1,1,0],[0,1,1,0,0,0,0],[1,1,0,1,1,0,1],[1,1,1,1,0,0,1],
+  [0,1,1,0,0,1,1],[1,0,1,1,0,1,1],[1,0,1,1,1,1,1],[1,1,1,0,0,0,0],
+  [1,1,1,1,1,1,1],[1,1,1,1,0,1,1],
+].map(r => Object.freeze(r)));
+export const COUNTDOWN = Object.freeze({
+  panelX: 0.55, panelW: 0.56, panelH: 0.44, // beside the side head, facing driver
+  digitDx: 0.14, segLen: 0.16, segThick: 0.035, segHalfH: 0.16,
+});
+
 // Approach table. dir = travel direction of the approach traffic.
 // Pole corner = far-side right corner for right-hand traffic:
 //   SB (+z, lane x=cx-3.4) -> SW pole; EB (+x, lane z=cz+3.4) -> SE;
@@ -243,7 +270,7 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   // head backplate+housing+visors (12 instances per head, +0 draw calls) ---
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }),
-    heads.length * 12);
+    heads.length * 27);
   heads.forEach((h, i) => {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, h.headingY, 0));
     const put = (slot, lx, ly, lz, sx, sy, sz, hex, tiltX = 0) => {
@@ -254,8 +281,8 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
         new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, 0)));
       dummy.scale.set(sx, sy, sz);
       dummy.updateMatrix();
-      boxes.setMatrixAt(i * 12 + slot, dummy.matrix);
-      boxes.setColorAt(i * 12 + slot, color.setHex(hex));
+      boxes.setMatrixAt(i * 27 + slot, dummy.matrix);
+      boxes.setColorAt(i * 27 + slot, color.setHex(hex));
     };
     put(0, 0, 0, -SIGNAL.headD / 2 - .02, SIGNAL.headW + .08, SIGNAL.headH + .08, .04, BACKPLATE);
     put(1, 0, 0, 0, SIGNAL.headW, SIGNAL.headH, SIGNAL.headD, HOUSING);
@@ -274,6 +301,15 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
     [SIGNAL.lensPitch, 0, -SIGNAL.lensPitch].forEach((dy, k) =>
       put(9 + k, -MAST.armReach, hangDy + dy + SIGNAL.lensRadius + .02, SIGNAL.headD / 2 + .07,
         SIGNAL.lensRadius * 2 + .04, .03, .2, HOUSING, -.5));
+    // countdown panel (packet av): housing + 14 seven-seg boxes, colours
+    // repainted by update() when the displayed second changes
+    put(12, COUNTDOWN.panelX, .1, -.02, COUNTDOWN.panelW, COUNTDOWN.panelH, .1, HOUSING);
+    const segPos = [[0,.16,1],[.085,.08,0],[.085,-.08,0],[0,-.16,1],[-.085,-.08,0],[-.085,.08,0],[0,0,1]];
+    for (let dgt = 0; dgt < 2; dgt++) segPos.forEach(([sx, sy, horiz], k) =>
+      put(13 + dgt * 7 + k, COUNTDOWN.panelX + (dgt ? COUNTDOWN.digitDx : -COUNTDOWN.digitDx) + sx,
+        .1 + sy, .045,
+        horiz ? COUNTDOWN.segLen : COUNTDOWN.segThick,
+        horiz ? COUNTDOWN.segThick : COUNTDOWN.segHalfH * .875, .02, 0x1a0d08));
   });
   boxes.instanceMatrix.needsUpdate = true;
   if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
@@ -313,7 +349,8 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
     let dirty = false;
     for (const j of plan.junctions) {
       const phase = signalPhaseAt(t, j.offset);
-      const bucket = `${phase.ns}/${phase.ew}`;
+      const cd = { ns: countdownSeconds(t, 'ns', j.offset), ew: countdownSeconds(t, 'ew', j.offset) };
+      const bucket = `${phase.ns}/${phase.ew}:${cd.ns}/${cd.ew}`;
       if (painted.get(j.key) === bucket) continue;
       painted.set(j.key, bucket);
       heads.forEach((h, i) => {
@@ -325,10 +362,15 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
           lenses.setColorAt(i * 6 + 3 + k,
             color.setHex(kind === state ? LIT[kind] : UNLIT[kind]));
         });
+        const val = cd[h.axis];
+        [Math.floor(val / 10), val % 10].forEach((digit, dgt) =>
+          SEGMENTS[digit].forEach((on, k) =>
+            boxes.setColorAt(i * 27 + 13 + dgt * 7 + k,
+              color.setHex(on ? LIT[state] : 0x1a0d08))));
       });
       dirty = true;
     }
-    if (dirty && lenses.instanceColor) lenses.instanceColor.needsUpdate = true;
+    if (dirty) { if (lenses.instanceColor) lenses.instanceColor.needsUpdate = true; if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true; }
     return dirty;
   }
   update(0);
@@ -336,9 +378,10 @@ export function buildTrafficSignals(THREE, roadCenters, { mode = 'main-avenues',
   const stats = {
     mode, junctions: plan.junctions.length, heads: heads.length,
     drawCalls: 3,
-    instances: { poles: heads.length * 3, boxes: heads.length * 12, lenses: heads.length * 6 },
+    instances: { poles: heads.length * 3, boxes: heads.length * 27, lenses: heads.length * 6 },
+    countdownPanels: heads.length,
     // approx tris: pole cyl 8seg open = 16, box = 12, lens disc 12seg = 12
-    tris: heads.length * (3 * 16 + 12 * 12 + 6 * 12),
+    tris: heads.length * (3 * 16 + 27 * 12 + 6 * 12),
   };
   return { group, plan, update, stats };
 }
