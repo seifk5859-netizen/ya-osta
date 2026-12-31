@@ -430,7 +430,9 @@ export function planMainStreetCurbs() {
 // (الزبرا داخل |إزاحة|<=6.3 والبردورة عند 7.0..7.3 من المحور)،
 // وبلوكا الطرف منحدرا عبور واطيان عند كل ركن. طور التناوب
 // ينعكس كل مقطع ويختلف بطور المحور فلا تتطابق الشوارع المتجاورة.
-// نقية بلا rnd وبلا مصدّمات.
+// الشارعان الرئيسيان (x=0 وz=60) أصفر/أسود ممنوع الوقوف
+// وباقي الشوارع أبيض/أسود فتتميز مرتبة الشارع من البردورة
+// نفسها (bq). نقية بلا rnd وبلا مصدّمات.
 export function planAllStreetCurbs() {
   const blocks = [], half = (BLOCK - ROAD_W) / 2; // 23م: نصف بلاطة
   const centers = [];
@@ -447,7 +449,7 @@ export function planAllStreetCurbs() {
             blocks.push({ x: axis === 'v' ? off : t, z: axis === 'v' ? t : off,
               axis, center, side, len: 1.96, width: .3,
               top: ramp ? .12 : .24, kind: ramp ? 'ramp' : 'paint',
-              paint: ramp ? null : (i + run + ci) % 2 ? 'white' : 'black' });
+              paint: ramp ? null : (i + run + ci) % 2 ? ((axis === 'v' && center === 0) || (axis === 'h' && center === 60) ? 'yellow' : 'white') : 'black' });
           }
       }
     });
@@ -5138,7 +5140,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // دافئ والأصفر/الأسود المسطح القديم اتشال فلا طبقتين متنافستين.
   for (const b of planAllStreetCurbs()) {
     const base = b.kind === 'ramp' ? 0xb8ab90
-      : b.paint === 'white' ? 0xf4efe2 : 0x23262a;
+      : b.paint === 'white' ? 0xf4efe2 : b.paint === 'yellow' ? 0xf7b500 : 0x23262a;
     // المنحدرات بلون خرساني موحّد: منحدرا الركن (رأسي/أفقي)
     // يتداخلان في مربع 28سم عند كل ركن، فتوحيد اللون يجعل
     // التداخل غير مرئي بدل وميض وجهين بلونين.
