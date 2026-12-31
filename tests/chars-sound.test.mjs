@@ -81,8 +81,8 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("دواسة بنزين تحرك كاحل داخلي ودبرياش خارجي",
     a.footLX < driveAngles(0, 0).footLX - 0.15 && b.footRX < a.footRX - 0.2);
   check("لا مثلثات جديدة في جسم الشخصية",
-    buildPersonGeometry({}).triangles === 6104 // شخصيات 08:57: +16 مثلثًا مقصودًا
-    && buildPersonGeometry({ detail: "low" }).triangles === 3814); // 09:12: low +20 (عيون/حجاب/أصابع) والاختبار كان متأخرًا عنها
+    buildPersonGeometry({}).triangles === 5752 // شخصيات 10:27: أربطة/حاجب ممولة بقطاعات أقل، صافي −352 عن 6104
+    && buildPersonGeometry({ detail: "low" }).triangles === 3650); // r162 تحديث عقد متأخر عن كوميت 4288f9c، لا مثلثات جديدة من هذه الدفعة
 }
 
 /* ---- مشي: دورة مقاسة وسرعة ارتكاز شبه ثابتة ---- */
@@ -90,9 +90,9 @@ const rig = (build = 1) => ({ userData: { bones: makeBoneRig(),
   check("WALK_STRIDE مقاسة FK", Math.abs(WALK_STRIDE - 1.28) < 1e-9);
   check("دورة تكبر مع السعة", walkCycleFor(1.4) > walkCycleFor(1)
     && walkCycleFor(0.8) < walkCycleFor(1));
-  check("سعة من السرعة", walkAmpForSpeed(1.4) === 1
-    && walkAmpForSpeed(2.8) === 1.4 && walkAmpForSpeed(0) === 0
-    && Math.abs(walkAmpForSpeed(0.5) - Math.sqrt(0.5 / 1.4)) < 1e-9);
+  check("سعة من السرعة", Math.abs(walkAmpForSpeed(1.4) - 0.88 * 1.4 ** 0.72) < 1e-9 // 10:27 إيقاع ~119
+    && walkAmpForSpeed(2.8) === 1.45 && walkAmpForSpeed(0) === 0
+    && Math.abs(walkAmpForSpeed(0.5) - 0.88 * 0.5 ** 0.72) < 1e-9);
   const dzs = [];
   let zmin = 9, zmax = -9, minSole = 9;
   for (let i = 0; i < 400; i++) {

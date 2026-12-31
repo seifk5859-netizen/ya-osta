@@ -83,7 +83,7 @@ function loadSW(fetchImpl) {
     ...extra,
   });
   const seed = (cacheName, key, response) => cacheObj(cacheName).put(key, response);
-  const currentCacheName = () => [...stores.keys()].find((k) => k.startsWith('ya-osta-r161'));
+  const currentCacheName = () => [...stores.keys()].find((k) => k.startsWith('ya-osta-r162'));
   return { listeners, timers, createdMs, timerMs, flushTimers, fetchCalls, stores, dispatchFetch, req, seed, currentCacheName, skipWaiting: () => skipWaitingCalls };
 }
 // A fetch that only settles when its abort signal fires (hung network).
@@ -300,7 +300,7 @@ const tick = () => new Promise((r) => setImmediate(r));
 }
 
 // Build stamp untouched (parent bumps on merge).
-assert.match(html, /build r161 ·/);
-assert.match(swSrc, /const BUILD = 'r161-/);
+assert.match(html, /build r162 ·/);
+assert.match(swSrc, /const BUILD = 'r162-/);
 
 console.log('sw-cache-install-resize PASS');

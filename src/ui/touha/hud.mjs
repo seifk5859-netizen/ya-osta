@@ -334,7 +334,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const dist = Number.isFinite(dm) && dm >= 0 ? (dm >= 999.5 ? (dm/1000).toFixed(1)+'كم' : Math.round(dm)+'م') : '';
     if (n.label !== navLabelRaw) { navLabelRaw = n.label;
       navLabelCapped = typeof n.label === 'string' && n.label.trim() ? [...n.label.trim()].slice(0, 40).join('') : 'الهدف'; }
-    const label = navLabelCapped;
+    const label = navLabelCapped.replace(/\s*[—-]?\s*\d+(?:\.\d+)?\s*م\s*$/, ''); // r162 المسافة مرة واحدة في الحبة، لا في الاسم وجنبها
     const near = Number.isFinite(dm) && dm >= 0 ? (n.foot ? (dm <= 5.5 ? (/تاكسي|عربيتك/.test(label) ? ' — قرّب لباب السواق ودوس تفاعل ✋' : ' — دوس تفاعل ✋') : '') : (dm <= 5.5 ? ' — اقف خالص جنبه 🛑' : dm <= 7 ? ' — قرّب شوية واقف خالص 🛑' : dm <= 18 ? ' — هدّي… 🐢' : '')) : ''; const fare = !phone.activeJob && phone.job?.fare > 0 ? ` — العداد ${formatMoney(phone.job.fare)}` : ''; return `${arrow} ${label}${dist ? ' — ' + dist : ''}${near}${fare}`; }; // الشريط يعرض العداد مع الطلب النشط بلا ازدواج؛ قرب وعداد في الحبة: لا فتح موبايل وانت سايق للخريطة والشريط والحبة: لا اختلاف مسافة/اتجاه بينهم
   const activeText = navT => { const j = phone.activeJob; if (!j) return null;
     const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;

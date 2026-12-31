@@ -95,7 +95,7 @@ assert.match(html, /gearboxTransition\(\{ to: partial\.gearbox/,
   'every explicit gearbox choice transitions, none swallowed');
 assert.match(html, /engineStalled = tr157\.engineStalled/,
   'auto transition clears the stall latch');
-assert.match(html, /refreshHUD\(\); \/\/ العداد يبقى D/,
+assert.match(html, /refreshHUD\(\); persist\(\); \/\/ العداد يبقى D/, // r162 gearbox choice persisted immediately
   'gearbox switch refreshes HUD immediately (D, engine on)');
 
 // 6) Offer must be unmissable before any accept: banner stays visible

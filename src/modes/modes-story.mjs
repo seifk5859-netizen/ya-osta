@@ -99,10 +99,10 @@ export const TRUCK_LOADS = [
 
 export const busLineById = id => BUS_LINES.find(l => l.id === id) || null;
 export const truckLoadById = id => TRUCK_LOADS.find(l => l.id === id) || null;
-export const busRouteMeters = line => (line?.stops || [])
-  .reduce((s, stop, i, a) => i ? s + manhattan(a[i - 1], stop) : s, 0);
+export const busRouteMeters = line => Math.round((line?.stops || [])
+  .reduce((s, stop, i, a) => i ? s + manhattan(a[i - 1], stop) : s, 0)); // r162 لا 213.60000000000002 في الواجهة
 export const truckRouteMeters = load =>
-  load?.fromPoint && load?.toPoint ? manhattan(load.fromPoint, load.toPoint) : 0;
+  load?.fromPoint && load?.toPoint ? Math.round(manhattan(load.fromPoint, load.toPoint)) : 0;
 
 // بدل معاينة أول إتمام بس: الخط بدل ثابت، والحمولة ربع أجرها المخطط
 // (انت بتعاين المسار بالتاكسي، مش بتنقل الحمولة فعلًا).
@@ -710,7 +710,7 @@ export function chooseGoal(input = {}, prevKey = '') {
       damage >= 60 ? 'ضرر العربية بقى خطر' : 'التصليح لسه ما خلصش، الهدف ثابت لحد ما الضرر ينزل تحت 20%',
       input.mechanic, '#ffb300');
   const prep = input.prepTarget;
-  if (prep)
+  if (prep && !input.suppressPrep) // r162 بعد إلغاء طلب: انتظار عرض أولًا، لا قفز فوري لهدف محطة أتوبيس
     return g(prep.training ? 'training' : 'prep', prep.label, prep.objective,
       prep.training ? 'تدريب الوردية اللي اخترته هو شغلانتك بين المشاوير'
         : 'المعاينة اللي اخترتها هي شغلانتك بين المشاوير',

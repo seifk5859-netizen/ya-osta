@@ -36,10 +36,10 @@ export const CAST = Object.freeze({
     hair: 0x9d988e, robe: 0xa89a7c, cap: 0xe9e3d3, beard: 0xf4f1e8, // لحية بيضاء فوق جلابية أغمق (09:12) // لحية بيضاء فعلًا فوق الجلابية (seq627)
     longSleeve: true } }, // فصل قيمة طاقية/لحية/جلابية: كانت كتلة رمادية واحدة (seq585)
   umm_karim: { name: 'أم كريم', opts: { faceW: 1.08, jawW: 1.06, noseW: 1.05, browT: 0.9, eyeGap: 1.0, height: 1.65, build: 1.08,
-    skin: 0x9a6a42, // أقرب لابنها كريم (10:27) shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e,
+    skin: 0x9a6a42, shirt: 0x5d3a68, pants: 0x2e2a33, shoe: 0x1f1b1e, // أقرب لابنها كريم (10:27) — r162 القيم كانت بعد // فلا تُطبق
     hijab: 0xd9a441, robe: 0x4a2f54, longSleeve: // فصل جلابية عن ما تحتها (09:27)
      true } }, // خردلي لا عنابي مكرر (08:57)
-  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 1.05, eyeGap: 1.04, // وش مربع (10:27) height: 1.63, build: 0.92, // رجل قصير (08:42)
+  ostaz_samy: { name: 'الأستاذ سامي', opts: { faceW: 0.90, jawW: 1.03, noseW: 0.92, browT: 1.05, eyeGap: 1.04, height: 1.63, build: 0.92, // وش مربع ورجل قصير (10:27/08:42) — r162 height/build كانتا بعد // فلا تُطبقان
     skin: 0xb07a52, shirt: 0x87a9c6, pants: 0x2e3440, shoe: 0x1a1512,
     hair: 0x2b211c, glasses: 0x3a2418, longSleeve: true } },
   doaa_nurse: { name: 'دعاء', opts: { faceW: 1.04, jawW: 0.87, noseW: 0.94, browT: 1.02, eyeGap: 1.03, height: 1.70, build: 0.91, // قلب ونحيفة وحاجب أسمك (10:27)
@@ -49,7 +49,7 @@ export const CAST = Object.freeze({
     skin: 0x7c4f2e, shirt: 0xe8e4da, pants: 0x33506e, shoe: // قميص أبيض وجينز يومي لا برتقالي مشبع (09:27)
      0xc4bfb2,
     hair: 0x17120f, backpack: 0x24344d, longSleeve: false } }, // كم قصير في حر مصر (09:12)
-  abu_fady: { name: 'أبو فادي', opts: { faceW: 1.03, jawW: 1.12, // الفك هو المميز لا العرض كله (10:27) noseW: 1.12, browT: 1.15, eyeGap: 1.01, height: 1.78, build: 1.30, // ممتلئ فعلًا (08:42)
+  abu_fady: { name: 'أبو فادي', opts: { faceW: 1.03, jawW: 1.12, noseW: 1.12, browT: 1.15, eyeGap: 1.01, height: 1.78, build: 1.30, // الفك هو المميز وممتلئ فعلًا (10:27/08:42) — r162 القيم كانت بعد // فلا تُطبق
     skin: 0x8f5b38, shirt: 0x546e7a, pants: 0x333a45, shoe: 0x3e2f28,
     hair: 0x2a2320, moustache: 0x4a403a, apron: 0x4f3b2a,
     longSleeve: false } }, // مريلة وكم قصير (09:12)

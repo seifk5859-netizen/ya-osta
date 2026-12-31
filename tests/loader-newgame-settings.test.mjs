@@ -9,7 +9,7 @@ import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const start = html.indexOf("newGameBtn.addEventListener('click'");
-const end = html.indexOf('setPct(2,', start);
+const end = html.indexOf('setPct(pct,', start); // r162 loader peak restore
 assert.ok(start >= 0 && end > start, 'loader new-game handler found');
 const handlerSrc = html.slice(start, end);
 

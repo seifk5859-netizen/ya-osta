@@ -190,12 +190,16 @@ export function cabinBlockerRows(rows) {
     if (Math.abs(x) <= 0.15 && y > 1.2 && y < 1.4 && z > -0.82 && z < -0.35) return true; // interior mirrors
     if (mat === "glass" && x === 0 && y > 1.1 && y < 1.3 && z > -0.7 && z < -0.5 && r[6] > 1.4) return true; // windshield
     if (Math.abs(x) >= 0.7 && y > 1.05 && y < 1.35 && z > -0.85 && z < -0.5) return true; // A-pillars + corner glass
-    if (r[2] !== 2 && y >= 1.35 && z > -0.8 && z < 1.3) return true; // roof, headliner, visors, dome, rails
+    if (r[2] !== 2 && y >= 1.34 && z > -0.8 && z < 1.3) return true; // roof, headliner, visors (underside y=1.346 كان لوحة بيضاء في المقصورة r161), dome, rails
     // لوحا التابلوه العلويان العريضان (1.56م عند z~-0.8، على بعد
     // ~0.6م من عين السواق) كانا لوحة بيضاء/تابلوه ضخم يحجب
     // الطريق في لعب حي r149-r153؛ يختفيان في المقصورة بس
     // والعدادات والطارة والكونسول السفلي باقون.
     if (r[2] === 1 && x === 0 && y >= 0.82 && y <= 1.05 && z > -0.9 && z < -0.65 && r[6] > 1.4) return true;
+    // عدّاد التاكسي (x~0.18,y~1.18,z~-0.72) شاشته الزجاجية الفاضية كانت
+    // لوحة بيضاء/مرآة داكنة في قلب نظر السواق بلعب r160/r161؛ يختفي
+    // في المقصورة بس، والأجرة ظاهرة في HUD/حبة الملاحة.
+    if (r[2] === 2 && x > 0.03 && x < 0.35 && y > 1.0 && y < 1.28 && z > -0.85 && z < -0.65) return true;
     return false;
   });
 }

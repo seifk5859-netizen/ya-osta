@@ -270,6 +270,10 @@ check("prep arrival wired in loop with stop+clear guards, passenger priority",
 check("station markers are 2 instanced meshes, not per-stop draw calls",
   index.includes("prepPoleMesh") && index.includes("prepSignMesh") &&
   index.includes("refreshPrepMarkers()"));
+check("survey markers follow the active survey only, paused progress stays saved",
+  index.includes("game.prep.active !== 'bus'") &&
+  index.includes("game.prep.active !== 'truck'") &&
+  index.includes("game.motoPrep.active !== 'motorcycle'"));
 check("modes grid + choices responsive: auto-fit desktop, 1 column mobile, 48px targets",
   index.includes("grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))") &&
   index.includes("@media (max-width:640px){.ya-modes{grid-template-columns:1fr}") &&
