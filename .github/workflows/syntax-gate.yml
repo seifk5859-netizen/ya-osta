@@ -1,0 +1,19 @@
+name: syntax-gate
+# Alarm bell, not a publish blocker: GitHub Pages publishes from main
+# whether CI passes or not. Prevention is running
+# `node tests/index-syntax.test.mjs` locally BEFORE pushing (see that
+# file's header). This workflow catches a skipped pre-push check within
+# minutes instead of at Seif's phone (r101-r106 shipped broken).
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tests/index-syntax.test.mjs
