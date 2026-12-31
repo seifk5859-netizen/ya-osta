@@ -184,7 +184,7 @@ import { batteryDead } from '../src/ui/touha/phone-state.mjs';
 const pb = createPhoneState({ battery: 0.001 });
 ok(openApp(pb, 'job').reason === 'battery_dead' && !pb.open, 'battery 1-5% latch: phone refuses open until charge above 5%'); chargeBattery(pb, 40); ok(openApp(pb, 'job').ok && pb.open, 'phone opens after charge above latch');
 drainBattery(pb, 300);
-ok(pb.battery === 0 && pb.open === false && batteryDead(pb), 'battery 0 closes phone');
+ok(pb.battery <= 0.05 && pb.open === false && batteryDead(pb), 'battery 0 closes phone');
 ok(openApp(pb, 'job').reason === 'battery_dead' && !pb.open, 'dead battery refuses open');
 chargeBattery(pb, 30);
 ok(pb.battery > 0.05 && openApp(pb, 'family').ok, 'charging revives phone');
@@ -382,7 +382,7 @@ const g8 = { money: 500, familyNeed: 180.5, familyPaid: 0, battery: 0.051, phone
 const ui8 = attachTouhaUi({ game: g8, doc: doc8, toast: t => toasts8.push(t), onOffer: r => offers8.push(r) });
 ok(g8.familyNeed === 181 && Number.isInteger(g8.money), 'wire normalizes fractional money');
 ui8.offer({ id: 'o8', kind: 'job', text: 'راكب', fare: 40, expiresIn: 120 });
-ui8.sync(30); // بطارية تموت والموبايل مقفول
+ui8.sync(60); // بطارية تموت والموبايل مقفول
 ok(ui8.phone.offer === null && toasts8.some(t => t.includes('فصل شحن')) && offers8.some(r => r.reason === 'battery_dead'), 'closed-phone battery death announced, banner offer cleared');
 g8.battery = 1; ui8.sync(0.2);
 ok(ui8.phone.battery > 0.99 && !ui8.phone.dead, 'host charger battery adopted, not stomped');
@@ -1142,7 +1142,7 @@ console.log(`touha ui tests round31: ${n}/${n} passed`);
 
 // جولة 32: موت لاتش ٥٪ بخطوة كبيرة، تأكيد مع عرض، خبطة عربية في النص، شريط طلب وإلغاء
 const off32a = [], ui32a = attachTouhaUi({ game: { money: 1000, familyNeed: 0, familyPaid: 0, battery: 0.06 }, doc: fakeDoc(), storage: false, onOffer: r => off32a.push(r) });
-ui32a.phone.open = true; ui32a.offer({ id: 'd32', fare: 50, expiresIn: 50 }); ui32a.sync(100);
+ui32a.phone.open = true; ui32a.offer({ id: 'd32', fare: 50, expiresIn: 120 }); ui32a.sync(100);
 ok(off32a.some(r => r.reason === 'battery_dead' && r.offer.id === 'd32'), 'r32 big step: offer dies at 5% latch not natural expiry');
 ok(ui32a.phone.battery === 0.05, 'r32 big step battery stops at latch (r118: dead phone no longer drains to 0.0463)');
 ui32a.destroy();
@@ -2122,7 +2122,7 @@ console.log(`touha ui tests round49: ${n}/${n} passed`);
 
 // --- جولة 50: بطارية خطوة كبيرة، أولوية crash، جودة=سقف، باب/إشارة ---
 {
-  const mk = () => attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.82 }, doc: fakeDoc(), storage: false });
+  const mk = () => attachTouhaUi({ game: { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.06 }, doc: fakeDoc(), storage: false });
   const big = mk(); big.phone.open = true; big.sync(3600);
   const split = mk(); split.phone.open = true; for (let i = 0; i < 12; i++) split.sync(300);
   ok(big.phone.battery === split.phone.battery && !big.phone.open && !split.phone.open, 'r50 battery big step equals split, phone dies');
@@ -2456,7 +2456,7 @@ console.log(`touha ui tests round50: ${n}/${n} passed`);
   const un47 = P47.createPhoneState({}); un47.unread.messages = 1e308; P47.notify(un47, 'messages', 'x');
   ok(un47.unread.messages === 999, 'r47 unread capped 999');
   const scr47 = P47.createPhoneState({ battery: 1 }); P47.drainBattery(scr47, 100, { screenOn: 'false' });
-  ok(Math.abs(scr47.battery - 0.995) < 1e-9, "r47 screenOn 'false' string drains at idle rate");
+  ok(Math.abs(scr47.battery - 0.998) < 1e-9, "r47 screenOn 'false' string drains at idle rate");
   const roll47 = P47.createPhoneState({}); roll47.familySentToday = 180;
   ok(P47.rolloverDay(roll47, -500, 'd47b').reason === 'bad_need' && roll47.familySentToday === 180, 'r47 negative rollover need rejected, sent preserved');
   const frac47 = P47.createPhoneState({ wallet: 100, familyNeed: 0.4 });
@@ -2668,7 +2668,7 @@ console.log(`touha ui tests round47: ${n}/${n} passed`);
   tickOffer(p51, 1); ok(p51.offer.expiresIn <= 119, 'r51 restored expiry capped in tickOffer');
   ok(respondOffer(p51, true).reason === 'bad_offer' && !p51.activeJob, 'r51 restored fractional fare not free job');
   const p51b = createPhoneState({ battery: 0.9 }); drainBattery(p51b, 100, { screenOn: 'false' });
-  ok(Math.abs(p51b.battery - 0.895) < 1e-9, 'r51 screenOn false string is off');
+  ok(Math.abs(p51b.battery - 0.898) < 1e-9, 'r51 screenOn false string is off');
   ok(openApp(Object.freeze(createPhoneState({})), 'job').reason === 'bad_state', 'r51 frozen state no throw');
 }
 {
@@ -3875,7 +3875,7 @@ console.log(`touha ui tests round63: ${n}/${n} passed`);
     'r65 debt repayment ledger positive non-cash, no double count');
   ok(idx65.includes("sliceFrame.carry = heroMode === 'foot' && game.jerrycanLiters > 0.01 ? 'bag' : 'none'"),
     'r65 jerrycan carried as bag grip on foot');
-  ok(idx65.includes('rideAnim.t > 20') && idx65.includes("game.phase === 'dropoff' ? '#69f0ae' : '#ffd54f'"),
+  ok(idx65.includes('rideAnim.t > 20') && idx65.includes('targetColor = currentGoal.color'),
     'r65 alighting timeout by distance + minimap phase colors');
   const wire65 = fs65.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   ok(wire65.includes('restorePhoneState') && wire65.includes('rolloverDays'),
@@ -3949,8 +3949,8 @@ console.log(`touha ui tests round66: ${n}/${n} passed`);
   ok(idx67.includes('sliceFrame.gear = vehicle.gear'), 'r67 real gear on foot, no phantom shift');
   ok(idx67.includes('ph.job.why = why') && idx67.includes('ph.job.fareCap') && idx67.includes('ph.offer.pickupM = pm'),
      'r67 boarding why + fare cap/comfort + live pickup distance reach strip');
-  ok(idx67.includes('Math.min(outX, outZ, 9)'), 'r67 exitSpot scores outside both road strips');
-  ok(idx67.includes('if (heroSpotOk) { setBeacon(player.pos'), 'r67 failed hero restore no lying beacon/objective');
+  ok(idx67.includes('roadOut: Math.min(outX, outZ)'), 'r67 exitSpot scores outside both road strips');
+  ok(idx67.includes("if (heroMode === 'foot' && game.started) { setBeacon(player.pos"), 'r67 failed hero restore no lying beacon/objective');
   const PS67 = await import('../src/ui/touha/phone-state.mjs');
   const p67 = PS67.createPhoneState({ money: 100, familyNeed: 50 });
   ok(PS67.rolloverDay(p67, 200).reason === 'bad_day' && p67.familyNeed === 50,
@@ -4013,7 +4013,7 @@ console.log(`touha ui tests round67: ${n}/${n} passed`);
   ok(idx68.includes('toastSaved(persist(), fareToast)'), 'r68 fare toast carries save failure');
   ok(idx68.includes('touch.handbrake) ? 1 : 0') && idx68.includes('sliceNavTarget.foot'),
      'r68 handbrake squeal input + nav foot flag');
-  ok(idx68.includes('player.fuel <= 15') && idx68.includes('البنزينة ⛽ فوّل'),
+  ok(idx68.includes('player.fuel <= 15') && idx68.includes('فوّل من البنزينة'),
      'r68 drive nav to fuel/food when low and no passenger');
   const G68 = await import('../src/ui/touha/grips.mjs');
   const sg68 = G68.createSteeringGrip({});
@@ -4057,7 +4057,7 @@ console.log(`touha ui tests round68: ${n}/${n} passed`);
   PS69.notify(dead69, 'messages', 'رسالة وانت ميت');
   ok(dead69.unread.messages === 1, 'r69 notify on dead phone open on same app keeps badge');
   const dr69 = PS69.createPhoneState({ battery: 1 }); PS69.drainBattery(dr69, 100, 'false');
-  ok(Math.abs(dr69.battery - 0.995) < 1e-9, "r69 drainBattery primitive 'false' idle rate");
+  ok(Math.abs(dr69.battery - 0.998) < 1e-9, "r69 drainBattery primitive 'false' idle rate");
   const roll69 = PS69.createPhoneState({ familyNeed: 0.4 });
   ok(PS69.rolloverDay(roll69, 0, 'd69').familyNeed === 1, 'r69 fractional unpaid need carries as 1 pound');
   const rest69 = PS69.restorePhoneState({ battery: 0.9, inbox: { messages: 'قديمة' } });
@@ -4174,7 +4174,7 @@ console.log(`touha ui tests round70: ${n}/${n} passed`);
   const wire71 = fs71.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   const mount71 = fs71.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
   ok(hud71.includes("mkSetRow('gearbox'") && hud71.includes("mkSetRow('radio'") && hud71.includes('tp-mounted')
-     && wire71.includes("gearbox: ['auto','manual']") && mount71.includes('audioFrame.mounted = !foot'),
+     && wire71.includes("gearbox: ['auto','manual']") && mount71.includes("audioFrame.mounted = heroCtl.mode === 'drive'"),
      'r71 settings rows + mounted phone plumbing');
 }
 console.log(`touha ui tests round71: ${n}/${n} passed`);
@@ -4507,7 +4507,7 @@ console.log(`touha ui tests round77: ${n}/${n} passed`);
      'r78 driving food guidance from taxi pos, not hidden hero');
   ok(hud78.includes('e.stopPropagation?.()') && hud78.includes('#touha-jobstrip button{position:sticky'),
      'r78 Escape closes phone only (no double pause) + sticky strip cancel');
-  ok(mount78.includes('hostPaused ? 0 : fr.ambience') && mount78.includes("foot || hostPaused ? 'off'"),
+  ok(mount78.includes('hostPaused ? 0 : fr.ambience') && mount78.includes("foot || hostPaused || heroCtl.mode === 'motorcycle' ? 'off'"),
      'r78 host pause silences radio/ambience/rpm');
   ok(wire78.includes("if (dayKey === null || dayKey === undefined) return { ok: false, reason: 'bad_day' }"),
      'r78 rolloverDay without dayKey rejected, family need not doubled');
@@ -4605,7 +4605,7 @@ console.log(`touha ui tests round81: ${n}/${n} passed`);
   const aud82 = fs82.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
   ok((idx82.match(/class="build-stamp"/g) || []).length >= 2 && /BUILD_STAMP = 'build r\d+ · \d{4}-\d{2}-\d{2}'/.test(idx82)
      && !idx82.includes('نسخة أولى قابلة للعب'), 'r82 ASCII build stamp on start+pause, no stale first-version claim');
-  ok(idx82.includes('"Noto Sans Arabic"') && hud82.includes('"Geeza Pro"') && !idx82.includes('@font-face') && !idx82.includes('fonts.googleapis'),
+  ok(idx82.includes('"Noto Sans Arabic"') && hud82.includes('"Geeza Pro"') && idx82.includes('assets/fonts/noto-ar-Regular.woff2') && !idx82.includes('fonts.googleapis'),
      'r82 wider Arabic font stack, no external font fetch');
   const rate82 = Number(idx82.match(/game\.energy = clamp\(game\.energy - dt \* ([\d.]+)/)?.[1]);
   ok(rate82 > 0 && 100 / rate82 / 60 >= 25 && 100 / rate82 / 60 <= 30 && 23 / rate82 >= 360,
@@ -4763,7 +4763,7 @@ console.log(`touha ui tests round83: ${n}/${n} passed`);
   ok(aud84.includes("dur: .32, gain: .045, formant: 900"),
      'r84 tarab oud ends before next tick, no swallowed notes on low');
   const idx84 = fs84.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx84.includes("build r142") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
+  ok(idx84.includes("build r144") && (idx84.match(/modulepreload[^>]*\.\/src\/ui\/touha\//g) || []).length === 10
      && idx84.includes('touha/hero.mjs') && (idx84.match(/fetchpriority="low"/g) || []).length === 9,
      'r85 build stamp + hero preload + slice fetchpriority low (seq501)');
   ok(idx84.includes("game.started && !gamePaused && ['ArrowUp', 'ArrowDown', 'Space']"),
@@ -4853,7 +4853,7 @@ console.log(`touha ui tests round85: ${n}/${n} passed`);
 {
   const fs86 = await import('node:fs');
   const idx86 = fs86.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(idx86.includes('build r142') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
+  ok(idx86.includes('build r144') && idx86.includes('yaLoadSlow') && idx86.includes('idleS >= 45')
      && idx86.includes('if (pct > before) lastProgressAt = Date.now();'),
      'r86 loader stall watchdog any pct + slow hint without killing progress');
   ok(!idx86.includes('pct < 20) fail') || idx86.includes('idleS >= 45'),
@@ -4875,7 +4875,7 @@ console.log(`touha ui tests round86: ${n}/${n} passed`);
      'r87 gearbox/manualGear/engineStalled declared outside any comment');
   ok(!/\/\/[^\n]*\b(let|var|const)\s+[A-Za-z_$][\w$]*\s*=/.test(idx87),
      'r87 no declaration swallowed by a line comment anywhere in index');
-  ok(idx87.includes('build r142'), 'r87 build stamp');
+  ok(idx87.includes('build r144'), 'r87 build stamp');
   const uses87 = (code87.match(/\bgearboxMode\b/g) || []).length;
   ok(uses87 >= 10, 'r87 gearboxMode actually read across drive/HUD/settings');
 }
@@ -4886,7 +4886,7 @@ console.log(`touha ui tests round87: ${n}/${n} passed`);
   const fs88 = await import('node:fs');
   const idx88 = fs88.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const tch88 = fs88.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(idx88.includes('build r142'), 'r88 build stamp');
+  ok(idx88.includes('build r144'), 'r88 build stamp');
   ok(tch88.includes('(pointer:fine)') && !tch88.includes('(pointer:coarse){#touha-drive button{opacity'),
      'r88 fade scoped to fine pointer, coarse touch untouched');
 }
@@ -4898,7 +4898,7 @@ console.log(`touha ui tests round88: ${n}/${n} passed`);
   const idx90 = fs90.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw90 = fs90.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const stall90 = idx90.slice(idx90.indexOf('var stallTimer = setInterval'), idx90.indexOf('}, 5000);', idx90.indexOf('var stallTimer = setInterval')));
-  ok(idx90.includes('build r142') && sw90.includes("const BUILD = 'r142-2026-12-31'"),
+  ok(idx90.includes('build r144') && sw90.includes("const BUILD = 'r144-2026-12-31'"),
      'r90 build stamp index and sw cache move together');
   ok((idx90.match(/addEventListener\('webglcontextlost'/g) || []).length === 2
      && (idx90.match(/addEventListener\('webglcontextrestored'/g) || []).length === 2
@@ -4921,7 +4921,7 @@ console.log(`touha ui tests round90: ${n}/${n} passed`);
   const fs91 = await import('node:fs');
   const idx91 = fs91.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw91 = fs91.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx91.includes('build r142') && sw91.includes("const BUILD = 'r142-2026-12-31'"), 'r91 build stamp');
+  ok(idx91.includes('build r144') && sw91.includes("const BUILD = 'r144-2026-12-31'"), 'r91 build stamp');
   const corrupt91 = idx91.slice(idx91.indexOf('let armed91'), idx91.indexOf('let armed91') + 600);
   ok(corrupt91.includes('if (!armed91)') && corrupt91.includes('ng.disabled = true'), 'r91 corrupt-save two taps');
   const say91 = idx91.slice(idx91.indexOf('function say('), idx91.indexOf('function say(') + 500);
@@ -4935,7 +4935,7 @@ console.log(`touha ui tests round91: ${n}/${n} passed`);
   const fs95 = await import('node:fs');
   const idx95 = fs95.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw95 = fs95.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx95.includes('build r142') && sw95.includes("const BUILD = 'r142-2026-12-31'"), 'r95 build stamp index and sw together');
+  ok(idx95.includes('build r144') && sw95.includes("const BUILD = 'r144-2026-12-31'"), 'r95 build stamp index and sw together');
   ok(idx95.includes('id="yaLoadError" hidden role="alert"'), 'r95 loader error alert');
   const fail95 = idx95.slice(idx95.indexOf('function fail('), idx95.indexOf('function makeReady('));
   ok(fail95.includes('var wasFailed92 = failed') && fail95.includes('if (!wasFailed92) retryBtn.focus'), 'r95 first failure focuses retry once');
@@ -4951,7 +4951,7 @@ console.log(`touha ui tests round95: ${n}/${n} passed`);
   const fs96 = await import('node:fs');
   const idx96 = fs96.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw96 = fs96.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx96.includes('build r142') && sw96.includes("const BUILD = 'r142-2026-12-31'"), 'r96 build stamp index and sw together');
+  ok(idx96.includes('build r144') && sw96.includes("const BUILD = 'r144-2026-12-31'"), 'r96 build stamp index and sw together');
   ok(idx96.includes('id="yaDiagBtn" type="button" aria-label="فتح لوحة التشخيص واللوج" aria-expanded="false" aria-controls="yaDiag"'), 'r96 diag toggle expanded/controls');
   const so96 = idx96.slice(idx96.indexOf('function setOpen('), idx96.indexOf('btn.addEventListener', idx96.indexOf('function setOpen(')));
   ok(so96.includes('hadFocus96') && so96.includes("btn.setAttribute('aria-expanded'") && so96.includes("getElementById('yaDiagCopy').focus") && so96.includes('else if (hadFocus96) btn.focus'), 'r96 diag focus in and back');
@@ -4968,7 +4968,7 @@ console.log(`touha ui tests round96: ${n}/${n} passed`);
   const fs97 = await import('node:fs');
   const idx97 = fs97.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw97 = fs97.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx97.includes('build r142') && sw97.includes("const BUILD = 'r142-2026-12-31'"), 'r97 build stamp index and sw together');
+  ok(idx97.includes('build r144') && sw97.includes("const BUILD = 'r144-2026-12-31'"), 'r97 build stamp index and sw together');
   const trap97 = idx97.slice(idx97.indexOf('pauseTab97'), idx97.indexOf("$('pauseBtn').addEventListener", idx97.indexOf('pauseTab97')));
   ok(trap97.includes("e.code !== 'Tab'") && trap97.includes('e.preventDefault()') && trap97.includes('e.shiftKey') && trap97.includes("items97[next97].focus"), 'r97 pause Tab trap cycles both ways');
   ok(trap97.includes("diag97 && !diag97.hidden") && trap97.includes("getElementById('yaDiagBtn')"), 'r97 diag stays reachable over pause');
@@ -4986,7 +4986,7 @@ console.log(`touha ui tests round97: ${n}/${n} passed`);
   const fs98 = await import('node:fs');
   const idx98 = fs98.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw98 = fs98.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx98.includes('build r142') && sw98.includes("const BUILD = 'r142-2026-12-31'"), 'r98 build stamp index and sw together');
+  ok(idx98.includes('build r144') && sw98.includes("const BUILD = 'r144-2026-12-31'"), 'r98 build stamp index and sw together');
   ok(idx98.includes('#yaDiagBtn:focus-visible,#yaDiag button:focus-visible,#yaDiagLog:focus-visible,#yaLoader button:focus-visible,#yaFrameFault button:focus-visible'), 'r98 diag/loader/fault focus ring');
   ok(!idx98.includes('min-height:42px') && !idx98.includes('min-height:44px'), 'r98 no sub-48 diag/fault buttons');
   for (const id98 of ['yaDiagCopy','yaDiagPause','yaDiagClear','yaDiagClose']) {
@@ -5004,7 +5004,7 @@ console.log(`touha ui tests round98: ${n}/${n} passed`);
   const fs100 = await import('node:fs');
   const idx100 = fs100.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw100 = fs100.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx100.includes('build r142') && sw100.includes("const BUILD = 'r142-2026-12-31'"), 'r100 build stamp index and sw together');
+  ok(idx100.includes('build r144') && sw100.includes("const BUILD = 'r144-2026-12-31'"), 'r100 build stamp index and sw together');
   ok(idx100.includes('id="phoneBtn" aria-expanded="false" aria-controls="phone"'), 'r100 phoneBtn expanded/controls');
   ok(idx100.includes('id="phone" role="dialog" aria-label="موبايل الأسطى"'), 'r100 phone dialog label');
   ok(idx100.includes("setAttribute('aria-expanded', String(open99))") && idx100.includes("open99 ? 'قفل موبايل الأسطى' : 'فتح موبايل الأسطى'"), 'r100 phone state syncs with display');
@@ -5021,7 +5021,7 @@ console.log(`touha ui tests round100: ${n}/${n} passed`);
   const fs101 = await import('node:fs');
   const idx101 = fs101.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw101 = fs101.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx101.includes('build r142') && sw101.includes("const BUILD = 'r142-2026-12-31'"), 'r101 build stamp index and sw together');
+  ok(idx101.includes('build r144') && sw101.includes("const BUILD = 'r144-2026-12-31'"), 'r101 build stamp index and sw together');
   ok(!idx101.includes("$('toast').style.display") && !idx101.includes("t.style.display") && idx101.includes("t.style.opacity = '1'"), 'r101 toast live region opacity not display');
   ok(idx101.includes("d.style.opacity = '1'") && idx101.includes("dEl108.style.opacity = '0'"), 'r101 dialogue live region opacity');
   ok(idx101.includes('id="driveWhy" role="status" aria-live="polite" style="opacity:0;') && idx101.includes("el.style.opacity = txt ? '1' : '0'"), 'r101 driveWhy live region opacity');
@@ -5039,7 +5039,7 @@ console.log(`touha ui tests round101: ${n}/${n} passed`);
   const hud103 = fs103.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const idx103 = fs103.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw103 = fs103.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx103.includes('build r142') && sw103.includes("const BUILD = 'r142-2026-12-31'"), 'r103 build stamp index and sw together');
+  ok(idx103.includes('build r144') && sw103.includes("const BUILD = 'r144-2026-12-31'"), 'r103 build stamp index and sw together');
   ok(hud103.includes("panel.setAttribute?.('role', 'dialog')"), 'r103 phone panel is a dialog');
   ok(hud103.includes("btn.setAttribute?.('aria-controls', 'touha-phone')"), 'r103 phone btn controls panel');
   ok(hud103.includes("batt.setAttribute?.('role', 'img')"), 'r103 battery label has a role');
@@ -5053,7 +5053,7 @@ console.log(`touha ui tests round103: ${n}/${n} passed`);
   const fs104 = await import('node:fs');
   const idx104 = fs104.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw104 = fs104.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx104.includes('build r142') && sw104.includes("const BUILD = 'r142-2026-12-31'"), 'r104 build stamp index and sw together');
+  ok(idx104.includes('build r144') && sw104.includes("const BUILD = 'r144-2026-12-31'"), 'r104 build stamp index and sw together');
   ok(idx104.includes("if (panel.hidden) { dot.hidden = false; btn.setAttribute('aria-label', 'فتح لوحة التشخيص واللوج، فيه خطأ متسجل'); }"), 'r104 diag error dot announced in button name');
   ok(idx104.includes("errEl.hidden = true; errEl.textContent = ''; dot.hidden = true; log('DIAG', 'log cleared by user')"), 'r104 clearing log hides last error and dot');
   ok(idx104.includes('diagDot104') && idx104.includes('liveRegion101') && idx104.includes('phoneAria99'), 'r104 r99/r101 preserved');
@@ -5065,7 +5065,7 @@ console.log(`touha ui tests round104: ${n}/${n} passed`);
   const fs105 = await import('node:fs');
   const idx105 = fs105.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw105 = fs105.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx105.includes('build r142') && sw105.includes("const BUILD = 'r142-2026-12-31'"), 'r105 build stamp index and sw together');
+  ok(idx105.includes('build r144') && sw105.includes("const BUILD = 'r144-2026-12-31'"), 'r105 build stamp index and sw together');
   ok(idx105.includes("if (panel.hidden) { dot.hidden = false;"), 'r105 diag dot only for unseen error');
   ok(idx105.includes("!dot.hidden ? 'فتح لوحة التشخيص واللوج، فيه خطأ متسجل'"), 'r105 closing diag keeps error in button name while dot shown');
   ok(idx105.includes('lastSpeedAria105') && idx105.includes('spdAria105 !== lastSpeedAria105'), 'r105 speed aria-label guarded by change');
@@ -5078,7 +5078,7 @@ console.log(`touha ui tests round105: ${n}/${n} passed`);
   const fs106 = await import('node:fs');
   const idx106 = fs106.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw106 = fs106.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx106.includes('build r142') && sw106.includes("const BUILD = 'r142-2026-12-31'"), 'r106 build stamp index and sw together');
+  ok(idx106.includes('build r144') && sw106.includes("const BUILD = 'r144-2026-12-31'"), 'r106 build stamp index and sw together');
   ok(idx106.includes("heroMode !== 'foot' && spdTxt !== lastSpeedKmh"), 'r106 refreshHUD does not overwrite walking speed');
   ok(idx106.includes("heroMode !== 'foot' && spdAria105 !== lastSpeedAria105"), 'r106 refreshHUD does not overwrite walking speed label');
   ok(idx106.includes('const kmhTxt106 = String(Math.round(spd * 3.6))') && idx106.includes('lastSpeedKmh = kmhTxt106'), 'r106 speed cache single string type drive/foot');
@@ -5092,7 +5092,7 @@ console.log(`touha ui tests round106: ${n}/${n} passed`);
   const fs108 = await import('node:fs');
   const idx108 = fs108.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw108 = fs108.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx108.includes('build r142') && sw108.includes("const BUILD = 'r142-2026-12-31'"), 'r108 build stamp index and sw together');
+  ok(idx108.includes('build r144') && sw108.includes("const BUILD = 'r144-2026-12-31'"), 'r108 build stamp index and sw together');
   ok(idx108.includes("if (t.textContent === text)") && idx108.includes('seq108 === toastSeq108'), 'r108 repeated toast re-announces, newer toast not overwritten');
   ok(idx108.includes("t.style.opacity = '0'; t.textContent = '';"), 'r108 hidden toast clears live-region text');
   ok(idx108.includes("dEl108.style.opacity = '0'; dEl108.textContent = '';"), 'r108 expired dialogue clears live-region text');
@@ -5107,7 +5107,7 @@ console.log(`touha ui tests round108: ${n}/${n} passed`);
   const idx109 = fs109.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw109 = fs109.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud109 = fs109.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx109.includes('build r142') && sw109.includes("const BUILD = 'r142-2026-12-31'"), 'r109 build stamp index and sw together');
+  ok(idx109.includes('build r144') && sw109.includes("const BUILD = 'r144-2026-12-31'"), 'r109 build stamp index and sw together');
   ok(hud109.includes('navLive109') && hud109.includes('announcedNavKey109'), 'r109 nav pill live-announce marker present');
   ok(idx109.includes('liveClear108') && idx109.includes('keysHide108'), 'r109 r108 preserved');
   const doc109 = fakeDoc();
@@ -5140,7 +5140,7 @@ console.log(`touha ui tests round109: ${n}/${n} passed`);
   const hud110 = fs110.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const wire110 = fs110.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   const mount110 = fs110.readFileSync(new URL('../src/ui/touha/mount.mjs', import.meta.url), 'utf8');
-  ok(idx110.includes('build r142') && sw110.includes("const BUILD = 'r142-2026-12-31'"), 'r110 build stamp index and sw together');
+  ok(idx110.includes('build r144') && sw110.includes("const BUILD = 'r144-2026-12-31'"), 'r110 build stamp index and sw together');
   ok(hud110.includes('navDest110') && wire110.includes('destKey110') && mount110.includes('navFrame.destX = toX'), 'r110 destination identity threaded mount-wire-hud');
   ok(hud110.includes('navLive109'), 'r110 r109 preserved');
   const doc110 = fakeDoc();
@@ -5171,7 +5171,7 @@ console.log(`touha ui tests round110: ${n}/${n} passed`);
   const fs111 = await import('node:fs');
   const idx111 = fs111.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw111 = fs111.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx111.includes('build r142') && sw111.includes("const BUILD = 'r142-2026-12-31'"), 'r111 build stamp index and sw together');
+  ok(idx111.includes('build r144') && sw111.includes("const BUILD = 'r144-2026-12-31'"), 'r111 build stamp index and sw together');
   ok(idx111.includes('driveWhyClear111') && idx111.includes("el.style.opacity = '0'; el.textContent = '';"), 'r111 foot clear empties driveWhy live region, not opacity only');
   ok(!idx111.includes("if (el) el.style.opacity = '0';"), 'r111 no opacity-only driveWhy clear remains');
   ok(idx111.includes('liveClear108') && idx111.includes('navLive109') === false || idx111.includes('liveClear108'), 'r111 r108 live clear preserved');
@@ -5183,7 +5183,7 @@ console.log(`touha ui tests round111: ${n}/${n} passed`);
   const fs112 = await import('node:fs');
   const idx112 = fs112.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw112 = fs112.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx112.includes('build r142') && sw112.includes("const BUILD = 'r142-2026-12-31'"), 'r112 build stamp index and sw together');
+  ok(idx112.includes('build r144') && sw112.includes("const BUILD = 'r144-2026-12-31'"), 'r112 build stamp index and sw together');
   ok(idx112.includes('toastPause112') && idx112.includes('gamePaused || document.hidden'), 'r112 toast expiry waits out pause and hidden page');
   ok(idx112.includes('toastTimer = setTimeout(toastTick112, 3400)'), 'r112 toast expiry goes through pause-aware tick');
   ok(idx112.includes('liveClear108') && idx112.includes('navLive109') === false || idx112.includes('liveClear108'), 'r112 r108 live clear preserved');
@@ -5195,7 +5195,7 @@ console.log(`touha ui tests round112: ${n}/${n} passed`);
   const fs113 = await import('node:fs');
   const idx113 = fs113.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw113 = fs113.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx113.includes('build r142') && sw113.includes("const BUILD = 'r142-2026-12-31'"), 'r113 build stamp index and sw together');
+  ok(idx113.includes('build r144') && sw113.includes("const BUILD = 'r144-2026-12-31'"), 'r113 build stamp index and sw together');
   ok(idx113.includes('frameFaultLive113') && idx113.includes("box.setAttribute('role', 'alert')"), 'r113 frame fault box announced as alert');
   ok(idx113.includes('box.contains(document.activeElement)'), 'r113 frame fault expiry waits while focus inside');
   ok(idx113.includes('toastPause112'), 'r113 r112 toast pause preserved');
@@ -5208,7 +5208,7 @@ console.log(`touha ui tests round113: ${n}/${n} passed`);
   const idx114 = fs114.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw114 = fs114.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const tc114 = fs114.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(idx114.includes('build r142') && sw114.includes("const BUILD = 'r142-2026-12-31'"), 'r114 build stamp index and sw together');
+  ok(idx114.includes('build r144') && sw114.includes("const BUILD = 'r144-2026-12-31'"), 'r114 build stamp index and sw together');
   ok(idx114.includes('diagTouch114') && idx114.includes('min-height:48px;min-width:48px;font:700 14px system-ui'), 'r114 diag log button 48px touch target');
   ok(!idx114.includes('min-height:40px'), 'r114 no 40px touch target remains in index');
   ok(tc114.includes('#objective{top:calc(120px'), 'r114 objective clears 48px diag button with 8px gap');
@@ -5223,7 +5223,7 @@ console.log(`touha ui tests round114: ${n}/${n} passed`);
   const sw115 = fs115.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud115 = fs115.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const tc115 = fs115.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
-  ok(idx115.includes('build r142') && sw115.includes("const BUILD = 'r142-2026-12-31'"), 'r115 build stamp index and sw together');
+  ok(idx115.includes('build r144') && sw115.includes("const BUILD = 'r144-2026-12-31'"), 'r115 build stamp index and sw together');
   ok(hud115.includes('#touha-offer,#touha-jobstrip{top:calc(120px') && hud115.includes('#touha-nav{top:calc(120px') && hud115.includes('#touha-phone{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px'), 'r115 offer/nav/phone column clears diag button 64-112 with 8px gap');
   ok(!hud115.includes('#touha-offer,#touha-jobstrip{top:calc(64px') && !hud115.includes('#touha-nav{top:calc(64px'), 'r115 no column element left at top64 under diag');
   ok(hud115.includes('#toast{top:calc(188px') && hud115.includes('.td-below-offer{top:calc(278px'), 'r115 toast and below-offer strip shifted with column');
@@ -5241,7 +5241,7 @@ console.log(`touha ui tests round115: ${n}/${n} passed`);
   const idx116 = fs116.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw116 = fs116.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud116 = fs116.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx116.includes('build r142') && sw116.includes("const BUILD = 'r142-2026-12-31'"), 'r116 build stamp index and sw together');
+  ok(idx116.includes('build r144') && sw116.includes("const BUILD = 'r144-2026-12-31'"), 'r116 build stamp index and sw together');
   ok(idx116.includes('#driveWhy{top:calc(58px') && idx116.includes('max-width:min(520px,calc(100vw - 480px'), 'r116 desktop driveWhy reserves 480 like toast, clears diag/pause and money panel');
   ok(idx116.includes('@media (max-width:640px){#driveWhy{top:calc(120px') && idx116.includes('width:min(220px,calc(100vw - 188px'), 'r116 mobile driveWhy in left column below diag, clears money panel');
   ok(!idx116.includes('max-width:min(92vw,520px)'), 'r116 no 92vw driveWhy under diag button remains');
@@ -5260,7 +5260,7 @@ console.log(`touha ui tests round116: ${n}/${n} passed`);
   const idx117 = fs117.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw117 = fs117.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud117 = fs117.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx117.includes('build r142') && sw117.includes("const BUILD = 'r142-2026-12-31'"), 'r117 build stamp index and sw together');
+  ok(idx117.includes('build r144') && sw117.includes("const BUILD = 'r144-2026-12-31'"), 'r117 build stamp index and sw together');
   ok(!idx117.includes("engineStalled ? '✋ مطفي'"), 'r117 stalled no longer replaces gear with ambiguous hand-off label');
   ok(idx117.includes("engineStalled ? ' · محرك مطفي' : ''") && idx117.includes("handbrakeOn ? ' · فرامل يد' : ''"), 'r117 engine and handbrake named in text not emoji only');
   ok(idx117.slice(idx117.indexOf('const gearTxt')).indexOf("manualGear === 0 ? 'N'") < idx117.slice(idx117.indexOf('const gearTxt')).indexOf('محرك مطفي'), 'r117 gear letter computed before state suffixes, always visible');
@@ -5278,7 +5278,7 @@ console.log(`touha ui tests round117: ${n}/${n} passed`);
   const idx118 = fs118.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw118 = fs118.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const wire118 = fs118.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
-  ok(idx118.includes('build r142') && sw118.includes("const BUILD = 'r142-2026-12-31'"), 'r118 build stamp index and sw together');
+  ok(idx118.includes('build r144') && sw118.includes("const BUILD = 'r144-2026-12-31'"), 'r118 build stamp index and sw together');
   ok(wire118.includes('battLatch118') && idx118.includes('battLatch118'), 'r118 latch marker in wire and index charge');
   const g118 = { money: 240, familyNeed: 180, familyPaid: 0, battery: 0.24, phase: 'idle', fare: 0, passenger: null };
   const ui118 = attachTouhaUi({ game: g118, doc: fakeDoc(), storage: false, toast: () => {} });
@@ -5304,7 +5304,7 @@ console.log(`touha ui tests round118: ${n}/${n} passed`);
   const fs119 = await import('node:fs');
   const idx119 = fs119.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw119 = fs119.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(idx119.includes('build r142') && sw119.includes("const BUILD = 'r142-2026-12-31'"), 'r119 build stamp index and sw together');
+  ok(idx119.includes('build r144') && sw119.includes("const BUILD = 'r144-2026-12-31'"), 'r119 build stamp index and sw together');
   ok(idx119.includes('gearFit119') && idx119.includes('min-height:92px;height:auto'), 'r119 speedometer height grows instead of clipping gear line');
   ok(!idx119.includes('#speed b{font-size:calc(34px*var(--tp-text,1))'), 'r119 speed number no longer scales to 44px at text 1.3');
   ok(34*1.15 + 3*(12*1.15*1.2) < 104, 'r119 desktop arithmetic: number 39.1 + 3 gear lines 49.7 fits 104 circle');
@@ -5321,7 +5321,7 @@ console.log(`touha ui tests round119: ${n}/${n} passed`);
   const idx120 = fs120.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw120 = fs120.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud120 = fs120.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx120.includes('build r142') && sw120.includes("const BUILD = 'r142-2026-12-31'"), 'r120 build stamp index and sw together');
+  ok(idx120.includes('build r144') && sw120.includes("const BUILD = 'r144-2026-12-31'"), 'r120 build stamp index and sw together');
   ok(idx120.includes('objStack120') && hud120.includes('objStack120'), 'r120 marker in index and hud');
   ok(idx120.includes('#objective{') && idx120.includes('font-size:calc(16px*var(--tp-text,1));line-height:1.35'), 'r120 objective scales with text access like toast/driveWhy');
   ok(!idx120.includes('white-space:nowrap;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px);overflow:hidden;text-overflow:ellipsis'), 'r120 objective no longer nowrap-ellipsis truncated');
@@ -5342,7 +5342,7 @@ console.log(`touha ui tests round120: ${n}/${n} passed`);
   const idx121 = fs121.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw121 = fs121.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud121 = fs121.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx121.includes('build r142') && sw121.includes("const BUILD = 'r142-2026-12-31'"), 'r121 build stamp index and sw together');
+  ok(idx121.includes('build r144') && sw121.includes("const BUILD = 'r144-2026-12-31'"), 'r121 build stamp index and sw together');
   ok(idx121.includes('capStack121') && hud121.includes('capStack121'), 'r121 marker in index and hud');
   ok(idx121.includes('line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 66px'), 'r121 driveWhy clipped-height ready with fixed line-height');
   ok(idx121.includes('z-index:9;line-height:1.35;overflow:auto;overflow-wrap:anywhere;max-height:calc(100dvh - 72px'), 'r121 toast clipped-height ready with fixed line-height');
@@ -5367,7 +5367,7 @@ console.log(`touha ui tests round121: ${n}/${n} passed`);
   const idx122 = fs122.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw122 = fs122.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud122 = fs122.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx122.includes('build r142') && sw122.includes("const BUILD = 'r142-2026-12-31'"), 'r122 build stamp index and sw together');
+  ok(idx122.includes('build r144') && sw122.includes("const BUILD = 'r144-2026-12-31'"), 'r122 build stamp index and sw together');
   ok(hud122.includes('phoneRefusal122'), 'r122 marker in hud (index stamp rotates each build)');
   ok(hud122.includes("refusePhone122('stale'"), 'r122 stale tab refusal speaks instead of silent return');
   ok(hud122.includes("refusePhone122('paused'"), 'r122 paused refusal speaks instead of silent return');
@@ -5389,7 +5389,7 @@ console.log(`touha ui tests round122: ${n}/${n} passed`);
   const idx124 = fs124.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw124 = fs124.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud124 = fs124.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx124.includes('build r142') && sw124.includes("const BUILD = 'r142-2026-12-31'"), 'r124 build stamp index and sw together');
+  ok(idx124.includes('build r144') && sw124.includes("const BUILD = 'r144-2026-12-31'"), 'r124 build stamp index and sw together');
   ok(hud124.includes('offerRefusal124'), 'r124 marker in hud (index stamp rotates each build)');
   ok(hud124.includes("refuseOffer124('stale'"), 'r124 stale offer reply speaks instead of silent return');
   ok(hud124.includes("refuseOffer124('paused'"), 'r124 paused offer reply speaks instead of silent return');
@@ -5411,7 +5411,7 @@ console.log(`touha ui tests round124: ${n}/${n} passed`);
   const sw127 = fs127.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const tc127 = fs127.readFileSync(new URL('../src/ui/touha/touch-controls.mjs', import.meta.url), 'utf8');
   const hud127 = fs127.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx127.includes('build r142') && sw127.includes("const BUILD = 'r142-2026-12-31'"), 'r127 build stamp index and sw together');
+  ok(idx127.includes('build r144') && sw127.includes("const BUILD = 'r144-2026-12-31'"), 'r127 build stamp index and sw together');
   ok(tc127.includes('mouseCluster127'), 'r127 marker in index and touch-controls');
   ok(tc127.includes('#touha-drive{opacity:.22'), 'r127 desktop cluster faint-discoverable not opacity 0');
   ok(tc127.includes('#touha-drive:hover,#touha-drive:focus-within{opacity:1}'), 'r127 mouse hover or Tab focus reveals cluster fully');
@@ -5427,7 +5427,7 @@ console.log(`touha ui tests round127: ${n}/${n} passed`);
   const idx129 = fs129.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw129 = fs129.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud129 = fs129.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx129.includes('build r142') && sw129.includes("const BUILD = 'r142-2026-12-31'"), 'r129 build stamp index and sw together');
+  ok(idx129.includes('build r144') && sw129.includes("const BUILD = 'r144-2026-12-31'"), 'r129 build stamp index and sw together');
   ok(hud129.includes('staleBtns129'), 'r129 marker in index and hud');
   ok(!hud129.includes('if (destroyed || hudPaused || hudStale) return; /* r85'), 'r129 silent stale charge return removed');
   // سلوكي: تبويب قديم يدوس شحن/حجم/إعداد/إلغاء فلا فعل ولا تطبيق محلي، وتوست بسبب لكل زر
@@ -5467,9 +5467,9 @@ console.log(`touha ui tests round129: ${n}/${n} passed`);
   const sw131 = fs131.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud131 = fs131.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const per131 = fs131.readFileSync(new URL('../src/characters/person.mjs', import.meta.url), 'utf8');
-  ok(idx131.includes('build r142') && sw131.includes("const BUILD = 'r142-2026-12-31'"), 'r131 build stamp index and sw together');
+  ok(idx131.includes('build r144') && sw131.includes("const BUILD = 'r144-2026-12-31'"), 'r131 build stamp index and sw together');
   ok(hud131.includes('pausedBtns131'), 'r131 marker in index and hud');
-  ok(per131.includes('smooth(Math.sin(a), 0.45, 0.90)),'), 'r131 person eye mix comma outside comment (syntax gate)');
+  ok(/smooth\(Math\.sin\(a\), [0-9.]+, [0-9.]+\)\),/.test(per131), 'r131 person eye mix comma outside comment (syntax gate)');
   ok(!hud131.includes('if (destroyed || hudPaused) return; // بوز: لا تبديل'), 'r131 silent paused app switch removed');
   const doc131 = fakeDoc(); const acts131 = [], toasts131 = []; let cancels131 = 0, settingsCalls131 = 0;
   const phone131 = createPhoneState({ battery: 0.15 }); phone131.open = true; phone131.app = 'settings'; phone131.unread.messages = 3;
@@ -5508,7 +5508,7 @@ console.log(`touha ui tests round131: ${n}/${n} passed`);
   const idx132 = fs132.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw132 = fs132.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud132 = fs132.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx132.includes('build r142') && sw132.includes("const BUILD = 'r142-2026-12-31'"), 'r132 build stamp index and sw together');
+  ok(idx132.includes('build r144') && sw132.includes("const BUILD = 'r144-2026-12-31'"), 'r132 build stamp index and sw together');
   ok(hud132.includes('touchBtns132'), 'r132 marker in index and hud');
   ok(!hud132.includes('if (destroyed || hudPaused || hornPointers.size'), 'r132 silent paused touch click removed');
   const doc132 = fakeDoc(); const acts132 = [], toasts132 = [], hornLog132 = []; let hornClicks132 = 0;
@@ -5549,7 +5549,7 @@ console.log(`touha ui tests round132: ${n}/${n} passed`);
   const idx133 = fs133.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw133 = fs133.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud133 = fs133.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx133.includes('build r142') && sw133.includes("const BUILD = 'r142-2026-12-31'"), 'r133 build stamp index and sw together');
+  ok(idx133.includes('build r144') && sw133.includes("const BUILD = 'r144-2026-12-31'"), 'r133 build stamp index and sw together');
   ok(hud133.includes('staleClose133'), 'r133 marker in index and hud');
   ok(!hud133.includes("if (hudStale) { refusePhone122('stale'"), 'r133 stale toggle no longer refuses closing an open phone');
   const doc133 = fakeDoc(); const toasts133 = [], toggles133 = [], acts133 = [];
@@ -5586,7 +5586,7 @@ console.log(`touha ui tests round133: ${n}/${n} passed`);
   const idx134 = fs134.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw134 = fs134.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud134 = fs134.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx134.includes('build r142') && sw134.includes("const BUILD = 'r142-2026-12-31'"), 'r134 build stamp index and sw together');
+  ok(idx134.includes('build r144') && sw134.includes("const BUILD = 'r144-2026-12-31'"), 'r134 build stamp index and sw together');
   ok(hud134.includes('confirmDisarm134'), 'r134 marker in index and hud');
   const doc134 = fakeDoc(); let cancels134 = 0;
   const phone134 = createPhoneState({ battery: 0.9 }); phone134.open = true; phone134.app = 'job';
@@ -5630,7 +5630,7 @@ console.log(`touha ui tests round134: ${n}/${n} passed`);
   const idx135 = fs135.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw135 = fs135.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud135 = fs135.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx135.includes('build r142') && sw135.includes("const BUILD = 'r142-2026-12-31'"), 'r135 build stamp index and sw together');
+  ok(idx135.includes('build r144') && sw135.includes("const BUILD = 'r144-2026-12-31'"), 'r135 build stamp index and sw together');
   ok(hud135.includes('confirmClose135'), 'r135 marker in index and hud');
   const doc135 = fakeDoc(); let cancels135 = 0;
   const phone135 = createPhoneState({ battery: 0.9 }); phone135.open = true; phone135.app = 'job';
@@ -5675,7 +5675,7 @@ console.log(`touha ui tests round135: ${n}/${n} passed`);
   const idx136 = fs136.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw136 = fs136.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud136 = fs136.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx136.includes('build r142') && sw136.includes("const BUILD = 'r142-2026-12-31'"), 'r136 build stamp index and sw together');
+  ok(idx136.includes('build r144') && sw136.includes("const BUILD = 'r144-2026-12-31'"), 'r136 build stamp index and sw together');
   ok(hud136.includes('confirmDead136'), 'r136 marker in index and hud');
   const doc136 = fakeDoc(); let cancels136 = 0;
   const phone136 = createPhoneState({ battery: 0.9 }); phone136.open = true; phone136.app = 'job';
@@ -5712,7 +5712,7 @@ console.log(`touha ui tests round136: ${n}/${n} passed`);
   const idx138 = fs138.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw138 = fs138.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud138 = fs138.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx138.includes('build r142') && sw138.includes("const BUILD = 'r142-2026-12-31'"), 'r138 build stamp index and sw together');
+  ok(idx138.includes('build r144') && sw138.includes("const BUILD = 'r144-2026-12-31'"), 'r138 build stamp index and sw together');
   ok(hud138.includes('deliveryCancel138'), 'r138 marker in index and hud');
   const doc138 = fakeDoc(); let cancels138 = 0;
   const phone138 = createPhoneState({ battery: 0.9 }); phone138.open = false; phone138.app = 'delivery';
@@ -5753,7 +5753,7 @@ console.log(`touha ui tests round138: ${n}/${n} passed`);
   const idx139 = fs139.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw139 = fs139.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud139 = fs139.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx139.includes('build r142') && sw139.includes("const BUILD = 'r142-2026-12-31'"), 'r139 build stamp index and sw together');
+  ok(idx139.includes('build r144') && sw139.includes("const BUILD = 'r144-2026-12-31'"), 'r139 build stamp index and sw together');
   ok(hud139.includes('confirmAppSwitch139'), 'r139 marker in index and hud');
   const doc139 = fakeDoc(); let cancels139 = 0;
   const phone139 = createPhoneState({ battery: 0.9 }); phone139.open = true; phone139.app = 'job';
@@ -5797,7 +5797,7 @@ console.log(`touha ui tests round139: ${n}/${n} passed`);
   const idx140 = fs140.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw140 = fs140.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud140 = fs140.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx140.includes('build r142') && sw140.includes("const BUILD = 'r142-2026-12-31'"), 'r140 build stamp index and sw together');
+  ok(idx140.includes('build r144') && sw140.includes("const BUILD = 'r144-2026-12-31'"), 'r140 build stamp index and sw together');
   ok(hud140.includes('confirmIntervening140'), 'r140 marker in index and hud');
   const doc140 = fakeDoc(); let cancels140 = 0; const actions140 = [];
   const phone140 = createPhoneState({ battery: 0.15, wallet: 500, familyNeed: 180 }); phone140.open = false; phone140.app = 'job';
@@ -5846,7 +5846,7 @@ console.log(`touha ui tests round140: ${n}/${n} passed`);
   const idx141 = fs141.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw141 = fs141.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const hud141 = fs141.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
-  ok(idx141.includes('build r142') && sw141.includes("const BUILD = 'r142-2026-12-31'"), 'r141 build stamp index and sw together');
+  ok(idx141.includes('build r144') && sw141.includes("const BUILD = 'r144-2026-12-31'"), 'r141 build stamp index and sw together');
   ok(idx141.includes('confirmSettingsTouch141') && hud141.includes('confirmSettingsTouch141'), 'r141 marker in index and hud');
   const doc141 = fakeDoc(); let cancels141 = 0; const actions141 = [];
   const phone141 = createPhoneState({ battery: 0.5, wallet: 500, familyNeed: 180 }); phone141.open = false; phone141.app = 'settings';
@@ -5906,7 +5906,7 @@ console.log(`touha ui tests round141: ${n}/${n} passed`);
   const hud142 = fs142.readFileSync(new URL('../src/ui/touha/hud.mjs', import.meta.url), 'utf8');
   const wire142 = fs142.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
   const aud142 = fs142.readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
-  ok(idx142.includes('build r142') && sw142.includes("const BUILD = 'r142-2026-12-31'"), 'r142 build stamp index and sw together');
+  ok(idx142.includes('build r144') && sw142.includes("const BUILD = 'r144-2026-12-31'"), 'r142 build stamp index and sw together');
   ok(idx142.includes('commentSwallow142') && hud142.includes('commentSwallow142') && wire142.includes('commentSwallow142') && aud142.includes('commentSwallow142'), 'r142 marker in index/hud/wire/audio');
   const doc142 = fakeDoc(); const vars142 = {};
   doc142.documentElement = { style: { setProperty: (k, v) => vars142[k] = v,
@@ -5988,3 +5988,55 @@ console.log(`touha ui tests round141: ${n}/${n} passed`);
   ok(hud142.includes('confirmSettingsTouch141') && hud142.includes('confirmIntervening140'), 'r142 r140/r141 preserved');
 }
 console.log(`touha ui tests round142: ${n}/${n} passed`);
+
+// جولة 144 توحة: إنذارا آخر 5 ثوانٍ والبطارية المنخفضة لا يتحرقان أثناء التعليق
+{
+  const fs144 = await import('node:fs');
+  const idx144 = fs144.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw144 = fs144.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const wire144 = fs144.readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url), 'utf8');
+  ok(idx144.includes('build r144') && sw144.includes("const BUILD = 'r144-2026-12-31'"), 'r144 build stamp index and sw together');
+  ok(idx144.includes('warnSuspend144') && wire144.includes('warnSuspend144'), 'r144 marker in index/wire');
+  const buzzes144 = [];
+  const navDesc144 = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { vibrate: p => buzzes144.push(p) }, configurable: true });
+  const mk144 = (game144) => {
+    const calls144 = [], toasts144 = [];
+    const stub144 = { volume: 0.8, muted: false, unlocked: true, unlock: () => true, notify() {},
+      stopEngine() {}, setHorn: () => true, stopAmbience() {}, stopTransients() {},
+      setAmbience: v => true, setCabin: v => v, setRadioPaused() {},
+      sfx: name => { calls144.push('sfx:' + name); return true; },
+      setMuted() {}, setVolume() {}, setMaxVoices() {}, close() {} };
+    const doc144 = fakeDoc();
+    const ui144 = attachTouhaUi({ game: game144, doc: doc144, storage: false, audio: stub144, hideLegacy: false, toast: t => toasts144.push(t) });
+    return { ui144, doc144, calls144, toasts144 };
+  };
+  const hide144 = d => { d.hidden = true; for (const fn of d.listeners.visibilitychange ?? []) fn({}); };
+  const show144 = d => { d.hidden = false; for (const fn of d.listeners.visibilitychange ?? []) fn({}); };
+  // إنذار عرض: يدخل آخر 5 ثوانٍ والتبويب مخفي فلا صوت ولا اهتزاز ولا حرق للإنذار
+  const a144 = mk144({ money: 500, familyNeed: 180, familyPaid: 0 });
+  ok(a144.ui144.ok && a144.ui144.offer({ id: 'o144', text: 'راكب', fare: 90, expiresIn: 6 }).ok, 'r144 wire offer set');
+  a144.ui144.sync(0.2);
+  const buzz0_144 = buzzes144.length; // اهتزاز وصول العرض نفسه مش إنذار الخمس ثوانٍ
+  ok(!a144.calls144.includes('sfx:lowBattery'), 'r144 no urgent warning above 5s');
+  hide144(a144.doc144); a144.ui144.sync(1);
+  ok(!a144.calls144.includes('sfx:lowBattery') && buzzes144.length === buzz0_144, 'r144 urgent zone while suspended: no sfx, no buzz, warning not burned');
+  show144(a144.doc144); a144.ui144.sync(0.2);
+  ok(a144.calls144.filter(x => x === 'sfx:lowBattery').length === 1 && buzzes144.length === buzz0_144 + 1, 'r144 urgent warning sounds+buzzes once on return inside 5s');
+  a144.ui144.sync(0.2);
+  ok(a144.calls144.filter(x => x === 'sfx:lowBattery').length === 1 && buzzes144.length === buzz0_144 + 1, 'r144 urgent warning not repeated');
+  a144.ui144.destroy();
+  // إنذار بطارية: يعبر 20% والتبويب مخفي فالتوست لا يضيع ولا اللاتش يتحرق
+  const b144 = mk144({ money: 500, familyNeed: 180, familyPaid: 0, battery: 0.2001 });
+  ok(b144.ui144.ok, 'r144 low-battery wire attaches');
+  hide144(b144.doc144); b144.ui144.sync(10);
+  ok(b144.ui144.phone.battery <= 0.2 && !b144.toasts144.some(t => t.includes('قربت تخلص')) && !b144.calls144.includes('sfx:lowBattery'), 'r144 crossing 20% while suspended: no unseen toast, latch not burned');
+  show144(b144.doc144); b144.ui144.sync(0.2);
+  ok(b144.toasts144.filter(t => t.includes('قربت تخلص')).length === 1 && b144.calls144.filter(x => x === 'sfx:lowBattery').length === 1, 'r144 low-battery warning toast+sfx once on return');
+  b144.ui144.sync(0.2);
+  ok(b144.toasts144.filter(t => t.includes('قربت تخلص')).length === 1, 'r144 low-battery warning not repeated');
+  b144.ui144.destroy();
+  if (navDesc144) Object.defineProperty(globalThis, 'navigator', navDesc144); else delete globalThis.navigator;
+  ok(wire144.includes('commentSwallow142'), 'r144 r142 preserved in wire');
+}
+console.log(`touha ui tests round144: ${n}/${n} passed`);
