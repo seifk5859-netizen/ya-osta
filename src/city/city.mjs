@@ -562,6 +562,38 @@ export function planDrainage() {
 }
 
 
+// لافتات أسماء شوارع (bm): لوحات مينا زرقاء مصرية باسم
+// الشارع بالعربي عند التقاطعات الـ25 ذات الإشارات
+// (محاور -120..120 خطوة 60). عمود واحد/تقاطع على ركن
+// الرصيف (+8.9,+8.9 من المركز: 1.9م بره الأسفلت 7،
+// بعيد عن منحدر الركن عند البردورة 7..7.3 وعن الزبرا
+// |إزاحة|<=6.3) عليه لوحتان متعامدتان 1.7x.32م على
+// ارتفاع مركز 2.62م: لوحة الشارع الرأسي موازية له
+// (تُقرأ من العرضي) ولوحة العرضي موازية له، وكل لوحة
+// بوجهي قراءة متقابلين فلا مرآة عربي. 10 أسماء حقيقية
+// (5 رأسية + 5 أفقية) في شريط أطلس جديد. نقية بلا rnd.
+export const STREET_NAMES = {
+  v: { '-120': 'شارع شبرا', '-60': 'شارع الجمهورية',
+    '0': 'شارع التحرير', '60': 'شارع رمسيس',
+    '120': 'شارع صلاح سالم' },
+  h: { '-120': 'شارع المعادي', '-60': 'شارع القصر العيني',
+    '0': 'شارع قصر النيل', '60': 'شارع الجامعة',
+    '120': 'شارع الهرم' } };
+export function planStreetNameSigns() {
+  const axes = [-120, -60, 0, 60, 120], signs = [];
+  axes.forEach((cx, vi) => axes.forEach((cz, hi) => {
+    signs.push({ cx, cz, x: cx + 8.9, z: cz + 8.9,
+      cornerOff: 8.9, plateW: 1.7, plateH: .32, plateY: 2.62,
+      poleH: 3.05, color: 0x123e8f,
+      plates: [
+        { axis: 'v', road: cx, name: STREET_NAMES.v[cx],
+          nameIdx: vi, faces: ['E', 'W'] },
+        { axis: 'h', road: cz, name: STREET_NAMES.h[cz],
+          nameIdx: 5 + hi, faces: ['S', 'N'] }] });
+  }));
+  return signs;
+}
+
 // مواقف ميكروباص مظللة (bb+bc): 30 موقفًا — الرئيسي x=0
 // (12)، العرضي z=60 (12)، ورصيف الكورنيش الجنوبي z=-170.4
 // (6، جهة المدينة فقط فلا تحجب النيل/البلاطة). كلها منتصفات
@@ -1854,6 +1886,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let speedBumps = 0, speedBumpModules = 0; // مطبات (bi)
   let bumpSigns = 0, bumpSignBoxes = 0; // لافتات مطب (bj)
   let manholes = 0, drainGrates = 0, drainageBoxes = 0; // بالوعات/تصريف (bk)
+  let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0; // لافتات أسماء (bm)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -4056,7 +4089,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // خلية/خط: -25% بكسلات (~5.3MiB GPU مع mips)، صفر مثلثات/draw.
     const bladeSlot = new Map([...BLADE_KINDS].map((k, slot) => [k, slot]));
     const compactIdx = idx => idx === 22 ? 18 : idx;
-    const signCv = makeCanvas(2048, 2048); // bf: +شريط سفلي 512px لأسماء المحطات
+    const signCv = makeCanvas(2048, 2560); // bm: +شريط 512px لأسماء الشوارع تحت شريط المحطات bf
     let signAtlas = null;
     if (signCv) { const g = signCv.g;
       for (let i = 0; i < SHOPS.length; i++) { const shop = SHOPS[i];
@@ -4143,6 +4176,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.font = 'bold 11px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.fillText(st.routeDest, x0 + 205, y0 + 58, 400);
       });
+      // أسماء الشوارع (bm): شريط y2048..2560 خلايا 512x96
+      // (4/صف، 10 أسماء في 3 صفوف) مينا أزرق مصري #123e8f
+      // بإطار أبيض داخلي واسم عربي أبيض عريض، نسبة خلية
+      // 5.33 = نسبة اللوحة 1.7/.32 فلا تشوّه حروف.
+      const streetNames = [...Object.values(STREET_NAMES.v),
+        ...Object.values(STREET_NAMES.h)];
+      streetNames.forEach((nm, i) => {
+        const x0 = (i % 4) * 512, y0 = 2048 + Math.floor(i / 4) * 96;
+        g.fillStyle = '#123e8f'; g.fillRect(x0, y0, 512, 96);
+        g.strokeStyle = '#f4f1e6'; g.lineWidth = 5;
+        g.strokeRect(x0 + 9, y0 + 9, 494, 78);
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 50px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(nm, x0 + 256, y0 + 51, 470);
+      });
       signAtlas = finishCanvas(THREE, signCv.c);
     }
     const base = new THREE.BoxGeometry(1, 1, 1);
@@ -4190,14 +4239,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       mtx.compose(new THREE.Vector3(sg.x, sg.y, sg.z), q,
         new THREE.Vector3(sg.w, sg.h, sg.thickness));
       const cIdx = compactIdx(shopIdx);
-      const u0 = (cIdx % 2) / 2, vTop = 1 - Math.floor(cIdx / 2) / 16; // bf: 128/2048
+      const u0 = (cIdx % 2) / 2, vTop = 1 - Math.floor(cIdx / 2) / 20; // bm: 128/2560
       for (let i = 0; i < bp.count; i++) {
         v3.fromBufferAttribute(bp, i).applyMatrix4(mtx); pos.push(v3.x, v3.y, v3.z);
         const n = new THREE.Vector3(bn.getX(i), bn.getY(i), bn.getZ(i)).applyQuaternion(q);
         nor.push(n.x, n.y, n.z);
         night.push(bn.getZ(i) > .5 ? nightF : 0); // وجه القراءة بس يتوهج؛ الجوانب والظهر مطفية
         if (bn.getZ(i) > .5) { // وجه +z المحلي = وجه اليافطة نحو الشارع (نفس معيار الزجاج)
-          uv.push(u0 + (.01 + bu.getX(i) * .98) / 2, vTop - (.01 + (1 - bu.getY(i)) * .98) / 16); // هامش UV ضد تسرب الصف المجاور
+          uv.push(u0 + (.01 + bu.getX(i) * .98) / 2, vTop - (.01 + (1 - bu.getY(i)) * .98) / 20); // هامش UV ضد تسرب الصف المجاور
           col.push(tint[0], tint[1], tint[2]);
         } else { // جوانب/ظهر: لون خلفية الخلية مخفوتًا لا حافة مشبعة
           uv.push(u0 + .004, vTop - .004); col.push(.55, .53, .51);
@@ -4232,7 +4281,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const endU = sg.w / 2 + .02; // عند طرف اليافطة الأفقية
         const cx = sg.x + tan[0] * endU + dir[0] * .29;
         const cz = sg.z + tan[1] * endU + dir[1] * .29;
-        const bu0 = bladeSlot.get(sg.kind) / 8, bvTop = 3 / 8; // bf: 1-1280/2048
+        const bu0 = bladeSlot.get(sg.kind) / 8, bvTop = 1 / 2; // bm: 1-1280/2560
         const qb = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[sg.face] + Math.PI / 2);
         const boxes = [
@@ -4249,7 +4298,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             night.push(bx.blade && Math.abs(bn.getZ(i)) > .5 ? nightF : 0); // الذراع والحواف مطفية
             if (bx.blade && Math.abs(bn.getZ(i)) > .5) { // وجها القراءة على الرصيف
               const uu = bu.getX(i); // UV الصندوق غير معكوسة أصلًا على -z؛ القلب كان يصنع المرآة (سماح 14:00)
-              uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 8); // 256/2048
+              uv.push(bu0 + (.01 + uu * .98) / 8, bvTop - (.01 + (1 - bu.getY(i)) * .98) / 10); // 256/2560
               col.push(tint[0], tint[1], tint[2]);
             } else {
               uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
@@ -4287,9 +4336,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         night.push(bn.getZ(i) > .5 ? 1 : 0);
         if (bn.getZ(i) > .5) {
           uv.push(6 / 8 + (.01 + bu.getX(i) * .98) / 8,
-            3 / 8 - (.01 + (1 - bu.getY(i)) * .98) / 8); // bf أطلس 2048
+            1 / 2 - (.01 + (1 - bu.getY(i)) * .98) / 10); // bm أطلس 2560
           col.push(1, 1, 1);
-        } else { uv.push(.754, .371); col.push(.4, .38, .36); } // داخل خلية مستشفى bf
+        } else { uv.push(.754, .49); col.push(.4, .38, .36); } // داخل خلية مستشفى bm
       }
       for (let i = 0; i < bi.count; i++) {
         if (Math.floor(i / 6) !== 4) continue;
@@ -4311,7 +4360,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const bz = st.axis === 'v' ? st.z : st.z + st.side * -.96;
       mtx.compose(new THREE.Vector3(bx, st.roofY - .14, bz), q,
         new THREE.Vector3(3.4, .42, .02));
-      const u0 = (i % 4) / 4, vTop = 1 - (1536 + Math.floor(i / 4) * 64) / 2048;
+      const u0 = (i % 4) / 4, vTop = 1 - (1536 + Math.floor(i / 4) * 64) / 2560;
       for (let k = 0; k < bp.count; k++) {
         v3.fromBufferAttribute(bp, k).applyMatrix4(mtx);
         pos.push(v3.x, v3.y, v3.z);
@@ -4321,7 +4370,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         night.push(bn.getZ(k) > .5 ? 1 : 0);
         if (bn.getZ(k) > .5) {
           uv.push(u0 + (.005 + bu.getX(k) * .99) / 4,
-            vTop - (.01 + (1 - bu.getY(k)) * .98) / 32); // 64/2048
+            vTop - (.01 + (1 - bu.getY(k)) * .98) / 40); // 64/2560
           col.push(1, 1, 1);
         } else { uv.push(u0 + .002, vTop - .002); col.push(.4, .38, .36); }
       }
@@ -4331,6 +4380,42 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
     });
+    // وجوه قراءة لافتات أسماء الشوارع (bm): 4 وجوه/تقاطع
+    // (لوحتان متعامدتان × وجهين متقابلين، كل وجه من خليته
+    // 512x96 في شريط y2048) في signsMesh نفسه: +0 draw
+    // calls و+8 مثلثات/تقاطع. اللوحة الرأسية وجها E/W على
+    // x=العمود±.035 والأفقية S/N على z=العمود±.035، ملاصقة
+    // لظهرَي اللوحتين trim الأزرقين تحت.
+    for (const sg of planStreetNameSigns()) {
+      for (const pl of sg.plates) for (const face of pl.faces) {
+        const q = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), ryOf[face]);
+        const fx = pl.axis === 'v' ? sg.x + (face === 'E' ? .035 : -.035) : sg.x;
+        const fz = pl.axis === 'h' ? sg.z + (face === 'S' ? .035 : -.035) : sg.z;
+        mtx.compose(new THREE.Vector3(fx, sg.plateY, fz), q,
+          new THREE.Vector3(sg.plateW, sg.plateH, .02));
+        const u0 = (pl.nameIdx % 4) / 4;
+        const vTop = 1 - (2048 + Math.floor(pl.nameIdx / 4) * 96) / 2560;
+        for (let k = 0; k < bp.count; k++) {
+          v3.fromBufferAttribute(bp, k).applyMatrix4(mtx);
+          pos.push(v3.x, v3.y, v3.z);
+          const n = new THREE.Vector3(bn.getX(k), bn.getY(k), bn.getZ(k))
+            .applyQuaternion(q);
+          nor.push(n.x, n.y, n.z);
+          night.push(bn.getZ(k) > .5 ? 1 : 0);
+          if (bn.getZ(k) > .5) {
+            uv.push(u0 + (.005 + bu.getX(k) * .99) / 4,
+              vTop - (.01 + (1 - bu.getY(k)) * .98) * 96 / 2560);
+            col.push(1, 1, 1);
+          } else { uv.push(u0 + .002, vTop - .002); col.push(.1, .2, .45); }
+        }
+        for (let k = 0; k < bi.count; k++) {
+          if (Math.floor(k / 6) !== 4) continue;
+          idxKeep.push(bi.getX(k) + vBase);
+        }
+        vBase += bp.count; streetNameFaces++;
+      }
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -4355,7 +4440,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
-    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 16 + 4 + bladeCount * 24 + 60); // +60 وجوه أسماء محطات bf // -8/محل ويافطة جامع مؤطرة، +2 لوحة مستشفى
+    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 16 + 4 + bladeCount * 24 + 60 + 200); // +60 محطات bf +200 وجوه أسماء شوارع bm (100 وجه×2)
     lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
@@ -5118,6 +5203,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
   }
 
+  // أعمدة وظهرا لافتات أسماء الشوارع (bm) في trim القائم:
+  // +0 draw calls. 5 صناديق/تقاطع × 25 = 125: قاعدة، عمود
+  // مجلفن 3.05م، ظهرا لوحتين زرقاوين متعامدتين (سمك .05م
+  // فوجها القراءة عند ±.035 داخل السمك لا يطفوان)، وكرة
+  // قمة. بلا مصدّمات (ركن رصيف بره الأسفلت).
+  for (const sg of planStreetNameSigns()) {
+    const galv = new THREE.Color(0x8a9299), blue = new THREE.Color(sg.color);
+    const B = (x, y, z, sx, sy, sz, color) => {
+      pushTrim(M(x, y, z, sx, sy, sz), color); streetNameBoxes++; };
+    B(sg.x, .09, sg.z, .34, .18, .34, galv);            // قاعدة
+    B(sg.x, sg.poleH / 2, sg.z, .09, sg.poleH, .09, galv); // عمود
+    B(sg.x, sg.plateY, sg.z, .05, sg.plateH + .04, sg.plateW + .04, blue); // ظهر رأسي
+    B(sg.x, sg.plateY, sg.z, sg.plateW + .04, sg.plateH + .04, .05, blue); // ظهر أفقي
+    B(sg.x, sg.poleH + .05, sg.z, .14, .1, .14, blue);  // قمة
+    streetNameSigns++;
+  }
+
   // مواقف الميكروباص في trim القائم نفسه: صفر draw calls جديدة،
   // 15 صندوقًا/موقف × 30 = 450 صندوقًا، بلا مصدّمات (الرصيف
   // نفسه محجوب بحافة الأسفلت عن العربية، والبطل يمر). إحداثيات
@@ -5805,7 +5907,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // LOD Low وحده: quads سطح/جانبي الرفيع وحواف سمك اليفط
     // تسقط بـdrawRange (أرقام كاملة ترجع في medium/high).
     facadeLowDropQuads, facadeLowDropTris: facadeLowDropQuads * 2,
-    signLowDropTris, signAtlasPx: '2048x2048', stationNameSigns: 30, shopBayUv: 'physical', // bf أطلس ممدود +~5.3MiB GPU
+    signLowDropTris, signAtlasPx: '2048x2560', stationNameSigns: 30, shopBayUv: 'physical', // bm أطلس ممدود +~5.6MiB GPU فوق bf لقياس رفاعي
     // أعمدة/قوائم جوانب quad (pushPole فوق): 8 بدل 10/عمود في
     // كل الجودات، وحواف ذراع اليافطة العمودية داخل signLowDrop.
     poleQuadPoles, poleQuadTris: poleQuadPoles * 8,
@@ -5837,6 +5939,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     speedBumps, speedBumpModules, speedBumpTris: speedBumpModules * 20,
     bumpSigns, bumpSignBoxes, bumpSignTris: bumpSignBoxes * 10,
     manholes, drainGrates, drainageBoxes, drainageTris: drainageBoxes * 10,
+    streetNameSigns, streetNameBoxes, streetNameFaces,
+    streetNameTris: streetNameBoxes * 10 + streetNameFaces * 2,
     alleyDashes, towelQuads, foamQuads, lowSillQuads,
     entranceDetailQuads, entranceDetailTris: entranceDetailQuads * 2,
     // 18:00 مقبض زعنفة T لكل مدخل (وجه+زعنفة وجهين) وعدد صدور
