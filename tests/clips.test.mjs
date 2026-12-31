@@ -507,12 +507,12 @@ for (const name of ['sitIdle','driving']){
   assert.ok(Math.abs(p0.userData.bones.hips.position.y
     - p1.userData.bones.hips.position.y) < 0.02, 'fixing hips return');
   assert.ok(p0.userData.bones.hips.position.y > 0.85, 'fixing starts standing');
-  assert.ok(soleLMin > -0.01 && soleLMax < 0.015,
+  assert.ok(soleLMin > 0 && soleLMax < 0.015, // r253: كان -3مم في الطلوع (seq1221)
     `fixing support sole planted ${soleLMin}..${soleLMax}`);
   assert.ok(toeRMin > -0.01 && toeRMax < 0.015,
     `fixing kneel toe contact ${toeRMin}..${toeRMax}`);
   // r251 (seq1206): كانت تغوص -15.4مم عند t~0.38ث أول النزول
-  assert.ok(toeRAllMin > -0.001,
+  assert.ok(toeRAllMin > 0.001, // r253 أدنى كثيف +2.5مم
     `fixing toe never dips ${toeRAllMin}`);
   assert.ok(endSoleMax < 0.015, `fixing standing soles ${endSoleMax}`);
   // r249: ذروة سرعة الحوض الرأسية من إطارات الحوض نفسها —
