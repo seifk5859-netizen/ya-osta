@@ -1,4 +1,4 @@
-// r91 regression: Seif phone build r89 loader failed at 18% then recovered,
+// r92 regression: Seif phone build r89 loader failed at 18% then recovered,
 // and touch buttons stayed frozen/transparent after opening.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,6 +22,6 @@ assert.match(html, /try \{ step\(dt\); \} catch \(e\) \{ frameFault\('step', e\)
 assert.match(html, /frameFault\('slice', e\)/);
 assert.match(html, /frameFault\('render', e, true\)/);
 // Build stamps match.
-assert.match(html, /build r91/);
-assert.match(sw, /r91-2026-12-31/);
+assert.match(html, /build r92/);
+assert.match(sw, /r92-2026-12-31/);
 console.log('loader-freeze PASS');
