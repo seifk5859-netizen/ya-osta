@@ -77,7 +77,9 @@ export function idmAcceleration({ speed, cruise, gap = Infinity, leaderSpeed = 0
   const A = clamp(finite(aMax, 2.2), 0.1, 10), B = clamp(finite(brake, 3.0), 0.1, 12);
   const S0 = clamp(finite(s0, 2.0), 0, 10), T = clamp(finite(headway, 1.1), 0, 4);
   const free = 1 - Math.pow(v / v0, 4);
-  if (!Number.isFinite(gap)) return A * free;
+  // سقف الفرملة نفسه على الطريق الفاضي: سرعة أعلى بكتير من cruise (تهدئة لفة)
+  // كانت ترجع -100 م/ث² وقفة خاطفة بدل فرملة واقعية.
+  if (!Number.isFinite(gap)) return Math.max(-14, A * free);
   const g = Math.max(gap, 0.1);
   const dv = v - clamp(leaderSpeed, 0, 60);
   const sStar = S0 + v * T + (v * dv) / (2 * Math.sqrt(A * B));
@@ -151,20 +153,91 @@ const routeLength = (edge, info) => (info && !info.straight
  * أقرب قائد على مسار العربية: نفس الحافة (أو قوسها)، أو الخروج المختار
  * مسبقًا، بمسافة طريق حقيقية عبر اللفة. عربية في حارة معاكسة أو خروج
  * لفة تانية لا تفرملك فرملة وهمية.
+ *
+ * الاندماج في حارة الخروج حالة خاصة: اللي في حارة الخروج قبل نقطة
+ * الاندماج (exitS) جسمه واصل لنقطة الاندماج، واللي بيندمج عليها من
+ * تقاطع مش على حافتها ولا خروجها فمش باين لها أصلًا. من غير معالجة
+ * صريحة مركزان وصلا 0.64م عند اندماج يمين في كثافة 16 عربية. القاعدة:
+ * الملتزم على القوس ومتقدم بموضع اندماجه الفعلي له الأولوية واللي في
+ * الحارة يفرمل خلفه؛ واللي لسه قبل القوس يستنى بره الصندوق لو حارة
+ * الخروج مشغولة عند الاندماج، خصوصًا لو واقفة (طابور راجع).
  */
 function leaderGap(graph, vehicles, v, info) {
   let gap = Infinity, leaderSpeed = 0;
   const own = routePos(v), base = routeLength(v.edge, info);
   const exitS = info ? info.exitS : 0;
+  const myRemaining = info && !info.straight
+    ? (v.turn ? info.arcLength - v.turn.dist
+      : Math.max(0, info.entryS - v.s) + info.arcLength)
+    : null;
+  const consider = (g, speed) => {
+    if (g > -VEHICLE_LENGTH * 2 && g < gap) { gap = g; leaderSpeed = speed; }
+  };
   for (const o of vehicles) {
     if (o === v || !o.edge) continue;
-    let oPos = null;
-    if (o.edge.id === v.edge.id) oPos = routePos(o);
-    else if (v.nextEdge && o.edge.id === v.nextEdge.id)
-      oPos = base + (routePos(o) - exitS);
-    if (oPos === null || oPos <= own) continue;
-    const g = oPos - own - VEHICLE_LENGTH;
-    if (g > -VEHICLE_LENGTH && g < gap) { gap = g; leaderSpeed = o.speed; }
+    if (o.edge.id === v.edge.id) {
+      const oPos = routePos(o);
+      if (oPos > own) consider(oPos - own - VEHICLE_LENGTH, o.speed);
+      continue;
+    }
+    if (v.nextEdge && o.edge.id === v.nextEdge.id) {
+      const sO = routePos(o);
+      if (info && !info.straight && sO < exitS - VEHICLE_LENGTH) continue;
+      if (info && !info.straight && sO < exitS) {
+        const myEffS = exitS - myRemaining;
+        if (v.turn && o.speed >= 0.5 && sO <= myEffS) continue;
+        consider(base - own - VEHICLE_LENGTH, 0);
+        continue;
+      }
+      if (info && !info.straight && !v.turn && o.speed < 0.5
+          && sO < exitS + VEHICLE_LENGTH) {
+        consider(base - own - VEHICLE_LENGTH, 0);
+        continue;
+      }
+      const oPos = base + (sO - exitS);
+      if (oPos > own) consider(oPos - own - VEHICLE_LENGTH, o.speed);
+      continue;
+    }
+    if (o.nextEdge && o.nextEdge.id === v.edge.id && !v.turn) {
+      const infoO = turnInfo(graph, o.edge, o.nextEdge);
+      if (infoO && !infoO.straight) {
+        const remO = o.turn ? infoO.arcLength - o.turn.dist
+          : Math.max(0, infoO.entryS - o.s) + infoO.arcLength;
+        const effS = infoO.exitS - remO;
+        if (remO < 16 && effS > v.s - VEHICLE_LENGTH)
+          consider(effS - v.s - VEHICLE_LENGTH, o.speed);
+      }
+      continue;
+    }
+    if (o.nextEdge && v.nextEdge && o.nextEdge.id === v.nextEdge.id
+        && info && info.straight) {
+      const infoO = turnInfo(graph, o.edge, o.nextEdge);
+      if (infoO && !infoO.straight) {
+        const remO = o.turn ? infoO.arcLength - o.turn.dist
+          : Math.max(0, infoO.entryS - o.s) + infoO.arcLength;
+        const distV = (v.edge.length - v.s) + infoO.exitS;
+        const tO = remO / Math.max(o.speed, 0.8), tV = distV / Math.max(v.speed, 0.8);
+        if (remO < 18 && distV < 26 && (remO < distV || tO < tV - 0.3))
+          consider(Math.max((distV - remO) - VEHICLE_LENGTH, -VEHICLE_LENGTH), o.speed);
+      }
+      continue;
+    }
+    if (myRemaining !== null && o.nextEdge && v.nextEdge
+        && o.nextEdge.id === v.nextEdge.id) {
+      const infoO = turnInfo(graph, o.edge, o.nextEdge);
+      if (infoO && !infoO.straight) {
+        const remO = o.turn ? infoO.arcLength - o.turn.dist
+          : Math.max(0, infoO.entryS - o.s) + infoO.arcLength;
+        if (remO < myRemaining && remO < 18 && myRemaining < 22)
+          consider((myRemaining - remO) - VEHICLE_LENGTH, o.speed);
+      } else if (infoO && infoO.straight && !v.turn) {
+        const remO = (o.edge.length - o.s) + exitS;
+        const tO = remO / Math.max(o.speed, 0.8);
+        const tMe = myRemaining / Math.max(v.speed, 0.8);
+        if (remO < 28 && tO < tMe + 0.9)
+          consider((info.entryS - v.s) - VEHICLE_LENGTH / 2 - 1.8, 0);
+      }
+    }
   }
   return { gap, leaderSpeed };
 }
@@ -274,7 +347,9 @@ function yieldGap(graph, vehicles, v) {
   // يخضع للأولوية لأن نقطة التعارض ما زالت أمامه (إعفاء القوس كله كان يلغي
   // أي فرملة أولوية من لحظة بدء اللفة فتندمج العربيات في المخرج بلا انتظار).
   if (v.turn && v.turn.dist > v.turn.arcLength / 2) return Infinity;
-  if (v.yieldWait > 4) return Infinity; // جمود: اتحرك بحذر بدل وقوف أبدي
+  // جمود 4ث: اتحرك بحذر بدل وقوف أبدي، لكن إشغال الصندوق تحت يفضل مانعًا:
+  // اللي في الصندوق بيتحرك وبيخلص، فالانتظار له مش جمود دائري.
+  const deadlockBreak = v.yieldWait > 4;
   const myPath = nearPath(graph, v);
   let gap = Infinity;
   for (const o of vehicles) {
@@ -288,14 +363,46 @@ function yieldGap(graph, vehicles, v) {
       const hit = segCross(a, b);
       if (!hit) continue;
       const { dA: dMe, dB: dOther } = hit;
-      if (dMe > 16 || dOther < -VEHICLE_LENGTH || dOther > 22) continue;
+      if (dMe > 16 || dMe < -0.5 || dOther < -VEHICLE_LENGTH || dOther > 22) continue;
+      // إشغال الصندوق: عربية ملتزمة على قوس لفة في نفس التقاطع ومسارها
+      // قاطع مساري، أستنى قبل مدخل القوس/الصندوق لحد ما تخلص، بلا حساب
+      // توقيت. التوقيت وحده كان يسمح بدخول تانية لو الأولى اتأخرت في
+      // الصندوق خلف قائد (قياس كثافة: اختراق جسم 1.64م بين لفتي شمال
+      // متقابلتين). نفس الخروج استثناء: القائد/الاندماج يعالج التباعد.
+      const sameExit = o.nextEdge && v.nextEdge && o.nextEdge.id === v.nextEdge.id;
+      if (o.turn && o.edge.to === v.edge.to && !sameExit) {
+        const info = v.nextEdge && v.nextEdge.from === v.edge.to
+          ? turnInfo(graph, v.edge, v.nextEdge) : null;
+        const stopDist = info && !info.straight
+          ? info.entryS - v.s : (v.edge.length - 2 * LANE_OFFSET) - v.s;
+        const committed = info && !info.straight
+          ? stopDist <= 0.3 : stopDist <= VEHICLE_LENGTH / 2 + 0.6;
+        if (!committed) {
+          const stopAt = Math.min(stopDist, dMe - 1.2);
+          gap = Math.min(gap, Math.max(stopAt - VEHICLE_LENGTH / 2 - 0.6, 0.05));
+        }
+        continue;
+      }
+      if (deadlockBreak) continue;
       const tMe = dMe / Math.max(v.speed, 0.8);
       const tOther = Math.max(dOther, 0) / Math.max(o.speed, 0.8);
+      // أولوية بإخلاء: الوصول لنقطة القطع قبله بشوية مش كفاية لو جسمي لسه
+      // فيها لما يوصل. اللي هيدخل الصندوق الأول له الأولوية، والتعادل
+      // القريب يحسمه رقم الحافة فلا يقف الاتنين.
+      const entryTime = u => {
+        const inf = u.nextEdge && u.nextEdge.from === u.edge.to
+          ? turnInfo(graph, u.edge, u.nextEdge) : null;
+        const d = u.turn ? 0 : inf && !inf.straight
+          ? inf.entryS - u.s : (u.edge.length - 2 * LANE_OFFSET) - u.s;
+        return Math.max(d, 0) / Math.max(u.speed, 0.8);
+      };
+      const tEntryMe = entryTime(v), tEntryOther = entryTime(o);
       const otherFirst = dOther <= 0.5 || tOther < tMe - 0.25
-        || (Math.abs(tOther - tMe) <= 0.25 && o.edge.id < v.edge.id);
+        || (tOther < tMe + 0.9 && (tEntryOther < tEntryMe - 0.1
+          || (Math.abs(tEntryOther - tEntryMe) <= 0.1 && o.edge.id < v.edge.id)));
       if (!otherFirst) continue;
       if (dMe < 2.5 && v.speed > 2.5 && dOther > 0.5) continue; // ملتزم: كمّل
-      gap = Math.min(gap, Math.max(dMe - VEHICLE_LENGTH / 2 - 1.2, 0.05));
+      gap = Math.min(gap, Math.max(dMe - VEHICLE_LENGTH / 2 - 1.8, 0.05));
     }
   }
   return gap;
@@ -331,7 +438,18 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
     let gap = lead.gap, leaderSpeed = lead.leaderSpeed;
     if (obs.gap < gap) { gap = obs.gap; leaderSpeed = obs.leaderSpeed; }
     if (yld < gap) { gap = yld; leaderSpeed = 0; } // خط وقوف التقاطع ثابت
-    v.accel = idmAcceleration({ speed: v.speed, cruise: v.cruise, gap, leaderSpeed });
+    // تهدئة لفة: سرعة القوس حسب نصف قطره (يمين 3.4م أضيق من شمال 6.8م)،
+    // والاقتراب منها بفرملة مريحة 2.2 م/ث² بدل دخول الصندوق بسرعة الطريق.
+    // فرملة تهدئة أقوى من تسارع IDM العادي، وإلا سرعة دخول القوس تفضل
+    // أعلى من الهدف بحوالي الخمس طول الاقتراب.
+    let cruise = v.cruise;
+    if (info && !info.straight) {
+      const vTurn = info.uTurn ? 3.2 : info.side > 0 ? 4.2 : 5.6;
+      const dist = v.turn ? 0 : Math.max(0, info.entryS - v.s);
+      cruise = Math.min(v.cruise, Math.sqrt(vTurn * vTurn + 2 * 2.2 * dist));
+    }
+    v.accel = idmAcceleration({ speed: v.speed, cruise, gap, leaderSpeed,
+      aMax: cruise < v.speed ? 4.5 : 2.2 });
     return v.accel;
   });
   list.forEach((v, i) => {
