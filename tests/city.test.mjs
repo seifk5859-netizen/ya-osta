@@ -369,6 +369,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // سطحها وحده، فالعدد نزل 5454 ← 4668 بلا مثلثات جديدة في chunk.
   assert.equal(city.stats.shopBladePanelTopY, 3.15); // 17:00 يافطة عمودية خُفضت 10سم فلا تقصها العارضة (قاعها 3.22)
   assert.ok(city.stats.shopBladeArmTopY <= 3.195);
+  assert.ok(city.stats.shopBladeArmTip <= city.stats.shopBladePanelLen,
+    `blade arm tip ${city.stats.shopBladeArmTip} protrudes past panel ${city.stats.shopBladePanelLen}`); // 17:30 توحة seq1123
+  assert.ok(city.stats.shopBladeArmRoot < 0,
+    `blade arm root ${city.stats.shopBladeArmRoot} detached from facade`);
+  assert.equal(city.stats.shopBladeScrewsPerPanel, 4); // مسامير مرسومة في الأطلس، صفر مثلثات
   // 17:15 قُصّرت اللوحة 8سم: قاعها 2.43م = خلوص 2.25م فوق رصيف .18م،
   // فوق معيار المشاة 2.2م (كانت 2.17م، نقد توحة seq1109)
   assert.equal(city.stats.shopBladePanelBottomY, 2.43);
