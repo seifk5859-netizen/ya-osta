@@ -160,10 +160,6 @@
   .wheelHand{position:absolute;top:50%;width:34px;height:44px;margin-top:-22px;border-radius:16px 16px 20px 20px;background:linear-gradient(180deg,#e0ac82,#b97a4e);border:2px solid #6d4525;z-index:3;transition:transform .12s linear}
   #handL{left:-8px;transform-origin:calc(50% + 60px) 50%}#handR{right:-8px;transform-origin:calc(50% - 60px) 50%} /* r173 محور دوران الإيدين مركز الطارة بالضبط فلا تنفصل عن الطوق عند اللف */
   @media (max-width:640px){#wheelHud{width:104px;height:104px;bottom:calc(150px + env(safe-area-inset-bottom,0px))}#needle{height:34px}#handL{transform-origin:calc(50% + 43px) 50%}#handR{transform-origin:calc(50% - 43px) 50%}}
-  /* r174 seq874/891/893: كبسولة الغيار حرف واحد وسطر حالة صغير مقروء، لا برج نص ملفوف ولا أصفر على أبيض */
-  #gearVal{min-width:44px;text-align:center}
-  #gearState{display:block;font-size:11.5px;font-weight:800;line-height:1.35;color:#4e2600;background:#fff3;border-radius:8px;padding:1px 4px;margin-top:2px}
-  #gearState.warn{background:#ffd54f;color:#7f0000}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -479,8 +475,7 @@
 
 <!-- r84 شاشة تحميل حقيقية (سيف 2026-12-31): تقدم مربوط بمراحل bootPhase الفعلية وموارد الشبكة، زر بدء مقفول لحد الجاهزية، خطأ صريح وإعادة محاولة بدل شاشة سودا -->
 <div id="yaLoader" dir="rtl" role="dialog" aria-modal="true" aria-label="شاشة تحميل اللعبة" style="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#07111dcc,#07111df2),url('assets/textures/start-backdrop.webp') center/cover no-repeat #0b1622;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#fff">
-  <div class="ya-card" style="position:relative;overflow:hidden;background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
-    <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:22px;background:repeating-conic-gradient(#111 0% 25%,#ffd54f 0% 50%) 0 0/22px 22px"></div>
+  <div class="ya-card" style="background:#101c28f2;border:1px solid #ffd54f66;border-radius:24px;padding:26px 22px;width:min(480px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 18px 60px #000a">
     <svg class="ya-logo ya-logo-loader" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect x="4" y="4" width="88" height="88" rx="20" fill="#0e2233" stroke="#ffd54f" stroke-width="3"/><rect x="29" y="13" width="38" height="13" rx="6.5" fill="#ffb300"/><rect x="35" y="17" width="6" height="5" fill="#1a1200"/><rect x="45" y="17" width="6" height="5" fill="#1a1200"/><rect x="55" y="17" width="6" height="5" fill="#1a1200"/><circle cx="48" cy="49" r="14" fill="#ffd54f"/><path d="M14 67q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round"/><path d="M14 79q8.5-8 17 0t17 0 17 0 17 0" fill="none" stroke="#4dd0e1" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>
     <h1 style="margin:8px 0 4px;font-size:30px;color:#ffd54f">وردية بحر النور</h1>
     <span class="ya-temp">اسم مؤقت — لسه بنفحص الأسماء</span>
@@ -809,7 +804,7 @@
 </div>
 
 <div class="hud" id="dialogue" role="status" aria-live="polite"></div>
-<div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><div id="speedArc" aria-hidden="true"></div><div id="needle" aria-hidden="true"></div><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span><span id="gearState">محرك داير</span><div id="gearGate" aria-hidden="true"><i id="gearKnob"></i></div></div>
+<div class="hud" id="speed" role="img" aria-label="السرعة 0 كم/ساعة، الغيار D"><div id="speedArc" aria-hidden="true"></div><div id="needle" aria-hidden="true"></div><b id="speedVal">0</b><span>كم/ساعة · <i id="gearVal" style="font-style:normal;font-weight:800">D</i></span><div id="gearGate" aria-hidden="true"><i id="gearKnob"></i></div></div>
 <div id="wheelHud" aria-hidden="true"><div id="wheelRing"></div><div class="wheelHand" id="handL"></div><div class="wheelHand" id="handR"></div><div id="wheelHub">🚕</div></div>
 <canvas class="hud" id="minimap" width="264" height="264" role="img" aria-label="خريطة مصغرة تتبع موضعك وخط المسار للهدف"></canvas>
 
@@ -934,6 +929,7 @@ import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSec
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
 import { buildCar } from './src/vehicles/car_model.mjs';
+import { bumpPoseAt, createBumpState, stepBumpPose, bumpWheelTravel } from './src/vehicles/speed-bump.mjs'; // مطبات: ارتفاع عند العجل الأربع + سفر تعليق (تامر، رد seq874/891)
 import { buildTrafficVehicle, loadVehicleAtlas, trafficBodySpec } from './src/vehicles/traffic_bodies.mjs'; // أجسام أنواع الترافيك + أطلس AI webp (تامر seq484/466)
 import { MICROBUS_DOOR, boardingEligible, createBoardingPlan, sampleBoarding, shouldPlanStop, stopApproachCap } from './src/vehicles/microbus-boarding.mjs'; // وقفة ميكروباص: ركاب يركبون/ينزلون بصريًا للقريب بس
 import { buildLaneGraph, makeVehicle, planHostTraffic, stepTraffic, positionOnEdge, vehiclePosition, signalFor, signalBlink } from './src/roads/traffic.mjs'; // مرور تمارا: lane graph + IDM
@@ -1777,6 +1773,7 @@ function updateDoor(dt) {
    ولفة حقيقيين، يغذيان poseSit فلا راكب تمثال والمشوار شغال */
 const passengerMotion = { pitch: 0, roll: 0, prevSpeed: 0 };
 const playerBody = createBodyMotion(); // نابض جسم التاكسي: غوص فرملة/ميل ملف/هبوط حمل
+const playerBump = createBumpState(); // حالة طلوع المطبات بنابض (تامر)
 const ackOut = { left: 0, right: 0 }; // أكيرمان معاد استعماله: صفر تخصيص/فريم
 const bodyIn = { accel: 0, lateralAccel: 0, loadKg: 0, leanInto: false }; // مدخل نابض خدش واحد للتاكسي والمرور
 const seatPoseOpts = mesh => ({ seatHeight: BACK_SEAT.seatHeight,
@@ -3260,7 +3257,7 @@ function refreshHUD() {
   hudSet('energyBar', 'width', `${clamp(game.energy, 0, 100).toFixed(1)}%`); hudSet('energyBarWrap', 'aria', String(Math.round(clamp(game.energy, 0, 100))));
   hudSet('energyHud', 'text', `${Math.round(clamp(game.energy, 0, 100))}%`);
   hudSet('energyText', 'text', `${Math.round(clamp(game.energy, 0, 100))}% — ${game.energy > 55 ? 'تمام' : game.energy > 25 ? 'جعان شوية' : 'ميت من الجوع 😩'}`); // طاقة ظاهرة برقم لا حالة مخفية في الإعدادات
-  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (heroMode !== 'foot' && spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } /* footSpeed106 refreshHUD كان يكتب سرعة العربية المركونة فوق سرعة المشي كل 0.18ث فيتصارع العداد */ const gearTxt = heroMode === 'foot' ? '🚶' : (gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 || reverseIntent170 ? 'R' : 'D')) + (engineStalled || vehicle.fuelLiters <= 0 ? ' · محرك مطفي' : ' · محرك داير') + (gearboxMode === 'manual' && touch.clutch ? ' · دبرياش مدوس' : gearboxMode === 'manual' && clutchPulseS > 0 ? ' · دبرياش لحظي' : '') + (handbrakeOn ? ' · فرامل يد' : ''); /* r156 حالة المحرك/الدبرياش معلنة دايمًا: «داير» صريحة لا غياب «مطفي» */ /* gearState117 لعب رفاعي seq616: «✋ مطفي» كانت تخفي الغيار وتتقرأ فرامل يد مطفية وزرها منوّر أصفر، و🅿️ وحدها توفو محتمل؛ الغيار ظاهر دايمًا وكل حالة باسمها نصًا في العداد وaria واللوج */ if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; const gParts174 = gearTxt.split(' · '); hudSet('gearVal', 'text', gParts174[0]); const gs174 = $('gearState'); if (gs174) { gs174.textContent = gParts174.slice(1).join(' · ') || 'محرك داير'; gs174.className = heroMode !== 'foot' && (engineStalled || handbrakeOn) ? 'warn' : ''; } const gv117 = $('gearVal'); if (gv117) gv117.style.color = ''; const knob170 = $('gearKnob'); if (knob170) { const gp170 = heroMode === 'foot' ? [0,0] : gearboxMode === 'manual' ? ({'-1':[20,8],'0':[0,0],'1':[-20,-8],'2':[-20,8],'3':[0,-8],'4':[0,8],'5':[20,-8]}[String(manualGear)] || [0,0]) : (player.speed < -0.1 ? [20,8] : [20,-8]) /* r173 ريفرس في خانة سفلية يمين فاضية لا موضع الغيار التاني */; knob170.style.transform = `translate(${gp170[0]}px,${gp170[1]}px)`; } /* r170 عصاية فتيس مرسومة تتحرك مع الغيار فعلًا */ } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (heroMode !== 'foot' && spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } /* footSpeed106 اسم عداد العربية كان يمسح اسم سرعة المشي وهو على رجليه */ } { const nd172 = $('needle'); if (nd172) nd172.style.transform = `rotate(${-120 + Math.min(160, kmh) / 160 * 240}deg)`; /* r172 إبرة عداد حقيقية 0-160 */ const wh172 = $('wheelHud'); if (wh172) { wh172.style.display = heroMode === 'foot' ? 'none' : ''; const wd172 = -clamp(player.steer || 0, -1, 1) * 130; const wr172 = $('wheelRing'); if (wr172) wr172.style.transform = `rotate(${wd172}deg)`; const hl172 = $('handL'), hr172 = $('handR'); if (hl172) hl172.style.transform = `rotate(${wd172}deg)`; if (hr172) hr172.style.transform = `rotate(${wd172}deg)`; } /* r172 طارة HUD بإيدين 9-3 تلف مع التوجيه الفعلي */ }
+  const kmh = Math.round(Math.abs(player.speed) * 3.6); const spdTxt = (player.speed < -0.1 ? 'R ' : '') + kmh; if (heroMode !== 'foot' && spdTxt !== lastSpeedKmh) { lastSpeedKmh = spdTxt; hudSet('speedVal', 'text', spdTxt); } /* footSpeed106 refreshHUD كان يكتب سرعة العربية المركونة فوق سرعة المشي كل 0.18ث فيتصارع العداد */ const gearTxt = heroMode === 'foot' ? '🚶' : (gearboxMode === 'manual' ? (manualGear === -1 ? 'R' : manualGear === 0 ? 'N' : String(manualGear)) : (player.speed < -0.1 || reverseIntent170 ? 'R' : 'D')) + (engineStalled || vehicle.fuelLiters <= 0 ? ' · محرك مطفي' : ' · محرك داير') + (gearboxMode === 'manual' && touch.clutch ? ' · دبرياش مدوس' : gearboxMode === 'manual' && clutchPulseS > 0 ? ' · دبرياش لحظي' : '') + (handbrakeOn ? ' · فرامل يد' : ''); /* r156 حالة المحرك/الدبرياش معلنة دايمًا: «داير» صريحة لا غياب «مطفي» */ /* gearState117 لعب رفاعي seq616: «✋ مطفي» كانت تخفي الغيار وتتقرأ فرامل يد مطفية وزرها منوّر أصفر، و🅿️ وحدها توفو محتمل؛ الغيار ظاهر دايمًا وكل حالة باسمها نصًا في العداد وaria واللوج */ if (gearTxt !== lastGearTxt) { lastGearTxt = gearTxt; hudSet('gearVal', 'text', gearTxt); const gv117 = $('gearVal'); if (gv117) gv117.style.color = heroMode !== 'foot' && (engineStalled || handbrakeOn) ? '#ffd54f' : ''; const knob170 = $('gearKnob'); if (knob170) { const gp170 = heroMode === 'foot' ? [0,0] : gearboxMode === 'manual' ? ({'-1':[20,8],'0':[0,0],'1':[-20,-8],'2':[-20,8],'3':[0,-8],'4':[0,8],'5':[20,-8]}[String(manualGear)] || [0,0]) : (player.speed < -0.1 ? [20,8] : [20,-8]) /* r173 ريفرس في خانة سفلية يمين فاضية لا موضع الغيار التاني */; knob170.style.transform = `translate(${gp170[0]}px,${gp170[1]}px)`; } /* r170 عصاية فتيس مرسومة تتحرك مع الغيار فعلًا */ } { const spdAria105 = `السرعة ${spdTxt} كم/ساعة، الغيار ${gearTxt}`; if (heroMode !== 'foot' && spdAria105 !== lastSpeedAria105) { lastSpeedAria105 = spdAria105; $('speed').setAttribute('aria-label', spdAria105); } /* footSpeed106 اسم عداد العربية كان يمسح اسم سرعة المشي وهو على رجليه */ } { const nd172 = $('needle'); if (nd172) nd172.style.transform = `rotate(${-120 + Math.min(160, kmh) / 160 * 240}deg)`; /* r172 إبرة عداد حقيقية 0-160 */ const wh172 = $('wheelHud'); if (wh172) { wh172.style.display = heroMode === 'foot' ? 'none' : ''; const wd172 = -clamp(player.steer || 0, -1, 1) * 130; const wr172 = $('wheelRing'); if (wr172) wr172.style.transform = `rotate(${wd172}deg)`; const hl172 = $('handL'), hr172 = $('handR'); if (hl172) hl172.style.transform = `rotate(${wd172}deg)`; if (hr172) hr172.style.transform = `rotate(${wd172}deg)`; } /* r172 طارة HUD بإيدين 9-3 تلف مع التوجيه الفعلي */ }
   refreshStoryModes(); // speedAria105 اسم العداد كان يتكتب كل refreshHUD بلا حارس تغيّر عكس hudSet، كتابة DOM وقارئ شاشة على الفاضي اسم العداد يتزامن مع الرقم لا ثابت يكذب // مؤشر غيار دايمًا جنب العداد
 }
 
@@ -4058,7 +4055,8 @@ function step(dt) {
     stepVehicle(vehicle, { throttle: throttle1149, // أوتوماتيك لا يموت بغيار مانويل قديم
       reverse: brake && player.speed <= 0.35 && player.speed >= -0.35 && (gearboxMode !== 'manual' || manualGear === -1) && manualDrive ? 1 : 0, // r77 رجوع بعد الوقوف بس؛ رجوع سريع + فرامل = فرملة لا تسريع ريفرس
       brake: brake && (player.speed > 0.35 || player.speed < -0.35 || (gearboxMode === 'manual' && manualGear !== -1)) ? 0.8 : 0, // فرامل تمسك في المور/الأول وتوقف الريفرس السريع، والرجوع بس في R/أوتوماتيك من وقوف
-      handbrake: hand, steer: steerTarget }, dt);
+      handbrake: hand, steer: steerTarget,
+      grade: bumpPoseAt(player.pos.x, player.pos.z, player.heading, roadCenters, MEDIAN.avenueX).grade }, dt); // طلوع المطب يقاوم كمنحدر حقيقي
     if (fuelBefore156 > 0 && vehicle.fuelLiters <= 0 && !engineStalled) { engineStalled = true; slice?.sfx?.('stall'); toast('البنزين خلص والمحرك بطّل ⛽ انزل هات جركن من البنزينة'); } // التبطيل الوحيد: تانك فضي فعلًا
     if (gearboxMode === 'manual') { // سقف كل غيار + لفاته؛ المحرك يفضل داير واقفًا على الأول
       if (manualGear >= 1 && vehicle.speed > GEAR_CAPS[manualGear - 1]) vehicle.speed = Math.max(GEAR_CAPS[manualGear - 1], vehicle.speed - dt * 7); // فرملة موتور تدريجية لا قص سرعة لحظي عند تنزيل غيار
@@ -4140,9 +4138,17 @@ function step(dt) {
   bodyIn.lateralAccel = foot ? 0 : vehicle.lateralAccel;
   bodyIn.loadKg = vehicle.loadKg; bodyIn.leanInto = false;
   stepBodyMotion(playerBody, bodyIn, dt);
-  player.mesh.position.set(player.pos.x, playerBody.heave * .5, player.pos.z); // نصف الهبوط انضغاط كاوتش لا غرس عجل
+  { // المطبات (تامر seq874/891): كل عجلة تطلع على المطب بسفر تعليقها،
+    // والجسم يطلع ويميل بوزنه بنابض — قبل كده العربية كانت تعدي
+    // خلال صندوق المطب والعجل غائص 12سم
+    const bumpTarget = bumpPoseAt(player.pos.x, player.pos.z, player.heading, roadCenters, MEDIAN.avenueX);
+    stepBumpPose(playerBump, bumpTarget, dt);
+    player.mesh.userData.setWheelTravel?.(bumpWheelTravel(playerBump, bumpTarget));
+    window.__tamerBump = { heave: playerBump.heave, pitch: playerBump.pitch, roll: playerBump.roll, onBump: playerBump.onBump, max: playerBump.max };
+  }
+  player.mesh.position.set(player.pos.x, playerBody.heave * .75 + playerBump.heave, player.pos.z);
   player.mesh.rotation.order = 'YXZ';
-  player.mesh.rotation.set(playerBody.pitch, player.heading, playerBody.roll);
+  player.mesh.rotation.set(playerBody.pitch + playerBump.pitch, player.heading, playerBody.roll + playerBump.roll);
   for (const w of player.mesh.userData.wheels) w.rotation.x -= player.speed * dt / .33;
   { // أكيرمان: العجل الداخلي يلف أكتر من الخارجي فلا احتكاك جانبي في اللفة الضيقة
     ackermannAngles(player.steer * .42, 2.7, 1.6, ackOut);
@@ -4232,9 +4238,16 @@ function step(dt) {
       bodyIn.lateralAccel = yawRate * t.vehicle.speed;
       bodyIn.loadKg = 0; bodyIn.leanInto = t.type === 'motorcycle';
       stepBodyMotion(t._body, bodyIn, dt);
-      t.mesh.position.y = t._body.heave * .5;
+      // مطبات المرور كمان (تامر): عجل يطلع وجسم يميل، موتوسيكل بعجلتين
+      t._bump ??= createBumpState();
+      const bumpOpts = { halfWheelbaseM: clamp(t.halfLen * .58, .7, 1.9), halfTrackM: clamp(t.halfWidth * .85, .3, 1) };
+      const bumpTarget = bumpPoseAt(t.mesh.position.x, t.mesh.position.z, t.heading, roadCenters, MEDIAN.avenueX, bumpOpts);
+      stepBumpPose(t._bump, bumpTarget, dt);
+      const travel = bumpWheelTravel(t._bump, bumpTarget, bumpOpts);
+      t.mesh.userData.setWheelTravel?.(t.type === 'motorcycle' ? [bumpTarget.front, bumpTarget.rear].map((hgt, i) => Math.max(-.03, Math.min(.14, hgt - t._bump.heave - Math.sin(t._bump.pitch) * (i ? -bumpOpts.halfWheelbaseM : bumpOpts.halfWheelbaseM)))) : travel);
+      t.mesh.position.y = t._body.heave * .75 + t._bump.heave;
       t.mesh.rotation.order = 'YXZ';
-      t.mesh.rotation.set(t._body.pitch, t.heading, t._body.roll); }
+      t.mesh.rotation.set(t._body.pitch + t._bump.pitch, t.heading, t._body.roll + t._bump.roll); }
     { // صوت عبور عربية تعدي جنب البطل فعلًا: تقترب ثم تبعد بسرعة
       const pd = Math.hypot(t.mesh.position.x - actorX0, t.mesh.position.z - actorZ0);
       if (t._pd !== undefined && t._pd < 7 && pd >= t._pd && t.vehicle.speed > 9
@@ -5200,7 +5213,7 @@ function animateInner170() { // r170 جسم الفريم؛ الغلاف تحت �
     phoneMount.userData.setScreen(!!slice?.phoneOpen &&
       !(ph?.dead || (Number.isFinite(ph?.battery) && ph.battery <= 0.05))); }
   if (seatedHero.visible) {
-    if (vehicle.gear !== seatedLastGear) { seatedLastGear = vehicle.gear; if (gearboxMode === 'manual') seatedGearTimer = .55; } /* r174 إيد الفتيس للمانويل بس: الأوتوماتيك كان ينزّل الإيد للعصاية مع كل غيار تلقائي ويقبض على هوا */
+    if (vehicle.gear !== seatedLastGear) { seatedLastGear = vehicle.gear; seatedGearTimer = .55; }
     seatedGearTimer = Math.max(0, seatedGearTimer - dt);
     seatedGearT += clamp((seatedGearTimer > 0 ? 1 : 0) - seatedGearT, -dt * 5, dt * 5);
     poseHeroDrive(seatedHero, player.steer, seatedGearT, {
