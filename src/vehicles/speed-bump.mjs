@@ -280,3 +280,54 @@ export function stepBumpPose(state, target, dt) {
   state.max = target.max ?? 0;
   return state;
 }
+
+// r243: crossing fast finally costs something. Until now grade
+// resisted the climb and handed the energy back downhill, so a
+// 50 km/h crossing was free: no comfort loss, no damage, no speed
+// scrub — while Tamara's warning signs (seq1172) now tell the
+// player a bump is coming 18 m ahead. Severity is 0 at a crawl
+// (3.3 m/s ~ 12 km/h on the .14 city top; a loaded taxi crosses
+// slower than the 15 km/h first proposed) and saturates at
+// 12 m/s. Safe speed scales with 1/sqrt(height): vertical
+// acceleration grows with v^2*h for a given profile, so the .07
+// base step alone is gentler than the .14 top, but not twice as
+// gentle. Rates are PER METRE travelled on the bump, scaled by
+// contactFraction (mean contact / .07, so one axle fully on = 1,
+// a feathered clip = partial): the host multiplies by the metres
+// actually travelled this frame, so totals are frame-rate
+// independent and a car stopped on the crown pays nothing.
+// Calibrated by simulating the avenue crossing: comfort -2.5 at
+// 30 km/h and -8.2 at 50 (below a collision's -10, one fast bump
+// keeps five stars, repeated ones cost it), damage 0 up to
+// ~37 km/h then ~1.0 at 50, speed scrub 1.8% at 30 and 6% at 50
+// (suspension dissipation the grade model handed back for free).
+export const BUMP_IMPACT = Object.freeze({
+  safeMpsAtTop: 3.3, // ~12 km/h on the .14 m city top
+  topHeightM: 0.14,
+  saturateMps: 12, // severity 1 from ~43 km/h
+  comfortPerMeter: 4, // at severity 1, full contact
+  damagePerMeter: 0.5, // at severity 1, full contact
+  damageFromSeverity: 0.85, // damage only in the top severity band
+  scrubPerMeter: 0.03, // exponential speed decay rate at severity 1
+  encounterCapM: 4.5, // host: max charged metres per encounter
+});
+export function bumpImpactRate(speedMps, contactHeightM, contactFraction = 1) {
+  const zero = { severity: 0, comfortPerMeter: 0, damagePerMeter: 0, scrubPerMeter: 0 };
+  if (!Number.isFinite(speedMps) || !Number.isFinite(contactHeightM)
+    || !Number.isFinite(contactFraction) || contactHeightM <= 0) return zero;
+  const h = clamp(contactHeightM, 0.05, BUMP_IMPACT.topHeightM);
+  const safe = BUMP_IMPACT.safeMpsAtTop * Math.sqrt(BUMP_IMPACT.topHeightM / h);
+  const severity = clamp((Math.abs(speedMps) - safe)
+    / (BUMP_IMPACT.saturateMps - safe), 0, 1);
+  if (severity <= 0) return zero;
+  const frac = clamp(contactFraction, 0, 1);
+  const sev2 = severity * severity;
+  const dmgBand = clamp((severity - BUMP_IMPACT.damageFromSeverity)
+    / (1 - BUMP_IMPACT.damageFromSeverity), 0, 1);
+  return {
+    severity,
+    comfortPerMeter: BUMP_IMPACT.comfortPerMeter * sev2 * frac,
+    damagePerMeter: BUMP_IMPACT.damagePerMeter * dmgBand * dmgBand * frac,
+    scrubPerMeter: BUMP_IMPACT.scrubPerMeter * sev2 * frac,
+  };
+}
