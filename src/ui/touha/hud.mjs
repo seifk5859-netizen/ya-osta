@@ -38,7 +38,7 @@ export const TOUHA_HUD_CSS = `
 @media (max-height:420px){#touha-phone.tp-mounted{bottom:calc(184px + (var(--td-scale,1) - 1)*144px + env(safe-area-inset-bottom,0px));max-height:max(120px,calc(100dvh - 248px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}} /* r72 مثبت فوق صف المانويل الثالث لا فوق الدبرياش لا فوقها (مراجعة HUD r71) */
 body:has(#touha-phone.tp-mounted:not([hidden])) #top{visibility:hidden}
 body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}
-@media (max-width:640px) and (min-height:421px) and (max-height:560px){#touha-phone.tp-mounted{bottom:220px;max-height:140px}#touha-phone:not(.tp-mounted){max-height:146px}body:has(#touha-drive.td-manual):has(#touha-offer:not([hidden])) #top{visibility:hidden}} /* r280 مثبت/غير مثبت كانا يدفنان صف الغيار عند360x480 مانويل */
+@media (max-width:640px) and (min-height:421px) and (orientation:portrait) /* r291 قواعد بورتريه كانت تطبق على لاندسكيب 568x425 */ and (max-height:560px){#touha-phone.tp-mounted{bottom:220px;max-height:140px}#touha-phone:not(.tp-mounted){max-height:146px}body:has(#touha-drive.td-manual):has(#touha-offer:not([hidden])) #top{visibility:hidden}} /* r280 مثبت/غير مثبت كانا يدفنان صف الغيار عند360x480 مانويل */
 @media (max-height:420px) and (orientation:landscape){body:has(#touha-phone:not(.tp-mounted):not([hidden])) #touha-drive,body:has(#touha-phone:not(.tp-mounted):not([hidden])) #wheelHud{visibility:hidden}} /* r280 زر إرسال الموبايل غير المثبت كان مغطى بالتوجيه والطارة والدوسة توجّه بدل الإرسال */ /* r247 بانر العرض كان يدفن المثبت كله 184x160 عند360: قرار العرض أولى واللوحة ترجع بعده؛ r264 نسخة مكررة حرفيًا اتشالت */ /* r72 مثبت مفتوح لا يبتلع لوحة الفلوس/البنزين */
 #touha-phone.tp-mounted::before{content:'📱 على المثبت';display:block;font-size:12px;font-weight:800;opacity:.85;margin-bottom:4px}
 #touha-phone .tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -195,7 +195,7 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}
 #speed #gearGate b{font-size:11px;color:#fff8e1;text-shadow:0 1px 2px #000}
 #gearKnob{width:14px;height:14px;left:25px;top:10px;border:3px solid #fff3e0;box-shadow:0 3px 8px rgba(0,0,0,.75)}
 #gearState{font-size:12.5px;background:rgba(255,255,255,.62)}
-@media (max-width:640px) and (min-height:421px){
+@media (max-width:640px) and (min-height:421px) and (orientation:portrait) /* r291 قواعد بورتريه كانت تطبق على لاندسكيب 568x425 */{
  #start{align-items:flex-end;padding:0}
  #start .card{width:100%;max-width:100%;max-height:97dvh;border-radius:32px 32px 0 0;border-bottom:0;
   padding:46px 16px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -224,7 +224,7 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}
 @media (prefers-reduced-motion:reduce){#start .ya-mode{transition:none}#start .ya-mode:hover{transform:none}}
 /* r190 seq938: موبايل البطل والعروض مضغوطة — زر موبايل أصغر، لوحة300 بدل340،
    عرض/شريط مهمة تحت صف الهدف لا فوقه، وأزرار لمس48 بدل56. ديسكتوب بلا تغيير. */
-@media (max-width:640px) and (min-height:421px){
+@media (max-width:640px) and (min-height:421px) and (orientation:portrait) /* r291 قواعد بورتريه كانت تطبق على لاندسكيب 568x425 */{
  #touha-phone-btn{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));min-height:48px;min-width:48px;padding:8px 10px;font-size:14px;border-radius:12px}
  #touha-phone{top:calc(62px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:10px;border-radius:16px}
  #touha-offer,#touha-jobstrip,#touha-nav{top:calc(32px + 104px*var(--tp-text,1) + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none;padding:10px;border-radius:14px}
@@ -260,7 +260,7 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}
 #gearGate{background:#1a0f04 repeating-linear-gradient(90deg,transparent 0 calc(33.333% - 2px),rgba(255,213,79,.55) calc(33.333% - 2px) 33.333%)}
 #speed #gearGate b{font-size:12px;color:#fff8e1;text-shadow:0 1px 2px #000}
 #gearKnob{left:calc(50% - 8px);top:calc(50% - 8px);width:16px;height:16px;border:3px solid #fff8e1;box-shadow:0 0 0 3px rgba(255,143,0,.55),0 4px 10px rgba(0,0,0,.8)}
-@media (max-width:640px) and (min-height:421px){
+@media (max-width:640px) and (min-height:421px) and (orientation:portrait) /* r291 قواعد بورتريه كانت تطبق على لاندسكيب 568x425 */{
  #start{align-items:stretch;padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
  #start .card{width:100%;max-width:100%;height:100%;max-height:100%;border-radius:28px;border-bottom:3px solid #ffd54f;padding:38px 14px 14px;gap:8px}
  #start .card::before{height:20px;background-size:20px 20px}
@@ -340,7 +340,7 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}
  #touha-offer,#touha-jobstrip,#touha-nav{top:calc(84px + env(safe-area-inset-top,0px))}
  #objective{max-width:min(520px,calc(100vw - 560px))}
 }
-@media (max-width:640px) and (min-height:421px){
+@media (max-width:640px) and (min-height:421px) and (orientation:portrait) /* r291 قواعد بورتريه كانت تطبق على لاندسكيب 568x425 */{
  #objective{top:calc(120px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:auto;transform:none;width:min(150px,44vw);max-width:min(150px,44vw)}
  #touha-offer,#touha-jobstrip,#touha-nav{top:calc(184px + env(safe-area-inset-top,0px)) /* r234 تحت لوحة الفلوس فعلًا لا 132 راكبة عليها */;left:calc(166px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));width:auto;max-width:none;transform:none}
  #touha-jobstrip.td-below-offer{top:calc(300px + env(safe-area-inset-top,0px))}
@@ -364,7 +364,7 @@ body:has(#touha-offer:not([hidden])) #touha-phone.tp-mounted{visibility:hidden}
 #start .ya-mode h2{color:#fff8e1}
 #startBtn{min-height:72px;font-size:25px;font-weight:900;border:3px solid #fff8e1;border-bottom:7px solid #b25f00;border-radius:20px}
 #startBtn:active{transform:translateY(4px);border-bottom-width:3px}
-@media (max-width:640px) and (min-height:421px){
+@media (max-width:640px) and (min-height:421px) and (orientation:portrait) /* r291 قواعد بورتريه كانت تطبق على لاندسكيب 568x425 */{
  #start .ya-logo{width:60px;height:60px}
  #start h1{font-size:34px}
  #start .ya-mode h2{font-size:17px}
@@ -514,7 +514,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.className = cls; b.dataset.offer = accept ? 'accept' : 'decline';
-    b.addEventListener('click', () => respondUi(accept)); if (accept) acceptBtns.push(b);
+    b.addEventListener('click', e => { if (e.isTrusted === false) return; respondUi(accept); }); if (accept) acceptBtns.push(b); /* r291 نقرة اصطناعية كانت تقبل عرضًا */
     offerRow.appendChild(b);
   }
   const jobRow = doc.createElement('div'); jobRow.className = 'tp-offer'; jobRow.hidden = true;
@@ -566,7 +566,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   for (const [accept, label, cls] of [[true, '✅ اقبل', 'tp-accept'], [false, '❌ ارفض', 'tp-decline']]) {
     const b = doc.createElement('button');
     b.type = 'button'; b.textContent = label; b.className = cls; b.dataset.offer = accept ? 'accept' : 'decline';
-    b.addEventListener('click', () => respondUi(accept, false, true)); /* r149 بانر فيه التفاصيل فقبوله مش أعمى */ if (accept) acceptBtns.push(b);
+    b.addEventListener('click', e => { if (e.isTrusted === false) return; respondUi(accept, false, true); }); /* r149 بانر فيه التفاصيل فقبوله مش أعمى */ if (accept) acceptBtns.push(b);
     bannerRow.appendChild(b);
   }
   banner.append(bannerCount, bannerCountSr, bannerBar, bannerText, bannerRow);
@@ -580,7 +580,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (confirmCancel && confirmCancel.key === key && Date.now() - confirmCancel.at < 350) return; /* r224 تكرار Enter لا يؤكد الإلغاء */
     if (!confirmCancel || confirmCancel.key !== key || Date.now() - confirmCancel.at > 12000) { confirmCancel = { key, at: Date.now() }; stripCancel.textContent = 'متأكد؟ دوس تاني للإلغاء'; try { onToast?.('دوس «متأكد؟» تاني عشان تلغي الطلب — بلا خصم'); } catch {} jobCancel.textContent = 'متأكد؟ دوس تاني للإلغاء'; return; } // زرا الإلغاء متزامنان: تسليح واحد لا يلغي بضغطة على زر يبدو عاديًا
     confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; jobCancel.textContent = 'إلغاء الطلب الشغال'; try { onCancelJob?.(); } catch {} render(true); };
-  stripCancel.addEventListener('click', () => cancelUi(stripCancel)); jobCancel.addEventListener('click', () => cancelUi(jobCancel));
+  stripCancel.addEventListener('click', e => { if (e.isTrusted === false) return; cancelUi(stripCancel); }); jobCancel.addEventListener('click', e => { if (e.isTrusted === false) return; cancelUi(jobCancel); }); /* r291 نقرة اصطناعية كانت تلغي طلبًا */
   strip.append(stripText, stripCancel);
   // حبة هدف دائمة بره الموبايل: نفس setNav اللي المضيف بيبعته أصلًا، بلا توصيل جديد.
   // تختفي مع لوحة/بانر عرض/شريط طلب (منع ازدواج) وبلا nav تفضل مخفية فلا كسر للنسخة.
@@ -834,12 +834,12 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
         const smh = stripCap + 'px';
         if (strip.style.maxHeight !== smh) strip.style.maxHeight = smh;
         setTop(strip, vw <= 640 && vh > 420 && vh <= 667 ? '' : bh && Number.isFinite(bt) ? `${bt + bh + 8}px` : ''); } /* r264 موضع الشريط القصير من CSS فوق البانر، inline القديم كان يرجعه تحت الدواسات */
-      else { if (!banner.hidden && banner.dataset.side197) { if (banner.style.maxHeight !== '165px') banner.style.maxHeight = '165px'; } else if (!banner.hidden) { const bt187 = banner.offsetTop || 0; const cap187 = (win.innerWidth <= 640 && win.innerHeight > 420) ? `max(${win.innerHeight <= 560 ? 96 : 170}px,min(calc(100dvh - ${bt187 + 8}px - env(safe-area-inset-bottom,0px)),calc(100dvh - ${bt187}px - ${win.innerHeight <= 667 ? (playerSettings.gearbox === 'manual' ? 220 : 161) : (playerSettings.gearbox === 'manual' ? 300 : 241)}px - env(safe-area-inset-bottom,0px)) /* r285 سقف بانر بلا safe-area كان يدفن قبول/رفض تحت العنقود */)` /* r264 سقف منفرد بورتريه قصير بحجز عنقود فعلي وأرضية76 لا170 تدفن القبول */ /* r229 حجز 383 قديم: سقف94 أصغر من ثابت البانر112 */ : `max(94px,calc(100dvh - ${bt187 + (win.innerHeight <= 420 ? 141 : 8)}px - env(safe-area-inset-bottom,0px)))` /* r220 بانر لاندسكيب كان يركب أزرار اليمين وزر القبول 58×36: حجز عنقود 131+8 */; /* r195 بانر طويل/خط وصول 1.3 كان يركب رقم السرعة بورتريه: حجز العداد 186+132+8 */ if (banner.style.maxHeight !== cap187) banner.style.maxHeight = cap187; } else if (banner.style.maxHeight) banner.style.maxHeight = ''; if (strip.style.maxHeight) strip.style.maxHeight = ''; setTop(strip, ''); } /* r187 سقف البانر يتبع قمته الفعلية والموبايل مفتوح فلا تقع أزرار القبول تحت الشاشة */
+      else { if (!banner.hidden && banner.dataset.side197) { if (banner.style.maxHeight !== '165px') banner.style.maxHeight = '165px'; } else if (!banner.hidden) { const bt187 = banner.offsetTop || 0; const cap187 = (win.innerWidth <= 640 && win.innerHeight > 420) ? `max(${win.innerHeight <= 560 ? 96 : 170}px,min(calc(100dvh - ${bt187 + 8}px - env(safe-area-inset-bottom,0px)),calc(100dvh - ${bt187}px - ${win.innerHeight <= 667 ? (playerSettings.gearbox === 'manual' ? 272 : 213) : (playerSettings.gearbox === 'manual' ? 300 : 241)} /* r291 حجز البانر القصير بلا ارتفاع التوست/سبب الوقوف كان يوقعهما فوق عنقود الدواسات حتمًا */px - env(safe-area-inset-bottom,0px)) /* r285 سقف بانر بلا safe-area كان يدفن قبول/رفض تحت العنقود */)` /* r264 سقف منفرد بورتريه قصير بحجز عنقود فعلي وأرضية76 لا170 تدفن القبول */ /* r229 حجز 383 قديم: سقف94 أصغر من ثابت البانر112 */ : `max(94px,calc(100dvh - ${bt187 + (win.innerHeight <= 420 ? 141 : 8)}px - env(safe-area-inset-bottom,0px)))` /* r220 بانر لاندسكيب كان يركب أزرار اليمين وزر القبول 58×36: حجز عنقود 131+8 */; /* r195 بانر طويل/خط وصول 1.3 كان يركب رقم السرعة بورتريه: حجز العداد 186+132+8 */ if (banner.style.maxHeight !== cap187) banner.style.maxHeight = cap187; } else if (banner.style.maxHeight) banner.style.maxHeight = ''; if (strip.style.maxHeight) strip.style.maxHeight = ''; setTop(strip, ''); } /* r187 سقف البانر يتبع قمته الفعلية والموبايل مفتوح فلا تقع أزرار القبول تحت الشاشة */
       const objEl120 = objectiveElCache ??= doc.getElementById?.('objective'); const objVis120 = banner.hidden && strip.hidden && navPill.hidden && !(phone.open && !panel.hidden); const stackBottom116 = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, !navPill.hidden ? (navPill.offsetTop||0)+(navPill.offsetHeight||0)+8 : 0, phone.open && !panel.hidden ? (panel.offsetTop||64)+(panel.offsetHeight||0)+8 : 0, objVis120 && objEl120?.offsetHeight ? (objEl120.offsetTop||0)+objEl120.offsetHeight+8 : 0); // objStack120 الهدف الظاهر في التكديس المقاس: موبايلًا الهدف وسبب الوقوف كانا عند top120 في نفس العمود الشمال وسبب الوقوف z15 يغطي الهدف كله، والتوست عند 188 يركب أسفله؛ دلوقتي الاتنين تحت أسفل الهدف المقاس (والهدف مخفي أصلًا مع بانر/شريط/حبة/موبايل فلا حساب مزدوج) // driveWhyStack116 عمود واحد مقاس: بانر/شريط/حبة/لوحة موبايل
       const driveWhyEl = driveWhyElCache ??= doc.getElementById?.('driveWhy'); const driveWhyOn116 = !!(driveWhyEl?.textContent); let driveWhyBottom116 = 0;
       if (driveWhyEl?.style) { if (driveWhyEl.style.maxHeight) driveWhyEl.style.maxHeight = ''; if (driveWhyOn116 && stackBottom116) { const vw121 = win.innerWidth, vh121 = win.innerHeight; const full121 = driveWhyEl.offsetHeight || 44; setTop(driveWhyEl, Math.max(vw121 <= 640 ? 120 : 58, Math.min(stackBottom116, vh121 - 8 - full121)) + 'px'); } else setTop(driveWhyEl, ''); driveWhyBottom116 = driveWhyOn116 ? (driveWhyEl.offsetTop||0)+(driveWhyEl.offsetHeight||0)+8 : 0; } // hudFit126 سبب الوقوف بارتفاعه الكامل بلا قص: سقف46 كان يقص سطرين (خط15×1.35×2+حشو18=58)؛ دلوقتي قمته تحت العمود وتتزحزح لفوق بس بقدر ما أسفله يقف عند vh-8 جوه الشاشة، ولو أطول من الشاشة سقف CSS بالsafe-area يمرره. capStack121 محفوظ كعلامة، وسقف قديم يتمسح قبل القياس فلا يقيس نفسه مقصوصًا // driveWhyStack116 سبب الوقوف الدائم تحت العمود لا فوق البانر ولا تحت زر اللوج
       const toastEl = toastElCache ??= doc.getElementById?.('toast'); if (toastEl) { if (toastEl.style?.maxHeight) toastEl.style.maxHeight = ''; const under = Math.max(stackBottom116, driveWhyBottom116); const vw2 = win.innerWidth, vh2 = win.innerHeight; const fullT121 = toastEl.offsetHeight || 44; if (under && toastEl.textContent) setTop(toastEl, Math.max(vw2 <= 640 ? 120 : 58, Math.min(under, vh2 - 8 - fullT121)) + 'px'); else setTop(toastEl, under ? under+'px' : ''); toastEl.style.left = ''; toastEl.style.right = ''; } // hudFit126 توست بارتفاعه الكامل تحت سبب الوقوف وأسفله عند vh-8 جوه الشاشة دايمًا: سقف46 كان يقصه ولو مفيش فجوة يفيض فوق العنقود؛ دلوقتي يتزحزح لفوق بقدر اللزوم بس ولا يدفن سبب الوقوف (z9<15) إلا في شاشة أقصر من مجموعهم وسقف CSS بالsafe-area يمرره. capStack121 محفوظ كعلامة // driveWhyStack116 تحت سبب الوقوف لا فوقه
-      const dlg = doc.getElementById?.('dialogue'); if (dlg) { const stackUnder = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, phone.open && !panel.hidden ? (panel.offsetTop||0)+(panel.offsetHeight||0)+8 : 0 /* r247 الحوار كان يركب لوحة الموبايل 68x70 عند320 */, driveWhyBottom116, toastEl?.textContent ? (toastEl.offsetTop||0)+(toastEl.offsetHeight||0)+8 : 0); if (stackUnder && stackUnder < win.innerHeight - 150) { dlg.style.top = `${stackUnder}px`; dlg.style.bottom = 'auto'; } else { dlg.style.top = ''; dlg.style.bottom = !strip.hidden && strip.offsetTop ? `${Math.min(Math.max(0, win.innerHeight - strip.offsetTop + 8), Math.max(0, win.innerHeight - 150))}px` : ''; } } // r69 حوار لا يخرج من الشاشة فوق شريط علوي؛ driveWhyStack116 ولا يركب سبب الوقوف/توست ظاهر
+      const dlg = doc.getElementById?.('dialogue'); if (dlg) { const stackUnder = Math.max(!banner.hidden ? (banner.offsetTop||0)+(banner.offsetHeight||0)+8 : 0, !strip.hidden ? (strip.offsetTop||0)+(strip.offsetHeight||0)+8 : 0, !navPill.hidden ? (navPill.offsetTop||0)+(navPill.offsetHeight||0)+8 : 0, /* r291 حبة الملاحة كانت غائبة من تكديس الحوار فيركبها في البورتريه القصير */ phone.open && !panel.hidden ? (panel.offsetTop||0)+(panel.offsetHeight||0)+8 : 0 /* r247 الحوار كان يركب لوحة الموبايل 68x70 عند320 */, driveWhyBottom116, toastEl?.textContent ? (toastEl.offsetTop||0)+(toastEl.offsetHeight||0)+8 : 0); if (stackUnder && stackUnder < win.innerHeight - 150) { dlg.style.top = `${stackUnder}px`; dlg.style.bottom = 'auto'; } else { dlg.style.top = ''; dlg.style.bottom = !strip.hidden && strip.offsetTop ? `${Math.min(Math.max(0, win.innerHeight - strip.offsetTop + 8), Math.max(0, win.innerHeight - 150))}px` : ''; } } // r69 حوار لا يخرج من الشاشة فوق شريط علوي؛ driveWhyStack116 ولا يركب سبب الوقوف/توست ظاهر
       const obj = doc.getElementById?.('objective'); if (obj && obj.style) obj.style.visibility = (!banner.hidden || !strip.hidden || !navPill.hidden || (phone.open && !panel.hidden)) ? 'hidden' : ''; } // r82 هدف لا يبعث فوق موبايل مفتوح مكررًا الشغلانة // r69 هدف قديم لا يركب فوق الحبة/البانر/الشريط // r68 حوار راكب فوق الشريط لا فوق عداده
     return true;
   }
@@ -865,6 +865,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
   };
   btn.addEventListener('click', togglePhone);
   const onKey = e => {
+    if (e.isTrusted === false) return; /* r291 مفتاح اصطناعي كان يقبل/يرفض عرضًا ويفتح الموبايل بلا إصبع */
     if (destroyed || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+P طباعة وCtrl+Y لا يقبل عرضًا: اختصارات المتصفح مش بتاعتنا
     const tag = e.target?.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return; // كتابة في حقل لا تقبل عرضًا
     if (e.key === 'Escape' && phone.open) { e.stopPropagation?.(); disarmConfirms134(); closePhone(phone); /* confirmClose135 Escape تراجع، لا تسليح إلغاء يعيش بعده على الشريط */ /* r78 Esc يقفل الموبايل بس لا يبوز معاه */ try { onToggle?.(!!phone.open); } catch {} render(true); try { btn.focus?.(); } catch {} return; } // r66
@@ -890,7 +891,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     setMounted(v){ if (destroyed) return false; const on = !!v; if (mountedCache === on) return true; mountedCache = on; try { panel.classList?.toggle?.('tp-mounted', on); } catch {} return render(true); }, /* lensFix148 قفزة المثبت تعيد قياس التوست/البانر */ resetHorn(){ hornGen148++; try { hornRelease?.(); } catch {} return true; }, get mounted(){ return mountedCache; }, // r72 كاش: لا classList.contains كل فريم // r71 seq432 مثبت/يد
     setPaused(v){ if (destroyed) return false; if (!!v === hudPaused) return true; hudPaused = !!v; if (hudPaused) disarmConfirms134(); if (!hudPaused && hornHeldCount?.() > 0) try { audio?.unlock?.(); audio?.setHorn?.(true); } catch {} return render(true); }, // كلاكس HUD ممسوك عبر البوز يرجع عند الفك والصوبع لسه ضاغط // بلا render قسري كل فريم من frame({paused})
     setHostStale(v){ if (destroyed) return false; const wasStale134 = hudStale; hudStale = v === true || v === 'true'; if (hudStale && !wasStale134) disarmConfirms134(); if (hudStale !== wasStale134) render(true); return hudStale; }, // r75 قبول/رفض من HUD تبويب قديم لا يكشف راكبًا فوق الحي // confirmDisarm134 انتقال stale يفك التأكيدات ويرسم اللافتات الراجعة، لا setHostStale صامت بلا render
-    guardPromoted(key){ if (destroyed) return false; if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
+    guardPromoted(key){ if (destroyed) return false; if (key) { lastOfferResolveAt = Date.now(); guardedOfferKey = key; } return true; }, closePhone(){ if (destroyed || !phone.open) return false; disarmConfirms134(); closePhone(phone); try { onToggle?.(!!phone.open); } catch {} render(true); return true; }, /* r291 قفل مباشر للمضيف بدل Escape اصطناعي صار مرفوضًا بحارس isTrusted */ // ترقية من sync/offer: نفس حارس 350ms فدوسة رايحة للسابق لا تقبل المترقّي
     notifyChanged: () => render(true), resetConfirms(){ if (destroyed) return false; confirmSend = null; confirmCancel = null; stripCancel.textContent = 'إلغاء الطلب'; jobCancel.textContent = 'إلغاء الطلب الشغال'; return true; }, refreshHost(){ lastHostKey = null; return render(true); }, // مضيف غيّر محتواه (رد جار) يطلب تحديثًا صريحًا
     destroy() {
       if (destroyed) return; destroyed = true;

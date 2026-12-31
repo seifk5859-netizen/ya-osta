@@ -149,8 +149,7 @@ export function familyBasket(need) {
 export function setOffer(state, offer = {}) {
   if (!isState(state) || !Object.isExtensible(state) || stateLocked(state, ['offer', 'nextOffer', 'activeJob'])) return { ok: false, reason: 'bad_state' }; // حالة مجمّدة/مصفوفة من المضيف لا ترمي ولا تضيع في JSON
   if (!plain(offer)) return { ok: false, reason: 'bad_offer' };
-  if (batteryDead(state)) return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' };
-  const kindRaw = get(offer, 'kind'), fareIn = get(offer, 'fare'), expIn = get(offer, 'expiresIn'), idIn = get(offer, 'id'), textIn = get(offer, 'text'), destIn = get(offer, 'dest'), dirIn = get(offer, 'dirArrow'); // r73 لقطة واحدة: getter متغير كان يتحقق بقيمة ويتخزن بغيرها (أجرة 50 تبقى 0)
+    const kindRaw = get(offer, 'kind'), fareIn = get(offer, 'fare'), expIn = get(offer, 'expiresIn'), idIn = get(offer, 'id'), textIn = get(offer, 'text'), destIn = get(offer, 'dest'), dirIn = get(offer, 'dirArrow'); // r73 لقطة واحدة: getter متغير كان يتحقق بقيمة ويتخزن بغيرها (أجرة 50 تبقى 0)
   if (expIn === -Infinity || (typeof expIn === 'string' && expIn.trim() !== '' && +expIn === -Infinity)) return { ok: false, reason: 'offer_expired' }; /* r280 عرض منتهٍ بـ-Infinity كان يبعث حيًا 30 ثانية */ if (expIn !== undefined && expIn !== null && Number.isFinite(num(expIn)) && num(expIn) <= 0) return { ok: false, reason: 'offer_expired' }; /* r247 عرض منتهي كان يبعث حيًا 5 ثوانٍ بـMath.max */
   const kind = normalizeKind(kindRaw); /* r250 'Delivery' كانت تتحول صامتًا لعرض تاكسي */
   const fareRaw = typeof fareIn === 'string' && fareIn.trim() !== '' ? +fareIn : fareIn;
@@ -170,6 +169,12 @@ export function setOffer(state, offer = {}) {
   for (const k of ['offer', 'nextOffer', 'activeJob']) // حفظ فاسد: junk/مصفوفة لا تُرقّى ولا تحجز الطابور ولا تطمس الجديد
     if (state[k] && !plain(state[k])) { try { state[k] = null; } catch {} }
   if (plain(state.activeJob) && (state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled')) state.activeJob = null; // منتهي لا يحبس قبول جديد للأبد
+  if (batteryDead(state)) { /* r291 فحص الموت قبل التكرار كان يرد retry بـbattery_dead فيلغي المضيف مرشحه ثم الشحن يحيي العرض المجمّد شبحًا */
+    if (plain(state.activeJob) && incoming.id === String(state.activeJob.id) && incoming.kind === state.activeJob.kind) return { ok: true, duplicate: true, active: true, frozen: true, offer: state.offer ?? null, activeJob: state.activeJob };
+    if (state.offer && incoming.id === String(state.offer.id) && incoming.kind === state.offer.kind) return { ok: true, duplicate: true, frozen: true, offer: state.offer, nextOffer: state.nextOffer };
+    if (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === state.nextOffer.kind) return { ok: true, duplicate: true, queued: true, frozen: true, offer: state.offer, nextOffer: state.nextOffer };
+    if (state.offer && !state.nextOffer) { state.nextOffer = incoming; return { ok: true, queued: true, frozen: true, offer: state.offer, nextOffer: state.nextOffer }; }
+    return { ok: false, reason: 'battery_dead', message: 'الموبايل فصل شحن' }; }
   const staleDup231 = takeStaleQueued(state); /* r231 إعادة إرسال مكررة كانت تترك منتظرًا منتهيًا بلا إبلاغ */ if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === String(state.activeJob.id) && incoming.kind === state.activeJob.kind)
     return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob, expiredQueued: staleDup231 }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
   // عرض معلّق لا يُبدَّل تحت صباع اللاعب أبدًا، حتى بنفس id (retry لا يمدد المهلة ولا يغيّر الأجرة)
@@ -208,11 +213,11 @@ function promoteNextOffer(state) { // ساعة العرض التالي تبدأ 
   if (state.nextOffer && !plain(state.nextOffer)) { state.nextOffer = null; return null; } // r70 منتظر فاسد لا يرمي بعد تعديل الحالة
   if (!state.nextOffer || batteryDead(state)) return null;
   if (plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') return null; /* r256 منتظر لا يترقى وطلب شغال فينتهي وهو غير قابل للقبول */
-  if ((Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; // سقف انتظار 90ث في كل المسارات لا tick بس
+  if (state.nextOffer.queuedAge === Infinity || state.nextOffer.queuedAge === 'Infinity' || (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) > 90) return null; /* r291 عمر انتظار Infinity كان يتصفر في الترقية ويبعث منتظرًا ميتًا */ // سقف انتظار 90ث في كل المسارات لا tick بس
   state.nextOffer = thaw(state.nextOffer); // منتظر مجمّد/مقفول الخصائص يُستنسخ قبل تطبيع مهلته
   state.nextOffer.expiresIn = Number.isFinite(num(state.nextOffer.expiresIn)) ? Math.min(120, Math.max(0, num(state.nextOffer.expiresIn))) : 0; // مهلة حفظ فاسدة 1e9 تُقص لسقف setOffer لحظة الترقية لا تعيش للأبد
   if (state.nextOffer.expiresIn <= 0) return null; // r77 لا تبخير صامت: يفضل مكانه عشان takeStaleQueued يبلّغ المضيف بانتهائه
-  state.offer = state.nextOffer; state.nextOffer = null; // بلا طمس inbox
+  state.offer = state.nextOffer; state.nextOffer = null; state.offer.queuedAge = 0; /* r291 عمر الانتظار كان يفضل بعد الترقية فيقتل العرض بعد تنزيله منتظرًا */ // بلا طمس inbox
   return state.offer;
 }
 function takeStaleQueued(state){ if(state.nextOffer && ((state.nextOffer.queuedAge===Infinity||state.nextOffer.queuedAge==='Infinity') || num(state.nextOffer.queuedAge,0)>90 /* r285 عمر انتظار Infinity كان يتصفر ويرجع عتيقًا للحياة */ || !(num(state.nextOffer.expiresIn)>0))){ const q=state.nextOffer; state.nextOffer=null; return q; } return null; } // منتهي المهلة يموت ويُبلَّغ لا يتبخر ويكذب queue_full

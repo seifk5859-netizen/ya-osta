@@ -263,7 +263,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   let target = analog * base < base * 0.04 ? 0 : analog * base; /* r250 عتبة مطلقة كانت منطقة ميتة 28% من العصاية مع مسكة بطيئة */
   let dx = len > 0.12 ? (ix / len) * target : 0;
   let dz = len > 0.12 ? (iz / len) * target : 0;
-  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = 0.35; /* r280 انعكاس/ستراف من الوقوف: جسم يمشي عموديًا على وشه 75-113 درجة انزلاق قدم صريح؛ جانبي بسقف لحد ما الوش يلحق */ const fwdOut264 = Math.max(fwd264, backCap264, fwd264 >= 0 ? Math.abs(side264) * 0.15 : 0); /* r285 خطوة لف قطرية: ستراف صرف كان عموديًا على الوش 86 درجة */ const sideOut264 = side264 * (sideMul264 + 0.65 * Math.max(0, Math.min(1, target > 0 ? fwd264 / target : 0))); /* r285 ستراف عمودي صرف كان بسرعة كاملة وعدم محاذاة 86 درجة */ dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
+  if (target > 0 && len > 0.12) { const fx264 = Math.sin(state.heading), fz264 = Math.cos(state.heading); const fwd264 = dx * fx264 + dz * fz264; const side264 = dx * fz264 - dz * fx264; const backCap264 = -0.12; const sideMul264 = 0.35; /* r280 انعكاس/ستراف من الوقوف: جسم يمشي عموديًا على وشه 75-113 درجة انزلاق قدم صريح؛ جانبي بسقف لحد ما الوش يلحق */ const fwdOut264 = fwd264 < 0 ? Math.max(fwd264, backCap264) : Math.max(fwd264, Math.abs(side264) * 0.15); /* r291 انعكاس محوري دقيق كان ميتًا للأبد: max مع صفر قتل backCap فالهدف الخلفي صفر ولا لف ولا رجوع */ /* r285 خطوة لف قطرية: ستراف صرف كان عموديًا على الوش 86 درجة */ const sideOut264 = side264 * (sideMul264 + 0.65 * Math.max(0, Math.min(1, target > 0 ? fwd264 / target : 0))); /* r285 ستراف عمودي صرف كان بسرعة كاملة وعدم محاذاة 86 درجة */ dx = fx264 * fwdOut264 + fz264 * sideOut264; dz = fz264 * fwdOut264 - fx264 * sideOut264; target = Math.hypot(dx, dz); } /* r264 قصّ الهدف كله كان moonwalk وانزلاق حائط بطيئًا؛ دلوقتي الخلفي بس بسقف0.12م/ث والجانبي يفضل، فاللف يلحق والانزلاق المماسي كامل */
   if (!rule.canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; } // قاعد دركسيون/فتيس: صفر انزلاق
   const prevVx = state.vx, prevVz = state.vz; // للميلان من التسارع الفعلي بعد التصادم
   // قصور بجيرك محدود: التسارع نفسه يتصاعد/ينحسر تدريجيًا (55م/ث³) بدل قفز
@@ -531,7 +531,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // جريًا) وتسارع زاوي محدود. كان الأسي بمعدل 10 يقفز 27.6° في فريم واحد عند
   // الانعكاس. عند سرعة منخفضة الجسم يبدأ اللف نحو الإدخال قبل بناء السرعة.
   let desiredHeading = null, turnDiff = 0;
-  if (target > 0 && speed <= 0.35 && !(hit && speed > 0.1)) desiredHeading = Math.atan2(ix, iz); /* r247 زحف ركن جانبي والجسم ثابت 45 درجة ثانية كاملة */
+  if (len > 0.12 && speed <= 0.35) desiredHeading = Math.atan2(ix, iz); /* r291 اللف نحو الإدخال كان مشروطًا بهدف موجب فيموت الانعكاس، وضغط في حائط لا يلف */ /* r247 زحف ركن جانبي والجسم ثابت 45 درجة ثانية كاملة */
   else if (speed > 0.35) desiredHeading = Math.atan2(state.vx, state.vz);
   else if (state.moving) desiredHeading = Math.atan2(state.vx, state.vz);
   if (desiredHeading !== null && rule.canWalk) {

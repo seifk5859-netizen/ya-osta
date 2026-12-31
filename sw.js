@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r290-shahd-2327-2026-12-31';
+const BUILD = 'r291-touha-2026-12-31';
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -96,7 +96,7 @@ const CODE_RE = /\.(?:html?|m?js|json|webmanifest)$/i;
 function fetchWithTimeout(request, ms, cacheMode) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
-  return fetch(request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' })
+  return fetch(request.mode === 'navigate' ? request.url : request, { signal: ctrl.signal, cache: cacheMode || 'no-cache' }) /* r291 طلب تنقّل مع RequestInit يرمي TypeError في كروم فمسار غياب الكاش ميت حتى أونلاين ويرجع 503 والشبكة شغالة */
     .then(async (res) => { if (res.type === 'opaque' || res.status === 0 || res.status === 204 || res.status === 205 || res.status === 304) { clearTimeout(timer); return res; } /* r231 إعادة بناء الرد كانت ترمي مع opaque/null-body فتكسر الطلب */ const body = await res.arrayBuffer(); clearTimeout(timer); const hd213 = new Headers(res.headers); hd213.delete('content-encoding'); hd213.delete('content-length'); hd213.delete('vary'); /* r256 Vary:* كان يكسر cache.put أو يصل كأصل مكسور */ return new Response(body, { status: res.status, statusText: res.statusText, headers: hd213 }); }) /* r214 هيدرز مضغوطة على جسم مفكوك كانت تُخزَّن في الكاش: مخاطرة فشل فك ترميز صامت للخطوط والتكستشرات */
     .catch((err) => { clearTimeout(timer); throw err; }); // r207 المهلة تشمل الجسم لا الـheaders بس، فجسم معلق لا يعلق التثبيت للأبد /* lensFix151 HTTP cache كان يخلط نسخًا رغم network-first */
 }

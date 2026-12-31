@@ -68,7 +68,7 @@ ok(tch194.includes('inset:-3px'), 'r194 touch hit areas no overlap');
 const aud194 = readFileSync(new URL('../src/ui/touha/audio-engine.mjs', import.meta.url), 'utf8');
 ok(aud194.includes('gain: 0.07') && aud194.includes('gain: 0.08'), 'r195 gear clunk audible above idle, below horn');
 ok(tch194.includes('#minimap{bottom:calc(145px') && tch194.includes('td-manual) #minimap{bottom:calc(206px'), 'r195 minimap not buried under phone mount/dialogue');
-ok(tch194.includes('@media (max-width:640px) and (min-height:421px){#objective'), 'r195 landscape objective not trapped at top120');
+ok(tch194.includes('@media (max-width:640px) and (min-height:421px) and (orientation:portrait)') && tch194.includes('#objective{top:calc(120px'), 'r195 landscape objective not trapped at top120');
 ok(idx.includes('Math.min(2.37,'), 'r195 run gait amplitude cap matches step, no 35.7% foot slide');
 ok(aud194.includes('hornPulse: 0.185') && aud194.includes('indicatorOn: 0.30'), 'r214 horn pulse sums to held 0.32, relay under idle');
 const hc195 = readFileSync(new URL('../src/ui/touha/hero-controller.mjs', import.meta.url), 'utf8');
@@ -126,7 +126,7 @@ ok(mov208.includes('useTx208') && mov208.includes('aDesX *= 0.3'), 'r208 corner 
 
 ok(idx.includes('slice?.heroCtl?.grip'), 'r214 ghost hand hide actually wired');
 ok(idx.includes('* 137.5'), 'r214 HUD wheel angle matches 3D wheel');
-ok(idx.includes("player.speed >= -2.8"), 'r214 auto reverse latch to 10kmh');
+ok(idx.includes('autoRevTaper289') && idx.includes('player.speed <= 0.35'), 'r214 auto reverse latch, r289 taper replaces hard -2.8 cut');
 ok(idx.includes('DATA.fareBase * mult') && idx.includes('pickupM / 300'), 'r214 delivery base x mult, honest ETA');
 ok(idx.includes('max-height:min(262px,calc(100dvh - 320px))') && idx.includes('body #start .card{padding-bottom:90px'), 'r214 phone panel floor + start card padding alive');
 ok(aud.includes('comp.threshold.value = -4.5') && aud.includes('gain: AUDIO_LEVELS.hornPulse, sustain: true'), 'r214 compressor + horn pulse levels');
@@ -343,7 +343,7 @@ ok(idx.includes('gas && !brake && !hand && manualDrive') && idx.includes("gearbo
      && to.saveDivergedFromLoaded({tabId:'a',rev:1},{tabId:'a',rev:1},'a')===false, 'r256 same-tabId duplicate diverged by body not identity'); }
 ok(aud231.AUDIO_LEVELS.indicatorOn===0.30 && aud231.AUDIO_LEVELS.indicatorOff===0.26 && aud231.AUDIO_LEVELS.indicatorBody===0.070, 'r256 indicator levels raised from object');
 ok(aud.includes('0.09 + 0.41 * Math.pow(lv, 1.3)') && aud.includes('lv * 0.04 + lv * lv * 0.24') && aud.includes('g0 = 0.025 + ambienceLevel * 0.075') && aud.includes('barkBase256 * 1.5') && aud.includes('noiseBase256 * 1.6'), 'r256 ambience/hum/passby raised, engine spikes from current baseline');
-ok(aud.includes('gain: .17,') && aud.includes('gain: .30,') && aud.includes('setTargetAtTime(0.07') && aud.includes('Math.max(0.016, Math.min(0.09, 1.8 / d))'), 'r256 radio stations balanced, static + distant traffic horn audible');
+ok(aud.includes('gain: .17,') && aud.includes('gain: .30,') && aud.includes('setTargetAtTime(0.07') && aud.includes('Math.max(0.022, Math.min(0.09, 1.8 / d))'), 'r256 radio stations balanced, static + distant traffic horn audible');
 ok(wire229.includes('Math.floor(phone.battery * 1000) / 1000') && wire229.includes("el.id === 'objective'") && wire229.includes('clipPath') && wire229.includes("saveLocal(true, true, ['offer', 'nextOffer', 'activeJob'])"), 'r256 battery save floors, objective visually hidden, offer transitions saved at once');
 ok(sw185.includes('.slice(0, -2)') && sw185.includes("hd213.delete('vary')") && sw185.includes("request.mode === 'navigate'"), 'r256 sw keeps two previous caches, drops Vary, navigate 404 offline page');
 
@@ -484,8 +484,34 @@ ok(idx.indexOf('type="importmap"') < idx.indexOf('rel="modulepreload"') && idx.i
   for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:1,z:0,run:false},1/60,[]); maxMis=Math.max(maxMis,r.misalign); }
   ok(maxMis<1.2, 'r285 pure strafe misalignment capped maxMis='+maxMis.toFixed(2)); }
 ok(tch194.includes('pagehide') && tch194.includes('انزلاق اصطناعي كان يقلب'), 'r285 synthetic slide guard + pagehide');
-ok(aud.includes('duckState280 = null') && aud.includes('طبقات ضجيج الموتور كانت بره الداكينج'), 'r285 duck noise layers + close reset');
+ok(aud.includes('duckState280 = null') && aud.includes('bases291'), 'r285 duck noise layers + close reset');
 
-assert.deepEqual(fails229, [], 'r280 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 274, 'r280 expected check count, deletion must not pass silently');
+
+// r291 فحوص عدسات الجولة الـ12
+{ const hero=mov231.createHeroState(); const x0=hero.x, z0=hero.z;
+  for(let i=0;i<240;i++) mov231.stepHero(hero,{x:0,z:-1,run:false},1/60,[]);
+  ok(Math.hypot(hero.x-x0,hero.z-z0)>0.5, 'r291 exact reverse input moves/turns instead of dead forever disp='+Math.hypot(hero.x-x0,hero.z-z0).toFixed(2)); }
+{ const st=phn231.createPhoneState({battery:0.03}); st.offer={id:'f291',kind:'job',text:'x',fare:50,expiresIn:30,queuedAge:0};
+  const r=phn231.setOffer(st,{id:'f291',kind:'job',text:'x',fare:50,expiresIn:30});
+  ok(r.ok && r.duplicate && r.frozen, 'r291 dead-battery retry is duplicate frozen not battery_dead ghost'); }
+{ const st=phn231.createPhoneState({battery:0.03}); st.offer={id:'f291',kind:'job',text:'x',fare:50,expiresIn:30,queuedAge:0};
+  const r=phn231.setOffer(st,{id:'n291',kind:'job',text:'y',fare:60,expiresIn:30});
+  ok(r.ok && r.queued && st.nextOffer?.id==='n291', 'r291 new offer queues behind frozen instead of vanishing'); }
+{ const st=phn231.createPhoneState({battery:0.9}); st.offer={id:'a291',kind:'job',text:'x',fare:50,expiresIn:1,queuedAge:0};
+  st.nextOffer={id:'q291',kind:'job',text:'y',fare:60,expiresIn:30,queuedAge:85};
+  phn231.tickOffer(st,2);
+  ok(st.offer?.id==='q291' && st.offer.queuedAge===0, 'r291 promoted queuedAge resets so demotion does not kill it in 6s'); }
+{ const g=await import('../src/ui/touha/grips.mjs'); const h=g.steeringHands({x:0,y:0},0,0.171);
+  const dl=Math.hypot(h.leftFrame.palm.x-h.leftFrame.wrist.x,h.leftFrame.palm.y-h.leftFrame.wrist.y);
+  ok(Math.abs(dl-0.08)<1e-9, 'r291 steering wrist is 80mm from palm not palm itself dl='+dl.toFixed(3)); }
+ok(aud.includes('bases291') && aud.includes('tau291 = on269 ? 0.003') && aud.includes('gain: 0.13, priority'), 'r291 horn duck layers at steady cruise + fast attack + fare audible');
+ok(idx.includes('e.isTrusted === false) return; /* r291 مفتاح اصطناعي') && idx.includes('slice.closePhone?.()') && idx.includes('clearForwarded291'), 'r291 synthetic keydown rejected, phone closes direct, rescue map cleared');
+ok(sw185.includes("request.mode === 'navigate' ? request.url") && sw185.includes("BUILD = 'r291-touha-2026-12-31'") && idx.includes('build r291-touha'), 'r291 SW navigate no-cache online + build stamps agree');
+ok(hud184.includes('orientation:portrait') && tch194.includes('orientation:portrait') && tch194.includes('(var(--td-scale,1) - 1)*170px'), 'r291 portrait rules not on landscape, minimap follows button scale');
+{ const wire291=readFileSync(new URL('../src/ui/touha/wire.mjs', import.meta.url),'utf8');
+  ok(wire291.includes('ترقية منتظر بعد إلغاء طلب') && wire291.includes('expiresIn: 3'), 'r291 cancel promotion guarded+alerted, revive deadline floor 3s'); }
+ok(aud.includes('formant291') && aud.includes('Math.max(0.022') && !aud.includes('priorityRoom(2, 2); /* r247 غماز'), 'r291 traffic horn formant gradient, indicator no eviction');
+
+assert.deepEqual(fails229, [], 'r291 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 285, 'r280 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

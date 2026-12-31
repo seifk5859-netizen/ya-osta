@@ -531,9 +531,9 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
     left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle), // زاوية فاسدة: onRim كاذبة لا true
     leftAngle: wrap(Math.PI + a), rightAngle: a,
     leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
-    leftFrame: { palm: left, wrist: { x: left.x, y: left.y }, wristOffset: 0.08, // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
+    leftFrame: { palm: left, wrist: { x: cx + (left.x - cx) * Math.max(0, r - 0.08) / r, y: cy + (left.y - cy) * Math.max(0, r - 0.08) / r }, wristOffset: 0.08, /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
       thumbAngle, palmAngle: wrap(Math.PI + a + Math.PI), side: -1 },
-    rightFrame: { palm: right, wrist: { x: right.x, y: right.y }, wristOffset: 0.08,
+    rightFrame: { palm: right, wrist: { x: cx + (right.x - cx) * Math.max(0, r - 0.08) / r, y: cy + (right.y - cy) * Math.max(0, r - 0.08) / r }, wristOffset: 0.08,
       thumbAngle, palmAngle: wrap(a + Math.PI), side: 1 },
     needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2, // لفة كاملة ترجع 9 و3: لا إعادة مسك بلا سبب
   };

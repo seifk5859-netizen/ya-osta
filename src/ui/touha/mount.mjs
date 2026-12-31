@@ -174,7 +174,7 @@ export function mountTouhaSlice(opts = {}) {
     if (!inert && touchOk) { if (!adoptedTouch) safe(() => touch.setSettings?.(fbSettings)); // r60: محفوظ يُطبق على لمسنا فعلًا لا جودة بس للمضيف وافتراضيات للمس؛ لمس مضيف متبنّى بإعداداته لا يُطمس
       safe(() => onSettings?.({ ...fbSettings }, { ...fbSettings })); } /* فشل كامل بلا لمس لا يفرض جودة */ return ({ // inert: نسخة مكررة لا تحرّك لمس النسخة الحية ولا تفك بوزها
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning, // r81 لمس جديد لا يُركّب أصلًا عند التكرار (dupEarly)
-    get phoneOpen() { return false; }, get phone() { return null; }, get paused() { return paused; }, get hostPaused() { return paused; }, // r69 phone معلن null لا undefined يكسر فحص المضيف
+    get phoneOpen() { return false; }, get phone() { return null; }, closePhone: () => false, get paused() { return paused; }, get hostPaused() { return paused; }, // r69 phone معلن null لا undefined يكسر فحص المضيف
     get input() { return !inert && touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, // r81 inert لا يعرض إدخال النسخة الحية
     frame(f = {}) { if (destroyed || inert) return false;
       const fr = (f && typeof f === 'object') ? f : {};
@@ -390,7 +390,7 @@ export function mountTouhaSlice(opts = {}) {
       };
   return {
     ok: true, reason: null, touch: touchOk ? touch : null, touha, heroCtl, touchWarning, legacyWarning, // r82 تكافؤ شكل نجاح/fallback
-    get phoneOpen() { return !!touha.phone?.open; }, get phone() { return touha.phone ?? null; }, get paused() { return paused; }, get hostPaused() { return hostPaused; }, // r69 المضيف يقرأ slice.phone فعلًا: why/fareCap/comfort كانت ميتة
+    get phoneOpen() { return !!touha.phone?.open; }, get phone() { return touha.phone ?? null; }, closePhone: () => touha.hud?.closePhone?.() ?? false, get paused() { return paused; }, get hostPaused() { return hostPaused; }, /* r291 المضيف يقفل الموبايل بنداء مباشر لا حدث اصطناعي */ // r69 المضيف يقرأ slice.phone فعلًا: why/fareCap/comfort كانت ميتة
     get input() { return touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, // استطلاع بدل callbacks: المضيف يبوّب كيبورده من حلقته
     // نداء فريم واحد عند المضيف. mode/carry: نزول/ركوب وحمل (رفض hands_full يرجع
     // مرة واحدة لا يحجب نتيجة البطل كل فريم)، interact/nav كل فريم، hero لخطوة البطل.
