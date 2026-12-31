@@ -225,6 +225,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.streetNameSigns, 100); // br: 4 أركان
   assert.equal(city.stats.streetNameBoxes, 500); // bs: 5/عمود بقاعدة خرسانية فوق البلاطة وقمة زرقاء، مموّلة بحذف 150 صندوقًا مدفونًا عند مواقف الميكروباص فالسقف 121k ثابت
   assert.equal(city.stats.streetNameFaces, 400);
+  // bt: قاعدة/قمة أكبر بنفس الصناديق (seq1288: بالكاد تُرى) فصفر مثلثات
+  assert.equal(city.stats.streetNameBaseW, .52);
+  assert.equal(city.stats.streetNameBaseH, .3);
+  assert.equal(city.stats.streetNameCapW, .24);
+  assert.equal(city.stats.streetNameCapH, .14);
   assert.equal(city.stats.signAtlasPx, '2048x2560');
   assert.ok(city.stats.chunkTris > 57000 && city.stats.chunkTris < 121000,
     `chunkTris ${city.stats.chunkTris}`);
