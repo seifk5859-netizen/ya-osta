@@ -145,8 +145,11 @@ export function planEdgeLines(roadCenters, roadW = 14) {
         out.push({ x: vertical ? c + side * edgeOff : s, z: vertical ? s : c + side * edgeOff,
           sx: vertical ? 0.18 : 5.4, sz: vertical ? 5.4 : 0.18, ry: 0,
           shade: 0.6 + 0.4 * h, kind: 'edge' });
-        if (vertical && c === 0) // أصفر الرصيف على الرئيسي بس
-          out.push({ x: side * (roadW / 2 - 0.28), z: s, sx: 0.22, sz: 5.4, ry: 0,
+        // أصفر ممنوع الوقوف: الرئيسي x=0 + الأفقي الأوسط z=0 + الكورنيش
+        if ((vertical && c === 0) || (!vertical && (c === 0 || c === Math.min(...roadCenters))))
+          out.push({ x: vertical ? side * (roadW / 2 - 0.28) : s,
+            z: vertical ? s : c + side * (roadW / 2 - 0.28),
+            sx: vertical ? 0.22 : 5.4, sz: vertical ? 5.4 : 0.22, ry: 0,
             shade: 0.75 + 0.25 * h, kind: 'curb-yellow' });
       }
     }
@@ -158,16 +161,28 @@ export function planEdgeLines(roadCenters, roadW = 14) {
 // سهم قبل كل تقاطع بـ17.5م (ورا خط الوقف 12.2 بمسافة قراءة)،
 // ساق 3.4×0.42 + رأس شيفرونين مدوّرين، كلها قضبان في نفس bucket.
 export function planDirectionArrows(roadCenters) {
-  const out = [];
-  const arrow = (x, z, dir) => { // dir=+1 سفر +z، -1 سفر -z
+  const out = [], lo = Math.min(...roadCenters), hi = Math.max(...roadCenters);
+  const arrowV = (x, z, dir) => { // dir=+1 سفر +z، -1 سفر -z
     out.push({ x, z, sx: 0.42, sz: 3.4, ry: 0, shade: 0.92, kind: 'arrow-shaft' });
-    for (const s of [-1, 1])
-      out.push({ x: x + s * 0.62, z: z + dir * 1.95, sx: 0.4, sz: 1.9,
-        ry: s * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
+    for (const sd of [-1, 1])
+      out.push({ x: x + sd * 0.62, z: z + dir * 1.95, sx: 0.4, sz: 1.9,
+        ry: sd * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
   };
-  for (const cz of roadCenters) {
-    if (cz > Math.min(...roadCenters)) arrow(-3.4, cz - 17.5, 1);  // اقتراب جنوبي الاتجاه
-    if (cz < Math.max(...roadCenters)) arrow(3.4, cz + 17.5, -1);  // اقتراب شمالي الاتجاه
+  const arrowH = (x, z, dir) => { // dir=+1 سفر +x (شرق)، -1 سفر -x (غرب)
+    out.push({ x, z, sx: 3.4, sz: 0.42, ry: 0, shade: 0.92, kind: 'arrow-shaft' });
+    for (const sd of [-1, 1])
+      out.push({ x: x + dir * 1.95, z: z + sd * 0.62, sx: 1.9, sz: 0.4,
+        ry: -sd * dir * 0.72, shade: 0.92, kind: 'arrow-head' });
+  };
+  // كل شارع رأسي: حارة +z عند c-3.4 وحارة -z عند c+3.4 (سير يمين)
+  for (const c of roadCenters) for (const cz of roadCenters) {
+    if (cz > lo) arrowV(c - 3.4, cz - 17.5, 1);
+    if (cz < hi) arrowV(c + 3.4, cz + 17.5, -1);
+  }
+  // كل شارع أفقي: شرقًا (+x) حارته c+3.4، غربًا (-x) حارته c-3.4
+  for (const c of roadCenters) for (const cx of roadCenters) {
+    if (cx > lo) arrowH(cx - 17.5, c + 3.4, 1);
+    if (cx < hi) arrowH(cx + 17.5, c - 3.4, -1);
   }
   return out;
 }
@@ -179,19 +194,37 @@ export function planDirectionArrows(roadCenters) {
 // InstancedMesh واحدة بهندسة منشور؛ القضبان في bucket الدهان.
 export function planCurbRamps(roadCenters, roadW = 14, curbH = 0.15) {
   const wedges = [], paint = [], c = zebraBandCenter(roadW);
-  for (const cz of roadCenters) for (const side of [-1, 1]) {
-    if (cz === Math.min(...roadCenters) && side === -1) continue;
-    if (cz === Math.max(...roadCenters) && side === 1) continue;
-    // عبور الرئيسي عند cz: الزيبرا عند z=cz±c، أطرافها x=±(roadW/2)
-    for (const xs of [-1, 1]) {
-      const x = xs * (roadW / 2 + 0.95);
-      wedges.push({ x, z: cz + side * c, sx: 1.9, sz: ZEBRA.bandDepth, h: curbH,
-        ry: xs > 0 ? Math.PI : 0, kind: 'curb-ramp' });
-      for (let i = -1; i <= 1; i++) // 3 قضبان تحذير صفراء على المنحدر
-        paint.push({ x: xs * (roadW / 2 + 0.45), z: cz + side * c + i * 1.05,
-          sx: 0.7, sz: 0.32, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
+  const lo = Math.min(...roadCenters), hi = Math.max(...roadCenters);
+  // عبور شارع رأسي عند (cx,cz): زيبرا z=cz±c وأطرافها x=cx±roadW/2
+  for (const cx of roadCenters) for (const cz of roadCenters)
+    for (const side of [-1, 1]) {
+      if (cz === lo && side === -1) continue;
+      if (cz === hi && side === 1) continue;
+      for (const xs of [-1, 1]) {
+        wedges.push({ x: cx + xs * (roadW / 2 + 0.95), z: cz + side * c,
+          sx: 1.9, sz: ZEBRA.bandDepth, h: curbH,
+          ry: xs > 0 ? Math.PI : 0, kind: 'curb-ramp' });
+        for (let i = -1; i <= 1; i++)
+          paint.push({ x: cx + xs * (roadW / 2 + 0.45), z: cz + side * c + i * 1.05,
+            sx: 0.7, sz: 0.32, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
+      }
     }
-  }
+  // عبور شارع أفقي عند (cx,cz): زيبرا x=cx±c وأطرافها z=cz±roadW/2
+  // الوتد محليًا منحدره نحو +x؛ ry=-π/2 ينزله نحو +z (طرف شمالي)
+  // وry=+π/2 نحو -z (طرف جنوبي)، والمقياس المحلي ثابت sx/sz.
+  for (const cx of roadCenters) for (const cz of roadCenters)
+    for (const side of [-1, 1]) {
+      if (cx === lo && side === -1) continue;
+      if (cx === hi && side === 1) continue;
+      for (const zs of [-1, 1]) {
+        wedges.push({ x: cx + side * c, z: cz + zs * (roadW / 2 + 0.95),
+          sx: 1.9, sz: ZEBRA.bandDepth, h: curbH,
+          ry: zs < 0 ? -Math.PI / 2 : Math.PI / 2, kind: 'curb-ramp' });
+        for (let i = -1; i <= 1; i++)
+          paint.push({ x: cx + side * c + i * 1.05, z: cz + zs * (roadW / 2 + 0.45),
+            sx: 0.32, sz: 0.7, ry: 0, shade: 0.85, kind: 'ramp-tactile' });
+      }
+    }
   return { wedges, paint };
 }
 
