@@ -4,7 +4,7 @@
 // الهدف: عربيات تلف في التقاطعات على الرسم بدل المشي المستقيم واللف حوالين المدينة،
 // وفرملة IDM حقيقية خلف اللي قدامها حتى بعد اللفة.
 
-import { signalGapFor, signalPhaseAt } from './signals.mjs'; // ساعة طور واحدة: رؤوس الإشارة وطاعة الترافيك
+import { signalGapFor, signalPhaseAt, pedestrianState } from './signals.mjs'; // ساعة طور واحدة: رؤوس الإشارة وطاعة الترافيك
 
 export const LANE_OFFSET = 3.4;
 // Legacy uniform length, kept only as a named fallback for old
@@ -439,6 +439,39 @@ const heldBySignal = (graph, v, signalState) => !!signalState
 
 // موضع العربية على مسارها بالمتر الحقيقي (القوس محسوب بطوله لا بإسقاطه)
 const routePos = v => (v.turn ? v.turn.entryS + v.turn.dist : v.s);
+
+/**
+ * حزمة az: لافّ عند تقاطع مُشّار يقف بأنفه قبل زبرا المخرج أثناء
+ * أخضر/وامض مشاة محور المخرج، بدل عبور الزبرا أو الوقوف عليها
+ * (المشاة يعبرون المخرج على أخضرهم طول أخضر محور اللافّ). نقطة
+ * الوقوف على مسار العربية الحقيقي (دخول+قوس+مخرج): مركز يقف بحيث
+ * الأنف على بعد 0.5م قبل الحافة الداخلية للزبرا (7.3م من المركز،
+ * markings ZEBRA.bandInner) — يمين يقف آخر القوس، شمال عند بدء
+ * المخرج. اللي عدّى نقطة الوقوف فعلًا (ملتزم/على الزبرا) يكمل
+ * ويخلّيها، لا وقوف عليها أبدًا. بلا إشارة/مستقيم/يوتيرن = Infinity.
+ * يتحرر مع أحمر المشاة (أصفر/أحمر كلي محور اللافّ) فيخلّي الصندوق
+ * قبل أخضر العرضي. الفجوة صدام-لنقطة وقوف زي فجوة الإشارة.
+ */
+export const TURN_YIELD = Object.freeze({ zebraInner: 7.3, noseClear: 0.5, cap: 30 });
+export function turningZebraYieldGap(graph, v, info, signalState) {
+  if (!graph || !v || !v.edge || !info || info.straight || info.uTurn
+      || !signalState || !signalState.byKey || !Number.isFinite(signalState.t))
+    return Infinity;
+  const next = v.turn?.toEdge ?? v.nextEdge;
+  if (!next || next.from !== v.edge.to) return Infinity;
+  const node = graph.nodes[v.edge.to];
+  const junction = node && signalState.byKey.get(`${node.x},${node.z}`);
+  if (!junction) return Infinity;
+  const exitAxis = next.vertical ? 'ns' : 'ew';
+  if (pedestrianState(signalState.t, exitAxis, junction.offset) === 'red')
+    return Infinity;
+  const stopCentreExitS = TURN_YIELD.zebraInner - TURN_YIELD.noseClear
+    - vehicleLength(v) / 2;
+  const stopRoute = info.entryS + info.arcLength + (stopCentreExitS - info.exitS);
+  const gap = stopRoute - routePos(v) - vehicleLength(v) / 2;
+  if (gap <= 0 || gap > TURN_YIELD.cap) return Infinity; // ملتزم يكمل / بعيد لا فرملة شبح
+  return gap;
+}
 const routeLength = (edge, info) => (info && !info.straight
   ? info.entryS + info.arcLength : edge.length);
 
@@ -795,6 +828,10 @@ export function stepTraffic(graph, vehicles, dt, rng = Math.random, obstacles = 
       // الخط ويبان مش واقف عليه؛ الإزاحة تخلي الوقوف على بعد 0.5م.
       const sigGap = Number.isFinite(sig) ? sig + vehicleType(v.type).s0 - 0.5 : sig;
       if (sigGap < gap) { gap = sigGap; leaderSpeed = 0; }
+      // حزمة az: لافّ يقف قبل زبرا المخرج أثناء أخضر/وامض المشاة
+      const zy = turningZebraYieldGap(graph, v, info, signalState);
+      const zyGap = Number.isFinite(zy) ? zy + vehicleType(v.type).s0 - 0.5 : zy;
+      if (zyGap < gap) { gap = zyGap; leaderSpeed = 0; }
     }
     // تهدئة لفة: سرعة القوس حسب نصف قطره (يمين 3.4م أضيق من شمال 6.8م)،
     // والاقتراب منها بفرملة مريحة 2.2 م/ث² بدل دخول الصندوق بسرعة الطريق.
