@@ -408,17 +408,20 @@ function attachTouhaUiInner(opts = {}) {
       return r;
     },
     setNav(nav) { if (destroyed) return false; if (!nav || typeof nav !== 'object') { if (phone.nav) { phone.nav = null; hud.notifyChanged(); } return true; }
-      let dRaw, rbRaw, bRaw, lRaw, fRaw; try { dRaw = nav.distM; rbRaw = nav.relativeBearingDeg; bRaw = nav.bearingDeg; lRaw = nav.label; fRaw = nav.foot; } catch { return false; } // r68 لقطة واحدة: getter حالتي يرمي من تاني قراءة
+      let dRaw, rbRaw, bRaw, lRaw, fRaw, dxRaw, dzRaw; try { dRaw = nav.distM; rbRaw = nav.relativeBearingDeg; bRaw = nav.bearingDeg; lRaw = nav.label; fRaw = nav.foot; dxRaw = nav.destX ?? nav.x; dzRaw = nav.destZ ?? nav.z; } catch { return false; } // navDest110 لقطة واحدة لهوية المكان كمان // r68 لقطة واحدة: getter حالتي يرمي من تاني قراءة
       const distM = Number.isFinite(num(dRaw, NaN)) && num(dRaw) >= 0 ? Math.min(1e6, num(dRaw)) : undefined;
       const bearingDeg = Number.isFinite(num(rbRaw, NaN)) ? num(rbRaw) : Number.isFinite(num(bRaw, NaN)) ? num(bRaw) : undefined;
+      const destKey110 = Number.isFinite(num(dxRaw, NaN)) && Number.isFinite(num(dzRaw, NaN)) ? Math.round(num(dxRaw) / 20) + ',' + Math.round(num(dzRaw) / 20) : null; // navDest110 دلو 20م: اهتزاز نقطة الهدف لا يعلن، ومكان تاني بنفس التسمية يعلن
       const prev = phone.nav;
       if (prev && prev === lastNavObj && lRaw === lastNavRaw) {
-        prev.distM = distM; prev.bearingDeg = bearingDeg; prev.foot = boolVal(fRaw) ?? false; // r69 'false' نصية لا تنقلب مشيًا
+        const destChanged110 = prev.destKey110 !== destKey110;
+        prev.distM = distM; prev.bearingDeg = bearingDeg; prev.foot = boolVal(fRaw) ?? false; prev.destKey110 = destKey110; // r69 'false' نصية لا تنقلب مشيًا
+        if (destChanged110) hud.notifyChanged(); // navDest110 وجهة جديدة بنفس التسمية ترسم فورًا فتُعلن، لا تستنى تغير مسافة
         return true; }
       const rawLabel = typeof lRaw === 'string' ? lRaw.trim() : '';
-      const next = { label: rawLabel ? (rawLabel.length <= 40 ? rawLabel : [...rawLabel].slice(0, 40).join('')) : 'الهدف', distM, bearingDeg, foot: boolVal(fRaw) ?? false };
+      const next = { label: rawLabel ? (rawLabel.length <= 40 ? rawLabel : [...rawLabel].slice(0, 40).join('')) : 'الهدف', distM, bearingDeg, foot: boolVal(fRaw) ?? false, destKey110 }; // navDest110
       phone.nav = next; lastNavObj = next; lastNavRaw = lRaw;
-      if (!prev || prev.label !== next.label) hud.notifyChanged(); // هدف جديد/تسمية جديدة بس ترسم فورًا؛ المسافة والدرجة لا تفرضان رندر فوق سقف المزامنة
+      if (!prev || prev.label !== next.label || prev.destKey110 !== next.destKey110) hud.notifyChanged(); // navDest110 مكان جديد بنفس التسمية يرسم فورًا // هدف جديد/تسمية جديدة بس ترسم فورًا؛ المسافة والدرجة لا تفرضان رندر فوق سقف المزامنة
       return true; }, // سطر عند المضيف: touha.setNav({label,distM,bearingDeg})
     setHostStale(v) { hostStale = boolVal(v) ?? hostStale; try { hud?.setHostStale?.(hostStale); } catch {} return hostStale; }, get hostStale() { return hostStale; }, // r70 'false' نصية لا تعلّم stale وفاسد لا يغيّر // r68 تبويب قديم لا يكتب موبايل/يوم/دفتر فوق الحي
     ledger(label, delta, opts = null) { if (destroyed || hostStale) return false; let cashOpt; try { cashOpt = opts?.cash; } catch { return false; } const d0 = Math.round(num(delta, NaN)); const d = Number.isFinite(d0) ? Math.max(-1e9, Math.min(1e9, d0)) : NaN; if (!Number.isFinite(d) || !d) return false; const lab = typeof label === 'string' && label.trim() ? [...label.slice(0, 200).trim()].slice(0, 30).join('') : null; if (!lab) return false; if (cashOpt === false) { pushLedger(lab, d); hud.notifyChanged(); return true; } pendingLedger = [...pendingLedger, { label: lab, delta: d, at: Date.now() }].slice(-8); return true; }, // دين غير نقدي قيد فوري لا وسم ينتظر حركة فلوس لن تأتي // طابور وسوم يعيش 10ث بس // تسمية حركات الفلوس الجاية (بنزين/أجرة)

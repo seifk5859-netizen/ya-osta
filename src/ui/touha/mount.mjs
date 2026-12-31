@@ -226,7 +226,7 @@ export function mountTouhaSlice(opts = {}) {
   safe(() => onSettings?.({ ...touha.settings }, touha.settings)); // أول نداء partial=all: تطبيق partial.quality وحده لا يفوّت الجودة المحفوظة
   // كائنات فريم معاد استعمالها: syncAudio/setNav يقرآنها لحظيًا ولا يحتفظان بها، فلا تخصيص كل فريم.
   const audioFrame = { engineOn: undefined, rpm: undefined, load: 0.3, hornHeld: false, stamina: undefined };
-  const navFrame = { label: 'الهدف', distM: undefined, bearingDeg: undefined };
+  const navFrame = { label: 'الهدف', distM: undefined, bearingDeg: undefined, destX: undefined, destZ: undefined }; // navDest110 هوية مكان الوجهة تعدي مع التسمية
   const FRAME_KEYS = ['dt','paused','mode','carry','interact','nav','navTarget','player','speedMs','rpm','gear','throttle','reverse','brake','load','hornHeld','engineOn','engineDist','cabin','insideCar','ambience','surface','hero','radio','mounted','gearbox'];
   const HERO_KEYS = ['keyboard','gameHeading','cameraYaw','colliders','dynamicColliders','surface','wheel','canRun'];
   const frScratch = {}, heroInScratch = {}; let frameDepth = 0; // خدش إطار: إعادة دخول من callback تأخذ كائنات جديدة فلا تُطمس اللقطة الخارجية
@@ -291,7 +291,7 @@ export function mountTouhaSlice(opts = {}) {
           const right = dx * Math.cos(heading) + dz * -Math.sin(heading);
           navFrame.label = typeof nLabel === 'string' && nLabel.trim() ? nLabel : 'الهدف';
           navFrame.distM = Math.abs(dx) + Math.abs(dz); // r67 مسافة طريق واحدة في الشريط والحبة والعرض
-          navFrame.bearingDeg = Math.atan2(right, fwd) * 180 / Math.PI; navFrame.foot = boolVal(nFoot) ?? false;
+          navFrame.bearingDeg = Math.atan2(right, fwd) * 180 / Math.PI; navFrame.foot = boolVal(nFoot) ?? false; navFrame.destX = toX; navFrame.destZ = toZ; // navDest110 نفس x/z اللي المضيف بعتهما، بلا كائن جديد
           try { touha.setNav(navFrame); } catch {}
         } else { try { touha.setNav(null); } catch {} } } // كائن ملاحة واحد معاد استعماله، والسهم محسوب صح مرة واحدة
       else if (hasNav || hasNavTarget) { try { touha.setNav(null); } catch {} } // هدف خلص: حبة قديمة مجمدة على راكب منتهٍ لا تعيش، وnav:undefined لا يلغي navTarget صالحًا

@@ -385,7 +385,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     key += encV(phone.job?.text); key += encV(Math.floor(hnum(phone.job?.fare) || 0));
     key += encV(phone.inbox?.messages); key += encV(phone.inbox?.delivery); key += encV(phone.inbox?.family);
     if (phone.open) { key += encHistV(phone.history?.messages); key += encHistV(phone.history?.delivery); key += encHistV(phone.history?.family, 4); } // r69 سجل مقفول لا يُبنى نصه 6/ث
-    key += encV(phone.nav?.label); key += encV(!!phone.nav?.foot); key += encV(phone.activeJob?.since); // r69 قلب foot/طلب جديد يعيد الرسم ويمسح تأكيد إلغاء قديم
+    key += encV(phone.nav?.label); key += encV(phone.nav?.destKey110); key += encV(!!phone.nav?.foot); // navDest110 تغير المكان بنفس التسمية/المسافة يعيد الرسم فيُعلن key += encV(phone.activeJob?.since); // r69 قلب foot/طلب جديد يعيد الرسم ويمسح تأكيد إلغاء قديم
     key += encV(phone.nav && distKey(hnum(phone.nav.distM)));
     key += encV(phone.nav && (hnum(phone.nav.distM) <= 7 ? 0 : hnum(phone.nav.distM) <= 18 ? 1 : 2));
     key += encV(confirmCancel && nowMs - confirmCancel.at <= 4000 ? confirmCancel.key : null);
@@ -466,7 +466,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     const waitText = !navT && !phone.offer && !phone.activeJob && !phone.open && !hudPaused ? (dead ? '📱 موبايلك ميت — اشحنه في العربية عشان يجيلك ركاب' : '🚖 مستني عرض راكب أو دليفري على الموبايل…') : null; // r66 انتظار/موت معلن لا صمت
     setHidden(navPill, hudPaused || !(navT || waitText) || phone.open || !!phone.offer || !!phone.activeJob); // ملاحة مضيف لا تموت بموت بطارية الموبايل // حبة هدف لا تفضل فوق قائمة الإيقاف زي البانر والشريط // هدف البيت/البنزينة باين وانت سايق بلا فتح موبايل، ولا ازدواج مع بانر/شريط/لوحة
     const pillText = navT ?? waitText;
-    const navKey109 = navT ? 'nav:' + (phone.nav?.foot ? 'foot:' : 'drive:') + navLabelCapped.replace(/[0-9\u0660-\u0669%\u066a]/g, '#') : waitText ? 'wait:' + (dead ? 'dead' : 'offer') : null; // navLive109 مفتاح وجهة بلا أرقام: ضرر الميكانيكي 42%->43% مش وجهة جديدة
+    const navKey109 = navT ? 'nav:' + (phone.nav?.foot ? 'foot:' : 'drive:') + navLabelCapped.replace(/[0-9\u0660-\u0669%\u066a]/g, '#') + '@' + (phone.nav?.destKey110 ?? '-') : waitText ? 'wait:' + (dead ? 'dead' : 'offer') : null; // navLive109 مفتاح وجهة بلا أرقام: ضرر الميكانيكي 42%->43% مش وجهة جديدة
     if (!navPill.hidden && navKey109 && navKey109 !== announcedNavKey109) { setAttr(navPill, 'aria-live', 'polite'); announcedNavKey109 = navKey109; }
     else setAttr(navPill, 'aria-live', 'off'); // navLive109 قبل كتابة النص: مسافة/اتجاه/عداد/قرب كل تحديث لا تُقرأ، الوجهة بس تُعلن مرة، وتغيرها والحبة مخفية يُعلن عند ظهورها
     if (!navKey109) announcedNavKey109 = null;
