@@ -462,6 +462,7 @@ for (const name of ['sitIdle','driving']){
   // تلامس أرض (seq1169): نعل سند يسار مزروع طوال المقطع، أصابع يمين
   // في الركوع، ونعلا الوقوف عند الطرفين — لا طفو 8.5سم بعد اليوم
   let soleLMin = 9, soleLMax = -9, toeRMin = 9, toeRMax = -9, endSoleMax = -9;
+  let toeRAllMin = 9; // r251: أصابع اليمنى على المدة كاملة لا الركوع فقط
   let wrenchTipYMin = 9; // طرف فك المفتاح لا يغوص في الأرض (r245)
   for (let s = 0; s <= 240; s++) {
     const t = CLIPS.fixing.dur * s / 240;
@@ -469,6 +470,7 @@ for (const name of ['sitIdle','driving']){
     const w = fk(p.userData.bones, [p.userData.bones.hips.position.x,
       p.userData.bones.hips.position.y, p.userData.bones.hips.position.z]);
     const spL = solePts(w,'L'), spR = solePts(w,'R');
+    toeRAllMin = Math.min(toeRAllMin, spR.toe[1]);
     soleLMin = Math.min(soleLMin, spL.heel[1], spL.ball[1]);
     soleLMax = Math.max(soleLMax, spL.heel[1], spL.ball[1]);
     if (t === 0 || s === 240)
@@ -509,6 +511,9 @@ for (const name of ['sitIdle','driving']){
     `fixing support sole planted ${soleLMin}..${soleLMax}`);
   assert.ok(toeRMin > -0.01 && toeRMax < 0.015,
     `fixing kneel toe contact ${toeRMin}..${toeRMax}`);
+  // r251 (seq1206): كانت تغوص -15.4مم عند t~0.38ث أول النزول
+  assert.ok(toeRAllMin > -0.001,
+    `fixing toe never dips ${toeRAllMin}`);
   assert.ok(endSoleMax < 0.015, `fixing standing soles ${endSoleMax}`);
   // r249: ذروة سرعة الحوض الرأسية من إطارات الحوض نفسها —
   // النزول كان -0.83 والطلوع +1.19م/ث (سقوط/انقضاض لا ركوع)
@@ -525,6 +530,7 @@ for (const name of ['sitIdle','driving']){
   worst.fixingVy = [+vyMin.toFixed(2), +vyMax.toFixed(2)];
   worst.fixingSoleL = [+soleLMin.toFixed(3), +soleLMax.toFixed(3)];
   worst.fixingToeR = [+toeRMin.toFixed(3), +toeRMax.toFixed(3)];
+  worst.fixingToeRAllMin = +toeRAllMin.toFixed(3);
   worst.fixingKneeR = [+kneeRMin.toFixed(3), +kneeRMax.toFixed(3)];
   worst.fixingHandPath = +handPath.toFixed(2);
   // مفتاح الربط (r245): هندسة مقاسة وقبضة مغلقة وإخفاء بلا تسرب
