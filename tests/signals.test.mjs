@@ -111,13 +111,13 @@ test('countdown counts current state and never disagrees with phase', () => {
 });
 
 // حزمة (aw): إشارة مشاة + عدّاد أصغر جنب الرأس المعلقة (seq1011)
-import { pedestrianState, COUNTDOWN, PED } from '../src/roads/signals.mjs';
+import { pedestrianState, pedestrianFlashOn, COUNTDOWN, PED } from '../src/roads/signals.mjs';
 test('pedestrian signal: green only while cross axis green with clearance left', () => {
   // box serves crossing its own approach: NS approach held red while EW green
   assert.equal(pedestrianState(0, 'ns'), 'red');        // NS traffic green
   assert.equal(pedestrianState(21, 'ns'), 'green');     // EW green starts
   assert.equal(pedestrianState(32.5, 'ns'), 'green');   // EW 5 left
-  assert.equal(pedestrianState(33.5, 'ns'), 'red');     // EW 4 left: clearance
+  assert.equal(pedestrianState(33.5, 'ns'), 'flash');   // EW 4 left: flashing clearance (ax)
   assert.equal(pedestrianState(37, 'ns'), 'red');       // EW amber
   assert.equal(pedestrianState(0, 'ew'), 'green');      // NS green, EW held
   assert.equal(pedestrianState(21, 'ew'), 'red');
@@ -134,4 +134,14 @@ test('pedestrian signal: green only while cross axis green with clearance left',
   assert.ok(COUNTDOWN.panelH < SIGNAL.headH / 2);
   assert.ok(Math.abs(COUNTDOWN.panelX - (-MAST.armReach + 0.47)) < 1e-9);
   assert.ok(PED.centreY + PED.boxH / 2 < SIGNAL.headCentreY - SIGNAL.headH / 2);
+});
+
+// حزمة (ax): وميض الإخلاء + الرمزان داخل الصندوق (seq1024)
+test('pedestrian flashing clearance and figure containment', () => {
+  assert.equal(pedestrianFlashOn(0), true);
+  assert.equal(pedestrianFlashOn(0.6), false);   // 1 Hz blink, off half
+  assert.equal(pedestrianFlashOn(1.1), true);
+  // figure half-extent 0.123 m around figCy stays inside box half-height
+  assert.ok(PED.figCy + 0.123 < PED.boxH / 2);
+  assert.ok(PED.unlitRed < 0x200a0a && PED.unlitGreen < 0x0a200a);
 });
