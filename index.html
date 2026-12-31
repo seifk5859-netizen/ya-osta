@@ -1200,7 +1200,7 @@
 </div></div>
 
 <script>
-const BUILD_STAMP = 'build r217 · 2026-12-31'; // r217 فوق r216: جركن ملفوف 90° مقبضه على Z مع الأصابع وقبضة مثبّتة على اليد في ذيل الرفع (توحة seq1069)، وr216 جسم تاكسي بانل واحد منحني وزجاج شبه منحرف وكراسي باينة، بواكي محلات عميقة 64/70 بصفر draw، لمس هندسي HOLD+EDGE بلا ازدواج وtouchGas يرجع، توست تبويب مرة واسترداد مالك شبح، سقف محاكاة 0.5ث (seq1061/938)
+const BUILD_STAMP = 'build r218 · 2026-12-31'; // r218 فوق r217: كشف تنبؤي بدري لماشي داخل ممر العربية قبل دخوله هامش 1م فلا تجميد طوارئ في العبور العادي (seq1066)
 try { document.querySelectorAll('.build-stamp').forEach(el => el.textContent = BUILD_STAMP); } catch {}
 { // r77 مخرج حفظ سيئ/فاسد بلا وحدة: حالة الحفظ ظاهرة ومسح بدوستين حتى لو فشل تحميل اللعبة (شاشة سودا في فيديو سيف)
   try { const sv = JSON.parse(localStorage.getItem('bahr-el-noor-save') || 'null');
@@ -1252,7 +1252,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, ESCAPE_CREEP_MS, buttonAtPoint } from './src/vehicles/drive-assist.mjs';
 import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality } from './src/perf/low-budget.mjs'; // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
 import { restoredTripDisposition } from './src/ui/touha/phone-state.mjs'; // مشوار مستعاد لسه ما ركبش = عرض قبول/رفض لا قبول تلقائي
@@ -4933,19 +4933,27 @@ function step(dt) {
       let pedAhead206 = Infinity; // r207 أقرب حابس على اتجاه الحركة: يقرر تجميد الموضع أو سفر الفرملة
       let pedNearAhead209 = Infinity;
       let pedNearestAhead213 = Infinity; // r213 أقرب ماشي في اتجاه القصد داخل الممر، لحبس رجوع البنزين قرب الوقوف // r209 أقرب حابس لعقوبة القرب الفعلي، بلا الراكب النشط اللي بيقرب للركوب أصلًا
-      const testPed = (x, z, countNear209 = true) => { const dx = x - player.pos.x, dz = z - player.pos.z;
+      const testPed = (x, z, countNear209 = true, velX218 = 0, velZ218 = 0) => { const dx = x - player.pos.x, dz = z - player.pos.z;
         const along162 = dx * fx + dz * fz, side162 = dx * fz - dz * fx;
         const driveHit206 = pedBlocksDrive(along162, side162, intended162, player.speed);
-        const hit206 = driveHit206
+        // r218 كشف بدري للي داخل الممر (seq1066): يفرمل من مدى الكشف الكامل
+        // قبل ما يدخل جوه هامش 1م فيشتغل تجميد الطوارئ. تنبؤي بس: لا عقوبة
+        // قرب ولا تنحي، ولو وقف عند الرصيف السرعة صفر فيتحرر الفريم الجاي.
+        const predict218 = !driveHit206 && pedEnteringCorridor(along162, side162,
+          velX218 * fz - velZ218 * fx, intended162, player.speed);
+        const hit206 = driveHit206 || predict218
           || pedClearanceBlock(along162, side162, intended162, player.speed);
         if (intended162 !== 0 && Math.abs(side162) < 1.3) pedNearestAhead213 = Math.min(pedNearestAhead213, along162 * intended162); // r213 حتى لو خارج مدى الكشف المتقلص قرب الوقوف
-        if (driveHit206 && intended162 !== 0) { // خلوص جانبي عند وقوف لا يدخل حساب الأقرب
+        if ((driveHit206 || predict218) && intended162 !== 0) { // خلوص جانبي عند وقوف لا يدخل حساب الأقرب
           pedAhead206 = Math.min(pedAhead206, along162 * intended162);
-          if (countNear209) pedNearAhead209 = Math.min(pedNearAhead209, along162 * intended162); }
-        return hit206; }; // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
+          if (countNear209 && driveHit206) pedNearAhead209 = Math.min(pedNearAhead209, along162 * intended162); } // r218 التنبؤي لا يعاقب: العقوبة قرب فعلي بس
+        return predict218 ? 1 : hit206 ? 2 : 0; }; // r218: 1 تنبؤي، 2 حبس فعلي/خلوص // r197 الحبس للي قدام اتجاه الحركة؛ r200 كشف مبكر حسب السرعة لفرملة متدرجة + خلوص طلوع آمن 1.45م جنب البدن (seq983) والماشي يوسّع بعد ثانية فلا حبس أبدي
       let pedBlocker197 = null;
       const pedBlockers205 = []; // r205 كل الحابسين يوسّعوا، لا أول واحد بس
-      for (const w of walkers) if (testPed(w.mesh.position.x, w.mesh.position.z)) { pedHit = true; pedBlockers205.push(w); }
+      for (const w of walkers) { const wSpd218 = (w.hold || w._dwellT > 0) ? 0 : w.dir * (w._speedCur ?? w.speed);
+        const hit218 = testPed(w.mesh.position.x, w.mesh.position.z, true,
+          w.vertical ? 0 : wSpd218, w.vertical ? wSpd218 : 0);
+        if (hit218) { pedHit = true; if (hit218 === 2) pedBlockers205.push(w); } } // r218 التنبؤي لا يتنحى: التنحي للي حابس فعليًا أو خلوص
       for (const m of microbusPool) // راكب وقفة بره الميكروباص: لا دهس خلاله
         if (m.visible && m.userData.outside && testPed(m.position.x, m.position.z)) { pedHit = true; pedBlockers205.push(m); }
       { const ap = activePassengerPos();
