@@ -172,6 +172,32 @@ function tileUV(tile, lu, lv) {
    والظهر أغمق — يكسر تسطّح اللون الواحد الذي جعل الشكل كرتونيًا */
 const ao = (c, a, k = 1) => shade(c, 1 - k * (0.15 * Math.abs(Math.cos(a)) + 0.11 * Math.max(0, -Math.sin(a))));
 
+/* انتقال ربط/فك الحزام داخل نفس الشبكة (صفر مثلثات/رسم جديد):
+   كل قطاع من قطاعات الحزام السبعة ينكمش/يمتد حول مركزه بنافذة
+   متتابعة من progress (0 مفكوك تمامًا، 1 مربوط تمامًا): حزام
+   الحوض أولًا، ثم القطري من الكتف للحوض، والقفل أخيرًا — والفك
+   بنفس النوافذ معكوسًا فيختفي القفل أولًا ويرجع القطري للكتف
+   والحوض أخيرًا. base لقطة مواضع القطاع الأصلية فالتطبيق
+   متكرر بلا تراكم، وعند 1 يستعيد المواضع حرفيًا. دالة نقية بلا
+   THREE: positions مصفوفة المواضع نفسها تُعدَّل في مكانها. */
+export function applySeatbeltProgress(positions, seatbelt, progress) {
+  const p = Number.isFinite(progress) ? clamp01(progress) : 1;
+  if (!positions || typeof positions.length !== 'number'
+      || !Array.isArray(seatbelt?.segments)) return p;
+  for (const seg of seatbelt.segments) {
+    if (!seg || !Array.isArray(seg.vertices) || !seg.base
+        || !Array.isArray(seg.center) || !Array.isArray(seg.window)) continue;
+    const scale = smooth(p, seg.window[0], seg.window[1]);
+    const [cx, cy, cz] = seg.center;
+    seg.vertices.forEach((vi, i) => {
+      positions[vi * 3] = cx + (seg.base[i * 3] - cx) * scale;
+      positions[vi * 3 + 1] = cy + (seg.base[i * 3 + 1] - cy) * scale;
+      positions[vi * 3 + 2] = cz + (seg.base[i * 3 + 2] - cz) * scale;
+    });
+  }
+  return p;
+}
+
 export function buildPersonGeometry(opts = {}) {
   if (!opts || typeof opts !== 'object') opts = {};
   const shirt = safeHex(opts.shirt, 0x1565c0);
@@ -1238,18 +1264,27 @@ export function buildPersonGeometry(opts = {}) {
     box(0, 0.985, 0.104, 0.017, 0.012, 0.003, hex(0x8a7648), [['spine', 0.5], ['hips', 0.5]]);
     box(0, 0.985, 0.106, 0.011, 0.007, 0.002, shade(pants, 0.55), [['spine', 0.5], ['hips', 0.5]]);
   }
+  const seatbeltRaw = []; // قطاعات الحزام الخام قبل إعادة إسقاط UV
   if (seatbelt) { // r163 حزام قطري + حزام حوض + قفل، في نفس الشبكة: صفر رسم جديد
     const belt = hex(0x20242a); belt.tile = TILE.denim;
     const buckle = hex(0xb3261e); buckle.tile = TILE.leather;
-    for (let i = 0; i < 5; i++) {
+    const beltBox = (kind, window, cx, cy, cz, hx, hy, hz, color, weight) => {
+      const start = pos.length / 3;
+      box(cx, cy, cz, hx, hy, hz, color, weight);
+      seatbeltRaw.push({ kind, window, start, count: pos.length / 3 - start });
+    };
+    for (let i = 0; i < 5; i++) { // قطري كتف→حوض: نافذته تتأخر كلما نزل
       const t = i / 4, y = 1.405 - t * 0.405;
       const x = seatbelt * (0.118 - t * 0.226);
       const z = 0.096 + Math.sin(t * Math.PI) * 0.018;
       const bone = y > 1.22 ? 'chest' : y > 1.08 ? 'spine' : 'hips';
-      box(x, y, z, 0.027, 0.058, 0.007, belt, [[bone, 1]]);
+      beltBox('diagonal', [0.18 + i * 0.11, 0.48 + i * 0.11],
+        x, y, z, 0.027, 0.058, 0.007, belt, [[bone, 1]]);
     }
-    box(0, 0.972, 0.116, 0.142, 0.023, 0.007, belt, [['hips', 1]]);
-    box(-seatbelt * 0.118, 0.985, 0.126, 0.020, 0.026, 0.010, buckle, [['hips', 1]]);
+    beltBox('lap', [0, 0.30], 0, 0.972, 0.116, 0.142, 0.023, 0.007,
+      belt, [['hips', 1]]); // الحوض أول ما يمتد وآخر ما ينكمش
+    beltBox('buckle', [0.82, 1], -seatbelt * 0.118, 0.985, 0.126,
+      0.020, 0.026, 0.010, buckle, [['hips', 1]]); // القفل آخر ما يظهر
   }
   if (!robe && !apron) { // أزرار قميص منفصلة لا شريط مدهون
     for (const [y, z] of [[1.42, 0.094], [1.345, 0.106], [1.27, 0.113], [1.195, 0.110], [1.12, 0.099]]) { // بروز أزرار موحد (09:57) // زر علوي بين طرفي الياقة (07:42)
@@ -1357,7 +1392,30 @@ export function buildPersonGeometry(opts = {}) {
     tri.forEach((vi, i) => nIdx.push(emit(vi, tile, luv[i][0], luv[i][1])));
   }
 
+  /* قطاعات الحزام بفهارس الشبكة النهائية (بعد تكرار رؤوس حدود
+     البلاطات): المركز من متوسط رؤوس الصندوق الخام المتماثلة بعد
+     خبز البنية، وbase لقطة مواضع كل رأس نهائي للاستعادة عند 1. */
+  const seatbeltSegments = seatbeltRaw.map(raw => {
+    const vertices = [];
+    for (const [key, ni] of vMap) {
+      const vi = Math.floor(key / 32); // مفتاح emit: (vi*8+tile)*4+علامتا UV
+      if (vi >= raw.start && vi < raw.start + raw.count) vertices.push(ni);
+    }
+    vertices.sort((a, b) => a - b);
+    const center = [0, 0, 0];
+    for (let vi = raw.start; vi < raw.start + raw.count; vi++)
+      for (let a = 0; a < 3; a++) center[a] += pos[vi * 3 + a] / raw.count;
+    const base = new Float32Array(vertices.length * 3);
+    vertices.forEach((vi, i) => {
+      base[i * 3] = nPos[vi * 3];
+      base[i * 3 + 1] = nPos[vi * 3 + 1];
+      base[i * 3 + 2] = nPos[vi * 3 + 2];
+    });
+    return { kind: raw.kind, window: raw.window, center, vertices, base };
+  });
+
   return {
+    seatbelt: { side: seatbelt, segments: seatbeltSegments },
     positions: new Float32Array(nPos),
     normals: new Float32Array(nNor),
     colors: new Float32Array(nCol),
@@ -2317,7 +2375,8 @@ export function makePerson(THREE, opts = {}) {
   const build = clampBuild(opts.build);
   const data = buildPersonGeometry(opts);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  const posAttr = new THREE.BufferAttribute(data.positions, 3);
+  geo.setAttribute('position', posAttr);
   geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
@@ -2411,11 +2470,13 @@ export function makePerson(THREE, opts = {}) {
   // crossing — a 13 ms build mid-frame would hitch. Same bones/
   // material/poses, only the tube resolution drops (low 3782 ->
   // far 2970 tris). Hysteresis 26/20 m; 1 draw either way.
-  let farOn = false, farGeo = null;
+  let farOn = false, farGeo = null, farData = null, farPosAttr = null;
   if (opts.farLod && opts.detail === 'low') {
     const fd = buildPersonGeometry({ ...opts, detail: 'far' });
+    farData = fd;
     farGeo = new THREE.BufferGeometry();
-    farGeo.setAttribute('position', new THREE.BufferAttribute(fd.positions, 3));
+    farPosAttr = new THREE.BufferAttribute(fd.positions, 3);
+    farGeo.setAttribute('position', farPosAttr);
     farGeo.setAttribute('normal', new THREE.BufferAttribute(fd.normals, 3));
     farGeo.setAttribute('color', new THREE.BufferAttribute(fd.colors, 3));
     farGeo.setAttribute('uv', new THREE.BufferAttribute(fd.uvs, 2));
@@ -2438,5 +2499,26 @@ export function makePerson(THREE, opts = {}) {
   };
   Object.defineProperty(group.userData, 'farDetailOn',
     { get: () => farOn });
+  /* ربط/فك تدريجي في نفس الشبكة: الافتراضي مربوط كامل (1) فكل
+     مستدعٍ قديم كما هو، والضبط يغطي هندسة far كمان فتبديل LOD
+     أثناء الانتقال لا يرجّع حزامًا كاملًا فجأة. قيمة فاسدة لا
+     تحرك الحزام. صفر مثلثات/رسم: مواضع قطاعات موجودة بس. */
+  let seatbeltProgress = 1;
+  group.userData.setSeatbeltProgress = p => {
+    if (!Number.isFinite(p)) return seatbeltProgress;
+    const next = clamp01(p);
+    if (next === seatbeltProgress) return seatbeltProgress;
+    seatbeltProgress = next;
+    applySeatbeltProgress(data.positions, data.seatbelt, next);
+    posAttr.needsUpdate = true;
+    if (farData) {
+      applySeatbeltProgress(farData.positions, farData.seatbelt, next);
+      farPosAttr.needsUpdate = true;
+    }
+    return seatbeltProgress;
+  };
+  Object.defineProperty(group.userData, 'seatbeltProgress', {
+    get: () => seatbeltProgress,
+    set: v => group.userData.setSeatbeltProgress(v), enumerable: true });
   return group;
 }

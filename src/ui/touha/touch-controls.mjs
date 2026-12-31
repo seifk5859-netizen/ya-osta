@@ -439,7 +439,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (steerHintTimer) { clearTimeout(steerHintTimer); steerHintTimer = null; } };
   const completeSteerHint = () => { if (steerHintDone) return; steerHintDone = true; hideSteerHint();
     try { globalThis.localStorage?.setItem('touha-steer-hint-v1', '1'); } catch {} };
-  const btns = {}; const btnList = []; const caps = {}; const icons = {}; const startX = new Map(); const lastHit = new Map();
+  const btns = {}; const btnHandlers = {}; const btnList = []; const caps = {}; const icons = {}; const startX = new Map(); const lastHit = new Map();
   const geometricAction163 = (x, y) => { // r163 طبقة HUD فوق الزر تخطف elementFromPoint فيتحرر بنزين ممسوك رغم الصباع فوقه هندسيًا
     for (const [kind, b] of Object.entries(btns)) {
       if (b.hidden) continue;
@@ -534,6 +534,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (type === 'down') lastHit.delete(e.pointerId ?? 0); // أول حركة تُفحص مرة، والثبات بعدها بلا hit-test
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
       if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
+      if (type === 'lostcapture' && (e.buttons ?? 0) > 0 && state.active.has(e.pointerId ?? 0)) return; // r167 فقدان التقاط والماوس/الصابع لسه دايس لا يحرر بنزين/قدام؛ التحرير الحقيقي pointerup/cancel العام وblur/بوز
       if (type === 'down') { try { b.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); }
       const edgeWas = isEdge && state.edge[kind].size > 0;
       reduce(type, e.pointerId ?? 0, kind);
@@ -554,7 +555,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         let tgtS = null;
         if (farHit) { // لا تقدّم المرساة قبل قبول النقل: انزلاق بطيء مرفوض عند الحافة كان يجمّد الدواسة الغلط
           let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY); if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS) && tgtS !== 'handbrake' && tgtS !== 'run') tgtS = null; // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
+          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY); if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS)) tgtS = geometricAction163(e.clientX, e.clientY); // r167 طبقة HUD بـdata-action غريب فوق الزر كانت تحرر توجيه/بنزين ممسوكًا رغم الصباع فوقه هندسيًا // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
@@ -576,7 +577,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات؛ المرساة لا تتقدم عند رفض الاختراق فالحركة التالية ولو 1px تعيد الفحص
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
       let target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY);
-      if (target && !HOLD.includes(target) && !EDGE.includes(target) && target !== 'handbrake' && target !== 'run') target = null; // r81
+      if (target && !HOLD.includes(target) && !EDGE.includes(target)) target = geometricAction163(e.clientX, e.clientY); // r167 زي فرع التوجيه: overlay غريب لا يحرر دواسة ممسوكة هندسيًا
       if (greyInteractPids.has(pid) && target !== 'interact') { greyInteractPids.delete(pid); if (state.edgeOrigin.get(pid) === 'interact') state.edgeOrigin.delete(pid); } /* lensFix148 إصبع رمادي انزلق بعيدًا لا يطلق تفاعلًا ولا يمسح دبرياش/فرامل يد */ let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
       if (!current) for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
       if (!current) for (const k of EDGE) if (state.edge[k].has(pid)) { current = k; break; } // r70 انزلاق من زر edge لفراغ يحرره لا تنوير أبدي
@@ -609,7 +610,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.addEventListener('blur', () => { if (destroyed) return;
       const bk = state.held[kind] ?? state.edge[kind]; const had = bk?.has('kbd: ') || bk?.has('kbd:Enter');
       reduce('up', 'kbd: ', kind); reduce('up', 'kbd:Enter', kind); if (had) emit(); }); // بلا تغيير = بلا emit
-    btns[kind] = b; btnList.push([kind, b, HOLD.includes(kind)]);
+    btns[kind] = b; btnHandlers[kind] = handler; btnList.push([kind, b, HOLD.includes(kind)]);
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
   let destroyed = false;
@@ -618,13 +619,15 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   const onKeyUp = e => { if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     const had = anyPointer(state, 'kbd:' + e.key);
     if (had) { reduce('up', 'kbd:' + e.key, 'gas'); emit(); } }; // up واحد يحرر كل الحاويات: شبكة أمان أي keyup في المستند
-  const onPointerEnd = e => { if (destroyed || (e.type !== 'pointercancel' && e.button !== undefined && e.button !== 0)) return; // pointercancel زرّه -1: تجاهله يعلّق دواسة لو فشل الالتقاط ورفع الإصبع بره الزر
+  const onPointerEnd = e => { if (destroyed || (e.type === 'lostpointercapture' && (e.buttons ?? 0) > 0)) return; // r167 التقاط ضاع والضغط حي: لا تحرير
+    if (e.type !== 'pointercancel' && e.type !== 'lostpointercapture' && e.button !== undefined && e.button !== 0) return; // pointercancel زرّه -1: تجاهله يعلّق دواسة لو فشل الالتقاط ورفع الإصبع بره الزر
     const pid = e.pointerId ?? 0; startX.delete(pid); lastHit.delete(pid);
     try { lookEv.type = 'up'; lookEv.pointerId = pid; lookEv.x = e.clientX; lookEv.y = e.clientY; lookEv.pointerType = e.pointerType ?? null;
       const lr = reduceLookEvent(lookState, lookEv, lookSens); if (lr) dispatchLook(lr); } catch {} // r69 pointerup بره عنصر النظر ينهي السحبة لا يميتها للأبد
     if (anyPointer(state, pid)) { reduce('up', pid, 'gas'); emit(); } }; // شبكة أمان صامتة بلا تغيير
   globalThis.addEventListener?.('pointerup', onPointerEnd);
   globalThis.addEventListener?.('pointercancel', onPointerEnd);
+  globalThis.addEventListener?.('lostpointercapture', onPointerEnd); // r167 up ضائع بره الزر لا يعلّق دواسة
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);
   globalThis.addEventListener?.('blur', onBlur);
@@ -696,6 +699,27 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       doc.body.appendChild(hintEl); // لا جدولة عند التركيب: قعدة قائمة 7ث كانت تقتله قبل اللعب؛ أول دوسة قيادة تجدوله
     }
   }
+  // r167 لعب حي r166: إمساك بنزين بالماوس 8ث وtouchGas=false طول الوقت.
+  // الزر نفسه pointerdown أصلًا (لا touchstart وحده) والعنقود
+  // pointer-events:none والزر auto، فالضربة كانت تموت قبل الزر: طبقة
+  // سلبية (نظر/كانفس/خريطة) تخطف hit-test أو inert/overlay فوقه.
+  // بديل هندسي: ضربة على هدف سلبي وإحداثياتها جوه زر HOLD مرئي
+  // تُعامل كدوسة الزر نفسه بنفس المعالج والالتقاط، وهدف تفاعلي
+  // حقيقي (موبايل/حوار) يحتفظ بدوستة، وinert (بوز/قبل البدء) يُحترم.
+  const onDocPointerDown167 = e => {
+    if (destroyed || !enabled || (e.button ?? 0) !== 0) return;
+    if (root.inert || root.closest?.('[inert]')) return;
+    const t = e.target;
+    if (t && root.contains?.(t)) return; // مسار الزر الطبيعي
+    const passiveTarget = !t || t === doc.body || t === doc.documentElement
+      || t === lookEl || t.tagName === 'CANVAS';
+    if (!passiveTarget) return;
+    const kind = geometricAction163(e.clientX ?? -9999, e.clientY ?? -9999);
+    if (!kind || !HOLD.includes(kind) || btns[kind]?.hidden) return;
+    e.preventDefault?.(); e.stopPropagation?.();
+    btnHandlers[kind]?.('down')(e);
+  };
+  doc.addEventListener?.('pointerdown', onDocPointerDown167, true);
   return { ok: true, state, get hornHeld() { return state.edge.horn.size > 0; }, input: () => deriveDriveInput(state),
     heroInput: (yaw, out) => deriveHeroInput(state, yaw, out),
     // idempotent: تعطيل داخل onInput لا يعيد الدخول ولا يفيض الستاك
@@ -757,6 +781,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       const zeroInput = deriveDriveInput(state); try { onInput?.(zeroInput); } catch {} for (const f of [...extra.onInput]) { try { f(zeroInput); } catch {} } for (const set of Object.values(extra)) set.clear(); // مشترك addCallbacks لا يفضل شايف بنزين ممسوك بعد التدمير
       globalThis.removeEventListener?.('pointerup', onPointerEnd);
       globalThis.removeEventListener?.('pointercancel', onPointerEnd);
+      globalThis.removeEventListener?.('lostpointercapture', onPointerEnd);
+      doc.removeEventListener?.('pointerdown', onDocPointerDown167, true);
       doc.removeEventListener?.('visibilitychange', onVis);
       doc.removeEventListener?.('keyup', onKeyUp);
       globalThis.removeEventListener?.('blur', onBlur);

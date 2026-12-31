@@ -83,6 +83,24 @@ export const DOOR_TIMING = Object.freeze({
 
 export const clamp01 = v => Math.min(1, Math.max(0, fin(v)));
 
+/* توقيت ربط/فك حزام الأمان (ثوانٍ): الربط أبطأ من الفك زي
+ * سحب الحزام وشدّه مقابل طقة الفك وارتداده. */
+export const SEATBELT_TIMING = Object.freeze({ buckle: 0.55, unbuckle: 0.40 });
+
+/* خطوة تقدم الحزام نحو هدفه (1 ربط، 0 فك) خلال dt بلا تجاوز:
+ * المعدل من SEATBELT_TIMING حسب الاتجاه، فالعكس في منتصف
+ * الانتقال يكمل من موضعه بمدة تناسب المسافة الباقية.
+ * dt فاسد/سالب/صفر (إيقاف) = لا حركة، وهدف فاسد = ثبات. */
+export function seatbeltProgressStep(current, target, dt) {
+  const cur = clamp01(fin(current));
+  const tgt = Number.isFinite(target) ? clamp01(target) : cur;
+  const step = Math.max(0, fin(dt))
+    / (tgt > cur ? SEATBELT_TIMING.buckle : SEATBELT_TIMING.unbuckle);
+  if (tgt > cur) return Math.min(tgt, cur + step);
+  if (tgt < cur) return Math.max(tgt, cur - step);
+  return cur;
+}
+
 /* تنعيم بداية/نهاية حركة (باب/دخول/خروج): لا قفزة سرعة. */
 export const smooth01 = v => { const t = clamp01(v); return t * t * (3 - 2 * t); };
 

@@ -40,6 +40,6 @@ assert.ok(hud.includes('if (!phone.open && typeof canOpenPhone === \'function\')
   'gate blocks opening only, never closing');
 assert.ok(hud.includes('الموبايل يفتح بعد بدء الوردية'), 'refusal reason is explicit, not silent');
 
-assert.match(idx, /build r166 ·/);
-assert.match(sw, /const BUILD = 'r166-/);
+assert.match(idx, /build r167 ·/);
+assert.match(sw, /const BUILD = 'r167-/);
 console.log('live-r159-slice-phone-gate: OK');

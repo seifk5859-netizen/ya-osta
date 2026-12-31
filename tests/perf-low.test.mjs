@@ -284,7 +284,13 @@ test('Low frame at shift start fits 80 draws / 200k triangles', () => {
   // opening-cell 185m instead of trim 210m.
   // Characters 11:27 over r165 add 1,208 frame tris (low body 3,674->3,820);
   // facade slice saves 1,978, so net frame is 110,698 -> 109,928.
-  assert.ok(total.triangles <= 110_200, `tris regressed: ${total.triangles}`);
+  // Low LOD slice over r166 (103,418 measured, draws unchanged 64):
+  // thin facade boxes (depth <=.4m, 1,818 of 2,103) drop top+sides
+  // via drawRange on opening cells (street face/underside stay),
+  // sign thickness edges drop on the same mesh (reading face
+  // stays), awning sides/back drop via Low geometry in the same
+  // InstancedMesh (6 vs 10/seg). City Low 69,748 -> 57,472.
+  assert.ok(total.triangles <= 103_700, `tris regressed: ${total.triangles}`);
 });
 
 test('city Low frustum worst poses stay in share', () => {
@@ -293,10 +299,17 @@ test('city Low frustum worst poses stay in share', () => {
   const all = countScene(city.group);
   console.log(`city Low total: ${all.drawCalls} draws, ${all.triangles} tris`);
   assert.ok(all.drawCalls <= 35, `city total draws ${all.drawCalls}`);
-  assert.ok(all.triangles <= 70_200, `city total tris ${all.triangles}`);
+  assert.ok(all.triangles <= 57_800, `city total tris ${all.triangles}`);
   assert.equal(city.stats.facadeQuadBoxes, 2103);
   assert.equal(city.stats.facadeQuadTris,
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
+  // Low LOD counters: 1,818 thin boxes x 3 quads, sign edges
+  // (70 signs + 28 blades) x 8 tris, awnings 6/seg in Low.
+  assert.equal(city.stats.facadeLowDropQuads, 5454);
+  assert.equal(city.stats.facadeLowDropTris, 10908);
+  assert.equal(city.stats.signLowDropTris, 784);
+  assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
+  assert.equal(city.stats.awningTris, city.stats.awningSegs * 10);
   assert.equal(LOW_LOD.cityOpeningHideM, 185);
   // Awning instances (Mface): local +z points cardinally outward
   // and slopes down, width axis horizontal, axes orthogonal — so
@@ -304,7 +317,7 @@ test('city Low frustum worst poses stay in share', () => {
   const awning = all.meshes.find(m => m.isInstancedMesh &&
     m.count === city.stats.awningSegs);
   assert.ok(awning, 'awning bucket present');
-  assert.equal(awning.geometry.index.count / 3, 10, 'awning tris/seg');
+  assert.equal(awning.geometry.index.count / 3, 6, 'awning Low tris/seg');
   for (const mtx of awning._mats) {
     const e = mtx.elements;
     assert.ok(Math.abs(e[1]) < 1e-9, 'awning width axis horizontal');
@@ -314,6 +327,20 @@ test('city Low frustum worst poses stay in share', () => {
     const dot = e[0] * e[8] + e[1] * e[9] + e[2] * e[10];
     assert.ok(Math.abs(dot) < 1e-9, 'awning axes orthogonal');
   }
+  // High returns the full city exactly (drawRanges lifted,
+  // awning geometry swapped back, detail visible), and Low
+  // re-applies exactly — zero draw calls added by the LOD.
+  city.setQuality('high');
+  const highAll = countScene(city.group);
+  console.log(`city High total: ${highAll.drawCalls} draws, ${highAll.triangles} tris`);
+  assert.equal(highAll.drawCalls, 59);
+  assert.equal(highAll.triangles, 218504);
+  assert.equal(awning.geometry.index.count / 3, 10, 'awning High tris/seg');
+  city.setQuality('low');
+  const lowAgain = countScene(city.group);
+  assert.equal(lowAgain.drawCalls, all.drawCalls);
+  assert.equal(lowAgain.triangles, all.triangles);
+  assert.equal(awning.geometry.index.count / 3, 6, 'awning Low restored');
   for (const [name, x, z, heading] of [
       ['center N', 0, 7.4, 0], ['corniche S', 0, -197, Math.PI],
       ['south N', 0, 177, 0], ['start S', -3.5, 18.6, Math.PI]]) {
@@ -322,10 +349,10 @@ test('city Low frustum worst poses stay in share', () => {
       { x, y: 3, z, heading, fov: 62, aspect: 19.5 / 9, far: 430 });
     console.log(`city ${name}: ${c.drawCalls} draws, ${c.triangles} tris`);
     assert.ok(c.drawCalls <= 24, `city ${name} draws ${c.drawCalls}`);
-    // Facade-quad slice measured poses: center N 40,080 /
-    // corniche S 50,772 / south N 44,762 / start S 34,042
-    // (was 41,966 / 53,562 / 47,644 / 36,020), draws unchanged.
-    assert.ok(c.triangles <= 52_000, `city ${name} tris ${c.triangles}`);
+    // Low LOD slice measured poses: center N 33,834 /
+    // corniche S 42,156 / south N 35,882 / start S 27,532
+    // (was 40,080 / 50,772 / 44,762 / 34,042), draws unchanged.
+    assert.ok(c.triangles <= 42_500, `city ${name} tris ${c.triangles}`);
   }
 });
 
@@ -407,5 +434,5 @@ test('roadBoxes open-bottom: 180 instances x 10 tris, arm cap inside globe', () 
   assert.match(idx, /arm > 0 \? Math\.PI \/ 2 : -Math\.PI \/ 2/);
   assert.match(idx, /dummy\.scale\.set\(\.08, Math\.abs\(arm\), \.08\)/);
   assert.match(idx, /roadBoxTris: roadBoxMats\.length \* 10/);
-  assert.match(idx, /BUILD_STAMP = 'build r166/);
+  assert.match(idx, /BUILD_STAMP = 'build r167/);
 });

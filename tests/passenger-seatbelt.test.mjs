@@ -1,14 +1,17 @@
 // حزام راكب الكنبة بجهة القعدة: القاعد يمين لابس حزام كتفه
 // الخارجي، وجسم الانتظار/المشي بلا حزام، وفك الحزام عند باب
-// النزول بتبديل الجسم لا بمشي الحزام على الرصيف.
+// النزول بتبديل الجسم لا بمشي الحزام على الرصيف. والربط/الفك
+// انتقال تدريجي بقطاعات الحزام السبعة داخل نفس الشبكة (حوض
+// أولًا، قطري من الكتف، قفل أخيرًا؛ الفك يعكس) صفر مثلثات/رسم.
 // Run: node tests/passenger-seatbelt.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BACK_SEAT, seatbeltSideForSeatX }
-  from '../src/characters/passenger-ride.mjs';
+import { BACK_SEAT, SEATBELT_TIMING, seatbeltProgressStep,
+  seatbeltSideForSeatX } from '../src/characters/passenger-ride.mjs';
 import { PASSENGER_LOOKS, passengerLook }
   from '../src/characters/passenger-looks.mjs';
-import { buildPersonGeometry } from '../src/characters/person.mjs';
+import { applySeatbeltProgress, buildPersonGeometry, makePerson }
+  from '../src/characters/person.mjs';
 
 /* جهة الكتف من موضع القعدة: الكنبة يمين -1 محليًا (اللفة π
  * تعكس x)، والسواق شمال +1 زي حزام r163، والفاسد بلا حزام. */
@@ -51,6 +54,135 @@ assert.equal(poolDelta, 504, 'تجميعة القاعدين الستة +504، و
     `كتف -1 شمال محليًا و+1 يمين (${top.lx.toFixed(3)}/${top.rx.toFixed(3)})`);
 }
 
+/* قطاعات الانتقال: 7 قطاعات (5 قطري كتف→حوض + حوض + قفل)
+ * بفهارس نهائية ومراكز ونوافذ متتابعة، وبلا حزام = لا قطاعات. */
+{
+  const belted = buildPersonGeometry({ detail: 'low', seatbelt: -1 });
+  const plain = buildPersonGeometry({ detail: 'low' });
+  assert.equal(belted.seatbelt.side, -1);
+  assert.deepEqual(belted.seatbelt.segments.map(x => x.kind),
+    ['diagonal', 'diagonal', 'diagonal', 'diagonal', 'diagonal', 'lap', 'buckle'],
+    '7 قطاعات: 5 قطري + حوض + قفل');
+  assert.deepEqual(plain.seatbelt, { side: 0, segments: [] },
+    'بلا حزام: جهة صفر ولا قطاعات');
+  const seg = belted.seatbelt.segments;
+  assert.ok(seg[5].window[0] === 0 && seg[5].window[1] < seg[6].window[0],
+    'نافذة الحوض أولًا والقفل أخيرًا');
+  for (let i = 1; i < 5; i++)
+    assert.ok(seg[i].window[0] > seg[i - 1].window[0]
+      && seg[i].center[1] < seg[i - 1].center[1],
+      'القطري يمتد من الكتف للحوض بنوافذ متأخرة نزولًا');
+  for (const x of seg) {
+    assert.ok(x.vertices.length >= 24 && x.base.length === x.vertices.length * 3,
+      `${x.kind}: رؤوس نهائية ولقطة استعادة لكل رأس`);
+    assert.ok(x.vertices.every(vi => vi >= 0 && vi < belted.vertices));
+  }
+
+  /* انكماش عند 0: كل رأس حزام على مركز قطاعه، وباقي الجسم
+   * حرفيًا كما هو، والمثلثات لا تتغير (نفس الشبكة). */
+  const orig = Float32Array.from(belted.positions);
+  const beltVerts = new Set(seg.flatMap(x => x.vertices));
+  assert.equal(applySeatbeltProgress(belted.positions, belted.seatbelt, 0), 0);
+  for (const x of seg) for (const vi of x.vertices)
+    assert.ok(Math.hypot(belted.positions[vi * 3] - x.center[0],
+      belted.positions[vi * 3 + 1] - x.center[1],
+      belted.positions[vi * 3 + 2] - x.center[2]) < 1e-6,
+      `${x.kind} منكمش لمركزه عند 0`);
+  for (let vi = 0; vi < belted.vertices; vi++) {
+    if (beltVerts.has(vi)) continue;
+    assert.equal(belted.positions[vi * 3], orig[vi * 3]);
+    assert.equal(belted.positions[vi * 3 + 1], orig[vi * 3 + 1]);
+    assert.equal(belted.positions[vi * 3 + 2], orig[vi * 3 + 2]);
+  }
+
+  /* تدرج عند 0.5: الحوض كامل، القطري يتناقص من الكتف للحوض،
+   * والقفل لسه صفر — وتكرار التطبيق لا يراكم انكماشًا. */
+  const scaleOf = x => {
+    let r = 0, rb = 0;
+    x.vertices.forEach((vi, i) => {
+      r = Math.max(r, Math.hypot(belted.positions[vi * 3] - x.center[0],
+        belted.positions[vi * 3 + 1] - x.center[1],
+        belted.positions[vi * 3 + 2] - x.center[2]));
+      rb = Math.max(rb, Math.hypot(x.base[i * 3] - x.center[0],
+        x.base[i * 3 + 1] - x.center[1], x.base[i * 3 + 2] - x.center[2]));
+    });
+    return r / rb;
+  };
+  applySeatbeltProgress(belted.positions, belted.seatbelt, 0.5);
+  const half = Float32Array.from(belted.positions);
+  applySeatbeltProgress(belted.positions, belted.seatbelt, 0.5);
+  assert.deepEqual(belted.positions, half, 'تطبيق متكرر بلا تراكم');
+  const scales = seg.map(scaleOf);
+  assert.ok(Math.abs(scales[5] - 1) < 1e-6, 'حوض كامل عند 0.5');
+  assert.ok(scales[0] > scales[1] && scales[1] > scales[2]
+    && scales[2] > scales[3] && scales[3] < 1e-4 && scales[4] < 1e-4,
+    `قطري متدرج كتف→حوض عند 0.5 (${scales.map(v => v.toFixed(2)).join('/')})`);
+  assert.ok(scales[6] < 1e-4, 'قفل لسه مختفي عند 0.5');
+
+  /* استعادة عند 1 حرفيًا بعد 0 و0.5، وقيم بره النطاق تُقص. */
+  assert.equal(applySeatbeltProgress(belted.positions, belted.seatbelt, 1), 1);
+  assert.deepEqual(belted.positions, orig, 'استعادة كاملة عند 1');
+  assert.equal(applySeatbeltProgress(belted.positions, belted.seatbelt, 2), 1);
+  assert.deepEqual(belted.positions, orig);
+  assert.equal(applySeatbeltProgress(belted.positions, belted.seatbelt, -1), 0);
+  applySeatbeltProgress(belted.positions, belted.seatbelt, 1);
+}
+
+/* توقيت الربط/الفك وخطوته النقية: 0.55ث ربطًا و0.40ث فكًا،
+ * بلا تجاوز، والإيقاف (dt=0) والفاسد بلا حركة. */
+assert.deepEqual(SEATBELT_TIMING, { buckle: 0.55, unbuckle: 0.40 });
+assert.equal(seatbeltProgressStep(0, 1, SEATBELT_TIMING.buckle), 1);
+assert.ok(Math.abs(seatbeltProgressStep(0, 1, 0.275) - 0.5) < 1e-9);
+assert.equal(seatbeltProgressStep(1, 0, SEATBELT_TIMING.unbuckle), 0);
+assert.ok(Math.abs(seatbeltProgressStep(1, 0, 0.2) - 0.5) < 1e-9);
+assert.equal(seatbeltProgressStep(0.9, 1, 10), 1, 'لا تجاوز الهدف');
+assert.equal(seatbeltProgressStep(0.1, 0, 10), 0, 'لا تجاوز الصفر');
+assert.equal(seatbeltProgressStep(0.5, 1, 0), 0.5, 'إيقاف: لا حركة');
+assert.equal(seatbeltProgressStep(0.5, 0, -1), 0.5);
+assert.equal(seatbeltProgressStep(0.5, 1, NaN), 0.5);
+assert.equal(seatbeltProgressStep(0.5, NaN, 1), 0.5, 'هدف فاسد: ثبات');
+
+/* makePerson: افتراضي مربوط كامل، والضبط يغطي هندسة far فلا
+ * حزام كامل يرجع فجأة عند تبديل LOD أثناء الانتقال. */
+{
+  class V3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; } }
+  class Obj { constructor() { this.children = []; this.userData = {};
+      this.position = new V3(); this.rotation = { x: 0, y: 0, z: 0 };
+      this.scale = { set() {}, setScalar() {} }; }
+    add(...cs) { this.children.push(...cs); } bind() {} }
+  class Geo { constructor() { this.attributes = {}; }
+    setAttribute(n, a) { this.attributes[n] = a; }
+    setIndex(i) { this.index = i; } }
+  const THREE = { Group: Obj, SkinnedMesh: class extends Obj {
+      constructor(g, m) { super(); this.geometry = g; this.material = m; } },
+    Bone: class extends Obj {},
+    Skeleton: class { constructor(b) { this.bones = b; } },
+    Sphere: class { constructor(c, r) { this.center = c; this.radius = r; } },
+    Vector3: V3, BufferGeometry: Geo,
+    BufferAttribute: class { constructor(a, n) { this.array = a; this.itemSize = n; } },
+    MeshStandardMaterial: class { constructor(o) { Object.assign(this, o); } },
+    DoubleSide: 2 };
+  const person = makePerson(THREE, { detail: 'low', farLod: true,
+    seatbelt: -1, phone: false, texture: false });
+  assert.equal(person.userData.seatbeltProgress, 1, 'افتراضي مربوط كامل');
+  const lowPos = () => person.userData.mesh.geometry.attributes.position.array;
+  const freshLow = buildPersonGeometry({ detail: 'low', seatbelt: -1 }).positions;
+  const freshFar = buildPersonGeometry({ detail: 'far', seatbelt: -1 }).positions;
+  assert.deepEqual(lowPos(), freshLow);
+  assert.equal(person.userData.setSeatbeltProgress(0), 0);
+  assert.equal(person.userData.seatbeltProgress, 0);
+  assert.notDeepEqual(lowPos(), freshLow, 'low منكمش عند 0');
+  person.userData.setDetailDistance(30);
+  assert.equal(person.userData.farDetailOn, true);
+  assert.notDeepEqual(lowPos(), freshFar, 'far منكمش كمان: لا رجوع فجائي');
+  assert.equal(person.userData.setSeatbeltProgress(1), 1);
+  assert.deepEqual(lowPos(), freshFar, 'far مستعاد عند 1');
+  person.userData.setDetailDistance(10);
+  assert.deepEqual(lowPos(), freshLow, 'low مستعاد عند 1');
+  assert.equal(person.userData.setSeatbeltProgress(NaN), 1, 'فاسد لا يحرك');
+}
+
 /* توصيل المضيف: الكنبة محزّمة، الانتظار لا، والتبديل عند
  * باب النزول وإبقاء جسم المشي في المشهد لكشف جاي. */
 const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -68,4 +200,37 @@ assert.ok(idx.includes('rideAnim.mesh === waitingPool[i]'),
 assert.ok(idx.includes('passengerMesh.visible = true; // نفس الراكب راكب تاني'),
   'ركوب نفس الراكب بعد مشي نزوله لا يمشي مخفيًا');
 
-console.log('passenger-seatbelt: OK (+84 visible tris, +0 draws)');
+/* توصيل الانتقال في المضيف: راكب يبدأ مفكوكًا عند passengerIn
+ * ويفك عند startAlighting بطقة قبل الباب، سواق يربط تدريجيًا
+ * عند ظهوره قاعدًا وطقة فك عند نزوله، خطوة كل فريم تقف مع
+ * الإيقاف، ومشوار مستعاد dropoff مربوط من الأول. */
+assert.ok(idx.includes('seatbeltProgressStep'),
+  'المضيف يستورد خطوة تقدم الحزام');
+assert.ok(idx.includes('startSeatbelt(seatedPassenger, 1, 0)')
+  && idx.indexOf('startSeatbelt(seatedPassenger, 1, 0)')
+    < idx.indexOf("slice?.event?.('passengerIn')"),
+  'ربط الراكب يبدأ مفكوكًا عند passengerIn قبل صوت القفل');
+assert.ok(idx.includes('startSeatbelt(seatedPassenger, 0)'),
+  'فك الراكب يبدأ عند startAlighting');
+{
+  const alight = idx.slice(idx.indexOf('function startAlighting'),
+    idx.indexOf('function walkRideMesh'));
+  assert.ok(alight.indexOf("slice?.sfx?.('belt')") >= 0
+    && alight.indexOf("slice?.sfx?.('belt')")
+      < alight.indexOf("slice?.event?.('doorOpen')"),
+    'طقة فك الراكب قبل صوت الباب');
+  const toggle = idx.slice(idx.indexOf('function toggleHeroMode'),
+    idx.indexOf("$('phoneBtn').onclick"));
+  assert.ok(toggle.includes("startSeatbelt(seatedHero, 0); slice?.sfx?.('belt')"),
+    'طقة فك السواق عند نزوله في toggleHeroMode');
+  assert.ok(toggle.includes('startSeatbelt(seatedHero, 1, 0)'),
+    'حزام السواق يربط تدريجيًا عند ركوبه');
+}
+assert.ok(idx.includes('startSeatbelt(seatedHero, 1, 0); slice?.sfx?.(\'key\'); slice?.sfx?.(\'belt\')'),
+  'حزام السواق يمتد عند بدء الوردية مع طقة belt');
+assert.ok(idx.includes('stepSeatbelts(gamePaused ? 0 : dt)'),
+  'خطوة الحزام كل فريم وتقف مع الإيقاف');
+assert.ok(idx.includes('setSeatbeltInstant(seatedPassenger, 1)'),
+  'مشوار مستعاد dropoff: راكب مربوط من الأول');
+
+console.log('passenger-seatbelt: OK (+84 visible tris, +0 draws, gradual buckle/unbuckle)');

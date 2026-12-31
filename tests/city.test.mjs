@@ -198,7 +198,21 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   city.setQuality('high');
   const highSouth = city.updateCulling(0, 170);
   assert.equal(highSouth.visibleTris, highSouth.chunkTris);
+  // updateCulling يعد فعليًا بالجودة: مجموع Low (بلا detail)
+  // هو stats.chunkTris الكامل ناقص lowDrop الواجهات وحده
+  // (اليافطة/المظلة بره الخلايا، وdetail بره عدّ Low أصلًا).
+  assert.equal(south.chunkTris,
+    city.stats.chunkTris - city.stats.facadeLowDropTris);
   city.setQuality('low');
+  // drawRange على خلايا الفتحات/اليافطة في Low وحده، ويرجع
+  // كاملًا في High ثم يسقط تاني في Low (صفر draw calls جديدة).
+  const finiteRanges = () => { let n = 0; const walk = x => {
+    if (x.isMesh && Number.isFinite(x.geometry?.drawRange?.count)) n++;
+    (x.children || []).forEach(walk); }; walk(city.group); return n; };
+  const lowRanges = finiteRanges();
+  assert.ok(lowRanges > 0, `low drawRanges ${lowRanges}`);
+  city.setQuality('high'); assert.equal(finiteRanges(), 0);
+  city.setQuality('low'); assert.equal(finiteRanges(), lowRanges);
   assert.equal(city.stats.beachSegs, 39);
   assert.equal(city.stats.umbrellas, 19);
   assert.equal(city.stats.cornicheScallopSegs, 63);
@@ -243,6 +257,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // (10 بدل 12 مثلثًا/وحدة) وخزان سطح بلا قاع على البلاطة
   // (24 بدل 32/خزان، خزان لكل مبنى) بلا draw calls جديدة.
   assert.equal(city.stats.awningTris, city.stats.awningSegs * 10);
+  // LOD Low: مظلة بلا جوانب/ظهر 6/شريحة، وحواف سمك اليفط
+  // (70+28 عمودية)×8 تسقط بـdrawRange ووجه القراءة يفضل.
+  assert.equal(city.stats.awningLowTris, city.stats.awningSegs * 6);
+  assert.equal(city.stats.signLowDropTris, 784);
   assert.ok(city.stats.acTris > 0 && city.stats.acTris % 10 === 0,
     `acTris ${city.stats.acTris}`);
   assert.equal(city.stats.tankTris, plan.buildings.length * 24);
@@ -290,6 +308,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     `facadeQuadBoxes ${city.stats.facadeQuadBoxes}`);
   assert.equal(city.stats.facadeQuadTris,
     city.stats.facadeQuadBoxes * 8 + city.stats.facadeQuadUndersides * 2);
+  // الرفيع (عمق <=0.4م) 1,818 من 2,103: سطحه وجانباه lowDrop
+  // في Low وحده؛ الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره.
+  assert.equal(city.stats.facadeLowDropQuads, 5454);
+  assert.equal(city.stats.facadeLowDropTris, 10908);
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا

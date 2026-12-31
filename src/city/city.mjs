@@ -695,10 +695,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const CELL = 120, chunks = [];
   let quality = 'high', cullAt = null;
   const cellOf = (x, z) => [Math.floor((x + 180) / CELL), Math.floor((z + 180) / CELL)];
-  const registerChunk = (mesh, cx, cz, kind, tris, limit, detailChunk = false) => {
+  const registerChunk = (mesh, cx, cz, kind, tris, limit, detailChunk = false,
+      lowTris = tris) => {
     mesh.name = `chunk-${kind}-${cx}-${cz}`;
-    chunks.push({ mesh, cx, cz, kind, tris, limit, detail: detailChunk });
+    chunks.push({ mesh, cx, cz, kind, tris, lowTris, limit, detail: detailChunk });
     return mesh;
+  };
+  // LOD Low فقط بصفر draw calls جديدة: فهارس مرتبة (يبقى ثم
+  // يسقط) تُقصّ بـdrawRange على نفس الـMesh، وmedium/high
+  // يرجعان للفهرس الكامل. setDrawRange رسميًا في THREE الحقيقي،
+  // وخاصية مباشرة لstub الاختبارات الذي يقرأها عدّاد low-budget.
+  const lowDropRanges = []; // {mesh, keep} بعدد فهارس الباقي في Low
+  const setDrawRangeCount = (geo, count) => {
+    if (geo.setDrawRange) geo.setDrawRange(0, count);
+    else geo.drawRange = { start: 0, count };
   };
   // إخفاء مسافة Low فقط؛ في medium/high كل الخلايا ظاهرة والـfrustum
   // وحده يحجب. يُستدعى من onBeforeRender الأرض بموضع الكاميرا (بلا
@@ -707,14 +717,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const updateCulling = (x, z) => {
     cullAt = [x, z];
     let visibleChunks = 0, visibleTris = 0, chunkTris = 0;
+    // عدّ فعلي بالجودة: خلايا الفتحات في Low بلا quads الـlowDrop
+    // (lowTris تحت)، وباقي الخلايا مثلثاتها كما هي في كل جودة.
+    const trisOf = c => quality === 'low' ? (c.lowTris ?? c.tris) : c.tris;
     for (const c of chunks) {
-      if (!(quality === 'low' && c.detail)) chunkTris += c.tris;
+      if (!(quality === 'low' && c.detail)) chunkTris += trisOf(c);
       const x0 = c.cx * CELL - 180, z0 = c.cz * CELL - 180;
       const dx = Math.max(x0 - x, 0, x - (x0 + CELL));
       const dz = Math.max(z0 - z, 0, z - (z0 + CELL));
       c.mesh.visible = quality !== 'low' || Math.hypot(dx, dz) <= c.limit;
       if (c.mesh.visible && !(quality === 'low' && c.detail)) {
-        visibleChunks++; visibleTris += c.tris;
+        visibleChunks++; visibleTris += trisOf(c);
       }
     }
     return { visibleChunks, totalChunks: chunks.length, visibleTris, chunkTris };
@@ -838,6 +851,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // صناديق واجهة ظهرها داخل الحائط/ملاصق له (put تحت): quads
   // بلا وجه خلفي ملحومة في خلايا الفتحات بدل صناديق trim.
   let facadeQuadBoxes = 0, facadeQuadUndersides = 0, frontageQuadTris = 0;
+  // LOD Low (شريحة أداء): سطح/جانبا صندوق الواجهة الرفيع
+  // (عمق <=0.4م) lowDrop يسقطان بـdrawRange، وحواف سمك اليفط
+  // كذلك، والمظلات بهندسة Low بلا جوانب/ظهر في نفس الـMesh.
+  let facadeLowDropQuads = 0, signLowDropTris = 0;
+  let awningMesh = null, awningGeoHigh = null, awningGeoLow = null;
   const festoon = planFestoon(plan); // حبال زينة الشارع الرئيسي (تحت)
   // بطون صناديق trim المرتفعة (شريحة أداء night10): صندوق trim
   // بلا وجه سفلي (10 بدل 12 مثلثًا)، والبطن الظاهر فعلًا (قاع
@@ -979,6 +997,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // الظاهرة quads فوق)، وبلا خلفي لصناديق الواجهة Mface فوق
   // (ظهرها ملاصق للحائط/داخله فلا يُرى من الشارع أبدًا).
   const boxGeoWithoutFace = face => {
+    const dropFaces = new Set(Array.isArray(face) ? face : [face]);
     const base = new THREE.BoxGeometry(1, 1, 1);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(
@@ -989,7 +1008,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       Array.from(base.attributes.uv.array), 2));
     const bi = base.index, idx = [];
     for (let i = 0; i < bi.count; i++) {
-      if (Math.floor(i / 6) === face) continue;
+      if (dropFaces.has(Math.floor(i / 6))) continue;
       idx.push(bi.getX(i));
     }
     geo.setIndex(idx);
@@ -1453,7 +1472,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   });
   // وجه المظلة الخلفي ملاصق للحائط (Mface): 10 بدل 12 مثلثًا/شريحة
   // في كل الجودات، صفر draw calls جديدة وبلا تغيير موضع/مقاس/ميل.
-  inst(boxGeoWithoutFace(5), awningMat, awningMats, { colors: awningColors, shadow: true });
+  // Low وحده: هندسة بلا جوانب/ظهر (وجوه 0/1/5) = 6/شريحة (سطح/
+  // بطن/حافة خارجية) تتبدل في نفس الـInstancedMesh بـsetQuality
+  // كسعف النخل، والاحتياطية يحررها dispose. الثمن: خدّ المظلة
+  // مفتوح من الجانب في Low بسمكها .09-.15م.
+  awningGeoHigh = boxGeoWithoutFace(5);
+  awningGeoLow = boxGeoWithoutFace([0, 1, 5]);
+  awningMesh = inst(awningGeoHigh, awningMat, awningMats,
+    { colors: awningColors, shadow: true });
   // خزان سطح: قاعه على بلاطة السطح فلا يُرسم؛ أسطوانة مفتوحة +
   // قرص علوي مدمجان وحدة واحدة (24 بدل 32 مثلثًا/خزان، detail).
   const tankUnit = mergeParts([
@@ -1657,15 +1683,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const col = [color.r ?? 1, color.g ?? 1, color.b ?? 1];
         const u0 = u - w / 2, u1 = u + w / 2;
         const y0 = y - h / 2, y1 = y + h / 2, n0 = n - d / 2, n1 = n + d / 2;
+        // LOD Low: الرفيع (عمق <=0.4م: أعمدة/عتب/قوائم/إطارات
+        // يفط وواجهات شارع ومداخل) سطحه وجانباه lowDrop يسقطون
+        // بـdrawRange على خلية الفتحات، والوجه الشارعي والبطن
+        // يفضلان. الدرجة .72 والكابولي .8 وذراع الفانوس .6 بره
+        // القطع بعمقها. الثمن: وجه عائم بلا عمق من فوق/الجانب
+        // في Low. الشيش/الغسيل صناديق trim أصلًا لا quads هنا.
+        const lowDrop = d <= .4;
+        const topQ = [P(u0, y1, n0), P(u1, y1, n0), P(u1, y1, n1),
+          P(u0, y1, n1), col, [0, 1, 0]]; // سطح
+        const side0Q = [P(u0, y0, n0), P(u0, y0, n1), P(u0, y1, n1),
+          P(u0, y1, n0), col, [-tan[0], 0, -tan[1]]]; // جانب u0
+        const side1Q = [P(u1, y0, n1), P(u1, y0, n0), P(u1, y1, n0),
+          P(u1, y1, n1), col, [tan[0], 0, tan[1]]]; // جانب u1
+        if (lowDrop) {
+          topQ.lowDrop = side0Q.lowDrop = side1Q.lowDrop = true;
+          facadeLowDropQuads += 3;
+        }
         openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]], // وجه نحو الشارع
-          [P(u0, y1, n0), P(u1, y1, n0), P(u1, y1, n1), P(u0, y1, n1),
-            col, [0, 1, 0]], // سطح
-          [P(u0, y0, n0), P(u0, y0, n1), P(u0, y1, n1), P(u0, y1, n0),
-            col, [-tan[0], 0, -tan[1]]], // جانب u0
-          [P(u1, y0, n1), P(u1, y0, n0), P(u1, y1, n0), P(u1, y1, n1),
-            col, [tan[0], 0, tan[1]]]); // جانب u1
+          topQ, side0Q, side1Q);
         facadeQuadBoxes++;
         if (y0 > .55 && Math.min(w, d) >= .09) {
           openingQuads.push([P(u0, y0, n0), P(u1, y0, n0),
@@ -2317,7 +2355,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     }
     const base = new THREE.BoxGeometry(1, 1, 1);
     const bp = base.attributes.position, bn = base.attributes.normal, bu = base.attributes.uv, bi = base.index;
-    const pos = [], nor = [], uv = [], idx = [], col = [], night = []; // تلوين + عامل توهج ليل لكل يافطة
+    const pos = [], nor = [], uv = [], col = [], night = []; // تلوين + عامل توهج ليل لكل يافطة
+    // فهرس مرتب (يبقى ثم يسقط): وجه القراءة وذراع اليفطة
+    // العمودية يبقيان، وحواف السمك lowDrop تسقط في Low
+    // بـdrawRange على نفس الـMesh وترجع كاملة في medium/high.
+    const idxKeep = [], idxDrop = [];
     const mtx = new THREE.Matrix4(), v3 = new THREE.Vector3();
     const ryOf = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
     let vBase = 0, bladeCount = 0;
@@ -2357,9 +2399,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         }
       }
       // ظهر اليافطة ملاصق للحائط لا يُرى: حذفه مثلثان/يافطة.
+      // وجه القراءة +z (وجه 4) يبقى في Low وحواف السمك
+      // (0..3) تسقط: يافطة بلا سمك من الجانب في Low وحده.
       for (let i = 0; i < bi.count; i++) {
-        if (Math.floor(i / 6) === 5) continue;
-        idx.push(bi.getX(i) + vBase);
+        const face = Math.floor(i / 6);
+        if (face === 5) continue;
+        (face === 4 ? idxKeep : idxDrop).push(bi.getX(i) + vBase);
       }
       vBase += bp.count;
       // يافطة عمودية (سماح) لأنواع خدمية تُقرأ من امتداد الرصيف: لوحة
@@ -2396,7 +2441,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               uv.push(u0 + .004, vTop - .004); col.push(.4, .38, .36);
             }
           }
-          for (let i = 0; i < bi.count; i++) idx.push(bi.getX(i) + vBase);
+          // لوحة عمودية: وجهَا القراءة +-z (4/5) يبقيان وحواف
+          // سمكها تسقط في Low؛ ذراع التثبيت يبقى كاملًا.
+          for (let i = 0; i < bi.count; i++) {
+            const face = Math.floor(i / 6);
+            (bx.blade && face < 4 ? idxDrop : idxKeep)
+              .push(bi.getX(i) + vBase);
+          }
           vBase += bp.count;
         }
       }
@@ -2408,7 +2459,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setAttribute('aNight', new THREE.Float32BufferAttribute(night, 1));
-    geo.setIndex(idx);
+    geo.setIndex([...idxKeep, ...idxDrop]);
+    signLowDropTris = idxDrop.length / 3;
     const signMat = std({ map: signAtlas, roughness: .55, vertexColors: true,
       emissive: 0xffffff, emissiveMap: signAtlas, emissiveIntensity: .18 });
     // توهج اليافطة ليلًا يتبع لونها نفسه (إضاءة ولمحة الهاش): عامل فعلي
@@ -2426,6 +2478,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
     const signsMesh = add(new THREE.Mesh(geo, signMat), plan.signs.length * 10 + bladeCount * 24);
+    lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
     group.userData.signMat = signMat;
@@ -2869,6 +2922,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       const chunk = chunks.find(c => c.kind === 'opening' &&
         c.cx === cx && c.cz === cz);
       if (!chunk) { orphanUndersides.push(...qs); continue; }
+      // فهرس مرتب داخل الخلية: الباقي (زجاج/بطون/وجوه شارع)
+      // أولًا وlowDrop آخرًا فيقصّه drawRange في Low وحده.
+      // ترتيب ثابت (sort مستقر) وخامة معتمة واحدة بلا مزج.
+      qs.sort((a, b) => (a.lowDrop ? 1 : 0) - (b.lowDrop ? 1 : 0));
+      const lowDropQuads = qs.filter(q => q.lowDrop).length;
       // تنفس بين الخلايا: اللحام صار يشمل quads صناديق الواجهة
       // (~8.5k quad) فلا يُبنى كله دفعة متزامنة عند ذيل التحميل.
       const extra = yield* quadGeoSteps(qs), old = chunk.mesh.geometry;
@@ -2887,13 +2945,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       chunk.mesh.geometry = geo;
       old.dispose?.(); extra.dispose?.();
       chunk.tris += qs.length * 2; triangles += qs.length * 2;
+      chunk.lowTris += (qs.length - lowDropQuads) * 2;
+      if (lowDropQuads) lowDropRanges.push({ mesh: chunk.mesh,
+        keep: geo.index.count - lowDropQuads * 6 });
       if (due()) yield prog;
     }
     // احتياطي فقط لو خلية فتحات مفقودة (لا يحدث في شبكة 3x3):
     if (orphanUndersides.length) {
+      orphanUndersides.sort((a, b) =>
+        (a.lowDrop ? 1 : 0) - (b.lowDrop ? 1 : 0));
+      const orphanDrop = orphanUndersides.filter(q => q.lowDrop).length;
       const under = add(new THREE.Mesh(quadGeo(orphanUndersides),
         std({ roughness: .6, vertexColors: true })),
         orphanUndersides.length * 2);
+      if (orphanDrop) lowDropRanges.push({ mesh: under,
+        keep: (orphanUndersides.length - orphanDrop) * 6 });
       under.receiveShadow = true; under.matrixAutoUpdate = false;
     }
   }
@@ -2965,7 +3031,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     awningSegs: awningMats.length, awningVariants: awningVariants.size,
     // وجوه مخفية محذوفة (شريحة أداء): مظلة/تكييف بلا ظهر حائط
     // (10/وحدة) وخزان سطح بلا قاع (24/خزان) — عدّاد كود لا FPS.
-    awningTris: awningMats.length * 10, acTris: acMats.length * 10,
+    awningTris: awningMats.length * 10, awningLowTris: awningMats.length * 6,
+    acTris: acMats.length * 10,
     tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
     cornicheScallopSegs, sidewalkCrates, sidewalkPlanters,
@@ -2995,6 +3062,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     frontageTris: frontageQuadTris,
     facadeQuadBoxes, facadeQuadUndersides,
     facadeQuadTris: facadeQuadBoxes * 8 + facadeQuadUndersides * 2,
+    // LOD Low وحده: quads سطح/جانبي الرفيع وحواف سمك اليفط
+    // تسقط بـdrawRange (أرقام كاملة ترجع في medium/high).
+    facadeLowDropQuads, facadeLowDropTris: facadeLowDropQuads * 2,
+    signLowDropTris,
     shopFacadeVariants: shopFacadeVariants.size,
     // حياة trim الإضافية (صفر draw calls؛ 10/صندوق بلا قاع،
     // وبلاط الركن/دهان الرصيف سطح quad بمثلثين، وقعدة القهوة
@@ -3038,6 +3109,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     updateCulling,
     setQuality(q) { quality = q; detail.visible = q !== 'low';
       if (frondMesh) frondMesh.geometry = q === 'low' ? frondCrossGeo : frondConeGeo;
+      if (awningMesh) awningMesh.geometry =
+        q === 'low' ? awningGeoLow : awningGeoHigh;
+      for (const r of lowDropRanges)
+        setDrawRangeCount(r.mesh.geometry, q === 'low' ? r.keep : Infinity);
       if (q !== 'low') for (const c of chunks) c.mesh.visible = true;
       else if (cullAt) updateCulling(cullAt[0], cullAt[1]); },
     // إعادة بناء بلا تسريب GPU: إلغاء المؤجل، إبطال الجيل، ثم dispose
@@ -3050,14 +3125,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       if (generation === cityGeneration) cityGeneration++;
       for (const cancel of [...deferredCancels]) cancel();
       deferredCancels.clear();
-      // هندسة السعف غير المعروضة (Low/High) خارج الشجرة: تُحرر
-      // هنا وتُحسب، والمعروضة يحررها disposeObject3D مرة واحدة.
-      const spareFrondGeo = frondMesh?.geometry === frondConeGeo
-        ? frondCrossGeo : frondConeGeo;
-      spareFrondGeo?.dispose?.();
+      // هندسات السعف/المظلات غير المعروضة (Low/High) خارج
+      // الشجرة: تُحرر هنا وتُحسب، والمعروضة يحررها
+      // disposeObject3D مرة واحدة.
+      const spares = [
+        frondMesh?.geometry === frondConeGeo ? frondCrossGeo : frondConeGeo,
+        ...(awningMesh
+          ? [awningMesh.geometry === awningGeoHigh
+              ? awningGeoLow : awningGeoHigh]
+          : [awningGeoHigh, awningGeoLow]),
+      ].filter(Boolean);
+      for (const g of spares) g.dispose?.();
       const freed = disposeObject3D(group);
-      return spareFrondGeo
-        ? { ...freed, geometries: freed.geometries + 1 } : freed;
+      return spares.length
+        ? { ...freed, geometries: freed.geometries + spares.length } : freed;
     } };
 }
 
