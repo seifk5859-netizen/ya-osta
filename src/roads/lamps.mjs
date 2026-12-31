@@ -5,7 +5,7 @@
 // بلا أي عمود: عمود في قلب الجزيرة (2.4م) بذراعين فوق الاتجاهين،
 // كرة عند x=±2.6 فوق حافة الحارة الداخلية (مركزها ±3.4).
 // المواضع حتمية من قطع الجزيرة نفسها: خلوص 6م من أنف كل قطعة يعني
-// ≥18م من مركز التقاطع (بره الزيبرا 7.3..9.9 وخط التوقف) وبره فتحات
+// ≥18م من مركز التقاطع (بره الزيبرا 7.3..10.7 وخط التوقف) وبره فتحات
 // اليوتيرن لأنها أصلًا فجوات بين القطع. بلا rnd فتوليد المدينة ثابت.
 
 export const LAMPS = Object.freeze({
@@ -86,4 +86,40 @@ export function validateLamps(lamps, medianPlan, roadCenters) {
       violations.push(`عمود z=${l.z} ذراعاه غير متماثلتين`);
   }
   return violations;
+}
+
+/**
+ * حارس أعمدة شوارع المدينة (حزمة r، عيب طوحة seq518): توليد city.mjs
+ * يزرع الأعمدة على z=c-8.4 وx عشوائي، فوقع 12 عمودًا داخل نطاق زيبرا
+ * مرسوم (امتداده ±6.3 عن مركز الطريق الرأسي) و13 على أسفلته. الحارس
+ * يرحّل x فقط لأقرب ركن رصيف صافٍ: |x-cx| = 8.4 لكل مركز رأسي — بره
+ * الزيبرا والأسفلت (7) وحارة المشاة الرأسية 7.6 (هدف 7.5 كان يزرع
+ * العمود في حارة المشاة نفسها)، وقطري الركن مثل إزاحة الصف 8.4.
+ * بلا rnd وبلا حذف (العدد والتغطية محفوظان)، تعادل x=cx يروح غربًا،
+ * وهدف واقع داخل مستطيل تجنّب (قطعة البنزينة) ينقلب للجهة الأخرى.
+ * إحداثيات فاسدة تُحذف وتُعدّ. يرجع {lamps, moved, dropped}.
+ */
+export const STREET_LAMP_CLEAR = 8.4;
+export function guardStreetLamps(lamps, roadCenters, avoidRects = []) {
+  const centers = (Array.isArray(roadCenters) ? roadCenters : []).filter(Number.isFinite);
+  const avoid = (Array.isArray(avoidRects) ? avoidRects : [])
+    .filter(r => r && [r.minX, r.maxX, r.minZ, r.maxZ].every(Number.isFinite));
+  const inside = (x, z) => avoid.some(r => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+  let moved = 0, dropped = 0;
+  const out = [];
+  for (const l of Array.isArray(lamps) ? lamps : []) {
+    if (!Number.isFinite(l?.x) || !Number.isFinite(l?.z)) { dropped++; continue; }
+    let x = l.x;
+    for (const cx of centers) {
+      if (Math.abs(x - cx) < STREET_LAMP_CLEAR) {
+        const dir = x > cx ? 1 : -1;
+        let nx = cx + dir * STREET_LAMP_CLEAR;
+        if (inside(nx, l.z)) nx = cx - dir * STREET_LAMP_CLEAR;
+        x = nx;
+      }
+    }
+    if (x !== l.x) moved++;
+    out.push({ ...l, x });
+  }
+  return { lamps: out, moved, dropped };
 }
