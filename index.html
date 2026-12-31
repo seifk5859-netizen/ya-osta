@@ -1036,10 +1036,10 @@ import { buildTrafficSignals } from './src/roads/signals.mjs'; // إشارات �
 import { MINIMAP_VIEW_DRIVE, MINIMAP_VIEW_FOOT, minimapView, worldToMinimap, minimapEdgePoint, planRoutePoints } from './src/roads/minimap-view.mjs'; // hudSmall124 نافذة تتبع اللاعب + خط مسار على الشوارع
 import { neighborDialogue } from './src/home/dialogue.mjs'; // حوارات جيران شهد (نسخة متصفح من dialogue.ts)
 import { encounterableAt, applyFavorOnce, favorCooldownLeft } from './src/home/neighbors.mjs'; // جداول الجيران وحلقة المعروف
-import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
+import { makePerson, poseWalk, poseWave, poseIdle, poseSit, posePhone, poseArmsCrossed, poseDoorSettle, applyDoorSettle, makePhoneMount, PHONE_MOUNT, schedulePersonAtlas, walkCycleFor, walkAmpForSpeed, hornStepOffset } from './src/characters/person.mjs'; // شخصيات شهد: جسم واحد SkinnedMesh
 import { BACK_SEAT, BOARD_STAGING, DOOR_TIMING, rearDoorPoint, seatLeanForHeight, seatbeltBuckleClickDue, seatbeltProgressStep, seatbeltSideForSeatX, smooth01, taxiLocalToWorld, walkSpeedForDist, walkStep, waitingPoseAt, turnTowardYaw, sitAmountFor, rideRootYK, footTuckFor } from './src/characters/passenger-ride.mjs'; // راكب الكنبة ومشي الباب (شهد) + باب بمحور/boarding صريحة (تدقيق C)
 import { PASSENGER_LOOKS, passengerEntry, passengerLook } from './src/characters/passenger-looks.mjs'; // مظهر ثابت لكل راكب من الستة (شهد)
-import { mountCastScene, groundYAt } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
+import { mountCastScene, groundYAt, walkerProfileFor, walkerDwellFor, walkerPaceAt, walkerEdgeReflect } from './src/characters/cast-scene.mjs'; // طاقم العمارة على جداوله في عمارة حقيقية (شهد)
 import { HERO, makeHero } from './src/ui/touha/hero.mjs';
 import { poseDriver as poseHeroDrive } from './src/characters/drive-pose.mjs'; // r185 مسكة/اتجاه طارة وفتيس مصححة ومُوصّلة باللعب
 import { buildCityAsync } from './src/city/city.mjs'; // مدينة ناصر: أحياء/جسور/ميادين buckets، بناء دفعات (تدقيق D)
@@ -1461,7 +1461,8 @@ const walkers = [];
 for (let i = 0; i < (initialQuality === 'low' ? 14 : 26); i++) {
   if (i && i % 8 === 0) await bootPhase('بنجهّز الناس… 🚶 ٥٥٪'); // r81 هندسة 26 ماشيًا في كتلة واحدة
   const vertical = rnd() < .5;
-  const lane = pick(roadCenters.slice(1, -1)) + (rnd() < .5 ? -1 : 1) * (ROAD / 2 + .6); // 7.6م: حافة رصيف/زيبرا لا 9.4 خلال الواجهات والمداخل
+  const prof = walkerProfileFor(i); // شخصية حتمية بالمؤشر، صفر rnd جديدة (13:42)
+  const lane = pick(roadCenters.slice(1, -1)) + (rnd() < .5 ? -1 : 1) * prof.laneOff; // 7.7-8.1م لكل ماشي لا خط 7.6 واحد
   const hijabColor = rnd() < .4 ? pick([0x880e4f, 0x1565c0, 0x4a148c, 0x004d40, 0xeceff1]) : null;
   const p = makePerson(THREE, {
     shirt: pick([0x1565c0, 0xc62828, 0x2e7d32, 0xf9a825, 0x6a1b9a, 0xeceff1, 0x00838f]),
@@ -1471,10 +1472,13 @@ for (let i = 0; i < (initialQuality === 'low' ? 14 : 26); i++) {
     height: hijabColor ? 1.60 + rnd() * .12 : 1.66 + rnd() * .14,
     build: .92 + rnd() * .18,
     detail: 'low', farLod: true, // r131: هندسة بعيدة أرخص بعد 26م
+    gait: prof.gait, seed: i * 1.37 + 0.61, // مشية لكل واحد لا نسخة واحدة
   });
   scene.add(p);
   const w0 = { mesh: p, vertical, lane, s: (rnd() - .5) * CITY, dir: rnd() < .5 ? 1 : -1,
-    speed: 1.1 + rnd() * .9, phase: rnd() * 9 };
+    speed: prof.speed + rnd() * 0, phase: rnd() * 9, prof, idx: i,
+    _sinceDwell: prof.dwellEvery ? prof.dwellEvery * (0.3 + 0.7 * ((i * 37) % 10) / 10) : 0,
+    _dwellT: 0, _dwellCycle: 0, _tempoT: i * 13.7 }; // rnd مستهلَكة كي لا يتزحزح تسلسل ما بعد المشاة
   walkers.push(w0);
   // موضع ابتدائي فعلي على سطحه: قبل البدء كان الـ26 مكدسين عند الأصل
   { const wx = vertical ? lane : w0.s, wz = vertical ? w0.s : lane;
@@ -4569,7 +4573,7 @@ function step(dt) {
     w._hornAmt = hornAmtPrev + clamp(hornTarget - hornAmtPrev,
       -hornDt * 2.5, hornDt * 6);
     if (w._hornAmt > 0.5) hornReacting++;
-    const nextS = w.s + w.dir * w.speed * dt;
+    const nextS = w.s + w.dir * Math.max(w.speed * 1.11, w._speedCur || 0) * dt; // تنبؤ بالحد الأعلى للإيقاع/التباطؤ لا بالهدف المنخفض
     let hold = false, crossHold = false; // r79 انتظار عبور مستقل: تنحّي جانبي لا يلغيه
     for (const rc of roadCenters) {
       if (Math.abs(w.s - rc) > 6.6 && Math.abs(nextS - rc) <= 6.6) {
@@ -4628,6 +4632,22 @@ function step(dt) {
     } else { w.physT = 0;
       if (w.sideOff) w.sideOff -= clamp(w.sideOff, -dt * 0.3, dt * 0.3); }
     if (crossHold) hold = true; // r79 تحرير التنحي لا يمسح انتظار عربية قادمة
+    /* وقفة وجهة اختيارية (13:42): منتصف بلوك فقط (|s-rc|>10
+     * فلا داخل عبور أبدًا)، لا مع حجز/كلاكس/تنحٍّ قائم، وحالة
+     * مستقلة تُفرض بعد كل تحرير كنمط crossHold. */
+    w._tempoT = (w._tempoT || 0) + dt;
+    if (w._dwellT > 0) w._dwellT = Math.max(0, w._dwellT - dt);
+    else if (w.prof?.dwellEvery && !hold && !physicalHold
+        && w._hornAmt < 0.5 && Math.abs(w.sideOff || 0) < 0.05
+        && w._sinceDwell >= w.prof.dwellEvery
+        && roadCenters.every(rc => Math.abs(w.s - rc) > 10)) {
+      w._dwellT = walkerDwellFor(w.idx, w._dwellCycle).dur;
+      w._dwellCycle++; w._sinceDwell = 0;
+      w.prof = Object.freeze({ ...w.prof,
+        dwellEvery: walkerDwellFor(w.idx, w._dwellCycle).every });
+    }
+    const pauseHold = w._dwellT > 0 && !physicalHold;
+    if (pauseHold) hold = true;
     if (hold) w.waitT = (w.waitT || 0) + dt; else w.waitT = 0; // لا إلغاء انتظار بعد 5ث قدام عربية قادمة: العبور يبدأ لما الطريق يفضى فعلًا
     w.hold = hold;
     if (hold) pedWaiting++;
@@ -4636,8 +4656,9 @@ function step(dt) {
        من الإزاحة الفعلية شاملة التنحي
        الجانبي فلا قدم تنزلق ولا جسم ينزلق جانبيًا وهو تمثال واقف. */
     w._speedCur ??= w.speed;
-    w._speedCur += clamp((hold ? 0 : w.speed) - w._speedCur,
-      -3.5 * dt, 1.8 * dt);
+    const tempoSpeed = clamp(w.speed * walkerPaceAt(w.prof?.tempoSeed ?? 0, w._tempoT || 0), 0.8, 1.9);
+    w._speedCur += clamp((hold ? 0 : tempoSpeed) - w._speedCur,
+      -(w.prof?.accelDown ?? 3.5) * dt, (w.prof?.accelUp ?? 1.8) * dt);
     const pathYaw = w.vertical ? (w.dir > 0 ? 0 : Math.PI)
       : (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
     w._yaw ??= pathYaw;
@@ -4647,7 +4668,8 @@ function step(dt) {
        عكس وجهه بسرعة كاملة (12:42) */
     if (!hold) w.s += w.dir * w._speedCur * dt
       * clamp(Math.cos(yawErr0), 0, 1);
-    if (Math.abs(w.s) > CITY / 2) w.dir *= -1;
+    { const er = walkerEdgeReflect(w.s, w.dir, CITY / 2); // قلب واحد مشروط لا هروب من المدينة
+      w.s = er.s; w.dir = er.dir; }
     const prevWx = w.mesh.position.x, prevWz = w.mesh.position.z;
     { const off = w.sideOff || 0;
       /* تنحّي كلاكس: خطوة جانبية بعيد عن التاكسي لحد 0.55م على
@@ -4688,7 +4710,8 @@ function step(dt) {
     const dispX = w.mesh.position.x - prevWx, dispZ = w.mesh.position.z - prevWz;
     const disp = Math.hypot(dispX, dispZ);
     const actualSpeed = dt > 0 ? disp / dt : 0;
-    const targetAmpW = walkAmpForSpeed(actualSpeed);
+    const targetAmpW = Math.min(1.45, walkAmpForSpeed(actualSpeed) * (w.prof?.stride ?? 1)); // خطوة شخصية: الطويل أهدأ إيقاعًا
+    if (!(w._dwellT > 0)) w._sinceDwell = (w._sinceDwell || 0) + disp;
     w._amp ??= targetAmpW;
     w._amp += (targetAmpW - w._amp)
       * (1 - Math.exp(-(targetAmpW > w._amp ? 6 : 9) * Math.min(dt, 0.05)));
@@ -4711,10 +4734,16 @@ function step(dt) {
         { lookYaw: hornRel, lookAmt: w._hornAmt,
           turnRate: dt > 0 ? dyawW / dt : 0,
           accel: dt > 0 ? (actualSpeed - (w._prevSpeed ?? actualSpeed)) / dt : 0 });
-      else { const scanYaw = Math.tanh(2.2 * Math.sin(performance.now() / 900 + w.phase)) * 0.62;
+      else if (w._dwellT > 0 && w._hornAmt < 0.25
+          && w.prof?.dwellPose === 'phone')
+        posePhone(w.mesh, performance.now() / 1000 + w.phase); // وقفة موبايل، والكلاكس يلغيها
+      else if (w._dwellT > 0 && w._hornAmt < 0.25
+          && w.prof?.dwellPose === 'arms')
+        poseArmsCrossed(w.mesh, performance.now() / 1000 + w.phase);
+      else { const scanYaw = Math.tanh(2.2 * Math.sin(performance.now() / (w.prof?.scanDiv ?? 900) + w.phase)) * (w.prof?.scanAmp ?? 0.62);
         poseIdle(w.mesh, performance.now() / 1000 + w.phase,
           { lookYaw: scanYaw * (1 - w._hornAmt) + clamp(hornRel, -.85, .85) * w._hornAmt,
-            lookAmt: w._hornAmt, lookBlend: 1 }); } // واقف عند العبور يبص يمين وشمال، والكلاكس يشد بصّته ويرفع إيده الحرة
+            lookAmt: w._hornAmt, lookBlend: crossHold ? 1 : 0.25 }); } // مسح عبور كامل، وغيره فيدجت/نظرة حية
     } // بعيد >90م: لا pose كل فريم
     w._prevSpeed = actualSpeed;
   }

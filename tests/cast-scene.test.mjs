@@ -308,3 +308,40 @@ console.log('cast-scene suppression PASS');
   console.log('round1327 street PASS amps',
     profs.map(p => p.amp.toFixed(2)).join(','));
 }
+
+/* round1342: مشاة مدينة بشخصية ووقفات وحدّ لا يهرب (شهد) */
+{
+  const { walkerProfileFor, walkerDwellFor, walkerPaceAt,
+    walkerEdgeReflect, streetAvoidAt } =
+    await import('../src/characters/cast-scene.mjs');
+  const ps = Array.from({ length: 26 }, (_, i) => walkerProfileFor(i));
+  assert.ok(ps.every(p => p.speed >= 0.82 && p.speed <= 1.80
+    && p.laneOff >= 7.7 && p.laneOff <= 8.1
+    && p.stride >= 0.94 && p.stride <= 1.06
+    && (p.dwellEvery === 0 || (p.dwellEvery >= 30 && p.dwellEvery <= 75))),
+    'ملفات مشاة داخل مديات آمنة');
+  const mean = ps.reduce((a, p) => a + p.speed, 0) / ps.length;
+  assert.ok(mean > 1.15 && mean < 1.45, `متوسط سرعة واقعي ${mean.toFixed(2)} لا 1.55`);
+  assert.ok(ps.some(p => p.speed < 1.05) && ps.some(p => p.speed > 1.55),
+    'بطيء ومستعجل معًا');
+  assert.ok(new Set(ps.map(p => p.laneOff.toFixed(3))).size >= 20
+    && new Set(ps.map(p => p.gait.arm.toFixed(3))).size >= 20,
+    'حارات ومشيات متنوعة لا خط/نسخة واحدة');
+  assert.deepEqual(walkerProfileFor(3), walkerProfileFor(3), 'حتمي بالمؤشر');
+  for (let c = 0; c < 5; c++) { const d = walkerDwellFor(2, c);
+    assert.ok(d.every >= 30 && d.every <= 75 && d.dur >= 2.5 && d.dur <= 6.5,
+      'وقفة دورة داخل المدى'); }
+  for (let t = 0; t < 400; t += 3.7) { const m = walkerPaceAt(2.399, t);
+    assert.ok(m >= 0.89 && m <= 1.11, 'انجراف إيقاع محدود'); }
+  let s = 179.9, dir = 1, flips = 0;
+  for (let f = 0; f < 600; f++) { s += dir * 1.4 / 60;
+    const er = walkerEdgeReflect(s, dir, 180);
+    s = er.s; dir = er.dir; if (er.flipped) flips++;
+    assert.ok(Math.abs(s) <= 180, 'لا خروج من المدينة'); }
+  assert.equal(flips, 1, `قلب واحد عند الحد لا كل إطار (${flips})`);
+  assert.ok(s < 179, 'رجع للداخل فعلًا');
+  assert.equal(streetAvoidAt(0, 0, undefined, null, [[1, 0]]).threat, 0,
+    'مدخلات فاسدة بلا استثناء');
+  console.log('round1342 walkers PASS meanSpeed', mean.toFixed(2),
+    'dwellers', ps.filter(p => p.dwellEvery).length + '/26');
+}

@@ -77,6 +77,10 @@ export function streetSwingAt(st, phase, amp) {
  * ونظرة للتهديد بسقف 0.24 (فوق 0.25 يد كلاكس في poseWalk).
  * others إحداثيات مطلقة، fwd/dir متجهان، sideIn جهة مثبّتة سابقة. */
 export function streetAvoidAt(x, z, fwd, dir, others, sideIn = 0) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)
+      || !Number.isFinite(fwd?.[0]) || !Number.isFinite(fwd?.[1])
+      || !Number.isFinite(dir?.[0]) || !Number.isFinite(dir?.[1]))
+    return { threat: 0, side: 0, target: 0, slow: 1, lookYaw: 0, lookAmt: 0 };
   let threat = 0, side = sideIn || 0, lookYaw = 0, bestD = Infinity;
   for (const o of Array.isArray(others) ? others : []) {
     const ox = o?.[0], oz = o?.[1];
@@ -103,6 +107,69 @@ export function streetAvoidAt(x, z, fwd, dir, others, sideIn = 0) {
     slow: Math.max(0, Math.min(1, (2.2 * (1 - threat) - 0.40) / 1.2)),
     lookYaw: Math.max(-0.85, Math.min(0.85, lookYaw)),
     lookAmt: 0.24 * Math.min(1, threat * 1.5) };
+}
+
+/* ملف ماشي مدينة حتمي بالمؤشر (13:42): مشاة index كانوا سرعة
+ * منتظمة 1.1-2.0 (44% فوق 1.6 و22% فوق 1.8، لا بطيء أصلًا)
+ * ثابتة العمر كله، حارة واحدة 7.6م، مشية واحدة بلا gait، وبلا
+ * وقفة وجهة أبدًا. هاش بأملاح مستقلة وصفر سحوبات rnd جديدة
+ * فلا يتزحزح تسلسل توليد الركاب/المرور. الحارة 7.7-8.1م:
+ * برّه الأسفلت بهامش بردورة، وكلاكس لبرّه (0.55) تحت سقف 8.9. */
+export function walkerProfileFor(i) {
+  const id = 'walker:' + (Number.isFinite(i) ? Math.trunc(i) : 0);
+  const h = hash01(id, 11);
+  const speed = h < 0.20 ? 0.82 + 1.15 * h
+    : h < 0.85 ? 1.08 + 0.72 * (h - 0.20)
+    : 1.58 + 1.47 * (h - 0.85); // بطيء/عادي/مستعجل، متوسط ~1.31
+  const dwellH = hash01(id, 14), poseH = hash01(id, 15);
+  return Object.freeze({
+    speed,
+    stride: 0.94 + 0.12 * hash01(id, 12),
+    accelUp: 1.2 + 1.2 * hash01(id, 13),
+    accelDown: 2.8 + 1.4 * hash01(id, 13),
+    laneOff: 7.7 + 0.4 * hash01(id, 16),
+    dwellEvery: dwellH < 0.40 ? 0 : 30 + 45 * dwellH, // 40% رايحين مشوار
+    dwellPose: poseH < 0.45 ? 'phone' : poseH < 0.80 ? 'idle' : 'arms',
+    scanDiv: 700 + 500 * hash01(id, 17),
+    scanAmp: 0.45 + 0.30 * hash01(id, 18),
+    tempoSeed: (Number.isFinite(i) ? i : 0) * 2.399,
+    gait: Object.freeze({
+      arm: 0.55 + 0.85 * hash01(id, 19),
+      stoop: 0.14 * hash01(id, 20) * (speed < 1.1 ? 1 : 0.45),
+      sway: 0.65 + 0.7 * hash01(id, 21),
+      bob: 0.7 + 0.6 * hash01(id, 22),
+      spread: 0.75 + 0.7 * hash01(id, 23),
+    }),
+  });
+}
+/* وقفة الدورة n: الفاصل والمدة يتبدلان برقم الدورة فلا إيقاع
+ * ساعة، والمدة 2.5-6.5ث. */
+export function walkerDwellFor(i, cycle) {
+  const id = 'walker:' + (Number.isFinite(i) ? Math.trunc(i) : 0)
+    + ':' + (Number.isFinite(cycle) ? Math.trunc(cycle) : 0);
+  return Object.freeze({
+    every: 30 + 45 * hash01(id, 24),
+    dur: 2.5 + 4 * hash01(id, 25),
+  });
+}
+/* انجراف إيقاع بطيء داخل الفرد: دورتان غير متناسبتين ~57/146ث،
+ * مدى 0.89-1.11، أقصى تغير ~0.94%/ث أبطأ من سقف التسارع. */
+export function walkerPaceAt(seed, t) {
+  if (!Number.isFinite(seed) || !Number.isFinite(t)) return 1;
+  return 1 + 0.07 * Math.sin(0.11 * t + seed)
+    + 0.04 * Math.sin(0.043 * t + seed * 2.7);
+}
+/* انعكاس حد المدينة (13:42): القلب غير المشروط كان يتكرر كل
+ * إطار خارج الحد وبوابة cos تجمّد الرجوع، فيمشي الماشي للخارج
+ * بنصف سرعته للأبد وتفرغ المدينة. قلب مشروط بالاتجاه للخارج
+ * + انعكاس التجاوز للداخل، فقلب واحد و|s|<=half دائمًا. */
+export function walkerEdgeReflect(s, dir, half) {
+  if (!Number.isFinite(s) || !Number.isFinite(half) || half <= 0)
+    return { s: 0, dir: dir < 0 ? -1 : 1, flipped: false };
+  const d = dir < 0 ? -1 : 1;
+  if (s > half && d > 0) return { s: 2 * half - s, dir: -1, flipped: true };
+  if (s < -half && d < 0) return { s: -2 * half - s, dir: 1, flipped: true };
+  return { s: Math.max(-half, Math.min(half, s)), dir: d, flipped: false };
 }
 /* أسطح الوقوف الفعلية من هندسة city.mjs، وأصل الشخصية عند نعلها:
  * بلاطة الرصيف مركزها .09 وسمكها .18 فسطحها .18، ودرجة المدخل
