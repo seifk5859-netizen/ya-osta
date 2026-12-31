@@ -43,9 +43,11 @@ export function handSteerAngle(steer) {
   const u = (a - 0.5) / 0.5, smooth = u * u * (3 - 2 * u);
   return Math.sign(s) * (0.7 + 0.25 * smooth); // r217: يد تتبع الطارة أكثر (54° لا 49°) فلا انزلاق ظاهر، والقبضة مقاسة FK
 }
-export function rimWristCar(baseAngle, steer) {
+export function rimWristCar(baseAngle, steer, travel, open = 0) {
   const s = clamp(steer, -1, 1);
-  const th = baseAngle + handSteerAngle(s), r = DRIVE_WHEEL.radius;
+  const tr = Number.isFinite(travel) ? travel : handSteerAngle(s);
+  const op = clamp(open, 0, 1);
+  const th = baseAngle + tr, r = DRIVE_WHEEL.radius;
   const lx = r * Math.cos(th), ly = r * Math.sin(th);
   /* r199: الرسغ كان 55مم خلف الأنبوب ويبعد 90مم عند آخر اللفة
      فالأصابع تلف في الهواء بعيدًا عن الطارة (قياس FK: أطراف
@@ -53,9 +55,12 @@ export function rimWristCar(baseAngle, steer) {
      ومراجعة توحة seq992 «إيده مرفوعة بعيد عن الطارة»). الآن
      34مم ويقترب عند اللفة بدل أن يبعد، فتصل اليد فعلًا. */
   const behind = 0.027 - 0.005 * Math.max(0, Math.abs(s) - 0.7) / 0.3; /* r222 رسغ أقرب: خنصر كان 50مم من مركز الأنبوب FK */
+  /* r231 رفع إعادة الإمساك على عمودي الطارة نحو السائق
+     [0,sin.42,cos.42]×50مم: dy+20/dz+46 عند الفتح الكامل،
+     بلا مكوّن جانبي فلا باب ولا تابلوه (مراجعة 4/12). */
   return [DRIVE_WHEEL.x + lx,
-    DRIVE_WHEEL.y + ly * Math.cos(0.42),
-    DRIVE_WHEEL.z - ly * Math.sin(0.42) + behind];
+    DRIVE_WHEEL.y + ly * Math.cos(0.42) + op * 0.020,
+    DRIVE_WHEEL.z - ly * Math.sin(0.42) + behind + op * 0.046];
 }
 export const gearWristCar = (gear = 0) => {
   const k = gearKnobPos(gear);
@@ -121,9 +126,10 @@ const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm3 = v => { const l = Math.hypot(...v) || 1;
   return v.map(x => x / l); };
-function gripHandEuler(side, steer, chestM, arm) {
+function gripHandEuler(side, travel, chestM, arm) {
   const sx = side < 0 ? -1 : 1;
-  const th = (side < 0 ? 0 : Math.PI) + handSteerAngle(steer);
+  const th = (side < 0 ? 0 : Math.PI)
+    + (Number.isFinite(travel) ? travel : 0);
   const u = [Math.cos(th), Math.sin(th) * Math.cos(0.42),
     -Math.sin(th) * Math.sin(0.42)]; // شعاعي للخارج على الإطار
   const tg = [-Math.sin(th), Math.cos(th) * Math.cos(0.42),
@@ -198,8 +204,18 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     const off = matVec(chestM, [side * 0.192, 0.20, 0]);
     return [off[0], 1.22 + off[1], off[2]];
   };
-  const rimIn = carToLocal(rimWristCar(0, s));
-  const rimOut = carToLocal(rimWristCar(Math.PI, s));
+  /* r231 قبضة مرساة: سفر كل يد وفتحها من حالة poseDriver
+     (stepGrip)؛ بلا opts يرجع السلوك القديم حرفيًا. */
+  const travelL = Number.isFinite(o.travelL) ? clamp(o.travelL, -0.95, 0.95)
+    : handSteerAngle(s);
+  const travelR = Number.isFinite(o.travelR) ? clamp(o.travelR, -0.95, 0.95)
+    : handSteerAngle(s);
+  const gearGate = 1 - (() => { const u = clamp(g0 / 0.08, 0, 1);
+    return u * u * (3 - 2 * u); })(); // يد الفتيس لا تعيد إمساك الطارة
+  const openL = clamp(o.openL ?? 0, 0, 1) * gearGate;
+  const openR = clamp(o.openR ?? 0, 0, 1);
+  const rimIn = carToLocal(rimWristCar(0, s, travelL, openL));
+  const rimOut = carToLocal(rimWristCar(Math.PI, s, travelR, openR));
   const gearW = carToLocal(gearWristCar(o.gear ?? 0));
   const lift = Math.sin(g * Math.PI) * 0.055;
   const targetIn = rimIn.map((v, i) =>
@@ -226,13 +242,14 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     + Math.abs(s) * 0.10, 0, 1);
   return {
     wheel: s * 2.4, // rotation.z الطارة في المضيف بنفس الإشارة
-    handWheel: handSteerAngle(s), reverse01: rev,
+    handWheel: (travelL + travelR) / 2, reverse01: rev,
+    travelL, travelR, openL, openR,
     thighX: -1.42, shinX: 1.34,
     footLX: 0.10 - thr * 0.22 - brk * 0.10, shinLX: 1.34 - brk * 0.06,
     footRX: 0.10 - clu * 0.30, shinRX: 1.34 - clu * 0.14,
     thighRX: -1.42 + clu * 0.05,
     chestX: chestX + breath + vib * 0.6, chestY,
-    chestZ: chestZ - s * 0.045 + vib, // كتف ينزل ناحية الملف + اهتزاز طريق
+    chestZ: chestZ - s * 0.045 + vib + (openL - openR) * 0.035, // r231 نبضة صدر ناحية اليد المرساة // كتف ينزل ناحية الملف + اهتزاز طريق
     headY: s * 0.34 * (1 - rev) + glance * (1 - rev) - rev * 0.78,
     headZ: -roll * 0.08 - vib * 0.8,
     headX: pitch * 0.04 - breath * 0.7,
@@ -240,10 +257,10 @@ export function drivePoseAngles(steer = 0, gearT = 0, opts = {}) {
     forearmLX: inArm.fore.x, forearmLZ: inArm.fore.z,
     upperArmRX: outArm.upper.x, upperArmRZ: outArm.upper.z,
     forearmRX: outArm.fore.x, forearmRZ: outArm.fore.z,
-    handL: gripHandEuler(-1, s, chestM, inArm),
+    handL: gripHandEuler(-1, travelL, chestM, inArm),
     handGear: gearHandEuler(chestM,
       armAngles(shoulder(-1), gearW, [-0.35, -1, -0.30], chestM)),
-    handR: gripHandEuler(1, s, chestM, outArm),
+    handR: gripHandEuler(1, travelR, chestM, outArm),
     wristIn: inArm.wrist, wristOut: outArm.wrist,
     elbowIn: inArm.elbow, elbowOut: outArm.elbow,
     reachErrorIn: inArm.reachError, reachErrorOut: outArm.reachError,
@@ -267,6 +284,68 @@ const GEAR_THUMB = [0.30, 0.65, 0.40]; /* r222 إبهام فتيس بلف مخت
 const thumbScratch = [...THUMB_GRIP];
 const gearThumbScratch = [...GEAR_THUMB];
 
+
+/* r231 إعادة إمساك متعاقبة (shuffle) بدل انزلاق قبضة مقفولة:
+   قبلها اليد تتحرك 54° والطارة 137.5° فتنزلق 248مم قوس تحت
+   أصابع مقفولة (قياس FK/حساب، مراجعة 1/12). الآن كل يد مرساة
+   على الإطار 1:1 (سفرها يزيد بمقدار دوران الطارة نفسه، انزلاق
+   صفر وهي مقفولة)، وعند |سفر|>=0.62rad يد واحدة فقط تفتح
+   أصابعها وترفع رسغها 50مم وترجع 0.70rad ناحية 9-3 خلال
+   ~0.26ث بينما الأخرى مرساة تشد، ثم تتبادلان. حدث زمني مرة
+   واحدة: ثبات عند آخر لفة لا يترك أصابع مفتوحة مجمدة.
+   حالة صريحة قابلة للاختبار؛ poseDriver يحتفظ بها في userData. */
+export function makeGripState(steer = 0) {
+  const tr = clamp(clamp(steer, -1, 1) * 2.4, -0.62, 0.62);
+  return { theta: clamp(steer, -1, 1) * 2.4, travelL: tr, travelR: tr,
+    phaseL: -1, phaseR: -1, fromL: tr, fromR: tr, openL: 0, openR: 0 };
+}
+const sstep01 = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+export function stepGrip(st, steer, dt, gearT = 0) {
+  const theta = clamp(steer, -1, 1) * 2.4;
+  const dTheta = theta - st.theta;
+  st.theta = theta;
+  const step = clamp(dt, 0, 0.1);
+  if (Math.abs(dTheta) > 0.5) { // قفزة مضيف/إجلاس: إعادة رسو بلا انزلاق وهمي
+    const tr = clamp(theta, -0.62, 0.62);
+    st.travelL = tr; st.travelR = tr; st.phaseL = -1; st.phaseR = -1;
+    st.openL = 0; st.openR = 0; return st;
+  }
+  const gear = clamp(gearT, 0, 1);
+  if (gear >= 0.98) // يد الفتيس ترجع للطارة على سفر مريح لا قديم
+    st.travelL = handSteerAngle(clamp(steer, -1, 1)) * 0.65;
+  // إطلاق إعادة إمساك: يد واحدة، يد السحب أولًا، ولا إطلاق أثناء فتيس
+  if (st.phaseL < 0 && st.phaseR < 0 && gear <= 0.08) {
+    const needL = Math.abs(st.travelL) >= 0.62;
+    const needR = Math.abs(st.travelR) >= 0.62;
+    if (needL || needR) {
+      const pull = theta >= 0 ? "R" : "L"; // اليد النازلة تسحب أولًا
+      const first = (pull === "R" && needR) || !needL ? "R" : "L";
+      st[`phase${first}`] = 0;
+      st[`from${first}`] = st[`travel${first}`];
+    }
+  } else if (st.phaseL < 0 && st.phaseR < 0 && gear > 0.08
+      && Math.abs(st.travelR) >= 0.90) { // سقف صلب: يد وحيدة تعيد رغم الفتيس
+    st.phaseR = 0; st.fromR = st.travelR;
+  }
+  for (const side of ["L", "R"]) {
+    const ph = st[`phase${side}`];
+    if (ph >= 0) {
+      const adv = Math.max(step / 0.26, Math.abs(dTheta) / 0.20);
+      const p = Math.min(1, ph + adv);
+      st[`phase${side}`] = p >= 1 ? -1 : p;
+      const from = st[`from${side}`];
+      st[`travel${side}`] = from - Math.sign(from || 1) * 0.70
+        * sstep01((p - 0.15) / 0.70);
+      st[`open${side}`] = sstep01(p / 0.25) * (1 - sstep01((p - 0.75) / 0.25));
+      if (p >= 1) st[`open${side}`] = 0;
+    } else {
+      st[`travel${side}`] = clamp(st[`travel${side}`] + dTheta, -0.92, 0.92);
+      st[`open${side}`] = 0;
+    }
+  }
+  return st;
+}
+
 export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   const b = hero.userData.bones;
   const tNow = Number.isFinite(opts?.t) ? opts.t
@@ -281,8 +360,15 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
     ud._revBlend += clamp(revTarget - ud._revBlend, -dt * 3.5, dt * 3.5);
   }
   ud._revAt = tNow;
+  if (!ud._gripState) ud._gripState = makeGripState(steer);
+  stepGrip(ud._gripState, steer,
+    clamp(tNow - (ud._gripAt ?? tNow), 0, 0.1), gearT);
+  ud._gripAt = tNow;
+  const gs = ud._gripState;
   const a = drivePoseAngles(steer, gearT,
     { height: hero.userData.height, ...opts, reverse01: ud._revBlend,
+      travelL: gs.travelL, travelR: gs.travelR,
+      openL: gs.openL, openR: gs.openR,
       // r187: live clock unless the host/tests pin t explicitly.
       t: tNow });
   for (const name in b) {
@@ -316,15 +402,26 @@ export function poseDriver(hero, steer = 0, gearT = 0, opts = {}) {
   b.handR.rotation.x = a.handR.x;
   b.handR.rotation.y = a.handR.y;
   b.handR.rotation.z = a.handR.z;
+  /* r231 فتح تفاضلي: MCP مفصلة تبقى معلقة وPIP/DIP تفك عن
+     الأنبوب، سبابة->خنصر أهدأ، واليد المرساة تشد +4% (3/12) */
+  const OPEN_RETAIN = [0.30, 0.45, 0.48];
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-    const w = WHEEL_GRIP[i][j] * a.curlScale;
+    const w = WHEEL_GRIP[i][j] * a.curlScale
+      * (1 - OPEN_RETAIN[j] * a.openR * (1 - 0.05 * i))
+      * (1 + 0.04 * a.openL);
     wheelGrip[i][j] = w;
     // r217: الأصابع تفتح في منتصف العبور وتقفل على المقبض/الطارة
     const open = 1 - 0.38 * Math.sin(a.gearBlend * Math.PI);
-    gearGrip[i][j] = (w + (GEAR_GRIP[i][j] * a.curlScale - w) * a.gearBlend) * open;
+    const wl = WHEEL_GRIP[i][j] * a.curlScale
+      * (1 - OPEN_RETAIN[j] * a.openL * (1 - 0.05 * i))
+      * (1 + 0.04 * a.openR);
+    gearGrip[i][j] = (wl + (GEAR_GRIP[i][j] * a.curlScale - wl) * a.gearBlend) * open;
   }
-  for (let j = 0; j < 3; j++) { thumbScratch[j] = THUMB_GRIP[j] * a.thumbScale;
-    gearThumbScratch[j] = (THUMB_GRIP[j] + (GEAR_THUMB[j] - THUMB_GRIP[j])
+  const THUMB_OPEN = [0.42, 0.38, 0.45]; // إبهام يفك القفل أولًا
+  for (let j = 0; j < 3; j++) {
+    thumbScratch[j] = THUMB_GRIP[j] * a.thumbScale * (1 - THUMB_OPEN[j] * a.openR);
+    gearThumbScratch[j] = (THUMB_GRIP[j] * (1 - THUMB_OPEN[j] * a.openL)
+      + (GEAR_THUMB[j] - THUMB_GRIP[j] * (1 - THUMB_OPEN[j] * a.openL))
       * a.gearBlend) * a.thumbScale; }
   curlHand(b, "R", wheelGrip, thumbScratch);
   curlHand(b, "L", gearGrip, gearThumbScratch);

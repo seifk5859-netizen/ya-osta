@@ -3,7 +3,8 @@
 // both wrists, chest and head must all turn left (counter-clockwise
 // in the driver's view), and the inner hand must land on the gear
 // knob in its gate slot. The old pose mirrored every one of these.
-import { drivePoseAngles, rimWristCar, gearWristCar, gearKnobPos }
+import { drivePoseAngles, rimWristCar, gearWristCar, gearKnobPos,
+  makeGripState, stepGrip, handSteerAngle }
   from "../src/characters/drive-pose.mjs";
 import { STEERING_WHEEL_SIGN } from "../src/vehicles/car_model.mjs";
 let pass = 0, fail = 0;
@@ -58,6 +59,48 @@ check("gear reach + blend", g.reachErrorIn < 0.005 && g.gearBlend === 1);
 const bad = drivePoseAngles(NaN, Infinity, { gear: "x", pitch: NaN });
 check("NaN/Infinity sanitized",
   [bad.wheel, bad.headY, bad.upperArmLX, bad.forearmRZ].every(Number.isFinite));
+
+// r231 anchored grip + staggered re-grip: closed fingers never
+// slip (travel follows wheel 1:1), hands open one at a time,
+// held full lock ends closed, gear hand never re-grips the rim.
+for (const to of [1, -1]) {
+  const st = makeGripState(0);
+  let maxL = 0, maxR = 0, both = 0, closedSlip = 0, prev = null;
+  for (let i = 0; i <= 180; i++) {
+    const s = to * Math.min(1, i / 180 * 1.4);
+    stepGrip(st, s, 1 / 60);
+    maxL = Math.max(maxL, st.openL); maxR = Math.max(maxR, st.openR);
+    if (st.openL > 0.05 && st.openR > 0.05) both++;
+    if (prev && st.openL < 0.01 && prev.openL < 0.01)
+      closedSlip = Math.max(closedSlip,
+        Math.abs((st.travelL - prev.travelL) - (s - prev.s) * 2.4));
+    prev = { ...st, s };
+  }
+  for (let i = 0; i < 120; i++) stepGrip(st, to, 1 / 60);
+  check(`regrip both hands open in turn steer ${to}`,
+    maxL > 0.9 && maxR > 0.9 && both === 0);
+  check(`closed grip zero slip steer ${to}`, closedSlip < 1e-9);
+  check(`held lock closed, travel readable steer ${to}`,
+    st.openL === 0 && st.openR === 0
+    && Math.abs(st.travelL) < 0.65 && Math.abs(st.travelR) < 0.65);
+}
+{
+  const st = makeGripState(0);
+  for (let i = 0; i <= 180; i++)
+    stepGrip(st, Math.min(1, i / 180 * 1.4), 1 / 60, 1);
+  check("gear hand never re-grips rim", st.openL === 0);
+  const small = makeGripState(0);
+  for (let i = 0; i <= 60; i++) stepGrip(small, 0.2 * i / 60, 1 / 60);
+  check("small steer anchored, no regrip",
+    small.openL === 0 && small.openR === 0
+    && Math.abs(small.travelL - 0.48) < 1e-9);
+  check("pure defaults unchanged",
+    drivePoseAngles(0.55, 0, { t: 0 }).travelL === handSteerAngle(0.55));
+  const badSt = makeGripState(NaN);
+  stepGrip(badSt, NaN, NaN, NaN);
+  check("grip state NaN-safe",
+    [badSt.travelL, badSt.openR].every(Number.isFinite));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
