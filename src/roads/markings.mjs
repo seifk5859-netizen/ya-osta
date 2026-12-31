@@ -16,7 +16,9 @@ export const zebraBandCenter = (roadW = 14) => ZEBRA.bandInner + ZEBRA.bandDepth
 export const zebraSpan = () => (ZEBRA.count - 1) * ZEBRA.pitch + ZEBRA.stripeWidth; // 12.6
 
 // كل خطوط الزيبرا + خطوط التوقف كقائمة {x,z,sx,sz,kind} بنفس ترتيب المضيف القديم.
-// استثناء الشمال: لا زيبرا رأسية شمال cz=-180 (كورنيش/بحر بلا رصيف مقابل).
+// لا زيبرا خارجية عند حواف المدينة (حزمة r): النطاق الخارجي 187.3..190.7
+// بره نهاية الأسفلت ±187 أصلًا (شمالًا كورنيش/بحر، وجنوبًا/شرقًا/غربًا أرض
+// فاضية) — نفس منطق خطوط التوقف تحت، فكل عبور باقٍ له خط توقف مقابله.
 export function planCrosswalkMarkings(roadCenters, roadW = 14, block = 60) {
   const out = [];
   const edge = Math.max(...roadCenters.map(Math.abs));
@@ -24,9 +26,10 @@ export function planCrosswalkMarkings(roadCenters, roadW = 14, block = 60) {
   for (const cx of roadCenters) for (const cz of roadCenters) {
     for (const side of [-1, 1]) {
       for (let i = -half; i <= half; i++) {
-        if (!(cz === -edge && side === -1))
+        if (!(cz === -edge && side === -1) && !(cz === edge && side === 1))
           out.push({ x: cx + i * ZEBRA.pitch, z: cz + side * c, sx: ZEBRA.stripeWidth, sz: ZEBRA.bandDepth, kind: 'zebra' });
-        out.push({ x: cx + side * c, z: cz + i * ZEBRA.pitch, sx: ZEBRA.bandDepth, sz: ZEBRA.stripeWidth, kind: 'zebra' });
+        if (!(cx === -edge && side === -1) && !(cx === edge && side === 1))
+          out.push({ x: cx + side * c, z: cz + i * ZEBRA.pitch, sx: ZEBRA.bandDepth, sz: ZEBRA.stripeWidth, kind: 'zebra' });
       }
       // خط توقف في حارة الاقتراب فقط (سير يمين)، لا اقتراب من خارج المدينة عند الحواف.
       if (cz + side * block / 2 >= -edge - 1 && cz + side * block / 2 <= edge + 1 && !(cz === -edge && side === -1) && !(cz === edge && side === 1))
