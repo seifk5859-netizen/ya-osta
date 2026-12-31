@@ -279,7 +279,7 @@ export function castPlacement(id, hour, home, suppressed = null) {
 
 const POSES = {
   idle: (m, t) => poseIdle(m, t),
-  walk: (m, t) => poseWalk(m, t * 4.2),
+  walk: (m, t, ctx) => poseWalk(m, ctx?.phase ?? t * 4.2, ctx?.amp ?? 1), // طور بالمسافة لا بالزمن: لا انزلاق قدم (مراجعة 06:27)
   wave: (m, t) => poseWave(m, t),
   sit: (m, t) => poseSit(m, t, { seatHeight: 0.45 }),
   tea: (m, t) => poseTea(m, t),
@@ -297,7 +297,8 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
   const buildMember = typeof opts.buildMember === 'function'
     ? opts.buildMember : makeCastMember;
   const members = CAST_IDS.map((id, i) => ({ id, mesh: null,
-    phase: i * 1.7, streetSince: undefined, failed: false }));
+    phase: i * 1.7, streetSince: undefined, failed: false,
+    walkPhase: i * 1.7, walkAmp: 0, lastPos: null, lastT: null }));
   /* كرسيان خشب عند المدخل لقعدة البواب والحاج (صندوق واحد لكل
    * كرسي، ارتفاعه 0.45م مطابق seatHeight في poseSit). رخيصان
    * فيبقيان عند التركيب علامة على المدخل قبل بناء البواب. */
@@ -372,7 +373,18 @@ export function mountCastScene(THREE, scene, plan, opts = {}) {
         m.mesh.rotation.y = p.facing;
       }
       m.mesh.position.set(x, p.y, z);
-      (POSES[p.pose] ?? POSES.idle)(m.mesh, tt + m.phase);
+      let walkCtx;
+      if (p.pose === 'walk') {
+        const dt = m.lastT === null ? 0 : Math.max(0, tt - m.lastT);
+        const dist = m.lastPos && dt > 0 && dt < 2
+          ? Math.hypot(x - m.lastPos[0], z - m.lastPos[1]) : 0;
+        m.walkPhase += Math.min(dist, 0.35) * 5.9; // دورة خطوتين ~1.06م
+        const speed = dt > 0 ? dist / dt : 0;
+        m.walkAmp += (Math.min(1, speed / 0.7) - m.walkAmp) * Math.min(1, dt * 6 + 0.05);
+        walkCtx = { phase: m.walkPhase, amp: m.walkAmp };
+      } else m.walkAmp = 0;
+      m.lastPos = [x, z]; m.lastT = tt;
+      (POSES[p.pose] ?? POSES.idle)(m.mesh, tt + m.phase, walkCtx);
     }
     return visibleCount;
   }

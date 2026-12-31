@@ -23,7 +23,7 @@ export const PASSENGER_LOOKS = Object.freeze([
   { id: 'captain_sameh', name: 'كابتن سامح', castId: null,
     opts: { height: 1.74, build: 1.10, skin: 0x9c6b43,
       shirt: 0x2f7350, pants: 0x3a4149, shoe: 0x8a3a30,
-      hair: 0x17120f, shorts: true, longSleeve: false } },
+      hair: 0x2b1d13, moustache: 0x241a12, shorts: true, longSleeve: false } }, // سامح لا نسخة شعر عمر
   { id: 'umm_karim', name: 'أم كريم', castId: 'umm_karim',
     opts: castOpts('umm_karim') },
   { id: 'mohandes_omar', name: 'مهندس عمر', castId: null,

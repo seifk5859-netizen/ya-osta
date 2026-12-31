@@ -265,7 +265,10 @@ for (const seatHeight of [0.32, 0.45, 0.58]) {
   const relaxed = tipOf(poseIdle(rig(), 0));
   const gripP = rig(); posePhone(gripP, 2);
   const gripped = fk(gripP.userData.bones).index3R.t;
-  assert.ok(Math.abs(gripP.userData.bones.index2R.rotation.z) > 0.7, 'قبضة موبايل تثني PIP');
+  assert.ok(Math.abs(gripP.userData.bones.index1R.rotation.z) > 0.85
+    && Math.abs(gripP.userData.bones.index1R.rotation.z)
+      > Math.abs(gripP.userData.bones.index2R.rotation.z) + 0.3,
+    'قبضة موبايل: الثني الأساسي يلف الحافة وPIP مفروود على الظهر');
   assert.ok(Math.abs(gripP.userData.bones.thumb3R.rotation.z) > 0.1, 'إبهام الموبايل بعظمته');
   const teaP = rig(); poseTea(teaP, 3.5);
   assert.ok(Math.abs(teaP.userData.bones.middle2R.rotation.z) > 1.0, 'قبضة الشاي أقوى من الموبايل');
@@ -629,4 +632,42 @@ console.log('atlas deferral PASS');
     `درجة أسورة كم حقيقية ${outerX(0.900, 0.905)} vs رسغ ${outerX(0.873, 0.877)}`);
   assert.equal(ls.triangles, 5756, 'كم طويل: 5708 قبل + 48 خط فم فقط، الأسورة صفر صافي');
   console.log('seq585 critique fixes PASS');
+}
+
+/* جولة 06:27 (12 مراجعة): ثنية متضيقة، كم رتيب، خصر جانبي، حذاء
+   بكعب/قوس، خط فم منخفض ممول من البؤبؤ، مشي بسعة سرعة */
+{
+  const mother = buildPersonGeometry({ build: 1.22, hijab: 0x8a3542, robe: 0x1f6464,
+    shirt: 0x1f6464, longSleeve: true, pants: 0x3b332e, shoe: 0x5a3a28 });
+  const spanMat = (geo, mat, y0, y1) => { let mn = 1e9, mx = -1e9, fz = -1e9;
+    for (let v = 0; v < geo.vertices; v++) { const y = geo.positions[v * 3 + 1];
+      if (geo.materialIds[v] !== mat || y <= y0 || y >= y1) continue;
+      mn = Math.min(mn, geo.positions[v * 3]); mx = Math.max(mx, geo.positions[v * 3]);
+      if (Math.abs(geo.positions[v * 3]) < 0.03) fz = Math.max(fz, geo.positions[v * 3 + 2]); }
+    return { w: mx - mn, fz }; };
+  assert.ok(spanMat(mother, 5, 1.24, 1.28).w < spanMat(mother, 5, 1.37, 1.41).w,
+    'ثنية الحجاب تتضيق نزولًا تتبع الصدر لا أسطوانة لوح');
+  const chestF = spanMat(mother, 2, 1.28, 1.32).fz, waistF = spanMat(mother, 2, 1.09, 1.13).fz,
+    hipF = spanMat(mother, 2, 0.94, 0.98).fz;
+  assert.ok(chestF - waistF > 0.02 && hipF - waistF > 0.012,
+    `خصر جلابية مقروء من الجنب ${chestF}/${waistF}/${hipF}`);
+  let toeZ = -9, toeW = 0, heelZ = 9;
+  for (let v = 0; v < g.vertices; v++) { if (g.materialIds[v] !== 6) continue;
+    const [x, y, z] = [g.positions[v * 3], g.positions[v * 3 + 1], g.positions[v * 3 + 2]];
+    toeZ = Math.max(toeZ, z); heelZ = Math.min(heelZ, z);
+    if (z > 0.19 && x > 0) toeW = Math.max(toeW, Math.abs(x - 0.086)); }
+  assert.ok(toeZ < 0.21 && heelZ > -0.075 && toeW > 0.02,
+    `حذاء بمقدمة عريضة قصيرة وكعب ${toeZ}/${heelZ}/${toeW}`);
+  const lowM = buildPersonGeometry({ detail: 'low' });
+  let mouthVerts = 0;
+  for (let v = 0; v < lowM.vertices; v++) { const y = lowM.positions[v * 3 + 1],
+      z = lowM.positions[v * 3 + 2];
+    if (lowM.materialIds[v] === 3 && y > 1.532 && y < 1.535
+      && Math.abs(lowM.positions[v * 3]) < 0.024 && z > 0.074) mouthVerts++; }
+  assert.ok(mouthVerts >= 6, `خط فم في منخفض التفاصيل ${mouthVerts}`);
+  const still = poseWalk(rig(), Math.PI / 2, 0), full = poseWalk(rig(), Math.PI / 2, 1);
+  assert.ok(Math.abs(still.thighL.rotation.x) < 0.01
+    && Math.abs(full.thighL.rotation.x) > 0.3,
+    'سعة المشي بالسرعة: صفر عند الانعكاف');
+  console.log('round0627 fixes PASS');
 }

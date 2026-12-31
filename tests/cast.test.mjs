@@ -51,9 +51,11 @@ for (const [k, v] of [['robe', 0x9a8f7a], ['beard', 0xededed],
   ['backpack', 0x6b7c3f], ['apron', 0x6b4a2f]]) {
   const g = buildPersonGeometry({ [k]: v });
   checkGeometry(g, k);
-  // المريلة تخفي أزرار القميص الدائرية والإبزيم (seq487) فصافيها أقل قليلًا
-  assert.ok(k === 'apron' ? g.triangles > base - 20 : g.triangles > base,
-    `${k} لا يضيف هندسة`);
+  // المريلة تخفي أزرار القميص (seq487)، والجلابية تخفي جذعًا/رجلين
+  // بقطاعات أقل (06:27) فصافيهما أقل من الأساس قصدًا
+  assert.ok(k === 'apron' ? g.triangles > base - 20
+    : k === 'robe' ? g.triangles > base - 400 && g.triangles < base
+    : g.triangles > base, `${k} لا يضيف هندسة`);
 }
 checkGeometry(buildPersonGeometry({ robe: 0xf2efe6, cap: 0xfafaf7,
   beard: 0xededed, glasses: 0x2b2b2b, backpack: 0x111111, apron: 0x6b4a2f,
