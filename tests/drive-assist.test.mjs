@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
-  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss } from '../src/vehicles/drive-assist.mjs';
+  pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
+  pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
 import { createVehicle, stepVehicle } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
@@ -485,4 +486,63 @@ test('ped near miss: penalty only when close and closing (r209)', () => {
   assert.equal(fast.newPen, 0, 'clean 60 km/h stop, no near miss');
   const cutIn = sim(30 / 3.6, 3.0, 1 / 30);
   assert.equal(cutIn.newPen, 1, 'late cut-in: exactly one latched near miss');
+});
+
+test('ped throttle cut: gas held travels, stops short, returns gradually (r213)', () => {
+  // Pure scale rules: instant cut, gradual return, hysteresis, escape.
+  assert.equal(nextPedThrottleScale(1, true, 1 / 30), 0, 'cut at once');
+  assert.equal(nextPedThrottleScale(0.5, true, 1 / 30), 0, 're-cut during return');
+  assert.ok(Math.abs(nextPedThrottleScale(0, false, 1 / 30) - PED_THROTTLE_RETURN_PER_S / 30) < 1e-9);
+  assert.equal(nextPedThrottleScale(0, false, NaN), 0, 'junk dt: no return');
+  assert.equal(nextPedThrottleScale(NaN, false, 0), 1, 'junk scale recovers');
+  assert.equal(pedThrottleHeld(false, 4, false), true);
+  assert.equal(pedThrottleHeld(false, 4.2, false), false, 'outside hold');
+  assert.equal(pedThrottleHeld(false, 4.2, true), true, 'hysteresis to 4.5');
+  assert.equal(pedThrottleHeld(false, 4.6, true), false, 'released');
+  assert.equal(pedThrottleHeld(false, Infinity, true), false);
+  assert.equal(pedThrottleScaleFor(0, 1, -1), 1, 'reverse away never throttled');
+  assert.equal(pedThrottleScaleFor(0, -1, 1), 1, 'forward away never throttled');
+  assert.equal(pedThrottleScaleFor(0, 1, 1), 0, 'toward blocker stays cut');
+  // Host-order sim, gas held the whole time (seq1045): stepVehicle with
+  // scaled throttle, then detect/brake/hold, then update the scale.
+  // Before r213 travel froze at 6.15 m / gap 1.07 m while speed was
+  // still ~19 km/h. Now travel rises while rolling and the car stops
+  // short of the 1 m margin at both frame rates.
+  for (const dt of [1 / 30, 0.05]) {
+    const v = freshCar(20); v.speed = 30 / 3.6; v.gear = 2;
+    let ahead = pedDetectionReach(v.speed) - 0.01, travel = 0, scale = 1, held = false;
+    let flatRolling = 0, minGap = Infinity, prevSpeed = v.speed, rows = [];
+    for (let i = 0; i < 600; i++) {
+      const prevTravel = travel;
+      stepVehicle(v, { throttle: scale, reverse: 0, brake: 0, handbrake: false, steer: 0, grade: 0 }, dt);
+      travel += v.speed * dt; ahead -= v.speed * dt;
+      const hit = pedBlocksDrive(ahead, 0, 1, v.speed);
+      if (hit) {
+        const before = v.speed;
+        v.speed = Math.abs(v.speed) <= 0.35 ? 0 : pedBrakeSpeed(v.speed, dt);
+        if (pedBrakeHoldPosition(before, ahead)) { ahead += before * dt; travel -= before * dt; }
+      }
+      held = pedThrottleHeld(hit, ahead, held);
+      scale = nextPedThrottleScale(scale, held, dt);
+      minGap = Math.min(minGap, ahead - 2.35);
+      if (travel === prevTravel && Math.abs(v.speed) > 0.35) flatRolling++;
+      if (i > 1) assert.ok(v.speed <= prevSpeed + 1e-9, `dt ${dt}: speed never rises while braking`);
+      prevSpeed = v.speed;
+      if (i % 5 === 0) rows.push(`${travel.toFixed(2)}/${(v.speed * 3.6).toFixed(1)}/${(ahead - 2.35).toFixed(2)}`);
+      if (Math.abs(v.speed) <= 0.02) break;
+    }
+    assert.equal(flatRolling, 0, `dt ${dt}: travel never flat while rolling (${rows.join(' ')})`);
+    assert.ok(minGap >= PED_STOP_MARGIN, `dt ${dt}: min gap ${minGap.toFixed(2)} never crosses margin`);
+    assert.ok(travel > 5.8 && travel < 6.4, `dt ${dt}: travel ${travel.toFixed(2)} m`);
+    assert.equal(v.speed, 0, `dt ${dt}: full stop`);
+    assert.equal(scale, 0, `dt ${dt}: throttle still cut at the ped's feet`);
+    // Ped steps aside: return is a ramp, exact step, full in 0.4 s.
+    let steps = 0, prev = 0;
+    while (scale < 1 && steps < 60) {
+      scale = nextPedThrottleScale(scale, false, dt); steps++;
+      assert.ok(scale - prev <= PED_THROTTLE_RETURN_PER_S * dt + 1e-9, 'no jump on return');
+      prev = scale;
+    }
+    assert.equal(steps, Math.ceil(1 / (PED_THROTTLE_RETURN_PER_S * dt)), `dt ${dt}: ramp length`);
+  }
 });
