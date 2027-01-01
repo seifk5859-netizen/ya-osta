@@ -2903,9 +2903,24 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // instance في نفس InstancedMesh فصفر draw calls وchunkTris
   // ثابتة (المثلثات الكلية +20 صندوقًا مفتوح القاع)، وبلا أي
   // تغيير ارتفاع فالمقاعد/النخل/البولاردات/المنحدرات كما هي.
-  for (const [bz, bc] of [[-202, 0x8fc7b8], [-196, 0xf0dcb4], [-190, 0xe0a37e]]) {
-    walkMats.push(M(0, .25, bz, CITY_SIZE + 160, .5, 6)); // شريط ممشى كورنيش
-    walkColors.push(new THREE.Color(bc));
+  // ea (رد توحة seq1970): الأشرطة التلاتة كانت ألوانًا سادة
+  // مستقيمة 520م بلا فواصل. كل شريط اتقسم 20 باية 26م بدرجتين
+  // متناوبتين مزاحتين بين الأشرطة (رقعة بلاط)، وفاصل عرضي داكن
+  // .35م عند كل حد باية عبر الممشى كله (19 فاصلًا instances في
+  // نفس InstancedMesh الرصيف كالأشرطة، فchunkTris ثابت 120938
+  // بهامش 62 وصفر draws). القمة y=.5 كما هي والفواصل سطحها
+  // .51 فتُداس كدهان، بلا مصدّمات جديدة.
+  const PROM_BANDS = [[-202, 0x8fc7b8, 0x6fb3a4], [-196, 0xf0dcb4, 0xe3c491],
+    [-190, 0xe0a37e, 0xc9825c]];
+  PROM_BANDS.forEach(([bz, bc, bc2], bi) => {
+    for (let bay = 0; bay < 20; bay++) {
+      walkMats.push(M(-247 + bay * 26, .25, bz, 26, .5, 6)); // باية بلاط ممشى
+      walkColors.push(new THREE.Color((bay + bi) % 2 ? bc2 : bc));
+    }
+  });
+  for (let jx = -234; jx <= 234; jx += 26) {
+    walkMats.push(M(jx, .50, -196, .35, .02, 18)); // فاصل عرضي ممشى
+    walkColors.push(new THREE.Color(0x4a5d58));
   }
   walkMats.push(M(0, -.1, 48, CITY_SIZE + 240, .1, CITY_SIZE + 144)); // أرض المدينة وهوامشها
   walkColors.push(new THREE.Color(0x9a8a6e));
@@ -8266,7 +8281,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     acTris: acMats.length * 10,
     tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
-    cornicheScallopSegs, promenadeBands: 3, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, planterPotHeight: .34, planterGreeneryVisible: .33, // 18:00/18:15 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
+    cornicheScallopSegs, promenadeBands: 3, promenadeBays: 20, promenadeJoints: 19, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, planterPotHeight: .34, planterGreeneryVisible: .33, // 18:00/18:15 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه
     // حارسها، عربيات كورنيش (4 صناديق/عربية)، فوط+آيس بوكس،
     // وأحواض رصيف (صندوقان/حوض) — الحارات سطح quad بمثلثين
