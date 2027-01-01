@@ -319,6 +319,35 @@ for (const to of [1, -1]) {
   }
   check(`proximal range max steer -1..1 (${proxRangeMax.toFixed(1)}mm)`,
     proxRangeMax <= 40);
+  // r364 pinky guards named by scope (Touha seq1910: the 40.6
+  // range max beside the 36 straight cap read as a breach, and
+  // the green after-bar hid a worse tip). Dense steer grid:
+  // pinky proximal RANGE cap is 41 (straight cap 36 above is a
+  // different metric), and pinky tip range MIN floor is 19.0mm,
+  // above the 18.9 tube half-thickness; reverting pinky PIP
+  // 1.59->1.29 drops the tip min to 17.4 and fails the floor.
+  let pinkyProxRangeMax = 0, pinkyTipRangeMin = 1e9;
+  for (const steer of [-1, -0.75, -0.55, -0.25, 0, 0.25, 0.55,
+    0.75, 1]) {
+    const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, height: 1.76 } };
+    for (let i = 0; i <= 240; i++)
+      poseDriver(person, steer * Math.min(1, i / 120), 0,
+        { t: i / 60 });
+    const world = worldOf(person.userData.bones);
+    for (const sd of ["L", "R"]) {
+      pinkyProxRangeMax = Math.max(pinkyProxRangeMax,
+        segTube(world, "pinky1" + sd, "pinky2" + sd));
+      pinkyTipRangeMin = Math.min(pinkyTipRangeMin,
+        tipDist(person.userData.bones, "pinky3" + sd).d);
+    }
+  }
+  check(`pinky proximal RANGE max dense steer `
+    + `(${pinkyProxRangeMax.toFixed(1)}mm <= 41 range cap, `
+    + `straight cap 36 is separate)`, pinkyProxRangeMax <= 41);
+  check(`pinky tip RANGE min dense steer `
+    + `(${pinkyTipRangeMin.toFixed(1)}mm >= 19.0 floor, `
+    + `tube half-thickness 18.9)`, pinkyTipRangeMin >= 19.0);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
