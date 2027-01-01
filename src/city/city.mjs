@@ -4811,6 +4811,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(nm, x0 + 256, y0 + 46, 470); // bu: خلوص ذيول الحروف
       });
+      // dq: وجهات لافتة العمود بخمس نسخ كبيرة في شريط الأطلس
+      // الحر أسفل خلايا أسماء الشوارع (تنتهي y2336): منطقة
+      // 760x66px لكل وجهة (نسبة 11.515 = شريط 1520x132مم فلا
+      // تشوّه) بخط 48px فيصير النص 96مم بدل 44.7 (2.15x)،
+      // وأطول وجهة «إلى شبرا الخيمة» 323px في 760 بهامش
+      // 218px/جهة بلا قص ولا ضغط maxWidth. صفر بكسلات أطلس
+      // جديدة (نفس 2048x2560) وصفر draws (نفس signsMesh).
+      const busDestVariants = [
+        ['\u0625\u0644\u0649 \u0634\u0628\u0631\u0627 \u0627\u0644\u062e\u064a\u0645\u0629', '#c1272d'],
+        ['\u0625\u0644\u0649 \u062d\u0644\u0648\u0627\u0646', '#c1272d'],
+        ['\u0625\u0644\u0649 \u0645\u062f\u064a\u0646\u0629 \u0646\u0635\u0631', '#1565c0'],
+        ['\u0625\u0644\u0649 \u0627\u0644\u062c\u064a\u0632\u0629', '#1565c0'],
+        ['\u0625\u0644\u0649 \u0627\u0644\u0645\u0639\u0627\u062f\u064a', '#2e7d6b']];
+      busDestVariants.forEach(([dest, css], k) => {
+        const dx = (k % 2) * 760, dy = 2350 + Math.floor(k / 2) * 66;
+        g.fillStyle = css; g.fillRect(dx, dy, 760, 66);
+        g.fillStyle = '#ffffff';
+        g.font = 'bold 48px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(dest, dx + 380, dy + 34);
+      });
       signAtlas = finishCanvas(THREE, signCv.c);
     }
     const base = new THREE.BoxGeometry(1, 1, 1);
@@ -5021,7 +5042,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         : (st.side > 0 ? 'N' : 'S');
       const opp = { E: 'W', W: 'E', N: 'S', S: 'N' };
       for (const [face, vv, kind] of [[roadFace, -.775, 'road'],
-        [opp[roadFace], -.705, 'route'], [opp[roadFace], -.705, 'name']]) {
+        [opp[roadFace], -.705, 'route'], [opp[roadFace], -.705, 'name'],
+        [opp[roadFace], -.705, 'dest']]) { // dq: +وجه وجهة/موقف
         const q = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[face]);
         const fx = st.axis === 'v' ? st.x + st.side * vv : st.x + st.approachU;
@@ -5031,10 +5053,19 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // 1.52x.260 مركز2.71 من منطقة 374x64px (نسبة5.84=
         // 1.52/.26) بخط46px فحروف الاسم 18.7سم بدل14.8؛
         // أطول اسمين 337.2/330.5px بهامش18.4/21.8px بلا قص.
+        // dq: وجه المظلة أعيد توزيعه داخل نفس 2.58..3.836:
+        // وجهة 132مم (2.58..2.712 مركز2.646) + فجوة12 + اسم
+        // 212مم (2.724..2.936 مركز2.830، UV مقصوص عند 52px
+        // من الخلية فحروف الاسم 187.5مم كما هي) + فجوة12 +
+        // لوحة خط 888مم (2.948..3.836 مركز3.392، انضغاط
+        // رأسي 2.6% للرقم/السهم) بدل وجهة 48.75/اسم260/
+        // خط912 وفجوة84. قمة/قاع اللافتة والهوامش ثابتة.
         mtx.compose(new THREE.Vector3(fx,
-          kind === 'road' ? 3.21 : kind === 'route' ? 3.38 : 2.71, fz), q,
+          kind === 'road' ? 3.21 : kind === 'route' ? 3.392
+            : kind === 'name' ? 2.830 : 2.646, fz), q,
           new THREE.Vector3(kind === 'road' ? 1.60 : 1.52,
-            kind === 'road' ? 1.30 : kind === 'route' ? .912 : .260, .02));
+            kind === 'road' ? 1.30 : kind === 'route' ? .888
+              : kind === 'name' ? .212 : .132, .02));
         for (let k = 0; k < bp.count; k++) {
           v3.fromBufferAttribute(bp, k).applyMatrix4(mtx);
           pos.push(v3.x, v3.y, v3.z);
@@ -5048,9 +5079,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             else if (kind === 'route') uv.push(((si % 4) * 512 + 424 + bu.getX(k) * 80) / 2048,
               1 - (1536 + Math.floor(si / 4) * 64 + 2 +
                 (.01 + (1 - bu.getY(k)) * .98) * 48) / 2560); // مربع الخط/السهم
-            else uv.push(((si % 4) * 512 + 18 + bu.getX(k) * 374) / 2048,
+            else if (kind === 'name') uv.push(((si % 4) * 512 + 18 + bu.getX(k) * 374) / 2048,
               1 - (1536 + Math.floor(si / 4) * 64 +
-                (1 - bu.getY(k)) * 64) / 2560); // do: اسم المحطة 374x64px خط46
+                (1 - bu.getY(k)) * 52) / 2560); // dq: اسم 374x52px (شريط الوجهة القديم12px خارج القص، يبقى على لوحة المظلة)
+            else { const dk2 = st.route === 'main' ? (st.side > 0 ? 0 : 1)
+                : st.route === 'cross' ? (st.side > 0 ? 2 : 3) : 4;
+              uv.push(((dk2 % 2) * 760 + bu.getX(k) * 760) / 2048,
+                1 - (2350 + Math.floor(dk2 / 2) * 66 +
+                  (1 - bu.getY(k)) * 66) / 2560); } // dq: وجهة 760x66px خط48
             col.push(1, 1, 1);
           } else { uv.push(.88, .49); col.push(.1, .25, .55); }
         }
@@ -7915,7 +7951,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes, busStopFbQuadBoxes,
     busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 - busStopFbQuadBoxes * 2 + busStopApproachFlags * 8 + busPoleCapQuads * 2, busPoleCapQuads, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
-    busPoleSignW: 1.60, busPoleSignH: 1.30, busRoutePanelW: 1.52, busRoutePanelH: .912, busNameBandW: 1.52, busNameBandH: .260, busPoleCapY: 3.98, busPoleCapW: .24, busPoleCapD: .16, busPoleCapUndersideY: 3.93, busPoleCapSkirtH: .05, busSignRoofGap: .15, busNameGlyphH: .187, busDestStripH: .04875, busDestTextH: .0446875, // dp seq1825: غطاء240x160 ببطن3.93 وتنورة50مم؛ شريط وجهة أسفل الاسم 48.75مم ونصه44.7مم (12/11px من خلية64 على شريط260مم)
+    busPoleSignW: 1.60, busPoleSignH: 1.30, busRoutePanelW: 1.52, busRoutePanelH: .888, busNameBandW: 1.52, busNameBandH: .212, busPoleCapY: 3.98, busPoleCapW: .24, busPoleCapD: .16, busPoleCapUndersideY: 3.93, busPoleCapSkirtH: .05, busSignRoofGap: .15, busNameGlyphH: .188, busDestStripH: .132, busDestTextH: .096, // dq: وجهة مستقلة1520x132مم نصها96مم (48px في منطقة760x66) بدل48.75/44.7، اسم212مم بحروف187.5مم، خط888مم
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpBuriedEnds,
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
