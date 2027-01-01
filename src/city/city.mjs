@@ -5410,9 +5410,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           g.moveTo(10, y + 18); g.lineTo(26, y); g.lineTo(36, y);
           g.lineTo(20, y + 18); g.closePath(); g.fill(); // لمعة
           g.fillStyle = '#0d0f11'; g.fillRect(2, y, 60, 3); g.fillRect(2, y + 15, 60, 3);
+          // dg: رسم A العمودي (يمين الخلية=a الأمامي) اتشال من
+          // الزجاج الجانبي فلا يظهر قائم مزدوج تحت قائم A
+          // الهندسي المائل (تحت)؛ C يسار وB وسط باقيان تحت
+          // قائميهما الهندسيين المنطبقين. زجاج الطرفين (else)
+          // بقائميه 7px كما هو: A من قدام لسه مرسوم.
           if (pillar) { g.fillRect(2, y, parkedCabPillarPx, 18);
-            g.fillRect(62 - parkedCabPillarPx, y, parkedCabPillarPx, 18);
-            g.fillRect(30, y, parkedCabPillarPx, 18); } // A/B/C
+            g.fillRect(30, y, parkedCabPillarPx, 18); } // C/B
           else { g.fillRect(2, y, parkedCabEndPillarPx, 18);
             g.fillRect(62 - parkedCabEndPillarPx, y, parkedCabEndPillarPx, 18); }
           g.fillStyle = '#c8d2d9'; g.fillRect(2, y + 14, 60, 1); }; // حافة كروم سفلية
@@ -6357,7 +6361,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // فقط، خسارة معلنة من فوق مباشرة كسابقة co)، فالصافي
   // +20 وchunkTris 120896+20=120916 بهامش 84 تحت سقف
   // 121000 الثابت بلا رفعه، draws ثابتة 61.
+  // dg: قائم A بقى مائلًا كميل البربريز: قاعدته عند حافة
+  // الكابينة الأمامية a=.80..90 (y.82 على الكبوت/الجسم)
+  // وقمته راجعة .30م لورا a=.50..60 عند السقف (y1.32 تحت
+  // لوح السقف a لحد .975) = ميل ~31° من العمودي. نفس
+  // quad de بنفس عدد الرؤوس: صفر مثلثات/draws جديدة،
+  // chunkTris ثابت 120916/121000 هامش 84 والسقف لا يُرفع.
+  // عيب معلن: زجاج الجنب مستطيل فمثلث زجاج صغير قدام
+  // القائم المائل عند القمة (يقرأ كربع شباك)، والبربريز
+  // الأمامي لسه عموديًا في صندوق الكابينة.
   const parkedAPillarA = .85, parkedAPillarHalfW = .05,
+    parkedAPillarTopA = .55, parkedAPillarRake = .30,
     parkedCPillarA = -1.03, parkedCPillarHalfW = .07;
   const parkedSillA = [-.98, .72], parkedSillY = [.29, .35];
   const parkedSillUv = [2 / 256, 203 / 256, 62 / 256, 209 / 256];
@@ -6407,16 +6421,19 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
            P(parkedBPillarA - parkedBPillarHalfW, o, parkedBPillarY[1]),
            [.05, .05, .06],
            v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)]]); }
-      for (const o of [-parkedBPillarO, parkedBPillarO]) // de قائما A/C بارزان
-        for (const [ca, chw] of [[parkedAPillarA, parkedAPillarHalfW],
-            [parkedCPillarA, parkedCPillarHalfW]])
-          openingQuads.push(
-            [P(ca - chw, o, parkedBPillarY[0]),
-             P(ca + chw, o, parkedBPillarY[0]),
-             P(ca + chw, o, parkedBPillarY[1]),
-             P(ca - chw, o, parkedBPillarY[1]),
-             [.05, .05, .06],
-             v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)]]);
+      for (const o of [-parkedBPillarO, parkedBPillarO]) { // de/dg
+        const sn = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
+        openingQuads.push( // dg: A مائل، قمة راجعة .30م
+          [P(parkedAPillarA - parkedAPillarHalfW, o, parkedBPillarY[0]),
+           P(parkedAPillarA + parkedAPillarHalfW, o, parkedBPillarY[0]),
+           P(parkedAPillarTopA + parkedAPillarHalfW, o, parkedBPillarY[1]),
+           P(parkedAPillarTopA - parkedAPillarHalfW, o, parkedBPillarY[1]),
+           [.05, .05, .06], sn],
+          [P(parkedCPillarA - parkedCPillarHalfW, o, parkedBPillarY[0]),
+           P(parkedCPillarA + parkedCPillarHalfW, o, parkedBPillarY[0]),
+           P(parkedCPillarA + parkedCPillarHalfW, o, parkedBPillarY[1]),
+           P(parkedCPillarA - parkedCPillarHalfW, o, parkedBPillarY[1]),
+           [.05, .05, .06], sn]); }
       openingQuads.push(
         [P(-1.175, -.84, 1.33), P(.975, -.84, 1.33),
          P(.975, .84, 1.33), P(-1.175, .84, 1.33), bc, [0, 1, 0]],
@@ -7667,7 +7684,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 130, parkedBPillarA, parkedBPillarHalfW, parkedBPillarO, parkedBPillarY, parkedAPillarA, parkedAPillarHalfW, parkedCPillarA, parkedCPillarHalfW, busStopBraceQuadBoxes, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedBumperNotchHalfW, parkedLampBottomReturns, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPlateLetters, parkedPlateUvFlips, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 130, parkedBPillarA, parkedBPillarHalfW, parkedBPillarO, parkedBPillarY, parkedAPillarA, parkedAPillarHalfW, parkedAPillarTopA, parkedAPillarRake, parkedCPillarA, parkedCPillarHalfW, busStopBraceQuadBoxes, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedBumperNotchHalfW, parkedLampBottomReturns, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPlateLetters, parkedPlateUvFlips, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
