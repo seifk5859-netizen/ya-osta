@@ -1016,14 +1016,16 @@ for (const name of ['sitIdle','driving']){
       && FIXING_MOUTH_SLIM_MID_T0===2.45
       && FIXING_MOUTH_SLIM_MID_T1===2.95
       && FIXING_MOUTH_SLIM_MID_EDGE===0.15
-      && FIXING_MOUTH_SLIM_MID_BUILD_HI===1.15 // r347
+      && FIXING_MOUTH_SLIM_MID_BUILD_HI===1.20 // r356
       && FIXING_MOUTH_SLIM_MID_BUILD_SPAN===0.45,
-      'mouth slim mid constants'); // r345/r347
+      'mouth slim mid constants'); // r345/r347/r356
     const SLIM_MID_WIN = [2.55, 3.00]; // r345 موحدة
     const slimMidAllB = mouthB.filter(([t]) =>
       t >= SLIM_MID_WIN[0] && t < SLIM_MID_WIN[1]);
-    assert.ok(slimMidAllB.length >= 8,
-      `fixing slim mid samples ${slimMidAllB.length}`);
+    assert.ok(slimMidAllB.length >= 8
+      && mouthB.filter(([t]) => t >= 2.55 && t < 2.65).length === 2
+      && mouthB.filter(([t]) => t >= 2.65 && t < 3.00).length === 7,
+      `fixing slim mid samples ${slimMidAllB.length}`); // r356 عددا نافذتين
     const slimPeakB = (a, b) => Math.max(...mouthB
       .filter(([t]) => t >= a && t < b)
       .map(([,x,y]) => Math.hypot(
@@ -1037,9 +1039,14 @@ for (const name of ['sitIdle','driving']){
     // تمر بوابة شعرية بهامش 0.01؛ إرجاع
     // بوابة (1.0-build)/0.3 يعيد كتف 1.0
     // إلى 19.5 فيفشل سلوكيًا
+    // r356: هضبة مشددة 18->17مم (كثيف أقصاها
+    // نحيف 16.34 ثابت، وإرجاع بوابة قديمة
+    // يعيد هضبة 1.0 إلى 17.57 فيفشل استقلالًا
+    // عن الكتف) وكتف يبقى 18.9 (أقصاه كثيفًا
+    // 1.22 الثابتة 18.63 و1.0 بعد r356 ‏18.62)
     assert.ok(
-      slimShoulderB <= 0.0189 && slimPlateauB <= 0.018,
-      `fixing slim mid build=${build} shoulder ${slimShoulderB} plateau ${slimPlateauB}`); // r345/r347
+      slimShoulderB <= 0.0189 && slimPlateauB <= 0.017,
+      `fixing slim mid build=${build} shoulder ${slimShoulderB} plateau ${slimPlateauB}`); // r345/r347/r356
     (worst.fixingSlimMid ??= {})[build] =
       [+slimShoulderB.toFixed(4),
        +slimPlateauB.toFixed(4)]; // r345
