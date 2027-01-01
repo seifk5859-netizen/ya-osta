@@ -421,6 +421,10 @@ body:has(#touha-phone:not([hidden])) #touha-look-hint,body:has(#touha-phone:not(
  #dialogue{max-width:min(272px,calc(100vw - 24px))!important}
 }
 @media (forced-colors:active){.bar i,#touha-offer .to-bar i,#touha-phone .tp-status .tp-cell i{background:CanvasText!important;forced-color-adjust:none}#touha-drive button,#touha-phone button,#touha-offer button{border:2px solid ButtonText}}
+@media (max-width:640px) and (orientation:landscape) and (max-height:560px){body:has(#touha-phone:not(.tp-mounted):not([hidden])) #touha-drive,body:has(#touha-phone:not(.tp-mounted):not([hidden])) #wheelHud{visibility:hidden}} /* r337 لوحة 568x425 كانت تدفن العنقودين والقيادة شغالة تحتها */
+@media (min-width:641px) and (max-width:900px){#touha-offer,#touha-jobstrip,#touha-nav{top:64px}} /* r337 تابلت 800: عرض/شريط/ملاحة/هدف/راديو كلهم top10 */
+@media (min-width:901px){#touha-drive{padding-left:170px}} /* r337 عداد 148 كان يركب عنقود التوجيه 36px عند1024 */
+
 `;
 
 // phone: حالة phone-state. callbacks: onSendFamily(result), onToggle(open), onMuted(muted)
@@ -835,7 +839,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
       ? (audio?.muted ? 'شغّل الصوت 🔊' : 'اكتم الصوت 🔇') : (confirmSend && nowMs - confirmSend.at <= 4000 ? `متأكد؟ ابعت ${confirmSend.amount}ج 🏠` : 'ابعت طلبات البيت 🏠')); // r66 التأكيد بالمبلغ على الزر اللاصق نفسه لا رسالة تحت الطية
     // مواضع مقاسة لا ثابتة، والقياس (offsetHeight = layout قسري) عند تغير ما يغيّر الارتفاع بس لا كل رندر؛ رندر قسري يعيد القياس دايمًا
     if (force) lastMeasureKey = null;
-    const measureKey = (win.innerWidth + 'x' + win.innerHeight + '|' + (mountedCache?'1':'0') + '|' + playerSettings.buttonScale + '|') /* lensFix148 */ + (banner.hidden?'1':'0') + (strip.hidden?'1':'0') + (navPill.hidden?'1':'0')
+    const measureKey = (win.innerWidth + 'x' + win.innerHeight + '|' + (mountedCache?'1':'0') + '|' + playerSettings.buttonScale + '|' + playerSettings.gearbox + '|' + playerSettings.textScale + '|') /* r337 مفتاح قياس أعمى عن فتيس/خط فتبديل مانويل يركب الكومة 51px */ + (banner.hidden?'1':'0') + (strip.hidden?'1':'0') + (navPill.hidden?'1':'0')
       + (phone.open?'1':'0') + phone.app + (chargeRow.hidden?'1':'0') + (jobRow.hidden?'1':'0')
       + (offerRow.hidden?'1':'0') + (action.hidden?'1':'0') + (msg.textContent?'1':'0') + hostGen
       + '|' + bannerText.textContent.replace(/[0-9]/g, '#') + '|' + stripText.textContent.replace(/[0-9]/g, '#')

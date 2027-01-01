@@ -190,7 +190,7 @@ export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.
 /* طور الخطوة من المسافة: خطوة مشي ~0.72م وجري ~1.15م، فالقدم
    الملامسة ما تنزلقش عن الأرض مع السرعة. */
 export function gaitPhase(distance, run = 0) {
-  const stride = lerp(0.72, 1.248, clamp(run, 0, 1)); /* r324 خطوة جري hero توحّدت مع movement 1.248م لا انزلاق 8% */
+  const stride = lerp(0.72, 1.45 /* r337 خطوة جري hero كانت 1.248 ضد movement 1.45 فطور القدم يسبق الصوت 16% */, clamp(run, 0, 1)); /* r324 خطوة جري hero توحّدت مع movement 1.248م لا انزلاق 8% */
   return (Number.isFinite(distance) ? distance : 0) / stride * Math.PI;
 }
 

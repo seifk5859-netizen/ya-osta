@@ -530,7 +530,7 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
   const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
   const thumbAngle = wrap(Math.PI / 2 + a); // إبهامان لأعلى معًا ويدوران مع الطارة، لا متعاكسان
   return {
-    left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle), // زاوية فاسدة: onRim كاذبة لا true
+    left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle) && Number.isFinite(center?.x) && Number.isFinite(center?.y) && Math.abs(wheelAngle) <= Math.PI * 4, /* r337 مركز NaN كان onRim=true */ // زاوية فاسدة: onRim كاذبة لا true
     leftAngle: wrap(Math.PI + a), rightAngle: a,
     leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
     leftFrame: { palm: left, wrist: { ...left }, wristOffset: 0.08, wristAxis: 'wheel-normal', /* r300 رسغ 2D كان مزاحًا شعاعيًا جوه فتحة الطارة عكس تعليقه: الإسقاط = الكف والمقدار على محور الطارة يضيفه مضيف 3D */ /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
@@ -654,14 +654,14 @@ export function createSteeringGrip(opts = {}) {
       };
     },
     setGeometry(partial = {}) { const g = (partial && typeof partial === 'object') ? partial : {}; // r69 هندسة طارة حية بلا فقد ذاكرة الحلالين
-      if (g.center) center = v3({ ...center, ...g.center });
+      if (g.center) center = v3({ x: Number.isFinite(g.center.x) ? g.center.x : center.x, y: Number.isFinite(g.center.y) ? g.center.y : center.y, z: Number.isFinite(g.center.z) ? g.center.z : center.z }); /* r337 NaN كان يصفّر مكوّنًا فيقفز الكف 100مم */
       if (Number.isFinite(g.rimThickness)) rimThickness = g.rimThickness;
       if (Number.isFinite(g.radius)) radius = Math.min(0.30, Math.max(0.10, g.radius));
       if (Number.isFinite(g.tilt)) { tilt = Math.min(1, Math.max(-1, g.tilt));
         up = { x: 0, y: Math.cos(tilt), z: -Math.sin(tilt) };
         wheelNormal = { x: 0, y: Math.sin(tilt), z: Math.cos(tilt) }; }
-      if (g.shoulders?.left) shoulders.left = v3({ ...shoulders.left, ...g.shoulders.left });
-      if (g.shoulders?.right) shoulders.right = v3({ ...shoulders.right, ...g.shoulders.right });
+      if (g.shoulders?.left) shoulders.left = v3({ x: Number.isFinite(g.shoulders.left.x) ? g.shoulders.left.x : shoulders.left.x, y: Number.isFinite(g.shoulders.left.y) ? g.shoulders.left.y : shoulders.left.y, z: Number.isFinite(g.shoulders.left.z) ? g.shoulders.left.z : shoulders.left.z }); /* r337 */
+      if (g.shoulders?.right) shoulders.right = v3({ x: Number.isFinite(g.shoulders.right.x) ? g.shoulders.right.x : shoulders.right.x, y: Number.isFinite(g.shoulders.right.y) ? g.shoulders.right.y : shoulders.right.y, z: Number.isFinite(g.shoulders.right.z) ? g.shoulders.right.z : shoulders.right.z }); /* r337 */
       return { center: { ...center }, radius, tilt, rimThickness }; },
     reset() { solvers.left.reset(); solvers.right.reset(); },
   };

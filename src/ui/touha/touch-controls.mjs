@@ -227,7 +227,7 @@ export const TOUCH_CONTROLS_CSS = `
    صفر تغيير في أي عرض/ارتفاع/سقف أمان فوق — الشكل واللون والكابشن بس، فمناطق
    اللمس والتداخلات المحسوبة قبل كده ثابتة حرفيًا. العنقودان لوحتان زجاجيتان
    بهامش سالب يعوّض الحشو فمواضع الأزرار نفسها لا تتحرك مللي. */
-@media (pointer:coarse) and (min-height:421px){#touha-drive .td-cluster{background:rgba(6,20,32,.55);
+@media (pointer:coarse) and (min-height:421px) and (orientation:portrait) /* r337 لوح زجاجي كان يطبق لاندسكيب رغم تعليقه بورتريه */{#touha-drive .td-cluster{background:rgba(6,20,32,.55);
  border:2px solid rgba(255,213,79,.45);border-radius:28px;padding:9px;margin:-9px;
  box-shadow:0 14px 34px rgba(0,0,0,.5)}} /* بورتريه لمس بس: لاندسكيب/ديسكتوب اللوحة كانت هتغطي حافة العداد وبوابة الفتيس */
 #touha-drive button{border-width:3px}
@@ -846,7 +846,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const actions = drainActions(state); // قبل onInput: تعطيل المضيف جواه لا يمسح أكشن الكلاكس
     try { onInput?.(input); } catch {}
     if (extra.onInput.size) for (const f of [...extra.onInput]) { try { f(deriveDriveInput(state)); } catch {} } // مستمع عطّل داخل emit: الباقي ياخد صفر لحظي لا بنزين شبحي
-    for (const a of actions) { if (destroyed || !enabled) break; /* r247 أكشن كان يسلَّم بعد بوز/تعطيل داخل onInput */ try { onAction?.(a); } catch {}
+    for (const a of actions) { if (destroyed) break; /* r337 أكشن مصرّف كان يبتلع لو onInput عطّل اللمس */ /* r247 أكشن كان يسلَّم بعد بوز/تعطيل داخل onInput */ try { onAction?.(a); } catch {}
       if (extra.onAction.size) for (const f of [...extra.onAction]) { if (destroyed) break; try { f(a); } catch {} } }
   };
   BUTTONS.forEach(([kind, label, aria, small, cluster, row]) => {
@@ -875,7 +875,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       reduce(type, e.pointerId ?? 0, kind);
       emit(); // الإدخال يوصل المضيف أولًا: اهتزاز/تلميح بعده لا قبله
       if (type === 'down' && enabled && !destroyed) { buzz(8); if (isDriveKind) scheduleHint(); } // أول إدخال قيادة = بداية لعب: تلميح النظر يظهر دلوقتي لا في القائمة
-      if (type === 'up') { try { b.blur?.(); } catch {} } // r69 مسافة بعد نقر زر لا تكرره بدل فرامل اليد
+      if (type === 'up') { try { if (![...state.active].some(p => String(p).startsWith('kbd:'))) b.blur?.(); } catch {} } /* r337 رفع ماوس كان يقتل مسافة كيبورد ممسوكة */ // r69 مسافة بعد نقر زر لا تكرره بدل فرامل اليد
       if (edgeWas && type === 'up') flash(kind); // دوسة خاطفة تترك أثرًا بعد الرفع، بلا إعادة إطلاق
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
@@ -964,8 +964,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     if (anyPointer(state, pid)) { reduce('up', pid, 'gas'); emit(); } }; // شبكة أمان صامتة بلا تغيير
   const onPointerMove247 = e => { if (destroyed || !e.isTrusted || (e.pointerType !== 'mouse' && e.pointerType !== 'pen') || e.buttons !== 0) return; const pid = e.pointerId ?? 0; if (anyPointer(state, pid) || (state.wheel?.pointer != null && String(state.wheel.pointer) === String(pid))) onPointerEnd({ type: 'pointerup', button: 0, pointerId: pid, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }); }; /* r247 رفع ماوس ضائع بعد فقدان الالتقاط كان يعلق البنزين/الطارة بره الزر نفسه */
   globalThis.addEventListener?.('pointermove', onPointerMove247);
-  globalThis.addEventListener?.('pointerup', onPointerEnd);
-  globalThis.addEventListener?.('pointercancel', onPointerEnd);
+  globalThis.addEventListener?.('pointerup', onPointerEnd, true); /* r337 شبكة رفع bubble كانت تموت ورا stopPropagation طبقة مضيف فبنزين عالق للأبد */
+  globalThis.addEventListener?.('pointercancel', onPointerEnd, true); /* r337 */
   globalThis.addEventListener?.('lostpointercapture', onPointerEnd); // r167 up ضائع بره الزر لا يعلّق دواسة
   doc.addEventListener?.('visibilitychange', onVis);
   doc.addEventListener?.('keyup', onKeyUp);

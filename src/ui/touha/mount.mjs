@@ -177,7 +177,7 @@ export function mountTouhaSlice(opts = {}) {
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning, // r81 لمس جديد لا يُركّب أصلًا عند التكرار (dupEarly)
     get phoneOpen() { return false; }, get phone() { return null; }, closePhone: () => false, get paused() { return paused; }, get hostPaused() { return paused; }, // r69 phone معلن null لا undefined يكسر فحص المضيف
     get input() { return !inert && touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, // r81 inert لا يعرض إدخال النسخة الحية
-    frame(f = {}) { if (destroyed || inert) return false;
+    frame(f = {}) { if (destroyed || inert || fbStale) return false; /* r337 fallback stale كان يفعّل اللمس ويبدل وضعه */
       const fr = (f && typeof f === 'object') ? f : {};
       const modeIn = safe(() => fr.mode);
       const pv = boolVal(safe(() => fr.paused)); if (pv !== undefined) { paused = pv; fallbackTouched = true; try { touch?.setEnabled?.(!paused); } catch {} } // وضع فاسد لا يبتلع البوز: لمس حي ورا قائمة ممنوع
@@ -194,7 +194,7 @@ export function mountTouhaSlice(opts = {}) {
       if (touchOk) safe(() => touch.setSettings(cleanPartial));
       if (Object.keys(cleanPartial).length) { persistFbSettings(cleanPartial); safe(() => onSettings?.(cleanPartial, { ...fbSettings })); } else if (fbDirty) persistFbSettings({}); // r66 إعادة كوتا بنفس القيمة
       return { ...fbSettings }; }, // partial معقّم زي wire: المضيف لا يطبق قيمة مختلفة عن الشريحة
-    setMode: m => { if (inert) return { ok: false, reason }; if (destroyed) return { ok: false, reason: 'destroyed' }; if (!touchOk) return { ok: false, reason: 'no_touch' };
+    setMode: m => { if (inert || fbStale) return { ok: false, reason: fbStale ? 'stale' : reason }; /* r337 */ if (destroyed) return { ok: false, reason: 'destroyed' }; if (!touchOk) return { ok: false, reason: 'no_touch' };
       if (m !== 'foot' && m !== 'drive') return { ok: false, reason: 'unknown_mode' }; fallbackTouched = true;
       try { return { ok: true, mode: touch.setMode(m) }; } catch { return { ok: false, reason: 'touch_failed' }; } }, // fallback يرفض وضعًا فاسدًا زي hero-controller، وبعد destroy لا يحرّك لمس المضيف
     setCarry: () => ({ ok: false, reason }), setStrap: () => ({ ok: false, reason }), /* lensFix151 fallback بلا setStrap كان يكسر تكافؤ الشكل بـTypeError */ gearShift: () => ({ ok: false, reason }),
@@ -392,7 +392,7 @@ export function mountTouhaSlice(opts = {}) {
   return {
     ok: true, reason: null, touch: touchOk ? touch : null, touha, heroCtl, touchWarning, legacyWarning, // r82 تكافؤ شكل نجاح/fallback
     get phoneOpen() { return !!touha.phone?.open; }, get phone() { return touha.phone ?? null; }, closePhone: () => destroyed ? false : (touha.hud?.closePhone?.() ?? false), /* r310 delegations بعد destroy كانت تحرّك HUD ميتًا */ get paused() { return paused; }, get hostPaused() { return hostPaused; }, /* r291 المضيف يقفل الموبايل بنداء مباشر لا حدث اصطناعي */ // r69 المضيف يقرأ slice.phone فعلًا: why/fareCap/comfort كانت ميتة
-    get input() { return touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, // استطلاع بدل callbacks: المضيف يبوّب كيبورده من حلقته
+    get input() { return !destroyed && touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, /* r337 إدخال كان يعيش بعد destroy مع لمس متبنى */ // استطلاع بدل callbacks: المضيف يبوّب كيبورده من حلقته
     // نداء فريم واحد عند المضيف. mode/carry: نزول/ركوب وحمل (رفض hands_full يرجع
     // مرة واحدة لا يحجب نتيجة البطل كل فريم)، interact/nav كل فريم، hero لخطوة البطل.
     frame(f = {}) {
