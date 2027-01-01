@@ -273,6 +273,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.beachSegs, 39);
   assert.equal(city.stats.umbrellas, 19);
   assert.equal(city.stats.cornicheScallopSegs, 63);
+  assert.equal(city.stats.promenadeBands, 3, 'dz: 3 أشرطة بلاط طولية لممشى الكورنيش');
   assert.ok(city.stats.sidewalkCrates > 0, `crates ${city.stats.sidewalkCrates}`);
   const crates = city.plan.colliders.filter(k => k.kind === 'crate');
   assert.equal(crates.length, city.stats.sidewalkCrates);
