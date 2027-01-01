@@ -2398,3 +2398,78 @@ test('reverse engagement droop: light S dips, firm S owns rpm', () => {
       `corrupt revDroopS ${bad} bounded ${v.rpm}`);
   }
 });
+
+test('droop base per class: big engines dip shallower, bike not at all', () => {
+  // One 110 base dipped every class exactly 805 engaging D,
+  // 15 hp delivery bike and 300 hp truck alike. The base now
+  // comes from the spec (data/vehicles.json
+  // physics.idle_droop_rpm): taxi 110 unchanged, microbus
+  // 85, bus 65, truck 60, bike 0 (no converter). Specs here
+  // mirror vehicles.json; the module reads only the field.
+  const spec = (mass_kg, power_hp, top_speed_kmh, idle_droop_rpm) => ({
+    body: { wheelbase_m: 2.7 },
+    physics: { brake_mps2: 7.5, grip: 0.85, mass_kg, power_hp,
+      tank_liters: 45, top_speed_kmh, idle_droop_rpm } });
+  const dip = (s, opts = {}, pf = 1, grade = 0, press = null) => {
+    const v = createVehicle(s, { power_factor: pf },
+      { fuelLiters: 36, engineTempC: 90, ...opts });
+    for (let i = 0; i < 180; i++)
+      stepVehicle(v, { brake: 0.8, grade }, 1 / 60);
+    let min = Infinity;
+    for (let i = 0; i < 180; i++) {
+      stepVehicle(v, press ? { ...press, grade } : { grade }, 1 / 60);
+      min = Math.min(min, v.rpm);
+    }
+    return { v, min };
+  };
+  const taxi = dip(spec(1250, 110, 160, 110));
+  const micro = dip(spec(2100, 130, 130, 85));
+  const bus = dip(spec(9000, 220, 100, 65));
+  const truck = dip(spec(12000, 300, 110, 60));
+  const bike = dip(spec(180, 15, 100, 0));
+  assert.ok(taxi.min >= 800 && taxi.min <= 810,
+    `taxi unchanged ${taxi.min}`);
+  assert.ok(micro.min > taxi.min + 15 && micro.min < 900,
+    `microbus shallower ${micro.min}`);
+  assert.ok(bus.min > micro.min + 10, `bus shallower ${bus.min}`);
+  assert.ok(truck.min > bus.min, `truck shallowest ${truck.min}`);
+  assert.ok(bike.min >= 900, `bike no converter droop ${bike.min}`);
+  // Reverse reads the same base: light S dips deepest on the
+  // taxi, shallower on the microbus, not at all on the bike.
+  const rTaxi = dip(spec(1250, 110, 160, 110), {}, 1, 0, { reverse: 0.05 });
+  const rMicro = dip(spec(2100, 130, 130, 85), {}, 1, 0, { reverse: 0.05 });
+  const rBike = dip(spec(180, 15, 100, 0), {}, 1, 0, { reverse: 0.05 });
+  assert.ok(rTaxi.min < 900, `taxi R dips under idle ${rTaxi.min}`);
+  assert.ok(rMicro.min > rTaxi.min + 10,
+    `microbus R shallower ${rMicro.min}`);
+  assert.equal(rBike.min, 970, 'bike R plain S floor');
+  // Scaling still rides on the class base: a sick loaded
+  // truck uphill dips deeper than a healthy flat truck, but
+  // shallower than a sick taxi, and never near a stall.
+  const sickTruck = dip(spec(12000, 300, 110, 60),
+    { loadKg: 500, wear: 1, engineTempC: 120 }, 0.5, 0.05);
+  const sickTaxi = dip(spec(1250, 110, 160, 110),
+    { loadKg: 500, wear: 1, engineTempC: 120 }, 0.5, 0.05);
+  assert.ok(sickTruck.min < truck.min - 20,
+    `sick truck deepens ${sickTruck.min}`);
+  assert.ok(sickTruck.min > sickTaxi.min + 30 && sickTaxi.min >= 740,
+    `sick taxi deepest, capped ${sickTaxi.min} vs truck ${sickTruck.min}`);
+  // Missing field (host fallback taxi mirror) keeps the old
+  // 110; corrupt values sanitize into 0..150, never NaN.
+  const noField = spec(1250, 110, 160, undefined);
+  delete noField.physics.idle_droop_rpm;
+  assert.equal(dip(noField).min, taxi.min, 'missing field defaults 110');
+  for (const bad of [NaN, 'x', null]) {
+    const s = spec(1250, 110, 160, bad);
+    assert.equal(dip(s).min, taxi.min, `corrupt ${bad} defaults 110`);
+  }
+  assert.ok(dip(spec(1250, 110, 160, Infinity)).min >= 740,
+    'Infinity clamps to the 150 cap');
+  assert.ok(dip(spec(1250, 110, 160, -50)).min >= 900,
+    'negative clamps to no droop');
+  // Display only: launch speeds are the pre-slice ones.
+  assert.ok(Math.abs(taxi.v.speed * 3.6 - 2.63) < 0.05,
+    `taxi physics untouched ${taxi.v.speed * 3.6}`);
+  assert.ok(Math.abs(truck.v.speed * 3.6 - 2.48) < 0.05,
+    `truck physics untouched ${truck.v.speed * 3.6}`);
+});
