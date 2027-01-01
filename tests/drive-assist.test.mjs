@@ -1003,8 +1003,10 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   };
   // Drive accel under rolling resistance (0.12 m/s^2): held at
   // exactly 0. Before r281 throttle .02 crossed zero 399 times/10 s.
+  // Manual here: in automatic the creep floor (last test) now
+  // carries a tiny pedal at creep speed instead of holding zero.
   for (const th of [.01, .02, .03, .04]) {
-    const { v, signChanges } = run({ throttle: th });
+    const { v, signChanges } = run({ throttle: th, manual: true });
     assert.equal(v.speed, 0, `throttle ${th} speed`);
     assert.equal(v.z, 0, `throttle ${th} travel`);
     assert.equal(signChanges, 0, `throttle ${th} jitter`);
@@ -1014,8 +1016,9 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     assert.equal(v.speed, 0, `reverse ${rv} speed`);
     assert.equal(signChanges, 0, `reverse ${rv} jitter`);
   }
-  // Above breakaway the net is the rolling net, as before.
-  const above = run({ throttle: .05 });
+  // Above breakaway the net is the rolling net, as before
+  // (manual, so the automatic creep floor does not add to it).
+  const above = run({ throttle: .05, manual: true });
   assert.ok(above.v.speed > .19 && above.v.speed < .23, `throttle .05 ${above.v.speed}`);
   const revAbove = run({ reverse: .06 });
   assert.ok(revAbove.v.speed < -.1 && revAbove.v.speed > -.14, `reverse .06 ${revAbove.v.speed}`);
@@ -1027,7 +1030,7 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.ok(run({ grade: .02, manual: true }).v.speed < -.4, 'grade 2% rolls back');
   // Tiny nonzero speed is captured, not bounced across zero.
   for (const s0 of [.001, -.001, .003]) {
-    const { v, signChanges } = run({ throttle: .02 }, 2, s0);
+    const { v, signChanges } = run({ throttle: .02, manual: true }, 2, s0);
     assert.equal(v.speed, 0, `capture ${s0}`);
     assert.equal(signChanges, 0, `capture jitter ${s0}`);
   }
@@ -1764,4 +1767,54 @@ test('stall slip persists under light pedal: load/cost monotonic in throttle', (
     Math.abs(away.engineLoad - 0.3) < 0.01,
     `rolling away load is pedal ${away.speed * 3.6} km/h ` +
     `${away.engineLoad}`);
+});
+
+test('creep floor: light pedal never drives slower than creep', () => {
+  // Idle converter torque does not vanish when the throttle is
+  // touched: flat from rest, pedal-free creep settles ~5.89
+  // km/h at 10 s, but throttle 0.03/0.05/0.08 used to reach
+  // only 0/0.76/3.81 — pressing the gas slowed the car.
+  const flatRun = (throttle, extra = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = 90;
+    for (let i = 0; i < 600; i++)
+      stepVehicle(v, { throttle, ...extra }, 1 / 60);
+    return v;
+  };
+  const creepKmh = flatRun(0).speed * 3.6;
+  assert.ok(creepKmh > 5.5 && creepKmh < 6.2,
+    `creep baseline ${creepKmh} km/h`);
+  let prevKmh = creepKmh;
+  for (const th of [0.03, 0.05, 0.08, 0.1, 0.15]) {
+    const kmh = flatRun(th).speed * 3.6;
+    assert.ok(kmh >= prevKmh - 0.01,
+      `throttle ${th} not slower than lighter pedal ` +
+      `${kmh} vs ${prevKmh} km/h`);
+    prevKmh = kmh;
+  }
+  // Floor exclusions: brake, pedestrian hold and manual get
+  // pedal drive only, exactly as before the floor.
+  for (const [label, extra] of [['brake', { brake: 0.8 }],
+      ['creepHold', { creepHold: true }],
+      ['manual', { manual: true }]]) {
+    const kmh = flatRun(0.05, extra).speed * 3.6;
+    assert.ok(kmh < 1.5, `${label} no creep floor ${kmh} km/h`);
+  }
+  // On a 5% grade a light pedal still holds like creep, and a
+  // firm pedal still climbs away past the creep target.
+  const gradeRun = (throttle) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = 90;
+    for (let i = 0; i < 600; i++)
+      stepVehicle(v, { grade: 0.05 }, 1 / 60);
+    for (let i = 0; i < 600; i++)
+      stepVehicle(v, { grade: 0.05, throttle }, 1 / 60);
+    return v;
+  };
+  assert.ok(Math.abs(gradeRun(0.05).speed * 3.6) < 0.1,
+    'light pedal holds 5% like creep');
+  assert.ok(gradeRun(0.3).speed * 3.6 > 7,
+    'firm pedal climbs away');
 });
