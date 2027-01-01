@@ -5294,25 +5294,46 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // مستخدمة إلا بكسل محايد عند (32,64) يبقى أبيض بهامش،
         // فبقت شرائط العربية المركونة: لوحتا مقدمة/مؤخرة 60x18px
         // بأرقام وفوانيس، خط عتبة، عجلة بجنط، وزجاج كابينة بقائم.
-        const plate = (y) => { g.fillStyle = '#f4f6f7'; g.fillRect(21, y, 22, 7);
-          g.fillStyle = '#1d5fae'; g.fillRect(21, y, 5, 7); // شريط مصر الأزرق
-          g.fillStyle = '#111'; g.font = 'bold 7px monospace';
-          g.textAlign = 'center'; g.fillText('1234', 35, y + 6);
-          g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(21.5, y + .5, 21, 6); };
-        // مؤخرة y3-21: فوانيس حمراء فوق، لوحة وسط، إكصدام تحت
-        g.fillStyle = '#26292e'; g.fillRect(2, 3, 60, 18);
-        for (const x of [4, 48]) { g.fillStyle = '#8f1d22'; g.fillRect(x, 5, 12, 6);
-          g.fillStyle = '#e5484d'; g.fillRect(x + 1, 6, 10, 3);
-          g.fillStyle = '#f0a13c'; g.fillRect(x + 1, 9, 10, 1); } // إشارة كهرمانية
-        plate(11); g.fillStyle = '#141619'; g.fillRect(2, 18, 60, 3);
-        // مقدمة y25-43: كشافان وشبكة فوق، لوحة وسط، إكصدام تحت
-        g.fillStyle = '#26292e'; g.fillRect(2, 25, 60, 18);
-        for (const x of [4, 48]) { g.fillStyle = '#f5e6b8'; g.fillRect(x, 27, 12, 6);
-          g.fillStyle = '#fff8dc'; g.fillRect(x + 2, 28, 8, 2);
+        // ct (نقد توحة seq1602: لوحة سودا تاكل المؤخرة،
+        // إكصدام مش مميز، بلا «مصر» ونفس 1234، جنط سادة):
+        // محيط فاتح متدرج #c3c9cf->#98a0a8 بدل الفحمي فتُقرأ
+        // فوانيس+لوحة على جسم فاتح لا كتلة سودا، إكصدام رمادي
+        // #6e757d بحافة علوية مضيئة #eef2f5 وظل سفلي، ولوحة
+        // منفصلة (تحت) بـ4 تنويعات أرقام وكلمة «مصر».
+        const surround = (y) => { const gr = g.createLinearGradient(0, y, 0, y + 18);
+          gr.addColorStop(0, '#c3c9cf'); gr.addColorStop(.55, '#aab1b8');
+          gr.addColorStop(1, '#98a0a8'); g.fillStyle = gr; g.fillRect(2, y, 60, 18);
+          g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(2, y, 60, 1); };
+        const bumper = (y) => { g.fillStyle = '#6e757d'; g.fillRect(2, y, 60, 3);
+          g.fillStyle = '#eef2f5'; g.fillRect(2, y, 60, 1); // حافة مضيئة
+          g.fillStyle = '#33383e'; g.fillRect(2, y + 2, 60, 1); };
+        const recess = (y) => { g.fillStyle = '#7d848c'; g.fillRect(18, y, 28, 6); };
+        // مؤخرة y3-21: فوانيس حمراء+عاكس أبيض+كهرماني، تجويف لوحة، إكصدام
+        surround(3);
+        for (const x of [4, 48]) { g.fillStyle = '#5d1116'; g.fillRect(x, 5, 12, 6);
+          g.fillStyle = '#d92b32'; g.fillRect(x + 1, 6, 10, 3);
+          g.fillStyle = '#f2f4f5'; g.fillRect(x + 8, 6, 3, 3); // عاكس/رجوع
+          g.fillStyle = '#f0a13c'; g.fillRect(x + 1, 9, 10, 1); }
+        recess(12); bumper(18);
+        // مقدمة y25-43: كشافان وشبكة، تجويف لوحة، إكصدام
+        surround(25);
+        for (const x of [4, 48]) { g.fillStyle = '#8a9299'; g.fillRect(x, 27, 12, 6);
+          g.fillStyle = '#f7ecc4'; g.fillRect(x + 1, 28, 10, 4);
+          g.fillStyle = '#fffdf0'; g.fillRect(x + 3, 29, 6, 2);
           g.fillStyle = '#f0a13c'; g.fillRect(x === 4 ? 2 : 60, 27, 2, 6); }
-        g.fillStyle = '#101214'; g.fillRect(20, 27, 24, 6); // شبكة
-        g.fillStyle = '#4a5058'; for (let x = 22; x < 44; x += 4) g.fillRect(x, 27, 2, 6);
-        plate(33); g.fillStyle = '#141619'; g.fillRect(2, 40, 60, 3);
+        g.fillStyle = '#22262b'; g.fillRect(20, 27, 24, 6); // شبكة
+        g.fillStyle = '#9aa3ab'; for (let x = 22; x < 44; x += 4) g.fillRect(x, 27, 2, 6);
+        recess(34); bumper(40);
+        // ct: 4 شرائط لوحات 30x10 في فراغ الخلية (x2-32,y54/65
+        // وx2/33,y117) بشريط أزرق وكلمة «مصر» وأرقام مختلفة
+        const plateVar = (x, y, digits) => { g.fillStyle = '#f7f9fa';
+          g.fillRect(x, y, 30, 10); g.fillStyle = '#1d5fae'; g.fillRect(x, y, 8, 10);
+          g.fillStyle = '#fff'; g.font = 'bold 5px sans-serif'; g.textAlign = 'center';
+          g.fillText('مصر', x + 4, y + 7); g.fillStyle = '#101214';
+          g.font = 'bold 8px monospace'; g.fillText(digits, x + 19, y + 8);
+          g.strokeStyle = '#22262b'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, 29, 9); };
+        plateVar(2, 54, '7315'); plateVar(2, 65, '2084');
+        plateVar(2, 117, '9642'); plateVar(33, 117, '5179');
         // خط عتبة باب y47-53: حافة علوية فاتحة فوق جسم داكن
         g.fillStyle = '#17191c'; g.fillRect(2, 47, 60, 6);
         g.fillStyle = '#8b939c'; g.fillRect(2, 47, 60, 2);
@@ -5320,10 +5341,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // عجلة بجنط x36-60,y46-70 (بعيد عن البكسل المحايد 32,64)
         g.fillStyle = '#0c0d0f'; g.beginPath(); g.arc(48, 58, 12, 0, 7); g.fill();
         g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(48, 58, 9.5, 0, 7); g.fill();
-        g.fillStyle = '#b9bfc6'; g.beginPath(); g.arc(48, 58, 6.5, 0, 7); g.fill();
-        g.fillStyle = '#565d66'; for (let k = 0; k < 5; k++) { const t = k * 1.257;
-          g.beginPath(); g.arc(48 + 4 * Math.cos(t), 58 + 4 * Math.sin(t), 1.6, 0, 7); g.fill(); }
-        g.fillStyle = '#33383f'; g.beginPath(); g.arc(48, 58, 2, 0, 7); g.fill();
+        g.fillStyle = '#ccd2d9'; g.beginPath(); g.arc(48, 58, 6.5, 0, 7); g.fill();
+        // ct: مسامير جنط داكنة كبيرة بحافة فاتحة + فتحات بينها
+        for (let k = 0; k < 5; k++) { const t = k * 1.257 + .63;
+          g.fillStyle = '#3c4249'; g.beginPath();
+          g.arc(48 + 4.6 * Math.cos(t), 58 + 4.6 * Math.sin(t), 1.5, 0, 7); g.fill(); }
+        for (let k = 0; k < 5; k++) { const t = k * 1.257;
+          g.fillStyle = '#e8edf1'; g.beginPath();
+          g.arc(48 + 3.9 * Math.cos(t), 58 + 3.9 * Math.sin(t), 1.9, 0, 7); g.fill();
+          g.fillStyle = '#101214'; g.beginPath();
+          g.arc(48 + 3.9 * Math.cos(t), 58 + 3.9 * Math.sin(t), 1.55, 0, 7); g.fill(); }
+        g.fillStyle = '#22262b'; g.beginPath(); g.arc(48, 58, 2.1, 0, 7); g.fill();
+        g.strokeStyle = '#e8edf1'; g.lineWidth = 1; g.beginPath(); g.arc(48, 58, 2.1, 0, 7); g.stroke();
         // زجاج كابينة جانبي y76-94 بقائم وسط، وأمامي/خلفي y98-116
         const cabGlass = (y, pillar) => { const gr2 = g.createLinearGradient(0, y, 0, y + 18);
           gr2.addColorStop(0, '#31485c'); gr2.addColorStop(.5, '#1b2833');
@@ -6167,7 +6196,17 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // -2 quad/عربية = -160 مثلثًا، chunkTris 120976-160=120816
   // بهامش 184 تحت سقف 121000 الثابت، draws ثابتة 61. زجاج
   // الكابينة بقائم B والعجلات بجنط من نفس الخلية بصفر مثلثات.
-  const parkedPanelW = 1.60, parkedPanelY = [.295, .76];
+  const parkedPanelW = 1.52, parkedPanelY = [.32, .75]; // ct أضيق/أقصر
+  // ct: لوحة أرقام منفصلة .62x.14م قدام/ورا بـ4 تنويعات
+  // (7315/2084/9642/5179 + «مصر») تتوزع على 40 عربية بالتناوب،
+  // +4 مثلثات/عربية = +160 من هامش cs ‏184 فchunkTris
+  // 120816+160=120976 بهامش 24 تحت سقف 121000 بلا رفعه.
+  const parkedPlateW = .62, parkedPlateY = [.40, .54];
+  const parkedPlateUv = [[2 / 256, 192 / 256, 32 / 256, 202 / 256],
+    [2 / 256, 181 / 256, 32 / 256, 191 / 256],
+    [2 / 256, 129 / 256, 32 / 256, 139 / 256],
+    [33 / 256, 129 / 256, 63 / 256, 139 / 256]];
+  const parkedPlateDigits = ['7315', '2084', '9642', '5179'];
   const parkedRearPanelUv = [2 / 256, 235 / 256, 62 / 256, 253 / 256];
   const parkedFrontPanelUv = [2 / 256, 213 / 256, 62 / 256, 231 / 256];
   const parkedSillA = [-.98, .72], parkedSillY = [.29, .35];
@@ -6178,7 +6217,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   {
     const glass = new THREE.Color(0x14202b);
     const tyre = [0.05, 0.05, 0.06], shade = [0.08, 0.08, 0.09];
-    for (const car of planParkedCars(plan.entrances)) {
+    for (const [carIdx, car] of planParkedCars(plan.entrances).entries()) {
       const v = car.axis === 'v';
       const body = new THREE.Color(car.color);
       const bc = [body.r, body.g, body.b];
@@ -6238,6 +6277,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
          P(2.115, parkedPanelW / 2, parkedPanelY[1]),
          [.96, .96, .96], v ? [0, 0, car.dir] : [car.dir, 0, 0]]);
       openingQuads[openingQuads.length - 1].uv = parkedFrontPanelUv;
+      // ct: لوحتا أرقام بتنويعة العربية (نفس الرقم قدام/ورا)
+      const plateUv = parkedPlateUv[carIdx % 4];
+      openingQuads.push(
+        [P(-2.125, -parkedPlateW / 2, parkedPlateY[0]),
+         P(-2.125, parkedPlateW / 2, parkedPlateY[0]),
+         P(-2.125, parkedPlateW / 2, parkedPlateY[1]),
+         P(-2.125, -parkedPlateW / 2, parkedPlateY[1]), [.98, .98, .98], pn],
+        [P(2.125, parkedPlateW / 2, parkedPlateY[0]),
+         P(2.125, -parkedPlateW / 2, parkedPlateY[0]),
+         P(2.125, -parkedPlateW / 2, parkedPlateY[1]),
+         P(2.125, parkedPlateW / 2, parkedPlateY[1]), [.98, .98, .98],
+         v ? [0, 0, car.dir] : [car.dir, 0, 0]]);
+      openingQuads[openingQuads.length - 2].uv = plateUv;
+      openingQuads[openingQuads.length - 1].uv = plateUv;
       for (const o of [-parkedMirrorO, parkedMirrorO]) {
         openingQuads.push(
           [P(.82, o - parkedMirrorW / 2, parkedMirrorY[0]),
@@ -7256,7 +7309,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 66, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedRearPanelUv, parkedFrontPanelUv, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 70, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedRearPanelUv, parkedFrontPanelUv, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
