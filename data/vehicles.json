@@ -23,6 +23,7 @@
       "physics": {
         "brake_mps2": 5.0,
         "grip": 0.7,
+        "idle_droop_rpm": 65,
         "mass_kg": 9000,
         "power_hp": 220,
         "tank_liters": 200,
@@ -46,6 +47,7 @@
       "physics": {
         "brake_mps2": 6.0,
         "grip": 0.7,
+        "idle_droop_rpm": 0,
         "mass_kg": 180,
         "power_hp": 15,
         "tank_liters": 12,
@@ -71,6 +73,7 @@
       "physics": {
         "brake_mps2": 6.0,
         "grip": 0.75,
+        "idle_droop_rpm": 85,
         "mass_kg": 2100,
         "power_hp": 130,
         "tank_liters": 70,
@@ -97,6 +100,7 @@
       "physics": {
         "brake_mps2": 7.5,
         "grip": 0.85,
+        "idle_droop_rpm": 110,
         "mass_kg": 1250,
         "power_hp": 110,
         "tank_liters": 45,
@@ -122,6 +126,7 @@
       "physics": {
         "brake_mps2": 4.5,
         "grip": 0.65,
+        "idle_droop_rpm": 60,
         "mass_kg": 12000,
         "power_hp": 300,
         "tank_liters": 200,
