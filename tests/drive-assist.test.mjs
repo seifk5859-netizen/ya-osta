@@ -2473,3 +2473,52 @@ test('droop base per class: big engines dip shallower, bike not at all', () => {
   assert.ok(Math.abs(truck.v.speed * 3.6 - 2.48) < 0.05,
     `truck physics untouched ${truck.v.speed * 3.6}`);
 });
+
+test('manual clutch slip: gear torque, lockup, slip cost', () => {
+  const run = (gear, { grade = 0, secs = 5, speed = 0, brake = 0 } = {}) => {
+    const v = freshCar(40); v.speed = speed;
+    for (let i = 0; i < 60 * secs; i++) {
+      v.gear = gear;
+      stepVehicle(v, { throttle: 1, manual: true, grade, brake }, 1 / 60);
+    }
+    return v;
+  };
+  // Launch strength falls with the gear; 1st is the calibrated
+  // launch, unchanged, and even 5th still moves on the flat
+  // (no stall trap, r156).
+  const kmh = [1, 2, 3, 4, 5].map((g) => run(g).speed * 3.6);
+  assert.ok(Math.abs(kmh[0] - 48.3) < 0.2, `1st unchanged ${kmh[0]}`);
+  for (let i = 1; i < 5; i++)
+    assert.ok(kmh[i] < kmh[i - 1] - 3, `gear ${i + 1} weaker ${kmh}`);
+  assert.ok(kmh[4] > 5, `5th still moves ${kmh[4]}`);
+  // An 8% grade from rest: 1st/2nd climb, 5th cannot.
+  assert.ok(run(2, { grade: 0.08, secs: 10 }).speed * 3.6 > 20,
+    '2nd climbs 8%');
+  assert.ok(run(5, { grade: 0.08, secs: 10 }).speed <= 0,
+    '5th cannot climb 8% from rest');
+  // Lockup: at 90 km/h the implied rpm in 5th is past 2200, so
+  // 5th pulls exactly like 1st and slip is spent.
+  const locked5 = run(5, { speed: 90 / 3.6, secs: 2 });
+  const locked1 = run(1, { speed: 90 / 3.6, secs: 2 });
+  assert.ok(Math.abs(locked5.speed - locked1.speed) < 1e-9,
+    `lockup equal ${locked5.speed} vs ${locked1.speed}`);
+  assert.equal(locked5.clutchSlip, 0, 'no slip at lockup');
+  // Slip share at rest in 5th, none in 1st, on the dashboard
+  // contract too; neutral/reverse drive nothing forward.
+  const slip5 = run(5, { secs: 1 / 60 });
+  assert.ok(Math.abs(slip5.clutchSlip - 0.8) < 1e-9,
+    `5th slip ${slip5.clutchSlip}`);
+  assert.ok(Math.abs(dashboard(slip5).clutchSlip - 0.8) < 1e-9,
+    'dashboard carries slip');
+  assert.equal(run(1, { secs: 1 / 60 }).clutchSlip, 0, '1st no slip');
+  assert.equal(run(0, { secs: 3 }).speed, 0, 'neutral no drive');
+  assert.equal(run(-1, { secs: 3 }).speed, 0, 'reverse no fwd drive');
+  // Sustained slip costs wear and fuel over the same pedal in
+  // 1st (brake-held, so distance cannot hide it).
+  const held5 = run(5, { secs: 60, brake: 1 });
+  const held1 = run(1, { secs: 60, brake: 1 });
+  assert.ok(held5.wear > held1.wear + 0.001,
+    `slip wear ${held5.wear} vs ${held1.wear}`);
+  assert.ok(held5.fuelLiters < held1.fuelLiters - 0.005,
+    `slip fuel ${held5.fuelLiters} vs ${held1.fuelLiters}`);
+});
