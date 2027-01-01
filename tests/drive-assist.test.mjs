@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sequentialShift, driveBlockReason, rpmPaint, obbOverlaps, findSafeSpot,
+import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
@@ -2726,4 +2726,23 @@ test('rpm needle inertia: shift pulse no longer collapses to idle', () => {
   assert.equal(rpmPaint({ hostRpm: 900, engaged: false,
     prevRpm: 4698, dt: 3 }).rpm,
     Math.round(4698 - 3798 * (1 - Math.exp(-0.25 / 0.38))));
+});
+
+test('impact damage from closing component, not total speed (ghost hit seq1869)', () => {
+  // Old wall formula |speed|*0.7 gated into>0.01: graze at 4.3 m/s = 3.0%.
+  assert.equal(wallImpactDamage(0.05), 0, 'near-parallel graze: no damage');
+  assert.equal(wallImpactDamage(1.2), 0, 'kerb-speed nudge: no damage');
+  assert.equal(wallImpactDamage(4.3), 4.3 * 0.7, 'head-on preserved: into=speed');
+  assert.ok(Math.abs(wallImpactDamage(10 / Math.SQRT2) - 10 / Math.SQRT2 * 0.7) < 1e-9,
+    '45-degree hit charges normal component only');
+  assert.equal(wallImpactDamage(NaN), 0);
+  assert.equal(wallImpactDamage(-3), 0, 'moving away never damages');
+  // Traffic: same-direction side overlap closing ~0 was a full crash.
+  assert.deepEqual(trafficImpactDamage(0.2), { player: 0, traffic: 0 });
+  assert.deepEqual(trafficImpactDamage(1.5), { player: 0, traffic: 0 });
+  assert.equal(trafficImpactDamage(4).player, 3.6, 'rear-end closing 4 (was 12 at 8 into 4)');
+  assert.equal(trafficImpactDamage(12).player, 10.8, 'head-on closing 12 near old cap 12');
+  assert.equal(trafficImpactDamage(20).player, 12, 'cap kept');
+  assert.equal(trafficImpactDamage(20).traffic, 18, 'traffic visual cap kept');
+  assert.deepEqual(trafficImpactDamage(Infinity), { player: 0, traffic: 0 });
 });
