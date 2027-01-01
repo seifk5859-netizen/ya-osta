@@ -364,8 +364,9 @@ function substep(v, input, dt) {
   // proportional term only since r317, see below), so
   // breakaway past static rolling resistance (0.12, r281) is a
   // gentle ~0.26 net and equilibrium against rolling resistance
-  // sits just under idle speed. Brake/handbrake/reverse cancel
-  // it outright; throttle keeps it as a drive floor (below).
+  // sits just under idle speed. Handbrake cancels it outright;
+  // brake/reverse fade it by force (below); throttle keeps it
+  // as a drive floor (below).
   // Manual, neutral/corrupt gear and an
   // empty tank never creep (a manual at idle is the clutch's
   // business, declared open with stall). Gear 1, plus the slow
@@ -409,13 +410,46 @@ function substep(v, input, dt) {
   // and the pedal's own cost adds on top, so stall work is
   // monotonic in throttle while stalled. The drive side of
   // that inversion is fixed at the creep floor below.
-  // Brake/handbrake/creepHold/reverse/manual
-  // still cut slip whole — brake-hold's zero slip cost stays
-  // the declared incentive, throttle+brake stall with it.
+  // Epsilon pedals fade stall by force, not by zero/nonzero
+  // (this slice): brake 0.001 used to cut creep whole, so a
+  // healthy taxi holding 5% on creep rolled back -9.38 km/h
+  // in 10 s for touching the brake, flat creep 5.89 -> 0, and
+  // reverse 0.001 rolled it -13.34 — pressing a pedal was
+  // worse than not pressing it until brake ~0.05. The brake
+  // is friction opposing the net applied force (holding
+  // block below): creep torque, slip cost and the engagement
+  // ramp fade linearly with brake force while brake friction
+  // replaces the torque 1:1, reaching
+  // zero at brake force = the 0.38 creep cap (brake ~0.05),
+  // so a firm brake hold keeps its declared zero slip cost
+  // and a light one no longer unloads the converter for
+  // free (throttle 0.15 + brake 0.001 on 5% read load 0.15
+  // under the creep hold's 0.28). Reverse is opposite drive
+  // selection, not friction: engaging reverse displaces the
+  // forward converter torque, quadratically in reverse drive
+  // force so an epsilon press is a near-no-op (zero slope at
+  // zero) yet displacement completes by reverse force
+  // 0.055 m/s2 (pedal ~0.025), before reverse drive alone
+  // breaks static capture — reverse 0.02/0.04 still hold at
+  // exactly 0 on the flat (r281 test), reverse 0.06 still
+  // breaks away, and a firm reverse is unchanged.
+  // Handbrake/creepHold/manual still cut
+  // stall whole — switches, not proportional pedals.
+  // No reverse pedal means no reverse force even when corrupt
+  // temp/wear make powerFactors NaN (0 * NaN would zero the
+  // scale and kill healthy-sanitized creep); a pressed reverse
+  // with corrupt power displaces creep fully, fail-closed.
+  const reverseForce = driveReverse === 0 ? 0 : Math.min(
+    finite(driveReverse * 2.2 * (p.mass_kg / effMass) * powerFactors,
+      gripAccel * 0.4),
+    gripAccel * 0.4);
+  const reverseScale = clamp01(1 - (reverseForce / 0.055) ** 2);
+  const brakeScale = clamp01(1 - brake * brakeMps2 / 0.38);
+  const stallScale = reverseScale * brakeScale;
   const stallActive = !input.manual && !input.creepHold &&
     (v.gear === 1 || (v.gear === -1 && v.speed > -1.0)) &&
     v.fuelLiters > 0 &&
-    rawReverse === 0 && brake === 0 && !handbrake &&
+    reverseScale > 0 && !handbrake &&
     v.speed < creepTargetMs;
   const creepActive = stallActive && rawThrottle === 0;
   // Slope first (moved up from below): the creep ramp reads it.
@@ -441,10 +475,17 @@ function substep(v, input, dt) {
   // most of the ramp armed for the release frame. Throttle
   // stall keeps the ramp (converter already filled), so
   // releasing a light pedal back to creep re-holds at once
-  // instead of dipping through the ramp on the grade.
-  v.creepRamp = stallActive ? Math.min(1, rampPrev + dt / 0.3) : 0;
+  // instead of dipping through the ramp on the grade. The
+  // ramp is also capped at stallScale: a brake/reverse press
+  // disengages the converter in proportion to its force, so
+  // releasing a light brake re-ramps from that share instead
+  // of leaking full creep on the release frame, and a firm
+  // brake (stallScale 0) resets it exactly as before.
+  v.creepRamp = stallActive
+    ? Math.min(stallScale, rampPrev + dt / 0.3) : 0;
   // Converter slip share for the heat/wear/fuel cost below;
-  // 0 whenever stall is inactive (brake hold costs idle only).
+  // 0 whenever stall is inactive or a firm brake/reverse has
+  // faded it whole (firm brake hold costs idle only).
   let creepSlip = 0;
   if (stallActive) {
     // r317: the mass ratio sits on the proportional term only, not
@@ -533,7 +574,8 @@ function substep(v, input, dt) {
         clamp(v.fuelSpec.power_factor, 0.5, 1)) * rollbackFade *
       creepHealth;
     creepSlip = clamp01(creepFull / 0.38) *
-      clamp01((creepTargetMs - v.speed) / creepTargetMs);
+      clamp01((creepTargetMs - v.speed) / creepTargetMs) *
+      stallScale;
     // Total drive (creep + gravity) ramps, capped at full creep:
     // uphill the slope-cancel portion is instant, downhill creep
     // backs off so gravity does not stack past the idle target.
@@ -554,10 +596,16 @@ function substep(v, input, dt) {
     // once — the grade pin this comment used to declare open
     // (opposing-brake pin holding a sick car on 5% at
     // throttle 0.03) is the slice that removed that brake.
-    // Brake/handbrake/creepHold/reverse/manual still cut
-    // stall whole above, so the floor never pushes against a
-    // held brake or a pedestrian hold.
-    const creepDrive = clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
+    // Handbrake/creepHold/manual still cut stall whole above,
+    // so the floor never pushes against a pedestrian hold.
+    // Brake/reverse cap the whole drive (slope portion
+    // included) at stallScale of full creep: a firm brake
+    // gets no rollback creep (gate test below), and on a
+    // grade the brake friction below replaces the faded
+    // creep torque 1:1, so net holding never dips under
+    // the pedal-free value as the brake press grows.
+    const creepDrive = clamp(v.creepRamp * creepFull - slopeAccel,
+      0, creepFull * stallScale);
     accel += Math.max(0, creepDrive - pedalAccel);
   }
   // Opposing S/reverse brakes first, then drives: S at speed is how a
@@ -579,12 +627,26 @@ function substep(v, input, dt) {
   // holdCap > 0 matters: on the flat slopeAccel is 0, so a zero
   // holdCap "held" and zeroed accel below — which silently killed
   // r308 idle creep at rest (and any other no-pedal force).
+  // brakeHolds compares holdCap with the net applied force
+  // (creep top-up plus slope), not the slope alone: on the
+  // flat any epsilon brake "held" against slope 0 and zeroed
+  // creep whole, the flat half of the epsilon defect. With
+  // no creep applied is the slope alone, as before.
   const brakeHolds = driveThrottle === 0 && driveReverse === 0 && speedAbs < 0.15 &&
-    holdCap > 0 && holdCap >= Math.abs(slopeAccel);
+    holdCap > 0 && holdCap >= Math.abs(accel + slopeAccel);
   if (holding) {
     // One holding force, counted once: the brake/handbrake decel below is
     // suppressed this substep so an insufficient brake still creeps.
-    accel += slopeAccel - Math.sign(slopeAccel) * Math.min(holdCap, Math.abs(slopeAccel));
+    // Brake friction opposes the net applied force (creep top-up
+    // plus slope, this slice), not the slope alone: creep torque
+    // no longer vanishes under an epsilon brake, so on the flat
+    // the brake must oppose creep itself, and on a grade creep
+    // and brake together hold what neither holds alone, with no
+    // force counted twice. With no creep (manual/handbrake/
+    // creepHold) applied is the slope alone, exactly as before.
+    const applied = accel + slopeAccel;
+    accel = applied -
+      Math.sign(applied) * Math.min(holdCap, Math.abs(applied));
     if (brakeHolds) v.speed = 0;
   } else {
     accel += slopeAccel;
@@ -690,11 +752,18 @@ function substep(v, input, dt) {
       : speedAbs * 3.6 * (4100 / (p.top_speed_kmh / 5)) * 1.2;
   const fadeT = clamp01((impliedRpm - 900) / 700);
   const idleFade = fadeT * fadeT * (3 - 2 * fadeT);
+  // Reverse fades engine braking by reverseScale instead of
+  // switching it off whole (this slice): reverse 0.001 on a
+  // 6% grade rolled back -12.14 km/h against -9.52 pedal-free,
+  // almost all of it lost engine braking, not reverse torque.
+  // A firm reverse (reverseScale 0) is unchanged. Throttle
+  // epsilon still switches forward engine braking off whole
+  // — declared open, not this slice.
   const engineBrake = v.fuelLiters > 0 && speedAbs > 0.5 &&
-    ((startSpeed > 0 && rawThrottle === 0) ||
-     (startSpeed < 0 && rawReverse === 0))
+    ((startSpeed > 0 && rawThrottle === 0) || startSpeed < 0)
     ? Math.min(1.4, Math.min(0.9, 0.25 + speedAbs * 0.02) *
-        gearFactor * idleFade * (p.mass_kg / effMass)) : 0;
+        gearFactor * idleFade * (p.mass_kg / effMass)) *
+      (startSpeed < 0 ? reverseScale : 1) : 0;
   // No throttle-alone term here: W while rolling back is drive
   // torque only (above), never a brake pedal — see the grade-pin
   // fix there. Both pedals together still brake to a hold in
