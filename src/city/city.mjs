@@ -6914,25 +6914,40 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     const approachU = (st.axis === 'v' ? st.side : -st.side) * 3.6;
     BS(approachU, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة؛ co: سطحه 3.0 داخل جسم اليافطة y2.54-3.16 فمحذوف -2x30=-60 (شريطا 1سم على جانبي سمك اليافطة خسارة معلنة من فوق)
     B(approachU, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
-    // dh علم اقتراب الموقف: راية مدببة بلون الخط (أحمر رئيسي/
-    // أزرق عرضي/أخضر كورنيش) على عمود اليافطة عند طرف
-    // الاقتراب approachU، ممتدة .96م ناحية الطريق (v=-.70..-1.66
-    // فطرفها 7.94م من محور الطريق، فوق الرصيف لا الأسفلت)
-    // وارتفاعها 2.02..2.50م فوق راس المشاة وتحت اليافطة
-    // (2.54..3.16)، وجهها ناحية الاقتراب (ناظمها باتجاه
-    // approachU) فتُقرأ من
-    // العربية الجاية قبل المظلة. quad واحد/موقف بمثلثين في
-    // openingQuads القائم: 30x2=+60 وصفر draws، مموّل بمساند
-    // الذراع فوق -120 فالصافي -60. عيب معلن: وجه واحد فلا
-    // تُرى من جهة المغادرة (+u)، وبلا نص/سهم (لون الخط فقط).
+    // di علم اقتراب الموقف مزدوج الوجه وأوضح (نقد توحة
+    // seq1749: كان شريحة صغيرة وجهًا واحدًا): راية مدببة
+    // بلون الخط على عمود اليافطة عند طرف الاقتراب approachU،
+    // كبرت من .96م إلى 1.30م ناحية الطريق (v=-.70..-2.00
+    // فطرفها 7.60م من محور الطريق، فوق الرصيف لا الأسفلت)
+    // ومن ارتفاع .48م إلى .58م (1.94..2.52م عند العمود،
+    // و2.06..2.40م عند الطرف، تحت اليافطة 2.54..3.16).
+    // وجه الاقتراب مقسوم: علوي بلون الخط وسفلي شريط أبيض
+    // (1.94..2.14م) يقرأ كعلامة موقف من بعيد، ووجه مغادرة
+    // كامل بلون الخط بناظم معاكس ومزاح 6مم نحو المظلة فلا
+    // يختفي العلم من جهة المغادرة ولا يتصارع الوجهان على
+    // العمق. 3 quads/موقف بمثلثين في openingQuads القائم:
+    // 30x6=180 بدل 60 فالصافي +120 من هامش dh البالغ 144،
+    // فchunkTris 120856->120976 بهامش 24 تحت سقف 121000
+    // الثابت وصفر draws، بلا حذف أي هندسة مرئية أو مدفونة.
+    // عيب معلن: الشريط الأبيض على وجه الاقتراب فقط (وجه
+    // المغادرة لون خط كامل) وبلا نص/سهم.
     { const fc = new THREE.Color(st.boardColor);
       const FW = (uu, vv, yy) => st.axis === 'v'
         ? [st.x + st.side * vv, yy, st.z + uu]
         : [st.x + uu, yy, st.z + st.side * vv];
-      openingQuads.push([FW(approachU, -.70, 2.02),
-        FW(approachU, -1.66, 2.14), FW(approachU, -1.66, 2.38),
-        FW(approachU, -.70, 2.50), [fc.r, fc.g, fc.b],
-        st.axis === 'v' ? [0, 0, st.side] : [-st.side, 0, 0]]);
+      const nA = st.axis === 'v' ? [0, 0, st.side] : [-st.side, 0, 0];
+      const nD = [-nA[0], 0, -nA[2]];
+      const depU = approachU - Math.sign(approachU) * .006;
+      openingQuads.push(
+        [FW(approachU, -.70, 2.14), FW(approachU, -2.00, 2.18),
+          FW(approachU, -2.00, 2.40), FW(approachU, -.70, 2.52),
+          [fc.r, fc.g, fc.b], nA],
+        [FW(approachU, -.70, 1.94), FW(approachU, -2.00, 2.06),
+          FW(approachU, -2.00, 2.18), FW(approachU, -.70, 2.14),
+          [1, 1, 1], nA],
+        [FW(depU, -.70, 1.94), FW(depU, -2.00, 2.06),
+          FW(depU, -2.00, 2.40), FW(depU, -.70, 2.52),
+          [fc.r, fc.g, fc.b], nD]);
       busStopApproachFlags++; }
     // لوحة اسم المحطة (bd) على حافة السقف الأمامية: بيضاء
     // بشريط بلون الخط (رئيسي أحمر/عرضي أزرق/كورنيش أخضر)
@@ -7707,7 +7722,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes,
-    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 2, busStopApproachFlags, busPassengers, busNameBoards,
+    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 6, busStopApproachFlags, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpBuriedEnds,
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
