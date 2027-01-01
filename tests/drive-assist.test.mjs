@@ -2657,3 +2657,47 @@ test('over-rev mark: pinned at 4800 but the overshoot is named, not hidden', () 
     { rpm: 0, over: 0 });
   assert.deepEqual(rpmPaint(), { rpm: 0, over: 0 });
 });
+
+test('rpm needle inertia: shift pulse no longer collapses to idle', () => {
+  const F = 1 / 60;
+  // Measured 2027-01-01 09:19: sequential 1->2 pulse painted
+  // 4698 -> 900 in one frame, then +2346 on re-engage.
+  const pulse = rpmPaint({ hostRpm: 900, modelRpm: 2171, engaged: false,
+    prevRpm: 4698, dt: F });
+  assert.equal(pulse.rpm, 4698 - Math.round(2200 * F),
+    'one disengaged frame sheds only 2200 rpm/s worth');
+  // Whole 0.3 s pulse: lands near 4038, not idle.
+  let rpm = 4698;
+  for (let i = 0; i < 18; i++)
+    rpm = rpmPaint({ hostRpm: 900, engaged: false, prevRpm: rpm, dt: F }).rpm;
+  assert.ok(rpm > 3900 && rpm < 4150, `pulse end ${rpm}`);
+  // Re-engage in 2nd (target 3246): falls at 3500/s, no step.
+  const land = rpmPaint({ hostRpm: 3246, modelRpm: 2479, engaged: true,
+    prevRpm: rpm, dt: F });
+  assert.equal(land.rpm, rpm - Math.round(3500 * F));
+  // Lift-off: host +500 bonus vanishes, needle settles ~0.15 s.
+  const lift = rpmPaint({ hostRpm: 3329, modelRpm: 2801, engaged: true,
+    prevRpm: 3832, dt: F });
+  assert.equal(lift.rpm, 3832 - Math.round(3500 * F));
+  // Neutral blip still revs fast; downshift over-rev pin is instant.
+  assert.equal(rpmPaint({ hostRpm: 3500, engaged: false,
+    prevRpm: 900, dt: F }).rpm, 1000, 'blip rises 6000/s');
+  assert.deepEqual(rpmPaint({ hostRpm: 4300, modelRpm: 7678, engaged: true,
+    prevRpm: 2000, dt: F }), { rpm: 4800, over: 2880 },
+    'engaged jump up (wheels drive engine) stays instant');
+  // Clutch re-engage / launch flare rise at 6000/s, not a step.
+  assert.equal(rpmPaint({ hostRpm: 3864, modelRpm: 3860, engaged: true,
+    prevRpm: 3500, dt: F }).rpm, 3600, 're-engage +364 becomes +100/frame');
+  assert.equal(rpmPaint({ hostRpm: 1400, modelRpm: 2750, engaged: true,
+    prevRpm: 900, dt: F }).rpm, 1000, 'launch flare climbs, not teleports');
+  // No prev/dt or corrupt dt: exact old behaviour, never NaN.
+  assert.deepEqual(rpmPaint({ hostRpm: 900, engaged: false, prevRpm: 4698 }),
+    { rpm: 900, over: 0 });
+  assert.deepEqual(rpmPaint({ hostRpm: 900, engaged: false,
+    prevRpm: 4698, dt: NaN }), { rpm: 900, over: 0 });
+  assert.deepEqual(rpmPaint({ hostRpm: 900, engaged: false,
+    prevRpm: NaN, dt: F }), { rpm: 900, over: 0 });
+  // A long hitch is capped at 0.25 s of slew, not a teleport to idle.
+  assert.equal(rpmPaint({ hostRpm: 900, engaged: false,
+    prevRpm: 4698, dt: 3 }).rpm, 4698 - 550);
+});
