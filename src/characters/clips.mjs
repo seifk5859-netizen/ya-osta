@@ -294,6 +294,27 @@ export const FIXING_LIFT_DIP = 0.7;
 export const FIXING_LIFT_DIP_PULL = 0.009;
 export const FIXING_LIFT_DIP_T0 = 2.8;
 export const FIXING_LIFT_DIP_T1 = 3.9;
+/* r314/shahd-0157 (نقد توحة seq1535: بنية 1.35 ما اتحسنتش
+   و67.2% من النواة برّه المحاذاة ووسيط العمق نزل): تصحيح
+   x كان أعمى عن البنية ومشبَعًا -0.15 أغلب النواة، فوسيط x
+   عند 1.35 ‏0.047 قصاد هدف 0.022 وتغطيتها 16.9% بس.
+   الحل مكسب أهدأ 1.25->1.10 مع قصّ أعمق -0.15->-0.18
+   (أقوى في الذيل المشبَع فقط) وإضافة بنية فوق البطل حتى
+   -0.04راد عند 1.35، واقتران العمق r280 يقرأ الصيغة
+   القديمة مجمّدة زائد نصف إضافة البنية فقط (اقتران كامل
+   للإضافة اخترق الوجه 0.7103 مقاسًا، وبلا اقتران هبط
+   وسيط 1.35). بوابة دفعة المحاذاة r309 تقرأ الصيغة
+   الجديدة نفسها. كثيف 1260: تغطية البطل 32.8->37.6%
+   و1.22 ‏29.2->37.6 و1.35 ‏16.9->36.7، وسيط عمق البطل
+   0.7015 ثابت والمشروط 0.7018->0.7024، ذروات البنى
+   <=0.7074 قبل وجه 0.710. ثمن معلن: تغطية النحيف 0.7
+   نزلت 24.2->22.3% ووسيط x عنده -0.013->-0.009،
+   و62.4% من نواة البطل لسه برّه المحاذاة (منها حوض y
+   عند 2.2-2.8ث). فجوة موجبة، بلا تعشيق ولا تلامس. */
+export const FIXING_MOUTH_GAIN = 1.10;
+export const FIXING_MOUTH_CLIP = 0.18;
+export const FIXING_MOUTH_BUILD_EXTRA = 0.04;
+export const FIXING_MOUTH_DEPTH_EXTRA_FRAC = 0.5;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -361,7 +382,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
   }
   /* r270/r273: تصحيح عمق الفك (أعلاه) من جدول الإطارات بنفس
      استيفاء المقطع، مغلّفه صفر في النزول/الصعود. */
-  let jawCorr = 0, mouthCorr = 0, mouthLift = 0;
+  let jawCorr = 0, mouthCorr = 0, mouthLift = 0, mouthCorrDepth = 0; // r314
   if (name === 'fixing' && !delta
       && FIXING_JAW_Z.length === clip.frames.length) {
     const jx = tt / clip.dur * (clip.frames.length - 1);
@@ -374,9 +395,16 @@ export function poseClip(person, name, t = 0, opts = {}) {
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx0 = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
-      const mc0 = Math.max(-0.15, Math.min(0.0,
-        (FIXING_MOUTH_TARGET_X - mx0) * 1.25)) * env;
-      const xHat = mx0 + 0.55 * mc0;
+      const buildExtra = FIXING_MOUTH_BUILD_EXTRA // r314 فوق البطل
+        * Math.max(0, Math.min(1, (buildC - FIXING_JAW_ALIGN_BUILD_HERO)
+          / (FIXING_JAW_ALIGN_BUILD_ZERO - FIXING_JAW_ALIGN_BUILD_HERO)));
+      mouthCorr = Math.max(-FIXING_MOUTH_CLIP, Math.min(0.0,
+        (FIXING_MOUTH_TARGET_X - mx0) * FIXING_MOUTH_GAIN)) * env
+        - buildExtra * env;
+      mouthCorrDepth = Math.max(-0.15, Math.min(0.0, // r314 صيغة قديمة
+        (FIXING_MOUTH_TARGET_X - mx0) * 1.25)) * env
+        - FIXING_MOUTH_DEPTH_EXTRA_FRAC * buildExtra * env;
+      const xHat = mx0 + 0.55 * mouthCorr;
       alignW = ss((FIXING_JAW_ALIGN_GATE
         - Math.abs(xHat - FIXING_MOUTH_TARGET_X))
         / FIXING_JAW_ALIGN_WIDTH);
@@ -396,18 +424,14 @@ export function poseClip(person, name, t = 0, opts = {}) {
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
       (jawTargetZ - jz) * 2.2)) * env;
     if (FIXING_MOUTH_X.length === clip.frames.length) {
-      const mx = FIXING_MOUTH_X[ji]
-        + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
-      mouthCorr = Math.max(-0.15, Math.min(0.0, // r277 محاذاة أقوى
-        (FIXING_MOUTH_TARGET_X - mx) * 1.25)) * env;
       mouthLift = env * (1 - FIXING_LIFT_DIP // r312 خفض نافذة y
         * ss((tt - FIXING_LIFT_DIP_T0) / 0.3)
         * (1 - ss((tt - FIXING_LIFT_DIP_T1) / 0.3)));
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
-        0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorr),
-        jawCorr + FIXING_JAW_COUPLING * (-mouthCorr)));
-      jawCorr = Math.min(0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorr),
+        0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
+        jawCorr + FIXING_JAW_COUPLING * (-mouthCorrDepth)));
+      jawCorr = Math.min(0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
         jawCorr * FIXING_JAW_AFFINE_A + FIXING_JAW_AFFINE_B * env); // r302
     }
   }

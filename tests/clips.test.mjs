@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_MOUTH_GAIN, FIXING_MOUTH_CLIP, FIXING_MOUTH_BUILD_EXTRA, FIXING_MOUTH_DEPTH_EXTRA_FRAC, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -627,7 +627,13 @@ for (const name of ['sitIdle','driving']){
       && FIXING_JAW_AFFINE_B === 0.0085, 'jaw affine constants'); // r307 pivot
     // r304: سحب نافذة ذروة t~2.25 استعاد هامش الأسوأ 0.4->3.1مم
     assert.ok(FIXING_JAW_PEAK_PULL === 0.006, 'jaw peak pull constant');
-    assert.ok(jawHiB <= 0.7068 && jawMedB >= 0.698 && jawMedB <= 0.704, // r310 هامش مستعاد
+    assert.ok(FIXING_MOUTH_GAIN===1.10 && FIXING_MOUTH_CLIP===0.18
+      && FIXING_MOUTH_BUILD_EXTRA===0.04
+      && FIXING_MOUTH_DEPTH_EXTRA_FRAC===0.5, 'mouth build extra constants'); // r314
+    // r314: ذروة 1.35 كثيفًا 0.7074 (هامش 2.6مم قبل وجه
+    // 0.710) قصاد تغطيتها 16.9->36.7%، فالحارس 0.7075
+    // أوسع من 0.7068 بتاع r312 معلنًا لا صامتًا
+    assert.ok(jawHiB <= 0.7075 && jawMedB >= 0.698 && jawMedB <= 0.704,
       `fixing jaw build=${build} med ${jawMedB} hi ${jawHiB}`);
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,
@@ -754,7 +760,9 @@ for (const name of ['sitIdle','driving']){
     assert.ok(FIXING_LIFT_DIP===0.7 && FIXING_LIFT_DIP_PULL===0.009
       && FIXING_LIFT_DIP_T0===2.8 && FIXING_LIFT_DIP_T1===3.9,
       'jaw lift dip constants');
-    assert.ok(condFrac>=0.20 && condMed>=0.7005 && condMed<=0.7075,
+    // r314: تغطية البطل كثيفًا 32.8->37.6% والمشروط
+    // 0.7018->0.7024 فالحارس أشد تغطية ووسيطًا
+    assert.ok(condFrac>=0.28 && condMed>=0.7010 && condMed<=0.7075,
       `jaw conditional frac ${condFrac} med ${condMed}`);
     worst.fixingJawConditional=[+condFrac.toFixed(3),
       +condMed.toFixed(4)]; }
