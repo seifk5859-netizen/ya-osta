@@ -863,25 +863,42 @@ for (const name of ['sitIdle','driving']){
       `fixing heavy mid build=${build} cov ${midCovB} med ${midMedB}`); // r340
     (worst.fixingHeavyMid ??= {})[build] =
       [+midCovB.toFixed(3), +midMedB.toFixed(4)];
-    // r344: حارس هضبة النحيف منتصف الشوط
-    // بنافذة ثابتة حرفية 2.70-3.00 من mouthB
-    // نفسها + ثوابت الحدّ؛ كثيفًا كان النحيف
-    // ذروته 20.0مم عند حدّ التغطية و21 عينة
-    // فوق 19 فصارت 16.9 وصفر، وتصفير الحدّ
-    // يعيد الذروة فوق العتبة فيفشل الحارس
+    // r345: حارس كتف+هضبة النحيف بنافذة
+    // موحدة حرفية واحدة 2.55-3.00 هي نفسها
+    // نافذة القياس الكثيف (نقد توحة seq1760:
+    // قياس 2.65-2.95 وحارس 2.70-3.00 كانا
+    // مختلفين وذروة الكتف 2.600 خارج كليهما
+    // حيث غلاف r344 صفر). كتف 2.55-2.65
+    // وهضبة 2.65-3.00 بعتبتين حتى لا تخفي
+    // الهضبة الكتف، وعدد عينات مؤكد حتى لا
+    // تمر نافذة فارغة. كثيفًا: كتف نحيف
+    // 19.3->17.0 و0.85 ‏19.5->18.5 بتقديم
+    // T0 إلى 2.45، وإرجاع T0 إلى 2.60 أو
+    // تصفير الحدّ يعيد ذروة الكتف فوق
+    // العتبة فيفشل الحارس سلوكيًا لا بالثوابت
     assert.ok(FIXING_MOUTH_SLIM_MID===0.008
-      && FIXING_MOUTH_SLIM_MID_T0===2.60
+      && FIXING_MOUTH_SLIM_MID_T0===2.45
       && FIXING_MOUTH_SLIM_MID_T1===2.95
       && FIXING_MOUTH_SLIM_MID_EDGE===0.15,
-      'mouth slim mid constants'); // r344
-    const slimMidB = mouthB.filter(([t]) => t >= 2.70 && t < 3.00);
-    const slimMidPeakB = Math.max(...slimMidB.map(([,x,y]) =>
-      Math.hypot(x - FIXING_MOUTH_TARGET_X,
+      'mouth slim mid constants'); // r345
+    const SLIM_MID_WIN = [2.55, 3.00]; // r345 موحدة
+    const slimMidAllB = mouthB.filter(([t]) =>
+      t >= SLIM_MID_WIN[0] && t < SLIM_MID_WIN[1]);
+    assert.ok(slimMidAllB.length >= 8,
+      `fixing slim mid samples ${slimMidAllB.length}`);
+    const slimPeakB = (a, b) => Math.max(...mouthB
+      .filter(([t]) => t >= a && t < b)
+      .map(([,x,y]) => Math.hypot(
+        x - FIXING_MOUTH_TARGET_X,
         y - FIXING_MOUTH_TARGET_Y)));
-    if (build <= 0.85) assert.ok(slimMidPeakB <= 0.018,
-      `fixing slim mid build=${build} peak ${slimMidPeakB}`); // r344
+    const slimShoulderB = slimPeakB(2.55, 2.65);
+    const slimPlateauB = slimPeakB(2.65, 3.00);
+    if (build <= 0.85) assert.ok(
+      slimShoulderB <= 0.019 && slimPlateauB <= 0.018,
+      `fixing slim mid build=${build} shoulder ${slimShoulderB} plateau ${slimPlateauB}`); // r345
     (worst.fixingSlimMid ??= {})[build] =
-      +slimMidPeakB.toFixed(4);
+      [+slimShoulderB.toFixed(4),
+       +slimPlateauB.toFixed(4)]; // r345
     // r332: تعويض نظر/ذراع بنفس غلاف yaw + سقف
     // نحيف؛ حارس سلوكي من poseClip نفسه عند
     // ذروة النافذة 4.05ث: رقبة/رأس سالبان عن
