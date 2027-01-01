@@ -271,9 +271,10 @@ function substep(v, input, dt) {
   // power. Load (passengers/cargo) is real mass in every term below.
   v.overheated = v.engineTempC > 115;
   const effMass = p.mass_kg + v.loadKg;
-  // One power factor for every drive path: reverse used to ignore fuel,
-  // heat and wear, so an overheated worn engine reversed at full power
-  // while forward drive was cut to 45%.
+  // One power factor for every pedal drive path: reverse used to ignore
+  // fuel, heat and wear, so an overheated worn engine reversed at full
+  // power while forward drive was cut to 45%. Idle creep is the exception
+  // below: its governor divides by the fuel factor instead.
   const powerFactors = clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
     (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
   const powerW = p.power_hp * HP_W * powerFactors;
@@ -342,11 +343,13 @@ function substep(v, input, dt) {
   // and handbrake hold the car outright, throttle/reverse are the
   // driver's own drive — and manual, neutral/corrupt gear and an
   // empty tank never creep (a manual at idle is the clutch's
-  // business, declared open with stall). Gear 1 only: lifting off
-  // in a higher gear coasts down through the r306 fade and creep
-  // takes over only once the box is back in 1st. Rolling backward
-  // the box reads -1 (below), so creep never fights a reverse
-  // roll; from rest it holds a grade up to ~5% together with
+  // business, declared open with stall). Gear 1, plus the slow
+  // rollback band below: lifting off in a higher gear coasts down
+  // through the r306 fade and creep takes over only once the box
+  // is back in 1st. Rolling backward the box reads -1 (below);
+  // creep fades out across that band instead of cliffing off at
+  // the -0.1 m/s gear flip (see the fade below). From rest it
+  // holds a grade up to ~5% together with
   // static rolling capture (0.38+0.12 against slope accel), and
   // a steeper grade still rolls back. The flat settle-to-stop
   // below must not zero creep's first substeps (net ~0.26 m/s2
@@ -364,8 +367,15 @@ function substep(v, input, dt) {
     clamp(v.fuelSpec.power_factor, 0.5, 1.05);
   const creepTargetMs = Number.isFinite(creepTopMs) && creepTopMs > 0
     ? creepTopMs * (900 / 20500) : 0;
+  // Rollback band: gear -1 here is only the speed sign (below),
+  // not a selector — with every pedal released the box is in D,
+  // so the converter still pulls forward while the car rolls
+  // back slowly. Creep stays active down to -1.0 m/s and fades
+  // to zero across the band (below); past that a rollback is
+  // gravity's and the brake pedal's business, as before.
   const creepActive = !input.manual && !input.creepHold &&
-    v.gear === 1 && v.fuelLiters > 0 &&
+    (v.gear === 1 || (v.gear === -1 && v.speed > -1.0)) &&
+    v.fuelLiters > 0 &&
     rawThrottle === 0 && rawReverse === 0 && brake === 0 && !handbrake &&
     v.speed < creepTargetMs;
   // Slope first (moved up from below): the creep ramp reads it.
@@ -380,9 +390,9 @@ function substep(v, input, dt) {
   // rolling capture (0.12), so the car stays at exactly 0 for
   // ~6 frames, long enough for detection to set creepHold. The
   // portion that merely cancels an uphill slope is instant, or
-  // a 3-5% grade would roll the car back past the gear -1
-  // cutoff during the ramp and creep would never recover (the
-  // r308 rollback defect). Ramp resets whenever creep is
+  // a 3-5% grade would roll the car back through the fade band
+  // during the ramp and creep might never recover (the r308
+  // rollback defect; the band now ends at -1.0 m/s). Ramp resets whenever creep is
   // inactive, so every release from brake/auto-hold/ped-hold
   // re-engages gently; a corrupt ramp sanitizes to 0.
   const rampPrev = Number.isFinite(v.creepRamp)
@@ -404,13 +414,40 @@ function substep(v, input, dt) {
     // Declared, measured in review: within the load clamp (loadKg
     // <= class mass) realistic load no longer moves the rollback
     // limit at all — a taxi at max load still holds 5%, a microbus
-    // at max load only sags -0.19 km/h there — and creep still
-    // ignores heat/wear and a low fuel power_factor can starve the
-    // proportional term back into rollback (pf 0.5, taxi +500 kg,
-    // 5%: -9.03 km/h). Those are the next slice, not a naive
-    // cap-times-power-factor, which would roll back even unloaded.
+    // at max load only sags -0.19 km/h there.
+    //
+    // Fuel compensation (this slice): the creep target scales
+    // with power_factor, so weak fuel shrank the proportional
+    // term's error signal and starved creep back into rollback —
+    // pf 0.5, taxi +500 kg on 5%: -9.03 km/h; microbus +1000 kg
+    // on 5%: -8.97; pf 0.65 microbus loaded: -8.19 — while pf>=0.8
+    // held. An idle governor opens the throttle to hold idle rpm
+    // on weak fuel too, so the proportional term divides by the
+    // clamped power factor (floored at the 0.5 clamp, never a
+    // reduction above 1) and reaches the same 0.38 cap; the cap
+    // itself does not move, so 6% still rolls back and flat creep
+    // on pf 0.5 still settles slower than on pf 1 (lower target).
+    // Not a naive cap-times-power-factor, which would roll back
+    // even unloaded. Creep still ignores heat/wear in both
+    // directions: an overheated or worn engine creeps like a
+    // healthy one, and holding a grade on creep costs no
+    // converter slip heat, transmission wear or governor fuel
+    // beyond idle — no converter-temp/damage model, declared
+    // open awaiting Seif's judgement.
+    //
+    // Rollback fade (this slice): creep used to switch off whole
+    // at the -0.1 m/s gear flip, an accel cliff of the full
+    // creepFull in one substep — visible as the kink in the old
+    // loaded-microbus 4% curve, near-flat at ~-0.36 km/h until
+    // ~6.8 s, then breaking downward once the crossing killed
+    // creep. The fade is 1 at/above -0.1 m/s and 0 at -1.0 m/s,
+    // so disengagement is continuous and a steep-grade rollback
+    // still escapes, just without the cliff.
+    const rollbackFade = v.speed >= -0.1 ? 1
+      : clamp((v.speed + 1.0) / 0.9, 0, 1);
     const creepFull = Math.min(0.38,
-      0.45 * (creepTargetMs - v.speed) * (p.mass_kg / effMass));
+      0.45 * (creepTargetMs - v.speed) * (p.mass_kg / effMass) /
+        clamp(v.fuelSpec.power_factor, 0.5, 1)) * rollbackFade;
     // Total drive (creep + gravity) ramps, capped at full creep:
     // uphill the slope-cancel portion is instant, downhill creep
     // backs off so gravity does not stack past the idle target.
@@ -422,7 +459,8 @@ function substep(v, input, dt) {
   // with the brake pedal and handbrake — see the unified brake there.
   // Slope (bridge ramps, garage exits): grade is rise/run, + = uphill in the
   // direction of travel. A held brake holds the car on the slope instead of
-  // creeping; with no brake and no throttle the car rolls back.
+  // creeping; with no brake and no throttle, idle creep holds up to
+  // ~5% from rest and a steeper grade rolls back through the fade.
   // (grade/slopeAccel are computed above the r308 creep block, r312.)
   // Holding force at a standstill is proportional, not a 0.3 threshold:
   // a light brake or the handbrake alone must hold the car on a slope it
@@ -611,7 +649,8 @@ function substep(v, input, dt) {
     load * 0.0004 * dt - idleLitersPerSec * dt);
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
-  // airflow cools it. Jam creeping must be able to overheat; cruise must not.
+  // airflow cools it. Throttle-in-jam must be able to overheat; cruise
+  // must not. (Idle-creep hold adds no heat — declared open above.)
   // Engine off (empty tank) only cools toward ambient — it never warms up.
   const heatTarget = v.fuelLiters > 0
     ? 90 + load * 34 - Math.min(speedAbs, 25) * 1.1
