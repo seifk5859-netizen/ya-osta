@@ -1870,3 +1870,89 @@ test('grade pin: light throttle is drive torque, not a brake', () => {
   assert.ok(Math.abs(both.speed * 3.6) < 0.1,
     `W+S brakes rollback to hold ${both.speed * 3.6} km/h`);
 });
+
+test('epsilon brake/reverse fade stall by force, not zero/nonzero', () => {
+  // Brake/reverse 0.001 used to cut creep whole: healthy taxi
+  // holding 5% on creep rolled back -9.38 km/h in 10 s for
+  // touching the brake and -13.34 for touching reverse, flat
+  // creep 5.89 -> 0 either way — pressing a pedal was worse
+  // than not pressing it until brake ~0.05. Stall now fades
+  // by pedal force, so every sweep is monotonic and epsilon
+  // is a near-no-op; firm pedals are unchanged.
+  const run = (input, secs = 10) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = 90;
+    for (let i = 0; i < secs * 60; i++)
+      stepVehicle(v, input, 1 / 60);
+    return v;
+  };
+  const kmh = (input) => run(input).speed * 3.6;
+  const pedals = [0, 0.001, 0.005, 0.01, 0.02, 0.03, 0.05, 0.08,
+    0.1, 0.2, 0.5, 1];
+  for (const grade of [0, 0.05, 0.06]) {
+    const brakeSweep = pedals.map((b) => kmh({ grade, brake: b }));
+    const reverseSweep = pedals.map((r) => kmh({ grade, reverse: r }));
+    for (let i = 1; i < pedals.length; i++) {
+      // Brake slows flat creep but arrests grade rollback:
+      // monotonic toward hold from either side, never worse
+      // than the pedal-free value in the rollback direction.
+      assert.ok(grade === 0
+        ? brakeSweep[i] <= brakeSweep[i - 1] + 0.01
+        : brakeSweep[i] >= brakeSweep[i - 1] - 0.01,
+        `brake monotonic grade ${grade} pedal ${pedals[i]}: ` +
+        `${brakeSweep[i - 1]} -> ${brakeSweep[i]}`);
+      assert.ok(reverseSweep[i] <= reverseSweep[i - 1] + 0.01,
+        `reverse monotonic grade ${grade} pedal ${pedals[i]}: ` +
+        `${reverseSweep[i - 1]} -> ${reverseSweep[i]}`);
+    }
+  }
+  // Epsilon continuity at the defect sites.
+  assert.equal(kmh({ grade: 0.05, brake: 0.001 }), 0,
+    'epsilon brake still holds 5%');
+  assert.equal(kmh({ grade: 0.05, reverse: 0.001 }), 0,
+    'epsilon reverse still holds 5%');
+  assert.ok(kmh({ brake: 0.001 }) > 5,
+    `epsilon brake flat creep ${kmh({ brake: 0.001 })}`);
+  assert.ok(kmh({ reverse: 0.001 }) > 5,
+    `epsilon reverse flat creep ${kmh({ reverse: 0.001 })}`);
+  assert.ok(kmh({ grade: 0.06, reverse: 0.001 }) > -10,
+    `epsilon reverse 6% near pedal-free rollback ` +
+    `${kmh({ grade: 0.06, reverse: 0.001 })}`);
+  // Firm pedals unchanged: brake holds, reverse reverses.
+  assert.equal(kmh({ grade: 0.05, brake: 0.8 }), 0,
+    'firm brake holds 5%');
+  assert.ok(kmh({ reverse: 0.5 }) < -14,
+    `firm reverse ${kmh({ reverse: 0.5 })}`);
+  assert.equal(kmh({ brake: 0.02 }), 0,
+    'brake 0.02 holds flat creep');
+  // Slip cost fades with brake force instead of cliffing:
+  // load on a 5% hold falls monotonically from the creep
+  // hold's 0.28 to the firm brake hold's 0, throttle or not.
+  const loads = [0, 0.001, 0.01, 0.02, 0.05, 0.8]
+    .map((b) => run({ grade: 0.05, brake: b }, 30).engineLoad);
+  for (let i = 1; i < loads.length; i++)
+    assert.ok(loads[i] <= loads[i - 1] + 0.001,
+      `slip load monotonic in brake: ${loads}`);
+  assert.ok(loads[1] > 0.25,
+    `epsilon brake keeps slip load ${loads[1]}`);
+  assert.equal(loads[5], 0, 'firm brake hold zero slip load');
+  const thrLoads = [0, 0.001, 0.8]
+    .map((b) => run({ grade: 0.05, throttle: 0.15, brake: b })
+      .engineLoad);
+  assert.ok(thrLoads[1] > 0.25 && thrLoads[2] < 0.2,
+    `throttle+brake slip fades, not cliffs: ${thrLoads}`);
+  // Releasing a light brake re-ramps creep from the faded
+  // share: first frame is a creep, not a launch, and creep
+  // is back within 2 s. Firm brake release is unchanged.
+  for (const b of [0.02, 0.8]) {
+    const v = run({ brake: b }, 2);
+    assert.equal(v.speed, 0, `brake ${b} holds flat`);
+    stepVehicle(v, {}, 1 / 60);
+    assert.ok(Math.abs(v.speed * 3.6) < 0.05,
+      `release brake ${b} first frame ${v.speed * 3.6} km/h`);
+    for (let i = 0; i < 119; i++) stepVehicle(v, {}, 1 / 60);
+    assert.ok(v.speed * 3.6 > 1.5,
+      `creep resumes after brake ${b} release ${v.speed * 3.6}`);
+  }
+});
