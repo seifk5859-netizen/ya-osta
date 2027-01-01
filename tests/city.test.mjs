@@ -668,7 +668,25 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(Math.abs((handleR - .11) - seamR - .02) < 1e-9,
     'مقبض خلفي عند القائم الخلفي');
   assert.equal(city.stats.parkedMirrorArmInner, .74);
-  assert.equal(city.stats.parkedMirrorArmOuter, .87);
+  assert.equal(city.stats.parkedMirrorArmOuter, .90);
+  // cq (توحة seq1570): مراية .16x.22م مركز o=+-.95
+  // (حافة .87-1.03 بره الكابينة .79 والجسم .875 وظل
+  // الأرض .98) y .93-1.15، ذراع أسمك .09م يتداخل 3سم
+  // جوه حافتها الداخلية؛ نقل quads فقط صفر مثلثات.
+  assert.equal(city.stats.parkedMirrorO, .95);
+  assert.equal(city.stats.parkedMirrorW, .16);
+  assert.equal(city.stats.parkedMirrorH, .22);
+  assert.deepEqual(city.stats.parkedMirrorY, [.93, 1.15]);
+  assert.deepEqual(city.stats.parkedMirrorArmY, [.995, 1.085]);
+  assert.ok(Math.abs(city.stats.parkedMirrorY[1] -
+    city.stats.parkedMirrorY[0] - city.stats.parkedMirrorH) < 1e-9);
+  assert.ok(city.stats.parkedMirrorO - city.stats.parkedMirrorW / 2 > .79,
+    'حافة مراية داخلية بره وجه الكابينة');
+  assert.ok(city.stats.parkedMirrorO + city.stats.parkedMirrorW / 2 > .98,
+    'طرف مراية بره ظل الأرض');
+  assert.ok(Math.abs(city.stats.parkedMirrorArmOuter -
+    (city.stats.parkedMirrorO - city.stats.parkedMirrorW / 2) - .03) < 1e-9,
+    'ذراع متداخل 3سم جوه المراية');
   assert.ok(Math.abs(.79 - city.stats.parkedMirrorArmInner - .05) < 1e-9,
     'ذراع مراية متداخل 5سم جوه الكابينة');
   assert.equal(city.stats.drawCalls, 61);
