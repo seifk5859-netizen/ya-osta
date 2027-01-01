@@ -1124,6 +1124,45 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   const restoredFwd = restoreVehicle(TAXI, { power_factor: 1 },
     { fuelLiters: 30, speed: 0 });
   assert.equal(restoredFwd.rpm, 900, 'restored standstill idle unchanged');
+  // Gravity rollback is not powered reverse: pedal-free rollback
+  // down 10% used to read rpm 2300 / load 0.5 through the reverse
+  // floor (1781/0.32 at 6%), full reverse revs in D with no
+  // reverse selected. The floor now latches on the reverse pedal
+  // and clears at a stop, so rollback reads idle (creep slip
+  // only, decaying as the car runs away), powered reverse above
+  // is unchanged, and a fresh reverse press after a rollback
+  // re-engages the floor. Physics is untouched: rollback speed
+  // is the same -15.12 km/h cap.
+  const rollBack = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36 });
+  rollBack.engineTempC = 90;
+  for (let i = 0; i < 600; i++)
+    stepVehicle(rollBack, { grade: 0.10 }, 1 / 60);
+  assert.ok(Math.abs(rollBack.speed * 3.6 + 15.12) < 0.05,
+    `rollback speed unchanged ${rollBack.speed * 3.6}`);
+  assert.ok(rollBack.rpm <= 920 && rollBack.engineLoad <= 0.02,
+    `gravity rollback idle ${rollBack.rpm}/${rollBack.engineLoad}`);
+  const roll6 = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36 });
+  roll6.engineTempC = 90;
+  for (let i = 0; i < 600; i++)
+    stepVehicle(roll6, { grade: 0.06 }, 1 / 60);
+  assert.ok(roll6.rpm <= 920 && roll6.engineLoad <= 0.02,
+    `6% rollback idle ${roll6.rpm}/${roll6.engineLoad}`);
+  // Reverse pressed during that rollback is powered reverse again:
+  // the floor returns with the pedal, no cliff the other way.
+  for (let i = 0; i < 60; i++)
+    stepVehicle(rollBack, { grade: 0.10, reverse: 1 }, 1 / 60);
+  assert.ok(rollBack.rpm >= 2250 && rollBack.engineLoad >= 0.49,
+    `reverse after rollback ${rollBack.rpm}/${rollBack.engineLoad}`);
+  // Corrupt latch value never engages the floor by itself.
+  const rollBad = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36 });
+  rollBad.engineTempC = 90; rollBad.reverseEngaged = 'yes';
+  for (let i = 0; i < 600; i++)
+    stepVehicle(rollBad, { grade: 0.10 }, 1 / 60);
+  assert.ok(rollBad.rpm <= 920 && rollBad.engineLoad <= 0.02,
+    `corrupt latch idle ${rollBad.rpm}/${rollBad.engineLoad}`);
   // r295+r298: rpm proportional to speed within the gear, each gear
   // topping at 4100, and restore reads the zero-throttle economy map
   // (gear 2/2050 at 32, 4/2050 at 64, 5/2460 at 96, 3280 at 128).
