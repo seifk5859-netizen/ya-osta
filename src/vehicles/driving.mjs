@@ -87,6 +87,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     creepShow: 0, // smoothed creep slip for rpm/load display 0..1
     droopS: 0, // engagement-droop timer, seconds left (display only)
     revDroopS: 0, // reverse-engagement droop timer (display only)
+    clutchSlip: 0, // manual clutch slip share 0..1 (cost + dashboard)
     reverseEngaged: false, // powered reverse latch for rpm/load floor
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
@@ -130,6 +131,7 @@ export function refuel(v, liters, basePricePerLiter = 0) {
     // car that ran dry holding a grade on creep otherwise
     // read ~1097 rpm / 0.28 on the brake until it decayed.
     v.creepShow = 0; v.engineLoad = 0; v.droopS = 0; v.revDroopS = 0;
+    v.clutchSlip = 0;
   }
   const cost = addedLiters * Math.max(0, finite(basePricePerLiter, 0)) *
     clamp(v.fuelSpec.price_factor, 0.1, 3);
@@ -200,6 +202,7 @@ export function dashboard(v) {
     gear: v.gear,
     rpm: alive ? Math.round(clampOr(v.rpm, 0, 8000, 900)) : 0,
     engineLoad: alive ? clamp01(v.engineLoad) : 0,
+    clutchSlip: alive ? clamp01(v.clutchSlip) : 0,
     fuelFraction: clamp01(v.fuelLiters / tankLiters(v)),
     engineTempC: Math.round(v.engineTempC),
     overheated: v.overheated,
@@ -358,9 +361,50 @@ function substep(v, input, dt) {
   // from a standstill — steep ramps need momentum. Raising the floor
   // enough to climb 20% would make loaded buses launch like cars.
   const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
+  // Manual clutch slip (this slice): pedal drive used to ignore
+  // the engaged gear entirely, so launching in 5th pulled
+  // exactly like 1st (taxi 0-60 in 6.25 s in every gear, 8%
+  // grade climbed in 5th like 1st) and the gear lever was a
+  // speed cap, not a gearbox. Wheel torque scales with the
+  // gear ratio, and this model's gear tops are equal fifths
+  // of top speed (autoSpeedRpm), so the ratio against 1st is
+  // 1/gear at rest. The clutch slips the difference away
+  // until road speed implies ~2200 rpm in that gear (lockup),
+  // where the factor reaches 1 and a rolling gear pulls at
+  // full calibrated power — top speed in 5th does not move.
+  // No stall is added: r156 removed the waiting-in-1st trap
+  // on purpose, so a 5th-gear launch on the flat still moves,
+  // just weakly, and an 8% grade from rest in 5th cannot be
+  // climbed until the driver downshifts. 1st is the calibrated
+  // launch (factor 1, no slip share); neutral, reverse or a
+  // corrupt gear in manual drives nothing forward, however
+  // the pedal is pressed (the host already
+  // gates this; the model contract now says it too). Reverse
+  // keeps its single ratio, unchanged. The slip share feeds
+  // the same fuel/heat/wear cost channels as converter stall
+  // below and rides the dashboard contract; the host does not
+  // paint it yet, and still overrides manual rpm.
+  const manualGear = input.manual && Number.isInteger(v.gear) &&
+      v.gear >= 1 && v.gear <= 5 ? v.gear : 0;
+  const manualTopMs = (p.top_speed_kmh / 3.6) *
+    clamp(v.fuelSpec.power_factor, 0.5, 1.05);
+  const impliedManualRpm = manualGear &&
+      Number.isFinite(manualTopMs) && manualTopMs > 0
+    ? autoSpeedRpm(clamp01(Math.max(v.speed, 0) / manualTopMs),
+        manualGear)
+    : 0;
+  const clutchLockup = clamp01(impliedManualRpm / 2200);
+  const manualDriveFactor = !input.manual ? 1
+    : manualGear
+      ? 1 / manualGear + (1 - 1 / manualGear) * clutchLockup
+      : 0; // neutral, reverse or corrupt gear: no forward drive
+  const clutchSlip = manualGear > 1
+    ? (1 - clutchLockup) * (1 - 1 / manualGear) * throttle : 0;
+  v.clutchSlip = clutchSlip;
   if (driveThrottle > 0) {
     pedalAccel = Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
-      driveThrottle * launchCap, gripAccel * 0.75);
+      driveThrottle * launchCap, gripAccel * 0.75) *
+      manualDriveFactor;
     // Drive torque acts whatever the sign of speed (this slice):
     // throttle while rolling back used to add no drive accel and
     // instead read as an opposing brake below at full brake-pedal
@@ -733,6 +777,9 @@ function substep(v, input, dt) {
       clamp01(1 - speedAbs / Math.max(creepTargetMs, 0.15));
   }
   const stallSlip = Math.max(creepSlip, heldSlip);
+  // One slip cost, whichever coupling is slipping: converter
+  // stall (auto) or clutch slip (manual, above), never both.
+  const slipCost = Math.max(stallSlip, clutchSlip);
   // Opposing S/reverse brakes first, then drives: S at speed is how a
   // player stops. Throttle while rolling backwards is drive torque
   // only (above), never a brake. That braking is applied once, below, together
@@ -982,8 +1029,8 @@ function substep(v, input, dt) {
   // reads idle plus whatever creep slip is really there. Display
   // The same latch now names the gear below: -1 only while
   // powered reverse is engaged, 1st in D on a gravity rollback.
-  // Manual clutch-drag rpm is not modelled (the host overrides
-  // manual rpm).
+  // Manual clutch slip is modelled at the drive term above;
+  // its rpm flare is not (the host overrides manual rpm).
   if (reverse > 0) v.reverseEngaged = true;
   else if (v.speed >= -0.1) v.reverseEngaged = false;
   const revBand = v.reverseEngaged === true
@@ -1042,7 +1089,7 @@ function substep(v, input, dt) {
   // hold: plain idle; throttle against a held brake stalls
   // the same, heldSlip above).
   const idleLitersPerSec = v.fuelLiters > 0
-    ? 0.00017 * (effMass / 1250) * (1 + 1.5 * stallSlip) : 0;
+    ? 0.00017 * (effMass / 1250) * (1 + 1.5 * slipCost) : 0;
   v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist -
     load * 0.0004 * dt - idleLitersPerSec * dt);
   // The substep the tank empties, the display dies with the
@@ -1052,6 +1099,7 @@ function substep(v, input, dt) {
   // refuel() zeroes them again on restart.
   if (v.fuelLiters <= 0) {
     v.engineLoad = 0; v.creepShow = 0; v.droopS = 0; v.revDroopS = 0;
+    v.clutchSlip = 0;
   }
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
@@ -1060,7 +1108,7 @@ function substep(v, input, dt) {
   // grade on creep; settled flat creep adds under +1C.
   // Engine off (empty tank) only cools toward ambient — it never warms up.
   const heatTarget = v.fuelLiters > 0
-    ? 90 + load * 34 + stallSlip * 16 - Math.min(speedAbs, 25) * 1.1
+    ? 90 + load * 34 + slipCost * 16 - Math.min(speedAbs, 25) * 1.1
     : 40;
   v.engineTempC += clamp(heatTarget - v.engineTempC, -1.2 * dt, 0.35 * dt);
   v.engineTempC = clamp(v.engineTempC, 40, 130);
@@ -1078,7 +1126,7 @@ function substep(v, input, dt) {
   // while stalled below the creep target — that is the point:
   // stall work must not get cheaper when the pedal is touched.
   v.wear = clamp01(v.wear + (Math.max(throttle, reverse * 0.5) +
-    stallSlip * 0.35) *
+    slipCost * 0.35) *
     clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
 
   // Automatic gears from speed fraction; rpm is proportional to road
