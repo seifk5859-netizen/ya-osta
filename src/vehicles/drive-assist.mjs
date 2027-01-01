@@ -217,6 +217,29 @@ export function driveBlockReason(s = {}) {
   return null;
 }
 
+/** Painted manual rpm + the over-rev mark (Touha seq1804 #2).
+ *  The host cap formula owns mid/top gear, the model rpm owns the
+ *  launch flare, and the painted needle pins at the 4800 redline —
+ *  but pinning alone hid HOW far past redline a downshift threw
+ *  the engine: measured model rpm is 5117 dropping to 1st at
+ *  40 km/h (+317), 7678 at 60 (+2878), 5120 to 2nd at 80 (+320),
+ *  5377 to 3rd at 126 (+577), and every one of those painted the
+ *  same flat 4800. `over` carries the overshoot magnitude (rpm
+ *  past 4800, rounded to 10 so the cluster text does not jitter
+ *  every frame) for the host to name in the gear line and fill
+ *  the rpm bar solid red. Disengaged (clutch/neutral/reverse)
+ *  the host formula paints alone and over is 0: the model's
+ *  throttle is zero there, so its rpm is not the engine's. */
+export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false } = {}) {
+  const host = Math.max(0, finite(hostRpm));
+  if (!engaged) return { rpm: host, over: 0 };
+  const model = Math.max(0, finite(modelRpm));
+  return {
+    rpm: Math.max(host, Math.min(model, 4800)),
+    over: model > 4800 ? Math.round((model - 4800) / 10) * 10 : 0,
+  };
+}
+
 /** Hunger drain per game second, by actual activity (r156 live:
  *  energy fell 97% -> 68% while standing/waiting). The old flat
  *  0.06%/s drained ~3.6%/min even parked with no passenger, so a
