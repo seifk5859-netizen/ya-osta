@@ -239,8 +239,9 @@ function buildIkResult(o) {
 }
 export function solveArmIK3D(shoulder, target, poleDir = DOWN3, arm = ARM, opts = {}) {
   const sx = sane(shoulder?.x), sy = sane(shoulder?.y), sz = sane(shoulder?.z);
+  const pole332 = (poleDir && typeof poleDir === 'object' && (sane(poleDir.x, 0) || sane(poleDir.y, 0) || sane(poleDir.z, 0))) ? poleDir : DOWN3; /* r332 poleDir null/{} كان يقلب الكوع 358مم عن الافتراضي لأن DOWN3 يعمل مع undefined بس */
   ikCore(sx, sy, sz, sane(target?.x, sx), sane(target?.y, sy), sane(target?.z, sz),
-    sane(poleDir?.x, 0), sane(poleDir?.y, poleDir && typeof poleDir === 'object' && 'y' in poleDir ? -1 : 0), sane(poleDir?.z, 0), arm, opts?.prevElbowDir, IK_TMP); /* r310 poleDir جزئي {z:1} كان يملأ y=-1 خفية فيبعد الكوع 162مم */
+    sane(pole332.x, 0), sane(pole332.y, 'y' in pole332 ? -1 : 0), sane(pole332.z, 0), arm, opts?.prevElbowDir, IK_TMP); /* r310 poleDir جزئي {z:1} كان يملأ y=-1 خفية فيبعد الكوع 162مم */
   return buildIkResult(IK_TMP);
 }
 
@@ -369,7 +370,7 @@ export function createArmSolver(opts = {}) {
           wrist = { x: s.x + rx2 * k2, y: s.y + ry2 * k2, z: s.z + rz2 * k2 }; } }
       // قطب خام هنا: حد سرعة جهة الكوع تحت يدير الانقلاب تدريجيًا، وتمرير السابق كان يجمّده للأبد
       ikCore(s.x, s.y, s.z, sane(wrist.x, s.x), sane(wrist.y, s.y), sane(wrist.z, s.z),
-        sane(poleDir?.x, 0), sane(poleDir?.y, 0), sane(poleDir?.z, 0) /* r319 pole جزئي في الحلال ذي الذاكرة كان يفترض أسفل فيبعد الكوع حتى 47.8مم عن solveArmIK3D */, arm, null, IK_TMP);
+        sane(((poleDir && typeof poleDir === 'object' && (sane(poleDir.x,0)||sane(poleDir.y,0)||sane(poleDir.z,0))) ? poleDir : DOWN3).x, 0), sane(((poleDir && typeof poleDir === 'object' && (sane(poleDir.x,0)||sane(poleDir.y,0)||sane(poleDir.z,0))) ? poleDir : DOWN3).y, 0), sane(((poleDir && typeof poleDir === 'object' && (sane(poleDir.x,0)||sane(poleDir.y,0)||sane(poleDir.z,0))) ? poleDir : DOWN3).z, 0) /* r332 pole null/{} لا يقلب الكوع في الحلال ذي الذاكرة */ /* r319 pole جزئي في الحلال ذي الذاكرة كان يفترض أسفل فيبعد الكوع حتى 47.8مم عن solveArmIK3D */, arm, null, IK_TMP);
       const ik = buildIkResult(IK_TMP);
       wrist = { ...ik.hand }; // r65: كتف اتحرك فجأة لا يمدد الساعد حسابيًا؛ طول العظم يكسب حد السرعة
       if (elbowDir) {
@@ -745,19 +746,20 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
   const lever = 0.27; // قوس ذراع النقلة: المقبض ينزل 10-15مم عند الأطراف لا مستوى أفقي
   knobY = Math.sqrt(Math.max(0.01, lever * lever - knobX * knobX - knobZ * knobZ)) - lever;
   const knobAbs = { x: orgX + knobX, y: orgY + knobY, z: orgZ + knobZ };
+  const knobD332 = Number.isFinite(opts?.knobDiameter) ? Math.min(0.12, Math.max(0.02, opts.knobDiameter)) : 0.045; const palmScale332 = (knobD332 / 2 + 0.004) / 0.021633; const palmY332 = 0.018 * palmScale332, palmZ332 = 0.012 * palmScale332; /* r332 حجم المقبض كان يغيّر انحناء الأصابع بس والكف ثابتة: مقبض 90مم كف مدفونة 23مم ومقبض 20مم كف عائمة */
   const squeeze = (okFrom && okTo && from === to) ? 0 : Math.sin(Math.PI * clamp01(t)); // r69 N→N بلا قبضة نقلة وهمية // قبضة تشد في منتصف النقلة
   return {
     ok: okFrom && okTo, from: okFrom ? from : 'N', to: okTo ? to : 'N',
     knob: knobAbs,
     // r83 يد صلبة: كف على المقبض ورسغ = كف − handDir×0.08 (كان رسغ فوق المقبض فانحراف كف 78مم عن الأساس)
-    hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + 0.018 - GEAR_FD[1] * 0.08, z: knobAbs.z + 0.012 - GEAR_FD[2] * 0.08 }, /* r302 رسغ الفتيس كان مشتقًا من مركز المقبض لا الكف المزاح فالمسافة 64مم لا عقد 80مم */
-    wrist: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + 0.018 - GEAR_FD[1] * 0.08, z: knobAbs.z + 0.012 - GEAR_FD[2] * 0.08 },
+    hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + palmY332 - GEAR_FD[1] * 0.08, z: knobAbs.z + palmZ332 - GEAR_FD[2] * 0.08 }, /* r302 رسغ الفتيس كان مشتقًا من مركز المقبض لا الكف المزاح فالمسافة 64مم لا عقد 80مم */
+    wrist: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + palmY332 - GEAR_FD[1] * 0.08, z: knobAbs.z + palmZ332 - GEAR_FD[2] * 0.08 },
     pose: (() => { const gp = poseFor('gear', { knobDiameter: opts?.knobDiameter }); for (const key of ['index','middle','ring','pinky','thumb']) gp[key] = Math.min(1, gp[key] + 0.05 * squeeze); gp.opposition = Math.min(1, gp.opposition + 0.05 * squeeze); return gp; })(), /* r247 شد النقلة كان يمزج نحو bag الأرخى فيرخي القبضة فعليًا */
     handFrame: (() => { // r83 إطار يد صلبة: palm=wrist+handDir×0.08 بالضبط زي الدركسيون، det=+1
       const F = { x: GEAR_FD[0], y: GEAR_FD[1], z: GEAR_FD[2] }; // أصابع منسدلة للأمام على المقبض
       const P = norm3({ x: 0, y: F.z, z: -F.y }); // كف لأسفل مائل، متعامد مع F
       const T = { x: F.y * P.z - F.z * P.y, y: F.z * P.x - F.x * P.z, z: F.x * P.y - F.y * P.x }; // إبهام جانب المقبض
-      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y + 0.018 - F.y * 0.08, z: knobAbs.z + 0.012 - F.z * 0.08 }, palm: { x: knobAbs.x, y: knobAbs.y + 0.018, z: knobAbs.z + 0.012 }, /* r302 palm=wrist+handDir×0.08 بالضبط */ /* r280 كف الفتيس كانت في مركز المقبض فخط الرسغ يخترقه من مركزه */
+      return { wrist: { x: knobAbs.x - F.x * 0.08, y: knobAbs.y + palmY332 - F.y * 0.08, z: knobAbs.z + palmZ332 - F.z * 0.08 }, palm: { x: knobAbs.x, y: knobAbs.y + palmY332, z: knobAbs.z + palmZ332 }, /* r302 palm=wrist+handDir×0.08 بالضبط */ /* r280 كف الفتيس كانت في مركز المقبض فخط الرسغ يخترقه من مركزه */
         handDir: F, palmNormal: P, fingerDir: F, thumbDir: T }; })(),
     pathLength: totalLen,
     duration: Math.min(0.9, Math.max(0.25, totalLen / 0.45)), // متوسط سرعة يد نقلة 0.45م/ث (الذروة ~1.8× بسلاسة الطرفين)
@@ -800,7 +802,7 @@ export function doorHandleGrip(handle, opts = {}) {
   const h = v3(handle);
   const normal = norm3(v3(o.normal, FWD3), FWD3);
   const up0 = UP3;
-  let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null; if (barDir && o.kind !== 'lever' && barDir.y < 0) barDir = scale3(barDir, -1); /* r324 إشارة barDir للسحب مقنّنة لأعلى فلا قفزة كف 140مم بقلب الإشارة */
+  let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null; if (barDir && o.kind !== 'lever' && (barDir.y < 0 || (barDir.y === 0 && barDir.x < 0))) barDir = scale3(barDir, -1); /* r332 قضيب أفقي بإشارة سالبة كان يقلب الأصابع لتحت */ /* r324 إشارة barDir للسحب مقنّنة لأعلى فلا قفزة كف 140مم بقلب الإشارة */
   let up;
   if (barDir) { up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
@@ -818,7 +820,7 @@ export function doorHandleGrip(handle, opts = {}) {
     : add3(h, add3(scale3(normal, 0.035 - 0.005 * pull), scale3(up, -0.01))); /* r280 أصابع سحب الباب ما كانتش تخطف خلف القضيب أبدًا وتبعد أكثر مع السحب */ // خطاف: كف أمام القضيب وأصابع لأعلى خلفه
   const handDir83 = lever
     ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(barDir, -Math.sin(leverDrop))), scale3(up, -1)) // lensFix148 أصابع تنزل مع الذراع في مستوى الباب
-    : up;
+    : (() => { const raw332 = { x: normal.y * barDir.z - normal.z * barDir.y, y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }; return norm3(raw332, up); /* بلا قلب إشارة عند عمودية القضيب فالرسغ لا يقفز */ })(); /* r332 أصابع باب السحب كانت تتجاهل اتجاه القضيب: يد موازية لقضيب عمودي بدل عبورها له */
   const wrist = add3(palmPt, scale3(handDir83, -0.08));
   const doorK = 0.90 + 0.10 * pull; /* r242 أصابع مقبض الباب كانت 75% معلّقة عند pull=0 ولا تقفل أبدًا */ // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });

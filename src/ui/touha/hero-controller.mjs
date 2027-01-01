@@ -223,9 +223,9 @@ export function createHeroController(opts = {}) {
       inputScratch.z = useTi ? tiZ : kbOk ? kbZ : 0;
       let canRunIn; try { canRunIn = f.canRun; } catch {}
       const canRunNow = canRunIn === undefined || hostBool(canRunIn);
-      if (canRunPrev && !canRunNow) { try { touch?.clearRunLatch?.(); } catch {} } // طاقة خلصت: رجوعها لا يبعث جريًا بلا دوسة
+      if (!canRunNow) { try { touch?.clearRunLatch?.(); } catch {} } /* r332 لاتش جري كان يتعاد تسليحه أثناء منع الجري (موبايل مفتوح/طاقة قليلة) فيبعث جريًا كاملًا لوحده لما المنع يزول بلا دوسة جديدة */ // طاقة خلصت: رجوعها لا يبعث جريًا بلا دوسة
       canRunPrev = canRunNow;
-      inputScratch.run = (useTi ? hostBool(tiRun) : kbRun) && canRunNow; // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
+      inputScratch.run = (hostBool(tiRun) || kbRun) && canRunNow; /* r332 جري هجين: Shift مع اتجاه لمس كان يموت لأن الجري مربوط بمصدر الاتجاه الغالب بس */ // بوابة جوع واحدة: جري لمس لا يتجاوزها // جري من مصدر الاتجاه بس، لا لاتش لمس يفرض جري كيبورد
       const wasHit = !!hero._hitLatch;
       let colIn, dynIn, surfIn; try { colIn = f.colliders; } catch {} try { dynIn = f.dynamicColliders; } catch {} try { surfIn = f.surface; } catch {}
       const r = stepHero(hero, inputScratch, dt, colIn ?? [], dynIn ?? []);

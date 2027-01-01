@@ -87,7 +87,7 @@ export function mountTouhaSlice(opts = {}) {
     for (const sig of [...seenOfferEvents]) { try { const [k, id] = JSON.parse(sig);
       if (k === off.kind && String(id) === String(nid)) seenOfferEvents.delete(sig); } catch {} } };
 
-  let destroyed = false, paused = false, hostPaused = false, lastRejectSig = ''; let applyPausedRef = null; // مصدر حقيقة واحد للبوز: نية المضيف × موبايل مقفول
+  let destroyed = false, paused = false, hostPaused = false, lastRejectSig = ''; let applyPausedRef = null; let hostStale332 = false; /* r332 علم stale واحد لبوابة اللمس والبطل */ // مصدر حقيقة واحد للبوز: نية المضيف × موبايل مقفول
   const adoptedTouch = !!(hostTouch && safe(() => hostTouch.ok));
   const dupUi330 = ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina']
     .some(id => safe(() => doc.getElementById?.(id))); /* r330 واجهة أجنبية قبل تركيب اللمس: لمسنا نفسه لا يعد تكرارًا */
@@ -110,8 +110,8 @@ export function mountTouhaSlice(opts = {}) {
     if (adoptedTouch && subscribedTouch.has(touch)) { touchWarning = touchWarning ?? 'adopted_touch_already_subscribed'; return; } // نسخة تانية على نفس اللمس لا تزدوج
     if (adoptedTouch) { subscribedTouch.add(touch); ownsSubscription = true; }
     if (adoptedTouch && (onInput || onAction || onLook) && typeof safe(() => touch.addCallbacks) === 'function')
-      try { unsubTouch = touch.addCallbacks({ onInput: onInput ? i => { if (!destroyed) safe(() => onInput(i)); } : null, onLook: onLook ? l => { if (!destroyed) safe(() => onLook(l)); } : null,
-        onAction: onAction ? a => { if (!destroyed) safe(() => onAction(a, 'touch')); } : null }) ?? null; } // r67 فشل إلغاء اشتراك: callbacks لا تعيش بعد destroy ولا تتضاعف
+      try { unsubTouch = touch.addCallbacks({ onInput: onInput ? i => { if (!destroyed && !hostStale332) safe(() => onInput(i)); } : null, onLook: onLook ? l => { if (!destroyed && !hostStale332) safe(() => onLook(l)); } : null, /* r332 بوابة stale واحدة: لمس تبويب قديم كان يسوق خلف طبقة stale */
+        onAction: onAction ? a => { if (!destroyed && !hostStale332) safe(() => onAction(a, 'touch')); } : null }) ?? null; /* r332 */ } // r67 فشل إلغاء اشتراك: callbacks لا تعيش بعد destroy ولا تتضاعف
       catch { unsubTouch = null; touchWarning = 'adopted_touch_addCallbacks_failed'; } }; // رمي اشتراك لا موت صامت بلا تحذير
   if (adoptedTouch && (onInput || onAction || onLook)) {
     if (typeof safe(() => touch.addCallbacks) !== 'function')
@@ -209,8 +209,8 @@ export function mountTouhaSlice(opts = {}) {
       if (adoptedOrig && fallbackTouched) { if (adoptedOrig.mode !== undefined) safe(() => touch.setMode?.(adoptedOrig.mode)); if (adoptedOrig.enabled !== undefined) safe(() => touch.setEnabled?.(adoptedOrig.enabled)); } destroyTouch(); },
   }); };
 
-  if (!game || typeof game !== 'object') { subscribeTouch();
-    return fallback(touchOk ? 'touch_only_no_game' : 'no_game_no_touch'); }
+  if (!game || typeof game !== 'object') { const dupTouchOnly332 = !adoptedTouch && ['touha-drive','touha-look'].some(id => safe(() => doc.getElementById?.(id))); subscribeTouch();
+    return fallback(touchOk ? 'touch_only_no_game' : 'no_game_no_touch', dupTouchOnly332); } /* r332 تركيب touch-only مكرر كان غير inert فيمسح بطارية/عروض النسخة الحية */
 
   const dupDoc = dupUi330; /* r330 dupDoc كان يلتقط touha-drive/touha-look من لمس الشريحة نفسه فheroCtl.touch=null دائمًا والمشي باللمس ميت */ /* r324 لمس-فقط ثم شريحة كاملة كان ينجح كاذبًا واللمس القديم حي بلا بوابة */
   const heroCtl = createHeroController({ touch: touchOk && !dupDoc ? touch : null });
@@ -377,7 +377,7 @@ export function mountTouhaSlice(opts = {}) {
         try { touha.syncAudio(audioFrame); } catch {} } // كائن صوت واحد معاد استعماله؛ هوا سرعة فوق شارع أساسي، وصريح المضيف يكسب
       if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // r66 callback بعد sync لا يخطو بالبطل مرتين
       let heroResult = null;
-      if (fr.hero && typeof fr.hero === 'object') {
+      if (fr.hero && typeof fr.hero === 'object' && !hostStale332) { /* r332 خطوة بطل أثناء stale كانت تحرّك البطل في تبويب ميت */
         for (const k of HERO_KEYS) try { heroIn[k] = fr.hero[k]; } catch { heroIn[k] = undefined; } // getter رامٍ في hero لا يبتلع خطوة البطل كلها
         heroIn.surface = heroIn.surface ?? fr.surface; heroIn.phone = touha.phone;
         heroIn.sway = heroIn.sway ?? fr.sway; heroIn.bar = heroIn.bar ?? fr.bar; heroIn.lean = heroIn.lean ?? fr.lean; heroIn.steer = heroIn.steer ?? fr.steer;
@@ -414,7 +414,7 @@ export function mountTouhaSlice(opts = {}) {
     cancelJob: () => { const r = touha.cancelJob(); if (r?.ok) forgetOffer(r.offer); return r; },
     setJobStage: (s, opts) => { const before = touha.phone?.activeJob; const r = touha.setJobStage(s, opts);
       if (r?.ok && (s === 'done' || s === 'cancelled')) forgetOffer(before); return r; /* lensFix151 نسيان توقيع قبل نجاح الإنهاء يفتح قبولًا مزدوجًا */ }, // id معاد استعماله بعد الإنهاء يعيش
-    ledger: (label, delta, opts) => touha.ledger(label, delta, opts), setHostStale: v => touha.setHostStale?.(v) ?? false, get hostStale() { return !!touha.hostStale; },
+    ledger: (label, delta, opts) => touha.ledger(label, delta, opts), setHostStale: v => { const r332 = touha.setHostStale?.(v) ?? false; hostStale332 = !!touha.hostStale; return r332; }, get hostStale() { return !!touha.hostStale; }, /* r332 */
     restoreJob: job => { const live = touha.phone?.activeJob; const jid = safe(() => job?.id), jkind = safe(() => job?.kind); if (job && jid !== undefined && !(live && phoneOfferId(jid) !== null && String(live.id) === String(phoneOfferId(jid)))) forgetOffer({ kind: normalizeKind(jkind), id: jid }); return touha.restoreJob(job); }, // إلغاء ثانٍ لنفس id مستعاد يصل المضيف
     get settings() { return touha.settings; },
     setSettings: p2 => touha.setSettings(p2),

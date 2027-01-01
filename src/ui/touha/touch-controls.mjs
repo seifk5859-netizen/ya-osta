@@ -124,6 +124,13 @@ export const TOUCH_CONTROLS_CSS = `
 #touha-drive button[data-action=interact]{background:rgba(0,131,143,.5);border-color:#4dd0e1;border-radius:28px}
 #touha-drive button[data-action=run]{background:rgba(0,105,92,.5);border-color:#4db6ac}
 #touha-drive button.td-idle{opacity:.45;border-style:dashed}
+@media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){/* r332 قاعدة 568 كانت ميتة بالكاسكيد: قاعدة max-width640 اللاحقة ترفع العنقود bottom116 وقاعدة الأساس تعيد الأزرار 68/88 فالعنقودان يركبان اللوحة والبانر والمثبت والعداد */
+ #touha-drive{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding-left:calc(84px + env(safe-area-inset-left,0px));padding-right:calc(80px + env(safe-area-inset-right,0px))}
+ #touha-drive button{width:calc(56px*var(--td-scale,1));height:calc(56px*var(--td-scale,1))}
+ #touha-drive button.td-small{width:calc(48px*var(--td-scale,1));height:calc(48px*var(--td-scale,1))}
+ #touha-drive button[data-action=gas]{height:calc(72px*var(--td-scale,1))}
+ #touha-drive button[data-action=brake]{height:calc(64px*var(--td-scale,1))}}
+@media (min-width:641px) and (max-width:899px){#touha-drive{padding-left:calc(146px + env(safe-area-inset-left,0px))}} /* r332 عداد تابلت 124px ينتهي 138 وحشو العنقود 126 كان يركبه 12px */
 #touha-drive button.td-on{transform:scale(.94);background:#ffb300;color:#1a1200;text-shadow:none;box-shadow:0 0 0 3px #ffd54f,0 0 18px rgba(255,179,0,.8)}
 #touha-drive button[data-action=gas].td-on{background:#2e7d32;color:#fff;box-shadow:0 0 0 3px #a5d6a7,0 0 18px rgba(46,125,50,.9)}
 #touha-drive button[data-action=brake].td-on{background:#c62828;color:#fff;box-shadow:0 0 0 3px #ffcdd2,0 0 18px rgba(198,40,40,.9)}
@@ -481,8 +488,7 @@ export function reduceTouchEvent(state, ev = {}) {
       state.lastSteer = Math.sign(e.value) || state.lastSteer;
     } else e.anchorDx = anchor;
     return state; } // دوسة عادية كاملة، سحب 64px للنص صفر و128 للعكس
-  if (type === 'wheelDown') { const w = state.wheel;
-    if (w.pointer !== null && !samePid(w.pointer, pointerId)) return state;
+  if (type === 'wheelDown') { const w = state.wheel; /* r332 رفع طارة ضائع كان يعلّق التوجيه لفة كاملة للأبد وإصبع جديد مرفوض وأزرار التوجيه ميتة: تسليم الطارة لإصبع جديد */
     clearPointer(state, pointerId); state.active.delete(pointerId); for (const k of EDGE) state.slideEdge[k]?.delete(pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); /* r330 إعادة استعمال pointerId بعد رفع ضائع كانت تخلط الطارة بالدواسة */ // إصبع طارة واحد، والدواسات بإصبع تاني شغالة
     const start264 = deriveDriveInput(state).steer; w.pointer = pointerId; w.startX = Number.isFinite(ev.x) ? ev.x : 0; w.value = start264; w.startValue = start264; return state; } /* r264 إسناد w.pointer قبل الاشتقاق كان يصفّر توجيه زر ممسوك لحظيًا ثم يقفز عند رفع الطارة */ // r220 سحب طارة كان يبدأ من قيمة قديمة فيقفز التوجيه من -1 إلى +0.09 بسحب 8px
   if (type === 'wheelDrag') { const w = state.wheel;
@@ -578,7 +584,7 @@ export function reduceTouchEvent(state, ev = {}) {
 // held pointers carry over. Mode-only state does not: clutch (hidden
 // on foot), run latch, edge buttons and steer drag are cleared, and
 // the handbrake latch (parking state) is preserved as before.
-export function reduceModeSwitch(state) {
+export function reduceModeSwitch(state, toDrive332 = false) { /* r332 اتجاه التبديل: ركوب غير نزول */
   if (!state?.held || !state?.edge) return state;
   /* r208 إصبع على جري يركب فيصير فوق خانة فرامل يد: حركة صغيرة كانت تشدها بلا دوسة؛ ميت حتى الرفع */
   if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set();
@@ -586,7 +592,7 @@ export function reduceModeSwitch(state) {
   for (const k of EDGE) for (const pid of state.edge[k] ?? []) state.deadUntilUp208.add(pid); // r220 إصبع غيار/كلاكس نازل كان يتحول لجري بعد النزول من العربية بالانزلاق
   for (const k of EDGE) for (const pid of state.slideEdge?.[k] ?? []) state.deadUntilUp208.add(pid); /* r300 إصبع slideEdge كان يسوق بلا دوسة جديدة بعد تبديل الوضع */
   for (const pid of state.greyInteractPids300 ?? []) state.deadUntilUp208.add(pid);
-  { const shared310 = new Set(); for (const k of ['gas','brake','left','right']) for (const pid of state.held[k] ?? []) shared310.add(pid); for (const pid of state.active ?? []) if (!shared310.has(pid)) state.deadUntilUp208.add(pid); } /* r310 إصبع active-only كان ينجو من تبديل الوضع ويفعّل زر الوضع الجديد بالانزلاق */
+  { const shared310 = new Set(); for (const k of ['gas','brake','left','right']) for (const pid of state.held[k] ?? []) shared310.add(pid); for (const pid of state.active ?? []) if (!shared310.has(pid)) state.deadUntilUp208.add(pid); if (toDrive332) { for (const pid of shared310) state.deadUntilUp208.add(pid); for (const k of ['gas','brake','left','right']) state.held[k]?.clear(); } } /* r332 ركوب وإصبع مشي نازل كان ينطلق بنزين/ريفرس/لفة فورًا بلا دوسة جديدة: الحفظ للاتجاهين كان لاتجاه النزول بس */ /* r310 إصبع active-only كان ينجو من تبديل الوضع ويفعّل زر الوضع الجديد بالانزلاق */
   for (const k of ['clutch', 'run', 'handbrake']) state.held[k]?.clear();
   for (const k of EDGE) state.edge[k]?.clear();
   for (const k of EDGE) state.slideEdge?.[k]?.clear();
@@ -855,7 +861,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed) return;
-      if (e.isTrusted === false && !rescue326.has(e)) return; /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r280 اصطناعي كان محجوبًا عند down بس: رفع/حركة اصطناعية تحرر بنزينًا حقيقيًا ومسافة اصطناعية تشغله */ /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
+      if (e.isTrusted === false && !rescue326.delete(e)) return; /* r332 علامة إنقاذ كانت قابلة لإعادة الإرسال فتدوس الزر تاني بلا إصبع: تستهلك مرة واحدة */ /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r280 اصطناعي كان محجوبًا عند down بس: رفع/حركة اصطناعية تحرر بنزينًا حقيقيًا ومسافة اصطناعية تشغله */ /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
@@ -874,8 +880,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
-      if (e.isTrusted === false && !rescue326.has(e)) return; /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
-      if (e.isTrusted === false && !rescue326.has(e)) return; /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
+      if (e.isTrusted === false && !rescue326.delete(e)) return; /* r332 علامة إنقاذ كانت قابلة لإعادة الإرسال فتدوس الزر تاني بلا إصبع: تستهلك مرة واحدة */ /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
+      if (e.isTrusted === false && !rescue326.delete(e)) return; /* r332 علامة إنقاذ كانت قابلة لإعادة الإرسال فتدوس الزر تاني بلا إصبع: تستهلك مرة واحدة */ /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted && state.active.has(e.pointerId ?? 0)) { reduce('up', e.pointerId ?? 0, kind); emit(); } return; } /* r241 رفع ماوس ضائع بره النافذة كان يعلّق البنزين؛ حدث حقيقي بلا ضغط = تحرير، والاصطناعي متجاهَل */ /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
@@ -1119,7 +1125,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     setMode(m) { if (m !== 'foot' && m !== 'drive') return mode; // وضع فاسد لا يقلب قيادة صامتًا ولا يصفّر إدخالًا
       const next = m;
       if (destroyed || next === mode) return mode; // مزامنة دورية لا تقطع قيادة شغالة
-      mode = next; state.greyInteractPids300 = [...greyInteractPids.keys()]; greyInteractPids.clear(); /* r300 إصبع رمادي كان يسوق بعد تبديل الوضع بلا دوسة جديدة */ reduceModeSwitch(state); delete state.greyInteractPids300; applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
+      mode = next; state.greyInteractPids300 = [...greyInteractPids.keys()]; greyInteractPids.clear(); /* r300 إصبع رمادي كان يسوق بعد تبديل الوضع بلا دوسة جديدة */ reduceModeSwitch(state, next === 'drive'); delete state.greyInteractPids300; /* r332 */ applyMode(); emit(); return mode; }, // إصبع لسه نازل على بنزين/قدام لا يموت بتبديل الوضع (r156 مشي سرعة0)
     get mode() { return mode; },
     setInteract(ctx) { if (destroyed) return false; // نداء كل فريم آمن مخنوق: لا كتابة DOM بلا تغيير
       if (ctx !== null && ctx === lastFrozenCtx) return false; // نفس المرجع المجمد = نفس السياق حتمًا
