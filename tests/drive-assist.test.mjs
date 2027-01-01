@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
+import { sequentialShift, driveBlockReason, rpmPaint, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
@@ -2632,4 +2632,28 @@ test('launch hint while rolling: one gear down, never drop to 1st at speed', () 
   // Handbrake priority over the hint, like the brake pedal.
   assert.match(driveBlockReason({ ...base, gear: 5, clutchSlip: 0.7,
     speed: 0, handbrake: true }).text, /فرامل اليد/);
+});
+
+test('over-rev mark: pinned at 4800 but the overshoot is named, not hidden', () => {
+  // Measured model rpm on downshifts (probe 2027-01-01 09:04):
+  // 1st at 40 km/h 5117, 1st at 60 7678, 2nd at 80 5120, 3rd at 126 5377.
+  for (const [model, over] of [[5117, 320], [7678, 2880], [5120, 320], [5377, 580]]) {
+    const paint = rpmPaint({ hostRpm: 4300, modelRpm: model, engaged: true });
+    assert.equal(paint.rpm, 4800, `model ${model} pins at redline`);
+    assert.equal(paint.over, over, `model ${model} overshoot named`);
+  }
+  // Under redline: flare/host max as before, no mark.
+  assert.deepEqual(rpmPaint({ hostRpm: 1400, modelRpm: 3080, engaged: true }),
+    { rpm: 3080, over: 0 });
+  assert.deepEqual(rpmPaint({ hostRpm: 4300, modelRpm: 3900, engaged: true }),
+    { rpm: 4300, over: 0 });
+  assert.deepEqual(rpmPaint({ hostRpm: 4800, modelRpm: 4800, engaged: true }),
+    { rpm: 4800, over: 0 }, 'at redline is not over it');
+  // Disengaged: host formula alone, model rpm is not the engine's.
+  assert.deepEqual(rpmPaint({ hostRpm: 3500, modelRpm: 7678, engaged: false }),
+    { rpm: 3500, over: 0 });
+  // Corrupt inputs fail closed, never NaN into the cluster.
+  assert.deepEqual(rpmPaint({ hostRpm: NaN, modelRpm: Infinity, engaged: true }),
+    { rpm: 0, over: 0 });
+  assert.deepEqual(rpmPaint(), { rpm: 0, over: 0 });
 });
