@@ -2522,3 +2522,53 @@ test('manual clutch slip: gear torque, lockup, slip cost', () => {
   assert.ok(held5.fuelLiters < held1.fuelLiters - 0.005,
     `slip fuel ${held5.fuelLiters} vs ${held1.fuelLiters}`);
 });
+
+test('manual clutch-slip rpm flare: needle tells the gear', () => {
+  const rest = (gear, throttle = 1) => {
+    const v = freshCar(40); v.gear = gear;
+    stepVehicle(v, { throttle, manual: true }, 1 / 60);
+    return v;
+  };
+  // Rest full-throttle used to read 2200 in every gear while
+  // slip ran 0 -> 0.8; now 1st is unchanged and higher gears
+  // flare with the slip share.
+  assert.equal(rest(1).rpm, 2200, '1st unchanged');
+  assert.equal(rest(2).rpm, 2750, '2nd flares');
+  assert.equal(rest(5).rpm, 3080, '5th flares most');
+  assert.ok(rest(3).rpm > rest(2).rpm &&
+    rest(4).rpm > rest(3).rpm && rest(5).rpm > rest(4).rpm,
+    'flare rises with gear');
+  // Light pedals flare less (share carries throttle);
+  // neutral and auto do not move.
+  assert.equal(rest(5, 0.5).rpm, 1990, 'half pedal, half share');
+  assert.equal(rest(5, 0.2).rpm, 1336, 'light pedal, small flare');
+  assert.equal(rest(0).rpm, 2200, 'neutral unchanged');
+  const auto = freshCar(40);
+  stepVehicle(auto, { throttle: 1 }, 1 / 60);
+  assert.equal(auto.rpm, 2200, 'auto unchanged');
+  // A 5th-gear launch no longer sits flat: rpm decays with
+  // the slip share as the clutch bites, and at lockup
+  // (90 km/h) the flare is spent, rpm back to speed-owned.
+  const launch = freshCar(40); const seen = [];
+  for (let i = 0; i < 60 * 15; i++) {
+    launch.gear = 5;
+    stepVehicle(launch, { throttle: 1, manual: true }, 1 / 60);
+    if (i === 0 || i === 60 * 5 - 1 || i === 60 * 15 - 1)
+      seen.push(launch.rpm);
+  }
+  assert.deepEqual(seen, [3080, 2976, 2551],
+    `5th launch rpm decays with slip ${seen}`);
+  const locked = freshCar(40); locked.speed = 90 / 3.6;
+  locked.gear = 5;
+  stepVehicle(locked, { throttle: 1, manual: true }, 1 / 60);
+  assert.equal(locked.clutchSlip, 0, 'no slip at lockup');
+  assert.equal(locked.rpm, 2660, 'lockup rpm speed-owned');
+  // Display/audio only: launch physics is the pre-slice one.
+  const five = freshCar(40);
+  for (let i = 0; i < 60 * 5; i++) {
+    five.gear = 5;
+    stepVehicle(five, { throttle: 1, manual: true }, 1 / 60);
+  }
+  assert.ok(Math.abs(five.speed * 3.6 - 10.2) < 0.2,
+    `5th physics untouched ${five.speed * 3.6}`);
+});
