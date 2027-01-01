@@ -727,9 +727,15 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.parkedPlateY[0] > city.stats.parkedPanelY[0] &&
     city.stats.parkedPlateY[1] < city.stats.parkedPanelY[1],
     'لوحة الأرقام جوه اللوحة فوق الإكصدام');
+  // df: نمرة مصرية: 3 أرقام + 3 حروف عربية منفصلة لكل تنويعة
   assert.deepEqual(city.stats.parkedPlateDigits,
-    ['7315', '2084', '9642', '5179']);
+    ['731', '208', '964', '517']);
   assert.equal(new Set(city.stats.parkedPlateDigits).size, 4);
+  assert.deepEqual(city.stats.parkedPlateLetters,
+    [['ن', 'ص', 'ر'], ['ق', 'ا', 'ه'], ['س', 'ي', 'ف'], ['ع', 'ي', 'ن']]);
+  for (const letters of city.stats.parkedPlateLetters) {
+    assert.equal(letters.length, 3);
+    for (const ch of letters) assert.match(ch, /^[\u0621-\u064A]$/); }
   // cw (نقد توحة seq1628): الفوانيس انفصلت في شريط علوي
   // غير مصبوغ فالصبغة رجعت أقوى (.30+.70) والمحيط شبه
   // أبيض في الأطلس: البيضا بيضا والسودا داكنة والزرقا زرقا
