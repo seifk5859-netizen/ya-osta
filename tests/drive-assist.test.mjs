@@ -1501,6 +1501,83 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     assert.ok(Math.abs(rollbackAccel(-0.55, input) -
       rollbackAccel(-1.2, input)) < 0.02, `${name} gets no rollback creep`);
   }
+  // Creep heat/wear, both directions: a hot or worn engine used
+  // to creep exactly like a healthy one (flat 5.889 km/h at 10 s, held
+  // 5%), and holding 5% on creep for 120 s cost no heat, wear
+  // or fuel beyond brake-hold idle. Now creepHealth cuts creep
+  // continuously from 110C and with wear, and converter slip
+  // heats/wears/burns while holding a grade.
+  const sickCreep = (opts, grade, secs = 10) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, ...opts });
+    let min = 0;
+    for (let i = 0; i < secs * 60; i++) {
+      stepVehicle(v, { grade }, 1 / 60);
+      min = Math.min(min, v.speed * 3.6);
+    }
+    return { v, kmh: v.speed * 3.6, min };
+  };
+  assert.equal(sickCreep({ engineTempC: 120 }, 0.04).min, 0,
+    'hot 120C creep still holds 4%');
+  assert.ok(sickCreep({ engineTempC: 120 }, 0.05).kmh < -3,
+    'hot 120C creep rolls back on 5%');
+  assert.equal(sickCreep({ wear: 1 }, 0.04).min, 0,
+    'worn creep still holds 4%');
+  assert.ok(sickCreep({ wear: 1 }, 0.05).kmh < -5,
+    'worn creep rolls back on 5% (wear does not cool off)');
+  const hotWorn4 = sickCreep({ engineTempC: 120, wear: 1 }, 0.04, 30);
+  assert.ok(hotWorn4.min < -0.2 && hotWorn4.min > -1 &&
+    hotWorn4.kmh === 0,
+    `hot+worn sags on 4% then recovers as it cools ${hotWorn4.min}`);
+  assert.ok(sickCreep({ wear: 1 }, 0, 30).kmh <
+    sickCreep({}, 0, 30).kmh - 0.2,
+    'worn flat creep settles slower than healthy');
+  // No cliff at the 110C onset or the 115C overheated flag:
+  // one-step accel on 5% moves smoothly with temperature.
+  const tempAccel = (t) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, engineTempC: t });
+    v.creepRamp = 1;
+    stepVehicle(v, { grade: 0.05 }, 1 / 60);
+    return v.accel;
+  };
+  assert.ok(Math.abs(tempAccel(111) - tempAccel(110)) < 0.01 &&
+    Math.abs(tempAccel(116) - tempAccel(115)) < 0.01,
+    'creep health is continuous in temperature, no 115C cliff');
+  // Slip cost: 120 s holding 5% on creep vs on the brake.
+  const creepHold120 = sickCreep({ engineTempC: 90 }, 0.05, 120).v;
+  const brakeHold120 = (() => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, engineTempC: 90 });
+    for (let i = 0; i < 120 * 60; i++)
+      stepVehicle(v, { grade: 0.05, brake: 0.8 }, 1 / 60);
+    return v;
+  })();
+  assert.equal(creepHold120.speed, 0, 'healthy creep holds 5% for 120 s');
+  assert.ok(creepHold120.engineTempC > 103 &&
+    creepHold120.engineTempC < 110,
+    `creep hold warms toward 106C, under health onset ${creepHold120.engineTempC}`);
+  assert.equal(brakeHold120.engineTempC, 90,
+    'brake hold stays at idle temp');
+  assert.ok(creepHold120.wear > 0.004 && creepHold120.wear < 0.006,
+    `creep hold wears ~0.005 in 120 s ${creepHold120.wear}`);
+  assert.equal(brakeHold120.wear, 0, 'brake hold wears nothing');
+  assert.ok(30 - creepHold120.fuelLiters >
+    2 * (30 - brakeHold120.fuelLiters),
+    'governor fuel: creep hold burns over 2x brake-hold idle');
+  // Settled flat creep is low-slip: it must not cook or wear
+  // like a grade hold.
+  const flat120 = sickCreep({ engineTempC: 90 }, 0, 120).v;
+  assert.ok(flat120.engineTempC < 92 && flat120.wear < 0.001,
+    `flat creep stays cool, temp ${flat120.engineTempC} wear ${flat120.wear}`);
+  // NaN temp/wear sanitize to healthy creep, never NaN.
+  const corruptSick = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 30 });
+  corruptSick.engineTempC = NaN; corruptSick.wear = NaN;
+  corruptSick.creepRamp = 1;
+  stepVehicle(corruptSick, { grade: 0.05 }, 1 / 60);
+  assert.ok(Number.isFinite(corruptSick.accel) &&
+    corruptSick.speed === 0, 'NaN temp/wear still holds 5%');
   // Ramp resets on any interruption, not decays: one ped-hold frame
   // after full engagement leaves the next release at frame zero.
   const flicker310 = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
