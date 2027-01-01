@@ -2664,17 +2664,29 @@ test('rpm needle inertia: shift pulse no longer collapses to idle', () => {
   // 4698 -> 900 in one frame, then +2346 on re-engage.
   const pulse = rpmPaint({ hostRpm: 900, modelRpm: 2171, engaged: false,
     prevRpm: 4698, dt: F });
-  assert.equal(pulse.rpm, 4698 - Math.round(2200 * F),
-    'one disengaged frame sheds only 2200 rpm/s worth');
-  // Whole 0.3 s pulse: lands near 4038, not idle.
+  // Touha seq1849: flat 2200 rpm/s kept the needle >3900 for
+  // the whole pulse, hiding the disengagement. Free decay is
+  // exponential (tau 0.38 s): first frame sheds ~163, still
+  // nowhere near the old 3798 one-frame collapse.
+  assert.equal(pulse.rpm,
+    Math.round(4698 - 3798 * (1 - Math.exp(-F / 0.38))),
+    'one disengaged frame decays exponentially');
+  // Whole 0.3 s pulse: lands ~2625, below the re-engage
+  // target, so the clutch visibly pulls the needle back up.
   let rpm = 4698;
   for (let i = 0; i < 18; i++)
     rpm = rpmPaint({ hostRpm: 900, engaged: false, prevRpm: rpm, dt: F }).rpm;
-  assert.ok(rpm > 3900 && rpm < 4150, `pulse end ${rpm}`);
-  // Re-engage in 2nd (target 3246): falls at 3500/s, no step.
+  assert.ok(rpm > 2550 && rpm < 2700, `pulse end ${rpm}`);
+  assert.ok(rpm < 3246, 'pulse end below landing, disengagement shows');
+  // Re-engage in 2nd (target 3246): rises at 6000/s, no step.
   const land = rpmPaint({ hostRpm: 3246, modelRpm: 2479, engaged: true,
     prevRpm: rpm, dt: F });
-  assert.equal(land.rpm, rpm - Math.round(3500 * F));
+  assert.equal(land.rpm, rpm + 100);
+  // Small disengaged gap (clutch-in, gas held): the 2200 rpm/s
+  // floor still settles it instead of an asymptotic hang.
+  assert.equal(rpmPaint({ hostRpm: 3500, engaged: false,
+    prevRpm: 4081, dt: F }).rpm, 4081 - Math.round(2200 * F),
+    'small gap keeps the linear floor');
   // Lift-off: host +500 bonus vanishes, needle settles ~0.15 s.
   const lift = rpmPaint({ hostRpm: 3329, modelRpm: 2801, engaged: true,
     prevRpm: 3832, dt: F });
@@ -2697,7 +2709,9 @@ test('rpm needle inertia: shift pulse no longer collapses to idle', () => {
     prevRpm: 4698, dt: NaN }), { rpm: 900, over: 0 });
   assert.deepEqual(rpmPaint({ hostRpm: 900, engaged: false,
     prevRpm: NaN, dt: F }), { rpm: 900, over: 0 });
-  // A long hitch is capped at 0.25 s of slew, not a teleport to idle.
+  // A long hitch is capped at 0.25 s of decay, not a teleport
+  // to idle: 4698 -> ~2865, still well above the 900 target.
   assert.equal(rpmPaint({ hostRpm: 900, engaged: false,
-    prevRpm: 4698, dt: 3 }).rpm, 4698 - 550);
+    prevRpm: 4698, dt: 3 }).rpm,
+    Math.round(4698 - 3798 * (1 - Math.exp(-0.25 / 0.38))));
 });
