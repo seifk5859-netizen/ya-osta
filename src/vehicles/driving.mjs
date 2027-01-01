@@ -383,7 +383,8 @@ function substep(v, input, dt) {
   // keeps its single ratio, unchanged. The slip share feeds
   // the same fuel/heat/wear cost channels as converter stall
   // below and rides the dashboard contract; the host does not
-  // paint it yet, and still overrides manual rpm.
+  // paint it yet, and still overrides manual rpm (the flare
+  // below is in the model contract; the host needle is not).
   const manualGear = input.manual && Number.isInteger(v.gear) &&
       v.gear >= 1 && v.gear <= 5 ? v.gear : 0;
   const manualTopMs = (p.top_speed_kmh / 3.6) *
@@ -1029,8 +1030,9 @@ function substep(v, input, dt) {
   // reads idle plus whatever creep slip is really there. Display
   // The same latch now names the gear below: -1 only while
   // powered reverse is engaged, 1st in D on a gravity rollback.
-  // Manual clutch slip is modelled at the drive term above;
-  // its rpm flare is not (the host overrides manual rpm).
+  // Manual clutch slip is modelled at the drive term above
+  // and flares rpm at the rpm calc below; the host still
+  // overrides manual rpm, so its needle does not show it.
   if (reverse > 0) v.reverseEngaged = true;
   else if (v.speed >= -0.1) v.reverseEngaged = false;
   const revBand = v.reverseEngaged === true
@@ -1271,8 +1273,28 @@ function substep(v, input, dt) {
   const revDroop = v.revDroopS > 0
     ? droopAmpFor(-grade) * clamp01(1 - rawReverse / 0.25) *
       Math.sin(Math.PI * clamp01(1 - v.revDroopS / 0.45)) : 0;
+  // Clutch-slip flare (this slice): the pedal floor read the
+  // same 2200 at rest in every manual gear while the slip
+  // share above ran 0 in 1st to 0.8 in 5th, and a 5th-gear
+  // launch sat flat at 2200 for 15 s while slip decayed
+  // 0.80 -> 0.32 — the needle could not tell a clean 1st
+  // launch from a clutch being cooked in 5th, though fuel,
+  // heat and wear already charged for it. A slipping clutch
+  // lets the engine rev above what the wheels imply, so the
+  // pedal floor gains clutchSlip * 1100: rest full-throttle
+  // 2200 in 1st (unchanged), 2750 in 2nd, 3080 in 5th, and
+  // the flare decays with the slip share to nothing at
+  // lockup, where speedRpm owns the needle again. Light
+  // pedals flare less because the share already carries
+  // throttle. Display/audio only: drive, fuel, heat and
+  // wear keep the terms above, no double count. Auto,
+  // neutral and reverse have no slip share and do not move.
+  // Still open: the host overrides manual rpm and does not
+  // paint clutchSlip, so this reaches dashboard()/audio
+  // consumers, not the live needle yet.
   v.rpm = v.fuelLiters > 0
-    ? Math.round(Math.max(700, Math.max(900 + throttle * 1300,
+    ? Math.round(Math.max(700, Math.max(
+        900 + throttle * 1300 + clutchSlip * 1100,
         speedRpm + slip,
         900 + Math.max(reverse, revBand) * 1400,
         900 + creepShow * 200) - Math.max(droop, revDroop)))
