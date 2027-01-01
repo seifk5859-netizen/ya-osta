@@ -1143,13 +1143,35 @@ function substep(v, input, dt) {
   // gated on stallActive so a handbrake/creepHold/manual
   // press mid-dip unloads at once instead of dipping under a
   // hold that declares plain idle. The 700 floor is a stall
-  // guard no healthy path reaches (base >= 900, droop <= 110).
-  // Still open: one amplitude for every class (a diesel
-  // microbus droops less, a worn taxi more), no droop on
+  // guard no healthy path reaches (base >= 900, droop <= 150).
+  // Droop depth (this slice): one amplitude for every state
+  // dipped exactly 805 on the flat, on a 5% grade, loaded,
+  // worn, hot and on weak fuel alike — the needle could not
+  // tell a healthy flat engagement from a sick car taking
+  // the load on a ramp. The governor's reserve is what the
+  // droop spends, so depth grows with what eats that
+  // reserve: uphill grade (downhill shallows it, the
+  // converter takes less load), load carried up that grade
+  // (flat load is inertia, not stall torque, and does not
+  // deepen it), the same heat/wear health factor creep
+  // strength uses, and weak fuel. Healthy flat is unchanged
+  // at 110; the 150 cap is the top of the real band, so a
+  // sick loaded car on a ramp dips deepest without reading
+  // as a stall. Still open: one base amplitude for every
+  // class (a diesel microbus droops less), and no droop on
   // engaging reverse (the host's S pedal has no clean
-  // engagement edge to read), and load does not deepen it.
+  // engagement edge to read).
+  const droopHealth = (1 - 0.35 *
+      clamp((clampOr(v.engineTempC, 40, 130, 90) - 110) / 20, 0, 1)) *
+    (1 - clamp01(v.wear) * 0.25);
+  const droopAmp = Math.min(150, 110 * (1 +
+    0.15 * clamp(grade / 0.05, -1, 1) +
+    0.15 * clamp(grade / 0.05, 0, 1) *
+      clamp01(v.loadKg / p.mass_kg) +
+    0.5 * (1 - droopHealth) +
+    0.25 * clamp01((1 - clamp(v.fuelSpec.power_factor, 0.5, 1)) / 0.5)));
   const droop = stallActive && v.droopS > 0
-    ? 110 * stallScale *
+    ? droopAmp * stallScale *
       Math.sin(Math.PI * clamp01(1 - v.droopS / 0.45)) : 0;
   v.rpm = v.fuelLiters > 0
     ? Math.round(Math.max(700, Math.max(900 + throttle * 1300,
