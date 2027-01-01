@@ -693,6 +693,38 @@ export const FIXING_ARM_CR_ENTRY_T0 = 1.75;
 export const FIXING_ARM_CR_ENTRY_EDGE_IN = 0.10;
 export const FIXING_ARM_CR_ENTRY_T1 = 1.95;
 export const FIXING_ARM_CR_ENTRY_EDGE_OUT = 0.10;
+/* r351/shahd-0842 (رد توحة seq1800): أقرب
+   نقطة لطرف المفتاح عن مركز الحلقة
+   (0.022,0.287) في اقتراب 1.80-2.00 كانت
+   بطل 11.8مم ونحيف 3.3 وممتلئ 13.1، أي
+   دخول من الحافة العلوية لا مركز. خفض
+   رفع موضعي 0.30 وحدة بنافذة 1.80-2.10
+   (صعود 0.10 وانطفاء من 2.00) ببوابة بنية
+   تصعد من 0.65 إلى كاملة عند 1.0 وتنطفئ
+   من 1.13 إلى صفر عند 1.22 (الممتلئ خسر
+   تغطية بلا بوابة)، مقترن بسحب فك
+   0.005راد بنفس الغلاف حتى لا ترتفع
+   ذروة z. كثيف 521: أقرب نقطة بطل
+   11.8->1.1مم ونحيف 3.3->1.9 و1.0
+   ‏12.0->2.6 و1.13 ‏12.0->1.0، والممتلئ
+   >=1.22 ثابت 12.5-13.1 معلن، والتغطية
+   97.1-97.5 صاعدة أو ثابتة كل بنية وذروات
+   z ‏<=0.7066 قبل وجه 0.710 وbelowLand
+   صفر وهبوط ثابت وjump50 بطل
+   0.146->0.152. مرفوض مقاسًا: سعة 0.35
+   (1.13 خسرت 0.2pp)، و0.4 بلا بوابة
+   (ذروة 0.7099 وممتلئ 95.0)، و0.6 (ذروة
+   0.7125 تخترق الوجه)، وسحب فك أكبر
+   (أبعد الطرف عن المركز وخسر تغطية).
+   لا تعشيق ولا تلامس: القرب xy فقط وعمق
+   z ما زال قبل الوجه، وهامش كتف 1.0
+   ‏0.2مم وdy عند 4.10 وقص ياقة بصري
+   باقون بلا إغلاق. */
+export const FIXING_APPROACH_CENTRE_LIFT = 0.30;
+export const FIXING_APPROACH_CENTRE_PULL = 0.005;
+export const FIXING_APPROACH_CENTRE_T0 = 1.80;
+export const FIXING_APPROACH_CENTRE_EDGE = 0.10;
+export const FIXING_APPROACH_CENTRE_T1 = 2.00;
 export const FIXING_TORSO_YAW_EDGE = 0.10; // r334 كان 0.08
 /* r335/shahd-0542 (نقد توحة seq1695؛ مراجعات
    12/12): هبوط النحيف 4.2-4.3 كان 13/21 وقمته
@@ -1261,6 +1293,15 @@ export function poseClip(person, name, t = 0, opts = {}) {
           * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
             / FIXING_LIFT_BOOST2_EDGE)));
       mouthLift += (liftBuild + liftTrough) * env; // r322/r323
+      const centreGate = Math.min(1, Math.max(0, // r351
+        (buildC - 0.65) / 0.35))
+        * Math.min(1, Math.max(0, (1.22 - buildC) / 0.09));
+      const centreEnv = centreGate * env
+        * ss((tt - FIXING_APPROACH_CENTRE_T0)
+          / FIXING_APPROACH_CENTRE_EDGE)
+        * (1 - ss((tt - FIXING_APPROACH_CENTRE_T1)
+          / FIXING_APPROACH_CENTRE_EDGE));
+      mouthLift -= FIXING_APPROACH_CENTRE_LIFT * centreEnv; // r351
       mouthLift -= FIXING_LIFT_HEAVY_ENTRY * heavyEntry * env; // r327
       mouthLift -= FIXING_LIFT_SHOULDER * shoulderGate * env; // r328
       mouthLift += FIXING_LIFT_EXIT * exitAmp * env; // r324 تعويض y
@@ -1274,6 +1315,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       jawCorr -= FIXING_JAW_EXIT_PULL * exitAmpPull * env; // r324/r325 سحب فك مقترن
       jawCorr += FIXING_JAW_DIP_COUPLING * dipAmp * env; // r337 اقتران فك يعيد jump50
       jawCorr -= FIXING_JAW_HEAVY_ENTRY_PULL * heavyEntry * env; // r327
+      jawCorr -= FIXING_APPROACH_CENTRE_PULL * centreEnv; // r351
     }
   }
   const x = tt / clip.dur * (clip.frames.length - 1);
