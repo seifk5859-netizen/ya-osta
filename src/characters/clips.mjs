@@ -772,6 +772,39 @@ export const FIXING_LIFT_DIP_COUPLING = 1.8;
    1.90 باقٍ، والدخول اقتراب طبيعي فلا
    تعشيق ولا تلامس وقص ياقة بصري مفتوح. */
 export const FIXING_MOUTH_SOFT_K = 0.02;
+/* r344/shahd-0727 (مراجعات 12/12): النحيف
+   0.7 أرضية التغطية بهامش شبه صفر في قلب
+   الشوط لا طرفيه: هضبة 2.65-2.95 ذروة
+   مسافتها عن مركز الصامولة 20.0مم عند
+   حدّ التغطية نفسه و21 عينة فوق 19مم
+   (0.775 ذروته 19.3 و9 فوق 19)، بينما
+   البطل 1.04 ذروته 17.6 والممتلئ أهدأ،
+   فأي انحراف صغير يدفع النحيف خارجًا.
+   حدّ mouthCorr موجب صغير +0.008راد
+   ببوابة نحافة clamp01((1-build)/0.3)
+   صفر عند build>=1 فالبنى من 1.0 ثابتة
+   بتًّا، ونافذة 2.60-2.95 حواف 0.15،
+   بعد alignW واقتران العمق لا يقرأه
+   وبلا اقتران فك. كثيف 521: ذروة نافذة
+   النحيف 20.0->16.9 ووسيطها 18.3->15.6
+   وعينات فوق 19 من 21 إلى صفر، و0.775
+   ذروته 19.3->16.8، والتغطية ثابتة
+   97.1-97.5 وذروات z <=0.7064 قبل وجه
+   0.710 وjump50 وbelowLand ثابتة.
+   مرفوض مقاسًا: قياس k تنعيم r343
+   بالنحافة (تغطية النحيف 97.1->96.4)،
+   ورفع اقتران r341 وحده (تلميع dy بلا
+   مكسب تغطية)، وCR كامل للاستيفاء
+   (تغطية -0.2pp). ثمن معلن: كسر سرعة
+   إطار المصدر عند 3.90 (0.73-0.87م/ث)
+   وكسر 1.90 باقيان، وdy عند 4.10
+   +4.5..11.2مم داخل الحلقة، وخلوص
+   ياقة النحيف بصريًا غير متحقق، بلا
+   تعشيق ولا تلامس. */
+export const FIXING_MOUTH_SLIM_MID = 0.008;
+export const FIXING_MOUTH_SLIM_MID_T0 = 2.60;
+export const FIXING_MOUTH_SLIM_MID_T1 = 2.95;
+export const FIXING_MOUTH_SLIM_MID_EDGE = 0.15;
 /* r340/shahd-0627 (مراجعات 12/12): الممتلئ
    1.35 أرضية التغطية 96.2% وخلله الوحيد
    في قلب الشوط لا طرفيه: هضبة 3.1-3.5ث
@@ -1048,6 +1081,12 @@ export function poseClip(person, name, t = 0, opts = {}) {
           / FIXING_MOUTH_HEAVY_MID_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_HEAVY_MID_T1)
           / FIXING_MOUTH_HEAVY_MID_EDGE));
+      mouthCorr += FIXING_MOUTH_SLIM_MID * env // r344 نحيف
+        * Math.max(0, Math.min(1, (1.0 - buildC) / 0.3))
+        * ss((tt - FIXING_MOUTH_SLIM_MID_T0)
+          / FIXING_MOUTH_SLIM_MID_EDGE)
+        * (1 - ss((tt - FIXING_MOUTH_SLIM_MID_T1)
+          / FIXING_MOUTH_SLIM_MID_EDGE));
       torsoYaw = Math.min(FIXING_TORSO_YAW_CAP, FIXING_TORSO_YAW // r331
         + FIXING_TORSO_YAW_BUILD_SLOPE
         * (FIXING_JAW_ALIGN_BUILD_HERO - buildC))
