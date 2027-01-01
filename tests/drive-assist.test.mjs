@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, obbOverlaps, findSafeSpot,
+import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
@@ -2748,4 +2748,17 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
   assert.equal(trafficImpactDamage(20).traffic, 18, 'traffic visual cap kept');
   assert.ok(trafficImpactDamage(1.6).player < 0.1, 'traffic ramp continuous too');
   assert.deepEqual(trafficImpactDamage(Infinity), { player: 0, traffic: 0 });
+  // Crash EVENT gate (Touha seq1899): the toast/sfx/comfort used to
+  // fire for any damage > 0, so a 1.3 m/s into-component dealt 0.03%
+  // with a full crash toast. Event now needs damage >= 0.5%.
+  assert.equal(impactEvent(wallImpactDamage(1.3)), false, '0.03% scrape: no toast');
+  assert.equal(impactEvent(wallImpactDamage(2)), false, '0.40% scrape: still no toast');
+  assert.equal(impactEvent(wallImpactDamage(2.2)), true, 'into 2.2 m/s crosses 0.5%');
+  assert.equal(impactEvent(wallImpactDamage(8)), true, 'head-on 8 m/s: crash event');
+  assert.equal(impactEvent(trafficImpactDamage(1.6).player), false, 'traffic graze: no toast');
+  assert.equal(impactEvent(trafficImpactDamage(2.2).player), true, 'closing 2.2 m/s: crash event');
+  assert.equal(impactEvent(0.5), true, 'threshold inclusive');
+  assert.equal(impactEvent(0), false);
+  assert.equal(impactEvent(NaN), false);
+  assert.equal(impactEvent(Infinity), false, 'non-finite never a crash event');
 });
