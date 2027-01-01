@@ -283,7 +283,7 @@ body:has(#touha-phone:not([hidden])) #touha-stamina{visibility:hidden} /* r352 �
  #start details summary{min-height:48px;font-size:14px}
  #speed{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(202px + env(safe-area-inset-bottom,0px));top:auto;width:132px;min-height:0;padding:8px 8px 9px;border-radius:24px}
  #speedVal{font-size:30px;line-height:1.05}
- #speedArc{height:42px;left:10px;right:10px;top:5px}
+ #speedArc{height:30px;left:10px;right:10px;top:5px} /* r359 قاع القوس فوق سطر كم/ساعة */
  #needle{height:19px;top:6px}
  #gearVal{font-size:24px!important;min-width:58px;padding:1px 10px;border-radius:13px}
  #gearState{font-size:11.5px;padding:2px 6px}
@@ -311,7 +311,7 @@ body:has(#touha-phone:not([hidden])) #touha-stamina{visibility:hidden} /* r352 �
  #start details summary{min-height:48px;font-size:13.5px}
  #speed{left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;width:72px;min-height:0;padding:6px 5px 7px;border-radius:20px}
  #speedVal{font-size:25px;line-height:1.05}
- #speedArc{height:36px;left:7px;right:7px;top:4px}
+ #speedArc{height:28px;left:7px;right:7px;top:4px}
  #needle{height:16px;top:5px}
  #gearVal{font-size:20px!important;min-width:48px;padding:0 8px;border-radius:11px}
  #gearState{font-size:10.5px;padding:1px 4px}
@@ -387,7 +387,7 @@ body:has(#touha-phone:not([hidden])) #touha-stamina{visibility:hidden} /* r352 �
 #speed{background:radial-gradient(120% 90% at 50% 0%,#1d4258,#07121d 72%);color:#fff;border:3px solid #ffd54f;box-shadow:0 14px 34px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.35)}
 #speedVal{color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(255,179,0,.85),0 2px 3px #000}
 #speed span{color:#ffe082;opacity:1}
-#speedArc{border-top:9px solid #69f0ae;border-left:9px solid #ffd54f;border-right:9px solid #ff5252;opacity:1}
+#speedArc{border-top:5px solid #69f0ae;border-left:5px solid #ffd54f;border-right:5px solid #ff5252;opacity:.55} /* r359 مرآة index: حقن hud اللاحق كان يلغي إصلاح r358 بالكاسكيد */
 #gearVal{background:linear-gradient(180deg,#ffe082,#ff8f00);color:#26160a;border-color:#fff8e1;box-shadow:0 4px 0 #7a4a00,0 8px 18px rgba(0,0,0,.5)}
 #gearState{background:#0d47a1;color:#e1f5fe}
 #rpmWrap{background:#000;border-color:#ffd54f}
@@ -425,7 +425,7 @@ body:has(#touha-phone:not([hidden])) #touha-look-hint,body:has(#touha-phone:not(
 @media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){#touha-phone{top:calc(120px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 128px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}body:has(#touha-offer:not([hidden])) #touha-phone:not(.tp-mounted){visibility:hidden}} /* r342 زر لوج فوق ترويسة اللوحة وبانر فوقها عند568: العرض أولى معلنًا */
 @media (forced-colors:active){.bar i,#touha-offer .to-bar i,#touha-phone .tp-status .tp-cell i{background:CanvasText!important;forced-color-adjust:none}#touha-drive button,#touha-phone button,#touha-offer button{border:2px solid ButtonText}}
 @media (max-width:640px) and (orientation:landscape) and (max-height:560px){body:has(#touha-phone:not(.tp-mounted):not([hidden])) #touha-drive,body:has(#touha-phone:not(.tp-mounted):not([hidden])) #wheelHud{visibility:hidden}} /* r337 لوحة 568x425 كانت تدفن العنقودين والقيادة شغالة تحتها */
-@media (min-width:641px) and (max-width:900px){#touha-offer,#touha-jobstrip,#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))}} /* r342 safe-area */ /* r337 تابلت 800: عرض/شريط/ملاحة/هدف/راديو كلهم top10 */
+@media (min-width:641px) and (max-width:900px){#touha-offer,#touha-jobstrip,#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))}#touha-offer,#touha-jobstrip{left:calc(10px + env(safe-area-inset-left,0px));right:auto;transform:none;width:min(340px,max(220px,calc(100vw - 480px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))))}} /* r359 بانر تابلت 641-900 كان لسه وسط الطريق، عمود شمال زي الديسكتوب */ /* r342 safe-area */ /* r337 تابلت 800: عرض/شريط/ملاحة/هدف/راديو كلهم top10 */
 @media (min-width:901px){#touha-drive{padding-left:calc(170px + env(safe-area-inset-left,0px))}body:has(#touha-phone:not(.tp-mounted):not([hidden])):has(#touha-offer:not([hidden])) #wheelHud{visibility:hidden}#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));right:auto;transform:none;width:min(340px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))!important;left:calc(10px + env(safe-area-inset-left,0px));right:auto;transform:none;max-width:min(340px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#touha-offer{padding:20px 10px 10px}#touha-offer .to-text{font-size:calc(15px*var(--tp-text,1));line-height:1.55}} /* r356 لعب حي: بانر العرض كان وسط الشاشة فوق الطريق بعرض420 — عمود شمال تحت أزرار الفتيس/الراديو، والطارة لا تدفن قبوله مع اللوحة */
 @media (min-width:641px) and (max-width:1024px){#objective{top:calc(64px + env(safe-area-inset-top,0px))!important}}
 @media (min-width:641px) and (max-width:900px){#objective{left:calc(50% + 74px)!important;max-width:min(520px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important /* r354 حبة هدف تابلت كانت تركب لوحة الفلوس 103px */}} /* r343 هدف تابلت كان يركب زر اللوج ولوحة الفلوس */

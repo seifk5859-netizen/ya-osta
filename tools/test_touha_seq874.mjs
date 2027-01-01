@@ -774,7 +774,7 @@ ok(idx.includes('swInstallError') && idx.includes('upd342'), 'r342 sw install re
 { const g=await import('../src/ui/touha/grips.mjs'); const ik=g.solveArmIK3D({x:0,y:0,z:0},{x:0,y:0.3448,z:0.2028},{x:0,y:0.8619,z:0.5071}); ok(Number.isFinite(ik.elbow.x+ik.elbow.y+ik.elbow.z), 'r343 elbow fallback no NaN'); const sg=g.createSteeringGrip({center:{z:-0.35}}); ok(sg.setGeometry({}).center.y===1.33, 'r343 partial steering center merges defaults'); }
 { const tab=await import('../src/ui/touha/tab-owner.mjs'); ok(tab.saveDivergedFromLoaded({a:1,b:{c:2,d:3}},{b:{d:3,c:2},a:1},'x')===false, 'r343 save key order does not force reload'); }
 ok(aud.includes("tag: 'horn'") && aud.includes("tag: 'crash'") && aud.includes('soft: !!soft343'), 'r343 voice cap tags actually wired');
-ok(idx.includes('build r358-touha') && sw185.includes('r358-touha-2027-01-01'), 'r358 build stamps agree');
+ok(idx.includes('build r359-touha') && sw185.includes('r359-touha-2027-01-01'), 'r359 build stamps agree');
 { const im=idx.indexOf('type="importmap"'), mp=idx.indexOf('rel="modulepreload"'); ok(im>=0 && mp>im, 'r343 importmap exists before modulepreload'); }
 
 // r349 فحوص سلوكية من 12 عدسة
@@ -844,5 +844,9 @@ ok(sw185.includes('key356') && !sw185.includes("request.mode !== 'navigate' && !
 ok(readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url),'utf8').includes('Math.min(state._cornerCarry354 || 0, 14 * step)'), 'r356 corner carry capped');
 ok(idx.includes('calc(50% + 63px)') && idx.includes('calc(50% + 50px)') && hud184.includes('calc(50% + 26px)'), 'r356 hand pivot on wheel center all sizes');
 assert.deepEqual(fails229, [], 'r343 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 470, 'r356 expected check count, deletion must not pass silently');
+ok(hud184.includes('@media (min-width:641px) and (max-width:900px)') && hud184.includes('width:min(340px,max(220px'), 'r359 tablet 641-900 banner left column not road center');
+ok(hud184.includes('#speedArc{border-top:5px') && hud184.includes('opacity:.55') && !hud184.includes('#speedArc{border-top:9px'), 'r359 speed arc hud mirror wins cascade');
+ok(idx.includes('data-cockpit359') && idx.includes('body[data-cockpit359="1"] #wheelHud{opacity:.25!important}'), 'r359 cockpit wheel hud softened not duplicated');
+ok((idx.match(/schedulePassengerOffer\(8\)/g) || []).length >= 5 && !idx.includes('schedulePassengerOffer(4)'), 'r359 cancel quiet period 8s like reject');
+assert.equal(n, 474, 'r356 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);
