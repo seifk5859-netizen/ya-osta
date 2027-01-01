@@ -1351,7 +1351,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, nextAutoHold, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedEmergencyStep, PED_PREDICT_FLOOR_M, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint, rpmPaint, wallImpactDamage, trafficImpactDamage } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedEmergencyStep, PED_PREDICT_FLOOR_M, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent } from './src/vehicles/drive-assist.mjs';
 import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality, simChunkFor, activeActorIndices } from './src/perf/low-budget.mjs'; // r222 chunk/actor budget // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { lowBudgetGuard } from './src/perf/low-budget.mjs'; // r217 حارس ميزانية Low من renderer.info
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
@@ -5043,10 +5043,13 @@ function step(dt) {
       const wallDmg1019 = wallImpactDamage(-into170); // tamer-1019 ضرر من مكوّن الدخول لا السرعة الكلية: خدش مماسي 4.3م/ث كان 3% شبحية (توحة seq1869)
       if (wallDmg1019 > 0 && buildingHitCd <= 0) {
         buildingHitCd = .8;
-        window.__tamerImpact = { kind: 'wall', intoMs: Math.round(-into170 * 100) / 100, damage: Math.round(wallDmg1019 * 10) / 10 };
+        const wallCrash1034 = impactEvent(wallDmg1019); // tamer-1034 خدش ضرره <0.5% بلا توست/صوت/راحة: التوست كان بيطلع مع 0.03% (توحة seq1899)
+        window.__tamerImpact = { kind: 'wall', intoMs: Math.round(-into170 * 100) / 100, damage: Math.round(wallDmg1019 * 100) / 100, toast: wallCrash1034 };
         player.damage = clamp(player.damage + wallDmg1019, 0, 100);
-        if (game.phase === 'dropoff') game.comfort = clamp(game.comfort - 14, 0, 100);
-        slice?.sfx?.('crash'); toast(game.phase === 'dropoff' ? 'خبطت! 💥 العربية اتضررت والراكب اتضايق' : 'خبطت! 💥 العربية اتضررت');
+        if (wallCrash1034) {
+          if (game.phase === 'dropoff') game.comfort = clamp(game.comfort - 14, 0, 100);
+          slice?.sfx?.('crash'); toast(game.phase === 'dropoff' ? 'خبطت! 💥 العربية اتضررت والراكب اتضايق' : 'خبطت! 💥 العربية اتضررت');
+        }
       }
       if (into170 < -0.01 && (gas || brake)) { // r205 زحف مسقوف بدل قتل السرعة ×.25 كل خطوة: القتل كان يخلي اللف وحده بلا ترجمة، وبلا سقف العربية المحبوسة في ركن تبني سرعة وهمية 13-29م/ث وهي ثابتة (محاكاة r205)
         if (Math.abs(vehicle.speed) > ESCAPE_CREEP_MS + .15) vehicle.speed *= .25; // خبطة سريعة: كشط سرعة زي r170
@@ -5446,11 +5449,14 @@ function step(dt) {
           const trafDmg1019 = trafficImpactDamage(closing1019);
           if (t.hitCd <= 0 && trafDmg1019.player > 0) {
             t.hitCd = .8;
-            window.__tamerImpact = { kind: 'traffic', type: t.type, closingMs: Math.round(closing1019 * 100) / 100, damage: Math.round(trafDmg1019.player * 10) / 10 };
+            const trafCrash1034 = impactEvent(trafDmg1019.player); // tamer-1034 احتكاك ضرره <0.5% بلا توست/صوت/راحة (توحة seq1899)
+            window.__tamerImpact = { kind: 'traffic', type: t.type, closingMs: Math.round(closing1019 * 100) / 100, damage: Math.round(trafDmg1019.player * 100) / 100, toast: trafCrash1034 };
             player.damage = clamp(player.damage + trafDmg1019.player, 0, 100);
             t.damageVisual = clamp((t.damageVisual || 0) + trafDmg1019.traffic, 0, 100); // الخبطة تبان على عربية المرور نفسها
-            game.comfort = clamp(game.comfort - 10, 0, 100);
-            slice?.sfx?.('crash'); toast('حاسب! خبطت عربية تانية 🚗💥');
+            if (trafCrash1034) {
+              game.comfort = clamp(game.comfort - 10, 0, 100);
+              slice?.sfx?.('crash'); toast('حاسب! خبطت عربية تانية 🚗💥');
+            }
           }
           if (prePlayer > ESCAPE_CREEP_MS + .15 || preTraffic > .35) {
             t.vehicle.speed *= .4; vehicle.speed *= .4; player.speed = vehicle.speed;
