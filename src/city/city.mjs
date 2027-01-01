@@ -540,6 +540,26 @@ export function planCornicheBollards() {
   return bollards;
 }
 
+// مسار دراجات ممشى الكورنيش (dv): شريط أحمر مطفي عرضه
+// 2.30م z=-190.10..-187.80 على بلاطة الممشى (سطحها .50)
+// بين أعمدة إنارة الكورنيش z=-190.5 وبردورة البحر
+// z=-187.29..-186.99، في 6 مقاطع طول كل منها 46م بين
+// أفواه الشوارع الرأسية (فجوة 14م عند كل فم x=-180..180
+// فلا يقطع المسارَ بولاردٌ z=-188.6 ولا فمُ الجسر x=-60).
+// خطا حافة أبيضان + شرطات وسط + سهما اتجاه متعاكسان
+// ورمز دراجة أبيض بكل مقطع + شرطات إرشاد عند الأفواه:
+// 488 مثلثًا دهانًا مسطحًا في openingQuads القائم (صفر
+// draws) مموّلة بحذف كشف بايات المحلات المدفون -840
+// (تحت) فالصافي -352 ولا رفع لسقف 121000. بلا مصدّمات:
+// الممشى محجوب أصلًا بمصدّم الكورنيش z<=-188.
+export function planCornicheCycleLane() {
+  const segs = [];
+  for (let cx = -150; cx <= 150; cx += 60)
+    segs.push({ cx, x0: cx - 23, x1: cx + 23,
+      z0: -190.10, z1: -187.80, y: .515 });
+  return segs;
+}
+
 // أسهم اتجاه ضخمة على الأسفلت (dr): البردورة مدهونة أصلًا
 // أبيض/أسود وأصفر/أسود في كل المدينة (ba/bq)، فأكبر تفصيلة
 // سطح طريق غائبة هي سهم الاتجاه. سهم أبيض 6م (ساق 3.6م
@@ -2261,6 +2281,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0, curbEndCaps = 0, cornicheBollards = 0; // du // بردورة رئيسي (planMainStreetCurbs)
   let roadArrows = 0; // أسهم اتجاه الأسفلت (dr)
+  let cycleLaneSegs = 0, cycleLaneQuads = 0; // dv: مسار دراجات الكورنيش
   let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busStopEndQuadBoxes = 0, busStopFbQuadBoxes = 0, busStopFrontQuadBoxes = 0, busPassengers = 0, busNameBoards = 0, busStopBraceQuadBoxes = 0, busStopApproachFlags = 0; // مواقف (bb/bd)؛ dd دعامات؛ dh علم اقتراب
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0, speedBumpBuriedEnds = 0; // مطبات (bi) + وجوه نهايات مدفونة محذوفة (cg)
@@ -4037,9 +4058,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // تحت العتب (قمته 3.24) وحزام الدور (قاعه 3.25)
       // فلا يصلهما نظر إلا شريط أمامي 1-5سم بشق 25مم من
       // كاميرا عالية بعيدة؛ حذفهما noTop ‏-4 مثلثات/محل.
-      put(b, u - pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC,
+      put(b, u - pilOff, 1.7075, pilD / 2 - .03, pilW, 3.065, pilD, pilC, // dv: قمته 3.24 = قمة العتب فلا شريط 15مم
         trimMats, trimColors, 'noTop'); // عمود أيسر بلا سطح مدفون
-      put(b, u + pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC,
+      put(b, u + pilOff, 1.7075, pilD / 2 - .03, pilW, 3.065, pilD, pilC,
         trimMats, trimColors, 'noTop'); // عمود أيمن بلا سطح مدفون
       // سطحه 3.24 تحت حزام الدور (قاعه 3.25 وأعرض منه بكتير):
       // مدفون تمامًا، حذفه noTop يموّل إطارات Low (جولة 16:00).
@@ -4113,9 +4134,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
               glassW: W, uf0: sa, uf1: sb,
               flip: ((fh >>> 23) & 1) === 0, bright: .78 + ((fh >>> 24) % 4) * .07 }); // قلب/سطوع للمحل كله لا لكل باية (سماح 13:45)
         }
-        for (const mu of [-bayC / 2 * W, bayC / 2 * W])
-          put(b, u + mu, 1.55, .06, .06, 2.6, .14, C(0x2c2620),
-            trimMats, trimColors, 'noFront'); // cm: كشف وجهه .13 مدفون داخل القائمة، بلا وجه أمامي
+        // dv تمويل مدفون: كشفا البايات (كانا noFront بسطح
+        // وجانبين) أضيق من قائمتيهما (.06 داخل .10-.16 بنفس
+        // المركز) وخلف وجهيهما، وسطحهما y=2.85 تحت بطن
+        // العتب، فلا يصل إليهما شعاع نظر من الشارع؛ حذفهما
+        // -12 مثلثًا/محل x70 = -840 chunk (كانا lowDrop فصفر
+        // تغيير Low مرسوم) يموّل مسار دراجات الكورنيش +488
+        // فالصافي -352. الخسارة المعلنة: شريحة <=1سم في
+        // 30/70 محلًا عند ميل حاد أقصى (فحص du).
+        hiddenFaceTrisSaved += 16; // كشفان محذوفان كليًا: 8+8 بدل 2+2
         put(b, u, stallH / 2, .13, W, stallH, .1, pilC, trimMats, trimColors, false, 'faceTop'); // ظهرها نحو الزجاج وجانباها في عمودي الواجهة
         if (cs < 2) put(b, u, .355, .13, W - .21, .03, .14, C(0x5a4632), trimMats, trimColors, false, 'faceTop'); // لوح رف قمته .37م = قاع البضاعة فلا تطفو فوق قاعدة .28-.36م (سماح 13:45)
         // ظلال بضاعة أمامية (سماح): 3 صناديق trim لكل نوع محل أمام الباية
@@ -6224,6 +6251,61 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     roadArrows++;
   }
 
+  // مسار دراجات الكورنيش (dv) دهان مسطح في openingQuads:
+  // شريط أحمر مطفي y=.515 + خطوط/شرطات بيضاء y=.522 +
+  // أسهم ورموز دراجة y=.53 فلا وميض بين الطبقات ولا مع
+  // سطح البلاطة .50، وكلها تحت قمة بردورة البحر .56.
+  {
+    const redC = new THREE.Color(0x8f3a30);
+    const red = [redC.r, redC.g, redC.b], white = [.96, .95, .92];
+    const flat = (x0, z0, x1, z1, y, col) => {
+      openingQuads.push([[x0, y, z0], [x1, y, z0], [x1, y, z1],
+        [x0, y, z1], col, [0, 1, 0]]); cycleLaneQuads++; };
+    const bar = (ax, az, bx, bz, w, y) => { // شريط بين نقطتين (إطار الدراجة)
+      const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+      const px = -dz / L * w / 2, pz = dx / L * w / 2;
+      openingQuads.push([[ax + px, y, az + pz], [bx + px, y, bz + pz],
+        [bx - px, y, bz - pz], [ax - px, y, az - pz], white, [0, 1, 0]]);
+      cycleLaneQuads++; };
+    for (const sg of planCornicheCycleLane()) {
+      flat(sg.x0, sg.z0, sg.x1, sg.z1, sg.y, red); // الشريط
+      flat(sg.x0, sg.z0 + .06, sg.x1, sg.z0 + .18, .522, white); // حافة بحرية
+      flat(sg.x0, sg.z1 - .18, sg.x1, sg.z1 - .06, .522, white); // حافة طريق
+      for (let dx = sg.x0 + 2; dx + 2 <= sg.x1 - 1; dx += 4)
+        flat(dx, -189.0, dx + 2, -188.9, .522, white); // شرطات الوسط 11/مقطع
+      for (const [dir, az] of [[1, -189.5], [-1, -188.4]]) {
+        const tip = sg.cx + dir * 13.5, hb = tip - dir * 1.2;
+        const tail = tip - dir * 3;
+        openingQuads.push(
+          [[tail, .53, az - .175], [tail, .53, az + .175],
+           [hb, .53, az + .175], [hb, .53, az - .175], white, [0, 1, 0]],
+          [[tip, .53, az], [hb, .53, az - .6], [hb, .53, az + .6],
+           [hb, .53, az + .6], white, [0, 1, 0]]);
+        cycleLaneQuads += 2;
+      }
+      // رمز دراجة أبيض بوسط المقطع: عجلتان مربعتا الإطار
+      // (.55م) + إطار مثلثي، 11 quad = 22 مثلثًا/رمز.
+      const cz = -188.95, wx = [sg.cx - .78, sg.cx + .78];
+      for (const cxx of wx) {
+        flat(cxx - .275, cz - .275, cxx + .275, cz - .185, .53, white);
+        flat(cxx - .275, cz + .185, cxx + .275, cz + .275, .53, white);
+        flat(cxx - .275, cz - .185, cxx - .185, cz + .185, .53, white);
+        flat(cxx + .185, cz - .185, cxx + .275, cz + .185, .53, white);
+      }
+      bar(wx[0], cz, sg.cx - .1, cz + .42, .09, .53); // أنبوب مقعد
+      bar(sg.cx - .1, cz + .42, wx[1], cz, .09, .53); // أنبوب علوي/أمامي
+      bar(wx[0], cz, sg.cx + .25, cz - .38, .09, .53); // أنبوب سفلي
+      cycleLaneSegs++;
+    }
+    // شرطات إرشاد بيضاء عند أفواه التقاطعات السبعة على
+    // امتداد خطي الحافة فتُقرأ استمرارية المسار عبر الفم
+    // (والبولاردات بينهما عند z=-188.6 بلا تعارض).
+    for (let mx = -180; mx <= 180; mx += 60)
+      for (const ez of [-190.04, -187.98])
+        for (let dx = mx - 6.3; dx < mx + 6; dx += 2.8)
+          flat(dx, ez, dx + 1.4, ez + .12, .522, white);
+  }
+
   // عواكس الطريق في trim القائم: صندوق معيني بارز لكل عاكس
   // بلون خطه، صفر draw calls جديدة و10 مثلثات/عاكس.
   for (const st of planRoadStuds()) {
@@ -8121,6 +8203,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     cornicheSeaCurbBlocks: planCornicheSeaCurbs().length, // dt: 138 بحرية
     cornicheSeaCurbPaintSegs: planCornicheSeaCurbs().filter(b => b.kind === 'paint').length, // dt: 126 مدهونة قمة .56
     roadArrows, roadArrowTris: roadArrows * 4, // dr: 22 سهمًا x4
+    cycleLaneSegs, cycleLaneQuads, cycleLaneTris: cycleLaneQuads * 2, // dv: 6 مقاطع/244 quad
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes, busStopFbQuadBoxes, busStopFrontQuadBoxes,
     busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 - busStopFbQuadBoxes * 2 - busStopFrontQuadBoxes * 8 + busStopApproachFlags * 8 + busPoleCapQuads * 2, busPoleCapQuads, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
     busPoleSignW: 1.60, busPoleSignH: 1.30, busRoutePanelW: 1.52, busRoutePanelH: .888, busNameBandW: 1.52, busNameBandH: .212, busPoleCapY: 3.98, busPoleCapW: .24, busPoleCapD: .16, busPoleCapUndersideY: 3.93, busPoleCapSkirtH: .05, busSignRoofGap: .15, busNameGlyphH: .188, busDestStripH: .132, busDestTextH: .096, // dq: وجهة مستقلة1520x132مم نصها96مم (48px في منطقة760x66) بدل48.75/44.7، اسم212مم بحروف187.5مم، خط888مم
