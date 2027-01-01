@@ -250,9 +250,7 @@ export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false,
   // neutral blip stays a blip);
   // engaged it rises at 6000 too (clutch re-engage stepped
   // +364 in a frame, launch flare 900 -> 2750 instantly),
-  // except an over-rev target, which pins at once (wheels
-  // drive the engine past redline; the `over` mark is
-  // instant), and falls at 3500 rpm/s, so lift-off and the
+  // and falls at 3500 rpm/s, so lift-off and the
   // upshift landing settle over ~0.15-0.25 s instead of
   // stepping. No prev/dt (old callers, first frame) paints the
   // target exactly as before.
@@ -277,7 +275,16 @@ export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false,
       gap * (1 - Math.exp(-capped / 0.38))));
     return { rpm: Math.round(from - drop), over };
   }
-  const rate = target >= from ? (over > 0 ? Infinity : 6000) : 3500;
+  // Over-rev (tamer 09:49, Touha seq1859): the pin used to be
+  // instant, so a bad downshift teleported the needle
+  // 2000 -> 4800 (+2800) in one frame, the same jump class
+  // inertia removed elsewhere. The wheels do drive the
+  // engine past redline, but through a slipping clutch over
+  // ~0.1-0.3 s, not in 1/60 s: the needle now climbs at
+  // 12000 rpm/s (200/frame, twice the blip rate) while the
+  // `over` mark and red bar stay instant, so the warning is
+  // never delayed, only the needle's travel is physical.
+  const rate = target >= from ? (over > 0 ? 12000 : 6000) : 3500;
   const moved = from +
     Math.max(-rate * capped, Math.min(rate * capped, target - from));
   return { rpm: Math.round(moved), over };
