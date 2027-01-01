@@ -650,6 +650,28 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
   assert.equal(city.stats.parkedCarTris, 40 * 70); // co: +فواصل أبواب 12/عربية (3 لكل جانب)
+  // cp (توحة seq1557/1558): كل مقبض داخل بابه وحافته
+  // الخلفية 2سم قدام فاصل الباب الخلفي (قائم النص
+  // للباب الأمامي والقائم الخلفي للخلفي)، وذراع المراية
+  // يتداخل 5سم جوه وجه الكابينة +-.79 بدل وصلة طرفية.
+  // نقل quads موجودة فقط: مثلثات/رسم ثابتان.
+  assert.deepEqual(city.stats.parkedDoorSeamA, [.72, -.12, -.98]);
+  assert.deepEqual(city.stats.parkedHandleA, [.01, -.85]);
+  const [seamF, seamB, seamR] = city.stats.parkedDoorSeamA;
+  const [handleF, handleR] = city.stats.parkedHandleA;
+  assert.ok(handleF - .11 > seamB && handleF + .11 < seamF,
+    'مقبض أمامي داخل بابه');
+  assert.ok(Math.abs((handleF - .11) - seamB - .02) < 1e-9,
+    'مقبض أمامي عند قائم النص');
+  assert.ok(handleR - .11 > seamR && handleR + .11 < seamB,
+    'مقبض خلفي داخل بابه');
+  assert.ok(Math.abs((handleR - .11) - seamR - .02) < 1e-9,
+    'مقبض خلفي عند القائم الخلفي');
+  assert.equal(city.stats.parkedMirrorArmInner, .74);
+  assert.equal(city.stats.parkedMirrorArmOuter, .87);
+  assert.ok(Math.abs(.79 - city.stats.parkedMirrorArmInner - .05) < 1e-9,
+    'ذراع مراية متداخل 5سم جوه الكابينة');
+  assert.equal(city.stats.drawCalls, 61);
   assert.equal(city.plan.colliders.filter(
     c => c.kind === 'parked-car').length, 40);
   for (const car of planParkedCars()) {
