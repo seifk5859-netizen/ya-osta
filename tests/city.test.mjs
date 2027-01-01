@@ -1495,6 +1495,26 @@ test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30
   assert.deepEqual([...new Set(stops.map(s => s.routeNo))].sort(),
     ['14', '27', '8']);
   assert.ok(stops.every(s => s.routeDest.startsWith('إلى ')));
+  // dj: pin إشارة approachU وناظم وجه علم الاقتراب وسهم لوحة
+  // الاسم لكل محور/جهة (كانت بلا أي اختبار فقلب الإشارة يمر
+  // صامتًا). طرف الاقتراب عكس اتجاه سير الحارة المجاورة:
+  // رأسي heading_u=-side وأفقي heading_u=+side، والعمود/العلم
+  // عند u=-heading_u*3.6 وناظم وجه الاقتراب -heading_u على
+  // محور u. يمين خلية الأطلس عند طرف الاقتراب دائمًا فسهم
+  // الخلية الصحيح مع السير هو \u2190 في الثلاثين (كان معكوسًا
+  // في 12/30 عند side<0 لأنه كان يُرسم من side وحده).
+  for (const s of stops) {
+    const headingU = s.axis === 'v' ? -s.side : s.side;
+    assert.equal(s.approachU, -headingU * 3.6,
+      `approachU ${s.axis}/${s.side}`);
+    assert.deepEqual(s.flagNormal,
+      s.axis === 'v' ? [0, 0, -headingU] : [-headingU, 0, 0],
+      `flagNormal ${s.axis}/${s.side}`);
+    assert.equal(s.nameBoardArrow, '\u2190',
+      `nameBoardArrow ${s.axis}/${s.side}`);
+  }
+  assert.equal(stops.filter(s => s.approachU > 0).length, 12);
+  assert.equal(stops.filter(s => s.approachU < 0).length, 18);
   for (const s of stops) {
     assert.ok(s.passengers.length >= 2 && s.passengers.length <= 3);
     assert.ok(s.passengers.some(p => p.pose === 'stand'));
