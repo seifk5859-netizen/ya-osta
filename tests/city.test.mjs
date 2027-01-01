@@ -922,7 +922,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
   assert.equal(city.stats.busStopSideQuadBoxes, 1740); // dh: +60 مسند ذراع بلا وجه نهاية خلفي مدفون؛ dk: +30 يافطة عمود وجهان
-  assert.equal(city.stats.busStopEndQuadBoxes, 540); // de: +150 قائمة إطار ظهر بلا سطح؛ dk: +30 يافطة عمود زرقاء وجهان فقط
+  assert.equal(city.stats.busStopEndQuadBoxes, 510); // dl: حواف سمك اليافطة رجعت فخرجت 30 يافطة من عدّ الوجهين
   // di: علم اقتراب مزدوج الوجه أكبر (1.30م ناحية الطريق،
   // ارتفاع .58م) بشريط أبيض على وجه الاقتراب ووجه مغادرة
   // كامل بلون الخط: 3 quads/موقف = 180 مثلثًا بدل 60
@@ -930,7 +930,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // 24 تحت سقف 121000 الثابت وصفر draws وبلا حذف هندسة
   assert.equal(city.stats.busStopApproachFlags, 30);
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1740 * 2 - 540 * 4 + 30 * 6);
+    city.stats.busStopBoxes * 10 - 1740 * 2 - 510 * 4 + 30 * 8); // dl: علم 4 quads (شريط مغادرة)
   // dk: يافطة عمود الموقف بقت رمز أتوبيس + «موقف» على وجهيها
   // من خلية أطلس blade 7 الفاضية (60 وجهًا في signsMesh
   // +120 مثلثًا كليًا، برّه عدّ chunk كوجوه أسماء المحطات)
@@ -938,8 +938,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 60);
-  assert.equal(city.stats.chunkTris, 120796,
-    'dk: 120976-180 بهامش 204');
+  assert.equal(city.stats.chunkTris, 120976,
+    'dl: 120796+120 حواف+60 شريط مغادرة بهامش 24');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
