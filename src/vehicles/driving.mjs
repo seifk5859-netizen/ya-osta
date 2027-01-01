@@ -382,11 +382,26 @@ function substep(v, input, dt) {
   // back slowly. Creep stays active down to -1.0 m/s and fades
   // to zero across the band (below); past that a rollback is
   // gravity's and the brake pedal's business, as before.
-  const creepActive = !input.manual && !input.creepHold &&
+  // Converter stall outlives the creep drive: creepActive is
+  // the pedal-free drive accel below, stallActive is the slip
+  // cost/display share. Touching the throttle used to kill
+  // both, so holding 5% on a light pedal (throttle 0.05-0.2,
+  // car still stationary) read load 0.05-0.2 under the creep
+  // hold's 0.28 and burned/wore less than creep — the pedal
+  // unloaded the engine while the turbine still stalled.
+  // Slip now persists under throttle below the creep target
+  // and the pedal's own cost adds on top, so stall work is
+  // monotonic in throttle while stalled; the drive accel is unchanged
+  // (light-pedal crawl still slower than creep on the flat,
+  // declared open). Brake/handbrake/creepHold/reverse/manual
+  // still cut slip whole — brake-hold's zero slip cost stays
+  // the declared incentive, throttle+brake stall with it.
+  const stallActive = !input.manual && !input.creepHold &&
     (v.gear === 1 || (v.gear === -1 && v.speed > -1.0)) &&
     v.fuelLiters > 0 &&
-    rawThrottle === 0 && rawReverse === 0 && brake === 0 && !handbrake &&
+    rawReverse === 0 && brake === 0 && !handbrake &&
     v.speed < creepTargetMs;
+  const creepActive = stallActive && rawThrottle === 0;
   // Slope first (moved up from below): the creep ramp reads it.
   const grade = clampOr(input.grade, -0.35, 0.35, 0);
   const slopeAccel = -(G * grade) / Math.sqrt(1 + grade * grade);
@@ -407,12 +422,15 @@ function substep(v, input, dt) {
   const rampPrev = Number.isFinite(v.creepRamp)
     ? clamp(v.creepRamp, 0, 1) : 0;
   // Reset, not decay: a one-frame ped-hold flicker must not leave
-  // most of the ramp armed for the release frame.
-  v.creepRamp = creepActive ? Math.min(1, rampPrev + dt / 0.3) : 0;
+  // most of the ramp armed for the release frame. Throttle
+  // stall keeps the ramp (converter already filled), so
+  // releasing a light pedal back to creep re-holds at once
+  // instead of dipping through the ramp on the grade.
+  v.creepRamp = stallActive ? Math.min(1, rampPrev + dt / 0.3) : 0;
   // Converter slip share for the heat/wear/fuel cost below;
-  // 0 whenever creep is inactive (brake hold costs idle only).
+  // 0 whenever stall is inactive (brake hold costs idle only).
   let creepSlip = 0;
-  if (creepActive) {
+  if (stallActive) {
     // r317: the mass ratio sits on the proportional term only, not
     // on the 0.38 cap. Scaled whole, a loaded taxi (+500 kg) rolled
     // back to -9.84 km/h on a 5% grade and a loaded microbus
@@ -503,7 +521,10 @@ function substep(v, input, dt) {
     // Total drive (creep + gravity) ramps, capped at full creep:
     // uphill the slope-cancel portion is instant, downhill creep
     // backs off so gravity does not stack past the idle target.
-    accel += clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
+    // Pedal-free only: under throttle this block is slip
+    // accounting, never extra drive accel.
+    if (creepActive)
+      accel += clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
   }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
@@ -765,8 +786,10 @@ function substep(v, input, dt) {
   // wear (and rpm below) take the max pedal, never the sum.
   // Creep slip is engine work too, at 0.35 of the full-throttle
   // rate: two minutes holding 5% on creep wears ~0.005, a brake
-  // hold wears nothing. Pedals and creep never stack (creep is
-  // pedal-free by definition), so this is a sum of exclusives.
+  // hold wears nothing. Stall slip persists under a light
+  // pedal (stallActive above), so pedal and slip do stack
+  // while stalled below the creep target — that is the point:
+  // stall work must not get cheaper when the pedal is touched.
   v.wear = clamp01(v.wear + (Math.max(throttle, reverse * 0.5) +
     creepSlip * 0.35) *
     clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
