@@ -4776,11 +4776,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.fillStyle = routeCss; g.fillRect(x0, y0 + 52, 512, 12);
         g.fillRect(x0 + 424, y0 + 2, 80, 48); // مربع هوية الخط يمينًا (بداية RTL)
         g.fillStyle = '#ffffff'; // رقم الخط + سهم الاتجاه (bg، كان فاضيًا)
-        g.font = 'bold 28px system-ui,sans-serif';
+        g.font = 'bold 29px system-ui,sans-serif'; // dm: رقم أكبر
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(st.routeNo, x0 + 464, y0 + 17);
-        g.font = 'bold 22px system-ui,sans-serif'; // dk: سهم أكبر 18->22px (نقد توحة seq1769) صفر مثلثات
-        g.fillText(st.nameBoardArrow, x0 + 464, y0 + 39); // dj: \u2190 دائمًا (يمين الخلية عند طرف الاقتراب)
+        g.fillText(st.routeNo, x0 + 464, y0 + 15);
+        g.font = 'bold 26px system-ui,sans-serif'; // dm: سهم 22->26px (نقد توحة seq1790) صفر مثلثات
+        g.fillText(st.nameBoardArrow, x0 + 464, y0 + 37); // dj: \u2190 دائمًا (يمين الخلية عند طرف الاقتراب)
         g.fillStyle = '#10243e';
         g.font = 'bold 38px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.fillText(st.stationName, x0 + 205, y0 + 25, 400);
@@ -4992,27 +4992,30 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
     });
-    // dl (نقد توحة seq1778): اليافطة كبرت .62->.95م ومركزها
-    // y2.85->3.02 (قاعها 2.545 فوق قمة العلم 2.52 وقمتها
-    // 3.495، وطرفاها u=approachU+-.475 بره سقف المظلة) بصفر
-    // مثلثات. وجه الطريق v=-.775 من خلية blade 7 (رمز أتوبيس
-    // + «موقف»)، ووجه المظلة v=-.705 صار مميزًا بصفر أطلس
-    // جديد: مربع هوية الخط من خلية اسم المحطة نفسها (رقم
-    // الخط + سهم الاتجاه على لون الخط) بدل نسخة الوجه نفسه.
-    // عيب معلن: مربع 80x48px ممدود على .95م مربعة فيطول
-    // الرقم/السهم رأسيًا، وبلا اسم محطة على هذا الوجه.
+    // dm (نقد توحة seq1790): وجه المظلة اتقسم لوحتين على
+    // ظهر الصندوق الأزرق v=-.705: لوحة خط .95x.57م مركز
+    // y3.16 نسبتها 1.667 = نسبة مربع الخط 80/48 بالضبط فلا
+    // تمدد رأسي للرقم/السهم، وتحتها شريط اسم محطة أبيض
+    // .95x.152م مركز y2.70 من منطقة الاسم في خليتها
+    // (300x48px، نسبة 6.25 = .95/.152 فلا تشوّه، وأطول اسم
+    // ~231px عند 38px فيسع بلا قص). وجه الطريق .95 مربع
+    // كما هو. شريط الاسم +1 quad/موقف في signsMesh القائم
+    // (+60 مثلثًا كليًا برّه عدّ chunk كوجوه اليفط، صفر
+    // draws/أطلس جديد)؛ الأزرق الباين حول اللوحتين إطار.
     for (const [si, st] of planBusStops().entries()) {
       const roadFace = st.axis === 'v' ? (st.side > 0 ? 'W' : 'E')
         : (st.side > 0 ? 'N' : 'S');
       const opp = { E: 'W', W: 'E', N: 'S', S: 'N' };
-      for (const [face, vv] of [[roadFace, -.775], [opp[roadFace], -.705]]) {
-        const roadSide = vv === -.775;
+      for (const [face, vv, kind] of [[roadFace, -.775, 'road'],
+        [opp[roadFace], -.705, 'route'], [opp[roadFace], -.705, 'name']]) {
         const q = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[face]);
         const fx = st.axis === 'v' ? st.x + st.side * vv : st.x + st.approachU;
         const fz = st.axis === 'v' ? st.z + st.approachU : st.z + st.side * vv;
-        mtx.compose(new THREE.Vector3(fx, 3.02, fz), q,
-          new THREE.Vector3(.95, .95, .02));
+        mtx.compose(new THREE.Vector3(fx,
+          kind === 'road' ? 3.02 : kind === 'route' ? 3.16 : 2.70, fz), q,
+          new THREE.Vector3(.95,
+            kind === 'road' ? .95 : kind === 'route' ? .57 : .152, .02));
         for (let k = 0; k < bp.count; k++) {
           v3.fromBufferAttribute(bp, k).applyMatrix4(mtx);
           pos.push(v3.x, v3.y, v3.z);
@@ -5021,11 +5024,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           nor.push(n.x, n.y, n.z);
           night.push(bn.getZ(k) > .5 ? 1 : 0);
           if (bn.getZ(k) > .5) {
-            if (roadSide) uv.push(7 / 8 + (.01 + bu.getX(k) * .98) / 8,
+            if (kind === 'road') uv.push(7 / 8 + (.01 + bu.getX(k) * .98) / 8,
               1 / 2 - (.01 + (1 - bu.getY(k)) * .98) / 10); // خلية 7: 256/2560
-            else uv.push(((si % 4) * 512 + 424 + bu.getX(k) * 80) / 2048,
+            else if (kind === 'route') uv.push(((si % 4) * 512 + 424 + bu.getX(k) * 80) / 2048,
               1 - (1536 + Math.floor(si / 4) * 64 + 2 +
                 (.01 + (1 - bu.getY(k)) * .98) * 48) / 2560); // مربع الخط/السهم
+            else uv.push(((si % 4) * 512 + 55 + bu.getX(k) * 300) / 2048,
+              1 - (1536 + Math.floor(si / 4) * 64 + 2 +
+                (.01 + (1 - bu.getY(k)) * .98) * 48) / 2560); // dm: اسم المحطة
             col.push(1, 1, 1);
           } else { uv.push(.88, .49); col.push(.1, .25, .55); }
         }
@@ -6833,10 +6839,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         W(u0, v1, y1), col, D(-1, 0)];
       const top = [W(u0, v0, y1), W(u1, v0, y1), W(u1, v1, y1),
         W(u0, v1, y1), col, [0, 1, 0]];
+      const bottom = [W(u0, v1, y0), W(u1, v1, y0), W(u1, v0, y0),
+        W(u0, v0, y0), col, [0, -1, 0]]; // dm: حافة سفلية
       // da: ends=الوجهان الكبيران فقط (زجاج جانبي، 4 مثلثات)،
       // fbt=أمامي+خلفي+سطح (زجاج ظهر، 6)، dropEndP/M=حذف وجه
       // نهاية واحد مدفون مع السطح (لمعة جانبية، 8).
-      if (faces === 'frontEnds') { // de: أمامي+طرفان بلا سطح
+      if (faces === 'endsTop') { // dm: طرفان+سطح (أمامي مدفون)
+        openingQuads.push(endP, endM, top);
+        busStopEndQuadBoxes++; busStopBoxes++; return; }
+      else if (faces === 'backEndsTopBottom') { // dm: ظهر+طرفان+علوية+سفلية
+        openingQuads.push(back, endP, endM, top, bottom);
+        busStopBoxes++; return; }
+      else if (faces === 'frontEnds') { // de: أمامي+طرفان بلا سطح
         openingQuads.push(front, endP, endM);
         busStopEndQuadBoxes++; busStopBoxes++; return; }
       else if (faces === 'ends') { openingQuads.push(endP, endM);
@@ -6992,9 +7006,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // والعلم عند الطرف الأعلى مجرى (نقل صفر مثلثات؛ كان
     // u=-3.6 ثابتًا فعند نصف المواقف طرف مغادرة).
     const approachU = st.approachU; // dj: من الخطة المثبتة بالاختبار
-    BS(approachU, -.74, 1.71, .07, 3.42, .07, steel); // dl: عمود اليافطة طال لقرب قمتها 3.42 داخل جسمها y2.545-3.495 (صفر مثلثات)
+    // dm (seq1790: اليافطة باينة عائمة): العمود .07->.12م
+    // عرضًا ومجلفن فاتح بدل الصلب الداكن، ويخترق اليافطة
+    // ويطلع 12.5سم فوق قمتها (3.62 فوق 3.495) فقائمها باين
+    // من بعيد ومتصل بقاعها بعرض 12سم؛ عمقه .06 داخل جسمها
+    // فلا شريط يقطع وجهيها. صفر مثلثات (نفس الصندوق).
+    // عيب معلن: قمة العمود بلا غطاء (فتحة .12x.06 من فوق).
+    BS(approachU, -.74, 1.81, .12, 3.62, .06,
+      new THREE.Color(0x8a9299));
+    // dm: صندوق اليافطة ظهر+طرفان+حافتان علوية/سفلية
+    // (5 quads، +2/موقف=+60 chunk) بدل أمامي+ظهر+طرفان؛
+    // الأمامي الأزرق v=-.765 كان مدفونًا كليًا خلف وجه
+    // الأطلس .95x.95 عند v=-.775 فحذفه صفر تغيير مرئي،
+    // والظهر باقي إطارًا أزرق حول لوحتي المظلة. مموّلة
+    // بحذف أمامي لوحة الاسم المدفون تحت (dm) فchunk ثابت.
     BS(approachU, -.74, 3.02, .95, .95, .05,
-      new THREE.Color(0x1565c0)); // dl: حواف سمك 5سم الرأسية رجعت (8 بدل 4، +4/موقف=+120 من هامش dk) فمن الجنب لوحة بسمك لا خط؛ بلا حافة علوية/سفلية (عيب معلن)
+      new THREE.Color(0x1565c0), false, false, 'backEndsTopBottom');
     // di علم اقتراب الموقف مزدوج الوجه وأوضح (نقد توحة
     // seq1749: كان شريحة صغيرة وجهًا واحدًا): راية مدببة
     // بلون الخط على عمود اليافطة عند طرف الاقتراب approachU،
@@ -7045,7 +7072,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // وشرطات داكنة كحروف، تُقرأ من الطريق.
     B(0, -.9, st.roofY - .14, 3.56, .56, .05, steel); // إطار اللوحة
     BS(st.nameBoard.u, st.nameBoard.v, st.roofY - .14, 3.4, .42, .07,
-      new THREE.Color(0xffffff), true); // ظهرها v=-.885 داخل إطار الصلب v=-.925..-.875 فمحذوف (cd مدفون -60)
+      new THREE.Color(0xffffff), false, false, 'endsTop'); // dm: أماميها v=-.955 مدفون كليًا خلف وجه أطلس الاسم 3.4x.42 عند v=-.96 وظهرها محجوب بإطار الصلب الأكبر v=-.875 فطرفان+سطح فقط (6 بدل 8، -60 chunk) تموّل حافتي اليافطة العلوية/السفلية
     // حاملا لوحة الاسم (bf): شريطان رأسيان خلف اللوحة يصلانها
     // بحافة السقف + ذراعان أفقيتان فوق السقف لقمة إطارها، فلا
     // لوحة عائمة. شريط/مربع الخط صارا مرسومين في خلية الأطلس.
