@@ -1758,8 +1758,14 @@ function groupMeshes(THREE, rows, paintColor, detail, registry = {}, kind = "sta
     // Shadow pass is a second draw per caster: only the silhouette
     // groups cast (paint/dark/interior); glass, lights, lens and thin
     // metal trim sit inside that silhouette and add nothing to it.
-    mesh.castShadow = group === "paint" || group === "dark" || group === "interior" || group === "body";
-    mesh.receiveShadow = group !== "interior"; // ظل السقف كان يطفئ الكراسي
+    // Interior never casts: it sits inside the closed body, so its
+    // shadow only leaks onto the rear glass/trunk/plate as a wide
+    // dark band that flickers with shadow-map texel snapping while
+    // driving (live-play defect, Touha seq1869). Glass never
+    // receives for the same reason: a shadowed transparent pane
+    // reads as a black rectangle, not as shade.
+    mesh.castShadow = group === "paint" || group === "dark" || group === "body";
+    mesh.receiveShadow = group !== "interior" && group !== "glass"; // ظل السقف كان يطفئ الكراسي
     if (group === "glass" && detail !== "low") mesh.renderOrder = 10;
     meshes.push(mesh);
   }
