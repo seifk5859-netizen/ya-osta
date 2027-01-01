@@ -85,6 +85,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     shiftTarget: 0, // r301 latched multi-shift target, 0 = none
     creepRamp: 0, // r312 idle-creep engagement ramp 0..1
     creepShow: 0, // smoothed creep slip for rpm/load display 0..1
+    droopS: 0, // engagement-droop timer, seconds left (display only)
     reverseEngaged: false, // powered reverse latch for rpm/load floor
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
@@ -127,7 +128,7 @@ export function refuel(v, liters, basePricePerLiter = 0) {
     // A restart inherits no stale creep display: refuelling a
     // car that ran dry holding a grade on creep otherwise
     // read ~1097 rpm / 0.28 on the brake until it decayed.
-    v.creepShow = 0; v.engineLoad = 0;
+    v.creepShow = 0; v.engineLoad = 0; v.droopS = 0;
   }
   const cost = addedLiters * Math.max(0, finite(basePricePerLiter, 0)) *
     clamp(v.fuelSpec.price_factor, 0.1, 3);
@@ -526,6 +527,28 @@ function substep(v, input, dt) {
   // brake (stallScale 0) resets it exactly as before.
   v.creepRamp = stallActive
     ? Math.min(stallScale, rampPrev + dt / 0.3) : 0;
+  // Engagement droop (this slice): engaging D loads the engine
+  // before the idle governor catches up, so a real box dips
+  // 50-150 rpm for a few tenths, then idle-up takes over. Here
+  // the climb used to be monotonic from exactly 900 (brake or
+  // handbrake release on the flat: 900 -> 924 at 0.3 s -> 1036
+  // at 3 s, never a dip), so the needle and the audio never
+  // said the converter had just taken the load. The droop
+  // timer starts only on a fresh engagement — ramp was 0, no
+  // pedal pressed, near rest, and stallScale > 0 so easing the
+  // throttle off under a firm brake cannot spend it while the
+  // declared plain-idle brake hold is still on — and runs
+  // 0.45 s. A light-brake release does not retrigger it: the
+  // ramp is already part-filled there (brake 0.02 holds ramp
+  // ~0.6 and rpm ~968), the converter never disengaged. Any
+  // pedal press cancels it whole: the governor is no longer
+  // the thing holding rpm. Amplitude and shape at the rpm
+  // floor below; display/audio only, no physics reads it.
+  const droopPrev = clampOr(v.droopS, 0, 0.45, 0);
+  v.droopS = rawThrottle > 0 || rawReverse > 0 ? 0
+    : stallActive && rampPrev === 0 && stallScale > 0 &&
+        v.speed >= -0.1 && v.speed < 0.5 ? 0.45
+    : Math.max(0, droopPrev - dt);
   // Converter slip share for the heat/wear/fuel cost below;
   // 0 whenever stall is inactive or a firm brake/reverse has
   // faded it whole (firm brake hold costs idle only).
@@ -976,9 +999,9 @@ function substep(v, input, dt) {
   // held stall above feeds this same smoothed floor (no
   // creepRamp factor — the lag alone keeps it from
   // jumping), so a light pedal against the handbrake
-  // climbs to the same 1100/0.28 a grade hold reads. No
-  // engagement droop: a real box dips 50-150 rpm engaging
-  // D, here the climb is monotonic.
+  // climbs to the same 1100/0.28 a grade hold reads.
+  // Engagement droop (this slice, timer above) subtracts
+  // from that floor at the rpm calc below.
   const creepShowPrev = clampOr(v.creepShow, 0, 1, 0);
   v.creepShow = creepShowPrev +
     (Math.max(creepSlip * v.creepRamp, heldSlip) - creepShowPrev) *
@@ -1004,7 +1027,7 @@ function substep(v, input, dt) {
   // full-throttle crossing returned load 1.0 at rpm 0, and a
   // stale creepShow resurrected on refuel. Zero both here;
   // refuel() zeroes them again on restart.
-  if (v.fuelLiters <= 0) { v.engineLoad = 0; v.creepShow = 0; }
+  if (v.fuelLiters <= 0) { v.engineLoad = 0; v.creepShow = 0; v.droopS = 0; }
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
   // airflow cools it. Throttle-in-jam must be able to overheat; cruise
@@ -1113,10 +1136,26 @@ function substep(v, input, dt) {
   }
   const speedRpm = v.speed > 0 ? autoSpeedRpm(frac, v.gear) : 0;
   const slip = throttle * Math.max(350, 1400 - 45 * Math.max(v.speed, 0) * 3.6);
+  // Engagement droop shape: a half-sine over the 0.45 s timer,
+  // 110 rpm at full engagement (mid-band of the real 50-150),
+  // scaled by stallScale so easing off a firm brake dips in
+  // proportion to how much converter is actually engaged, and
+  // gated on stallActive so a handbrake/creepHold/manual
+  // press mid-dip unloads at once instead of dipping under a
+  // hold that declares plain idle. The 700 floor is a stall
+  // guard no healthy path reaches (base >= 900, droop <= 110).
+  // Still open: one amplitude for every class (a diesel
+  // microbus droops less, a worn taxi more), no droop on
+  // engaging reverse (the host's S pedal has no clean
+  // engagement edge to read), and load does not deepen it.
+  const droop = stallActive && v.droopS > 0
+    ? 110 * stallScale *
+      Math.sin(Math.PI * clamp01(1 - v.droopS / 0.45)) : 0;
   v.rpm = v.fuelLiters > 0
-    ? Math.round(Math.max(900 + throttle * 1300, speedRpm + slip,
+    ? Math.round(Math.max(700, Math.max(900 + throttle * 1300,
+        speedRpm + slip,
         900 + Math.max(reverse, revBand) * 1400,
-        900 + creepShow * 200)) // creep-slip idle-up, see above
+        900 + creepShow * 200) - droop)) // creep-slip idle-up, see above
     : 0; // empty tank: engine off, audio and dashboard must say so
   return v;
 }
