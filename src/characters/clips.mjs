@@ -678,7 +678,34 @@ export const FIXING_MOUTH_DIP = -0.03;
 export const FIXING_MOUTH_DIP_T0 = 3.95;
 export const FIXING_MOUTH_DIP_T1 = 4.08;
 export const FIXING_MOUTH_DIP_EDGE = 0.10;
-export const FIXING_JAW_DIP_COUPLING = -0.3;
+export const FIXING_JAW_DIP_COUPLING = -0.27;
+/* r338/shahd-0612 (مراجعات 12/12): حفرة النحيف
+   المعلنة في r337 بقيت أضعف بنية (كثيف 521
+   حفرة 4.05-4.15 عنده 15/20 ووسيط 17.2مم
+   وتغطية 96.2). سعة النبضة نفسها تُقاس
+   بالنحافة: ‎-0.03×(1+0.85×exitSlim) فيأخذ
+   النحيف ‎-0.0555 و0.85 يأخذ ‎-0.0428 و>=1.0
+   بلا تغيير في السعة، واقتران الفك يقرأ
+   dipAmp المقاسة نفسها فلا ينفصل عنها،
+   وأعيدت معايرته ‎-0.3->-0.27 لأن ‎-0.3 مع
+   السعة الأكبر أكل المكسب و‎-0.25 رفع
+   jump50 النحيف إلى 0.142. كثيف 521: نحيف
+   96.2->96.5 وحفرته 15/20->17/20 ووسيطها
+   17.2->16.4مم وjump50 ‏0.128->0.136 (داخل
+   مدى البنى القائم حتى 0.146)، و0.85 وسيط
+   حفرته 16.7->16.0، وبقية البنى وسيطها
+   يتحسن قليلًا من الاقتران وحده، وذروات
+   <=0.7064 قبل وجه 0.710 وهبوط 4.2-4.3
+   ‏21/21 كل البنى. مرفوض مقاسًا: مقياس
+   0.33/0.5 (لا مكسب نحيف)، و1.25 مع فك
+   ‎-0.25 (jump50 ‏0.148)، ورفع mouthLift
+   للنحيف موجبًا أو سالبًا (لا مكسب/تراجع)،
+   وإزاحة T1 للنحيف (أقل). ثمن معلن: حفرة
+   النحيف ما زالت 17/20 لا كاملة، وjump50
+   عنده ارتفع، ودخول 1.8-1.87 اقتراب طبيعي،
+   وقص ياقة وخلوص يد بصريًا مفتوحان، وفجوة
+   موجبة فلا تعشيق ولا تلامس. */
+export const FIXING_MOUTH_DIP_SLIM_SCALE = 0.85;
 /* r334/shahd-0527 (نقد توحة seq1687؛ مراجعات 12/12):
    غلاف yaw كان ينطفئ 4.20 فقلب خروج النحيف
    27/50 وهبوطه 4.2-4.3 ‏8/20 وقمة بعده ~57مم.
@@ -897,7 +924,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
         + FIXING_JAW_EXIT_TAIL_PULL
         * (exitFallTail - exitFallCore));
       mouthCorr += exitAmp * env;
-      dipAmp = FIXING_MOUTH_DIP // r337 نبضة حفرة
+      dipAmp = FIXING_MOUTH_DIP // r337/r338 نبضة
+        * (1 + FIXING_MOUTH_DIP_SLIM_SCALE * exitSlim)
         * ss((tt - FIXING_MOUTH_DIP_T0) / FIXING_MOUTH_DIP_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_DIP_T1)
           / FIXING_MOUTH_DIP_EDGE));
