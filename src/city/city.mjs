@@ -4762,9 +4762,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       g.fillStyle = '#ffffff';
       g.beginPath(); g.arc(1876, 1426, 7, 0, Math.PI * 2);
       g.arc(1964, 1426, 7, 0, Math.PI * 2); g.fill();
-      g.font = 'bold 62px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+      g.font = 'bold 70px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('موقف', 1920, 1486, 220);
+      g.fillText('موقف', 1920, 1490, 230); // dl: خط أكبر داخل الخلية
       // أسماء محطات الميكروباص (bf): الشريط الجديد y1536..2048
       // خلايا 512x64 (4/صف × 8 صفوف = 32 >= 30 موقفًا)، بيضاء
       // بشريط ومربع هوية بلون الخط واسم عربي داكن مقروء من
@@ -4992,23 +4992,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
     });
-    // dk: وجها يافطة عمود الموقف (.62x.62م عند approachU،
-    // y2.85) من خلية blade 7 (رمز أتوبيس + «موقف»): وجه
-    // للطريق v=-.775 ووجه لظهر المظلة v=-.705، بارزان 1سم
-    // عن وجهي الصندوق الأزرق فلا z-fighting، في signsMesh
-    // نفسه: +4 مثلثات/موقف = +120، مموّلة بتحويل الصندوق
-    // الأزرق لوجهين فقط (-6/موقف = -180 chunk) فصافي الكلي -60.
-    for (const st of planBusStops()) {
+    // dl (نقد توحة seq1778): اليافطة كبرت .62->.95م ومركزها
+    // y2.85->3.02 (قاعها 2.545 فوق قمة العلم 2.52 وقمتها
+    // 3.495، وطرفاها u=approachU+-.475 بره سقف المظلة) بصفر
+    // مثلثات. وجه الطريق v=-.775 من خلية blade 7 (رمز أتوبيس
+    // + «موقف»)، ووجه المظلة v=-.705 صار مميزًا بصفر أطلس
+    // جديد: مربع هوية الخط من خلية اسم المحطة نفسها (رقم
+    // الخط + سهم الاتجاه على لون الخط) بدل نسخة الوجه نفسه.
+    // عيب معلن: مربع 80x48px ممدود على .95م مربعة فيطول
+    // الرقم/السهم رأسيًا، وبلا اسم محطة على هذا الوجه.
+    for (const [si, st] of planBusStops().entries()) {
       const roadFace = st.axis === 'v' ? (st.side > 0 ? 'W' : 'E')
         : (st.side > 0 ? 'N' : 'S');
       const opp = { E: 'W', W: 'E', N: 'S', S: 'N' };
       for (const [face, vv] of [[roadFace, -.775], [opp[roadFace], -.705]]) {
+        const roadSide = vv === -.775;
         const q = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0), ryOf[face]);
         const fx = st.axis === 'v' ? st.x + st.side * vv : st.x + st.approachU;
         const fz = st.axis === 'v' ? st.z + st.approachU : st.z + st.side * vv;
-        mtx.compose(new THREE.Vector3(fx, 2.85, fz), q,
-          new THREE.Vector3(.62, .62, .02));
+        mtx.compose(new THREE.Vector3(fx, 3.02, fz), q,
+          new THREE.Vector3(.95, .95, .02));
         for (let k = 0; k < bp.count; k++) {
           v3.fromBufferAttribute(bp, k).applyMatrix4(mtx);
           pos.push(v3.x, v3.y, v3.z);
@@ -5017,8 +5021,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           nor.push(n.x, n.y, n.z);
           night.push(bn.getZ(k) > .5 ? 1 : 0);
           if (bn.getZ(k) > .5) {
-            uv.push(7 / 8 + (.01 + bu.getX(k) * .98) / 8,
+            if (roadSide) uv.push(7 / 8 + (.01 + bu.getX(k) * .98) / 8,
               1 / 2 - (.01 + (1 - bu.getY(k)) * .98) / 10); // خلية 7: 256/2560
+            else uv.push(((si % 4) * 512 + 424 + bu.getX(k) * 80) / 2048,
+              1 - (1536 + Math.floor(si / 4) * 64 + 2 +
+                (.01 + (1 - bu.getY(k)) * .98) * 48) / 2560); // مربع الخط/السهم
             col.push(1, 1, 1);
           } else { uv.push(.88, .49); col.push(.1, .25, .55); }
         }
@@ -6985,9 +6992,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // والعلم عند الطرف الأعلى مجرى (نقل صفر مثلثات؛ كان
     // u=-3.6 ثابتًا فعند نصف المواقف طرف مغادرة).
     const approachU = st.approachU; // dj: من الخطة المثبتة بالاختبار
-    BS(approachU, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة؛ co: سطحه 3.0 داخل جسم اليافطة y2.54-3.16 فمحذوف -2x30=-60 (شريطا 1سم على جانبي سمك اليافطة خسارة معلنة من فوق)
-    BS(approachU, -.74, 2.85, .62, .62, .05,
-      new THREE.Color(0x1565c0), false, true); // dk: يافطة زرقاء وجهان فقط (4 بدل 10، -180) تموّل وجهي الأطلس +120 فصافي الكلي -60؛ حواف سمك 5سم سقطت (عيب معلن من الجنب)
+    BS(approachU, -.74, 1.71, .07, 3.42, .07, steel); // dl: عمود اليافطة طال لقرب قمتها 3.42 داخل جسمها y2.545-3.495 (صفر مثلثات)
+    BS(approachU, -.74, 3.02, .95, .95, .05,
+      new THREE.Color(0x1565c0)); // dl: حواف سمك 5سم الرأسية رجعت (8 بدل 4، +4/موقف=+120 من هامش dk) فمن الجنب لوحة بسمك لا خط؛ بلا حافة علوية/سفلية (عيب معلن)
     // di علم اقتراب الموقف مزدوج الوجه وأوضح (نقد توحة
     // seq1749: كان شريحة صغيرة وجهًا واحدًا): راية مدببة
     // بلون الخط على عمود اليافطة عند طرف الاقتراب approachU،
@@ -7026,9 +7033,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [FW(approachU, -.70, 1.94), FW(approachU, -2.00, 2.00),
           FW(approachU, -2.00, 2.20), FW(approachU, -.70, 2.22),
           [1, 1, 1], nA],
-        [FW(depU, -.70, 1.94), FW(depU, -2.00, 2.00),
+        [FW(depU, -.70, 2.22), FW(depU, -2.00, 2.20),
           FW(depU, -2.00, 2.46), FW(depU, -.70, 2.52),
-          [fc.r, fc.g, fc.b], nD]);
+          [fc.r, fc.g, fc.b], nD],
+        [FW(depU, -.70, 1.94), FW(depU, -2.00, 2.00),
+          FW(depU, -2.00, 2.20), FW(depU, -.70, 2.22),
+          [1, 1, 1], nD]); // dl: شريط أبيض لوجه المغادرة كوجه الاقتراب (+1 quad/موقف=+60)
       busStopApproachFlags++; }
     // لوحة اسم المحطة (bd) على حافة السقف الأمامية: بيضاء
     // بشريط بلون الخط (رئيسي أحمر/عرضي أزرق/كورنيش أخضر)
@@ -7803,7 +7813,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes,
-    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 6, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
+    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 8, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpBuriedEnds,
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
