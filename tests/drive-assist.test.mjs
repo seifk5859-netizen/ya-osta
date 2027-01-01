@@ -10,7 +10,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
   pedEmergencyStep, PED_EMERGENCY_FLOOR_M, PED_PREDICT_FLOOR_M,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
-import { createVehicle, stepVehicle, restoreVehicle, engineAudio, nextAutoHold, refuel } from '../src/vehicles/driving.mjs';
+import { createVehicle, stepVehicle, restoreVehicle, engineAudio, dashboard, nextAutoHold, refuel } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 import { planMedianLamps } from '../src/roads/lamps.mjs';
@@ -2093,4 +2093,51 @@ test('heat derate is graduated, not a 115C power switch', () => {
   // Healthy calibration untouched below the onset.
   assert.ok(Math.abs(run(90, { throttle: 1 }) - 93.7) < 0.5,
     `healthy launch unchanged ${run(90, { throttle: 1 })}`);
+});
+
+test('dashboard carries rpm and engine load for the HUD gauge', () => {
+  // Creep slip already floored rpm/load for audio, but
+  // dashboard() carried neither, so a HUD load gauge had no
+  // contract and would read raw state (stale load on a dead
+  // engine, NaN on corrupt state).
+  const run = (input, secs, opts = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36, ...opts });
+    for (let i = 0; i < secs * 60; i++) stepVehicle(v, input, 1 / 60);
+    return v;
+  };
+  const grade = dashboard(run({ grade: 0.05 }, 10));
+  assert.ok(grade.rpm > 1080 && grade.rpm <= 1100 &&
+    grade.engineLoad > 0.26 && grade.engineLoad <= 0.28,
+    `grade hold gauge ${grade.rpm}/${grade.engineLoad}`);
+  const flat = dashboard(run({}, 30));
+  assert.ok(flat.rpm >= 900 && flat.rpm < 920 && flat.engineLoad < 0.03,
+    `settled flat creep gauge ${flat.rpm}/${flat.engineLoad}`);
+  const brake = dashboard(run({ brake: 0.8 }, 10));
+  assert.equal(brake.rpm, 900, 'firm brake hold plain idle (declared)');
+  assert.equal(brake.engineLoad, 0, 'firm brake hold load 0 (declared)');
+  const full = dashboard(run({ throttle: 1 }, 10));
+  assert.equal(full.engineLoad, 1, 'full throttle load 1');
+  assert.ok(full.rpm > 4000, `full throttle rpm ${full.rpm}`);
+  const rollback = dashboard(run({ grade: 0.10 }, 10));
+  assert.equal(rollback.gear, 1, 'gravity rollback still D 1st');
+  assert.equal(rollback.rpm, 900, 'rollback gauge idle, not reverse revs');
+  assert.ok(rollback.engineLoad < 0.001, 'rollback gauge load ~0');
+  // Dead engine reads 0/0 even with stale state aboard.
+  const dead = run({ grade: 0.05 }, 3, { fuelLiters: 0 });
+  dead.rpm = 2300; dead.engineLoad = 0.5;
+  assert.equal(dashboard(dead).rpm, 0, 'dead engine gauge rpm 0');
+  assert.equal(dashboard(dead).engineLoad, 0, 'dead engine gauge load 0');
+  // Corrupt state sanitizes, never NaN or past the gauge.
+  const corrupt = run({}, 1);
+  for (const bad of [NaN, undefined, -5]) {
+    corrupt.rpm = bad; corrupt.engineLoad = bad;
+    const d = dashboard(corrupt);
+    assert.ok(Number.isFinite(d.rpm) && d.rpm >= 0 &&
+      d.engineLoad >= 0 && d.engineLoad <= 1,
+      `corrupt gauge ${bad} bounded ${d.rpm}/${d.engineLoad}`);
+  }
+  corrupt.rpm = Infinity; corrupt.engineLoad = 7;
+  assert.equal(dashboard(corrupt).engineLoad, 1, 'load clamps to gauge top');
+  assert.ok(dashboard(corrupt).rpm <= 8000, 'rpm clamps to gauge top');
 });
