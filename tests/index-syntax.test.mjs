@@ -62,13 +62,20 @@ modules++;
 // 58% on every reload, mislabelled non-fatal. Pin the declaration before
 // first use, and pin fatal-code-error handling in the loader.
 {
-  const start = html.indexOf('const heroMesh = makeHero(THREE);');
+  // r315: the heroMesh call gained { wrench: true } (r245), so match the
+  // declaration prefix, not the exact old call, or this gate false-fails.
+  // Anchor at line start and require exactly one match, so a copy inside
+  // a comment or string cannot become the block start.
+  const starts = [...html.matchAll(/^const\s+heroMesh\s*=\s*makeHero\(\s*THREE(?=\s*[,)])/gm)];
+  assert.equal(starts.length, 1, `expected one heroMesh declaration, found ${starts.length}`);
+  const start = starts[0].index;
   const end = html.indexOf('scene.add(heroMesh);', start);
-  assert.ok(start >= 0 && end > start, 'hero pre-start block not found');
+  assert.ok(end > start, 'scene.add(heroMesh); not found after heroMesh declaration');
   const block = html.slice(start, end);
-  const decl = block.search(/\blet\s+best\s*=\s*null\s*;/);
-  assert.ok(decl >= 0, 'hero pre-start block must declare `let best = null;`');
-  assert.ok(block.search(/\bbest\b/) === decl + 'let '.length, '`best` used before declaration');
+  const decl = block.match(/\blet\s+best\s*=\s*null\s*;/);
+  assert.ok(decl, 'hero pre-start block must declare `let best = null;`');
+  assert.ok(block.search(/\bbest\b/) === decl.index + decl[0].indexOf('best'),
+    '`best` used before declaration');
   assert.ok(html.includes('fatalCodeError'), 'loader must treat code errors as fatal');
 }
 
