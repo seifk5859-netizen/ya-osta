@@ -139,12 +139,13 @@ export function createHeroController(opts = {}) {
       if (mode !== 'foot' && next !== 'none') return { ok: false, reason: 'driving' }; // لا شنطة تظهر في الإيد بعد النزول متجاوزة hands_full
       if (next !== 'none' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 حمل أثناء الجري بلا بوابة كالباب */
       const prevCarry = carry;
+      if (next !== 'none' && strap && phoneOpen) return { ok: false, reason: 'hands_full' }; /* r324 حزام+موبايل+حاجة ثالثة بلا يد كانت تُقبل كلها */
       carry = next; if (next !== 'none') doorLeft = 0; // حمل جديد يلغي مسكة باب جارية في نفس اليد
       if (prevCarry !== next) { try { audio?.sfx?.(next === 'none' ? 'carrySet' : 'carryLift'); } catch {} } // رفع/حط الحمل يصوّت من الحدث نفسه
       return { ok: true, carry, grip: apply() };
     },
     setStrap(on) { if (destroyed) return { ok: false, reason: 'destroyed' }; if (on === undefined) return { ok: true, strap, grip: gripNow() }; /* r310 setStrap(undefined) كان يفك الحزام صامتًا */
-      const want = hostBool(on);
+      const want = hostBool(on); if (want && carry !== 'none' && phoneOpen) return { ok: false, reason: 'hands_full' }; /* r324 ثلاث حاجات في يدين تُرفض صراحة */
       if (want && mode !== 'foot') return { ok: false, reason: 'not_on_foot' };
       if (want && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 حزام أثناء الجري */
       if (want === strap) return { ok: true, strap, grip: gripNow() };
@@ -155,6 +156,7 @@ export function createHeroController(opts = {}) {
     phoneToggled(open) { // من onToggle في wire: فتح يبدل المسكة فورًا واللمس حي على المثبت/المشي r72
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (open === undefined) return { ok: true, phoneOpen, grip: gripNow() }; // undefined لا يقفل مسكة موبايل مفتوح ويحرر اللمس
+      if (hostBool(open) && strap && carry !== 'none') return { ok: false, reason: 'hands_full' }; /* r324 موبايل ثالث فوق حزام وحمل يُرفض */
       phoneOpen = hostBool(open); // phoneToggled(1) فتح لا قفل يحرّر اللمس والموبايل مفتوح
       if (phoneOpen) { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} }
       return { ok: true, phoneOpen, grip: apply() };
@@ -162,7 +164,7 @@ export function createHeroController(opts = {}) {
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };
       mode = 'drive'; carry = 'none'; strap = false; phoneOpen = false; gearLeft = 0; doorLeft = 0; hostEnabled = true; canRunPrev = true; swayPrev = { pitch: 0, roll: 0 }; try { animator.reset?.('steering'); animatorLeft.reset?.('steering'); } catch {} /* r242 reset كان يسيب وضعية أصابع شنطة في لعبة جديدة */ try { touch?.clearRunLatch?.(); } catch {} // لعبة جديدة تفك بوابة بوز اللعبة القديمة: reset أثناء بوز لا يسيب لمسًا وبطلًا معطّلين
       try { hero.x = 0; hero.z = 0; hero.vx = 0; hero.vz = 0; hero.ax = 0; hero.az = 0; hero.heading = 0;
-      hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false;
+      hero.turnRate = 0; hero.lean = 0; hero.turnLean = 0; hero.gaitPhase = 0; hero.cadence = 0; hero.stride = 0; hero.stepCount = 0; hero._hitLatch = false; hero.gaitAmp = 0; hero.phaseRate224 = 0; hero.strideLen224 = 0; /* r324 reset كان يسيب gaitAmp/phaseRate/stride من جري سابق */
       hero.moving = false; hero.stamina = 1; hero.exhausted = false; } catch {} // r65: بطل مجمّد لا يمنع reset اللمس/الوضع
       return { ok: true, mode, carry, grip: apply() }; }, // لعبة جديدة: لا وضع/حمل/تعب/موضع موروث يرفض الركوب hands_full
     syncPhone: syncPhoneInner,

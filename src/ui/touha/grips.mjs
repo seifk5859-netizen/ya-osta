@@ -800,7 +800,7 @@ export function doorHandleGrip(handle, opts = {}) {
   const h = v3(handle);
   const normal = norm3(v3(o.normal, FWD3), FWD3);
   const up0 = UP3;
-  let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null;
+  let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null; if (barDir && o.kind !== 'lever' && barDir.y < 0) barDir = scale3(barDir, -1); /* r324 إشارة barDir للسحب مقنّنة لأعلى فلا قفزة كف 140مم بقلب الإشارة */
   let up;
   if (barDir) { up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
@@ -923,7 +923,7 @@ export function motorcycleHands(center = { x: 0, y: 1.04, z: -0.42 }, steer = 0,
 // يد الحزام المعلّق: خطاف أصابع داخل حلقة على ارتفاع ~2.0م، والحلقة
 // بتتأرجح مع اهتزاز العربية (sway pitch/roll -1..1) فاليد تتبعها
 // بتأخير بندولي بسيط بدل ما تلزق في نقطة ثابتة والجسم يميل تحتها.
-export function strapHand(anchor = { x: -0.55, y: 2.02, z: -0.10 }, sway = {}) {
+export function strapHand(anchor = { x: -0.55, y: 2.02, z: -0.10 }, sway = {}, width324 = 0.04) { const strapW324 = Number.isFinite(width324) && width324 > 0 ? Math.min(0.08, Math.max(0.01, width324)) : 0.04; /* r324 عرض حزام واحد بين المتحكم وstrapHand لا وضعيتان في نفس الإطار */
   const ax = sane(anchor?.x, -0.55), ay = sane(anchor?.y, 2.02), az = sane(anchor?.z, -0.10);
   const pitch = Number.isFinite(sway?.pitch) ? Math.min(1, Math.max(-1, sway.pitch)) : 0;
   const roll = Number.isFinite(sway?.roll) ? Math.min(1, Math.max(-1, sway.roll)) : 0;
@@ -931,6 +931,6 @@ export function strapHand(anchor = { x: -0.55, y: 2.02, z: -0.10 }, sway = {}) {
   const dx149 = roll * swing * 0.55, dz149 = -pitch * swing * 0.55; // r149 بندول صلب: هبوط من طول الحزام لا تمدد 22.6مم
   const palm = { x: ax + dx149, y: ay - Math.sqrt(Math.max(0, swing * swing - dx149 * dx149 - dz149 * dz149)), z: az + dz149 };
   return { palm, wrist: { x: palm.x, y: palm.y - 0.076, z: palm.z + 0.025 }, /* r300 عقد يد صلبة 80مم: حزام كان 94.9مم */
-    strapWidth: 0.025, sway: { pitch, roll },
-    pose: poseFor('strap', { strapWidth: 0.025 }) };
+    strapWidth: strapW324, sway: { pitch, roll },
+    pose: poseFor('strap', { strapWidth: strapW324 }) };
 }

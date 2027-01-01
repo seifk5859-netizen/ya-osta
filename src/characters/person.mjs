@@ -2131,7 +2131,7 @@ export function poseWalk(person, phase, amp = 1, opts = {}) {
   b.thighL.rotation.x = -flex(gait * (1 + 0.14 * turnK)); // خطوة خارجية أطول في المنعطف
   b.thighR.rotation.x = -flex(-gait * (1 - 0.14 * turnK));
   // الركبة تنثني في التأرجح لا في الوقوف: ذروة الثني منتصف التأرجح
-  b.shinL.rotation.x = 0.03 + (0.74 - 0.16 * kFly) * g.knee * shinA * Math.pow(Math.max(0, Math.sin(phase - 4.02)), 2.0) // ركبة تأرجح ~51° (11:57 FK) + 0.11 * A * Math.pow(Math.max(0, Math.sin(phase - 0.61)), 8); // ركبة أبكر وحمل بعد الكعب، دمج جولتين (09:27)
+  b.shinL.rotation.x = 0.03 + (0.74 - 0.16 * kFly) * g.knee * shinA * Math.pow(Math.max(0, Math.sin(phase - 4.02)), 2.0) + 0.11 * A * Math.pow(Math.max(0, Math.sin(phase - 0.61)), 8); /* r324 حد ركبة يسار كان مبلوعًا في تعليق فالمشية الحية غير متماثلة 0.11راد */ // ركبة تأرجح ~51° + ركبة أبكر وحمل بعد الكعب
   b.shinR.rotation.x = 0.03 + (0.74 - 0.16 * kFly) * g.knee * shinA * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 4.02)), 2.0) + 0.11 * A * Math.pow(Math.max(0, Math.sin(phase + Math.PI - 0.61)), 8);
   /* معامل ساق أكبر بلا حد دفع: القدم كانت تجرّ إصبعها 34مم
      تحت الأرض في التأرجح (فحص FK) */

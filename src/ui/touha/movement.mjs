@@ -246,7 +246,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   const step = dt === Infinity ? 0.1 : Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.1); // Infinity كأي قفزة ضخمة: سقف لا تجميد
   if (step === 0) { /* r310 dt=0 كان يكتب moving=false فيومض وضع الوقوف والسرعة باقية */ if (!Object.hasOwn(GRIP_RULES, state.grip)) state.grip = 'none'; // بحث جدول بدل includes كل خطوة (hasOwn: toString لا ترث قاعدة)
     if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
-    return fillResult(out, state, 0, false, 0); } // dt=0: لا كتابة سرعة شبحية
+    return fillResult(out, state, Math.hypot(state.vx, state.vz), false, 0); } /* r324 dt=0 أثناء الجري كان يرجع speed=0 مع moving=true وسرعة حقيقية */ // dt=0: لا كتابة سرعة شبحية
   let ix = fin(input?.x), iz = fin(input?.z);
   let rawLen = Math.hypot(ix, iz); if (!Number.isFinite(rawLen) && (ix || iz)) { const m = Math.max(Math.abs(ix), Math.abs(iz)); ix /= m; iz /= m; rawLen = Math.hypot(ix, iz); } // r76 إدخال 1.7e308 كان يصفّر الحركة
   if (rawLen > 1) { ix /= rawLen; iz /= rawLen; } // تطبيع يحفظ الزاوية: قص كل محور لوحده كان يدوّر الاتجاه لـ45°
@@ -532,7 +532,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // الانعكاس. عند سرعة منخفضة الجسم يبدأ اللف نحو الإدخال قبل بناء السرعة.
   let desiredHeading = null, turnDiff = 0;
   if (len > 0.12 && speed <= 0.35) desiredHeading = Math.atan2(ix, iz); /* r291 اللف نحو الإدخال كان مشروطًا بهدف موجب فيموت الانعكاس، وضغط في حائط لا يلف */ /* r247 زحف ركن جانبي والجسم ثابت 45 درجة ثانية كاملة */
-  else if (speed > 0.35) desiredHeading = Math.atan2(state.vx, state.vz);
+  else if (speed > 0.35) desiredHeading = (len > 0.12 && speed < 1.2 && (ix * state.vx + iz * state.vz) < 0) ? Math.atan2(ix, iz) : Math.atan2(state.vx, state.vz); /* r324 انعكاس جري كان يمشي جانبيًا 81° نصف ثانية: الوش يمزج للإدخال المعاكس تحت 1.2م/ث */
   else if (state.moving && speed > 0.02) desiredHeading = Math.atan2(state.vx, state.vz); /* r296 لف في المكان بسرعة صفر كان atan2(0,0)=0 فيلف شمال بلا إدخال */
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
@@ -570,12 +570,12 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (state.moving || turningInPlace) { // لفّ في المكان بخطوات قدم لا دوران تمثال
     const dispPhase184 = Math.min(Math.hypot(state.x - startX, state.z - startZ), escapeInstant ? speed * step + 0.005 : Math.max(Math.max(speed, target) * step + 0.005, Math.min(escapeDist, SPEEDS.run * step))) / strideLen; /* r224 سقف طور كان ينقص إزاحة مساعدة الركن حتى 43% */
     state.strideLen224 = strideLen;
-    const turnPhase184 = Math.min(4.6, Math.abs(state.turnRate) / 0.6) * step; /* r302 خطوة لف كل ~34° بدل 60°: قدم لا تلتف مزروعة */ state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
+    const turnPhase184 = Math.min(2.5, Math.abs(state.turnRate) / 0.6) * step; /* r324 طور لف في المكان 4.6/ث كان فرك قدم سريع بسعة صغيرة */ /* r302 خطوة لف كل ~34° بدل 60°: قدم لا تلتف مزروعة */ state.phaseRate224 = step > 0 ? (turningInPlace ? Math.max(dispPhase184, turnPhase184) : dispPhase184) / step : 0; /* r247 phaseRate كان يكذب -64% أثناء اللف */ /* r197 سقف طور اللف يوافق سقف cadence 2.5 لا 4.01 */
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
   state.gaitAmp = turningInPlace && speed <= 0.35 ? 0.45 : Math.min(1, Math.max(0, strideLen / (speed > SPEEDS.walk ? 1.25 : 0.72))); /* r310 تأرجح رجل ثابت كان انزلاق قدم ضعفين لخمسة في الزحف */ state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
-  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(4.6, Math.abs(state.turnRate) / 0.6) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
+  const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / 0.6) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
   if (!state.moving && !turningInPlace) { state.phaseRate224 = 0; state.strideLen224 = strideLen; } /* r242 حقول طور قديمة بعد الوقوف كانت آخر قيم جري */
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));
   if (state.cadence < 0.01) state.cadence = 0;

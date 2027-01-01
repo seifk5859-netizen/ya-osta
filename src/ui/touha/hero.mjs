@@ -32,7 +32,7 @@ export const HERO = Object.freeze({
   seat: Object.freeze({ x: -0.38, y: -0.36, z: 0.02 }),
   wheel: Object.freeze({ x: -0.38, y: 0.92, z: -0.48, radius: 0.171 }), // r170 = 0.19×0.9 مقياس حامل الطارة في car_model: الرسغ على الإطار الفعلي لا برّاه بـ19مم
   gearKnob: Object.freeze({ x: -0.10, y: 0.72, z: -0.02 }),
-  walkSpeed: 1.6, runSpeed: 4.2,
+  walkSpeed: 1.4, runSpeed: 4.2, /* r324 سرعة مشي hero توحّدت مع movement 1.4 لا 1.6 */
 });
 
 const clamp = (v, a, b) => Number.isNaN(+v) ? 0 : Math.max(a, Math.min(b, +v)); /* r285 Infinity كانت صفرًا لا تشبعًا لطرف النطاق */
@@ -171,8 +171,7 @@ export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.
   const thighAmp = lerp(0.42, 0.78, r) * amp310, armAmp = lerp(0.34, 0.62, r) * amp310;
   // r269 طور الركبة كان معكوسًا: ثني كبير في الوقوف وقدم تجر في التأرجح.
   // دلوقتي الوقوف شبه مفرود (0.08..0.18) وذروة الثني في منتصف التأرجح.
-  const knee = ph => 0.06 + lerp(0.62, 1.18, r) *
-    Math.pow(Math.max(0, Math.sin(ph - 0.35)), 1.6) + 0.05 * Math.max(0, -Math.sin(ph)); /* r300 ذروة ثني الركبة كانت قبل ملامسة القدم و51° جريًا لحظة اللمس: اتمركزت في منتصف التأرجح */
+  const knee = ph => (0.06 + lerp(0.62, 1.18, r) * Math.pow(Math.max(0, Math.sin(ph - 4.02)), 1.6) + 0.05 * Math.max(0, -Math.sin(ph))) * amp310; /* r324 ركبة hero ذروتها لمنتصف التأرجح ~320° وتتقاس بالسعة، لا ثني كامل عند سعة صفر */
   return {
     thighLX: -thighAmp * s, thighRX: thighAmp * s,
     shinLX: knee(p), shinRX: knee(p + Math.PI),
@@ -191,7 +190,7 @@ export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.
 /* طور الخطوة من المسافة: خطوة مشي ~0.72م وجري ~1.15م، فالقدم
    الملامسة ما تنزلقش عن الأرض مع السرعة. */
 export function gaitPhase(distance, run = 0) {
-  const stride = lerp(0.72, 1.15, clamp(run, 0, 1));
+  const stride = lerp(0.72, 1.248, clamp(run, 0, 1)); /* r324 خطوة جري hero توحّدت مع movement 1.248م لا انزلاق 8% */
   return (Number.isFinite(distance) ? distance : 0) / stride * Math.PI;
 }
 
