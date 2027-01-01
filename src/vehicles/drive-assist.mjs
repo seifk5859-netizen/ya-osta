@@ -1186,12 +1186,21 @@ export function trafficContactSpeed(speed, closingMs, pressed, trafficSpeed) {
   const v = finite(speed);
   const closing = finite(closingMs);
   const t = finite(trafficSpeed);
+  // Separating / zero-closing contact is untouched in every branch
+  // (tamer-1149): the pressed/fast branch used to scrub x0.4 per host
+  // frame even when the cars were moving apart, so cruising alongside
+  // at 8 vs 6 m/s with closing 0 (OBB padding overlap, zero damage)
+  // collapsed both to ~0.2 m/s in 4 frames, and a car passing a
+  // stopped, brake-pressed taxi at 6 m/s was cut to 0.15 m/s. The
+  // wall twin blockedContactSpeed already returned early on
+  // into <= 0.01; this is the same guard. Real hits (closing > 0.01)
+  // keep every rule below exactly.
+  if (closing <= 0.01) return { player: v, traffic: t };
   if (pressed || Math.abs(v) > 2.0) {
     return Math.abs(v) > ESCAPE_CREEP_MS + 0.15 || t > 0.35
       ? { player: v * 0.4, traffic: t * 0.4 }
       : { player: Math.sign(v) * Math.min(Math.abs(v), ESCAPE_CREEP_MS), traffic: t };
   }
-  if (closing <= 0.01) return { player: v, traffic: t };
   return {
     player: Math.sign(v) * Math.max(0, Math.abs(v) - closing) || 0, // || 0 kills -0
     traffic: closing > Math.abs(v) ? t * 0.4 : t,
