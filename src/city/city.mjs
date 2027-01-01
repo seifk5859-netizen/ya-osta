@@ -476,8 +476,7 @@ export function planAllStreetCurbs() {
 // في صندوق تقاطع ولا على زبرا. 6 مقاطع x23 = 138 بلوكًا، منها
 // 126 مدهونة x4 مثلثات = +504 مثلثات chunk في خلايا الفتحات
 // القائمة نفسها (cz=0 بعد قصّ الشبكة) فصفر draw calls جديدة.
-// الجهة البحرية (z=-187) لسه بلا بردورة: بلاطة الكورنيش سطحها
-// .50م فبلوك .24 مدفون فيها، وتحتاج قمة .56 وتمويلًا آخر.
+// الجهة البحرية بقت في planCornicheSeaCurbs تحت (dt).
 // التمويل تحت عند لافتات أسماء الشوارع/العواكس (ds).
 export function planCornicheCurbs() {
   const blocks = [], half = (BLOCK - ROAD_W) / 2; // 23م
@@ -488,6 +487,31 @@ export function planCornicheCurbs() {
       blocks.push({ x: t, z: -CITY_SIZE / 2 + ROAD_W / 2 + .15,
         axis: 'h', center: -CITY_SIZE / 2, side: 1, len: 1.96, width: .3,
         top: ramp ? .12 : .24, kind: ramp ? 'ramp' : 'paint',
+        paint: ramp ? null : (i + run) % 2 ? 'yellow' : 'black' });
+    }
+  return blocks;
+}
+
+// بردورة الكورنيش البحرية (dt): مرآة الجنوبية (ds) على حافة
+// بلاطة الممشى (سطحها .50م، z=-205..-187) نحو الأسفلت
+// z=-187..-173: مركز z=-187.15 فيمتد البلوك -187.3..-187.0،
+// قمته .56م (6سم فوق البلاطة) ووجهه الأمامي عند z=-187 نحو
+// الجنوب (+z) مدهونًا بكامل ارتفاعه كوجه الجنوبية، أصفر/أسود
+// بنفس طور الجنوبية عند نفس x فتتطابق الجهتان عبر الطريق.
+// نفس 6 مقاطع: 126 مدهونة x4 = +504 مثلثات في openingQuads
+// (خلايا cz=0 القائمة بعد القص، صفر draw calls) +12 منحدرًا
+// بلا هندسة (قمته .12 مدفونة في بلاطة .50) عند أفواه التقاطعات.
+// التمويل: جانبا عتب المدخل المكرران مستويًا مع قائمتيه -524
+// (frontUnder تحت) فصافي chunkTris ينقص ولا رفع للسقف.
+export function planCornicheSeaCurbs() {
+  const blocks = [], half = (BLOCK - ROAD_W) / 2; // 23م
+  let run = 0;
+  for (let bc = -CITY_SIZE / 2 + BLOCK / 2; bc < CITY_SIZE / 2; bc += BLOCK, run++)
+    for (let i = 0; i < half; i++) {
+      const t = bc - half + 1 + i * 2, ramp = i === 0 || i === half - 1;
+      blocks.push({ x: t, z: -CITY_SIZE / 2 - ROAD_W / 2 - .15,
+        axis: 'h', center: -CITY_SIZE / 2, side: -1, len: 1.96, width: .3,
+        top: ramp ? .12 : .56, kind: ramp ? 'ramp' : 'paint',
         paint: ramp ? null : (i + run) % 2 ? 'yellow' : 'black' });
     }
   return blocks;
@@ -3737,7 +3761,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
           // Low كعمود الركن قبلًا، فلا وجه عائم ولا تغيير Low.
           // noSides: سطحه وحده يسقط كالحزام قبلًا؛ noTop/noTopBottom:
           // جانباه وحدهما يسقطان وسطحه محذوف أصلًا.
-          facadeLowDropQuads += keepSides === 'noTop' ||
+          facadeLowDropQuads += keepSides === 'frontUnder' ? 0 : // dt: جانباه محذوفان أصلًا لا ساقطان في Low
+            keepSides === 'noTop' ||
             keepSides === 'noTopBottom' ? 2 :
             keepSides === 'noTopKeepSides' ||
             keepSides === 'frontOnly' ||
@@ -3760,6 +3785,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // الحزام في medium/high من كاميرا عالية قريبة.
         else if (keepSides === 'noSidesNoTopUnderDrop') {
           openingQuads.push(
+          [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
+            col, [dir[0], 0, dir[1]]]);
+          hiddenFaceTrisSaved += 6; }
+        // dt: وجه + بطن فقط (عتب مدخل: جانباه في مستوى قائمتيه
+        // نفسه وبنفس العمق واللون فمكرران مستويًا يومضان، وقائمتاه
+        // مُدّتا لقمته فلا خسارة مرئية في أي جودة؛ كانا lowDrop
+        // فصفر تغيير Low مرسوم) -4 مثلثات/مدخل تموّل بردورة البحر.
+        else if (keepSides === 'frontUnder') { openingQuads.push(
           [P(u0, y0, n1), P(u1, y0, n1), P(u1, y1, n1), P(u0, y1, n1),
             col, [dir[0], 0, dir[1]]]);
           hiddenFaceTrisSaved += 6; }
@@ -3807,12 +3840,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
             underQ.lowDrop = true; facadeLowDropQuads++; }
           openingQuads.push(underQ);
           facadeQuadUndersides++;
-          return keepSides === 'noSidesNoTopUnderDrop' ? 4 :
+          return keepSides === 'frontUnder' ? 4 :
+            keepSides === 'noSidesNoTopUnderDrop' ? 4 :
             keepSides === 'noSides' ||
             keepSides === 'noSidesUnderDrop' ? 6 :
             keepSides === 'noTop' || keepSides === 'noTopKeepSides' ? 8 : 10;
         }
-        return keepSides === 'noSidesNoTopUnderDrop' ? 2 :
+        return keepSides === 'frontUnder' ? 2 :
+          keepSides === 'noSidesNoTopUnderDrop' ? 2 :
           keepSides === 'noSides' ||
           keepSides === 'noSidesUnderDrop' ? 4 :
           keepSides === 'noTop' || keepSides === 'noTopKeepSides' ||
@@ -3849,15 +3884,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // (2.65-2.95م، نفس العمق والعرض يغطيهما) فسطحاهما
       // مدفونان تمامًا لا يراهما أي كاميرا؛ حذفهما (noTop)
       // يموّل إطار شبابيك Low جولة 14:45 بلا تغيير مرئي.
-      put(b, u - 1.0, 1.55, .18, .3, 2.75, .4, frameC, trimMats, trimColors, 'noTop');
-      put(b, u + 1.0, 1.55, .18, .3, 2.75, .4, frameC, trimMats, trimColors, 'noTop');
+      put(b, u - 1.0, 1.5625, .18, .3, 2.775, .4, frameC, trimMats, trimColors, 'noTop'); // dt: قمة 2.95 = قمة العتب
+      put(b, u + 1.0, 1.5625, .18, .3, 2.775, .4, frameC, trimMats, trimColors, 'noTop'); // dt: تغطي شريط جانب العتب
       // جولة 16:00 (فحص 01): سطح العتب العلوي 2.95 تحت كابولي
       // المدخل (قاعه 2.96، أعرض وأعمق) بفاصل 1سم مغطى بالكامل،
       // وجانبا ضلفة الباب عند u=+-0.84 خلف قائمي الإطار
       // (+-0.85 بعمق أكبر) وسطحها 2.625 تحت العتب الأعمق
       // وقاعها على الدرجة: وجوه مدفونة هندسيًا، حذفها
       // (noTop/faceOnly) صفر تغيير مرئي ويموّل إطارات Low.
-      put(b, u, 2.8, .18, 2.3, .3, .4, frameC, trimMats, trimColors, 'noTop'); // عتب علوي بلا سطح مدفون
+      put(b, u, 2.8, .18, 2.3, .3, .4, frameC, trimMats, trimColors, 'frontUnder'); // dt: وجه+بطن، جانباه مكرران مع القائمتين
       put(b, u, 1.47, -.02, 1.68, 2.31, .08, doorC, trimMats, trimColors, false, 'faceOnly'); // ضلفة وجه فقط، جوانبها/سطحها مدفونان
       // 17:30 (نقد توحة seq1122: مدخل بلا مقبض/عتبة، ضلفة
       // مستطيل غامق): حقل حشوة أفتح 1.44x1.60م يقسمه فاصل
@@ -6075,7 +6110,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // صفر draw calls جديدة، و10 مثلثات/بلوك بلا قاع. تدرّج لون
   // حتمي خفيف لكل بلوك (دهان مستهلك لا بلاستيك موحّد)، والأبيض
   // دافئ والأصفر/الأسود المسطح القديم اتشال فلا طبقتين متنافستين.
-  for (const b of [...planAllStreetCurbs(), ...planCornicheCurbs()]) { // ds: +بردورة كورنيش جنوبية
+  for (const b of [...planAllStreetCurbs(), ...planCornicheCurbs(), ...planCornicheSeaCurbs()]) { // ds جنوبية + dt بحرية
     const base = b.kind === 'ramp' ? 0xb8ab90
       : b.paint === 'white' ? 0xffffff : b.paint === 'yellow' ? 0xffc400 : 0x101214; // dr: تباين دهان أعلى يُقرأ من العربية، صفر مثلثات
     // المنحدرات بلون خرساني موحّد: منحدرا الركن (رأسي/أفقي)
@@ -8032,6 +8067,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     cornicheCurbBlocks: planCornicheCurbs().length, // ds: 138 جنوبية
     cornicheCurbPaintSegs: planCornicheCurbs().filter(b => b.kind === 'paint').length, // ds: 126 مدهونة أصفر/أسود
+    cornicheSeaCurbBlocks: planCornicheSeaCurbs().length, // dt: 138 بحرية
+    cornicheSeaCurbPaintSegs: planCornicheSeaCurbs().filter(b => b.kind === 'paint').length, // dt: 126 مدهونة قمة .56
     roadArrows, roadArrowTris: roadArrows * 4, // dr: 22 سهمًا x4
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes, busStopFbQuadBoxes, busStopFrontQuadBoxes,
     busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 - busStopFbQuadBoxes * 2 - busStopFrontQuadBoxes * 8 + busStopApproachFlags * 8 + busPoleCapQuads * 2, busPoleCapQuads, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
