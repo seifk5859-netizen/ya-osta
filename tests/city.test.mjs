@@ -744,8 +744,24 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.parkedBumperTopY > city.stats.parkedPlateY[0] &&
     city.stats.parkedBumperTopY < city.stats.parkedPlateY[1],
     'قمة الإكصدام خلف لوحة الأرقام');
-  assert.ok(city.stats.parkedPlateA > city.stats.parkedBumperLedgeA,
-    'لوحة الأرقام قدام وجه الإكصدام البارز');
+  // db (seq1686): اللوحة غائرة لا بارزة: قدام المحيط 1سم
+  // وورا وش الفوانيس 1سم وورا حافة الإكصدام 3سم، بإطار
+  // غائر داكن أعرض منها في الأطلس
+  assert.equal(city.stats.parkedPlateA, 2.125);
+  assert.equal(city.stats.parkedPlateBackingA, 2.115);
+  assert.ok(Math.abs(city.stats.parkedPlateA -
+    city.stats.parkedPlateBackingA - .01) < 1e-9, 'اللوحة 1سم قدام المحيط');
+  assert.ok(Math.abs(city.stats.parkedLampFaceA -
+    city.stats.parkedPlateA - .01) < 1e-9, 'اللوحة غائرة 1سم ورا الفوانيس');
+  assert.ok(Math.abs(city.stats.parkedBumperLedgeA -
+    city.stats.parkedPlateA - .03) < 1e-9, 'اللوحة غائرة 3سم ورا الإكصدام');
+  assert.ok(city.stats.parkedPlateRecessPx / 60 * city.stats.parkedPanelW >
+    city.stats.parkedPlateW + .2, 'إطار الغائر أعرض من اللوحة فيُقرأ حولها');
+  // db: قوائم كابينة عريضة في الأطلس تفصل الشبابيك
+  assert.equal(city.stats.parkedCabPillarPx, 5);
+  assert.equal(city.stats.parkedCabEndPillarPx, 7);
+  assert.ok(city.stats.parkedCabPillarPx / 60 * 2.0 > .15,
+    'قائم B الجانبي أعرض من 15سم فيُقرأ من بعيد');
   assert.ok(Math.abs(city.stats.parkedBumperLedgeA - 2.115 - .04) < 1e-9,
     'وجه الإكصدام العلوي يبرز 4سم');
   assert.ok(Math.abs(city.stats.parkedLampFaceA - 2.115 - .02) < 1e-9,
