@@ -407,6 +407,9 @@ for (const to of [1, -1]) {
     pinky: 1e9 };
   const distalLen = Object.fromEntries(
     FINGERS.map(([n, , lens]) => [n, lens[2]]));
+  // r369 gear thumb opposition: distal was 42.9-45.3 and
+  // virtual tip 59.2-63.0mm; caps below fail on revert.
+  let thumbDistalMin = 1e9, thumbDistalMax = 0, thumbTipMax = 0;
   for (const gear of [-1, 1, 2, 3, 4, 5]) {
     const person = { userData: { bones: makeBoneRig(),
       baseHipsY: 0.94, height: 1.76 } };
@@ -422,8 +425,9 @@ for (const to of [1, -1]) {
       knobSegMax = Math.max(knobSegMax, d);
       if (f === "ring") ringKnobMin = Math.min(ringKnobMin, d);
       if (f === "index") indexKnobMax = Math.max(indexKnobMax, d);
-      if (f in distalMin) {
-        let v = [0.002, -distalLen[f], 0];
+      if (f in distalMin || f === "thumb") {
+        let v = f === "thumb" ? [0.004, -0.030, 0.009]
+          : [0.002, -distalLen[f], 0];
         for (const ce of [...world[f + "3L"].chain].reverse())
           v = rot(ce, v);
         const tip = world[f + "3L"].pos.map((a, k) => a + v[k]);
@@ -437,7 +441,14 @@ for (const to of [1, -1]) {
           best = Math.min(best, Math.hypot(car[0] - c.x,
             car[1] - c.y, car[2] - c.z) * 1000);
         }
-        distalMin[f] = Math.min(distalMin[f], best);
+        if (f === "thumb") {
+          thumbDistalMin = Math.min(thumbDistalMin, best);
+          thumbDistalMax = Math.max(thumbDistalMax, best);
+          const tc = [DRIVE_SEAT.x - tip[0] * SY,
+            DRIVE_SEAT.y + tip[1] * SY, DRIVE_SEAT.z - tip[2] * SY];
+          thumbTipMax = Math.max(thumbTipMax, Math.hypot(
+            tc[0] - c.x, tc[1] - c.y, tc[2] - c.z) * 1000);
+        } else distalMin[f] = Math.min(distalMin[f], best);
       }
     }
   }
@@ -464,6 +475,13 @@ for (const to of [1, -1]) {
     check(`${f} distal segment RANGE min settled all gears `
       + `(${distalMin[f].toFixed(1)}mm >= ${floor} floor r368)`,
       distalMin[f] >= floor);
+  check(`thumb distal segment RANGE settled all gears `
+    + `(${thumbDistalMin.toFixed(1)}-${thumbDistalMax.toFixed(1)}mm `
+    + `within 39.5-44 r369, was 42.9-45.3)`,
+    thumbDistalMin >= 39.5 && thumbDistalMax <= 44);
+  check(`thumb virtual tip RANGE max settled all gears `
+    + `(${thumbTipMax.toFixed(1)}mm <= 58 cap r369, was 63.0)`,
+    thumbTipMax <= 58);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
