@@ -341,20 +341,22 @@ function substep(v, input, dt) {
   const driveReverse = reverse * driveScale;
   let accel = 0;
   let pedalAccel = 0; // pedal drive intent, for the creep floor below
+  // Launch is torque/gearing limited, not tyre-grip limited: capping at
+  // grip alone launched the 110hp taxi 0-60 km/h in 3.0s and the hero
+  // microbus in 3.9s. Cap by power-to-weight (loaded mass included),
+  // scaled by throttle and the same fuel/heat/wear factors as powerW.
+  // Computed outside the drive branch: the held-stall slip below
+  // reads the would-be pedal torque when a brake blocks the drive.
+  const hpPerTon = p.power_hp / (effMass / 1000);
+  // Floor is first-gear torque, not power-to-weight: at 1.2 a loaded
+  // bus/truck could not climb even a 10% grade (net accel ~0 after
+  // slope + rolling resistance) and sat there revving forever.
+  // Documented limit (review seq219): a loaded heavy vehicle holds
+  // its place on a 20% grade at full throttle but does not climb it
+  // from a standstill — steep ramps need momentum. Raising the floor
+  // enough to climb 20% would make loaded buses launch like cars.
+  const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
   if (driveThrottle > 0) {
-    // Launch is torque/gearing limited, not tyre-grip limited: capping at
-    // grip alone launched the 110hp taxi 0-60 km/h in 3.0s and the hero
-    // microbus in 3.9s. Cap by power-to-weight (loaded mass included),
-    // scaled by throttle and the same fuel/heat/wear factors as powerW.
-    const hpPerTon = p.power_hp / (effMass / 1000);
-    // Floor is first-gear torque, not power-to-weight: at 1.2 a loaded
-    // bus/truck could not climb even a 10% grade (net accel ~0 after
-    // slope + rolling resistance) and sat there revving forever.
-    // Documented limit (review seq219): a loaded heavy vehicle holds
-    // its place on a 20% grade at full throttle but does not climb it
-    // from a standstill — steep ramps need momentum. Raising the floor
-    // enough to climb 20% would make loaded buses launch like cars.
-    const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
     pedalAccel = Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
       driveThrottle * launchCap, gripAccel * 0.75);
     // Drive torque acts whatever the sign of speed (this slice):
@@ -649,6 +651,42 @@ function substep(v, input, dt) {
       0, creepFull * stallScale);
     accel += Math.max(0, creepDrive - pedalAccel);
   }
+  // Held stall (this slice): throttle against held wheels is
+  // converter stall too, but handbrake/brake cut creepSlip
+  // whole, so revving against the handbrake at throttle 0.15
+  // for 120 s read load 0.15, heated 90->95C, wore 0.0022
+  // and burned 0.028 L — a third of the wear and none of
+  // the heat of the same pedal on a 5% creep hold
+  // (0.28 / 111C / 0.0072 / 0.058 L), and full throttle
+  // against either brake cost exactly a free rev. The
+  // slip share is the would-be pedal torque over the 0.38
+  // creep cap, so it is continuous in the pedal (epsilon
+  // throttle, epsilon slip), saturates near throttle 0.14
+  // on the taxi, and at/above that a held stall costs
+  // what creep-plus-pedal costs. It scales by how much
+  // brake is holding (handbrake/both-pedals whole, brake
+  // pedal by its press) and fades out by the creep target
+  // speed, so a dragging launch stops stalling as it
+  // rolls. Pedal-free brake/handbrake hold stays the
+  // declared zero-slip incentive above; manual stays out
+  // (clutch slip is its own declared-open model). One
+  // converter, one slip: stallSlip takes the max with
+  // creepSlip, never the sum, and feeds the same display,
+  // fuel, heat and wear channels below.
+  const heldFactor = handbrake || bothPedals ? 1 : brake;
+  let heldSlip = 0;
+  if (!input.manual && heldFactor > 0 && (throttle > 0 || reverse > 0)) {
+    const fwdTorque = throttle > 0 ? Math.min(
+      (throttle * powerW) / (effMass * Math.max(v.speed, 4)),
+      throttle * launchCap, gripAccel * 0.75) : 0;
+    const revTorque = reverse > 0 ? Math.min(
+      reverse * 2.2 * (p.mass_kg / effMass) * powerFactors,
+      gripAccel * 0.4) : 0;
+    heldSlip = clamp01(Math.max(fwdTorque, revTorque) / 0.38) *
+      heldFactor *
+      clamp01(1 - speedAbs / Math.max(creepTargetMs, 0.15));
+  }
+  const stallSlip = Math.max(creepSlip, heldSlip);
   // Opposing S/reverse brakes first, then drives: S at speed is how a
   // player stops. Throttle while rolling backwards is drive torque
   // only (above), never a brake. That braking is applied once, below, together
@@ -929,16 +967,22 @@ function substep(v, input, dt) {
   // fuel, heat and wear below
   // keep the pedal load plus their own slip terms — feeding
   // this floor back into them would double-count the slip.
-  // Still open: a brake hold in D reads plain 900/0 though
-  // its converter stalls the same — the same declared
-  // incentive-not-physics as its zero slip cost above; the
-  // decay into it (and into manual) is an audible unloading
-  // transition, not converter physics. No engagement droop:
-  // a real box dips 50-150 rpm engaging D, here the climb
-  // is monotonic.
+  // Still open: a pedal-free brake hold in D reads plain
+  // 900/0 though its converter stalls the same — the same
+  // declared incentive-not-physics as its zero slip cost
+  // above; the decay into it (and into manual) is an
+  // audible unloading transition, not converter physics.
+  // Throttle against a held brake is not pedal-free: the
+  // held stall above feeds this same smoothed floor (no
+  // creepRamp factor — the lag alone keeps it from
+  // jumping), so a light pedal against the handbrake
+  // climbs to the same 1100/0.28 a grade hold reads. No
+  // engagement droop: a real box dips 50-150 rpm engaging
+  // D, here the climb is monotonic.
   const creepShowPrev = clampOr(v.creepShow, 0, 1, 0);
   v.creepShow = creepShowPrev +
-    (creepSlip * v.creepRamp - creepShowPrev) * (dt / (dt + 1.2));
+    (Math.max(creepSlip * v.creepRamp, heldSlip) - creepShowPrev) *
+    (dt / (dt + 1.2));
   const creepShow = v.creepShow;
   // A dead engine has no load either: an empty tank rolling
   // back read load 0.13 at rpm 0 through the revBand floor.
@@ -948,9 +992,11 @@ function substep(v, input, dt) {
   // Idling burns fuel too (~0.6 L/h for the taxi): sitting in a jam with the
   // engine on is not free, and an empty tank stops the clock entirely.
   // Governor fuel: holding a grade on creep is idle work, up to
-  // 2.5x idle burn at full converter slip (brake hold: plain idle).
+  // 2.5x idle burn at full converter slip (pedal-free brake
+  // hold: plain idle; throttle against a held brake stalls
+  // the same, heldSlip above).
   const idleLitersPerSec = v.fuelLiters > 0
-    ? 0.00017 * (effMass / 1250) * (1 + 1.5 * creepSlip) : 0;
+    ? 0.00017 * (effMass / 1250) * (1 + 1.5 * stallSlip) : 0;
   v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist -
     load * 0.0004 * dt - idleLitersPerSec * dt);
   // The substep the tank empties, the display dies with the
@@ -966,7 +1012,7 @@ function substep(v, input, dt) {
   // grade on creep; settled flat creep adds under +1C.
   // Engine off (empty tank) only cools toward ambient — it never warms up.
   const heatTarget = v.fuelLiters > 0
-    ? 90 + load * 34 + creepSlip * 16 - Math.min(speedAbs, 25) * 1.1
+    ? 90 + load * 34 + stallSlip * 16 - Math.min(speedAbs, 25) * 1.1
     : 40;
   v.engineTempC += clamp(heatTarget - v.engineTempC, -1.2 * dt, 0.35 * dt);
   v.engineTempC = clamp(v.engineTempC, 40, 130);
@@ -975,14 +1021,16 @@ function substep(v, input, dt) {
   // faster); reversing is engine work too, at half rate like its fuel
   // load. Both pedals together are one engine working, not 1.5 engines:
   // wear (and rpm below) take the max pedal, never the sum.
-  // Creep slip is engine work too, at 0.35 of the full-throttle
-  // rate: two minutes holding 5% on creep wears ~0.005, a brake
-  // hold wears nothing. Stall slip persists under a light
+  // Converter slip is engine work too, at 0.35 of the
+  // full-throttle rate: two minutes holding 5% on creep
+  // wears ~0.005, a pedal-free brake hold wears nothing,
+  // and throttle against a held brake wears like the
+  // creep-plus-pedal stall it is. Stall slip persists under a light
   // pedal (stallActive above), so pedal and slip do stack
   // while stalled below the creep target — that is the point:
   // stall work must not get cheaper when the pedal is touched.
   v.wear = clamp01(v.wear + (Math.max(throttle, reverse * 0.5) +
-    creepSlip * 0.35) *
+    stallSlip * 0.35) *
     clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
 
   // Automatic gears from speed fraction; rpm is proportional to road
