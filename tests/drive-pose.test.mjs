@@ -348,6 +348,33 @@ for (const to of [1, -1]) {
   check(`pinky tip RANGE min dense steer `
     + `(${pinkyTipRangeMin.toFixed(1)}mm >= 19.0 floor, `
     + `tube half-thickness 18.9)`, pinkyTipRangeMin >= 19.0);
+  // r365 index/ring tip floors, same dense grid and scope
+  // naming as pinky (Touha seq1925): index MCP1.31/PIP1.17
+  // tip min 18.0->19.8, ring MCP0.92/PIP0.67 tip min
+  // 17.0->19.6; reverting either pair drops it below the
+  // 19.0 floor (tube half-thickness 18.9). Bone centre,
+  // not skin contact.
+  let indexTipRangeMin = 1e9, ringTipRangeMin = 1e9;
+  for (const steer of [-1, -0.75, -0.55, -0.25, 0, 0.25, 0.55,
+    0.75, 1]) {
+    const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, height: 1.76 } };
+    for (let i = 0; i <= 240; i++)
+      poseDriver(person, steer * Math.min(1, i / 120), 0,
+        { t: i / 60 });
+    for (const sd of ["L", "R"]) {
+      indexTipRangeMin = Math.min(indexTipRangeMin,
+        tipDist(person.userData.bones, "index3" + sd).d);
+      ringTipRangeMin = Math.min(ringTipRangeMin,
+        tipDist(person.userData.bones, "ring3" + sd).d);
+    }
+  }
+  check(`index tip RANGE min dense steer `
+    + `(${indexTipRangeMin.toFixed(1)}mm >= 19.0 floor, `
+    + `tube half-thickness 18.9)`, indexTipRangeMin >= 19.0);
+  check(`ring tip RANGE min dense steer `
+    + `(${ringTipRangeMin.toFixed(1)}mm >= 19.0 floor, `
+    + `tube half-thickness 18.9)`, ringTipRangeMin >= 19.0);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
