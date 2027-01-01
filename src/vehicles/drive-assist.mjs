@@ -1110,13 +1110,15 @@ export function nextAutoQuality(state = {}, frameMs = 0) {
  *  separates with no damage and no crash event. */
 export function wallImpactDamage(intoMs) {
   const into = finite(intoMs);
-  return into > 1.2 ? clamp(into * 0.7, 0, 100) : 0;
+  // Continuous ramp above the graze threshold (Touha seq1897: a hard
+  // gate jumped 0 -> 0.84% at 1.2 m/s). Full rate from into >= 4.
+  return clamp(into * 0.7 * clamp((into - 1.2) / 2.8, 0, 1), 0, 100);
 }
 export function trafficImpactDamage(closingMs) {
   const closing = finite(closingMs);
-  if (closing <= 1.5) return { player: 0, traffic: 0 };
+  const ramp = clamp((closing - 1.5) / 2.5, 0, 1); // full rate from closing >= 4
   return {
-    player: clamp(closing * 0.9, 0, 12),
-    traffic: clamp(2 + closing * 1.2, 0, 18),
+    player: clamp(closing * 0.9 * ramp, 0, 12),
+    traffic: clamp((2 + closing * 1.2) * ramp, 0, 18),
   };
 }
