@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r352-touha-2027-01-01'; /* r352 توحة فوق af5f33a: ‏204 لا تُختم فارغة وput اختياري best-effort وcacheOk لا يحيي كاشًا محذوفًا وonly-if-cached يمر لكاش HTTP */ /* r349 توحة فوق 2a22b38: كاش جزئي يتحذف وonly-if-cached لا يروح شبكة و204/205 نجاح بلا جسم وعمال precache يقفون عند موت التثبيت */ /* r348 شهد فوق تامر وr347 شهد */ /* r347 شهد فوق r346 توحة */ /* r346 توحة فوق r345 شهد */ /* r344 شهد فوق r343 شهد */ /* r343 شهد فوق r342 توحة */ /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
+const BUILD = 'r353-touha-2027-01-01'; /* r352 توحة فوق af5f33a: ‏204 لا تُختم فارغة وput اختياري best-effort وcacheOk لا يحيي كاشًا محذوفًا وonly-if-cached يمر لكاش HTTP */ /* r349 توحة فوق 2a22b38: كاش جزئي يتحذف وonly-if-cached لا يروح شبكة و204/205 نجاح بلا جسم وعمال precache يقفون عند موت التثبيت */ /* r348 شهد فوق تامر وr347 شهد */ /* r347 شهد فوق r346 توحة */ /* r346 توحة فوق r345 شهد */ /* r344 شهد فوق r343 شهد */ /* r343 شهد فوق r342 توحة */ /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -103,7 +103,7 @@ function fetchWithTimeout(request, ms, cacheMode) {
 // كاشات الأصل بترتيب الإنشاء، فممكن ترجع أصلًا من كاش بناء قديم (أو مشروع
 // آخر على نفس أصل github.io) قبل كاش البناء الحالي.
 async function matchCurrent(key) { /* r300 caches.open كان يعيد إنشاء كاش محذوف فاضي عند كل fetch */
-  try { if (!(await caches.has(CACHE))) return undefined; const cache = await caches.open(CACHE); const hit = await cache.match(key,{ignoreSearch:true,ignoreVary:true}); if (hit && !responseFits264(key, hit)) { await cache.delete(key,{ignoreSearch:true,ignoreVary:true}).catch(()=>{}); return undefined; } /* r300 نوع المحتوى كان يُفحص عند الكتابة بس فHTML captive portal يتقدم مكان موديول */ return hit; } catch { return undefined; }
+  try { if (!(await caches.has(CACHE))) return undefined; const existed353 = await caches.has(CACHE).catch(() => false); const cache = await caches.open(CACHE); /* r353 إعادة تثبيت بنفس BUILD كانت تمسح الكاش الحي عند فشل put */ const hit = await cache.match(key,{ignoreSearch:true,ignoreVary:true}); if (hit && !responseFits264(key, hit)) { await cache.delete(key,{ignoreSearch:true,ignoreVary:true}).catch(()=>{}); return undefined; } /* r300 نوع المحتوى كان يُفحص عند الكتابة بس فHTML captive portal يتقدم مكان موديول */ return hit; } catch { return undefined; }
 }
 
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
@@ -160,7 +160,7 @@ self.addEventListener('install', (event) => {
     try {
       await Promise.all(fetched.filter(([url]) => !OPTIONAL217.test(url)).map(([url, response]) => cache.put(url, response))); await Promise.all(fetched.filter(([url]) => OPTIONAL217.test(url)).map(([url, response]) => cache.put(url, response).catch(() => {}))); /* r352 فشل put اختياري كان يقتل install كله */
     } catch (err) {
-      await caches.delete(CACHE).catch(() => {}); /* r349 فشل put كان يترك كاشًا جزئيًا يقفل التحديث بالحصّة؛ الجديد بس يتحذف لا الحي */
+      if (!existed353) await caches.delete(CACHE).catch(() => {}); /* r353 */ /* r349 فشل put كان يترك كاشًا جزئيًا يقفل التحديث بالحصّة؛ الجديد بس يتحذف لا الحي */
       throw err;
     }
     try { const three = await fetchWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', INSTALL_TIMEOUT_MS, 'no-cache') /* r300 Three كان بكاش HTTP عادي وبقية precache no-cache */; if (responseFits264('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three)) await cache.put('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', three); /* r264 HTML من CDN لا يتخزن مكان Three */ } catch {} /* r185 Three بره precache: أول أوفلاين بعد التثبيت كان يموت عند import؛ best-effort لا يكسر التثبيت لو CDN وقع لحظتها */
@@ -174,7 +174,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       // نمسح كاشات اللعبة القديمة فقط، لا كاشات مشاريع أخرى على نفس الأصل.
       .then((keys) => Promise.all(
-        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort((a, b) => (parseInt(a.match(/r(\d+)/)?.[1] ?? '0', 10) - parseInt(b.match(/r(\d+)/)?.[1] ?? '0', 10))).slice(0, -2) /* r256 نحتفظ بسابقين فتبويب شغال أقدم ببنائين لا يفقد كاشه */ /* r252 استعادة r250: فرز معجمي كان يبقي r999 ويحذف r1000 */ /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
+        keys.filter((k) => k.startsWith('ya-osta-') && k !== CACHE).sort((a, b) => (parseInt(a.match(/r(\d+)/)?.[1] ?? '0', 10) - parseInt(b.match(/r(\d+)/)?.[1] ?? '0', 10))).slice(0, -1) /* r353 ذروة 4 نسخ كاش كانت تقتل التحديث بالحصّة وكاشات قديمة لا يقرأها أحد */ /* r256 نحتفظ بسابقين فتبويب شغال أقدم ببنائين لا يفقد كاشه */ /* r252 استعادة r250: فرز معجمي كان يبقي r999 ويحذف r1000 */ /* r247 مسح الكاش السابق فورًا كان يخلط تبويبًا شغالًا بكود قديم ويمحو نسخة سليمة لو الجديد ناقص اختياري: نحتفظ بأحدث سابق */
           .map((k) => caches.delete(k))
       ))
       // r207 بلا clients.claim لنفس سبب خلط النسخ أعلاه

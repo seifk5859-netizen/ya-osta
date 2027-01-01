@@ -630,7 +630,7 @@ export function createSteeringGrip(opts = {}) {
     ik.rimPoint = rim; ik.wristTarget = wristTarget;
     ik.rimError = Math.hypot(ik.hand.x - wtX, ik.hand.y - wtY, ik.hand.z - wtZ);
     ik.shoulder = { ...shoulder }; ik.protraction = protraction; // نسخة: تعديل المضيف لا يفسد كتف الحلّال الداخلي
-    ik.handFrame = { wrist: ik.hand, palm: { x: ik.hand.x + hdX * 0.08, y: ik.hand.y + hdY * 0.08, z: ik.hand.z + hdZ * 0.08 }, rimPoint: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristDeviation, // r65: كف من الرسغ الفعلية لا ملتصقة كذبًا والرسغ بعيد
+    ik.handFrame = { wrist: ik.hand, palm: { x: ik.hand.x + hdX * 0.08, y: ik.hand.y + hdY * 0.08, z: ik.hand.z + hdZ * 0.08 }, rimPoint: rim, handDir: { x: hdX, y: hdY, z: hdZ }, wristAngleTotal: wristDeviation, /* r353 زاوية كلية بلا إشارة كانت بنفس اسم الانحراف الموقّع فخطأ 41 درجة */ // r65: كف من الرسغ الفعلية لا ملتصقة كذبًا والرسغ بعيد
       wristOffsetDir: { x: offX, y: offY, z: offZ },
       palmNormal, thumbDir };
     const gripPose = poseFor('steering', { rimThickness });
@@ -750,7 +750,7 @@ export function gearPath(from, to, t, origin = ZERO3, opts = {}) {
   const knobD332 = Number.isFinite(opts?.knobDiameter) ? Math.min(0.12, Math.max(0.02, opts.knobDiameter)) : 0.045; const palmScale332 = (knobD332 / 2 + 0.004) / 0.021633; const palmY332 = 0.018 * palmScale332, palmZ332 = 0.012 * palmScale332; /* r332 حجم المقبض كان يغيّر انحناء الأصابع بس والكف ثابتة: مقبض 90مم كف مدفونة 23مم ومقبض 20مم كف عائمة */
   const squeeze = (okFrom && okTo && from === to) ? 0 : Math.sin(Math.PI * clamp01(t)); // r69 N→N بلا قبضة نقلة وهمية // قبضة تشد في منتصف النقلة
   return {
-    ok: okFrom && okTo, from: okFrom ? from : 'N', to: okTo ? to : 'N',
+    ok: okFrom && okTo && [origin?.x, origin?.y, origin?.z].every(v => v === undefined || (Number.isFinite(v) && Math.abs(v) <= 1e4)), /* r353 gearPath كان يرجع ok:true مع أصل NaN واليد عند الأصل */ from: okFrom ? from : 'N', to: okTo ? to : 'N',
     knob: knobAbs,
     // r83 يد صلبة: كف على المقبض ورسغ = كف − handDir×0.08 (كان رسغ فوق المقبض فانحراف كف 78مم عن الأساس)
     hand: { x: knobAbs.x - GEAR_FD[0] * 0.08, y: knobAbs.y + palmY332 - GEAR_FD[1] * 0.08, z: knobAbs.z + palmZ332 - GEAR_FD[2] * 0.08 }, /* r302 رسغ الفتيس كان مشتقًا من مركز المقبض لا الكف المزاح فالمسافة 64مم لا عقد 80مم */
@@ -871,7 +871,7 @@ export function keyGrip(pinchCenter, opts = {}) {
   const squeeze = 0.06 * Math.abs(turn) * seatK;
   for (const k of ['thumb', 'index', 'middle']) pose[k] = Math.min(0.55, pose[k] + squeeze);
   pose.wrist = 0.10 - 0.15 * turn * seatK;
-  pose.wristDeviation = side * Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, 0.18 + 0.22 * turn * seatK)); /* r352 قصّ بعد المرآة كان يفقد يسار 0.05راديان */ /* r250 مفتاح اليد اليسرى كان بنفس انحراف/دوران اليمنى بلا عكس تشريحي */
+  pose.wristDeviation = Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, side * Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, 0.18 + 0.22 * turn * seatK)))); /* r353 مفتاح يسار كان يتجاوز حد الانحراف الكعبري ويناقض angles */ /* r352 قصّ بعد المرآة كان يفقد يسار 0.05راديان */ /* r250 مفتاح اليد اليسرى كان بنفس انحراف/دوران اليمنى بلا عكس تشريحي */
   return { ok: [pinchCenter?.x, pinchCenter?.y, pinchCenter?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4),
     pinchCenter: C, wrist, palm: C, theta, needsRegrip: Math.abs(turnRaw) > 1, forearmRotation: side * 0.75 * theta,
     handFrame: { wrist, palm: C, handDir: F, palmNormal: P, fingerDir: F, thumbDir: T },

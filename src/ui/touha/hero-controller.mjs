@@ -47,10 +47,10 @@ export function createHeroController(opts = {}) {
   const fin0 = v => Number.isFinite(v) ? v : 0;
   const fillPose = r => { const hv = k => fin0(safe(() => hero[k])); r.lean = hv('lean'); r.turnLean = hv('turnLean'); r.turnRate = hv('turnRate');
     r.gaitPhase = hv('gaitPhase'); r.cadence = hv('cadence'); r.stepCount = hv('stepCount');
-    r.stepInterval = r.cadence > 0.2 ? 1 / r.cadence : 0; return r; }; // NaN لا يعدي في pose القيادة؛ بلا كائن+spread كل فريم
+    r.stepInterval = r.cadence > 0.2 ? 1 / r.cadence : 0; r.gaitAmp = 0; r.strideLength = 0; r.phaseRate = 0; r.stepHeading = fin0(safe(() => hero.heading)); r.misalign = 0; return r; }; /* r353 نتيجة قيادة كانت ناقصة حقول المشي فحساب المضيف عليها NaN */ // NaN لا يعدي في pose القيادة؛ بلا كائن+spread كل فريم
   const tiScratch = { x: 0, z: 0, run: false }; // إدخال لمس خدش إن قبله touch (المتبنّى قد يرجع كائنه)
 
-  const gripNow = () => mode === 'drive' ? (phoneOpen ? 'phone' : doorLeft > 0 ? 'door' : gearLeft > 0 ? 'gear' : 'steering') /* r195 يد على مقبض الباب لحظة الركوب قبل الطارة */ // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
+  const gripNow = () => mode === 'drive' ? (doorLeft > 0 ? 'door' : gearLeft > 0 ? 'gear' : 'steering') /* r353 موبايل العربية على المثبت لا في اليد: مسكة phone كانت تمنع الفتيس والباب رغم يد يمين حرة */ /* r195 يد على مقبض الباب لحظة الركوب قبل الطارة */ // موبايل مفتوح في العربية: مسكته موبايل لا دركسيون
     : mode === 'motorcycle' ? (phoneOpen ? 'phone' : 'motorcycle') // موبايل على الجادون: يمين للموبايل وشمال تفضل على القبضة
     : (phoneOpen ? 'phone' : doorLeft > 0 ? 'door' : carry);
   // زوج اليدين: الشمال على الطارة في الفتيس/موبايل القيادة، وفاضية في
@@ -100,7 +100,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (next !== 'drive' && next !== 'foot' && next !== 'motorcycle') return { ok: false, reason: 'unknown_mode' };
       if (next === mode) return { ok: true, mode, grip: gripNow() }; /* r302 مضيف يزامن الوضع كل فريم كان يقتل لاتش الجري ويفك الحزام بلا سبب */
-      { const vs302 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (Number.isFinite(vs302) && Math.abs(vs302) > 1) return { ok: false, reason: 'moving' }; } /* r310 انتقال drive↔motorcycle بلا بوابة سرعة */ /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
+      { let vs302; try { vs302 = opts && typeof opts === 'object' ? opts.vehicleSpeed : undefined; } catch {} const vn302 = vs302 === Infinity || vs302 === -Infinity || vs302 === 'Infinity' || vs302 === '-Infinity' ? Infinity : numStr(vs302); if (Math.abs(vn302) > 1) return { ok: false, reason: 'moving' }; } /* r353 بوابة سرعة كانت تُخترق بـInfinity */ /* r310 انتقال drive↔motorcycle بلا بوابة سرعة */ /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 ركوب أثناء جري 4.2 كان يصفر السرعة لحظيًا بلا باب */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
@@ -119,14 +119,14 @@ export function createHeroController(opts = {}) {
     gearShift(seconds = 0.7) { // إيد على الفتيس أثناء النقلة ثم ترجع للدركسيون وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode !== 'drive') return { ok: false, reason: 'not_driving' };
-      if (phoneOpen) return { ok: false, reason: 'phone_open' }; // إيد على الموبايل: لا نقلة تظهر متأخرة بعد قفله
+      /* r353 موبايل مثبت: نقلة مسموحة والموبايل مفتوح في العربية */
       const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7; doorLeft = 0; /* r197 مسكة فتيس كانت تموت مختفية ورا مسكة باب الركوب 0.8ث: اليد تنتقل للفتيس */
       return { ok: true, grip: apply() };
     },
-    doorPull(seconds = 0.8, opts = null) { { const vs310 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (mode !== 'motorcycle' && Number.isFinite(vs310) /* r336 شد باب على رجليك جنب عربية ماشية كان بلا بوابة */ && Math.abs(vs310) > 1) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
+    doorPull(seconds = 0.8, opts = null) { if (destroyed) return { ok: false, reason: 'destroyed' }; { let vs310r; try { vs310r = opts && typeof opts === 'object' ? opts.vehicleSpeed : undefined; } catch {} const vs310 = vs310r === Infinity || vs310r === -Infinity || vs310r === 'Infinity' || vs310r === '-Infinity' ? Infinity : numStr(vs310r); if (mode !== 'motorcycle' && Number.isFinite(vs310) || mode !== 'motorcycle' && vs310 === Infinity /* r336 شد باب على رجليك جنب عربية ماشية كان بلا بوابة */ && Math.abs(vs310) > 1) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }; /* r195 الركوب: قفل باب من جوه مسكة حقيقية لا مرفوضة */
-      if (phoneOpen) return { ok: false, reason: 'phone_open' };
+      if (phoneOpen && mode !== 'drive') return { ok: false, reason: 'phone_open' }; /* r353 باب من جوه والموبايل مثبت */
       if (carry !== 'none') return { ok: false, reason: 'hands_full' }; // شنطة/صينية في نفس اليد: لا باب فوقها
       if (Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; // r72 لا شد باب وانت بتعدو
       const sec = numStr(seconds); gearLeft = 0; /* r201 باب بعد نقلة كان يبعث يد الفتيس 1.8ث بلا نقلة جديدة */ doorLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.2, sec)) : 0.8;
@@ -184,7 +184,7 @@ export function createHeroController(opts = {}) {
       const pose = animator.update(dtAnim205);
       const poseL = animatorLeft.update(dtAnim205);
       if (mode === 'drive' || mode === 'motorcycle') { const dStep = dt === Infinity ? 0.5 : Math.min(0.5, Math.max(0, Number.isFinite(dt) ? dt : 0));
-        try { hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * dStep)); if (hero.stamina >= 0.25) hero.exhausted = false; } catch {} // قاعد سايق: التعب يرجع، وInfinity بسقف 0.5ث زي باقي المسارات
+        try { hero.stamina = Math.min(1, Math.max(0, (Number.isFinite(hero.stamina) ? hero.stamina : 1) + 0.05 * dStep)); if (hero.stamina <= 0.05) hero.exhausted = true; else if (hero.stamina >= 0.25) hero.exhausted = false; /* r353 تعب طاقة منخفضة ما كانش يتفعّل في القيادة */ } catch {} // قاعد سايق: التعب يرجع، وInfinity بسقف 0.5ث زي باقي المسارات
         // قاعد: ميلان/إيقاع المشية ينحسران لصفر بدل تجميد آخر وضعية مشي
         const decay = Math.exp(-dStep / 0.12);
         try { hero.lean = fin0(hero.lean) * decay; hero.turnLean = fin0(hero.turnLean) * decay;
@@ -212,11 +212,11 @@ export function createHeroController(opts = {}) {
       let kbRaw; try { kbRaw = f.keyboard; } catch {}
       let kbXIn, kbZIn, kbRunIn;
       if (kbRaw) { try { kbXIn = kbRaw.x; } catch {} try { kbZIn = kbRaw.z; } catch {} try { kbRunIn = kbRaw.run; } catch {} }
-      const kbX = kbRaw ? numStr(kbXIn) : NaN, kbZ = kbRaw ? numStr(kbZIn) : NaN;
-      const kbOk = !!(kbRaw && Number.isFinite(kbX) && Number.isFinite(kbZ)); // إدخال نصي رقمي يمشي، وفاسد لا يحجب اللمس
+      const ax353 = v => v === Infinity || v === 'Infinity' ? 1 : v === -Infinity || v === '-Infinity' ? -1 : Number.isFinite(numStr(v)) ? numStr(v) : 0; const kbX = kbRaw ? ax353(kbXIn) : NaN, kbZ = kbRaw ? ax353(kbZIn) : NaN; /* r353 محور NaN واحد كان يقتل المحور السليم وInfinity كيبورد يُبتلع */
+      const kbOk = !!(kbRaw && (kbX !== 0 || kbZ !== 0 || Number.isFinite(numStr(kbXIn)) || Number.isFinite(numStr(kbZIn)))); // إدخال نصي رقمي يمشي، وفاسد لا يحجب اللمس
       const kbRun = kbOk ? hostBool(kbRunIn) : false;
-      const tiX = ti ? numStr(safe(() => ti.x)) : NaN, tiZ = ti ? numStr(safe(() => ti.z)) : NaN, tiRun = ti ? safe(() => ti.run) : undefined;
-      const tiOk = Number.isFinite(tiX) && Number.isFinite(tiZ);
+      const tiX = ti ? ax353(safe(() => ti.x)) : NaN, tiZ = ti ? ax353(safe(() => ti.z)) : NaN, tiRun = ti ? safe(() => ti.run) : undefined;
+      const tiOk = !!ti; /* r353 */
       const tiMag = tiOk ? Math.min(1, Math.hypot(tiX, tiZ)) : 0, kbMag = kbOk ? Math.min(1, Math.hypot(kbX, kbZ)) : 0; // قطري كيبورد 1.414 لا يغلب لمسًا كاملًا 1.0 بمجرد القطر
       const useTi = tiMag > 0.12 && tiMag >= kbMag ? true : kbMag > 0.05 ? false : (tiMag > 0.12 ? true : tiOk); // لمس خفيف لا يحجب كيبورد أقوى
       inputScratch.x = useTi ? tiX : kbOk ? kbX : 0;

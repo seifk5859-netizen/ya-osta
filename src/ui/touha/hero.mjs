@@ -126,7 +126,7 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
   // داخلية = L (ناحية الفتيس بعد لف π)، خارجية = R
   const rimIn = carToLocal(rimWristCar(0, s));
   const rimOut = carToLocal(rimWristCar(Math.PI, s));
-  const gearTilt343 = ({ '-1': 0.30, 1: -0.26, 2: 0.18, 3: -0.18, 4: 0.10, 5: -0.10 })[o.gear] ?? 0; const gearW = carToLocal([GEAR_WRIST_CAR[0] + clamp(o.gearX ?? 0, -0.06, 0.06), GEAR_WRIST_CAR[1], GEAR_WRIST_CAR[2] + Math.sin(gearTilt343) * 0.17]); /* r343 يد الفتيس تتبع ميل العصا في الغيار الفعلي لا هدف ثابت */
+  const gearTilt343 = Object.hasOwn({ '-1': 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, o.gear) ? ({ '-1': 0.30, 1: -0.26, 2: 0.18, 3: -0.18, 4: 0.10, 5: -0.10 })[o.gear] : 0; /* r353 غيار __proto__/constructor كان يسمم ذراع السائق NaN */ const gearW = carToLocal([GEAR_WRIST_CAR[0] + clamp(o.gearX ?? 0, -0.06, 0.06), GEAR_WRIST_CAR[1], GEAR_WRIST_CAR[2] + Math.sin(gearTilt343) * 0.17]); /* r343 يد الفتيس تتبع ميل العصا في الغيار الفعلي لا هدف ثابت */
   const lift = Math.sin(g * Math.PI) * 0.055; // الإيد تعلو فوق الكونسول في الطريق
   const targetIn = rimIn.map((v, i) => v + (gearW[i] - v) * g + (i === 1 ? lift : 0));
   const inArm = armAngles(shoulder(-1), targetIn, [-0.35, -1, -0.30], chestM);
@@ -308,5 +308,5 @@ export function makeGearLever(THREE) {
 export function updateGearLever(lever, gear = 1) {
   if (!lever) return;
   const tilt = { '-1': 0.30, 1: -0.26, 2: 0.18, 3: -0.18, 4: 0.10, 5: -0.10 };
-  lever.rotation.x = tilt[gear] ?? 0;
+  lever.rotation.x = Object.hasOwn(tilt, gear) ? tilt[gear] : 0; /* r353 دوران عصا غير رقمي من مفتاح موروث */
 }

@@ -109,8 +109,8 @@ function buildIndex(colliders) {
     if (box.maxX - box.minX > BIG || box.maxZ - box.minZ > BIG) { // حائط طويل رفيع يتقطع شرائح مفهرسة لا big يُفحص كل خطوة
       const alongX = box.maxX - box.minX > BIG, len = alongX ? box.maxX - box.minX : box.maxZ - box.minZ;
       for (let s0 = 0; s0 < len; s0 += BIG) { const s1 = Math.min(len, s0 + BIG);
-        const slice = alongX ? { minX: box.minX + s0, maxX: box.minX + s1, minZ: box.minZ, maxZ: box.maxZ }
-          : { minX: box.minX, maxX: box.maxX, minZ: box.minZ + s0, maxZ: box.minZ + s1 };
+        const slice = alongX ? { minX: box.minX + s0, maxX: box.minX + s1, minZ: box.minZ, maxZ: box.maxZ, orig: box }
+          : { minX: box.minX, maxX: box.maxX, minZ: box.minZ + s0, maxZ: box.minZ + s1, orig: box }; /* r353 شرائح حائط طويل كانت تكسر مخارج الهروب فيتجمد البطل بين حائطين */
         const x0 = Math.floor((slice.minX - HERO_RADIUS) / CELL), x1 = Math.floor((slice.maxX + HERO_RADIUS) / CELL);
         const z0 = Math.floor((slice.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((slice.maxZ + HERO_RADIUS) / CELL);
         for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const k = cellKey(cx, cz); let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(slice); } }
@@ -203,7 +203,7 @@ function fillResult(out, state, speed, hit, footfalls) {
   out.lean = state.lean; out.turnLean = state.turnLean; out.turnRate = state.turnRate;
   out.gaitPhase = state.gaitPhase; out.cadence = state.cadence; out.stepCount = Number.isFinite(state.stepCount) ? state.stepCount : 0;
   out.stepInterval = (state.phaseRate224 || 0) > 0.2 ? 1 / state.phaseRate224 : 0; /* r343 فاصل خطوة وهمي من cadence منعّمة بعد الوقوف */ /* r285 فاصل خطوة من إيقاع منعّم كان يكذب +97% أثناء التسارع */
-  out.gaitAmp = Number.isFinite(state.gaitAmp) ? state.gaitAmp : 0; out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = speed > 0.02 ? Math.atan2(state.vx, state.vz) : state.heading; out.misalign = speed > 0.02 ? Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))) : 0; /* r242 واقف كان misalign حتى 180 درجة من atan2(0,0) */ /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
+  out.gaitAmp = Number.isFinite(state.gaitAmp) ? state.gaitAmp : 0; out.strideLength = Number.isFinite(state.strideLen224) ? Math.min(2, Math.max(0, state.strideLen224)) : 0; out.phaseRate = Number.isFinite(state.phaseRate224) ? Math.min(4, Math.max(0, state.phaseRate224)) : 0; out.moving = !!state.moving; if (!(out.stepCount >= 0)) out.stepCount = 0; /* r353 حقول طور فاسدة كانت تنجو Infinity/سالبة */ out.stepHeading = speed > 0.02 ? Math.atan2(state.vx, state.vz) : state.heading; out.misalign = speed > 0.02 ? Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))) : 0; /* r242 واقف كان misalign حتى 180 درجة من atan2(0,0) */ /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
   return out;
 }
 
@@ -352,7 +352,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       if (at < 12) { overlap.splice(at, 0, b); overlapDepth.splice(at, 0, dep);
         if (overlap.length > 12) { overlap.length = 12; overlapDepth.length = 12; } } }
     const boxCap = scratchBoxCap; boxCap.length = boxes.length;
-    for (let i = 0; i < boxes.length; i++) { const dep148 = boxDepth(boxes[i], state.x, state.z); boxCap[i] = dep148 > 1e-4 ? dep148 + 0.02 : 1e-4; } /* lensFix148 سقف عمق لكل صندوق متداخل لا أقرب 12 بس: 13+ لا يجمد الهروب */
+    for (let i = 0; i < boxes.length; i++) { const dep148 = boxDepth(boxes[i].orig || boxes[i], state.x, state.z); /* r353 سقف شريحة أمامية صفر كان يرفض مخرج الشرق فيتذبذب البطل بين حائطين طوال */ boxCap[i] = dep148 > 1e-4 ? dep148 + 0.02 : 1e-4; } /* lensFix148 سقف عمق لكل صندوق متداخل لا أقرب 12 بس: 13+ لا يجمد الهروب */
     for (let i = 0; i < overlap.length; i++) { const bi = boxes.indexOf(overlap[i]); if (bi >= 0) boxCap[bi] = overlapDepth[i] + 0.02; }
     const dyn = scratchDyn; dyn.length = 0;
     const dynUx = scratchDynUx, dynUz = scratchDynUz, dynSp = scratchDynSp;
@@ -399,11 +399,11 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         pushExit(bx.cx + bx.fx * -la + bx.sx * wa, bx.cz + bx.fz * -la + bx.sz * wa, true);
         pushExit(bx.cx + bx.fx * la + bx.sx * -wa, bx.cz + bx.fz * la + bx.sz * -wa, true);
         pushExit(bx.cx + bx.fx * la + bx.sx * wa, bx.cz + bx.fz * la + bx.sz * wa, true);
-      } else {
-        pushExit(bx.minX - HERO_RADIUS, state.z, false);
-        pushExit(bx.maxX + HERO_RADIUS, state.z, false);
-        pushExit(state.x, bx.minZ - HERO_RADIUS, false);
-        pushExit(state.x, bx.maxZ + HERO_RADIUS, false);
+      } else { const bo353 = bx.orig || bx; /* r353 مخارج من حواف الحائط الأصلي لا الشريحة */
+        pushExit(bo353.minX - HERO_RADIUS, state.z, false);
+        pushExit(bo353.maxX + HERO_RADIUS, state.z, false);
+        pushExit(state.x, bo353.minZ - HERO_RADIUS, false);
+        pushExit(state.x, bo353.maxZ + HERO_RADIUS, false);
         pushExit(bx.minX - HERO_RADIUS, bx.minZ - HERO_RADIUS, true);
         pushExit(bx.minX - HERO_RADIUS, bx.maxZ + HERO_RADIUS, true);
         pushExit(bx.maxX + HERO_RADIUS, bx.minZ - HERO_RADIUS, true);
@@ -483,7 +483,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
       let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.min(4.0, Math.max(2.2, dynSpeed * 0.65))); } // r73 هروب جانبي بسقف 4م/ث لا 12-27، ودفع التلامس تحت يحمل البطل مع الصدام
       const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, best.d / 0.25))); /* r247 هروب ساكن كان 2.1م/ث ستة أضعاف سقف باب+حزام */ // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4
-      const squeeze336 = overlap.filter(b => !b.dynamic).length >= 2; const move = squeeze336 ? Math.min(best.d, Math.max(esc * step, Math.min(1.2 * step, best.d))) /* r343 أرضية 0.02 لكل استدعاء كانت 20م/ث عند 1000fps وتكسر سقف المسكة */ /* r342 سقف عصر0.12/خطوة فرعية كان قذف7.2م/ث في قناة0.5م */ : Math.min(best.d, SPEEDS.run * 5 * step, Math.max(esc * step, best.d * step / 0.25)) /* r343 هروب مبنى عميق كان 121م/ث: سقف 21م/ث ويهرب في ثانية بلا نقلة فريم */ /* r342 هروب مبنى: انقطاع حاد عند1.0م نقلة5.38م بفريم واحد، دلوقتي خروج متدرج ربع ثانية بلا نقلة */ /* r336 عصر حائطين كان نطة 5.35م في خطوة: سقف 1.2م/خطوة فرعية والهروب يكمل فريمات */, ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; /* r280 هروب من جوه مبنى كان مشيًا تلقائيًا 10.35م خلال الصلب في 7.4ث بلا إدخال: عمق كبير = نقلة واحدة */
+      const squeeze336 = overlap.filter(b => !b.dynamic).length >= 2; const move = squeeze336 ? Math.min(best.d, Math.max(esc * step, Math.min(Math.min(1.2, esc) * step, best.d)) /* r353 أرضية عصر 1.2 كانت تتجاوز سقف مسكة باب+حزام 3.5 مرة */) /* r343 أرضية 0.02 لكل استدعاء كانت 20م/ث عند 1000fps وتكسر سقف المسكة */ /* r342 سقف عصر0.12/خطوة فرعية كان قذف7.2م/ث في قناة0.5م */ : Math.min(best.d, SPEEDS.run * 5 * step, Math.max(esc * step, best.d * step / 0.25)) /* r343 هروب مبنى عميق كان 121م/ث: سقف 21م/ث ويهرب في ثانية بلا نقلة فريم */ /* r342 هروب مبنى: انقطاع حاد عند1.0م نقلة5.38م بفريم واحد، دلوقتي خروج متدرج ربع ثانية بلا نقلة */ /* r336 عصر حائطين كان نطة 5.35م في خطوة: سقف 1.2م/خطوة فرعية والهروب يكمل فريمات */, ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; /* r280 هروب من جوه مبنى كان مشيًا تلقائيًا 10.35م خلال الصلب في 7.4ث بلا إدخال: عمق كبير = نقلة واحدة */
       // r73 دفع تلامس عمودي على المخرج: صدام عربية جاية في الوش يحمل البطل
       // قدامها وهو بينزاح جانبيًا بسرعة بشرية، بدل قذفه جانبيًا 12-27م/ث أو
       // اختراق مركز جسمها. مركبة السرعة على اتجاه المخرج محسوبة أصلًا في esc.

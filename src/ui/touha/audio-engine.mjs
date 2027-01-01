@@ -217,7 +217,7 @@ export function createAudioEngine(opts = {}) {
   }
 
   let duckState280 = null;
-  function duckFactor349(bus) { const pass349 = !!(ctx && ctx.currentTime < passengerVoiceUntil310); if (bus === 'radio') return Math.min(1, duckState280 ? 0.39 : 1, pass349 ? 0.30 : 1); if (bus === 'outside') return Math.min(1, duckState280 ? 0.4 : 1, pass349 ? 0.45 : 1); return Math.min(1, duckState280 ? 0.5 : 1, pass349 ? 0.45 : 1); } /* r349 مالك داكينج واحد: عامل كل باص = min(كلاكس، راكب) */
+  function duckFactor349(bus) { const pass349 = !!(ctx && ctx.currentTime < passengerVoiceUntil310); if (bus === 'radio') return Math.min(1, duckState280 ? 0.39 : 1, pass349 ? 0.18 : 1 /* r353 كلام راكب فوق أخبار بنفس التيمبر SNR 3-6dB بس: داكينج راديو أعمق */); if (bus === 'outside') return Math.min(1, duckState280 ? 0.4 : 1, pass349 ? 0.45 : 1); return Math.min(1, duckState280 ? 0.5 : 1, pass349 ? 0.45 : 1); } /* r349 مالك داكينج واحد: عامل كل باص = min(كلاكس، راكب) */
   function applyDuck349(tau = 0.04) { if (!ctx) return; const dk349 = duckFactor349('engine');
     try { if (radioBus) { radioBus.gain.cancelScheduledValues?.(ctx.currentTime); radioBus.gain.setTargetAtTime(RADIO_BUS_GAIN * duckFactor349('radio'), ctx.currentTime, tau); } } catch {}
     try { if (engine?.g) { engine.g.gain.cancelScheduledValues?.(ctx.currentTime); engine.g.gain.setTargetAtTime((engine.baseGain269 ?? engine.g.gain.value) * dk349, ctx.currentTime, tau); }
@@ -689,8 +689,8 @@ export function createAudioEngine(opts = {}) {
           || tone({ freq: 320, freqEnd: 520, type: 'triangle', dur: 0.4, gain: 0.05, priority: 'soft' });
         if (ok) burst({ dur: 0.06, gain: 0.14, type: 'bandpass', freq: 1100, q: 1.2, delay: 0.44 }); // المزلاج
       } else if (name === 'reverseBeep') { // بيب رجوع نقل/ميكروباص: نغمة مربعة قصيرة مزدوجة
-        ok = tone({ freq: 1046, type: 'square', dur: 0.13, gain: 0.045, priority: 'soft' });
-        if (ok) tone({ freq: 1046, type: 'square', dur: 0.13, gain: 0.045, delay: 0.2, priority: 'soft' });
+        ok = tone({ freq: 1046, type: 'square', dur: 0.13, gain: 0.045, priority: 'soft', tag: 'reverseBeep' }); /* r353 وسم حماية تصغير الجودة كان غير ممرر فيُقتل التحذير أولًا */
+        if (ok) tone({ freq: 1046, type: 'square', dur: 0.13, gain: 0.045, delay: 0.2, priority: 'soft', tag: 'reverseBeep' });
       } else if (name === 'handbrake') { // فرامل يد: تكات سقاطة صاعدة
         ok = burst({ dur: 0.03, gain: 0.11, type: 'bandpass', freq: 2400, q: 2, priority: 'soft' })
           || tone({ freq: 1500, type: 'square', dur: 0.03, gain: 0.05, priority: 'soft' });
@@ -747,7 +747,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06, priority: 'soft' }); /* r352 */
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
-        ok = burst({ dur: on181 ? 0.035 : 0.03, gain: on181 ? AUDIO_LEVELS.indicatorOn : AUDIO_LEVELS.indicatorOff /* r217 طقة ريليه أقصر وأحدّ لا نفخة 50ms */ /* r214 ريليه الغماز كان يبتلع سلانسيه الكابينة كله كل ومضة */ /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 2.2, priority: 'soft' }) /* r337 غماز كان ياكل هامش +6 فيؤخر كلاكس السلامة */ /* r332 غماز كان يصمت عند سقف low المليان */
+        ok = burst({ tag: 'indicator', dur: on181 ? 0.035 : 0.03, gain: on181 ? AUDIO_LEVELS.indicatorOn : AUDIO_LEVELS.indicatorOff /* r217 طقة ريليه أقصر وأحدّ لا نفخة 50ms */ /* r214 ريليه الغماز كان يبتلع سلانسيه الكابينة كله كل ومضة */ /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 2.2, priority: 'soft' }) /* r337 غماز كان ياكل هامش +6 فيؤخر كلاكس السلامة */ /* r332 غماز كان يصمت عند سقف low المليان */
           || tone({ freq: on181 ? 1700 : 1200, type: 'square', dur: 0.018, gain: 0.03, priority: 'soft' });
         if (ok) { tone({ freq: 150, freqEnd: 98, type: 'triangle', dur: 0.045, gain: on181 ? AUDIO_LEVELS.indicatorBody : 0.040, priority: 'soft', tag: 'indicator' }); /* r342 جسم غماز كان يستهلك هامش سلامة الكلاكس/الحادث */ /* r332 جسم الغماز مع طقته عند السقف */ /* r217 جسم ريليه أعمق تحت الطقة */ /* r214 جسم التاك أهدى من التيك زي الحقيقي */ /* r187 جسم ريليه أعمق تحت التيك */
           burst({ dur: 0.018, gain: on181 ? 0.009 : 0.007, type: 'bandpass', freq: 2900, q: 2.4, delay: 0.045, priority: 'soft' }); } /* r187 تكة استقرار ذراع الريليه بعد 45ms: تيك-تك صغير زي الحقيقي لا طقة واحدة مسطحة */
@@ -757,7 +757,7 @@ export function createAudioEngine(opts = {}) {
         if (ok) tone({ freq: 1568, type: 'square', dur: 0.07, gain: 0.09, delay: 0.13, priority: 'soft' });
       } else {
         const t = table[name];
-        ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4], priority: ['lowFuel','lowBattery','expire','success','buy','reject'].includes(name) ? 'soft' : undefined }); /* r149 click وحده أدنى عمدًا */ // r67 تحذير بأولوية فعلية لا طرد أجواء ثم صمت
+        ok = tone({ freq: t[0], freqEnd: t[1], type: t[2], dur: t[3], gain: t[4], tag: name === 'lowFuel' ? 'lowFuel' : undefined, priority: ['lowFuel','lowBattery','expire','success','buy','reject'].includes(name) ? 'soft' : undefined }); /* r353 */ /* r149 click وحده أدنى عمدًا */ // r67 تحذير بأولوية فعلية لا طرد أجواء ثم صمت
       }
       if (ok) stamp('sfx:' + name); return !!ok; },
     step(speed = 1.4, delay = 0, surface = 'asphalt', opts = null) { const carryW = opts?.carry === 'bag' ? 1 : opts?.carry === 'tray' ? 0.5 : 0; // شايل جركن: خطوة أتقل وأعمق
@@ -817,7 +817,7 @@ export function createAudioEngine(opts = {}) {
           if (step8 === 0 || step8 === 2 || step8 === 5) { if (tone({ freq: 165, freqEnd: 72, type: 'sine', dur: .17, gain: step8 === 0 ? .19 : .15, radio: true, priority: corePrio })) radioNotes++;
             burst({ dur: .03, gain: .065, type: 'bandpass', freq: 950, q: 0.9, radio: true }); } // طقة جلد الدم: سماعة موبايل لا تسمع 52Hz وحدها
           const lead = [440,466.2,554.4,659.3,554.4,466.2,440,392][step8];
-          if (s % 2 === 1) { if (tone({ freq: lead, type: 'square', dur: .15, gain: .24, /* r324 شعبي كان مدفونًا ~5dB تحت طرب/أخبار بعد خفض الباص: trim +3dB ولسه تحت ذروتهما */ /* r275 ليد شعبي كان أعلى من الكلاكس RMS قبل الداكينج */ /* r270 ليد شعبي كان مدفونًا بالفورمانت والغلاف RMS -29dB */ /* r256 ليد شعبي يتعادل مع باقي المحطات */ formant: 950, detune: 6, radio: true, priority: corePrio, decayTo: 0.55 }) /* r242 ليد شعبي كان مدفونًا بالغلاف والفورمانت */) radioNotes++;
+          if (s % 2 === 1) { if (tone({ freq: lead, type: 'square', dur: .15, gain: .20, /* r353 ليد شعبي كان فوق سلانسيه الكابينة +1..2.3dB خلاف نية r319 */ /* r324 شعبي كان مدفونًا ~5dB تحت طرب/أخبار بعد خفض الباص: trim +3dB ولسه تحت ذروتهما */ /* r275 ليد شعبي كان أعلى من الكلاكس RMS قبل الداكينج */ /* r270 ليد شعبي كان مدفونًا بالفورمانت والغلاف RMS -29dB */ /* r256 ليد شعبي يتعادل مع باقي المحطات */ formant: 950, detune: 6, radio: true, priority: corePrio, decayTo: 0.55 }) /* r242 ليد شعبي كان مدفونًا بالغلاف والفورمانت */) radioNotes++;
             if (!crowded && step8 === 3) tone({ freq: lead * 1.059, type: 'square', dur: .07, gain: .035, delay: .09, formant: 1400, detune: 6, radio: true }); } // زخرفة نصف تون حجازية
           if (!crowded && s % 2 === 0) tone({ freq: [110,110,130.8,110,98,98,146.8,130.8][Math.floor(s/2) % 8] * 2, type: 'triangle', dur: .2, gain: .085, radio: true }); // باص أوكتاف أعلى: يُسمع على سماعة موبايل
           if (!crowded && (step8 === 4 || step8 === 7)) burst({ dur: .045, gain: .10, type: 'bandpass', freq: 3200, q: 1.1, radio: true }); // تك
@@ -830,7 +830,7 @@ export function createAudioEngine(opts = {}) {
         } else { // أخبار وطريق: كلام مذيع تركيبي بجمل وسكتات + تنبيه مرور، بلا أي صوت حقيقي
           const phrase = s % 12;
           if (phrase < 8 && s % 2 === 0) { const f0 = 145 + ((s * 7) % 5) * 16;
-            if (tone({ freq: f0, freqEnd: f0 * 0.92, type: 'sawtooth', dur: .34, gain: .40, /* r349 أخبار كانت أضعف المحطات ~6dB RMS فنطقت أوضح */ /* r256 أخبار كانت أضعف المحطات RMS -29.5dB */ formant: 450 /* r270 */ /* r247 أخبار ذروتها -16 مقابل طرب -25.9 بنفس الكسب الاسمي */, detune: -8, radio: true, priority: corePrio, decayTo: 0.55 /* r349 */ })) radioNotes++; }
+            if (tone({ freq: f0, freqEnd: f0 * 0.92, type: 'sawtooth', dur: .34, gain: .34, /* r353 مذيع أخبار كان فوق سلانسيه الكابينة */ /* r349 أخبار كانت أضعف المحطات ~6dB RMS فنطقت أوضح */ /* r256 أخبار كانت أضعف المحطات RMS -29.5dB */ formant: 450 /* r270 */ /* r247 أخبار ذروتها -16 مقابل طرب -25.9 بنفس الكسب الاسمي */, detune: -8, radio: true, priority: corePrio, decayTo: 0.55 /* r349 */ })) radioNotes++; }
           if (!crowded && phrase === 9) burst({ dur: .3, gain: .02, type: 'bandpass', freq: 2400, q: 0.5, radio: true }); // وشوشة بين الجمل
           if (s % 32 === 31) { tone({ freq: 880, type: 'sine', dur: .12, gain: .05, radio: true, priority: 'soft' }); tone({ freq: 880, type: 'sine', dur: .12, gain: .05, delay: .18, radio: true }); }
         } } finally { curTag = null; } };

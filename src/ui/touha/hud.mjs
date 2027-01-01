@@ -114,7 +114,7 @@ body:has(#touha-phone:not([hidden])) #touha-stamina{visibility:hidden} /* r352 �
 #touha-offer .to-bar i{display:block;height:100%;width:100%;background:#ffb300;border-radius:99px;transition:width .25s linear}
 #touha-offer.tp-urgent .to-bar i{background:#c62828}
 @media (prefers-reduced-motion:reduce){#touha-offer .to-bar i{transition:none}}
-@media (max-height:560px){#touha-offer .to-bar{display:none}#touha-offer .to-count{font-size:15px;padding:2px 10px;margin-bottom:4px}} /* r270 بانر قصير: عدّاد أصغر وشريط مخفي فالقبول يبان */
+@media (max-height:560px){#touha-offer .to-bar{display:none}#touha-offer .to-count{font-size:calc(15px*var(--tp-text,1));padding:2px 10px;margin-bottom:4px} /* r353 عدّاد مهلة قصير كان يلغي تكبير خط الوصول */} /* r270 بانر قصير: عدّاد أصغر وشريط مخفي فالقبول يبان */
 @media (max-width:640px){.tp-head{gap:4px!important}.tp-title{font-size:15px!important;flex:1 1 auto;min-width:0}.tp-batt{font-size:11px!important;flex:none}} /* r270 ترويسة موبايل 258px في 188 كانت تلتف وتلتهم السقف */ /* r208 تباين عدّاد الاستعجال 4.23 كان أضعف عنصر لحظة القرار، دلوقتي 5.62 */
 #touha-offer .to-text{font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
@@ -416,7 +416,7 @@ body:has(#touha-phone:not([hidden])) #touha-look-hint,body:has(#touha-phone:not(
 }
 @media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){
  /* r302 مقاس 568x425 كان بين نظامين: بانر/حبة/شريط فوق عنقود التوجيه ولوحة موبايل 75px والمثبت فوق الدواسات */
- #touha-offer,#touha-jobstrip,#touha-nav{top:calc(62px + env(safe-area-inset-top,0px));left:calc(204px + env(safe-area-inset-left,0px));width:min(210px,calc(100vw - 392px));transform:none}
+ #touha-offer,#touha-jobstrip,#touha-nav{top:calc(62px + env(safe-area-inset-top,0px));left:calc(204px + env(safe-area-inset-left,0px));width:min(210px,calc(100vw - 392px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))) /* r353 عمود 568 كان يركب لوحة الفلوس 10px مع النوتش */;transform:none}
  #touha-jobstrip.td-below-offer{top:calc(212px + env(safe-area-inset-top,0px))}
  #touha-phone{top:calc(62px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 70px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
  #touha-phone.tp-mounted{bottom:calc(196px + env(safe-area-inset-bottom,0px));max-height:120px}
@@ -807,7 +807,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (phone.app === 'settings') { // aria الإعدادات لا يُفحص كل رندر بره تطبيقها؛ دخولها يغيّر مفتاح الرندر فيُحدَّث
       for (const row of setRows) for (const b of row.children ?? [])
         if (b.dataset?.setting) setAttr(b, 'aria-pressed', String(String(playerSettings[b.dataset.setting]) === b.dataset.value));
-      for (const b of volRow.children ?? []) setAttr(b, 'aria-pressed', String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01)); }
+      for (const b of volRow.children ?? []) if (b.dataset?.volume) setAttr(b, 'aria-pressed' /* r353 aria-pressed كانت تتكتب على عنوان div في صف الصوت */, String(Math.abs((audio?.volume ?? -1) - Number(b.dataset.volume)) < 0.01)); }
     if (touchButtons) setHidden(touch, !!driveEl); // تحكم قيادة ركب بعدنا: لا زرّي كلاكس
     if (!phone.activeJob) confirmCancel = null; setText(jobCancel, confirmCancel ? 'متأكد؟ إلغاء بلا خصم — دوس تاني' : 'إلغاء الطلب الشغال'); /* زرا إلغاء متزامنان */
     setHidden(strip, hudPaused || !phone.activeJob || phone.open); setHidden(stripCancel, phone.activeJob?.stage === 'dropoff' && phone.activeJob?.kind !== 'delivery'); // راكب راكب: لا زر إلغاء يعد بما يرفضه wire بعد دوستين أثناء القيادة // عرض معلّق لا يخفي إلغاء الطلب الشغال: الشريط ينزل تحت البانر ويبقى قابلًا للدوس

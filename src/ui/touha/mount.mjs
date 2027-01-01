@@ -91,8 +91,7 @@ export function mountTouhaSlice(opts = {}) {
   const adoptedTouch = !!(hostTouch && safe(() => hostTouch.ok));
   const dupUi330 = ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina']
     .some(id => safe(() => doc.getElementById?.(id))); /* r330 واجهة أجنبية قبل تركيب اللمس: لمسنا نفسه لا يعد تكرارًا */
-  const dupEarly = game && typeof game === 'object'
-    && (dupUi330 || (!adoptedTouch && ['touha-drive','touha-look'].some(id => safe(() => doc.getElementById?.(id))))); // r81 فحص التكرار قبل تركيب لمس جديد: نسخة inert كان لمسها حيًا ويسوق المضيف
+  const dupEarly = dupUi330 || (game && typeof game === 'object' && !adoptedTouch && ['touha-drive','touha-look'].some(id => safe(() => doc.getElementById?.(id)))); /* r353 تركيب مكرر بلا game كان يركّب لمسًا حيًّا رغم inert ويسوق المضيف */ // r81 فحص التكرار قبل تركيب لمس جديد: نسخة inert كان لمسها حيًا ويسوق المضيف
   const touch = adoptedTouch ? hostTouch : dupEarly ? null
     : safe(() => mountTouchControls({ doc, onInput: onInput ? i => { if (!destroyed && !hostStale332) safe(() => onInput(i)); } : null, onLook: onLook ? l => { if (!destroyed && !hostStale332) safe(() => onLook(l)); } : null, steerBar, lookSensitivity, storage,
         settings: settings ?? undefined,
