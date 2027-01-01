@@ -230,14 +230,42 @@ export function driveBlockReason(s = {}) {
  *  the rpm bar solid red. Disengaged (clutch/neutral/reverse)
  *  the host formula paints alone and over is 0: the model's
  *  throttle is zero there, so its rpm is not the engine's. */
-export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false } = {}) {
+export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false,
+                           prevRpm, dt } = {}) {
   const host = Math.max(0, finite(hostRpm));
-  if (!engaged) return { rpm: host, over: 0 };
   const model = Math.max(0, finite(modelRpm));
-  return {
-    rpm: Math.max(host, Math.min(model, 4800)),
-    over: model > 4800 ? Math.round((model - 4800) / 10) * 10 : 0,
-  };
+  const target = engaged ? Math.max(host, Math.min(model, 4800)) : host;
+  const over = engaged && model > 4800
+    ? Math.round((model - 4800) / 10) * 10 : 0;
+  // Needle inertia (tamer 09:19, Touha seq1804 #3): the max()
+  // crossover itself is continuous — measured 2nd-gear launch
+  // crosses host/model near t=3.1 s with no step, only a slope
+  // kink. The real one-frame jumps were elsewhere: the sequential
+  // shift pulse painted 4698 -> 900 in one frame (clutch in, no
+  // gas, host formula = idle) then +2346 on re-engage, clutch-in
+  // with gas held stepped -581, and lift-off stepped -503 when
+  // the host +500 gas bonus vanished. An engine cannot shed
+  // 3800 rpm in 1/60 s, so with prevRpm+dt the needle slews:
+  // disengaged it falls at 2200 rpm/s (rev-hang decay toward
+  // idle) and rises at 6000 (a neutral blip stays a blip);
+  // engaged it rises at 6000 too (clutch re-engage stepped
+  // +364 in a frame, launch flare 900 -> 2750 instantly),
+  // except an over-rev target, which pins at once (wheels
+  // drive the engine past redline; the `over` mark is
+  // instant), and falls at 3500 rpm/s, so lift-off and the
+  // upshift landing settle over ~0.15-0.25 s instead of
+  // stepping. No prev/dt (old callers, first frame) paints the
+  // target exactly as before.
+  const prev = finite(prevRpm, NaN);
+  const step = finite(dt, NaN);
+  if (!Number.isFinite(prev) || !Number.isFinite(step) || step <= 0)
+    return { rpm: target, over };
+  const capped = Math.min(step, 0.25);
+  const rate = target >= prev ? (over > 0 ? Infinity : 6000)
+                              : (engaged ? 3500 : 2200);
+  const moved = Math.max(0, prev) +
+    Math.max(-rate * capped, Math.min(rate * capped, target - Math.max(0, prev)));
+  return { rpm: Math.round(moved), over };
 }
 
 /** Hunger drain per game second, by actual activity (r156 live:
