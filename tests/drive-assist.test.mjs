@@ -1695,3 +1695,73 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   assert.equal(dryThrottle.engineLoad, 0,
     'full-throttle emptying substep load 0, not 1');
 });
+
+test('stall slip persists under light pedal: load/cost monotonic in throttle', () => {
+  // Holding 5% on creep reads 1100 rpm / load 0.28. A light
+  // pedal (0.05-0.2) leaves the car stationary on the same
+  // grade, so the converter still stalls: display must not
+  // drop under the creep reading and stall work must not get
+  // cheaper than creep (it used to read load = throttle and
+  // burn/wear a fraction of creep).
+  const stallRun = (throttle, secs = 10, extra = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = 90;
+    for (let i = 0; i < 600; i++)
+      stepVehicle(v, { grade: 0.05 }, 1 / 60); // settle creep hold
+    const fuel0 = v.fuelLiters, wear0 = v.wear;
+    for (let i = 0; i < secs * 60; i++)
+      stepVehicle(v, { grade: 0.05, throttle, ...extra }, 1 / 60);
+    return { v, fuelUsed: fuel0 - v.fuelLiters,
+      wearAdd: v.wear - wear0 };
+  };
+  const creep = stallRun(0);
+  assert.ok(Math.abs(creep.v.engineLoad - 0.28) < 0.01 &&
+    creep.v.rpm === 1100, 'creep hold baseline 1100/0.28');
+  let prevFuel = creep.fuelUsed, prevWear = creep.wearAdd;
+  for (const th of [0.05, 0.1, 0.15, 0.2]) {
+    const r = stallRun(th);
+    assert.ok(Math.abs(r.v.speed * 3.6) < 0.1,
+      `throttle ${th} still stalled on 5% (${r.v.speed * 3.6} km/h)`);
+    assert.ok(r.v.engineLoad >= 0.27 && r.v.rpm >= 1090,
+      `throttle ${th} load/rpm not under creep ` +
+      `${r.v.engineLoad}/${r.v.rpm}`);
+    assert.ok(r.fuelUsed > prevFuel && r.wearAdd > prevWear,
+      `throttle ${th} stall cost monotonic ` +
+      `fuel ${r.fuelUsed} wear ${r.wearAdd}`);
+    prevFuel = r.fuelUsed; prevWear = r.wearAdd;
+  }
+  // Long stall heats at least like creep, not back toward idle.
+  const hot = stallRun(0.15, 120);
+  assert.ok(hot.v.engineTempC > 105 && hot.v.engineTempC < 115,
+    `light-pedal stall heats like creep, bounded ${hot.v.engineTempC}C`);
+  // Releasing the light pedal re-holds on creep at once:
+  // ramp stayed armed through the throttle stall.
+  const rel = stallRun(0.15).v;
+  for (let i = 0; i < 120; i++)
+    stepVehicle(rel, { grade: 0.05 }, 1 / 60);
+  assert.ok(Math.abs(rel.speed * 3.6) < 0.1 && rel.rpm > 1080,
+    `release back to creep holds ${rel.speed * 3.6} km/h ${rel.rpm}`);
+  // Declared exclusions unchanged: brake+throttle and manual
+  // get no stall slip (brake-hold incentive / clutch open).
+  const brakeStall = stallRun(0.15, 10, { brake: 0.8 }).v;
+  assert.ok(Math.abs(brakeStall.engineLoad - 0.15) < 0.01,
+    `brake+throttle load is pedal only ${brakeStall.engineLoad}`);
+  const manualStall = stallRun(0.15, 10, { manual: true }).v;
+  assert.ok(Math.abs(manualStall.engineLoad - 0.15) < 0.01,
+    `manual load is pedal only ${manualStall.engineLoad}`);
+  // Once rolling past the creep target the slip share fades:
+  // throttle 0.3 climbs away and load is the pedal's again.
+  // Transition pinned: throttle 0.25 rolls at creep-target
+  // speed, slip partly faded, load back to the pedal's 0.25.
+  const trans = stallRun(0.25).v;
+  assert.ok(trans.speed * 3.6 > 2 && trans.speed * 3.6 < 5 &&
+    Math.abs(trans.engineLoad - 0.25) < 0.01,
+    `throttle 0.25 transition ${trans.speed * 3.6} km/h ` +
+    `${trans.engineLoad}`);
+  const away = stallRun(0.3).v;
+  assert.ok(away.speed * 3.6 > 7 &&
+    Math.abs(away.engineLoad - 0.3) < 0.01,
+    `rolling away load is pedal ${away.speed * 3.6} km/h ` +
+    `${away.engineLoad}`);
+});
