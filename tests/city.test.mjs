@@ -730,18 +730,23 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.deepEqual(city.stats.parkedPlateDigits,
     ['7315', '2084', '9642', '5179']);
   assert.equal(new Set(city.stats.parkedPlateDigits).size, 4);
-  // cu: محيط اللوحتين بلون جسم كل عربية لا رمادي موحّد
-  assert.equal(city.stats.parkedPanelTintBase, .45);
-  assert.equal(city.stats.parkedPanelTintMix, .55);
+  // cu+cv: محيط اللوحتين بلون جسم كل عربية، وصبغة أخف
+  // (.58+.42) تحمي الفوانيس من التلوّن (نقد توحة seq1618)
+  assert.equal(city.stats.parkedPanelTintBase, .58);
+  assert.equal(city.stats.parkedPanelTintMix, .42);
   const tints = PARKED_CAR_COLORS.map(hex => parkedPanelTint(
     [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]));
   assert.equal(new Set(tints.map(t => t.join(','))).size,
     PARKED_CAR_COLORS.length, 'صبغة مميزة لكل لون جسم');
   for (const t of tints) for (const c of t)
-    assert.ok(c >= .45 && c <= 1, `صبغة ${c} بره [.45,1]`);
-  assert.ok(tints[3][0] > tints[3][1] + .2, 'الأحمر يقرأ أحمر');
-  assert.ok(tints[4][2] > tints[4][0] + .2, 'الأزرق يقرأ أزرق');
-  assert.ok(Math.max(...tints[2]) < .55, 'الأسود يفضل داكنًا مقروء الفوانيس');
+    assert.ok(c >= .58 && c <= 1, `صبغة ${c} بره [.58,1]`);
+  assert.ok(tints[3][0] > tints[3][1] + .15, 'الأحمر يقرأ أحمر');
+  assert.ok(tints[4][2] > tints[4][0] + .15, 'الأزرق يقرأ أزرق');
+  assert.ok(Math.max(...tints[2]) < .65, 'الأسود يفضل داكنًا مقروء الفوانيس');
+  // cv: إشارة برتقالية #ff8f00 على الزرقا ما تبقاش زيتونية:
+  // قناتها الحمرا بعد الصبغة أعلى من الخضرا بوضوح
+  const ind = [1, 143 / 255, 0].map((c, i) => c * tints[4][i]);
+  assert.ok(ind[0] > ind[1] + .15, `إشارة الزرقا زيتونية ${ind}`);
   assert.equal(city.stats.parkedPlateUv.length, 4);
   assert.equal(new Set(city.stats.parkedPlateUv.map(
     u => u.join(','))).size, 4, '4 شرائط أطلس مختلفة');
