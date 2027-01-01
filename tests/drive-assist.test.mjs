@@ -2572,3 +2572,38 @@ test('manual clutch-slip rpm flare: needle tells the gear', () => {
   assert.ok(Math.abs(five.speed * 3.6 - 10.2) < 0.2,
     `5th physics untouched ${five.speed * 3.6}`);
 });
+
+test('high-gear launch hint: warns in 3rd+ at standstill and while slipping, silent otherwise', () => {
+  const base = { gas: false, handbrake: false, fuelLiters: 36,
+    gearbox: 'manual', gear: 5, energy: 80, speed: 0 };
+  // Standstill, no pedal yet: 3rd+ warns instead of blessing the launch.
+  for (const gear of [3, 4, 5]) {
+    const why = driveBlockReason({ ...base, gear });
+    assert.equal(why.blocked, true, `gear ${gear} standstill warns`);
+    assert.match(why.text, /عالي على الانطلاق/);
+    assert.match(why.text, /نزّل للأول/);
+  }
+  // 1st/2nd keep the cheerful guide (2nd slip > 0.25 lasts ~3 s).
+  for (const gear of [1, 2]) {
+    const why = driveBlockReason({ ...base, gear });
+    assert.equal(why.blocked, false, `gear ${gear} standstill guide`);
+    assert.match(why.text, /دوس بنزين/);
+  }
+  // Already launching: slip is the signal, not speed alone.
+  const launching = driveBlockReason({ ...base, gas: true, clutchSlip: 0.7 });
+  assert.equal(launching.blocked, true);
+  assert.match(launching.text, /الكلتش بينزلق/);
+  assert.match(driveBlockReason({ ...base, gas: true, gear: 3,
+    clutchSlip: 0.4, speed: 30 / 3.6 }).text, /بينزلق/,
+    'rolling 3rd at 30 km/h still slips');
+  // Locked up / low gear / automatic: silent.
+  assert.equal(driveBlockReason({ ...base, gas: true, clutchSlip: 0.1,
+    speed: 90 / 3.6 }), null, '5th at lockup');
+  assert.equal(driveBlockReason({ ...base, gas: true, gear: 1,
+    clutchSlip: 0 }), null, '1st launch has no slip');
+  assert.equal(driveBlockReason({ ...base, gas: true, gearbox: 'auto',
+    clutchSlip: 0.7 }), null, 'automatic never gets the manual hint');
+  // A real blocker still speaks before the hint.
+  assert.match(driveBlockReason({ ...base, gas: true, clutchSlip: 0.7,
+    brake: true }).text, /الفرامل مدوسة/);
+});
