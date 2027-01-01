@@ -921,7 +921,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1680); // dm: -30 يافطة عمود (ظهر+طرفان+حافتان) و-30 لوحة اسم (طرفان+سطح)
+  assert.equal(city.stats.busStopSideQuadBoxes, 1650); // dn: -30 عمود يافطة (جوانب+غطاء علوي أزرق)
   assert.equal(city.stats.busStopEndQuadBoxes, 540); // dm: +30 لوحة اسم طرفان+سطح (أمامي مدفون خلف وجه الأطلس)
   // di: علم اقتراب مزدوج الوجه أكبر (1.30م ناحية الطريق،
   // ارتفاع .58م) بشريط أبيض على وجه الاقتراب ووجه مغادرة
@@ -929,8 +929,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // فالصافي +120 من هامش dh، وchunk 120856->120976 بهامش
   // 24 تحت سقف 121000 الثابت وصفر draws وبلا حذف هندسة
   assert.equal(city.stats.busStopApproachFlags, 30);
+  assert.equal(city.stats.busStopFbQuadBoxes, 30); // dn: زجاج ظهر أمامي+خلفي (سطحه مدفون تحت العارضة/السقف)
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1680 * 2 - 540 * 4 + 30 * 8); // dm: نفس مجموع busStopTris (حافتا يافطة +60 وأمامي لوحة اسم -60)
+    city.stats.busStopBoxes * 10 - 1650 * 2 - 540 * 4 - 30 * 2 + 30 * 8); // dn: غطاء قمة العمود +60 وسطح زجاج الظهر المدفون -60
+  assert.equal(city.stats.busPoleSignW, 1.40); // dn seq1803: يافطة أكبر
+  assert.equal(city.stats.busPoleSignH, 1.16);
+  assert.equal(city.stats.busRoutePanelW, 1.32); // لوحة خط وشريط اسم بعرض واحد 1320مم
+  assert.equal(city.stats.busNameBandW, city.stats.busRoutePanelW);
+  assert.equal(city.stats.busRoutePanelH, .792);
+  assert.equal(city.stats.busNameBandH, .202);
+  assert.equal(city.stats.busPoleCapY, 3.85); // غطاء أزرق يقفل قمة العمود فوق اليافطة 3.72
   // dk: يافطة عمود الموقف بقت رمز أتوبيس + «موقف» على وجهيها
   // من خلية أطلس blade 7 الفاضية (60 وجهًا في signsMesh
   // +120 مثلثًا كليًا، برّه عدّ chunk كوجوه أسماء المحطات)
@@ -939,7 +947,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 90); // dm: +30 شريط اسم محطة على وجه المظلة
   assert.equal(city.stats.chunkTris, 120976,
-    'dm: ثابت (حافتا يافطة علوية/سفلية +60 وأمامي لوحة اسم مدفون -60) بهامش 24');
+    'dn: ثابت (غطاء قمة عمود +60 وسطح زجاج ظهر مدفون -60، تكبير اليافطة صفر مثلثات) بهامش 24');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
