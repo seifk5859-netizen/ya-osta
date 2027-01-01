@@ -2895,8 +2895,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       walkMats.push(M(bx, .09, bz, BLOCK - ROAD_W, .18, BLOCK - ROAD_W)); // 46م: لا تتجاوز حافة الأسفلت
       walkColors.push(new THREE.Color(DISTRICT_GROUND[districtAtWavy(bx, bz).id]));
     }
-  walkMats.push(M(0, .25, -CITY_SIZE / 2 - 16, CITY_SIZE + 160, .5, 18)); // بلاطة الكورنيش
-  walkColors.push(new THREE.Color(0xf0dcb4)); // 17:00 بلاطة الكورنيش رمل دافئ لا أبيض (فحص 05)
+  // dz: بلاطة ممشى الكورنيش كانت instance رملية واحدة 520x18م
+  // سادة بطول الكورنيش كله. بقت 3 أشرطة بلاط طولية بنفس القمة
+  // y=.5 ونفس الخامة/الملمس: شريط بحري فيروزي z=-205..-199،
+  // أوسط رملي دافئ -199..-193 (لون 17:00 الأصلي)، وشريط جهة
+  // الطريق طيني -193..-187 تحت مسار الدراجات والأقواس. +2
+  // instance في نفس InstancedMesh فصفر draw calls وchunkTris
+  // ثابتة (المثلثات الكلية +20 صندوقًا مفتوح القاع)، وبلا أي
+  // تغيير ارتفاع فالمقاعد/النخل/البولاردات/المنحدرات كما هي.
+  for (const [bz, bc] of [[-202, 0x8fc7b8], [-196, 0xf0dcb4], [-190, 0xe0a37e]]) {
+    walkMats.push(M(0, .25, bz, CITY_SIZE + 160, .5, 6)); // شريط ممشى كورنيش
+    walkColors.push(new THREE.Color(bc));
+  }
   walkMats.push(M(0, -.1, 48, CITY_SIZE + 240, .1, CITY_SIZE + 144)); // أرض المدينة وهوامشها
   walkColors.push(new THREE.Color(0x9a8a6e));
   const walkMat = worldUV(std({ color: 0xcbbfa5, roughness: 1 }), 5.75, 2.875); // بلاطة رصيف
@@ -8256,7 +8266,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     acTris: acMats.length * 10,
     tankTris: tankMats.length * 24, dishTris: dishMats.length * 10,
     beachSegs: beach.segments.length, umbrellas: beach.umbrellas.length,
-    cornicheScallopSegs, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, planterPotHeight: .34, planterGreeneryVisible: .33, // 18:00/18:15 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
+    cornicheScallopSegs, promenadeBands: 3, sidewalkCrates, sidewalkPlanters, planterJambClearance: .09, planterPotHeight: .34, planterGreeneryVisible: .33, // 18:00/18:15 خلوص قصيص الحوض من وجه قائم البوابة (المصدّم .04م)
     // حياة مدينة (planCityLife): حارات بينية بشرائحها وما أسقطه
     // حارسها، عربيات كورنيش (4 صناديق/عربية)، فوط+آيس بوكس،
     // وأحواض رصيف (صندوقان/حوض) — الحارات سطح quad بمثلثين
