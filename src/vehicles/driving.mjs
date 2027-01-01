@@ -400,6 +400,9 @@ function substep(v, input, dt) {
   // Reset, not decay: a one-frame ped-hold flicker must not leave
   // most of the ramp armed for the release frame.
   v.creepRamp = creepActive ? Math.min(1, rampPrev + dt / 0.3) : 0;
+  // Converter slip share for the heat/wear/fuel cost below;
+  // 0 whenever creep is inactive (brake hold costs idle only).
+  let creepSlip = 0;
   if (creepActive) {
     // r317: the mass ratio sits on the proportional term only, not
     // on the 0.38 cap. Scaled whole, a loaded taxi (+500 kg) rolled
@@ -428,12 +431,45 @@ function substep(v, input, dt) {
     // itself does not move, so 6% still rolls back and flat creep
     // on pf 0.5 still settles slower than on pf 1 (lower target).
     // Not a naive cap-times-power-factor, which would roll back
-    // even unloaded. Creep still ignores heat/wear in both
-    // directions: an overheated or worn engine creeps like a
-    // healthy one, and holding a grade on creep costs no
-    // converter slip heat, transmission wear or governor fuel
-    // beyond idle — no converter-temp/damage model, declared
-    // open awaiting Seif's judgement.
+    // even unloaded.
+    //
+    // Heat/wear, both directions (this slice): creep used to
+    // ignore them entirely — a 130C engine and a wear-1 engine
+    // crept exactly like a healthy one (flat 5.889 km/h at 10 s, held
+    // 5%), and holding 5% on creep for 120 s cost no heat, no
+    // wear and no fuel beyond brake-hold idle. Now creep
+    // strength scales by creepHealth below: heat bites
+    // continuously from 110C (no cliff at the 115C overheated
+    // flag) to 0.65 at 130C, wear to 0.75 at wear 1 — the
+    // same 0.25 wear cut as pedal power, gentler than the
+    // 0.45 overheated pedal factor because the governor is
+    // already working to hold idle. So a hot (120C) or worn
+    // car holds 4% but rolls back on 5% (-4.87 / -8.33 km/h
+    // in 10 s; wear does not cool off), 130C sags -0.14 km/h
+    // on 4% then recovers as it cools, and hot+worn sags
+    // -0.46 km/h on 4% and rolls on 5%: the brake pedal is
+    // how you wait on a grade in a sick car. The other
+    // direction is creepSlip:
+    // converter torque (creepFull share of the cap) times
+    // slip speed (target minus road speed, share of target)
+    // — ~1 holding a grade at rest, ~0.04 settled on the
+    // flat. Slip heats the engine (target +16C at full
+    // slip: a 5% creep hold warms 90->106C where a brake
+    // hold stays at 90, but creep alone stays under the
+    // 110C health onset, so it never weakens itself),
+    // wears it at 0.35 of the full-throttle rate, and the
+    // governor burns up to 2.5x idle fuel. Still no separate
+    // converter-temp/ATF damage model, no creep engineLoad/
+    // rpm rise, and creepHold with a walker behind still
+    // cuts rollback resistance — declared open. Also open,
+    // measured in review: 130C+wear1 rolls fully even on
+    // 4% (-6.24 km/h at 10 s, past the fade band, no
+    // recovery); wear is the slow self-weakening heat is
+    // not — ~47 min holding 5% on creep wears 0.116 and
+    // the car starts rolling back; and brake-hold in D is
+    // charged zero slip cost though the converter stalls
+    // the same — a gameplay incentive to use the brake,
+    // not converter physics.
     //
     // Rollback fade (this slice): creep used to switch off whole
     // at the -0.1 m/s gear flip, an accel cliff of the full
@@ -445,9 +481,16 @@ function substep(v, input, dt) {
     // still escapes, just without the cliff.
     const rollbackFade = v.speed >= -0.1 ? 1
       : clamp((v.speed + 1.0) / 0.9, 0, 1);
+    // NaN temp/wear sanitize to healthy; +Inf clamps to sickest.
+    const creepHealth = (1 - 0.35 *
+        clamp((clampOr(v.engineTempC, 40, 130, 90) - 110) / 20, 0, 1)) *
+      (1 - clamp01(v.wear) * 0.25);
     const creepFull = Math.min(0.38,
       0.45 * (creepTargetMs - v.speed) * (p.mass_kg / effMass) /
-        clamp(v.fuelSpec.power_factor, 0.5, 1)) * rollbackFade;
+        clamp(v.fuelSpec.power_factor, 0.5, 1)) * rollbackFade *
+      creepHealth;
+    creepSlip = clamp01(creepFull / 0.38) *
+      clamp01((creepTargetMs - v.speed) / creepTargetMs);
     // Total drive (creep + gravity) ramps, capped at full creep:
     // uphill the slope-cancel portion is instant, downhill creep
     // backs off so gravity does not stack past the idle target.
@@ -644,16 +687,20 @@ function substep(v, input, dt) {
   const litersPerMeter = (0.000035 + load * 0.00011) * (effMass / 1250);
   // Idling burns fuel too (~0.6 L/h for the taxi): sitting in a jam with the
   // engine on is not free, and an empty tank stops the clock entirely.
-  const idleLitersPerSec = v.fuelLiters > 0 ? 0.00017 * (effMass / 1250) : 0;
+  // Governor fuel: holding a grade on creep is idle work, up to
+  // 2.5x idle burn at full converter slip (brake hold: plain idle).
+  const idleLitersPerSec = v.fuelLiters > 0
+    ? 0.00017 * (effMass / 1250) * (1 + 1.5 * creepSlip) : 0;
   v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist -
     load * 0.0004 * dt - idleLitersPerSec * dt);
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
   // airflow cools it. Throttle-in-jam must be able to overheat; cruise
-  // must not. (Idle-creep hold adds no heat — declared open above.)
+  // must not. Converter slip adds up to +16C of target holding a
+  // grade on creep; settled flat creep adds under +1C.
   // Engine off (empty tank) only cools toward ambient — it never warms up.
   const heatTarget = v.fuelLiters > 0
-    ? 90 + load * 34 - Math.min(speedAbs, 25) * 1.1
+    ? 90 + load * 34 + creepSlip * 16 - Math.min(speedAbs, 25) * 1.1
     : 40;
   v.engineTempC += clamp(heatTarget - v.engineTempC, -1.2 * dt, 0.35 * dt);
   v.engineTempC = clamp(v.engineTempC, 40, 130);
@@ -662,7 +709,12 @@ function substep(v, input, dt) {
   // faster); reversing is engine work too, at half rate like its fuel
   // load. Both pedals together are one engine working, not 1.5 engines:
   // wear (and rpm below) take the max pedal, never the sum.
-  v.wear = clamp01(v.wear + Math.max(throttle, reverse * 0.5) *
+  // Creep slip is engine work too, at 0.35 of the full-throttle
+  // rate: two minutes holding 5% on creep wears ~0.005, a brake
+  // hold wears nothing. Pedals and creep never stack (creep is
+  // pedal-free by definition), so this is a sum of exclusives.
+  v.wear = clamp01(v.wear + (Math.max(throttle, reverse * 0.5) +
+    creepSlip * 0.35) *
     clamp(v.fuelSpec.engine_wear, 0.5, 2) * 0.000002 * dt * 60);
 
   // Automatic gears from speed fraction; rpm is proportional to road
