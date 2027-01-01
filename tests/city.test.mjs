@@ -548,7 +548,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
   // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
-  assert.equal(city.stats.trimLifeTris, 14122); // ds: +504 بردورة كورنيش جنوبية (126 بلوكًا مدهونًا)
+  assert.equal(city.stats.trimLifeTris, 13966); // dw: -180 حذف 9 بولاردات +24 ظل تماس (كان 14122 بعد ds)
   assert.equal(city.stats.volleyNets, 2);
   assert.equal(city.stats.laundryCloths, 73);
   assert.equal(city.stats.shopLanterns, 23);
@@ -956,8 +956,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
-  assert.equal(city.stats.chunkTris, 120394, // dv: مسار دراجات +488 مموّل كشف بايات مدفون -840 فالصافي -352
-    'dt: بردورة بحرية +504 مموّلة جانبا عتب مدخل -524، هامش442 تحت سقف121000 الثابت، صفر draws');
+  assert.equal(city.stats.chunkTris, 120238, // dw: حذف 9 بولاردات -180 + ظل تماس +24 فالصافي -156
+    'dw: لا بولارد أوسط في ممر العبور ولا عند فم الرصيف x=-60، هامش762 تحت سقف121000 الثابت، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
@@ -1033,24 +1033,38 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     for (const b of sp) for (const c of [-180,-120,-60,0,60,120,180])
       assert.ok(Math.abs(b.x - c) >= 9, `بلوك بحري في فم تقاطع ${b.x}/${c}`);
   }
-  // du: أغطية نهايات بردورة الكورنيش عند أفواه التقاطعات
-  // (12/جهة) + 21 بولاردًا أسود بشريط أبيض عند 7 أفواه،
-  // مموّلة بجانبي عتب المحلات المكررين -280 (hidden +280).
+  // du/dw: أغطية نهايات بردورة الكورنيش عند أفواه
+  // التقاطعات (12/جهة) + 12 بولاردًا أسود بشريط أبيض
+  // وظل تماس عند 6 أفواه (لا أوسط في ممر العبور ولا
+  // بولاردات عند فم الرصيف x=-60، dw ملاحظة توحة
+  // seq1920)، مموّلة أصلًا بجانبي عتب المحلات -280.
   assert.equal(city.stats.curbEndCaps, 24);
-  assert.equal(city.stats.cornicheBollards, 21);
-  assert.equal(city.stats.cornicheBollardTris, 420);
+  assert.equal(city.stats.cornicheBollards, 12);
+  assert.equal(city.stats.cornicheBollardTris, 240);
+  assert.equal(city.stats.bollardShadows, 12);
+  assert.equal(city.stats.bollardShadowTris, 24);
   assert.equal(planCornicheSeaCurbs().filter(b => b.endCap).length, 12);
   assert.equal(planCornicheCurbs().filter(b => b.endCap).length, 12);
   {
     const bo = planCornicheBollards();
-    assert.equal(bo.length, 21);
+    assert.equal(bo.length, 12);
     assert.ok(bo.every(b => b.z === -188.6 && b.baseY === .5 &&
       b.h === .85 && Math.abs(b.baseY + b.h - 1.35) < 1e-9));
+    assert.ok(bo.every(b => b.shadowW === .44 && b.shadowY === .508));
     assert.deepEqual([...new Set(bo.map(b => b.mouth))],
-      [-180, -120, -60, 0, 60, 120, 180]);
-    for (const m of [-180,-120,-60,0,60,120,180])
+      [-180, -120, 0, 60, 120, 180]);
+    // dw: لا بولارد في ممر عبور المشاة الأوسط عند أي فم
+    // (الإزاحة 0 محذوفة، الممر الخالي 8.82م بين الوجهين)
+    // ولا بولارد أصلًا في فجوة فم الرصيف x=-60.
+    for (const m of [-180,-120,0,60,120,180]) {
       assert.deepEqual(bo.filter(b => b.mouth === m).map(b => b.x - m),
-        [-4.5, 0, 4.5]);
+        [-4.5, 4.5]);
+      assert.ok(bo.every(b => Math.abs(b.x - m) >= 4.5 - 1e-9),
+        `بولارد في ممر عبور الفم ${m}`);
+    }
+    assert.equal(bo.filter(b => b.mouth === -60).length, 0);
+    assert.ok(bo.every(b => Math.abs(b.x + 60) > 7),
+      'بولارد داخل فجوة فم الرصيف x=-60');
   }
   // dv: مسار دراجات ممشى الكورنيش 6 مقاطع حمراء 46م
   // z=-190.10..-187.80 بفجوات 14م عند أفواه الشوارع
