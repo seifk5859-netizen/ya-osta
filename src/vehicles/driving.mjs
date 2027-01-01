@@ -692,8 +692,9 @@ function substep(v, input, dt) {
   // full one. It works in reverse too — lifting off reverse used to
   // roll 71.6 m from -15 km/h with no engine braking at all — and
   // load scales it like the brake pedal: same engine, more mass. A
-  // drive pedal in the direction of travel cancels it (throttle
-  // forward, reverse backward); a dead engine has none and coasts
+  // drive pedal in the direction of travel fades it out by
+  // pedal force/position (throttle forward, reverse backward,
+  // below); a dead engine has none and coasts
   // longer. Applied after integrating accel, so a brake stronger
   // than the drive force holds the car at exactly 0 instead of
   // creeping one substep of drive accel per frame, and it brakes
@@ -753,17 +754,33 @@ function substep(v, input, dt) {
   const fadeT = clamp01((impliedRpm - 900) / 700);
   const idleFade = fadeT * fadeT * (3 - 2 * fadeT);
   // Reverse fades engine braking by reverseScale instead of
-  // switching it off whole (this slice): reverse 0.001 on a
-  // 6% grade rolled back -12.14 km/h against -9.52 pedal-free,
-  // almost all of it lost engine braking, not reverse torque.
-  // A firm reverse (reverseScale 0) is unchanged. Throttle
-  // epsilon still switches forward engine braking off whole
-  // — declared open, not this slice.
+  // switching it off whole: reverse 0.001 on a 6% grade rolled
+  // back -12.14 km/h against -9.52 pedal-free, almost all of
+  // it lost engine braking, not reverse torque. A firm reverse
+  // (reverseScale 0) is unchanged.
+  // Throttle now fades forward engine braking the same way
+  // (this slice): it used to switch off whole at any nonzero
+  // pedal, so manual 2nd lifted off at 60 km/h reached 27.5
+  // after 10 s but throttle 0.001 reached 52.7 — a whisper of
+  // gas cancelled ~0.88 m/s2 of engine braking for ~0.003 of
+  // drive, and on a 6% descent in 2nd at 30 the car held to
+  // 27.0 pedal-free yet ran to 37.9 in 5 s on throttle 0.001.
+  // Pumping loss dies as the throttle plate opens, so the
+  // fade is linear in pedal position and completes at
+  // throttle 0.1: epsilon keeps 99% of the braking, 0.01
+  // keeps 90%, half at 0.05, and throttle >= 0.1 is
+  // bit-identical to before, so cruise/full-throttle
+  // calibration does not move. Net engine torque (pedalAccel
+  // minus faded braking) is continuous at zero pedal and
+  // monotonic in throttle. Still open: one 0.1 completion
+  // point for every gear/class, no rpm-dependent torque
+  // curve, and the flat brake hold-threshold cliff.
+  const throttleScale = clamp01(1 - rawThrottle / 0.1);
   const engineBrake = v.fuelLiters > 0 && speedAbs > 0.5 &&
-    ((startSpeed > 0 && rawThrottle === 0) || startSpeed < 0)
+    (startSpeed > 0 || startSpeed < 0)
     ? Math.min(1.4, Math.min(0.9, 0.25 + speedAbs * 0.02) *
         gearFactor * idleFade * (p.mass_kg / effMass)) *
-      (startSpeed < 0 ? reverseScale : 1) : 0;
+      (startSpeed < 0 ? reverseScale : throttleScale) : 0;
   // No throttle-alone term here: W while rolling back is drive
   // torque only (above), never a brake pedal — see the grade-pin
   // fix there. Both pedals together still brake to a hold in
