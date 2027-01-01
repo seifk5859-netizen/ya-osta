@@ -748,8 +748,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     'لوحة الأرقام قدام وجه الإكصدام البارز');
   assert.ok(Math.abs(city.stats.parkedBumperLedgeA - 2.115 - .04) < 1e-9,
     'وجه الإكصدام العلوي يبرز 4سم');
-  assert.ok(Math.abs(city.stats.parkedLampFaceA - 2.115 - .05) < 1e-9,
-    'cx: وش شريط الفوانيس يبرز 5سم بحواف رجوع للجسم');
+  assert.ok(Math.abs(city.stats.parkedLampFaceA - 2.115 - .03) < 1e-9,
+    'cy: وش شريط الفوانيس يبرز 3سم بحواف رجوع بلون الجسم');
   const tints = PARKED_CAR_COLORS.map(hex => parkedPanelTint(
     [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]));
   assert.equal(new Set(tints.map(t => t.join(','))).size,
