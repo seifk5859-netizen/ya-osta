@@ -455,6 +455,33 @@ export const FIXING_LIFT_HEAVY_T0 = 3.50;
 export const FIXING_LIFT_HEAVY_T1 = 3.85;
 export const FIXING_LIFT_HEAVY_EDGE_IN = 0.20;
 export const FIXING_LIFT_HEAVY_EDGE_OUT = 0.15;
+/* r323/shahd-0327 (لا نقد جديد من توحة بعد seq1603؛
+   مراجعات 12/12): حوض y عند 2.4-2.6ث وسيطه 0.268
+   في كل البنى الخفيفة والبطل (تغطية ~20/40) بينما
+   1.22/1.35 عند 40/40، لأن حدّ r322 متناسب مع
+   |build-1| فيأخذ 0.85 رفعًا 0.12 وحدة فقط والبطل
+   صفرًا. الحل حدّ حوض بهضبة بنية: +0.24 وحدة كاملة
+   حتى البطل 1.04 تتلاشى خطيًا لصفر عند 1.22، بنافذة
+   boost r316 نفسها (2.05-2.65 حافة 0.35) ونسب تعويض
+   r322 (x ‏+0.04راد/وحدة ودفع عمق 0.00923م/وحدة)،
+   يُضاف بعد alignW واقتران العمق لا يقرأه. بدائل
+   مقاسة ومرفوضة: حدّ خروج mouthCorr موجب +0.06راد
+   وحده اخترق ذروة 0.7149، ودفع هدف عمق متأخر
+   +4مم نافذة 3.55-3.95 خفض تغطية البطل 75.6->71.6
+   باقتران y، ورفع معامل نحيف r322 وحده ترك البطل
+   والحوض كما هما. كثيف 521 عينة نواة: تغطية 0.7
+   ‏68.5->73.7 و0.85 ‏67.9->73.5 و1.0 ‏69.3->74.9
+   وبطل 71.0->75.6 و1.22/1.35 ثابتتان 77.0/74.3،
+   أرضية البنى 67.9->73.5، ووسيط عمق وذروات وقاعا
+   y وjump50 ثابتة (ذروات <=0.7074 قبل وجه 0.710).
+   ثمن معلن: إجمالي رفع النحيف بالهضبة 2.78 وحدة
+   (handR.x إضافي -0.250راد) وخلوص المعصم غير
+   متحقق بصريًا، ودخول 1.8-2.0 وخروج 4.0-4.2
+   تغطيتهما صفر كما هما، وفجوة موجبة فلا تعشيق
+   ولا تلامس. */
+export const FIXING_LIFT_TROUGH = 0.24;
+export const FIXING_LIFT_TROUGH_BUILD_ZERO = 1.22;
+export const FIXING_LIFT_TROUGH_BUILD_SPAN = 0.18;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -541,6 +568,13 @@ export function poseClip(person, name, t = 0, opts = {}) {
       * ss((tt - FIXING_LIFT_HEAVY_T0) / FIXING_LIFT_HEAVY_EDGE_IN)
       * (1 - ss((tt - FIXING_LIFT_HEAVY_T1)
         / FIXING_LIFT_HEAVY_EDGE_OUT));
+    const liftTrough = FIXING_LIFT_TROUGH // r323 هضبة بنية
+      * Math.max(0, Math.min(1,
+        (FIXING_LIFT_TROUGH_BUILD_ZERO - buildC)
+        / FIXING_LIFT_TROUGH_BUILD_SPAN))
+      * ss((tt - FIXING_LIFT_BOOST_T0) / FIXING_LIFT_BOOST_EDGE)
+      * (1 - ss((tt - FIXING_LIFT_BOOST_T1)
+        / FIXING_LIFT_BOOST_EDGE));
     const liftBuild = liftSlim + liftHeavy; // r322
     let alignW = 0; // r309 بوابة محاذاة (أعلاه)
     if (FIXING_MOUTH_X.length === clip.frames.length) {
@@ -568,7 +602,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       alignW = ss((FIXING_JAW_ALIGN_GATE
         - Math.abs(xHat - FIXING_MOUTH_TARGET_X))
         / FIXING_JAW_ALIGN_WIDTH);
-      mouthCorr += FIXING_LIFT_BUILD_XCOMP * liftBuild * env; // r322
+      mouthCorr += FIXING_LIFT_BUILD_XCOMP * (liftBuild + liftTrough) * env; // r322/r323
       mouthCorr += FIXING_MOUTH_LATE_EXTRA * env // r321 حدّ متأخر
         * ss((tt - FIXING_MOUTH_LATE_T0) / FIXING_MOUTH_LATE_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_LATE_T1)
@@ -588,7 +622,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       - FIXING_LIFT_DIP_PULL * ss((tt - FIXING_LIFT_DIP_T0) / 0.3)
         * (1 - ss((tt - FIXING_LIFT_DIP_T1) / 0.3)) // r312 سحب معوّض
       - FIXING_JAW_PEAK_PULL * ss((tt - 1.95) / 0.25) // r304 نافذة الذروة
-        * (1 - ss((tt - 2.5) / 0.3)) + FIXING_LIFT_BUILD_PUSH * liftSlim; // r322
+        * (1 - ss((tt - 2.5) / 0.3)) + FIXING_LIFT_BUILD_PUSH * (liftSlim + liftTrough); // r322/r323
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
       (jawTargetZ - jz) * 2.2)) * env;
     if (FIXING_MOUTH_X.length === clip.frames.length) {
@@ -603,7 +637,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
           * ss((tt - FIXING_LIFT_BOOST2_T0) / FIXING_LIFT_BOOST2_EDGE)
           * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
             / FIXING_LIFT_BOOST2_EDGE)));
-      mouthLift += liftBuild * env; // r322 رفع متمحور حول build=1
+      mouthLift += (liftBuild + liftTrough) * env; // r322/r323
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
         0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
