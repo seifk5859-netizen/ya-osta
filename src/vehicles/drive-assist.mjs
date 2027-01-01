@@ -1134,3 +1134,31 @@ export function trafficImpactDamage(closingMs) {
 export function impactEvent(damage) {
   return finite(damage) >= 0.5;
 }
+/** Speed after wall contact (tamer-1104, Touha seq1872 speedo 5-6
+ *  trapped creep). The host cap was gated on (gas || brake), so idle
+ *  creep — no pedals by definition — drove into a wall and kept its
+ *  creep speed: collideOBB pinned the position while the speedo sat
+ *  at ~6 km/h, the model read cruising creep (rpm ~909, load ~0.01,
+ *  no converter stall), and wallImpactDamage(~1.68) charged ~0.20%
+ *  every 0.8 s cooldown with no toast. A pedal-free coast head-on
+ *  into a wall likewise never decayed. Pressed (gas/brake) keeps the
+ *  r205 behaviour exactly: fast hit scrubs x0.25, creep band caps at
+ *  ESCAPE_CREEP_MS so the tangent component can slide the car out.
+ *  Unpressed: a graze (into under 35% of speed) slides untouched, a
+ *  creep-band head-on stops dead so the converter stalls against
+ *  the wall (slip heat/wear/load, speedo 0, no repeated damage),
+ *  and a fast head-on scrubs x0.25 like a pressed hit. intoMs is
+ *  the into-wall component, positive into the wall. */
+export function blockedContactSpeed(speed, intoMs, pressed) {
+  const v = finite(speed);
+  const into = finite(intoMs);
+  if (into <= 0.01) return v;
+  if (pressed) {
+    return Math.abs(v) > ESCAPE_CREEP_MS + 0.15 ? v * 0.25
+      : Math.sign(v) * Math.min(Math.abs(v), ESCAPE_CREEP_MS);
+  }
+  if (into < 0.35 * Math.abs(v)) return v; // graze: slide along it
+  // Creep settles ~1.68 m/s (taxi target ~1.95), above the pressed
+  // escape cap, so the unpressed stop band runs to 2.0 m/s.
+  return Math.abs(v) <= 2.0 ? 0 : v * 0.25;
+}
