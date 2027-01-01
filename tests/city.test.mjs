@@ -274,6 +274,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.umbrellas, 19);
   assert.equal(city.stats.cornicheScallopSegs, 63);
   assert.equal(city.stats.promenadeBands, 3, 'dz: 3 أشرطة بلاط طولية لممشى الكورنيش');
+  assert.equal(city.stats.promenadeBays, 20, 'ea: 20 باية بلاط 26م متناوبة الدرجات');
+  assert.equal(city.stats.promenadeJoints, 19, 'ea: 19 فاصلًا عرضيًا داكنًا عبر الممشى');
   assert.ok(city.stats.sidewalkCrates > 0, `crates ${city.stats.sidewalkCrates}`);
   const crates = city.plan.colliders.filter(k => k.kind === 'crate');
   assert.equal(crates.length, city.stats.sidewalkCrates);
@@ -958,7 +960,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
   assert.equal(city.stats.chunkTris, 120938, // dy: رصف لمسي وخدود +588 من هامش dx ‏650
-    'dy: رصف لمسي وخدّان مرتفعان عند الأفواه السبعة، هامش62 تحت سقف121000 الثابت، صفر draws');
+    'ea: بايات/فواصل ممشى instances في mesh الرصيف، chunkTris ثابت هامش62 تحت سقف121000، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
