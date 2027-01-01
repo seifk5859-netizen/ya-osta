@@ -300,7 +300,8 @@ function substep(v, input, dt) {
   const driveThrottle = throttle * driveScale;
   const driveReverse = reverse * driveScale;
   let accel = 0;
-  if (driveThrottle > 0 && v.speed >= 0) {
+  let pedalAccel = 0; // pedal drive intent, for the creep floor below
+  if (driveThrottle > 0) {
     // Launch is torque/gearing limited, not tyre-grip limited: capping at
     // grip alone launched the 110hp taxi 0-60 km/h in 3.0s and the hero
     // microbus in 3.9s. Cap by power-to-weight (loaded mass included),
@@ -314,8 +315,13 @@ function substep(v, input, dt) {
     // from a standstill — steep ramps need momentum. Raising the floor
     // enough to climb 20% would make loaded buses launch like cars.
     const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
-    accel += Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
+    pedalAccel = Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
       driveThrottle * launchCap, gripAccel * 0.75);
+    // Intent only while rolling back: throttle there reads as
+    // opposing brake below, never as forward drive accel, but
+    // its size still counts against the creep floor so a firm
+    // pedal gets no idle-torque top-up on top of that brake.
+    if (v.speed >= 0) accel += pedalAccel;
   }
   // Reverse drive only at or below zero, mirroring forward drive's
   // speed >= 0: at speed <= 0.5 it stacked on the opposing-pedal
@@ -348,9 +354,9 @@ function substep(v, input, dt) {
   // proportional term only since r317, see below), so
   // breakaway past static rolling resistance (0.12, r281) is a
   // gentle ~0.26 net and equilibrium against rolling resistance
-  // sits just under idle speed. Any raw pedal cancels it — brake
-  // and handbrake hold the car outright, throttle/reverse are the
-  // driver's own drive — and manual, neutral/corrupt gear and an
+  // sits just under idle speed. Brake/handbrake/reverse cancel
+  // it outright; throttle keeps it as a drive floor (below).
+  // Manual, neutral/corrupt gear and an
   // empty tank never creep (a manual at idle is the clutch's
   // business, declared open with stall). Gear 1, plus the slow
   // rollback band below: lifting off in a higher gear coasts down
@@ -383,17 +389,17 @@ function substep(v, input, dt) {
   // to zero across the band (below); past that a rollback is
   // gravity's and the brake pedal's business, as before.
   // Converter stall outlives the creep drive: creepActive is
-  // the pedal-free drive accel below, stallActive is the slip
-  // cost/display share. Touching the throttle used to kill
+  // the pedal-free state (settle gate below), stallActive is
+  // the slip cost/display share and the creep-floor gate. Touching the throttle used to kill
   // both, so holding 5% on a light pedal (throttle 0.05-0.2,
   // car still stationary) read load 0.05-0.2 under the creep
   // hold's 0.28 and burned/wore less than creep — the pedal
   // unloaded the engine while the turbine still stalled.
   // Slip now persists under throttle below the creep target
   // and the pedal's own cost adds on top, so stall work is
-  // monotonic in throttle while stalled; the drive accel is unchanged
-  // (light-pedal crawl still slower than creep on the flat,
-  // declared open). Brake/handbrake/creepHold/reverse/manual
+  // monotonic in throttle while stalled. The drive side of
+  // that inversion is fixed at the creep floor below.
+  // Brake/handbrake/creepHold/reverse/manual
   // still cut slip whole — brake-hold's zero slip cost stays
   // the declared incentive, throttle+brake stall with it.
   const stallActive = !input.manual && !input.creepHold &&
@@ -521,10 +527,31 @@ function substep(v, input, dt) {
     // Total drive (creep + gravity) ramps, capped at full creep:
     // uphill the slope-cancel portion is instant, downhill creep
     // backs off so gravity does not stack past the idle target.
-    // Pedal-free only: under throttle this block is slip
-    // accounting, never extra drive accel.
-    if (creepActive)
-      accel += clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
+    // Creep floor under a light pedal (this slice): idle
+    // converter torque does not vanish when the throttle is
+    // touched, but pedal drive alone at throttle 0.03-0.08
+    // launched weaker than creep, so on the flat the car went
+    // 5.89 km/h pedal-free yet 0 / 0.76 / 3.81 km/h at
+    // throttle 0.03 / 0.05 / 0.08 (10 s) — pressing the gas
+    // slowed the car until ~0.1. Drive is now at least the
+    // creep drive while stalled: only the shortfall under
+    // pedalAccel is added, so total drive is
+    // max(pedal, creep) at speed >= 0, monotonic in throttle,
+    // and a firm pedal is bit-identical to before. Rolling
+    // back in the fade band pedalAccel is intent only (the
+    // throttle itself reads as opposing brake below) and
+    // still counts against the top-up. Declared open from
+    // review: that opposing-brake pin plus the floor can hold
+    // a grade creepHealth says a sick car must roll back on
+    // (130C+wear1 on 5%: throttle 0 pinned at 0 where creep
+    // alone rolls -9.10 km/h; healthy 6% pins at throttle
+    // 0.02) — unreachable in the current host, whose throttle
+    // is binary, and the next slice's candidate.
+    // Brake/handbrake/creepHold/reverse/manual still cut
+    // stall whole above, so the floor never pushes against a
+    // held brake or a pedestrian hold.
+    const creepDrive = clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
+    accel += Math.max(0, creepDrive - pedalAccel);
   }
   // Opposing pedal brakes first, then drives: S/reverse at speed is how a
   // player stops, and throttle while rolling backwards stops the rollback
