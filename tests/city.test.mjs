@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 118); // da: +قوس عجل U ‏24/عربية فوق cx
+  assert.equal(city.stats.parkedCarTris, 40 * 122); // dd: +قائم B هندسي 4/عربية فوق da
   // cp (توحة seq1557/1558): كل مقبض داخل بابه وحافته
   // الخلفية 2سم قدام فاصل الباب الخلفي (قائم النص
   // للباب الأمامي والقائم الخلفي للخلفي)، وذراع المراية
@@ -772,8 +772,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(Math.abs(city.stats.parkedBumperNotchHalfW -
     city.stats.parkedPlateW / 2 - .04) < 1e-9, 'خلوص 4سم/جانب');
   assert.equal(city.stats.parkedLampBottomReturns, 0);
-  assert.equal(city.stats.parkedCarTris, 4720,
-    'dc صافي صفر: +4 فتحة -4 رجوع سفلي/عربية');
+  assert.equal(city.stats.parkedCarTris, 4880,
+    'dd: +4 قائم B/عربية فوق dc');
+  // dd: قائم B بارز قدام زجاج الكابينة عند فاصل البابين،
+  // مموّل دعامات سقف مواقف quads بلا وجهي نهاية مدفونين
+  assert.equal(city.stats.parkedBPillarA, -.12);
+  assert.equal(city.stats.parkedBPillarHalfW, .04);
+  assert.ok(Math.abs(city.stats.parkedBPillarO - .79 - .008) < 1e-9,
+    'قائم B بارز 8مم قدام وجه الزجاج');
+  assert.deepEqual(city.stats.parkedBPillarY, [.82, 1.32]);
+  assert.equal(city.stats.busStopBraceQuadBoxes, 120);
   assert.ok(Math.abs(city.stats.parkedLampFaceA - 2.115 - .02) < 1e-9,
     'cz: وش شريط الفوانيس يبرز 2سم بحواف رجوع بلون الجسم');
   const tints = PARKED_CAR_COLORS.map(hex => parkedPanelTint(
@@ -879,10 +887,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1680); // da: +240 لمعات (زجاج جانبي كان محسوبًا) وجوه مدفونة
+  assert.equal(city.stats.busStopSideQuadBoxes, 1800); // dd: +120 دعامة سقف quads فوق da
   assert.equal(city.stats.busStopEndQuadBoxes, 360); // da: +90 (زجاج جانبي 60 + زجاج ظهر 30)
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1680 * 2 - 360 * 4);
+    city.stats.busStopBoxes * 10 - 1800 * 2 - 360 * 4);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
   // بظهر إطارات زجاج مواقف مدفون داخل لوح الظهر (240
