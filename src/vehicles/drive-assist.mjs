@@ -199,7 +199,19 @@ export function driveBlockReason(s = {}) {
   // 0.28, 5th at 50 km/h 0.33; at lockup slip is 0 and this stays
   // silent). Real blockers above speak first.
   if (s.gearbox === 'manual' && s.gear >= 3 && finite(s.clutchSlip) > 0.25)
-    return { blocked: true, text: `⚠️ انطلاق على الغيار ${s.gear} والكلتش بينزلق وبيتحرق — نزّل للأول بـQ أو زر − وبعدين اطلع غيار غيار` };
+    // Rolling is not launching (Touha seq1816 #3): 3rd at 30 km/h and
+    // 5th at 50 km/h still slip, and «drop to 1st» at that speed is
+    // wrong guidance. Near rest the answer is 1st; rolling, it is
+    // one gear down or ease off until the clutch locks.
+    return { blocked: true, text: Math.abs(finite(s.speed)) < 2
+      ? `⚠️ انطلاق على الغيار ${s.gear} والكلتش بينزلق وبيتحرق — نزّل للأول بـQ أو زر − وبعدين اطلع غيار غيار`
+      : `⚠️ الكلتش بينزلق على الغيار ${s.gear} وانت ماشي — نزّل غيار واحد بـQ أو زر − أو خفف بنزين لحد ما يقفل، ما تنزّلش للأول وانت ماشي` };
+  // 2nd is the milder case (Touha seq1816 #2): slip > 0.25 for ~3 s
+  // full-throttle, integral 1.41 — worth naming while it slips,
+  // as a guide, not the high-gear alarm.
+  if (s.gearbox === 'manual' && s.gear === 2 && finite(s.clutchSlip) > 0.25
+      && Math.abs(finite(s.speed)) < 2)
+    return { blocked: false, text: '🕹️ انطلاق بالتاني والكلتش بينزلق شوية — الأول أرحم للكلتش من الوقوف' };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
   return null;
