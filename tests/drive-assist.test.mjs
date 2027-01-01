@@ -2691,12 +2691,24 @@ test('rpm needle inertia: shift pulse no longer collapses to idle', () => {
   const lift = rpmPaint({ hostRpm: 3329, modelRpm: 2801, engaged: true,
     prevRpm: 3832, dt: F });
   assert.equal(lift.rpm, 3832 - Math.round(3500 * F));
-  // Neutral blip still revs fast; downshift over-rev pin is instant.
+  // Neutral blip still revs fast.
   assert.equal(rpmPaint({ hostRpm: 3500, engaged: false,
     prevRpm: 900, dt: F }).rpm, 1000, 'blip rises 6000/s');
+  // Downshift over-rev (Touha seq1859): the `over` mark is
+  // instant but the needle no longer teleports 2000 -> 4800
+  // in one frame; it climbs at 12000/s through the slipping
+  // clutch and reaches the pin in ~0.23 s from 2000.
   assert.deepEqual(rpmPaint({ hostRpm: 4300, modelRpm: 7678, engaged: true,
-    prevRpm: 2000, dt: F }), { rpm: 4800, over: 2880 },
-    'engaged jump up (wheels drive engine) stays instant');
+    prevRpm: 2000, dt: F }), { rpm: 2200, over: 2880 },
+    'over mark instant, needle climbs 200/frame');
+  let overRpm = 2000, frames = 0;
+  while (overRpm < 4800 && frames < 60) {
+    overRpm = rpmPaint({ hostRpm: 4300, modelRpm: 7678, engaged: true,
+      prevRpm: overRpm, dt: F }).rpm;
+    frames++;
+  }
+  assert.equal(overRpm, 4800, 'needle reaches the pin');
+  assert.equal(frames, 14, `pin reached in ${frames} frames (~0.23 s)`);
   // Clutch re-engage / launch flare rise at 6000/s, not a step.
   assert.equal(rpmPaint({ hostRpm: 3864, modelRpm: 3860, engaged: true,
     prevRpm: 3500, dt: F }).rpm, 3600, 're-engage +364 becomes +100/frame');
