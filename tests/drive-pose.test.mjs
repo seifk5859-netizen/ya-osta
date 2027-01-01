@@ -261,6 +261,64 @@ for (const to of [1, -1]) {
     + ` R rad${gR.rad.toFixed(0)}/dep${gR.dep.toFixed(0)}mm)`,
     gL.d >= 250 && gR.rad >= -2 && gR.rad <= 10
     && gR.dep >= 14 && gR.dep <= 20);
+  // r362 proximal segment wrap: fingertips alone hid a fingertip
+  // grip (proximal phalanx hovering 25.5/29.6/34.1/39.9mm from
+  // the tube axis straight). Segment-sampled proximal minima,
+  // per finger straight + range max; reverting WHEEL_GRIP to the
+  // r235 values fails every cap. Bone centre, not skin surface.
+  const worldOf = (bones) => {
+    const world = {};
+    for (const [n, par, pos] of BONES) {
+      const e = [bones[n].rotation.x, bones[n].rotation.y,
+        bones[n].rotation.z];
+      if (!par) { world[n] = { pos: [0, bones.hips.position.y, 0],
+        chain: [e] }; continue; }
+      const pp = rest[par].pos;
+      let v = [pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]];
+      for (const ce of [...world[par].chain].reverse()) v = rot(ce, v);
+      world[n] = { pos: world[par].pos.map((a, k) => a + v[k]),
+        chain: [...world[par].chain, e] };
+    }
+    return world;
+  };
+  const segTube = (world, a, b) => {
+    let best = 1e9;
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const p = world[a].pos.map((v, k) =>
+        v + (world[b].pos[k] - v) * t);
+      const car = [DRIVE_SEAT.x - p[0] * SY, DRIVE_SEAT.y + p[1] * SY,
+        DRIVE_SEAT.z - p[2] * SY];
+      const d = [car[0] - DRIVE_WHEEL.x, car[1] - DRIVE_WHEEL.y,
+        car[2] - DRIVE_WHEEL.z];
+      const pv = d[1] * Math.cos(0.42) - d[2] * Math.sin(0.42);
+      const rad = Math.hypot(d[0], pv) - DRIVE_WHEEL.radius;
+      const dep = d[1] * Math.sin(0.42) + d[2] * Math.cos(0.42);
+      best = Math.min(best, Math.hypot(rad, dep) * 1000);
+    }
+    return best;
+  };
+  const proxCaps = { index: 24, middle: 27.5, ring: 32, pinky: 38 };
+  let proxRangeMax = 0;
+  for (const steer of [-1, -0.55, 0, 0.55, 1]) {
+    const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, height: 1.76 } };
+    for (let i = 0; i <= 240; i++)
+      poseDriver(person, steer * Math.min(1, i / 120), 0,
+        { t: i / 60 });
+    const world = worldOf(person.userData.bones);
+    for (const sd of ["L", "R"])
+      for (const f of ["index", "middle", "ring", "pinky"]) {
+        const d = segTube(world, f + "1" + sd, f + "2" + sd);
+        proxRangeMax = Math.max(proxRangeMax, d);
+        if (steer === 0)
+          check(`proximal ${f}${sd} wraps tube straight `
+            + `(${d.toFixed(1)}mm <= ${proxCaps[f]})`,
+            d <= proxCaps[f]);
+      }
+  }
+  check(`proximal range max steer -1..1 (${proxRangeMax.toFixed(1)}mm)`,
+    proxRangeMax <= 40);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
