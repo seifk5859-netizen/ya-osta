@@ -2170,7 +2170,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
   let parkedCars = 0; // عربيات مركونة (ci)
   let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0, streetNameQuadBoxes = 0; // لافتات أسماء (bm)
-  let busPoleSignFaces = 0; // dk: وجها يافطة عمود الموقف من خلية أطلس 7
+  let busPoleSignFaces = 0, busPoleCapQuads = 0; // dk وجها اليافطة؛ dp quads غطاء العمود الإضافية (بطن+تنورة)
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -4793,7 +4793,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.fillText(st.stationName, x0 + 205, y0 + 25, 400);
         g.fillStyle = '#ffffff'; // الوجهة في شريط الخط السفلي
         g.font = 'bold 11px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
-        g.fillText(st.routeDest, x0 + 205, y0 + 58, 400);
+        g.fillText(st.routeDest, x0 + 205, y0 + 58, 400); // dp: وجهة أسفل الاسم داخل شريط الخط y+52..64، بلا تداخل مع الاسم (مركزه y+25) وتظهر أسفل شريط الاسم لأن UV الشريط يشمل الخلية كاملة64px
       });
       // أسماء الشوارع (bm): شريط y2048..2560 خلايا 512x96
       // (4/صف، 10 أسماء في 3 صفوف) مينا أزرق مصري #123e8f
@@ -6866,11 +6866,35 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       if (faces === 'fb') { // dn: أمامي+خلفي فقط (سطح مدفون تحت سقف/عارضة)
         openingQuads.push(front, back);
         busStopEndQuadBoxes++; busStopFbQuadBoxes++; busStopBoxes++; return; }
-      else if (faces === 'sidesTopCap') { // dn: جوانب + غطاء علوي أزرق يقفل قمة العمود
-        const cap = [W(u0 - .01, v0 - .01, y1), W(u1 + .01, v0 - .01, y1),
-          W(u1 + .01, v1 + .01, y1), W(u0 - .01, v1 + .01, y1),
-          [21 / 255, 101 / 255, 192 / 255], [0, 1, 0]]; // do: غطاء 160x80مم بروز10مم/جهة حول عمود140x60
-        openingQuads.push(front, endP, endM, back, cap);
+      else if (faces === 'sidesTopCap') { // dp seq1825: غطاء مغلق ببطن وحافة تنقيط
+        // كان وجهًا علويًا واحدًا 160x80مم ببروز10مم فمن تحت
+        // البروز فراغ. صار لوحًا مغلقًا 240x160مم (بروز50مم
+        // حول عمود140x60) سمكه50مم: سطح y3.98 وبطن سفلي
+        // داكن y3.93 وتنورة تنقيط رأسية 50مم بالأوجه
+        // الأربعة، فتُقرأ الحافة من مستوى نظر اللاعب.
+        // +5 quads/موقف=+300 مثلث مموّلة تحت (سطح رأس
+        // راكب مدفون في الشعر -150 ووجها حزامي لوحة الاسم
+        // المدفونان -240) فالصافي -90 وchunkTris
+        // 120976->120886 بهامش114
+        // تحت سقف121000 الثابت وصفر draws (openingQuads).
+        const cu0 = u0 - .05, cu1 = u1 + .05, cv0 = v0 - .05,
+          cv1 = v1 + .05, yb = y1 - .05;
+        const capC = [21 / 255, 101 / 255, 192 / 255];
+        const underC = [13 / 255, 71 / 255, 161 / 255];
+        openingQuads.push(front, endP, endM, back,
+          [W(cu0, cv0, y1), W(cu1, cv0, y1), W(cu1, cv1, y1),
+            W(cu0, cv1, y1), capC, [0, 1, 0]],
+          [W(cu0, cv1, yb), W(cu1, cv1, yb), W(cu1, cv0, yb),
+            W(cu0, cv0, yb), underC, [0, -1, 0]],
+          [W(cu0, cv0, yb), W(cu1, cv0, yb), W(cu1, cv0, y1),
+            W(cu0, cv0, y1), capC, D(0, -1)],
+          [W(cu1, cv1, yb), W(cu0, cv1, yb), W(cu0, cv1, y1),
+            W(cu1, cv1, y1), capC, D(0, 1)],
+          [W(cu1, cv0, yb), W(cu1, cv1, yb), W(cu1, cv1, y1),
+            W(cu1, cv0, y1), capC, D(1, 0)],
+          [W(cu0, cv1, yb), W(cu0, cv0, yb), W(cu0, cv0, y1),
+            W(cu0, cv1, y1), capC, D(-1, 0)]);
+        busPoleCapQuads += 5;
         busStopBoxes++; return; }
       else if (faces === 'endsTop') { // dm: طرفان+سطح (أمامي مدفون)
         openingQuads.push(endP, endM, top);
@@ -6878,6 +6902,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       else if (faces === 'backEndsTopBottom') { // dm: ظهر+طرفان+علوية+سفلية
         openingQuads.push(back, endP, endM, top, bottom);
         busStopBoxes++; return; }
+      else if (faces === 'backEndsTop') { // dp: ظهر+طرفان+سطح (أمامي مدفون)
+        openingQuads.push(back, endP, endM, top);
+        busStopBoxes++; busStopSideQuadBoxes++; return; }
       else if (faces === 'frontEnds') { // de: أمامي+طرفان بلا سطح
         openingQuads.push(front, endP, endM);
         busStopEndQuadBoxes++; busStopBoxes++; return; }
@@ -7110,8 +7137,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // بحافة السقف + ذراعان أفقيتان فوق السقف لقمة إطارها، فلا
     // لوحة عائمة. شريط/مربع الخط صارا مرسومين في خلية الأطلس.
     for (const u of [-1.62, 1.62]) { // عند الطرفين فلا يغطيان رقم الخط
-      B(u, -.86, 2.62, .12, .52, .12, steel); // شريط خلفي أسمك
-      B(u, -.975, 2.42, .13, .74, .04, steel); // حزام أمامي فوق اللوحة يُقرأ من الرصيف
+      BS(u, -.86, 2.62, .12, .52, .12, steel, false, false, 'backEndsTop'); // شريط خلفي؛ dp أماميه v=-.92 داخل إطار لوحة الاسم عدا شريحة12سم فوق قمته معلنة، حذفه -120 يموّل غطاء العمود
+      BS(u, -.975, 2.42, .13, .74, .04, steel, true); // حزام أمامي؛ dp ظهره v=-.955 ملاصق لوجه اللوحة عدا شريحة22سم تحت قاعها معلنة، حذفه -120 يموّل غطاء العمود
       B(u, -.72, 2.72, .13, .12, .56, steel); // ذراع علوية سميكة للسقف
       BS(u, -1.0, 2.28, .07, .07, .03, glint, true); // مسمار الحزام؛ ظهره داخل حجم الحزام الأمامي (00:15 مدفون -120)
     }
@@ -7137,8 +7164,22 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // chunk/Low بصفر تغيير مرئي، بنفس ثمن 22:45 المعلن
         // (خامة فتحات وحجب Low 170م بدل 190م للمحوَّل).
         BS(u, v, y - .2, .11, .14, .11, skin);
-        B(u, v, y, .25, .3, .24, skin);
-        B(u, v + .015, y + .16, .27, .09, .26, hair); // شعر علوي
+        // dp تمويل مدفون: سطح الرأس y+.15 داخل صندوق الشعر
+        // العلوي (y+.115..+.205 وبصمته أكبر، وشعره مزاح
+        // +.01 بدل+.015 فيغطي شريحة الجبهة5مم كليًا) فلا
+        // يصله نظر؛ BS أمامي+خلفي+طرفان (8 بدل10) مع إعادة
+        // بطن الفك quad صريحًا بنفس الأركان (بشرط elements
+        // نفسه في pushTrim فعدّ الاختبار لا يتغير) فلا خسارة
+        // مرئية: 75 رأسًا = -150 تموّل غطاء عمود اليافطة.
+        BS(u, v, y, .25, .3, .24, skin);
+        if (M(0, 0, 0).elements) { const HW = (uu, vv, yy) => st.axis === 'v'
+            ? [st.x + st.side * vv, yy, st.z + uu]
+            : [st.x + uu, yy, st.z + st.side * vv];
+          trimUndersides.push(
+            [HW(u - .125, v + .12, y - .15), HW(u + .125, v + .12, y - .15),
+             HW(u + .125, v - .12, y - .15), HW(u - .125, v - .12, y - .15),
+             [skin.r, skin.g, skin.b], [0, -1, 0]]); }
+        B(u, v + .01, y + .16, .27, .09, .26, hair); // شعر علوي
         BS(u, v + .11, y + .02, .27, .24, .05, hair); // شعر خلفي؛ سطحه داخل الشعر العلوي (00:15 مدفون)
         for (const du of [-.06, .06])
           BS(u + du, v - .125, y + .02, .035, .045, .015, shoe, true); // عين؛ ظهرها داخل الرأس (00:15 مدفون)
@@ -7873,8 +7914,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes, busStopFbQuadBoxes,
-    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 - busStopFbQuadBoxes * 2 + busStopApproachFlags * 8, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
-    busPoleSignW: 1.60, busPoleSignH: 1.30, busRoutePanelW: 1.52, busRoutePanelH: .912, busNameBandW: 1.52, busNameBandH: .260, busPoleCapY: 3.98, busPoleCapW: .16, busPoleCapD: .08, busSignRoofGap: .15, busNameGlyphH: .187, // do seq1811
+    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 - busStopFbQuadBoxes * 2 + busStopApproachFlags * 8 + busPoleCapQuads * 2, busPoleCapQuads, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
+    busPoleSignW: 1.60, busPoleSignH: 1.30, busRoutePanelW: 1.52, busRoutePanelH: .912, busNameBandW: 1.52, busNameBandH: .260, busPoleCapY: 3.98, busPoleCapW: .24, busPoleCapD: .16, busPoleCapUndersideY: 3.93, busPoleCapSkirtH: .05, busSignRoofGap: .15, busNameGlyphH: .187, busDestStripH: .04875, busDestTextH: .0446875, // dp seq1825: غطاء240x160 ببطن3.93 وتنورة50مم؛ شريط وجهة أسفل الاسم 48.75مم ونصه44.7مم (12/11px من خلية64 على شريط260مم)
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpBuriedEnds,
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
