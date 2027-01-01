@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -730,6 +730,18 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.deepEqual(city.stats.parkedPlateDigits,
     ['7315', '2084', '9642', '5179']);
   assert.equal(new Set(city.stats.parkedPlateDigits).size, 4);
+  // cu: محيط اللوحتين بلون جسم كل عربية لا رمادي موحّد
+  assert.equal(city.stats.parkedPanelTintBase, .45);
+  assert.equal(city.stats.parkedPanelTintMix, .55);
+  const tints = PARKED_CAR_COLORS.map(hex => parkedPanelTint(
+    [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]));
+  assert.equal(new Set(tints.map(t => t.join(','))).size,
+    PARKED_CAR_COLORS.length, 'صبغة مميزة لكل لون جسم');
+  for (const t of tints) for (const c of t)
+    assert.ok(c >= .45 && c <= 1, `صبغة ${c} بره [.45,1]`);
+  assert.ok(tints[3][0] > tints[3][1] + .2, 'الأحمر يقرأ أحمر');
+  assert.ok(tints[4][2] > tints[4][0] + .2, 'الأزرق يقرأ أزرق');
+  assert.ok(Math.max(...tints[2]) < .55, 'الأسود يفضل داكنًا مقروء الفوانيس');
   assert.equal(city.stats.parkedPlateUv.length, 4);
   assert.equal(new Set(city.stats.parkedPlateUv.map(
     u => u.join(','))).size, 4, '4 شرائط أطلس مختلفة');
