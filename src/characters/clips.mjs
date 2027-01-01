@@ -623,6 +623,32 @@ export const FIXING_TORSO_YAW_SPINE_FRAC = 0.4;
 export const FIXING_TORSO_YAW_T0 = 3.90;
 export const FIXING_TORSO_YAW_T1 = 4.15; // r334 كان 4.12
 export const FIXING_TORSO_YAW_EDGE = 0.10; // r334 كان 0.08
+/* r335/shahd-0542 (نقد توحة seq1695؛ مراجعات
+   12/12): هبوط النحيف 4.2-4.3 كان 13/21 وقمته
+   27.5مم عند 4.24ث (x-27مم) لأن غلاف yaw ينطفئ
+   4.25 قبل استقرار مساره، بينما قمة التأرجح
+   4.165 بهامش 0.8مم فقط فأي مدّ عام يخرجها.
+   سقوط الغلاف للنحيف فقط (exitSlim: صفر عند
+   build>=1، كامل عند 0.7) يبدأ أبكر 0.01×نحافة
+   وبحافة أوسع +0.03×نحافة (نحيف: بدء 4.14 حافة
+   0.13 انطفاء 4.27، سرعة زاوية أهدأ لا أعلى،
+   والتعويضات تتبع الغلاف نفسه). كثيف 521:
+   نحيف 94.2->95.8 وهبوطه 13/21->21/21 وقمته
+   27.5->17.8مم ووسيط هبوطه 18.2->12.8مم،
+   و0.775 ‏95.2->96.0، و0.85 ثابتة التغطية
+   96.0 وبقية البنى ثابتة بتًّا، ذروات <=0.7064
+   قبل وجه 0.710 وjump50 وbelowLand ثابتة.
+   مرفوض مقاسًا: T1 عام 4.17 (بطل 96.5->94.8)،
+   حافة عامة 0.12 (0.85 ‏96.0->95.4)، مدّ ذيل
+   فم (مشبّع حتى 4.35 فلا يمس الهبوط)، ورفع
+   سعة yaw (غلافه 2.8% عند 4.24 فلا أثر).
+   ثمن معلن: حفرة خروج 4.08-4.11 كما هي
+   (غلاف plateau هناك)، ودخول 1.8-1.87 اقتراب
+   طبيعي، وقصّ ياقة وخلوص يد بصريًا مفتوحان
+   والامتداد بعد 4.25 منطقة غير معايَرة للتعويض،
+   وفجوة موجبة فلا تعشيق ولا تلامس. */
+export const FIXING_TORSO_YAW_SLIM_T1_SHIFT = 0.01;
+export const FIXING_TORSO_YAW_SLIM_EDGE_ADD = 0.03;
 /* r334/shahd-0527 (نقد توحة seq1687؛ مراجعات 12/12):
    غلاف yaw كان ينطفئ 4.20 فقلب خروج النحيف
    27/50 وهبوطه 4.2-4.3 ‏8/20 وقمة بعده ~57مم.
@@ -844,8 +870,10 @@ export function poseClip(person, name, t = 0, opts = {}) {
         + FIXING_TORSO_YAW_BUILD_SLOPE
         * (FIXING_JAW_ALIGN_BUILD_HERO - buildC))
         * ss((tt - FIXING_TORSO_YAW_T0) / FIXING_TORSO_YAW_EDGE)
-        * (1 - ss((tt - FIXING_TORSO_YAW_T1)
-          / FIXING_TORSO_YAW_EDGE)) * env;
+        * (1 - ss((tt - (FIXING_TORSO_YAW_T1 // r335 نحيف
+            - FIXING_TORSO_YAW_SLIM_T1_SHIFT * exitSlim))
+          / (FIXING_TORSO_YAW_EDGE
+            + FIXING_TORSO_YAW_SLIM_EDGE_ADD * exitSlim))) * env;
     }
     const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
       + FIXING_JAW_ALIGN_BOOST * alignW * env * Math.max(0, Math.min(1, (FIXING_JAW_ALIGN_BUILD_ZERO - buildC)
