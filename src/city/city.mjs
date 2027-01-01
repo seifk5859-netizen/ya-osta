@@ -6333,6 +6333,19 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // سقف 121000 الثابت بلا رفعه، draws ثابتة 61.
   const parkedBPillarA = -.12, parkedBPillarHalfW = .04,
     parkedBPillarO = .798, parkedBPillarY = [.82, 1.32];
+  // de: قائما A/C هندسيان بارزان 8مم قدام زجاج الكابينة
+  // الجانبي (كانا رسم أطلس فقط بعد dd) بنفس لون/ارتفاع B:
+  // A عرض .10م عند a=.80..90 منطبق على حافة الكابينة
+  // الأمامية، وC أعرض .14م عند a=-1.10..-.96 منطبق على
+  // الحافة الخلفية كقائم C الحقيقي، في openingQuads القائم
+  // (+0 draws). 4 quads/عربية = +8 مثلثات x40 = +320،
+  // مموّلة -300 من سطوح قوائم إطار زجاج ظهر المواقف تحت
+  // (غطاء 7سم عند y2.42 فوق العارضة العليا 2.415 بـ5مم
+  // فقط، خسارة معلنة من فوق مباشرة كسابقة co)، فالصافي
+  // +20 وchunkTris 120896+20=120916 بهامش 84 تحت سقف
+  // 121000 الثابت بلا رفعه، draws ثابتة 61.
+  const parkedAPillarA = .85, parkedAPillarHalfW = .05,
+    parkedCPillarA = -1.03, parkedCPillarHalfW = .07;
   const parkedSillA = [-.98, .72], parkedSillY = [.29, .35];
   const parkedSillUv = [2 / 256, 203 / 256, 62 / 256, 209 / 256];
   const parkedWheelUv = [36 / 256, 186 / 256, 60 / 256, 210 / 256];
@@ -6381,6 +6394,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
            P(parkedBPillarA - parkedBPillarHalfW, o, parkedBPillarY[1]),
            [.05, .05, .06],
            v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)]]); }
+      for (const o of [-parkedBPillarO, parkedBPillarO]) // de قائما A/C بارزان
+        for (const [ca, chw] of [[parkedAPillarA, parkedAPillarHalfW],
+            [parkedCPillarA, parkedCPillarHalfW]])
+          openingQuads.push(
+            [P(ca - chw, o, parkedBPillarY[0]),
+             P(ca + chw, o, parkedBPillarY[0]),
+             P(ca + chw, o, parkedBPillarY[1]),
+             P(ca - chw, o, parkedBPillarY[1]),
+             [.05, .05, .06],
+             v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)]]);
       openingQuads.push(
         [P(-1.175, -.84, 1.33), P(.975, -.84, 1.33),
          P(.975, .84, 1.33), P(-1.175, .84, 1.33), bc, [0, 1, 0]],
@@ -6695,7 +6718,10 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // da: ends=الوجهان الكبيران فقط (زجاج جانبي، 4 مثلثات)،
       // fbt=أمامي+خلفي+سطح (زجاج ظهر، 6)، dropEndP/M=حذف وجه
       // نهاية واحد مدفون مع السطح (لمعة جانبية، 8).
-      if (faces === 'ends') { openingQuads.push(endP, endM);
+      if (faces === 'frontEnds') { // de: أمامي+طرفان بلا سطح
+        openingQuads.push(front, endP, endM);
+        busStopEndQuadBoxes++; busStopBoxes++; return; }
+      else if (faces === 'ends') { openingQuads.push(endP, endM);
         busStopEndQuadBoxes++; }
       else if (faces === 'fbt') { openingQuads.push(front, back, top);
         busStopEndQuadBoxes++; busStopBoxes++; return; }
@@ -6780,7 +6806,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // -480 مثلث chunk/Low بصفر تغيير مرئي، بنفس ثمن
     // 22:45 المعلن (خامة فتحات وحجب Low 170م بدل 190).
     for (const u of [-2.8, -1.4, 0, 1.4, 2.8]) {
-      BS(u, .72, 1.45, .07, 1.94, .07, steel, true);
+      // de تمويل: سطح القائمة y2.42 فوق عارضة الإطار العليا
+      // (2.345..2.415) بـ5مم فقط فغطاؤها 7سم لا يُرى إلا من
+      // فوق مباشرة؛ أمامي+طرفان فقط (6 بدل 8 مثلثات):
+      // 150 قائمة = -300 تموّل قائمي A/C للعربيات المركونة.
+      BS(u, .72, 1.45, .07, 1.94, .07, steel, true, false,
+        'frontEnds');
       busStopGlassFrameQuadBoxes++; }
     for (const y of [.52, 1.45, 2.38]) {
       // cx تمويل مدفون (احتياطي cw): نهايتا قضيب إطار زجاج
@@ -7615,7 +7646,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 122, parkedBPillarA, parkedBPillarHalfW, parkedBPillarO, parkedBPillarY, busStopBraceQuadBoxes, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedBumperNotchHalfW, parkedLampBottomReturns, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 130, parkedBPillarA, parkedBPillarHalfW, parkedBPillarO, parkedBPillarY, parkedAPillarA, parkedAPillarHalfW, parkedCPillarA, parkedCPillarHalfW, busStopBraceQuadBoxes, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedBumperNotchHalfW, parkedLampBottomReturns, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
