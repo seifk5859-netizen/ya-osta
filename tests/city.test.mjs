@@ -921,10 +921,18 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1650); // de: قوائم إطار الظهر 150 صارت frontEnds
+  assert.equal(city.stats.busStopSideQuadBoxes, 1710); // dh: +60 مسند ذراع بلا وجه نهاية خلفي مدفون
   assert.equal(city.stats.busStopEndQuadBoxes, 510); // de: +150 قائمة إطار ظهر بلا سطح
+  // dh: علم اقتراب بلون الخط على عمود يافطة كل موقف (quad
+  // بمثلثين وجهه ناحية الاقتراب) +60 مموّل بمساند الذراع
+  // -120 فصافي chunk -60 والهامش 84->144 تحت سقف 121000
+  // الثابت وصفر draws جديدة
+  assert.equal(city.stats.busStopApproachFlags, 30);
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1650 * 2 - 510 * 4);
+    city.stats.busStopBoxes * 10 - 1710 * 2 - 510 * 4 + 30 * 2);
+  assert.equal(city.stats.chunkTris, 120856,
+    'dh: 120916-120+60 صافي -60 بهامش 144');
+  assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
   // بظهر إطارات زجاج مواقف مدفون داخل لوح الظهر (240
