@@ -622,6 +622,42 @@ export const FIXING_TORSO_YAW_CAP = 0.17; // r332 كان 0.15 يقصّ صيغة 
 export const FIXING_TORSO_YAW_SPINE_FRAC = 0.4;
 export const FIXING_TORSO_YAW_T0 = 3.90;
 export const FIXING_TORSO_YAW_T1 = 4.15; // r334 كان 4.12
+/* r348/shahd-0812 (مراجعات 12/12): كسر سرعة
+   إطار المصدر عند 3.90 المعلن منذ r344 —
+   عقدة إطار 39 في كليب 10Hz باستيفاء خطي،
+   ميل upperArmR.x ‏-2.36 إلى -9.58راد/ث،
+   فخطوة سرعة طرف المفتاح كثيف 521 ‏0.73-
+   0.87م/ث كل البنى، والمغلفات smoothstep
+   مشتقتها صفر عند حوافها فليست المصدر
+   (dip يبدأ 3.95 أصلًا). مزج Catmull-Rom
+   موضعي بوزن 0.5 لعظام الذراع اليمنى
+   الثلاث فقط (upperArmR/forearmR/handR)،
+   غلافه يصعد 3.70-3.85 وينطفئ 4.15-4.30
+   فيغطي عنقود العقد 3.90/4.00/4.10،
+   والجداول والمغلفات والتصحيحات كما هي
+   وتضاف فوقه. كثيف 521: خطوة 3.90 ‏0.73-
+   0.87 إلى 0.34-0.38، وأقصى خطوة نافذة
+   3.80-4.20 ‏<=0.382، والتغطية ثابتة
+   97.1-97.5 وذروات z <=0.7064 قبل وجه
+   0.710 وjump50 شبه ثابتة وbelowLand صفر
+   وهبوط 21/21 وdy عند 4.10 ثابت بتًّا
+   (+4.5..11.2مم، عقدة إطار فلا إزاحة)
+   وأقصى إزاحة موضعية 5.4مم. مرفوض
+   مقاسًا: وزن 1.0 (إزاحة 10.9مم وتغطية
+   الممتلئ 97.5->96.0 وjump50 تصعد)،
+   و0.75 (إزاحة 8.2مم بلا مكسب نافذة)،
+   و0.4 (خطوة 0.40-0.46)، وتوسيع حافة
+   yaw (لا يعالج عقدة مصدر). ثمن معلن:
+   المسار بين العقد يبتعد حتى 5.4مم عن
+   الخطي المعاير، وكسر 1.90 (0.25-0.30)
+   باقٍ، وهامش كتف 1.0 ‏0.2مم من r347
+   كما هو، وقص ياقة وخلوص يد بصريًا
+   مفتوحان، ولا تعشيق ولا تلامس. */
+export const FIXING_ARM_CR_W = 0.5;
+export const FIXING_ARM_CR_T0 = 3.70;
+export const FIXING_ARM_CR_EDGE_IN = 0.15;
+export const FIXING_ARM_CR_T1 = 4.15;
+export const FIXING_ARM_CR_EDGE_OUT = 0.15;
 export const FIXING_TORSO_YAW_EDGE = 0.10; // r334 كان 0.08
 /* r335/shahd-0542 (نقد توحة seq1695؛ مراجعات
    12/12): هبوط النحيف 4.2-4.3 كان 13/21 وقمته
@@ -1208,11 +1244,33 @@ export function poseClip(person, name, t = 0, opts = {}) {
   const x = tt / clip.dur * (clip.frames.length - 1);
   const i0 = Math.min(clip.frames.length - 2, Math.floor(x)), f = x - i0;
   const A = clip.frames[i0], B = clip.frames[i0 + 1];
+  let crW = 0; // r348 مزج CR ذراع يمنى (أعلاه)
+  if (name === 'fixing' && !delta) {
+    const ss2 = v => { const u = clamp01(v);
+      return u * u * (3 - 2 * u); };
+    crW = FIXING_ARM_CR_W
+      * ss2((tt - FIXING_ARM_CR_T0) / FIXING_ARM_CR_EDGE_IN)
+      * (1 - ss2((tt - FIXING_ARM_CR_T1)
+        / FIXING_ARM_CR_EDGE_OUT));
+  }
+  const CR0 = crW ? clip.frames[Math.max(0, i0 - 1)] : null;
+  const CR3 = crW
+    ? clip.frames[Math.min(clip.frames.length - 1, i0 + 2)]
+    : null;
   for (let i = 0; i < CLIP_BONES.length; i++) {
     if (mask !== -1 && !(mask & (1 << i))) continue;
     const bone = b[CLIP_BONES[i]]; if (!bone) continue;
     for (let k = 0; k < 3; k++) {
       let target = A[i * 3 + k] + (B[i * 3 + k] - A[i * 3 + k]) * f;
+      if (crW && (CLIP_BONES[i] === 'upperArmR' // r348
+          || CLIP_BONES[i] === 'forearmR'
+          || CLIP_BONES[i] === 'handR')) {
+        const j = i * 3 + k, f2 = f * f, f3 = f2 * f;
+        const cr = 0.5 * ((2 * A[j]) + (-CR0[j] + B[j]) * f
+          + (2 * CR0[j] - 5 * A[j] + 4 * B[j] - CR3[j]) * f2
+          + (-CR0[j] + 3 * A[j] - 3 * B[j] + CR3[j]) * f3);
+        target += crW * (cr - target);
+      }
       if (jawCorr && k === 2 && CLIP_BONES[i] === 'upperArmR')
         target += jawCorr; // r270/r273: عمق فك نحو وجه الصامولة
       if (torsoYaw && k === 1 && CLIP_BONES[i] === 'spine')
