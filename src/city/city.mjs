@@ -3901,8 +3901,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         .map(v => v.toFixed(3)).join('/'));
       const pilC = C(shop.signBg).multiplyScalar(.72 + ((fh >>> 20) % 5) * .04);
       const pilOff = sw / 2 - .555 + pilW / 2; // حافة داخلية ثابتة
-      put(b, u - pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC); // عمود أيسر
-      put(b, u + pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC); // عمود أيمن
+      // cn تمويل مدفون: سطحا عمودي واجهة المحل (y=3.225)
+      // تحت العتب (قمته 3.24) وحزام الدور (قاعه 3.25)
+      // فلا يصلهما نظر إلا شريط أمامي 1-5سم بشق 25مم من
+      // كاميرا عالية بعيدة؛ حذفهما noTop ‏-4 مثلثات/محل.
+      put(b, u - pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC,
+        trimMats, trimColors, 'noTop'); // عمود أيسر بلا سطح مدفون
+      put(b, u + pilOff, 1.7, pilD / 2 - .03, pilW, 3.05, pilD, pilC,
+        trimMats, trimColors, 'noTop'); // عمود أيمن بلا سطح مدفون
       // سطحه 3.24 تحت حزام الدور (قاعه 3.25 وأعرض منه بكتير):
       // مدفون تمامًا، حذفه noTop يموّل إطارات Low (جولة 16:00).
       put(b, u, (3.24 + lintelBot) / 2, lintelD / 2 - .02,
@@ -3910,7 +3916,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         trimMats, trimColors, 'noTop');      // عتب تحت اليافطة بلا سطح مدفون
       const W0 = sw - .9;
       for (const mu of [-bayC / 2 * W0, bayC / 2 * W0])
-        put(b, u + mu, 1.57, .1, mullW, 2.65, .12, C(0x37474f));        // قوائم على فواصل البايات
+        // cn: سطح القائمة y=2.895 تحت بطن العتب 2.91-2.95
+        // وداخل بصمته فمدفون؛ حذفه noTop ‏-4 مثلثات/محل.
+        // مجموع تمويل cn ‏-560 يموّل أذرع مرايات ومقابض
+        // أبواب العربيات المركونة +480 فالصافي -80.
+        put(b, u + mu, 1.57, .1, mullW, 2.65, .12, C(0x37474f),
+          trimMats, trimColors, 'noTop'); // قوائم بلا سطح مدفون
       // لوح زجاج/داخلية: نفس موضع/مقاس الزجاج القديم، لكن وجهه أطلس داخليات
       // لكل نوع (رفوف/كاونتر/بضاعة) بدل لون مصمت — يُبنى مدمجًا تحت.
       { const dir = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[b.face];
@@ -6091,6 +6102,27 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [P(.82, o - .06, .95), P(.82, o + .06, .95),
          P(.82, o + .06, 1.09), P(.82, o - .06, 1.09),
          [.10, .11, .12], pn]);
+      // cn (نقد توحة seq1537: مرايات عائمة بلا ذراع/هيكل
+      // ومقابض أبواب غائبة): ذراع مراية .08x.06م عند
+      // a=.82 تصل حافة المراية الداخلية o=+-.87 بجسم
+      // الكابينة o=+-.79 (y .99-1.05 في منتصف المراية
+      // .95-1.09) بلون أفتح قليلًا فيُقرأ الوصل، ومقبضا
+      // بابين لكل جانب .22x.06م على وجه الجسم o=+-.885
+      // (1سم قدام وجهه .875 كالعجلات) عند a=.20/-.80
+      // وy .70-.76 تحت حافة الكابينة. 6 quads = +12
+      // مثلثًا/عربية x40 = +480، مموّلة أسطح أعمدة
+      // وقوائم واجهات محلات مدفونة -560 فوق فالصافي -80.
+      for (const s of [-1, 1]) openingQuads.push(
+        [P(.82, s * .79, .99), P(.82, s * .87, .99),
+         P(.82, s * .87, 1.05), P(.82, s * .79, 1.05),
+         [.16, .17, .18], pn]);
+      for (const o of [-.885, .885]) {
+        const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
+        for (const a of [.20, -.80]) openingQuads.push(
+          [P(a - .11, o, .70), P(a + .11, o, .70),
+           P(a + .11, o, .76), P(a - .11, o, .76),
+           [.08, .08, .09], n]);
+      }
       // cm: وجه أمامي يُقرأ من قدام (نقد توحة seq1528: الوجه
       // صندوق سادة): كشافان فاتحان .38x.16م عند o +-(.39-.77)
       // وشبكة غامقة .60x.16م بينهما، كلها y .60-.76 فوق اللوحة
@@ -7071,7 +7103,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 46, // cm: 40 - سطح كابينة مدفون 2 + وجه أمامي 8 (كشافان/شبكة/إكصدام)
+    parkedCars, parkedCarTris: parkedCars * 58, // cn: 46 + ذراعا مراية 4 + مقابض أبواب 8
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
