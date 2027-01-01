@@ -829,10 +829,43 @@ export const FIXING_MOUTH_SOFT_K = 0.02;
    وخلوص ياقة بصري باقون، والدخول
    1.8-1.87 هو غير المغطى الوحيد، بلا
    تعشيق ولا تلامس. */
+/* r347/shahd-0757 (مراجعات 12/12): نقد
+   توحة seq1767 — كتف بنية 1.0 عند 2.600
+   19.5مم فوق حد الكتف 19 لأن بوابة r344
+   (1.0-build)/0.3 صفر عندها، و0.9 عند
+   18.8 بهامش 0.2 فقط، ووسيطا 0.925-0.975
+   فوق 19 أصلًا (19.0-19.3) بلا حارس.
+   مصالحة رفض r345 لتوسيع البوابة: كان
+   «بلا حاجة» قبل أن يظهر كتف 1.0 خارج
+   الحارس؛ الحاجة الآن مقاسة. إزاحة مرساة
+   البوابة وحدها لهذا الحد فقط (لا بوابتي
+   SLIM_EXTRA/exitSlim): (1.15-build)/0.45
+   فبوابة 1.0 ثلث و0.9 ‏0.56 والنحيف 0.7
+   مشبع ثابت بتًّا وصفر عند >=1.15 قبل
+   بوابة الممتلئ 1.22. كثيف 521: كتف
+   1.0 ‏19.5->18.8 و0.9 ‏18.8->18.4 وكل
+   البنى <=18.8 في نافذة 2.55-3.00،
+   والتغطية ثابتة 97.1-97.5 وذروات z
+   <=0.7064 قبل وجه 0.710 وjump50 ثابتة
+   وbelowLand صفر. مرفوض مقاسًا:
+   1.05/0.35 (كتف 1.0 يبقى 19.2 فوق
+   الحد)، و1.10/0.40 (18.99 هامش 0.01)،
+   و1.10/0.30 (نفس كتف 1.0 لكن إزاحة
+   أكبر عند 0.775/0.9)، وsqrt (مشتقة
+   لا نهائية عند الانطفاء). ثمن معلن:
+   سقط ثابت «بنى >=1.0 ثابتة بتًّا» في
+   r344/r345 — البطل 1.04 يتحرك حتى
+   ~1مم وكتفه يتحسن 17.6->17.3، واسم
+   SLIM_MID لم يعد نحيفًا فقط، وكسرا
+   سرعة 3.90/1.90 وdy عند 4.10 وقص
+   ياقة وخلوص يد بصريًا باقون، والمسار
+   قرب حد لا وصول ولا تعشيق ولا تلامس. */
 export const FIXING_MOUTH_SLIM_MID = 0.008;
 export const FIXING_MOUTH_SLIM_MID_T0 = 2.45; // r345 كان 2.60
 export const FIXING_MOUTH_SLIM_MID_T1 = 2.95;
 export const FIXING_MOUTH_SLIM_MID_EDGE = 0.15;
+export const FIXING_MOUTH_SLIM_MID_BUILD_HI = 1.15; // r347 كان 1.0
+export const FIXING_MOUTH_SLIM_MID_BUILD_SPAN = 0.45; // r347 كان 0.3
 /* r340/shahd-0627 (مراجعات 12/12): الممتلئ
    1.35 أرضية التغطية 96.2% وخلله الوحيد
    في قلب الشوط لا طرفيه: هضبة 3.1-3.5ث
@@ -1109,8 +1142,10 @@ export function poseClip(person, name, t = 0, opts = {}) {
           / FIXING_MOUTH_HEAVY_MID_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_HEAVY_MID_T1)
           / FIXING_MOUTH_HEAVY_MID_EDGE));
-      mouthCorr += FIXING_MOUTH_SLIM_MID * env // r344 نحيف
-        * Math.max(0, Math.min(1, (1.0 - buildC) / 0.3))
+      mouthCorr += FIXING_MOUTH_SLIM_MID * env // r344/r347
+        * Math.max(0, Math.min(1,
+          (FIXING_MOUTH_SLIM_MID_BUILD_HI - buildC)
+          / FIXING_MOUTH_SLIM_MID_BUILD_SPAN))
         * ss((tt - FIXING_MOUTH_SLIM_MID_T0)
           / FIXING_MOUTH_SLIM_MID_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_SLIM_MID_T1)
