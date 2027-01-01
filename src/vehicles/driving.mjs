@@ -85,6 +85,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     shiftTarget: 0, // r301 latched multi-shift target, 0 = none
     creepRamp: 0, // r312 idle-creep engagement ramp 0..1
     creepShow: 0, // smoothed creep slip for rpm/load display 0..1
+    reverseEngaged: false, // powered reverse latch for rpm/load floor
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
     engineTempC: clampOr(opts.engineTempC, 40, 130, 70),
@@ -165,6 +166,10 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   // A restored reversing car is in gear too: rpm follows reverse speed
   // (same floor the step applies), not idle at -15 km/h.
   const revBand = clamp01(-v.speed / 4.2);
+  // A restored car already rolling backwards is assumed to be in
+  // powered reverse (same assumption as gear -1 above), so the
+  // rpm/load floor below applies until it stops.
+  v.reverseEngaged = v.speed < -0.1;
   v.rpm = v.fuelLiters > 0
     ? Math.round(Math.max(900,
         v.speed > 0 ? autoSpeedRpm(frac, v.gear) : 0,
@@ -857,7 +862,22 @@ function substep(v, input, dt) {
   // settle reads load ~0.32, rpm ~1790, decaying smoothly on release
   // instead of cliffing when the taper reaches exactly 0. Fuel, heat
   // and wear below keep the pedal load — no invented consumption.
-  const revBand = clamp01(-v.speed / 4.2);
+  // The reverse-speed floor is for powered reverse, not for any
+  // backward motion: it read rpm 2300 / load 0.5 pedal-free when
+  // gravity rolled the car back down a 10% grade in D (1781/0.32
+  // at 6%, 2216/0.47 at 8%) — full reverse revs with no reverse
+  // selected, and the same in manual 1st. Latch engagement on the
+  // reverse pedal itself and clear it once the car stops rolling
+  // back, so a powered reverse still decays smoothly through the
+  // host taper and on release (r292), while a gravity rollback
+  // reads idle plus whatever creep slip is really there. Display
+  // and audio only: gear still flips to -1 on rollback and engine
+  // braking still reads it, both declared open; manual clutch-drag
+  // rpm is not modelled (the host overrides manual rpm).
+  if (reverse > 0) v.reverseEngaged = true;
+  else if (v.speed >= -0.1) v.reverseEngaged = false;
+  const revBand = v.reverseEngaged === true
+    ? clamp01(-v.speed / 4.2) : 0;
   // Creep slip shows in rpm/engineLoad (audio now; a HUD
   // load gauge is still open — dashboard() carries neither):
   // holding 5% on creep for 120 s heated 90->106C, wore 0.005
