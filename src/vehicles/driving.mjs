@@ -86,6 +86,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     creepRamp: 0, // r312 idle-creep engagement ramp 0..1
     creepShow: 0, // smoothed creep slip for rpm/load display 0..1
     droopS: 0, // engagement-droop timer, seconds left (display only)
+    revDroopS: 0, // reverse-engagement droop timer (display only)
     reverseEngaged: false, // powered reverse latch for rpm/load floor
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
@@ -128,7 +129,7 @@ export function refuel(v, liters, basePricePerLiter = 0) {
     // A restart inherits no stale creep display: refuelling a
     // car that ran dry holding a grade on creep otherwise
     // read ~1097 rpm / 0.28 on the brake until it decayed.
-    v.creepShow = 0; v.engineLoad = 0; v.droopS = 0;
+    v.creepShow = 0; v.engineLoad = 0; v.droopS = 0; v.revDroopS = 0;
   }
   const cost = addedLiters * Math.max(0, finite(basePricePerLiter, 0)) *
     clamp(v.fuelSpec.price_factor, 0.1, 3);
@@ -549,6 +550,28 @@ function substep(v, input, dt) {
     : stallActive && rampPrev === 0 && stallScale > 0 &&
         v.speed >= -0.1 && v.speed < 0.5 ? 0.45
     : Math.max(0, droopPrev - dt);
+  // Reverse-engagement droop (this slice): selecting R loads
+  // the engine exactly as selecting D does, but the S pedal
+  // used to jump rpm straight to its floor in one substep
+  // (S 0.02 -> 928, S 0.05 -> 970, never a dip), so parking
+  // sounded like a rev, not an engagement. The host's S is
+  // brake and reverse in one pedal, so the engagement edge
+  // is the reverse latch below still being clear when the
+  // pedal lands near rest: rolling forward, S is braking
+  // and no droop starts; already reversing, the latch is
+  // set and re-pressing does not retrigger. Releasing S or
+  // touching the throttle cancels it whole (converter
+  // unloaded / governor no longer holding rpm), and a firm
+  // press fades it out at the rpm calc, where the pedal
+  // owns rpm just as a throttle launch owns D's. Manual
+  // stays out: its reverse engagement is clutch slip,
+  // still declared open. Display/audio only.
+  const revDroopPrev = clampOr(v.revDroopS, 0, 0.45, 0);
+  v.revDroopS = rawReverse === 0 || rawThrottle > 0 || input.manual ||
+      v.fuelLiters <= 0 ? 0
+    : v.reverseEngaged !== true && v.speed >= -0.1 && v.speed < 0.5
+      ? 0.45
+    : Math.max(0, revDroopPrev - dt);
   // Converter slip share for the heat/wear/fuel cost below;
   // 0 whenever stall is inactive or a firm brake/reverse has
   // faded it whole (firm brake hold costs idle only).
@@ -1027,7 +1050,9 @@ function substep(v, input, dt) {
   // full-throttle crossing returned load 1.0 at rpm 0, and a
   // stale creepShow resurrected on refuel. Zero both here;
   // refuel() zeroes them again on restart.
-  if (v.fuelLiters <= 0) { v.engineLoad = 0; v.creepShow = 0; v.droopS = 0; }
+  if (v.fuelLiters <= 0) {
+    v.engineLoad = 0; v.creepShow = 0; v.droopS = 0; v.revDroopS = 0;
+  }
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
   // airflow cools it. Throttle-in-jam must be able to overheat; cruise
@@ -1158,26 +1183,36 @@ function substep(v, input, dt) {
   // at 110; the 150 cap is the top of the real band, so a
   // sick loaded car on a ramp dips deepest without reading
   // as a stall. Still open: one base amplitude for every
-  // class (a diesel microbus droops less), and no droop on
-  // engaging reverse (the host's S pedal has no clean
-  // engagement edge to read).
+  // class (a diesel microbus droops less).
+  // Reverse droop (this slice, timer above) reads the same
+  // amplitude with the grade sign flipped — reversing up a
+  // grade is nose-downhill here, and that is the direction
+  // the converter takes load in — faded by pedal force:
+  // a light parking press dips under idle, by S 0.25 the
+  // pedal owns rpm and no droop remains, matching the
+  // throttle-launch rule for D. The two droops cannot
+  // overlap (each pedal cancels the other's timer); the
+  // max is belt-and-braces for corrupt state.
   const droopHealth = (1 - 0.35 *
       clamp((clampOr(v.engineTempC, 40, 130, 90) - 110) / 20, 0, 1)) *
     (1 - clamp01(v.wear) * 0.25);
-  const droopAmp = Math.min(150, 110 * (1 +
-    0.15 * clamp(grade / 0.05, -1, 1) +
-    0.15 * clamp(grade / 0.05, 0, 1) *
+  const droopAmpFor = (g) => Math.min(150, 110 * (1 +
+    0.15 * clamp(g / 0.05, -1, 1) +
+    0.15 * clamp(g / 0.05, 0, 1) *
       clamp01(v.loadKg / p.mass_kg) +
     0.5 * (1 - droopHealth) +
     0.25 * clamp01((1 - clamp(v.fuelSpec.power_factor, 0.5, 1)) / 0.5)));
   const droop = stallActive && v.droopS > 0
-    ? droopAmp * stallScale *
+    ? droopAmpFor(grade) * stallScale *
       Math.sin(Math.PI * clamp01(1 - v.droopS / 0.45)) : 0;
+  const revDroop = v.revDroopS > 0
+    ? droopAmpFor(-grade) * clamp01(1 - rawReverse / 0.25) *
+      Math.sin(Math.PI * clamp01(1 - v.revDroopS / 0.45)) : 0;
   v.rpm = v.fuelLiters > 0
     ? Math.round(Math.max(700, Math.max(900 + throttle * 1300,
         speedRpm + slip,
         900 + Math.max(reverse, revBand) * 1400,
-        900 + creepShow * 200) - droop)) // creep-slip idle-up, see above
+        900 + creepShow * 200) - Math.max(droop, revDroop)))
     : 0; // empty tank: engine off, audio and dashboard must say so
   return v;
 }
