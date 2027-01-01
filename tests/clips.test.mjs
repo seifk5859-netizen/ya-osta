@@ -726,8 +726,8 @@ for (const name of ['sitIdle','driving']){
       && FIXING_TORSO_YAW_CAP===0.17 // r332 كان 0.15 يقصّ النحيف
       && FIXING_TORSO_YAW_SPINE_FRAC===0.4
       && FIXING_TORSO_YAW_T0===3.90
-      && FIXING_TORSO_YAW_T1===4.12
-      && FIXING_TORSO_YAW_EDGE===0.08,
+      && FIXING_TORSO_YAW_T1===4.15 // r334 كان 4.12
+      && FIXING_TORSO_YAW_EDGE===0.10, // r334 كان 0.08
       'torso yaw constants'); // r331
     const yawExitB = mouthB.filter(([t]) => t >= 4.0 && t < 4.2);
     const yawDistsB = yawExitB.map(([,x,y]) => Math.hypot(
@@ -754,11 +754,17 @@ for (const name of ['sitIdle','driving']){
     const tyC = Math.min(FIXING_TORSO_YAW_CAP,
       FIXING_TORSO_YAW + FIXING_TORSO_YAW_BUILD_SLOPE
       * (1.04 - build));
-    assert.ok(bC.neck.rotation.y < 0.0685
-      && bC.upperArmL.rotation.y > 2.07
-      && Math.abs((0.0685 - bC.neck.rotation.y)
-        - FIXING_TORSO_YAW_NECK_FRAC * tyC) < 0.01,
-      `fixing yaw comp build=${build} neck ${bC.neck.rotation.y} armL ${bC.upperArmL.rotation.y}`); // r332
+    // r334: حارس مضاد أدق (عدسة 6): دلتا دقيقة
+    // للعظام الثلاثة بتسامح 0.002 — تصفير أي
+    // تعويض أو قلب إشارته يفشل عند كل بنية،
+    // وكان حدّ الذراع القديم يمرّ بلا تعويض
+    assert.ok(Math.abs((0.0685 - bC.neck.rotation.y)
+        - FIXING_TORSO_YAW_NECK_FRAC * tyC) < 0.002
+      && Math.abs((0.0210 - bC.head.rotation.y)
+        - FIXING_TORSO_YAW_HEAD_FRAC * tyC) < 0.002
+      && Math.abs((bC.upperArmL.rotation.y - 2.0705)
+        - FIXING_TORSO_YAW_ARM_L_FRAC * tyC) < 0.002,
+      `fixing yaw comp build=${build} neck ${bC.neck.rotation.y} head ${bC.head.rotation.y} armL ${bC.upperArmL.rotation.y}`); // r334
     (worst.fixingYawComp ??= {})[build] =
       [+bC.neck.rotation.y.toFixed(4),
        +bC.head.rotation.y.toFixed(4),
