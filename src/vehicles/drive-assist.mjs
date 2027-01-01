@@ -1162,3 +1162,38 @@ export function blockedContactSpeed(speed, intoMs, pressed) {
   // escape cap, so the unpressed stop band runs to 2.0 m/s.
   return Math.abs(v) <= 2.0 ? 0 : v * 0.25;
 }
+
+/** Speeds after traffic contact (tamer-1134, declared open in
+ *  seq1934/1936: trapped creep vs a traffic car capped at
+ *  ESCAPE_CREEP_MS). The wall fix left this twin: pedal-free idle
+ *  creep (~1.68 m/s) into a stopped traffic car was cut x0.4 once,
+ *  then capped at 1.2 m/s while separation pinned the position —
+ *  speedo 4.32 km/h standing still, rpm ~968, load ~0.10, the model
+ *  reading a slow roll instead of a converter stall. Following a
+ *  car moving at 0.5 m/s was worse: preTraffic > 0.35 cut BOTH cars
+ *  x0.4 even though closing was only ~1.18 m/s. Pressed (gas/brake)
+ *  and fast unpressed hits keep the old host rule exactly (x0.4
+ *  both above the band, escape cap inside it). Unpressed in the
+ *  creep band removes only the closing component: into a stopped
+ *  car that is the whole speed (stop, converter stalls), behind a
+ *  car moving away it leaves exactly that car's speed (queue
+ *  creep), and a side graze keeps most of its speed and slides.
+ *  When closing exceeds the player's own speed the traffic car is
+ *  the one closing (rear-end / oncoming), so it scrubs x0.4 as
+ *  before; a separating creep contact is left alone. closingMs is
+ *  the approach speed along the contact normal, positive closing. */
+export function trafficContactSpeed(speed, closingMs, pressed, trafficSpeed) {
+  const v = finite(speed);
+  const closing = finite(closingMs);
+  const t = finite(trafficSpeed);
+  if (pressed || Math.abs(v) > 2.0) {
+    return Math.abs(v) > ESCAPE_CREEP_MS + 0.15 || t > 0.35
+      ? { player: v * 0.4, traffic: t * 0.4 }
+      : { player: Math.sign(v) * Math.min(Math.abs(v), ESCAPE_CREEP_MS), traffic: t };
+  }
+  if (closing <= 0.01) return { player: v, traffic: t };
+  return {
+    player: Math.sign(v) * Math.max(0, Math.abs(v) - closing) || 0, // || 0 kills -0
+    traffic: closing > Math.abs(v) ? t * 0.4 : t,
+  };
+}
