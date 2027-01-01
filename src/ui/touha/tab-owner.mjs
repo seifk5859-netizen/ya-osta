@@ -54,6 +54,6 @@ export function monotonicTotalHours(current, stored) {
 export function saveDivergedFromLoaded(loaded, stored, selfId) {
   if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return !!(loaded && typeof loaded === 'object' && !Array.isArray(loaded) && Object.keys(loaded).length); /* r269 حذف/فساد الحفظ تباعد: تبويب قديم لا يبعث تقدمه فوق فراغ */
   /* r256 نسخة مكررة بنفس الهوية تقدّمت بالحفظ: اختصار نفس tabId كان يفك stale ويكتب الحالة القديمة فوق تقدمها؛ التباعد بالجسم نفسه */
-  try { return JSON.stringify(stored) !== JSON.stringify(loaded ?? {}); }
+  try { const canon343 = v => Array.isArray(v) ? '[' + v.map(canon343).join(',') + ']' : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon343(v[k])).join(',') + '}' : JSON.stringify(v); return canon343(stored) !== canon343(loaded ?? {}); } /* r343 ترتيب مفاتيح كان يفرض reload بلا داعٍ */
   catch { return true; }
 }

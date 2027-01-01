@@ -94,7 +94,7 @@ function buildIndex(colliders) {
         const k = cellKey(cx, cz); let arr = cells.get(k); if (!arr) cells.set(k, arr = []); arr.push(obbBox); }
       continue; }
     if (b && saneCoord(b.cx) && saneCoord(b.cz) && Number.isFinite(b.r) && b.r > 0 && !b.obb) { // r69 دائرة مشاة/راكب: لا حائط قطري مربع
-      const r = b.r; // r72 قص صامت كان اختراق جسم كبير
+      const r = Math.min(b.r, 100000); /* r343 دائرة r=1e308 كانت تعلّق nearbyBoxes للأبد (cx+1===cx) */ // r72 قص صامت كان اختراق جسم كبير
       const circ = { circle: true, cx: b.cx, cz: b.cz, r, minX: b.cx - r, maxX: b.cx + r, minZ: b.cz - r, maxZ: b.cz + r };
       const x0 = Math.floor((circ.minX - HERO_RADIUS) / CELL), x1 = Math.floor((circ.maxX + HERO_RADIUS) / CELL);
       const z0 = Math.floor((circ.minZ - HERO_RADIUS) / CELL), z1 = Math.floor((circ.maxZ + HERO_RADIUS) / CELL);
@@ -143,7 +143,7 @@ function nearbyBoxes(colliders, x, z, out) {
   for (const b of idx.big) out.push(b);
   // 3×3 خلايا: مخرج الدفع قد يعبر حد خلية لصندوق تاني، فلازم يتشاف قبل اختياره.
   // إزالة التكرار بختم على الصندوق المخزن بدل Set جديد كل خطوة.
-  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), stamp = ++queryStamp;
+  const cx = Math.min(1e6, Math.max(-1e6, Math.floor(x / CELL))), cz = Math.min(1e6, Math.max(-1e6, Math.floor(z / CELL))), stamp = ++queryStamp; /* r343 إحداثي خلية ضخم كان حلقة لا تنتهي */
   for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
     const arr = idx.cells.get(cellKey(i, j)); if (!arr) continue;
     for (const b of arr) if (b._q !== stamp) { b._q = stamp; out.push(b); }
@@ -202,7 +202,7 @@ function fillResult(out, state, speed, hit, footfalls) {
   out.stepped = footfalls > 0; out.steps = footfalls; out.grip = state.grip;
   out.lean = state.lean; out.turnLean = state.turnLean; out.turnRate = state.turnRate;
   out.gaitPhase = state.gaitPhase; out.cadence = state.cadence; out.stepCount = Number.isFinite(state.stepCount) ? state.stepCount : 0;
-  out.stepInterval = (state.phaseRate224 || 0) > 0.2 ? 1 / state.phaseRate224 : (state.cadence > 0.2 ? 1 / state.cadence : 0); /* r285 فاصل خطوة من إيقاع منعّم كان يكذب +97% أثناء التسارع */
+  out.stepInterval = (state.phaseRate224 || 0) > 0.2 ? 1 / state.phaseRate224 : 0; /* r343 فاصل خطوة وهمي من cadence منعّمة بعد الوقوف */ /* r285 فاصل خطوة من إيقاع منعّم كان يكذب +97% أثناء التسارع */
   out.gaitAmp = Number.isFinite(state.gaitAmp) ? state.gaitAmp : 0; out.strideLength = state.strideLen224 || 0; out.phaseRate = state.phaseRate224 || 0; out.stepHeading = speed > 0.02 ? Math.atan2(state.vx, state.vz) : state.heading; out.misalign = speed > 0.02 ? Math.abs(Math.atan2(Math.sin(out.stepHeading - state.heading), Math.cos(out.stepHeading - state.heading))) : 0; /* r242 واقف كان misalign حتى 180 درجة من atan2(0,0) */ /* r224 طول خطوة ومعدل طور خام واتجاه سرعة: cadence المنعمة تخطئ الطور حتى 2.24x وmoonwalk الانعكاس يحتاج اتجاه السرعة */
   return out;
 }
@@ -225,7 +225,7 @@ export function stepHero(state, input, dt, colliders = [], dynamicColliders = []
 function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT = dt) { // ديناميكي صغير brute-force: لا إعادة بناء فهرس كل فريم
   if (!state || typeof state !== 'object' || !Object.isExtensible(state)) { // مجمّدة: نتيجة صفرية صريحة لا TypeError
     out.speed = 0; out.moving = false; out.stamina = 0; out.hit = false; out.stepped = false; out.steps = 0;
-    out.stepCount = 0; out.grip = 'none'; out.lean = 0; out.turnLean = 0; out.turnRate = 0; out.gaitPhase = 0; out.cadence = 0; out.stepInterval = 0; out.strideLength = 0; out.phaseRate = 0; out.stepHeading = 0; out.misalign = 0; /* r285 حالة مجمّدة كانت ترجع بقايا جري سابق */
+    out.stepCount = 0; out.grip = 'none'; out.gaitAmp = 0; out.lean = 0; /* r343 مجمدة كانت ترجع gaitAmp جري سابق */ out.turnLean = 0; out.turnRate = 0; out.gaitPhase = 0; out.cadence = 0; out.stepInterval = 0; out.strideLength = 0; out.phaseRate = 0; out.stepHeading = 0; out.misalign = 0; /* r285 حالة مجمّدة كانت ترجع بقايا جري سابق */
     return out; }
   // تعقيم حالة فاسدة (حفظ مسترجع/NaN) بدل تسميم دائم
   state.x = Math.min(1e5, Math.max(-1e5, fin(state.x))); state.z = Math.min(1e5, Math.max(-1e5, fin(state.z))); // إحداثي ضخم فاسد كان بيعلّق حلقة الخلايا للأبد (cx+1===cx)
@@ -236,10 +236,10 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   state.stamina = Math.min(1, Math.max(0, fin(state.stamina, 1)));
   // حقول الواقعية: حفظ قديم بلا الحقول أو فاسد لا يسمم الخطوة
   state.ax = Math.min(9, Math.max(-9, fin(state.ax))); state.az = Math.min(9, Math.max(-9, fin(state.az)));
-  state.turnRate = Math.min(6, Math.max(-6, fin(state.turnRate)));
-  state.lean = Math.min(0.35, Math.max(-0.35, fin(state.lean)));
-  state.turnLean = Math.min(0.4, Math.max(-0.4, fin(state.turnLean)));
-  state.cadence = Math.min(5, Math.max(0, fin(state.cadence)));
+  state.turnRate = Math.min(2.8, Math.max(-2.8, fin(state.turnRate))); /* r343 تعقيم بسقف أوسع من التصميم كان لفًا شبحيًا */
+  state.lean = Math.min(0.24, Math.max(-0.07, fin(state.lean))); /* r343 */
+  state.turnLean = Math.min(0.3, Math.max(-0.3, fin(state.turnLean))); /* r343 */
+  state.cadence = Math.min(2.9, Math.max(0, fin(state.cadence))); /* r343 */
   if (!Number.isFinite(state.gaitPhase) || state.gaitPhase < 0 || state.gaitPhase >= 1) {
     const st = fin(state.stride); state.gaitPhase = st > 0 && st <= 1.05 ? (st / 0.72) % 1 : 0; } // حفظ قديم: الطور من stride
   const startX = state.x, startZ = state.z;
@@ -247,7 +247,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   if (step === 0) { /* r310 dt=0 كان يكتب moving=false فيومض وضع الوقوف والسرعة باقية */ if (!Object.hasOwn(GRIP_RULES, state.grip)) state.grip = 'none'; // بحث جدول بدل includes كل خطوة (hasOwn: toString لا ترث قاعدة)
     if (!GRIP_RULES[state.grip].canWalk) { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     return fillResult(out, state, Math.hypot(state.vx, state.vz), false, 0); } /* r324 dt=0 أثناء الجري كان يرجع speed=0 مع moving=true وسرعة حقيقية */ // dt=0: لا كتابة سرعة شبحية
-  let ix = fin(input?.x), iz = fin(input?.z);
+  let ix = input?.x === Infinity ? 1 : input?.x === -Infinity ? -1 : fin(input?.x), iz = input?.z === Infinity ? 1 : input?.z === -Infinity ? -1 : fin(input?.z); /* r343 إدخال Infinity كان يصفّر الحركة */
   let rawLen = Math.hypot(ix, iz); if (!Number.isFinite(rawLen) && (ix || iz)) { const m = Math.max(Math.abs(ix), Math.abs(iz)); ix /= m; iz /= m; rawLen = Math.hypot(ix, iz); } // r76 إدخال 1.7e308 كان يصفّر الحركة
   if (rawLen > 1) { ix /= rawLen; iz /= rawLen; } // تطبيع يحفظ الزاوية: قص كل محور لوحده كان يدوّر الاتجاه لـ45°
   const len = Math.min(1, rawLen);
@@ -325,7 +325,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       p.vx = Number.isFinite(b.vx) ? Math.min(30, Math.max(-30, b.vx)) : 0; // سرعة العربية/المشاة: البطل يتزق بيها لا يخترقها
       p.vz = Number.isFinite(b.vz) ? Math.min(30, Math.max(-30, b.vz)) : 0;
       p.obb = !!obbBox; p.circle = !!circDyn;
-      if (circDyn) { p.r = Math.abs(b.r); p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
+      if (circDyn) { p.r = Math.min(Math.abs(b.r), 100000); /* r343 دائرة ديناميكية ضخمة نفس تعليق الثابتة */ p.cx = b.cx + p.vx * dynT; p.cz = b.cz + p.vz * dynT;
         p.minX = p.cx - p.r; p.maxX = p.cx + p.r; p.minZ = p.cz - p.r; p.maxZ = p.cz + p.r; }
       else if (obbBox) { p.cx = obbBox.cx + p.vx * dynT; p.cz = obbBox.cz + p.vz * dynT;
         p.fx = obbBox.fx; p.fz = obbBox.fz; p.sx = obbBox.sx; p.sz = obbBox.sz;
@@ -483,7 +483,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
       dynSpeed = Math.min(12, Math.max(dynSpeed, closing));
       let latCap = 30; for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (dynSp[i] > 0 && Math.abs(ux0 * b.vx + uz0 * b.vz) / dynSp[i] < 0.5) latCap = Math.min(latCap, Math.min(4.0, Math.max(2.2, dynSpeed * 0.65))); } // r73 هروب جانبي بسقف 4م/ث لا 12-27، ودفع التلامس تحت يحمل البطل مع الصدام
       const esc = Math.min(latCap, Math.max((state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, push, dynSpeed, Math.min(dynSpeed > 0 ? 4 : (state.exhausted ? SPEEDS.tired : SPEEDS.walk) * rule.speedMul, best.d / 0.25))); /* r247 هروب ساكن كان 2.1م/ث ستة أضعاف سقف باب+حزام */ // r73 بلا مضاعف عمق: ثابت 2.1م/ث لا جري 6، وديناميكي بسرعة العربية بسقف جانبي 4
-      const squeeze336 = overlap.filter(b => !b.dynamic).length >= 2; const move = squeeze336 ? Math.min(best.d, Math.max(esc * step, Math.min(0.02, best.d))) /* r342 سقف عصر0.12/خطوة فرعية كان قذف7.2م/ث في قناة0.5م */ : Math.min(best.d, Math.max(esc * step, best.d * step / 0.25)) /* r342 هروب مبنى: انقطاع حاد عند1.0م نقلة5.38م بفريم واحد، دلوقتي خروج متدرج ربع ثانية بلا نقلة */ /* r336 عصر حائطين كان نطة 5.35م في خطوة: سقف 1.2م/خطوة فرعية والهروب يكمل فريمات */, ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; /* r280 هروب من جوه مبنى كان مشيًا تلقائيًا 10.35م خلال الصلب في 7.4ث بلا إدخال: عمق كبير = نقلة واحدة */
+      const squeeze336 = overlap.filter(b => !b.dynamic).length >= 2; const move = squeeze336 ? Math.min(best.d, Math.max(esc * step, Math.min(1.2 * step, best.d))) /* r343 أرضية 0.02 لكل استدعاء كانت 20م/ث عند 1000fps وتكسر سقف المسكة */ /* r342 سقف عصر0.12/خطوة فرعية كان قذف7.2م/ث في قناة0.5م */ : Math.min(best.d, SPEEDS.run * 5 * step, Math.max(esc * step, best.d * step / 0.25)) /* r343 هروب مبنى عميق كان 121م/ث: سقف 21م/ث ويهرب في ثانية بلا نقلة فريم */ /* r342 هروب مبنى: انقطاع حاد عند1.0م نقلة5.38م بفريم واحد، دلوقتي خروج متدرج ربع ثانية بلا نقلة */ /* r336 عصر حائطين كان نطة 5.35م في خطوة: سقف 1.2م/خطوة فرعية والهروب يكمل فريمات */, ux = (best.ex - state.x) / best.d, uz = (best.ez - state.z) / best.d; /* r280 هروب من جوه مبنى كان مشيًا تلقائيًا 10.35م خلال الصلب في 7.4ث بلا إدخال: عمق كبير = نقلة واحدة */
       // r73 دفع تلامس عمودي على المخرج: صدام عربية جاية في الوش يحمل البطل
       // قدامها وهو بينزاح جانبيًا بسرعة بشرية، بدل قذفه جانبيًا 12-27م/ث أو
       // اختراق مركز جسمها. مركبة السرعة على اتجاه المخرج محسوبة أصلًا في esc.
@@ -536,7 +536,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   else if (state.moving && speed > 0.02) desiredHeading = Math.atan2(state.vx, state.vz); /* r296 لف في المكان بسرعة صفر كان atan2(0,0)=0 فيلف شمال بلا إدخال */
   if (desiredHeading !== null && rule.canWalk) {
     const diff = shortestAngle(desiredHeading - state.heading); turnDiff = diff;
-    const maxRate = 2.8 /* r302 سقف موحد متناقص: واقف 160°/ث ومشي ~134°/ث وجري ~80°/ث، بلا قفزة سقف عند 0.35م/ث */ /* r302 لف واقف 201°/ث وماشيًا 183°/ث كان التواء قدم مزروعة: 60-94° بين ضربات القدم */ /* r275 لف واقف 3.6 كان 206°/ث: بقى 3.4 بلا زيادة فريمات عدم محاذاة */ /* r270 لف واقف 275°/ث بهلواني بقى 160°/ث */ - 1.4 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
+    const maxRate = 2.8 * (speed <= 0.35 && len > 0.12 ? 0.25 + 0.75 * analog : 1) /* r343 لمسة عصاية خفيفة كانت تدوّر أسرع من الكاملة */ /* r302 سقف موحد متناقص: واقف 160°/ث ومشي ~134°/ث وجري ~80°/ث، بلا قفزة سقف عند 0.35م/ث */ /* r302 لف واقف 201°/ث وماشيًا 183°/ث كان التواء قدم مزروعة: 60-94° بين ضربات القدم */ /* r275 لف واقف 3.6 كان 206°/ث: بقى 3.4 بلا زيادة فريمات عدم محاذاة */ /* r270 لف واقف 275°/ث بهلواني بقى 160°/ث */ - 1.4 * Math.min(1, speed / SPEEDS.run); /* r250 لف واقف 6.5راد/ث مع طور مقصوص 2.5 خطوة/ث = 148° لكل خطوة قدم مزروعة كالتمثال؛ 2.8 ≈ 64°/خطوة */
     const desRate = Math.min(maxRate, Math.max(-maxRate, diff * 7));
     const dRate = desRate - state.turnRate, maxDRate = (speed <= 0.35 ? 36 : 22) * step; /* r302 تسارع زاوي واقف 72راد/ث² كان يوصل السقف في 0.049ث */ /* r247 تسارع زاوي واقفًا */
     state.turnRate += Math.min(maxDRate, Math.max(-maxDRate, dRate));
@@ -563,7 +563,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
   // مشية: الطور يتقدم بالمسافة المقطوعة فعليًا (لا سرعة×زمن: دفع حائط لا يولّد
   // خطوات) مقسومة على طول خطوة متصل مع السرعة. الوقوف يجمد الطور لا يصفّره
   // فلا تقفز الركبة، والإيقاع ينحسر بسلاسة لصفر.
-  const dispRate = step > 0 ? Math.hypot(state.x - startX, state.z - startZ) / step : speed; // دفع عربية: إزاحة فعلية لا سرعة مخزنة مقصوصة
+  const dispRate = step > 0 ? Math.hypot(state.x - startX, state.z - startZ) / step : speed; if (rule.canWalk && dispRate > Math.min(0.02, 0.25 * Math.max(target, 0.001))) state.moving = true; /* r343 زحف مسكة بطيئة ودفع عربية: جسم يتحرك ورجلان متجمدتان وmoving=false */ // دفع عربية: إزاحة فعلية لا سرعة مخزنة مقصوصة
   const gaitSpeed = Math.min(Math.max(speed, dispRate), SPEEDS.run); const strideLen = strideLengthFor(gaitSpeed); // مدفوع: طول خطوة جري لا مشي
   let footfalls = 0;
   const turningInPlace = rule.canWalk && speed <= 0.35 && Math.abs(state.turnRate) > 0.2 && (target === 0 || Math.abs(turnDiff) > 0.1); /* r197 دوران قصور بعد إفلات الإدخال كان 25° بلا خطوات: تمثال يدور */

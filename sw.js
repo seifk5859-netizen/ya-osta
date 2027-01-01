@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r345-shahd-2027-01-01'; /* r345 شهد فوق r344 شهد */ /* r344 شهد فوق r343 شهد */ /* r343 شهد فوق r342 توحة */ /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
+const BUILD = 'r346-touha-2027-01-01'; /* r346 توحة فوق r345 شهد */ /* r344 شهد فوق r343 شهد */ /* r343 شهد فوق r342 توحة */ /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -181,13 +181,13 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || request.headers.has('range')) return;
+  if (request.method !== 'GET' || request.headers.has('range')) return; if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return; /* r346 only-if-cached كان يروح شبكة */
   const url = new URL(request.url);
 
   // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش.
   if (request.mode === 'navigate') {
     const scopePath252 = new URL(self.registration.scope).pathname;
-    if (url.pathname === scopePath252.replace(/\/$/, '')) { event.respondWith(Response.redirect(self.registration.scope, 302)); return; } /* r326 عنوان بلا شرطة كان يخدم index على قاعدة URL غلط فتنحل المسارات النسبية لجذر الأصل */ if (url.pathname !== scopePath252 && url.pathname !== scopePath252 + 'index.html') return; /* r302 عنوان محفوظ بلا شرطة أخيرة كان لا يُخدم أوفلاين رغم كاش كامل */ /* r252 استعادة r250: مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
+    if (url.pathname === scopePath252.replace(/\/$/, '')) { event.respondWith(Response.redirect(self.registration.scope + url.search, 302)); /* r346 تحويل بلا شرطة كان يضيّع query */ return; } /* r326 عنوان بلا شرطة كان يخدم index على قاعدة URL غلط فتنحل المسارات النسبية لجذر الأصل */ if (url.pathname !== scopePath252 && url.pathname !== scopePath252 + 'index.html') return; /* r302 عنوان محفوظ بلا شرطة أخيرة كان لا يُخدم أوفلاين رغم كاش كامل */ /* r252 استعادة r250: مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
     event.respondWith(networkFirst(event, request, NAV_TIMEOUT_MS, './index.html'));
     return;
   }
@@ -209,6 +209,7 @@ self.addEventListener('fetch', (event) => {
 
   // كود وبيانات اللعبة: network-first بمهلة قصيرة حتى لا نرجع لموديول
   // قديم مع صفحة جديدة؛ الكاش بديل عند انقطاع الشبكة أو رد خطأ فقط.
+  if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return; /* r346 طلب برّه النطاق كان يتخطف */
   if (CODE_RE.test(url.pathname)) {
     event.respondWith(networkFirst(event, request, CODE_TIMEOUT_MS, request));
     return;
@@ -225,6 +226,7 @@ self.addEventListener('fetch', (event) => {
       return cached;
     }
     try { const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
+      if (response.status === 204 || response.status === 205) return response; /* r346 204 بلا content-type كان يرجع 504 رغم نجاح الشبكة */
       if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML كان يقدم مكان webp/woff2 */ try { const rel330 = '.' + url.pathname.slice(new URL(self.registration.scope).pathname.length - 1); if (CORE.includes(rel330)) cacheOk(event, rel330, response); } catch {} /* r330 شفاء أصل اختياري ناقص */ return response;
     } catch { return new Response('', { status: 504, statusText: 'asset unavailable offline' }); } /* r302 أصل غير مخزّن أوفلاين كان يرفض respondWith بخطأ شبكة خام بعد 20ث */
   })());

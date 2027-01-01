@@ -113,7 +113,7 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
   const pitch = clamp(o.pitch ?? 0, -1, 1), roll = clamp(o.roll ?? 0, -1, 1);
   const chestX = 0.10 + pitch * 0.07 + Math.abs(s) * Math.abs(s) * 0.09; // يميل لقدام عند آخر اللفة فيصل بلا إعادة مسك
-  const chestY = -s * 0.26; // كتف اليد العابرة يقدم مع اللفة فيصل للطارة عند آخرها
+  const chestY = -s * 0.16; /* r343 لف 0.26 كان يبعد كتف اليد العابرة 28مم بره مدى IK فتفصل عن الطارة */ // كتف اليد العابرة يقدم مع اللفة فيصل للطارة عند آخرها
   const chestZ = roll * 0.06;
   // كتفان محليان بـFK دقيق: أصل الصدر (0,1.22,0) + دوران الصدر
   // في إزاحة الكتف (±0.192,0.20,0) — تقريب yaw وحده كان يبعد
@@ -126,7 +126,7 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
   // داخلية = L (ناحية الفتيس بعد لف π)، خارجية = R
   const rimIn = carToLocal(rimWristCar(0, s));
   const rimOut = carToLocal(rimWristCar(Math.PI, s));
-  const gearW = carToLocal(GEAR_WRIST_CAR);
+  const gearTilt343 = ({ '-1': 0.30, 1: -0.26, 2: 0.18, 3: -0.18, 4: 0.10, 5: -0.10 })[o.gear] ?? 0; const gearW = carToLocal([GEAR_WRIST_CAR[0] + clamp(o.gearX ?? 0, -0.06, 0.06), GEAR_WRIST_CAR[1], GEAR_WRIST_CAR[2] + Math.sin(gearTilt343) * 0.17]); /* r343 يد الفتيس تتبع ميل العصا في الغيار الفعلي لا هدف ثابت */
   const lift = Math.sin(g * Math.PI) * 0.055; // الإيد تعلو فوق الكونسول في الطريق
   const targetIn = rimIn.map((v, i) => v + (gearW[i] - v) * g + (i === 1 ? lift : 0));
   const inArm = armAngles(shoulder(-1), targetIn, [-0.35, -1, -0.30], chestM);
@@ -175,15 +175,15 @@ export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.
   return {
     thighLX: -thighAmp * (Math.asin(0.95 * Math.sin(p)) / 1.2532), thighRX: thighAmp * (Math.asin(0.95 * Math.sin(p)) / 1.2532), /* r342 فخذ جيبي صرف كان انزلاق قدم +46..62% عند الملامسة؛ موجة مقربة للمثلث تخليه +10..26% (مسار عرض المضيف poseWalk في person.mjs عند شهد لسه مفتوح) */
     shinLX: knee(p), shinRX: knee(p + Math.PI),
-    footLX: -0.14 * Math.sin(p + 0.7) - knee(p) * 0.32,
-    footRX: 0.14 * Math.sin(p + 0.7) - knee(p + Math.PI) * 0.32,
+    footLX: (-0.14 * Math.sin(p + 0.7) - knee(p) * 0.32) * amp310, /* r343 سعة صفر = وقوف فعلي */
+    footRX: (0.14 * Math.sin(p + 0.7) - knee(p + Math.PI) * 0.32) * amp310,
     upperArmLX: armAmp * s, upperArmRX: -armAmp * s,
-    upperArmLZ: -0.08, upperArmRZ: 0.08,
-    forearmLX: lerp(-0.32, -0.95, r) - 0.14 * Math.max(0, s),
-    forearmRX: lerp(-0.32, -0.95, r) - 0.14 * Math.max(0, -s),
-    hipsY: 0.94 - lerp(0.018, 0.045, r) + lerp(0.016, 0.05, r) * Math.abs(c),
+    upperArmLZ: -0.08 * amp310, upperArmRZ: 0.08 * amp310,
+    forearmLX: (lerp(-0.32, -0.95, r) - 0.14 * Math.max(0, s)) * amp310,
+    forearmRX: (lerp(-0.32, -0.95, r) - 0.14 * Math.max(0, -s)) * amp310,
+    hipsY: 0.94 + (-lerp(0.018, 0.045, r) + lerp(0.016, 0.05, r) * Math.abs(c)) * amp310,
     hipsRotY: 0.10 * amp310 * s, hipsRotZ: 0.055 * amp310 * c,
-    chestX: lerp(0.07, 0.24, r), chestRotY: -0.085 * s, headY: 0.03 * s,
+    chestX: lerp(0.07, 0.24, r) * amp310, chestRotY: -0.085 * amp310 * s, headY: 0.03 * amp310 * s, /* r343 */
   };
 }
 

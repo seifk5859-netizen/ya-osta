@@ -202,7 +202,7 @@ function ikCore(sx, sy, sz, tx, ty, tz, px, py, pz, arm, prevElbowDir, o) {
       else { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; } }
   } else if (hasPole) { ex = PERP_A.x; ey = PERP_A.y; ez = PERP_A.z; }
   else if (hasPrev) { ex = PERP_B.x; ey = PERP_B.y; ez = PERP_B.z; }
-  else { const k310 = Math.min(1, Math.max(0, (Math.abs(ay) - 0.8) / 0.15)), sm310 = k310 * k310 * (3 - 2 * k310); const d = { x: 0, y: 1 - sm310, z: sm310 }; perpInto(d.x, d.y, d.z, ax, ay, az, PERP_A); /* r310 أساس كوع احتياطي كان يبدّل حادًا عند |axis.y|=0.9 فيقفز 298مم */
+  else { const k310 = Math.min(1, Math.max(0, (Math.abs(ay) - 0.8) / 0.15)), sm310 = k310 * k310 * (3 - 2 * k310); const d = { x: 0, y: 1 - sm310, z: sm310 }; if (!perpInto(d.x, d.y, d.z, ax, ay, az, PERP_A) && !perpInto(1, 0, 0, ax, ay, az, PERP_A)) perpInto(0, 0, 1, ax, ay, az, PERP_A); /* r343 تجاهل رجوع perpInto كان NaN/كسر عظم من PERP_A قديم */ /* r310 أساس كوع احتياطي كان يبدّل حادًا عند |axis.y|=0.9 فيقفز 298مم */
     ex = PERP_A.x; ey = PERP_A.y; ez = PERP_A.z; }
   o.elbowDirX = ex; o.elbowDirY = ey; o.elbowDirZ = ez;
   o.elbowX = sx + ax * a + ex * h; o.elbowY = sy + ay * a + ey * h; o.elbowZ = sz + az * a + ez * h;
@@ -241,7 +241,7 @@ export function solveArmIK3D(shoulder, target, poleDir = DOWN3, arm = ARM, opts 
   const sx = sane(shoulder?.x), sy = sane(shoulder?.y), sz = sane(shoulder?.z);
   const pole332 = (poleDir && typeof poleDir === 'object' && (sane(poleDir.x, 0) || sane(poleDir.y, 0) || sane(poleDir.z, 0))) ? poleDir : DOWN3; /* r332 poleDir null/{} كان يقلب الكوع 358مم عن الافتراضي لأن DOWN3 يعمل مع undefined بس */
   ikCore(sx, sy, sz, sane(target?.x, sx), sane(target?.y, sy), sane(target?.z, sz),
-    sane(pole332.x, 0), sane(pole332.y, 'y' in pole332 ? -1 : 0), sane(pole332.z, 0), arm, opts?.prevElbowDir, IK_TMP); /* r310 poleDir جزئي {z:1} كان يملأ y=-1 خفية فيبعد الكوع 162مم */
+    sane(pole332.x, 0), sane(pole332.y, 0) /* r343 مكوّن قطب NaN صفر في الحلالين لا -1 خفية */, sane(pole332.z, 0), arm, opts?.prevElbowDir, IK_TMP); /* r310 poleDir جزئي {z:1} كان يملأ y=-1 خفية فيبعد الكوع 162مم */
   return buildIkResult(IK_TMP);
 }
 
@@ -395,9 +395,10 @@ export function createArmSolver(opts = {}) {
           let mx, my, mz;
           if (sinA > 1e-6 && cosA > -0.999) { const k1 = Math.sin(angle - capA) / sinA, k2 = Math.sin(capA) / sinA;
             mx = ppX * k1 + ik.elbowDir.x * k2; my = ppY * k1 + ik.elbowDir.y * k2; mz = ppZ * k1 + ik.elbowDir.z * k2; }
-          else { const rotX = ik.axis.y * ppZ - ik.axis.z * ppY, // تعاكس تام (قطب انقلب 180°): دُر حول المحور بالسقف، البقاء كان يجمّد الكوع عكس القطب للأبد
+          else { let rotX = ik.axis.y * ppZ - ik.axis.z * ppY, // تعاكس تام (قطب انقلب 180°): دُر حول المحور بالسقف، البقاء كان يجمّد الكوع عكس القطب للأبد
               rotY = ik.axis.z * ppX - ik.axis.x * ppZ,
               rotZ = ik.axis.x * ppY - ik.axis.y * ppX;
+            if (rotX * ik.elbowDir.x + rotY * ik.elbowDir.y + rotZ * ik.elbowDir.z < 0) { rotX = -rotX; rotY = -rotY; rotZ = -rotZ; } /* r343 محور دوران معاكس كان قفزة كوع وضعف سقف سرعة */
             const cosC = Math.cos(capA), sinC = Math.sin(capA);
             mx = ppX * cosC + rotX * sinC; my = ppY * cosC + rotY * sinC; mz = ppZ * cosC + rotZ * sinC; }
           const ml = Math.hypot(mx, my, mz);
@@ -551,13 +552,13 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
 // ميل طارة 0.30 راديان (أعلاها أبعد عن السائق)، كتفان ±0.20م.
 export function createSteeringGrip(opts = {}) {
   const o = (opts && typeof opts === 'object') ? opts : {};
-  let center = v3(o.center ?? { x: 0, y: 1.33, z: -0.40 });
+  let center = v3({ x: Number.isFinite(o.center?.x) ? o.center.x : 0, y: Number.isFinite(o.center?.y) ? o.center.y : 1.33, z: Number.isFinite(o.center?.z) ? o.center.z : -0.40 }); /* r343 مركز جزئي كان يصفّر باقي المكونات */
   let radius = Number.isFinite(o.radius) ? Math.min(0.30, Math.max(0.10, o.radius)) : 0.171;
   let tilt = Number.isFinite(o.tilt) ? Math.min(1, Math.max(-1, o.tilt)) : 0.30;
   let rimThickness = Number.isFinite(o.rimThickness) ? o.rimThickness : undefined;
   const shoulders = {
-    left: v3(o.shoulders?.left ?? { x: -0.20, y: 1.42, z: 0 }),
-    right: v3(o.shoulders?.right ?? { x: 0.20, y: 1.42, z: 0 }),
+    left: v3({ x: Number.isFinite(o.shoulders?.left?.x) ? o.shoulders.left.x : -0.20, y: Number.isFinite(o.shoulders?.left?.y) ? o.shoulders.left.y : 1.42, z: Number.isFinite(o.shoulders?.left?.z) ? o.shoulders.left.z : 0 }), /* r343 كتف جزئي */
+    right: v3({ x: Number.isFinite(o.shoulders?.right?.x) ? o.shoulders.right.x : 0.20, y: Number.isFinite(o.shoulders?.right?.y) ? o.shoulders.right.y : 1.42, z: Number.isFinite(o.shoulders?.right?.z) ? o.shoulders.right.z : 0 }),
   };
   const maxProtraction = Number.isFinite(o.protraction)
     ? Math.min(0.08, Math.max(0, o.protraction)) : 0.05;

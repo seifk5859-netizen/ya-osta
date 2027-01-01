@@ -719,7 +719,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
 const rescue326 = new WeakSet(); export const markRescueEvent326 = e => { if (e && typeof e === 'object') rescue326.add(e); return e; }; /* r326 إنقاذ هندسي بعلامة WeakSet داخلية لا علم قابل للتقليد */
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
-  get hornHeld() { return false; }, setEnabled: () => false, setMode: () => 'drive', clearLatches: () => false, setHandbrakeLatch: () => false, handbrakeLatch: false, setSignal: () => false, signal: 0, clearRunLatch: () => false, buzz: () => false, setBrakeLabel: () => false, lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
+  get hornHeld() { return false; }, setEnabled: () => false, setMode: () => 'drive', clearLatches: () => false, setHandbrakeLatch: () => false, handbrakeLatch: false, setSignal: () => false, signal: 0, clearRunLatch: () => false, buzz: () => false, setBrakeLabel: () => false, lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, markRescueEvent: markRescueEvent326, destroy() {} }); /* r343 مقبض فاشل كان ناقص markRescueEvent */ // شكل آمن كامل: مضيف بلا فحص ok لا يقع
 export function mountTouchControls(opts = {}) { const { doc = globalThis.document, onInput = null, onAction = null, onLook = null, lookSensitivity = 1, steerBar = true, settings = null } = (opts && typeof opts==='object') ? opts : {};
   if (!doc?.createElement || !doc.body) return deadTouch('no_dom');
   if (doc.getElementById?.('touha-drive')) return deadTouch('already_mounted');
@@ -881,10 +881,11 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const handler = type => e => {
       if (destroyed) return;
       if (e.isTrusted === false && !rescue326.delete(e)) return; /* r332 علامة إنقاذ كانت قابلة لإعادة الإرسال فتدوس الزر تاني بلا إصبع: تستهلك مرة واحدة */ /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r280 اصطناعي كان محجوبًا عند down بس: رفع/حركة اصطناعية تحرر بنزينًا حقيقيًا ومسافة اصطناعية تشغله */ /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
+      if (type === 'down' && (b.hidden || root.inert || root.closest?.('[inert]'))) { e.preventDefault?.(); return; } /* r343 دوسة إنقاذ على زر مخفي/جذر inert كانت تبدّل لاتش */
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
-      if (type === 'down' && kind === 'interact' && interactCtx === null) { e.preventDefault?.(); buzz(15); flash(kind, 'td-reject'); try { b.setPointerCapture?.(e.pointerId); } catch {} state.active.add(e.pointerId ?? 0); state.edgeOrigin.set(e.pointerId ?? 0, 'interact'); greyInteractPids.set(e.pointerId ?? 0, Date.now()); return; } // r85 أصل رمادي لم يطلق قط يُتتبع // r76 إصبع على تفاعل رمادي ينزلق لبنزين زي باقي الأزرار، بلا إطلاق // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق ولا فوكس
+      if (type === 'down' && kind === 'interact' && interactCtx === null) { for (const k343 of HOLD) state.held[k343].delete(e.pointerId ?? 0); emit(); /* r343 دوسة رمادية بنفس pointerId البنزين كانت تسيب دواسة عالقة */ e.preventDefault?.(); buzz(15); flash(kind, 'td-reject'); try { b.setPointerCapture?.(e.pointerId); } catch {} state.active.add(e.pointerId ?? 0); state.edgeOrigin.set(e.pointerId ?? 0, 'interact'); greyInteractPids.set(e.pointerId ?? 0, Date.now()); return; } // r85 أصل رمادي لم يطلق قط يُتتبع // r76 إصبع على تفاعل رمادي ينزلق لبنزين زي باقي الأزرار، بلا إطلاق // مفيش سياق: وميض رفض مرئي + اهتزاز، بلا إطلاق ولا فوكس
       if (type === 'down') lastHit.delete(e.pointerId ?? 0); // أول حركة تُفحص مرة، والثبات بعدها بلا hit-test
       if (type === 'down' && (kind === 'left' || kind === 'right')) startX.set(e.pointerId ?? 0, e.clientX ?? 0);
       if (type==='up' && e.button !== undefined && e.button !== 0) return; // إفلات يمين لا يقتل بنزين شمال ممسوك (نفس pointerId)
@@ -910,7 +911,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         let tgtS = null;
         if (farHit) { // لا تقدّم المرساة قبل قبول النقل: انزلاق بطيء مرفوض عند الحافة كان يجمّد الدواسة الغلط
           let elS = null; try { elS = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-          tgtS = elS?.dataset?.action ?? elS?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY); if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS)) tgtS = geometricAction163(e.clientX, e.clientY); // r167 طبقة HUD بـdata-action غريب فوق الزر كانت تحرر توجيه/بنزين ممسوكًا رغم الصباع فوقه هندسيًا // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
+          { const ob343 = elS?.closest?.('button[data-action]'); tgtS = (ob343 && Object.values(btns).includes(ob343)) ? ob343.dataset.action : geometricAction163(e.clientX, e.clientY); } /* r343 عنصر مضيف بـdata-action معروف كان يشغّل فرامل */ if (tgtS && !HOLD.includes(tgtS) && !EDGE.includes(tgtS)) tgtS = geometricAction163(e.clientX, e.clientY); // r167 طبقة HUD بـdata-action غريب فوق الزر كانت تحرر توجيه/بنزين ممسوكًا رغم الصباع فوقه هندسيًا // r81 عنصر مضيف غريب بـdata-action لا يحرر البنزين
           if (tgtS && tgtS !== 'left' && tgtS !== 'right') { const rS = btns[tgtS]?.getBoundingClientRect?.();
             if (rS && (e.clientX < rS.left + 4 || e.clientX > rS.right - 4 || e.clientY < rS.top + 4 || e.clientY > rS.bottom - 4)) tgtS = null; } } // اختراق 4px قبل قطع التوجيه لزر حدث
         const curS = state.held.left.has(pid) ? 'left' : state.held.right.has(pid) ? 'right' : null;
@@ -931,7 +932,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
         return; } // سحب توجيه لا يعدي على slide
       if (!farHit) return; // إصبع ثابت/رعشة حدود: لا elementFromPoint ولا قلب دواسات؛ المرساة لا تتقدم عند رفض الاختراق فالحركة التالية ولو 1px تعيد الفحص
       let el = null; try { el = doc.elementFromPoint?.(e.clientX, e.clientY); } catch {}
-      let target = el?.dataset?.action ?? el?.closest?.('[data-action]')?.dataset?.action ?? geometricAction163(e.clientX, e.clientY);
+      const ob343 = el?.closest?.('button[data-action]'); let target = (ob343 && Object.values(btns).includes(ob343)) ? ob343.dataset.action : geometricAction163(e.clientX, e.clientY); /* r343 */
       if (target && !HOLD.includes(target) && !EDGE.includes(target)) target = geometricAction163(e.clientX, e.clientY); // r167 زي فرع التوجيه: overlay غريب لا يحرر دواسة ممسوكة هندسيًا
       if (greyInteractPids.has(pid) && target !== 'interact') { greyInteractPids.delete(pid); if (state.edgeOrigin.get(pid) === 'interact') state.edgeOrigin.delete(pid); } /* lensFix148 إصبع رمادي انزلق بعيدًا لا يطلق تفاعلًا ولا يمسح دبرياش/فرامل يد */ let current = null; for (const k of EDGE) if (state.slideEdge[k]?.has(pid)) { current = k; break; } // r78 عضوية انزلاق الغيار أولًا: صباع الدبرياش فوق الغيار ورجوعه للدبرياش لازم يعدي على slide فيحرر الغيار، وإلا النقلة التانية ميتة
       if (!current) for (const k of HOLD) if (state.held[k].has(pid)) { current = k; break; }
@@ -1066,7 +1067,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // تُعامل كدوسة الزر نفسه بنفس المعالج والالتقاط، وهدف تفاعلي
   // حقيقي (موبايل/حوار) يحتفظ بدوستة، وinert (بوز/قبل البدء) يُحترم.
   const onDocPointerDown167 = e => {
-    if (destroyed || !enabled || e.isTrusted === false || (e.button ?? 0) !== 0) return; /* r269 هندسي اصطناعي لا يسوق */
+    if (destroyed || !enabled || (e.isTrusted === false && !rescue326.has(e)) || (e.button ?? 0) !== 0) return; /* r343 إنقاذ هندسي معلّم كان ميتًا رغم المباشر شغال */ /* r269 هندسي اصطناعي لا يسوق */
     if (root.inert || root.closest?.('[inert]')) return;
     const t = e.target;
     if (t && root.contains?.(t)) return; // مسار الزر الطبيعي

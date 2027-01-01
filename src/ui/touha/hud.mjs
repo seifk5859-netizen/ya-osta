@@ -426,7 +426,10 @@ body:has(#touha-phone:not([hidden])) #touha-look-hint,body:has(#touha-phone:not(
 @media (max-width:640px) and (orientation:landscape) and (max-height:560px){body:has(#touha-phone:not(.tp-mounted):not([hidden])) #touha-drive,body:has(#touha-phone:not(.tp-mounted):not([hidden])) #wheelHud{visibility:hidden}} /* r337 لوحة 568x425 كانت تدفن العنقودين والقيادة شغالة تحتها */
 @media (min-width:641px) and (max-width:900px){#touha-offer,#touha-jobstrip,#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))}} /* r342 safe-area */ /* r337 تابلت 800: عرض/شريط/ملاحة/هدف/راديو كلهم top10 */
 @media (min-width:901px){#touha-drive{padding-left:calc(170px + env(safe-area-inset-left,0px))}body:has(#touha-phone:not(.tp-mounted):not([hidden])):has(#touha-offer:not([hidden])) #wheelHud{visibility:hidden}} /* r342 طارة كانت تدفن قبول/رفض البانر مع اللوحة */
-@media (min-width:641px) and (max-width:1024px){#objective{top:calc(64px + env(safe-area-inset-top,0px))!important}} /* r342 هدف تابلت كان يركب زر الراديو */ /* r337 عداد 148 كان يركب عنقود التوجيه 36px عند1024 */
+@media (min-width:641px) and (max-width:1024px){#objective{top:calc(64px + env(safe-area-inset-top,0px))!important}}
+@media (min-width:641px) and (max-width:900px){#objective{left:calc(50% + 74px)!important;max-width:min(520px,calc(100vw - 298px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important}} /* r343 هدف تابلت كان يركب زر اللوج ولوحة الفلوس */
+@media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){#touha-stamina{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;width:min(100px,28vw);height:8px}#wheelHud{width:64px!important;height:64px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}#handL{transform-origin:calc(50% + 24px) 50%}#handR{transform-origin:calc(50% - 24px) 50%}#touha-offer,#touha-jobstrip,#touha-nav{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r343 تعب 568 كان يقطع البانر وطارة 104 تدفن الحوار وعرض بلا خصم safe-area */
+@media (max-width:400px) and (max-height:480px) and (orientation:portrait){#wheelHud{display:none!important}} /* r343 حوار بورتريه قصير مدفون تحت الطارة */ /* r342 هدف تابلت كان يركب زر الراديو */ /* r337 عداد 148 كان يركب عنقود التوجيه 36px عند1024 */
 
 `;
 

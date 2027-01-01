@@ -391,7 +391,7 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stanceRun=hero269.gaitAngles(2.09,1).shinLX, swingRun=hero269.gaitAngles(5.59,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
 ok(aud.includes('duckForHorn269(true)') && aud.includes('RADIO_BUS_GAIN * Math.min(1, on269 ? 0.39 : 1') /* r324 داكينج نسبي */ && aud.includes('duckState280 ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
-ok(tch194.includes("e.isTrusted === false && !rescue326.delete(e)") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
+ok(tch194.includes("e.isTrusted === false && !rescue326.delete(e)") && tch194.includes('e.isTrusted === false && !rescue326.has(e)') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
 ok(wire229.includes('gQuote ?? gFare'), 'r269 taxi pickup fare quote not zero');
@@ -652,7 +652,7 @@ ok(aud.includes('gain: .24,') && aud.includes('priorityRoom(name === \'handbrake
 ok(hud184.includes('max(150px,calc(100dvh - 476px') && hud184.includes('padding-left:0') && hud184.includes('max(180px,min(calc(100vw - 366px'), 'r326 tablet panel floor, header padding, side banner floor');
 ok(aud.includes('hornHeldSince = 0; pendingHorn = 0; return stopHornInner()') && aud.includes('clearInterval(radioTimer); clearTimeout(radioTimer)'), 'r326 horn latch reset and radio timer cancelled in pause');
 ok(wire229.includes("typeof dt === 'string' && +dt === Infinity") && wire229.includes('saved01(game.battery)') && !wire229.includes('Math.min(game.familyNeed, Math.floor'), 'r326 sync/battery Infinity and familyPaid not clipped');
-ok(sw185.includes('Response.redirect(self.registration.scope, 302)') && sw185.includes("responseFits264(request.url, response)) return new Response('bad type'"), 'r326 SW scope redirect and content-type on serve');
+ok(sw185.includes('Response.redirect(self.registration.scope + url.search, 302)') && sw185.includes("responseFits264(request.url, response)) return new Response('bad type'"), 'r326 SW scope redirect and content-type on serve');
 
 // r330 فحوص سلوكية من عدسات الجولة
 { const ts=tch231.createTouchInput(); tch231.reduceTouchEvent(ts,{type:'down',control:'left',pointerId:1}); ts.wheel={value:-1,pointer:null,startX:0,startValue:-1,returning310:false};
@@ -766,6 +766,17 @@ ok(aud.includes('cancelScheduledValues') && aud.includes('r342 معاينة را
 ok(!sw185.includes('isStaleAsset') && sw185.includes('three unavailable offline'), 'r342 sw dead revalidate removed, three 504');
 ok(idx.includes('swInstallError') && idx.includes('upd342'), 'r342 sw install redundant surfaced and update throttled');
 
-assert.deepEqual(fails229, [], 'r342 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 405, 'r342 expected check count, deletion must not pass silently');
+// r343 فحوص سلوكية من 12 عدسة
+{ const st=phn231.createPhoneState({familyNeed:Infinity}); ok(st.familyNeed===1e9, 'r343 Infinity family need saturates 1e9 at creation'); }
+{ const st=phn231.createPhoneState(); st.activeJob={id:'J343',kind:'job',fare:10,stage:'Dropoff'}; const r=phn231.setJobStage(st,'pickup'); ok(st.activeJob.stage==='dropoff', 'r343 Dropoff case does not regress to pickup'); }
+{ const mv=await import('../src/ui/touha/movement.mjs'); const st=mv.createHeroState(); const t0=Date.now(); mv.stepHero(st,{x:1,z:0},1/60,[{x:0,z:0,r:1e308}]); ok(Date.now()-t0<2000, 'r343 huge circle collider does not hang stepHero'); }
+{ const hero=await import('../src/ui/touha/hero.mjs'); const a=hero.gaitAngles(1.2,1,0); ok(a.hipsY===0.94 && a.chestX===0 && a.footLX===0, 'r343 gait amp0 is true standing'); const d=hero.driveAngles(1,0,{}); ok(d.reachErrorIn<0.02 && d.reachErrorOut<0.02, 'r343 drive hands reach rim at full lock'); }
+{ const g=await import('../src/ui/touha/grips.mjs'); const ik=g.solveArmIK3D({x:0,y:0,z:0},{x:0,y:0.3448,z:0.2028},{x:0,y:0.8619,z:0.5071}); ok(Number.isFinite(ik.elbow.x+ik.elbow.y+ik.elbow.z), 'r343 elbow fallback no NaN'); const sg=g.createSteeringGrip({center:{z:-0.35}}); ok(sg.setGeometry({}).center.y===1.33, 'r343 partial steering center merges defaults'); }
+{ const tab=await import('../src/ui/touha/tab-owner.mjs'); ok(tab.saveDivergedFromLoaded({a:1,b:{c:2,d:3}},{b:{d:3,c:2},a:1},'x')===false, 'r343 save key order does not force reload'); }
+ok(aud.includes("tag: 'horn'") && aud.includes("tag: 'crash'") && aud.includes('soft: !!soft343'), 'r343 voice cap tags actually wired');
+ok(idx.includes('build r346-touha') && sw185.includes('r346-touha-2027-01-01'), 'r346 build stamps agree');
+{ const im=idx.indexOf('type="importmap"'), mp=idx.indexOf('rel="modulepreload"'); ok(im>=0 && mp>im, 'r343 importmap exists before modulepreload'); }
+
+assert.deepEqual(fails229, [], 'r343 failed checks: ' + fails229.join(' | '));
+assert.equal(n, 416, 'r343 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

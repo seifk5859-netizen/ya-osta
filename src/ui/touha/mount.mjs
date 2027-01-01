@@ -392,7 +392,7 @@ export function mountTouhaSlice(opts = {}) {
   return {
     ok: true, reason: null, touch: touchOk ? touch : null, touha, heroCtl, touchWarning, legacyWarning, // r82 تكافؤ شكل نجاح/fallback
     get phoneOpen() { return !!touha.phone?.open; }, get phone() { return touha.phone ?? null; }, closePhone: () => destroyed ? false : (touha.hud?.closePhone?.() ?? false), /* r310 delegations بعد destroy كانت تحرّك HUD ميتًا */ get paused() { return paused; }, get hostPaused() { return hostPaused; }, /* r291 المضيف يقفل الموبايل بنداء مباشر لا حدث اصطناعي */ // r69 المضيف يقرأ slice.phone فعلًا: why/fareCap/comfort كانت ميتة
-    get input() { return !destroyed && touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, /* r337 إدخال كان يعيش بعد destroy مع لمس متبنى */ // استطلاع بدل callbacks: المضيف يبوّب كيبورده من حلقته
+    get input() { return !destroyed && !hostStale332 && touchOk ? (safe(() => touch.input?.()) ?? null) : null; }, /* r343 استطلاع إدخال stale كان يسوق المضيف */ /* r337 إدخال كان يعيش بعد destroy مع لمس متبنى */ // استطلاع بدل callbacks: المضيف يبوّب كيبورده من حلقته
     // نداء فريم واحد عند المضيف. mode/carry: نزول/ركوب وحمل (رفض hands_full يرجع
     // مرة واحدة لا يحجب نتيجة البطل كل فريم)، interact/nav كل فريم، hero لخطوة البطل.
     frame(f = {}) {
