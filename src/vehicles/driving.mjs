@@ -317,14 +317,24 @@ function substep(v, input, dt) {
     const launchCap = clamp(0.8 + hpPerTon * 0.023, 1.8, 3.2) * powerFactors;
     pedalAccel = Math.min((driveThrottle * powerW) / (effMass * Math.max(v.speed, 4)),
       driveThrottle * launchCap, gripAccel * 0.75);
-    // Intent only while rolling back: throttle there reads as
-    // opposing brake below, never as forward drive accel, but
-    // its size still counts against the creep floor so a firm
-    // pedal gets no idle-torque top-up on top of that brake.
-    if (v.speed >= 0) accel += pedalAccel;
+    // Drive torque acts whatever the sign of speed (this slice):
+    // throttle while rolling back used to add no drive accel and
+    // instead read as an opposing brake below at full brake-pedal
+    // strength (throttle * brakeMps2), so a 0.02 pedal pinned a
+    // healthy taxi on a 6% grade and 0.03 pinned a sick one
+    // (130C+wear1) on 5%, grades creep alone rolls back on at
+    // -9.52/-9.10 km/h — a whisper of gas held the car like a
+    // brake pedal. Now the pedal's own torque is the whole
+    // arresting force, counted once: light pedals roll back
+    // where their torque cannot hold, firm pedals still stop
+    // the rollback and pull away. Its size still counts against
+    // the creep floor below, so a firm pedal gets no idle-torque
+    // top-up. Reverse while rolling forward stays a brake: in
+    // the host S is the brake pedal, W never was.
+    accel += pedalAccel;
   }
-  // Reverse drive only at or below zero, mirroring forward drive's
-  // speed >= 0: at speed <= 0.5 it stacked on the opposing-pedal
+  // Reverse drive only at or below zero: at speed <= 0.5 it
+  // stacked on the opposing-pedal
   // braking below, so full reverse while creeping forward at
   // 0.5 m/s decelerated at 9.82 m/s2 — past the 8.34 grip limit and
   // harder than the brake pedal alone (7.62). The unified brake
@@ -538,24 +548,21 @@ function substep(v, input, dt) {
     // pedalAccel is added, so total drive is
     // max(pedal, creep) at speed >= 0, monotonic in throttle,
     // and a firm pedal is bit-identical to before. Rolling
-    // back in the fade band pedalAccel is intent only (the
-    // throttle itself reads as opposing brake below) and
-    // still counts against the top-up. Declared open from
-    // review: that opposing-brake pin plus the floor can hold
-    // a grade creepHealth says a sick car must roll back on
-    // (130C+wear1 on 5%: throttle 0 pinned at 0 where creep
-    // alone rolls -9.10 km/h; healthy 6% pins at throttle
-    // 0.02) — unreachable in the current host, whose throttle
-    // is binary, and the next slice's candidate.
+    // back in the fade band pedalAccel is real drive torque
+    // now (above) and still counts against the top-up, so
+    // total forward torque stays max(pedal, creep), counted
+    // once — the grade pin this comment used to declare open
+    // (opposing-brake pin holding a sick car on 5% at
+    // throttle 0.03) is the slice that removed that brake.
     // Brake/handbrake/creepHold/reverse/manual still cut
     // stall whole above, so the floor never pushes against a
     // held brake or a pedestrian hold.
     const creepDrive = clamp(v.creepRamp * creepFull - slopeAccel, 0, creepFull);
     accel += Math.max(0, creepDrive - pedalAccel);
   }
-  // Opposing pedal brakes first, then drives: S/reverse at speed is how a
-  // player stops, and throttle while rolling backwards stops the rollback
-  // before pulling away. That braking is applied once, below, together
+  // Opposing S/reverse brakes first, then drives: S at speed is how a
+  // player stops. Throttle while rolling backwards is drive torque
+  // only (above), never a brake. That braking is applied once, below, together
   // with the brake pedal and handbrake — see the unified brake there.
   // Slope (bridge ramps, garage exits): grade is rise/run, + = uphill in the
   // direction of travel. A held brake holds the car on the slope instead of
@@ -688,9 +695,15 @@ function substep(v, input, dt) {
      (startSpeed < 0 && rawReverse === 0))
     ? Math.min(1.4, Math.min(0.9, 0.25 + speedAbs * 0.02) *
         gearFactor * idleFade * (p.mass_kg / effMass)) : 0;
+  // No throttle-alone term here: W while rolling back is drive
+  // torque only (above), never a brake pedal — see the grade-pin
+  // fix there. Both pedals together still brake to a hold in
+  // either direction (review catch: without this, W+S rolling
+  // back ran away to the -4.2 cap, drive cancelled and nothing
+  // braking); that is the S pedal braking, not W.
   const brakePedal = Math.max(brake,
     rawReverse > 0 && startSpeed > 0 ? rawReverse : 0,
-    rawThrottle > 0 && startSpeed < 0 ? rawThrottle : 0,
+    bothPedals ? 1 : 0,
     handbrake ? 0.7 : 0);
   const brakeRate = Math.max(brakePedal * brakeMps2, engineBrake);
   if (brakeRate > 0 && v.speed !== 0 && !holding) {
