@@ -746,7 +746,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     const ss = clampSens(partial.steerSensitivity); if (ss !== null) touchSettings.steerSensitivity = ss;
     const ls = clampSens(partial.lookSensitivity); if (ls !== null) { touchSettings.lookSensitivity = ls; lookSens = ls; }
     if (['auto','manual'].includes(partial.gearbox) && partial.gearbox !== touchSettings.gearbox) { touchSettings.gearbox = partial.gearbox;
-      const dead220 = [...(state.held.clutch ?? []), ...(state.edge.gearUp ?? []), ...(state.edge.gearDown ?? [])]; // r220 المسح كان قبل الجمع فالحلقة تجمع من Sets فارغة وإصبع الدبرياش ينزلق لفرامل اليد بعد تبديل الفتيس
+      const dead220 = [...(state.held.clutch ?? []), ...(state.edge.gearUp ?? []), ...(state.edge.gearDown ?? []), ...(state.slideEdge.gearUp ?? []), ...(state.slideEdge.gearDown ?? [])]; /* r352 إصبع slideEdge غيار كان يسوق بالانزلاق بعد تبديل الفتيس */ // r220 المسح كان قبل الجمع فالحلقة تجمع من Sets فارغة وإصبع الدبرياش ينزلق لفرامل اليد بعد تبديل الفتيس
       state.held.clutch.clear(); state.edge.gearUp.clear(); state.edge.gearDown.clear(); state.slideEdge.gearUp.clear(); state.slideEdge.gearDown.clear(); // r85 دبرياش مخفي ممسوك وانزلاق إزاحة تخطيط يطلق غيارًا بلا دوسة
       if (!(state.deadUntilUp208 instanceof Set)) state.deadUntilUp208 = new Set(); for (const pid of dead220) state.deadUntilUp208.add(pid); applyMode(); emit(); } /* r219 تبديل فتيس بلا emit كان يعلق دبرياش المضيف، وإصبع غيار قديم يفعل الجديد بالانزلاق */ // أزرار مانويل تظهر/تختفي فورًا // r85 نفس القيمة لا applyMode: مزامنة كل فريم كانت تمسح كابشن «رجوع»
     if (touchSettings.buttonScale !== appliedScale) { try { root.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); doc.documentElement?.style?.setProperty?.('--td-scale', String(touchSettings.buttonScale)); appliedScale = touchSettings.buttonScale; } catch {} } // مقياس على الجذر: حوار/تعب/لوحة موبايل تتحرك مع العنقود المكبر
@@ -899,7 +899,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (edgeWas && type === 'up') flash(kind); // دوسة خاطفة تترك أثرًا بعد الرفع، بلا إعادة إطلاق
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
-      if (destroyed || !enabled || root.inert || root.closest?.('[inert]')) return; /* r349 inert كان محترمًا عند الدوسة بس فالانزلاق يسوق ورا الاستراحة */
+      if (destroyed || !enabled) return; if (root.inert || root.closest?.('[inert]')) { const pid351 = e.pointerId ?? 0; if (e.isTrusted !== false && state.active.has(pid351)) { reduce('up', pid351, kind); emit(); } return; } /* r352 inert كان يجمّد الانزلاق والدواسة تسوق عبر input() */ /* r349 */
       if (e.isTrusted === false && !rescue326.delete(e)) return; /* r332 علامة إنقاذ كانت قابلة لإعادة الإرسال فتدوس الزر تاني بلا إصبع: تستهلك مرة واحدة */ /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted && state.active.has(e.pointerId ?? 0)) { reduce('up', e.pointerId ?? 0, kind); emit(); } return; } /* r241 رفع ماوس ضائع بره النافذة كان يعلّق البنزين؛ حدث حقيقي بلا ضغط = تحرير، والاصطناعي متجاهَل */ /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
@@ -963,14 +963,14 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       reduce('up', 'kbd:' + e.key, kind); emit(); });
     // نقل التركيز أثناء ضغط مسافة/Enter: keyup بيروح لعنصر تاني فالبنزين يعلق.
     // فقدان تركيز الزر يحرر ضغطة الكيبورد بتاعته فورًا.
-    b.addEventListener('blur', () => { if (destroyed) return;
+    b.addEventListener('blur', e => { if (destroyed || e?.isTrusted === false) return; /* r352 */
       const bk = state.held[kind] ?? state.edge[kind]; const had = bk?.has('kbd: ') || bk?.has('kbd:Enter');
       reduce('up', 'kbd: ', kind); reduce('up', 'kbd:Enter', kind); if (had) emit(); }); // بلا تغيير = بلا emit
     btns[kind] = b; btnHandlers[kind] = handler; btnList.push([kind, b, HOLD.includes(kind)]);
     rows[cluster][row].appendChild(b); // توجيه يسار، دواسات يمين تحت في الركن (direction:ltr)
   });
   let destroyed = false;
-  const onBlur = () => { startX.clear(); lastHit.clear(); greyInteractPids.clear(); /* r224 إصبع تفاعل رمادي قديم كان يطلق تفاعلًا ثانيًا */ endLook('blur'); reduce('blur', 0, null); emit(); };
+  const onBlur = e => { if (e && e.isTrusted === false) return; /* r352 blur مصنّع كان يقتل دواسة حقيقية */ startX.clear(); lastHit.clear(); greyInteractPids.clear(); /* r224 إصبع تفاعل رمادي قديم كان يطلق تفاعلًا ثانيًا */ endLook('blur'); reduce('blur', 0, null); emit(); };
   const onVis = () => { if (doc.hidden) { startX.clear(); lastHit.clear(); greyInteractPids.clear(); /* r231 إصبع رمادي نجا من إخفاء/بوز فأطلق تفاعلًا ثانيًا بلا دوسة */ endLook('hidden'); reduce('hidden', 0, null); emit(); } };
   const onKeyUp = e => { if (e.isTrusted === false) return; if (destroyed || (e.key !== ' ' && e.key !== 'Enter')) return;
     const had = anyPointer(state, 'kbd:' + e.key);
@@ -1032,7 +1032,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if (destroyed || !enabled || e.isTrusted === false || root.inert || root.closest?.('[inert]')) { if (type === 'move' && lookState.pointer !== null) { lookState.lastX = e.clientX; lookState.lastY = e.clientY; } return; } /* r349 إصبع نظر نازل قبل البوز كان يكمل تدوير الكاميرا وراها؛ المرساة تتحدث بلا قفزة عند الرجوع */ /* r285 نظر اصطناعي كان يدير الكاميرا ويقتل سحبًا حقيقيًا */
       if (type === 'move' && e.isTrusted !== false && e.pointerType && e.pointerType !== 'touch' && e.buttons === 0) /* r242 حركة نظر اصطناعية كانت تقتل سحبًا حقيقيًا */ { if (lookState.pointer !== null && lookState.pointerType !== 'touch') endLook('reset'); return; } // r68 مرور ماوس على جهاز هجين لا يقتل سحب نظر بالإصبع // r67 إفلات ضائع بره النافذة: up بـpid صفر كان يُرفض فيموت النظر // ماوس/قلم بلا ضغط لا يدير الكاميرا
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60)) return; /* r252 راحة يد كانت تصبح مؤشر النظر وتدير الكاميرا */
-      if (type === 'down' && ((e.button ?? 0) !== 0 || state.active.has(e.pointerId ?? 0))) return; // إصبع زر لا يتحول نظر
+      if (type === 'down' && (e.button ?? 0) !== 0) return; if (type === 'down') { const pid351 = e.pointerId ?? 0; if (state.active.has(pid351)) { reduce('up', pid351, 'gas'); startX.delete(pid351); lastHit.delete(pid351); greyInteractPids.delete(pid351); emit(); } if (state.wheel?.pointer != null && String(state.wheel.pointer) === String(pid351)) { state.wheel.pointer = null; state.wheel.returning310 = true; } } /* r352 دوسة نظر بنفس pid بعد رفع ضائع: بنزين عالق ونظر ميت وطارة مجمّدة */ // إصبع زر لا يتحول نظر
       if (type === 'down') { try { lookEl.setPointerCapture?.(e.pointerId); } catch {} e.preventDefault?.(); } // لا أحداث ماوس توافقية شبحية بعد لمسة النظر
       const coalesced = type === 'move' && e.getCoalescedEvents ? (() => { try { const c = e.getCoalescedEvents(); return c && c.length > 1 ? c : null; } catch { return null; } })() : null; // r69 سحبة سريعة لا تفقد دورانها لقص 160px
       if (coalesced) { for (const ce of coalesced) { lookEv.type = type; lookEv.pointerId = e.pointerId ?? 0; lookEv.x = ce.clientX; lookEv.y = ce.clientY; lookEv.pointerType = e.pointerType ?? null;

@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r351-shahd-2027-01-01'; /* r351 شهد فوق تامر وr350 */ /* r350 شهد فوق توحة r349 */ /* r349 توحة فوق 2a22b38: كاش جزئي يتحذف وonly-if-cached لا يروح شبكة و204/205 نجاح بلا جسم وعمال precache يقفون عند موت التثبيت */ /* r348 شهد فوق تامر وr347 شهد */ /* r347 شهد فوق r346 توحة */ /* r346 توحة فوق r345 شهد */ /* r344 شهد فوق r343 شهد */ /* r343 شهد فوق r342 توحة */ /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
+const BUILD = 'r352-touha-2027-01-01'; /* r352 توحة فوق af5f33a: ‏204 لا تُختم فارغة وput اختياري best-effort وcacheOk لا يحيي كاشًا محذوفًا وonly-if-cached يمر لكاش HTTP */ /* r349 توحة فوق 2a22b38: كاش جزئي يتحذف وonly-if-cached لا يروح شبكة و204/205 نجاح بلا جسم وعمال precache يقفون عند موت التثبيت */ /* r348 شهد فوق تامر وr347 شهد */ /* r347 شهد فوق r346 توحة */ /* r346 توحة فوق r345 شهد */ /* r344 شهد فوق r343 شهد */ /* r343 شهد فوق r342 توحة */ /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -109,7 +109,7 @@ async function matchCurrent(key) { /* r300 caches.open كان يعيد إنشا�
 // الحفظ في الخلفية عبر waitUntil حتى لا يقتل المتصفح الـSW قبل اكتماله،
 // ورد غير ok لا يدخل الكاش أبدًا.
 function responseFits264(key, response) { /* r264 قبول ok بس كان يخزن HTML مكان JS/JSON/صورة */
-  if (!response || !response.ok) return false;
+  if (!response || !response.ok || response.status === 204 || response.status === 205) return false; /* r352 204 بنوع JS كانت تُختم موديولًا فارغًا في precache */
   const ct264 = (response.headers?.get?.('content-type') || '').toLowerCase();
   const url264 = typeof key === 'string' ? key : (key?.url || '');
   if (!ct264) return false; /* r269 غياب النوع كان يقبل أي جسم مكان أصل */
@@ -123,7 +123,7 @@ function responseFits264(key, response) { /* r264 قبول ok بس كان يخز
 function cacheOk(event, key, response) {
   if (!responseFits264(key, response)) return;
   const copy = response.clone();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {}));
+  event.waitUntil(caches.has(CACHE).then((has351) => has351 ? caches.open(CACHE).then((cache) => cache.put(key, copy)) : undefined).catch(() => {})); /* r352 cacheOk كان يعيد إحياء كاش محذوف بملف وحيد */
 }
 
 
@@ -138,12 +138,12 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
   if (cached) return cached;
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
-    if (response.status === 204 || response.status === 205) return response; /* r349 204/205 نجاح بلا جسم كان يتحول صفحة أوفلاين كاذبة */
+    /* r352 204 على تنقّل/كود جسم فارغ: يسقط للاحتياطي/الأوفلاين لا صفحة فارغة */
     if (!response.ok || !responseFits264(cacheKey, response)) throw new Error('http/type ' + response.status); /* r300 رد HTML مكان كود لا يتقدم */ /* r242 رد 404/500 عابر كان يُرجع كما هو فيموت التحميل بلا محاولة أخيرة */
     /* r330 شفاء ذاتي: ملف CORE اختياري فشل وقت التثبيت كان غائبًا من كاش البناء للأبد؛ نجاح جلب نفس URL داخل CORE يخزنه في كاش البناء الحالي فقط */ try { const rel330 = typeof cacheKey === 'string' ? cacheKey : '.' + new URL(cacheKey.url).pathname.slice(new URL(self.registration.scope).pathname.length - 1); if (CORE.includes(rel330)) cacheOk(event, rel330, response); } catch {}
     return response;
   } catch (err) {
-    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (last247.status === 204 || last247.status === 205) return last247; /* r349 */ if (!last247.ok || (request.mode !== 'navigate' && !responseFits264(cacheKey, last247))) { /* r300 احتياطي بنوع غلط لا يتقدم مكان موديول */ if (request.mode === 'navigate') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); } return last247; } /* r256 تنقل 404/500 كان نصًا خامًا لا صفحة أوفلاين عربية */ catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
+    try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); /* r352 */ if (!last247.ok || (request.mode !== 'navigate' && !responseFits264(cacheKey, last247))) { /* r300 احتياطي بنوع غلط لا يتقدم مكان موديول */ if (request.mode === 'navigate') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); } return last247; } /* r256 تنقل 404/500 كان نصًا خامًا لا صفحة أوفلاين عربية */ catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
   }
 }
 
@@ -158,7 +158,7 @@ self.addEventListener('install', (event) => {
     { const idx269 = fetched.find(([u]) => u === './index.html'); const txt269 = idx269 ? await idx269[1].clone().text().catch(() => '') : ''; if (!txt269.includes("BUILD_STAMP = 'build " + BUILD.replace(/-\d{4}-\d{2}-\d{2}$/, '') + ' ·') /* r280 قنبلة 2027: بحث سنة ثابتة يرجع -1 في أول بناء 2027 فيفشل كل install بصمت وتتوقف التحديثات */) throw new Error('precache build mismatch: ' + BUILD); } /* r269 لقطة مخلوطة لا تتختم: index لازم يحمل رقم البناء نفسه */
     const cache = await caches.open(CACHE);
     try {
-      await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));
+      await Promise.all(fetched.filter(([url]) => !OPTIONAL217.test(url)).map(([url, response]) => cache.put(url, response))); await Promise.all(fetched.filter(([url]) => OPTIONAL217.test(url)).map(([url, response]) => cache.put(url, response).catch(() => {}))); /* r352 فشل put اختياري كان يقتل install كله */
     } catch (err) {
       await caches.delete(CACHE).catch(() => {}); /* r349 فشل put كان يترك كاشًا جزئيًا يقفل التحديث بالحصّة؛ الجديد بس يتحذف لا الحي */
       throw err;
@@ -183,7 +183,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || request.headers.has('range')) return; if (request.cache === 'only-if-cached') { event.respondWith(matchCurrent(request).then(hit349 => hit349 || new Response('', { status: 504, statusText: 'only-if-cached miss' }))); return; } /* r349 only-if-cached بنفس الأصل كان يخرج للشبكة */
+  if (request.method !== 'GET' || request.headers.has('range')) return; if (request.cache === 'only-if-cached') { event.respondWith(matchCurrent(request).then(hit349 => hit349 || fetch(request))); /* r352 only-if-cached كان يخطف كاش HTTP بـ504 مصنّعة */ return; } /* r349 only-if-cached بنفس الأصل كان يخرج للشبكة */
   const url = new URL(request.url);
 
   // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش.
@@ -203,8 +203,7 @@ self.addEventListener('fetch', (event) => {
       const cached = await matchCurrent(request);
       if (cached) return cached;
       try { const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'no-cache');
-      if (response.status === 204 || response.status === 205) return response; /* r349 */
-      if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML بوابة كان يقدم مكان Three رغم منع تخزينه */ cacheOk(event, request, response);
+      if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r352 204 مكان Three موديول فارغ */ /* r326 HTML بوابة كان يقدم مكان Three رغم منع تخزينه */ cacheOk(event, request, response);
       return response; } catch { return new Response('three unavailable offline', { status: 504 }); } /* r342 مسار Three كان يرفض بخطأ شبكة خام بلا 504 صريح */
     })());
     return;

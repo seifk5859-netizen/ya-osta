@@ -79,7 +79,7 @@ export function createHeroController(opts = {}) {
   apply();
   function syncPhoneInner(phone) { // كل فريم من touha.phone: موت بطارية/غلق خارجي يُلقط بلا انتظار callback
     if (destroyed || !phone || typeof phone !== 'object') return false;
-    const open = hostBool(safe(() => phone.open)) && safe(() => !batteryDead(phone)) === true; // بطارية getter رامٍ = ميتة لا استثناء للمضيف // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
+    const open = hostBool(safe(() => phone.open)) && safe(() => !batteryDead(phone)) === true && !(strap && carry !== 'none'); /* r352 مزامنة موبايل كانت تتجاوز بوابة hands_full */ // بطارية getter رامٍ = ميتة لا استثناء للمضيف // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
     if (open) { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} } // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله // r68 لاتش جري لا يبعث وحده بعد قفل الموبايل

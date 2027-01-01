@@ -165,7 +165,7 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
 
 /* زوايا المشي/الجري: phase طور الخطوة، run 0..1. طول الخطوة بيكبر
    مع الجري والركبة بتنثني أكتر في التأرجح، والدراعات عكس الرجلين. */
-export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.isFinite(amp) ? Math.min(1, Math.max(0, amp)) : 1; /* r310 سعة مشية من طول الخطوة الفعلي */
+export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = amp === undefined ? 1 : Number.isFinite(amp) ? Math.min(1, Math.max(0, amp)) : 0; /* r352 amp=NaN كان سعة كاملة */ /* r310 سعة مشية من طول الخطوة الفعلي */
   const r = clamp(run, 0, 1), p = Number.isFinite(phase) ? phase : 0;
   const s = Math.sin(p), c = Math.cos(p);
   const thighAmp = (0.367 + 0.383 * r + 0.133 * r * r) * amp310, /* r342 سعة فخذ تطابق خطوة movement */ armAmp = lerp(0.34, 0.62, r) * amp310;
@@ -259,7 +259,7 @@ export function poseHeroGait(hero, phase = 0, run = 0, amp = 1) {
   b.upperArmL.rotation.x = a.upperArmLX; b.upperArmL.rotation.z = a.upperArmLZ;
   b.upperArmR.rotation.x = a.upperArmRX; b.upperArmR.rotation.z = a.upperArmRZ;
   b.forearmL.rotation.x = a.forearmLX; b.forearmR.rotation.x = a.forearmRX;
-  { const sw300 = Math.sin(phase || 0); const curl300 = base => [[base,base*0.8,base*0.55],[base*1.08,base*0.88,base*0.6],[base*1.15,base*0.95,base*0.65],[base*1.35,base*1.1,base*0.75]]; /* r300 أصابع مفرودة تمامًا أثناء المشي/الجري */
+  { const sw300 = Math.sin(Number.isFinite(phase) ? phase : 0); /* r352 طور Infinity كان NaN في أصابع اليدين */ const curl300 = base => [[base,base*0.8,base*0.55],[base*1.08,base*0.88,base*0.6],[base*1.15,base*0.95,base*0.65],[base*1.35,base*1.1,base*0.75]]; /* r300 أصابع مفرودة تمامًا أثناء المشي/الجري */
     curlHand(b, 'L', curl300(0.34 + 0.10 * Math.max(0, sw300)), [0.22,0.28,0.16]);
     curlHand(b, 'R', curl300(0.34 + 0.10 * Math.max(0, -sw300)), [0.22,0.28,0.16]); }
   return a;

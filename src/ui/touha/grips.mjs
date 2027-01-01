@@ -531,14 +531,14 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
   const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
   const thumbAngle = wrap(Math.PI / 2 + a); // إبهامان لأعلى معًا ويدوران مع الطارة، لا متعاكسان
   return {
-    left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle) && Number.isFinite(center?.x) && Number.isFinite(center?.y) && Math.abs(wheelAngle) <= Math.PI * 4, /* r337 مركز NaN كان onRim=true */ // زاوية فاسدة: onRim كاذبة لا true
+    left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle) && Number.isFinite(center?.x) && Number.isFinite(center?.y) && Math.abs(center.x) <= 1e4 && Math.abs(center.y) <= 1e4 && Math.abs(wheelAngle) <= Math.PI * 4, /* r352 */ /* r337 مركز NaN كان onRim=true */ // زاوية فاسدة: onRim كاذبة لا true
     leftAngle: wrap(Math.PI + a), rightAngle: a,
     leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
     leftFrame: { palm: left, palmProjection: { ...left }, wrist: { ...left }, wristOffset: 0.08, /* r342 wrist هنا إسقاط كف لا رسغ فعلي: مضيف 3D يضيف wristOffset على محور الطارة */ wristAxis: 'wheel-normal', /* r300 رسغ 2D كان مزاحًا شعاعيًا جوه فتحة الطارة عكس تعليقه: الإسقاط = الكف والمقدار على محور الطارة يضيفه مضيف 3D */ /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
       thumbAngle, palmAngle: wrap(Math.PI + a + Math.PI), side: -1 },
     rightFrame: { palm: right, palmProjection: { ...right }, wrist: { ...right }, wristOffset: 0.08, wristAxis: 'wheel-normal',
       thumbAngle, palmAngle: wrap(a + Math.PI), side: 1 },
-    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2, // لفة كاملة ترجع 9 و3: لا إعادة مسك بلا سبب
+    needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2 || !(Number.isFinite(center?.x) && Number.isFinite(center?.y) && Math.abs(center.x) <= 1e4 && Math.abs(center.y) <= 1e4 && Math.abs(wheelAngle) <= Math.PI * 4), /* r352 onRim=false بلا needsRegrip عند 4π ومركز مقصوص كان onRim=true */
   };
 }
 
@@ -871,7 +871,7 @@ export function keyGrip(pinchCenter, opts = {}) {
   const squeeze = 0.06 * Math.abs(turn) * seatK;
   for (const k of ['thumb', 'index', 'middle']) pose[k] = Math.min(0.55, pose[k] + squeeze);
   pose.wrist = 0.10 - 0.15 * turn * seatK;
-  pose.wristDeviation = Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, side * (0.18 + 0.22 * turn * seatK))); /* r250 مفتاح اليد اليسرى كان بنفس انحراف/دوران اليمنى بلا عكس تشريحي */
+  pose.wristDeviation = side * Math.min(JOINT_LIMITS.wristDeviationUlnar, Math.max(JOINT_LIMITS.wristDeviationRadial, 0.18 + 0.22 * turn * seatK)); /* r352 قصّ بعد المرآة كان يفقد يسار 0.05راديان */ /* r250 مفتاح اليد اليسرى كان بنفس انحراف/دوران اليمنى بلا عكس تشريحي */
   return { ok: [pinchCenter?.x, pinchCenter?.y, pinchCenter?.z].every(v => Number.isFinite(v) && Math.abs(v) <= 1e4),
     pinchCenter: C, wrist, palm: C, theta, needsRegrip: Math.abs(turnRaw) > 1, forearmRotation: side * 0.75 * theta,
     handFrame: { wrist, palm: C, handDir: F, palmNormal: P, fingerDir: F, thumbDir: T },

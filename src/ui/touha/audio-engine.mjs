@@ -45,7 +45,7 @@ export function createAudioEngine(opts = {}) {
   let hornNode = null, hornWatch = null, hornCapped = false, hornWant = false, hornHeldSince = 0, ambTailUntil = 0, ambRetry205 = null, fading = 0, hornPulse = 0, hornPulseUntil = 0, pendingHorn = 0; // ختم زمني بصلاحية 1.5ث // تلاشي محسوب في السقف ولو active اتخصم // لاتش سقف: نداء كل فريم لا يعيد كلاكس عالق // كلاكس مستمر: عقدة واحدة طول الضغط // عقدة موتور واحدة + watchdog ضد زنّ الخلفية
   let visHandler242 = null; // r242 مستمع إخفاء لكل نسخة محرك
   let lastToneStop = null;
-  let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, curTag = null, ambTimer = null, radioStatic = null, footSide = 1;
+  let radioStation = 'off', radioTimer = null, radioStep = 0, radioPaused = false, radioResume351 = false, /* r352 استئناف راديو يحفظ خطوته بلا وشوشة تنقّل */ curTag = null, ambTimer = null, radioStatic = null, footSide = 1;
   let passengerVoiceUntil310 = 0; let passengerDuckTimer314 = null; let radioBus = null, radioTuneUntil = 0, radioNotes = 0; const RADIO_BUS_GAIN = AUDIO_LEVELS.radioBus; // r226 راديو 0.5 لا ينافس الموتور
   const lastAt = { horn: -9, notify: -9, cash: -9, step: -9, door: -9, doorOpen: -9, doorClose: -9, sfx: -9, traffic: -9, brake: -9, starter: -9 }; // خنق ضد التكديس والقص
   let level = (!(typeof volume === 'number' || (typeof volume === 'string' && volume.trim() !== '')) || Number.isNaN(+volume)) ? 0.8 : clamp01(volume); // true/null/نص فارغ فاسد لا يصمّت اللعبة
@@ -91,7 +91,7 @@ export function createAudioEngine(opts = {}) {
       if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } if (ambTimer) { clearTimeout(ambTimer); ambTimer = null; } if (ambRetry205) { clearTimeout(ambRetry205); ambRetry205 = null; } if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } radioStatic = null; /* r250 إعادة فتح بعد إغلاق خارجي كانت تسرّب مؤقّتات وتقتل الوشوشة للأبد */ // مؤقّت سياق ميت لا يقتل كلاكس السياق الجديد
       for (const k in lastAt) lastAt[k] = -9; // أختام خنق السياق القديم لا تصمّت الجديد
       { const mine = ctx; try { mine.addEventListener?.('statechange', () => { if (mine !== ctx) return; unlocked = ctx?.state === 'running'; if (!unlocked) { hornWant = false; hornCapped = false; hornHeldSince = 0; pendingHorn = 0; stopHornInner(); /* r343 لاتش سقف كان يعدي المقاطعة فيقتل أول ضغطة بعد الرجوع */ /* r326 مقاطعة سياق>10ث كانت تقتل كلاكس الرجوع عكس التعليق */ stopTransients(); } else { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (pendingHorn) { const fresh = Date.now() - pendingHorn < 1500; pendingHorn = 0; if (fresh) api.horn(); } if (hornWant && !hornNode && !hornCapped) setHorn(true); } }); } catch {} } // r73 مقاطعة مكالمة تصفّر رغبة الكلاكس: صوبع اترفع أثناءها لا يزن بعد الرجوع، وفريم المضيف يعيد التأكيد لو لسه ممسوك
-      try { if (visHandler242) globalThis.document?.removeEventListener?.('visibilitychange', visHandler242); visHandler242 = () => { if (globalThis.document.hidden) { hornWant = false; hornCapped = false; hornHeldSince = 0; stopHornInner(); /* r343 */ /* r326 إخفاء طويل لا يورث سقف كلاكس */ stopTransients(); stopEngine(); stopAmbienceInner(); if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } } else { if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); if (radioStation !== 'off' && !radioTimer && !radioPaused) { const st302 = radioStation; radioStation = 'off'; try { api.setRadio(st302); } catch {} } } }; /* r302 راديو كان يموت للأبد بعد إخفاء/إظهار التبويب: مؤقته يُقتل عند الإخفاء ولا يُبنى عند الإظهار فمحطة مختارة صامتة لحد تبديلها يدويًا */ /* r300 إخفاء التبويب كان يسيب موتور وأجواء وراديو يرنوا للأبد */ globalThis.document?.addEventListener?.('visibilitychange', visHandler242); } catch {} /* r242 مستمع إخفاء عالمي كان مربوطًا بأول محرك للأبد فإعادة التركيب بلا حماية */ /* r219 أحداث عالقة في تبويب مخفي: مؤقتات مخنوقة وAudioContext شغال */ master = ctx.createGain();
+      try { if (visHandler242) globalThis.document?.removeEventListener?.('visibilitychange', visHandler242); visHandler242 = () => { if (globalThis.document.hidden) { hornWant = false; hornCapped = false; hornHeldSince = 0; stopHornInner(); /* r343 */ /* r326 إخفاء طويل لا يورث سقف كلاكس */ stopTransients(); stopEngine(); stopAmbienceInner(); if (radioTimer) { clearInterval(radioTimer); radioTimer = null; } } else { if (ambienceLevel > 0.01 && !muted && level > 0) setAmbienceInner(ambienceLevel); if (radioStation !== 'off' && !radioTimer && !radioPaused) { const st302 = radioStation; radioStation = 'off'; radioResume351 = true; try { api.setRadio(st302); } catch {} } /* r352 إظهار تبويب يكمل الجملة */ } }; /* r302 راديو كان يموت للأبد بعد إخفاء/إظهار التبويب: مؤقته يُقتل عند الإخفاء ولا يُبنى عند الإظهار فمحطة مختارة صامتة لحد تبديلها يدويًا */ /* r300 إخفاء التبويب كان يسيب موتور وأجواء وراديو يرنوا للأبد */ globalThis.document?.addEventListener?.('visibilitychange', visHandler242); } catch {} /* r242 مستمع إخفاء عالمي كان مربوطًا بأول محرك للأبد فإعادة التركيب بلا حماية */ /* r219 أحداث عالقة في تبويب مخفي: مؤقتات مخنوقة وAudioContext شغال */ master = ctx.createGain();
       master.gain.value = muted ? 0 : level;
       try { radioBus = ctx.createGain(); radioBus.gain.value = RADIO_BUS_GAIN; radioBus.connect(master); } catch { radioBus = null; } // r205 فشل الباص يرجع التوصيل المباشر بـmaster
       try { if (!ctx.createDynamicsCompressor) throw 0; // محدِّد: تكديس الأصوات لا يقصّ؛ رميه لا يقتل الصوت كله
@@ -107,7 +107,7 @@ export function createAudioEngine(opts = {}) {
       unlocked = ctx.state === 'running';
       if (unlocked && ambienceLevel > 0.01) setAmbienceInner(ambienceLevel);
       if (unlocked) { if (ambienceLevel > 0.01) setAmbienceInner(ambienceLevel); if (hornWant && !hornNode && !hornCapped) setHorn(true); } // كلاكس مضغوط قبل أول فتح يبدأ عند الفتح
-      if (radioStation !== 'off' && !radioTimer) { const st252 = radioStation; radioStation = 'off'; try { api.setRadio(st252); } catch {} } /* r252 راديو كان يموت للأبد بعد إعادة فتح السياق وaudible تكذب */
+      if (radioStation !== 'off' && !radioTimer) { const st252 = radioStation; radioStation = 'off'; radioResume351 = true; try { api.setRadio(st252); } catch {} } /* r352 */ /* r252 راديو كان يموت للأبد بعد إعادة فتح السياق وaudible تكذب */
       return unlocked;
     } catch { try { ctx?.close?.()?.catch?.(() => {}); } catch {} ctx = null; master = null; radioBus = null; outside = null; /* r270 فشل فتح كان يسيب radioBus وهميًا */ outsideGain = null; engine = null; hornNode = null; ambience = null; noiseBuf = null; transients.clear(); compNode = null; unlocked = false; active = 0; fading = 0; if (hornWatch) { clearTimeout(hornWatch); hornWatch = null; } if (engineWatch) { clearInterval(engineWatch); engineWatch = null; } return false; } // فشل إعادة فتح لا يكذب unlocked/hornOn
   }
@@ -609,13 +609,13 @@ export function createAudioEngine(opts = {}) {
     door(kind='close') { const opening = kind === 'open'; if (!cool(opening ? 'doorOpen' : 'doorClose', 0.18)) return false; if (ready()) priorityRoom(5, 2); /* r324 حجز الباب بعدد طبقاته الحقيقي */ /* r275 باب يلعب 4-5 طبقات وحجزه صوتان فطبقاته تموت على Low */ // r82 باب soft: لا طرد أجواء بلا فايدة // r72 صوتان أولوية لا نص صوت // r69 حاجة صوت واحد بهامش سلامة // باب يحتاج صوتين أولوية
       const latch = burst({ dur: opening ? 0.07 : 0.04, gain: opening ? 0.20 : 0.16, /* r291 فتح باب مدفون وغير متناسق مع القفل بـ12.6dB */ type: 'bandpass', freq: opening ? 1250 : 1800, freqEnd: opening ? 2100 : 1200, q: 1.6, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
       const thud = opening ? true : tone({ freq: 130, freqEnd: 62, type: 'triangle', dur: 0.2, gain: 0.26, delay: 0.03, priority: 'soft' }) /* r81 غير سلامة: هامش +4 للكلاكس/الخبطة بس */;
-      burst({ dur: opening ? 0.28 : 0.1, gain: opening ? 0.09 : 0.025, type: 'bandpass', freq: opening ? 520 : 700, freqEnd: opening ? 980 : 420, q: opening ? 2 : 6, delay: 0.02 }); /* r291 صرير فتح Q=6 كان مخنوقًا */ // فتح: صرير صاعد بلا خبطة؛ قفل: خبطة قصيرة
+      burst({ dur: opening ? 0.28 : 0.1, gain: opening ? 0.09 : 0.025, type: 'bandpass', freq: opening ? 520 : 700, freqEnd: opening ? 980 : 420, q: opening ? 2 : 6, delay: 0.02, priority: 'soft' }); /* r352 طبقات ثانوية بلا soft كانت تموت رغم حجز الهامش */ /* r291 صرير فتح Q=6 كان مخنوقًا */ // فتح: صرير صاعد بلا خبطة؛ قفل: خبطة قصيرة
       /* طبقات باب حقيقية: فتح = شفط جوان ثم خبطة وقوف خفيفة آخر
          المشوار؛ قفل = وشوشة هوا قبل المزلاج وطقة مزلاج ثانية */
-      if (opening) { burst({ dur: 0.16, gain: 0.06, type: 'lowpass', freq: 900, freqEnd: 500, delay: 0.01 });
-        tone({ freq: 105, freqEnd: 70, type: 'triangle', dur: 0.10, gain: 0.07, delay: 0.34 }); }
-      else { burst({ dur: 0.14, gain: 0.035, type: 'bandpass', freq: 1400, freqEnd: 700, q: 0.8 });
-        burst({ dur: 0.03, gain: 0.09, type: 'bandpass', freq: 2300, q: 2, delay: 0.055 }); }
+      if (opening) { burst({ dur: 0.16, gain: 0.06, type: 'lowpass', freq: 900, freqEnd: 500, delay: 0.01, priority: 'soft' }); /* r352 */
+        tone({ freq: 105, freqEnd: 70, type: 'triangle', dur: 0.10, gain: 0.07, delay: 0.34, priority: 'soft' }); /* r352 */ }
+      else { burst({ dur: 0.14, gain: 0.035, type: 'bandpass', freq: 1400, freqEnd: 700, q: 0.8, priority: 'soft' }); /* r352 */
+        burst({ dur: 0.03, gain: 0.09, type: 'bandpass', freq: 2300, q: 2, delay: 0.055, priority: 'soft' }); /* r352 */ }
       const ok = opening ? latch : (latch || thud); if (ok) stamp(opening ? 'doorOpen' : 'doorClose'); /* r275 فتح باب كان يكذب نجاحًا دائمًا thud=true فيختم خنقًا على صمت */ return !!ok; },
     cash() { // نقود: رنة معدنية بتوافقيات غير متناغمة + حفيف ورق
       if (!cool('cash', 0.25)) return false; if (ready()) priorityRoom(3, 2); /* r324 أجرة/نقود 3 طبقات لا حجز طبقتين */
@@ -623,7 +623,7 @@ export function createAudioEngine(opts = {}) {
       const b = maxVoices >= 2 ? tone({ freq: 2960, dur: 0.16, gain: 0.08, delay: 0.015, priority: 'soft' }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; }
       if (!a && b) { stopB?.(); return false; }
-      burst({ dur: 0.14, gain: 0.05, type: 'highpass', freq: 3200, delay: 0.05 }); // حفيف فلوس ورق
+      burst({ dur: 0.14, gain: 0.05, type: 'highpass', freq: 3200, delay: 0.05, priority: 'soft' }); /* r352 */ // حفيف فلوس ورق
       if (a || b) stamp('cash');
       return a && b;
     },
@@ -634,7 +634,7 @@ export function createAudioEngine(opts = {}) {
       const b = maxVoices >= 2 ? tone({ freq: base[1], dur: 0.22, gain: 0.09, delay: 0.11, priority: 'soft' }) : a; const stopB = lastToneStop;
       if (a && !b) { stopA?.(); return false; }
       if (!a && b) { stopB?.(); return false; }
-      tone({ freq: 2637, dur: 0.1, gain: 0.02, delay: 0.11 }); // لمعة توافقية
+      tone({ freq: 2637, dur: 0.1, gain: 0.02, delay: 0.11, priority: 'soft' }); /* r352 */ // لمعة توافقية
       if (a || b) stamp(nk);
       return a && b;
     },
@@ -646,7 +646,7 @@ export function createAudioEngine(opts = {}) {
       if (!Object.hasOwn(table, name) && !['brake', 'starter', 'gear', 'belt', 'key', 'passengerIn', 'fare', 'fuelStart', 'fuelDone', 'slidingDoor', 'reverseBeep', 'handbrake', 'passBy', 'carryLift', 'carrySet', 'carrySlosh', 'strapCreak', 'stall', 'gearGrind', 'repair', 'eat', 'chargePlug', 'tyreScrub', 'indicator', 'indicatorOn', 'indicatorOff', 'drainCover'].includes(name)) return false;
       if (name === 'starter' && engine) return false; // مارش والموتور داير حالة مستحيلة
       if (!cool('sfx:' + name, { crash: 0.45, brake: 0.42, starter: 0.85 /* r342 فرامل مدتها0.45 وخنقها0.5 فهبطة كل نصف ثانية */, gear: 0.22, fuelStart: 0.8, passengerIn: 0.3, fare: 0.25, key: 0.22, fuelDone: 0.25, slidingDoor: 0.6, reverseBeep: 0.7, handbrake: 0.3, passBy: 1.2, carryLift: 0.3, carrySet: 0.3, carrySlosh: 0.34, strapCreak: 0.4, stall: 0.8, gearGrind: 0.5, repair: 0.6, eat: 0.5, chargePlug: 0.4, tyreScrub: 0.45, indicator: 0.3 /* r342 كاوتش مدته0.5 وخنقه0.9 فصمت0.4ث بين الصرخات */, indicatorOn: 0.15, indicatorOff: 0.15, drainCover: 0.09 }[name] ?? 0.12)) return false; /* r264 خنق دريناج90ms: أمامي وخلفي ضربتين لا ضربة واحدة مبلوعة */ // خنق لكل اسم أولًا: مخنوق لا يطرد أجواء؛ gear 0.22 نقلتان سريعتان لا تبلع الثانية
-      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (name === 'gear' && ready()) priorityRoom(3, 2); /* r291 غماز بلا priorityRoom: طرده الأجواء وقتل نغمات الراديو مع كل ومضة أبشع من موت طقة عند سقف مليان، وطبقاته soft بهامش +2 */ /* r204 غماز/فتيس 3 طبقات */ else if (['indicator','indicatorOn','indicatorOff'].includes(name) && ready()) priorityRoom(2, 3); /* r349 غماز كان يفقد طبقاته/يصمت عند تشبع هامش soft بلا طرد زخرفي */ else if (['brake','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','repair','eat','chargePlug','tyreScrub','drainCover' /* r300 غماز كان يطرد الأجواء والراديو عكس تعليقه */].includes(name) && ready()) priorityRoom(name === 'handbrake' ? 4 : 1, 2); /* r324 فرامل يد 4 طبقات */ /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(3, 2); /* r324 راكب/أجرة 3 طبقات */ /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
+      if (name === 'crash' && ready()) priorityRoom(2, 6); /* r83 هامش سلامة +6: كلاكس+خبطة معًا فوق soft+2 كان الثاني يصمت */ else if (['starter','fuelStart','fuelDone'].includes(name) && ready()) priorityRoom(2, 2); else if (name === 'gear' && ready()) priorityRoom(3, 2); /* r291 غماز بلا priorityRoom: طرده الأجواء وقتل نغمات الراديو مع كل ومضة أبشع من موت طقة عند سقف مليان، وطبقاته soft بهامش +2 */ /* r204 غماز/فتيس 3 طبقات */ else if (['indicator','indicatorOn','indicatorOff'].includes(name) && ready()) priorityRoom(2, 3); /* r349 غماز كان يفقد طبقاته/يصمت عند تشبع هامش soft بلا طرد زخرفي */ else if (name === 'repair' && ready()) priorityRoom(6, 2); else if (name === 'eat' && ready()) priorityRoom(3, 2); else if (['passBy','reverseBeep'].includes(name) && ready()) priorityRoom(2, 2); /* r352 حجز بعدد الطبقات الحقيقي وpassBy/reverseBeep بلا حجز كانا يصمتان */ else if (['brake','slidingDoor','handbrake','carryLift','carrySet','stall','gearGrind','chargePlug','tyreScrub','drainCover' /* r300 غماز كان يطرد الأجواء والراديو عكس تعليقه */].includes(name) && ready()) priorityRoom(name === 'handbrake' ? 4 : 1, 2); /* r324 فرامل يد 4 طبقات */ /* r82 هامش على قد soft */ else if (['passengerIn','fare'].includes(name) && ready()) priorityRoom(3, 2); /* r324 راكب/أجرة 3 طبقات */ /* r83 كان مبلوعًا في تعليق r82 فأولوية راكب/أجرة ميتة */
       else if (['lowFuel','lowBattery','expire','success','buy','reject','belt'].includes(name) && ready()) priorityRoom(1, 2); else if (name === 'key' && ready()) priorityRoom(2, 2); /* r150 حدث مرة واحدة لا يموت صامتًا */ // r69 تحذير نغمة واحدة // r67 تحذير يُستهلك مرة واحدة لا يصمت عند سقف مليان // أجرة/راكب/تموين أولوية زي cash: لا صمت عند سقف مليان وإشعار موبايل يعدي // مارش/نقلة لا يضيعان عند سقف مليان والانتقال يُستهلك // فرامل صوت واحد: لا طرد أجواء ومكان فاضي
       let ok = false;
       if (name === 'crash') { // خبطة: ضجيج جسم + خبط منخفض + رنة صاج
@@ -697,9 +697,9 @@ export function createAudioEngine(opts = {}) {
         if (ok) for (let i = 1; i <= 3; i++)
           burst({ dur: 0.025, gain: 0.09, type: 'bandpass', freq: 2400 + i * 250, q: 2, delay: i * 0.055, priority: 'soft' }); /* r324 تكات سقاطة فرامل اليد كلها soft لا تموت صامتة عند السقف */
       } else if (name === 'passBy') { // عربية تعدي جنبك: هواء وكاوتش يعلو ويهبط (خارجي، تكتمه الكابينة)
-        ok = burst({ dur: 0.9, gain: 0.20, type: 'lowpass', freq: 500, freqEnd: 1400, sustain: true, outside: true }) /* r264 passBy كان مدفونًا RMS كابينة-46dB */
+        ok = burst({ dur: 0.9, gain: 0.20, type: 'lowpass', freq: 500, freqEnd: 1400, sustain: true, outside: true, priority: 'soft' }) /* r352 passBy كان يصمت كليًا عند السقف */ /* r264 passBy كان مدفونًا RMS كابينة-46dB */
           || tone({ freq: 180, freqEnd: 120, type: 'sawtooth', dur: 0.8, gain: 0.04, outside: true });
-        if (ok) burst({ dur: 0.7, gain: 0.11, type: 'lowpass', freq: 1300, freqEnd: 420, delay: 0.55, sustain: true, outside: true });
+        if (ok) burst({ dur: 0.7, gain: 0.11, type: 'lowpass', freq: 1300, freqEnd: 420, delay: 0.55, sustain: true, outside: true, priority: 'soft' }); /* r352 */
       } else if (name === 'carryLift') { // رفع جركن/شنطة: مقبض يشد وخبط سائل خفيف
         ok = burst({ dur: 0.05, gain: 0.09, type: 'bandpass', freq: 900, freqEnd: 600, q: 1.6, priority: 'soft' })
           || tone({ freq: 240, freqEnd: 170, type: 'triangle', dur: 0.09, gain: 0.06, priority: 'soft' });
@@ -734,17 +734,17 @@ export function createAudioEngine(opts = {}) {
         ok = burst({ dur: 0.03, gain: 0.15, type: 'bandpass', freq: 1850, q: 2.5, priority: 'soft' })
           || tone({ freq: 1250, type: 'square', dur: 0.04, gain: 0.05, priority: 'soft' });
         if (ok) { for (let i = 1; i <= 4; i++)
-            burst({ dur: 0.025, gain: 0.085, type: 'bandpass', freq: 1850 + i * 140, q: 2.5, delay: i * 0.07 });
-          tone({ freq: 640, freqEnd: 415, type: 'triangle', dur: 0.16, gain: 0.09, delay: 0.36 }); }
+            burst({ dur: 0.025, gain: 0.085, type: 'bandpass', freq: 1850 + i * 140, q: 2.5, delay: i * 0.07, priority: 'soft' }); /* r352 سقاطة إصلاح كانت طقة واحدة عند السقف */
+          tone({ freq: 640, freqEnd: 415, type: 'triangle', dur: 0.16, gain: 0.09, delay: 0.36, priority: 'soft' }); /* r352 */ }
       } else if (name === 'eat') { // أكل: مضغتان وبلعة، لا رنة شراء عامة
         ok = burst({ dur: 0.12, gain: 0.055, type: 'lowpass', freq: 720, freqEnd: 430, priority: 'soft' })
           || tone({ freq: 320, freqEnd: 210, type: 'sine', dur: 0.12, gain: 0.04, priority: 'soft' });
-        if (ok) { burst({ dur: 0.11, gain: 0.045, type: 'lowpass', freq: 660, freqEnd: 400, delay: 0.19 });
-          tone({ freq: 300, freqEnd: 175, type: 'sine', dur: 0.16, gain: 0.035, delay: 0.36 }); }
+        if (ok) { burst({ dur: 0.11, gain: 0.045, type: 'lowpass', freq: 660, freqEnd: 400, delay: 0.19, priority: 'soft' }); /* r352 مضغة ثانية كانت تموت عند السقف */
+          tone({ freq: 300, freqEnd: 175, type: 'sine', dur: 0.16, gain: 0.035, delay: 0.36, priority: 'soft' }); /* r352 */ }
       } else if (name === 'chargePlug') { // فيشة شحن موبايل: طقة توصيل ونغمة تأكيد
         ok = burst({ dur: 0.04, gain: 0.15, type: 'bandpass', freq: 2470, q: 2, priority: 'soft' })
           || tone({ freq: 1500, type: 'square', dur: 0.04, gain: 0.045, priority: 'soft' });
-        if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06 });
+        if (ok) tone({ freq: 880, freqEnd: 1318, type: 'sine', dur: 0.15, gain: 0.055, delay: 0.06, priority: 'soft' }); /* r352 */
       } else if (name === 'indicator' || name === 'indicatorOn' || name === 'indicatorOff') { // r181 تيك على حافة التنوير وتاك على حافة الفصل فعلًا: جدولة 95ms كانت تيجي واللمبة منوّرة (دورة 667ms تنوير 367) فتيك-تاك مضغوط وصمت طويل
         const on181 = name !== 'indicatorOff';
         ok = burst({ dur: on181 ? 0.035 : 0.03, gain: on181 ? AUDIO_LEVELS.indicatorOn : AUDIO_LEVELS.indicatorOff /* r217 طقة ريليه أقصر وأحدّ لا نفخة 50ms */ /* r214 ريليه الغماز كان يبتلع سلانسيه الكابينة كله كل ومضة */ /* r201 ريليه+جسم+تكة كان 0.17 يبتلع سلانسيه الكابينة */ /* r199 ريليه غماز كان أعلى من الكلاكس +5.5dB */, type: 'bandpass', freq: on181 ? 2600 : 1500, q: 2.2, priority: 'soft' }) /* r337 غماز كان ياكل هامش +6 فيؤخر كلاكس السلامة */ /* r332 غماز كان يصمت عند سقف low المليان */
@@ -788,11 +788,11 @@ export function createAudioEngine(opts = {}) {
     // unlock أولًا فالاستئناف داخل إيماءة المستخدم). كله مولّد محليًا.
     setRadio(station) { const stopRadio = () => { for (const e of [...transients]) if (e.tag === 'radio') e.stop(); radioStatic = null; }; if (!['off','shaabi','tarab','news'].includes(station)) return radioStation; const st = station; /* r285 محطة مجهولة كانت تطفي الراديو */
       if (st === radioStation && (st === 'off' || radioTimer)) { if (st !== 'off' && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); return radioStation; }
-      stopRadio(); radioStation = st; radioStep = 0; radioTuneUntil = 0; // r72 نغمة المحطة القديمة لا تكمل فوق الجديدة/بعد القفل
+      const resume351 = radioResume351; radioResume351 = false; stopRadio(); radioStation = st; if (!resume351) radioStep = 0; radioTuneUntil = 0; /* r352 */ // r72 نغمة المحطة القديمة لا تكمل فوق الجديدة/بعد القفل
       if (radioTimer) { clearInterval(radioTimer); radioTimer = null; }
       if (st === 'off') return radioStation;
       if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); // سياق معلّق: التبديل نفسه يطلب الاستئناف لا صمت للأبد
-      if (!radioPaused && ready()) { curTag = 'radio'; try { burst({ dur: 0.3, decayTo: 0.5, /* r337 تشويش تنقل كان مدفونًا -26dB بغلاف أسي لصفر */ gain: 0.11, type: 'bandpass', freq: 2100, freqEnd: 850, q: 0.55, radio: true, priority: 'soft' }); } finally { curTag = null; }
+      if (!radioPaused && ready() && !resume351) { curTag = 'radio'; try { burst({ dur: 0.3, /* r352 وشوشة تنقّل عند تبديل محطة بس لا فك بوز */ decayTo: 0.5, /* r337 تشويش تنقل كان مدفونًا -26dB بغلاف أسي لصفر */ gain: 0.11, type: 'bandpass', freq: 2100, freqEnd: 850, q: 0.55, radio: true, priority: 'soft' }); } finally { curTag = null; }
         radioTuneUntil = ctx.currentTime + 0.3; } // تشويش تنقّل مسموع ثم محطة واضحة، لا قطع صامت ولا نغمة فوق الوشوشة
       const bpm = st === 'shaabi' ? 132 : st === 'tarab' ? 84 : 60;
       const tick = () => { if (radioPaused || !ready() || radioStation !== st) return; curTag = 'radio'; try {
@@ -845,7 +845,7 @@ export function createAudioEngine(opts = {}) {
         muted, volume: level, busGain: radioBus ? radioBus.gain.value : 0 /* r270 busGain كان يكذب أثناء الداكينج */, notes: radioNotes, voices: active,
         audible: radioStation !== 'off' && !!radioTimer && !radioPaused && running && !muted && level > 0 && !globalThis.document?.hidden /* r342 راديو كان يدّعي مسموعًا وهو صامت في تبويب مخفي */ /* r252 بلا مؤقّت لا صوت */ }; },
     setRadioPaused(v) { radioPaused = !!v; if (radioPaused) { if (radioTimer) { clearInterval(radioTimer); clearTimeout(radioTimer); radioTimer = null; } /* r326 مؤقت راديو كان يستيقظ ~15800مرة/ساعة في البوز بلا عمل */ for (const e of [...transients]) if (e.tag === 'radio') e.stop(); radioStatic = null; }
-      else { if (radioStation !== 'off' && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); if (radioStation !== 'off' && !radioTimer) { const st302 = radioStation; radioStation = 'off'; try { api.setRadio(st302); } catch {} } } /* r302 فك بوز راديو مؤقته مقتول بالإخفاء كان صمتًا للأبد */ // فك بوز من ضغطة: استئناف لا صمت
+      else { if (radioStation !== 'off' && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx); if (radioStation !== 'off' && !radioTimer) { const st302 = radioStation; radioStation = 'off'; radioResume351 = true; try { api.setRadio(st302); } catch {} } } /* r352 */ /* r302 فك بوز راديو مؤقته مقتول بالإخفاء كان صمتًا للأبد */ // فك بوز من ضغطة: استئناف لا صمت
       return radioPaused; },
     setAmbience: setAmbienceInner,
     stopAmbience() { ambienceLevel = 0; return stopAmbienceInner(); }, // إيقاف صريح لا يُبعث بعد كتم؛ الطرد/البوز داخليان يحتفظان بالمستوى
@@ -889,7 +889,7 @@ export function createAudioEngine(opts = {}) {
           osc.frequency.setValueAtTime(Math.max(40, s.freq), a);
           osc.frequency.exponentialRampToValueAtTime(Math.max(40, s.freqEnd), b);
           if (s.wobble) for (let k = 1; k <= 2; k++) // رعشة الحاج: تذبذب تردد خفيف
-            osc.frequency.setValueAtTime(Math.max(40, s.freq * (1 + (k % 2 ? s.wobble : -s.wobble))), a + s.dur * k / 3);
+            osc.frequency.linearRampToValueAtTime(Math.max(40, s.freq * (1 + (k % 2 ? s.wobble : -s.wobble))), a + s.dur * k / 3); /* r352 رعشة الحاج كانت قفزات تردد لا اهتزاز */
           bp.frequency.setValueAtTime(s.formant, a);
           bp.frequency.exponentialRampToValueAtTime(s.formant * 1.12, b);
           if (bp2) { bp2.frequency.setValueAtTime(s.formant2 ?? s.formant * 2.4, a);
@@ -904,7 +904,7 @@ export function createAudioEngine(opts = {}) {
         if (bp2 && g2) { osc.connect(bp2); bp2.connect(g2); g2.connect(g); }
         curTag = 'passenger'; entry = registerTransient(osc, [osc, bp, g, bp2, g2]); curTag = null; /* r332 وسم معاينة الراكب عشان تصغير الجودة ينضف داكينجها */
         osc.onended = () => entry.finish();
-        osc.start(t0); osc.stop(end + 0.03); passengerVoiceUntil310 = end; try { applyDuck349(0.03); if (passengerDuckTimer314) clearTimeout(passengerDuckTimer314); passengerDuckTimer314 = setTimeout(() => { passengerDuckTimer314 = null; applyDuck349(0.08); }, Math.max(0, (end - ctx.currentTime) * 1000)); passengerDuckTimer314?.unref?.(); } catch {} /* r349 معاينة راكب بداكينج مالك واحد للموتور وطبقاته والأجواء والراديو */ /* r324 راكب يبدأ أثناء كلاكس ممسوك ينزّل الراديو فورًا لهدف الراكب النسبي، ولا يرفعه عند انتهائه فوق داكينج الكلاكس */ /* r314 مالك داكينج راكب واحد: لا رجوع مجدول يكسر كلاكسًا ولا كلاكس يكسر راكبًا */
+        osc.start(t0); osc.stop(end + 0.03); passengerVoiceUntil310 = end; try { applyDuck349(0.03); if (passengerDuckTimer314) clearTimeout(passengerDuckTimer314); const duckRelease351 = () => { if (ctx && ctx.currentTime < passengerVoiceUntil310 - 0.001) { passengerDuckTimer314 = setTimeout(duckRelease351, Math.max(5, (passengerVoiceUntil310 - ctx.currentTime) * 1000 + 20)); passengerDuckTimer314?.unref?.(); return; } passengerDuckTimer314 = null; applyDuck349(0.08); }; passengerDuckTimer314 = setTimeout(duckRelease351, Math.max(0, (end - ctx.currentTime) * 1000)); /* r352 مؤقّت حائط مبكر كان يسيب الراديو مخفّضًا للأبد */ passengerDuckTimer314?.unref?.(); } catch {} /* r349 معاينة راكب بداكينج مالك واحد للموتور وطبقاته والأجواء والراديو */ /* r324 راكب يبدأ أثناء كلاكس ممسوك ينزّل الراديو فورًا لهدف الراكب النسبي، ولا يرفعه عند انتهائه فوق داكينج الكلاكس */ /* r314 مالك داكينج راكب واحد: لا رجوع مجدول يكسر كلاكسًا ولا كلاكس يكسر راكبًا */
         stamp('passengerVoice');
         return true;
       } catch {
