@@ -598,6 +598,31 @@ export const FIXING_MOUTH_ENTRY_T0 = 1.65;
 export const FIXING_MOUTH_ENTRY_T1 = 1.95;
 export const FIXING_MOUTH_ENTRY_EDGE_IN = 0.20;
 export const FIXING_MOUTH_ENTRY_EDGE_OUT = 0.10;
+/* r331/shahd-0457 (نقد توحة seq1661؛ مراجعات 12/12):
+   قلب خروج 3.95-4.20 كان صفر/51 عند البطل وحدود
+   الفم/الرفع مستنفدة مقاسًا (سعة خروج حتى 0.17 لم
+   تحرك وسيط x ‏-44مم). yaw جذع موجب مقيد بالبنية
+   min(0.15, 0.109+0.18*(1.04-build)) يوزع 40/60
+   spine/chest، نافذة 3.90-4.12 حواف 0.08/0.08
+   ينطفئ 4.20 فالهبوط ثابت بتًّا، بعد alignW
+   واقتران العمق لا يقرأه ولا يدخل mouthCorr.
+   كثيف 521: تغطية 0.7 ‏84.3->88.9 و0.85 ‏85.2->91.6
+   و1.0 ‏86.2->93.7 وبطل 86.8->94.0 و1.22 ‏87.1->95.0
+   و1.35 ‏86.6->94.4، قلب بطل 0->37/51، هبوط كل
+   البنى ثابت، ذروات ثابتة وjump50 بلا تراجع.
+   تجارب مرفوضة مقاسة: نافذة تنتهي 4.20 بحافة
+   0.15 أكلت الهبوط (بطل ثابت 86.8)، وسالب الاتجاه
+   أسقط الكل، وspine 25% خفض التغطية. ثمن معلن:
+   الرأس واليد اليسرى محمولان مع الصدر بلا تعويض
+   رقبة، وقصّ جلد الجذع وخلوص اليد اليسرى بصريًا
+   مفتوحان، وفجوة موجبة فلا تعشيق ولا تلامس. */
+export const FIXING_TORSO_YAW = 0.109;
+export const FIXING_TORSO_YAW_BUILD_SLOPE = 0.18;
+export const FIXING_TORSO_YAW_CAP = 0.15;
+export const FIXING_TORSO_YAW_SPINE_FRAC = 0.4;
+export const FIXING_TORSO_YAW_T0 = 3.90;
+export const FIXING_TORSO_YAW_T1 = 4.12;
+export const FIXING_TORSO_YAW_EDGE = 0.08;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -666,6 +691,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
   /* r270/r273: تصحيح عمق الفك (أعلاه) من جدول الإطارات بنفس
      استيفاء المقطع، مغلّفه صفر في النزول/الصعود. */
   let jawCorr = 0, mouthCorr = 0, mouthLift = 0, mouthCorrDepth = 0; // r314
+  let torsoYaw = 0; // r331 yaw جذع (أعلاه)
   if (name === 'fixing' && !delta
       && FIXING_JAW_Z.length === clip.frames.length) {
     const jx = tt / clip.dur * (clip.frames.length - 1);
@@ -770,6 +796,12 @@ export function poseClip(person, name, t = 0, opts = {}) {
         + FIXING_JAW_EXIT_TAIL_PULL
         * (exitFallTail - exitFallCore));
       mouthCorr += exitAmp * env;
+      torsoYaw = Math.min(FIXING_TORSO_YAW_CAP, FIXING_TORSO_YAW // r331
+        + FIXING_TORSO_YAW_BUILD_SLOPE
+        * (FIXING_JAW_ALIGN_BUILD_HERO - buildC))
+        * ss((tt - FIXING_TORSO_YAW_T0) / FIXING_TORSO_YAW_EDGE)
+        * (1 - ss((tt - FIXING_TORSO_YAW_T1)
+          / FIXING_TORSO_YAW_EDGE)) * env;
     }
     const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
       + FIXING_JAW_ALIGN_BOOST * alignW * env * Math.max(0, Math.min(1, (FIXING_JAW_ALIGN_BUILD_ZERO - buildC)
@@ -825,6 +857,10 @@ export function poseClip(person, name, t = 0, opts = {}) {
       let target = A[i * 3 + k] + (B[i * 3 + k] - A[i * 3 + k]) * f;
       if (jawCorr && k === 2 && CLIP_BONES[i] === 'upperArmR')
         target += jawCorr; // r270/r273: عمق فك نحو وجه الصامولة
+      if (torsoYaw && k === 1 && CLIP_BONES[i] === 'spine')
+        target += FIXING_TORSO_YAW_SPINE_FRAC * torsoYaw; // r331
+      if (torsoYaw && k === 1 && CLIP_BONES[i] === 'chest')
+        target += (1 - FIXING_TORSO_YAW_SPINE_FRAC) * torsoYaw; // r331
       if (mouthCorr && k === 1 && CLIP_BONES[i] === 'upperArmR')
         target += mouthCorr; // r275/r277: مركز فتحة الفك نحو الصامولة
       if (mouthLift && k === 0 && CLIP_BONES[i] === 'forearmR')
