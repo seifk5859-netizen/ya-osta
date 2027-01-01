@@ -246,8 +246,8 @@ export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false,
   // with gas held stepped -581, and lift-off stepped -503 when
   // the host +500 gas bonus vanished. An engine cannot shed
   // 3800 rpm in 1/60 s, so with prevRpm+dt the needle slews:
-  // disengaged it falls at 2200 rpm/s (rev-hang decay toward
-  // idle) and rises at 6000 (a neutral blip stays a blip);
+  // disengaged it falls toward idle and rises at 6000 (a
+  // neutral blip stays a blip);
   // engaged it rises at 6000 too (clutch re-engage stepped
   // +364 in a frame, launch flare 900 -> 2750 instantly),
   // except an over-rev target, which pins at once (wheels
@@ -261,10 +261,25 @@ export function rpmPaint({ hostRpm = 0, modelRpm = 0, engaged = false,
   if (!Number.isFinite(prev) || !Number.isFinite(step) || step <= 0)
     return { rpm: target, over };
   const capped = Math.min(step, 0.25);
-  const rate = target >= prev ? (over > 0 ? Infinity : 6000)
-                              : (engaged ? 3500 : 2200);
-  const moved = Math.max(0, prev) +
-    Math.max(-rate * capped, Math.min(rate * capped, target - Math.max(0, prev)));
+  const from = Math.max(0, prev);
+  // Touha seq1849: a flat 2200 rpm/s disengaged fall left the
+  // needle above 3900 for the whole 0.3 s shift pulse, so it
+  // never showed the disengagement. A free engine decays
+  // roughly exponentially (fast at high rpm, easing near
+  // idle): tau 0.38 s takes 4698 -> ~2625 over the pulse,
+  // below the 3246 re-engage landing, so the clutch visibly
+  // pulls it back up. The old 2200 rpm/s stays as a floor so
+  // small gaps (clutch-in, gas held, gap ~581) still settle
+  // instead of hanging asymptotically above the target.
+  if (!engaged && target < from) {
+    const gap = from - target;
+    const drop = Math.min(gap, Math.max(2200 * capped,
+      gap * (1 - Math.exp(-capped / 0.38))));
+    return { rpm: Math.round(from - drop), over };
+  }
+  const rate = target >= from ? (over > 0 ? Infinity : 6000) : 3500;
+  const moved = from +
+    Math.max(-rate * capped, Math.min(rate * capped, target - from));
   return { rpm: Math.round(moved), over };
 }
 
