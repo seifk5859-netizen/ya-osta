@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 70); // co: +فواصل أبواب 12/عربية (3 لكل جانب)
+  assert.equal(city.stats.parkedCarTris, 40 * 66); // cs: دمج واجهة المقدمة -8 +عتبتان +4/عربية
   // cp (توحة seq1557/1558): كل مقبض داخل بابه وحافته
   // الخلفية 2سم قدام فاصل الباب الخلفي (قائم النص
   // للباب الأمامي والقائم الخلفي للخلفي)، وذراع المراية
@@ -714,6 +714,26 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     'مسامير قاعدة المراية بره وجه الكابينة');
   assert.ok(Math.abs(city.stats.parkedMirrorArmInner +
     35 / 62 * armSpan - .83) < .001, 'حافة لوحة القاعدة عند .83');
+  // cs (نقد توحة seq1594): لوحتا مقدمة/مؤخرة 1.60م بأرقام
+  // وفوانيس خلفية حمراء من أطلس (0,0)، خط عتبة تحت البابين،
+  // جنط وزجاج كابينة بقائم؛ صافي -4 مثلثات/عربية.
+  assert.equal(city.stats.parkedPanelW, 1.60);
+  assert.deepEqual(city.stats.parkedPanelY, [.295, .76]);
+  assert.deepEqual(city.stats.parkedRearPanelUv,
+    [2 / 256, 235 / 256, 62 / 256, 253 / 256]);
+  assert.deepEqual(city.stats.parkedFrontPanelUv,
+    [2 / 256, 213 / 256, 62 / 256, 231 / 256]);
+  assert.deepEqual(city.stats.parkedSillA, [-.98, .72]);
+  assert.deepEqual(city.stats.parkedSillY, [.29, .35]);
+  assert.ok(city.stats.parkedSillA[0] >= seamR &&
+    city.stats.parkedSillA[1] <= seamF, 'عتبة تحت البابين بين الفاصلين');
+  assert.ok(city.stats.parkedSillY[1] < .70, 'عتبة تحت المقابض');
+  assert.deepEqual(city.stats.parkedWheelUv,
+    [36 / 256, 186 / 256, 60 / 256, 210 / 256]);
+  assert.deepEqual(city.stats.parkedCabSideUv,
+    [2 / 256, 162 / 256, 62 / 256, 180 / 256]);
+  assert.deepEqual(city.stats.parkedCabEndUv,
+    [2 / 256, 140 / 256, 62 / 256, 158 / 256]);
   assert.equal(city.stats.drawCalls, 61);
   assert.equal(city.plan.colliders.filter(
     c => c.kind === 'parked-car').length, 40);
