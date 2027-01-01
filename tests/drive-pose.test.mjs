@@ -298,7 +298,7 @@ for (const to of [1, -1]) {
     }
     return best;
   };
-  const proxCaps = { index: 24, middle: 27.5, ring: 32, pinky: 38 };
+  const proxCaps = { index: 24, middle: 27.5, ring: 32, pinky: 36 }; // r363 pinky fan 0.48->0.56: straight 36.4->35.4, reverting fan fails this cap
   let proxRangeMax = 0;
   for (const steer of [-1, -0.55, 0, 0.55, 1]) {
     const person = { userData: { bones: makeBoneRig(),
