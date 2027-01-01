@@ -6044,6 +6044,18 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // تسطيح صناديق الصرف -1056 (فوق) + هامش ch ‏40، فالصافي
   // chunkTris 120960-1056+1024=120928 بهامش 72 تحت سقف
   // 121000 الثابت بلا رفعه.
+  // cp (نقد توحة seq1557/1558): مقابض عند الحافة الخلفية
+  // لكل باب وذراع مراية متداخل مع جسم الكابينة، نقل
+  // quads موجودة فقط = صفر مثلثات. فواصل co عند
+  // a=.72/-.12/-.98: الباب الأمامي -.12..72 والخلفي
+  // -.98..-.12، فمركزا المقبض .01/-.85 يضعان حافته
+  // الخلفية (المركز-.11) على بعد 2سم قدام فاصل كل باب
+  // (قائم النص/القائم الخلفي) بدل .20/-.80. ذراع المراية
+  // يمتد من o=+-.74 (5سم جوه وجه الكابينة +-.79) إلى
+  // حافة المراية +-.87 بدل وصلة طرفية عند .79.
+  const parkedHandleA = [.01, -.85];
+  const parkedDoorSeamA = [.72, -.12, -.98];
+  const parkedMirrorArmInner = .74, parkedMirrorArmOuter = .87;
   {
     const glass = new THREE.Color(0x14202b);
     const tyre = [0.05, 0.05, 0.06], shade = [0.08, 0.08, 0.09];
@@ -6105,20 +6117,21 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // cn (نقد توحة seq1537: مرايات عائمة بلا ذراع/هيكل
       // ومقابض أبواب غائبة): ذراع مراية .08x.06م عند
       // a=.82 تصل حافة المراية الداخلية o=+-.87 بجسم
-      // الكابينة o=+-.79 (y .99-1.05 في منتصف المراية
-      // .95-1.09) بلون أفتح قليلًا فيُقرأ الوصل، ومقبضا
-      // بابين لكل جانب .22x.06م على وجه الجسم o=+-.885
-      // (1سم قدام وجهه .875 كالعجلات) عند a=.20/-.80
+      // الكابينة (cp: يمتد 5سم جواها، y .99-1.05 في منتصف
+      // المراية .95-1.09) بلون أفتح قليلًا فيُقرأ الوصل،
+      // ومقبضا بابين لكل جانب .22x.06م على وجه الجسم
+      // o=+-.885 (1سم قدام وجهه .875 كالعجلات) عند
+      // a=.01/-.85 (cp: الحافة الخلفية لكل باب)
       // وy .70-.76 تحت حافة الكابينة. 6 quads = +12
       // مثلثًا/عربية x40 = +480، مموّلة أسطح أعمدة
       // وقوائم واجهات محلات مدفونة -560 فوق فالصافي -80.
       for (const s of [-1, 1]) openingQuads.push(
-        [P(.82, s * .79, .99), P(.82, s * .87, .99),
-         P(.82, s * .87, 1.05), P(.82, s * .79, 1.05),
+        [P(.82, s * parkedMirrorArmInner, .99), P(.82, s * parkedMirrorArmOuter, .99),
+         P(.82, s * parkedMirrorArmOuter, 1.05), P(.82, s * parkedMirrorArmInner, 1.05),
          [.16, .17, .18], pn]);
       for (const o of [-.885, .885]) {
         const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
-        for (const a of [.20, -.80]) openingQuads.push(
+        for (const a of parkedHandleA) openingQuads.push(
           [P(a - .11, o, .70), P(a + .11, o, .70),
            P(a + .11, o, .76), P(a - .11, o, .76),
            [.08, .08, .09], n]);
@@ -6130,7 +6143,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         // بابان لكل جانب لا صندوق سادة. 6 quads = +12
         // مثلثًا/عربية x40 = +480، مموّلة -360 وجوه مواقف
         // مدفونة تحت + هامش cn ‏144 فالصافي +120.
-        for (const a of [.72, -.12, -.98]) openingQuads.push( // -.98 بره مدى العجلة الخلفية فلا يختفي خلفها
+        for (const a of parkedDoorSeamA) openingQuads.push( // -.98 بره مدى العجلة الخلفية فلا يختفي خلفها
           [P(a - .015, o, .32), P(a + .015, o, .32),
            P(a + .015, o, .82), P(a - .015, o, .82),
            [.07, .07, .08], n]);
@@ -7115,7 +7128,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 70, // co: 58 + فواصل أبواب 12
+    parkedCars, parkedCarTris: parkedCars * 70, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
