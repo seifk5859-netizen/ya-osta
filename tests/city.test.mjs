@@ -548,7 +548,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
   // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
-  assert.equal(city.stats.trimLifeTris, 14078); // dx: +112 منحدرات أفواه الكورنيش (كان 13966 بعد dw)
+  assert.equal(city.stats.trimLifeTris, 14666); // dy: +588 رصف لمسي وخدود (كان 14078 بعد dx)
   assert.equal(city.stats.volleyNets, 2);
   assert.equal(city.stats.laundryCloths, 73);
   assert.equal(city.stats.shopLanterns, 23);
@@ -956,8 +956,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
-  assert.equal(city.stats.chunkTris, 120350, // dx: منحدرات أفواه +112 من هامش dw ‏762
-    'dx: 7 منحدرات إسفينية تجسر درجة البلاطة .50م، هامش650 تحت سقف121000 الثابت، صفر draws');
+  assert.equal(city.stats.chunkTris, 120938, // dy: رصف لمسي وخدود +588 من هامش dx ‏650
+    'dy: رصف لمسي وخدّان مرتفعان عند الأفواه السبعة، هامش62 تحت سقف121000 الثابت، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
@@ -1071,7 +1071,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // الخالي وبعيد عن وجوه البولاردات، قمة مستوية مع
   // البلاطة وأنف عند الأسفلت، +112 مثلثًا من هامش 762.
   assert.equal(city.stats.mouthRamps, 7);
-  assert.equal(city.stats.mouthRampTris, 112);
+  assert.equal(city.stats.mouthRampTris, 700); // dy: 7x100
+  assert.equal(city.stats.tactileBands, 14); // dy: قمة+أنف x7
+  assert.equal(city.stats.tactileDots, 252); // dy: 36 نقطة/منحدر
+  assert.equal(city.stats.raisedCheeks, 14); // dy: خدّان/منحدر
   {
     const rm = planCornicheMouthRamps();
     assert.deepEqual(rm.map(r => r.mouth),
@@ -1079,7 +1082,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     for (const r of rm) {
       assert.ok(Math.abs(r.w - 7.8) < 1e-9 && r.topY === .5 &&
         r.toeY === .02 && r.run === 4 && r.zTop === -187 &&
-        r.zToe === -183 && r.stripes === 3 && r.tris === 16);
+        r.zToe === -183 && r.stripes === 3 && r.tris === 100);
+      // dy: شريطا لمسي بعرض المنحدر كله .40م + خدّان .25x.09
+      assert.ok(r.tactile.bandW === r.w && r.tactile.depth === .4 &&
+        r.tactile.cols === 9 && r.tactile.rows === 2 &&
+        r.tactile.dots === 18 && r.cheek.w === .25 && r.cheek.h === .09);
+      assert.ok(Math.abs(r.tactile.topZ1 - r.tactile.topZ0 - .4) < 1e-9 &&
+        Math.abs(r.tactile.toeZ1 - r.tactile.toeZ0 - .4) < 1e-9 &&
+        r.tactile.topZ1 < r.zTop && r.tactile.toeZ0 > r.zToe &&
+        r.tactile.topY > r.topY && r.tactile.toeY > r.toeY,
+        'مواضع الشريطين اللمسيين عند القمة والأنف');
       assert.ok(Math.abs((r.topY - r.toeY) / r.run - .12) < 1e-9,
         'ميل المنحدر 12%');
       // الحافتان داخل الممر الخالي 8.82 ولا تمسان بولاردًا
@@ -1089,8 +1101,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
           Math.abs(bo.mouth - r.mouth) > 30,
           `منحدر يتداخل مع بولارد عند فم ${r.mouth}`);
     }
-    assert.ok(121000 - city.stats.chunkTris >= 650,
-      'هامش dx تحت السقف الثابت');
+    assert.ok(121000 - city.stats.chunkTris >= 62 &&
+      city.stats.chunkTris <= 121000,
+      'هامش dy تحت السقف الثابت');
   }
   // dv: مسار دراجات ممشى الكورنيش 6 مقاطع حمراء 46م
   // z=-190.10..-187.80 بفجوات 14م عند أفواه الشوارع
