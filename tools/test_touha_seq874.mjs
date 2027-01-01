@@ -514,7 +514,7 @@ ok(aud.includes('formant291') && aud.includes('Math.max(0.02') && !aud.includes(
 
 
 // r296 فحوص عدسات الجولة الـ12
-ok(!idx.includes('#touha-jobbar') && idx.includes('body #touha-offer,body #touha-jobstrip,body #touha-nav{top:84px!important}'), 'r296 tablet jobstrip selector fixed, not buried under radio');
+ok(!idx.includes('#touha-jobbar') && idx.includes('body #touha-nav{top:84px!important}'), 'r296 tablet jobstrip selector fixed, not buried under radio');
 ok((hud184.match(/r296 نقرة اصطناعية/g) || []).length >= 8 && idx.includes('r296 نقرة اصطناعية كانت تقبل عرض fallback') && idx.includes('r296 keyup اصطناعي'), 'r296 synthetic clicks/keyup rejected in phone panel, fallback and driving keys');
 { const st=phn231.createPhoneState({battery:0.9}); st.offer={id:'a296',kind:'job',text:'x',fare:50,expiresIn:0.1,queuedAge:0};
   st.nextOffer={id:'q296',kind:'job',text:'y',fare:60,expiresIn:0.2,queuedAge:0};
@@ -684,7 +684,7 @@ ok(idx.includes('r330 نقرتان مصنّعتان') && idx.includes('r330 حد
 { const rs=phn231.restorePhoneState({battery:0.9,nextOffer:{id:'Q332',kind:'job',text:'x',fare:10,expiresIn:30,queuedAge:'abc'}});
   ok(!rs.nextOffer && rs.droppedQueued320?.id==='Q332', 'r332 corrupt queuedAge dies and is reported, not promoted at age zero'); }
 { const rs=phn231.restorePhoneState({battery:0.9,offer:{id:'A332',kind:'job',text:'x',fare:10,expiresIn:5},nextOffer:{id:'B332',kind:'job',text:'x',fare:10,expiresIn:30,queuedAge:0}},40);
-  ok(rs.offer?.id==='B332' && rs.offer.expiresIn>=3 && rs.droppedQueued320?.id==='A332', 'r332 absence promotion keeps 3s floor and reports dropped current'); }
+  ok(!rs.offer && rs.droppedQueued320?.id==='A332', 'r336 absence past both lives drops both, no 3s resurrection'); }
 { const g=await import('../src/ui/touha/grips.mjs');
   const a=g.solveArmIK3D({x:0,y:1.4,z:0},{x:0.3,y:1.1,z:0.35},null);
   const b=g.solveArmIK3D({x:0,y:1.4,z:0},{x:0.3,y:1.1,z:0.35});
@@ -701,6 +701,19 @@ ok(idx.includes('togglePauseTrusted332') && idx.includes('r332 نقرتان مص
 ok(aud.includes('hornHeld: 0.140') && aud.includes('comp.threshold.value = -6') && aud.includes('gain: 0.24 * brakeK324') && aud.includes('if (!ready()) { if (globalThis.document?.hidden) stopEngine();'), 'r332 horn peak, limiter, brake gain, hidden engine gate');
 ok(wire229.includes('localOfferKey332') && wire229.includes('delete intended.offer') && wire229.includes('delete intended.nextOffer'), 'r332 adoption cannot clobber live offer/queued by identity');
 
+// r336 فحوص سلوكية
+{ const rs=phn231.restorePhoneState({battery:0.9,offer:{id:'A336',kind:'job',text:'x',fare:10,expiresIn:5},nextOffer:{id:'B336',kind:'job',text:'x',fare:10,expiresIn:30,queuedAge:0}},86400);
+  ok(!rs.offer && !rs.nextOffer, 'r336 dead queued offer not resurrected after a day absence'); }
+{ const rs=phn231.restorePhoneState({battery:0.9,nextOffer:{id:'Q336',kind:'job',text:'x',fare:10,expiresIn:30,queuedAge:0}},20);
+  ok(rs.offer?.id==='Q336' && Math.abs(rs.offer.expiresIn-10)<0.01, 'r336 lone queued offer ages from promotion, 30-20=10 left'); }
+{ const hc=await import('../src/ui/touha/hero-controller.mjs'); const h=hc.createHeroController({}); h.setMode('foot',{vehicleSpeed:0});
+  ok(h.setMode('drive',{vehicleSpeed:30}).ok===false && h.mode==='foot', 'r336 cannot board a moving car at 30m/s');
+  ok(h.doorPull(0.8,{vehicleSpeed:30}).ok===false, 'r336 door pull beside moving car blocked on foot'); }
+{ const tch=readFileSync(new URL('../src/ui/touha/touch-controls.mjs',import.meta.url),'utf8');
+  const moves=tch.split("b.addEventListener('pointermove'")[1]||'';
+  ok((moves.match(/rescue326\.delete/g)||[]).length===1, 'r336 rescue pointermove consumes its mark once, not twice'); }
+ok(!idx.includes('#touha-offer,body #touha-jobstrip,body #touha-nav{top:84px') && idx.includes('r336 top84'), 'r336 tablet banner/strip stacking not killed by top84 important');
+
 assert.deepEqual(fails229, [], 'r302 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 373, 'r332 expected check count, deletion must not pass silently');
+assert.equal(n, 379, 'r332 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

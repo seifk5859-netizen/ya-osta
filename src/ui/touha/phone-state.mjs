@@ -447,9 +447,9 @@ export function restorePhoneState(saved, ageSec270 = 0) { /* r270 مهلة عر�
         const afterPromotion300 = age270 - curLife300;
         dropped332.push(s.offer); s.offer = null;
         if (queuedAtPromotion300 > 90) { dropped332.push(s.nextOffer); s.nextOffer = null; }
-        else { s.nextOffer.queuedAge = 0; s.nextOffer.expiresIn = Math.max(3, s.nextOffer.expiresIn - afterPromotion300); /* r332 أرضية ترقية 3ث كانت مفقودة في محاكاة الغياب فالمنتظر يموت قبل ما اللاعب يلحق */ }
+        else { s.nextOffer.queuedAge = 0; { const rem336 = s.nextOffer.expiresIn - afterPromotion300; s.nextOffer.expiresIn = rem336 > 0 ? Math.max(3, rem336) : rem336; } /* r336 أرضية 3ث كانت تبعث منتظرًا ميتًا بعد غياب يوم */ /* r332 أرضية ترقية 3ث كانت مفقودة في محاكاة الغياب فالمنتظر يموت قبل ما اللاعب يلحق */ }
       }
-    } else if (age270 > 0) { if (s.offer && s.battery > 0.05 && !s.activeJob) s.offer.expiresIn -= age270; if (s.nextOffer && s.battery > 0.05) s.nextOffer.queuedAge += age270; } /* r324 عمر غياب كان يقتل منتظرًا مجمّدًا ببطارية ميتة */
+    } else if (age270 > 0) { if (s.offer && s.battery > 0.05 && !s.activeJob) s.offer.expiresIn -= age270; if (s.nextOffer && s.battery > 0.05) { if (!s.offer && !s.activeJob) { s.nextOffer.expiresIn -= age270; s.nextOffer.queuedAge = 0; } else s.nextOffer.queuedAge += age270; } /* r336 منتظر وحده كان يترقّى لحظة الحفظ فمهلته تمشي في الغياب لا ترجع كاملة */ } /* r324 عمر غياب كان يقتل منتظرًا مجمّدًا ببطارية ميتة */
   } /* r275/r300 عرض مجمّد بموت بطارية لا يموت، ومنتظر لا يتحرق مرتين */
   if (s.offer && s.offer.expiresIn <= 0) { dropped332.push(s.offer); s.offer = null; } /* r332 استعادة كانت تسقط عروضًا منتهية بعمر الغياب بصمت والتركيب الأول يتجاهلها */ // منتهي يسقط أولًا: منتظر صالح بنفس id يترقّى لا يموت معاه
   const origQueued326 = s.nextOffer; /* r326 منتظر أصلي ميت كان يتصفر قبل droppedQueued فيضيع بلا إبلاغ */ if (s.nextOffer && (s.nextOffer.queuedAge > 90 || s.nextOffer.expiresIn <= 0)) { if (!dropped332.some(o => o.id === s.nextOffer.id && o.kind === s.nextOffer.kind)) dropped332.push(s.nextOffer); s.nextOffer = null; } /* r332 */

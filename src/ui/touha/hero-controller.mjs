@@ -100,7 +100,7 @@ export function createHeroController(opts = {}) {
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (next !== 'drive' && next !== 'foot' && next !== 'motorcycle') return { ok: false, reason: 'unknown_mode' };
       if (next === mode) return { ok: true, mode, grip: gripNow() }; /* r302 مضيف يزامن الوضع كل فريم كان يقتل لاتش الجري ويفك الحزام بلا سبب */
-      { const vs302 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if ((next === 'foot' || (mode !== 'foot' && next !== mode)) && Number.isFinite(vs302) && Math.abs(vs302) > 1) return { ok: false, reason: 'moving' }; } /* r310 انتقال drive↔motorcycle بلا بوابة سرعة */ /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
+      { const vs302 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (Number.isFinite(vs302) && Math.abs(vs302) > 1) return { ok: false, reason: 'moving' }; } /* r310 انتقال drive↔motorcycle بلا بوابة سرعة */ /* r302 نزول من عربية ماشية كان بلا بوابة سرعة مركبة في الشريحة */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && Math.hypot(hero.vx || 0, hero.vz || 0) > 1.6) return { ok: false, reason: 'too_fast' }; /* r247 ركوب أثناء جري 4.2 كان يصفر السرعة لحظيًا بلا باب */
       if ((next === 'drive' || next === 'motorcycle') && mode === 'foot' && carry !== 'none')
         return { ok: false, reason: 'hands_full' }; // شنطة/صينية في الإيد: المضيف يخزنها، لا إخفاء صامت
@@ -123,7 +123,7 @@ export function createHeroController(opts = {}) {
       const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7; doorLeft = 0; /* r197 مسكة فتيس كانت تموت مختفية ورا مسكة باب الركوب 0.8ث: اليد تنتقل للفتيس */
       return { ok: true, grip: apply() };
     },
-    doorPull(seconds = 0.8, opts = null) { { const vs310 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (mode === 'drive' && Number.isFinite(vs310) && Math.abs(vs310) > 1) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
+    doorPull(seconds = 0.8, opts = null) { { const vs310 = opts && typeof opts === 'object' ? numStr(opts.vehicleSpeed) : NaN; if (mode !== 'motorcycle' && Number.isFinite(vs310) /* r336 شد باب على رجليك جنب عربية ماشية كان بلا بوابة */ && Math.abs(vs310) > 1) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }; /* r195 الركوب: قفل باب من جوه مسكة حقيقية لا مرفوضة */
       if (phoneOpen) return { ok: false, reason: 'phone_open' };
