@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, obbOverlaps, findSafeSpot,
+import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, blockedContactSpeed, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
@@ -2761,4 +2761,46 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
   assert.equal(impactEvent(0), false);
   assert.equal(impactEvent(NaN), false);
   assert.equal(impactEvent(Infinity), false, 'non-finite never a crash event');
+  // Trapped creep (Touha seq1872 speedo 5-6): the host wall cap was
+  // gated on (gas || brake), so pedal-free idle creep into a wall
+  // kept ~6 km/h on the speedo at a pinned position and charged
+  // ~0.20% damage every 0.8 s with no toast.
+  assert.equal(blockedContactSpeed(1.68, 1.68, false), 0,
+    'unpressed creep head-on stops: converter stalls on the wall');
+  assert.equal(blockedContactSpeed(-1.0, 1.0, false), 0,
+    'unpressed slow reverse into a wall stops too');
+  assert.equal(blockedContactSpeed(10, 10, false), 2.5,
+    'unpressed fast head-on scrubs like a pressed hit');
+  assert.equal(blockedContactSpeed(15, 0.02, false), 15,
+    'unpressed graze slides along the wall untouched');
+  assert.equal(blockedContactSpeed(15, 5, false), 15,
+    'into under 35% of speed is still a graze');
+  assert.equal(blockedContactSpeed(1.68, 1.68, true), 1.68 * 0.25,
+    'pressed above the cap band scrubs x0.25, r205 exactly');
+  assert.equal(blockedContactSpeed(1.2, 1.2, true), 1.2,
+    'pressed inside the band keeps the r205 escape cap');
+  assert.equal(blockedContactSpeed(10, 10, true), 2.5,
+    'pressed fast hit unchanged');
+  assert.equal(blockedContactSpeed(15, 0.02, true), 3.75,
+    'pressed graze unchanged from r205 (declared, not this slice)');
+  assert.equal(blockedContactSpeed(6, 0, false), 6, 'no into, no cap');
+  assert.equal(blockedContactSpeed(NaN, 1.68, false), 0);
+  assert.equal(blockedContactSpeed(1.68, Infinity, false), 1.68,
+    'corrupt into never caps');
+  // Host-order sim: creep settles, wall pins position, contact each
+  // frame. Before: speedo ~6.06 km/h trapped, +0.20% per 0.8 s.
+  const v = freshCar(); let pos = -30, damage = 0, cd = 0;
+  for (let i = 0; i < 30 * 60; i++) {
+    stepVehicle(v, { throttle: 0, reverse: 0, brake: 0, handbrake: false, steer: 0, grade: 0, creepHold: false }, 1 / 60);
+    pos += v.speed / 60; cd = Math.max(0, cd - 1 / 60);
+    if (pos >= 0) { pos = 0;
+      const dmg = wallImpactDamage(v.speed);
+      if (dmg > 0 && cd <= 0) { damage += dmg; cd = 0.8; }
+      v.speed = blockedContactSpeed(v.speed, v.speed, false); }
+  }
+  assert.ok(Math.abs(v.speed * 3.6) < 0.5,
+    `trapped creep speedo ~0, got ${v.speed * 3.6} km/h`);
+  assert.ok(damage < 0.5, `one arrival scrape only, got ${damage}%`);
+  assert.ok((v.engineLoad || 0) > 0.1,
+    `converter stall load reads, got ${v.engineLoad}`);
 });
