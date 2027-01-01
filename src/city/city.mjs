@@ -6055,7 +6055,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // حافة المراية +-.87 بدل وصلة طرفية عند .79.
   const parkedHandleA = [.01, -.85];
   const parkedDoorSeamA = [.72, -.12, -.98];
-  const parkedMirrorArmInner = .74, parkedMirrorArmOuter = .87;
+  const parkedMirrorArmInner = .74, parkedMirrorArmOuter = .90;
+  // cq (نقد توحة seq1570): مراية .16x.22م (كانت .12x.14)
+  // مركزها o=+-.95 فحافتها .87-1.03 بره وجه الكابينة .79
+  // وجسم .875 وظل الأرض .98، y .93-1.15، وزجاجها أفتح
+  // فيُقرأ بره ظل الكابينة؛ ذراعها أسمك y .995-1.085
+  // ويمتد لـ.90 متداخلًا 3سم جوه حافة المراية. نقل/
+  // تكبير quads موجودة فقط = صفر مثلثات، chunkTris
+  // ثابت 120976/121000 وdraw calls ثابتة 61.
+  const parkedMirrorO = .95, parkedMirrorW = .16, parkedMirrorH = .22;
+  const parkedMirrorY = [.93, 1.15], parkedMirrorArmY = [.995, 1.085];
   {
     const glass = new THREE.Color(0x14202b);
     const tyre = [0.05, 0.05, 0.06], shade = [0.08, 0.08, 0.09];
@@ -6110,10 +6119,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [P(2.11, .23, .38), P(2.11, -.23, .38),
          P(2.11, -.23, .55), P(2.11, .23, .55),
          [.92, .93, .94], v ? [0, 0, car.dir] : [car.dir, 0, 0]]);
-      for (const o of [-.93, .93]) openingQuads.push(
-        [P(.82, o - .06, .95), P(.82, o + .06, .95),
-         P(.82, o + .06, 1.09), P(.82, o - .06, 1.09),
-         [.10, .11, .12], pn]);
+      for (const o of [-parkedMirrorO, parkedMirrorO]) openingQuads.push(
+        [P(.82, o - parkedMirrorW / 2, parkedMirrorY[0]),
+         P(.82, o + parkedMirrorW / 2, parkedMirrorY[0]),
+         P(.82, o + parkedMirrorW / 2, parkedMirrorY[1]),
+         P(.82, o - parkedMirrorW / 2, parkedMirrorY[1]),
+         [.45, .55, .62], pn]);
       // cn (نقد توحة seq1537: مرايات عائمة بلا ذراع/هيكل
       // ومقابض أبواب غائبة): ذراع مراية .08x.06م عند
       // a=.82 تصل حافة المراية الداخلية o=+-.87 بجسم
@@ -6126,9 +6137,11 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // مثلثًا/عربية x40 = +480، مموّلة أسطح أعمدة
       // وقوائم واجهات محلات مدفونة -560 فوق فالصافي -80.
       for (const s of [-1, 1]) openingQuads.push(
-        [P(.82, s * parkedMirrorArmInner, .99), P(.82, s * parkedMirrorArmOuter, .99),
-         P(.82, s * parkedMirrorArmOuter, 1.05), P(.82, s * parkedMirrorArmInner, 1.05),
-         [.16, .17, .18], pn]);
+        [P(.82, s * parkedMirrorArmInner, parkedMirrorArmY[0]),
+         P(.82, s * parkedMirrorArmOuter, parkedMirrorArmY[0]),
+         P(.82, s * parkedMirrorArmOuter, parkedMirrorArmY[1]),
+         P(.82, s * parkedMirrorArmInner, parkedMirrorArmY[1]),
+         [.20, .21, .22], pn]);
       for (const o of [-.885, .885]) {
         const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
         for (const a of parkedHandleA) openingQuads.push(
@@ -7128,7 +7141,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 70, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 70, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
