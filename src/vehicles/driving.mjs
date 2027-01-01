@@ -334,7 +334,8 @@ function substep(v, input, dt) {
   // Creep targets the 1st-gear idle speed implied by the same
   // autoSpeedRpm the dashboard uses (900 rpm = frac 900/20500 of
   // top speed: taxi ~7.0 km/h, microbus ~5.7) and fades linearly
-  // to zero there, capped at 0.38 m/s2 before the mass ratio, so
+  // to zero there, capped at 0.38 m/s2 (mass ratio on the
+  // proportional term only since r317, see below), so
   // breakaway past static rolling resistance (0.12, r281) is a
   // gentle ~0.26 net and equilibrium against rolling resistance
   // sits just under idle speed. Any raw pedal cancels it — brake
@@ -390,8 +391,26 @@ function substep(v, input, dt) {
   // most of the ramp armed for the release frame.
   v.creepRamp = creepActive ? Math.min(1, rampPrev + dt / 0.3) : 0;
   if (creepActive) {
-    const creepFull = Math.min(0.38, 0.45 * (creepTargetMs - v.speed)) *
-      (p.mass_kg / effMass);
+    // r317: the mass ratio sits on the proportional term only, not
+    // on the 0.38 cap. Scaled whole, a loaded taxi (+500 kg) rolled
+    // back to -9.84 km/h on a 5% grade and a loaded microbus
+    // (+1000 kg) to -3.46 km/h on 4%, where both unloaded cars
+    // hold to 5% — releasing the brake in D on a bridge ramp with
+    // passengers aboard backed the car into whoever was behind. An
+    // idle governor raises idle torque to hold its rpm under load,
+    // so the cap is the governor's accel limit, not a fixed force
+    // divided by mass; load still creeps slower on the flat (the
+    // proportional term reaches rolling-resistance balance sooner).
+    // Declared, measured in review: within the load clamp (loadKg
+    // <= class mass) realistic load no longer moves the rollback
+    // limit at all — a taxi at max load still holds 5%, a microbus
+    // at max load only sags -0.19 km/h there — and creep still
+    // ignores heat/wear and a low fuel power_factor can starve the
+    // proportional term back into rollback (pf 0.5, taxi +500 kg,
+    // 5%: -9.03 km/h). Those are the next slice, not a naive
+    // cap-times-power-factor, which would roll back even unloaded.
+    const creepFull = Math.min(0.38,
+      0.45 * (creepTargetMs - v.speed) * (p.mass_kg / effMass));
     // Total drive (creep + gravity) ramps, capped at full creep:
     // uphill the slope-cancel portion is instant, downhill creep
     // backs off so gravity does not stack past the idle target.
