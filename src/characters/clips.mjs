@@ -706,6 +706,45 @@ export const FIXING_JAW_DIP_COUPLING = -0.27;
    وقص ياقة وخلوص يد بصريًا مفتوحان، وفجوة
    موجبة فلا تعشيق ولا تلامس. */
 export const FIXING_MOUTH_DIP_SLIM_SCALE = 0.85;
+/* r340/shahd-0627 (مراجعات 12/12): الممتلئ
+   1.35 أرضية التغطية 96.2% وخلله الوحيد
+   في قلب الشوط لا طرفيه: هضبة 3.1-3.5ث
+   وسيط مسافتها 18.7مم وذروتها 20.3 عند
+   3.34ث (dx ‏+17 وdy ‏+11مم) و7 عينات
+   خارج r<=20مم، بينما 1.28 ذروته 19.0
+   وكل البنى الأخرى كاملة في النافذة، وحدّ
+   r321 المتأخر غلافه ~7% فقط عند الذروة
+   فلم يعمل بعد. حدّ mouthCorr سالب صغير
+   -0.01راد ببوابة بنية خطية صفر عند
+   <=1.22 وكامل عند 1.35 (1.28 يأخذ 46%)
+   ونافذة 3.05-3.45 حواف 0.15 تنطفئ
+   3.60 مع صعود r321 فلا انعكاس تسليم،
+   بعد alignW واقتران العمق لا يقرأه وبلا
+   اقتران فك (اقتران r337 هنا يرفع y
+   ويدفع z نحو الوجه مقاسًا). كثيف 521:
+   تغطية 1.35 ‏96.2->97.5 وذروة نافذته
+   20.3->17.9 ووسيطها 18.7->16.2مم،
+   و1.28 ذروته 19.0->17.1 ووسيطه
+   17.4->16.4، وبقية البنى ثابتة بتًّا،
+   وذروات z <=0.7064 قبل وجه 0.710
+   وjump50 ثابتة (1.35 ‏0.116). مرفوض
+   مقاسًا: موجب +0.02 (تغطية 1.35 تنهار
+   84.6)، وسعة -0.03 (ذروة نافذة 20.4
+   وتغطية 95.8 تجاوز يسارًا)، وخفض رفع
+   mouthLift ‏0.15/0.3 (تغطية 94.8/91.9
+   لأنه يدفع x يمينًا). ثمن معلن: وسيط
+   z في النافذة عند 1.35 نزل 0.7003 إلى
+   0.6992 (سحب للخلف ~1مم ففجوة أوسع،
+   لا تعشيق ولا تلامس)، وكتف تسليم
+   3.45-3.6 أقصاه 13.6->14.6مم داخل
+   الحد، ودخول 1.8-1.87 اقتراب طبيعي،
+   وقص ياقة وخلوص كوع بصريًا مفتوحان. */
+export const FIXING_MOUTH_HEAVY_MID = -0.01;
+export const FIXING_MOUTH_HEAVY_MID_BUILD_LO = 1.22;
+export const FIXING_MOUTH_HEAVY_MID_BUILD_SPAN = 0.13;
+export const FIXING_MOUTH_HEAVY_MID_T0 = 3.05;
+export const FIXING_MOUTH_HEAVY_MID_T1 = 3.45;
+export const FIXING_MOUTH_HEAVY_MID_EDGE = 0.15;
 /* r334/shahd-0527 (نقد توحة seq1687؛ مراجعات 12/12):
    غلاف yaw كان ينطفئ 4.20 فقلب خروج النحيف
    27/50 وهبوطه 4.2-4.3 ‏8/20 وقمة بعده ~57مم.
@@ -930,6 +969,14 @@ export function poseClip(person, name, t = 0, opts = {}) {
         * (1 - ss((tt - FIXING_MOUTH_DIP_T1)
           / FIXING_MOUTH_DIP_EDGE));
       mouthCorr += dipAmp * env; // r337 بعد alignW
+      mouthCorr += FIXING_MOUTH_HEAVY_MID * env // r340 ممتلئ
+        * Math.max(0, Math.min(1, (buildC
+          - FIXING_MOUTH_HEAVY_MID_BUILD_LO)
+          / FIXING_MOUTH_HEAVY_MID_BUILD_SPAN))
+        * ss((tt - FIXING_MOUTH_HEAVY_MID_T0)
+          / FIXING_MOUTH_HEAVY_MID_EDGE)
+        * (1 - ss((tt - FIXING_MOUTH_HEAVY_MID_T1)
+          / FIXING_MOUTH_HEAVY_MID_EDGE));
       torsoYaw = Math.min(FIXING_TORSO_YAW_CAP, FIXING_TORSO_YAW // r331
         + FIXING_TORSO_YAW_BUILD_SLOPE
         * (FIXING_JAW_ALIGN_BUILD_HERO - buildC))
