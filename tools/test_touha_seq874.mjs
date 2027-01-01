@@ -359,7 +359,7 @@ ok(hud184.includes('.tp-apps button[aria-pressed="true"]:focus-visible{outline:3
 { const s=tch231.createTouchInput(); s.deadUntilUp208=new Set([7]); s.gearFired252=new Set([7]);
   tch231.reduceTouchEvent(s,{type:'down',pointerId:7,control:'clutch'});
   ok(!s.deadUntilUp208.has(7) && !s.gearFired252.has(7), 'r264 explicit new down clears lost-up dead/gear locks'); }
-ok(tch194.includes("kind === 'handbrake' ? state.handbrakeLatch : kind === 'run' ? state.runLatch") && tch194.includes('prefers-reduced-motion: reduce'), 'r264 slide does not light latch buttons, reduced motion stops buzz/flash');
+ok(tch194.includes("kind === 'run' ? (state.runLatch || state.slideHeld.run.size > 0)") && tch194.includes('prefers-reduced-motion: reduce'), 'r349 slide run lights run button, reduced motion stops buzz/flash');
 { const hero=mov231.createHeroState(); let over=0, maxBack=0;
   for(let i=0;i<60;i++){ const r=mov231.stepHero(hero,{x:0,z:-1,run:true},1/60,[]);
     if(r.misalign>Math.PI/2) over++;
@@ -390,7 +390,7 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stance=hero269.gaitAngles(2.09,0).shinLX, swing=hero269.gaitAngles(5.59,0).shinLX; /* r324 ذروة ركبة ~320° */
   const stanceRun=hero269.gaitAngles(2.09,1).shinLX, swingRun=hero269.gaitAngles(5.59,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
-ok(aud.includes('duckForHorn269(true)') && aud.includes('RADIO_BUS_GAIN * Math.min(1, on269 ? 0.39 : 1') /* r324 داكينج نسبي */ && aud.includes('duckState280 ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
+ok(aud.includes('duckForHorn269(true)') && aud.includes('applyDuck349(tau291)') && aud.includes("duckFactor349('engine')") && aud.includes('hornHeldSince = 0; engine = null'), 'r349 horn ducks radio+engine via single owner, fresh ctx no stale cap');
 ok(tch194.includes("e.isTrusted === false && !rescue326.delete(e)") && tch194.includes('e.isTrusted === false && !rescue326.has(e)') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
@@ -406,7 +406,7 @@ ok(idx.includes('z-index:18;background:#101c28d9') && /BUILD_STAMP = 'build r\d+
 { const tch270=await import('../src/ui/touha/touch-controls.mjs');
   ok(typeof tch270.reduceTouch==='function' || tch270.default!==undefined || Object.keys(tch270).length>0, 'r270 touch module loads'); }
 ok(tch194.includes('state.deadUntilUp208?.has(pointerId)) /* r270'), 'r270 dead finger cannot slide onto gas/brake');
-ok(aud.includes('duckForHorn270Pulse') && aud.includes('outsideGain.gain.setTargetAtTime((1 - cabin * 0.35) * (on269 ? 0.4 : 1)') && aud.includes('busGain: radioBus ? radioBus.gain.value'), 'r270 horn pulse+outside ducking, honest busGain');
+ok(aud.includes('duckForHorn270Pulse') && aud.includes("duckFactor349('outside')") && aud.includes('busGain: radioBus ? radioBus.gain.value'), 'r349 horn pulse+outside ducking via owner, honest busGain');
 ok(wire229.includes('v === Infinity || v === -Infinity ? d :') && wire229.includes('restorePhoneState(cur,'), 'r270 corrupt Infinity economy falls back, adopt ages offers');
 ok(sw185.includes('event.source.url.startsWith(self.registration.scope)') && !sw185.includes('cacheOk(event, request, response);\n    return response;\n  })());'), 'r270 SW source-checked skipWaiting, no runtime write into build cache');
 ok(hud184.includes('max-height:560px') && hud184.includes('.tp-title{font-size:15px'), 'r270 short banner compact count, phone head fits');
@@ -605,12 +605,12 @@ ok(hud184.includes('سداد غير نقدي'), 'r314 debt repayment not labelle
 { const ts=tch231.createTouchInput(); ts.held.right.add(1); ts.steerDrag={1:{value:0.2,seq:1}}; ts.wheel={value:0.9,pointer:null,startX:0,startValue:0.9,returning310:true};
   for(let i=0;i<200 && ts.wheel.returning310;i++) tch231.stepWheelReturn(ts,0.016);
   ok(Math.abs(ts.wheel.value-0.2)<1e-9, 'r314 wheel return stops at analog drag target 0.2, got '+ts.wheel.value); }
-ok(aud.includes('passengerDuckTimer314') && aud.includes('RADIO_BUS_GAIN * Math.min(1, duckState280 ? 0.39 : 1, 0.30)'), 'r314 passenger/horn duck single owner');
+ok(aud.includes('passengerDuckTimer314') && aud.includes('applyDuck349(0.03)') && aud.includes('applyDuck349(0.08)'), 'r349 passenger/horn duck single owner');
 
 { const ts=tch231.createTouchInput(); ts.wheel={value:0.8,pointer:null,startX:0,startValue:0.8,returning310:true}; tch231.stepWheelReturn(ts,0.016);
   tch231.reduceTouchEvent(ts,{type:'down',control:'right',pointerId:7});
   ok(tch231.deriveDriveInput(ts).steer===1, 'r319 direct steer press during wheel return full lock immediately'); }
-ok(aud.includes('RADIO_BUS_GAIN * Math.min(1, on269 ? 0.39 : 1, ctx.currentTime < passengerVoiceUntil310 ? 0.30 : 1)') && aud.includes('radioBus: 0.42'), 'r324 relative horn/passenger duck single owner, radio below engine');
+ok(aud.includes('pass349 ? 0.30 : 1') && aud.includes('radioBus: 0.42'), 'r349 relative horn/passenger duck single owner, radio below engine');
 ok(idx.includes('r319 نقرة اصطناعية كانت تبدل الفتيس'), 'r319 synthetic gearbox/radio clicks blocked');
 ok(hud184.includes('100dvh - 364px'), 'r324 tablet phone panel stops above touch cluster');
 
@@ -762,7 +762,7 @@ ok(readFileSync(new URL('../src/ui/touha/mount.mjs',import.meta.url),'utf8').inc
 { const hero=await import('../src/ui/touha/hero.mjs'); const a=hero.gaitAngles(Math.PI/2,0,1);
   ok(Math.abs(a.thighLX) < 0.42, 'r342 thigh amp matches stride, less foot skate at contact'); }
 ok(TOUCH_CONTROLS_CSS.includes('@media (max-width:640px) and (max-height:420px) and (orientation:portrait)') && TOUCH_CONTROLS_CSS.includes('body:has(#touha-phone:not([hidden])) #touha-jobstrip'), 'r342 short portrait touch rules + jobstrip hidden with phone');
-ok(aud.includes('cancelScheduledValues') && aud.includes('r342 معاينة راكب'), 'r342 engine spike cancel + passenger duck engine');
+ok(aud.includes('cancelScheduledValues') && aud.includes('r349 معاينة راكب'), 'r349 engine spike cancel + passenger duck engine');
 ok(!sw185.includes('isStaleAsset') && sw185.includes('three unavailable offline'), 'r342 sw dead revalidate removed, three 504');
 ok(idx.includes('swInstallError') && idx.includes('upd342'), 'r342 sw install redundant surfaced and update throttled');
 
@@ -774,9 +774,29 @@ ok(idx.includes('swInstallError') && idx.includes('upd342'), 'r342 sw install re
 { const g=await import('../src/ui/touha/grips.mjs'); const ik=g.solveArmIK3D({x:0,y:0,z:0},{x:0,y:0.3448,z:0.2028},{x:0,y:0.8619,z:0.5071}); ok(Number.isFinite(ik.elbow.x+ik.elbow.y+ik.elbow.z), 'r343 elbow fallback no NaN'); const sg=g.createSteeringGrip({center:{z:-0.35}}); ok(sg.setGeometry({}).center.y===1.33, 'r343 partial steering center merges defaults'); }
 { const tab=await import('../src/ui/touha/tab-owner.mjs'); ok(tab.saveDivergedFromLoaded({a:1,b:{c:2,d:3}},{b:{d:3,c:2},a:1},'x')===false, 'r343 save key order does not force reload'); }
 ok(aud.includes("tag: 'horn'") && aud.includes("tag: 'crash'") && aud.includes('soft: !!soft343'), 'r343 voice cap tags actually wired');
-ok(idx.includes('build r346-touha') && sw185.includes('r346-touha-2027-01-01'), 'r346 build stamps agree');
+ok(idx.includes('build r349-touha') && sw185.includes('r349-touha-2027-01-01'), 'r349 build stamps agree');
 { const im=idx.indexOf('type="importmap"'), mp=idx.indexOf('rel="modulepreload"'); ok(im>=0 && mp>im, 'r343 importmap exists before modulepreload'); }
 
+// r349 فحوص سلوكية من 12 عدسة
+{ const st=phn231.createPhoneState(); st.offer={id:'X349',kind:'job',fare:50,expiresIn:30,queuedAge:0}; st.nextOffer={id:'X349',kind:'job',fare:50,expiresIn:30,queuedAge:0};
+  const r=phn231.respondOffer(st,true); const d=phn231.setJobStage(st,'done');
+  ok(r.ok && r.expiredQueued?.id==='X349' && d.ok && !st.offer && !st.activeJob, 'r349 duplicate queued cannot accept same job twice'); }
+{ const st=phn231.createPhoneState(); st.offer={id:'Y349',kind:'job',fare:50,expiresIn:30,queuedAge:0}; st.nextOffer={id:'Y349',kind:'job',fare:50,expiresIn:30,queuedAge:0};
+  const r=phn231.respondOffer(st,false); ok(r.ok && !st.offer && !st.nextOffer && r.expiredQueued?.id==='Y349', 'r349 reject drops duplicate queued'); }
+{ const st=phn231.createPhoneState(); st.offer={id:'Z349',kind:'delivery',fare:50,expiresIn:1,queuedAge:0}; st.nextOffer={id:'Z349',kind:'delivery',fare:50,expiresIn:30,queuedAge:0};
+  const r=phn231.tickOffer(st,2); ok(r.expired?.id==='Z349' && !st.offer && r.expiredQueued?.id==='Z349', 'r349 tick expiry drops duplicate queued'); }
+{ const o={}; Object.defineProperty(o,'wallet',{get(){throw new Error('x')}}); ok(phn231.createPhoneState(o).wallet===240, 'r349 throwing opts getter does not throw create'); }
+{ const st=phn231.createPhoneState(); st.open=true; const o={}; Object.defineProperty(o,'screenOn',{get(){throw new Error('x')}});
+  ok(phn231.drainBattery(st,10,o) < 0.82, 'r349 throwing screenOn getter drains by open state'); }
+{ const st=phn231.createPhoneState(); st.unread.messages='Infinity'; phn231.notify(st,'messages','سلام'); ok(st.unread.messages===999, 'r349 string Infinity unread saturates 999'); }
+{ const st=phn231.createPhoneState(); ok(phn231.setOffer(st,{id:'bad349',kind:'job',fare:50,expiresIn:'abc'}).ok===false && !st.offer, 'r349 explicit junk expiresIn not resurrected 30s'); }
+{ const st=phn231.createPhoneState(); st.battery=0.03; st.dead=false; st.open=true; phn231.chargeBattery(st,0); ok(st.dead && !st.open, 'r349 zero charge normalizes dead latch'); }
+{ const st=phn231.createPhoneState(); st.battery=0.02; st.dead=true; st.offer={id:'A349',kind:'job',fare:50,expiresIn:30,queuedAge:0}; st.nextOffer={id:'B349',kind:'job',fare:50,expiresIn:30,queuedAge:1000};
+  phn231.chargeBattery(st,100); ok(st.offer?.id==='A349' && !st.nextOffer, 'r349 charge clears stale queued behind live offer'); }
+{ const saved={battery:0.9}; Object.defineProperty(saved,'wallet',{get(){throw new Error('x')}}); const rs=phn231.restorePhoneState(saved,0); ok(rs.battery===0, 'r349 throwing saved getter restore falls back safely'); }
+ok(aud.includes('duckFactor349') && aud.includes('applyDuck349') && aud.includes('gain: .40') && aud.includes('priorityRoom(2, 3)'), 'r349 duck owner + news gain + indicator room');
+ok(idx.includes("{ cx: -41, cz: -41, r: 3.5, kind: 'fountain' }") && idx.includes('w._speedCur ?? w.speed') && sw185.includes("request.cache === 'only-if-cached'") && sw185.includes('caches.delete(CACHE)'), 'r349 circular colliders + walker speed + sw only-if-cached/partial cache');
+
 assert.deepEqual(fails229, [], 'r343 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 416, 'r343 expected check count, deletion must not pass silently');
+assert.equal(n, 428, 'r349 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

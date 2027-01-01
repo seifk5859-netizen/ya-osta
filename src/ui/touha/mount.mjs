@@ -276,7 +276,7 @@ export function mountTouhaSlice(opts = {}) {
       let heroModeIn; if (fr.hero && typeof fr.hero === 'object') { try { heroModeIn = fr.hero.mode; } catch {} }
       const wantMode = fr.mode ?? heroModeIn; // hero.mode مقبول زي mode العلوي
       let modeResult = null; // رفض carry لا يدفنه نجاح mode، بلا إغلاقات كل فريم
-      for (let pass = 0; pass < 2; pass++) {
+      for (let pass = 0; pass < 2 && !hostStale332; pass++) { /* r349 وضع/حمل كانا يتحركان في تبويب stale */
         const doCarry = (wantMode === 'drive' || wantMode === 'motorcycle') ? pass === 0 : pass === 1; // فضّي الإيد قبل الركوب؛ انزل الأول ثم اشيل الشنطة
         let r;
         if (doCarry) { if (fr.carry === undefined || fr.carry === heroCtl.carry) continue;
@@ -287,7 +287,7 @@ export function mountTouhaSlice(opts = {}) {
         else if (!modeResult) modeResult = r ?? modeResult;
       }
       if (destroyed || gen0 !== resetGen || myFrame !== frameSeq) return false; // destroy/reset/frame متداخل من callback: فريم قديم لا يكمل فوق الجديد
-      if (fr.strap !== undefined && heroCtl.mode === 'foot') { try { heroCtl.setStrap(fr.strap); } catch {} } // حزام من حالة المضيف كل فريم، والحدث عند التبديل بس
+      if (fr.strap !== undefined && heroCtl.mode === 'foot' && !hostStale332) /* r349 */ { try { heroCtl.setStrap(fr.strap); } catch {} } // حزام من حالة المضيف كل فريم، والحدث عند التبديل بس
       if (heroCtl.mode !== prevMode) { const hadPrev = prevMode !== null, wasMode = prevMode; prevMode = heroCtl.mode;
         if (hadPrev && !paused && wasMode !== 'motorcycle' && heroCtl.mode !== 'motorcycle') { try { touha.event(heroCtl.mode === 'foot' ? 'doorOpen' : 'doorClose'); } catch {} try { heroCtl.doorPull?.(0.8, { vehicleSpeed: Number.isFinite(fr.speedMs) ? fr.speedMs : lastSpeedMs }); } catch {} } } // باب عربية بس: الجادون بلا باب
       if (hasInteract) applyInteract(fr.interact); // كابشن ثابت: لا قص/فحص نص كل فريم
@@ -356,7 +356,7 @@ export function mountTouhaSlice(opts = {}) {
               ? 0.03 + throttle * 0.55 // تزويد واقف في الأول/الريفرس
               : 0.03 + band * 0.62 + (throttle ?? 0) * 0.10)) : undefined; // سلانسيه قريب 900 لفة لا 2000، وهبوط واضح عند النقلة
         const foot = wantMode === 'foot' || heroCtl.mode === 'foot';
-        if (gear != null && (fr.gearbox === 'manual' || gear === -1 || lastGearSeen === -1) && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport) { try { heroCtl.gearShift(0.7); } catch {} } // r219 أوتوماتيك D/R: يد 3D على العصاية ويد HUD على الطارة كانت شبحية — gearShift للاتنين // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
+        if (gear != null && (fr.gearbox === 'manual' || gear === -1 || lastGearSeen === -1) && lastGearSeen != null && gear !== lastGearSeen && heroCtl.mode === 'drive' && !paused && !teleport && !hostStale332) { try { heroCtl.gearShift(0.7); } /* r349 يد غيار stale */ catch {} } // r219 أوتوماتيك D/R: يد 3D على العصاية ويد HUD على الطارة كانت شبحية — gearShift للاتنين // يد فتيس عربية بس، الجادون إيداه ثابتتان // يد على الفتيس مع صوت النقلة، لا مع respawn
         if (gear != null) lastGearSeen = gear;
         if (!foot && !paused && brakeIn > 0.5 && Number.isFinite(speedAbs) && speedAbs > 8 && accel < -4) { try { touha.sfx('brake', { speed: speedAbs, decel: -accel }); } catch {} } // صرير فرملة جامدة، خنق المحرك يمنع التكرار
         if (!foot && !paused && gear === -1 && reverseBeeperFor(fr.vehicleType) && (Number(fr.reverse) > 0 || (Number.isFinite(fr.speedMs) && fr.speedMs < -0.3))) { try { touha.sfx('reverseBeep'); } catch {} } // بيب رجوع نقل/ميكروباص/أتوبيس بس طول ما بيرجع فعلًا، خنق المحرك يباعد النبضات؛ تاكسي/موتوسيكل بلا بيب
@@ -418,8 +418,8 @@ export function mountTouhaSlice(opts = {}) {
     restoreJob: job => { const live = touha.phone?.activeJob; const jid = safe(() => job?.id), jkind = safe(() => job?.kind); if (job && jid !== undefined && !(live && phoneOfferId(jid) !== null && String(live.id) === String(phoneOfferId(jid)))) forgetOffer({ kind: normalizeKind(jkind), id: jid }); return touha.restoreJob(job); }, // إلغاء ثانٍ لنفس id مستعاد يصل المضيف
     get settings() { return touha.settings; },
     setSettings: p2 => touha.setSettings(p2),
-    setStrap: v => destroyed ? { ok:false, reason:'destroyed' } : heroCtl.setStrap(v), setMode: (m, opts324 = null) => { if (destroyed) return { ok:false, reason:'destroyed' }; const r = heroCtl.setMode(m, opts324 ?? { vehicleSpeed: lastSpeedMs }); /* r324 واجهة setMode الخارجية تمرر سرعة المركبة */ if (r?.ok) lastRejectSig = ''; return r; }, setCarry: c => { if (destroyed) return { ok:false, reason:'destroyed' }; const r = heroCtl.setCarry(c); if (r?.ok) lastRejectSig = ''; return r; }, // إصلاح مباشر لا يحجب رفضًا جديدًا
-    gearShift: sec => destroyed ? { ok:false, reason:'destroyed' } : heroCtl.gearShift(sec), refreshHost: () => destroyed ? false : (touha.hud?.refreshHost?.() ?? false),
+    setStrap: v => destroyed ? { ok:false, reason:'destroyed' } : hostStale332 ? { ok:false, reason:'stale' } : heroCtl.setStrap(v), /* r349 */ setMode: (m, opts324 = null) => { if (destroyed) return { ok:false, reason:'destroyed' }; if (hostStale332) return { ok:false, reason:'stale' }; /* r349 */ const r = heroCtl.setMode(m, opts324 ?? { vehicleSpeed: lastSpeedMs }); /* r324 واجهة setMode الخارجية تمرر سرعة المركبة */ if (r?.ok) lastRejectSig = ''; return r; }, setCarry: c => { if (destroyed) return { ok:false, reason:'destroyed' }; if (hostStale332) return { ok:false, reason:'stale' }; /* r349 */ const r = heroCtl.setCarry(c); if (r?.ok) lastRejectSig = ''; return r; }, // إصلاح مباشر لا يحجب رفضًا جديدًا
+    gearShift: sec => destroyed ? { ok:false, reason:'destroyed' } : hostStale332 ? { ok:false, reason:'stale' } : heroCtl.gearShift(sec), /* r349 */ refreshHost: () => destroyed ? false : (touha.hud?.refreshHost?.() ?? false),
     sfx: (name, opts) => touha.sfx(name, opts), /* r264 تفاصيل دريناج تعدي */ passengerVoicePreview: (id, kind) => touha.passengerVoicePreview?.(id, kind) ?? false, get passengerVoiceOptions() { return touha.passengerVoiceOptions ?? []; }, setAmbience: lv => touha.setAmbience(lv), trafficHorn: o => touha.trafficHorn(o), setCabin: v => touha.setCabin(v), stopTransients: () => touha.stopTransients(), event: name => touha.event(name), setStamina: v => touha.setStamina(v), // شكل النجاح زي fallback: مضيف لا يرمي TypeError لما اللعبة جاهزة
     rolloverDay: (need, dayKey) => { const r = touha.rolloverDay(need, dayKey); if (r?.ok && !r.duplicate) seenOfferEvents.clear(); return r; } /* lensFix151 rollover فاشل/مكرر لا ينسى تواقيع اليوم */, // مفتاح اليوم يوصل: تكرار لا يحيي مدفوع // يوم جديد: id الأمس لا يحجب عرض النهارده
     reset(o2) { if (destroyed) return { ok: false, reason: 'destroyed' }; if (touha.hostStale) return { ok: false, reason: 'stale' }; resetGen++; lastPausedKey = null; seenOfferEvents.clear(); lastRejectSig = ''; paused = false; hostPaused = false; derivedGear = 1; lastSpeedMs = null; smoothLoad = 0.12; lastGearSeen = null; prevMode = null; lastInteractKey = null; safe(() => touch?.setInteract?.(null)); safe(() => heroCtl.reset()); safe(() => touch?.clearLatches?.()); safe(() => touch?.setMode?.('drive')); safe(() => touch?.setEnabled?.(true)); return touha.reset(o2); }, // r65 reset أثناء البوز لا يسيب اللمس معطّلًا // بطل/وضع/بوز لا يورثوا؛ وبعد destroy لا تحريك للمس مضيف
