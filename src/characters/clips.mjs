@@ -575,6 +575,29 @@ export const FIXING_LIFT_SHOULDER_T1 = 3.78;
 export const FIXING_LIFT_SHOULDER_EDGE_IN = 0.15;
 export const FIXING_LIFT_SHOULDER_EDGE_OUT = 0.10;
 export const FIXING_LIFT_SHOULDER_BUILD_LO = 0.85;
+/* r329/shahd-0442 (نقد توحة seq1650؛ مراجعات 12):
+   دخول 1.8-2.0 تغطيته صفر عند البطل (x وسيطه
+   -0.014 وy ‏0.307 فوق هدف 0.287) وهو ثاني أكبر
+   كتلة فقد بعد قلب الخروج. حدّ فم موجب +0.06راد
+   نافذة 1.65-1.95 حواف 0.20/0.10 ينطفئ 2.05 قبل
+   ذروة 2.07، بعد alignW واقتران العمق لا يقرأه،
+   وبلا خفض رفع (خفض -0.25 اخترق الذروة 0.7097
+   مقاسًا وسحب مقترن أكل المكسب). كثيف 521:
+   تغطية 0.7 ‏79.8->84.3 و0.85 ‏80.4->85.2 و1.0
+   ‏80.2->86.2 وبطل 81.0->86.8 و1.22 ‏82.9->87.1
+   و1.35 ‏82.7->86.6، دخول 1.8-2.0 بطل 0->26/40،
+   ذروات وjump50 ثابتة بتًّا ببت. تجارب مرفوضة
+   مقاسة: مدّ ذيل النحيف 0.15->0.22 خفض تغطيته
+   79.8->79.3، وميل خروج 0.16 خفض النحيف والثقيل.
+   ثمن معلن: قلب خروج 3.95-4.20 ما زال صفرًا،
+   والدخول اقتراب طبيعي جزئيًا فالحدّ يقدّم
+   المحاذاة ولا يثبت تعشيقًا، وفجوة موجبة فلا
+   تلامس، وخلوص المعصم بصريًا مفتوح. */
+export const FIXING_MOUTH_ENTRY = 0.06;
+export const FIXING_MOUTH_ENTRY_T0 = 1.65;
+export const FIXING_MOUTH_ENTRY_T1 = 1.95;
+export const FIXING_MOUTH_ENTRY_EDGE_IN = 0.20;
+export const FIXING_MOUTH_ENTRY_EDGE_OUT = 0.10;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -673,6 +696,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
     let exitAmp = 0, exitAmpPull = 0; // r324/r325 سعة خروج (أعلاه)
     let heavyEntry = 0; // r327 دخول ممتلئ (أعلاه)
     let shoulderGate = 0; // r328 كتف (أعلاه)
+    let entryGate = 0; // r329 دخول (أعلاه)
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx0 = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
@@ -724,6 +748,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
       mouthCorr -= (FIXING_LIFT_BUILD_XCOMP // r328 تعويض x
         * FIXING_LIFT_SHOULDER + FIXING_MOUTH_SHOULDER)
         * shoulderGate * env;
+      entryGate = ss((tt - FIXING_MOUTH_ENTRY_T0) // r329
+        / FIXING_MOUTH_ENTRY_EDGE_IN)
+        * (1 - ss((tt - FIXING_MOUTH_ENTRY_T1)
+          / FIXING_MOUTH_ENTRY_EDGE_OUT));
+      mouthCorr += FIXING_MOUTH_ENTRY * entryGate * env; // r329
       const exitBase = Math.max(0.02, FIXING_MOUTH_EXIT // r324
         + FIXING_MOUTH_EXIT_BUILD_SLOPE
         * (FIXING_JAW_ALIGN_BUILD_HERO - buildC));
