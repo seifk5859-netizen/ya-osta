@@ -5288,6 +5288,12 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // وقائم ومقبض مرسوم، شيش بشرائح، ستارة بطيّات. النمط
     // قيمة رمادية تُضرب في لون الرأس القائم؛ بلا canvas
     // يبقى map=null والشكل الحالي هو الاحتياط.
+    // db (نقد توحة seq1686): قوائم كابينة عريضة 5px وزجاج
+    // أفتح في الأطلس القائم فتتفصل الشبابيك عن القوائم،
+    // ولوحة أرقام غائرة (تحت) — صفر مثلثات/draws جديدة،
+    // chunkTris ثابت 120976/121000 بهامش 24 بلا رفع السقف.
+    const parkedCabPillarPx = 5, parkedCabEndPillarPx = 7;
+    const parkedPlateRecessPx = 36; // عرض إطار الغائر الداكن
     const windowAtlas = canvasTex(THREE, 256, 256, g => {
       const cell = (col, row, draw) => { g.save();
         g.translate(col * 64, row * 128); g.beginPath();
@@ -5324,7 +5330,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         const bumper = (y) => { g.fillStyle = '#3c434b'; g.fillRect(2, y, 60, 5); // cw: إكصدام أسمك
           g.fillStyle = '#eef2f5'; g.fillRect(2, y, 60, 1); // حافة مضيئة
           g.fillStyle = '#14171b'; g.fillRect(2, y + 4, 60, 1); };
-        const recess = (y) => { g.fillStyle = '#7d848c'; g.fillRect(18, y, 28, 4); };
+        // db: إطار غائر داكن أعرض من اللوحة (.62م) فيُقرأ
+        // حولها من قدام، بظل علوي وحافة سفلية مضيئة
+        const recess = (y) => { g.fillStyle = '#23272c';
+          g.fillRect(14, y, parkedPlateRecessPx, 4);
+          g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(14, y, parkedPlateRecessPx, 1);
+          g.fillStyle = 'rgba(255,255,255,.35)';
+          g.fillRect(14, y + 3, parkedPlateRecessPx, 1); };
         // مؤخرة y3-21: شريط فوانيس داكن y3-12 فوق محيط مصبوغ
         surround(3);
         g.fillStyle = '#191c20'; g.fillRect(2, 3, 60, 9); // شريط بين الفوانيس
@@ -5377,15 +5389,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.fillStyle = '#22262b'; g.beginPath(); g.arc(48, 58, 2.1, 0, 7); g.fill();
         g.strokeStyle = '#e8edf1'; g.lineWidth = 1; g.beginPath(); g.arc(48, 58, 2.1, 0, 7); g.stroke();
         // زجاج كابينة جانبي y76-94 بقائم وسط، وأمامي/خلفي y98-116
+        // db: زجاج أفتح بكتير وقوائم سودا عريضة فالشبابيك
+        // تتفصل عن القوائم بدل صندوق غامق واحد: جانبي
+        // قائما طرف A/C ‏5px وقائم B وسط 5px = شباكان،
+        // وطرفي (زجاج أمامي/خلفي) قائما A ‏7px على الحواف
         const cabGlass = (y, pillar) => { const gr2 = g.createLinearGradient(0, y, 0, y + 18);
-          gr2.addColorStop(0, '#31485c'); gr2.addColorStop(.5, '#1b2833');
-          gr2.addColorStop(1, '#121c25'); g.fillStyle = gr2; g.fillRect(2, y, 60, 18);
-          g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath();
+          gr2.addColorStop(0, '#7fa3b8'); gr2.addColorStop(.5, '#4a6a80');
+          gr2.addColorStop(1, '#31485c'); g.fillStyle = gr2; g.fillRect(2, y, 60, 18);
+          g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath();
           g.moveTo(10, y + 18); g.lineTo(26, y); g.lineTo(36, y);
           g.lineTo(20, y + 18); g.closePath(); g.fill(); // لمعة
-          g.fillStyle = '#0d0f11'; g.fillRect(2, y, 60, 2); g.fillRect(2, y + 16, 60, 2);
-          g.fillRect(2, y, 2, 18); g.fillRect(60, y, 2, 18); // إطار
-          if (pillar) g.fillRect(31, y, 3, 18); }; // قائم B وسط
+          g.fillStyle = '#0d0f11'; g.fillRect(2, y, 60, 3); g.fillRect(2, y + 15, 60, 3);
+          if (pillar) { g.fillRect(2, y, parkedCabPillarPx, 18);
+            g.fillRect(62 - parkedCabPillarPx, y, parkedCabPillarPx, 18);
+            g.fillRect(30, y, parkedCabPillarPx, 18); } // A/B/C
+          else { g.fillRect(2, y, parkedCabEndPillarPx, 18);
+            g.fillRect(62 - parkedCabEndPillarPx, y, parkedCabEndPillarPx, 18); }
+          g.fillStyle = '#c8d2d9'; g.fillRect(2, y + 14, 60, 1); }; // حافة كروم سفلية
         cabGlass(76, true); cabGlass(98, false); });
       const glassCell = (col, flip, transomY) => cell(col, 0, () => {
         g.fillStyle = '#cfd8dc'; g.fillRect(0, 0, 64, 128);
@@ -6280,7 +6300,15 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   const parkedRearSurroundUv = [2 / 256, 235 / 256, 62 / 256, 244 / 256];
   const parkedFrontSurroundUv = [2 / 256, 213 / 256, 62 / 256, 222 / 256];
   const parkedBumperTopY = .439, parkedBumperLedgeA = 2.155;
-  const parkedPlateA = 2.16;
+  // db: اللوحة رجعت من a=+-2.160 البارزة قدام الإكصدام
+  // إلى +-2.125: 1سم قدام وجه المحيط +-2.115 (فلا
+  // z-fighting) وغائرة 1سم ورا وش الفوانيس +-2.135 و3سم
+  // ورا حافة الإكصدام +-2.155 فتُقرأ راكبة في تجويف من
+  // الجنب، والإطار الداكن في الأطلس حولها من قدام.
+  // نقل quad موجود + رسم أطلس = صفر مثلثات/draws.
+  const parkedPlateA = 2.125, parkedPlateBackingA = 2.115;
+  const parkedCabPillarPx = 5, parkedCabEndPillarPx = 7,
+    parkedPlateRecessPx = 36; // db: نفس قيم رسم الأطلس فوق
   const parkedPlateUv = [[2 / 256, 192 / 256, 32 / 256, 202 / 256],
     [2 / 256, 181 / 256, 32 / 256, 191 / 256],
     [2 / 256, 129 / 256, 32 / 256, 139 / 256],
@@ -7538,7 +7566,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 118, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedPlateA, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 118, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
