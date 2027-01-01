@@ -32,7 +32,7 @@ ok(aud.includes('subGain.gain.value = 0.25'), 'r184 sub gain half, no clipping i
 ok(mov184.includes('Math.max(dispPhase184, turnPhase184)'), 'r184 turning steps at low speed');
 ok(idx.includes('#speed{top:calc(186px'), 'r184 speedometer above touch cluster');
 ok(/BUILD_STAMP = 'build r\d+/.test(idx) && idx.includes('#gearKnob{left:18px;top:6.5px;width:10px'), 'r185 gear knob inside landscape gate');
-ok(idx.includes('#handL{transform-origin:calc(50% + 33px) 50%}#handR{transform-origin:calc(50% - 33px) 50%}'), 'r187 wheel hands origin exact center for 84px');
+ok(idx.includes('#handL{transform-origin:calc(50% + 36px) 50%}#handR{transform-origin:calc(50% - 36px) 50%}'), 'r187 wheel hands origin exact center for 84px');
 ok(idx.includes("font:700 14px 'YaOsta Arabic'"), 'r185 diag button arabic font no tofu');
 ok(hud184.includes('.tp-apps button[aria-pressed="true"]{color:#fff'), 'r185 open app name white');
 ok(aud.includes('gain: on181 ? AUDIO_LEVELS.indicatorOn : AUDIO_LEVELS.indicatorOff'), 'r214 indicator relay under idle, tack softer than tick');
@@ -774,7 +774,7 @@ ok(idx.includes('swInstallError') && idx.includes('upd342'), 'r342 sw install re
 { const g=await import('../src/ui/touha/grips.mjs'); const ik=g.solveArmIK3D({x:0,y:0,z:0},{x:0,y:0.3448,z:0.2028},{x:0,y:0.8619,z:0.5071}); ok(Number.isFinite(ik.elbow.x+ik.elbow.y+ik.elbow.z), 'r343 elbow fallback no NaN'); const sg=g.createSteeringGrip({center:{z:-0.35}}); ok(sg.setGeometry({}).center.y===1.33, 'r343 partial steering center merges defaults'); }
 { const tab=await import('../src/ui/touha/tab-owner.mjs'); ok(tab.saveDivergedFromLoaded({a:1,b:{c:2,d:3}},{b:{d:3,c:2},a:1},'x')===false, 'r343 save key order does not force reload'); }
 ok(aud.includes("tag: 'horn'") && aud.includes("tag: 'crash'") && aud.includes('soft: !!soft343'), 'r343 voice cap tags actually wired');
-ok(idx.includes('build r355-touha') && sw185.includes('r355-touha-2027-01-01'), 'r355 build stamps agree');
+ok(idx.includes('build r358-touha') && sw185.includes('r358-touha-2027-01-01'), 'r358 build stamps agree');
 { const im=idx.indexOf('type="importmap"'), mp=idx.indexOf('rel="modulepreload"'); ok(im>=0 && mp>im, 'r343 importmap exists before modulepreload'); }
 
 // r349 فحوص سلوكية من 12 عدسة
@@ -833,6 +833,16 @@ ok(sw185.includes('const existed354 = await caches.has(CACHE)') && sw185.include
 ok(hud184.includes('NAV_WORDS354') && hud184.includes('100vw - 520px') && idx.includes('role="group"') && idx.includes('length * 90'), 'r354 nav word/tablet objective/role group/toast duration');
 ok(aud.includes('gain: 0.09') && aud.includes('lowFuel: [520, 390, \'square\', 0.22, 0.12]'), 'r354 warning levels audible');
 
+// r356 لعب حي r354: بانر وسط الطريق، D1 مكررة، قوس يقطع الوحدة، bidi، هدنة رفض، SW
+ok(hud184.includes('#touha-offer,#touha-jobstrip{top:calc(64px') && hud184.includes('width:min(340px,calc(100vw - 520px'), 'r356 desktop offer banner left column not road center');
+ok(idx.includes("'🕹️ يدوي' : '⚙️ أوتو'") && !idx.includes("const dgTxt = gearboxMode === 'manual' ? `🕹️ ${manualGear"), 'r356 D1 not duplicated in gearbox button');
+ok(idx.includes('#speedArc{height:34px;opacity:.55') && idx.includes('#wheelHud{width:112px;height:112px;opacity:.9}'), 'r356 speed arc clear of unit + smaller floating wheel');
+{ const hud356 = await import('../src/ui/touha/hud.mjs'); ok(hud356.formatMoney(1250) === '\u20661,250 ج\u2069', 'r356 fare bidi-isolated'); }
+ok((idx.match(/schedulePassengerOffer\(8\)/g) || []).length >= 3, 'r356 reject/expire quiet period 8s');
+ok(sw185.includes('key356') && !sw185.includes("request.mode !== 'navigate' && !responseFits264(cacheKey, last247)"), 'r356 sw navigate fallback type + only-if-cached root');
+
+ok(readFileSync(new URL('../src/ui/touha/movement.mjs', import.meta.url),'utf8').includes('Math.min(state._cornerCarry354 || 0, 14 * step)'), 'r356 corner carry capped');
+ok(idx.includes('calc(50% + 63px)') && idx.includes('calc(50% + 50px)') && hud184.includes('calc(50% + 26px)'), 'r356 hand pivot on wheel center all sizes');
 assert.deepEqual(fails229, [], 'r343 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 462, 'r354 expected check count, deletion must not pass silently');
+assert.equal(n, 470, 'r356 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

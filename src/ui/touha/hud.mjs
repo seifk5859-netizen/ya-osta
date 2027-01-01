@@ -9,7 +9,7 @@ export const APP_LABELS = {
 
 export function formatMoney(v) {
   const num = v===Infinity||(typeof v==='string'&&+v===Infinity) ? 1e9 : Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : NaN); const n = Number.isFinite(num) ? Math.min(1e9, Math.max(0, Math.floor(num))) : 0; // Infinity سقف مليار زي money لا صفر كاذب
-  return `${n.toLocaleString('en-US')} ج`;
+  return `\u2066${n.toLocaleString('en-US')} ج\u2069`; /* r356 عزل bidi للأجرة داخل جملة عربية */
 }
 export function batteryPercent(b) {
   const n = b===Infinity||(typeof b==='string'&&+b===Infinity) ? 1 : Number.isFinite(b) ? b : (typeof b === 'string' && b.trim() !== '' && Number.isFinite(+b) ? +b : 0); /* Infinity ممتلئة لا 0% */ return Math.round(Math.min(1, Math.max(0, n)) * 100); // بطارية محفوظة نصيًا لا تتعرض 0%
@@ -426,10 +426,10 @@ body:has(#touha-phone:not([hidden])) #touha-look-hint,body:has(#touha-phone:not(
 @media (forced-colors:active){.bar i,#touha-offer .to-bar i,#touha-phone .tp-status .tp-cell i{background:CanvasText!important;forced-color-adjust:none}#touha-drive button,#touha-phone button,#touha-offer button{border:2px solid ButtonText}}
 @media (max-width:640px) and (orientation:landscape) and (max-height:560px){body:has(#touha-phone:not(.tp-mounted):not([hidden])) #touha-drive,body:has(#touha-phone:not(.tp-mounted):not([hidden])) #wheelHud{visibility:hidden}} /* r337 لوحة 568x425 كانت تدفن العنقودين والقيادة شغالة تحتها */
 @media (min-width:641px) and (max-width:900px){#touha-offer,#touha-jobstrip,#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))}} /* r342 safe-area */ /* r337 تابلت 800: عرض/شريط/ملاحة/هدف/راديو كلهم top10 */
-@media (min-width:901px){#touha-drive{padding-left:calc(170px + env(safe-area-inset-left,0px))}body:has(#touha-phone:not(.tp-mounted):not([hidden])):has(#touha-offer:not([hidden])) #wheelHud{visibility:hidden}} /* r342 طارة كانت تدفن قبول/رفض البانر مع اللوحة */
+@media (min-width:901px){#touha-drive{padding-left:calc(170px + env(safe-area-inset-left,0px))}body:has(#touha-phone:not(.tp-mounted):not([hidden])):has(#touha-offer:not([hidden])) #wheelHud{visibility:hidden}#touha-offer,#touha-jobstrip{top:calc(64px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));right:auto;transform:none;width:min(340px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))!important;left:calc(10px + env(safe-area-inset-left,0px));right:auto;transform:none;max-width:min(340px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}#touha-offer{padding:20px 10px 10px}#touha-offer .to-text{font-size:calc(15px*var(--tp-text,1));line-height:1.55}} /* r356 لعب حي: بانر العرض كان وسط الشاشة فوق الطريق بعرض420 — عمود شمال تحت أزرار الفتيس/الراديو، والطارة لا تدفن قبوله مع اللوحة */
 @media (min-width:641px) and (max-width:1024px){#objective{top:calc(64px + env(safe-area-inset-top,0px))!important}}
 @media (min-width:641px) and (max-width:900px){#objective{left:calc(50% + 74px)!important;max-width:min(520px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important /* r354 حبة هدف تابلت كانت تركب لوحة الفلوس 103px */}} /* r343 هدف تابلت كان يركب زر اللوج ولوحة الفلوس */
-@media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){#touha-stamina{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;width:min(100px,28vw);height:8px}#wheelHud{width:64px!important;height:64px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}#handL{transform-origin:calc(50% + 24px) 50%}#handR{transform-origin:calc(50% - 24px) 50%}#touha-offer,#touha-jobstrip,#touha-nav{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r343 تعب 568 كان يقطع البانر وطارة 104 تدفن الحوار وعرض بلا خصم safe-area */
+@media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){#touha-stamina{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;width:min(100px,28vw);height:8px}#wheelHud{width:64px!important;height:64px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}#handL{transform-origin:calc(50% + 26px) 50%}#handR{transform-origin:calc(50% - 26px) 50%}#touha-offer,#touha-jobstrip,#touha-nav{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r343 تعب 568 كان يقطع البانر وطارة 104 تدفن الحوار وعرض بلا خصم safe-area */
 @media (max-width:400px) and (max-height:480px) and (orientation:portrait){#wheelHud{display:none!important}} /* r343 حوار بورتريه قصير مدفون تحت الطارة */ /* r342 هدف تابلت كان يركب زر الراديو */ /* r337 عداد 148 كان يركب عنقود التوجيه 36px عند1024 */
 
 `;
@@ -664,8 +664,8 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
 
   const offerDetails = o => { if (!o) return ''; const parts = [];
     const pm = hnum(o.pickupM), tm = hnum(o.tripM), eta = hnum(o.etaMin), fare = hnum(o.fare);
-    if (Number.isFinite(pm) && pm >= 0) parts.push(`استلام على بعد ${pm >= 999.5 ? (pm/1000).toFixed(1)+'كم' : Math.round(pm)+'م'}`);
-    if (Number.isFinite(tm) && tm >= 0) parts.push(`مشوار ${tm >= 999.5 ? (tm/1000).toFixed(1)+'كم' : Math.round(tm)+'م'}`);
+    if (Number.isFinite(pm) && pm >= 0) parts.push(`استلام على بعد \u2066${pm >= 999.5 ? (pm/1000).toFixed(1)+' كم' : Math.round(pm)+' م'}\u2069`); /* r356 لعب حي: أرقام ووحدات كانت تختلط الاتجاهات في نص العرض */
+    if (Number.isFinite(tm) && tm >= 0) parts.push(`مشوار \u2066${tm >= 999.5 ? (tm/1000).toFixed(1)+' كم' : Math.round(tm)+' م'}\u2069`);
     // r66 لا ج/كم: فتحة العداد تضخم المشوار القصير وتضلل المقارنة
     if (typeof o.dirArrow === 'string' && o.dirArrow) parts.push(`اتجاهه ${o.dirArrow}`); if (o.dest) parts.push(`لـ${o.dest}`);
     if (Number.isFinite(eta) && eta > 0) parts.push(eta < 0.75 ? `استلام حوالي ${Math.max(5, Math.round(eta * 60 / 5) * 5)} ثانية` : `استلام حوالي ${Math.round(eta)} دقيقة`) /* r214 كل استلام كان «أقل من دقيقة» بلا قيمة قرار: ثوانٍ حقيقية تحت الدقيقة */; // r66 مرجع ETA صريح // جولة 60: استلام 115م كان يتعرض «دقيقة» وهو ربعها
