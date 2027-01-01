@@ -921,7 +921,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1650); // dn: -30 عمود يافطة (جوانب+غطاء علوي أزرق)
+  assert.equal(city.stats.busStopSideQuadBoxes, 1845); // dp: +75 رأس راكب +120 حزاما لوحة اسم، وجوه مدفونة تموّل غطاء العمود
   assert.equal(city.stats.busStopEndQuadBoxes, 540); // dm: +30 لوحة اسم طرفان+سطح (أمامي مدفون خلف وجه الأطلس)
   // di: علم اقتراب مزدوج الوجه أكبر (1.30م ناحية الطريق،
   // ارتفاع .58م) بشريط أبيض على وجه الاقتراب ووجه مغادرة
@@ -931,7 +931,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.busStopApproachFlags, 30);
   assert.equal(city.stats.busStopFbQuadBoxes, 30); // dn: زجاج ظهر أمامي+خلفي (سطحه مدفون تحت العارضة/السقف)
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1650 * 2 - 540 * 4 - 30 * 2 + 30 * 8); // dn: غطاء قمة العمود +60 وسطح زجاج الظهر المدفون -60
+    city.stats.busStopBoxes * 10 - 1845 * 2 - 540 * 4 - 30 * 2 + 30 * 8 + 150 * 2); // dp: غطاء عمود مغلق +5quads/موقف مموّل وجوه مدفونة -390
   assert.equal(city.stats.busPoleSignW, 1.60); // do seq1811
   assert.equal(city.stats.busPoleSignH, 1.30);
   assert.equal(city.stats.busRoutePanelW, 1.52); // do: لوحة خط وشريط اسم 1520مم
@@ -940,7 +940,12 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.busNameBandH, .260);
   assert.equal(city.stats.busSignRoofGap, .15); // do: فجوة150مم عن ركن السقف (كانت ركوب300مم)
   assert.equal(city.stats.busNameGlyphH, .187); // حروف اسم18.7سم بدل14.8
-  assert.equal(city.stats.busPoleCapW, .16); assert.equal(city.stats.busPoleCapD, .08); // غطاء160x80 بروز10مم/جهة
+  assert.equal(city.stats.busPoleCapW, .24); assert.equal(city.stats.busPoleCapD, .16); // dp: غطاء240x160 بروز50مم/جهة حول عمود140x60
+  assert.equal(city.stats.busPoleCapUndersideY, 3.93); // بطن سفلي مرسوم تحت السطح3.98
+  assert.equal(city.stats.busPoleCapSkirtH, .05); // حافة تنقيط رأسية50مم بالأوجه الأربعة
+  assert.equal(city.stats.busPoleCapQuads, 150); // 5 quads إضافية x30 موقفًا
+  assert.equal(city.stats.busDestStripH, .04875); // شريط وجهة أسفل شريط الاسم48.75مم
+  assert.ok(city.stats.busDestTextH > .044 && city.stats.busDestTextH < .045); // نص وجهة44.7مم بلا تداخل مع الاسم
   assert.equal(city.stats.busPoleCapY, 3.98); // do: فوق يافطة3.86
   // dk: يافطة عمود الموقف بقت رمز أتوبيس + «موقف» على وجهيها
   // من خلية أطلس blade 7 الفاضية (60 وجهًا في signsMesh
@@ -949,8 +954,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 90); // dm: +30 شريط اسم محطة على وجه المظلة
-  assert.equal(city.stats.chunkTris, 120976,
-    'dn: ثابت (غطاء قمة عمود +60 وسطح زجاج ظهر مدفون -60، تكبير اليافطة صفر مثلثات) بهامش 24');
+  assert.equal(city.stats.chunkTris, 120886,
+    'dp: غطاء عمود مغلق +300 مموّل سطح رأس مدفون -150 ووجهي حزامي لوحة مدفونين -240، صافي -90 بهامش114 تحت سقف121000');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
