@@ -2822,6 +2822,22 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
     { player: 0, traffic: 0 }, 'slow reverse into traffic stops');
   assert.deepEqual(trafficContactSpeed(1.68, -0.5, false, 2.5),
     { player: 1.68, traffic: 2.5 }, 'separating creep contact untouched');
+  // tamer-1149: separating / zero-closing contact untouched in the
+  // pressed and fast branches too (was x0.4 per host frame: alongside
+  // 8 vs 6 m/s at closing 0 collapsed both to ~0.2 in 4 frames with
+  // zero damage; a 6 m/s car passing a stopped brake-pressed taxi
+  // was cut to 0.15). Real hits below keep the old rules exactly.
+  assert.deepEqual(trafficContactSpeed(0, -0.5, true, 6),
+    { player: 0, traffic: 6 }, 'passing a stopped pressed taxi: traffic untouched');
+  assert.deepEqual(trafficContactSpeed(8, 0, true, 6),
+    { player: 8, traffic: 6 }, 'alongside at closing 0: both untouched');
+  assert.deepEqual(trafficContactSpeed(10, -1, false, 3),
+    { player: 10, traffic: 3 }, 'fast separating contact untouched');
+  { let p = 8, t = 6;
+    for (let i = 0; i < 30; i++) {
+      const r = trafficContactSpeed(p, 0, true, t); p = r.player; t = r.traffic;
+    }
+    assert.deepEqual([p, t], [8, 6], '30 host frames alongside: no decay'); }
   assert.deepEqual(trafficContactSpeed(1.68, 1.68, true, 0),
     { player: 1.68 * 0.4, traffic: 0 }, 'pressed above band: old x0.4 exactly');
   assert.deepEqual(trafficContactSpeed(1.2, 1.2, true, 0),
