@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r329-shahd-2027-01-01'; /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
+const BUILD = 'r330-touha-2027-01-01'; /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -160,7 +160,7 @@ async function networkFirst(event, request, timeoutMs, cacheKey) {
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
     if (!response.ok || !responseFits264(cacheKey, response)) throw new Error('http/type ' + response.status); /* r300 رد HTML مكان كود لا يتقدم */ /* r242 رد 404/500 عابر كان يُرجع كما هو فيموت التحميل بلا محاولة أخيرة */
-    /* r219 لا كتابة كود/بيانات وقت التشغيل في كاش البناء: ملف مفقود بعد نشر جديد كان يخلط النسخ داخل اللقطة للأبد */
+    /* r330 شفاء ذاتي: ملف CORE اختياري فشل وقت التثبيت كان غائبًا من كاش البناء للأبد؛ نجاح جلب نفس URL داخل CORE يخزنه في كاش البناء الحالي فقط */ try { const rel330 = typeof cacheKey === 'string' ? cacheKey : '.' + new URL(cacheKey.url).pathname.slice(new URL(self.registration.scope).pathname.length - 1); if (CORE.includes(rel330)) cacheOk(event, rel330, response); } catch {}
     return response;
   } catch (err) {
     try { const last247 = await fetchWithTimeout(request, FALLBACK_TIMEOUT_MS); if (!last247.ok || (request.mode !== 'navigate' && !responseFits264(cacheKey, last247))) { /* r300 احتياطي بنوع غلط لا يتقدم مكان موديول */ if (request.mode === 'navigate') return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); return new Response('offline', { status: 503, headers: { 'content-type': 'text/plain' } }); } return last247; } /* r256 تنقل 404/500 كان نصًا خامًا لا صفحة أوفلاين عربية */ catch { return new Response('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>غير متصل</title><body style="font-family:system-ui;text-align:center;padding:40px"><h1>مفيش اتصال 📴</h1><p>اللعبة محتاجة نت أول مرة، وبعدها تشتغل أوفلاين.</p><button onclick="location.reload()" style="font-size:18px;padding:12px 28px">حاول تاني</button></body></html>', { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } }); } /* r252 استعادة r250: أوفلاين بلا كاش كان صفحة متصفح لأن رفض الاحتياطي غير مُمسك */
@@ -246,7 +246,7 @@ self.addEventListener('fetch', (event) => {
       return cached;
     }
     try { const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
-      if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML كان يقدم مكان webp/woff2 */ return response;
+      if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML كان يقدم مكان webp/woff2 */ try { const rel330 = '.' + url.pathname.slice(new URL(self.registration.scope).pathname.length - 1); if (CORE.includes(rel330)) cacheOk(event, rel330, response); } catch {} /* r330 شفاء أصل اختياري ناقص */ return response;
     } catch { return new Response('', { status: 504, statusText: 'asset unavailable offline' }); } /* r302 أصل غير مخزّن أوفلاين كان يرفض respondWith بخطأ شبكة خام بعد 20ث */
   })());
 });

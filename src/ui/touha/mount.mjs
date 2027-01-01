@@ -89,9 +89,10 @@ export function mountTouhaSlice(opts = {}) {
 
   let destroyed = false, paused = false, hostPaused = false, lastRejectSig = ''; let applyPausedRef = null; // مصدر حقيقة واحد للبوز: نية المضيف × موبايل مقفول
   const adoptedTouch = !!(hostTouch && safe(() => hostTouch.ok));
-  const dupEarly = !adoptedTouch && game && typeof game === 'object'
-    && ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina','touha-drive','touha-look']
-      .some(id => safe(() => doc.getElementById?.(id))); // r81 فحص التكرار قبل تركيب لمس جديد: نسخة inert كان لمسها حيًا ويسوق المضيف
+  const dupUi330 = ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina']
+    .some(id => safe(() => doc.getElementById?.(id))); /* r330 واجهة أجنبية قبل تركيب اللمس: لمسنا نفسه لا يعد تكرارًا */
+  const dupEarly = game && typeof game === 'object'
+    && (dupUi330 || (!adoptedTouch && ['touha-drive','touha-look'].some(id => safe(() => doc.getElementById?.(id))))); // r81 فحص التكرار قبل تركيب لمس جديد: نسخة inert كان لمسها حيًا ويسوق المضيف
   const touch = adoptedTouch ? hostTouch : dupEarly ? null
     : safe(() => mountTouchControls({ doc, onInput, onLook, steerBar, lookSensitivity, storage,
         settings: settings ?? undefined,
@@ -170,7 +171,7 @@ export function mountTouhaSlice(opts = {}) {
       const at = Math.max(Date.now(), Number.isFinite(cur?.at) ? Math.min(cur.at, Date.now() + 600000) + 1 : 0); // r72 ختم مستقبلي لا يرجع بالحفظ للوراء
       st.setItem?.('touha-phone-v1', JSON.stringify({ ...base, settings: { ...merged }, at })); fbWarned = false; fbDirty = false;
     } catch { fbDirty = true; if (!fbWarned) { fbWarned = true; safe(() => toast?.('حفظ الإعدادات ما تمش ⚠️ مساحة المتصفح مليانة')); } } }; // r66
-  const fallback = (reason, inert = false) => { inert = inert || (adoptedTouch && !ownsSubscription && subscribedTouch.has(touch)); // r84 مكرر على لمس متبنّى بلا game كان يسوق لمس الحية ويفك بوزها
+  const fallback = (reason, inert = false) => { inert = inert || dupUi330 || (adoptedTouch && !ownsSubscription && subscribedTouch.has(touch)); /* r330 نسخة مكررة بلا game كانت تكتب فوق الحية */ // r84 مكرر على لمس متبنّى بلا game كان يسوق لمس الحية ويفك بوزها
     if (!inert && touchOk) { if (!adoptedTouch) safe(() => touch.setSettings?.(fbSettings)); // r60: محفوظ يُطبق على لمسنا فعلًا لا جودة بس للمضيف وافتراضيات للمس؛ لمس مضيف متبنّى بإعداداته لا يُطمس
       safe(() => onSettings?.({ ...fbSettings }, { ...fbSettings })); } /* فشل كامل بلا لمس لا يفرض جودة */ return ({ // inert: نسخة مكررة لا تحرّك لمس النسخة الحية ولا تفك بوزها
     ok: touchOk, reason, touch: touchOk ? touch : null, touha: null, heroCtl: null, touchWarning, legacyWarning, // r81 لمس جديد لا يُركّب أصلًا عند التكرار (dupEarly)
@@ -211,7 +212,7 @@ export function mountTouhaSlice(opts = {}) {
   if (!game || typeof game !== 'object') { subscribeTouch();
     return fallback(touchOk ? 'touch_only_no_game' : 'no_game_no_touch'); }
 
-  const dupDoc = ['touha-phone','touha-phone-btn','touha-offer','touha-touch','touha-nav','touha-jobstrip','touha-stamina','touha-drive','touha-look'].some(id => safe(() => doc.getElementById?.(id))); /* r324 لمس-فقط ثم شريحة كاملة كان ينجح كاذبًا واللمس القديم حي بلا بوابة */
+  const dupDoc = dupUi330; /* r330 dupDoc كان يلتقط touha-drive/touha-look من لمس الشريحة نفسه فheroCtl.touch=null دائمًا والمشي باللمس ميت */ /* r324 لمس-فقط ثم شريحة كاملة كان ينجح كاذبًا واللمس القديم حي بلا بوابة */
   const heroCtl = createHeroController({ touch: touchOk && !dupDoc ? touch : null });
   const initialSettings = { ...pickSettings(settings),
     ...(lookSensitivity !== undefined ? { lookSensitivity } : {}) }; // حساسية صريحة من المضيف لا تطمسها افتراضيات

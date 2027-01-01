@@ -35,8 +35,8 @@ const clamp01 = v => v === Infinity || (typeof v === 'string' && v.trim() !== ''
    لا ادعاء سماع على سماعة حقيقية. */
 export const AUDIO_LEVELS = Object.freeze({
   engineIdle: 0.090, engineLoad: 0.070, engineRpm: 0.018,
-  hornPulse: 0.185, hornHeld: 0.137, /* r247 بوقان في فلتر مشترك ذروتهما 2.42x الكسب: 0.17 ذروة0.528 أعلى من النبضة0.426 */ /* r231 ممسوك بوقين في كسب واحد: 0.22 ذروته 0.499 أعلى من النبضة +3.6dB ويضخ الكمبريسور مع راديو وموتور */ /* r229 ممسوك كان +1.6dB بس فوق دعسة كاملة */
-  indicatorOn: 0.30, indicatorOff: 0.26, /* r275 غماز مدفون 7-10dB تحت دعسة كاملة */ indicatorBody: 0.070, /* r256 غماز كان ذروة -23dB وRMS -35dB فمدفون تحت الموتور */ /* r229 طقة الغماز كانت تحت الموتور 13dB بغلاف أسي وباندباس ضيق */
+  hornPulse: 0.185, hornHeld: 0.160, /* r330 ممسوك كان أضعف RMS من النبضة وبbarely فوق الموتور */ /* r247 بوقان في فلتر مشترك ذروتهما 2.42x الكسب: 0.17 ذروة0.528 أعلى من النبضة0.426 */ /* r231 ممسوك بوقين في كسب واحد: 0.22 ذروته 0.499 أعلى من النبضة +3.6dB ويضخ الكمبريسور مع راديو وموتور */ /* r229 ممسوك كان +1.6dB بس فوق دعسة كاملة */
+  indicatorOn: 0.20, indicatorOff: 0.17, /* r330 طقة غماز كانت بذروة الكلاكس */ /* r275 غماز مدفون 7-10dB تحت دعسة كاملة */ indicatorBody: 0.070, /* r256 غماز كان ذروة -23dB وRMS -35dB فمدفون تحت الموتور */ /* r229 طقة الغماز كانت تحت الموتور 13dB بغلاف أسي وباندباس ضيق */
   radioBus: 0.42 /* r319 راديو كان أعلى من الموتور 3.4-6.3dB بمحاكاة DSP، نزل ~3.4dB تحت الموتور فعلًا */, /* r280 راديو كان يساوي الكلاكس RMS ويعلو على السلانسيه 5.6dB وأخبار ذروتها 0.322 تضخ الكمبريسور */ /* r229 باص 0.5 دفن الراديو 10-19dB تحت الموتور */
 });
 export function createAudioEngine(opts = {}) {
@@ -199,7 +199,7 @@ export function createAudioEngine(opts = {}) {
     }
   }
 
-  const ready = () => !muted && level > 0 && unlocked && ctx && ctx.state === 'running'; // حجم صفر = صمت لا يختم خنق
+  const ready = () => !muted && level > 0 && unlocked && ctx && ctx.state === 'running' && !globalThis.document?.hidden; /* r330 أجواء/أصوات كانت تنبعث في تبويب مخفي عبر مسار API المباشر */ // حجم صفر = صمت لا يختم خنق
   function cool(key, gap) { if (!ready()) return false; // الختم عند النجاح بس: كتم/تعليق لا يبلع الصوت الجاي
     return (ctx.currentTime - (lastAt[key] ?? -9)) >= gap; } // مفتاح sfx:* جديد لا NaN يقتل الصوت
   const stamp = key => { lastAt[key] = ctx?.currentTime ?? 0; };
@@ -853,7 +853,7 @@ export function createAudioEngine(opts = {}) {
     trafficHorn(o) { const { dist = 30, pan = 0 } = (o && typeof o === 'object') ? o : {}; // null لا يرمي للمضيف
       const d = Number.isFinite(dist) ? Math.min(160, Math.max(4, dist)) : 30;
       if (active + fading + Math.min(2, maxVoices) > maxVoices + 2 || !cool('traffic', 0.9)) return false; /* r291 بوابة صلبة كانت ترفض كلاكس المرور دائمًا على Low والراديو شغال */ // مكان لصوتين قبل البدء: لا تدوير عقد بلا صوت
-      const gain = Math.max(0.012, Math.min(0.09, 1.08 / d)); /* r310 كلاكس مرور بلا إحساس مسافة عند الطرفين */ /* r291 بعيد 80م كان -13dB تحت السلانسيه */ /* r256 كلاكس مرور بعيد كان ميتًا داخل الكابينة عند 30-160م */ /* r231 أرضية 0.02 كانت تجمد مستوى كلاكس المرور من 60 لـ160م */ /* r219 كلاكس مرور 80م كان يبتلع في الأجواء */ /* r204 كلاكس مرور مسافة حقيقية */ // r73 أرضية كسب: كلاكس 80م كان تحت الأجواء بـ15dB فمهدور // 1/d: 160م أبعد بجد من 80م لا أرضية مسطحة // كابينة تكتمه عبر باص الخارجي
+      const gain = Math.max(0.02, Math.min(0.16, 2.6 / d)); /* r330 كلاكس مرور كان مدفونًا 11-22dB تحت الموتور عند 18-80م */ /* r310 كلاكس مرور بلا إحساس مسافة عند الطرفين */ /* r291 بعيد 80م كان -13dB تحت السلانسيه */ /* r256 كلاكس مرور بعيد كان ميتًا داخل الكابينة عند 30-160م */ /* r231 أرضية 0.02 كانت تجمد مستوى كلاكس المرور من 60 لـ160م */ /* r219 كلاكس مرور 80م كان يبتلع في الأجواء */ /* r204 كلاكس مرور مسافة حقيقية */ // r73 أرضية كسب: كلاكس 80م كان تحت الأجواء بـ15dB فمهدور // 1/d: 160م أبعد بجد من 80م لا أرضية مسطحة // كابينة تكتمه عبر باص الخارجي
       const lp = Math.max(380, 2600 - d * 14); /* r231 تيمبر البعيد كان يجمد عند 500Hz */ // البعيد مكتوم: العالي يضيع في الهوا
       const formant291 = Math.max(500, Math.min(950, 950 - (d - 20) * 7.5)); /* r291 فورمانت المسافة كان ثابت 950 في كل المدى المستعمل 18-80م */ const a = tone({ freq: 392, type: 'square', dur: 0.32, gain, pan, outside: true, sustain: true, formant: formant291, priority: 'soft' }); const stopA = lastToneStop;
       const b = maxVoices >= 2 ? tone({ freq: 494, type: 'square', dur: 0.32, gain: gain * 0.85, pan, outside: true, sustain: true, formant: formant291, priority: 'soft' }) : a; const stopB = lastToneStop; // النغمتان نفسهن على باص الخارجي والبان، لا الضجيج بس

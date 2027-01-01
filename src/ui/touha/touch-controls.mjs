@@ -349,6 +349,7 @@ export const TOUCH_CONTROLS_CSS = `
  #touha-drive button.td-small{width:calc(var(--td-main)*52/64);height:calc(var(--td-main)*52/64)}
  #wheelHud{width:68px;height:68px}#handL{transform-origin:calc(50% + 25px) 50%}#handR{transform-origin:calc(50% - 25px) 50%}
 }
+@media (max-width:640px) and (min-height:421px) and (max-height:560px) and (orientation:landscape){#wheelHud{width:84px;height:84px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}#touha-steer-hint{display:none}} /* r330 لاندسكيب 568x425: طارة 104 كانت تغطي قبول/رفض/إلغاء وفرامل اليد */
 @media (max-height:420px) and (orientation:landscape){
  #touha-drive{--td-main:min(calc(56px*var(--td-scale,1)),calc((100vw - 180px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))*56/304))}
  #touha-drive button[data-action=gas]{height:calc(var(--td-main)*72/56)}
@@ -481,7 +482,8 @@ export function reduceTouchEvent(state, ev = {}) {
     } else e.anchorDx = anchor;
     return state; } // دوسة عادية كاملة، سحب 64px للنص صفر و128 للعكس
   if (type === 'wheelDown') { const w = state.wheel;
-    if (w.pointer !== null && !samePid(w.pointer, pointerId)) return state; // إصبع طارة واحد، والدواسات بإصبع تاني شغالة
+    if (w.pointer !== null && !samePid(w.pointer, pointerId)) return state;
+    clearPointer(state, pointerId); state.active.delete(pointerId); for (const k of EDGE) state.slideEdge[k]?.delete(pointerId); delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); /* r330 إعادة استعمال pointerId بعد رفع ضائع كانت تخلط الطارة بالدواسة */ // إصبع طارة واحد، والدواسات بإصبع تاني شغالة
     const start264 = deriveDriveInput(state).steer; w.pointer = pointerId; w.startX = Number.isFinite(ev.x) ? ev.x : 0; w.value = start264; w.startValue = start264; return state; } /* r264 إسناد w.pointer قبل الاشتقاق كان يصفّر توجيه زر ممسوك لحظيًا ثم يقفز عند رفع الطارة */ // r220 سحب طارة كان يبدأ من قيمة قديمة فيقفز التوجيه من -1 إلى +0.09 بسحب 8px
   if (type === 'wheelDrag') { const w = state.wheel;
     if (w.pointer === null || !samePid(w.pointer, pointerId) || !Number.isFinite(ev.dx)) return state;
@@ -540,6 +542,7 @@ export function reduceTouchEvent(state, ev = {}) {
     : Object.hasOwn(state.edge, control) ? state.edge[control] : null; // 'toString' لا يرمي
   if (!bucket) return state;
   if (type === 'down') {
+    if (state.wheel?.pointer != null && samePid(state.wheel.pointer, pointerId)) { state.wheel.pointer = null; state.wheel.returning310 = true; } /* r330 دوسة زر بنفس pid الطارة القديمة لا تبقي توجيهًا شبحيًا */
     state.deadUntilUp208?.delete(pointerId); state.gearFired252?.delete(pointerId); /* r264 دوسة صريحة جديدة بعد رفع ضائع كانت تورث موت/قفل غيار الإصبع القديم فتموت أو لا تنقّل */
     state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId);
     clearPointer(state, pointerId, bucket); // إصبع واحد في مكان واحد: down تاني بلا up لا يمسك دواستين
@@ -781,8 +784,10 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // undefined=legacy يطلق دايمًا، null=مفيش سياق باهت، {label,icon}=فعل مفسّر
   let handbrakeWarned = false; // تحذير مرة واحدة لكل تشغيلة فرامل يد عند أول بنزين
   let lastFrozenCtx = null; // سياق مجمد بنفس المرجع كل فريم: فحص هوية بدل معالجة نص كل فريم
+  let startWheelReturnRef330 = null; /* r330 مؤقت رجوع الطارة يبدأ من emit نفسه لا من مسار رفع واحد */
   const lastEmit = { init: false, bits: 0, steer: 0, buckets: '', fired: '', latches: 0 }; // r80 توقيع نصي: رقم مضغوط كان يعدي 2^53 فتضيع بتات غيار مع بنزين ممسوك ويفضل الزر منورًا مرفوعًا
   const emit = () => {
+    if (state.wheel?.pointer == null && state.wheel?.returning310) startWheelReturnRef330?.(); /* r330 رفع زر التوجيه كان يعيد تسليح returning310 بلا مؤقت فيفضل steer لفة كاملة للأبد */
     const input = deriveDriveInput(state);
     let buckets = ''; for (const k of HOLD) buckets += Math.min(15, state.held[k].size) + ',';
     for (const k of EDGE) buckets += Math.min(15, state.edge[k].size) + '.' + Math.min(15, state.slideEdge[k]?.size || 0) + ',';
@@ -962,7 +967,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   globalThis.addEventListener?.('blur', onBlur); globalThis.addEventListener?.('pagehide', onBlur); /* r285 bfcache بلا visibilitychange كان يرجع بحالة ممسوكة */
   let lastVW = globalThis.innerWidth ?? 0, lastVH = globalThis.innerHeight ?? 0;
   const onResize85 = () => { const w = globalThis.innerWidth ?? 0, h = globalThis.innerHeight ?? 0;
-    const flipped = (lastVW > lastVH) !== (w > h) && lastVW && lastVH; lastVW = w; lastVH = h;
+    const swapped330 = lastVW && lastVH && Math.abs(w - lastVH) <= Math.max(80, lastVH * 0.25) && Math.abs(h - lastVW) <= Math.max(80, lastVW * 0.25); const flipped = (lastVW > lastVH) !== (w > h) && swapped330; lastVW = w; lastVH = h; /* r330 تقسيم شاشة يعبر القطر بلا تدوير كان يقتل دواسات ممسوكة */
     if (flipped) onBlur(); /* r231 resize بلا قلب اتجاه كان يمسح مرساة الانزلاق فحركة 1px بعد انهيار شريط العنوان تنقل دواسة ثابتة لفرامل اليد */ }; // r85 انهيار شريط متصفح كان يقتل بنزين+نظر والإصبع نازل يموت حتى الرفع؛ التدوير بس يصفّر
   globalThis.addEventListener?.('resize', onResize85); // r81 تدوير/تقسيم شاشة: إحداثيات ما قبل التدوير كانت تقلب التوجيه لفة كاملة وإصبعك ثابت
   doc.body.appendChild(root);
@@ -1059,7 +1064,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   let wheelTimer = null;
   const startWheelReturn = () => { if (wheelTimer || destroyed) return;
     wheelTimer = setInterval(() => { if (destroyed || state.wheel.pointer !== null || !state.wheel.returning310) { clearInterval(wheelTimer); wheelTimer = null; return; } /* r314 مؤقت رجوع كان يموت عند صفر فيعلّق التوجيه صفرًا وزر ممسوك */
-      stepWheelReturn(state, 0.016); emit(); }, 16); wheelTimer?.unref?.(); };
+      stepWheelReturn(state, 0.016); emit(); }, 16); wheelTimer?.unref?.(); }; startWheelReturnRef330 = startWheelReturn; if (state.wheel?.pointer == null && state.wheel?.returning310) startWheelReturn(); /* r330 */
   const wheelEl = doc.getElementById?.('wheelHud');
   const wheelHandlers = [];
   if (wheelEl?.addEventListener) {
@@ -1074,7 +1079,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted) { reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); } return; } /* r241 سحب طارة ماوس بلا ضغط كان يفضل عالقًا في hover */
       e.preventDefault?.();
       reduce('wheelDrag', e.pointerId ?? 0, null, (e.clientX ?? 0) - state.wheel.startX, touchSettings.steerSensitivity); emit(); };
-    const wUp = e => { if (e.isTrusted === false) return; if (e.type === 'pointerup' && e.button !== undefined && e.button !== 0) return; /* r247 إفلات يمين كان يقتل سحب طارة بالشمال */ if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
+    const wUp = e => { if (e.isTrusted === false) return; if (e.type === 'lostpointercapture' && (e.buttons ?? 0) > 0) return; /* r330 فقدان التقاط الطارة والإصبع نازل كان يقتل التوجيه عكس الأزرار */ if (e.type === 'pointerup' && e.button !== undefined && e.button !== 0) return; /* r247 إفلات يمين كان يقتل سحب طارة بالشمال */ if (state.wheel.pointer === null || String(state.wheel.pointer) !== String(e.pointerId ?? 0)) return;
       reduce('wheelUp', e.pointerId ?? 0, null); startWheelReturn(); emit(); };
     for (const [t, f] of [['pointerdown', wDown], ['pointermove', wMove], ['pointerup', wUp], ['pointercancel', wUp], ['lostpointercapture', wUp], ['contextmenu', e => e.preventDefault?.()]]) { /* r231 قائمة سياق الطارة */
       wheelEl.addEventListener(t, f); wheelHandlers.push([t, f]); }
