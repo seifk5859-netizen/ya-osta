@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planCornicheCurbs, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -548,7 +548,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
   // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
-  assert.equal(city.stats.trimLifeTris, 12646); // 01:00: خصم مبالغات الصيغة كلها -650 (خيوط كرة -20 + غسيل وجه واحد -584 + أذرع فوانيس -46)
+  assert.equal(city.stats.trimLifeTris, 13150); // ds: +504 بردورة كورنيش جنوبية (126 بلوكًا مدهونًا)
   assert.equal(city.stats.volleyNets, 2);
   assert.equal(city.stats.laundryCloths, 73);
   assert.equal(city.stats.shopLanterns, 23);
@@ -921,7 +921,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1845); // dp: +75 رأس راكب +120 حزاما لوحة اسم، وجوه مدفونة تموّل غطاء العمود
+  assert.equal(city.stats.busStopSideQuadBoxes, 1695); // ds: -150 عين راكب صارت وجهًا أماميًا مسطحًا تمويلًا لبردورة الكورنيش
+  assert.equal(city.stats.busStopFrontQuadBoxes, 150); // ds: عيون مسطحة -900 مثلث
   assert.equal(city.stats.busStopEndQuadBoxes, 540); // dm: +30 لوحة اسم طرفان+سطح (أمامي مدفون خلف وجه الأطلس)
   // di: علم اقتراب مزدوج الوجه أكبر (1.30م ناحية الطريق،
   // ارتفاع .58م) بشريط أبيض على وجه الاقتراب ووجه مغادرة
@@ -931,7 +932,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.busStopApproachFlags, 30);
   assert.equal(city.stats.busStopFbQuadBoxes, 30); // dn: زجاج ظهر أمامي+خلفي (سطحه مدفون تحت العارضة/السقف)
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1845 * 2 - 540 * 4 - 30 * 2 + 30 * 8 + 150 * 2); // dp: غطاء عمود مغلق +5quads/موقف مموّل وجوه مدفونة -390
+    city.stats.busStopBoxes * 10 - 1695 * 2 - 540 * 4 - 30 * 2 - 150 * 8 + 30 * 8 + 150 * 2); // ds: عيون مسطحة -900 تموّل بردورة كورنيش +504
   assert.equal(city.stats.busPoleSignW, 1.60); // do seq1811
   assert.equal(city.stats.busPoleSignH, 1.30);
   assert.equal(city.stats.busRoutePanelW, 1.52); // do: لوحة خط وشريط اسم 1520مم
@@ -955,8 +956,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
-  assert.equal(city.stats.chunkTris, 120974,
-    'dr: 22 سهم اتجاه +88 بهامش26 تحت سقف121000 الثابت، صفر draws');
+  assert.equal(city.stats.chunkTris, 120578,
+    'ds: بردورة كورنيش جنوبية +504 مموّلة عيون ركاب مسطحة -900، هامش422 تحت سقف121000 الثابت، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
@@ -1007,10 +1008,32 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // ودهان حافة رصيف الشارع الرئيسي، بلا مصدّمات جديدة.
   assert.equal(city.stats.fishingRods, 7);
   assert.equal(city.stats.railingPlanters, 10);
-  assert.equal(city.stats.curbPaintSegs, 2520); // بلوكات مدهونة كل الشوارع (ba)
-  assert.equal(city.stats.curbBlocks, 2760); // +240 منحدر تقاطع
-  assert.equal(city.stats.curbRampBlocks, 240);
-  assert.equal(city.stats.curbTris, 10080);
+  assert.equal(city.stats.curbPaintSegs, 2646); // ds: 2520 كل الشوارع (ba) +126 كورنيش جنوبية
+  assert.equal(city.stats.curbBlocks, 2898); // ds: +252 منحدر تقاطع (240+12 كورنيش)
+  assert.equal(city.stats.curbRampBlocks, 252); // ds: +12 منحدر كورنيش
+  assert.equal(city.stats.curbTris, 10584); // ds: +504 بردورة كورنيش جنوبية
+  // ds: بردورة كورنيش z=-180 جهة جنوبية فقط أصفر/أسود،
+  // 138 بلوكًا/126 مدهونة، فجوات عند كل تقاطع رأسي، وبلا
+  // بلوك في فم تقاطع؛ التمويل عيون ركاب مسطحة -900 فالهامش
+  // يكبر والسقف 121000 ثابت لا يُرفع.
+  assert.equal(city.stats.cornicheCurbBlocks, 138);
+  assert.equal(city.stats.cornicheCurbPaintSegs, 126);
+  {
+    const cc = planCornicheCurbs();
+    assert.equal(cc.length, 138);
+    assert.ok(cc.every(b => b.axis === 'h' && b.center === -180 && b.side === 1));
+    assert.ok(cc.every(b => Math.abs(b.z + 172.85) < 1e-9 && b.width === .3));
+    const painted = cc.filter(b => b.kind === 'paint');
+    assert.equal(painted.length, 126);
+    assert.ok(painted.every(b => b.top === .24 &&
+      (b.paint === 'yellow' || b.paint === 'black')));
+    assert.equal(painted.filter(b => b.paint === 'yellow').length, 63);
+    assert.equal(painted.filter(b => b.paint === 'black').length, 63);
+    for (const b of painted) for (const c of [-180,-120,-60,0,60,120,180])
+      assert.ok(Math.abs(b.x - c) >= 9, `بلوك كورنيش في فم تقاطع ${b.x}/${c}`);
+    assert.ok(Math.min(...painted.map(b => b.x)) === -170 &&
+      Math.max(...painted.map(b => b.x)) === 170);
+  }
   // dr: 22 سهم اتجاه 6م على الرئيسيين، رأس بره صندوق التقاطع
   assert.equal(planRoadArrows().length, 22);
   assert.equal(city.stats.roadArrows, 22);
