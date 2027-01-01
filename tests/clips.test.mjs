@@ -1688,4 +1688,47 @@ for (const name of ['sitIdle','driving']){
   }
 }
 
+/* r361/shahd-1012: حارس علائقي لمدى حلقات الياقة k1/k2/k3 —
+   جلابية مقابل قميص لكل بنية ومحور، فإرجاع انكماش csx/csz
+   على أي حلقة (z=0.92) يفشل بلا تثبيت ثابت حرفي، وتكبير
+   الياقتين معًا يمر. k1 بتوقيع chest0.90/neck0.10 وأعلى
+   من k0، وk2/k3 بتوقيعيهما. */
+{
+  const spans=extra=>{ const out={};
+    for(const build of [0.7,1.04,1.35]){
+      const g=buildPersonGeometry({build,...extra});
+      const ring={k1:[],k2:[],k3:[]};
+      for(let i=0;i<g.vertices;i++){ const w={};
+        for(let k=0;k<4;k++) if(g.skinWeights[i*4+k]>0)
+          w[BONES[g.skinIndices[i*4+k]][0]]=g.skinWeights[i*4+k];
+        const p=[g.positions[i*3],g.positions[i*3+1],g.positions[i*3+2]];
+        if(p[1]<1.40||p[1]>1.53||Math.hypot(p[0],p[2])>0.135) continue;
+        const sig=(a,b)=>Math.abs((w.chest||0)-a)<0.002
+          &&Math.abs((w.neck||0)-b)<0.002;
+        if(sig(0.9,0.1)&&p[1]>1.478) ring.k1.push(p);
+        else if(sig(0.5,0.5)) ring.k2.push(p);
+        else if(sig(0.3,0.7)) ring.k3.push(p); }
+      out[build]={};
+      for(const [k,pts] of Object.entries(ring)){
+        assert.ok(pts.length>8,`collar span ${k} build=${build} ${pts.length}`);
+        out[build][k]=[0,2].map(ax=>
+          Math.max(...pts.map(p=>p[ax]))-Math.min(...pts.map(p=>p[ax])));
+        out[build][k].zF=Math.max(...pts.map(p=>p[2])); } }
+    return out; };
+  const shirt=spans({}), robe=spans({robe:0xd8cfc0});
+  worst.collarSpanRatio={};
+  for(const build of [0.7,1.04,1.35]){
+    /* شريط أمامي k1-k2 موجب: كان -0.7مم نحيفًا قبل r361 */
+    const bandF=robe[build].k1.zF-robe[build].k2.zF;
+    worst.collarSpanRatio[`${build}/bandFrontMm`]=+(bandF*1000).toFixed(1);
+    assert.ok(bandF>0.002,`robe collar front band build=${build} ${bandF}`);
+    for(const k of ['k1','k2','k3'])
+      for(let ax=0;ax<2;ax++){
+        if(k==='k1'&&ax===1) continue; // مدى z لـk1 يخلطه شق V وdy الأمامي بين الزيين
+        const ratio=robe[build][k][ax]/shirt[build][k][ax];
+        worst.collarSpanRatio[`${build}/${k}/${ax?'z':'x'}`]=+ratio.toFixed(3);
+        assert.ok(ratio>0.96&&ratio<1.04,
+          `collar span ratio ${k} build=${build} axis=${ax} ${ratio}`); } }
+}
+
 console.log('clips PASS', JSON.stringify(worst));
