@@ -398,6 +398,7 @@ for (const to of [1, -1]) {
     return best;
   };
   let knobSegMin = 1e9, knobSegMax = 0;
+  let ringKnobMin = 1e9, indexKnobMax = 0; // r367 named scopes
   for (const gear of [-1, 1, 2, 3, 4, 5]) {
     const person = { userData: { bones: makeBoneRig(),
       baseHipsY: 0.94, height: 1.76 } };
@@ -411,14 +412,25 @@ for (const to of [1, -1]) {
         segKnob(world, f + "2L", f + "3L", c));
       knobSegMin = Math.min(knobSegMin, d);
       knobSegMax = Math.max(knobSegMax, d);
+      if (f === "ring") ringKnobMin = Math.min(ringKnobMin, d);
+      if (f === "index") indexKnobMax = Math.max(indexKnobMax, d);
     }
   }
+  // r367 differential GEAR_GRIP: reverting its rows fails
+  // the named ring floor (29.1) and index cap (45.4) and
+  // the tightened aggregate bounds (37.1-44.8 achieved).
+  check(`ring knob segment RANGE min settled all gears `
+    + `(${ringKnobMin.toFixed(1)}mm >= 36.5 floor, was 29.1)`,
+    ringKnobMin >= 36.5);
+  check(`index knob segment RANGE max settled all gears `
+    + `(${indexKnobMax.toFixed(1)}mm <= 42.5 hover cap, was 45.4)`,
+    indexKnobMax <= 42.5);
   check(`gear knob segment min settled all gears `
-    + `(${knobSegMin.toFixed(1)}mm >= 28.5, knob radius 31)`,
-    knobSegMin >= 28.5);
+    + `(${knobSegMin.toFixed(1)}mm >= 36.0, knob radius 31)`,
+    knobSegMin >= 36.0);
   check(`gear knob segment max settled all gears `
-    + `(${knobSegMax.toFixed(1)}mm <= 47 hover cap)`,
-    knobSegMax <= 47);
+    + `(${knobSegMax.toFixed(1)}mm <= 46 hover cap)`,
+    knobSegMax <= 46);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
