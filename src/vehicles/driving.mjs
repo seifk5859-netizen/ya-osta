@@ -84,6 +84,7 @@ export function createVehicle(classSpec, fuelSpec, opts = {}) {
     shiftWaitS: 0, // r301 dwell before the next automatic shift
     shiftTarget: 0, // r301 latched multi-shift target, 0 = none
     creepRamp: 0, // r312 idle-creep engagement ramp 0..1
+    creepShow: 0, // smoothed creep slip for rpm/load display 0..1
     fuelLiters: 0,
     odometerM: Math.max(0, finite(opts.odometerM, 0)),
     engineTempC: clampOr(opts.engineTempC, 40, 130, 70),
@@ -120,7 +121,13 @@ export function refuel(v, liters, basePricePerLiter = 0) {
   v.fuelLiters += addedLiters;
   // Refuelling a dead car restarts the dashboard/audio contract at once:
   // rpm must not stay 0 with fuel in the tank until the next step.
-  if (v.fuelLiters > 0 && v.rpm === 0) v.rpm = 900;
+  if (v.fuelLiters > 0 && v.rpm === 0) {
+    v.rpm = 900;
+    // A restart inherits no stale creep display: refuelling a
+    // car that ran dry holding a grade on creep otherwise
+    // read ~1097 rpm / 0.28 on the brake until it decayed.
+    v.creepShow = 0; v.engineLoad = 0;
+  }
   const cost = addedLiters * Math.max(0, finite(basePricePerLiter, 0)) *
     clamp(v.fuelSpec.price_factor, 0.1, 3);
   return { addedLiters, cost };
@@ -180,7 +187,9 @@ export function dashboard(v) {
 
 // Contract for Touha's continuous engine audio: audio.setEngine(rpm, load).
 export function engineAudio(v) {
-  return { rpm: v.fuelLiters > 0 ? v.rpm : 0, load: clamp01(v.engineLoad) };
+  return v.fuelLiters > 0
+    ? { rpm: v.rpm, load: clamp01(v.engineLoad) }
+    : { rpm: 0, load: 0 }; // dead engine: no rpm, no load
 }
 
 // r313: auto-hold for the automatic. The host's brake key is also
@@ -459,8 +468,8 @@ function substep(v, input, dt) {
     // 110C health onset, so it never weakens itself),
     // wears it at 0.35 of the full-throttle rate, and the
     // governor burns up to 2.5x idle fuel. Still no separate
-    // converter-temp/ATF damage model, no creep engineLoad/
-    // rpm rise, and creepHold with a walker behind still
+    // converter-temp/ATF damage model, and creepHold with a
+    // walker behind still
     // cuts rollback resistance — declared open. Also open,
     // measured in review: 130C+wear1 rolls fully even on
     // 4% (-6.24 km/h at 10 s, past the fade band, no
@@ -683,7 +692,46 @@ function substep(v, input, dt) {
   // instead of cliffing when the taper reaches exactly 0. Fuel, heat
   // and wear below keep the pedal load — no invented consumption.
   const revBand = clamp01(-v.speed / 4.2);
-  v.engineLoad = Math.max(load, revBand * 0.5);
+  // Creep slip shows in rpm/engineLoad (audio now; a HUD
+  // load gauge is still open — dashboard() carries neither):
+  // holding 5% on creep for 120 s heated 90->106C, wore 0.005
+  // and burned 2.5x idle fuel, yet rpm sat at exactly 900 and
+  // engineLoad at 0 — idle sound while the turbine stalled
+  // at idle pump speed. The governor opens the throttle
+  // under that load and raises its idle-up target, so load
+  // adds creepShow*0.28 and rpm (below) floors at
+  // 900+creepShow*200 (upper-end idle-up, for legibility):
+  // a grade hold reads ~1100 rpm / 0.28, settled flat creep
+  // (slip ~0.04) reads ~909 / 0.01, barely off idle. Slip
+  // saturates, so 3%, 4% and 5% holds all read the same
+  // 1100/0.28 — the gauge cannot tell grades apart. Scaled by creepRamp and
+  // smoothed with a ~1.2 s lag (v.creepShow): instantaneous
+  // slip is ~1 both holding a grade and in the first second
+  // of a flat brake release, so unsmoothed the needle would
+  // jump to the grade-hold reading on every release and
+  // cliff back to idle the substep the brake is pressed.
+  // The lag reads sustained slip: a flat release peaks
+  // part-way and settles near idle, a grade hold climbs to
+  // the full reading over seconds, and pressing the brake
+  // decays back instead of cliffing. Display/audio only:
+  // fuel, heat and wear below
+  // keep the pedal load plus their own slip terms — feeding
+  // this floor back into them would double-count the slip.
+  // Still open: a brake hold in D reads plain 900/0 though
+  // its converter stalls the same — the same declared
+  // incentive-not-physics as its zero slip cost above; the
+  // decay into it (and into manual) is an audible unloading
+  // transition, not converter physics. No engagement droop:
+  // a real box dips 50-150 rpm engaging D, here the climb
+  // is monotonic.
+  const creepShowPrev = clampOr(v.creepShow, 0, 1, 0);
+  v.creepShow = creepShowPrev +
+    (creepSlip * v.creepRamp - creepShowPrev) * (dt / (dt + 1.2));
+  const creepShow = v.creepShow;
+  // A dead engine has no load either: an empty tank rolling
+  // back read load 0.13 at rpm 0 through the revBand floor.
+  v.engineLoad = v.fuelLiters > 0
+    ? Math.max(load, revBand * 0.5, creepShow * 0.28) : 0;
   const litersPerMeter = (0.000035 + load * 0.00011) * (effMass / 1250);
   // Idling burns fuel too (~0.6 L/h for the taxi): sitting in a jam with the
   // engine on is not free, and an empty tank stops the clock entirely.
@@ -693,6 +741,12 @@ function substep(v, input, dt) {
     ? 0.00017 * (effMass / 1250) * (1 + 1.5 * creepSlip) : 0;
   v.fuelLiters = Math.max(0, v.fuelLiters - litersPerMeter * dist -
     load * 0.0004 * dt - idleLitersPerSec * dt);
+  // The substep the tank empties, the display dies with the
+  // engine: load above was gated on pre-burn fuel, so a
+  // full-throttle crossing returned load 1.0 at rpm 0, and a
+  // stale creepShow resurrected on refuel. Zero both here;
+  // refuel() zeroes them again on restart.
+  if (v.fuelLiters <= 0) { v.engineLoad = 0; v.creepShow = 0; }
 
   // Engine heat: traffic (slow + throttle) cooks it past the 115C cut,
   // airflow cools it. Throttle-in-jam must be able to overheat; cruise
@@ -789,7 +843,8 @@ function substep(v, input, dt) {
   const slip = throttle * Math.max(350, 1400 - 45 * Math.max(v.speed, 0) * 3.6);
   v.rpm = v.fuelLiters > 0
     ? Math.round(Math.max(900 + throttle * 1300, speedRpm + slip,
-        900 + Math.max(reverse, revBand) * 1400))
+        900 + Math.max(reverse, revBand) * 1400,
+        900 + creepShow * 200)) // creep-slip idle-up, see above
     : 0; // empty tank: engine off, audio and dashboard must say so
   return v;
 }
