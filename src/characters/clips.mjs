@@ -707,7 +707,7 @@ export const FIXING_ARM_CR_ENTRY_EDGE_OUT = 0.10;
    ذروة z. كثيف 521: أقرب نقطة بطل
    11.8->1.1مم ونحيف 3.3->1.9 و1.0
    ‏12.0->2.6 و1.13 ‏12.0->1.0، والممتلئ
-   >=1.22 ثابت 12.5-13.1 معلن، والتغطية
+   >=1.22 ثابت 12.5-13.2 معلن (صحح r354: كان مكتوبًا 13.1 والصورة 13.2)، والتغطية
    97.1-97.5 صاعدة أو ثابتة كل بنية وذروات
    z ‏<=0.7066 قبل وجه 0.710 وbelowLand
    صفر وهبوط ثابت وjump50 بطل
@@ -725,6 +725,27 @@ export const FIXING_APPROACH_CENTRE_PULL = 0.005;
 export const FIXING_APPROACH_CENTRE_T0 = 1.80;
 export const FIXING_APPROACH_CENTRE_EDGE = 0.10;
 export const FIXING_APPROACH_CENTRE_T1 = 2.00;
+/* r354/shahd-0912 (رد توحة seq1813؛ مراجعات
+   12/12): الممتلئ >=1.22 كان خارج بوابة
+   r351 فأقرب نقطة لحظية xy في 1.80-2.00
+   بقيت 12.5/12.8/13.2مم بلا تحسن. ذيل
+   بوابة صغير 0.28 للممتلئ فقط (رفع فعلي
+   0.084 لا 0.30، فوق heavyEntry r327
+   المتداخل) بدل فتح كامل خسر تغطية.
+   كثيف 521: أقرب نقطة 1.22 ‏12.5->9.4مم
+   و1.28 ‏12.8->9.6 و1.35 ‏13.2->10.2،
+   والتغطية 97.3/97.3/97.5->97.5 كلها
+   وباقي البنى ثابتة بتًّا، وذروات z
+   ثابتة <=0.7066 قبل وجه 0.710، وjump50
+   ممتلئ ثابت/أهدأ، belowLand صفر.
+   مرفوض مقاسًا: ذيل 0.30 (1.35 تغطية
+   97.5->97.1)، 0.35 فأعلى (1.35 ‏96.9
+   نازلة)، فتح كامل 1.0 (ممتلئ 95.4-96.4).
+   القرب لحظي xy لا ثبات ولا تعشيق ولا
+   تلامس، وعمق z قبل الوجه، وهامش كتف
+   1.0 ‏0.2مم وdy عند 4.10 وقص ياقة/خلوص
+   يد بصريًا باقون بلا إغلاق. */
+export const FIXING_APPROACH_CENTRE_HEAVY_TAIL = 0.28;
 export const FIXING_TORSO_YAW_EDGE = 0.10; // r334 كان 0.08
 /* r335/shahd-0542 (نقد توحة seq1695؛ مراجعات
    12/12): هبوط النحيف 4.2-4.3 كان 13/21 وقمته
@@ -1293,9 +1314,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
           * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
             / FIXING_LIFT_BOOST2_EDGE)));
       mouthLift += (liftBuild + liftTrough) * env; // r322/r323
-      const centreGate = Math.min(1, Math.max(0, // r351
+      const centreGate = Math.min(1, Math.max(0, // r351+r354
         (buildC - 0.65) / 0.35))
-        * Math.min(1, Math.max(0, (1.22 - buildC) / 0.09));
+        * Math.min(1, Math.max(
+          FIXING_APPROACH_CENTRE_HEAVY_TAIL,
+          (1.22 - buildC) / 0.09)); // r354 ذيل ممتلئ
       const centreEnv = centreGate * env
         * ss((tt - FIXING_APPROACH_CENTRE_T0)
           / FIXING_APPROACH_CENTRE_EDGE)
