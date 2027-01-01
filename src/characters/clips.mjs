@@ -482,6 +482,30 @@ export const FIXING_LIFT_HEAVY_EDGE_OUT = 0.15;
 export const FIXING_LIFT_TROUGH = 0.24;
 export const FIXING_LIFT_TROUGH_BUILD_ZERO = 1.22;
 export const FIXING_LIFT_TROUGH_BUILD_SPAN = 0.18;
+/* r324/shahd-0342 (مراجعات 12/12): خروج fixing
+   4.0-4.2ث كان ينزلق يسارًا (xmed بطل -43 ونحيف
+   -78مم) وتغطيته صفر. حدّ mouthCorr موجب بسعة
+   0.085راد عند البطل تزيد بميل بنية 0.10/وحدة
+   (نحيف 0.119 وممتلئ 0.054) نافذة 3.85-4.20
+   حواف 0.15 بعد alignW واقتران العمق لا يقرأه،
+   مقترن بسحب jawCorr مباشر 0.30×السعة بعد
+   الأفيني (سحب هدف العمق وحده أزاح x يسارًا
+   وخفض y) ورفع y تعويضي 3.0×السعة. كثيف 521:
+   تغطية 0.7 ‏73.7->74.3 و0.85 ‏73.5->74.1 و1.0
+   ‏74.9->79.5 وبطل 75.6->79.7 و1.22 ‏77.0->80.0
+   و1.35 ‏74.3->76.8، ذروات <=0.7074 قبل وجه
+   0.710، صفر تحت الهدف في هبوط 4.1-4.4 إلا
+   عينة نحيف واحدة. ثمن معلن: دلو 4.0-4.2 نفسه
+   ما زال صفرًا (المكسب من كتفيه 3.9 و4.2-4.35)،
+   وjump50 بطل 0.126->0.156، ودخول 1.8-2.0
+   صفر كما هو، وفجوة موجبة فلا تعشيق ولا تلامس. */
+export const FIXING_MOUTH_EXIT = 0.085;
+export const FIXING_MOUTH_EXIT_BUILD_SLOPE = 0.10;
+export const FIXING_MOUTH_EXIT_T0 = 3.85;
+export const FIXING_MOUTH_EXIT_T1 = 4.20;
+export const FIXING_MOUTH_EXIT_EDGE = 0.15;
+export const FIXING_JAW_EXIT_PULL = 0.30;
+export const FIXING_LIFT_EXIT = 3.0;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -577,6 +601,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
         / FIXING_LIFT_BOOST_EDGE));
     const liftBuild = liftSlim + liftHeavy; // r322
     let alignW = 0; // r309 بوابة محاذاة (أعلاه)
+    let exitAmp = 0; // r324 سعة خروج (أعلاه)
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx0 = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
@@ -607,6 +632,13 @@ export function poseClip(person, name, t = 0, opts = {}) {
         * ss((tt - FIXING_MOUTH_LATE_T0) / FIXING_MOUTH_LATE_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_LATE_T1)
           / FIXING_MOUTH_LATE_EDGE));
+      exitAmp = Math.max(0.02, FIXING_MOUTH_EXIT // r324 خروج مقترن
+        + FIXING_MOUTH_EXIT_BUILD_SLOPE
+        * (FIXING_JAW_ALIGN_BUILD_HERO - buildC))
+        * ss((tt - FIXING_MOUTH_EXIT_T0) / FIXING_MOUTH_EXIT_EDGE)
+        * (1 - ss((tt - FIXING_MOUTH_EXIT_T1)
+          / FIXING_MOUTH_EXIT_EDGE));
+      mouthCorr += exitAmp * env;
     }
     const jawTargetZ = FIXING_JAW_TARGET_Z // r296 تعويض بنية (أعلاه)
       + FIXING_JAW_ALIGN_BOOST * alignW * env * Math.max(0, Math.min(1, (FIXING_JAW_ALIGN_BUILD_ZERO - buildC)
@@ -622,7 +654,8 @@ export function poseClip(person, name, t = 0, opts = {}) {
       - FIXING_LIFT_DIP_PULL * ss((tt - FIXING_LIFT_DIP_T0) / 0.3)
         * (1 - ss((tt - FIXING_LIFT_DIP_T1) / 0.3)) // r312 سحب معوّض
       - FIXING_JAW_PEAK_PULL * ss((tt - 1.95) / 0.25) // r304 نافذة الذروة
-        * (1 - ss((tt - 2.5) / 0.3)) + FIXING_LIFT_BUILD_PUSH * (liftSlim + liftTrough); // r322/r323
+        * (1 - ss((tt - 2.5) / 0.3)) + FIXING_LIFT_BUILD_PUSH * (liftSlim + liftTrough) // r322/r323
+      ; // r324
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
       (jawTargetZ - jz) * 2.2)) * env;
     if (FIXING_MOUTH_X.length === clip.frames.length) {
@@ -638,12 +671,14 @@ export function poseClip(person, name, t = 0, opts = {}) {
           * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
             / FIXING_LIFT_BOOST2_EDGE)));
       mouthLift += (liftBuild + liftTrough) * env; // r322/r323
+      mouthLift += FIXING_LIFT_EXIT * exitAmp * env; // r324 تعويض y
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
         0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
         jawCorr + FIXING_JAW_COUPLING * (-mouthCorrDepth)));
       jawCorr = Math.min(0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
         jawCorr * FIXING_JAW_AFFINE_A + FIXING_JAW_AFFINE_B * env); // r302
+      jawCorr -= FIXING_JAW_EXIT_PULL * exitAmp * env; // r324 سحب فك مقترن
     }
   }
   const x = tt / clip.dur * (clip.frames.length - 1);
