@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -955,8 +955,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
-  assert.equal(city.stats.chunkTris, 120886,
-    'dp: غطاء عمود مغلق +300 مموّل سطح رأس مدفون -150 ووجهي حزامي لوحة مدفونين -240، صافي -90 بهامش114 تحت سقف121000');
+  assert.equal(city.stats.chunkTris, 120974,
+    'dr: 22 سهم اتجاه +88 بهامش26 تحت سقف121000 الثابت، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
@@ -1010,7 +1010,15 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.curbPaintSegs, 2520); // بلوكات مدهونة كل الشوارع (ba)
   assert.equal(city.stats.curbBlocks, 2760); // +240 منحدر تقاطع
   assert.equal(city.stats.curbRampBlocks, 240);
-  assert.equal(city.stats.curbTris, 10080); // 16:45: 2520 مدهون x4؛ 240 منحدرًا مدفونًا داخل بلاطة الرصيف حُذفت هندسته (-2400)
+  assert.equal(city.stats.curbTris, 10080);
+  // dr: 22 سهم اتجاه 6م على الرئيسيين، رأس بره صندوق التقاطع
+  assert.equal(planRoadArrows().length, 22);
+  assert.equal(city.stats.roadArrows, 22);
+  assert.equal(city.stats.roadArrowTris, 88);
+  for (const a of planRoadArrows()) {
+    assert.equal(a.len, 6); assert.equal(Math.abs(a.lane), 1.75);
+    assert.ok(Math.abs(a.tip) <= 180 - 14 + 11);
+  } // 16:45: 2520 مدهون x4؛ 240 منحدرًا مدفونًا داخل بلاطة الرصيف حُذفت هندسته (-2400)
   assert.equal(city.plan.colliders.filter(k =>
     ['fishing', 'railing-planter', 'curb-paint'].includes(k.kind)).length, 0);
   // شريحة أداء+مدينة: بلاطات مسطحة سطح quad ملحوم في خلايا
