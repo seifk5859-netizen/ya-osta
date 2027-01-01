@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 66); // cs: دمج واجهة المقدمة -8 +عتبتان +4/عربية
+  assert.equal(city.stats.parkedCarTris, 40 * 70); // ct: +لوحتا أرقام +4/عربية
   // cp (توحة seq1557/1558): كل مقبض داخل بابه وحافته
   // الخلفية 2سم قدام فاصل الباب الخلفي (قائم النص
   // للباب الأمامي والقائم الخلفي للخلفي)، وذراع المراية
@@ -717,8 +717,27 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // cs (نقد توحة seq1594): لوحتا مقدمة/مؤخرة 1.60م بأرقام
   // وفوانيس خلفية حمراء من أطلس (0,0)، خط عتبة تحت البابين،
   // جنط وزجاج كابينة بقائم؛ صافي -4 مثلثات/عربية.
-  assert.equal(city.stats.parkedPanelW, 1.60);
-  assert.deepEqual(city.stats.parkedPanelY, [.295, .76]);
+  // ct (seq1602): لوحة أضيق/أقصر بمحيط فاتح وإكصدام مميز،
+  // ولوحة أرقام .62x.14م بـ4 تنويعات «مصر» على 40 عربية.
+  assert.equal(city.stats.parkedPanelW, 1.52);
+  assert.deepEqual(city.stats.parkedPanelY, [.32, .75]);
+  assert.ok(city.stats.parkedPanelW < 1.75, 'محيط لا ياكل عرض الجسم');
+  assert.equal(city.stats.parkedPlateW, .62);
+  assert.deepEqual(city.stats.parkedPlateY, [.40, .54]);
+  assert.ok(city.stats.parkedPlateY[0] > city.stats.parkedPanelY[0] &&
+    city.stats.parkedPlateY[1] < city.stats.parkedPanelY[1],
+    'لوحة الأرقام جوه اللوحة فوق الإكصدام');
+  assert.deepEqual(city.stats.parkedPlateDigits,
+    ['7315', '2084', '9642', '5179']);
+  assert.equal(new Set(city.stats.parkedPlateDigits).size, 4);
+  assert.equal(city.stats.parkedPlateUv.length, 4);
+  assert.equal(new Set(city.stats.parkedPlateUv.map(
+    u => u.join(','))).size, 4, '4 شرائط أطلس مختلفة');
+  for (const u of city.stats.parkedPlateUv) {
+    assert.ok(Math.abs((u[2] - u[0]) - 30 / 256) < 1e-9);
+    assert.ok(Math.abs((u[3] - u[1]) - 10 / 256) < 1e-9); }
+  assert.ok(city.stats.chunkTris <= 120976 &&
+    121000 - city.stats.chunkTris >= 24, 'هامش ct تحت السقف الثابت');
   assert.deepEqual(city.stats.parkedRearPanelUv,
     [2 / 256, 235 / 256, 62 / 256, 253 / 256]);
   assert.deepEqual(city.stats.parkedFrontPanelUv,
