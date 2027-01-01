@@ -565,6 +565,7 @@ for (const name of ['sitIdle','driving']){
   // بهندسة build وFK عند 1 أوهم غوص نحيف -2.3مم وقلّل الممتلئ).
   // 127 عينة/build تكفي: القيعان هضاب عند t=3.40/4.20/6.30.
   worst.fixingMeshByBuild = {}; worst.fixingJawByBuild = {}; // r296
+  worst.fixingCovByBuild = {}; worst.fixingLandYByBuild = {}; // r320
   for (const build of [0.7, 0.85, 1.0, 1.04, 1.22, 1.35]) { // r318 ‏0.85 تأخذ نصف حدّ النحيف فتُقاس؛ r310 build=1.0 كانت مهملة وهي أسوأ ذروة كثيفة 0.7072
     const geoB = buildPersonGeometry({ build });
     const vertsB = [];
@@ -642,18 +643,29 @@ for (const name of ['sitIdle','driving']){
     // تغطية نحيف كثيفًا 22.3->45.5% و0.85 ‏42.6->47.4%
     // (اختبار 0.481/0.481) وقاع y ‏3.9-4.3ث >=0.2825
     assert.ok(FIXING_MOUTH_SLIM_EXTRA===0.062
-      && FIXING_LIFT_BOOST2===0.35 && FIXING_LIFT_BOOST2_XCOMP===0.0035
-      && FIXING_LIFT_BOOST2_T0===3.80 && FIXING_LIFT_BOOST2_T1===4.10
-      && FIXING_LIFT_BOOST2_EDGE===0.20, 'slim/dip constants'); // r318
+      && FIXING_LIFT_BOOST2===0.32 && FIXING_LIFT_BOOST2_XCOMP===0.015
+      && FIXING_LIFT_BOOST2_T0===3.80 && FIXING_LIFT_BOOST2_T1===4.18
+      && FIXING_LIFT_BOOST2_EDGE===0.20, 'slim/dip constants'); // r320
     const covB = mouthB.filter(([,x,y]) => Math.hypot(
       x - FIXING_MOUTH_TARGET_X, y - FIXING_MOUTH_TARGET_Y) <= 0.02)
       .length / mouthB.length;
     const dipYB = Math.min(...mouthB.filter(([t]) => t >= 3.9 && t <= 4.3)
       .map(([, , y]) => y));
-    if (build < 1.0) assert.ok(covB >= 0.40,
-      `fixing slim build=${build} coverage ${covB}`); // r318
+    // r320 (seq1568): حارس تغطية لكل البنى لا النحيفة
+    // فقط (تراجع الثقيلة مرّ صامتًا في r318) وقاع هبوط
+    // ما بعد 4.1ث بنافذة ثابتة لا تتحرك مع T1
+    const covFloor = build >= 1.22 ? 0.45 : build < 1.0 ? 0.40 : 0.42;
+    assert.ok(covB >= covFloor,
+      `fixing build=${build} coverage ${covB}`); // r320
     assert.ok(dipYB >= 0.280,
       `fixing dip4 build=${build} ymin ${dipYB}`); // r318
+    const landYB = Math.min(...mouthB
+      .filter(([t]) => t >= 4.10 - 1e-9 && t <= 4.40 + 1e-9)
+      .map(([, , y]) => y));
+    assert.ok(landYB >= 0.283,
+      `fixing land4.1 build=${build} ymin ${landYB}`); // r320
+    worst.fixingCovByBuild[build] = +covB.toFixed(3); // r320
+    worst.fixingLandYByBuild[build] = +landYB.toFixed(4); // r320
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,
       `fixing mesh build=${build} lowest ${minB} at ${argB}`);
