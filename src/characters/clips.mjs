@@ -649,6 +649,36 @@ export const FIXING_TORSO_YAW_EDGE = 0.10; // r334 كان 0.08
    وفجوة موجبة فلا تعشيق ولا تلامس. */
 export const FIXING_TORSO_YAW_SLIM_T1_SHIFT = 0.01;
 export const FIXING_TORSO_YAW_SLIM_EDGE_ADD = 0.03;
+/* r337/shahd-0557 (مراجعات 12/12): حفرة خروج
+   4.08-4.11ث كانت x وسيطها 0.003-0.006 قصاد
+   هدف 0.022 وy~0.300 قصاد 0.287، تغطيتها
+   0-2/6 للخفيفة والبطل و5-6/6 للممتلئة، لأن
+   غلاف yaw plateau هناك فلا حدّ يصحح x.
+   نبضة mouthCorr سالبة -0.03راد (إشارة مقاسة:
+   الموجبة +0.02..+0.04 خفّضت التغطية كلها،
+   جاكوبيان المنطقة معكوس) نافذة 3.95-4.18
+   بحواف 0.10 (تنطفئ قبل هبوط 4.2 فالهبوط
+   20/20 ثابت) بعد alignW واقتران العمق لا
+   يقرأها، مقترنة بفك -0.3×سعتها لأن النبضة
+   وحدها رفعت jump50 من 0.116-0.146 إلى
+   0.164-0.178 فأعاده الاقتران لخط الأساس
+   بالضبط (اقتران -0.6 خفّض التغطية).
+   كثيف 521: تغطية 0.7 ‏95.8->96.2 و0.85
+   ‏96.0->96.5 و1.0 ‏96.4->96.9 وبطل
+   96.5->97.1 و1.22 ‏97.1->97.3 و1.35 ثابتة
+   96.2، حفرة بطل 2/6->5/6، ذروات <=0.7064
+   قبل وجه 0.710 وjump50 وهبوط ثابتة.
+   مرفوض مقاسًا: موجب، وحواف 0.05 (jump50
+   حتى 0.242)، وسعة -0.04 (jump50 أعلى بلا
+   مكسب نحيف). ثمن معلن: حفرة النحيف ما زالت
+   2/6، ودخول 1.8-1.87 اقتراب طبيعي، وقصّ
+   ياقة وخلوص يد بصريًا مفتوحان، وفجوة موجبة
+   فلا تعشيق ولا تلامس. */
+export const FIXING_MOUTH_DIP = -0.03;
+export const FIXING_MOUTH_DIP_T0 = 3.95;
+export const FIXING_MOUTH_DIP_T1 = 4.08;
+export const FIXING_MOUTH_DIP_EDGE = 0.10;
+export const FIXING_JAW_DIP_COUPLING = -0.3;
 /* r334/shahd-0527 (نقد توحة seq1687؛ مراجعات 12/12):
    غلاف yaw كان ينطفئ 4.20 فقلب خروج النحيف
    27/50 وهبوطه 4.2-4.3 ‏8/20 وقمة بعده ~57مم.
@@ -793,6 +823,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
     let heavyEntry = 0; // r327 دخول ممتلئ (أعلاه)
     let shoulderGate = 0; // r328 كتف (أعلاه)
     let entryGate = 0; // r329 دخول (أعلاه)
+    let dipAmp = 0; // r337 حفرة خروج (أعلاه)
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx0 = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
@@ -866,6 +897,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
         + FIXING_JAW_EXIT_TAIL_PULL
         * (exitFallTail - exitFallCore));
       mouthCorr += exitAmp * env;
+      dipAmp = FIXING_MOUTH_DIP // r337 نبضة حفرة
+        * ss((tt - FIXING_MOUTH_DIP_T0) / FIXING_MOUTH_DIP_EDGE)
+        * (1 - ss((tt - FIXING_MOUTH_DIP_T1)
+          / FIXING_MOUTH_DIP_EDGE));
+      mouthCorr += dipAmp * env; // r337 بعد alignW
       torsoYaw = Math.min(FIXING_TORSO_YAW_CAP, FIXING_TORSO_YAW // r331
         + FIXING_TORSO_YAW_BUILD_SLOPE
         * (FIXING_JAW_ALIGN_BUILD_HERO - buildC))
@@ -916,6 +952,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       jawCorr = Math.min(0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
         jawCorr * FIXING_JAW_AFFINE_A + FIXING_JAW_AFFINE_B * env); // r302
       jawCorr -= FIXING_JAW_EXIT_PULL * exitAmpPull * env; // r324/r325 سحب فك مقترن
+      jawCorr += FIXING_JAW_DIP_COUPLING * dipAmp * env; // r337 اقتران فك يعيد jump50
       jawCorr -= FIXING_JAW_HEAVY_ENTRY_PULL * heavyEntry * env; // r327
     }
   }
