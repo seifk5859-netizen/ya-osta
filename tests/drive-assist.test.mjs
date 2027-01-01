@@ -1956,3 +1956,44 @@ test('epsilon brake/reverse fade stall by force, not zero/nonzero', () => {
       `creep resumes after brake ${b} release ${v.speed * 3.6}`);
   }
 });
+
+test('throttle epsilon fades engine braking, not switches it off', () => {
+  // Any nonzero throttle used to cancel forward engine braking
+  // whole: manual 2nd lifted off at 60 km/h reached 27.5 after
+  // 10 s, throttle 0.001 reached 52.7, and a 6% descent in 2nd
+  // at 30 held to 27.0 pedal-free but ran to 37.9 in 5 s on
+  // throttle 0.001. The fade is linear in pedal position,
+  // complete at throttle 0.1, so epsilon is a near-no-op,
+  // every sweep is monotonic, and throttle >= 0.1 is unchanged.
+  const run = (kmh0, gear, input, secs = 10) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = 90; v.speed = kmh0 / 3.6; v.gear = gear;
+    for (let i = 0; i < secs * 60; i++)
+      stepVehicle(v, { manual: true, ...input }, 1 / 60);
+    return v.speed * 3.6;
+  };
+  const pedals = [0, 0.001, 0.005, 0.01, 0.02, 0.03, 0.05, 0.08,
+    0.1, 0.15, 0.2, 0.5, 1];
+  for (const [kmh0, gear, extra, secs] of [
+    [60, 2, {}, 10], [60, 5, {}, 10], [90, 3, {}, 10],
+    [30, 2, { grade: -0.06 }, 5]]) {
+    const sweep = pedals.map((t) =>
+      run(kmh0, gear, { ...extra, throttle: t }, secs));
+    for (let i = 1; i < pedals.length; i++)
+      assert.ok(sweep[i] >= sweep[i - 1] - 0.01,
+        `throttle monotonic ${kmh0} gear${gear} pedal ` +
+        `${pedals[i]}: ${sweep[i - 1]} -> ${sweep[i]}`);
+    assert.ok(sweep[1] - sweep[0] < 1,
+      `epsilon near pedal-free ${kmh0} gear${gear}: ` +
+      `${sweep[0]} -> ${sweep[1]}`);
+  }
+  // Defect sites, after: epsilon stays near lift-off, firm
+  // throttle keeps its old values (62.21 at 0.1, gear2/60).
+  assert.ok(run(60, 2, { throttle: 0.001 }) < 29,
+    `gear2 60 epsilon ${run(60, 2, { throttle: 0.001 })}`);
+  assert.ok(run(30, 2, { throttle: 0.001, grade: -0.06 }, 5) < 28,
+    'descent epsilon still held by engine braking');
+  const firm = run(60, 2, { throttle: 0.1 });
+  assert.ok(firm > 61 && firm < 63.5, `throttle 0.1 unchanged ${firm}`);
+});
