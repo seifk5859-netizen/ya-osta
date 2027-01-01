@@ -919,6 +919,17 @@ export function planBusStops() {
       routeNo: routeNos[route], routeDest: routeDestOf(route, side),
       stationName: stationNames[idx],
       nameBoard: { u: 0, v: -.92, w: 3.4, h: .42, color: boardColors[route] },
+      // dj: طرف الاقتراب وناظم وجه علمه وسهم لوحة الاسم في
+      // الخطة نفسها ويستهلكها البناء/الأطلس فعلًا، فتثبّتها
+      // الاختبارات لكل محور/جهة (كانت إشارة approachU وناظم
+      // العلم بلا أي pin فقلبهما يمر صامتًا). يمين خلية
+      // الأطلس يقع دائمًا عند طرف الاقتراب بعد دوران وجه
+      // القراءة، فالسهم الصحيح مع اتجاه السير هو \u2190 في
+      // المواقف الثلاثين كلها (كان من side وحده فمعكوس في
+      // 12/30 عند side<0).
+      approachU: (axis === 'v' ? side : -side) * 3.6,
+      flagNormal: axis === 'v' ? [0, 0, side] : [-side, 0, 0],
+      nameBoardArrow: '\u2190',
       passengers, adColor: adColors[idx % adColors.length] });
   };
   for (const z of [-150, -90, -30, 30, 90, 150])
@@ -4744,7 +4755,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(st.routeNo, x0 + 464, y0 + 17);
         g.font = 'bold 18px system-ui,sans-serif';
-        g.fillText(st.side > 0 ? '\u2190' : '\u2192', x0 + 464, y0 + 39);
+        g.fillText(st.nameBoardArrow, x0 + 464, y0 + 39); // dj: \u2190 دائمًا (يمين الخلية عند طرف الاقتراب)
         g.fillStyle = '#10243e';
         g.font = 'bold 38px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
         g.fillText(st.stationName, x0 + 205, y0 + 25, 400);
@@ -6911,7 +6922,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // باتجاه side وعرضي/كورنيش عكسه، فالعمود واليافطة
     // والعلم عند الطرف الأعلى مجرى (نقل صفر مثلثات؛ كان
     // u=-3.6 ثابتًا فعند نصف المواقف طرف مغادرة).
-    const approachU = (st.axis === 'v' ? st.side : -st.side) * 3.6;
+    const approachU = st.approachU; // dj: من الخطة المثبتة بالاختبار
     BS(approachU, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة؛ co: سطحه 3.0 داخل جسم اليافطة y2.54-3.16 فمحذوف -2x30=-60 (شريطا 1سم على جانبي سمك اليافطة خسارة معلنة من فوق)
     B(approachU, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
     // di علم اقتراب الموقف مزدوج الوجه وأوضح (نقد توحة
@@ -6931,22 +6942,29 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // الثابت وصفر draws، بلا حذف أي هندسة مرئية أو مدفونة.
     // عيب معلن: الشريط الأبيض على وجه الاقتراب فقط (وجه
     // المغادرة لون خط كامل) وبلا نص/سهم.
+    // dj (نقد توحة seq1758: الشريط رفيع والطرف مدبب صغير):
+    // نفس 3 quads/موقف صفر مثلثات/draws، الشريط الأبيض
+    // أسمك (عند العمود 1.94..2.22م=.28م بدل .20، وعند
+    // الطرف 2.00..2.20م=.20م بدل .12، مساحته +50%) وطرف
+    // العلم أقل تدببًا (ارتفاعه .34->.46م، 2.00..2.46م تحت
+    // اليافطة 2.54، مساحة العلم +13%)، فchunkTris ثابت
+    // 120976/121000 بهامش 24 وdraws ثابتة 61.
     { const fc = new THREE.Color(st.boardColor);
       const FW = (uu, vv, yy) => st.axis === 'v'
         ? [st.x + st.side * vv, yy, st.z + uu]
         : [st.x + uu, yy, st.z + st.side * vv];
-      const nA = st.axis === 'v' ? [0, 0, st.side] : [-st.side, 0, 0];
+      const nA = st.flagNormal; // dj: ناظم وجه الاقتراب من الخطة
       const nD = [-nA[0], 0, -nA[2]];
       const depU = approachU - Math.sign(approachU) * .006;
       openingQuads.push(
-        [FW(approachU, -.70, 2.14), FW(approachU, -2.00, 2.18),
-          FW(approachU, -2.00, 2.40), FW(approachU, -.70, 2.52),
+        [FW(approachU, -.70, 2.22), FW(approachU, -2.00, 2.20),
+          FW(approachU, -2.00, 2.46), FW(approachU, -.70, 2.52),
           [fc.r, fc.g, fc.b], nA],
-        [FW(approachU, -.70, 1.94), FW(approachU, -2.00, 2.06),
-          FW(approachU, -2.00, 2.18), FW(approachU, -.70, 2.14),
+        [FW(approachU, -.70, 1.94), FW(approachU, -2.00, 2.00),
+          FW(approachU, -2.00, 2.20), FW(approachU, -.70, 2.22),
           [1, 1, 1], nA],
-        [FW(depU, -.70, 1.94), FW(depU, -2.00, 2.06),
-          FW(depU, -2.00, 2.40), FW(depU, -.70, 2.52),
+        [FW(depU, -.70, 1.94), FW(depU, -2.00, 2.00),
+          FW(depU, -2.00, 2.46), FW(depU, -.70, 2.52),
           [fc.r, fc.g, fc.b], nD]);
       busStopApproachFlags++; }
     // لوحة اسم المحطة (bd) على حافة السقف الأمامية: بيضاء
