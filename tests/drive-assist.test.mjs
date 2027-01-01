@@ -2607,3 +2607,29 @@ test('high-gear launch hint: warns in 3rd+ at standstill and while slipping, sil
   assert.match(driveBlockReason({ ...base, gas: true, clutchSlip: 0.7,
     brake: true }).text, /الفرامل مدوسة/);
 });
+
+test('launch hint while rolling: one gear down, never drop to 1st at speed', () => {
+  const base = { gas: true, handbrake: false, fuelLiters: 36,
+    gearbox: 'manual', gear: 3, energy: 80, clutchSlip: 0.28 };
+  // Near rest: 1st is the answer.
+  assert.match(driveBlockReason({ ...base, speed: 0.5 }).text, /نزّل للأول/);
+  // Rolling 3rd at 30 / 5th at 50: one down or ease off, not 1st.
+  for (const [gear, kmh, slip] of [[3, 30, 0.28], [5, 50, 0.33]]) {
+    const why = driveBlockReason({ ...base, gear, clutchSlip: slip,
+      speed: kmh / 3.6 });
+    assert.match(why.text, /نزّل غيار واحد/, `gear ${gear} rolling`);
+    assert.match(why.text, /ما تنزّلش للأول وانت ماشي/);
+  }
+  // 2nd while slipping near rest: milder guide; rolling/locked silent.
+  const second = driveBlockReason({ ...base, gear: 2, clutchSlip: 0.43,
+    speed: 1 });
+  assert.equal(second.blocked, false);
+  assert.match(second.text, /الأول أرحم للكلتش/);
+  assert.equal(driveBlockReason({ ...base, gear: 2, clutchSlip: 0.43,
+    speed: 10 }), null, '2nd rolling fast is not a launch');
+  assert.equal(driveBlockReason({ ...base, gear: 2, clutchSlip: 0.1,
+    speed: 1 }), null, '2nd locked');
+  // Handbrake priority over the hint, like the brake pedal.
+  assert.match(driveBlockReason({ ...base, gear: 5, clutchSlip: 0.7,
+    speed: 0, handbrake: true }).text, /فرامل اليد/);
+});
