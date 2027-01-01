@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planCornicheCurbs, planCornicheSeaCurbs, planCornicheBollards, planCornicheCycleLane, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planCornicheCurbs, planCornicheSeaCurbs, planCornicheBollards, planCornicheMouthRamps, planCornicheCycleLane, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -548,7 +548,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
   // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
-  assert.equal(city.stats.trimLifeTris, 13966); // dw: -180 حذف 9 بولاردات +24 ظل تماس (كان 14122 بعد ds)
+  assert.equal(city.stats.trimLifeTris, 14078); // dx: +112 منحدرات أفواه الكورنيش (كان 13966 بعد dw)
   assert.equal(city.stats.volleyNets, 2);
   assert.equal(city.stats.laundryCloths, 73);
   assert.equal(city.stats.shopLanterns, 23);
@@ -956,8 +956,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
-  assert.equal(city.stats.chunkTris, 120238, // dw: حذف 9 بولاردات -180 + ظل تماس +24 فالصافي -156
-    'dw: لا بولارد أوسط في ممر العبور ولا عند فم الرصيف x=-60، هامش762 تحت سقف121000 الثابت، صفر draws');
+  assert.equal(city.stats.chunkTris, 120350, // dx: منحدرات أفواه +112 من هامش dw ‏762
+    'dx: 7 منحدرات إسفينية تجسر درجة البلاطة .50م، هامش650 تحت سقف121000 الثابت، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
@@ -1065,6 +1065,32 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     assert.equal(bo.filter(b => b.mouth === -60).length, 0);
     assert.ok(bo.every(b => Math.abs(b.x + 60) > 7),
       'بولارد داخل فجوة فم الرصيف x=-60');
+  }
+  // dx: منحدرات إسفينية عند أفواه الكورنيش السبعة تجسر
+  // درجة البلاطة .50م (seq1935): عرض 7.8 داخل الممر
+  // الخالي وبعيد عن وجوه البولاردات، قمة مستوية مع
+  // البلاطة وأنف عند الأسفلت، +112 مثلثًا من هامش 762.
+  assert.equal(city.stats.mouthRamps, 7);
+  assert.equal(city.stats.mouthRampTris, 112);
+  {
+    const rm = planCornicheMouthRamps();
+    assert.deepEqual(rm.map(r => r.mouth),
+      [-180, -120, -60, 0, 60, 120, 180]); // منها فم الرصيف -60
+    for (const r of rm) {
+      assert.ok(Math.abs(r.w - 7.8) < 1e-9 && r.topY === .5 &&
+        r.toeY === .02 && r.run === 4 && r.zTop === -187 &&
+        r.zToe === -183 && r.stripes === 3 && r.tris === 16);
+      assert.ok(Math.abs((r.topY - r.toeY) / r.run - .12) < 1e-9,
+        'ميل المنحدر 12%');
+      // الحافتان داخل الممر الخالي 8.82 ولا تمسان بولاردًا
+      assert.ok(Math.abs(r.x0 - r.mouth + 3.9) < 1e-9 && Math.abs(r.x1 - r.mouth - 3.9) < 1e-9);
+      for (const bo of planCornicheBollards())
+        assert.ok(bo.x + bo.w / 2 <= r.x0 || bo.x - bo.w / 2 >= r.x1 ||
+          Math.abs(bo.mouth - r.mouth) > 30,
+          `منحدر يتداخل مع بولارد عند فم ${r.mouth}`);
+    }
+    assert.ok(121000 - city.stats.chunkTris >= 650,
+      'هامش dx تحت السقف الثابت');
   }
   // dv: مسار دراجات ممشى الكورنيش 6 مقاطع حمراء 46م
   // z=-190.10..-187.80 بفجوات 14م عند أفواه الشوارع
