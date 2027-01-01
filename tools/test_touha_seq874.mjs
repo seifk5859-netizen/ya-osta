@@ -106,7 +106,7 @@ ok(idx.includes('seatedGearTimer = 0; seatedLastGear = vehicle.gear;'), 'r204 gh
 ok(hud184.includes('panel.scrollTop = 0') && hud184.includes('Number.isFinite(hnum(x.delta))'), 'r204 phone scroll + ledger delta');
 
 ok(idx.includes('نتيجة مجهولة/مكررة: تجاهل كامل'), 'r207 unknown offer result ignored');
-ok(idx.includes('gas && !brake && !hand && manualDrive'), 'r208 gas+brake brake wins');
+ok(idx.includes('gas && !brake && !hand') /* r314 صيغة تامر r313 */, 'r208 gas+brake brake wins');
 ok(!sw197.includes('await self.skipWaiting()') && !sw197.includes('self.clients.claim()'), 'r207 SW no mid-load takeover');
 ok(sw197.includes('res.arrayBuffer()'), 'r207 SW timeout covers body');
 ok(idx.includes('#driveRadioBtn{left:calc(174px') && !idx.includes('td-below-offer{top:calc(100dvh - 128px)'), 'r214 dead jobstrip/dialogue cascade rules removed');
@@ -313,7 +313,7 @@ ok(idx.includes('offer: null, nextOffer: null, activeJob: null') && idx.includes
 ok(!hud184.includes('repeat(5,1fr)') && hud184.includes('.ya-modes{grid-template-columns:repeat(3,1fr)') && hud184.includes('-webkit-line-clamp:2'), 'r256 landscape modes truly 3col in hud, description clamped not hidden');
 ok(idx.includes('max-height:667px){body:has(#touha-offer:not([hidden])) #touha-phone:not(.tp-mounted){display:none!important}') && idx.includes('#touha-jobstrip.td-below-offer{top:calc(128px') && idx.includes('#touha-nav:not([hidden])) #minimap') && idx.includes('max-height:min(262px,calc(100dvh - 320px))'), 'r264 short portrait panel truly hidden, jobstrip above banner, nav hides minimap');
 ok(idx.includes('pc256.scrollTop = 0') && idx.includes("scrollIntoView?.({ block: 'nearest' })") && idx.includes("closest?.('button,summary") && idx.includes("document.getElementById('yaContextLost'))) return; /* r256"), 'r256 pause opens at top, Tab focus visible, summary repeat guard, no pause behind stale/context');
-ok(idx.includes('gas && !brake && !hand && manualDrive') && idx.includes("gearboxMode === 'manual' || gas || player.speed > 0.35") && idx.includes('backKey ? -0.55 : fwdKey') && idx.includes('(rightKey - leftKey) * 0.8'), 'r256 handbrake cuts throttle, gas+brake holds, keyboard walk = touch factors');
+ok(idx.includes('gas && !brake && !hand') /* r314 صيغة تامر r313 */ && idx.includes('nextAutoHold') /* r314 أوتو هولد تامر r313 حل محل صيغة الحجز القديمة */ && idx.includes('backKey ? -0.55 : fwdKey') && idx.includes('(rightKey - leftKey) * 0.8'), 'r256 handbrake cuts throttle, gas+brake holds, keyboard walk = touch factors');
 { const s=tch231.createTouchInput(); tch231.reduceTouchEvent(s,{type:'down',pointerId:1,control:'clutch'}); tch231.reduceTouchEvent(s,{type:'down',pointerId:2,control:'gas'});
   tch231.reduceTouchEvent(s,{type:'slide',pointerId:2,control:'gearUp'});
   ok(s.fired.length===0 && !tch231.deriveDriveInput(s).gas, 'r256 gas finger sliding to gear does not shift, pedal released'); }
@@ -390,7 +390,7 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stance=hero269.gaitAngles(-Math.PI/2,0).shinLX, swing=hero269.gaitAngles(Math.PI/2+0.35,0) /* r300 ذروة التأرجح بعد إعادة التمركز */.shinLX;
   const stanceRun=hero269.gaitAngles(-Math.PI/2,1).shinLX, swingRun=hero269.gaitAngles(Math.PI/2+0.35,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
-ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : RADIO_BUS_GAIN') && aud.includes('duckState280 ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
+ok(aud.includes('duckForHorn269(true)') && aud.includes('on269 ? 0.35 : (ctx.currentTime < passengerVoiceUntil310 ? 0.22 : RADIO_BUS_GAIN)') /* r314 فك كلاكس يحترم راكبًا */ && aud.includes('duckState280 ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
 ok(tch194.includes("e.isTrusted === false && e.__yaRescue275 !== true") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
@@ -441,7 +441,7 @@ ok(!idx.includes("$('pauseBtn'), document.getElementById('yaDiagBtn')]"), 'r275 
 
 // r280 فحوص عدسات الجولة الـ12
 ok(sw185.includes("replace(/-\\d{4}-\\d{2}-\\d{2}$/, '')") && !sw185.includes("lastIndexOf('-2026')"), 'r280 SW build token survives 2027 (was install-dead from Jan 1)');
-ok(!idx.includes('% /* r188') && idx.includes("addEventListener('DOMContentLoaded'"), 'r280 charge toast comment not shown to player, SW registers before load');
+ok(!idx.includes('% /* r188') && idx.includes('r314 تسجيل SW كان معلقًا') /* r314 تسجيل فوري */, 'r280 charge toast comment not shown to player, SW registers before load');
 { const st=phn231.createPhoneState({battery:0.9});
   ok(phn231.setOffer(st,{id:'x280',kind:'job',fare:50,expiresIn:-Infinity}).ok===false, 'r280 -Infinity offer does not revive for 30s'); }
 { const st=phn231.createPhoneState({battery:0.9});
@@ -550,7 +550,7 @@ ok(hud184.includes('(max-height:420px) and (orientation:portrait)') && hud184.in
 ok(aud.includes("r300 غماز كان يطرد") && aud.includes('0.04 + ambienceLevel * 0.16') && aud.includes("name === 'stall') { stopEngine();") && aud.includes('r300 إخفاء التبويب'), 'r300 indicator no evict, passby audible, stall stops engine, hidden tab silent');
 ok(sw185.includes('caches.has(CACHE)') && sw185.includes('responseFits264(cacheKey, response)') && sw185.includes("INSTALL_TIMEOUT_MS, 'no-cache'"), 'r300 SW content-type on serve + no empty cache recreation + Three no-cache');
 ok(hud184.includes('stackUnder <= win.innerHeight - 220') && hud184.includes("obj.style.opacity = hideObj300 ? '0'"), 'r300 dialogue clears cluster, objective status updates survive hiding');
-ok(/BUILD_STAMP = 'build r311-touha · 2027-01-01'/.test(idx) && sw185.includes("BUILD = 'r311-touha-2027-01-01'"), 'r302 build stamps agree index+sw');
+{ const bs314=idx.match(/BUILD_STAMP = 'build (r\d+)-/)?.[1]; ok(!!bs314 && sw185.includes("BUILD = '"+bs314+"-"), 'r314 build stamps agree index+sw dynamically, got '+bs314); } /* r314 ختم حرفي قديم كان يحوّل البوابة حمرا كل جولة بعد r311 */
 // r302 فحوص سلوكية من 12 عدسة
 { const pv=await import('../src/ui/touha/passenger-voice.mjs');
   ok(pv.planPassengerVoice('none','sample')===null && pv.planPassengerVoice('bogus','sample')===null && pv.planPassengerVoice('warm-male','bogus')===null, 'r302 passenger voice none/unknown id/kind all silent');
@@ -594,7 +594,18 @@ ok(aud.includes('r302 راديو كان يموت') && hud184.includes('r302 كل
 { const hero=mov231.createHeroState(); for(let i=0;i<90;i++) mov231.stepHero(hero,{x:0,z:0.25,run:false},1/60,[]);
   ok(hero.gaitAmp>0 && hero.gaitAmp<0.8, 'r310 slow gait amplitude scales with stride, got '+hero.gaitAmp); }
 ok(hud184.includes('r310 شريط إلغاء بورتريه قصير') && aud.includes('r310 كتم كان يترك') && aud.includes('passengerVoiceUntil310'), 'r310 hud strip + mute stops + passenger no-overlap markers');
+ok(!hud184.includes('/* r185') && !hud184.includes('/* r291 حجز') && !hud184.includes('/* r285 سقف'), 'r314 no comments inside banner templates (literal text/invalid max-height)');
+{ const wire314=readFileSync(new URL('../src/ui/touha/wire.mjs',import.meta.url),'utf8');
+  ok(!wire314.includes('slice(-31)') && (wire314.match(/slice\(-512\)/g)||[]).length>=2, 'r314 wire rollover memory 512 in live path'); }
+ok(hud184.includes('سداد غير نقدي'), 'r314 debt repayment not labelled unpaid');
+{ const ts=tch231.createTouchInput(); ts.held.left.add(1); ts.wheel={value:0,pointer:2,startX:0,startValue:0};
+  tch231.reduceTouchEvent(ts,{type:'wheelUp',pointerId:2}); tch231.stepWheelReturn(ts,0.016);
+  ok(tch231.deriveDriveInput(ts).steer<0, 'r314 wheel released at centre returns to held steer, not stuck zero'); }
+{ const ts=tch231.createTouchInput(); ts.held.right.add(1); ts.steerDrag={1:{value:0.2,seq:1}}; ts.wheel={value:0.9,pointer:null,startX:0,startValue:0.9,returning310:true};
+  for(let i=0;i<200 && ts.wheel.returning310;i++) tch231.stepWheelReturn(ts,0.016);
+  ok(Math.abs(ts.wheel.value-0.2)<1e-9, 'r314 wheel return stops at analog drag target 0.2, got '+ts.wheel.value); }
+ok(aud.includes('passengerDuckTimer314') && aud.includes('ctx.currentTime < passengerVoiceUntil310 ? 0.22'), 'r314 passenger/horn duck single owner');
 
 assert.deepEqual(fails229, [], 'r302 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 321, 'r302 expected check count, deletion must not pass silently');
+assert.equal(n, 327, 'r314 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

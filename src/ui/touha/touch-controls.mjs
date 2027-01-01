@@ -525,7 +525,7 @@ export function reduceTouchEvent(state, ev = {}) {
     clearPointer(state, pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); if (control === 'clutch') state.gearFired252?.delete(pointerId); /* r256 رجوع كامل للدبرياش يسلّح نقلة تانية بنفس اللمسة، واهتزاز حدّي الغيار بلا رجوع يفضل محروسًا */ // r78 رجوع صباع الغيار للدبرياش يحرر عضوية الغيار: النقلة التانية بنفس الصباع ما تموتش بصمت
     state.edgeOrigin.delete(pointerId); /* lensFix148 انزلاق لأي HOLD يبطل أصل edge/رمادي */
     // انزلاق داخلًا لا يبدّل latch: زحلقة إبهام من فرامل لفرامل يد جارتها كانت تركن العربية بالغلط؛ التبديل لدوسة مباشرة بس، والعضوية لحظية طول الصباع فوقه
-    state.held[control].add(pointerId);
+    state.held[control].add(pointerId); if ((control === 'left' || control === 'right') && state.wheel) state.wheel.returning310 = false; /* r314 ضغط/انزلاق توجيه أثناء رجوع طارة كان يعلّق steer عند صفر */
     if (state.slideHeld[control] && !state.slideSuppressed[control]?.has(pointerId)) state.slideHeld[control].add(pointerId); /* r310 منزلق مكبوت لا يرجع لحظيًا بالانزلاق */
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       if (prevDrag && prevDrag.base === base) { prevDrag.seq = ++state.steerSeq; prevDrag.off = Number.isFinite(prevDrag.dxLast) ? Math.max(-128, Math.min(128, prevDrag.dxLast)) : (prevDrag.value - base) * 64; prevDrag.anchorDx = 0; state.steerDrag[pointerId] = prevDrag; } // r76 سفر ميت مقصوص: غير المقصوص كان يجمّد اللفة كاملة // رجوع بعد انزلاق: أصل DOM جديد + off يحفظ القيمة بلا قفزة
@@ -599,7 +599,7 @@ export function reduceModeSwitch(state) {
   return state;
 }
 export function stepWheelReturn(state, dt) { const w = state?.wheel; if (!w || w.pointer !== null || !Number.isFinite(w.value)) return w?.value ?? 0;
-  const target310 = state.held?.left?.size && !state.held?.right?.size ? -1 : state.held?.right?.size && !state.held?.left?.size ? 1 : 0; /* r310 رجوع نحو قيمة زر التوجيه الحالي */
+  const drag314 = typeof dragOf === 'function' ? dragOf(state) : null; const target310 = drag314 && Number.isFinite(drag314.value) ? Math.max(-1, Math.min(1, drag314.value)) : state.held?.left?.size && state.held?.right?.size ? (Number.isFinite(state.lastSteer) ? Math.sign(state.lastSteer) : 0) : state.held?.left?.size ? -1 : state.held?.right?.size ? 1 : 0; /* r314 رجوع كان يتجاوز هدف سحب تناظري 0.2 إلى +1 ثم يقفز، وزرين معًا لصفر ثم قفزة */
   if (w.value === target310) { w.returning310 = false; return w.value; }
   const step = 2.2 * (Number.isFinite(dt) ? Math.min(0.1, Math.max(0, dt)) : 0);
   const d310 = target310 - w.value; w.value = Math.abs(d310) <= step ? target310 : Math.round((w.value + Math.sign(d310) * step) * 1000) / 1000;
@@ -1054,7 +1054,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
   // لا يمس held البنزين/الفرامل، والإفلات يرجّع القيمة تدريجيًا بمؤقت.
   let wheelTimer = null;
   const startWheelReturn = () => { if (wheelTimer || destroyed) return;
-    wheelTimer = setInterval(() => { if (destroyed || state.wheel.pointer !== null || state.wheel.value === 0) { clearInterval(wheelTimer); wheelTimer = null; return; }
+    wheelTimer = setInterval(() => { if (destroyed || state.wheel.pointer !== null || !state.wheel.returning310) { clearInterval(wheelTimer); wheelTimer = null; return; } /* r314 مؤقت رجوع كان يموت عند صفر فيعلّق التوجيه صفرًا وزر ممسوك */
       stepWheelReturn(state, 0.016); emit(); }, 16); wheelTimer?.unref?.(); };
   const wheelEl = doc.getElementById?.('wheelHud');
   const wheelHandlers = [];
