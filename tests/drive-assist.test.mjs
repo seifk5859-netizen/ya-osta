@@ -10,7 +10,7 @@ import { sequentialShift, driveBlockReason, obbOverlaps, findSafeSpot,
   pedEnteringCorridor, pedStopTime, nextWalkerVelocity, WALKER_VEL_CAP_MS,
   pedEmergencyStep, PED_EMERGENCY_FLOOR_M, PED_PREDICT_FLOOR_M,
   pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, PED_THROTTLE_RETURN_PER_S } from '../src/vehicles/drive-assist.mjs';
-import { createVehicle, stepVehicle, restoreVehicle, engineAudio, nextAutoHold } from '../src/vehicles/driving.mjs';
+import { createVehicle, stepVehicle, restoreVehicle, engineAudio, nextAutoHold, refuel } from '../src/vehicles/driving.mjs';
 import { planCity } from '../src/city/city.mjs';
 import { planMedian } from '../src/roads/median.mjs';
 import { planMedianLamps } from '../src/roads/lamps.mjs';
@@ -1584,4 +1584,114 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   flicker310.creepRamp = 1;
   stepVehicle(flicker310, { creepHold: true }, 1 / 60);
   assert.equal(flicker310.creepRamp, 0, 'creep ramp resets on interruption');
+  // Creep slip on the dashboard/audio: holding 5% on creep
+  // used to read rpm 900 / load 0 for 120 s while heating to
+  // 106C. Sustained slip now floors load at 0.28 and rpm at
+  // 1100, smoothed ~1.2 s so a flat brake release peaks
+  // part-way (~1036) and settles near idle, and pressing the
+  // brake decays back instead of cliffing to 900 in a substep.
+  const showRun = (input, secs, opts = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 30, ...opts });
+    let peakRpm = 0;
+    for (let i = 0; i < secs * 60; i++) {
+      stepVehicle(v, input, 1 / 60);
+      peakRpm = Math.max(peakRpm, v.rpm);
+    }
+    return { v, peakRpm };
+  };
+  const gradeShow = showRun({ grade: 0.05 }, 10).v;
+  assert.ok(gradeShow.rpm > 1080 && gradeShow.rpm <= 1100 &&
+    gradeShow.engineLoad > 0.26 && gradeShow.engineLoad <= 0.28,
+    `grade hold reads idle-up ${gradeShow.rpm}/${gradeShow.engineLoad}`);
+  assert.equal(engineAudio(gradeShow).rpm, gradeShow.rpm,
+    'audio contract carries the creep idle-up');
+  const flatShow = showRun({}, 30);
+  assert.ok(flatShow.peakRpm > 1000 && flatShow.peakRpm < 1060,
+    `flat release peaks part-way, not at grade reading ${flatShow.peakRpm}`);
+  assert.ok(flatShow.v.rpm >= 900 && flatShow.v.rpm < 920 &&
+    flatShow.v.engineLoad < 0.03,
+    `settled flat creep near idle ${flatShow.v.rpm}/${flatShow.v.engineLoad}`);
+  const brakeShow = showRun({ grade: 0.05, brake: 0.8 }, 10).v;
+  assert.equal(brakeShow.rpm, 900, 'brake hold still plain idle (declared)');
+  assert.equal(brakeShow.engineLoad, 0, 'brake hold load still 0 (declared)');
+  const manualShow = showRun({ manual: true }, 5).v;
+  assert.equal(manualShow.rpm, 900, 'manual at rest no creep idle-up');
+  assert.equal(manualShow.engineLoad, 0, 'manual at rest load 0');
+  // Decay, not cliff: 0.5 s after pressing the brake on a
+  // grade hold the reading is part-way down, by 4 s near idle.
+  const decay = showRun({ grade: 0.05 }, 10).v;
+  for (let i = 0; i < 30; i++)
+    stepVehicle(decay, { grade: 0.05, brake: 0.8 }, 1 / 60);
+  assert.ok(decay.rpm > 980 && decay.rpm < 1080,
+    `brake press decays, no cliff ${decay.rpm}`);
+  for (let i = 0; i < 210; i++)
+    stepVehicle(decay, { grade: 0.05, brake: 0.8 }, 1 / 60);
+  assert.ok(decay.rpm >= 900 && decay.rpm < 920,
+    `decayed to near idle ${decay.rpm}`);
+  // Dead engine: no rpm and no load, even rolling back.
+  const deadShow = showRun({ grade: 0.05 }, 3, { fuelLiters: 0 }).v;
+  assert.equal(deadShow.rpm, 0, 'empty tank rpm 0');
+  assert.equal(deadShow.engineLoad, 0, 'empty tank load 0 rolling back');
+  // Corrupt smoothed state sanitizes, never NaN or past cap,
+  // and low-side corruption recovers on the same trajectory
+  // (a missing lower clamp would read ~998 at 3 s, not 1081).
+  for (const bad of [NaN, Infinity, -5, 7, undefined]) {
+    const v = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+    v.creepShow = bad;
+    for (let i = 0; i < 180; i++) stepVehicle(v, { grade: 0.05 }, 1 / 60);
+    assert.ok(Number.isFinite(v.rpm) && v.rpm <= 1100 &&
+      v.engineLoad <= 0.28, `corrupt creepShow ${bad} bounded`);
+    assert.ok(v.rpm > 1070, `corrupt creepShow ${bad} recovers ${v.rpm}`);
+  }
+  // Trajectory pinned, not just endpoints: tau 0.6 would read
+  // ~1051 at 1 s on the grade, tau 1.2 reads ~1001.
+  const traj = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  const trajAt = {};
+  for (let i = 0; i < 180; i++) {
+    stepVehicle(traj, { grade: 0.05 }, 1 / 60);
+    if ([30, 60, 120, 180].includes(i + 1)) trajAt[(i + 1) / 60] = traj.rpm;
+  }
+  assert.ok(trajAt[0.5] > 940 && trajAt[0.5] < 965 &&
+    trajAt[1] > 990 && trajAt[1] < 1015 &&
+    trajAt[2] > 1045 && trajAt[2] < 1070 &&
+    trajAt[3] > 1070 && trajAt[3] < 1090,
+    `grade-hold climb trajectory ${JSON.stringify(trajAt)}`);
+  // Frame-rate: 120 Hz host reads the same climb at 2 s
+  // (a fixed per-substep alpha would read ~1091 there).
+  const hz120 = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  for (let i = 0; i < 240; i++) stepVehicle(hz120, { grade: 0.05 }, 1 / 120);
+  assert.ok(Math.abs(hz120.rpm - trajAt[2]) <= 3,
+    `120Hz climb matches 60Hz ${hz120.rpm} vs ${trajAt[2]}`);
+  // Tip-in from a grade hold takes max, never stacks:
+  // throttle 0.3 reads load 0.3, not 0.3+0.28.
+  const tipShow = showRun({ grade: 0.05 }, 10).v;
+  stepVehicle(tipShow, { grade: 0.05, throttle: 0.3 }, 1 / 60);
+  assert.ok(Math.abs(tipShow.engineLoad - 0.3) < 0.01,
+    `tip-in load is max not sum ${tipShow.engineLoad}`);
+  // Handbrake and ped-hold get no creep display from rest.
+  assert.equal(showRun({ grade: 0.05, handbrake: true }, 5).v.rpm, 900,
+    'handbrake hold plain idle');
+  assert.equal(showRun({ creepHold: true }, 5).v.engineLoad, 0,
+    'ped hold load 0');
+  // The substep the tank empties, load dies with rpm, and a
+  // refuel restart inherits no stale creep display.
+  const dryShow = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 0.000001 });
+  dryShow.creepShow = 1; dryShow.creepRamp = 1;
+  stepVehicle(dryShow, { grade: 0.05 }, 1 / 60);
+  assert.equal(dryShow.fuelLiters, 0, 'tank emptied on creep hold');
+  assert.equal(dryShow.rpm, 0, 'dead rpm on emptying substep');
+  assert.equal(dryShow.engineLoad, 0, 'dead load on emptying substep');
+  assert.deepEqual(engineAudio(dryShow), { rpm: 0, load: 0 },
+    'audio contract dead on emptying substep');
+  refuel(dryShow, 10);
+  stepVehicle(dryShow, { grade: 0.05, brake: 0.8 }, 1 / 60);
+  assert.equal(dryShow.rpm, 900, 'refuel restart no stale idle-up');
+  assert.equal(dryShow.engineLoad, 0, 'refuel restart no stale load');
+  const dryThrottle = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 0.000001 });
+  stepVehicle(dryThrottle, { throttle: 1 }, 1 / 60);
+  assert.equal(dryThrottle.engineLoad, 0,
+    'full-throttle emptying substep load 0, not 1');
 });
