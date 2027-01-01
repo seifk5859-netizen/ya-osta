@@ -1608,4 +1608,82 @@ for (const name of ['sitIdle','driving']){
     }
   }
 }
+
+/* r357/shahd-0942: حارس ياقة موقّع point-triangle — حلقة k2
+   بتوقيع chest0.50/neck0.50 (18 رأسًا) مقابل مثلثات جذع/رقبة/
+   رأس غير الياقة، راحة وميل جانبي ورفع رأس، 3 بنيات. السالب
+   اختراق؛ الأمام مدفون في منحدر الترابيس بالتصميم فالعتبة
+   -6مم لا صفر (مقاس أسوأ -4.6 عبر 8 أوضاع×5 بنيات قميص). */
+{
+  const sub=(u,v)=>u.map((x,i)=>x-v[i]), dot=(u,v)=>u.reduce((a,x,i)=>a+x*v[i],0);
+  const closestTri=(p,a,b,c)=>{ const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a);
+    const d1=dot(ab,ap),d2=dot(ac,ap); if(d1<=0&&d2<=0)return a;
+    const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp); if(d3>=0&&d4<=d3)return b;
+    const vc=d1*d4-d3*d2;
+    if(vc<=0&&d1>=0&&d3<=0){const v=d1/(d1-d3);return a.map((x,i)=>x+v*ab[i]);}
+    const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp); if(d6>=0&&d5<=d6)return c;
+    const vb=d5*d2-d1*d6;
+    if(vb<=0&&d2>=0&&d6<=0){const w=d2/(d2-d6);return a.map((x,i)=>x+w*ac[i]);}
+    const va=d3*d6-d5*d4;
+    if(va<=0&&(d4-d3)>=0&&(d5-d6)>=0){const w=(d4-d3)/((d4-d3)+(d5-d6));
+      return b.map((x,i)=>x+w*(c[i]-b[i]));}
+    const den=1/(va+vb+vc),v=vb*den,w=vc*den;
+    return a.map((x,i)=>x+ab[i]*v+ac[i]*w); };
+  const JOINT={neck:[0,1.44,0],head:[0,1.52,0.01]};
+  const skinPt=(p,w,pose)=>{ let out=[0,0,0];
+    for(const [bone,wt] of Object.entries(w)){ let q=p;
+      if(JOINT[bone]){ const j=JOINT[bone];
+        const d=rot(pose[bone]||[0,0,0],[p[0]-j[0],p[1]-j[1],p[2]-j[2]]);
+        q=[d[0]+j[0],d[1]+j[1],d[2]+j[2]]; }
+      out=out.map((v,i)=>v+wt*q[i]); } return out; };
+  worst.collarK2Mm={};
+  for(const build of [0.7,1.04,1.35]){
+    const g=buildPersonGeometry({build});
+    const W=[],P=[];
+    for(let i=0;i<g.vertices;i++){ const w={};
+      for(let k=0;k<4;k++) if(g.skinWeights[i*4+k]>0)
+        w[BONES[g.skinIndices[i*4+k]][0]]=g.skinWeights[i*4+k];
+      W.push(w); P.push([g.positions[i*3],g.positions[i*3+1],g.positions[i*3+2]]); }
+    const sig=(i,a,b)=>Math.abs((W[i].chest||0)-a)<0.002
+      &&Math.abs((W[i].neck||0)-b)<0.002;
+    const isCollar=i=>P[i][1]>1.40&&P[i][1]<1.53
+      &&Math.hypot(P[i][0],P[i][2])<0.135
+      &&(sig(i,0.9,0.1)||sig(i,0.5,0.5)||sig(i,0.3,0.7));
+    const k2=P.map((p,i)=>i).filter(i=>sig(i,0.5,0.5)
+      &&P[i][1]>1.44&&P[i][1]<1.51&&Math.hypot(P[i][0],P[i][2])<0.09);
+    assert.equal(k2.length,18,`collar k2 count build=${build} ${k2.length}`);
+    const triIds=[];
+    for(let t=0;t<g.indices.length;t+=3){ const ids=[g.indices[t],g.indices[t+1],g.indices[t+2]];
+      if(ids.some(isCollar)) continue;
+      if(ids.some(i=>P[i][1]<1.36||P[i][1]>1.58||Math.hypot(P[i][0],P[i][2])>0.19)) continue;
+      if(ids.some(i=>Object.keys(W[i]).some(b=>!['chest','neck','head','spine'].includes(b)))) continue;
+      triIds.push(ids); }
+    assert.ok(triIds.length>100,`collar tris build=${build} ${triIds.length}`);
+    for(const [poseName,pose] of [['rest',{}],
+        ['roll',{neck:[0,0,0.3],head:[0,0,0.15]}],
+        ['pitchUp',{neck:[-0.3,0,0],head:[-0.15,0,0]}]]){
+      const posed=P.map((p,i)=>skinPt(p,W[i],pose));
+      const tris=triIds.map(ids=>ids.map(i=>posed[i]));
+      let mn=9; const ds=[];
+      for(const i of k2){ let best=9,bs=0;
+        for(const [a,b,c] of tris){ const q=closestTri(posed[i],a,b,c);
+          const d=Math.hypot(posed[i][0]-q[0],posed[i][1]-q[1],posed[i][2]-q[2]);
+          if(d<best){ best=d;
+            const u=sub(b,a),v=sub(c,a);
+            let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+            const nl=Math.hypot(...n)||1; n=n.map(x=>x/nl);
+            const cen=[(a[0]+b[0]+c[0])/3,0,(a[2]+b[2]+c[2])/3];
+            if(n[0]*cen[0]+n[2]*cen[2]<0&&Math.hypot(cen[0],cen[2])>0.01)
+              n=n.map(x=>-x);
+            bs=dot(sub(posed[i],q),n)>=0?d:-d; } }
+        ds.push(bs); mn=Math.min(mn,bs); }
+      ds.sort((a,b)=>a-b);
+      worst.collarK2Mm[`${build}/${poseName}`]=[+(mn*1000).toFixed(1),
+        +(ds[ds.length>>1]*1000).toFixed(1)];
+      assert.ok(mn>-0.006,
+        `collar k2 signed build=${build} ${poseName} min ${mn}`); // r357
+    }
+  }
+}
+
 console.log('clips PASS', JSON.stringify(worst));
