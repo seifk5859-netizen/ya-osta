@@ -2170,6 +2170,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let parkingBays = 0, parkingBayQuads = 0; // بايات ركن (cb)
   let parkedCars = 0; // عربيات مركونة (ci)
   let streetNameSigns = 0, streetNameBoxes = 0, streetNameFaces = 0, streetNameQuadBoxes = 0; // لافتات أسماء (bm)
+  let busPoleSignFaces = 0; // dk: وجها يافطة عمود الموقف من خلية أطلس 7
   let ahwaSets = 0, flatQuadSegs = 0;
   let alleyDashes = 0, towelQuads = 0, foamQuads = 0, lowSillQuads = 0;
   let entranceDetailQuads = 0, glassPatternQuads = 0; // جولة 17:30
@@ -4740,6 +4741,30 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       g.font = 'bold 58px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
       g.fillText('مستشفى', 1664, 1380, 224);
       g.fillText('النور', 1664, 1448, 224);
+      // dk: خلية blade 7 الفاضية الوحيدة (0-5 محلات، 6 مستشفى)
+      // ليافطة عمود الموقف الزرقاء: رمز أتوبيس أبيض + «موقف»
+      // على أزرق بإطار أبيض، تُقرأ من الطريق ومن ظهر المظلة.
+      // صفر بكسلات أطلس جديدة وصفر draws (نفس signsMesh).
+      g.fillStyle = '#1565c0'; g.fillRect(1792, 1280, 256, 256);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 10;
+      g.strokeRect(1804, 1292, 232, 232);
+      g.fillStyle = '#ffffff'; // جسم الأتوبيس
+      g.beginPath(); g.roundRect(1840, 1318, 160, 104, 18); g.fill();
+      g.fillStyle = '#1565c0'; // زجاج أمامي مقسوم + شريط
+      g.fillRect(1856, 1334, 58, 40); g.fillRect(1926, 1334, 58, 40);
+      g.fillRect(1840, 1388, 160, 10);
+      g.fillStyle = '#f2c14e'; // فوانيس
+      g.beginPath(); g.arc(1864, 1410, 9, 0, Math.PI * 2);
+      g.arc(1976, 1410, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#10243e'; // عجلتان بقاع الجسم
+      g.beginPath(); g.arc(1876, 1426, 17, 0, Math.PI * 2);
+      g.arc(1964, 1426, 17, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(1876, 1426, 7, 0, Math.PI * 2);
+      g.arc(1964, 1426, 7, 0, Math.PI * 2); g.fill();
+      g.font = 'bold 62px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('موقف', 1920, 1486, 220);
       // أسماء محطات الميكروباص (bf): الشريط الجديد y1536..2048
       // خلايا 512x64 (4/صف × 8 صفوف = 32 >= 30 موقفًا)، بيضاء
       // بشريط ومربع هوية بلون الخط واسم عربي داكن مقروء من
@@ -4754,7 +4779,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         g.font = 'bold 28px system-ui,sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(st.routeNo, x0 + 464, y0 + 17);
-        g.font = 'bold 18px system-ui,sans-serif';
+        g.font = 'bold 22px system-ui,sans-serif'; // dk: سهم أكبر 18->22px (نقد توحة seq1769) صفر مثلثات
         g.fillText(st.nameBoardArrow, x0 + 464, y0 + 39); // dj: \u2190 دائمًا (يمين الخلية عند طرف الاقتراب)
         g.fillStyle = '#10243e';
         g.font = 'bold 38px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
@@ -4967,6 +4992,43 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       }
       vBase += bp.count;
     });
+    // dk: وجها يافطة عمود الموقف (.62x.62م عند approachU،
+    // y2.85) من خلية blade 7 (رمز أتوبيس + «موقف»): وجه
+    // للطريق v=-.775 ووجه لظهر المظلة v=-.705، بارزان 1سم
+    // عن وجهي الصندوق الأزرق فلا z-fighting، في signsMesh
+    // نفسه: +4 مثلثات/موقف = +120، مموّلة بتحويل الصندوق
+    // الأزرق لوجهين فقط (-6/موقف = -180 chunk) فصافي الكلي -60.
+    for (const st of planBusStops()) {
+      const roadFace = st.axis === 'v' ? (st.side > 0 ? 'W' : 'E')
+        : (st.side > 0 ? 'N' : 'S');
+      const opp = { E: 'W', W: 'E', N: 'S', S: 'N' };
+      for (const [face, vv] of [[roadFace, -.775], [opp[roadFace], -.705]]) {
+        const q = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), ryOf[face]);
+        const fx = st.axis === 'v' ? st.x + st.side * vv : st.x + st.approachU;
+        const fz = st.axis === 'v' ? st.z + st.approachU : st.z + st.side * vv;
+        mtx.compose(new THREE.Vector3(fx, 2.85, fz), q,
+          new THREE.Vector3(.62, .62, .02));
+        for (let k = 0; k < bp.count; k++) {
+          v3.fromBufferAttribute(bp, k).applyMatrix4(mtx);
+          pos.push(v3.x, v3.y, v3.z);
+          const n = new THREE.Vector3(bn.getX(k), bn.getY(k), bn.getZ(k))
+            .applyQuaternion(q);
+          nor.push(n.x, n.y, n.z);
+          night.push(bn.getZ(k) > .5 ? 1 : 0);
+          if (bn.getZ(k) > .5) {
+            uv.push(7 / 8 + (.01 + bu.getX(k) * .98) / 8,
+              1 / 2 - (.01 + (1 - bu.getY(k)) * .98) / 10); // خلية 7: 256/2560
+            col.push(1, 1, 1);
+          } else { uv.push(.88, .49); col.push(.1, .25, .55); }
+        }
+        for (let k = 0; k < bi.count; k++) {
+          if (Math.floor(k / 6) !== 4) continue;
+          idxKeep.push(bi.getX(k) + vBase);
+        }
+        vBase += bp.count; busPoleSignFaces++;
+      }
+    }
     // وجوه قراءة لافتات أسماء الشوارع (bm+bo+br): 4 وجوه/عمود
     // × 100 عمود (لوحتان متعامدتان × وجهين، كل وجه من خليته
     // 512x96 في شريط y2048) في signsMesh نفسه: +0 draw
@@ -5027,7 +5089,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     };
     signMat.customProgramCacheKey = () => 'shop-sign-emissive-vcolor-anight';
     base.dispose?.();
-    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 16 + 4 + bladeCount * 24 + 60 + 400); // +60 محطات bf +400 وجوه أسماء شوارع bm+bo (200 وجه×2)
+    const signsMesh = add(new THREE.Mesh(geo, signMat), allSigns.length * 10 - plan.signs.length * 8 - 16 + 4 + bladeCount * 24 + 60 + 400 + 120); // +60 محطات bf +400 وجوه أسماء شوارع bm+bo (200 وجه×2) +120 وجها يافطة عمود dk (60 وجه×2)
     lowDropRanges.push({ mesh: signsMesh, keep: idxKeep.length });
     signsMesh.castShadow = true; signsMesh.receiveShadow = true;
     signsMesh.matrixAutoUpdate = false;
@@ -6924,7 +6986,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // u=-3.6 ثابتًا فعند نصف المواقف طرف مغادرة).
     const approachU = st.approachU; // dj: من الخطة المثبتة بالاختبار
     BS(approachU, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة؛ co: سطحه 3.0 داخل جسم اليافطة y2.54-3.16 فمحذوف -2x30=-60 (شريطا 1سم على جانبي سمك اليافطة خسارة معلنة من فوق)
-    B(approachU, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
+    BS(approachU, -.74, 2.85, .62, .62, .05,
+      new THREE.Color(0x1565c0), false, true); // dk: يافطة زرقاء وجهان فقط (4 بدل 10، -180) تموّل وجهي الأطلس +120 فصافي الكلي -60؛ حواف سمك 5سم سقطت (عيب معلن من الجنب)
     // di علم اقتراب الموقف مزدوج الوجه وأوضح (نقد توحة
     // seq1749: كان شريحة صغيرة وجهًا واحدًا): راية مدببة
     // بلون الخط على عمود اليافطة عند طرف الاقتراب approachU،
@@ -7740,7 +7803,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes,
-    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 6, busStopApproachFlags, busPassengers, busNameBoards,
+    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 6, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpBuriedEnds,
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
