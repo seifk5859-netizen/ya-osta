@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planCornicheCurbs, planCornicheSeaCurbs, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
+import { planCity, planBeach, planIrregularMassing, planStreetFrontage, planCityLife, planFestoon, planLandmarks, planStreetIdentity, groundHeightAt, districtAtWavy, planAllStreetCurbs, planMainStreetCurbs, planCornicheCurbs, planCornicheSeaCurbs, planCornicheBollards, planRoadArrows, planBusStops, planRoadStuds, planSpeedBumps, planBumpSigns, planDrainage, planParkingBays, planParkedCars, parkedPanelTint, PARKED_CAR_COLORS, planStreetNameSigns, STREET_NAMES, MOSQUE, HOSPITAL, GATES, buildCity, validatePlacement, rectsOverlap, SHOPS, DISTRICTS } from '../src/city/city.mjs';
 
 const plan = planCity(20261230);
 
@@ -451,13 +451,13 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopInteriorFridgeMaxW <= 1.66,
     `fridge width ${city.stats.shopInteriorFridgeMaxW}`);
   assert.equal(city.stats.facadeDepthThresholds, 0); // 16:45: عتبتا محل مدفونتان تحت رصيف y=.18 حُذفتا (-12 مثلثًا/محل)
-  assert.equal(city.stats.facadeLowDropQuads, 2125); // cn: -280 سطح عمود/قائمة محل محذوف أصلًا تمويلًا لأذرع مرايات/مقابض // 23:45: -70 سطح قضيب إطار يافطة سفلي محذوف أصلًا تمويلًا للشيش // 18:45: -131 سطح حزام محذوف أصلًا تمويلًا // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
-  assert.equal(city.stats.facadeLowDropTris, 4250); // cn: 2387x2
+  assert.equal(city.stats.facadeLowDropQuads, 1985); // cn: -280 سطح عمود/قائمة محل محذوف أصلًا تمويلًا لأذرع مرايات/مقابض // 23:45: -70 سطح قضيب إطار يافطة سفلي محذوف أصلًا تمويلًا للشيش // 18:45: -131 سطح حزام محذوف أصلًا تمويلًا // 18:00: -262 جانبا تاج محذوفان أصلًا تمويلًا لزعنفة المقبض (كان 3130)
+  assert.equal(city.stats.facadeLowDropTris, 3970); // cn: 2387x2
   assert.equal(city.stats.lowSillQuads, 122); // 19:45: عتبة شباك دور>=2 وجه علوي فوق مغلّف كاميرا 6.5م حُذفت تمويلًا (أمامي دور2 -524 chunk/Low) وعتبة دور1 وحدها في Low // 18:30: عتبة دور3 انتقلت detail تمويلًا للسور المفتوح (كانت 646) // 17:30: عتبة باب دور1 المدفونة تحت بلاطتها وعتبة شباك دور4 المقصوصة من الشارع نُقلتا detail تمويلًا للمدخل (كانت 1018)
   assert.equal(city.stats.balconyLowQuads, 3283); // 00:30/00:45: +116 بطن دورَي2/3 أمامي مموّل مدفون -232 // 00:15: +564 أطراف أمامية/وجه داخلي سور // 00:00: +188 كوبنج سور // 22:30: +376 وجه خد داخلي (188x2) من هامش السقف 838->86 // 21:30: +376 غطاء قمة خد (188x2) ممولة بأحذية ركاب مدفونة -1500 مثلث // 20:45: خدّا دور3 في Low +116 quad ممولة بعارضة مقعد مواقف مدفونة داخل بلاطة الرصيف -300 مثلث // 20:15: خدّا دور2 في Low +116 quad ممولة بوجوه مدينة مدفونة  // 19:45: قوائم سور أدوار1-3 من 2 إلى 4 (+260 quad) // 18:45: سور1-3 مفتوح +260 وبطن دور4 +58 وخدّا2-3 وصدر5 محذوفان -278 // 18:30: +232 quad سور دور4 المفتوح (58x4 زيادة عن المصمت) // 17:30: بطن بلكونة دور>=2 الـlowDrop حُذف تمويلًا (كان 1148)
   assert.equal(city.stats.balconyLowDropQuads, 0); // 18:45: خدّا دور4 رجعا Low وخدّا2-3/صدر5 حُذفا تمويلًا فلا lowDrop بلكونة // 17:30: -249 بطن بلكونة محذوف أصلًا لا ساقط في Low // 17:00: صدر دور4 (58) رجع Low فرسّخ سوره العائم، chunkTris ثابت // 14:30: +188 شريط سور بلكونة أمامية <=4 في Low (كانت 960)
   assert.equal(city.stats.hiddenFaceBoxes, 1230); // 23:45: +138 شريحة شيش +36 سكة/قضيب قاع وجه+جانب/سطح // 17:30: +524 حشوة/فاصل/مقبض/عتبة مدخل (4/مدخل) // 16:00: +131 ضلفة مدخل وجه فقط موّلت إطارات جانبي دور3
-  assert.equal(city.stats.hiddenFaceTrisSaved, 14646); // cn: +560 أسطح أعمدة/قوائم محلات مدفونة // cm: +280 وجه كشف بايات محلات مدفون داخل القائمة // 23:45: +1104 شرائح +216 سكك/قضيب +280 سطح إطار يافطة // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
+  assert.equal(city.stats.hiddenFaceTrisSaved, 14926); // cn: +560 أسطح أعمدة/قوائم محلات مدفونة // cm: +280 وجه كشف بايات محلات مدفون داخل القائمة // 23:45: +1104 شرائح +216 سكك/قضيب +280 سطح إطار يافطة // 19:30: -262 وردة مقبض (+1 quad/مدخل) // 18:45: +262 سطح حزام رعي // 17:30: +3930 مدخل +262 بطن تاج // 16:30: +786 أسطح عمودي ركن/تاج فوق مغلّف الكاميرا (كان 6704)
   assert.equal(city.plan.colliders.filter(k =>
     ['pilaster', 'band', 'cap'].includes(k.kind)).length, 0);
   // حياة مدينة في trim: حارات بينية/عربيات كورنيش/فوط/أحواض بلا
@@ -548,7 +548,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.ok(city.stats.shopLanterns > 15, `lanterns ${city.stats.shopLanterns}`);
   assert.ok(city.stats.cornerPaving >= 8, `paving ${city.stats.cornerPaving}`); // 12 بلوكًا ركنهم فاضي فعلًا
   // بلاط الركن/دهان الرصيف سطح quad بمثلثين وقعدات القهوة صناديق.
-  assert.equal(city.stats.trimLifeTris, 13654); // ds: +504 بردورة كورنيش جنوبية (126 بلوكًا مدهونًا)
+  assert.equal(city.stats.trimLifeTris, 14122); // ds: +504 بردورة كورنيش جنوبية (126 بلوكًا مدهونًا)
   assert.equal(city.stats.volleyNets, 2);
   assert.equal(city.stats.laundryCloths, 73);
   assert.equal(city.stats.shopLanterns, 23);
@@ -956,7 +956,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
   assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
-  assert.equal(city.stats.chunkTris, 120558,
+  assert.equal(city.stats.chunkTris, 120746,
     'dt: بردورة بحرية +504 مموّلة جانبا عتب مدخل -524، هامش442 تحت سقف121000 الثابت، صفر draws');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
@@ -1011,7 +1011,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.curbPaintSegs, 2772); // ds: 2520 كل الشوارع (ba) +126 كورنيش جنوبية
   assert.equal(city.stats.curbBlocks, 3036); // ds: +252 منحدر تقاطع (240+12 كورنيش)
   assert.equal(city.stats.curbRampBlocks, 264); // ds: +12 منحدر كورنيش
-  assert.equal(city.stats.curbTris, 11088); // ds: +504 بردورة كورنيش جنوبية
+  assert.equal(city.stats.curbTris, 11136); // ds: +504 بردورة كورنيش جنوبية
   // ds: بردورة كورنيش z=-180 جهة جنوبية فقط أصفر/أسود،
   // 138 بلوكًا/126 مدهونة، فجوات عند كل تقاطع رأسي، وبلا
   // بلوك في فم تقاطع؛ التمويل عيون ركاب مسطحة -900 فالهامش
@@ -1024,7 +1024,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     const sc = planCornicheSeaCurbs();
     assert.equal(sc.length, 138);
     assert.ok(sc.every(b => b.axis === 'h' && b.center === -180 && b.side === -1));
-    assert.ok(sc.every(b => Math.abs(b.z + 187.15) < 1e-9 && b.width === .3));
+    assert.ok(sc.every(b => Math.abs(b.z + 187.14) < 1e-9 && b.width === .3));
     const sp = sc.filter(b => b.kind === 'paint');
     assert.equal(sp.length, 126);
     assert.ok(sp.every(b => b.top === .56 && (b.paint === 'yellow' || b.paint === 'black')));
@@ -1032,6 +1032,25 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     assert.equal(sp.filter(b => b.paint === 'black').length, 63);
     for (const b of sp) for (const c of [-180,-120,-60,0,60,120,180])
       assert.ok(Math.abs(b.x - c) >= 9, `بلوك بحري في فم تقاطع ${b.x}/${c}`);
+  }
+  // du: أغطية نهايات بردورة الكورنيش عند أفواه التقاطعات
+  // (12/جهة) + 21 بولاردًا أسود بشريط أبيض عند 7 أفواه،
+  // مموّلة بجانبي عتب المحلات المكررين -280 (hidden +280).
+  assert.equal(city.stats.curbEndCaps, 24);
+  assert.equal(city.stats.cornicheBollards, 21);
+  assert.equal(city.stats.cornicheBollardTris, 420);
+  assert.equal(planCornicheSeaCurbs().filter(b => b.endCap).length, 12);
+  assert.equal(planCornicheCurbs().filter(b => b.endCap).length, 12);
+  {
+    const bo = planCornicheBollards();
+    assert.equal(bo.length, 21);
+    assert.ok(bo.every(b => b.z === -188.6 && b.baseY === .5 &&
+      b.h === .85 && Math.abs(b.baseY + b.h - 1.35) < 1e-9));
+    assert.deepEqual([...new Set(bo.map(b => b.mouth))],
+      [-180, -120, -60, 0, 60, 120, 180]);
+    for (const m of [-180,-120,-60,0,60,120,180])
+      assert.deepEqual(bo.filter(b => b.mouth === m).map(b => b.x - m),
+        [-4.5, 0, 4.5]);
   }
   {
     const cc = planCornicheCurbs();
