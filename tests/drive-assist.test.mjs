@@ -2735,6 +2735,8 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
   assert.equal(wallImpactDamage(4.3), 4.3 * 0.7, 'head-on preserved: into=speed');
   assert.ok(Math.abs(wallImpactDamage(10 / Math.SQRT2) - 10 / Math.SQRT2 * 0.7) < 1e-9,
     '45-degree hit charges normal component only');
+  assert.ok(wallImpactDamage(1.3) < 0.05, 'no 0->0.84 jump at threshold (seq1897)');
+  assert.ok(wallImpactDamage(2) > 0.3 && wallImpactDamage(2) < 0.5, 'ramp mid');
   assert.equal(wallImpactDamage(NaN), 0);
   assert.equal(wallImpactDamage(-3), 0, 'moving away never damages');
   // Traffic: same-direction side overlap closing ~0 was a full crash.
@@ -2744,5 +2746,6 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
   assert.equal(trafficImpactDamage(12).player, 10.8, 'head-on closing 12 near old cap 12');
   assert.equal(trafficImpactDamage(20).player, 12, 'cap kept');
   assert.equal(trafficImpactDamage(20).traffic, 18, 'traffic visual cap kept');
+  assert.ok(trafficImpactDamage(1.6).player < 0.1, 'traffic ramp continuous too');
   assert.deepEqual(trafficImpactDamage(Infinity), { player: 0, traffic: 0 });
 });
