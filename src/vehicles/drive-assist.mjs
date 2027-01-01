@@ -1122,3 +1122,15 @@ export function trafficImpactDamage(closingMs) {
     traffic: clamp((2 + closing * 1.2) * ramp, 0, 18),
   };
 }
+/** Is this impact a crash EVENT (toast + crash sfx + comfort hit), or
+ *  just a scrape that quietly adds its tiny damage? The ramp above
+ *  made damage continuous, but the host still fired the full crash
+ *  toast for any damage > 0, so an into-component of 1.3 m/s dealt
+ *  0.03% damage with a "you crashed" toast and a comfort hit — the
+ *  ghost's last piece (Touha seq1899 asked exactly this). The event
+ *  now needs damage >= 0.5%, which both formulas reach at an
+ *  into/closing component of ~2.1 m/s; below that the host keeps the
+ *  0.8 s damage cooldown and the __tamerImpact log, nothing else. */
+export function impactEvent(damage) {
+  return finite(damage) >= 0.5;
+}
