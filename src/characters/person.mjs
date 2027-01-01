@@ -508,10 +508,10 @@ export function buildPersonGeometry(opts = {}) {
             dy: a => -0.020 * Math.max(0, Math.sin(a)) ** 2 + 0.003 * Math.max(0, -Math.sin(a)) ** 2
               - 0.008 * ptK * pt(a) - 0.002 * ntK * nt(a),
             mod: a => 1 + 0.03 * Math.sin(a) + 0.20 * ptK * pt(a) - 0.04 * ntK * nt(a) }), // فتحة V تبرز من الصدر لا مدفونة فيه (08:42)
-          ring(0, 1.492 + (robe ? 0.010 : 0), 0.003, 0.059 * csx, 0.057 * csz, { k: 2, // فجوة أمامية كالجنبين لا خندق (09:12)
+          ring(0, 1.492 + (robe ? 0.010 : 0), 0.003, 0.059 * (robe ? 1 : csx), 0.057 * (robe ? 1 : csz), { k: 2, /* r360: داخليتا الجلابية بمقاس القميص لا منكمشتين csx/csz */ // فجوة أمامية كالجنبين لا خندق (09:12)
             dy: a => -0.020 * Math.max(0, Math.sin(a)) ** 2 + 0.003 * Math.max(0, -Math.sin(a)) ** 2,
             mod: a => 1 + 0.03 * Math.sin(a) }),
-          ring(0, 1.482 + (robe ? 0.010 : 0), 0.002, 0.054 * csx, 0.050 * csz, { k: 3,
+          ring(0, 1.482 + (robe ? 0.010 : 0), 0.002, 0.054 * (robe ? 1 : csx), 0.050 * (robe ? 1 : csz), { k: 3,
             dy: a => -0.014 * Math.max(0, Math.sin(a)) ** 2,
             mod: a => 1 + 0.05 * Math.sin(a) })],
       farDetail ? 8 : lowDetail ? 12 : 16,

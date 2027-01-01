@@ -1637,8 +1637,10 @@ for (const name of ['sitIdle','driving']){
         q=[d[0]+j[0],d[1]+j[1],d[2]+j[2]]; }
       out=out.map((v,i)=>v+wt*q[i]); } return out; };
   worst.collarK2Mm={};
+  for(const [outfit,extra,k2n,lim] of [['shirt',{},18,-0.006],
+      ['robe',{robe:0xd8cfc0},21,-0.0075]]) // r360: جلابية 21/حلقة، عتبة سلك تعثر لا حد فيزيائي
   for(const build of [0.7,1.04,1.35]){
-    const g=buildPersonGeometry({build});
+    const g=buildPersonGeometry({build,...extra});
     const W=[],P=[];
     for(let i=0;i<g.vertices;i++){ const w={};
       for(let k=0;k<4;k++) if(g.skinWeights[i*4+k]>0)
@@ -1651,7 +1653,7 @@ for (const name of ['sitIdle','driving']){
       &&(sig(i,0.9,0.1)||sig(i,0.5,0.5)||sig(i,0.3,0.7));
     const k2=P.map((p,i)=>i).filter(i=>sig(i,0.5,0.5)
       &&P[i][1]>1.44&&P[i][1]<1.51&&Math.hypot(P[i][0],P[i][2])<0.09);
-    assert.equal(k2.length,18,`collar k2 count build=${build} ${k2.length}`);
+    assert.equal(k2.length,k2n,`collar k2 count ${outfit} build=${build} ${k2.length}`);
     const triIds=[];
     for(let t=0;t<g.indices.length;t+=3){ const ids=[g.indices[t],g.indices[t+1],g.indices[t+2]];
       if(ids.some(isCollar)) continue;
@@ -1678,10 +1680,10 @@ for (const name of ['sitIdle','driving']){
             bs=dot(sub(posed[i],q),n)>=0?d:-d; } }
         ds.push(bs); mn=Math.min(mn,bs); }
       ds.sort((a,b)=>a-b);
-      worst.collarK2Mm[`${build}/${poseName}`]=[+(mn*1000).toFixed(1),
+      worst.collarK2Mm[`${outfit}/${build}/${poseName}`]=[+(mn*1000).toFixed(1),
         +(ds[ds.length>>1]*1000).toFixed(1)];
-      assert.ok(mn>-0.006,
-        `collar k2 signed build=${build} ${poseName} min ${mn}`); // r357
+      assert.ok(mn>lim,
+        `collar k2 signed ${outfit} build=${build} ${poseName} min ${mn}`); // r357/r360
     }
   }
 }
