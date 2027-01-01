@@ -429,7 +429,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     for (let i = 0; i < exitsD.length; i++) if (Math.abs(exitsA[i]) < 0.5 && exitsD[i] < 0.75) { sideNear = true; break; }
     for (let i = 0; i < exitsD.length; i++) {
       const align = exitsD[i]>0 && len>0.12 ? ((exitsX[i]-state.x)*ix/len + (exitsZ[i]-state.z)*iz/len) : 0; // هروب يحترم اتجاه اللاعب
-      const fastW = Math.min(1, Math.max(0, (Math.max(0, ...dynSp) - 2) / 4)); const score = exitsD[i] - Math.min(Math.max(0, align), dyn.length ? 1.5 : 0.15) + (sideNear || fastW > 0 ? Math.max(0, exitsA[i]) * (4 + 4 * fastW) : 0); // r72 تفضيل جانبي متصل لا عتبة 3 حادة // r69 خبطة سريعة: مخرج جانبي لا ركوب 29م قدام العربية // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
+      const fastW = Math.min(1, Math.max(0, (Math.max(0, ...dynSp) - 2) / 4)); const score = exitsD[i] - Math.min(Math.max(0, align) * (dyn.length ? 1 : 0.5), dyn.length ? 1.5 : 4) /* r354 مكافأة محاذاة مسقوفة 0.15 كانت تهرب بالبطل عكس ضغطته أمتارًا */ + (sideNear || fastW > 0 ? Math.max(0, exitsA[i]) * (4 + 4 * fastW) : 0); // r72 تفضيل جانبي متصل لا عتبة 3 حادة // r69 خبطة سريعة: مخرج جانبي لا ركوب 29م قدام العربية // r67 خبطة نص عربية: مخرج جنب جهة اللاعب يغلب ركوب الصدام للأبد
       if (!best || score < best.score) best = { ex: exitsX[i], ez: exitsZ[i], d: exitsD[i], score, corner: exitsC[i] };
     }
     // فتحة باب على ضلع: عيّنات خشنة كانت تفوّت فجوة حرة 0.2م فيتجمد البطل؛ حواف
@@ -500,7 +500,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
           for (const b of boxes) if (!b.dynamic && boxDepth(b, sx, sz) > boxDepth(b, nx, nz) + 1e-4) { pushOk = false; break; } }
         if (pushOk) { nx = cx2; nz = cz2; } }
       escapeDist = Math.hypot(nx - state.x, nz - state.z); escapeInstant = false; state.x = nx; state.z = nz;
-      const evCap149 = len > 0.12 ? target * Math.max(0, target > 0 ? (ux * dx + uz * dz) / target : 0) : 0.3; /* r280 سرعة هروب مخزنة بأرضية مشي كاملة كانت تزحلق البطل جنبًا بعد الخروج عكس إدخاله */ const ev = Math.min(step > 0 ? move / step : 0, evCap149); // r149 دفع جانبي/خلفي لا يبقى جريًا مخزنًا // منهك/ماسك موبايل لا يرث سرعة جري من هروب
+      const evCap149 = Math.max(len > 0.12 ? target * Math.max(0, target > 0 ? (ux * dx + uz * dz) / target : 0) : 0.3, Math.min(SPEEDS.walk, step > 0 ? move / step : 0)); /* r354 سرعة هروب مبلغة صفر وهو يمشي 1.4م/ث فتنبيه عالق كاذب */ /* r280 سرعة هروب مخزنة بأرضية مشي كاملة كانت تزحلق البطل جنبًا بعد الخروج عكس إدخاله */ const ev = Math.min(step > 0 ? move / step : 0, evCap149); // r149 دفع جانبي/خلفي لا يبقى جريًا مخزنًا // منهك/ماسك موبايل لا يرث سرعة جري من هروب
       state.vx = ux * ev; state.vz = uz * ev; state.ax = 0; state.az = 0; } // سرعة مخزنة بسقف الجري: هروب سريع لا يبقى انزلاقًا بعد الخروج
     else { state.vx = 0; state.vz = 0; state.ax = 0; state.az = 0; }
     hit = true;
@@ -521,7 +521,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
         const tx = dx - dn * nx, tz = dz - dn * nz;
         const tMag208 = Math.hypot(tx, tz); const useTx208 = tMag208 > 0.05 ? tx : -nz * 0.3 * target * (state.turnRate < 0 ? -1 : 1); const useTz208 = tMag208 > 0.05 ? tz : nx * 0.3 * target * (state.turnRate < 0 ? -1 : 1); /* r208 قطر 45° على ركن محدب: مماسية صفر فتعلّق أبدي؛ كسر تعادل مماسي */
         const corner219 = tMag208 > 0.05 || totalDepth(boxes, state.x + nx * 0.1 - nz * 0.4, state.z + nz * 0.1 + nx * 0.4, 1e-4) === 0 || totalDepth(boxes, state.x + nx * 0.1 + nz * 0.4, state.z + nz * 0.1 - nx * 0.4, 1e-4) === 0; /* r224 ركن محدب قطري بالضبط كان تعلقًا أبديًا: فحص داخل الحائط لا خارجه، وحائط مسطح طويل عمقه 0.10 الجهتين فيبقى منع الانجراف */ if (corner219 && totalDepth(boxes, state.x + useTx208 * step, state.z + useTz208 * step, 1e-4) <= 1e-4) { /* r219 دفع مستقيم في حائط مسطح كان انجرافًا جانبيًا أبديًا: مساعدة ركن لركن حقيقي بس */ const tx = useTx208, tz = useTz208;
-          const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * Math.max(step, 1 / 60); /* r231 سقف الركن كان يتناسب مع dt والسرعة تتمسح كل فريم: عند 240Hz زحف 0.06م/ث وتعلق شبه أبدي، وعند 120Hz نص المسافة */ // r72 لا قفزة سرعة لحظية من مساعدة الركن
+          const dvx = tx - state.vx, dvz = tz - state.vz, dvm = Math.hypot(dvx, dvz), cap = 14 * step + (state._cornerCarry354 || 0); state._cornerCarry354 = Math.max(0, cap - Math.min(cap, dvm)); /* r354 مساعدة ركن كانت 4 أضعاف عند 240Hz */ /* r231 سقف الركن كان يتناسب مع dt والسرعة تتمسح كل فريم: عند 240Hz زحف 0.06م/ث وتعلق شبه أبدي، وعند 120Hz نص المسافة */ // r72 لا قفزة سرعة لحظية من مساعدة الركن
           const k = dvm > cap ? cap / dvm : 1; state.vx += dvx * k; state.vz += dvz * k;
           { const swept213 = Math.hypot(state.vx, state.vz) * step; const k213 = Math.max(0, Math.min(0.75, 1 - swept213 / Math.max(1e-6, target * step))); state.x += state.vx * step * k213; state.z += state.vz * step * k213; } /* r214 انزلاق حائط بسرعة 1.75×: sweepAxis حرّك مماسيًا والمساعدة أضافت 0.75 فوقها فخطوة قدم واحدة على 2.5م */ } } }
   }

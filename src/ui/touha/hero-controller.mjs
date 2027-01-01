@@ -82,7 +82,7 @@ export function createHeroController(opts = {}) {
     const open = hostBool(safe(() => phone.open)) && safe(() => !batteryDead(phone)) === true && !(strap && carry !== 'none'); /* r352 مزامنة موبايل كانت تتجاوز بوابة hands_full */ // بطارية getter رامٍ = ميتة لا استثناء للمضيف // open:1/'true' فتح و'false' قفل // نفس حكم phone-state: NaN/'0' ميت لا مسكة موبايل للأبد
     if (open === phoneOpen) return false;
     phoneOpen = open;
-    if (open) { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} } // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله // r68 لاتش جري لا يبعث وحده بعد قفل الموبايل
+    if (open && mode !== 'drive') { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} } /* r354 موبايل مثبت في العربية كان يقتل يد فتيس/باب جارية */ // نقلة/باب اتقطعا بالموبايل لا يرجعان من الموت بعد قفله // r68 لاتش جري لا يبعث وحده بعد قفل الموبايل
     apply();
     return true;
   }
@@ -123,7 +123,7 @@ export function createHeroController(opts = {}) {
       const sec = numStr(seconds); gearLeft = Number.isFinite(sec) ? Math.min(2, Math.max(0.1, sec)) : 0.7; doorLeft = 0; /* r197 مسكة فتيس كانت تموت مختفية ورا مسكة باب الركوب 0.8ث: اليد تنتقل للفتيس */
       return { ok: true, grip: apply() };
     },
-    doorPull(seconds = 0.8, opts = null) { if (destroyed) return { ok: false, reason: 'destroyed' }; { let vs310r; try { vs310r = opts && typeof opts === 'object' ? opts.vehicleSpeed : undefined; } catch {} const vs310 = vs310r === Infinity || vs310r === -Infinity || vs310r === 'Infinity' || vs310r === '-Infinity' ? Infinity : numStr(vs310r); if (mode !== 'motorcycle' && Number.isFinite(vs310) || mode !== 'motorcycle' && vs310 === Infinity /* r336 شد باب على رجليك جنب عربية ماشية كان بلا بوابة */ && Math.abs(vs310) > 1) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
+    doorPull(seconds = 0.8, opts = null) { if (destroyed) return { ok: false, reason: 'destroyed' }; { let vs310r; try { vs310r = opts && typeof opts === 'object' ? opts.vehicleSpeed : undefined; } catch {} const vs310 = vs310r === Infinity || vs310r === -Infinity || vs310r === 'Infinity' || vs310r === '-Infinity' ? Infinity : numStr(vs310r); if (mode !== 'motorcycle' && (vs310 === Infinity || (Number.isFinite(vs310) && Math.abs(vs310) > 1)) /* r354 أولوية عوامل كانت ترفض أي سرعة منتهية ولو صفرًا فمسكة الباب ميتة في التوصيل الحي */) return { ok: false, reason: 'moving' }; } /* r310 شد باب قيادة على سرعة كان مسموحًا لأن hero.vx=0 */ // يد يمين على مقبض الباب أثناء الفتح ثم ترجع فاضية وحدها
       if (destroyed) return { ok: false, reason: 'destroyed' };
       if (mode === 'motorcycle') return { ok: false, reason: 'not_on_foot' }; /* r195 الركوب: قفل باب من جوه مسكة حقيقية لا مرفوضة */
       if (phoneOpen && mode !== 'drive') return { ok: false, reason: 'phone_open' }; /* r353 باب من جوه والموبايل مثبت */
@@ -158,7 +158,7 @@ export function createHeroController(opts = {}) {
       if (open === undefined) return { ok: true, phoneOpen, grip: gripNow() }; // undefined لا يقفل مسكة موبايل مفتوح ويحرر اللمس
       if (hostBool(open) && strap && carry !== 'none') return { ok: false, reason: 'hands_full' }; /* r324 موبايل ثالث فوق حزام وحمل يُرفض */
       phoneOpen = hostBool(open); // phoneToggled(1) فتح لا قفل يحرّر اللمس والموبايل مفتوح
-      if (phoneOpen) { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} }
+      if (phoneOpen && mode !== 'drive') { gearLeft = 0; doorLeft = 0; try { touch?.clearRunLatch?.(); } catch {} } /* r354 فتح موبايل مثبت لا يقتل نقلة */
       return { ok: true, phoneOpen, grip: apply() };
     },
     reset() { if (destroyed) return { ok: false, reason: 'destroyed' };

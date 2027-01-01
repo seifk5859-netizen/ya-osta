@@ -115,7 +115,7 @@ body:has(#touha-phone:not([hidden])) #touha-stamina{visibility:hidden} /* r352 �
 #touha-offer.tp-urgent .to-bar i{background:#c62828}
 @media (prefers-reduced-motion:reduce){#touha-offer .to-bar i{transition:none}}
 @media (max-height:560px){#touha-offer .to-bar{display:none}#touha-offer .to-count{font-size:calc(15px*var(--tp-text,1));padding:2px 10px;margin-bottom:4px} /* r353 عدّاد مهلة قصير كان يلغي تكبير خط الوصول */} /* r270 بانر قصير: عدّاد أصغر وشريط مخفي فالقبول يبان */
-@media (max-width:640px){.tp-head{gap:4px!important}.tp-title{font-size:15px!important;flex:1 1 auto;min-width:0}.tp-batt{font-size:11px!important;flex:none}} /* r270 ترويسة موبايل 258px في 188 كانت تلتف وتلتهم السقف */ /* r208 تباين عدّاد الاستعجال 4.23 كان أضعف عنصر لحظة القرار، دلوقتي 5.62 */
+@media (max-width:640px){.tp-head{gap:4px!important}.tp-title{font-size:calc(15px*var(--tp-text,1))!important;flex:1 1 auto;min-width:0}.tp-batt{font-size:calc(11px*var(--tp-text,1))!important;flex:none} /* r354 خط كبير كان ملغيًا على عنوان/بطارية الموبايل */} /* r270 ترويسة موبايل 258px في 188 كانت تلتف وتلتهم السقف */ /* r208 تباين عدّاد الاستعجال 4.23 كان أضعف عنصر لحظة القرار، دلوقتي 5.62 */
 #touha-offer .to-text{font-size:calc(16px*var(--tp-text,1));font-weight:700;line-height:1.7}
 #touha-offer .to-row{display:flex;gap:8px;margin-top:8px;position:sticky;bottom:0;background:#10151a;padding-top:8px} /* قبول/رفض لا تحت طيّة بانر طويل في landscape */
 #touha-offer button{flex:1;min-width:0;padding:0 2px;min-height:52px;border:0;border-radius:14px;cursor:pointer;font-family:inherit;font-size:calc(16px*var(--tp-text,1));font-weight:800}
@@ -428,7 +428,7 @@ body:has(#touha-phone:not([hidden])) #touha-look-hint,body:has(#touha-phone:not(
 @media (min-width:641px) and (max-width:900px){#touha-offer,#touha-jobstrip,#touha-nav{top:calc(64px + env(safe-area-inset-top,0px))}} /* r342 safe-area */ /* r337 تابلت 800: عرض/شريط/ملاحة/هدف/راديو كلهم top10 */
 @media (min-width:901px){#touha-drive{padding-left:calc(170px + env(safe-area-inset-left,0px))}body:has(#touha-phone:not(.tp-mounted):not([hidden])):has(#touha-offer:not([hidden])) #wheelHud{visibility:hidden}} /* r342 طارة كانت تدفن قبول/رفض البانر مع اللوحة */
 @media (min-width:641px) and (max-width:1024px){#objective{top:calc(64px + env(safe-area-inset-top,0px))!important}}
-@media (min-width:641px) and (max-width:900px){#objective{left:calc(50% + 74px)!important;max-width:min(520px,calc(100vw - 298px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important}} /* r343 هدف تابلت كان يركب زر اللوج ولوحة الفلوس */
+@media (min-width:641px) and (max-width:900px){#objective{left:calc(50% + 74px)!important;max-width:min(520px,calc(100vw - 520px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))!important /* r354 حبة هدف تابلت كانت تركب لوحة الفلوس 103px */}} /* r343 هدف تابلت كان يركب زر اللوج ولوحة الفلوس */
 @media (max-width:640px) and (orientation:landscape) and (min-height:421px) and (max-height:560px){#touha-stamina{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;width:min(100px,28vw);height:8px}#wheelHud{width:64px!important;height:64px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}#handL{transform-origin:calc(50% + 24px) 50%}#handR{transform-origin:calc(50% - 24px) 50%}#touha-offer,#touha-jobstrip,#touha-nav{max-width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}} /* r343 تعب 568 كان يقطع البانر وطارة 104 تدفن الحوار وعرض بلا خصم safe-area */
 @media (max-width:400px) and (max-height:480px) and (orientation:portrait){#wheelHud{display:none!important}} /* r343 حوار بورتريه قصير مدفون تحت الطارة */ /* r342 هدف تابلت كان يركب زر الراديو */ /* r337 عداد 148 كان يركب عنقود التوجيه 36px عند1024 */
 
@@ -670,7 +670,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (typeof o.dirArrow === 'string' && o.dirArrow) parts.push(`اتجاهه ${o.dirArrow}`); if (o.dest) parts.push(`لـ${o.dest}`);
     if (Number.isFinite(eta) && eta > 0) parts.push(eta < 0.75 ? `استلام حوالي ${Math.max(5, Math.round(eta * 60 / 5) * 5)} ثانية` : `استلام حوالي ${Math.round(eta)} دقيقة`) /* r214 كل استلام كان «أقل من دقيقة» بلا قيمة قرار: ثوانٍ حقيقية تحت الدقيقة */; // r66 مرجع ETA صريح // جولة 60: استلام 115م كان يتعرض «دقيقة» وهو ربعها
     return parts.length ? ' — ' + parts.join(' • ') : ''; }; // بيانات قرار قبل القبول وانت سايق
-  const NAV_ARROWS = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'];
+  const NAV_ARROWS = ['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️']; const NAV_WORDS354 = ['قدامك','قدامك يمين','يمينك','وراك يمين','وراك','وراك شمال','شمالك','قدامك شمال']; /* r354 سهم إيموجي وحده لا يُنطق باتجاه واضح */
   let navLabelRaw = null, navLabelCapped = 'الهدف'; // قص التسمية بالحروف لا يتكرر لنفس النص كل رندر
   const navText = () => { const n = phone.nav; if (!n || typeof n !== 'object') return null;
     const bd = hnum(n.bearingDeg), dm = hnum(n.distM);
@@ -679,7 +679,7 @@ export function createTouhaHud({ doc = globalThis.document, phone, audio = null,
     if (n.label !== navLabelRaw) { navLabelRaw = n.label;
       navLabelCapped = typeof n.label === 'string' && n.label.trim() ? [...n.label.trim()].slice(0, 40).join('') : 'الهدف'; }
     const label = navLabelCapped.replace(/\s*[—-]?\s*\d+(?:\.\d+)?\s*م\s*$/, ''); // r162 المسافة مرة واحدة في الحبة، لا في الاسم وجنبها
-    const near = Number.isFinite(dm) && dm >= 0 ? (n.foot ? (dm <= 5.5 ? (/تاكسي|عربيتك/.test(label) ? ' — قرّب لباب السواق ودوس تفاعل ✋' : ' — دوس تفاعل ✋') : '') : (dm <= 5.5 ? ' — اقف خالص جنبه 🛑' : dm <= 7 ? ' — قرّب شوية واقف خالص 🛑' : dm <= 18 ? ' — هدّي… 🐢' : '')) : ''; const fare = !phone.activeJob && phone.job?.fare > 0 ? ` — العداد ${formatMoney(phone.job.fare)}` : ''; return `${arrow} ${label}${dist ? ' — ' + dist : ''}${near}${fare}`; }; // الشريط يعرض العداد مع الطلب النشط بلا ازدواج؛ قرب وعداد في الحبة: لا فتح موبايل وانت سايق للخريطة والشريط والحبة: لا اختلاف مسافة/اتجاه بينهم
+    const near = Number.isFinite(dm) && dm >= 0 ? (n.foot ? (dm <= 5.5 ? (/تاكسي|عربيتك/.test(label) ? ' — قرّب لباب السواق ودوس تفاعل ✋' : ' — دوس تفاعل ✋') : '') : (dm <= 5.5 ? ' — اقف خالص جنبه 🛑' : dm <= 7 ? ' — قرّب شوية واقف خالص 🛑' : dm <= 18 ? ' — هدّي… 🐢' : '')) : ''; const fare = !phone.activeJob && phone.job?.fare > 0 ? ` — العداد ${formatMoney(phone.job.fare)}` : ''; return `${arrow} ${Number.isFinite(bd) ? NAV_WORDS354[Math.round(((bd % 360) + 360) % 360 / 45) % 8] + ' ' : ''}${label}${dist ? ' — ' + dist : ''}${near}${fare}`; /* r354 كلمة اتجاه عربية جنب السهم */ }; // الشريط يعرض العداد مع الطلب النشط بلا ازدواج؛ قرب وعداد في الحبة: لا فتح موبايل وانت سايق للخريطة والشريط والحبة: لا اختلاف مسافة/اتجاه بينهم
   const activeText = navT => { const j = phone.activeJob; if (!j) return null;
     const meter = j.stage === 'dropoff' && phone.job?.fare > 0 ? phone.job.fare : j.fare;
     const liveDm = hnum(phone.nav?.distM);

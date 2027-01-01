@@ -28,9 +28,9 @@ const dropDupNext349 = (state, ref) => { if (state.nextOffer && sameOffer349(sta
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v); // مصفوفة كحاوية: خصائصها تضيع في JSON.stringify فتضيع الحالة عند الحفظ
 const isState = s => plain(s);
 const hashKey = t => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ (c + i), 0x85ebca6b); } return `h${t.length}#${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`; }; // هوية طويلة تُهشّم قصيرة: لا تضخيم حفظ ولا قص يصادم هويتين
-const safeKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // r73 مفتاح يوم/مخزن: هاش بصورة h# يفضل نفسه (idempotent) فلا يضيع duplicate؛ تهريب العروض في escapeId
+const safeKey = v => typeof v === 'string' && v.trim() !== '' ? (v.trim().length > 128 ? hashKey(v.trim()) : v.trim()) /* r354 هوية بمسافات كانت تفلت من منع التكرار وترحيل اليوم يضاعف الحاجة */ : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // r73 مفتاح يوم/مخزن: هاش بصورة h# يفضل نفسه (idempotent) فلا يضيع duplicate؛ تهريب العروض في escapeId
 const escapeId = v => typeof v === 'string' && v.length <= 128 && /^(r:)*h\d+#[0-9a-z]+-[0-9a-z]+$/.test(v) ? 'r:' + v : safeKey(v); // الخام القصير بصورة الهاش بس؛ الطويل يُهشّم بلا تهريب // تهريب هوية عرض خام بصورة الهاش بس، لا مفاتيح اليوم
-const storedKey = v => typeof v === 'string' && v !== '' ? (v.length > 128 ? hashKey(v) : v) : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // هوية مخزنة أصلًا لا تُهرَّب تاني عند الاسترجاع // null-prototype/كائن بلا toString كان يرمي في String()
+const storedKey = v => typeof v === 'string' && v.trim() !== '' ? (v.trim().length > 128 ? hashKey(v.trim()) : v.trim()) /* r354 */ : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : null; // هوية مخزنة أصلًا لا تُهرَّب تاني عند الاسترجاع // null-prototype/كائن بلا toString كان يرمي في String()
 export const phoneSafeKey = safeKey; // مفتاح يوم: هاش مخزن يفضل نفسه عند إعادة التطبيع فلا يضيع duplicate
 export const phoneOfferId = escapeId;
 export const normalizeKind = v => typeof v === 'string' && v.trim().toLowerCase() === 'delivery' ? 'delivery' : 'job'; /* r256 تطبيع نوع واحد لكل المسارات: 'Delivery' كانت تاكسي في مسار ودليفري في تاني */ // r73 هوية عرض قانونية: خام بصورة الهاش r: زي setOffer، فمقارنات mount تطابق المخزن
@@ -412,8 +412,8 @@ function cleanSavedOffer(o) { /* r349 جيترات متداخلة رامية ك�
   return out;
 }
 function restorePhoneStateInner349(saved, ageSec270 = 0) { /* r270 مهلة عرض محفوظ كانت تتجمد عبر reload فيتقبل عرض ميت من ساعات */
-  const s = createPhoneState(plain(saved) ? saved : {});
-  if (!plain(saved)) return s;
+  const s = createPhoneState(plain(saved) ? saved : { wallet: 0, familyNeed: 0, battery: 0 }); /* r354 استعادة مصفوفة/null كانت تخترع 240 جنيه وبطارية 82% */
+  if (!plain(saved)) { s.dead = true; return s; }
   if (get(saved,'wallet') == null) s.wallet = 0; if (get(saved,'familyNeed') == null) s.familyNeed = 0; if (get(saved,'battery') == null) /* r352 null من JSON لحالة NaN كانت تخترع مالًا وبطارية لعبة جديدة */ { s.battery = 0; s.dead = true; } // r149 undefined غياب لا افتراضي إنشاء // r67 استرجاع ناقص لا يخترع مالًا/حاجة/بطارية لعبة جديدة
   if (Array.isArray(saved.ledger)) { const out76 = []; for (let i = saved.ledger.length - 1, scanned = 0; i >= 0 && scanned < 8192 && out76.length < 8; i--, scanned++) { const x = saved.ledger[i]; if (plain(x) && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta))) { const d76 = Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))); if (d76) out76.push({ label: clip(x.label.trim(), 60), delta: d76, ...(x.cash === false ? { cash: false } : {}) }); /* r85 علم غير النقدي يعيش الاسترجاع */ } } s.ledger = out76.reverse(); } // r76 فلترة قبل القص بمسح خلفي محدود: خردة ذيل لا تطرد قيدًا صالحًا // r70 قيد صفر بعد التقريب لا يحجز المحفظة // دفتر يعيش الاسترجاع زي ما HUD يعرضه
   s.familySentToday = Math.floor(sentMoney(saved.familySentToday));

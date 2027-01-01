@@ -283,7 +283,7 @@ export function createArmSolver(opts = {}) {
         if (rl > 1e-9) { const inv = 1 / rl; ax = rx * inv; ay = ry * inv; az = rz * inv; } }
       const clampD = Math.min(maxReach, Math.max(minReach, dist));
       const desX = s.x + ax * clampD, desY = s.y + ay * clampD, desZ = s.z + az * clampD;
-      const step = dt === Infinity ? 0.5 : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
+      const step = dt === Infinity ? 0.5 : (dt === undefined || Number.isNaN(dt)) ? 1/60 /* r354 dt محذوف كان يجمد اليد 147مم عن الطارة */ : Number.isFinite(dt) ? Math.min(0.5, Math.max(0, dt)) : 0;
       const wristBefore = wrist;
       const rigidMove = wrist && prevShoulder && prevTarget
         && Math.hypot((s.x - prevShoulder.x) - (tx - prevTarget.x), (s.y - prevShoulder.y) - (ty - prevTarget.y), (s.z - prevShoulder.z) - (tz - prevTarget.z)) < 1e-4; // r67 سماحية 1نانومتر: float32 عالمية تفصل اليد 0.95م عن الطارة
@@ -644,7 +644,7 @@ export function createSteeringGrip(opts = {}) {
     return ik; // rimError = خطأ الرسغ عن هدفه = خطأ الكف عن الطارة بنفس المقدار
   };
   return {
-    update(wheelAngle, dt) {
+    update(wheelAngle, dt = 1/60) { /* r354 */
       const a = Number.isFinite(wheelAngle) ? Math.atan2(Math.sin(wheelAngle), Math.cos(wheelAngle)) : 0;
       const left = solveSide('left', Math.PI + a, dt);
       const right = solveSide('right', a, dt);
