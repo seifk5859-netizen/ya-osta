@@ -798,7 +798,17 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.parkedAPillarHalfW, .05);
   assert.ok(Math.abs(city.stats.parkedAPillarA +
     city.stats.parkedAPillarHalfW - .9) < 1e-9,
-    'قائم A ينتهي عند حافة الكابينة الأمامية');
+    'قاعدة قائم A تنتهي عند حافة الكابينة الأمامية');
+  // dg: قائم A مائل كميل البربريز، قمته راجعة .30م عن
+  // قاعدته وتحت لوح السقف، بنفس quad فصفر مثلثات جديدة
+  assert.equal(city.stats.parkedAPillarTopA, .55);
+  assert.equal(city.stats.parkedAPillarRake, .30);
+  assert.ok(Math.abs(city.stats.parkedAPillarA -
+    city.stats.parkedAPillarTopA -
+    city.stats.parkedAPillarRake) < 1e-9, 'ميل A ‏.30م');
+  assert.ok(city.stats.parkedAPillarTopA +
+    city.stats.parkedAPillarHalfW < .975,
+    'قمة A تحت لوح السقف');
   assert.equal(city.stats.parkedCPillarA, -1.03);
   assert.equal(city.stats.parkedCPillarHalfW, .07);
   assert.ok(Math.abs(city.stats.parkedCPillarA -
