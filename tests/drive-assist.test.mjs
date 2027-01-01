@@ -1398,6 +1398,27 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   for (let i = 0; i < 3; i++) stepVehicle(ramp310, {}, 1 / 60);
   assert.equal(ramp310.speed, 0, 'creep ramp: no first-frame leak');
   assert.equal(creep308({ grade: 0.05 }), 0, 'ramp still holds 5% from rest');
+  // r317 idle governor: load no longer shrinks the creep cap, so a
+  // loaded car holds the same 5% grade from rest as an unloaded
+  // one (before: taxi +500 kg rolled back to -9.84 km/h on 5%),
+  // still rolls back on 6%, and still creeps slower on the flat.
+  assert.equal(creep308({ grade: 0.05 }, 10, { loadKg: 500 }), 0,
+    'loaded creep holds 5% grade from rest');
+  assert.ok(creep308({ grade: 0.06 }, 10, { loadKg: 500 }) < -1,
+    'loaded 6% grade still rolls back');
+  // Same for the microbus class: +1000 kg used to roll back to
+  // -3.46 km/h on a 4% grade; now it holds 4% and 5% from rest.
+  const BUS317 = { body: { wheelbase_m: 3.6 }, physics: { brake_mps2: 6,
+    grip: 0.75, mass_kg: 2100, power_hp: 130, tank_liters: 70,
+    top_speed_kmh: 130 } };
+  const busCreep317 = (grade) => {
+    const v = createVehicle(BUS317, { power_factor: 1 },
+      { fuelLiters: 30, loadKg: 1000 });
+    for (let i = 0; i < 600; i++) stepVehicle(v, { grade }, 1 / 60);
+    return v.speed * 3.6;
+  };
+  assert.equal(busCreep317(0.04), 0, 'loaded microbus holds 4% grade');
+  assert.equal(busCreep317(0.05), 0, 'loaded microbus holds 5% grade');
   // Ramp resets on any interruption, not decays: one ped-hold frame
   // after full engagement leaves the next release at frame zero.
   const flicker310 = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
