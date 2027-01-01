@@ -1997,3 +1997,49 @@ test('throttle epsilon fades engine braking, not switches it off', () => {
   const firm = run(60, 2, { throttle: 0.1 });
   assert.ok(firm > 61 && firm < 63.5, `throttle 0.1 unchanged ${firm}`);
 });
+
+test('heat derate is graduated, not a 115C power switch', () => {
+  // Pedal power used to cut to 0.45 in one substep above
+  // 115C: full-throttle launch read 9.73 km/h after 1 s from
+  // 114.5C but 4.24 from 115C (93.7 vs 56.4 after 10 s), and
+  // throttle 0.6 on an 8% grade climbed to 28.3 km/h from
+  // 114C yet sat pinned at 0 from 114.5C. Derate is now
+  // linear 110C -> 130C down to the same 0.45 floor, like
+  // creep health; the overheated flag stays a warning only.
+  const run = (temp, input, secs = 10, kmh0 = 0, gear = 1) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = temp; v.speed = kmh0 / 3.6; v.gear = gear;
+    for (let i = 0; i < secs * 60; i++)
+      stepVehicle(v, input, 1 / 60);
+    return v.speed * 3.6;
+  };
+  const temps = [90, 105, 110, 112, 114, 114.5, 115, 115.5,
+    118, 120, 125, 130];
+  for (const [input, secs, kmh0, gear] of [
+    [{ throttle: 1 }, 1, 0, 1],
+    [{ throttle: 1 }, 10, 0, 1],
+    [{ throttle: 0.6, grade: 0.08 }, 10, 0, 1],
+    [{ throttle: 1 }, 10, 100, 5]]) {
+    const sweep = temps.map((t) => run(t, input, secs, kmh0, gear));
+    for (let i = 1; i < temps.length; i++)
+      assert.ok(sweep[i] <= sweep[i - 1] + 0.01,
+        `hotter never faster ${JSON.stringify(input)} ` +
+        `${temps[i - 1]}C ${sweep[i - 1]} -> ${temps[i]}C ${sweep[i]}`);
+  }
+  // No cliff across the old switch: half a degree at 115C
+  // costs a fraction of a km/h, not half the launch.
+  const a = run(114.5, { throttle: 1 }, 1);
+  const b = run(115, { throttle: 1 }, 1);
+  assert.ok(a - b < 0.5, `115C continuity ${a} -> ${b}`);
+  assert.ok(b > 7.5, `115C launch still pulls ${b}`);
+  // The pinned grade climb now moves at every start temp,
+  // slower the hotter it starts, and recovers as it cools.
+  assert.ok(run(115, { throttle: 0.6, grade: 0.08 }) > 20,
+    'hot grade climb not pinned');
+  assert.ok(run(130, { throttle: 0.6, grade: 0.08 }) > 3,
+    '130C grade climb creeps, not pinned');
+  // Healthy calibration untouched below the onset.
+  assert.ok(Math.abs(run(90, { throttle: 1 }) - 93.7) < 0.5,
+    `healthy launch unchanged ${run(90, { throttle: 1 })}`);
+});
