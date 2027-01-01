@@ -154,6 +154,13 @@ export function driveBlockReason(s = {}) {
         : `🕹️ الفرامل ماسكة العربية على الغيار ${s.gear} ومش هترجعك — دوس Q أو زر − لحد ما يظهر R وبعدين خليك على فرامل/رجوع` };
     if (s.gear === 0)
       return { blocked: false, text: '🕹️ المحرك داير والفتيس على المور N — دوس + أو E عشان تجيب الأول، وبعدين دوس بنزين (مفيش دبرياش لازم)' };
+    // High-gear launch warning before the pedal (Touha seq1804 #1):
+    // measured full-throttle launches keep clutchSlip > 0.25 for
+    // ~3.0 s in 2nd but 6.8/11.2/16.1 s in 3rd/4th/5th, charged to
+    // fuel/heat/wear while the car barely creeps. The cheerful
+    // «دوس بنزين» below must not bless a 5th-gear launch.
+    if (s.gear >= 3)
+      return { blocked: true, text: `⚠️ الغيار ${s.gear} عالي على الانطلاق من الوقوف — نزّل للأول بـQ أو زر − قبل ما تدوس بنزين، وإلا الكلتش هيزحف ويتحرق والعربية هتتحرك بالعافية` };
     if (s.gear >= 1)
       return { blocked: false, text: `🚖 المحرك داير على الغيار ${s.gear} — دوس بنزين (▲ أو W أو زر البنزين) عشان تتحرك، مفيش دبرياش لازم وShift مش دبرياش` };
     if (s.gear === -1)
@@ -187,6 +194,12 @@ export function driveBlockReason(s = {}) {
   if (s.collided) return { blocked: true, text: '🧱 العربية لازقة في حاجة — ارجع سنة أو لف الدركسيون واطلع منها، ولو فضلت دايس بنزين هنلفها سنة لوحدها' };
   if (s.gradeBlocked)
     return { blocked: true, text: '⛰️ العربية واقفة على مطب/طلعة والمحرك تعبان (سخونية/استهلاك) فمش قادر يطلعها من الوقوف — خليك دايس وهنلفها سنة لوحدها لحد ما تنزل من المطب، أو ارجع سنة وخد عزم' };
+  // Same warning while already launching on a high gear: slip is
+  // the signal, not speed alone (rolling 3rd at 30 km/h still slips
+  // 0.28, 5th at 50 km/h 0.33; at lockup slip is 0 and this stays
+  // silent). Real blockers above speak first.
+  if (s.gearbox === 'manual' && s.gear >= 3 && finite(s.clutchSlip) > 0.25)
+    return { blocked: true, text: `⚠️ انطلاق على الغيار ${s.gear} والكلتش بينزلق وبيتحرق — نزّل للأول بـQ أو زر − وبعدين اطلع غيار غيار` };
   if (finite(s.energy, 100) <= 0)
     return { blocked: false, text: '🍲 طاقتك صفر بس العربية هتمشي عادي — كل عند أقرب محل أكل' };
   return null;
