@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r341-shahd-2027-01-01'; /* r341 شهد فوق r340 */ /* r340 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
+const BUILD = 'r342-touha-2027-01-01'; /* r342 توحة فوق r341 شهد */ /* r341 شهد فوق r342 */ /* r342 شهد فوق r339 */ /* r339 توحة فوق r338 شهد */ /* r338 شهد فوق r337 */ /* r337 شهد فوق r336 توحة */ /* r336 */ /* r335 شهد فوق r334 شهد */ /* r334 شهد فوق r333 توحة */ /* r333 ختم install حرفي: بحث الرقم في أي حتة كان يعدّي على index جولة تانية من تعليقات التاريخ فيتختم خلط نسخ */ /* r330 شفاء ذاتي لأصل CORE اختياري ناقص وقت التثبيت */ /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -88,9 +88,7 @@ const CODE_TIMEOUT_MS = 4000;
 const FALLBACK_TIMEOUT_MS = 15000;
 const ASSET_TIMEOUT_MS = 20000;
 const INSTALL_TIMEOUT_MS = 30000;
-// أصل cache-first أقدم من ساعة يتعاد التحقق منه في الخلفية (الرد المخزن
-// يرجع فورًا) فيتجدد للتحميل التالي حتى لو BUILD ما اترفعش.
-const ASSET_MAX_AGE_MS = 60 * 60 * 1000;
+/* r342 حذف إعادة تحقق ميتة: التنفيذ cache-first صِرف داخل لقطة البناء */
 const CODE_RE = /\.(?:html?|m?js|json|webmanifest)$/i;
 
 function fetchWithTimeout(request, ms, cacheMode) {
@@ -128,25 +126,6 @@ function cacheOk(event, key, response) {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {}));
 }
 
-function isStaleAsset(response) {
-  const date = response && response.headers && response.headers.get('date');
-  const at = date ? Date.parse(date) : NaN;
-  // بلا تاريخ صالح لا نعرف العمر: نتحقق بدل ما نثق في نسخة مجهولة القدم.
-  return !Number.isFinite(at) || (Date.now() - at) > ASSET_MAX_AGE_MS;
-}
-
-// إعادة تحقق خلفية: الرد المخزن وصل للصفحة خلاص، والجديد يدخل الكاش
-// للتحميل التالي. فشلها صامت لأن عندنا نسخة شغالة أصلًا.
-function revalidateAsset(event, request) {
-  event.waitUntil(
-    fetchWithTimeout(request, ASSET_TIMEOUT_MS)
-      .then((response) => {
-        if (!responseFits264(request, response)) return undefined;
-        return caches.open(CACHE).then((cache) => cache.put(request, response));
-      })
-      .catch(() => {})
-  );
-}
 
 // network-first بمهلة، ثم كاش البناء الحالي، ثم محاولة أخيرة بمهلة أطول
 // محدودة عند غياب الكاش. رد خطأ من الشبكة لا يُحفظ ولا يحل محل نسخة
@@ -221,9 +200,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const cached = await matchCurrent(request);
       if (cached) return cached;
-      const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'no-cache');
+      try { const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'no-cache');
       if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML بوابة كان يقدم مكان Three رغم منع تخزينه */ cacheOk(event, request, response);
-      return response;
+      return response; } catch { return new Response('three unavailable offline', { status: 504 }); } /* r342 مسار Three كان يرفض بخطأ شبكة خام بلا 504 صريح */
     })());
     return;
   }

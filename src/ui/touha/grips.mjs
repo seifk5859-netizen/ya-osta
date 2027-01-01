@@ -533,9 +533,9 @@ export function steeringHands(center, wheelAngle = 0, radius = 0.171) {
     left, right, radius: r, angle: a, onRim: Number.isFinite(wheelAngle) && Number.isFinite(center?.x) && Number.isFinite(center?.y) && Math.abs(wheelAngle) <= Math.PI * 4, /* r337 مركز NaN كان onRim=true */ // زاوية فاسدة: onRim كاذبة لا true
     leftAngle: wrap(Math.PI + a), rightAngle: a,
     leftTangent: wrap(Math.PI + a + Math.PI / 2), rightTangent: wrap(a + Math.PI / 2),
-    leftFrame: { palm: left, wrist: { ...left }, wristOffset: 0.08, wristAxis: 'wheel-normal', /* r300 رسغ 2D كان مزاحًا شعاعيًا جوه فتحة الطارة عكس تعليقه: الإسقاط = الكف والمقدار على محور الطارة يضيفه مضيف 3D */ /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
+    leftFrame: { palm: left, palmProjection: { ...left }, wrist: { ...left }, wristOffset: 0.08, /* r342 wrist هنا إسقاط كف لا رسغ فعلي: مضيف 3D يضيف wristOffset على محور الطارة */ wristAxis: 'wheel-normal', /* r300 رسغ 2D كان مزاحًا شعاعيًا جوه فتحة الطارة عكس تعليقه: الإسقاط = الكف والمقدار على محور الطارة يضيفه مضيف 3D */ /* r291 الرسغ كان = الكف حرفيًا رغم wristOffset المعلن فيغرس المضيف اليد 80مم في الطارة */ // نقطة تلامس الكف على الطارة؛ الرسغ خلف الطارة 8سم نحو السائق في محور الطارة (يضيفه المضيف 3D)
       thumbAngle, palmAngle: wrap(Math.PI + a + Math.PI), side: -1 },
-    rightFrame: { palm: right, wrist: { ...right }, wristOffset: 0.08, wristAxis: 'wheel-normal',
+    rightFrame: { palm: right, palmProjection: { ...right }, wrist: { ...right }, wristOffset: 0.08, wristAxis: 'wheel-normal',
       thumbAngle, palmAngle: wrap(a + Math.PI), side: 1 },
     needsRegrip: !Number.isFinite(wheelAngle) || Math.abs(a) > Math.PI / 2, // لفة كاملة ترجع 9 و3: لا إعادة مسك بلا سبب
   };
@@ -802,7 +802,7 @@ export function doorHandleGrip(handle, opts = {}) {
   const h = v3(handle);
   const normal = norm3(v3(o.normal, FWD3), FWD3);
   const up0 = UP3;
-  let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null; if (barDir && o.kind !== 'lever' && (barDir.y < 0 || (barDir.y === 0 && barDir.x < 0))) barDir = scale3(barDir, -1); /* r332 قضيب أفقي بإشارة سالبة كان يقلب الأصابع لتحت */ /* r324 إشارة barDir للسحب مقنّنة لأعلى فلا قفزة كف 140مم بقلب الإشارة */
+  let barDir = o.barDir ? perp3(v3(o.barDir), normal) : null; /* r342 تقنين إشارة barDir كان يقلب handDir.y عند عبور الأفقية فيقفز الرسغ160مم عند فتح90°؛ بلا تقنين الاتجاه متصل */ /* r332 قضيب أفقي بإشارة سالبة كان يقلب الأصابع لتحت */ /* r324 إشارة barDir للسحب مقنّنة لأعلى فلا قفزة كف 140مم بقلب الإشارة */
   let up;
   if (barDir) { up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
@@ -820,7 +820,7 @@ export function doorHandleGrip(handle, opts = {}) {
     : add3(h, add3(scale3(normal, 0.035 - 0.005 * pull), scale3(up, -0.01))); /* r280 أصابع سحب الباب ما كانتش تخطف خلف القضيب أبدًا وتبعد أكثر مع السحب */ // خطاف: كف أمام القضيب وأصابع لأعلى خلفه
   const handDir83 = lever
     ? norm3(add3(scale3(up, -Math.cos(leverDrop)), scale3(barDir, -Math.sin(leverDrop))), scale3(up, -1)) // lensFix148 أصابع تنزل مع الذراع في مستوى الباب
-    : (() => { const raw332 = { x: normal.y * barDir.z - normal.z * barDir.y, y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }; return norm3(raw332, up); /* بلا قلب إشارة عند عمودية القضيب فالرسغ لا يقفز */ })(); /* r332 أصابع باب السحب كانت تتجاهل اتجاه القضيب: يد موازية لقضيب عمودي بدل عبورها له */
+    : (() => { const raw332 = { x: normal.y * barDir.z - normal.z * barDir.y, y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }; const hd342 = norm3(raw332, up); return hd342.y < -0.5 ? scale3(hd342, -1) : hd342; /* قلب بس لو نازل بشدة: قرب العمودي القلب كان قفزة */ /* r342 قلب handDir لأعلى ثابت طوال مسح الفتح فلا قفزة رسغ، وقضيب بإشارة سالبة لا يقلب الأصابع لتحت */ })(); /* r332 أصابع باب السحب كانت تتجاهل اتجاه القضيب: يد موازية لقضيب عمودي بدل عبورها له */
   const wrist = add3(palmPt, scale3(handDir83, -0.08));
   const doorK = 0.90 + 0.10 * pull; /* r242 أصابع مقبض الباب كانت 75% معلّقة عند pull=0 ولا تقفل أبدًا */ // r73 خطاف يشد تحت الحمل فعلًا لا يرتخي 13% // r69 خطاف يشد لا يرتخي
   const doorBase = poseFor('door', { handleDiameter: o.handleDiameter });

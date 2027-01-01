@@ -18,6 +18,8 @@ const clip = (t,n) => [...t.slice(0, n * 2)].slice(0,n).join(''); // قص بنق
 const secs = v => v === Infinity || (typeof v === 'string' && +v === Infinity) ? 1e6 : Number.isFinite(num(v)) ? Math.max(0, num(v)) : 0; // 'Infinity'/'1e999' نصية = الرقمية: عرض لا يعيش للأبد وشحن لا يموت
 const isInf310 = v => v === Infinity || (typeof v === 'string' && v.trim() !== '' && +v === Infinity); /* r310 Infinity بأي صورة ('1e999') كانت تُقتل في مسارات وتتشبع في أخرى */
 const expiryAlive310 = v => isInf310(v) ? 120 : Number.isFinite(num(v)) ? Math.min(120, Math.max(0, num(v))) : 0;
+const validQueuedAge340 = v => v === undefined ? 0 : (Number.isFinite(num(v)) && num(v) >= 0 ? num(v) : 1e6); /* r342 عمر انتظار سالب/فاسد كان يتصفر ويُبعث حيًا في tick/استعادة */
+const normalizeStage340 = v => typeof v === 'string' ? v.trim().toLowerCase() : v; /* r342 'Done'/'done ' كانت تُبعث طلبًا حيًا */
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v); // مصفوفة كحاوية: خصائصها تضيع في JSON.stringify فتضيع الحالة عند الحفظ
 const isState = s => plain(s);
 const hashKey = t => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ (c + i), 0x85ebca6b); } return `h${t.length}#${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`; }; // هوية طويلة تُهشّم قصيرة: لا تضخيم حفظ ولا قص يصادم هويتين
@@ -136,7 +138,7 @@ export function chargeBattery(state, seconds) {
 
 // قائمة طلبات بيت مفصلة: بنود سوق مصرية مجموعها = الحاجة بالضبط، بلا أصول خارجية.
 export function familyBasket(need) {
-  const total = money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0; // حاجة كسرية صغيرة لها سلة بجنيه لا سلة فاضية
+  const total = isInf310(need) ? 1e9 : money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0; /* r342 حاجة Infinity كانت سلة فاضية */ // حاجة كسرية صغيرة لها سلة بجنيه لا سلة فاضية
   if (total <= 0) return [];
   const parts = [['عيش بلدي', 0.10], ['لبن وبيض', 0.30], ['سكر وشاي', 0.20], ['خضار السوق', 0.40]];
   let used = 0;
@@ -176,6 +178,8 @@ export function setOffer(state, offer = {}) {
     if (state.offer && incoming.id === String(state.offer.id) && incoming.kind === normalizeKind(state.offer.kind) && expiryAlive310(state.offer.expiresIn) > 0 && num(state.offer.fare, -1) >= 0 && !(num(state.offer.fare) > 0 && Math.round(num(state.offer.fare)) === 0) && num(state.offer.fare) <= 1e6) return { ok: true, duplicate: true, frozen: true, offer: state.offer, nextOffer: state.nextOffer }; /* r332 إعادة إرسال مصححة لبطارية ميتة كانت تُرد duplicate على عرض فاسد ثم يموت عند الشحن */
     if (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === normalizeKind(state.nextOffer.kind) && expiryAlive310(state.nextOffer.expiresIn) > 0 && num(state.nextOffer.fare, -1) >= 0 && !(num(state.nextOffer.fare) > 0 && Math.round(num(state.nextOffer.fare)) === 0) && num(state.nextOffer.fare) <= 1e6) return { ok: true, duplicate: true, queued: true, frozen: true, offer: state.offer, nextOffer: state.nextOffer }; /* r332 نفس تصحيح المنتظر المجمّد */
     if (!state.nextOffer) { state.nextOffer = incoming; return { ok: true, queued: true, frozen: true, offer: state.offer ?? null, nextOffer: state.nextOffer }; } /* r324 عرض يوصل وبطارية ميتة وطلب شغال بلا حالي كان يترفض بدل ما يستنى منتظرًا مجمّدًا */
+    { const staleDead340 = takeStaleQueued(state); if (staleDead340) { state.nextOffer = incoming; return { ok: true, queued: true, frozen: true, offer: state.offer ?? null, nextOffer: state.nextOffer, expiredQueued: staleDead340 }; } /* r342 منتظر فاسد/منتهي ببطارية ميتة كان يحجز الطابور ويقتل عرضًا حيًا */
+      if (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === normalizeKind(state.nextOffer.kind) && !(num(state.nextOffer.fare, -1) >= 0 && !(num(state.nextOffer.fare) > 0 && Math.round(num(state.nextOffer.fare)) === 0) && num(state.nextOffer.fare) <= 1e6)) { const qa340 = validQueuedAge340(state.nextOffer.queuedAge); state.nextOffer = { ...incoming, queuedAge: qa340 > 90 ? 0 : qa340 }; return { ok: true, queued: true, corrected: true, frozen: true, offer: state.offer ?? null, nextOffer: state.nextOffer }; } }
     return { ok: false, reason: 'offer_queue_full', frozen: true, offer: state.offer ?? null, nextOffer: state.nextOffer, message: 'الموبايل فصل شحن' }; }
   const staleDup231 = (state.nextOffer && incoming.id === String(state.nextOffer.id) && incoming.kind === normalizeKind(state.nextOffer.kind) && num(state.nextOffer.queuedAge,0) <= 90 && expiryAlive310(state.nextOffer.expiresIn) > 0) ? null : takeStaleQueued(state); /* r337 منتظر ميت إعادة إرساله كانت duplicate حي */ /* r310 تصحيح منتظر فاسد بنفس id يفضل على إبلاغ انتهائه */ /* r231 إعادة إرسال مكررة كانت تترك منتظرًا منتهيًا بلا إبلاغ */ if (state.activeJob && typeof state.activeJob === 'object' && incoming.id === String(state.activeJob.id) && incoming.kind === normalizeKind(state.activeJob.kind))
     return { ok: true, duplicate: true, active: true, offer: state.offer ?? null, activeJob: state.activeJob, expiredQueued: staleDup231 }; // إعادة إرسال نفس الطلب الشغال (retry مضيف) لا تخلق عرضًا شبحيًا قبولُه job_active
@@ -233,7 +237,7 @@ export function tickOffer(state, seconds) {
     if (state.offer) state.offer = thaw(state.offer); if (state.nextOffer) state.nextOffer = thaw(state.nextOffer); } catch { return { ok: false, reason: 'bad_state', expiredQueued: null }; } // عرض مجمّد يُستنسخ قبل التعديل فلا يرمي
   if (batteryDead(state) && state.offer) { // r85 عرض حالي لا يموت والموبايل ميت وهو غير قابل للرد أصلًا: عدّاده يقف وعمر المنتظر بس يمشي
     const stale324 = takeStaleQueued(state); if (stale324) return { ok: true, remaining: expiryAlive310(state.offer.expiresIn) /* r326 tick ميت كان يبلغ صفرا لعرض Infinity مجمد حي */, expiredQueued: stale324 }; /* r324 منتظر ميت بـInfinity كان يتبعث عند موت البطارية لأن العمر يتصفر قبل فحص stale */
-    if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
+    if (state.nextOffer) { state.nextOffer.queuedAge = validQueuedAge340(state.nextOffer.queuedAge) + elapsed;
       if (num(state.nextOffer.queuedAge, 0) > 90) { const q = state.nextOffer; state.nextOffer = null; return { ok: true, remaining: expiryAlive310(state.offer.expiresIn) /* r326 tick ميت كان يبلغ صفرا لعرض Infinity مجمد حي */, expiredQueued: q }; } }
     return { ok: true, remaining: expiryAlive310(state.offer.expiresIn) /* r326 tick ميت كان يبلغ صفرا لعرض Infinity مجمد حي */, expiredQueued: null }; } /* r241 عدّاد ميت مطبّع ومنتظر منتهي يموت ويُبلَّغ */
   let expiredQueued = null, expired = null, promoted = null, expiredPromoted = null;
@@ -241,7 +245,7 @@ export function tickOffer(state, seconds) {
   // تقسيمها خطوات صغيرة — المنتظر لا يموت بزمن لم يعشه بعد ترقيته.
   for (let guard = 0; guard < 4; guard++) {
     if (!state.offer) {
-      if (state.nextOffer && plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') { const staleJob285 = takeStaleQueued(state); if (staleJob285) { expiredQueued = staleJob285; break; } /* r285 منتظر منتهي المهلة أثناء طلب شغال كان يحجز الطابور */ state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed; if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } break; } /* r256 عمر منتظر أثناء طلب شغال يمشي ويُبلَّغ انتهاؤه بعد 90ث لا يتجمد */
+      if (state.nextOffer && plain(state.activeJob) && state.activeJob.stage !== 'done' && state.activeJob.stage !== 'cancelled') { const staleJob285 = takeStaleQueued(state); if (staleJob285) { expiredQueued = staleJob285; break; } /* r285 منتظر منتهي المهلة أثناء طلب شغال كان يحجز الطابور */ state.nextOffer.queuedAge = validQueuedAge340(state.nextOffer.queuedAge) + elapsed; if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } break; } /* r256 عمر منتظر أثناء طلب شغال يمشي ويُبلَّغ انتهاؤه بعد 90ث لا يتجمد */
       if (state.nextOffer && !batteryDead(state)) {
         expiredQueued = takeStaleQueued(state); // عدى السقف قبل الخطوة: يموت
         if (expiredQueued) { elapsed = 0; break; }
@@ -251,15 +255,15 @@ export function tickOffer(state, seconds) {
       }
       if (state.nextOffer) { const staleQ242 = takeStaleQueued(state); if (staleQ242) { expiredQueued = staleQ242; break; } // r242 منتظر منتهي في موبايل ميت بلا عرض حالي كان لا يُبلَّغ حتى 90ث
         // ميتة: عمر الانتظار يمشي وسقفه 90ث
-        state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
+        state.nextOffer.queuedAge = validQueuedAge340(state.nextOffer.queuedAge) + elapsed;
         if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
       }
       break;
     }
     state.offer.expiresIn = state.offer.expiresIn === Infinity || (typeof state.offer.expiresIn === 'string' && +state.offer.expiresIn === Infinity) ? 120 : Number.isFinite(num(state.offer.expiresIn)) ? Math.min(120, Math.max(0, num(state.offer.expiresIn))) : 0; /* r300 مهلة Infinity تتشبع 120 لا صفر */
-    if (state.nextOffer) state.nextOffer.queuedAge = state.nextOffer.queuedAge === Infinity || (typeof state.nextOffer.queuedAge === 'string' && +state.nextOffer.queuedAge === Infinity) ? 1e6 : Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0; /* r300 عمر انتظار Infinity كان يتصفر فيبعث منتظرًا ميتًا */
+    if (state.nextOffer) state.nextOffer.queuedAge = validQueuedAge340(state.nextOffer.queuedAge); /* r342 */ /* r300 عمر انتظار Infinity كان يتصفر فيبعث منتظرًا ميتًا */
     const wait = Math.min(elapsed, Math.max(0, state.offer.expiresIn));
-    if (state.nextOffer) { state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + wait;
+    if (state.nextOffer) { state.nextOffer.queuedAge = validQueuedAge340(state.nextOffer.queuedAge) + wait;
       if (num(state.nextOffer.queuedAge, 0) > 90 && state.offer.expiresIn - wait > 0) { expiredQueued = state.nextOffer; state.nextOffer = null; } } // منتظر يموت عند 90 حتى والحالي حي، ويُبلَّغ لا يحجز الطابور
     state.offer.expiresIn -= wait; elapsed -= wait;
     if (state.offer.expiresIn > 0) break;
@@ -268,7 +272,7 @@ export function tickOffer(state, seconds) {
     if (state.nextOffer && num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; }
     promoted = promoteNextOffer(state); if (!promoted && !expiredQueued) expiredQueued = takeStaleQueued(state); /* r337 منتظر فاسد كان يفضل بلا إبلاغ لحد tick تاني */ // الترقية لحظة الانتهاء، لا بعد الباقي
     if (!promoted && state.nextOffer && elapsed > 0) { // ترقية ممنوعة بالموت: باقي الزمن عمر انتظار لا يضيع
-      state.nextOffer.queuedAge = (Number.isFinite(num(state.nextOffer.queuedAge)) ? Math.max(0, num(state.nextOffer.queuedAge)) : 0) + elapsed;
+      state.nextOffer.queuedAge = validQueuedAge340(state.nextOffer.queuedAge) + elapsed;
       if (num(state.nextOffer.queuedAge, 0) > 90) { expiredQueued = state.nextOffer; state.nextOffer = null; } }
     if (elapsed <= 0 || !promoted) break;
     // باقي زمن بعد الانتهاء يطبق على العرض المرقّى في اللفة الجاية
@@ -337,7 +341,7 @@ export function rolloverDay(state, need = 0, dayKey = null) {
   if (key !== null) { state.lastRolloverDay = key; state.rolloverDays = [...seen, key].slice(-512); /* r310 ذاكرة أيام 31 كانت تُحيي يومًا مدفوعًا بعد 32 يوم */ }
   state.familySentToday = 0;
   const unpaid = Math.max(0, money(state.familyNeed)); // familyNeed الباقي نفسه (الإرسال يصفّره) // غير مدفوع امبارح يترحّل لا يتلغي: عدم الدفع مش استراتيجية مثلى
-  state.familyNeed = Math.min(1e9, (money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0) + (unpaid > 0 ? Math.max(1, Math.round(unpaid)) : 0)); // r69 متبقي 0.4 يترحّل جنيهًا لا يتبخر
+  state.familyNeed = Math.min(1e9, (isInf310(need) ? 1e9 : money(need) > 0 ? Math.max(1, Math.round(money(need))) : 0) /* r342 حاجة Infinity كانت تصفّر حاجة البيت */ + (unpaid > 0 ? Math.max(1, Math.round(unpaid)) : 0)); // r69 متبقي 0.4 يترحّل جنيهًا لا يتبخر
   if (state.inbox) delete state.inbox.family;
   if (state.unread) state.unread.family = 0;
   return { ok: true, familyNeed: state.familyNeed };
@@ -347,6 +351,7 @@ export function rolloverDay(state, need = 0, dayKey = null) {
 export function setJobStage(state, stage) {
   if (!isState(state)) return { ok: false, reason: 'no_state' };
   if (!Object.isExtensible(state) || stateLocked(state, ['activeJob','offer','nextOffer'])) return { ok: false, reason: 'bad_state' }; /* r285 done كان يمسح الطلب ثم يرمي على offer مقفول */
+  stage = normalizeStage340(stage); /* r342 'Done'/'dropoff ' بحالة/مسافة */
   if (!['pickup','dropoff','done','cancelled'].includes(stage)) return { ok: false, reason: 'unknown_stage' }; /* r337 مرحلة مجهولة كانت تمسح الطلب قبل التحقق */
   if (!plain(state.activeJob) || state.activeJob.stage === 'done' || state.activeJob.stage === 'cancelled') { const had337 = plain(state.activeJob); state.activeJob = null; const promoted337 = had337 ? promoteNextOffer(state) : null; return { ok: false, reason: 'no_active_job', promoted: promoted337, expiredQueued: promoted337 ? null : (had337 ? takeStaleQueued(state) : null) }; } /* r337 مسح طلب منتهي كان يسيب المنتظر بلا ترقية */
   const job = state.activeJob;
@@ -361,7 +366,7 @@ export function setJobStage(state, stage) {
 // زرع طلب مستعاد من حفظ المضيف بلا onOffer: شريط الطلب والإلغاء وأصوات المراحل تعيش بعد reload
 export function restoreJob(state, job = {}) {
   if (!isState(state) || !Object.isExtensible(state) || stateLocked(state, ['activeJob', 'offer', 'nextOffer'])) return { ok: false, reason: 'bad_state' };
-  if (!plain(job) || job.stage === 'done' || job.stage === 'cancelled') return { ok: false, reason: 'bad_job' }; // طلب خلصان لا يُبعث حيًا
+  if (!plain(job) || normalizeStage340(job.stage) === 'done' || normalizeStage340(job.stage) === 'cancelled') return { ok: false, reason: 'bad_job' }; /* r342 */ // طلب خلصان لا يُبعث حيًا
   if (safeKey(job.id) === null) return { ok: false, reason: 'bad_job' }; // بلا هوية صريحة: طلب شبحي يحبس قبول الحقيقي
   const fareRaw337 = get(job,'fare'); const fareR = (fareRaw337 === Infinity || (typeof fareRaw337 === 'string' && +fareRaw337 === Infinity)) ? 1e6 : num(fareRaw337); /* r337 أجرة طلب Infinity كانت تسقط مشوارًا جاريًا بينما العرض يتشبع */
   if (!Number.isFinite(fareR) || fareR < 0 || fareR > 1e6 || (fareR > 0 && Math.round(fareR) === 0)) return { ok: false, reason: 'bad_job' }; // أجرة مفقودة/سالبة لا تتغسل صفرًا
@@ -372,7 +377,7 @@ export function restoreJob(state, job = {}) {
     return { ok: false, reason: 'job_active', activeJob: state.activeJob }; // حفظ قديم لا يطمس طلبًا شغالًا بصمت
   }
   state.activeJob = { id: j.id, kind: j.kind, text: j.text, fare: Math.round(fareR),
-    stage: job.stage === 'dropoff' ? 'dropoff' : 'pickup', since: Number.isFinite(num(job.since)) ? Math.min(Date.now(), Math.max(0, num(job.since))) : Date.now(),
+    stage: normalizeStage340(job.stage) === 'dropoff' ? 'dropoff' : 'pickup', since: Number.isFinite(num(job.since)) ? Math.min(Date.now(), Math.max(0, num(job.since))) : Date.now(),
     ...(j.pickupM !== undefined ? { pickupM: j.pickupM } : {}), ...(j.tripM !== undefined ? { tripM: j.tripM } : {}),
     ...(j.dest ? { dest: j.dest } : {}), ...(j.etaMin !== undefined ? { etaMin: j.etaMin } : {}), ...(j.dirArrow ? { dirArrow: j.dirArrow } : {}) };
   if (state.offer && state.offer.id === j.id && normalizeKind(state.offer.kind) === j.kind) state.offer = null; /* r330 نوع بحالة أحرف مختلفة كان يبعث نفس الطلب شبحًا */
@@ -394,7 +399,7 @@ function cleanSavedOffer(o) {
     text: clip(typeof o.text === 'string' && trimSlice(o.text) ? trimSlice(o.text) : (kind === 'delivery' ? 'طلب دليفري جديد' : 'شغلانة جديدة'), 140),
     fare: isInf310(o.fare) ? 1e6 : Number.isFinite(fareNum) ? (fareNum > 1e6 || (fareNum !== 0 && Math.round(fareNum) === 0) ? fareNum : Math.round(fareNum)) : null, /* r332 أجرة محفوظة Infinity تتشبع لا تموت */ // >مليون يفضل ليُبلَّغ bad_offer لا يتغسل مليونًا قابلًا للقبول /* كسرية صغيرة تفضل ليُبلِّغ bad_offer لا تتغسل صفرًا */ // سالبة/فاسدة تفضل كما هي ليُبلِّغ respondOffer bad_offer لا تتبخر بصمت
     expiresIn: o.expiresIn === Infinity || (typeof o.expiresIn === 'string' && +o.expiresIn === Infinity) ? 120 : Number.isFinite(num(o.expiresIn)) ? Math.min(120, Math.max(0, num(o.expiresIn))) : 0, // r76 تشبع لا قتل عرض محفوظ
-    queuedAge: o.queuedAge === Infinity || (typeof o.queuedAge === 'string' && +o.queuedAge === Infinity) ? 1e6 : o.queuedAge === undefined ? 0 : Number.isFinite(num(o.queuedAge)) ? Math.max(0, num(o.queuedAge)) : 1e6, /* r332 عمر انتظار مصرّح فاسد ('abc'/null/-Infinity) كان يصير صفرًا ويُرقّى حيًا */
+    queuedAge: validQueuedAge340(o.queuedAge), /* r342 سالب صريح كان يتصفر ويترقّى */ /* r332 عمر انتظار مصرّح فاسد ('abc'/null/-Infinity) كان يصير صفرًا ويُرقّى حيًا */
   };
   for (const k of ['pickupM', 'tripM', 'etaMin']) { const v = num(o[k]); if (o[k] === Infinity || (typeof o[k] === 'string' && +o[k] === Infinity)) out[k] = 1e6; else if (Number.isFinite(v) && v >= 0) out[k] = Math.min(1e6, v); } /* r330 تشبع موحد في الاستعادة */
   if (typeof o.dest === 'string' && trimSlice(o.dest)) out.dest = clip(trimSlice(o.dest), 60);
@@ -422,12 +427,12 @@ export function restorePhoneState(saved, ageSec270 = 0) { /* r270 مهلة عر�
   if (plain(saved.job)) s.job = { kind: normalizeKind(saved.job.kind) === 'delivery' ? 'delivery' : 'taxi',
     text: clip(typeof saved.job.text === 'string' && trimSlice(saved.job.text) ? trimSlice(saved.job.text) : 'راكب مستنيك', 140),
     fare: Math.min(1e6, Math.round(money(saved.job.fare))) };
-  if (plain(saved.activeJob) && saved.activeJob.stage !== 'done' && saved.activeJob.stage !== 'cancelled'
-      && safeKey(saved.activeJob.id) !== null && Number.isFinite(num(saved.activeJob.fare)) && num(saved.activeJob.fare) >= 0
-      && num(saved.activeJob.fare) <= 1e6 && !(num(saved.activeJob.fare) > 0 && Math.round(num(saved.activeJob.fare)) === 0)) { // زي restoreJob: 0.4 لا تتغسل شغلانة مجانية و5e6 لا تتغسل مليونًا
+  if (plain(saved.activeJob) && normalizeStage340(saved.activeJob.stage) !== 'done' && normalizeStage340(saved.activeJob.stage) !== 'cancelled'
+      && safeKey(saved.activeJob.id) !== null && (isInf310(saved.activeJob.fare) || (Number.isFinite(num(saved.activeJob.fare)) && num(saved.activeJob.fare) >= 0
+      && num(saved.activeJob.fare) <= 1e6 && !(num(saved.activeJob.fare) > 0 && Math.round(num(saved.activeJob.fare)) === 0)))) { /* r342 أجرة طلب Infinity كانت تموت صامتًا في الاستعادة و'Done' تُبعث حيًا */
     const j = cleanSavedOffer(saved.activeJob);
-    s.activeJob = { id: j.id, kind: j.kind, text: j.text, fare: Math.round(num(saved.activeJob.fare)),
-      stage: saved.activeJob.stage === 'dropoff' ? 'dropoff' : 'pickup',
+    s.activeJob = { id: j.id, kind: j.kind, text: j.text, fare: isInf310(saved.activeJob.fare) ? 1e6 : Math.round(num(saved.activeJob.fare)),
+      stage: normalizeStage340(saved.activeJob.stage) === 'dropoff' ? 'dropoff' : 'pickup',
       since: Number.isFinite(num(saved.activeJob.since)) ? Math.min(Date.now(), Math.max(0, num(saved.activeJob.since))) : Date.now(),
       ...(j.pickupM !== undefined ? { pickupM: j.pickupM } : {}), ...(j.tripM !== undefined ? { tripM: j.tripM } : {}),
       ...(j.dest ? { dest: j.dest } : {}), ...(j.etaMin !== undefined ? { etaMin: j.etaMin } : {}), ...(j.dirArrow ? { dirArrow: j.dirArrow } : {}) };
@@ -456,7 +461,7 @@ export function restorePhoneState(saved, ageSec270 = 0) { /* r270 مهلة عر�
   const same = (a, b) => a && b && a.id === b.id && a.kind === b.kind;
   if (same(s.offer, s.activeJob)) s.offer = null; // إعادة إرسال نفس الطلب الشغال لا عرض شبحي
   if (same(s.nextOffer, s.offer) || same(s.nextOffer, s.activeJob)) s.nextOffer = null;
-  if (s.activeJob && s.offer) { const dropped324 = origQueued326 && (origQueued326.id !== s.offer.id || origQueued326.kind !== s.offer.kind) ? origQueued326 : null; s.nextOffer = { ...s.offer, queuedAge: (Number.isFinite(num(s.offer.queuedAge)) ? Math.max(0, num(s.offer.queuedAge)) : 0) + (s.battery > 0.05 ? age275 : 0) }; s.offer = null; if (s.nextOffer.queuedAge > 90 || s.nextOffer.expiresIn <= 0) { const dead326 = s.nextOffer; s.nextOffer = null; if (!dropped324) Object.defineProperty(s, 'droppedQueued320', { value: dead326, enumerable: false, configurable: true }); } /* r326 عرض منزّل منتظرا بعمر100 كان يبقى شارة شبح فوق سقف90 */ if (dropped324) Object.defineProperty(s, 'droppedQueued320', { value: dropped324, enumerable: false, configurable: true }); } /* r324 استعادة طلب+عرض+منتظر كانت تسقط المنتظر الأصلي صامتًا وتضيف عمر الغياب للمجمّد الميت */ /* r310 استعادة طلب+عرض+منتظر كانت تسقط العرض الأقدم وتبقي المنتظر عكس restoreJob */ /* r275 تنزيل العرض كان يكتب فوق منتظر أصلي فيتبخر بلا إبلاغ: الأقدم في الانتظار يفضل */ /* r270 طلب شغال+عرض+منتظر: العرض الأقدم ياخد الانتظار بدل ما يتحرق وهو مستحيل القبول */ /* r264 حفظ فيه طلب شغال وعرض حالي: العرض ينتظر بدل ما يموت وهو مستحيل القبول */
+  if (s.activeJob && s.offer) { const dropped324 = origQueued326 && (origQueued326.id !== s.offer.id || origQueued326.kind !== s.offer.kind) ? origQueued326 : null; s.nextOffer = { ...s.offer, queuedAge: (Number.isFinite(num(s.offer.queuedAge)) ? Math.max(0, num(s.offer.queuedAge)) : 0) + (s.battery > 0.05 ? age275 : 0) }; s.offer = null; if (s.nextOffer.queuedAge > 90 || s.nextOffer.expiresIn <= 0) { const dead326 = s.nextOffer; s.nextOffer = null; dropped332.push(dead326); /* r342 منزّل ميت كان يضيع إبلاغه لو المنتظر الأصلي ساقط كمان */ if (!dropped324) Object.defineProperty(s, 'droppedQueued320', { value: dead326, enumerable: false, configurable: true }); } /* r326 عرض منزّل منتظرا بعمر100 كان يبقى شارة شبح فوق سقف90 */ if (dropped324) Object.defineProperty(s, 'droppedQueued320', { value: dropped324, enumerable: false, configurable: true }); } /* r324 استعادة طلب+عرض+منتظر كانت تسقط المنتظر الأصلي صامتًا وتضيف عمر الغياب للمجمّد الميت */ /* r310 استعادة طلب+عرض+منتظر كانت تسقط العرض الأقدم وتبقي المنتظر عكس restoreJob */ /* r275 تنزيل العرض كان يكتب فوق منتظر أصلي فيتبخر بلا إبلاغ: الأقدم في الانتظار يفضل */ /* r270 طلب شغال+عرض+منتظر: العرض الأقدم ياخد الانتظار بدل ما يتحرق وهو مستحيل القبول */ /* r264 حفظ فيه طلب شغال وعرض حالي: العرض ينتظر بدل ما يموت وهو مستحيل القبول */
   if (!s.offer && s.nextOffer) promoteNextOffer(s); // منتظر صالح يترقّى فورًا لا عالق بلا بانر
   { const live332 = [s.offer, s.nextOffer, s.activeJob].filter(Boolean); const dead332 = dropped332.filter(o => !live332.some(x => x.id === o.id && x.kind === o.kind)); if (dead332.length && !s.droppedQueued320) Object.defineProperty(s, 'droppedQueued320', { value: dead332[0], enumerable: false, configurable: true }); if (dead332.length > 1) Object.defineProperty(s, 'droppedOffers332', { value: dead332, enumerable: false, configurable: true }); } /* r332 كل ساقط بعمر الغياب يُبلَّغ لا أول واحد بس */
   return s;

@@ -168,12 +168,12 @@ export function driveAngles(steer = 0, gearT = 0, opts = {}) {
 export function gaitAngles(phase = 0, run = 0, amp = 1) { const amp310 = Number.isFinite(amp) ? Math.min(1, Math.max(0, amp)) : 1; /* r310 سعة مشية من طول الخطوة الفعلي */
   const r = clamp(run, 0, 1), p = Number.isFinite(phase) ? phase : 0;
   const s = Math.sin(p), c = Math.cos(p);
-  const thighAmp = lerp(0.42, 0.78, r) * amp310, armAmp = lerp(0.34, 0.62, r) * amp310;
+  const thighAmp = (0.367 + 0.383 * r + 0.133 * r * r) * amp310, /* r342 سعة فخذ تطابق خطوة movement */ armAmp = lerp(0.34, 0.62, r) * amp310;
   // r269 طور الركبة كان معكوسًا: ثني كبير في الوقوف وقدم تجر في التأرجح.
   // دلوقتي الوقوف شبه مفرود (0.08..0.18) وذروة الثني في منتصف التأرجح.
   const knee = ph => (0.06 + lerp(0.62, 1.18, r) * Math.pow(Math.max(0, Math.sin(ph - 4.02)), 1.6) + 0.05 * Math.max(0, -Math.sin(ph))) * amp310; /* r324 ركبة hero ذروتها لمنتصف التأرجح ~320° وتتقاس بالسعة، لا ثني كامل عند سعة صفر */
   return {
-    thighLX: -thighAmp * s, thighRX: thighAmp * s,
+    thighLX: -thighAmp * (Math.asin(0.95 * Math.sin(p)) / 1.2532), thighRX: thighAmp * (Math.asin(0.95 * Math.sin(p)) / 1.2532), /* r342 فخذ جيبي صرف كان انزلاق قدم +46..62% عند الملامسة؛ موجة مقربة للمثلث تخليه +10..26% (مسار عرض المضيف poseWalk في person.mjs عند شهد لسه مفتوح) */
     shinLX: knee(p), shinRX: knee(p + Math.PI),
     footLX: -0.14 * Math.sin(p + 0.7) - knee(p) * 0.32,
     footRX: 0.14 * Math.sin(p + 0.7) - knee(p + Math.PI) * 0.32,
