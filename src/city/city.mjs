@@ -5361,14 +5361,24 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         recess(34); bumper(38);
         // ct: 4 شرائط لوحات 30x10 في فراغ الخلية (x2-32,y54/65
         // وx2/33,y117) بشريط أزرق وكلمة «مصر» وأرقام مختلفة
-        const plateVar = (x, y, digits) => { g.fillStyle = '#f7f9fa';
-          g.fillRect(x, y, 30, 10); g.fillStyle = '#0d3f7d'; g.fillRect(x, y, 8, 10); // cv: شريط أغمق يتباين مع محيط الزرقا
+        // df: نمرة مصرية حقيقية الشكل: شريط أزرق «مصر» + 3 أرقام
+        // + فاصل + 3 حروف عربية منفصلة (كل حرف لوحده فلا يتشابك
+        // خطيًا، والأول يمينًا كما تُقرأ النمرة) بدل أرقام فقط.
+        // نفس شريط الأطلس 30x10 ونفس quad اللوحة: صفر مثلثات/draws.
+        const plateVar = (x, y, letters, digits) => {
+          g.fillStyle = '#f7f9fa'; g.fillRect(x, y, 30, 10);
+          g.fillStyle = '#0d3f7d'; g.fillRect(x, y, 7, 10); // cv: شريط أغمق يتباين مع محيط الزرقا
           g.fillStyle = '#fff'; g.font = 'bold 5px sans-serif'; g.textAlign = 'center';
-          g.fillText('مصر', x + 4, y + 7); g.fillStyle = '#101214';
-          g.font = 'bold 8px monospace'; g.fillText(digits, x + 19, y + 8);
+          g.fillText('مصر', x + 3.5, y + 7); g.fillStyle = '#101214';
+          g.font = 'bold 7px monospace'; g.fillText(digits, x + 12.5, y + 8);
+          g.fillRect(x + 18, y + 1, 1, 8); // فاصل الأرقام/الحروف
+          g.font = 'bold 6px "YaOsta Arabic",system-ui,"Noto Sans Arabic",Tahoma,sans-serif';
+          letters.forEach((ch, i) => g.fillText(ch, x + 27 - i * 3.5, y + 7.5));
           g.strokeStyle = '#22262b'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, 29, 9); };
-        plateVar(2, 54, '7315'); plateVar(2, 65, '2084');
-        plateVar(2, 117, '9642'); plateVar(33, 117, '5179');
+        plateVar(2, 54, ['ن', 'ص', 'ر'], '731');
+        plateVar(2, 65, ['ق', 'ا', 'ه'], '208');
+        plateVar(2, 117, ['س', 'ي', 'ف'], '964');
+        plateVar(33, 117, ['ع', 'ي', 'ن'], '517');
         // خط عتبة باب y47-53: حافة علوية فاتحة فوق جسم داكن
         g.fillStyle = '#17191c'; g.fillRect(2, 47, 60, 6);
         g.fillStyle = '#8b939c'; g.fillRect(2, 47, 60, 2);
@@ -6322,7 +6332,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     [2 / 256, 181 / 256, 32 / 256, 191 / 256],
     [2 / 256, 129 / 256, 32 / 256, 139 / 256],
     [33 / 256, 129 / 256, 63 / 256, 139 / 256]];
-  const parkedPlateDigits = ['7315', '2084', '9642', '5179'];
+  const parkedPlateDigits = ['731', '208', '964', '517']; // df: 3 أرقام + 3 حروف
+  const parkedPlateLetters = [['ن', 'ص', 'ر'], ['ق', 'ا', 'ه'],
+    ['س', 'ي', 'ف'], ['ع', 'ي', 'ن']];
   // dd: قائم B هندسي بارز 8مم قدام زجاج الكابينة الجانبي
   // (كان رسم أطلس فقط) عند فاصل البابين a=-.12، عرض .08م
   // وارتفاع الكابينة كله .82-1.32، بلون داكن في openingQuads
@@ -7646,7 +7658,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 130, parkedBPillarA, parkedBPillarHalfW, parkedBPillarO, parkedBPillarY, parkedAPillarA, parkedAPillarHalfW, parkedCPillarA, parkedCPillarHalfW, busStopBraceQuadBoxes, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedBumperNotchHalfW, parkedLampBottomReturns, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 130, parkedBPillarA, parkedBPillarHalfW, parkedBPillarO, parkedBPillarY, parkedAPillarA, parkedAPillarHalfW, parkedCPillarA, parkedCPillarHalfW, busStopBraceQuadBoxes, parkedArchO, parkedArchHalfW, parkedArchLegW, parkedArchTopY, parkedArchLegY, parkedLampFaceA, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, parkedPanelW, parkedPanelY, parkedLampBandY, parkedSurroundY, parkedRearLampUv, parkedFrontLampUv, parkedRearSurroundUv, parkedFrontSurroundUv, parkedBumperTopY, parkedBumperLedgeA, parkedBumperNotchHalfW, parkedLampBottomReturns, parkedPlateA, parkedPlateBackingA, parkedCabPillarPx, parkedCabEndPillarPx, parkedPlateRecessPx, parkedSillA, parkedSillY, parkedSillUv, parkedWheelUv, parkedCabSideUv, parkedCabEndUv, parkedPlateW, parkedPlateY, parkedPlateUv, parkedPlateDigits, parkedPlateLetters, parkedPanelTintBase: .30, parkedPanelTintMix: .70, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
