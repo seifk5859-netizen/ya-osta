@@ -550,6 +550,32 @@ export function planCornicheBollards() {
   return bollards;
 }
 
+// منحدرات أفواه تقاطعات الكورنيش (dx، ملاحظة الحاجة توحة
+// seq1935: البلاطة عند الفم مسطحة بلا خطوط منحدر ولا درجة
+// باينة): إسفين خرساني حقيقي عند كل فم شارع رأسي
+// (x=-180..180 كل 60م، 7 أفواه منها فم الرصيف x=-60 بنفس
+// العرض للاتساق) يجسر درجة بلاطة الممشى .50م عند وجهها
+// z=-187 نزولًا لمستوى الأسفلت: طول 4.0م (z=-187..-183،
+// ميل 12% تقريبًا 1:8) وعرض 7.8م متمركز في الفم فحافتاه
+// عند ±3.9م داخل الممر الخالي 8.82م وبعيدتان .51م عن
+// وجهي البولاردين (±4.41م) فلا تداخل. القمة مستوية مع
+// سطح البلاطة .50 بلا شفة، والأنف عند y=.02 فوق الأسفلت.
+// لكل منحدر 8 quads في openingQuads القائم (صفر draws):
+// سطح مائل + خدّان مثلثيان + شريطا حافة صفراوان على
+// الميل + 3 شرائط تحذير عرضية أصفر/أسود/أصفر مرفوعة
+// 12مم على عمودي الميل فلا وميض = 16 مثلثًا x7 = +112
+// مموّلة من هامش dw ‏762 فchunkTris 120238+112=120350
+// بهامش 650 تحت سقف 121000 الثابت. بلا مصدّمات: الممشى
+// محجوب أصلًا z<=-188 والمنحدر دهان/خرسانة عبور مشاة.
+export function planCornicheMouthRamps() {
+  const ramps = [];
+  for (let mx = -180; mx <= 180; mx += 60)
+    ramps.push({ mouth: mx, x0: mx - 3.9, x1: mx + 3.9, w: 7.8,
+      zTop: -187, zToe: -183, run: 4, topY: .5, toeY: .02,
+      stripes: 3, quads: 8, tris: 16 });
+  return ramps;
+}
+
 // مسار دراجات ممشى الكورنيش (dv): شريط أحمر مطفي عرضه
 // 2.30م z=-190.10..-187.80 على بلاطة الممشى (سطحها .50)
 // بين أعمدة إنارة الكورنيش z=-190.5 وبردورة البحر
@@ -2289,7 +2315,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let trimUndersideLowDrop = 0, facadeUndersideLowDrop = 0, lanternLowDropQuads = 0;
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
-  let curbBlocks = 0, curbRampBlocks = 0, curbEndCaps = 0, cornicheBollards = 0, bollardShadows = 0; // du/dw // بردورة رئيسي (planMainStreetCurbs)
+  let curbBlocks = 0, curbRampBlocks = 0, curbEndCaps = 0, cornicheBollards = 0, bollardShadows = 0, mouthRamps = 0; // du/dw/dx // بردورة رئيسي (planMainStreetCurbs)
   let roadArrows = 0; // أسهم اتجاه الأسفلت (dr)
   let cycleLaneSegs = 0, cycleLaneQuads = 0; // dv: مسار دراجات الكورنيش
   let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busStopEndQuadBoxes = 0, busStopFbQuadBoxes = 0, busStopFrontQuadBoxes = 0, busPassengers = 0, busNameBoards = 0, busStopBraceQuadBoxes = 0, busStopApproachFlags = 0; // مواقف (bb/bd)؛ dd دعامات؛ dh علم اقتراب
@@ -6256,6 +6282,37 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     cornicheBollards++;
   }
 
+  // منحدرات أفواه الكورنيش (dx) في openingQuads القائم:
+  // سطح مائل خرساني فاتح من قمة البلاطة .50 عند z=-187
+  // لأنف .02 عند z=-183 + خدّان مثلثيان (quad منحل)
+  // بلون أغمق يبينان الدرجة من الجنب + شريطا حافة
+  // صفراوان و3 شرائط تحذير عرضية على الميل مرفوعة 12مم
+  // فتُقرأ خطوط المنحدر من العربية والممشى (seq1935).
+  for (const r of planCornicheMouthRamps()) {
+    const yAt = z => r.topY - (z - r.zTop) * (r.topY - r.toeY) / r.run + .012;
+    const conc = [.78, .74, .66], cheek = [.55, .51, .44];
+    const yel = [1, .77, 0], blk = [.07, .08, .09];
+    const nrm = [0, .993, .119];
+    openingQuads.push(
+      [[r.x0, r.topY, r.zTop], [r.x1, r.topY, r.zTop],
+       [r.x1, r.toeY, r.zToe], [r.x0, r.toeY, r.zToe], conc, nrm],
+      [[r.x0, r.topY, r.zTop], [r.x0, r.toeY, r.zToe],
+       [r.x0, 0, r.zTop], [r.x0, 0, r.zTop], cheek, [-1, 0, 0]],
+      [[r.x1, r.toeY, r.zToe], [r.x1, r.topY, r.zTop],
+       [r.x1, 0, r.zTop], [r.x1, 0, r.zTop], cheek, [1, 0, 0]]);
+    for (const ex of [r.x0 + .05, r.x1 - .35]) // شريطا الحافة
+      openingQuads.push([[ex, yAt(-186.9), -186.9],
+        [ex + .3, yAt(-186.9), -186.9], [ex + .3, yAt(-183.1), -183.1],
+        [ex, yAt(-183.1), -183.1], yel, nrm]);
+    for (let i = 0; i < r.stripes; i++) { // شرائط التحذير
+      const za = -186.55 + i * 1.15, zb = za + .5;
+      openingQuads.push([[r.x0 + .45, yAt(za), za],
+        [r.x1 - .45, yAt(za), za], [r.x1 - .45, yAt(zb), zb],
+        [r.x0 + .45, yAt(zb), zb], i % 2 ? blk : yel, nrm]);
+    }
+    mouthRamps++;
+  }
+
   // أسهم الاتجاه (dr) في خلية الفتحات القائمة: ساق quad +
   // رأس مثلث (quad منحل) = 4 مثلثات/سهم، صفر draw calls،
   // أبيض مستهلك خفيف y=.02 فوق الأسفلت فلا وميض معه.
@@ -8206,7 +8263,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 -
       beachCabins * 4 - bikeRacks * 6 - volleyNets * 14 -
       laundryCloths * 8 - shopLanterns * 2 + // 01:00: خيوط شبكة جوانب فقط -10/شبكة، غسيل وجه quad واحد (2 لا 10)، ذراع فانوس quads واجهة (8 لا 10)
-      cornerPaving * 2 + curbPaintSegs * 4 + curbEndCaps * 2 + cornicheBollards * 20 + bollardShadows * 2, // du/dw: +48 أغطية نهايات +240 بولاردات +24 ظل تماس
+      cornerPaving * 2 + curbPaintSegs * 4 + curbEndCaps * 2 + cornicheBollards * 20 + bollardShadows * 2 + mouthRamps * 16, // du/dw/dx: +48 أغطية نهايات +240 بولاردات +24 ظل تماس +112 منحدرات أفواه
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -8221,6 +8278,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks, curbRampBlocks, curbEndCaps, curbTris: curbPaintSegs * 4 + curbEndCaps * 2, // du: +24 غطاء نهاية
     cornicheBollards, cornicheBollardTris: cornicheBollards * 20, // dw: 12 بولاردًا
     bollardShadows, bollardShadowTris: bollardShadows * 2, // dw: ظل تماس/بولارد
+    mouthRamps, mouthRampTris: mouthRamps * 16, // dx: 7 منحدرات أفواه x16
     cornicheCurbBlocks: planCornicheCurbs().length, // ds: 138 جنوبية
     cornicheCurbPaintSegs: planCornicheCurbs().filter(b => b.kind === 'paint').length, // ds: 126 مدهونة أصفر/أسود
     cornicheSeaCurbBlocks: planCornicheSeaCurbs().length, // dt: 138 بحرية
