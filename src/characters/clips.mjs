@@ -738,6 +738,40 @@ export const FIXING_MOUTH_DIP_SLIM_SCALE = 0.85;
    اقتراب طبيعي، وقص ياقة وخلوص يد/كوع
    بصريًا مفتوحان. */
 export const FIXING_LIFT_DIP_COUPLING = 1.8;
+/* r343/shahd-0712 (مراجعات 12/12): دخول
+   الاقتراب 1.8-1.87 الخارج الوحيد المتبقي
+   بعد r341، وفيه كسر سرعة لا موضع: سرعة x
+   لطرف المفتاح ~0.8م/ث عند 1.85 ثم خطوة
+   0.28-0.34م/ث في عينة 5ms واحدة عند
+   1.88، لأن mx0 يعبر الهدف 0.022 عند
+   1.873 وحدّ min(0,raw) الصلب في mouthCorr
+   يوقف صعود التصحيح فجأة (نابض أحادي
+   الجانب عند نقطة المحاذاة، لا تعشيق على
+   محور العمق). تنعيم ممركز للحدّ وحده:
+   -k*log1p(exp(-raw/k)) + k*ln2*exp(-(raw/k)^2)
+   بـk=0.02، صفر عند العبور تمامًا فلا
+   انحياز موضعي، وأرضية -CLIP باقية.
+   كثيف 521: خطوة سرعة الدخول 0.28-0.34
+   -> 0.14-0.20م/ث عند كل البنى، والتغطية
+   ثابتة 97.1-97.5 (1.28 تحسنت 97.3->97.5)
+   والخارج دخول 1.8-1.87 كما هو، وذروات
+   z <=0.7064 قبل وجه 0.710 وjump50 ثابتة
+   أو أهدأ (أقصاها 0.146->0.142) وbelowLand
+   صفر وأقصى إزاحة موضعية عن الأساس 1.5مم.
+   مرفوض مقاسًا: soft-min عادية k=0.005
+   (خطوة 0.12-0.16 لكن تغطية -0.2pp كل
+   بنية)، وشريط هيرميت h=0.02 (نفس فقد
+   التغطية)، وتقديم طور غلاف الدخول
+   0.02-0.08ث (لا أثر)، ورفع حدّ الدخول
+   0.065/0.07 مع soft (أضرّ الممتلئة)،
+   ورفع اقتران r341 إلى 3.0 (وسيط حفرة
+   أفضل لكنه تلميع داخل التغطية لا إصلاح
+   كسر). ثمن معلن: مشتقة الصيغة تبلغ 1.275
+   وتتجاوز الصفر حتى +0.0016راد في شريط
+   ضيق حول العبور، وكسر إطار المصدر عند
+   1.90 باقٍ، والدخول اقتراب طبيعي فلا
+   تعشيق ولا تلامس وقص ياقة بصري مفتوح. */
+export const FIXING_MOUTH_SOFT_K = 0.02;
 /* r340/shahd-0627 (مراجعات 12/12): الممتلئ
    1.35 أرضية التغطية 96.2% وخلله الوحيد
    في قلب الشوط لا طرفيه: هضبة 3.1-3.5ث
@@ -928,8 +962,13 @@ export function poseClip(person, name, t = 0, opts = {}) {
       const buildExtra = FIXING_MOUTH_BUILD_EXTRA // r314 فوق البطل
         * Math.max(0, Math.min(1, (buildC - FIXING_JAW_ALIGN_BUILD_HERO)
           / (FIXING_JAW_ALIGN_BUILD_ZERO - FIXING_JAW_ALIGN_BUILD_HERO)));
-      mouthCorr = Math.max(-FIXING_MOUTH_CLIP, Math.min(0.0,
-        (FIXING_MOUTH_TARGET_X - mx0) * FIXING_MOUTH_GAIN)) * env
+      const rawM = (FIXING_MOUTH_TARGET_X - mx0) // r343
+        * FIXING_MOUTH_GAIN;
+      mouthCorr = Math.max(-FIXING_MOUTH_CLIP,
+        -FIXING_MOUTH_SOFT_K * Math.log1p(Math.exp(
+          -rawM / FIXING_MOUTH_SOFT_K))
+        + FIXING_MOUTH_SOFT_K * Math.LN2 * Math.exp(
+          -((rawM / FIXING_MOUTH_SOFT_K) ** 2))) * env
         - buildExtra * env;
       mouthCorr += FIXING_LIFT_BOOST_XCOMP * env // r316 تعويض x
         * ss((tt - FIXING_LIFT_BOOST_T0) / FIXING_LIFT_BOOST_EDGE)
