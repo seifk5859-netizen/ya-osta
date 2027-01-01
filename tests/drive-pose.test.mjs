@@ -8,7 +8,7 @@ import { drivePoseAngles, rimWristCar, gearWristCar, gearKnobPos,
   makeGripState, stepGrip, handSteerAngle, poseDriver,
   DRIVE_WHEEL, DRIVE_SEAT }
   from "../src/characters/drive-pose.mjs";
-import { makeBoneRig, BONES } from "../src/characters/person.mjs";
+import { makeBoneRig, BONES, FINGERS } from "../src/characters/person.mjs";
 import { STEERING_WHEEL_SIGN } from "../src/vehicles/car_model.mjs";
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++;
@@ -399,6 +399,14 @@ for (const to of [1, -1]) {
   };
   let knobSegMin = 1e9, knobSegMax = 0;
   let ringKnobMin = 1e9, indexKnobMax = 0; // r367 named scopes
+  // r368 distal segment 3L->virtual tip (rest offset rotated by
+  // the full 3L chain, mesh tip y3-0.0022): was 31.3-37.4mm,
+  // tip bone centre at the r31 surface. Thumb excluded: its
+  // distal is unchanged and its tip offset is approximate.
+  const distalMin = { index: 1e9, middle: 1e9, ring: 1e9,
+    pinky: 1e9 };
+  const distalLen = Object.fromEntries(
+    FINGERS.map(([n, , lens]) => [n, lens[2]]));
   for (const gear of [-1, 1, 2, 3, 4, 5]) {
     const person = { userData: { bones: makeBoneRig(),
       baseHipsY: 0.94, height: 1.76 } };
@@ -414,23 +422,48 @@ for (const to of [1, -1]) {
       knobSegMax = Math.max(knobSegMax, d);
       if (f === "ring") ringKnobMin = Math.min(ringKnobMin, d);
       if (f === "index") indexKnobMax = Math.max(indexKnobMax, d);
+      if (f in distalMin) {
+        let v = [0.002, -distalLen[f], 0];
+        for (const ce of [...world[f + "3L"].chain].reverse())
+          v = rot(ce, v);
+        const tip = world[f + "3L"].pos.map((a, k) => a + v[k]);
+        let best = 1e9;
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          const pp = world[f + "3L"].pos.map((a, k) =>
+            a + (tip[k] - a) * t);
+          const car = [DRIVE_SEAT.x - pp[0] * SY,
+            DRIVE_SEAT.y + pp[1] * SY, DRIVE_SEAT.z - pp[2] * SY];
+          best = Math.min(best, Math.hypot(car[0] - c.x,
+            car[1] - c.y, car[2] - c.z) * 1000);
+        }
+        distalMin[f] = Math.min(distalMin[f], best);
+      }
     }
   }
   // r367 differential GEAR_GRIP: reverting its rows fails
-  // the named ring floor (29.1) and index cap (45.4) and
-  // the tightened aggregate bounds (37.1-44.8 achieved).
+  // the named ring floor (29.1) and index cap (45.4).
+  // r368 opening PIP/DIP for the distal segment trades mid
+  // hover (index 43.3, pinky 46.5 gear 1) so hover caps
+  // widened 42.5->44 and 46->47.5 declared, while distal
+  // floors below fail on revert (was 31.3-32.1 minima).
   check(`ring knob segment RANGE min settled all gears `
     + `(${ringKnobMin.toFixed(1)}mm >= 36.5 floor, was 29.1)`,
     ringKnobMin >= 36.5);
   check(`index knob segment RANGE max settled all gears `
-    + `(${indexKnobMax.toFixed(1)}mm <= 42.5 hover cap, was 45.4)`,
-    indexKnobMax <= 42.5);
+    + `(${indexKnobMax.toFixed(1)}mm <= 44 hover cap r368, was 45.4)`,
+    indexKnobMax <= 44);
   check(`gear knob segment min settled all gears `
     + `(${knobSegMin.toFixed(1)}mm >= 36.0, knob radius 31)`,
     knobSegMin >= 36.0);
   check(`gear knob segment max settled all gears `
-    + `(${knobSegMax.toFixed(1)}mm <= 46 hover cap)`,
-    knobSegMax <= 46);
+    + `(${knobSegMax.toFixed(1)}mm <= 47.5 hover cap r368)`,
+    knobSegMax <= 47.5);
+  for (const [f, floor] of [["index", 34.5], ["middle", 34.5],
+      ["ring", 35], ["pinky", 33.5]])
+    check(`${f} distal segment RANGE min settled all gears `
+      + `(${distalMin[f].toFixed(1)}mm >= ${floor} floor r368)`,
+      distalMin[f] >= floor);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
