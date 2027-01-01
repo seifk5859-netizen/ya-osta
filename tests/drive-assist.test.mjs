@@ -1796,11 +1796,13 @@ test('stall slip persists under light pedal: load/cost monotonic in throttle', (
     stepVehicle(rel, { grade: 0.05 }, 1 / 60);
   assert.ok(Math.abs(rel.speed * 3.6) < 0.1 && rel.rpm > 1080,
     `release back to creep holds ${rel.speed * 3.6} km/h ${rel.rpm}`);
-  // Declared exclusions unchanged: brake+throttle and manual
-  // get no stall slip (brake-hold incentive / clutch open).
+  // Brake+throttle is held stall now (next test): the
+  // pedal-free brake-hold incentive stays, revving against
+  // the brake does not. Manual still gets no stall slip
+  // (clutch model declared open).
   const brakeStall = stallRun(0.15, 10, { brake: 0.8 }).v;
-  assert.ok(Math.abs(brakeStall.engineLoad - 0.15) < 0.01,
-    `brake+throttle load is pedal only ${brakeStall.engineLoad}`);
+  assert.ok(brakeStall.engineLoad > 0.2,
+    `brake+throttle load carries held slip ${brakeStall.engineLoad}`);
   const manualStall = stallRun(0.15, 10, { manual: true }).v;
   assert.ok(Math.abs(manualStall.engineLoad - 0.15) < 0.01,
     `manual load is pedal only ${manualStall.engineLoad}`);
@@ -1818,6 +1820,72 @@ test('stall slip persists under light pedal: load/cost monotonic in throttle', (
     Math.abs(away.engineLoad - 0.3) < 0.01,
     `rolling away load is pedal ${away.speed * 3.6} km/h ` +
     `${away.engineLoad}`);
+});
+
+test('held stall: throttle against handbrake/brake costs converter slip', () => {
+  // Revving against the handbrake used to cost a free rev:
+  // throttle 0.15 for 120 s read load 0.15, heated 90->95C,
+  // wore 0.0022, burned 0.028 L, where the same pedal on a
+  // 5% creep hold read 0.28 / 111C / 0.0072 / 0.058 L. The
+  // held slip share is would-be pedal torque over the 0.38
+  // creep cap: continuous in the pedal, saturating near
+  // throttle 0.14 on the taxi, scaled by the holding brake.
+  const heldRun = (input, secs = 120) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = 90;
+    for (let i = 0; i < secs * 60; i++)
+      stepVehicle(v, input, 1 / 60);
+    return v;
+  };
+  const hb = heldRun({ handbrake: true, throttle: 0.15 });
+  assert.equal(hb.speed, 0, 'handbrake still holds the car');
+  assert.ok(hb.rpm >= 1090 && hb.engineLoad > 0.26,
+    `held stall reads idle-up ${hb.rpm}/${hb.engineLoad}`);
+  assert.ok(hb.engineTempC > 108 && hb.engineTempC < 114,
+    `held stall heats like creep+pedal ${hb.engineTempC}C`);
+  assert.ok(hb.wear > 0.006 && hb.wear < 0.008,
+    `held stall wears like creep+pedal ${hb.wear}`);
+  assert.ok(36 - hb.fuelLiters > 0.05,
+    `held stall burns like creep+pedal ${36 - hb.fuelLiters} L`);
+  // Firm brake pedal is the same stall, not a cheaper hole.
+  const br = heldRun({ brake: 1, throttle: 0.15 });
+  assert.ok(Math.abs(br.engineTempC - hb.engineTempC) < 0.5 &&
+    Math.abs(br.wear - hb.wear) < 0.0005,
+    `brake stall matches handbrake ${br.engineTempC}C ${br.wear}`);
+  // Pedal-free hold stays the declared zero-slip incentive.
+  const free = heldRun({ handbrake: true });
+  assert.equal(free.rpm, 900, 'pedal-free handbrake plain idle');
+  assert.equal(free.engineLoad, 0, 'pedal-free handbrake load 0');
+  assert.equal(free.wear, 0, 'pedal-free handbrake wears nothing');
+  // Continuous in the pedal: epsilon throttle, epsilon slip;
+  // cost monotonic up to saturation.
+  let prevWear = 0;
+  for (const th of [0.001, 0.01, 0.05, 0.1, 0.15]) {
+    const r = heldRun({ handbrake: true, throttle: th }, 30);
+    assert.ok(r.wear > prevWear,
+      `throttle ${th} held cost monotonic ${r.wear}`);
+    prevWear = r.wear;
+  }
+  const eps = heldRun({ handbrake: true, throttle: 0.001 }, 30);
+  assert.ok(eps.engineLoad < 0.01 && eps.rpm < 920,
+    `epsilon pedal near idle ${eps.rpm}/${eps.engineLoad}`);
+  // Reverse against the handbrake stalls too; manual does
+  // not (clutch declared open); empty tank stays dead.
+  const rev = heldRun({ handbrake: true, reverse: 0.15 });
+  assert.ok(rev.engineTempC > 103 && rev.wear > 0.004,
+    `reverse held stall ${rev.engineTempC}C ${rev.wear}`);
+  const man = heldRun({ manual: true, handbrake: true, throttle: 0.15 });
+  assert.ok(Math.abs(man.engineLoad - 0.15) < 0.01 && man.wear < 0.003,
+    `manual unchanged ${man.engineLoad} ${man.wear}`);
+  const dead = heldRun({ handbrake: true, throttle: 1 }, 10);
+  dead.fuelLiters = 0;
+  stepVehicle(dead, { handbrake: true, throttle: 1 }, 1 / 60);
+  assert.equal(dead.rpm, 0, 'empty tank held rpm 0');
+  // Normal launch is untouched: no brake, no held slip.
+  const launch = heldRun({ throttle: 1 }, 10);
+  assert.ok(launch.speed * 3.6 > 85 && launch.wear < 0.002,
+    `launch unchanged ${launch.speed * 3.6} km/h ${launch.wear}`);
 });
 
 test('creep floor: light pedal never drives slower than creep', () => {
@@ -1988,11 +2056,15 @@ test('epsilon brake/reverse fade stall by force, not zero/nonzero', () => {
   assert.ok(loads[1] > 0.25,
     `epsilon brake keeps slip load ${loads[1]}`);
   assert.equal(loads[5], 0, 'firm brake hold zero slip load');
+  // With throttle the firm brake no longer fades slip to
+  // the pedal alone: held stall (brake share 0.8) floors
+  // load near 0.8*0.28=0.224, still under the creep hold.
   const thrLoads = [0, 0.001, 0.8]
     .map((b) => run({ grade: 0.05, throttle: 0.15, brake: b })
       .engineLoad);
-  assert.ok(thrLoads[1] > 0.25 && thrLoads[2] < 0.2,
-    `throttle+brake slip fades, not cliffs: ${thrLoads}`);
+  assert.ok(thrLoads[1] > 0.25 && thrLoads[2] > 0.2 &&
+    thrLoads[2] < thrLoads[1],
+    `throttle+brake slip fades to held stall: ${thrLoads}`);
   // Releasing a light brake re-ramps creep from the faded
   // share: first frame is a creep, not a launch, and creep
   // is back within 2 s. Firm brake release is unchanged.
