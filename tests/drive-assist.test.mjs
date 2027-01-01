@@ -1419,6 +1419,88 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
   };
   assert.equal(busCreep317(0.04), 0, 'loaded microbus holds 4% grade');
   assert.equal(busCreep317(0.05), 0, 'loaded microbus holds 5% grade');
+  // Weak-fuel governor: the creep target scales with power_factor,
+  // which used to starve the proportional term — pf 0.5 loaded
+  // taxi rolled back to -9.03 km/h on 5%, loaded microbus -8.97.
+  // The governor divides by the clamped factor, so both hold 5%
+  // again, 6% still rolls back (cap unmoved), and flat creep on
+  // weak fuel still settles slower than on pf 1.
+  const weakFuel = (spec, loadKg, grade, pf = 0.5) => {
+    const v = createVehicle(spec, { power_factor: pf },
+      { fuelLiters: 30, loadKg });
+    let min = 0;
+    for (let i = 0; i < 600; i++) {
+      stepVehicle(v, { grade }, 1 / 60);
+      min = Math.min(min, v.speed * 3.6);
+    }
+    return { kmh: v.speed * 3.6, min };
+  };
+  // From rest, 10 s: min === 0 pins no transient sag either.
+  assert.equal(weakFuel(TAXI, 500, 0.05).min, 0,
+    'pf0.5 loaded taxi holds 5% grade from rest');
+  assert.equal(weakFuel(BUS317, 1000, 0.05).min, 0,
+    'pf0.5 loaded microbus holds 5% grade from rest');
+  assert.ok(weakFuel(TAXI, 500, 0.06).kmh < -1,
+    'pf0.5 loaded taxi still rolls back on 6%');
+  const weakFlat = weakFuel(TAXI, 500, 0).kmh;
+  assert.ok(weakFlat > 2.6 && weakFlat < creepLoaded,
+    `pf0.5 flat creep slower than pf1 ${weakFlat.toFixed(1)}`);
+  // Uncapped proportional probes pin the divisor itself (grade
+  // holds are cap/capture-saturated): pf 0.5 divides, pf > 1 does
+  // not reduce.
+  const propAccel = (speed, pf, loadKg = 0) => {
+    const v = createVehicle(TAXI, { power_factor: pf },
+      { fuelLiters: 30, loadKg });
+    v.speed = speed; v.gear = 1; v.creepRamp = 1;
+    stepVehicle(v, { grade: 0 }, 1 / 60);
+    return v.accel;
+  };
+  assert.ok(Math.abs(propAccel(0.7, 0.5, 500) - 0.057) < 0.008,
+    `pf0.5 proportional term divided ${propAccel(0.7, 0.5, 500)}`);
+  assert.ok(Math.abs(propAccel(1.6, 1.05) - propAccel(1.6, 1.2)) < 0.001,
+    'pf above 1 does not reduce creep');
+  // Rollback fade: creep used to cliff off whole at the -0.1 m/s
+  // gear flip. Accel across the flip on a 6% grade is now
+  // continuous, fades through the band, and is gone by -1.0 m/s;
+  // manual and ped hold still get no creep in the band.
+  const rollbackAccel = (speed, input = {}) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: input._fuel ?? 30 });
+    v.speed = speed; v.gear = speed < -0.1 ? -1 : 1; v.creepRamp = 1;
+    stepVehicle(v, { grade: 0.06, ...input }, 1 / 60);
+    return v.accel;
+  };
+  assert.ok(Math.abs(rollbackAccel(-0.09) - rollbackAccel(-0.11)) < 0.02,
+    'no accel cliff at the -0.1 m/s gear flip');
+  // Exact fade shape (differential vs fully faded at -1.2 m/s):
+  // pins the band endpoints and slope, not just its existence.
+  for (const [speed, expect] of [[-0.19, 0.342], [-0.55, 0.190],
+      [-0.95, 0.021]]) {
+    assert.ok(Math.abs(rollbackAccel(speed) - rollbackAccel(-1.2) -
+      expect) < 0.01, `fade at ${speed} m/s`);
+  }
+  assert.ok(Math.abs(rollbackAccel(-1.0) - rollbackAccel(-1.2)) < 0.02,
+    'creep fully faded by -1.0 m/s');
+  // Natural crossing sweep: no relocated cliff anywhere in band.
+  const sweep = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
+  sweep.speed = -0.05; sweep.gear = 1; sweep.creepRamp = 1;
+  let prevSweepAccel = null, maxJump = 0;
+  for (let i = 0; i < 600 && sweep.speed > -1.2; i++) {
+    stepVehicle(sweep, { grade: 0.06 }, 1 / 60);
+    if (prevSweepAccel !== null)
+      maxJump = Math.max(maxJump, Math.abs(sweep.accel - prevSweepAccel));
+    prevSweepAccel = sweep.accel;
+  }
+  assert.ok(maxJump < 0.01, `no accel cliff in band, max ${maxJump}`);
+  // Every gate still kills creep inside the band (differential
+  // form, so brake-hold masking cannot hide a leak).
+  for (const [name, input] of [['throttle', { throttle: 0.5 }],
+      ['reverse', { reverse: 0.5 }], ['brake', { brake: 0.5 }],
+      ['handbrake', { handbrake: true }], ['manual', { manual: true }],
+      ['ped hold', { creepHold: true }], ['empty tank', { _fuel: 0 }]]) {
+    assert.ok(Math.abs(rollbackAccel(-0.55, input) -
+      rollbackAccel(-1.2, input)) < 0.02, `${name} gets no rollback creep`);
+  }
   // Ramp resets on any interruption, not decays: one ped-hold frame
   // after full engagement leaves the next release at frame zero.
   const flicker310 = createVehicle(TAXI, { power_factor: 1 }, { fuelLiters: 30 });
