@@ -1094,3 +1094,29 @@ export function nextAutoQuality(state = {}, frameMs = 0) {
   }
   return out(quality, false, slowMs > 0 ? 'accumulating' : 'fast');
 }
+
+/** Impact damage from the velocity component that actually closes
+ *  the gap, not total speed (ghost hit 3%, Touha seq1869: damage with
+ *  no clear obstacle). The host used to charge |speed| * 0.7 for any
+ *  wall/bollard/median contact whose into-component exceeded
+ *  0.01 m/s, so a near-parallel graze at 4.3 m/s dealt exactly 3.0%
+ *  plus a crash toast for an obstacle barely touched; and traffic
+ *  hits charged clamp(2 + |player| + 0.5 * traffic, 3, 12) gated on
+ *  either absolute speed > 3, so same-direction side overlap from
+ *  OBB padding (~5-6 cm/side) at road speed was a full crash, while
+ *  that formula can never deal exactly 3 from 0 (minimum ~3.5).
+ *  Head-on numbers are preserved: wall into = speed, traffic closing
+ *  = sum of approach speeds. A graze (into/closing <= 1.2-1.5 m/s)
+ *  separates with no damage and no crash event. */
+export function wallImpactDamage(intoMs) {
+  const into = finite(intoMs);
+  return into > 1.2 ? clamp(into * 0.7, 0, 100) : 0;
+}
+export function trafficImpactDamage(closingMs) {
+  const closing = finite(closingMs);
+  if (closing <= 1.5) return { player: 0, traffic: 0 };
+  return {
+    player: clamp(closing * 0.9, 0, 12),
+    traffic: clamp(2 + closing * 1.2, 0, 18),
+  };
+}
