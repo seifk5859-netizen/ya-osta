@@ -2316,3 +2316,85 @@ test('droop depth: grade, load, wear, heat and weak fuel deepen it', () => {
   assert.ok(Math.abs(flat.v.speed * 3.6 - 2.63) < 0.05,
     `physics untouched ${flat.v.speed * 3.6}`);
 });
+
+test('reverse engagement droop: light S dips, firm S owns rpm', () => {
+  // Selecting R loads the engine like selecting D, but the S
+  // pedal used to jump rpm straight to its floor in one
+  // substep (S 0.02 -> 928, S 0.05 -> 970, never a dip), so
+  // parking sounded like a rev, not an engagement. The edge
+  // is the reverse latch still clear when S lands near rest.
+  const trace = (press, opts = {}, pf = 1, hold = { brake: 0.8 }) => {
+    const v = createVehicle(TAXI, { power_factor: pf },
+      { fuelLiters: 36, engineTempC: 90, ...opts });
+    for (let i = 0; i < 180; i++) stepVehicle(v, hold, 1 / 60);
+    let min = Infinity, minT = 0;
+    for (let i = 0; i < 180; i++) {
+      stepVehicle(v, press, 1 / 60);
+      if (v.rpm < min) { min = v.rpm; minT = (i + 1) / 60; }
+    }
+    return { v, min, minT };
+  };
+  const light = trace({ reverse: 0.02 });
+  assert.ok(light.min >= 800 && light.min <= 850,
+    `light S dips under idle: ${light.min}`);
+  assert.ok(light.minT > 0.1 && light.minT < 0.35,
+    `dip timing ${light.minT}`);
+  assert.equal(light.v.rpm, 928, 'recovers to the S floor');
+  assert.equal(light.v.speed, 0, 'physics untouched: still held');
+  const mid = trace({ reverse: 0.05 });
+  assert.ok(mid.min > light.min && mid.min < 900,
+    `firmer press, shallower dip under idle: ${mid.min}`);
+  assert.equal(mid.v.rpm, 970, 'recovers to its floor');
+  // By S 0.25 the pedal owns rpm, as a throttle launch owns
+  // D's droop; the pre-existing reverse 0.3 case is unchanged.
+  assert.ok(trace({ reverse: 0.3 }).min >= 900, 'firm S no droop');
+  assert.ok(trace({ reverse: 1 }).min >= 2000, 'full S no droop');
+  // Grade sign flips for reverse: reversing uphill (nose
+  // downhill, grade -5%) deepens, reversing downhill shallows.
+  const up = trace({ reverse: 0.05, grade: -0.05 }, {}, 1,
+    { brake: 0.8, grade: -0.05 });
+  const down = trace({ reverse: 0.05, grade: 0.05 }, {}, 1,
+    { brake: 0.8, grade: 0.05 });
+  assert.ok(up.min < mid.min - 5, `reverse uphill deepens ${up.min}`);
+  assert.ok(down.min > mid.min + 5, `reverse downhill shallows ${down.min}`);
+  assert.ok(trace({ reverse: 0.05, grade: -0.05 }, { wear: 1 }, 1,
+    { brake: 0.8, grade: -0.05 }).min < up.min - 5, 'wear deepens');
+  assert.ok(trace({ reverse: 0.05, grade: -0.05 }, {}, 0.5,
+    { brake: 0.8, grade: -0.05 }).min < up.min - 8,
+    'weak fuel deepens');
+  // Manual reverse is clutch slip, still open: no droop.
+  assert.equal(trace({ reverse: 0.05, manual: true }).min, 970,
+    'manual no reverse droop');
+  // Rolling forward, S is braking, not an engagement.
+  const roll = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36, engineTempC: 90 });
+  for (let i = 0; i < 180; i++) stepVehicle(roll, { throttle: 0.4 }, 1 / 60);
+  let rollMin = Infinity;
+  for (let i = 0; i < 60; i++) {
+    stepVehicle(roll, { reverse: 0.05 }, 1 / 60);
+    rollMin = Math.min(rollMin, roll.rpm);
+  }
+  assert.ok(rollMin >= 900, `S while rolling is braking: ${rollMin}`);
+  // Release cancels; a fresh press after stopping dips again.
+  const again = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36, engineTempC: 90 });
+  for (let i = 0; i < 180; i++) stepVehicle(again, { brake: 0.8 }, 1 / 60);
+  for (let i = 0; i < 30; i++) stepVehicle(again, { reverse: 0.05 }, 1 / 60);
+  for (let i = 0; i < 60; i++) stepVehicle(again, { brake: 0.8 }, 1 / 60);
+  assert.equal(again.revDroopS, 0, 'release cancels the timer');
+  let min2 = Infinity;
+  for (let i = 0; i < 30; i++) {
+    stepVehicle(again, { reverse: 0.05 }, 1 / 60);
+    min2 = Math.min(min2, again.rpm);
+  }
+  assert.ok(min2 < 900, `fresh engagement dips again: ${min2}`);
+  // Corrupt timer sanitizes, never NaN rpm.
+  for (const bad of [NaN, Infinity, -5, undefined]) {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36, engineTempC: 90 });
+    v.revDroopS = bad; v.reverseEngaged = true;
+    for (let i = 0; i < 60; i++) stepVehicle(v, { reverse: 0.05 }, 1 / 60);
+    assert.ok(Number.isFinite(v.rpm) && v.rpm >= 700,
+      `corrupt revDroopS ${bad} bounded ${v.rpm}`);
+  }
+});
