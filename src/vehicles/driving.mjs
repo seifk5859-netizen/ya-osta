@@ -284,8 +284,27 @@ function substep(v, input, dt) {
   // fuel, heat and wear, so an overheated worn engine reversed at full
   // power while forward drive was cut to 45%. Idle creep is the exception
   // below: its governor divides by the fuel factor instead.
+  // Heat derate is graduated, not the overheated flag's switch
+  // (this slice): pedal power used to halve-plus in one substep
+  // at temp > 115, so a full-throttle launch read 9.73 km/h
+  // after 1 s starting at 114.5C but 4.24 starting at 115C,
+  // 93.7 vs 56.4 after 10 s, and throttle 0.6 on an 8% grade
+  // climbed to 28.3 km/h from 114C yet sat pinned at 0 from
+  // 114.5C, cooking hotter with no airflow — half a degree
+  // decided whether the car could move at all. Creep health
+  // below already bites continuously from 110C; pedal power
+  // now does the same, linearly to the old 0.45 floor at
+  // 130C: the factor itself is 1 at/below 110C and 0.45
+  // at/above 130C exactly as before, trajectories that cross
+  // the band derate and recover gradually instead of
+  // switching, and start-temperature sweeps are monotonic. The
+  // overheated flag stays the > 115 dashboard warning; it no
+  // longer switches the drivetrain. NaN temp sanitizes to
+  // healthy, +Inf to the floor, matching creepHealth.
+  const heatFactor = 1 - 0.55 *
+    clamp((clampOr(v.engineTempC, 40, 130, 90) - 110) / 20, 0, 1);
   const powerFactors = clamp(v.fuelSpec.power_factor, 0.5, 1.2) *
-    (v.overheated ? 0.45 : 1) * (1 - v.wear * 0.25);
+    heatFactor * (1 - v.wear * 0.25);
   const powerW = p.power_hp * HP_W * powerFactors;
   const gripAccel = p.grip * G;
   const brakeMps2 = p.brake_mps2 * (p.mass_kg / effMass);
