@@ -2151,7 +2151,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
-  let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busStopEndQuadBoxes = 0, busPassengers = 0, busNameBoards = 0, busStopBraceQuadBoxes = 0; // مواقف (bb/bd)؛ dd دعامات سقف quads
+  let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busStopEndQuadBoxes = 0, busPassengers = 0, busNameBoards = 0, busStopBraceQuadBoxes = 0, busStopApproachFlags = 0; // مواقف (bb/bd)؛ dd دعامات؛ dh علم اقتراب
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0, speedBumpBuriedEnds = 0; // مطبات (bi) + وجوه نهايات مدفونة محذوفة (cg)
   let bumpSigns = 0, bumpSignBoxes = 0, bumpSignQuadBoxes = 0; // لافتات مطب (bj/ce)
@@ -6894,7 +6894,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     // معتم ولا تصلها كاميرا؛ حذفها -300 مثلث chunk/Low
     // بصفر تغيير مرئي (كقاعدة لافتة المطب 19:45).
     for (const u of [-2.28, 2.28]) {
-      B(u, .35, .86, .07, .06, .62, steel); // مسند ذراع
+      // dh تمويل مدفون: وجه نهاية مسند الذراع الخلفي (v=.66)
+      // خلف ظهر المقعد (v=.59..65) ومحجوب من الخلف بزجاج
+      // الظهر المعتم (v=.715..765) فلا يصله نظر؛ BS بـdropBack
+      // (أمامي+طرفان+سطح، 8 بدل 10): 60 مسندًا = -120 تموّل
+      // علم اقتراب الموقف +60 وصافي -60. الثمن المعلن كسوابق
+      // BS: خامة فتحات وحجب Low 170م بدل trim، وطرف 1سم خلف
+      // ظهر المقعد بلا غطاء نهاية (محجوب بالزجاج من الخلف).
+      BS(u, .35, .86, .07, .06, .62, steel, true); // مسند ذراع
       BS(u, .14, .72, .06, .34, .06, steel); // دعامة سطحها .89 منطبق على سطح المسند وبصمتها داخله (22:45 مدفون، يزول z-fighting)
     }
     for (const y of [.82, 1.08])
@@ -6902,6 +6909,24 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     BS(1.9, .68, 1.5, 1.5, 1.5, .04, new THREE.Color(st.adColor), true); // إعلان؛ ظهره v=.70 محجوب بزجاج الظهر v=.715..765 فمحذوف (cd مدفون -60)
     BS(-3.6, -.74, 1.5, .07, 3.0, .07, steel); // عمود اليافطة؛ co: سطحه 3.0 داخل جسم اليافطة y2.54-3.16 فمحذوف -2x30=-60 (شريطا 1سم على جانبي سمك اليافطة خسارة معلنة من فوق)
     B(-3.6, -.74, 2.85, .62, .62, .05, new THREE.Color(0x1565c0)); // يافطة زرقاء
+    // dh علم اقتراب الموقف: راية مدببة بلون الخط (أحمر رئيسي/
+    // أزرق عرضي/أخضر كورنيش) على عمود اليافطة عند طرف
+    // الاقتراب u=-3.6، ممتدة .96م ناحية الطريق (v=-.70..-1.66
+    // فطرفها 7.94م من محور الطريق، فوق الرصيف لا الأسفلت)
+    // وارتفاعها 2.02..2.50م فوق راس المشاة وتحت اليافطة
+    // (2.54..3.16)، وجهها ناحية الاقتراب (-u) فتُقرأ من
+    // العربية الجاية قبل المظلة. quad واحد/موقف بمثلثين في
+    // openingQuads القائم: 30x2=+60 وصفر draws، مموّل بمساند
+    // الذراع فوق -120 فالصافي -60. عيب معلن: وجه واحد فلا
+    // تُرى من جهة المغادرة (+u)، وبلا نص/سهم (لون الخط فقط).
+    { const fc = new THREE.Color(st.boardColor);
+      const FW = (uu, vv, yy) => st.axis === 'v'
+        ? [st.x + st.side * vv, yy, st.z + uu]
+        : [st.x + uu, yy, st.z + st.side * vv];
+      openingQuads.push([FW(-3.6, -.70, 2.02), FW(-3.6, -1.66, 2.14),
+        FW(-3.6, -1.66, 2.38), FW(-3.6, -.70, 2.50),
+        [fc.r, fc.g, fc.b], st.axis === 'v' ? [0, 0, -1] : [-1, 0, 0]]);
+      busStopApproachFlags++; }
     // لوحة اسم المحطة (bd) على حافة السقف الأمامية: بيضاء
     // بشريط بلون الخط (رئيسي أحمر/عرضي أزرق/كورنيش أخضر)
     // وشرطات داكنة كحروف، تُقرأ من الطريق.
@@ -7675,7 +7700,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes,
-    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4, busPassengers, busNameBoards,
+    busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 + busStopApproachFlags * 2, busStopApproachFlags, busPassengers, busNameBoards,
     roadStuds, roadStudTris: roadStuds * 10,
     speedBumps, speedBumpModules, speedBumpBuriedEnds,
     speedBumpTris: speedBumpModules * 20 - speedBumpBuriedEnds * 2, // cg: -416 وجوه نهايات مدفونة
