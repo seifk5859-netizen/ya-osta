@@ -618,11 +618,35 @@ export const FIXING_MOUTH_ENTRY_EDGE_OUT = 0.10;
    مفتوحان، وفجوة موجبة فلا تعشيق ولا تلامس. */
 export const FIXING_TORSO_YAW = 0.109;
 export const FIXING_TORSO_YAW_BUILD_SLOPE = 0.18;
-export const FIXING_TORSO_YAW_CAP = 0.15;
+export const FIXING_TORSO_YAW_CAP = 0.17; // r332 كان 0.15 يقصّ صيغة النحيف 0.170
 export const FIXING_TORSO_YAW_SPINE_FRAC = 0.4;
 export const FIXING_TORSO_YAW_T0 = 3.90;
 export const FIXING_TORSO_YAW_T1 = 4.12;
 export const FIXING_TORSO_YAW_EDGE = 0.08;
+/* r332/shahd-0512 (نقد توحة seq1675؛ مراجعات 12):
+   سقف r331 ‏0.15 كان يقصّ صيغة النحيف 0.7
+   (0.109+0.18*0.34=0.170) فأرضية التغطية عنده
+   88.9 وقلب خروجه 19/50؛ رُفع السقف إلى 0.17
+   فالنحيف وحده يتغير وبقية البنى ثابتة بتًّا
+   (0.85 صيغتها 0.143 تحت السقفين). وثمن r331
+   المعلن يُعالج بنفس الغلاف: تعويض نظر 75%
+   موزع neck ‏0.225/head ‏0.525 سالبًا (كامل 100%
+   يقرأ مقفلًا ويقصّ الياقة، و50% يترك مسح نظر
+   ~2.8 درجة)، وذراع يسرى upperArmL.y موجب
+   +1.2*torsoYaw لا سالب — أويلرها المخبوز
+   (3.27,2.07,-5.04) يقلب المحور فالسالب ضاعف
+   إزاحة اليد مقاسًا 56->102مم والموجب أعادها
+   56->1مم عند البطل 4.05ث. كثيف 521: تغطية
+   النحيف 88.9->90.4 وقلب خروجه 19->27/50،
+   بقية البنى والذروات وjump50 والهبوط ثابتة.
+   ثمن معلن: باقي نظر ~1.6 درجة بطل، ويد يسرى
+   نازلة -19مم من إزاحة الكتف نفسه، وقصّ ياقة
+   وخلوص يد بصريًا مفتوحان، وفجوة موجبة فلا
+   تعشيق ولا تلامس. قناع يستبعد neck/head أو
+   upperArmL يترك التعويض كقصد مستدعٍ. */
+export const FIXING_TORSO_YAW_NECK_FRAC = 0.225;
+export const FIXING_TORSO_YAW_HEAD_FRAC = 0.525;
+export const FIXING_TORSO_YAW_ARM_L_FRAC = 1.2;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -861,6 +885,12 @@ export function poseClip(person, name, t = 0, opts = {}) {
         target += FIXING_TORSO_YAW_SPINE_FRAC * torsoYaw; // r331
       if (torsoYaw && k === 1 && CLIP_BONES[i] === 'chest')
         target += (1 - FIXING_TORSO_YAW_SPINE_FRAC) * torsoYaw; // r331
+      if (torsoYaw && k === 1 && CLIP_BONES[i] === 'neck')
+        target -= FIXING_TORSO_YAW_NECK_FRAC * torsoYaw; // r332
+      if (torsoYaw && k === 1 && CLIP_BONES[i] === 'head')
+        target -= FIXING_TORSO_YAW_HEAD_FRAC * torsoYaw; // r332
+      if (torsoYaw && k === 1 && CLIP_BONES[i] === 'upperArmL')
+        target += FIXING_TORSO_YAW_ARM_L_FRAC * torsoYaw; // r332 موجب (أعلاه)
       if (mouthCorr && k === 1 && CLIP_BONES[i] === 'upperArmR')
         target += mouthCorr; // r275/r277: مركز فتحة الفك نحو الصامولة
       if (mouthLift && k === 0 && CLIP_BONES[i] === 'forearmR')
