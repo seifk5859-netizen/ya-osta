@@ -923,15 +923,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     stripDoors.filter(o => o.floor >= 2).length);
   assert.equal(city.stats.busStopSideQuadBoxes, 1710); // dh: +60 مسند ذراع بلا وجه نهاية خلفي مدفون
   assert.equal(city.stats.busStopEndQuadBoxes, 510); // de: +150 قائمة إطار ظهر بلا سطح
-  // dh: علم اقتراب بلون الخط على عمود يافطة كل موقف (quad
-  // بمثلثين وجهه ناحية الاقتراب) +60 مموّل بمساند الذراع
-  // -120 فصافي chunk -60 والهامش 84->144 تحت سقف 121000
-  // الثابت وصفر draws جديدة
+  // di: علم اقتراب مزدوج الوجه أكبر (1.30م ناحية الطريق،
+  // ارتفاع .58م) بشريط أبيض على وجه الاقتراب ووجه مغادرة
+  // كامل بلون الخط: 3 quads/موقف = 180 مثلثًا بدل 60
+  // فالصافي +120 من هامش dh، وchunk 120856->120976 بهامش
+  // 24 تحت سقف 121000 الثابت وصفر draws وبلا حذف هندسة
   assert.equal(city.stats.busStopApproachFlags, 30);
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1710 * 2 - 510 * 4 + 30 * 2);
-  assert.equal(city.stats.chunkTris, 120856,
-    'dh: 120916-120+60 صافي -60 بهامش 144');
+    city.stats.busStopBoxes * 10 - 1710 * 2 - 510 * 4 + 30 * 6);
+  assert.equal(city.stats.chunkTris, 120976,
+    'di: 120856+120 بهامش 24');
   assert.equal(city.stats.drawCalls, 61);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
