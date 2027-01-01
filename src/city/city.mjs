@@ -466,6 +466,30 @@ export function planAllStreetCurbs() {
   return blocks;
 }
 
+// أسهم اتجاه ضخمة على الأسفلت (dr): البردورة مدهونة أصلًا
+// أبيض/أسود وأصفر/أسود في كل المدينة (ba/bq)، فأكبر تفصيلة
+// سطح طريق غائبة هي سهم الاتجاه. سهم أبيض 6م (ساق 3.6م
+// بعرض .55م + رأس 2.4م بعرض 2.4م) في الحارة الداخلية اليمنى
+// قبل كل تقاطع على الرئيسيين x=0 وz=60 (رأسه على 11م من
+// مركز التقاطع فبره صندوقه والزبرا، وذيله 17م) + سهم دخول
+// عند كل مدخل مدينة، فتُقرأ اتجاهات السير من العربية قبل
+// التقاطع كما في شوارع مصر الحقيقية. 22 سهمًا، نقية بلا rnd
+// وبلا مصدّمات (دهان مسطح y=.02 فوق الأسفلت).
+export function planRoadArrows() {
+  const arrows = [];
+  for (const av of [{ axis: 'v', road: 0 }, { axis: 'h', road: 60 }]) {
+    for (const c of [-120, -60, 0, 60, 120])
+      for (const dir of [1, -1])
+        arrows.push({ axis: av.axis, road: av.road, dir,
+          tip: c - dir * 11, lane: (av.axis === 'v' ? -dir : dir) * 1.75, len: 6, headW: 2.4 }); // حارة يمين اتجاه السير
+    if (av.axis === 'v') for (const dir of [1, -1]) // مدخلا الرئيسي الرأسي فقط (هامش مثلثات)
+      arrows.push({ axis: av.axis, road: av.road, dir,
+        tip: -dir * (CITY_SIZE / 2 - 14), lane: (av.axis === 'v' ? -dir : dir) * 1.75,
+        len: 6, headW: 2.4 });
+  }
+  return arrows;
+}
+
 // عواكس طريق بارزة cat's eyes (bh): على خطوط حارات الشارع
 // الرئيسي x=0 والعرضي z=60 كل 7.5م، بره صناديق التقاطعات
 // والزبرا (|along-مركز|>=10م). خمسة خطوط بعرض الطريق 14م:
@@ -2162,6 +2186,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
   let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
+  let roadArrows = 0; // أسهم اتجاه الأسفلت (dr)
   let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busStopEndQuadBoxes = 0, busStopFbQuadBoxes = 0, busPassengers = 0, busNameBoards = 0, busStopBraceQuadBoxes = 0, busStopApproachFlags = 0; // مواقف (bb/bd)؛ dd دعامات؛ dh علم اقتراب
   let roadStuds = 0; // عواكس طريق (bh)
   let speedBumps = 0, speedBumpModules = 0, speedBumpBuriedEnds = 0; // مطبات (bi) + وجوه نهايات مدفونة محذوفة (cg)
@@ -6023,13 +6048,13 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // دافئ والأصفر/الأسود المسطح القديم اتشال فلا طبقتين متنافستين.
   for (const b of planAllStreetCurbs()) {
     const base = b.kind === 'ramp' ? 0xb8ab90
-      : b.paint === 'white' ? 0xf4efe2 : b.paint === 'yellow' ? 0xf7b500 : 0x23262a;
+      : b.paint === 'white' ? 0xffffff : b.paint === 'yellow' ? 0xffc400 : 0x101214; // dr: تباين دهان أعلى يُقرأ من العربية، صفر مثلثات
     // المنحدرات بلون خرساني موحّد: منحدرا الركن (رأسي/أفقي)
     // يتداخلان في مربع 28سم عند كل ركن، فتوحيد اللون يجعل
     // التداخل غير مرئي بدل وميض وجهين بلونين.
     const col = new THREE.Color(base);
     if (b.kind !== 'ramp')
-      col.multiplyScalar(.92 + hash01((b.axis === 'h' ? b.x : b.z) * 10 + b.side + (b.center || 0)) * .08);
+      col.multiplyScalar(.96 + hash01((b.axis === 'h' ? b.x : b.z) * 10 + b.side + (b.center || 0)) * .04); // dr: استهلاك أخف
     if (b.kind === 'ramp') { // منحدر تقاطع: عدّ مخطط فقط، بلا هندسة
       // 16:45: صندوق المنحدر (قمته .12م) بصمته كاملة فوق بلاطة
       // الرصيف (46x46م، سطحها .18م) في الـ240 كلهم، فهو مدفون
@@ -6067,6 +6092,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks++;
   }
 
+
+  // أسهم الاتجاه (dr) في خلية الفتحات القائمة: ساق quad +
+  // رأس مثلث (quad منحل) = 4 مثلثات/سهم، صفر draw calls،
+  // أبيض مستهلك خفيف y=.02 فوق الأسفلت فلا وميض معه.
+  for (const a of planRoadArrows()) {
+    const P = (along, off) => a.axis === 'v'
+      ? [a.road + off, .02, along] : [along, .02, a.road + off];
+    const tip = a.tip, hb = tip - a.dir * 2.4, tail = tip - a.dir * a.len;
+    const cc = [.96, .95, .92];
+    openingQuads.push(
+      [P(tail, a.lane - .275), P(tail, a.lane + .275),
+       P(hb, a.lane + .275), P(hb, a.lane - .275), cc, [0, 1, 0]],
+      [P(tip, a.lane), P(hb, a.lane - a.headW / 2),
+       P(hb, a.lane + a.headW / 2), P(hb, a.lane + a.headW / 2),
+       cc, [0, 1, 0]]);
+    roadArrows++;
+  }
 
   // عواكس الطريق في trim القائم: صندوق معيني بارز لكل عاكس
   // بلون خطه، صفر draw calls جديدة و10 مثلثات/عاكس.
@@ -7949,6 +7991,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
     curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
+    roadArrows, roadArrowTris: roadArrows * 4, // dr: 22 سهمًا x4
     busStops, busStopBoxes, busStopSideQuadBoxes, busStopEndQuadBoxes, busStopFbQuadBoxes,
     busStopTris: busStopBoxes * 10 - busStopSideQuadBoxes * 2 - busStopEndQuadBoxes * 4 - busStopFbQuadBoxes * 2 + busStopApproachFlags * 8 + busPoleCapQuads * 2, busPoleCapQuads, busStopApproachFlags, busPassengers, busNameBoards, busPoleSignFaces,
     busPoleSignW: 1.60, busPoleSignH: 1.30, busRoutePanelW: 1.52, busRoutePanelH: .888, busNameBandW: 1.52, busNameBandH: .212, busPoleCapY: 3.98, busPoleCapW: .24, busPoleCapD: .16, busPoleCapUndersideY: 3.93, busPoleCapSkirtH: .05, busSignRoofGap: .15, busNameGlyphH: .188, busDestStripH: .132, busDestTextH: .096, // dq: وجهة مستقلة1520x132مم نصها96مم (48px في منطقة760x66) بدل48.75/44.7، اسم212مم بحروف187.5مم، خط888مم
