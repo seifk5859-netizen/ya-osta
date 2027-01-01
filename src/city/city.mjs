@@ -6239,15 +6239,23 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // القوائم تحت، فchunkTris 120976+320-480=120816
   // بهامش 184 تحت سقف 121000 الثابت بلا رفعه، draws 61.
   const parkedLampBandY = [.535, .75], parkedSurroundY = [.32, .535];
-  // cx: شريط الفوانيس بقى عدسة بارزة 5سم لبره (وشه عند
-  // a=+-2.165 بدل +-2.115) بحواف رجوع علوية/سفلية/جانبية
-  // داكنة تصله بالجسم فتُقرأ هيكل فانوس من الجنب/فوق لا
-  // خط مرسوم. 8 quads رجوع/عربية = +16 مثلثًا x40 = +640،
-  // مموّلة -600 من احتياطي cw المدفون تحت (نهايات قضبان
-  // إطار زجاج ظهر المواقف -360 + عارضة الزجاج الجانبي
-  // الوسطى -240) فchunkTris 120816+640-600=120856 بهامش
-  // 144 تحت سقف 121000 الثابت بلا رفعه، draws ثابتة 61.
-  const parkedLampFaceA = 2.165;
+  // cx: شريط الفوانيس بقى عدسة بارزة بحواف رجوع علوية/
+  // سفلية/جانبية تصله بالجسم فتُقرأ هيكل فانوس من الجنب/
+  // فوق لا خط مرسوم. 8 quads رجوع/عربية = +16 مثلثًا
+  // x40 = +640، مموّلة -600 من احتياطي cw المدفون تحت
+  // (نهايات قضبان إطار زجاج ظهر المواقف -360 + عارضة
+  // الزجاج الجانبي الوسطى -240) فchunkTris
+  // 120816+640-600=120856 بهامش 144 تحت سقف 121000
+  // الثابت بلا رفعه، draws ثابتة 61.
+  // cy (نقد توحة seq1652: بروز 5سم غير واقعي): الوش
+  // رجع من a=+-2.165 إلى +-2.145 فالبروز عن وش اللوحة
+  // +-2.115 بقى 3سم بدل 5، وحواف الرجوع قصرت معاه
+  // واتلونت بلون جسم كل عربية (علوي pc كالمحيط السفلي،
+  // جانبي/سفلي bc*0.8) بدل الداكن الموحد — ألوان رؤوس
+  // في openingQuads القائم فصفر مثلثات وdraws جديدة،
+  // وchunkTris ثابت 120856. الوش بقى ورا لوحة الأرقام
+  // a=+-2.16 وحافة الإكصدام +-2.155 كالعربيات الحقيقية.
+  const parkedLampFaceA = 2.145;
   const parkedRearLampUv = [2 / 256, 244 / 256, 62 / 256, 253 / 256];
   const parkedFrontLampUv = [2 / 256, 222 / 256, 62 / 256, 231 / 256];
   const parkedRearSurroundUv = [2 / 256, 235 / 256, 62 / 256, 244 / 256];
@@ -6315,7 +6323,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
          P(-2.115, -parkedPanelW / 2, parkedSurroundY[1]),
          pc, pn]);
       openingQuads[openingQuads.length - 1].uv = parkedRearSurroundUv;
-      openingQuads.push( // cx: وش فوانيس خلفية بارز 5سم غير مصبوغ
+      openingQuads.push( // cx: وش فوانيس خلفية بارز 3سم غير مصبوغ
         [P(-parkedLampFaceA, -parkedPanelW / 2, parkedLampBandY[0]),
          P(-parkedLampFaceA, parkedPanelW / 2, parkedLampBandY[0]),
          P(-parkedLampFaceA, parkedPanelW / 2, parkedLampBandY[1]),
@@ -6324,8 +6332,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       openingQuads[openingQuads.length - 1].uv = parkedRearLampUv;
       { // cx: حواف رجوع هيكل الفانوس الخلفي (علوي/سفلي/جانبان)
         const hw = parkedPanelW / 2, y0 = parkedLampBandY[0],
-          y1 = parkedLampBandY[1], top = [.13, .14, .16],
-          dark = [.07, .08, .09];
+          y1 = parkedLampBandY[1], top = pc,
+          dark = bc.map(c => c * .8); // cy: بلون الجسم
         openingQuads.push(
           [P(-2.115, hw, y1), P(-parkedLampFaceA, hw, y1),
            P(-parkedLampFaceA, -hw, y1), P(-2.115, -hw, y1), top, [0, 1, 0]],
@@ -6354,7 +6362,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
          P(2.115, parkedPanelW / 2, parkedSurroundY[1]),
          pc, v ? [0, 0, car.dir] : [car.dir, 0, 0]]);
       openingQuads[openingQuads.length - 1].uv = parkedFrontSurroundUv;
-      openingQuads.push( // cx: وش كشافات/إشارات بارز 5سم غير مصبوغ
+      openingQuads.push( // cx: وش كشافات/إشارات بارز 3سم غير مصبوغ
         [P(parkedLampFaceA, parkedPanelW / 2, parkedLampBandY[0]),
          P(parkedLampFaceA, -parkedPanelW / 2, parkedLampBandY[0]),
          P(parkedLampFaceA, -parkedPanelW / 2, parkedLampBandY[1]),
@@ -6363,8 +6371,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       openingQuads[openingQuads.length - 1].uv = parkedFrontLampUv;
       { // cx: حواف رجوع هيكل الكشافات (علوي/سفلي/جانبان)
         const hw = parkedPanelW / 2, y0 = parkedLampBandY[0],
-          y1 = parkedLampBandY[1], top = [.13, .14, .16],
-          dark = [.07, .08, .09];
+          y1 = parkedLampBandY[1], top = pc,
+          dark = bc.map(c => c * .8); // cy: بلون الجسم
         openingQuads.push(
           [P(2.115, -hw, y1), P(parkedLampFaceA, -hw, y1),
            P(parkedLampFaceA, hw, y1), P(2.115, hw, y1), top, [0, 1, 0]],
