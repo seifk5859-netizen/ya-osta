@@ -1182,8 +1182,22 @@ function substep(v, input, dt) {
   // strength uses, and weak fuel. Healthy flat is unchanged
   // at 110; the 150 cap is the top of the real band, so a
   // sick loaded car on a ramp dips deepest without reading
-  // as a stall. Still open: one base amplitude for every
-  // class (a diesel microbus droops less).
+  // as a stall.
+  // Per-class base (this slice): the 110 was every class's
+  // base, so a 15 hp delivery bike and a 300 hp truck both
+  // dipped exactly 805 engaging D — the needle could not
+  // tell a small petrol taxi from a big diesel taking the
+  // converter load. The base now lives in the spec
+  // (data/vehicles.json physics.idle_droop_rpm, the single
+  // source): taxi 110 unchanged, microbus 85, bus 65,
+  // truck 60 — bigger idle torque reserve, shallower dip —
+  // and the delivery bike declares 0, no converter to load
+  // the engine (its engagement is clutch slip, still open
+  // with manual). A spec without the field (the host's
+  // fallback taxi mirror) keeps the old 110; corrupt values
+  // sanitize into 0..150, so no spec can dip past the cap
+  // or invent rpm. Grade/load/health/fuel scaling and the
+  // 150 cap ride on top unchanged, for D and R alike.
   // Reverse droop (this slice, timer above) reads the same
   // amplitude with the grade sign flipped — reversing up a
   // grade is nose-downhill here, and that is the direction
@@ -1196,7 +1210,8 @@ function substep(v, input, dt) {
   const droopHealth = (1 - 0.35 *
       clamp((clampOr(v.engineTempC, 40, 130, 90) - 110) / 20, 0, 1)) *
     (1 - clamp01(v.wear) * 0.25);
-  const droopAmpFor = (g) => Math.min(150, 110 * (1 +
+  const droopBase = clampOr(p.idle_droop_rpm, 0, 150, 110);
+  const droopAmpFor = (g) => Math.min(150, droopBase * (1 +
     0.15 * clamp(g / 0.05, -1, 1) +
     0.15 * clamp(g / 0.05, 0, 1) *
       clamp01(v.loadKg / p.mass_kg) +
