@@ -932,13 +932,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.busStopFbQuadBoxes, 30); // dn: زجاج ظهر أمامي+خلفي (سطحه مدفون تحت العارضة/السقف)
   assert.equal(city.stats.busStopTris,
     city.stats.busStopBoxes * 10 - 1650 * 2 - 540 * 4 - 30 * 2 + 30 * 8); // dn: غطاء قمة العمود +60 وسطح زجاج الظهر المدفون -60
-  assert.equal(city.stats.busPoleSignW, 1.40); // dn seq1803: يافطة أكبر
-  assert.equal(city.stats.busPoleSignH, 1.16);
-  assert.equal(city.stats.busRoutePanelW, 1.32); // لوحة خط وشريط اسم بعرض واحد 1320مم
+  assert.equal(city.stats.busPoleSignW, 1.60); // do seq1811
+  assert.equal(city.stats.busPoleSignH, 1.30);
+  assert.equal(city.stats.busRoutePanelW, 1.52); // do: لوحة خط وشريط اسم 1520مم
   assert.equal(city.stats.busNameBandW, city.stats.busRoutePanelW);
-  assert.equal(city.stats.busRoutePanelH, .792);
-  assert.equal(city.stats.busNameBandH, .202);
-  assert.equal(city.stats.busPoleCapY, 3.85); // غطاء أزرق يقفل قمة العمود فوق اليافطة 3.72
+  assert.equal(city.stats.busRoutePanelH, .912);
+  assert.equal(city.stats.busNameBandH, .260);
+  assert.equal(city.stats.busSignRoofGap, .15); // do: فجوة150مم عن ركن السقف (كانت ركوب300مم)
+  assert.equal(city.stats.busNameGlyphH, .187); // حروف اسم18.7سم بدل14.8
+  assert.equal(city.stats.busPoleCapW, .16); assert.equal(city.stats.busPoleCapD, .08); // غطاء160x80 بروز10مم/جهة
+  assert.equal(city.stats.busPoleCapY, 3.98); // do: فوق يافطة3.86
   // dk: يافطة عمود الموقف بقت رمز أتوبيس + «موقف» على وجهيها
   // من خلية أطلس blade 7 الفاضية (60 وجهًا في signsMesh
   // +120 مثلثًا كليًا، برّه عدّ chunk كوجوه أسماء المحطات)
@@ -1520,7 +1523,7 @@ test('ركاب منتظرون ولوحات أسماء (bd): 75 راكبًا و30
   // في 12/30 عند side<0 لأنه كان يُرسم من side وحده).
   for (const s of stops) {
     const headingU = s.axis === 'v' ? -s.side : s.side;
-    assert.equal(s.approachU, -headingU * 3.6,
+    assert.equal(s.approachU, -headingU * 4.15, // do seq1811
       `approachU ${s.axis}/${s.side}`);
     assert.deepEqual(s.flagNormal,
       s.axis === 'v' ? [0, 0, -headingU] : [-headingU, 0, 0],
