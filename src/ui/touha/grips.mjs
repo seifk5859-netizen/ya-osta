@@ -369,7 +369,7 @@ export function createArmSolver(opts = {}) {
           wrist = { x: s.x + rx2 * k2, y: s.y + ry2 * k2, z: s.z + rz2 * k2 }; } }
       // قطب خام هنا: حد سرعة جهة الكوع تحت يدير الانقلاب تدريجيًا، وتمرير السابق كان يجمّده للأبد
       ikCore(s.x, s.y, s.z, sane(wrist.x, s.x), sane(wrist.y, s.y), sane(wrist.z, s.z),
-        sane(poleDir?.x, 0), sane(poleDir?.y, -1), sane(poleDir?.z, 0), arm, null, IK_TMP);
+        sane(poleDir?.x, 0), sane(poleDir?.y, 0), sane(poleDir?.z, 0) /* r319 pole جزئي في الحلال ذي الذاكرة كان يفترض أسفل فيبعد الكوع حتى 47.8مم عن solveArmIK3D */, arm, null, IK_TMP);
       const ik = buildIkResult(IK_TMP);
       wrist = { ...ik.hand }; // r65: كتف اتحرك فجأة لا يمدد الساعد حسابيًا؛ طول العظم يكسب حد السرعة
       if (elbowDir) {

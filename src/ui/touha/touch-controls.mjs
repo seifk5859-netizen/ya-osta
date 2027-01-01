@@ -529,7 +529,7 @@ export function reduceTouchEvent(state, ev = {}) {
     if (state.slideHeld[control] && !state.slideSuppressed[control]?.has(pointerId)) state.slideHeld[control].add(pointerId); /* r310 منزلق مكبوت لا يرجع لحظيًا بالانزلاق */
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
       if (prevDrag && prevDrag.base === base) { prevDrag.seq = ++state.steerSeq; prevDrag.off = Number.isFinite(prevDrag.dxLast) ? Math.max(-128, Math.min(128, prevDrag.dxLast)) : (prevDrag.value - base) * 64; prevDrag.anchorDx = 0; state.steerDrag[pointerId] = prevDrag; } // r76 سفر ميت مقصوص: غير المقصوص كان يجمّد اللفة كاملة // رجوع بعد انزلاق: أصل DOM جديد + off يحفظ القيمة بلا قفزة
-      else state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; if (state.wheel.pointer === null) state.wheel.value = 0; /* r231 انزلاق لتوجيه يلغي رجوع الطارة */
+      else state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; if (state.wheel.pointer === null) { state.wheel.value = 0; state.wheel.returning310 = false; } /* r319 ضغط توجيه مباشر أثناء رجوع الطارة كان مكتومًا ويتدرج 0.45ث بدل لفة فورية (الانزلاق وحده كان يلغي الرجوع) */ /* r231 انزلاق لتوجيه يلغي رجوع الطارة */
       state.steerPointer = pointerId; } // انزلاق داخلًا لتوجيه = كامل بلا أصل سحب
     else { if (prevDrag) (state.steerStash ??= {})[pointerId] = prevDrag; delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); } // انزلاق لدواسة يحفظ التناظري للرجوع
     state.lastSteer = state.held.left.size && state.held.right.size ? (control === 'left' ? -1 : control === 'right' ? 1 : state.lastSteer)
@@ -552,7 +552,7 @@ export function reduceTouchEvent(state, ev = {}) {
     bucket.add(pointerId); state.active.add(pointerId); state.slideHeld[control]?.delete(pointerId); state.slideEdge[control]?.delete(pointerId);
     if (Object.hasOwn(state.edge, control)) state.edgeOrigin.set(pointerId, control); else state.edgeOrigin.delete(pointerId);
     if (control === 'left' || control === 'right') { const base = control === 'left' ? -1 : 1;
-      state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; state.steerPointer = pointerId; state.lastSteer = base; if (state.wheel.pointer === null) state.wheel.value = 0; /* r231 طارة راجعة كانت تنقض عكسية بعد رفع زر التوجيه */ }
+      state.steerDrag[pointerId] = { base, value: base, seq: ++state.steerSeq, anchorDx: 0 }; state.steerPointer = pointerId; state.lastSteer = base; if (state.wheel.pointer === null) { state.wheel.value = 0; state.wheel.returning310 = false; } /* r319 ضغط مباشر أثناء رجوع الطارة */ /* r231 طارة راجعة كانت تنقض عكسية بعد رفع زر التوجيه */ }
   } else if (type === 'up' || type === 'cancel' || type === 'lostcapture') {
     clearPointer(state, pointerId); state.active.delete(pointerId); state.deadUntilUp208?.delete(pointerId); state.gearFired252?.delete(pointerId); state.edgeOrigin.delete(pointerId); state.slideHeld.handbrake.delete(pointerId); state.slideHeld.run.delete(pointerId); state.slideSuppressed.handbrake.delete(pointerId); state.slideSuppressed.run.delete(pointerId); for (const k of EDGE) state.slideEdge[k].delete(pointerId); // نفس الإصبع لا يعلّق زرار تاني في النواة النقية
     delete state.steerDrag[pointerId]; if (samePid(state.steerPointer, pointerId)) state.steerPointer = latestSteerPointer(state); // أحدث صباع توجيه باقي بـseq // رفع الأخير يرجع لقيمة صباع التوجيه الباقي
