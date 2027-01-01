@@ -391,7 +391,7 @@ ok(hud184.includes('.to-bar i') && hud184.includes('bannerBarTotal269') && hud18
   const stanceRun=hero269.gaitAngles(2.09,1).shinLX, swingRun=hero269.gaitAngles(5.59,1).shinLX;
   ok(stance<0.25 && swing>0.6 && stanceRun<0.25 && swingRun>0.95, 'r269 knee flexes in swing not stance walk/run '+[stance,swing,stanceRun,swingRun].map(x=>x.toFixed(2)).join('/')); }
 ok(aud.includes('duckForHorn269(true)') && aud.includes('RADIO_BUS_GAIN * Math.min(1, on269 ? 0.39 : 1') /* r324 داكينج نسبي */ && aud.includes('duckState280 ? 0.5 : 1') && aud.includes('hornHeldSince = 0; engine = null'), 'r269 horn ducks radio+engine, fresh ctx no stale cap');
-ok(tch194.includes("e.isTrusted === false && e.__yaRescue275 !== true") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
+ok(tch194.includes("e.isTrusted === false && !rescue326.has(e)") && tch194.includes('e.isTrusted === false || (e.button') && tch194.includes("e.isTrusted === false || mode !== 'drive'"), 'r269 synthetic pointer cannot drive/wheel/geometric');
 { const to269=await import('../src/ui/touha/tab-owner.mjs');
   ok(to269.saveDivergedFromLoaded({tabId:'a',rev:1},null,'a')===true && to269.saveDivergedFromLoaded({},null,'a')===false && to269.saveDivergedFromLoaded({a:1},'corrupt','a')===true, 'r269 deleted/corrupt save is divergence when loaded had content'); }
 ok(wire229.includes('gQuote ?? gFare'), 'r269 taxi pickup fare quote not zero');
@@ -434,7 +434,7 @@ ok(!aud.includes('engine.subGain270') && aud.includes('made = { osc, sub, subGai
   let allTrue=true; for (const mv of [8,12,20]) { const e=ae.createAudioEngine({maxVoices:mv}); e.unlock?.(); if (e.setEngine(0.2,0.3,{gear:1})!==true || !e.engineOn) allTrue=false; e.close?.(); }
   ok(allTrue, 'r275 setEngine true + engineOn at maxVoices 8/12/20 with fake ctx'); }
 ok(idx.includes('(-dx * Math.cos(actorHeading) + dz * Math.sin(actorHeading))'), 'r275 traffic horn pan not inverted');
-ok(idx.includes('__yaRescue275') && tch194.includes('e.__yaRescue275 !== true'), 'r275 geometric rescue reaches touch, synthetic still rejected');
+ok(idx.includes('markRescueEvent') && tch194.includes('rescue326 = new WeakSet()') && !tch194.includes('__yaRescue275 !== true'), 'r326 geometric rescue WeakSet, synthetic flag backdoor closed');
 ok(idx.includes('_armAt275') && idx.includes('!Number.isFinite(n) ? d : clamp(n, lo, hi)'), 'r275 held Enter cannot wipe save, Infinity not a billion');
 ok(!idx.includes("$('pauseBtn'), document.getElementById('yaDiagBtn')]"), 'r275 pause trap has no invisible stops');
 
@@ -632,6 +632,27 @@ ok(wire229.includes("sec324 === 'Infinity'") && wire229.includes('pendingRollove
 ok(aud.includes('gain: .24,') && aud.includes('priorityRoom(name === \'handbrake\' ? 4 : 1, 2)'), 'r324 shaabi trim and layer-count priority reservation');
 
 
+// r326 فحوص سلوكية من عدسات الجولة
+{ const st=phn231.createPhoneState(); st.battery=0.03; st.offer={kind:'job',id:'A326',text:'x',fare:10,expiresIn:Infinity};
+  const r=phn231.tickOffer(st,1); ok(r.remaining===120 && st.offer?.id==='A326', 'r326 dead tick reports saturated Infinity remaining'); }
+{ const st=phn231.createPhoneState(); st.battery=0.03; st.offer={kind:'job',text:'x',fare:10,expiresIn:30}; st.nextOffer={kind:'job',id:'B326',text:'x',fare:10,expiresIn:30,queuedAge:200};
+  const r=phn231.respondOffer(st,true); ok(r.reason==='battery_dead' && st.offer && st.nextOffer?.id==='B326', 'r326 no-id offer frozen on dead battery not cleared'); }
+{ const rs=phn231.restorePhoneState({battery:0.9,activeJob:{kind:'job',id:'J326',fare:10,stage:'pickup'},offer:{kind:'job',id:'A326',text:'x',fare:10,expiresIn:30,queuedAge:80}},20);
+  ok(rs.nextOffer===null && rs.droppedQueued320?.id==='A326', 'r326 demoted queued age100 reported not ghost badge'); }
+{ const rs=phn231.restorePhoneState({battery:0.9,activeJob:{kind:'job',id:'J326',fare:10,stage:'pickup'},offer:{kind:'job',id:'A326',text:'x',fare:10,expiresIn:30},nextOffer:{kind:'job',id:'B326',text:'x',fare:10,expiresIn:30,queuedAge:95}},0);
+  ok(rs.nextOffer?.id==='A326' && rs.droppedQueued320?.id==='B326', 'r326 original dead queued reported on restore'); }
+{ const a=mov231.createHeroState(); a.speed=1.399; mov231.stepHero(a,{x:0,z:-1,run:false},1/60); const g1=a.gaitAmp;
+  const b=mov231.createHeroState(); b.speed=1.401; mov231.stepHero(b,{x:0,z:-1,run:true},1/60);
+  ok(Math.abs(g1-b.gaitAmp)<0.05, 'r326 gaitAmp continuous across walk speed '+g1+'/'+b.gaitAmp); }
+{ const grp326=await import('../src/ui/touha/grips.mjs'); let prev=null,maxStep=0;
+  for(let d=0;d<=360;d++){ const t=d*Math.PI/180; const g=grp326.doorHandleGrip({x:0,y:1,z:0},{kind:'lever',normal:{x:0,y:0,z:1},barDir:{x:Math.cos(t),y:Math.sin(t),z:0},pull:0.3});
+    if(prev) maxStep=Math.max(maxStep,Math.hypot(g.wrist.x-prev.x,g.wrist.y-prev.y,g.wrist.z-prev.z)); prev=g.wrist; }
+  ok(maxStep<0.01, 'r326 lever wrist continuous across vertical maxStep='+maxStep); }
+ok(hud184.includes('max(150px,calc(100dvh - 476px') && hud184.includes('padding-left:0') && hud184.includes('max(180px,min(calc(100vw - 344px'), 'r326 tablet panel floor, header padding, side banner floor');
+ok(aud.includes('hornHeldSince = 0; pendingHorn = 0; return stopHornInner()') && aud.includes('clearInterval(radioTimer); clearTimeout(radioTimer)'), 'r326 horn latch reset and radio timer cancelled in pause');
+ok(wire229.includes("typeof dt === 'string' && +dt === Infinity") && wire229.includes('saved01(game.battery)') && !wire229.includes('Math.min(game.familyNeed, Math.floor'), 'r326 sync/battery Infinity and familyPaid not clipped');
+ok(sw185.includes('Response.redirect(self.registration.scope, 302)') && sw185.includes("responseFits264(request.url, response)) return new Response('bad type'"), 'r326 SW scope redirect and content-type on serve');
+
 assert.deepEqual(fails229, [], 'r302 failed checks: ' + fails229.join(' | '));
-assert.equal(n, 340, 'r314 expected check count, deletion must not pass silently');
+assert.equal(n, 350, 'r314 expected check count, deletion must not pass silently');
 console.log(`seq874 tests: ${n}/${n} passed`);

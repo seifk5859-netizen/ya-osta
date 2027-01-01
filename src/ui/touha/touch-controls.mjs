@@ -688,6 +688,7 @@ const BUTTONS = [ // [نوع، أيقونة، اسم، صغير، عنقود، �
   ['handbrake', '🅿️', 'فرامل يد', 1, 1, 1], ['run', '🏃', 'جري', 1, 1, 1], ['interact', '✋', 'تفاعل', 1, 1, 1],
   ['brake', '▼', 'فرامل ورجوع', 0, 1, 2], ['gas', '▲', 'بنزين', 0, 1, 2],
 ];
+const rescue326 = new WeakSet(); export const markRescueEvent326 = e => { if (e && typeof e === 'object') rescue326.add(e); return e; }; /* r326 إنقاذ هندسي بعلامة WeakSet داخلية لا علم قابل للتقليد */
 const deadTouch = reason => ({ ok: false, reason, state: null, enabled: false, mode: 'drive',
   input: () => deriveDriveInput(null), heroInput: () => deriveHeroInput(null),
   get hornHeld() { return false; }, setEnabled: () => false, setMode: () => 'drive', clearLatches: () => false, setHandbrakeLatch: () => false, handbrakeLatch: false, setSignal: () => false, signal: 0, clearRunLatch: () => false, buzz: () => false, setBrakeLabel: () => false, lookEnabled: false, steerBarEnabled: false, setInteract: () => false, setLookSensitivity: () => false, setSettings: () => false, settings: null, addCallbacks: () => () => false, destroy() {} }); // شكل آمن كامل: مضيف بلا فحص ok لا يقع
@@ -849,7 +850,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     b.setAttribute?.('aria-label', aria); if (['handbrake','run','signalLeft','signalRight'].includes(kind)) b.setAttribute?.('aria-pressed', 'false');
     const handler = type => e => {
       if (destroyed) return;
-      if (e.isTrusted === false && e.__yaRescue275 !== true) return; /* r280 اصطناعي كان محجوبًا عند down بس: رفع/حركة اصطناعية تحرر بنزينًا حقيقيًا ومسافة اصطناعية تشغله */ /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
+      if (e.isTrusted === false && !rescue326.has(e)) return; /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r280 اصطناعي كان محجوبًا عند down بس: رفع/حركة اصطناعية تحرر بنزينًا حقيقيًا ومسافة اصطناعية تشغله */ /* r275 إنقاذ هندسي من دوسة حقيقية كان ميتًا برفض الاصطناعي نفسه */ /* r269 دوسة اصطناعية كانت تسوق وتعلق بنزين بلا رفع */
       if (!enabled) { if (type === 'down') e.preventDefault?.(); return; } // بلا فوكس/ماوس شبحي على زر معطّل
       if (type==='down' && e.button !== undefined && e.button !== 0) return; // كليك يمين لا يسوق
       if (type === 'down' && e.pointerType === 'touch' && ((e.width ?? 0) > 60 || (e.height ?? 0) > 60) /* r247 راحة اليد كانت مقبولة على الدواسات وتنزلق لفرامل يد/غيار */) { e.preventDefault?.(); return; } // r85 راحة يد 90×90 كانت تبدّل فرامل اليد: هندسة تلامس كبيرة لا لاتش/edge
@@ -868,8 +869,8 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     };
     b.addEventListener('pointermove', e => { // الالتقاط يوجّه الحركة لزر البداية: اختبر اللي تحت الإصبع فعليًا
       if (destroyed || !enabled) return;
-      if (e.isTrusted === false && e.__yaRescue275 !== true) return; /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
-      if (e.isTrusted === false && e.__yaRescue275 !== true) return; /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
+      if (e.isTrusted === false && !rescue326.has(e)) return; /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
+      if (e.isTrusted === false && !rescue326.has(e)) return; /* r326 علم __yaRescue275 كان بابا خلفيا لأي حدث مصنع يسوق بلا إصبع */ /* r285 انزلاق اصطناعي كان يقلب بنزين لفرامل */
       if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) { if (e.isTrusted && state.active.has(e.pointerId ?? 0)) { reduce('up', e.pointerId ?? 0, kind); emit(); } return; } /* r241 رفع ماوس ضائع بره النافذة كان يعلّق البنزين؛ حدث حقيقي بلا ضغط = تحرير، والاصطناعي متجاهَل */ /* r234 قلم hover بلا ضغط كان ينزلق بدواسة ممسوكة */ // r163 حركة اصطناعية بلا زر ماوس لا تنزلق ببنزين ممسوك؛ التحرير pointerup/cancel/blur
       // r158 لا تحرير عند pointermove بلا buttons: إمساك ماوس/لمس حي (seq789) كان يموت مع أول حركة اصطناعية buttons=0 فيفضل بنزين/قدام سرعة0؛ التحرير الحقيقي pointerup/cancel العام وblur
       const pid = e.pointerId ?? 0;
@@ -1080,7 +1081,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
     wheelEl.removeAttribute?.('role'); wheelEl.setAttribute?.('aria-hidden', 'true'); /* r219 طارة slider وهمية بلا قيمة ولا كيبورد: أزرار التوجيه والأسهم هي الوصول */
     /* r224 طارة بلا اسم/دور كانت مكشوفة لقارئ الشاشة: أزرار التوجيه هي الوصول */ }
   doc.addEventListener?.('pointerdown', onDocPointerDown167, true);
-  return { ok: true, state, get hornHeld() { return state.edge.horn.size > 0; }, input: () => deriveDriveInput(state),
+  return { ok: true, state, markRescueEvent: markRescueEvent326, get hornHeld() { return state.edge.horn.size > 0; }, input: () => deriveDriveInput(state),
     heroInput: (yaw, out) => deriveHeroInput(state, yaw, out),
     // idempotent: تعطيل داخل onInput لا يعيد الدخول ولا يفيض الستاك
     setEnabled(v) { if (destroyed || enabled === !!v) return enabled; enabled = !!v;
@@ -1088,7 +1089,7 @@ export function mountTouchControls(opts = {}) { const { doc = globalThis.documen
       root.className = enabled ? root.className.replace(/\btd-disabled\b/g,'').trim() : `${root.className} td-disabled`.trim();
       for (const [k2, b2] of Object.entries(btns))
         b2.setAttribute?.('aria-disabled', String(!enabled || (k2 === 'interact' && interactCtx === null)));
-      if (lookEl) lookEl.style.pointerEvents = enabled ? '' : 'none'; // طبقة نظر معطّلة لا تبلع لمس المضيف
+      try { root.inert = !enabled; } catch {} /* r326 عنقود معطل كان في Tab ويبلع Space/Enter */ if (lookEl) lookEl.style.pointerEvents = enabled ? '' : 'none'; // طبقة نظر معطّلة لا تبلع لمس المضيف
       if (!enabled) { for (const b3 of Object.values(btns)) try { b3.blur?.(); } catch {} /* r285 تركيز عالق عبر البوز: مسافة الاستئناف كانت تدوس البنزين */ greyInteractPids.clear(); startX.clear(); lastHit.clear(); hideHint(); hideSteerHint(); endLook('reset'); reduce('reset', 0, null); emit(); } // موبايل مفتوح/بوز: لا نظر ولا تلميح معلّق
       else scheduleHint();
       return enabled; },

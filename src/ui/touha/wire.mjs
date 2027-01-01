@@ -48,7 +48,7 @@ function attachTouhaUiInner(opts = {}) {
   // تطبيع مصدر الحقيقة وكتابته راجعًا: familyPaid فاسد (NaN/نص) لا يعيد إحياء الاحتياج
   const has = k => Object.hasOwn(game, k) && game[k] !== undefined && game[k] !== null;
   game.familyNeed = Math.min(1e9, Math.ceil(Math.max(0, num(game.familyNeed, has('familyNeed') ? 0 : 180)))); // فاسد صريح غير غايب: NaN لا يخلق فلوس/حاجة
-  game.familyPaid = Math.min(game.familyNeed, Math.floor(Math.max(0, num(game.familyPaid, 0)))); // تقريب المدفوع لفوق إكمال مجاني
+  game.familyPaid = Math.floor(Math.max(0, num(game.familyPaid, 0))); /* r326 مدفوع لا يقص بالحاجة الحالية */ // تقريب المدفوع لفوق إكمال مجاني
   game.money = Math.min(1e9, Math.floor(Math.max(0, num(game.money, has('money') ? 0 : 240)))); // تقريب الفلوس لفوق يخلق جنيهات
   // حفظ محلي خاص بتوحة: persist المضيف قائمة بيضاء تبلع بطارية/كتم/حجم، فإعادة تحميل لا تحيي موبايل ميت. storage:false للإيقاف
   const store = storage === false ? null : (storage ?? (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })());
@@ -79,8 +79,8 @@ function attachTouhaUiInner(opts = {}) {
       radio: ['off','shaabi','tarab','news'].includes(o.radio) ? o.radio : (pv.radio ?? 'off') }; }; // راديو/كاسيت العربية seq432
   let playerSettings = cleanSettings(pickSettings(initialSettings), cleanSettings(pickSettings(savedLocal?.settings))); // r67 أولي فاسد لا يطمس محفوظ اللاعب // undefined صريح لا يمسح محفوظًا // إعداد صريح من المضيف يكسب المحفوظ // إعدادات لاعب محفوظة محليًا: إعادة تحميل لا ترجع أزرار صغيرة
   const cleanLedger = arr => { if (!Array.isArray(arr)) return []; const out76 = []; for (let i = arr.length - 1, scanned = 0; i >= 0 && scanned < 8192 && out76.length < 8; i--, scanned++) { const x = arr[i]; if (x && typeof x.label === 'string' && x.label.trim() && Number.isFinite(num(x.delta, NaN))) { const d76 = Math.max(-1e9, Math.min(1e9, Math.round(num(x.delta)))); if (d76) out76.push({ label: [...x.label.trim()].slice(0, 60).join(''), delta: d76, ...(x.cash === false ? { cash: false } : {}) }); /* r149 علم غير النقدي يعيش cleanLedger زي phone-state */ } } return out76.reverse(); }; // r76 مسح خلفي محدود: خردة ذيل لا تطرد صالحًا ولا label ضخم يُنشر // r70 فلترة قبل القص: خردة الذيل لا تطرد قيدًا صالحًا: لا label ضخم ولا delta مستحيل يخنق كل حفظ
-  const phone = createPhoneState({ wallet: game.money, familyNeed: game.familyNeed - game.familyPaid,
-    battery: Number.isFinite(num(game.battery, NaN)) ? num(game.battery) : (game.phoneDead ? 0 : 0.82) }); // r149 phoneDead وحده بلا battery لا يُبعث 82%
+  const phone = createPhoneState({ wallet: game.money, familyNeed: Math.max(0, game.familyNeed - game.familyPaid),
+    battery: saved01(game.battery) ?? (game.phoneDead ? 0 : 0.82) }); /* r326 بطارية مضيف Infinity كانت تقرأ82% أو ميتة عكس كل مسارات التشبع */ // r149 phoneDead وحده بلا battery لا يُبعث 82%
   if (game.phoneDead && phone.battery <= 0.05) { phone.dead = true; phone.open = false; }
   game.battery = phone.battery; game.phoneDead = batteryDead(phone); // كتابة راجعة فورًا زي الفلوس
   phone.familySentToday = game.familyPaid;
@@ -172,7 +172,7 @@ function attachTouhaUiInner(opts = {}) {
   const resyncInner = () => {
     const wasDead = batteryDead(phone), wasOpenR = phone.open;
     game.familyNeed = Math.min(1e9, Math.ceil(Math.max(0, num(game.familyNeed, lastNeed)))); lastNeed = game.familyNeed;
-    game.familyPaid = Math.min(game.familyNeed, Math.floor(Math.max(0, num(game.familyPaid, lastPaid)))); lastPaid = game.familyPaid; // NaN لحظي لا يحيي طلبات مدفوعة
+    game.familyPaid = Math.floor(Math.max(0, num(game.familyPaid, lastPaid))); lastPaid = game.familyPaid; /* r326 خفض الحاجة مؤقتا كان يقص المدفوع فيدفع اللاعب80 مرتين عند رجوعها */ // NaN لحظي لا يحيي طلبات مدفوعة
     if (Number.isFinite(game.money) || (typeof game.money === 'string' && game.money.trim() !== '' && Number.isFinite(+game.money)))
       game.money = Math.min(1e9, Math.floor(Math.max(0, num(game.money, 0))));
     else game.money = phone.wallet; // NaN لحظي من المضيف لا يصفّر الفلوس نهائيًا
@@ -183,9 +183,9 @@ function attachTouhaUiInner(opts = {}) {
       else { for (const x of pendingLedger) pushLedger(x.label, x.delta); const rest = deltaM - pendSum; if (rest) pushLedger(rest > 0 ? 'دخل' : 'مصروف', rest); } // وسم دين لا يسمّم قيد الأجرة التالي: القيود أحداث لا مطابقة صافي
       pendingLedger = []; lastMoney = game.money; } // دفتر محفظة من فرق المضيف، لا شغل عند مختار
     phone.wallet = game.money;
-    phone.familyNeed = game.familyNeed - game.familyPaid;
+    phone.familyNeed = Math.max(0, game.familyNeed - game.familyPaid);
     phone.familySentToday = game.familyPaid;
-    const extBatt = resetting ? NaN : num(game.battery, NaN); // أثناء reset بطارية opts حاكمة: callback يصفّر game.battery ثم يعرض شغلانة لا يقتلها
+    const extBatt = resetting ? NaN : (saved01(game.battery) ?? NaN); /* r326 ضبط بطارية Infinity أثناء اللعب كان يتجاهل ويكتب فوقه القديم */ // أثناء reset بطارية opts حاكمة: callback يصفّر game.battery ثم يعرض شغلانة لا يقتلها
     if (Number.isFinite(extBatt) && Math.abs(extBatt - lastBattery) > 1e-9) { game.battery = extBatt;
       phone.battery = Math.min(1, Math.max(0, game.battery));
       if (phone.battery > 0.05) phone.dead = false;
@@ -254,13 +254,13 @@ function attachTouhaUiInner(opts = {}) {
     onSendFamily(r) {
       if (hostStale) { saveLocal(true, true, []); announceDeath(); safe(() => toast?.('تبويب قديم — حدّث الصفحة ⚠️')); return; } // r73 stale كان يخصم طلبات البيت فعليًا
       if (!r.ok) { safe(() => toast?.(r.message ?? 'مش مكفي دلوقتي')); return; }
-      const sent = Math.min(Math.max(0, num(r.sent, 0)), game.familyNeed - game.familyPaid, game.money);
+      const sent = Math.min(Math.max(0, num(r.sent, 0)), Math.max(0, game.familyNeed - game.familyPaid), game.money);
       if (sent <= 0) return;
       game.money -= sent;
       try { game.familyPaid += sent; } catch { try { game.money += sent; } catch {} safe(() => toast?.('الإرسال ما تمش ⚠️ حاول تاني')); return; } // r82 setter رامٍ: لا خصم بلا دفع ودفتر كاذب
       pushLedger('طلبات البيت', -sent); lastMoney = game.money; // دلتا لا كتابة مطلقة
       phone.wallet = game.money; phone.familySentToday = game.familyPaid;
-      phone.familyNeed = game.familyNeed - game.familyPaid;
+      phone.familyNeed = Math.max(0, game.familyNeed - game.familyPaid);
       let savedOk = true; try { savedOk = persist?.() !== false; } catch { savedOk = false; } safe(refreshHUD); // r65: فشل حفظ لا يُعلن نجاحًا فيتضاعف الخصم بعد reload
       safe(() => toast?.(savedOk ? 'بعت طلبات البيت 🏠 البيت بيدعيلك' : 'اتبعتت بس الحفظ ما تمش ⚠️ ممكن تتخصم تاني بعد إعادة التحميل'));
     },
@@ -275,7 +275,7 @@ function attachTouhaUiInner(opts = {}) {
       if (destroyed || paused) return false;
       if (hostStale) { const now264 = Date.now(); if (now264 - (api._staleAt264 || 0) < 500) return false; api._staleAt264 = now264; saveLocal(true, true, []); return hud.update(); } /* r264 فرع stale كان يبني JSON ويقرأ localStorage ويحدّث HUD كل فريم؛ مرتين/ثانية تكفي لتبويب قديم */ // r76 تبويب قديم لا يقتل عروض الحي ولا يصرف بطارية ولا يبلّغ مضيفًا
       if (dt === undefined) { const now = (globalThis.performance?.now?.() ?? Date.now()) / 1000; dt = lastSyncAt === null ? 0 : Math.max(0, now - lastSyncAt); lastSyncAt = now; } // بلا وسيط: زمن حقيقي داخلي، فقصّ dt المضيف (.05) لا يطوّل مهلة العروض
-      else { lastSyncAt = (globalThis.performance?.now?.() ?? Date.now()) / 1000; dt = dt === Infinity ? Infinity : num(dt, NaN); } // خلط sync(dt) وsync() لا يضاعف الزمن، وdt نصي رقمي يمشي العروض لا يجمّدها
+      else { lastSyncAt = (globalThis.performance?.now?.() ?? Date.now()) / 1000; dt = (dt === Infinity || (typeof dt === 'string' && +dt === Infinity)) ? Infinity : num(dt, NaN); /* r326 sync('1e999') كانت تجمد العروض عكس الرقمية */ } // خلط sync(dt) وsync() لا يضاعف الزمن، وdt نصي رقمي يمشي العروض لا يجمّدها
       acc += dt === Infinity ? 3600 : Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 3600); // Infinity سقف لا تجميد عروض // زمن حقيقي: عرض خلفية التبويب ينتهي بمهلته فعلًا
       if (acc < 1 / 6) return false;
       const elapsed = acc; acc = 0; const gen0 = resetGen;

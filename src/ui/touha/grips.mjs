@@ -804,7 +804,7 @@ export function doorHandleGrip(handle, opts = {}) {
   let up;
   if (barDir) { up = norm3({ x: normal.y * barDir.z - normal.z * barDir.y,
     y: normal.z * barDir.x - normal.x * barDir.z, z: normal.x * barDir.y - normal.y * barDir.x }, up0);
-    if (o.kind === 'lever') { if (up.y < 0) up = scale3(up, -1); } else { const d310 = normal.y; up = norm3({ x: -normal.x * d310, y: 1 - normal.y * d310, z: -normal.z * d310 }, up); } } /* r310 ذراع باب موجّهة لا تُقلب (كف عند جهة الذراع)، وسحب up من الأعلى العالمي فلا قفزة رسغ عند عبور القضيب للعمودي */
+    if (o.kind === 'lever') { /* r326 قلب up عند عبور barDir للعمودي كان يقفز بالرسغ124مم: إشارة متصلة بلا قلب */ } else { const d310 = normal.y; up = norm3({ x: -normal.x * d310, y: 1 - normal.y * d310, z: -normal.z * d310 }, up); } } /* r310 ذراع باب موجّهة لا تُقلب (كف عند جهة الذراع)، وسحب up من الأعلى العالمي فلا قفزة رسغ عند عبور القضيب للعمودي */
   else { const d = up0.x * normal.x + up0.y * normal.y + up0.z * normal.z; // r72 up إسقاط عالمي بلا قلب إشارة: إطار لا ينقلب والباب بيفتح
     up = norm3({ x: up0.x - normal.x * d, y: up0.y - normal.y * d, z: up0.z - normal.z * d }, RIGHT3);
     barDir = norm3({ x: up.y * normal.z - up.z * normal.y, y: up.z * normal.x - up.x * normal.z, z: up.x * normal.y - up.y * normal.x }, RIGHT3); }

@@ -574,7 +574,7 @@ function stepHeroOnce(state, input, dt, colliders, dynamicColliders, out, dynT =
     state.gaitPhase += turningInPlace ? Math.max(dispPhase184, turnPhase184) : state.moving ? dispPhase184 : turnPhase184; /* r184 لف بسرعة منخفضة كان يختار طور الإزاحة وحده فقدم مزروعة تلتف بلا خطوات؛ الأكبر من الطورين */
     while (state.gaitPhase >= 1) { state.gaitPhase -= 1; footfalls++; state.stepCount = (Number.isFinite(state.stepCount) ? state.stepCount : 0) + 1; }
   }
-  state.gaitAmp = turningInPlace && speed <= 0.35 ? 0.45 : Math.min(1, Math.max(0, strideLen / (speed > SPEEDS.walk ? 1.25 : 0.72))); /* r310 تأرجح رجل ثابت كان انزلاق قدم ضعفين لخمسة في الزحف */ state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
+  state.gaitAmp = turningInPlace && speed <= 0.35 ? 0.45 : Math.min(1, Math.max(0, strideLen / (0.72 + 0.53 * Math.min(1, Math.max(0, (speed - SPEEDS.walk) / Math.max(0.01, SPEEDS.run - SPEEDS.walk)))))); /* r326 مقام gaitAmp كان يقفز0.72->1.25 عند عبور المشي فتهبط السعة42% لزيادة0.002م/ث */ /* r310 تأرجح رجل ثابت كان انزلاق قدم ضعفين لخمسة في الزحف */ state.stride = state.gaitPhase * strideLen; // توافق: متر منذ آخر ضربة قدم
   const cadenceTarget = Math.max(state.moving && dispRate > 0.02 ? Math.min(dispRate, SPEEDS.run) / strideLen : 0, turningInPlace ? Math.min(2.5, Math.abs(state.turnRate) / 0.6) : 0); /* r242 مشي بطيء+لف سريع كان cadence ‏0.25 بدل 2.5 فصوت خطوة كل 4ث */
   if (!state.moving && !turningInPlace) { state.phaseRate224 = 0; state.strideLen224 = strideLen; } /* r242 حقول طور قديمة بعد الوقوف كانت آخر قيم جري */
   state.cadence += (cadenceTarget - state.cadence) * (step / (step + 0.15));

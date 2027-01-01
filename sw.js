@@ -10,7 +10,7 @@
    - كل fetch بمهلة وإشارة إلغاء، حتى الاحتياطي عند غياب الكاش
      والتثبيت نفسه: شبكة معلّقة تعلن فشلًا محدودًا بدل تعليق أبدي.
    - لا يُحفظ أي رد خطأ، ولا أي cross-origin غير CDN المكتبة. */
-const BUILD = 'r325-touha-2027-01-01';
+const BUILD = 'r326-touha-2027-01-01'; /* r326 لوحة تابلت لا تنهار مع عرض وترويسة بلا حشو ميت وبانر جانبي بأرضية عرض، حوار/مينيماب بورتريه قصير لا يدفنا قبول العرض، كلاكس لا يموت بلاتش إيقاف/مقاطعة وراديو بلا مؤقت في البوز، موبايل Infinity متسق في tick/رد/استعادة/مزامنة وبطارية مضيف، لمس اصطناعي بلا باب خلفي ومعطّل خارج Tab، gaitAmp متصلة، SW بلا شرطة يحوّل للنطاق ويرفض نوع محتوى غلط عند التقديم */
 const CACHE = 'ya-osta-' + BUILD;
 const CORE = [ /* r231 './' نسخة ثانية 644KB من index لا تُقرأ أبدًا */
   './index.html',
@@ -208,7 +208,7 @@ self.addEventListener('fetch', (event) => {
   // التنقّل: شبكة أولًا بمهلة، ثم نسخة الكاش.
   if (request.mode === 'navigate') {
     const scopePath252 = new URL(self.registration.scope).pathname;
-    if (url.pathname !== scopePath252 && url.pathname !== scopePath252.replace(/\/$/, '') && url.pathname !== scopePath252 + 'index.html') return; /* r302 عنوان محفوظ بلا شرطة أخيرة كان لا يُخدم أوفلاين رغم كاش كامل */ /* r252 استعادة r250: مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
+    if (url.pathname === scopePath252.replace(/\/$/, '')) { event.respondWith(Response.redirect(self.registration.scope, 302)); return; } /* r326 عنوان بلا شرطة كان يخدم index على قاعدة URL غلط فتنحل المسارات النسبية لجذر الأصل */ if (url.pathname !== scopePath252 && url.pathname !== scopePath252 + 'index.html') return; /* r302 عنوان محفوظ بلا شرطة أخيرة كان لا يُخدم أوفلاين رغم كاش كامل */ /* r252 استعادة r250: مسار عميق كان يأخذ index على URL خاطئ فتنكسر المسارات النسبية */
     event.respondWith(networkFirst(event, request, NAV_TIMEOUT_MS, './index.html'));
     return;
   }
@@ -222,7 +222,7 @@ self.addEventListener('fetch', (event) => {
       const cached = await matchCurrent(request);
       if (cached) return cached;
       const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS, 'no-cache');
-      cacheOk(event, request, response);
+      if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML بوابة كان يقدم مكان Three رغم منع تخزينه */ cacheOk(event, request, response);
       return response;
     })());
     return;
@@ -246,8 +246,7 @@ self.addEventListener('fetch', (event) => {
       return cached;
     }
     try { const response = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
-      /* r272 أصل وقت تشغيل من نشر مستقبلي كان يُختم داخل كاش البناء القديم فيخلط النسخ للأبد: لا كتابة */
-      return response;
+      if (!responseFits264(request.url, response)) return new Response('bad type', { status: 504 }); /* r326 HTML كان يقدم مكان webp/woff2 */ return response;
     } catch { return new Response('', { status: 504, statusText: 'asset unavailable offline' }); } /* r302 أصل غير مخزّن أوفلاين كان يرفض respondWith بخطأ شبكة خام بعد 20ث */
   })());
 });
