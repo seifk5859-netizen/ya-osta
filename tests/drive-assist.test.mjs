@@ -1818,3 +1818,55 @@ test('creep floor: light pedal never drives slower than creep', () => {
   assert.ok(gradeRun(0.3).speed * 3.6 > 7,
     'firm pedal climbs away');
 });
+
+test('grade pin: light throttle is drive torque, not a brake', () => {
+  // Throttle while rolling back used to read as an opposing brake
+  // at throttle * brakeMps2, so 0.02 pinned a healthy taxi on 6%
+  // and 0.03 pinned a sick one (130C+wear1) on 5% — grades creep
+  // alone rolls back on. Pedal torque counted once cannot hold
+  // either; a firm pedal still arrests rollback and pulls away.
+  const gradeRun = (grade, throttle, sick = false) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36 });
+    v.engineTempC = sick ? 130 : 90;
+    if (sick) v.wear = 1;
+    for (let i = 0; i < 600; i++)
+      stepVehicle(v, { grade, throttle }, 1 / 60);
+    return v.speed * 3.6;
+  };
+  assert.ok(gradeRun(0.06, 0.02) < -5,
+    `healthy 6% light pedal rolls back ${gradeRun(0.06, 0.02)}`);
+  assert.ok(gradeRun(0.05, 0.03, true) < -5,
+    `sick 5% light pedal rolls back ${gradeRun(0.05, 0.03, true)}`);
+  assert.ok(Math.abs(gradeRun(0.05, 0.05)) < 0.1,
+    'healthy 5% still held by creep under light pedal');
+  assert.ok(gradeRun(0.06, 0.5) > 10, 'firm pedal climbs 6%');
+  // Rollback arrest by torque alone: -2 m/s on the flat, full
+  // throttle stops the rollback and pulls away; S/reverse while
+  // rolling forward is still the host brake pedal.
+  const back = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36 });
+  back.speed = -2;
+  for (let i = 0; i < 180; i++)
+    stepVehicle(back, { throttle: 1 }, 1 / 60);
+  assert.ok(back.speed * 3.6 > 10,
+    `full throttle arrests rollback ${back.speed * 3.6} km/h`);
+  const fwd = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36 });
+  fwd.speed = 2;
+  for (let i = 0; i < 180; i++)
+    stepVehicle(fwd, { reverse: 0.5 }, 1 / 60);
+  assert.ok(fwd.speed * 3.6 < -5,
+    `S still brakes then reverses ${fwd.speed * 3.6} km/h`);
+  // Both pedals together still brake to a hold rolling back:
+  // drive cancels, and S brakes — removing the throttle-alone
+  // brake term must not lose this (review catch).
+  const both = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36 });
+  both.speed = -2;
+  for (let i = 0; i < 180; i++)
+    stepVehicle(both, { grade: 0.06, throttle: 1, reverse: 1 },
+      1 / 60);
+  assert.ok(Math.abs(both.speed * 3.6) < 0.1,
+    `W+S brakes rollback to hold ${both.speed * 3.6} km/h`);
+});
