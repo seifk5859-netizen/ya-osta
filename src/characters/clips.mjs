@@ -417,6 +417,44 @@ export const FIXING_MOUTH_LATE_EXTRA = -0.055;
 export const FIXING_MOUTH_LATE_T0 = 3.30;
 export const FIXING_MOUTH_LATE_T1 = 3.95;
 export const FIXING_MOUTH_LATE_EDGE = 0.25;
+/* r322/shahd-0312 (نقد توحة seq1595: 32.4% نواة البطل
+   برّه المحاذاة وz متراجع في النافذة): انحراف y رتيب
+   مع البنية وينعكس زمنيًا — حوض 2.4-2.6ث dy وسيطه
+   -24مم عند النحيف 0.7 إلى -14 عند 1.35 (تغطية
+   13/40 إلى 40/40)، ونافذة 3.6-3.8ث dy ‏+12 عند
+   النحيف إلى +22 عند 1.35 (تغطية 41/41 إلى 9/41).
+   فحدّ رفع واحد متمحور حول build=1: نحيف +0.8×(1-build)
+   بنافذة boost r316 نفسها (2.05-2.65 حافة 0.35) وممتلئ
+   -1.2×(build-1) بنافذة 3.50-3.85 حواف 0.20/0.15
+   (ينطفئ قبل قاع 3.92-4.0 وهبوط 4.1-4.4 فلا يمسهما)،
+   وتعويض x ‏+0.04راد لكل وحدة رفع (نسبة r316 ‏0.052/1.3)
+   ودفع عمق 0.00923م لكل وحدة في جزء النحيف فقط (نسبة
+   0.012/1.3)؛ اقتران العمق لا يقرأ الحدّ (درس r314)
+   ويُضاف mouthCorr بعد alignW فلا يعيد فتح دفعة r309.
+   بدائل مقاسة ومرفوضة: تعميق dip عام 0.85 (بطل 72.0
+   لكن أرضية البنى ثابتة 64.9 وقاع مسطح -3.4مم)، وحدّ
+   نافذة y موحّد -0.25+تعويض (بطل 72.4 لكن نحيف/0.85
+   ثابتتان)، وتمديد dip وتأخير boost2 (قاع هبوط ينهار).
+   كثيف 521 عيّنة نواة: تغطية 0.7 ‏64.9->68.5 و0.85
+   ‏66.4->67.9 و1.0 ثابتة 69.3 (مركز التمحور) وبطل
+   67.6->71.0 و1.22 ‏70.1->77.0 و1.35 ‏65.1->74.3،
+   أرضية البنى 64.9->67.9، ووسيط عمق وذروات وقاعا y
+   المسطح/الهبوط وjump50 ثابتة في كل بنية (ذروات
+   <=0.7074 قبل وجه 0.710، صفر تحت الهدف في الهبوط).
+   ثمن معلن: ymed بطل 3.6-3.8 لسه 0.303 فوق هدف
+   0.287 (حدّ البطل -0.048 وحدة فقط)، و29.0% نواة
+   البطل برّه (دخول 1.8-2.0 اقتراب طبيعي وخروج
+   4.0-4.2 انزلاق يسار معلن بلا وحدة آمنة صغيرة)،
+   وخلوص معصم النحيف عند رفع إضافي غير متحقق بصريًا،
+   وفجوة موجبة فلا تعشيق ولا تلامس. */
+export const FIXING_LIFT_BUILD_SLIM = 0.8;
+export const FIXING_LIFT_BUILD_HEAVY = 1.2;
+export const FIXING_LIFT_BUILD_XCOMP = 0.04;
+export const FIXING_LIFT_BUILD_PUSH = 0.00923;
+export const FIXING_LIFT_HEAVY_T0 = 3.50;
+export const FIXING_LIFT_HEAVY_T1 = 3.85;
+export const FIXING_LIFT_HEAVY_EDGE_IN = 0.20;
+export const FIXING_LIFT_HEAVY_EDGE_OUT = 0.15;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -493,6 +531,17 @@ export function poseClip(person, name, t = 0, opts = {}) {
       + (FIXING_JAW_Z[ji + 1] - FIXING_JAW_Z[ji]) * (jx - ji);
     const ss = v => { const u = clamp01(v); return u * u * (3 - 2 * u); };
     const env = ss((tt - 1.3) / 0.5) * (1 - ss((tt - 4.55) / 0.6)); // r273
+    const liftSlim = FIXING_LIFT_BUILD_SLIM // r322 نحيف
+      * Math.max(0, 1 - buildC)
+      * ss((tt - FIXING_LIFT_BOOST_T0) / FIXING_LIFT_BOOST_EDGE)
+      * (1 - ss((tt - FIXING_LIFT_BOOST_T1)
+        / FIXING_LIFT_BOOST_EDGE));
+    const liftHeavy = -FIXING_LIFT_BUILD_HEAVY // r322 ممتلئ
+      * Math.max(0, buildC - 1)
+      * ss((tt - FIXING_LIFT_HEAVY_T0) / FIXING_LIFT_HEAVY_EDGE_IN)
+      * (1 - ss((tt - FIXING_LIFT_HEAVY_T1)
+        / FIXING_LIFT_HEAVY_EDGE_OUT));
+    const liftBuild = liftSlim + liftHeavy; // r322
     let alignW = 0; // r309 بوابة محاذاة (أعلاه)
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx0 = FIXING_MOUTH_X[ji]
@@ -519,6 +568,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       alignW = ss((FIXING_JAW_ALIGN_GATE
         - Math.abs(xHat - FIXING_MOUTH_TARGET_X))
         / FIXING_JAW_ALIGN_WIDTH);
+      mouthCorr += FIXING_LIFT_BUILD_XCOMP * liftBuild * env; // r322
       mouthCorr += FIXING_MOUTH_LATE_EXTRA * env // r321 حدّ متأخر
         * ss((tt - FIXING_MOUTH_LATE_T0) / FIXING_MOUTH_LATE_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_LATE_T1)
@@ -538,7 +588,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       - FIXING_LIFT_DIP_PULL * ss((tt - FIXING_LIFT_DIP_T0) / 0.3)
         * (1 - ss((tt - FIXING_LIFT_DIP_T1) / 0.3)) // r312 سحب معوّض
       - FIXING_JAW_PEAK_PULL * ss((tt - 1.95) / 0.25) // r304 نافذة الذروة
-        * (1 - ss((tt - 2.5) / 0.3));
+        * (1 - ss((tt - 2.5) / 0.3)) + FIXING_LIFT_BUILD_PUSH * liftSlim; // r322
     jawCorr = Math.max(-0.12, Math.min(0.18, // r273 سقف موجب أعلى للهبوط
       (jawTargetZ - jz) * 2.2)) * env;
     if (FIXING_MOUTH_X.length === clip.frames.length) {
@@ -553,6 +603,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
           * ss((tt - FIXING_LIFT_BOOST2_T0) / FIXING_LIFT_BOOST2_EDGE)
           * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
             / FIXING_LIFT_BOOST2_EDGE)));
+      mouthLift += liftBuild * env; // r322 رفع متمحور حول build=1
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
         0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),

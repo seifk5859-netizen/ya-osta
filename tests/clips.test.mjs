@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_LIFT_BOOST, FIXING_LIFT_BOOST_XCOMP, FIXING_LIFT_BOOST_PUSH, FIXING_LIFT_BOOST_T0, FIXING_LIFT_BOOST_T1, FIXING_LIFT_BOOST_EDGE, FIXING_MOUTH_GAIN, FIXING_MOUTH_CLIP, FIXING_MOUTH_BUILD_EXTRA, FIXING_MOUTH_DEPTH_EXTRA_FRAC, FIXING_MOUTH_SLIM_EXTRA, FIXING_LIFT_BOOST2, FIXING_LIFT_BOOST2_XCOMP, FIXING_LIFT_BOOST2_T0, FIXING_LIFT_BOOST2_T1, FIXING_LIFT_BOOST2_EDGE, FIXING_MOUTH_LATE_EXTRA, FIXING_MOUTH_LATE_T0, FIXING_MOUTH_LATE_T1, FIXING_MOUTH_LATE_EDGE, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_LIFT_BOOST, FIXING_LIFT_BOOST_XCOMP, FIXING_LIFT_BOOST_PUSH, FIXING_LIFT_BOOST_T0, FIXING_LIFT_BOOST_T1, FIXING_LIFT_BOOST_EDGE, FIXING_MOUTH_GAIN, FIXING_MOUTH_CLIP, FIXING_MOUTH_BUILD_EXTRA, FIXING_MOUTH_DEPTH_EXTRA_FRAC, FIXING_MOUTH_SLIM_EXTRA, FIXING_LIFT_BOOST2, FIXING_LIFT_BOOST2_XCOMP, FIXING_LIFT_BOOST2_T0, FIXING_LIFT_BOOST2_T1, FIXING_LIFT_BOOST2_EDGE, FIXING_MOUTH_LATE_EXTRA, FIXING_MOUTH_LATE_T0, FIXING_MOUTH_LATE_T1, FIXING_MOUTH_LATE_EDGE, FIXING_LIFT_BUILD_SLIM, FIXING_LIFT_BUILD_HEAVY, FIXING_LIFT_BUILD_XCOMP, FIXING_LIFT_BUILD_PUSH, FIXING_LIFT_HEAVY_T0, FIXING_LIFT_HEAVY_T1, FIXING_LIFT_HEAVY_EDGE_IN, FIXING_LIFT_HEAVY_EDGE_OUT, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -826,7 +826,32 @@ for (const name of ['sitIdle','driving']){
       `mouth late window cov ${lateCov} x ${Math.min(...lateX)}..${Math.max(...lateX)}`); // r321
     worst.fixingLateWindow=[+lateCov.toFixed(3),
       +Math.min(...lateX).toFixed(3),
-      +Math.max(...lateX).toFixed(3)]; }
+      +Math.max(...lateX).toFixed(3)];
+    // r322 (seq1595): رفع متمحور حول build=1 رفع
+    // أرضية تغطية البنى كثيفًا 64.9->67.9 وبطل
+    // 67.6->71.0 بلا مساس عمق/ذروات/قاعين؛ حارس
+    // سلوكي بنافذتين ثابتتين على بيانات البطل
+    assert.ok(FIXING_LIFT_BUILD_SLIM===0.8
+      && FIXING_LIFT_BUILD_HEAVY===1.2
+      && FIXING_LIFT_BUILD_XCOMP===0.04
+      && FIXING_LIFT_BUILD_PUSH===0.00923
+      && FIXING_LIFT_HEAVY_T0===3.50
+      && FIXING_LIFT_HEAVY_T1===3.85
+      && FIXING_LIFT_HEAVY_EDGE_IN===0.20
+      && FIXING_LIFT_HEAVY_EDGE_OUT===0.15,
+      'lift build-centered constants'); // r322
+    const covWin=(a,b)=>{ const idx=jawCoreZ
+      .map(([tt],i)=>[tt,i])
+      .filter(([tt])=>tt>=a&&tt<=b).map(([,i])=>i);
+      return idx.filter(i=>Math.hypot(
+        mouthCoreX[i]-FIXING_MOUTH_TARGET_X,
+        mouthCoreY[i]-FIXING_MOUTH_TARGET_Y)<=0.02).length
+        / idx.length; };
+    const covTrough=covWin(2.4,2.8), covLate=covWin(3.6,4.0);
+    assert.ok(covTrough>=0.30 && covLate>=0.58,
+      `lift build windows trough ${covTrough} late ${covLate}`); // r322
+    worst.fixingLiftBuild=[+covTrough.toFixed(3),
+      +covLate.toFixed(3)]; }
   worst.fixingJawCore = [+jawCoreLo.toFixed(3), +jawCoreHi.toFixed(3),
     +jawDipLo.toFixed(3)];
   worst.fixingJaw = jawLo.map((v,k)=>[+v.toFixed(3),+jawHi[k].toFixed(3)]);
