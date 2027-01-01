@@ -5310,7 +5310,33 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         for (let x = 0; x < 64; x += 10) { g.fillStyle = 'rgba(0,0,0,.20)';
           g.fillRect(x, 0, 4, 128); g.fillStyle = 'rgba(255,255,255,.5)';
           g.fillRect(x + 5, 0, 3, 128); } frame(6, '#777777'); });
-      cell(3, 1, () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 128); });
+      // cr (نقد توحة seq1578): خلية (3,1) كانت بيضاء غير
+      // مستخدمة، بقت هيكل مراية العربية المركونة (أعلى
+      // 58x80px: إطار هيكل داكن 8px≈2.2سم حول زجاج فاتح
+      // بلمعة) وشريط قاعدة ذراعها (أسفل: لوحة تثبيت داكنة
+      // بمسامير فاتحة عند طرف الكابينة ثم ذراع). ألوان
+      // حقيقية تُضرب في لون رأس شبه أبيض، صفر مثلثات/draws.
+      cell(3, 1, () => { g.fillStyle = '#101214'; g.fillRect(0, 0, 64, 128);
+        g.fillStyle = '#2c3036'; g.fillRect(6, 5, 52, 74); // حافة هيكل مائلة فاتحة
+        g.fillStyle = '#17191c'; g.fillRect(8, 7, 48, 70); // جسم الهيكل
+        const mg = g.createLinearGradient(0, 10, 0, 74);
+        mg.addColorStop(0, '#c3d5df'); mg.addColorStop(.55, '#93aebc');
+        mg.addColorStop(1, '#6d8798');
+        g.fillStyle = mg; g.fillRect(11, 10, 42, 64); // زجاج داخل إطار 2.2سم
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath();
+        g.moveTo(16, 74); g.lineTo(34, 10); g.lineTo(46, 10);
+        g.lineTo(28, 74); g.closePath(); g.fill(); // لمعة زجاج
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(11, 10, 42, 3);
+        g.fillRect(11, 71, 42, 3); // ظل حافة الزجاج العلوية/السفلية
+        g.fillStyle = '#26292e'; g.fillRect(0, 88, 64, 38); // ذراع
+        g.fillStyle = '#141619'; g.fillRect(0, 88, 36, 38); // لوحة قاعدة التثبيت
+        g.fillStyle = '#454b52'; g.fillRect(34, 88, 2, 38); // حافة اللوحة
+        g.fillRect(0, 88, 64, 2); // لمعة علوية للذراع/القاعدة
+        g.fillStyle = '#0c0d0f'; g.fillRect(0, 124, 64, 2);
+        for (const by of [97, 117]) { g.fillStyle = '#c8ccd0';
+          g.beginPath(); g.arc(27, by, 3.5, 0, 7); g.fill();
+          g.fillStyle = '#3a3f45'; g.beginPath();
+          g.arc(27, by, 1.4, 0, 7); g.fill(); } }); // مسمارا القاعدة
     });
     const openingMat = std({ roughness: .35, metalness: .1, vertexColors: true,
       map: windowAtlas, emissiveMap: windowAtlas,
@@ -6065,6 +6091,20 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   // ثابت 120976/121000 وdraw calls ثابتة 61.
   const parkedMirrorO = .95, parkedMirrorW = .16, parkedMirrorH = .22;
   const parkedMirrorY = [.93, 1.15], parkedMirrorArmY = [.995, 1.085];
+  // cr (seq1578: مراية مستطيل زجاج بلا هيكل/إطار وذراع بلا
+  // قاعدة تثبيت على الكابينة): نفس quadَي المراية/الذراع
+  // بصفر مثلثات جديدة — المراية تأخذ UV خلية الأطلس (3,1)
+  // المرسومة فوق (هيكل داكن بإطار 2.2سم حول زجاج بلمعة،
+  // بدل مستطيل زجاج سادة)، والذراع يبقى شبه منحرف: حافته
+  // عند الكابينة y .94-1.14 (.20م) تتسع كقاعدة/جوسيت
+  // وتضيق ل.09م عند المراية، وUV شريط القاعدة يرسم لوحة
+  // التثبيت بمساميرها عند o≈.81 (بره وجه الكابينة .79
+  // فتُرى) وحافة اللوحة عند o≈.83. chunkTris ثابت
+  // 120976/121000 وdraw calls ثابتة 61. يبقى معلنًا: وجه
+  // المراية أحادي الجانب فظهر الهيكل لا يُرى من قدام.
+  const parkedMirrorRimM = .022, parkedMirrorArmBaseY = [.94, 1.14];
+  const parkedMirrorUv = [195 / 256, 46 / 256, 253 / 256, 126 / 256];
+  const parkedMirrorArmUv = [193 / 256, 3 / 256, 255 / 256, 39 / 256];
   {
     const glass = new THREE.Color(0x14202b);
     const tyre = [0.05, 0.05, 0.06], shade = [0.08, 0.08, 0.09];
@@ -6119,12 +6159,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [P(2.11, .23, .38), P(2.11, -.23, .38),
          P(2.11, -.23, .55), P(2.11, .23, .55),
          [.92, .93, .94], v ? [0, 0, car.dir] : [car.dir, 0, 0]]);
-      for (const o of [-parkedMirrorO, parkedMirrorO]) openingQuads.push(
-        [P(.82, o - parkedMirrorW / 2, parkedMirrorY[0]),
-         P(.82, o + parkedMirrorW / 2, parkedMirrorY[0]),
-         P(.82, o + parkedMirrorW / 2, parkedMirrorY[1]),
-         P(.82, o - parkedMirrorW / 2, parkedMirrorY[1]),
-         [.45, .55, .62], pn]);
+      for (const o of [-parkedMirrorO, parkedMirrorO]) {
+        openingQuads.push(
+          [P(.82, o - parkedMirrorW / 2, parkedMirrorY[0]),
+           P(.82, o + parkedMirrorW / 2, parkedMirrorY[0]),
+           P(.82, o + parkedMirrorW / 2, parkedMirrorY[1]),
+           P(.82, o - parkedMirrorW / 2, parkedMirrorY[1]),
+           [.92, .95, .97], pn]); // cr: لون شبه أبيض فألوان هيكل الأطلس حقيقية
+        openingQuads[openingQuads.length - 1].uv = parkedMirrorUv; }
       // cn (نقد توحة seq1537: مرايات عائمة بلا ذراع/هيكل
       // ومقابض أبواب غائبة): ذراع مراية .08x.06م عند
       // a=.82 تصل حافة المراية الداخلية o=+-.87 بجسم
@@ -6136,12 +6178,14 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       // وy .70-.76 تحت حافة الكابينة. 6 quads = +12
       // مثلثًا/عربية x40 = +480، مموّلة أسطح أعمدة
       // وقوائم واجهات محلات مدفونة -560 فوق فالصافي -80.
-      for (const s of [-1, 1]) openingQuads.push(
-        [P(.82, s * parkedMirrorArmInner, parkedMirrorArmY[0]),
-         P(.82, s * parkedMirrorArmOuter, parkedMirrorArmY[0]),
-         P(.82, s * parkedMirrorArmOuter, parkedMirrorArmY[1]),
-         P(.82, s * parkedMirrorArmInner, parkedMirrorArmY[1]),
-         [.20, .21, .22], pn]);
+      for (const s of [-1, 1]) { // cr: قاعدة عريضة عند الكابينة تضيق للمراية
+        openingQuads.push(
+          [P(.82, s * parkedMirrorArmInner, parkedMirrorArmBaseY[0]),
+           P(.82, s * parkedMirrorArmOuter, parkedMirrorArmY[0]),
+           P(.82, s * parkedMirrorArmOuter, parkedMirrorArmY[1]),
+           P(.82, s * parkedMirrorArmInner, parkedMirrorArmBaseY[1]),
+           [.92, .92, .92], pn]);
+        openingQuads[openingQuads.length - 1].uv = parkedMirrorArmUv; }
       for (const o of [-.885, .885]) {
         const n = v ? [Math.sign(o), 0, 0] : [0, 0, Math.sign(o)];
         for (const a of parkedHandleA) openingQuads.push(
@@ -7141,7 +7185,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     manholes, drainGrates, drainageBoxes, drainagePitQuads,
     drainageTris: drainageBoxes * 10 - drainagePitQuads * 8, // ch: -192 حفر سطحية
     parkingBays, parkingBayQuads, parkingBayTris: parkingBayQuads * 2,
-    parkedCars, parkedCarTris: parkedCars * 70, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
+    parkedCars, parkedCarTris: parkedCars * 70, parkedHandleA, parkedDoorSeamA, parkedMirrorArmInner, parkedMirrorArmOuter, parkedMirrorO, parkedMirrorW, parkedMirrorH, parkedMirrorY, parkedMirrorArmY, parkedMirrorRimM, parkedMirrorArmBaseY, parkedMirrorUv, parkedMirrorArmUv, // co: 58 + فواصل أبواب 12؛ cp نقل فقط صفر مثلثات
     streetNameSigns, streetNameBoxes, streetNameFaces, streetNameQuadBoxes,
     streetNameTris: streetNameBoxes * 10 - streetNameQuadBoxes * 2 + streetNameFaces * 2, // cl: -200 جوانب أعمدة
     streetNameBaseW: .52, streetNameBaseH: .3, streetNameBaseColor: 0x9a958c, streetNameClampW: .54, streetNameClampH: .2, streetNameClampColor: 0xaeb8bf, streetNameRim: .02, streetNamePlateH: .5, streetNamePoleW: .12, streetNamePoleH: 2.97, // bw seq1325
