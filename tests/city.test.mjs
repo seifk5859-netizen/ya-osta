@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 94); // cx: +حواف رجوع هياكل فوانيس 16/عربية فوق cw
+  assert.equal(city.stats.parkedCarTris, 40 * 118); // da: +قوس عجل U ‏24/عربية فوق cx
   // cp (توحة seq1557/1558): كل مقبض داخل بابه وحافته
   // الخلفية 2سم قدام فاصل الباب الخلفي (قائم النص
   // للباب الأمامي والقائم الخلفي للخلفي)، وذراع المراية
@@ -771,8 +771,11 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   for (const u of city.stats.parkedPlateUv) {
     assert.ok(Math.abs((u[2] - u[0]) - 30 / 256) < 1e-9);
     assert.ok(Math.abs((u[3] - u[1]) - 10 / 256) < 1e-9); }
-  assert.ok(city.stats.chunkTris <= 120856 &&
-    121000 - city.stats.chunkTris >= 144, 'هامش cx تحت السقف الثابت');
+  assert.ok(city.stats.chunkTris <= 120976 &&
+    121000 - city.stats.chunkTris >= 24, 'هامش da تحت السقف الثابت');
+  assert.equal(city.stats.parkedArchO, .892);
+  assert.deepEqual(city.stats.parkedArchTopY, [.62, .70]);
+  assert.deepEqual(city.stats.parkedArchLegY, [.22, .62]);
   assert.deepEqual(city.stats.parkedRearLampUv,
     [2 / 256, 244 / 256, 62 / 256, 253 / 256]);
   assert.deepEqual(city.stats.parkedFrontLampUv,
@@ -850,10 +853,10 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1440); // co: +180 (قوائم زجاج جانبي 60 + ظهر مقعد 30 + عمود يافطة 30 + ساقا جالس 60) وجوه مدفونة -360
-  assert.equal(city.stats.busStopEndQuadBoxes, 270); // cw 120 + cx قضبان ظهر 90 + عارضة وسطى 60، نهايات مدفونة -1080
+  assert.equal(city.stats.busStopSideQuadBoxes, 1680); // da: +240 لمعات (زجاج جانبي كان محسوبًا) وجوه مدفونة
+  assert.equal(city.stats.busStopEndQuadBoxes, 360); // da: +90 (زجاج جانبي 60 + زجاج ظهر 30)
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1440 * 2 - 270 * 4);
+    city.stats.busStopBoxes * 10 - 1680 * 2 - 360 * 4);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
   // بظهر إطارات زجاج مواقف مدفون داخل لوح الظهر (240
