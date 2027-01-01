@@ -486,6 +486,7 @@ export function planCornicheCurbs() {
       const t = bc - half + 1 + i * 2, ramp = i === 0 || i === half - 1;
       blocks.push({ x: t, z: -CITY_SIZE / 2 + ROAD_W / 2 + .15,
         axis: 'h', center: -CITY_SIZE / 2, side: 1, len: 1.96, width: .3,
+        endCap: i === 1 ? -1 : i === half - 2 ? 1 : 0, // du: غطاء نهاية عند فم التقاطع
         top: ramp ? .12 : .24, kind: ramp ? 'ramp' : 'paint',
         paint: ramp ? null : (i + run) % 2 ? 'yellow' : 'black' });
     }
@@ -494,7 +495,7 @@ export function planCornicheCurbs() {
 
 // بردورة الكورنيش البحرية (dt): مرآة الجنوبية (ds) على حافة
 // بلاطة الممشى (سطحها .50م، z=-205..-187) نحو الأسفلت
-// z=-187..-173: مركز z=-187.15 فيمتد البلوك -187.3..-187.0،
+// z=-187..-173: مركز z=-187.14 (du +1cm, front -186.99 no z-fight) فيمتد البلوك -187.29..-186.99،
 // قمته .56م (6سم فوق البلاطة) ووجهه الأمامي عند z=-187 نحو
 // الجنوب (+z) مدهونًا بكامل ارتفاعه كوجه الجنوبية، أصفر/أسود
 // بنفس طور الجنوبية عند نفس x فتتطابق الجهتان عبر الطريق.
@@ -509,12 +510,34 @@ export function planCornicheSeaCurbs() {
   for (let bc = -CITY_SIZE / 2 + BLOCK / 2; bc < CITY_SIZE / 2; bc += BLOCK, run++)
     for (let i = 0; i < half; i++) {
       const t = bc - half + 1 + i * 2, ramp = i === 0 || i === half - 1;
-      blocks.push({ x: t, z: -CITY_SIZE / 2 - ROAD_W / 2 - .15,
+      blocks.push({ x: t, z: -CITY_SIZE / 2 - ROAD_W / 2 - .14,
         axis: 'h', center: -CITY_SIZE / 2, side: -1, len: 1.96, width: .3,
+        endCap: i === 1 ? -1 : i === half - 2 ? 1 : 0, // du: غطاء نهاية عند فم التقاطع
         top: ramp ? .12 : .56, kind: ramp ? 'ramp' : 'paint',
         paint: ramp ? null : (i + run) % 2 ? 'yellow' : 'black' });
     }
   return blocks;
+}
+
+// بولاردات أفواه تقاطعات الكورنيش (du): 3 عند فم كل شارع
+// رأسي (x=-180..180 كل 60م) على خط z=-188.6 داخل الممشى
+// بـ1.46م من وجه البردورة البحرية، بفجوات 4.5م للمشاة
+// تمنع صعود العربيات للممشى كما في كورنيش مصر الحقيقي.
+// كل بولارد صندوق trim أسود .18x.85م فوق بلاطة .50 (قمته
+// 1.35م) + شريط أبيض عاكس .20x.18م عند y1.06..1.24:
+// 21 بولاردًا x20 مثلثًا = +420 في trim القائم (صفر draws).
+// التمويل: جانبا عتب المحل المكرران مستويًا مع عموديه
+// (frontUnder تحت، -4x70 محلًا = -280) + هامش dt ‏442،
+// فالصافي مع أغطية نهايات البردورة (+48) = +188 ولا رفع
+// لسقف 121000. بلا مصدّمات: منطقة الممشى محجوبة أصلًا
+// بمصدّم الكورنيش (z<=-188) فلا تصلها عربية اللاعب.
+export function planCornicheBollards() {
+  const bollards = [];
+  for (let mx = -180; mx <= 180; mx += 60)
+    for (const off of [-4.5, 0, 4.5])
+      bollards.push({ x: mx + off, z: -188.6, mouth: mx,
+        w: .18, h: .85, baseY: .5, bandY: 1.15, bandH: .18 });
+  return bollards;
 }
 
 // أسهم اتجاه ضخمة على الأسفلت (dr): البردورة مدهونة أصلًا
@@ -2236,7 +2259,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
   let trimUndersideLowDrop = 0, facadeUndersideLowDrop = 0, lanternLowDropQuads = 0;
   let bikeRacks = 0, volleyNets = 0, fountainJets = 0;
   let fishingRods = 0, railingPlanters = 0, curbPaintSegs = 0;
-  let curbBlocks = 0, curbRampBlocks = 0; // بردورة رئيسي (planMainStreetCurbs)
+  let curbBlocks = 0, curbRampBlocks = 0, curbEndCaps = 0, cornicheBollards = 0; // du // بردورة رئيسي (planMainStreetCurbs)
   let roadArrows = 0; // أسهم اتجاه الأسفلت (dr)
   let busStops = 0, busStopBoxes = 0, busStopSideQuadBoxes = 0, busStopEndQuadBoxes = 0, busStopFbQuadBoxes = 0, busStopFrontQuadBoxes = 0, busPassengers = 0, busNameBoards = 0, busStopBraceQuadBoxes = 0, busStopApproachFlags = 0; // مواقف (bb/bd)؛ dd دعامات؛ dh علم اقتراب
   let roadStuds = 0; // عواكس طريق (bh)
@@ -4020,9 +4043,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         trimMats, trimColors, 'noTop'); // عمود أيمن بلا سطح مدفون
       // سطحه 3.24 تحت حزام الدور (قاعه 3.25 وأعرض منه بكتير):
       // مدفون تمامًا، حذفه noTop يموّل إطارات Low (جولة 16:00).
+      // du تمويل مدفون: جانبا العتب في مستوى الحافتين
+      // الخارجيتين لعموديه نفسه (نصف عرضه sw/2+pilW-.555 =
+      // حافة العمود الخارجية) وبعمق أقل منهما، فمكرران
+      // مستويًا يومضان إلا شريط 15مم فوق قمة العمود
+      // (3.225..3.24) خسارته معلنة؛ حذفهما frontUnder
+      // (وجه+بطن باقيان) -4 مثلثات/محل x70 = -280 تموّل
+      // بولاردات الكورنيش. كانا lowDrop فصفر تغيير Low.
       put(b, u, (3.24 + lintelBot) / 2, lintelD / 2 - .02,
         sw + 2 * (pilW - .555), 3.24 - lintelBot, lintelD, pilC,
-        trimMats, trimColors, 'noTop');      // عتب تحت اليافطة بلا سطح مدفون
+        trimMats, trimColors, 'frontUnder'); // عتب: وجه+بطن، جانباه مكرران مع عموديه
       const W0 = sw - .9;
       for (const mu of [-bayC / 2 * W0, bayC / 2 * W0])
         // cn: سطح القائمة y=2.895 تحت بطن العتب 2.91-2.95
@@ -6139,6 +6169,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [[x0, 0, b.z - b.side * b.width / 2], [x1, 0, b.z - b.side * b.width / 2],
          [x1, b.top, b.z - b.side * b.width / 2], [x0, b.top, b.z - b.side * b.width / 2],
          cc, [0, 0, -b.side]]); // وجه الرصيف 6سم فوق البلاطة يُحذف توفيرًا (ba)
+      // du: غطاء نهاية البلوك الطرفي عند فم التقاطع (12/جهة
+      // كورنيش x2 جهة = 24 غطاءً x2 مثلثًا) بنفس لون الدهان
+      // فلا يبدو البلوك جدارًا مخططًا بلا نهاية عند الفجوة.
+      if (b.endCap) {
+        const ex = b.x + b.endCap * b.len / 2;
+        openingQuads.push(b.endCap > 0
+          ? [[ex, 0, z1], [ex, 0, z0], [ex, b.top, z0], [ex, b.top, z1], cc, [1, 0, 0]]
+          : [[ex, 0, z0], [ex, 0, z1], [ex, b.top, z1], [ex, b.top, z0], cc, [-1, 0, 0]]);
+        curbEndCaps++;
+      }
       curbPaintSegs++;
     } else {
       // بلوك مدهون وجهين (سطح+وجه أسفلت+وجه رصيف) بدل صندوق
@@ -6156,6 +6196,16 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks++;
   }
 
+
+  // بولاردات أفواه الكورنيش (du) في trim القائم: جسم أسود
+  // + شريط أبيض، بلا بطن (حلقة 1سم تحت الشريط لا تُقرأ).
+  for (const bo of planCornicheBollards()) {
+    pushTrim(M(bo.x, bo.baseY + bo.h / 2, bo.z, bo.w, bo.h, bo.w),
+      new THREE.Color(0x14181a), true);
+    pushTrim(M(bo.x, bo.bandY, bo.z, bo.w + .02, bo.bandH, bo.w + .02),
+      new THREE.Color(0xf5f5f0), true);
+    cornicheBollards++;
+  }
 
   // أسهم الاتجاه (dr) في خلية الفتحات القائمة: ساق quad +
   // رأس مثلث (quad منحل) = 4 مثلثات/سهم، صفر draw calls،
@@ -8052,7 +8102,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 -
       beachCabins * 4 - bikeRacks * 6 - volleyNets * 14 -
       laundryCloths * 8 - shopLanterns * 2 + // 01:00: خيوط شبكة جوانب فقط -10/شبكة، غسيل وجه quad واحد (2 لا 10)، ذراع فانوس quads واجهة (8 لا 10)
-      cornerPaving * 2 + curbPaintSegs * 4, // منحدرات مدفونة بلا هندسة (16:45)
+      cornerPaving * 2 + curbPaintSegs * 4 + curbEndCaps * 2 + cornicheBollards * 20, // du: +48 أغطية نهايات +420 بولاردات
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -8064,7 +8114,8 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     openingFrameLowDrop, balconyLowDropQuads,
     bikeRacks, volleyNets, fountainJets,
     fishingRods, railingPlanters, curbPaintSegs,
-    curbBlocks, curbRampBlocks, curbTris: curbPaintSegs * 4, // +0 منحدر مدفون
+    curbBlocks, curbRampBlocks, curbEndCaps, curbTris: curbPaintSegs * 4 + curbEndCaps * 2, // du: +24 غطاء نهاية
+    cornicheBollards, cornicheBollardTris: cornicheBollards * 20, // du: 21 بولاردًا
     cornicheCurbBlocks: planCornicheCurbs().length, // ds: 138 جنوبية
     cornicheCurbPaintSegs: planCornicheCurbs().filter(b => b.kind === 'paint').length, // ds: 126 مدهونة أصفر/أسود
     cornicheSeaCurbBlocks: planCornicheSeaCurbs().length, // dt: 138 بحرية
