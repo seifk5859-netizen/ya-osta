@@ -658,6 +658,41 @@ export const FIXING_ARM_CR_T0 = 3.70;
 export const FIXING_ARM_CR_EDGE_IN = 0.15;
 export const FIXING_ARM_CR_T1 = 4.15;
 export const FIXING_ARM_CR_EDGE_OUT = 0.15;
+/* r350/shahd-0827 (مراجعات 12/12): كسر سرعة
+   عقدة إطار المصدر عند 1.90 المعلن منذ
+   r343، خطوة طرف المفتاح كثيف 521
+   ‏0.229-0.300م/ث كل البنى، وبجواره بقية
+   عبور soft-min عند 1.875 ‏0.18-0.25 فأقصى
+   نافذة الدخول هو العقدة لا العبور. مزج
+   Catmull-Rom موضعي ثانٍ بوزن 0.3 فقط
+   (الكسر ثلث كسر 3.90) لعظام الذراع
+   اليمنى الثلاث، غلافه يصعد 1.75-1.85
+   وهضبته 1.85-1.95 تعبر العقدة بوزن ثابت
+   وينطفئ 2.05 قبل ذروة z عند 2.07،
+   والجداول والتصحيحات كما هي وتضاف فوقه
+   (لا تراه mouthCorr/jawCorr). كثيف 521:
+   خطوة 1.90 ‏0.229-0.300 إلى 0.171-0.228،
+   وأقصى نافذة 1.80-2.10 ‏<=0.254، والتغطية
+   ثابتة بتًّا 97.1-97.5 كل بنية وذروات z
+   ‏<=0.7064 قبل وجه 0.710 وjump50 ثابتة
+   أو أهدأ وbelowLand صفر وهبوط 21/21
+   وأقصى إزاحة موضعية 2.4مم. مرفوض
+   مقاسًا: وزن 0.35/0.4 (النحيف 97.1 إلى
+   96.9)، و0.5 (بنية 1.0 و1.04 تخسران
+   0.2pp)، و0.75/1.0 (إزاحة 5-8مم وتغطية
+   أخسر)، ورفع soft-k إلى 0.03/0.04 مع
+   CR (بنيتا 0.85/0.9 تخسران حتى 1.3pp)،
+   وغلاف ذيله 2.20 (يمس ذروة z بلا مكسب).
+   ثمن معلن: بقية عبور 1.875 هي الآن أقصى
+   النافذة عند النحيف 0.254، والاقتراب
+   1.8-1.87 لم يعد خطيًا صرفًا، وهامش كتف
+   1.0 ‏0.2مم وdy عند 4.10 وقص ياقة بصريًا
+   باقون، ولا تعشيق ولا تلامس. */
+export const FIXING_ARM_CR_ENTRY_W = 0.3;
+export const FIXING_ARM_CR_ENTRY_T0 = 1.75;
+export const FIXING_ARM_CR_ENTRY_EDGE_IN = 0.10;
+export const FIXING_ARM_CR_ENTRY_T1 = 1.95;
+export const FIXING_ARM_CR_ENTRY_EDGE_OUT = 0.10;
 export const FIXING_TORSO_YAW_EDGE = 0.10; // r334 كان 0.08
 /* r335/shahd-0542 (نقد توحة seq1695؛ مراجعات
    12/12): هبوط النحيف 4.2-4.3 كان 13/21 وقمته
@@ -1252,6 +1287,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
       * ss2((tt - FIXING_ARM_CR_T0) / FIXING_ARM_CR_EDGE_IN)
       * (1 - ss2((tt - FIXING_ARM_CR_T1)
         / FIXING_ARM_CR_EDGE_OUT));
+    crW = Math.max(crW, FIXING_ARM_CR_ENTRY_W // r350
+      * ss2((tt - FIXING_ARM_CR_ENTRY_T0)
+        / FIXING_ARM_CR_ENTRY_EDGE_IN)
+      * (1 - ss2((tt - FIXING_ARM_CR_ENTRY_T1)
+        / FIXING_ARM_CR_ENTRY_EDGE_OUT)));
   }
   const CR0 = crW ? clip.frames[Math.max(0, i0 - 1)] : null;
   const CR3 = crW
