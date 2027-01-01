@@ -736,6 +736,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   for (const letters of city.stats.parkedPlateLetters) {
     assert.equal(letters.length, 3);
     for (const ch of letters) assert.match(ch, /^[\u0621-\u064A]$/); }
+  // df: 14/40 عربية كانت نمرتها معكوسة (P لا يعكس o) فقلب u شرطي
+  assert.equal(city.stats.parkedPlateUvFlips, 14);
   // cw (نقد توحة seq1628): الفوانيس انفصلت في شريط علوي
   // غير مصبوغ فالصبغة رجعت أقوى (.30+.70) والمحيط شبه
   // أبيض في الأطلس: البيضا بيضا والسودا داكنة والزرقا زرقا
