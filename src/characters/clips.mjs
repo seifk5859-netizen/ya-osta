@@ -340,6 +340,32 @@ export const FIXING_MOUTH_GAIN = 1.10;
 export const FIXING_MOUTH_CLIP = 0.18;
 export const FIXING_MOUTH_BUILD_EXTRA = 0.04;
 export const FIXING_MOUTH_DEPTH_EXTRA_FRAC = 0.5;
+/* r318/shahd-0227 (نقد توحة seq1556: النحيف 0.7 ثابت
+   22.3% وهبوط y تانٍ حوالين 4.0ث ل0.278): تصحيح x كان
+   بلا حدّ نحيف فوسيط x عند 0.7 ‏-0.012 قصاد هدف 0.022
+   (كتفه أضيق 34مم عن البطل وتنتقل 1:1 لليد). حدّ موجب
+   +0.062راد عند 0.7 يتناقص خطيًا لصفر عند build=1.0
+   فالبطل 1.04 لا يُمسّ، ويتلاشى من 3.8ث قبل تحرّر
+   mouthCorr حوالين 4.0ث (بلا تلاشٍ ذروة النحيف 0.7121
+   تخترق وجه 0.710 مقاسًا). اقتران العمق mouthCorrDepth
+   لا يقرأ الحدّ (درس r314/r316). ونتوء رفع ثانٍ صغير
+   +0.35 وحدة في 3.80-4.10ث بحواف 0.20 وتعويض x
+   ‏+0.0035راد وبلا دفع عمق (دفع r316 النسبي هنا رفع z
+   النافذة وخلق ذروة 4.16ث فمرفوض). كثيف 1260: نحيف
+   تغطية 22.3->45.5% وxmed -0.012->0.019 وzmed
+   0.6983->0.7016 وذروته 0.7043->0.7073 (هامش 2.7مم
+   معلن)، و0.85 تغطية 42.6->47.4%، وبطل تغطية ثابتة
+   52.6% وهبوط 4.0-4.2ث ymed 0.284->0.294 وymin
+   0.278->0.290، وذروات كل البنى <=0.7074 قبل وجه
+   0.710 كما هي وjump50 بطل 0.14->0.15 معلن. فجوة
+   موجبة، بلا تعشيق ولا تلامس، و47.4% نواة البطل برّه
+   المحاذاة وحوض 2.4ث y~0.267 كما هو. */
+export const FIXING_MOUTH_SLIM_EXTRA = 0.062;
+export const FIXING_LIFT_BOOST2 = 0.35;
+export const FIXING_LIFT_BOOST2_XCOMP = 0.0035;
+export const FIXING_LIFT_BOOST2_T0 = 3.80;
+export const FIXING_LIFT_BOOST2_T1 = 4.10;
+export const FIXING_LIFT_BOOST2_EDGE = 0.20;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -429,6 +455,12 @@ export function poseClip(person, name, t = 0, opts = {}) {
       mouthCorr += FIXING_LIFT_BOOST_XCOMP * env // r316 تعويض x
         * ss((tt - FIXING_LIFT_BOOST_T0) / FIXING_LIFT_BOOST_EDGE)
         * (1 - ss((tt - FIXING_LIFT_BOOST_T1) / FIXING_LIFT_BOOST_EDGE));
+      mouthCorr += FIXING_MOUTH_SLIM_EXTRA * env // r318 نحيف
+        * Math.max(0, Math.min(1, (1.0 - buildC) / 0.3))
+        * (1 - ss((tt - 3.8) / 0.25)); // r318 تلاشي قبل تحرر الفم
+      mouthCorr += FIXING_LIFT_BOOST2_XCOMP * env // r318 هبوط 4ث
+        * ss((tt - FIXING_LIFT_BOOST2_T0) / FIXING_LIFT_BOOST2_EDGE)
+        * (1 - ss((tt - FIXING_LIFT_BOOST2_T1) / FIXING_LIFT_BOOST2_EDGE));
       mouthCorrDepth = Math.max(-0.15, Math.min(0.0, // r314 صيغة قديمة
         (FIXING_MOUTH_TARGET_X - mx0) * 1.25)) * env
         - FIXING_MOUTH_DEPTH_EXTRA_FRAC * buildExtra * env;
@@ -461,7 +493,11 @@ export function poseClip(person, name, t = 0, opts = {}) {
         + FIXING_LIFT_BOOST // r316 نتوء حوض y
           * ss((tt - FIXING_LIFT_BOOST_T0) / FIXING_LIFT_BOOST_EDGE)
           * (1 - ss((tt - FIXING_LIFT_BOOST_T1)
-            / FIXING_LIFT_BOOST_EDGE)));
+            / FIXING_LIFT_BOOST_EDGE))
+        + FIXING_LIFT_BOOST2 // r318 نتوء هبوط 4ث
+          * ss((tt - FIXING_LIFT_BOOST2_T0) / FIXING_LIFT_BOOST2_EDGE)
+          * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
+            / FIXING_LIFT_BOOST2_EDGE)));
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
         0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),

@@ -1,6 +1,6 @@
 // مقاطع Quaternius UAL المُعاد توجيهها (seq944): حدود مفاصل وأرض ولوب
 import assert from 'node:assert/strict';
-import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_LIFT_BOOST, FIXING_LIFT_BOOST_XCOMP, FIXING_LIFT_BOOST_PUSH, FIXING_LIFT_BOOST_T0, FIXING_LIFT_BOOST_T1, FIXING_LIFT_BOOST_EDGE, FIXING_MOUTH_GAIN, FIXING_MOUTH_CLIP, FIXING_MOUTH_BUILD_EXTRA, FIXING_MOUTH_DEPTH_EXTRA_FRAC, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
+import { CLIPS, CLIP_BONES, poseClip, clipDuration, maskOf, MASK_UPPER, MASK_LEFT_UPPER, MASK_TORSO_HEAD, talkEnvelope, oneShotEnvelope, interactCrouch, applyInteractCrouch, groundGrab, groundCanLocal, groundAnchorBlend, faceYaw, fixingWheelTarget, fixingStance, fixingLowestLug, FIXING_LUG_RADIUS, FIXING_JAW_Z, FIXING_JAW_TARGET_Z, FIXING_MOUTH_X, FIXING_MOUTH_TARGET_X, FIXING_MOUTH_TARGET_Y, FIXING_LIFT_FOREARM_X, FIXING_LIFT_HAND_X, FIXING_LIFT_DIP, FIXING_LIFT_DIP_PULL, FIXING_LIFT_DIP_T0, FIXING_LIFT_DIP_T1, FIXING_LIFT_BOOST, FIXING_LIFT_BOOST_XCOMP, FIXING_LIFT_BOOST_PUSH, FIXING_LIFT_BOOST_T0, FIXING_LIFT_BOOST_T1, FIXING_LIFT_BOOST_EDGE, FIXING_MOUTH_GAIN, FIXING_MOUTH_CLIP, FIXING_MOUTH_BUILD_EXTRA, FIXING_MOUTH_DEPTH_EXTRA_FRAC, FIXING_MOUTH_SLIM_EXTRA, FIXING_LIFT_BOOST2, FIXING_LIFT_BOOST2_XCOMP, FIXING_LIFT_BOOST2_T0, FIXING_LIFT_BOOST2_T1, FIXING_LIFT_BOOST2_EDGE, FIXING_JAW_COUPLING, FIXING_JAW_CAP_COUPLING, FIXING_JAW_BUILD_COMP_HI, FIXING_JAW_BUILD_COMP_LO, FIXING_JAW_EARLY_BOOST, FIXING_JAW_LATE_PULL, FIXING_JAW_AFFINE_A, FIXING_JAW_AFFINE_B, FIXING_JAW_PEAK_PULL, FIXING_JAW_ALIGN_BOOST, FIXING_JAW_ALIGN_GATE, FIXING_JAW_ALIGN_WIDTH, FIXING_JAW_ALIGN_BUILD_HERO, FIXING_JAW_ALIGN_BUILD_ZERO, FIXING_STANCE_OUT, FIXING_STANCE_MAX, snapshotLeftArm, blendLeftArm, gripCanPos, WRENCH_CURL, WRENCH_THUMB } from '../src/characters/clips.mjs';
 import { BONES, makeBoneRig, poseWalk, poseIdle, buildJerrycanGeometry, buildWrenchGeometry, WRENCH_GRIP, FINGERS, buildPersonGeometry, buildJointX } from '../src/characters/person.mjs';
 
 const rest = {}; for (const [n,p,pos] of BONES) rest[n] = {p,pos};
@@ -565,7 +565,7 @@ for (const name of ['sitIdle','driving']){
   // بهندسة build وFK عند 1 أوهم غوص نحيف -2.3مم وقلّل الممتلئ).
   // 127 عينة/build تكفي: القيعان هضاب عند t=3.40/4.20/6.30.
   worst.fixingMeshByBuild = {}; worst.fixingJawByBuild = {}; // r296
-  for (const build of [0.7, 1.0, 1.04, 1.22, 1.35]) { // r310 build=1.0 كانت مهملة وهي أسوأ ذروة كثيفة 0.7072
+  for (const build of [0.7, 0.85, 1.0, 1.04, 1.22, 1.35]) { // r318 ‏0.85 تأخذ نصف حدّ النحيف فتُقاس؛ r310 build=1.0 كانت مهملة وهي أسوأ ذروة كثيفة 0.7072
     const geoB = buildPersonGeometry({ build });
     const vertsB = [];
     for (let v = 0; v < geoB.vertices; v++) {
@@ -578,7 +578,7 @@ for (const name of ['sitIdle','driving']){
     }
     const restB = {}; for (const [n, par, pos] of BONES)
       restB[n] = { p: par, pos: [buildJointX(n, build), pos[1], pos[2]] };
-    let minB = 9, argB = ''; const jawZB = []; // r296 عمق فك لكل بنية
+    let minB = 9, argB = ''; const jawZB = []; const mouthB = []; // r318 فم لكل بنية
     for (let sIdx = 0; sIdx <= 126; sIdx++) {
       const t = CLIPS.fixing.dur * sIdx / 126;
       const p = person(); p.userData.build = build;
@@ -599,7 +599,9 @@ for (const name of ['sitIdle','driving']){
       if (t >= 1.8 && t <= 4.4) { // r296 ذروة فك النواة لكل بنية
         let tvB = [WRENCH_GRIP[0], WRENCH_GRIP[1], WRENCH_GRIP[2] + 0.145];
         for (const e of [...world.handR.chain].reverse()) tvB = rot(e, tvB);
-        jawZB.push(world.handR.pos[2] + tvB[2]); }
+        jawZB.push(world.handR.pos[2] + tvB[2]);
+        mouthB.push([t, world.handR.pos[0] + tvB[0],
+          world.handR.pos[1] + tvB[1]]); } // r318
       const yRow = {};
       for (const [n] of BONES) { const R = v => { let d = v;
           for (const e of [...world[n].chain].reverse()) d = rot(e, d);
@@ -635,6 +637,23 @@ for (const name of ['sitIdle','driving']){
     // أوسع من 0.7068 بتاع r312 معلنًا لا صامتًا
     assert.ok(jawHiB <= 0.7075 && jawMedB >= 0.698 && jawMedB <= 0.704,
       `fixing jaw build=${build} med ${jawMedB} hi ${jawHiB}`);
+    // r318 (seq1556): حدّ نحيف +0.062راد لصفر عند 1.0
+    // متلاشيًا من 3.8ث ونتوء هبوط 4ث +0.35 بلا دفع عمق؛
+    // تغطية نحيف كثيفًا 22.3->45.5% و0.85 ‏42.6->47.4%
+    // (اختبار 0.481/0.481) وقاع y ‏3.9-4.3ث >=0.2825
+    assert.ok(FIXING_MOUTH_SLIM_EXTRA===0.062
+      && FIXING_LIFT_BOOST2===0.35 && FIXING_LIFT_BOOST2_XCOMP===0.0035
+      && FIXING_LIFT_BOOST2_T0===3.80 && FIXING_LIFT_BOOST2_T1===4.10
+      && FIXING_LIFT_BOOST2_EDGE===0.20, 'slim/dip constants'); // r318
+    const covB = mouthB.filter(([,x,y]) => Math.hypot(
+      x - FIXING_MOUTH_TARGET_X, y - FIXING_MOUTH_TARGET_Y) <= 0.02)
+      .length / mouthB.length;
+    const dipYB = Math.min(...mouthB.filter(([t]) => t >= 3.9 && t <= 4.3)
+      .map(([, , y]) => y));
+    if (build < 1.0) assert.ok(covB >= 0.40,
+      `fixing slim build=${build} coverage ${covB}`); // r318
+    assert.ok(dipYB >= 0.280,
+      `fixing dip4 build=${build} ymin ${dipYB}`); // r318
     worst.fixingMeshByBuild[build] = +minB.toFixed(4);
     assert.ok(minB > -0.0005,
       `fixing mesh build=${build} lowest ${minB} at ${argB}`);
