@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 58); // cn: +ذراعا مراية 4 +مقابض أبواب 8/عربية (توحة seq1537)
+  assert.equal(city.stats.parkedCarTris, 40 * 70); // co: +فواصل أبواب 12/عربية (3 لكل جانب)
   assert.equal(city.plan.colliders.filter(
     c => c.kind === 'parked-car').length, 40);
   for (const car of planParkedCars()) {
@@ -689,8 +689,8 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // cn: أذرع مرايات ومقابض أبواب مركونة +480 مموّلة أسطح
   // عمودي وقوائم واجهات محلات مدفونة تحت العتب/الحزام
   // -560 فالصافي -80 وchunkTris 120856 بهامش 144.
-  assert.ok(city.stats.chunkTris <= 120856,
-    `chunkTris ${city.stats.chunkTris} فوق 120856 بعد cn`);
+  assert.ok(city.stats.chunkTris <= 120976,
+    `chunkTris ${city.stats.chunkTris} فوق 120976 بعد co`);
   // 22:45 (توحة seq1345): إطار باب بلكونة الشريط الأمامي
   // أدوار2-4 منقول detail->Low (174) + مقبض هندسي أدوار1-4
   // (188)، بعدّ صريح من الخطة، مموّلًا بوجوه مواقف مدفونة
@@ -707,9 +707,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow, 174);
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
-  assert.equal(city.stats.busStopSideQuadBoxes, 1260); // 690 حتى 00:00 + 510 ركاب/شنط/مسامير مدفونة 00:15 + 60 لوح زجاج جانبي سطحه مدفون 00:30
+  assert.equal(city.stats.busStopSideQuadBoxes, 1440); // co: +180 (قوائم زجاج جانبي 60 + ظهر مقعد 30 + عمود يافطة 30 + ساقا جالس 60) وجوه مدفونة -360
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1260 * 2);
+    city.stats.busStopBoxes * 10 - 1440 * 2);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
   // بظهر إطارات زجاج مواقف مدفون داخل لوح الظهر (240
