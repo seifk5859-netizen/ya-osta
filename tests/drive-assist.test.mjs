@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, blockedContactSpeed, obbOverlaps, findSafeSpot,
+import { sequentialShift, driveBlockReason, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, blockedContactSpeed, trafficContactSpeed, obbOverlaps, findSafeSpot,
   obbOnAsphalt, cockpitEye, requiredCameraY, pedBlocksDrive,
   pedClearanceBlock, pedBrakeSpeed, PED_SAFE_SIDE, pedBrakeDecel,
   pedStopDistance, pedDetectionReach, PED_STOP_MARGIN, pedBrakeHoldPosition, pedNearMiss,
@@ -2803,4 +2803,49 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
   assert.ok(damage < 0.5, `one arrival scrape only, got ${damage}%`);
   assert.ok((v.engineLoad || 0) > 0.1,
     `converter stall load reads, got ${v.engineLoad}`);
+  // Trapped creep vs traffic (declared open seq1934/1936): settled
+  // idle creep into a stopped car was cut x0.4 once then capped at
+  // 1.2 m/s pinned — speedo 4.32 km/h standing still, load ~0.10.
+  assert.deepEqual(trafficContactSpeed(1.68, 1.68, false, 0),
+    { player: 0, traffic: 0 }, 'unpressed creep into stopped car stops');
+  assert.ok(Math.abs(trafficContactSpeed(1.68, 0.68, false, 1.0).player - 1.0) < 1e-9,
+    'queue creep keeps the lead car speed');
+  assert.ok(Math.abs(trafficContactSpeed(1.68, 1.18, false, 0.5).player - 0.5) < 1e-9,
+    'lead car not cut x0.4 for being touched');
+  assert.ok(Math.abs(trafficContactSpeed(1.68, 0.1, false, 0).player - 1.58) < 1e-9,
+    'side graze keeps most speed and slides');
+  assert.deepEqual(trafficContactSpeed(0, 1.5, false, 1.5),
+    { player: 0, traffic: 1.5 * 0.4 }, 'traffic rear-ending a stopped taxi scrubs');
+  assert.deepEqual(trafficContactSpeed(1.5, 3.0, false, 1.5),
+    { player: 0, traffic: 1.5 * 0.4 }, 'oncoming creep: both stop/scrub');
+  assert.deepEqual(trafficContactSpeed(-1.0, 1.0, false, 0),
+    { player: 0, traffic: 0 }, 'slow reverse into traffic stops');
+  assert.deepEqual(trafficContactSpeed(1.68, -0.5, false, 2.5),
+    { player: 1.68, traffic: 2.5 }, 'separating creep contact untouched');
+  assert.deepEqual(trafficContactSpeed(1.68, 1.68, true, 0),
+    { player: 1.68 * 0.4, traffic: 0 }, 'pressed above band: old x0.4 exactly');
+  assert.deepEqual(trafficContactSpeed(1.2, 1.2, true, 0),
+    { player: 1.2, traffic: 0 }, 'pressed inside band: r205 escape cap');
+  assert.deepEqual(trafficContactSpeed(10, 10, false, 3),
+    { player: 10 * 0.4, traffic: 3 * 0.4 }, 'fast unpressed hit: old x0.4 both');
+  assert.deepEqual(trafficContactSpeed(NaN, NaN, false, NaN),
+    { player: 0, traffic: 0 }, 'corrupt inputs never NaN out');
+  // Host-order sim: settled creep, stopped car pins position.
+  const v2 = freshCar();
+  for (let i = 0; i < 20 * 60; i++)
+    stepVehicle(v2, { throttle: 0, reverse: 0, brake: 0, handbrake: false, steer: 0, grade: 0, creepHold: false }, 1 / 60);
+  let gap = -2, dmg2 = 0, cd2 = 0;
+  for (let i = 0; i < 30 * 60; i++) {
+    stepVehicle(v2, { throttle: 0, reverse: 0, brake: 0, handbrake: false, steer: 0, grade: 0, creepHold: false }, 1 / 60);
+    gap += v2.speed / 60; cd2 = Math.max(0, cd2 - 1 / 60);
+    if (gap >= 0) { gap = 0;
+      const d = trafficImpactDamage(v2.speed).player;
+      if (d > 0 && cd2 <= 0) { dmg2 += d; cd2 = 0.8; }
+      v2.speed = trafficContactSpeed(v2.speed, v2.speed, false, 0).player; }
+  }
+  assert.ok(Math.abs(v2.speed * 3.6) < 0.5,
+    `traffic trapped creep speedo ~0, got ${v2.speed * 3.6} km/h`);
+  assert.ok(dmg2 < 0.5, `one arrival scrape only, got ${dmg2}%`);
+  assert.ok((v2.engineLoad || 0) > 0.1,
+    `converter stall load vs traffic, got ${v2.engineLoad}`);
 });
