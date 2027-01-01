@@ -396,9 +396,10 @@ function substep(v, input, dt) {
   // business, declared open with stall). Gear 1, plus the slow
   // rollback band below: lifting off in a higher gear coasts down
   // through the r306 fade and creep takes over only once the box
-  // is back in 1st. Rolling backward the box reads -1 (below);
-  // creep fades out across that band instead of cliffing off at
-  // the -0.1 m/s gear flip (see the fade below). From rest it
+  // is back in 1st. Rolling backward in D the box stays in 1st
+  // (below), so the band is gated on speed itself, not the gear:
+  // creep fades out across it instead of cliffing off at
+  // -0.1 m/s (see the fade below). From rest it
   // holds a grade up to ~5% together with
   // static rolling capture (0.38+0.12 against slope accel), and
   // a steeper grade still rolls back. The flat settle-to-stop
@@ -417,10 +418,10 @@ function substep(v, input, dt) {
     clamp(v.fuelSpec.power_factor, 0.5, 1.05);
   const creepTargetMs = Number.isFinite(creepTopMs) && creepTopMs > 0
     ? creepTopMs * (900 / 20500) : 0;
-  // Rollback band: gear -1 here is only the speed sign (below),
-  // not a selector — with every pedal released the box is in D,
-  // so the converter still pulls forward while the car rolls
-  // back slowly. Creep stays active down to -1.0 m/s and fades
+  // Rollback band: with every pedal released the box is in D
+  // 1st, not R (below), so the converter still pulls forward
+  // while the car rolls back slowly. Creep stays active down
+  // to -1.0 m/s and fades
   // to zero across the band (below); past that a rollback is
   // gravity's and the brake pedal's business, as before.
   // Converter stall outlives the creep drive: creepActive is
@@ -471,7 +472,7 @@ function substep(v, input, dt) {
   const brakeScale = clamp01(1 - brake * brakeMps2 / 0.38);
   const stallScale = reverseScale * brakeScale;
   const stallActive = !input.manual && !input.creepHold &&
-    (v.gear === 1 || (v.gear === -1 && v.speed > -1.0)) &&
+    (v.gear === 1 || v.gear === -1) && v.speed > -1.0 &&
     v.fuelLiters > 0 &&
     reverseScale > 0 && !handbrake &&
     v.speed < creepTargetMs;
@@ -732,9 +733,16 @@ function substep(v, input, dt) {
   // speed = stronger braking; neutral (manual 0) disconnects the
   // engine and coasts on drag/rolling alone, reverse sits near
   // 1st but gentler for its low speeds. A corrupt gear (2.5/NaN)
-  // brakes as neutral rather than guessing a gear, and a forward
-  // gear while rolling backward (or reverse while rolling
-  // forward) contributes nothing. The 1.4 cap binds only above
+  // brakes as neutral rather than guessing a gear, and reverse
+  // while rolling forward contributes nothing. Rolling backward
+  // in D 1st keeps the same 1.2 rate, now read as converter
+  // drag against the backward turbine, not reverse gear: the
+  // box never selected R on a gravity rollback (below), and
+  // dropping the rate would have sent a 6% rollback from
+  // -9.52 km/h toward the -15.12 cap like a manual in 1st.
+  // Manual 1st rolling backward still contributes nothing
+  // (clutch/host territory, declared open). The 1.4 cap binds
+  // only above
   // ~97 km/h in 1st (base there is 0.79), so 1st/2nd stay
   // distinct at town speeds: at 60 the rates are 1.05/0.88/0.67/
   // 0.50/0.35 before the mass ratio and the r306 idle fade below.
@@ -745,7 +753,8 @@ function substep(v, input, dt) {
   const gearFactor = startSpeed > 0 &&
       Number.isInteger(v.gear) && v.gear >= 1 && v.gear <= 5
     ? ENGINE_BRAKE_GEAR[v.gear]
-    : startSpeed < 0 && v.gear === -1 ? 1.2 : 0;
+    : startSpeed < 0 && (v.gear === -1 ||
+        (!input.manual && v.gear === 1)) ? 1.2 : 0;
   // r306: engine braking fades out near idle. r303's gear factors
   // never faded, so manual 1st lifted off at 30 km/h still reached
   // 3.5 km/h after 10 s — the engine dragged the car far below its
@@ -871,9 +880,10 @@ function substep(v, input, dt) {
   // back, so a powered reverse still decays smoothly through the
   // host taper and on release (r292), while a gravity rollback
   // reads idle plus whatever creep slip is really there. Display
-  // and audio only: gear still flips to -1 on rollback and engine
-  // braking still reads it, both declared open; manual clutch-drag
-  // rpm is not modelled (the host overrides manual rpm).
+  // The same latch now names the gear below: -1 only while
+  // powered reverse is engaged, 1st in D on a gravity rollback.
+  // Manual clutch-drag rpm is not modelled (the host overrides
+  // manual rpm).
   if (reverse > 0) v.reverseEngaged = true;
   else if (v.speed >= -0.1) v.reverseEngaged = false;
   const revBand = v.reverseEngaged === true
@@ -986,7 +996,16 @@ function substep(v, input, dt) {
   // mid-kickdown drops the demand and cancels the rest.
   // Manual (host flag) skips the map entirely and zeroes the
   // dwell, so returning to auto shifts at once from the gear the
-  // driver left; reverse engages at once. A corrupt/manual
+  // driver left; reverse engages at once. Rolling backward the
+  // gear follows the reverse latch above, not the speed sign:
+  // it used to flip to -1 on any rollback, so a pedal-free
+  // gravity rollback down 6-10% showed R in D (and read as
+  // reverse to every gear consumer) while rpm/load already
+  // said idle. Now powered reverse (pedal latched, release
+  // included) reads -1 and a gravity rollback reads D 1st;
+  // physics is untouched, the converter drag above keeps its
+  // rate. Still open on the host side: the HUD still paints R
+  // from the speed sign, not the gear. A corrupt/manual
   // prevGear (0/-1/2.5) still settles on the map in one step
   // (spawn correctness), and a corrupt dwell sanitizes to 0
   // instead of NaN-locking the box forever. Still declared
@@ -997,7 +1016,8 @@ function substep(v, input, dt) {
   // Engine braking by gear landed in r303 (above).
   const frac = clamp01(Math.max(v.speed, 0) / topMs);
   if (input.manual || v.speed < -0.1) {
-    if (v.speed < -0.1 && !input.manual) v.gear = -1;
+    if (v.speed < -0.1 && !input.manual)
+      v.gear = v.reverseEngaged === true ? -1 : 1;
     v.shiftWaitS = 0;
     v.shiftTarget = 0;
   } else {
