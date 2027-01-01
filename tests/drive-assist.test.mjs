@@ -1163,6 +1163,18 @@ test('static rolling friction: tiny throttle holds at zero, breakaway unchanged 
     stepVehicle(rollBad, { grade: 0.10 }, 1 / 60);
   assert.ok(rollBad.rpm <= 920 && rollBad.engineLoad <= 0.02,
     `corrupt latch idle ${rollBad.rpm}/${rollBad.engineLoad}`);
+  // The gear follows the same latch, not the speed sign: it used
+  // to flip to -1 on any rollback, so the pedal-free rollbacks
+  // above showed R in D while rpm/load said idle. Gravity
+  // rollback now reads D 1st with identical speeds (converter
+  // drag keeps its rate), powered reverse and its release read
+  // -1, a corrupt latch never selects R, and pressing reverse
+  // during a rollback selects it at once.
+  assert.equal(roll6.gear, 1, '6% gravity rollback stays in D 1st');
+  assert.equal(rollBad.gear, 1, 'corrupt latch rollback stays in D 1st');
+  assert.equal(rollBack.gear, -1, 'reverse pressed in rollback selects R');
+  assert.equal(autoRev.gear, -1, 'powered reverse release stays in R');
+  assert.equal(restoredRev.gear, -1, 'restored reverse still assumes R');
   // r295+r298: rpm proportional to speed within the gear, each gear
   // topping at 4100, and restore reads the zero-throttle economy map
   // (gear 2/2050 at 32, 4/2050 at 64, 5/2460 at 96, 3280 at 128).
