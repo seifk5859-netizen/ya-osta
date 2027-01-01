@@ -565,14 +565,23 @@ export function planCornicheBollards() {
 // الميل + 3 شرائط تحذير عرضية أصفر/أسود/أصفر مرفوعة
 // 12مم على عمودي الميل فلا وميض = 16 مثلثًا x7 = +112
 // مموّلة من هامش dw ‏762 فchunkTris 120238+112=120350
-// بهامش 650 تحت سقف 121000 الثابت. بلا مصدّمات: الممشى
+// بهامش 650 تحت سقف 121000 الثابت. dy (seq1945): رصف
+// لمسي + خدّان مرتفعان 42 quad/منحدر = +588 مموّلة من
+// هامش dx فchunkTris 120938 بهامش 62، صفر draws. بلا مصدّمات: الممشى
 // محجوب أصلًا z<=-188 والمنحدر دهان/خرسانة عبور مشاة.
 export function planCornicheMouthRamps() {
   const ramps = [];
   for (let mx = -180; mx <= 180; mx += 60)
     ramps.push({ mouth: mx, x0: mx - 3.9, x1: mx + 3.9, w: 7.8,
       zTop: -187, zToe: -183, run: 4, topY: .5, toeY: .02,
-      stripes: 3, quads: 8, tris: 16 });
+      stripes: 3, quads: 50, tris: 100,
+      // dy (seq1945): رصف لمسي أصفر بعرض المنحدر كله
+      // عند القمة على البلاطة وعند الأنف على الأسفلت،
+      // شريط .40م بنقط مقببة مقطوعة 9x2، وخدّان مرتفعان
+      tactile: { bandW: 7.8, depth: .4, cols: 9, rows: 2,
+        dots: 18, topZ0: -187.45, topZ1: -187.05, topY: .512,
+        toeZ0: -182.95, toeZ1: -182.55, toeY: .032 },
+      cheek: { w: .25, h: .09 } });
   return ramps;
 }
 
@@ -6310,6 +6319,36 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
         [r.x1 - .45, yAt(za), za], [r.x1 - .45, yAt(zb), zb],
         [r.x0 + .45, yAt(zb), zb], i % 2 ? blk : yel, nrm]);
     }
+    // dy: رصف لمسي أصفر (شريط + 18 نقطة مقببة كهرمانية
+    // بارزة 12مم) بعرض 7.8م كاملًا عند القمة والأنف،
+    // وخدّ مرتفع 9سم بعرض .25م على كل جهة (غطاء فحمي +
+    // وجه داخلي أصفر) فتُقرأ ثباتية العرض (seq1945).
+    const tac = r.tactile, dome = [.82, .5, 0];
+    for (const [bz0, bz1, by] of [[tac.topZ0, tac.topZ1, tac.topY],
+        [tac.toeZ0, tac.toeZ1, tac.toeY]]) {
+      openingQuads.push([[r.x0, by, bz0], [r.x1, by, bz0],
+        [r.x1, by, bz1], [r.x0, by, bz1], yel, [0, 1, 0]]);
+      for (let ci = 0; ci < tac.cols; ci++)
+        for (let ri = 0; ri < tac.rows; ri++) {
+          const dx = r.mouth - 3.6 + ci * .9;
+          const dz = (bz0 + bz1) / 2 + (ri ? .1 : -.1);
+          openingQuads.push([[dx - .09, by + .012, dz - .09],
+            [dx + .09, by + .012, dz - .09],
+            [dx + .09, by + .012, dz + .09],
+            [dx - .09, by + .012, dz + .09], dome, [0, 1, 0]]);
+        }
+    }
+    for (const sd of [-1, 1]) { // الخدّان المرتفعان
+      const ex = sd < 0 ? r.x0 : r.x1, ix = ex - sd * r.cheek.w;
+      const za = -186.95, zb = -183.05;
+      openingQuads.push( // غطاء فحمي مائل مرتفع 9سم
+        [[ex, yAt(za) + .078, za], [ix, yAt(za) + .078, za],
+         [ix, yAt(zb) + .078, zb], [ex, yAt(zb) + .078, zb],
+         blk, nrm],
+        [[ix, yAt(za) + .078, za], [ix, yAt(za) - .012, za],
+         [ix, yAt(zb) - .012, zb], [ix, yAt(zb) + .078, zb],
+         yel, [sd, 0, 0]]); // وجه داخلي أصفر
+    }
     mouthRamps++;
   }
 
@@ -8263,7 +8302,7 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
       fishingRods * 3 + railingPlanters * 2 + ahwaSets * 6) * 10 -
       beachCabins * 4 - bikeRacks * 6 - volleyNets * 14 -
       laundryCloths * 8 - shopLanterns * 2 + // 01:00: خيوط شبكة جوانب فقط -10/شبكة، غسيل وجه quad واحد (2 لا 10)، ذراع فانوس quads واجهة (8 لا 10)
-      cornerPaving * 2 + curbPaintSegs * 4 + curbEndCaps * 2 + cornicheBollards * 20 + bollardShadows * 2 + mouthRamps * 16, // du/dw/dx: +48 أغطية نهايات +240 بولاردات +24 ظل تماس +112 منحدرات أفواه
+      cornerPaving * 2 + curbPaintSegs * 4 + curbEndCaps * 2 + cornicheBollards * 20 + bollardShadows * 2 + mouthRamps * 100, // du/dw/dx/dy: +48 أغطية نهايات +240 بولاردات +24 ظل تماس +700 منحدرات/لمسي/خدود
     // زينة الشارع الرئيسي + بلاطات مسطحة سطح quad (شريحة
     // أداء+مدينة): الحبل/اللوحتان صناديق trim والأعلام quads
     // مزدوجة، وكلها في خلايا قائمة بصفر draw calls جديدة.
@@ -8278,7 +8317,9 @@ function* buildCitySteps(THREE, { seed = 20261230 } = {}) {
     curbBlocks, curbRampBlocks, curbEndCaps, curbTris: curbPaintSegs * 4 + curbEndCaps * 2, // du: +24 غطاء نهاية
     cornicheBollards, cornicheBollardTris: cornicheBollards * 20, // dw: 12 بولاردًا
     bollardShadows, bollardShadowTris: bollardShadows * 2, // dw: ظل تماس/بولارد
-    mouthRamps, mouthRampTris: mouthRamps * 16, // dx: 7 منحدرات أفواه x16
+    mouthRamps, mouthRampTris: mouthRamps * 100, // dx/dy: 7 منحدرات x100
+    tactileBands: mouthRamps * 2, tactileDots: mouthRamps * 36, // dy: شريطان و36 نقطة/منحدر
+    raisedCheeks: mouthRamps * 2, // dy: خدّان مرتفعان/منحدر
     cornicheCurbBlocks: planCornicheCurbs().length, // ds: 138 جنوبية
     cornicheCurbPaintSegs: planCornicheCurbs().filter(b => b.kind === 'paint').length, // ds: 126 مدهونة أصفر/أسود
     cornicheSeaCurbBlocks: planCornicheSeaCurbs().length, // dt: 138 بحرية
