@@ -4,6 +4,7 @@
 // in the driver's view), and the inner hand must land on the gear
 // knob in its gate slot. The old pose mirrored every one of these.
 import { drivePoseAngles, rimWristCar, gearWristCar, gearKnobPos,
+  gearKnobCentre,
   makeGripState, stepGrip, handSteerAngle, poseDriver,
   DRIVE_WHEEL, DRIVE_SEAT }
   from "../src/characters/drive-pose.mjs";
@@ -375,6 +376,49 @@ for (const to of [1, -1]) {
   check(`ring tip RANGE min dense steer `
     + `(${ringTipRangeMin.toFixed(1)}mm >= 19.0 floor, `
     + `tube half-thickness 18.9)`, ringTipRangeMin >= 19.0);
+  // r366 gear-knob centre: the rendered knob tilts about the
+  // lever base, dropping 10.1-21.6mm below gearKnobPos; the
+  // hand targeted gearKnobPos, so settled segment minima to
+  // the ACTUAL centre spanned 17.9mm (ring inside the r31
+  // sphere, gear -1) to 51.5mm (thumb hover, gear 1).
+  // gearWristCar now targets gearKnobCentre; reverting it
+  // fails both bounds. Bone centre, not skin contact: ring
+  // still grazes 29.1mm at gear -1, index hovers ~45mm.
+  const segKnob = (world, a, b, c) => {
+    let best = 1e9;
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const p = world[a].pos.map((v, k) =>
+        v + (world[b].pos[k] - v) * t);
+      const car = [DRIVE_SEAT.x - p[0] * SY, DRIVE_SEAT.y + p[1] * SY,
+        DRIVE_SEAT.z - p[2] * SY];
+      best = Math.min(best, Math.hypot(car[0] - c.x, car[1] - c.y,
+        car[2] - c.z) * 1000);
+    }
+    return best;
+  };
+  let knobSegMin = 1e9, knobSegMax = 0;
+  for (const gear of [-1, 1, 2, 3, 4, 5]) {
+    const person = { userData: { bones: makeBoneRig(),
+      baseHipsY: 0.94, height: 1.76 } };
+    for (let i = 0; i <= 240; i++)
+      poseDriver(person, 0, Math.min(1, i / 120),
+        { t: i / 60, gear });
+    const world = worldOf(person.userData.bones);
+    const c = gearKnobCentre(gear);
+    for (const f of ["index", "middle", "ring", "pinky", "thumb"]) {
+      const d = Math.min(segKnob(world, f + "1L", f + "2L", c),
+        segKnob(world, f + "2L", f + "3L", c));
+      knobSegMin = Math.min(knobSegMin, d);
+      knobSegMax = Math.max(knobSegMax, d);
+    }
+  }
+  check(`gear knob segment min settled all gears `
+    + `(${knobSegMin.toFixed(1)}mm >= 28.5, knob radius 31)`,
+    knobSegMin >= 28.5);
+  check(`gear knob segment max settled all gears `
+    + `(${knobSegMax.toFixed(1)}mm <= 47 hover cap)`,
+    knobSegMax <= 47);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

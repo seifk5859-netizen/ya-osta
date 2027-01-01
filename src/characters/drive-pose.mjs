@@ -62,8 +62,24 @@ export function rimWristCar(baseAngle, steer, travel, open = 0) {
     DRIVE_WHEEL.y + ly * Math.cos(0.42) + op * 0.020,
     DRIVE_WHEEL.z - ly * Math.sin(0.42) + behind + op * 0.046];
 }
-export const gearWristCar = (gear = 0) => {
+/* r366 مركز المقبض المرسوم فعلًا: العصا في car_model تميل
+   حول قاعدة y=0.695 ومركز الكرة محليًا y=0.105، فعند أي
+   غيار غير المحايد ينخفض المركز المرسوم 10.1مم (3/4) إلى
+   21.6مم (1/2/5/-1) تحت gearKnobPos (y=0.80 ثابت) ويقصر
+   إزاحته الطولية 5.4مم. اليد كانت تستهدف gearKnobPos فتخترق
+   مقاطع الوسطى/البنصر الكرة (أدنى 17.9مم من المركز ونصف
+   قطرها 31) في 2/-1 وتحوم الخنصر/الإبهام 50-51.5مم في
+   1/5. نفس حساب دوران أويلر XYZ في buildGearLever. */
+export const gearKnobCentre = (gear = 0) => {
   const k = gearKnobPos(gear);
+  const dx = k.x - GEAR_KNOB.x, dz = k.z - GEAR_KNOB.z, L = 0.105;
+  const y1 = Math.sqrt(Math.max(0, L * L - dx * dx));
+  return { x: k.x,
+    y: 0.695 + y1 * Math.sqrt(Math.max(0, 1 - (dz / L) ** 2)),
+    z: GEAR_KNOB.z + y1 * dz / L };
+};
+export const gearWristCar = (gear = 0) => {
+  const k = gearKnobCentre(gear);
   // r217: الرسغ خلف المقبض وفوقه (ناحية السواق +z) لا شماله:
   // قياس FK قبل الإصلاح أطراف الأصابع 113-169مم من المقبض عند
   // gearT=1 (يد تحوم مفتوحة عند الورك)، لأن اتجاه الأصابع كان
