@@ -330,5 +330,20 @@ check("no baked gear cone at old spot",
     && !PARTS.some(r => MATERIALS[r[0]] === "blackPlastic"
       && Math.abs(Math.abs(r[3]) - 0.83) < 0.001 && r[4] < 0.8));
 }
+// Shadow leak (Touha seq1869): interior cast + glass receive put a
+// wide flickering black band over rear glass/trunk/plate in live
+// play. Interior is inside the closed body (silhouette comes from
+// paint/dark), and transparent glass must not receive shadow.
+{
+  const meshes = [];
+  (function walk(o) { if (o.geometry) meshes.push(o); o.children.forEach(walk); })(car);
+  const byGroup = (g) => meshes.filter(m => m.userData?.partGroup === g);
+  check("interior meshes cast no shadow",
+    byGroup("interior").length > 0 && byGroup("interior").every(m => !m.castShadow));
+  check("glass meshes receive no shadow",
+    byGroup("glass").length > 0 && byGroup("glass").every(m => !m.receiveShadow));
+  check("paint/dark still cast the silhouette",
+    byGroup("paint").some(m => m.castShadow) && byGroup("dark").some(m => m.castShadow));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
