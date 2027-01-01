@@ -177,11 +177,27 @@ export function restoreVehicle(classSpec, fuelSpec, save = {}) {
   return v;
 }
 
-// What the dashboard / HUD reads, in one place.
+// What the dashboard / HUD reads, in one place. rpm and
+// engineLoad ride here too (this slice): creep slip already
+// floored both for audio (grade hold ~1100/0.28, settled flat
+// creep ~909/0.01, firm brake hold a declared 900/0), but
+// dashboard() carried neither, so a HUD load gauge had no
+// contract to read and would have had to reach into raw state
+// — where a dead engine can still hold a stale load and a
+// corrupt value reads NaN. Same sanitizing as engineAudio:
+// empty tank reads 0/0 whatever state says, load clamps to
+// 0..1, and a corrupt rpm falls back to idle with fuel aboard
+// (the step rewrites it next substep) instead of NaN. Display
+// only: physics, fuel, heat and wear read none of this back.
+// Still open on the host side: no HUD gauge paints it yet,
+// and the HUD still paints R from the speed sign, not gear.
 export function dashboard(v) {
+  const alive = v.fuelLiters > 0;
   return {
     speedKmh: Math.round(v.speed * 3.6),
     gear: v.gear,
+    rpm: alive ? Math.round(clampOr(v.rpm, 0, 8000, 900)) : 0,
+    engineLoad: alive ? clamp01(v.engineLoad) : 0,
     fuelFraction: clamp01(v.fuelLiters / tankLiters(v)),
     engineTempC: Math.round(v.engineTempC),
     overheated: v.overheated,
@@ -888,8 +904,8 @@ function substep(v, input, dt) {
   else if (v.speed >= -0.1) v.reverseEngaged = false;
   const revBand = v.reverseEngaged === true
     ? clamp01(-v.speed / 4.2) : 0;
-  // Creep slip shows in rpm/engineLoad (audio now; a HUD
-  // load gauge is still open — dashboard() carries neither):
+  // Creep slip shows in rpm/engineLoad (audio, and now the
+  // dashboard() contract a HUD load gauge can read):
   // holding 5% on creep for 120 s heated 90->106C, wore 0.005
   // and burned 2.5x idle fuel, yet rpm sat at exactly 900 and
   // engineLoad at 0 — idle sound while the turbine stalled
