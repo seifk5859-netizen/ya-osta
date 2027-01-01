@@ -936,16 +936,17 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.busPoleSignH, 1.30);
   assert.equal(city.stats.busRoutePanelW, 1.52); // do: لوحة خط وشريط اسم 1520مم
   assert.equal(city.stats.busNameBandW, city.stats.busRoutePanelW);
-  assert.equal(city.stats.busRoutePanelH, .912);
-  assert.equal(city.stats.busNameBandH, .260);
+  assert.equal(city.stats.busRoutePanelH, .888); // dq: لوحة خط888 بدل912 لتمويل الوجهة
+  assert.equal(city.stats.busNameBandH, .212); // dq: شريط اسم212 (UV 52px) حروفه ثابتة
   assert.equal(city.stats.busSignRoofGap, .15); // do: فجوة150مم عن ركن السقف (كانت ركوب300مم)
-  assert.equal(city.stats.busNameGlyphH, .187); // حروف اسم18.7سم بدل14.8
+  assert.equal(city.stats.busNameGlyphH, .188); // dq: حروف اسم187.5مم محفوظة رغم قص UV
   assert.equal(city.stats.busPoleCapW, .24); assert.equal(city.stats.busPoleCapD, .16); // dp: غطاء240x160 بروز50مم/جهة حول عمود140x60
   assert.equal(city.stats.busPoleCapUndersideY, 3.93); // بطن سفلي مرسوم تحت السطح3.98
   assert.equal(city.stats.busPoleCapSkirtH, .05); // حافة تنقيط رأسية50مم بالأوجه الأربعة
   assert.equal(city.stats.busPoleCapQuads, 150); // 5 quads إضافية x30 موقفًا
-  assert.equal(city.stats.busDestStripH, .04875); // شريط وجهة أسفل شريط الاسم48.75مم
-  assert.ok(city.stats.busDestTextH > .044 && city.stats.busDestTextH < .045); // نص وجهة44.7مم بلا تداخل مع الاسم
+  assert.equal(city.stats.busDestStripH, .132); // dq: شريط وجهة مستقل132مم (2.71x من48.75)
+  assert.ok(city.stats.busDestTextH > .095 && city.stats.busDestTextH < .097 &&
+    city.stats.busDestTextH > 2 * .0446875); // dq: نص وجهة96مم أكثر من ضعف44.7
   assert.equal(city.stats.busPoleCapY, 3.98); // do: فوق يافطة3.86
   // dk: يافطة عمود الموقف بقت رمز أتوبيس + «موقف» على وجهيها
   // من خلية أطلس blade 7 الفاضية (60 وجهًا في signsMesh
@@ -953,7 +954,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // مموّلة بتحويل صندوقها الأزرق لوجهين (-180 chunk) فصافي
   // المثلثات الكلي -60 وchunk بهامش 204 تحت سقف 121000
   // الثابت وصفر draws.
-  assert.equal(city.stats.busPoleSignFaces, 90); // dm: +30 شريط اسم محطة على وجه المظلة
+  assert.equal(city.stats.busPoleSignFaces, 120); // dq: +30 وجه وجهة على وجه المظلة (90+30)
   assert.equal(city.stats.chunkTris, 120886,
     'dp: غطاء عمود مغلق +300 مموّل سطح رأس مدفون -150 ووجهي حزامي لوحة مدفونين -240، صافي -90 بهامش114 تحت سقف121000');
   assert.equal(city.stats.drawCalls, 61);
