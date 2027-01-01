@@ -2838,6 +2838,26 @@ test('impact damage from closing component, not total speed (ghost hit seq1869)'
       const r = trafficContactSpeed(p, 0, true, t); p = r.player; t = r.traffic;
     }
     assert.deepEqual([p, t], [8, 6], '30 host frames alongside: no decay'); }
+  // tamer-1204: pressed side graze slides untouched. Pressed is the
+  // normal driving state; 8 vs 6 m/s at closing 0.42 (damage exactly
+  // 0) scrubbed both x0.4 per frame to 0.20/0.15 in 4 frames.
+  assert.deepEqual(trafficContactSpeed(8, 0.42, true, 6),
+    { player: 8, traffic: 6 }, 'pressed side graze: both slide untouched');
+  assert.deepEqual(trafficContactSpeed(10, 0.5, false, 3),
+    { player: 10, traffic: 3 }, 'fast unpressed graze slides too');
+  assert.deepEqual(trafficContactSpeed(-8, 0.42, true, 6),
+    { player: -8, traffic: 6 }, 'reverse graze slides untouched');
+  { let p = 8, t = 6;
+    for (let i = 0; i < 30; i++) {
+      const r = trafficContactSpeed(p, 0.42, true, t); p = r.player; t = r.traffic;
+    }
+    assert.deepEqual([p, t], [8, 6], '30 host frames of graze: no decay'); }
+  assert.deepEqual(trafficContactSpeed(8, 1.6, true, 6),
+    { player: 8 * 0.4, traffic: 6 * 0.4 },
+    'closing above the zero-damage band is a real hit: old x0.4');
+  assert.deepEqual(trafficContactSpeed(4, 1.5, true, 6),
+    { player: 4 * 0.4, traffic: 6 * 0.4 },
+    'closing at 37.5% of speed is no graze: old x0.4');
   assert.deepEqual(trafficContactSpeed(1.68, 1.68, true, 0),
     { player: 1.68 * 0.4, traffic: 0 }, 'pressed above band: old x0.4 exactly');
   assert.deepEqual(trafficContactSpeed(1.2, 1.2, true, 0),
