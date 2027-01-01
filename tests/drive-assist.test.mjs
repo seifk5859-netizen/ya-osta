@@ -2273,3 +2273,46 @@ test('engagement droop: rpm dips engaging D, then idle-up recovers', () => {
       `corrupt droopS ${bad} bounded ${v.rpm}`);
   }
 });
+
+test('droop depth: grade, load, wear, heat and weak fuel deepen it', () => {
+  // One amplitude dipped exactly 805 flat, on a 5% grade,
+  // loaded, worn, hot and on weak fuel alike. Depth now
+  // follows the governor reserve those states eat, capped
+  // at the real band's 150 top; healthy flat is unchanged.
+  const dip = (opts = {}, pf = 1, grade = 0) => {
+    const v = createVehicle(TAXI, { power_factor: pf },
+      { fuelLiters: 36, engineTempC: 90, ...opts });
+    for (let i = 0; i < 180; i++)
+      stepVehicle(v, { brake: 0.8, grade }, 1 / 60);
+    let min = Infinity;
+    for (let i = 0; i < 180; i++) {
+      stepVehicle(v, { grade }, 1 / 60);
+      min = Math.min(min, v.rpm);
+    }
+    return { v, min };
+  };
+  const flat = dip();
+  assert.ok(flat.min >= 800 && flat.min <= 810,
+    `healthy flat unchanged ${flat.min}`);
+  const grade5 = dip({}, 1, 0.05);
+  assert.ok(grade5.min < flat.min - 8,
+    `uphill deepens ${grade5.min} vs flat ${flat.min}`);
+  assert.ok(dip({}, 1, -0.05).min > flat.min + 8,
+    'downhill shallows');
+  assert.ok(dip({ loadKg: 500 }, 1, 0.05).min < grade5.min - 3,
+    'load up the grade deepens');
+  assert.ok(Math.abs(dip({ loadKg: 500 }).min - flat.min) <= 2,
+    'flat load is inertia, not stall torque');
+  assert.ok(dip({ wear: 1 }, 1, 0.05).min < grade5.min - 8,
+    'wear deepens');
+  assert.ok(dip({ engineTempC: 120 }, 1, 0.05).min < grade5.min - 3,
+    'heat deepens');
+  assert.ok(dip({}, 0.5, 0.05).min < grade5.min - 12,
+    'weak fuel deepens');
+  const sick = dip({ loadKg: 500, wear: 1, engineTempC: 120 }, 0.5, 0.05);
+  assert.ok(sick.min >= 740 && sick.min < dip({}, 0.5, 0.05).min,
+    `sick loaded deepest but capped, not a stall: ${sick.min}`);
+  // Display only: the flat launch speed is the pre-slice one.
+  assert.ok(Math.abs(flat.v.speed * 3.6 - 2.63) < 0.05,
+    `physics untouched ${flat.v.speed * 3.6}`);
+});
