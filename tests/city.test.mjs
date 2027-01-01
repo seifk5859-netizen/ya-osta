@@ -649,7 +649,7 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   // داخل بايها فصافي السير 9.6م كما هو.
   assert.equal(planParkedCars().length, 40);
   assert.equal(city.stats.parkedCars, 40);
-  assert.equal(city.stats.parkedCarTris, 40 * 70); // ct: +لوحتا أرقام +4/عربية
+  assert.equal(city.stats.parkedCarTris, 40 * 78); // cw: +شريطا فوانيس ووجها إكصدام +8/عربية
   // cp (توحة seq1557/1558): كل مقبض داخل بابه وحافته
   // الخلفية 2سم قدام فاصل الباب الخلفي (قائم النص
   // للباب الأمامي والقائم الخلفي للخلفي)، وذراع المراية
@@ -723,42 +723,62 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.deepEqual(city.stats.parkedPanelY, [.32, .75]);
   assert.ok(city.stats.parkedPanelW < 1.75, 'محيط لا ياكل عرض الجسم');
   assert.equal(city.stats.parkedPlateW, .62);
-  assert.deepEqual(city.stats.parkedPlateY, [.40, .54]);
+  assert.deepEqual(city.stats.parkedPlateY, [.395, .535]); // cw قمتها عند فصل الشريط
   assert.ok(city.stats.parkedPlateY[0] > city.stats.parkedPanelY[0] &&
     city.stats.parkedPlateY[1] < city.stats.parkedPanelY[1],
     'لوحة الأرقام جوه اللوحة فوق الإكصدام');
   assert.deepEqual(city.stats.parkedPlateDigits,
     ['7315', '2084', '9642', '5179']);
   assert.equal(new Set(city.stats.parkedPlateDigits).size, 4);
-  // cu+cv: محيط اللوحتين بلون جسم كل عربية، وصبغة أخف
-  // (.58+.42) تحمي الفوانيس من التلوّن (نقد توحة seq1618)
-  assert.equal(city.stats.parkedPanelTintBase, .58);
-  assert.equal(city.stats.parkedPanelTintMix, .42);
+  // cw (نقد توحة seq1628): الفوانيس انفصلت في شريط علوي
+  // غير مصبوغ فالصبغة رجعت أقوى (.30+.70) والمحيط شبه
+  // أبيض في الأطلس: البيضا بيضا والسودا داكنة والزرقا زرقا
+  assert.equal(city.stats.parkedPanelTintBase, .30);
+  assert.equal(city.stats.parkedPanelTintMix, .70);
+  assert.deepEqual(city.stats.parkedLampBandY, [.535, .75]);
+  assert.deepEqual(city.stats.parkedSurroundY, [.32, .535]);
+  assert.equal(city.stats.parkedLampBandY[0],
+    city.stats.parkedSurroundY[1], 'فصل الشريط بلا فجوة');
+  assert.equal(city.stats.parkedPlateY[1],
+    city.stats.parkedLampBandY[0], 'قمة اللوحة عند خط الفصل');
+  assert.ok(city.stats.parkedBumperTopY > city.stats.parkedPlateY[0] &&
+    city.stats.parkedBumperTopY < city.stats.parkedPlateY[1],
+    'قمة الإكصدام خلف لوحة الأرقام');
+  assert.ok(city.stats.parkedPlateA > city.stats.parkedBumperLedgeA,
+    'لوحة الأرقام قدام وجه الإكصدام البارز');
+  assert.ok(Math.abs(city.stats.parkedBumperLedgeA - 2.115 - .04) < 1e-9,
+    'وجه الإكصدام العلوي يبرز 4سم');
   const tints = PARKED_CAR_COLORS.map(hex => parkedPanelTint(
     [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]));
   assert.equal(new Set(tints.map(t => t.join(','))).size,
     PARKED_CAR_COLORS.length, 'صبغة مميزة لكل لون جسم');
   for (const t of tints) for (const c of t)
-    assert.ok(c >= .58 && c <= 1, `صبغة ${c} بره [.58,1]`);
+    assert.ok(c >= .30 && c <= 1, `صبغة ${c} بره [.30,1]`);
   assert.ok(tints[3][0] > tints[3][1] + .15, 'الأحمر يقرأ أحمر');
   assert.ok(tints[4][2] > tints[4][0] + .15, 'الأزرق يقرأ أزرق');
   assert.ok(Math.max(...tints[2]) < .65, 'الأسود يفضل داكنًا مقروء الفوانيس');
-  // cv: إشارة برتقالية #ff8f00 على الزرقا ما تبقاش زيتونية:
-  // قناتها الحمرا بعد الصبغة أعلى من الخضرا بوضوح
-  const ind = [1, 143 / 255, 0].map((c, i) => c * tints[4][i]);
+  // cw: الإشارة في الشريط غير المصبوغ فلونها #ff8f00
+  // الصافي على الزرقا كما هو بلا ضرب في صبغة الجسم
+  const ind = [1, 143 / 255, 0];
   assert.ok(ind[0] > ind[1] + .15, `إشارة الزرقا زيتونية ${ind}`);
+  assert.ok(tints[0].every(c => c > .9), 'محيط البيضا أبيض لا رمادي');
+  assert.ok(Math.max(...tints[2]) < .45, 'محيط السودا داكن لا رمادي');
   assert.equal(city.stats.parkedPlateUv.length, 4);
   assert.equal(new Set(city.stats.parkedPlateUv.map(
     u => u.join(','))).size, 4, '4 شرائط أطلس مختلفة');
   for (const u of city.stats.parkedPlateUv) {
     assert.ok(Math.abs((u[2] - u[0]) - 30 / 256) < 1e-9);
     assert.ok(Math.abs((u[3] - u[1]) - 10 / 256) < 1e-9); }
-  assert.ok(city.stats.chunkTris <= 120976 &&
-    121000 - city.stats.chunkTris >= 24, 'هامش ct تحت السقف الثابت');
-  assert.deepEqual(city.stats.parkedRearPanelUv,
-    [2 / 256, 235 / 256, 62 / 256, 253 / 256]);
-  assert.deepEqual(city.stats.parkedFrontPanelUv,
-    [2 / 256, 213 / 256, 62 / 256, 231 / 256]);
+  assert.ok(city.stats.chunkTris <= 120816 &&
+    121000 - city.stats.chunkTris >= 184, 'هامش cw تحت السقف الثابت');
+  assert.deepEqual(city.stats.parkedRearLampUv,
+    [2 / 256, 244 / 256, 62 / 256, 253 / 256]);
+  assert.deepEqual(city.stats.parkedFrontLampUv,
+    [2 / 256, 222 / 256, 62 / 256, 231 / 256]);
+  assert.deepEqual(city.stats.parkedRearSurroundUv,
+    [2 / 256, 235 / 256, 62 / 256, 244 / 256]);
+  assert.deepEqual(city.stats.parkedFrontSurroundUv,
+    [2 / 256, 213 / 256, 62 / 256, 222 / 256]);
   assert.deepEqual(city.stats.parkedSillA, [-.98, .72]);
   assert.deepEqual(city.stats.parkedSillY, [.29, .35]);
   assert.ok(city.stats.parkedSillA[0] >= seamR &&
@@ -829,8 +849,9 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
   assert.equal(city.stats.balconyDoorFrameMovedLow,
     stripDoors.filter(o => o.floor >= 2).length);
   assert.equal(city.stats.busStopSideQuadBoxes, 1440); // co: +180 (قوائم زجاج جانبي 60 + ظهر مقعد 30 + عمود يافطة 30 + ساقا جالس 60) وجوه مدفونة -360
+  assert.equal(city.stats.busStopEndQuadBoxes, 120); // cw: عوارض إطار زجاج جانبي نهايتاها داخل قائمتي الركن -480
   assert.equal(city.stats.busStopTris,
-    city.stats.busStopBoxes * 10 - 1440 * 2);
+    city.stats.busStopBoxes * 10 - 1440 * 2 - 120 * 4);
   // 23:15 (توحة seq1374): كوبنج أفقي .07م على قمة سور
   // بلكونات الشريط الأمامي أدوار1-4 (188 quad/+376) مموّلًا
   // بظهر إطارات زجاج مواقف مدفون داخل لوح الظهر (240
