@@ -2213,3 +2213,63 @@ test('dashboard carries rpm and engine load for the HUD gauge', () => {
   assert.equal(dashboard(corrupt).engineLoad, 1, 'load clamps to gauge top');
   assert.ok(dashboard(corrupt).rpm <= 8000, 'rpm clamps to gauge top');
 });
+
+test('engagement droop: rpm dips engaging D, then idle-up recovers', () => {
+  // Engaging D loads the engine before the idle governor
+  // catches up (real dip 50-150 rpm); the climb used to be
+  // monotonic from exactly 900, so the needle/audio never
+  // said the converter had taken the load.
+  const trace = (hold, release, holdSecs = 3, secs = 3) => {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36, engineTempC: 90 });
+    for (let i = 0; i < holdSecs * 60; i++) stepVehicle(v, hold, 1 / 60);
+    let min = Infinity, minT = 0;
+    for (let i = 0; i < secs * 60; i++) {
+      stepVehicle(v, release, 1 / 60);
+      if (v.rpm < min) { min = v.rpm; minT = (i + 1) / 60; }
+    }
+    return { v, min, minT };
+  };
+  for (const [label, hold, release] of [
+    ['brake release', { brake: 0.8 }, {}],
+    ['handbrake release', { handbrake: true }, {}],
+    ['creepHold release', { creepHold: true }, {}],
+    ['grade brake release', { brake: 0.8, grade: 0.05 }, { grade: 0.05 }]]) {
+    const r = trace(hold, release);
+    assert.ok(r.min >= 780 && r.min <= 850,
+      `${label} dips 50-120 under idle: ${r.min}`);
+    assert.ok(r.minT > 0.1 && r.minT < 0.35,
+      `${label} dip timing ${r.minT}`);
+    assert.ok(r.v.rpm > 1000, `${label} recovers to idle-up ${r.v.rpm}`);
+  }
+  // No droop where the converter never disengaged or a pedal
+  // owns rpm: light-brake release, throttle launch, manual,
+  // reverse. Firm brake hold stays declared plain idle.
+  assert.ok(trace({ brake: 0.02 }, {}).min >= 900,
+    'light brake release no retrigger');
+  assert.ok(trace({ brake: 0.8 }, { throttle: 0.15 }).min >= 900,
+    'throttle launch no droop');
+  assert.equal(trace({ manual: true, brake: 0.8 },
+    { manual: true }).min, 900, 'manual no droop');
+  assert.ok(trace({ brake: 0.8 }, { reverse: 0.3 }).min >= 900,
+    'reverse no droop');
+  assert.equal(trace({ brake: 0.8 }, { brake: 0.8 }).min, 900,
+    'firm brake hold plain idle');
+  // Easing the throttle off under a firm brake must not
+  // spend the droop while the hold is still on.
+  const held = createVehicle(TAXI, { power_factor: 1 },
+    { fuelLiters: 36, engineTempC: 90 });
+  for (let i = 0; i < 180; i++)
+    stepVehicle(held, { brake: 0.8, throttle: 0.15 }, 1 / 60);
+  for (let i = 0; i < 120; i++) stepVehicle(held, { brake: 0.8 }, 1 / 60);
+  assert.equal(held.droopS, 0, 'droop not spent under firm brake');
+  // Corrupt timer sanitizes, never NaN rpm.
+  for (const bad of [NaN, Infinity, -5, undefined]) {
+    const v = createVehicle(TAXI, { power_factor: 1 },
+      { fuelLiters: 36, engineTempC: 90 });
+    v.droopS = bad; v.creepRamp = 1;
+    for (let i = 0; i < 60; i++) stepVehicle(v, { grade: 0.05 }, 1 / 60);
+    assert.ok(Number.isFinite(v.rpm) && v.rpm >= 700,
+      `corrupt droopS ${bad} bounded ${v.rpm}`);
+  }
+});
