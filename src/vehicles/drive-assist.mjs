@@ -1197,6 +1197,19 @@ export function trafficContactSpeed(speed, closingMs, pressed, trafficSpeed) {
   // keep every rule below exactly.
   if (closing <= 0.01) return { player: v, traffic: t };
   if (pressed || Math.abs(v) > 2.0) {
+    // Side graze slides untouched (tamer-1204): pressed is the normal
+    // driving state, so a near-parallel scrape alongside traffic —
+    // 8 vs 6 m/s, closing 0.42 m/s from ~3 deg of steering into the
+    // side, trafficImpactDamage exactly 0 — scrubbed BOTH cars x0.4
+    // per host frame and collapsed them to 0.20/0.15 m/s in 4 frames,
+    // a full crash stop for a touch the damage model calls nothing.
+    // Same graze test as the wall twin (closing under 35% of speed),
+    // capped at the zero-damage band (closing <= 1.5): above it the
+    // hit is real and scrubs exactly as before, and head-on/creep
+    // contacts (closing ~ speed) never pass the ratio. Unpressed
+    // creep keeps removing only the closing component below.
+    if (closing <= 1.5 && closing < 0.35 * Math.abs(v))
+      return { player: v, traffic: t };
     return Math.abs(v) > ESCAPE_CREEP_MS + 0.15 || t > 0.35
       ? { player: v * 0.4, traffic: t * 0.4 }
       : { player: Math.sign(v) * Math.min(Math.abs(v), ESCAPE_CREEP_MS), traffic: t };
