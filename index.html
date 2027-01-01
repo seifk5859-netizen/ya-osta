@@ -1351,7 +1351,7 @@ import { mountTouhaSlice } from './src/ui/touha/mount.mjs'; // شريحة توح
 import { MODES, BUS_LINES, TRUCK_LOADS, prepProgress, storyState, storyJournal, sanitizePrep, chooseBusLine, chooseTruckLoad, prepTarget, prepGoalText, prepStatusText, prepDoneCounts, checkPrepArrival, busRouteMeters, truckRouteMeters, truckSurveyReward, startTraining, cancelTraining, stepTraining, trainingUnlocked, chooseGoal, sanitizeGoalLatch, updateGoalLatch } from './src/modes/modes-story.mjs';
 import { MOTORCYCLE_ROUTES, sanitizeMotorcyclePrep, chooseMotorcycleRoute, motorcycleTarget, motorcycleGoalText, motorcycleStatusText, checkMotorcycleArrival, motorcyclePrepProgress, motorcycleDoneCount, motorcycleRouteMeters, motorcycleSurveyReward, motorcycleTrainingUnlocked, startMotorcycleTraining, cancelMotorcycleTraining, stepMotorcycleTraining, motorcycleTrainDoneCount, modesNextStepText } from './src/modes/motorcycle-prep.mjs'; // تحضير موتوسيكل صادق: معاينة وتدريب وردية بالتاكسي، السواقة نفسها لسه بتتبني
 import { createVehicle, stepVehicle, nextAutoHold, tankLiters, setLoad, createBodyMotion, stepBodyMotion, ackermannAngles } from './src/vehicles/driving.mjs'; // نموذج قيادة تامر + حركة جسم بنابض وأكيرمان
-import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedEmergencyStep, PED_PREDICT_FLOOR_M, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, blockedContactSpeed } from './src/vehicles/drive-assist.mjs';
+import { sequentialShift, driveBlockReason, gearboxTransition, energyDrainPerSecond, findSafeSpot, cockpitEye, requiredCameraY, SPAWN, pickNavNeed, chooseExitSpot, resolveCameraPoint, cockpitClipPlane, planSimSteps, pedBlocksDrive, pedEnteringCorridor, pedClearanceBlock, pedBrakeSpeed, pedBrakeHoldPosition, pedEmergencyStep, PED_PREDICT_FLOOR_M, pedNearMiss, pedThrottleHeld, nextPedThrottleScale, pedThrottleScaleFor, collideEscapeSteer, nextAutoQuality, nextEscape, pedAsideDelta, nextWalkerVelocity, ESCAPE_CREEP_MS, buttonAtPoint, rpmPaint, wallImpactDamage, trafficImpactDamage, impactEvent, blockedContactSpeed, trafficContactSpeed } from './src/vehicles/drive-assist.mjs';
 import { QUALITY_CAPS, EMERGENCY_CAPS, LOW_LOD, initialQualityFor, fastAutoQuality, simChunkFor, activeActorIndices } from './src/perf/low-budget.mjs'; // r222 chunk/actor budget // r205 سقوف رندر/هبوط سريع من عدّاد Low نفسه
 import { lowBudgetGuard } from './src/perf/low-budget.mjs'; // r217 حارس ميزانية Low من renderer.info
 import { TAB_OWNER_KEY, TAB_OWNER_HEARTBEAT_MS, tabOwnership, saveDivergedFromLoaded, monotonicTotalHours } from './src/ui/touha/tab-owner.mjs'; // ملكية تبويب بنبضة قلب: مالك حي بس يمنع، وreload/تبويب وحيد يستعيد
@@ -5457,10 +5457,9 @@ function step(dt) {
               slice?.sfx?.('crash'); toast('حاسب! خبطت عربية تانية 🚗💥');
             }
           }
-          if (prePlayer > ESCAPE_CREEP_MS + .15 || preTraffic > .35) {
-            t.vehicle.speed *= .4; vehicle.speed *= .4; player.speed = vehicle.speed;
-          } else if (Math.abs(vehicle.speed) > ESCAPE_CREEP_MS) { // r205 ضغط زحف على مرور: سقف لا قتل ×.4 (القتل كان يذبذب السرعة حول 0.35 فيصفّر مؤقت الهروب)
-            vehicle.speed = Math.sign(vehicle.speed) * ESCAPE_CREEP_MS; player.speed = vehicle.speed; }
+          { // tamer-1134 زحف محبوس ضد مرور (معلن seq1934): مدوس/سريع زي القديم بالظبط، وزحف بلا دواسات يشيل مكوّن الاقتراب بس (واقفة=صفر ومحول يستول، متابعة=سرعة اللي قدام، خدش ينزلق) بدل سقف 1.2 وعدّاد 4.3 وهي ثابتة
+            const contact1134 = trafficContactSpeed(vehicle.speed, closing1019, gas || brake, t.vehicle.speed);
+            vehicle.speed = contact1134.player; player.speed = vehicle.speed; t.vehicle.speed = contact1134.traffic; }
           // فصل من الطرفين: دفع التاكسي وحده كان يسيب النقل يزحف داخل المؤخرة كل فريم
           t.vehicle.s = Math.max(0, t.vehicle.s - minOverlap * .6);
           const backT = vehiclePosition(trafficGraph, t.vehicle);
