@@ -528,6 +528,30 @@ export const FIXING_LIFT_EXIT = 3.0;
    وخلوص معصم النحيف غير متحقق بصريًا. */
 export const FIXING_MOUTH_EXIT_TAIL = 0.15;
 export const FIXING_JAW_EXIT_TAIL_PULL = 0.40;
+/* r327/shahd-0412 (نقد توحة seq1631؛ مراجعات 12/12):
+   الممتلئ 1.35 أرضية التغطية 76.8% وخسارته مركزة:
+   دخول 2.0-2.2 تغطيته 16/40 (بقية البنى 30-40)
+   لأن y وسيطه 0.309 فوق هدف 0.287 وx سليم، وهي
+   نفس نافذة ذروته 0.7074 عند 2.07ث. خفض رفع
+   للممتلئ فقط فوق البطل 1.04 (كامل عند 1.35)
+   -0.5 وحدة نافذة 1.85-2.20 حواف 0.20، بتعويض
+   x نسبة r322 (-0.04راد/وحدة) وسحب فك مباشر
+   مقترن 0.025راد بعد الأفيني لأن خفض الرفع
+   وحده اخترق الذروة 0.7129 مقاسًا، واقتران
+   العمق لا يقرأ الحدّ ويُضاف بعد alignW.
+   كثيف 521: تغطية 1.22 ‏80.0->82.7 و1.35
+   ‏76.8->82.7 وبقية البنى ثابتة بتًّا ببت،
+   وذروتا الثقيلتين 0.7072/0.7074->0.7055/0.7060
+   قبل وجه 0.710 وjump50 ثابتة. ثمن معلن:
+   وسيط عمق 1.35 نزل 0.7005->0.6993 و1.22
+   ‏0.7016->0.7005 (سحب الفك)، ودخول 1.8-2.0
+   وقلب خروج 4.0-4.2 صفر كما هما، وفجوة
+   موجبة فلا تعشيق ولا تلامس. */
+export const FIXING_LIFT_HEAVY_ENTRY = 0.5;
+export const FIXING_LIFT_HEAVY_ENTRY_T0 = 1.85;
+export const FIXING_LIFT_HEAVY_ENTRY_T1 = 2.20;
+export const FIXING_LIFT_HEAVY_ENTRY_EDGE = 0.20;
+export const FIXING_JAW_HEAVY_ENTRY_PULL = 0.025;
 /* r286/shahd-2257: الإبهام كان يعبر صندوق عمود المفتاح بمركز
    عظمته (عيب r283 المعلن): مفاصله في إطار handR المحلي
    18,-42,42 ثم 12,-79,34 ثم -9,-103,34مم، والعقلة الوسطى
@@ -624,6 +648,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
     const liftBuild = liftSlim + liftHeavy; // r322
     let alignW = 0; // r309 بوابة محاذاة (أعلاه)
     let exitAmp = 0, exitAmpPull = 0; // r324/r325 سعة خروج (أعلاه)
+    let heavyEntry = 0; // r327 دخول ممتلئ (أعلاه)
     if (FIXING_MOUTH_X.length === clip.frames.length) {
       const mx0 = FIXING_MOUTH_X[ji]
         + (FIXING_MOUTH_X[ji + 1] - FIXING_MOUTH_X[ji]) * (jx - ji);
@@ -654,6 +679,16 @@ export function poseClip(person, name, t = 0, opts = {}) {
         * ss((tt - FIXING_MOUTH_LATE_T0) / FIXING_MOUTH_LATE_EDGE)
         * (1 - ss((tt - FIXING_MOUTH_LATE_T1)
           / FIXING_MOUTH_LATE_EDGE));
+      heavyEntry = Math.max(0, Math.min(1, // r327 ممتلئ
+        (buildC - FIXING_JAW_ALIGN_BUILD_HERO)
+        / (FIXING_JAW_ALIGN_BUILD_ZERO
+          - FIXING_JAW_ALIGN_BUILD_HERO)))
+        * ss((tt - FIXING_LIFT_HEAVY_ENTRY_T0)
+          / FIXING_LIFT_HEAVY_ENTRY_EDGE)
+        * (1 - ss((tt - FIXING_LIFT_HEAVY_ENTRY_T1)
+          / FIXING_LIFT_HEAVY_ENTRY_EDGE));
+      mouthCorr += -FIXING_LIFT_BUILD_XCOMP // r327 تعويض x
+        * FIXING_LIFT_HEAVY_ENTRY * heavyEntry * env;
       const exitBase = Math.max(0.02, FIXING_MOUTH_EXIT // r324
         + FIXING_MOUTH_EXIT_BUILD_SLOPE
         * (FIXING_JAW_ALIGN_BUILD_HERO - buildC));
@@ -703,6 +738,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
           * (1 - ss((tt - FIXING_LIFT_BOOST2_T1)
             / FIXING_LIFT_BOOST2_EDGE)));
       mouthLift += (liftBuild + liftTrough) * env; // r322/r323
+      mouthLift -= FIXING_LIFT_HEAVY_ENTRY * heavyEntry * env; // r327
       mouthLift += FIXING_LIFT_EXIT * exitAmp * env; // r324 تعويض y
       // r280: تعويض اقتران المحاذاة/العمق وقصّ مشروط بالتشبع (أعلاه)
       jawCorr = Math.max(-0.12, Math.min(
@@ -711,6 +747,7 @@ export function poseClip(person, name, t = 0, opts = {}) {
       jawCorr = Math.min(0.18 + FIXING_JAW_CAP_COUPLING * (-mouthCorrDepth),
         jawCorr * FIXING_JAW_AFFINE_A + FIXING_JAW_AFFINE_B * env); // r302
       jawCorr -= FIXING_JAW_EXIT_PULL * exitAmpPull * env; // r324/r325 سحب فك مقترن
+      jawCorr -= FIXING_JAW_HEAVY_ENTRY_PULL * heavyEntry * env; // r327
     }
   }
   const x = tt / clip.dur * (clip.frames.length - 1);
