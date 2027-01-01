@@ -764,6 +764,16 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     'قائم B الجانبي أعرض من 15سم فيُقرأ من بعيد');
   assert.ok(Math.abs(city.stats.parkedBumperLedgeA - 2.115 - .04) < 1e-9,
     'وجه الإكصدام العلوي يبرز 4سم');
+  // dc: فتحة .70م في حافة الإكصدام فوق اللوحة (.62م) فلا
+  // حجب من فوق، مموّلة حذف رجوع الفوانيس السفلي، صافي صفر
+  assert.equal(city.stats.parkedBumperNotchHalfW, .35);
+  assert.ok(city.stats.parkedBumperNotchHalfW * 2 >
+    city.stats.parkedPlateW, 'فتحة الإكصدام أعرض من اللوحة');
+  assert.ok(Math.abs(city.stats.parkedBumperNotchHalfW -
+    city.stats.parkedPlateW / 2 - .04) < 1e-9, 'خلوص 4سم/جانب');
+  assert.equal(city.stats.parkedLampBottomReturns, 0);
+  assert.equal(city.stats.parkedCarTris, 4720,
+    'dc صافي صفر: +4 فتحة -4 رجوع سفلي/عربية');
   assert.ok(Math.abs(city.stats.parkedLampFaceA - 2.115 - .02) < 1e-9,
     'cz: وش شريط الفوانيس يبرز 2سم بحواف رجوع بلون الجسم');
   const tints = PARKED_CAR_COLORS.map(hex => parkedPanelTint(
