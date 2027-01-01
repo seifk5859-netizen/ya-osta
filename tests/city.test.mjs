@@ -689,6 +689,31 @@ test('تقسيم مكاني بعدّ THREE stub: خلايا 120م وإخفاء �
     'ذراع متداخل 3سم جوه المراية');
   assert.ok(Math.abs(.79 - city.stats.parkedMirrorArmInner - .05) < 1e-9,
     'ذراع مراية متداخل 5سم جوه الكابينة');
+  // cr (توحة seq1578): هيكل مراية بإطار 2.2سم من خلية أطلس
+  // (3,1) على نفس الـquad، وذراع شبه منحرف قاعدته عند
+  // الكابينة .20م تضيق ل.09م عند المراية ولوحة تثبيته
+  // بمساميرها بره وجه الكابينة .79؛ صفر مثلثات جديدة.
+  assert.equal(city.stats.parkedMirrorRimM, .022);
+  assert.deepEqual(city.stats.parkedMirrorArmBaseY, [.94, 1.14]);
+  assert.deepEqual(city.stats.parkedMirrorUv,
+    [195 / 256, 46 / 256, 253 / 256, 126 / 256]);
+  assert.deepEqual(city.stats.parkedMirrorArmUv,
+    [193 / 256, 3 / 256, 255 / 256, 39 / 256]);
+  assert.ok(Math.abs((city.stats.parkedMirrorArmBaseY[1] -
+    city.stats.parkedMirrorArmBaseY[0]) - .20) < 1e-9,
+    'قاعدة ذراع المراية .20م عند الكابينة');
+  assert.ok(city.stats.parkedMirrorArmBaseY[0] <
+    city.stats.parkedMirrorArmY[0] &&
+    city.stats.parkedMirrorArmBaseY[1] >
+    city.stats.parkedMirrorArmY[1], 'قاعدة أوسع من طرف الذراع');
+  // مسمار القاعدة (canvas x=27 من عينة 1..63) عند o≈.807
+  // وحافة لوحتها (x=36) عند o≈.830: الاتنين بره الكابينة .79
+  const armSpan = city.stats.parkedMirrorArmOuter -
+    city.stats.parkedMirrorArmInner;
+  assert.ok(city.stats.parkedMirrorArmInner + 26 / 62 * armSpan > .79,
+    'مسامير قاعدة المراية بره وجه الكابينة');
+  assert.ok(Math.abs(city.stats.parkedMirrorArmInner +
+    35 / 62 * armSpan - .83) < .001, 'حافة لوحة القاعدة عند .83');
   assert.equal(city.stats.drawCalls, 61);
   assert.equal(city.plan.colliders.filter(
     c => c.kind === 'parked-car').length, 40);
